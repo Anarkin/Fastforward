@@ -286,9 +286,14 @@ export class CellSelecting {
       return;
     }
     const held = this.on.held();
+    const whole = !this.on.partial();
     if (
       held.length === 0 ||
-      (!this.on.partial() && !stillHeld(selection, held))
+      (whole && !stillHeld(selection, held)) ||
+      (whole &&
+        !this.dragging &&
+        this.kept !== undefined &&
+        this.textOf(selection) !== this.kept.text)
     ) {
       this.select(undefined);
     } else if (this.dragging) {

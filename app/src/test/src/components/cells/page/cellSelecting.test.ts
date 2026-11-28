@@ -223,6 +223,28 @@ suite('Text selected in cells', () => {
     assert.deepStrictEqual(whole.chosen, ['third', undefined]);
   });
 
+  test('drops what is selected in a view that holds its whole text once the rows it falls on hold other text, as folding a file above a selection in a diff marked and copied the lines that came to its rows, and keeps it while they hold the same', () => {
+    const whole = selectingIn(false);
+    whole.press(1, 8, { detail: 2 });
+    whole.release();
+    vi.advanceTimersByTime(250);
+    const selected = whole.selecting.selection;
+    whole.hold(rowsOf());
+    assert.deepStrictEqual(whole.selecting.selection, selected);
+
+    let start = 0;
+    whole.hold(
+      ['first word', 'other text', 'third'].map((text) => {
+        const row = rowOf(text, start);
+        start = row.end;
+        return row;
+      }),
+    );
+    assert.strictEqual(whole.selecting.selection, undefined);
+    assert.deepStrictEqual(whole.chosen, ['word', undefined]);
+    assert.strictEqual(whole.copied(), undefined);
+  });
+
   test('keeps the text of a selection dragged on past the rows held when it began, as far as the view moves under the pointer, and leaves out what a drag back gives up, so it is copied whole, as a file viewed dropped a selection dragged over more than the few screens it holds', () => {
     const view = selectingIn(true);
 
