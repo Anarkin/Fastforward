@@ -4,6 +4,7 @@ import { parsePatch } from '../../../../../components/diff/page/diff';
 import { diffRows, lineKeys } from '../../../../../components/diff/page/rows';
 import {
   anchoredScrollTop,
+  reanchors,
   rowAnchors,
   scrollAnchor,
 } from '../../../../../components/diff/page/scrollAnchor';
@@ -43,6 +44,22 @@ suite('Scroll anchoring', () => {
       anchoredScrollTop({ shows: ['x'], fraction: 0 }, rows, shown, 22),
       undefined,
     );
+  });
+
+  test('keeps what was at the top in view once the rows of the same diff change above it, as a large file loading or a file folded above pushed the view into other lines, but not for a new diff, whose rows only share names with the last', () => {
+    const shown = [['a'], ['b']];
+    const more = [['a'], ['x'], ['b']];
+    const at = { key: 'split', diff: 1, shown };
+    assert.strictEqual(reanchors(at, { key: 'split', diff: 1, shown }), false);
+    assert.strictEqual(
+      reanchors(at, { key: 'split', diff: 1, shown: more }),
+      true,
+    );
+    assert.strictEqual(
+      reanchors(at, { key: 'split', diff: 2, shown: more }),
+      false,
+    );
+    assert.strictEqual(reanchors(at, { key: 'inline', diff: 2, shown }), true);
   });
 
   test('keeps half a row of text of the line that was at the top in view, as a line scrolled nearly past it lost the pixel kept of it to rows measured a pixel taller and left the next one there', () => {

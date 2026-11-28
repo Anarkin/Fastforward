@@ -508,6 +508,7 @@ export function DiffView({
     wordWrap,
     columns,
     line: lineHeight,
+    diff,
   });
   useKeptPlace({
     list,

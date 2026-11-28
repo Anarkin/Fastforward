@@ -84,6 +84,18 @@ export function anchoredScrollTop(
   );
 }
 
+interface Anchored {
+  readonly key: string;
+  readonly diff: number;
+  readonly shown: readonly (readonly string[])[];
+}
+
+export function reanchors(last: Anchored, now: Anchored): boolean {
+  return (
+    last.key !== now.key || (last.diff === now.diff && last.shown !== now.shown)
+  );
+}
+
 export function useScrollAnchor({
   list,
   virtualizer,
@@ -92,6 +104,7 @@ export function useScrollAnchor({
   wordWrap,
   columns,
   line,
+  diff,
 }: {
   readonly list: RefObject<HTMLDivElement | null>;
   readonly virtualizer: Virtualizer<HTMLDivElement, Element>;
@@ -100,11 +113,12 @@ export function useScrollAnchor({
   readonly wordWrap: boolean;
   readonly columns: WrapColumns | undefined;
   readonly line: number;
+  readonly diff: number;
 }): void {
   const layoutKey = `${split}:${wordWrap ? `${columns?.left}:${columns?.right}` : ''}`;
-  const anchor = useRef<{ key: string; at: ScrollAnchor | undefined }>(
-    undefined,
-  );
+  const anchor = useRef<
+    (Anchored & { readonly at: ScrollAnchor | undefined }) | undefined
+  >(undefined);
   const drawn = useRef(shown);
   const anchorNow = useEffectEvent(() => {
     const element = list.current;
@@ -117,6 +131,8 @@ export function useScrollAnchor({
     }
     anchor.current = {
       key: layoutKey,
+      diff,
+      shown,
       at: scrollAnchor(virtualizer.measurementsCache, shown, element.scrollTop),
     };
   });
@@ -132,21 +148,22 @@ export function useScrollAnchor({
   useLayoutEffect(() => {
     drawn.current = shown;
     const last = anchor.current;
-    if (last?.at !== undefined && last.key !== layoutKey) {
-      anchor.current = { key: layoutKey, at: last.at };
+    const now = { key: layoutKey, diff, shown };
+    if (last?.at !== undefined && reanchors(last, now)) {
+      anchor.current = { ...now, at: last.at };
       const top = anchoredScrollTop(
         last.at,
         virtualizer.measurementsCache,
         shown,
         line,
       );
-      if (top !== undefined) {
+      if (top !== undefined && top !== list.current?.scrollTop) {
         virtualizer.scrollToOffset(top);
       }
       return;
     }
     anchor.current = {
-      key: layoutKey,
+      ...now,
       at: scrollAnchor(
         virtualizer.measurementsCache,
         shown,
