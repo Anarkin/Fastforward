@@ -180,6 +180,24 @@ export class Tabs {
     await this.show(there, last);
   }
 
+  setPinned(page: Page, id: string, pinned: boolean): void {
+    const { storage } = this;
+    const tab = this.pages.windowOf(page).tabs.find((each) => each.id === id);
+    if (tab === undefined || (tab.pinned === true) === pinned) {
+      return;
+    }
+    const { pinned: _was, ...rest } = tab;
+    this.host.save(
+      storage.setLayout(
+        withChanged(storage.layout, {
+          ...rest,
+          ...(pinned && { pinned: true as const }),
+        }),
+      ),
+    );
+    this.pages.postTabs(page);
+  }
+
   setRoot(id: string, root: string): void {
     const { storage } = this;
     const tab = storage.savedTabs.find(

@@ -231,4 +231,23 @@ suite('Tab motions', () => {
       ]);
     });
   });
+
+  test('animates a tab shrinking when pinned and growing when unpinned, settling once its animation ends', async () => {
+    await inStrip(async (show, strip, ended) => {
+      const [a, b] = named('a', 'b');
+      await show([a, b]);
+      await show([a, { ...b, pinned: true }]);
+      const pinned = strip().children[1];
+      assert.ok(pinned.classList.contains('pinned'));
+      assert.ok(pinned.classList.contains('pinning'));
+      await ended(pinned);
+      assert.ok(!strip().children[1].classList.contains('pinning'));
+      await show([a, b]);
+      const unpinned = strip().children[1];
+      assert.ok(!unpinned.classList.contains('pinned'));
+      assert.ok(unpinned.classList.contains('unpinning'));
+      await ended(unpinned);
+      assert.ok(!strip().children[1].classList.contains('unpinning'));
+    });
+  });
 });

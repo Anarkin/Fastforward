@@ -1,4 +1,4 @@
-import { labelled, tip } from '../../lib/page/tips';
+import { labelled, labelTip, tip } from '../../lib/page/tips';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type TabInfo } from '../shared/protocol';
 import { AddIcon, CloseIcon, ShieldIcon, ToolIcon } from '../../lib/page/icons';
@@ -18,6 +18,12 @@ import { tabMenuItems, newTabTrigger } from './tabMenus';
 import { TaskbarBadge } from './taskbarBadge';
 
 function tabContent(tab: TabInfo, onClose?: () => void): React.ReactNode[] {
+  if (tab.pinned === true) {
+    return [
+      <span key="divider" className="tab-divider" />,
+      <ToolIcon key="icon" tool={tab.tool} />,
+    ];
+  }
   return [
     <span key="divider" className="tab-divider" />,
     <ToolIcon key="icon" tool={tab.tool} />,
@@ -66,6 +72,7 @@ export function TabBar({ menu }: { menu?: React.ReactNode }) {
     selectTab: onSelect,
     preloadTab: onPreload,
     closeTab: onClose,
+    pinTab,
     moveTab: onMove,
     moveTabToWindow,
     tearTab,
@@ -197,11 +204,12 @@ export function TabBar({ menu }: { menu?: React.ReactNode }) {
             );
           }}
         >
-          {placed.map(({ tab, motion }) =>
-            leaving(motion) ? (
+          {placed.map(({ tab, motion }) => {
+            const title = strings.tabs.label(tab.name, tab.folder);
+            return leaving(motion) ? (
               <div
                 key={tab.id}
-                className={`tab closing ${motion === 'departing' ? 'departing' : ''}`}
+                className={`tab ${tab.pinned === true ? 'pinned ' : ''}closing ${motion === 'departing' ? 'departing' : ''}`}
                 aria-hidden
                 inert
                 onAnimationEnd={(event) =>
@@ -216,7 +224,10 @@ export function TabBar({ menu }: { menu?: React.ReactNode }) {
                 ref={drag.element(tab.id)}
                 role="tab"
                 aria-selected={tab.id === open}
-                className={`tab ${tab.id === open || tab.id === visitor ? 'active' : ''} ${tab.id === drag.dragged || tab.id === visitor ? 'dragging' : ''} ${motion ?? ''}`}
+                className={`tab ${tab.pinned === true ? 'pinned' : ''} ${tab.id === open || tab.id === visitor ? 'active' : ''} ${tab.id === drag.dragged || tab.id === visitor ? 'dragging' : ''} ${motion ?? ''}`}
+                {...(tab.pinned === true
+                  ? labelTip(title)
+                  : tip(title, { cut: true }))}
                 {...drag.pressing(tab.id)}
                 onClick={() => {
                   rest.cancel();
@@ -237,8 +248,10 @@ export function TabBar({ menu }: { menu?: React.ReactNode }) {
                     y: event.clientY,
                     items: tabMenuItems(
                       tab.id,
+                      tab.pinned === true,
                       tabs.length < 2,
                       windows,
+                      pinTab,
                       moveTabToWindow,
                     ),
                   });
@@ -249,8 +262,8 @@ export function TabBar({ menu }: { menu?: React.ReactNode }) {
               >
                 {tabContent(tab, () => onClose(tab.id))}
               </div>
-            ),
-          )}
+            );
+          })}
         </div>
         <button
           ref={add}

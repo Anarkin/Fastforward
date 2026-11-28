@@ -509,6 +509,30 @@ suite('Style', () => {
     );
   });
 
+  test('sizes a pinned tab to match the + button while keeping the same left padding so its icon never shifts', () => {
+    const bar = rendered(
+      <ShellStore
+        value={tabsStore(
+          [
+            { id: '/a', tool: 'git', root: '/a', name: 'a', pinned: true },
+            { id: '/b', tool: 'git', root: '/b', name: 'b' },
+          ],
+          '/a',
+        )}
+      >
+        <TabBar />
+      </ShellStore>,
+    );
+    const [pinned, regular] = allWithClass(bar, 'tab');
+    const add = withClass(bar, 'tab-add');
+    looks(pinned, {
+      width: cascaded(add, 'width'),
+      'min-width': cascaded(add, 'width'),
+      'flex-shrink': '0',
+    });
+    assert.strictEqual(paddingOf(pinned).left, paddingOf(regular).left);
+  });
+
   test('reaches each tab up to the top of a maximized window, the open one too, so the pointer flung there highlights and picks it, but not while the window is smaller', () => {
     const before = { pseudoElement: '::before' };
     for (const tab of allWithClass(rendered(<TabBarIn maximized />), 'tab')) {

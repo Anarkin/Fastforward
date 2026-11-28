@@ -80,6 +80,7 @@ export interface ShellActions {
   readonly followPath: (path: string) => void;
   readonly closePathMenu: () => void;
   readonly closeTab: (id: string) => void;
+  readonly pinTab: (id: string, pinned: boolean) => void;
   readonly confirm: () => void;
   readonly dontSave: () => void;
   readonly cancel: () => void;

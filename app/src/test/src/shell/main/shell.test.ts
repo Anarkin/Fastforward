@@ -278,4 +278,44 @@ suite('Shell with no tab open', () => {
       noGit,
     );
   });
+
+  test('pins and unpins a tab in place without moving it, telling the page its updated tabs', async () => {
+    await withView(
+      log,
+      [],
+      async (view) => {
+        await view.connection.receive({ type: 'newTab', tool: 'commander' });
+        await view.connection.receive({ type: 'newTab', tool: 'commander' });
+        const [first, second] = view.page.tabs?.tabs ?? [];
+        assert.ok(first && second);
+        await view.connection.receive({
+          type: 'pinTab',
+          tab: second.id,
+          pinned: true,
+        });
+        assert.deepStrictEqual(
+          view.page.tabs?.tabs.map((tab) => [tab.id, tab.pinned === true]),
+          [
+            [first.id, false],
+            [second.id, true],
+          ],
+        );
+        await view.connection.receive({
+          type: 'pinTab',
+          tab: second.id,
+          pinned: false,
+        });
+        assert.deepStrictEqual(
+          view.page.tabs?.tabs.map((tab) => [tab.id, tab.pinned === true]),
+          [
+            [first.id, false],
+            [second.id, false],
+          ],
+        );
+      },
+      true,
+      undefined,
+      noGit,
+    );
+  });
 });

@@ -24,16 +24,20 @@ suite('Menu of the + button', () => {
 });
 
 suite('Menu of a tab', () => {
-  test('moves the tab to a new window, unless it is the only tab of its window, or into another window named after the tab it shows', () => {
+  test('offers pinning first, then moves the tab to a new window unless it is the only tab of its window, or into another window named after the tab it shows', () => {
+    const pinned: (readonly [string, boolean])[] = [];
     const moved: (readonly [string, string | undefined])[] = [];
+    const pin = (tab: string, value: boolean) => pinned.push([tab, value]);
     const move = (tab: string, window?: string) => moved.push([tab, window]);
     const items = tabMenuItems(
       '4',
+      false,
       false,
       [
         { id: '2', name: 'repo' },
         { id: '3', name: strings.tabs.noTabWindow },
       ],
+      pin,
       move,
     );
     assert.deepStrictEqual(
@@ -49,6 +53,7 @@ suite('Menu of a tab', () => {
             ],
       ),
       [
+        ['Pin', false, undefined],
         ['Move to New Window', false, undefined],
         ['Move to Window', false, ['repo', 'Window with no tab']],
       ],
@@ -63,6 +68,7 @@ suite('Menu of a tab', () => {
         }
       }
     }
+    assert.deepStrictEqual(pinned, [['4', true]]);
     assert.deepStrictEqual(moved, [
       ['4', undefined],
       ['4', '2'],
@@ -70,8 +76,20 @@ suite('Menu of a tab', () => {
     ]);
   });
 
-  test('offers no other window while there is none, and no new window for the only tab of a window', () => {
-    const [only, ...rest] = tabMenuItems('1', true, [], () => 0);
+  test('offers unpinning first for a pinned tab, no other window while there is none, and no new window for the only tab of a window', () => {
+    const pinned: (readonly [string, boolean])[] = [];
+    const [unpin, only, ...rest] = tabMenuItems(
+      '1',
+      true,
+      true,
+      [],
+      (tab, value) => pinned.push([tab, value]),
+      () => 0,
+    );
+    assert.ok(unpin && !('separator' in unpin));
+    assert.strictEqual(unpin.label, 'Unpin');
+    unpin.onClick?.();
+    assert.deepStrictEqual(pinned, [['1', false]]);
     assert.ok(only && !('separator' in only));
     assert.strictEqual(only.disabled, true);
     assert.deepStrictEqual(rest, []);

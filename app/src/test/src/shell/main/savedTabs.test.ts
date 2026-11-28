@@ -1,7 +1,12 @@
 import * as assert from 'node:assert';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
-import { showsSame, type SavedTab } from '../../../../shell/main/savedTabs';
+import {
+  sameTab,
+  savedTabOf,
+  showsSame,
+  type SavedTab,
+} from '../../../../shell/main/savedTabs';
 
 const notes = path.resolve('work', 'notes.txt');
 const version = { rev: 'a'.repeat(40), file: notes };
@@ -34,6 +39,27 @@ suite('Saved tabs', () => {
         found({ tool: 'terminal' }),
       ],
       [['2'], ['1'], ['3'], ['4'], [], []],
+    );
+  });
+
+  test('reuses a pinned tab that shows the same file, while distinguishing pinned from unpinned when saving and rejecting invalid pinned flags', () => {
+    const pinned: SavedTab = {
+      id: '1',
+      tool: 'editor',
+      root: notes,
+      pinned: true,
+    };
+    const unpinned: SavedTab = { id: '1', tool: 'editor', root: notes };
+    assert.strictEqual(
+      showsSame(pinned, { tool: 'editor', root: notes }),
+      true,
+    );
+    assert.strictEqual(sameTab(pinned, unpinned), false);
+    assert.strictEqual(sameTab(pinned, { ...pinned }), true);
+    assert.deepStrictEqual(savedTabOf(pinned), pinned);
+    assert.strictEqual(
+      savedTabOf({ id: '1', tool: 'editor', root: notes, pinned: false }),
+      undefined,
     );
   });
 });

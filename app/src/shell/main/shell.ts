@@ -517,6 +517,14 @@ export class Shell {
         await this.tabs.show(page, tab.id);
         return;
       }
+      case 'pinTab':
+        if (
+          typeof message.tab === 'string' &&
+          typeof message.pinned === 'boolean'
+        ) {
+          this.tabs.setPinned(page, message.tab, message.pinned);
+        }
+        return;
       case 'closeTab': {
         const closing = this.pages
           .windowOf(page)

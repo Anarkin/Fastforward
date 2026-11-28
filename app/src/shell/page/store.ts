@@ -99,7 +99,10 @@ export function createShellStore(
             confirming: { kind: 'unsavedTab', tab },
             popups: withPopup(state.popups, 'confirm', true),
           }));
-        } else if (tab !== undefined && confirmsClose[tab.tool]) {
+        } else if (
+          tab !== undefined &&
+          (confirmsClose[tab.tool] || tab.pinned === true)
+        ) {
           set((state) => ({
             confirming: { kind: 'tab', tab },
             popups: withPopup(state.popups, 'confirm', true),
@@ -108,6 +111,7 @@ export function createShellStore(
           post({ type: 'closeTab', tab: id });
         }
       },
+      pinTab: (id, pinned) => post({ type: 'pinTab', tab: id, pinned }),
       confirm: () => {
         const { confirming } = get();
         if (confirming === undefined) {

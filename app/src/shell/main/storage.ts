@@ -120,7 +120,7 @@ export class Storage {
       tabsChanged
         ? this.state.update(
             tabsKey,
-            tabs.map(({ id, tool, root, compare, version }) => ({
+            tabs.map(({ id, tool, root, compare, version, pinned }) => ({
               id,
               tool,
               ...(root !== undefined && { root }),
@@ -145,6 +145,7 @@ export class Storage {
               ...(version !== undefined && {
                 version: { rev: version.rev, file: version.file },
               }),
+              ...(pinned === true && { pinned }),
             })),
           )
         : undefined,

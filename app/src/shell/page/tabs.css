@@ -125,6 +125,23 @@
   transition: transform 0.15s ease-out;
 }
 
+.tabs .tab.pinned {
+  width: calc(var(--app-icon-size) + 2 * var(--app-icon-padding));
+  min-width: calc(var(--app-icon-size) + 2 * var(--app-icon-padding));
+  flex-shrink: 0;
+  padding: 3px 5px;
+}
+
+.tabs .tab.pinning {
+  overflow-x: clip;
+  animation: tab-pin 0.2s ease-out;
+}
+
+.tabs .tab.unpinning {
+  overflow-x: clip;
+  animation: tab-unpin 0.2s ease-out;
+}
+
 .tabs .tab.dragging {
   z-index: 1;
   transition: none;
@@ -166,6 +183,24 @@
     border-right-width: 0;
     border-left-width: 0;
     margin-right: calc(-1 * var(--tab-list-gap));
+  }
+}
+
+@keyframes tab-pin {
+  from {
+    width: 200px;
+    min-width: calc(16px + 2ch + 3 * 4px + 20px + 5px + 3px + 2 * 1px);
+    padding-right: 3px;
+    flex-shrink: 1;
+  }
+}
+
+@keyframes tab-unpin {
+  from {
+    width: calc(var(--app-icon-size) + 2 * var(--app-icon-padding));
+    min-width: calc(var(--app-icon-size) + 2 * var(--app-icon-padding));
+    padding-right: 5px;
+    flex-shrink: 0;
   }
 }
 

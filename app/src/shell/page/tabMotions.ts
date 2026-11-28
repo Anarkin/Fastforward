@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-type Motion = 'opening' | 'closing' | 'departing';
+type Motion = 'opening' | 'closing' | 'departing' | 'pinning' | 'unpinning';
 
 export const leaving = (motion: Motion | undefined) =>
   motion === 'closing' || motion === 'departing';
@@ -10,7 +10,7 @@ interface Placed<T> {
   readonly motion?: Motion;
 }
 
-function placedTabs<T extends { readonly id: string }>(
+function placedTabs<T extends { readonly id: string; readonly pinned?: true }>(
   before: readonly Placed<T>[],
   tabs: readonly T[],
   visitor?: string,
@@ -23,11 +23,16 @@ function placedTabs<T extends { readonly id: string }>(
     ),
   );
   const placed: Placed<T>[] = tabs.map((tab) => {
+    const previous = staying.get(tab.id);
     const motion =
       tab.id === visitor
         ? undefined
-        : staying.has(tab.id)
-          ? staying.get(tab.id)?.motion
+        : previous !== undefined
+          ? previous.tab.pinned !== tab.pinned
+            ? tab.pinned === true
+              ? 'pinning'
+              : 'unpinning'
+            : previous.motion
           : grows
             ? 'opening'
             : undefined;
@@ -69,7 +74,9 @@ function sameList<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((tab, index) => tab === b[index]);
 }
 
-export function usePlacedTabs<T extends { readonly id: string }>(
+export function usePlacedTabs<
+  T extends { readonly id: string; readonly pinned?: true },
+>(
   tabs: readonly T[],
   visitor: string | undefined,
   known = true,

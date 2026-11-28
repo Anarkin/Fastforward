@@ -112,7 +112,7 @@ suite('Tab bar', () => {
     );
   });
 
-  test('shows no tooltip on a tab, whatever it shows, as its name and the path above its view say what it is', () => {
+  test('shows the tab title as a tooltip only when it does not fit, and always on a pinned tab whose text and close button are hidden', () => {
     const document = new JSDOM(
       renderToStaticMarkup(
         <ShellStore
@@ -134,9 +134,22 @@ suite('Tab bar', () => {
                 root: '/',
                 sides: { left: '/home/me/src', right: '/' },
               },
-              { id: '3', tool: 'viewer', name: 'a.md', root: '/home/me/a.md' },
-              { id: '4', tool: 'git', name: 'repo', root: '/home/me/repo' },
-              { id: '5', tool: 'terminal', name: 'me', root: '/home/me' },
+              {
+                id: '3',
+                tool: 'editor',
+                name: 'a.md',
+                folder: 'docs',
+                root: '/home/me/docs/a.md',
+                unsaved: true,
+                pinned: true,
+              },
+              {
+                id: '4',
+                tool: 'git',
+                name: 'repo',
+                folder: 'code',
+                root: '/home/me/code/repo',
+              },
             ],
             '1',
             false,
@@ -147,10 +160,24 @@ suite('Tab bar', () => {
       ),
     ).window.document;
     const tabs = [...document.querySelectorAll('.tabs .tab')];
-    assert.strictEqual(tabs.length, 5);
-    for (const tab of tabs) {
-      assert.strictEqual(tab.closest('[data-tip]'), null, tab.textContent);
-    }
+    assert.deepStrictEqual(
+      tabs.map((tab) => [
+        tab.classList.contains('pinned'),
+        tab.getAttribute('data-tip'),
+        tab.hasAttribute('data-tip-cut'),
+        tab.getAttribute('aria-label'),
+        tab.querySelector('.tab-name')?.textContent ?? null,
+        tab.querySelector('.tab-unsaved')?.textContent ?? null,
+        tab.querySelector('.tab-folder')?.textContent ?? null,
+        tab.querySelector('.tab-close') !== null,
+      ]),
+      [
+        [false, 'AGENTS.md', true, null, 'AGENTS.md', null, null, true],
+        [false, 'src · /', true, null, 'src · /', null, null, true],
+        [true, 'a.md (docs)', false, 'a.md (docs)', null, null, null, false],
+        [false, 'repo (code)', true, null, 'repo', null, 'code', true],
+      ],
+    );
   });
 
   test('marks the + button open while its menu is, as the menu button is, telling assistive technology it opens a menu', () => {

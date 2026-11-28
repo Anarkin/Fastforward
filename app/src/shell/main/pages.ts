@@ -145,7 +145,7 @@ export class Pages {
         ...this.tools[tool].names(tabs.filter((tab) => tab.tool === tool)),
       ]),
     );
-    return tabs.map(({ id, tool, root, compare }) => {
+    return tabs.map(({ id, tool, root, compare, pinned }) => {
       const name = names.get(id);
       return {
         id,
@@ -158,6 +158,7 @@ export class Pages {
           compared: { old: compare.old, new: compare.new },
         }),
         ...(name?.unsaved === true && { unsaved: true as const }),
+        ...(pinned === true && { pinned: true as const }),
       };
     });
   }

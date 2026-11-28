@@ -239,6 +239,44 @@ suite('Shell store', () => {
     ]);
   });
 
+  test('asks before closing a pinned tab of any tool, and asks to save first when it is unsaved, posting pin changes to the main process', () => {
+    const { posted, store } = posting();
+    const pinnedGit: TabInfo = {
+      id: '2',
+      tool: 'git',
+      name: 'repo',
+      pinned: true,
+    };
+    const pinnedUnsaved: TabInfo = {
+      id: '3',
+      tool: 'editor',
+      name: 'notes.txt',
+      unsaved: true,
+      pinned: true,
+    };
+    store
+      .getState()
+      .receive({ type: 'tabs', tabs: [pinnedGit, pinnedUnsaved], active: '2' });
+    store.getState().pinTab('2', false);
+    store.getState().closeTab('2');
+    assert.deepStrictEqual(store.getState().confirming, {
+      kind: 'tab',
+      tab: pinnedGit,
+    });
+    store.getState().confirm();
+    store.getState().closeTab('3');
+    assert.deepStrictEqual(store.getState().confirming, {
+      kind: 'unsavedTab',
+      tab: pinnedUnsaved,
+    });
+    store.getState().dontSave();
+    assert.deepStrictEqual(posted, [
+      { type: 'pinTab', tab: '2', pinned: false },
+      { type: 'closeTab', tab: '2' },
+      { type: 'closeTab', tab: '3', discard: true },
+    ]);
+  });
+
   test('asks whether to save the changes of a tab the main process says is unsaved, which the page did not know yet, saying the changes are dropped once told not to save them', () => {
     const { posted, store } = posting();
     const edited = {

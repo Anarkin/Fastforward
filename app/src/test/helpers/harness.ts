@@ -308,6 +308,7 @@ const shellMessages: Readonly<Record<ToHost['type'], true>> = {
   setImageView: true,
   selectTab: true,
   closeTab: true,
+  pinTab: true,
   moveTab: true,
   moveTabToWindow: true,
   tearTab: true,

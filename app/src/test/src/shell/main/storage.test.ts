@@ -464,4 +464,29 @@ suite('Storage', () => {
     assert.strictEqual(storage.savedTabs.length, 1000);
     assert.ok(performance.now() - started < 200);
   });
+
+  test('saves and restores whether a tab is pinned', async () => {
+    const store = new FakeStore();
+    const storage = storageOf(store);
+    await storage.setLayout([
+      {
+        id: '1',
+        tabs: [{ id: '1', tool: 'git', root: path.resolve('a'), pinned: true }],
+        active: '1',
+      },
+    ]);
+    assert.deepStrictEqual(storageOf(store).savedTabs, [
+      { id: '1', tool: 'git', root: path.resolve('a'), pinned: true },
+    ]);
+    await storage.setLayout([
+      {
+        id: '1',
+        tabs: [{ id: '1', tool: 'git', root: path.resolve('a') }],
+        active: '1',
+      },
+    ]);
+    assert.deepStrictEqual(storageOf(store).savedTabs, [
+      { id: '1', tool: 'git', root: path.resolve('a') },
+    ]);
+  });
 });

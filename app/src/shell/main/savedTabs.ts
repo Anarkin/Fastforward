@@ -21,6 +21,7 @@ export interface SavedTab {
   readonly root?: string;
   readonly compare?: Compared;
   readonly version?: FileVersion;
+  readonly pinned?: true;
 }
 
 function isFileVersion(value: unknown): value is FileVersion {
@@ -53,7 +54,8 @@ function isSavedTab(value: unknown): value is SavedTab {
     isTool(value.tool) &&
     (value.root === undefined || typeof value.root === 'string') &&
     (value.compare === undefined || isCompared(value.compare)) &&
-    (value.version === undefined || isFileVersion(value.version))
+    (value.version === undefined || isFileVersion(value.version)) &&
+    (value.pinned === undefined || value.pinned === true)
   );
 }
 
@@ -141,7 +143,12 @@ export function showsSame(
     (tab.root === undefined
       ? root === undefined
       : root !== undefined && sameRoot(tab.root, root)) &&
-    sameTab(tab, { ...wanted, id: tab.id, root: tab.root })
+    sameTab(tab, {
+      ...wanted,
+      id: tab.id,
+      root: tab.root,
+      ...(tab.pinned === true && { pinned: true as const }),
+    })
   );
 }
 
@@ -155,6 +162,7 @@ export function sameTab(a: SavedTab, b: SavedTab | undefined): boolean {
     a.compare?.new === b.compare?.new &&
     sameVersion(a.compare?.oldVersion, b.compare?.oldVersion) &&
     sameVersion(a.compare?.newVersion, b.compare?.newVersion) &&
-    sameVersion(a.version, b.version)
+    sameVersion(a.version, b.version) &&
+    a.pinned === b.pinned
   );
 }

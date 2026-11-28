@@ -225,6 +225,8 @@ export const strings = {
       root: 'Fastforward runs as root, so the shells, git and the programs it opens run as root too.',
     },
     tabs: 'Tabs',
+    pin: 'Pin',
+    unpin: 'Unpin',
     newTab: 'New Tab',
     newWindow: 'New Window',
     moveToNewWindow: 'Move to New Window',

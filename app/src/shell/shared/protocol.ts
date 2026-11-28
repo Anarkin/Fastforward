@@ -28,6 +28,7 @@ export interface TabInfo {
   readonly compared?: { readonly old: string; readonly new: string };
   readonly sides?: { readonly left: string; readonly right: string };
   readonly unsaved?: true;
+  readonly pinned?: true;
 }
 
 export interface WindowInfo {
@@ -87,6 +88,11 @@ export type ToHost =
       readonly tab: string;
       readonly save?: true;
       readonly discard?: true;
+    }
+  | {
+      readonly type: 'pinTab';
+      readonly tab: string;
+      readonly pinned: boolean;
     }
   | { readonly type: 'moveTab'; readonly tab: string; readonly index: number }
   | {

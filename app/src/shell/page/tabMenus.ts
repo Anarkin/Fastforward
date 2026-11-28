@@ -5,11 +5,17 @@ import { folderTools, type ToolId } from '../shared/tools';
 
 export function tabMenuItems(
   tab: string,
+  pinned: boolean,
   alone: boolean,
   windows: readonly WindowInfo[],
+  pin: (tab: string, pinned: boolean) => void,
   move: (tab: string, window?: string) => void,
 ): ContextMenuItem[] {
   return [
+    {
+      label: pinned ? strings.tabs.unpin : strings.tabs.pin,
+      onClick: () => pin(tab, !pinned),
+    },
     {
       label: strings.tabs.moveToNewWindow,
       disabled: alone,
