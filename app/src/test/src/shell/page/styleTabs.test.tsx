@@ -300,6 +300,18 @@ suite('Style', () => {
     );
   });
 
+  test('spaces the worktrees as far apart as the row is from the edge above it and as the buttons below them are apart, rather than by the wider gap between the tabs of the app', () => {
+    const bar = rendered(
+      <WorktreeBarShown worktrees={[worktree('a'), worktree('b')]} />,
+    );
+    looks(withClass(bar, 'worktrees'), {
+      padding: 'var(--gutter-width) var(--gutter-width) 0',
+    });
+    looks(withClass(bar, 'tab-list'), {
+      'column-gap': 'var(--gutter-width)',
+    });
+  });
+
   test('wraps the worktrees onto more rows rather than scrolling them sideways', () => {
     looks(
       withClass(

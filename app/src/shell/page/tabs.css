@@ -333,6 +333,10 @@
   -webkit-app-region: no-drag;
 }
 
+.worktrees .tab-list {
+  column-gap: var(--gutter-width);
+}
+
 .worktrees .tab {
   box-sizing: border-box;
   height: calc(1lh + 4px);
