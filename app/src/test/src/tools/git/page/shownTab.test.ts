@@ -714,7 +714,7 @@ suite('Tab view', () => {
     assert.strictEqual(loaded(), undefined);
   });
 
-  test('counts the diffs, which the large files are fetched again for', () => {
+  test('counts the diffs, which the large files are fetched again for, showing those loaded until then while the same diff is read again, as a refresh of the uncommitted changes folded every one expanded and lost the place', () => {
     const view = reduceTabView(busyTab(), {
       type: 'fileDiff',
       hash: 'a',
@@ -730,7 +730,7 @@ suite('Tab view', () => {
       patch: 'saved',
     });
     assert.strictEqual(again.diffs, view.diffs + 1);
-    assert.deepStrictEqual(again.largeFiles, new Map());
+    assert.strictEqual(again.largeFiles, view.largeFiles);
 
     const answer = (diff: number) =>
       reduceTabView(again, {

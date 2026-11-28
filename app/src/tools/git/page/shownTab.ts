@@ -307,13 +307,11 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         diffs: state.diffs + 1,
         patchLoading: false,
         fileContent: undefined,
-        largeFiles: new Map(),
-        texts:
-          action.hash === state.hash &&
-          action.path === state.path &&
-          action.area === state.area
-            ? state.texts
-            : new Map(),
+        ...(action.hash === state.hash &&
+        action.path === state.path &&
+        action.area === state.area
+          ? { largeFiles: state.largeFiles, texts: state.texts }
+          : { largeFiles: new Map(), texts: new Map() }),
       };
     case 'fileDiff':
       return action.hash === state.hash && action.diff === state.diffs
