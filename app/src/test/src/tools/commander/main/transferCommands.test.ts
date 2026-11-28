@@ -348,4 +348,77 @@ suite('Commander tool', () => {
       [true],
     );
   });
+
+  test('deletes, drops, pastes and copies as nothing in a folder read as administrator, saying so, as no change runs through the helper yet', async () => {
+    const helper: ElevatedFileSystem = {
+      list: () => Promise.resolve([file('secret.txt')]),
+      drives: () => Promise.resolve([]),
+      watch: () => () => {},
+      closed: new Promise(() => {}),
+      close: () => {},
+    };
+    const made = commander(
+      {
+        [root]: [file('a.txt'), folder('Config.Msi')],
+        [at('Config.Msi')]: Object.assign(new Error('denied'), {
+          code: 'EPERM',
+        }),
+      },
+      [],
+      () => Promise.resolve(helper),
+    );
+    const { tool, page, send, notices, transfers, trashed, removed } = made;
+    await tool.show(page, tab);
+    await send({ type: 'open', tab: '1', side: 'left', name: 'Config.Msi' });
+    await send({ type: 'elevate', tab: '1', side: 'left' });
+    const elevated = {
+      tab: '1',
+      side: 'left',
+      folder: at('Config.Msi'),
+    } as const;
+    notices.length = 0;
+
+    for (const permanently of [false, true]) {
+      await send({
+        ...elevated,
+        type: 'delete',
+        names: ['secret.txt'],
+        permanently,
+      });
+    }
+    await tool.dropped(page, [path.join(root, 'elsewhere', 'x.txt')], {
+      ...elevated,
+      type: 'drop',
+      move: false,
+    });
+    made.clipboard.files = [at('a.txt')];
+    await send({ ...elevated, type: 'paste' });
+    await send({
+      ...elevated,
+      type: 'copyAs',
+      name: 'secret.txt',
+      target: root,
+      to: 'copied.txt',
+    });
+    await send({
+      type: 'copyAs',
+      tab: '1',
+      side: 'right',
+      folder: root,
+      name: 'a.txt',
+      target: at('Config.Msi'),
+      to: 'copied.txt',
+    });
+
+    assert.deepStrictEqual(plansOf(transfers), []);
+    assert.deepStrictEqual([trashed, removed], [[], []]);
+    assert.deepStrictEqual(notices, [
+      { level: 'error', message: strings.commander.deleteAsAdministrator },
+      { level: 'error', message: strings.commander.deleteAsAdministrator },
+      { level: 'error', message: strings.commander.transferAsAdministrator },
+      { level: 'error', message: strings.commander.transferAsAdministrator },
+      { level: 'error', message: strings.commander.transferAsAdministrator },
+      { level: 'error', message: strings.commander.transferAsAdministrator },
+    ]);
+  });
 });
