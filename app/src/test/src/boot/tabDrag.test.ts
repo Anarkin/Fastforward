@@ -153,6 +153,40 @@ suite('Dragging a tab between windows', () => {
     assert.strictEqual(torn.shown(), true);
   });
 
+  test('places and shows nothing once the drag ends before its row told it shows the tab, as the window the tab was torn into is closed by then', () => {
+    for (const end of ['cancel', 'drop'] as const) {
+      const source = new FakeWindow('1', {
+        x: 0,
+        y: 0,
+        width: 900,
+        height: 600,
+      });
+      const other = new FakeWindow('2', {
+        x: 1000,
+        y: 0,
+        width: 900,
+        height: 600,
+      });
+      const { host, torn, later, closed } = hostOf([source, other]);
+      const drag = TabDrag.start(host, source, start({ x: 300, y: 120 }));
+      assert.ok(drag);
+      if (end === 'drop') {
+        drag.move({ x: 1300, y: 16 });
+      }
+      drag[end]();
+      assert.deepStrictEqual(closed, ['9'], end);
+      const moves = torn.moves.length;
+      for (const run of later) {
+        run();
+      }
+      assert.deepStrictEqual(
+        [torn.moves.length, torn.shown()],
+        [moves, false],
+        end,
+      );
+    }
+  });
+
   test('moves the tab into the window whose strip is under the pointer, showing it there under the pointer while the window it was torn into hides, and back into that window once the pointer leaves the strip, before the strip stops showing it, so it never shows there at another place', () => {
     const source = new FakeWindow('1', { x: 0, y: 0, width: 900, height: 600 });
     const other = new FakeWindow('2', {

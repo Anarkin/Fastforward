@@ -209,6 +209,7 @@ export class TabDrag {
       this.host.focus(this.floating.id);
       return;
     }
+    this.waiting = 0;
     this.host.visit(target.window.id, undefined);
     this.host.close(this.floating.id);
     this.host.focus(target.window.id);
@@ -217,6 +218,7 @@ export class TabDrag {
   cancel(): void {
     const { target } = this;
     this.target = undefined;
+    this.waiting = 0;
     if (!this.started.alone || target !== undefined) {
       this.host.move(this.started.tab, this.source.id, this.started.index);
     }
