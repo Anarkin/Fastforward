@@ -1,7 +1,12 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import { suite, test } from 'vitest';
-import { foldersLeft, removeFolder, tempFolder } from './tempFolders';
+import {
+  foldersLeft,
+  foldersToSweep,
+  removeFolder,
+  tempFolder,
+} from './tempFolders';
 
 suite('Folders left behind', () => {
   test('tries the folders again until its time is up, then names each one still there with why, rather than outlasting the hook', async () => {
@@ -29,5 +34,15 @@ suite('Folders left behind', () => {
       removeFolder(folder, () => new Error('EBUSY: resource busy or locked')),
     );
     assert.ok(fs.existsSync(folder));
+  });
+
+  test('sweeps at the end of a file the folders it made and never removed, as well as those it could not, so a folder a test forgot is removed or named rather than left in the temporary folder for good', () => {
+    const forgotten = tempFolder('forgotten');
+    const removed = tempFolder('removed');
+    removeFolder(removed);
+    assert.ok(foldersToSweep().includes(forgotten));
+    assert.ok(!foldersToSweep().includes(removed));
+    removeFolder(forgotten);
+    assert.ok(!foldersToSweep().includes(forgotten));
   });
 });

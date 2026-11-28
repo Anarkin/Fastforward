@@ -3,11 +3,14 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-export function tempFolder(name: string): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), `fastforward-${name}-`));
-}
-
+const made = new Set<string>();
 const unremoved = new Set<string>();
+
+export function tempFolder(name: string): string {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), `fastforward-${name}-`));
+  made.add(folder);
+  return folder;
+}
 
 function tryRemoving(folder: string, maxRetries = 5): unknown {
   try {
@@ -27,14 +30,20 @@ export function removeFolder(
   folder: string,
   remove: (folder: string) => unknown = tryRemoving,
 ): void {
+  made.delete(folder);
   if (remove(folder) !== undefined) {
     unremoved.add(folder);
   }
 }
 
+export function foldersToSweep(): string[] {
+  return [...new Set([...unremoved, ...made])];
+}
+
 export async function assertNoFoldersLeft(): Promise<void> {
-  const left = [...unremoved];
+  const left = foldersToSweep();
   unremoved.clear();
+  made.clear();
   assert.deepStrictEqual(
     await foldersLeft(left, Date.now() + 7000),
     [],
