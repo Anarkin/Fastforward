@@ -32,25 +32,33 @@ export async function vaultOf(
   }
 }
 
-export function pathIn(root: string, file: string): string | undefined {
-  const at = path.resolve(root, file);
-  const inside = path.relative(root, at);
-  return inside === '' ||
+type Paths = Pick<typeof path, 'resolve' | 'relative' | 'isAbsolute' | 'sep'>;
+
+function outside(inside: string, paths: Paths): boolean {
+  return (
+    inside === '' ||
     inside === '..' ||
-    inside.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(inside)
-    ? undefined
-    : at;
+    inside.startsWith(`..${paths.sep}`) ||
+    paths.isAbsolute(inside)
+  );
 }
 
-export function fileIn(root: string, file: string): string | undefined {
-  const inside = path.relative(root, file);
-  return inside === '' ||
-    inside === '..' ||
-    inside.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(inside)
-    ? undefined
-    : inside.split(path.sep).join('/');
+export function pathIn(
+  root: string,
+  file: string,
+  paths: Paths = path,
+): string | undefined {
+  const at = paths.resolve(root, file);
+  return outside(paths.relative(root, at), paths) ? undefined : at;
+}
+
+export function fileIn(
+  root: string,
+  file: string,
+  paths: Paths = path,
+): string | undefined {
+  const inside = paths.relative(root, file);
+  return outside(inside, paths) ? undefined : inside.split(paths.sep).join('/');
 }
 
 export function shownText(

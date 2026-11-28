@@ -1,153 +1,23 @@
 import * as assert from 'node:assert';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
-import type { ToWebview } from '../../../../../shell/shared/protocol';
-import type { Page, Tab } from '../../../../../shell/main/toolContract';
 import { strings } from '../../../../../lib/shared/strings';
-import {
-  CanvasTool,
-  maxBoardBytes,
-} from '../../../../../tools/canvas/main/tool';
-import type { CanvasToWebview } from '../../../../../tools/canvas/shared/protocol';
-import { fakeShell } from '../../commander/main/fakeShell';
-import type { RecoveryCopies } from '../../../../../lib/main/recoveryCopies';
+import { maxBoardBytes } from '../../../../../tools/canvas/main/tool';
 import { fakeRecovery } from '../../../../helpers/fakeRecovery';
 import { fakeTimer } from '../../../../helpers/fakeTimer';
-import type { Timer } from '../../../../../lib/main/timer';
+import {
+  board,
+  canvas,
+  file,
+  gate,
+  type Gates,
+  link,
+  node,
+  tab,
+  tick,
+} from './canvasToolFixtures';
 
-class CanvasPage implements Page {
-  readonly messages: CanvasToWebview[] = [];
-  disposed = false;
-
-  post(message: ToWebview): void {
-    if (message.type === 'tool' && message.tool === 'canvas') {
-      this.messages.push(message.message);
-    }
-  }
-}
-
-const file = '/boards/plan.canvas';
-
-class ReadOnly extends Error {}
-
-const link = (id: string, url: string) => ({
-  id,
-  type: 'link',
-  url,
-  x: 0,
-  y: 0,
-  width: 70,
-  height: 36,
-});
-
-interface Gates {
-  saving?: Promise<void> | undefined;
-  reading?: Promise<void> | undefined;
-  readBack?: Promise<void> | undefined;
-  saves: number;
-  refused?: boolean;
-}
-
-function gate(): { readonly closed: Promise<void>; readonly open: () => void } {
-  const { promise, resolve } = Promise.withResolvers<undefined>();
-  return { closed: promise, open: () => resolve(undefined) };
-}
-
-const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-function canvas(
-  files: Record<string, string>,
-  sizes: Record<string, number> = {},
-  readOnly: readonly string[] = [],
-  gates: Gates = { saves: 0 },
-  recovery?: RecoveryCopies,
-  timer?: Timer,
-) {
-  const saved: [string, string][] = [];
-  const watched = new Map<string, () => void>();
-  let made = 0;
-  const titled: string[] = [];
-  const tool = new CanvasTool({
-    files: {
-      realPath: (name) => Promise.resolve(name),
-      isFolder: () => Promise.resolve(false),
-      readHead: (name, bytes) => {
-        const text = files[name];
-        return text === undefined
-          ? Promise.reject(Object.assign(new Error('gone'), { code: 'ENOENT' }))
-          : Promise.resolve(Buffer.from(text).subarray(0, bytes));
-      },
-      codePage: () => Promise.resolve('utf-8'),
-    },
-    titleOf: (url) => {
-      titled.push(url);
-      return Promise.resolve(
-        url.includes('nameless') ? undefined : `Title of ${url}`,
-      );
-    },
-    watch: (name, onChange) => {
-      watched.set(name, onChange);
-      return () => watched.delete(name);
-    },
-    saveFile: async (name, bytes) => {
-      gates.saves++;
-      await gates.saving;
-      if (readOnly.includes(name)) {
-        throw new ReadOnly(name);
-      }
-      const text = new TextDecoder().decode(bytes);
-      saved.push([name, text]);
-      files[name] = text;
-    },
-    readOnly: (error) => error instanceof ReadOnly,
-    newId: () => (++made === 1 ? 'made' : `made${made}`),
-    sizeOf: (name) =>
-      name in files
-        ? Promise.resolve(sizes[name] ?? files[name]?.length ?? 0)
-        : Promise.reject(Object.assign(new Error('gone'), { code: 'ENOENT' })),
-    readFile: async (name) => {
-      await gates.reading;
-      const text = files[name];
-      await gates.readBack;
-      if (text === undefined) {
-        throw Object.assign(new Error('gone'), { code: 'ENOENT' });
-      }
-      return Buffer.from(text);
-    },
-    ...(recovery !== undefined && { recovery }),
-    ...(timer !== undefined && { timer }),
-  });
-  const page = new CanvasPage();
-  const shell = fakeShell(page);
-  tool.attach({
-    ...shell.shell,
-    holds: (shownIn, held) =>
-      gates.refused !== true && shell.shell.holds(shownIn, held),
-  });
-  const changed = async (name: string) => {
-    watched.get(name)?.();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  };
-  return { tool, page, saved, watched, changed, titled, ...shell };
-}
-
-const tab: Tab = { id: '7', tool: 'canvas', root: file };
-
-const node = {
-  id: 'a',
-  type: 'text',
-  x: 0,
-  y: 0,
-  width: 70,
-  height: 36,
-  text: 'Idea',
-};
-
-const board = (page: CanvasPage) => {
-  const last = page.messages.findLast((each) => each.type === 'board');
-  assert.ok(last?.type === 'board');
-  return last;
-};
+const writtenAt = (y: number) => JSON.stringify({ nodes: [{ ...node, y }] });
 
 suite('Canvas tool', () => {
   test('shows the canvas of the file of its tab, read anew each time the tab shows, as nothing of it is edited yet', async () => {
@@ -495,7 +365,7 @@ suite('Canvas tool', () => {
     assert.match(saved.at(-1)?.[1] ?? '', /"file":"notes\/a\.md"/);
   });
 
-  test('takes a drop on a canvas only with paths, a tab it holds and a box whole and in bounds, as the page is not trusted', async () => {
+  test('takes a drop on a canvas only with paths, a tab it holds and a box whole and in bounds, and no drop, edit, undo, redo or save from a page not holding the tab, as the page is not trusted', async () => {
     const note = path.resolve('/boards/a.md');
     const gates: Gates = { saves: 0 };
     const { tool, page } = canvas({ [file]: '{}', [note]: 'A' }, {}, [], gates);
@@ -513,8 +383,18 @@ suite('Canvas tool', () => {
     }
     gates.refused = true;
     await tool.dropped(page, [note], { tab: '7', box });
-    assert.strictEqual(page.messages.length, before);
-    assert.strictEqual(tool.unsaved(tab), false);
+    await tool.receive(page, {
+      type: 'edit',
+      tab: '7',
+      edit: { kind: 'add', node: { type: 'text', ...box } },
+    });
+    for (const type of ['undo', 'redo', 'save'] as const) {
+      await tool.receive(page, { type, tab: '7' });
+    }
+    assert.deepStrictEqual(
+      [page.messages.length, tool.unsaved(tab), gates.saves],
+      [before, false, 0],
+    );
   });
 
   test('tells the page where the file of each file node is and the head of its text, read again each time its tab shows', async () => {
@@ -681,7 +561,6 @@ suite('Canvas tool', () => {
         tab: '7',
         edit: { kind: 'place', boxes: [{ ...node, y }] },
       });
-    const written = (y: number) => JSON.stringify({ nodes: [{ ...node, y }] });
     await placed(18);
     const first = gate();
     gates.saving = first.closed;
@@ -690,7 +569,7 @@ suite('Canvas tool', () => {
     await placed(36);
     first.open();
     await saving;
-    assert.deepStrictEqual(saved, [[file, written(18)]]);
+    assert.deepStrictEqual(saved, [[file, writtenAt(18)]]);
     assert.strictEqual(tool.unsaved(tab), true);
     assert.strictEqual(board(page).changed, true);
     await changed(file);
@@ -709,8 +588,8 @@ suite('Canvas tool', () => {
     second.open();
     await Promise.all(both);
     assert.deepStrictEqual(saved, [
-      [file, written(18)],
-      [file, written(36)],
+      [file, writtenAt(18)],
+      [file, writtenAt(36)],
     ]);
     assert.strictEqual(tool.unsaved(tab), false);
   });

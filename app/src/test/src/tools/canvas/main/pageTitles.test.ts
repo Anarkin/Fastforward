@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
+  pageRequest,
   readTitle,
   titleIn,
   type Fetched,
@@ -296,5 +297,35 @@ suite('Page titles', () => {
       'Found',
     );
     assert.ok(pulled <= 2, String(pulled));
+  });
+
+  test('reads no title of a page whose name leads to an address of a private network of IPv6 or of a link, as one of the local network is no page of the web', async () => {
+    const asked: string[] = [];
+    for (const address of ['fd12:3456::1', 'fc00::7', 'fe80::1']) {
+      assert.strictEqual(
+        await readTitle(
+          'https://inside.example/',
+          reach(
+            (url, signal) => {
+              asked.push(url);
+              return page('<title>Inside</title>')(url, signal);
+            },
+            { 'inside.example': [address] },
+          ),
+        ),
+        undefined,
+        address,
+      );
+    }
+    assert.deepStrictEqual(asked, []);
+  });
+
+  test('asks for a page with no cookies and follows none of its redirects itself, so each place it moves to is checked as the first was', () => {
+    assert.deepStrictEqual(pageRequest('https://example.com/'), {
+      url: 'https://example.com/',
+      redirect: 'manual',
+      credentials: 'omit',
+      useSessionCookies: false,
+    });
   });
 });

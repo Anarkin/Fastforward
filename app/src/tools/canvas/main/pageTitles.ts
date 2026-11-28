@@ -81,6 +81,20 @@ async function reachable(
   return addresses.length > 0 && addresses.every(onTheWeb);
 }
 
+export function pageRequest(url: string): {
+  readonly url: string;
+  readonly redirect: 'manual';
+  readonly credentials: 'omit';
+  readonly useSessionCookies: false;
+} {
+  return {
+    url,
+    redirect: 'manual',
+    credentials: 'omit',
+    useSessionCookies: false,
+  };
+}
+
 export function titleIn(html: string): string | undefined {
   const open = titleOpen.exec(html);
   const start = open === null ? -1 : html.indexOf('>', open.index);

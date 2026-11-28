@@ -284,9 +284,25 @@ suite('Canvas edited', () => {
     assert.strictEqual(board.redo(), false);
     board.undo();
     move(21);
+    assert.strictEqual(board.changed(), true);
+    assert.strictEqual(board.redo(), false);
+    assert.deepStrictEqual(idsOf(board).nodes[0], 'a@21');
     board.undo();
     assert.deepStrictEqual(idsOf(board).nodes[0], 'a@7');
     assert.strictEqual(board.changed(), true);
+  });
+
+  test('takes back the last 500 changes and no more, so a long session holds no more than that of what was', () => {
+    const board = new EditedBoard(canvas);
+    for (let x = 1; x <= 510; x++) {
+      board.apply({ kind: 'place', boxes: [{ ...node('a'), x }] }, ids());
+    }
+    let undone = 0;
+    while (board.undo()) {
+      undone += 1;
+    }
+    assert.strictEqual(undone, 500);
+    assert.deepStrictEqual(idsOf(board).nodes[0], 'a@10');
   });
 
   test('writes the text typed into a text node, the keystrokes of one typing one change undone at once, and another typing, an undo or a save starting another', () => {

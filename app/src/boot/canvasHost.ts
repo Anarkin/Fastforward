@@ -4,19 +4,18 @@ import { net } from 'electron';
 import { systemCodePage } from '../components/encodings/main/codePages';
 import { readingFile } from '../lib/main/fileBlocks';
 import { fs } from '../lib/main/files';
-import { readTitle, type Fetched } from '../tools/canvas/main/pageTitles';
+import {
+  pageRequest,
+  readTitle,
+  type Fetched,
+} from '../tools/canvas/main/pageTitles';
 import { CanvasTool } from '../tools/canvas/main/tool';
 import { ReadOnlyFile, saveFile } from '../lib/main/fileSaving';
 import { watchFolder } from '../lib/main/watch';
 
 function fetchedOnce(url: string, signal: AbortSignal): Promise<Fetched> {
   return new Promise((resolve, reject) => {
-    const request = net.request({
-      url,
-      redirect: 'manual',
-      credentials: 'omit',
-      useSessionCookies: false,
-    });
+    const request = net.request(pageRequest(url));
     const abort = () => {
       request.abort();
       reject(new Error('aborted'));

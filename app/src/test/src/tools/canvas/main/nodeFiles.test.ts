@@ -5,6 +5,7 @@ import {
   filesReadAtOnce,
   headBytes,
   nodeFilesOf,
+  fileIn,
   pathIn,
   shownText,
   vaultOf,
@@ -78,6 +79,35 @@ suite('Canvas node files', () => {
     ]) {
       assert.strictEqual(pathIn(root, outside), undefined, outside);
     }
+  });
+
+  test('reads no file of a node on another drive or a share of Windows, whatever the system the canvas is read on, as a path there is absolute from any root', () => {
+    const vault = 'C:\\vault';
+    for (const elsewhere of [
+      'D:\\notes\\a.md',
+      'D:notes\\a.md',
+      '\\\\server\\share\\a.md',
+      '\\\\?\\D:\\a.md',
+    ]) {
+      assert.strictEqual(
+        pathIn(vault, elsewhere, path.win32),
+        undefined,
+        elsewhere,
+      );
+      assert.strictEqual(
+        fileIn(vault, elsewhere, path.win32),
+        undefined,
+        elsewhere,
+      );
+    }
+    assert.strictEqual(
+      pathIn(vault, 'notes\\a.md', path.win32),
+      'C:\\vault\\notes\\a.md',
+    );
+    assert.strictEqual(
+      fileIn(vault, 'C:\\vault\\notes\\a.md', path.win32),
+      'notes/a.md',
+    );
   });
 
   test('shows the whole lines of the head of a file, in its encoding, a carriage return alone ending a line as in every view, 500 lines at most, and no text of a binary file', () => {

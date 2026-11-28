@@ -287,6 +287,22 @@ suite('Terminal sessions', () => {
     await until(() => !pty.paused);
   });
 
+  test('starts afresh the count of what a page has not drawn once the page attaches again, as a page reloaded while behind left the shell paused for good', async () => {
+    const { ptys, clock, start, attach } = host({
+      highWatermark: 10,
+      lowWatermark: 4,
+    });
+    start();
+    await attach();
+    const pty = ptys.last();
+    pty.print('12345678901');
+    await clock.fire();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.strictEqual(pty.paused, true);
+    await attach();
+    await until(() => !pty.paused);
+  });
+
   test('stops waiting for a page that detaches, so a terminal in a hidden tab never stalls its shell', async () => {
     const { ptyHost, ptys, clock, start, attach } = host({
       highWatermark: 10,

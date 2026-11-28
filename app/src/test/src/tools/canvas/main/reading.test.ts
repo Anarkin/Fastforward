@@ -12,6 +12,20 @@ const far = (more: Record<string, number>) => ({
 });
 
 suite('Canvas reading', () => {
+  test('leaves out an edge from a node not drawn, as well as one to it, counting it', () => {
+    const read = boardOf(
+      JSON.stringify({
+        nodes: [{ id: 'a', type: 'text', ...placed, text: 'kept' }],
+        edges: [
+          { id: 'from', fromNode: 'gone', toNode: 'a' },
+          { id: 'to', fromNode: 'a', toNode: 'gone' },
+        ],
+      }),
+    );
+    assert.ok(read.kind === 'board');
+    assert.deepStrictEqual(read.board.edges, []);
+  });
+
   test('reads the nodes of each kind and the edges of JSON Canvas, what each holds and in the order of the file, the first drawn lowest', () => {
     const json = JSON.stringify({
       nodes: [
