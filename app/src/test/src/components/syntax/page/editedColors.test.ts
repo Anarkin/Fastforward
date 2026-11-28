@@ -105,4 +105,51 @@ suite('Colors of the text edited', () => {
     assert.strictEqual(colored.lines[2000]?.[0]?.kind, 'comment');
     assert.ok(kinds(colored.lines[2001]).includes('keyword'));
   });
+
+  test('colors a line split in two and lines joined into one as the text is once edited, again only up to the first line whose state is as it was', async () => {
+    const colored = coloring('ts', 'let a;\nlet b;\nlet c;\nlet d;');
+    await colored.done();
+    colored.parts.length = 0;
+
+    colored.edit(1, 1, ['let b = /* split', 'here */ 2;']);
+    await colored.done();
+    assert.deepStrictEqual(
+      colored.parts.map(({ from, ends }) => [from, ends.length]),
+      [[1, 2]],
+    );
+    assert.deepStrictEqual(kinds(colored.lines[2])[0], 'comment');
+    assert.deepStrictEqual(kinds(colored.lines[3]), ['keyword', 'keyword']);
+    colored.parts.length = 0;
+
+    colored.edit(1, 3, ['let bc;']);
+    await colored.done();
+    assert.deepStrictEqual(
+      colored.parts.map(({ from, ends }) => [from, ends.length]),
+      [[1, 1]],
+    );
+    assert.deepStrictEqual(
+      [0, 1, 2].map((line) => kinds(colored.lines[line])),
+      [
+        ['keyword', 'keyword'],
+        ['keyword', 'keyword'],
+        ['keyword', 'keyword'],
+      ],
+    );
+    assert.strictEqual(colored.lines.length, 3);
+  });
+
+  test('colors again the line after lines deleted, as the comment they opened no longer runs over it', async () => {
+    const colored = coloring('ts', 'let a;\n/*\nlet b;\nlet c;');
+    await colored.done();
+    assert.deepStrictEqual(kinds(colored.lines[2]), ['comment']);
+    colored.edit(1, 1, []);
+    await colored.done();
+    assert.deepStrictEqual(
+      [1, 2].map((line) => kinds(colored.lines[line])),
+      [
+        ['keyword', 'keyword'],
+        ['keyword', 'keyword'],
+      ],
+    );
+  });
 });
