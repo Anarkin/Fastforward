@@ -56,6 +56,7 @@ export class JsonFileStore implements Store {
   readonly problems: readonly Sentence[];
   private values: Record<string, unknown>;
   private unreadable: boolean;
+  private unwritten: boolean;
   private readonly changedUnread = new Map<string, Change>();
   private writing: Promise<void> = Promise.resolve();
   private waiting = false;
@@ -64,9 +65,10 @@ export class JsonFileStore implements Store {
     private readonly file: string,
     private readonly read: Reader = readText,
   ) {
-    const { values, problem } = readJson(file, read, heldAtStart);
+    const { values, problem, absent } = readJson(file, read, heldAtStart);
     this.values = values ?? {};
     this.unreadable = values === undefined;
+    this.unwritten = absent === true;
     this.problems = problem === undefined ? [] : [problem];
   }
 
@@ -79,7 +81,7 @@ export class JsonFileStore implements Store {
   }
 
   update(key: string, value: unknown): Promise<void> {
-    if (this.unreadable) {
+    if (this.unreadable || this.unwritten) {
       this.changeUnread(key, value);
     } else if (value === undefined) {
       delete this.values[key];
@@ -99,7 +101,10 @@ export class JsonFileStore implements Store {
           return writeAtomically(
             this.file,
             JSON.stringify(this.values, undefined, 2),
-          );
+          ).then(() => {
+            this.unwritten = false;
+            this.changedUnread.clear();
+          });
         });
     }
     return this.writing;
@@ -115,13 +120,14 @@ export class JsonFileStore implements Store {
       this.changedUnread.delete(id);
       this.changedUnread.set(id, change);
     }
-    const { values } = readJson(this.file, this.read);
+    const { values, absent } = readJson(this.file, this.read);
     this.unreadable = values === undefined;
     this.values = [...this.changedUnread.values()].reduce(
       withChange,
       values ?? {},
     );
-    if (!this.unreadable) {
+    if (!this.unreadable && !(this.unwritten && absent === true)) {
+      this.unwritten = false;
       this.changedUnread.clear();
     }
   }
@@ -151,10 +157,11 @@ function readJson(
 ): {
   values: Record<string, unknown> | undefined;
   problem?: Sentence;
+  absent?: true;
 } {
   const text = readWhileHeld(file, read, holding);
   if (text === undefined) {
-    return { values: {} };
+    return { values: {}, absent: true };
   }
   if (text instanceof Error) {
     return {

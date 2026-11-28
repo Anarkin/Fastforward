@@ -73,6 +73,38 @@ suite('State file', () => {
     assert.strictEqual(reopened.get('solo'), true);
   });
 
+  test('merges the changes of a run into a state file that was not there at its start and came since, as on a drive mounted late, rather than writing over its tabs and bookmarks', async () => {
+    const late = path.join(folder, 'late', 'state.json');
+    fs.writeFileSync(path.dirname(late), 'no drive here yet');
+    const store = new JsonFileStore(late);
+    assert.deepStrictEqual(store.get('bookmarks'), undefined);
+    await store.update('activeTab', '7').catch(() => undefined);
+    assert.ok(!fs.existsSync(late));
+
+    fs.rmSync(path.dirname(late));
+    fs.mkdirSync(path.dirname(late));
+    fs.writeFileSync(
+      late,
+      JSON.stringify({ bookmarks: ['/kept'], activeTab: '1' }),
+    );
+    await store.update('solo', true);
+
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(late, 'utf8')), {
+      bookmarks: ['/kept'],
+      activeTab: '7',
+      solo: true,
+    });
+    assert.deepStrictEqual(store.get('bookmarks'), ['/kept']);
+  });
+
+  test('writes the state of a first start where no file was, as ever', async () => {
+    const store = new JsonFileStore(file);
+    await store.update('activeTab', '3');
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), {
+      activeTab: '3',
+    });
+  });
+
   test('keeps changes to itself when the file is there but cannot be read', async () => {
     fs.mkdirSync(file);
     const store = new JsonFileStore(file);
