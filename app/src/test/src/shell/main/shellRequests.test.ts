@@ -40,6 +40,13 @@ suite('Shell with no tab open', () => {
           '{ "type": "copyText", "text": 5 }',
           '{ "type": "log", "level": "warn", "message": "forged" }',
           '{ "type": "log", "level": "info", "message": { "forged": true } }',
+          '{ "type": "newTab", "tool": "__proto__" }',
+          '{ "type": "newTab", "tool": "toString" }',
+          '{ "type": "newTab", "tool": 5 }',
+          '{ "type": "newTab" }',
+          '{ "type": "tool", "tool": "paint", "message": { "type": "ready" } }',
+          '{ "type": "tool", "tool": "constructor", "message": { "type": "ready" } }',
+          '{ "type": "tool", "tool": "terminal", "message": "ready" }',
         ]) {
           await view.connection.receive(JSON.parse(message));
         }
@@ -286,6 +293,9 @@ suite('Shell with no tab open', () => {
         await run('C:\\Code', 'enterArchive');
         await run('C:\\a.zip', 'systemMenu', { x: '1', y: 2, extended: false });
         await run('C:\\gone', 'systemMenu', { x: 1, y: 2, extended: false });
+        await run('C:\\Code', 'systemMenu', { x: 1, y: 2, extended: 'yes' });
+        await run('C:\\Code', 'systemMenu', { x: null, y: 2, extended: true });
+        await run('C:\\Code', 'systemMenu', { y: 2, extended: true });
         assert.deepStrictEqual(view.page.tabs?.tabs ?? [], []);
         assert.deepStrictEqual(
           [host.cloned, host.inited, host.shellMenus],

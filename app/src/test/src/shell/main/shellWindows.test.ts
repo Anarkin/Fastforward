@@ -146,6 +146,12 @@ suite('Shell with several windows', () => {
     const { first } = await twoWindows(log, noGit);
     await first.connection.receive({ type: 'selectTab', tab: '2' });
     await first.connection.receive({ type: 'moveTab', tab: '3', index: 0 });
+    for (const index of [-1, 1.5, 2, Number.NaN, Infinity]) {
+      await first.connection.receive({ type: 'moveTab', tab: '1', index });
+    }
+    await first.connection.receive(
+      JSON.parse('{ "type": "moveTab", "tab": "5", "index": "0" }'),
+    );
     await first.connection.receive({ type: 'closeTab', tab: '4' });
     assert.deepStrictEqual(shownIn(first.page), [['1', '5'], '1']);
     assert.deepStrictEqual(first.store.get(windowsKey), [
