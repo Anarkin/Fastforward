@@ -178,6 +178,41 @@ suite('App with a row of tabs', () => {
     );
   });
 
+  test('takes the tabs for too many once the tab that tips the row over has grown, rather than only once another opens, as the end of its growing changed nothing the row watched', async () => {
+    for (let opened = 0; ; opened++) {
+      assert.ok(opened < 40, 'the row to grow too full');
+      await openedTab();
+      const { marked, over } = await untilSettled(
+        () =>
+          page.evaluate(() => {
+            const strip = document.querySelector('.tab-strip');
+            const tabs = [...(strip?.children ?? [])].filter(
+              (child) => child instanceof HTMLElement,
+            );
+            const first = tabs.at(0);
+            const last = tabs.at(-1);
+            const laidOut =
+              first && last
+                ? last.offsetLeft +
+                  last.offsetWidth +
+                  parseFloat(getComputedStyle(last).marginRight) -
+                  first.offsetLeft +
+                  2 * parseFloat(getComputedStyle(strip ?? last).paddingLeft)
+                : 0;
+            return {
+              marked: strip?.classList.contains('overflowing') === true,
+              over: strip !== null && laidOut > strip.clientWidth + 1,
+            };
+          }),
+        'the row of tabs to settle',
+      );
+      assert.ok(marked || !over, `${opened + 1} tabs opened`);
+      if (marked) {
+        return;
+      }
+    }
+  });
+
   test('keeps a tab opened into a row of too many in view as it grows, rather than only where it started, at no width', async () => {
     const overflowing = page.locator('.tab-strip.overflowing');
     for (let opened = 0; (await overflowing.count()) === 0; opened++) {

@@ -88,10 +88,19 @@ export function useOverflowing(
       resized.observe(list.current);
     }
     const changed = new MutationObserver(measure);
-    changed.observe(element, { childList: true, subtree: true });
+    changed.observe(element, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+    element.addEventListener('animationend', measure);
+    element.addEventListener('transitionend', measure);
     return () => {
       resized.disconnect();
       changed.disconnect();
+      element.removeEventListener('animationend', measure);
+      element.removeEventListener('transitionend', measure);
     };
   }, [strip, list]);
   return overflowing;
