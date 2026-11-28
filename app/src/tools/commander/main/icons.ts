@@ -24,7 +24,7 @@ export function iconKey(file: string, platform: NodeJS.Platform): string {
     : `extension:${extension}`;
 }
 
-class IconDropped extends Error {}
+export class IconDropped extends Error {}
 
 interface Asked {
   readonly key: string;

@@ -17,6 +17,7 @@ import { parsePatch } from '../../../../../components/diff/page/diff';
 import { replaceBuiltin } from '../../../../helpers/builtins';
 import { installedGit } from '../../../../helpers/repositories';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
+import { withEnv } from '../../../../helpers/env';
 
 suite('Comparing two files outside any repository', () => {
   let gitPath: string;
@@ -64,18 +65,24 @@ suite('Comparing two files outside any repository', () => {
     fs.writeFileSync(at('left', 'crlf.txt'), 'one\r\ntwo\r\n');
     fs.writeFileSync(at('right side', 'crlf.txt'), 'one\ntwo\n');
 
-    const [file] = parsePatch(
-      await comparedFilesPatch(run, {
-        old: at('left', 'crlf.txt'),
-        new: at('right side', 'crlf.txt'),
-      }),
-    );
-
-    assert.ok(
-      file?.hunks.some((hunk) =>
-        hunk.lines.some((line) => line.kind === 'removed'),
-      ),
-    );
+    const config = at('autocrlf.gitconfig');
+    for (const autocrlf of ['true', 'input', 'false']) {
+      fs.writeFileSync(config, `[core]\n\tautocrlf = ${autocrlf}\n`);
+      await withEnv({ GIT_CONFIG_GLOBAL: config }, async () => {
+        const [file] = parsePatch(
+          await comparedFilesPatch(run, {
+            old: at('left', 'crlf.txt'),
+            new: at('right side', 'crlf.txt'),
+          }),
+        );
+        assert.ok(
+          file?.hunks.some((hunk) =>
+            hunk.lines.some((line) => line.kind === 'removed'),
+          ),
+          autocrlf,
+        );
+      });
+    }
   });
 
   test('shows the line ends that differ inside a repository whose attributes would make them alike, as the files are compared as they are', async () => {

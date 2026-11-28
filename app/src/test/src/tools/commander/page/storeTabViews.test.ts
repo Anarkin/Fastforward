@@ -40,7 +40,10 @@ suite('Commander store keeping its tabs', () => {
         '',
       ],
     );
-    assert.ok(released[0]?.includes('"query":"a"'));
+    const kept: unknown = JSON.parse(released[0] ?? '{}');
+    assert.deepStrictEqual(Reflect.get(Object(kept), 'filters'), {
+      left: { folder, query: 'a', options: plainSearch },
+    });
 
     const { view } = store.getState();
     assert.deepStrictEqual([...view.kept.keys()], []);

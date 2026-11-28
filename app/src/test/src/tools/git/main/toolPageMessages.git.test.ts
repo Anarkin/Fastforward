@@ -351,5 +351,13 @@ suite('Git tool checking what the page sends', () => {
       }
     });
     assert.deepStrictEqual(sent, []);
+    for (const message of [
+      { type: 'selectCommit', root, hash: fixture.a },
+      { type: 'loadTree', root, hash: fixture.a },
+      { type: 'jump', root, hash: fixture.a },
+    ]) {
+      const answered = await sentAfter(() => untrusted(message));
+      assert.notDeepStrictEqual(answered, [], JSON.stringify(message));
+    }
   });
 });

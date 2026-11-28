@@ -19,7 +19,7 @@ suite('What a git prints', () => {
     assert.strictEqual((await output.take(5)).toString(), 'abcde');
     stream.end();
     assert.strictEqual((await output.take(1)).toString(), 'f');
-    await assert.rejects(output.take(1));
+    await assert.rejects(output.take(1), /The git kept running stopped/);
   });
 
   test('hands on what git prints before a marker in parts, though the marker is cut across chunks, and stops reading when told to', async () => {

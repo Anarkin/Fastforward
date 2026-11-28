@@ -211,7 +211,10 @@ suite('Git repository', () => {
       });
       await local.git('config', 'protocol.ext.allow', 'always');
       await local.git('remote', 'add', 'origin', `ext::sh ${command}`);
-      await fetchAllRemotes(gitPath, local.root).catch(() => undefined);
+      await local.git('fetch', 'origin').catch(() => undefined);
+      assert.strictEqual(fs.existsSync(marker), true);
+      fs.rmSync(marker);
+      await assert.rejects(fetchAllRemotes(gitPath, local.root));
       assert.strictEqual(fs.existsSync(marker), false);
     } finally {
       removeFolder(folder);

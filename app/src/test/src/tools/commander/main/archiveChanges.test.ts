@@ -306,7 +306,7 @@ suite('Archives', () => {
       'remove b.zip x.txt',
     ]);
     await end('add a.zip new.txt', new Error('7-Zip failed.'));
-    await assert.rejects(added);
+    await assert.rejects(added, /7-Zip failed./);
     await end('remove a.zip x.txt', { kind: 'packed' });
     assert.deepStrictEqual(await removed, { kind: 'packed' });
     await end('rename a.zip x.txt y.txt', { kind: 'packed' });

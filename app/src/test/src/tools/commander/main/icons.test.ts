@@ -1,7 +1,11 @@
 import * as assert from 'node:assert';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
-import { iconKey, Icons } from '../../../../../tools/commander/main/icons';
+import {
+  IconDropped,
+  iconKey,
+  Icons,
+} from '../../../../../tools/commander/main/icons';
 
 const at = (...names: string[]) => path.join(path.resolve('/'), ...names);
 
@@ -60,7 +64,7 @@ suite('Commander icons', () => {
     await icons.of(at('b.txt'));
     await icons.of(at('setup.exe'));
     await icons.of(at('other', 'setup.exe'));
-    await assert.rejects(icons.of(at('a.zip')));
+    await assert.rejects(icons.of(at('a.zip')), /busy/);
     await icons.of(at('a.zip'));
 
     assert.deepStrictEqual(loaded, [
@@ -104,8 +108,8 @@ suite('Commander icons', () => {
     const dropped = icons.of(at('c.exe'), '3');
     icons.drop(['3', '1', '5']);
     const early = icons.of(at('e.exe'), '5');
-    await assert.rejects(dropped);
-    await assert.rejects(early);
+    await assert.rejects(dropped, IconDropped);
+    await assert.rejects(early, IconDropped);
     await finish('a.exe');
     await finish('b.exe');
     await first;
