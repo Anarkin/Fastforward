@@ -237,6 +237,7 @@ suite('Git tool of worktrees', () => {
       await reloaded.ready;
       assert.strictEqual(shownTabs(reloaded.page)?.worktrees?.length, 2);
       reloaded.connection.dispose();
+      await opened.view.idle();
       takeErrorsLogged(
         logged,
         /^Listing the worktrees of .* failed$/,

@@ -10,11 +10,7 @@ import {
   tempRepository,
   type TempRepository,
 } from '../../../../helpers/repositories';
-import {
-  recordingLog,
-  failOnErrorsLogged,
-  takeErrorsLogged,
-} from '../../../../helpers/stub';
+import { recordingLog, failOnErrorsLogged } from '../../../../helpers/stub';
 import {
   closeViews,
   openView,
@@ -33,7 +29,7 @@ import { FakeHost } from '../../../../helpers/fakeHost';
 import { removeFolder } from '../../../../helpers/tempFolders';
 
 suite('Git tool of worktrees', () => {
-  const { log, error: logged } = recordingLog();
+  const { log, info, error: logged } = recordingLog();
   failOnErrorsLogged(logged);
   let folder: string;
   let repository: TempRepository;
@@ -215,10 +211,9 @@ suite('Git tool of worktrees', () => {
     } finally {
       view.connection.dispose();
     }
-    takeErrorsLogged(
-      logged,
-      /^Refreshing the tab failed$/,
-      /^git .* failed: spawn .* ENOENT$/,
+    assert.ok(
+      info.includes('Refreshing the tab failed'),
+      JSON.stringify(info.slice(-6)),
     );
   });
 
@@ -252,10 +247,9 @@ suite('Git tool of worktrees', () => {
     } finally {
       view.connection.dispose();
     }
-    takeErrorsLogged(
-      logged,
-      /^Refreshing the tab failed$/,
-      /^git .* failed: spawn .* ENOENT$/,
+    assert.ok(
+      info.includes('Refreshing the tab failed'),
+      JSON.stringify(info.slice(-6)),
     );
   });
 

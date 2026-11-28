@@ -38,9 +38,14 @@ export class Runs {
           ? thrown
           : { root: asked, error: thrown };
       const text = gitErrorText(error);
-      this.log.error(failed);
-      this.log.error(error instanceof Error ? error : text);
       const gone = root !== undefined && (await this.folderGone(root));
+      if (gone) {
+        this.log.info(failed);
+        this.log.info(text);
+      } else {
+        this.log.error(failed);
+        this.log.error(error instanceof Error ? error : text);
+      }
       if (root === undefined || this.sessions.isActiveIn(session, root)) {
         session.post({
           type: 'error',
@@ -51,13 +56,15 @@ export class Runs {
   }
 
   private async folderGone(root: string): Promise<boolean> {
-    const tab = this.tabStates.get(root);
-    if (!tab || ((await isFolder(root)) && (await hasGitFolder(root)))) {
+    if ((await isFolder(root)) && (await hasGitFolder(root))) {
       return false;
     }
-    tab.isRepository = false;
-    if (tab.refreshError !== undefined) {
-      tab.refreshError = strings.messages.notRepository(root);
+    const tab = this.tabStates.get(root);
+    if (tab !== undefined) {
+      tab.isRepository = false;
+      if (tab.refreshError !== undefined) {
+        tab.refreshError = strings.messages.notRepository(root);
+      }
     }
     return true;
   }

@@ -1,3 +1,4 @@
+import { isFolder } from './folders';
 import * as path from 'node:path';
 import { runningGits } from './run';
 import { listWorktrees, type Worktree } from './repositoryLocation';
@@ -137,8 +138,12 @@ export class Worktrees {
     try {
       return await this.worktreesOf(repository, known);
     } catch (error) {
-      this.log.error(strings.log.listingWorktreesFailed(repository));
-      this.log.error(error);
+      if (await isFolder(repository)) {
+        this.log.error(strings.log.listingWorktreesFailed(repository));
+        this.log.error(error);
+      } else {
+        this.log.info(strings.log.listingWorktreesFailed(repository));
+      }
       return undefined;
     }
   }

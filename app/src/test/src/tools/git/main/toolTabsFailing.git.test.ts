@@ -48,7 +48,7 @@ suite('Git tool with tabs that fail', () => {
   let fixture: ViewRepositories['fixture'];
   let other: string;
 
-  const { log, error: logged } = recordingLog();
+  const { log, info, error: logged } = recordingLog();
   failOnErrorsLogged(logged);
 
   beforeAll(async () => {
@@ -221,11 +221,11 @@ suite('Git tool with tabs that fail', () => {
       },
       { watched: true },
     );
-    takeErrorsLogged(
-      logged,
-      /^Listing the worktrees of .*removed failed$/,
-      /^Showing tab .* failed$/,
-      /^git .* failed: spawn .* ENOENT$/,
+    assert.ok(
+      info.some((line) =>
+        /^Listing the worktrees of .*removed failed$/.test(line),
+      ) && info.some((line) => /^Showing tab .* failed$/.test(line)),
+      JSON.stringify(info.slice(-6)),
     );
   });
 
@@ -245,7 +245,10 @@ suite('Git tool with tabs that fail', () => {
         strings.messages.notRepository(unmade.root),
       );
     });
-    takeErrorsLogged(logged, /^Refreshing the tab failed$/, /^git .* failed: /);
+    assert.ok(
+      info.includes('Refreshing the tab failed'),
+      JSON.stringify(info.slice(-4)),
+    );
   });
 
   test('opens the tab shown again when it is clicked once its folder, missing as it opened, is a repository', async () => {
@@ -272,10 +275,11 @@ suite('Git tool with tabs that fail', () => {
       },
       { watched: true },
     );
-    takeErrorsLogged(
-      logged,
-      /^Listing the worktrees of .*later failed$/,
-      /^git worktree list .* failed: spawn .* ENOENT$/,
+    assert.ok(
+      info.some((line) =>
+        /^Listing the worktrees of .*later failed$/.test(line),
+      ),
+      JSON.stringify(info.slice(-6)),
     );
   });
 
