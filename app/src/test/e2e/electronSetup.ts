@@ -1,6 +1,7 @@
 import { afterEach, beforeEach } from 'vitest';
 import { errorsLoggedSince } from './appLogs';
 import { assertDisplay } from './display';
+import { forgetAllowedErrors, unexpectedErrors } from './loggedErrors';
 
 assertDisplay();
 
@@ -8,10 +9,11 @@ let started = Date.now();
 
 beforeEach(() => {
   started = Date.now();
+  forgetAllowedErrors();
 });
 
 afterEach(({ task }) => {
-  const errors = errorsLoggedSince(started - 1000);
+  const errors = errorsLoggedSince(started);
   if (errors.length === 0) {
     return;
   }
@@ -19,9 +21,12 @@ afterEach(({ task }) => {
     console.error(
       `The app logged these errors while the test ran:\n${errors.join('\n')}`,
     );
-  } else {
-    console.warn(
-      `[errors logged] ${task.file.name} > ${task.name}\n${errors.join('\n')}`,
+    return;
+  }
+  const unexpected = unexpectedErrors(errors);
+  if (unexpected.length > 0) {
+    throw new Error(
+      `The app logged these errors while the test ran, which no test allowed:\n${unexpected.join('\n')}`,
     );
   }
 });

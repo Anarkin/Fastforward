@@ -13,6 +13,7 @@ import {
 } from './appFixtures';
 import { cellOf, untilDiffLine } from './diffSeen';
 import { waitForCount, waitForFocus } from './waits';
+import { allowErrorsLogged } from './loggedErrors';
 import { waitFor } from '../helpers/fixtures';
 import { commitBubble, commitRow, commitSeen, commitsSeen } from './commitRows';
 import { fileRow, filesSeen } from './fileRows';
@@ -283,6 +284,7 @@ suite('App', () => {
   });
 
   test('gives the keyboard back to the commit list once the Fetch button it is on is disabled while fetching', async () => {
+    allowErrorsLogged(/Fetching every remote failed|git .*fetch .* failed/);
     const stop = path.join(folder, 'stop-fetch').replaceAll('\\', '/');
     const fetchButton = page.locator('.pin-pair > .nav-button').first();
     await repository.git('remote', 'add', 'origin', 'ssh://stalled.invalid/x');
