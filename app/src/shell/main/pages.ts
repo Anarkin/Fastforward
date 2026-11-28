@@ -11,6 +11,7 @@ export class Pages {
   private readonly windowsOfPages = new WeakMap<Page, string>();
   private readonly windowsSent = new WeakMap<Page, string>();
   private focusedWindow: string | undefined;
+  private focusTold = false;
   private unsentNotices: readonly ToWebviewOf<'notice'>[] = [];
 
   constructor(
@@ -64,11 +65,12 @@ export class Pages {
 
   focus(window: string): void {
     this.focusedWindow = window;
+    this.focusTold = true;
   }
 
   showing(window: string, page: Page): void {
     this.pages.set(window, page);
-    if (this.laidOut(window)) {
+    if (!this.focusTold && this.laidOut(window)) {
       this.focusedWindow = window;
     }
   }

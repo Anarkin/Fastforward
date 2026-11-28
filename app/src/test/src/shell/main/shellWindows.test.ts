@@ -219,6 +219,22 @@ suite('Shell with several windows', () => {
     }
   });
 
+  test('asks about the folders of ff in the window with the focus, not in the one whose page reloaded last, as saving the settings reloads every page and left the question in the window behind', async () => {
+    const work = tempFolder('work');
+    try {
+      const { first, second } = await twoWindows(log, noGit);
+      first.shell.focus('1');
+      second.connection.dispose();
+      const reloaded = attach(first.view, '2');
+      await reloaded.connection.receive({ type: 'ready' });
+      await first.shell.openFolders([work]);
+      assert.deepStrictEqual(first.page.last('chooseTool')?.folders, [work]);
+      assert.strictEqual(reloaded.page.last('chooseTool'), undefined);
+    } finally {
+      removeFolder(work);
+    }
+  });
+
   test('tells the window kept ready for a tab torn off neither the notices waiting for a window nor the folders asked about, as it shows them only once a tab is torn into it, long after they were answered or gone', async () => {
     const work = tempFolder('work');
     try {
