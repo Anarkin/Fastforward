@@ -65,6 +65,7 @@ async function answeringToQuit(
 }
 
 const closedByTests = new WeakSet<ElectronApplication>();
+const profileOf = new WeakMap<ElectronApplication, string>();
 
 export async function closeOrKill(app: ElectronApplication): Promise<void> {
   closedByTests.add(app);
@@ -74,7 +75,9 @@ export async function closeOrKill(app: ElectronApplication): Promise<void> {
   try {
     await within(closing, 'the app to close');
   } catch {
-    console.warn(`[killed at quit] ${expect.getState().testPath ?? ''}`);
+    console.warn(
+      `[killed at quit] ${expect.getState().testPath ?? ''}\n${lastLogged(profileOf.get(app) ?? '', 30).join('\n')}`,
+    );
     killWithChildren(app.process());
     closing.catch(() => undefined);
   } finally {
@@ -167,6 +170,7 @@ export async function launchApp(
     colorScheme,
     ...(env === undefined ? {} : { env }),
   });
+  profileOf.set(app, profile);
   app.process().once('exit', (code, signal) => {
     if (!closedByTests.has(app)) {
       process.stderr.write(
