@@ -6,8 +6,9 @@ import { movedOut, presentIn, type Present } from './movedOut';
 import { itemsAt } from './archiveFiles';
 import { reasonOf } from '../../../lib/main/reasons';
 import type { ArchiveAccess, OpenedArchive } from './archives';
-import type { Packing, PackOptions } from './archiveReader';
+import type { Packing } from './archiveReader';
 import type { ArchiveBranch } from './archiveTree';
+import type { AddOptions } from './archiveChanges';
 
 export interface ItemsOfArchive {
   readonly archive: OpenedArchive;
@@ -25,7 +26,7 @@ export async function copiedBetween(
   from: ItemsOfArchive,
   into: { readonly archive: OpenedArchive; readonly inner: readonly string[] },
   move: boolean,
-  options: PackOptions,
+  options: AddOptions,
 ): Promise<Packing> {
   const { signal, onProgress } = options;
   options.onTotals?.({ files: from.files, bytes: from.bytes });

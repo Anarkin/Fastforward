@@ -6,6 +6,12 @@ import { folderKey } from '../shared/paths';
 import { removed } from './workFolders';
 import type { ArchiveReader, PackOptions, Packing } from './archiveReader';
 import type { OpenedArchive } from './archives';
+import { sampledVersion } from '../../../lib/main/fileVersions';
+import { ArchiveTree } from './archiveTree';
+
+export interface AddOptions extends PackOptions {
+  readonly free?: readonly string[];
+}
 
 const firstVolume = /\.0{2,}1$/;
 
@@ -206,14 +212,54 @@ export class ArchiveChanges {
     });
   }
 
+  private async takenSince(
+    reader: ArchiveReader,
+    archive: OpenedArchive,
+    inner: readonly string[],
+    free: readonly string[],
+    password: { readonly password?: string },
+  ): Promise<string[]> {
+    const stats = await fs.promises.stat(archive.file);
+    if ((await sampledVersion(archive.file, stats)) === archive.version) {
+      return [];
+    }
+    const listing = await reader.list(
+      archive.file,
+      undefined,
+      password.password,
+    );
+    if (listing.kind !== 'listed') {
+      return [];
+    }
+    const { platform } = this.access;
+    const there = new Set(
+      (new ArchiveTree(listing.items, platform).entries(inner) ?? []).map(
+        (entry) => folderKey(entry.name, platform),
+      ),
+    );
+    return free.filter((name) =>
+      there.has(folderKey(path.basename(name), platform)),
+    );
+  }
+
   addItems(
     archive: OpenedArchive,
     inner: readonly string[],
     folder: string,
     items: readonly string[],
-    options: PackOptions = {},
+    { free = [], ...options }: AddOptions = {},
   ): Promise<Packing> {
     return this.updating(archive, async (reader, password) => {
+      const taken =
+        free.length === 0
+          ? []
+          : await this.takenSince(reader, archive, inner, free, password);
+      if (taken.length > 0) {
+        return {
+          kind: 'refused',
+          reason: strings.commander.takenMeanwhile(taken),
+        };
+      }
       const adding = (from: string, names: readonly string[]) =>
         this.listedIn((listIn) =>
           reader.add(archive.file, from, names, {

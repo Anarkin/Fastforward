@@ -171,13 +171,10 @@ export class ArchiveTransferCommands {
                 kept.map((name) => stock(path.join(folder, name))),
               )
             : [];
-        const added = await archives.addItems(
-          archive,
-          inner,
-          folder,
-          kept,
-          options,
-        );
+        const added = await archives.addItems(archive, inner, folder, kept, {
+          ...options,
+          free: kept.filter((name) => !clashing.includes(name)),
+        });
         if (!move || added.kind === 'refused') {
           return added;
         }
@@ -314,7 +311,12 @@ export class ArchiveTransferCommands {
           },
           into,
           move,
-          options,
+          {
+            ...options,
+            free: kept
+              .filter((name) => !clashing.includes(name))
+              .map((name) => path.basename(name)),
+          },
         ),
       ),
     );

@@ -13,15 +13,23 @@ import { archiveItem, zipped } from './fakeArchives';
 
 suite('Commander tool in archives', () => {
   test('copies and moves items into the folder of an archive on the other side, only with an answer about items there already, skipping or replacing them as answered, deleting the originals of a move once packed, and not the archive into itself', async () => {
-    const { tool, page, send, archived, changedInArchives, removed, notices } =
-      commander({
-        [root]: [
-          file('a.zip'),
-          file('top.txt'),
-          file('new.txt'),
-          file('locked.txt'),
-        ],
-      });
+    const {
+      tool,
+      page,
+      send,
+      archived,
+      changedInArchives,
+      freeAsked,
+      removed,
+      notices,
+    } = commander({
+      [root]: [
+        file('a.zip'),
+        file('top.txt'),
+        file('new.txt'),
+        file('locked.txt'),
+      ],
+    });
     archived.set(at('a.zip'), zipped);
     await tool.show(page, tab);
     await send({ type: 'enterArchive', tab: '1', side: 'left', name: 'a.zip' });
@@ -71,6 +79,11 @@ suite('Commander tool in archives', () => {
       ['add', at('a.zip'), [], root, ['new.txt']],
       ['add', at('a.zip'), [], root, ['top.txt', 'new.txt']],
       ['add', at('a.zip'), [], root, ['new.txt', 'locked.txt']],
+    ]);
+    assert.deepStrictEqual(freeAsked, [
+      ['new.txt'],
+      ['new.txt'],
+      ['new.txt', 'locked.txt'],
     ]);
     assert.deepStrictEqual(removed, [at('new.txt'), at('locked.txt')]);
     assert.deepStrictEqual(

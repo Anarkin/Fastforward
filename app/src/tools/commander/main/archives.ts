@@ -17,7 +17,7 @@ import type {
   Packing,
   Refused,
 } from './archiveReader';
-import { ArchiveChanges } from './archiveChanges';
+import { ArchiveChanges, type AddOptions } from './archiveChanges';
 
 export interface OpenedArchive {
   readonly file: string;
@@ -77,7 +77,7 @@ export interface ArchiveAccess {
     inner: readonly string[],
     folder: string,
     items: readonly string[],
-    options?: PackOptions,
+    options?: AddOptions,
   ): Promise<Packing>;
   test(file: string, options?: PackOptions): Promise<Packing>;
 }
@@ -452,7 +452,7 @@ export class Archives implements ArchiveAccess {
     inner: readonly string[],
     folder: string,
     items: readonly string[],
-    options?: PackOptions,
+    options?: AddOptions,
   ): Promise<Packing> {
     return this.changes.addItems(archive, inner, folder, items, options);
   }

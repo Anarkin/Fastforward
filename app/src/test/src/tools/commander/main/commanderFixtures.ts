@@ -147,6 +147,7 @@ export function commander(
     packed,
     removedFromArchives,
     changedInArchives,
+    freeAsked,
     tested,
     archiveTests,
   } = fakeArchives();
@@ -471,6 +472,7 @@ export function commander(
     packed,
     removedFromArchives,
     changedInArchives,
+    freeAsked,
     tested,
     archiveTests,
     counting,

@@ -35,6 +35,7 @@ export function fakeArchives() {
   const packed: PackPlan[] = [];
   const removedFromArchives: (readonly [string, readonly string[]])[] = [];
   const changedInArchives: unknown[] = [];
+  const freeAsked: (readonly string[])[] = [];
   const tested: string[] = [];
   const archiveTests = new Map<string, string>();
   const passwordRight = (archive: string) =>
@@ -88,8 +89,9 @@ export function fakeArchives() {
           : { kind: 'refused', reason: refused },
       );
     },
-    addItems: (archive, inner, from, items) => {
+    addItems: (archive, inner, from, items, options) => {
       changedInArchives.push(['add', archive.file, inner, from, items]);
+      freeAsked.push(options?.free ?? []);
       return Promise.resolve(
         copies.addRefused === undefined
           ? { kind: 'packed' }
@@ -254,6 +256,7 @@ export function fakeArchives() {
     packed,
     removedFromArchives,
     changedInArchives,
+    freeAsked,
     tested,
     archiveTests,
   };

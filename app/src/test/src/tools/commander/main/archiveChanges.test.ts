@@ -435,4 +435,81 @@ suite('Archives', () => {
       ['a.zip', 'a.zip.tmp'],
     );
   });
+
+  test('refuses to add an item whose name another change took while it waited its turn, rather than replacing what that change added, listing the archive again only once it changed', async () => {
+    const zip = path.join(folder, 'a.zip');
+    fs.writeFileSync(zip, 'zip');
+    const source = path.join(folder, 'source');
+    fs.mkdirSync(source);
+    fs.writeFileSync(path.join(source, 'report.docx'), 'mine');
+    fs.writeFileSync(path.join(source, 'other.txt'), 'other');
+    let listed = ['docs/a.txt'];
+    let lists = 0;
+    const added: (readonly string[])[] = [];
+    const reader: ArchiveReader = {
+      pack: notPacked,
+      test: notPacked,
+      rename: notPacked,
+      remove: notPacked,
+      extract: () => Promise.resolve(undefined),
+      list: () => {
+        lists += 1;
+        return Promise.resolve({
+          kind: 'listed',
+          items: listed.map((name) => item(name)),
+        });
+      },
+      add: (file, _from, items) => {
+        added.push(items);
+        fs.appendFileSync(file, items.join());
+        listed = [...listed, ...items];
+        return Promise.resolve({ kind: 'packed' });
+      },
+    };
+    const archives = new Archives(reader, 'linux', workFolder);
+    const opened = await archives.open(zip);
+    assert.ok(opened.kind === 'opened');
+    assert.strictEqual(lists, 1);
+
+    const first = archives.addItems(
+      opened.archive,
+      [],
+      source,
+      ['report.docx'],
+      {
+        free: ['report.docx'],
+      },
+    );
+    const second = archives.addItems(
+      opened.archive,
+      [],
+      source,
+      ['report.docx', 'other.txt'],
+      { free: ['report.docx', 'other.txt'] },
+    );
+    assert.deepStrictEqual(await first, { kind: 'packed' });
+    assert.deepStrictEqual(await second, {
+      kind: 'refused',
+      reason: strings.commander.takenMeanwhile(['report.docx']),
+    });
+    assert.deepStrictEqual(added, [['report.docx']]);
+    assert.strictEqual(lists, 2);
+
+    const reopened = await archives.open(zip);
+    assert.ok(reopened.kind === 'opened');
+    const listsBefore = lists;
+    assert.deepStrictEqual(
+      await archives.addItems(
+        reopened.archive,
+        ['docs'],
+        source,
+        ['other.txt'],
+        {
+          free: ['other.txt'],
+        },
+      ),
+      { kind: 'packed' },
+    );
+    assert.strictEqual(lists, listsBefore);
+  });
 });
