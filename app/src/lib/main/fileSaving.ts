@@ -45,6 +45,8 @@ export class ReadOnlyFile extends Error {}
 
 export class NoRoomToSave extends Error {}
 
+export class NotPutBack extends Error {}
+
 export class KeptBeside extends Error {
   constructor(
     readonly beside: string,

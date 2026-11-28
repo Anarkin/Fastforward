@@ -285,10 +285,11 @@ suite('Commander tool in archives', () => {
       assert.strictEqual(text, 'the top.txt of the archive');
       const save = async (insert: string) => {
         fs.writeFileSync(copy, `${insert}${fs.readFileSync(copy, 'utf8')}`);
-        tool.copySaved(copy);
+        const put = tool.copySaved(copy);
         await settled();
+        return put;
       };
-      await save('Changed: ');
+      assert.strictEqual(await save('Changed: '), true);
       assert.strictEqual(
         fs.readFileSync(copy, 'utf8'),
         'Changed: the top.txt of the archive',
@@ -296,8 +297,11 @@ suite('Commander tool in archives', () => {
       assert.deepStrictEqual(made.changedInArchives, [
         ['add', at('a.zip'), [], path.dirname(copy), ['top.txt']],
       ]);
-      await save('Again: ');
-      assert.strictEqual(made.changedInArchives.length, 2);
+      made.copies.addRefused = 'Access is denied.';
+      assert.strictEqual(await save('Refused: '), false);
+      made.copies.addRefused = undefined;
+      assert.strictEqual(await save('Again: '), true);
+      assert.strictEqual(made.changedInArchives.length, 3);
       assert.deepStrictEqual(page.of('askUpdate'), []);
 
       await tool.show(page, tab);
@@ -307,7 +311,7 @@ suite('Commander tool in archives', () => {
       assert.ok(!fs.existsSync(newCopy));
       editTab('9', newCopy);
       fs.writeFileSync(newCopy, 'new');
-      tool.copySaved(newCopy);
+      void tool.copySaved(newCopy);
       await settled();
       assert.strictEqual(fs.readFileSync(newCopy, 'utf8'), 'new');
       assert.deepStrictEqual(made.changedInArchives.at(-1), [

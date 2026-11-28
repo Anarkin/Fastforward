@@ -351,11 +351,11 @@ export class ArchiveCopies {
     await this.host.shell().openEdit(page, copy);
   }
 
-  editedCopySaved(copy: string): void {
+  editedCopySaved(copy: string): Promise<boolean> {
     const edited = this.editedCopies.get(copy);
-    if (edited !== undefined) {
-      this.putBack(edited.archives, edited.archive, edited.inner, copy);
-    }
+    return edited === undefined
+      ? Promise.resolve(true)
+      : this.putBack(edited.archives, edited.archive, edited.inner, copy);
   }
 
   putBackOf(
@@ -429,7 +429,7 @@ export class ArchiveCopies {
             );
             stamp = (await stampNow()) ?? now;
             if (update) {
-              this.putBack(archives, archive, inner, copy, marked);
+              void this.putBack(archives, archive, inner, copy, marked);
             }
           }
         } while (again);
@@ -520,7 +520,8 @@ export class ArchiveCopies {
     inner: readonly string[],
     copy: string,
     whenPut: () => Promise<void> = () => Promise.resolve(),
-  ): void {
+  ): Promise<boolean> {
+    const { promise, resolve } = Promise.withResolvers<boolean>();
     this.transfers.start(
       {
         plan: {
@@ -533,18 +534,26 @@ export class ArchiveCopies {
         archive: { job: 'update', file: archive.file },
       },
       archiveJob(path.basename(archive.file), async (options) => {
-        const packed = await archives.addItems(
-          archive,
-          inner,
-          path.dirname(copy),
-          [path.basename(copy)],
-          options,
-        );
-        if (packed.kind === 'packed' && packed.warning === undefined) {
+        const packed = await archives
+          .addItems(
+            archive,
+            inner,
+            path.dirname(copy),
+            [path.basename(copy)],
+            options,
+          )
+          .catch((error: unknown) => {
+            resolve(false);
+            throw error;
+          });
+        const put = packed.kind === 'packed' && packed.warning === undefined;
+        if (put) {
           await whenPut();
         }
+        resolve(put);
         return packed;
       }),
     );
+    return promise;
   }
 }

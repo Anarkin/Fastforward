@@ -19,6 +19,7 @@ export function fakeArchives() {
   const copies = {
     folder: '',
     refused: undefined as string | undefined,
+    addRefused: undefined as string | undefined,
     wrongPasswordLeavesEmpty: false,
   };
   let extractions = 0;
@@ -89,7 +90,11 @@ export function fakeArchives() {
     },
     addItems: (archive, inner, from, items) => {
       changedInArchives.push(['add', archive.file, inner, from, items]);
-      return Promise.resolve({ kind: 'packed' });
+      return Promise.resolve(
+        copies.addRefused === undefined
+          ? { kind: 'packed' }
+          : { kind: 'refused', reason: copies.addRefused },
+      );
     },
     extract: async (archive, paths, options) => {
       extracted.push(paths);

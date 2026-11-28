@@ -81,7 +81,7 @@ const strays: readonly Buffer[] = [
   Buffer.from([0x61, 0xc3, 0x28, 0x0a, 0xe2, 0x82, 0xac, 0x0a]),
 ];
 
-const editingOnDisk = () => {
+const editingOnDisk = (putBack = { now: true }) => {
   const saved: string[] = [];
   const notices: string[] = [];
   const page = new EditorPage();
@@ -96,6 +96,7 @@ const editingOnDisk = () => {
       readOnlyCopy: () => false,
       copySaved: (file) => {
         saved.push(file);
+        return Promise.resolve(putBack.now);
       },
     }),
     {
@@ -159,6 +160,27 @@ suite('Editing files on disk', () => {
       assert.deepStrictEqual(fs.readFileSync(file), bytes, name);
       assert.deepStrictEqual(notices, [], name);
     }
+  });
+
+  test('keeps a file of an archive unsaved while its copy could not be put back into the archive, so closing it still asks, as its save read as done whatever the put-back did', async () => {
+    const file = written('a.txt', Buffer.from('a\n'));
+    const putBack = { now: false };
+    const { edits, page, saved, notices, textOf } = editingOnDisk(putBack);
+    assert.strictEqual(await textOf('1', file), 'a\n');
+    await edits.receive(page, editFrom(page, '1', { from: 0, insert: 'X' }));
+    assert.strictEqual(await edits.save(page, '1'), false);
+    assert.deepStrictEqual(saved, [file]);
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), 'Xa\n');
+    assert.strictEqual(edits.unsaved('1'), true);
+    putBack.now = true;
+    assert.strictEqual(await edits.save(page, '1'), true);
+    assert.strictEqual(edits.unsaved('1'), false);
+    assert.deepStrictEqual(saved, [file, file]);
+    assert.deepStrictEqual(notices, []);
+    assert.deepStrictEqual(
+      page.messages.filter((message) => message.type === 'askOverwrite'),
+      [],
+    );
   });
 
   test('saves a character typed at the start of each file as its encoding writes it, after its byte order mark, changing no other byte', async () => {
@@ -284,7 +306,7 @@ suite('Editing files on disk', () => {
       watch: () => () => {},
       codePage: () => Promise.resolve('utf-8'),
       readOnlyCopy: () => false,
-      copySaved: () => {},
+      copySaved: () => Promise.resolve(true),
     });
     const size = 50 * 1024 * 1024 + 1;
     const [one, other] = ['one.log', 'other.log'].map((name) =>

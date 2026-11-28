@@ -20,6 +20,7 @@ import type { RecoveryCopies } from '../../../lib/main/recoveryCopies';
 import {
   KeptBeside,
   NoRoomToSave,
+  NotPutBack,
   ReadOnlyFile,
   type Saved,
 } from '../../../lib/main/fileSaving';
@@ -702,6 +703,13 @@ export class Editing {
       opened.saving = false;
       if (error instanceof ReadOnlyFile) {
         this.ask(page, tab, file, { type: 'askOverwrite', tab });
+      } else if (error instanceof NotPutBack) {
+        opened.savingOver = undefined;
+        opened.read = {
+          ...opened.read,
+          made: false,
+          stamp: bytesVersion(written.bytes),
+        };
       } else {
         this.shell.notice(page, {
           level: 'error',

@@ -5,7 +5,7 @@ import { fs } from '../../../lib/main/files';
 import { firstBytes } from '../../../components/encodings/main/encodingDetection';
 import type { EditingAccess } from './editing';
 import { maxEditedBytes } from './editing';
-import { saveFile } from '../../../lib/main/fileSaving';
+import { NotPutBack, saveFile } from '../../../lib/main/fileSaving';
 import { bytesVersion } from '../../../lib/main/fileVersions';
 import type { Saved } from '../../../lib/main/fileSaving';
 import type { TextDefaults } from './textDefaults';
@@ -27,7 +27,7 @@ export interface EditingFilesAccess {
   ) => Promise<TextDefaults>;
   readonly editorSources?: (file: string) => Promise<readonly EndingSource[]>;
   readonly readOnlyCopy: (file: string) => boolean;
-  readonly copySaved: (file: string) => void;
+  readonly copySaved: (file: string) => Promise<boolean>;
   readonly recovery?: RecoveryCopies;
 }
 
@@ -67,7 +67,9 @@ export function editingFiles(access: EditingFilesAccess): EditingAccess {
             overwriteReadOnly: overwriting,
           }))
       )(file, bytes, overwriteReadOnly);
-      access.copySaved(file);
+      if (!(await access.copySaved(file))) {
+        throw new NotPutBack();
+      }
       return saved;
     },
     codePage: () => access.codePage(),

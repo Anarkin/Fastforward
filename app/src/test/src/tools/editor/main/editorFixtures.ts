@@ -17,6 +17,7 @@ export function editor({
     readOnlyCopy: (file) => viewedCopies.includes(file),
     copySaved: (file) => {
       saved.push(file);
+      return Promise.resolve(true);
     },
     viewEdited: (_page, file, start) => {
       viewed.push([file, start]);

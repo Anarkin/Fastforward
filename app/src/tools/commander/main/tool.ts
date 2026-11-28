@@ -292,8 +292,8 @@ export class CommanderTool implements Tool<'commander'> {
     );
   }
 
-  copySaved(file: string): void {
-    this.copies.editedCopySaved(file);
+  copySaved(file: string): Promise<boolean> {
+    return this.copies.editedCopySaved(file);
   }
 
   icon(url: URL): Promise<Response> {

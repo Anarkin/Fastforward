@@ -254,7 +254,7 @@ export function newView(
         closesBrackets: () => false,
         viewedCopy: () => false,
         readOnlyCopy: () => false,
-        copySaved: () => undefined,
+        copySaved: () => Promise.resolve(true),
         viewEdited: () => Promise.resolve(),
         compareHistory: (page, file) => diff.open(page, [file]),
         recovery: recovered.recovery,
