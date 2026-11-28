@@ -183,6 +183,20 @@ suite('Graph shapes', () => {
     assert.deepStrictEqual(merged({ workingTree: true }).rects, [
       { x: 6, y: 7, width: 7, height: 7, color: 3 },
     ]);
+    assert.deepStrictEqual(
+      merged({
+        merge: 'collapsed',
+        hidden: 12,
+        lines: [
+          { from: 0, to: 0, color: 3, bottom: false },
+          { from: 0, to: 0, color: 3, bottom: true },
+        ],
+      }).rects.map(({ y, height }) => [y, y + height]),
+      [
+        [0, 4],
+        [17, 20],
+      ],
+    );
   });
   test('sizes the ring of a collapsed merge by how many commits it folds, a square for a stash as for the uncommitted changes, and folds lanes past the widest graph onto its last lane', () => {
     const ring = (hidden: number | undefined) =>

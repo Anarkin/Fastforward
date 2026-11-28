@@ -7,6 +7,7 @@ import type {
   RowHit,
 } from '../../../../../tools/git/page/commitHits';
 import { boxOf, menuOf, tipOf } from '../../../../../tools/git/page/commitTips';
+import { strings } from '../../../../../lib/shared/strings';
 
 const dot = { left: 1, top: 55, width: 16, height: 16 };
 
@@ -123,7 +124,10 @@ suite('Commit tips', () => {
       undefined,
       undefined,
     );
-    assert.ok(Reflect.get(pressed, 'aria-label'));
+    assert.strictEqual(
+      Reflect.get(pressed, 'aria-label'),
+      strings.navigation.pull,
+    );
     assert.deepStrictEqual(
       boxOf({ kind: 'action', row, bubble, action }),
       action,

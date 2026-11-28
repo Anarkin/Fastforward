@@ -615,4 +615,17 @@ suite('Measures of the diff kept for the next diff shown', () => {
     assert.strictEqual(store.getState().diffMeasures.wrapColumns, columns);
     assert.deepStrictEqual(columns, { left: 80, right: 79 });
   });
+
+  test('keeps the options of the commit filter as more is typed into it, rather than setting them back to plain at each character', () => {
+    const store = createGitStore(noop);
+    store.setState({ tab: { ...store.getState().tab, root: '/repo' } });
+    const { filterCommits } = store.getState();
+    const options = { ...plainSearch, caseSensitive: true, regex: true };
+    filterCommits('fi', options);
+    filterCommits('fix');
+    assert.deepStrictEqual(store.getState().commitFilters.get('/repo'), {
+      query: 'fix',
+      options,
+    });
+  });
 });

@@ -36,6 +36,11 @@ suite('Commit list without its working tree row', () => {
       withoutWorkingTreeLink(graphRow(1, link), 5, undefined),
       graphRow(1),
     );
+    const stash = { from: 2, to: 2, color: 2, bottom: true, dashed: true };
+    assert.deepStrictEqual(
+      withoutWorkingTreeLink(graphRow(1, link, stash), 0, 2),
+      graphRow(1, stash),
+    );
   });
 });
 

@@ -13,6 +13,7 @@ import {
 import { useOpenMenu } from './menus';
 import { useGit, useGitActions } from './store';
 import { boxOf, menuOf, tipOf } from './commitTips';
+import { bubbleAct } from './bubbleActs';
 
 export interface Tipped {
   readonly key: string;
@@ -94,17 +95,24 @@ export function useCommitPointer({
   }, [list]);
 
   const act = (hit: Extract<Hit, { kind: 'action' }>) => {
-    const { look, checkedOut, running } = hit.bubble.bubble;
-    const key = hit.action.key;
-    if (running.includes(key)) {
-      return;
-    }
-    if (look.kind === 'tag') {
-      pushTag(look.text);
-    } else if (checkedOut) {
-      (key === 'pull' ? pull : push)();
-    } else {
-      (key === 'pull' ? pullBranch : pushBranch)(look.text);
+    const done = bubbleAct(hit);
+    switch (done?.kind) {
+      case 'pull':
+        pull();
+        return;
+      case 'push':
+        push();
+        return;
+      case 'pushTag':
+        pushTag(done.name);
+        return;
+      case 'pullBranch':
+        pullBranch(done.name);
+        return;
+      case 'pushBranch':
+        pushBranch(done.name);
+        return;
+      default:
     }
   };
 

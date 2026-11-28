@@ -107,4 +107,20 @@ suite('Places menu', () => {
     stash.onClick?.();
     assert.deepStrictEqual(jumped, ['m', 'abcdef1234', 's']);
   });
+
+  test('goes to the commit of a branch or tag picked in its submenu, not to its name', () => {
+    const picked: string[] = [];
+    const places = placesMenu(
+      { bookmarks: [], refs, groups: indexRefs(refs), stashes: [] },
+      (commit) => picked.push(commit),
+    );
+    for (const label of ['Local branches', 'Tags']) {
+      const group = named(places, label);
+      assert.ok(group && !('separator' in group));
+      const [first] = leavesOf(group.submenu ?? []);
+      assert.ok(first && !('separator' in first));
+      first.onClick?.();
+    }
+    assert.deepStrictEqual(picked, ['t', 'v']);
+  });
 });

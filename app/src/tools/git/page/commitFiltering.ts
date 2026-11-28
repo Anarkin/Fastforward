@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { columnFocusOf } from '../../../lib/page/columnFocus';
-import {
-  plainSearch,
-  sameSearchOptions,
-} from '../../../lib/shared/searchOptions';
+import { plainSearch } from '../../../lib/shared/searchOptions';
 import type { CommitInfo } from '../shared/protocol';
 import { filteredHistory, filterLimit } from './commitFilter';
 import type { CommitHistory } from './commitHistory';
 import { useCommitSurroundings } from './crowdedBubbles';
-import { foundCommits, hashQuery, textQuery } from './commitQuery';
+import { foundCommits, hashQuery, searchFound, textQuery } from './commitQuery';
 import { commitFilterOf } from './selectors';
 import { useGit, useGitActions } from './store';
 
@@ -51,11 +48,7 @@ export function useCommitFilter(asked: number) {
     () =>
       text === undefined
         ? noSearch
-        : searched?.query === text &&
-            searched.limit === filterLimit &&
-            sameSearchOptions(searched.options, options)
-          ? searched.result
-          : undefined,
+        : searchFound(text, options, filterLimit, searched),
     [text, searched, options],
   );
   const narrowing = hash !== undefined || text !== undefined;
