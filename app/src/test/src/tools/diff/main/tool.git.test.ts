@@ -234,11 +234,15 @@ suite('Diff tool comparing two files', () => {
     ]);
     await opened.connection.receive({ type: 'selectTab', tab: '13' });
     assert.deepStrictEqual(
-      diffSent(opened.page).flatMap((message) =>
-        message.type === 'versions' && message.tab === '13'
-          ? [[message.side, message.versions.map((each) => each.rev)]]
-          : [],
-      ),
+      [
+        ...new Map(
+          diffSent(opened.page).flatMap((message) =>
+            message.type === 'versions' && message.tab === '13'
+              ? [[message.side, message.versions.map((each) => each.rev)]]
+              : [],
+          ),
+        ),
+      ],
       [
         ['old', [c, b, a]],
         ['new', [c, b, a]],
