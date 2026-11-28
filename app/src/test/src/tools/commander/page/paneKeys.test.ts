@@ -65,6 +65,13 @@ suite('Commander keys', () => {
       ),
       { act: { kind: 'delete', names: ['a.txt', 'b.txt'], permanently: true } },
     );
+    assert.deepStrictEqual(paneKey(pressed('F8'), at('a.txt')), {
+      act: { kind: 'delete', names: ['a.txt'], permanently: false },
+    });
+    assert.deepStrictEqual(
+      paneKey(pressed('F8', { shiftKey: true }), at('a.txt')),
+      { act: { kind: 'delete', names: ['a.txt'], permanently: true } },
+    );
     assert.deepStrictEqual(paneKey(pressed('Delete'), at('..')), {});
   });
 

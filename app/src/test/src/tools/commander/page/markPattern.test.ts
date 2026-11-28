@@ -34,6 +34,9 @@ suite('Marking the rows of a side by a pattern', () => {
     assert.deepStrictEqual(matching('*', 'linux').length, 6);
     assert.deepStrictEqual(matching(' ; ', 'linux'), []);
     assert.deepStrictEqual(matching('(a).png', 'linux'), []);
+    assert.strictEqual(patternMatcher('*.c', 'linux')('abc'), false);
+    assert.strictEqual(patternMatcher('a.c', 'linux')('abc'), false);
+    assert.strictEqual(patternMatcher('*.c', 'linux')('ab.c'), true);
   });
 
   test('gives the keys of the rows whose names a pattern matches, folders too, a file shown flat by its name alone, and never the parent folder', () => {

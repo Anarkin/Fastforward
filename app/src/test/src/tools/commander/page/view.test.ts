@@ -55,6 +55,31 @@ suite('Commander view', () => {
     assert.strictEqual(back.panes.left?.restored, true);
   });
 
+  test('brings back the marks and selection kept for a folder only on a listing of that folder, never on the files of the same names of another folder listed first after a reload', () => {
+    const other = run(
+      {
+        type: 'restore',
+        tab: '1',
+        kept: {
+          active: 'left',
+          share: 0.5,
+          focus: undefined,
+          layouts: emptyView.layouts,
+          panes: { left: undefined, right: undefined },
+          awaiting: {
+            left: { folder: '/code', selected: 'b.txt', marked: ['b.txt'] },
+            right: undefined,
+          },
+        },
+      },
+      { type: 'show', tab: '1' },
+      listing('/other', [entry('a.txt'), entry('b.txt')]),
+    );
+    assert.notStrictEqual(other.panes.left?.selected, 'b.txt');
+    assert.strictEqual(other.panes.left?.restored, undefined);
+    assert.strictEqual(other.panes.left?.marked?.has('b.txt') ?? false, false);
+  });
+
   test('marks the folders that are repositories without sorting the rows again, and leaves a side alone when they are the ones it marks already', () => {
     const listed = run(
       { type: 'show', tab: '1' },

@@ -196,12 +196,40 @@ suite('The commander store in flat view', () => {
     assert.deepStrictEqual(keys(), ['..', 'a.txt', 'b.txt']);
   });
 
-  test('takes no files for another walk or folder', () => {
+  test('compares on Shift+F3 the files marked the filter shows, never one it hides', () => {
+    const { store, sort, posted } = flat();
+    const { receive, filterSide, mark, compare, activate } = store.getState();
+    activate('left');
+    receive(
+      flatFiles([
+        { under: '', entries: [file('cat.jpg'), file('dog.jpg')] },
+        { under: 'more/', entries: [file('cat.png')] },
+      ]),
+    );
+    sort();
+    mark('left', ['cat.jpg', 'dog.jpg', 'more/cat.png'], true);
+    filterSide('left', 'cat');
+    sort();
+    compare();
+    assert.deepStrictEqual(
+      posted
+        .filter((message) => message.type === 'compare')
+        .map((message) => message.type === 'compare' && message.files.length),
+      [2],
+    );
+  });
+
+  test('takes no files for another walk, folder or tab', () => {
     const { store, sort, keys } = flat();
     const { receive } = store.getState();
 
     receive(
       flatFiles([{ under: '', entries: [file('old.txt')] }], { walk: 0 }),
+    );
+    receive(
+      flatFiles([{ under: '', entries: [file('elsewhere.txt')] }], {
+        tab: '2',
+      }),
     );
     receive(
       flatFiles([{ under: '', entries: [file('else.txt')] }], {

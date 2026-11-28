@@ -217,6 +217,14 @@ async function inCommander(
   }
 }
 
+const answered = (number: number, answer: string, all: boolean) => ({
+  type: 'answerClash',
+  transfer: 7,
+  asked: number,
+  answer,
+  all,
+});
+
 suite('Commander file keys', () => {
   test('asks on F5 before copying the selected file into the folder of the other side, shows how far the copy got, asks what to do with a file there already, and closes the dialog on Escape', () =>
     inCommander(
@@ -310,16 +318,35 @@ suite('Commander file keys', () => {
         assert.strictEqual(document.activeElement?.textContent, 'Skip');
         await click(document.querySelector('.transfer-all input'));
         await click(button('Keep Both'));
+        const asked = (number: number) =>
+          send({
+            type: 'transfer',
+            view: {
+              ...shownTransfer,
+              clash: {
+                name: 'a.txt',
+                source: { size: 2048, modified: 0 },
+                target: { size: 1024, modified: 0 },
+                keptAs: 'a (2).txt',
+                asked: number,
+              },
+            },
+          });
+        await asked(4);
+        assert.strictEqual(
+          document.querySelector<HTMLInputElement>('.transfer-all input')
+            ?.checked,
+          false,
+        );
+        await click(button('Skip'));
+        await asked(5);
+        await click(button('Overwrite'));
         await press('Escape');
 
         assert.deepStrictEqual(fromPage().slice(1), [
-          {
-            type: 'answerClash',
-            transfer: 7,
-            asked: 3,
-            answer: 'keepBoth',
-            all: true,
-          },
+          answered(3, 'keepBoth', true),
+          answered(4, 'skip', false),
+          answered(5, 'overwrite', false),
           { type: 'hideTransfer', transfer: 7 },
         ]);
         await send({ type: 'transfer', view: undefined });
@@ -373,6 +400,32 @@ suite('Commander file keys', () => {
         );
       },
     ));
+
+  test('asks on F8 to move the file selected to the bin and on Shift+F8 to delete it for good, deleting it as the question said once confirmed', () =>
+    inCommander(async ({ document, posted, press }) => {
+      const asked = () =>
+        document.querySelector('[role="dialog"]')?.getAttribute('aria-label');
+      const confirm = async () => {
+        document
+          .querySelector<HTMLButtonElement>('.confirm-button.default')
+          ?.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      };
+      await press('F8');
+      assert.strictEqual(asked(), strings.commander.deleteTitle);
+      await confirm();
+      await press('F8', { shiftKey: true });
+      assert.strictEqual(asked(), strings.commander.deletePermanentlyTitle);
+      await confirm();
+      assert.deepStrictEqual(
+        posted
+          .filter((message) => message.type === 'delete')
+          .map((message) =>
+            message.type === 'delete' ? message.permanently : undefined,
+          ),
+        [false, true],
+      );
+    }));
 
   test('says under what name Keep Both keeps an item there already, and of an item copied onto itself, as into its own folder, that it is the item itself, offering no Overwrite', () =>
     inCommander(async ({ document, send, button }) => {
