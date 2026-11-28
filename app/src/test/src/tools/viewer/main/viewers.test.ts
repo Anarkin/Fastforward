@@ -567,6 +567,9 @@ suite('Viewer tool viewing a file', () => {
       await send({ type: 'copyWhole', tab: '3', as, encoding: 'utf-8' });
     }
     await send({ type: 'copyWhole', tab: '4', as: 'text', encoding: 'utf-8' });
+    await send(
+      forged('{"type":"copyWhole","tab":"3","as":"html","encoding":"utf-8"}'),
+    );
     assert.deepStrictEqual(clipboard, [
       'é\r\nb\n',
       'EF BB BF C3 A9 0D 0A 62 0A',

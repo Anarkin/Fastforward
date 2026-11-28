@@ -360,4 +360,17 @@ suite('Text of the editor in bytes', () => {
       assert.strictEqual(decodedText(bytesOf(text), 'utf-8').ending, ending);
     }
   });
+
+  test('refuses to write in UTF-8 a half of a character standing alone, naming where it is, rather than writing a replacement character in its place', () => {
+    const read = decodedText(bytesOf('ab'), 'utf-8');
+    const written = encodedText({
+      ...read,
+      text: 'a\uD800b',
+      ending: read.ending ?? 'lf',
+    });
+    assert.ok('unencodable' in written);
+    assert.deepStrictEqual(written.unencodable, [
+      { at: 1, character: '\uD800' },
+    ]);
+  });
 });

@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import { decodedSides } from '../../../../../tools/diff/main/decodedSides';
+import { compareMaxBytes } from '../../../../../tools/diff/main/compare';
 import { tempFolder } from '../../../../helpers/tempFolders';
 
 const codePage = () => Promise.resolve('windows-1252' as const);
@@ -89,5 +90,22 @@ suite('Sides of a diff read in their encodings', () => {
     assert.deepStrictEqual(decoded.encodings, { new: 'utf-8' });
     assert.deepStrictEqual(decoded.withBom, ['new']);
     assert.strictEqual(fs.readFileSync(decoded.read.new, 'utf8'), 'café\n');
+  });
+
+  test('leaves a side past the most bytes the diff compares as it is, reading none of it to decode, as the comparison is refused for it anyway', async () => {
+    const folder = tempFolder('decoded-sides-large');
+    const large = path.join(folder, 'large.txt');
+    fs.writeFileSync(large, Buffer.from([0xff, 0xfe, 0x61, 0x00]));
+    fs.truncateSync(large, compareMaxBytes + 1);
+    const plain = path.join(folder, 'plain.txt');
+    fs.writeFileSync(plain, 'a\n');
+    assert.deepStrictEqual(
+      await decodedSides(
+        { old: large, new: plain },
+        path.join(folder, 'copies'),
+        codePage,
+      ),
+      { read: { old: large, new: plain }, encodings: {} },
+    );
   });
 });

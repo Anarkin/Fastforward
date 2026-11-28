@@ -208,4 +208,17 @@ suite('Text being edited', () => {
       [2, 6, 8],
     );
   });
+
+  test('turns away a change that would make the text longer than 64 MB, as the page is not trusted to grow the text of the main process without end', () => {
+    const edited = read('text\n');
+    const past = 64 * 1024 * 1024 - 'text\n'.length + 1;
+    assert.strictEqual(
+      edited.edit(change(edited, { from: 0, insert: 'a'.repeat(past) })),
+      false,
+    );
+    assert.strictEqual(edited.shown().text, 'text\n');
+    assert.ok(
+      edited.edit(change(edited, { from: 0, insert: 'a'.repeat(past - 1) })),
+    );
+  });
 });

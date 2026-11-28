@@ -112,6 +112,13 @@ suite('Editing a file', () => {
     const page = new EditorPage();
     await edits.show(page, '1', 'settings.defaults.json');
     assert.strictEqual(page.last('editing')?.readOnly, true);
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    await edits.receive(
+      page,
+      editFrom(page, '1', { from: 0, insert: 'typed' }),
+    );
+    assert.strictEqual(page.last('editedText')?.shown.text, '{}\n');
+    assert.strictEqual(edits.unsaved('1'), false);
     await edits.receive(page, { type: 'saveText', tab: '1' });
     assert.deepStrictEqual(saved, []);
     assert.deepStrictEqual(notices, [
@@ -127,6 +134,7 @@ suite('Editing a file', () => {
       'image.png': '\x89PNG\x00\x00',
       'big.log': big,
       'a.txt': 'a',
+      'wide.txt': new Uint8Array([0xff, 0xfe, 0x61, 0, 0x0a, 0]),
     });
     const plain = async (file: string) => {
       const refusal: Sentence | undefined = await edits.refusal(file);
@@ -142,6 +150,7 @@ suite('Editing a file', () => {
       '"big.log" is over 50 MB, too large to edit.',
     );
     assert.strictEqual(await plain('a.txt'), undefined);
+    assert.strictEqual(await plain('wide.txt'), undefined);
     assert.strictEqual(await plain('missing.txt'), undefined);
   });
 
@@ -307,6 +316,21 @@ suite('Editing a file', () => {
     assert.deepStrictEqual(
       saved.map(({ bytes }) => bytes),
       ['xone\n'],
+    );
+    const asked = page.messages.filter(
+      (message) => message.type === 'askChangedOnDisk',
+    ).length;
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    await edits.receive(page, editFrom(page, '1', { from: 0, insert: 'z' }));
+    await edits.receive(page, { type: 'saveText', tab: '1' });
+    assert.deepStrictEqual(
+      saved.map(({ bytes }) => bytes),
+      ['xone\n', 'zxone\n'],
+    );
+    assert.strictEqual(
+      page.messages.filter((message) => message.type === 'askChangedOnDisk')
+        .length,
+      asked,
     );
     await edits.receive(page, editFrom(page, '1', { from: 0, insert: 'y' }));
     await changeOnDisk('a.txt', 'three\n');
