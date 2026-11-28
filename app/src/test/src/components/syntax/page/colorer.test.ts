@@ -5,7 +5,10 @@ import {
   workerPort,
   type SyntaxPort,
 } from '../../../../../components/syntax/page/colorer';
-import type { CodePart } from '../../../../../components/syntax/page/parts';
+import {
+  partLines,
+  type CodePart,
+} from '../../../../../components/syntax/page/parts';
 import { waitFor } from '../../../../helpers/fixtures';
 import { codeLines, warmsUpTheGrammar } from './fixtures';
 import { loadLanguages } from '../../../../../components/syntax/page/grammars';
@@ -58,6 +61,70 @@ suite('Coloring away from the page', () => {
       end: 3,
       kind: 'keyword',
     });
+  });
+
+  test('puts colors of edited lines worked out before an edit the worker had not seen on the lines the edit moved them to, as they stayed on their old lines and the worker never sent those again', async () => {
+    await loadLanguages(['typescript']);
+    const slices: (() => void)[] = [];
+    const sent: FromSyntax[] = [];
+    let received: ((message: FromSyntax) => void) | undefined;
+    const serve = serveColoring(
+      (message) => sent.push(message),
+      (slice) => slices.push(slice),
+    );
+    const colorer = colorerOf({
+      post: (message: ToSyntax) => serve(message),
+      listen: (listener) => {
+        received = listener;
+      },
+    });
+    const colors: (string | undefined)[] = [];
+    const edited = colorer.colorEdited(
+      'typescript',
+      ['let a = 1;', '"text";', '// note'],
+      (part) => {
+        if (part !== undefined) {
+          for (const [index, ranges] of partLines(part).entries()) {
+            colors[part.from + index] = ranges.map(({ kind }) => kind).join();
+          }
+        }
+      },
+    );
+    const run = async () => {
+      await waitFor(() => slices.length > 0, 'the lines to be sliced');
+      while (slices.length > 0) {
+        slices.shift()?.();
+      }
+    };
+    await run();
+    edited.edit(0, 0, ['x;']);
+    colors.splice(0, 0, undefined);
+    for (const message of sent.splice(0)) {
+      received?.(message);
+    }
+    await run();
+    for (const message of sent.splice(0)) {
+      received?.(message);
+    }
+    edited.stop();
+    const fresh: string[] = [];
+    const stop = colorer.colorParts(
+      'typescript',
+      ['x;', 'let a = 1;', '"text";', '// note'].join('\n'),
+      (part) => {
+        if (part !== undefined) {
+          for (const [index, ranges] of partLines(part).entries()) {
+            fresh[part.from + index] = ranges.map(({ kind }) => kind).join();
+          }
+        }
+      },
+    );
+    await run();
+    for (const message of sent.splice(0)) {
+      received?.(message);
+    }
+    stop();
+    assert.deepStrictEqual(colors, fresh);
   });
 
   test('hands the page the colors of code in parts as they are done, and none once it asked to stop', async () => {

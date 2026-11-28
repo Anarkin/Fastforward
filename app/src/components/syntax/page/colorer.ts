@@ -1,4 +1,5 @@
 import { partLines, type CodePart } from './parts';
+import { partsAfter, type LineEdit } from './editedParts';
 import type { FromSyntax, ToSyntax } from './serving';
 import type { LineRanges, SyntaxRange } from './engine';
 
@@ -89,15 +90,29 @@ export function colorerOf(port: SyntaxPort): Colorer {
   return {
     colorEdited(language, lines, colored) {
       const job = (jobs += 1);
+      let seen = 0;
+      let unseen: LineEdit[] = [];
       waiting.set(job, (message) => {
-        if (message.type === 'code') {
-          colored(message.part);
+        if (message.type !== 'code') {
+          return;
+        }
+        const { part, edits = seen } = message;
+        unseen = unseen.slice(edits - seen);
+        seen = edits;
+        if (part === undefined) {
+          colored(undefined);
+          return;
+        }
+        for (const moved of partsAfter(part, unseen)) {
+          colored(moved);
         }
       });
       port.post({ type: 'openLines', job, language, lines });
       return {
-        edit: (from, removed, edited) =>
-          port.post({ type: 'editLines', job, from, removed, lines: edited }),
+        edit: (from, removed, edited) => {
+          unseen.push({ from, removed, added: edited.length });
+          port.post({ type: 'editLines', job, from, removed, lines: edited });
+        },
         stop: () => {
           if (waiting.delete(job)) {
             port.post({ type: 'stop', job });

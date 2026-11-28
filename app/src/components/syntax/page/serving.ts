@@ -53,6 +53,7 @@ export type FromSyntax =
       readonly type: 'code';
       readonly job: number;
       readonly part: CodePart | undefined;
+      readonly edits?: number;
     }
   | { readonly type: 'failed'; readonly message: string };
 
@@ -103,13 +104,20 @@ export function serveColoring(
   const start = (message: Exclude<ToSyntax, { type: 'stop' }>) => {
     const { job } = message;
     if (message.type === 'openLines') {
+      let edits = 0;
       const session = colorEdited(
         message.language,
         message.lines,
-        (part) => post({ type: 'code', job, part }),
+        (part) => post({ type: 'code', job, part, edits }),
         guarded(job, inForeground),
       );
-      edited.set(job, session);
+      edited.set(job, {
+        edit: (from, removed, lines) => {
+          edits += 1;
+          session.edit(from, removed, lines);
+        },
+        stop: () => session.stop(),
+      });
       jobs.set(job, () => session.stop());
     } else if (message.type === 'editLines') {
       edited.get(job)?.edit(message.from, message.removed, message.lines);
