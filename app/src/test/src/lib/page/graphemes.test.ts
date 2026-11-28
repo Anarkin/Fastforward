@@ -61,4 +61,10 @@ suite('Units of a text', () => {
     assert.strictEqual(clusterBreak(text, text.length, true), text.length);
     assert.strictEqual(clusterBreak(text, 0, false), 0);
   });
+
+  test('steps over a cluster far into a long line, past the stretch around it that it reads, as it stepped by the start of that stretch', () => {
+    const text = `${'a'.repeat(100)}\u{1F44D}\u{1F3FD}b`;
+    assert.strictEqual(clusterBreak(text, 100, true), 104);
+    assert.strictEqual(clusterBreak(text, 104, false), 100);
+  });
 });

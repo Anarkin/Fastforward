@@ -123,6 +123,15 @@ function actLeftOpen(): boolean {
   );
 }
 
+export function assertNothingLeft(before: State): void {
+  const leaks = leaksSince(before);
+  if (leaks.length > 0) {
+    throw new Error(
+      `This file left changed ${leaks.join(', ')}, which the files run after it in the same worker would find changed: put each back once done`,
+    );
+  }
+}
+
 export function leaksSince(before: State): string[] {
   const now = stateNow();
   const environment = [

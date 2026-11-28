@@ -60,6 +60,27 @@ suite('Quitting and closing windows', () => {
       async (view) => {
         const shell = shellOf(view.view);
         assert.strictEqual(shell.asksBeforeQuit(), false);
+        const tools: unknown = Reflect.get(shell, 'tools');
+        const commander: unknown = Reflect.get(Object(tools), 'commander');
+        const held = Promise.withResolvers<undefined>();
+        Reflect.set(Object(commander), 'quitNote', () => 'A copy runs.');
+        Reflect.set(Object(commander), 'quitWaits', () => held.promise);
+        try {
+          assert.strictEqual(shell.asksBeforeQuit(), true);
+          let waited = false;
+          const waiting = shell.quitWaits().then(() => {
+            waited = true;
+          });
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          assert.strictEqual(waited, false);
+          held.resolve(undefined);
+          await waiting;
+          assert.strictEqual(waited, true);
+        } finally {
+          Reflect.deleteProperty(Object(commander), 'quitNote');
+          Reflect.deleteProperty(Object(commander), 'quitWaits');
+        }
+        assert.strictEqual(shell.asksBeforeQuit(), false);
         await view.connection.receive({ type: 'newTab', tool: 'terminal' });
         assert.strictEqual(shell.asksBeforeQuit(), true);
         shell.askToQuit();

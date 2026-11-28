@@ -10,4 +10,17 @@ suite('The page', () => {
       [["'none'"], ["'none'"]],
     );
   });
+
+  test('runs no script it does not load from itself, no inline script and no eval, and loads nothing from outside the app, its whole policy as one value, as it renders Markdown and SVG from outside the app', () => {
+    assert.deepStrictEqual(Object.fromEntries(policyOfPage()), {
+      'default-src': ["'none'"],
+      'script-src': ["'self'", "'wasm-unsafe-eval'"],
+      'style-src': ["'self'", "'unsafe-inline'"],
+      'img-src': ["'self'", 'data:', 'blob:'],
+      'connect-src': ["'self'", 'data:'],
+      'font-src': ["'self'"],
+      'base-uri': ["'none'"],
+      'form-action': ["'none'"],
+    });
+  });
 });

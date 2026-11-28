@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
+  isSearchOptions,
   maxViewText,
   plainSearch,
   searchSchema,
@@ -16,6 +17,20 @@ suite('Search options', () => {
         options: plainSearch,
       }),
       undefined,
+    );
+  });
+
+  test('takes as search options only the three of them, each true or false, as the page is not trusted', () => {
+    assert.deepStrictEqual(
+      [
+        { caseSensitive: true, wholeWord: false, regex: false },
+        { caseSensitive: 'yes', wholeWord: false, regex: false },
+        { caseSensitive: 1, wholeWord: false, regex: false },
+        { caseSensitive: true, wholeWord: false },
+        { caseSensitive: true, wholeWord: false, regex: false, more: true },
+        null,
+      ].map(isSearchOptions),
+      [true, false, false, false, false, false],
     );
   });
 });

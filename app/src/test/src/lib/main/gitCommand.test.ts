@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { gitEnv, realGit } from '../../../../lib/main/gitCommand';
+import { gitEnv, gitGuards, realGit } from '../../../../lib/main/gitCommand';
 import { withEnv } from '../../../helpers/env';
 
 suite('Running git', () => {
@@ -168,5 +168,14 @@ suite('Running git', () => {
       realGit('/usr/bin/git', {}, 'linux', () => true),
       undefined,
     );
+  });
+
+  test('runs every git refusing a bare repository it was not pointed at and the ext protocol, as a repository merely opened may hold a bare one that runs its hooks', () => {
+    assert.deepStrictEqual(gitGuards, [
+      '-c',
+      'safe.bareRepository=explicit',
+      '-c',
+      'protocol.ext.allow=never',
+    ]);
   });
 });

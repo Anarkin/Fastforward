@@ -16,6 +16,9 @@ suite('EditorConfig globs', () => {
     assert.ok(matches('file?.txt', 'file1.txt'));
     assert.ok(matches('[ab].txt', 'b.txt'));
     assert.ok(!matches('[!ab].txt', 'b.txt'));
+    assert.ok(matches('[a-c].txt', 'b.txt'));
+    assert.ok(!matches('[a-c].txt', 'd.txt'));
+    assert.ok(!matches('[a-c].txt', '-.txt'));
     assert.ok(matches('v{1..3}.txt', 'v2.txt'));
     assert.ok(!matches('v{1..3}.txt', 'v4.txt'));
   });

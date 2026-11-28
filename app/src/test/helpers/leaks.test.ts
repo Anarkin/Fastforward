@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import { act } from 'react';
 import { suite, test } from 'vitest';
-import { leaksSince, stateNow } from './leaks';
+import { assertNothingLeft, leaksSince, stateNow } from './leaks';
 
 const os = process.getBuiltinModule('node:os');
 
@@ -81,5 +81,19 @@ suite('What a test file leaves behind for the files after it', () => {
       await open;
     }
     assert.deepStrictEqual(leaksSince(before), []);
+  });
+
+  test('fails the file that left something changed, naming it, and passes one that put everything back', () => {
+    const before = stateNow();
+    assert.doesNotThrow(() => assertNothingLeft(before));
+    try {
+      Reflect.set(globalThis, 'leftBehind', 1);
+      assert.throws(
+        () => assertNothingLeft(before),
+        /This file left changed the global leftBehind/,
+      );
+    } finally {
+      Reflect.deleteProperty(globalThis, 'leftBehind');
+    }
   });
 });

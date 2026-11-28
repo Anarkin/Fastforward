@@ -127,4 +127,10 @@ suite('Login shell environment', () => {
     );
     assert.strictEqual(mergePaths(undefined, '/usr/bin', ':'), '/usr/bin');
   });
+
+  test('keeps the environment it has when the login shell gave none, as one that timed out, rather than failing to start', async () => {
+    const env: NodeJS.ProcessEnv = { PATH: '/usr/bin', EDITOR: 'nano' };
+    await withLoginShellEnv('darwin', env, () => Promise.resolve(undefined));
+    assert.deepStrictEqual(env, { PATH: '/usr/bin', EDITOR: 'nano' });
+  });
 });

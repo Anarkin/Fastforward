@@ -110,6 +110,10 @@ suite('Shell with no tab open', () => {
                   `{ "type": "tool", "tool": "${tool}", "message": ${inner} }`,
               ),
             ),
+            ...['nope', 'constructor', 'toString'].map(
+              (tool) =>
+                `{ "type": "tool", "tool": "${tool}", "message": { "type": "refresh", "tab": "1" } }`,
+            ),
           ]) {
             await connection.receive(JSON.parse(message));
           }
@@ -226,6 +230,7 @@ suite('Shell with no tab open', () => {
           '{ "type": "pathFacts", "ask": "1", "path": "C:\\\\Code" }',
           '{ "type": "pathFacts", "path": "C:\\\\Code" }',
           '{ "type": "pathFacts", "ask": 1, "path": "" }',
+          `{ "type": "pathFacts", "ask": 1, "path": "C:\\\\${'a'.repeat(4094)}" }`,
         ]) {
           await view.connection.receive(JSON.parse(message));
         }

@@ -6,6 +6,7 @@ import { viewedFileRoute } from '../../../tools/viewer/shared/files';
 import { iconRoute } from '../../../tools/commander/shared/icons';
 import { thumbnailRoute } from '../../../tools/commander/shared/thumbnails';
 import { gitImageRoute } from '../../../tools/git/shared/images';
+import { comparedImageRoute } from '../../../tools/diff/shared/images';
 import { defaultSettings } from '../../helpers/fixtures';
 
 const drawing = '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>';
@@ -55,6 +56,7 @@ suite('The routes of the app', () => {
       iconRoute,
       thumbnailRoute,
       viewedFileRoute,
+      comparedImageRoute,
     ]) {
       const response = await respond(
         new Request(`fastforward://app${route}?file=drawing.svg`),
