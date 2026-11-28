@@ -99,6 +99,28 @@ suite('Capabilities', () => {
     heldBy(/\.sync\(\)/, ['lib/main/fileSaving.ts']);
   });
 
+  test('writes a file straight to the disk only where a crash that leaves it half written loses nothing, a copy, a list or a mark made for the moment, a thumbnail of the cache, a script or the defaults the app writes anew, the empty settings it starts from or its log, so a file of the user or the app that must outlive a crash is written by the saver', () => {
+    heldBy(
+      /\b(?:writeFile|writeFileSync|appendFile|appendFileSync|createWriteStream)\(/,
+      [
+        'boot/readOnlyFile.ts',
+        'boot/shellHost.ts',
+        'boot/terminalCommand.ts',
+        'lib/main/fileSaving.ts',
+        'shell/main/log.ts',
+        'tools/commander/main/sevenZipPacking.ts',
+        'tools/commander/main/sevenZipReader.ts',
+        'tools/commander/main/thumbnailStore.ts',
+        'tools/commander/main/transfer.ts',
+        'tools/commander/main/workFolders.ts',
+        'tools/diff/main/decodedSides.ts',
+        'tools/git/main/decodedHunks.ts',
+        'tools/git/main/viewedFiles.ts',
+        'tools/terminal/main/shellIntegration.ts',
+      ],
+    );
+  });
+
   test('opens a link outside the app only by the open handler of a window, which lets out https and mailto alone, the page asking for it as a Markdown preview, About and the link nodes of a canvas do, and the page of a release the updater names, rather than by a page or a tool of its own', () => {
     heldBy(/\bshell\.openExternal\(/, [
       'boot/browserWindow.ts',
