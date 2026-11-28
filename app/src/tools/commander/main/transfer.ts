@@ -13,6 +13,7 @@ import { strings } from '../../../lib/shared/strings';
 import { fileIdOf } from './fileIds';
 import { linkFolderTest, type LinkFolder } from './linkFolders';
 import { reasonOf } from '../../../lib/main/reasons';
+import { renameUnlessTaken } from './renaming';
 
 export interface TransferPlan {
   readonly sources: readonly string[];
@@ -72,15 +73,6 @@ async function targetStatsOf(file: string): Promise<Stats | undefined> {
     }
     throw error;
   }
-}
-
-async function renamedUnlessThere(from: string, to: string): Promise<void> {
-  if ((await targetStatsOf(to)) !== undefined) {
-    throw Object.assign(new Error(`EEXIST: file already exists, ${to}`), {
-      code: 'EEXIST',
-    });
-  }
-  await fs.promises.rename(from, to);
 }
 
 const unchanged = (was: Stats, now: Stats): boolean =>
@@ -171,6 +163,7 @@ class Transfer {
   private always: ClashAnswer | undefined;
   private readonly made = new Set<string>();
   private readonly rename: (from: string, to: string) => Promise<void>;
+  private readonly renameFree: (from: string, to: string) => Promise<void>;
   private readonly now: () => number;
   private readonly linkFolder: LinkFolder;
 
@@ -180,6 +173,7 @@ class Transfer {
     private readonly options: TransferOptions,
   ) {
     this.rename = options.rename ?? fs.promises.rename;
+    this.renameFree = options.rename ?? renameUnlessTaken;
     this.now = options.now ?? Date.now;
     this.linkFolder = options.linkFolder ?? linkFolderTest();
   }
@@ -259,7 +253,7 @@ class Transfer {
         continue;
       }
       try {
-        await this.rename(source, target);
+        await this.renameFree(source, target);
       } catch (error) {
         if (codeOf(error) === 'EXDEV') {
           left.push(source);
@@ -447,7 +441,7 @@ class Transfer {
     const name = this.nameOf(target);
     if (this.plan.move && renaming) {
       try {
-        await this.rename(source, into);
+        await (overwrite ? this.rename : this.renameFree)(source, into);
         this.passed(this.countOf(source, from));
         return;
       } catch (error) {
@@ -587,7 +581,7 @@ class Transfer {
       await fs.promises.utimes(into, stats.atime, stats.mtime).catch(ignored);
       await (overwrite
         ? fs.promises.rename(into, target)
-        : renamedUnlessThere(into, target));
+        : renameUnlessTaken(into, target));
     } catch (error) {
       await fs.promises.rm(into, { force: true }).catch(ignored);
       if (error instanceof Stopped) {

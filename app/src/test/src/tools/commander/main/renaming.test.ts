@@ -60,4 +60,46 @@ suite('renameUnlessTaken', () => {
     assert.strictEqual(fs.readFileSync(at('b.txt'), 'utf8'), 'b');
     assert.deepStrictEqual(listed(), ['A.txt', 'b.txt']);
   });
+
+  test('refuses a name another file took right after it was looked for, as a sync client or another copy may, rather than replacing it, keeping the file renamed', async () => {
+    fs.writeFileSync(at('a.txt'), 'a');
+    const lstat = fs.promises.lstat.bind(fs.promises);
+    vi.spyOn(fs.promises, 'lstat').mockImplementation(async (file, options) => {
+      if (file === at('b.txt') && !fs.existsSync(at('b.txt'))) {
+        const missing = lstat(file, options);
+        fs.writeFileSync(at('b.txt'), 'b');
+        return missing;
+      }
+      return lstat(file, options);
+    });
+    await assert.rejects(renameUnlessTaken(at('a.txt'), at('b.txt')), {
+      code: 'EEXIST',
+    });
+    assert.strictEqual(fs.readFileSync(at('a.txt'), 'utf8'), 'a');
+    assert.strictEqual(fs.readFileSync(at('b.txt'), 'utf8'), 'b');
+  });
+
+  test('renames a file where the drive makes no hard links, as FAT, by renaming it once the name is free', async () => {
+    fs.writeFileSync(at('a.txt'), 'a');
+    vi.spyOn(fs.promises, 'link').mockRejectedValue(
+      Object.assign(new Error('EPERM: operation not permitted, link'), {
+        code: 'EPERM',
+      }),
+    );
+    await renameUnlessTaken(at('a.txt'), at('b.txt'));
+    assert.deepStrictEqual(listed(), ['b.txt']);
+  });
+
+  test('keeps the file where it was when it cannot leave its old name, as another program holds it open, rather than leaving it under both', async () => {
+    fs.writeFileSync(at('a.txt'), 'a');
+    vi.spyOn(fs.promises, 'unlink').mockRejectedValueOnce(
+      Object.assign(new Error('EBUSY: resource busy or locked, unlink'), {
+        code: 'EBUSY',
+      }),
+    );
+    await assert.rejects(renameUnlessTaken(at('a.txt'), at('b.txt')), {
+      code: 'EBUSY',
+    });
+    assert.deepStrictEqual(listed(), ['a.txt']);
+  });
 });

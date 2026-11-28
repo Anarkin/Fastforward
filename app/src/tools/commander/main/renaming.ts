@@ -26,18 +26,48 @@ function sameItem(
     : id === fileIdOf(there);
 }
 
+const makesNoLinks = new Set([
+  'EPERM',
+  'EACCES',
+  'ENOTSUP',
+  'EOPNOTSUPP',
+  'ENOSYS',
+  'EINVAL',
+  'EMLINK',
+]);
+
+async function linkedThenLeft(from: string, to: string): Promise<boolean> {
+  try {
+    await fs.promises.link(from, to);
+  } catch (error) {
+    if (makesNoLinks.has(String(codeOf(error)))) {
+      return false;
+    }
+    throw error;
+  }
+  try {
+    await fs.promises.unlink(from);
+  } catch (error) {
+    await fs.promises.unlink(to).catch(() => undefined);
+    throw error;
+  }
+  return true;
+}
+
 export async function renameUnlessTaken(
   from: string,
   to: string,
 ): Promise<void> {
   const there = await statOf(to);
+  const source = await fs.promises.lstat(from, { bigint: true });
   if (there !== undefined) {
-    const source = await fs.promises.lstat(from, { bigint: true });
     if (!sameItem(from, to, source, there)) {
       throw Object.assign(new Error(`EEXIST: file already exists, ${to}`), {
         code: 'EEXIST',
       });
     }
+  } else if (source.isFile() && (await linkedThenLeft(from, to))) {
+    return;
   }
   await fs.promises.rename(from, to);
 }
