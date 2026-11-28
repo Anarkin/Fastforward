@@ -2,7 +2,11 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterAll, beforeAll, suite, test } from 'vitest';
-import { readFile, readImage } from '../../../../../tools/git/main/files';
+import {
+  cleanWorkingFile,
+  readFile,
+  readImage,
+} from '../../../../../tools/git/main/files';
 import {
   gitsStarted,
   tempRepository,
@@ -63,6 +67,35 @@ suite('Repository files', () => {
       await repository.git('reset', 'HEAD~1');
       fs.rmSync(path.join(cwd, 'bin.dat'));
       fs.rmSync(path.join(cwd, 'late.txt'));
+    }
+  });
+
+  test('reads a file of the working tree as git diffs it, through its clean form, so the line endings autocrlf checked out are not taken for changes', async () => {
+    await repository.git('config', 'core.autocrlf', 'true');
+    try {
+      fs.writeFileSync(
+        path.join(cwd, 'crlf.txt'),
+        Buffer.from([0x63, 0xe9, 0x0d, 0x0a, 0x62, 0x0d, 0x0a]),
+      );
+      assert.deepStrictEqual(
+        await cleanWorkingFile(gitPath, cwd, 'crlf.txt', 100),
+        Buffer.from([0x63, 0xe9, 0x0a, 0x62, 0x0a]),
+      );
+      assert.strictEqual(
+        await cleanWorkingFile(gitPath, cwd, 'crlf.txt', 5),
+        undefined,
+      );
+      assert.strictEqual(
+        await cleanWorkingFile(gitPath, cwd, 'src', 100),
+        undefined,
+      );
+      assert.strictEqual(
+        await cleanWorkingFile(gitPath, cwd, 'gone.txt', 100),
+        undefined,
+      );
+    } finally {
+      await repository.git('config', '--unset', 'core.autocrlf');
+      fs.rmSync(path.join(cwd, 'crlf.txt'));
     }
   });
 

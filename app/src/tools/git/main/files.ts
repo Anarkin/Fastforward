@@ -201,3 +201,28 @@ export async function readImage(
     ? { kind: 'tooLarge' }
     : { kind: 'image', bytes: blob.content };
 }
+
+export async function cleanWorkingFile(
+  gitPath: string,
+  cwd: string,
+  path: string,
+  limit: number,
+): Promise<Buffer | undefined> {
+  const file = repositoryFile(cwd, path);
+  const stats = await fs.stat(file).catch(() => undefined);
+  if (stats?.isFile() !== true || stats.size > limit) {
+    return undefined;
+  }
+  const id = (
+    await runGit(gitPath, cwd, [
+      'hash-object',
+      '-w',
+      `--path=${path}`,
+      '--',
+      file,
+    ])
+  ).trim();
+  const [read] = await readObjects(gitPath, cwd, [id], limit);
+  const blob = blobOf(read);
+  return blob?.kind === 'object' ? blob.content : undefined;
+}

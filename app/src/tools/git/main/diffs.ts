@@ -50,9 +50,8 @@ import type { TreePaths } from './treePaths';
 import { decodedPatch, mayNeedDecoding } from './decodedPatch';
 import { decodedHunks } from './decodedHunks';
 import { blobOf, readObjects } from './objects';
-import { maxFileSize, repositoryFile } from './files';
+import { cleanWorkingFile, maxFileSize } from './files';
 import { systemCodePage } from '../../../components/encodings/main/codePages';
-import { fsPromises as fs } from '../../../lib/main/files';
 
 export class Diffs {
   constructor(
@@ -84,16 +83,8 @@ export class Diffs {
         }
         return found;
       },
-      fileOf: async (path) => {
-        if (!onDisk) {
-          return undefined;
-        }
-        const file = repositoryFile(root, path);
-        const stats = await fs.stat(file).catch(() => undefined);
-        return stats?.isFile() === true && stats.size <= maxFileSize
-          ? fs.readFile(file)
-          : undefined;
-      },
+      fileOf: async (path) =>
+        onDisk ? cleanWorkingFile(gitPath, root, path, maxFileSize) : undefined,
       hunksOf: (old, changed) =>
         decodedHunks(gitPath, this.decodedCopies, old, changed, scope),
       codePage: await systemCodePage(process.platform),
