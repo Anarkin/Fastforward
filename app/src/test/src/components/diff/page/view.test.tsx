@@ -40,6 +40,7 @@ suite('A diff shown anew', () => {
       shown(true, true),
       shown(false, true),
     ]) {
+      assert.match(html, /diff-row diff-ruler.*class="(?:split-)?code"/);
       assert.doesNotMatch(html, /--split-scroll|<style>|data-split/);
     }
   });

@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { ChangeSet } from '@codemirror/state';
 import { suite, test, vi } from 'vitest';
 import { plainOf, type Sentence } from '../../../../../lib/shared/sentences';
+import { strings } from '../../../../../lib/shared/strings';
 import {
   EditorPage,
   settled,
@@ -231,6 +232,9 @@ suite('Editing a file', () => {
       new Uint8Array(50 * 1024 * 1024 + 1).fill(0x61),
     );
     assert.deepStrictEqual(reads, []);
+    const told = page.last('editing');
+    assert.ok(told);
+    assert.deepStrictEqual(told.error, strings.editor.tooLarge(told.file));
   });
 
   test('reads the file again once it changes on disk while it has no changes here, giving the pages showing it the new text in a version of its own, the cursor kept', async () => {
