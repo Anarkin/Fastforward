@@ -370,6 +370,25 @@ suite('Git tool pulling and pushing other branches', () => {
     );
   });
 
+  test('says the remote moved on when it rejects the push of a branch not checked out, then fetches to show the commits it lacks', async () => {
+    await tracked('moved');
+    const theirs = await moveOnRemote('moved');
+    await committedOn('moved', 'mine on moved');
+    page.clear();
+    assert.deepStrictEqual(await send('pushBranch', 'moved'), [
+      `"origin/moved" has new commits on the remote that "moved" lacks, so it wasn't pushed`,
+    ]);
+    assert.strictEqual(await onRemote('moved'), theirs);
+    assert.strictEqual(
+      (await repository.git('rev-parse', 'refs/remotes/origin/moved')).trim(),
+      theirs,
+    );
+    assert.deepStrictEqual(page.messages.flatMap(running), [
+      'pushingBranch moved',
+      'pushingBranch',
+    ]);
+  });
+
   test('keeps a branch pushing while another one finishes, so both stay disabled until each is done', async () => {
     await repository.git('branch', 'first', 'main');
     await repository.git('branch', 'second', 'main');

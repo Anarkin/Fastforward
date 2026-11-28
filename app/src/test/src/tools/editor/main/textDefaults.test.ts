@@ -50,6 +50,12 @@ const defaultsOf = (config: Config) =>
 
 const indentOf = async (config: Config) => (await defaultsOf(config)).indent;
 
+async function rulesOf(config: Config) {
+  const { trimTrailingWhitespace, insertFinalNewline } =
+    await defaultsOf(config);
+  return { trimTrailingWhitespace, insertFinalNewline };
+}
+
 suite('What a file edited gets', () => {
   test('ends the lines of a new file as its .editorconfig says, else as git would check it out, else as the settings say for its extension and then for every file', async () => {
     const fromConfig = sources(
@@ -211,6 +217,31 @@ suite('What a file edited gets', () => {
         { size: 8, key: 'tab_width', file: 'a/.editorconfig' },
         { size: 2, key: 'indent_size' },
         undefined,
+      ],
+    );
+  });
+
+  test('trims the blanks ending the lines edited and ends the file with a line break only where its .editorconfig says so, false or unset leaving them as they are', async () => {
+    assert.deepStrictEqual(
+      [
+        await rulesOf({
+          trimTrailingWhitespace: true,
+          insertFinalNewline: true,
+        }),
+        await rulesOf({ trimTrailingWhitespace: true }),
+        await rulesOf({ insertFinalNewline: true }),
+        await rulesOf({
+          trimTrailingWhitespace: false,
+          insertFinalNewline: false,
+        }),
+        await rulesOf({}),
+      ],
+      [
+        { trimTrailingWhitespace: true, insertFinalNewline: true },
+        { trimTrailingWhitespace: true, insertFinalNewline: undefined },
+        { trimTrailingWhitespace: undefined, insertFinalNewline: true },
+        { trimTrailingWhitespace: undefined, insertFinalNewline: undefined },
+        { trimTrailingWhitespace: undefined, insertFinalNewline: undefined },
       ],
     );
   });
