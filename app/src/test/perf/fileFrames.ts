@@ -6,7 +6,13 @@ import type { Locator } from 'playwright-core';
 import { afterAll, inject, suite, test } from 'vitest';
 import { barOf, barParts } from '../e2e/scrollbarsShown';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
-import { launchedForPerf, measure } from './perfFixtures';
+import {
+  cursorPlace,
+  launchedForPerf,
+  measure,
+  moved,
+  scrolledWhile,
+} from './perfFixtures';
 import { dragged, heldKey, paced, sleep, wheelNotches } from './perfInput';
 import { commitRow } from '../e2e/commitRows';
 import { fileRow } from '../e2e/fileRows';
@@ -186,7 +192,8 @@ export function framesOfFile(
             scale: window.devicePixelRatio,
           })),
         });
-        assert.ok(result.frames.updates >= 0);
+        assert.ok(times.rows !== undefined, 'the rows shown');
+        return result;
       };
 
       for (const view of views) {
@@ -255,11 +262,15 @@ export function framesOfFile(
           const { page } = perf();
           await toTop();
           await page.keyboard.down('Shift');
-          const result = await measure(perf(), `${named}, wheel sideways`, () =>
-            wheelNotches(page, pane(), 40),
-          );
-          await page.keyboard.up('Shift');
-          assert.ok(result.frames.updates >= 0);
+          try {
+            await scrolledWhile(pane().locator('xpath=..'), () =>
+              measure(perf(), `${named}, wheel sideways`, () =>
+                wheelNotches(page, pane(), 40),
+              ),
+            );
+          } finally {
+            await page.keyboard.up('Shift');
+          }
         });
 
         const barDragged = async (
@@ -309,12 +320,14 @@ export function framesOfFile(
           test.skipIf(!scrollsDown)('editor cursor by rows', async () => {
             const { page } = perf();
             await toTop();
-            const result = await measure(
-              perf(),
-              `${named}, cursor by rows`,
-              () => heldKey(page, 'ArrowDown', 60),
+            await moved(
+              'the cursor',
+              () => cursorPlace(page),
+              () =>
+                measure(perf(), `${named}, cursor by rows`, () =>
+                  heldKey(page, 'ArrowDown', 60),
+                ),
             );
-            assert.ok(result.frames.updates >= 0);
           });
 
           test('editor typing', async () => {
@@ -325,15 +338,19 @@ export function framesOfFile(
             }
             await page.keyboard.press('Home');
             await sleep(700);
-            const result = await measure(perf(), `${named}, typing`, () =>
-              paced(typed.length, 80, (at) =>
-                page.keyboard.type(typed[at] ?? ''),
-              ),
+            await moved(
+              'the cursor',
+              () => cursorPlace(page),
+              () =>
+                measure(perf(), `${named}, typing`, () =>
+                  paced(typed.length, 80, (at) =>
+                    page.keyboard.type(typed[at] ?? ''),
+                  ),
+                ),
             );
             for (let at = 0; at < typed.length; at++) {
               await page.keyboard.press('Control+Z');
             }
-            assert.ok(result.frames.updates >= 0);
           });
         }
       }

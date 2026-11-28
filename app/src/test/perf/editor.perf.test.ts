@@ -1,10 +1,9 @@
-import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Page } from 'playwright-core';
 import { afterAll, suite, test } from 'vitest';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
-import { launchedForPerf, measure } from './perfFixtures';
+import { cursorPlace, launchedForPerf, measure, moved } from './perfFixtures';
 import { heldKey, paced, sleep, wheelNotches } from './perfInput';
 
 const folder = tempFolder('perf-editor');
@@ -70,33 +69,47 @@ for (const wordWrap of [false, true]) {
 
     test('cursor by words', async () => {
       await intoTotal();
-      const result = await measure(
-        perf(),
-        `editor marks: ${mode}, cursor by words`,
-        () => heldKey(perf().page, 'Control+ArrowRight', 60),
+      const { page } = perf();
+      await moved(
+        'the cursor',
+        () => cursorPlace(page),
+        () =>
+          measure(perf(), `editor marks: ${mode}, cursor by words`, () =>
+            heldKey(page, 'Control+ArrowRight', 60),
+          ),
       );
-      assert.ok(result.frames.updates >= 0);
     });
 
     test('cursor by rows', async () => {
       await intoTotal();
-      const result = await measure(
-        perf(),
-        `editor marks: ${mode}, cursor by rows`,
-        () => heldKey(perf().page, 'ArrowDown', 60),
+      const { page } = perf();
+      await moved(
+        'the cursor',
+        () => cursorPlace(page),
+        () =>
+          measure(perf(), `editor marks: ${mode}, cursor by rows`, () =>
+            heldKey(page, 'ArrowDown', 60),
+          ),
       );
-      assert.ok(result.frames.updates >= 0);
     });
 
     test('wheel with a word marked', async () => {
       await intoTotal();
       const { page } = perf();
-      const result = await measure(
-        perf(),
-        `editor marks: ${mode}, wheel with a word marked`,
-        () => wheelNotches(page, page.locator(pane).first(), 40),
+      await moved(
+        'the text',
+        () =>
+          page
+            .locator(pane)
+            .first()
+            .evaluate((box) => box.scrollTop),
+        () =>
+          measure(
+            perf(),
+            `editor marks: ${mode}, wheel with a word marked`,
+            () => wheelNotches(page, page.locator(pane).first(), 40),
+          ),
       );
-      assert.ok(result.frames.updates >= 0);
     });
 
     const findCleared = async () => {
@@ -113,13 +126,21 @@ for (const wordWrap of [false, true]) {
       await findCleared();
       const { page } = perf();
       const typed = 'total';
-      const result = await measure(
-        perf(),
-        `editor marks: ${mode}, find typed`,
+      await moved(
+        'the matches',
         () =>
-          paced(typed.length, 150, (at) => page.keyboard.type(typed[at] ?? '')),
+          page.evaluate(
+            () =>
+              document.querySelector('.editor .search-count')?.textContent ??
+              null,
+          ),
+        () =>
+          measure(perf(), `editor marks: ${mode}, find typed`, () =>
+            paced(typed.length, 150, (at) =>
+              page.keyboard.type(typed[at] ?? ''),
+            ),
+          ),
       );
-      assert.ok(result.frames.updates >= 0);
     });
 
     test('wheel with the find open', async () => {
@@ -128,13 +149,21 @@ for (const wordWrap of [false, true]) {
       await page.keyboard.type('total');
       await findMarked(page, true);
       await sleep(500);
-      const result = await measure(
-        perf(),
-        `editor marks: ${mode}, wheel with the find open`,
-        () => wheelNotches(page, page.locator(pane).first(), 40),
+      await moved(
+        'the text',
+        () =>
+          page
+            .locator(pane)
+            .first()
+            .evaluate((box) => box.scrollTop),
+        () =>
+          measure(
+            perf(),
+            `editor marks: ${mode}, wheel with the find open`,
+            () => wheelNotches(page, page.locator(pane).first(), 40),
+          ),
       );
       await page.keyboard.press('Escape');
-      assert.ok(result.frames.updates >= 0);
     });
   });
 }

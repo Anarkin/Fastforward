@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import type { Page } from 'playwright-core';
 import { afterAll, suite, test } from 'vitest';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
-import { launchedForPerf, measure } from './perfFixtures';
+import { launchedForPerf, measure, moved } from './perfFixtures';
 import { sleep, wheelNotches } from './perfInput';
 
 const folder = tempFolder('perf-marks');
@@ -29,18 +29,21 @@ const tools = [
     tab: 0,
     rows: '.viewer-rows :is(.viewer-row, .cell-rows[data-rows]:has(canvas))',
     pane: '.viewer-body',
+    scroller: '.viewer-body .scroll-proxy.vertical',
   },
   {
     name: 'editor',
     tab: 1,
     rows: '.editor .editor-cells[data-rows]:has(canvas), .editor .cm-editor:not(:has(.editor-cells)) .cm-line',
     pane: '.editor :is(.cm-scroller, .editor-scroller)',
+    scroller: '.editor :is(.cm-scroller, .editor-scroller)',
   },
   {
     name: 'diff',
     tab: 2,
     rows: '.diff-view .diff-cells[data-rows]:has(canvas)',
     pane: '.diff-view > .virtual-rows',
+    scroller: '.diff-view > .virtual-rows',
   },
 ] as const;
 
@@ -128,17 +131,25 @@ suite('Frames of the copies of a colon marked', () => {
         () => colonSelected(page, tool.rows),
         1000,
       );
-      assert.ok(result.frames.updates >= 0);
+      assert.ok(result.frames.updates > 0, 'no frame drawn the colon selected');
     });
 
     test(`${tool.name} wheel with a colon selected`, async () => {
       const { page } = perf();
-      const result = await measure(
-        perf(),
-        `marks: ${tool.name}, wheel with a colon selected`,
-        () => wheelNotches(page, page.locator(tool.pane).first(), 40),
+      await moved(
+        'the view',
+        () =>
+          page
+            .locator(tool.scroller)
+            .first()
+            .evaluate((box) => box.scrollTop),
+        () =>
+          measure(
+            perf(),
+            `marks: ${tool.name}, wheel with a colon selected`,
+            () => wheelNotches(page, page.locator(tool.pane).first(), 40),
+          ),
       );
-      assert.ok(result.frames.updates >= 0);
     });
   }
 });

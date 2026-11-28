@@ -1,9 +1,11 @@
+import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { BrowserWindow } from 'electron';
 import {
   _electron,
   type ElectronApplication,
+  type Locator,
   type Page,
 } from 'playwright-core';
 import { afterAll, beforeAll, inject } from 'vitest';
@@ -266,6 +268,59 @@ export async function measure(
   fs.writeFileSync(
     path.join(results, `${slug}${resultSuffix}`),
     `${JSON.stringify(saved, null, 2)}\n`,
+  );
+  return result;
+}
+
+export async function moved<T>(
+  what: string,
+  read: () => Promise<T>,
+  act: () => Promise<ScenarioResult>,
+): Promise<ScenarioResult> {
+  const before = await read();
+  const result = await act();
+  const after = await read();
+  assert.notDeepStrictEqual(
+    after,
+    before,
+    `${what} unmoved at ${JSON.stringify(after)}, as a scenario that moved nothing looks fast`,
+  );
+  return result;
+}
+
+export function cursorPlace(page: Page): Promise<readonly number[]> {
+  return page.evaluate(() => {
+    const cursor = document.querySelector('.editor .editor-cursor-primary');
+    const scroller = document.querySelector(
+      '.editor :is(.cm-scroller, .editor-scroller)',
+    );
+    return [
+      cursor?.getBoundingClientRect().top ?? -1,
+      cursor?.getBoundingClientRect().left ?? -1,
+      scroller?.scrollTop ?? -1,
+    ];
+  });
+}
+
+export async function scrolledWhile(
+  view: Locator,
+  act: () => Promise<ScenarioResult>,
+): Promise<ScenarioResult> {
+  await view.evaluate((box) => {
+    box.removeAttribute('data-scrolled');
+    box.addEventListener(
+      'scroll',
+      function scrolled() {
+        box.setAttribute('data-scrolled', '');
+        box.removeEventListener('scroll', scrolled, true);
+      },
+      { capture: true, passive: true },
+    );
+  });
+  const result = await act();
+  assert.ok(
+    await view.evaluate((box) => box.hasAttribute('data-scrolled')),
+    'nothing in the view scrolled, as a scenario that moved nothing looks fast',
   );
   return result;
 }

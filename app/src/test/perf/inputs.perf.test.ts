@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterAll, suite, test } from 'vitest';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
-import { launchedForPerf, measure } from './perfFixtures';
+import { launchedForPerf, measure, moved, scrolledWhile } from './perfFixtures';
 import { barOf, barParts } from '../e2e/scrollbarsShown';
 import { dragged, sleep, wheelNotches } from './perfInput';
 
@@ -128,7 +128,7 @@ for (const wordWrap of [false, true]) {
       for (const [index, tool] of tools.entries()) {
         const named = `input: ${path.basename(file)}, ${tool.name}, ${mode}`;
 
-        test(`${tool.name} wheel`, async () => {
+        test(`${tool.name} wheel`, async ({ skip }) => {
           const { page } = perf();
           await page.locator('.tabs .tab').nth(index).click();
           const pane = page.locator(tool.pane).first();
@@ -151,10 +151,22 @@ for (const wordWrap of [false, true]) {
               .waitFor();
           }
           await sleep(1500);
-          const result = await measure(perf(), `${named}, wheel`, () =>
-            wheelNotches(page, pane, 40),
+          const scroller = page.locator(tool.bar).first();
+          if (
+            !(await scroller.evaluate(
+              (box) => box.scrollHeight > box.clientHeight,
+            ))
+          ) {
+            skip('a file that fits its view has nothing to scroll');
+          }
+          await moved(
+            'the view',
+            () => scroller.evaluate((box) => box.scrollTop),
+            () =>
+              measure(perf(), `${named}, wheel`, () =>
+                wheelNotches(page, pane, 40),
+              ),
           );
-          assert.ok(result.frames.updates >= 0);
         });
 
         test(`${tool.name} drag`, async ({ skip }) => {
@@ -183,11 +195,15 @@ for (const wordWrap of [false, true]) {
             (box.height - start.height - end.height - thumb.height) / 2,
           );
           const lower = thumb.top + thumb.height / 2 > box.top + box.height / 2;
-          const result = await measure(perf(), `${named}, drag`, () =>
-            dragged(page, from, { x: 0, y: lower ? -room : room }),
-          );
-          await page.mouse.up();
-          assert.ok(result.frames.updates >= 0);
+          try {
+            await scrolledWhile(page.locator(tool.bar).first(), () =>
+              measure(perf(), `${named}, drag`, () =>
+                dragged(page, from, { x: 0, y: lower ? -room : room }),
+              ),
+            );
+          } finally {
+            await page.mouse.up();
+          }
         });
       }
     });
