@@ -5,6 +5,26 @@ export interface State {
   readonly environment: Readonly<Record<string, string | undefined>>;
   readonly folder: string;
   readonly builtins: ReadonlyMap<string, unknown>;
+  readonly members: ReadonlyMap<string, unknown>;
+}
+
+const watchedMembers: readonly (readonly [
+  string,
+  object,
+  readonly string[],
+])[] = [
+  ['console', console, Object.keys(console)],
+  ['performance', performance, ['now', 'mark', 'measure']],
+  ['Date', Date, ['now']],
+  ['Math', Math, ['random']],
+];
+
+function membersNow(): Map<string, unknown> {
+  return new Map(
+    watchedMembers.flatMap(([name, owner, keys]) =>
+      keys.map((key) => [`${name}.${key}`, Reflect.get(owner, key)]),
+    ),
+  );
 }
 
 const vitestOwn = /^__vitest|^__VITEST|^__vite_/;
@@ -75,6 +95,7 @@ export function stateNow(): State {
     environment: environmentNow(),
     folder: process.cwd(),
     builtins: builtinsNow(),
+    members: membersNow(),
   };
 }
 
@@ -115,6 +136,11 @@ export function leaksSince(before: State): string[] {
   return [
     ...changed(before.globals, now.globals).map((name) => `the global ${name}`),
     ...environment.map((name) => `the environment variable ${name}`),
+    ...[...before.members.keys()]
+      .filter(
+        (key) => !Object.is(before.members.get(key), now.members.get(key)),
+      )
+      .map((key) => `the ${key}`),
     ...(before.folder === now.folder ? [] : ['the working folder']),
     ...(actLeftOpen() ? ['an act of React, never awaited'] : []),
     ...[...before.builtins.keys()]

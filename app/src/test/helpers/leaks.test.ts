@@ -45,6 +45,31 @@ suite('What a test file leaves behind for the files after it', () => {
     }
   });
 
+  test('names a method of the console, the clock or the random numbers it left replaced, as a file that silenced console.error or stopped performance.now hid failures from the files after it, and nothing for one put back', () => {
+    const before = stateNow();
+    const { error } = console;
+    const now: unknown = Reflect.get(performance, 'now');
+    const { random } = Math;
+    try {
+      console.error = () => undefined;
+      performance.now = () => 0;
+      Math.random = () => 0;
+      assert.deepStrictEqual(leaksSince(before), [
+        'the console.error',
+        'the performance.now',
+        'the Math.random',
+      ]);
+      console.error = error;
+      Reflect.set(performance, 'now', now);
+      Math.random = random;
+      assert.deepStrictEqual(leaksSince(before), []);
+    } finally {
+      console.error = error;
+      Reflect.set(performance, 'now', now);
+      Math.random = random;
+    }
+  });
+
   test('names an act of React it left open, as an act never awaited held back the updates of every file after it in the worker', async () => {
     const before = stateNow();
     const open = act(async () => {});

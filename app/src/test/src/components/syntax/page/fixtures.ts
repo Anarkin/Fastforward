@@ -41,15 +41,27 @@ export function countingLines(highlighter: Highlighter) {
 export const sideKeys = (side: number, lines: readonly string[]) =>
   lines.map((_, index) => `${side}:${index}`);
 
-export function onTickingClock(from: number, run: () => void) {
-  const now = performance.now.bind(performance);
-  let clock = from;
-  performance.now = () => (clock += 1);
+export function withClock(now: () => number, run: () => void) {
+  const own = Object.getOwnPropertyDescriptor(performance, 'now');
+  Object.defineProperty(performance, 'now', {
+    value: now,
+    configurable: true,
+    writable: true,
+  });
   try {
     run();
   } finally {
-    performance.now = now;
+    if (own === undefined) {
+      Reflect.deleteProperty(performance, 'now');
+    } else {
+      Object.defineProperty(performance, 'now', own);
+    }
   }
+}
+
+export function onTickingClock(from: number, run: () => void) {
+  let clock = from;
+  withClock(() => (clock += 1), run);
 }
 
 export async function assertNotLoaded(language: string) {

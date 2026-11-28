@@ -102,6 +102,16 @@ suite('Architecture', () => {
 
   test('seeds no state a component holds from a store, as what outlives the component lives in the store and is read there, a restore reading it through the restore hook', () => {
     assert.deepStrictEqual(
+      [
+        'const kept = useGit((state) => state.kept); const [shown, setShown] = useState(kept);',
+        'const [query, setQuery] = useState(() => useViewer.getState().query);',
+        'const { keptQuery } = useEditorActions(); const [text] = useState(keptQuery());',
+        'const [open, setOpen] = useState(false);',
+        'const kept = useGit((state) => state.kept); const [other] = useState({ kept: 1 });',
+      ].map(seededFromStore),
+      [['[shown, setShown]'], ['[query, setQuery]'], ['[text]'], [], []],
+    );
+    assert.deepStrictEqual(
       sourceFiles
         .filter((file) =>
           /^(?:lib|shell|tools\/[^/]+|components\/[^/]+)\/page\/.+\.tsx?$/.test(
