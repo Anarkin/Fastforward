@@ -160,7 +160,7 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
     scrolled: reportScrolled,
     loadCommits: onLoad,
     filterCommits,
-    jump,
+    revealSelection,
     keptFocusOf,
     pinMessage,
   } = useGitActions();
@@ -434,7 +434,7 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
 
   const closeFilter = () => {
     filtering.close();
-    jump(sidesOf(selected).at(-1));
+    revealSelection();
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {

@@ -24,7 +24,8 @@ import type { HistoryPages } from './historyPages';
 export type NavigationMessage = Extract<
   TabMessage,
   {
-    readonly type: 'jump' | 'showUpstream' | 'showParent' | 'navigate';
+    readonly type:
+      'jump' | 'showUpstream' | 'showParent' | 'navigate' | 'revealSelection';
   }
 >;
 
@@ -69,6 +70,13 @@ export class CommitNavigation {
       case 'showUpstream':
         await this.showUpstream(context, picked);
         return;
+      case 'revealSelection': {
+        const { hash, index } = context.tab;
+        if (hash !== undefined && index !== undefined) {
+          context.post({ type: 'revealed', hash, index });
+        }
+        return;
+      }
       case 'showParent': {
         const parent = parentOf(context.tab);
         if (parent !== undefined) {

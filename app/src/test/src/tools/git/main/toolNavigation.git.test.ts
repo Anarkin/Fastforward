@@ -341,6 +341,40 @@ suite('Git tool navigating the history', () => {
     assert.strictEqual(page.last('reveal')?.hash, fixture.b);
   });
 
+  test('tells the page where the selection is without selecting it again, the working tree too, as closing the filter of the commits did', async () => {
+    await connection.receive({
+      type: 'selectCommit',
+      root: repository.root,
+      hash: fixture.b,
+    });
+    const filesSent = () =>
+      page.messages.filter((message) => message.type === 'files').length;
+    const files = filesSent();
+    await connection.receive({
+      type: 'revealSelection',
+      root: repository.root,
+    });
+    assert.deepStrictEqual(
+      { ...page.last('revealed'), index: undefined },
+      { type: 'revealed', hash: fixture.b, index: undefined },
+    );
+    assert.strictEqual(typeof page.last('revealed')?.index, 'number');
+    assert.strictEqual(filesSent(), files);
+    await connection.receive({
+      type: 'selectCommit',
+      root: repository.root,
+      hash: workingTreeHash,
+    });
+    await withNotices(page, 'error', async (messages) => {
+      await connection.receive({
+        type: 'revealSelection',
+        root: repository.root,
+      });
+      assert.deepStrictEqual(messages, []);
+    });
+    assert.strictEqual(page.last('revealed')?.hash, workingTreeHash);
+  });
+
   test('tells the page the last of its selections a commit it reveals came after', async () => {
     await connection.receive({
       type: 'selectCommit',

@@ -254,6 +254,12 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
       return pickedSince(state, action.selection)
         ? state
         : selected(state, undefined);
+    case 'revealed':
+      if (action.hash !== state.hash) {
+        return state;
+      }
+      state.history?.locate(shownSide(action.hash), action.index);
+      return { ...state, scrollTarget: { index: action.index } };
     case 'reveal':
       if (pickedSince(state, action.selection)) {
         return state;

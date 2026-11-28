@@ -229,6 +229,7 @@ export class GitMessages {
       case 'showUpstream':
       case 'showParent':
       case 'navigate':
+      case 'revealSelection':
         await this.commitNavigation.receive(context, message, picked);
         break;
       case 'lookupHash':

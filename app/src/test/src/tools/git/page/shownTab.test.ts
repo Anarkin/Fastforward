@@ -211,6 +211,36 @@ suite('Tab view', () => {
     assert.strictEqual(view.history?.at(1), undefined);
   });
 
+  test('scrolls to the selection it was told where it is, keeping it and the file selected in it, a comparison too, as closing the filter selected it again', () => {
+    const selection = comparisonOf('a', 'z');
+    const tab = {
+      ...reduceTabView(busyTab(), {
+        type: 'reveal',
+        hash: selection,
+        index: 1,
+      }),
+      path: 'kept.txt',
+    };
+    const view = reduceTabView(tab, {
+      type: 'revealed',
+      hash: selection,
+      index: 1,
+    });
+    assert.strictEqual(view.hash, selection);
+    assert.strictEqual(view.path, 'kept.txt');
+    assert.strictEqual(view.files, tab.files);
+    assert.deepStrictEqual(view.scrollTarget, { index: 1 });
+    assert.notStrictEqual(view.scrollTarget, tab.scrollTarget);
+    assert.strictEqual(
+      reduceTabView(tab, {
+        type: 'revealed',
+        hash: 'b',
+        index: 1,
+      }),
+      tab,
+    );
+  });
+
   test('selects a revealed comparison and knows where the commit compared to is', () => {
     const selection = comparisonOf('a', 'z');
     const view = reduceTabView(busyTab(), {

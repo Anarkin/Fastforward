@@ -109,6 +109,7 @@ export interface GitActions extends DiffActions {
   readonly selectFile: (path: string | undefined, area?: ChangeArea) => void;
   readonly navigate: (direction: Direction, steps: number) => void;
   readonly jump: (hash: string | undefined) => void;
+  readonly revealSelection: () => void;
   readonly showUpstream: () => void;
   readonly showParent: () => void;
   readonly lookupHash: (query: string) => () => void;

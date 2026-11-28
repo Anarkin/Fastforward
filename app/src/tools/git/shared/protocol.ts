@@ -234,6 +234,7 @@ export type TabMessage =
       readonly texts: readonly TextRequest[];
     }
   | { readonly type: 'jump'; readonly hash: string }
+  | { readonly type: 'revealSelection' }
   | {
       readonly type: 'viewFile';
       readonly path: string;
@@ -380,6 +381,11 @@ export type GitToWebview =
       readonly hash: string;
       readonly index: number;
       readonly selection?: number;
+    }
+  | {
+      readonly type: 'revealed';
+      readonly hash: string;
+      readonly index: number;
     }
   | { readonly type: 'unselect'; readonly selection?: number }
   | { readonly type: 'workingTree'; readonly files: number }

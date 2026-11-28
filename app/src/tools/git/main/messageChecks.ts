@@ -96,6 +96,7 @@ function wellFormedInTab(message: TabMessage): boolean {
   switch (message.type) {
     case 'showUpstream':
     case 'showParent':
+    case 'revealSelection':
     case 'fetch':
     case 'refresh':
     case 'pull':

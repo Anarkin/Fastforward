@@ -272,6 +272,7 @@ export function createGitStore(
           postTab({ type: 'jump', hash });
         }
       },
+      revealSelection: () => postTab({ type: 'revealSelection' }),
       showUpstream: () => postTab({ type: 'showUpstream' }),
       showParent: () => postTab({ type: 'showParent' }),
       lookupHash: (query) =>
