@@ -12,7 +12,12 @@ const stylesheets = [
   'tools/viewer/page',
   'tools/editor/page',
   'tools/diff/page',
+  'tools/canvas/page',
 ].map((folder) => `${folder}/style.css`);
+
+export function stylesheetsRead(): readonly string[] {
+  return stylesheets;
+}
 
 export function stylesheet(): string {
   return stylesheets

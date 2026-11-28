@@ -39,16 +39,20 @@ export function read(file: string): string {
   return text;
 }
 
+export function importsIn(file: string, text: string): string[] {
+  return [
+    ...text.matchAll(/from '(\.{1,2}\/[^']+)'/g),
+    ...text.matchAll(/import\('(\.{1,2}\/[^']+?)(?:\.js)?'\)/g),
+    ...text.matchAll(/^import '(\.{1,2}\/[^']+)';/gm),
+  ].map(([, spec = '']) =>
+    path.posix.normalize(path.posix.join(path.posix.dirname(file), spec)),
+  );
+}
+
 export function importsOf(file: string): string[] {
   let found = imports.get(file);
   if (found === undefined) {
-    const text = read(file);
-    found = [
-      ...text.matchAll(/from '(\.{1,2}\/[^']+)'/g),
-      ...text.matchAll(/import\('(\.{1,2}\/[^']+?)(?:\.js)?'\)/g),
-    ].map(([, spec = '']) =>
-      path.posix.normalize(path.posix.join(path.posix.dirname(file), spec)),
-    );
+    found = importsIn(file, read(file));
     imports.set(file, found);
   }
   return [...found];

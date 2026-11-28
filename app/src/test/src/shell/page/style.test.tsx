@@ -550,20 +550,42 @@ suite('Style', () => {
     }
   });
 
-  test('keeps the arrow cursor of a desktop app but for resizing, the links of a Markdown preview, which show the hand of a link as a page shows it, and over the text drawn as cells, which the browser takes for no text and shows no text cursor over by itself, the fields and the text of elements showing the text cursor of their own', () => {
+  test('keeps the arrow cursor of a desktop app but for resizing, the links of a Markdown preview, which show the hand of a link as a page shows it, over the text drawn as cells, which the browser takes for no text and shows no text cursor over by itself, the fields and the text of elements showing the text cursor of their own, and the board of a canvas, which shows a hand while panned, a copy while a node is placed, the side or corner it would resize, the text of a node and a crosshair over the mark that draws an edge', () => {
     assert.deepStrictEqual(
       [
         ...new Set(
           [...css.matchAll(/cursor: ([^;]+);/g)].map((match) => match[1]),
         ),
       ].toSorted(),
-      ['col-resize', 'pointer', 'text'],
+      [
+        'col-resize',
+        'copy',
+        'crosshair',
+        'ew-resize',
+        'grab',
+        'grabbing',
+        'nesw-resize',
+        'ns-resize',
+        'nwse-resize',
+        'pointer',
+        'text',
+      ],
+    );
+    assert.deepStrictEqual(
+      [
+        ...css.matchAll(
+          /([^{}]+)\{[^{}]*cursor: (?!text|pointer|col-resize)[^;]+;/g,
+        ),
+      ]
+        .map((match) => match[1].trim())
+        .filter((selector) => !selector.startsWith('.board-body')),
+      [],
     );
     assert.deepStrictEqual(
       [...css.matchAll(/([^{}]+)\{[^{}]*cursor: text;/g)].map((match) =>
         match[1].trim(),
       ),
-      ['.cell-canvas'],
+      ['.cell-canvas', ".board-body[data-cursor='text']"],
     );
     assert.deepStrictEqual(
       [...css.matchAll(/([^{}]+)\{[^{}]*cursor: pointer;/g)].map((match) =>
