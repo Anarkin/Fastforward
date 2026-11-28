@@ -137,6 +137,8 @@ function bubbleShapesOf(
   return shapes;
 }
 
+const ignoreScrolls = () => undefined;
+
 export function Commits({ navigation }: { navigation?: React.ReactNode }) {
   const fullHistory = useGit((state) => state.tab.history);
   const [filterAsked, setFilterAsked] = useState(0);
@@ -402,9 +404,9 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
     line,
     places,
     worktree,
-    scrollTarget,
+    scrollTarget: filtered === undefined ? scrollTarget : undefined,
     scrollTop,
-    onScrolled,
+    onScrolled: filtered === undefined ? onScrolled : ignoreScrolls,
     version,
   });
 

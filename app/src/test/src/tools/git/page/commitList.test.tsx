@@ -9,6 +9,9 @@ import { commitRowHeight } from '../../../../../tools/git/page/commitListRows';
 import { loaded, unchangingMedia } from './commitListFixtures';
 import { Commits } from '../../../../../tools/git/page/commitList';
 import { renderIn } from '../../../../helpers/componentFixtures';
+import { commitInfo } from '../../../../helpers/gitValues';
+import { plainSearch } from '../../../../../lib/shared/searchOptions';
+import { filterLimit } from '../../../../../tools/git/page/commitFilter';
 
 const longHistory = (prefix: string) =>
   loaded(...Array.from({ length: 1000 }, (_, index) => `${prefix}${index}`));
@@ -53,6 +56,7 @@ async function scrollingList(
       headCommit?: string,
     ) => Promise<void>;
     readonly scroll: (top: number) => Promise<void>;
+    readonly filter: (found: readonly string[]) => Promise<void>;
     readonly select: (hash: string) => Promise<void>;
     readonly top: () => number;
     readonly told: () => ToldPlace | undefined;
@@ -177,6 +181,31 @@ async function scrollingList(
         list().dispatchEvent(new window.Event('scroll'));
         await listSettled();
       },
+      filter: async (found) => {
+        await act(async () => {
+          const { tab } = store.getState();
+          assert.ok(tab.root !== undefined);
+          store.setState({
+            commitFilters: new Map([
+              [tab.root, { query: 'xyz', options: plainSearch }],
+            ]),
+            tab: {
+              ...tab,
+              commitSearch: {
+                type: 'commitSearch',
+                query: 'xyz',
+                options: plainSearch,
+                limit: filterLimit,
+                result: {
+                  commits: found.map((hash) => commitInfo(hash)),
+                  capped: false,
+                },
+              },
+            },
+          });
+        });
+        await listSettled();
+      },
       select: async (hash) => {
         await act(async () => {
           store.setState({ tab: { ...store.getState().tab, hash } });
@@ -213,6 +242,21 @@ suite('Commit list places', () => {
       assert.strictEqual(top(), 56 * commitRowHeight);
       await show('c', longHistory('c'));
       assert.strictEqual(top(), 0);
+    });
+  });
+
+  test('scrolls a filtered list on its own, neither to where the main process says the whole history is scrolled nor telling it its rows as places of the whole history, as a filtered list came back at its end', async () => {
+    await scrollingList(async ({ show, scroll, filter, top, told }) => {
+      const history = longHistory('a');
+      await show('a', history);
+      await scroll(278 * commitRowHeight);
+      const whole = told();
+      await filter(Array.from({ length: 300 }, (_, index) => `a${index * 3}`));
+      await scroll(20 * commitRowHeight);
+      assert.deepStrictEqual(told(), whole);
+      await show('a', history, { index: 900 });
+      assert.strictEqual(top(), 20 * commitRowHeight);
+      assert.deepStrictEqual(told(), whole);
     });
   });
 });
