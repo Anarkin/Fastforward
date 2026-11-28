@@ -12,7 +12,7 @@ export function useEditorFinding(
   view: RefObject<EditorSurface | undefined>,
   findAsk: FindAsk | undefined,
   tab: string | undefined,
-  mounts: number,
+  states: number,
 ) {
   const { keptEditing, keepEditing } = useEditorActions();
   const editing = (state: EditorStoreState) =>
@@ -57,7 +57,7 @@ export function useEditorFinding(
   }, [findAsk, setFinding, setReplacing, setQuery]);
   useEffect(() => {
     const shown = view.current;
-    if (shown === undefined || mounts === 0) {
+    if (shown === undefined || states === 0) {
       return;
     }
     const asked =
@@ -67,7 +67,7 @@ export function useEditorFinding(
     if (finding && asked) {
       findNearest(shown);
     }
-  }, [finding, query, view, mounts]);
+  }, [finding, query, view, states]);
   useEffect(() => {
     if (focusAsks > 0) {
       findInput.current?.focus();

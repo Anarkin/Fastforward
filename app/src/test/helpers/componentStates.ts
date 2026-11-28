@@ -91,8 +91,8 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a trigger: an ask of the find keys with the text selected, handled once; the find itself is kept per tab',
   'tools/editor/page/view.ts lineCount':
     'a measure: the lines of the text, counted as the go-to-line prompt opens',
-  'tools/editor/page/view.ts mounts':
-    'a trigger: counts the views of the text mounted, only to apply the find to each',
+  'tools/editor/page/view.ts states':
+    'a trigger: counts the states of the text the view takes, mounted or read again, only to apply the find to each',
   'tools/viewer/page/hexBody.tsx copy':
     'a moment: the text selected whose copies are marked, told by the cells once the selection is done; the selection goes with a tab change, and the copies with it',
   'tools/viewer/page/hexBody.tsx taken':

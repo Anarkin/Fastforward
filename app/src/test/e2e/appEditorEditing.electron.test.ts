@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
-import { waitFor } from '../helpers/fixtures';
+import { waitFor, writeOver } from '../helpers/fixtures';
 import { editorMarked, editorRowsSeen, untilEditorLine } from './editorSeen';
 import {
   opened,
@@ -223,6 +223,49 @@ suite('App editor', () => {
     await page
       .locator('.editor .search-box-input:not(.editor-replace-input)')
       .waitFor({ state: 'detached' });
+  });
+
+  test('keeps finding once a file without changes here is read again for a change on disk, marking and counting the matches of the new text, as the bar kept its query and said No results', async () => {
+    const file = path.join(opened, 'found again.txt');
+    fs.writeFileSync(file, 'one two one\n');
+    await backToCommander();
+    await waitFor(
+      async () => (await linesCount(right(), 'found again')) > 0,
+      'the file listed',
+    );
+    await edit('found again.txt');
+    await waitFor(
+      async () => (await editedText()) === 'one two one\n',
+      'the text',
+    );
+    await toStart();
+    await page.keyboard.press('ControlOrMeta+F');
+    const field = page.locator(
+      '.editor .search-box-input:not(.editor-replace-input)',
+    );
+    await field.waitFor();
+    await field.fill('one');
+    const count = page.locator('.editor .search-count');
+    await waitFor(
+      async () => (await count.textContent())?.endsWith('of 2') === true,
+      'the matches counted',
+    );
+    writeOver(file, 'one\none\none\n');
+    await waitFor(
+      async () => (await editedText()) === 'one\none\none\n',
+      'the text read again',
+    );
+    await waitFor(
+      async () => (await count.textContent())?.endsWith('of 3') === true,
+      'the matches of the text read again counted',
+    );
+    await untilSettled(
+      async () =>
+        (await editorMarked(page, 'match')).length +
+        (await editorMarked(page, 'current')).length,
+      'the matches marked',
+      { accepted: (marked) => marked === 3 },
+    );
   });
 
   test('shows each match whole as Enter goes from match to match, below the rows shown and back to the first, on whole rows, a match ending where a line may break too', async () => {

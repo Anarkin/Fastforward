@@ -115,7 +115,7 @@ export function useEditorView(language: string | undefined) {
     [tab, keptEditing, keepEditing],
   );
   const [lineCount, setLineCount] = useState(0);
-  const [mounts, setMounts] = useState(0);
+  const [states, setStates] = useState(0);
   const table = useCellTable();
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorSurface | undefined>(undefined);
@@ -247,7 +247,7 @@ export function useEditorView(language: string | undefined) {
         passive: true,
       });
       view.current = made.view;
-      setMounts((count) => count + 1);
+      setStates((count) => count + 1);
       setLineCount(made.view.state.doc.lines);
       return made.view;
     };
@@ -343,6 +343,8 @@ export function useEditorView(language: string | undefined) {
       setIndentShown((before) => keptIndent(before, shown.state));
       setStatus(statusOf(shown.state, table));
       setFindCount(countOf(shown.state));
+      setLineCount(shown.state.doc.lines);
+      setStates((count) => count + 1);
       focusFirst();
     });
     if (reused) {
@@ -427,7 +429,7 @@ export function useEditorView(language: string | undefined) {
     goingToLine,
     setGoingToLine,
     lineCount,
-    mounts,
+    states,
   };
 }
 

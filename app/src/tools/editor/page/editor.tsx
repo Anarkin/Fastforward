@@ -54,10 +54,10 @@ export function Editor() {
     goingToLine,
     setGoingToLine,
     lineCount,
-    mounts,
+    states,
   } = useEditorView(language);
   const tab = useEditor((state) => state.tab);
-  const finder = useEditorFinding(view, findAsk, tab, mounts);
+  const finder = useEditorFinding(view, findAsk, tab, states);
   const { keepEditing } = useEditorActions();
   const section = useRef<HTMLElement>(null);
   useFocusKeeper(section, (focus) => {
