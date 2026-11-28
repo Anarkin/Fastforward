@@ -3,12 +3,7 @@ import { suite, test } from 'vitest';
 import { columnsClass } from '../../../../tools/git/page/columnsShown';
 import { TabBar } from '../../../../shell/page/tabBar';
 import { cascaded, type States } from '../../../helpers/cascade';
-import {
-  Columns,
-  MenuButtonShown,
-  TabBarIn,
-  TabBarShown,
-} from '../../../helpers/styleFixtures';
+import { Columns, TabBarIn, TabBarShown } from '../../../helpers/styleFixtures';
 import { worktree } from '../../../helpers/styleMarkup';
 import {
   keyframe,
@@ -380,7 +375,7 @@ suite('Style', () => {
     );
   });
 
-  test('draws a divider in the middle of the gap after each repository tab, as Chrome does, but none beside the open tab or the one the pointer is on', () => {
+  test('draws a divider in the middle of the gap between repository tabs, as Chrome does, but none beside the open tab or the one the pointer is on, nor after the last before the + button', () => {
     assert.strictEqual(
       bodyVariable('tab-divider'),
       'color-mix(in srgb, var(--color-foreground) 12%, transparent)',
@@ -420,7 +415,7 @@ suite('Style', () => {
     );
     assert.deepStrictEqual(
       [a, b, c].map((tab) => shown(tab)),
-      [false, false, true],
+      [false, false, false],
     );
     assert.deepStrictEqual(
       [a, b, c].map((tab) => shown(tab, { hover: c })),
@@ -432,11 +427,11 @@ suite('Style', () => {
     );
     assert.deepStrictEqual(
       [first, second, third].map((tab) => shown(tab)),
-      [false, true, true],
+      [false, true, false],
     );
     assert.deepStrictEqual(
       [first, second, third].map((tab) => shown(tab, { hover: second })),
-      [false, false, true],
+      [false, false, false],
     );
   });
 
@@ -491,20 +486,23 @@ suite('Style', () => {
     );
   });
 
-  test('shapes the button opening a repository like the buttons beside it', () => {
-    const add = withClass(rendered(<TabBarShown />), 'tab-add');
-    const beside = withClass(rendered(<MenuButtonShown />), 'nav-button');
+  test('shapes the button opening a repository as the app button, standing as high and as tall at the foot of the row, with no gap of its own before it', () => {
+    const bar = rendered(<TabBarShown />);
+    const add = withClass(bar, 'tab-add');
+    const app = withClass(withClass(bar, 'menu-button'), 'nav-button');
     assert.ok(add.classes.includes('nav-button'));
     looks(add, {
-      width: cascaded(beside, 'width'),
-      height: cascaded(beside, 'height'),
-      'border-radius': cascaded(beside, 'border-radius'),
+      width: cascaded(app, 'width'),
+      height: cascaded(app, 'height'),
+      'border-radius': cascaded(app, 'border-radius'),
+      'align-self': 'flex-end',
+      margin: '0 0 4px',
       background: 'var(--button-background)',
     });
     looks(
       add,
       {
-        'box-shadow': cascaded(beside, 'box-shadow', hovered),
+        'box-shadow': cascaded(app, 'box-shadow', { hover: app }),
         background: 'var(--button-background)',
       },
       hovered,
