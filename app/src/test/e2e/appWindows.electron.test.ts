@@ -183,14 +183,41 @@ suite('App with several windows', () => {
     );
   });
 
-  test('brings every window back after a restart where it was, or as near as the screen and the system let it be', async () => {
+  test('brings every window back after a restart where it was, or as near as the screen and the system let it be, one the app moved itself too, as a tab dragged moves its window', async () => {
     await windowsShown(2);
-    const placed = await visibleBounds(launched());
+    const movedTo = await launched().evaluate(({ BrowserWindow }) => {
+      const [first] = BrowserWindow.getAllWindows()
+        .filter((shown) => shown.isVisible())
+        .toSorted((one, other) => one.id - other.id);
+      const [x = 0, y = 0] = first?.getPosition() ?? [];
+      first?.setPosition(x + 64, y + 48);
+      const [movedX = 0, movedY = 0] = first?.getPosition() ?? [];
+      return { x: movedX, y: movedY };
+    });
+    const placed = await untilSettled(
+      () => visibleBounds(launched()),
+      'the window moved',
+    );
     await closeOrKill(launched());
     app = undefined;
     const places = saved().windowPlaces;
     assert.ok(typeof places === 'object' && places !== null);
     assert.deepStrictEqual(Object.keys(places).toSorted(), ['1', '2']);
+    assert.ok(
+      Object.values(places).some(
+        (place: unknown) =>
+          typeof place === 'object' &&
+          place !== null &&
+          'bounds' in place &&
+          typeof place.bounds === 'object' &&
+          place.bounds !== null &&
+          'x' in place.bounds &&
+          'y' in place.bounds &&
+          Math.abs(Number(place.bounds.x) - movedTo.x) <= 2 &&
+          Math.abs(Number(place.bounds.y) - movedTo.y) <= 2,
+      ),
+      JSON.stringify({ places, movedTo }),
+    );
 
     app = await launchApp(profile);
     await windowsShown(2);

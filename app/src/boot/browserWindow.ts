@@ -88,7 +88,7 @@ export function createWindow(
     bounds ?? { ...window.getNormalBounds(), ...size },
   );
   window.on('resized', kept.resized);
-  window.on('moved', kept.moved);
+  window.on('move', kept.moved);
   const reportsUserMoves = process.platform !== 'linux';
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (opensExternally(url)) {
