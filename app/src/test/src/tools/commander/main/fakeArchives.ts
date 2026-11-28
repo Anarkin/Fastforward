@@ -20,6 +20,7 @@ export function fakeArchives() {
     folder: '',
     refused: undefined as string | undefined,
     addRefused: undefined as string | undefined,
+    addWarned: undefined as string | undefined,
     wrongPasswordLeavesEmpty: false,
   };
   let extractions = 0;
@@ -93,9 +94,11 @@ export function fakeArchives() {
       changedInArchives.push(['add', archive.file, inner, from, items]);
       freeAsked.push(options?.free ?? []);
       return Promise.resolve(
-        copies.addRefused === undefined
-          ? { kind: 'packed' }
-          : { kind: 'refused', reason: copies.addRefused },
+        copies.addRefused !== undefined
+          ? { kind: 'refused', reason: copies.addRefused }
+          : copies.addWarned !== undefined
+            ? { kind: 'packed', warning: copies.addWarned }
+            : { kind: 'packed' },
       );
     },
     extract: async (archive, paths, options) => {

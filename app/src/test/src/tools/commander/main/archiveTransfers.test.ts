@@ -173,6 +173,59 @@ suite('Commander tool in archives', () => {
     ]);
   });
 
+  test('keeps every original of a move into an archive 7-Zip refused or warned it could not read all of, deleting none, as the files it left out would be lost', async () => {
+    for (const how of ['refused', 'warned'] as const) {
+      const made = commander({ [root]: [file('a.zip'), file('new.txt')] });
+      const { tool, page, send, archived, removed, notices, copies } = made;
+      archived.set(at('a.zip'), zipped);
+      if (how === 'refused') {
+        copies.addRefused = 'Access is denied.';
+      } else {
+        copies.addWarned = 'new.txt: It is in use';
+      }
+      await tool.show(page, tab);
+      await send({
+        type: 'enterArchive',
+        tab: '1',
+        side: 'left',
+        name: 'a.zip',
+      });
+      await send({
+        type: 'transfer',
+        tab: '1',
+        side: 'right',
+        folder: root,
+        names: ['new.txt'],
+        target: at('a.zip'),
+        move: true,
+      });
+      await waitFor(() => notices.length === 1, `the move ${how} to end`);
+      assert.deepStrictEqual(removed, [], how);
+    }
+  });
+
+  test('refuses Copy As while either side is inside an archive, saying so, rather than copying onto a path inside the file of the archive', async () => {
+    const { tool, page, send, archived, notices, transfers } = commander({
+      [root]: [file('a.zip'), file('top.txt')],
+    });
+    archived.set(at('a.zip'), zipped);
+    await tool.show(page, tab);
+    await send({ type: 'enterArchive', tab: '1', side: 'left', name: 'a.zip' });
+    await send({
+      type: 'copyAs',
+      tab: '1',
+      side: 'right',
+      folder: root,
+      name: 'top.txt',
+      target: at('a.zip'),
+      to: 'copy.txt',
+    });
+    assert.deepStrictEqual(notices, [
+      { level: 'error', message: strings.commander.copyAsInArchive },
+    ]);
+    assert.deepStrictEqual(transfers, []);
+  });
+
   test('refuses files of one name listed flat into an archive, as only one of them could go into its folder', async () => {
     const { tool, page, send, archived, changedInArchives, notices } =
       commander({

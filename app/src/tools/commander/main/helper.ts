@@ -11,7 +11,7 @@ import {
 } from './helperProtocol';
 import { watchFolder, type WatchFolder } from '../../../lib/main/watch';
 
-function isRequest(value: unknown): value is Request {
+export function isRequest(value: unknown): value is Request {
   if (
     typeof value !== 'object' ||
     value === null ||

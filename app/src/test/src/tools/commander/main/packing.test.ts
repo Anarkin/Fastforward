@@ -183,6 +183,39 @@ suite('packInto', () => {
     ]);
   });
 
+  test('leaves alone what another pack into the same archive is writing as it starts, removing only what a pack ended before left', async () => {
+    const first = Promise.withResolvers<undefined>();
+    let writtenFirst = '';
+    const holding: ArchiveReader = {
+      ...writing([], () => Promise.resolve({ kind: 'packed' })),
+      pack: async (_plan, into) => {
+        writtenFirst = into;
+        fs.writeFileSync(into, 'first');
+        await first.promise;
+        return { kind: 'packed' };
+      },
+    };
+    const packingFirst = packInto(holding, plan());
+    await vi.waitUntil(() => writtenFirst !== '');
+    let seenFirst = false;
+    await packInto(
+      {
+        ...writing([], () => Promise.resolve({ kind: 'packed' })),
+        pack: (_plan, into) => {
+          seenFirst = fs.existsSync(writtenFirst);
+          fs.writeFileSync(into, 'second');
+          return Promise.resolve({ kind: 'packed' });
+        },
+      },
+      plan(),
+    );
+    first.resolve(undefined);
+    await packingFirst;
+
+    assert.strictEqual(seenFirst, true);
+    assert.deepStrictEqual(listed(), ['photos.zip first']);
+  });
+
   test('tests the archive once packed, before it is put in place, from its first volume and with its password, and keeps the archive there and nothing of the pack when the test fails', async () => {
     fs.writeFileSync(at('photos.zip'), 'old');
     const tested: unknown[] = [];

@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterEach, beforeEach, suite, test } from 'vitest';
+import { afterEach, beforeEach, suite, test, vi } from 'vitest';
 import { runDeletion } from '../../../../../tools/commander/main/deletion';
 import type { TransferProgress } from '../../../../../tools/commander/shared/transfers';
 import { junctionByVolumeName } from '../../../../helpers/links';
@@ -112,4 +112,54 @@ suite('Deleting permanently', () => {
       assert.deepStrictEqual(left(), ['volume', 'volume/data.txt']);
     },
   );
+
+  test('deletes a link inside a tree as a link, never what it leads to outside the tree', async () => {
+    write(at('outside', 'kept.txt'), 'kept');
+    write(at('docs', 'a.txt'), 'a');
+    fs.symlinkSync(at('outside'), at('docs', 'link'), 'junction');
+    const failures: string[] = [];
+
+    const end = await runDeletion(
+      [at('docs')],
+      {
+        progress: () => undefined,
+        failed: (name, reason) => failures.push(`${name}: ${reason}`),
+      },
+      { stopped: () => false, progressEvery: 0 },
+    );
+
+    assert.strictEqual(end, 'done');
+    assert.deepStrictEqual(failures, []);
+    assert.deepStrictEqual(left(), ['outside', 'outside/kept.txt']);
+  });
+
+  test('says which files it could not delete and why, going on with the rest', async () => {
+    write(at('docs', 'a.txt'), 'a');
+    write(at('docs', 'held.txt'), 'held');
+    const unlink = fs.promises.unlink.bind(fs.promises);
+    const failures: string[] = [];
+    vi.spyOn(fs.promises, 'unlink').mockImplementation((file) =>
+      String(file).endsWith('held.txt')
+        ? Promise.reject(
+            Object.assign(new Error('EBUSY: resource busy or locked'), {
+              code: 'EBUSY',
+            }),
+          )
+        : unlink(file),
+    );
+
+    await runDeletion(
+      [at('docs')],
+      {
+        progress: () => undefined,
+        failed: (name, reason) => failures.push(`${name}: ${reason}`),
+      },
+      { stopped: () => false, progressEvery: 0 },
+    );
+
+    vi.restoreAllMocks();
+    assert.strictEqual(failures.length, 1);
+    assert.match(failures[0] ?? '', /held\.txt/);
+    assert.deepStrictEqual(left(), ['docs', 'docs/held.txt']);
+  });
 });
