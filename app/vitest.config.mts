@@ -2,11 +2,11 @@ import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
 import { ShardsByDuration } from './scripts/testShards.mts';
 
-const git = 'src/test/**/*.git.test.ts';
-const electron = 'src/test/**/*.electron.test.ts';
-const shells = 'src/test/**/*.shells.test.ts';
-const sevenZip = 'src/test/**/*.7zip.test.ts';
-const perf = 'src/test/**/*.perf.test.ts';
+const git = 'src/test/**/*.git.test.{ts,tsx}';
+const electron = 'src/test/**/*.electron.test.{ts,tsx}';
+const shells = 'src/test/**/*.shells.test.{ts,tsx}';
+const sevenZip = 'src/test/**/*.7zip.test.{ts,tsx}';
+const perf = 'src/test/**/*.perf.test.{ts,tsx}';
 const playgrounds = 'src/test/scripts/playground/*.git.test.ts';
 const packaging = 'src/test/build/*.test.ts';
 

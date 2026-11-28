@@ -507,7 +507,7 @@ suite('Architecture', () => {
     assert.deepStrictEqual(
       [
         ...new Set(
-          [...config.matchAll(/\*\.([^.'/]+)\.test\.ts'/g)].map(
+          [...config.matchAll(/\*\.([^.'/]+)\.test\.\{ts,tsx\}'/g)].map(
             ([, suffix]) => suffix,
           ),
         ),
