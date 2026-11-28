@@ -81,7 +81,7 @@ if (root) {
       title={fastforward.name}
       onError={(message) => post({ type: 'log', level: 'error', message })}
       listen={listen}
-      onQuit={() => post({ type: 'quit' })}
+      post={post}
     >
       <App
         name={fastforward.name}

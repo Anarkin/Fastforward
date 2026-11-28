@@ -511,7 +511,7 @@ suite('Style', () => {
             error={new Error('boom')}
             onReload={noop}
             listen={() => noop}
-            onQuit={noop}
+            post={noop}
           />,
         ),
         'error-message',

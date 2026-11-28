@@ -4,7 +4,7 @@ import { act, isValidElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test } from 'vitest';
 import { strings } from '../../../../lib/shared/strings';
-import type { ToWebview } from '../../../../shell/shared/protocol';
+import type { ToHost, ToWebview } from '../../../../shell/shared/protocol';
 import { Crash, ErrorBoundary } from '../../../../shell/page/errorBoundary';
 import { renderedBy } from '../../../helpers/componentFixtures';
 import { withStillMediaQueries } from '../../../helpers/mediaQueries';
@@ -24,7 +24,7 @@ suite('Error boundary', () => {
         title="Fastforward"
         onError={noop}
         listen={listen}
-        onQuit={noop}
+        post={noop}
       >
         <span>window</span>
       </ErrorBoundary>,
@@ -37,7 +37,7 @@ suite('Error boundary', () => {
       title: 'Fastforward 1.2.3',
       onError: noop,
       listen,
-      onQuit: noop,
+      post: noop,
       children: null,
     });
     boundary.state = ErrorBoundary.getDerivedStateFromError(new Error('boom'));
@@ -55,7 +55,7 @@ suite('Error boundary', () => {
         error="boom"
         onReload={noop}
         listen={listen}
-        onQuit={noop}
+        post={noop}
       />,
     );
     assert.match(html, /<div class="error-message">[^<]*boom<\/div>/);
@@ -67,7 +67,7 @@ suite('Error boundary', () => {
       title: 'Fastforward',
       onError: (message) => logged.push(message),
       listen,
-      onQuit: noop,
+      post: noop,
       children: null,
     });
     const error = new Error('boom');
@@ -85,7 +85,7 @@ suite('Error boundary', () => {
       error: new Error('boom'),
       onReload: () => reloads++,
       listen,
-      onQuit: noop,
+      post: noop,
     });
     assert.ok(isValidElement<{ children: React.ReactElement[] }>(crash));
     const body = crash.props.children[1];
@@ -96,7 +96,7 @@ suite('Error boundary', () => {
     assert.strictEqual(reloads, 1);
   });
 
-  test('asks before quitting once the window failed to draw, quitting only once confirmed, as nothing answered the question and the window would not close while a terminal was open', async () => {
+  test('asks before quitting or closing once the window failed to draw, as the shell asks, naming the unsaved files and saving them on Save All, as the crash screen quit without saving them and never answered the close of a window', async () => {
     const dom = new JSDOM('<!doctype html><main></main>', {
       pretendToBeVisual: true,
     });
@@ -124,7 +124,7 @@ suite('Error boundary', () => {
       assert.ok(main);
       const root = createRoot(main, { onCaughtError: noop });
       const handlers = new Set<(message: ToWebview) => void>();
-      let quits = 0;
+      const posted: ToHost[] = [];
       await act(async () => {
         root.render(
           <ErrorBoundary
@@ -134,7 +134,7 @@ suite('Error boundary', () => {
               handlers.add(handler);
               return () => handlers.delete(handler);
             }}
-            onQuit={() => quits++}
+            post={(message) => posted.push(message)}
           >
             <Broken />
           </ErrorBoundary>,
@@ -165,14 +165,37 @@ suite('Error boundary', () => {
         );
       });
       assert.strictEqual(dialog(), null);
-      assert.strictEqual(quits, 0);
+      const click = (label: string) =>
+        act(async () => {
+          button(label)?.dispatchEvent(
+            new dom.window.MouseEvent('click', { bubbles: true }),
+          );
+        });
+      assert.deepStrictEqual(posted, []);
       await send({ type: 'confirmQuit' });
-      await act(async () => {
-        button(strings.confirm.quit)?.dispatchEvent(
-          new dom.window.MouseEvent('click', { bubbles: true }),
-        );
-      });
-      assert.strictEqual(quits, 1);
+      await click(strings.confirm.quit);
+      assert.strictEqual(dialog(), null);
+      await send({ type: 'confirmQuit', unsaved: ['/a.txt'] });
+      assert.match(dialog()?.textContent ?? '', /a\.txt/);
+      await click(strings.confirm.saveAll);
+      await send({ type: 'confirmQuit', unsaved: ['/a.txt'] });
+      await click(strings.confirm.dontSave);
+      await send({ type: 'confirmCloseWindow', unsaved: ['/b.txt'] });
+      assert.strictEqual(
+        dialog()?.getAttribute('aria-label'),
+        strings.confirm.closeWindowTitle,
+      );
+      assert.match(dialog()?.textContent ?? '', /b\.txt/);
+      await click(strings.confirm.saveAll);
+      await send({ type: 'confirmCloseWindow' });
+      await click(strings.confirm.close);
+      assert.deepStrictEqual(posted, [
+        { type: 'quit' },
+        { type: 'quit', save: true },
+        { type: 'quit', discard: true },
+        { type: 'closeWindow', save: true },
+        { type: 'closeWindow' },
+      ]);
       assert.strictEqual(dialog(), null);
       await act(async () => {
         root.unmount();

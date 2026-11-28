@@ -1,6 +1,6 @@
 import { strings } from '../../lib/shared/strings';
 import type { Line } from '../../lib/shared/sentences';
-import type { TabInfo, ToHost } from '../shared/protocol';
+import type { TabInfo, ToHost, ToWebview } from '../shared/protocol';
 
 export type Confirming =
   | { readonly kind: 'tab'; readonly tab: TabInfo }
@@ -11,6 +11,24 @@ export type Confirming =
       readonly note?: string;
       readonly unsaved?: readonly string[];
     };
+
+export function windowConfirming(message: ToWebview): Confirming | undefined {
+  switch (message.type) {
+    case 'confirmCloseWindow':
+      return {
+        kind: 'window',
+        ...(message.unsaved !== undefined && { unsaved: message.unsaved }),
+      };
+    case 'confirmQuit':
+      return {
+        kind: 'quit',
+        ...(message.note !== undefined && { note: message.note }),
+        ...(message.unsaved !== undefined && { unsaved: message.unsaved }),
+      };
+    default:
+      return undefined;
+  }
+}
 
 export function closingOf(confirming: Confirming, save: boolean): ToHost {
   switch (confirming.kind) {

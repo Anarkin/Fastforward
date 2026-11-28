@@ -4,6 +4,7 @@ import { knownWith } from '../../lib/page/pathLooks';
 import type { ToWebview } from '../shared/protocol';
 import { menuIn } from './openedMenu';
 import { withPopup } from './popups';
+import { windowConfirming } from './confirming';
 import type { ShellSource } from './state';
 
 export function received(
@@ -76,20 +77,9 @@ export function received(
           };
     }
     case 'confirmCloseWindow':
-      return {
-        confirming: {
-          kind: 'window',
-          ...(message.unsaved !== undefined && { unsaved: message.unsaved }),
-        },
-        popups: withPopup(state.popups, 'confirm', true),
-      };
     case 'confirmQuit':
       return {
-        confirming: {
-          kind: 'quit',
-          ...(message.note !== undefined && { note: message.note }),
-          ...(message.unsaved !== undefined && { unsaved: message.unsaved }),
-        },
+        confirming: windowConfirming(message),
         popups: withPopup(state.popups, 'confirm', true),
       };
     case 'chooseTool':

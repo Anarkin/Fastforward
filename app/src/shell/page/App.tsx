@@ -5,10 +5,9 @@ import { PathLooksContext } from '../../lib/page/pathLooks';
 import { shellPathLooks } from './pathLooks';
 import { shellKeymap } from '../shared/keymap';
 import type { ToHost, ToWebview } from '../shared/protocol';
-import { strings } from '../../lib/shared/strings';
 import { type ToolId } from '../shared/tools';
 import { AboutPopup } from './aboutPopup';
-import { ConfirmPopup } from './confirmPopup';
+import { ShellConfirm } from './confirmPopup';
 import { AppMenu } from './appMenu';
 import { ContextMenu } from './contextMenu';
 import { Notices } from './notices';
@@ -29,31 +28,6 @@ import { useWindowTitle, windowTitle } from './windowTitle';
 import { ToolViews } from './tools';
 import { CellGridProbe } from './cellGridProbe';
 import type { CellReport } from '../shared/cellGrid';
-import { confirmation, type Confirming } from './confirming';
-
-function ShellConfirm({
-  confirming,
-  onConfirm,
-  onDontSave,
-  onCancel,
-}: {
-  readonly confirming: Confirming;
-  readonly onConfirm: () => void;
-  readonly onDontSave: () => void;
-  readonly onCancel: () => void;
-}) {
-  const { dontSave, ...asked } = confirmation(confirming);
-  return (
-    <ConfirmPopup
-      {...asked}
-      onConfirm={onConfirm}
-      onCancel={onCancel}
-      {...(dontSave === true && {
-        extra: { label: strings.confirm.dontSave, onClick: onDontSave },
-      })}
-    />
-  );
-}
 
 function ShellMenu() {
   const opened = useShell((state) => state.menu);

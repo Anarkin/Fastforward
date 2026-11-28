@@ -7,9 +7,9 @@ import {
   type ReactNode,
 } from 'react';
 import { errorText } from '../../lib/page/errors';
-import type { ToWebview } from '../shared/protocol';
-import { confirmation } from './confirming';
-import { ConfirmPopup } from './confirmPopup';
+import type { ToHost, ToWebview } from '../shared/protocol';
+import { closingOf, windowConfirming, type Confirming } from './confirming';
+import { ShellConfirm } from './confirmPopup';
 import { TitleBar } from './titleBar';
 import { strings } from '../../lib/shared/strings';
 
@@ -20,26 +20,31 @@ export function Crash({
   error,
   onReload,
   listen,
-  onQuit,
+  post,
 }: {
   title: string;
   error: unknown;
   onReload: () => void;
   listen: Listen;
-  onQuit: () => void;
+  post: (message: ToHost) => void;
 }) {
-  const [asking, setAsking] = useState<{ readonly note?: string } | undefined>(
-    undefined,
-  );
+  const [asking, setAsking] = useState<Confirming | undefined>(undefined);
   useEffect(
     () =>
       listen((message) => {
-        if (message.type === 'confirmQuit') {
-          setAsking(message.note === undefined ? {} : { note: message.note });
+        const confirming = windowConfirming(message);
+        if (confirming !== undefined) {
+          setAsking(confirming);
         }
       }),
     [listen],
   );
+  const answer = (save: boolean) => {
+    if (asking !== undefined) {
+      setAsking(undefined);
+      post(closingOf(asking, save));
+    }
+  };
   return (
     <div className="app">
       <TitleBar title={title} />
@@ -50,12 +55,10 @@ export function Crash({
         <button onClick={onReload}>{strings.app.reload}</button>
       </div>
       {asking !== undefined && (
-        <ConfirmPopup
-          {...confirmation({ kind: 'quit', ...asking })}
-          onConfirm={() => {
-            setAsking(undefined);
-            onQuit();
-          }}
+        <ShellConfirm
+          confirming={asking}
+          onConfirm={() => answer(true)}
+          onDontSave={() => answer(false)}
           onCancel={() => setAsking(undefined)}
         />
       )}
@@ -67,7 +70,7 @@ interface Props {
   readonly title: string;
   readonly onError: (message: string) => void;
   readonly listen: Listen;
-  readonly onQuit: () => void;
+  readonly post: (message: ToHost) => void;
   readonly children: ReactNode;
 }
 
@@ -94,7 +97,7 @@ export class ErrorBoundary extends Component<Props, State> {
         error={crash.error}
         onReload={() => location.reload()}
         listen={this.props.listen}
-        onQuit={this.props.onQuit}
+        post={this.props.post}
       />
     ) : (
       this.props.children

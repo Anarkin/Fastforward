@@ -8,6 +8,7 @@ import { moveBetweenButtons } from '../../lib/page/dialogButtons';
 import { useModalDialog } from '../../lib/page/modalDialog';
 import { useDialogDrag } from '../../lib/page/dialogDrag';
 import { NameLines } from '../../lib/page/name';
+import { confirmation, type Confirming } from './confirming';
 
 export function ConfirmPopup({
   title,
@@ -88,5 +89,29 @@ export function ConfirmPopup({
         </div>
       </div>
     </div>
+  );
+}
+
+export function ShellConfirm({
+  confirming,
+  onConfirm,
+  onDontSave,
+  onCancel,
+}: {
+  readonly confirming: Confirming;
+  readonly onConfirm: () => void;
+  readonly onDontSave: () => void;
+  readonly onCancel: () => void;
+}) {
+  const { dontSave, ...asked } = confirmation(confirming);
+  return (
+    <ConfirmPopup
+      {...asked}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+      {...(dontSave === true && {
+        extra: { label: strings.confirm.dontSave, onClick: onDontSave },
+      })}
+    />
   );
 }
