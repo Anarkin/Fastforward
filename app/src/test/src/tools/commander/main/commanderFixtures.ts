@@ -180,12 +180,6 @@ export function commander(
       }
     },
     binOff: (listing) => Promise.resolve(binsOff.has(listing)),
-    remove: (removing) => {
-      removed.push(removing);
-      return removing.endsWith('locked.txt')
-        ? Promise.reject(new Error('It is in use'))
-        : Promise.resolve();
-    },
     stock: (item) =>
       Promise.resolve({
         remove: () => {

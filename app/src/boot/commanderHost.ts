@@ -160,7 +160,6 @@ export function commanderToolOf({
     realPath: (link) => fs.promises.realpath(link),
     openFile: (file) => shell.openPath(file),
     trash: (file) => shell.trashItem(file),
-    remove: (file) => fs.promises.rm(file, { recursive: true }),
     stock: stockOf,
     makeFolder: (folder) => fs.promises.mkdir(folder),
     renameItem: renameUnlessTaken,

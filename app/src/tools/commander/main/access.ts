@@ -47,7 +47,6 @@ export interface CommanderAccess {
   readonly openFile?: (file: string) => Promise<string>;
   readonly trash?: (file: string) => Promise<void>;
   readonly binOff?: (folder: string) => Promise<boolean>;
-  readonly remove?: (file: string) => Promise<void>;
   readonly stock?: (item: string) => Promise<Stock>;
   readonly makeFolder?: (folder: string) => Promise<void>;
   readonly renameItem?: (from: string, to: string) => Promise<void>;
