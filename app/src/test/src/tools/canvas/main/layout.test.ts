@@ -82,6 +82,41 @@ suite('Canvas layout', () => {
     );
   });
 
+  test('changes the line of the node moved alone though the lines of the others hold what JSON writes otherwise, escapes, numbers written longer, integers past what a double holds and keys like numbers, and saves a canvas unchanged byte for byte', () => {
+    const moved =
+      '\t\t{"id":"b","type":"text","text":"b","x":0,"y":0,"width":10,"height":10}';
+    for (const other of [
+      '"text":"caf\\u00e9"',
+      '"text":"a\\/b"',
+      '"text":"x","weight":10.0',
+      '"text":"x","weight":1e3',
+      '"text":"x","big":12345678901234567890',
+      '"text":"x","2":"two","1":"one"',
+    ]) {
+      const node = `\t\t{"id":"a","type":"text",${other},"x":0,"y":0,"width":10,"height":10}`;
+      const text = `{\n\t"nodes":[\n${node},\n${moved}\n\t],\n\t"edges":[]\n}`;
+      const unchanged = new EditedBoard(text);
+      assert.strictEqual(unchanged.text(), text, other);
+      const board = new EditedBoard(text);
+      board.apply(
+        {
+          kind: 'place',
+          boxes: [{ id: 'b', x: 7, y: 0, width: 10, height: 10 }],
+        },
+        () => 'new',
+      );
+      assert.deepStrictEqual(
+        board.text().split('\n'),
+        text
+          .split('\n')
+          .map((line) =>
+            line === moved ? line.replace('"x":0', '"x":7') : line,
+          ),
+        other,
+      );
+    }
+  });
+
   test('writes a canvas made in an empty file as Obsidian writes a new one', () => {
     const board = new EditedBoard('');
     board.apply(
