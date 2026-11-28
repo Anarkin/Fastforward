@@ -7,6 +7,7 @@ import { useCanvas, useCanvasActions } from './store';
 import type { Drawn } from './surface';
 import { typesOneLine } from './typedTexts';
 import { inserted, selectedText } from './typing';
+import { clipboardText } from '../../../lib/shared/clipboardText';
 
 export function useBoardClipboard(
   body: RefObject<HTMLElement | null>,
@@ -24,7 +25,10 @@ export function useBoardClipboard(
       return;
     }
     event.preventDefault();
-    event.clipboardData?.setData('text/plain', text);
+    event.clipboardData?.setData(
+      'text/plain',
+      clipboardText(text, document.documentElement.dataset.platform),
+    );
     if (cut) {
       typed(tab, inserted(now, ''));
     }

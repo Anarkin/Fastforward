@@ -1,3 +1,5 @@
+import { clipboardText } from '../shared/clipboardText';
+
 export const signedRegion = { 'data-signed': '' };
 
 const region = '[data-signed]';
@@ -64,7 +66,10 @@ export function copyReal(event: ClipboardEvent): void {
   }
   const real = realText(selection);
   if (real !== selection.toString()) {
-    event.clipboardData.setData('text/plain', real);
+    event.clipboardData.setData(
+      'text/plain',
+      clipboardText(real, document.documentElement.dataset.platform),
+    );
     event.preventDefault();
   }
 }

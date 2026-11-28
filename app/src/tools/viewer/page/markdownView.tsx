@@ -40,6 +40,7 @@ import { plainSearch, type Search } from '../../../lib/shared/searchOptions';
 import { documentLink, type DocumentLink } from './documentLinks';
 import { anchorAttribute, linkAttribute } from './markdownRender';
 import { PathMenuContext } from '../../../lib/page/pathMenu';
+import { clipboardText } from '../../../lib/shared/clipboardText';
 
 const codeLanguage = /(?:^|\s)language-(\S+)/;
 
@@ -242,7 +243,10 @@ export function MarkdownPane({
             );
       if (copied !== undefined) {
         event.preventDefault();
-        event.clipboardData?.setData('text/plain', copied);
+        event.clipboardData?.setData(
+          'text/plain',
+          clipboardText(copied, document.documentElement.dataset.platform),
+        );
       }
     };
     shown.ownerDocument.addEventListener('copy', copying);

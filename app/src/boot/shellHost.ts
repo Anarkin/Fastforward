@@ -29,6 +29,7 @@ import {
   linkAsAdmin,
   type CommandPlace,
 } from './terminalCommand';
+import { clipboardText } from '../lib/shared/clipboardText';
 
 export interface ShellHostDeps {
   readonly dist: string;
@@ -105,7 +106,7 @@ export function shellHostOf({
       ...(elevated !== undefined && { elevated }),
     }),
     copyText: (text) => {
-      void clipboard.writeText(text);
+      void clipboard.writeText(clipboardText(text, process.platform));
     },
     badgeTaskbar: (id, badge) => windows.badge(id, badge),
     openWithSystem: (file) => shell.openPath(file),

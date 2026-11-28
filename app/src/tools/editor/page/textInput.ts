@@ -18,6 +18,7 @@ import {
   characterDeleted,
   groupDeleted,
 } from '../../../components/editing/page/textSteps';
+import { clipboardText } from '../../../lib/shared/clipboardText';
 
 class EditorInput implements SurfacePart {
   private readonly session: InputSession;
@@ -118,7 +119,10 @@ export const textInput: Extension = [
         part.copiedLines = taken.linewise ? taken.text : undefined;
       }
       event.clipboardData.clearData();
-      event.clipboardData.setData('text/plain', taken.text);
+      event.clipboardData.setData(
+        'text/plain',
+        clipboardText(taken.text, document.documentElement.dataset.platform),
+      );
       return true;
     },
     cut(event, view) {
@@ -134,7 +138,10 @@ export const textInput: Extension = [
         part.copiedLines = taken.linewise ? taken.text : undefined;
       }
       event.clipboardData.clearData();
-      event.clipboardData.setData('text/plain', taken.text);
+      event.clipboardData.setData(
+        'text/plain',
+        clipboardText(taken.text, document.documentElement.dataset.platform),
+      );
       done(view, cut(view.state, taken));
       return true;
     },

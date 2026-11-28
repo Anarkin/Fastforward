@@ -9,6 +9,7 @@ import { ViewerTool } from '../tools/viewer/main/tool';
 import type { GitTool } from '../tools/git/main/tool';
 import type { DiffTool } from '../tools/diff/main/tool';
 import type { PatternSearch } from '../lib/main/patternSearch';
+import { clipboardText } from '../lib/shared/clipboardText';
 
 export interface ViewerHostDeps {
   readonly pdfPlaces: PdfPlaces;
@@ -29,7 +30,7 @@ export function viewerToolOf({
 }: ViewerHostDeps): ViewerTool {
   return new ViewerTool({
     copy: (text) => {
-      void clipboard.writeText(text);
+      void clipboard.writeText(clipboardText(text, process.platform));
     },
     codePage: () => systemCodePage(process.platform),
     fileTabSize: fileTabSizeOn,

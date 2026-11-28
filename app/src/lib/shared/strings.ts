@@ -156,6 +156,7 @@ export const strings = {
     carriageReturn: '␍',
     lineFeed: '␊',
     invisible: '¤',
+    nul: '␀',
     foldersLeftOut: '…',
     ascending: '▴',
     descending: '▾',

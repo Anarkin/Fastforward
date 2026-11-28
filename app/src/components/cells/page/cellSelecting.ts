@@ -19,6 +19,7 @@ import {
   type TextPlace,
   type TextSelection,
 } from './textSelection';
+import { clipboardText } from '../../../lib/shared/clipboardText';
 
 export interface Selecting {
   readonly shown: () => ShownRows | undefined;
@@ -271,7 +272,13 @@ export class CellSelecting {
       return;
     }
     copying.preventDefault();
-    copying.clipboardData?.setData('text/plain', copied);
+    copying.clipboardData?.setData(
+      'text/plain',
+      clipboardText(
+        copied,
+        this.host.ownerDocument.documentElement.dataset.platform,
+      ),
+    );
   };
 
   clear(): void {
