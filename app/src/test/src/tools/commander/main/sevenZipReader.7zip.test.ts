@@ -306,6 +306,10 @@ suite('7-Zip', () => {
       refused,
     );
     assert.deepStrictEqual(
+      await reader.add(zip(), folder, ['line\nbreak.txt'], { listIn }),
+      refused,
+    );
+    assert.deepStrictEqual(
       await reader.extract(zip(), ['line\nbreak.txt'], path.join(folder, 'x')),
       { reason: strings.commander.lineBreakInName },
     );
