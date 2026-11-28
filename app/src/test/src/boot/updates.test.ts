@@ -5,7 +5,12 @@ import type { Notice } from '../../../shell/main/toolContract';
 import type { ToWebview, UpdateStatus } from '../../../shell/shared/protocol';
 import { plainOf } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
-import { Updates, type UpdateCheck, type Updater } from '../../../boot/updates';
+import {
+  installOrAsk,
+  Updates,
+  type UpdateCheck,
+  type Updater,
+} from '../../../boot/updates';
 import type { UpdateMode } from '../../../boot/installation';
 import { fakeTimer } from '../../helpers/fakeTimer';
 import { recordingLog } from '../../helpers/stub';
@@ -333,5 +338,27 @@ suite('Updates', () => {
     assert.deepStrictEqual(notices(), [
       `info: ${strings.messages.cannotUpdate}`,
     ]);
+  });
+
+  test('restarts to update at once while nothing holds quitting, and only once the user confirms quitting while a terminal or an unsaved file holds it, never before', () => {
+    const installed: string[] = [];
+    const held: (() => void)[] = [];
+    const ready: UpdateStatus = { kind: 'ready', version: '2.0.0' };
+    installOrAsk(
+      ready,
+      () => false,
+      () => installed.push('free'),
+    );
+    installOrAsk(
+      ready,
+      (then) => {
+        held.push(then);
+        return true;
+      },
+      () => installed.push('held'),
+    );
+    assert.deepStrictEqual(installed, ['free']);
+    held[0]?.();
+    assert.deepStrictEqual(installed, ['free', 'held']);
   });
 });

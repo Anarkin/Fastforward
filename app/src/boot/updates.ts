@@ -31,6 +31,16 @@ function firstLine(error: unknown): string {
   return messageOf(error).split('\n')[0];
 }
 
+export function installOrAsk(
+  status: UpdateStatus,
+  holds: (then: () => void) => boolean,
+  install: () => void,
+): void {
+  if (status.kind !== 'ready' || !holds(install)) {
+    install();
+  }
+}
+
 export class Updates {
   private current: UpdateStatus = { kind: 'idle' };
   private running = false;

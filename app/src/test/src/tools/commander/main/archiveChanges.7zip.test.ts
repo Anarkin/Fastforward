@@ -1,4 +1,5 @@
 import * as assert from 'node:assert';
+import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test } from 'vitest';
@@ -113,6 +114,32 @@ suite('Archives packed, changed and taken out again', () => {
         }
         assert.deepStrictEqual(await takenOut(at(name)), expected, format);
       }
+    });
+
+    test('leaves an archive as it was, and nothing of the change beside it, once a change of it is stopped midway', async () => {
+      const name = 'stopped.zip';
+      await packedFine(plan(name, 'zip'));
+      const before = fs.readFileSync(at(name));
+      const big = at('big');
+      fs.mkdirSync(big);
+      fs.writeFileSync(
+        path.join(big, 'random.bin'),
+        crypto.randomBytes(256 * 1024 * 1024),
+      );
+      const stopping = new AbortController();
+      await assert.rejects(
+        archives.addItems(await opened(at(name)), [], big, ['random.bin'], {
+          signal: stopping.signal,
+          onProgress: () => stopping.abort(),
+          onTotals: () => undefined,
+        }),
+      );
+      assert.ok(stopping.signal.aborted);
+      assert.deepStrictEqual(fs.readFileSync(at(name)), before);
+      assert.deepStrictEqual(
+        fs.readdirSync(folder).filter((each) => each.startsWith(`${name}.`)),
+        [],
+      );
     });
 
     test('renames a file and a folder with all in it, their contents and dates as they were', async () => {

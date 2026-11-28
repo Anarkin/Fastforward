@@ -10,7 +10,7 @@ import type { GitLocator } from '../tools/git/main/gitLocator';
 import { writeReadOnly } from './readOnlyFile';
 import type { AppWindows } from './appWindows';
 import type { QuitGuard } from './quitGuard';
-import type { Updates } from './updates';
+import { installOrAsk, type Updates } from './updates';
 import type { Elevation } from '../shell/shared/protocol';
 import { tearsOffTabs } from './tabDrag';
 import {
@@ -84,14 +84,12 @@ export function shellHostOf({
     settingsProblems: () => userSettings.problems,
     stateProblems: () => untoldStateProblems.splice(0),
     checkForUpdates: () => updates.check(true),
-    installUpdate: () => {
-      if (
-        updates.status.kind !== 'ready' ||
-        !quitGuard.holds(() => updates.install())
-      ) {
-        updates.install();
-      }
-    },
+    installUpdate: () =>
+      installOrAsk(
+        updates.status,
+        (then) => quitGuard.holds(then),
+        () => updates.install(),
+      ),
     quit: () => quitGuard.confirmed(),
     quitWithoutGpu: () => {
       dialog.showErrorBox(brand, strings.common.noGpu);
