@@ -2,7 +2,6 @@ import { noOpeningSwitch } from '../../shell/shared/opening';
 import { spawnSync, type ChildProcess } from 'node:child_process';
 import * as path from 'node:path';
 import { _electron, type ElectronApplication } from 'playwright-core';
-import { expect } from 'vitest';
 import { strings } from '../../lib/shared/strings';
 import { lastLogged, rememberProfile } from './appLogs';
 
@@ -72,18 +71,22 @@ export async function closeOrKill(app: ElectronApplication): Promise<void> {
   const closing = app.close();
   const ended = new AbortController();
   const answering = answeringToQuit(app, ended.signal);
+  let logged: string[] | undefined;
   try {
     await within(closing, 'the app to close');
   } catch {
-    console.warn(
-      `[killed at quit] ${expect.getState().testPath ?? ''}\n${lastLogged(profileOf.get(app) ?? '', 30).join('\n')}`,
-    );
+    logged = lastLogged(profileOf.get(app) ?? '', 30);
     killWithChildren(app.process());
     closing.catch(() => undefined);
   } finally {
     ended.abort();
   }
   await answering;
+  if (logged !== undefined) {
+    throw new Error(
+      `The app did not quit within 10 seconds and was killed, the last lines it logged:\n${logged.join('\n')}`,
+    );
+  }
 }
 
 function killWithChildren(child: ChildProcess): void {
