@@ -6,7 +6,7 @@ import type { ToHost, ToWebview } from '../shared/protocol';
 import { App } from './App';
 import { ErrorBoundary } from './errorBoundary';
 import { windowButtonColor } from './windowButtons';
-import { errorText } from '../../lib/page/errors';
+import { errorText, uncaughtText } from '../../lib/page/errors';
 import { installScrollbars } from '../../lib/page/scrollbars';
 import { watchScrollEnds } from './scrollEnds';
 import { watchDevicePixels } from '../../lib/page/devicePixels';
@@ -51,13 +51,12 @@ const post = (message: ToHost) => fastforward.post(message);
 const listen = (handler: (message: ToWebview) => void) =>
   fastforward.listen(handler);
 
-window.addEventListener('error', (event) =>
-  post({
-    type: 'log',
-    level: 'error',
-    message: errorText(event.error ?? event.message),
-  }),
-);
+window.addEventListener('error', (event) => {
+  const message = uncaughtText(event.error, event.message);
+  if (message !== undefined) {
+    post({ type: 'log', level: 'error', message });
+  }
+});
 window.addEventListener('unhandledrejection', (event) =>
   post({ type: 'log', level: 'error', message: errorText(event.reason) }),
 );
