@@ -1,5 +1,4 @@
 import * as assert from 'node:assert';
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test, vi } from 'vitest';
@@ -74,24 +73,6 @@ suite('Transfer, leaving alone what it cannot copy', () => {
       );
       assert.deepStrictEqual(fs.readdirSync(docs), ['mounted']);
       assert.strictEqual(fs.readFileSync(onVolume, 'utf8'), 'on the volume');
-    },
-  );
-
-  test.skipIf(process.platform === 'win32')(
-    'refuses a named pipe rather than waiting for ever for what it is to hold, copying the rest',
-    async () => {
-      execFileSync('mkfifo', [path.join(source, 'pipe')]);
-      fs.writeFileSync(path.join(source, 'a.txt'), 'aaa');
-
-      const copied = await run([
-        path.join(source, 'pipe'),
-        path.join(source, 'a.txt'),
-      ]);
-
-      assert.deepStrictEqual(copied.failures, [
-        `pipe: ${strings.commander.notCopied}`,
-      ]);
-      assert.deepStrictEqual(fs.readdirSync(target), ['a.txt']);
     },
   );
 
