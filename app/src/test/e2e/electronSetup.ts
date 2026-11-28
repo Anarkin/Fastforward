@@ -11,13 +11,17 @@ beforeEach(() => {
 });
 
 afterEach(({ task }) => {
-  if (task.result?.state !== 'fail') {
+  const errors = errorsLoggedSince(started - 1000);
+  if (errors.length === 0) {
     return;
   }
-  const errors = errorsLoggedSince(started - 1000);
-  if (errors.length > 0) {
+  if (task.result?.state === 'fail') {
     console.error(
       `The app logged these errors while the test ran:\n${errors.join('\n')}`,
+    );
+  } else {
+    console.warn(
+      `[errors logged] ${task.file.name} > ${task.name}\n${errors.join('\n')}`,
     );
   }
 });

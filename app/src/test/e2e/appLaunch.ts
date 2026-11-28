@@ -2,6 +2,7 @@ import { noOpeningSwitch } from '../../shell/shared/opening';
 import { spawnSync, type ChildProcess } from 'node:child_process';
 import * as path from 'node:path';
 import { _electron, type ElectronApplication } from 'playwright-core';
+import { expect } from 'vitest';
 import { strings } from '../../lib/shared/strings';
 import { lastLogged, rememberProfile } from './appLogs';
 
@@ -73,6 +74,7 @@ export async function closeOrKill(app: ElectronApplication): Promise<void> {
   try {
     await within(closing, 'the app to close');
   } catch {
+    console.warn(`[killed at quit] ${expect.getState().testPath ?? ''}`);
     killWithChildren(app.process());
     closing.catch(() => undefined);
   } finally {
