@@ -8,26 +8,41 @@ import {
   type DragHost,
   type DragWindow,
 } from './tabDrag';
-import { windowPixels } from './windowPixels';
 
 const revealDelay = 1000;
 
-export interface WindowDragHost {
+export type DraggedWindow = Pick<
+  BrowserWindow,
+  | 'isDestroyed'
+  | 'getBounds'
+  | 'getContentBounds'
+  | 'isVisible'
+  | 'isMinimized'
+  | 'getOpacity'
+  | 'setOpacity'
+  | 'showInactive'
+  | 'setAlwaysOnTop'
+  | 'restore'
+  | 'focus'
+>;
+
+export interface WindowDragHost<Window extends DraggedWindow> {
   frontToBack(): readonly string[];
-  windowOf(id: string): BrowserWindow | undefined;
+  windowOf(id: string): Window | undefined;
   windowCount(): number;
-  takeSpare(source: BrowserWindow): string | undefined;
+  takeSpare(source: Window): string | undefined;
   keepSpare(): void;
   close(id: string): void;
-  asking(): Shell | undefined;
+  moveContent(window: Window, x: number, y: number): void;
+  asking(): Pick<Shell, 'tearOff' | 'visit' | 'moveTab'> | undefined;
 }
 
-export class WindowDrag {
+export class WindowDrag<Window extends DraggedWindow = BrowserWindow> {
   private readonly strips = new Map<string, Strip>();
   private drag: TabDrag | undefined;
   private readonly dragHost: DragHost;
 
-  constructor(private readonly host: WindowDragHost) {
+  constructor(private readonly host: WindowDragHost<Window>) {
     this.dragHost = {
       windows: () =>
         host.frontToBack().flatMap((id) => this.dragWindowOf(id) ?? []),
@@ -125,7 +140,7 @@ export class WindowDrag {
         window.getOpacity() > 0,
       moveContentTo: (x, y) => {
         if (!window.isDestroyed()) {
-          windowPixels().moveContent(window, x, y);
+          this.host.moveContent(window, x, y);
         }
       },
       veil: () => {

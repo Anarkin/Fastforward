@@ -94,6 +94,7 @@ export class AppWindows {
       takeSpare: (source) => this.takeSpare(source),
       keepSpare: () => this.keepSpare(),
       close: (id) => this.close(id),
+      moveContent: (window, x, y) => windowPixels().moveContent(window, x, y),
       asking: () => deps.asking(),
     });
     this.everyWindow = {
