@@ -1,5 +1,5 @@
 import * as assert from 'node:assert';
-import { suite, test } from 'vitest';
+import { suite, test, vi } from 'vitest';
 import {
   parsePatch,
   type DiffLine,
@@ -14,6 +14,17 @@ import {
 
 function pieces(line: string, ranges: readonly FindRange[]) {
   return ranges.map((range) => line.slice(range.start, range.end));
+}
+
+function splitsOf(text: string, run: () => void): number {
+  const match = vi.spyOn(String.prototype, 'match');
+  try {
+    run();
+    return match.mock.contexts.filter((context) => String(context) === text)
+      .length;
+  } finally {
+    match.mockRestore();
+  }
 }
 
 suite('Word diff', () => {
@@ -126,17 +137,23 @@ suite('Word diff', () => {
 
   test('gives up on lines too long to compare before splitting them into tokens, however long they are', () => {
     const long = 'x '.repeat(1_000_000);
-    const started = performance.now();
-    assert.strictEqual(pairWordRanges(long, long), undefined);
-    assert.ok(performance.now() - started < 100);
+    assert.strictEqual(
+      splitsOf(long, () =>
+        assert.strictEqual(pairWordRanges(long, long), undefined),
+      ),
+      0,
+    );
   });
 
   test('gives up at once on an empty line, which shares no word, however long the line it is paired with', () => {
     const long = 'x '.repeat(1_000_000);
-    const started = performance.now();
-    assert.strictEqual(pairWordRanges('', long), undefined);
-    assert.strictEqual(pairWordRanges(long, ''), undefined);
-    assert.ok(performance.now() - started < 100);
+    assert.strictEqual(
+      splitsOf(long, () => {
+        assert.strictEqual(pairWordRanges('', long), undefined);
+        assert.strictEqual(pairWordRanges(long, ''), undefined);
+      }),
+      0,
+    );
   });
 
   test("compares lines of up to 1 million removed tokens times added tokens, spaces and punctuation counting as tokens, as the word diff's table grows with both counts", () => {

@@ -26,18 +26,32 @@ export const sourceFiles = fs
       !file.startsWith('test/') && /\.(ts|tsx|css|html|json)$/.test(file),
   );
 
-export function importsOf(file: string): string[] {
-  const text = fs.readFileSync(path.join(source, file), 'utf8');
-  return [
-    ...text.matchAll(/from '(\.{1,2}\/[^']+)'/g),
-    ...text.matchAll(/import\('(\.{1,2}\/[^']+?)(?:\.js)?'\)/g),
-  ].map(([, spec = '']) =>
-    path.posix.normalize(path.posix.join(path.posix.dirname(file), spec)),
-  );
-}
+const texts = new Map<string, string>();
+const imports = new Map<string, readonly string[]>();
+const uses = new Map<string, readonly string[]>();
 
 export function read(file: string): string {
-  return fs.readFileSync(path.join(source, file), 'utf8');
+  let text = texts.get(file);
+  if (text === undefined) {
+    text = fs.readFileSync(path.join(source, file), 'utf8');
+    texts.set(file, text);
+  }
+  return text;
+}
+
+export function importsOf(file: string): string[] {
+  let found = imports.get(file);
+  if (found === undefined) {
+    const text = read(file);
+    found = [
+      ...text.matchAll(/from '(\.{1,2}\/[^']+)'/g),
+      ...text.matchAll(/import\('(\.{1,2}\/[^']+?)(?:\.js)?'\)/g),
+    ].map(([, spec = '']) =>
+      path.posix.normalize(path.posix.join(path.posix.dirname(file), spec)),
+    );
+    imports.set(file, found);
+  }
+  return [...found];
 }
 
 export function toolOf(file: string): string | undefined {
@@ -63,8 +77,12 @@ export function filesAmong(files: readonly string[], target: string): string[] {
   );
 }
 
+const sourceSet = new Set(sourceFiles);
+
 export function sourceFilesOf(target: string): string[] {
-  return filesAmong(sourceFiles, target);
+  return [target, `${target}.ts`, `${target}.tsx`].filter((file) =>
+    sourceSet.has(file),
+  );
 }
 
 export function reachedFrom(roots: readonly string[]): ReadonlySet<string> {
@@ -85,13 +103,19 @@ export function reachedFrom(roots: readonly string[]): ReadonlySet<string> {
 }
 
 export function usesOf(file: string): string[] {
-  const workers = [...read(file).matchAll(/new URL\('(\w+)\.js'/g)].flatMap(
-    ([, name]) =>
-      sourceFiles.filter(
-        (worker) => path.posix.basename(worker).replace(/\.tsx?$/, '') === name,
-      ),
-  );
-  return [...importsOf(file).flatMap(sourceFilesOf), ...workers];
+  let found = uses.get(file);
+  if (found === undefined) {
+    const workers = [...read(file).matchAll(/new URL\('(\w+)\.js'/g)].flatMap(
+      ([, name]) =>
+        sourceFiles.filter(
+          (worker) =>
+            path.posix.basename(worker).replace(/\.tsx?$/, '') === name,
+        ),
+    );
+    found = [...importsOf(file).flatMap(sourceFilesOf), ...workers];
+    uses.set(file, found);
+  }
+  return [...found];
 }
 
 export function partOf(file: string): string | undefined {

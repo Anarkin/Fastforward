@@ -1,5 +1,5 @@
 import * as assert from 'node:assert';
-import { beforeAll, suite, test } from 'vitest';
+import { beforeAll, suite, test, vi } from 'vitest';
 import {
   alignLines,
   lineSimilarity,
@@ -19,6 +19,17 @@ function shown(removed: readonly string[], added: readonly string[]): string[] {
     ([left, right]) =>
       `${left === u ? '·' : removed[left]} | ${right === u ? '·' : added[right]}`,
   );
+}
+
+function splitsOf(text: string, run: () => void): number {
+  const match = vi.spyOn(String.prototype, 'match');
+  try {
+    run();
+    return match.mock.contexts.filter((context) => String(context) === text)
+      .length;
+  } finally {
+    match.mockRestore();
+  }
 }
 
 suite('Line similarity', () => {
@@ -290,9 +301,13 @@ suite('Aligning a change side by side', () => {
   test('falls back to the plain order before splitting into words a line with too many of them to compare', () => {
     const long = 'x '.repeat(3_000_000);
     const added = Array.from({ length: 100 }, (_, i) => `line ${i}`);
-    const started = performance.now();
-    const aligned = alignLines([long], added);
-    assert.ok(performance.now() - started < 100);
+    let aligned: ReturnType<typeof alignLines> = [];
+    assert.strictEqual(
+      splitsOf(long, () => {
+        aligned = alignLines([long], added);
+      }),
+      0,
+    );
     assert.deepStrictEqual(aligned[0], [0, 0]);
     assert.strictEqual(aligned.length, 100);
   });

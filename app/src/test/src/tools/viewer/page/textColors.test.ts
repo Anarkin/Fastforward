@@ -1,5 +1,5 @@
 import * as assert from 'node:assert';
-import { suite, test } from 'vitest';
+import { suite, test, vi } from 'vitest';
 import {
   coloredText,
   rowSegments,
@@ -237,21 +237,26 @@ suite('Colors of the rows of a file viewed', () => {
       [{ start: 0, end: 3, kind: 'keyword' }],
       [],
     ]);
-    const started = performance.now();
-
-    for (let index = 0; index < 100; index++) {
-      const start = 7 + 2_000_000 + index * 4096;
+    const walk = vi.spyOn(String.prototype, Symbol.iterator);
+    try {
+      for (let index = 0; index < 100; index++) {
+        const start = 7 + 2_000_000 + index * 4096;
+        assert.strictEqual(
+          rowSegments(text, {
+            start,
+            end: start + 4096,
+            text: line.slice(start - 7, start - 7 + 4096),
+          }),
+          undefined,
+        );
+      }
       assert.strictEqual(
-        rowSegments(text, {
-          start,
-          end: start + 4096,
-          text: line.slice(start - 7, start - 7 + 4096),
-        }),
-        undefined,
+        walk.mock.contexts.filter((walked) => String(walked) === line).length,
+        0,
       );
+    } finally {
+      walk.mockRestore();
     }
-
-    assert.ok(performance.now() - started < 100);
   });
 
   test('colors the rows of a long line of many tokens from the ranges of each row, rather than the ranges and characters of the whole line for every row', () => {
@@ -261,7 +266,21 @@ suite('Colors of the rows of a file viewed', () => {
       end: index * 2 + 1,
       kind: 'keyword' as const,
     }));
-    const text = colored(`${line}\n`, [ranges]);
+    const part = packedPart([ranges], 0, true);
+    let reads = 0;
+    const counted = new Proxy(part.ranges, {
+      get(target, key) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) {
+          reads += 1;
+        }
+        const value: unknown = Reflect.get(target, key, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    const text = withPart(coloredText(`${line}\n`, 'utf-8', false), {
+      ...part,
+      ranges: counted,
+    });
     const rows = Array.from({ length: 200 }, (_, index) =>
       row(
         index * 100,
@@ -269,15 +288,13 @@ suite('Colors of the rows of a file viewed', () => {
         line.slice(index * 100, index * 100 + 100),
       ),
     );
-    const started = performance.now();
-
     for (let pass = 0; pass < 10; pass++) {
       for (const each of rows) {
         assert.strictEqual(rowSegments(text, each)?.length, 100);
       }
     }
 
-    assert.ok(performance.now() - started < 100);
+    assert.ok(reads < 10 * 200 * 150, `${reads} ranges read`);
     assert.deepStrictEqual(rowSegments(text, rows[199])?.slice(0, 2), [
       { text: 'a', kind: 'keyword' },
       { text: '+' },
