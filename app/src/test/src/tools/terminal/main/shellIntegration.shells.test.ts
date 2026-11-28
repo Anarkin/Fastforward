@@ -146,6 +146,28 @@ suite('Terminal folders in real shells', () => {
     removeFolder(integration);
   });
 
+  test.runIf(process.env.CI === 'true')(
+    'finds every shell the machines of CI have, so a shell gone from the path fails rather than skips its test',
+    () => {
+      const expected: Readonly<Partial<Record<NodeJS.Platform, string[]>>> = {
+        win32: [
+          'PowerShell 7',
+          'Windows PowerShell',
+          'the Command Prompt',
+          'bash',
+        ],
+        darwin: ['PowerShell 7', 'bash', 'zsh'],
+        linux: ['PowerShell 7', 'bash', 'zsh', 'fish'],
+      };
+      assert.deepStrictEqual(
+        shells.flatMap((shell) =>
+          shell.file === undefined ? [] : [shell.name],
+        ),
+        expected[process.platform] ?? [],
+      );
+    },
+  );
+
   for (const shell of shells) {
     test.skipIf(shell.file === undefined)(
       `has ${shell.name} tell the folder it is in at each prompt, once the files of the user are read`,
