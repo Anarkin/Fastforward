@@ -225,9 +225,7 @@ export function TabBar({ menu }: { menu?: React.ReactNode }) {
                 role="tab"
                 aria-selected={tab.id === open}
                 className={`tab ${tab.pinned === true ? 'pinned' : ''} ${tab.id === open || tab.id === visitor ? 'active' : ''} ${tab.id === drag.dragged || tab.id === visitor ? 'dragging' : ''} ${motion ?? ''}`}
-                {...(tab.pinned === true
-                  ? labelTip(title)
-                  : tip(title, { cut: true }))}
+                {...(tab.pinned === true && labelTip(title))}
                 {...drag.pressing(tab.id)}
                 onClick={() => {
                   rest.cancel();

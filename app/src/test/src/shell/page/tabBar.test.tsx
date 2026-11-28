@@ -112,7 +112,7 @@ suite('Tab bar', () => {
     );
   });
 
-  test('shows the tab title as a tooltip only when it does not fit, and always on a pinned tab whose text and close button are hidden', () => {
+  test('shows no tooltip on a tab, whatever it shows, as its name and the path above its view say what it is, but on a pinned tab, whose name is hidden', () => {
     const document = new JSDOM(
       renderToStaticMarkup(
         <ShellStore
@@ -172,10 +172,10 @@ suite('Tab bar', () => {
         tab.querySelector('.tab-close') !== null,
       ]),
       [
-        [false, 'AGENTS.md', true, null, 'AGENTS.md', null, null, true],
-        [false, 'src · /', true, null, 'src · /', null, null, true],
+        [false, null, false, null, 'AGENTS.md', null, null, true],
+        [false, null, false, null, 'src · /', null, null, true],
         [true, 'a.md (docs)', false, 'a.md (docs)', null, null, null, false],
-        [false, 'repo (code)', true, null, 'repo', null, 'code', true],
+        [false, null, false, null, 'repo', null, 'code', true],
       ],
     );
   });
