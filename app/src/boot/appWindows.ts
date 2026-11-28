@@ -188,7 +188,9 @@ export class AppWindows {
         savedPlace((key) => state.get(key), window.id, index === 0),
       ),
     );
-    const loading = firstWindow?.loading ?? Promise.resolve();
+    const loading = (firstWindow?.loading ?? Promise.resolve()).catch(
+      () => undefined,
+    );
     void loading.then(() => this.keepSpare());
     await loading;
   }
