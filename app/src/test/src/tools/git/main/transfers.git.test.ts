@@ -5,10 +5,12 @@ import * as path from 'node:path';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import {
   fetchAllRemotes,
+  fetchRemote,
   listRemoteTags,
   pushRef,
   remotesNotFetched,
 } from '../../../../../tools/git/main/transfers';
+import { cloneRepository } from '../../../../../tools/git/main/clone';
 import { gitErrorText } from '../../../../../lib/main/errorText';
 import { waitFor } from '../../../../helpers/fixtures';
 import { renamingRepository } from '../../../../helpers/gitFixtures';
@@ -57,6 +59,45 @@ suite('Git repository', () => {
       Reflect.set(globalThis, 'setTimeout', original);
       await temp.git('config', '--unset', 'core.sshCommand');
       await temp.git('remote', 'remove', 'stalled');
+    }
+  });
+
+  test('gives up on a listing of the tags of a remote that does not answer within its time, and on a clone that prints nothing for its time, saying it stalled', async () => {
+    await temp.git('remote', 'add', 'stalled', 'ssh://stalled.invalid/x');
+    await temp.git('config', 'core.sshCommand', "sh -c 'sleep 15' --");
+    const restoreEnv = savedEnv(['GIT_SSH_COMMAND']);
+    const into = tempFolder('stalled-clone');
+    try {
+      const started = performance.now();
+      await assert.rejects(
+        listRemoteTags(gitPath, cwd, 'stalled', { timeout: 500 }),
+      );
+      process.env.GIT_SSH_COMMAND = "sh -c 'sleep 15' --";
+      await assert.rejects(
+        cloneRepository(gitPath, into, 'ssh://stalled.invalid/x', 'x', {
+          timeout: 500,
+        }),
+        /printed nothing/,
+      );
+      assert.ok(performance.now() - started < 10_000);
+    } finally {
+      restoreEnv();
+      removeFolder(into);
+      await temp.git('config', '--unset', 'core.sshCommand');
+      await temp.git('remote', 'remove', 'stalled');
+    }
+  });
+
+  test('takes a remote named like an option as a name, never running the program it names', async () => {
+    const folder = tempFolder('dash-remote');
+    const marker = path.join(folder, 'ran').replaceAll('\\', '/');
+    try {
+      await assert.rejects(
+        fetchRemote(gitPath, cwd, `--upload-pack=touch '${marker}'`),
+      );
+      assert.strictEqual(fs.existsSync(marker), false);
+    } finally {
+      removeFolder(folder);
     }
   });
 
@@ -285,6 +326,10 @@ suite('Git repository', () => {
             /could not read Username for '.*': terminal prompts disabled/,
           );
           assert.ok(requests > 0, way);
+          assert.strictEqual(fs.existsSync(asked), false, way);
+          await assert.rejects(
+            listRemoteTags(gitPath, cwd, 'locked', { interactive: false }),
+          );
           assert.strictEqual(fs.existsSync(asked), false, way);
           await assert.rejects(
             fetchAllRemotes(gitPath, cwd),

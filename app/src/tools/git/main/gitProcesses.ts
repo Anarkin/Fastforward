@@ -138,9 +138,13 @@ async function removeRefLocks({ cwd, since }: Write): Promise<void> {
   );
 }
 
+export function leftByStopped(lockedAt: number, since: number): boolean {
+  return lockedAt >= since - 1000;
+}
+
 async function removeLockSince(lock: string, since: number): Promise<void> {
   const locked = await fsPromises.lstat(lock).catch(() => undefined);
-  if (locked !== undefined && locked.mtimeMs >= since - 1000) {
+  if (locked !== undefined && leftByStopped(locked.mtimeMs, since)) {
     await fsPromises
       .rm(lock, { force: true, maxRetries: 10 })
       .catch(() => undefined);

@@ -291,6 +291,31 @@ suite('Git tool pushing', () => {
     ]);
   });
 
+  test('says the remote moved on when it rejects the push of a branch that diverged from commits already fetched, which git calls non-fast-forward rather than fetch first', async () => {
+    const [mainBefore] = await repository.resolve('main');
+    const [remoteBefore] = await remote.resolve('main');
+    await repository.git('checkout', '-q', '-b', 'side');
+    await repository.commit('side');
+    const [side] = await repository.resolve('side');
+    await repository.git('push', '-q', 'origin', 'side');
+    await repository.git('checkout', '-q', 'main');
+    await remote.git('update-ref', 'refs/heads/main', side);
+    try {
+      await repository.commit('mine again');
+      page.clear();
+      assert.deepStrictEqual(await pushedWith('info'), [
+        '"origin/main" has new commits on the remote that "main" lacks, so it wasn\'t pushed',
+      ]);
+      assert.strictEqual(await onRemote('main'), side);
+    } finally {
+      await remote.git('update-ref', 'refs/heads/main', remoteBefore);
+      await remote.git('branch', '-D', 'side');
+      await repository.git('reset', '-q', '--hard', mainBefore);
+      await repository.git('branch', '-D', 'side');
+      await repository.git('fetch', '-q', '--prune', 'origin');
+    }
+  });
+
   test("says why the remote rejected a push, leaving out git's hints", async () => {
     fs.writeFileSync(
       path.join(remote.root, 'hooks', 'pre-receive'),

@@ -149,6 +149,28 @@ suite('Repository files', () => {
     assert.ok(!fs.existsSync(path.join(copies, '1'.repeat(40))));
   });
 
+  test('gives no file to view reached through a junction or a linked folder leading out of the repository, as git sees no file there', async () => {
+    const outside = path.join(parent, 'outside');
+    fs.mkdirSync(outside, { recursive: true });
+    fs.writeFileSync(path.join(outside, 'secret.txt'), 'secret\n');
+    const link = path.join(cwd, 'out');
+    fs.symlinkSync(outside, link, 'junction');
+    try {
+      assert.deepStrictEqual(
+        await viewedFile(
+          gitPath,
+          cwd,
+          'out/secret.txt',
+          undefined,
+          path.join(parent, 'viewed'),
+        ),
+        { kind: 'missing' },
+      );
+    } finally {
+      fs.rmSync(link, { force: true, recursive: false });
+    }
+  });
+
   test('gives a copy of a file on disk as a version has it, by its path on disk, in a folder gone since too, and nothing outside a repository or for a version it does not take', async () => {
     const copies = path.join(parent, 'versions');
     const head = (await repository.git('rev-parse', 'HEAD')).trim();

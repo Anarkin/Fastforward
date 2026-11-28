@@ -19,6 +19,15 @@ const searching = (more: object) =>
     ...more,
   });
 
+const cloning = (more: object) =>
+  wellFormed({
+    type: 'clone',
+    url: 'https://example.com/a.git',
+    folder: '/code',
+    name: 'a',
+    ...more,
+  });
+
 suite('Git message checks', () => {
   test('views a file from the working tree, a blob or a version it takes, and nothing else', () => {
     assert.deepStrictEqual(
@@ -51,6 +60,13 @@ suite('Git message checks', () => {
         { limit: null },
       ].map(searching),
       [false, false, false, false, false],
+    );
+  });
+
+  test('clones only from a URL into a folder under a name, each a string', () => {
+    assert.deepStrictEqual(
+      [{}, { url: 7 }, { folder: null }, { name: ['a'] }].map(cloning),
+      [true, false, false, false],
     );
   });
 });
