@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
@@ -11,6 +10,7 @@ import type {
   Clash,
   TransferProgress,
 } from '../../../../../tools/commander/shared/transfers';
+import { markHidden } from '../../../../helpers/fileAttributes';
 
 export const past = new Date('2020-02-03T04:05:06Z');
 
@@ -23,7 +23,7 @@ export function write(file: string, text: string): string {
 
 export function hide(file: string): void {
   if (process.platform === 'win32') {
-    execFileSync('attrib', ['+h', file]);
+    markHidden(file);
   }
 }
 

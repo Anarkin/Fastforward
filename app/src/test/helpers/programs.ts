@@ -1,10 +1,16 @@
 import childProcess from 'node:child_process';
+import * as fs from 'node:fs';
 import { createRequire, syncBuiltinESMExports } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
 
-export type Program = 'the installed git' | '7-Zip' | 'a shell' | 'Electron';
+export type Program =
+  | 'the installed git'
+  | '7-Zip'
+  | 'a shell'
+  | 'Electron'
+  | 'a program of the system';
 
 export const programsOfSuffixes: Readonly<Record<string, Program>> = {
   git: 'the installed git',
@@ -12,6 +18,7 @@ export const programsOfSuffixes: Readonly<Record<string, Program>> = {
   shells: 'a shell',
   electron: 'Electron',
   perf: 'Electron',
+  system: 'a program of the system',
 };
 
 const programsOfNames: Readonly<Record<string, Program>> = {
@@ -24,8 +31,38 @@ const programsOfNames: Readonly<Record<string, Program>> = {
   fish: 'a shell',
   pwsh: 'a shell',
   powershell: 'a shell',
+  cmd: 'a shell',
   electron: 'Electron',
 };
+
+function found(file: string): boolean {
+  const extensions =
+    process.platform === 'win32'
+      ? ['', ...(process.env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';')]
+      : [''];
+  const folders =
+    path.isAbsolute(file) || file.includes('/') || file.includes('\\')
+      ? ['']
+      : (process.env.PATH ?? '').split(path.delimiter).filter(Boolean);
+  return folders.some((folder) =>
+    extensions.some((extension) => {
+      try {
+        return fs
+          .statSync(path.resolve(folder, `${file}${extension}`))
+          .isFile();
+      } catch {
+        return false;
+      }
+    }),
+  );
+}
+
+function isNode(file: string): boolean {
+  return (
+    path.resolve(file) === process.execPath ||
+    /^node(?:\.exe)?$/i.test(path.basename(file))
+  );
+}
 
 function isFake(command: string): boolean {
   const relative = path.relative(os.tmpdir(), command);
@@ -51,9 +88,13 @@ export function realProgramOf(
     .basename(file)
     .toLowerCase()
     .replace(/\.exe$/, '');
-  return Object.hasOwn(programsOfNames, name) && !isFake(file)
-    ? programsOfNames[name]
-    : undefined;
+  if (file === '' || isFake(file) || isNode(file)) {
+    return undefined;
+  }
+  if (Object.hasOwn(programsOfNames, name)) {
+    return programsOfNames[name];
+  }
+  return found(file) ? 'a program of the system' : undefined;
 }
 
 export function suffixOf(file: string): string | undefined {

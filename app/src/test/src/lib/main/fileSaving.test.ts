@@ -1,5 +1,4 @@
 import * as assert from 'node:assert';
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test } from 'vitest';
@@ -10,6 +9,7 @@ import {
   saveFile,
 } from '../../../../lib/main/fileSaving';
 import { removeFolder, tempFolder } from '../../../helpers/tempFolders';
+import { isHidden, markHidden } from '../../../helpers/fileAttributes';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -239,7 +239,7 @@ suite('Saving a file', () => {
         `${file}:Zone.Identifier`,
         '[ZoneTransfer]\r\nZoneId=3\r\n',
       );
-      execFileSync('attrib', ['+h', file]);
+      markHidden(file);
       assert.strictEqual(
         await saveFile(file, bytes('new'), {
           replaceFile: windowsReplaceFile(),
@@ -251,11 +251,8 @@ suite('Saving a file', () => {
         fs.readFileSync(`${file}:Zone.Identifier`, 'utf8'),
         /ZoneId=3/,
       );
-      assert.match(
-        execFileSync('attrib', [file], { encoding: 'utf8' }),
-        /^\s*A?\s*H/,
-      );
-      execFileSync('attrib', ['-h', file]);
+      assert.strictEqual(isHidden(file), true);
+      markHidden(file, false);
     },
   );
 });

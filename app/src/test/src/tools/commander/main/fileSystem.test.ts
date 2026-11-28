@@ -1,5 +1,4 @@
 import * as assert from 'node:assert';
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test } from 'vitest';
@@ -10,6 +9,7 @@ import {
 import { nodeFileSystem } from '../../../../../tools/commander/main/nodeFileSystem';
 import type { Entry } from '../../../../../tools/commander/shared/protocol';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
+import { markHidden, markOffline } from '../../../../helpers/fileAttributes';
 
 const windows = process.platform === 'win32';
 
@@ -23,7 +23,7 @@ const implementations: readonly (readonly [
 
 function hide(file: string): void {
   if (windows) {
-    execFileSync('attrib', ['+h', file]);
+    markHidden(file);
   }
 }
 
@@ -117,7 +117,7 @@ suite.each(implementations)('The file system of %s', (name, make) => {
       const online = path.join(folder, 'online.jpg');
       if (name === 'Windows') {
         fs.writeFileSync(online, 'kept online');
-        execFileSync('attrib', ['+o', online]);
+        markOffline(online);
       } else {
         fs.writeFileSync(online, '');
         fs.truncateSync(online, 1024 * 1024);
