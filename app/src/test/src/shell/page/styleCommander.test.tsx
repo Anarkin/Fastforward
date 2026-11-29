@@ -155,6 +155,14 @@ const filled = (
 };
 
 suite('Style', () => {
+  test('names the columns of the commander in the font of the app rather than the monospace font of its rows, the columns keeping the widths of the rows', () => {
+    looks(rendered(<div className="commander-line commander-header" />), {
+      'font-family': 'var(--font-family)',
+      'font-size': 'var(--font-size)',
+      'letter-spacing': 'normal',
+    });
+  });
+
   test('ends the rows of the commander a padding before the scrollbar beside them, and its header as far in as the scrollbar is wide besides, so each column stands under its heading, whatever its size and the font, two characters apart, the handle resizing a column in the middle of the gap before it', () => {
     looks(rendered(<div className="commander-line commander-header" />), {
       padding:

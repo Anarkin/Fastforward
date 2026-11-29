@@ -41,6 +41,9 @@
 .commander-header {
   flex: none;
   color: var(--muted-foreground);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
+  letter-spacing: normal;
   border-bottom: 1px solid var(--color-border);
   box-sizing: content-box;
 }
