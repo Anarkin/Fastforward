@@ -608,19 +608,19 @@ suite('Shell with no tab open', () => {
     );
   });
 
-  test('leaves long lines whole, highlights syntax and shows whitespace by default, for the diff and the viewer alike, and remembers what is chosen in either, telling the page', async () => {
+  test('wraps long lines, highlights syntax and shows whitespace by default, for the diff and the viewer alike, and remembers what is chosen in either, telling the page', async () => {
     await withView(
       log,
       [],
       async (view) => {
         assert.deepStrictEqual(view.page.last('textView')?.view, {
-          wordWrap: false,
+          wordWrap: true,
           showWhitespace: true,
           highlightSyntax: true,
           highlightOccurrences: true,
         });
         const chosen = {
-          wordWrap: true,
+          wordWrap: false,
           showWhitespace: false,
           highlightSyntax: false,
           highlightOccurrences: false,

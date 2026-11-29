@@ -35,7 +35,7 @@
     "blink": true
   },
   "text": {
-    "wordWrap": false,
+    "wordWrap": true,
     "showWhitespace": true,
     "highlightSyntax": true,
     "highlightOccurrences": true,
