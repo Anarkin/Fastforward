@@ -3,6 +3,7 @@ import { JSDOM } from 'jsdom';
 import { suite, test, vi } from 'vitest';
 import {
   screenMargin,
+  screenMarginAt,
   TerminalView,
   wheelLines,
   type Xterm,
@@ -411,6 +412,29 @@ suite('Terminal view', () => {
       assert.ok(Math.abs(device - Math.round(device)) < 0.01, String(device));
     }
     assert.strictEqual(screenMargin(14, 43, 1), '0px 0 0 0px');
+  });
+
+  test('moves the terminal from where the layout put it rather than where its styles would, as a column line rounded to device pixels at 175% was laid out 1/64 of a device pixel short of them while its styles summed to a whole pixel, leaving its canvas between pixels; and keeps a move once made', () => {
+    const ratio = 1.75;
+    const laidOut = 17.984 / ratio;
+    const margin = screenMarginAt(
+      { left: laidOut, top: laidOut },
+      { left: '0px', top: '0px' },
+      ratio,
+    );
+    const [top, , , left] = margin.split(' ').map((value) => parseFloat(value));
+    for (const moved of [left, top]) {
+      const device = (laidOut + (moved ?? Number.NaN)) * ratio;
+      assert.ok(Math.abs(device - Math.round(device)) < 0.01, String(device));
+    }
+    assert.strictEqual(
+      screenMarginAt(
+        { left: laidOut + (left ?? 0), top: laidOut + (top ?? 0) },
+        { left: `${left}px`, top: `${top}px` },
+        ratio,
+      ),
+      margin,
+    );
   });
 
   test('scrolls the history by the rows of the setting for each notch of a mouse wheel, leaving a touchpad, a held modifier, and the screens of apps such as vim and less to the terminal', () => {

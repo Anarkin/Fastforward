@@ -64,6 +64,18 @@ export function screenMargin(left: number, top: number, ratio: number): string {
   return `${snapOffset(top, ratio)}px 0 0 ${snapOffset(left, ratio)}px`;
 }
 
+export function screenMarginAt(
+  box: { readonly left: number; readonly top: number },
+  margin: { readonly left: string; readonly top: string },
+  ratio: number,
+): string {
+  return screenMargin(
+    box.left - parseFloat(margin.left),
+    box.top - parseFloat(margin.top),
+    ratio,
+  );
+}
+
 export interface WheelScreen {
   readonly buffer: 'normal' | 'alternate';
   readonly mouse: string;
@@ -414,15 +426,10 @@ export class TerminalView {
   }
 
   private readonly snapToPixels = () => {
-    const panel = this.element.parentElement;
-    if (!panel) {
-      return;
-    }
-    const box = panel.getBoundingClientRect();
-    const inset = getComputedStyle(this.element);
-    const margin = screenMargin(
-      box.left + panel.clientLeft + parseFloat(inset.left),
-      box.top + panel.clientTop + parseFloat(inset.top),
+    const style = getComputedStyle(this.element);
+    const margin = screenMarginAt(
+      this.element.getBoundingClientRect(),
+      { left: style.marginLeft, top: style.marginTop },
       devicePixelRatio,
     );
     if (margin !== this.margin) {
