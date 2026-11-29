@@ -65,6 +65,7 @@ suite('App tabs shown again once scrolled around while searching', () => {
     async () => {
       await writeSettings(page, path.dirname(settingsFile), {
         scrolling: { smooth: false },
+        text: { wordWrap: false },
       });
       await scrolledAroundEach('scrolled around without gliding', false);
     },
@@ -81,6 +82,7 @@ suite('App tabs shown again once scrolled around while searching', () => {
           async () => {
             await writeSettings(page, path.dirname(settingsFile), {
               tabs: { recentFolders: 16 + index },
+              text: { wordWrap: false },
             });
             return page;
           },

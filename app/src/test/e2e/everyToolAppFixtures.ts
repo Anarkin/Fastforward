@@ -120,6 +120,10 @@ export function sharedEveryToolApp(): void {
     });
     fs.mkdirSync(profile, { recursive: true });
     fs.writeFileSync(
+      settingsFile,
+      JSON.stringify({ text: { wordWrap: false } }),
+    );
+    fs.writeFileSync(
       path.join(profile, 'state.json'),
       JSON.stringify({
         tabs: shownTabs(opened, repository.root).map(({ tab }, index) => ({
