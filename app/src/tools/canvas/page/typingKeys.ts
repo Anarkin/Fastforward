@@ -36,7 +36,11 @@ import type { TypedLayout } from './typedLayout';
 import type { Caret } from './typing';
 
 export type Keyed =
-  { readonly kind: 'caret'; readonly caret: Caret } | { readonly kind: 'stop' };
+  | {
+      readonly kind: 'caret';
+      readonly caret: Caret & { readonly scroll?: number };
+    }
+  | { readonly kind: 'stop' };
 
 const forwardOf = (way: string) =>
   way === 'right' ||
@@ -60,7 +64,10 @@ function stateOf(caret: Caret): EditorState {
         caret.assoc,
       ),
     ]),
-    extensions: [lineFeedsOnly, indentUnit.of('  ')],
+    extensions: [
+      lineFeedsOnly,
+      indentUnit.of(/^\t/m.test(caret.text) ? '\t' : '    '),
+    ],
   });
 }
 
@@ -215,15 +222,6 @@ function upAndDown(
       rowMoved(state, wrapping, forwardOf(row), selectsOf(row)),
     );
   }
-  const page = keyPressed(canvasKeymap.cursorPage, event);
-  if (page !== undefined) {
-    return paged(
-      wrapping,
-      pageRowsOf(layout.area.rows),
-      forwardOf(page),
-      selectsOf(page),
-    );
-  }
   const start = keyPressed(canvasKeymap.rowStart, event);
   if (start !== undefined) {
     return selected((state) =>
@@ -260,6 +258,35 @@ export function typingKeyed(
   }
   if (oneLine && keyPressed(canvasKeymap.newLine, event) !== undefined) {
     return { kind: 'stop' };
+  }
+  if (
+    oneLine &&
+    (keyPressed(canvasKeymap.indent, event) !== undefined ||
+      keyPressed(canvasKeymap.moveLines, event) !== undefined)
+  ) {
+    return undefined;
+  }
+  const page = keyPressed(canvasKeymap.cursorPage, event);
+  if (page !== undefined && layout !== undefined) {
+    const rows = pageRowsOf(layout.area.rows);
+    const forward = forwardOf(page);
+    const next = paged(
+      { columns: layout.area.wrapAt, widths: layout.widths },
+      rows,
+      forward,
+      selectsOf(page),
+    )(state);
+    const most = Math.max(0, layout.rows.length - layout.area.rows);
+    return {
+      kind: 'caret',
+      caret: {
+        ...caretOf(next ?? state),
+        scroll: Math.max(
+          0,
+          Math.min(most, layout.scroll + (forward ? rows : -rows)),
+        ),
+      },
+    };
   }
   const step = editing(event) ?? sideways(event) ?? upAndDown(event, layout);
   const next = step?.(state);

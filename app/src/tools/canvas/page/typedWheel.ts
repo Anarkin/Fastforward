@@ -22,7 +22,8 @@ export function wheeledScroll(
   if (most <= 0) {
     return undefined;
   }
-  const wanted = rest + by;
+  const page = Math.max(1, shown - 1);
+  const wanted = rest + Math.max(-page, Math.min(page, by));
   const whole = Math.trunc(wanted);
   const next = Math.max(0, Math.min(most, scroll + whole));
   return { scroll: next, rest: next === scroll + whole ? wanted - whole : 0 };

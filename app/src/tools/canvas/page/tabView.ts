@@ -16,7 +16,17 @@ export const canvasViewSchema = record({
       id: text({ max: 256 }),
       anchor: count({ min: 0, integer: true }),
       head: count({ min: 0, integer: true }),
+      scroll: optional(count({ min: 0, integer: true })),
     }),
+  ),
+  scrolls: optional(
+    list(
+      record({
+        id: text({ max: 256 }),
+        scroll: count({ min: 0, integer: true }),
+      }),
+      { max: 10_000 },
+    ),
   ),
   coloring: optional(
     record({

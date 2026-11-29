@@ -66,7 +66,11 @@ export function thumbAt(
     Math.max(0, total - area.rows),
   );
   const thumb = thumbOf(area.rows, total, scroll);
-  return thumb === undefined
+  const onThumb =
+    thumb !== undefined &&
+    at.row >= area.row + thumb.top &&
+    at.row < area.row + thumb.top + thumb.rows;
+  return thumb === undefined || !onThumb
     ? undefined
     : {
         id: node.id,
@@ -146,7 +150,6 @@ export function useThumbDrag(
     const drag = { pointer: event.pointerId, tab, thumbed, grab };
     dragging.current = drag;
     event.currentTarget.setPointerCapture(event.pointerId);
-    scrolledTo(drag, at.row);
     return true;
   };
 

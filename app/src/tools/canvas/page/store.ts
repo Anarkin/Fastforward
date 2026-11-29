@@ -22,15 +22,23 @@ interface Kept {
   readonly id: string;
   readonly anchor: number;
   readonly head: number;
+  readonly scroll?: number | undefined;
 }
 
 function typingIn(
   text: string,
-  { id, anchor, head }: Kept,
+  { id, anchor, head, scroll }: Kept,
   session: number,
 ): Typing {
   const within = (at: number) => Math.max(0, Math.min(text.length, at));
-  return { id, text, anchor: within(anchor), head: within(head), session };
+  return {
+    id,
+    text,
+    anchor: within(anchor),
+    head: within(head),
+    session,
+    ...(scroll !== undefined && { scroll, scrollFree: true as const }),
+  };
 }
 
 const hidden = { tab: undefined, file: undefined };
@@ -103,10 +111,23 @@ export function createCanvasStore(
             typing:
               typing === undefined
                 ? undefined
-                : { id: typing.id, anchor: typing.anchor, head: typing.head },
+                : {
+                    id: typing.id,
+                    anchor: typing.anchor,
+                    head: typing.head,
+                    ...(typing.scroll !== undefined && {
+                      scroll: typing.scroll,
+                    }),
+                  },
+            scrolls: [...(get().scrolls.get(tab) ?? noScrolls)].map(
+              ([id, scroll]) => ({ id, scroll }),
+            ),
           };
         },
-        restore: (tab, { origin, zoom, selected, typing, coloring }) => {
+        restore: (
+          tab,
+          { origin, zoom, selected, typing, coloring, scrolls },
+        ) => {
           const text =
             typing === undefined
               ? undefined
@@ -123,6 +144,13 @@ export function createCanvasStore(
               zoom === undefined
                 ? without(state.zooms, tab)
                 : new Map(state.zooms).set(tab, zoom),
+            scrolls:
+              scrolls === undefined || scrolls.length === 0
+                ? without(state.scrolls, tab)
+                : new Map(state.scrolls).set(
+                    tab,
+                    new Map(scrolls.map(({ id, scroll }) => [id, scroll])),
+                  ),
             selections:
               selected === undefined
                 ? without(state.selections, tab)
@@ -307,6 +335,7 @@ export function createCanvasStore(
             new Map(state.scrolls.get(tab)).set(id, scroll),
           ),
         }));
+        tabs.changed(tab);
       },
       scrollsOf: (tab) => get().scrolls.get(tab) ?? noScrolls,
       scrollTyped: (tab, scroll, free = false) => {
@@ -325,6 +354,7 @@ export function createCanvasStore(
             ...(free && { scrollFree: true as const }),
           }),
         }));
+        tabs.changed(tab);
       },
       stopTyping: (tab) => {
         kept.delete(tab);

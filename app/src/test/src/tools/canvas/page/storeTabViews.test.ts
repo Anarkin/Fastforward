@@ -49,6 +49,83 @@ suite('Canvas store keeping its tabs', () => {
     });
   });
 
+  test('brings back where each box of a canvas tab was scrolled, and where the box typed in was, once the tab is moved or its page reloads', () => {
+    const left = keepingViews();
+    left.store.getState().receive(show('7'));
+    left.store.getState().receive({
+      type: 'board',
+      tab: '7',
+      file: '/boards/7.canvas',
+      board: {
+        nodes: [
+          {
+            id: 'a',
+            type: 'text',
+            text: 'a',
+            x: 0,
+            y: 0,
+            width: 70,
+            height: 54,
+          },
+          {
+            id: 'b',
+            type: 'text',
+            text: 'b',
+            x: 0,
+            y: 90,
+            width: 70,
+            height: 54,
+          },
+        ],
+        edges: [],
+      },
+    });
+    left.store.getState().scrollNode('7', 'a', 5);
+    left.store.getState().startTyping('7', 'b', { anchor: 0, head: 0 });
+    left.store.getState().scrollTyped('7', 2, true);
+    left.store.getState().receive(show('8'));
+    const sent = left.release('7') ?? '';
+    const back = keepingViews();
+    back.hand('7', sent);
+    back.store.getState().receive(show('7'));
+    back.store.getState().receive({
+      type: 'board',
+      tab: '7',
+      file: '/boards/7.canvas',
+      board: {
+        nodes: [
+          {
+            id: 'a',
+            type: 'text',
+            text: 'a',
+            x: 0,
+            y: 0,
+            width: 70,
+            height: 54,
+          },
+          {
+            id: 'b',
+            type: 'text',
+            text: 'b',
+            x: 0,
+            y: 90,
+            width: 70,
+            height: 54,
+          },
+        ],
+        edges: [],
+      },
+    });
+    assert.strictEqual(back.store.getState().scrollsOf('7').get('a'), 5);
+    assert.deepStrictEqual(
+      [
+        back.store.getState().typingOf('7')?.scroll,
+        back.store.getState().typingOf('7')?.scrollFree,
+      ],
+      [2, true],
+    );
+  });
+
   test('brings a canvas tab back as zoomed as it was moved, and as a tab of no zoom once it forgets it', () => {
     const left = keepingViews();
     left.store.getState().receive(show('7'));

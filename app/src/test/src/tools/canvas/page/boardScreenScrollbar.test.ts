@@ -47,6 +47,52 @@ function heavyRows(...asked: Parameters<typeof screened>): number[] {
   );
 }
 
+suite('Canvas scrollbar of a box, under other nodes and on others', () => {
+  test('draws a node over the thumb of another in lines of its own weight, as the thumb is a mark of the cells it thickens alone', () => {
+    const screen = screenOf({
+      board: {
+        nodes: [
+          text('notes', 0, 0, 12, 8, lines),
+          text('over', 11, 1, 6, 6, 'over'),
+        ],
+        edges: [],
+      },
+      unit,
+      view: { column: 0, row: 0, columns: 20, rows: 10 },
+      widths: { char: 1, of: narrow },
+    });
+    assert.deepStrictEqual(
+      Array.from({ length: 8 }, (_, row) => screen.heavy[row * 20 + 11]),
+      [0, 0, 0, 0, 0, 0, 0, 0],
+    );
+  });
+
+  test('keeps no scroll for a link or a file node, whose text is drawn from its start', () => {
+    const url = `https://example.com/${'a'.repeat(200)}`;
+    const screen = screenOf({
+      board: {
+        nodes: [
+          {
+            id: 'link',
+            type: 'link',
+            url,
+            x: 0,
+            y: 0,
+            width: 12 * unit.width,
+            height: 8 * unit.height,
+          },
+        ],
+        edges: [],
+      },
+      unit,
+      view: { column: 0, row: 0, columns: 20, rows: 10 },
+      widths: { char: 1, of: narrow },
+      scrolls: new Map([['link', 3]]),
+    });
+    assert.match(screenRows(screen)[1] ?? '', /https/);
+  });
+});
+
 suite('Canvas scrollbar of a box', () => {
   test('thickens the right border of a box typed in along a thumb as long as the share of its rows it shows and as far down as it is scrolled, as a scrollbar drawn in box-drawing lines', () => {
     assert.deepStrictEqual(heavyRows(lines, {}), [1, 2]);

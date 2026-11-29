@@ -182,6 +182,7 @@ export class Painter {
     screen.glyphs[at] = undefined;
     screen.kinds[at] = undefined;
     screen.lines[at] = 0;
+    screen.heavy[at] = 0;
     screen.armKinds.fill(undefined, at * ways.length, (at + 1) * ways.length);
     screen.arrows[at] = undefined;
     screen.edges[at] = undefined;

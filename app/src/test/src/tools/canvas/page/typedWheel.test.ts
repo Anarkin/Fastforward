@@ -85,6 +85,21 @@ suite('Canvas wheel over a node typed in', () => {
     assert.strictEqual(wheel(50, 2), undefined);
   });
 
+  test('scrolls a box no further at a notch than a page of the rows it shows, a row less than it shows, as many rows a notch skipped most of a small box', () => {
+    assert.deepStrictEqual(wheeledScroll(0, { shown: 3, total: 24 }, 10, 0), {
+      scroll: 2,
+      rest: 0,
+    });
+    assert.deepStrictEqual(wheeledScroll(20, { shown: 3, total: 24 }, -10, 0), {
+      scroll: 18,
+      rest: 0,
+    });
+    assert.deepStrictEqual(wheeledScroll(0, { shown: 2, total: 24 }, 10, 0), {
+      scroll: 1,
+      rest: 0,
+    });
+  });
+
   test('scrolls no node whose rows all show, leaving the wheel to pan the canvas', () => {
     assert.strictEqual(
       wheeledScroll(0, { shown: 4, total: 4 }, 3, 0),

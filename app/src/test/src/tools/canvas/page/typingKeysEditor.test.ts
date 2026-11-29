@@ -63,6 +63,20 @@ const after = (
 const lineStart = (line: number) =>
   lines.split('\n').slice(0, line).join('\n').length + (line > 0 ? 1 : 0);
 
+const paged = (key: string, line: number, scroll: number) => {
+  const done = typingKeyed(
+    keyPress(key, { target }),
+    { text: lines, anchor: lineStart(line), head: lineStart(line) },
+    typedLayout(
+      boardOf(lines),
+      unit,
+      { char: 1, of: () => 1 },
+      { id: 'note', text: lines, head: lineStart(line), scroll },
+    ),
+  );
+  return done?.kind === 'caret' ? done.caret.scroll : undefined;
+};
+
 suite('Canvas typing keys of the editor', () => {
   test('moves the caret a page of the rows the node shows up or down on Page Up and Page Down, a row less than it shows, selecting with Shift, as the editor pages', () => {
     const top = { text: lines, anchor: 0, head: 0 };
@@ -97,7 +111,7 @@ suite('Canvas typing keys of the editor', () => {
     });
     assert.deepStrictEqual(
       after('Tab', { text: '- a\n- b', anchor: 0, head: 7 }),
-      { text: '  - a\n  - b', anchor: 2, head: 11 },
+      { text: '    - a\n    - b', anchor: 4, head: 15 },
     );
     assert.deepStrictEqual(
       after(
@@ -109,6 +123,26 @@ suite('Canvas typing keys of the editor', () => {
       ),
       { text: '- a\n- b', anchor: 0, head: 7 },
     );
+  });
+
+  test('types no indentation and moves no line in a text of one line, as the label of a group or the URL of a link', () => {
+    for (const [key, modifiers] of [
+      ['Tab', {}],
+      ['Tab', { shiftKey: true }],
+      ['ArrowUp', { altKey: true }],
+    ] as const) {
+      const caret = { text: 'https://a', anchor: 8, head: 8 };
+      assert.strictEqual(
+        typingKeyed(
+          keyPress(key, { target, ...modifiers }),
+          caret,
+          undefined,
+          true,
+        ),
+        undefined,
+        key,
+      );
+    }
   });
 
   test('moves the lines of the caret up and down on Alt and the arrows, as the editor does', () => {
@@ -131,6 +165,29 @@ suite('Canvas typing keys of the editor', () => {
         },
       ),
       { text: 'a\nc\nb', anchor: 2, head: 2 },
+    );
+  });
+
+  test('indents by a tab in a text that indents by tabs, and by four spaces otherwise, as the editor indents by default', () => {
+    assert.deepStrictEqual(
+      after('Enter', { text: '\tfoo', anchor: 4, head: 4 }),
+      {
+        text: '\tfoo\n\t',
+        anchor: 6,
+        head: 6,
+      },
+    );
+    assert.deepStrictEqual(after('Tab', { text: 'ab', anchor: 0, head: 0 }), {
+      text: '    ab',
+      anchor: 4,
+      head: 4,
+    });
+  });
+
+  test('scrolls the rows a page with the caret on Page Up and Page Down, so the caret stays on the row of the box it was on, as the editor pages', () => {
+    assert.deepStrictEqual(
+      [paged('PageDown', 1, 0), paged('PageDown', 5, 4), paged('PageUp', 6, 5)],
+      [3, 7, 2],
     );
   });
 

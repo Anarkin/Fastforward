@@ -4,6 +4,7 @@ import {
   scrollAtPointer,
   thumbAt,
 } from '../../../../../tools/canvas/page/thumbDrag';
+import { thumbOf } from '../../../../../tools/canvas/page/textBlocks';
 import type { Board } from '../../../../../tools/canvas/shared/board';
 import { narrow, text, unit } from '../../../../helpers/canvasScreens';
 
@@ -26,7 +27,7 @@ const at = (column: number, row: number) =>
   });
 
 suite('Canvas thumb of a box', () => {
-  test('takes a press on the right border of a text node whose text does not fit, along its rows of text, for its scrollbar, and none on its corners, on a node whose text fits or elsewhere', () => {
+  test('takes a press on the thumb in the right border of a text node whose text does not fit for its scrollbar, and none on the rest of that border, which sizes the node, its corners, a node whose text fits or elsewhere', () => {
     assert.deepStrictEqual(at(11, 3), {
       id: 'notes',
       typed: false,
@@ -39,6 +40,8 @@ suite('Canvas thumb of a box', () => {
     assert.strictEqual(at(11, 0), undefined);
     assert.strictEqual(at(11, 7), undefined);
     assert.strictEqual(at(10, 3), undefined);
+    assert.strictEqual(at(11, 1), undefined);
+    assert.strictEqual(at(11, 6), undefined);
     assert.strictEqual(at(31, 3), undefined);
   });
 
@@ -51,5 +54,10 @@ suite('Canvas thumb of a box', () => {
     assert.strictEqual(scrollAtPointer(track, 4, 1), 9);
     assert.strictEqual(scrollAtPointer(track, 9, 0), 18);
     assert.strictEqual(scrollAtPointer(track, -4, 0), 0);
+  });
+
+  test('draws no thumb in a box that shows one row, as it would fill the track and could tell nothing', () => {
+    assert.strictEqual(thumbOf(1, 10, 3), undefined);
+    assert.deepStrictEqual(thumbOf(6, 24, 9), { top: 2, rows: 2 });
   });
 });

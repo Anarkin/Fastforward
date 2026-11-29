@@ -126,7 +126,7 @@ suite('App canvas typing', () => {
         box.y +
         ((row - seen.row + 0.5) * seen.rowHeight - seen.shift.y) / ratio,
     });
-    const top = cell(29, 1);
+    const top = cell(29, 2);
     const bottom = cell(29, 8);
     const cursorAt = async (at: { x: number; y: number }) => {
       await page.mouse.move(at.x, at.y);
@@ -134,7 +134,11 @@ suite('App canvas typing', () => {
     };
     await page.mouse.click(box.x + 40, box.y + 40);
     assert.notStrictEqual(await cursorAt(cell(29, 0)), '');
+    assert.notStrictEqual(await cursorAt(cell(29, 1)), '');
     assert.strictEqual(await cursorAt(top), '');
+    await page.mouse.dblclick(top.x, top.y);
+    assert.notStrictEqual(await cursorAt(cell(10, 4)), 'text');
+    assert.strictEqual(await firstShown(), 'line 03');
     await page.mouse.move(top.x, top.y);
     await page.mouse.down();
     await page.mouse.move(bottom.x, bottom.y, { steps: 4 });
@@ -175,8 +179,13 @@ suite('App canvas typing', () => {
         ((row - seen.row + 0.5) * seen.rowHeight - seen.shift.y) / ratio,
     });
     const copied = async () => {
+      await app.evaluate(({ clipboard }) => clipboard.clear());
       await page.keyboard.press('ControlOrMeta+C');
-      return app.evaluate(({ clipboard }) => clipboard.readText());
+      return untilSettled(
+        () => app.evaluate(({ clipboard }) => clipboard.readText()),
+        'the copy',
+        { accepted: (text) => text !== '' },
+      );
     };
     const word = cell(8, 2);
     await page.mouse.dblclick(word.x, word.y);
@@ -198,7 +207,9 @@ suite('App canvas typing', () => {
   test('closes the canvas on Escape once it has nothing typed in or selected left, each Escape before taking one of them away, as Escape closes the viewer, the editor and the diff', async () => {
     const box = await page.locator('.board-host').first().boundingBox();
     assert.ok(box);
-    const canvasTabs = page.locator('.tabs .tab:has(.tool-canvas)');
+    const canvasTabs = page.locator(
+      '.tabs .tab:not(.closing):has(.tool-canvas)',
+    );
     await page.mouse.dblclick(box.x + 40, box.y + 40);
     for (let at = 0; at < 3; at++) {
       await page.keyboard.press('Escape');

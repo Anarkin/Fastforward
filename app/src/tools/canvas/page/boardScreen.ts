@@ -303,7 +303,7 @@ function paintNode(
       area,
       widths,
       typed,
-      scroll: looks.scrolls?.get(node.id),
+      scroll: node.type === 'text' ? looks.scrolls?.get(node.id) : undefined,
       ...shownText,
     });
     const thumb =

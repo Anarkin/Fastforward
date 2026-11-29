@@ -199,6 +199,9 @@ export function thumbOf(
     Math.min(shown, Math.round((shown * shown) / total)),
   );
   const room = shown - rows;
+  if (room <= 0) {
+    return undefined;
+  }
   const top = Math.round((scroll / (total - shown)) * room);
   return { top: Math.max(0, Math.min(room, top)), rows };
 }

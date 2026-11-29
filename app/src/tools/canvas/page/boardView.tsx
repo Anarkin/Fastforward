@@ -669,6 +669,9 @@ export function BoardView() {
       return;
     }
     const at = cellAt(event, known);
+    if (overThumb(tab, at)) {
+      return;
+    }
     const hit = hitAt(board, known, at);
     const node =
       hit.kind === 'node'
