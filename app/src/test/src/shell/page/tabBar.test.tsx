@@ -112,7 +112,7 @@ suite('Tab bar', () => {
     );
   });
 
-  test('shows no tooltip on a tab, whatever it shows, as its name and the path above its view say what it is, but on a pinned tab, whose name is hidden', () => {
+  test('shows no tooltip on a tab, whatever it shows, as its name and the path above its view say what it is, but on a pinned tab, whose name is hidden, its star of changes not saved kept', () => {
     const document = new JSDOM(
       renderToStaticMarkup(
         <ShellStore
@@ -174,7 +174,7 @@ suite('Tab bar', () => {
       [
         [false, null, false, null, 'AGENTS.md', null, null, true],
         [false, null, false, null, 'src · /', null, null, true],
-        [true, 'a.md (docs)', false, 'a.md (docs)', null, null, null, false],
+        [true, 'a.md (docs)', false, 'a.md (docs)', null, '*', null, false],
         [false, null, false, null, 'repo', null, 'code', true],
       ],
     );

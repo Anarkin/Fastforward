@@ -132,6 +132,14 @@
   padding: 3px 5px;
 }
 
+.tabs .tab.pinned .tab-unsaved {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  margin-left: 0;
+  line-height: 1;
+}
+
 .tabs .tab.pinning {
   overflow-x: clip;
   animation: tab-pin 0.2s ease-out;

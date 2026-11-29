@@ -22,6 +22,11 @@ function tabContent(tab: TabInfo, onClose?: () => void): React.ReactNode[] {
     return [
       <span key="divider" className="tab-divider" />,
       <ToolIcon key="icon" tool={tab.tool} />,
+      tab.unsaved === true && (
+        <span key="unsaved" className="tab-unsaved">
+          {strings.symbols.unsaved}
+        </span>
+      ),
     ];
   }
   return [
