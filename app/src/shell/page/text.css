@@ -282,6 +282,14 @@ mark.match,
   transition: column-rule-color 1ms;
 }
 
+::highlight(markdown-occurrence) {
+  background-color: color-mix(
+    in srgb,
+    var(--color-search-match) var(--color-search-match-implicit),
+    transparent
+  );
+}
+
 ::highlight(markdown-match) {
   color: var(--color-search-match-foreground);
   background-color: var(--color-search-match);

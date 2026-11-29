@@ -112,6 +112,12 @@ export function soughtCopy(selected: string): string | undefined {
     : sought;
 }
 
+export const copySearch: SearchOptions = {
+  caseSensitive: true,
+  wholeWord: false,
+  regex: false,
+};
+
 export function copiesIn(
   text: string,
   copy: string,

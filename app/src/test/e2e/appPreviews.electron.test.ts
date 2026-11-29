@@ -55,6 +55,22 @@ const closeViewer = async () => {
 
 const codeCells = '.viewer .markdown pre code .cell-rows';
 
+const wordIn = (selector: string, before: string, word: string) =>
+  page.evaluate(
+    ([where, start, end]) => {
+      const text = document.querySelector(where)?.firstChild;
+      if (!text) {
+        throw new Error(`No text in ${where}`);
+      }
+      const range = document.createRange();
+      range.setStart(text, start);
+      range.setEnd(text, end);
+      const box = range.getBoundingClientRect();
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    },
+    [selector, before.length, before.length + word.length] as const,
+  );
+
 suite('App', () => {
   sharedApp({
     'diagram.md':
@@ -71,6 +87,16 @@ suite('App', () => {
       '',
       ...Array.from({ length: 80 }, (_, at) => `Filler ${at}.\n`),
       'Last beta.',
+      '',
+    ].join('\n'),
+    'copies.md': [
+      '# Copies of shells',
+      '',
+      'Real shells start, `.shells` too, and subshells.',
+      '',
+      '```ts',
+      'const shells = 1;',
+      '```',
       '',
     ].join('\n'),
     'folded.md': [
@@ -186,6 +212,93 @@ suite('App', () => {
         },
         { fromCode: 'party', prose: true, codeStillSelected: false },
       );
+    } finally {
+      await closeViewer();
+    }
+  });
+
+  test('marks the copies of the text selected in a Markdown document previewed, in its prose, its inline code and its code drawn as cells alike, as the source of the file marks them, whichever of them it is selected in, and none for a selection of several lines, while find has a query or once the selection is dropped', async () => {
+    await commitRow(page, 'first').click();
+    await fileRow(page, 'copies.md', { kind: 'file' }).click();
+    await viewFromMenu('copies.md');
+    try {
+      await page.locator(codeCells).waitFor();
+      const code = cellsOf(page, codeCells);
+      const marked = async () => ({
+        prose: await page.evaluate(() =>
+          [...(CSS.highlights.get('markdown-occurrence') ?? [])].map(
+            (range) => {
+              const live = document.createRange();
+              live.setStart(range.startContainer, range.startOffset);
+              live.setEnd(range.endContainer, range.endOffset);
+              return live.toString();
+            },
+          ),
+        ),
+        code: (await code.rows()).flatMap(({ text, marks }) =>
+          marks
+            .filter(({ name }) => name === 'occurrence')
+            .map(({ from, to }) => text.slice(from, to)),
+        ),
+      });
+      const shows = async (
+        expected: { prose: string[]; code: string[] },
+        what: string,
+      ) => {
+        let seen = await marked();
+        await waitFor(async () => {
+          seen = await marked();
+          return JSON.stringify(seen) === JSON.stringify(expected);
+        }, what).catch(() => undefined);
+        assert.deepStrictEqual(seen, expected, what);
+      };
+      const every = {
+        prose: ['shells', 'shells', 'shells', 'shells'],
+        code: ['shells'],
+      };
+      const none = { prose: [], code: [] };
+
+      const inProse = await wordIn('.viewer .markdown p', 'Real ', 'shells');
+      await page.mouse.dblclick(inProse.x, inProse.y);
+      await shows(every, 'a word selected in the prose');
+
+      const elsewhere = await wordIn('.viewer .markdown h1', '', 'Copies');
+      await page.mouse.click(elsewhere.x, elsewhere.y);
+      await shows(none, 'the selection dropped by a click elsewhere');
+
+      const inline = await wordIn('.viewer .markdown p code', '.', 'shells');
+      await page.mouse.dblclick(inline.x, inline.y);
+      await shows(every, 'a word selected in inline code');
+
+      const inBlock = await code.point(0, 8);
+      await page.mouse.dblclick(inBlock.x, inBlock.y);
+      await shows(every, 'a word selected in a block of code');
+
+      const onlyInBlock = await code.point(0, 1);
+      await page.mouse.dblclick(onlyInBlock.x, onlyInBlock.y);
+      await shows(
+        { prose: [], code: ['const'] },
+        'a word found only in a block of code',
+      );
+
+      await page.mouse.dblclick(inProse.x, inProse.y);
+      await shows(every, 'a word selected in the prose after the code');
+      await page.locator('.viewer .viewer-body').first().focus();
+      await page.keyboard.press('ControlOrMeta+A');
+      await shows(none, 'the whole document selected, over several lines');
+
+      await page.mouse.dblclick(inProse.x, inProse.y);
+      await shows(every, 'a word selected before finding');
+      await page.keyboard.press('ControlOrMeta+F');
+      await page.locator('.viewer .search-box-input').waitFor();
+      await page.keyboard.type('Real');
+      await shows(none, 'find holding a query');
+      await page.keyboard.press('Escape');
+      await page.locator('.viewer .search-box-input').waitFor({
+        state: 'detached',
+      });
+      await page.mouse.dblclick(inProse.x, inProse.y);
+      await shows(every, 'a word selected once find is closed');
     } finally {
       await closeViewer();
     }

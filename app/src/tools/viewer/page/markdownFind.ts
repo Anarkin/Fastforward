@@ -15,12 +15,12 @@ export type MarkdownMatch =
       readonly end: number;
     };
 
-const textBlocks =
+export const textBlocks =
   'p, li, h1, h2, h3, h4, h5, h6, td, th, dt, dd, caption, figcaption, summary, blockquote';
 
 const isText = (node: Node): node is Text => node.nodeType === 3;
 
-const isElement = (node: Node): node is Element => node.nodeType === 1;
+export const isElement = (node: Node): node is Element => node.nodeType === 1;
 
 interface Run {
   block: Element | null;
@@ -145,7 +145,7 @@ const matchName = 'markdown-match';
 
 const currentName = 'markdown-match-current';
 
-const highlights = (): HighlightRegistry | undefined =>
+export const highlights = (): HighlightRegistry | undefined =>
   typeof CSS !== 'undefined' && 'highlights' in CSS
     ? CSS.highlights
     : undefined;

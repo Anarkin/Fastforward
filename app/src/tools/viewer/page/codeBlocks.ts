@@ -16,8 +16,13 @@ export class CodeBlocks {
   private look: CodeLook | undefined;
   private generation = gpuGeneration();
   private frame = 0;
+  private clearing = false;
 
-  constructor(private readonly pane: HTMLElement) {
+  constructor(
+    private readonly pane: HTMLElement,
+    private readonly chosen: (copy: string | undefined) => void = () =>
+      undefined,
+  ) {
     this.scroller = pane.closest('.viewer-body');
     this.scroller?.addEventListener('scroll', this.later, {
       capture: true,
@@ -48,19 +53,32 @@ export class CodeBlocks {
       !selection.isCollapsed &&
       this.pane.contains(selection.anchorNode)
     ) {
+      this.cleared(() => true);
+    }
+  };
+
+  private cleared(which: (cells: CodeCells) => boolean): void {
+    this.clearing = true;
+    try {
       for (const cells of this.cells.values()) {
-        cells.clearSelection();
+        if (which(cells)) {
+          cells.clearSelection();
+        }
       }
+    } finally {
+      this.clearing = false;
+    }
+  }
+
+  private readonly chose = (copy: string | undefined) => {
+    if (!this.clearing) {
+      this.chosen(copy);
     }
   };
 
   private readonly began = (selecting: CodeCells) => {
     this.pane.ownerDocument.getSelection()?.removeAllRanges();
-    for (const cells of this.cells.values()) {
-      if (cells !== selecting) {
-        cells.clearSelection();
-      }
-    }
+    this.cleared((cells) => cells !== selecting);
   };
 
   private update(anew = false): void {
@@ -93,6 +111,7 @@ export class CodeBlocks {
       code,
       new CodeCells(code, text, this.look, {
         began: this.began,
+        chosen: this.chose,
         scroller: () => this.scroller,
       }),
     );
@@ -101,6 +120,12 @@ export class CodeBlocks {
 
   textOf(code: Element): string | undefined {
     return this.cells.has(code) ? this.texts.get(code) : undefined;
+  }
+
+  copied(copy: string | undefined): void {
+    for (const cells of this.cells.values()) {
+      cells.copied(copy);
+    }
   }
 
   found(

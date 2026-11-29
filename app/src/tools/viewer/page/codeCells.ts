@@ -109,6 +109,7 @@ export class CodeCells {
     private look: CodeLook,
     private readonly on: {
       readonly began: (cells: CodeCells) => void;
+      readonly chosen: (copy: string | undefined) => void;
       readonly scroller: () => Element | null;
     },
   ) {
@@ -200,10 +201,7 @@ export class CodeCells {
       ahead: noRowsAhead,
       held: this.rows,
       events: {
-        chosen: (copy) => {
-          this.copiesIn = occurrencesOf(this.look.marking ? copy : undefined);
-          this.show();
-        },
+        chosen: (copy) => this.on.chosen(copy),
         move: (by) => {
           const box = this.block.getBoundingClientRect();
           this.on.scroller()?.scrollBy(0, (by * box.height) / this.rows.length);
@@ -308,6 +306,11 @@ export class CodeCells {
     } else {
       this.show();
     }
+  }
+
+  copied(copy: string | undefined): void {
+    this.copiesIn = occurrencesOf(this.look.marking ? copy : undefined);
+    this.show();
   }
 
   found(finds: ReadonlyMap<number, readonly FindMark[]> | undefined): void {

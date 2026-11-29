@@ -21,6 +21,7 @@ import { useCellTable } from '../../../lib/page/cellTable';
 import { fontDotLook } from '../../../lib/page/dotLook';
 import { useShell } from '../../../shell/page/store';
 import { CodeBlocks } from './codeBlocks';
+import { MarkdownOccurrences } from './markdownOccurrences';
 import type { CodeLook } from './codeCells';
 import { copiedMarkdown } from './markdownCopy';
 import { showBlocks, showImages, type MarkdownImages } from './markdownBlocks';
@@ -226,6 +227,7 @@ export function MarkdownPane({
     allDone.current = allAsked;
   }, [allAsked]);
   const code = useRef<CodeBlocks>(undefined);
+  const copies = useRef<MarkdownOccurrences>(undefined);
   useEffect(() => {
     const shown = content.current;
     if (shown === null) {
@@ -281,7 +283,15 @@ export function MarkdownPane({
           fontFamily: getComputedStyle(element).fontFamily,
         }),
       );
-    const blocks = (code.current ??= new CodeBlocks(element));
+    const occurrences = (copies.current ??= new MarkdownOccurrences(
+      element,
+      (each) => code.current?.textOf(each),
+      () => code.current,
+    ));
+    const blocks = (code.current ??= new CodeBlocks(
+      element,
+      occurrences.chosen,
+    ));
     const first = element.querySelector(drawnCode);
     if (first !== null && table !== undefined) {
       blocks.relooked(
@@ -357,6 +367,7 @@ export function MarkdownPane({
       marked(current);
       found(matches.current.length);
       remarked();
+      copies.current?.marks(marking && shown.search.query === '');
     },
   );
   useLayoutEffect(
@@ -401,6 +412,8 @@ export function MarkdownPane({
     const blocks = drawn.current;
     return () => {
       showMarkdownMatches(noMatches, 0, code.current, false);
+      copies.current?.dispose();
+      copies.current = undefined;
       stopDrawing(blocks);
       code.current?.dispose();
       code.current = undefined;

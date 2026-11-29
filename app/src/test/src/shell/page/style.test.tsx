@@ -488,6 +488,22 @@ suite('Style', () => {
     );
   });
 
+  test('marks the copies of the text selected in the prose of a Markdown preview in the color the editor, the viewer and the diff mark them in, keeping the color of their text', () => {
+    const rule = /::highlight\(markdown-occurrence\)\s*\{([^}]*)\}/.exec(
+      stylesheet(),
+    )?.[1];
+    assert.ok(rule !== undefined);
+    assert.deepStrictEqual(
+      rule
+        .split(';')
+        .map((declaration) => declaration.trim().replace(/\s+/g, ' '))
+        .filter(Boolean),
+      [
+        'background-color: color-mix( in srgb, var(--color-search-match) var(--color-search-match-implicit), transparent )',
+      ],
+    );
+  });
+
   test('selects text in the color of a selected row everywhere, in the text boxes, the viewer, the diff, Markdown and any other text as the editor does, and see-through in that color over the page of a PDF, which shows through', () => {
     const selected = { pseudoElement: '::selection' };
     const text = <span className="text">x</span>;
