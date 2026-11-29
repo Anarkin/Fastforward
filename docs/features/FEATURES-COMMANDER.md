@@ -2,137 +2,129 @@
 
 <!-- prettier-ignore-start -->
 
-- What a file manager can do, and how much of it Fastforward's commander does
-
-- Fastforward: ✅ Yes, 🟡 Partial, ❌ No
-
-- Tier, a judgement call from what Total Commander, Double Commander, Far Manager, Midnight Commander, Directory Opus, XYplorer, ForkLift, Explorer and Finder offer: Core is in nearly every file manager, Common in most, Advanced in a few, Niche in one or two, if any
-
-- The key is the one Total Commander uses for the feature, as most two-pane file managers follow it; where Fastforward uses another, the notes say so
-
-- What the commander shares with every tool, the tabs and windows, the keyboard, the menus, the lists, the look and the settings of the app, [FEATURES](FEATURES.md#common-app) says
+- Reference apps: Total Commander, Double Commander, Far Manager, Midnight Commander, Directory Opus, XYplorer, ForkLift, Explorer and Finder
 
 ## Folders
 
-| Feature | What it does | Key | Tier | Fastforward | Notes |
-| --- | --- | --- | --- | --- | --- |
-| Two sides | List a folder on each of two sides | — | Common | ✅ Yes | Each its path at its top and its list below, with no bar of buttons, everything on its keys; the left starts at the root of the system drive, or `/`, the right at the folder the tab was opened with; the divider dragged between them, where each tab keeps it, a double click halving them again |
-| Switch sides | Move between the sides | Tab | Common | ✅ Yes | Tab and Shift+Tab |
-| Open a folder | Go into a folder | Enter | Core | ✅ Yes | Enter or a double click; a link to a folder that can't be listed opens where it points |
-| Parent folder | Go up a folder | Backspace | Core | ✅ Yes | Backspace, or `..` atop the list |
-| Back and forward | Retrace the folders a side went through | Alt+Left, Alt+Right | Core | ✅ Yes | Alt+Left and Alt+Right and the mouse buttons, up to 100 folders per side |
-| Drives | Choose the drive of a side | Alt+F1, Alt+F2 | Common | ✅ Yes | From a menu opening below the path of the side, on Alt+F1 and Alt+F2 or a click on the drive of the path, its letter pressed to choose it; on Windows only |
-| Open on the other side | Open the selected folder, or the one shown, on the other side | Ctrl+Left, Ctrl+Right | Common | ✅ Yes | Mod+Left and Mod+Right, the folder shown for .., as its menu has it, going into a file selected when 7-Zip opens it as an archive, and saying why when 7-Zip finds an archive in it it can't open |
-| Swap the sides | Exchange the folders of the two sides | Ctrl+U | Common | ❌ No |  |
-| Type a path | Go to a folder by typing or pasting its path | — | Core | ✅ Yes | Ctrl+Shift+F6, in a dialog starting at the path of the side, selected whole: the quotes of a path copied as one left out, the environment variables in it put in, `%NAME%` on Windows and `$NAME` elsewhere, `~` the home folder, `shell:` names the known folders of Windows, a relative path taken from the folder of the side, a drive alone at its root, and the folder of a file opened with the file selected |
-| Breadcrumbs | Go to a folder of the path by clicking it | — | Common | ❌ No |  |
-| Folder tree | Show the folders as a tree | Ctrl+F8 | Common | ❌ No |  |
-| Folder tabs | Keep several folders open on a side in tabs | Ctrl+T | Common | 🟡 Partial | Commander tabs among the tabs of the app, as [FEATURES](FEATURES.md#common-app) says, named after the folders of their two sides, left first, a folder both show twice, a folder opened in one of its own by Open with Commander in its menu, each with both sides, the layout of each kept while the app runs; a tab shown again, reloaded or moved comes back with its side active, its divider, its layouts, its filters, the item selected and those marked on each side, where each side was scrolled and the part with the focus with its caret, and the dialog it had open, as Rename, Copy As, New folder, Go To, Mark, Pack, Delete or Copy, with what was typed in it and its caret, until its side shows another folder, the password typed to pack kept by the page alone; none per side |
-| Bookmarks | Keep folders at hand to go to | Ctrl+D | Common | ✅ Yes | Ctrl+D, in a menu opening below the path of the side, where the drives open: adds or removes the folder of the side, and lists the bookmarks sorted, picked by 1 to 9 and A to Z, the keys shown in F1 alone, removed with their X or Delete; kept in `tools.commander.bookmarks` of the user settings, shared by both sides and every tab |
-| Recent folders | Go back to a folder visited before | — | Common | ❌ No | Back and forward keep only the folders of each side while the app runs |
-| Outside changes | Refresh a folder when something changes it | — | Core | ✅ Yes | Watches the folders shown; a folder deleted meanwhile gives way to the nearest folder still there |
-| Reread | Read the folder again | Ctrl+R | Core | ✅ Yes | F2 and Ctrl+R |
-| Restore after a restart | Open each side where it was once the app starts again | — | Common | ✅ Yes | The tabs come back, each side at the folder it last listed without reading as administrator, or the nearest folder still there; a side that never moved at the folder the tab was opened with, the right, or the root; with the side active, the filters and the rest of the view of the tab, saved with it; not their back and forward |
-| Folders of an administrator | Read folders only an administrator may open | — | Advanced | ✅ Yes | After asking in the tab the folder was opened in, kept there while another tab is shown, through a helper running elevated, a shield marking the side; on Windows only |
+| Feature | What it does | Tier | Fastforward | Notes |
+| --- | --- | --- | --- | --- |
+| Two sides | List a folder on each of two sides | Common | ✅ Yes | No bar of buttons |
+| Switch sides | Move between the sides | Common | ✅ Yes |  |
+| Open a folder | Go into a folder | Core | ✅ Yes |  |
+| Parent folder | Go up a folder | Core | ✅ Yes |  |
+| Back and forward | Retrace the folders a side went through | Core | ✅ Yes | Up to 100 folders a side |
+| Drives | Choose the drive of a side | Common | ✅ Yes | On Windows only |
+| Open on the other side | Open the selected folder, or the one shown, on the other side | Common | ✅ Yes |  |
+| Swap the sides | Exchange the folders of the two sides | Common | ❌ No |  |
+| Type a path | Go to a folder by typing or pasting its path | Core | ✅ Yes |  |
+| Breadcrumbs | Go to a folder of the path by clicking it | Common | ❌ No |  |
+| Folder tree | Show the folders as a tree | Common | ❌ No |  |
+| Folder tabs | Keep several folders open on a side in tabs | Common | 🟡 Partial | Tabs of the app with both sides each; none per side |
+| Bookmarks | Keep folders at hand to go to | Common | ✅ Yes |  |
+| Recent folders | Go back to a folder visited before | Common | ❌ No | Back and forward keep the folders of each side while the app runs |
+| Outside changes | Refresh a folder when something changes it | Core | ✅ Yes |  |
+| Reread | Read the folder again | Core | ✅ Yes |  |
+| Restore after a restart | Open each side where it was once the app starts again | Common | ✅ Yes | Not their back and forward |
+| Folders of an administrator | Read folders only an administrator may open | Advanced | ✅ Yes | On Windows only |
 
 ## Listing
 
-| Feature | What it does | Key | Tier | Fastforward | Notes |
-| --- | --- | --- | --- | --- | --- |
-| Details | List the name, extension, size and date of each file | Ctrl+F2 | Core | ✅ Yes | Mod+1; the names of folders in brackets, as Total Commander shows them; the widths of Ext, Size and Date dragged and saved, a double click resetting one; dates in the `dateFormat` of the settings |
-| Thumbnails | Show the files as tiles of their thumbnails | Ctrl+Shift+F1 | Common | ✅ Yes | Mod+2, per side, the tiles drawn on the canvas of the details; images drawn as thumbnails, kept on disk in the cache folder of the system, up to `tools.commander.thumbnailCacheMegabytes`; inside an archive too, from copies 7-Zip takes out of it together and removed once read, an encrypted image only once the password of the archive is given, and never kept on disk; none made of files kept online only, as OneDrive's or Google Drive's, nor of the images of an archive kept online only |
-| Icons | Show the icon of each file | — | Core | ✅ Yes | The system's icon of each file, the generic one until it comes, asked for once the list has rested a moment, so rows scrolled or paged past ask for none, as each program has an icon of its own to be read from its file; at once for a file whose icon came before as its row is drawn again, as when its tab is shown again, folders as a muted outline |
-| Sort | Sort by name, extension, size or date, and reverse | Ctrl+F3 to Ctrl+F6 | Core | ✅ Yes | By clicking a column's header, per side, folders first, saved; by extension by default; folders by size too once counted, those not counted as if empty; no keys |
-| Hidden files | Show or hide hidden and system files | — | Core | ✅ Yes | Ctrl+H, shown by default and dimmed, saved; on Windows by their attribute, elsewhere by a leading dot |
-| File colors | Color files by their extension | — | Advanced | ✅ Yes | Color groups in the settings, by default in the colors of the syntax: the programs as functions, the documents as comments, images, audio and video as strings, archives as types and the files whose language the viewer knows as keywords; on macOS and Linux, the files whose exec bit lets them run and that no other group claims colored as the programs, and the apps of macOS, folders named `.app`, too; a notice when an extension is in two groups |
-| Group by color | Gather the files of each color together | — | Niche | ✅ Yes | Ctrl+G, in the order of the color groups, on by default |
-| Filter | Show only the files whose names match what is typed | — | Common | ✅ Yes | Mod+F, or Alt and a letter, floating over the top right of the list of the side, as the find of a browser floats, by every word anywhere in the name, Aa matching the case and W whole words of each, .* the filter as one regular expression; counting the file selected of those kept, ↑ and ↓ stepping among them around and around; kept with its toggles for each side of a tab, in flat view too, through a file viewed or another tool shown, until the side shows another folder, the focus and its caret given back to it as its tab is shown again; Escape clears it |
-| Quick search | Jump to a file by typing the start of its name | — | Common | 🟡 Partial | Alt and a letter starts the filter rather than jumping |
-| Folder sizes | Count the size of folders | Space, Alt+Shift+Enter | Common | ✅ Yes | Space on a folder it marks, and Alt+Shift+Enter for every folder the side shows not counted yet, in four worker threads walking the folders with the calls the side lists them with, going into no link; on a side read as administrator through the helper, a folder at a time, and elsewhere the folders only an administrator may read counted as unread; shown as counted, dimmed until done, a line under the side saying Reading… once it has gone on for half a second, Esc stopping it, forgetting those not done; a tooltip saying how many folders under one couldn't be read; kept while the folder changes, until the side shows another folder or reads it again with F2 or Ctrl+R; inside an archive shown at once, from what 7-Zip lists; no Ctrl+L for the total of the marked items |
-| Flat view | List the files of every subfolder together | Ctrl+B | Advanced | ✅ Yes | Ctrl+B, the path ending in `**`: the files of every folder under the side, without the folders, shown as they are read, with no limit; the line under the side says Reading… once it has read for half a second, and once read, or stopped, gives the whole path of the file selected, or of the folder listed flat while .. is, in monospace, without counting anything, so the line stays as the selection moves; Esc stops the reading, keeping what was read; sorted by the column of the side, files of one name together, and filtered by their names alone; follows changes on Windows and macOS, and is read again with F2 or Ctrl+R; ends once the side shows another folder; the menu of Windows for the files of one folder at a time; inside an archive too, from what 7-Zip lists, following changes to the archive, its files read, copied and opened without their folders |
-| Large folders | List folders of many thousands of files quickly | — | Core | ✅ Yes | On Windows read a page of entries at a time off the main thread with `NtQueryDirectoryFile`, which also reads the size of files the system holds open; only the rows in view drawn, on one canvas of the GPU, as the files of git are; a line under the side saying Reading… once a folder has taken half a second to read |
-| Links | Show links and where they lead | — | Common | 🟡 Partial | Listed with the size and date of what they point to, and followed when opened; not marked as links |
-| Repositories | Mark the folders that are git repositories | — | Niche | ✅ Yes | The git icon in the Ext column, opening it in a git tab on a click; hidden, and the git items of the menu disabled, while git is missing, until a git action finds it |
+| Feature | What it does | Tier | Fastforward | Notes |
+| --- | --- | --- | --- | --- |
+| Details | List the name, extension, size and date of each file | Core | ✅ Yes |  |
+| Thumbnails | Show the files as tiles of their thumbnails | Common | ✅ Yes | None of files kept online only |
+| Icons | Show the icon of each file | Core | ✅ Yes |  |
+| Sort | Sort by name, extension, size or date, and reverse | Core | ✅ Yes | By clicking a header; no keys |
+| Hidden files | Show or hide hidden and system files | Core | ✅ Yes |  |
+| File colors | Color files by their extension | Advanced | ✅ Yes |  |
+| Group by color | Gather the files of each color together | Niche | ✅ Yes |  |
+| Filter | Show only the files whose names match what is typed | Common | ✅ Yes |  |
+| Quick search | Jump to a file by typing the start of its name | Common | 🟡 Partial | Alt and a letter starts the filter rather than jumping |
+| Folder sizes | Count the size of folders | Common | ✅ Yes | No total of the items marked |
+| Flat view | List the files of every subfolder together | Advanced | ✅ Yes | Follows changes on Windows and macOS |
+| Large folders | List folders of many thousands of files quickly | Core | ✅ Yes |  |
+| Links | Show links and where they lead | Common | 🟡 Partial | Followed when opened; not marked as links |
+| Repositories | Mark the folders that are git repositories | Niche | ✅ Yes |  |
 
 ## Marking
 
-| Feature | What it does | Key | Tier | Fastforward | Notes |
-| --- | --- | --- | --- | --- | --- |
-| Mark files | Mark files to act on them together | Space, Insert | Core | ✅ Yes | Space and Insert mark and move down, Space counting the size of a folder it marks, Shift and the arrow keys mark what they pass, Mod+click marks one, Shift+click those up to it, and a click on the box before the icon of a file, or in the corner of its thumbnail, empty under the pointer, marks or unmarks it without moving the selection; a marked file checked in its box and washed light gray by the `marked-file` share of the theme, keeping its color |
-| Mark all | Mark every file | Ctrl+A | Core | ✅ Yes | Mod+A: the files and folders the side shows, only those the filter leaves, the files read so far in flat view, inside an archive too; once all are marked, it unmarks them all |
-| Mark by pattern | Mark or unmark the files that match a pattern | Num+, Num− | Common | ✅ Yes | Num+ and Num−, or + and − of the keyboard, in a dialog starting from the last pattern or from the extension of the file selected: `*` and `?`, several patterns apart by `;`, matched against the names of files and folders alone, ignoring case on Windows and macOS, among what the side shows, the dialog saying as it is typed how many it matches; Alt+Num+ and Alt+Num− mark and unmark the files of the extension of the file selected, its case as the patterns take it, and nothing on a folder |
-| Invert marks | Mark the files not marked | Num* | Common | ✅ Yes | Num*, or * of the keyboard: the files and folders the side shows, never the parent folder |
+| Feature | What it does | Tier | Fastforward | Notes |
+| --- | --- | --- | --- | --- |
+| Mark files | Mark files to act on them together | Core | ✅ Yes |  |
+| Mark all | Mark every file | Core | ✅ Yes |  |
+| Mark by pattern | Mark or unmark the files that match a pattern | Common | ✅ Yes |  |
+| Invert marks | Mark the files not marked | Common | ✅ Yes |  |
 
 ## Files
 
-| Feature | What it does | Key | Tier | Fastforward | Notes |
-| --- | --- | --- | --- | --- | --- |
-| Open a file | Open a file in its app | Enter | Core | ✅ Yes | Enter or a double click |
-| Copy | Copy files to the other side | F5 | Core | ✅ Yes | The marked items, or the selected one, into the folder of the other side, asking first; for each file there already, overwrite it, a read-only or hidden one too, the question saying so of a read-only one, the old one kept until the copy is whole, skip it or keep both under a free name, the question naming it, for the rest too, folders of one name merged; every file written beside under a short name of its own and named only once whole, so a copy stopped by a crash leaves no file looking whole, and no file that came there meanwhile replaced; items of one name from two folders, as in flat view, refused, as only one of them could go; into the folder the items are in too, each asked about as the item itself, Keep Both copying it under a free name and Overwrite disabled, as for an item reached there by another path or as a hard link; dates kept, the Mark of the Web too on Windows, links copied as links, junctions as junctions where Windows makes no symbolic link, files cloned where the drive can on Linux, a pipe, a socket, a device or a folder a volume is mounted in refused, saying so; the part copied so far readable by its owner alone, in a process of its own, its progress in a dialog with Stop, going on in the background once the dialog is closed and saying when done, the app asking before it quits while one runs; in flat view the files all into the one folder; out of an archive too, taken out by 7-Zip first, and into one, 7-Zip writing it anew, after one question about the items there already; not yet in a folder read as administrator |
-| Move | Move files to the other side | F6 | Core | ✅ Yes | As Copy, but into the folder the items are in, which a notice refuses; renamed on the same drive, whole folders at once, and across drives copied and deleted file by file, each original only once its copy is made and only while it is as it was when copied, kept beside its copy otherwise, saying so; out of an archive too, deleted from it once moved |
-| Rename | Rename a file in place | Shift+F6 | Core | ✅ Yes | The file or folder selected, in a dialog rather than in place, the name before its extension selected, saying what is wrong with a name as it is typed, as F7 does; a name of another item refused rather than replaced, a change of case alone allowed; selected once renamed; in flat view in its own folder; inside an archive too, 7-Zip writing it anew in the dialog of copies, a name the folder of the archive has refused; not yet in a folder read as administrator |
-| Copy as | Copy a file under a new name | Shift+F5 | Common | ✅ Yes | The file or folder selected, into the folder of the other side, the folder it is in too, named in a dialog of its path, the folder it goes to and the name, the name it has suggested while that folder lists none of it, else the first free one Keep Both takes, the part before its extension selected, saying what is wrong with a name as it is typed, a name there refused rather than replaced; copied as Copy copies, and selected once copied; kept with its tab, as the other dialogs; not yet inside an archive or in a folder read as administrator |
-| New folder | Make a folder | F7 | Core | ✅ Yes | In the folder of the side, named in a dialog that says what is wrong with a name as it is typed, one the side lists already or one Windows refuses, and selected once made; one folder, not a path of them; inside an archive too, 7-Zip writing it anew in the dialog of copies; not yet in a folder read as administrator |
-| New file | Make an empty file | Shift+F4 | Common | ✅ Yes | Named in a dialog that says what is wrong with a name as it is typed, and edited in an editor tab, made only once saved, inside an archive too, added to it then, a name ending in .canvas opened in a canvas tab instead; FEATURES-EDITOR and FEATURES-CANVAS say more |
-| Delete | Move files to the Recycle Bin or Trash, or delete them | F8, Delete | Core | ✅ Yes | F8 and Delete to the Recycle Bin or Trash, Shift+F8 and Shift+Delete permanently, asking first, the Recycle Bin of Windows refusing a name in whose path a name ends in a dot or a space, saying so, as it trims them and took another item, in the dialog of copies with Stop, going on in the background once it is closed and saying when done: permanently in the process copies run in, a folder a volume is mounted in removed without what is on the volume, counting the files first, then the files deleted of them and the one at, the Recycle Bin item by item, as the system moves each whole; F8 and Delete permanently too on a drive whose Recycle Bin is turned off, by its setting or a policy, the question saying so, and inside an archive, from the archive; not yet in a folder read as administrator |
-| Clipboard | Cut, copy and paste files | Ctrl+X, Ctrl+C, Ctrl+V | Core | 🟡 Partial | Mod+C puts the marked items, or the selected one, on the clipboard as files, which file managers, chat apps and browsers paste; Mod+V copies the files on the clipboard into the folder of the side, the folder they are in too, as Copy does, those cut in another app too, leaving them where they are; no cut |
-| Drag and drop | Drag files between the sides and other apps | — | Core | ✅ Yes | Out to other apps and the other side as files of the system, the marked ones when a marked one is dragged, the one dragged alone otherwise; files dropped on a side, from it or another app, go into the folder dropped on or that of the side, copied or moved as the menu shown at the pointer is answered, copied into the folder they are in too, as Copy does, and moved there never; another app dropped into copies, as Electron offers it no move, and is told a drop was copied, so it never deletes what was moved |
-| Context menu | Show the system's menu for files | Shift+F10 | Common | ✅ Yes | A menu of the app on a right click, Shift+F10 or the Menu key, for the marked items, the one clicked or selected, or the folder shown on .., the empty space or its path, the menu of a path [FEATURES](FEATURES.md#common-app) describes, Open with Diff comparing as Shift+F3 does; inside an archive those of a file alone; a file git shows as a commit, its parent or the index has it, rather than as it is on disk, only Open with Viewer, viewing that version, whatever is on disk at its path |
-| Properties | Show the properties of a file | Alt+Enter | Common | 🟡 Partial | From the menu of Windows |
-| Copy names and paths | Put the names or paths of files on the clipboard | — | Common | ✅ Yes | Mod+Shift+C the paths and Alt+Shift+C the names of the marked items, or the selected one, as text without quotes, a line each, those of the folder shown on ..; Copy Path in the menu of the app, the path of a side opening that of its folder; in flat view the names without their folders |
-| Attributes | Change the attributes, permissions or dates of files | — | Common | ❌ No |  |
-| Multi-rename | Rename many files by a pattern | Ctrl+M | Advanced | ❌ No |  |
-| Undo | Undo the last operation on files | — | Advanced | ❌ No |  |
+| Feature | What it does | Tier | Fastforward | Notes |
+| --- | --- | --- | --- | --- |
+| Open a file | Open a file in its app | Core | ✅ Yes |  |
+| Copy | Copy files to the other side | Core | ✅ Yes | Not yet in a folder read as administrator; no pipes, sockets or devices |
+| Move | Move files to the other side | Core | ✅ Yes | Not yet in a folder read as administrator |
+| Rename | Rename a file in place | Core | ✅ Yes | In a dialog rather than in place; not yet in a folder read as administrator |
+| Copy as | Copy a file under a new name | Common | ✅ Yes | Not yet inside an archive or in a folder read as administrator |
+| New folder | Make a folder | Core | ✅ Yes | One folder, not a path of them; not yet in a folder read as administrator |
+| New file | Make an empty file | Common | ✅ Yes |  |
+| Delete | Move files to the Recycle Bin or Trash, or delete them | Core | ✅ Yes | Not yet in a folder read as administrator |
+| Clipboard | Cut, copy and paste files | Core | 🟡 Partial | No cut |
+| Drag and drop | Drag files between the sides and other apps | Core | ✅ Yes | Another app dropped into copies, never moves |
+| Context menu | Show the system's menu for files | Common | ✅ Yes | The menu of Windows on Windows only |
+| Properties | Show the properties of a file | Common | 🟡 Partial | From the menu of Windows |
+| Copy names and paths | Put the names or paths of files on the clipboard | Common | ✅ Yes |  |
+| Attributes | Change the attributes, permissions or dates of files | Common | ❌ No |  |
+| Multi-rename | Rename many files by a pattern | Advanced | ❌ No |  |
+| Undo | Undo the last operation on files | Advanced | ❌ No |  |
 
 ## Viewing
 
-| Feature | What it does | Key | Tier | Fastforward | Notes |
-| --- | --- | --- | --- | --- | --- |
-| View a file | Show a file without its app | F3 | Common | ✅ Yes | F3 or Open with Viewer in the menu of a file, in a viewer tab of its own, or the tab viewing it already, in whichever window it is, as F4 goes to the tab editing it; FEATURES-VIEWER says what it does |
-| Quick view | Show the selected file on the other side as it is selected | Ctrl+Q | Common | ❌ No |  |
-| Edit | Edit a file | F4 | Core | ✅ Yes | F4 or Open with Editor in the menu of a file, in an editor tab of its own, drawn as the viewer draws text, inside an archive too, each save putting it back; FEATURES-EDITOR says what it does |
-| Compare files | Diff two files | — | Common | ✅ Yes | Shift+F3 or Open with Diff in the menu of a file or of marked items, the two files marked on a side, or the file selected and the one file marked on the other side, never the cursor the other side does not show, in a diff tab of their own that follows their changes, or the tab comparing them already, files of an archive taken out anew so it compares the archive as it is now, kept for the tab across a restart, two images side by side; one file alone, marked or selected, against its versions in git, one inside an archive refused, saying so; a notice says how to pick them when none are; FEATURES-DIFF says what it does |
+| Feature | What it does | Tier | Fastforward | Notes |
+| --- | --- | --- | --- | --- |
+| View a file | Show a file without its app | Common | ✅ Yes |  |
+| Quick view | Show the selected file on the other side as it is selected | Common | ❌ No |  |
+| Edit | Edit a file | Core | ✅ Yes |  |
+| Compare files | Diff two files | Common | ✅ Yes |  |
 
 ## Archives
 
-| Feature | What it does | Key | Tier | Fastforward | Notes |
-| --- | --- | --- | --- | --- | --- |
-| Browse an archive | Go into an archive as into a folder | Ctrl+PgDn | Common | ✅ Yes | Open with Commander's 7-Zip in the menu of a file or Shift+Enter on it, or Mod+Left and Mod+Right to open it on a side, a part of a path elsewhere opening it in a commander tab beside it, through the 7-Zip shipped with the app; whatever 7-Zip opens, zips and the packages made of them, 7z, rar, tars, disk images and installers alike, a set of volumes from its first; its folders listed as those of a folder, the archive in the path in its color, .. leaving it with the archive selected; a line under the side saying Reading… once that has gone on for half a second, Esc stopping it; says why it opens none, Mod+Left and Mod+Right only when 7-Zip finds an archive it can't open, as a damaged one; Enter opens an archive in its app as before |
-| Follow changes | List an archive again once it changes | — | Advanced | ✅ Yes | Watched while a side is inside it, staying there while the app changes it; the side back inside it after a restart |
-| Archives in archives | Go into an archive inside another | — | Advanced | ✅ Yes | From a copy taken out of the outer one; a compressed tar shows the files of its tar |
-| Flat view | List every file of an archive together | Ctrl+B | Advanced | ✅ Yes | From what 7-Zip lists, following changes to the archive; its files read, copied and opened without their folders |
-| Use its files | View, open, compare and preview the files of an archive | F3 | Common | ✅ Yes | From copies 7-Zip takes out, keeping the Mark of the Web on Windows: viewed on F3, the viewer tab kept after a restart, opened on Enter, compared on Shift+F3, shown in thumbnails, and put on the clipboard with Mod+C, folders whole; Markdown previewed without the images next to it |
-| Edit and update | Put a file changed outside the app back into its archive | F4 | Common | ✅ Yes | Enter opens a copy that can be changed; once it is saved, a question asked while the commander is shown, again each time it is saved, puts it back in the dialog of copies, the app asking before it quits while a question is unanswered, and quitting waiting for a put-back under way to end; the copy kept past quitting, as the app it was opened in may still save into it, and at the next start, after a crash too, deleted only while it is as it was taken out or put back, a copy changed since kept and named in a notice; read-only once no side shows its archive any longer, and out of an archive that can't be changed, so a change saved to it is not lost unnoticed; F4 edits it in the editor instead, each save putting it back without asking |
-| Copy out | Copy items out of an archive | F5 | Common | ✅ Yes | Into the folder of the other side, folders whole, 7-Zip taking them out first in the progress of the copy, which Stop ends, asking about the files there already as any copy does; entries the system takes out under one name, as two of one name, a:b.txt beside a_b.txt on Windows or names alike but for their case, taken out all, the later under a name of its own, as a_b_1.txt, rather than one over the other |
-| Unpack | Unpack whole archives into a folder | Alt+F9 | Common | 🟡 Partial | No command of its own; marking every item inside and F5 does it, an archive at a time |
-| Move out | Move items out of an archive, deleting them from it | F6 | Advanced | ✅ Yes | As Copy out, then deleted from the archive, in the dialog of the move; kept in it: what was skipped or failed to move, what 7-Zip took out under another name or not at all, as files of one name from two folders listed flat, and every entry whose file taken out is not of its size, as another entry took its name, saying so, and everything once stopped |
-| Copy and move in | Add items to an archive | F5, F6 | Common | ✅ Yes | From a side on disk, or another archive as Archive to archive says, into the folder of the archive shown, asking once about the items there already to replace or skip them all, folders merged; files of one name listed flat refused, as only one of them could go; each original of a move deleted only once 7-Zip packed every file, and only as it was when packing started, what was made or changed in it meanwhile kept, saying so |
-| Delete inside | Delete items from an archive | F8, Delete | Common | ✅ Yes | Permanently, after asking |
-| Rename inside | Rename an item of an archive | Shift+F6 | Advanced | ✅ Yes | In the dialog of Rename, a name the folder of the archive has refused |
-| New folder inside | Make a folder in an archive | F7 | Advanced | ✅ Yes | In the dialog of New folder |
-| How changes are written | Change an archive safely | — | Common | ✅ Yes | 7-Zip writes it anew in the dialog of copies with Stop, which leaves it as it was, one change of an archive at a time, the next waiting for the one before it; the password given once; an archive no longer there is not made anew |
-| Change nested archives | Change an archive inside another, or the tar of a compressed tar | — | Advanced | ❌ No | Refused, saying so; an archive cut into volumes is refused too, as 7-Zip cannot change one, and deleting or renaming an entry whose name starts with ./, as a tar made of a folder keeps them, as 7-Zip matches it by no name and said it was done |
-| Pack | Pack items into a new archive | Alt+F5 | Common | ✅ Yes | The marked items or the selected one, into the folder of the other side, or of its own while the other is in an archive, the path typed in monospace; zip, 7z, tar, tar.gz or tar.xz, from Store to Ultra; written under a name of its own, tested against the checksum of every file unless that is unchecked, and put in place of an archive there only once done, and only when the dialog said so for that very path, in the dialog of copies with Stop, which leaves nothing; the format, compression, cipher and size of volumes remembered while the app runs |
-| Encrypted archives | Open and pack archives with a password | — | Common | ✅ Yes | The password of an archive whose names or files are encrypted asked for once they are read, again while it is wrong, remembered while the app runs, and given to 7-Zip on its input rather than its command line; packs a zip with AES-256 or ZipCrypto, its password of English characters alone, and a 7z with its names encrypted too |
-| Volumes | Cut an archive into parts of a size | — | Advanced | ✅ Yes | A size typed or chosen as it is packed; a set read from its first part |
-| Test | Check archives against the checksum of every file | Alt+Shift+F9 | Advanced | ✅ Yes | The marked archives one after another, the password of an encrypted one asked for, in the dialog of copies with Stop, saying once done which failed and why or that they passed; each archive packed tested too, unless that is unchecked |
-| Drag out | Drag items out of an archive to other apps | — | Common | ❌ No |  |
-| Archive to archive | Copy or move items from one archive into another | F5, F6 | Advanced | ✅ Yes | Into the folder of the archive shown on the other side, of another archive or of the same one, 7-Zip taking them out of the one and adding them to the other in the dialog of copies, asking once about the items there already to replace or skip them all; those of a move deleted from the first only once all were added; files of one name listed flat refused, as only one of them could go; out of an archive inside another copied but not moved |
-| Names in code pages | Read the names a zip keeps in a code page, not UTF-8 | — | Advanced | 🟡 Partial | On Windows, as 7-Zip reads them; not on macOS and Linux |
-| Self-extracting archives | Pack an archive that unpacks itself | — | Niche | ❌ No |  |
+| Feature | What it does | Tier | Fastforward | Notes |
+| --- | --- | --- | --- | --- |
+| Browse an archive | Go into an archive as into a folder | Common | ✅ Yes | Whatever 7-Zip opens |
+| Follow changes | List an archive again once it changes | Advanced | ✅ Yes |  |
+| Archives in archives | Go into an archive inside another | Advanced | ✅ Yes |  |
+| Flat view | List every file of an archive together | Advanced | ✅ Yes |  |
+| Use its files | View, open, compare and preview the files of an archive | Common | ✅ Yes | Markdown previewed without the images next to it |
+| Edit and update | Put a file changed outside the app back into its archive | Common | ✅ Yes | Read-only once no side shows its archive |
+| Copy out | Copy items out of an archive | Common | ✅ Yes |  |
+| Unpack | Unpack whole archives into a folder | Common | 🟡 Partial | No command of its own; mark every item inside and copy, an archive at a time |
+| Move out | Move items out of an archive, deleting them from it | Advanced | ✅ Yes |  |
+| Copy and move in | Add items to an archive | Common | ✅ Yes |  |
+| Delete inside | Delete items from an archive | Common | ✅ Yes |  |
+| Rename inside | Rename an item of an archive | Advanced | ✅ Yes |  |
+| New folder inside | Make a folder in an archive | Advanced | ✅ Yes |  |
+| How changes are written | Change an archive safely | Common | ✅ Yes |  |
+| Change nested archives | Change an archive inside another, or the tar of a compressed tar | Advanced | ❌ No | Refused, saying so; volumes too |
+| Pack | Pack items into a new archive | Common | ✅ Yes | zip, 7z, tar, tar.gz or tar.xz |
+| Encrypted archives | Open and pack archives with a password | Common | ✅ Yes | The password of a zip in English characters alone |
+| Volumes | Cut an archive into parts of a size | Advanced | ✅ Yes |  |
+| Test | Check archives against the checksum of every file | Advanced | ✅ Yes |  |
+| Drag out | Drag items out of an archive to other apps | Common | ❌ No |  |
+| Archive to archive | Copy or move items from one archive into another | Advanced | ✅ Yes | Not moved out of an archive inside another |
+| Names in code pages | Read the names a zip keeps in a code page, not UTF-8 | Advanced | 🟡 Partial | On Windows only |
+| Self-extracting archives | Pack an archive that unpacks itself | Niche | ❌ No |  |
 
 ## More
 
-| Feature | What it does | Key | Tier | Fastforward | Notes |
-| --- | --- | --- | --- | --- | --- |
-| Search files | Find files by name or content in the subfolders | Alt+F7 | Core | ❌ No |  |
-| Compare folders | Mark the files that differ between the two sides | Shift+F2 | Common | ❌ No |  |
-| Duplicate files | Show the files that have a copy of the same content | Alt+F7 | Advanced | ✅ Yes | Ctrl+Shift+G, among the files the side lists, those of its folder or, in flat view, every file under it: grouped by size, then by a hash of their first 64 KB and only then of the whole file, in four worker threads, whatever their names; each group where its first file stands in the order of the side, a line above that file; hard links to one file taken once, and links, empty files and files kept online only, Google Drive's streamed ones too, left out, as reading them would download them; a line under the side saying Reading… once it has looked for half a second, Esc stopping it, and once done the whole path of the file selected, in monospace, or nothing when it found none; follows changes without reading the files again, F2 or Ctrl+R reading them all again, and ends on Ctrl+Shift+G or once the side shows another folder; not inside an archive |
-| Synchronize folders | Make two folders the same | — | Advanced | ❌ No |  |
-| Remote file systems | Browse FTP, SFTP, WebDAV and cloud storage | Ctrl+F | Common | ❌ No |  |
-| Cloud files | Show which files are kept online only | — | Common | 🟡 Partial | No thumbnail is made of them, which would download them; not marked |
-| Command line | Run commands in the folder shown | — | Common | 🟡 Partial | Mod+Shift+O opens the folder of the side in the terminal, or in a git tab when it is in a repository; Open with Terminal in the menu of a folder |
-| Plugins | Add file systems, viewers and packers | — | Advanced | ❌ No |  |
-| Platforms | Run on Windows, macOS and Linux | — | Common | ✅ Yes | As [FEATURES](FEATURES.md#common-app) says; the drives, the menu of Windows and reading as administrator on Windows only |
+| Feature | What it does | Tier | Fastforward | Notes |
+| --- | --- | --- | --- | --- |
+| Search files | Find files by name or content in the subfolders | Core | ❌ No |  |
+| Compare folders | Mark the files that differ between the two sides | Common | ❌ No |  |
+| Duplicate files | Show the files that have a copy of the same content | Advanced | ✅ Yes | Not inside an archive |
+| Synchronize folders | Make two folders the same | Advanced | ❌ No |  |
+| Remote file systems | Browse FTP, SFTP, WebDAV and cloud storage | Common | ❌ No |  |
+| Cloud files | Show which files are kept online only | Common | 🟡 Partial | No thumbnail made of them; not marked |
+| Command line | Run commands in the folder shown | Common | 🟡 Partial | Opens the folder in the terminal of the app; no command line of its own |
+| Plugins | Add file systems, viewers and packers | Advanced | ❌ No |  |
+| Platforms | Run on Windows, macOS and Linux | Common | ✅ Yes | The drives, the menu of Windows and reading as administrator on Windows only |
 
 <!-- prettier-ignore-end -->

@@ -467,6 +467,7 @@ suite('Architecture', () => {
               'architecture.test.ts',
               'capabilities.test.ts',
               'components.test.ts',
+              'features.test.ts',
               'lessons.test.ts',
               'shortcutsShown.test.ts',
               'unification.test.ts',
