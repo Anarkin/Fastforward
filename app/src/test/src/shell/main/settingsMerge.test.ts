@@ -9,6 +9,10 @@ import { defaultSettings } from '../../../helpers/fixtures';
 const defaults = defaultSettings();
 
 suite('Settings', () => {
+  test('opens the list of commits of git 500 pixels wide and its files 300, as a list of 300 cut most subjects short', () => {
+    assert.deepStrictEqual(defaults.tools.git.columnWidths, [500, 300]);
+  });
+
   test('draws the text of the app in Inter where it is installed, before the fonts of each system', () => {
     assert.strictEqual(
       defaults.fonts.family,
