@@ -488,7 +488,7 @@ suite('Style', () => {
     );
   });
 
-  test('marks the copies of the text selected in the prose of a Markdown preview in the color the editor, the viewer and the diff mark them in, keeping the color of their text', () => {
+  test('marks the copies of the text selected in the prose of a Markdown preview in the colors the editor, the viewer and the diff mark them in, their text in the color of a mark as theirs is', () => {
     const rule = /::highlight\(markdown-occurrence\)\s*\{([^}]*)\}/.exec(
       stylesheet(),
     )?.[1];
@@ -499,6 +499,7 @@ suite('Style', () => {
         .map((declaration) => declaration.trim().replace(/\s+/g, ' '))
         .filter(Boolean),
       [
+        'color: var(--color-search-match-foreground)',
         'background-color: color-mix( in srgb, var(--color-search-match) var(--color-search-match-implicit), transparent )',
       ],
     );

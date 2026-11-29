@@ -283,6 +283,7 @@ mark.match,
 }
 
 ::highlight(markdown-occurrence) {
+  color: var(--color-search-match-foreground);
   background-color: color-mix(
     in srgb,
     var(--color-search-match) var(--color-search-match-implicit),
