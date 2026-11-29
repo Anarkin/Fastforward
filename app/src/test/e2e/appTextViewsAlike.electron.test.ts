@@ -610,10 +610,12 @@ suite('App text views alike', () => {
     await show('viewer');
     await page.keyboard.press('w');
     await page.locator('.viewer-rows.wrapped').waitFor();
-    const narrower = [0, 2, 2];
+    const narrower = [0, 10, 10];
     const window = await windowOfPage(app, page);
     const found: Record<string, string>[] = [];
+    const widths = new Set<number>();
     for (const by of narrower) {
+      const wide = await page.evaluate(() => innerWidth);
       await app.evaluate(
         ({ BrowserWindow }, [id, less]) => {
           const shown = BrowserWindow.fromId(id);
@@ -622,14 +624,15 @@ suite('App text views alike', () => {
         },
         [window, by] as const,
       );
-      const wide = await page.evaluate(() => innerWidth);
       await waitFor(
         async () =>
           by === 0 || (await page.evaluate(() => innerWidth)) !== wide,
         'the window narrower',
-      ).catch(() => undefined);
+      );
+      widths.add(await page.evaluate(() => innerWidth));
       found.push(await everyView(dotted, false));
     }
+    assert.strictEqual(widths.size, narrower.length);
     assert.deepStrictEqual(
       found,
       narrower.map(() => alike(hangingDotted)),
