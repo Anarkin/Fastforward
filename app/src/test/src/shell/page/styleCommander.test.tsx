@@ -204,12 +204,33 @@ suite('Style', () => {
     );
   });
 
-  test('ends the rows of the commander a padding before the scrollbar beside them, and its header as far in as the scrollbar is wide besides, so each column stands under its heading, whatever its size and the font, two characters apart, the handle resizing a column in the middle of the gap before it', () => {
+  test('ends the rows of the commander a padding before the scrollbar beside them, and its header as far in as the scrollbar and the line of the column right of the scrollbar are wide besides, so each column stands under its heading on the same pixel, whatever its size and the font, two characters apart, the handle resizing a column in the middle of the gap before it, as a header that left out the line stood its Size and Date two pixels right of their columns', () => {
     looks(rendered(<div className="commander-line commander-header" />), {
       padding:
-        '0 calc(8px + var(--scrollbar-size)) 0 var(--commander-row-start)',
+        '0 calc(8px + var(--scrollbar-size) + var(--column-line, 0px)) 0 var(--commander-row-start)',
       'column-gap': 'var(--commander-gap)',
     });
+    const scroller = withClass(
+      rendered(
+        <div className="column-body">
+          <div className="virtual-rows" />
+        </div>,
+      ),
+      'virtual-rows',
+    );
+    assert.deepStrictEqual(
+      [
+        cascaded(scroller, 'margin'),
+        cascaded(
+          withClass(rendered(<div className="column-body" />), 'column-body'),
+          '--line-right',
+        ),
+      ],
+      [
+        '0 var(--line-right, 0px) var(--line-below, 0px) 0',
+        'var(--column-line, 0px)',
+      ],
+    );
     for (const className of [
       'row commander-row commander-line',
       'row commander-row selected commander-line',

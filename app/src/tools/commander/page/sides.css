@@ -31,7 +31,8 @@
   align-items: center;
   box-sizing: border-box;
   height: var(--commander-row-height);
-  padding: 0 calc(8px + var(--scrollbar-size)) 0 var(--commander-row-start);
+  padding: 0 calc(8px + var(--scrollbar-size) + var(--column-line, 0px)) 0
+    var(--commander-row-start);
   line-height: var(--commander-row-height);
   font-family: var(--monospace-font-family);
   font-size: var(--monospace-font-size);
