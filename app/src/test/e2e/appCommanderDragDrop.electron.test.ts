@@ -74,7 +74,7 @@ const choose = async (label: string, title: string) => {
 suite('App commander', () => {
   sharedCommanderApp();
 
-  test('drags the marked files out of the app as files of the system when one marked is dragged, and the one dragged alone when it is not marked, selecting it', async () => {
+  test('drags the marked files out of the app as files of the system when one marked is dragged, and the one dragged alone when it is not marked, selecting it, from the one element of the row under the pointer, as Electron starts a drag of files only from a drag of an element', async () => {
     const dragging = path.join(opened, 'dragging');
     fs.mkdirSync(dragging);
     for (const name of ['one', 'three', 'two']) {

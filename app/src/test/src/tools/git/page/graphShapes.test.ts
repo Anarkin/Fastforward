@@ -29,7 +29,7 @@ const merged = (row: Partial<GraphRow>) =>
   graphShapes(stacked([{ lane: 0, color: 3, lines: [], ...row }]), 0, 20, 1);
 
 suite('Graph shapes', () => {
-  test('draws a lane straight down as rects on whole device pixels, a line wide as two pixels rounded to whole device pixels, at 100%, 125% and 150% alike, a lane passing a dot of another lane unbroken from the top of the row to its foot', () => {
+  test('draws a lane straight down as rects on whole device pixels, a line wide as two pixels rounded to whole device pixels, at 100%, 125% and 150% alike, a lane passing a dot of another lane unbroken from the top of the row to its foot, rather than as an SVG for each row, whose lines met those of the next row within a device pixel, which took an overlap of a pixel', () => {
     for (const [scale, width] of [
       [1, 2],
       [1.25, 2],

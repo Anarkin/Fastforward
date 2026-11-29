@@ -49,7 +49,7 @@ suite('Commander clicks on a side', () => {
       );
     });
   });
-  test('selects the item pressed on the press itself, in the update that makes its side the active one, so a side clicked never shows for a frame the item it had selected before, and leaves the selection to the click on a press that marks or on the box of the item', async () => {
+  test('selects the item pressed on the press itself, found by where it falls on the list with no move of the pointer before it, as a tap has none, in the update that makes its side the active one, so a side clicked never shows for a frame the item it had selected before, and leaves the selection to the click on a press that marks or on the box of the item', async () => {
     await inPane(async ({ main, point, selected }) => {
       point(rowNamed(main, 'docs'), 'pointerdown');
       assert.strictEqual(selected(), 'docs');

@@ -45,7 +45,7 @@ suite('Capabilities', () => {
     ]);
   });
 
-  test('draws a glyph only into the atlases of the cells, so text drawn by the GPU is drawn alike everywhere, the icons of a bubble alone drawn by a canvas of the CPU, as ARCHITECTURE records', () => {
+  test('draws a glyph only into the atlases of the cells, so text drawn by the GPU is drawn alike everywhere, the icons of a bubble alone drawn by a canvas of the CPU, as the page fills a path a quarter of a row at a time where a canvas of the GPU covers it exactly', () => {
     heldBy(/\.fillText\(/, [
       'components/cells/page/glyphAtlas.ts',
       'components/cells/page/runAtlas.ts',

@@ -3,7 +3,7 @@ import { suite, test } from 'vitest';
 import { scissorOf } from '../../../../../components/cells/page/scissor';
 
 suite('Clip of the cells', () => {
-  test('clips the text to where it starts after the line numbers and below the rows stuck at the top, and nowhere when neither is asked for', () => {
+  test('clips the text to where it starts after the line numbers and below the rows stuck at the top, and nowhere when neither is asked for, as a tile of the GPU covers nothing it is drawn over, so the rows scrolled under the folders stuck atop the files of git would show through them', () => {
     assert.deepStrictEqual(scissorOf(40, 0, 300, 200), {
       x: 40,
       y: 0,

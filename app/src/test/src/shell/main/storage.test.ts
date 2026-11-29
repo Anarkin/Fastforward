@@ -262,7 +262,7 @@ suite('Storage', () => {
     assert.deepStrictEqual(written.get(tabsKey), [tab]);
   });
 
-  test('keeps a tab that views a version of a file as one, read and written, the file whose history it is with it, dropping a version not of two strings', async () => {
+  test('keeps a tab that views a version of a file as one, read and written, the file whose history it is with it beside its path, as the main process never reads the view of a tab, dropping a version not of two strings', async () => {
     const store = new FakeStore();
     const version = {
       rev: '0123456789abcdef0123456789abcdef01234567',

@@ -65,7 +65,7 @@ suite('Crowd layout', () => {
     }
   });
 
-  test('shows the new lines of only the commits asked for, the others keeping the lines shown until asked for too, and none waiting once a room gives them the lines shown again', () => {
+  test('shows the new lines of only the commits asked for, the others keeping the lines shown until asked for too, and none waiting once a room gives them the lines shown again, so the commits drawn take their new lines at once and the others once the list has rested 150 ms or scrolls, as laying out every commit at each step of the column dragged rendered the list at each step', () => {
     const layout = new CrowdLayout();
     layout.fit(room(100));
     layout.take([1, 2, 3].map((position) => crowd(position, [30, 30, 30])));
