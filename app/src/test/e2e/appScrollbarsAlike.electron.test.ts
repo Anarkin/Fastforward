@@ -569,7 +569,7 @@ suite('App scrollbars alike', () => {
     );
   });
 
-  test('rounds the end of the scrollbar of a preview of Markdown with the corner of its column once the app has a radius, the ends of the scrollbar below a block of code inside it as the block itself is rounded, and leaves those of the scrollbar below a table inside it square, as what scrolls inside a rounded scrollbar took its rounding over', async () => {
+  test('ends the scrollbar of a preview of Markdown square against the bar below it once the app has a radius, the ends of the scrollbar below a block of code inside it as the block itself is rounded, and leaves those of the scrollbar below a table inside it square, as what scrolls inside a rounded scrollbar took its rounding over', async () => {
     await roundedApp(page);
     await page.locator('.tabs .tab').nth(previews.Markdown.tab).click();
     const code = page.locator('.viewer .markdown pre').first();
@@ -603,7 +603,7 @@ suite('App scrollbars alike', () => {
         table: await rounded('.viewer .markdown table'),
       },
       {
-        preview: { scrolls: true, round: true },
+        preview: { scrolls: true, round: false },
         code: { scrolls: true, round: true },
         table: { scrolls: true, round: 0, corner: 0 },
       },

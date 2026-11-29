@@ -154,6 +154,15 @@ function recordTopRows(frameCount: number): void {
   requestAnimationFrame(() => channel.port2.postMessage(0));
 }
 
+const editorStatus = async (shown: Page) =>
+  (
+    await shown
+      .locator('.editor .column-status .chip:not([data-tip])')
+      .allTextContents()
+  )
+    .join(' ')
+    .replace(/^(· )+/, '');
+
 suite('App editor, long lines and places shown again', () => {
   let folder: string;
   let profile: string;
@@ -196,11 +205,7 @@ suite('App editor, long lines and places shown again', () => {
   };
   const statusIs = (wanted: RegExp) =>
     waitFor(
-      async () =>
-        wanted.test(
-          (await page.locator('.editor .column-status-text').textContent()) ??
-            '',
-        ),
+      async () => wanted.test(await editorStatus(page)),
       `the status ${String(wanted)}`,
     );
   const settledTopRow = () =>
@@ -674,7 +679,7 @@ suite('App editor', () => {
       'the text',
     );
     const editorTab = await activeIndex();
-    const status = editorPage.locator('.editor .column-status-text');
+    const status = { textContent: () => editorStatus(editorPage) };
     await clickRow(4);
     await waitFor(
       async () => (await cursorLine()) === 'place 5',

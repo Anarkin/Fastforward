@@ -32,7 +32,8 @@ const sideBar = async () => {
     const header = pane.querySelector('.commander-header');
     const rows = pane.querySelector('.virtual-rows');
     const row = pane.querySelector('.commander-layer');
-    if (header === null || rows === null || row === null) {
+    const bar = pane.querySelector(':scope > .column-title');
+    if (header === null || rows === null || row === null || bar === null) {
       return undefined;
     }
     const line = parseFloat(
@@ -43,7 +44,7 @@ const sideBar = async () => {
       header: header.getBoundingClientRect().bottom,
       rows: row.getBoundingClientRect().right,
       right: edge.right - line,
-      bottom: edge.bottom - line,
+      bottom: bar.getBoundingClientRect().top,
       atEnd: rows.scrollTop + rows.clientHeight >= rows.scrollHeight - 1,
     };
   });
@@ -251,7 +252,7 @@ suite('App commander', () => {
     );
   });
 
-  test('gives the scrollbar of a side a strip of its own beside the rows, as wide as the settings say, from the header of the side down to the line its column draws at the bottom and against the one on the right, a button at either end and the thumb against the one the list has reached', async () => {
+  test('gives the scrollbar of a side a strip of its own beside the rows, as wide as the settings say, from the header of the side down to the bar below it and against the line its column draws on the right, a button at either end and the thumb against the one the list has reached', async () => {
     const long = path.join(opened, 'thumbs');
     fs.mkdirSync(long);
     for (let index = 0; index < 200; index++) {

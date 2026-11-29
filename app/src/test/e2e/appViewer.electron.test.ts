@@ -58,7 +58,11 @@ const insideLines = () =>
       getComputedStyle(viewer).getPropertyValue('--column-line'),
     );
     const edge = viewer.getBoundingClientRect();
-    return { right: edge.right - line, bottom: edge.bottom - line };
+    const bar = viewer.querySelector(':scope > .column-title');
+    return {
+      right: edge.right - line,
+      bottom: bar?.getBoundingClientRect().top ?? edge.bottom - line,
+    };
   });
 
 const placesOf = () =>
@@ -77,10 +81,18 @@ const placesOf = () =>
     const layoutUnit = 1 / 64;
     return {
       inHeader: viewer.querySelector('.column-title .path-title') !== null,
-      underHeader: text.top >= header.bottom - layoutUnit,
+      aboveHeader: text.bottom <= header.top + layoutUnit,
       aboveText: text.bottom <= row.top + layoutUnit,
       fromText: Math.round(text.left - row.left) + 0,
-      start: Math.round(start.left - header.left) + 0,
+      start:
+        Math.round(
+          start.left -
+            header.left -
+            parseFloat(
+              getComputedStyle(viewer.querySelector('.column-title') ?? viewer)
+                .paddingLeft,
+            ),
+        ) + 0,
       actions: viewer.querySelector('.column-title .column-actions') !== null,
     };
   });
@@ -156,13 +168,13 @@ suite('App commander', () => {
     );
   });
 
-  test('puts the path of a file viewed on a line of its own under the buttons of its header, starting where the editor starts its path, the empty column of line numbers before its text, its buttons at the start of the header and none at its end, as its search opens on Mod+F', async () => {
+  test('puts the path of a file viewed on a line of its own atop it, above the bar of its buttons below, starting where the editor starts its path, the empty column of line numbers before its text, its buttons at the start of the bar and none at its end, as its search opens on Mod+F', async () => {
     await select('notes');
     await page.keyboard.press('F3');
     await page.locator(viewerRows).first().waitFor();
     assert.deepStrictEqual(await placesOf(), {
       inHeader: false,
-      underHeader: true,
+      aboveHeader: true,
       aboveText: true,
       fromText: 8 - 56 - 6,
       start: 0,
@@ -174,7 +186,7 @@ suite('App commander', () => {
     await page.locator('.tabs .tab.active:has(.tool-commander)').waitFor();
   });
 
-  test('keeps the scrollbar of a Markdown preview beside the line its column draws on the right, so it shows as wide as that of a file viewed as text, and runs it all the way down to the line its column draws below', async () => {
+  test('keeps the scrollbar of a Markdown preview beside the line its column draws on the right, so it shows as wide as that of a file viewed as text, and runs it all the way down to the bar below it', async () => {
     const lines = Array.from(
       { length: 200 },
       (_, index) => `Paragraph ${index}.`,

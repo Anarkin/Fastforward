@@ -118,7 +118,7 @@ suite('App commander', () => {
     await page.locator('.viewer').waitFor({ state: 'detached' });
   });
 
-  test('runs the scrollbar of the language menu down the whole menu, beside its filter too, rounding its ends as the menu rounds its corners once the app has a radius, its thumb at the end of its track at the last language and back at its start at the first', async () => {
+  test('runs the scrollbar of the language menu down the whole menu inside its edge, beside its filter too, rounding its ends as the menu rounds its corners inside its edge once the app has a radius, its thumb at the end of its track at the last language and back at its start at the first', async () => {
     fs.writeFileSync(path.join(opened, 'menu.ts'), 'const a = 1;');
     await rounded(page);
     try {
@@ -137,14 +137,15 @@ suite('App commander', () => {
         const style = getComputedStyle(element);
         const edge = element.getBoundingClientRect();
         const filtered = filter.getBoundingClientRect();
+        const border = parseFloat(style.borderTopWidth);
         return {
-          top: edge.top,
-          right: edge.right,
-          bottom: edge.bottom,
+          top: edge.top + border,
+          right: edge.right - border,
+          bottom: edge.bottom - border,
           filter: { top: filtered.top, right: filtered.right },
           corners: [
-            parseFloat(style.borderTopRightRadius),
-            parseFloat(style.borderBottomRightRadius),
+            parseFloat(style.borderTopRightRadius) - border,
+            parseFloat(style.borderBottomRightRadius) - border,
           ],
           rounds: [
             parseFloat(style.getPropertyValue('--scrollbar-round-start')),

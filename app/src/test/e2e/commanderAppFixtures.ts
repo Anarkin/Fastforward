@@ -277,8 +277,9 @@ export const pathPlaces = () =>
     );
     return {
       atTop:
-        side.querySelector('.column-title') === null &&
-        side.firstElementChild === side.querySelector('.commander-path'),
+        side.firstElementChild === side.querySelector('.commander-path') &&
+        (side.querySelector(':scope > .column-title')?.getBoundingClientRect()
+          .top ?? 0) >= row.bottom,
       aboveHeadings: text.bottom <= names.top + 1 / 64,
       fromStart:
         Math.round(text.left - row.left - parseFloat(padding.paddingLeft)) + 0,

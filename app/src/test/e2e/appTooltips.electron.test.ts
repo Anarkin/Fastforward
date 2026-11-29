@@ -89,7 +89,7 @@ suite('App tooltips', () => {
     removeFolder(folder);
   });
 
-  test('shows the tooltip of a button the pointer rests on as a card of the app, its words alone, without the keys that do the same, which the list of shortcuts names, centered below the button, inside the window and on whole device pixels, the browser showing none of its own', async () => {
+  test('shows the tooltip of a button the pointer rests on as a card of the app, its words alone, without the keys that do the same, which the list of shortcuts names, centered above the button of the bar at the bottom of the window, inside it and on whole device pixels, the browser showing none of its own', async () => {
     const wrap = `.viewer button[data-tip="${strings.common.wrap}"]`;
     await page.locator('.tabs [role="tab"]').nth(1).click();
     await away();
@@ -115,8 +115,8 @@ suite('App tooltips', () => {
         centered:
           Math.abs(tip.left + tip.width / 2 - (under.left + under.width / 2)) <=
           1,
-        below: tip.top >= under.bottom,
-        near: tip.top - under.bottom <= 8,
+        above: tip.bottom <= under.top,
+        near: under.top - tip.bottom <= 8,
         inside:
           tip.left >= 0 &&
           tip.right <= window.innerWidth &&
@@ -133,7 +133,7 @@ suite('App tooltips', () => {
     await page.locator('.tabs [role="tab"]').first().click();
     assert.deepStrictEqual(placed, {
       centered: true,
-      below: true,
+      above: true,
       near: true,
       inside: true,
       sharp: true,

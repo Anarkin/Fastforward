@@ -373,7 +373,7 @@ suite('App at a scale of 125%', () => {
     assert.strictEqual(last, before);
   });
 
-  test('stands the buttons of the title of each column at its top, outside the frame of the column, with the space of a bar under them and no line, to a device pixel', async () => {
+  test('stands the buttons of the bar of each column as far from its top and its bottom as its padding, to a device pixel, with no line under it', async () => {
     const gaps = await page
       .locator('.columns > .column')
       .evaluateAll((columns) =>
@@ -385,14 +385,17 @@ suite('App at a scale of 125%', () => {
           }
           const ratio = devicePixelRatio;
           const device = (value: number) => Math.round(value * ratio);
-          const space = parseFloat(getComputedStyle(title).paddingBottom);
+          const style = getComputedStyle(title);
+          const space = parseFloat(style.paddingBottom);
+          const top = parseFloat(style.paddingTop);
           const box = button.getBoundingClientRect();
           const edges = title.getBoundingClientRect();
           return {
             above: device(box.top) - device(edges.top),
             below: device(edges.bottom) - device(box.bottom),
             space: device(space),
-            line: parseFloat(getComputedStyle(title).borderBottomWidth),
+            top: device(top),
+            line: parseFloat(style.borderBottomWidth),
           };
         }),
       );
@@ -403,7 +406,7 @@ suite('App at a scale of 125%', () => {
     for (const gap of gaps) {
       assert.ok(
         gap === undefined ||
-          (gap.above === 0 && gap.below === gap.space && gap.line === 0),
+          (gap.above === gap.top && gap.below === gap.space && gap.line === 0),
         JSON.stringify(gaps),
       );
     }
@@ -434,7 +437,7 @@ suite('App at a scale of 125%', () => {
     );
   });
 
-  test('edges a menu with its line on one whole device pixel, with no faint pixel inside it', async () => {
+  test('edges a menu with its line on whole device pixels in the color of the edge of every popup, with no faint pixel inside it', async () => {
     await page.locator('.tabs .tab-add').click();
     const menu = page.locator('.menu').first();
     await menu.waitFor();
@@ -443,11 +446,17 @@ suite('App at a scale of 125%', () => {
     assert.ok(box, 'the menu has no box');
     const line = await page.evaluate(() => {
       const probe = document.createElement('div');
-      probe.style.color = 'var(--color-border)';
-      document.body.append(probe);
+      probe.style.color = 'var(--popup-edge-color)';
+      (document.querySelector('.menu') ?? document.body).append(probe);
       const { color } = getComputedStyle(probe);
       probe.remove();
-      return `${color.match(/\d+/g)?.slice(0, 3).join(',') ?? ''},255`;
+      const canvas = new OffscreenCanvas(1, 1).getContext('2d');
+      if (canvas === null) {
+        return '';
+      }
+      canvas.fillStyle = color;
+      canvas.fillRect(0, 0, 1, 1);
+      return [...canvas.getImageData(0, 0, 1, 1).data].join(',');
     });
     const start = Math.round(box.x * scale);
     const row = await pixelsOf(

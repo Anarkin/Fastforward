@@ -155,7 +155,7 @@ suite('App', () => {
     await wheelsDiffOverItsBar(sharedPage);
   });
 
-  test('keeps the scrollbar of a diff, with the marks on its track between its buttons, against the line its column draws on the right, and the scrollbar under its lines against the line at the bottom, or the status line under it, the two ending at the square between them', async () => {
+  test('keeps the scrollbar of a diff, with the marks on its track between its buttons, against the line its column draws on the right, and the scrollbar under its lines against the bar under it, the two ending at the square between them', async () => {
     await commitRow(sharedPage, 'first').click();
     await fileRow(sharedPage, 'long.txt', { kind: 'file' }).click();
     await firstLineShown();
@@ -174,7 +174,7 @@ suite('App', () => {
         );
         const edge = column.getBoundingClientRect();
         const frame = getComputedStyle(column, '::after');
-        const status = column.querySelector('.column-status');
+        const status = column.querySelector(':scope > .column-title');
         const { left, top, right, bottom } = layer.getBoundingClientRect();
         return {
           right: edge.right - parseFloat(frame.right) - line,

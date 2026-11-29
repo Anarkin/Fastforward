@@ -104,7 +104,12 @@ const looksNow = (page: Page): Promise<TabLooks> =>
       ) {
         const parent = node.parentElement;
         const text = node.textContent?.trim() ?? '';
-        if (parent !== null && text !== '' && shown(parent)) {
+        if (
+          parent !== null &&
+          text !== '' &&
+          shown(parent) &&
+          parent.closest('.chip[data-tip]') === null
+        ) {
           range.selectNodeContents(node);
           if ([...range.getClientRects()].some((box) => seen(box, parent))) {
             texts.push(text);

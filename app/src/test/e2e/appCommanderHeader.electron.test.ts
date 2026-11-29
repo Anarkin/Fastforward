@@ -27,7 +27,7 @@ const lines = () =>
 suite('App commander', () => {
   sharedCommanderApp();
 
-  test('puts the path of a side on a line of its own at its top, with no bar of buttons above it, starting at the start of that row as the path of every tool does, and a long one running to its end', async () => {
+  test('puts the path of a side on a line of its own at its top, its bar at the bottom of the side, starting at the start of that row as the path of every tool does, and a long one running to its end', async () => {
     const long = `a folder named at such length that its path is cut ${'x'.repeat(160)}`;
     fs.mkdirSync(path.join(opened, long));
     try {
