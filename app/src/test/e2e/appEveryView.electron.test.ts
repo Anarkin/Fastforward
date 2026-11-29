@@ -9,6 +9,7 @@ import { tempRepository } from '../helpers/repositories';
 import { closeOrKill, launchApp } from './appLaunch';
 import { cellsOf } from './cellsSeen';
 import { inkSeen, type Box } from './inkAlike';
+import { screenshotPixels } from './screenshotPixels';
 import { diffTexts } from './diffSeen';
 import { untilSettled } from './waits';
 import { strings } from '../../lib/shared/strings';
@@ -258,15 +259,8 @@ suite('App, every view alike', () => {
     await page.mouse.move(2, 2);
     const row = (await drawn.rows())[view.escape.row];
     assert.ok(row);
-    const png = await page.screenshot();
-    const taken = await app.evaluate(({ nativeImage }, shot) => {
-      const image = nativeImage.createFromBuffer(Buffer.from(shot, 'base64'));
-      return {
-        width: image.getSize().width,
-        pixels: image.toBitmap().toString('base64'),
-      };
-    }, png.toString('base64'));
-    const pixels = Buffer.from(taken.pixels, 'base64');
+    const taken = screenshotPixels(await page.screenshot());
+    const pixels = taken.bgra;
     const ratio = taken.width / (await page.evaluate(() => innerWidth));
     const pixelAt = (x: number, y: number) => {
       const at =
@@ -512,7 +506,7 @@ suite('App, every view alike', () => {
       };
       const inkNow = () =>
         area().then(
-          async (box) => (await inkSeen(app, page, box)).inked,
+          async (box) => (await inkSeen(page, box)).inked,
           () => 0,
         );
       const before = await inkNow();

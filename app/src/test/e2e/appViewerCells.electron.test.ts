@@ -109,7 +109,7 @@ suite('App viewer drawn as cells', () => {
   };
 
   const shot = (from: From): Promise<Seen> =>
-    inkSeen(app, page, {
+    inkSeen(page, {
       left: from.left,
       top: from.top,
       width: comparedWidth,

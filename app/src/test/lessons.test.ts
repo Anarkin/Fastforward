@@ -189,6 +189,13 @@ suite('Lessons from past mistakes', () => {
     ]);
   });
 
+  test('reads the pixels of a screenshot in the test by screenshotPixels, never by nativeImage in the main process of the app, which app.evaluate hands the screenshot to through the inspector of the Node that Electron 45 bundles, and that inspector takes a frame it is sent for whole while its last ten bytes are still to come and reads past its end, which ended the app with SIGILL or SIGSEGV in one of forty runs of the viewer drawn as cells, a screenshot of a megabyte going to it at each look', () => {
+    assert.deepStrictEqual(
+      filesWith('test', /\bnativeImage\.createFromBuffer\b/),
+      [],
+    );
+  });
+
   test('sets each condition a test depends on everywhere the app reads it, as a page follows its driver and not only its settings', () => {
     assert.deepStrictEqual(
       filesIn('test/e2e').flatMap((file) => {

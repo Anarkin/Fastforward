@@ -1,5 +1,6 @@
-import type { ElectronApplication, Page } from 'playwright-core';
+import type { Page } from 'playwright-core';
 import { waitFor } from '../helpers/fixtures';
+import { screenshotPixels } from './screenshotPixels';
 
 export type Axis = 'vertical' | 'horizontal';
 
@@ -138,28 +139,17 @@ export async function barParts(
 }
 
 export async function paintedAt(
-  app: ElectronApplication,
   page: Page,
   points: readonly { readonly x: number; readonly y: number }[],
 ): Promise<string[]> {
-  const shot = await page.screenshot();
-  const wide = await page.evaluate(() => window.innerWidth);
-  return app.evaluate(
-    ({ nativeImage }, { png, at, across }) => {
-      const image = nativeImage.createFromBuffer(Buffer.from(png, 'base64'));
-      const { width } = image.getSize();
-      const scale = width / across;
-      const bitmap = image.toBitmap();
-      return at.map(({ x, y }) => {
-        const from =
-          (Math.round(y * scale) * width + Math.round(x * scale)) * 4;
-        return [bitmap[from + 2], bitmap[from + 1], bitmap[from]]
-          .map((part) => (part ?? 0).toString(16).padStart(2, '0'))
-          .join('');
-      });
-    },
-    { png: shot.toString('base64'), at: [...points], across: wide },
-  );
+  const { width, bgra } = screenshotPixels(await page.screenshot());
+  const scale = width / (await page.evaluate(() => window.innerWidth));
+  return points.map(({ x, y }) => {
+    const from = (Math.round(y * scale) * width + Math.round(x * scale)) * 4;
+    return [bgra[from + 2], bgra[from + 1], bgra[from]]
+      .map((part) => (part ?? 0).toString(16).padStart(2, '0'))
+      .join('');
+  });
 }
 
 export function barsShown(

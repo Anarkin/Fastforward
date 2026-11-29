@@ -91,9 +91,9 @@ suite('App canvas text', () => {
   };
 
   const settled = async (box: () => Promise<Box>, what: string) => {
-    let last: Seen = await inkSeen(app, page, await box());
+    let last: Seen = await inkSeen(page, await box());
     await untilSettled(async () => {
-      last = await inkSeen(app, page, await box());
+      last = await inkSeen(page, await box());
       return last.hash;
     }, what);
     return last;

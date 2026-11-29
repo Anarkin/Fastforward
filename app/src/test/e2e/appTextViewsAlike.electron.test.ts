@@ -11,6 +11,7 @@ import { closeOrKill, launchApp } from './appLaunch';
 import { cellsOf, seenGlyphs, seenRows, viewerTexts } from './cellsSeen';
 import { windowOfPage } from './cursorWindow';
 import { barOf, barParts } from './scrollbarsShown';
+import { screenshotPixels } from './screenshotPixels';
 import { untilSettled } from './waits';
 
 const scale = 1.25;
@@ -409,20 +410,11 @@ suite('App text views alike', () => {
   };
 
   const shot = async (): Promise<Shot> => {
-    const png = await page.screenshot();
-    const taken = await app.evaluate(({ nativeImage }, encoded) => {
-      const image = nativeImage.createFromBuffer(
-        Buffer.from(encoded, 'base64'),
-      );
-      return {
-        width: image.getSize().width,
-        pixels: image.toBitmap().toString('base64'),
-      };
-    }, png.toString('base64'));
+    const taken = screenshotPixels(await page.screenshot());
     return {
       width: taken.width,
       ratio: taken.width / (await page.evaluate(() => innerWidth)),
-      pixels: Buffer.from(taken.pixels, 'base64'),
+      pixels: taken.bgra,
     };
   };
 

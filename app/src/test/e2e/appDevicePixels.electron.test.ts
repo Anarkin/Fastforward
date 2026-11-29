@@ -2,7 +2,7 @@ import { untilDiffLine } from './diffSeen';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { ElectronApplication, Page } from 'playwright-core';
+import type { Page } from 'playwright-core';
 import { suite, test } from 'vitest';
 import { closeOrKill, launchApp } from './appLaunch';
 import { barOf, barParts, paintedAt } from './scrollbarsShown';
@@ -84,10 +84,7 @@ function thinLinesOffPixels(): string[] {
   ];
 }
 
-async function coverMisses(
-  app: ElectronApplication,
-  page: Page,
-): Promise<string[]> {
+async function coverMisses(page: Page): Promise<string[]> {
   await page.keyboard.press('Escape');
   await page.locator('.shortcuts-popup').waitFor({ state: 'detached' });
   await page.locator('.tabs [role="tab"]').first().click();
@@ -107,7 +104,7 @@ async function coverMisses(
     const y = thumb === undefined ? box.top + 4 : thumb.top + thumb.height + 6;
     const from = Math.floor(box.left * ratio) - 3;
     const columns = Array.from({ length: 7 }, (_, index) => from + index);
-    const [inside, ...drawn] = await paintedAt(app, page, [
+    const [inside, ...drawn] = await paintedAt(page, [
       { x: box.left + box.width * 0.15, y },
       ...columns.map((x) => ({ x: x / ratio, y })),
     ]);
@@ -271,7 +268,7 @@ suite('Thin lines on whole device pixels', () => {
       try {
         const page = await app.firstWindow();
         const seen = await viewsOf(page);
-        seen['cover of a scrollbar'] = await coverMisses(app, page);
+        seen['cover of a scrollbar'] = await coverMisses(page);
         assert.deepStrictEqual(
           seen,
           Object.fromEntries(Object.keys(seen).map((name) => [name, []])),

@@ -72,7 +72,7 @@ suite('App scrollbars alike', () => {
     assert.ok(parts.thumb, `${selector} shows no thumb`);
     const below = parts.thumb.top + parts.thumb.height + 8;
     await page.mouse.move(2, 2);
-    const [plain] = await paintedAt(app, page, [
+    const [plain] = await paintedAt(page, [
       { x: box.left + box.width / 2, y: below },
     ]);
     return plain;
@@ -177,7 +177,7 @@ suite('App scrollbars alike', () => {
         { x: box.left - 6, y: track.y },
       ];
       const [arrowUp, arrowDown, thumb, plain, beside] = await untilSettled(
-        () => paintedAt(app, page, points),
+        () => paintedAt(page, points),
         `the scrollbar of the ${name} at rest once the pointer left it`,
       );
       const atStart = await page
@@ -282,7 +282,7 @@ suite('App scrollbars alike', () => {
       const parts = await barParts(page, across, 'horizontal');
       assert.ok(parts.thumb, `the ${name} shows no thumb below`);
       await page.mouse.move(2, 2);
-      const [corner, plain, thumb] = await paintedAt(app, page, [
+      const [corner, plain, thumb] = await paintedAt(page, [
         { x: middle(down).x, y: middle(across).y },
         { x: parts.thumb.left + parts.thumb.width + 8, y: middle(across).y },
         middle(parts.thumb),
@@ -405,7 +405,7 @@ suite('App scrollbars alike', () => {
     };
     const arrows = async () => {
       await page.mouse.move(2, 2);
-      const [first, last] = await paintedAt(app, page, [
+      const [first, last] = await paintedAt(page, [
         middle(parts.start),
         middle(parts.end),
       ]);
@@ -526,7 +526,7 @@ suite('App scrollbars alike', () => {
           { x: box.left + box.width / 2, y },
         ];
       });
-      const colors = await paintedAt(app, page, points);
+      const colors = await paintedAt(page, points);
       return ends.every(
         (_, end) => !near(colors[end * 2], colors[end * 2 + 1]),
       );

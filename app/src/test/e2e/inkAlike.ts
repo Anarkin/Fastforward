@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { ElectronApplication, Page } from 'playwright-core';
+import type { Page } from 'playwright-core';
+import { screenshotPixels } from './screenshotPixels';
 
 const edgeLevels = 16;
 
@@ -72,31 +73,16 @@ export function unlikeShare(one: Seen, other: Seen): number {
   return unlike / Math.max(1, one.inked);
 }
 
-export async function inkSeen(
-  app: ElectronApplication,
-  page: Page,
-  box: Box,
-): Promise<Seen> {
-  const png = await page.screenshot();
-  const taken = await app.evaluate(({ nativeImage }, encoded) => {
-    const image = nativeImage.createFromBuffer(Buffer.from(encoded, 'base64'));
-    return {
-      width: image.getSize().width,
-      pixels: image.toBitmap().toString('base64'),
-    };
-  }, png.toString('base64'));
+export async function inkSeen(page: Page, box: Box): Promise<Seen> {
+  const taken = screenshotPixels(await page.screenshot());
   const ratio = taken.width / (await page.evaluate(() => innerWidth));
   const width = Math.round(box.width * ratio);
-  const brightness = blurredBrightness(
-    Buffer.from(taken.pixels, 'base64'),
-    taken.width,
-    {
-      left: Math.floor(box.left * ratio + halfUp),
-      top: Math.floor(box.top * ratio + halfUp),
-      width,
-      height: Math.round(box.height * ratio),
-    },
-  );
+  const brightness = blurredBrightness(taken.bgra, taken.width, {
+    left: Math.floor(box.left * ratio + halfUp),
+    top: Math.floor(box.top * ratio + halfUp),
+    width,
+    height: Math.round(box.height * ratio),
+  });
   const start = box.left * ratio;
   return {
     brightness,

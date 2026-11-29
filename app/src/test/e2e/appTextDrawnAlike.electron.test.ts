@@ -110,9 +110,9 @@ suite('App text drawn alike', () => {
       assert.ok(found);
       return found;
     };
-    let last = await inkSeen(app, page, await boxed());
+    let last = await inkSeen(page, await boxed());
     await untilSettled(async () => {
-      last = await inkSeen(app, page, await boxed());
+      last = await inkSeen(page, await boxed());
       return last.hash;
     }, what);
     return last;
