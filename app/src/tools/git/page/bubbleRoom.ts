@@ -1,4 +1,5 @@
 import { metricsIn } from '../../../lib/page/textWidths';
+import { layoutUnits } from '../../../lib/page/pixelBoxes';
 import { shapeKey, type BubbleLook } from './bubbleLooks';
 
 function pixels(value: string | undefined): number {
@@ -23,7 +24,11 @@ function textMeasure(probe: Element): (text: string) => number {
     let width = widths.get(text);
     if (width === undefined) {
       width =
-        (metricsIn(font, text)?.width ?? 0) + spacing * Array.from(text).length;
+        Math.ceil(
+          ((metricsIn(font, text)?.width ?? 0) +
+            spacing * Array.from(text).length) *
+            layoutUnits,
+        ) / layoutUnits;
       widths.set(text, width);
     }
     return width;
