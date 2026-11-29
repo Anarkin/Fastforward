@@ -91,6 +91,7 @@ async function started(): Promise<void> {
   const browser = await connected(chromium, Date.now() + 60_000);
   const app = {
     firstWindow: async () => {
+      const opened = Date.now() + 60_000;
       for (;;) {
         const [page] = browser
           .contexts()
@@ -98,6 +99,9 @@ async function started(): Promise<void> {
           .filter((each) => each.url().startsWith('fastforward://'));
         if (page !== undefined) {
           return page;
+        }
+        if (Date.now() > opened) {
+          throw new Error('The packaged app opened no window of its own page');
         }
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
@@ -160,7 +164,12 @@ async function started(): Promise<void> {
     );
   } finally {
     await app.close();
-    fs.rmSync(folder, { recursive: true, force: true });
+    fs.rmSync(folder, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 200,
+    });
   }
 }
 
