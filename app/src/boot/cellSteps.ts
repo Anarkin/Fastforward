@@ -42,8 +42,8 @@ export function electronClient(window: BrowserWindow): Size {
 
 const toward = fitToward();
 
-export function towardOf(window: BrowserWindow, cell: Size): Toward {
-  return toward(window, cell);
+export function towardOf(window: BrowserWindow, grid: CellGrid): Toward {
+  return toward(window, grid);
 }
 
 export function fitByElectron(window: BrowserWindow, grid: CellGrid): void {
@@ -62,7 +62,7 @@ export function fitByElectron(window: BrowserWindow, grid: CellGrid): void {
       height: Math.round((bounds.height - content.height) * scale),
     }),
     Number.isInteger(scale) ? scale : 1,
-    towardOf(window, grid.cell),
+    towardOf(window, grid),
   );
   if (fitted.width !== pixels.width || fitted.height !== pixels.height) {
     windowPixels().sizeClientTo(window, fitted);

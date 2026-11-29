@@ -31,21 +31,24 @@ suite('Cells changed', () => {
     assert.deepStrictEqual(due, [true, false, false, true, true, true, false]);
   });
 
-  test('fits a window to the nearest whole cells only once its cells changed since it was fitted, and down otherwise, so it never grows past the size it was opened or moved at, nor shrinks by a cell at each change of its cells', () => {
+  test('fits a window to the nearest whole cells only once its cells or the room around its screen changed since it was fitted, and down otherwise, so it never grows past the size it was opened or moved at, nor shrinks by a cell at each change of its cells, as the room settling over the reports after a change of scale took a row off at each, a window shrinking to half its height over twelve changes', () => {
     const toward = fitToward();
     const one = {};
     const small = { width: 9, height: 18 };
     const large = { width: 10, height: 20 };
+    const room = { width: 40, height: 80 };
+    const settled = { width: 40, height: 86 };
     assert.deepStrictEqual(
       [
-        toward(one, small),
-        toward(one, small),
-        toward(one, large),
-        toward(one, large),
-        toward(one, small),
-        toward({}, large),
+        toward(one, { cell: small, around: room }),
+        toward(one, { cell: small, around: room }),
+        toward(one, { cell: large, around: room }),
+        toward(one, { cell: large, around: settled }),
+        toward(one, { cell: large, around: settled }),
+        toward(one, { cell: small, around: settled }),
+        toward({}, { cell: large, around: room }),
       ],
-      ['down', 'down', 'near', 'down', 'near', 'down'],
+      ['down', 'down', 'near', 'near', 'down', 'near', 'down'],
     );
   });
 });

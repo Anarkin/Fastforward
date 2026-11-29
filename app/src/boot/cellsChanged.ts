@@ -20,10 +20,13 @@ export function fitsWhenMoved(): Fits {
   };
 }
 
-export function fitToward(): (window: object, cell: Size) => Toward {
+export function fitToward(): (
+  window: object,
+  grid: { readonly cell: Size; readonly around: Size },
+) => Toward {
   const fitted = new WeakMap<object, string>();
-  return (window, cell) => {
-    const key = `${cell.width}x${cell.height}`;
+  return (window, { cell, around }) => {
+    const key = `${cell.width}x${cell.height} ${around.width}x${around.height}`;
     const before = fitted.get(window);
     fitted.set(window, key);
     return before !== undefined && before !== key ? 'near' : 'down';

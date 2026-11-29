@@ -150,7 +150,7 @@ export function windowsCellSteps(): CellSteps {
       grid,
       leastClient(window, scaleOf(window), frameOf(sizes)),
       1,
-      towardOf(window, grid.cell),
+      towardOf(window, grid),
     );
     if (
       fitted.width !== sizes.client.width ||
