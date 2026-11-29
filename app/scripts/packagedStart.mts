@@ -3,22 +3,55 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import type { Browser, BrowserType } from 'playwright-core';
+import type { Browser } from 'playwright-core';
 
 const debuggingPort = 9339;
 
-async function connected(
-  chromium: BrowserType,
+interface Exit {
+  readonly code: number | null;
+  readonly signal: string | null;
+}
+
+function exitOf({ code, signal }: Exit): string {
+  return signal === null ? `exited with ${code}` : `was killed by ${signal}`;
+}
+
+export function quitProblem(exit: Exit | 'hung'): string | undefined {
+  if (exit === 'hung') {
+    return 'The packaged app did not quit once its windows closed';
+  }
+  return exit.code === 0 && exit.signal === null
+    ? undefined
+    : `The packaged app ${exitOf(exit)} as it quit`;
+}
+
+export async function connectedOrGone<T>(
+  connect: () => Promise<T>,
+  exited: Promise<Exit>,
   deadline: number,
-): Promise<Browser> {
+): Promise<T> {
+  let gone: Exit | undefined;
+  void exited.then((exit) => {
+    gone = exit;
+  });
   for (;;) {
     try {
-      return await chromium.connectOverCDP(`http://127.0.0.1:${debuggingPort}`);
+      return await connect();
     } catch (error) {
+      await Promise.resolve();
+      if (gone !== undefined) {
+        throw new Error(
+          `The packaged app ${exitOf(gone)} before its debugging port answered`,
+          { cause: error },
+        );
+      }
       if (Date.now() > deadline) {
         throw error;
       }
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await Promise.race([
+        exited,
+        new Promise((resolve) => setTimeout(resolve, 500)),
+      ]);
     }
   }
 }
@@ -85,15 +118,15 @@ async function started(): Promise<void> {
     ],
     { stdio: 'inherit' },
   );
-  const exited = new Promise<number | null>((resolve) =>
-    child.once('exit', (code) => resolve(code)),
+  const exited = new Promise<Exit>((resolve) =>
+    child.once('exit', (code, signal) => resolve({ code, signal })),
   );
-  const browser = await connected(chromium, Date.now() + 60_000);
+  let browser: Browser | undefined;
   const app = {
-    firstWindow: async () => {
+    firstWindow: async (connection: Browser) => {
       const opened = Date.now() + 60_000;
       for (;;) {
-        const [page] = browser
+        const [page] = connection
           .contexts()
           .flatMap((context) => context.pages())
           .filter((each) => each.url().startsWith('fastforward://'));
@@ -106,28 +139,36 @@ async function started(): Promise<void> {
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
     },
-    close: async () => {
-      for (const page of browser
-        .contexts()
-        .flatMap((context) => context.pages())) {
+    close: async (connection: Browser | undefined) => {
+      for (const page of (connection?.contexts() ?? []).flatMap((context) =>
+        context.pages(),
+      )) {
         await page.close().catch(() => undefined);
       }
-      const code = await Promise.race([
+      const exit = await Promise.race([
         exited,
         new Promise<'hung'>((resolve) =>
           setTimeout(() => resolve('hung'), 20_000),
         ),
       ]);
-      if (code === 'hung') {
+      if (exit === 'hung') {
         child.kill();
-        throw new Error(
-          'The packaged app did not quit once its windows closed',
-        );
+        await Promise.race([
+          exited,
+          new Promise((resolve) => setTimeout(resolve, 10_000)),
+        ]);
       }
+      return quitProblem(exit);
     },
   };
+  let problem: string | undefined;
   try {
-    const page = await app.firstWindow();
+    browser = await connectedOrGone(
+      () => chromium.connectOverCDP(`http://127.0.0.1:${debuggingPort}`),
+      exited,
+      Date.now() + 60_000,
+    );
+    const page = await app.firstWindow(browser);
     const deadline = Date.now() + 60_000;
     for (;;) {
       const names = await page.evaluate(() =>
@@ -163,13 +204,16 @@ async function started(): Promise<void> {
       `The packaged app at ${executablePath} started and listed a folder`,
     );
   } finally {
-    await app.close();
+    problem = await app.close(browser);
     fs.rmSync(folder, {
       recursive: true,
       force: true,
       maxRetries: 10,
       retryDelay: 200,
     });
+  }
+  if (problem !== undefined) {
+    throw new Error(problem);
   }
 }
 

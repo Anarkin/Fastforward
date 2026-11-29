@@ -9,6 +9,18 @@ interface PackagedStart {
     release: string,
   ) => string;
   readonly switchesOf: (platform: NodeJS.Platform) => string[];
+  readonly quitProblem: (
+    exit:
+      { readonly code: number | null; readonly signal: string | null } | 'hung',
+  ) => string | undefined;
+  readonly connectedOrGone: <T>(
+    connect: () => Promise<T>,
+    exited: Promise<{
+      readonly code: number | null;
+      readonly signal: string | null;
+    }>,
+    deadline: number,
+  ) => Promise<T>;
 }
 
 async function loadPackagedStart(): Promise<PackagedStart> {
@@ -54,6 +66,56 @@ suite('Starting the packaged app', () => {
       (['win32', 'darwin', 'linux'] as const).every((platform) =>
         script.switchesOf(platform).includes('--enable-unsafe-webgpu'),
       ),
+    );
+  });
+
+  test('takes the app for quit well only once it exits with 0, not killed by a signal or ending with an error', () => {
+    assert.strictEqual(
+      script.quitProblem({ code: 0, signal: null }),
+      undefined,
+    );
+    assert.match(
+      script.quitProblem({ code: 3, signal: null }) ?? '',
+      /exited with 3/,
+    );
+    assert.match(
+      script.quitProblem({ code: null, signal: 'SIGSEGV' }) ?? '',
+      /SIGSEGV/,
+    );
+    assert.match(script.quitProblem('hung') ?? '', /did not quit/);
+  });
+
+  test('fails at once when the app exits before its debugging port answers, rather than trying it until the deadline', async () => {
+    const exit = { code: 1, signal: null };
+    await assert.rejects(
+      script.connectedOrGone(
+        () => Promise.reject(new Error('refused')),
+        Promise.resolve(exit),
+        Number.MAX_SAFE_INTEGER,
+      ),
+      /exited with 1 before/,
+    );
+  });
+
+  test('gives up on a debugging port that never answers once the deadline has passed', async () => {
+    await assert.rejects(
+      script.connectedOrGone(
+        () => Promise.reject(new Error('refused')),
+        new Promise(() => undefined),
+        0,
+      ),
+      /refused/,
+    );
+  });
+
+  test('connects once the debugging port answers', async () => {
+    assert.strictEqual(
+      await script.connectedOrGone(
+        () => Promise.resolve('browser'),
+        new Promise(() => undefined),
+        Number.MAX_SAFE_INTEGER,
+      ),
+      'browser',
     );
   });
 });
