@@ -82,6 +82,7 @@ body.peeking .scrollbar-cover {
 
 .message-peek .commit-line.secondary {
   width: var(--peek-row-width);
+  line-height: var(--row-line-height);
 }
 
 .message-corner {

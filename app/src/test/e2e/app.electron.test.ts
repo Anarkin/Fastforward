@@ -298,7 +298,7 @@ suite('App', () => {
     }
   });
 
-  test('peeks at the message of the selected commit on Alt with its author and date where its row draws them, rather than at the end of its subject, so nothing moves as the message opens over the row', async () => {
+  test('peeks at the message of the selected commit on Alt with its author and date where its row draws them, rather than at the end of its subject or lower in their line, so nothing moves as the message opens over the row', async () => {
     await commitRow(page, 'second').click();
     const row = await page.evaluate(() => {
       const host = [...document.querySelectorAll('*')].find(
@@ -315,7 +315,12 @@ suite('App', () => {
         .find((each) => each.text === commit?.date);
       return commit === undefined || date === undefined
         ? undefined
-        : { left: commit.left + date.x, text: date.text };
+        : {
+            left: commit.left + date.x,
+            top:
+              (host.parentElement?.getBoundingClientRect().top ?? 0) + date.y,
+            text: date.text,
+          };
     });
     assert.ok(row, 'the row draws no date');
     await page.keyboard.down('Alt');
@@ -324,12 +329,17 @@ suite('App', () => {
       await date.waitFor();
       const peeked = await date.evaluate((element) => ({
         left: element.getBoundingClientRect().left,
+        top: element.getBoundingClientRect().top,
         text: element.textContent,
       }));
       assert.strictEqual(peeked.text, row.text);
       assert.ok(
         Math.abs(peeked.left - row.left) < 1,
         `the date of the peek at ${peeked.left}, of the row at ${row.left}`,
+      );
+      assert.ok(
+        Math.abs(peeked.top - row.top) < 0.01,
+        `the line of the date of the peek at ${peeked.top}, of the row at ${row.top}`,
       );
     } finally {
       await page.keyboard.up('Alt');
