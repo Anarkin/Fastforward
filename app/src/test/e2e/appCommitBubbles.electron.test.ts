@@ -210,7 +210,7 @@ suite('Commit bubbles', () => {
         await page.mouse.up();
         assert.deepStrictEqual(problems, []);
         assert.ok(
-          widths.size === 1 || lineCounts.size > 1,
+          widths.size > 1 && lineCounts.size > 1,
           JSON.stringify({ lines: [...lineCounts], widths: [...widths] }),
         );
         const heights = new Set<number>();

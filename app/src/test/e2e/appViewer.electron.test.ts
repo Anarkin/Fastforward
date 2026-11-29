@@ -528,7 +528,11 @@ suite('App commander', () => {
     const seen = await page.evaluate(keptRowSeen);
 
     assert.deepStrictEqual([atFirst, rested], [64, 64]);
-    assert.ok(new Set(seen).size >= 2, JSON.stringify(seen));
+    const [from, to] = [seen.at(0) ?? 0, seen.at(-1) ?? 0];
+    assert.ok(
+      seen.some((top) => top > Math.min(from, to) && top < Math.max(from, to)),
+      JSON.stringify(seen),
+    );
     await page.keyboard.press('Escape');
     await page.locator('.viewer').waitFor({ state: 'detached' });
   });
