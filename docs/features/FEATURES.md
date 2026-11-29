@@ -137,13 +137,3 @@
 | Print | Print the text | Common | ❌ No |  |
 
 <!-- prettier-ignore-end -->
-
-## Tools
-
-- @FEATURES-CANVAS.md
-- @FEATURES-COMMANDER.md
-- @FEATURES-DIFF.md
-- @FEATURES-EDITOR.md
-- @FEATURES-GIT.md
-- @FEATURES-TERMINAL.md
-- @FEATURES-VIEWER.md

@@ -4,9 +4,7 @@
 
 - @CONTRIBUTING.md
 - @README.md
-- @docs/ARCHITECTURE.md
-- @docs/WORKFLOW.md
-- @docs/features/FEATURES.md
+- @docs/INDEX.md
 
 ## Protected files
 
