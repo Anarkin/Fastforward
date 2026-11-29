@@ -38,6 +38,7 @@ suite('App quitting with unsaved files', () => {
       }),
     );
     const app = await launchApp(profile);
+    const child = app.process();
     try {
       const page = await app.firstWindow();
       await typeIn(page, 'first.txt', 'one ');
@@ -66,9 +67,7 @@ suite('App quitting with unsaved files', () => {
         ['first.txt\n', 'second.txt\n'],
       );
 
-      const exited = new Promise((resolve) =>
-        app.process().once('exit', resolve),
-      );
+      const exited = new Promise((resolve) => child.once('exit', resolve));
       void app.evaluate(({ app: running }) => running.quit());
       await asked.waitFor();
       await asked
@@ -80,7 +79,7 @@ suite('App quitting with unsaved files', () => {
         ['one first.txt\n', 'two second.txt\n'],
       );
     } finally {
-      if (app.process().exitCode === null) {
+      if (child.exitCode === null && child.signalCode === null) {
         await closeOrKill(app);
       }
       removeFolder(folder);
