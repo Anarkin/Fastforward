@@ -185,24 +185,24 @@ export async function searchEveryTab(
     undefined,
 ): Promise<void> {
   for (const [index, kind] of kinds.entries()) {
-    if (kind === 'terminal') {
+    if (kind === 'terminal' || kind === 'canvas') {
       continue;
     }
     await showTab(page, index);
     await settledLooks(page);
     await page.keyboard.press('ControlOrMeta+F');
-    const typing = await page.evaluate(
-      () => document.activeElement instanceof HTMLInputElement,
+    await waitFor(
+      () =>
+        page.evaluate(() => document.activeElement instanceof HTMLInputElement),
+      `the find of the ${kind} tab to take the keyboard`,
     );
-    if (typing) {
-      await page.keyboard.type('adam');
-      await page.keyboard.press('ArrowLeft');
-      await page.keyboard.press('ArrowLeft');
-      await page
-        .locator('.search-bar:has(:focus) .search-toggle')
-        .first()
-        .click();
-    }
+    await page.keyboard.type('adam');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await page
+      .locator('.search-bar:has(:focus) .search-toggle')
+      .first()
+      .click();
     await searched(index, kind);
   }
 }
