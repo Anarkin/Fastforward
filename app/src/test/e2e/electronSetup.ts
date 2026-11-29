@@ -5,15 +5,15 @@ import { forgetAllowedErrors, unexpectedErrors } from './loggedErrors';
 
 assertDisplay();
 
-let started = Date.now();
+let uncheckedSince = Date.now();
 
 beforeEach(() => {
-  started = Date.now();
   forgetAllowedErrors();
 });
 
 afterEach(({ task }) => {
-  const errors = errorsLoggedSince(started);
+  const errors = errorsLoggedSince(uncheckedSince);
+  uncheckedSince = Date.now();
   if (errors.length === 0) {
     return;
   }
