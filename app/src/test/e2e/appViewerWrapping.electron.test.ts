@@ -171,8 +171,8 @@ suite('App commander', () => {
       assert.strictEqual((await layout()).fits, false);
       assert.deepStrictEqual(await breaks(), []);
       await waitFor(
-        () => savedText(profile, 'wordWrap') === undefined,
-        'the wrapping left to the default',
+        () => savedText(profile, 'wordWrap') === false,
+        'the lines left whole saved',
       );
 
       await page.getByRole('button', { name: 'Wrap Long Lines' }).click();
@@ -181,8 +181,8 @@ suite('App commander', () => {
         'the line wrapped',
       );
       await waitFor(
-        () => savedText(profile, 'wordWrap') === true,
-        'the wrapping saved',
+        () => savedText(profile, 'wordWrap') === undefined,
+        'the wrapping left to the default',
       );
 
       const every = line.split(' ').length - 1;
@@ -200,7 +200,7 @@ suite('App commander', () => {
         () => savedText(profile, 'showWhitespace') === false,
         'whitespace hidden saved',
       );
-      assert.strictEqual(savedText(profile, 'wordWrap'), true);
+      assert.strictEqual(savedText(profile, 'wordWrap'), undefined);
       await page.keyboard.press('.');
       await waitFor(
         async () => (await seenDots(page)).length === every,
@@ -270,8 +270,8 @@ suite('App commander', () => {
       );
       await page.keyboard.press('w');
       await waitFor(
-        () => savedText(profile, 'wordWrap') === true,
-        'the wrapping saved',
+        () => savedText(profile, 'wordWrap') === undefined,
+        'the wrapping left to the default',
       );
     } finally {
       if (await page.locator('.viewer').isVisible()) {
@@ -337,8 +337,8 @@ suite('App commander', () => {
       await waitFor(
         () =>
           savedText(profile, 'showWhitespace') === undefined &&
-          savedText(profile, 'wordWrap') === true,
-        'whitespace left to the default and the wrapping saved',
+          savedText(profile, 'wordWrap') === undefined,
+        'whitespace and the wrapping left to the default',
       );
     } finally {
       if (await page.locator('.viewer').isVisible()) {

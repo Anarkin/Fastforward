@@ -239,7 +239,10 @@ export function sharedEditorApp(): void {
     );
     fs.writeFileSync(
       path.join(profile, 'settings.user.json'),
-      JSON.stringify({ scrolling: { smooth: true } }),
+      JSON.stringify({
+        scrolling: { smooth: true },
+        text: { wordWrap: false },
+      }),
     );
     app = await launchApp(profile);
     page = await app.firstWindow();

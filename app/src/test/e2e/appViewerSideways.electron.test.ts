@@ -188,7 +188,7 @@ suite('App commander', () => {
       }, 'the width of the last line');
       assert.strictEqual(await firstViewerRow(), 'row 0');
       await waitFor(
-        () => savedText(profile, 'wordWrap') === undefined,
+        () => savedText(profile, 'wordWrap') === false,
         'the lines not wrapped to be saved',
       );
     } finally {
