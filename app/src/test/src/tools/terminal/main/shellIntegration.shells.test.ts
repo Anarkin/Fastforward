@@ -89,7 +89,7 @@ const shells: readonly Shell[] = [
     file: onPath('zsh'),
     args: [],
     userFiles: {
-      '.zshenv': () => 'ZDOTDIR=$HOME/.config/zsh\n',
+      '.zshenv': () => 'ZDOTDIR=$HOME/.config/zsh\nskip_global_compinit=1\n',
       '.config/zsh/.zshrc': (start) => `cd '${start}'\n`,
     },
     toWork: posixToWork,
