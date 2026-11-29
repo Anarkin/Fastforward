@@ -61,6 +61,7 @@ const ownerOf = (binding: Binding<unknown>) =>
 const owned = [...new Set(named.map(({ binding }) => ownerOf(binding)))];
 
 const keysAlone: readonly string[] = [
+  'canvasKeymap.close',
   'canvasKeymap.connect',
   'canvasKeymap.cursorCharacter',
   'canvasKeymap.cursorPage',

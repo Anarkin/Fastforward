@@ -38,6 +38,7 @@ export const canvasKeymap = {
   }),
   selectAll: bind('Editing', strings.actions.selectAllNodes, { 'Mod+A': true }),
   leave: bind('Editing', strings.actions.leaveNodes, { Escape: true }),
+  close: bind('Editing', strings.actions.closeCanvas, { Escape: true }),
   undo: bind('Editing', strings.actions.undo, { 'Mod+Z': true }, typing),
   redo: bind(
     'Editing',

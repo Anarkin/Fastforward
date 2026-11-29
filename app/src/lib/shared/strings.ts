@@ -420,6 +420,7 @@ export const strings = {
     chooseVersion: 'Choose the version of the file to show, as git keeps them',
     compareVersions: 'Compare the version shown with the one before it',
     closeViewer: 'Close the file being viewed',
+    closeCanvas: 'Close the canvas, once nothing is selected or typed in',
     followLink: 'Follow a link of a Markdown preview',
     closeCompare: 'Close the files being compared',
     viewAs: 'View the file as hex, text or a preview',

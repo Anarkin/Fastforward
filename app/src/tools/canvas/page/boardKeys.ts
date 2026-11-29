@@ -3,6 +3,7 @@ import { nextEnds } from './arrows';
 import { canvasKeymap } from './keymap';
 import { boardShown, selectedShown, typingShown, type Placing } from './state';
 import { useCanvas, useCanvasActions } from './store';
+import { useShellActions } from '../../../shell/page/store';
 
 export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
   const tab = useCanvas((state) => state.tab);
@@ -22,6 +23,7 @@ export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
     zoom,
     panHome,
   } = useCanvasActions();
+  const { closeTab } = useShellActions();
   const shownTab = tab !== undefined && board !== undefined;
   const calm = shownTab && typing === undefined;
   const [only] = selected.length === 1 ? selected : [];
@@ -86,6 +88,18 @@ export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
       }
     },
     calm && (placing !== undefined || selected.length > 0),
+  );
+  useBinding(
+    canvasKeymap.close,
+    () => {
+      if (tab !== undefined) {
+        closeTab(tab);
+      }
+    },
+    tab !== undefined &&
+      typing === undefined &&
+      placing === undefined &&
+      selected.length === 0,
   );
   const selectedEdges =
     board?.edges.filter((edge) => selected.includes(edge.id)) ?? [];

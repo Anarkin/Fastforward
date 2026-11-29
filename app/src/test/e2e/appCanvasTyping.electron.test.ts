@@ -146,4 +146,17 @@ suite('App canvas typing', () => {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
   });
+
+  test('closes the canvas on Escape once it has nothing typed in or selected left, each Escape before taking one of them away, as Escape closes the viewer, the editor and the diff', async () => {
+    const box = await page.locator('.board-host').first().boundingBox();
+    assert.ok(box);
+    const canvasTabs = page.locator('.tabs .tab:has(.tool-canvas)');
+    await page.mouse.dblclick(box.x + 40, box.y + 40);
+    for (let at = 0; at < 3; at++) {
+      await page.keyboard.press('Escape');
+      assert.strictEqual(await canvasTabs.count(), 1, String(at));
+    }
+    await page.keyboard.press('Escape');
+    await canvasTabs.waitFor({ state: 'detached' });
+  });
 });
