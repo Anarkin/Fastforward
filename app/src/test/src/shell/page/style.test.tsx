@@ -488,6 +488,29 @@ suite('Style', () => {
     );
   });
 
+  test('marks the copies of the text selected in the blocks of code of a Markdown preview in the color the editor marks them in, as the cells of a block take it from a mark of the page, which took the yellow of the browser', () => {
+    const block = (
+      <pre>
+        <code>
+          <mark className="occurrence-match">x</mark>
+        </code>
+      </pre>
+    );
+    assert.strictEqual(
+      cascaded(
+        withClass(inside('markdown', block), 'occurrence-match'),
+        'background',
+      ),
+      cascaded(
+        withClass(
+          inside('editor-surface', <mark className="occurrence-match">x</mark>),
+          'occurrence-match',
+        ),
+        'background',
+      ),
+    );
+  });
+
   test('marks the copies of the text selected in the prose of a Markdown preview in the colors the editor, the viewer and the diff mark them in, their text in the color of a mark as theirs is', () => {
     const rule = /::highlight\(markdown-occurrence\)\s*\{([^}]*)\}/.exec(
       stylesheet(),

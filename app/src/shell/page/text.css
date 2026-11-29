@@ -154,7 +154,8 @@ kbd.match,
 
 .editor-surface .occurrence-match,
 .viewer-rows .occurrence-match,
-.diff-view .occurrence-match {
+.diff-view .occurrence-match,
+.markdown .occurrence-match {
   background: color-mix(
     in srgb,
     var(--color-search-match) var(--color-search-match-implicit),
