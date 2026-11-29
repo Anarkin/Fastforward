@@ -1,3 +1,3 @@
-@ARCHITECTURE.md
-@WORKFLOW.md
-@features/INDEX.md
+- @ARCHITECTURE.md
+- @WORKFLOW.md
+- @features/INDEX.md
