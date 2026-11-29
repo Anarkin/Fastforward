@@ -23,12 +23,17 @@
 | Feature | What it does | Tier | Fastforward | Notes |
 | --- | --- | --- | --- | --- |
 | Tabs | Keep the tools open side by side in tabs | Core | ✅ Yes |  |
+| Go to a tab | Show a tab by its number, or from a list of them all | Common | ❌ No | Ctrl+Tab steps through them in their order |
+| Close several tabs | Close the other tabs, or those to the right | Common | ❌ No | Closing a window closes its tabs |
+| Reopen a closed tab | Open the tabs closed last again | Common | ❌ No |  |
 | Windows | Open the tools in more than one window | Common | ✅ Yes | On Wayland no tab dragged between windows, nor sized in steps of a cell; no least size |
+| Split the window | Show two tabs side by side in one window | Common | ❌ No | Two windows side by side |
+| Full screen | Fill the screen with a window | Common | 🟡 Partial | On macOS alone, by its window button or View menu; none on Windows or Linux |
 | Opening | Play the logo as a window opens | Niche | ✅ Yes |  |
 | Restore after a restart | Open every window and tab again once the app starts | Common | ✅ Yes |  |
 | Survive a reload | Keep a tab as it was while its page reloads | Niche | ✅ Yes |  |
 | Open from outside | Open the app from a terminal or the file manager | Common | ✅ Yes |  |
-| Open in another tool | Open the folder of a tab in another tool of the app | Niche | ✅ Yes | From the commander, git and the terminal |
+| Open in another tool | Open the folder of a tab in another tool of the app | Niche | ✅ Yes | Not from the diff |
 
 ### Keyboard, menus and lists
 
@@ -51,7 +56,7 @@
 | Themes | Light and dark, colors and fonts | Common | ✅ Yes |  |
 | Tooltips | Say what a control does, and show text cut short | Core | ✅ Yes |  |
 | Notices | Say what happened, and why something wasn't done | Core | ✅ Yes |  |
-| Settings | Change the settings | Common | 🟡 Partial | JSON files; no settings page |
+| Settings | Change the settings | Core | 🟡 Partial | JSON files; no settings page |
 
 ### App
 
@@ -59,7 +64,8 @@
 | --- | --- | --- | --- | --- |
 | Updates | Update the app | Common | ✅ Yes |  |
 | Run as administrator | Show that the app runs as administrator or root | Common | ✅ Yes |  |
-| Platforms | Run on Windows, macOS and Linux | Common | ✅ Yes | Windows x64, macOS on Apple silicon, Linux x64; none without a GPU Chromium allows |
+| Platforms | Run on Windows, macOS and Linux | Niche | ✅ Yes | Windows x64, macOS on Apple silicon, Linux x64; none without a GPU Chromium allows |
+| Portable | Run from a folder of its own, its settings kept in it | Common | ❌ No | `--user-data-dir` keeps the settings and state in a folder of one's choosing |
 | Languages | Show the app in other languages | Common | ❌ No | English only; every sentence is in one dictionary |
 | Screen readers | Name every control to assistive technology | Common | 🟡 Partial | Not the rows of the lists drawn on a canvas; menus only by their role |
 | AI | Explain, write and fix with AI | Advanced | ❌ No |  |
@@ -76,16 +82,16 @@
 | --- | --- | --- | --- | --- |
 | One look | Draw a text alike in every view | Niche | ✅ Yes |  |
 | Marks of the app | Draw the signs the app adds to a text | Advanced | ✅ Yes |  |
-| Line numbers | Number the lines | Core | ✅ Yes | Empty in the viewer, which reads a file by byte position |
-| Syntax highlighting | Color the code | Common | ✅ Yes | Nothing over 10 MB |
+| Line numbers | Number the lines | Core | 🟡 Partial | In the editor and the diff; empty in the viewer, which reads a file by byte position |
+| Syntax highlighting | Color the code | Common | ✅ Yes | Nothing over 10 MB; by color alone, never bold or italic |
 | Right-to-left text | Show Arabic and Hebrew right to left, their letters joined | Common | ❌ No | Drawn left to right, each letter in the form it has alone |
 | Ligatures | Join characters into the ligatures of the font | Advanced | ❌ No | The font without them first in the settings |
-| Zoom | Make the text larger or smaller for now | Common | ❌ No | Only by the size of the font in the settings |
+| Zoom | Make the text larger or smaller for now | Core | ❌ No | Only by the size of the font in the settings |
 | Indent guides | Draw a thin line at each level of indentation | Common | ❌ No |  |
 | Rulers | Draw a line down the text at a column | Common | ❌ No |  |
 | Current line | Tint the line the cursor is on | Common | ❌ No |  |
-| Bracket pair colors | Color each level of brackets apart | Advanced | ❌ No | The editor marks the bracket matching the one at the cursor |
-| Sticky scroll | Keep the lines of the blocks around the top in sight | Advanced | ❌ No |  |
+| Bracket pair colors | Color each level of brackets apart | Niche | ❌ No | The editor marks the bracket matching the one at the cursor |
+| Sticky scroll | Keep the lines of the blocks around the top in sight | Niche | ❌ No |  |
 
 ### Whitespace and characters
 
@@ -94,8 +100,8 @@
 | Show whitespace | Draw the spaces, tabs and line ends | Common | ✅ Yes |  |
 | Control characters | Draw the characters that have no shape of their own | Common | ✅ Yes | A NUL copied on Windows as ␀ |
 | Invisible characters | Draw the characters that show nothing, take no room or turn text around | Advanced | ✅ Yes |  |
-| Confusable characters | Mark a character that passes for another, as a Cyrillic а for a Latin a | Advanced | ❌ No |  |
-| Wrap | Wrap long lines | Common | ✅ Yes |  |
+| Confusable characters | Mark a character that passes for another, as a Cyrillic а for a Latin a | Niche | ❌ No |  |
+| Wrap | Wrap long lines | Core | ✅ Yes |  |
 | Line endings | End a line where the file ends it | Common | ✅ Yes |  |
 | Encodings | Read a text in its encoding | Common | ✅ Yes | No East Asian encodings, as Shift JIS, GBK or Big5 |
 
@@ -112,9 +118,12 @@
 | Feature | What it does | Tier | Fastforward | Notes |
 | --- | --- | --- | --- | --- |
 | Select and copy | Select text with the pointer and copy it | Core | ✅ Yes |  |
+| Select by keyboard | Select text with Shift and the arrow keys | Core | 🟡 Partial | In the editor; not in the viewer or the diff, whose keys scroll |
+| Context menu | Copy, select all and more from a right click | Core | ❌ No |  |
 | Occurrences | Mark the other copies of the text selected | Common | ✅ Yes | Only in the rows drawn, for a text of one line of 200 characters at most |
 | Find toggles | Find in its case, by whole words or by a pattern | Common | ✅ Yes | Regular expressions within a line |
 | Find in selection | Find only in the text selected | Common | ❌ No |  |
+| Find history | Search again for what was searched before | Common | ❌ No |  |
 | Go to a line | Go to a line by its number | Common | 🟡 Partial | In the editor; not in the viewer or the diff |
 | Column selection | Select a column, a stretch of each line | Advanced | 🟡 Partial | In the editor; not in the viewer or the diff |
 | Copy with colors | Copy the text with its colors, for a document or a mail | Advanced | ❌ No | Copied as plain text |

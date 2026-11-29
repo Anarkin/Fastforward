@@ -12,8 +12,9 @@
 | --- | --- | --- | --- | --- | --- |
 | Open a repository | Open a folder and find the repository it is in | `git rev-parse --show-toplevel` | Core | ✅ Yes | Without git, or one older than 2.52, it opens the folder in the commander |
 | Recent repositories | Reopen a repository opened before | — | Core | ✅ Yes |  |
+| Repository groups | Group the repositories at hand in folders of one's own | — | Common | ❌ No | Only the list of recent ones |
 | Several repositories at once | Keep repositories open side by side | — | Common | ✅ Yes |  |
-| Restore after a restart | Reopen the repositories where they were once the app starts again | — | Common | ✅ Yes | Not the place scrolled to, the merges expanded or back and forward |
+| Restore after a restart | Reopen the repositories where they were once the app starts again | — | Common | ✅ Yes | Not where the commits were scrolled, the merges expanded or back and forward |
 | Create a repository | Start a repository in a folder | `git init` | Core | ✅ Yes |  |
 | Clone | Copy a remote repository | `git clone` | Core | ✅ Yes |  |
 | Clone options | Clone shallow, partial, one branch, or with submodules | `git clone --depth`, `--filter`, `--single-branch`, `--recurse-submodules` | Advanced | ❌ No |  |
@@ -21,7 +22,7 @@
 | Outside changes | Refresh when git or an editor changes the repository | — | Core | ✅ Yes | The watchers can miss a change on a share or in WSL; F2 reads it all again |
 | Large repositories | Stay fast with long histories and big diffs | — | Core | ✅ Yes |  |
 | Repository settings | Edit the name, email and other config of a repository | `git config` | Common | ❌ No | Writes only the upstream of a branch |
-| Open in other tools | Open the repository in a terminal, editor or file manager | — | Common | 🟡 Partial | The commander and the terminal of the app, not an app outside it |
+| Open in other tools | Open the repository in a terminal, editor or file manager | — | Common | 🟡 Partial | The file manager by Open with OS; a terminal or editor outside only from the menu of Windows |
 | Maintenance | Collect garbage, repack, check integrity | `git gc`, `git maintenance`, `git fsck` | Niche | ❌ No |  |
 
 ## Working tree
@@ -112,12 +113,13 @@
 | Browse a revision | List every file of a commit | `git ls-tree -r` | Common | ✅ Yes |  |
 | A file at a revision | Show a file as a commit has it | `git show <rev>:<path>` | Common | ✅ Yes |  |
 | Filter the files | Narrow the files to those matching a search | — | Common | ✅ Yes |  |
+| Tree or list | Show the files as a tree of folders or as a flat list | — | Common | 🟡 Partial | A tree only |
 | File history | List the commits that changed a file | `git log --follow -- <path>` | Core | 🟡 Partial | In the Version button of the viewer; no list in git |
 | Blame | Show who last changed each line | `git blame` | Core | ❌ No |  |
 | Line history | List the commits that changed some lines | `git log -L` | Advanced | ❌ No |  |
 | Restore a file | Put back a file as a revision has it | `git restore --source=<rev> -- <path>` | Common | ❌ No |  |
 | Save a file | Save a file as a revision has it | `git show <rev>:<path>` | Advanced | ❌ No |  |
-| Open a file | Open a file in an editor, or show it in its folder | — | Common | 🟡 Partial | In a viewer tab; not in an editor |
+| Open a file | Open a file in an editor, or show it in its folder | — | Common | ✅ Yes | From the menu of its path; the version of a commit or the index only in the viewer |
 
 ## Branches
 
@@ -138,7 +140,7 @@
 | Ahead and behind | Count the commits to pull and to push | `git rev-list --left-right --count` | Core | ✅ Yes | Since the last fetch |
 | Fast-forward another branch | Move a branch that isn't checked out to its upstream | `git fetch . <upstream>:<branch>` | Advanced | ✅ Yes |  |
 | Find a branch | Search the branches | — | Common | ✅ Yes |  |
-| Branching models | Start and finish features and releases | `git flow` | Advanced | ❌ No |  |
+| Branching models | Start and finish features and releases | `git flow` | Common | ❌ No |  |
 
 ## Tags
 
@@ -188,11 +190,11 @@
 | Rebase | Move commits onto another base | `git rebase` | Core | ❌ No |  |
 | Interactive rebase | Reorder, squash, edit, reword or drop commits | `git rebase -i` | Common | ❌ No |  |
 | Cherry-pick | Copy commits onto the checked-out branch | `git cherry-pick` | Core | ❌ No |  |
-| Revert | Make a commit that undoes another | `git revert` | Common | ❌ No |  |
+| Revert | Make a commit that undoes another | `git revert` | Core | ❌ No |  |
 | Reset | Move the branch to a commit, softly, mixed or hard | `git reset` | Common | ❌ No |  |
 | Reword | Change the message of an older commit | `git rebase -i` | Common | ❌ No |  |
 | Drag and drop | Merge, rebase or cherry-pick by dragging | — | Advanced | ❌ No |  |
-| Operation in progress | Show a merge, rebase, cherry-pick, revert or bisect under way, and continue, skip or abort it | `--continue`, `--skip`, `--abort` | Common | ❌ No |  |
+| Operation in progress | Show a merge, rebase, cherry-pick, revert or bisect under way, and continue, skip or abort it | `--continue`, `--skip`, `--abort` | Core | ❌ No |  |
 | Undo | Undo the last operation | `git reflog`, `git reset` | Advanced | ❌ No |  |
 
 ## Conflicts
@@ -234,7 +236,7 @@
 | Feature | What it does | Git command | Tier | Fastforward | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Submodule changes | Show the commits a submodule moved between | `git diff --submodule` | Common | 🟡 Partial | Untracked content inside left out |
-| Open a submodule | Go into a submodule from its parent | — | Common | ❌ No |  |
+| Open a submodule | Go into a submodule from its parent | — | Common | 🟡 Partial | Only by Open with Git in the menu of its path in the working tree, not of a commit |
 | Init and update | Clone and check out the submodules | `git submodule update --init --recursive` | Common | ❌ No |  |
 | Add and remove | Add or remove a submodule | `git submodule add`, `git rm` | Advanced | ❌ No |  |
 | Subtrees | Merge and split subtrees | `git subtree` | Niche | ❌ No |  |
@@ -251,6 +253,7 @@
 | Hooks | List and edit the hooks | — | Niche | ❌ No |  |
 | Range diff | Compare two versions of a series of commits | `git range-diff` | Niche | ❌ No |  |
 | Any command | Run a git command from the app | — | Advanced | ❌ No |  |
+| Custom commands | Run commands of one's own on a repository, branch or commit | — | Advanced | ❌ No |  |
 | Command log | Show the git commands the app ran and what they printed | — | Common | ❌ No |  |
 
 ## Hosting
@@ -259,6 +262,7 @@
 | --- | --- | --- | --- | --- | --- |
 | Accounts | Sign in to GitHub, GitLab, Bitbucket or Azure DevOps | — | Common | ❌ No |  |
 | Clone from an account | Pick a repository of the account to clone | — | Common | ❌ No |  |
+| Publish a repository | Make a repository on the host and push this one to it | — | Advanced | ❌ No |  |
 | Pull requests | List, make, check out and review pull requests | — | Common | ❌ No |  |
 | Open on the web | Open a commit, branch or file on the host | — | Common | ❌ No |  |
 | Checks | Show the CI status of commits | — | Advanced | ❌ No |  |

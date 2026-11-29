@@ -8,9 +8,12 @@
 
 | Feature | What it does | Tier | Fastforward | Notes |
 | --- | --- | --- | --- | --- |
-| Edit a file | Open a file to edit it | Core | ✅ Yes |  |
-| New file | Edit a file not there yet | Core | ✅ Yes |  |
+| Edit a file | Open a file to edit it | Core | ✅ Yes | No Open dialog; from the commander or the menu of a path |
+| Recent files | Open a file edited before | Common | ❌ No |  |
+| New file | Edit a file not there yet | Core | ✅ Yes | Only by Shift+F4 in the commander, named first |
 | Save | Write the file | Core | ✅ Yes |  |
+| Save as | Write the file under another name | Core | ❌ No |  |
+| Save all | Write every file changed at once | Common | 🟡 Partial | Only as a window closes or the app quits |
 | Unsaved changes | Mark a file changed and ask before dropping its changes | Core | ✅ Yes |  |
 | Read-only files | Ask before writing a file that is read-only | Common | ✅ Yes |  |
 | Outside changes | Follow a file changed on disk | Common | ✅ Yes |  |
@@ -49,6 +52,7 @@
 | Feature | What it does | Tier | Fastforward | Notes |
 | --- | --- | --- | --- | --- |
 | Type and delete | Type text, and delete the character or the word beside the cursor | Core | ✅ Yes |  |
+| Overwrite | Type over the characters after the cursor | Common | ❌ No |  |
 | Input methods | Compose text with an input method | Core | ✅ Yes | The underline of the part composed not drawn |
 | Clipboard | Cut, copy and paste | Core | ✅ Yes | No dragging of the text selected |
 | Undo and redo | Take back and redo changes | Core | ✅ Yes |  |
@@ -58,6 +62,8 @@
 | Comment lines | Comment lines out and back in | Common | ✅ Yes |  |
 | Move lines | Move the lines selected up or down | Common | ✅ Yes |  |
 | Duplicate and delete lines | Copy or delete the lines selected | Common | ❌ No |  |
+| Sort and join lines | Sort the lines selected, or join them into one | Common | ❌ No |  |
+| Change case | Turn the text selected into upper or lower case | Common | ❌ No |  |
 | Close brackets | Type the closing bracket or quote with the opening one | Common | ✅ Yes |  |
 | Trim trailing whitespace | Drop the spaces at the ends of lines as saved | Common | 🟡 Partial | Only by .editorconfig and on Ctrl+S, for the lines edited |
 | Final newline | End the file with a line break as saved | Common | 🟡 Partial | Only by .editorconfig and on Ctrl+S |
@@ -68,15 +74,20 @@
 | Feature | What it does | Tier | Fastforward | Notes |
 | --- | --- | --- | --- | --- |
 | Characters and words | Move the cursor a character or a word left or right, or to the start of the row | Core | ✅ Yes | Not Alt+Left, Alt+Right, Cmd+Left and Cmd+Right of macOS |
+| Smart Home | Go to the first character past the indentation, then to the start of the line | Common | ❌ No | Home goes to the start of the row alone |
 | Rows and pages | Move the cursor up or down a row or a page, or to either end of the file | Core | ✅ Yes | Not Cmd+Up and Cmd+Down of macOS |
 | Several cursors | Type at several places at once | Common | ✅ Yes |  |
 | Select all | Select the whole text | Core | ✅ Yes |  |
 | Cursors above and below | Add a cursor on the line above or below | Common | ✅ Yes |  |
 | Next occurrence | Select the next occurrence of the selection too | Common | ✅ Yes |  |
+| All occurrences | Select every occurrence of the selection at once | Common | ❌ No | Ctrl+D steps to them one at a time |
 | Column selection | Select a column, a cursor on each line | Common | ✅ Yes |  |
 | End of a wrapped row | Go to the end of the row rather than the line | Common | ✅ Yes |  |
 | Go to a line | Go to a line by its number | Common | ✅ Yes |  |
+| Go to a symbol | Go to a function, a class or a heading of the file by its name | Common | ❌ No |  |
+| Bookmarks | Mark lines to go back to | Common | ❌ No |  |
 | Bracket matching | Mark the bracket matching the one at the cursor | Common | ✅ Yes | Brackets in strings and comments counted too |
+| Go to the bracket | Move the cursor to the bracket matching the one beside it | Common | ❌ No |  |
 
 ## Finding
 
@@ -96,6 +107,8 @@
 | Status line | Show the line, column and selection | Common | 🟡 Partial | No line number |
 | Minimap | Show the whole file in small beside it | Common | ❌ No |  |
 | Folding | Fold blocks of code away | Common | ❌ No |  |
+| Split view | Show two places of a file, or two files, side by side in one tab | Common | ❌ No |  |
+| Change marks | Mark the lines changed since saved, or against git, beside their numbers | Common | ❌ No |  |
 
 ## App
 
