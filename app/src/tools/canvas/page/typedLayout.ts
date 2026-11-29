@@ -2,7 +2,8 @@ import type { ScreenRow } from '../../../components/cells/page/lines';
 import type { TextWidths } from '../../../lib/page/textWidths';
 import type { Board } from '../shared/board';
 import { boxOf, type Unit } from './grid';
-import { offsetAt, placeOf, rowsOf } from './nodeText';
+import { offsetAt, placeOf, rowsOf, spanAt } from './nodeText';
+import { typedTextOf } from './typedTexts';
 import { routeOf, type Cell } from './routes';
 import {
   edgeLabelAreaOf,
@@ -112,4 +113,46 @@ export function offsetIn(
     },
     widths,
   );
+}
+
+export function spanUnder(
+  board: Board,
+  unit: Unit,
+  widths: TextWidths,
+  id: string,
+  typing:
+    | {
+        readonly text: string;
+        readonly anchor: number;
+        readonly head: number;
+        readonly assoc?: number | undefined;
+        readonly scroll?: number | undefined;
+      }
+    | undefined,
+  kept: number | undefined,
+  at: Cell,
+  whole: 'word' | 'line',
+): { readonly anchor: number; readonly head: number } | undefined {
+  const text = typing?.text ?? typedTextOf(board, id);
+  const layout = typedLayout(board, unit, widths, {
+    id,
+    text: text ?? '',
+    head: typing?.head ?? 0,
+    assoc: typing?.assoc,
+    scroll: typing?.scroll ?? kept,
+    scrollFree: true,
+  });
+  if (layout === undefined) {
+    return undefined;
+  }
+  const { area } = layout;
+  if (
+    at.row < area.row ||
+    at.row >= area.row + area.rows ||
+    at.column < area.column ||
+    at.column >= area.column + area.room
+  ) {
+    return undefined;
+  }
+  return spanAt(layout.rows, offsetIn(layout, at), whole);
 }

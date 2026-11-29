@@ -147,6 +147,54 @@ suite('App canvas typing', () => {
     await page.keyboard.press('Escape');
   });
 
+  test('selects the word or the line a double or triple click falls on in a box scrolled, rather than the one as many rows from its top', async () => {
+    const box = await page.locator('.board-host').first().boundingBox();
+    assert.ok(box);
+    await page.mouse.move(box.x + 40, box.y + 40);
+    for (
+      let notch = 0;
+      notch < 20 && (await firstShown()) !== 'line 00';
+      notch++
+    ) {
+      await page.mouse.wheel(0, -100);
+    }
+    await page.mouse.wheel(0, 100);
+    assert.strictEqual(await firstShown(), 'line 03');
+    const seen = await page
+      .locator('.board-host')
+      .first()
+      .evaluate((element: HTMLElement) => element.seenBoard?.());
+    const ratio = await page.evaluate(() => devicePixelRatio);
+    assert.ok(seen);
+    const cell = (column: number, row: number) => ({
+      x:
+        box.x +
+        ((column - seen.column + 0.5) * seen.advance - seen.shift.x) / ratio,
+      y:
+        box.y +
+        ((row - seen.row + 0.5) * seen.rowHeight - seen.shift.y) / ratio,
+    });
+    const copied = async () => {
+      await page.keyboard.press('ControlOrMeta+C');
+      return app.evaluate(({ clipboard }) => clipboard.readText());
+    };
+    const word = cell(8, 2);
+    await page.mouse.dblclick(word.x, word.y);
+    assert.strictEqual(await copied(), '04');
+    await page.mouse.click(word.x, word.y, { clickCount: 3 });
+    assert.strictEqual(await copied(), 'line 04');
+    const lower = cell(8, 4);
+    await page.mouse.dblclick(lower.x, lower.y);
+    assert.strictEqual(await copied(), '06');
+    const caret = cell(3, 3);
+    await page.mouse.click(caret.x, caret.y);
+    await page.keyboard.press('Shift+End');
+    assert.strictEqual(await copied(), 'ine 05');
+    assert.strictEqual(await firstShown(), 'line 03');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+  });
+
   test('closes the canvas on Escape once it has nothing typed in or selected left, each Escape before taking one of them away, as Escape closes the viewer, the editor and the diff', async () => {
     const box = await page.locator('.board-host').first().boundingBox();
     assert.ok(box);

@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
   offsetIn,
+  spanUnder,
   typedLayout,
 } from '../../../../../tools/canvas/page/typedLayout';
 import type { Board } from '../../../../../tools/canvas/shared/board';
@@ -102,6 +103,66 @@ suite('Canvas typed layout', () => {
         scrolled(4, 9),
       ],
       [3, 3, 2, 0, 2, 3, 1],
+    );
+  });
+
+  test('takes the word or the line a double or triple click falls on among the rows the node shows where it is scrolled, typed in or not, rather than among its first rows', () => {
+    const lines = 'one\ntwo\nthree four\nfive\nsix seven';
+    const tall: Board = {
+      nodes: [
+        {
+          id: 'note',
+          type: 'text',
+          text: lines,
+          x: 2 * unit.width,
+          y: unit.height,
+          width: 20 * unit.width,
+          height: 4 * unit.height,
+        },
+      ],
+      edges: [],
+    };
+    const area = typedLayout(tall, unit, widths, {
+      id: 'note',
+      text: lines,
+      head: 0,
+    })?.area;
+    assert.ok(area);
+    const under = (
+      row: number,
+      column: number,
+      scroll: number | undefined,
+      typing?: { readonly head: number },
+      whole: 'word' | 'line' = 'word',
+    ) => {
+      const span = spanUnder(
+        tall,
+        unit,
+        widths,
+        'note',
+        typing === undefined
+          ? undefined
+          : { text: lines, anchor: typing.head, head: typing.head, scroll },
+        scroll,
+        { row: area.row + row, column: area.column + column },
+        whole,
+      );
+      return span === undefined
+        ? undefined
+        : lines.slice(
+            Math.min(span.anchor, span.head),
+            Math.max(span.anchor, span.head),
+          );
+    };
+    assert.deepStrictEqual(
+      [
+        under(0, 0, undefined),
+        under(0, 0, 2),
+        under(1, 1, 2),
+        under(1, 0, 3, { head: 19 }),
+        under(1, 4, 3, { head: 19 }, 'line'),
+      ],
+      ['one', 'three', 'five', 'six', 'six seven'],
     );
   });
 

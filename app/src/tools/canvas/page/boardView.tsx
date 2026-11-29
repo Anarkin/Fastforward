@@ -36,7 +36,7 @@ import {
   placedFrom,
   type Pressing,
 } from './boardPaint';
-import { offsetIn, typedLayout } from './typedLayout';
+import { offsetIn, spanUnder, typedLayout } from './typedLayout';
 import { spanAt } from './nodeText';
 import { grippedReach } from '../../../components/cells/page/textSelection';
 import { useTypingSession } from './typingSession';
@@ -50,7 +50,6 @@ import { markAt } from './wiring';
 import { boxOf } from './grid';
 import { useBoardClipboard } from './boardClipboard';
 import { useBoardKeys } from './boardKeys';
-import { typedTextOf } from './typedTexts';
 import { wheelZoom } from './zoom';
 import { useSignTips } from './signTipping';
 
@@ -691,25 +690,20 @@ export function BoardView() {
     if (whole === 'line' && current === undefined) {
       return;
     }
-    const text = current?.text ?? typedTextOf(board, id) ?? '';
-    const layout = typedLayout(board, known.unit, known.widths, {
+    const span = spanUnder(
+      board,
+      known.unit,
+      known.widths,
       id,
-      text,
-      head: current?.head ?? 0,
-    });
-    const onText =
-      layout !== undefined &&
-      (hit.kind !== 'edge' ||
-        (at.row === layout.area.row &&
-          at.column >= layout.area.column &&
-          at.column < layout.area.column + layout.area.room));
-    const span = onText
-      ? spanAt(layout.rows, offsetIn(layout, at), whole)
-      : undefined;
+      current,
+      scrolls.get(id),
+      at,
+      whole,
+    );
     if (current === undefined) {
       startTyping(tab, id, span);
     } else if (span !== undefined) {
-      typed(tab, { text, ...span });
+      typed(tab, { text: current.text, ...span });
       gripped.current =
         choosing.current === undefined
           ? undefined
