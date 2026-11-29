@@ -34,6 +34,7 @@ const makesNoLinks = new Set([
   'ENOSYS',
   'EINVAL',
   'EMLINK',
+  'EISDIR',
 ]);
 
 async function linkedThenLeft(from: string, to: string): Promise<boolean> {

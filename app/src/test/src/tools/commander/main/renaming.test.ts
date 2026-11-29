@@ -90,6 +90,18 @@ suite('renameUnlessTaken', () => {
     assert.deepStrictEqual(listed(), ['b.txt']);
   });
 
+  test('renames a file where the drive of Google Drive refuses hard links, saying the free name is a directory, by renaming it, so a file copied there lands rather than failing', async () => {
+    fs.writeFileSync(at('a.txt'), 'a');
+    vi.spyOn(fs.promises, 'link').mockRejectedValue(
+      Object.assign(
+        new Error('EISDIR: illegal operation on a directory, link'),
+        { code: 'EISDIR' },
+      ),
+    );
+    await renameUnlessTaken(at('a.txt'), at('b.txt'));
+    assert.deepStrictEqual(listed(), ['b.txt']);
+  });
+
   test('keeps the file where it was when it cannot leave its old name, as another program holds it open, rather than leaving it under both', async () => {
     fs.writeFileSync(at('a.txt'), 'a');
     vi.spyOn(fs.promises, 'unlink').mockRejectedValueOnce(
