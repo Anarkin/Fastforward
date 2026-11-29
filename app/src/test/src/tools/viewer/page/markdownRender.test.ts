@@ -46,7 +46,7 @@ suite('Markdown', () => {
     assert.match(html, /<li>plain<\/li>/);
   });
 
-  test('writes each control character of a paragraph as the sign of the invisible in a span of its own given the muted color of the signs, keeping the character itself for a copy, as the cells draw it, and leaves those of a code block in its text for the cells, a picture the file itself holds left as it is', () => {
+  test('writes each control character of a paragraph as the sign of the invisible in a span of its own given the muted color of the signs, keeping the character itself for a copy, as the cells draw it and as Chromium looked through every font of the system for the character itself, found none and laid out a line of them 60 times slower, and leaves those of a code block in its text for the cells, a picture the file itself holds left as it is', () => {
     const formFeed = String.fromCharCode(12);
     const html = render(
       [

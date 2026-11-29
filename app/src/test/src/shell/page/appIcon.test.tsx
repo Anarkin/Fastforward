@@ -32,7 +32,7 @@ suite('App icon', () => {
     );
   });
 
-  test('draws the icon on as many units as the device pixels it takes, the edges between its bands on whole ones of them, so none blends two bands', () => {
+  test('draws the icon as an SVG on as many units as the device pixels it takes, as the browser puts an SVG on whole device pixels itself, the edges between its bands on whole ones of them, so none blends two bands', () => {
     const { viewBox, shapes } = drawingOf(
       renderToStaticMarkup(<AppIcon size={16} />),
     );

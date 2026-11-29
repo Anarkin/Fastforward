@@ -156,7 +156,7 @@ function scrolledList(tall = 300) {
 }
 
 suite('Scrollbars', () => {
-  test('lays a cover nothing sees over the scrollbar of what the pointer is over, as wide as the browser draws the bar and as long, its buttons and its thumb where the browser draws them, so a press lands on the part it is seen on and the page takes it rather than the browser', () => {
+  test('lays a cover nothing sees over the scrollbar of what the pointer is over, as wide as the browser draws the bar and as long, its buttons and its thumb where the browser draws them, so a press lands on the part it is seen on and the page takes it rather than the browser, as no page can keep the browser from a press on its own scrollbar', () => {
     const { cover, row, part, pointer, painted, close } = scrolledList();
     try {
       pointer('pointermove', row);

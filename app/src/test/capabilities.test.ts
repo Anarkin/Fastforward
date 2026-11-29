@@ -148,4 +148,22 @@ suite('Capabilities', () => {
   test('starts every watch of the file system by the library, a folder or a tree of folders, so every watch takes the same options, none keeping the app from quitting, and each tool keeps only what it does once told of a change or an error', () => {
     heldBy(/\bfs\.watch\(/, ['lib/main/watch.ts']);
   });
+
+  test('tells the tooltip of an element by its attributes alone, which one watcher of the page reads off the element under the pointer, rather than by a listener of each element, so a row of a list costs nothing for its tooltip and what the page did not draw itself, as a Markdown file, has the same tooltip', () => {
+    heldBy(
+      /import \{[^}]*\btipOf\b[^}]*\} from '[^']*\/tips'|getAttribute\(\s*'data-tip/,
+      ['lib/page/tips.ts', 'shell/page/tipWatch.ts'],
+    );
+  });
+
+  test('makes no font of its own, the sign of a character that shows nothing and the signs of whitespace drawn in the monospace font of the settings, rather than by pictures or a font of the app, as two letters of a name drawn in a cell told no one what the character was and a font of the app needed making on every page', () => {
+    assert.deepStrictEqual(
+      sourceFiles.filter(
+        (file) =>
+          /\.(?:tsx?|css|html)$/.test(file) &&
+          /@font-face|\bnew FontFace\(|\bfonts\.add\(/.test(read(file)),
+      ),
+      [],
+    );
+  });
 });

@@ -25,7 +25,7 @@ async function loadIcons(): Promise<Icons> {
 }
 
 suite('Icons', () => {
-  test('keeps every icon in build as the drawing renders it, so a drawing changed without running npm run icons fails here', async () => {
+  test('renders every icon of build from the drawing by a rasterizer of its own rather than a library, so each size puts the edges of the drawing on whole pixels and its pixels are the same on every platform, and keeps every icon in build as the drawing renders it, so a drawing changed without running npm run icons fails here', async () => {
     const { iconFiles, imagesOfIconFile } = await loadIcons();
     const rendered = iconFiles();
     assert.deepStrictEqual(
