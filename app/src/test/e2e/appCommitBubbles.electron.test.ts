@@ -53,9 +53,12 @@ async function crowdedProfile(
   const profile = path.join(folder, 'profile');
   fs.mkdirSync(profile, { recursive: true });
   const repository = await tempRepository(path.join(folder, 'repository'));
-  for (let step = 0; step < 90; step++) {
-    await repository.git('commit', '--allow-empty', '-m', `step ${step}`);
-  }
+  await repository.git('commit', '--allow-empty', '-m', 'step 0');
+  await repository.importCommits(
+    'refs/heads/main',
+    'refs/heads/main',
+    Array.from({ length: 89 }, (_, step) => ({ message: `step ${step + 1}` })),
+  );
   const hashes = (await repository.git('rev-list', 'HEAD')).trim().split('\n');
   for (const [at, names] of crowds) {
     for (const name of names) {
