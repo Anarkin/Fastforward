@@ -127,7 +127,7 @@ suite('Commit messages', () => {
   test('allows the types CONTRIBUTING.md lists, in its order', async () => {
     const { types } = await loadCommitMessage();
     const contributing = fs.readFileSync(
-      path.join(__dirname, '..', '..', '..', '..', 'CONTRIBUTING.md'),
+      path.join(__dirname, '..', '..', '..', '..', 'docs', 'CONTRIBUTING.md'),
       'utf8',
     );
     const listed = /^ {2}- Allowed types: (.+)$/m.exec(contributing)?.[1];

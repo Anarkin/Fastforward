@@ -1,3 +1,5 @@
+- @README.md
+- @CONTRIBUTING.md
 - @ARCHITECTURE.md
 - @WORKFLOW.md
 - @features/INDEX.md
