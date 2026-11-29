@@ -100,7 +100,10 @@ function killWithChildren(child: ChildProcess): void {
 export const baseSettings = {
   scrolling: { smooth: true },
   text: { wordWrap: false },
-  tools: { diff: { diffLayout: 'inline' } },
+  tools: {
+    diff: { diffLayout: 'inline' },
+    git: { columnWidths: [300, 300] },
+  },
 };
 
 export function savedTabs(
