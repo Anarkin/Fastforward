@@ -165,6 +165,7 @@
   padding: 0 5px;
   font-family: var(--monospace-font-family);
   font-size: var(--monospace-font-size);
+  letter-spacing: calc(var(--text-advance) - 1ch);
   line-height: var(--keycap-line, var(--row-line-height));
   text-align: center;
 }

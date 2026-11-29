@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { cascaded, matchingRules, resolved } from '../../../helpers/cascade';
 import { diffView } from '../../../helpers/styleMarkup';
-import { compact, looks, noop } from './stylesheetFixtures';
+import { compact, css, looks, noop } from './stylesheetFixtures';
 import { TerminalTool } from '../../../../tools/terminal/page/tool';
 import { CellGridProbe } from '../../../../shell/page/cellGridProbe';
 import {
@@ -78,7 +78,44 @@ const pathSpacing = (box: string) =>
     ),
   );
 
+const monospaceRules = () =>
+  [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(
+    ([, selector = '', body = '']) => {
+      const declared = (property: string) =>
+        new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]*)`)
+          .exec(body)?.[1]
+          ?.trim();
+      const family = declared('font-family');
+      const size = declared('font-size');
+      return family?.includes('--monospace-font-family') === true ||
+        size?.includes('--monospace-font-size') === true
+        ? [
+            {
+              selector: selector.trim().replaceAll(/\s+/g, ' '),
+              drawn: [family, size, compact(declared('letter-spacing'))],
+            },
+          ]
+        : [];
+    },
+  );
+
 suite('Style', () => {
+  test('draws every text of the page in the monospace font at its size and spaced on the grid of the text, as the text drawn as cells is, so code, paths, names, keys and fields look alike in every tool, as a rule that set the font alone left a path in the diff wider than in the editor', () => {
+    const rules = monospaceRules();
+    assert.ok(rules.length >= 20, String(rules.length));
+    assert.deepStrictEqual(
+      rules.filter(
+        ({ drawn }) =>
+          drawn[0] !== 'var(--monospace-font-family)' ||
+          drawn[1] !== 'var(--monospace-font-size)' ||
+          !/^calc\(var\(--(?:text|diff|commander)-advance\) - 1ch\)$/.test(
+            drawn[2] ?? '',
+          ),
+      ),
+      [],
+    );
+  });
+
   test('draws each part of a path and the separator after it in the color of the text, whatever color the box around it has, so a path looks alike everywhere, a file of a color group in its color and a hidden part dimmed in its own', () => {
     const boxes = [
       'open-with-folders',

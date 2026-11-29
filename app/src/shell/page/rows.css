@@ -39,6 +39,7 @@
 .tree-row .path {
   font-family: var(--monospace-font-family);
   font-size: var(--monospace-font-size);
+  letter-spacing: calc(var(--text-advance) - 1ch);
 }
 
 .row .change-mark {
@@ -46,6 +47,7 @@
   margin-right: 1ch;
   font-family: var(--monospace-font-family);
   font-size: var(--monospace-font-size);
+  letter-spacing: calc(var(--text-advance) - 1ch);
   white-space: pre;
 }
 

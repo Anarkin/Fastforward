@@ -109,6 +109,7 @@
 .markdown tt {
   font-family: var(--monospace-font-family);
   font-size: var(--monospace-font-size);
+  letter-spacing: calc(var(--text-advance) - 1ch);
 }
 
 .markdown :not(pre) > code {
