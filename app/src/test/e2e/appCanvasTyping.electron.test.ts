@@ -213,7 +213,11 @@ suite('App canvas typing', () => {
     await page.mouse.dblclick(box.x + 40, box.y + 40);
     for (let at = 0; at < 3; at++) {
       await page.keyboard.press('Escape');
-      assert.strictEqual(await canvasTabs.count(), 1, String(at));
+      assert.strictEqual(
+        await untilSettled(() => canvasTabs.count(), 'the canvas tabs'),
+        1,
+        String(at),
+      );
     }
     await page.keyboard.press('Escape');
     await canvasTabs.waitFor({ state: 'detached' });
