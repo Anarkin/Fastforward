@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterEach, beforeEach, suite, test } from 'vitest';
+import { afterEach, beforeEach, suite, test, vi } from 'vitest';
 import { maxImageSize } from '../../../../../lib/shared/images';
 import { viewedFileUrl } from '../../../../../tools/viewer/shared/files';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
@@ -14,7 +14,10 @@ suite('Viewer tool serving the files of a tab', () => {
     opened = tempFolder('viewer');
   });
 
-  afterEach(() => removeFolder(opened));
+  afterEach(() => {
+    vi.restoreAllMocks();
+    removeFolder(opened);
+  });
 
   test('serves the images of a viewing tab, the file viewed and those a document shows, refusing other files, other tabs, relative paths and images too large', async () => {
     const { tool, tabs } = viewer();
@@ -136,6 +139,36 @@ suite('Viewer tool serving the files of a tab', () => {
       assert.strictEqual(served.status, 404);
     },
   );
+  test.skipIf(process.platform !== 'win32')(
+    'reaches no host a document on the local disk names an image on, refusing it before reading anything of its path',
+    async () => {
+      const { tool, tabs } = viewer();
+      tabs.push({ id: '3', tool: 'viewer', root: path.join(opened, 'a.md') });
+      const image = '\\\\fastforward-host.invalid\\share\\picture.png';
+      const touched: string[] = [];
+      for (const name of ['realpath', 'stat', 'readFile'] as const) {
+        const real = fs.promises[name].bind(fs.promises);
+        vi.spyOn(fs.promises, name).mockImplementation(
+          (file: fs.PathLike | fs.promises.FileHandle, ...rest: unknown[]) => {
+            touched.push(typeof file === 'string' ? file : '');
+            return Reflect.apply(real, fs.promises, [file, ...rest]);
+          },
+        );
+      }
+
+      const served = await tool.file(
+        new URL(`fastforward://app${viewedFileUrl('3', image)}`),
+        null,
+      );
+
+      assert.strictEqual(served.status, 404);
+      assert.deepStrictEqual(
+        touched.filter((file) => file.startsWith('\\\\')),
+        [],
+      );
+    },
+  );
+
   test('serves a PDF only to the tab viewing it, by the ranges of bytes asked for, whatever its size', async () => {
     const { tool, tabs } = viewer();
     const book = path.join(opened, 'book.pdf');
