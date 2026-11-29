@@ -298,6 +298,44 @@ suite('App', () => {
     }
   });
 
+  test('peeks at the message of the selected commit on Alt with its author and date where its row draws them, rather than at the end of its subject, so nothing moves as the message opens over the row', async () => {
+    await commitRow(page, 'second').click();
+    const row = await page.evaluate(() => {
+      const host = [...document.querySelectorAll('*')].find(
+        (each) => each instanceof HTMLElement && each.seenTexts !== undefined,
+      );
+      if (!(host instanceof HTMLElement)) {
+        return undefined;
+      }
+      const commit = host
+        .seenCommits?.()
+        .find((each) => each.subject === 'second');
+      const date = host
+        .seenTexts?.()
+        .find((each) => each.text === commit?.date);
+      return commit === undefined || date === undefined
+        ? undefined
+        : { left: commit.left + date.x, text: date.text };
+    });
+    assert.ok(row, 'the row draws no date');
+    await page.keyboard.down('Alt');
+    try {
+      const date = page.locator('.message-peek .date').first();
+      await date.waitFor();
+      const peeked = await date.evaluate((element) => ({
+        left: element.getBoundingClientRect().left,
+        text: element.textContent,
+      }));
+      assert.strictEqual(peeked.text, row.text);
+      assert.ok(
+        Math.abs(peeked.left - row.left) < 1,
+        `the date of the peek at ${peeked.left}, of the row at ${row.left}`,
+      );
+    } finally {
+      await page.keyboard.up('Alt');
+    }
+  });
+
   test('closes the + menu when + is clicked again, or on Ctrl+T again', async () => {
     const add = page.locator('.tab-add');
     const menu = page.locator('.context-menu', {

@@ -16,7 +16,7 @@ const row: RowHit = {
   top: 54,
   height: 54,
   subjectLeft: 26,
-  subjectWidth: 90,
+  lineWidth: 90,
   bubbles: [],
   merge: dot,
 };

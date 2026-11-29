@@ -487,16 +487,16 @@ export function CommitCanvas({
                 width: 2 * mergeReach,
                 height: 2 * mergeReach,
               };
-        const rowHit = (subject: string, font: string): RowHit => ({
+        const rowHit = (): RowHit => ({
           index,
           top: place.top,
           height: place.height,
           subjectLeft: indent,
-          subjectWidth: runs.measure(subject, font) / scale,
+          lineWidth: room,
           bubbles: record.bubbles,
           merge,
         });
-        record.hit = rowHit('', fontOf(looks.weight));
+        record.hit = rowHit();
         if (look.kind === 'placeholder') {
           const barHeight = 0.7 * looks.size * scale;
           for (const [onLine, share] of [
@@ -522,7 +522,7 @@ export function CommitCanvas({
             : looks.mutedWorkingTree;
           const shownText = fitted(runs, look.text, font, room * scale);
           text(shownText, font, ink, indent, place.top, ground);
-          record.hit = rowHit(shownText, font);
+          record.hit = rowHit();
           return;
         }
         const subjectFont = fontOf(look.checkedOut ? looks.bold : looks.weight);
@@ -536,7 +536,7 @@ export function CommitCanvas({
           ground,
           look.marks?.subject,
         );
-        record.hit = rowHit(subject, subjectFont);
+        record.hit = rowHit();
         const font = fontOf(looks.weight);
         const dateWidth = runs.measure(look.date, font) / scale;
         text(

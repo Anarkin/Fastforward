@@ -18,7 +18,7 @@ const pressed = (
     top: 0,
     height: 20,
     subjectLeft: 0,
-    subjectWidth: 0,
+    lineWidth: 0,
     bubbles: [],
     merge: undefined,
   },

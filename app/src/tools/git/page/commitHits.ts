@@ -28,7 +28,7 @@ export interface RowHit {
   readonly top: number;
   readonly height: number;
   readonly subjectLeft: number;
-  readonly subjectWidth: number;
+  readonly lineWidth: number;
   readonly bubbles: readonly BubbleHit[];
   readonly merge: Box | undefined;
 }

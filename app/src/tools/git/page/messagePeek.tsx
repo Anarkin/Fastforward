@@ -63,7 +63,7 @@ function peekOfRow(
     anchor: {
       left: origin.left + row.subjectLeft,
       top: origin.top + row.top,
-      width: row.subjectWidth,
+      width: row.lineWidth,
       room: { top: room.top, bottom: room.bottom },
     },
   };

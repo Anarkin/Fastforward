@@ -62,7 +62,7 @@ async function inList(
         top: index * rowHeight,
         height: rowHeight,
         subjectLeft: 8,
-        subjectWidth: 40,
+        lineWidth: 40,
         bubbles: [],
         merge: undefined,
       })),
