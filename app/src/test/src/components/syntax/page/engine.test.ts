@@ -136,7 +136,7 @@ suite('Syntax', () => {
     );
   });
 
-  test('colors code in Markdown as a string, backticks and all, inline as VS Code does, and indented', async () => {
+  test('colors code in Markdown as a string, backticks and all, inline as VS Code does, and indented, within a heading colored as a keyword', async () => {
     assert.deepStrictEqual(
       await coloredText(
         'a.md',
@@ -144,12 +144,11 @@ suite('Syntax', () => {
       ),
       {
         '0:0': [
-          'keyword #',
+          'keyword # Run ',
           'string `src/<path>`',
-          'keyword [',
+          'keyword  in a [',
           'string link',
-          'keyword ](',
-          'keyword )',
+          'keyword ](x)',
         ],
         '0:1': [],
         '0:2': ['string     let a = 1;'],

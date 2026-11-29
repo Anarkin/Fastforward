@@ -12,6 +12,7 @@ const kinds = [
       'variable.language',
       'punctuation',
       'meta.brace',
+      'markup.heading',
     ],
   },
   {

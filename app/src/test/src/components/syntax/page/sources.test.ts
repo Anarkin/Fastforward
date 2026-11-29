@@ -159,6 +159,20 @@ suite('Syntax', () => {
     ]);
   });
 
+  test('colors a heading of Markdown, its marks and its title, in the color of keywords, as VS Code colors a heading', async () => {
+    const lines = ['# Workflow', '', '## Running tests'];
+    const ranges = syntaxRanges(await loadLanguages(['markdown']), [
+      { language: 'markdown', lines, keys: sideKeys(0, lines) },
+    ]);
+    assert.deepStrictEqual(
+      [ranges.get('0:0'), ranges.get('0:2')],
+      [
+        [{ start: 0, end: 10, kind: 'keyword' }],
+        [{ start: 0, end: 16, kind: 'keyword' }],
+      ],
+    );
+  });
+
   test('tokenizes an empty line only the first time it follows a state, as the state after it follows from that alone, so the empty lines of a file cost nothing more', async () => {
     const { counting, lines: tokenized } = countingLines(
       await loadLanguages(['typescript']),
