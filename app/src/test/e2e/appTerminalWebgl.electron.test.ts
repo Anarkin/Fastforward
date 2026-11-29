@@ -114,4 +114,23 @@ suite('Terminal under the WebGL renderer', () => {
         ),
     );
   });
+
+  test('shows each canvas of the WebGL renderer at its own size in device pixels, as xterm.js rounds that to whole CSS pixels, so the browser stretched it by a fraction of a pixel, blurring what it shows further from its left edge', async () => {
+    const stretched = await page
+      .locator('.terminal-screen canvas')
+      .evaluateAll((canvases) =>
+        canvases.flatMap((canvas) => {
+          const box = canvas.getBoundingClientRect();
+          if (!(canvas instanceof HTMLCanvasElement) || box.width === 0) {
+            return [];
+          }
+          const across = box.width * devicePixelRatio - canvas.width;
+          const down = box.height * devicePixelRatio - canvas.height;
+          return Math.abs(across) > 0.05 || Math.abs(down) > 0.05
+            ? [{ across, down }]
+            : [];
+        }),
+      );
+    assert.deepStrictEqual(stretched, []);
+  });
 });

@@ -61,4 +61,3 @@
 ### Terminal, `terminal`
 
 - Use `xterm.js` with its WebGL renderer on the page and `node-pty` for the shells, as VS Code does
-- The canvases of `xterm.js` take their CSS size from their size in device pixels, as it rounds that to whole CSS pixels, so the browser stretched them by a fraction of a pixel, blurring what they show further from their left edge
