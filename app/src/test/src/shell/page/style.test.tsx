@@ -18,6 +18,7 @@ import {
   scrollbarCover,
 } from '../../../helpers/styleMarkup';
 import { stylesheet } from '../../../helpers/pageSources';
+import { cascaded } from '../../../helpers/cascade';
 import {
   columnEdge,
   looks,
@@ -305,6 +306,24 @@ suite('Style', () => {
       '--scrollbar-round-start': 'var(--radius)',
       '--scrollbar-round-end': 'var(--radius)',
     });
+  });
+
+  test('colors inline code of a Markdown preview as the string color the source of the file colors it, on its gray ground, but leaves the code of a block to the colors of its tokens', () => {
+    const page = rendered(
+      <div className="markdown">
+        <p>
+          <code className="inline">x</code>
+        </p>
+        <pre>
+          <code className="block">x</code>
+        </pre>
+      </div>,
+    );
+    looks(withClass(page, 'inline'), {
+      color: 'var(--color-syntax-string)',
+      background: 'var(--color-border)',
+    });
+    assert.strictEqual(cascaded(withClass(page, 'block'), 'color'), undefined);
   });
 
   test('lets any menu marked as scrolling scroll down, the one of a button as the one opened at the pointer, which alone may be as tall as the window', () => {
