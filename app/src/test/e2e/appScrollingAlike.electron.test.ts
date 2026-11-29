@@ -379,7 +379,12 @@ suite('App scrolling alike', () => {
         `the ${name} to move`,
         3000,
       ).catch(() => undefined);
-      const last = await untilSettled(read, `the ${name} to rest`);
+      const rested = await untilSettled(read, `the ${name} to rest`);
+      const last = rested.onRow
+        ? rested
+        : await untilSettled(read, `the ${name} to rest on a row`, {
+            quiet: 1500,
+          });
       const painted = await page.evaluate(paintedPlaces);
       const samples = painted.map((each) => each.state);
       return {
