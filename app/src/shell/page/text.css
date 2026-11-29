@@ -248,6 +248,49 @@ mark.match,
   letter-spacing: calc(var(--text-advance) - 1ch);
 }
 
+.path-text {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.path-folder,
+.path-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.path-folder {
+  flex: 0 1 auto;
+  direction: rtl;
+}
+
+.path-end {
+  display: flex;
+  flex: none;
+  max-width: 100%;
+}
+
+.path-folder + .path-end {
+  max-width: calc(100% - 2 * max(1ch, var(--text-advance)));
+}
+
+.path-name {
+  flex: 0 1 auto;
+}
+
+.path-flat {
+  flex: none;
+}
+
+.path-duplicates {
+  flex: none;
+  margin-left: var(--text-advance);
+  color: var(--muted-foreground);
+}
+
 .path-row > .path-title {
   min-width: 0;
 }

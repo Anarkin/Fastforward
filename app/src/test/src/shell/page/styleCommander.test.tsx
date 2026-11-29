@@ -595,7 +595,7 @@ suite('Style', () => {
     );
     looks(rendered(<span className="path-duplicates" />), {
       color: 'var(--muted-foreground)',
-      'margin-left': 'var(--commander-advance)',
+      'margin-left': 'var(--text-advance)',
     });
   });
 
@@ -668,7 +668,7 @@ suite('Style', () => {
     looks(withClass(title, 'path-end'), {
       display: 'flex',
       flex: 'none',
-      'max-width': 'calc(100% - 2 * max(1ch, var(--commander-advance)))',
+      'max-width': 'calc(100% - 2 * max(1ch, var(--text-advance)))',
     });
     looks(
       withClass(rendered(<PathTitle path="C:/" looks={[]} />), 'path-end'),
