@@ -96,7 +96,7 @@ export function drawTexts(
         (kind === undefined
           ? undefined
           : (line) => [{ text: line.text, kind }]),
-      marksOf: () => noMarks,
+      marksOf: block.marksOf ?? (() => noMarks),
       showWhitespace: base.blanks,
       widths: base.widths,
       first,

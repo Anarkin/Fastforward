@@ -1,3 +1,4 @@
+import { occurrencesOf } from '../../../components/cells/page/marks';
 import type { SegmentsOf } from '../../../components/cells/page/cellPainting';
 import { languageOf } from '../../../lib/page/languages';
 import type { NodeFile } from '../shared/protocol';
@@ -66,6 +67,7 @@ export interface Drawn {
   readonly titles?: ReadonlyMap<string, string> | undefined;
   readonly files?: Readonly<Record<string, NodeFile>> | undefined;
   readonly scrolls?: ReadonlyMap<string, number> | undefined;
+  readonly sought?: string | undefined;
 }
 
 type NodeLooks = Pick<Drawn, 'colorsOf' | 'titles' | 'files' | 'scrolls'>;
@@ -518,8 +520,13 @@ export function screenOf({
   titles,
   files,
   scrolls,
+  sought,
 }: Drawn): Screen {
-  const painter = new Painter(emptyScreen(view));
+  const copiesIn = occurrencesOf(sought);
+  const painter = new Painter(
+    emptyScreen(view),
+    sought === undefined ? undefined : (row) => copiesIn(row.row.text),
+  );
   const boxes = new Map(
     board.nodes.map((node) => [node.id, boxOf(node, unit)]),
   );

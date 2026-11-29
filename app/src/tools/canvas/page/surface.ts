@@ -126,6 +126,7 @@ export interface Shown {
   readonly titles?: ReadonlyMap<string, string> | undefined;
   readonly files?: Readonly<Record<string, NodeFile>> | undefined;
   readonly scrolls?: ReadonlyMap<string, number> | undefined;
+  readonly sought?: string | undefined;
   readonly zoom?: number;
 }
 
@@ -306,6 +307,7 @@ export class BoardSurface {
       titles: shown.titles,
       files: shown.files,
       scrolls: shown.scrolls,
+      sought: shown.sought,
     });
     cells.frame.reset();
     cells.under.reset();

@@ -1,5 +1,6 @@
 import type { SegmentsOf } from '../../../components/cells/page/cellPainting';
 import type { ScreenRow } from '../../../components/cells/page/lines';
+import type { FindMark } from '../../../components/cells/page/marks';
 import type { TextSelection } from '../../../components/cells/page/textSelection';
 import type { Box } from './grid';
 
@@ -34,6 +35,7 @@ export interface TextBlock {
   readonly kind?: string | undefined;
   readonly selection?: TextSelection | undefined;
   readonly segmentsOf?: SegmentsOf | undefined;
+  readonly marksOf?: ((row: ScreenRow) => readonly FindMark[]) | undefined;
 }
 
 export interface Caret {
@@ -116,7 +118,10 @@ export const armKindOf = (
 export class Painter {
   private owned = 0;
 
-  constructor(readonly screen: Screen) {}
+  constructor(
+    readonly screen: Screen,
+    private readonly marksOf?: (row: ScreenRow) => readonly FindMark[],
+  ) {}
 
   nextOwner(): number {
     return this.owned++;
@@ -137,7 +142,11 @@ export class Painter {
   }
 
   text(block: TextBlock): void {
-    this.screen.texts.push(block);
+    this.screen.texts.push(
+      block.marksOf === undefined && this.marksOf !== undefined
+        ? { ...block, marksOf: this.marksOf }
+        : block,
+    );
   }
 
   indexOf(column: number, row: number): number | undefined {

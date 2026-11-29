@@ -1,3 +1,4 @@
+import { soughtCopy } from '../../../lib/shared/textMatches';
 import {
   characterDeleted,
   groupDeleted,
@@ -85,4 +86,19 @@ export const allSelected = (caret: Caret): Caret => ({
 export function selectedText(caret: Caret): string {
   const { from, to } = spanOf(caret);
   return caret.text.slice(from, to);
+}
+
+export function soughtOf(
+  caret: Caret | undefined,
+  marking: boolean,
+): string | undefined {
+  if (caret === undefined || !marking || caret.anchor === caret.head) {
+    return undefined;
+  }
+  return soughtCopy(
+    caret.text.slice(
+      Math.min(caret.anchor, caret.head),
+      Math.max(caret.anchor, caret.head),
+    ),
+  );
 }

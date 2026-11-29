@@ -4,7 +4,6 @@ import { useCellTable } from '../../../lib/page/cellTable';
 import { watchDevicePixels } from '../../../lib/page/devicePixels';
 import { Words } from '../../../lib/page/name';
 import { PathTitle } from '../../../lib/page/pathTitle';
-import { keyPressed } from '../../../lib/page/shortcuts';
 import { clicked, wheeled } from '../../../lib/shared/keymap';
 import { useShell, useShellActions } from '../../../shell/page/store';
 import type { Board } from '../shared/board';
@@ -41,16 +40,17 @@ import { offsetIn, typedLayout } from './typedLayout';
 import { spanAt } from './nodeText';
 import { grippedReach } from '../../../components/cells/page/textSelection';
 import { useTypingSession } from './typingSession';
-import { typingKeyed } from './typingKeys';
+import { soughtOf } from './typing';
 import { useTypedScroll } from './typedScroll';
 import { useThumbDrag } from './thumbDrag';
+import { useBoardTypingKeys } from './boardTypingKeys';
 import { movedTo } from './typing';
 import { endAt } from './edgeHandles';
 import { markAt } from './wiring';
 import { boxOf } from './grid';
 import { useBoardClipboard } from './boardClipboard';
 import { useBoardKeys } from './boardKeys';
-import { typedTextOf, typesOneLine } from './typedTexts';
+import { typedTextOf } from './typedTexts';
 import { wheelZoom } from './zoom';
 import { useSignTips } from './signTipping';
 
@@ -75,6 +75,7 @@ export function BoardView() {
   const zoomed = useCanvas(zoomShown);
   const scrolling = useShell((state) => state.scrolling);
   const whitespace = useShell((state) => state.textView.showWhitespace);
+  const occurrences = useShell((state) => state.textView.highlightOccurrences);
   const {
     pan,
     originOf,
@@ -105,7 +106,6 @@ export function BoardView() {
   const ghostAt = useRef<Cell>(undefined);
   const lastAt = useRef<Cell>(undefined);
   const markedAt = useRef<string>(undefined);
-  const held = useRef(false);
   const choosing = useRef<number>(undefined);
   const gripped = useRef<{
     readonly first: number;
@@ -125,6 +125,11 @@ export function BoardView() {
     typedScroll.keepScroll(painted),
   );
   const { scrolledTyped } = typedScroll;
+  const { held, keyDown, keyUp, blurred } = useBoardTypingKeys(
+    tab,
+    board,
+    drawn,
+  );
   const { pressThumb, moveThumb, letGoThumb, overThumb } = useThumbDrag(
     board,
     drawn,
@@ -180,6 +185,10 @@ export function BoardView() {
         titles,
         files,
         scrolls,
+        sought:
+          choosing.current === undefined
+            ? soughtOf(typing, occurrences)
+            : undefined,
         zoom: zoomed,
       });
       placeContext(
@@ -265,6 +274,10 @@ export function BoardView() {
         titles,
         files,
         scrolls,
+        sought:
+          choosing.current === undefined
+            ? soughtOf(typing, occurrences)
+            : undefined,
         zoom: zoomed,
       });
       placeContext(
@@ -289,6 +302,7 @@ export function BoardView() {
     titles,
     files,
     scrolls,
+    occurrences,
     zoomed,
     placeContext,
   ]);
@@ -599,6 +613,7 @@ export function BoardView() {
     if (choosing.current === event.pointerId) {
       choosing.current = undefined;
       gripped.current = undefined;
+      repaint();
       return;
     }
     const going = pressing.current;
@@ -706,42 +721,6 @@ export function BoardView() {
     }
   };
 
-  const keyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const now = tab === undefined ? undefined : typingOf(tab);
-    const known = drawn.current;
-    if (tab !== undefined && now !== undefined) {
-      const layout =
-        known === undefined || board === undefined
-          ? undefined
-          : typedLayout(board, known.unit, known.widths, now);
-      const done = typingKeyed(
-        event.nativeEvent,
-        now,
-        layout,
-        typesOneLine(board, now.id),
-      );
-      if (done !== undefined) {
-        event.preventDefault();
-        if (done.kind === 'stop') {
-          stopTyping(tab);
-        } else {
-          typed(tab, done.caret);
-        }
-        return;
-      }
-    }
-    hold(event, true);
-  };
-
-  const hold = (event: React.KeyboardEvent<HTMLDivElement>, down: boolean) => {
-    if (keyPressed(canvasKeymap.panHeld, event.nativeEvent) === undefined) {
-      return;
-    }
-    event.preventDefault();
-    held.current = down;
-    event.currentTarget.classList.toggle('pan-held', down);
-  };
-
   return (
     <section className="column board">
       <div className={probeRowClass} ref={unitProbe} aria-hidden="true" />
@@ -775,11 +754,8 @@ export function BoardView() {
         }}
         onDrop={dropped}
         onKeyDown={keyDown}
-        onKeyUp={(event) => hold(event, false)}
-        onBlur={(event) => {
-          held.current = false;
-          event.currentTarget.classList.remove('pan-held');
-        }}
+        onKeyUp={keyUp}
+        onBlur={blurred}
       >
         <div className="board-host" ref={host} />
         <div className={probeRowClass} ref={probe} aria-hidden="true" />

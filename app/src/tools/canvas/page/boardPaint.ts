@@ -32,6 +32,7 @@ interface Painted {
   readonly titles?: ReadonlyMap<string, string> | undefined;
   readonly files?: Readonly<Record<string, NodeFile>> | undefined;
   readonly scrolls?: ReadonlyMap<string, number> | undefined;
+  readonly sought?: string | undefined;
   readonly zoom?: number;
 }
 
@@ -55,6 +56,7 @@ export function paint(
     titles,
     files,
     scrolls,
+    sought,
     zoom,
   }: Painted,
 ): Drawn | undefined {
@@ -88,6 +90,7 @@ export function paint(
     titles,
     files,
     scrolls,
+    sought,
     zoom,
   });
 }
