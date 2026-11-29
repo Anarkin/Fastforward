@@ -64,7 +64,7 @@ const placed = (row: number, column = 0) => ({
 });
 
 suite('Rows the cells show, told when asked', () => {
-  test('tells of each row drawn its text, where on the page it stands and how wide its cells are, the pieces of code in it with their kinds and where its line breaks or goes on, so a test reads what the cells show though no element holds it', () => {
+  test('tells of each row drawn its text, where on the page it stands and how wide its cells are, the pieces of code in it with their kinds and where its line breaks or goes on, so a test reads what the cells show though no element holds it, rather than from elements kept beside the canvas with the text of the rows, which every scroll would pay for, whose characters would stand where the browser lays them out rather than where the canvas draws them, and which drew marks of their own over the cells once', () => {
     const colored = withPart(
       coloredText('const one\nlast\n', 'utf-8', false),
       packedPart([[{ start: 0, end: 5, kind: 'keyword' }], [], []], 0, true),

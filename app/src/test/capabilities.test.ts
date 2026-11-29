@@ -87,7 +87,7 @@ suite('Capabilities', () => {
     ]);
   });
 
-  test('hides an element the page reads a look from by one maker of probes of the cells, which every list, view and canvas takes its rows to read from, the shell measuring the fonts and the cursor of a text box by boxes of its own outside any view', () => {
+  test('hides an element the page reads a look from by one maker of probes of the cells, which every list, view and canvas takes its colors, fonts and places from, as the stylesheet styles the classes of the probes, so the theme stays in the stylesheets and the settings, the shell measuring the fonts and the cursor of a text box by boxes of its own outside any view', () => {
     heldBy(/visibility(?: = |: )'hidden'/, [
       'components/cells/page/listLooks.ts',
       'shell/page/textCursor.ts',
@@ -154,6 +154,24 @@ suite('Capabilities', () => {
       /import \{[^}]*\btipOf\b[^}]*\} from '[^']*\/tips'|getAttribute\(\s*'data-tip/,
       ['lib/page/tips.ts', 'shell/page/tipWatch.ts'],
     );
+  });
+
+  test('draws a glyph on an opaque canvas of the browser filled with the ground the glyph stands on, which the GPU draws, so it has subpixel edges at every scale, as Chromium draws the text of the rest of the app, as a canvas the CPU draws was up to 8 levels off the text of the page', () => {
+    assert.deepStrictEqual(
+      [
+        'components/cells/page/glyphAtlas.ts',
+        'components/cells/page/runAtlas.ts',
+      ].filter(
+        (atlas) =>
+          !/getContext\('2d', \{ alpha: false \}\)/.test(read(atlas)) ||
+          /willReadFrequently/.test(read(atlas)),
+      ),
+      [],
+    );
+  });
+
+  test('asks Chromium for no GPU it does not trust, so the app draws only where Chromium allows WebGPU, which it draws in software nowhere, as it draws WebGL, the tests and the start of the packaged app alone turning it on in software for the machines of CI, which have no GPU', () => {
+    heldBy(/unsafe-webgpu|ignore-gpu-blocklist|use-webgpu-adapter/, []);
   });
 
   test('makes no font of its own, the sign of a character that shows nothing and the signs of whitespace drawn in the monospace font of the settings, rather than by pictures or a font of the app, as two letters of a name drawn in a cell told no one what the character was and a font of the app needed making on every page', () => {

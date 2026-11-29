@@ -57,7 +57,7 @@ suite('View of cells', () => {
     assert.strictEqual(dotBoxOf(undefined, 2, 36).hairline, 2);
   });
 
-  test('moves the canvas onto the whole device pixel nearest to where the text starts, across and down, and says by what part of a pixel its glyphs are to be drawn off it, none where the text starts on a pixel', () => {
+  test('moves the canvas onto the whole device pixel nearest to where the text starts, across and down, and says by what part of a pixel its glyphs are to be drawn off it, none where the text starts on a pixel, as Chromium draws a text off the pixel it starts within, half a pixel at 125%', () => {
     assert.deepStrictEqual(nudgeOf(16.4, 71.2, 1.25), {
       shift: -0.5,
       left: 0.4,

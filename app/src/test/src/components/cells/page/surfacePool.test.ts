@@ -25,7 +25,7 @@ suite('Pool of the surfaces cells are drawn on', () => {
     assert.deepStrictEqual(log, ['surface 1 rested']);
   });
 
-  test('makes a surface for a view shown beside another, and keeps one of the two once both are gone', () => {
+  test('makes a surface for a view shown beside another, as a Markdown document shows as many code blocks at once as it has in sight, and keeps one of the two once both are gone', () => {
     const { log, surfaces } = pool();
     const first = surfaces.taken();
     const second = surfaces.taken();

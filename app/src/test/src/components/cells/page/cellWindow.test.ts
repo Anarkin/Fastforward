@@ -12,7 +12,7 @@ const margin = { rows: 10, columns: 20 };
 const shown = { left: 0, top: 100, right: 800, bottom: 500 };
 
 suite('Cells of a block in sight', () => {
-  test('takes the rows and the columns of a block that are in sight and some around them, so a scroll finds them drawn, and no more than the block has', () => {
+  test('takes the rows and the columns of a block that are in sight and some around them, so a scroll finds them drawn, and no more than the block has, as a canvas can be no taller or wider than a texture of the GPU and a block may have thousands of lines', () => {
     assert.deepStrictEqual(
       cellWindow(
         { left: 40, top: -900, rows: 400, columns: 300 },
