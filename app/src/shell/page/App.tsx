@@ -169,13 +169,13 @@ export function App({ name, post, listen, dropFiles }: Props) {
               <TabBar menu={<AppMenu />} />
               <ShellMenu />
               <PathMenu />
-              <Popups />
               <Notices />
               <Tooltip />
               <div className="tool-area">
                 <ToolViews />
                 <CellGridProbe onGrid={tellCellGrid} />
               </div>
+              <Popups />
               <NoticeKey />
             </div>
           </FollowPathContext>

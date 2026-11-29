@@ -12,6 +12,7 @@ import {
   select,
   sharedCommanderApp,
 } from './commanderAppFixtures';
+import { untilSettled } from './waits';
 
 const bigSize = 4 * 1024 * 1024 * 1024;
 
@@ -129,8 +130,22 @@ suite('App commander journeys', () => {
   });
 
   test('asks before quitting while a copy runs, saying quitting stops it, Cancel keeping the app and the copy running', async () => {
-    const { big, into } = await bigCopy('quit');
+    const from = path.join(opened, 'quit-from');
+    const into = path.join(opened, 'quit-into');
+    fs.mkdirSync(from);
+    fs.mkdirSync(into);
+    fs.writeFileSync(path.join(from, 'held.txt'), 'new');
+    fs.writeFileSync(path.join(into, 'held.txt'), 'old');
     try {
+      await openBoth(from, into);
+      await select('held');
+      await page.keyboard.press('F5');
+      await page.locator('.confirm-popup').waitFor();
+      await page.keyboard.press('Enter');
+      const held = page.locator('.transfer-clash-path', {
+        hasText: 'held.txt',
+      });
+      await held.first().waitFor();
       void app.evaluate(({ app: running }) => running.quit());
       const quitting = page.locator('.confirm-popup', {
         hasText: strings.commander.quitStopsTransfers,
@@ -146,13 +161,18 @@ suite('App commander journeys', () => {
         ),
         1,
       );
-      const stop = button(strings.commander.stopTransfer);
-      if ((await stop.count()) > 0) {
-        await stop.click();
-      }
+      assert.strictEqual(
+        await untilSettled(() => held.count(), 'the question of the copy'),
+        1,
+      );
+      await button(strings.commander.stopTransfer).click();
       await page.locator('.transfer-popup').waitFor({ state: 'detached' });
+      assert.strictEqual(
+        fs.readFileSync(path.join(into, 'held.txt'), 'utf8'),
+        'old',
+      );
     } finally {
-      fs.rmSync(big, { force: true });
+      fs.rmSync(from, { recursive: true, force: true });
       fs.rmSync(into, { recursive: true, force: true });
     }
   });
