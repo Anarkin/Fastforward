@@ -72,7 +72,9 @@ function writeSettings(style: CursorStyle, blink = false): void {
   );
 }
 
-export async function partsInPage(): Promise<JSHandle<PageParts>> {
+let bundled: Promise<string> | undefined;
+
+const partsBundled = async (): Promise<string> => {
   const built = await esbuild.build({
     stdin: {
       contents: [
@@ -92,9 +94,12 @@ export async function partsInPage(): Promise<JSHandle<PageParts>> {
     globalName: 'cursorPartsOfTheApp',
     write: false,
   });
-  return page.evaluateHandle<PageParts>(
-    `${built.outputFiles[0].text};cursorPartsOfTheApp`,
-  );
+  return built.outputFiles[0].text;
+};
+
+export async function partsInPage(): Promise<JSHandle<PageParts>> {
+  bundled ??= partsBundled();
+  return page.evaluateHandle<PageParts>(`${await bundled};cursorPartsOfTheApp`);
 }
 
 let windowId: number;
