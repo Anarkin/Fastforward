@@ -2,11 +2,15 @@
 
 - How to test, commit and push a change quickly and safely; keep it up to date with what you learn doing it
 
+## Fixing
+
+- Write the test of a fix first and watch it fail, then fix it
+
 ## Running tests
 
 - Run only what a change reaches, while working and before a commit; the whole suite is CI's
 - Run the tests in `app/`; the tests of `src/<path>` are in `src/test/src/<path>`, and those of `scripts/<path>` in `src/test/scripts/<path>`
-- While working, run only the test files of what changed, by path: `npx vitest run <files>`; a test written for a fix runs first, and fails; imports don't pick the tests: `strings.ts` and the shared protocols reach nearly every test file, so `vitest related` and `--changed` select almost all of them
+- While working, run only the test files of what changed, by path: `npx vitest run <files>`; imports don't pick the tests: `strings.ts` and the shared protocols reach nearly every test file, so `vitest related` and `--changed` select almost all of them
 - Tests check the app's sentences word for word: after rewording one in `strings.ts`, search `src/test` for the old text and run the files that have it
 - Leave the whole suite to CI, which runs it on Windows, macOS and Linux for every push to `main` and every pull request, never locally: after changing the test harness or `vitest.config.mts`, run one file of each project it reaches, and after changing a fixture, the files that use it
 
