@@ -89,10 +89,10 @@ suite('Canvas typing keys', () => {
     assert.strictEqual(keyed(' ', at(0)), undefined);
   });
 
-  test('starts a new line on Enter and deletes a character or a word on Backspace and Delete', () => {
+  test('starts a new line on Enter, dropping the blanks after the caret as the editor does, and deletes a character or a word on Backspace and Delete', () => {
     assert.deepStrictEqual(typedBy('Enter', at(2)), {
       kind: 'caret',
-      caret: { text: 'ab\n cd ef', anchor: 3, head: 3 },
+      caret: { text: 'ab\ncd ef', anchor: 3, head: 3 },
     });
     assert.deepStrictEqual(typedBy('Backspace', at(2)), {
       kind: 'caret',

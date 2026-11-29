@@ -13,6 +13,7 @@ import {
   linkSegments,
   paintLine,
   paintText,
+  thumbOf,
   seeTexts,
   textAreaOf,
 } from './textBlocks';
@@ -64,9 +65,10 @@ export interface Drawn {
   readonly colorsOf?: ColorsOf | undefined;
   readonly titles?: ReadonlyMap<string, string> | undefined;
   readonly files?: Readonly<Record<string, NodeFile>> | undefined;
+  readonly scrolls?: ReadonlyMap<string, number> | undefined;
 }
 
-type NodeLooks = Pick<Drawn, 'colorsOf' | 'titles' | 'files'>;
+type NodeLooks = Pick<Drawn, 'colorsOf' | 'titles' | 'files' | 'scrolls'>;
 
 export type ColorsOf = (
   id: string,
@@ -79,6 +81,9 @@ export interface TypedNode {
   readonly text: string;
   readonly anchor: number;
   readonly head: number;
+  readonly assoc?: number | undefined;
+  readonly scroll?: number | undefined;
+  readonly scrollFree?: true | undefined;
 }
 
 const noneSelected: ReadonlySet<string> = new Set();
@@ -291,7 +296,21 @@ function paintNode(
   const area = textAreaOf(box);
   const { body } = shownText;
   if (body === undefined) {
-    paintText(painter, { owner, area, widths, typed, ...shownText });
+    const painted = paintText(painter, {
+      owner,
+      area,
+      widths,
+      typed,
+      scroll: looks.scrolls?.get(node.id),
+      ...shownText,
+    });
+    const thumb =
+      painted === undefined
+        ? undefined
+        : thumbOf(area.rows, painted.total, painted.scroll);
+    for (let at = 0; at < (thumb?.rows ?? 0); at++) {
+      painter.thicken(right, area.row + (thumb?.top ?? 0) + at);
+    }
     return;
   }
   const headRows = Math.min(
@@ -498,6 +517,7 @@ export function screenOf({
   colorsOf,
   titles,
   files,
+  scrolls,
 }: Drawn): Screen {
   const painter = new Painter(emptyScreen(view));
   const boxes = new Map(
@@ -535,6 +555,7 @@ export function screenOf({
         colorsOf,
         titles,
         files,
+        scrolls,
       });
     }
   };

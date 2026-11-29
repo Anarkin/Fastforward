@@ -75,13 +75,29 @@ export const sidewaysOf = (
     ? 0
     : Math.max(0, place.column - (place.column >= whole ? room : room - 1));
 
-export const scrollOf = (place: Place | undefined, area: Box): number =>
-  Math.max(0, (place?.row ?? 0) - (area.rows - 1));
+export function scrollOf(
+  place: Place | undefined,
+  area: Box,
+  rows: number,
+  kept = 0,
+): number {
+  const most = Math.max(0, rows - area.rows);
+  const within = Math.max(0, Math.min(kept, most));
+  if (place === undefined) {
+    return within;
+  }
+  return Math.min(
+    Math.max(within, place.row - (area.rows - 1), 0),
+    Math.max(0, place.row),
+  );
+}
 
 export interface Typed {
   readonly anchor: number;
   readonly head: number;
   readonly assoc?: number | undefined;
+  readonly scroll?: number | undefined;
+  readonly scrollFree?: true | undefined;
 }
 
 function selectionOf(
@@ -118,6 +134,7 @@ export function paintText(
     text,
     widths,
     typed,
+    scroll: kept,
     segmentsOf,
   }: {
     readonly owner: number;
@@ -125,18 +142,24 @@ export function paintText(
     readonly text: string;
     readonly widths: TextWidths;
     readonly typed?: Typed | undefined;
+    readonly scroll?: number | undefined;
     readonly segmentsOf?: SegmentsOf | undefined;
   },
-): void {
+): { readonly scroll: number; readonly total: number } | undefined {
   if (area.room <= 0 || area.rows <= 0) {
-    return;
+    return undefined;
   }
   const rows = rowsOf(text, area.wrapAt, widths);
   const place =
     typed === undefined
       ? undefined
       : placeOf(rows, typed.head, widths, typed.assoc);
-  const scroll = scrollOf(place, area);
+  const scroll = scrollOf(
+    typed?.scrollFree === true ? undefined : place,
+    area,
+    rows.length,
+    typed === undefined ? kept : typed.scroll,
+  );
   painter.text({
     owner,
     column: area.column,
@@ -147,7 +170,11 @@ export function paintText(
     selection: typed === undefined ? undefined : selectionOf(rows, typed),
     segmentsOf,
   });
-  if (place !== undefined && place.row - scroll < area.rows) {
+  if (
+    place !== undefined &&
+    place.row >= scroll &&
+    place.row - scroll < area.rows
+  ) {
     painter.caret({
       start: area.column,
       column: area.column + place.column,
@@ -156,6 +183,24 @@ export function paintText(
       under: place.under,
     });
   }
+  return { scroll, total: rows.length };
+}
+
+export function thumbOf(
+  shown: number,
+  total: number,
+  scroll: number,
+): { readonly top: number; readonly rows: number } | undefined {
+  if (total <= shown || shown <= 0) {
+    return undefined;
+  }
+  const rows = Math.max(
+    1,
+    Math.min(shown, Math.round((shown * shown) / total)),
+  );
+  const room = shown - rows;
+  const top = Math.round((scroll / (total - shown)) * room);
+  return { top: Math.max(0, Math.min(room, top)), rows };
 }
 
 export function paintLine(

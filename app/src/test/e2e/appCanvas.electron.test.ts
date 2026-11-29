@@ -567,6 +567,8 @@ suite('App canvas', () => {
       { accepted: (copied) => copied === 'two three' },
     );
     await page.keyboard.press('Escape');
+    await cursorShown('the cursor kept once the selection is dropped', true);
+    await page.keyboard.press('Escape');
     await cursorShown('the cursor gone', false);
   });
 

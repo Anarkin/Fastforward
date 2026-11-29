@@ -31,11 +31,15 @@ export function typedLayout(
     text,
     head,
     assoc,
+    scroll,
+    scrollFree,
   }: {
     readonly id: string;
     readonly text: string;
     readonly head: number;
     readonly assoc?: number | undefined;
+    readonly scroll?: number | undefined;
+    readonly scrollFree?: true | undefined;
   },
 ): TypedLayout | undefined {
   const node = board.nodes.find((each) => each.id === id);
@@ -49,7 +53,12 @@ export function typedLayout(
   return {
     area,
     rows,
-    scroll: scrollOf(place, area),
+    scroll: scrollOf(
+      scrollFree === true ? undefined : place,
+      area,
+      rows.length,
+      scroll,
+    ),
     across:
       node.type === 'group'
         ? sidewaysOf(place, area.room, lineWidthOf(text, widths))

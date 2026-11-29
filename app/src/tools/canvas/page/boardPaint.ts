@@ -31,6 +31,7 @@ interface Painted {
   readonly colors?: NodeColors | undefined;
   readonly titles?: ReadonlyMap<string, string> | undefined;
   readonly files?: Readonly<Record<string, NodeFile>> | undefined;
+  readonly scrolls?: ReadonlyMap<string, number> | undefined;
   readonly zoom?: number;
 }
 
@@ -53,6 +54,7 @@ export function paint(
     colors,
     titles,
     files,
+    scrolls,
     zoom,
   }: Painted,
 ): Drawn | undefined {
@@ -85,6 +87,7 @@ export function paint(
         : (id, text, language) => colors.of(id, text, language),
     titles,
     files,
+    scrolls,
     zoom,
   });
 }

@@ -20,6 +20,7 @@ import type { Cell } from './routes';
 import {
   boardShown,
   filesShown,
+  scrollsShown,
   originShown,
   zoomShown,
   selectedShown,
@@ -41,6 +42,8 @@ import { spanAt } from './nodeText';
 import { grippedReach } from '../../../components/cells/page/textSelection';
 import { useTypingSession } from './typingSession';
 import { typingKeyed } from './typingKeys';
+import { useTypedScroll } from './typedScroll';
+import { useThumbDrag } from './thumbDrag';
 import { movedTo } from './typing';
 import { endAt } from './edgeHandles';
 import { markAt } from './wiring';
@@ -68,6 +71,7 @@ export function BoardView() {
   const typing = useCanvas(typingShown);
   const titles = useCanvas((state) => state.titles);
   const files = useCanvas(filesShown);
+  const scrolls = useCanvas(scrollsShown);
   const zoomed = useCanvas(zoomShown);
   const scrolling = useShell((state) => state.scrolling);
   const whitespace = useShell((state) => state.textView.showWhitespace);
@@ -110,6 +114,18 @@ export function BoardView() {
   }>(undefined);
   const paintedBoard = useRef<Board>(undefined);
   const colors = useRef<NodeColors>(undefined);
+  const typedScroll = useTypedScroll(
+    tab,
+    board,
+    typing,
+    drawn,
+    scrolling.wheelRows,
+  );
+  const keepScroll = useEffectEvent((painted: Board) =>
+    typedScroll.keepScroll(painted),
+  );
+  const { scrolledTyped } = typedScroll;
+  const { pressThumb, moveThumb, letGoThumb } = useThumbDrag(board, drawn);
   const placeContext = useTypingSession(body, typing, (caret) => {
     if (tab !== undefined) {
       typed(tab, caret);
@@ -160,6 +176,7 @@ export function BoardView() {
         colors: colors.current,
         titles,
         files,
+        scrolls,
         zoom: zoomed,
       });
       placeContext(
@@ -171,7 +188,12 @@ export function BoardView() {
     }
   };
 
-  const redraw = useEffectEvent(() => repaint());
+  const redraw = useEffectEvent(() => {
+    repaint();
+    if (board !== undefined) {
+      keepScroll(board);
+    }
+  });
 
   useLayoutEffect(() => {
     const element = body.current;
@@ -239,6 +261,7 @@ export function BoardView() {
         colors: colors.current,
         titles,
         files,
+        scrolls,
         zoom: zoomed,
       });
       placeContext(
@@ -247,6 +270,7 @@ export function BoardView() {
         typing,
         element.getBoundingClientRect(),
       );
+      keepScroll(board);
       if (origin === undefined && drawn.current !== undefined) {
         panned(drawn.current.origin);
       }
@@ -261,6 +285,7 @@ export function BoardView() {
     whitespace,
     titles,
     files,
+    scrolls,
     zoomed,
     placeContext,
   ]);
@@ -291,6 +316,10 @@ export function BoardView() {
       known === undefined ||
       (!across && wheeled(canvasKeymap.pan, event) === undefined)
     ) {
+      return;
+    }
+    if (!across && scrolledTyped(tab, known, event)) {
+      event.preventDefault();
       return;
     }
     event.preventDefault();
@@ -372,6 +401,9 @@ export function BoardView() {
       board === undefined ||
       way === undefined
     ) {
+      return;
+    }
+    if (placing === undefined && pressThumb(tab, event)) {
       return;
     }
     const at = cellAt(event, known);
@@ -464,7 +496,7 @@ export function BoardView() {
   };
 
   const move = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (movePan(event)) {
+    if (movePan(event) || moveThumb(event)) {
       return;
     }
     const known = drawn.current;
@@ -557,7 +589,7 @@ export function BoardView() {
   };
 
   const letGo = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (endPan(event)) {
+    if (endPan(event) || letGoThumb(event)) {
       return;
     }
     if (choosing.current === event.pointerId) {

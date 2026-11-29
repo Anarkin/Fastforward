@@ -47,6 +47,8 @@ function without<T>(
   return next;
 }
 
+const noScrolls: ReadonlyMap<string, number> = new Map();
+
 export function createCanvasStore(
   post: (message: CanvasToHost) => void,
   initial: Partial<CanvasSource> = {},
@@ -144,6 +146,7 @@ export function createCanvasStore(
             typings: without(state.typings, tab),
             origins: without(state.origins, tab),
             zooms: without(state.zooms, tab),
+            scrolls: without(state.scrolls, tab),
             selections: without(state.selections, tab),
             colorings: without(state.colorings, tab),
           }));
@@ -245,15 +248,22 @@ export function createCanvasStore(
         if (text === undefined) {
           return;
         }
-        const typing = typingIn(
-          text,
-          {
-            id,
-            anchor: span?.anchor ?? text.length,
-            head: span?.head ?? text.length,
-          },
-          ++sessions,
-        );
+        const scroll = get().scrolls.get(tab)?.get(id);
+        const typing = {
+          ...typingIn(
+            text,
+            {
+              id,
+              anchor: span?.anchor ?? text.length,
+              head: span?.head ?? text.length,
+            },
+            ++sessions,
+          ),
+          ...(scroll !== undefined && {
+            scroll,
+            scrollFree: true as const,
+          }),
+        };
         set((state) => ({
           typings: new Map(state.typings).set(tab, typing),
           selections: new Map(state.selections).set(tab, [id]),
@@ -269,6 +279,7 @@ export function createCanvasStore(
           typings: new Map(state.typings).set(tab, {
             id: typing.id,
             session: typing.session,
+            ...(typing.scroll !== undefined && { scroll: typing.scroll }),
             ...caret,
           }),
         }));
@@ -286,9 +297,50 @@ export function createCanvasStore(
         }
         tabs.changed(tab);
       },
+      scrollNode: (tab, id, scroll) => {
+        if (get().scrolls.get(tab)?.get(id) === scroll) {
+          return;
+        }
+        set((state) => ({
+          scrolls: new Map(state.scrolls).set(
+            tab,
+            new Map(state.scrolls.get(tab)).set(id, scroll),
+          ),
+        }));
+      },
+      scrollsOf: (tab) => get().scrolls.get(tab) ?? noScrolls,
+      scrollTyped: (tab, scroll, free = false) => {
+        const typing = get().typings.get(tab);
+        if (
+          typing === undefined ||
+          (typing.scroll === scroll && (typing.scrollFree === true) === free)
+        ) {
+          return;
+        }
+        const { scrollFree: _was, ...rest } = typing;
+        set((state) => ({
+          typings: new Map(state.typings).set(tab, {
+            ...rest,
+            scroll,
+            ...(free && { scrollFree: true as const }),
+          }),
+        }));
+      },
       stopTyping: (tab) => {
         kept.delete(tab);
-        set((state) => ({ typings: without(state.typings, tab) }));
+        const typing = get().typings.get(tab);
+        set((state) => ({
+          typings: without(state.typings, tab),
+          ...(typing !== undefined && {
+            scrolls: new Map(state.scrolls).set(
+              tab,
+              new Map(state.scrolls.get(tab)).set(
+                typing.id,
+                typing.scroll ?? 0,
+              ),
+            ),
+          }),
+        }));
         tabs.changed(tab);
       },
       edit: (tab, edit) => post({ type: 'edit', tab, edit }),

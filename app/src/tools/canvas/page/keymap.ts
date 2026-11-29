@@ -125,6 +125,29 @@ export const canvasKeymap = {
     { End: 'move', 'Shift+End': 'select' } as const,
     typing,
   ),
+  cursorPage: bind(
+    'Typing',
+    strings.actions.cursorPage,
+    {
+      PageUp: 'up',
+      PageDown: 'down',
+      'Shift+PageUp': 'selectUp',
+      'Shift+PageDown': 'selectDown',
+    } as const,
+    typing,
+  ),
+  indent: bind(
+    'Typing',
+    strings.actions.indent,
+    { Tab: 1, 'Shift+Tab': -1 } as const,
+    typing,
+  ),
+  moveLines: bind(
+    'Typing',
+    strings.actions.moveLines,
+    { 'Alt+ArrowUp': -1, 'Alt+ArrowDown': 1 } as const,
+    typing,
+  ),
   cursorTextEnd: bind(
     'Typing',
     strings.actions.cursorTextEnd,

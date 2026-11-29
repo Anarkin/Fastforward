@@ -55,6 +55,48 @@ const nodeAt = (id: string, x: number) =>
   ({ id, type: 'text', text: '', x, y: 0, width: 70, height: 54 }) as const;
 
 suite('Canvas store typing', () => {
+  test('keeps where the rows of a node typed in are scrolled to as its caret moves, until they are scrolled anew, posting nothing for it', () => {
+    const { store, posted } = opened();
+    store.getState().receive(shown('7', 'Plan'));
+    store.getState().startTyping('7', 'note', { anchor: 0, head: 0 });
+    store.getState().scrollTyped('7', 3);
+    store.getState().typed('7', { text: 'Plan', anchor: 1, head: 1 });
+    assert.strictEqual(store.getState().typingOf('7')?.scroll, 3);
+    store.getState().scrollTyped('7', 1);
+    assert.strictEqual(store.getState().typingOf('7')?.scroll, 1);
+    assert.deepStrictEqual(posted, []);
+  });
+
+  test('keeps where the wheel scrolled a node not typed in, starts typing in it from there without moving its rows, and keeps where its typing left them once it stops', () => {
+    const { store } = opened();
+    store.getState().receive(shown('7', 'Plan'));
+    store.getState().scrollNode('7', 'note', 4);
+    assert.strictEqual(store.getState().scrollsOf('7').get('note'), 4);
+    store.getState().startTyping('7', 'note', { anchor: 0, head: 0 });
+    assert.deepStrictEqual(
+      [
+        store.getState().typingOf('7')?.scroll,
+        store.getState().typingOf('7')?.scrollFree,
+      ],
+      [4, true],
+    );
+    store.getState().scrollTyped('7', 2);
+    store.getState().stopTyping('7');
+    assert.strictEqual(store.getState().scrollsOf('7').get('note'), 2);
+    assert.strictEqual(store.getState().scrollsOf('8').size, 0);
+  });
+
+  test('lets the wheel scroll the rows away from the caret until the caret moves, which brings them back to it', () => {
+    const { store } = opened();
+    store.getState().receive(shown('7', 'Plan'));
+    store.getState().startTyping('7', 'note', { anchor: 0, head: 0 });
+    store.getState().scrollTyped('7', 2, true);
+    assert.strictEqual(store.getState().typingOf('7')?.scrollFree, true);
+    store.getState().typed('7', { text: 'Plan', anchor: 1, head: 1 });
+    assert.strictEqual(store.getState().typingOf('7')?.scrollFree, undefined);
+    assert.strictEqual(store.getState().typingOf('7')?.scroll, 2);
+  });
+
   test('types into a text node where asked, selecting it, and posts a change of its text under the number of the typing, but no move of the caret', () => {
     const { store, posted } = opened();
     store.getState().receive(shown('7', 'Plan'));

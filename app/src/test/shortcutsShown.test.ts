@@ -63,6 +63,7 @@ const owned = [...new Set(named.map(({ binding }) => ownerOf(binding)))];
 const keysAlone: readonly string[] = [
   'canvasKeymap.connect',
   'canvasKeymap.cursorCharacter',
+  'canvasKeymap.cursorPage',
   'canvasKeymap.cursorRow',
   'canvasKeymap.cursorTextEnd',
   'canvasKeymap.cursorWord',
@@ -70,8 +71,10 @@ const keysAlone: readonly string[] = [
   'canvasKeymap.deleteCharacter',
   'canvasKeymap.deleteWord',
   'canvasKeymap.home',
+  'canvasKeymap.indent',
   'canvasKeymap.leave',
   'canvasKeymap.move',
+  'canvasKeymap.moveLines',
   'canvasKeymap.newLine',
   'canvasKeymap.pan',
   'canvasKeymap.panAcross',

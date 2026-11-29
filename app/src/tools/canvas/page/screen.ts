@@ -57,6 +57,7 @@ export interface Screen {
   readonly glyphs: (string | undefined)[];
   readonly kinds: (string | undefined)[];
   readonly lines: Uint8Array;
+  readonly heavy: Uint8Array;
   readonly armKinds: (string | undefined)[];
   readonly arrows: (Way | undefined)[];
   readonly covered: Uint8Array;
@@ -91,6 +92,7 @@ export function emptyScreen({ column, row, columns, rows }: Box): Screen {
     glyphs: unset<string | undefined>(cells),
     kinds: unset<string | undefined>(cells),
     lines: new Uint8Array(cells),
+    heavy: new Uint8Array(cells),
     armKinds: unset<string | undefined>(cells * ways.length),
     arrows: unset<Way | undefined>(cells),
     covered: new Uint8Array(cells),
@@ -195,6 +197,13 @@ export class Painter {
   caret(caret: Caret): void {
     if (this.indexOf(caret.column, caret.row) !== undefined) {
       this.screen.carets.push(caret);
+    }
+  }
+
+  thicken(column: number, row: number): void {
+    const at = this.indexOf(column, row);
+    if (at !== undefined) {
+      this.screen.heavy[at] = 1;
     }
   }
 

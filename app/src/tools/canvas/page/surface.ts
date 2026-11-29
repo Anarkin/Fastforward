@@ -125,6 +125,7 @@ export interface Shown {
   readonly colorsOf?: ColorsOf | undefined;
   readonly titles?: ReadonlyMap<string, string> | undefined;
   readonly files?: Readonly<Record<string, NodeFile>> | undefined;
+  readonly scrolls?: ReadonlyMap<string, number> | undefined;
   readonly zoom?: number;
 }
 
@@ -304,6 +305,7 @@ export class BoardSurface {
       colorsOf: shown.colorsOf,
       titles: shown.titles,
       files: shown.files,
+      scrolls: shown.scrolls,
     });
     cells.frame.reset();
     cells.under.reset();
@@ -578,6 +580,8 @@ function drawMarquee(
   cells.frame.rect(left + width - stroke, top, stroke, height, color);
 }
 
+const heavyStroke = 3;
+
 function drawLines(
   cells: CellSurface,
   screen: Screen,
@@ -616,7 +620,8 @@ function drawLines(
         }
         continue;
       }
-      for (const arm of lineRects(area, bits, stroke)) {
+      const thick = screen.heavy[at] === 1 ? heavyStroke * stroke : stroke;
+      for (const arm of lineRects(area, bits, thick)) {
         const color = colorOf(armKindOf(screen, at, arm.way));
         cells.frame.rect(arm.x, arm.y, arm.width, arm.height, color);
       }

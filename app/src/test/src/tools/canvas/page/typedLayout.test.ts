@@ -59,6 +59,15 @@ const edged = (label: string): Board => ({
   ],
 });
 
+const scrolled = (head: number, scroll: number, scrollFree?: true) =>
+  typedLayout(board, unit, widths, {
+    id: 'note',
+    text: 'ab cd ef gh ij',
+    head,
+    scroll,
+    ...(scrollFree && { scrollFree }),
+  })?.scroll;
+
 suite('Canvas typed layout', () => {
   test('lays the text typed out in the node, inside its border and padding, wrapped as every view wraps a text with a column for a blank hanging at the end of a row and one for the mark of its break, scrolled so the row of the caret is the last shown once it is below them', () => {
     assert.deepStrictEqual(typed(0)?.area, {
@@ -78,6 +87,28 @@ suite('Canvas typed layout', () => {
     assert.strictEqual(
       typedLayout(board, unit, widths, { id: 'gone', text: '', head: 0 }),
       undefined,
+    );
+  });
+
+  test('keeps the rows of a node where they were scrolled while the caret is among those shown, moving them only as far as it takes to show the row of the caret, as the editor scrolls', () => {
+    assert.deepStrictEqual(
+      [
+        scrolled(14, 0),
+        scrolled(9, 3),
+        scrolled(6, 3),
+        scrolled(0, 3),
+        scrolled(10, 1),
+        scrolled(14, 1),
+        scrolled(4, 9),
+      ],
+      [3, 3, 2, 0, 2, 3, 1],
+    );
+  });
+
+  test('leaves the rows of a node where the wheel scrolled them, whatever row the caret is on, within the rows the text has', () => {
+    assert.deepStrictEqual(
+      [scrolled(0, 3, true), scrolled(14, 0, true), scrolled(0, 9, true)],
+      [3, 0, 3],
     );
   });
 

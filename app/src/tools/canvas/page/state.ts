@@ -24,6 +24,8 @@ export type Placing = 'text' | 'group';
 export interface Typing extends Caret {
   readonly id: string;
   readonly session: number;
+  readonly scroll?: number;
+  readonly scrollFree?: true;
 }
 
 export interface Coloring {
@@ -38,6 +40,7 @@ export interface CanvasSource {
   readonly boards: ReadonlyMap<string, BoardShown>;
   readonly origins: ReadonlyMap<string, Origin>;
   readonly zooms: ReadonlyMap<string, number>;
+  readonly scrolls: ReadonlyMap<string, ReadonlyMap<string, number>>;
   readonly selections: ReadonlyMap<string, readonly string[]>;
   readonly placing: Placing | undefined;
   readonly typings: ReadonlyMap<string, Typing>;
@@ -62,6 +65,9 @@ export interface CanvasActions {
     span?: { readonly anchor: number; readonly head: number },
   ) => void;
   readonly typed: (tab: string, caret: Caret) => void;
+  readonly scrollTyped: (tab: string, scroll: number, free?: boolean) => void;
+  readonly scrollNode: (tab: string, id: string, scroll: number) => void;
+  readonly scrollsOf: (tab: string) => ReadonlyMap<string, number>;
   readonly stopTyping: (tab: string) => void;
   readonly edit: (tab: string, edit: BoardEdit) => void;
   readonly undo: (tab: string) => void;
@@ -98,6 +104,7 @@ export const canvasDefaults: CanvasSource = {
   boards: new Map(),
   origins: new Map(),
   zooms: new Map(),
+  scrolls: new Map(),
   selections: new Map(),
   placing: undefined,
   typings: new Map(),
@@ -122,6 +129,14 @@ export const filesShown = (
   state: CanvasSource,
 ): Readonly<Record<string, NodeFile>> | undefined =>
   state.tab === undefined ? undefined : state.files.get(state.tab);
+
+const noScrollsShown: ReadonlyMap<string, number> = new Map();
+
+export const scrollsShown = (
+  state: CanvasSource,
+): ReadonlyMap<string, number> =>
+  (state.tab === undefined ? undefined : state.scrolls.get(state.tab)) ??
+  noScrollsShown;
 
 export const typingShown = (state: CanvasSource): Typing | undefined =>
   state.tab === undefined ? undefined : state.typings.get(state.tab);
