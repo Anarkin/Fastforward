@@ -6,6 +6,7 @@ import { compact, looks, noop } from './stylesheetFixtures';
 import { TerminalTool } from '../../../../tools/terminal/page/tool';
 import { CellGridProbe } from '../../../../shell/page/cellGridProbe';
 import {
+  allWithClass,
   descendants,
   rendered,
   withClass,
@@ -221,7 +222,7 @@ suite('Style', () => {
     );
   });
 
-  test('lays out the screen the window is sized by in whole cells as the screen of a terminal is laid out, in a framed column below the row of its path, so a terminal shown fits its window to the pixel', () => {
+  test('lays out the screen the window is sized by in whole cells as the screen of a terminal is laid out, in a framed column below the row of its path, so a terminal shown fits its window to the pixel, the row of the probe of a class of its own so a page looking for the row of a path finds only the one shown', () => {
     const terminal = rendered(
       <div className="tool-area">
         <TerminalTool active post={noop} listen={() => noop} />
@@ -237,7 +238,7 @@ suite('Style', () => {
         ['cell-grid-repository'],
         ['cell-grid-columns'],
         ['column', 'terminal'],
-        ['path-row'],
+        ['cell-grid-path-row'],
         ['column-body', 'terminal-panel'],
         ['cell-grid-screen'],
       ]),
@@ -250,6 +251,7 @@ suite('Style', () => {
         ['terminal-screen'],
       ]),
     );
+    assert.strictEqual(allWithClass(probe, 'path-row').length, 0);
     assert.notStrictEqual(
       compact(
         cascaded(withClass(probe, 'column', 'terminal'), '--column-line'),

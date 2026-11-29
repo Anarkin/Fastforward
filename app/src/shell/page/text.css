@@ -227,7 +227,8 @@ mark.match,
   color: var(--color-syntax-comment);
 }
 
-.path-row {
+.path-row,
+.cell-grid-path-row {
   --path-row-height: var(--text-row-height);
   flex: none;
   display: flex;
