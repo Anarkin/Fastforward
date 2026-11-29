@@ -7,11 +7,13 @@ import { removeFolder, tempFolder } from '../helpers/tempFolders';
 import { closeOrKill, launchApp } from './appLaunch';
 import { inFront, systemClipboard, systemDoubleClick } from './systemInput';
 import { untilSettled } from './waits';
+import { textSaved } from './canvasSaved';
 
 suite('App canvas clipboard', () => {
   let folder: string;
   let app: ElectronApplication;
   let page: Page;
+  let board: string;
 
   const seenBoard = () =>
     page
@@ -49,7 +51,7 @@ suite('App canvas clipboard', () => {
     folder = tempFolder('app-canvas-clipboard');
     const profile = path.join(folder, 'profile');
     fs.mkdirSync(profile);
-    const board = path.join(folder, 'words.canvas');
+    board = path.join(folder, 'words.canvas');
     fs.writeFileSync(
       board,
       JSON.stringify({
@@ -105,5 +107,16 @@ suite('App canvas clipboard', () => {
     await copied('the word selected cut', 'here');
     await holds('the word cut gone', 'Plan here', false);
     assert.strictEqual(await page.evaluate(() => getSelection()?.type), 'None');
+    await app.evaluate(({ clipboard }) =>
+      clipboard.writeText('one\r\ntwo\rthree'),
+    );
+    await systemClipboard(app, page, 'paste');
+    await holds('the lines pasted', 'three');
+    const unsaved = page.locator(
+      'nav.tabs [role="tab"][aria-selected="true"] .tab-unsaved',
+    );
+    await page.keyboard.press('ControlOrMeta+S');
+    await unsaved.waitFor({ state: 'detached' });
+    assert.strictEqual(textSaved(board, 'words'), 'Plan one\ntwo\nthree');
   });
 });

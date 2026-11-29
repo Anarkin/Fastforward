@@ -504,6 +504,18 @@ suite('Canvas edited', () => {
     );
   });
 
+  test('takes the text of a node or a label typed with its lines broken at LF alone, whatever breaks the page sends, as the text of a canvas lives in its JSON, which keeps lines at LF, as a text pasted on Windows kept its CRLF', () => {
+    assert.deepStrictEqual(
+      editOf({
+        kind: 'text',
+        id: 'n',
+        text: 'one\r\ntwo\rthree\nfour',
+        session: 1,
+      }),
+      { kind: 'text', id: 'n', text: 'one\ntwo\nthree\nfour', session: 1 },
+    );
+  });
+
   test('places a link node of the URL pasted where it is asked, taking a URL only as a string of a length a URL has', () => {
     const board = new EditedBoard(JSON.stringify({ nodes: [] }));
     const box = { x: 14, y: 36, width: 210, height: 90 };
@@ -545,7 +557,7 @@ suite('Canvas edited', () => {
     );
     assert.deepStrictEqual(
       editOf({ kind: 'text', id: 'a', text: 'Line\r\nnext', session: 7 }),
-      { kind: 'text', id: 'a', text: 'Line\r\nnext', session: 7 },
+      { kind: 'text', id: 'a', text: 'Line\nnext', session: 7 },
     );
     assert.deepStrictEqual(
       [

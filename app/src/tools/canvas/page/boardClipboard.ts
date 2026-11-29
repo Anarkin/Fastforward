@@ -6,6 +6,7 @@ import { boardShown } from './state';
 import { useCanvas, useCanvasActions } from './store';
 import type { Drawn } from './surface';
 import { typesOneLine } from './typedTexts';
+import { pastedText } from './pastedText';
 import { inserted, selectedText } from './typing';
 import { clipboardText } from '../../../lib/shared/clipboardText';
 
@@ -36,18 +37,16 @@ export function useBoardClipboard(
 
   const pasted = (event: ClipboardEvent) => {
     const now = tab === undefined ? undefined : typingOf(tab);
-    const pastedText = event.clipboardData?.getData('text/plain') ?? '';
+    const clipboard = event.clipboardData?.getData('text/plain') ?? '';
     const known = drawn.current;
     const at = placedFrom(known, lastAt.current);
     if (now === undefined && tab !== undefined && known && at) {
-      if (pasteOnBoard(tab, pastedText, at, known.unit)) {
+      if (pasteOnBoard(tab, clipboard, at, known.unit)) {
         event.preventDefault();
       }
       return;
     }
-    const text = typesOneLine(board, now?.id)
-      ? pastedText.replaceAll(/[\r\n]+/g, ' ')
-      : pastedText;
+    const text = pastedText(clipboard, typesOneLine(board, now?.id));
     if (tab === undefined || now === undefined || text === '') {
       return;
     }

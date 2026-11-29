@@ -139,7 +139,7 @@ export function editOf(value: unknown): BoardEdit | undefined {
         text.length <= longestText &&
         typeof session === 'number' &&
         Number.isSafeInteger(session)
-        ? { kind: 'text', id, text, session }
+        ? { kind: 'text', id, text: text.replaceAll(/\r\n?/g, '\n'), session }
         : undefined;
     }
     case 'delete': {
