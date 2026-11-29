@@ -35,6 +35,7 @@ export class CodeBlocks {
     this.resized.observe(pane);
     this.unwatched = watchGpu(this.later);
     pane.ownerDocument.addEventListener('selectionchange', this.selected);
+    pane.addEventListener('pointerdown', this.pressed);
   }
 
   private readonly later = () => {
@@ -43,6 +44,16 @@ export class CodeBlocks {
         this.frame = 0;
         this.update();
       });
+    }
+  };
+
+  private readonly pressed = (event: PointerEvent) => {
+    const target = event.target;
+    if (
+      !(target instanceof Node) ||
+      ![...this.cells.keys()].some((code) => code.contains(target))
+    ) {
+      this.cleared(() => true);
     }
   };
 
@@ -167,6 +178,7 @@ export class CodeBlocks {
     });
     this.resized.disconnect();
     this.unwatched();
+    this.pane.removeEventListener('pointerdown', this.pressed);
     this.pane.ownerDocument.removeEventListener(
       'selectionchange',
       this.selected,
