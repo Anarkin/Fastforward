@@ -9,6 +9,13 @@ import { defaultSettings } from '../../../helpers/fixtures';
 const defaults = defaultSettings();
 
 suite('Settings', () => {
+  test('draws the text of the app in Inter where it is installed, before the fonts of each system', () => {
+    assert.strictEqual(
+      defaults.fonts.family,
+      "Inter, -apple-system, BlinkMacSystemFont, 'Segoe WPC', 'Segoe UI', system-ui, 'Ubuntu', 'Droid Sans', sans-serif",
+    );
+  });
+
   test('takes each setting the user changed over its default', () => {
     const { settings, problems } = mergeSettings(defaults, {
       tools: {
