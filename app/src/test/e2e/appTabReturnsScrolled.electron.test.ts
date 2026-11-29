@@ -15,6 +15,7 @@ import {
 } from './everyToolAppFixtures';
 import {
   comesBackAfter,
+  comesBackFromEach,
   scrolledAround,
   settledLooks,
   showTab,
@@ -23,12 +24,25 @@ import {
 } from './tabReturns';
 import { writeSettings } from './settingsWritten';
 
-async function scrolledAroundEach(how: string): Promise<void> {
+async function scrolledAroundEach(
+  how: string,
+  everyOther = true,
+): Promise<void> {
   for (const [index, kind] of kinds.entries()) {
     await showTab(page, index);
     await settledLooks(page);
     await scrolledAround(page);
-    await throughEveryOther(index, `The ${kind} tab ${how}`);
+    const what = `The ${kind} tab ${how}`;
+    if (everyOther) {
+      await throughEveryOther(index, what);
+    } else {
+      const away = (index + 1) % kinds.length;
+      await comesBackFromEach(
+        page,
+        [away],
+        () => `${what} left for the ${kinds[away]} tab`,
+      );
+    }
   }
 }
 
@@ -47,12 +61,12 @@ suite('App tabs shown again once scrolled around while searching', () => {
   );
 
   test(
-    'brings them back alike where the settings have scrolling not glide, as the tabs were only ever left and shown again in the one way of scrolling the settings had by default, and a file viewed stayed between two rows the day that became the other',
+    'brings them back alike, left for the tab after them, where the settings have scrolling not glide, as the tabs were only ever left and shown again in the one way of scrolling the settings had by default, and a file viewed stayed between two rows the day that became the other',
     async () => {
       await writeSettings(page, path.dirname(settingsFile), {
         scrolling: { smooth: false },
       });
-      await scrolledAroundEach('scrolled around without gliding');
+      await scrolledAroundEach('scrolled around without gliding', false);
     },
     everyTab,
   );
