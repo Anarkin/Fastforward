@@ -125,7 +125,10 @@ export function BoardView() {
     typedScroll.keepScroll(painted),
   );
   const { scrolledTyped } = typedScroll;
-  const { pressThumb, moveThumb, letGoThumb } = useThumbDrag(board, drawn);
+  const { pressThumb, moveThumb, letGoThumb, overThumb } = useThumbDrag(
+    board,
+    drawn,
+  );
   const placeContext = useTypingSession(body, typing, (caret) => {
     if (tab !== undefined) {
       typed(tab, caret);
@@ -556,8 +559,9 @@ export function BoardView() {
       repaint();
     }
     const hit = hitAt(board, known, at);
-    const cursor =
-      hit.kind === 'handle'
+    const cursor = overThumb(tab, at)
+      ? ''
+      : hit.kind === 'handle'
         ? cursorOf(hit.sides)
         : (hit.kind === 'mark' || hit.kind === 'end') && typing === undefined
           ? 'connect'

@@ -128,6 +128,13 @@ suite('App canvas typing', () => {
     });
     const top = cell(29, 1);
     const bottom = cell(29, 8);
+    const cursorAt = async (at: { x: number; y: number }) => {
+      await page.mouse.move(at.x, at.y);
+      return page.locator('.board-body').getAttribute('data-cursor');
+    };
+    await page.mouse.click(box.x + 40, box.y + 40);
+    assert.notStrictEqual(await cursorAt(cell(29, 0)), '');
+    assert.strictEqual(await cursorAt(top), '');
     await page.mouse.move(top.x, top.y);
     await page.mouse.down();
     await page.mouse.move(bottom.x, bottom.y, { steps: 4 });

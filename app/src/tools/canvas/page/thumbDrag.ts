@@ -111,6 +111,7 @@ export function useThumbDrag(
   ) => boolean;
   readonly moveThumb: (event: React.PointerEvent<HTMLElement>) => boolean;
   readonly letGoThumb: (event: React.PointerEvent<HTMLElement>) => boolean;
+  readonly overThumb: (tab: string, at: Cell) => boolean;
 } {
   const { typingOf, scrollsOf, scrollTyped, scrollNode } = useCanvasActions();
   const dragging = useRef<Dragging>(undefined);
@@ -167,5 +168,14 @@ export function useThumbDrag(
     return true;
   };
 
-  return { pressThumb, moveThumb, letGoThumb };
+  const overThumb = (tab: string, at: Cell): boolean => {
+    const known = drawn.current;
+    return (
+      board !== undefined &&
+      known !== undefined &&
+      thumbAt(board, typingOf(tab), scrollsOf(tab), known, at) !== undefined
+    );
+  };
+
+  return { pressThumb, moveThumb, letGoThumb, overThumb };
 }
