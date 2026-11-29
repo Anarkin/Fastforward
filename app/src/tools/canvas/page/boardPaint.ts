@@ -7,6 +7,7 @@ import type { Sides } from './hits';
 import type { Origin } from './pan';
 import { ghostId, placedSizes, previewed } from './placing';
 import type { Cell } from './routes';
+import type { RowMarks } from './finds';
 import type { Placing, Typing } from './state';
 import type { BoardSurface, Drawn } from './surface';
 import { markAt } from './wiring';
@@ -33,6 +34,7 @@ interface Painted {
   readonly files?: Readonly<Record<string, NodeFile>> | undefined;
   readonly scrolls?: ReadonlyMap<string, number> | undefined;
   readonly sought?: string | undefined;
+  readonly findMarks?: ((id: string) => RowMarks | undefined) | undefined;
   readonly zoom?: number;
 }
 
@@ -57,6 +59,7 @@ export function paint(
     files,
     scrolls,
     sought,
+    findMarks,
     zoom,
   }: Painted,
 ): Drawn | undefined {
@@ -91,6 +94,7 @@ export function paint(
     files,
     scrolls,
     sought,
+    findMarks,
     zoom,
   });
 }

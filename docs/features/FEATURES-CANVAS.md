@@ -34,7 +34,7 @@
 | Copy and paste | Copy, cut, paste and duplicate nodes and edges | Core | ❌ No | Only the text typed in a node is copied |
 | Delete | Delete the nodes and edges selected | Core | ✅ Yes |  |
 | Undo and redo | Take back and redo changes | Core | ✅ Yes | Up to 500 changes |
-| Find | Find text in the nodes of the canvas | Common | ❌ No |  |
+| Find | Find text in the nodes of the canvas | Common | ✅ Yes | Not in the files or page titles shown in nodes |
 
 ## Nodes and edges
 

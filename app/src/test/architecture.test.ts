@@ -469,6 +469,7 @@ suite('Architecture', () => {
               'components.test.ts',
               'docs.test.ts',
               'lessons.test.ts',
+              'searching.test.ts',
               'shortcutsShown.test.ts',
               'unification.test.ts',
               'setup.ts',
@@ -612,38 +613,6 @@ suite('Architecture', () => {
     assert.ok(tools.every((tool) => toolSections.includes(tool)));
     assert.deepStrictEqual(
       toolSections.filter((tool) => Object.hasOwn(settings, tool)),
-      [],
-    );
-  });
-
-  test('matches what people type only through the two ways the app searches, the filter, which narrows a list to what holds every word anywhere, and the find, which finds a phrase in what is shown, both folding the text alike, so no list or find drifts from the others', () => {
-    const matchers = ['lib/shared/filter.ts', 'lib/shared/textMatches.ts'];
-    const finds = [
-      ...matchers,
-      'components/diff/page/find.ts',
-      'lib/main/patternSearch.ts',
-      'tools/editor/page/find.ts',
-      'tools/viewer/main/textFind.ts',
-      'tools/viewer/page/markdownFind.ts',
-      'tools/viewer/page/markPieces.ts',
-      'tools/terminal/page/screenFind.ts',
-    ];
-    const code = sourceFiles.filter((file) => /\.tsx?$/.test(file));
-    assert.deepStrictEqual(
-      code.filter(
-        (file) =>
-          !matchers.includes(file) &&
-          (/\bfolded\b/.test(read(file)) ||
-            /toLowerCase\(\)\s*\.\s*(?:includes|indexOf|startsWith)\(/.test(
-              read(file),
-            )),
-      ),
-      [],
-    );
-    assert.deepStrictEqual(
-      code.filter(
-        (file) => !finds.includes(file) && /\bmatchesIn\b/.test(read(file)),
-      ),
       [],
     );
   });

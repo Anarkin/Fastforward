@@ -3,7 +3,8 @@ import { suite, test } from 'vitest';
 import { pageViews } from '../../../../../shell/page/toolViews';
 import type { ToHost } from '../../../../../shell/shared/protocol';
 import { createCanvasStore } from '../../../../../tools/canvas/page/store';
-import { zoomShown } from '../../../../../tools/canvas/page/state';
+import { findShown, zoomShown } from '../../../../../tools/canvas/page/state';
+import { plainSearch } from '../../../../../lib/shared/searchOptions';
 import type { CanvasToHost } from '../../../../../tools/canvas/shared/protocol';
 
 function keepingViews() {
@@ -168,6 +169,25 @@ suite('Canvas store keeping its tabs', () => {
     back.store.getState().answerColor('7', undefined);
     assert.strictEqual(back.posted.length, posts);
     assert.strictEqual(back.store.getState().colorings.get('7'), undefined);
+  });
+
+  test('brings back the find bar of a canvas tab, what it sought and the match it was on, once the tab is moved or its page reloads, a tab never searched showing none', () => {
+    const left = keepingViews();
+    left.store.getState().receive(show('7'));
+    const search = { query: 'plan', options: { ...plainSearch, regex: true } };
+    left.store.getState().keepFind('7', { finding: true, search });
+    left.store.getState().keepFind('7', { current: 2 });
+    left.store.getState().receive(show('8'));
+    assert.strictEqual(findShown(left.store.getState()).finding, false);
+    const sent = left.release('7') ?? '';
+    const back = keepingViews();
+    back.hand('7', sent);
+    back.store.getState().receive(show('7'));
+    assert.deepStrictEqual(findShown(back.store.getState()), {
+      finding: true,
+      search,
+      current: 2,
+    });
   });
 
   test('brings a canvas tab back on whole cells though it was kept between them, as a canvas rests on whole cells alone', () => {

@@ -1,3 +1,4 @@
+import { findBindings } from '../../../lib/page/findKeys';
 import { bind } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 
@@ -6,6 +7,7 @@ export const canvasGroups = [
   'Editing',
   'Typing',
   'Moving',
+  'Searching',
 ] as const;
 
 const typing = { repeats: true, fields: true } as const;
@@ -178,4 +180,12 @@ export const canvasKeymap = {
   }),
   panHeld: bind('Moving', strings.actions.panCanvasHeld, { Space: true }),
   panHeldDrag: bind(undefined, strings.actions.panCanvasHeld, { Drag: true }),
+  find: bind(
+    'Searching',
+    strings.actions.findOnCanvas,
+    { 'Mod+F': true },
+    { fields: true },
+  ),
+  match: findBindings.match,
+  stopFinding: findBindings.stopFinding,
 };

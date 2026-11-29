@@ -52,6 +52,8 @@ import { useBoardClipboard } from './boardClipboard';
 import { useBoardKeys } from './boardKeys';
 import { wheelZoom } from './zoom';
 import { useSignTips } from './signTipping';
+import { useBoardFind } from './boardFind';
+import { CanvasFindBar } from './findBar';
 
 interface Panning {
   readonly pointer: number;
@@ -133,6 +135,8 @@ export function BoardView() {
     board,
     drawn,
   );
+  const finder = useBoardFind(tab, board, typing, drawn, panner, body);
+  const { findMarks } = finder;
   const placeContext = useTypingSession(body, typing, (caret) => {
     if (tab !== undefined) {
       typed(tab, caret);
@@ -188,6 +192,7 @@ export function BoardView() {
           choosing.current === undefined
             ? soughtOf(typing, occurrences)
             : undefined,
+        findMarks,
         zoom: zoomed,
       });
       placeContext(
@@ -277,6 +282,7 @@ export function BoardView() {
           choosing.current === undefined
             ? soughtOf(typing, occurrences)
             : undefined,
+        findMarks,
         zoom: zoomed,
       });
       placeContext(
@@ -302,6 +308,7 @@ export function BoardView() {
     files,
     scrolls,
     occurrences,
+    findMarks,
     zoomed,
     placeContext,
   ]);
@@ -719,11 +726,12 @@ export function BoardView() {
   };
 
   return (
-    <section className="column board">
+    <section className="column board search-scope">
       <div className={probeRowClass} ref={unitProbe} aria-hidden="true" />
-      <div className="path-row">
+      <div className="path-row search-area">
         {file !== undefined && <PathTitle path={file} file />}
       </div>
+      <CanvasFindBar finder={finder} />
       <div
         className={`column-body board-body ${placing === undefined ? '' : 'placing'}`}
         ref={body}

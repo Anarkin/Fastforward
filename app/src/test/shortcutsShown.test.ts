@@ -71,6 +71,7 @@ const keysAlone: readonly string[] = [
   'canvasKeymap.delete',
   'canvasKeymap.deleteCharacter',
   'canvasKeymap.deleteWord',
+  'canvasKeymap.find',
   'canvasKeymap.home',
   'canvasKeymap.indent',
   'canvasKeymap.leave',

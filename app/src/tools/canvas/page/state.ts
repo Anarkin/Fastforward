@@ -2,6 +2,7 @@ import type { Unit } from './grid';
 import type { Cell } from './routes';
 import type { KeptTyped } from '../../../lib/page/viewFocus';
 import type { Sentence } from '../../../lib/shared/sentences';
+import { noSearch, type Search } from '../../../lib/shared/searchOptions';
 import type { Board } from '../shared/board';
 import type {
   NodeFile,
@@ -34,6 +35,12 @@ export interface Coloring {
   readonly typed?: KeptTyped;
 }
 
+export interface CanvasFind {
+  readonly finding: boolean;
+  readonly search: Search;
+  readonly current: number;
+}
+
 export interface CanvasSource {
   readonly tab: string | undefined;
   readonly file: string | undefined;
@@ -45,6 +52,7 @@ export interface CanvasSource {
   readonly placing: Placing | undefined;
   readonly typings: ReadonlyMap<string, Typing>;
   readonly colorings: ReadonlyMap<string, Coloring>;
+  readonly finds: ReadonlyMap<string, CanvasFind>;
   readonly titles: ReadonlyMap<string, string>;
   readonly files: ReadonlyMap<string, Readonly<Record<string, NodeFile>>>;
 }
@@ -89,6 +97,8 @@ export interface CanvasActions {
     unit: Unit,
   ) => boolean;
   readonly keepColorTyped: (tab: string, typed: KeptTyped) => void;
+  readonly keepFind: (tab: string, find: Partial<CanvasFind>) => void;
+  readonly findOf: (tab: string) => CanvasFind;
   readonly answerColor: (tab: string, color: string | undefined) => void;
   readonly keepTabs: () => void;
   readonly releaseTab: (tab: string) => string | undefined;
@@ -109,9 +119,19 @@ export const canvasDefaults: CanvasSource = {
   placing: undefined,
   typings: new Map(),
   colorings: new Map(),
+  finds: new Map(),
   titles: new Map(),
   files: new Map(),
 };
+
+export const noFind: CanvasFind = {
+  finding: false,
+  search: noSearch,
+  current: 0,
+};
+
+export const findShown = (state: CanvasSource): CanvasFind =>
+  (state.tab === undefined ? undefined : state.finds.get(state.tab)) ?? noFind;
 
 export const coloringShown = (state: CanvasSource): Coloring | undefined =>
   state.tab === undefined ? undefined : state.colorings.get(state.tab);

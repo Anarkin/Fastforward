@@ -1,11 +1,13 @@
 import {
   count,
+  flag,
   list,
   optional,
   record,
   text,
 } from '../../../lib/shared/schema';
 import { typedSchema } from '../../../lib/page/viewFocus';
+import { searchSchema } from '../../../lib/shared/searchOptions';
 
 export const canvasViewSchema = record({
   origin: optional(record({ column: count(), row: count() })),
@@ -28,6 +30,9 @@ export const canvasViewSchema = record({
       { max: 10_000 },
     ),
   ),
+  finding: optional(flag()),
+  search: optional(searchSchema),
+  current: optional(count({ min: 0, integer: true })),
   coloring: optional(
     record({
       nodes: list(text({ max: 256 }), { max: 10_000 }),

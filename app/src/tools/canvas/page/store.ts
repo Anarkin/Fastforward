@@ -12,6 +12,7 @@ import { canvasViewSchema } from './tabView';
 import { snapped } from './pan';
 import {
   canvasDefaults,
+  noFind,
   type CanvasActions,
   type CanvasSource,
   type CanvasState,
@@ -108,6 +109,7 @@ export function createCanvasStore(
             zoom: get().zooms.get(tab),
             selected: get().selections.get(tab),
             coloring: get().colorings.get(tab),
+            ...get().finds.get(tab),
             typing:
               typing === undefined
                 ? undefined
@@ -126,7 +128,17 @@ export function createCanvasStore(
         },
         restore: (
           tab,
-          { origin, zoom, selected, typing, coloring, scrolls },
+          {
+            origin,
+            zoom,
+            selected,
+            typing,
+            coloring,
+            scrolls,
+            finding,
+            search,
+            current,
+          },
         ) => {
           const text =
             typing === undefined
@@ -159,6 +171,14 @@ export function createCanvasStore(
               coloring === undefined
                 ? without(state.colorings, tab)
                 : new Map(state.colorings).set(tab, coloring),
+            finds:
+              search === undefined
+                ? without(state.finds, tab)
+                : new Map(state.finds).set(tab, {
+                    finding: finding === true,
+                    search,
+                    current: current ?? 0,
+                  }),
             typings:
               typing === undefined || text === undefined
                 ? without(state.typings, tab)
@@ -177,6 +197,7 @@ export function createCanvasStore(
             scrolls: without(state.scrolls, tab),
             selections: without(state.selections, tab),
             colorings: without(state.colorings, tab),
+            finds: without(state.finds, tab),
           }));
         },
       },
@@ -426,6 +447,16 @@ export function createCanvasStore(
           });
         }
       },
+      keepFind: (tab, find) => {
+        set((state) => ({
+          finds: new Map(state.finds).set(tab, {
+            ...(state.finds.get(tab) ?? noFind),
+            ...find,
+          }),
+        }));
+        tabs.changed(tab);
+      },
+      findOf: (tab) => get().finds.get(tab) ?? noFind,
       keepTabs: () => tabs.flush(),
       releaseTab: (tab) => tabs.release(tab, get().tab),
     };

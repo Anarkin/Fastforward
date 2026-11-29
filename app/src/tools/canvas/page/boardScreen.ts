@@ -21,6 +21,7 @@ import {
 import { reversed, routeOf, type Cell, type Route } from './routes';
 import { rowsOf } from './nodeText';
 import { nodeSigns, signCellOf } from './nodeSigns';
+import type { RowMarks } from './finds';
 import {
   emptyScreen,
   Painter,
@@ -68,9 +69,13 @@ export interface Drawn {
   readonly files?: Readonly<Record<string, NodeFile>> | undefined;
   readonly scrolls?: ReadonlyMap<string, number> | undefined;
   readonly sought?: string | undefined;
+  readonly findMarks?: ((id: string) => RowMarks | undefined) | undefined;
 }
 
-type NodeLooks = Pick<Drawn, 'colorsOf' | 'titles' | 'files' | 'scrolls'>;
+type NodeLooks = Pick<
+  Drawn,
+  'colorsOf' | 'titles' | 'files' | 'scrolls' | 'findMarks'
+>;
 
 export type ColorsOf = (
   id: string,
@@ -254,6 +259,7 @@ function paintNode(
         kind,
         widths,
         typed,
+        marksOf: looks.findMarks?.(node.id),
       });
     }
     return;
@@ -297,6 +303,7 @@ function paintNode(
   const shownText = nodeTextOf(node, looks, typed?.text);
   const area = textAreaOf(box);
   const { body } = shownText;
+  const marksOf = looks.findMarks?.(node.id);
   if (body === undefined) {
     const painted = paintText(painter, {
       owner,
@@ -305,6 +312,7 @@ function paintNode(
       typed,
       scroll: node.type === 'text' ? looks.scrolls?.get(node.id) : undefined,
       ...shownText,
+      marksOf,
     });
     const thumb =
       painted === undefined
@@ -325,6 +333,7 @@ function paintNode(
     widths,
     text: shownText.text,
     segmentsOf: shownText.segmentsOf,
+    marksOf,
   });
   const divider = area.row + headRows;
   if (divider + 1 >= box.row + box.rows - 1) {
@@ -465,6 +474,7 @@ function paintLabel(
   { edge, route }: Routed,
   widths: TextWidths,
   typing: TypedNode | undefined,
+  findMarks: Drawn['findMarks'],
   selected = false,
 ): void {
   const typed = typing?.id === edge.id ? typing : undefined;
@@ -481,6 +491,7 @@ function paintLabel(
     kind: labelKind,
     widths,
     typed,
+    marksOf: findMarks?.(edge.id),
   });
   for (
     let column = area.column - 1;
@@ -521,11 +532,14 @@ export function screenOf({
   files,
   scrolls,
   sought,
+  findMarks,
 }: Drawn): Screen {
   const copiesIn = occurrencesOf(sought);
   const painter = new Painter(
     emptyScreen(view),
-    sought === undefined ? undefined : (row) => copiesIn(row.row.text),
+    sought === undefined || findMarks !== undefined
+      ? undefined
+      : (row) => copiesIn(row.row.text),
   );
   const boxes = new Map(
     board.nodes.map((node) => [node.id, boxOf(node, unit)]),
@@ -563,6 +577,7 @@ export function screenOf({
         titles,
         files,
         scrolls,
+        findMarks,
       });
     }
   };
@@ -583,12 +598,12 @@ export function screenOf({
   }
   for (const each of otherEdges) {
     paintEnds(painter, each, false);
-    paintLabel(painter, each, widths, typing);
+    paintLabel(painter, each, widths, typing, findMarks);
   }
   for (const each of chosenEdges) {
     paintRoute(painter, each, true);
     paintEnds(painter, each, true);
-    paintLabel(painter, each, widths, typing, true);
+    paintLabel(painter, each, widths, typing, findMarks, true);
   }
   for (const cell of marks) {
     const at = painter.indexOf(cell.column, cell.row);

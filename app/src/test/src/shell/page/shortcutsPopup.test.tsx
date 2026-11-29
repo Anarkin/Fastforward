@@ -24,7 +24,7 @@ suite('Shortcuts popup', () => {
         ['viewer', 'Viewer', 4],
         ['diff', 'Diff', 2],
         ['editor', 'Editor', 4],
-        ['canvas', 'Canvas', 4],
+        ['canvas', 'Canvas', 5],
         ['paint', 'Paint', 0],
       ],
     );
@@ -63,7 +63,13 @@ suite('Shortcuts popup', () => {
         ],
         [
           'Canvas',
-          ['Creating', 'Editing', 'Typing in a node', 'Moving around'],
+          [
+            'Creating',
+            'Editing',
+            'Typing in a node',
+            'Moving around',
+            'Searching',
+          ],
         ],
         ['Paint', []],
       ],

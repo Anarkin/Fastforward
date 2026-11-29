@@ -54,6 +54,7 @@ import { drawTexts } from './drawnTexts';
 import { cornerRects } from './gridDots';
 import { originOf, type CellSize, type Origin } from './pan';
 import type { Cell } from './routes';
+import type { RowMarks } from './finds';
 import { armKindOf, type Screen } from './screen';
 import { chosenRows, screenRows } from './seenScreen';
 
@@ -127,6 +128,7 @@ export interface Shown {
   readonly files?: Readonly<Record<string, NodeFile>> | undefined;
   readonly scrolls?: ReadonlyMap<string, number> | undefined;
   readonly sought?: string | undefined;
+  readonly findMarks?: ((id: string) => RowMarks | undefined) | undefined;
   readonly zoom?: number;
 }
 
@@ -308,6 +310,7 @@ export class BoardSurface {
       files: shown.files,
       scrolls: shown.scrolls,
       sought: shown.sought,
+      findMarks: shown.findMarks,
     });
     cells.frame.reset();
     cells.under.reset();

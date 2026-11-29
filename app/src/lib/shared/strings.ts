@@ -440,6 +440,7 @@ export const strings = {
     selectText: 'Select text, or reach from where the selection began',
     chooseLanguage: 'Choose the language the text is colored in',
     findInFile: 'Search the file',
+    findOnCanvas: 'Search the canvas',
     findInTerminal: 'Search the output of the terminal',
     viewDiffFile: 'View the file shown in a tab of its own',
     zoomPdf: 'Zoom a PDF in or out',

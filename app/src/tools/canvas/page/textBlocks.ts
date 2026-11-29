@@ -12,6 +12,7 @@ import type { Box } from './grid';
 import type { Route } from './routes';
 import { linesOf, placeOf, rowsOf, textPlaceOf, type Place } from './nodeText';
 import type { Painter, Screen, TextBlock } from './screen';
+import type { RowMarks } from './finds';
 
 export interface TextArea extends Box {
   readonly room: number;
@@ -136,6 +137,7 @@ export function paintText(
     typed,
     scroll: kept,
     segmentsOf,
+    marksOf,
   }: {
     readonly owner: number;
     readonly area: TextArea;
@@ -144,6 +146,7 @@ export function paintText(
     readonly typed?: Typed | undefined;
     readonly scroll?: number | undefined;
     readonly segmentsOf?: SegmentsOf | undefined;
+    readonly marksOf?: RowMarks | undefined;
   },
 ): { readonly scroll: number; readonly total: number } | undefined {
   if (area.room <= 0 || area.rows <= 0) {
@@ -169,6 +172,7 @@ export function paintText(
     room: area.room,
     selection: typed === undefined ? undefined : selectionOf(rows, typed),
     segmentsOf,
+    marksOf,
   });
   if (
     place !== undefined &&
@@ -216,6 +220,7 @@ export function paintLine(
     kind,
     widths,
     typed,
+    marksOf,
   }: {
     readonly column: number;
     readonly row: number;
@@ -224,6 +229,7 @@ export function paintLine(
     readonly kind: string | undefined;
     readonly widths: TextWidths;
     readonly typed?: Typed | undefined;
+    readonly marksOf?: RowMarks | undefined;
   },
 ): void {
   const [line] = linesOf(text);
@@ -254,6 +260,7 @@ export function paintLine(
     first,
     kind,
     selection: typed === undefined ? undefined : selectionOf(rows, typed),
+    marksOf,
   });
   if (cut) {
     painter.glyph(column + width - 1, row, ellipsis, 1, kind);
