@@ -4,6 +4,7 @@ import { cascaded, matchingRules, resolved } from '../../../helpers/cascade';
 import { diffView } from '../../../helpers/styleMarkup';
 import { compact, looks, noop } from './stylesheetFixtures';
 import { TerminalTool } from '../../../../tools/terminal/page/tool';
+import { CellGridProbe } from '../../../../shell/page/cellGridProbe';
 import {
   descendants,
   rendered,
@@ -42,6 +43,22 @@ const colorOf = (box: string, part: string) =>
     ),
     'color',
   );
+
+const layoutOf = (root: MarkupElement, classes: readonly string[][]) =>
+  classes.map((names) => {
+    const element = withClass(root, ...names);
+    return [
+      'flex',
+      'margin',
+      'padding',
+      'inset',
+      'height',
+      'border',
+      'border-bottom',
+      '--column-line',
+      '--path-row-height',
+    ].map((property) => compact(cascaded(element, property)));
+  });
 
 suite('Style', () => {
   test('draws each part of a path and the separator after it in the color of the text, whatever color the box around it has, so a path looks alike everywhere, a file of a color group in its color and a hidden part dimmed in its own', () => {
@@ -201,6 +218,43 @@ suite('Style', () => {
     assert.strictEqual(
       compact(cascaded(panel, '--terminal-advance')),
       compact(cascaded(diffView(<DiffViewShown />), '--diff-advance')),
+    );
+  });
+
+  test('lays out the screen the window is sized by in whole cells as the screen of a terminal is laid out, in a framed column below the row of its path, so a terminal shown fits its window to the pixel', () => {
+    const terminal = rendered(
+      <div className="tool-area">
+        <TerminalTool active post={noop} listen={() => noop} />
+      </div>,
+    );
+    const probe = rendered(
+      <div className="tool-area">
+        <CellGridProbe onGrid={noop} />
+      </div>,
+    );
+    assert.deepStrictEqual(
+      layoutOf(probe, [
+        ['cell-grid-repository'],
+        ['cell-grid-columns'],
+        ['column', 'terminal'],
+        ['path-row'],
+        ['column-body', 'terminal-panel'],
+        ['cell-grid-screen'],
+      ]),
+      layoutOf(terminal, [
+        ['repository'],
+        ['columns', 'terminal-columns'],
+        ['column', 'terminal'],
+        ['path-row'],
+        ['column-body', 'terminal-panel'],
+        ['terminal-screen'],
+      ]),
+    );
+    assert.notStrictEqual(
+      compact(
+        cascaded(withClass(probe, 'column', 'terminal'), '--column-line'),
+      ),
+      undefined,
     );
   });
 

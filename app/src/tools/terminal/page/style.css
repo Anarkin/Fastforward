@@ -1,20 +1,6 @@
 .terminal-columns,
 .cell-grid-columns {
   grid-template-columns: minmax(0, 1fr);
-  padding: 0;
-}
-
-.terminal-columns > .column {
-  --column-line: 0px;
-  border-radius: 0;
-}
-
-.terminal-columns > .column::after {
-  content: none;
-}
-
-.terminal-columns .column-body {
-  border-radius: 0;
 }
 
 .terminal-panel {

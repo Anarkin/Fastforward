@@ -14,7 +14,8 @@
   initial-value: 0px;
 }
 
-.columns > .column {
+.columns > .column,
+.cell-grid-columns > .column {
   --column-line: round(2px, var(--device-pixel, 1px));
   background: var(--color-panel-background);
   border-radius: var(--radius);

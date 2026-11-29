@@ -6,7 +6,6 @@ import { TerminalTool } from '../../../../../tools/terminal/page/tool';
 import { noop } from '../../../../helpers/fixtures';
 import type { TerminalToWebview } from '../../../../../tools/terminal/shared/protocol';
 import { renderIn, tabsStore } from '../../../../helpers/componentFixtures';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { ShellStore } from '../../../../../shell/page/store';
 import { allWithClass, rendered, withClass } from '../../../../helpers/markup';
 
@@ -36,7 +35,9 @@ const settings: TerminalToWebview = {
 async function withTerminal(
   run: (
     show: (active: boolean, ...messages: TerminalToWebview[]) => void,
+    main: HTMLElement,
   ) => Promise<void>,
+  shell = tabsStore([], undefined),
 ): Promise<void> {
   const dom = new JSDOM('<!doctype html><main></main>');
   const globals = {
@@ -64,7 +65,9 @@ async function withTerminal(
     const show = (active: boolean, ...messages: TerminalToWebview[]) => {
       renderIn(
         root,
-        <TerminalTool active={active} post={noop} listen={listen} />,
+        <ShellStore value={shell}>
+          <TerminalTool active={active} post={noop} listen={listen} />
+        </ShellStore>,
       );
       for (const message of messages) {
         for (const listener of listeners) {
@@ -73,7 +76,7 @@ async function withTerminal(
       }
     };
     try {
-      await run(show);
+      await run(show, main);
     } finally {
       await act(async () => root.unmount());
     }
@@ -83,33 +86,35 @@ async function withTerminal(
 }
 
 suite('Terminal page', () => {
-  test('stands the screen alone in its tab, with no bar of buttons, no find and no row naming the folder of its shell, so the shell fills the tab, its folder named by the tab', () => {
-    const shown = (
-      <ShellStore
-        value={tabsStore(
-          [{ id: '1', tool: 'terminal', root: 'C:\\Users\\me', name: 'me' }],
-          '1',
-        )}
-      >
-        <TerminalTool active post={noop} listen={() => noop} />
-      </ShellStore>
+  test('frames the screen in a column as every tool frames its view, a row above it keeping the place of the path of the folder of its shell, so the screen stays put once the folder is known', () => {
+    const column = withClass(
+      rendered(<TerminalTool active post={noop} listen={() => noop} />),
+      'column',
+      'terminal',
     );
-    const html = renderToStaticMarkup(shown);
-    const page = rendered(shown);
-    const column = withClass(page, 'column', 'terminal');
     assert.deepStrictEqual(
-      [
-        allWithClass(column, 'column-title').length,
-        allWithClass(column, 'path-row').length,
-        allWithClass(column, 'search-button').length,
-      ],
-      [0, 0, 0],
+      column.children.map((child) => child.classes),
+      [['path-row'], ['column-body', 'terminal-panel', 'search-area']],
     );
-    assert.doesNotMatch(html, /Users/);
     assert.strictEqual(
       allWithClass(withClass(column, 'column-body'), 'terminal-screen').length,
       1,
     );
+  });
+
+  test('names the folder the shell of the tab shown is in, in the row above its screen, as the main process tells it the shell went to it', async () => {
+    const shell = tabsStore(
+      [{ id: '1', tool: 'terminal', root: 'C:\\Users\\me', name: 'me' }],
+      '1',
+    );
+    await withTerminal(async (show, main) => {
+      await act(async () => show(true));
+      await act(async () => show(true, settings, { type: 'show', tab: '1' }));
+      assert.strictEqual(
+        main.querySelector('.path-row')?.textContent,
+        'C:\\Users\\me',
+      );
+    }, shell);
   });
 
   test('shows the tab the main process shows though the show comes before the page has done going to another tool and back, as when a tab of another tool is closed right after it opens', async () => {
