@@ -308,7 +308,7 @@ suite('Style', () => {
     });
   });
 
-  test('colors inline code of a Markdown preview as the string color the source of the file colors it, on its gray ground, but leaves the code of a block to the colors of its tokens', () => {
+  test('colors inline code of a Markdown preview as the string color the source of the file colors it, on no ground of its own, which could not be as tall as its selection and its cursor, but leaves the code of a block to the colors of its tokens', () => {
     const page = rendered(
       <div className="markdown">
         <p>
@@ -321,7 +321,9 @@ suite('Style', () => {
     );
     looks(withClass(page, 'inline'), {
       color: 'var(--color-syntax-string)',
-      background: 'var(--color-border)',
+      background: undefined,
+      padding: undefined,
+      'border-radius': undefined,
     });
     assert.strictEqual(cascaded(withClass(page, 'block'), 'color'), undefined);
   });
