@@ -72,11 +72,27 @@
   margin-bottom: 0;
 }
 
-.markdown li:has(> input[type='checkbox']) {
+.markdown li > p {
+  margin-top: 16px;
+}
+
+.markdown > ul:first-child > li:first-child > p:first-child,
+.markdown > ol:first-child > li:first-child > p:first-child {
+  margin-top: 0;
+}
+
+.markdown > ul:last-child > li:last-child > p:last-child,
+.markdown > ol:last-child > li:last-child > p:last-child {
+  margin-bottom: 0;
+}
+
+.markdown li:has(> input[type='checkbox']),
+.markdown li:has(> p:first-child > input[type='checkbox']) {
   list-style: none;
 }
 
-.markdown li > input[type='checkbox'] {
+.markdown li > input[type='checkbox'],
+.markdown li > p:first-child > input[type='checkbox'] {
   margin: 0 0.3em 0.25em -1.4em;
   vertical-align: middle;
 }

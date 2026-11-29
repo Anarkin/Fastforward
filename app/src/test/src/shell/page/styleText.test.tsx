@@ -1,11 +1,32 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { cascaded, resolved } from '../../../helpers/cascade';
+import { cascaded, matchingRules, resolved } from '../../../helpers/cascade';
 import { diffView } from '../../../helpers/styleMarkup';
 import { compact, looks, noop } from './stylesheetFixtures';
 import { TerminalTool } from '../../../../tools/terminal/page/tool';
-import { rendered, withClass } from '../../../helpers/markup';
+import {
+  descendants,
+  rendered,
+  withClass,
+  type MarkupElement,
+} from '../../../helpers/markup';
 import { DiffViewShown } from '../../../helpers/styleDiffFixtures';
+
+const verticalMargins = (element: MarkupElement) =>
+  matchingRules(element).reduce<{ top?: string; bottom?: string }>(
+    (margins, { declarations }) => {
+      const [top, , bottom = top] =
+        declarations.get('margin')?.split(' ') ?? [];
+      return {
+        top: declarations.get('margin-top') ?? top ?? margins.top,
+        bottom: declarations.get('margin-bottom') ?? bottom ?? margins.bottom,
+      };
+    },
+    {},
+  );
+
+const tagged = (root: MarkupElement, tag: string) =>
+  descendants(root).filter((element) => element.tag === tag);
 
 const colorOf = (box: string, part: string) =>
   cascaded(
@@ -215,6 +236,73 @@ suite('Style', () => {
       ),
       { display: 'block', 'tab-size': 'var(--tab-size)' },
     );
+  });
+
+  test('spaces the items of a loose list in a Markdown preview by the gap of a paragraph above the paragraph of each, as GitHub does, so an item after one that ends in a nested list stands as far from it as the others do, rather than right under the nested list, which keeps no gap below it, and a list that starts or ends the preview adds no gap at that end', () => {
+    const preview = rendered(
+      <div className="markdown">
+        <ul>
+          <li>
+            <p>a</p>
+            <ul>
+              <li>b</li>
+            </ul>
+          </li>
+          <li>
+            <p>c</p>
+          </li>
+        </ul>
+        <p>d</p>
+        <ol>
+          <li>
+            <p>e</p>
+          </li>
+          <li>
+            <p>f</p>
+          </li>
+        </ol>
+      </div>,
+    );
+    assert.deepStrictEqual(tagged(preview, 'p').map(verticalMargins), [
+      { top: '0', bottom: '16px' },
+      { top: '16px', bottom: '16px' },
+      { top: '0', bottom: '16px' },
+      { top: '16px', bottom: '16px' },
+      { top: '16px', bottom: '0' },
+    ]);
+    assert.strictEqual(verticalMargins(tagged(preview, 'ul')[1]).bottom, '0');
+  });
+
+  test('draws an item of a loose task list in a Markdown preview without a bullet, its box out where the bullet was, as an item of a tight one, as the box of a loose item stands at the start of its paragraph rather than in the item itself', () => {
+    const preview = rendered(
+      <div className="markdown">
+        <ul>
+          <li>
+            <input type="checkbox" disabled /> tight
+          </li>
+        </ul>
+        <ul>
+          <li>
+            <p>
+              <input type="checkbox" disabled /> loose
+            </p>
+          </li>
+          <li>
+            <p>plain</p>
+          </li>
+        </ul>
+      </div>,
+    );
+    assert.deepStrictEqual(
+      tagged(preview, 'li').map((item) => cascaded(item, 'list-style')),
+      ['none', 'none', undefined],
+    );
+    for (const box of tagged(preview, 'input')) {
+      looks(box, {
+        margin: '0 0.3em 0.25em -1.4em',
+        'vertical-align': 'middle',
+      });
+    }
   });
 
   test('counts a column of the text of a diff as the advance the diff measures for its characters, so what stands on columns of the text stands on those of the diff', () => {
