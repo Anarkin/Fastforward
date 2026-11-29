@@ -92,4 +92,18 @@ suite('Occurrences in a Markdown preview', () => {
     ]);
     assert.deepStrictEqual(proseCopies(root, noCode, undefined), []);
   });
+
+  test('leaves the copy that is selected out of the copies it marks, as the selection draws it, so its text keeps the color of a selection, the others marked', () => {
+    const root = shown('<p>shells and shells</p>');
+    const text = root.querySelector('p')?.firstChild;
+    assert.ok(text);
+    const chosen = document.createRange();
+    chosen.setStart(text, 'shells and '.length);
+    chosen.setEnd(text, 'shells and shells'.length);
+    const marked = proseCopies(root, noCode, 'shells', chosen);
+    assert.deepStrictEqual(
+      marked.map((range) => [range.startOffset, range.endOffset]),
+      [[0, 6]],
+    );
+  });
 });

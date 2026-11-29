@@ -1,4 +1,6 @@
+import { clicked } from '../../../lib/shared/keymap';
 import { copySearch, soughtCopy } from '../../../lib/shared/textMatches';
+import { viewerKeymap } from './keymap';
 import {
   highlights,
   isElement,
@@ -29,15 +31,29 @@ export function selectedCopy(
   return soughtCopy(selection.toString());
 }
 
+function overlaps(copy: StaticRange, chosen: Range): boolean {
+  const live = chosen.cloneRange();
+  live.setStart(copy.startContainer, copy.startOffset);
+  live.setEnd(copy.endContainer, copy.endOffset);
+  return (
+    live.compareBoundaryPoints(chosen.END_TO_START, chosen) < 0 &&
+    chosen.compareBoundaryPoints(chosen.END_TO_START, live) < 0
+  );
+}
+
 export function proseCopies(
   root: Element,
   codeOf: (element: Element) => string | undefined,
   copy: string | undefined,
+  chosen?: Range,
 ): StaticRange[] {
   return copy === undefined
     ? []
     : markdownMatches(root, codeOf, copy, copySearch).flatMap((match) =>
-        match.kind === 'prose' ? [match.range] : [],
+        match.kind === 'prose' &&
+        (chosen === undefined || !overlaps(match.range, chosen))
+          ? [match.range]
+          : [],
       );
 }
 
@@ -49,6 +65,8 @@ export class MarkdownOccurrences {
   private copy: string | undefined;
   private marking = false;
   private inCode = false;
+  private pressed = false;
+  private settling = 0;
 
   constructor(
     private readonly root: HTMLElement,
@@ -56,16 +74,39 @@ export class MarkdownOccurrences {
     private readonly blocks: () => CopiesShown | undefined,
   ) {
     root.ownerDocument.addEventListener('selectionchange', this.selected);
+    root.addEventListener('pointerdown', this.pressing);
+    root.ownerDocument.addEventListener('pointerup', this.released);
   }
+
+  private readonly pressing = (event: PointerEvent) => {
+    if (clicked(viewerKeymap.selectText, event) !== undefined) {
+      this.pressed = true;
+      this.inCode = false;
+      this.take(undefined);
+    }
+  };
+
+  private readonly released = () => {
+    if (this.pressed) {
+      this.pressed = false;
+      clearTimeout(this.settling);
+      this.settling = window.setTimeout(this.selected);
+    }
+  };
 
   private readonly selected = () => {
     const selection = this.root.ownerDocument.getSelection();
-    if (selection === null) {
+    if (selection === null || this.pressed) {
       return;
     }
     if (selection.rangeCount > 0 && this.root.contains(selection.anchorNode)) {
       this.inCode = false;
-      this.take(selectedCopy(selection, this.root));
+      const copy = selectedCopy(selection, this.root);
+      if (copy === undefined || copy !== this.copy) {
+        this.take(copy);
+      } else {
+        this.show();
+      }
     } else if (!this.inCode) {
       this.take(undefined);
     }
@@ -92,7 +133,15 @@ export class MarkdownOccurrences {
     const copy = this.marking ? this.copy : undefined;
     const registry = highlights();
     if (registry !== undefined) {
-      const ranges = proseCopies(this.root, this.codeOf, copy);
+      const selection = this.root.ownerDocument.getSelection();
+      const ranges = proseCopies(
+        this.root,
+        this.codeOf,
+        copy,
+        selection !== null && selection.rangeCount > 0
+          ? selection.getRangeAt(0)
+          : undefined,
+      );
       if (ranges.length > 0) {
         registry.set(occurrenceName, new Highlight(...ranges));
       } else {
@@ -103,6 +152,9 @@ export class MarkdownOccurrences {
   }
 
   dispose(): void {
+    clearTimeout(this.settling);
+    this.root.removeEventListener('pointerdown', this.pressing);
+    this.root.ownerDocument.removeEventListener('pointerup', this.released);
     this.root.ownerDocument.removeEventListener(
       'selectionchange',
       this.selected,

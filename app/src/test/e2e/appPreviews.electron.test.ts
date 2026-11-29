@@ -92,7 +92,7 @@ suite('App', () => {
     'copies.md': [
       '# Copies of shells',
       '',
-      'Real shells start, `.shells` too, and subshells.',
+      'shells start for real, `.shells` too, and subshells.',
       '',
       '```ts',
       'const shells = 1;',
@@ -256,25 +256,45 @@ suite('App', () => {
         prose: ['shells', 'shells', 'shells', 'shells'],
         code: ['shells'],
       };
+      const others = {
+        prose: ['shells', 'shells', 'shells'],
+        code: ['shells'],
+      };
       const none = { prose: [], code: [] };
 
-      const inProse = await wordIn('.viewer .markdown p', 'Real ', 'shells');
-      await page.mouse.dblclick(inProse.x, inProse.y);
-      await shows(every, 'a word selected in the prose');
+      const line = await page
+        .locator('.viewer .markdown p')
+        .first()
+        .boundingBox();
+      assert.ok(line, 'the document has no paragraph');
+      const dragTo = await wordIn('.viewer .markdown p', 'shells', ' ');
+      await page.mouse.move(line.x + 1, dragTo.y);
+      await page.mouse.down();
+      await page.mouse.move(dragTo.x, dragTo.y, { steps: 4 });
+      await shows(none, 'a word being selected by a drag, the button held');
+      await page.mouse.up();
+      await shows(
+        others,
+        'a word selected by a drag once the button is up, the one selected left to the selection',
+      );
 
+      const inProse = await wordIn('.viewer .markdown p', '', 'shells');
       const elsewhere = await wordIn('.viewer .markdown h1', '', 'Copies');
       await page.mouse.click(elsewhere.x, elsewhere.y);
       await shows(none, 'the selection dropped by a click elsewhere');
 
       await page.mouse.dblclick(inProse.x, inProse.y);
-      await shows(every, 'a word selected again in the prose');
-      const onSelection = await wordIn('.viewer .markdown p', 'Real ', 'sh');
-      await page.mouse.click(onSelection.x, onSelection.y);
+      await shows(others, 'a word selected in the prose');
+      const onSelection = await wordIn('.viewer .markdown p', '', 'sh');
+      await page.mouse.move(onSelection.x, onSelection.y);
+      await page.mouse.down();
+      await shows(none, 'the selection pressed on, the button held');
+      await page.mouse.up();
       await shows(none, 'the selection dropped by a click on it');
 
       const inline = await wordIn('.viewer .markdown p code', '.', 'shells');
       await page.mouse.dblclick(inline.x, inline.y);
-      await shows(every, 'a word selected in inline code');
+      await shows(others, 'a word selected in inline code');
 
       const inBlock = await code.point(0, 8);
       await page.mouse.dblclick(inBlock.x, inBlock.y);
@@ -295,13 +315,13 @@ suite('App', () => {
       );
 
       await page.mouse.dblclick(inProse.x, inProse.y);
-      await shows(every, 'a word selected in the prose after the code');
+      await shows(others, 'a word selected in the prose after the code');
       await page.locator('.viewer .viewer-body').first().focus();
       await page.keyboard.press('ControlOrMeta+A');
       await shows(none, 'the whole document selected, over several lines');
 
       await page.mouse.dblclick(inProse.x, inProse.y);
-      await shows(every, 'a word selected before finding');
+      await shows(others, 'a word selected before finding');
       await page.keyboard.press('ControlOrMeta+F');
       await page.locator('.viewer .search-box-input').waitFor();
       await page.keyboard.type('Real');
@@ -311,7 +331,7 @@ suite('App', () => {
         state: 'detached',
       });
       await page.mouse.dblclick(inProse.x, inProse.y);
-      await shows(every, 'a word selected once find is closed');
+      await shows(others, 'a word selected once find is closed');
     } finally {
       await closeViewer();
     }
