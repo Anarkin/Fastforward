@@ -37,7 +37,7 @@ suite('Canvas lines', () => {
     );
   });
 
-  test('draws light lines from the middle of a cell to its edges, so the lines of neighbouring cells meet', () => {
+  test('draws light lines from the middle of a cell to its edges, so the lines of neighbouring cells meet, rather than as glyphs of the font, whose │ and ║ are shorter than a row at a line height of 1.5 and left gaps between rows', () => {
     assert.deepStrictEqual(
       pixels(lineRects(cell, up | right | down | left, 1)),
       [
@@ -65,7 +65,7 @@ suite('Canvas lines', () => {
     ]);
   });
 
-  test('draws each arm of a cell as a rect of its own, telling the way it goes, so two lines crossing in a cell keep a color each', () => {
+  test('draws each arm of a cell as a rect of its own, telling the way it goes, so two lines crossing in a cell keep a color each, as the terminals draw them', () => {
     const arms = lineRects(cell, up | right | down | left, 1);
     assert.deepStrictEqual(
       arms.map((arm) => arm.way),

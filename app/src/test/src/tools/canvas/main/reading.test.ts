@@ -176,7 +176,7 @@ suite('Canvas reading', () => {
     }
   });
 
-  test('skips a node without an id, a place and size in numbers or what its kind holds, or of a kind JSON Canvas lacks, one whose id an earlier node has, and an edge to a node not drawn, counting them, but keeps a node of no width, as JSON Canvas asks for whole numbers alone', () => {
+  test('skips a node without an id, a place and size in numbers or what its kind holds, or of a kind JSON Canvas lacks, one whose id an earlier node has, and an edge to a node not drawn, counting them, rather than refusing the file, so a canvas another app wrote opens with all of it that can be drawn, but keeps a node of no width, as JSON Canvas asks for whole numbers alone', () => {
     const read = boardOf(
       JSON.stringify({
         nodes: [

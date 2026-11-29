@@ -286,6 +286,67 @@ suite('Canvas screen', () => {
     );
   });
 
+  test('lays out its groups first wherever the file lists them, then its edges, then its other nodes over them, then the joints and arrows of the edges, so a node covers an edge running under it, and an edge still meets the side it leaves', () => {
+    assert.deepStrictEqual(
+      screenText(
+        {
+          nodes: [
+            text('a', 1, 2, 5, 3, 'A'),
+            text('b', 9, 1, 6, 5, 'B'),
+            text('c', 18, 2, 5, 3, 'C'),
+            {
+              id: 'g',
+              type: 'group',
+              x: 0,
+              y: 0,
+              width: 25 * unit.width,
+              height: 7 * unit.height,
+              label: 'G',
+            },
+          ],
+          edges: [
+            edge({
+              fromNode: 'a',
+              fromSide: 'right',
+              toNode: 'c',
+              toSide: 'left',
+            }),
+          ],
+        },
+        { column: 0, row: 0, columns: 26, rows: 7 },
+      ),
+      [
+        '┌─ G ───────────────────┐',
+        '│        ┌────┐         │',
+        '│┌───┐   │ B  │   ┌───┐ │',
+        '││ A ├───│    │──▶│ C │ │',
+        '│└───┘   │    │   └───┘ │',
+        '│        └────┘         │',
+        '└───────────────────────┘',
+      ],
+    );
+  });
+
+  test('draws the text of a node only in the stretches of a row whose cells it owns, the topmost node owning a cell, as the nodes of a canvas overlap and the text of a view never does', () => {
+    assert.deepStrictEqual(
+      screenText(
+        {
+          nodes: [
+            text('a', 0, 0, 16, 3, 'Alpha beta gamma'),
+            text('b', 5, 1, 5, 3, 'B'),
+          ],
+        },
+        { column: 0, row: 0, columns: 18, rows: 4 },
+      ),
+      [
+        '┌──────────────┐',
+        '│ Alp┌───┐ta ⏎ │',
+        '└────│ B │─────┘',
+        '     └───┘',
+      ],
+    );
+  });
+
   test('ends the label of a group cut by its border with an ellipsis, as the app ends any text cut short', () => {
     assert.deepStrictEqual(
       [labelled('Plan'), labelled('Long plan')].map(
