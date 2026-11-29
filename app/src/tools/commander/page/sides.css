@@ -41,9 +41,6 @@
 .commander-header {
   flex: none;
   color: var(--muted-foreground);
-  font-family: var(--font-family);
-  font-size: var(--font-size);
-  letter-spacing: normal;
   border-bottom: 1px solid var(--color-border);
   box-sizing: content-box;
 }
@@ -74,6 +71,12 @@
   text-align: left;
   background: none;
   border: none;
+}
+
+.commander-header .commander-sort {
+  font-family: var(--font-family);
+  font-size: var(--font-size);
+  letter-spacing: normal;
 }
 
 .commander-sort:hover {

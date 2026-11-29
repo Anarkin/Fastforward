@@ -155,12 +155,53 @@ const filled = (
 };
 
 suite('Style', () => {
-  test('names the columns of the commander in the font of the app rather than the monospace font of its rows, the columns keeping the widths of the rows', () => {
-    looks(rendered(<div className="commander-line commander-header" />), {
-      'font-family': 'var(--font-family)',
-      'font-size': 'var(--font-size)',
-      'letter-spacing': 'normal',
-    });
+  test('names the columns of the commander in the font of the app, the grid of its header and the handles between its columns staying in the monospace font of the rows, as the widths of the columns are counted in characters of that font and the font of the app drew every column narrower than the rows below it', () => {
+    const header = rendered(
+      <div className="commander">
+        <div className="commander-header commander-line">
+          <span className="commander-heading commander-size">
+            <span className="column-handle" />
+            <button className="commander-sort">Size</button>
+          </span>
+        </div>
+      </div>,
+    );
+    const inherited = (names: readonly string[], property: string) => {
+      for (
+        let at: MarkupElement | undefined = withClass(header, ...names);
+        at;
+        at = at.parent
+      ) {
+        const own = cascaded(at, property);
+        if (own !== undefined && own !== 'inherit') {
+          return own;
+        }
+      }
+      return undefined;
+    };
+    const fontOf = (names: readonly string[]) =>
+      ['font-family', 'font-size', 'letter-spacing'].map((property) =>
+        compact(inherited(names, property)),
+      );
+    const monospace = [
+      'var(--monospace-font-family)',
+      'var(--monospace-font-size)',
+      'calc(var(--commander-advance) - 1ch)',
+    ];
+    assert.deepStrictEqual(
+      [
+        fontOf(['commander-header']),
+        fontOf(['commander-heading']),
+        fontOf(['column-handle']),
+        fontOf(['commander-sort']),
+      ],
+      [
+        monospace,
+        monospace,
+        monospace,
+        ['var(--font-family)', 'var(--font-size)', 'normal'],
+      ],
+    );
   });
 
   test('ends the rows of the commander a padding before the scrollbar beside them, and its header as far in as the scrollbar is wide besides, so each column stands under its heading, whatever its size and the font, two characters apart, the handle resizing a column in the middle of the gap before it', () => {
