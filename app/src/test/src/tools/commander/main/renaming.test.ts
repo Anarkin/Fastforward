@@ -2,7 +2,10 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test, vi } from 'vitest';
-import { renameUnlessTaken } from '../../../../../tools/commander/main/renaming';
+import {
+  renameUnlessTaken,
+  sameName,
+} from '../../../../../tools/commander/main/renaming';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
 suite('renameUnlessTaken', () => {
@@ -100,6 +103,144 @@ suite('renameUnlessTaken', () => {
     );
     await renameUnlessTaken(at('a.txt'), at('b.txt'));
     assert.deepStrictEqual(listed(), ['b.txt']);
+  });
+
+  test('renames a file where the drive refuses a hard link in a way no list of drives foresaw, by a code of its own or none, by renaming it once the name is free, so a copy onto a drive not met before does not fail', async () => {
+    const refusals = [
+      Object.assign(new Error('UNKNOWN: unknown error, link'), {
+        code: 'UNKNOWN',
+      }),
+      new Error('the drive refused the link'),
+    ];
+    for (const [index, refusal] of refusals.entries()) {
+      fs.writeFileSync(at(`a${index}.txt`), 'a');
+      vi.spyOn(fs.promises, 'link').mockRejectedValueOnce(refusal);
+      await renameUnlessTaken(at(`a${index}.txt`), at(`b${index}.txt`));
+    }
+    assert.deepStrictEqual(listed(), ['b0.txt', 'b1.txt']);
+  });
+
+  test('refuses a name a hard link finds taken, keeping the file where it was rather than renaming it over the other, whatever the drive', async () => {
+    fs.writeFileSync(at('a.txt'), 'a');
+    vi.spyOn(fs.promises, 'link').mockRejectedValueOnce(
+      Object.assign(new Error('EEXIST: file already exists, link'), {
+        code: 'EEXIST',
+      }),
+    );
+    const renamed = vi.spyOn(fs.promises, 'rename');
+    await assert.rejects(renameUnlessTaken(at('a.txt'), at('b.txt')), {
+      code: 'EEXIST',
+    });
+    assert.strictEqual(renamed.mock.calls.length, 0);
+    assert.deepStrictEqual(listed(), ['a.txt']);
+  });
+
+  test('keeps the file under its new name when another program took its old name away right after it was linked, rather than deleting the only name it had left', async () => {
+    fs.writeFileSync(at('a.txt'), 'a');
+    vi.spyOn(fs.promises, 'unlink').mockImplementationOnce(async (file) => {
+      fs.rmSync(file);
+      throw Object.assign(new Error('ENOENT: no such file, unlink'), {
+        code: 'ENOENT',
+      });
+    });
+    await renameUnlessTaken(at('a.txt'), at('b.txt'));
+    assert.deepStrictEqual(listed(), ['b.txt']);
+    assert.strictEqual(fs.readFileSync(at('b.txt'), 'utf8'), 'a');
+  });
+
+  test('leaves the file under its new name alone when the drive made the hard link but said it failed, as a share whose answer was lost may, rather than leaving it under both names', async () => {
+    fs.writeFileSync(at('a.txt'), 'a');
+    const link = fs.promises.link.bind(fs.promises);
+    vi.spyOn(fs.promises, 'link').mockImplementationOnce(async (from, to) => {
+      await link(from, to);
+      throw Object.assign(new Error('EIO: i/o error, link'), { code: 'EIO' });
+    });
+    await renameUnlessTaken(at('a.txt'), at('b.txt'));
+    assert.deepStrictEqual(listed(), ['b.txt']);
+  });
+
+  test('refuses a name a hard link of the same file has, as it is another name, not the same one in another case, rather than leaving the file under both', async () => {
+    fs.writeFileSync(at('a.txt'), 'a');
+    fs.linkSync(at('a.txt'), at('b.txt'));
+    await assert.rejects(renameUnlessTaken(at('a.txt'), at('b.txt')), {
+      code: 'EEXIST',
+    });
+    assert.deepStrictEqual(listed(), ['a.txt', 'b.txt']);
+  });
+
+  test('takes two names for one that differ only in case or in the form of their Unicode, as the drives of Windows and macOS do, so a rename of either kind goes ahead rather than being refused as a name taken', () => {
+    const composed = 'café.txt';
+    const decomposed = 'café.txt';
+    assert.deepStrictEqual(
+      [
+        sameName(at('readme.md'), at('README.md')),
+        sameName(at(decomposed), at(composed.toUpperCase())),
+        sameName(at('a.txt'), at('b.txt')),
+      ],
+      [true, true, false],
+    );
+  });
+
+  test('reports a rename that went through though the old name cannot be looked at after it, as a drive may refuse that look for a moment', async () => {
+    fs.writeFileSync(at('a.txt'), 'a');
+    vi.spyOn(fs.promises, 'link').mockRejectedValueOnce(
+      Object.assign(new Error('EPERM: not permitted, link'), { code: 'EPERM' }),
+    );
+    const lstat = fs.promises.lstat.bind(fs.promises);
+    let renamed = false;
+    const rename = fs.promises.rename.bind(fs.promises);
+    vi.spyOn(fs.promises, 'rename').mockImplementationOnce(async (from, to) => {
+      await rename(from, to);
+      renamed = true;
+    });
+    vi.spyOn(fs.promises, 'lstat').mockImplementation(async (file, options) => {
+      if (renamed && file === at('a.txt')) {
+        throw Object.assign(new Error('EBUSY: busy, lstat'), { code: 'EBUSY' });
+      }
+      return lstat(file, options);
+    });
+    await renameUnlessTaken(at('a.txt'), at('b.txt'));
+    assert.deepStrictEqual(listed(), ['b.txt']);
+  });
+
+  test('refuses a name another file took after it was looked for, where the drive makes no hard links, rather than renaming over it, but goes ahead where the file there is its own, the link made though the drive said it failed', async () => {
+    fs.writeFileSync(at('a.txt'), 'a');
+    vi.spyOn(fs.promises, 'link').mockImplementationOnce(async (_from, to) => {
+      fs.writeFileSync(to, 'b');
+      throw Object.assign(new Error('EIO: i/o error, link'), { code: 'EIO' });
+    });
+    await assert.rejects(renameUnlessTaken(at('a.txt'), at('b.txt')), {
+      code: 'EEXIST',
+    });
+    assert.deepStrictEqual(
+      [listed(), fs.readFileSync(at('b.txt'), 'utf8')],
+      [['a.txt', 'b.txt'], 'b'],
+    );
+  });
+
+  test('deletes no file found under the old name after a rename unless it is the one renamed, as another program may have made a new one there, and none where the drive tells no identities of its files', async () => {
+    const rename = fs.promises.rename.bind(fs.promises);
+    vi.spyOn(fs.promises, 'link').mockRejectedValue(
+      Object.assign(new Error('EPERM: not permitted, link'), { code: 'EPERM' }),
+    );
+    vi.spyOn(fs.promises, 'rename').mockImplementation(async (from, to) => {
+      await rename(from, to);
+      fs.writeFileSync(from, 'new');
+    });
+    fs.writeFileSync(at('a.txt'), 'a');
+    await renameUnlessTaken(at('a.txt'), at('b.txt'));
+    const lstat = fs.promises.lstat.bind(fs.promises);
+    vi.spyOn(fs.promises, 'lstat').mockImplementation(async (file, options) =>
+      Object.assign(await lstat(file, options), { ino: 0n, dev: 1n }),
+    );
+    fs.writeFileSync(at('c.txt'), 'c');
+    await renameUnlessTaken(at('c.txt'), at('d.txt'));
+    assert.deepStrictEqual(
+      ['a.txt', 'b.txt', 'c.txt', 'd.txt'].map((name) =>
+        fs.readFileSync(at(name), 'utf8'),
+      ),
+      ['new', 'a', 'new', 'c'],
+    );
   });
 
   test('keeps the file where it was when it cannot leave its old name, as another program holds it open, rather than leaving it under both', async () => {

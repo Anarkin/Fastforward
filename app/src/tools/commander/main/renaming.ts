@@ -14,6 +14,14 @@ async function statOf(file: string): Promise<BigIntStats | undefined> {
   }
 }
 
+export const sameName = (one: string, other: string): boolean =>
+  one.normalize('NFC').toLowerCase() === other.normalize('NFC').toLowerCase();
+
+const taken = (to: string) =>
+  Object.assign(new Error(`EEXIST: file already exists, ${to}`), {
+    code: 'EEXIST',
+  });
+
 function sameItem(
   from: string,
   to: string,
@@ -21,38 +29,41 @@ function sameItem(
   there: BigIntStats,
 ): boolean {
   const id = fileIdOf(source);
-  return id === undefined
-    ? from.toLowerCase() === to.toLowerCase()
-    : id === fileIdOf(there);
+  return sameName(from, to) && (id === undefined || id === fileIdOf(there));
 }
-
-const makesNoLinks = new Set([
-  'EPERM',
-  'EACCES',
-  'ENOTSUP',
-  'EOPNOTSUPP',
-  'ENOSYS',
-  'EINVAL',
-  'EMLINK',
-  'EISDIR',
-]);
 
 async function linkedThenLeft(from: string, to: string): Promise<boolean> {
   try {
     await fs.promises.link(from, to);
   } catch (error) {
-    if (makesNoLinks.has(String(codeOf(error)))) {
-      return false;
+    if (codeOf(error) === 'EEXIST') {
+      throw error;
     }
-    throw error;
+    return false;
   }
   try {
     await fs.promises.unlink(from);
   } catch (error) {
+    if (codeOf(error) === 'ENOENT') {
+      return true;
+    }
     await fs.promises.unlink(to).catch(() => undefined);
     throw error;
   }
   return true;
+}
+
+async function leftUnderBoth(from: string, to: string): Promise<void> {
+  if (sameName(from, to)) {
+    return;
+  }
+  const left = await statOf(from).catch(() => undefined);
+  const now =
+    left === undefined ? undefined : await statOf(to).catch(() => undefined);
+  const id = left === undefined ? undefined : fileIdOf(left);
+  if (now !== undefined && id !== undefined && id === fileIdOf(now)) {
+    await fs.promises.unlink(from);
+  }
 }
 
 export async function renameUnlessTaken(
@@ -63,12 +74,18 @@ export async function renameUnlessTaken(
   const source = await fs.promises.lstat(from, { bigint: true });
   if (there !== undefined) {
     if (!sameItem(from, to, source, there)) {
-      throw Object.assign(new Error(`EEXIST: file already exists, ${to}`), {
-        code: 'EEXIST',
-      });
+      throw taken(to);
     }
-  } else if (source.isFile() && (await linkedThenLeft(from, to))) {
-    return;
+  } else if (source.isFile()) {
+    if (await linkedThenLeft(from, to)) {
+      return;
+    }
+    const now = await statOf(to);
+    const id = fileIdOf(source);
+    if (now !== undefined && (id === undefined || id !== fileIdOf(now))) {
+      throw taken(to);
+    }
   }
   await fs.promises.rename(from, to);
+  await leftUnderBoth(from, to);
 }
