@@ -289,15 +289,6 @@
   opacity: var(--color-hidden-file);
 }
 
-.path-title {
-  display: flex;
-  align-items: center;
-  color: var(--color-foreground);
-  font-family: var(--monospace-font-family);
-  font-size: var(--monospace-font-size);
-  letter-spacing: calc(var(--commander-advance) - 1ch);
-}
-
 .path-text {
   display: flex;
   flex: 0 1 auto;

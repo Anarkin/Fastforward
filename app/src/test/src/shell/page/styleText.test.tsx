@@ -61,6 +61,23 @@ const layoutOf = (root: MarkupElement, classes: readonly string[][]) =>
     ].map((property) => compact(cascaded(element, property)));
   });
 
+const pathSpacing = (box: string) =>
+  compact(
+    cascaded(
+      withClass(
+        rendered(
+          <div className={box}>
+            <span className="column-name path-title">
+              <span className="path-text">x</span>
+            </span>
+          </div>,
+        ),
+        'path-title',
+      ),
+      'letter-spacing',
+    ),
+  );
+
 suite('Style', () => {
   test('draws each part of a path and the separator after it in the color of the text, whatever color the box around it has, so a path looks alike everywhere, a file of a color group in its color and a hidden part dimmed in its own', () => {
     const boxes = [
@@ -205,6 +222,17 @@ suite('Style', () => {
       'line-height': 'var(--diff-file-height)',
       'border-bottom': undefined,
     });
+  });
+
+  test('spaces the characters of a path on the grid of the text in every tool, the terminal, the canvas, the viewer and the commander alike, as a variable of the commander alone spaced them there and left the others to the spacing of the font', () => {
+    assert.deepStrictEqual(
+      ['path-row', 'commander-pane', 'column terminal', 'column board'].map(
+        pathSpacing,
+      ),
+      Array.from({ length: 4 }, () =>
+        compact('calc(var(--text-advance) - 1ch)'),
+      ),
+    );
   });
 
   test('makes a cell of the terminal as tall and as wide as a character of the diff, so code looks the same in both', () => {

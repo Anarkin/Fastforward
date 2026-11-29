@@ -239,6 +239,15 @@ mark.match,
   background: var(--color-border);
 }
 
+.path-title {
+  display: flex;
+  align-items: center;
+  color: var(--color-foreground);
+  font-family: var(--monospace-font-family);
+  font-size: var(--monospace-font-size);
+  letter-spacing: calc(var(--text-advance) - 1ch);
+}
+
 .path-row > .path-title {
   min-width: 0;
 }
