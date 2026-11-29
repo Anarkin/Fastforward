@@ -35,14 +35,12 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a measure: the room below the button of an open dropdown too tall for the window, and how far it reaches past its right edge, read as it opens',
   'lib/page/menu.tsx search':
     'a moment: typed into an open dropdown, which closes on a tab change as the focus leaves it',
-  'lib/page/menuItems.tsx openSubmenu':
-    'a moment: the submenu open in a menu, which closes on a tab change as the focus leaves it',
+  'lib/page/menuItems.tsx opened':
+    'a moment: the submenu open in a menu, whether it was opened by key and where the pointer rests while the menu scrolls, which closes on a tab change as the focus leaves it',
   'lib/page/menuItems.tsx place':
     'a measure: where a submenu fits on the window beside its item, measured anew from their boxes as it opens',
   'lib/page/menuItems.tsx search':
     'a moment: what is typed into the filter of a submenu, which closing it lets go',
-  'lib/page/menuItems.tsx submenuByKey':
-    'a moment: whether the submenu of an open menu was opened by key, to focus its first item',
   'lib/page/shownAfter.ts shown':
     'a moment: false until a reading has gone on 500 ms, timed anew as mounted',
   'lib/page/virtualRows.tsx measuredHeight':

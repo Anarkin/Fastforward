@@ -178,7 +178,7 @@ suite('Navigation bar', () => {
       assert.match(
         buttons({ autoFetch }),
         new RegExp(
-          `<div class="toolbar pin-pair"><button class="nav-button "[^>]*data-tip="Fetch[^"]*"[^>]*>.*?</button><button class="nav-button toggle ${autoFetch ? 'active' : ''}"[^>]*data-tip="Fetch Every Minute"[^>]*>.*?</button></div></div>$`,
+          `<div class="toolbar pin-pair"><button class="nav-button worded "[^>]*data-tip="Fetch[^"]*"[^>]*>Fetch</button><button class="nav-button toggle worded ${autoFetch ? 'active' : ''}"[^>]*data-tip="Fetch Every Minute"[^>]*>Auto</button></div></div>$`,
         ),
       );
     }

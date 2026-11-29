@@ -181,10 +181,8 @@ suite('Style', () => {
     }
   });
 
-  test('draws a line in the color of the line over the status of a column at the end of the column of line numbers, in the diff, side by side too, and the viewer, on a strip of its own there that stays put over the text scrolled sideways, so the numbers stand apart from the text', () => {
-    const status = rendered(<div className="column-status" />);
-    const line = cascaded(status, 'box-shadow')?.split(' ').at(-1);
-    assert.strictEqual(line, 'var(--color-border)');
+  test('draws a line in the border color at the end of the column of line numbers, in the diff, side by side too, and the viewer, on a strip of its own there that stays put over the text scrolled sideways, so the numbers stand apart from the text', () => {
+    const line = 'var(--color-border)';
     const edge = `inset var(--hairline) 0 ${line}`;
     const inline = rendered(
       <div className="diff-line">
@@ -221,7 +219,7 @@ suite('Style', () => {
     });
   });
 
-  test('names a file on a row one row of monospace text tall, as a line of the diff and its header are, with no line under it, its end clear of the wide scrollbar of the text views, so the name stands alike in every tool, as the rows took the height of their text alone and those of the viewer and the editor a pixel more than the header of the diff', () => {
+  test('names a file on a row as tall as the bar below the column, a row of monospace text and a bar space above and below it, its text centered, with no line under it, its end clear of the wide scrollbar of the text views, so the name stands alike in every tool, as the rows took the height of their text alone and those of the viewer and the editor a pixel more than the header of the diff', () => {
     const row = withClass(
       rendered(
         <section className="column">
@@ -232,11 +230,14 @@ suite('Style', () => {
     );
     assert.strictEqual(
       compact(cascaded(row, '--path-row-height')),
-      compact(cascaded(diffView(<DiffViewShown />), '--diff-line-height')),
+      compact(
+        'calc(2 * var(--bar-space) + var(--text-row-height) + var(--hairline) + var(--column-line, 0px))',
+      ),
     );
     looks(row, {
       height: 'var(--path-row-height)',
-      'line-height': 'var(--path-row-height)',
+      'align-items': 'center',
+      'box-sizing': 'border-box',
       'border-bottom': undefined,
     });
     assert.strictEqual(cascaded(row, '--scrollbar-across'), undefined);

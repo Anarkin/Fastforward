@@ -255,15 +255,17 @@ export function CommitCanvas({
         ink: string,
         ground: Rgba,
         top: number,
+        spacing = 0,
       ): RunStyle => {
         const baseline =
           Math.round((top + looks.baseline) * scale) - Math.round(top * scale);
         return {
-          key: `${font}|${ink}|${ground.join(',')}|${baseline}`,
+          key: `${font}|${ink}|${ground.join(',')}|${baseline}|${spacing}`,
           font,
           ink,
           ground: cssOf(ground),
           baseline,
+          ...(spacing !== 0 && { spacing }),
         };
       };
       const text = (
@@ -274,6 +276,7 @@ export function CommitCanvas({
         top: number,
         ground: Rgba,
         marks: readonly FindRange[] = noMarks,
+        spacing = 0,
       ) => {
         if (run === '') {
           return;
@@ -289,14 +292,15 @@ export function CommitCanvas({
             x * scale +
             (piece.start === 0
               ? 0
-              : runs.measure(run.slice(0, piece.start), font));
+              : runs.measure(run.slice(0, piece.start), font, spacing));
           const pieceGround = piece.marked ? looks.markGround : ground;
           if (piece.marked) {
             const markLeft = Math.round(from);
             record.rects.push(
               markLeft,
               Math.round((top + looks.markTop) * scale),
-              Math.round(from + runs.measure(piece.text, font)) - markLeft,
+              Math.round(from + runs.measure(piece.text, font, spacing)) -
+                markLeft,
               Math.round((top + looks.markTop + looks.markHeight) * scale) -
                 Math.round((top + looks.markTop) * scale),
               packed(looks.markGround),
@@ -304,7 +308,13 @@ export function CommitCanvas({
           }
           const tile = runs.tile(
             piece.text,
-            styleOf(font, piece.marked ? looks.markInk : ink, pieceGround, top),
+            styleOf(
+              font,
+              piece.marked ? looks.markInk : ink,
+              pieceGround,
+              top,
+              spacing,
+            ),
             offsetOf(from),
           );
           if (tile !== undefined) {
@@ -538,7 +548,10 @@ export function CommitCanvas({
         );
         record.hit = rowHit();
         const font = fontOf(looks.weight);
-        const dateWidth = runs.measure(look.date, font) / scale;
+        const dateFont = `${looks.weight} ${looks.dateSize * fontScale}px ${looks.dateFamily}`;
+        const dateSpacing = looks.dateSpacing * fontScale;
+        const dateWidth =
+          runs.measure(look.date, dateFont, dateSpacing) / scale;
         text(
           fitted(runs, look.author, font, (room - dateWidth - lineGap) * scale),
           font,
@@ -550,11 +563,13 @@ export function CommitCanvas({
         );
         text(
           look.date,
-          font,
+          dateFont,
           looks.muted,
           width - rowPadding - dateWidth,
           place.top + line,
           ground,
+          noMarks,
+          dateSpacing,
         );
         if (bubbleLooks !== undefined && look.bubbles.length > 0) {
           drawBubbles(

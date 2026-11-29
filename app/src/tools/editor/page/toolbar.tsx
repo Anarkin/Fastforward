@@ -4,7 +4,6 @@ import type { EditorSurface } from './surface';
 import { strings } from '../../../lib/shared/strings';
 import { ConfirmPopup } from '../../../shell/page/confirmPopup';
 import { useShell, useShellActions } from '../../../shell/page/store';
-import { ShowWhitespaceIcon, WordWrapIcon } from '../../../lib/page/icons';
 import { type TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import {
   encodingSourceItems,
@@ -34,11 +33,13 @@ export function EditorToolbar({
   endingsShown,
   indentShown,
   language,
+  status,
 }: {
   view: RefObject<EditorSurface | undefined>;
   endingsShown: EndingsShown | undefined;
   indentShown: IndentShown | undefined;
   language: ReactNode;
+  status: ReactNode;
 }) {
   const file = useEditor((state) => state.file) ?? '';
   const tab = useEditor((state) => state.tab);
@@ -193,7 +194,7 @@ export function EditorToolbar({
           {language}
           <Toolbar className="viewer-toggles">
             <button
-              className={`nav-button toggle ${showWhitespace ? 'active' : ''}`}
+              className={`nav-button toggle worded ${showWhitespace ? 'active' : ''}`}
               {...labelTip(strings.common.showWhitespace)}
               aria-pressed={showWhitespace}
               onMouseDown={(event) => event.preventDefault()}
@@ -201,19 +202,20 @@ export function EditorToolbar({
                 changeTextView({ showWhitespace: !showWhitespace })
               }
             >
-              <ShowWhitespaceIcon />
+              {strings.common.whitespaceFace}
             </button>
             <button
-              className={`nav-button toggle ${wordWrap ? 'active' : ''}`}
+              className={`nav-button toggle worded ${wordWrap ? 'active' : ''}`}
               {...labelTip(strings.common.wrap)}
               aria-pressed={wordWrap}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => changeTextView({ wordWrap: !wordWrap })}
             >
-              <WordWrapIcon />
+              {strings.common.wrapFace}
             </button>
           </Toolbar>
         </Toolbar>
+        {status}
       </header>
       {reopening !== undefined && tab !== undefined && (
         <ConfirmPopup

@@ -21,7 +21,7 @@ suite('Style', () => {
     assert.ok(cascaded(message, 'max-height'));
   });
 
-  test('draws a notice as a tooltip is drawn, with the corners of a context menu, on a ground of its own in the theme, the gray of the row of a path unless set, edged in the muted color of the text, its lines a line of monospace tall, its message 8 pixels in from its left, with no room above or below it', () => {
+  test('draws a notice as a tooltip is drawn, with the corners of a context menu, on a ground of its own in the theme, the gray of the row of a path unless set, edged as every popup is, its lines a line of monospace tall, its message 8 pixels in from its left, with no room above or below it', () => {
     const menu = rendered(<ContextMenuShown />);
     for (const level of ['info', 'error']) {
       const shown = rendered(<NoticesShown level={level} />);
@@ -37,8 +37,7 @@ suite('Style', () => {
       looks(withClass(shown, 'notice'), {
         background: 'var(--color-notice-background)',
         border: undefined,
-        'box-shadow':
-          'inset 0 0 0 var(--card-edge) var(--muted-foreground), var(--popup-drop)',
+        'box-shadow': 'var(--popup-shadow)',
         'line-height': 'var(--card-line)',
         padding:
           'var(--card-edge) var(--card-edge) var(--card-edge) calc(var(--card-edge) + 8px)',

@@ -1,6 +1,6 @@
 import { hasCode } from '../../../lib/shared/errors';
 import { basename } from 'node:path';
-import type { Notice, Page } from '../../../shell/main/toolContract';
+import type { Page } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
 import {
@@ -15,17 +15,16 @@ import {
   type TextEncoding,
 } from '../../../components/encodings/shared/textEncodings';
 import { EditedText } from './editedText';
+import type { EditingAccess, EditingShell } from './editingAccess';
 import { keepCopy, recoveredOf, recoveryKey } from './editedRecovery';
-import type { RecoveryCopies } from '../../../lib/main/recoveryCopies';
 import {
   KeptBeside,
   NoRoomToSave,
   NotPutBack,
   ReadOnlyFile,
-  type Saved,
 } from '../../../lib/main/fileSaving';
 import { reasonOf } from '../../../lib/main/reasons';
-import { rulesOf, type TextDefaults, type TextRules } from './textDefaults';
+import { rulesOf, type TextRules } from './textDefaults';
 import { decodedText } from './textCodec';
 import { looksBinary } from '../../../components/encodings/main/encodingDetection';
 import { bytesVersion } from '../../../lib/main/fileVersions';
@@ -41,38 +40,6 @@ export const maxEditedBytes = 50 * 1024 * 1024;
 const maxKeptState = 16 * 1024 * 1024;
 
 const maxUnencodableNamed = 5;
-
-export interface EditingAccess {
-  readonly readFile: (file: string) => Promise<Buffer>;
-  readonly readStart: (file: string) => Promise<Buffer>;
-  readonly statFile: (
-    file: string,
-  ) => Promise<{ readonly folder: boolean; readonly size: number } | undefined>;
-  readonly stampOf: (file: string) => Promise<string | undefined>;
-  readonly watch: (file: string, onChange: () => void) => () => void;
-  readonly saveFile: (
-    file: string,
-    bytes: Uint8Array,
-    overwriteReadOnly: boolean,
-  ) => Promise<Saved>;
-  readonly codePage: () => Promise<TextEncoding>;
-  readonly readOnly: (file: string) => boolean;
-  readonly textDefaults?: (
-    file: string,
-    asksGit: boolean,
-  ) => Promise<TextDefaults>;
-  readonly endingSources?: (file: string) => Promise<readonly EndingSource[]>;
-  readonly recovery?: RecoveryCopies;
-}
-
-export interface EditingShell {
-  post(page: Page, message: EditorToWebview): void;
-  notice(page: Page, notice: Notice): void;
-  namesChanged(page: Page): void;
-  pagesShowing(tab: string): readonly Page[];
-  holds(page: Page, tab: string): boolean;
-  openEdit(page: Page, file: string): Promise<void>;
-}
 
 export type EditingMessage = Extract<
   EditorToHost,
@@ -96,6 +63,7 @@ export interface Overwriting {
 
 interface Read {
   readonly text: EditedText | undefined;
+  readonly size?: number;
   readonly error?: Sentence;
   readonly made: boolean;
   readonly stamp: string | undefined;
@@ -225,6 +193,7 @@ export class Editing {
       ...(opened.changed && { changed: true }),
       ...(opened.readOnly && { readOnly: true }),
       ...(read.made && { made: true }),
+      ...(read.size !== undefined && { size: read.size }),
       ...(read.error !== undefined && { error: read.error }),
       ...(opened.endings !== undefined && { endingSources: opened.endings }),
       ...(read.encodings !== undefined && { encodingSources: read.encodings }),
@@ -317,6 +286,7 @@ export class Editing {
             version,
           ),
           made: true,
+          size: 0,
           stamp: undefined,
           ...rulesOf(defaults),
           ...(defaults !== undefined && { encodings: defaults.charsets }),
@@ -351,6 +321,7 @@ export class Editing {
     return {
       text: new EditedText(decoded, defaults?.ending ?? 'lf', version),
       made: false,
+      size: bytes.length,
       stamp,
       ...rulesOf(defaults),
       encodings: sourcesOf(found, chosen, codePage),
@@ -708,6 +679,7 @@ export class Editing {
         opened.read = {
           ...opened.read,
           made: false,
+          size: written.bytes.length,
           stamp: bytesVersion(written.bytes),
         };
       } else {
@@ -742,6 +714,7 @@ export class Editing {
       opened.read = {
         ...opened.read,
         made: false,
+        size: written.bytes.length,
         stamp: bytesVersion(written.bytes),
         encodings: sourcesOf(found, opened.chosen, codePage),
       };

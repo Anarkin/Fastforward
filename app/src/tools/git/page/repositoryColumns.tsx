@@ -56,6 +56,9 @@ const RepositoryDiff = memo(function RepositoryDiff() {
   const patch = useGit((state) => state.tab.patch);
   const leftOut = useGit((state) => state.tab.leftOut);
   const whitespaceOnly = useGit((state) => state.tab.whitespaceOnly);
+  const sizes = useGit((state) =>
+    state.tab.path === undefined ? undefined : state.tab.sizes,
+  );
   const diffs = useGit((state) => state.tab.diffs);
   const refreshes = useGit((state) => state.tab.refreshes);
   const fileContent = useGit((state) => state.tab.fileContent);
@@ -116,6 +119,7 @@ const RepositoryDiff = memo(function RepositoryDiff() {
       patch={patch}
       leftOut={leftOut}
       whitespaceOnly={whitespaceOnly}
+      sizes={sizes}
       diffs={diffs}
       fileContent={fileContent}
       error={error}
@@ -265,11 +269,9 @@ export function RepositoryColumns() {
         <FileColumn />
         <RepositoryDiff />
       </VersionedPaths>
-      {root !== undefined && (
-        <div className="path-row repository-path">
-          <PathTitle path={root} />
-        </div>
-      )}
+      <div className="path-row repository-path">
+        {root !== undefined && <PathTitle path={root} />}
+      </div>
     </div>
   );
 }

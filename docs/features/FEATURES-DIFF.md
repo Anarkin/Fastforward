@@ -30,7 +30,7 @@
 | Moved lines | Mark lines moved rather than removed and added | Advanced | ❌ No |  |
 | Context | Show more lines around the changes, or the whole file | Core | ✅ Yes | No expanding a few lines at a time |
 | Hunk headers | Name the function or section each hunk is in | Advanced | ❌ No |  |
-| Change counts | Count the lines added and removed | Common | 🟡 Partial | In the diffs of git, not in a tab comparing two files |
+| Change counts | Count the lines added and removed | Common | ✅ Yes |  |
 | Minimap | Mark the changes on a strip beside the diff | Advanced | ✅ Yes | On the track of the scrollbar rather than a strip of its own |
 | Large diffs | Stay responsive on huge changes | Common | ✅ Yes | Large files load when asked for; two files over 16 MB together not compared |
 

@@ -1,4 +1,5 @@
 import * as assert from 'node:assert';
+import { strings } from '../../lib/shared/strings';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { onTestFinished, suite, test } from 'vitest';
@@ -438,7 +439,7 @@ suite('App', () => {
     await waitFor(
       async () =>
         (await commits.locator('.column-status').textContent()) ===
-        `${total.toLocaleString()} commits`,
+        `·${total.toLocaleString()} commits`,
       'the commits counted',
     );
     assert.strictEqual(
@@ -447,14 +448,14 @@ suite('App', () => {
     );
   });
 
-  test('counts under the files those a commit changed, and those its filter keeps of them while it narrows them', async () => {
+  test('tells under the files the commit shown and counts the files it changed, and those its filter keeps of them while it narrows them', async () => {
     const files = page.locator('.columns > .column').nth(1);
     const status = () => files.locator('.column-status').textContent();
     await commitRow(page, 'first').click();
     await fileRow(page, 'kept.txt', { kind: 'file' }).waitFor();
     await waitFor(
-      async () => (await status()) === '2 files changed',
-      'the files changed counted',
+      async () => /^·2·[0-9a-f]{7}$/.test((await status()) ?? ''),
+      'the commit and the files it changed counted',
     );
     await files.locator('[data-column-focus]').first().focus();
     await page.keyboard.press('ControlOrMeta+F');
@@ -462,20 +463,25 @@ suite('App', () => {
     await waitForFocus(field, 'the files search');
     await field.fill('kept');
     await waitFor(
-      async () => (await status()) === '1 of 2 files',
+      async () => /^·1 \/ 2·[0-9a-f]{7}$/.test((await status()) ?? ''),
       'the files kept counted',
     );
     await page.keyboard.press('Escape');
     await field.waitFor({ state: 'detached' });
     await waitFor(
-      async () => (await status()) === '2 files changed',
+      async () => /^·2·[0-9a-f]{7}$/.test((await status()) ?? ''),
       'every file changed counted again',
     );
   });
 
   test('counts under the diff the lines added and removed in the file shown, or in every file shown, in monospace', async () => {
     const diff = page.locator('.columns > .column').nth(2);
-    const status = () => diff.locator('.column-status.monospace').textContent();
+    const status = () =>
+      diff
+        .locator(
+          `.column-status.monospace .chip[data-tip="${strings.diff.linesHint}"]`,
+        )
+        .textContent();
     await commitRow(page, 'second').click();
     await fileRow(page, 'changed.txt', { kind: 'file' }).click();
     await waitFor(

@@ -9,10 +9,54 @@ import { MenuItems } from '../../../../lib/page/menuItems';
 import { defaultScrolling } from '../../../../lib/page/scrollSettings';
 import { SubmenuIcon } from '../../../../lib/page/icons';
 import { noop } from '../../../helpers/fixtures';
-import { keyPress } from '../../../helpers/keys';
 import { renderedBy } from '../../../helpers/componentFixtures';
 import { tagsWith } from '../../../helpers/markup';
 import { named, sentence } from '../../../../lib/shared/sentences';
+
+async function mounted(
+  items: Parameters<typeof MenuItems>[0]['items'],
+  onClose: () => void,
+  check: (main: HTMLElement, window: JSDOM['window']) => Promise<void> | void,
+): Promise<void> {
+  const dom = new JSDOM('<!doctype html><main class="menu"></main>');
+  const globals = {
+    window: dom.window,
+    document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+    MutationObserver: dom.window.MutationObserver,
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const saved = Object.fromEntries(
+    Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+  );
+  Object.assign(globalThis, globals);
+  try {
+    const { createRoot } = await import('react-dom/client');
+    const main = dom.window.document.querySelector('main');
+    assert.ok(main);
+    const root = createRoot(main);
+    await act(async () => {
+      root.render(
+        <MenuItems
+          scrolling={defaultScrolling}
+          items={items}
+          onClose={onClose}
+        />,
+      );
+    });
+    await check(main, dom.window);
+    await act(async () => {
+      root.unmount();
+    });
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+}
 
 suite('Menu items', () => {
   test('draws the details of an item before its label, each in a column of its own, marking the words of the filter in them too', () => {
@@ -137,33 +181,6 @@ suite('Menu items', () => {
     assert.strictEqual(new Set(keys).size, 3);
   });
 
-  test('runs a plain item and closes the menu, but keeps it open on a submenu', () => {
-    const log: string[] = [];
-    const items = renderedBy(MenuItems, {
-      scrolling: defaultScrolling,
-      items: [
-        { label: 'a', onClick: () => log.push('a') },
-        { label: 'sub', submenu: [{ label: 'x', onClick: noop }] },
-      ],
-      onClose: () => log.push('close'),
-    });
-    assert.ok(isValidElement<{ children: React.ReactElement[] }>(items));
-    const [plain, sub] = items.props.children.map((entry) => {
-      assert.ok(isValidElement<{ children: React.ReactNode[] }>(entry));
-      const button = entry.props.children[0];
-      assert.ok(
-        isValidElement<{ onClick: (event: { detail: number }) => void }>(
-          button,
-        ),
-      );
-      return button;
-    });
-    plain.props.onClick({ detail: 1 });
-    assert.deepStrictEqual(log, ['close', 'a']);
-    sub.props.onClick({ detail: 1 });
-    assert.deepStrictEqual(log, ['close', 'a']);
-  });
-
   test("points to a submenu with the icon set's chevron, as the other icons are drawn, rather than a character of the font", () => {
     const html = renderToStaticMarkup(
       <MenuItems
@@ -286,41 +303,108 @@ suite('Menu items', () => {
     }
   });
 
-  test('takes the focus to the item under the pointer without scrolling the menu, so a menu gliding under a pointer at rest goes on to where it was going', () => {
-    const items = renderedBy(MenuItems, {
-      scrolling: defaultScrolling,
-      items: [{ label: 'a', onClick: noop }],
-      onClose: noop,
-    });
-    assert.ok(isValidElement<{ children: React.ReactElement[] }>(items));
-    const [entry] = items.props.children;
-    assert.ok(isValidElement<{ children: React.ReactNode[] }>(entry));
-    const [button] = entry.props.children;
-    assert.ok(
-      isValidElement<{
-        onMouseMove: (event: {
-          currentTarget: { focus: (options?: FocusOptions) => void };
-        }) => void;
-      }>(button),
+  test('opens the submenu of an item once it comes under the pointer, as the list scrolls under a still pointer too', async () => {
+    const dom = new JSDOM('<!doctype html><main></main>');
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      HTMLElement: dom.window.HTMLElement,
+      getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+      MutationObserver: dom.window.MutationObserver,
+      ResizeObserver: class {
+        observe() {}
+        disconnect() {}
+      },
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
     );
-    const focused: (FocusOptions | undefined)[] = [];
-    const saved = Reflect.get(globalThis, 'document');
-    Object.assign(globalThis, { document: { activeElement: null } });
+    Object.assign(globalThis, globals);
     try {
-      button.props.onMouseMove({
-        currentTarget: { focus: (options) => focused.push(options) },
+      const { createRoot } = await import('react-dom/client');
+      const main = dom.window.document.querySelector('main');
+      assert.ok(main);
+      const root = createRoot(main);
+      await act(async () => {
+        root.render(
+          <MenuItems
+            scrolling={defaultScrolling}
+            items={[{ label: 'sub', submenu: [{ label: 'x', onClick: noop }] }]}
+            onClose={noop}
+          />,
+        );
+      });
+      const item = main.querySelector('.menu-item');
+      assert.ok(item);
+      await act(async () => {
+        item.dispatchEvent(
+          new dom.window.MouseEvent('mouseover', { bubbles: true }),
+        );
+      });
+      assert.ok(main.querySelector('.submenu'));
+      await act(async () => {
+        root.unmount();
       });
     } finally {
-      Object.assign(globalThis, { document: saved });
+      Object.assign(globalThis, saved);
     }
+  });
+
+  test('runs a plain item and closes the menu, but keeps it open on a submenu', async () => {
+    const log: string[] = [];
+    await mounted(
+      [
+        { label: 'a', onClick: () => log.push('a') },
+        { label: 'sub', submenu: [{ label: 'x', onClick: noop }] },
+      ],
+      () => log.push('close'),
+      async (main, window) => {
+        const [plain, sub] = main.querySelectorAll(
+          ':scope > .menu-entry > .menu-item',
+        );
+        assert.ok(plain && sub);
+        await act(async () => {
+          plain.dispatchEvent(
+            new window.MouseEvent('click', { bubbles: true, detail: 1 }),
+          );
+        });
+        assert.deepStrictEqual(log, ['close', 'a']);
+        await act(async () => {
+          sub.dispatchEvent(
+            new window.MouseEvent('click', { bubbles: true, detail: 1 }),
+          );
+        });
+        assert.deepStrictEqual(log, ['close', 'a']);
+      },
+    );
+  });
+
+  test('takes the focus to the item under the pointer without scrolling the menu, so a menu gliding under a pointer at rest goes on to where it was going', async () => {
+    const focused: (FocusOptions | undefined)[] = [];
+    await mounted(
+      [{ label: 'a', onClick: noop }],
+      noop,
+      async (main, window) => {
+        const button = main.querySelector<HTMLButtonElement>('.menu-item');
+        assert.ok(button);
+        button.focus = (options?: FocusOptions) => {
+          focused.push(options);
+        };
+        await act(async () => {
+          button.dispatchEvent(
+            new window.MouseEvent('mousemove', { bubbles: true }),
+          );
+        });
+      },
+    );
     assert.deepStrictEqual(focused, [{ preventScroll: true }]);
   });
 
-  test('removes an item by its X or the Delete key, without running it or closing the menu, and keeps the focus in the menu', () => {
+  test('removes an item by its X or the Delete key, without running it or closing the menu, and keeps the focus in the menu', async () => {
     const log: string[] = [];
-    const items = renderedBy(MenuItems, {
-      scrolling: defaultScrolling,
-      items: [
+    await mounted(
+      [
         {
           label: 'a',
           onClick: () => log.push('a'),
@@ -328,39 +412,40 @@ suite('Menu items', () => {
           removeTitle: 'Remove a',
         },
       ],
-      onClose: () => log.push('close'),
-    });
-    assert.ok(isValidElement<{ children: React.ReactElement[] }>(items));
-    const [entry] = items.props.children;
-    assert.ok(isValidElement<{ children: React.ReactNode[] }>(entry));
-    const [button, remove] = entry.props.children;
-    assert.ok(
-      isValidElement<{
-        onClick: (event: { stopPropagation: () => void }) => void;
-        onMouseDown: (event: { preventDefault: () => void }) => void;
-        'aria-label': string;
-        'data-tip'?: string;
-      }>(remove),
+      () => log.push('close'),
+      async (main, window) => {
+        const button = main.querySelector<HTMLButtonElement>('.menu-item');
+        const remove = main.querySelector<HTMLButtonElement>('.menu-remove');
+        assert.ok(button && remove);
+        assert.strictEqual(remove.getAttribute('aria-label'), 'Remove a');
+        assert.strictEqual(remove.getAttribute('data-tip'), null);
+        const pressed = new window.MouseEvent('mousedown', {
+          bubbles: true,
+          cancelable: true,
+        });
+        await act(async () => {
+          remove.dispatchEvent(pressed);
+        });
+        assert.ok(pressed.defaultPrevented);
+        await act(async () => {
+          remove.dispatchEvent(
+            new window.MouseEvent('click', { bubbles: true }),
+          );
+        });
+        for (const key of ['Delete', 'a']) {
+          await act(async () => {
+            button.dispatchEvent(
+              new window.KeyboardEvent('keydown', {
+                key,
+                bubbles: true,
+                cancelable: true,
+              }),
+            );
+          });
+        }
+      },
     );
-    assert.strictEqual(remove.props['aria-label'], 'Remove a');
-    assert.strictEqual(remove.props['data-tip'], undefined);
-    remove.props.onMouseDown({ preventDefault: () => log.push('kept focus') });
-    remove.props.onClick({ stopPropagation: () => log.push('kept to itself') });
-    assert.ok(
-      isValidElement<{
-        onKeyDown: (
-          event: ReturnType<typeof keyPress> & { preventDefault: () => void },
-        ) => void;
-      }>(button),
-    );
-    button.props.onKeyDown({ ...keyPress('Delete'), preventDefault: noop });
-    button.props.onKeyDown({ ...keyPress('a'), preventDefault: noop });
-    assert.deepStrictEqual(log, [
-      'kept focus',
-      'kept to itself',
-      'remove',
-      'remove',
-    ]);
+    assert.deepStrictEqual(log, ['remove', 'remove']);
     assert.doesNotMatch(
       renderToStaticMarkup(
         <MenuItems

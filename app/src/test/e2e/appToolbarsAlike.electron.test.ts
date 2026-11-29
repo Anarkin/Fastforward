@@ -27,7 +27,6 @@ interface Bar {
   readonly searching: boolean;
   readonly endsRight: boolean;
   readonly fits: boolean;
-  readonly single: boolean;
 }
 
 function barsShown(): Bar[] {
@@ -40,7 +39,11 @@ function barsShown(): Bar[] {
   return [
     ...document.querySelectorAll<HTMLElement>('.column-title, .locations-bar'),
   ]
-    .filter((bar) => bar.getBoundingClientRect().height > 0)
+    .filter(
+      (bar) =>
+        bar.getBoundingClientRect().height > 0 &&
+        bar.querySelector('.nav-button, .search-box') !== null,
+    )
     .map((bar) => {
       const box = bar.getBoundingClientRect();
       const style = getComputedStyle(bar);
@@ -74,7 +77,6 @@ function barsShown(): Bar[] {
           bar.querySelector(
             ':scope > .column-actions, :scope > .search-bar',
           ) !== null,
-        single: bar.closest('.columns.bars-outside') !== null,
         fits:
           bar.scrollWidth <= bar.clientWidth &&
           ends.every(
@@ -90,17 +92,15 @@ const fitting = 5;
 const apart = (one: number, other: number) => Math.abs(one - other) > 0.1;
 
 function unlike(bar: Bar, model: Bar): string[] {
-  const space = model.below;
   const [height] = model.heights;
-  const around = bar.single ? 0 : space;
-  const tall = bar.single ? (height ?? 0) + space : model.tall;
+  const [gap] = model.gaps;
   return [
-    apart(bar.tall, tall) && 'height',
-    apart(bar.above, around) && 'top',
-    apart(bar.below, space) && 'bottom',
-    apart(bar.before, around) && 'left',
-    bar.endsRight && apart(bar.after, around) && 'right',
-    bar.gaps.some((each) => apart(each, space)) && 'gaps',
+    apart(bar.tall, model.tall) && 'height',
+    apart(bar.above, model.above) && 'top',
+    apart(bar.below, model.below) && 'bottom',
+    apart(bar.before, model.before) && 'left',
+    bar.endsRight && apart(bar.after, model.before) && 'right',
+    bar.gaps.some((each) => gap === undefined || apart(each, gap)) && 'gaps',
     bar.heights.some((each) => height === undefined || apart(each, height)) &&
       'buttons',
   ].filter((part) => part !== false);
@@ -166,18 +166,16 @@ for (const scale of ['1', '1.25', '1.5']) {
       removeFolder(folder);
     });
 
-    test('stands the buttons of every header that has room for them at its top and at its start, and at its end where it has buttons there, with the space of a bar under them alone and between one another, all of one height, the same in every tool, its bars standing outside the frame of the block below, as each header had spaces of its own, wider between some buttons than others and closer to one edge than another', async () => {
+    test('stands the buttons and Chips of every bar that has room for them as far from its top, its bottom, its start and its end where it has buttons there, and from one another, all of one height, every bar as tall, the same in every tool, as each header had spaces of its own, wider between some buttons than others and closer to one edge than another', async () => {
       const [model] = await show('git');
       assert.ok(model);
       assert.ok(model.below > 0, JSON.stringify(model));
       assert.ok(model.gaps.length > 0, JSON.stringify(model));
       const off: string[] = [];
       let seen = 0;
-      let single = 0;
       for (const tool of tools) {
         for (const bar of (await show(tool)).filter((each) => each.fits)) {
           seen += 1;
-          single += Number(bar.single);
           const parts = unlike(bar, model);
           if (parts.length > 0) {
             off.push(
@@ -188,10 +186,9 @@ for (const scale of ['1', '1.25', '1.5']) {
       }
       assert.deepStrictEqual(off, []);
       assert.ok(seen >= fitting, String(seen));
-      assert.strictEqual(single, seen);
     });
 
-    test('draws the row naming the file under the header of the viewer, the editor and a comparison of two files, and the repository above the columns of git, alike, as tall as a row of text, its name as far from the start and the top of the row in each, as the row of the viewer and the editor stood a pixel taller than the header of the diff, its name half a pixel lower', async () => {
+    test('draws the row naming the file above the viewer, the editor and a comparison of two files, and the repository above the columns of git, alike, as tall as a bar, its name as far from the start and the top of the row in each, as the row of the viewer and the editor stood a pixel taller than the header of the diff, its name half a pixel lower', async () => {
       const rows: Record<string, unknown> = {};
       for (const tool of ['viewer', 'editor', 'diff', 'git'] as const) {
         await show(tool);

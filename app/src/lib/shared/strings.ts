@@ -91,6 +91,13 @@ function fileSize(bytes: number): string {
     : `${(megabytes / 1024).toFixed(1)} GB`;
 }
 
+function gigabytes(bytes: number): string {
+  const shown = bytes / 1024 ** 3;
+  return shown < 10
+    ? (Math.round(shown * 10) / 10).toLocaleString('en-US')
+    : Math.round(shown).toLocaleString('en-US');
+}
+
 export const strings = {
   app: {
     name: (version: string, development: boolean) =>
@@ -114,6 +121,12 @@ export const strings = {
     explorerMenuEntry: `Open in ${brand}`,
   },
   common: {
+    bullet: '·',
+    sizeHint: 'Size in bytes',
+    sizesHint: 'Size in bytes, before and after',
+    whitespaceFace: 'WS',
+    wrapFace: 'Wrap',
+    fileSize: (bytes: number) => bytes.toLocaleString('en-US'),
     noGpu: `${brand} draws with the GPU, and this computer lets it use none.`,
     gpuLost: `${brand} lost the GPU it draws with. Restart it to draw again.`,
     close: 'Close',
@@ -128,6 +141,7 @@ export const strings = {
     reading: 'Reading…',
     gone: (name: string) => `${name} doesn't exist anymore`,
     fromTo: (from: string, to: string) => `${from} → ${to}`,
+    fromToSaid: (from: Sentence, to: Sentence) => sentence`${from} → ${to}`,
     folderGone: (folder: string) =>
       sentence`${namedFolder(folder)} doesn't exist anymore`,
     renamed: (from: Sentence | Value, to: Sentence | Value) =>
@@ -240,6 +254,8 @@ export const strings = {
     removeRecent: (name: string) => `Remove ${name} from this list`,
     label: (name: string, folder?: string) =>
       folder === undefined ? name : `${name} (${folder})`,
+    labelVersion: (name: string, version: string) =>
+      sentence`${name} (${named(version)})`,
     sides: (left: string, right: string) => `${left} · ${right}`,
     settings: 'Settings',
     about: 'About',
@@ -542,6 +558,8 @@ export const strings = {
     Letter: 'A–Z',
   },
   navigation: {
+    fetchFace: 'Fetch',
+    autoFetchFace: 'Auto',
     fetch: 'Fetch every remote, dropping branches deleted there',
     fetchedTitle: (elapsed: number) =>
       `Fetch every remote, dropping branches deleted there\n${fetchedAgo(elapsed)}`,
@@ -570,10 +588,14 @@ export const strings = {
       sentence`${String(count)} commits start with ${named(hash)}`,
   },
   commits: {
+    soloFace: 'Solo',
+    collapseMergesFace: 'Collapse',
     counted: (count: number) =>
       count === 1 ? '1 commit' : `${count.toLocaleString()} commits`,
     pushTag: (tag: string, remote: string | undefined) =>
-      remote === undefined ? `Push ${tag}` : `Push ${tag} to ${remote}`,
+      remote === undefined
+        ? sentence`Push ${named(tag)}`
+        : sentence`Push ${named(tag)} to ${named(remote)}`,
     uncommitted: 'Uncommitted changes',
     uncommittedSide: 'uncommitted',
     uncommittedChanges: (count: number) =>
@@ -594,9 +616,10 @@ export const strings = {
         ? '1 commit merged, click to expand'
         : `${count} commits merged, click to expand`,
     head: (hash: string) => `HEAD ${hash}`,
-    detachedAt: (hash: string) => `HEAD is detached at ${hash}`,
-    commit: (hash: string) => `Commit ${hash}`,
-    checkedOut: (name: string) => `${name}, checked out`,
+    detachedAt: (hash: string) => sentence`HEAD is detached at ${named(hash)}`,
+    commit: (hash: string) => sentence`Commit ${named(hash)}`,
+    checkedOut: (name: string) => sentence`${named(name)}, checked out`,
+    gone: (name: string) => sentence`${named(name)} doesn't exist anymore`,
     checkout: 'Checkout',
     stash: 'stash',
     bookmark: 'Bookmark',
@@ -606,13 +629,17 @@ export const strings = {
       sentence`${named(hash)} is not in the history`,
   },
   files: {
+    showAllFace: 'All',
+    changedHint: 'Files changed',
+    keptHint: 'Files the filter keeps, of those changed',
+    commitHint: 'Commit shown',
+    comparedHint: 'Commits compared',
+    collapseAllFace: '[-]',
+    expandAllFace: '[+]',
     title: 'Files',
-    changedCount: (count: number) =>
-      count === 1
-        ? '1 file changed'
-        : `${count.toLocaleString()} files changed`,
+    changedCount: (count: number) => count.toLocaleString(),
     keptCount: (kept: number, count: number) =>
-      `${kept.toLocaleString()} of ${count.toLocaleString()} ${count === 1 ? 'file' : 'files'}`,
+      `${kept.toLocaleString()} / ${count.toLocaleString()}`,
     noChanges: 'No changes',
     noDifferences: 'No differences, both have the same files',
     showAll: 'Show All Files',
@@ -646,6 +673,10 @@ export const strings = {
     linkConflict: 'Symbolic link in conflict',
   },
   diff: {
+    entireFace: 'Entire',
+    whitespaceChangesFace: '±WS',
+    sideBySideFace: 'Split',
+    linesHint: 'Lines added and removed',
     linesCounted: (added: number, removed: number) =>
       `+${added.toLocaleString()} −${removed.toLocaleString()}`,
     linesCountedLeavingOut: (added: number, removed: number, left: number) =>
@@ -735,6 +766,8 @@ export const strings = {
     stopped: 'The terminal process stopped, so the shell did too.',
   },
   commander: {
+    driveSpace: (free: number, total: number) =>
+      `${gigabytes(free)} / ${gigabytes(total)} GB free`,
     openFailed: (item: string, reason: Sentence) =>
       sentence`${namedItem(item)} could not be opened: ${reason}`,
     deleteFailed: (item: string, reason: Sentence) =>
@@ -1152,6 +1185,7 @@ export const strings = {
     pdfFiles: 'PDF',
     imageFiles: 'Images',
     realSize: 'Real Size',
+    realSizeFace: '1:1',
     previewTooLarge: (megabytes: number) =>
       `Documents over ${megabytes} MB are not previewed.`,
     versionNotEdited: (file: string) =>
@@ -1279,7 +1313,6 @@ export const strings = {
       characters === 1
         ? '1 character selected'
         : `${characters.toLocaleString()} characters selected`,
-    between: ' · ',
     goToLineTitle: 'Go To Line',
     lineNumber: (lines: number) => `Line, 1 to ${lines}`,
     goToLine: 'Go',
@@ -1353,6 +1386,10 @@ export const strings = {
     newFile: 'New file, made once saved',
   },
   canvas: {
+    nodesCounted: (count: number) =>
+      count === 1 ? '1 node' : `${count.toLocaleString('en-US')} nodes`,
+    edgesCounted: (count: number) =>
+      count === 1 ? '1 edge' : `${count.toLocaleString('en-US')} edges`,
     fileMenu: 'File',
     linkMenu: 'Link',
     copyUrl: 'Copy URL',

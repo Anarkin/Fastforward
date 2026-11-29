@@ -91,6 +91,7 @@ export function commander(
   const contents: Record<string, string> = {};
   const contentReads: string[] = [];
   const binsOff = new Set<string>();
+  const spaces = new Map<string, { free: number; total: number }>();
   const thumbnailsFull = { now: false };
   const thumbnailWritesFail = { now: false };
   const repositories = new Set<string>();
@@ -180,6 +181,7 @@ export function commander(
       }
     },
     binOff: (listing) => Promise.resolve(binsOff.has(listing)),
+    freeSpace: (listing) => Promise.resolve(spaces.get(listing)),
     stock: (item) =>
       Promise.resolve({
         remove: () => {
@@ -438,6 +440,7 @@ export function commander(
     contents,
     contentReads,
     binsOff,
+    spaces,
     thumbnailsFull,
     thumbnailWritesFail,
     settings,

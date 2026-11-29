@@ -1,3 +1,4 @@
+import { freeSpaceOf } from '../tools/commander/main/freeSpace';
 import type { Sentence } from '../lib/shared/sentences';
 import { fs } from '../lib/main/files';
 import * as os from 'node:os';
@@ -110,6 +111,7 @@ export function commanderToolOf({
           await import('../tools/commander/main/windowsRecycleBin.js')
         ).windowsRecycleBinOff(folder),
     }),
+    freeSpace: freeSpaceOf,
     isRepository,
     inRepository: (folder) => inRepository(folder),
     initRepository: (folder) => gitTool.initRepositoryIn(folder),

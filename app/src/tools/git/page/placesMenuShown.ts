@@ -1,3 +1,4 @@
+import { lengthIn } from './cssLength';
 import { useBinding } from '../../../lib/page/shortcuts';
 import { useShellActions } from '../../../shell/page/store';
 import type { RefInfo, StashInfo } from '../shared/protocol';
@@ -22,16 +23,18 @@ export function usePlacesMenu(
   useBinding(
     gitKeymap.places,
     () => {
-      const title = list.current
-        ?.closest('.column')
-        ?.querySelector('.column-title')
-        ?.getBoundingClientRect();
-      if (title === undefined) {
+      const element = list.current?.closest('.column-body');
+      if (!element) {
         return;
       }
+      const body = element.getBoundingClientRect();
+      const space = lengthIn(
+        element,
+        'calc(var(--column-line, 0px) + var(--bar-space))',
+      );
       showMenu({
-        x: title.left,
-        y: title.bottom,
+        x: body.left + space,
+        y: body.top + space,
         items: placesMenu({ bookmarks, refs, groups, stashes }, jump),
       });
     },

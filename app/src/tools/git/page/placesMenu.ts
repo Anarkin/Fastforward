@@ -19,6 +19,7 @@ const leaf = (
   onJump: (commit: string) => void,
 ): ContextMenuItem => ({
   label,
+  name: true,
   keywords: full,
   disabled: commit === undefined,
   onClick: () => {
@@ -42,6 +43,7 @@ function treeItems(
         )
       : {
           label: child.name,
+          name: true,
           submenu: [
             ...(child.ref === undefined
               ? []
@@ -84,14 +86,15 @@ export function placesMenu(
     ...groups.map((each) => group(each.title, treeItems(each.tree, onJump))),
     group(
       strings.search.stashes,
-      stashes.map((stash) =>
-        leaf(
+      stashes.map((stash) => ({
+        ...leaf(
           stash.message,
           `${stash.name} ${stash.message}`,
           stash.commit,
           onJump,
         ),
-      ),
+        name: false,
+      })),
     ),
   ];
 }

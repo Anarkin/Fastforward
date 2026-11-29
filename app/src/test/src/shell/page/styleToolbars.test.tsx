@@ -160,36 +160,39 @@ suite('Style', () => {
     });
   });
 
-  test('stands the buttons of the header of a block whose bars stand outside its frame at its top and at either end of it, no line around them and the space of a bar under them alone, the line of the block starting under its header, a search opened in place of the header as tall as it is, with no line of the header to leave out, as the frame stood around the buttons of the only block of a tab, of the two sides of the commander, which the row selected tells apart, and of the three columns of git, which the blue of the selection tells apart', () => {
-    const single = blocks('columns bars-outside');
-    assert.strictEqual(cascaded(single, '--bar-edge'), '0px');
-    assert.strictEqual(cascaded(single, '--title-above'), '0px');
-    assert.strictEqual(cascaded(single, '--title-below'), 'var(--bar-space)');
-    assert.strictEqual(cascaded(single, '--title-line'), '0px');
+  test('stands the bar of every column below its body, on the gray of the row of its path, a row of text tall with the space of a bar above and below it and the line of the column under it, its buttons first, then its title and its Chips, its last buttons at its end, its menus opening above it, its body square at its foot', () => {
+    const column = blocks('columns bars-below');
     assert.strictEqual(
-      unwrapped(cascaded(single, '--title-height')),
-      'calc(var(--button-size) + var(--bar-space))',
+      unwrapped(cascaded(column, '--title-above')),
+      'calc(var(--bar-space) + var(--title-line))',
     );
-    const framed = { pseudoElement: '::after' };
-    looks(
-      single,
-      {
-        top: 'var(--title-height)',
-        'box-shadow': 'inset 0 0 0 var(--frame-line) var(--color-border)',
-      },
-      framed,
+    assert.strictEqual(
+      unwrapped(cascaded(column, '--title-below')),
+      'calc(var(--bar-space) + var(--column-line, 0px))',
     );
-    looks(withClass(single, 'column-title'), {
-      height: 'var(--title-height)',
-      padding: 'var(--title-above) 8px var(--title-below)',
+    assert.strictEqual(
+      unwrapped(cascaded(column, '--title-height')),
+      'calc(2 * var(--bar-space) + var(--text-row-height) + var(--title-line) + var(--column-line, 0px))',
+    );
+    const title = withClass(column, 'column-title');
+    looks(title, {
+      '--button-size': 'var(--text-row-height)',
+      background: 'var(--color-border)',
+      order: '1',
+      'justify-content': 'flex-start',
+      gap: 'var(--bar-space)',
+      padding: 'var(--title-above) var(--bar-edge) var(--title-below)',
       'border-bottom': 'none',
     });
-    const several = blocks('columns');
-    assert.strictEqual(
-      unwrapped(cascaded(several, '--bar-edge')),
-      'calc(var(--column-line, 0px) + var(--bar-space))',
-    );
-    looks(several, { top: undefined }, framed);
+    looks(withClass(title, 'column-start'), { position: 'static' });
+    looks(withClass(title, 'column-actions'), {
+      position: 'static',
+      'margin-left': 'auto',
+    });
+    looks(withClass(column, 'column-body'), {
+      '--line-below': '0px',
+      '--corner-round': '0px',
+    });
   });
 
   test('spaces what stands in a toolbar by the one space of a bar alone, as far apart as from the line around them, a toolbar inside another too: nothing in it has a margin, a padding or a gap of its own but the inside of a button and of a search field, and nothing empty stands in it but the space as wide as a button', () => {

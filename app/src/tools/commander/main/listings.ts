@@ -424,6 +424,26 @@ export class Listings {
           duplicates: pane.duplicates.look,
         }),
       });
+      void this.postFreeSpace(page, tab, side, pane);
+    }
+  }
+
+  private async postFreeSpace(
+    page: Page,
+    tab: string,
+    side: Side,
+    pane: Pane,
+  ): Promise<void> {
+    const { freeSpace } = this.access;
+    if (freeSpace === undefined) {
+      return;
+    }
+    const folder = pane.folder;
+    const space = await freeSpace(
+      pane.archive === undefined ? folder : path.dirname(pane.archive),
+    ).catch(() => undefined);
+    if (this.sides.shown.get(page)?.tab === tab) {
+      post(page, { type: 'freeSpace', tab, side, folder, space });
     }
   }
 

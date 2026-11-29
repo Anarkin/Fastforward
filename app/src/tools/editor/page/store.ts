@@ -125,6 +125,7 @@ export function createEditorStore(
                 changed: message.changed === true,
                 readOnly: message.readOnly === true,
                 made: message.made === true,
+                size: message.size,
                 error: message.error,
                 endingSources: message.endingSources,
                 encodingSources: message.encodingSources,

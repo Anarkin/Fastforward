@@ -1,3 +1,6 @@
+import { ColumnStatus } from '../../../lib/page/columnStatusLine';
+import { Chips } from '../../../lib/page/chips';
+import { bullet, hinted } from '../../../lib/page/chipTexts';
 import { drawnSize, tabSizeItems } from '../../../lib/page/tabSizeMenu';
 import { tabSizeOf } from '../../../lib/page/tabStops';
 import { labelTip } from '../../../lib/page/tips';
@@ -11,14 +14,6 @@ import { ViewerFindBar } from './findBar';
 import { useMarkdownFind } from './markdownFinds';
 import { usePdfPreview } from './pdfPreview';
 import { strings } from '../../../lib/shared/strings';
-import {
-  HexIcon,
-  PreviewIcon,
-  RealSizeIcon,
-  ShowWhitespaceIcon,
-  TextIcon,
-  WordWrapIcon,
-} from '../../../lib/page/icons';
 import { useShell, useShellActions } from '../../../shell/page/store';
 import { MenuButton } from '../../../lib/page/menu';
 import { TextBody } from './textBody';
@@ -48,14 +43,12 @@ import { Toolbar } from '../../../lib/page/toolbar';
 const modes: readonly {
   readonly mode: ViewMode;
   readonly title: string;
-  readonly icon: React.ReactNode;
 }[] = [
-  { mode: 'hex', title: strings.viewer.viewHex, icon: <HexIcon /> },
-  { mode: 'text', title: strings.viewer.viewText, icon: <TextIcon /> },
+  { mode: 'hex', title: strings.viewer.viewHex },
+  { mode: 'text', title: strings.viewer.viewText },
   {
     mode: 'preview',
     title: strings.viewer.viewPreview,
-    icon: <PreviewIcon />,
   },
 ];
 
@@ -251,10 +244,10 @@ export function Viewer() {
       <header className="column-title">
         <Toolbar className="column-start viewer-actions">
           <Toolbar role="group" aria-label={strings.viewer.viewAs}>
-            {modes.map(({ mode: each, title, icon }) => (
+            {modes.map(({ mode: each, title }) => (
               <button
                 key={each}
-                className={`nav-button toggle ${mode === each ? 'active' : ''}`}
+                className={`nav-button toggle worded ${mode === each ? 'active' : ''}`}
                 {...labelTip(title, {
                   ...(each === 'preview' && {
                     rows: previewKinds(),
@@ -265,10 +258,11 @@ export function Viewer() {
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(each)}
               >
-                {icon}
+                {title}
               </button>
             ))}
           </Toolbar>
+          <Chips chips={[bullet]} />
           <ViewedVersionButton trigger={versionTrigger} onChosen={focusBody} />
           <div className="viewer-encoding">
             <MenuButton
@@ -307,7 +301,7 @@ export function Viewer() {
           />
           <Toolbar className="viewer-toggles">
             <button
-              className={`nav-button toggle ${showWhitespace ? 'active' : ''}`}
+              className={`nav-button toggle worded ${showWhitespace ? 'active' : ''}`}
               {...labelTip(strings.common.showWhitespace)}
               aria-pressed={showWhitespace}
               disabled={mode === 'preview' && !showsCode}
@@ -316,32 +310,43 @@ export function Viewer() {
                 changeTextView({ showWhitespace: !showWhitespace })
               }
             >
-              <ShowWhitespaceIcon />
+              {strings.common.whitespaceFace}
             </button>
             <button
-              className={`nav-button toggle ${wordWrap ? 'active' : ''}`}
+              className={`nav-button toggle worded ${wordWrap ? 'active' : ''}`}
               {...labelTip(strings.common.wrap)}
               aria-pressed={wordWrap}
               disabled={!readsText}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => changeTextView({ wordWrap: !wordWrap })}
             >
-              <WordWrapIcon />
+              {strings.common.wrapFace}
             </button>
           </Toolbar>
           <Toolbar className="viewer-toggles">
             <button
-              className={`nav-button toggle ${realSize ? 'active' : ''}`}
+              className={`nav-button toggle worded ${realSize ? 'active' : ''}`}
               {...labelTip(strings.viewer.realSize)}
               aria-pressed={realSize}
               disabled={!showsImage}
               onMouseDown={(event) => event.preventDefault()}
               onClick={toggleRealSize}
             >
-              <RealSizeIcon />
+              {strings.viewer.realSizeFace}
             </button>
           </Toolbar>
         </Toolbar>
+        <ColumnStatus loading={viewing === undefined} font="monospace">
+          {viewing?.size === undefined
+            ? undefined
+            : [
+                bullet,
+                hinted(
+                  strings.common.fileSize(viewing.size),
+                  strings.common.sizeHint,
+                ),
+              ]}
+        </ColumnStatus>
       </header>
       <div className="path-row search-area">
         <PathTitle path={file} file looks={fileLooks(viewing?.hidden ?? [])} />

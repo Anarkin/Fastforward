@@ -75,12 +75,12 @@ export function labelled(label: string): { readonly 'aria-label': string } {
 }
 
 export function labelTip(
-  label: string | undefined,
+  label: Sentence | undefined,
   options: TipOptions = {},
 ): TipProps & { readonly 'aria-label'?: string } {
-  return label === undefined || label === ''
+  return label === undefined || wordsOf(label) === ''
     ? {}
-    : { 'aria-label': label, ...tip(label, options) };
+    : { 'aria-label': wordsOf(label), ...tip(label, options) };
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

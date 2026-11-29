@@ -94,7 +94,9 @@ suite('App commander', () => {
       'the diff of the two files',
     );
     assert.strictEqual(
-      await page.locator('.compare-view .file-header .path').textContent(),
+      await page
+        .locator('.compare-view .compared-path .path-title')
+        .textContent(),
       `${opened}${path.sep}{after.txt → before.txt}`,
     );
     assert.deepStrictEqual(
@@ -314,11 +316,11 @@ suite('App commander', () => {
     await select('twin2');
     await page.keyboard.press('Space');
     await page.keyboard.press('Shift+F3');
-    const header = page.locator('.compare-view .file-header');
+    const header = page.locator('.compare-view .compared-path');
     await header
-      .locator('.file-header-note', { hasText: strings.diff.identical })
+      .locator('.compared-note', { hasText: strings.diff.identical })
       .waitFor();
-    await header.locator('.path', { hasText: 'twin2.txt' }).waitFor();
+    await header.locator('.path-title', { hasText: 'twin2.txt' }).waitFor();
     await page.keyboard.press('Escape');
     await page.locator('.tabs .tab.active:has(.tool-commander)').waitFor();
     for (const name of ['twin1.txt', 'twin2.txt']) {

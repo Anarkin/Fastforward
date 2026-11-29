@@ -211,6 +211,34 @@ suite('Commander tool', () => {
     );
   });
 
+  test('tells the page the free space of the drive of a side each time the side is listed, read anew as it opens a folder or reads it again, and none where the drive cannot tell it', async () => {
+    const { tool, page, send, spaces } = commander({
+      [root]: [folder('dir')],
+      [at('dir')]: [],
+    });
+    spaces.set(root, { free: 3, total: 9 });
+    spaces.set(at('dir'), { free: 2, total: 9 });
+    await tool.show(page, tab);
+    await send({ type: 'open', tab: '1', side: 'right', name: 'dir' });
+    spaces.set(at('dir'), { free: 1, total: 9 });
+    await send({ type: 'reread', tab: '1', side: 'right' });
+    spaces.delete(root);
+    await send({ type: 'open', tab: '1', side: 'right', name: '..' });
+    await Promise.resolve();
+    assert.deepStrictEqual(
+      page
+        .of('freeSpace')
+        .filter((told) => told.side === 'right')
+        .map((told) => [told.folder, told.space]),
+      [
+        [root, { free: 3, total: 9 }],
+        [at('dir'), { free: 2, total: 9 }],
+        [at('dir'), { free: 1, total: 9 }],
+        [root, undefined],
+      ],
+    );
+  });
+
   test('gives the folder of the active side as the folder of the tab, the right one until the page makes the left one active', async () => {
     const { tool, page, send } = commander({
       [root]: [folder('Users')],

@@ -98,6 +98,7 @@ import { useCommitSurroundings, useCrowdedBubbles } from './crowdedBubbles';
 import { CommitRow } from './commitRow';
 import { SoloButton } from './soloButton';
 import { ColumnStatus } from '../../../lib/page/columnStatusLine';
+import { bullet } from '../../../lib/page/chipTexts';
 import { commitsCounted } from './columnStatus';
 
 const loadDelay = 80;
@@ -631,7 +632,7 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
       focusName="commits"
       status={
         <ColumnStatus loading={opening} font="proportional">
-          {countedCommits}
+          {countedCommits === undefined ? undefined : [bullet, countedCommits]}
         </ColumnStatus>
       }
       searchOverTitle

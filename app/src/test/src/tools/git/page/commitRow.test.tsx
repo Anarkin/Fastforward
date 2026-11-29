@@ -319,7 +319,7 @@ suite('Commit list rows', () => {
       });
     assert.match(
       bubbles([{ kind: 'branch', name: 'main', commit: at, tracking }], true),
-      /^<div class="bubble-line"><span class="badge branch[^>]*>main<\/span><wbr\/><span class="badge hash" data-tip="[^"]*aaaaaaaaaa[^"]*">aaaaaaa<\/span><wbr\/><span class="badge stash">[^<]*<\/span><\/div>$/,
+      /^<div class="bubble-line"><span class="badge branch[^>]*>main<\/span><wbr\/><span class="badge hash" data-tip="[^"]*aaaaaaaaaa[^"]*" data-tip-said="[^"]*">aaaaaaa<\/span><wbr\/><span class="badge stash">[^<]*<\/span><\/div>$/,
     );
     assert.match(
       bubbles([], false),

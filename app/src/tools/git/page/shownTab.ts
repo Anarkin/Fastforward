@@ -41,6 +41,7 @@ export interface TabView {
   readonly patch: string;
   readonly leftOut: readonly LeftOut[];
   readonly whitespaceOnly: readonly string[];
+  readonly sizes: { readonly old: number; readonly new: number } | undefined;
   readonly diffs: number;
   readonly refreshes: number;
   readonly fileContent: WholeFile | undefined;
@@ -97,6 +98,7 @@ export const emptyTabView: TabView = {
   patch: '',
   leftOut: [],
   whitespaceOnly: [],
+  sizes: undefined,
   diffs: 0,
   refreshes: 0,
   fileContent: undefined,
@@ -149,6 +151,7 @@ function selected(state: TabView, hash: string | undefined): TabView {
     patch: '',
     leftOut: [],
     whitespaceOnly: [],
+    sizes: undefined,
     fileContent: undefined,
     largeFiles: new Map(),
     texts: new Map(),
@@ -209,6 +212,7 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         patch: '',
         leftOut: [],
         whitespaceOnly: [],
+        sizes: undefined,
         fileContent: undefined,
         largeFiles: new Map(),
         texts: new Map(),
@@ -304,6 +308,7 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         patch: action.patch,
         leftOut: action.leftOut ?? [],
         whitespaceOnly: action.whitespaceOnly ?? [],
+        sizes: action.sizes,
         diffs: state.diffs + 1,
         patchLoading: false,
         fileContent: undefined,
@@ -370,6 +375,7 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         patch: '',
         leftOut: [],
         whitespaceOnly: [],
+        sizes: undefined,
         patchLoading: false,
         fileContent: action,
       };

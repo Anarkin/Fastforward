@@ -14,7 +14,7 @@
 | Parent folder | Go up a folder | Core | ✅ Yes |  |
 | Back and forward | Retrace the folders a side went through | Core | ✅ Yes | Up to 100 folders a side |
 | Drives | Choose the drive of a side | Common | ✅ Yes | On Windows only |
-| Free space | Show the free space of the drive of a side | Common | ❌ No |  |
+| Free space | Show the free space of the drive of a side | Common | ✅ Yes | Read anew as a side lists, not as another program fills the drive |
 | Open on the other side | Open the selected folder, or the one shown, on the other side | Common | ✅ Yes |  |
 | Swap the sides | Exchange the folders of the two sides | Common | ❌ No |  |
 | Type a path | Go to a folder by typing or pasting its path | Core | ✅ Yes |  |

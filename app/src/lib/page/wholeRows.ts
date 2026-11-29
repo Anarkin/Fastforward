@@ -54,6 +54,7 @@ function followWholeRows(
     readonly smooth: () => boolean;
     readonly settles: () => boolean;
   },
+  watched: RowsWatched,
 ): () => void {
   const view = element.ownerDocument.defaultView ?? window;
   const styleOf = () => view.getComputedStyle(element);
@@ -122,7 +123,10 @@ function followWholeRows(
   const resized = new ResizeObserver(pad);
   resized.observe(element);
   const changed = new view.MutationObserver(pad);
-  changed.observe(element, { childList: true, subtree: true });
+  changed.observe(element, {
+    childList: true,
+    subtree: watched === 'subtree',
+  });
   return () => {
     following.stop();
     resized.disconnect();
@@ -131,10 +135,13 @@ function followWholeRows(
   };
 }
 
+export type RowsWatched = 'subtree' | 'children';
+
 export function useWholeRows(
   element: React.RefObject<HTMLElement | null>,
   rows: string | undefined,
   scrolling: ScrollSettings,
+  watched: RowsWatched = 'subtree',
 ): void {
   const perNotch = useEffectEvent(() => scrolling.wheelRows);
   const smooth = useEffectEvent(() => scrolling.smooth);
@@ -142,7 +149,7 @@ export function useWholeRows(
   useEffect(() => {
     const scroller = element.current;
     return scroller && rows !== undefined
-      ? followWholeRows(scroller, rows, { perNotch, smooth, settles })
+      ? followWholeRows(scroller, rows, { perNotch, smooth, settles }, watched)
       : undefined;
-  }, [element, rows]);
+  }, [element, rows, watched]);
 }

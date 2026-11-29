@@ -1,15 +1,9 @@
 import { labelTip } from '../../../lib/page/tips';
-import {
-  EntireFileIcon,
-  WhitespaceChangesIcon,
-  ShowWhitespaceIcon,
-  InlineIcon,
-  SideBySideIcon,
-  WordWrapIcon,
-} from '../../../lib/page/icons';
 import type { DiffLayout } from '../shared/protocol';
 import { strings } from '../../../lib/shared/strings';
 import { Toolbar } from '../../../lib/page/toolbar';
+import { Chips } from '../../../lib/page/chips';
+import { bullet } from '../../../lib/page/chipTexts';
 
 export function DiffToggles({
   language,
@@ -39,54 +33,55 @@ export function DiffToggles({
   return (
     <Toolbar className="diff-options">
       <button
-        className={`nav-button toggle ${entire ? 'active' : ''}`}
+        className={`nav-button toggle worded ${entire ? 'active' : ''}`}
         {...labelTip(strings.diff.showEntireFile)}
         aria-pressed={entire}
         onClick={() => onEntire(!entire)}
       >
-        <EntireFileIcon />
+        {strings.diff.entireFace}
       </button>
       {language}
       <button
-        className={`nav-button toggle ${showWhitespace ? 'active' : ''}`}
+        className={`nav-button toggle worded ${showWhitespace ? 'active' : ''}`}
         {...labelTip(strings.common.showWhitespace)}
         aria-pressed={showWhitespace}
         onClick={() => onShowWhitespace(!showWhitespace)}
       >
-        <ShowWhitespaceIcon />
+        {strings.common.whitespaceFace}
       </button>
       <button
-        className={`nav-button toggle ${ignoreWhitespace ? '' : 'active'}`}
+        className={`nav-button toggle worded ${ignoreWhitespace ? '' : 'active'}`}
         {...labelTip(strings.diff.showWhitespaceChanges)}
         aria-pressed={!ignoreWhitespace}
         onClick={() => onIgnoreWhitespace(!ignoreWhitespace)}
       >
-        <WhitespaceChangesIcon />
+        {strings.diff.whitespaceChangesFace}
       </button>
       <button
-        className={`nav-button toggle ${wordWrap ? 'active' : ''}`}
+        className={`nav-button toggle worded ${wordWrap ? 'active' : ''}`}
         {...labelTip(strings.common.wrap)}
         aria-pressed={wordWrap}
         onClick={() => onWordWrap(!wordWrap)}
       >
-        <WordWrapIcon />
+        {strings.common.wrapFace}
       </button>
+      <Chips chips={[bullet]} />
       <Toolbar role="group" aria-label={strings.diff.layout}>
         <button
-          className={`nav-button toggle ${layout === 'inline' ? 'active' : ''}`}
+          className={`nav-button toggle worded ${layout === 'inline' ? 'active' : ''}`}
           {...labelTip(strings.diff.inline)}
           aria-pressed={layout === 'inline'}
           onClick={() => onLayout('inline')}
         >
-          <InlineIcon />
+          {strings.diff.inline}
         </button>
         <button
-          className={`nav-button toggle ${layout === 'sideBySide' ? 'active' : ''}`}
+          className={`nav-button toggle worded ${layout === 'sideBySide' ? 'active' : ''}`}
           {...labelTip(strings.diff.sideBySide)}
           aria-pressed={layout === 'sideBySide'}
           onClick={() => onLayout('sideBySide')}
         >
-          <SideBySideIcon />
+          {strings.diff.sideBySideFace}
         </button>
       </Toolbar>
     </Toolbar>

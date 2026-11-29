@@ -1,3 +1,4 @@
+import { named } from '../../../lib/shared/sentences';
 import { labelTip, tip, type TipProps } from '../../../lib/page/tips';
 import { strings } from '../../../lib/shared/strings';
 import { workingTreeHash, type GraphRow } from '../shared/protocol';
@@ -61,7 +62,7 @@ export function tipOf(
   return checkedOut
     ? tip(strings.commits.checkedOut(look.text))
     : hit.bubble.cut
-      ? tip(look.text)
+      ? tip([named(look.text)])
       : {};
 }
 

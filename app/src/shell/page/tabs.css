@@ -352,6 +352,13 @@
   background: var(--color-border);
 }
 
+.worktrees .tab-name,
+.worktrees .tab-folder {
+  font-family: var(--monospace-font-family);
+  font-size: var(--monospace-font-size);
+  letter-spacing: calc(var(--text-advance) - 1ch);
+}
+
 .worktrees .tab:hover {
   background:
     linear-gradient(var(--hover-background), var(--hover-background)),

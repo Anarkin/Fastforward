@@ -41,9 +41,11 @@ export function CanvasTool({
   return (
     <CanvasStore value={store}>
       <div className="repository">
-        <div className="columns board-columns">
+        <div className="columns bars-below board-columns">
           {tab === undefined ? (
-            <section className="column board" />
+            <section className="column board">
+              <header className="column-title" />
+            </section>
           ) : (
             <BoardView key={tab} />
           )}

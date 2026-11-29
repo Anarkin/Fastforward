@@ -152,6 +152,7 @@ export class Pages {
         tool,
         name: name?.name ?? strings.tools[tool],
         ...(name?.folder !== undefined && { folder: name.folder }),
+        ...(name?.folderNamed === true && { folderNamed: true as const }),
         ...(name?.sides !== undefined && { sides: name.sides }),
         ...(root !== undefined && { root }),
         ...(compare !== undefined && {

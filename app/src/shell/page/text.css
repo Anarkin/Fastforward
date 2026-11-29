@@ -231,9 +231,14 @@ mark.match,
 
 .path-row,
 .cell-grid-path-row {
-  --path-row-height: var(--text-row-height);
+  --path-row-height: calc(
+    2 * var(--bar-space) + var(--text-row-height) + var(--hairline) +
+      var(--column-line, 0px)
+  );
   flex: none;
   display: flex;
+  align-items: center;
+  box-sizing: border-box;
   height: var(--path-row-height);
   padding: 0 calc(var(--scrollbar-across) + 8px) 0 8px;
   line-height: var(--path-row-height);

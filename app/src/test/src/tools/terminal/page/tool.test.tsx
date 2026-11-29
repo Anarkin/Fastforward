@@ -86,7 +86,7 @@ async function withTerminal(
 }
 
 suite('Terminal page', () => {
-  test('frames the screen in a column as every tool frames its view, a row above it keeping the place of the path of the folder of its shell, so the screen stays put once the folder is known', () => {
+  test('frames the screen in a column as every tool frames its view, a row above it keeping the place of the path of the folder of its shell, so the screen stays put once the folder is known, and a bar below it as every tool has', () => {
     const column = withClass(
       rendered(<TerminalTool active post={noop} listen={() => noop} />),
       'column',
@@ -94,7 +94,11 @@ suite('Terminal page', () => {
     );
     assert.deepStrictEqual(
       column.children.map((child) => child.classes),
-      [['path-row'], ['column-body', 'terminal-panel', 'search-area']],
+      [
+        ['path-row'],
+        ['column-body', 'terminal-panel', 'search-area'],
+        ['column-title'],
+      ],
     );
     assert.strictEqual(
       allWithClass(withClass(column, 'column-body'), 'terminal-screen').length,

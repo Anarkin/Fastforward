@@ -641,10 +641,12 @@ export function Pane({
           />
         </FloatingSearch>
       )}
-      <PaneStatus
-        side={side}
-        selected={selectedIndex === -1 ? undefined : rows[selectedIndex]}
-      />
+      <header className="column-title">
+        <PaneStatus
+          side={side}
+          selected={selectedIndex === -1 ? undefined : rows[selectedIndex]}
+        />
+      </header>
       {resizer}
     </section>
   );

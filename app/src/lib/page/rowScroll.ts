@@ -176,7 +176,12 @@ export function followRows(
   };
   const onWheel = (event: WheelEvent) => {
     const row = rowHeight();
-    if (!wheeledAlone(event) || event.deltaY === 0 || row <= 0) {
+    if (
+      event.defaultPrevented ||
+      !wheeledAlone(event) ||
+      event.deltaY === 0 ||
+      row <= 0
+    ) {
       return;
     }
     event.preventDefault();

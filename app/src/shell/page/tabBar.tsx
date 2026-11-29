@@ -41,7 +41,10 @@ function tabContent(tab: TabInfo, onClose?: () => void): React.ReactNode[] {
       </span>
     ),
     tab.folder !== undefined && (
-      <span key="folder" className="tab-folder">
+      <span
+        key="folder"
+        className={tab.folderNamed === true ? 'tab-folder name' : 'tab-folder'}
+      >
         {tab.folder}
       </span>
     ),
@@ -210,7 +213,10 @@ export function TabBar({ menu }: { menu?: React.ReactNode }) {
           }}
         >
           {placed.map(({ tab, motion }) => {
-            const title = strings.tabs.label(tab.name, tab.folder);
+            const title =
+              tab.folderNamed === true && tab.folder !== undefined
+                ? strings.tabs.labelVersion(tab.name, tab.folder)
+                : strings.tabs.label(tab.name, tab.folder);
             return leaving(motion) ? (
               <div
                 key={tab.id}

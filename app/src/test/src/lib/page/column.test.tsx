@@ -88,12 +88,13 @@ suite('Column', () => {
 });
 
 suite('Status line', () => {
-  test('goes under the body of a git column given one', () => {
+  test('stands in the bar of a column, after its buttons and its title, the bar standing below the body once the columns hold their bars below', () => {
     const document = page(
       renderToStaticMarkup(
         <Column
           title="Files"
-          status={<footer className="column-status">3 files</footer>}
+          start={<span className="buttons" />}
+          status={<span className="column-status">3</span>}
         >
           <div className="body" />
         </Column>,
@@ -104,7 +105,14 @@ suite('Status line', () => {
         document.querySelector('section.column')?.children ?? [],
         (child) => child.className,
       ),
-      ['column-title', 'column-body search-area', 'column-status'],
+      ['column-title', 'column-body search-area'],
+    );
+    assert.deepStrictEqual(
+      Array.from(
+        document.querySelector('.column-title')?.children ?? [],
+        (child) => child.className,
+      ),
+      ['toolbar column-start', 'column-name', 'column-status'],
     );
   });
 });

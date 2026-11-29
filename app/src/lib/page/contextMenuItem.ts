@@ -16,6 +16,7 @@ export type ContextMenuItem =
       readonly label: string;
       readonly sentence?: Sentence;
       readonly path?: boolean;
+      readonly name?: boolean;
       readonly icon?: MenuIcon;
       readonly title?: Sentence;
       readonly onClick?: () => void;

@@ -10,7 +10,8 @@ const measuredTexts = new Map<string, Map<string, number>>();
 function textMeasure(probe: Element): (text: string) => number {
   const style = probe.ownerDocument.defaultView?.getComputedStyle(probe);
   const font = `${style?.fontStyle ?? ''} ${style?.fontWeight ?? ''} ${style?.fontSize ?? ''} ${style?.fontFamily ?? ''}`;
-  const key = `${font}\n${probe.getBoundingClientRect().width}`;
+  const spacing = pixels(style?.letterSpacing);
+  const key = `${font}\n${spacing}\n${probe.getBoundingClientRect().width}`;
   let known = measuredTexts.get(key);
   if (known === undefined) {
     measuredTexts.clear();
@@ -21,7 +22,8 @@ function textMeasure(probe: Element): (text: string) => number {
   return (text) => {
     let width = widths.get(text);
     if (width === undefined) {
-      width = metricsIn(font, text)?.width ?? 0;
+      width =
+        (metricsIn(font, text)?.width ?? 0) + spacing * Array.from(text).length;
       widths.set(text, width);
     }
     return width;

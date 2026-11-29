@@ -102,7 +102,10 @@ suite('App commander', () => {
         async () => (await rowNames()).join() === '..',
         'the group left with one file to go',
       );
-      assert.strictEqual(await right().locator('.column-status').count(), 0);
+      assert.strictEqual(
+        await right().locator('.column-status .path-chip').count(),
+        0,
+      );
 
       await page.keyboard.press('Control+Shift+G');
       await waitFor(
@@ -200,7 +203,10 @@ suite('App commander', () => {
         async () => (await rowNames()).join() === '..,src,notes.txt,big.bin',
         'the folder alone again',
       );
-      assert.strictEqual(await right().locator('.column-status').count(), 0);
+      assert.strictEqual(
+        await right().locator('.column-status .path-chip').count(),
+        0,
+      );
       assert.strictEqual(await right().locator('.path-flat').count(), 0);
     } finally {
       fs.rmSync(later, { force: true });

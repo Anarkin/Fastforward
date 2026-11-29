@@ -15,6 +15,19 @@ const typed = (version: number, insert: string, length: number) => ({
 });
 
 suite('Saving a file edited', () => {
+  test('tells the page the size of the file once saved, as the status of the editor tells the size the file has on disk', async () => {
+    const files = { 'a.txt': 'one\n' };
+    const { edits, showing } = editing(files);
+    const page = new EditorPage();
+    showing.push(page);
+    await edits.show(page, '1', 'a.txt');
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    assert.strictEqual(page.last('editing')?.size, 4);
+    await edits.receive(page, typed(0, 'AB', 4));
+    assert.strictEqual(await edits.save(page, '1'), true);
+    assert.strictEqual(page.last('editing')?.size, 6);
+  });
+
   test('saves a read-only file changed on disk once told to save over the change and then to overwrite it, asking each once, as each answer dropped the other and the two questions alternated for ever', async () => {
     const files = { 'read-only.txt': 'one\n' };
     const { edits, showing, changeOnDisk } = editing(files);

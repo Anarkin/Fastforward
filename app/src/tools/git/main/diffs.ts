@@ -1,3 +1,4 @@
+import { sideSizes } from './sideSizes';
 import { tabSizesOf } from './tabSizes';
 import {
   compareFiles,
@@ -554,6 +555,10 @@ export class Diffs {
       }
       throw error;
     }
+    const sizes =
+      file === undefined
+        ? undefined
+        : await sideSizes(context, hash, file, patch).catch(() => undefined);
     const shownDiff = context.tab.shown.diff;
     const unchanged =
       !tab.diffOwed &&
@@ -564,7 +569,8 @@ export class Diffs {
       shownDiff.patch === patch &&
       JSON.stringify(shownDiff.leftOut) === JSON.stringify(leftOut) &&
       JSON.stringify(shownDiff.whitespaceOnly ?? []) ===
-        JSON.stringify(whitespaceOnly);
+        JSON.stringify(whitespaceOnly) &&
+      JSON.stringify(shownDiff.sizes) === JSON.stringify(sizes);
     if (stale()) {
       return;
     }
@@ -578,6 +584,7 @@ export class Diffs {
         patch,
         ...(leftOut === undefined ? {} : { leftOut }),
         ...(whitespaceOnly.length === 0 ? {} : { whitespaceOnly }),
+        ...(sizes === undefined ? {} : { sizes }),
       });
     } else {
       await this.sendFileDiffsAgain(context, hash);

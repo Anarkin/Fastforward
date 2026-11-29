@@ -24,13 +24,18 @@ import { untilSettled } from './waits';
 import { strings } from '../../lib/shared/strings';
 import { linesCount } from './commanderRows';
 
-const status = () => page.locator('.editor .column-status-text').textContent();
+const status = async () =>
+  (
+    await page
+      .locator('.editor .column-status .chip:not(.bullet):not([data-tip])')
+      .allTextContents()
+  ).join(' ');
 
 const shows = (column: number, selected = 0) =>
   [
     strings.editor.column(column),
     ...(selected > 0 ? [strings.editor.selected(selected)] : []),
-  ].join(strings.editor.between);
+  ].join(' ');
 
 const reaches = async (
   key: string,
@@ -155,7 +160,7 @@ suite('App editor', () => {
     await page.keyboard.press('ControlOrMeta+D');
     await page.keyboard.press('ControlOrMeta+D');
     await waitFor(
-      async () => (await status())?.includes('2 cursors') === true,
+      async () => (await status()).includes('2 cursors'),
       'two cursors',
     );
     await page.keyboard.type('const');
@@ -166,7 +171,7 @@ suite('App editor', () => {
     );
     await page.keyboard.press('Escape');
     await waitFor(
-      async () => (await status())?.includes('cursors') === false,
+      async () => !(await status()).includes('cursors'),
       'one cursor',
     );
   });
@@ -537,7 +542,7 @@ suite('App editor', () => {
     await page.keyboard.press('End');
     await page.keyboard.press('Control+Alt+ArrowDown');
     await waitFor(
-      async () => (await status())?.includes('2 cursors') === true,
+      async () => (await status()).includes('2 cursors'),
       'a cursor at the end of both lines',
     );
     await page.keyboard.press('Backspace');

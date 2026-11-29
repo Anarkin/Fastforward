@@ -30,11 +30,6 @@ import { ColumnResizer } from './columnResizer';
 import { narrows, searchFilter } from '../../../lib/shared/filter';
 import { noSearch } from '../../../lib/shared/searchOptions';
 import { useSettled } from './settled';
-import {
-  AllFilesIcon,
-  CollapseAllIcon,
-  ExpandAllIcon,
-} from '../../../lib/page/icons';
 import { useSkeleton } from '../../../lib/page/skeletonDelay';
 import { SkeletonRows } from '../../../lib/page/skeleton';
 import { gitKeymap } from './keymap';
@@ -61,7 +56,7 @@ import {
   toggled,
   foldersOn,
 } from './filesSides';
-import { filesTitle, noChangesText } from './filesTitles';
+import { filesStatus, filesTitle, noChangesText } from './filesTitles';
 import { filesCursor, filesReveal } from './filesCursor';
 import { FileFilterField } from './filesFilterField';
 import { noneClosed, useFilesFilter } from './filesFilter';
@@ -247,15 +242,15 @@ export function Files() {
   const start = (
     <Toolbar className="all-files">
       <button
-        className={`nav-button toggle ${showAll ? 'active' : ''}`}
+        className={`nav-button toggle worded ${showAll ? 'active' : ''}`}
         {...labelTip(strings.files.showAll)}
         aria-pressed={showAll}
         onClick={() => onShowAll(!showAll)}
       >
-        <AllFilesIcon />
+        {strings.files.showAllFace}
       </button>
       <button
-        className="nav-button"
+        className="nav-button worded"
         {...labelTip(strings.files.collapseAll)}
         disabled={noFolders}
         onClick={() =>
@@ -269,10 +264,10 @@ export function Files() {
               })
         }
       >
-        <CollapseAllIcon />
+        {strings.files.collapseAllFace}
       </button>
       <button
-        className="nav-button"
+        className="nav-button worded"
         {...labelTip(strings.files.expandAll)}
         disabled={noFolders}
         onClick={() =>
@@ -284,7 +279,7 @@ export function Files() {
               })
         }
       >
-        <ExpandAllIcon />
+        {strings.files.expandAllFace}
       </button>
     </Toolbar>
   );
@@ -319,12 +314,11 @@ export function Files() {
   return (
     <Column
       focusName="files"
-      title={title}
       resizer={<ColumnResizer index={1} />}
       start={start}
       status={
         <ColumnStatus loading={loading} font="proportional">
-          {counted}
+          {filesStatus(hash, counted)}
         </ColumnStatus>
       }
       searchOverTitle

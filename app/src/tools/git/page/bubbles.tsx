@@ -1,3 +1,4 @@
+import { named, type Sentence } from '../../../lib/shared/sentences';
 import { labelTip, tip } from '../../../lib/page/tips';
 import { shortHash } from '../../../lib/shared/hashes';
 import type { BookmarkRef, Tracking } from '../shared/protocol';
@@ -96,10 +97,10 @@ export function RefBubble({
       className={`badge ${kind} ${checkedOut ? 'checked-out' : ''} ${missing ? 'missing' : ''} ${withActions ? 'with-actions' : ''}`}
       {...tip(
         missing
-          ? strings.common.gone(name)
+          ? strings.commits.gone(name)
           : checkedOut
             ? strings.commits.checkedOut(name)
-            : name,
+            : [named(name)],
         { cut: !missing && !checkedOut },
       )}
       {...menu}
@@ -154,7 +155,7 @@ export const BubbleReplica = memo(
 
 interface Action {
   readonly key: string;
-  readonly title: string;
+  readonly title: Sentence;
   readonly running: boolean;
   readonly act: () => void;
   readonly icon: React.ReactNode;

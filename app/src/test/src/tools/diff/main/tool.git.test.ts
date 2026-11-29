@@ -330,6 +330,22 @@ suite('Diff tool comparing two files', () => {
     await opened.connection.receive({ type: 'selectTab', tab: '1' });
   });
 
+  test('tells the size of each file compared, so the status of the diff tells the size it goes from and to', async () => {
+    fs.writeFileSync(path.join(files, 'short.txt'), 'abc');
+    fs.writeFileSync(path.join(files, 'long.txt'), 'abcdefgh');
+    const compare = {
+      old: path.join(files, 'short.txt'),
+      new: path.join(files, 'long.txt'),
+    };
+    await opened.store.update(tabsKey, [
+      { id: '1', tool: 'git', root: repository.root },
+      { id: '11', tool: 'diff', compare },
+    ]);
+    await opened.connection.receive({ type: 'selectTab', tab: '11' });
+    assert.deepStrictEqual(lastCompare()?.sizes, { old: 3, new: 8 });
+    await opened.connection.receive({ type: 'selectTab', tab: '1' });
+  });
+
   test('tells two files alike or alike but for whitespace, and names files of the same name by their folders', async () => {
     const left = path.join(files, 'left');
     const right = path.join(files, 'right');

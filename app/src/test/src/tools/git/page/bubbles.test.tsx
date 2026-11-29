@@ -189,7 +189,9 @@ suite('Bubbles', () => {
     );
     assert.match(
       html,
-      new RegExp(`data-tip="Commit ${'b'.repeat(40)}">bbbbbbb</span>`),
+      new RegExp(
+        `data-tip="Commit ${'b'.repeat(40)}" data-tip-said="[^"]*&quot;name&quot;:&quot;${'b'.repeat(40)}&quot;[^"]*">bbbbbbb</span>`,
+      ),
     );
   });
 
@@ -539,7 +541,9 @@ suite('Bubbles', () => {
     );
     assert.match(
       renderToStaticMarkup(bubble),
-      new RegExp(`data-tip="HEAD is detached at ${hash}">HEAD ccccccc<`),
+      new RegExp(
+        `data-tip="HEAD is detached at ${hash}" data-tip-said="[^"]*&quot;name&quot;:&quot;${hash}&quot;[^"]*">HEAD ccccccc<`,
+      ),
     );
     const kept: string[] = [];
     bubble?.props.onContextMenu({

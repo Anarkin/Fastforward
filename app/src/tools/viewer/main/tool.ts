@@ -309,12 +309,13 @@ export class ViewerTool implements Tool<'viewer'> {
                 tab.id,
                 {
                   name: path.basename(tab.root),
-                  ...(tab.version !== undefined && {
-                    folder:
-                      tab.version.rev === 'index'
-                        ? strings.versions.staged
-                        : shortHash(tab.version.rev),
-                  }),
+                  ...(tab.version !== undefined &&
+                    (tab.version.rev === 'index'
+                      ? { folder: strings.versions.staged }
+                      : {
+                          folder: shortHash(tab.version.rev),
+                          folderNamed: true as const,
+                        })),
                 },
               ],
             ],

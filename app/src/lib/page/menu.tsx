@@ -15,7 +15,7 @@ import { MenuItems } from './menuItems';
 import { DropdownIcon, MoreIcon } from './icons';
 import { NamedPath } from './name';
 import { keyPressed } from './shortcuts';
-import { filteredItems } from './menuFilter';
+import { filteredItems, menuFont } from './menuFilter';
 import { searchFilter } from '../shared/filter';
 import { noSearch } from '../shared/searchOptions';
 import { SearchBar } from './searchBar';
@@ -178,7 +178,12 @@ function Dropdown({
   const tallest = fit?.tallest;
   useDismiss(container, onClose);
   useMenuFocus(menu);
-  useWholeRows(menu, tallest === undefined ? undefined : menuRows, scrolling);
+  useWholeRows(
+    menu,
+    tallest === undefined ? undefined : menuRows,
+    scrolling,
+    'children',
+  );
   return (
     <div
       className={tallest === undefined ? 'menu' : 'menu scrolls'}
@@ -216,7 +221,7 @@ function FilteredDropdown({
   const shown = filteredItems(items, filter);
   useDismiss(container, onClose);
   useMenuFocus(menu, false, input);
-  useWholeRows(menu, menuRows, scrolling);
+  useWholeRows(menu, menuRows, scrolling, 'children');
   useLayoutEffect(() => {
     const element = menu.current;
     if (element) {
@@ -259,7 +264,7 @@ function FilteredDropdown({
       }}
     >
       <SearchBar
-        font="proportional"
+        font={menuFont(items)}
         compact
         query={query}
         options={options}

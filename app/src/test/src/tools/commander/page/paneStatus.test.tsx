@@ -54,9 +54,9 @@ const status = (document: Document | Element) => {
   return line === null
     ? undefined
     : {
-        text: line.querySelector('.column-status-text')?.textContent,
+        text: line.textContent,
         className: line.className,
-        role: line.querySelector('.column-status-text')?.getAttribute('role'),
+        role: line.getAttribute('role'),
       };
 };
 

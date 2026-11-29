@@ -15,7 +15,7 @@ export function columnsClass(
 ): string {
   return [
     'columns',
-    'bars-outside',
+    'bars-below',
     ...(commitsShown ? [] : ['commits-hidden']),
     ...(selected === undefined ? ['nothing-selected'] : []),
     ...(diffShown ? [] : ['no-changes']),

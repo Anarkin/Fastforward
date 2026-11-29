@@ -8,6 +8,13 @@ import { noFilter, searchFilter } from '../../../../../lib/shared/filter';
 import { plainSearch } from '../../../../../lib/shared/searchOptions';
 import { fileChange } from '../../../../helpers/gitValues';
 
+const changed = (count: string) => ({ said: count, hint: 'Files changed' });
+
+const kept = (count: string) => ({
+  said: count,
+  hint: 'Files the filter keeps, of those changed',
+});
+
 suite('Git column status', () => {
   test('counts the commits of the history shown, and nothing before it is read or when it has none', () => {
     assert.strictEqual(commitsCounted(1234), '1,234 commits');
@@ -22,22 +29,22 @@ suite('Git column status', () => {
       fileChange('src/b.ts'),
       fileChange('docs/new.md', { oldPath: 'docs/old.md' }),
     ];
-    assert.strictEqual(filesCounted(files, noFilter), '3 files changed');
-    assert.strictEqual(
+    assert.deepStrictEqual(filesCounted(files, noFilter), changed('3'));
+    assert.deepStrictEqual(
       filesCounted(files.slice(0, 1), noFilter),
-      '1 file changed',
+      changed('1'),
     );
-    assert.strictEqual(
+    assert.deepStrictEqual(
       filesCounted(files, searchFilter('src', plainSearch)),
-      '2 of 3 files',
+      kept('2 / 3'),
     );
-    assert.strictEqual(
+    assert.deepStrictEqual(
       filesCounted(files, searchFilter('old', plainSearch)),
-      '1 of 3 files',
+      kept('1 / 3'),
     );
-    assert.strictEqual(
+    assert.deepStrictEqual(
       filesCounted(files.slice(0, 1), searchFilter('docs', plainSearch)),
-      '0 of 1 file',
+      kept('0 / 1'),
     );
     assert.strictEqual(filesCounted([], noFilter), undefined);
   });

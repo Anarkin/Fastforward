@@ -1,5 +1,6 @@
 import {
   type CommanderToWebviewOf,
+  type DriveSpace,
   type FlatProgress,
 } from '../shared/protocol';
 import { sides, type Side } from '../shared/sides';
@@ -44,6 +45,7 @@ export interface CommanderView {
   readonly share: number;
   readonly focus: KeptFocus | undefined;
   readonly panes: Readonly<Record<Side, PaneView | undefined>>;
+  readonly spaces: Readonly<Record<Side, DriveSpace | undefined>>;
   readonly awaiting: Awaiting;
   readonly kept: ReadonlyMap<string, KeptTab>;
   readonly closedTab: string | undefined;
@@ -108,6 +110,7 @@ export const emptyView: CommanderView = {
   share: 0.5,
   focus: undefined,
   panes: { left: undefined, right: undefined },
+  spaces: { left: undefined, right: undefined },
   awaiting: noAwaiting,
   kept: new Map(),
   closedTab: undefined,
@@ -136,6 +139,7 @@ export type ViewAction =
       readonly type: 'repositories';
     })
   | CommanderToWebviewOf<'folderSizes'>
+  | CommanderToWebviewOf<'freeSpace'>
   | CommanderToWebviewOf<'duplicateGroups'>
   | {
       readonly type: 'flatRows';
@@ -440,6 +444,10 @@ export function reduceView(
           : undefined;
       return pane === undefined ? view : withPane(view, action.side, pane);
     }
+    case 'freeSpace':
+      return action.tab === view.tab
+        ? { ...view, spaces: { ...view.spaces, [action.side]: action.space } }
+        : view;
     case 'folderSizes': {
       const pane =
         action.tab === view.tab

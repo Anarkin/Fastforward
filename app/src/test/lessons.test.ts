@@ -298,7 +298,7 @@ suite('Lessons from past mistakes', () => {
     );
   });
 
-  test('spaces the buttons of a header by the Toolbar they stand in, never by a spacer or a style of the header: the Toolbar and its ToolbarSpace alone write their classes, the start and the actions of a header are Toolbars, no stylesheet but that of the buttons styles a toolbar, and every tab says its buttons stand outside the frame of its blocks, the viewer, the editor and the diff of two files in their markup, the commander and the terminal having no buttons there, and git by the class of its columns, as every header had spacers and paddings of its own until its buttons stood apart by different amounts, closer to one edge than another, and moved as a search opened', () => {
+  test('spaces the buttons of a header by the Toolbar they stand in, never by a spacer or a style of the header: the Toolbar and its ToolbarSpace alone write their classes, the start and the actions of a header are Toolbars, no stylesheet but that of the buttons styles a toolbar, and every tab says its buttons stand below its blocks, above their status, every tool with columns in its markup, the commander, the terminal and the canvas with a bar of no buttons yet, and git by the class of its columns, as every header had spacers and paddings of its own until its buttons stood apart by different amounts, closer to one edge than another, and moved as a search opened', () => {
     const pages = ['tools', 'lib', 'components', 'shell'];
     assert.deepStrictEqual(
       pages.flatMap((folder) =>
@@ -331,16 +331,19 @@ suite('Lessons from past mistakes', () => {
       filesIn(folder).flatMap((file) =>
         Array.from(textOf(file).matchAll(blocks), ([, classes]) => ({
           file,
-          outside: /\bbars-outside\b/.test(classes ?? ''),
+          below: /\bbars-below\b/.test(classes ?? ''),
         })),
       ),
     );
     assert.deepStrictEqual(
-      tools.filter((tool) => tool.outside).map((tool) => tool.file),
+      tools.filter((tool) => tool.below).map((tool) => tool.file),
       [
+        'tools/canvas/page/tool.tsx',
+        'tools/commander/page/tool.tsx',
         'tools/diff/page/compareView.tsx',
         'tools/diff/page/tool.tsx',
         'tools/editor/page/tool.tsx',
+        'tools/terminal/page/tool.tsx',
         'tools/viewer/page/tool.tsx',
       ],
     );

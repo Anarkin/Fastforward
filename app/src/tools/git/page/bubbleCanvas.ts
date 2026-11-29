@@ -42,6 +42,7 @@ export interface BubbleLooks {
   readonly plain: BubbleInks;
   readonly checkedOut: BubbleInks;
   readonly font: string;
+  readonly spacing: number;
   readonly baseline: number;
   readonly size: number;
 }
@@ -135,6 +136,7 @@ export function bubbleLooksOf(probe: HTMLElement): BubbleLooks | undefined {
     plain: inksOf(marked, false),
     checkedOut: inksOf(checkedOut, true),
     font: `${style.fontStyle} ${style.fontWeight} SIZE ${style.fontFamily}`,
+    spacing: parseFloat(style.letterSpacing) || 0,
     size: parseFloat(style.fontSize),
     baseline:
       mark.getBoundingClientRect().bottom - marked.getBoundingClientRect().top,
@@ -399,6 +401,7 @@ export function paintBubble(
   context.clip();
   context.fillStyle = inks.ink;
   context.font = bubbleFontOf(looks, scale / place.textScale);
+  context.letterSpacing = `${(looks.spacing * scale) / place.textScale}px`;
   context.textBaseline = 'alphabetic';
   written(
     context,

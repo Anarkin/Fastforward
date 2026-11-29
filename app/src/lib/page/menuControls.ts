@@ -135,7 +135,14 @@ export function openedSubmenu(
   return item.submenu ? { focusFirst: detail === 0 } : undefined;
 }
 
-export const submenuLift = 4;
+const submenuLift = 4;
+
+export interface SubmenuRows {
+  readonly lift: number;
+  readonly row: number;
+  readonly chrome?: number;
+  readonly margin?: number;
+}
 
 export function submenuPlace(
   entry: {
@@ -145,18 +152,29 @@ export function submenuPlace(
   },
   size: { readonly width: number; readonly height: number },
   window: { readonly width: number; readonly height: number },
+  { lift, row, chrome = 0, margin = 0 }: SubmenuRows = {
+    lift: submenuLift,
+    row: 1,
+  },
 ): { left: number; top: number; height: number } {
-  const below = entry.top - submenuLift;
-  const top = Math.max(
-    0,
-    below - Math.max(0, below + size.height - window.height),
-  );
+  const below = entry.top - lift;
+  const bottom = window.height - margin;
+  const over = Math.max(0, below + size.height - bottom);
+  const raised = below - Math.ceil(over / row) * row;
+  const top =
+    raised >= margin
+      ? raised
+      : Math.max(0, below - Math.floor((below - margin) / row) * row);
+  const room = bottom - top;
   return {
     left:
       entry.right + size.width > window.width
         ? Math.max(0, entry.left - size.width)
         : entry.right,
     top,
-    height: window.height - top,
+    height:
+      size.height <= room
+        ? room
+        : chrome + Math.floor((room - chrome) / row) * row,
   };
 }

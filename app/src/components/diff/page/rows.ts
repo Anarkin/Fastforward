@@ -336,3 +336,7 @@ export function lineKeys(rows: readonly DiffRow[]): string[][] {
 export function diffRowKey(row: DiffRow, index: number): string {
   return `${index}:${row.kind}`;
 }
+
+export function withoutHeaders(rows: DiffRow[], pathAbove: boolean): DiffRow[] {
+  return pathAbove ? rows.filter((row) => row.kind !== 'file') : rows;
+}

@@ -5,6 +5,7 @@ import {
   type Filter,
 } from '../../../lib/shared/filter';
 import { strings } from '../../../lib/shared/strings';
+import { hinted, type HintedChip } from '../../../lib/page/chipTexts';
 
 export function commitsCounted(total: number | undefined): string | undefined {
   return total === undefined || total === 0
@@ -15,15 +16,22 @@ export function commitsCounted(total: number | undefined): string | undefined {
 export function filesCounted(
   changed: readonly FileChange[],
   filter: Filter,
-): string | undefined {
+): HintedChip | undefined {
   if (changed.length === 0) {
     return undefined;
   }
   return narrows(filter)
-    ? strings.files.keptCount(
-        changed.filter((file) => matchesFilter(filter, file.path, file.oldPath))
-          .length,
-        changed.length,
+    ? hinted(
+        strings.files.keptCount(
+          changed.filter((file) =>
+            matchesFilter(filter, file.path, file.oldPath),
+          ).length,
+          changed.length,
+        ),
+        strings.files.keptHint,
       )
-    : strings.files.changedCount(changed.length);
+    : hinted(
+        strings.files.changedCount(changed.length),
+        strings.files.changedHint,
+      );
 }

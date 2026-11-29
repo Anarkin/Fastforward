@@ -73,7 +73,7 @@ const pathPlace = (document: Document) => ({
 });
 
 suite('Commander pane', () => {
-  test('puts the path of a side at its top, above the headings of its columns, with no bar of buttons, and floats the filter of a side filtered over its list rather than in place of a bar', () => {
+  test('puts the path of a side at its top, above the headings of its columns, a bar below it holding what the side tells, and floats the filter of a side filtered over its list rather than in place of a bar', () => {
     const filtered = paneDocument(false, [], 'msi');
     assert.notStrictEqual(
       filtered.querySelector('.floating-search > .search-bar'),
@@ -83,12 +83,12 @@ suite('Commander pane', () => {
       [pathPlace(paneDocument(false)), pathPlace(filtered)],
       [
         {
-          bar: false,
+          bar: true,
           atTop: 'C:\\Config.Msi',
           aboveHeadings: true,
         },
         {
-          bar: false,
+          bar: true,
           atTop: 'C:\\Config.Msi',
           aboveHeadings: true,
         },

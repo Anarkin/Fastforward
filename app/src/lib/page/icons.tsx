@@ -234,27 +234,10 @@ export function AddIcon() {
   );
 }
 
-export function BackIcon() {
-  return (
-    <Icon>
-      <path d="M13 7.5H3M7.5 3L3 7.5l4.5 4.5" />
-    </Icon>
-  );
-}
-
 export function ForwardIcon() {
   return (
     <Icon>
       <path d="M3 7.5h10M8.5 3L13 7.5l-4.5 4.5" />
-    </Icon>
-  );
-}
-
-export function RefreshIcon() {
-  return (
-    <Icon>
-      <path d="M13 8a5 5 0 1 1-5-5c1.33 0 2.6.53 3.54 1.46L13.5 6.5" />
-      <path d="M13.5 3v3.5h-3.5" />
     </Icon>
   );
 }
@@ -286,28 +269,6 @@ export function PushIcon() {
   );
 }
 
-export function SoloIcon() {
-  return (
-    <Icon>
-      <path d="M6.5 1.5v1.3M6.5 6.2v3.6M6.5 13.2v1.3" />
-      <circle cx="6.5" cy="4.5" r="1.7" />
-      <circle cx="6.5" cy="11.5" r="1.7" />
-      <path d="M6.5 8.3c3 0 5-1.5 5-4.5V2" opacity="0.35" />
-    </Icon>
-  );
-}
-
-export function CollapseMergesIcon() {
-  return (
-    <Icon>
-      <path d="M6.5 1.5v3M6.5 11.5v3" />
-      <circle cx="6.5" cy="8" r="3.4" />
-      <circle cx="6.5" cy="8" r="1.1" fill="currentColor" stroke="none" />
-      <path d="M11.5 2v1.6c0 1.6-0.9 2.6-2.3 3.1" opacity="0.35" />
-    </Icon>
-  );
-}
-
 export function MoreIcon() {
   return (
     <Icon>
@@ -320,77 +281,12 @@ export function MoreIcon() {
   );
 }
 
-export function AllFilesIcon() {
-  return (
-    <Icon>
-      <path d="M3.5 4.5v8h4M3.5 7.5h4" />
-      <rect x="7.5" y="5.5" width="5" height="4" rx="0.8" />
-      <rect x="7.5" y="10.5" width="5" height="4" rx="0.8" />
-      <rect x="1.5" y="1.5" width="5" height="3" rx="0.8" />
-    </Icon>
-  );
-}
-
 export function FlatViewIcon() {
   return (
     <Icon>
       <path d="M2.5 3.5v8h2.5" opacity="0.55" />
       <path d="M2.5 7.5h2.5" opacity="0.55" />
       <path d="M7 3.5h6.5M7 7.5h6.5M7 11.5h6.5" />
-    </Icon>
-  );
-}
-
-export function CollapseAllIcon() {
-  return (
-    <Icon>
-      <path d="M2.5 11V3.5a1 1 0 0 1 1-1H11" />
-      <rect x="4.5" y="4.5" width="8" height="8" rx="1" />
-      <path d="M6.5 8.5h4" />
-    </Icon>
-  );
-}
-
-export function ExpandAllIcon() {
-  return (
-    <Icon>
-      <path d="M2.5 11V3.5a1 1 0 0 1 1-1H11" />
-      <rect x="4.5" y="4.5" width="8" height="8" rx="1" />
-      <path d="M6.5 8.5h4" />
-      <path d="M8.5 6.5v4" />
-    </Icon>
-  );
-}
-
-export function EntireFileIcon() {
-  return (
-    <Icon>
-      <path d="M7.5 1.5v4.5M5.5 3.5l2-2 2 2M7.5 14.5V10M5.5 12.5l2 2 2-2" />
-      <path d="M2.5 7.5h10" opacity="0.5" />
-    </Icon>
-  );
-}
-
-export function WhitespaceChangesIcon() {
-  return (
-    <Icon>
-      <path d="M2.5 8.5v2h11v-2" />
-    </Icon>
-  );
-}
-
-export function ShowWhitespaceIcon() {
-  return (
-    <Icon>
-      <path d="M3.5 5.5h.01M6.5 5.5h.01M9.5 5.5h.01M12.5 5.5h.01M3.5 10.5h9M10.5 8.5l2 2-2 2" />
-    </Icon>
-  );
-}
-
-export function WordWrapIcon() {
-  return (
-    <Icon>
-      <path d="M2.5 3.5h11M2.5 7.5h9a2 2 0 0 1 0 4H8M9.5 10 8 11.5l1.5 1.5M2.5 11.5H5" />
     </Icon>
   );
 }
@@ -410,69 +306,10 @@ export function CheckBoxIcon() {
   return <span className="check-box" aria-hidden="true" />;
 }
 
-export function PinIcon() {
-  return (
-    <Icon>
-      <path d="M5.5 2.5h6M6.5 2.5v3.5L4 8.5h9L10.5 6V2.5M8.5 8.5v5.5" />
-    </Icon>
-  );
-}
-
-export function PreviewIcon() {
-  return (
-    <Icon>
-      <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" />
-      <circle cx="8" cy="8" r="2" />
-    </Icon>
-  );
-}
-
 export function DropdownIcon() {
   return (
     <Icon className="dropdown-icon">
       <path d="M5 6.5 8 9.5 11 6.5" />
-    </Icon>
-  );
-}
-
-export function RealSizeIcon() {
-  return (
-    <Icon>
-      <path d="M4 5.5 5.5 4v8M11 5.5 12.5 4v8M8.5 6.5h.01M8.5 9.5h.01" />
-    </Icon>
-  );
-}
-
-export function TextIcon() {
-  return (
-    <Icon>
-      <path d="M3 3.5h10M3 6.5h10M3 9.5h10M3 12.5h6" />
-    </Icon>
-  );
-}
-
-export function HexIcon() {
-  return (
-    <Icon>
-      <path d="M2.5 5.5h11M2.5 10.5h11M5.5 2.5v11M10.5 2.5v11" />
-    </Icon>
-  );
-}
-
-export function InlineIcon() {
-  return (
-    <Icon>
-      <rect x="1.5" y="2.5" width="12" height="11" rx="1" />
-      <path d="M3.5 5.5h8M3.5 10.5h8" />
-    </Icon>
-  );
-}
-
-export function SideBySideIcon() {
-  return (
-    <Icon>
-      <rect x="1.5" y="2.5" width="12" height="11" rx="1" />
-      <path d="M7.5 2.5v11M3.5 5.5h2M9.5 10.5h2" />
     </Icon>
   );
 }

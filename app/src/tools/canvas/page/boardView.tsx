@@ -1,3 +1,5 @@
+import { ColumnStatus } from '../../../lib/page/columnStatusLine';
+import { boardStatus } from './boardStatus';
 import { useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { watchGpu } from '../../../components/cells/page/gpuDevice';
 import { useCellTable } from '../../../lib/page/cellTable';
@@ -770,6 +772,14 @@ export function BoardView() {
           </div>
         )}
       </div>
+      <header className="column-title">
+        <ColumnStatus
+          loading={board === undefined && error === undefined}
+          font="proportional"
+        >
+          {boardStatus(board)}
+        </ColumnStatus>
+      </header>
     </section>
   );
 }

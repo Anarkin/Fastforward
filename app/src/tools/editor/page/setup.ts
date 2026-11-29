@@ -49,6 +49,7 @@ export interface EditedTab {
   readonly changed: boolean;
   readonly readOnly: boolean;
   readonly made: boolean;
+  readonly size: number | undefined;
   readonly error: Sentence | undefined;
   readonly endingSources: readonly EndingSource[] | undefined;
   readonly encodingSources: readonly EncodingSource[] | undefined;

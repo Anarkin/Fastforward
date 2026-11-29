@@ -44,7 +44,7 @@ export function ContextMenu({
 
   useDismiss(element, onClose, { onScroll: true, ignore: menu.trigger });
   useMenuFocus(element);
-  useWholeRows(element, scrolled ? menuRows : undefined, scrolling);
+  useWholeRows(element, scrolled ? menuRows : undefined, scrolling, 'children');
 
   return (
     <div

@@ -1,7 +1,6 @@
 import { labelTip } from '../../../lib/page/tips';
 import { useEffect, useState } from 'react';
 import type { LastFetch } from '../shared/protocol';
-import { PinIcon, RefreshIcon } from '../../../lib/page/icons';
 import { fetchStatus } from './fetchStatus';
 import { useGit, useGitActions } from './store';
 import { strings } from '../../../lib/shared/strings';
@@ -52,26 +51,24 @@ export function NavButtons() {
     <Toolbar>
       <Toolbar className="pin-pair">
         <button
-          className={`nav-button ${fetching ? 'running' : ''}`}
+          className={`nav-button worded ${fetching ? 'running' : ''}`}
           {...labelTip(title)}
           disabled={fetching}
           onClick={onFetch}
         >
-          <span className="spin-icon">
-            <RefreshIcon />
-          </span>
+          {strings.navigation.fetchFace}
           {!fetching && (status === 'stale' || status === 'failed') && (
             <span className={`fetch-mark ${status}`} />
           )}
         </button>
         <button
-          className={`nav-button toggle ${autoFetch ? 'active' : ''}`}
+          className={`nav-button toggle worded ${autoFetch ? 'active' : ''}`}
           {...labelTip(strings.navigation.fetchEvery(autoFetchMinutes))}
           aria-pressed={autoFetch}
           disabled={autoFetchMinutes === 0}
           onClick={() => onAutoFetch(!autoFetch)}
         >
-          <PinIcon />
+          {strings.navigation.autoFetchFace}
         </button>
       </Toolbar>
     </Toolbar>

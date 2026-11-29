@@ -320,7 +320,7 @@ suite('Viewer tool', () => {
     ]);
   });
 
-  test('names a tab of a version after its file and that version, by its short hash or as the version of the index, to tell it from the tab of the file on disk', () => {
+  test('names a tab of a version after its file and that version, by its short hash, drawn as a name, or as the version of the index, to tell it from the tab of the file on disk', () => {
     const notes = path.join(opened, 'notes.txt');
     const { tool } = viewer();
     const names = tool.names([
@@ -330,7 +330,7 @@ suite('Viewer tool', () => {
     assert.deepStrictEqual(
       [names.get('3'), names.get('4')],
       [
-        { name: 'notes.txt', folder: '0123456' },
+        { name: 'notes.txt', folder: '0123456', folderNamed: true },
         { name: 'notes.txt', folder: strings.versions.staged },
       ],
     );

@@ -22,6 +22,7 @@ import { useDiffFind, type DiffTab, type LinePlace } from './finding';
 import { DiffFindBar } from './findBar';
 import { ColumnStatus } from '../../../lib/page/columnStatusLine';
 import { linesCounted } from './lineCounts';
+import { diffStatus, type FileSizes } from './sizeStatus';
 import type { DiffLook } from './look';
 import type { DiffMeasures, DiffMeasuring } from './measures';
 import './style.css';
@@ -55,6 +56,8 @@ export interface DiffProps {
   readonly measuring: DiffMeasuring;
   readonly tab: DiffTab;
   readonly tabSizeOfPath?: ((path: string) => number | undefined) | undefined;
+  readonly sizes?: FileSizes | undefined;
+  readonly pathRow?: React.ReactNode;
 }
 
 export function Diff({
@@ -86,6 +89,8 @@ export function Diff({
   measuring,
   tab,
   tabSizeOfPath,
+  sizes,
+  pathRow,
 }: DiffProps) {
   const parsed = useMemo(() => parsePatch(patch), [patch]);
   const diffFiles = useMemo(
@@ -163,11 +168,12 @@ export function Diff({
   return (
     <Column
       focusName="diff"
+      path={pathRow}
       start={options}
       title={heading}
       status={
         <ColumnStatus loading={loading} font="monospace">
-          {lines}
+          {diffStatus(sizes, lines)}
         </ColumnStatus>
       }
       searching={

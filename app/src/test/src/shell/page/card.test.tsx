@@ -97,7 +97,7 @@ suite('The card a tooltip and a notice are drawn as', () => {
     }
   });
 
-  test('gives a tooltip the corners, the shadow and the edge of a notice, its lines a line of monospace tall as the rows of the app are, its words 8 pixels in from its sides, edged by an inset shadow of 2 pixels rounded down to whole device pixels rather than a border, which Chromium rounds and shifts the words by, on a ground of its own in the theme, the gray of the row of a path unless set, which its edge, in the muted color of the text, sets apart from that row', () => {
+  test('gives a tooltip the corners, the shadow and the edge of a notice, its lines a line of monospace tall as the rows of the app are, its words 8 pixels in from its sides, edged by the inset shadow of every popup rather than a border, which Chromium rounds and shifts the words by, on a ground of its own in the theme, the gray of the row of a path unless set, which its edge sets apart from that row', () => {
     const card = withClass(rendered(tip), 'card');
     const notice = withClass(rendered(<NoticesShown />), 'notice');
     for (const property of [
@@ -119,10 +119,9 @@ suite('The card a tooltip and a notice are drawn as', () => {
       padding: 'var(--card-edge) calc(var(--card-edge) + 8px)',
       'align-items': 'center',
       'line-height': 'var(--card-line)',
-      '--card-edge': 'round(down, 2px, var(--device-pixel, 1px))',
+      '--card-edge': 'var(--popup-edge)',
       border: undefined,
-      'box-shadow':
-        'inset 0 0 0 var(--card-edge) var(--muted-foreground), var(--popup-drop)',
+      'box-shadow': 'var(--popup-shadow)',
       background: 'var(--color-tooltip-background)',
     });
     const { light, dark } = defaultSettings().colors;

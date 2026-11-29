@@ -9,23 +9,23 @@ import {
 import { workingTreeHash } from '../../../../../tools/git/shared/protocol';
 
 suite('Columns', () => {
-  test('stands the bars of its columns outside their frames, hides the commits on request, and the other columns while no commit is selected', () => {
-    assert.strictEqual(columnsClass(true, 'a'), 'columns bars-outside');
+  test('stands the bars of its columns below them, above their status lines, hides the commits on request, and the other columns while no commit is selected', () => {
+    assert.strictEqual(columnsClass(true, 'a'), 'columns bars-below');
     assert.strictEqual(
       columnsClass(false, 'a'),
-      'columns bars-outside commits-hidden',
+      'columns bars-below commits-hidden',
     );
     assert.strictEqual(
       columnsClass(true, undefined),
-      'columns bars-outside nothing-selected',
+      'columns bars-below nothing-selected',
     );
     assert.strictEqual(
       columnsClass(false, undefined),
-      'columns bars-outside commits-hidden nothing-selected',
+      'columns bars-below commits-hidden nothing-selected',
     );
     assert.strictEqual(
       columnsClass(true, 'a', false),
-      'columns bars-outside no-changes',
+      'columns bars-below no-changes',
     );
   });
 

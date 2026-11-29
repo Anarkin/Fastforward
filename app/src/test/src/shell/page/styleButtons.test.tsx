@@ -48,7 +48,7 @@ function SoloButtonShown({
 }
 
 suite('Style', () => {
-  test('sizes every button of a bar and spaces every group of them by one size and one gap, each a whole number of screen pixels, so no gap is drawn wider than another at 125%', () => {
+  test('sizes every button of a bar, one with a word as wide as its word, and spaces every group of them by one size and one gap, each a whole number of screen pixels, so no gap is drawn wider than another at 125%', () => {
     assert.strictEqual(deviceRounded('button-size'), 26);
     assert.strictEqual(deviceRounded('bar-space'), 4);
     assert.strictEqual(deviceRounded('arrowed-button-width'), 44);
@@ -73,11 +73,13 @@ suite('Style', () => {
     const buttons = [
       ...allWithClass(nav, 'nav-button'),
       ...allWithClass(options, 'nav-button'),
-    ];
+    ].filter((button) => !button.classes.includes('chip'));
     assert.ok(buttons.length >= 8);
     for (const button of buttons) {
       looks(button, {
-        width: 'var(--button-size)',
+        width: button.classes.includes('worded')
+          ? 'auto'
+          : 'var(--button-size)',
         height: 'var(--button-size)',
       });
     }
@@ -90,14 +92,16 @@ suite('Style', () => {
     );
   });
 
-  test('shades a button of a bar on hover over whatever fill it has, so an active toggle changes too', () => {
+  test('shades a button of a bar on hover over whatever fill it has, so an active toggle changes too, by an inset shadow half its height deep, which fills a button with a word however wide', () => {
     const pinned = rendered(<NavButtonsShown autoFetch autoFetchMinutes={5} />);
     const enabled = [
       pinned,
       rendered(<DiffOptionsShown ignoreWhitespace={false} />),
     ].flatMap((root) =>
       allWithClass(root, 'nav-button').filter(
-        (button) => !button.attributes.has('disabled'),
+        (button) =>
+          !button.attributes.has('disabled') &&
+          !button.classes.includes('chip'),
       ),
     );
     const filled = enabled.filter((button) =>
@@ -105,7 +109,7 @@ suite('Style', () => {
     );
     assert.strictEqual(filled.length, 3);
     for (const button of enabled) {
-      const half = halved(cascaded(button, 'width'));
+      const half = halved(cascaded(button, 'height'));
       looks(button, { 'border-radius': 'var(--radius)' });
       looks(
         button,
@@ -185,25 +189,17 @@ suite('Style', () => {
     });
   });
 
-  test('spins the icon of a running button', () => {
-    for (const icon of [
-      withClass(rendered(<NavButtonsShown fetching />), 'spin-icon'),
-      withClass(
-        rendered(<SoloButtonShown solo={false} applying />),
-        'spin-icon',
-      ),
+  test('dims a running button as a disabled one, its word not spinning as an icon did', () => {
+    for (const button of [
+      withClass(rendered(<NavButtonsShown fetching />), 'running'),
+      withClass(rendered(<SoloButtonShown solo={false} applying />), 'running'),
     ]) {
-      assert.match(
-        cascaded(icon, 'animation') ?? '',
-        /^spin \S+ linear infinite$/,
-      );
+      assert.ok(button?.attributes.has('disabled'));
+      looks(button, { opacity: 'var(--muted-opacity)' });
     }
-    looks(withClass(rendered(<NavButtonsShown />), 'spin-icon'), {
-      animation: undefined,
-    });
   });
 
-  test('marks the fetch button in the warning color while stale and the error color when failed, as a dot outside the spinning icon', () => {
+  test('marks the fetch button in the warning color while stale and the error color when failed, as a dot beside its word', () => {
     const stale = rendered(
       <NavButtonsShown
         lastFetch={{ succeeded: 0 }}
@@ -223,7 +219,6 @@ suite('Style', () => {
         background: `var(--color-${color}-foreground)`,
       });
       looks(mark?.parent, { position: 'relative' });
-      assert.ok(!mark?.parent?.classes.includes('spin-icon'));
     }
   });
 

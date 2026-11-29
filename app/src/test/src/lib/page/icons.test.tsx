@@ -4,12 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test } from 'vitest';
 import { tools } from '../../../../shell/shared/tools';
 import * as icons from '../../../../lib/page/icons';
-import {
-  AddIcon,
-  BookmarkIcon,
-  CloseIcon,
-  ExpandAllIcon,
-} from '../../../../lib/page/icons';
+import { AddIcon, BookmarkIcon, CloseIcon } from '../../../../lib/page/icons';
 
 function withoutProps(value: unknown): value is () => React.ReactNode {
   return typeof value === 'function' && value.length === 0;
@@ -184,14 +179,8 @@ suite('Icons', () => {
 
   test('draws the two strokes of every plus sign as paths of their own, as Chromium antialiases strokes crossing in one path unevenly, drawing one bar of the plus darker than the other', () => {
     assert.deepStrictEqual(
-      [
-        renderToStaticMarkup(<AddIcon />),
-        renderToStaticMarkup(<ExpandAllIcon />),
-      ].map(strokesOfPaths),
-      [
-        [1, 1],
-        [1, 1, 1],
-      ],
+      [renderToStaticMarkup(<AddIcon />)].map(strokesOfPaths),
+      [[1, 1]],
     );
   });
 });

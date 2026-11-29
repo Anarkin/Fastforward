@@ -1,4 +1,3 @@
-import { CollapseMergesIcon } from '../../../lib/page/icons';
 import { labelTip } from '../../../lib/page/tips';
 import { strings } from '../../../lib/shared/strings';
 import { useGit, useGitActions } from './store';
@@ -8,12 +7,12 @@ export function CollapseMergesButton() {
   const { changeCollapseMerges: onCollapse } = useGitActions();
   return (
     <button
-      className={`nav-button toggle ${collapsed ? 'active' : ''}`}
+      className={`nav-button toggle worded ${collapsed ? 'active' : ''}`}
       {...labelTip(strings.commits.collapseMerges)}
       aria-pressed={collapsed}
       onClick={() => onCollapse(!collapsed)}
     >
-      <CollapseMergesIcon />
+      {strings.commits.collapseMergesFace}
     </button>
   );
 }

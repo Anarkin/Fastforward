@@ -1,3 +1,4 @@
+import type { ChipTexts } from '../../../lib/page/chipTexts';
 import { indentShownOf, type IndentShown } from './indent';
 import {
   useCallback,
@@ -95,7 +96,7 @@ export function useEditorView(language: string | undefined) {
   const { closeTab } = useShellActions();
   const [endingsShown, setEndingsShown] = useState<EndingsShown | undefined>();
   const [indentShown, setIndentShown] = useState<IndentShown | undefined>();
-  const [status, setStatus] = useState<string>();
+  const [status, setStatus] = useState<ChipTexts>();
   const [findCount, setFindCount] = useState<FindCount>();
   const [findAsk, setFindAsk] = useState<FindAsk>();
   const goingToLine = useEditor(

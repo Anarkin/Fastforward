@@ -18,30 +18,13 @@
   visibility: hidden;
 }
 
-.column-title:has(.pin-pair > :nth-child(2)) {
-  padding-left: calc(
-    var(--bar-edge) + 5 * var(--button-size) + 4 * var(--bar-space) + 8px
-  );
-}
-
-.column-title:has(.all-files) {
-  padding-left: calc(
-    var(--bar-edge) + 3 * var(--button-size) + 2 * var(--bar-space) + 8px
-  );
-  padding-right: 8px;
-}
-
-.column-title:has(.all-files)::after {
-  content: '';
-  width: calc(var(--bar-edge) + 3 * var(--button-size) + 2 * var(--bar-space));
-}
-
 .columns:has(> .repository-path) {
-  --repository-path-height: var(--text-row-height);
-  --repository-frame-top: calc(
-    var(--gutter-width) + var(--button-size) + var(--bar-space)
-  );
+  --repository-frame-top: var(--gutter-width);
   --repository-frame-line: round(2px, var(--device-pixel, 1px));
+  --repository-path-height: calc(
+    2 * var(--bar-space) + var(--text-row-height) + var(--hairline) +
+      var(--repository-frame-line)
+  );
   --repository-inset: calc(var(--repository-frame-line) + var(--gutter-width));
   position: relative;
 }
@@ -57,6 +40,7 @@
 }
 
 .columns > .repository-path {
+  --path-row-height: var(--repository-path-height);
   position: absolute;
   top: var(--repository-frame-top);
   left: var(--gutter-width);
@@ -69,7 +53,8 @@
   --frame-left: 0px;
   --frame-right: 0px;
   --frame-bottom: var(--repository-inset);
-  padding: 0 var(--frame-right) var(--frame-bottom) var(--frame-left);
+  padding: calc(var(--repository-path-height) + var(--gutter-width))
+    var(--frame-right) var(--frame-bottom) var(--frame-left);
 }
 
 .columns:has(> .repository-path):not(.commits-hidden) > .column:nth-child(1),
@@ -81,15 +66,7 @@
   --frame-right: var(--repository-inset);
 }
 
-.columns:has(> .repository-path) > .column > .column-title {
-  margin: 0 calc(-1 * var(--frame-right))
-    calc(var(--repository-path-height) + var(--gutter-width))
-    calc(-1 * var(--frame-left));
-}
-
 .columns:has(> .repository-path) > .column::after {
-  inset: calc(
-      var(--title-height) + var(--repository-path-height) + var(--gutter-width)
-    )
+  inset: calc(var(--repository-path-height) + var(--gutter-width))
     var(--frame-right) var(--frame-bottom) var(--frame-left);
 }

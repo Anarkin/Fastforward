@@ -1,3 +1,4 @@
+import { shortHash } from '../../../../../lib/shared/hashes';
 import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
 import { act, isValidElement } from 'react';
@@ -285,22 +286,26 @@ function statusShown(shown: Shown): string | null | undefined {
 }
 
 suite('Files column', () => {
-  test('counts under it the files changed, or those its filter keeps of them, and nothing while none changed or before they load', () => {
+  test('tells in its bar how many files the commit shown changed, or how many of them its filter keeps, then the commit, the commit alone while none changed, and nothing before they load', () => {
     const files = [change('src/a.ts'), change('src/b.ts'), change('c.md')];
-    assert.strictEqual(statusShown({ files }), '3 files changed');
-    assert.strictEqual(statusShown({ files, filter: 'src' }), '2 of 3 files');
-    assert.strictEqual(statusShown({ files: [] }), undefined);
-    assert.strictEqual(statusShown({ files, loading: true }), undefined);
+    const shown = shortHash(commit);
+    assert.strictEqual(statusShown({ files }), `·3·${shown}`);
+    assert.strictEqual(
+      statusShown({ files, filter: 'src' }),
+      `·2 / 3·${shown}`,
+    );
+    assert.strictEqual(statusShown({ files: [] }), `·${shown}`);
+    assert.strictEqual(statusShown({ files, loading: true }), '');
   });
 
-  test('titles itself Files, showing all files only while its toggle is on', () => {
+  test('names nothing in its bar, which holds its buttons alone, showing all files only while its toggle is on', () => {
     for (const showAll of [false, true]) {
       const store = filesStore({ hash: undefined, showAll });
       const column = filesOf(store);
       assert.ok(
-        isValidElement<{ title: string; start: React.ReactElement }>(column),
+        isValidElement<{ title?: string; start: React.ReactElement }>(column),
       );
-      assert.strictEqual(column.props.title, 'Files');
+      assert.strictEqual(column.props.title, undefined);
       const html = renderToStaticMarkup(column.props.start);
       const toggle = tagWith(
         html,

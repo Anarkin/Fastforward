@@ -62,6 +62,19 @@ function followed(smooth: boolean, settles = true, furthest = 2000) {
       assert.ok(scroller);
       return scroller;
     },
+    wheelInside: (deltaY: number) => {
+      const inner = dom.window.document.createElement('div');
+      element.append(inner);
+      inner.addEventListener('wheel', (event) => event.preventDefault());
+      const event = new dom.window.WheelEvent('wheel', {
+        deltaY,
+        bubbles: true,
+        cancelable: true,
+      });
+      Object.defineProperty(event, 'wheelDeltaY', { value: -120 });
+      inner.dispatchEvent(event);
+      inner.remove();
+    },
     wheel: (deltaY: number, notches: number | undefined) => {
       const event = new dom.window.WheelEvent('wheel', {
         deltaY,
@@ -118,6 +131,18 @@ function ended(go: (list: ReturnType<typeof followed>) => void): number {
 }
 
 suite('Following a list scrolled by hand', () => {
+  test('leaves the wheel to a list inside it that took the turn, as a submenu opened inside a menu that scrolls, so the menu stays where it was while its submenu scrolls', () => {
+    const list = followed(false);
+    try {
+      list.wheelInside(100);
+      assert.strictEqual(list.top(), 0);
+      list.wheel(100, 1);
+      assert.notStrictEqual(list.top(), 0);
+    } finally {
+      list.close();
+    }
+  });
+
   test('tells the end it scrolls a list to, the one its keys and a key of a view that moves it itself aim at, as the End of a diff aimed at the height of its rows less that of the view and stopped a row short of the end of its follower', () => {
     const list = followed(true);
     try {

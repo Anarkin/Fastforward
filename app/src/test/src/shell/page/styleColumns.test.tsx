@@ -8,7 +8,7 @@ import { columnFocusAttribute } from '../../../../lib/page/columnFocus';
 import { Column } from '../../../../lib/page/column';
 import { StatusLine } from '../../../../lib/page/statusLine';
 import { columnsClass } from '../../../../tools/git/page/columnsShown';
-import { cascaded, resolved } from '../../../helpers/cascade';
+import { cascaded } from '../../../helpers/cascade';
 import {
   Columns,
   ColumnShown,
@@ -132,31 +132,6 @@ suite('Style', () => {
     );
   });
 
-  test('keeps the title of the Files column on one line after its buttons, centered while it fits beside the room they take mirrored on the right, then cut off with an ellipsis', () => {
-    const title = withClass(
-      rendered(
-        renderedBy(Column, {
-          title: '0123456 → 89abcde',
-          start: <div className="toolbar all-files" />,
-          children: null,
-        }),
-      ),
-      'column-title',
-    );
-    looks(withClass(title, 'column-name'), {
-      flex: 'none',
-      'max-width': '100%',
-      overflow: 'hidden',
-      'white-space': 'nowrap',
-      'text-overflow': 'ellipsis',
-    });
-    assert.strictEqual(
-      pixels(cascaded(title, 'width', after)) +
-        parseFloat(cascaded(title, 'padding-right') ?? ''),
-      pixels(cascaded(title, 'padding-left')),
-    );
-  });
-
   test('draws every button of a bar alike, whatever group it stands in: the fetch button and its pin, the layout buttons and every other toggle filled as buttons are, switched on in the tint of a toggle and tinted under the pointer as every button, a group filling nothing behind its buttons, as a pinned pair was filled as one and the layout buttons stood in a ground of their own, the hovered one white', () => {
     const nav = rendered(
       <NavButtonsShown autoFetch autoFetchMinutes={5} fetching />,
@@ -171,7 +146,7 @@ suite('Style', () => {
     const buttons = [
       ...allWithClass(nav, 'nav-button'),
       ...allWithClass(options, 'nav-button'),
-    ];
+    ].filter((button) => !button.classes.includes('chip'));
     assert.ok(buttons.length >= 8, String(buttons.length));
     const switchedOn = buttons.filter((button) =>
       button.classes.includes('active'),
@@ -198,7 +173,7 @@ suite('Style', () => {
     }
     const [fetch] = allWithClass(withClass(nav, 'pin-pair'), 'nav-button');
     assert.ok(fetch.attributes.has('disabled'));
-    looks(fetch, { opacity: '1' });
+    looks(fetch, { opacity: 'var(--muted-opacity)' });
   });
 
   test('keeps the search fields clear of the edge of a column, the title holding both fields at one height', () => {
@@ -256,7 +231,7 @@ suite('Style', () => {
     ]);
   });
 
-  test('frames the path of a repository and its columns together, the path atop the frame on the background of the path of every tool and the columns a gutter inside its line, below the path, from its sides and from its bottom, their headers staying where they were, so the three columns read as parts of one repository; the first shown taking the left side, whichever are hidden, and the diff column the right side though it is hidden, as a hidden column keeps its room and the commit column the inset took narrowed its rows as nothing was selected any longer', () => {
+  test('frames the path of a repository and its columns together, the path atop the frame on the background of the path of every tool and the columns a gutter inside its line, below the path, from its sides and from its bottom, their bars below them inside the frame, so the three columns read as parts of one repository; the first shown taking the left side, whichever are hidden, and the diff column the right side though it is hidden, as a hidden column keeps its room and the commit column the inset took narrowed its rows as nothing was selected any longer', () => {
     const inset = 'var(--repository-inset)';
     assert.deepStrictEqual(columnSides(columnsClass(true, 'a')), [
       [inset, '0px'],
@@ -281,20 +256,13 @@ suite('Style', () => {
     const [first] = shownColumns(columnsClass(true, 'a'));
     assert.ok(first);
     assert.strictEqual(cascaded(first, '--frame-bottom'), inset);
-    looks(first, {
-      padding: '0 var(--frame-right) var(--frame-bottom) var(--frame-left)',
-    });
-    looks(withClass(first, 'column-title'), {
-      margin:
-        '0 calc(-1 * var(--frame-right)) calc(var(--repository-path-height) + var(--gutter-width)) calc(-1 * var(--frame-left))',
-    });
-    looks(
-      first,
-      {
-        inset:
-          'calc( var(--title-height) + var(--repository-path-height) + var(--gutter-width) ) var(--frame-right) var(--frame-bottom) var(--frame-left)',
-      },
-      after,
+    const below =
+      'calc(var(--repository-path-height) + var(--gutter-width)) var(--frame-right) var(--frame-bottom) var(--frame-left)';
+    looks(first, { padding: below });
+    looks(first, { inset: below }, after);
+    assert.strictEqual(
+      cascaded(withClass(first, 'column-title'), 'margin'),
+      undefined,
     );
     const columns = rendered(
       <div className={columnsClass(true, 'a')}>
@@ -397,28 +365,16 @@ suite('Style', () => {
     }
   });
 
-  test('makes a status line exactly one row of its own font tall, as if another row of the list above it, on whole device pixels, its line drawn inside it taking no room, and the scrollbars of the body over it ending square against it', () => {
-    looks(withClass(lineOf('proportional'), 'column'), {
-      '--status-height': 'var(--row-line-height)',
-    });
-    assert.strictEqual(
-      resolved(withClass(lineOf('monospace'), 'column'), '--status-height')
-        ?.replaceAll(/\(\s+/g, '(')
-        .replaceAll(/\s+\)/g, ')'),
-      'round(var(--monospace-font-size) * var(--monospace-line-height), var(--device-pixel, 1px))',
-    );
+  test('lays the Chips of a status in the bar of its column after its buttons, as tall as the bar holds them, the gap between them that of the buttons, giving way when the bar runs out of room rather than pushing the buttons out', () => {
     for (const font of ['monospace', 'proportional'] as const) {
-      const column = lineOf(font);
-      looks(withClass(column, 'column-status'), {
-        height: 'var(--status-height)',
-        'line-height': 'var(--status-height)',
-        padding: '0 8px',
-        'border-top': undefined,
-        'box-shadow': 'inset 0 var(--hairline) var(--color-border)',
-      });
-      looks(withClass(column, 'column-body'), {
-        '--line-below': '0px',
-        '--corner-round': '0px',
+      looks(withClass(lineOf(font), 'column-status'), {
+        flex: '0 1 auto',
+        display: 'flex',
+        gap: 'var(--bar-space)',
+        'min-width': '0',
+        overflow: 'hidden',
+        height: undefined,
+        'box-shadow': undefined,
       });
     }
   });

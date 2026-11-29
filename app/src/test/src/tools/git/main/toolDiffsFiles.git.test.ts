@@ -51,6 +51,65 @@ suite('Git tool showing diffs', () => {
     removeFolder(viewFolder);
   });
 
+  suite(
+    'with a file grown by a commit and grown again in the working tree',
+    () => {
+      let grown: TempRepository;
+      let hash: string;
+
+      beforeAll(async () => {
+        grown = await tempRepository(path.join(folder, 'grown'));
+        await grown.commit('small', {
+          'a.txt': 'one' + String.fromCharCode(10),
+        });
+        await grown.commit('grown', {
+          'a.txt': 'longer text' + String.fromCharCode(10),
+        });
+        [hash] = await grown.resolve('HEAD');
+        fs.writeFileSync(
+          path.join(grown.root, 'a.txt'),
+          'longer text, longer' + String.fromCharCode(10),
+        );
+      });
+
+      test('tells the size of the file on each side of the diff of one file, from the commit and its parent, or from the commit and the working tree on disk, and none for the diff of a whole commit, so its status tells them as the diff tool does', async () => {
+        await withView(log, [grown.root], async (view) => {
+          await view.connection.receive({
+            type: 'selectCommit',
+            root: grown.root,
+            hash,
+          });
+          assert.strictEqual(view.page.last('diff')?.sizes, undefined);
+          await view.connection.receive({
+            type: 'selectFile',
+            root: grown.root,
+            hash,
+            path: 'a.txt',
+          });
+          assert.deepStrictEqual(view.page.last('diff')?.sizes, {
+            old: 4,
+            new: 12,
+          });
+          await view.connection.receive({
+            type: 'selectCommit',
+            root: grown.root,
+            hash: workingTreeHash,
+          });
+          await view.connection.receive({
+            type: 'selectFile',
+            root: grown.root,
+            hash: workingTreeHash,
+            path: 'a.txt',
+          });
+          assert.deepStrictEqual(view.page.last('diff')?.sizes, {
+            old: 12,
+            new: 20,
+          });
+        });
+      });
+    },
+  );
+
   suite('with a commit renaming a file beside others', () => {
     let renamed: TempRepository;
     let hash: string;

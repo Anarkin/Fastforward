@@ -325,6 +325,11 @@ export function isDrop(message: unknown): message is CommanderDrop {
   );
 }
 
+export interface DriveSpace {
+  readonly free: number;
+  readonly total: number;
+}
+
 export type CommanderToWebview =
   | {
       readonly type: 'settings';
@@ -370,6 +375,13 @@ export type CommanderToWebview =
       readonly selected: string | undefined;
       readonly flat?: number;
       readonly duplicates?: number;
+    }
+  | {
+      readonly type: 'freeSpace';
+      readonly tab: string;
+      readonly side: Side;
+      readonly folder: string;
+      readonly space: DriveSpace | undefined;
     }
   | {
       readonly type: 'duplicateGroups';

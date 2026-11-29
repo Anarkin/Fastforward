@@ -29,6 +29,9 @@ export interface Looks {
   readonly emptyWorkingTree: string;
   readonly family: string;
   readonly size: number;
+  readonly dateFamily: string;
+  readonly dateSize: number;
+  readonly dateSpacing: number;
   readonly weight: string;
   readonly bold: string;
   readonly lanes: readonly Rgba[];
@@ -54,7 +57,7 @@ export const cssOf = (rgba: Rgba): string => {
 export function looksOf(list: HTMLElement, scale: number): Looks {
   const probe = probed(
     list,
-    `<div class="commit"><div class="commit-line"><span class="subject">a</span></div><div class="commit-line secondary"><span class="author">a</span></div></div>` +
+    `<div class="commit"><div class="commit-line"><span class="subject">a</span></div><div class="commit-line secondary"><span class="author">a</span><span class="date">0</span></div></div>` +
       `<div class="commit checked-out"><span class="subject">a</span></div>` +
       `<div class="commit selected"></div>` +
       `<div class="commit working-tree"><span class="subject">a</span></div>` +
@@ -82,6 +85,7 @@ export function looksOf(list: HTMLElement, scale: number): Looks {
     return layerOf(lane);
   });
   const subject = getComputedStyle(at('.commit .subject'));
+  const date = getComputedStyle(at('.commit .date'));
   const bar = getComputedStyle(at('.bar'));
   const barColor = layerOf(at('.bar'));
   const emptyText = getComputedStyle(at('.working-tree.empty .subject'));
@@ -123,6 +127,9 @@ export function looksOf(list: HTMLElement, scale: number): Looks {
     emptyWorkingTree: fadedOf(emptyText.color, Number(emptyText.opacity)),
     family: subject.fontFamily,
     size: parseFloat(subject.fontSize),
+    dateFamily: date.fontFamily,
+    dateSize: parseFloat(date.fontSize),
+    dateSpacing: parseFloat(date.letterSpacing) || 0,
     weight: subject.fontWeight,
     bold: getComputedStyle(at('.checked-out .subject')).fontWeight,
     lanes,

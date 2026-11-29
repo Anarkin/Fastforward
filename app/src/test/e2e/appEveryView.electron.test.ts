@@ -347,7 +347,7 @@ suite('App, every view alike', () => {
     const diff = {
       added: await diffTexts(page, 'added', '.compare-view'),
       notes: await page
-        .locator('.compare-view .file-header-note')
+        .locator('.compare-view .compared-note')
         .allTextContents(),
     };
     return { viewer, editor, diff };

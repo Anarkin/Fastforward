@@ -1,5 +1,6 @@
 import type { EditorState } from '@codemirror/state';
 import { strings } from '../../../lib/shared/strings';
+import { bullet, hinted, type ChipTexts } from '../../../lib/page/chipTexts';
 import { cellWidthsOf, withTabSize } from '../../../lib/page/textWidths';
 import { graphemes } from '../../../lib/page/graphemes';
 import { drawnTabSize } from './indent';
@@ -14,7 +15,7 @@ function charactersIn(text: string): number {
     : [...graphemes.segment(text)].length;
 }
 
-export function statusOf(state: EditorState, table: CellTable): string {
+export function statusOf(state: EditorState, table: CellTable): ChipTexts {
   const { main, ranges } = state.selection;
   const line = state.doc.lineAt(main.head);
   const column =
@@ -28,10 +29,25 @@ export function statusOf(state: EditorState, table: CellTable): string {
     0,
   );
   return [
+    bullet,
     strings.editor.column(column),
-    characters > 0 ? strings.editor.selected(characters) : undefined,
-    ranges.length > 1 ? strings.editor.cursors(ranges.length) : undefined,
-  ]
-    .filter((part) => part !== undefined)
-    .join(strings.editor.between);
+    ...(characters > 0 ? [bullet, strings.editor.selected(characters)] : []),
+    ...(ranges.length > 1 ? [strings.editor.cursors(ranges.length)] : []),
+  ];
+}
+
+export function sizedStatus(
+  size: number | undefined,
+  rest: ChipTexts | undefined,
+): ChipTexts | undefined {
+  const parts = [
+    ...(size === undefined
+      ? []
+      : [
+          bullet,
+          hinted(strings.common.fileSize(size), strings.common.sizeHint),
+        ]),
+    ...(rest ?? []),
+  ];
+  return parts.length === 0 ? undefined : parts;
 }

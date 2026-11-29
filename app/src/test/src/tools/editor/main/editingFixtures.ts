@@ -4,9 +4,9 @@ import type { Page } from '../../../../../shell/main/toolContract';
 import type { ToWebview } from '../../../../../shell/shared/protocol';
 import {
   Editing,
-  type EditingAccess,
   type EditingMessage,
 } from '../../../../../tools/editor/main/editing';
+import type { EditingAccess } from '../../../../../tools/editor/main/editingAccess';
 import { KeptBeside, ReadOnlyFile } from '../../../../../lib/main/fileSaving';
 import type {
   EditorToWebview,

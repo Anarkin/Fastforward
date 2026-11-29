@@ -1,3 +1,4 @@
+import type { DriveSpace } from '../shared/protocol';
 import type { Store } from '../../../shell/main/stateFile';
 import type { Sentence } from '../../../lib/shared/sentences';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
@@ -47,6 +48,7 @@ export interface CommanderAccess {
   readonly openFile?: (file: string) => Promise<string>;
   readonly trash?: (file: string) => Promise<void>;
   readonly binOff?: (folder: string) => Promise<boolean>;
+  readonly freeSpace?: (folder: string) => Promise<DriveSpace | undefined>;
   readonly stock?: (item: string) => Promise<Stock>;
   readonly makeFolder?: (folder: string) => Promise<void>;
   readonly renameItem?: (from: string, to: string) => Promise<void>;

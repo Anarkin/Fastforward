@@ -49,6 +49,48 @@ suite('Submenu placement', () => {
     );
   });
 
+  test('opens a filtered submenu, whose filter has no padding above it, level with its entry, so its rows line up with those of the menu it opened from', () => {
+    assert.deepStrictEqual(
+      submenuPlace(entry, { width: 200, height: 400 }, window, {
+        lift: 0,
+        row: 22,
+      }),
+      { left: 500, top: 104, height: 496 },
+    );
+  });
+
+  test('moves up by whole rows when it would run off the bottom of the window, so its rows still line up with those of the menu it opened from', () => {
+    assert.deepStrictEqual(
+      submenuPlace(
+        { ...entry, top: 404 },
+        { width: 200, height: 350 },
+        window,
+        {
+          lift: 4,
+          row: 22,
+        },
+      ),
+      { left: 500, top: 246, height: 354 },
+    );
+  });
+
+  test('keeps a margin from the top and bottom of the window when taller than the window, its top on the rows of the menu it opened from and its height whole rows within its padding and edges, so it lines up with that menu and scrolls inside', () => {
+    assert.deepStrictEqual(
+      submenuPlace(
+        { ...entry, top: 404 },
+        { width: 200, height: 700 },
+        window,
+        {
+          lift: 4,
+          row: 20,
+          chrome: 10,
+          margin: 4,
+        },
+      ),
+      { left: 500, top: 20, height: 570 },
+    );
+  });
+
   test('opens to the left when it would run off the right of the window', () => {
     assert.deepStrictEqual(
       submenuPlace(entry, { width: 301, height: 400 }, window),

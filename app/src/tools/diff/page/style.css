@@ -11,6 +11,14 @@
   pointer-events: none;
 }
 
+.compare-versions:not(.side-by-side) {
+  position: static;
+  order: 1;
+  flex: none;
+  gap: var(--bar-space);
+  justify-content: flex-start;
+}
+
 .compare-versions > * {
   pointer-events: auto;
 }
@@ -42,4 +50,13 @@
   left: 50%;
   right: auto;
   translate: -50%;
+}
+
+.compared-path {
+  gap: var(--text-advance);
+}
+
+.compared-note {
+  flex: none;
+  color: var(--muted-foreground);
 }

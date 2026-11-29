@@ -239,4 +239,26 @@ suite('Unification', () => {
     );
     assert.ok(keepingHover.length >= 2, JSON.stringify(keepingHover));
   });
+
+  test('tells the size of the two files of a diff in its status in every tool that shows one, the diff tool and the diff of git alike, by the sizes each hands the one diff, so the status of one never says less than the other', () => {
+    const diffing = doing(/<SlicedDiff\b/);
+    assert.deepStrictEqual(diffing, [
+      'tools/diff/page/compareView.tsx',
+      'tools/git/page/repositoryColumns.tsx',
+    ]);
+    assert.deepStrictEqual(
+      diffing.filter(
+        (file) =>
+          !/<SlicedDiff\b(?:(?!\n\s*\/>)[\s\S])*\bsizes=\{/.test(read(file)),
+      ),
+      [],
+    );
+  });
+
+  test('draws every part of a status as a Chip by one component, a Chip looking like a disabled button after the buttons of its bar, in the font of the status, rather than a status drawing its parts as text of its own, which drifted in font, color and spacing from one tool to another', () => {
+    assert.deepStrictEqual(doing(/\bnav-button chip\b/), [
+      'lib/page/chips.tsx',
+    ]);
+    assert.deepStrictEqual(styling(/\.chip\b/), ['shell/page/buttons.css']);
+  });
 });

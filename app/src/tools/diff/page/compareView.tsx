@@ -1,3 +1,4 @@
+import { ComparedPath } from './comparedPath';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBinding } from '../../../lib/page/shortcuts';
 import type { FileChange } from '../../../lib/shared/changes';
@@ -119,7 +120,7 @@ export function CompareView({ tab }: { tab: string }) {
   );
   return (
     <div className="repository compare-view" ref={view}>
-      <div className="columns bars-outside compare-columns">
+      <div className="columns bars-below compare-columns">
         <SlicedDiff
           store={store}
           textView={textView}
@@ -145,6 +146,18 @@ export function CompareView({ tab }: { tab: string }) {
           fileContent={undefined}
           error={compare?.error}
           entire={compare?.entire ?? false}
+          sizes={compare?.sizes}
+          pathRow={
+            compare && (
+              <ComparedPath
+                old={compare.old}
+                changed={compare.new}
+                notes={[noteOf(compare), readAsOf(compare)].filter(
+                  (note) => note !== undefined,
+                )}
+              />
+            )
+          }
           origin={origin}
           findAsked={findAsked}
           filter={undefined}

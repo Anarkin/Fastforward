@@ -4,10 +4,12 @@ import { act } from 'react';
 import { afterEach, suite, test, vi } from 'vitest';
 import { ColumnStatus } from '../../../../lib/page/columnStatusLine';
 import { strings } from '../../../../lib/shared/strings';
+import { named } from '../../../../lib/shared/sentences';
+import { bullet, type ChipTexts } from '../../../../lib/page/chipTexts';
 
 interface Shown {
   readonly loading: boolean;
-  readonly text: string | undefined;
+  readonly text: string | ChipTexts | undefined;
   readonly font: 'monospace' | 'proportional';
 }
 
@@ -33,7 +35,7 @@ async function rendering(
       await act(async () => {
         root.render(
           <ColumnStatus loading={loading} font={font}>
-            {text}
+            {typeof text === 'string' ? [text] : text}
           </ColumnStatus>,
         );
       });
@@ -43,7 +45,13 @@ async function rendering(
         : {
             text: line.textContent,
             className: line.className,
-            role: line.querySelector('[role]')?.getAttribute('role'),
+            role: line.getAttribute('role') ?? undefined,
+            ...(line.querySelector('.name') !== null && {
+              names: Array.from(
+                line.querySelectorAll('.name'),
+                (name) => name.textContent,
+              ),
+            }),
           };
     });
     await act(async () => {
@@ -64,7 +72,7 @@ suite('Git column status', () => {
     vi.useRealTimers();
   });
 
-  test('says what it is given in the font of its column, quietly, and nothing when given nothing', async () => {
+  test('says what it is given in the font of its column, quietly, and keeps an empty line as tall when given nothing, so the bar of buttons above it never moves as it loads', async () => {
     await rendering(async (show) => {
       assert.deepStrictEqual(
         await show({
@@ -86,14 +94,18 @@ suite('Git column status', () => {
           role: undefined,
         },
       );
-      assert.strictEqual(
+      assert.deepStrictEqual(
         await show({ loading: false, text: undefined, font: 'monospace' }),
-        undefined,
+        {
+          text: '',
+          className: 'column-status monospace empty',
+          role: undefined,
+        },
       );
     });
   });
 
-  test('says nothing the first half second its column loads when it said nothing before, then that it reads, in the font of its column, until it is loaded', async () => {
+  test('keeps an empty line the first half second its column loads when it said nothing before, then says that it reads, in the font of its column, until it is loaded', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await rendering(async (show) => {
       const loading = {
@@ -101,9 +113,17 @@ suite('Git column status', () => {
         text: undefined,
         font: 'monospace',
       } as const;
-      assert.strictEqual(await show(loading), undefined);
+      assert.deepStrictEqual(await show(loading), {
+        text: '',
+        className: 'column-status monospace empty',
+        role: undefined,
+      });
       await waited(499);
-      assert.strictEqual(await show(loading), undefined);
+      assert.deepStrictEqual(await show(loading), {
+        text: '',
+        className: 'column-status monospace empty',
+        role: undefined,
+      });
       await waited(1);
       assert.deepStrictEqual(await show(loading), {
         text: strings.common.reading,
@@ -118,6 +138,27 @@ suite('Git column status', () => {
           role: undefined,
         },
       );
+    });
+  });
+
+  test('draws the names a status names as names, as the hash of a commit in monospace beside what it changed, and keeps saying it while its column reloads the same', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await rendering(async (show) => {
+      const said = {
+        text: '0123456·1',
+        className: 'column-status',
+        role: undefined,
+        names: ['0123456'],
+      };
+      const shown = (loading: boolean) =>
+        show({
+          loading,
+          text: [[named('0123456')], bullet, '1'],
+          font: 'proportional',
+        });
+      assert.deepStrictEqual(await shown(false), said);
+      assert.deepStrictEqual(await shown(true), said);
+      assert.deepStrictEqual(await shown(false), said);
     });
   });
 

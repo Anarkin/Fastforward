@@ -24,6 +24,7 @@ export interface TabInfo {
   readonly tool: ToolId;
   readonly name: string;
   readonly folder?: string;
+  readonly folderNamed?: true;
   readonly root?: string;
   readonly compared?: { readonly old: string; readonly new: string };
   readonly sides?: { readonly left: string; readonly right: string };

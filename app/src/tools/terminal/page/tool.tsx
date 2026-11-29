@@ -149,12 +149,13 @@ export function TerminalTool({
 
   return active ? (
     <div className="repository">
-      <div className="columns terminal-columns">
+      <div className="columns bars-below terminal-columns">
         <section className="column terminal search-scope">
           <ShellFolder tab={shown} />
           <div className="column-body terminal-panel search-area">
             <div className="terminal-screen" ref={screen} />
           </div>
+          <header className="column-title" />
           {find !== undefined && shown !== undefined && (
             <FloatingSearch>
               <SearchBar

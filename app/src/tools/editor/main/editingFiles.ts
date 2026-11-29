@@ -3,7 +3,7 @@ import { codeOf } from '../../../lib/shared/errors';
 import { randomUUID } from 'node:crypto';
 import { fs } from '../../../lib/main/files';
 import { firstBytes } from '../../../components/encodings/main/encodingDetection';
-import type { EditingAccess } from './editing';
+import type { EditingAccess } from './editingAccess';
 import { maxEditedBytes } from './editing';
 import { NotPutBack, saveFile } from '../../../lib/main/fileSaving';
 import { bytesVersion } from '../../../lib/main/fileVersions';

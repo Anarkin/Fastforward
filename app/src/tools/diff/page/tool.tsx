@@ -64,7 +64,7 @@ export function DiffTool({
     <DiffStore value={store}>
       {tab === undefined ? (
         <div className="repository compare-view">
-          <div className="columns bars-outside compare-columns">
+          <div className="columns bars-below compare-columns">
             <section className="column" />
           </div>
         </div>

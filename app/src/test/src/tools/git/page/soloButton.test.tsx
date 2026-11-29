@@ -19,13 +19,13 @@ function soloButton(applying: boolean): string {
 }
 
 suite('Solo button', () => {
-  test('spins its icon and takes no clicks while the history reloads', () => {
+  test('reads Solo and takes no clicks while the history reloads, marked running', () => {
     const idle = soloButton(false);
-    assert.match(idle, /class="nav-button toggle active\s*"/);
+    assert.match(idle, /class="nav-button toggle worded active\s*"/);
     assert.doesNotMatch(idle, /disabled/);
     const applying = soloButton(true);
-    assert.match(applying, /class="nav-button toggle active running"/);
+    assert.match(applying, /class="nav-button toggle worded active running"/);
     assert.match(applying, /disabled=""/);
-    assert.match(applying, /<span class="spin-icon"><svg/);
+    assert.match(applying, />Solo<\/button>$/);
   });
 });

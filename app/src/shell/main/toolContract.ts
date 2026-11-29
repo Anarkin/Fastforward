@@ -17,6 +17,7 @@ interface TabSides {
 export interface TabName {
   readonly name: string;
   readonly folder?: string;
+  readonly folderNamed?: true;
   readonly sides?: TabSides;
   readonly unsaved?: true;
 }

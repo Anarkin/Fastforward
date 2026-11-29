@@ -227,7 +227,7 @@ suite('App', () => {
     }
   });
 
-  test('opens the version of a file viewed against the one before it in a diff tab on Shift+F3, under the whole path of the file, the version of each side on a button in its header, side by side the old ending and the new starting as far from the line between the sides, which is where the sides meet rather than the middle of the diff with its scrollbar, inline both in the middle with an arrow between them', async () => {
+  test('opens the version of a file viewed against the one before it in a diff tab on Shift+F3, under the whole path of the file, the version of each side on a button in its header, side by side the old ending and the new starting as far from the line between the sides, which is where the sides meet rather than the middle of the diff with its scrollbar, inline both after what its bar says with an arrow between them', async () => {
     const [first, second] = await repository.resolve('HEAD~1', 'HEAD');
     await commitRow(page, 'second').click();
     await fileRow(page, 'changed.txt', { kind: 'file' }).clickPart(-1, {
@@ -254,7 +254,9 @@ suite('App', () => {
         'the buttons to name the commit before and the one viewed',
       );
       assert.strictEqual(
-        await page.locator('.compare-view .file-header .path').textContent(),
+        await page
+          .locator('.compare-view .compared-path .path-title')
+          .textContent(),
         path.join(repository.root, 'changed.txt'),
       );
       wasInline =
@@ -282,9 +284,10 @@ suite('App', () => {
       const [oldStart = 0, oldRight = 0] = inline.old;
       const [newLeft = 0, newEnd = 0] = inline.new;
       assert.ok(
-        Math.abs((oldStart + newEnd) / 2 - inline.middle) < 2 &&
+        oldStart < oldRight &&
           oldRight <= inline.arrow + layoutUnit &&
-          inline.arrow < newLeft,
+          inline.arrow < newLeft &&
+          newLeft < newEnd,
         JSON.stringify(inline),
       );
     } finally {

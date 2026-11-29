@@ -25,6 +25,29 @@ const countingFolder = (name: string) =>
   entry(name, { folder: true, size: 1, counting: true });
 
 suite('Commander view', () => {
+  test('keeps the free space of the drive of each side of the tab shown, through every listing of the side, till the next free space told, so the Chip holding it never blinks as the side lists again', () => {
+    const space = { free: 130, total: 900 };
+    let view = run({ type: 'show', tab: '1' }, listing('/c', []));
+    view = reduceView(view, {
+      type: 'freeSpace',
+      tab: '1',
+      side: 'left',
+      folder: '/c',
+      space,
+    });
+    assert.deepStrictEqual(view.spaces, { left: space, right: undefined });
+    view = reduceView(view, listing('/c/code', []));
+    assert.deepStrictEqual(view.spaces.left, space);
+    view = reduceView(view, {
+      type: 'freeSpace',
+      tab: '2',
+      side: 'left',
+      folder: '/d',
+      space: { free: 1, total: 2 },
+    });
+    assert.deepStrictEqual(view.spaces.left, space);
+  });
+
   test('shows the sides of each tab as details until that tab shows one as thumbnails, keeping the layouts of a tab while another is shown', () => {
     let view = run(
       { type: 'show', tab: '1' },

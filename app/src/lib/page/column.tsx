@@ -12,6 +12,7 @@ export function Column({
   searchOverTitle = false,
   overlay,
   status,
+  path,
   focusName,
   children,
 }: {
@@ -25,6 +26,7 @@ export function Column({
   searchOverTitle?: boolean;
   overlay?: React.ReactNode;
   status?: React.ReactNode;
+  path?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -39,6 +41,7 @@ export function Column({
         ) : (
           title
         )}
+        {status}
         {(actions || search) && (
           <Toolbar className="column-actions">
             {actions}
@@ -46,11 +49,11 @@ export function Column({
           </Toolbar>
         )}
       </header>
+      {path}
       <div className="column-body search-area">{children}</div>
       {searching && (
         <FloatingSearch over={searchOverTitle}>{searching}</FloatingSearch>
       )}
-      {status}
       {overlay}
       {resizer}
     </section>

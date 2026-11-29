@@ -1,3 +1,5 @@
+import { Chips } from '../../../lib/page/chips';
+import { sizedStatus } from './status';
 import { tip } from '../../../lib/page/tips';
 import { useEffect, useRef } from 'react';
 import { useFocusKeeper } from '../../../lib/page/viewFocus';
@@ -67,6 +69,7 @@ export function Editor() {
   });
 
   const said = edited?.error;
+  const sized = sizedStatus(edited?.size, status);
 
   const mark = edited?.readOnly
     ? strings.editor.readOnlyMark
@@ -92,6 +95,15 @@ export function Editor() {
             scrolling={scrolling}
           />
         }
+        status={
+          sized === undefined || said !== undefined ? (
+            <StatusLine font="monospace" empty />
+          ) : (
+            <StatusLine font="monospace">
+              <Chips chips={sized} />
+            </StatusLine>
+          )
+        }
       />
       <div className="path-row editor-path search-area">
         <PathTitle path={file} file />
@@ -108,16 +120,15 @@ export function Editor() {
       {said === undefined ? (
         <>
           <div className="column-body editor-body" ref={host} />
-          {status !== undefined && (
-            <StatusLine font="monospace">{status}</StatusLine>
-          )}
         </>
       ) : (
-        <div className="column-body editor-body">
-          <div className="viewer-error">
-            <Words>{said}</Words>
+        <>
+          <div className="column-body editor-body">
+            <div className="viewer-error">
+              <Words>{said}</Words>
+            </div>
           </div>
-        </div>
+        </>
       )}
       <EditorAsks
         view={view}

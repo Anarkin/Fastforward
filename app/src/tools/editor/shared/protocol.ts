@@ -120,6 +120,7 @@ export type EditorToWebview =
       readonly changed?: true;
       readonly readOnly?: true;
       readonly made?: true;
+      readonly size?: number;
       readonly error?: Sentence;
       readonly endingSources?: readonly EndingSource[];
       readonly encodingSources?: readonly EncodingSource[];

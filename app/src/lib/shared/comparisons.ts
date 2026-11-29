@@ -1,6 +1,7 @@
 import { shortHash } from './hashes';
 import { workingTreeHash } from './changes';
 import { strings } from './strings';
+import { named, type Sentence } from './sentences';
 
 export interface Comparison {
   readonly from: string;
@@ -78,4 +79,14 @@ function sideLabel(side: string): string {
 
 export function comparisonLabel({ from, to }: Comparison): string {
   return strings.common.fromTo(sideLabel(from), sideLabel(to));
+}
+
+function sideHeading(side: string): Sentence {
+  return side === workingTreeHash
+    ? strings.commits.uncommittedSide
+    : [named(shortHash(side))];
+}
+
+export function comparisonHeading({ from, to }: Comparison): Sentence {
+  return strings.common.fromToSaid(sideHeading(from), sideHeading(to));
 }

@@ -211,8 +211,14 @@ export class Comparisons {
     let encodings: DecodedSides['encodings'] = {};
     let withBom: DecodedSides['withBom'];
     let error: Sentence | undefined;
+    let sizes: { old: number; new: number } | undefined;
     try {
       const readable = await this.readable(compared);
+      const [oldStat, newStat] = await Promise.all([
+        fs.promises.stat(readable.old),
+        fs.promises.stat(readable.new),
+      ]);
+      sizes = { old: oldStat.size, new: newStat.size };
       const decoded = await this.decoded(readable);
       const { read } = decoded;
       encodings = decoded.encodings;
@@ -272,6 +278,7 @@ export class Comparisons {
         ...(Object.keys(encodings).length > 0 && { encodings }),
         ...(withBom !== undefined && { withBom }),
         ...(tabSize !== undefined && { tabSize }),
+        ...(sizes !== undefined && { sizes }),
         ...(error !== undefined && { error }),
       },
     });

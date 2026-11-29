@@ -294,8 +294,13 @@ suite('App editor', () => {
     await waitFor(
       async () =>
         (await cursorLine()) === `line ${top[1]}` &&
-        (await page.locator('.editor .column-status-text').textContent()) ===
-          'Col 1',
+        (
+          await page
+            .locator(
+              '.editor .column-status .chip:not(.bullet):not([data-tip])',
+            )
+            .allTextContents()
+        ).join(' ') === 'Col 1',
       'the cursor at the start of the line the viewer showed',
     );
     assert.strictEqual(

@@ -37,6 +37,7 @@ import {
   isCode,
   waitingRows,
   diffRows,
+  withoutHeaders,
   fileNotes,
   lineKeys,
   wholeNotes,
@@ -195,8 +196,11 @@ export function DiffView({
     () =>
       table === undefined
         ? waitingRows
-        : diffRows(files, toggled, whole, skeleton, sideBySide, noted),
-    [files, toggled, whole, skeleton, sideBySide, table, noted],
+        : withoutHeaders(
+            diffRows(files, toggled, whole, skeleton, sideBySide, noted),
+            wholePaths !== undefined,
+          ),
+    [files, toggled, whole, skeleton, sideBySide, table, noted, wholePaths],
   );
 
   useCodeSnap(list, measuring.snapCode, [

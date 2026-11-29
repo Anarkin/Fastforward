@@ -1,4 +1,3 @@
-import { submenuLift } from '../../../../lib/page/menuControls';
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { SearchBar } from '../../../../lib/page/searchBar';
@@ -78,7 +77,7 @@ suite('Style', () => {
     assert.ok(parseFloat(cascaded(arrow, 'padding-left') ?? '') > 0);
   });
 
-  test('draws the line between groups of a menu as a border, which Chromium keeps a whole number of screen pixels thick wherever it falls, as a box a pixel tall came out one or two thick at 125%', () => {
+  test('draws the line between groups of a menu as a border, which Chromium keeps a whole number of screen pixels thick wherever it falls, as a box a pixel tall came out one or two thick at 125%, in a gap one item tall, so the items of a menu stay on whole rows level with those of its submenus', () => {
     const menu = rendered(
       <ContextMenu
         menu={{
@@ -93,11 +92,16 @@ suite('Style', () => {
         onClose={noop}
       />,
     );
-    looks(withClass(menu, 'menu-separator'), {
-      height: '0',
-      'border-top': '1px solid var(--color-border)',
+    const separator = withClass(menu, 'menu-separator');
+    looks(separator, {
+      height: 'var(--menu-item-height)',
       background: undefined,
     });
+    looks(
+      separator,
+      { 'border-top': '1px solid var(--color-border)' },
+      { pseudoElement: '::before' },
+    );
   });
 
   test("puts a removable item's X at the right end of its entry, a square as tall as the line of the menu, rounded like a tab's X and shown only on hovering or reaching the entry, keeping the label clear of it", () => {
@@ -147,13 +151,15 @@ suite('Style', () => {
     for (const menu of [rendered(<ContextMenuShown />)]) {
       looks(menu, {
         background: 'var(--color-panel-background)',
-        'box-shadow': 'var(--popup-shadow)',
-        border: undefined,
+        'box-shadow': 'var(--popup-drop)',
+        border: 'var(--popup-line) solid var(--popup-edge-color)',
       });
     }
-    looks(withClass(rendered(<ContextMenuShown />), 'menu-separator'), {
-      'border-top': '1px solid var(--color-border)',
-    });
+    looks(
+      withClass(rendered(<ContextMenuShown />), 'menu-separator'),
+      { 'border-top': '1px solid var(--color-border)' },
+      { pseudoElement: '::before' },
+    );
     looks(
       withClass(rendered(<ContextMenuShown />), 'menu-item'),
       { background: 'var(--selection-background)' },
@@ -167,7 +173,7 @@ suite('Style', () => {
     });
   });
 
-  test("draws the line of a filtered menu's edge along the top of its filter, which stays atop the menu as it scrolls and would cover that line, inside the menu's padding so the edge the menu draws inside itself shows beside it, its box 8 px in from that edge, clear of the rounded corners", () => {
+  test("stands the filter of a filtered menu atop it as it scrolls, two items tall with the room of the menu's padding above and below its box, the edge of the menu a border outside it that it cannot cover", () => {
     looks(
       withClass(
         rendered(
@@ -189,9 +195,8 @@ suite('Style', () => {
         position: 'sticky',
         top: '0',
         height: 'var(--menu-search-height)',
-        margin: '0 0 4px',
-        padding: '0 4px',
-        'box-shadow': 'inset 0 var(--hairline) 0 var(--color-border)',
+        padding: '4px 0',
+        background: 'var(--color-panel-background)',
       },
     );
   });
@@ -204,10 +209,19 @@ suite('Style', () => {
     });
   });
 
-  test('lines the first item of a submenu up with the item that opens it, the page lifting the submenu by its padding', () => {
+  test('snaps a menu scrolled to whole rows below its padding rather than at its edge, so its rows stay level with those of the menu that opened it however far it scrolls', () => {
+    looks(rendered(<div className="menu submenu" />), {
+      'scroll-padding-top': 'var(--menu-padding)',
+    });
+  });
+
+  test('lines the first item of a submenu up with the item that opens it, the page lifting the submenu by its padding and its edge, which it reads from the menu as drawn', () => {
     const submenu = rendered(<div className="menu submenu" />);
-    assert.strictEqual(cascaded(submenu, 'border'), undefined);
-    assert.strictEqual(cascaded(submenu, 'padding'), `${submenuLift}px`);
+    looks(submenu, {
+      padding: 'var(--menu-padding)',
+      border: 'var(--popup-line) solid var(--popup-edge-color)',
+    });
+    assert.strictEqual(cascaded(submenu, '--menu-padding'), '4px');
   });
 
   test('highlights no disabled menu item on hover, whose text would vanish in the selection color', () => {
@@ -234,33 +248,29 @@ suite('Style', () => {
     }
   });
 
-  test("edges a popup with an inset shadow rather than a border, which Chromium rounds to whole device pixels, shifting the popup's contents at scales like 125%, the shadow a hairline rounded down to whole device pixels as a border is, so it shows no faint pixel inside it, a dialog drawing it over its contents as the line of its frame, so the thumb of a list in it rounds its end inside the corner of the dialog", () => {
+  test('edges every popup alike, a menu, a notice, a tooltip and a dialog, 2 pixels rounded down to whole device pixels in the muted color of the text mixed onto the panel, opaque so it looks alike over any ground, a menu by a border so its scrollbar stands inside it, the others by an inset shadow, as Chromium rounds a border and shifts their words by it', () => {
     assert.strictEqual(
-      bodyVariable('hairline'),
-      'round(down, 1px, var(--device-pixel, 1px))',
-    );
-    assert.match(
-      bodyVariable('popup-shadow') ?? '',
-      /^inset 0 0 0 var\(--hairline\) var\(--color-border\),/,
+      bodyVariable('popup-edge'),
+      'round(down, 2px, var(--device-pixel, 1px))',
     );
     assert.strictEqual(
       bodyVariable('popup-shadow'),
-      'inset 0 0 0 var(--hairline) var(--color-border), var(--popup-drop)',
+      'inset 0 0 0 var(--popup-edge) var(--popup-edge-color), var(--popup-drop)',
     );
     looks(rendered(<ContextMenuShown />), {
-      'box-shadow': 'var(--popup-shadow)',
-      border: undefined,
+      '--popup-line': 'var(--popup-edge)',
+      border: 'var(--popup-line) solid var(--popup-edge-color)',
+      'box-shadow': 'var(--popup-drop)',
     });
     looks(withClass(rendered(<NoticesShown />), 'notice'), {
-      'box-shadow':
-        'inset 0 0 0 var(--card-edge) var(--muted-foreground), var(--popup-drop)',
+      'box-shadow': 'var(--popup-shadow)',
       border: undefined,
     });
     const dialog = popupOf(<ShortcutsPopupShown />);
     looks(dialog, {
       'box-shadow': 'var(--popup-drop)',
       border: undefined,
-      '--popup-line': 'var(--hairline)',
+      '--popup-line': 'var(--popup-edge)',
     });
     looks(
       dialog,
@@ -269,7 +279,7 @@ suite('Style', () => {
         inset: '0',
         'border-radius': 'inherit',
         '--frame-line': 'var(--popup-line)',
-        'box-shadow': 'inset 0 0 0 var(--frame-line) var(--color-border)',
+        'box-shadow': 'inset 0 0 0 var(--frame-line) var(--popup-edge-color)',
         'pointer-events': 'none',
       },
       { pseudoElement: '::after' },

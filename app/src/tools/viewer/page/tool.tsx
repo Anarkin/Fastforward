@@ -59,7 +59,7 @@ export function ViewerTool({
   return (
     <ViewerStore value={store}>
       <div className="repository">
-        <div className="columns bars-outside viewer-columns">
+        <div className="columns bars-below viewer-columns">
           {tab === undefined ? (
             <section className="column viewer" />
           ) : (

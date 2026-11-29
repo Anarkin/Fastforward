@@ -1,3 +1,15 @@
+@property --menu-padding {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --menu-margin {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 .menu-button {
   position: relative;
   flex: none;
@@ -43,36 +55,43 @@
   z-index: 21;
   min-width: 160px;
   width: max-content;
-  padding: 4px;
+  --menu-padding: 4px;
+  --menu-margin: var(--bar-space);
+  padding: var(--menu-padding);
+  scroll-padding-top: var(--menu-padding);
   color: var(--color-foreground);
   background: var(--color-panel-background);
   border-radius: var(--radius);
-  box-shadow: var(--popup-shadow);
-  --scrollbar-round-start: var(--radius);
-  --scrollbar-round-end: var(--radius);
+  --popup-line: var(--popup-edge);
+  border: var(--popup-line) solid var(--popup-edge-color);
+  box-shadow: var(--popup-drop);
+  --scrollbar-round-start: max(0px, var(--radius) - var(--popup-line, 0px));
+  --scrollbar-round-end: max(0px, var(--radius) - var(--popup-line, 0px));
 }
 
 .menu.filtered-menu {
-  --menu-search-height: 38px;
+  --menu-search-height: calc(2 * var(--menu-item-height));
   box-sizing: border-box;
   min-width: 260px;
   max-height: min(480px, 70vh);
   padding-top: 0;
   overflow-y: auto;
-  scroll-padding-top: calc(var(--menu-search-height) + 4px);
+  scroll-padding-top: var(--menu-search-height);
 }
 
 .filtered-menu > .search-bar {
   position: sticky;
   top: 0;
   z-index: 1;
+  display: flex;
   box-sizing: border-box;
   height: var(--menu-search-height);
-  margin: 0 0 4px;
-  padding: 0 4px;
+  padding: 4px 0;
   background: var(--color-panel-background);
-  border-bottom: 1px solid var(--color-border);
-  box-shadow: inset 0 var(--hairline) 0 var(--color-border);
+}
+
+.menu.filtered-menu > .search-bar .search-box {
+  --search-height: 100%;
 }
 
 .menu {
@@ -212,7 +231,14 @@
 }
 
 .menu-separator {
-  height: 0;
-  margin: 4px 6px;
+  display: flex;
+  align-items: center;
+  height: var(--menu-item-height);
+  margin: 0 6px;
+}
+
+.menu-separator::before {
+  flex: 1;
+  content: '';
   border-top: 1px solid var(--color-border);
 }

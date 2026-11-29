@@ -28,6 +28,7 @@ export interface CompareView {
   };
   readonly withBom?: readonly ComparedSide[];
   readonly tabSize?: number;
+  readonly sizes?: { readonly old: number; readonly new: number };
   readonly error?: Sentence;
 }
 

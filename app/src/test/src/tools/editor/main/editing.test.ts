@@ -13,7 +13,7 @@ import {
 } from './editingFixtures';
 
 suite('Editing a file', () => {
-  test('reads the file of a tab once shown, tells the page its version and gives it the text once asked', async () => {
+  test('reads the file of a tab once shown, tells the page its version and its size in bytes and gives it the text once asked', async () => {
     const { edits } = editing({ 'a.txt': 'caf\xc3\xa9\r\n' });
     const page = new EditorPage();
     await edits.show(page, '1', 'a.txt');
@@ -22,6 +22,7 @@ suite('Editing a file', () => {
       tab: '1',
       file: 'a.txt',
       version: 0,
+      size: 7,
       encoding: 'utf-8',
       encodingSources: [
         { kind: 'chosen' },

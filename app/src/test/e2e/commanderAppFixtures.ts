@@ -148,7 +148,7 @@ const namesWith = async (className: string) =>
 
 export const groupStartsShown = () => namesWith('group-start');
 export const statusShown = () =>
-  right().locator('.column-status').textContent();
+  right().locator('.column-status .path-chip').textContent();
 export const sortedRows = async () => (await rowNames()).toSorted().join();
 
 export const markedSorted = async () => (await markedNames()).toSorted().join();

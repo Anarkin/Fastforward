@@ -404,6 +404,7 @@ export type GitToWebview =
       readonly patch: string;
       readonly leftOut?: readonly LeftOut[];
       readonly whitespaceOnly?: readonly string[];
+      readonly sizes?: { readonly old: number; readonly new: number };
     }
   | {
       readonly type: 'tabSizes';
