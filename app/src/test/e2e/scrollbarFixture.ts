@@ -20,6 +20,7 @@ export const settingsWith = (smooth: boolean, wordWrap = false) => ({
     scrollbarSizeWithMarkers: `${barSize}px`,
   },
   text: { wordWrap },
+  tools: { git: { columnWidths: [300, 300] } },
 });
 
 export async function scrollbarProfile(): Promise<string> {
