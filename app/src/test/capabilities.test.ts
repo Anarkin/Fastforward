@@ -174,6 +174,11 @@ suite('Capabilities', () => {
     heldBy(/unsafe-webgpu|ignore-gpu-blocklist|use-webgpu-adapter/, []);
   });
 
+  test('keeps of CodeMirror its state and none of its view, which is no dependency of the app, as the view kept the text around the screen in elements nothing saw, which the browser styled and laid out again as it scrolled, guessed the height of every line it had not drawn, which the editor patched in its inner state to keep the scrollbar still, and wrapped and placed that hidden text its own way, which every line had to be held to the grid of the cells against', () => {
+    assert.doesNotMatch(read('../package.json'), /"@codemirror\/view"/);
+    heldBy(/['"]@codemirror\/view['"]/, []);
+  });
+
   test('makes no font of its own, the sign of a character that shows nothing and the signs of whitespace drawn in the monospace font of the settings, rather than by pictures or a font of the app, as two letters of a name drawn in a cell told no one what the character was and a font of the app needed making on every page', () => {
     assert.deepStrictEqual(
       sourceFiles.filter(

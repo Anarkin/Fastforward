@@ -52,7 +52,7 @@ suite('The rows of the text edited', () => {
     assert.strictEqual(rowsOfLine('short', measure), 1);
   });
 
-  test('knows how many rows stand above a line, how many rows the line is and how many the whole text has, as many as counting line by line gives', () => {
+  test('knows how many rows stand above a line, how many rows the line is and how many the whole text has, as many as counting line by line gives, so the height the browser scrolls through is that of the whole text before a line of it is drawn', () => {
     const index = new RowIndex(measure);
     const above = tops(doc);
 
@@ -134,7 +134,7 @@ suite('The rows of the text edited', () => {
     );
   });
 
-  test('knows the widest line of a text in columns, a tab counted to its stop, and of a text changed since', () => {
+  test('knows the widest line of a text in columns, a tab counted to its stop, and of a text changed since, so the width the browser scrolls through is that of the whole text before a line of it is drawn', () => {
     const widest = new WidestLine(undefined);
 
     assert.strictEqual(widest.columns(doc), widestOf(doc));
