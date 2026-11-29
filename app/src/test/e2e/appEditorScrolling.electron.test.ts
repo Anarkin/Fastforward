@@ -116,6 +116,7 @@ function undrawnIn(scroller: Element): number[] {
 function recordTopRows(frameCount: number): void {
   const frames: string[] = [];
   Reflect.set(window, 'topRowsRecorded', frames);
+  Reflect.set(window, 'topRowsDone', false);
   const record = (scroller: Element | null) => {
     if (
       scroller === null ||
@@ -145,6 +146,8 @@ function recordTopRows(frameCount: number): void {
     left--;
     if (left > 0) {
       requestAnimationFrame(() => channel.port2.postMessage(0));
+    } else {
+      Reflect.set(window, 'topRowsDone', true);
     }
   });
   channel.port1.start();
@@ -227,7 +230,10 @@ suite('App editor, long lines and places shown again', () => {
     await page.evaluate(recordTopRows, 120);
     await tabs().nth(editorTab).click();
     await content().waitFor();
-    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await waitFor(
+      () => page.evaluate(() => Reflect.get(window, 'topRowsDone') === true),
+      'every frame recorded',
+    );
     return { left, frames: await recordedRows() };
   };
 
