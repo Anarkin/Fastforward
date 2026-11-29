@@ -198,9 +198,14 @@ suite('App scrolling alike', () => {
     fs.writeFileSync(one, lines(false));
     fs.writeFileSync(two, lines(true));
     const repository = await tempRepository(path.join(folder, 'repo'));
-    for (let index = 0; index < 150; index++) {
-      await repository.git('commit', '--allow-empty', '-m', `step ${index}`);
-    }
+    await repository.git('commit', '--allow-empty', '-m', 'step 0');
+    await repository.importCommits(
+      'refs/heads/main',
+      'refs/heads/main',
+      Array.from({ length: 149 }, (_, index) => ({
+        message: `step ${index + 1}`,
+      })),
+    );
     const filed = await tempRepository(path.join(folder, 'filed'));
     for (let file = 0; file < 300; file++) {
       fs.writeFileSync(
