@@ -1,6 +1,8 @@
 # WORKFLOW
 
-- How to test, commit and push a change quickly and safely; keep it up to date with what you learn doing it
+- How to test, commit and push a change quickly and safely
+- These are recommendations, not rules: use your judgement, and say so when you do otherwise
+- Keep this file up to date with what you learn along the way
 
 ## Fixing
 
