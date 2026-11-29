@@ -494,14 +494,14 @@ suite('Architecture', () => {
     );
   });
 
-  test('gives each suffix of the tests a project of its own in vitest.config.mts, and names each in AGENTS.md', () => {
+  test('gives each suffix of the tests a project of its own in vitest.config.mts, and names each in docs/OPERATIONS-TESTS.md', () => {
     const suffixes = Object.keys(programsOfSuffixes).toSorted();
     const config = fs.readFileSync(
       path.join(appFolder, 'vitest.config.mts'),
       'utf8',
     );
-    const agents = fs.readFileSync(
-      path.join(appFolder, '..', 'AGENTS.md'),
+    const operations = fs.readFileSync(
+      path.join(appFolder, '..', 'docs', 'OPERATIONS-TESTS.md'),
       'utf8',
     );
     assert.deepStrictEqual(
@@ -515,7 +515,7 @@ suite('Architecture', () => {
       suffixes,
     );
     assert.deepStrictEqual(
-      suffixes.filter((suffix) => !agents.includes(`\`.${suffix}\``)),
+      suffixes.filter((suffix) => !operations.includes(`\`.${suffix}\``)),
       [],
     );
   });

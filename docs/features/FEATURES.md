@@ -1,5 +1,7 @@
 # FEATURES
 
+- Keep the tables of `FEATURES.md` and `FEATURES-*.md` compact, one space either side of each cell and `---` under each heading, between the `prettier-ignore-start` and `prettier-ignore-end` comments; never run prettier on them, as it pads every cell to the widest of its column and more than doubles their size, which every session loads
+
 <!-- prettier-ignore-start -->
 
 - What the tools of Fastforward can do, and how much of it they do: what every tool shares and what the views of text share here, and each tool in a file of its own
