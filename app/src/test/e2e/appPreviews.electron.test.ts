@@ -266,6 +266,12 @@ suite('App', () => {
       await page.mouse.click(elsewhere.x, elsewhere.y);
       await shows(none, 'the selection dropped by a click elsewhere');
 
+      await page.mouse.dblclick(inProse.x, inProse.y);
+      await shows(every, 'a word selected again in the prose');
+      const onSelection = await wordIn('.viewer .markdown p', 'Real ', 'sh');
+      await page.mouse.click(onSelection.x, onSelection.y);
+      await shows(none, 'the selection dropped by a click on it');
+
       const inline = await wordIn('.viewer .markdown p code', '.', 'shells');
       await page.mouse.dblclick(inline.x, inline.y);
       await shows(every, 'a word selected in inline code');
@@ -279,6 +285,13 @@ suite('App', () => {
       await shows(
         { prose: [], code: ['const'] },
         'a word found only in a block of code',
+      );
+      await page.mouse.click(elsewhere.x, elsewhere.y);
+      await shows(none, 'the selection in the code dropped by a click');
+      assert.deepStrictEqual(
+        (await code.rows()).filter(({ selected }) => selected !== undefined),
+        [],
+        'the code block still selected',
       );
 
       await page.mouse.dblclick(inProse.x, inProse.y);

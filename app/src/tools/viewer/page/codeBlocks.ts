@@ -50,7 +50,7 @@ export class CodeBlocks {
     const selection = this.pane.ownerDocument.getSelection();
     if (
       selection !== null &&
-      !selection.isCollapsed &&
+      selection.rangeCount > 0 &&
       this.pane.contains(selection.anchorNode)
     ) {
       this.cleared(() => true);

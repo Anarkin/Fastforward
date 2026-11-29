@@ -48,6 +48,7 @@ export interface CopiesShown {
 export class MarkdownOccurrences {
   private copy: string | undefined;
   private marking = false;
+  private inCode = false;
 
   constructor(
     private readonly root: HTMLElement,
@@ -59,18 +60,28 @@ export class MarkdownOccurrences {
 
   private readonly selected = () => {
     const selection = this.root.ownerDocument.getSelection();
-    if (selection === null || !this.root.contains(selection.anchorNode)) {
+    if (selection === null) {
       return;
     }
-    this.chosen(selectedCopy(selection, this.root));
+    if (selection.rangeCount > 0 && this.root.contains(selection.anchorNode)) {
+      this.inCode = false;
+      this.take(selectedCopy(selection, this.root));
+    } else if (!this.inCode) {
+      this.take(undefined);
+    }
   };
 
   readonly chosen = (copy: string | undefined): void => {
+    this.inCode = copy !== undefined;
+    this.take(copy);
+  };
+
+  private take(copy: string | undefined): void {
     if (copy !== this.copy) {
       this.copy = copy;
       this.show();
     }
-  };
+  }
 
   marks(marking: boolean): void {
     this.marking = marking;
