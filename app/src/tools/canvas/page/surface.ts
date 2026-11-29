@@ -622,8 +622,8 @@ function drawLines(
         }
         continue;
       }
-      const thick = screen.heavy[at] === 1 ? heavyStroke * stroke : stroke;
-      for (const arm of lineRects(area, bits, thick)) {
+      const upright = screen.heavy[at] === 1 ? heavyStroke * stroke : stroke;
+      for (const arm of lineRects(area, bits, stroke, upright)) {
         const color = colorOf(armKindOf(screen, at, arm.way));
         cells.frame.rect(arm.x, arm.y, arm.width, arm.height, color);
       }

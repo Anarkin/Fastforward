@@ -33,15 +33,16 @@ export function lineRects(
   { x, y, width, height }: CellArea,
   bits: number,
   stroke: number,
+  upright = stroke,
 ): ArmRect[] {
   const right = x + width;
   const bottom = y + height;
-  const cx = x + Math.floor((width - stroke) / 2);
+  const cx = x + Math.floor((width - upright) / 2);
   const cy = y + Math.floor((height - stroke) / 2);
   const arms: Readonly<Record<Way, Rect>> = {
-    up: rect(cx, y, cx + stroke, cy + stroke),
-    down: rect(cx, cy, cx + stroke, bottom),
-    left: rect(x, cy, cx + stroke, cy + stroke),
+    up: rect(cx, y, cx + upright, cy + stroke),
+    down: rect(cx, cy, cx + upright, bottom),
+    left: rect(x, cy, cx + upright, cy + stroke),
     right: rect(cx, cy, right, cy + stroke),
   };
   return (['up', 'down', 'left', 'right'] as const).flatMap((way) =>

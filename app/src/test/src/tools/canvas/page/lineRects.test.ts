@@ -101,6 +101,20 @@ suite('Canvas lines', () => {
     );
   });
 
+  test('draws the up and down arms of a cell under the thumb of a box heavy, an edge leaving the cell sideways as thin as it is outside it', () => {
+    assert.deepStrictEqual(pixels(lineRects(cell, up | right | down, 1, 3)), [
+      '..###..',
+      '..###..',
+      '..###..',
+      '..###..',
+      '..#####',
+      '..###..',
+      '..###..',
+      '..###..',
+      '..###..',
+    ]);
+  });
+
   test('draws an arrowhead pointing into a node with its tip on the line of the border in the next cell, its stem from the line coming in', () => {
     const border = lineRects({ ...cell, y: 9 }, left | right, 1);
     assert.deepStrictEqual(
