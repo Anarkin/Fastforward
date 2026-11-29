@@ -17,3 +17,5 @@
   - There are no footers or trailers of any kind
 
 - No code comments
+
+- Update the docs in the commit that makes them stale, and keep them consistent with each other and with the code

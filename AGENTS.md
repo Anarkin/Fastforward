@@ -1,11 +1,11 @@
 # AGENTS
 
+## Context
+
 - @CONTRIBUTING.md
 - @README.md
 - @docs/ARCHITECTURE.md
-- @docs/OPERATIONS-LESSONS-LEARNED.md
-- @docs/OPERATIONS-PERFORMANCE.md
-- @docs/OPERATIONS-TESTS.md
+- @docs/WORKFLOW.md
 - @docs/features/FEATURES.md
 
 ## Protected files

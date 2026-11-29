@@ -1,13 +1,16 @@
-# OPERATIONS-TESTS
+# WORKFLOW
+
+- How to test, commit and push a change quickly and safely; keep it up to date with what you learn doing it
 
 ## Running tests
 
+- Run only what a change reaches, while working and before a commit; the whole suite is CI's
 - Run the tests in `app/`; the tests of `src/<path>` are in `src/test/src/<path>`, and those of `scripts/<path>` in `src/test/scripts/<path>`
 - While working, run only the test files of what changed, by path: `npx vitest run <files>`; a test written for a fix runs first, and fails; imports don't pick the tests: `strings.ts` and the shared protocols reach nearly every test file, so `vitest related` and `--changed` select almost all of them
 - Tests check the app's sentences word for word: after rewording one in `strings.ts`, search `src/test` for the old text and run the files that have it
 - Leave the whole suite to CI, which runs it on Windows, macOS and Linux for every push to `main` and every pull request, never locally: after changing the test harness or `vitest.config.mts`, run one file of each project it reaches, and after changing a fixture, the files that use it
 
-## Test files and the programs they start
+### Test files and the programs they start
 
 - A test file is named for the real program it starts, `.git`, `.7zip`, `.shells`, `.system` for any other program of the system, or `.electron` and `.perf` for the built app, which puts it in a project of its own with longer timeouts, left out of `test:unit`; the unit tests fake these programs; a test that starts one its name doesn't claim, or a file that never starts the one it claims, fails, saying so; a module tested both ways has a file of each, as `run.test.ts` and `run.git.test.ts`
 - Run a `.git`, `.shells`, `.system`, `.electron`, `.7zip` or packaging test file only when the change is what it tests, by path, never its whole project; while working on one of its tests, run only that test with `-t '<a distinctive part of its name, without + ? ( ) . *>'`, checking it reports 1 passed rather than all skipped, and the whole file once before committing, as its tests may depend on the ones before them
@@ -37,3 +40,27 @@
 
 - Reproduce a flaky test before fixing it, as a first guess at its cause was wrong twice: with `npx vitest run <file> -t '<name>' --repeats 20`, or an end-to-end one, whose file starts the app once, by running its file again and again, never by rerunning its project or its CI run; one that fails only in CI, or on a system not at hand, with `gh workflow run stress.yml --ref <branch> -f os=<ubuntu-latest, macos-latest or windows-latest> -f files=<files> -f times=<count>`, which runs the files that many times on that system, from a branch pushed for it and deleted after
 - The unit tests share their workers, a file after another in one, their order shuffled each run by a seed it prints: a file that leaves a global, an environment variable, the working folder, an export of a built-in module or an act of React changed fails at its end, naming it; a unit test that fails only after other files is reproduced with `npx vitest run --project unit --maxWorkers=1 --sequence.seed=<seed> <the files>`, which runs them in one worker in that order
+
+## Measuring performance
+
+- Measure in `app/` with `npm run perf -- --runs=<count> --against=<commit> <files> -t '<part of a name>'`; `scripts/perf.mts` and the scenarios of `src/test/perf/` say the rest, their switches the `FASTFORWARD_PERF_` variables they read
+- Measure a change to how text is drawn over the heavy files of `scripts/playground/heavyFiles.mts` too, each made the worst case of one cost and `nemesis.js` of all of them in every line, kept in the `perf` folder of the playground of files to look at, in the viewer, the editor, the diff and the git tab, with `src/test/perf/heavy.perf.test.ts -t '<file>.*<wrapped or unwrapped>.*<view> <scenario>'`, as files of ordinary code and prose hid what a screen of tokens, of tabs or of wide characters costs; another file is measured the same way with `FASTFORWARD_PERF_FILE` and `src/test/perf/file.perf.test.ts`
+- Compare only with `--against`, at the refresh rate the table names, one run at a time with nothing else working the machine
+- Start from `Main work a step ms`, which counts the work between the frames too: `Frame work` misses it, and `Janky %` rises as work moves into the frames and falls while something animates on the compositor
+- Hold a scenario to having moved what it measures, as one that moved nothing looks fast
+- Prove a cause with the cheapest hack, measured against the commit, before building its fix
+
+## Lessons learned
+
+- When a mistake cost a second try, add a lesson here: what to do instead, and why
+- When a test can check it, add the lesson as a test in `app/src/test/lessons.test.ts` instead
+
+### Lessons
+
+- Write over a file the app watches with `writeOver` or `writeWhenFree`, never by emptying it first
+- Press a key only once what handles it has the focus
+- Take what a page shows for settled with `untilSettled`, never after a sleep or two reads alike
+- Start no installed program a test doesn't need, as `gh`, whose first start took 9 seconds in CI
+- Rely on no window width, frame rate or speed of the machine
+- Compare positions and sizes within a fraction of a pixel, never exactly: CI runs Windows at 125% and the rest at 100%, nightly at 150% and 175%, while other screens scale by other fractions
+- Run a test that measures the page under a condition CI lacks, as another screen scale, before trusting it

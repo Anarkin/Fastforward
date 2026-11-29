@@ -495,14 +495,14 @@ suite('Architecture', () => {
     );
   });
 
-  test('gives each suffix of the tests a project of its own in vitest.config.mts, and names each in docs/OPERATIONS-TESTS.md', () => {
+  test('gives each suffix of the tests a project of its own in vitest.config.mts, and names each in docs/WORKFLOW.md', () => {
     const suffixes = Object.keys(programsOfSuffixes).toSorted();
     const config = fs.readFileSync(
       path.join(appFolder, 'vitest.config.mts'),
       'utf8',
     );
     const operations = fs.readFileSync(
-      path.join(appFolder, '..', 'docs', 'OPERATIONS-TESTS.md'),
+      path.join(appFolder, '..', 'docs', 'WORKFLOW.md'),
       'utf8',
     );
     assert.deepStrictEqual(
