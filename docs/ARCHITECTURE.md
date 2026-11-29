@@ -9,22 +9,36 @@
 
 ## Decisions
 
+### Text people read
+
 - The i18n dictionary, `app/src/lib/shared/strings.ts`, holds whole sentences, never parts to join, to support localization and globalization
 - A dialog names the names, paths, branches, hashes, URLs and keys it is about on lines of their own after a sentence without them, the rest naming them in their sentence
+
+### Processes and windows
+
 - The page is not trusted: the main process checks everything the page sends before it acts on it, as the page shows content from outside the app
 - Each window is a `BrowserWindow` loading a page of its own, rather than windows opened from one page, so a window can close without the others and no page code needs to know which document it draws in
 - A tab dragged out of its row is run by the main process, as Chrome runs it, rather than by HTML drag and drop, so a window follows the pointer and the tab shows in the row it is dragged over; the window the tab left is kept see-through rather than hidden until the drop, as hiding or closing the window the pointer was pressed in ended the drag, and Electron has no move loop of the system to hand the window to
+
+### The page
+
 - In the `zustand` stores of the page: a store holds every action that posts, streams included, and any batching of them; the component that makes a store reads as little of it as it can, leaving the rest to its children; selectors return the narrowest slice, a primitive or a stable reference, never a whole sub-state of which only part is used, collections built in the reducer; a component takes as props what differs between its uses or comes from its parent's own state, and reads the rest from the store, passing elements rather than props down, none through more than one component that doesn't use it; new memos only for an obvious cost, as a pass over a list or a parse, or an identity something depends on
 - The cursor of the text box with the focus is drawn by the page beside it, anchored to it by CSS anchor positioning, so it follows the box wherever it moves, the box's own caret hidden, as Chromium draws a block caret under the character in the character's own color and has no width for its bar
 - Every scrollbar is one of the browser rather than drawn by the page, so it takes its strip from the layout and looks alike in every tool, a view that scrolls by itself, as a file viewed, the terminal and a text scrolled sideways, standing a scroller of the browser in for its scrollbar; the page takes the presses on a scrollbar itself, as the browser steps and jumps by pixels, knowing nothing of rows, gliding or snapping
-- Use `oxlint` instead of `eslint`, because `typescript-eslint` does not support TypeScript 7 yet
-- Use `shiki` with its Oniguruma engine, the TextMate grammars and engine VS Code uses, so scope rules carry over from VS Code; semantic tokens are left out, as they need a language server
+
+### Drawing on the GPU
+
 - The text of every view is drawn as cells on a canvas of the GPU, each glyph drawn once into an atlas, much as the terminal draws its screen, rather than as elements the browser lays out, as style, layout and paint were two thirds to four fifths of the main thread's work over the heavy files, and as cells the viewer took 2.5 ms at its worst frames over them rather than 7.8
-- A glyph of the cells is drawn on the ground it stands on and added to the screen as what it changed of that ground, so the subpixel edges of two glyphs that meet add up as the browser blends them, rather than cut out of its ground and laid over the screen, which dropped the edge of one where two met
 - The cells are drawn with WebGPU, the newer way a page draws with the GPU, rather than with WebGL, which the terminal draws with, taken from the start so the engine is never moved to it later, though a frame of three draws is no faster by it
+- A glyph of the cells is drawn on the ground it stands on and added to the screen as what it changed of that ground, so the subpixel edges of two glyphs that meet add up as the browser blends them, rather than cut out of its ground and laid over the screen, which dropped the edge of one where two met
 - The canvases of a window share one atlas of glyphs and one set of pipelines, each view shown having a canvas of its own
 - The code of a diff is drawn on a canvas for each side, which holds the rows in sight and half a screen or more above and below them and is scrolled by the browser with the list, drawn anew only once the list comes near its edge, rather than on one canvas as large as the view drawn anew at each step, as the viewer has, since the diff scrolls a list of rows of many kinds by the browser, the headers of files, the notes, the images, the dividers of hunks and the hatching of a side without a line, and a canvas that moved a frame after them would tear from them
 - The lists of git and the commander, the commits, the files and the details and thumbnails of a side, are drawn on one canvas of the GPU each by the engine of the cells, rather than as elements the browser lays out, so every list of the app is drawn by one engine; the canvas is as large as the view and drawn anew at each step of a scroll, rather than a band of rows three screens tall that the browser scrolls with the list, which cost the compositor a millisecond and a half more each frame to present and a touchpad half as long again to reach the screen, and a step of the wheel over the history of the app took 15.2 ms of main work rather than 22 as elements
+
+### Dependencies
+
+- Use `oxlint` instead of `eslint`, because `typescript-eslint` does not support TypeScript 7 yet
+- Use `shiki` with its Oniguruma engine, the TextMate grammars and engine VS Code uses, so scope rules carry over from VS Code; semantic tokens are left out, as they need a language server
 - Markdown is rendered with `markdown-it`, which VS Code's preview uses too
 - Mermaid diagrams in Markdown are drawn with `mermaid` on the page's main thread, as VS Code's preview draws them, since it measures text in the DOM and can't run in a worker
 - PDFs are drawn with the viewer components of `pdfjs-dist` inside the page, not in an iframe; the page reads a PDF through PDF.js's range transport, as PDF.js asks for ranges itself only over HTTP
