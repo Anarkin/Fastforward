@@ -161,6 +161,14 @@ suite('App scrollbars alike', () => {
 
   test('gives every view a scrollbar of the browser that takes a strip of its own beside what it scrolls, as wide as the settings say, shown whether pointed at or not, drawn alike in every view, a button at either end with its arrow, muted on the one that can scroll no further, the track and the thumb, the page knowing each part where the browser draws it', async () => {
     const seen = await inEvery(everyView, async (name) => {
+      await untilSettled(
+        () =>
+          page
+            .locator(views[name].vertical)
+            .first()
+            .evaluate((scroller) => scroller.scrollHeight),
+        `the height the ${name} scrolls through`,
+      );
       const { box } = await bar(name, 'vertical');
       const parts = await barParts(page, box, 'vertical');
       assert.ok(parts.thumb, `the ${name} shows no thumb`);
