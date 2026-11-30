@@ -25,6 +25,24 @@ const keywordsShown = (page: Page): Promise<string[]> =>
     ),
   );
 
+const rowsShown = (page: Page): Promise<string> =>
+  page.evaluate(() =>
+    JSON.stringify(
+      [...document.querySelectorAll('.cell-rows')]
+        .filter(
+          (host) => host instanceof HTMLElement && host.getClientRects().length,
+        )
+        .map((host) =>
+          (host instanceof HTMLElement ? (host.seenRows?.() ?? []) : [])
+            .slice(0, 4)
+            .map(({ text, pieces }) => [
+              text,
+              pieces.map(({ kind }) => kind).join(','),
+            ]),
+        ),
+    ),
+  );
+
 suite('App syntax everywhere', () => {
   let folder: string;
   let app: ElectronApplication;
@@ -34,7 +52,9 @@ suite('App syntax everywhere', () => {
     waitFor(
       async () => (await keywordsShown(page)).includes('function'),
       `the keywords of the ${where} colored`,
-    );
+    ).catch(async (error: unknown) => {
+      throw new Error(`${String(error)}: ${await rowsShown(page)}`);
+    });
 
   const show = (tab: number) =>
     page.locator('.tabs [role="tab"]').nth(tab).click();
