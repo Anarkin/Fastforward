@@ -87,7 +87,7 @@
 
 .column-actions:has(> .zoom-control)::before {
   content: '';
-  width: 1px;
+  width: var(--device-pixel, 1px);
   height: 100%;
 }
 
@@ -105,7 +105,7 @@
 }
 
 .zoom-percent {
-  min-width: 5ch;
+  min-width: round(up, 5ch, var(--device-pixel, 1px));
   text-align: center;
   color: var(--color-foreground);
   font-variant-numeric: tabular-nums;

@@ -132,7 +132,7 @@ suite('App commander', () => {
     await waitFor(
       async () =>
         (await page.locator('.shortcuts-heading').allTextContents()).join() ===
-        'Diff,Searching',
+        'Diff,Zoom,Searching',
       'the shortcuts of the diff',
     );
     await page.keyboard.press('F1');

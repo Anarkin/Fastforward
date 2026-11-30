@@ -344,7 +344,7 @@ suite('App commander', () => {
     }, 'the images to be gone from the list');
   });
 
-  test('zooms an image around the pointer by the wheel with Mod, pans it by dragging, fits it again on Mod+0, and shows it at its real size on F, its zoom forgotten', async () => {
+  test('zooms an image around the pointer by the wheel with Mod, pans it by dragging, fits it again on Mod+0, and shows it at its real size on F, its zoom forgotten, the buttons of its status staying where they are up to 1600%', async () => {
     fs.writeFileSync(path.join(opened, 'huge.png'), grayPng(3000, 2000));
     await view('huge', 3000);
     const fitted = await previewSize();
@@ -357,10 +357,18 @@ suite('App commander', () => {
         return [(x - left) / width, (y - top) / height] as const;
       }, pointer);
 
+    const zoomOut = page.getByRole('button', {
+      name: strings.common.zoomOut,
+      exact: true,
+    });
+    const stood = await zoomOut.boundingBox();
     for (let presses = 0; presses < 20; presses++) {
       await page.keyboard.press('ControlOrMeta+Equal');
     }
     await hugeAt(1600);
+    const stands = await zoomOut.boundingBox();
+    assert.ok(stood !== null && stands !== null);
+    assert.ok(Math.abs(stands.x - stood.x) < 0.1, `${stood.x} ${stands.x}`);
     await page.keyboard.press('ControlOrMeta+Minus');
     await hugeAt(1200);
 
