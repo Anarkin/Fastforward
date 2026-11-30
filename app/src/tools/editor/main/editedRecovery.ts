@@ -9,9 +9,11 @@ export function recoveredOf(
   file: string,
   onDisk: EditedText | undefined,
 ): EditedText | undefined {
-  const copy = recovery?.take(recoveryKey(tab));
-  const decoded = onDisk === undefined ? undefined : recoveredText(copy, file);
-  if (onDisk === undefined || decoded === undefined) {
+  if (onDisk === undefined) {
+    return undefined;
+  }
+  const decoded = recoveredText(recovery?.take(recoveryKey(tab)), file);
+  if (decoded === undefined) {
     return undefined;
   }
   const recovered = new EditedText(decoded, decoded.ending, onDisk.version);

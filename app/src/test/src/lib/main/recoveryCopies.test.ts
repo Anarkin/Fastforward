@@ -72,4 +72,15 @@ suite('Copies of unsaved text to recover', () => {
     const recovery = await recoveryCopies(copies, fakeTimer().timer);
     assert.strictEqual(recovery.take('editor 1'), undefined);
   });
+
+  test('goes on keeping copies after one could not be removed, as a copy held open by another program failed its removal and every copy after it went unwritten', async () => {
+    const recovery = await recoveryCopies(copies);
+    fs.mkdirSync(path.join(copies, 'editor%201.json', 'held'), {
+      recursive: true,
+    });
+    recovery.drop('editor 1');
+    recovery.keep('editor 2', () => ({ text: 'two' }));
+    await recovery.flush();
+    assert.ok(kept().includes('editor%202.json'), String(kept()));
+  });
 });

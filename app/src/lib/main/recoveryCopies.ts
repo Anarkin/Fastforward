@@ -50,7 +50,9 @@ export async function recoveryCopies(
     pending.clear();
     writing = writing.then(async () => {
       if (copies.length > 0) {
-        await fs.promises.mkdir(folder, { recursive: true, mode: 0o700 });
+        await fs.promises
+          .mkdir(folder, { recursive: true, mode: 0o700 })
+          .catch(() => undefined);
       }
       for (const [key, copy] of copies) {
         await writeAtomically(
@@ -75,7 +77,9 @@ export async function recoveryCopies(
       pending.delete(key);
       left.delete(key);
       writing = writing.then(() =>
-        fs.promises.rm(path.join(folder, fileOf(key)), { force: true }),
+        fs.promises
+          .rm(path.join(folder, fileOf(key)), { force: true })
+          .catch(() => undefined),
       );
     },
     take: (key) => {
