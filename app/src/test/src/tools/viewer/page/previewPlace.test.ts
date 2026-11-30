@@ -22,6 +22,9 @@ function preview(blocks: number) {
       place.scrolled = top;
     },
   });
+  Object.defineProperty(scroller, 'scrollHeight', {
+    get: () => blocks * blockHeight + place.grown,
+  });
   scroller.getBoundingClientRect = () => rectOf(100, 400);
   for (let index = 0; index < blocks; index++) {
     const block = document.createElement('p');
@@ -110,6 +113,39 @@ suite('The place of a Markdown preview', () => {
         (10 + block * (4 * blockHeight + 10) - 4) * 3,
       );
     }
+  });
+
+  test('lets go once something else scrolls it, as a match found or its scrollbar dragged, telling where it had held it, as the next zoom went back there, and goes on as what is above it grows and scrolls it', () => {
+    const { scroller, place } = preview(100);
+    const window = scroller.ownerDocument.defaultView;
+    assert.ok(window);
+    const held: unknown[] = [];
+    let changed: (() => void) | undefined;
+    holdBlockAtTop(
+      scroller,
+      { block: 10, offset: 5 },
+      (at) => held.push(at),
+      (_element, onChange) => {
+        changed = onChange;
+        return () => {};
+      },
+    );
+    const at = 10 * blockHeight + 5;
+    scroller.dispatchEvent(new window.Event('scroll'));
+    assert.deepStrictEqual(held, []);
+
+    place.grown = 300;
+    place.scrolled = at + 290;
+    scroller.dispatchEvent(new window.Event('scroll'));
+    assert.deepStrictEqual(held, []);
+    changed?.();
+    assert.strictEqual(place.scrolled, at + 300);
+
+    place.scrolled = 1000;
+    scroller.dispatchEvent(new window.Event('scroll'));
+    assert.deepStrictEqual(held, [{ top: at + 300, left: 0 }]);
+    changed?.();
+    assert.strictEqual(place.scrolled, 1000);
   });
 
   test('keeps the block it comes back to at the top while what is above it grows, as images and diagrams lay out, until the preview settles or is scrolled by hand', () => {

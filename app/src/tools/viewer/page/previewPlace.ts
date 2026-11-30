@@ -81,6 +81,16 @@ function topOfBlock(
   );
 }
 
+export interface HeldAt {
+  readonly top: number;
+  readonly left: number;
+}
+
+const scrolledTo = ({ scrollTop, scrollLeft }: Element): HeldAt => ({
+  top: scrollTop,
+  left: scrollLeft,
+});
+
 export const settleWait = 1500;
 
 const holdsAtMost = 10_000;
@@ -88,12 +98,14 @@ const holdsAtMost = 10_000;
 export function holdBlockAtTop(
   scroller: HTMLElement,
   place: PreviewPlace,
-  done: () => void,
+  done: (held: HeldAt) => void,
   watch: (element: Element, changed: () => void) => () => void,
   wait = settleWait,
 ): () => void {
   let settled = false;
   const content = scroller.querySelector('.markdown');
+  let held = scrolledTo(scroller);
+  let height = scroller.scrollHeight;
   const restoring = restoreWhen(
     place,
     () => true,
@@ -102,6 +114,8 @@ export function holdBlockAtTop(
       if (top !== undefined) {
         scroller.scrollTop = top;
       }
+      held = scrolledTo(scroller);
+      height = scroller.scrollHeight;
       return settled;
     },
     {
@@ -124,12 +138,22 @@ export function holdBlockAtTop(
                 settling();
               });
         settling();
+        const scrolled = () => {
+          if (
+            scroller.scrollTop !== held.top &&
+            scroller.scrollHeight === height
+          ) {
+            restoring.stop();
+          }
+        };
+        scroller.addEventListener('scroll', scrolled, { passive: true });
         return () => {
           clearTimeout(quiet);
           unwatch?.();
+          scroller.removeEventListener('scroll', scrolled);
         };
       },
-      ended: done,
+      ended: () => done(held),
     },
   );
   return restoring.stop;

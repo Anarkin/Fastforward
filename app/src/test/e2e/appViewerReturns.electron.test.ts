@@ -225,16 +225,19 @@ suite('App viewer tabs shown again', () => {
     await throughOthers(markdownTab, 'The Markdown preview');
   });
 
-  test('keeps the paragraph at the top of a Markdown preview there at each step of its zoom, and is back where it was once the zoom is reset', async () => {
+  test('keeps the paragraph at the top of a Markdown preview there at each step of its zoom, and is back where it was once the zoom is reset, or where it was scrolled to since rather than where it was first zoomed', async () => {
     await showTab(page, markdownTab);
     await page.locator('.markdown p').first().waitFor();
     const preview = page.locator('.viewer-preview');
     await preview.click();
-    await preview.evaluate((scroller) =>
-      scroller.scrollTo({
-        top: (scroller.scrollHeight - scroller.clientHeight) / 2,
-      }),
-    );
+    await preview.evaluate((scroller) => {
+      const middle = scroller.querySelectorAll('.markdown > p')[90];
+      const box = middle?.getBoundingClientRect();
+      scroller.scrollTop +=
+        (box?.top ?? 0) +
+        (box?.height ?? 0) / 2 -
+        scroller.getBoundingClientRect().top;
+    });
     const top = () =>
       preview.evaluate((scroller) => {
         const edge = scroller.getBoundingClientRect().top;
@@ -248,6 +251,7 @@ suite('App viewer tabs shown again', () => {
       });
     const zoomed = () => page.locator('.zoom-percent').textContent();
     const before = await untilSettled(top, 'the preview scrolled');
+    assert.strictEqual(before.text, 'Paragraph 90, adam.');
     for (const keys of ['ControlOrMeta+Equal', 'ControlOrMeta+Minus']) {
       for (let presses = 0; presses < 3; presses++) {
         const percent = await zoomed();
@@ -268,5 +272,20 @@ suite('App viewer tabs shown again', () => {
       assert.strictEqual(after.text, before.text);
       assert.ok(Math.abs(after.off - before.off) <= 1, `${after.off}`);
     }
+    await page.keyboard.press('ControlOrMeta+Equal');
+    await waitFor(async () => (await zoomed()) !== '100%', 'the zoom in');
+    await preview.evaluate((scroller) => {
+      scroller.scrollTop = 0;
+    });
+    assert.strictEqual(
+      (await untilSettled(top, 'the preview scrolled to its top')).text,
+      'Paragraph 0, adam.',
+    );
+    await page.keyboard.press('ControlOrMeta+0');
+    await waitFor(async () => (await zoomed()) === '100%', 'the zoom reset');
+    assert.strictEqual(
+      (await untilSettled(top, 'the top at 100% again')).text,
+      'Paragraph 0, adam.',
+    );
   });
 });

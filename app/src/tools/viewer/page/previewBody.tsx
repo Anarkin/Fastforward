@@ -31,7 +31,7 @@ import type { Viewing } from './viewing';
 import { documentKey, useViewer, useViewerActions } from './store';
 import { FollowPathContext } from '../../../lib/page/pathMenu';
 import type { MarkdownLinks } from './markdownView';
-import { blockAtTop, holdBlockAtTop } from './previewPlace';
+import { blockAtTop, holdBlockAtTop, type HeldAt } from './previewPlace';
 
 const watchSize = (element: Element, changed: () => void) => {
   const observer = new ResizeObserver(changed);
@@ -133,7 +133,7 @@ export function PreviewBody({
     }
   }, []);
   const holding = useRef<() => void>(undefined);
-  const heldAt = useRef<{ top: number; left: number }>(undefined);
+  const heldAt = useRef<HeldAt>(undefined);
   const hold = (
     scroller: HTMLElement,
     place: NonNullable<typeof back.current>,
@@ -143,9 +143,9 @@ export function PreviewBody({
     holding.current = holdBlockAtTop(
       scroller,
       place,
-      () => {
+      (held) => {
         back.current = undefined;
-        heldAt.current = { top: scroller.scrollTop, left: scroller.scrollLeft };
+        heldAt.current = held;
       },
       watchSize,
     );
@@ -260,7 +260,7 @@ export function PreviewBody({
       onPointerDown={pan}
       onScroll={(event) => {
         const scroller = event.currentTarget;
-        if (back.current !== undefined || keeping.current !== 0) {
+        if (keeping.current !== 0) {
           return;
         }
         keeping.current = requestAnimationFrame(() => {
