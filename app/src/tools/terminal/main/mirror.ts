@@ -2,6 +2,7 @@ import { SerializeAddon } from '@xterm/addon-serialize';
 import { UnicodeGraphemesAddon } from './graphemes';
 import { Terminal } from '@xterm/headless';
 import type { WindowsPty } from '../shared/protocol';
+import { windowsPtyOptions } from '../shared/windowsPty';
 import {
   programCursor,
   programCursorSequence,
@@ -202,7 +203,7 @@ export function createMirror({
     rows,
     scrollback,
     allowProposedApi: true,
-    ...(windowsPty && { windowsPty }),
+    ...windowsPtyOptions(windowsPty),
   });
   const serializer = new SerializeAddon();
   terminal.loadAddon(serializer);

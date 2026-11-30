@@ -5,6 +5,7 @@ import { reportFolders, type FolderPlace } from './folders';
 import type { HostCommand, HostEvent, ShellLaunch } from './hostProtocol';
 import { createMirror, type Mirror } from './mirror';
 import type { CellRange, WindowsPty } from '../shared/protocol';
+import { resizeKeepingCursor } from '../shared/resizing';
 import { strings } from '../../../lib/shared/strings';
 import { realTimer, type Timer } from '../../../lib/main/timer';
 
@@ -146,7 +147,7 @@ class Session {
     this.columns = columns;
     this.rows = rows;
     attempt(() => this.pty?.resize(columns, rows));
-    this.mirror.terminal.resize(columns, rows);
+    resizeKeepingCursor(this.mirror.terminal, columns, rows);
   }
 
   attach(columns: number, rows: number, scrollback: number): void {

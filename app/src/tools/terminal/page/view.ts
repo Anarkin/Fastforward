@@ -20,9 +20,11 @@ import { cellOf, cellsOf } from './cells';
 import { layoutGrid } from './grid';
 import { type TerminalToWebview } from '../shared/protocol';
 import { inputChunks } from './inputChunks';
+import { resizeKeepingCursor } from '../shared/resizing';
 import { sizeWithin } from '../shared/size';
 import type { Renderer } from '../shared/settings';
 import type { WindowsPty } from '../shared/protocol';
+import { windowsPtyOptions } from '../shared/windowsPty';
 import type { FromScreen } from './store';
 import type { CursorLook } from '../../../lib/shared/cursorSettings';
 import { cursorOptions, drawnByPage, PageCursor } from './pageCursor';
@@ -154,7 +156,7 @@ export class TerminalView {
       ...cellsOf(this.probe, this.webgl),
       theme: this.theme(),
       linkHandler: { activate: () => undefined },
-      ...(options.windowsPty && { windowsPty: options.windowsPty }),
+      ...windowsPtyOptions(options.windowsPty),
     });
     this.terminal.loadAddon(this.fit);
     this.terminal.loadAddon(new xterm.UnicodeGraphemesAddon());
@@ -420,7 +422,7 @@ export class TerminalView {
       within !== undefined &&
       (within.columns !== cols || within.rows !== rows)
     ) {
-      this.terminal.resize(within.columns, within.rows);
+      resizeKeepingCursor(this.terminal, within.columns, within.rows);
     }
     this.cursor.draw();
   }

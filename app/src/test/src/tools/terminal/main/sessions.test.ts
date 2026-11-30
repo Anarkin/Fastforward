@@ -330,6 +330,27 @@ suite('Terminal sessions', () => {
     assert.deepStrictEqual(ptys.last().sizes, [[120, 40]]);
   });
 
+  test('sends a narrower page the whole prompt on Windows, wrapped, its cursor after the text typed, as its shell draws neither again', async () => {
+    const typed = 'files> echo one two';
+    const { ptys, start, attach } = host(
+      {},
+      { backend: 'conpty', buildNumber: 26200 },
+    );
+    start(30, 5);
+    ptys.last().print(typed);
+    await attach(30, 5);
+    const screen = await attach(12, 5);
+    assert.ok(screen?.type === 'screen');
+    const page = new Terminal({ cols: 12, rows: 5, allowProposedApi: true });
+    await new Promise<void>((resolve) => page.write(screen.data, resolve));
+    const { cursorX, cursorY } = page.buffer.active;
+    assert.deepStrictEqual(
+      [textAt(page, 0), textAt(page, 1), cursorX, cursorY],
+      [typed.slice(0, 12), typed.slice(12), typed.length - 12, 1],
+    );
+    page.dispose();
+  });
+
   test('frees a shell that exited on its own once its last output is told, as ConPTY keeps its console and the reader of its output until it is killed, but signals none on other systems, where its process id may belong to another process by then', async () => {
     for (const windowsPty of [
       { backend: 'conpty', buildNumber: 26100 } as const,

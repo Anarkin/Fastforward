@@ -2,6 +2,8 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { Terminal } from '@xterm/headless';
 import { createMirror } from '../../../../../tools/terminal/main/mirror';
+import type { WindowsPty } from '../../../../../tools/terminal/shared/protocol';
+import { resizeKeepingCursor } from '../../../../../tools/terminal/shared/resizing';
 
 function written(
   mirror: ReturnType<typeof createMirror>,
@@ -212,5 +214,34 @@ suite('Terminal screen copy', () => {
       assert.ok(!mirror.serialize().includes(' q'), JSON.stringify(resetting));
     }
     mirror.dispose();
+  });
+
+  test('wraps the line the cursor is on anew as the terminal narrows on Windows, as its ConPTY does, rather than cutting the prompt off for good as it is zoomed in, and leaves it to the shells elsewhere, which draw it again', async () => {
+    const prompt = 'files> echo one two';
+    const kept = async (windowsPty?: WindowsPty) => {
+      const mirror = createMirror({
+        columns: 30,
+        rows: 5,
+        scrollback: 10,
+        ...(windowsPty && { windowsPty }),
+      });
+      await written(mirror, prompt);
+      resizeKeepingCursor(mirror.terminal, 12, 5);
+      const narrow = rowsOf(mirror.terminal).slice(0, 2);
+      const { cursorX, cursorY } = mirror.terminal.buffer.active;
+      resizeKeepingCursor(mirror.terminal, 30, 5);
+      const back = rowsOf(mirror.terminal)[0];
+      mirror.dispose();
+      return { narrow, cursor: [cursorX, cursorY], back };
+    };
+    assert.deepStrictEqual(
+      await kept({ backend: 'conpty', buildNumber: 26200 }),
+      {
+        narrow: [prompt.slice(0, 12), prompt.slice(12)],
+        cursor: [prompt.length - 12, 1],
+        back: prompt,
+      },
+    );
+    assert.strictEqual((await kept()).back, prompt.slice(0, 12));
   });
 });

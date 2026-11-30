@@ -281,6 +281,57 @@ suite('Terminal view', () => {
     });
   });
 
+  test('wraps the line of the cursor anew as the copy of the main process does, on Windows alone, so the two agree on where the cursor is', () => {
+    withPage((screen) => {
+      const rewraps: unknown[] = [];
+      const xterm = posingAsXterm({
+        Terminal: class extends QuietTerminal {
+          readonly cols = 80;
+          readonly rows = 24;
+          readonly options = {};
+          constructor(options: object) {
+            super();
+            rewraps.push(Reflect.get(options, 'reflowCursorLine'));
+          }
+          loadAddon() {}
+          attachCustomKeyEventHandler() {}
+          onData() {}
+          onResize() {}
+          open() {}
+          focus() {}
+          dispose() {}
+        },
+        FitAddon: class {
+          proposeDimensions() {
+            return undefined;
+          }
+        },
+        UnicodeGraphemesAddon: class {
+          dispose() {}
+        },
+      });
+      for (const windowsPty of [
+        { backend: 'conpty', buildNumber: 26200 } as const,
+        undefined,
+      ]) {
+        new TerminalView(xterm, screen, {
+          tab: '1',
+          renderer: 'dom',
+          scrollback: 1000,
+          minimumContrastRatio: 4.5,
+          windowsPty,
+          post: noop,
+          onCopy: noop,
+          scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
+          cursor: defaultCursorLook,
+          onFind: noop,
+          onFound: noop,
+        }).dispose();
+      }
+      assert.deepStrictEqual(rewraps, [true, undefined]);
+    });
+  });
+
   test('opens no box of xterm.js for a link a program printed, as its English question blocked the window and its OK opened nothing', () => {
     withPage((screen) => {
       let given: { linkHandler?: { activate(...args: unknown[]): void } } = {};
