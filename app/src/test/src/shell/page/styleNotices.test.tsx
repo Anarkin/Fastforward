@@ -6,6 +6,7 @@ import { columnTitle } from '../../../helpers/styleMarkup';
 import { looks, bodyVariable, paddingOf } from './stylesheetFixtures';
 import { defaultSettings } from '../../../helpers/fixtures';
 import { allWithClass, rendered, withClass } from '../../../helpers/markup';
+import { CellGridProbe } from '../../../../shell/page/cellGridProbe';
 import { CommitColumn } from '../../../helpers/styleHistoryFixtures';
 
 suite('Style', () => {
@@ -13,7 +14,6 @@ suite('Style', () => {
     const shown = rendered(<NoticesShown />);
     looks(withClass(shown, 'notices'), {
       'box-sizing': 'border-box',
-      bottom: '0',
       'overflow-y': 'auto',
     });
     const message = withClass(shown, 'card-message');
@@ -64,10 +64,12 @@ suite('Style', () => {
     });
   });
 
-  test('puts the notices in the bottom right corner, below the column titles, or of the whole window when it has no tab, so they hide nothing being worked on in the middle', () => {
+  test('puts the notices in the bottom right corner, below the row of tabs and above the bars below the views, or above the bottom of the window when it has no tab, so they hide no button and nothing being worked on in the middle', () => {
     looks(withClass(rendered(<NoticesShown />), 'notices'), {
       position: 'fixed',
-      top: 'anchor(--notices bottom, 0px)',
+      top: 'anchor(--tool-area top, 0px)',
+      bottom:
+        'calc( anchor(--notices top, 0px) + var(--notices-gap) - var(--notices-shadow) )',
       left: '0',
       right: '0',
       'flex-direction': 'column',
@@ -85,7 +87,17 @@ suite('Style', () => {
     });
   });
 
-  test('pads the notices for the shadow of a popup, which their scrolling would clip, keeping them 16px from the bottom of the window', () => {
+  test('keeps the bar of the hidden probe of the cells from being the one the notices stand above, as it comes after those of the tools and is there with no tab too', () => {
+    looks(
+      withClass(
+        rendered(<CellGridProbe onGrid={() => undefined} />),
+        'cell-grid-probe',
+      ),
+      { 'anchor-scope': '--notices' },
+    );
+  });
+
+  test('pads the notices for the shadow of a popup, which their scrolling would clip, below them too, where it reaches over the bars, keeping them 16px above those or the bottom of the window', () => {
     const shadows = [
       ...(bodyVariable('popup-drop') ?? '').matchAll(
         /(?<!inset )0 (\d+)px (\d+)px rgba/g,
@@ -104,7 +116,11 @@ suite('Style', () => {
         Number.parseInt(side) >= Math.max(...shadows.map((s) => s.blur)),
       );
     }
-    assert.strictEqual(padding.bottom, '16px');
+    looks(container, {
+      '--notices-gap': '16px',
+      '--notices-shadow': `${Math.max(...shadows.map((s) => s.blur + s.y))}px`,
+    });
+    assert.strictEqual(padding.bottom, 'var(--notices-shadow)');
   });
 
   test('draws an error notice like any other notice but for an icon of an error in the error color before its message, the message in the color of any text, as red text on the background of a notice was hard to read', () => {

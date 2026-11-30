@@ -1,9 +1,13 @@
 .notices {
+  --notices-gap: 16px;
+  --notices-shadow: 44px;
   position: fixed;
-  top: anchor(--notices bottom, 0px);
+  top: anchor(--tool-area top, 0px);
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: calc(
+    anchor(--notices top, 0px) + var(--notices-gap) - var(--notices-shadow)
+  );
   z-index: 20;
   box-sizing: border-box;
   display: flex;
@@ -11,7 +15,7 @@
   justify-content: safe flex-end;
   align-items: flex-end;
   gap: 8px;
-  padding: 20px 32px 16px;
+  padding: 20px 32px var(--notices-shadow);
   overflow-y: auto;
   scrollbar-width: none;
   pointer-events: none;

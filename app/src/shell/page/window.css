@@ -393,6 +393,7 @@ body {
 }
 
 .tool-area {
+  anchor-name: --tool-area;
   position: relative;
   flex: 1;
   min-height: 0;
@@ -401,6 +402,7 @@ body {
 }
 
 .cell-grid-probe {
+  anchor-scope: --notices;
   position: absolute;
   inset: 0;
   display: flex;
