@@ -3,13 +3,14 @@ import type { CursorLook } from '../../../lib/shared/cursorSettings';
 import {
   CursorMark,
   blinkAnew,
+  clipAcross,
   drawnCursor,
   type DrawnCursor,
 } from '../../../lib/page/cursor';
-import type { Box } from '../../../lib/page/pixelBoxes';
+import { snapped, type Box } from '../../../lib/page/pixelBoxes';
 import { cellAt, gridOf, type Grid } from './grid';
 import { underAt } from '../../../components/cells/page/textPlaces';
-import { layerOrigin } from './rows';
+import { layerOrigin, scrolledAcross, textStart } from './rows';
 import {
   surfacePlugin,
   type EditorSurface,
@@ -80,6 +81,9 @@ class Cursors implements SurfacePart {
     this.layer.className = 'editor-cursors';
     blinkAnew(this.layer, look.blink);
     view.scrollDOM.append(this.layer);
+    view.scrollDOM.addEventListener('scroll', this.clip, {
+      passive: true,
+    });
     this.draw();
   }
 
@@ -97,10 +101,24 @@ class Cursors implements SurfacePart {
   }
 
   destroy(): void {
+    this.view.scrollDOM.removeEventListener('scroll', this.clip);
     this.layer.remove();
   }
 
+  private readonly clip = () => {
+    const { view, layer } = this;
+    layer.style.clipPath =
+      scrolledAcross(view) === 0
+        ? ''
+        : clipAcross(
+            { left: 0, width: 0 },
+            snapped(textStart(view)) / devicePixelRatio -
+              layerOrigin(view).left,
+          );
+  };
+
   private draw(): void {
+    this.clip();
     const markers = cursorMarkers(this.view, this.look);
     for (const [at, marker] of markers.entries()) {
       let kept = this.shown[at];

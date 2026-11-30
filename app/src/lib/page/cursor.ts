@@ -262,6 +262,17 @@ function paintBoxCopy(
   copy.scrollLeft = scrolled;
 }
 
+const farAway = 1e8;
+
+export function clipAcross(
+  { left, width }: Pick<Box, 'left' | 'width'>,
+  from: number,
+  to?: number,
+): string {
+  const past = to === undefined ? -farAway : left + width - to;
+  return `inset(${[-farAway, past, -farAway, from - left].map(px).join(' ')})`;
+}
+
 export class CursorMark {
   private drawn: DrawnCursor | undefined;
   private place: string | undefined;

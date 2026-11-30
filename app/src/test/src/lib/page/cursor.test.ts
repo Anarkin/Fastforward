@@ -10,6 +10,7 @@ import {
   cursorBox,
   drawnCursor,
   paintCursor,
+  clipAcross,
 } from '../../../../lib/page/cursor';
 import { JSDOM } from 'jsdom';
 
@@ -230,6 +231,24 @@ suite('Cursor', () => {
     assert.deepStrictEqual(
       [shade?.childElementCount, element.shadowRoot, element.style.overflow],
       [0, null, ''],
+    );
+  });
+});
+
+suite('Cursor cut at an edge', () => {
+  test('cuts what is left or right of where a cursor may show and nothing above or below it', () => {
+    const far = '-100000000px';
+    assert.strictEqual(
+      clipAcross({ left: 0, width: 0 }, 62),
+      `inset(${far} ${far} ${far} 62px)`,
+    );
+    assert.strictEqual(
+      clipAcross({ left: -5, width: 7 }, 4, 300),
+      `inset(${far} -298px ${far} 9px)`,
+    );
+    assert.strictEqual(
+      clipAcross({ left: 296, width: 7 }, 4, 300),
+      `inset(${far} 3px ${far} -292px)`,
     );
   });
 });

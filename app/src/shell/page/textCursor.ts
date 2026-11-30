@@ -2,6 +2,7 @@ import { clusterBreak } from '../../lib/page/graphemes';
 import { watchDevicePixels } from '../../lib/page/devicePixels';
 import {
   CursorMark,
+  clipAcross,
   drawnCursor,
   type DrawnCursor,
   pageCursorLook,
@@ -215,6 +216,11 @@ class TextCursor {
         look,
       );
       this.mark.paint(drawn, anchorName);
+      this.element.style.clipPath = clipAcross(
+        drawn.box,
+        pixels(style.borderLeftWidth) + pixels(style.paddingLeft),
+        rect.width - pixels(style.borderRightWidth),
+      );
       paintSelection(field, selection);
       this.last = { key, drawn };
     }

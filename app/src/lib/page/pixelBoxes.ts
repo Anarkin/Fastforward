@@ -19,7 +19,7 @@ export const onPixel = 1e-6;
 export const laidOut = (device: number): number =>
   Math.round(device * layoutUnits) / layoutUnits;
 
-const snapped = (device: number) => Math.round(laidOut(device));
+export const snapped = (device: number): number => Math.round(laidOut(device));
 
 export function pixelBox(box: Box, ratio: number): Box {
   const left = snapped(box.left * ratio);
