@@ -82,7 +82,6 @@ export class TerminalTool implements Tool<'terminal'> {
   ready(page: Page): void {
     this.post(page, {
       type: 'settings',
-      renderer: this.settings().renderer,
       scrollback: this.scrollback(),
       minimumContrastRatio: contrastRatio(this.settings().minimumContrastRatio),
       windowsPty: this.windowsPty,
@@ -146,6 +145,12 @@ export class TerminalTool implements Tool<'terminal'> {
 
   receive(page: Page, message: TerminalToHost): Promise<void> {
     switch (message.type) {
+      case 'noGpu':
+        this.shell.notice(page, {
+          level: 'error',
+          message: strings.terminal.noGpu,
+        });
+        return Promise.resolve();
       case 'newTab':
         return this.newTab(page);
       case 'openFolder':

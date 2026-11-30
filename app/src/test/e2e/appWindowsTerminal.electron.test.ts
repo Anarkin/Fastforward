@@ -5,7 +5,7 @@ import { afterAll, beforeAll, suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
 import { closeOrKill, launchApp } from './appLaunch';
 import { shownWindows } from './windowFixtures';
-import { waitFor } from '../helpers/fixtures';
+import { runInTerminal, terminalDrawn, waitForRow } from './terminalSeen';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 
 const shell =
@@ -18,26 +18,9 @@ let app: ElectronApplication;
 let page: Page;
 
 const rowShown = (wanted: string) =>
-  waitFor(
-    async () =>
-      (
-        await page
-          .locator('.terminal-screen .xterm-rows > div')
-          .evaluateAll((rows) =>
-            rows.map((row) =>
-              (row.textContent ?? '').replaceAll(' ', ' ').trimEnd(),
-            ),
-          )
-      ).includes(wanted),
-    wanted,
-    30_000,
-  );
+  waitForRow(page, (row) => row === wanted, wanted);
 
-async function run(command: string): Promise<void> {
-  await page.locator('.terminal-screen').click();
-  await page.keyboard.type(command);
-  await page.keyboard.press('Enter');
-}
+const run = (command: string) => runInTerminal(page, command);
 
 suite('Terminal in a window a tab leaves', () => {
   beforeAll(async () => {
@@ -58,11 +41,11 @@ suite('Terminal in a window a tab leaves', () => {
     );
     fs.writeFileSync(
       path.join(profile, 'settings.user.json'),
-      JSON.stringify({ tools: { terminal: { ...shell, renderer: 'dom' } } }),
+      JSON.stringify({ tools: { terminal: shell } }),
     );
     app = await launchApp(profile);
     page = await app.firstWindow();
-    await page.locator('.terminal-screen .xterm-rows').waitFor();
+    await terminalDrawn(page);
   });
 
   afterAll(async () => {

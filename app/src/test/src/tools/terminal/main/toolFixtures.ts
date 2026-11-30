@@ -1,5 +1,5 @@
 import type { Log } from '../../../../../shell/main/log';
-import type { Page, Tab } from '../../../../../shell/main/toolContract';
+import type { Notice, Page, Tab } from '../../../../../shell/main/toolContract';
 import type { ToWebview } from '../../../../../shell/shared/protocol';
 import { flowLimits } from '../../../../../tools/terminal/main/flowControl';
 import {
@@ -78,6 +78,7 @@ export function terminal(
     visitsIn(saved.get('folders')).find((entry) => entry.folder === folder)
       ?.visits;
   const errors: unknown[] = [];
+  const notices: (readonly [Page | undefined, Notice])[] = [];
   const log: Log = {
     info: () => {},
     warn: () => {},
@@ -106,7 +107,6 @@ export function terminal(
     () => ({
       shell: '',
       shellArgs: [],
-      renderer: 'dom',
       scrollback: 5000,
       minimumContrastRatio: 30,
     }),
@@ -151,7 +151,7 @@ export function terminal(
     visited: () => {},
     recentFolders: () => recent.items,
     postTabs: () => {},
-    notice: () => {},
+    notice: (on, notice) => notices.push([on, notice]),
     track: (tracked) => tracked,
     idle: () => Promise.resolve(),
   });
@@ -178,6 +178,7 @@ export function terminal(
     ptys,
     clock,
     errors,
+    notices,
     listeners,
     moved,
     saved,

@@ -774,6 +774,7 @@ export const strings = {
     couldNotStart: (shell: string, reason: string) =>
       `Couldn't start ${shell}. ${reason}`,
     stopped: 'The terminal process stopped, so the shell did too.',
+    noGpu: `The terminal couldn't use the GPU it draws with. Restart ${brand} to try again.`,
   },
   commander: {
     driveSpace: (free: number, total: number) =>

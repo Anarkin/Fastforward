@@ -1,6 +1,5 @@
 import { parsedColor } from '../../../components/cells/page/cellColors';
 import { withoutPasteMarks } from './pasted';
-import type { FitAddon } from '@xterm/addon-fit';
 import type { UnicodeGraphemesAddon } from '@xterm/addon-unicode-graphemes';
 import type { WebglAddon } from '@xterm/addon-webgl';
 import type { IDecoration, IMarker, Terminal } from '@xterm/xterm';
@@ -22,12 +21,12 @@ import { maxMatches } from '../../../lib/shared/textMatches';
 import type { SearchOptions } from '../../../lib/shared/searchOptions';
 import type { MatchesFound } from '../../../lib/shared/textMatches';
 import { cellOf, cellsOf } from './cells';
-import { layoutGrid } from './grid';
+import { gridWithin } from './grid';
+import { seenScreen } from './seen';
 import { type TerminalToWebview } from '../shared/protocol';
 import { inputChunks } from './inputChunks';
 import { resizeKeepingCursor } from '../shared/resizing';
 import { sizeWithin } from '../shared/size';
-import type { Renderer } from '../shared/settings';
 import type { WindowsPty } from '../shared/protocol';
 import { windowsPtyOptions } from '../shared/windowsPty';
 import type { FromScreen } from './store';
@@ -48,7 +47,6 @@ const resizeDelay = 50;
 
 export interface Xterm {
   readonly Terminal: typeof Terminal;
-  readonly FitAddon: typeof FitAddon;
   readonly WebglAddon: typeof WebglAddon;
   readonly UnicodeGraphemesAddon: typeof UnicodeGraphemesAddon;
 }
@@ -56,12 +54,10 @@ export interface Xterm {
 export function loadXterm(): Promise<Xterm> {
   return Promise.all([
     import('@xterm/xterm'),
-    import('@xterm/addon-fit'),
     import('@xterm/addon-webgl'),
     import('@xterm/addon-unicode-graphemes'),
-  ]).then(([xterm, fit, webgl, unicode]) => ({
+  ]).then(([xterm, webgl, unicode]) => ({
     Terminal: xterm.Terminal,
-    FitAddon: fit.FitAddon,
     WebglAddon: webgl.WebglAddon,
     UnicodeGraphemesAddon: unicode.UnicodeGraphemesAddon,
   }));
@@ -111,7 +107,6 @@ const glideOf = (smooth: boolean) => (smooth ? rowGlide : 0);
 
 export interface TerminalViewOptions {
   readonly tab: string;
-  readonly renderer: Renderer;
   readonly scrollback: number;
   readonly minimumContrastRatio: number;
   readonly windowsPty: WindowsPty | undefined;
@@ -128,7 +123,6 @@ const highlightLimit = 1000;
 
 export class TerminalView {
   private readonly terminal: Terminal;
-  private readonly fit: FitAddon;
   private finding:
     { readonly query: string; readonly options: SearchOptions } | undefined;
   private matches: readonly ScreenMatch[] = [];
@@ -147,7 +141,6 @@ export class TerminalView {
   private resizing: ReturnType<typeof setTimeout> | undefined;
   private size: string;
   private exited = false;
-  private webgl = false;
   private heading: Heading | undefined;
 
   constructor(
@@ -157,19 +150,17 @@ export class TerminalView {
   ) {
     this.probe.hidden = true;
     element.append(this.probe);
-    this.fit = new xterm.FitAddon();
     this.terminal = new xterm.Terminal({
       allowProposedApi: true,
       scrollback: options.scrollback,
       minimumContrastRatio: options.minimumContrastRatio,
       smoothScrollDuration: glideOf(options.scrolling().smooth),
       ...cursorOptions(options.cursor),
-      ...cellsOf(this.probe, this.webgl),
+      ...cellsOf(this.probe),
       theme: this.theme(),
       linkHandler: { activate: () => undefined },
       ...windowsPtyOptions(options.windowsPty),
     });
-    this.terminal.loadAddon(this.fit);
     this.terminal.loadAddon(new xterm.UnicodeGraphemesAddon());
     this.terminal.onWriteParsed(this.findAgain);
     this.terminal.attachCustomKeyEventHandler((event) => this.key(event));
@@ -212,11 +203,9 @@ export class TerminalView {
     this.terminal.onResize(this.showBar);
     this.terminal.buffer.onBufferChange(this.showBar);
     this.showBar();
-    if (options.renderer === 'webgl') {
-      this.useWebgl();
-    }
-    this.terminal.options = cellsOf(this.probe, this.webgl);
+    this.loadWebgl();
     this.layOut();
+    element.seenScreen = () => seenScreen(this.terminal);
     this.size = this.sizeKey();
     this.observer.observe(element);
     this.scheme.addEventListener('change', this.followScheme);
@@ -335,6 +324,7 @@ export class TerminalView {
     this.place.dispose();
     this.cursor.dispose();
     this.barShown.cancel();
+    this.element.seenScreen = undefined;
     this.terminal.dispose();
     this.bar.stop();
     setWheeled(this.element, 'rows', undefined);
@@ -342,19 +332,16 @@ export class TerminalView {
     this.probe.remove();
   }
 
-  private useWebgl(): void {
+  private loadWebgl(): void {
+    const webgl = new this.xterm.WebglAddon();
+    webgl.onContextLoss(() => {
+      webgl.dispose();
+      this.loadWebgl();
+    });
     try {
-      const webgl = new this.xterm.WebglAddon();
-      webgl.onContextLoss(() => {
-        webgl.dispose();
-        this.webgl = false;
-        this.terminal.options = cellsOf(this.probe, this.webgl);
-        this.layOut();
-      });
       this.terminal.loadAddon(webgl);
-      this.webgl = true;
     } catch {
-      this.webgl = false;
+      this.options.post({ type: 'noGpu' });
     }
   }
 
@@ -417,24 +404,18 @@ export class TerminalView {
   };
 
   readonly refit = () => {
-    this.terminal.options = cellsOf(this.probe, this.webgl);
+    this.terminal.options = cellsOf(this.probe);
     this.layOut();
   };
 
   private layOut(): void {
     this.snapToPixels();
     const { cols, rows } = this.terminal;
-    const drawn = this.element.querySelector('.xterm-screen');
-    const proposed = this.fit.proposeDimensions();
-    const grid = layoutGrid(
+    const grid = gridWithin(
       this.element.getBoundingClientRect(),
-      drawn?.getBoundingClientRect() ?? { width: 0, height: 0 },
+      cellOf(this.probe),
       { columns: cols, rows },
-      proposed === undefined
-        ? undefined
-        : { columns: proposed.cols, rows: proposed.rows },
-      this.webgl ? devicePixelRatio : undefined,
-      this.webgl ? cellOf(this.probe) : undefined,
+      devicePixelRatio,
       this.options.zoomed() ? 0 : undefined,
     );
     const within = sizeWithin(grid.columns, grid.rows);

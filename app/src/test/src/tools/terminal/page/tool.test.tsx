@@ -26,7 +26,6 @@ vi.mock('../../../../../tools/terminal/page/view', () => ({
 
 const settings: TerminalToWebview = {
   type: 'settings',
-  renderer: 'dom',
   scrollback: 1000,
   minimumContrastRatio: 4.5,
   windowsPty: undefined,

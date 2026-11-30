@@ -39,10 +39,7 @@ const clearScreen =
 
 export const ratios = [1, 1.25, 1.5, 1.75];
 
-const launchSwitches = [
-  '--force-color-profile=srgb',
-  ...(process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : []),
-];
+const launchSwitches = ['--force-color-profile=srgb'];
 
 const clearLine = process.platform === 'win32' ? 'Escape' : 'Control+U';
 
@@ -67,7 +64,7 @@ function writeSettings(style: CursorStyle, blink = false): void {
     JSON.stringify({
       theme: 'light',
       cursor: { style, width: cursorWidth, blink },
-      tools: { terminal: { ...shell, renderer: 'webgl' } },
+      tools: { terminal: shell },
     }),
   );
 }

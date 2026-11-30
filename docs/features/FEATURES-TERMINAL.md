@@ -48,7 +48,7 @@
 | --- | --- | --- | --- | --- | --- |
 | GPU rendering | Draw the screen with the GPU | — | Common | ✅ |  |
 | Font | Choose the font, its size and the line height | — | Core | ✅ |  |
-| Zoom | Make the text larger or smaller for now | — | Core | ✅ | From half the cell of the font to three times it; its exact steps with WebGL alone |
+| Zoom | Make the text larger or smaller for now | — | Core | ✅ | From half the cell of the font to three times it |
 | Ligatures | Join characters into the ligatures of the font | — | Common | ❌ |  |
 | Colors | Set the 16 colors, the background, text and selection | — | Core | ✅ |  |
 | Color schemes | Choose from ready-made sets of the colors | — | Common | ❌ | Each color set one by one in the settings |
@@ -57,7 +57,7 @@
 | Underline styles | Draw curly, dotted, dashed and double underlines, in a color of their own | SGR 4:3, SGR 58 | Common | ✅ |  |
 | Minimum contrast | Lighten or darken text too close to its background | — | Advanced | ✅ |  |
 | Wide characters | Draw emoji and East Asian characters two cells wide | — | Core | ✅ |  |
-| Box drawing | Draw the lines, blocks and Powerline symbols to fill their cells, joined row to row | — | Common | ✅ | Not by the DOM renderer, whose lines of the font leave gaps between rows |
+| Box drawing | Draw the lines, blocks and Powerline symbols to fill their cells, joined row to row | — | Common | ✅ |  |
 | Cursor style | A block, bar or underline, blinking or steady | DECSCUSR | Common | ✅ |  |
 | Synchronized output | Draw a burst of changes at once rather than as it comes | `CSI ? 2026 h` | Common | ✅ |  |
 | Images | Show images in the terminal | Sixel, iTerm2 images, kitty graphics | Common | ❌ |  |

@@ -5,6 +5,16 @@ import type { ElectronApplication, Page } from 'playwright-core';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import { closeOrKill, launchApp } from './appLaunch';
 import { waitFor } from '../helpers/fixtures';
+import {
+  colorsOf,
+  rowTexts,
+  runInTerminal,
+  sameColor,
+  terminalCanvas,
+  terminalDrawn,
+  terminalShot,
+  waitForRow,
+} from './terminalSeen';
 import { untilSettled } from './waits';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 
@@ -17,6 +27,8 @@ const hundredLines =
   process.platform === 'win32'
     ? '1..100 | % { "webgl-line$_" }'
     : 'for i in $(seq 1 100); do echo webgl-line$i; done';
+
+const printed = (row: string) => row === 'drawn-again';
 
 suite('Terminal under the WebGL renderer', () => {
   let folder: string;
@@ -60,18 +72,12 @@ suite('Terminal under the WebGL renderer', () => {
       path.join(profile, 'settings.user.json'),
       JSON.stringify({
         scrolling: { wheelRows: 3, smooth: false },
-        tools: { terminal: { ...shell, renderer: 'webgl' } },
+        tools: { terminal: shell },
       }),
     );
-    app = await launchApp(profile, {
-      before:
-        process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : [],
-    });
+    app = await launchApp(profile);
     page = await app.firstWindow();
-    await page
-      .locator('.terminal-screen canvas:not(.xterm-link-layer)')
-      .first()
-      .waitFor();
+    await terminalDrawn(page);
   });
 
   afterAll(async () => {
@@ -79,10 +85,8 @@ suite('Terminal under the WebGL renderer', () => {
     removeFolder(folder);
   });
 
-  test('runs a shell drawn by the WebGL renderer, its output found and scrolled back by the wheel, without falling back to the DOM renderer', async () => {
-    await page.locator('.terminal-screen').click();
-    await page.keyboard.type(hundredLines);
-    await page.keyboard.press('Enter');
+  test('runs a shell drawn by the WebGL renderer, its output found and scrolled back by the wheel, rather than by the DOM renderer xterm.js starts with', async () => {
+    await runInTerminal(page, hundredLines);
     await waitFor(
       async () => (await found('webgl-line100')).endsWith('of 1'),
       'the last line printed',
@@ -105,7 +109,7 @@ suite('Terminal under the WebGL renderer', () => {
     );
     assert.ok(
       await page
-        .locator('.terminal-screen canvas:not(.xterm-link-layer)')
+        .locator(terminalCanvas)
         .first()
         .evaluate(
           (canvas) =>
@@ -132,5 +136,38 @@ suite('Terminal under the WebGL renderer', () => {
         }),
       );
     assert.deepStrictEqual(stretched, []);
+  });
+
+  test('draws by the WebGL renderer again once its context is lost and not given back, showing what the shell prints after, rather than staying with the DOM renderer', async () => {
+    const before = await page.locator(terminalCanvas).first().elementHandle();
+    assert.ok(before);
+    await before.evaluate((canvas) => {
+      if (canvas instanceof HTMLCanvasElement) {
+        canvas
+          .getContext('webgl2')
+          ?.getExtension('WEBGL_lose_context')
+          ?.loseContext();
+      }
+    });
+    await waitFor(
+      async () => !(await before.evaluate((canvas) => canvas.isConnected)),
+      'the canvas of the lost context to go',
+      15_000,
+    );
+    await terminalDrawn(page);
+    await runInTerminal(page, 'echo drawn-again');
+    await waitForRow(page, printed, 'the echo');
+    await waitFor(async () => {
+      const shot = await terminalShot(page);
+      const row = rowTexts(shot.seen).findIndex(printed);
+      const [first, ...others] = colorsOf(shot, shot.cell(row, 0));
+      return (
+        first !== undefined && others.some((color) => !sameColor(color, first))
+      );
+    }, 'the echo drawn');
+    assert.strictEqual(
+      await page.locator('.terminal-screen .xterm-rows').count(),
+      0,
+    );
   });
 });

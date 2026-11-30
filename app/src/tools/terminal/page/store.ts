@@ -18,7 +18,14 @@ export type FromScreen = Extract<
   TerminalToHost,
   {
     readonly type:
-      'open' | 'input' | 'resize' | 'ack' | 'restart' | 'scrolled' | 'selected';
+      | 'open'
+      | 'input'
+      | 'resize'
+      | 'ack'
+      | 'restart'
+      | 'scrolled'
+      | 'selected'
+      | 'noGpu';
   }
 >;
 
@@ -106,7 +113,6 @@ export function createTerminalStore(
         case 'settings':
           set({
             settings: {
-              renderer: message.renderer,
               scrollback: message.scrollback,
               minimumContrastRatio: message.minimumContrastRatio,
               windowsPty: message.windowsPty,

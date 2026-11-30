@@ -1,5 +1,3 @@
-import type { Renderer } from './settings';
-
 export const viewVersion = 1;
 
 export const maxInputLength = 65_536;
@@ -45,6 +43,7 @@ export type TerminalToHost =
       readonly tab: string;
       readonly selection: CellRange | undefined;
     }
+  | { readonly type: 'noGpu' }
   | { readonly type: 'newTab' }
   | { readonly type: 'openFolder'; readonly folder: string }
   | { readonly type: 'browseFolders' }
@@ -53,7 +52,6 @@ export type TerminalToHost =
 export type TerminalToWebview =
   | {
       readonly type: 'settings';
-      readonly renderer: Renderer;
       readonly scrollback: number;
       readonly minimumContrastRatio: number;
       readonly windowsPty: WindowsPty | undefined;

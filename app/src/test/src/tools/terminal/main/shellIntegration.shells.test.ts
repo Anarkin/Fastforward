@@ -192,7 +192,6 @@ suite('Terminal folders in real shells', () => {
           {
             shell: shell.file ?? '',
             shellArgs: [...shell.args],
-            renderer: 'dom',
             scrollback: 1000,
             minimumContrastRatio: 1,
           },

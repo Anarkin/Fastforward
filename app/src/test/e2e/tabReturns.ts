@@ -66,16 +66,12 @@ const looksNow = (page: Page): Promise<TabLooks> =>
         at = at.parentElement
       ) {
         const { tagName } = at;
-        const classes = [...at.classList]
-          .filter((part) => !/^xterm-dom-renderer-owner-\d+$/.test(part))
-          .join('.');
+        const classes = [...at.classList].join('.');
         const name = `${tagName.toLowerCase()}${classes ? `.${classes}` : ''}`;
         const twins = [...(at.parentElement?.children ?? [])].filter(
           (other) =>
             other.tagName === tagName &&
-            [...other.classList]
-              .filter((part) => !/^xterm-dom-renderer-owner-\d+$/.test(part))
-              .join('.') === classes &&
+            [...other.classList].join('.') === classes &&
             (other === at || onScreen(other)),
         );
         steps.unshift(

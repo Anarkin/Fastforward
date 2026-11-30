@@ -17,7 +17,6 @@ suite('Terminal store', () => {
     const { receive } = store.getState();
     receive({
       type: 'settings',
-      renderer: 'dom',
       scrollback: 1000,
       minimumContrastRatio: 4.5,
       windowsPty: undefined,
@@ -35,7 +34,6 @@ suite('Terminal store', () => {
       {
         shown: '1',
         settings: {
-          renderer: 'dom',
           scrollback: 1000,
           minimumContrastRatio: 4.5,
           windowsPty: undefined,

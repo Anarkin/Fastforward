@@ -12,6 +12,15 @@ import {
 } from './tabReturns';
 import { waitFor } from '../helpers/fixtures';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
+import {
+  cursorDrawn,
+  rowTexts,
+  runInTerminal,
+  seenTerminal,
+  terminalDrawn,
+  terminalRows,
+  terminalShot,
+} from './terminalSeen';
 import { onceDrawn, untilSettled } from './waits';
 
 const windows = process.platform === 'win32';
@@ -41,34 +50,23 @@ let page: Page;
 
 interface TerminalLooks {
   readonly rows: readonly string[];
-  readonly selection: readonly string[];
-  readonly cursor: string | null;
+  readonly selection: unknown;
+  readonly cursor: 'block' | 'bar' | null;
 }
 
-const terminalLooks = (): Promise<TerminalLooks> =>
-  page.evaluate(() => {
-    const screen = document.querySelector('.terminal-screen');
-    return {
-      rows: [...(screen?.querySelectorAll('.xterm-rows > div') ?? [])].map(
-        (row) => (row.textContent ?? '').replaceAll(' ', ' ').trimEnd(),
-      ),
-      selection: [
-        ...(screen?.querySelectorAll<HTMLElement>('.xterm-selection div') ??
-          []),
-      ].map((part) => part.style.cssText),
-      cursor:
-        screen?.querySelector('.xterm-rows .xterm-cursor')?.className ?? null,
-    };
-  });
+const terminalLooks = async (): Promise<TerminalLooks> => {
+  const shot = await terminalShot(page);
+  return {
+    rows: rowTexts(shot.seen),
+    selection: shot.seen.selection ?? null,
+    cursor: cursorDrawn(shot),
+  };
+};
 
-async function run(command: string): Promise<void> {
-  await page.locator('.terminal-screen').click();
-  await page.keyboard.type(command);
-  await page.keyboard.press('Enter');
-}
+const run = (command: string) => runInTerminal(page, command);
 
 const lastRow = async () =>
-  (await terminalLooks()).rows.findLast((row) => row !== '') ?? '';
+  (await terminalRows(page)).findLast((row) => row !== '') ?? '';
 
 async function interrupted(): Promise<void> {
   const running = await lastRow();
@@ -92,7 +90,7 @@ function settledTerminal(): Promise<TerminalLooks> {
 }
 
 const rowShown = async (row: string) =>
-  (await terminalLooks()).rows.includes(row);
+  (await terminalRows(page)).includes(row);
 
 async function comesBack(left: TerminalLooks, away: number): Promise<void> {
   await showTab(page, away);
@@ -134,13 +132,14 @@ suite('Terminal tab shown again', () => {
     fs.writeFileSync(
       path.join(profile, 'settings.user.json'),
       JSON.stringify({
+        cursor: { style: 'block', blink: false },
         scrolling: { wheelRows: 2, smooth: false },
-        tools: { terminal: { ...shell, renderer: 'dom' } },
+        tools: { terminal: shell },
       }),
     );
     app = await launchApp(profile);
     page = await app.firstWindow();
-    await page.locator('.terminal-screen .xterm-rows').waitFor();
+    await terminalDrawn(page);
   });
 
   afterAll(async () => {
@@ -159,18 +158,15 @@ suite('Terminal tab shown again', () => {
       async () => !(await rowShown('line100')),
       'the terminal scrolled back',
     );
-    const rows = page.locator('.terminal-screen .xterm-rows > div');
-    const [first, last] = await Promise.all([
-      rows.nth(2).boundingBox(),
-      rows.nth(4).boundingBox(),
-    ]);
-    assert.ok(first && last);
-    await page.mouse.move(first.x + 2, first.y + first.height / 2);
+    const seen = await seenTerminal(page);
+    assert.ok(seen);
+    const middleOf = (row: number) => seen.top + (row + 0.5) * seen.rowHeight;
+    await page.mouse.move(seen.left + 2, middleOf(2));
     await page.mouse.down();
-    await page.mouse.move(last.x + 40, last.y + last.height / 2, { steps: 5 });
+    await page.mouse.move(seen.left + 40, middleOf(4), { steps: 5 });
     await page.mouse.up();
     await waitFor(
-      async () => (await terminalLooks()).selection.length > 0,
+      async () => (await seenTerminal(page))?.selection !== undefined,
       'the text selected',
     );
     const left = await settledTerminal();
@@ -201,8 +197,7 @@ suite('Terminal tab shown again', () => {
   test('brings back the shape a program gave the cursor and the cursor it hid, from a tab of another tool and from another terminal tab', async () => {
     await run(printing(['[6 q']));
     await waitFor(
-      async () =>
-        (await terminalLooks()).cursor?.includes('xterm-cursor-bar') === true,
+      async () => (await terminalLooks()).cursor === 'bar',
       'the bar the program asked for',
     );
     const bar = await settledTerminal();

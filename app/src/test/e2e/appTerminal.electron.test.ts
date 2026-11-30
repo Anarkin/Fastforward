@@ -6,10 +6,21 @@ import type { ElectronApplication, Page } from 'playwright-core';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
 import { closeOrKill, launchApp } from './appLaunch';
-import { barsOffGrid, gridLines } from './gridLines';
+import { gridLines, gridRuler } from './gridLines';
 import { barOf, barParts } from './scrollbarsShown';
 import { waitFor } from '../helpers/fixtures';
 import { writeSettings } from './settingsWritten';
+import {
+  textOn,
+  colorsOf,
+  rowTexts,
+  runInTerminal,
+  terminalDrawn,
+  terminalRows,
+  terminalShot,
+  waitForRow,
+  type Color,
+} from './terminalSeen';
 import { untilSettled } from './waits';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 
@@ -23,24 +34,26 @@ const shell =
     ? { shell: '', shellArgs: ['-NoLogo', '-NoProfile'] }
     : { shell: '/bin/bash', shellArgs: ['--norc', '--noprofile'] };
 
+const cursorBlue: Color = [0, 102, 204];
+
+const whiterThanForeground = 224;
+
+const square = '■';
+
 const settingsWith = (smooth: boolean) => ({
   scrolling: { wheelRows: 2, smooth },
-  tools: { terminal: { ...shell, renderer: 'dom' } },
+  tools: { terminal: shell },
 });
 
-function luminance(color: string): number {
-  const [red = 0, green = 0, blue = 0] = (color.match(/\d+/g) ?? []).map(
-    (channel) => {
-      const value = Number(channel) / 255;
-      return value <= 0.039_28
-        ? value / 12.92
-        : ((value + 0.055) / 1.055) ** 2.4;
-    },
-  );
+function luminance(color: Color): number {
+  const [red = 0, green = 0, blue = 0] = color.map((channel) => {
+    const value = channel / 255;
+    return value <= 0.039_28 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
-function contrast(foreground: string, background: string): number {
+function contrast(foreground: Color, background: Color): number {
   const [darker, lighter] = [
     luminance(foreground),
     luminance(background),
@@ -83,28 +96,29 @@ let profile: string;
 let app: ElectronApplication;
 let page: Page;
 
-function rows(): Promise<string[]> {
-  return page
-    .locator('.terminal-screen .xterm-rows > div')
-    .evaluateAll((divs) =>
-      divs.map((div) =>
-        (div.textContent ?? '').replaceAll('\u00a0', ' ').trimEnd(),
-      ),
-    );
-}
+const rows = () => terminalRows(page);
 
-function waitForRow(
-  matches: (row: string) => boolean,
-  what: string,
-): Promise<void> {
-  return waitFor(async () => (await rows()).some(matches), what, 30_000);
-}
+const rowShown = (matches: (row: string) => boolean, what: string) =>
+  waitForRow(page, matches, what);
 
-async function run(command: string): Promise<void> {
-  await page.locator('.terminal-screen').click();
-  await page.keyboard.type(command);
-  await page.keyboard.press('Enter');
-}
+const run = (command: string) => runInTerminal(page, command);
+
+const barsIn = async () => {
+  const shot = await terminalShot(page);
+  return shot.seen.rows.flatMap((cells, row) => {
+    const column = cells.lastIndexOf('|');
+    return column === -1
+      ? []
+      : [
+          {
+            column,
+            drawn: colorsOf(shot, shot.cell(row, column)).join(' '),
+          },
+        ];
+  });
+};
+
+const squares = (row: string) => row === square.repeat(4);
 
 suite('Terminal', () => {
   beforeAll(async () => {
@@ -125,9 +139,11 @@ suite('Terminal', () => {
       path.join(profile, 'settings.user.json'),
       JSON.stringify(settingsWith(true)),
     );
-    app = await launchApp(profile);
+    app = await launchApp(profile, {
+      before: ['--force-color-profile=srgb'],
+    });
     page = await app.firstWindow();
-    await page.locator('.terminal-screen .xterm-rows').waitFor();
+    await terminalDrawn(page);
   });
 
   afterAll(async () => {
@@ -135,7 +151,7 @@ suite('Terminal', () => {
     removeFolder(folder);
   });
 
-  test('draws what a program prints on the grid the viewer and the diff draw text on, an emoji joined from several code points or asked for by a selector two cells, so the same text lines up alike everywhere, to a pixel of the cell its renderer puts it in', async () => {
+  test('draws what a program prints on the grid the viewer and the diff draw text on, an emoji joined from several code points or asked for by a selector two cells, so the same text lines up alike everywhere, to the pixel', async () => {
     fs.writeFileSync(
       path.join(folder, 'work', 'grid.txt'),
       `${gridLines.join('\n')}\n`,
@@ -145,31 +161,28 @@ suite('Terminal', () => {
         ? 'Clear-Host; Get-Content -Encoding utf8 grid.txt'
         : 'clear; cat grid.txt',
     );
-    const bars = page
-      .locator('.terminal-screen .xterm-rows > div')
-      .filter({ hasText: '|' });
-    await waitFor(
-      async () => (await bars.count()) === gridLines.length,
-      'every line of the grid',
-    );
-    const offsets = await bars.evaluateAll(barsOffGrid);
+    const bars = await untilSettled(barsIn, 'every line of the grid', {
+      accepted: (found) => found.length === gridLines.length,
+    });
+    const [ruler] = bars;
+    assert.ok(ruler);
+    assert.ok(new Set(ruler.drawn.split(' ')).size > 1);
     assert.deepStrictEqual(
-      offsets.map((offset) => Math.abs(offset) < 1),
-      gridLines.slice(1).map(() => true),
-      JSON.stringify(offsets),
+      bars.map(({ column, drawn }) => [column, drawn === ruler.drawn]),
+      gridLines.map(() => [gridRuler.indexOf('|'), true]),
     );
   });
 
   test('runs a shell in the folder of its tab, showing what it prints', async () => {
     await run('echo fastforward-ok');
-    await waitForRow((row) => row === 'fastforward-ok', 'the echo');
+    await rowShown((row) => row === 'fastforward-ok', 'the echo');
     await run('ls');
-    await waitForRow((row) => row.includes('marker-file.txt'), 'the listing');
+    await rowShown((row) => row.includes('marker-file.txt'), 'the listing');
   });
 
   test('searches the output on Ctrl+Shift+F in a search floating over the terminal, coloring every match and the current one in the blue of the cursor with its white text, counting them and stepping through them on Enter, and gives the keyboard back to the shell on Escape, the matches no longer colored', async () => {
     await run('echo needle-one needle-two needle-three');
-    await waitForRow(
+    await rowShown(
       (row) =>
         row === 'needle-three' ||
         (row.startsWith('needle-one') && row.endsWith('needle-three')),
@@ -179,25 +192,19 @@ suite('Terminal', () => {
     const box = page.locator('.terminal .floating-search .search-box-input');
     await box.waitFor();
     await box.fill('needle-');
-    const shown = async () => ({
-      count: await page
-        .locator('.terminal .floating-search .search-count')
-        .evaluateAll((counts) => counts[0]?.textContent),
-      colored: await page.locator('.terminal-screen .xterm-decoration').count(),
-      current: await page
-        .locator('.terminal-screen .xterm-rows span')
-        .evaluateAll((spans) =>
-          spans
-            .filter(
-              (span) =>
-                !span.classList.contains('xterm-cursor') &&
-                getComputedStyle(span).backgroundColor === 'rgb(0, 102, 204)' &&
-                getComputedStyle(span).color === 'rgb(255, 255, 255)',
-            )
-            .map((span) => span.textContent)
-            .join(''),
-        ),
-    });
+    const shown = async () => {
+      const current = textOn(await terminalShot(page), cursorBlue);
+      return {
+        count: await page
+          .locator('.terminal .floating-search .search-count')
+          .evaluateAll((counts) => counts[0]?.textContent),
+        colored: await page
+          .locator('.terminal-screen .xterm-decoration')
+          .count(),
+        current: current.text,
+        white: current.colors.some(([, , blue]) => blue > whiterThanForeground),
+      };
+    };
     const found = await untilSettled(shown, 'the needles found');
     await box.press('Enter');
     const stepped = await untilSettled(shown, 'the next needle');
@@ -216,7 +223,12 @@ suite('Terminal', () => {
         ),
       },
       {
-        found: { count: '1 of 6', colored: true, current: 'needle-' },
+        found: {
+          count: '1 of 6',
+          colored: true,
+          current: 'needle-',
+          white: true,
+        },
         stepped: '2 of 6',
         closed: { colored: 0, current: '' },
         shell: true,
@@ -226,11 +238,11 @@ suite('Terminal', () => {
 
   test('scrolls back the rows of the setting for each notch of the wheel, at once and gliding there as the settings say, coming to rest on the same rows either way', async () => {
     await run(hundredLines);
-    await waitForRow((row) => row === 'line100', 'the last line');
+    await rowShown((row) => row === 'line100', 'the last line');
     for (const smooth of [false, true]) {
       await writeSettings(page, profile, settingsWith(smooth));
-      await page.locator('.terminal-screen .xterm-rows').waitFor();
-      await waitForRow((row) => /^line\d+$/.test(row), 'the lines again');
+      await terminalDrawn(page);
+      await rowShown((row) => /^line\d+$/.test(row), 'the lines again');
       const before = await rows();
       await page.locator('.terminal-screen').hover();
       await page.mouse.wheel(0, -100);
@@ -313,47 +325,51 @@ suite('Terminal', () => {
     assert.ok(screen);
     assert.ok(screen.x + screen.width <= box.left + 0.5);
     await run('echo back-below');
-    await waitForRow((row) => row === 'back-below', 'the screen below again');
+    await rowShown((row) => row === 'back-below', 'the screen below again');
   });
 
   test('keeps the shell running while the page reloads, showing what it printed before', async () => {
     await run('echo before-reload');
-    await waitForRow((row) => row === 'before-reload', 'the first echo');
+    await rowShown((row) => row === 'before-reload', 'the first echo');
     await page.reload();
-    await waitForRow((row) => row === 'before-reload', 'the restored screen');
+    await rowShown((row) => row === 'before-reload', 'the restored screen');
     await run('echo after-reload');
-    await waitForRow((row) => row === 'after-reload', 'the second echo');
+    await rowShown((row) => row === 'after-reload', 'the second echo');
   });
 
   test('lightens or darkens text to stay readable on its background, even blue on blue', async () => {
     await run(
       process.platform === 'win32'
-        ? `Write-Host "$([char]27)[34;44m$('hid' + 'den')$([char]27)[0m"`
-        : `printf '\\033[34;44m%s%s\\033[0m\\n' hid den`,
+        ? `Write-Host "$([char]27)[34;44m$([string][char]0x25A0 * 4)$([char]27)[0m"`
+        : `printf '\\033[34;44m\\342\\226\\240\\342\\226\\240\\342\\226\\240\\342\\226\\240\\033[0m\\n'`,
     );
-    const hidden = page.locator('.terminal-screen .xterm-rows span', {
-      hasText: /^hidden$/,
-    });
-    await hidden.waitFor();
-    const painted = await hidden.evaluate((span) => {
-      const style = getComputedStyle(span);
-      return { color: style.color, background: style.backgroundColor };
-    });
-    assert.ok(
-      contrast(painted.color, painted.background) >= 4.5,
-      JSON.stringify(painted),
-    );
+    await rowShown(squares, 'the squares, which fill their pixels whole');
+    const painted = await untilSettled(async () => {
+      const shot = await terminalShot(page);
+      const row = rowTexts(shot.seen).findIndex(squares);
+      const [background, ...others] = colorsOf(shot, shot.cell(row, 1));
+      assert.ok(background);
+      return {
+        background,
+        contrast: Math.max(
+          ...others.map((color) => contrast(color, background)),
+        ),
+      };
+    }, 'the squares drawn');
+    const [red, green, blue] = painted.background;
+    assert.ok(blue > red && blue > green, JSON.stringify(painted));
+    assert.ok(painted.contrast >= 4.5, JSON.stringify(painted));
   });
 
   test('starts a new shell on Enter once the shell exits', async () => {
     await run('exit');
-    await waitForRow(
+    await rowShown(
       (row) => row.includes(strings.terminal.exited(0)),
       'the exit to be told',
     );
     await page.keyboard.press('Enter');
     await run('echo restarted');
-    await waitForRow((row) => row === 'restarted', 'the echo of the new shell');
+    await rowShown((row) => row === 'restarted', 'the echo of the new shell');
   });
 
   test('asks before closing a terminal tab, keeping it on Escape and closing it on Enter, ending what runs in it', async () => {
@@ -367,7 +383,7 @@ suite('Terminal', () => {
       .locator('.submenu .menu-item', { hasText: strings.terminal.newTab })
       .click();
     await waitFor(async () => (await tabs.count()) === 2, 'a second tab');
-    await page.locator('.terminal-screen .xterm-rows').waitFor();
+    await terminalDrawn(page);
     const marker = `fastforward-orphan-check-${Date.now()}`;
     await run(
       process.platform === 'win32'
@@ -440,14 +456,14 @@ suite('Terminal', () => {
     );
     await page.keyboard.press('ControlOrMeta+Shift+W');
     await waitFor(async () => (await tabs.count()) === 1, 'the tab to close');
-    await page.locator('.terminal-screen .xterm-rows').waitFor();
+    await terminalDrawn(page);
   });
 
   test('offers a folder a command ran in under Terminal in the + menu, opening a terminal there', async () => {
     const inner = path.join(folder, 'work', 'inner');
     const tabs = page.locator('.tabs .tab');
     await run('echo counted');
-    await waitForRow((row) => row === 'counted', 'the echo');
+    await rowShown((row) => row === 'counted', 'the echo');
     const offered = page.locator('.submenu .menu-item', {
       hasText: /inner$/,
     });

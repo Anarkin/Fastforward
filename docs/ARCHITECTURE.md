@@ -74,4 +74,4 @@
 
 ### Terminal, `terminal`
 
-- Use `xterm.js` with its WebGL renderer on the page and `node-pty` for the shells, as VS Code does
+- Use `xterm.js` with its WebGL renderer on the page and `node-pty` for the shells, as VS Code does, but without falling back to its DOM renderer, as the app draws nothing else without a GPU either; WebGL is loaded anew once its context is lost, and where it does not load a notice says so, over the DOM renderer xterm.js starts with, which nothing is laid out for

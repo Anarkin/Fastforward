@@ -52,6 +52,11 @@ class QuietTerminal {
   refresh = quiet;
 }
 
+class QuietAddon {
+  onContextLoss() {}
+  dispose() {}
+}
+
 function withPage(
   run: (screen: HTMLElement, painted: () => void) => void,
 ): void {
@@ -103,21 +108,29 @@ function withPage(
 }
 
 suite('Terminal view', () => {
-  test('fits the terminal to its panel again once WebGL is lost, as the cells of the renderer it falls back to have another width, and the shell would go on writing lines of the old one', () => {
+  test('loads WebGL anew once its context is lost and not given back, as the views drawn with WebGPU ask for a new device, so the terminal is drawn again by the one renderer it has', () => {
     withPage((screen) => {
       const done: string[] = [];
-      let lose = noop;
+      const losing: (() => void)[] = [];
+      const posted: unknown[] = [];
+      class LosingWebgl {
+        onContextLoss(listener: () => void) {
+          losing.push(listener);
+        }
+        dispose() {
+          done.push('disposed');
+        }
+      }
       const xterm = posingAsXterm({
         Terminal: class extends QuietTerminal {
           readonly cols = 80;
           readonly rows = 24;
-          get options() {
-            return {};
+          readonly options = {};
+          loadAddon(addon: object) {
+            if (addon instanceof LosingWebgl) {
+              done.push('loaded');
+            }
           }
-          set options(_options: object) {
-            done.push('options');
-          }
-          loadAddon() {}
           attachCustomKeyEventHandler() {}
           onData() {}
           onResize() {}
@@ -125,29 +138,15 @@ suite('Terminal view', () => {
           focus() {}
           dispose() {}
         },
-        FitAddon: class {
-          proposeDimensions() {
-            done.push('propose');
-            return undefined;
-          }
-        },
-        WebglAddon: class {
-          onContextLoss(listener: () => void) {
-            lose = listener;
-          }
-          dispose() {}
-        },
-        UnicodeGraphemesAddon: class {
-          dispose() {}
-        },
+        WebglAddon: LosingWebgl,
+        UnicodeGraphemesAddon: QuietAddon,
       });
       const view = new TerminalView(xterm, screen, {
         tab: '1',
-        renderer: 'webgl',
         scrollback: 1000,
         minimumContrastRatio: 4.5,
         windowsPty: undefined,
-        post: noop,
+        post: (message) => posted.push(message),
         onCopy: noop,
         scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
         zoomed: () => false,
@@ -155,15 +154,88 @@ suite('Terminal view', () => {
         onFind: noop,
         onFound: noop,
       });
-      done.length = 0;
-      lose();
-      assert.deepStrictEqual(done, ['options', 'propose']);
+      losing[0]?.();
+      losing[1]?.();
+      assert.deepStrictEqual(done, [
+        'loaded',
+        'disposed',
+        'loaded',
+        'disposed',
+        'loaded',
+      ]);
+      assert.deepStrictEqual(posted, [
+        { type: 'open', tab: '1', columns: 80, rows: 24 },
+      ]);
       view.dispose();
+    });
+  });
+
+  test('tells that it cannot draw where WebGL does not load, at first or once its context is lost, and goes on running its shell', () => {
+    withPage((screen) => {
+      const posted: unknown[] = [];
+      let lose = noop;
+      let loads = true;
+      class LosingWebgl {
+        onContextLoss(listener: () => void) {
+          lose = listener;
+        }
+        dispose() {}
+      }
+      const xterm = posingAsXterm({
+        Terminal: class extends QuietTerminal {
+          readonly cols = 80;
+          readonly rows = 24;
+          readonly options = {};
+          loadAddon(addon: object) {
+            if (addon instanceof LosingWebgl && !loads) {
+              throw new Error('WebGL2 not supported');
+            }
+          }
+          attachCustomKeyEventHandler() {}
+          onData() {}
+          onResize() {}
+          open() {}
+          focus() {}
+          dispose() {}
+        },
+        WebglAddon: LosingWebgl,
+        UnicodeGraphemesAddon: QuietAddon,
+      });
+      const options = {
+        tab: '1',
+        scrollback: 1000,
+        minimumContrastRatio: 4.5,
+        windowsPty: undefined,
+        post: (message: unknown) => posted.push(message),
+        onCopy: noop,
+        scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
+        zoomed: () => false,
+        cursor: defaultCursorLook,
+        onFind: noop,
+        onFound: noop,
+      };
+      const opened = { type: 'open', tab: '1', columns: 80, rows: 24 };
+      const lost = new TerminalView(xterm, screen, options);
+      loads = false;
+      lose();
+      assert.deepStrictEqual(posted.splice(0), [opened, { type: 'noGpu' }]);
+      lost.dispose();
+      new TerminalView(xterm, screen, options).dispose();
+      assert.deepStrictEqual(posted, [{ type: 'noGpu' }, opened]);
     });
   });
 
   test('fits the terminal to at most 1000 columns and rows, as the shell runs at no more of them, and its lines would wrap apart from those shown', () => {
     withPage((screen) => {
+      const page = screen.ownerDocument.defaultView;
+      assert.ok(page);
+      const cell = screen.ownerDocument.createElement('span').style;
+      cell.width = '8px';
+      cell.lineHeight = '16px';
+      page.getComputedStyle = () => cell;
+      Object.assign(globalThis, { getComputedStyle: page.getComputedStyle });
+      screen.getBoundingClientRect = () =>
+        new page.DOMRect(0, 0, 8 * 1150, 16 * 1200);
       const fitted = { cols: 80, rows: 24 };
       const xterm = posingAsXterm({
         Terminal: class extends QuietTerminal {
@@ -186,19 +258,12 @@ suite('Terminal view', () => {
           }
           dispose() {}
         },
-        FitAddon: class {
-          proposeDimensions() {
-            return { cols: 1150, rows: 1200 };
-          }
-        },
-        UnicodeGraphemesAddon: class {
-          dispose() {}
-        },
+        WebglAddon: QuietAddon,
+        UnicodeGraphemesAddon: QuietAddon,
       });
       const posted: unknown[] = [];
       const view = new TerminalView(xterm, screen, {
         tab: '1',
-        renderer: 'dom',
         scrollback: 1000,
         minimumContrastRatio: 4.5,
         windowsPty: undefined,
@@ -245,18 +310,11 @@ suite('Terminal view', () => {
           focus() {}
           dispose() {}
         },
-        FitAddon: class {
-          proposeDimensions() {
-            return undefined;
-          }
-        },
-        UnicodeGraphemesAddon: class {
-          dispose() {}
-        },
+        WebglAddon: QuietAddon,
+        UnicodeGraphemesAddon: QuietAddon,
       });
       const view = new TerminalView(xterm, screen, {
         tab: '1',
-        renderer: 'dom',
         scrollback: 1000,
         minimumContrastRatio: 4.5,
         windowsPty: undefined,
@@ -312,14 +370,8 @@ suite('Terminal view', () => {
           focus() {}
           dispose() {}
         },
-        FitAddon: class {
-          proposeDimensions() {
-            return undefined;
-          }
-        },
-        UnicodeGraphemesAddon: class {
-          dispose() {}
-        },
+        WebglAddon: QuietAddon,
+        UnicodeGraphemesAddon: QuietAddon,
       });
       for (const windowsPty of [
         { backend: 'conpty', buildNumber: 26200 } as const,
@@ -327,7 +379,6 @@ suite('Terminal view', () => {
       ]) {
         new TerminalView(xterm, screen, {
           tab: '1',
-          renderer: 'dom',
           scrollback: 1000,
           minimumContrastRatio: 4.5,
           windowsPty,
@@ -364,14 +415,8 @@ suite('Terminal view', () => {
           focus() {}
           dispose() {}
         },
-        FitAddon: class {
-          proposeDimensions() {
-            return undefined;
-          }
-        },
-        UnicodeGraphemesAddon: class {
-          dispose() {}
-        },
+        WebglAddon: QuietAddon,
+        UnicodeGraphemesAddon: QuietAddon,
       });
       const asked: string[] = [];
       vi.stubGlobal('confirm', () => {
@@ -384,7 +429,6 @@ suite('Terminal view', () => {
       });
       const view = new TerminalView(xterm, screen, {
         tab: '1',
-        renderer: 'dom',
         scrollback: 1000,
         minimumContrastRatio: 4.5,
         windowsPty: undefined,
@@ -423,18 +467,11 @@ suite('Terminal view', () => {
             pasted.push(text);
           }
         },
-        FitAddon: class {
-          proposeDimensions() {
-            return undefined;
-          }
-        },
-        UnicodeGraphemesAddon: class {
-          dispose() {}
-        },
+        WebglAddon: QuietAddon,
+        UnicodeGraphemesAddon: QuietAddon,
       });
       const view = new TerminalView(xterm, screen, {
         tab: '1',
-        renderer: 'dom',
         scrollback: 1000,
         minimumContrastRatio: 4.5,
         windowsPty: undefined,

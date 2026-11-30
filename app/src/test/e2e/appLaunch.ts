@@ -137,7 +137,9 @@ function scaleAsked(scale: number | undefined): string[] {
 const gpuWithoutOne = [
   '--enable-unsafe-webgpu',
   '--ignore-gpu-blocklist',
-  ...(process.platform === 'linux' ? ['--use-webgpu-adapter=swiftshader'] : []),
+  ...(process.platform === 'linux'
+    ? ['--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader']
+    : []),
   ...(process.platform === 'win32' ? ['--disable-gpu-rasterization'] : []),
 ];
 

@@ -13,7 +13,6 @@ import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 const defaults: TerminalSettings = {
   shell: '',
   shellArgs: [],
-  renderer: 'webgl',
   scrollback: 10_000,
   minimumContrastRatio: 4.5,
 };

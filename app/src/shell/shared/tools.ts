@@ -41,10 +41,7 @@ import type {
   TerminalToHost,
   TerminalToWebview,
 } from '../../tools/terminal/shared/protocol';
-import {
-  renderers,
-  type TerminalSettings,
-} from '../../tools/terminal/shared/settings';
+import type { TerminalSettings } from '../../tools/terminal/shared/settings';
 
 export const tools = [
   'terminal',
@@ -166,7 +163,6 @@ export const toolSettingChoices: ReadonlyMap<string, readonly string[]> =
     ['tools.editor.endOfLine', editorEndings],
     ['tools.editor.charset', editorCharsets],
     ['tools.editor.indentStyle', indentStyles],
-    ['tools.terminal.renderer', renderers],
     ['tools.commander.sort.left.column', sortColumns],
     ['tools.commander.sort.right.column', sortColumns],
   ]);

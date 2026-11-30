@@ -67,17 +67,21 @@ export function cellBox(
 
 export function gridOf(
   rect: Box,
-  canvas: { readonly width: number; readonly height: number } | undefined,
+  canvas: { readonly width: number; readonly height: number },
   ratio: number,
 ): Box {
-  return canvas === undefined
-    ? rect
-    : {
-        left: rect.left,
-        top: rect.top,
-        width: canvas.width / ratio,
-        height: canvas.height / ratio,
-      };
+  return {
+    left: rect.left,
+    top: rect.top,
+    width: canvas.width / ratio,
+    height: canvas.height / ratio,
+  };
+}
+
+export function textCanvas(screen: Element): HTMLCanvasElement | null {
+  return screen.querySelector<HTMLCanvasElement>(
+    'canvas:not(.xterm-link-layer)',
+  );
 }
 
 export type CursorTerminal = Pick<
@@ -252,6 +256,7 @@ export class PageCursor {
     const { terminal } = this;
     this.blinkWithoutFocus();
     const screen = terminal.element?.querySelector('.xterm-screen') ?? null;
+    const canvas = screen === null ? null : textCanvas(screen);
     const cell = cursorCellOf(
       terminal.buffer.active,
       terminal.cols,
@@ -259,6 +264,7 @@ export class PageCursor {
     );
     if (
       screen === null ||
+      canvas === null ||
       cell === undefined ||
       !this.shown ||
       !this.initialized ||
@@ -269,12 +275,7 @@ export class PageCursor {
     }
     const ratio = devicePixelRatio;
     const rect = screen.getBoundingClientRect();
-    const canvas = screen.querySelector('canvas:not(.xterm-link-layer)');
-    const grid = gridOf(
-      canvas?.getBoundingClientRect() ?? rect,
-      canvas instanceof HTMLCanvasElement ? canvas : undefined,
-      ratio,
-    );
+    const grid = gridOf(canvas.getBoundingClientRect(), canvas, ratio);
     this.mark.paint(
       drawnCursor({
         cell: cellBox(grid, terminal.cols, terminal.rows, cell),

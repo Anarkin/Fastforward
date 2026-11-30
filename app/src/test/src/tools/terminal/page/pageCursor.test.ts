@@ -72,10 +72,6 @@ suite('Cursor the page draws over the terminal', () => {
       ),
       { left: 10, top: 20, width: 600, height: 1036 / 1.5 },
     );
-    assert.deepStrictEqual(
-      gridOf({ left: 10, top: 20, width: 600, height: 691 }, undefined, 1.5),
-      { left: 10, top: 20, width: 600, height: 691 },
-    );
   });
 
   test('hands xterm.js the style, the width of the bar in whole CSS pixels and the blinking of the setting, keeping a block or a bar as it is without the focus, and leaves the underline and the outline to the page', () => {

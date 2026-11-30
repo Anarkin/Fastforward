@@ -45,10 +45,7 @@ function fontOf(probe: HTMLElement): TerminalFont {
   return terminalFont(style.fontFamily, style.fontSize);
 }
 
-export function cellsOf(
-  probe: HTMLElement,
-  webgl: boolean,
-): TerminalFont & {
+export function cellsOf(probe: HTMLElement): TerminalFont & {
   readonly lineHeight: number;
   readonly letterSpacing: number;
 } {
@@ -78,10 +75,9 @@ export function cellsOf(
       glyph.fontBoundingBoxAscent + glyph.fontBoundingBoxDescent,
       devicePixelRatio,
     ),
-    letterSpacing:
-      webgl && Number.isFinite(advance)
-        ? letterSpacingFor(advance, glyph.width, devicePixelRatio)
-        : 0,
+    letterSpacing: Number.isFinite(advance)
+      ? letterSpacingFor(advance, glyph.width, devicePixelRatio)
+      : 0,
   };
 }
 

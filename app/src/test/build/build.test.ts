@@ -168,7 +168,6 @@ suite('Release build', { timeout: 30_000 }, () => {
       'dompurify/',
       'mermaid/',
       '@xterm/xterm/lib/',
-      '@xterm/addon-fit/',
       '@xterm/addon-webgl/',
       '@xterm/addon-unicode-graphemes/',
       'pdfjs-dist/',

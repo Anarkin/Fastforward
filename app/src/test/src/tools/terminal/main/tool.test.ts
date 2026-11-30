@@ -16,19 +16,26 @@ import {
 } from './toolFixtures';
 
 suite('Terminal tool', () => {
-  test('tells the page which renderer to use and how many lines to keep once it is ready, which build of Windows runs the shells, and the folders to offer', async () => {
+  test('tells the page how many lines to keep once it is ready, which build of Windows runs the shells, and the folders to offer', async () => {
     const { tool, page } = terminal();
     tool.ready(page);
     await until(() => page.messages.length === 2);
     assert.deepStrictEqual(page.messages, [
       {
         type: 'settings',
-        renderer: 'dom',
         scrollback: 5000,
         minimumContrastRatio: 21,
         windowsPty: { backend: 'conpty', buildNumber: 26200 },
       },
       { type: 'folders', folders: [] },
+    ]);
+  });
+
+  test('tells the window whose terminal cannot draw that it could not use the GPU', async () => {
+    const { page, send, notices } = terminal();
+    await send({ type: 'noGpu' });
+    assert.deepStrictEqual(notices, [
+      [page, { level: 'error', message: strings.terminal.noGpu }],
     ]);
   });
 
