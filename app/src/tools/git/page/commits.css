@@ -1,5 +1,5 @@
 .commit.checked-out .subject {
-  font-weight: 600;
+  font-weight: bold;
 }
 
 .commit.compare-from {

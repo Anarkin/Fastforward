@@ -48,7 +48,7 @@ suite('Style', () => {
       rendered(<CommitRowShown headCommit="a" />),
       'subject',
     );
-    looks(checkedOut, { 'font-weight': '600' });
+    looks(checkedOut, { 'font-weight': 'bold' });
     looks(withClass(rendered(<CommitRowShown headCommit="b" />), 'subject'), {
       'font-weight': undefined,
     });

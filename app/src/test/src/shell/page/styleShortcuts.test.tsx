@@ -188,7 +188,7 @@ suite('Style', () => {
       position: 'sticky',
       top: '0',
       background: 'var(--color-panel-background)',
-      'font-weight': '700',
+      'font-weight': 'bold',
     });
     const reach = sidesOf(heading, 'margin');
     const room = paddingOf(

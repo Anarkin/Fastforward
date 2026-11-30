@@ -33,7 +33,12 @@ import { HunkDivider } from '../../../../components/diff/page/rowParts';
 import { Crash } from '../../../../shell/page/errorBoundary';
 import { SkeletonRows } from '../../../../lib/page/skeleton';
 import { fileChange } from '../../../helpers/gitValues';
-import { allWithClass, rendered, withClass } from '../../../helpers/markup';
+import {
+  allWithClass,
+  descendants,
+  rendered,
+  withClass,
+} from '../../../helpers/markup';
 import {
   CommitRowShown,
   FileRowShown,
@@ -581,6 +586,46 @@ suite('Style', () => {
       looks(selectable, { 'user-select': 'text' });
     }
     looks(withClass(view, 'file-header'), { 'user-select': 'none' });
+  });
+
+  test('writes every text as normal or bold, rather than in weights between or beyond them, which some fonts draw alike and others do not', () => {
+    assert.deepStrictEqual(
+      [...css.matchAll(/font-weight:\s*([^;}]+)/g)]
+        .map(([, weight]) => weight.trim())
+        .filter((weight) => weight !== 'normal' && weight !== 'bold'),
+      [],
+    );
+  });
+
+  test('writes the bold text of Markdown in bold in its headings and the headers of its tables too, as the browser writes it bolder than the bold around it, in black', () => {
+    const bold = descendants(
+      rendered(
+        <div className="markdown">
+          <h1>
+            <strong />
+            <b />
+          </h1>
+          <table>
+            <thead>
+              <tr>
+                <th>
+                  <strong />
+                  <b />
+                </th>
+              </tr>
+            </thead>
+          </table>
+          <p>
+            <strong />
+            <b />
+          </p>
+        </div>,
+      ),
+    ).filter(({ tag }) => tag === 'strong' || tag === 'b');
+    assert.strictEqual(bold.length, 6);
+    for (const element of bold) {
+      looks(element, { 'font-weight': 'bold' });
+    }
   });
 
   test('sizes all text by the font size settings, or a multiple of them for the headings of Markdown, buttons and inputs included', () => {

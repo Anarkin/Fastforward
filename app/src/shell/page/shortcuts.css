@@ -56,7 +56,7 @@
 }
 
 .shortcuts-tool.open {
-  font-weight: 700;
+  font-weight: bold;
   background: var(--selection-background);
 }
 
@@ -78,7 +78,7 @@
 
 .shortcuts-count {
   flex: none;
-  font-weight: 400;
+  font-weight: normal;
   font-variant-numeric: tabular-nums;
   color: var(--muted-foreground);
 }
@@ -119,7 +119,7 @@
   z-index: 1;
   margin: 0 -16px;
   padding: var(--row-line-height) 16px;
-  font-weight: 700;
+  font-weight: bold;
   background: var(--color-panel-background);
 }
 

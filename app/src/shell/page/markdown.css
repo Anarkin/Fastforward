@@ -29,7 +29,6 @@
 .markdown h5,
 .markdown h6 {
   margin: 24px 0 16px;
-  font-weight: 600;
   line-height: 1.25;
 }
 
@@ -162,8 +161,9 @@
   border: 1px solid var(--color-border);
 }
 
-.markdown th {
-  font-weight: 600;
+.markdown b,
+.markdown strong {
+  font-weight: bold;
 }
 
 .markdown hr {

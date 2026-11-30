@@ -115,7 +115,7 @@
 }
 
 .about-name {
-  font-weight: 700;
+  font-weight: bold;
 }
 
 .about-body a {
@@ -182,7 +182,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 4px 4px 4px 16px;
-  font-weight: 700;
+  font-weight: bold;
   --button-background: var(--color-background);
   background: var(--color-background);
   border-radius: var(--radius) var(--radius) 0 0;
