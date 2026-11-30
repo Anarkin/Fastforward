@@ -29,7 +29,7 @@ async function viewed(tool: ShownViewer, file: string): Promise<void> {
 
 const modeButtons = ({ document }: ShownViewer) => [
   ...document.querySelectorAll<HTMLButtonElement>(
-    '.viewer .toolbar[role="group"] button',
+    `.viewer [aria-label="${strings.viewer.viewAs}"] button`,
   ),
 ];
 
@@ -52,6 +52,8 @@ const toolbar = (enabled: ReadonlySet<string>) =>
     strings.common.showWhitespace,
     strings.common.wrap,
     strings.viewer.realSize,
+    strings.common.zoomOut,
+    strings.common.zoomIn,
   ].map((said) => [said, !enabled.has(said)]);
 
 const kinds = [

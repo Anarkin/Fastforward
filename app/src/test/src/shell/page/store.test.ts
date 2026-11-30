@@ -23,6 +23,34 @@ const ask = (path: string) => ({
 });
 
 suite('Shell store', () => {
+  test('keeps the zoom of each tab apart, within its steps, while it is in the window as the same tool, posting none of it, and forgets it once the tab closes, moves away or turns into another tool', () => {
+    const { posted, store } = posting();
+    const { receive, measureZoom, zoomTab, resetTabZoom } = store.getState();
+    const tabs = (...shown: TabInfo[]) =>
+      receive({ type: 'tabs', tabs: shown, active: '1' });
+    const zooms = () => Object.fromEntries(store.getState().zooms);
+    tabs(terminal, git);
+    zoomTab('1', 1);
+    assert.deepStrictEqual(zooms(), {});
+    measureZoom({ size: 12, ch: 7.2, advance: 7, ratio: 1 });
+    zoomTab('1', 2);
+    zoomTab('2', -99);
+    assert.deepStrictEqual(zooms(), { 1: 2, 2: -3 });
+    tabs(git, terminal);
+    assert.deepStrictEqual(zooms(), { 1: 2, 2: -3 });
+    resetTabZoom('1');
+    zoomTab('2', 3);
+    assert.deepStrictEqual(zooms(), {});
+    zoomTab('1', 1);
+    zoomTab('2', 1);
+    tabs({ ...terminal, tool: 'viewer' }, git);
+    assert.deepStrictEqual(zooms(), { 2: 1 });
+    tabs(terminal);
+    tabs(terminal, git);
+    assert.deepStrictEqual(zooms(), {});
+    assert.deepStrictEqual(posted, []);
+  });
+
   test('keeps the color groups of the files and what it was told of the parts of paths, part by part', () => {
     const store = createShellStore(noop);
     const { receive } = store.getState();

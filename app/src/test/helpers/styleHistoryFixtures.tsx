@@ -13,7 +13,6 @@ import {
   MessagePanel,
 } from '../../tools/git/page/messagePanel';
 import { NavButtons } from '../../tools/git/page/navBar';
-import { Twisty } from '../../components/diff/page/twisty';
 import { treeIndent, twistyWidth } from '../../tools/git/page/treeLayout';
 import { changeClass, changeKind, changeMark } from '../../lib/page/fileStatus';
 import { WorktreeBar } from '../../tools/git/page/worktreeBar';
@@ -195,7 +194,7 @@ export function FolderRowShown() {
         {changeMark(undefined)}
       </span>
       <span className="tree-indent" style={{ width: 0 }} />
-      <Twisty open />
+      <span className="twisty">{strings.symbols.open}</span>
       <span className="path path-cut">
         <span className="path-piece">
           <span className="path-part">src</span>

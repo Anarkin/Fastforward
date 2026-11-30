@@ -106,9 +106,11 @@ function shiftMatters(key: string): boolean {
 }
 
 let macKeys = false;
+let windowsKeys = false;
 
 export function setKeyPlatform(platform: string): void {
   macKeys = platform === 'darwin';
+  windowsKeys = platform === 'win32';
 }
 
 export function usesMacKeys(): boolean {
@@ -137,9 +139,31 @@ export function letterTyped(press: KeyPress): string | undefined {
   return isLetter(letter) ? letter.toLowerCase() : undefined;
 }
 
+interface SignKeys {
+  readonly typed: readonly string[];
+  readonly windows: readonly number[];
+}
+
+const heldSigns: Readonly<Record<string, SignKeys>> = {
+  Plus: { typed: ['+', '='], windows: [187, 107] },
+  Minus: { typed: ['-'], windows: [189, 109] },
+};
+
+function signPressed({ typed, windows }: SignKeys, press: KeyPress): boolean {
+  return windowsKeys && press.keyCode
+    ? windows.includes(press.keyCode)
+    : typed.includes(press.key);
+}
+
 function keyMatches(combo: Combo, press: KeyPress): boolean {
   if (combo.key === anyLetter) {
     return letterTyped(press) !== undefined;
+  }
+  const held = combo.mod ? heldSigns[combo.key] : undefined;
+  if (held !== undefined) {
+    return (
+      signPressed(held, press) && !(combo.key === 'Minus' && press.shiftKey)
+    );
   }
   return isLetter(combo.key)
     ? letterOf(press) === combo.key
@@ -288,6 +312,21 @@ export function pressedAlone(press: Modifiers): boolean {
 
 export function wheeledAlone(wheel: Modifiers): boolean {
   return pressedAlone(wheel) && !wheel.shiftKey;
+}
+
+export function controlled(held: Pick<Modifiers, 'ctrlKey'>): boolean {
+  return held.ctrlKey;
+}
+
+const mostPinched = 30;
+
+export function pinches(
+  wheel: Pick<Modifiers, 'ctrlKey'> & { readonly deltaY: number },
+  controlHeld: boolean,
+): boolean {
+  return (
+    controlled(wheel) && !controlHeld && Math.abs(wheel.deltaY) < mostPinched
+  );
 }
 
 export function released(pointer: { readonly buttons: number }): boolean {

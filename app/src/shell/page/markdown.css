@@ -1,4 +1,5 @@
 .markdown {
+  --block-gap: calc(16 * var(--zoomed-pixel));
   line-height: 1.5;
   user-select: text;
 }
@@ -19,7 +20,7 @@
 .markdown pre,
 .markdown details,
 .markdown dl {
-  margin: 0 0 16px;
+  margin: 0 0 var(--block-gap);
 }
 
 .markdown h1,
@@ -28,7 +29,7 @@
 .markdown h4,
 .markdown h5,
 .markdown h6 {
-  margin: 24px 0 16px;
+  margin: calc(1.5 * var(--block-gap)) 0 var(--block-gap);
   line-height: 1.25;
 }
 
@@ -72,7 +73,7 @@
 }
 
 .markdown li > p {
-  margin-top: 16px;
+  margin-top: var(--block-gap);
 }
 
 .markdown > ul:first-child > li:first-child > p:first-child,
@@ -125,7 +126,7 @@
 .markdown pre {
   --scrollbar-round-start: var(--radius);
   --scrollbar-round-end: var(--radius);
-  padding: 16px;
+  padding: calc(16 * var(--zoomed-pixel));
   overflow: auto;
   line-height: 1.45;
   background: var(--color-border);
@@ -157,7 +158,7 @@
 
 .markdown th,
 .markdown td {
-  padding: 6px 13px;
+  padding: calc(6 * var(--zoomed-pixel)) calc(13 * var(--zoomed-pixel));
   border: 1px solid var(--color-border);
 }
 
@@ -168,17 +169,18 @@
 
 .markdown hr {
   height: 0.25em;
-  margin: 24px 0;
+  margin: calc(24 * var(--zoomed-pixel)) 0;
   background: var(--color-border);
   border: 0;
 }
 
 .markdown img {
   max-width: 100%;
+  zoom: var(--zoom, 1);
 }
 
 .markdown-diagram {
-  margin: 0 0 16px;
+  margin: 0 0 var(--block-gap);
 }
 
 .markdown-diagram img {
@@ -189,7 +191,7 @@
   flex: 1 1 0;
   box-sizing: border-box;
   min-width: 0;
-  padding: 16px 24px;
+  padding: calc(16 * var(--zoomed-pixel)) calc(24 * var(--zoomed-pixel));
   overflow-wrap: break-word;
 }
 

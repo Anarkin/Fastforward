@@ -16,11 +16,16 @@ import { ImagePane } from '../../../lib/page/images';
 import { imageType, vectorType } from '../../../lib/shared/images';
 import { MarkdownPane } from './markdownView';
 import { PdfPane } from './pdfView';
+import { fontZoomed } from '../../../lib/page/zoom';
+import { useRezoomed } from '../../../lib/page/zoomKeys';
+import { useTabZoom } from '../../../shell/page/tabZoom';
 import { viewerKeymap } from './keymap';
 import { previewEncoding, useWholeText } from './wholeText';
 import { keyPressed } from '../../../lib/page/shortcuts';
 import { previewUrl, type Preview } from './previews';
 import { imageScrolled } from './imageScroll';
+import { followDrag } from '../../../lib/page/followDrag';
+import { clicked } from '../../../lib/shared/keymap';
 import type { PdfControls } from './pdfPreview';
 import type { Viewing } from './viewing';
 import { documentKey, useViewer, useViewerActions } from './store';
@@ -33,6 +38,10 @@ const watchSize = (element: Element, changed: () => void) => {
   observer.observe(element);
   return () => observer.disconnect();
 };
+
+const overflows = (scroller: Element) =>
+  scroller.scrollWidth > scroller.clientWidth ||
+  scroller.scrollHeight > scroller.clientHeight;
 
 function MarkdownPreview({
   file,
@@ -68,6 +77,7 @@ function MarkdownPreview({
     },
   };
   const allAsked = useViewer((state) => state.allAsked);
+  const { fontSize } = useTabZoom(tab);
   if (tooLarge) {
     return (
       <div className="markdown-pane">
@@ -84,6 +94,7 @@ function MarkdownPreview({
       find={find}
       links={links}
       allAsked={allAsked}
+      fontSize={fontSize}
     />
   );
 }
@@ -106,7 +117,9 @@ export function PreviewBody({
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => body.current?.focus(), []);
   const { tab } = viewing;
-  const { keptViewer, keepViewer } = useViewerActions();
+  const zoom = useTabZoom(tab);
+  const { keptViewer, keepViewer, keepImageZoom } = useViewerActions();
+  const imageScale = useViewer((state) => state.imageZooms.get(tab)?.scale);
   const back = useRef(keptViewer(tab).preview);
   const centerImage = useCallback(() => {
     const scroller = body.current;
@@ -120,6 +133,23 @@ export function PreviewBody({
     }
   }, []);
   const holding = useRef<() => void>(undefined);
+  const heldAt = useRef<{ top: number; left: number }>(undefined);
+  const hold = (
+    scroller: HTMLElement,
+    place: NonNullable<typeof back.current>,
+  ) => {
+    holding.current?.();
+    back.current = place;
+    holding.current = holdBlockAtTop(
+      scroller,
+      place,
+      () => {
+        back.current = undefined;
+        heldAt.current = { top: scroller.scrollTop, left: scroller.scrollLeft };
+      },
+      watchSize,
+    );
+  };
   useEffect(() => () => holding.current?.(), []);
   useLayoutEffect(() => {
     const scroller = body.current;
@@ -136,27 +166,67 @@ export function PreviewBody({
       back.current = undefined;
       scroller.scrollTop = left.top;
     } else if (scroller.querySelector('.markdown')?.firstElementChild) {
-      holding.current = holdBlockAtTop(
-        scroller,
-        left,
-        () => {
-          back.current = undefined;
-        },
-        watchSize,
-      );
+      hold(scroller, left);
+    }
+  });
+  useRezoomed(zoom.scale, () => {
+    const scroller = body.current;
+    const place = back.current ?? keptViewer(tab).preview;
+    if (
+      preview === 'markdown' &&
+      scroller !== null &&
+      place?.block !== undefined
+    ) {
+      hold(scroller, place);
     }
   });
   const keeping = useRef(0);
   useLayoutEffect(() => {
-    if (preview === 'image' && !realSize) {
+    if (preview === 'image' && !realSize && imageScale === undefined) {
       back.current = undefined;
     }
-  }, [preview, realSize]);
+  }, [preview, realSize, imageScale]);
   const vector = imageType(file) === vectorType;
   const sizing = useMemo(
-    () => ({ vector, realSize, onRealSize: centerImage }),
-    [vector, realSize, centerImage],
+    () => ({
+      vector,
+      realSize,
+      onRealSize: centerImage,
+      scale: imageScale,
+      onShown: (shown: number) => {
+        const scroller = body.current;
+        keepImageZoom(tab, { shown });
+        scroller?.toggleAttribute('data-pans', overflows(scroller));
+      },
+    }),
+    [vector, realSize, centerImage, imageScale, keepImageZoom, tab],
   );
+  const pan = (event: React.PointerEvent<HTMLDivElement>) => {
+    const scroller = event.currentTarget;
+    if (
+      preview !== 'image' ||
+      clicked(viewerKeymap.panImage, event) === undefined ||
+      !(event.target instanceof Element) ||
+      event.target.closest('.viewer-image') === null ||
+      !overflows(scroller)
+    ) {
+      return;
+    }
+    event.preventDefault();
+    scroller.focus({ preventScroll: true });
+    scroller.setPointerCapture(event.pointerId);
+    scroller.toggleAttribute('data-panning', true);
+    const { clientX, clientY } = event;
+    const { scrollLeft, scrollTop } = scroller;
+    followDrag<PointerEvent>(
+      scroller,
+      (move) => {
+        scroller.scrollLeft = scrollLeft + clientX - move.clientX;
+        scroller.scrollTop = scrollTop + clientY - move.clientY;
+      },
+      () => scroller.toggleAttribute('data-panning', false),
+    );
+  };
   if (
     preview === 'pdf' &&
     viewing.error === undefined &&
@@ -169,7 +239,8 @@ export function PreviewBody({
           size={viewing.size}
           query={pdf.query}
           options={pdf.options}
-          zoomKeys={viewerKeymap.zoomPdf}
+          zoomOf={pdf.zoomOf}
+          onZoom={pdf.onZoom}
           placeOf={pdf.placeOf}
           onPlace={pdf.onPlace}
           onFound={pdf.onFound}
@@ -183,8 +254,10 @@ export function PreviewBody({
     <div
       className="column-body viewer-body viewer-preview"
       ref={body}
+      {...(preview === 'markdown' && fontZoomed(zoom))}
       tabIndex={0}
       data-column-focus=""
+      onPointerDown={pan}
       onScroll={(event) => {
         const scroller = event.currentTarget;
         if (back.current !== undefined || keeping.current !== 0) {
@@ -192,7 +265,13 @@ export function PreviewBody({
         }
         keeping.current = requestAnimationFrame(() => {
           keeping.current = 0;
-          if (back.current === undefined) {
+          const held = heldAt.current;
+          if (
+            back.current === undefined &&
+            (held?.top !== scroller.scrollTop ||
+              held.left !== scroller.scrollLeft)
+          ) {
+            heldAt.current = undefined;
             keepViewer(tab, {
               preview: {
                 top: scroller.scrollTop,
@@ -224,7 +303,9 @@ export function PreviewBody({
           <Words>{viewing.error}</Words>
         </div>
       ) : preview === 'image' ? (
-        <div className={`viewer-image${realSize ? ' real-size' : ''}`}>
+        <div
+          className={`viewer-image${realSize || imageScale !== undefined ? ' real-size' : ''}`}
+        >
           <ImagePane key={imageUrl} url={imageUrl} sizing={sizing} />
         </div>
       ) : (

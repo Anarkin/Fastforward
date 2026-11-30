@@ -48,7 +48,7 @@
 | --- | --- | --- | --- | --- | --- |
 | GPU rendering | Draw the screen with the GPU | — | Common | ✅ |  |
 | Font | Choose the font, its size and the line height | — | Core | ✅ |  |
-| Zoom | Make the text larger or smaller for now | — | Core | ❌ |  |
+| Zoom | Make the text larger or smaller for now | — | Core | ✅ | From half the cell of the font to three times it; its exact steps with WebGL alone |
 | Ligatures | Join characters into the ligatures of the font | — | Common | ❌ |  |
 | Colors | Set the 16 colors, the background, text and selection | — | Core | ✅ |  |
 | Color schemes | Choose from ready-made sets of the colors | — | Common | ❌ | Each color set one by one in the settings |

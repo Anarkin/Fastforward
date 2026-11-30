@@ -22,6 +22,11 @@ import { useEditorFinding } from './finding';
 import { EditorFindBar } from './findBar';
 import { EditorToolbar } from './toolbar';
 import { EditorAsks } from './asks';
+import { Toolbar } from '../../../lib/page/toolbar';
+import { fontZoomed } from '../../../lib/page/zoom';
+import { ZoomControl } from '../../../lib/page/zoomControl';
+import { useZoomKeys, useZoomWheel } from '../../../lib/page/zoomKeys';
+import { useTabZoom } from '../../../shell/page/tabZoom';
 
 export function Editor() {
   useEffect(startColorer, []);
@@ -45,6 +50,8 @@ export function Editor() {
   );
   const detectedLanguage = languageOf(file);
   const language = shownLanguage(languageChoice, detectedLanguage);
+  const tab = useEditor((state) => state.tab);
+  const zoom = useTabZoom(tab);
   const {
     host,
     view,
@@ -57,11 +64,12 @@ export function Editor() {
     setGoingToLine,
     lineCount,
     states,
-  } = useEditorView(language);
-  const tab = useEditor((state) => state.tab);
+  } = useEditorView(language, zoom.fontSize);
   const finder = useEditorFinding(view, findAsk, tab, states);
   const { keepEditing } = useEditorActions();
   const section = useRef<HTMLElement>(null);
+  useZoomKeys(zoom);
+  useZoomWheel(section, zoom.zoomBy);
   useFocusKeeper(section, (focus) => {
     if (tab !== undefined) {
       keepEditing(tab, { focus });
@@ -96,13 +104,18 @@ export function Editor() {
           />
         }
         status={
-          sized === undefined || said !== undefined ? (
-            <StatusLine font="monospace" empty />
-          ) : (
-            <StatusLine font="monospace">
-              <Chips chips={sized} />
-            </StatusLine>
-          )
+          <>
+            {sized === undefined || said !== undefined ? (
+              <StatusLine font="monospace" empty />
+            ) : (
+              <StatusLine font="monospace">
+                <Chips chips={sized} />
+              </StatusLine>
+            )}
+            <Toolbar className="column-actions">
+              <ZoomControl zoom={zoom} />
+            </Toolbar>
+          </>
         }
       />
       <div className="path-row editor-path search-area">
@@ -119,7 +132,11 @@ export function Editor() {
       <EditorFindBar view={view} finder={finder} findCount={findCount} />
       {said === undefined ? (
         <>
-          <div className="column-body editor-body" ref={host} />
+          <div
+            className="column-body editor-body"
+            ref={host}
+            {...fontZoomed(zoom)}
+          />
         </>
       ) : (
         <>

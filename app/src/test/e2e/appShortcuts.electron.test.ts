@@ -212,7 +212,7 @@ suite('App commander', () => {
     await waitFor(
       async () =>
         (await marks()).marked.join() ===
-        'Clipboard,Searching,Kept from the shell',
+        'Clipboard,Zoom,Searching,Kept from the shell',
       'every group of the terminal to be marked, as all of them show',
     );
     const focused = await commanderPage.evaluate(() =>

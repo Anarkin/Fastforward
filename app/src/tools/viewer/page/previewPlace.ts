@@ -3,10 +3,36 @@ import { restoreWhen } from '../../../lib/page/restore';
 interface PreviewPlace {
   readonly block?: number;
   readonly offset: number;
+  readonly share?: number;
 }
 
 const blocksOf = (scroller: Element) =>
   scroller.querySelector('.markdown')?.children ?? [];
+
+function gapAbove(
+  scroller: Element,
+  blocks: ArrayLike<Element>,
+  block: number,
+) {
+  const top = blocks[block]?.getBoundingClientRect().top ?? 0;
+  const above =
+    blocks[block - 1]?.getBoundingClientRect().bottom ??
+    scroller.getBoundingClientRect().top - scroller.scrollTop;
+  return top - above;
+}
+
+function shareOf(
+  scroller: Element,
+  blocks: ArrayLike<Element>,
+  block: number,
+  offset: number,
+): number {
+  const whole =
+    offset < 0
+      ? gapAbove(scroller, blocks, block)
+      : (blocks[block]?.getBoundingClientRect().height ?? 0);
+  return whole > 0 ? offset / whole : 0;
+}
 
 export function blockAtTop(scroller: Element): PreviewPlace {
   const top = scroller.getBoundingClientRect().top;
@@ -23,26 +49,36 @@ export function blockAtTop(scroller: Element): PreviewPlace {
     }
   }
   const shown = blocks[low];
-  return shown === undefined
-    ? { block: undefined, offset: 0 }
-    : { block: low, offset: top - shown.getBoundingClientRect().top };
+  if (shown === undefined) {
+    return { block: undefined, offset: 0 };
+  }
+  const offset = top - shown.getBoundingClientRect().top;
+  return {
+    block: low,
+    offset,
+    share: shareOf(scroller, blocks, low, offset),
+  };
 }
 
 function topOfBlock(
   scroller: Element,
-  { block, offset }: PreviewPlace,
+  { block, offset, share }: PreviewPlace,
 ): number | undefined {
   const blocks = blocksOf(scroller);
-  const shown =
-    block === undefined
-      ? undefined
-      : blocks[Math.min(block, blocks.length - 1)];
-  return shown === undefined
-    ? undefined
-    : shown.getBoundingClientRect().top -
-        scroller.getBoundingClientRect().top +
-        scroller.scrollTop +
-        offset;
+  const index =
+    block === undefined ? undefined : Math.min(block, blocks.length - 1);
+  const shown = index === undefined ? undefined : blocks[index];
+  if (index === undefined || shown === undefined) {
+    return undefined;
+  }
+  const { top, height } = shown.getBoundingClientRect();
+  const within =
+    share === undefined
+      ? offset
+      : share * (share < 0 ? gapAbove(scroller, blocks, index) : height);
+  return (
+    top - scroller.getBoundingClientRect().top + scroller.scrollTop + within
+  );
 }
 
 export const settleWait = 1500;

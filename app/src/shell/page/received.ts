@@ -1,11 +1,24 @@
 import { addNotice } from '../shared/notices';
 import { fileColorsOf } from '../../lib/page/fileColors';
 import { knownWith } from '../../lib/page/pathLooks';
-import type { ToWebview } from '../shared/protocol';
+import type { TabInfo, ToWebview } from '../shared/protocol';
 import { menuIn } from './openedMenu';
 import { withPopup } from './popups';
 import { windowConfirming } from './confirming';
 import type { ShellSource } from './state';
+
+function zoomsIn(
+  { tabs, zooms }: ShellSource,
+  shown: readonly TabInfo[],
+): ShellSource['zooms'] {
+  const kept = [...zooms].filter(([id]) => {
+    const tool = shown.find((tab) => tab.id === id)?.tool;
+    return (
+      tool !== undefined && tool === tabs?.find((tab) => tab.id === id)?.tool
+    );
+  });
+  return kept.length === zooms.size ? zooms : new Map(kept);
+}
 
 export function received(
   state: ShellSource,
@@ -23,6 +36,7 @@ export function received(
       return {
         tabs: message.tabs,
         active: message.active,
+        zooms: zoomsIn(state, message.tabs),
         menu:
           menuIn(state.menu, message.active) === undefined
             ? undefined

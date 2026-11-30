@@ -5,11 +5,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { wheeled, type Binding } from '../../../lib/shared/keymap';
-import { setWheeled } from '../../../lib/page/scrollbarLinks';
 import type { PdfPlace } from '../shared/pdf';
 import type { ShownPdf } from './pdfDocument';
 import type { PdfFound } from './pdfFinds';
+import type { PdfZoom } from './pdfZoom';
 import { holdPdfStyles, type HeldPdfStyles } from './pdfStyles';
 import type { SearchOptions } from '../../../lib/shared/searchOptions';
 
@@ -18,7 +17,8 @@ export function PdfPane({
   size,
   query,
   options,
-  zoomKeys,
+  zoomOf,
+  onZoom,
   placeOf,
   onPlace,
   onFound,
@@ -28,7 +28,8 @@ export function PdfPane({
   size: number;
   query: string;
   options: SearchOptions;
-  zoomKeys: Binding<true>;
+  zoomOf: () => PdfZoom | undefined;
+  onZoom: (zoom: PdfZoom) => void;
   placeOf: (fingerprint: string) => Promise<PdfPlace | undefined>;
   onPlace: (fingerprint: string, place: PdfPlace) => void;
   onFound: (found: PdfFound) => void;
@@ -39,6 +40,8 @@ export function PdfPane({
   const [failure, setFailure] = useState<string>();
   const placeOfEvent = useEffectEvent(placeOf);
   const placeEvent = useEffectEvent(onPlace);
+  const zoomOfEvent = useEffectEvent(zoomOf);
+  const zoomEvent = useEffectEvent(onZoom);
   const foundEvent = useEffectEvent(onFound);
   const shownEvent = useEffectEvent(onShown);
   const queryEvent = useEffectEvent(() => query);
@@ -95,6 +98,8 @@ export function PdfPane({
           {
             placeOf: (fingerprint) => placeOfEvent(fingerprint),
             onPlace: (fingerprint, place) => placeEvent(fingerprint, place),
+            zoomOf: () => zoomOfEvent(),
+            onZoom: (zoom) => zoomEvent(zoom),
             onFound: (found) => foundEvent(found),
             onFailure: failed,
           },
@@ -111,23 +116,12 @@ export function PdfPane({
         }, failed);
       },
     );
-    const zoom = (event: WheelEvent) => {
-      if (wheeled(zoomKeys, event) === undefined || event.deltaY === 0) {
-        return;
-      }
-      event.preventDefault();
-      shown.current?.zoomBy(event.deltaY < 0 ? 1 : -1);
-    };
-    element.addEventListener('wheel', zoom, { passive: false });
-    setWheeled(element, 'rows', zoom);
     return () => {
-      element.removeEventListener('wheel', zoom);
-      setWheeled(element, 'rows', undefined);
       leaving.abort();
       shown.current = undefined;
       shownEvent(undefined);
     };
-  }, [url, size, zoomKeys]);
+  }, [url, size]);
 
   return (
     <div className="pdf-pane">

@@ -61,6 +61,7 @@ export interface CellsShown {
   readonly font: CellFont;
   readonly dotLook: DotLook | undefined;
   readonly lineHeight: number;
+  readonly zoom: number;
   readonly showWhitespace: boolean;
   readonly syntax: Pick<ReadonlyMap<string, readonly SyntaxRange[]>, 'get'>;
   readonly words: WordRanges;
@@ -504,7 +505,8 @@ export class DiffCells {
       return;
     }
     const ratio = devicePixelRatio;
-    const text = Math.round((box.code + codePadding) * ratio) - left;
+    const text =
+      Math.round((box.code + codePadding * shown.zoom) * ratio) - left;
     const advance = Math.round(shown.font.char * ratio);
     const row = Math.round(shown.lineHeight * ratio);
     const columns = this.columnsOf(pane);
@@ -567,8 +569,9 @@ export class DiffCells {
           : undefined,
       });
     }
-    const numbers = Math.round((box.code - box.left) / numberWidth);
-    const line = text - Math.floor(codePadding * ratio);
+    const number = numberWidth * shown.zoom;
+    const numbers = Math.round((box.code - box.left) / number);
+    const line = text - Math.floor(codePadding * shown.zoom * ratio);
     const cells: ShownRows = {
       rows,
       parts,
@@ -592,9 +595,8 @@ export class DiffCells {
           (_, column) =>
             text -
             Math.round(
-              (codePadding +
-                numberPadding +
-                (numbers - 1 - column) * numberWidth) *
+              ((codePadding + numberPadding) * shown.zoom +
+                (numbers - 1 - column) * number) *
                 ratio,
             ),
         ),

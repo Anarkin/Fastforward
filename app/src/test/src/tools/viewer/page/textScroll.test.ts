@@ -7,6 +7,7 @@ import {
   scrolled,
   textEnds,
   textThumb,
+  topShown,
   topWithin,
 } from '../../../../../tools/viewer/page/textScroll';
 import {
@@ -37,6 +38,14 @@ suite('Commander viewer', () => {
     assert.strictEqual(topWithin(-3, 100, 20), 0);
     assert.strictEqual(topWithin(95, 100, 20), 80);
     assert.strictEqual(topWithin(4, 10, 20), 0);
+  });
+
+  test('stays at the row on top as the screen grows past the rows read, until the rest is read, and holds the end of the file to the bottom only once it is read, as zooming out far moved the text up for good', () => {
+    const read = rows(70);
+    assert.strictEqual(topShown(read, 24, 48, 10_000), 24);
+    assert.strictEqual(topShown(read, 24, 48, 700), 22);
+    assert.strictEqual(topShown(read, 10, 48, 700), 10);
+    assert.strictEqual(topShown([], 0, 48, 700), 0);
   });
 
   test('places the thumb by the bytes above the top row among those above the last screen, so it ends where the last screen shows, and sizes it by the rows on screen among the rows the bytes of the file make', () => {

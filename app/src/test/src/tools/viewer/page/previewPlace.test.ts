@@ -15,7 +15,7 @@ function preview(blocks: number) {
   const markdown = document.createElement('div');
   markdown.className = 'markdown';
   scroller.append(markdown);
-  const place = { scrolled: 0, grown: 0, reads: 0 };
+  const place = { scrolled: 0, grown: 0, reads: 0, scale: 1, gap: 0, rows: 1 };
   Object.defineProperty(scroller, 'scrollTop', {
     get: () => place.scrolled,
     set: (top: number) => {
@@ -30,9 +30,10 @@ function preview(blocks: number) {
       const top =
         100 -
         place.scrolled +
-        index * blockHeight +
+        (place.gap + index * (blockHeight * place.rows + place.gap)) *
+          place.scale +
         (index > 0 ? place.grown : 0);
-      return rectOf(top, top + blockHeight);
+      return rectOf(top, top + blockHeight * place.rows * place.scale);
     };
     markdown.append(block);
   }
@@ -59,8 +60,56 @@ suite('The place of a Markdown preview', () => {
     place.scrolled = 5000 + 7;
     place.reads = 0;
 
-    assert.deepStrictEqual(blockAtTop(scroller), { block: 250, offset: 7 });
+    assert.deepStrictEqual(blockAtTop(scroller), {
+      block: 250,
+      offset: 7,
+      share: 7 / blockHeight,
+    });
     assert.ok(place.reads < 40, `${place.reads} blocks read`);
+  });
+
+  test('comes back as far down the block it was at as before once the block is larger or smaller, as zoomed or after a restart at 100%, and as many pixels down it from a version that kept no share of it', () => {
+    const { scroller, place } = preview(100);
+    place.scrolled = 10 * blockHeight + 5;
+    const kept = blockAtTop(scroller);
+    const heldAt = (scale: number, at: { block?: number; offset: number }) => {
+      place.scale = scale;
+      holdBlockAtTop(
+        scroller,
+        at,
+        () => {},
+        () => () => {},
+      )();
+      return place.scrolled;
+    };
+    for (const scale of [3, 0.5, 1]) {
+      assert.strictEqual(heldAt(scale, kept), (10 * blockHeight + 5) * scale);
+    }
+    assert.strictEqual(
+      heldAt(2, { block: 10, offset: 5 }),
+      10 * blockHeight * 2 + 5,
+    );
+  });
+
+  test('comes back as far up the gap above a block as before once zoomed, the padding above the first one too, though its text wraps onto more rows', () => {
+    for (const block of [0, 10]) {
+      const { scroller, place } = preview(100);
+      place.gap = 10;
+      place.scrolled = 10 + block * (blockHeight + 10) - 4;
+      const kept = blockAtTop(scroller);
+      place.scale = 3;
+      place.rows = 4;
+      holdBlockAtTop(
+        scroller,
+        kept,
+        () => {},
+        () => () => {},
+      )();
+      assert.strictEqual(
+        place.scrolled,
+        (10 + block * (4 * blockHeight + 10) - 4) * 3,
+      );
+    }
   });
 
   test('keeps the block it comes back to at the top while what is above it grows, as images and diagrams lay out, until the preview settles or is scrolled by hand', () => {

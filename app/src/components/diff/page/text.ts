@@ -20,6 +20,7 @@ import { codeSnapOf, codeStarts, sameSnap, type CodeSnap } from './codeSnap';
 export function useCodeSnap(
   listRef: RefObject<HTMLDivElement | null>,
   snapDiffCode: DiffMeasuring['snapCode'],
+  padding: number,
   laidOut: readonly unknown[],
 ): void {
   const snapCode = useCallback(() => {
@@ -27,7 +28,7 @@ export function useCodeSnap(
     if (!element) {
       return false;
     }
-    const starts = codeStarts(element);
+    const starts = codeStarts(element, padding);
     snapDiffCode((last) => {
       const next = codeSnapOf(starts, devicePixelRatio, last);
       return sameSnap(last, next) ? last : next;
@@ -36,7 +37,7 @@ export function useCodeSnap(
       starts.inline !== undefined ||
       (starts.left !== undefined && starts.right !== undefined)
     );
-  }, [listRef, snapDiffCode]);
+  }, [listRef, snapDiffCode, padding]);
   const snapped = useRef<readonly unknown[]>(undefined);
   useLayoutEffect(() => {
     const kept = snapped.current;

@@ -16,6 +16,8 @@ import { received } from './received';
 import { withPopup } from './popups';
 import { nextMenu } from './openedMenu';
 import { lookAsker } from './lookAsker';
+import { withEntry } from '../../lib/page/tabKeyed';
+import { steppedZoom } from '../../lib/page/zoom';
 import { pathMenuAsks } from './pathMenuAsks';
 
 export function createShellStore(
@@ -194,6 +196,24 @@ export function createShellStore(
         set({ imageView: view });
         post({ type: 'setImageView', view });
       },
+      measureZoom: (zoomBase) => set({ zoomBase }),
+      zoomTab: (tab, steps) =>
+        set(({ zoomBase, zooms }) => {
+          if (zoomBase === undefined) {
+            return {};
+          }
+          const { advance } = zoomBase;
+          const shown = steppedZoom(zooms.get(tab) ?? 0, 0, advance);
+          return {
+            zooms: withEntry(
+              zooms,
+              tab,
+              steppedZoom(shown, steps, advance) || undefined,
+            ),
+          };
+        }),
+      resetTabZoom: (tab) =>
+        set(({ zooms }) => ({ zooms: withEntry(zooms, tab, undefined) })),
       copyText: (text) => post({ type: 'copyText', text }),
       badgeTaskbar: (tool, png) =>
         post({

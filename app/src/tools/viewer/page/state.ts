@@ -7,6 +7,8 @@ import type { PdfPlace } from '../shared/pdf';
 import type { ListedVersions } from '../../../components/versions/shared/versions';
 import type { ViewMode } from './keymap';
 import type { KeptViewer, ViewerTabView } from './tabParts';
+import type { ImageZoom } from './imageZoom';
+import type { PdfZoom } from './pdfZoom';
 import type { ToViewer, ViewerRequest, Viewing } from './viewing';
 
 export interface ViewerChoices {
@@ -27,6 +29,8 @@ export interface ViewerSource {
   readonly tabViews: ReadonlyMap<string, ViewerTabView>;
   readonly places: ReadonlyMap<string, number>;
   readonly caches: ReadonlyMap<string, Partial<KeptViewer>>;
+  readonly pdfZooms: ReadonlyMap<string, PdfZoom>;
+  readonly imageZooms: ReadonlyMap<string, ImageZoom>;
   readonly anchors: ReadonlyMap<string, string>;
   readonly allAsked: number;
 }
@@ -60,6 +64,8 @@ export interface ViewerActions {
     place: PdfPlace,
   ) => void;
   readonly flushPdfPlace: () => void;
+  readonly keepPdfZoom: (tab: string, zoom: PdfZoom) => void;
+  readonly keepImageZoom: (tab: string, change: ImageZoom) => void;
   readonly choose: (choices: Partial<ViewerChoices>) => void;
   readonly chooseVersion: (rev: string | undefined) => void;
   readonly editTabSizeSource: () => void;
@@ -95,6 +101,8 @@ export const viewerDefaults: ViewerSource = {
   tabViews: new Map(),
   places: new Map(),
   caches: new Map(),
+  pdfZooms: new Map(),
+  imageZooms: new Map(),
   anchors: new Map(),
   allAsked: 0,
 };

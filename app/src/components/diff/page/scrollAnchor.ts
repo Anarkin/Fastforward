@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { DiffRow } from './rows';
 import type { WrapColumns } from './rowMeasures';
+import { rowsBefore, stillAt } from '../../../lib/page/zoom';
 
 export function rowAnchors(
   rows: readonly DiffRow[],
@@ -84,6 +85,18 @@ export function anchoredScrollTop(
   );
 }
 
+type Adjusts = Virtualizer<
+  HTMLDivElement,
+  Element
+>['shouldAdjustScrollPositionOnItemSizeChange'];
+
+function adjusts(
+  virtualizer: Virtualizer<HTMLDivElement, Element>,
+  decide: Adjusts,
+): void {
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = decide;
+}
+
 interface Anchored {
   readonly key: string;
   readonly diff: number;
@@ -115,20 +128,45 @@ export function useScrollAnchor({
   readonly line: number;
   readonly diff: number;
 }): void {
-  const layoutKey = `${split}:${wordWrap ? `${columns?.left}:${columns?.right}` : ''}`;
+  const layoutKey = `${split}:${line}:${wordWrap ? `${columns?.left}:${columns?.right}` : ''}`;
   const anchor = useRef<
     (Anchored & { readonly at: ScrollAnchor | undefined }) | undefined
   >(undefined);
+  const placed = useRef<
+    { readonly top: number; readonly rows: Laid } | undefined
+  >(undefined);
   const drawn = useRef(shown);
+  const letGo = () => {
+    placed.current = undefined;
+    adjusts(virtualizer, undefined);
+  };
+  const placeAt = (at: ScrollAnchor) => {
+    const rows = virtualizer.measurementsCache;
+    const anchored = anchoredScrollTop(at, rows, shown, line);
+    const top =
+      anchored === undefined ? undefined : rowsBefore(anchored, line) * line;
+    if (top !== undefined && top !== list.current?.scrollTop) {
+      virtualizer.scrollToOffset(top);
+    }
+    placed.current = { top: list.current?.scrollTop ?? 0, rows };
+    adjusts(
+      virtualizer,
+      (item, _, { scrollOffset }) =>
+        !stillAt(placed.current?.top, list.current?.scrollTop ?? 0) &&
+        item.start < (scrollOffset ?? 0),
+    );
+  };
   const anchorNow = useEffectEvent(() => {
     const element = list.current;
     if (
       element === null ||
       anchor.current?.key !== layoutKey ||
-      drawn.current !== shown
+      drawn.current !== shown ||
+      stillAt(placed.current?.top, element.scrollTop)
     ) {
       return;
     }
+    letGo();
     anchor.current = {
       key: layoutKey,
       diff,
@@ -151,17 +189,20 @@ export function useScrollAnchor({
     const now = { key: layoutKey, diff, shown };
     if (last?.at !== undefined && reanchors(last, now)) {
       anchor.current = { ...now, at: last.at };
-      const top = anchoredScrollTop(
-        last.at,
-        virtualizer.measurementsCache,
-        shown,
-        line,
-      );
-      if (top !== undefined && top !== list.current?.scrollTop) {
-        virtualizer.scrollToOffset(top);
+      placeAt(last.at);
+      return;
+    }
+    if (
+      last?.at !== undefined &&
+      last.diff === diff &&
+      stillAt(placed.current?.top, list.current?.scrollTop ?? 0)
+    ) {
+      if (placed.current?.rows !== virtualizer.measurementsCache) {
+        placeAt(last.at);
       }
       return;
     }
+    letGo();
     anchor.current = {
       ...now,
       at: scrollAnchor(

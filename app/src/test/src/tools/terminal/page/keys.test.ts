@@ -51,6 +51,17 @@ suite('Terminal keys', () => {
     assert.strictEqual(terminalKey(keyPress('w', ctrl), false), 'shell');
   });
 
+  test('leaves zooming to the app, held down too, but Ctrl+Shift+- to the shell, whose undo it is', () => {
+    assert.strictEqual(terminalKey(keyPress('+', ctrl), false), 'app');
+    assert.strictEqual(terminalKey(keyPress('=', ctrl), false), 'app');
+    assert.strictEqual(
+      terminalKey(keyPress('-', { ...ctrl, repeat: true }), false),
+      'app',
+    );
+    assert.strictEqual(terminalKey(keyPress('0', ctrl), false), 'app');
+    assert.strictEqual(terminalKey(keyPress('_', ctrlShift), false), 'shell');
+  });
+
   test('leaves opening a new window to the app, but Ctrl+N to the shell, whose history it steps through', () => {
     assert.strictEqual(terminalKey(keyPress('N', ctrlShift), false), 'app');
     assert.strictEqual(terminalKey(keyPress('n', ctrl), false), 'shell');

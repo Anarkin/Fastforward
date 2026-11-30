@@ -255,7 +255,10 @@ suite('App', () => {
     const field = page.locator('.search-box-input');
     await waitForFocus(field, 'the find field');
     assert.strictEqual(await diff.locator('.diff-options').count(), 1);
-    assert.strictEqual(await diff.locator('.column-actions').count(), 0);
+    assert.strictEqual(
+      await diff.locator('.column-actions > :not(.zoom-control)').count(),
+      0,
+    );
     const titles = (selector: string, attribute = 'data-tip') =>
       diff
         .locator(selector)

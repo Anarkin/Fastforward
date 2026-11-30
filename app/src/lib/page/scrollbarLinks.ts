@@ -18,7 +18,7 @@ const wheeled = new WeakMap<Element, Map<string, Wheeled>>();
 
 export function setWheeled(
   element: Element,
-  along: 'rows' | 'columns',
+  along: 'rows' | 'columns' | 'zoom',
   turn: Wheeled | undefined,
 ): void {
   const turns = wheeled.get(element) ?? new Map<string, Wheeled>();
@@ -43,6 +43,7 @@ export function setStoodFor(standIn: Element, view: ViewOf | undefined): void {
 }
 
 export function wheeledAround(element: Element): Wheeled[] {
+  const zooms: Wheeled[] = [];
   const found: Wheeled[] = [];
   for (
     let at: Element | null = stoodFor.get(element)?.() ?? element;
@@ -50,13 +51,17 @@ export function wheeledAround(element: Element): Wheeled[] {
     at = at.parentElement
   ) {
     const turns = wheeled.get(at);
+    const zoom = turns?.get('zoom');
+    if (zoom !== undefined) {
+      zooms.push(zoom);
+    }
     found.push(
       ...(turns
         ? ['rows', 'columns'].flatMap((along) => turns.get(along) ?? [])
         : []),
     );
   }
-  return found;
+  return [...zooms, ...found];
 }
 
 const columnScrollers = new WeakMap<Element, HeldScroller>();

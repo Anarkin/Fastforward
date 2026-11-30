@@ -1,4 +1,5 @@
 import { findBindings } from '../../../lib/page/findKeys';
+import { zoomBindings } from '../../../lib/page/zoomKeys';
 import { bind } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 
@@ -6,6 +7,7 @@ export const editorGroups = [
   'Editing',
   'Moving',
   'Cursors',
+  'Zooming',
   'Searching',
 ] as const;
 
@@ -194,6 +196,7 @@ export const editorKeymap = {
     { 'Ctrl+H': true },
     { fields: true },
   ),
+  ...zoomBindings,
   match: findBindings.match,
   stopFinding: findBindings.stopFinding,
 };

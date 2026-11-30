@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { watchDevicePixels } from './devicePixels';
+import { onDevicePixels, watchDevicePixels } from './devicePixels';
 
 export interface Size {
   readonly width: number;
@@ -19,6 +19,17 @@ export function realSizeOf(
       };
 }
 
+export function scaledSize(
+  real: Size,
+  scale: number,
+  pixelRatio: number,
+): Size {
+  return {
+    width: onDevicePixels(real.width * scale, pixelRatio),
+    height: onDevicePixels(real.height * scale, pixelRatio),
+  };
+}
+
 const subscribeToPixelRatio = (onChange: () => void) =>
   watchDevicePixels(onChange);
 
@@ -34,4 +45,6 @@ export interface ImageSizing {
   readonly vector: boolean;
   readonly realSize: boolean;
   readonly onRealSize: () => void;
+  readonly scale?: number | undefined;
+  readonly onShown?: (scale: number) => void;
 }

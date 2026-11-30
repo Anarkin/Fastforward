@@ -126,7 +126,7 @@
 .hunk-dots {
   box-sizing: border-box;
   width: calc(2 * var(--diff-number-width));
-  padding: 0 6px;
+  padding: 0 calc(6 * var(--zoomed-pixel));
   text-align: right;
   user-select: none;
   color: var(--muted-foreground);
@@ -154,7 +154,7 @@
   flex: none;
   box-sizing: border-box;
   width: var(--diff-number-width);
-  padding: 0 6px;
+  padding: 0 calc(6 * var(--zoomed-pixel));
   text-align: right;
   user-select: none;
   color: var(--muted-foreground);
@@ -262,10 +262,10 @@
 .large-diff {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: calc(10 * var(--zoomed-pixel));
   box-sizing: border-box;
   height: 100%;
-  padding: 0 8px;
+  padding: 0 calc(8 * var(--zoomed-pixel));
   color: var(--muted-foreground);
 }
 

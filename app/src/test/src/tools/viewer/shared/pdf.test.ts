@@ -12,14 +12,14 @@ suite('PDFs', () => {
     assert.strictEqual(isPdf('notes.pdf.txt'), false);
   });
 
-  test('takes the place PDF.js tells, a page, a zoom in percent or a fit, and the point on the page', () => {
+  test('takes the place PDF.js tells, a page and the point on it, and never its zoom, which is forgotten', () => {
     assert.deepStrictEqual(
       pdfPlaceOf({ pageNumber: 12, scale: 125, left: -13.4, top: 792.6 }),
-      { page: 12, zoom: 125, left: -13, top: 793 },
+      { page: 12, left: -13, top: 793 },
     );
     assert.deepStrictEqual(
       pdfPlaceOf({ page: 3, zoom: 'page-width', left: 0, top: 500 }),
-      { page: 3, zoom: 'page-width', left: 0, top: 500 },
+      { page: 3, left: 0, top: 500 },
     );
   });
 
@@ -27,13 +27,10 @@ suite('PDFs', () => {
     for (const bad of [
       undefined,
       'page=3',
-      { page: 0, zoom: 'auto', left: 0, top: 0 },
-      { page: 1.5, zoom: 'auto', left: 0, top: 0 },
-      { page: 2, zoom: 'huge', left: 0, top: 0 },
-      { page: 2, zoom: 0, left: 0, top: 0 },
-      { page: 2, zoom: 100_000, left: 0, top: 0 },
-      { page: 2, zoom: 'auto', left: Number.NaN, top: 0 },
-      { page: 2, zoom: 'auto', left: 0, top: 1e12 },
+      { page: 0, left: 0, top: 0 },
+      { page: 1.5, left: 0, top: 0 },
+      { page: 2, left: Number.NaN, top: 0 },
+      { page: 2, left: 0, top: 1e12 },
     ]) {
       assert.strictEqual(pdfPlaceOf(bad), undefined, JSON.stringify(bad));
     }

@@ -3,6 +3,7 @@ import type { ScreenRow } from '../../../components/cells/page/lines';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { type TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import { ScrollBody } from './scrollBody';
+import { useTabZoom } from '../../../shell/page/tabZoom';
 import type { Viewing } from './viewing';
 import type { ViewerFind } from './find';
 import { textMarks } from './markPieces';
@@ -73,6 +74,7 @@ export function TextBody({
   const { font, onFont, table, widths, dotLook } = useCellFont(tabSize);
   const counting =
     widths ?? withTabSize(cellWidthsOf(table ?? plainCells), tabSize);
+  const zoom = useTabZoom(viewing.tab);
   const wordWrap = useShell((state) => state.textView.wordWrap);
   const showWhitespace = useShell((state) => state.textView.showWhitespace);
   const highlightOccurrences = useShell(
@@ -189,6 +191,7 @@ export function TextBody({
 
   return (
     <ScrollBody
+      zoom={zoom}
       numbered
       matches={find?.matches}
       currentMatch={find?.current}

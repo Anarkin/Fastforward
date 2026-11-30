@@ -127,7 +127,9 @@ export function useRevealFound({
   virtualizer,
   lineHeight,
   wrapping,
+  padding,
 }: {
+  readonly padding: number;
   readonly wrapping: WrapColumns | undefined;
   readonly list: RefObject<HTMLDivElement | null>;
   readonly revealing: string | undefined;
@@ -208,7 +210,12 @@ export function useRevealFound({
     if (widths.char === 0) {
       return;
     }
-    const shown = { ...readSideBox(element), scrolled: scrolledNow(), room };
+    const shown = {
+      ...readSideBox(element),
+      scrolled: scrolledNow(),
+      room,
+      padding,
+    };
     const scrolled = foundScroll(
       rows[index],
       found,
@@ -236,5 +243,6 @@ export function useRevealFound({
     virtualizer,
     lineHeight,
     wrapping,
+    padding,
   ]);
 }

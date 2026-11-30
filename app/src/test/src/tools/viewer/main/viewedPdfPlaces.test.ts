@@ -26,7 +26,6 @@ suite('Viewer tool remembering the place in a PDF viewed', () => {
     });
     const place = {
       page: 12,
-      zoom: 'page-width',
       left: 0,
       top: 400,
     } as const;
@@ -96,7 +95,7 @@ suite('Viewer tool remembering the place in a PDF viewed', () => {
       root: book,
     };
     await tool.show(page, viewed);
-    const place = { page: 40, zoom: 'auto', left: 0, top: 0 } as const;
+    const place = { page: 40, left: 0, top: 0 } as const;
 
     tool.closed(page, viewed);
     await send({
@@ -141,7 +140,7 @@ suite('Viewer tool remembering the place in a PDF viewed', () => {
       type: 'savePdfPlace',
       tab: '3',
       fingerprint: 'ab12',
-      place: { page: 2, zoom: 'auto', left: 0, top: 0 },
+      place: { page: 2, left: 0, top: 0 },
     });
     await send({
       type: 'readPdfPlace',

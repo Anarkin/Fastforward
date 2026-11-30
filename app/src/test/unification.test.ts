@@ -150,12 +150,20 @@ suite('Unification', () => {
     assert.deepStrictEqual(unsnapped, []);
   });
 
-  test('zooms a text by the size of its font alone, the window rounding the advance and the row of a zoomed element by its one rule, declared for any element zoomed so, rather than by an advance or a row of its own, as the canvas zooms', () => {
+  test('zooms a text by the size of its font alone, the window rounding the advance and the row of a zoomed element by its one rule, declared for any element zoomed so, rather than by an advance or a row of its own, every tool by the one zoom of the library, its keys, its wheel and its control', () => {
     assert.deepStrictEqual(styling(/\[data-font-zoomed\]/), [
       'shell/page/window.css',
     ]);
-    assert.deepStrictEqual(doing(/\bfontZoomed\b|data-font-zoomed/), [
-      'tools/canvas/page/surface.ts',
+    assert.deepStrictEqual(doing(/data-font-zoomed/), ['lib/page/zoom.ts']);
+    assert.deepStrictEqual(doing(/'Mod\+(?:Plus|Minus|0)'/), [
+      'lib/page/zoomKeys.ts',
+    ]);
+    assert.deepStrictEqual(doing(/'Mod\+Wheel'/), [
+      'lib/page/zoomKeys.ts',
+      'tools/terminal/page/keymap.ts',
+    ]);
+    assert.deepStrictEqual(doing(/"zoom-percent"/), [
+      'lib/page/zoomControl.tsx',
     ]);
   });
 

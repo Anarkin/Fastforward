@@ -1,8 +1,14 @@
 import { findBindings } from '../../../lib/page/findKeys';
+import { zoomBindings } from '../../../lib/page/zoomKeys';
 import { bind } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 
-export const terminalGroups = ['Clipboard', 'Searching', 'Kept'] as const;
+export const terminalGroups = [
+  'Clipboard',
+  'Zooming',
+  'Searching',
+  'Kept',
+] as const;
 
 export const terminalKeymap = {
   copy: bind(
@@ -20,6 +26,11 @@ export const terminalKeymap = {
   find: bind('Searching', strings.actions.findInTerminal, {
     'Mod+Shift+F': true,
   }),
+  ...zoomBindings,
+  wheelZoom: bind('Zooming', strings.actions.terminalWheelZoom, {
+    'Mod+Wheel': 'untaken',
+    'Mod+Shift+Wheel': 'always',
+  } as const),
   match: findBindings.match,
   stopFinding: findBindings.stopFinding,
   leftToApp: bind(

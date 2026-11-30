@@ -87,6 +87,12 @@ const view = async (name: string, natural: number) => {
   );
 };
 
+const hugeAt = (percent: number) =>
+  waitFor(
+    async () => (await roundedPreviewSize()).width === 30 * percent,
+    `the image at ${percent}%`,
+  );
+
 suite('App commander', () => {
   sharedCommanderApp();
 
@@ -125,7 +131,7 @@ suite('App commander', () => {
     );
     assert.deepStrictEqual(
       await page
-        .locator('.viewer .toolbar[role="group"] button')
+        .locator('.viewer .toolbar[role="group"]:not(.zoom-control) > button')
         .evaluateAll((buttons) =>
           buttons.map((button) => button.getAttribute('data-tip')),
         ),
@@ -336,5 +342,73 @@ suite('App commander', () => {
       const names = await rowNames();
       return !names.includes('small.png') && !names.includes('huge.png');
     }, 'the images to be gone from the list');
+  });
+
+  test('zooms an image around the pointer by the wheel with Mod, pans it by dragging, fits it again on Mod+0, and shows it at its real size on F, its zoom forgotten', async () => {
+    fs.writeFileSync(path.join(opened, 'huge.png'), grayPng(3000, 2000));
+    await view('huge', 3000);
+    const fitted = await previewSize();
+    const box = await page.locator('.viewer-preview').boundingBox();
+    assert.ok(box !== null);
+    const pointer = { x: box.x + box.width * 0.4, y: box.y + box.height * 0.6 };
+    const under = () =>
+      page.locator('.viewer-image img').evaluate((image, { x, y }) => {
+        const { left, top, width, height } = image.getBoundingClientRect();
+        return [(x - left) / width, (y - top) / height] as const;
+      }, pointer);
+
+    for (let presses = 0; presses < 20; presses++) {
+      await page.keyboard.press('ControlOrMeta+Equal');
+    }
+    await hugeAt(1600);
+    await page.keyboard.press('ControlOrMeta+Minus');
+    await hugeAt(1200);
+
+    await page.mouse.move(pointer.x, pointer.y);
+    const [across, down] = await under();
+    await page.keyboard.down('ControlOrMeta');
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up('ControlOrMeta');
+    await hugeAt(1600);
+    const [acrossAfter, downAfter] = await under();
+    assert.ok(Math.abs(across - acrossAfter) < 0.001, `${acrossAfter}`);
+    assert.ok(Math.abs(down - downAfter) < 0.001, `${downAfter}`);
+
+    const before = await previewSize();
+    await page.mouse.down();
+    await page.mouse.move(pointer.x - 30, pointer.y - 20);
+    await page.mouse.move(pointer.x - 60, pointer.y - 40);
+    await page.mouse.up();
+    const after = await previewSize();
+    assert.ok(Math.abs(after.left - before.left - 60) <= 1, `${after.left}`);
+    assert.ok(Math.abs(after.top - before.top - 40) <= 1, `${after.top}`);
+
+    await page.keyboard.press('ControlOrMeta+0');
+    await waitFor(
+      async () =>
+        Math.abs((await previewSize()).width - fitted.width) < 1 &&
+        (await previewSize()).widest === 0,
+      'the image fitted again',
+    );
+
+    await page.keyboard.press('ControlOrMeta+Equal');
+    await page.keyboard.press('f');
+    await hugeAt(100);
+    await page.keyboard.press('f');
+    await waitFor(
+      async () => Math.abs((await previewSize()).width - fitted.width) < 1,
+      'the image fitted, not zoomed',
+    );
+    await waitFor(
+      () => savedSetting(profile, 'tools', 'viewer', 'realSize') === undefined,
+      'the default to be saved',
+    );
+    await close();
+
+    fs.rmSync(path.join(opened, 'huge.png'));
+    await waitFor(
+      async () => !(await rowNames()).includes('huge.png'),
+      'the image to be gone from the list',
+    );
   });
 });

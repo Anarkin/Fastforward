@@ -10,8 +10,8 @@ export interface Grid {
 
 const slack = 0.05;
 
-const wholeCells = (room: number, cell: number, had: number) =>
-  cell > 0 ? Math.max(1, Math.floor(room / cell + slack)) : had;
+const wholeCells = (room: number, cell: number, had: number, over = slack) =>
+  cell > 0 ? Math.max(1, Math.floor(room / cell + over)) : had;
 
 const onPixels = (length: number, ratio: number | undefined) =>
   ratio === undefined ? length : Math.round(length * ratio) / ratio;
@@ -43,6 +43,7 @@ export function layoutGrid(
   proposed: Grid | undefined,
   ratio?: number,
   cell?: Box,
+  over = slack,
 ): Grid {
   if (
     cell !== undefined &&
@@ -55,11 +56,13 @@ export function layoutGrid(
         Math.round(screen.width * ratio),
         Math.round(cell.width * ratio),
         grid.columns,
+        over,
       ),
       rows: wholeCells(
         Math.round(screen.height * ratio),
         Math.round(cell.height * ratio),
         grid.rows,
+        over,
       ),
     };
   }

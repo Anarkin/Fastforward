@@ -23,7 +23,6 @@ import {
   filesShown,
   scrollsShown,
   originShown,
-  zoomShown,
   selectedShown,
   typingShown,
   type Placing,
@@ -52,7 +51,12 @@ import { markAt } from './wiring';
 import { boxOf } from './grid';
 import { useBoardClipboard } from './boardClipboard';
 import { useBoardKeys } from './boardKeys';
-import { wheelZoom } from './zoom';
+import { fontZoomed } from '../../../lib/page/zoom';
+import { ZoomControl } from '../../../lib/page/zoomControl';
+import { Toolbar } from '../../../lib/page/toolbar';
+import { useZoomKeys, useZoomWheel } from '../../../lib/page/zoomKeys';
+import { useTabZoom } from '../../../shell/page/tabZoom';
+import { zoomedOrigin } from './pan';
 import { useSignTips } from './signTipping';
 import { useBoardFind } from './boardFind';
 import { CanvasFindBar } from './findBar';
@@ -75,7 +79,8 @@ export function BoardView() {
   const titles = useCanvas((state) => state.titles);
   const files = useCanvas(filesShown);
   const scrolls = useCanvas(scrollsShown);
-  const zoomed = useCanvas(zoomShown);
+  const zoom = useTabZoom(tab);
+  const { fontSize } = zoom;
   const scrolling = useShell((state) => state.scrolling);
   const whitespace = useShell((state) => state.textView.showWhitespace);
   const occurrences = useShell((state) => state.textView.highlightOccurrences);
@@ -91,7 +96,6 @@ export function BoardView() {
     stopTyping,
     askColor,
     dropFiles,
-    zoom,
   } = useCanvasActions();
   const { showMenu, openPathMenu, copyText } = useShellActions();
   const table = useCellTable();
@@ -99,7 +103,8 @@ export function BoardView() {
   const host = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLDivElement>(null);
   const unitProbe = useRef<HTMLDivElement>(null);
-  const zoomRest = useRef(0);
+  const zoomAt = useRef<Point>(undefined);
+  const paintedSize = useRef(fontSize);
   const surface = useRef<BoardSurface>(undefined);
   const drawn = useRef<Drawn>(undefined);
   const panning = useRef<Panning>(undefined);
@@ -195,7 +200,6 @@ export function BoardView() {
             ? soughtOf(typing, occurrences)
             : undefined,
         findMarks,
-        zoom: zoomed,
       });
       placeContext(
         board,
@@ -263,6 +267,8 @@ export function BoardView() {
       preview.current = undefined;
     }
     const element = body.current;
+    const before = paintedSize.current === fontSize ? undefined : drawn.current;
+    paintedSize.current = fontSize;
     if (board !== undefined && table !== undefined && element !== null) {
       drawn.current = paint(surface.current, {
         board,
@@ -285,7 +291,6 @@ export function BoardView() {
             ? soughtOf(typing, occurrences)
             : undefined,
         findMarks,
-        zoom: zoomed,
       });
       placeContext(
         board,
@@ -294,6 +299,14 @@ export function BoardView() {
         element.getBoundingClientRect(),
       );
       keepScroll(board);
+      if (before !== undefined && drawn.current !== undefined) {
+        const { view, cell } = drawn.current;
+        const at = zoomAt.current ?? { x: view.width / 2, y: view.height / 2 };
+        zoomAt.current = undefined;
+        panner.current?.holdAt(
+          zoomedOrigin(before.origin, at, before.cell, cell),
+        );
+      }
       if (origin === undefined && drawn.current !== undefined) {
         panned(drawn.current.origin);
       }
@@ -311,31 +324,13 @@ export function BoardView() {
     scrolls,
     occurrences,
     findMarks,
-    zoomed,
+    fontSize,
     placeContext,
   ]);
 
   const onWheel = useEffectEvent((event: WheelEvent) => {
     const across = wheeled(canvasKeymap.panAcross, event) !== undefined;
     const known = drawn.current;
-    if (
-      tab !== undefined &&
-      known !== undefined &&
-      wheeled(canvasKeymap.zoom, event) !== undefined
-    ) {
-      event.preventDefault();
-      const rect = body.current?.getBoundingClientRect();
-      const done = wheelZoom(zoomRest.current + event.deltaY, zoomed, known, {
-        x: event.clientX - (rect?.left ?? 0),
-        y: event.clientY - (rect?.top ?? 0),
-      });
-      zoomRest.current = done.rest;
-      if (done.zoomed !== undefined) {
-        panner.current?.holdAt(done.zoomed.origin);
-        zoom(tab, done.zoomed.step);
-      }
-      return;
-    }
     if (
       tab === undefined ||
       known === undefined ||
@@ -376,6 +371,17 @@ export function BoardView() {
     place(kind);
   };
 
+  useZoomWheel(body, (steps, event) => {
+    if (steps > 0 ? zoom.canZoomIn : zoom.canZoomOut) {
+      const rect = body.current?.getBoundingClientRect();
+      zoomAt.current = {
+        x: event.clientX - (rect?.left ?? 0),
+        y: event.clientY - (rect?.top ?? 0),
+      };
+      zoom.zoomBy(steps);
+    }
+  });
+  useZoomKeys(zoom, tab !== undefined && board !== undefined);
   useBoardKeys(startPlacing);
   useSignTips(body, board, drawn);
   useBoardClipboard(body, drawn, lastAt);
@@ -737,6 +743,7 @@ export function BoardView() {
       <div
         className={`column-body board-body ${placing === undefined ? '' : 'placing'}`}
         ref={body}
+        {...fontZoomed(zoom)}
         tabIndex={0}
         onPointerDown={press}
         onPointerMove={move}
@@ -779,6 +786,9 @@ export function BoardView() {
         >
           {boardStatus(board)}
         </ColumnStatus>
+        <Toolbar className="column-actions">
+          <ZoomControl zoom={zoom} />
+        </Toolbar>
       </header>
     </section>
   );

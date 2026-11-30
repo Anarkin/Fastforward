@@ -20,7 +20,6 @@ export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
     save,
     startTyping,
     stopTyping,
-    zoom,
     panHome,
   } = useCanvasActions();
   const { closeTab } = useShellActions();
@@ -41,15 +40,6 @@ export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
       }
     },
     calm,
-  );
-  useBinding(
-    canvasKeymap.resetZoom,
-    () => {
-      if (tab !== undefined) {
-        zoom(tab, 0);
-      }
-    },
-    shownTab,
   );
   useBinding(canvasKeymap.placeGroup, () => startPlacing('group'), shownTab);
   useBinding(

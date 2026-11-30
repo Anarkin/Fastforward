@@ -22,6 +22,7 @@ import {
   partOfRow,
 } from './screenRows';
 import {
+  topShown,
   topWithin,
   scrolled,
   jumpedWithin,
@@ -118,10 +119,11 @@ export function useTextRows({
   const loaded: Shown = {
     read: read.rows,
     rows,
-    top: topWithin(
+    top: topShown(
+      rows,
       rowWithChar(rows, firstOf(rows, read.top.index), read.top.from),
-      rows.length,
       screen,
+      size ?? 0,
     ),
   };
   const current = useRef(loaded);

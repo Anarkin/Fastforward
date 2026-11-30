@@ -17,7 +17,8 @@ import { markdownRenderer, type Render } from './markdownRender';
 import { onceMade } from '../../../lib/page/onceMade';
 import { colorCode } from '../../../components/syntax/page/colorer';
 import { elementWidths, fontOf, spacingOf } from '../../../lib/page/textWidths';
-import { useCellTable } from '../../../lib/page/cellTable';
+import { useCellTable, type CellTable } from '../../../lib/page/cellTable';
+import { useRezoomed } from '../../../lib/page/zoomKeys';
 import { fontDotLook } from '../../../lib/page/dotLook';
 import { useShell } from '../../../shell/page/store';
 import { CodeBlocks } from './codeBlocks';
@@ -85,6 +86,21 @@ function codeLookOf(
     showWhitespace,
     marking,
   };
+}
+
+function relook(
+  blocks: CodeBlocks | undefined,
+  element: Element,
+  table: CellTable | undefined,
+  showWhitespace: boolean,
+  marking: boolean,
+): void {
+  const first = element.querySelector(drawnCode);
+  if (first !== null && table !== undefined) {
+    blocks?.relooked(
+      codeLookOf(first, elementWidths(first, table), showWhitespace, marking),
+    );
+  }
 }
 
 let loaded: Render | undefined;
@@ -197,12 +213,14 @@ export function MarkdownPane({
   find,
   links,
   allAsked = 0,
+  fontSize,
 }: {
   text: string | undefined;
   images: MarkdownImages | undefined;
   find?: MarkdownFindControls | undefined;
   links?: MarkdownLinks | undefined;
   allAsked?: number;
+  fontSize?: number | undefined;
 }) {
   const render = useRenderer();
   const table = useCellTable();
@@ -292,12 +310,7 @@ export function MarkdownPane({
       element,
       occurrences.chosen,
     ));
-    const first = element.querySelector(drawnCode);
-    if (first !== null && table !== undefined) {
-      blocks.relooked(
-        codeLookOf(first, elementWidths(first, table), showWhitespace, marking),
-      );
-    }
+    relook(blocks, element, table, showWhitespace, marking);
     for (const block of added) {
       const stopColoring = drawCodeBlocks(block, blocks);
       const stopDiagrams = showDiagrams(block, drawer);
@@ -308,6 +321,11 @@ export function MarkdownPane({
     }
     showDocumentImages(element);
   }, [html, dark, table, showWhitespace, marking]);
+  useRezoomed(fontSize, () => {
+    if (content.current !== null) {
+      relook(code.current, content.current, table, showWhitespace, marking);
+    }
+  });
   const query = find?.query ?? '';
   const options = find?.options ?? plainSearch;
   const current = find?.current ?? 0;
@@ -374,10 +392,10 @@ export function MarkdownPane({
     () =>
       searchAgain({
         html,
-        redrawnBy: [dark, table, showWhitespace, marking],
+        redrawnBy: [dark, table, showWhitespace, marking, fontSize],
         search: { query, options },
       }),
-    [html, dark, table, showWhitespace, marking, query, options],
+    [html, dark, table, showWhitespace, marking, fontSize, query, options],
   );
   useLayoutEffect(() => {
     marked(current);

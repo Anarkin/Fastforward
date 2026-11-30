@@ -3,7 +3,6 @@ import type { Sentence } from '../../../lib/shared/sentences';
 import { Words } from '../../../lib/page/name';
 import { CutPathName } from '../../../lib/page/pathName';
 import { SkeletonRows } from '../../../lib/page/skeleton';
-import { Twisty } from './twisty';
 import { renamedPath } from '../../../lib/page/fileStatus';
 import type { Change } from './rows';
 
@@ -34,7 +33,11 @@ export function FileHeader({
 }) {
   return (
     <div className="file-header" onClick={onClick}>
-      {collapsible && <Twisty open={open} />}
+      {collapsible && (
+        <span className="file-header-arrow">
+          {open ? strings.symbols.open : strings.symbols.closed}
+        </span>
+      )}
       {oldPath === undefined ? (
         <CutPathName
           className="path"

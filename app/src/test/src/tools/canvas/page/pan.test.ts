@@ -5,6 +5,7 @@ import {
   originOf,
   snapped,
   wheelMove,
+  zoomedOrigin,
 } from '../../../../../tools/canvas/page/pan';
 
 const cell = { width: 7, height: 18 };
@@ -16,6 +17,27 @@ const none = { column: 0, row: 0 };
 const notch = { deltaX: 0, deltaY: 100, deltaMode: 0, wheelDeltaY: -120 };
 
 suite('Canvas pan', () => {
+  test('keeps the cell at a point under it as the zoom changes, settling on whole cells', () => {
+    assert.deepStrictEqual(
+      zoomedOrigin(
+        { column: 10, row: 5 },
+        { x: 70, y: 36 },
+        { width: 7, height: 18 },
+        { width: 14, height: 36 },
+      ),
+      { column: 15, row: 6 },
+    );
+    assert.deepStrictEqual(
+      zoomedOrigin(
+        { column: 0, row: 0 },
+        { x: 0, y: 0 },
+        { width: 7, height: 18 },
+        { width: 8, height: 20 },
+      ),
+      { column: 0, row: 0 },
+    );
+  });
+
   test('starts a canvas two columns and a row left and above its nodes, so their borders stand clear of the edges of the view', () => {
     assert.deepStrictEqual(
       originOf({ column: -3, row: 4, columns: 10, rows: 3 }),

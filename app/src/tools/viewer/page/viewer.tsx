@@ -12,6 +12,7 @@ import { useViewerFind } from './find';
 import { ViewerFindBar } from './findBar';
 import { useMarkdownFind } from './markdownFinds';
 import { usePdfPreview } from './pdfPreview';
+import { useImageZoom } from './imageZooming';
 import { strings } from '../../../lib/shared/strings';
 import { useShell, useShellActions } from '../../../shell/page/store';
 import { MenuButton } from '../../../lib/page/menu';
@@ -38,6 +39,9 @@ import { choicesOf } from './state';
 import { ViewedVersionButton } from './versionButton';
 import { viewerKey } from './keys';
 import { Toolbar } from '../../../lib/page/toolbar';
+import { ZoomControl } from '../../../lib/page/zoomControl';
+import { useZoomKeys, useZoomWheel } from '../../../lib/page/zoomKeys';
+import { useTabZoom } from '../../../shell/page/tabZoom';
 
 const modes: readonly {
   readonly mode: ViewMode;
@@ -123,7 +127,12 @@ export function Viewer() {
   const language = shownLanguage(languageChoice, detectedLanguage);
   const showsImage = mode === 'preview' && preview === 'image';
   const showsCode = mode === 'preview' && preview === 'markdown';
-  const toggleRealSize = () => changeImageView({ realSize: !realSize });
+  const viewer = useRef<HTMLElement>(null);
+  const image = useImageZoom(viewer, tab);
+  const toggleRealSize = () => {
+    image.resetZoom();
+    changeImageView({ realSize: !realSize });
+  };
   const choose = (wanted: ViewMode) => {
     if (available(wanted)) {
       setChosen(wanted);
@@ -156,7 +165,12 @@ export function Viewer() {
     setFinding(true);
     setFocusAsks((count) => count + 1);
   };
-  const viewer = useRef<HTMLElement>(null);
+  const textZoom = useTabZoom(tab);
+  const zoom = showsImage ? image : inPdf ? pdf.zoom : textZoom;
+  useZoomKeys(zoom);
+  useZoomWheel(viewer, (steps, event) =>
+    showsImage ? image.zoomBy(steps, event) : zoom.zoomBy(steps),
+  );
   useFocusKeeper(viewer, (focus) => {
     if (tab !== undefined) {
       keepViewer(tab, { focus });
@@ -344,6 +358,9 @@ export function Viewer() {
                 ),
               ]}
         </ColumnStatus>
+        <Toolbar className="column-actions">
+          <ZoomControl zoom={zoom} />
+        </Toolbar>
       </header>
       <div className="path-row search-area">
         <PathTitle path={file} file looks={fileLooks(viewing?.hidden ?? [])} />

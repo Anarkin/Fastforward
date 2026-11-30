@@ -43,6 +43,7 @@ export function useSideways(
   scale: number,
   scrolling: ScrollSettings,
   widest: number,
+  padding: number,
 ): {
   readonly shown: SidewaysShown;
   readonly dotColumns: DotColumns;
@@ -61,7 +62,9 @@ export function useSideways(
   const [dotColumns, setDotColumns] = useState<DotColumns>();
   const dotted = useRef<DotColumns>(undefined);
   const room =
-    box && !wordWrap ? sidewaysRoom(widest, advance, box.width) : undefined;
+    box && !wordWrap
+      ? sidewaysRoom(widest, advance, box.width, padding)
+      : undefined;
   const now = useRef({ wordWrap, scale, advance, box, room });
   const viewNow = useCallback((): Sideways | undefined => {
     const { box: side, room: most } = now.current;
@@ -123,10 +126,24 @@ export function useSideways(
     [wordWrap, scale],
   );
   useLayoutEffect(() => {
+    const before = now.current.advance;
     now.current = { wordWrap, scale, advance, box, room };
+    if (before > 0 && advance > 0 && before !== advance) {
+      scrollTo(Math.round(scrolled.current / before) * advance);
+    }
     shown.set(viewNow());
     dotAround(true);
-  }, [wordWrap, scale, advance, box, room, shown, viewNow, dotAround]);
+  }, [
+    wordWrap,
+    scale,
+    advance,
+    box,
+    room,
+    shown,
+    viewNow,
+    dotAround,
+    scrollTo,
+  ]);
   const perNotch = useEffectEvent(() => scrolling.wheelRows);
   const smooth = useEffectEvent(() => scrolling.smooth);
   const settles = useEffectEvent(() => scrolling.smoothSnap);

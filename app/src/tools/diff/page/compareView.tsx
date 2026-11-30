@@ -15,6 +15,7 @@ import type { DiffFile } from '../../../components/diff/page/diff';
 import type { LoadedText } from '../../../components/diff/page/sideTexts';
 import { SlicedDiff } from '../../../components/diff/page/slicedDiff';
 import { useTextViewSettings } from '../../../shell/page/textViewSettings';
+import { useTabZoom } from '../../../shell/page/tabZoom';
 import { comparedImageRoute } from '../shared/images';
 import { useDiff, useDiffActions, useDiffStore } from './store';
 import { languageKeyOf } from './tabView';
@@ -38,6 +39,7 @@ export function CompareView({ tab }: { tab: string }) {
     state.compare?.tab === tab ? state.texts : noTexts,
   );
   const textView = useTextViewSettings();
+  const zoom = useTabZoom(tab);
   const store = useDiffStore();
   const { loadTexts, focusOf, keepFocus } = useDiffActions();
   const view = useRef<HTMLDivElement>(null);
@@ -95,6 +97,7 @@ export function CompareView({ tab }: { tab: string }) {
         <SlicedDiff
           store={store}
           textView={textView}
+          zoom={zoom}
           root={undefined}
           wholePaths={compare && { old: compare.old, new: compare.new }}
           languageKey={languageKeyOf(tab)}

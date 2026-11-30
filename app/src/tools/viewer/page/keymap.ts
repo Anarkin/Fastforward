@@ -1,4 +1,5 @@
 import { findBindings } from '../../../lib/page/findKeys';
+import { zoomBindings } from '../../../lib/page/zoomKeys';
 import { bind } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 
@@ -6,6 +7,7 @@ export const viewerGroups = [
   'Scrolling',
   'Showing',
   'Text',
+  'Zooming',
   'Searching',
 ] as const;
 
@@ -56,7 +58,8 @@ export const viewerKeymap = {
   ),
   match: findBindings.match,
   stopFinding: findBindings.stopFinding,
-  zoomPdf: bind('Showing', strings.actions.zoomPdf, { 'Mod+Wheel': true }),
+  ...zoomBindings,
+  panImage: bind('Showing', strings.actions.panImage, { Drag: true }),
   realSize: bind('Showing', strings.actions.realSize, { F: true }),
   version: bind('Showing', strings.actions.chooseVersion, { V: true }),
   compareVersions: bind('Showing', strings.actions.compareVersions, {

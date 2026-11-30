@@ -9,6 +9,7 @@ import {
 import type { ShownPdf } from './pdfDocument';
 import type { PdfFound } from './pdfFinds';
 import { KeptMatch } from './pdfMatch';
+import { pdfZoomShown, type PdfZoom } from './pdfZoom';
 import { useViewer, useViewerActions } from './store';
 
 export function pdfFound(found: PdfFound | undefined): MatchesFound {
@@ -24,14 +25,25 @@ export interface PdfControls {
   readonly options: SearchOptions;
   readonly placeOf: (fingerprint: string) => Promise<PdfPlace | undefined>;
   readonly onPlace: (fingerprint: string, place: PdfPlace) => void;
+  readonly zoomOf: () => PdfZoom | undefined;
+  readonly onZoom: (zoom: PdfZoom) => void;
   readonly onFound: (found: PdfFound) => void;
   readonly onShown: (shown: ShownPdf | undefined) => void;
 }
 
 export function usePdfPreview(tab: string | undefined) {
   const shown = useRef<ShownPdf>(undefined);
-  const { readPdfPlace, keepPdfPlace, flushPdfPlace, keptViewer, keepViewer } =
-    useViewerActions();
+  const {
+    readPdfPlace,
+    keepPdfPlace,
+    flushPdfPlace,
+    keptViewer,
+    keepViewer,
+    keepPdfZoom,
+  } = useViewerActions();
+  const zoom = useViewer((state) =>
+    tab === undefined ? undefined : state.pdfZooms.get(tab),
+  );
   const { query, options } = useViewer((state) =>
     tab === undefined
       ? noSearch
@@ -82,6 +94,12 @@ export function usePdfPreview(tab: string | undefined) {
         keepPdfPlace(tab, fingerprint, place);
       }
     },
+    zoomOf: () => zoom,
+    onZoom: (next) => {
+      if (tab !== undefined) {
+        keepPdfZoom(tab, next);
+      }
+    },
     onFound: (next) => {
       setFound(next);
       match.found(next, (by) => shown.current?.find(query, options, by));
@@ -96,6 +114,11 @@ export function usePdfPreview(tab: string | undefined) {
 
   return {
     controls,
+    zoom: {
+      ...pdfZoomShown(zoom),
+      zoomBy: (steps: number) => shown.current?.zoomBy(steps),
+      resetZoom: () => shown.current?.resetZoom(),
+    },
     find: {
       query,
       options,

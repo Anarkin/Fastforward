@@ -18,13 +18,13 @@ suite('Shortcuts popup', () => {
       shortcutEntries.map((each) => [each.id, each.title, each.groups.length]),
       [
         ['everywhere', 'General', 3],
-        ['terminal', 'Terminal', 3],
+        ['terminal', 'Terminal', 4],
         ['commander', 'Commander', 7],
         ['git', 'Git', 5],
-        ['viewer', 'Viewer', 4],
-        ['diff', 'Diff', 2],
-        ['editor', 'Editor', 4],
-        ['canvas', 'Canvas', 5],
+        ['viewer', 'Viewer', 5],
+        ['diff', 'Diff', 3],
+        ['editor', 'Editor', 5],
+        ['canvas', 'Canvas', 6],
         ['paint', 'Paint', 0],
       ],
     );
@@ -38,7 +38,7 @@ suite('Shortcuts popup', () => {
       ]),
       [
         ['General', ['Tabs', 'App', 'Lists and popups']],
-        ['Terminal', ['Clipboard', 'Searching', 'Kept from the shell']],
+        ['Terminal', ['Clipboard', 'Zoom', 'Searching', 'Kept from the shell']],
         [
           'Commander',
           [
@@ -55,11 +55,20 @@ suite('Shortcuts popup', () => {
           'Git',
           ['Moving around', 'Commits', 'Commit messages', 'Files', 'Searching'],
         ],
-        ['Viewer', ['Scrolling', 'Showing the file', 'Text', 'Searching']],
-        ['Diff', ['Diff', 'Searching']],
+        [
+          'Viewer',
+          ['Scrolling', 'Showing the file', 'Text', 'Zoom', 'Searching'],
+        ],
+        ['Diff', ['Diff', 'Zoom', 'Searching']],
         [
           'Editor',
-          ['Editing', 'Moving around', 'Cursors and selections', 'Searching'],
+          [
+            'Editing',
+            'Moving around',
+            'Cursors and selections',
+            'Zoom',
+            'Searching',
+          ],
         ],
         [
           'Canvas',
@@ -68,6 +77,7 @@ suite('Shortcuts popup', () => {
             'Editing',
             'Typing in a node',
             'Moving around',
+            'Zoom',
             'Searching',
           ],
         ],
@@ -237,7 +247,7 @@ suite('Shortcuts popup', () => {
         'Showing the file',
         [
           'View the file as hex, text or a preview',
-          'Zoom a PDF in or out',
+          'Move around an image larger than the viewer',
           'Show an image at its real size, or fit it to the viewer',
           'Choose the version of the file to show, as git keeps them',
           'Compare the version shown with the one before it',
@@ -257,6 +267,10 @@ suite('Shortcuts popup', () => {
           'Select the whole file',
           'Select text, or reach from where the selection began',
         ],
+      ],
+      [
+        'Zoom',
+        ['Zoom in or out with the wheel', 'Zoom in or out', 'Reset the zoom'],
       ],
       [
         'Searching',
@@ -329,6 +343,10 @@ suite('Shortcuts popup', () => {
         ],
       ],
       [
+        'Zoom',
+        ['Zoom in or out with the wheel', 'Zoom in or out', 'Reset the zoom'],
+      ],
+      [
         'Searching',
         [
           "Search the column you're in",
@@ -342,6 +360,14 @@ suite('Shortcuts popup', () => {
   test('lists the keys the terminal keeps from the shell, those of its search, and those that work in every tab, every list and every popup', () => {
     assert.deepStrictEqual(contents('terminal'), [
       ['Clipboard', ['Copy the selection', 'Paste']],
+      [
+        'Zoom',
+        [
+          'Zoom in or out with the wheel, with Shift too while a program takes the wheel',
+          'Zoom in or out',
+          'Reset the zoom',
+        ],
+      ],
       [
         'Searching',
         [

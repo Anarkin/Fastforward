@@ -91,6 +91,8 @@ function opening(signal = new AbortController().signal) {
     {
       placeOf: () => Promise.resolve(undefined),
       onPlace: () => undefined,
+      zoomOf: () => undefined,
+      onZoom: () => undefined,
       onFound: () => undefined,
       onFailure: (error) => failures.push(error),
     },

@@ -6,8 +6,8 @@ import { replaceBuiltin } from '../../../../helpers/builtins';
 import { PdfPlaces } from '../../../../../tools/viewer/main/pdfPlaces';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
-const third = { page: 3, zoom: 125, left: 0, top: 500 } as const;
-const tenth = { page: 10, zoom: 'page-width', left: -4, top: 80 } as const;
+const third = { page: 3, left: 0, top: 500 } as const;
+const tenth = { page: 10, left: -4, top: 80 } as const;
 
 suite('Places in PDFs', () => {
   test('keeps the place in a PDF by its ID across restarts, with its path and when it was read, so it follows the file when moved', async () => {
@@ -73,7 +73,7 @@ suite('Places in PDFs', () => {
       fs.writeFileSync(
         file,
         JSON.stringify({
-          aa11: { page: -1, zoom: 'auto', left: 0, top: 0, read: 1 },
+          aa11: { page: -1, left: 0, top: 0, read: 1 },
           bb22: { ...third, file: 'two.pdf', read: 1 },
         }),
       );

@@ -121,6 +121,10 @@ export const strings = {
     explorerMenuEntry: `Open in ${brand}`,
   },
   common: {
+    zoom: 'Zoom',
+    zoomOut: 'Zoom Out',
+    zoomIn: 'Zoom In',
+    zoomed: (percent: number) => `${percent}%`,
     sizeHint: 'Size in bytes',
     sizesHint: 'Size in bytes, before and after',
     whitespaceFace: 'WS',
@@ -159,7 +163,12 @@ export const strings = {
     noncharacter: 'Noncharacter',
     unassigned: 'Unassigned',
   },
+  menus: {
+    view: 'View',
+  },
   symbols: {
+    zoomOut: '‹',
+    zoomIn: '›',
     checked: '✓',
     open: '▾',
     closed: '▸',
@@ -458,13 +467,14 @@ export const strings = {
     findOnCanvas: 'Search the canvas',
     findInTerminal: 'Search the output of the terminal',
     viewDiffFile: 'View the file shown in a tab of its own',
-    zoomPdf: 'Zoom a PDF in or out',
+    zoom: 'Zoom in or out',
+    wheelZoom: 'Zoom in or out with the wheel',
+    terminalWheelZoom:
+      'Zoom in or out with the wheel, with Shift too while a program takes the wheel',
+    resetZoom: 'Reset the zoom',
     canvasHome: 'Go back to where the canvas opens, the top left of its nodes',
-    resetCanvasZoom:
-      'Zoom the canvas back to the size of the font of the settings',
-    zoomCanvas:
-      'Zoom the canvas in or out a device pixel of the width of a cell at a time, around the pointer',
     realSize: 'Show an image at its real size, or fit it to the viewer',
+    panImage: 'Move around an image larger than the viewer',
     filterFolder: 'Filter the folder by name',
     filterLetter: 'Filter the folder by the letters typed with Alt',
     stopFiltering: 'Clear the filter',
@@ -500,6 +510,7 @@ export const strings = {
       App: 'App',
       Lists: 'Lists and popups',
       Moving: 'Moving around',
+      Zooming: 'Zoom',
       Listing: 'Listing',
       Filtering: 'Filtering',
       Marking: 'Marking',

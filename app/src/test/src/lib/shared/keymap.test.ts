@@ -8,6 +8,7 @@ import {
   letterTyped,
   menuFromKeyboard,
   modifierKey,
+  pinches,
   pressedAlone,
   pressed,
   pressOfInput,
@@ -107,6 +108,56 @@ suite('Keymap', () => {
       ],
       [['+'], ['-'], ['*'], ['Alt', '+']],
     );
+  });
+
+  test('takes the plus and the minus with Mod by the keys Windows names so, whatever they type, and elsewhere by what they type, an equals sign as a plus, so zooming takes the ó of a Hungarian keyboard and no Ctrl+Shift+-', () => {
+    const signs = bind(undefined, 'signs', {
+      'Mod+Plus': 'plus',
+      'Mod+Minus': 'minus',
+    } as const);
+    const press = (key: string, extra: Partial<KeyPress> = {}) =>
+      pressed(signs, keyPress(key, { ctrlKey: true, ...extra }), false);
+
+    assert.deepStrictEqual(
+      [
+        press('+'),
+        press('='),
+        press('+', { shiftKey: true }),
+        press('-'),
+        press('_', { shiftKey: true }),
+        press('ó', { keyCode: 187 }),
+      ],
+      ['plus', 'plus', 'plus', 'minus', undefined, undefined],
+    );
+    setKeyPlatform('win32');
+    try {
+      assert.deepStrictEqual(
+        [
+          press('ó', { keyCode: 187 }),
+          press('=', { keyCode: 187 }),
+          press('+', { keyCode: 187, shiftKey: true }),
+          press('+', { keyCode: 107 }),
+          press('-', { keyCode: 189 }),
+          press('-', { keyCode: 109 }),
+          press('_', { keyCode: 189, shiftKey: true }),
+          press('-', { keyCode: 191 }),
+          press('ó', { keyCode: 187, altKey: true }),
+        ],
+        [
+          'plus',
+          'plus',
+          'plus',
+          'plus',
+          'minus',
+          'minus',
+          undefined,
+          undefined,
+          undefined,
+        ],
+      );
+    } finally {
+      setKeyPlatform('linux');
+    }
   });
 
   test('takes any letter for Letter, by the key pressed when Option types another character on macOS, but no digit nor sign, and tells which letter it was', () => {
@@ -426,6 +477,14 @@ suite('Keymap', () => {
     for (const held of ['shiftKey', 'ctrlKey', 'metaKey', 'altKey']) {
       assert.ok(!wheeledAlone({ ...noModifiers, [held]: true }), held);
     }
+  });
+
+  test('takes the wheel Chromium makes of a pinch on a touchpad for a pinch, as it comes with Ctrl that no key holds, and a notch or the strokes of a touchpad with Ctrl held for the wheel, as each of its small moves came as a whole notch and a pinch of a tenth zoomed to 256%', () => {
+    const pinch = { ctrlKey: true, deltaY: -0.8 };
+    assert.strictEqual(pinches(pinch, false), true);
+    assert.strictEqual(pinches(pinch, true), false);
+    assert.strictEqual(pinches({ ctrlKey: false, deltaY: -0.8 }, false), false);
+    assert.strictEqual(pinches({ ctrlKey: true, deltaY: -100 }, false), false);
   });
 
   test('ends a drag once no button is held', () => {

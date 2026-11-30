@@ -3,6 +3,7 @@ import {
   type CSSProperties,
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
 } from 'react';
 import { maxImageSize } from '../shared/images';
@@ -11,6 +12,7 @@ import { type LoadedImage, ImageCache } from './imageCache';
 import {
   type Size,
   realSizeOf,
+  scaledSize,
   usePixelRatio,
   type ImageSizing,
 } from './imageSizes';
@@ -74,9 +76,35 @@ export function ImagePane({
     sizing === undefined || size === undefined || size.width === 0
       ? undefined
       : realSizeOf(size, pixelRatio, sizing.vector);
-  const realSize = sizing?.realSize === true;
-  const realWidth = realSize ? real?.width : undefined;
-  const realHeight = realSize ? real?.height : undefined;
+  const scale = sizing?.scale ?? (sizing?.realSize === true ? 1 : undefined);
+  const realWidth = scale === undefined ? undefined : real?.width;
+  const realHeight = scale === undefined ? undefined : real?.height;
+  const drawn = useRef<HTMLImageElement>(null);
+  const onShown = sizing?.onShown;
+  const wholeWidth = real?.width;
+  useLayoutEffect(() => {
+    const element = drawn.current;
+    const Observer = element?.ownerDocument.defaultView?.ResizeObserver;
+    if (
+      element === null ||
+      Observer === undefined ||
+      onShown === undefined ||
+      wholeWidth === undefined
+    ) {
+      return undefined;
+    }
+    const observer = new Observer(() => {
+      const { width } = element.getBoundingClientRect();
+      if (width > 0) {
+        onShown(width / wholeWidth);
+      }
+    });
+    observer.observe(element);
+    if (element.parentElement !== null) {
+      observer.observe(element.parentElement);
+    }
+    return () => observer.disconnect();
+  }, [onShown, wholeWidth]);
   const onRealSize = sizing?.onRealSize;
   useLayoutEffect(() => {
     if (realWidth !== undefined && realHeight !== undefined) {
@@ -97,21 +125,22 @@ export function ImagePane({
         image?.kind === 'loaded' && (
           <div className="image-frame">
             <img
+              ref={drawn}
               src={image.url}
               alt=""
               className={
-                !realSize
+                scale === undefined
                   ? undefined
-                  : sizing?.vector
+                  : sizing?.vector === true || !Number.isInteger(scale)
                     ? 'real-size'
                     : 'real-size device-pixels'
               }
               style={
                 real === undefined
                   ? undefined
-                  : realSize
-                    ? real
-                    : fittedWithin(real)
+                  : scale === undefined
+                    ? fittedWithin(real)
+                    : scaledSize(real, scale, pixelRatio)
               }
               {...tip(
                 size &&

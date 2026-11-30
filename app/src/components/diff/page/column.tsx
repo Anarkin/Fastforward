@@ -25,6 +25,9 @@ import { linesCounted } from './lineCounts';
 import { diffStatus, type FileSizes } from './sizeStatus';
 import type { DiffLook } from './look';
 import type { DiffMeasures, DiffMeasuring } from './measures';
+import { noZoom, type TextZoom } from '../../../lib/page/zoom';
+import { ZoomControl } from '../../../lib/page/zoomControl';
+import { useZoomKeys } from '../../../lib/page/zoomKeys';
 import './style.css';
 
 export interface DiffProps {
@@ -58,6 +61,7 @@ export interface DiffProps {
   readonly tabSizeOfPath?: ((path: string) => number | undefined) | undefined;
   readonly sizes?: FileSizes | undefined;
   readonly pathRow?: React.ReactNode;
+  readonly zoom?: TextZoom;
 }
 
 export function Diff({
@@ -91,7 +95,9 @@ export function Diff({
   tabSizeOfPath,
   sizes,
   pathRow,
+  zoom = noZoom,
 }: DiffProps) {
+  useZoomKeys(zoom);
   const parsed = useMemo(() => parsePatch(patch), [patch]);
   const diffFiles = useMemo(
     () =>
@@ -171,6 +177,7 @@ export function Diff({
       path={pathRow}
       start={options}
       title={heading}
+      actions={<ZoomControl zoom={zoom} />}
       status={
         <ColumnStatus loading={loading} font="monospace">
           {diffStatus(sizes, lines)}
@@ -209,6 +216,7 @@ export function Diff({
         measures={measures}
         measuring={measuring}
         tabSizeOfPath={tabSizeOfPath}
+        zoom={zoom}
       />
     </Column>
   );

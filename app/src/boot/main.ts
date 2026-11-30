@@ -496,7 +496,16 @@ function setMenu(): void {
       ? Menu.buildFromTemplate([
           { role: 'appMenu' },
           { role: 'editMenu' },
-          { role: 'viewMenu' },
+          {
+            label: strings.menus.view,
+            submenu: [
+              { role: 'reload' },
+              { role: 'forceReload' },
+              { role: 'toggleDevTools' },
+              { type: 'separator' },
+              { role: 'togglefullscreen' },
+            ],
+          },
           { role: 'windowMenu' },
         ])
       : null,

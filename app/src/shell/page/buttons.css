@@ -9,7 +9,7 @@
 }
 
 .large-diff button {
-  padding: 2px 10px;
+  padding: calc(2 * var(--zoomed-pixel)) calc(10 * var(--zoomed-pixel));
   color: var(--color-foreground);
   background: var(--button-background);
   border: none;

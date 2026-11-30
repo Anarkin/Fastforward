@@ -46,7 +46,6 @@ export interface CanvasSource {
   readonly file: string | undefined;
   readonly boards: ReadonlyMap<string, BoardShown>;
   readonly origins: ReadonlyMap<string, Origin>;
-  readonly zooms: ReadonlyMap<string, number>;
   readonly scrolls: ReadonlyMap<string, ReadonlyMap<string, number>>;
   readonly selections: ReadonlyMap<string, readonly string[]>;
   readonly placing: Placing | undefined;
@@ -61,7 +60,6 @@ export interface CanvasActions {
   readonly receive: (message: CanvasToWebview) => void;
   readonly pan: (tab: string, origin: Origin) => void;
   readonly panHome: (tab: string) => void;
-  readonly zoom: (tab: string, step: number) => void;
   readonly originOf: (tab: string) => Origin | undefined;
   readonly typingOf: (tab: string) => Typing | undefined;
   readonly select: (tab: string, ids: readonly string[]) => void;
@@ -113,7 +111,6 @@ export const canvasDefaults: CanvasSource = {
   file: undefined,
   boards: new Map(),
   origins: new Map(),
-  zooms: new Map(),
   scrolls: new Map(),
   selections: new Map(),
   placing: undefined,
@@ -135,9 +132,6 @@ export const findShown = (state: CanvasSource): CanvasFind =>
 
 export const coloringShown = (state: CanvasSource): Coloring | undefined =>
   state.tab === undefined ? undefined : state.colorings.get(state.tab);
-
-export const zoomShown = (state: CanvasSource): number =>
-  (state.tab === undefined ? undefined : state.zooms.get(state.tab)) ?? 0;
 
 export const originShown = (state: CanvasSource): Origin | undefined =>
   state.tab === undefined ? undefined : state.origins.get(state.tab);

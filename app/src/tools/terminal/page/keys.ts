@@ -4,7 +4,11 @@ import { terminalKeymap } from './keymap';
 export type TerminalKey = 'copy' | 'paste' | 'find' | 'app' | 'shell';
 
 export function terminalKey(press: KeyPress, selection: boolean): TerminalKey {
-  if (pressed(terminalKeymap.leftToApp, press, false) !== undefined) {
+  if (
+    pressed(terminalKeymap.leftToApp, press, false) !== undefined ||
+    pressed(terminalKeymap.zoom, press, false) !== undefined ||
+    pressed(terminalKeymap.resetZoom, press, false) !== undefined
+  ) {
     return 'app';
   }
   if (pressed(terminalKeymap.find, press, false) !== undefined) {

@@ -1,4 +1,6 @@
 import { gridOf } from './grid';
+import { textAdvance } from './rows';
+import { rowsBefore, stillAt } from '../../../lib/page/zoom';
 import { placeOf as rowOn } from '../../../components/editing/page/rowSteps';
 import {
   EditorSelection,
@@ -76,6 +78,71 @@ export function backTo(
     y: 'start',
     xMargin: cursorMargin,
     yMargin: -offset,
+  });
+}
+
+interface TopRow {
+  readonly from: number;
+  readonly share: number;
+  readonly column: number;
+}
+
+export interface ZoomPlace {
+  readonly view: EditorSurface;
+  readonly doc: Text;
+  readonly row: TopRow;
+  readonly top: number;
+  readonly left: number;
+}
+
+const nearRow = 1.5;
+
+function topRowOf(view: EditorSurface): TopRow {
+  const { scrollDOM } = view;
+  const rowHeight = view.defaultLineHeight;
+  const row = Math.floor((scrollDOM.scrollTop + nearRow) / rowHeight);
+  const { from, top, height } = view.lineBlockAtHeight((row + 0.5) * rowHeight);
+  return {
+    from,
+    share: (row * rowHeight - top) / height,
+    column: Math.round(scrollDOM.scrollLeft / textAdvance(view)),
+  };
+}
+
+export function refitAtPlace(
+  view: EditorSurface,
+  held: { current: ZoomPlace | undefined },
+): void {
+  const { scrollDOM } = view;
+  const { doc } = view.state;
+  if (!(view.defaultLineHeight > 0)) {
+    view.refit();
+    return;
+  }
+  const kept = held.current;
+  const row =
+    kept?.view === view &&
+    kept.doc === doc &&
+    stillAt(kept.top, scrollDOM.scrollTop) &&
+    stillAt(kept.left, scrollDOM.scrollLeft)
+      ? kept.row
+      : topRowOf(view);
+  view.refit();
+  view.requestMeasure({
+    read: () => view.lineBlockAt(row.from),
+    write: ({ top, height }) => {
+      const rowHeight = view.defaultLineHeight;
+      scrollDOM.scrollTop =
+        top + rowsBefore(row.share * height, rowHeight) * rowHeight;
+      scrollDOM.scrollLeft = row.column * textAdvance(view);
+      held.current = {
+        view,
+        doc,
+        row,
+        top: scrollDOM.scrollTop,
+        left: scrollDOM.scrollLeft,
+      };
+    },
   });
 }
 

@@ -3,20 +3,31 @@
   align-items: center;
   box-sizing: border-box;
   height: var(--diff-file-height);
-  gap: 8px;
-  padding: 0 8px;
+  padding: 0 var(--text-advance);
+  font-family: var(--monospace-font-family);
+  font-size: var(--monospace-font-size);
+  letter-spacing: calc(var(--text-advance) - 1ch);
   line-height: var(--diff-file-height);
   background: var(--color-border);
   user-select: none;
 }
 
+.file-header-arrow {
+  flex: none;
+  width: var(--text-advance);
+  margin-right: var(--text-advance);
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
 .file-header-end {
   position: sticky;
-  right: 8px;
+  right: var(--text-advance);
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
+  gap: var(--text-advance);
+  margin-left: var(--text-advance);
   background: var(--color-border);
 }
 
@@ -36,7 +47,7 @@
   align-items: center;
   box-sizing: border-box;
   height: 100%;
-  padding: 0 8px;
+  padding: 0 calc(8 * var(--zoomed-pixel));
   color: var(--muted-foreground);
 }
 
@@ -48,6 +59,9 @@
 
 .file-header .file-header-note {
   flex: none;
+  font-family: var(--font-family);
+  font-size: var(--font-size);
+  letter-spacing: normal;
   color: var(--muted-foreground);
   white-space: nowrap;
 }

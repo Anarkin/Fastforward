@@ -18,6 +18,15 @@ import { pageCursorLook } from '../../../lib/page/cursor';
 import { FloatingSearch } from '../../../lib/page/floatingSearch';
 import { SearchBar } from '../../../lib/page/searchBar';
 import { terminalKeymap } from './keymap';
+import { Toolbar } from '../../../lib/page/toolbar';
+import { fontZoomed } from '../../../lib/page/zoom';
+import { ZoomControl } from '../../../lib/page/zoomControl';
+import {
+  useRezoomed,
+  useZoomKeys,
+  useZoomWheel,
+} from '../../../lib/page/zoomKeys';
+import { useTabZoom } from '../../../shell/page/tabZoom';
 import { PathTitle } from '../../../lib/page/pathTitle';
 
 function ShellFolder({ tab }: { readonly tab: string | undefined }) {
@@ -48,6 +57,18 @@ export function TerminalTool({
   const folders = useStore(store, (state) => state.folders);
   const find = useStore(store, (state) =>
     state.shown === undefined ? undefined : state.finds.get(state.shown),
+  );
+  const panel = useRef<HTMLDivElement>(null);
+  const zoom = useTabZoom(shown);
+  const { fontSize } = zoom;
+  const zoomedNow = useEffectEvent(() => fontSize !== undefined);
+  useRezoomed(fontSize, () => view.current?.refit());
+  useZoomKeys(zoom, active && shown !== undefined);
+  useZoomWheel(
+    panel,
+    zoom.zoomBy,
+    (event) => view.current?.zooms(event) === true,
+    active,
   );
   const findInput = useRef<HTMLInputElement>(null);
   const asked = find?.asked;
@@ -110,6 +131,7 @@ export function TerminalTool({
           post: send,
           onCopy,
           scrolling: scrollingOf,
+          zoomed: zoomedNow,
           cursor: pageCursorLook(),
           onFind: (selected) => openFind(shown, selected),
           onFound: (found) => foundFor(shown, found),
@@ -152,10 +174,18 @@ export function TerminalTool({
       <div className="columns bars-below terminal-columns">
         <section className="column terminal search-scope">
           <ShellFolder tab={shown} />
-          <div className="column-body terminal-panel search-area">
+          <div
+            className="column-body terminal-panel search-area"
+            ref={panel}
+            {...fontZoomed(zoom)}
+          >
             <div className="terminal-screen" ref={screen} />
           </div>
-          <header className="column-title" />
+          <header className="column-title">
+            <Toolbar className="column-actions">
+              <ZoomControl zoom={zoom} />
+            </Toolbar>
+          </header>
           {find !== undefined && shown !== undefined && (
             <FloatingSearch>
               <SearchBar

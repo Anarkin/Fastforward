@@ -15,6 +15,7 @@ import {
   tabs,
   type TabLooks,
 } from './tabReturns';
+import { untilSettled } from './waits';
 
 const envText = Array.from({ length: 300 }, (_, index) =>
   index % 30 === 11 ? `NAME_${index}=adam` : `KEY_${index}=value ${index}`,
@@ -222,5 +223,50 @@ suite('App viewer tabs shown again', () => {
       }),
     );
     await throughOthers(markdownTab, 'The Markdown preview');
+  });
+
+  test('keeps the paragraph at the top of a Markdown preview there at each step of its zoom, and is back where it was once the zoom is reset', async () => {
+    await showTab(page, markdownTab);
+    await page.locator('.markdown p').first().waitFor();
+    const preview = page.locator('.viewer-preview');
+    await preview.click();
+    await preview.evaluate((scroller) =>
+      scroller.scrollTo({
+        top: (scroller.scrollHeight - scroller.clientHeight) / 2,
+      }),
+    );
+    const top = () =>
+      preview.evaluate((scroller) => {
+        const edge = scroller.getBoundingClientRect().top;
+        const shown = [...scroller.querySelectorAll('.markdown > p')].find(
+          (block) => block.getBoundingClientRect().bottom > edge + 1,
+        );
+        return {
+          text: shown?.textContent,
+          off: edge - (shown?.getBoundingClientRect().top ?? 0),
+        };
+      });
+    const zoomed = () => page.locator('.zoom-percent').textContent();
+    const before = await untilSettled(top, 'the preview scrolled');
+    for (const keys of ['ControlOrMeta+Equal', 'ControlOrMeta+Minus']) {
+      for (let presses = 0; presses < 3; presses++) {
+        const percent = await zoomed();
+        await page.keyboard.press(keys);
+        await waitFor(
+          async () => (await zoomed()) !== percent,
+          `the zoom after ${percent}`,
+        );
+        assert.strictEqual(
+          (await untilSettled(top, `the preview from ${percent}`)).text,
+          before.text,
+          `zoomed from ${percent}`,
+        );
+      }
+      await page.keyboard.press('ControlOrMeta+0');
+      await waitFor(async () => (await zoomed()) === '100%', 'the zoom reset');
+      const after = await untilSettled(top, 'the preview at 100% again');
+      assert.strictEqual(after.text, before.text);
+      assert.ok(Math.abs(after.off - before.off) <= 1, `${after.off}`);
+    }
   });
 });

@@ -26,6 +26,7 @@ import { type Ends, type Thumb } from './scrollThumbs';
 import { MatchTicks } from './scrollbar';
 import { ScrollProxy } from '../../../lib/page/scrollProxy';
 import { setWheeled } from '../../../lib/page/scrollbarLinks';
+import { fontZoomed, noZoom, type ZoomedFont } from '../../../lib/page/zoom';
 
 const probeText = '0'.repeat(1000);
 
@@ -65,6 +66,7 @@ export function ScrollBody({
   currentMatch,
   size = 0,
   lead = 0,
+  zoom = noZoom,
   children,
 }: {
   thumb: Thumb | undefined;
@@ -88,14 +90,17 @@ export function ScrollBody({
   currentMatch?: ByteRange | undefined;
   size?: number;
   lead?: number;
+  zoom?: ZoomedFont;
   children: React.ReactNode;
 }) {
+  const { fontSize } = zoom;
   const body = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLDivElement>(null);
   const sideways = useRef<HTMLDivElement>(null);
   const rowsBox = useRef<HTMLDivElement>(null);
   const scrollbar = useRef<HTMLDivElement>(null);
   const advance = useRef(1);
+  const measuredSize = useRef(fontSize);
   const revealed = useRef(0);
   const leftBack = useRef(keptLeft);
   const leftSeen = useRef(0);
@@ -271,6 +276,12 @@ export function ScrollBody({
         parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
       const char =
         (row.getBoundingClientRect().width - padding) / probeText.length;
+      const zoomedFrom = measuredSize.current;
+      measuredSize.current = fontSize;
+      if (zoomedFrom !== fontSize && sideways.current !== null && char > 0) {
+        sideways.current.scrollLeft =
+          Math.round(sideways.current.scrollLeft / advance.current) * char;
+      }
       advance.current = char || 1;
       onFont?.(advance.current, fontOf(row), spacingOf(row));
       const wrappedRows = rowsBox.current;
@@ -287,7 +298,7 @@ export function ScrollBody({
       observer.observe(sideways.current);
     }
     return () => observer.disconnect();
-  }, [onScreen, onColumns, onFont, wrapped]);
+  }, [onScreen, onColumns, onFont, wrapped, fontSize]);
 
   const moved = (by: number) => {
     if (gliding && glider.current) {
@@ -352,6 +363,7 @@ export function ScrollBody({
     <div
       className={`column-body viewer-body${wrapped ? ' wrapped' : ''}${numbered ? ' numbered' : ''}`}
       ref={body}
+      {...fontZoomed(zoom)}
       tabIndex={0}
       data-column-focus=""
       onWheel={(event) => turned(event.nativeEvent)}
@@ -428,7 +440,7 @@ export function ScrollBody({
             style={{
               '--viewer-lead': led,
               ...(width !== undefined && {
-                minWidth: `calc(${width} * var(--text-advance) + 8px)`,
+                minWidth: `calc(${width} * var(--text-advance) + 8 * var(--zoomed-pixel))`,
               }),
             }}
           >

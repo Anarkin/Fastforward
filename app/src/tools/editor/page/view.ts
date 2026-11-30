@@ -34,7 +34,9 @@ import {
   placeIn,
   placeMapped,
   placeOf,
+  refitAtPlace,
   type EditorPlace,
+  type ZoomPlace,
 } from './place';
 import { useEditor, useEditorActions } from './store';
 import { editedShown } from './state';
@@ -54,6 +56,7 @@ import {
   fieldsKept,
 } from './setup';
 import { statusOf } from './status';
+import { useRezoomed } from '../../../lib/page/zoomKeys';
 
 function keptIndent(
   before: IndentShown | undefined,
@@ -68,7 +71,10 @@ function keptIndent(
     : now;
 }
 
-export function useEditorView(language: string | undefined) {
+export function useEditorView(
+  language: string | undefined,
+  fontSize: number | undefined,
+) {
   const tab = useEditor((state) => state.tab);
   const edited = useEditor(editedShown);
   const wordWrap = useShell((state) => state.textView.wordWrap);
@@ -381,6 +387,13 @@ export function useEditorView(language: string | undefined) {
     compareVersions,
     setGoingToLine,
   ]);
+
+  const zoomPlace = useRef<ZoomPlace>(undefined);
+  useRezoomed(fontSize, () => {
+    if (view.current !== undefined) {
+      refitAtPlace(view.current, zoomPlace);
+    }
+  });
 
   useEffect(() => {
     view.current?.dispatch({

@@ -91,7 +91,10 @@ suite('Style', () => {
         wrapped.classes.join(' '),
       );
     }
-    assert.strictEqual(bodyVariable('wrap-gap'), '8px');
+    assert.strictEqual(
+      bodyVariable('wrap-gap'),
+      'calc(8 * var(--zoomed-pixel))',
+    );
   });
 
   test('draws a tab in the code as wide as the wrapping and the hidden changes count it', () => {

@@ -114,7 +114,7 @@ suite('Shortcuts popup', () => {
         shortcutsMarkup(<ShortcutsPopup />, 'viewer'),
         'shortcuts-heading',
       ),
-      ['Scrolling', 'Showing the file', 'Text', 'Searching'],
+      ['Scrolling', 'Showing the file', 'Text', 'Zoom', 'Searching'],
     );
     assert.deepStrictEqual(
       textsOf(

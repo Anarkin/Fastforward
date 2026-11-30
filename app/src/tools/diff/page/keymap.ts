@@ -2,7 +2,7 @@ import { bind } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 import { diffKeymap } from '../../../components/diff/page/keymap';
 
-export const diffGroups = ['Diff', 'Searching'] as const;
+export const diffGroups = ['Diff', 'Zooming', 'Searching'] as const;
 
 export const compareKeymap = {
   change: diffKeymap.change,
@@ -12,6 +12,9 @@ export const compareKeymap = {
   wrap: diffKeymap.wrap,
   showWhitespace: diffKeymap.showWhitespace,
   language: diffKeymap.language,
+  wheelZoom: diffKeymap.wheelZoom,
+  zoom: diffKeymap.zoom,
+  resetZoom: diffKeymap.resetZoom,
   find: diffKeymap.find,
   match: diffKeymap.match,
   stopFinding: diffKeymap.stopFinding,

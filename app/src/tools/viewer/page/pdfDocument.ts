@@ -20,6 +20,7 @@ import { pdfPlaceOf, type PdfPlace } from '../shared/pdf';
 import { pdfText } from './pdfText';
 import type { SearchOptions } from '../../../lib/shared/searchOptions';
 import { reportFinds, type PdfFound } from './pdfFinds';
+import type { PdfZoom } from './pdfZoom';
 
 const textLayerOn = 1;
 
@@ -32,6 +33,7 @@ export interface ShownPdf {
   ) => void;
   readonly closeFind: () => void;
   readonly zoomBy: (steps: number) => void;
+  readonly resetZoom: () => void;
   readonly tellPlace: () => void;
   readonly close: () => void;
 }
@@ -39,9 +41,13 @@ export interface ShownPdf {
 export interface PdfEvents {
   readonly placeOf: (fingerprint: string) => Promise<PdfPlace | undefined>;
   readonly onPlace: (fingerprint: string, place: PdfPlace) => void;
+  readonly zoomOf: () => PdfZoom | undefined;
+  readonly onZoom: (zoom: PdfZoom) => void;
   readonly onFound: (found: PdfFound) => void;
   readonly onFailure: (error: unknown) => void;
 }
+
+const openingZoom = 'auto';
 
 const assetUrl = (path: string) => new URL(path, document.baseURI).href;
 
@@ -100,8 +106,6 @@ export function pdfFailure(error: unknown): string {
 
 function shownPlace(viewer: PDFViewer, place: PdfPlace): void {
   const page = Math.min(place.page, viewer.pagesCount);
-  viewer.currentScaleValue =
-    typeof place.zoom === 'number' ? String(place.zoom / 100) : place.zoom;
   viewer.scrollPageIntoView({
     pageNumber: page,
     destArray: [
@@ -191,13 +195,19 @@ export async function showPdf(
   }
   let restored = false;
   eventBus.on('pagesinit', () => {
-    if (remembered === undefined) {
-      viewer.currentScaleValue = 'auto';
-    } else {
+    const zoom = events.zoomOf();
+    viewer.currentScaleValue =
+      zoom === undefined || zoom.fitted ? openingZoom : String(zoom.scale);
+    if (remembered !== undefined) {
       shownPlace(viewer, remembered);
     }
     restored = true;
   });
+  eventBus.on(
+    'scalechanging',
+    ({ scale, presetValue }: { scale: number; presetValue?: string }) =>
+      events.onZoom({ scale, fitted: presetValue !== undefined }),
+  );
   eventBus.on('updateviewarea', ({ location }: { location: unknown }) => {
     const place = pdfPlaceOf(location);
     if (restored && place !== undefined) {
@@ -228,6 +238,9 @@ export async function showPdf(
       }),
     closeFind: () => eventBus.dispatch('findbarclose', { source: null }),
     zoomBy: (steps) => viewer.updateScale({ steps }),
+    resetZoom: () => {
+      viewer.currentScaleValue = openingZoom;
+    },
     tellPlace: () => {
       if (restored) {
         viewer.update();

@@ -5,6 +5,17 @@ import {
   layoutGrid,
 } from '../../../../../tools/terminal/page/grid';
 
+const nearlyWhole = (over?: number) =>
+  layoutGrid(
+    { width: 2099, height: 1619 },
+    { width: 0, height: 0 },
+    { columns: 80, rows: 24 },
+    undefined,
+    1,
+    { width: 21, height: 54 },
+    over,
+  );
+
 suite('Terminal grid', () => {
   test('fills the screen with as many whole cells as fit, the cell taken from what is drawn, leaving less than a cell at the right and the bottom, as the fit of xterm.js kept 14 pixels for a scrollbar the app hides', () => {
     assert.deepStrictEqual(
@@ -84,6 +95,11 @@ suite('Terminal grid', () => {
       ),
       { columns: 80, rows: 24 },
     );
+  });
+
+  test('draws no row or column that does not fit whole while zoomed, when the window is not sized to its cells', () => {
+    assert.deepStrictEqual(nearlyWhole(), { columns: 100, rows: 30 });
+    assert.deepStrictEqual(nearlyWhole(0), { columns: 99, rows: 29 });
   });
 
   test('takes the grid from the cell the renderer draws in whole device pixels where it is known, from the first layout on, before anything is drawn, so a terminal shown again is sized once to the grid it was left at', () => {

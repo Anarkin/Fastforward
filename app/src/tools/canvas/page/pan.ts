@@ -114,3 +114,17 @@ export function wheelMove(
     notched: columns.notched || rows.notched,
   };
 }
+
+export function zoomedOrigin(
+  origin: Origin,
+  at: Point,
+  before: CellSize,
+  after: CellSize,
+): Origin {
+  return {
+    column: Math.round(
+      origin.column + at.x / before.width - at.x / after.width,
+    ),
+    row: Math.round(origin.row + at.y / before.height - at.y / after.height),
+  };
+}

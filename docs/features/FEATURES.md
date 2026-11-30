@@ -86,7 +86,7 @@
 | Syntax highlighting | Color the code | Common | ✅ | Nothing over 10 MB; by color alone, never bold or italic |
 | Right-to-left text | Show Arabic and Hebrew right to left, their letters joined | Common | ❌ | Drawn left to right, each letter in the form it has alone |
 | Ligatures | Join characters into the ligatures of the font | Advanced | ❌ | The font without them first in the settings |
-| Zoom | Make the text larger or smaller for now | Core | ❌ | Only by the size of the font in the settings |
+| Zoom | Make the text larger or smaller for now | Core | ✅ | From half the cell of the font to three times it; not the lists of git and the commander |
 | Indent guides | Draw a thin line at each level of indentation | Common | ❌ |  |
 | Rulers | Draw a line down the text at a column | Common | ❌ |  |
 | Current line | Tint the line the cursor is on | Common | ❌ |  |

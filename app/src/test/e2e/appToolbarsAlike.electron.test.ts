@@ -30,7 +30,8 @@ interface Bar {
 }
 
 function barsShown(): Bar[] {
-  const parts = '.nav-button, .search-box';
+  const parts =
+    '.nav-button:not(.zoom-control > .nav-button), .search-box, .zoom-control';
   const buttonsIn = (within: Element) =>
     [...within.querySelectorAll(parts)]
       .map((part) => part.getBoundingClientRect())

@@ -34,6 +34,8 @@ import {
   shownColumns,
   type ColumnName,
 } from './activeColumn';
+import { noZoom } from '../../../lib/page/zoom';
+import { useTabZoom } from '../../../shell/page/tabZoom';
 import { NavButtons } from './navBar';
 import { gitImageRoute } from '../shared/images';
 import { focusBack, type KeptFocus } from '../../../lib/page/viewFocus';
@@ -71,6 +73,15 @@ const RepositoryDiff = memo(function RepositoryDiff() {
   const filter = useGit(fileFilterOf);
   const languageKey = useGit((state) => languageKeyOf(state.tab));
   const textView = useTextViewSettings();
+  const shown = useGit((state) =>
+    shownColumns(
+      commitsShownOf(state),
+      layoutSelectionOf(state),
+      diffShownOf(state),
+    ).includes('diff'),
+  );
+  const tabZoom = useTabZoom(useShell((state) => state.active));
+  const zoom = shown ? tabZoom : noZoom;
   const store = useGitStore();
   const entire = useGit((state) => state.showEntireFile);
   const findsHere = useGit((state) => activeColumnOf(state) === 'diff');
@@ -104,6 +115,7 @@ const RepositoryDiff = memo(function RepositoryDiff() {
     <SlicedDiff
       store={store}
       textView={textView}
+      zoom={zoom}
       root={root}
       scope={tabScopeOf(root)}
       selection={diffSelection(root, hash, path, area)}

@@ -1,6 +1,6 @@
 import { FollowPathContext } from '../../lib/page/pathMenu';
 import { PathMenuContext, pathMenuClass } from '../../lib/page/pathMenu';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { PathLooksContext } from '../../lib/page/pathLooks';
 import { shellPathLooks } from './pathLooks';
 import { shellKeymap } from '../shared/keymap';
@@ -26,6 +26,7 @@ import { newTabItems, newTabTrigger } from './tabMenus';
 import { TabBar } from './tabBar';
 import { useWindowTitle, windowTitle } from './windowTitle';
 import { ToolViews } from './tools';
+import { watchZoomBase } from './zoomBase';
 import { CellGridProbe } from './cellGridProbe';
 import type { CellReport } from '../shared/cellGrid';
 
@@ -140,7 +141,10 @@ export function App({ name, post, listen, dropFiles }: Props) {
     newWindow,
     openPathMenu,
     followPath,
+    measureZoom,
   } = store.getState();
+
+  useLayoutEffect(() => watchZoomBase(measureZoom), [measureZoom]);
 
   useEffect(() => {
     const stop = listen(store.getState().receive);

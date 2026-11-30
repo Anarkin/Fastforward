@@ -240,6 +240,10 @@ export class EditorSurface {
     this.contentDOM.focus({ preventScroll: true });
   }
 
+  refit(): void {
+    this.relaid();
+  }
+
   plugin<Part extends SurfacePart>(
     plugin: SurfacePlugin<Part>,
   ): Part | undefined {

@@ -184,7 +184,7 @@ suite('A scrollbar standing in for a view that scrolls by itself', () => {
     }
   });
 
-  test('hands a wheel turned over it to what takes the wheel of the view it stands for, found as the wheel turns, as the list of a diff was not there yet when the scrollbars below it were made', () => {
+  test('hands a wheel turned over it to what takes the wheel of the view it stands for, found as the wheel turns, as the list of a diff was not there yet when the scrollbars below it were made, what zooms asked first', () => {
     const { element, view, wheel, close } = standIn(300);
     try {
       const turned: string[] = [];
@@ -193,6 +193,12 @@ suite('A scrollbar standing in for a view that scrolls by itself', () => {
         turn(wheel());
       }
       assert.deepStrictEqual(turned, ['rows']);
+      setWheeled(view, 'zoom', () => turned.push('zoom'));
+      for (const turn of wheeledAround(element)) {
+        turn(wheel());
+      }
+      assert.deepStrictEqual(turned, ['rows', 'zoom', 'rows']);
+      setWheeled(view, 'zoom', undefined);
       setWheeled(view, 'rows', undefined);
     } finally {
       close();

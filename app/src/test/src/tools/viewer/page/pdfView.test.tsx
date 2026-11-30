@@ -6,7 +6,6 @@ import {
   plainSearch,
   type SearchOptions,
 } from '../../../../../lib/shared/searchOptions';
-import { viewerKeymap } from '../../../../../tools/viewer/page/keymap';
 import type {
   PdfEvents,
   ShownPdf,
@@ -42,6 +41,7 @@ const shownPdf: ShownPdf = {
   find: noop,
   closeFind: noop,
   zoomBy: noop,
+  resetZoom: noop,
   tellPlace: noop,
   close: noop,
 };
@@ -87,7 +87,8 @@ async function paned(
               size={size}
               query={query}
               options={{ ...plainSearch, wholeWord: true }}
-              zoomKeys={viewerKeymap.zoomPdf}
+              zoomOf={() => undefined}
+              onZoom={noop}
               placeOf={() => Promise.resolve(undefined)}
               onPlace={noop}
               onFound={(found) => founds.push(found)}

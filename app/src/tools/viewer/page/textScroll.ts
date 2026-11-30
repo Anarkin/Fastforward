@@ -19,6 +19,17 @@ export function topWithin(top: number, count: number, screen: number): number {
   return Math.max(0, Math.min(top, count - screen));
 }
 
+export function topShown(
+  rows: readonly Span[],
+  top: number,
+  screen: number,
+  size: number,
+): number {
+  return (rows.at(-1)?.end ?? size) >= size
+    ? topWithin(top, rows.length, screen)
+    : top;
+}
+
 export function scrolled(
   loaded: Loaded,
   by: number,

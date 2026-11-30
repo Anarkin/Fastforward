@@ -53,7 +53,9 @@ import { useKeptPlace } from './placeKeeping';
 import { scrollOnToggle, stuckHeader } from './stuckHeader';
 import { findRangesByLine } from './lineMarks';
 import { useDiffMarks } from './rowMarks';
-import { unmeasured, layoutVariables } from './textLayout';
+import { codePadding, unmeasured, layoutVariables } from './textLayout';
+import { fontZoomed, noZoom, type TextZoom } from '../../../lib/page/zoom';
+import { useZoomWheel } from '../../../lib/page/zoomKeys';
 import { WrapProbe, TextProbe } from './textProbes';
 import { DiffRowShown, type DiffRowParts } from './rowShown';
 import { useSideways } from './sideways';
@@ -98,7 +100,9 @@ export function DiffView({
   topLine,
   onPlace,
   tabSizeOfPath,
+  zoom = noZoom,
 }: {
+  zoom?: TextZoom;
   tabSizeOfPath?: ((path: string) => number | undefined) | undefined;
   keptPlace: DiffPlace | undefined;
   placeNow: () => DiffPlace | undefined;
@@ -135,6 +139,8 @@ export function DiffView({
     note,
     readAs,
   } = look;
+  const view = useRef<HTMLDivElement>(null);
+  useZoomWheel(view, zoom.zoomBy);
   const list = useRef<HTMLDivElement>(null);
   const [copy, setCopy] = useState<string>();
   const marking = highlightOccurrences && !findsText;
@@ -166,6 +172,7 @@ export function DiffView({
     measureText,
     snap,
   } = useDiffText(measures, measuring);
+  const padding = codePadding * zoom.scale;
   const keptSideways = keptPlace?.sideways ?? unplaced.sideways;
   const tabSizeOf = useMemo<TabSizeOf | undefined>(
     () =>
@@ -205,12 +212,13 @@ export function DiffView({
     [allRows, wholePaths],
   );
 
-  useCodeSnap(list, measuring.snapCode, [
+  useCodeSnap(list, measuring.snapCode, padding, [
     rows,
     split,
     wordWrap,
     charWidth,
     scale,
+    padding,
   ]);
   const wrapping = wordWrap ? columns : undefined;
   const [dragged, setDragged] = useState(false);
@@ -308,6 +316,7 @@ export function DiffView({
       scale,
       scrolling,
       widest,
+      padding,
     );
   const words = useMemo(
     () =>
@@ -419,6 +428,7 @@ export function DiffView({
     font: { char: charWidth, family: font, spacing },
     dotLook,
     lineHeight,
+    zoom: zoom.scale,
     showWhitespace,
     syntax,
     words,
@@ -446,6 +456,7 @@ export function DiffView({
       spacing,
       dotLook,
       lineHeight,
+      padding,
       showWhitespace,
       syntax,
       words,
@@ -482,6 +493,7 @@ export function DiffView({
     virtualizer,
     lineHeight,
     wrapping,
+    padding,
   });
   const marked = virtualizer.getTotalSize();
   const viewport = virtualizer.scrollRect?.height ?? 0;
@@ -526,11 +538,16 @@ export function DiffView({
     line: lineHeight,
   });
 
+  const zoomed = fontZoomed(zoom);
+
   return (
     <div
+      ref={view}
+      {...zoomed}
       className={`diff-view ${split ? 'side-by-side' : ''} ${whole && !split ? 'whole-file' : ''} ${wordWrap ? 'wrap' : ''} ${showWhitespace ? 'show-whitespace' : ''}`}
       style={{
-        ...layoutVariables(),
+        ...zoomed.style,
+        ...layoutVariables(zoom.scale),
         '--diff-snap-inline': `${snap.inline}px`,
         '--diff-snap-left': `${snap.left}px`,
         '--diff-snap-right': `${snap.right}px`,

@@ -1,4 +1,5 @@
 import type { PathMenuAsk } from '../../lib/page/pathMenu';
+import type { ZoomBase } from '../../lib/page/zoom';
 import type { ContextMenuItem, OpenMenu } from '../../lib/page/contextMenuItem';
 import { defaultDateFormat } from '../../lib/page/dates';
 import { noFileColors, type FileColors } from '../../lib/page/fileColors';
@@ -57,6 +58,8 @@ export interface ShellSource {
   readonly noticeTimes: NoticeTimes;
   readonly textView: TextView;
   readonly imageView: ImageView;
+  readonly zoomBase: ZoomBase | undefined;
+  readonly zooms: ReadonlyMap<string, number>;
   readonly choosing: ToWebviewOf<'chooseTool'> | undefined;
   readonly popups: readonly Popup[];
   readonly confirming: Confirming | undefined;
@@ -101,6 +104,9 @@ export interface ShellActions {
   readonly changeTextView: (change: Partial<TextView>) => void;
   readonly toggleTextView: (key: 'wordWrap' | 'showWhitespace') => void;
   readonly changeImageView: (change: Partial<ImageView>) => void;
+  readonly measureZoom: (base: ZoomBase) => void;
+  readonly zoomTab: (tab: string, steps: number) => void;
+  readonly resetTabZoom: (tab: string) => void;
   readonly copyText: (text: string) => void;
   readonly badgeTaskbar: (tool?: ToolId, png?: string) => void;
   readonly askLooks: (path: string) => void;
@@ -139,6 +145,8 @@ export const shellDefaults: ShellSource = {
   noticeTimes: defaultNoticeTimes,
   textView: defaultTextView,
   imageView: defaultImageView,
+  zoomBase: undefined,
+  zooms: new Map(),
   choosing: undefined,
   popups: [],
   confirming: undefined,

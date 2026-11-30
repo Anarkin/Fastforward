@@ -1,9 +1,11 @@
 import { findBindings } from '../../../lib/page/findKeys';
+import { zoomBindings } from '../../../lib/page/zoomKeys';
 import { bind } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 
 export const diffKeymap = {
   find: bind('Searching', strings.actions.find, { 'Mod+F': true }),
+  ...zoomBindings,
   match: findBindings.match,
   stopFinding: findBindings.stopFinding,
   change: bind(

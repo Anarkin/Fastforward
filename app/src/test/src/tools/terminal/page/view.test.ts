@@ -6,6 +6,7 @@ import {
   screenMarginAt,
   TerminalView,
   wheelLines,
+  wheelZooms,
   type Xterm,
 } from '../../../../../tools/terminal/page/view';
 import { noop } from '../../../../helpers/fixtures';
@@ -17,6 +18,13 @@ function posingAsXterm(fake: object): Xterm {
 }
 
 const quiet = () => ({ dispose: noop });
+
+const held = (shiftKey: boolean) => ({
+  ctrlKey: true,
+  metaKey: false,
+  altKey: false,
+  shiftKey,
+});
 
 const scrolls: (() => void)[] = [];
 
@@ -142,6 +150,7 @@ suite('Terminal view', () => {
         post: noop,
         onCopy: noop,
         scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
+        zoomed: () => false,
         cursor: defaultCursorLook,
         onFind: noop,
         onFound: noop,
@@ -196,6 +205,7 @@ suite('Terminal view', () => {
         post: (message) => posted.push(message),
         onCopy: noop,
         scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
+        zoomed: () => false,
         cursor: defaultCursorLook,
         onFind: noop,
         onFound: noop,
@@ -253,6 +263,7 @@ suite('Terminal view', () => {
         post: noop,
         onCopy: noop,
         scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
+        zoomed: () => false,
         cursor: defaultCursorLook,
         onFind: noop,
         onFound: noop,
@@ -323,6 +334,7 @@ suite('Terminal view', () => {
           post: noop,
           onCopy: noop,
           scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
+          zoomed: () => false,
           cursor: defaultCursorLook,
           onFind: noop,
           onFound: noop,
@@ -379,6 +391,7 @@ suite('Terminal view', () => {
         post: noop,
         onCopy: noop,
         scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
+        zoomed: () => false,
         cursor: defaultCursorLook,
         onFind: noop,
         onFound: noop,
@@ -428,6 +441,7 @@ suite('Terminal view', () => {
         post: noop,
         onCopy: noop,
         scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
+        zoomed: () => false,
         cursor: defaultCursorLook,
         onFind: noop,
         onFound: noop,
@@ -519,6 +533,26 @@ suite('Terminal view', () => {
     assert.strictEqual(
       wheelLines(notch, { buffer: 'normal', mouse: 'vt200' }, 1),
       undefined,
+    );
+  });
+
+  test('zooms on Ctrl and the wheel unless a program takes the wheel, on its screen of its own or by the mouse, as Windows Terminal does, and with Shift too whatever runs', () => {
+    const screens = [
+      { buffer: 'normal', mouse: 'none' },
+      { buffer: 'alternate', mouse: 'none' },
+      { buffer: 'normal', mouse: 'any' },
+    ] as const;
+    assert.deepStrictEqual(
+      screens.map((screen) => wheelZooms(held(false), screen)),
+      [true, false, false],
+    );
+    assert.deepStrictEqual(
+      screens.map((screen) => wheelZooms(held(true), screen)),
+      [true, true, true],
+    );
+    assert.strictEqual(
+      wheelZooms({ ...held(false), ctrlKey: false }, screens[0]),
+      false,
     );
   });
 });

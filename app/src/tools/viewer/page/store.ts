@@ -113,6 +113,8 @@ export function createViewerStore(
             choices: without(state.choices, tab),
             tabViews: without(state.tabViews, tab),
             places: without(state.places, tab),
+            pdfZooms: without(state.pdfZooms, tab),
+            imageZooms: without(state.imageZooms, tab),
           }));
         },
       },
@@ -270,6 +272,17 @@ export function createViewerStore(
           at,
           ...(encoding !== undefined && { encoding }),
         }),
+      keepPdfZoom: (tab, zoom) =>
+        set((state) => ({
+          pdfZooms: new Map(state.pdfZooms).set(tab, zoom),
+        })),
+      keepImageZoom: (tab, change) =>
+        set((state) => ({
+          imageZooms: new Map(state.imageZooms).set(tab, {
+            ...state.imageZooms.get(tab),
+            ...change,
+          }),
+        })),
       placeOf: (tab) => get().places.get(tab) ?? 0,
       keepPlace: (tab, byte) => {
         if (get().places.get(tab) !== byte) {

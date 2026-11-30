@@ -49,6 +49,7 @@ export interface Sideways {
   readonly scrolled: number;
   readonly width: number;
   readonly room: number;
+  readonly padding?: number;
 }
 
 const dotStretch = 128;
@@ -78,9 +79,10 @@ export function sidewaysRoom(
   columns: number,
   charWidth: number,
   width: number,
+  padding = codePadding,
 ): number {
   return columns > 0
-    ? Math.max(0, 2 * codePadding + Math.ceil(columns * charWidth) - width)
+    ? Math.max(0, 2 * padding + Math.ceil(columns * charWidth) - width)
     : 0;
 }
 
@@ -90,7 +92,7 @@ export interface TextArea {
 }
 
 export function sideArea(view: Sideways): TextArea {
-  return { origin: codePadding, visible: view.width };
+  return { origin: view.padding ?? codePadding, visible: view.width };
 }
 
 function textSpan(

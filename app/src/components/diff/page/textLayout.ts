@@ -42,11 +42,11 @@ export function sameTextMeasures(
   );
 }
 
-export const layoutVariables = (): React.CSSProperties => ({
+export const layoutVariables = (zoom = 1): React.CSSProperties => ({
   '--diff-file-height': 'var(--diff-line-height)',
   '--diff-tab-size': String(tabSizeOf(undefined)),
-  '--diff-number-width': `${numberWidth}px`,
-  '--diff-code-padding': `${codePadding}px`,
+  '--diff-number-width': `${numberWidth * zoom}px`,
+  '--diff-code-padding': `${codePadding * zoom}px`,
 });
 
 export interface Edges {

@@ -10,7 +10,12 @@ import { dialogHoldsFocus } from '../../../lib/page/modalDialog';
 import { rowGlide } from '../../../lib/page/glide';
 import type { ScrollSettings } from '../../../lib/page/scrollSettings';
 import { notchesOf, type Wheel } from '../../../lib/page/wheelTurns';
-import { pressedAlone, type Modifiers } from '../../../lib/shared/keymap';
+import {
+  pressedAlone,
+  wheeled,
+  type Modifiers,
+} from '../../../lib/shared/keymap';
+import { terminalKeymap } from './keymap';
 import { opaqueHexOf, terminalTheme, withHiddenCursor } from './theme';
 import { firstFrom, screenMatches, type ScreenMatch } from './screenFind';
 import { maxMatches } from '../../../lib/shared/textMatches';
@@ -83,16 +88,21 @@ export interface WheelScreen {
   readonly mouse: string;
 }
 
+const untaken = ({ buffer, mouse }: WheelScreen) =>
+  buffer === 'normal' && mouse === 'none';
+
+export function wheelZooms(wheel: Modifiers, screen: WheelScreen): boolean {
+  const zooms = wheeled(terminalKeymap.wheelZoom, wheel);
+  return zooms === 'always' || (zooms === 'untaken' && untaken(screen));
+}
+
 export function wheelLines(
   wheel: Wheel & Modifiers,
-  { buffer, mouse }: WheelScreen,
+  screen: WheelScreen,
   perNotch: number,
 ): number | undefined {
   const notches = notchesOf(wheel);
-  return notches !== undefined &&
-    pressedAlone(wheel) &&
-    buffer === 'normal' &&
-    mouse === 'none'
+  return notches !== undefined && pressedAlone(wheel) && untaken(screen)
     ? notches * perNotch
     : undefined;
 }
@@ -108,6 +118,7 @@ export interface TerminalViewOptions {
   readonly post: (message: FromScreen) => void;
   readonly onCopy: (text: string) => void;
   readonly scrolling: () => ScrollSettings;
+  readonly zoomed: () => boolean;
   readonly cursor: CursorLook;
   readonly onFind: (selected: string) => void;
   readonly onFound: (found: MatchesFound) => void;
@@ -209,7 +220,7 @@ export class TerminalView {
     this.size = this.sizeKey();
     this.observer.observe(element);
     this.scheme.addEventListener('change', this.followScheme);
-    this.stopWatching = watchDevicePixels(this.followRatio);
+    this.stopWatching = watchDevicePixels(this.refit);
     addEventListener('resize', this.snapToPixels);
     options.post({
       type: 'open',
@@ -256,10 +267,7 @@ export class TerminalView {
   private readonly wheel = (event: WheelEvent) => {
     const lines = wheelLines(
       event,
-      {
-        buffer: this.terminal.buffer.active.type,
-        mouse: this.terminal.modes.mouseTrackingMode,
-      },
+      this.wheelScreen(),
       this.options.scrolling().wheelRows,
     );
     if (lines !== undefined) {
@@ -267,6 +275,17 @@ export class TerminalView {
       this.step(lines);
     }
   };
+
+  private wheelScreen(): WheelScreen {
+    return {
+      buffer: this.terminal.buffer.active.type,
+      mouse: this.terminal.modes.mouseTrackingMode,
+    };
+  }
+
+  zooms(event: WheelEvent): boolean {
+    return wheelZooms(event, this.wheelScreen());
+  }
 
   glide(smooth: boolean): void {
     this.terminal.options.smoothScrollDuration = glideOf(smooth);
@@ -397,7 +416,7 @@ export class TerminalView {
     this.terminal.options.theme = this.theme();
   };
 
-  private readonly followRatio = () => {
+  readonly refit = () => {
     this.terminal.options = cellsOf(this.probe, this.webgl);
     this.layOut();
   };
@@ -416,6 +435,7 @@ export class TerminalView {
         : { columns: proposed.cols, rows: proposed.rows },
       this.webgl ? devicePixelRatio : undefined,
       this.webgl ? cellOf(this.probe) : undefined,
+      this.options.zoomed() ? 0 : undefined,
     );
     const within = sizeWithin(grid.columns, grid.rows);
     if (

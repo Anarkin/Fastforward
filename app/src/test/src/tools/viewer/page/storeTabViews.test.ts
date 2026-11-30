@@ -93,7 +93,7 @@ suite('Viewer store keeping its tabs', () => {
       .choose({ mode: 'hex', encoding: 'utf-16le', language: 'json' });
     store.getState().keepPlace('2', 120);
     const sideways = { body: 'hex', left: 30, column: 0 };
-    const preview = { top: 10, left: 0, block: 3, offset: 4 };
+    const preview = { top: 10, left: 0, block: 3, offset: 4, share: 0.2 };
     const focus = { name: 'find', selection: [1, 3, 'forward'] } as const;
     store.getState().keepViewer('2', {
       finding: true,

@@ -1,4 +1,5 @@
 import { findBindings } from '../../../lib/page/findKeys';
+import { zoomBindings } from '../../../lib/page/zoomKeys';
 import { bind } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 
@@ -7,6 +8,7 @@ export const canvasGroups = [
   'Editing',
   'Typing',
   'Moving',
+  'Zooming',
   'Searching',
 ] as const;
 
@@ -172,8 +174,6 @@ export const canvasKeymap = {
     Wheel: true,
     MiddleDrag: true,
   }),
-  zoom: bind('Moving', strings.actions.zoomCanvas, { 'Mod+Wheel': true }),
-  resetZoom: bind('Moving', strings.actions.resetCanvasZoom, { 'Mod+0': true }),
   home: bind('Moving', strings.actions.canvasHome, { Home: true }),
   panAcross: bind('Moving', strings.actions.panCanvasAcross, {
     'Shift+Wheel': true,
@@ -186,6 +186,7 @@ export const canvasKeymap = {
     { 'Mod+F': true },
     { fields: true },
   ),
+  ...zoomBindings,
   match: findBindings.match,
   stopFinding: findBindings.stopFinding,
 };

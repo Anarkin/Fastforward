@@ -20,6 +20,7 @@ import { byteText } from '../shared/byteText';
 import { wholeFile } from './wholeFile';
 
 import { ScrollBody } from './scrollBody';
+import { useTabZoom } from '../../../shell/page/tabZoom';
 import { rowEnds } from './scrollThumbs';
 import {
   byteTipAt,
@@ -81,6 +82,7 @@ export function ByteBody({
     copyWhole,
   } = useViewerActions();
   const { tab, version } = viewing;
+  const zoom = useTabZoom(tab);
   const allAsked = useViewer((state) => state.allAsked);
   const size = viewing.size ?? 0;
   const all = useMemo(() => wholeFile(size), [size]);
@@ -349,6 +351,7 @@ export function ByteBody({
 
   return (
     <ScrollBody
+      zoom={zoom}
       numbered={layout === 'text'}
       matches={find?.matches}
       currentMatch={find?.current}

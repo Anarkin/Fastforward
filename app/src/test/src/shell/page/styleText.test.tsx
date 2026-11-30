@@ -386,11 +386,11 @@ suite('Style', () => {
       </div>,
     );
     assert.deepStrictEqual(tagged(preview, 'p').map(verticalMargins), [
-      { top: '0', bottom: '16px' },
-      { top: '16px', bottom: '16px' },
-      { top: '0', bottom: '16px' },
-      { top: '16px', bottom: '16px' },
-      { top: '16px', bottom: '0' },
+      { top: '0', bottom: 'var(--block-gap)' },
+      { top: 'var(--block-gap)', bottom: 'var(--block-gap)' },
+      { top: '0', bottom: 'var(--block-gap)' },
+      { top: 'var(--block-gap)', bottom: 'var(--block-gap)' },
+      { top: 'var(--block-gap)', bottom: '0' },
     ]);
     assert.strictEqual(verticalMargins(tagged(preview, 'ul')[1]).bottom, '0');
   });

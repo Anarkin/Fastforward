@@ -94,9 +94,9 @@ suite('Diff file header', () => {
     );
   });
 
-  test('draws the twisty only on a header that can collapse', () => {
-    assert.match(collapsibleHeader(true), /twisty/);
-    assert.doesNotMatch(collapsibleHeader(false), /twisty/);
+  test('draws the arrow only on a header that can collapse', () => {
+    assert.match(collapsibleHeader(true), /file-header-arrow/);
+    assert.doesNotMatch(collapsibleHeader(false), /file-header-arrow/);
   });
 
   test('names a renamed file by both its paths, shortened as git does, each folder and file a part of a path colored as the commander lists it, with no tooltip repeating them', () => {

@@ -35,7 +35,6 @@ interface Painted {
   readonly scrolls?: ReadonlyMap<string, number> | undefined;
   readonly sought?: string | undefined;
   readonly findMarks?: ((id: string) => RowMarks | undefined) | undefined;
-  readonly zoom?: number;
 }
 
 const noBoxes = new Map();
@@ -60,7 +59,6 @@ export function paint(
     scrolls,
     sought,
     findMarks,
-    zoom,
   }: Painted,
 ): Drawn | undefined {
   const ghost =
@@ -95,7 +93,6 @@ export function paint(
     scrolls,
     sought,
     findMarks,
-    zoom,
   });
 }
 

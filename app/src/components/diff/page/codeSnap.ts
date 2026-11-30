@@ -1,5 +1,4 @@
 import { snapOffset } from '../../../lib/page/devicePixels';
-import { codePadding } from './textLayout';
 
 export const sideSnaps: readonly React.CSSProperties[] = [
   { marginLeft: 'var(--diff-snap-left, 0px)' },
@@ -41,16 +40,20 @@ function codeStart(
   line: Element | null | undefined,
   code: Element | null | undefined,
   unshifted: number,
+  padding: number,
 ): number | undefined {
   return line && code
     ? unshifted +
         code.getBoundingClientRect().left -
         line.getBoundingClientRect().left +
-        codePadding
+        padding
     : undefined;
 }
 
-export function codeStarts(list: HTMLElement): {
+export function codeStarts(
+  list: HTMLElement,
+  padding: number,
+): {
   readonly [K in keyof CodeSnap]: number | undefined;
 } {
   const row = list.querySelector('.diff-row > .diff-line:not(.split-side)');
@@ -67,12 +70,19 @@ export function codeStarts(list: HTMLElement): {
       row,
       row?.querySelector('.split-code'),
       row?.parentElement?.getBoundingClientRect().left ?? 0,
+      padding,
     ),
-    left: codeStart(left, left?.querySelector('.split-code'), splitLeft),
+    left: codeStart(
+      left,
+      left?.querySelector('.split-code'),
+      splitLeft,
+      padding,
+    ),
     right: codeStart(
       right,
       right?.querySelector('.split-code'),
       splitLeft + firstTrack,
+      padding,
     ),
   };
 }

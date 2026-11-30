@@ -38,6 +38,7 @@ export const viewerViewSchema = record({
       left: offset,
       block: optional(count({ min: 0, integer: true })),
       offset,
+      share: optional(offset),
     }),
   ),
   pdfFind: optional(
