@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -290,7 +291,7 @@ function Submenu({
   const element = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [{ query, options }, setSearch] = useState(noSearch);
-  const filter = searchFilter(query, options);
+  const filter = useMemo(() => searchFilter(query, options), [query, options]);
   const shown = narrows(filter)
     ? filteredItems(leavesOf(items), filter)
     : items;

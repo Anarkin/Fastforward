@@ -30,7 +30,7 @@ export function sideBlobs(patch: string): SideBlobs | undefined {
 }
 
 async function sizeOnDisk(root: string, file: string): Promise<number> {
-  return (await fs.promises.stat(path.join(root, file))).size;
+  return (await fs.promises.lstat(path.join(root, file))).size;
 }
 
 export async function sideSizes(

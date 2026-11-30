@@ -48,6 +48,29 @@ suite('Commander view', () => {
     assert.deepStrictEqual(view.spaces.left, space);
   });
 
+  test('drops the free space told for a folder the side has since left, as a slow share answering after the side went to C: showed the space of the share, and forgets the free space of the sides once another tab is shown', () => {
+    const space = { free: 1, total: 2 };
+    let view = run({ type: 'show', tab: '1' }, listing('/c', []));
+    view = reduceView(view, {
+      type: 'freeSpace',
+      tab: '1',
+      side: 'left',
+      folder: '/share',
+      space,
+    });
+    assert.deepStrictEqual(view.spaces.left, undefined);
+    view = reduceView(view, {
+      type: 'freeSpace',
+      tab: '1',
+      side: 'left',
+      folder: '/c',
+      space,
+    });
+    assert.deepStrictEqual(view.spaces.left, space);
+    view = reduceView(view, { type: 'show', tab: '2' });
+    assert.deepStrictEqual(view.spaces, { left: undefined, right: undefined });
+  });
+
   test('shows the sides of each tab as details until that tab shows one as thumbnails, keeping the layouts of a tab while another is shown', () => {
     let view = run(
       { type: 'show', tab: '1' },

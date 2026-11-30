@@ -42,6 +42,20 @@ suite('Fitting a menu into the window', () => {
     );
   });
 
+  test('ends a menu that opens upward from a bar at the bottom of the window at the top of the room above it, as its top ran past the top of a short window', () => {
+    assert.deepStrictEqual(
+      menuFit(
+        undefined,
+        { left: 100, right: 300, top: -50, bottom: 250 },
+        300,
+        true,
+        view,
+        'up',
+      ),
+      { tallest: 250 - 4, moved: 0 },
+    );
+  });
+
   test('leaves a menu inside the window where it is', () => {
     assert.strictEqual(
       menuFit(undefined, { left: 100, right: 300, top: 72 }, 66, false, view),

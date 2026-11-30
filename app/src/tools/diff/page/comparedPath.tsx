@@ -1,6 +1,7 @@
 import { Words } from '../../../lib/page/name';
 import { renamedPath } from '../../../lib/page/fileStatus';
 import { PathTitle } from '../../../lib/page/pathTitle';
+import type { Sentence } from '../../../lib/shared/sentences';
 
 export function ComparedPath({
   old,
@@ -9,7 +10,7 @@ export function ComparedPath({
 }: {
   old: string;
   changed: string;
-  notes: readonly string[];
+  notes: readonly Sentence[];
 }) {
   return (
     <div className="path-row compared-path">
@@ -20,9 +21,9 @@ export function ComparedPath({
           <Words boxed={false}>{renamedPath(old, changed, undefined)}</Words>
         </span>
       )}
-      {notes.map((note) => (
-        <span key={note} className="compared-note">
-          {note}
+      {notes.map((note, at) => (
+        <span key={at} className="compared-note">
+          {typeof note === 'string' ? note : <Words>{note}</Words>}
         </span>
       ))}
     </div>

@@ -1,6 +1,6 @@
 import { labelled, labelTip, tip } from './tips';
 import { pathMenuClass } from './pathMenu';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { keymap } from './keymap';
 import { letterTyped, pressedAlone } from '../shared/keymap';
 import {
@@ -142,6 +142,11 @@ export function MenuButton({
   );
 }
 
+const opensUp = (element: Element) => {
+  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+  return style?.top === 'auto' && style.bottom.endsWith('px');
+};
+
 function Dropdown({
   container,
   items,
@@ -169,6 +174,7 @@ function Dropdown({
           height: window.innerHeight,
           ratio: window.devicePixelRatio,
         },
+        opensUp(element) ? 'up' : 'down',
       );
       if (next !== undefined) {
         setFit(next);
@@ -217,7 +223,7 @@ function FilteredDropdown({
   const input = useRef<HTMLInputElement>(null);
   const [{ query, options }, setSearch] = useState(noSearch);
   const [current, setCurrent] = useState(0);
-  const filter = searchFilter(query, options);
+  const filter = useMemo(() => searchFilter(query, options), [query, options]);
   const shown = filteredItems(items, filter);
   useDismiss(container, onClose);
   useMenuFocus(menu, false, input);

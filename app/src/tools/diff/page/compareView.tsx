@@ -2,7 +2,6 @@ import { ComparedPath } from './comparedPath';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBinding } from '../../../lib/page/shortcuts';
 import type { FileChange } from '../../../lib/shared/changes';
-import { strings } from '../../../lib/shared/strings';
 import {
   focusBack,
   useFocusKeeper,
@@ -16,11 +15,11 @@ import type { DiffFile } from '../../../components/diff/page/diff';
 import type { LoadedText } from '../../../components/diff/page/sideTexts';
 import { SlicedDiff } from '../../../components/diff/page/slicedDiff';
 import { useTextViewSettings } from '../../../shell/page/textViewSettings';
-import type { ComparedSide, CompareView as Compared } from '../shared/protocol';
 import { comparedImageRoute } from '../shared/images';
 import { useDiff, useDiffActions, useDiffStore } from './store';
 import { languageKeyOf } from './tabView';
 import { CompareVersions } from './compareVersions';
+import { comparedNotes, noteOf, readAsOf } from './comparedNotes';
 
 const noFiles: readonly FileChange[] = [];
 const noLeftOut: readonly LeftOut[] = [];
@@ -28,34 +27,6 @@ const noPaths: readonly string[] = [];
 const noLargeFiles: ReadonlyMap<string, DiffFile> = new Map();
 const noTexts: ReadonlyMap<string, LoadedText> = new Map();
 const ignored = () => undefined;
-
-function readAsOf(compare: Compared | undefined): string | undefined {
-  const encodings = compare?.encodings;
-  if (encodings === undefined) {
-    return undefined;
-  }
-  const { short } = strings.encodings;
-  const named = (side: ComparedSide) => {
-    const name = short[encodings[side] ?? 'utf-8'];
-    return compare?.withBom?.includes(side) === true
-      ? strings.editor.shortWithBom(name)
-      : name;
-  };
-  return strings.diff.readAs(named('old'), named('new'));
-}
-
-function noteOf(compare: Compared | undefined): string | undefined {
-  switch (compare?.same) {
-    case 'identical':
-      return strings.diff.identical;
-    case 'encoding':
-      return strings.diff.onlyEncoding;
-    case 'whitespace':
-      return strings.diff.onlyWhitespace;
-    default:
-      return undefined;
-  }
-}
 
 export function CompareView({ tab }: { tab: string }) {
   const [findAsked, setFindAsked] = useState(0);
@@ -152,9 +123,7 @@ export function CompareView({ tab }: { tab: string }) {
               <ComparedPath
                 old={compare.old}
                 changed={compare.new}
-                notes={[noteOf(compare), readAsOf(compare)].filter(
-                  (note) => note !== undefined,
-                )}
+                notes={comparedNotes(compare)}
               />
             )
           }

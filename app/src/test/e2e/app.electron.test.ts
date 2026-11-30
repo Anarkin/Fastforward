@@ -37,7 +37,10 @@ const placed = () =>
             parseFloat(
               view === null ? '' : getComputedStyle(view, '::after').left,
             ),
-          middle: header.left + header.width / 2,
+          said:
+            document
+              .querySelector('.compare-view .column-status')
+              ?.getBoundingClientRect().right ?? header.left,
           old: [old.left, old.right],
           new: [changed.left, changed.right],
           arrow: arrow?.getBoundingClientRect().left,
@@ -227,7 +230,7 @@ suite('App', () => {
     }
   });
 
-  test('opens the version of a file viewed against the one before it in a diff tab on Shift+F3, under the whole path of the file, the version of each side on a button in its header, side by side the old ending and the new starting as far from the line between the sides, which is where the sides meet rather than the middle of the diff with its scrollbar, inline both after what its bar says with an arrow between them', async () => {
+  test('opens the version of a file viewed against the one before it in a diff tab on Shift+F3, under the whole path of the file, the version of each side on a button in its bar, side by side the old ending and the new starting as far from the line between the sides, which is where the sides meet rather than the middle of the diff with its scrollbar, inline both after what its bar says with an arrow between them', async () => {
     const [first, second] = await repository.resolve('HEAD~1', 'HEAD');
     await commitRow(page, 'second').click();
     await fileRow(page, 'changed.txt', { kind: 'file' }).clickPart(-1, {
@@ -284,7 +287,8 @@ suite('App', () => {
       const [oldStart = 0, oldRight = 0] = inline.old;
       const [newLeft = 0, newEnd = 0] = inline.new;
       assert.ok(
-        oldStart < oldRight &&
+        oldStart >= inline.said &&
+          oldStart < oldRight &&
           oldRight <= inline.arrow + layoutUnit &&
           inline.arrow < newLeft &&
           newLeft < newEnd,

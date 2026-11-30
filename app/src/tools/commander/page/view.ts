@@ -255,6 +255,7 @@ export function reduceView(
         layouts: back?.layouts ?? emptyView.layouts,
         panes: back === undefined ? emptyView.panes : settledPanes(view, back),
         awaiting: back?.awaiting ?? noAwaiting,
+        spaces: emptyView.spaces,
         kept,
         closedTab: undefined,
       };
@@ -268,6 +269,7 @@ export function reduceView(
         layouts: emptyView.layouts,
         panes: emptyView.panes,
         awaiting: noAwaiting,
+        spaces: emptyView.spaces,
         kept: keptAway(view),
         closedTab: undefined,
       };
@@ -445,7 +447,8 @@ export function reduceView(
       return pane === undefined ? view : withPane(view, action.side, pane);
     }
     case 'freeSpace':
-      return action.tab === view.tab
+      return action.tab === view.tab &&
+        view.panes[action.side]?.folder === action.folder
         ? { ...view, spaces: { ...view.spaces, [action.side]: action.space } }
         : view;
     case 'folderSizes': {
