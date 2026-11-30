@@ -361,7 +361,8 @@ suite('Terminal', () => {
     await page.locator('.tab-add').click();
     await page
       .locator('.context-menu .menu-item', { hasText: strings.tools.terminal })
-      .hover();
+      .focus();
+    await page.keyboard.press('Enter');
     await page
       .locator('.submenu .menu-item', { hasText: strings.terminal.newTab })
       .click();
@@ -456,7 +457,8 @@ suite('Terminal', () => {
         .locator('.context-menu .menu-item', {
           hasText: strings.tools.terminal,
         })
-        .hover();
+        .focus();
+      await page.keyboard.press('Enter');
       await page.locator('.submenu').waitFor();
       if ((await offered.count()) > 0) {
         return true;
