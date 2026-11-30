@@ -140,9 +140,9 @@ suite('Feature lists', () => {
     );
   });
 
-  test('gives every table the columns of its file, the git command or the sequence of the terminal beside what a feature does, and no column of keys, which F1 lists, a line of --- under its heading, and every row as many cells, a feature and what it does, a tier and a state of their legends', () => {
+  test('gives every table the columns of its file, the git command or the sequence of the terminal beside what a feature does, and no column of keys, which F1 lists, a line of --- under its heading, and every row as many cells, a feature and what it does, a tier and a state of their legends, the state its mark alone, as the legend of FEATURES.md names what each mark means', () => {
     const tiers = ['Core', 'Common', 'Advanced', 'Niche'];
-    const states = ['✅ Yes', '🟡 Partial', '❌ No'];
+    const states = ['✅', '🟡', '❌'];
     assert.deepStrictEqual(
       lists.flatMap((file) => {
         const columns = columnsOf(file);
