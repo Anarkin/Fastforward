@@ -22,6 +22,7 @@ import {
 import { readFile } from './files';
 import { stashFiles, stashPatch } from './stashes';
 import {
+  listsAlike,
   workingTreeFiles,
   type WorkingTree,
   type WorkingTreeDiff,
@@ -45,7 +46,7 @@ import {
 } from '../../../components/diff/shared/patchBudget';
 import type { ShellAccess } from '../../../shell/main/toolContract';
 import type { GitStorage } from './storage';
-import { changesOf, pickable, stillThere } from './tabState';
+import { changesOf, pickable, stillThere, type TabState } from './tabState';
 import { type EarlyPatch, type Context, notInHistory } from './tabContext';
 import type { TreePaths } from './treePaths';
 import { decodedPatch, mayNeedDecoding } from './decodedPatch';
@@ -53,6 +54,26 @@ import { decodedHunks } from './decodedHunks';
 import { blobOf, readObjects } from './objects';
 import { cleanWorkingFile, maxFileSize } from './files';
 import { systemCodePage } from '../../../components/encodings/main/codePages';
+
+function listedBefore(
+  { workingTree, scanned }: TabState,
+  hash: string,
+):
+  | (Pick<WorkingTree, 'files' | 'staged'> & {
+      readonly all: readonly FileChange[];
+    })
+  | undefined {
+  return hash === workingTreeHash &&
+    workingTree?.all !== undefined &&
+    scanned !== undefined &&
+    listsAlike(workingTree, scanned)
+    ? {
+        files: workingTree.files,
+        staged: workingTree.staged,
+        all: workingTree.all.files,
+      }
+    : undefined;
+}
 
 export class Diffs {
   constructor(
@@ -108,6 +129,11 @@ export class Diffs {
       tab.loadingFiles = new AbortController();
     }
     const { signal } = tab.loadingFiles;
+    const listed = refreshing ? undefined : listedBefore(tab, hash);
+    if (listed !== undefined) {
+      this.showFiles(context, hash, listed.files, listed.staged, listed.all);
+    }
+    const { diffRequest } = tab;
     let files: readonly FileChange[];
     let staged: readonly FileChange[] | undefined;
     let all: readonly FileChange[] | undefined;
@@ -146,23 +172,51 @@ export class Diffs {
       early?.loading.abort();
       return;
     }
-    context.tab.changedFiles = new Map(files.map((file) => [file.path, file]));
-    context.tab.stagedFiles = new Map(
-      (staged ?? []).map((file) => [file.path, file]),
-    );
-    context.tab.allFiles =
-      all === undefined
-        ? undefined
-        : new Map(all.map((file) => [file.path, file]));
     if (workingTree) {
       context.tab.workingTree = workingTree;
     }
-    const shownFiles = context.tab.shown.files;
+    this.showFiles(
+      context,
+      hash,
+      files,
+      staged,
+      all,
+      refreshing || listed !== undefined,
+    );
+    await this.sendDiff(
+      context,
+      hash,
+      refreshing || tab.diffRequest !== diffRequest,
+      early,
+    );
+    await this.sendTabSizes(
+      context,
+      hash,
+      files.map((file) => file.path),
+    );
+  }
+
+  private showFiles(
+    context: Context,
+    hash: string,
+    files: readonly FileChange[],
+    staged: readonly FileChange[] | undefined,
+    all: readonly FileChange[] | undefined,
+    onlyChanged = false,
+  ): void {
+    const { tab } = context;
+    tab.changedFiles = new Map(files.map((file) => [file.path, file]));
+    tab.stagedFiles = new Map((staged ?? []).map((file) => [file.path, file]));
+    tab.allFiles =
+      all === undefined
+        ? undefined
+        : new Map(all.map((file) => [file.path, file]));
+    const shown = tab.shown.files;
     const unchanged =
-      shownFiles?.hash === hash &&
-      JSON.stringify([shownFiles.files, shownFiles.staged, shownFiles.all]) ===
+      shown?.hash === hash &&
+      JSON.stringify([shown.files, shown.staged, shown.all]) ===
         JSON.stringify([files, staged, all]);
-    if (!(refreshing && unchanged)) {
+    if (!(onlyChanged && unchanged)) {
       context.post({
         type: 'files',
         hash,
@@ -171,12 +225,6 @@ export class Diffs {
         ...(all === undefined ? {} : { all }),
       });
     }
-    await this.sendDiff(context, hash, refreshing, early);
-    await this.sendTabSizes(
-      context,
-      hash,
-      files.map((file) => file.path),
-    );
   }
 
   private async sendTabSizes(

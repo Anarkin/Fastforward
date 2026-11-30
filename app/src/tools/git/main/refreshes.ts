@@ -272,6 +272,7 @@ export class Refreshes {
       undefined,
       measured,
     );
+    context.tab.scanned = workingTree;
     context.post({ type: 'workingTree', files: uncommittedCount(workingTree) });
     return workingTree;
   }

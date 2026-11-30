@@ -30,6 +30,7 @@ import {
 } from '../../../../helpers/gitFixtures';
 import type { FakePage } from '../../../../helpers/fakePage';
 import { removeFolder } from '../../../../helpers/tempFolders';
+import { holdingGit } from './workingTreeFixtures';
 
 suite('Git tool refreshing one repository', () => {
   let folder: string;
@@ -64,6 +65,13 @@ suite('Git tool refreshing one repository', () => {
     });
 
     afterEach(() => connection.dispose());
+
+    const listed = () => {
+      const files = page.last('files');
+      return files?.hash === workingTreeHash
+        ? files.files.map((file) => file.path)
+        : undefined;
+    };
 
     test('ignores a file picked on a commit no longer selected', async () => {
       await connection.receive({
@@ -256,6 +264,61 @@ suite('Git tool refreshing one repository', () => {
         replaceBuiltin(childProcess, 'spawn', spawn);
         replaceBuiltin(fileSystem, 'createReadStream', createReadStream);
         fs.rmSync(untracked, { force: true });
+        await restore();
+      }
+    });
+
+    test('shows the uncommitted changes last listed at once as they are selected again while nothing changed since, before git has listed them again, and none of them once others changed, as their list waited for every command of git each time', async () => {
+      const made = path.join(repository.root, 'made.txt');
+      const later = path.join(repository.root, 'later.txt');
+      const selects = (hash: string) =>
+        connection.receive({
+          type: 'selectCommit',
+          root: repository.root,
+          hash,
+        });
+      fs.writeFileSync(made, 'made\n');
+      try {
+        await connection.refresh();
+        await selects(workingTreeHash);
+        assert.deepStrictEqual(listed(), ['made.txt']);
+
+        await selects(fixture.b);
+        await connection.refresh();
+        page.clear();
+        const held = holdingGit(() => true);
+        const again = selects(workingTreeHash);
+        try {
+          await waitFor(() => listed() !== undefined, 'the list last shown');
+          assert.deepStrictEqual(listed(), ['made.txt']);
+          page.clear();
+        } finally {
+          held.release();
+        }
+        await again;
+        assert.strictEqual(listed(), undefined);
+        assert.strictEqual(page.last('diff')?.hash, workingTreeHash);
+
+        await selects(fixture.b);
+        fs.writeFileSync(later, 'later\n');
+        await connection.refresh();
+        page.clear();
+        const heldAgain = holdingGit(() => true);
+        const changed = selects(workingTreeHash);
+        try {
+          await waitFor(
+            () => heldAgain.started('--cached'),
+            'git to list the changes',
+          );
+          assert.strictEqual(listed(), undefined);
+        } finally {
+          heldAgain.release();
+        }
+        await changed;
+        assert.deepStrictEqual(listed()?.toSorted(), ['later.txt', 'made.txt']);
+      } finally {
+        fs.rmSync(made, { force: true });
+        fs.rmSync(later, { force: true });
         await restore();
       }
     });

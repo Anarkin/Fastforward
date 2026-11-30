@@ -277,6 +277,21 @@ export function uncommittedCount({ files, staged = [] }: WorkingTree): number {
   return new Set([...files, ...staged].map((file) => file.path)).size;
 }
 
+const changesIn = (files: readonly FileChange[] = []) =>
+  files
+    .map(({ status, path, oldPath = '' }) => [status, path, oldPath].join('\0'))
+    .toSorted()
+    .join('\0\0');
+
+export function listsAlike(one: WorkingTree, other: WorkingTree): boolean {
+  return (
+    one.base === other.base &&
+    one.reverse === other.reverse &&
+    changesIn(one.files) === changesIn(other.files) &&
+    changesIn(one.staged) === changesIn(other.staged)
+  );
+}
+
 export function workingTreeDiff({ base, reverse }: WorkingTreeDiff): string[] {
   const against = base === undefined ? ['--ours'] : [base];
   return reverse

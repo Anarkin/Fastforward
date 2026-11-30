@@ -27,6 +27,7 @@ export interface TabState {
   stagedFiles: Map<string, FileChange>;
   allFiles: Map<string, FileChange> | undefined;
   workingTree: WorkingTree | undefined;
+  scanned: WorkingTree | undefined;
   fullHistory: Commits;
   partial: boolean;
   subjects: Map<string, string>;
@@ -60,6 +61,7 @@ export function newTabState(): TabState {
     stagedFiles: new Map(),
     allFiles: undefined,
     workingTree: undefined,
+    scanned: undefined,
     fullHistory: noCommits,
     partial: false,
     subjects: new Map(),
