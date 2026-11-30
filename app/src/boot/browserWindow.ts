@@ -6,7 +6,7 @@ import { shellKeymap } from '../shell/shared/keymap';
 import { pressed, pressOfInput } from '../lib/shared/keymap';
 import { brand, strings } from '../lib/shared/strings';
 import type { Settings } from '../shell/main/settings';
-import { keepOnAppPage, lockDown, opensExternally } from './lockDown';
+import { externalUrl, keepOnAppPage, lockDown } from './lockDown';
 import {
   firstWindowSize,
   restoresMaximized,
@@ -91,8 +91,9 @@ export function createWindow(
   window.on('move', kept.moved);
   const reportsUserMoves = process.platform !== 'linux';
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (opensExternally(url)) {
-      void shell.openExternal(url);
+    const external = externalUrl(url);
+    if (external !== undefined) {
+      void shell.openExternal(external);
     }
     return { action: 'deny' };
   });

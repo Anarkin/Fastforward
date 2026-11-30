@@ -208,14 +208,15 @@ export class ItemChanges {
     const { pane } = shown;
     const renamed = pane.folder;
     const from = path.join(renamed, name);
+    const target = path.join(path.dirname(from), to);
     try {
-      await renameItem(from, path.join(path.dirname(from), to));
+      await renameItem(from, target);
     } catch (error) {
       this.host.shell().notice(page, {
         level: 'error',
         message:
           codeOf(error) === 'EEXIST'
-            ? strings.commander.nameTaken(path.join(renamed, to))
+            ? strings.commander.nameTaken(target)
             : strings.commander.renameFailed(from, reasonOf(error)),
       });
       return;

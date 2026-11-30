@@ -60,4 +60,13 @@ suite('Marking the rows of a side by a pattern', () => {
       false,
     );
   });
+
+  test('marks every name by *.*, those without a dot too, as Windows and Total Commander take it, as it left out a Makefile and folders without a dot', () => {
+    const matches = patternMatcher('*.*', 'win32');
+    assert.deepStrictEqual(['Makefile', 'a.txt', 'docs'].map(matches), [
+      true,
+      true,
+      true,
+    ]);
+  });
 });

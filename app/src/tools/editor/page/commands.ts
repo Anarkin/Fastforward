@@ -26,6 +26,9 @@ type Command = SurfaceCommand;
 
 const indentOrInsert: Command = (view) => {
   const { state } = view;
+  if (state.readOnly) {
+    return false;
+  }
   if (state.selection.ranges.some((range) => !range.empty)) {
     return indentMore(view);
   }

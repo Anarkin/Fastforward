@@ -15,6 +15,7 @@ export function patternMatcher(
     .split(';')
     .map((part) => part.trim())
     .filter((part) => part !== '')
+    .map((part) => (part === '*.*' ? '*' : part))
     .map(
       (part) =>
         new RegExp(

@@ -5,6 +5,25 @@ export function opensExternally(url: string): boolean {
   return protocol === 'https:' || protocol === 'mailto:';
 }
 
+const mailFields = ['subject', 'body'];
+
+export function externalUrl(url: string): string | undefined {
+  if (!opensExternally(url)) {
+    return undefined;
+  }
+  const parsed = URL.parse(url);
+  if (parsed === null || parsed.protocol !== 'mailto:') {
+    return url;
+  }
+  const kept = [...parsed.searchParams].filter(([name]) =>
+    mailFields.includes(name.toLowerCase()),
+  );
+  const query = kept
+    .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+    .join('&');
+  return `mailto:${parsed.pathname}${query === '' ? '' : `?${query}`}`;
+}
+
 interface LockedSession {
   setPermissionRequestHandler(
     handler: (

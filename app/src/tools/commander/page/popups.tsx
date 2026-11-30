@@ -167,7 +167,7 @@ export function CommanderPopups() {
         <PromptPopup
           title={strings.commander.renameTitle}
           lines={strings.commander.itemLines(
-            joinedPath(renaming.folder, renamed),
+            joinedPath(renaming.folder, renaming.name),
           )}
           label={strings.commander.newName}
           confirm={strings.commander.renameConfirm}

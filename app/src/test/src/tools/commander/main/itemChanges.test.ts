@@ -210,12 +210,12 @@ suite('Commander tool', () => {
       { level: 'error', message: strings.commander.nameTaken(at('taken.txt')) },
     ]);
   });
-  test('renames a file listed flat in its own folder, reading that folder again', async () => {
+  test('renames a file listed flat in its own folder, reading that folder again, and names the name taken in that folder, as it named it in the folder listed', async () => {
     const listed: Record<string, Listed> = {
       [root]: [folder('docs')],
       [at('docs')]: [file('a.txt')],
     };
-    const { tool, page, send, renamed } = commander(listed);
+    const { tool, page, send, renamed, notices } = commander(listed);
     await tool.show(page, tab);
     await send({ type: 'flat', tab: '1', side: 'right', flat: true });
     const inDocs = path.join('docs', 'a.txt');
@@ -245,6 +245,18 @@ suite('Commander tool', () => {
       () => page.of('flatFiles').length > told,
       'docs to be read again',
     );
+    await send({
+      type: 'rename',
+      tab: '1',
+      side: 'right',
+      folder: root,
+      name: path.join('docs', 'b.txt'),
+      to: 'taken.txt',
+    });
+    assert.deepStrictEqual(notices.at(-1), {
+      level: 'error',
+      message: strings.commander.nameTaken(at('docs', 'taken.txt')),
+    });
   });
   test('says no folder is made and nothing renamed yet in a folder read as administrator', async () => {
     const helper: ElevatedFileSystem = {

@@ -895,7 +895,7 @@ export const strings = {
     newFolderLines: (folder: string): Line[] => [namedFolder(folder)],
     newFolderName: 'Name',
     makeFolder: 'Make',
-    noName: 'Type the name of the folder.',
+    noName: 'Type a name.',
     dotName: "A name can't be . or ..",
     nameCantHold: (characters: string) =>
       sentence`A name can't hold ${named(characters)}`,
@@ -1102,8 +1102,6 @@ export const strings = {
     size: 'Size',
     date: 'Date',
     chooseDrive: 'Choose a drive',
-    back: 'Back to the folder before',
-    forward: 'Forward to the folder after',
     bookmarks: 'Bookmarks',
     addBookmark: 'Add Bookmark',
     removeBookmark: 'Remove Bookmark',
@@ -1154,12 +1152,9 @@ export const strings = {
       'It is a pipe, a socket or a device rather than a file, which has no content to copy.',
     mountedFolder:
       'A volume is mounted in this folder, so it is left as it is rather than copied with every file of that volume.',
-    layout: 'Layout',
     layouts: { details: 'Details', thumbnails: 'Thumbnails' },
     groupByColor: 'Group by Color',
-    filterFolder: 'Filter the folder',
     filterPlaceholder: 'Filter…',
-    flatView: 'List the files of every folder in it',
     unreadUnder: (count: number) =>
       count === 1
         ? "1 folder in it couldn't be read, so it may be larger"

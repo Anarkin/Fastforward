@@ -3,6 +3,7 @@ import { suite, test } from 'vitest';
 import {
   keepOnAppPage,
   lockDown,
+  externalUrl,
   opensExternally,
 } from '../../../boot/lockDown';
 
@@ -45,6 +46,20 @@ suite('Locking the window down', () => {
     ]) {
       assert.ok(!opensExternally(url), url);
     }
+  });
+
+  test('hands a mail link out with its address, subject and body alone, as some mail clients attached a file a link of a document viewed named by attach=', () => {
+    assert.strictEqual(
+      externalUrl(
+        'mailto:a@example.com?subject=Hi&attach=C:/Users/u/.ssh/id_rsa&body=Text',
+      ),
+      'mailto:a@example.com?subject=Hi&body=Text',
+    );
+    assert.strictEqual(
+      externalUrl('https://example.com/?attach=x'),
+      'https://example.com/?attach=x',
+    );
+    assert.strictEqual(externalUrl('file:///C:/x.exe'), undefined);
   });
 
   test('lets the window go nowhere but its own page, by a link or a redirect, as a file it serves, such as an SVG, would run as a page of the app', () => {
