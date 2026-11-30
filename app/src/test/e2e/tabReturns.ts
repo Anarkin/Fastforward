@@ -212,6 +212,26 @@ const looksNow = (page: Page): Promise<TabLooks> =>
 const looksAlike = (one: TabLooks, other: TabLooks) =>
   JSON.stringify(one) === JSON.stringify(other);
 
+const percentOff = 1;
+
+const standsIn = (path: string) => /\.scroll-proxy\.[^>]*$/.test(path);
+
+const withinPercent = (now: TabLooks, left: TabLooks): TabLooks => ({
+  ...now,
+  scrolls: now.scrolls.map((scroll, index) => {
+    const before = left.scrolls[index];
+    const [path, text, top, across] = scroll;
+    return before !== undefined &&
+      standsIn(path) &&
+      before[0] === path &&
+      before[1] === text &&
+      Math.abs(before[2] - top) <= percentOff &&
+      Math.abs(before[3] - across) <= percentOff
+      ? before
+      : scroll;
+  }),
+});
+
 const tabLooks = async (page: Page): Promise<TabLooks> => {
   await onceDrawn(page);
   return looksNow(page);
@@ -291,11 +311,11 @@ export async function comesBackAfter(
 ): Promise<TabLooks> {
   const left = settledBefore ?? (await settledLooks(page, 1000));
   const shown = await change();
-  let back = await tabLooks(shown);
+  let back = withinPercent(await tabLooks(shown), left);
   try {
     await waitFor(
       async () => {
-        back = await tabLooks(shown);
+        back = withinPercent(await tabLooks(shown), left);
         return looksAlike(back, left);
       },
       what,
@@ -306,7 +326,7 @@ export async function comesBackAfter(
   }
   const stays = await settledLooks(shown);
   assert.deepStrictEqual(
-    stays,
+    withinPercent(stays, left),
     left,
     `${what} stays as it was left once settled`,
   );

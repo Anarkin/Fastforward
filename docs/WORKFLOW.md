@@ -70,5 +70,6 @@
 - Rely on no window width, frame rate or speed of the machine
 - Compare positions and sizes within a fraction of a pixel, never exactly: CI runs Windows at 125% and the rest at 100%, nightly at 150% and 175%, while other screens scale by other fractions
 - Run a test that measures the page under a condition CI lacks, as another screen scale, before trusting it
+- Search every end-to-end file for the buttons, bars and lists a new control or group of F1 joins, and run each one found before pushing, as picking them by their topic missed four files that failed on every system in CI
 - Read every failed job of a CI run once it has ended, not only the one `push` names first, as it stops at the first; one fix pushed for one job left the same failure in three others
 - Close an app a test of your own starts in a `finally`, as one that timed out first left its windows open
