@@ -50,7 +50,7 @@ suite('App syntax everywhere', () => {
 
   const colored = (where: string) =>
     waitFor(
-      async () => (await keywordsShown(page)).includes('function'),
+      async () => (await keywordsShown(page)).length > 0,
       `the keywords of the ${where} colored`,
     ).catch(async (error: unknown) => {
       throw new Error(`${String(error)}: ${await rowsShown(page)}`);

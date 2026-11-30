@@ -145,11 +145,22 @@ suite('App commander', () => {
       const wrapped = await rowTexts();
       assert.strictEqual(wrapped.slice(1, -1).join(''), line);
       assert.strictEqual(wrapped.at(-1), 'after');
-      assert.deepStrictEqual(await layout(), {
-        fits: true,
-        marks: wrapped.slice(2, -1).map(() => true),
-        indented: true,
-      });
+      assert.deepStrictEqual(
+        await layout(),
+        {
+          fits: true,
+          marks: wrapped.slice(2, -1).map(() => true),
+          indented: true,
+        },
+        JSON.stringify({
+          rows: wrapped,
+          breaks: await breaks(),
+          whitespace: await page
+            .getByRole('button', { name: strings.common.showWhitespace })
+            .first()
+            .getAttribute('aria-pressed'),
+        }),
+      );
       await dragOver(page, [1, 0], [wrapped.length - 1, 3]);
       await keepCopied(page);
       await page.keyboard.press('ControlOrMeta+C');
