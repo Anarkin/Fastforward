@@ -145,6 +145,10 @@ suite('App commander', () => {
       const wrapped = await rowTexts();
       assert.strictEqual(wrapped.slice(1, -1).join(''), line);
       assert.strictEqual(wrapped.at(-1), 'after');
+      await waitFor(
+        async () => (await breaks()).length >= wrapped.length - 3,
+        'the marks of the breaks drawn',
+      );
       assert.deepStrictEqual(
         await layout(),
         {
