@@ -27,7 +27,7 @@ import { linesCount } from './commanderRows';
 const status = async () =>
   (
     await page
-      .locator('.editor .column-status .chip:not(.bullet):not([data-tip])')
+      .locator('.editor .column-status .chip:not([data-tip])')
       .allTextContents()
   ).join(' ');
 

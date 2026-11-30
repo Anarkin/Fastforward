@@ -88,7 +88,7 @@ suite('Column', () => {
 });
 
 suite('Status line', () => {
-  test('stands in the bar of a column, after its buttons and its title, the bar standing below the body once the columns hold their bars below', () => {
+  test('stands in the bar of a column, after its buttons and its title in the order of the page, which the bar lays out with the status first, the bar standing below the body once the columns hold their bars below', () => {
     const document = page(
       renderToStaticMarkup(
         <Column

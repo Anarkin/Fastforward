@@ -28,15 +28,6 @@ function Icon({
   );
 }
 
-export function SearchIcon() {
-  return (
-    <Icon>
-      <circle cx="7" cy="7" r="4.5" />
-      <path d="M10.5 10.5l3 3" />
-    </Icon>
-  );
-}
-
 export function CloseIcon() {
   return (
     <Icon>
@@ -110,14 +101,6 @@ export function SevenZipIcon() {
       <path d="M8.75 7.5h2.75l-2.75 4h2.75" />
     </Icon>
   );
-}
-
-export function FolderIcon() {
-  return <span className="icon folder-icon" aria-hidden="true" />;
-}
-
-export function FileIcon() {
-  return <span className="icon file-icon" aria-hidden="true" />;
 }
 
 export function ImageIcon() {
@@ -242,15 +225,6 @@ export function ForwardIcon() {
   );
 }
 
-export function HomeIcon() {
-  return (
-    <Icon>
-      <path d="M2.5 7.5L8 2.5l5.5 5" />
-      <path d="M4.5 6.5v7h2v-4h3v4h2v-7" />
-    </Icon>
-  );
-}
-
 export function PullIcon() {
   return (
     <Icon>
@@ -281,16 +255,6 @@ export function MoreIcon() {
   );
 }
 
-export function FlatViewIcon() {
-  return (
-    <Icon>
-      <path d="M2.5 3.5v8h2.5" opacity="0.55" />
-      <path d="M2.5 7.5h2.5" opacity="0.55" />
-      <path d="M7 3.5h6.5M7 7.5h6.5M7 11.5h6.5" />
-    </Icon>
-  );
-}
-
 export function BookmarkIcon({ filled }: { filled: boolean }) {
   return (
     <Icon className={filled ? 'bookmark-icon filled' : 'bookmark-icon'}>
@@ -300,10 +264,6 @@ export function BookmarkIcon({ filled }: { filled: boolean }) {
       />
     </Icon>
   );
-}
-
-export function CheckBoxIcon() {
-  return <span className="check-box" aria-hidden="true" />;
 }
 
 export function DropdownIcon() {

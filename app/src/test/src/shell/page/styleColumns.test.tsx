@@ -365,7 +365,7 @@ suite('Style', () => {
     }
   });
 
-  test('lays the Chips of a status in the bar of its column after its buttons, as tall as the bar holds them, the gap between them that of the buttons, giving way when the bar runs out of room rather than pushing the buttons out', () => {
+  test('lays the Chips of a status in the bar of its column, before its buttons, as tall as the bar holds them, the gap between them that of the buttons, giving way when the bar runs out of room rather than pushing the buttons out', () => {
     for (const font of ['monospace', 'proportional'] as const) {
       looks(withClass(lineOf(font), 'column-status'), {
         flex: '0 1 auto',

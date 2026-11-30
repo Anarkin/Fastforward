@@ -296,9 +296,7 @@ suite('App editor', () => {
         (await cursorLine()) === `line ${top[1]}` &&
         (
           await page
-            .locator(
-              '.editor .column-status .chip:not(.bullet):not([data-tip])',
-            )
+            .locator('.editor .column-status .chip:not([data-tip])')
             .allTextContents()
         ).join(' ') === 'Col 1',
       'the cursor at the start of the line the viewer showed',

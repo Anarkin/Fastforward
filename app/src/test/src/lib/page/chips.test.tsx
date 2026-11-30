@@ -6,7 +6,7 @@ import { named, namedFile } from '../../../../lib/shared/sentences';
 import { hinted } from '../../../../lib/page/chipTexts';
 
 suite('Chips', () => {
-  test('draws each part of a status as a Chip of its own, looking like a disabled button, the names a part names drawn as names, and marks a Chip naming a path so it can give way from its start', () => {
+  test('draws each part of a status as a Chip of its own, drawn as a button of the bar, the names a part names drawn as names, and marks a Chip naming a path so it can give way from its start', () => {
     const html = renderToStaticMarkup(
       <Chips
         chips={[[named('0123456')], '2 files', [namedFile('C:/a/notes.md')]]}

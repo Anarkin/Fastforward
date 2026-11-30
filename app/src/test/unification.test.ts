@@ -255,7 +255,7 @@ suite('Unification', () => {
     );
   });
 
-  test('draws every part of a status as a Chip by one component, a Chip looking like a disabled button after the buttons of its bar, in the font of the status, rather than a status drawing its parts as text of its own, which drifted in font, color and spacing from one tool to another', () => {
+  test('draws every part of a status as a Chip by one component, a Chip drawn as a button of its bar at full strength, before the buttons of its bar, in the font of the status, rather than a status drawing its parts as text of its own, which drifted in font, color and spacing from one tool to another', () => {
     assert.deepStrictEqual(doing(/\bnav-button chip\b/), [
       'lib/page/chips.tsx',
     ]);

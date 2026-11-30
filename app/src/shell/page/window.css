@@ -146,7 +146,6 @@ body {
   --radius: 0px;
   --tab-list-gap: 6px;
   --tab-divider: color-mix(in srgb, var(--color-foreground) 12%, transparent);
-  --popup-background: var(--color-background);
   --popup-drop: 0 12px 32px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.16);
   --popup-edge: round(down, 2px, var(--device-pixel, 1px));
   --popup-edge-color: color-mix(
@@ -400,20 +399,12 @@ body {
   flex: none;
 }
 
-.folder-icon,
-.file-icon {
+.folder-icon {
   width: 16px;
   height: 16px;
   background: currentColor;
   mask: center / 16px 16px no-repeat;
-}
-
-.folder-icon {
   mask-image: var(--folder-outline);
-}
-
-.file-icon {
-  mask-image: var(--file-outline);
 }
 
 .title-bar {
