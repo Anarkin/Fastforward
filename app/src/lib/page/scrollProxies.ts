@@ -129,6 +129,8 @@ export function scrollProxy(
       strayed = false;
       letGo();
       place();
+    } else if (scrolled() !== placed) {
+      place();
     }
   };
   const link = axis === 'vertical' ? setRowScroller : setColumnScroller;

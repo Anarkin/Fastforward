@@ -156,6 +156,22 @@ suite('A scrollbar standing in for a view that scrolls by itself', () => {
     }
   });
 
+  test('goes back to where its view is from a pixel off too, too little to scroll the view by, as it stood there until the tab moved to another window, which drew it a pixel away', () => {
+    const { proxy, element, drags, scrolledTo, told, letGo, close } =
+      standIn(480);
+    try {
+      proxy.show({ at: 0.5, length: 0.25 });
+      const placed = element.scrollTop;
+      assert.ok(placed > 1);
+      scrolledTo(placed - 1);
+      told('scrollend');
+      assert.strictEqual(element.scrollTop, placed);
+      assert.deepStrictEqual([drags, letGo], [[], []]);
+    } finally {
+      close();
+    }
+  });
+
   test('writes how long it is only once the share shown changes, so a view that scrolls restyles nothing', () => {
     const { proxy, sizeWritten, element, close } = standIn(300);
     try {
