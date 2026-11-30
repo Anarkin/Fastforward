@@ -35,11 +35,16 @@ export function menuFit(
   scrolls: boolean,
   view: View,
 ): MenuFit | undefined {
+  if (box.right <= box.left) {
+    return undefined;
+  }
   const below = view.height - box.top - menuGap;
   const tallest = scrolls && scrollHeight > below ? below : undefined;
   const was = fit?.moved ?? 0;
+  const left = box.left + was;
   const past = box.right + was - (view.width - menuGap);
-  const moved = Math.max(0, Math.min(past, box.left + was - menuGap));
+  const moved =
+    left < 0 ? left - menuGap : Math.max(0, Math.min(past, left - menuGap));
   return sameLength(fit?.tallest, tallest, view.ratio) &&
     withinHalfDevicePixel(was, moved, view.ratio)
     ? undefined

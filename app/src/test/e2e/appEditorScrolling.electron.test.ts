@@ -159,9 +159,7 @@ const editorStatus = async (shown: Page) =>
     await shown
       .locator('.editor .column-status .chip:not([data-tip])')
       .allTextContents()
-  )
-    .join(' ')
-    .replace(/^(· )+/, '');
+  ).join(' ');
 
 suite('App editor, long lines and places shown again', () => {
   let folder: string;
@@ -339,7 +337,7 @@ suite('App editor, long lines and places shown again', () => {
         ),
       'the editor focused',
     );
-    await statusIs(/^Col \d+ · 12 characters selected$/);
+    await statusIs(/^Col \d+ 12 characters selected$/);
     assert.ok((await cursorLine(page)).includes('number 90 of'));
     const scrolledTo = await settledTopRow();
     assert.match(scrolledTo.text, /^(?!<script)/, 'deep inside the line');

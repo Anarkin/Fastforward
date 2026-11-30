@@ -2,8 +2,6 @@ import { labelTip } from '../../../lib/page/tips';
 import type { DiffLayout } from '../shared/protocol';
 import { strings } from '../../../lib/shared/strings';
 import { Toolbar } from '../../../lib/page/toolbar';
-import { Chips } from '../../../lib/page/chips';
-import { bullet } from '../../../lib/page/chipTexts';
 
 export function DiffToggles({
   language,
@@ -65,7 +63,6 @@ export function DiffToggles({
       >
         {strings.common.wrapFace}
       </button>
-      <Chips chips={[bullet]} />
       <Toolbar role="group" aria-label={strings.diff.layout}>
         <button
           className={`nav-button toggle worded ${layout === 'inline' ? 'active' : ''}`}

@@ -90,7 +90,7 @@ suite('App tooltips', () => {
   });
 
   test('shows the tooltip of a button the pointer rests on as a card of the app, its words alone, without the keys that do the same, which the list of shortcuts names, centered above the button of the bar at the bottom of the window, inside it and on whole device pixels, the browser showing none of its own', async () => {
-    const wrap = `.viewer button[data-tip="${strings.common.wrap}"]`;
+    const wrap = `.viewer button[data-tip="${strings.viewer.viewHex}"]`;
     await page.locator('.tabs [role="tab"]').nth(1).click();
     await away();
     await page.locator(wrap).hover();
@@ -100,7 +100,7 @@ suite('App tooltips', () => {
         await tooltip().locator('.card-message').textContent(),
         await tooltip().locator('.shortcut-combo, kbd').count(),
       ],
-      [strings.common.wrap, 0],
+      [strings.viewer.viewHex, 0],
     );
     const placed = await page.evaluate((selector) => {
       const card = document.querySelector('.card.tip');

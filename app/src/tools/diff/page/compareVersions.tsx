@@ -1,6 +1,4 @@
 import { ForwardIcon } from '../../../lib/page/icons';
-import { Chips } from '../../../lib/page/chips';
-import { bullet } from '../../../lib/page/chipTexts';
 import { VersionButton } from '../../../components/versions/page/versionButton';
 import { useShell } from '../../../shell/page/store';
 import type { ComparedSide } from '../shared/protocol';
@@ -35,7 +33,6 @@ export function CompareVersions() {
         sideBySide ? 'compare-versions side-by-side' : 'compare-versions'
       }
     >
-      {!sideBySide && <Chips chips={[bullet]} />}
       <SideVersion side="old" />
       {!sideBySide && (
         <span className="compare-arrow">

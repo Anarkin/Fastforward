@@ -22,6 +22,26 @@ suite('Fitting a menu into the window', () => {
     );
   });
 
+  test('moves a menu running past the left edge of the window, as one opened leftward from a button at the end of a bar, back inside by as much', () => {
+    assert.deepStrictEqual(
+      menuFit(undefined, { left: -100, right: 300, top: 72 }, 66, false, view),
+      { tallest: undefined, moved: -104 },
+    );
+  });
+
+  test('leaves a menu with no width where it is, as one not laid out measures nothing and moves no measure, so moving it again and again never ends', () => {
+    assert.strictEqual(
+      menuFit(
+        { tallest: undefined, moved: -4 },
+        { left: 0, right: 0, top: 0 },
+        0,
+        false,
+        view,
+      ),
+      undefined,
+    );
+  });
+
   test('leaves a menu inside the window where it is', () => {
     assert.strictEqual(
       menuFit(undefined, { left: 100, right: 300, top: 72 }, 66, false, view),

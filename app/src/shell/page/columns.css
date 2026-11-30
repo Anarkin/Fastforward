@@ -58,8 +58,9 @@
   flex: none;
 }
 
-.bars-below > .column > .column-title > .column-actions {
-  margin-left: auto;
+.bars-below > .column > .column-title > .column-status {
+  order: -1;
+  margin-right: auto;
 }
 
 .bars-below > .column > .column-title .menu {

@@ -439,7 +439,7 @@ suite('App', () => {
     await waitFor(
       async () =>
         (await commits.locator('.column-status').textContent()) ===
-        `·${total.toLocaleString()} commits`,
+        `${total.toLocaleString()} commits`,
       'the commits counted',
     );
     assert.strictEqual(
@@ -454,7 +454,7 @@ suite('App', () => {
     await commitRow(page, 'first').click();
     await fileRow(page, 'kept.txt', { kind: 'file' }).waitFor();
     await waitFor(
-      async () => /^·2·[0-9a-f]{7}$/.test((await status()) ?? ''),
+      async () => /^2[0-9a-f]{7}$/.test((await status()) ?? ''),
       'the commit and the files it changed counted',
     );
     await files.locator('[data-column-focus]').first().focus();
@@ -463,13 +463,13 @@ suite('App', () => {
     await waitForFocus(field, 'the files search');
     await field.fill('kept');
     await waitFor(
-      async () => /^·1 \/ 2·[0-9a-f]{7}$/.test((await status()) ?? ''),
+      async () => /^1 \/ 2[0-9a-f]{7}$/.test((await status()) ?? ''),
       'the files kept counted',
     );
     await page.keyboard.press('Escape');
     await field.waitFor({ state: 'detached' });
     await waitFor(
-      async () => /^·2·[0-9a-f]{7}$/.test((await status()) ?? ''),
+      async () => /^2[0-9a-f]{7}$/.test((await status()) ?? ''),
       'every file changed counted again',
     );
   });

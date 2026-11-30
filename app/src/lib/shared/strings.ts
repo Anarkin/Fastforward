@@ -121,7 +121,6 @@ export const strings = {
     explorerMenuEntry: `Open in ${brand}`,
   },
   common: {
-    bullet: '·',
     sizeHint: 'Size in bytes',
     sizesHint: 'Size in bytes, before and after',
     whitespaceFace: 'WS',

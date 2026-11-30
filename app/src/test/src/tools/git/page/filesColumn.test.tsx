@@ -289,12 +289,9 @@ suite('Files column', () => {
   test('tells in its bar how many files the commit shown changed, or how many of them its filter keeps, then the commit, the commit alone while none changed, and nothing before they load', () => {
     const files = [change('src/a.ts'), change('src/b.ts'), change('c.md')];
     const shown = shortHash(commit);
-    assert.strictEqual(statusShown({ files }), `·3·${shown}`);
-    assert.strictEqual(
-      statusShown({ files, filter: 'src' }),
-      `·2 / 3·${shown}`,
-    );
-    assert.strictEqual(statusShown({ files: [] }), `·${shown}`);
+    assert.strictEqual(statusShown({ files }), `3${shown}`);
+    assert.strictEqual(statusShown({ files, filter: 'src' }), `2 / 3${shown}`);
+    assert.strictEqual(statusShown({ files: [] }), shown);
     assert.strictEqual(statusShown({ files, loading: true }), '');
   });
 

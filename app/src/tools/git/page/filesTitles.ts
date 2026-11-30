@@ -8,7 +8,6 @@ import { workingTreeHash, type ChangeArea } from '../shared/protocol';
 import { strings } from '../../../lib/shared/strings';
 import { named, type Sentence } from '../../../lib/shared/sentences';
 import {
-  bullet,
   hinted,
   type ChipTexts,
   type HintedChip,
@@ -46,8 +45,8 @@ export function filesStatus(
       ? strings.files.comparedHint
       : strings.files.commitHint;
   const parts = [
-    ...(counted === undefined ? [] : [bullet, counted]),
-    ...(heading.length > 0 ? [bullet, hinted(heading, hint)] : []),
+    ...(counted === undefined ? [] : [counted]),
+    ...(heading.length > 0 ? [hinted(heading, hint)] : []),
   ];
   return parts.length === 0 ? undefined : parts;
 }

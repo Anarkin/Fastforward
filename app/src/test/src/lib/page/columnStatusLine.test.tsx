@@ -5,7 +5,7 @@ import { afterEach, suite, test, vi } from 'vitest';
 import { ColumnStatus } from '../../../../lib/page/columnStatusLine';
 import { strings } from '../../../../lib/shared/strings';
 import { named } from '../../../../lib/shared/sentences';
-import { bullet, type ChipTexts } from '../../../../lib/page/chipTexts';
+import type { ChipTexts } from '../../../../lib/page/chipTexts';
 
 interface Shown {
   readonly loading: boolean;
@@ -145,7 +145,7 @@ suite('Git column status', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await rendering(async (show) => {
       const said = {
-        text: '0123456·1',
+        text: '01234561',
         className: 'column-status',
         role: undefined,
         names: ['0123456'],
@@ -153,7 +153,7 @@ suite('Git column status', () => {
       const shown = (loading: boolean) =>
         show({
           loading,
-          text: [[named('0123456')], bullet, '1'],
+          text: [[named('0123456')], '1'],
           font: 'proportional',
         });
       assert.deepStrictEqual(await shown(false), said);

@@ -106,6 +106,7 @@ function blocks(className: string): MarkupElement {
         {renderedBy(Column, {
           start: <span />,
           actions: <span />,
+          status: <span className="column-status" />,
           children: null,
         })}
       </div>,
@@ -160,7 +161,7 @@ suite('Style', () => {
     });
   });
 
-  test('stands the bar of every column below its body, on the gray of the row of its path, a row of text tall with the space of a bar above and below it and the line of the column under it, its buttons first, then its title and its Chips, its last buttons at its end, its menus opening above it, its body square at its foot', () => {
+  test('stands the bar of every column below its body, on the gray of the row of its path, a row of text tall with the space of a bar above and below it and the line of the column under it, its Chips first at its start, its buttons after them at its end, its menus opening above it, its body square at its foot', () => {
     const column = blocks('columns bars-below');
     assert.strictEqual(
       unwrapped(cascaded(column, '--title-above')),
@@ -185,9 +186,10 @@ suite('Style', () => {
       'border-bottom': 'none',
     });
     looks(withClass(title, 'column-start'), { position: 'static' });
-    looks(withClass(title, 'column-actions'), {
-      position: 'static',
-      'margin-left': 'auto',
+    looks(withClass(title, 'column-actions'), { position: 'static' });
+    looks(withClass(title, 'column-status'), {
+      order: '-1',
+      'margin-right': 'auto',
     });
     looks(withClass(column, 'column-body'), {
       '--line-below': '0px',

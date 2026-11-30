@@ -1,21 +1,13 @@
 import { Words } from './name';
 import { tip } from './tips';
-import { isBullet, isHinted, type ChipText, type ChipTexts } from './chipTexts';
+import { isHinted, type ChipText, type ChipTexts } from './chipTexts';
 import type { Sentence } from '../shared/sentences';
-import { strings } from '../shared/strings';
 
 const namesPath = (chip: Sentence) =>
   typeof chip !== 'string' &&
   chip.some((part) => typeof part !== 'string' && part.path !== undefined);
 
 function Chip({ chip }: { chip: ChipText }) {
-  if (isBullet(chip)) {
-    return (
-      <span className="nav-button chip bullet" aria-hidden="true">
-        <span className="chip-text">{strings.common.bullet}</span>
-      </span>
-    );
-  }
   const said = isHinted(chip) ? chip.said : chip;
   return (
     <span

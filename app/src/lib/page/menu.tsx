@@ -189,7 +189,7 @@ function Dropdown({
       className={tallest === undefined ? 'menu' : 'menu scrolls'}
       style={{
         maxHeight: tallest,
-        marginLeft: fit && fit.moved > 0 ? -fit.moved : undefined,
+        marginLeft: fit && fit.moved !== 0 ? -fit.moved : undefined,
       }}
       role="menu"
       ref={menu}
@@ -222,12 +222,32 @@ function FilteredDropdown({
   useDismiss(container, onClose);
   useMenuFocus(menu, false, input);
   useWholeRows(menu, menuRows, scrolling, 'children');
+  const [shift, setShift] = useState<MenuFit>();
   useLayoutEffect(() => {
     const element = menu.current;
     if (element) {
       element.style.minWidth = `${element.getBoundingClientRect().width}px`;
     }
   }, []);
+  useLayoutEffect(() => {
+    const element = menu.current;
+    if (element) {
+      const next = menuFit(
+        shift,
+        element.getBoundingClientRect(),
+        element.scrollHeight,
+        false,
+        {
+          width: window.innerWidth,
+          height: window.innerHeight,
+          ratio: window.devicePixelRatio,
+        },
+      );
+      if (next !== undefined) {
+        setShift(next);
+      }
+    }
+  }, [shift]);
   const firstItem = () =>
     menu.current?.querySelector<HTMLButtonElement>(
       ':scope > .menu-entry > .menu-item:not(:disabled)',
@@ -239,6 +259,9 @@ function FilteredDropdown({
   return (
     <div
       className="menu filtered-menu"
+      style={{
+        marginLeft: shift && shift.moved !== 0 ? -shift.moved : undefined,
+      }}
       role="menu"
       ref={menu}
       onFocus={(event) => {

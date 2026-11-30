@@ -4,7 +4,6 @@ import { readingKey } from './received';
 import { useCommander } from './store';
 import { StatusLine } from '../../../lib/page/statusLine';
 import { Chips } from '../../../lib/page/chips';
-import { bullet, type ChipTexts } from '../../../lib/page/chipTexts';
 import { namedFile } from '../../../lib/shared/sentences';
 import { useShownAfter } from '../../../lib/page/shownAfter';
 import { selectedPathOf, goesOn } from './sideStatus';
@@ -30,18 +29,14 @@ export function PaneStatus({
     space === undefined
       ? []
       : [strings.commander.driveSpace(space.free, space.total)];
-  const after = (rest: ChipTexts): ChipTexts =>
-    first.length === 0 || rest.length === 0
-      ? [...first, ...rest]
-      : [...first, bullet, ...rest];
   if (reading) {
     return (
       <StatusLine font="monospace" announced>
-        <Chips chips={after([strings.common.reading])} />
+        <Chips chips={[...first, strings.common.reading]} />
       </StatusLine>
     );
   }
-  const chips = after(path === undefined ? [] : [[namedFile(path)]]);
+  const chips = path === undefined ? first : [...first, [namedFile(path)]];
   return chips.length === 0 ? null : (
     <StatusLine font="monospace">
       <Chips chips={chips} />

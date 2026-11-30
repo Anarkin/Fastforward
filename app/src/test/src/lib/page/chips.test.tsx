@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test } from 'vitest';
 import { Chips } from '../../../../lib/page/chips';
 import { named, namedFile } from '../../../../lib/shared/sentences';
-import { bullet, hinted } from '../../../../lib/page/chipTexts';
+import { hinted } from '../../../../lib/page/chipTexts';
 
 suite('Chips', () => {
   test('draws each part of a status as a Chip of its own, looking like a disabled button, the names a part names drawn as names, and marks a Chip naming a path so it can give way from its start', () => {
@@ -22,12 +22,10 @@ suite('Chips', () => {
     );
   });
 
-  test('hints at what a Chip of a bare number counts by a tooltip, and draws a bullet as a dimmed Chip of its own, hidden from screen readers', () => {
+  test('hints at what a Chip of a bare number counts by a tooltip', () => {
     assert.strictEqual(
-      renderToStaticMarkup(
-        <Chips chips={[bullet, hinted('2', 'Files changed')]} />,
-      ),
-      '<span class="nav-button chip bullet" aria-hidden="true"><span class="chip-text">·</span></span><span class="nav-button chip" data-tip="Files changed"><span class="chip-text">2</span></span>',
+      renderToStaticMarkup(<Chips chips={[hinted('2', 'Files changed')]} />),
+      '<span class="nav-button chip" data-tip="Files changed"><span class="chip-text">2</span></span>',
     );
   });
 });

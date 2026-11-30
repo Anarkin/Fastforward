@@ -1,6 +1,5 @@
 import { ColumnStatus } from '../../../lib/page/columnStatusLine';
-import { Chips } from '../../../lib/page/chips';
-import { bullet, hinted } from '../../../lib/page/chipTexts';
+import { hinted } from '../../../lib/page/chipTexts';
 import { drawnSize, tabSizeItems } from '../../../lib/page/tabSizeMenu';
 import { tabSizeOf } from '../../../lib/page/tabStops';
 import { labelTip } from '../../../lib/page/tips';
@@ -262,7 +261,6 @@ export function Viewer() {
               </button>
             ))}
           </Toolbar>
-          <Chips chips={[bullet]} />
           <ViewedVersionButton trigger={versionTrigger} onChosen={focusBody} />
           <div className="viewer-encoding">
             <MenuButton
@@ -340,7 +338,6 @@ export function Viewer() {
           {viewing?.size === undefined
             ? undefined
             : [
-                bullet,
                 hinted(
                   strings.common.fileSize(viewing.size),
                   strings.common.sizeHint,

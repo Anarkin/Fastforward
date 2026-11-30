@@ -1,6 +1,6 @@
 import type { EditorState } from '@codemirror/state';
 import { strings } from '../../../lib/shared/strings';
-import { bullet, hinted, type ChipTexts } from '../../../lib/page/chipTexts';
+import { hinted, type ChipTexts } from '../../../lib/page/chipTexts';
 import { cellWidthsOf, withTabSize } from '../../../lib/page/textWidths';
 import { graphemes } from '../../../lib/page/graphemes';
 import { drawnTabSize } from './indent';
@@ -29,9 +29,8 @@ export function statusOf(state: EditorState, table: CellTable): ChipTexts {
     0,
   );
   return [
-    bullet,
     strings.editor.column(column),
-    ...(characters > 0 ? [bullet, strings.editor.selected(characters)] : []),
+    ...(characters > 0 ? [strings.editor.selected(characters)] : []),
     ...(ranges.length > 1 ? [strings.editor.cursors(ranges.length)] : []),
   ];
 }
@@ -43,10 +42,7 @@ export function sizedStatus(
   const parts = [
     ...(size === undefined
       ? []
-      : [
-          bullet,
-          hinted(strings.common.fileSize(size), strings.common.sizeHint),
-        ]),
+      : [hinted(strings.common.fileSize(size), strings.common.sizeHint)]),
     ...(rest ?? []),
   ];
   return parts.length === 0 ? undefined : parts;

@@ -1,5 +1,5 @@
 import { strings } from '../../../lib/shared/strings';
-import { bullet, hinted, type ChipTexts } from '../../../lib/page/chipTexts';
+import { hinted, type ChipTexts } from '../../../lib/page/chipTexts';
 
 export interface FileSizes {
   readonly old: number;
@@ -21,6 +21,6 @@ export function diffStatus(
           strings.common.sizesHint,
         ),
     lines === undefined ? undefined : hinted(lines, strings.diff.linesHint),
-  ].flatMap((part) => (part === undefined ? [] : [bullet, part]));
+  ].filter((part) => part !== undefined);
   return parts.length === 0 ? undefined : parts;
 }

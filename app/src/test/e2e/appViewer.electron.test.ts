@@ -84,14 +84,14 @@ const placesOf = () =>
       aboveHeader: text.bottom <= header.top + layoutUnit,
       aboveText: text.bottom <= row.top + layoutUnit,
       fromText: Math.round(text.left - row.left) + 0,
-      start:
+      toEnd:
         Math.round(
-          start.left -
-            header.left -
+          header.right -
             parseFloat(
               getComputedStyle(viewer.querySelector('.column-title') ?? viewer)
-                .paddingLeft,
-            ),
+                .paddingRight,
+            ) -
+            start.right,
         ) + 0,
       actions: viewer.querySelector('.column-title .column-actions') !== null,
     };
@@ -168,7 +168,7 @@ suite('App commander', () => {
     );
   });
 
-  test('puts the path of a file viewed on a line of its own atop it, above the bar of its buttons below, starting where the editor starts its path, the empty column of line numbers before its text, its buttons at the start of the bar and none at its end, as its search opens on Mod+F', async () => {
+  test('puts the path of a file viewed on a line of its own atop it, above the bar of its buttons below, starting where the editor starts its path, the empty column of line numbers before its text, its buttons at the end of the bar, after what it says, as its search opens on Mod+F', async () => {
     await select('notes');
     await page.keyboard.press('F3');
     await page.locator(viewerRows).first().waitFor();
@@ -177,7 +177,7 @@ suite('App commander', () => {
       aboveHeader: true,
       aboveText: true,
       fromText: 8 - 56 - 6,
-      start: 0,
+      toEnd: 0,
       actions: false,
     });
 
