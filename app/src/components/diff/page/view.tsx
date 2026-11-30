@@ -37,6 +37,7 @@ import {
   isCode,
   waitingRows,
   diffRows,
+  openFiles,
   withoutHeaders,
   fileNotes,
   lineKeys,
@@ -192,15 +193,16 @@ export function DiffView({
   );
   const skeleton = useSkeleton(loading);
   const noted = note !== undefined;
-  const rows = useMemo(
+  const allRows = useMemo(
     () =>
       table === undefined
         ? waitingRows
-        : withoutHeaders(
-            diffRows(files, toggled, whole, skeleton, sideBySide, noted),
-            wholePaths !== undefined,
-          ),
-    [files, toggled, whole, skeleton, sideBySide, table, noted, wholePaths],
+        : diffRows(files, toggled, whole, skeleton, sideBySide, noted),
+    [files, toggled, whole, skeleton, sideBySide, table, noted],
+  );
+  const rows = useMemo(
+    () => withoutHeaders(allRows, wholePaths !== undefined),
+    [allRows, wholePaths],
   );
 
   useCodeSnap(list, measuring.snapCode, [
@@ -314,15 +316,7 @@ export function DiffView({
         : wordRanges(files, split ? splitPairs(rows) : undefined),
     [files, whole, split, rows],
   );
-  const open = useMemo(
-    () =>
-      new Set(
-        rows.flatMap((row) =>
-          row.kind === 'file' && row.open ? [row.file] : [],
-        ),
-      ),
-    [rows],
-  );
+  const open = useMemo(() => openFiles(allRows), [allRows]);
   const syntaxInput = useDeferredValue(
     useMemo(() => ({ files, whole, texts, open }), [files, whole, texts, open]),
     noSyntaxInput,

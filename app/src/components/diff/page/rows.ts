@@ -337,6 +337,12 @@ export function diffRowKey(row: DiffRow, index: number): string {
   return `${index}:${row.kind}`;
 }
 
+export function openFiles(rows: readonly DiffRow[]): ReadonlySet<number> {
+  return new Set(
+    rows.flatMap((row) => (row.kind === 'file' && row.open ? [row.file] : [])),
+  );
+}
+
 export function withoutHeaders(rows: DiffRow[], pathAbove: boolean): DiffRow[] {
   return pathAbove ? rows.filter((row) => row.kind !== 'file') : rows;
 }
