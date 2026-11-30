@@ -35,6 +35,7 @@ import type { FindRange } from './find';
 import { diffKeymap } from './keymap';
 import { paneLine, paneOf } from './paneLines';
 import { type WrapColumns } from './rowMeasures';
+import { sizeLater, type RowSized } from './rowSizes';
 import type { DiffRow } from './rows';
 import { rowWidths, type TabSizeOf } from './fileWidths';
 import { codePadding, numberWidth } from './textLayout';
@@ -75,7 +76,7 @@ export interface CellsShown {
   readonly chosen: (copy: string | undefined) => void;
   readonly kept: KeptPaneSelection | undefined;
   readonly keep: (kept: KeptPaneSelection | undefined) => void;
-  readonly sized: (index: number, height: number) => void;
+  readonly sized: RowSized;
   readonly stamp: readonly unknown[];
 }
 
@@ -367,7 +368,7 @@ export class DiffCells {
     if (shown?.wrapping === undefined) {
       return false;
     }
-    let changed = false;
+    const sizes: [number, number][] = [];
     for (let index = drawn.first; index <= drawn.last; index++) {
       const most = Math.max(
         ...Array.from(
@@ -378,11 +379,17 @@ export class DiffCells {
       const place = shown.placeOf(index);
       const height = most * shown.lineHeight;
       if (most > 0 && place !== undefined && place.size !== height) {
-        shown.sized(index, height);
-        changed = true;
+        sizes.push([index, height]);
       }
     }
-    return changed;
+    if (sizes.length > 0) {
+      sizeLater(sizes, () =>
+        this.shown !== undefined && sameFrom(this.shown.stamp, shown.stamp)
+          ? this.shown.sized
+          : undefined,
+      );
+    }
+    return sizes.length > 0;
   }
 
   private update(anew: boolean): void {
@@ -665,5 +672,6 @@ export class DiffCells {
     this.list.removeEventListener('scroll', this.later);
     this.unwatched();
     this.left();
+    this.shown = undefined;
   }
 }
