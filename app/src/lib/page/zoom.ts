@@ -114,6 +114,22 @@ export function stillAt(placed: number | undefined, now: number): boolean {
   return placed !== undefined && Math.abs(placed - now) < asPlaced;
 }
 
+export interface Placed {
+  readonly top: number;
+  readonly wanted: number;
+}
+
+export function stillPlaced(
+  placed: Placed | undefined,
+  now: number,
+  most: number,
+): boolean {
+  return (
+    placed !== undefined &&
+    (stillAt(placed.top, now) || (placed.wanted > now && now > most - asPlaced))
+  );
+}
+
 function turnBy(
   total: number,
   step: number,

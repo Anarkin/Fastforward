@@ -7,8 +7,31 @@ import {
   reanchors,
   rowAnchors,
   scrollAnchor,
+  scrollEnd,
 } from '../../../../../components/diff/page/scrollAnchor';
+import { stillPlaced } from '../../../../../lib/page/zoom';
 import { patch, sized } from '../../../tools/git/page/diffViewFixtures';
+
+suite('The end a diff is scrolled to', () => {
+  test('is that of its rows once they are shorter than what is laid out yet, as a diff zoomed out was placed past the end its rows have and forgot its place once the browser took it back there', () => {
+    const list = { scrollHeight: 22527, clientHeight: 660 };
+    assert.strictEqual(scrollEnd(list, 18780), 18120);
+    assert.strictEqual(
+      scrollEnd({ scrollHeight: 18788, clientHeight: 660 }, 18780),
+      18120,
+    );
+    assert.strictEqual(scrollEnd(list, 30000), 21867);
+    assert.strictEqual(scrollEnd(list, 100), 0);
+    assert.strictEqual(
+      stillPlaced(
+        { top: 18336, wanted: 18336 },
+        18120.8,
+        scrollEnd(list, 18780),
+      ),
+      true,
+    );
+  });
+});
 
 suite('Scroll anchoring', () => {
   test('finds what the row at the top of the view shows, and how far into it the view starts', () => {

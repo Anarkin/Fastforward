@@ -142,6 +142,34 @@ suite('App zoom', () => {
     }
   });
 
+  test('is back at the end of the viewer, the editor and the diff as it was once zoomed all the way out, where more rows fit than are left below it, and reset', async () => {
+    for (const [kind, view] of Object.entries(textViews)) {
+      await showTab(page, view.tab);
+      await settledLooks(page);
+      const box = await page.locator(view.scroller).first().boundingBox();
+      assert.ok(box !== null, kind);
+      await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
+      for (let turns = 0; turns < 12; turns++) {
+        await page.mouse.wheel(0, 3000);
+      }
+      const before = await untilSettled(
+        () => topRow(view),
+        `${kind} at its end`,
+      );
+      assert.ok(before !== undefined, kind);
+      for (let steps = 0; steps < before.advance; steps++) {
+        await page.keyboard.press('ControlOrMeta+Minus');
+        await untilSettled(() => topRow(view), `${kind} a step out`);
+      }
+      await resetZoom();
+      assert.deepStrictEqual(
+        await untilSettled(() => topRow(view), `${kind} reset at its end`),
+        before,
+        kind,
+      );
+    }
+  });
+
   test('zooms every tool with text, a Markdown preview and the canvas by the wheel with Mod and by the buttons of its status alike, and not the lists of the commander', async () => {
     for (const [tab, kind] of kinds.entries()) {
       await showTab(page, tab);

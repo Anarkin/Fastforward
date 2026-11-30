@@ -51,6 +51,7 @@ interface Shown {
   readonly read: readonly TextRow[];
   readonly rows: readonly ScreenRow[];
   readonly top: number;
+  readonly held: number;
 }
 
 interface Ask {
@@ -116,21 +117,18 @@ export function useTextRows({
     () => screenRows(read.rows, wrapAt, encoding, counting),
     [read.rows, wrapAt, encoding, counting],
   );
+  const held = rowWithChar(rows, firstOf(rows, read.top.index), read.top.from);
   const loaded: Shown = {
     read: read.rows,
     rows,
-    top: topShown(
-      rows,
-      rowWithChar(rows, firstOf(rows, read.top.index), read.top.from),
-      screen,
-      size ?? 0,
-    ),
+    top: topShown(rows, held, screen, size ?? 0),
+    held,
   };
   const current = useRef(loaded);
   useLayoutEffect(() => {
     current.current = loaded;
   });
-  const topStart = loaded.rows[loaded.top]?.start;
+  const topStart = loaded.rows[loaded.held]?.start;
   useEffect(() => {
     if (topStart !== undefined) {
       onPlace(topStart);
@@ -300,7 +298,7 @@ export function useTextRows({
       shown: Shown,
       within: { readonly top: number; readonly refill: boolean },
     ) => {
-      current.current = { ...shown, top: within.top };
+      current.current = { ...shown, top: within.top, held: within.top };
       const top = shown.rows[within.top];
       setRead({ rows: shown.read, top: placeOf(top) });
       if (within.refill && top !== undefined) {
@@ -372,7 +370,7 @@ export function useTextRows({
           return;
         }
         const arrived = screenRows(message.rows, wrapAt, encoding, counting);
-        const before = current.current.rows[current.current.top];
+        const before = current.current.rows[current.current.held];
         const index = pending.follow
           ? message.rows.findIndex((row) => row.start === before?.row.start)
           : -1;
@@ -382,20 +380,21 @@ export function useTextRows({
         const top =
           index === -1 || before === undefined
             ? pending.topOf(firstOf(arrived, message.anchorIndex), arrived)
-            : topWithin(
-                rowWithChar(arrived, firstOf(arrived, index), before.from),
-                arrived.length,
-                screen,
-              );
+            : rowWithChar(arrived, firstOf(arrived, index), before.from);
         setRead({ rows: message.rows, top: placeOf(arrived[top]) });
         const placed = placing.current;
         if (placed?.ask === pending) {
           placing.current = undefined;
-          current.current = { read: message.rows, rows: arrived, top };
+          current.current = {
+            read: message.rows,
+            rows: arrived,
+            top,
+            held: top,
+          };
           move(placed.by);
         }
       }),
-    [listen, tab, screen, requests, wrapAt, encoding, counting, move, setRead],
+    [listen, tab, requests, wrapAt, encoding, counting, move, setRead],
   );
 
   const jump = useCallback(
@@ -452,7 +451,7 @@ export function useTextRows({
     if (viewing.size === undefined || measured === undefined) {
       return;
     }
-    const from = current.current.rows[current.current.top];
+    const from = current.current.rows[current.current.held];
     const placed = place();
     requests.restart();
     placing.current = undefined;

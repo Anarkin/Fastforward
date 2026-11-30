@@ -66,6 +66,7 @@ async function viewing(
     readonly answer: (file: File, ask: ReadRows) => Promise<void>;
     readonly answerAll: (file: File) => Promise<void>;
     readonly press: (key: string) => Promise<void>;
+    readonly resize: (rows: number) => Promise<void>;
     readonly place: () => number | undefined;
     readonly lead: () => string | undefined;
     readonly rest: () => Promise<void>;
@@ -84,13 +85,15 @@ async function viewing(
       addListener: noop,
       removeListener: noop,
     });
+  let rowsShown = screen;
+  const resized = new Set<() => void>();
   Object.defineProperty(dom.window.HTMLElement.prototype, 'clientHeight', {
     configurable: true,
     get(this: HTMLElement) {
       if (this.classList.contains('viewer-sideways')) {
-        return screen;
+        return rowsShown;
       }
-      return this.classList.contains('viewer-body') ? screen + barBelow : 0;
+      return this.classList.contains('viewer-body') ? rowsShown + barBelow : 0;
     },
   });
   const globals = {
@@ -103,6 +106,9 @@ async function viewing(
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
     devicePixelRatio: 1,
     ResizeObserver: class {
+      constructor(changed: () => void) {
+        resized.add(changed);
+      }
       observe(): void {}
       unobserve(): void {}
       disconnect(): void {}
@@ -166,6 +172,13 @@ async function viewing(
               new dom.window.KeyboardEvent('keydown', { key, bubbles: true }),
             );
         }),
+      resize: (rows) =>
+        act(async () => {
+          rowsShown = rows;
+          for (const changed of resized) {
+            changed();
+          }
+        }),
       place: () => places.at(-1),
       lead: () =>
         main
@@ -200,6 +213,33 @@ suite('Text of a viewed file', () => {
       await answerAll(evenLines);
 
       assert.strictEqual(place(), evenLines.size - screen * 10);
+    });
+  });
+
+  test('is back at the row it was at near its end once as few rows fit its screen as before, as zoomed out and in again, and scrolls from the rows it shows while more fit, as it took the row its end held it at for where it was', async () => {
+    await viewing(async ({ show, answerAll, press, resize, place, lead }) => {
+      const at = evenLines.size - screen * 10;
+      await show('1');
+      await answerAll(evenLines);
+      await press('End');
+      await answerAll(evenLines);
+      assert.strictEqual(place(), at);
+
+      for (const rows of [2, 3, 2]) {
+        await resize(screen * rows);
+        await answerAll(evenLines);
+      }
+      await resize(screen);
+      await answerAll(evenLines);
+      assert.strictEqual(place(), at);
+
+      await resize(screen * 2);
+      await answerAll(evenLines);
+      const shown = lead();
+      await press('ArrowUp');
+      await answerAll(evenLines);
+      assert.notStrictEqual(lead(), shown);
+      assert.strictEqual(place(), evenLines.size - (screen * 2 + 1) * 10);
     });
   });
 

@@ -111,7 +111,7 @@ export function ByteBody({
   const rowCount = Math.ceil(size / rowBytes);
   const lastTop = Math.max(0, rowCount - screen);
   const top = Math.min(Math.floor(topByte / rowBytes), lastTop);
-  useEffect(() => onPlace(top * rowBytes), [top, rowBytes, onPlace]);
+  useEffect(() => onPlace(topByte), [topByte, onPlace]);
 
   const requests = useMemo(
     () =>
@@ -171,7 +171,10 @@ export function ByteBody({
       setTopByte(
         Math.max(
           0,
-          Math.min(Math.floor(placeOf(tab) / rowBytes) + by, lastTop),
+          Math.min(
+            Math.min(Math.floor(placeOf(tab) / rowBytes), lastTop) + by,
+            lastTop,
+          ),
         ) * rowBytes,
       ),
     [lastTop, rowBytes, placeOf, tab, setTopByte],

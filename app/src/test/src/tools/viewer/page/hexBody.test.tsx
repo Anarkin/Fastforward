@@ -17,6 +17,8 @@ async function showingBytes(
     readonly show: (version: string) => Promise<void>;
     readonly posted: readonly ViewerToHost[];
     readonly store: ReturnType<typeof createViewerStore>;
+    readonly resize: (rows: number) => Promise<void>;
+    readonly press: (key: string) => Promise<void>;
   }) => Promise<void>,
 ): Promise<void> {
   const dom = new JSDOM('<!doctype html><main></main>', {
@@ -30,6 +32,17 @@ async function showingBytes(
       addListener: noop,
       removeListener: noop,
     });
+  let rowsShown = 0;
+  const resized = new Set<() => void>();
+  Object.defineProperty(dom.window.HTMLElement.prototype, 'clientHeight', {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.classList.contains('viewer-sideways') ||
+        this.classList.contains('viewer-body')
+        ? rowsShown
+        : 0;
+    },
+  });
   const globals = {
     window: dom.window,
     document: dom.window.document,
@@ -40,6 +53,9 @@ async function showingBytes(
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
     devicePixelRatio: 1,
     ResizeObserver: class {
+      constructor(changed: () => void) {
+        resized.add(changed);
+      }
       observe(): void {}
       unobserve(): void {}
       disconnect(): void {}
@@ -65,12 +81,27 @@ async function showingBytes(
             <ByteBody
               layout="hex"
               viewing={{ tab: '3', size, version }}
-              onPlace={noop}
+              onPlace={(byte) => store.getState().keepPlace('3', byte)}
             />
           </ViewerStore>,
         );
       });
-    await check({ show, posted, store });
+    const resize = (rows: number) =>
+      act(async () => {
+        rowsShown = rows;
+        for (const changed of resized) {
+          changed();
+        }
+      });
+    const press = (key: string) =>
+      act(async () => {
+        main
+          .querySelector('.viewer-body')
+          ?.dispatchEvent(
+            new dom.window.KeyboardEvent('keydown', { key, bubbles: true }),
+          );
+      });
+    await check({ show, posted, store, resize, press });
     await act(async () => root.unmount());
   } finally {
     Object.assign(globalThis, saved);
@@ -81,6 +112,30 @@ const readsOf = (posted: readonly ViewerToHost[]) =>
   posted.flatMap((message) => (message.type === 'readBytes' ? [message] : []));
 
 suite('Bytes of a viewed file', () => {
+  test('is back at the row it was at near its end once as few rows fit its screen as before, as zoomed out and in again, and scrolls from the rows it shows while more fit, as it took the row its end held it at for where it was', async () => {
+    const rowBytes = 16;
+    const rows = 100;
+    await showingBytes(
+      rows * rowBytes,
+      async ({ show, store, resize, press }) => {
+        const place = () => store.getState().places.get('3');
+        await show('1');
+        await resize(10);
+        await press('End');
+        const at = (rows - 10) * rowBytes;
+        assert.strictEqual(place(), at);
+        for (const more of [20, 30, 20, 10]) {
+          await resize(more);
+        }
+        assert.strictEqual(place(), at);
+
+        await resize(20);
+        await press('ArrowUp');
+        assert.strictEqual(place(), (rows - 21) * rowBytes);
+      },
+    );
+  });
+
   test('asks for the bytes again each time the file changes, also while an earlier ask goes unanswered, so the rows never stay empty', async () => {
     await showingBytes(100, async ({ show, posted }) => {
       await show('1');

@@ -8,6 +8,7 @@ import {
   rowsBefore,
   steppedZoom,
   stillAt,
+  stillPlaced,
   zoomShown,
   zoomTurn,
 } from '../../../../lib/page/zoom';
@@ -107,6 +108,21 @@ suite('Zoom', () => {
     assert.deepStrictEqual(
       [stillAt(100, 100.6), stillAt(100, 101), stillAt(undefined, 0)],
       [true, false, false],
+    );
+  });
+
+  test('takes a view at its end for still where it was placed while the place wanted is past that end, wherever the end moves to as the view is laid out, but not once it is scrolled off the end or wanted no more than it got', () => {
+    const past = { top: 23712, wanted: 24100 };
+    assert.deepStrictEqual(
+      [
+        stillPlaced(past, 23712, 23728),
+        stillPlaced(past, 23728, 23728),
+        stillPlaced(past, 23728.2, 23728),
+        stillPlaced(past, 23000, 23728),
+        stillPlaced({ top: 500, wanted: 500 }, 23728, 23728),
+        stillPlaced(undefined, 23728, 23728),
+      ],
+      [true, true, true, false, false, false],
     );
   });
 
