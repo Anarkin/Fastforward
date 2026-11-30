@@ -344,7 +344,7 @@ export function Files() {
       }
     >
       <RowRuler onLine={setLine} />
-      {skeleton && <SkeletonRows count={6} />}
+      {skeleton && rows.length === 0 && <SkeletonRows count={6} />}
       <VirtualRows
         key={root}
         placeKey={

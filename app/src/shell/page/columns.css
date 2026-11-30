@@ -186,6 +186,18 @@ body.resizing {
   min-height: 0;
 }
 
+.column-body:has(> .skeleton) {
+  position: relative;
+  overflow: hidden;
+}
+
+.column-body > .skeleton {
+  position: absolute;
+  inset: 0 calc(var(--scrollbar-across) + var(--line-right, 0px)) auto 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
 .column-body:has(> .row.empty) {
   display: flex;
   flex-direction: column;

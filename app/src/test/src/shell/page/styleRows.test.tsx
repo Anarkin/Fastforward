@@ -66,6 +66,25 @@ suite('Style', () => {
     }
   });
 
+  test('lays the bars of a list being read over the list, left of its scrollbar, rather than above it, as the list, as tall as its column, then overflowed the column, which scrolled too and showed a second scrollbar beside that of the list', () => {
+    const body = rendered(
+      <section className="column">
+        <div className="column-body">
+          <SkeletonRows count={6} />
+          <div className="virtual-rows" />
+        </div>
+      </section>,
+    );
+    looks(withClass(body, 'column-body'), {
+      position: 'relative',
+      overflow: 'hidden',
+    });
+    looks(withClass(body, 'skeleton'), {
+      position: 'absolute',
+      'pointer-events': 'none',
+    });
+  });
+
   test("lines a folder's name up with the names of the files beside it, leaving no gap after its twisty", () => {
     looks(rendered(<FolderRowShown />), { gap: undefined });
   });
