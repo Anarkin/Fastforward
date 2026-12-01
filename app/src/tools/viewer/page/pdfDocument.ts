@@ -189,7 +189,12 @@ export async function showPdf(
     return undefined;
   }
   const fingerprint = pdf.fingerprints[0] ?? '';
+  const firstPageSettled = pdf.getPage(1).then(
+    () => undefined,
+    () => undefined,
+  );
   const remembered = await events.placeOf(fingerprint);
+  await Promise.race([firstPageSettled, closed.promise]);
   if (!open) {
     return undefined;
   }

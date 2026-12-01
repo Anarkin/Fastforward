@@ -24,7 +24,8 @@ const pdfjs = vi.hoisted(
     tasks: Task[];
     viewers: Readonly<Record<string, unknown>>[];
     received: (readonly [number, number])[];
-  } => ({ tasks: [], viewers: [], received: [] }),
+    given: unknown[];
+  } => ({ tasks: [], viewers: [], received: [], given: [] }),
 );
 
 vi.mock('pdfjs-dist', () => ({
@@ -75,7 +76,9 @@ vi.mock('pdfjs-dist/web/pdf_viewer.mjs', () => ({
       pdfjs.viewers.push(options);
     }
     cleanup() {}
-    setDocument() {}
+    setDocument(pdf: unknown) {
+      pdfjs.given.push(pdf);
+    }
   },
 }));
 
@@ -111,11 +114,26 @@ const lastTask = () => {
   return task;
 };
 
+function openedPdf() {
+  const firstPage = Promise.withResolvers<unknown>();
+  const asked: number[] = [];
+  const pdf = {
+    fingerprints: ['book'],
+    numPages: 3,
+    getPage: (page: number) => {
+      asked.push(page);
+      return firstPage.promise;
+    },
+  };
+  return { pdf, firstPage, asked };
+}
+
 suite('PDF documents', () => {
   beforeEach(() => {
     pdfjs.tasks.length = 0;
     pdfjs.viewers.length = 0;
     pdfjs.received.length = 0;
+    pdfjs.given.length = 0;
     vi.stubGlobal('document', { baseURI: 'app://fastforward/' });
   });
 
@@ -129,6 +147,50 @@ suite('PDF documents', () => {
     assert.strictEqual(await shown, undefined);
     assert.strictEqual(pdfjs.tasks.length, 0);
     assert.strictEqual(pdfjs.viewers.length, 0);
+  });
+
+  test('gives a PDF to its viewer only once its first page came, and never once closed before, as the viewer of PDF.js, cleared as a PDF is closed, failed on a promise nothing handles as the page came after, which the app logged as an error', async () => {
+    const leaving = new AbortController();
+    const { shown } = opening(leaving.signal);
+    const { pdf, firstPage, asked } = openedPdf();
+    lastTask().opened.resolve(pdf);
+    await vi.waitFor(() => assert.deepStrictEqual(asked, [1]));
+    assert.deepStrictEqual(pdfjs.given, []);
+
+    leaving.abort();
+    firstPage.reject(new Error('Transport destroyed'));
+    assert.strictEqual(await shown, undefined);
+    assert.deepStrictEqual(pdfjs.given, [null]);
+    assert.strictEqual(lastTask().destroyed, 1);
+  });
+
+  test('ends opening a PDF closed before its first page came, though the page never comes', async () => {
+    const leaving = new AbortController();
+    const { shown } = opening(leaving.signal);
+    const { pdf, asked } = openedPdf();
+    lastTask().opened.resolve(pdf);
+    await vi.waitFor(() => assert.deepStrictEqual(asked, [1]));
+
+    leaving.abort();
+    assert.strictEqual(await shown, undefined);
+    assert.strictEqual(lastTask().destroyed, 1);
+  });
+
+  test('gives a PDF to its viewer once its first page came, or could not be read, which the viewer handles while it has the PDF', async () => {
+    for (const settle of [
+      (page: PromiseWithResolvers<unknown>) => page.resolve({}),
+      (page: PromiseWithResolvers<unknown>) =>
+        page.reject(new Error('a broken page')),
+    ]) {
+      pdfjs.given.length = 0;
+      const { shown, failures } = opening();
+      const { pdf, firstPage } = openedPdf();
+      lastTask().opened.resolve(pdf);
+      settle(firstPage);
+      assert.strictEqual((await shown)?.fingerprint, 'book');
+      assert.deepStrictEqual(pdfjs.given, [pdf]);
+      assert.deepStrictEqual(failures, []);
+    }
   });
 
   test('runs no scripts, forms, XFA or editors of a PDF, drawing only its annotations, as a PDF comes from outside the app', async () => {
@@ -199,7 +261,9 @@ suite('PDF documents', () => {
   test('says the PDF could not be shown once a range of a PDF shown fails, telling it once however many fail', async () => {
     answering(() => Promise.resolve(new Response(null, { status: 404 })));
     const { shown, failures } = opening();
-    lastTask().opened.resolve({ fingerprints: ['book'] });
+    const { pdf, firstPage } = openedPdf();
+    firstPage.resolve({});
+    lastTask().opened.resolve(pdf);
     assert.strictEqual((await shown)?.fingerprint, 'book');
 
     lastTask().ranges.requestDataRange(0, 4);
