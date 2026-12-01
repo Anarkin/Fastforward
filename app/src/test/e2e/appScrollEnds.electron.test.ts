@@ -8,7 +8,7 @@ import { scrollbarProfile, settingsWith } from './scrollbarFixture';
 import { untilRowsShown } from './rowsShown';
 import { everyView, views, type ViewName } from './scrollbarViews';
 import { waitFor } from '../helpers/fixtures';
-import { untilSettled } from './waits';
+import { onceTwoFramesDrawn, untilSettled } from './waits';
 
 const endKeys: Record<ViewName, string> = {
   commander: 'End',
@@ -33,6 +33,11 @@ const everyHeightTime = 150_000;
 const topOf = (scroller: Locator) =>
   scroller.evaluate((element) => element.scrollTop);
 
+const drawnTopOf = async (scroller: Locator) => {
+  await onceTwoFramesDrawn(scroller.page());
+  return topOf(scroller);
+};
+
 const furthestOf = (scroller: Locator) =>
   scroller.evaluate((element) => {
     const was = element.scrollTop;
@@ -44,7 +49,7 @@ const furthestOf = (scroller: Locator) =>
 
 const restingAtEnd = async (name: ViewName, scroller: Locator) => {
   const stopped = await untilSettled(
-    () => topOf(scroller),
+    () => drawnTopOf(scroller),
     `the ${name} to come to rest at its end`,
   );
   return { stopped, furthest: await furthestOf(scroller) };
@@ -95,7 +100,7 @@ suite('App scrolled to its ends', () => {
     await page.keyboard.press(
       name === 'editor' ? 'ControlOrMeta+Home' : 'Home',
     );
-    await untilSettled(() => topOf(scroller), `the ${name} at its start`);
+    await untilSettled(() => drawnTopOf(scroller), `the ${name} at its start`);
     await page.keyboard.press(endKeys[name]);
     await waitFor(
       async () => (await topOf(scroller)) > 0,
@@ -115,7 +120,7 @@ suite('App scrolled to its ends', () => {
     assert.ok(box, `the ${name} has no box`);
     await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
     let was = await untilSettled(
-      () => topOf(scroller),
+      () => drawnTopOf(scroller),
       `the ${name} two views from its end`,
     );
     for (let batch = 0; batch < 20; batch++) {
@@ -123,7 +128,7 @@ suite('App scrolled to its ends', () => {
         await page.mouse.wheel(0, 100);
       }
       const now = await untilSettled(
-        () => topOf(scroller),
+        () => drawnTopOf(scroller),
         `the ${name} to rest after a turn of the wheel`,
       );
       if (now === was) {

@@ -13,6 +13,18 @@ export const onceDrawn = (page: Page): Promise<void> =>
       }),
   );
 
+export const onceTwoFramesDrawn = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+  );
+
 export async function untilSettled<T>(
   read: () => Promise<T>,
   what: string,
