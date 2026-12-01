@@ -8,6 +8,7 @@ import {
 import {
   leastOn,
   matchMarks,
+  shareSeen,
   type MatchMark,
   type Span,
 } from '../../../lib/page/scrollbarTicks';
@@ -27,34 +28,43 @@ function linesOf(view: EditorSurface, found: readonly Found[]): Span[] {
   return spans;
 }
 
+interface Drawing {
+  readonly ticks: readonly MatchMark[];
+  readonly seen: number;
+}
+
 class FindTicks implements SurfacePart {
   private readonly box = document.createElement('div');
   private drawn = '';
   private readonly measure = {
-    read: (view: EditorSurface): MatchMark[] => {
+    read: (view: EditorSurface): Drawing => {
       const found = foundOf(view.state);
       if (found.length === 0) {
-        return [];
+        return { ticks: [], seen: 1 };
       }
       const total = view.scrollDOM.scrollHeight;
       const track = this.box.clientHeight;
       const current = currentFound(view.state);
-      return matchMarks(
-        linesOf(view, found),
-        current === undefined ? undefined : linesOf(view, [current])[0],
-        total,
-        leastOn(track),
-      );
+      return {
+        ticks: matchMarks(
+          linesOf(view, found),
+          current === undefined ? undefined : linesOf(view, [current])[0],
+          total,
+          leastOn(track),
+        ),
+        seen: shareSeen(total, view.scrollDOM.clientHeight),
+      };
     },
-    write: (ticks: MatchMark[]) => {
-      const drawing = ticks
-        .map(({ kind, top, height }) => `${kind}${top}:${height}`)
-        .join();
+    write: ({ ticks, seen }: Drawing) => {
+      const drawing = [
+        seen,
+        ...ticks.map(({ kind, top, height }) => `${kind}${top}:${height}`),
+      ].join();
       if (drawing === this.drawn) {
         return;
       }
       this.drawn = drawing;
-      paintMarks(this.box, ticks);
+      paintMarks(this.box, ticks, seen);
     },
   };
 

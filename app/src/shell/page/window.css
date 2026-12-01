@@ -68,6 +68,7 @@ body,
 }
 
 :root {
+  --scrollbar-thumb-least: 24px;
   --scrollbar-size: round(
     down,
     calc(var(--scrollbar-setting) + var(--device-pixel, 1px) / 64),
@@ -233,8 +234,8 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  min-width: 24px;
-  min-height: 24px;
+  min-width: var(--scrollbar-thumb-least);
+  min-height: var(--scrollbar-thumb-least);
   background: var(--scrollbar-background);
 }
 

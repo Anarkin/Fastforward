@@ -465,6 +465,7 @@ export function ScrollBody({
           current={currentMatch}
           size={size}
           track={track}
+          seen={thumb?.length ?? 1}
         />
       </ScrollProxy>
     </div>

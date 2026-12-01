@@ -47,6 +47,7 @@ export function ScrollbarMarksShown() {
   return (
     <div className="diff-view">
       <ScrollbarMarks
+        seen={1}
         marks={[
           { kind: 'added', top: 0, height: 0.1 },
           { kind: 'removed', top: 0.2, height: 0.1 },

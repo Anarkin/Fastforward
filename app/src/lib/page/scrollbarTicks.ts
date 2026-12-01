@@ -38,6 +38,10 @@ export function marksScale(total: number, viewport: number): number {
   return total > 0 && total < viewport ? total / viewport : 1;
 }
 
+export function shareSeen(total: number, viewport: number): number {
+  return viewport > 0 && total > viewport ? viewport / total : 1;
+}
+
 export interface Span {
   readonly top: number;
   readonly bottom: number;

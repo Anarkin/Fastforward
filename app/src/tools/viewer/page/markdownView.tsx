@@ -28,6 +28,7 @@ import { copiedMarkdown } from './markdownCopy';
 import { showBlocks, showImages, type MarkdownImages } from './markdownBlocks';
 import { createPortal } from 'react-dom';
 import { ScrollbarMarks } from '../../../lib/page/scrollbarMarks';
+import { shareSeen } from '../../../lib/page/scrollbarTicks';
 import type { ScrollbarMark } from '../../../lib/page/trackMarks';
 import { markdownMarks } from './markdownMarks';
 import {
@@ -163,7 +164,10 @@ function stopDrawing(blocks: Map<Element, () => void>): void {
 
 const noMatches: readonly MarkdownMatch[] = [];
 
-const noMarks: readonly ScrollbarMark[] = [];
+const noMarks: {
+  readonly ticks: readonly ScrollbarMark[];
+  readonly seen: number;
+} = { ticks: [], seen: 1 };
 
 export interface MarkdownLinks {
   readonly document: string;
@@ -344,16 +348,19 @@ export function MarkdownPane({
       matches.current.length === 0 ||
         scroller.scrollHeight <= scroller.clientHeight
         ? noMarks
-        : markdownMarks(
-            matchSpans(matches.current, code.current, scroller),
-            scroller.scrollHeight,
-            scroller.clientHeight,
-            matchSpans(
-              matches.current.slice(shownAt.current, shownAt.current + 1),
-              code.current,
-              scroller,
-            )[0],
-          ),
+        : {
+            ticks: markdownMarks(
+              matchSpans(matches.current, code.current, scroller),
+              scroller.scrollHeight,
+              scroller.clientHeight,
+              matchSpans(
+                matches.current.slice(shownAt.current, shownAt.current + 1),
+                code.current,
+                scroller,
+              )[0],
+            ),
+            seen: shareSeen(scroller.scrollHeight, scroller.clientHeight),
+          },
     );
   });
   const marked = useEffectEvent((at: number) => {
@@ -505,8 +512,11 @@ export function MarkdownPane({
         onContextMenu={askedMenu}
       />
       {frame !== null &&
-        marks.length > 0 &&
-        createPortal(<ScrollbarMarks marks={marks} />, frame)}
+        marks.ticks.length > 0 &&
+        createPortal(
+          <ScrollbarMarks marks={marks.ticks} seen={marks.seen} />,
+          frame,
+        )}
     </div>
   );
 }

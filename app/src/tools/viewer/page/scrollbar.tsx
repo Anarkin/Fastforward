@@ -11,12 +11,14 @@ export const MatchTicks = memo(function MatchTicks({
   current,
   size,
   track,
+  seen,
 }: {
   ticks: React.Ref<HTMLDivElement>;
   matches: readonly ByteRange[];
   current: ByteRange | undefined;
   size: number;
   track: number;
+  seen: number;
 }) {
   const marks = useMemo(
     () =>
@@ -28,5 +30,5 @@ export const MatchTicks = memo(function MatchTicks({
       ),
     [matches, current, size, track],
   );
-  return <ScrollbarMarks marks={marks} marked={ticks} />;
+  return <ScrollbarMarks marks={marks} seen={seen} marked={ticks} />;
 });

@@ -1,5 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
+import { shortestThumb } from '../../../../lib/page/scrollbarParts';
 import { columnsClass } from '../../../../tools/git/page/columnsShown';
 import { ImageDiff } from '../../../../components/diff/page/imagePreview';
 import { Crash } from '../../../../shell/page/errorBoundary';
@@ -364,6 +365,23 @@ suite('Style', () => {
     looks(withClass(shown, 'scrollbar-mark', 'match'), {
       left: '50%',
       right: '10%',
+    });
+  });
+
+  test('keeps the marks off either end of the track by half of what the least thumb is longer than one as short as the text is long, so a mark stands in the middle of the thumb as what it marks stands in the middle of the view, where a press of it goes, as a thumb longer than the view is of the text has less of the track to move along', () => {
+    assert.ok(css.includes(`--scrollbar-thumb-least: ${shortestThumb}px;`));
+    const mark = withClass(
+      rendered(<ScrollbarMarksShown />),
+      'scrollbar-mark',
+      'added',
+    );
+    looks(mark, {
+      '--marks-lead':
+        'calc( max(0px, var(--scrollbar-thumb-least) - 100% * var(--share-seen, 1)) / (2 * max(0.01, 1 - var(--share-seen, 1))) )',
+      '--marks-room': 'calc(100% - 2 * var(--marks-lead))',
+      top: 'round( var(--marks-lead) + var(--mark-top, 0) * var(--marks-room), var(--device-pixel, 1px) )',
+      height:
+        'max( round(var(--mark-height, 0) * var(--marks-room), var(--device-pixel, 1px)), round( up, calc(2px - var(--device-pixel, 1px) / 64), var(--device-pixel, 1px) ) )',
     });
   });
 

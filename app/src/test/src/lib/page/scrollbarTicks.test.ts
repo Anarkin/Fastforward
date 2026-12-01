@@ -4,6 +4,7 @@ import {
   leastOn,
   leastTick,
   matchMarks,
+  shareSeen,
   spanTick,
   spanTicks,
   tickJoiner,
@@ -16,6 +17,14 @@ const rounded = (ticks: ReturnType<typeof spanTicks>) =>
   }));
 
 suite('Ticks on the track of a scrollbar', () => {
+  test('tells the share of a text its view shows, all of it where it does not scroll, for its marks to keep to the thumb the browser draws no shorter than its least', () => {
+    assert.deepStrictEqual(
+      [shareSeen(8000, 800), shareSeen(800, 800), shareSeen(400, 800)],
+      [0.1, 1, 1],
+    );
+    assert.deepStrictEqual([shareSeen(0, 0), shareSeen(800, 0)], [1, 1]);
+  });
+
   test('draws ticks too close to tell apart as one, each at least the least tick tall, as those of a file viewed are', () => {
     const joined = tickJoiner(1 / 64);
     joined.add(0, 8 / 1024);

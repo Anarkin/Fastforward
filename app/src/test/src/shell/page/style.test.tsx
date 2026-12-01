@@ -194,7 +194,7 @@ suite('Style', () => {
       '::-webkit-scrollbar:horizontal { border-radius: 0 0 var(--scrollbar-round-end, 0px) var(--scrollbar-round-start, 0px); }',
       '::-webkit-scrollbar:vertical:corner-present, ::-webkit-scrollbar:horizontal:corner-present, ::-webkit-scrollbar-button:vertical:end:increment:corner-present, ::-webkit-scrollbar-button:horizontal:end:increment:corner-present { border-bottom-right-radius: 0; }',
       '::-webkit-scrollbar-corner { background: var(--scrollbar-track-background); }',
-      '::-webkit-scrollbar-thumb { min-width: 24px; min-height: 24px; background: var(--scrollbar-background); }',
+      '::-webkit-scrollbar-thumb { min-width: var(--scrollbar-thumb-least); min-height: var(--scrollbar-thumb-least); background: var(--scrollbar-background); }',
       '::-webkit-scrollbar-button { display: none; }',
       '::-webkit-scrollbar-button:start:decrement, ::-webkit-scrollbar-button:end:increment { display: block; width: var(--scrollbar-size); height: var(--scrollbar-size); background: var(--scrollbar-background) no-repeat var(--scrollbar-arrow-across) var(--scrollbar-arrow-along) / var(--scrollbar-arrow) calc(var(--scrollbar-arrow) / 2); }',
       '::-webkit-scrollbar-button:vertical:start:decrement, ::-webkit-scrollbar-button:vertical:end:increment { width: var(--scrollbar-across); background-position-x: round( calc((var(--scrollbar-across) - var(--scrollbar-arrow)) / 2), var(--device-pixel, 1px) ); }',

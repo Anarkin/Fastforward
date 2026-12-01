@@ -9,12 +9,20 @@
 }
 
 .scrollbar-mark {
+  --marks-lead: calc(
+    max(0px, var(--scrollbar-thumb-least) - 100% * var(--share-seen, 1)) /
+      (2 * max(0.01, 1 - var(--share-seen, 1)))
+  );
+  --marks-room: calc(100% - 2 * var(--marks-lead));
   position: absolute;
-  top: round(var(--mark-top, 0%), var(--device-pixel, 1px));
+  top: round(
+    var(--marks-lead) + var(--mark-top, 0) * var(--marks-room),
+    var(--device-pixel, 1px)
+  );
   left: 25%;
   right: 25%;
   height: max(
-    round(var(--mark-height, 0%), var(--device-pixel, 1px)),
+    round(var(--mark-height, 0) * var(--marks-room), var(--device-pixel, 1px)),
     round(
       up,
       calc(2px - var(--device-pixel, 1px) / 64),

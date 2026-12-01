@@ -34,7 +34,7 @@ suite('Commander scroll body', () => {
   test('stands a scrollbar of the browser in for its rows, which scroll by themselves, for the browser to draw its thumb as it draws every other, the ticks of what a find matched laid over its track', () => {
     assert.match(
       scrollBody(),
-      /<div class="scroll-proxy-frame vertical"><div class="scroll-proxy vertical"><div class="scroll-proxy-size"><\/div><\/div><div class="scrollbar-marks">/,
+      /<div class="scroll-proxy-frame vertical"><div class="scroll-proxy vertical"><div class="scroll-proxy-size"><\/div><\/div><div class="scrollbar-marks"/,
     );
   });
 
@@ -46,7 +46,7 @@ suite('Commander scroll body', () => {
   test('ticks the track where the matches are in the file by their bytes, as the scrollbar of a diff is marked', () => {
     assert.match(
       scrollBody([{ start: 512, end: 544 }]),
-      /class="scrollbar-mark match" style="--mark-top:50%;--mark-height:3.125%"/,
+      /class="scrollbar-mark match" style="--mark-top:0.5;--mark-height:0.03125"/,
     );
     assert.doesNotMatch(scrollBody(), /scrollbar-mark /);
   });

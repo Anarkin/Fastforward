@@ -62,7 +62,11 @@ import { useSideways } from './sideways';
 import { SidewaysBars } from './sidewaysBars';
 import { ScrollbarMarks } from '../../../lib/page/scrollbarMarks';
 import { scrollbarHeldAttribute } from '../../../lib/page/scrollbars';
-import { leastMark, marksScale } from '../../../lib/page/scrollbarTicks';
+import {
+  leastMark,
+  marksScale,
+  shareSeen,
+} from '../../../lib/page/scrollbarTicks';
 import { snappedLeft } from '../../../lib/page/columnScroll';
 import { useLaterRows } from '../../../lib/page/laterRows';
 import { useFoundJumps, useRevealFound } from './jumps';
@@ -561,7 +565,11 @@ export function DiffView({
           list={list}
         />
       )}
-      <ScrollbarMarks marks={marks} scale={marksScale(marked, viewport)} />
+      <ScrollbarMarks
+        marks={marks}
+        scale={marksScale(marked, viewport)}
+        seen={shareSeen(marked, viewport)}
+      />
       <div
         className="virtual-rows"
         ref={list}

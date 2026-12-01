@@ -5,7 +5,11 @@ import {
   matchMarks,
   changedMarks,
 } from '../../../../../components/diff/page/changeMarks';
-import { leastMark, marksScale } from '../../../../../lib/page/scrollbarTicks';
+import {
+  leastMark,
+  marksScale,
+  shareSeen,
+} from '../../../../../lib/page/scrollbarTicks';
 import { ScrollbarMarks } from '../../../../../lib/page/scrollbarMarks';
 import type { DiffRow } from '../../../../../components/diff/page/rows';
 import {
@@ -24,6 +28,7 @@ function marked(viewport: number): string {
     <ScrollbarMarks
       marks={[{ kind: 'added', top: 0.25, height: 0.5 }]}
       scale={marksScale(400, viewport)}
+      seen={shareSeen(400, viewport)}
     />,
   );
 }
@@ -32,11 +37,11 @@ suite('Marks of a diff on its scrollbar', () => {
   test('marks a diff shorter than the view where its rows are, not stretched over the whole track', () => {
     assert.match(
       marked(800),
-      /class="scrollbar-mark added" style="--mark-top:12.5%;--mark-height:25%"/,
+      /style="--share-seen:1"><div class="scrollbar-mark added" style="--mark-top:0.125;--mark-height:0.25"/,
     );
     assert.match(
       marked(200),
-      /class="scrollbar-mark added" style="--mark-top:25%;--mark-height:50%"/,
+      /style="--share-seen:0.5"><div class="scrollbar-mark added" style="--mark-top:0.25;--mark-height:0.5"/,
     );
   });
 
