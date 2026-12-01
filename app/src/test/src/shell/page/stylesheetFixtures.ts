@@ -192,6 +192,7 @@ export function layer(element: MarkupElement, states?: States): number {
 export const hovered = { hover: true } as const;
 export const focused = { focus: true } as const;
 export const after = { pseudoElement: '::after' };
+export const before = { pseudoElement: '::before' };
 
 export function unwrapped(value: string | undefined): string {
   return (value ?? '')

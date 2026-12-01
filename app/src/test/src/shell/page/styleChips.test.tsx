@@ -3,8 +3,10 @@ import { suite, test } from 'vitest';
 import { cascaded } from '../../../helpers/cascade';
 import { Chips } from '../../../../lib/page/chips';
 import { namedFile } from '../../../../lib/shared/sentences';
+import { strings } from '../../../../lib/shared/strings';
+import { ComparedPath } from '../../../../tools/diff/page/comparedPath';
 import { rendered, withClass } from '../../../helpers/markup';
-import { looks } from './stylesheetFixtures';
+import { before, looks } from './stylesheetFixtures';
 
 suite('Style', () => {
   test('keeps the Chips of a status bar on one line, each Chip on one line, so a bar never wraps into a second row however much it says', () => {
@@ -61,6 +63,28 @@ suite('Style', () => {
       position: 'relative',
       top: 'var(--monospace-baseline-shift, 0px)',
     });
+  });
+
+  test('sets the proportional note beside the paths of two files compared in a line of their font and height, so the browser sets the two on one baseline, as each font is rounded to whole pixels in the height of the row by itself, which set the note up to two pixels off them, by other pixels at each scale and font', () => {
+    const row = rendered(
+      <ComparedPath
+        old="C:/a/one.txt"
+        changed="C:/a/two.txt"
+        notes={[strings.diff.identical]}
+      />,
+    );
+    const note = withClass(row, 'compared-note');
+    looks(note, { 'line-height': '0', 'font-family': undefined });
+    looks(
+      note,
+      {
+        content: "''",
+        'font-family': cascaded(withClass(row, 'path-title'), 'font-family'),
+        'font-size': cascaded(withClass(row, 'path-title'), 'font-size'),
+        'line-height': cascaded(row, 'line-height'),
+      },
+      before,
+    );
   });
 
   test('sets every button and Chip of a status bar in one line height, whatever its font, so the monospace and proportional texts of the bar sit on one baseline rather than each centered by the line box of its own font', () => {

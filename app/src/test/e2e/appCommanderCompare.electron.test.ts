@@ -308,7 +308,7 @@ suite('App commander', () => {
     }, 'the images to be gone from the list');
   });
 
-  test('says on a header of their paths that two files compared are identical rather than showing nothing, as a note stood alone in an empty diff', async () => {
+  test('says on a header of their paths that two files compared are identical rather than showing nothing, as a note stood alone in an empty diff, on the baseline of the paths, as the texts of a status bar share one, as it sat lower', async () => {
     fs.writeFileSync(path.join(opened, 'twin1.txt'), 'twins');
     fs.writeFileSync(path.join(opened, 'twin2.txt'), 'twins');
     await select('twin1');
@@ -321,6 +321,33 @@ suite('App commander', () => {
       .locator('.compared-note', { hasText: strings.diff.identical })
       .waitFor();
     await header.locator('.path-title', { hasText: 'twin2.txt' }).waitFor();
+    const [pathBaseline = NaN, noteBaseline = NaN] = await header.evaluate(
+      (row) =>
+        ['.path-title', '.compared-note'].map((selector) => {
+          const within = row.querySelector(selector);
+          const text =
+            within === null
+              ? null
+              : document
+                  .createTreeWalker(within, NodeFilter.SHOW_TEXT)
+                  .nextNode();
+          if (!(text instanceof Text)) {
+            return undefined;
+          }
+          const line = document.createElement('span');
+          const mark = document.createElement('span');
+          mark.style.cssText = 'display: inline-block; width: 0; height: 0';
+          text.replaceWith(line);
+          line.append(text, mark);
+          const { top } = mark.getBoundingClientRect();
+          line.replaceWith(text);
+          return top;
+        }),
+    );
+    assert.ok(
+      Math.abs(pathBaseline - noteBaseline) < 0.3,
+      `the baseline of the path at ${pathBaseline} and of the note at ${noteBaseline}`,
+    );
     await page.keyboard.press('Escape');
     await page.locator('.tabs .tab.active:has(.tool-commander)').waitFor();
     for (const name of ['twin1.txt', 'twin2.txt']) {

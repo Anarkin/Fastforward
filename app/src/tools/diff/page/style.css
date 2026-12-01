@@ -59,4 +59,13 @@
 .compared-note {
   flex: none;
   color: var(--muted-foreground);
+  line-height: 0;
+}
+
+.compared-note::before {
+  content: '';
+  font-family: var(--monospace-font-family);
+  font-size: var(--monospace-font-size);
+  letter-spacing: calc(var(--text-advance) - 1ch);
+  line-height: var(--path-row-height);
 }
