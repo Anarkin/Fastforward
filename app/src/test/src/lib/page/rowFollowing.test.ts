@@ -131,6 +131,25 @@ function ended(go: (list: ReturnType<typeof followed>) => void): number {
 }
 
 suite('Following a list scrolled by hand', () => {
+  test('glides only the last view of a far reveal though another still glides, as Ctrl+End pressed right after Ctrl+Home in the editor glided through the whole file, from where the glide before it was', async () => {
+    const list = followed(true);
+    try {
+      list.movedTo(2000);
+      await list.revealed(() => 0);
+      list.frame(16);
+      assert.ok(list.top() > 0 && list.top() <= 400, String(list.top()));
+      await list.revealed(() => 2000);
+      const places = list.glided();
+      assert.ok(
+        places.every((place) => place >= 1600),
+        JSON.stringify(places),
+      );
+      assert.strictEqual(list.top(), 2000);
+    } finally {
+      list.close();
+    }
+  });
+
   test('leaves the wheel to a list inside it that took the turn, as a submenu opened inside a menu that scrolls, so the menu stays where it was while its submenu scrolls', () => {
     const list = followed(false);
     try {

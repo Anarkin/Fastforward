@@ -133,9 +133,11 @@ export function followRows(
         return;
       }
       const view = element.clientHeight;
-      place(
-        Math.abs(away) > farViews * view ? to - Math.sign(away) * view : from,
-      );
+      const far = Math.abs(away) > farViews * view;
+      if (far) {
+        settle();
+      }
+      place(far ? to - Math.sign(away) * view : from);
       scrollTo(to, true);
     });
   };
