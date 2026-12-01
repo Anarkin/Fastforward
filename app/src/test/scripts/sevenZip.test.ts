@@ -21,6 +21,7 @@ type EnsureSevenZip = (options: {
   readonly target: string;
   readonly packages?: Partial<Record<string, SevenZipPackage>>;
   readonly download?: (url: string) => Promise<Uint8Array>;
+  readonly wait?: (milliseconds: number) => Promise<void>;
   readonly unpack?: (file: string, into: string) => void;
 }) => Promise<'present' | 'fetched' | 'unsupported'>;
 
@@ -42,6 +43,8 @@ const packages: Partial<Record<string, SevenZipPackage>> = {
     files: ['License.txt'],
   },
 };
+
+const noWait = () => Promise.resolve();
 
 const refused = () => Promise.reject(new Error('no download'));
 
@@ -137,7 +140,65 @@ suite('ensureSevenZip', () => {
     assert.ok(fs.existsSync(path.join(folder, 'License.txt')));
   });
 
-  test('refuses a download whose SHA-256 is not the one pinned, leaving the folder as it was', async () => {
+  test('downloads again after a longer wait each time a download fails, as GitHub answered some machines of CI with 618 for a while, which stopped their builds before any test ran', async () => {
+    const ensureSevenZip = await loadEnsure();
+    const done: (string | number)[] = [];
+    let failures = 2;
+    assert.strictEqual(
+      await ensureSevenZip({
+        folder,
+        target: 'linux-x64',
+        packages,
+        download: () => {
+          done.push('download');
+          return failures-- > 0 ? refused() : Promise.resolve(asset);
+        },
+        wait: (milliseconds) => {
+          done.push(milliseconds);
+          return Promise.resolve();
+        },
+        unpack: unpackInto,
+      }),
+      'fetched',
+    );
+    assert.deepStrictEqual(done, [
+      'download',
+      2000,
+      'download',
+      5000,
+      'download',
+    ]);
+  });
+
+  test('gives up with the last failure after five downloads, waiting less than a minute in all, leaving the folder as it was', async () => {
+    const ensureSevenZip = await loadEnsure();
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, 'kept.txt'), 'kept');
+    let downloads = 0;
+    let waited = 0;
+    await assert.rejects(
+      ensureSevenZip({
+        folder,
+        target: 'linux-x64',
+        packages,
+        download: () => {
+          downloads++;
+          return Promise.reject(new Error(`failure ${downloads}`));
+        },
+        wait: (milliseconds) => {
+          waited += milliseconds;
+          return Promise.resolve();
+        },
+        unpack: () => assert.fail('nothing is unpacked'),
+      }),
+      /^Error: failure 5$/,
+    );
+    assert.strictEqual(downloads, 5);
+    assert.ok(waited < 60_000, String(waited));
+    assert.deepStrictEqual(fs.readdirSync(folder), ['kept.txt']);
+  });
+
+  test('refuses a download whose SHA-256 is not the one pinned, without downloading it again, leaving the folder as it was', async () => {
     const ensureSevenZip = await loadEnsure();
     fs.mkdirSync(folder);
     fs.writeFileSync(path.join(folder, 'kept.txt'), 'kept');
@@ -149,6 +210,7 @@ suite('ensureSevenZip', () => {
         packages,
         download: () =>
           Promise.resolve(new TextEncoder().encode('something else')),
+        wait: () => assert.fail('nothing is downloaded again'),
         unpack: () => assert.fail('nothing is unpacked'),
       }),
       /has the SHA-256 [0-9a-f]{64} rather than [0-9a-f]{64}, so it is left out\./,
@@ -185,7 +247,7 @@ suite('ensureSevenZip', () => {
     const ensureSevenZip = await loadEnsure();
     for (const target of ['win32-x64', 'darwin-arm64', 'linux-x64']) {
       await assert.rejects(
-        ensureSevenZip({ folder, target, download: refused }),
+        ensureSevenZip({ folder, target, download: refused, wait: noWait }),
         /no download/,
       );
     }

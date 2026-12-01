@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 export interface SevenZipPackage {
   readonly url: string;
@@ -40,12 +41,32 @@ const sevenZipPackages: Partial<Record<string, SevenZipPackage>> = {
 
 const stampName = '.sha256';
 
+const waitsBetweenDownloads = [2000, 5000, 10_000, 20_000];
+
 async function downloaded(url: string): Promise<Uint8Array> {
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Downloading ${url} failed with ${response.status}.`);
   }
   return new Uint8Array(await response.arrayBuffer());
+}
+
+async function downloadedInTime(
+  url: string,
+  download: (url: string) => Promise<Uint8Array>,
+  wait: (milliseconds: number) => Promise<void>,
+): Promise<Uint8Array> {
+  for (const milliseconds of waitsBetweenDownloads) {
+    try {
+      return await download(url);
+    } catch (error) {
+      console.warn(
+        `${String(error)} Downloading it again in ${milliseconds / 1000} seconds.`,
+      );
+      await wait(milliseconds);
+    }
+  }
+  return download(url);
 }
 
 function unpacked(file: string, into: string): void {
@@ -68,6 +89,7 @@ export interface SevenZipFetch {
   readonly target: string;
   readonly packages?: Partial<Record<string, SevenZipPackage>>;
   readonly download?: (url: string) => Promise<Uint8Array>;
+  readonly wait?: (milliseconds: number) => Promise<void>;
   readonly unpack?: (file: string, into: string) => void;
 }
 
@@ -76,6 +98,7 @@ export async function ensureSevenZip({
   target,
   packages = sevenZipPackages,
   download = downloaded,
+  wait = (milliseconds) => sleep(milliseconds),
   unpack = unpacked,
 }: SevenZipFetch): Promise<'present' | 'fetched' | 'unsupported'> {
   const wanted = packages[target];
@@ -91,7 +114,7 @@ export async function ensureSevenZip({
   ) {
     return 'present';
   }
-  const bytes = await download(wanted.url);
+  const bytes = await downloadedInTime(wanted.url, download, wait);
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   if (sha256 !== wanted.sha256) {
     throw new Error(
