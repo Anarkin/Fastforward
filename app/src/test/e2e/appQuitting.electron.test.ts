@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -125,7 +126,10 @@ suite('App quitting', () => {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       assert.ok(!fs.existsSync(alive('second')));
       assert.doesNotMatch(
-        fs.readFileSync(path.join(profile, 'logs', 'Fastforward.log'), 'utf8'),
+        fs.readFileSync(
+          path.join(profile, 'logs', `${brand.name}.log`),
+          'utf8',
+        ),
         new RegExp(strings.log.fetchFailed),
       );
     } finally {

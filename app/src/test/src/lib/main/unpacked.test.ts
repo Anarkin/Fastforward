@@ -10,7 +10,7 @@ suite('Files unpacked from the asar', () => {
       unpacked(
         path.join(
           'C:',
-          'Fastforward',
+          'Sample',
           'resources',
           'app.asar',
           'node_modules',
@@ -20,7 +20,7 @@ suite('Files unpacked from the asar', () => {
       ),
       path.join(
         'C:',
-        'Fastforward',
+        'Sample',
         'resources',
         'app.asar.unpacked',
         'node_modules',

@@ -23,19 +23,19 @@ import {
 
 declare global {
   interface Window {
-    readonly fastforward: Bridge;
+    readonly bridge: Bridge;
   }
 }
 
-const { fastforward } = window;
-document.documentElement.dataset.platform = fastforward.platform;
-setKeyPlatform(fastforward.platform);
-fastforward.listenMaximized((maximized) =>
+const { bridge } = window;
+document.documentElement.dataset.platform = bridge.platform;
+setKeyPlatform(bridge.platform);
+bridge.listenMaximized((maximized) =>
   document.documentElement.toggleAttribute('data-maximized', maximized),
 );
 
 const followTheme = () =>
-  fastforward.setWindowButtonColor(
+  bridge.setWindowButtonColor(
     windowButtonColor(
       getComputedStyle(document.documentElement)
         .getPropertyValue('--color-foreground')
@@ -47,9 +47,9 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener(
   'change',
   followTheme,
 );
-const post = (message: ToHost) => fastforward.post(message);
+const post = (message: ToHost) => bridge.post(message);
 const listen = (handler: (message: ToWebview) => void) =>
-  fastforward.listen(handler);
+  bridge.listen(handler);
 
 window.addEventListener('error', (event) => {
   const message = uncaughtText(event.error, event.message);
@@ -77,17 +77,17 @@ const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
     <ErrorBoundary
-      title={fastforward.name}
+      title={bridge.name}
       onError={(message) => post({ type: 'log', level: 'error', message })}
       listen={listen}
       post={post}
     >
       <App
-        name={fastforward.name}
+        name={bridge.name}
         post={post}
         listen={listen}
         dropFiles={(files, tool, message) =>
-          fastforward.dropFiles(files, tool, message)
+          bridge.dropFiles(files, tool, message)
         }
       />
     </ErrorBoundary>,

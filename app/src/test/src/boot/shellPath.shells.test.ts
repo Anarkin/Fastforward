@@ -40,7 +40,7 @@ suite('Login shell environment', () => {
       for (const profile of ['.bash_profile', '.profile']) {
         fs.writeFileSync(
           path.join(home, profile),
-          'read answer\nPATH="/fastforward-probe:$PATH"\nexport SSH_AUTH_SOCK=/probe/agent.sock\nexport https_proxy=http://probe:3128\nexport EDITOR=probe\n',
+          'read answer\nPATH="/path-probe:$PATH"\nexport SSH_AUTH_SOCK=/probe/agent.sock\nexport https_proxy=http://probe:3128\nexport EDITOR=probe\n',
         );
       }
       const env = { ...process.env, HOME: home, SHELL: shell, EDITOR: 'nano' };
@@ -51,7 +51,7 @@ suite('Login shell environment', () => {
       }
       assert.match(
         found?.PATH ?? '',
-        /^\/fastforward-probe:/,
+        /^\/path-probe:/,
         found === undefined ? saidBy(shell, env) : undefined,
       );
       assert.strictEqual(found?.SSH_AUTH_SOCK, '/probe/agent.sock');

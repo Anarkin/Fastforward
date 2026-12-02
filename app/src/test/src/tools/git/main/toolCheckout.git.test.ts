@@ -51,16 +51,12 @@ suite('Git tool checking out', () => {
 
   const restore = () => restoreRepository(repository, fixture.merge);
 
-  let fastforward: GitTool;
+  let tool: GitTool;
   let page: FakePage;
   let connection: Connection;
 
   beforeEach(async () => {
-    ({
-      view: fastforward,
-      page,
-      connection,
-    } = await openView(log, [repository.root]));
+    ({ view: tool, page, connection } = await openView(log, [repository.root]));
   });
 
   afterEach(() => connection.dispose());
@@ -82,16 +78,16 @@ suite('Git tool checking out', () => {
   test('keeps the branches of a checkout shown though the repository is sent again from refs read before it, as those were shown last and stayed until the refs changed again', async () => {
     const held = gate();
     let read = false;
-    const refsHolder = holderOf(fastforward, 'refsOf');
+    const refsHolder = holderOf(tool, 'refsOf');
     const restoreRefs: unknown = Reflect.get(refsHolder, 'refsOf');
-    stubMethod(fastforward, 'refsOf', async (original, ...args) => {
+    stubMethod(tool, 'refsOf', async (original, ...args) => {
       const refs = await original(...args);
       read = true;
       await held.opened;
       return refs;
     });
     try {
-      const resending = holderOf(fastforward, 'resendRepositoryShown');
+      const resending = holderOf(tool, 'resendRepositoryShown');
       const resent: Promise<void> = Reflect.apply(
         Reflect.get(resending, 'resendRepositoryShown'),
         resending,
@@ -207,11 +203,11 @@ suite('Git tool checking out', () => {
     let asked = 0;
     let started = 0;
     const steps: string[] = [];
-    stubMethod(fastforward, 'checkout', (original, ...args) => {
+    stubMethod(tool, 'checkout', (original, ...args) => {
       asked++;
       return original(...args);
     });
-    stubMethod(fastforward, 'checkoutNow', async (original, ...args) => {
+    stubMethod(tool, 'checkoutNow', async (original, ...args) => {
       const checkout = ++started;
       steps.push(`start ${checkout}`);
       if (checkout === 1) {
@@ -248,7 +244,7 @@ suite('Git tool checking out', () => {
   test('keeps a commit picked while a checkout was running rather than revealing the new HEAD', async () => {
     const held = gate();
     let reached = false;
-    stubMethod(fastforward, 'showHead', async (original, ...args) => {
+    stubMethod(tool, 'showHead', async (original, ...args) => {
       reached = true;
       await held.opened;
       return original(...args);

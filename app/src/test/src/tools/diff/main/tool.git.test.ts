@@ -71,7 +71,7 @@ suite('Diff tool comparing two files', () => {
     diffOf(opened.view).image(
       new URL(
         imageUrl(comparedImageRoute, { root: tab, path: name, id, disk }),
-        'fastforward://app',
+        'app://app',
       ),
     );
 
@@ -521,7 +521,7 @@ suite('Diff tool comparing two files', () => {
           id: file?.blobs?.old ?? '',
           disk: false,
         }),
-        'fastforward://app',
+        'app://app',
       ),
     );
     assert.strictEqual(shown.status, 200);

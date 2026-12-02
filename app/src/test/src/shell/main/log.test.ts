@@ -31,7 +31,7 @@ suite('Log file', () => {
   afterEach(() => removeFolder(folder));
 
   test('writes each line to disk as soon as it is logged, with its time and level, errors with their stack, as an alert holding the main process or a crash can come next', () => {
-    const file = path.join(folder, 'logs', 'Fastforward.log');
+    const file = path.join(folder, 'logs', 'Sample.log');
     const log = fileLog(file);
     log.info('started');
     log.warn('careful');
@@ -45,7 +45,7 @@ suite('Log file', () => {
   });
 
   test('drops a line it cannot write, such as on a full disk, rather than throwing into what logged it, as the handlers of uncaught errors log too, so the next failure crashed the app', () => {
-    const file = path.join(folder, 'Fastforward.log');
+    const file = path.join(folder, 'Sample.log');
     const log = fileLog(file);
     const write = fs.writeSync;
     replaceBuiltin(fs, 'writeSync', () => {
@@ -66,14 +66,14 @@ suite('Log file', () => {
   });
 
   test('keeps every run in the one file, oldest first', () => {
-    const file = path.join(folder, 'Fastforward.log');
+    const file = path.join(folder, 'Sample.log');
     fileLog(file).info('first run');
     fileLog(file).info('second run');
     assert.match(fs.readFileSync(file, 'utf8'), /first run[^]*second run/);
   });
 
   test('cuts the log down to about its newest 5 MB, from a line on, when a run starts with it over 10 MB, so it stays small enough to send', () => {
-    const file = path.join(folder, 'Fastforward.log');
+    const file = path.join(folder, 'Sample.log');
     const old = oldLines(10 * megabyte + 1);
     fs.writeFileSync(file, old);
     fileLog(file).info('next run');
@@ -90,7 +90,7 @@ suite('Log file', () => {
   });
 
   test('cuts the log down to about its newest 5 MB once it passes 20 MB while a run goes on, as a run logging an error at every frame grew it without end', () => {
-    const file = path.join(folder, 'Fastforward.log');
+    const file = path.join(folder, 'Sample.log');
     const log = fileLog(file);
     const line = 'x'.repeat(megabyte);
     for (let index = 0; index < 25; index++) {
@@ -103,7 +103,7 @@ suite('Log file', () => {
   });
 
   test('goes on logging when the log cannot be cut or opened while a run goes on, as another program holding it without sharing stopped the logging for the rest of the run', () => {
-    const file = path.join(folder, 'Fastforward.log');
+    const file = path.join(folder, 'Sample.log');
     const log = fileLog(file);
     const line = 'x'.repeat(megabyte);
     const open = fs.openSync;
@@ -127,7 +127,7 @@ suite('Log file', () => {
   });
 
   test('leaves a log of 10 MB as it is', () => {
-    const file = path.join(folder, 'Fastforward.log');
+    const file = path.join(folder, 'Sample.log');
     const old = oldLines(10 * megabyte);
     fs.writeFileSync(file, old);
     fileLog(file).info('next run');
@@ -135,8 +135,8 @@ suite('Log file', () => {
   });
 
   test('removes the previous log that older versions kept beside it', () => {
-    const file = path.join(folder, 'Fastforward.log');
-    const previous = path.join(folder, 'Fastforward.previous.log');
+    const file = path.join(folder, 'Sample.log');
+    const previous = path.join(folder, 'Sample.previous.log');
     fs.writeFileSync(previous, 'older version');
     fileLog(file).info('next run');
     assert.ok(!fs.existsSync(previous));
@@ -145,7 +145,7 @@ suite('Log file', () => {
   test('logs to no file when its file cannot be made or opened, rather than keeping the app from starting', () => {
     const blocked = path.join(folder, 'blocked');
     fs.writeFileSync(blocked, '');
-    const log = fileLog(path.join(blocked, 'logs', 'Fastforward.log'));
+    const log = fileLog(path.join(blocked, 'logs', 'Sample.log'));
     log.info('still running');
     log.error(new Error('still running'));
     const inUse = path.join(folder, 'inUse.log');

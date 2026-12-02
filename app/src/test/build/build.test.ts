@@ -132,7 +132,7 @@ function outputOf(built: Built, file: string): string {
 }
 
 suite('Release build', { timeout: 30_000 }, () => {
-  test('keeps the names of functions and their lines, as the stack traces in Fastforward.log are read without source maps', async () => {
+  test('keeps the names of functions and their lines, as the stack traces in the log of the app are read without source maps', async () => {
     const [main, webview] = await Promise.all([
       releaseBuild('mainOptions'),
       releaseBuild('webviewOptions'),

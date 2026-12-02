@@ -20,12 +20,7 @@ function Broken(): React.ReactNode {
 suite('Error boundary', () => {
   test('shows the window as it is while nothing fails', () => {
     const html = renderToStaticMarkup(
-      <ErrorBoundary
-        title="Fastforward"
-        onError={noop}
-        listen={listen}
-        post={noop}
-      >
+      <ErrorBoundary title="Sample" onError={noop} listen={listen} post={noop}>
         <span>window</span>
       </ErrorBoundary>,
     );
@@ -34,7 +29,7 @@ suite('Error boundary', () => {
 
   test('shows a failure to draw the window and a way to reload it, under the title bar to drag the window by', () => {
     const boundary = new ErrorBoundary({
-      title: 'Fastforward 1.2.3',
+      title: 'Sample 1.2.3',
       onError: noop,
       listen,
       post: noop,
@@ -43,7 +38,7 @@ suite('Error boundary', () => {
     boundary.state = ErrorBoundary.getDerivedStateFromError(new Error('boom'));
     const html = renderToStaticMarkup(boundary.render());
     assert.match(html, /class="title-bar"/);
-    assert.match(html, />Fastforward 1.2.3<\/span>/);
+    assert.match(html, />Sample 1.2.3<\/span>/);
     assert.match(html, /<div class="error-message">[^<]*boom<\/div>/);
     assert.match(html, /<button[^>]*>Reload<\/button>/);
   });
@@ -51,7 +46,7 @@ suite('Error boundary', () => {
   test('shows what was thrown when it is no error', () => {
     const html = renderToStaticMarkup(
       <Crash
-        title="Fastforward"
+        title="Sample"
         error="boom"
         onReload={noop}
         listen={listen}
@@ -64,7 +59,7 @@ suite('Error boundary', () => {
   test('logs the failure with the components it happened in', () => {
     const logged: string[] = [];
     const boundary = new ErrorBoundary({
-      title: 'Fastforward',
+      title: 'Sample',
       onError: (message) => logged.push(message),
       listen,
       post: noop,
@@ -81,7 +76,7 @@ suite('Error boundary', () => {
   test('reloads the window on its button', () => {
     let reloads = 0;
     const crash = renderedBy(Crash, {
-      title: 'Fastforward',
+      title: 'Sample',
       error: new Error('boom'),
       onReload: () => reloads++,
       listen,
@@ -128,7 +123,7 @@ suite('Error boundary', () => {
       await act(async () => {
         root.render(
           <ErrorBoundary
-            title="Fastforward"
+            title="Sample"
             onError={noop}
             listen={(handler) => {
               handlers.add(handler);

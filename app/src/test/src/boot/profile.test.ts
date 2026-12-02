@@ -1,3 +1,4 @@
+import { brand } from '../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
@@ -16,7 +17,7 @@ suite('Profile', () => {
     assert.strictEqual(profileFolder(false, '', appData), undefined);
     assert.strictEqual(
       profileFolder(true, '', appData),
-      path.join(appData, 'Fastforward Dev'),
+      path.join(appData, `${brand.name} Dev`),
     );
   });
 
@@ -30,25 +31,25 @@ suite('Profile', () => {
     const local = path.join(home, 'AppData', 'Local');
     assert.strictEqual(
       thumbnailFolder('win32', false, '', home, { LOCALAPPDATA: local }),
-      path.join(local, 'Fastforward', 'Thumbnails'),
+      path.join(local, brand.name, 'Thumbnails'),
     );
     assert.strictEqual(
       thumbnailFolder('win32', true, '', home, {}),
-      path.join(local, 'Fastforward Dev', 'Thumbnails'),
+      path.join(local, `${brand.name} Dev`, 'Thumbnails'),
     );
     assert.strictEqual(
       thumbnailFolder('darwin', false, '', home, {}),
-      path.join(home, 'Library', 'Caches', 'Fastforward', 'Thumbnails'),
+      path.join(home, 'Library', 'Caches', brand.name, 'Thumbnails'),
     );
     assert.strictEqual(
       thumbnailFolder('linux', false, '', home, {}),
-      path.join(home, '.cache', 'fastforward', 'thumbnails'),
+      path.join(home, '.cache', brand.slug, 'thumbnails'),
     );
     assert.strictEqual(
       thumbnailFolder('linux', true, '', home, {
         XDG_CACHE_HOME: path.join(home, 'cache'),
       }),
-      path.join(home, 'cache', 'fastforward-dev', 'thumbnails'),
+      path.join(home, 'cache', `${brand.slug}-dev`, 'thumbnails'),
     );
     assert.strictEqual(
       thumbnailFolder('linux', false, given, home, {}),
@@ -61,15 +62,15 @@ suite('Profile', () => {
     const local = path.join(home, 'AppData', 'Local');
     assert.strictEqual(
       viewedFilesFolder('win32', false, '', home, { LOCALAPPDATA: local }),
-      path.join(local, 'Fastforward', 'Viewed Files'),
+      path.join(local, brand.name, 'Viewed Files'),
     );
     assert.strictEqual(
       viewedFilesFolder('darwin', true, '', home, {}),
-      path.join(home, 'Library', 'Caches', 'Fastforward Dev', 'Viewed Files'),
+      path.join(home, 'Library', 'Caches', `${brand.name} Dev`, 'Viewed Files'),
     );
     assert.strictEqual(
       viewedFilesFolder('linux', false, '', home, {}),
-      path.join(home, '.cache', 'fastforward', 'viewed-files'),
+      path.join(home, '.cache', brand.slug, 'viewed-files'),
     );
     assert.strictEqual(
       viewedFilesFolder('linux', false, given, home, {}),
@@ -82,15 +83,15 @@ suite('Profile', () => {
     const local = path.join(home, 'AppData', 'Local');
     assert.strictEqual(
       archivesFolder('win32', false, '', home, { LOCALAPPDATA: local }),
-      path.join(local, 'Fastforward', 'Archives'),
+      path.join(local, brand.name, 'Archives'),
     );
     assert.strictEqual(
       archivesFolder('darwin', false, '', home, {}),
-      path.join(home, 'Library', 'Caches', 'Fastforward', 'Archives'),
+      path.join(home, 'Library', 'Caches', brand.name, 'Archives'),
     );
     assert.strictEqual(
       archivesFolder('linux', true, '', home, { XDG_CACHE_HOME: '/c' }),
-      path.join('/c', 'fastforward-dev', 'archives'),
+      path.join('/c', `${brand.slug}-dev`, 'archives'),
     );
     assert.strictEqual(
       archivesFolder('linux', false, given, home, {}),

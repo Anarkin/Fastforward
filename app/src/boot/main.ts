@@ -22,7 +22,8 @@ import { writesEnded } from '../tools/git/main/gitProcesses';
 import { keepGitRunningWhile, stopRunningGit } from '../tools/git/main/run';
 import { errorLine, fileLog, type Log } from '../shell/main/log';
 import { setKeyPlatform } from '../lib/shared/keymap';
-import { brand, strings } from '../lib/shared/strings';
+import { brand } from '../lib/shared/brand';
+import { strings } from '../lib/shared/strings';
 import { plainOf } from '../lib/shared/sentences';
 import { readDefaults, type Theme } from '../shell/main/settings';
 import { UserSettings } from '../shell/main/userSettings';
@@ -86,7 +87,7 @@ if (helper === undefined) {
 } else {
   app.setPath(
     'userData',
-    path.join(app.getPath('temp'), 'fastforward-commander-helper'),
+    path.join(app.getPath('temp'), `${brand.slug}-commander-helper`),
   );
   runHelper(
     helper,
@@ -114,7 +115,10 @@ function startApp(): void {
 
   if (app.requestSingleInstanceLock(handOff(askedFolders))) {
     void exitOnFailure(app, start(askedFolders), (error) =>
-      dialog.showErrorBox(brand, strings.app.couldNotStart(errorLine(error))),
+      dialog.showErrorBox(
+        brand.name,
+        strings.app.couldNotStart(errorLine(error)),
+      ),
     );
   } else {
     app.quit();
@@ -126,7 +130,7 @@ async function start(asked: readonly string[]): Promise<void> {
   const locating = gitLocator();
   await app.whenReady();
   const log = fileLog(
-    path.join(app.getPath('logs'), 'Fastforward.log'),
+    path.join(app.getPath('logs'), `${brand.name}.log`),
     development,
   );
   log.info(
@@ -435,7 +439,7 @@ async function start(asked: readonly string[]): Promise<void> {
     ),
   );
 
-  if (development && process.env.FASTFORWARD_DEV) {
+  if (development && process.env[`${brand.envPrefix}DEV`]) {
     if (process.connected) {
       process.on('disconnect', () => {
         quitGuard.allow();

@@ -23,7 +23,7 @@ const released = (page: FakePage) =>
   );
 
 suite('Shell keeping the views of tabs', () => {
-  const noGit = path.join(os.tmpdir(), 'fastforward-no-git');
+  const noGit = path.join(os.tmpdir(), 'no-git');
 
   const { log, error: logged } = recordingLog();
   failOnErrorsLogged(logged);

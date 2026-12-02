@@ -209,11 +209,11 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
-      - run: node scripts/esbuild.mts --production
+      - run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/esbuild.mts --production
       - run: npx electron-builder --publish never
       - name: Start the packaged app, list a folder and quit
         if: runner.os != 'Linux'
-        run: node scripts/packagedStart.mts
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/packagedStart.mts
       - name: Start the packaged app, list a folder and quit
         if: runner.os == 'Linux'
-        run: xvfb-run -a node scripts/packagedStart.mts
+        run: xvfb-run -a node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/packagedStart.mts

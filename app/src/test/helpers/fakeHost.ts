@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import type { Sentence } from '../../lib/shared/sentences';
 import type { PathLooks } from '../../lib/shared/partLooks';
 import type { PathFacts } from '../../lib/shared/pathFacts';
@@ -14,7 +15,7 @@ import type { ShellHost } from '../../shell/main/shell';
 import type { TaskbarBadge } from '../../shell/main/taskbarBadge';
 
 export class FakeHost implements ShellHost, GitHost {
-  readonly viewedFiles = path.join(os.tmpdir(), 'fastforward-viewed-files');
+  readonly viewedFiles = path.join(os.tmpdir(), 'test-viewed-files');
   folders: readonly string[] = [];
   folder: string | undefined;
   readonly foldersAsked: [FolderPurpose, string | undefined][] = [];
@@ -26,7 +27,7 @@ export class FakeHost implements ShellHost, GitHost {
   command: CommandState = 'missing';
   installs: CommandInstall | Error = {
     kind: 'installed',
-    path: '/usr/local/bin/ff',
+    path: `/usr/local/bin/${brand.command}`,
     onPath: true,
   };
   readonly opened: string[] = [];

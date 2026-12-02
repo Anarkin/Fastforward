@@ -1,7 +1,7 @@
 import * as path from 'node:path';
 import { openingId } from '../shell/shared/opening';
 
-export const appScheme = 'fastforward';
+export const appScheme = 'app';
 const appOrigin = `${appScheme}://app`;
 const appPagePath = '/index.html';
 const appPage = `${appOrigin}${appPagePath}`;

@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -9,20 +10,22 @@ import { installedGit } from '../helpers/repositories';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 
 const appFolder = path.join(__dirname, '..', '..', '..');
-const posixScript = path.join(appFolder, 'build', 'bin', 'ff');
-const windowsScript = path.join(appFolder, 'build', 'bin', 'ff.cmd');
+const command = brand.command;
+const program = `${brand.name}.exe`;
+const posixScript = path.join(appFolder, 'build', 'bin', command);
+const windowsScript = path.join(appFolder, 'build', 'bin', `${command}.cmd`);
 
 const shellRecorder = [
   '#!/bin/sh',
-  '{ pwd -P; for arg do printf \'%s\\n\' "$arg"; done; } > "$FF_RECORDED.tmp"',
-  'mv "$FF_RECORDED.tmp" "$FF_RECORDED"',
+  '{ pwd -P; for arg do printf \'%s\\n\' "$arg"; done; } > "$RECORDED_TO.tmp"',
+  'mv "$RECORDED_TO.tmp" "$RECORDED_TO"',
   '',
 ].join('\n');
 
 const windowsRecorder = `
 public static class Recorder {
   public static void Main(string[] args) {
-    string recorded = System.Environment.GetEnvironmentVariable("FF_RECORDED");
+    string recorded = System.Environment.GetEnvironmentVariable("RECORDED_TO");
     var lines = new System.Collections.Generic.List<string>();
     lines.Add(System.Environment.CurrentDirectory);
     lines.AddRange(args);
@@ -48,9 +51,9 @@ function compileWindowsRecorder(file: string): void {
       '-NoProfile',
       '-NonInteractive',
       '-Command',
-      `Add-Type -OutputType WindowsApplication -OutputAssembly '${file}' -TypeDefinition $env:FF_RECORDER`,
+      `Add-Type -OutputType WindowsApplication -OutputAssembly '${file}' -TypeDefinition $env:RECORDER_SOURCE`,
     ],
-    { env: { ...process.env, FF_RECORDER: windowsRecorder } },
+    { env: { ...process.env, RECORDER_SOURCE: windowsRecorder } },
   );
   assert.strictEqual(compiled.status, 0, String(compiled.stderr));
 }
@@ -81,7 +84,7 @@ async function recorded(file: string): Promise<string[]> {
   return fs.readFileSync(file, 'utf8').trimEnd().split(/\r?\n/);
 }
 
-suite('ff', () => {
+suite('The command of the terminal', () => {
   let folder: string;
   let work: string;
   let tools: string | undefined;
@@ -90,7 +93,7 @@ suite('ff', () => {
   let recordings = 0;
 
   beforeAll(async () => {
-    folder = fs.realpathSync.native(tempFolder('ff'));
+    folder = fs.realpathSync.native(tempFolder(command));
     work = path.join(folder, 'work');
     fs.mkdirSync(work);
     tools = await shellFolder();
@@ -111,7 +114,7 @@ suite('ff', () => {
 
   function placeWindowsRecorder(file: string): void {
     if (compiledRecorder === undefined) {
-      compiledRecorder = path.join(folder, 'recorder', 'Fastforward.exe');
+      compiledRecorder = path.join(folder, 'recorder', program);
       compileWindowsRecorder(compiledRecorder);
     }
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -133,7 +136,7 @@ suite('ff', () => {
       env: {
         ...process.env,
         PATH: [...searched, process.env.PATH].join(path.delimiter),
-        FF_RECORDED: forShell(recording),
+        RECORDED_TO: forShell(recording),
       },
       timeout: 10_000,
     });
@@ -141,9 +144,9 @@ suite('ff', () => {
   }
 
   test('opens the folder it is run in when given none, and the folders given, made absolute, after -- so none passes for a switch', async () => {
-    const launcher = path.join(folder, 'linux', 'fastforward.AppImage');
+    const launcher = path.join(folder, 'linux', 'sample.AppImage');
     writeRunnable(launcher, shellRecorder);
-    const copy = path.join(folder, 'linux', 'bin', 'ff');
+    const copy = path.join(folder, 'linux', 'bin', command);
     writeRunnable(
       copy,
       scriptForAppImage(
@@ -171,25 +174,27 @@ suite('ff', () => {
     assert.ok(
       fs
         .readFileSync(posixScript, 'utf8')
-        .includes(`\${fastforward_appimage:-/opt/${productName}/${name}}`),
+        .includes(
+          `\${${brand.identifier}_appimage:-/opt/${productName}/${name}}`,
+        ),
     );
   });
 
   test('opens the folders through open on macOS, starting another copy of the app bundle it is in, by any link to it, as open passes no folders to the copy running, while the new one hands them over', async () => {
-    const app = path.join(folder, 'mac', 'Fastforward.app');
-    const bundled = path.join(app, 'Contents', 'Resources', 'bin', 'ff');
+    const app = path.join(folder, 'mac', 'Sample.app');
+    const bundled = path.join(app, 'Contents', 'Resources', 'bin', command);
     writeRunnable(bundled, fs.readFileSync(posixScript, 'utf8'));
     const shellApp = String(
       spawnSync(sh, ['-c', 'pwd -P'], { cwd: app }).stdout,
     ).trim();
     const runs = [bundled];
     if (process.platform !== 'win32') {
-      const linked = path.join(folder, 'mac', 'usr', 'local', 'bin', 'ff');
+      const linked = path.join(folder, 'mac', 'usr', 'local', 'bin', command);
       fs.mkdirSync(path.dirname(linked), { recursive: true });
       fs.symlinkSync(bundled, linked);
-      const chained = path.join(folder, 'mac', 'links', 'ff');
+      const chained = path.join(folder, 'mac', 'links', command);
       fs.mkdirSync(path.dirname(chained), { recursive: true });
-      fs.symlinkSync(path.join('..', 'usr', 'local', 'bin', 'ff'), chained);
+      fs.symlinkSync(path.join('..', 'usr', 'local', 'bin', command), chained);
       runs.push(linked, chained);
     }
     for (const run of runs) {
@@ -207,12 +212,15 @@ suite('ff', () => {
   });
 
   test(
-    'starts the Fastforward.exe beside its folder from Git Bash on Windows, keeping Windows paths as they are',
+    'starts the program of the app beside its folder from Git Bash on Windows, keeping Windows paths as they are',
     { timeout: 30_000 },
     async () => {
       const bin = path.join(folder, 'windows', 'bin');
-      writeRunnable(path.join(bin, 'ff'), fs.readFileSync(posixScript, 'utf8'));
-      const app = path.join(folder, 'windows', 'Fastforward.exe');
+      writeRunnable(
+        path.join(bin, command),
+        fs.readFileSync(posixScript, 'utf8'),
+      );
+      const app = path.join(folder, 'windows', program);
       if (process.platform === 'win32') {
         placeWindowsRecorder(app);
       } else {
@@ -221,7 +229,7 @@ suite('ff', () => {
       const recording = nextRecording();
       try {
         runPosix(
-          path.join(bin, 'ff'),
+          path.join(bin, command),
           'MINGW64_NT-10.0-26300',
           ['repo', 'C:/elsewhere'],
           recording,
@@ -242,37 +250,52 @@ suite('ff', () => {
     },
   );
 
-  test('ships beside Fastforward.exe on Windows, with ff.cmd, among the resources on macOS and Linux, for the app to link or copy, and as /usr/bin/ff in the .deb', () => {
+  test('ships beside the program of the app on Windows, with its .cmd, among the resources on macOS and Linux, for the app to link or copy, and in /usr/bin in the .deb', () => {
     const { build } = JSON.parse(
       fs.readFileSync(path.join(appFolder, 'package.json'), 'utf8'),
     );
     assert.deepStrictEqual(build.win.extraFiles, [
-      { from: 'build/bin', to: 'bin', filter: ['ff', 'ff.cmd'] },
+      { from: 'build/bin', to: 'bin', filter: [command, `${command}.cmd`] },
     ]);
     for (const platform of ['mac', 'linux']) {
       assert.deepStrictEqual(
         build[platform].extraResources.filter(
-          (resource: { readonly to: string }) => resource.to === 'bin/ff',
+          (resource: { readonly to: string }) =>
+            resource.to === `bin/${command}`,
         ),
-        [{ from: 'build/bin/ff', to: 'bin/ff' }],
+        [{ from: `build/bin/${command}`, to: `bin/${command}` }],
         platform,
       );
     }
-    assert.deepStrictEqual(build.deb.fpm, ['build/bin/ff=/usr/bin/ff']);
+    assert.deepStrictEqual(build.deb.fpm, [
+      `build/bin/${command}=/usr/bin/${command}`,
+    ]);
     assert.strictEqual(build.nsis.include, 'build/installer.nsh');
+  });
+
+  test('names every variable its .cmd hands PowerShell after the app, as the app keeps only those out of the shells it starts', () => {
+    const handed = Array.from(
+      fs.readFileSync(windowsScript, 'utf8').matchAll(/\$env:(\w+)/g),
+      ([, name = '']) => name,
+    );
+    assert.strictEqual(handed.length, 3);
+    assert.deepStrictEqual(
+      handed.filter((name) => !name.startsWith(brand.envPrefix)),
+      [],
+    );
   });
 
   test('is kept runnable in git, as the macOS and Linux builds take its mode from the checkout', async () => {
     const listed = spawnSync(
       await installedGit(),
-      ['ls-files', '--stage', '--', 'build/bin/ff'],
+      ['ls-files', '--stage', '--', `build/bin/${command}`],
       { cwd: appFolder },
     );
     assert.match(String(listed.stdout), /^100755 /);
   });
 
   suite.skipIf(process.platform !== 'win32')(
-    'ff.cmd',
+    `${command}.cmd`,
     { timeout: 30_000 },
     () => {
       let bin: string;
@@ -280,8 +303,8 @@ suite('ff', () => {
       beforeAll(() => {
         bin = path.join(folder, 'cmd', 'bin');
         fs.mkdirSync(bin, { recursive: true });
-        fs.copyFileSync(windowsScript, path.join(bin, 'ff.cmd'));
-        placeWindowsRecorder(path.join(folder, 'cmd', 'Fastforward.exe'));
+        fs.copyFileSync(windowsScript, path.join(bin, `${command}.cmd`));
+        placeWindowsRecorder(path.join(folder, 'cmd', program));
       });
 
       async function runCmd(line: string, cwd = work): Promise<string[]> {
@@ -292,7 +315,7 @@ suite('ff', () => {
             env: {
               ...process.env,
               PATH: [bin, process.env.PATH].join(path.delimiter),
-              FF_RECORDED: recording,
+              RECORDED_TO: recording,
             },
             windowsVerbatimArguments: true,
             timeout: 10_000,
@@ -304,27 +327,29 @@ suite('ff', () => {
         }
       }
 
-      test('opens the folder it is run in when given none, starting the Fastforward.exe beside its folder with none of its handles, so neither the terminal nor a program reading its output waits for the app to quit', async () => {
-        assert.deepStrictEqual(await runCmd('ff'), [work, '--', '.']);
+      test('opens the folder it is run in when given none, starting the program of the app beside its folder with none of its handles, so neither the terminal nor a program reading its output waits for the app to quit', async () => {
+        assert.deepStrictEqual(await runCmd(command), [work, '--', '.']);
       });
 
       test('passes the folders given after --, as given, for the app to resolve from the folder it starts in', async () => {
         assert.deepStrictEqual(
-          await runCmd('ff "a b" --flag "C:\\Program Files (x86)\\x"'),
+          await runCmd(`${command} "a b" --flag "C:\\Program Files (x86)\\x"`),
           [work, '--', 'a b', '--flag', 'C:\\Program Files (x86)\\x'],
         );
       });
 
       test('passes the folders as given though they hold what cmd reads as its own, such as & ^ |, as cmd would run what follows an & as a command', async () => {
         assert.deepStrictEqual(
-          await runCmd('ff "R & echo D" "Q&A" "a^b" "x|y"'),
+          await runCmd(`${command} "R & echo D" "Q&A" "a^b" "x|y"`),
           [work, '--', 'R & echo D', 'Q&A', 'a^b', 'x|y'],
         );
       });
 
       test('passes a quoted folder ending in a backslash as that folder, as the app would read the backslash before the quote as a quote', async () => {
         assert.deepStrictEqual(
-          await runCmd('ff "D:\\" "C:\\My Repo\\" other "C:\\Doubled\\\\"'),
+          await runCmd(
+            `${command} "D:\\" "C:\\My Repo\\" other "C:\\Doubled\\\\"`,
+          ),
           [work, '--', 'D:\\.', 'C:\\My Repo\\.', 'other', 'C:\\Doubled\\\\.'],
         );
       });
@@ -332,12 +357,12 @@ suite('ff', () => {
       test('starts the app in the folder it is run in though its name holds [ or ], which Windows PowerShell cannot take as its location', async () => {
         const bracketed = path.join(folder, 'work [x]');
         fs.mkdirSync(bracketed);
-        assert.deepStrictEqual(await runCmd('ff', bracketed), [
+        assert.deepStrictEqual(await runCmd(command, bracketed), [
           bracketed,
           '--',
           '.',
         ]);
-        assert.deepStrictEqual(await runCmd('ff sub', bracketed), [
+        assert.deepStrictEqual(await runCmd(`${command} sub`, bracketed), [
           bracketed,
           '--',
           'sub',

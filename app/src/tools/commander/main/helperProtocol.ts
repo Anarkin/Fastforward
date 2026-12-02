@@ -1,3 +1,4 @@
+import { brand } from '../../../lib/shared/brand';
 import * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -15,12 +16,12 @@ export function newHelperAddress(
   platform: NodeJS.Platform,
   temp = os.tmpdir(),
 ): HelperAddress {
-  const name = `ff-${randomBytes(8).toString('hex')}`;
+  const name = randomBytes(8).toString('hex');
   return {
     pipe:
       platform === 'win32'
-        ? `\\\\.\\pipe\\fastforward-helper-${name}`
-        : path.posix.join(temp, `${name}.sock`),
+        ? `\\\\.\\pipe\\${brand.slug}-helper-${name}`
+        : path.posix.join(temp, `helper-${name}.sock`),
     token: randomBytes(32).toString('hex'),
   };
 }

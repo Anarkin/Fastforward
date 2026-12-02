@@ -6,7 +6,7 @@
 
 ## Files
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Edit a file | Open a file to edit it | Core | ✅ | No Open dialog; from the commander or the menu of a path |
 | Recent files | Open a file edited before | Common | ❌ |  |
@@ -29,7 +29,7 @@
 
 ## Text and encodings
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Byte for byte | Change no byte that was not edited | Advanced | ✅ |  |
 | Reopen in an encoding | Read the bytes again in another encoding | Common | ✅ |  |
@@ -39,7 +39,7 @@
 
 ## Line endings
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Keep the line endings | Write every line with the ending it was read with | Advanced | ✅ |  |
 | Show the line ending | Say whether the file ends its lines in LF, CRLF or CR | Common | ✅ |  |
@@ -49,7 +49,7 @@
 
 ## Editing
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Type and delete | Type text, and delete the character or the word beside the cursor | Core | ✅ |  |
 | Overwrite | Type over the characters after the cursor | Common | ❌ |  |
@@ -71,7 +71,7 @@
 
 ## Cursors and selections
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Characters and words | Move the cursor a character or a word left or right, or to the start of the row | Core | ✅ | Not Alt+Left, Alt+Right, Cmd+Left and Cmd+Right of macOS |
 | Smart Home | Go to the first character past the indentation, then to the start of the line | Common | ❌ | Home goes to the start of the row alone |
@@ -91,7 +91,7 @@
 
 ## Finding
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Find | Find text in the file | Core | ✅ |  |
 | Case, whole words, regular expressions | Find in its case, as whole words or by a pattern | Common | 🟡 | By the toggles of the find bar; no keys |
@@ -101,7 +101,7 @@
 
 ## Display
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Cursor | Draw the cursor as a block, bar or underline, blinking or steady | Common | ✅ |  |
 | Status line | Show the line, column and selection | Common | 🟡 | No line number |
@@ -112,7 +112,7 @@
 
 ## App
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Keyboard | List every key of the editor | Common | ✅ |  |
 | Settings | Set how new files and indentation are | Common | ✅ |  |

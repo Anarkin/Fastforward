@@ -18,7 +18,7 @@ import { noticesOf } from '../../../shell/main/shellFixtures';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
 const missing = strings.app.needsGit(strings.app.installGit('2.52'));
-const fakeGit = path.join(os.tmpdir(), 'fastforward-no-git');
+const fakeGit = path.join(os.tmpdir(), 'no-git');
 
 function lookingFor() {
   const looked = { times: 0 };

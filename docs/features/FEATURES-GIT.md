@@ -8,7 +8,7 @@
 
 ## Repositories
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Open a repository | Open a folder and find the repository it is in | `git rev-parse --show-toplevel` | Core | ✅ | Without git, or one older than 2.52, it opens the folder in the commander |
 | Recent repositories | Reopen a repository opened before | — | Core | ✅ |  |
@@ -27,7 +27,7 @@
 
 ## Working tree
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Status | List the changed, added, deleted and untracked files | `git status --porcelain=v2` | Core | ✅ |  |
 | Staged and unstaged apart | Show the index and the working tree separately | `git diff --cached`, `git diff` | Core | ✅ |  |
@@ -44,7 +44,7 @@
 
 ## Committing
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Commit | Record the staged changes | `git commit` | Core | ❌ |  |
 | Message editor | Write a subject and body, with length guides | — | Core | ❌ |  |
@@ -59,7 +59,7 @@
 
 ## History and graph
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Commit list | List the commits, newest first | `git log` | Core | ✅ |  |
 | Graph | Draw the lanes of branches and merges | `git log --graph` | Core | ✅ | Up to 12 lanes in 8 colors |
@@ -90,7 +90,7 @@
 
 ## Diffs
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Commit diff | Show the files a commit changed and their patch | `git show` | Core | ✅ |  |
 | Merge diff | Show what a merge changed | `git show --diff-merges=<format>` | Common | 🟡 | Against the first parent only, no combined diff |
@@ -108,7 +108,7 @@
 
 ## Files
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Browse a revision | List every file of a commit | `git ls-tree -r` | Common | ✅ |  |
 | A file at a revision | Show a file as a commit has it | `git show <rev>:<path>` | Common | ✅ |  |
@@ -123,7 +123,7 @@
 
 ## Branches
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Local branches | List the local branches | `git branch` | Core | ✅ |  |
 | Remote branches | List the remote branches | `git branch -r` | Core | ✅ |  |
@@ -144,7 +144,7 @@
 
 ## Tags
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Tags | List the tags | `git tag` | Core | ✅ |  |
 | Remote tags | Show the tags each remote has | `git ls-remote --tags` | Advanced | ✅ | Listed after each fetch and kept by the app, not as refs |
@@ -159,7 +159,7 @@
 
 ## Remotes
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Remotes | List the remotes and their URLs | `git remote -v` | Core | 🟡 | Remote branches grouped by remote; no URLs |
 | Manage remotes | Add, rename and remove remotes, change their URLs | `git remote add`, `rename`, `remove`, `set-url` | Common | ❌ |  |
@@ -183,7 +183,7 @@
 
 ## Merging and rewriting
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Merge | Merge a branch into the checked-out one | `git merge` | Core | ❌ |  |
 | Squash merge | Merge a branch as one commit | `git merge --squash` | Advanced | ❌ |  |
@@ -199,7 +199,7 @@
 
 ## Conflicts
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Conflicted files | List and mark the files in conflict | `git ls-files -u` | Core | 🟡 | Marked and diffed; not resolved in the app |
 | Ours or theirs | Resolve a file by taking one side | `git checkout --ours`, `--theirs` | Common | ❌ |  |
@@ -210,7 +210,7 @@
 
 ## Stashes
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Stashes | List the stashes | `git stash list` | Core | ✅ |  |
 | A stash's changes | Show the files and diff of a stash | `git stash show -p` | Common | ✅ |  |
@@ -222,7 +222,7 @@
 
 ## Worktrees
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Worktrees | List a repository's worktrees | `git worktree list` | Common | ✅ |  |
 | Switch worktrees | Move between worktrees | — | Common | ✅ |  |
@@ -233,7 +233,7 @@
 
 ## Submodules and large files
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Submodule changes | Show the commits a submodule moved between | `git diff --submodule` | Common | 🟡 | Untracked content inside left out |
 | Open a submodule | Go into a submodule from its parent | — | Common | 🟡 | Only by Open with Git in the menu of its path in the working tree, not of a commit |
@@ -244,7 +244,7 @@
 
 ## More git
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Bisect | Find the commit that brought a bug in | `git bisect` | Advanced | ❌ |  |
 | Patches | Export diffs or commits as patches, and apply them | `git diff`, `git format-patch`, `git am`, `git apply` | Advanced | ❌ |  |
@@ -258,7 +258,7 @@
 
 ## Hosting
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Accounts | Sign in to GitHub, GitLab, Bitbucket or Azure DevOps | — | Common | ❌ |  |
 | Clone from an account | Pick a repository of the account to clone | — | Common | ❌ |  |
@@ -270,7 +270,7 @@
 
 ## App
 
-| Feature | What it does | Git command | Tier | Fastforward | Notes |
+| Feature | What it does | Git command | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Identities | Commit as different people per repository or folder | — | Advanced | ❌ |  |
 

@@ -54,16 +54,12 @@ suite('Git tool navigating the history', () => {
     removeFolder(folder);
   });
 
-  let fastforward: GitTool;
+  let tool: GitTool;
   let page: FakePage;
   let connection: Connection;
 
   beforeEach(async () => {
-    ({
-      view: fastforward,
-      page,
-      connection,
-    } = await openView(log, [repository.root]));
+    ({ view: tool, page, connection } = await openView(log, [repository.root]));
   });
 
   afterEach(() => connection.dispose());
@@ -142,18 +138,14 @@ suite('Git tool navigating the history', () => {
     let waiting = false;
     const older = fixture.b.slice(0, 4);
     const newer = fixture.b.slice(0, 5);
-    stubMethod(
-      fastforward,
-      'commitsStartingWith',
-      async (original, ...args) => {
-        const found = await original(...args);
-        if (args[1] === older) {
-          waiting = true;
-          await held.opened;
-        }
-        return found;
-      },
-    );
+    stubMethod(tool, 'commitsStartingWith', async (original, ...args) => {
+      const found = await original(...args);
+      if (args[1] === older) {
+        waiting = true;
+        await held.opened;
+      }
+      return found;
+    });
     const replaced = connection.receive({
       type: 'lookupHash',
       root: repository.root,
@@ -174,7 +166,7 @@ suite('Git tool navigating the history', () => {
     const held = gate();
     let waiting = false;
     let abortedWhenFound = false;
-    stubMethod(fastforward, 'commitsMatching', async (original, ...args) => {
+    stubMethod(tool, 'commitsMatching', async (original, ...args) => {
       const [context, query, options, signal] = args;
       if (query !== 'nothing like it') {
         return original(...args);
@@ -212,10 +204,10 @@ suite('Git tool navigating the history', () => {
   });
 
   test('answers a commit search and a hash lookup that fail with nothing found, so the page stops saying it is searching', async () => {
-    stubMethod(fastforward, 'commitsMatching', () =>
+    stubMethod(tool, 'commitsMatching', () =>
       Promise.reject(new Error('the search failed')),
     );
-    stubMethod(fastforward, 'commitsStartingWith', () =>
+    stubMethod(tool, 'commitsStartingWith', () =>
       Promise.reject(new Error('the lookup failed')),
     );
     page.clear();
@@ -252,7 +244,7 @@ suite('Git tool navigating the history', () => {
 
   test('searches as many commits as the page asks for, as a filter of the list takes more than the search lists, and says how many it was asked for', async () => {
     let asked: unknown;
-    stubMethod(fastforward, 'commitsMatching', async (original, ...args) => {
+    stubMethod(tool, 'commitsMatching', async (original, ...args) => {
       asked = args[4];
       return original(...args);
     });
@@ -271,7 +263,7 @@ suite('Git tool navigating the history', () => {
   test('stops a commit search the page asks to stop, posting nothing for it', async () => {
     const held = gate();
     let searching: AbortSignal | undefined;
-    stubMethod(fastforward, 'commitsMatching', async (original, ...args) => {
+    stubMethod(tool, 'commitsMatching', async (original, ...args) => {
       const [, , , signal] = args;
       assert.ok(signal instanceof AbortSignal);
       searching = signal;
@@ -299,7 +291,7 @@ suite('Git tool navigating the history', () => {
 
   test('runs no commit search the page asks to stop before it starts', async () => {
     let searched = false;
-    stubMethod(fastforward, 'commitsMatching', (original, ...args) => {
+    stubMethod(tool, 'commitsMatching', (original, ...args) => {
       searched = true;
       return original(...args);
     });
@@ -393,7 +385,7 @@ suite('Git tool navigating the history', () => {
   test('keeps a commit picked while a jump was looking up its hash', async () => {
     const held = gate();
     let reached = false;
-    stubMethod(fastforward, 'showCommit', async (original, ...args) => {
+    stubMethod(tool, 'showCommit', async (original, ...args) => {
       reached = true;
       await held.opened;
       return original(...args);
@@ -428,7 +420,7 @@ suite('Git tool navigating the history', () => {
     }
     const held = gate();
     let reached = false;
-    stubMethod(fastforward, 'navigateNow', async (original, ...args) => {
+    stubMethod(tool, 'navigateNow', async (original, ...args) => {
       reached = true;
       await held.opened;
       return original(...args);

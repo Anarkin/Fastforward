@@ -1,12 +1,12 @@
-!define FASTFORWARD_PATH_SCRIPT "\
+!define USER_PATH_SCRIPT "\
 $$ErrorActionPreference = 'Stop'; \
-$$bin = $$env:FASTFORWARD_BIN.TrimEnd('\'); \
+$$bin = $$env:INSTALLER_BIN.TrimEnd('\'); \
 $$key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment'); \
 $$kind = if ($$key.GetValueNames() -contains 'Path') { $$key.GetValueKind('Path') } else { 'ExpandString' }; \
 $$path = [string]$$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames'); \
 $$entries = @($$path -split ';'); \
 $$others = @($$entries | Where-Object { $$_.TrimEnd('\') -ne $$bin }); \
-if ($$env:FASTFORWARD_PATH_CHANGE -eq 'add') { \
+if ($$env:INSTALLER_PATH_CHANGE -eq 'add') { \
   if ($$others.Count -eq $$entries.Count) { \
     $$key.SetValue('Path', $$(if ($$path -eq '' -or $$path.EndsWith(';')) { $$path + $$bin } else { $$path + ';' + $$bin }), $$kind) \
   } \
@@ -14,24 +14,26 @@ if ($$env:FASTFORWARD_PATH_CHANGE -eq 'add') { \
   $$key.SetValue('Path', ($$others -join ';'), $$kind) \
 }"
 
-!macro fastforwardPath change
-  System::Call 'Kernel32::SetEnvironmentVariable(t "FASTFORWARD_BIN", t "$INSTDIR\bin")i'
-  System::Call 'Kernel32::SetEnvironmentVariable(t "FASTFORWARD_PATH_CHANGE", t "${change}")i'
+!macro changeUserPath change
+  System::Call 'Kernel32::SetEnvironmentVariable(t "INSTALLER_BIN", t "$INSTDIR\bin")i'
+  System::Call 'Kernel32::SetEnvironmentVariable(t "INSTALLER_PATH_CHANGE", t "${change}")i'
   Push $0
-  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "${FASTFORWARD_PATH_SCRIPT}"`
+  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "${USER_PATH_SCRIPT}"`
   Pop $0
   Pop $0
+  System::Call 'Kernel32::SetEnvironmentVariable(t "INSTALLER_BIN", p 0)i'
+  System::Call 'Kernel32::SetEnvironmentVariable(t "INSTALLER_PATH_CHANGE", p 0)i'
   SendMessage 0xFFFF 0x1A 0 "STR:Environment" /TIMEOUT=5000
 !macroend
 
 !macro customInstall
-  !insertmacro fastforwardPath add
+  !insertmacro changeUserPath add
 !macroend
 
 !macro customUnInstall
   ${ifNot} ${isUpdated}
-    !insertmacro fastforwardPath remove
-    DeleteRegKey HKCU "Software\Classes\Directory\shell\Fastforward"
-    DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\Fastforward"
+    !insertmacro changeUserPath remove
+    DeleteRegKey HKCU "Software\Classes\Directory\shell\${PRODUCT_NAME}"
+    DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\${PRODUCT_NAME}"
   ${endIf}
 !macroend

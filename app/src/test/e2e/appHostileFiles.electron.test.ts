@@ -8,7 +8,7 @@ import { waitFor } from '../helpers/fixtures';
 import { untilSettled } from './waits';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 
-const outside = 'fastforward-outside.invalid';
+const outside = 'outside.invalid';
 
 const markdown = [
   '# Hostile',

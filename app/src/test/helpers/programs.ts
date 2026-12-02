@@ -122,9 +122,9 @@ const starters = [
   ['execSync', true],
 ] as const;
 
-const notedBy = Symbol.for('fastforward.programsStarted.noted');
+const notedBy = Symbol.for('tests.programsStarted.noted');
 
-const noteOfFile = Symbol.for('fastforward.programsStarted.note');
+const noteOfFile = Symbol.for('tests.programsStarted.note');
 
 function noteStarted(program: Program): void {
   const note: unknown = Reflect.get(globalThis, noteOfFile);

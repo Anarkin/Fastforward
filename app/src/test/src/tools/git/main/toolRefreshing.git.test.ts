@@ -216,13 +216,13 @@ suite('Git tool refreshing one repository', () => {
   });
 
   suite('with its tab open', () => {
-    let fastforward: GitTool;
+    let tool: GitTool;
     let page: FakePage;
     let connection: Connection;
 
     beforeEach(async () => {
       ({
-        view: fastforward,
+        view: tool,
         page,
         connection,
       } = await openView(log, [repository.root]));
@@ -235,10 +235,10 @@ suite('Git tool refreshing one repository', () => {
       let started = 0;
       let waiting: { from: number; most: number } | undefined;
       const heldBack = Promise.withResolvers<void>();
-      const refreshing = holderOf(fastforward, 'refresh');
+      const refreshing = holderOf(tool, 'refresh');
       const refresh: unknown = Reflect.get(refreshing, 'refresh');
       assert.ok(typeof refresh === 'function');
-      stubMethod(fastforward, 'refreshOnce', async (original, ...args) => {
+      stubMethod(tool, 'refreshOnce', async (original, ...args) => {
         started++;
         if (waiting && started - waiting.from > waiting.most) {
           refilling = false;
@@ -250,7 +250,7 @@ suite('Git tool refreshing one repository', () => {
           void Promise.resolve(queued).catch(() => undefined);
         }
       });
-      stubMethod(fastforward, 'queueRefresh', (original, ...args) => {
+      stubMethod(tool, 'queueRefresh', (original, ...args) => {
         const [context, load, ...rest] = args;
         if (typeof load !== 'function') {
           return original(...args);
@@ -298,11 +298,11 @@ suite('Git tool refreshing one repository', () => {
 
     test('refreshes once more for a page that asks while a refresh runs', async () => {
       let calls = 0;
-      stubMethod(fastforward, 'refreshOnce', async (original, ...args) => {
+      stubMethod(tool, 'refreshOnce', async (original, ...args) => {
         calls++;
         await original(...args);
       });
-      const { page: newer, connection: newerConnection } = attach(fastforward);
+      const { page: newer, connection: newerConnection } = attach(tool);
       try {
         page.clear();
         await Promise.all([
@@ -320,14 +320,14 @@ suite('Git tool refreshing one repository', () => {
 
     test('sends a history reloaded while the page was opened again', async () => {
       const held = gate();
-      stubMethod(fastforward, 'sendCommits', async (original, ...args) => {
+      stubMethod(tool, 'sendCommits', async (original, ...args) => {
         await held.opened;
         await original(...args);
       });
       await repository.git('branch', 'while-closed', fixture.b);
       const reloading = connection.refresh();
       connection.dispose();
-      const reopened = reopen(fastforward);
+      const reopened = reopen(tool);
       try {
         await waitFor(
           () => reopened.page.last('commits') !== undefined,
@@ -345,7 +345,7 @@ suite('Git tool refreshing one repository', () => {
     test('sends a refresh asked for by both the page and the one it was loaded again from once', async () => {
       const held = gate();
       let calls = 0;
-      stubMethod(fastforward, 'refreshOnce', async (original, ...args) => {
+      stubMethod(tool, 'refreshOnce', async (original, ...args) => {
         calls++;
         if (calls === 1) {
           await held.opened;
@@ -353,14 +353,14 @@ suite('Git tool refreshing one repository', () => {
         await original(...args);
       });
       let queued = 0;
-      stubMethod(fastforward, 'queueRefresh', (original, ...args) => {
+      stubMethod(tool, 'queueRefresh', (original, ...args) => {
         queued += args[1] === undefined ? 1 : 0;
         return original(...args);
       });
       const running = connection.refresh();
       const asked = connection.refresh();
       connection.dispose();
-      const reopened = reopen(fastforward);
+      const reopened = reopen(tool);
       try {
         await waitFor(() => queued === 3, 'the reloaded page to ask');
         reopened.page.clear();
@@ -375,7 +375,7 @@ suite('Git tool refreshing one repository', () => {
 
     test('ends the fetch on a page opened again while it ran', async () => {
       const held = gate();
-      stubMethod(fastforward, 'fetchRemotes', async () => {
+      stubMethod(tool, 'fetchRemotes', async () => {
         await held.opened;
         return { failed: false, changed: false };
       });
@@ -389,7 +389,7 @@ suite('Git tool refreshing one repository', () => {
           'the fetch to start',
         );
         connection.dispose();
-        const reopened = reopen(fastforward);
+        const reopened = reopen(tool);
         try {
           await waitFor(
             () => reopened.page.last('fetching')?.running === true,
@@ -407,7 +407,7 @@ suite('Git tool refreshing one repository', () => {
     test('runs the refreshes asked for during one that fails', async () => {
       const held = gate();
       let calls = 0;
-      stubMethod(fastforward, 'refreshOnce', async (original, ...args) => {
+      stubMethod(tool, 'refreshOnce', async (original, ...args) => {
         calls++;
         if (calls === 1) {
           await held.opened;
@@ -415,7 +415,7 @@ suite('Git tool refreshing one repository', () => {
         }
         await original(...args);
       });
-      const { page: newer, connection: newerConnection } = attach(fastforward);
+      const { page: newer, connection: newerConnection } = attach(tool);
       try {
         const failing = connection.refresh();
         const queued = newerConnection.refresh();
@@ -438,7 +438,7 @@ suite('Git tool refreshing one repository', () => {
 
     test('takes back the error of a failed refresh once a refresh succeeds', async () => {
       let failing = true;
-      stubMethod(fastforward, 'refreshOnce', async (original, ...args) => {
+      stubMethod(tool, 'refreshOnce', async (original, ...args) => {
         if (failing) {
           failing = false;
           throw new Error('refresh failed');
@@ -466,14 +466,14 @@ suite('Git tool refreshing one repository', () => {
       let failing = true;
       let running = 0;
       let most = 0;
-      stubMethod(fastforward, 'sendWorkingTree', async (original, ...args) => {
+      stubMethod(tool, 'sendWorkingTree', async (original, ...args) => {
         if (failing) {
           failing = false;
           throw new Error('working tree failed');
         }
         return original(...args);
       });
-      stubMethod(fastforward, 'refreshHistory', async (original, ...args) => {
+      stubMethod(tool, 'refreshHistory', async (original, ...args) => {
         running++;
         most = Math.max(most, running);
         try {

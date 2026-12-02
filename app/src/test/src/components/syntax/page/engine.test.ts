@@ -98,7 +98,7 @@ suite('Syntax', () => {
   test('leaves the keys of YAML plain, as those of JSON, coloring their values', async () => {
     const lines = await coloredText(
       'settings.yaml',
-      'name: Fastforward\nscripts:\n  build: esbuild app\n',
+      'name: Sample\nscripts:\n  build: esbuild app\n',
     );
     const tokens = Object.values(lines).flat();
     assert.deepStrictEqual(
@@ -109,7 +109,7 @@ suite('Syntax', () => {
       ),
       [],
     );
-    assert.ok(tokens.includes('string Fastforward'), JSON.stringify(lines));
+    assert.ok(tokens.includes('string Sample'), JSON.stringify(lines));
     assert.ok(tokens.includes('string esbuild app'), JSON.stringify(lines));
   });
 

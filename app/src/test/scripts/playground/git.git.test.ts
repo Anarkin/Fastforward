@@ -1,3 +1,4 @@
+import { brand } from '../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -25,17 +26,17 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
 }
 
 const names = {
-  local: 'Fastforward-playground',
-  remote: 'Fastforward-playground-remote.git',
-  worktree: 'Fastforward-playground-worktree',
-  conflict: 'Fastforward-playground-conflict',
-  rebasing: 'Fastforward-playground-rebasing',
-  detached: 'Fastforward-playground-detached',
-  shallow: 'Fastforward-playground-shallow',
-  partial: 'Fastforward-playground-partial',
-  empty: 'Fastforward-playground-empty',
-  noRemote: 'Fastforward-playground-no-remote',
-  upstream: 'Fastforward-playground-upstream.git',
+  local: `${brand.name}-playground`,
+  remote: `${brand.name}-playground-remote.git`,
+  worktree: `${brand.name}-playground-worktree`,
+  conflict: `${brand.name}-playground-conflict`,
+  rebasing: `${brand.name}-playground-rebasing`,
+  detached: `${brand.name}-playground-detached`,
+  shallow: `${brand.name}-playground-shallow`,
+  partial: `${brand.name}-playground-partial`,
+  empty: `${brand.name}-playground-empty`,
+  noRemote: `${brand.name}-playground-no-remote`,
+  upstream: `${brand.name}-playground-upstream.git`,
 };
 
 const builds = 240_000;

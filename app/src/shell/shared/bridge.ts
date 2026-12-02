@@ -14,4 +14,4 @@ export interface Bridge {
   listenMaximized(handler: (maximized: boolean) => void): () => void;
 }
 
-export const appNameSwitch = '--fastforward-app-name=';
+export const appNameSwitch = '--shown-app-name=';

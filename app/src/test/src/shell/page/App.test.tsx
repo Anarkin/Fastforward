@@ -13,7 +13,7 @@ import { withStillMediaQueries } from '../../../helpers/mediaQueries';
 suite('Window', () => {
   test('shows a window with no tab as its row of tabs alone, the + and the icon of the app telling how to open one, with no words below', () => {
     const html = renderToStaticMarkup(
-      <App name="Fastforward" post={noop} listen={() => noop} />,
+      <App name="Sample" post={noop} listen={() => noop} />,
     );
     assert.strictEqual(tagsWith(html, 'tabs').length, 1);
     assert.strictEqual(tagsWith(html, 'empty-state').length, 0);
@@ -21,7 +21,7 @@ suite('Window', () => {
 
   test("tops the window with the tab row, starting with the app's icon, which opens the app's menu, and shows no title bar", () => {
     const html = renderToStaticMarkup(
-      <App name="Fastforward" post={noop} listen={() => noop} />,
+      <App name="Sample" post={noop} listen={() => noop} />,
     );
     assert.strictEqual(tagsWith(html, 'title-bar').length, 0);
     assert.strictEqual(tagsWith(html, 'menu-button').length, 1);
@@ -33,7 +33,7 @@ suite('Window', () => {
 
   test('shows no worktree row before the host says which tab is open', () => {
     const html = renderToStaticMarkup(
-      <App name="Fastforward" post={noop} listen={() => noop} />,
+      <App name="Sample" post={noop} listen={() => noop} />,
     );
     assert.strictEqual(tagsWith(html, 'worktrees').length, 0);
   });
@@ -72,7 +72,7 @@ suite('Window', () => {
       await act(async () => {
         root.render(
           <App
-            name="Fastforward"
+            name="Sample"
             post={noop}
             listen={(handler) => {
               send = handler;
@@ -162,7 +162,7 @@ suite('Window', () => {
       await act(async () => {
         root.render(
           <App
-            name="Fastforward"
+            name="Sample"
             post={(message) => posted.push(message)}
             listen={(handler) => {
               send = handler;
@@ -253,7 +253,7 @@ suite('Window', () => {
       await act(async () => {
         root.render(
           <App
-            name="Fastforward"
+            name="Sample"
             post={noop}
             listen={(handler) => {
               send = handler;
@@ -351,7 +351,7 @@ suite('Window', () => {
       await act(async () => {
         root.render(
           <App
-            name="Fastforward"
+            name="Sample"
             post={(message) => posted.push(message)}
             listen={(handler) => {
               send = handler;

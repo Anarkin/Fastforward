@@ -20,7 +20,7 @@ export const paddedTable = (version: 1 | 2, rows = 70) => {
     'What it does',
     'Git command',
     'Tier',
-    'Fastforward',
+    'State',
     'Notes',
   ];
   const body = Array.from({ length: rows }, (_, index) => {

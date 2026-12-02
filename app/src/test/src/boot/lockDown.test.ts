@@ -1,3 +1,4 @@
+import { brand } from '../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
@@ -35,12 +36,12 @@ suite('Locking the window down', () => {
   });
 
   test('opens only https and mail links outside the app', () => {
-    assert.ok(opensExternally('https://github.com/Anarkin/Fastforward'));
+    assert.ok(opensExternally(brand.repository));
     assert.ok(opensExternally('mailto:someone@example.com'));
     for (const url of [
       'http://example.com/',
       'file:///C:/Windows/notepad.exe',
-      'fastforward://app/index.html',
+      'app://app/index.html',
       'javascript:alert(1)',
       '',
     ]) {
@@ -86,8 +87,8 @@ suite('Locking the window down', () => {
     assert.deepStrictEqual(
       ['will-navigate', 'will-redirect'].map((event) =>
         [
-          'fastforward://app/index.html',
-          'fastforward://app/commander-file?tab=1&file=drawing.svg',
+          'app://app/index.html',
+          'app://app/commander-file?tab=1&file=drawing.svg',
           'https://example.com/',
         ].map((url) => prevented(event, url)),
       ),

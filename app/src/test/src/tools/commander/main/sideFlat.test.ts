@@ -122,7 +122,7 @@ suite('Commander tool in flat view', () => {
     });
     const icon = await tool.icon(
       new URL(
-        `fastforward://app${iconUrl({ tab: '1', side: 'right', folder: downloads, name })}`,
+        `app://app${iconUrl({ tab: '1', side: 'right', folder: downloads, name })}`,
       ),
     );
 

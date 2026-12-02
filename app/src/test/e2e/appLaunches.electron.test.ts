@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -147,7 +148,7 @@ suite('App whose page is gone', () => {
   test('loads the page again once its process is gone, such as killed or out of memory, saying so in the log, as the window stayed blank', async () => {
     const folder = tempFolder('page-gone');
     const profile = path.join(folder, 'profile');
-    const log = path.join(profile, 'logs', 'Fastforward.log');
+    const log = path.join(profile, 'logs', `${brand.name}.log`);
     const repository = await tempRepository(path.join(folder, 'repo'));
     await repository.commit('first');
     fs.mkdirSync(profile, { recursive: true });
@@ -263,7 +264,7 @@ suite('App without git', () => {
   test('starts, saying in the log that the git tool needs git, and opens a repository asked for in the commander, saying why in a notice, the commander showing no git icon or item, with git kept off its PATH but the tools GTK runs to load icons left on it, as Ubuntu 26.04 aborts without them', async () => {
     const folder = tempFolder('no-git');
     const profile = path.join(folder, 'profile');
-    const log = path.join(profile, 'logs', 'Fastforward.log');
+    const log = path.join(profile, 'logs', `${brand.name}.log`);
     const repository = path.join(folder, 'repository');
     fakeRepositoryAt(repository);
     linkFromPath(toolsGtkRunsToLoadIcons, folder);

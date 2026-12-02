@@ -25,7 +25,12 @@ export function runPlayground(
 ): Promise<Ran> {
   const child = spawn(
     process.execPath,
-    [path.join(playgroundScripts, script), folder, ...flags],
+    [
+      '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON',
+      path.join(playgroundScripts, script),
+      folder,
+      ...flags,
+    ],
     {
       detached: process.platform !== 'win32',
       windowsHide: true,

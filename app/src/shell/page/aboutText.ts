@@ -1,5 +1,6 @@
 import type { AboutInfo } from '../shared/protocol';
-import { brand, strings } from '../../lib/shared/strings';
+import { brand } from '../../lib/shared/brand';
+import { strings } from '../../lib/shared/strings';
 
 export function aboutText({
   version,
@@ -8,7 +9,7 @@ export function aboutText({
   system,
 }: AboutInfo): string {
   return [
-    brand,
+    brand.name,
     strings.about.version(version, development),
     strings.about.address,
     strings.about.git(git),

@@ -5,7 +5,7 @@ import {
   quoted,
 } from '../../../../../tools/commander/main/windowsElevation';
 
-const address = { pipe: '\\\\.\\pipe\\fastforward-helper-1', token: 'abc' };
+const address = { pipe: '\\\\.\\pipe\\helper-1', token: 'abc' };
 
 suite('Starting the helper as administrator on Windows', () => {
   test('quotes each argument as Windows reads them back, spaces, quotes and trailing backslashes kept', () => {
@@ -19,11 +19,11 @@ suite('Starting the helper as administrator on Windows', () => {
 
   test('starts the installed app itself, or Electron with the app folder while developing, in helper mode', () => {
     assert.deepStrictEqual(
-      elevatedCommand('C:\\Fastforward\\Fastforward.exe', undefined, address),
+      elevatedCommand('C:\\Sample\\Sample.exe', undefined, address),
       {
-        file: 'C:\\Fastforward\\Fastforward.exe',
+        file: 'C:\\Sample\\Sample.exe',
         parameters:
-          '"--commander-helper=\\\\.\\pipe\\fastforward-helper-1" "--commander-token=abc"',
+          '"--commander-helper=\\\\.\\pipe\\helper-1" "--commander-token=abc"',
       },
     );
     assert.deepStrictEqual(
@@ -31,7 +31,7 @@ suite('Starting the helper as administrator on Windows', () => {
       {
         file: 'C:\\dev\\electron.exe',
         parameters:
-          '"C:\\Code\\my app" "--commander-helper=\\\\.\\pipe\\fastforward-helper-1" "--commander-token=abc"',
+          '"C:\\Code\\my app" "--commander-helper=\\\\.\\pipe\\helper-1" "--commander-token=abc"',
       },
     );
   });

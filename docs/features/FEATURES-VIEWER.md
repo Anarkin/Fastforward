@@ -6,7 +6,7 @@
 
 ## Files
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | View a file | Show a file without its app | Core | ✅ |  |
 | Open from other tools | View a file from the commander or a git client | Common | ✅ |  |
@@ -19,7 +19,7 @@
 
 ## Text and bytes
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Text | Show a file as text, of any size | Core | ✅ | Lines over 64 KiB cut into rows of 4 KiB; copies a whole file of up to 50 MB |
 | Hex | Show a file as bytes | Common | ✅ | No cursor; copies a whole file of up to 16 MB |
@@ -30,7 +30,7 @@
 
 ## Previews
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Images | Preview images | Common | ✅ | No TIFF, HEIC or camera RAW; none over 192 MB |
 | Image zoom | Zoom an image in and out | Common | ✅ | From 10% to 1600% of its real size, around the pointer by the wheel; not in the diff |

@@ -160,7 +160,7 @@ suite('Commit diffs read through a git kept running', () => {
           'named',
         )
       ).trim();
-    const forged = '\u0001fastforward-diff-tree x';
+    const forged = '\u0001diff-tree x';
     const base = await commit(await tree('z.txt'));
     const named = await commit(await tree(forged, 'z.txt'), base);
     const after = await commit(await tree(forged, 'n.txt', 'z.txt'), named);

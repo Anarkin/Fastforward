@@ -26,18 +26,11 @@ suite('Terminal folder ranks', () => {
           visits('/vscode', 15, 5 * hour),
           visits('/pipeline', 120, 3 * day),
           visits('/linux', 300, 60 * day),
-          visits('/fastforward', 40, 10 * minute),
+          visits('/sample', 40, 10 * minute),
         ],
         now,
       ),
-      [
-        '/fastforward',
-        '/linux',
-        '/pipeline',
-        '/vscode',
-        '/playground',
-        '/temp',
-      ],
+      ['/sample', '/linux', '/pipeline', '/vscode', '/playground', '/temp'],
     );
   });
 

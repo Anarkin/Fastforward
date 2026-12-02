@@ -33,7 +33,7 @@ suite('Viewer tool serving the files of a tab', () => {
       { id: '4', tool: 'commander', root: opened },
     );
     const served = (tab: string, image: string) =>
-      tool.file(new URL(`fastforward://app${viewedFileUrl(tab, image)}`), null);
+      tool.file(new URL(`app://app${viewedFileUrl(tab, image)}`), null);
 
     const image = await served('3', picture);
     assert.strictEqual(image.status, 200);
@@ -79,12 +79,8 @@ suite('Viewer tool serving the files of a tab', () => {
       { id: '4', tool: 'viewer', root: path.join(loose, 'b.md') },
     );
     const status = async (tab: string, image: string) =>
-      (
-        await tool.file(
-          new URL(`fastforward://app${viewedFileUrl(tab, image)}`),
-          null,
-        )
-      ).status;
+      (await tool.file(new URL(`app://app${viewedFileUrl(tab, image)}`), null))
+        .status;
 
     assert.deepStrictEqual(
       [
@@ -111,7 +107,7 @@ suite('Viewer tool serving the files of a tab', () => {
       tabs.push({ id: '3', tool: 'viewer', root: path.join(loose, 'a.md') });
 
       const served = await tool.file(
-        new URL(`fastforward://app${viewedFileUrl('3', linked)}`),
+        new URL(`app://app${viewedFileUrl('3', linked)}`),
         null,
       );
 
@@ -132,7 +128,7 @@ suite('Viewer tool serving the files of a tab', () => {
       });
 
       const served = await tool.file(
-        new URL(`fastforward://app${viewedFileUrl('3', picture)}`),
+        new URL(`app://app${viewedFileUrl('3', picture)}`),
         null,
       );
 
@@ -144,7 +140,7 @@ suite('Viewer tool serving the files of a tab', () => {
     async () => {
       const { tool, tabs } = viewer();
       tabs.push({ id: '3', tool: 'viewer', root: path.join(opened, 'a.md') });
-      const image = '\\\\fastforward-host.invalid\\share\\picture.png';
+      const image = '\\\\some-host.invalid\\share\\picture.png';
       const touched: string[] = [];
       for (const name of ['realpath', 'stat', 'readFile'] as const) {
         const real = fs.promises[name].bind(fs.promises);
@@ -157,7 +153,7 @@ suite('Viewer tool serving the files of a tab', () => {
       }
 
       const served = await tool.file(
-        new URL(`fastforward://app${viewedFileUrl('3', image)}`),
+        new URL(`app://app${viewedFileUrl('3', image)}`),
         null,
       );
 
@@ -177,10 +173,7 @@ suite('Viewer tool serving the files of a tab', () => {
     fs.writeFileSync(other, '%PDF-1.7 other');
     tabs.push({ id: '3', tool: 'viewer', root: book });
     const served = (pdf: string, range?: string) =>
-      tool.file(
-        new URL(`fastforward://app${viewedFileUrl('3', pdf)}`),
-        range ?? null,
-      );
+      tool.file(new URL(`app://app${viewedFileUrl('3', pdf)}`), range ?? null);
 
     const whole = await served(book);
     assert.strictEqual(whole.status, 200);

@@ -50,14 +50,14 @@ suite('Git tool of one repository', () => {
   });
 
   suite('with its tab open', () => {
-    let fastforward: GitTool;
+    let tool: GitTool;
     let page: FakePage;
     let connection: Connection;
     let store: FakeStore;
 
     beforeEach(async () => {
       ({
-        view: fastforward,
+        view: tool,
         page,
         connection,
         store,
@@ -106,7 +106,7 @@ suite('Git tool of one repository', () => {
     test('is idle only once the messages it was handling are handled, also after the page closed', async () => {
       const held = gate();
       let handling = false;
-      stubMethod(fastforward, 'handle', async (original, ...args) => {
+      stubMethod(tool, 'handle', async (original, ...args) => {
         handling = true;
         await held.opened;
         return original(...args);
@@ -118,7 +118,7 @@ suite('Git tool of one repository', () => {
       });
       await waitFor(() => handling, 'the message to be handled');
       connection.dispose();
-      await idleOnlyOnceOpened(fastforward, held);
+      await idleOnlyOnceOpened(tool, held);
       await handled;
     });
 
@@ -130,7 +130,7 @@ suite('Git tool of one repository', () => {
       });
       const held = gate();
       let sending = false;
-      stubMethod(fastforward, 'sendNavigation', async (original, ...args) => {
+      stubMethod(tool, 'sendNavigation', async (original, ...args) => {
         sending = true;
         await held.opened;
         return original(...args);
@@ -141,7 +141,7 @@ suite('Git tool of one repository', () => {
         hash: fixture.b,
       });
       assert.ok(sending);
-      await idleOnlyOnceOpened(fastforward, held);
+      await idleOnlyOnceOpened(tool, held);
     });
 
     test('reopens at the position of the selected commit', async () => {
@@ -161,7 +161,7 @@ suite('Git tool of one repository', () => {
     test('shows the last selected commit when an earlier one answers last', async () => {
       const held = gate();
       let waiting = false;
-      stubMethod(fastforward, 'patchOf', async (original, ...args) => {
+      stubMethod(tool, 'patchOf', async (original, ...args) => {
         if (args[1] === workingTreeHash) {
           waiting = true;
           await held.opened;
@@ -215,7 +215,7 @@ suite('Git tool of one repository', () => {
       let calls = 0;
       let running = 0;
       let most = 0;
-      stubMethod(fastforward, 'refreshOnce', async (original, ...args) => {
+      stubMethod(tool, 'refreshOnce', async (original, ...args) => {
         calls++;
         running++;
         most = Math.max(most, running);
@@ -267,7 +267,7 @@ suite('Git tool of one repository', () => {
         assert.strictEqual(page.last('diff')?.path, 'one.txt');
         const held = gate();
         let waiting = 0;
-        stubMethod(fastforward, 'patchOf', async (original, ...args) => {
+        stubMethod(tool, 'patchOf', async (original, ...args) => {
           if (waiting < 2) {
             waiting++;
             await held.opened;

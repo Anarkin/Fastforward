@@ -6,20 +6,18 @@ import { stylesheet } from '../../../helpers/pageSources';
 
 suite('Title bar', () => {
   test('shows the icon and the title', () => {
-    const html = renderToStaticMarkup(
-      <TitleBar title="/code/app - Fastforward" />,
-    );
+    const html = renderToStaticMarkup(<TitleBar title="/code/app - Sample" />);
     assert.match(html, /<svg class="title-bar-icon"/);
-    assert.match(html, />\/code\/app - Fastforward<\/span>/);
+    assert.match(html, />\/code\/app - Sample<\/span>/);
   });
 
   test("puts the app's menu between the icon and the title, kept out of the area that drags the window, opening to the right", () => {
     const html = renderToStaticMarkup(
-      <TitleBar title="Fastforward" menu={<button className="app-menu" />} />,
+      <TitleBar title="Sample" menu={<button className="app-menu" />} />,
     );
     assert.match(
       html,
-      /<svg class="title-bar-icon"[^]*<\/svg><button class="app-menu"><\/button><span class="title-bar-text">Fastforward<\/span>/,
+      /<svg class="title-bar-icon"[^]*<\/svg><button class="app-menu"><\/button><span class="title-bar-text">Sample<\/span>/,
     );
     const css = stylesheet();
     assert.match(

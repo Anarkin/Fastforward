@@ -101,14 +101,14 @@ suite('Git tool refreshing one repository', () => {
   });
 
   suite('with its tab open', () => {
-    let fastforward: GitTool;
+    let tool: GitTool;
     let page: FakePage;
     let connection: Connection;
     let store: FakeStore;
 
     beforeEach(async () => {
       ({
-        view: fastforward,
+        view: tool,
         page,
         connection,
         store,
@@ -119,7 +119,7 @@ suite('Git tool refreshing one repository', () => {
 
     test('applies the merge setting to the history shown, without reloading it', async () => {
       let listed = 0;
-      stubMethod(fastforward, 'sendCommits', async (original, ...args) => {
+      stubMethod(tool, 'sendCommits', async (original, ...args) => {
         listed++;
         await original(...args);
       });
@@ -133,7 +133,7 @@ suite('Git tool refreshing one repository', () => {
 
     test('lists the history again only for refs that change its commits other than by adding some, whatever solo leaves out', async () => {
       let listed = 0;
-      stubMethod(fastforward, 'sendCommits', async (original, ...args) => {
+      stubMethod(tool, 'sendCommits', async (original, ...args) => {
         listed++;
         await original(...args);
       });
@@ -246,7 +246,7 @@ suite('Git tool refreshing one repository', () => {
       const before = page.last('commits')?.generation ?? -1;
       let failed = false;
       const elsewhere = tempFolder('not-a-repository');
-      stubMethod(fastforward, 'sendShownHistory', (original, ...args) => {
+      stubMethod(tool, 'sendShownHistory', (original, ...args) => {
         const [context, ...rest] = args;
         if (failed || typeof context !== 'object') {
           return original(...args);
@@ -276,7 +276,7 @@ suite('Git tool refreshing one repository', () => {
       assert.ok(generation !== undefined);
       let failed = false;
       const elsewhere = tempFolder('not-a-repository');
-      stubMethod(fastforward, 'sendShownHistory', (original, ...args) => {
+      stubMethod(tool, 'sendShownHistory', (original, ...args) => {
         const [context, ...rest] = args;
         if (failed || typeof context !== 'object') {
           return original(...args);
@@ -343,7 +343,7 @@ suite('Git tool refreshing one repository', () => {
 
     test('adds the commits refs bring to the history without listing it whole, and lists it once a commit is gone', async () => {
       let listed = 0;
-      stubMethod(fastforward, 'sendCommits', async (original, ...args) => {
+      stubMethod(tool, 'sendCommits', async (original, ...args) => {
         listed++;
         await original(...args);
       });

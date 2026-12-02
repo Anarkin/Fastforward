@@ -1,3 +1,4 @@
+import { brand } from '../lib/shared/brand';
 import { messageOf } from '../lib/shared/errors';
 import { realTimer, type Timer } from '../lib/main/timer';
 import type { Log } from '../shell/main/log';
@@ -7,8 +8,6 @@ import { strings } from '../lib/shared/strings';
 import type { UpdateMode } from './installation';
 
 const updateCheckHours = 4;
-
-const releases = 'https://github.com/Anarkin/Fastforward/releases';
 
 export interface UpdateCheck {
   readonly isUpdateAvailable: boolean;
@@ -116,7 +115,7 @@ export class Updates {
         this.updater.quitAndInstall(true, true);
       });
     } else if (this.current.kind === 'available') {
-      this.open(`${releases}/tag/v${this.current.version}`);
+      this.open(`${brand.releases}/tag/v${this.current.version}`);
     }
   }
 

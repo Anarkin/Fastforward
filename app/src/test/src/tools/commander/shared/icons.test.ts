@@ -16,20 +16,18 @@ suite('Addresses of icons', () => {
       name: "Årsrapport «final» ~(1)!'*.tar.gz",
     } as const;
     const ticket = ':r1:/«r2» +&=';
-    const url = new URL(`fastforward://app${iconUrl(source, ticket)}`);
+    const url = new URL(`app://app${iconUrl(source, ticket)}`);
 
     assert.strictEqual(url.pathname, iconRoute);
     assert.deepStrictEqual(paneFileOf(url, iconRoute), source);
     assert.strictEqual(iconTicketOf(url), ticket);
     assert.strictEqual(
-      iconTicketOf(new URL(`fastforward://app${iconUrl(source)}`)),
+      iconTicketOf(new URL(`app://app${iconUrl(source)}`)),
       undefined,
     );
     assert.strictEqual(
       paneFileOf(
-        new URL(
-          `fastforward://app${iconUrl({ ...source, name: 'half\ud83d.txt' })}`,
-        ),
+        new URL(`app://app${iconUrl({ ...source, name: 'half\ud83d.txt' })}`),
         iconRoute,
       )?.name,
       'half\ufffd.txt',

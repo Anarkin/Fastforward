@@ -140,7 +140,7 @@ function call(
   functionName: string,
   ts: number,
   dur: number,
-  url = 'fastforward://app/webview.js',
+  url = 'app://app/webview.js',
   lineNumber = 10,
 ): TraceEvent {
   return complete('FunctionCall', ts, dur, {
@@ -400,10 +400,10 @@ suite('Finding the scripts that took the most time', () => {
       topScripts(
         [
           ...threadNames,
-          call('onWheel', 2000, 3000, 'fastforward://app/webview.js', 100),
+          call('onWheel', 2000, 3000, 'app://app/webview.js', 100),
           call('inner', 2500, 1000),
-          call('onWheel', 10_000, 2000, 'fastforward://app/webview.js', 100),
-          call('animate', 20_000, 4000, 'fastforward://app/chunks/a.js', 7),
+          call('onWheel', 10_000, 2000, 'app://app/webview.js', 100),
+          call('animate', 20_000, 4000, 'app://app/chunks/a.js', 7),
           call('animate', 20_000, 9000, 'other.js', 7),
           { ...call('onWheel', 30_000, 9000), pid: other },
           call('onWheel', 200_000, 9000),
@@ -431,8 +431,8 @@ suite('Finding the scripts that took the most time', () => {
       topScripts(
         [
           ...threadNames,
-          call('animate', 2000, 3000, 'fastforward://app/webview.js', 10),
-          call('animate', 9000, 1000, 'fastforward://app/webview.js', 12),
+          call('animate', 2000, 3000, 'app://app/webview.js', 10),
+          call('animate', 9000, 1000, 'app://app/webview.js', 12),
         ],
         page,
         span,

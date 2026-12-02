@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import * as path from 'node:path';
+import { brand } from '../lib/shared/brand';
 import { strings } from '../lib/shared/strings';
 import { installedOnWindows } from './installation';
 
@@ -10,8 +11,8 @@ export interface RegistryValue {
 }
 
 const menuKeys = [
-  'Software\\Classes\\Directory\\shell\\Fastforward',
-  'Software\\Classes\\Directory\\Background\\shell\\Fastforward',
+  `Software\\Classes\\Directory\\shell\\${brand.name}`,
+  `Software\\Classes\\Directory\\Background\\shell\\${brand.name}`,
 ];
 
 export function explorerMenuOf(

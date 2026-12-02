@@ -76,13 +76,7 @@ const cellsOf = (line: string): string[] => line.slice(2, -2).split(' | ');
 const compact = (line: string): boolean =>
   /^\|(?: [^ |](?:[^|]*[^ |])? \|| {2}\|)+$/.test(line);
 
-const plainColumns = [
-  'Feature',
-  'What it does',
-  'Tier',
-  'Fastforward',
-  'Notes',
-];
+const plainColumns = ['Feature', 'What it does', 'Tier', 'State', 'Notes'];
 
 const columnsByFile: Readonly<Record<string, readonly string[]>> = {
   'FEATURES-GIT.md': [
@@ -90,7 +84,7 @@ const columnsByFile: Readonly<Record<string, readonly string[]>> = {
     'What it does',
     'Git command',
     'Tier',
-    'Fastforward',
+    'State',
     'Notes',
   ],
   'FEATURES-TERMINAL.md': [
@@ -98,7 +92,7 @@ const columnsByFile: Readonly<Record<string, readonly string[]>> = {
     'What it does',
     'Sequence',
     'Tier',
-    'Fastforward',
+    'State',
     'Notes',
   ],
 };
@@ -161,7 +155,7 @@ suite('Feature lists', () => {
                   (cells[0] ?? '') === '' ||
                   (cells[1] ?? '') === '' ||
                   !tiers.includes(cells[columns.indexOf('Tier')] ?? '') ||
-                  !states.includes(cells[columns.indexOf('Fastforward')] ?? '');
+                  !states.includes(cells[columns.indexOf('State')] ?? '');
           return wrong ? [`${file}:${at + 1}`] : [];
         });
       }),

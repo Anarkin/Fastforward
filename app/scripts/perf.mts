@@ -1,3 +1,4 @@
+import { brand } from '../src/lib/shared/brand.ts';
 import { spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -63,7 +64,10 @@ function copyWorkingTree(into: string): void {
 }
 
 function checkOut(ref: string, into: string): void {
-  const index = path.join(os.tmpdir(), `fastforward-perf-index-${process.pid}`);
+  const index = path.join(
+    os.tmpdir(),
+    `${brand.slug}-perf-index-${process.pid}`,
+  );
   const prefix = git(['rev-parse', '--show-prefix']).trim();
   const top = git(['rev-parse', '--show-toplevel']).trim();
   try {
@@ -97,10 +101,18 @@ function build(name: string, ref: string | undefined): void {
   const modules = path.join(into, 'node_modules');
   fs.symlinkSync(path.join(app, 'node_modules'), modules, 'junction');
   try {
-    run(process.execPath, ['scripts/esbuild.mts', '--production'], {
-      cwd: into,
-      stdio: ['ignore', 'ignore', 'inherit'],
-    });
+    run(
+      process.execPath,
+      [
+        '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON',
+        'scripts/esbuild.mts',
+        '--production',
+      ],
+      {
+        cwd: into,
+        stdio: ['ignore', 'ignore', 'inherit'],
+      },
+    );
   } finally {
     fs.unlinkSync(modules);
   }
@@ -165,8 +177,8 @@ for (const [index, { variant, round }] of order.entries()) {
       stdio: ['ignore', 'ignore', 'inherit'],
       env: {
         ...process.env,
-        FASTFORWARD_PERF_BUILD: path.join('perf-build', variant),
-        FASTFORWARD_PERF_RESULTS: folder,
+        [`${brand.envPrefix}PERF_BUILD`]: path.join('perf-build', variant),
+        [`${brand.envPrefix}PERF_RESULTS`]: folder,
       },
     },
   );

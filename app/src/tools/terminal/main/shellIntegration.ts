@@ -1,3 +1,4 @@
+import { brand } from '../../../lib/shared/brand';
 import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
 
@@ -14,9 +15,12 @@ interface Command {
 
 type Env = Readonly<Record<string, string>>;
 
-const powerShellPrompt = String.raw`$global:__fastforwardPrompt = $function:prompt
+const own = `__${brand.identifier}`;
+const zdotdir = `${brand.envPrefix}ZDOTDIR`;
+
+const powerShellPrompt = String.raw`$global:${own}Prompt = $function:prompt
 function global:prompt {
-  $prompt = & $global:__fastforwardPrompt
+  $prompt = & $global:${own}Prompt
   $location = $ExecutionContext.SessionState.Path.CurrentLocation
   if ($location.Provider.Name -eq 'FileSystem') {
     "$([char]27)]9;9;$($location.ProviderPath)$([char]7)$prompt"
@@ -28,14 +32,14 @@ function global:prompt {
 function bashPromptCommand(platform: NodeJS.Platform): string {
   const folder =
     platform === 'win32'
-      ? String.raw`if [[ $PWD != "$__fastforward_pwd" ]]; then __fastforward_pwd=$PWD; __fastforward_folder=$(pwd -W 2>/dev/null || cygpath -w "$PWD" 2>/dev/null || pwd); fi; printf '\e]9;9;%s\a' "$__fastforward_folder"`
+      ? String.raw`if [[ $PWD != "$${own}_pwd" ]]; then ${own}_pwd=$PWD; ${own}_folder=$(pwd -W 2>/dev/null || cygpath -w "$PWD" 2>/dev/null || pwd); fi; printf '\e]9;9;%s\a' "$${own}_folder"`
       : String.raw`printf '\e]9;9;%s\a' "$PWD"`;
-  return String.raw`__fastforward_status=$?; ${folder}; __fastforward_return() { return $__fastforward_status; }; __fastforward_return`;
+  return String.raw`${own}_status=$?; ${folder}; ${own}_return() { return $${own}_status; }; ${own}_return`;
 }
 
-const zshEnv = `if (( \${+FASTFORWARD_ZDOTDIR} )); then
-  ZDOTDIR=$FASTFORWARD_ZDOTDIR
-  unset FASTFORWARD_ZDOTDIR
+const zshEnv = `if (( \${+${zdotdir}} )); then
+  ZDOTDIR=$${zdotdir}
+  unset ${zdotdir}
 else
   unset ZDOTDIR
 fi
@@ -43,15 +47,15 @@ if [[ -f "\${ZDOTDIR:-$HOME}/.zshenv" ]]; then
   source "\${ZDOTDIR:-$HOME}/.zshenv"
 fi
 if [[ -o interactive ]]; then
-  __fastforward_folder() {
+  ${own}_folder() {
     printf '\\e]9;9;%s\\a' "$PWD"
   }
   autoload -Uz add-zsh-hook
-  add-zsh-hook precmd __fastforward_folder
+  add-zsh-hook precmd ${own}_folder
 fi
 `;
 
-const fishInit = String.raw`function __fastforward_folder --on-event fish_prompt; printf '\e]9;9;%s\a' $PWD; end`;
+const fishInit = String.raw`function ${own}_folder --on-event fish_prompt; printf '\e]9;9;%s\a' $PWD; end`;
 
 const cmdPrompt = '$E]9;9;$P$E\\';
 
@@ -167,7 +171,7 @@ export async function integrated(
               ...env,
               ZDOTDIR: folder,
               ...(env.ZDOTDIR !== undefined && {
-                FASTFORWARD_ZDOTDIR: env.ZDOTDIR,
+                [zdotdir]: env.ZDOTDIR,
               }),
             },
           }

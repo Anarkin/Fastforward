@@ -1,3 +1,4 @@
+import { brand } from '../src/lib/shared/brand.ts';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -64,18 +65,18 @@ export function unpackedExecutable(
 ): string {
   switch (platform) {
     case 'win32':
-      return path.join(release, 'win-unpacked', 'Fastforward.exe');
+      return path.join(release, 'win-unpacked', `${brand.name}.exe`);
     case 'darwin':
       return path.join(
         release,
         'mac-arm64',
-        'Fastforward.app',
+        `${brand.name}.app`,
         'Contents',
         'MacOS',
-        'Fastforward',
+        brand.name,
       );
     default:
-      return path.join(release, 'linux-unpacked', 'fastforward');
+      return path.join(release, 'linux-unpacked', brand.slug);
   }
 }
 
@@ -129,7 +130,7 @@ async function started(): Promise<void> {
         const [page] = connection
           .contexts()
           .flatMap((context) => context.pages())
-          .filter((each) => each.url().startsWith('fastforward://'));
+          .filter((each) => each.url().startsWith('app://'));
         if (page !== undefined) {
           return page;
         }

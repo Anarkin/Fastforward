@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -7,7 +8,9 @@ const made = new Set<string>();
 const unremoved = new Set<string>();
 
 export function tempFolder(name: string): string {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), `fastforward-${name}-`));
+  const folder = fs.mkdtempSync(
+    path.join(os.tmpdir(), `${brand.slug}-${name}-`),
+  );
   made.add(folder);
   return folder;
 }

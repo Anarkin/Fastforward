@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { TestProject } from 'vitest/node';
@@ -51,7 +52,7 @@ export default async function setup(project: TestProject): Promise<() => void> {
   }
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const results =
-    process.env.FASTFORWARD_PERF_RESULTS ??
+    process.env[`${brand.envPrefix}PERF_RESULTS`] ??
     path.join(appFolder, 'perf-results', stamp);
   fs.mkdirSync(results, { recursive: true });
   project.provide('perfData', await perfData());

@@ -61,11 +61,11 @@ suite('Durations of the test files read from CI', () => {
       secondsOfReport(
         reportOf(
           [
-            '/home/runner/work/Fastforward/Fastforward/app/src/test/e2e/appCursor.electron.test.ts',
+            '/home/runner/work/Sample/Sample/app/src/test/e2e/appCursor.electron.test.ts',
             104.0549,
           ],
           [
-            'D:\\a\\Fastforward\\Fastforward\\app\\src\\test\\src\\lib\\shared\\strings.test.ts',
+            'D:\\a\\Sample\\Sample\\app\\src\\test\\src\\lib\\shared\\strings.test.ts',
             0.26,
           ],
           ['/elsewhere/outside.test.ts', 3],

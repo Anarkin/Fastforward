@@ -4,7 +4,8 @@ import { titleBarHeight } from '../shell/shared/titleBar';
 import { appNameSwitch } from '../shell/shared/bridge';
 import { shellKeymap } from '../shell/shared/keymap';
 import { pressed, pressOfInput } from '../lib/shared/keymap';
-import { brand, strings } from '../lib/shared/strings';
+import { brand } from '../lib/shared/brand';
+import { strings } from '../lib/shared/strings';
 import type { Settings } from '../shell/main/settings';
 import { externalUrl, keepOnAppPage, lockDown } from './lockDown';
 import {
@@ -32,7 +33,7 @@ export function createWindow(
   const bounds = visibleBounds(saved.bounds, workAreas);
   const window = new BrowserWindow({
     ...(bounds ?? size),
-    title: brand,
+    title: brand.name,
     show: false,
     backgroundColor: (nativeTheme.shouldUseDarkColors
       ? settings.colors.dark

@@ -46,13 +46,13 @@ suite('Git tool listing the history', () => {
   });
 
   suite('with its tab open', () => {
-    let fastforward: GitTool;
+    let tool: GitTool;
     let page: FakePage;
     let connection: Connection;
 
     beforeEach(async () => {
       ({
-        view: fastforward,
+        view: tool,
         page,
         connection,
       } = await openView(log, [repository.root]));
@@ -108,7 +108,7 @@ suite('Git tool listing the history', () => {
       const generation = page.last('commits')?.generation ?? -1;
       const elsewhere = tempFolder('not-a-repository');
       try {
-        stubMethod(fastforward, 'context', async (original, ...args) => {
+        stubMethod(tool, 'context', async (original, ...args) => {
           const context = await original(...args);
           assert.ok(typeof context === 'object' && context !== null);
           return { ...context, root: elsewhere };
@@ -198,7 +198,7 @@ suite('Git tool listing the history', () => {
         hash: fixture.f2,
       });
       await toggle();
-      fastforward.reloadSettings();
+      tool.reloadSettings();
       page.clear();
       await connection.receive({ type: 'ready' });
       assert.strictEqual(page.last('error'), undefined);

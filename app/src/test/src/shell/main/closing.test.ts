@@ -18,7 +18,7 @@ import { FakeHost } from '../../../helpers/fakeHost';
 import { removeFolder, tempFolder } from '../../../helpers/tempFolders';
 
 suite('Quitting and closing windows', () => {
-  const noGit = path.join(os.tmpdir(), 'fastforward-no-git');
+  const noGit = path.join(os.tmpdir(), 'no-git');
 
   const { log, error: logged } = recordingLog();
   failOnErrorsLogged(logged);

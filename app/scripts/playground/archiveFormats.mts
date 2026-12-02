@@ -121,7 +121,7 @@ const littleEndian32 = (value: number) => {
 };
 
 const sevenZipCycles = 19;
-const sevenZipIv = Buffer.from('fastforward-play');
+const sevenZipIv = Buffer.from('playground-iv-16');
 
 const sevenZipKey = (password: string) => {
   const round = Buffer.concat([

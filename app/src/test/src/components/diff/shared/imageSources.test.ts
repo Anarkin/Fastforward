@@ -8,7 +8,7 @@ import {
 
 const blob = 'a'.repeat(40);
 const parse = (url: string) =>
-  imageSourceOf(new URL(url, 'fastforward://app'), '/image');
+  imageSourceOf(new URL(url, 'app://app'), '/image');
 
 suite('Images', () => {
   test('reads back the source of an image from its URL', () => {

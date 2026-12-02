@@ -11,7 +11,7 @@ import {
 
 suite('Command line', () => {
   const started = path.resolve('work');
-  const app = path.resolve('Fastforward', 'Fastforward.exe');
+  const app = path.resolve('Sample', 'Sample.exe');
 
   test('opens the folders it is given, resolved from the folder it was started in, skipping the switches', () => {
     assert.deepStrictEqual(

@@ -1,3 +1,4 @@
+import { brand } from '../lib/shared/brand';
 import { fs } from '../lib/main/files';
 import * as path from 'node:path';
 
@@ -42,7 +43,7 @@ export function installedOnWindows(
   return exists(
     path.win32.join(
       path.win32.dirname(executable),
-      'Uninstall Fastforward.exe',
+      `Uninstall ${brand.name}.exe`,
     ),
   );
 }

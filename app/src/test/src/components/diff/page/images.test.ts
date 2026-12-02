@@ -44,7 +44,7 @@ const at = (hash: string, area?: ImageOrigin['area']) => ({
 const source = (url: string | undefined) =>
   url === undefined
     ? undefined
-    : imageSourceOf(new URL(url, 'fastforward://app'), '/image');
+    : imageSourceOf(new URL(url, 'app://app'), '/image');
 
 const change = (file: string, id?: string) => ({
   path: file,

@@ -270,7 +270,7 @@ export function newView(
   return view;
 }
 
-export const commanderRootName = 'fastforward-commander-root';
+export const commanderRootName = 'commander-root';
 
 export const commanderTabName = strings.tabs.sides(
   commanderRootName,

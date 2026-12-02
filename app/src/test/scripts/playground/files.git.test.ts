@@ -1,3 +1,4 @@
+import { brand } from '../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -15,7 +16,7 @@ import { removeFolder, tempFolder } from '../../helpers/tempFolders';
 const playground = (folder: string, ...flags: string[]): Promise<Ran> =>
   runPlayground('files.mts', folder, ...flags);
 
-const name = 'Fastforward-playground-files';
+const name = `${brand.name}-playground-files`;
 const builds = 180_000;
 const windows = process.platform === 'win32';
 const everyone = '*S-1-1-0';
@@ -68,7 +69,10 @@ suite('Playground of files on disk', () => {
   const at = (where: string) => path.join(root, ...where.split('/'));
   const madeOf = (): Made =>
     JSON.parse(
-      fs.readFileSync(path.join(root, '.fastforward-playground.json'), 'utf8'),
+      fs.readFileSync(
+        path.join(root, `.${brand.slug}-playground.json`),
+        'utf8',
+      ),
     );
   const leftOut = (reason: string) =>
     made.skipped.some((skipped) => skipped.startsWith(reason));

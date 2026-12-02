@@ -6,10 +6,8 @@ import { Name, NameLines } from '../../../../lib/page/name';
 suite('Name', () => {
   test('writes a name as code, each folder of a path a piece of its own up to and with its separator, so a path wraps only after a separator rather than at a hyphen or a space inside a name', () => {
     assert.strictEqual(
-      renderToStaticMarkup(
-        <Name>{'C:\\Code\\epm-budn\\Fastforward files'}</Name>,
-      ),
-      '<code class="name"><span>C:\\</span><span>Code\\</span><span>epm-budn\\</span><span>Fastforward files</span></code>',
+      renderToStaticMarkup(<Name>{'C:\\Code\\epm-budn\\Sample files'}</Name>),
+      '<code class="name"><span>C:\\</span><span>Code\\</span><span>epm-budn\\</span><span>Sample files</span></code>',
     );
     assert.strictEqual(
       renderToStaticMarkup(<Name>{'/tmp/a.zip'}</Name>),

@@ -8,7 +8,7 @@
 
 ## Shells
 
-| Feature | What it does | Sequence | Tier | Fastforward | Notes |
+| Feature | What it does | Sequence | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Default shell | Start the user's shell | — | Core | ✅ |  |
 | Choose the shell | Run another shell, with its arguments | — | Core | ✅ | The same for every tab |
@@ -22,7 +22,7 @@
 
 ## Tabs and sessions
 
-| Feature | What it does | Sequence | Tier | Fastforward | Notes |
+| Feature | What it does | Sequence | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Tabs | Run shells side by side in tabs | — | Core | ✅ |  |
 | Recent folders | Open a shell in a folder worked in before | — | Advanced | ✅ |  |
@@ -44,7 +44,7 @@
 
 ## Display
 
-| Feature | What it does | Sequence | Tier | Fastforward | Notes |
+| Feature | What it does | Sequence | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | GPU rendering | Draw the screen with the GPU | — | Common | ✅ |  |
 | Font | Choose the font, its size and the line height | — | Core | ✅ |  |
@@ -65,7 +65,7 @@
 
 ## Input
 
-| Feature | What it does | Sequence | Tier | Fastforward | Notes |
+| Feature | What it does | Sequence | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Copy | Copy the selected text | — | Core | ✅ |  |
 | Copy with colors | Copy the text with its colors, for a document or a mail | — | Advanced | ❌ | Copied as plain text |
@@ -88,7 +88,7 @@
 
 ## Scrollback
 
-| Feature | What it does | Sequence | Tier | Fastforward | Notes |
+| Feature | What it does | Sequence | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Scrollback | Keep the lines scrolled off the top | — | Core | ✅ | Up to 100,000 lines |
 | Scroll | Scroll back through the output | — | Core | ✅ |  |
@@ -101,7 +101,7 @@
 
 ## Shell integration
 
-| Feature | What it does | Sequence | Tier | Fastforward | Notes |
+| Feature | What it does | Sequence | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Command marks | Mark where each prompt, command and its output start | OSC 133 | Common | ❌ | The shells are set up to tell only their folder |
 | Jump to a prompt | Scroll to the previous or next command | OSC 133 | Common | ❌ |  |
@@ -111,7 +111,7 @@
 
 ## Links and clipboard
 
-| Feature | What it does | Sequence | Tier | Fastforward | Notes |
+| Feature | What it does | Sequence | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Links | Open the URLs printed | — | Core | ❌ |  |
 | Hyperlinks | Open the links programs print | OSC 8 | Common | ❌ | `xterm.js` underlines them, but nothing opens them |
@@ -120,7 +120,7 @@
 
 ## Notifications
 
-| Feature | What it does | Sequence | Tier | Fastforward | Notes |
+| Feature | What it does | Sequence | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Bell | Sound or flash on a bell | BEL | Core | ❌ |  |
 | Notifications | Show the desktop notifications programs send | OSC 9, OSC 777 | Advanced | ❌ | OSC 9;9 tells the folder of the shell |
@@ -129,7 +129,7 @@
 
 ## App
 
-| Feature | What it does | Sequence | Tier | Fastforward | Notes |
+| Feature | What it does | Sequence | Tier | State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Settings | Change the settings | — | Common | 🟡 | No settings page; a new shell or arguments apply to the shells started after |
 | Screen readers | Read the output to assistive technology | — | Common | ❌ | The screen reader mode of `xterm.js` is off |

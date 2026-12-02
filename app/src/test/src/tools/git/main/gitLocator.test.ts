@@ -8,7 +8,7 @@ import { GitLocator, needsGit } from '../../../../../tools/git/main/gitLocator';
 import { findGit, type GitSearch } from '../../../../../tools/git/main/locate';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
-const gitPath = path.join(os.tmpdir(), 'fastforward-found', 'git');
+const gitPath = path.join(os.tmpdir(), 'git-found', 'git');
 const found: GitSearch = { kind: 'found', path: gitPath, version: '2.52.0' };
 const tooOld: GitSearch = {
   kind: 'tooOld',

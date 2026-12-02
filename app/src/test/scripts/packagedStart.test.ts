@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import * as assert from 'node:assert';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -46,15 +47,15 @@ suite('Starting the packaged app', () => {
         path.relative(release, script.unpackedExecutable(platform, release)),
       ),
       [
-        path.join('win-unpacked', 'Fastforward.exe'),
+        path.join('win-unpacked', `${brand.name}.exe`),
         path.join(
           'mac-arm64',
-          'Fastforward.app',
+          `${brand.name}.app`,
           'Contents',
           'MacOS',
-          'Fastforward',
+          brand.name,
         ),
-        path.join('linux-unpacked', 'fastforward'),
+        path.join('linux-unpacked', brand.slug),
       ],
     );
   });

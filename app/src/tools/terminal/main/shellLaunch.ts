@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import type { ShellLaunch } from './hostProtocol';
 import { integrated, type IntegrationSystem } from './shellIntegration';
 import type { TerminalSettings } from '../shared/settings';
-import { brand } from '../../../lib/shared/strings';
+import { brand } from '../../../lib/shared/brand';
 
 export interface ShellSystem extends IntegrationSystem {
   readonly env: NodeJS.ProcessEnv;
@@ -24,7 +24,7 @@ export function isProgram(file: string): Promise<boolean> {
   );
 }
 
-const leftOut = /^(?:ELECTRON_|FASTFORWARD_)/i;
+const leftOut = new RegExp(`^(?:ELECTRON_|${brand.envPrefix})`, 'i');
 
 export async function shellLaunch(
   settings: TerminalSettings,
@@ -145,7 +145,7 @@ function shellEnv({
     ...Object.fromEntries(kept),
     ...(platform !== 'win32' && { TERM: 'xterm-256color' }),
     COLORTERM: 'truecolor',
-    TERM_PROGRAM: brand,
+    TERM_PROGRAM: brand.name,
     TERM_PROGRAM_VERSION: version,
     ...(platform === 'darwin' && !env.LANG && { LANG: 'en_US.UTF-8' }),
   };

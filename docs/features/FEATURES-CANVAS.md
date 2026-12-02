@@ -6,7 +6,7 @@
 
 ## Files
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Open a canvas | Open a file of a canvas | Core | ✅ | None over 50 MB, nor inside an archive |
 | JSON Canvas | Read the open format of JSON Canvas 1.0 | Core | ✅ | A node or an edge it can't read left out, a notice counting them |
@@ -19,7 +19,7 @@
 
 ## Board
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Nodes | Draw the nodes of a canvas | Core | ✅ |  |
 | Grid | Snap the nodes to a grid | Common | ✅ |  |
@@ -38,7 +38,7 @@
 
 ## Nodes and edges
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Text | Type text in a node | Core | ✅ |  |
 | Markdown | Show the text of a node rendered | Common | 🟡 | Colored as the viewer colors Markdown; not rendered |

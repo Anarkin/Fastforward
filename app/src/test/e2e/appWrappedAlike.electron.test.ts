@@ -27,7 +27,7 @@ const startOfHeading = String.fromCharCode(1);
 const deleteCharacter = String.fromCharCode(127);
 const formFeed = String.fromCharCode(12);
 
-const readmeLine = `- ${'Open a repository in a terminal with ff or ff and its '.repeat(6)}path, or with Open in Fastforward from the menu of Explorer, in a folder.`;
+const readmeLine = `- ${'Open a repository in a terminal with go or go and its '.repeat(6)}path, or with Open in the Toolbox from the menu of Explorer, in a folder.`;
 
 const wrappedLines = [
   '# Wrapped alike',

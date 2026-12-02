@@ -65,9 +65,9 @@ suite('Commander tool', () => {
 
   test('leaves a side going to another folder to get there when the folder it is leaving is deleted meanwhile, as listing the nearest folder still there took it elsewhere', async () => {
     const listed: Record<string, Listed> = {
-      [root]: [folder('fastforward-made-up')],
-      [at('fastforward-made-up')]: [folder('gone')],
-      [at('fastforward-made-up', 'gone')]: [],
+      [root]: [folder('made-up')],
+      [at('made-up')]: [folder('gone')],
+      [at('made-up', 'gone')]: [],
     };
     const { tool, page, send, change } = commander(listed);
     await tool.show(page, tab);
@@ -75,14 +75,14 @@ suite('Commander tool', () => {
       type: 'open',
       tab: '1',
       side: 'left',
-      name: 'fastforward-made-up',
+      name: 'made-up',
     });
     await send({ type: 'open', tab: '1', side: 'left', name: 'gone' });
     const slow = Promise.withResolvers<readonly Entry[]>();
-    listed[at('fastforward-made-up')] = slow.promise;
+    listed[at('made-up')] = slow.promise;
     const going = send({ type: 'step', tab: '1', side: 'left', step: -1 });
-    delete listed[at('fastforward-made-up', 'gone')];
-    await change(at('fastforward-made-up', 'gone'));
+    delete listed[at('made-up', 'gone')];
+    await change(at('made-up', 'gone'));
     slow.resolve([folder('gone')]);
     await going;
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -90,7 +90,7 @@ suite('Commander tool', () => {
       .of('listing')
       .filter((each) => each.side === 'left')
       .at(-1);
-    assert.strictEqual(last?.folder, at('fastforward-made-up'));
+    assert.strictEqual(last?.folder, at('made-up'));
   });
 
   test('goes back and forward through the folders a side was in, selecting the folder it came from, and forgets those ahead once another is opened', async () => {

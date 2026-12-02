@@ -30,7 +30,7 @@ const showNormal = 1;
 const nullMessage = 0;
 const popupStyle = 0x80000000;
 const menuMessages = new Set([0x2b, 0x2c, 0x117, 0x120]);
-const windowClass = 'FastforwardShellMenu';
+const windowClass = 'ShellMenuWindow';
 
 const shellFolderId = guid('000214E6-0000-0000-C000-000000000046');
 const contextMenuId = guid('000214E4-0000-0000-C000-000000000046');

@@ -1,3 +1,4 @@
+import { brand } from '../lib/shared/brand';
 import { hasCode } from '../lib/shared/errors';
 import { execFile } from 'node:child_process';
 import { fs } from '../lib/main/files';
@@ -6,8 +7,9 @@ import { strings } from '../lib/shared/strings';
 import type { CommandInstall, CommandState } from '../shell/main/commandOffer';
 import { isMissing } from '../lib/main/missing';
 
-const command = 'ff';
-const appImageLine = /^fastforward_appimage=.*$/m;
+const command = brand.command;
+const appImageName = `${brand.identifier}_appimage`;
+const appImageLine = new RegExp(`^${appImageName}=.*$`, 'm');
 const bundledScript = `.app/Contents/Resources/bin/${command}`;
 
 export type CommandPlace =
@@ -76,7 +78,7 @@ export function commandPlaceOf(options: {
 export function scriptForAppImage(script: string, appImage: string): string {
   return script.replace(
     appImageLine,
-    () => `fastforward_appimage='${appImage.replaceAll("'", "'\\''")}'`,
+    () => `${appImageName}='${appImage.replaceAll("'", "'\\''")}'`,
   );
 }
 

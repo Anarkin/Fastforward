@@ -121,7 +121,7 @@ suite('Viewer tool', () => {
     await tool.show(page, versionOf(logo));
 
     const served = await tool.file(
-      new URL(`fastforward://app${viewedFileUrl('3', logo)}`),
+      new URL(`app://app${viewedFileUrl('3', logo)}`),
       null,
     );
     assert.strictEqual(served.status, 200);
@@ -143,7 +143,7 @@ suite('Viewer tool', () => {
     await tool.show(page, onDisk);
 
     const served = await tool.file(
-      new URL(`fastforward://app${viewedFileUrl('3', logo)}`),
+      new URL(`app://app${viewedFileUrl('3', logo)}`),
       null,
     );
     assert.strictEqual(await served.text(), 'new pixels');

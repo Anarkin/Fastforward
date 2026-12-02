@@ -1,4 +1,4 @@
 {
-  "spinnerVerbs": { "mode": "replace", "verbs": ["Fastforwarding"] },
+  "spinnerVerbs": { "mode": "replace", "verbs": ["Stochastic-parroting"] },
   "attribution": { "commit": "", "pr": "", "sessionUrl": false }
 }

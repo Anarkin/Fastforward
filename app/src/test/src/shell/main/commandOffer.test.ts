@@ -1,3 +1,4 @@
+import { brand } from '../../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -14,15 +15,15 @@ import { closeViews, withView } from '../../../helpers/harness';
 import { noticesOf } from './shellFixtures';
 import { FakeHost } from '../../../helpers/fakeHost';
 
-suite('Offering the ff command', () => {
-  const noGit = path.join(os.tmpdir(), 'fastforward-no-git');
+suite('Offering the command of the terminal', () => {
+  const noGit = path.join(os.tmpdir(), 'no-git');
 
   const { log, error: logged } = recordingLog();
   failOnErrorsLogged(logged);
 
   afterAll(closeViews);
 
-  test('offers ff once, in a notice, where the app installs it and it is not installed, as an update brings it to copies of the app no installer sets up', async () => {
+  test('offers the command once, in a notice, where the app installs it and it is not installed, as an update brings it to copies of the app no installer sets up', async () => {
     const host = new FakeHost();
     host.commandPlace = true;
     await withView(
@@ -43,7 +44,7 @@ suite('Offering the ff command', () => {
     );
   });
 
-  test('offers no ff that is installed, or that another ff stands in the way of', async () => {
+  test('offers no command that is installed, or that another stands in the way of', async () => {
     for (const command of ['installed', 'outdated', 'taken'] as const) {
       const host = new FakeHost();
       host.commandPlace = true;
@@ -61,8 +62,8 @@ suite('Offering the ff command', () => {
     }
   });
 
-  test('installs ff on asking, saying where it went, or why not', async () => {
-    const file = '/usr/local/bin/ff';
+  test('installs the command on asking, saying where it went, or why not', async () => {
+    const file = `/usr/local/bin/${brand.command}`;
     const outcomes: [CommandInstall, ...(readonly [string, Sentence])[]][] = [
       [
         { kind: 'installed', path: file, onPath: true },
@@ -102,7 +103,7 @@ suite('Offering the ff command', () => {
     }
   });
 
-  test('says why ff could not be installed, logging the error', async () => {
+  test('says why the command could not be installed, logging the error', async () => {
     const host = new FakeHost();
     host.commandPlace = true;
     host.command = 'installed';
@@ -120,7 +121,7 @@ suite('Offering the ff command', () => {
         ]);
         takeErrorsLogged(
           logged,
-          /^Installing the ff command failed$/,
+          new RegExp(`^Installing the ${brand.command} command failed$`),
           /^Read-only file system$/,
         );
       },
@@ -130,7 +131,7 @@ suite('Offering the ff command', () => {
     );
   });
 
-  test('installs no ff where the app leaves it to an installer, whatever the page asks', async () => {
+  test('installs no command where the app leaves it to an installer, whatever the page asks', async () => {
     const host = new FakeHost();
     await withView(
       log,

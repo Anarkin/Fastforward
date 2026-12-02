@@ -261,13 +261,13 @@ suite('Git tool showing diffs', () => {
   });
 
   suite('with a repository with a merge open in a tab', () => {
-    let fastforward: GitTool;
+    let tool: GitTool;
     let page: FakePage;
     let connection: Connection;
 
     beforeEach(async () => {
       ({
-        view: fastforward,
+        view: tool,
         page,
         connection,
       } = await openView(log, [repository.root]));
@@ -319,7 +319,7 @@ suite('Git tool showing diffs', () => {
         root: repository.root,
         hash: workingTreeHash,
       });
-      stubMethod(fastforward, 'sendWorkingTree', async (original, ...args) => {
+      stubMethod(tool, 'sendWorkingTree', async (original, ...args) => {
         const workingTree = await original(...args);
         assert.ok(
           typeof workingTree === 'object' &&

@@ -6,11 +6,11 @@
 
 ## Tabs
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Compare two files | Diff any two files, in a repository or not | Advanced | ✅ | Runs the installed git; no Markdown preview |
 | Choose the files | Pick the files compared in the diff, by a dialog or by dropping them | Common | ❌ | Two files only from the commander, by Shift+F3 or Open with Diff |
-| Command line | Compare two files from a terminal, or as the difftool of git | Common | ❌ | `ff` opens folders alone |
+| Command line | Compare two files from a terminal, or as the difftool of git | Common | ❌ | The command of the terminal opens folders alone |
 | Versions of a file | Diff two versions of a file as git keeps them | Common | ✅ |  |
 | Follow changes | Diff the files again once one changes | Core | ✅ |  |
 | Restore after a restart | Open the files compared again once the app starts | Common | ✅ |  |
@@ -21,7 +21,7 @@
 
 ## Showing
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Inline and side by side | Show the two sides in one column or two | Core | ✅ |  |
 | Swap sides | Exchange the old side and the new | Advanced | ❌ |  |
@@ -36,7 +36,7 @@
 
 ## Whitespace and text
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Ignore whitespace | Leave out changes of whitespace alone | Core | ✅ |  |
 | Line endings | Show changes of line endings, or ignore them | Advanced | ✅ | Ignored with the whitespace |
@@ -46,21 +46,21 @@
 
 ## Moving around
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Next change | Move from change to change | Common | ✅ |  |
 | Find in the diff | Search the diff's text | Common | ✅ |  |
 
 ## Not text
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Binary files | Say a file is binary instead of showing a patch | Core | ✅ |  |
 | Image diff | Show the two sides of an image | Core | ✅ | No swipe or onion skin |
 
 ## Changing
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Edit | Edit a side within the diff | Common | ❌ | Open with Editor in the menu of its path opens an editor tab |
 | Copy a change | Take a change over to the other side | Common | ❌ |  |

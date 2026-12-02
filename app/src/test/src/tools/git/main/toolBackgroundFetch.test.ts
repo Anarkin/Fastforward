@@ -12,7 +12,7 @@ import {
 } from '../../../../helpers/harness';
 
 suite('Git tool fetching by itself', () => {
-  const noGit = path.join(os.tmpdir(), 'fastforward-no-git');
+  const noGit = path.join(os.tmpdir(), 'no-git');
 
   const { log, error: logged } = recordingLog();
   failOnErrorsLogged(logged);
@@ -21,7 +21,7 @@ suite('Git tool fetching by itself', () => {
 
   test('fetches the active repository first, then the rest in tab order', async () => {
     const [first, second, third] = ['first', 'second', 'third'].map((name) =>
-      path.join(os.tmpdir(), `fastforward-${name}`),
+      path.join(os.tmpdir(), `fetched-${name}`),
     );
     const own = await openView(
       log,

@@ -25,7 +25,7 @@
   - `.shells`: what starts real shells: the terminal's shells and the login shell `src/boot/shellPath.ts` reads the environment from
   - `.system`: what starts other programs of the system, as `reg.exe`, `taskkill` and esbuild
   - `.7zip`: anything that runs 7-Zip: the `sevenZip*.ts` modules of `src/tools/commander/main/` and the archives of the playground; after `npm run build`, which fetches it
-  - packaging, every test of `src/test/build/`: `esbuild.config.mts`, `build/`, the `ff` scripts and the Explorer menu
+  - packaging, every test of `src/test/build/`: `esbuild.config.mts`, `build/`, the scripts of the terminal command and the Explorer menu
 
 ## Committing and pushing
 

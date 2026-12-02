@@ -14,7 +14,7 @@ import {
 import { PatchBudget, type ReadPatch } from './patchBudget';
 import { parseChanges } from './rawChanges';
 
-const keptMarkerText = `\u0001fastforward-diff-tree ${randomBytes(16).toString('hex')} `;
+const keptMarkerText = `\u0001diff-tree ${randomBytes(16).toString('hex')} `;
 
 const keptMarker = Buffer.from(keptMarkerText, 'latin1');
 

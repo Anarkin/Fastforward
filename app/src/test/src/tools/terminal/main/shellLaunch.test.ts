@@ -1,3 +1,4 @@
+import { brand } from '../../../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -138,12 +139,12 @@ suite('Shell launch', () => {
     assert.strictEqual((await launched({})).cwd, '/home/me');
   });
 
-  test('tells programs they run in a 256-color, true-color terminal of Fastforward, leaving out the variables of Electron and of Fastforward itself', async () => {
+  test('tells programs they run in a 256-color, true-color terminal of the app, leaving out the variables of Electron and of the app itself', async () => {
     const { env } = await launched({
       env: {
         PATH: '/usr/bin',
         ELECTRON_RUN_AS_NODE: '1',
-        FASTFORWARD_DEV: '1',
+        [`${brand.envPrefix}DEV`]: '1',
         EMPTY: undefined,
       },
     });
@@ -151,18 +152,18 @@ suite('Shell launch', () => {
       PATH: '/usr/bin',
       TERM: 'xterm-256color',
       COLORTERM: 'truecolor',
-      TERM_PROGRAM: 'Fastforward',
+      TERM_PROGRAM: brand.name,
       TERM_PROGRAM_VERSION: '22.0.0',
     });
   });
 
   test('leaves out what the AppImage it runs from adds to the environment, as zsh runs every program under the ARGV0 of the AppImage and programs loaded the libraries inside it', async () => {
-    const mounted = '/tmp/.mount_FastfoAbc';
+    const mounted = '/tmp/.mount_SampleAbc';
     const { env } = await launched({
       env: {
-        APPIMAGE: '/home/me/Fastforward.AppImage',
+        APPIMAGE: '/home/me/Sample.AppImage',
         APPDIR: mounted,
-        ARGV0: 'Fastforward.AppImage',
+        ARGV0: 'Sample.AppImage',
         OWD: '/home/me',
         PATH: `${mounted}:${mounted}/usr/sbin:/usr/local/bin:/usr/bin`,
         LD_LIBRARY_PATH: `${mounted}/usr/lib`,
@@ -202,7 +203,7 @@ suite('Shell launch', () => {
     );
   });
 
-  test('gives a UTF-8 locale on macOS when Fastforward was started without one, as from the Dock', async () => {
+  test('gives a UTF-8 locale on macOS when the app was started without one, as from the Dock', async () => {
     assert.strictEqual(
       (await launched({ platform: 'darwin', env: {} })).env.LANG,
       'en_US.UTF-8',

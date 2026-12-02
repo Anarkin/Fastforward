@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -17,7 +18,7 @@ import { dragged, heldKey, paced, sleep, wheelNotches } from './perfInput';
 import { commitRow } from '../e2e/commitRows';
 import { fileRow } from '../e2e/fileRows';
 
-const placed = process.env.FASTFORWARD_PERF_WINDOW;
+const placed = process.env[`${brand.envPrefix}PERF_WINDOW`];
 
 function git(cwd: string, args: readonly string[]): string {
   const ran = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });

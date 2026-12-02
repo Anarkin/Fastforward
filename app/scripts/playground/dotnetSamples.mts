@@ -1,7 +1,7 @@
 const playgroundCs = `using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 
-namespace Fastforward.Playground;
+namespace Sample.Playground;
 
 public enum Kind { Text, Image, Archive, Program }
 
@@ -97,7 +97,7 @@ const playgroundCsChanged = playgroundCs
   .replace('.ThenBy(file => file.Name)', '');
 
 export const dotnetFiles: Readonly<Record<string, string>> = {
-  'Program.cs': `using Fastforward.Playground;
+  'Program.cs': `using Sample.Playground;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<IPlaygroundRepository, PlaygroundRepository>();
@@ -116,7 +116,7 @@ await app.RunAsync();
   'Playground.cs': playgroundCs,
   'PlaygroundTests.cs': `using Xunit;
 
-namespace Fastforward.Playground.Tests;
+namespace Sample.Playground.Tests;
 
 public class DescribeTests
 {
@@ -155,7 +155,7 @@ Console.WriteLine(JsonConvert.SerializeObject(files, Formatting.Indented));
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <RootNamespace>Fastforward.Playground</RootNamespace>
+    <RootNamespace>Sample.Playground</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
@@ -309,7 +309,7 @@ else
 </body>
 </html>
 `,
-  'MainWindow.xaml': `<Window x:Class="Fastforward.Playground.MainWindow"
+  'MainWindow.xaml': `<Window x:Class="Sample.Playground.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Playground" Height="450" Width="800">
@@ -336,7 +336,7 @@ else
   </data>
 </root>
 `,
-  'Library.fs': `module Fastforward.Playground.Library
+  'Library.fs': `module Sample.Playground.Library
 
 open System
 

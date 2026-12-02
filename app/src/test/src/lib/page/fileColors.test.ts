@@ -43,7 +43,7 @@ suite('Commander file colors', () => {
       'display.cpl',
       'wizard.hta',
       'build.bat',
-      'ff.cmd',
+      'run.cmd',
       'cleanup.ps1',
       'legacy.vbs',
       'old.vbe',

@@ -22,7 +22,7 @@ suite('The target of a copy on disk', () => {
 
   test('refuses a folder into itself through a link inside it, as copying it there would never end', async () => {
     const root = fs.realpathSync.native(
-      fs.mkdtempSync(path.join(os.tmpdir(), 'fastforward-targets-')),
+      fs.mkdtempSync(path.join(os.tmpdir(), 'transfer-targets-')),
     );
     made.push(root);
     const folder = path.join(root, 'folder');
@@ -58,7 +58,7 @@ suite('The target of a copy on disk', () => {
 
   test('refuses an item of an archive into itself or the folder it is in through another path to the archive, as a move added it over itself and then deleted it', async () => {
     const root = fs.realpathSync.native(
-      fs.mkdtempSync(path.join(os.tmpdir(), 'fastforward-targets-')),
+      fs.mkdtempSync(path.join(os.tmpdir(), 'transfer-targets-')),
     );
     made.push(root);
     const folder = path.join(root, 'folder');

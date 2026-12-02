@@ -14,7 +14,7 @@ import { FakeHost } from '../../../helpers/fakeHost';
 import { defaultSettings } from '../../../helpers/fixtures';
 
 suite('Shell with no tab open', () => {
-  const noGit = path.join(os.tmpdir(), 'fastforward-no-git');
+  const noGit = path.join(os.tmpdir(), 'no-git');
 
   const { log, error: logged } = recordingLog();
   failOnErrorsLogged(logged);
@@ -185,7 +185,7 @@ suite('Shell with no tab open', () => {
     );
   });
 
-  test('tells the page whether it can install ff, which only the app on macOS and an AppImage do, leaving it to the installer on Windows and the package on Linux', async () => {
+  test('tells the page whether it can install the command, which only the app on macOS and an AppImage do, leaving it to the installer on Windows and the package on Linux', async () => {
     for (const installable of [false, true]) {
       const host = new FakeHost();
       host.commandPlace = installable;

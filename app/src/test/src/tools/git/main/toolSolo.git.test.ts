@@ -141,14 +141,14 @@ suite('Git tool applying Solo', () => {
   });
 
   suite('with its tab open', () => {
-    let fastforward: GitTool;
+    let tool: GitTool;
     let page: FakePage;
     let connection: Connection;
     let store: FakeStore;
 
     beforeEach(async () => {
       ({
-        view: fastforward,
+        view: tool,
         page,
         connection,
         store,
@@ -160,7 +160,7 @@ suite('Git tool applying Solo', () => {
     test('stops reading the history for Solo once it is toggled again, showing only the history asked for last, as the first was read whole and laid out first', async () => {
       const held = gate();
       const signals: AbortSignal[] = [];
-      stubMethod(fastforward, 'listFullHistory', async (original, ...args) => {
+      stubMethod(tool, 'listFullHistory', async (original, ...args) => {
         const signal = args.find((arg) => arg instanceof AbortSignal);
         assert.ok(signal instanceof AbortSignal);
         signals.push(signal);

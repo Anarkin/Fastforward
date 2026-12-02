@@ -2,7 +2,7 @@
   "darwin": {
     "src/test/architecture.test.ts": 0,
     "src/test/build/build.test.ts": 3,
-    "src/test/build/ffScripts.test.ts": 1,
+    "src/test/build/commandScripts.test.ts": 1,
     "src/test/build/fuses.test.ts": 0,
     "src/test/build/installer.test.ts": 0,
     "src/test/capabilities.test.ts": 0,
@@ -1066,7 +1066,7 @@
   "linux": {
     "src/test/architecture.test.ts": 0,
     "src/test/build/build.test.ts": 2,
-    "src/test/build/ffScripts.test.ts": 0,
+    "src/test/build/commandScripts.test.ts": 0,
     "src/test/build/fuses.test.ts": 0,
     "src/test/build/installer.test.ts": 0,
     "src/test/capabilities.test.ts": 0,
@@ -2130,7 +2130,7 @@
   "win32": {
     "src/test/architecture.test.ts": 0,
     "src/test/build/build.test.ts": 3,
-    "src/test/build/ffScripts.test.ts": 6,
+    "src/test/build/commandScripts.test.ts": 6,
     "src/test/build/fuses.test.ts": 0,
     "src/test/build/installer.test.ts": 3,
     "src/test/capabilities.test.ts": 0,

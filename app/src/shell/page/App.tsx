@@ -189,4 +189,4 @@ export function App({ name, post, listen, dropFiles }: Props) {
   );
 }
 
-const tellCellGrid = (grid: CellReport) => window.fastforward.setCellGrid(grid);
+const tellCellGrid = (grid: CellReport) => window.bridge.setCellGrid(grid);

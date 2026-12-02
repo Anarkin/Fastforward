@@ -91,7 +91,7 @@ suite('App', () => {
       try {
         for (const [url, color] of [
           ['https://example.com/', '#ff0000'],
-          ['fastforward://app/index.html', '#00ff00'],
+          ['app://app/index.html', '#00ff00'],
         ]) {
           ipcMain.emit(
             'windowButtonColor',

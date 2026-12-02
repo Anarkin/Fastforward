@@ -1,3 +1,4 @@
+import { brand } from '../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import { suite, test } from 'vitest';
@@ -9,10 +10,10 @@ import {
 } from '../../../boot/explorerMenu';
 import { strings } from '../../../lib/shared/strings';
 
-const installed = 'C:\\Users\\me\\AppData\\Local\\Programs\\fastforward';
-const executable = `${installed}\\Fastforward.exe`;
+const installed = 'C:\\Users\\me\\AppData\\Local\\Programs\\sample';
+const executable = `${installed}\\Sample.exe`;
 const exists = (file: string) =>
-  file === `${installed}\\Uninstall Fastforward.exe`;
+  file === `${installed}\\Uninstall ${brand.name}.exe`;
 
 function menuOf(app: string): readonly RegistryValue[] {
   const menu = explorerMenuOf('win32', app, () => true);
@@ -22,9 +23,8 @@ function menuOf(app: string): readonly RegistryValue[] {
 
 suite('Explorer menu', () => {
   test('reads the values a query of the registry prints under each key of the menu, the default one by its parentheses, as Windows names it in its own language', () => {
-    const folder = 'Software\\Classes\\Directory\\shell\\Fastforward';
-    const inside =
-      'Software\\Classes\\Directory\\Background\\shell\\Fastforward';
+    const folder = `Software\\Classes\\Directory\\shell\\${brand.name}`;
+    const inside = `Software\\Classes\\Directory\\Background\\shell\\${brand.name}`;
     const command = `"${executable}" -- "%V\\."`;
     const output = [
       '',
@@ -58,7 +58,7 @@ suite('Explorer menu', () => {
     assert.strictEqual(
       explorerMenuOf(
         'win32',
-        'C:\\Code\\Fastforward\\app\\release\\win-unpacked\\Fastforward.exe',
+        'C:\\Code\\Sample\\app\\release\\win-unpacked\\Sample.exe',
         exists,
       ),
       undefined,
@@ -70,9 +70,8 @@ suite('Explorer menu', () => {
   });
 
   test('opens the folder right-clicked, or the one whose empty space was, in the app, showing its icon and a label from the strings, which is why the app adds it rather than the installer', () => {
-    const folder = 'Software\\Classes\\Directory\\shell\\Fastforward';
-    const inside =
-      'Software\\Classes\\Directory\\Background\\shell\\Fastforward';
+    const folder = `Software\\Classes\\Directory\\shell\\${brand.name}`;
+    const inside = `Software\\Classes\\Directory\\Background\\shell\\${brand.name}`;
     const command = `"${executable}" -- "%V\\."`;
     assert.deepStrictEqual(explorerMenuOf('win32', executable, exists), [
       { key: folder, name: undefined, data: strings.app.explorerMenuEntry },

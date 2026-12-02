@@ -45,7 +45,7 @@ function features(changedEvery: number): string {
   return [
     '# FEATURES',
     '',
-    '| Feature | What it does | Key | Tier | Fastforward | Notes |',
+    '| Feature | What it does | Key | Tier | State | Notes |',
     '| --- | --- | --- | --- | --- | --- |',
     ...rows,
     '',

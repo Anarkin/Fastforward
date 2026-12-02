@@ -1,3 +1,4 @@
+import { brand } from '../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { EventEmitter } from 'node:events';
 import { suite, test } from 'vitest';
@@ -122,7 +123,7 @@ suite('Updates', () => {
     aborted.updates.startAfter(
       Promise.reject(
         Object.assign(
-          new Error("ERR_ABORTED (-3) loading 'fastforward://app/index.html'"),
+          new Error("ERR_ABORTED (-3) loading 'app://app/index.html'"),
           { code: 'ERR_ABORTED', errno: -3 },
         ),
       ),
@@ -322,9 +323,7 @@ suite('Updates', () => {
       `info: ${strings.messages.updateAvailable('7.0.0')}`,
     ]);
     updates.install();
-    assert.deepStrictEqual(opened, [
-      'https://github.com/Anarkin/Fastforward/releases/tag/v7.0.0',
-    ]);
+    assert.deepStrictEqual(opened, [`${brand.releases}/tag/v7.0.0`]);
     assert.deepStrictEqual(updater.installs, []);
   });
 

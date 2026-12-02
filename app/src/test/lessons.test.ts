@@ -177,7 +177,7 @@ suite('Lessons from past mistakes', () => {
     );
   });
 
-  test('starts the app of an end-to-end test at a scale by the scale of launchApp alone, which a test asking for one passes rather than FASTFORWARD_TEST_SCALE, as each file named the switch of Chromium itself after the one the variable gave and only the order of the two picked the scale', () => {
+  test('starts the app of an end-to-end test at a scale by the scale of launchApp alone, which a test asking for one passes rather than the variable of the scale, as each file named the switch of Chromium itself after the one the variable gave and only the order of the two picked the scale', () => {
     assert.deepStrictEqual(filesWith('test/e2e', /force-device-scale-factor/), [
       'test/e2e/appLaunch.ts',
     ]);

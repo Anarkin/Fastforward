@@ -1,3 +1,4 @@
+import { brand } from '../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { updateMode } from '../../../boot/installation';
@@ -5,30 +6,30 @@ import { updateMode } from '../../../boot/installation';
 const writable = (folder: string) => folder !== '/opt/apps';
 
 suite('Installation', () => {
-  const installed = 'C:\\Users\\a\\AppData\\Local\\Programs\\fastforward';
+  const installed = 'C:\\Users\\a\\AppData\\Local\\Programs\\sample';
   const exists = (file: string) =>
-    file === `${installed}\\Uninstall Fastforward.exe` ||
-    file === '/opt/Fastforward/resources/package-type';
+    file === `${installed}\\Uninstall ${brand.name}.exe` ||
+    file === '/opt/Sample/resources/package-type';
 
   test('installs updates only in an installed app on Windows or Linux, and on macOS only says one is out, as Squirrel.Mac installs only updates signed with a Developer ID, and the macOS app is only ad-hoc signed', () => {
-    const executable = `${installed}\\Fastforward.exe`;
+    const executable = `${installed}\\Sample.exe`;
     assert.strictEqual(
       updateMode(false, 'win32', executable, exists),
       'install',
     );
     assert.strictEqual(
-      updateMode(false, 'linux', '/opt/Fastforward/fastforward', exists, {}),
+      updateMode(false, 'linux', '/opt/Sample/sample', exists, {}),
       'install',
     );
     assert.strictEqual(
       updateMode(
         false,
         'linux',
-        '/tmp/.mount_FastfoXy12/fastforward',
+        '/tmp/.mount_SampleXy12/sample',
         exists,
         {
-          APPIMAGE: '/home/a/Applications/Fastforward.AppImage',
-          APPDIR: '/tmp/.mount_FastfoXy12',
+          APPIMAGE: '/home/a/Applications/Sample.AppImage',
+          APPDIR: '/tmp/.mount_SampleXy12',
         },
         () => true,
       ),
@@ -43,14 +44,14 @@ suite('Installation', () => {
 
   test('only says an update is out for an AppImage in a folder it cannot write to, as the updater deletes the AppImage before moving the update into its folder, so the move failing left no app', () => {
     const appImage = {
-      APPIMAGE: '/opt/apps/Fastforward.AppImage',
-      APPDIR: '/tmp/.mount_FastfoXy12',
+      APPIMAGE: '/opt/apps/Sample.AppImage',
+      APPDIR: '/tmp/.mount_SampleXy12',
     };
     assert.strictEqual(
       updateMode(
         false,
         'linux',
-        '/tmp/.mount_FastfoXy12/fastforward',
+        '/tmp/.mount_SampleXy12/sample',
         exists,
         appImage,
         writable,
@@ -58,33 +59,21 @@ suite('Installation', () => {
       'notify',
     );
     assert.strictEqual(
-      updateMode(
-        false,
-        'linux',
-        '/opt/Fastforward/fastforward',
-        exists,
-        {},
-        writable,
-      ),
+      updateMode(false, 'linux', '/opt/Sample/sample', exists, {}, writable),
       'install',
     );
   });
 
   test('leaves a Windows app it did not install alone, as one run from win-unpacked, where an update would install a second copy', () => {
     assert.strictEqual(
-      updateMode(
-        false,
-        'win32',
-        'C:\\Tools\\Fastforward\\Fastforward.exe',
-        exists,
-      ),
+      updateMode(false, 'win32', 'C:\\Tools\\Sample\\Sample.exe', exists),
       'off',
     );
     assert.strictEqual(
       updateMode(
         false,
         'win32',
-        'C:\\Users\\a\\AppData\\Local\\Temp\\2abc\\Fastforward.exe',
+        'C:\\Users\\a\\AppData\\Local\\Temp\\2abc\\Sample.exe',
         exists,
       ),
       'off',
@@ -93,13 +82,7 @@ suite('Installation', () => {
 
   test('leaves a Linux app run neither as an AppImage nor from the deb alone, as an extracted AppImage, which the updater checks nothing for, so a check said it was up to date', () => {
     assert.strictEqual(
-      updateMode(
-        false,
-        'linux',
-        '/home/a/squashfs-root/fastforward',
-        exists,
-        {},
-      ),
+      updateMode(false, 'linux', '/home/a/squashfs-root/sample', exists, {}),
       'off',
     );
   });
@@ -113,14 +96,14 @@ suite('Installation', () => {
       updateMode(
         false,
         'linux',
-        '/home/a/squashfs-root/fastforward',
+        '/home/a/squashfs-root/sample',
         exists,
         inherited,
       ),
       'off',
     );
     assert.strictEqual(
-      updateMode(false, 'linux', '/home/a/squashfs-root/fastforward', exists, {
+      updateMode(false, 'linux', '/home/a/squashfs-root/sample', exists, {
         APPIMAGE: inherited.APPIMAGE,
       }),
       'off',
@@ -129,7 +112,7 @@ suite('Installation', () => {
       updateMode(
         false,
         'linux',
-        '/tmp/.mount_SomeIDqW3e2/fastforward',
+        '/tmp/.mount_SomeIDqW3e2/sample',
         exists,
         inherited,
       ),

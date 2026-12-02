@@ -1,3 +1,4 @@
+import { brand } from '../../../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -153,7 +154,7 @@ suite('Commander tool in archives', () => {
           fs.readFileSync(
             path.join(
               path.dirname(path.dirname(copy)),
-              '.fastforward-copy.json',
+              `.${brand.slug}-copy.json`,
             ),
             'utf8',
           ),
@@ -215,7 +216,7 @@ suite('Commander tool in archives', () => {
 
       const markOfCopy = () =>
         fs.readFileSync(
-          path.join(path.dirname(holding), '.fastforward-copy.json'),
+          path.join(path.dirname(holding), `.${brand.slug}-copy.json`),
           'utf8',
         );
       const putBackMark = markOfCopy();

@@ -81,7 +81,7 @@ suite('Git tool cloning repositories', () => {
 
   test('offers the folder last cloned into, or the home folder, with the URL on the clipboard only when it is one that clones', async () => {
     const host = new FakeHost();
-    host.clipboard = 'git@github.com:Anarkin/Fastforward.git\n';
+    host.clipboard = 'git@github.com:someone/Sample.git\n';
     await withView(
       log,
       [],
@@ -89,7 +89,7 @@ suite('Git tool cloning repositories', () => {
         await view.connection.receive({ type: 'openClone' });
         assert.deepStrictEqual(lastView(view), {
           kind: 'form',
-          url: 'git@github.com:Anarkin/Fastforward.git',
+          url: 'git@github.com:someone/Sample.git',
           folder: os.homedir(),
           name: '',
         });
@@ -112,7 +112,7 @@ suite('Git tool cloning repositories', () => {
 
   test('offers the folder the commander clones into, with the URL on the clipboard, in place of a form shown already', async () => {
     const host = new FakeHost();
-    host.clipboard = 'git@github.com:Anarkin/Fastforward.git\n';
+    host.clipboard = 'git@github.com:someone/Sample.git\n';
     const here = into('here');
     await withView(
       log,
@@ -123,7 +123,7 @@ suite('Git tool cloning repositories', () => {
         await view.view.cloneInto(here);
         assert.deepStrictEqual(lastView(view), {
           kind: 'form',
-          url: 'git@github.com:Anarkin/Fastforward.git',
+          url: 'git@github.com:someone/Sample.git',
           folder: here,
           name: '',
         });

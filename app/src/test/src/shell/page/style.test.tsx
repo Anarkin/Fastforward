@@ -573,7 +573,7 @@ suite('Style', () => {
       withClass(
         rendered(
           <Crash
-            title="Fastforward"
+            title="Sample"
             error={new Error('boom')}
             onReload={noop}
             listen={() => noop}

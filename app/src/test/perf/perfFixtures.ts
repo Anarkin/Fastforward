@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -66,18 +67,20 @@ const sampled = [
   'disabled-by-default-devtools.timeline.stack',
 ];
 
-const startMark = 'fastforward-perf-start';
-const endMark = 'fastforward-perf-end';
+const startMark = 'perf-start';
+const endMark = 'perf-end';
 
-const isUncapped = () => process.env.FASTFORWARD_PERF_UNCAPPED === '1';
+const isUncapped = () => process.env[`${brand.envPrefix}PERF_UNCAPPED`] === '1';
 
-const isSampled = () => process.env.FASTFORWARD_PERF_PROFILE === '1';
+const isSampled = () => process.env[`${brand.envPrefix}PERF_PROFILE`] === '1';
 
 const asked = () =>
-  (process.env.FASTFORWARD_PERF_CATEGORIES ?? '').split(',').filter(Boolean);
+  (process.env[`${brand.envPrefix}PERF_CATEGORIES`] ?? '')
+    .split(',')
+    .filter(Boolean);
 
 function withGlidingAsked(settings: unknown): unknown {
-  const gliding = process.env.FASTFORWARD_PERF_SMOOTH;
+  const gliding = process.env[`${brand.envPrefix}PERF_SMOOTH`];
   if (
     gliding === undefined ||
     typeof settings !== 'object' ||
@@ -157,7 +160,7 @@ export function launchedForPerf(
 const bundles = new Map<string, readonly string[] | undefined>();
 
 const bundledSource: SourceOf = (url, line) => {
-  const prefix = 'fastforward://app/';
+  const prefix = 'app://app/';
   if (!url.startsWith(prefix)) {
     return undefined;
   }

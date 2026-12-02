@@ -20,7 +20,7 @@ export const componentStates: Readonly<Record<string, string>> = {
   'lib/page/cellTable.ts table':
     'made once: the table of cell widths, loaded once for the page and read from the module as mounted',
   'lib/page/dialogDrag.ts place':
-    'a moment: where a dialog was dragged while open; the dialogs are modal, so a tab change comes only from outside, as ff',
+    'a moment: where a dialog was dragged while open; the dialogs are modal, so a tab change comes only from outside, as the command of the terminal',
   'lib/page/images.tsx broken':
     'a measure: true once an image failed to draw, found again as it loads anew',
   'lib/page/images.tsx shown':
@@ -186,13 +186,13 @@ export const componentStates: Readonly<Record<string, string>> = {
   'tools/git/page/cappedVirtualizer.ts scrolling':
     'made once: the scroll options made once around the capped scroll of the list',
   'tools/git/page/clonePopup.tsx edited':
-    'a moment: whether the modal clone form was edited; it stays mounted through a tab change from outside, as ff',
+    'a moment: whether the modal clone form was edited; it stays mounted through a tab change from outside, as the command of the terminal',
   'tools/git/page/clonePopup.tsx folder':
-    'a moment: typed in the modal clone dialog, which stays mounted through a tab change from outside, as ff',
+    'a moment: typed in the modal clone dialog, which stays mounted through a tab change from outside, as the command of the terminal',
   'tools/git/page/clonePopup.tsx name':
-    'a moment: typed in the modal clone dialog, which stays mounted through a tab change from outside, as ff',
+    'a moment: typed in the modal clone dialog, which stays mounted through a tab change from outside, as the command of the terminal',
   'tools/git/page/clonePopup.tsx url':
-    'a moment: typed in the modal clone dialog, which stays mounted through a tab change from outside, as ff',
+    'a moment: typed in the modal clone dialog, which stays mounted through a tab change from outside, as the command of the terminal',
   'lib/page/columnStatusLine.tsx said':
     'a moment: the status before a load began, held through the load and read anew from the column once mounted',
   'tools/git/page/commitList.tsx asking':

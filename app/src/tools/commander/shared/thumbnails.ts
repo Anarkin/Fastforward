@@ -13,7 +13,7 @@ export function thumbnailSourceOf(url: URL): IconSource | undefined {
   return paneFileOf(url, thumbnailRoute);
 }
 
-export const madeThumbnailHeader = 'x-fastforward-thumbnail';
+export const madeThumbnailHeader = 'x-made-thumbnail';
 
 export const maxThumbnailBytes = 1024 * 1024;
 

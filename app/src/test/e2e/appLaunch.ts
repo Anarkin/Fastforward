@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import { noOpeningSwitch } from '../../shell/shared/opening';
 import { spawnSync, type ChildProcess } from 'node:child_process';
 import * as path from 'node:path';
@@ -122,13 +123,16 @@ export function savedTabs(
 
 export function schemeAsked(): { colorScheme: 'light' | 'dark' } {
   return {
-    colorScheme: process.env.FASTFORWARD_TEST_LIGHT === '1' ? 'light' : 'dark',
+    colorScheme:
+      process.env[`${brand.envPrefix}TEST_LIGHT`] === '1' ? 'light' : 'dark',
   };
 }
 
 function scaleAsked(scale: number | undefined): string[] {
   const asked =
-    scale === undefined ? process.env.FASTFORWARD_TEST_SCALE : String(scale);
+    scale === undefined
+      ? process.env[`${brand.envPrefix}TEST_SCALE`]
+      : String(scale);
   return asked === undefined || asked === ''
     ? []
     : [`--force-device-scale-factor=${asked}`];
@@ -186,7 +190,7 @@ export async function launchApp(
       );
     }
   });
-  const display = Number(process.env.FASTFORWARD_TEST_DISPLAY ?? '');
+  const display = Number(process.env[`${brand.envPrefix}TEST_DISPLAY`] ?? '');
   if (Number.isInteger(display) && display > 0) {
     void app
       .evaluate(({ app: started, BrowserWindow, screen }, number) => {

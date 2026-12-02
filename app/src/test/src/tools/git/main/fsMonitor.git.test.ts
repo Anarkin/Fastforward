@@ -59,7 +59,7 @@ suite('A file system monitor the repository sets', () => {
       (command: string, args: readonly string[], options: object) => {
         if (args.includes('core.fsmonitor') && failed === 0) {
           failed++;
-          return spawn('fastforward-no-such-git', [], options);
+          return spawn('no-such-git', [], options);
         }
         return spawn(command, args, options);
       },

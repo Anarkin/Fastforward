@@ -59,7 +59,7 @@ suite('The routes of the app', () => {
       comparedImageRoute,
     ]) {
       const response = await respond(
-        new Request(`fastforward://app${route}?file=drawing.svg`),
+        new Request(`app://app${route}?file=drawing.svg`),
       );
 
       assert.deepStrictEqual(
@@ -84,7 +84,7 @@ suite('The routes of the app', () => {
 
   test('keeps the part of a file it serves for a range asked for', async () => {
     const response = await respond(
-      new Request(`fastforward://app${viewedFileRoute}?file=drawing.svg`, {
+      new Request(`app://app${viewedFileRoute}?file=drawing.svg`, {
         headers: { range: 'bytes=0-9' },
       }),
     );
@@ -101,7 +101,7 @@ suite('The routes of the app', () => {
 
   test('serves its own page and the files of its build without that policy, as the page has a policy of its own and its workers would take that one', async () => {
     for (const file of ['index.html', 'webview.js', 'theme.css']) {
-      const response = await respond(new Request(`fastforward://app/${file}`));
+      const response = await respond(new Request(`app://app/${file}`));
 
       assert.deepStrictEqual(
         headersOf(response),

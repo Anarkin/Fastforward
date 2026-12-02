@@ -6,7 +6,7 @@
 
 ## Folders
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Two sides | List a folder on each of two sides | Common | ✅ | No bar of buttons |
 | Switch sides | Move between the sides | Common | ✅ |  |
@@ -30,7 +30,7 @@
 
 ## Listing
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Details | List the name, extension, size and date of each file | Core | ✅ |  |
 | Columns | Choose the details the list shows | Common | ❌ | Name, extension, size and date alone |
@@ -51,7 +51,7 @@
 
 ## Marking
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Mark files | Mark files to act on them together | Core | ✅ |  |
 | Mark all | Mark every file | Core | ✅ |  |
@@ -61,7 +61,7 @@
 
 ## Files
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Open a file | Open a file in its app | Core | ✅ |  |
 | Open with | Open a file in an app chosen for it | Core | 🟡 | Through the menu of Windows alone |
@@ -89,7 +89,7 @@
 
 ## Viewing
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | View a file | Show a file without its app | Common | ✅ |  |
 | Quick view | Show the selected file on the other side as it is selected | Common | ❌ |  |
@@ -98,7 +98,7 @@
 
 ## Archives
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Browse an archive | Go into an archive as into a folder | Common | ✅ | Whatever 7-Zip opens |
 | Follow changes | List an archive again once it changes | Advanced | ✅ |  |
@@ -126,7 +126,7 @@
 
 ## More
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Search files | Find files by name or content in the subfolders | Core | 🟡 | By name alone, through flat view and its filter; not by content, size or date |
 | Compare folders | Mark the files that differ between the two sides | Common | ❌ |  |

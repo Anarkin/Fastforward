@@ -14,10 +14,10 @@ import {
 suite('Clone', () => {
   test('names the folder after the last part of the URL, without .git, as git does', () => {
     for (const [url, name] of [
-      ['git@github.com:Anarkin/Fastforward.git', 'Fastforward'],
-      ['https://github.com/Anarkin/Fastforward.git', 'Fastforward'],
-      ['https://github.com/Anarkin/Fastforward/', 'Fastforward'],
-      ['https://github.com/Anarkin/Fastforward.git/', 'Fastforward'],
+      ['git@github.com:someone/Sample.git', 'Sample'],
+      ['https://github.com/someone/Sample.git', 'Sample'],
+      ['https://github.com/someone/Sample/', 'Sample'],
+      ['https://github.com/someone/Sample.git/', 'Sample'],
       ['ssh://git@example.com:2222/team/app.git', 'app'],
       ['https://dev.azure.com/org/project/_git/service', 'service'],
       ['git@example.com:app', 'app'],
@@ -104,8 +104,8 @@ suite('Clone', () => {
 
   test('takes a URL from the clipboard only when it is one that clones', () => {
     for (const [text, url] of [
-      ['https://github.com/Anarkin/Fastforward.git', undefined],
-      [' git@github.com:Anarkin/Fastforward.git\n', undefined],
+      ['https://github.com/someone/Sample.git', undefined],
+      [' git@github.com:someone/Sample.git\n', undefined],
       ['ssh://git@example.com/app.git', undefined],
       ['git://example.com/app.git', undefined],
       ['http://example.com/app', undefined],

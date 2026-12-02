@@ -62,7 +62,7 @@ const kindsByColor = new Map(
   kinds.map(({ kind }, index) => [colorOf(index), kind]),
 );
 
-const themeName = 'fastforward';
+const themeName = 'app';
 
 export const theme: ThemeRegistrationRaw = {
   name: themeName,

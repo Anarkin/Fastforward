@@ -51,13 +51,13 @@ suite('Git tool of one repository', () => {
   });
 
   suite('with its tab open', () => {
-    let fastforward: GitTool;
+    let tool: GitTool;
     let page: FakePage;
     let connection: Connection;
 
     beforeEach(async () => {
       ({
-        view: fastforward,
+        view: tool,
         page,
         connection,
       } = await openView(log, [repository.root]));
@@ -241,7 +241,7 @@ suite('Git tool of one repository', () => {
     });
 
     test('shows what git said when a request fails', async () => {
-      stubMethod(fastforward, 'sendTree', () =>
+      stubMethod(tool, 'sendTree', () =>
         runGit(repository.gitPath, repository.root, ['ls-tree', 'no-tree']),
       );
       await connection.receive({

@@ -19,7 +19,7 @@ import { FakeHost } from '../../../helpers/fakeHost';
 const forged = (json: string): ToHost => JSON.parse(json);
 
 suite('Shell with no tab open', () => {
-  const noGit = path.join(os.tmpdir(), 'fastforward-no-git');
+  const noGit = path.join(os.tmpdir(), 'no-git');
 
   const { log, info, warn: warned, error: logged } = recordingLog();
   failOnErrorsLogged(logged);

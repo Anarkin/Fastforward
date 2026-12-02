@@ -134,7 +134,7 @@ suite('PDF documents', () => {
     pdfjs.viewers.length = 0;
     pdfjs.received.length = 0;
     pdfjs.given.length = 0;
-    vi.stubGlobal('document', { baseURI: 'app://fastforward/' });
+    vi.stubGlobal('document', { baseURI: 'app://sample/' });
   });
 
   afterEach(() => {

@@ -67,6 +67,6 @@ export function browserOpening(): OpeningPage {
     later: (run, milliseconds) => {
       setTimeout(run, milliseconds);
     },
-    showWindow: () => window.fastforward.showWindow(),
+    showWindow: () => window.bridge.showWindow(),
   };
 }

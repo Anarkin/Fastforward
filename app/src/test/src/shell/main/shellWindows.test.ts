@@ -39,7 +39,7 @@ const windowsListed = (page: FakePage) =>
   );
 
 suite('Shell with several windows', () => {
-  const noGit = path.join(os.tmpdir(), 'fastforward-no-git');
+  const noGit = path.join(os.tmpdir(), 'no-git');
 
   const { log, error: logged } = recordingLog();
   failOnErrorsLogged(logged);
@@ -212,7 +212,7 @@ suite('Shell with several windows', () => {
     ]);
   });
 
-  test('asks about the folders of ff in a window still shown once the one it took for focused is gone, as a torn-off tab put back left it on the window that closed and swallowed the next ff', async () => {
+  test('asks about the folders of the command in a window still shown once the one it took for focused is gone, as a torn-off tab put back left it on the window that closed and swallowed the next one', async () => {
     const work = tempFolder('work');
     try {
       const { first, second } = await twoWindows(log, noGit);
@@ -225,7 +225,7 @@ suite('Shell with several windows', () => {
     }
   });
 
-  test('asks about the folders of ff in the window with the focus, not in the one whose page reloaded last, as saving the settings reloads every page and left the question in the window behind', async () => {
+  test('asks about the folders of the command in the window with the focus, not in the one whose page reloaded last, as saving the settings reloads every page and left the question in the window behind', async () => {
     const work = tempFolder('work');
     try {
       const { first, second } = await twoWindows(log, noGit);

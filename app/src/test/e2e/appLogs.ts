@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -38,7 +39,10 @@ export function errorsLoggedSince(since: number): string[] {
   return [...profiles].flatMap((profile) => {
     try {
       return errorsIn(
-        fs.readFileSync(path.join(profile, 'logs', 'Fastforward.log'), 'utf8'),
+        fs.readFileSync(
+          path.join(profile, 'logs', `${brand.name}.log`),
+          'utf8',
+        ),
         since,
       );
     } catch {
@@ -57,7 +61,7 @@ export function lastLines(log: string, count: number): string[] {
 export function lastLogged(profile: string, count = 20): string[] {
   try {
     return lastLines(
-      fs.readFileSync(path.join(profile, 'logs', 'Fastforward.log'), 'utf8'),
+      fs.readFileSync(path.join(profile, 'logs', `${brand.name}.log`), 'utf8'),
       count,
     );
   } catch {

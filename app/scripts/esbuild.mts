@@ -1,3 +1,4 @@
+import { brand } from '../src/lib/shared/brand.ts';
 import { type ChildProcess, spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -46,7 +47,7 @@ const restartApp: esbuild.Plugin = {
       const electron: string = createRequire(import.meta.url)('electron');
       app = spawn(electron, ['.'], {
         stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
-        env: { ...process.env, FASTFORWARD_DEV: '1' },
+        env: { ...process.env, [`${brand.envPrefix}DEV`]: '1' },
       });
       app.on('exit', (code) => process.exit(code ?? 0));
     });

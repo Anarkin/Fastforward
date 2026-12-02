@@ -6,9 +6,10 @@ import {
   spawn,
 } from 'node:child_process';
 import type { EventEmitter } from 'node:events';
+import { brand } from '../lib/shared/brand';
 import { realTimer, type Timer } from '../lib/main/timer';
 
-const marker = '__FASTFORWARD_ENV__';
+const marker = `__${brand.envPrefix}ENV__`;
 
 const carried = [
   'PATH',

@@ -1,3 +1,4 @@
+import { brand } from '../../../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
@@ -8,6 +9,7 @@ import {
 
 const integration = path.join('data', 'shellIntegration');
 const zshFolder = path.join(integration, 'zsh');
+const zdotdir = `${brand.envPrefix}ZDOTDIR`;
 
 type Env = Readonly<Record<string, string>>;
 
@@ -113,10 +115,10 @@ suite('Shell integration', () => {
       })
     ).env;
     assert.strictEqual(moved.ZDOTDIR, zshFolder);
-    assert.strictEqual(moved.FASTFORWARD_ZDOTDIR, '/home/me/.config/zsh');
+    assert.strictEqual(moved[zdotdir], '/home/me/.config/zsh');
     const home = (await started('/bin/zsh', { isFile, env: {} })).env;
     assert.strictEqual(home.ZDOTDIR, zshFolder);
-    assert.strictEqual(home.FASTFORWARD_ZDOTDIR, undefined);
+    assert.strictEqual(home[zdotdir], undefined);
   });
 
   test('leaves zsh be when its .zshenv is missing, as zsh would then miss the files of the user', async () => {
@@ -124,7 +126,7 @@ suite('Shell integration', () => {
       env: { ZDOTDIR: '/home/me/.config/zsh' },
     });
     assert.strictEqual(env.ZDOTDIR, '/home/me/.config/zsh');
-    assert.strictEqual(env.FASTFORWARD_ZDOTDIR, undefined);
+    assert.strictEqual(env[zdotdir], undefined);
   });
 
   test('has the Command Prompt tell its folder in its prompt, ahead of the prompt set', async () => {

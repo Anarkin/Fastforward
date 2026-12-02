@@ -1,3 +1,4 @@
+import { brand } from '../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
@@ -28,7 +29,12 @@ const envOn = async (platform: NodeJS.Platform) => {
 };
 
 const printed = (...entries: string[]) =>
-  ['__FASTFORWARD_ENV__', ...entries, '__FASTFORWARD_ENV__', ''].join('\0');
+  [
+    `__${brand.envPrefix}ENV__`,
+    ...entries,
+    `__${brand.envPrefix}ENV__`,
+    '',
+  ].join('\0');
 
 suite('Login shell environment', () => {
   test('starts the shell in a session of its own, away from the terminal the app may have been started from, as an interactive shell in the background stops its whole process group with SIGTTIN, the app included, and one in the foreground takes the terminal over, keeping it once killed', () => {

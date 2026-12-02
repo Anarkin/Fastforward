@@ -1,3 +1,4 @@
+import { brand } from '../src/lib/shared/brand.ts';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -121,7 +122,7 @@ export async function ensureSevenZip({
       `${wanted.url} has the SHA-256 ${sha256} rather than ${wanted.sha256}, so it is left out.`,
     );
   }
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'fastforward-7zip-'));
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), `${brand.slug}-7zip-`));
   try {
     const asset = path.join(work, path.posix.basename(wanted.url));
     fs.writeFileSync(asset, bytes);

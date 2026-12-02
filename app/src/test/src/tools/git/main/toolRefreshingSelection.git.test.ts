@@ -52,13 +52,13 @@ suite('Git tool refreshing one repository', () => {
   const restore = () => restoreRepository(repository, fixture.merge);
 
   suite('with its tab open', () => {
-    let fastforward: GitTool;
+    let tool: GitTool;
     let page: FakePage;
     let connection: Connection;
 
     beforeEach(async () => {
       ({
-        view: fastforward,
+        view: tool,
         page,
         connection,
       } = await openView(log, [repository.root]));
@@ -108,7 +108,7 @@ suite('Git tool refreshing one repository', () => {
         });
         const held = gate();
         let calls = 0;
-        stubMethod(fastforward, 'patchOf', async (original, ...args) => {
+        stubMethod(tool, 'patchOf', async (original, ...args) => {
           calls += 1;
           if (calls === 1) {
             await held.opened;
@@ -141,7 +141,7 @@ suite('Git tool refreshing one repository', () => {
       for (const name of ['commitFiles', 'budgetedPatch']) {
         const held = gate();
         const signals: AbortSignal[] = [];
-        stubMethod(fastforward, name, async (original, ...args) => {
+        stubMethod(tool, name, async (original, ...args) => {
           const signal = args.at(-1);
           assert.ok(signal instanceof AbortSignal);
           if (args[1] === fixture.a) {
@@ -345,7 +345,7 @@ suite('Git tool refreshing one repository', () => {
           hash: workingTreeHash,
         });
         await connection.refresh();
-        stubMethod(fastforward, 'refreshOnce', (original, context) =>
+        stubMethod(tool, 'refreshOnce', (original, context) =>
           original(context, change),
         );
         replaceBuiltin(
@@ -398,11 +398,11 @@ suite('Git tool refreshing one repository', () => {
       try {
         await showTree();
         await connection.refresh();
-        fastforward.reloadSettings();
+        tool.reloadSettings();
         await repository.git('rm', '-q', '-f', 'gone.txt');
         await connection.receive({ type: 'ready' });
         await showTree();
-        stubMethod(fastforward, 'refreshOnce', (original, context) =>
+        stubMethod(tool, 'refreshOnce', (original, context) =>
           original(context, { refs: false, workingTree: true }),
         );
         fs.writeFileSync(made, 'made\n');

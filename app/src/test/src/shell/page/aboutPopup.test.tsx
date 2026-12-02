@@ -1,3 +1,4 @@
+import { brand } from '../../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { isValidElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -42,13 +43,17 @@ suite('About popup', () => {
   test('names the app, its version, the git it runs and where it lives, the address opening in the browser', () => {
     const html = aboutMarkup(about);
     assert.match(html, /role="dialog"/);
-    assert.match(html, />Fastforward</);
+    assert.ok(html.includes(`>${brand.name}<`));
     assert.match(html, />Version 16\.0\.0 Dev</);
     assert.match(html, />git 2\.56\.0</);
     assert.match(html, />Windows 11, build 26300, x64</);
-    const link = tagWith(html, 'href="https://github.com/Anarkin/Fastforward"');
+    const link = tagWith(html, `href="${brand.repository}"`);
     assert.match(link, /target="_blank"/);
-    const order = ['Version 16.0.0 Dev', 'Anarkin/Fastforward<', 'git 2.56.0'];
+    const order = [
+      'Version 16.0.0 Dev',
+      `${brand.owner}/${brand.repo}<`,
+      'git 2.56.0',
+    ];
     assert.deepStrictEqual(
       order.map((text) => html.indexOf(text)).toSorted((a, b) => a - b),
       order.map((text) => html.indexOf(text)),
@@ -85,9 +90,9 @@ suite('About popup', () => {
     assert.strictEqual(
       aboutText(about),
       [
-        'Fastforward',
+        brand.name,
         'Version 16.0.0 Dev',
-        'https://github.com/Anarkin/Fastforward',
+        brand.repository,
         'git 2.56.0',
         'Windows 11, build 26300, x64',
       ].join('\n'),

@@ -6,7 +6,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { brand, strings } from '../../lib/shared/strings';
+import { brand } from '../../lib/shared/brand';
+import { strings } from '../../lib/shared/strings';
 import { useDismiss } from '../../lib/page/dismiss';
 import { CloseIcon } from '../../lib/page/icons';
 import { useModalDialog } from '../../lib/page/modalDialog';
@@ -78,7 +79,7 @@ export function AboutPopup() {
           </button>
         </div>
         <div className="about-body">
-          <span className="about-name">{brand}</span>
+          <span className="about-name">{brand.name}</span>
           <span>{strings.about.version(about.version, about.development)}</span>
           <a href={strings.about.address} target="_blank" rel="noreferrer">
             {strings.about.address}

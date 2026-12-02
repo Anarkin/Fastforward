@@ -1,4 +1,6 @@
-export const appId = 'io.github.anarkin.fastforward';
+import { brand } from '../lib/shared/brand';
+
+export const appId = brand.id;
 
 export const taskbarBase = (development: boolean): string =>
   development ? `${appId}.development` : appId;

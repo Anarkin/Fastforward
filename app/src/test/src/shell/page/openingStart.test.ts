@@ -14,8 +14,8 @@ import {
 type Posted = Parameters<OpeningWorker['post']>[0];
 
 const firstFrameAt = 388;
-const opens = 'fastforward://app/index.html#opening';
-const reloads = 'fastforward://app/index.html';
+const opens = 'app://app/index.html#opening';
+const reloads = 'app://app/index.html';
 
 function page(url: string, { reducesMotion = false, titleBar = false } = {}) {
   const dom = new JSDOM('<!doctype html><body><div id="root"></div></body>', {

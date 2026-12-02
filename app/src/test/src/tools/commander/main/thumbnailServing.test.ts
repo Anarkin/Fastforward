@@ -43,7 +43,7 @@ suite('Commander tool serving images', () => {
     const thumbnail = async (query: Record<string, string>) => {
       const response = await tool.thumbnail(
         new URL(
-          `fastforward://app${thumbnailUrl({ tab: '1', side: 'right', folder: opened, name: 'dot.png', ...query }, '1:0')}`,
+          `app://app${thumbnailUrl({ tab: '1', side: 'right', folder: opened, name: 'dot.png', ...query }, '1:0')}`,
         ),
       );
       return response.ok
@@ -137,7 +137,7 @@ suite('Commander tool serving images', () => {
     const served = async (box: number) => {
       const response = await tool.thumbnail(
         new URL(
-          `fastforward://app${boxedThumbnailUrl(thumbnailUrl({ tab: '1', side: 'right', folder: opened, name: 'dot.png' }, '1:0'), box, 1.5)}`,
+          `app://app${boxedThumbnailUrl(thumbnailUrl({ tab: '1', side: 'right', folder: opened, name: 'dot.png' }, '1:0'), box, 1.5)}`,
         ),
       );
       return [
@@ -179,7 +179,7 @@ suite('Commander tool serving images', () => {
         1.5,
       );
       const response = await tool.thumbnail(
-        new URL(`fastforward://app${filling ? filledThumbnailUrl(url) : url}`),
+        new URL(`app://app${filling ? filledThumbnailUrl(url) : url}`),
       );
       await response.body?.cancel();
       return response.status;

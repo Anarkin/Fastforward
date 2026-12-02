@@ -9,7 +9,8 @@ import {
 import type { TaskbarBadge } from '../shell/main/taskbarBadge';
 import type { Log } from '../shell/main/log';
 import type { ToHost, ToWebview } from '../shell/shared/protocol';
-import { brand, strings } from '../lib/shared/strings';
+import { brand } from '../lib/shared/brand';
+import { strings } from '../lib/shared/strings';
 import type { Settings } from '../shell/main/settings';
 import type { JsonFileStore } from '../shell/main/stateFile';
 import type { Storage } from '../shell/main/storage';
@@ -272,7 +273,7 @@ export class AppWindows {
             icon: path.join(this.deps.dist, 'icon.ico'),
             program: process.execPath,
             appPath: app.isPackaged ? undefined : app.getAppPath(),
-            name: brand,
+            name: brand.name,
           },
         ),
       );

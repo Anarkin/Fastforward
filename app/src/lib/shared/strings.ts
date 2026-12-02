@@ -10,8 +10,7 @@ import {
   namedFolder,
   namedItem,
 } from './sentences';
-
-export const brand = 'Fastforward';
+import { brand } from './brand';
 
 interface ElapsedSentences {
   readonly now: string;
@@ -101,9 +100,10 @@ function gigabytes(bytes: number): string {
 export const strings = {
   app: {
     name: (version: string, development: boolean) =>
-      `${brand} ${version}${development ? ' Dev' : ''}`,
+      `${brand.name} ${version}${development ? ' Dev' : ''}`,
     windowTitle: (root: string, app: string) => `${root} - ${app}`,
-    couldNotStart: (error: string) => `${brand} couldn't start.\n\n${error}`,
+    couldNotStart: (error: string) =>
+      `${brand.name} couldn't start.\n\n${error}`,
     needsGit: (reason: Sentence) => sentence`The git tool needs git. ${reason}`,
     installGit: (needed: string) =>
       `Install git ${needed} or later, make sure it is on the PATH, then try again.`,
@@ -118,7 +118,7 @@ export const strings = {
     open: 'Open',
     crashed: (error: string) => `Something went wrong: ${error}`,
     reload: 'Reload',
-    explorerMenuEntry: `Open in ${brand}`,
+    explorerMenuEntry: `Open in ${brand.name}`,
   },
   common: {
     zoom: 'Zoom',
@@ -130,8 +130,8 @@ export const strings = {
     whitespaceFace: 'WS',
     wrapFace: 'Wrap',
     fileSize: (bytes: number) => bytes.toLocaleString('en-US'),
-    noGpu: `${brand} draws with the GPU, and this computer lets it use none.`,
-    gpuLost: `${brand} lost the GPU it draws with. Restart it to draw again.`,
+    noGpu: `${brand.name} draws with the GPU, and this computer lets it use none.`,
+    gpuLost: `${brand.name} lost the GPU it draws with. Restart it to draw again.`,
     close: 'Close',
     showWhitespace: 'Show Whitespace',
     wrap: 'Wrap Long Lines',
@@ -199,7 +199,7 @@ export const strings = {
         : `${distribution}, Linux ${kernel}, ${arch}`,
     otherSystem: (platform: string, release: string, arch: string) =>
       `${platform} ${release}, ${arch}`,
-    address: 'https://github.com/Anarkin/Fastforward',
+    address: brand.repository,
     copy: 'Copy',
     copied: 'Copied',
   },
@@ -242,9 +242,8 @@ export const strings = {
   },
   tabs: {
     elevated: {
-      administrator:
-        'Fastforward runs as administrator, so the shells, git and the programs it opens run as administrator too.',
-      root: 'Fastforward runs as root, so the shells, git and the programs it opens run as root too.',
+      administrator: `${brand.name} runs as administrator, so the shells, git and the programs it opens run as administrator too.`,
+      root: `${brand.name} runs as root, so the shells, git and the programs it opens run as root too.`,
     },
     tabs: 'Tabs',
     pin: 'Pin',
@@ -277,7 +276,7 @@ export const strings = {
     checkFailed: 'Check for Updates (failed)',
     restartToUpdate: (version: string) => `Restart to Update to ${version}`,
     download: (version: string) => `Download ${version}`,
-    installCommand: 'Install the ff Command',
+    installCommand: `Install the ${brand.command} Command`,
   },
   actions: {
     newTab: 'Open a new tab',
@@ -774,7 +773,7 @@ export const strings = {
     couldNotStart: (shell: string, reason: string) =>
       `Couldn't start ${shell}. ${reason}`,
     stopped: 'The terminal process stopped, so the shell did too.',
-    noGpu: `The terminal couldn't use the GPU it draws with. Restart ${brand} to try again.`,
+    noGpu: `The terminal couldn't use the GPU it draws with. Restart ${brand.name} to try again.`,
   },
   commander: {
     driveSpace: (free: number, total: number) =>
@@ -1516,7 +1515,7 @@ export const strings = {
     couldNotCompare: (old: string, changed: string, reason: Sentence) =>
       sentence`Couldn't compare ${namedFile(old)} with ${namedFile(changed)}. ${reason}`,
     couldNotWatch: (root: string) =>
-      sentence`Couldn't watch ${namedFolder(root)}, so changes made outside ${brand} won't show until it is opened again`,
+      sentence`Couldn't watch ${namedFolder(root)}, so changes made outside ${brand.name} won't show until it is opened again`,
     couldNotCheckOut: (name: string, reason: Sentence) =>
       sentence`Couldn't check out ${named(name)}. ${reason}`,
     branchTracksAnother: (
@@ -1580,31 +1579,32 @@ export const strings = {
       branch === undefined
         ? sentence`With several remotes, and no branch checked out, it's unclear where to push ${named(tag)}`
         : sentence`With several remotes, and ${named(branch)} tracking none of them, it's unclear where to push ${named(tag)}`,
-    upToDate: (version: string) => `${brand} ${version} is up to date`,
-    downloadingUpdate: (version: string) => `Downloading ${brand} ${version}`,
+    upToDate: (version: string) => `${brand.name} ${version} is up to date`,
+    downloadingUpdate: (version: string) =>
+      `Downloading ${brand.name} ${version}`,
     updateReady: (version: string) =>
-      `${brand} ${version} is downloaded. Restart from the ${brand} icon at the top left to update now, or it updates when you quit.`,
+      `${brand.name} ${version} is downloaded. Restart from the ${brand.name} icon at the top left to update now, or it updates when you quit.`,
     updateAvailable: (version: string) =>
-      `${brand} ${version} is out. Download it from the ${brand} icon at the top left.`,
+      `${brand.name} ${version} is out. Download it from the ${brand.name} icon at the top left.`,
     couldNotCheckForUpdates: (reason: string) =>
       `Couldn't check for updates. ${reason}`,
     couldNotDownloadUpdate: (version: string, reason: string) =>
-      `Couldn't download ${brand} ${version}. ${reason}`,
+      `Couldn't download ${brand.name} ${version}. ${reason}`,
     couldNotInstallUpdate: (version: string, reason: string) =>
-      `Couldn't install ${brand} ${version}. ${reason}`,
-    offerCommand: sentence`Type ${named('ff')} in a terminal to open the repository of the folder you are in. Install it from the ${brand} icon at the top left.`,
+      `Couldn't install ${brand.name} ${version}. ${reason}`,
+    offerCommand: sentence`Type ${named(brand.command)} in a terminal to open the repository of the folder you are in. Install it from the ${brand.name} icon at the top left.`,
     commandInstalled: (file: string) =>
-      sentence`Installed ${named('ff')} as ${namedFile(file)}. Type ${named('ff')} in a terminal to open the repository of the folder you are in.`,
+      sentence`Installed ${named(brand.command)} as ${namedFile(file)}. Type ${named(brand.command)} in a terminal to open the repository of the folder you are in.`,
     commandOffPath: (file: string, folder: string) =>
-      sentence`Installed ${named('ff')} as ${namedFile(file)}, but ${namedFolder(folder)} is not on your PATH, so add it there to type ${named('ff')} in a terminal`,
+      sentence`Installed ${named(brand.command)} as ${namedFile(file)}, but ${namedFolder(folder)} is not on your PATH, so add it there to type ${named(brand.command)} in a terminal`,
     commandAlreadyInstalled: (file: string) =>
-      sentence`${named('ff')} is already installed as ${namedFile(file)}`,
+      sentence`${named(brand.command)} is already installed as ${namedFile(file)}`,
     commandTaken: (file: string) =>
-      sentence`${namedFile(file)} is not from ${brand}, so ${named('ff')} was not installed there`,
-    commandNotMoved: sentence`Move ${brand} into the Applications folder and start it from there to install ${named('ff')}, as macOS runs it from a temporary copy now`,
+      sentence`${namedFile(file)} is not from ${brand.name}, so ${named(brand.command)} was not installed there`,
+    commandNotMoved: sentence`Move ${brand.name} into the Applications folder and start it from there to install ${named(brand.command)}, as macOS runs it from a temporary copy now`,
     couldNotInstallCommand: (reason: Sentence) =>
-      sentence`Couldn't install ${named('ff')}. ${reason}`,
-    cannotUpdate: `Only a copy of ${brand} set up by its installer can update itself`,
+      sentence`Couldn't install ${named(brand.command)}. ${reason}`,
+    cannotUpdate: `Only a copy of ${brand.name} set up by its installer can update itself`,
     detachedUpstream:
       'The checked-out commit is on no branch, so it has no upstream',
     noUpstream: (branch: string) => sentence`${named(branch)} has no upstream`,
@@ -1689,7 +1689,7 @@ export const strings = {
     notInCommit: (path: string, hash: string) => `${path} is not in ${hash}`,
     notObject: (file: string) => `${file} is not a JSON object`,
     commandScriptMissing: (file: string) =>
-      `The ff of ${brand} is missing from ${file}`,
+      `The ${brand.command} of ${brand.name} is missing from ${file}`,
     notFound: 'Not found',
   },
   log: {
@@ -1698,7 +1698,8 @@ export const strings = {
       platform: string,
       arch: string,
       electron: string,
-    ) => `${brand} ${version} on ${platform} ${arch}, Electron ${electron}`,
+    ) =>
+      `${brand.name} ${version} on ${platform} ${arch}, Electron ${electron}`,
     usingGit: (version: string, path: string) =>
       `Using git ${version} at ${path}`,
     settingsChanged: 'Settings changed, reloading',
@@ -1743,15 +1744,14 @@ export const strings = {
       `Removing what was cloned into ${target} failed`,
     openingAsked: (folders: string) =>
       `Asked from the command line to open ${folders}`,
-    checkingCommandFailed: 'Checking the ff command failed',
-    installingCommandFailed: 'Installing the ff command failed',
+    checkingCommandFailed: `Checking the ${brand.command} command failed`,
+    installingCommandFailed: `Installing the ${brand.command} command failed`,
     pointedCommand: (file: string) => `Pointed ${file} at this AppImage`,
-    pointingCommandFailed: 'Pointing the ff command at this AppImage failed',
+    pointingCommandFailed: `Pointing the ${brand.command} command at this AppImage failed`,
     pointedCommandAtUpdate: (file: string) =>
       `Pointed ${file} at the updated AppImage`,
-    pointingCommandAtUpdateFailed:
-      'Pointing the ff command at the updated AppImage failed',
-    addingExplorerMenuFailed: `Adding Open in ${brand} to the Explorer menu failed`,
+    pointingCommandAtUpdateFailed: `Pointing the ${brand.command} command at the updated AppImage failed`,
+    addingExplorerMenuFailed: `Adding Open in ${brand.name} to the Explorer menu failed`,
     openingAskedFailed:
       'Opening the folders asked for from the command line failed',
     tabOpen: (root: string) => `Tab ${root} is open`,

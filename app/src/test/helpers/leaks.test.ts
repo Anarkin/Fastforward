@@ -11,10 +11,10 @@ suite('What a test file leaves behind for the files after it', () => {
     const { platform } = os;
     Reflect.set(os, 'platform', () => 'plan9');
     Reflect.set(globalThis, 'leftBehind', 1);
-    process.env.FASTFORWARD_LEAK_TEST = '1';
+    process.env.LEFT_BY_A_LEAK_TEST = '1';
     Reflect.set(os, 'platform', platform);
     Reflect.deleteProperty(globalThis, 'leftBehind');
-    delete process.env.FASTFORWARD_LEAK_TEST;
+    delete process.env.LEFT_BY_A_LEAK_TEST;
     assert.deepStrictEqual(leaksSince(before), []);
   });
 
@@ -26,20 +26,20 @@ suite('What a test file leaves behind for the files after it', () => {
     try {
       Reflect.set(globalThis, 'leftBehind', 1);
       Reflect.set(globalThis, 'setTimeout', () => 0);
-      process.env.FASTFORWARD_LEAK_TEST = '1';
+      process.env.LEFT_BY_A_LEAK_TEST = '1';
       Reflect.set(os, 'platform', () => 'plan9');
       process.chdir(os.tmpdir());
       assert.deepStrictEqual(leaksSince(before), [
         'the global leftBehind',
         'the global setTimeout',
-        'the environment variable FASTFORWARD_LEAK_TEST',
+        'the environment variable LEFT_BY_A_LEAK_TEST',
         'the working folder',
         'platform of node:os',
       ]);
     } finally {
       Reflect.deleteProperty(globalThis, 'leftBehind');
       Reflect.set(globalThis, 'setTimeout', setTimeout);
-      delete process.env.FASTFORWARD_LEAK_TEST;
+      delete process.env.LEFT_BY_A_LEAK_TEST;
       Reflect.set(os, 'platform', platform);
       process.chdir(folder);
     }

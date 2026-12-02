@@ -314,7 +314,7 @@ suite('App window saved at 125%', () => {
 
 suite('App windows on the taskbar', () => {
   test.runIf(process.platform === 'win32')(
-    "gives each window a button of its own on the taskbar, the first under the app's ID so a pinned Fastforward holds it, groups them all under it once `windows.taskbarButtonPerWindow` is off, and parts them again once it is on, at once as the settings are saved",
+    "gives each window a button of its own on the taskbar, the first under the app's ID so the app pinned holds it, groups them all under it once `windows.taskbarButtonPerWindow` is off, and parts them again once it is on, at once as the settings are saved",
     async () => {
       const folder = tempFolder('taskbar');
       const profile = path.join(folder, 'profile');

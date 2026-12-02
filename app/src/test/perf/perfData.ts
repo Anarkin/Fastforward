@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -13,7 +14,8 @@ export const perfBuild = path.resolve(
   '..',
   '..',
   '..',
-  process.env.FASTFORWARD_PERF_BUILD ?? path.join('perf-build', 'current'),
+  process.env[`${brand.envPrefix}PERF_BUILD`] ??
+    path.join('perf-build', 'current'),
 );
 
 export interface PerfData {
@@ -320,7 +322,7 @@ process.stdin.once('data', () => {
 `;
 
 export async function perfData(
-  folder = path.join(os.tmpdir(), `fastforward-perf-data-${version}`),
+  folder = path.join(os.tmpdir(), `${brand.slug}-perf-data-${version}`),
 ): Promise<PerfData> {
   const versions = await heavyVersions();
   const data = {

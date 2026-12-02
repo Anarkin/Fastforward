@@ -13,7 +13,7 @@ suite('Commander tool serving icons', () => {
     const icon = async (query: Record<string, string>) => {
       const response = await tool.icon(
         new URL(
-          `fastforward://app${iconUrl({ tab: '1', side: 'left', folder: root, name: 'notes.txt', ...query })}`,
+          `app://app${iconUrl({ tab: '1', side: 'left', folder: root, name: 'notes.txt', ...query })}`,
         ),
       );
       return response.ok
@@ -42,7 +42,7 @@ suite('Commander tool serving icons', () => {
       (
         await tool.icon(
           new URL(
-            `fastforward://app${iconUrl({ tab: '1', side: 'left', folder: root, name }, ticket)}`,
+            `app://app${iconUrl({ tab: '1', side: 'left', folder: root, name }, ticket)}`,
           ),
         )
       ).status;

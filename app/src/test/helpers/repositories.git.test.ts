@@ -93,14 +93,14 @@ suite('Test repository', () => {
   test("makes its repositories with the system's config, whose defaults the app reads too", async () => {
     const folder = tempFolder('system-config');
     const config = path.join(folder, 'gitconfig');
-    fs.writeFileSync(config, '[fastforward]\n\tprobe = system\n');
+    fs.writeFileSync(config, '[sample]\n\tprobe = system\n');
     try {
       await withEnv({ GIT_CONFIG_SYSTEM: config }, async () => {
         const repository = await tempRepository(
           path.join(folder, 'repository'),
         );
         assert.strictEqual(
-          (await repository.git('config', 'fastforward.probe')).trim(),
+          (await repository.git('config', 'sample.probe')).trim(),
           'system',
         );
       });

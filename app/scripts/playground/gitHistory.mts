@@ -1,3 +1,4 @@
+import { brand } from '../../src/lib/shared/brand.ts';
 import { png, shade } from './formats.mts';
 import { changesOnMain } from './gitChanges.mts';
 import {
@@ -48,7 +49,7 @@ export const samples = {
 
 export const readme = `# Playground
 
-Made by \`npm run playground:git\` to try **Fastforward** by hand.
+Made by \`npm run playground:git\` to try **${brand.name}** by hand.
 
 ## What is here
 

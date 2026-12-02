@@ -174,8 +174,8 @@ suite('Terminal', () => {
   });
 
   test('runs a shell in the folder of its tab, showing what it prints', async () => {
-    await run('echo fastforward-ok');
-    await rowShown((row) => row === 'fastforward-ok', 'the echo');
+    await run('echo echo-ok');
+    await rowShown((row) => row === 'echo-ok', 'the echo');
     await run('ls');
     await rowShown((row) => row.includes('marker-file.txt'), 'the listing');
   });
@@ -384,7 +384,7 @@ suite('Terminal', () => {
       .click();
     await waitFor(async () => (await tabs.count()) === 2, 'a second tab');
     await terminalDrawn(page);
-    const marker = `fastforward-orphan-check-${Date.now()}`;
+    const marker = `orphan-check-${Date.now()}`;
     await run(
       process.platform === 'win32'
         ? `pwsh -NoLogo -NoProfile -Command "Start-Sleep 600; '${marker}'"`

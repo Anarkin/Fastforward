@@ -4,7 +4,7 @@ import { replacedLoad } from '../../../boot/pageLoads';
 
 const failure = (code: string, errno: number) =>
   Object.assign(
-    new Error(`${code} (${errno}) loading 'fastforward://app/index.html'`),
+    new Error(`${code} (${errno}) loading 'app://app/index.html'`),
     { code, errno },
   );
 

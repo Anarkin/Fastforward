@@ -1,4 +1,7 @@
 import * as path from 'node:path';
+import { brand } from '../lib/shared/brand';
+
+const developmentName = `${brand.name} Dev`;
 
 export function profileFolder(
   development: boolean,
@@ -6,7 +9,7 @@ export function profileFolder(
   appData: string,
 ): string | undefined {
   return (
-    given || (development ? path.join(appData, 'Fastforward Dev') : undefined)
+    given || (development ? path.join(appData, developmentName) : undefined)
   );
 }
 
@@ -21,7 +24,7 @@ function localFolder(
   if (given) {
     return path.join(given, named);
   }
-  const name = development ? 'Fastforward Dev' : 'Fastforward';
+  const name = development ? developmentName : brand.name;
   switch (platform) {
     case 'win32':
       return path.join(
@@ -34,7 +37,7 @@ function localFolder(
     default:
       return path.join(
         env.XDG_CACHE_HOME || path.join(home, '.cache'),
-        name.toLowerCase().replace(' ', '-'),
+        development ? `${brand.slug}-dev` : brand.slug,
         named.toLowerCase().replace(' ', '-'),
       );
   }

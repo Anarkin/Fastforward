@@ -61,7 +61,7 @@ suite('ensureSevenZip', () => {
   let folder: string;
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-7zip-fetch-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), '7zip-fetch-'));
     folder = path.join(root, 'linux-x64');
   });
 

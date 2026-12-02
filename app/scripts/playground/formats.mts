@@ -132,7 +132,7 @@ export const pdfParts = (
   count: number,
   password?: string,
 ): Buffer[] => {
-  const id = md5(Buffer.from(`fastforward playground ${count} ${password}`));
+  const id = md5(Buffer.from(`playground ${count} ${password}`));
   const permissions = -4;
   let key: Buffer | undefined;
   let encryption = '';

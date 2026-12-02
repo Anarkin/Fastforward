@@ -18,18 +18,18 @@
   },
   "main": "./dist/main.js",
   "scripts": {
-    "build": "node scripts/esbuild.mts",
-    "dev": "node scripts/esbuild.mts --dev",
+    "build": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/esbuild.mts",
+    "dev": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/esbuild.mts --dev",
     "dev:open": "electron . --",
-    "dev:production": "node scripts/esbuild.mts --dev --production",
-    "package": "npm run check-types && node scripts/esbuild.mts --production",
+    "dev:production": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/esbuild.mts --dev --production",
+    "package": "npm run check-types && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/esbuild.mts --production",
     "check-types": "tsc --noEmit && tsc -p tsconfig.main.json && tsc -p tsconfig.webview.json && tsc -p tsconfig.scripts.json",
     "pretest": "npm run build",
     "test": "vitest run --project=!playground --project=!perf",
     "test:unit": "vitest run --project unit",
     "test:files": "vitest run",
     "test:playground": "vitest run --project playground",
-    "perf": "node scripts/perf.mts",
+    "perf": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/perf.mts",
     "format": "prettier --write --cache .",
     "format:check": "prettier --check --cache .",
     "coverage": "npm run build && vitest run --coverage --project=!playground --project=!perf",
@@ -44,8 +44,8 @@
     "release": "node scripts/release.mts",
     "push": "node scripts/push.mts",
     "prepare": "git config core.hooksPath .githooks",
-    "playground:git": "node scripts/playground/git.mts",
-    "playground:files": "node scripts/playground/files.mts"
+    "playground:git": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/playground/git.mts",
+    "playground:files": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/playground/files.mts"
   },
   "devDependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -92,7 +92,6 @@
   "homepage": "https://github.com/Anarkin/Fastforward",
   "build": {
     "appId": "io.github.anarkin.fastforward",
-    "productName": "Fastforward",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -126,7 +125,7 @@
     ],
     "npmRebuild": false,
     "mac": {
-      "artifactName": "fastforward-${version}-macos-${arch}.${ext}",
+      "artifactName": "${name}-${version}-macos-${arch}.${ext}",
       "category": "public.app-category.developer-tools",
       "icon": "build/icon.icns",
       "identity": "-",
@@ -164,7 +163,7 @@
       "writeUpdateInfo": false
     },
     "win": {
-      "artifactName": "fastforward-${version}-windows-x64.${ext}",
+      "artifactName": "${name}-${version}-windows-x64.${ext}",
       "target": [
         "nsis"
       ],
@@ -191,13 +190,13 @@
       ]
     },
     "nsis": {
-      "artifactName": "fastforward-${version}-windows-x64-setup.${ext}",
+      "artifactName": "${name}-${version}-windows-x64-setup.${ext}",
       "oneClick": true,
       "perMachine": false,
       "include": "build/installer.nsh"
     },
     "linux": {
-      "artifactName": "fastforward-${version}-linux-x64.${ext}",
+      "artifactName": "${name}-${version}-linux-x64.${ext}",
       "target": [
         "AppImage",
         "deb"

@@ -469,6 +469,7 @@ suite('Architecture', () => {
               'components.test.ts',
               'docs.test.ts',
               'lessons.test.ts',
+              'naming.test.ts',
               'searching.test.ts',
               'shortcutsShown.test.ts',
               'unification.test.ts',

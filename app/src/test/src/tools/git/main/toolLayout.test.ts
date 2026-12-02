@@ -6,7 +6,7 @@ import { recordingLog, failOnErrorsLogged } from '../../../../helpers/stub';
 import { closeViews, withView } from '../../../../helpers/harness';
 
 suite('Git tool layout with no tab open', () => {
-  const noGit = path.join(os.tmpdir(), 'fastforward-no-git');
+  const noGit = path.join(os.tmpdir(), 'no-git');
 
   const { log, error: logged } = recordingLog();
   failOnErrorsLogged(logged);

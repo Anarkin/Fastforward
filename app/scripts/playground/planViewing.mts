@@ -125,7 +125,7 @@ export function planViewing(builder: PlanBuilder): void {
 
   section(
     'syntax',
-    'Code in many languages; a .NET solution of C#, F#, Visual Basic, Razor and XAML with its projects, props, settings and resources; a Rust crate with its Cargo files; real sources of Fastforward; files just under and over the size the viewer colors; and lines just under and over the length it colors. Choose another language with L.',
+    'Code in many languages; a .NET solution of C#, F#, Visual Basic, Razor and XAML with its projects, props, settings and resources; a Rust crate with its Cargo files; real sources of the app; files just under and over the size the viewer colors; and lines just under and over the length it colors. Choose another language with L.',
   );
   for (const [name, content] of Object.entries({
     ...languages,
@@ -135,7 +135,7 @@ export function planViewing(builder: PlanBuilder): void {
     file(`syntax/${name}`, content);
   }
   for (const source of realSources) {
-    file(`syntax/fastforward-${path.basename(source)}`, () =>
+    file(`syntax/app-${path.basename(source)}`, () =>
       fs.readFileSync(path.join(appRoot, source)),
     );
   }

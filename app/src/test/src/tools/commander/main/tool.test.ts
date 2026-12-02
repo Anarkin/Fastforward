@@ -507,8 +507,8 @@ suite('Commander tool', () => {
 
     test('opens a side at the nearest folder still there when the one it last listed is gone', async () => {
       const listed: Record<string, Listed> = {
-        [root]: [folder('fastforward-made-up')],
-        [at('fastforward-made-up')]: [],
+        [root]: [folder('made-up')],
+        [at('made-up')]: [],
       };
       const before = commander(listed);
       await before.tool.show(before.page, tab);
@@ -516,10 +516,10 @@ suite('Commander tool', () => {
         type: 'open',
         tab: '1',
         side: 'left',
-        name: 'fastforward-made-up',
+        name: 'made-up',
       });
       await before.settled();
-      delete listed[at('fastforward-made-up')];
+      delete listed[at('made-up')];
 
       const { tool, page, notices } = commander(
         listed,

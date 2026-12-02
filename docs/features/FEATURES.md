@@ -6,9 +6,9 @@
 
 <!-- prettier-ignore-start -->
 
-- What the tools of Fastforward can do, and how much of it they do: what every tool shares and what the views of text share here, and each tool in a file of its own
+- What the tools of the app can do, and how much of it they do: what every tool shares and what the views of text share here, and each tool in a file of its own
 
-- Fastforward: ✅ Yes, 🟡 Partial, ❌ No
+- State: ✅ Yes, 🟡 Partial, ❌ No
 
 - Tier, a judgement call from what the reference apps of each list offer: Core is in nearly every one, Common in most, Advanced in a few, Niche in one or two, if any
 
@@ -20,7 +20,7 @@
 
 ### Tabs and windows
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Tabs | Keep the tools open side by side in tabs | Core | ✅ |  |
 | Go to a tab | Show a tab by its number, or from a list of them all | Common | ❌ | Ctrl+Tab steps through them in their order |
@@ -37,7 +37,7 @@
 
 ### Keyboard, menus and lists
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Keyboard | Work every list, column and popup by keyboard | Common | ✅ |  |
 | Key bindings | Change the shortcuts | Common | ❌ |  |
@@ -50,7 +50,7 @@
 
 ### Look and settings
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Scrollbars | Show where a list or a text is scrolled to, and scroll it | Core | ✅ |  |
 | Themes | Light and dark, colors and fonts | Common | ✅ |  |
@@ -60,7 +60,7 @@
 
 ### App
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Updates | Update the app | Common | ✅ |  |
 | Run as administrator | Show that the app runs as administrator or root | Common | ✅ |  |
@@ -78,7 +78,7 @@
 
 ### Drawing
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | One look | Draw a text alike in every view | Niche | ✅ |  |
 | Marks of the app | Draw the signs the app adds to a text | Advanced | ✅ |  |
@@ -95,7 +95,7 @@
 
 ### Whitespace and characters
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Show whitespace | Draw the spaces, tabs and line ends | Common | ✅ |  |
 | Control characters | Draw the characters that have no shape of their own | Common | ✅ | A NUL copied on Windows as ␀ |
@@ -107,7 +107,7 @@
 
 ### Scrolling
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Scrolling | Scroll by whole rows, a few a notch | Common | ✅ |  |
 | Sideways | Scroll long lines across | Common | ✅ |  |
@@ -115,7 +115,7 @@
 
 ### Selecting and finding
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Select and copy | Select text with the pointer and copy it | Core | ✅ |  |
 | Select by keyboard | Select text with Shift and the arrow keys | Core | 🟡 | In the editor; not in the viewer or the diff, whose keys scroll |
@@ -131,7 +131,7 @@
 
 ### App
 
-| Feature | What it does | Tier | Fastforward | Notes |
+| Feature | What it does | Tier | State | Notes |
 | --- | --- | --- | --- | --- |
 | Screen readers | Read the text to assistive technology | Common | ❌ | The text is drawn as cells and is in no element of the page |
 | Print | Print the text | Common | ❌ |  |

@@ -125,7 +125,7 @@ export async function latestDurations(
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-durations-'));
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'test-durations-'));
   try {
     const durations = await latestDurations(ghCli, folder);
     fs.writeFileSync(durationsFile, `${JSON.stringify(durations, null, 2)}\n`);

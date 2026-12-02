@@ -1,3 +1,4 @@
+import { brand } from '../../src/lib/shared/brand.ts';
 import type { Content } from './planContents.mts';
 import { planViewing } from './planViewing.mts';
 import { planInvisibles } from './planInvisibles.mts';
@@ -97,9 +98,9 @@ export interface Plan {
   readonly guide: readonly (readonly [string, string])[];
 }
 
-export const playgroundName = 'Fastforward-playground-files';
+export const playgroundName = `${brand.name}-playground-files`;
 
-export const markerName = '.fastforward-playground.json';
+export const markerName = `.${brand.slug}-playground.json`;
 
 export interface PlanOptions {
   readonly platform: Platform;
@@ -172,7 +173,7 @@ export function plan({
 export function readme(made: Plan, skipped: readonly string[]): string {
   return `# Playground of files
 
-Made by \`npm run playground:files\` to try the commander, the viewer and the canvas of **Fastforward** by hand, anew each time it runs. \`--large\` adds the huge files, and \`--churn\` keeps changing the churn folder.
+Made by \`npm run playground:files\` to try the commander, the viewer and the canvas of **${brand.name}** by hand, anew each time it runs. \`--large\` adds the huge files, and \`--churn\` keeps changing the churn folder.
 
 | Folder | What it is for |
 |---|---|

@@ -138,7 +138,7 @@ function cloneButton(dom: JSDOM): HTMLButtonElement | undefined {
 
 const form: CloneView = {
   kind: 'form',
-  url: 'git@github.com:Anarkin/Fastforward.git',
+  url: 'git@github.com:someone/Sample.git',
   folder: '/code',
   name: '',
 };
@@ -149,8 +149,8 @@ suite('Clone popup', () => {
       const [url, folder, name] = inputs(dom);
       assert.strictEqual(dom.window.document.activeElement, url);
       assert.strictEqual(folder.value, '/code');
-      assert.strictEqual(name.placeholder, 'Fastforward');
-      assert.strictEqual(text(dom, '.clone-target'), '/code/Fastforward');
+      assert.strictEqual(name.placeholder, 'Sample');
+      assert.strictEqual(text(dom, '.clone-target'), '/code/Sample');
       const fields = dom.window.document.querySelector('.clone-fields');
       assert.deepStrictEqual(
         [...(fields?.children ?? [])]
@@ -164,21 +164,21 @@ suite('Clone popup', () => {
       );
       assert.deepStrictEqual(checked, []);
       await paused();
-      assert.deepStrictEqual(checked, ['/code Fastforward']);
+      assert.deepStrictEqual(checked, ['/code Sample']);
       await submit(dom);
       assert.deepStrictEqual(cloned, [
-        { url: form.url, folder: '/code', name: 'Fastforward' },
+        { url: form.url, folder: '/code', name: 'Sample' },
       ]);
-      await type(dom, name, 'f');
-      await type(dom, name, 'ff');
-      assert.strictEqual(text(dom, '.clone-target'), '/code/ff');
+      await type(dom, name, 'a');
+      await type(dom, name, 'ab');
+      assert.strictEqual(text(dom, '.clone-target'), '/code/ab');
       await paused();
-      assert.deepStrictEqual(checked, ['/code Fastforward', '/code ff']);
+      assert.deepStrictEqual(checked, ['/code Sample', '/code ab']);
       await submit(dom);
       assert.deepStrictEqual(cloned.at(-1), {
         url: form.url,
         folder: '/code',
-        name: 'ff',
+        name: 'ab',
       });
     });
   });
@@ -207,8 +207,8 @@ suite('Clone popup', () => {
   test('says what the main process found wrong with the folder and name in it, keeping Clone disabled', async () => {
     const target = {
       folder: '/code',
-      name: 'Fastforward',
-      problem: '/code/Fastforward already exists',
+      name: 'Sample',
+      problem: '/code/Sample already exists',
     };
     await withPopup({ view: form, target }, async ({ dom, cloned }) => {
       assert.strictEqual(text(dom, '.clone-problem'), target.problem);
@@ -223,11 +223,11 @@ suite('Clone popup', () => {
 
   test('shows why the last clone failed until the form is changed', async () => {
     await withPopup(
-      { view: { ...form, name: 'ff', message: 'fatal: no access' } },
+      { view: { ...form, name: 'ab', message: 'fatal: no access' } },
       async ({ dom }) => {
         assert.strictEqual(text(dom, '.clone-problem'), 'fatal: no access');
         assert.strictEqual(cloneButton(dom)?.disabled, false);
-        await type(dom, inputs(dom)[2], 'fff');
+        await type(dom, inputs(dom)[2], 'abc');
         assert.strictEqual(text(dom, '.clone-problem'), undefined);
       },
     );
@@ -256,7 +256,7 @@ suite('Clone popup', () => {
         view: {
           kind: 'running',
           url: form.url,
-          target: '/code/Fastforward',
+          target: '/code/Sample',
           progress: {
             phase: 'Receiving objects',
             percent: 45,
@@ -271,7 +271,7 @@ suite('Clone popup', () => {
               '.clone-running .name-lines > *',
             ),
           ].map((cell) => cell.textContent),
-          ['', form.url, 'Into', '/code/Fastforward'],
+          ['', form.url, 'Into', '/code/Sample'],
         );
         assert.ok(
           dom.window.document.querySelector(
@@ -314,7 +314,7 @@ suite('Clone popup', () => {
   test('says it is connecting until git tells how far it got', async () => {
     await withPopup(
       {
-        view: { kind: 'running', url: form.url, target: '/code/Fastforward' },
+        view: { kind: 'running', url: form.url, target: '/code/Sample' },
       },
       async ({ dom }) => {
         assert.strictEqual(text(dom, '.clone-phase'), 'Connecting');

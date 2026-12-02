@@ -26,10 +26,7 @@ import { FakeHost } from '../../../../helpers/fakeHost';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
 const url = (root: string, file: string, id: string, disk = false) =>
-  new URL(
-    imageUrl(gitImageRoute, { root, path: file, id, disk }),
-    'fastforward://app',
-  );
+  new URL(imageUrl(gitImageRoute, { root, path: file, id, disk }), 'app://app');
 
 suite('Git tool viewing files', () => {
   let folder: string;

@@ -1,3 +1,4 @@
+import { brand } from '../../../lib/shared/brand';
 import { hasCode } from '../../../lib/shared/errors';
 import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
@@ -19,7 +20,7 @@ function running(pid: number): boolean {
 
 const runName = /^\d+$/;
 
-const markName = '.fastforward-copy.json';
+const markName = `.${brand.slug}-copy.json`;
 
 export interface KeptCopy {
   readonly copy: string;

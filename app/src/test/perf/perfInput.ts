@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import type { Locator, Page } from 'playwright-core';
 
 export const sleep = (ms: number) =>
@@ -98,7 +99,7 @@ export async function dragged(
   page: Page,
   from: { readonly x: number; readonly y: number },
   by: { readonly x: number; readonly y: number },
-  steps = Number(process.env.FASTFORWARD_PERF_STEPS ?? 150),
+  steps = Number(process.env[`${brand.envPrefix}PERF_STEPS`] ?? 150),
   gapMs = 8,
 ): Promise<void> {
   await paced(steps, gapMs, (index) =>

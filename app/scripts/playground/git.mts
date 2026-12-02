@@ -1,3 +1,4 @@
+import { brand } from '../../src/lib/shared/brand.ts';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -14,7 +15,7 @@ const folder = path.resolve(
   given ?? path.join(import.meta.dirname, '..', '..', '..', '..'),
 );
 const sibling = (suffix: string) =>
-  path.join(folder, `Fastforward-playground${suffix}`);
+  path.join(folder, `${brand.name}-playground${suffix}`);
 const local = sibling('');
 const remote = sibling('-remote.git');
 const worktree = sibling('-worktree');
@@ -26,7 +27,7 @@ const partial = sibling('-partial');
 const empty = sibling('-empty');
 const noRemote = sibling('-no-remote');
 const upstream = sibling('-upstream.git');
-const marker = 'fastforward.playground';
+const marker = `${brand.slug}.playground`;
 
 const identity = {
   GIT_AUTHOR_NAME: 'Playground',

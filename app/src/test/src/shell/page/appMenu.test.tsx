@@ -1,3 +1,4 @@
+import { brand } from '../../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { isValidElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -23,7 +24,7 @@ function menuOf(
         openDefaultSettings: 'defaults',
         checkForUpdates: 'check',
         installUpdate: 'install',
-        installTerminalCommand: 'ff',
+        installTerminalCommand: 'command',
         newWindow: 'window',
       };
       const name = named[message.type];
@@ -82,16 +83,18 @@ suite('App menu', () => {
     ]);
   });
 
-  test('offers installing ff before the shortcuts where the app installs it itself, on macOS and from an AppImage', () => {
+  test('offers installing the command before the shortcuts where the app installs it itself, on macOS and from an AppImage', () => {
     const picked: string[] = [];
     const { items: all } = menuOf({ kind: 'idle' }, picked, true);
     assert.deepStrictEqual(
       all.map((item) => ('separator' in item ? '-' : item.label)).slice(-4),
-      ['-', 'Install the ff Command', 'Shortcuts', 'About'],
+      ['-', `Install the ${brand.command} Command`, 'Shortcuts', 'About'],
     );
     const items = all.flatMap((item) => ('separator' in item ? [] : [item]));
-    items.find((item) => item.label === 'Install the ff Command')?.onClick?.();
-    assert.deepStrictEqual(picked, ['ff']);
+    items
+      .find((item) => item.label === `Install the ${brand.command} Command`)
+      ?.onClick?.();
+    assert.deepStrictEqual(picked, ['command']);
   });
 
   test("opens from the app's icon, as the menu of the whole app, named Settings for a screen reader with no tooltip, as the icon is the app's own", () => {

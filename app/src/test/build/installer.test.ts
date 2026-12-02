@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -10,11 +11,10 @@ const appFolder = path.join(__dirname, '..', '..', '..');
 const installer = path.join(appFolder, 'build', 'installer.nsh');
 
 function pathScript(): string {
-  const defined =
-    /^!define FASTFORWARD_PATH_SCRIPT "((?:[^"\n]|\\\r?\n)*)"\r?$/m.exec(
-      fs.readFileSync(installer, 'utf8'),
-    );
-  assert.ok(defined, 'no FASTFORWARD_PATH_SCRIPT in installer.nsh');
+  const defined = /^!define USER_PATH_SCRIPT "((?:[^"\n]|\\\r?\n)*)"\r?$/m.exec(
+    fs.readFileSync(installer, 'utf8'),
+  );
+  assert.ok(defined, 'no USER_PATH_SCRIPT in installer.nsh');
   return defined[1].replace(/\\\r?\n/g, '').replaceAll('$$', '$');
 }
 
@@ -42,10 +42,10 @@ suite.skipIf(process.platform !== 'win32')(
   'Installer on Windows',
   { timeout: 30_000 },
   () => {
-    const testKey = `Software\\Fastforward Tests ${randomUUID()}`;
+    const testKey = `Software\\${brand.name} Tests ${randomUUID()}`;
     const environment = `HKCU\\${testKey}\\Environment`;
     const bin = path.join(
-      'C:\\Users\\me\\AppData\\Local\\Programs\\fastforward',
+      'C:\\Users\\me\\AppData\\Local\\Programs\\sample',
       'bin',
     );
 
@@ -90,8 +90,8 @@ suite.skipIf(process.platform !== 'win32')(
         {
           env: {
             ...process.env,
-            FASTFORWARD_BIN: folder,
-            FASTFORWARD_PATH_CHANGE: action,
+            INSTALLER_BIN: folder,
+            INSTALLER_PATH_CHANGE: action,
           },
           encoding: 'utf8',
           windowsVerbatimArguments: true,
@@ -167,30 +167,47 @@ suite.skipIf(process.platform !== 'win32')(
       });
     });
 
-    test('adds the bin folder beside Fastforward.exe on installing, removing it on uninstalling but not while updating, which uninstalls the old version first', () => {
+    test('adds the bin folder beside the program of the app on installing, removing it on uninstalling but not while updating, which uninstalls the old version first', () => {
       const text = fs.readFileSync(installer, 'utf8');
       assert.match(text, /"\$INSTDIR\\bin"/);
       assert.match(
         text,
-        /!macro customInstall\s+!insertmacro fastforwardPath add\s+!macroend/,
+        /!macro customInstall\s+!insertmacro changeUserPath add\s+!macroend/,
       );
       assert.ok(
         uninstallingNotUpdating().includes(
-          '!insertmacro fastforwardPath remove',
+          '!insertmacro changeUserPath remove',
         ),
       );
     });
 
+    test('clears the two variables it hands the PATH script once the script ran, so nothing the installer starts after inherits them', () => {
+      const text = fs.readFileSync(installer, 'utf8');
+      const ran = text.indexOf('nsExec::Exec');
+      assert.ok(ran > 0);
+      for (const name of ['INSTALLER_BIN', 'INSTALLER_PATH_CHANGE']) {
+        assert.ok(
+          text.indexOf(`SetEnvironmentVariable(t "${name}", p 0)`) > ran,
+          name,
+        );
+      }
+    });
+
     test('removes the Explorer menu the app adds on uninstalling but not while updating, so it stays while the new version is installed', () => {
       const lines = uninstallingNotUpdating();
-      const menu = explorerMenuOf('win32', 'Fastforward.exe', () => true);
+      const menu = explorerMenuOf('win32', 'Sample.exe', () => true);
       assert.ok(menu);
       const keys = new Set(
         menu.map((value) => value.key.replace(/\\command$/, '')),
       );
       assert.strictEqual(keys.size, 2);
       for (const key of keys) {
-        assert.ok(lines.includes(`DeleteRegKey HKCU "${key}"`), key);
+        assert.ok(
+          lines.includes(
+            `DeleteRegKey HKCU "${key.replaceAll(brand.name, '${PRODUCT_NAME}')}"`,
+          ),
+          key,
+        );
       }
     });
   },

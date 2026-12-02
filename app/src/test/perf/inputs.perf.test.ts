@@ -1,3 +1,4 @@
+import { brand } from '../../lib/shared/brand';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -7,7 +8,7 @@ import { launchedForPerf, measure, moved, scrolledWhile } from './perfFixtures';
 import { barOf, barParts } from '../e2e/scrollbarsShown';
 import { dragged, sleep, wheelNotches } from './perfInput';
 
-const playground = process.env.FASTFORWARD_PERF_PLAYGROUND;
+const playground = process.env[`${brand.envPrefix}PERF_PLAYGROUND`];
 
 const invented = tempFolder('perf-inputs');
 
@@ -80,13 +81,13 @@ const playgroundFiles =
         'compare/padded-table-v1.md',
         'syntax/limit-size-just-under-the-coloring-limit.ts',
         'syntax/limit-line-just-under-the-coloring-length.ts',
-        'syntax/fastforward-strings.ts',
+        'syntax/app-strings.ts',
         'formats/csv-of-100000-rows.csv',
         'formats/csv-wide-of-200-columns.csv',
         'markdown/just-under-the-preview-limit.md',
       ].map((name) => path.join(playground, name));
 
-const only = process.env.FASTFORWARD_PERF_INPUT;
+const only = process.env[`${brand.envPrefix}PERF_INPUT`];
 
 const files = [...inventedFiles, ...playgroundFiles].filter(
   (file) => only === undefined || file.includes(only),

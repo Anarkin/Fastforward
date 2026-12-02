@@ -1,13 +1,14 @@
 import { utilityProcess } from 'electron';
 import type { Log } from '../../../shell/main/log';
-import { brand, strings } from '../../../lib/shared/strings';
+import { brand } from '../../../lib/shared/brand';
+import { strings } from '../../../lib/shared/strings';
 import type { TransferEvent } from './transferProtocol';
 import type { ConnectTransfer } from './transfers';
 
 export function transferProcess(modulePath: string, log: Log): ConnectTransfer {
   return (listener) => {
     const child = utilityProcess.fork(modulePath, [], {
-      serviceName: `${brand} Copying`,
+      serviceName: `${brand.name} Copying`,
       stdio: ['ignore', 'ignore', 'pipe'],
     });
     let disposed = false;
