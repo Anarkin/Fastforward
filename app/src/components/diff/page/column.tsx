@@ -61,6 +61,7 @@ export interface DiffProps {
   readonly tabSizeOfPath?: ((path: string) => number | undefined) | undefined;
   readonly sizes?: FileSizes | undefined;
   readonly pathRow?: React.ReactNode;
+  readonly pathMenu?: React.ReactNode;
   readonly zoom?: TextZoom;
 }
 
@@ -95,6 +96,7 @@ export function Diff({
   tabSizeOfPath,
   sizes,
   pathRow,
+  pathMenu,
   zoom = noZoom,
 }: DiffProps) {
   useZoomKeys(zoom);
@@ -177,9 +179,14 @@ export function Diff({
       path={pathRow}
       start={options}
       title={heading}
-      actions={<ZoomControl zoom={zoom} />}
+      actions={
+        <>
+          <ZoomControl zoom={zoom} />
+          {pathMenu}
+        </>
+      }
       status={
-        <ColumnStatus loading={loading} font="monospace">
+        <ColumnStatus loading={loading}>
           {diffStatus(sizes, lines)}
         </ColumnStatus>
       }

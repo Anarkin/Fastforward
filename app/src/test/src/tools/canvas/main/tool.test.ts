@@ -98,7 +98,7 @@ suite('Canvas tool', () => {
       tool.names([tab]),
       new Map([['7', { name: 'plan.canvas' }]]),
     );
-    assert.strictEqual(tool.folderOf(tab), '/boards');
+    assert.strictEqual(tool.pathOf(tab), tab.root);
   });
 
   test('applies the edits the page sends to the canvas it holds, marking the tab unsaved, and takes back and does again each by undo and redo', async () => {

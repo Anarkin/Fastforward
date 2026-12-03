@@ -213,7 +213,7 @@ export const strings = {
     canvas: 'Canvas',
   },
   openWith: {
-    title: 'Open With',
+    title: 'Path Menu',
   },
   confirm: {
     closeTitle: 'Close Tab',
@@ -281,7 +281,7 @@ export const strings = {
   actions: {
     newTab: 'Open a new tab',
     newWindow: 'Open a new window',
-    openIn: 'Open the folder of the tab in another tool',
+    openIn: 'Path Menu',
     tab: 'Next or previous tab',
     worktree: 'Next or previous worktree',
     closeTab: 'Close a tab',

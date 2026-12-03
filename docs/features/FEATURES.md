@@ -33,7 +33,7 @@
 | Restore after a restart | Open every window and tab again once the app starts | Common | ✅ |  |
 | Survive a reload | Keep a tab as it was while its page reloads | Niche | ✅ |  |
 | Open from outside | Open the app from a terminal or the file manager | Common | ✅ |  |
-| Open in another tool | Open the folder of a tab in another tool of the app | Niche | ✅ | Not from the diff |
+| Path menu | Show the menu of the path of a tab, as a right click on the path does | Niche | ✅ |  |
 
 ### Keyboard, menus and lists
 

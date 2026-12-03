@@ -2,7 +2,7 @@ import { brand } from '../../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import { suite, test } from 'vitest';
-import { foldersOf } from '../../../boot/commandLine';
+import { pathsOf } from '../../../boot/commandLine';
 import {
   explorerMenuOf,
   valuesInQuery,
@@ -69,9 +69,10 @@ suite('Explorer menu', () => {
     );
   });
 
-  test('opens the folder right-clicked, or the one whose empty space was, in the app, showing its icon and a label from the strings, which is why the app adds it rather than the installer', () => {
+  test('opens the folder or the file right-clicked, or the folder whose empty space was, in the app, showing its icon and a label from the strings, which is why the app adds it rather than the installer', () => {
     const folder = `Software\\Classes\\Directory\\shell\\${brand.name}`;
     const inside = `Software\\Classes\\Directory\\Background\\shell\\${brand.name}`;
+    const file = `Software\\Classes\\*\\shell\\${brand.name}`;
     const command = `"${executable}" -- "%V\\."`;
     assert.deepStrictEqual(explorerMenuOf('win32', executable, exists), [
       { key: folder, name: undefined, data: strings.app.explorerMenuEntry },
@@ -80,30 +81,37 @@ suite('Explorer menu', () => {
       { key: inside, name: undefined, data: strings.app.explorerMenuEntry },
       { key: inside, name: 'Icon', data: executable },
       { key: `${inside}\\command`, name: undefined, data: command },
+      { key: file, name: undefined, data: strings.app.explorerMenuEntry },
+      { key: file, name: 'Icon', data: executable },
+      {
+        key: `${file}\\command`,
+        name: undefined,
+        data: `"${executable}" -- "%1"`,
+      },
     ]);
   });
 
   test.skipIf(process.platform !== 'win32')(
-    'hands the app the folder whole, a drive root included, as the backslash ending one would escape the closing quote',
+    'hands the app the folder or the file whole, a drive root included, as the backslash ending one would escape the closing quote',
     () => {
       const app = `"${process.execPath}"`;
       const commands = menuOf(process.execPath)
         .filter((value) => value.key.endsWith('\\command'))
         .map((value) => value.data);
-      assert.strictEqual(commands.length, 2);
+      assert.strictEqual(commands.length, 3);
       for (const command of commands) {
         assert.ok(command.startsWith(app), command);
-        for (const folder of [
-          'C:\\',
-          'D:\\My repo',
-          '\\\\server\\share\\repo',
-        ]) {
+        const ofFile = command.includes('%1');
+        const placeholder = ofFile ? '%1' : '%V';
+        for (const folder of ofFile
+          ? ['C:\\notes.txt', 'D:\\My repo\\a b.md', '\\\\server\\share\\x.txt']
+          : ['C:\\', 'D:\\My repo', '\\\\server\\share\\repo']) {
           const ran = spawnSync(
             process.execPath,
             [
               `-e "process.stdout.write(JSON.stringify(process.argv))"${command
                 .slice(app.length)
-                .replace('%V', folder)}`,
+                .replace(placeholder, folder)}`,
             ],
             { argv0: app, windowsVerbatimArguments: true, encoding: 'utf8' },
           );
@@ -113,7 +121,7 @@ suite('Explorer menu', () => {
             Array.isArray(argv) &&
               argv.every((arg): arg is string => typeof arg === 'string'),
           );
-          assert.deepStrictEqual(foldersOf(argv, false, 'E:\\'), [folder]);
+          assert.deepStrictEqual(pathsOf(argv, false, 'E:\\'), [folder]);
         }
       }
     },

@@ -28,7 +28,7 @@ suite('Viewer tool', () => {
 
   afterEach(() => removeFolder(opened));
 
-  test('names a tab after its file, leaving it the icon of the viewer, and gives its folder as the folder of the tab', async () => {
+  test('names a tab after its file, leaving it the icon of the viewer, and gives its file as the path of the tab, which the menu of a path offers to copy or open elsewhere', async () => {
     const notes = path.join(opened, 'notes.txt');
     fs.writeFileSync(notes, 'one');
     const { tool, page } = viewer();
@@ -37,7 +37,7 @@ suite('Viewer tool', () => {
     assert.deepStrictEqual(tool.names([viewing]).get('3'), {
       name: 'notes.txt',
     });
-    assert.strictEqual(tool.folderOf(viewing), opened);
+    assert.strictEqual(tool.pathOf(viewing), notes);
     await tool.show(page, viewing);
     assert.deepStrictEqual(page.of('show'), [
       { type: 'show', tab: '3', file: notes },

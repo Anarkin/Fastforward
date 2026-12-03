@@ -2,6 +2,7 @@ import { brand } from '../../lib/shared/brand';
 import type { Sentence } from '../../lib/shared/sentences';
 import type { PathLooks } from '../../lib/shared/partLooks';
 import type { PathFacts } from '../../lib/shared/pathFacts';
+import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { AboutInfo, UpdateStatus } from '../../shell/shared/protocol';
@@ -13,6 +14,18 @@ import type {
 import type { DragEvent } from '../../shell/main/dragEvents';
 import type { ShellHost } from '../../shell/main/shell';
 import type { TaskbarBadge } from '../../shell/main/taskbarBadge';
+import { pathFactsOf } from '../../tools/commander/main/pathFacts';
+
+function underGit(folder: string): boolean {
+  for (let at = folder; ; at = path.dirname(at)) {
+    if (fs.existsSync(path.join(at, '.git'))) {
+      return true;
+    }
+    if (path.dirname(at) === at) {
+      return false;
+    }
+  }
+}
 
 export class FakeHost implements ShellHost, GitHost {
   readonly viewedFiles = path.join(os.tmpdir(), 'test-viewed-files');
@@ -126,9 +139,21 @@ export class FakeHost implements ShellHost, GitHost {
 
   readonly facts = new Map<string, PathFacts>();
   readonly factsAsked: string[] = [];
+  readsDisk = false;
 
   pathFacts(file: string): Promise<PathFacts> {
     this.factsAsked.push(file);
+    if (this.readsDisk && !this.facts.has(file)) {
+      return pathFactsOf(
+        file,
+        {
+          stat: (at) => fs.promises.stat(at).catch(() => undefined),
+          inRepository: (folder) => Promise.resolve(underGit(folder)),
+          gitMissing: () => false,
+        },
+        process.platform,
+      );
+    }
     return Promise.resolve(
       this.facts.get(file) ?? {
         kind: 'missing',

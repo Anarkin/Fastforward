@@ -110,10 +110,9 @@ suite('Window', () => {
       assert.deepStrictEqual(focusedAmong(), [false, true]);
       await act(async () => {
         send({
-          type: 'chooseTool',
-          folders: ['/repo'],
-          choices: [{ tool: 'commander', fits: true }],
-          picked: 'commander',
+          type: 'openWith',
+          path: '/repo',
+          facts: { kind: 'folder', inRepository: false, gitMissing: false },
         });
       });
       await press('F1', true);

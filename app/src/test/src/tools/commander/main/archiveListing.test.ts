@@ -444,7 +444,7 @@ suite('Commander tool in archives', () => {
     );
   });
 
-  test('gives the folder holding the archive as the folder of the tab while its active side is inside the archive', async () => {
+  test('gives the archive itself as the path of the tab while its active side is inside it, the nearest path the system has, so the menu of a path offers to open it with 7-Zip or the system', async () => {
     const { tool, page, send, archived } = commander({
       [root]: [file('a.zip')],
     });
@@ -458,6 +458,6 @@ suite('Commander tool in archives', () => {
     });
     await send({ type: 'open', tab: '1', side: 'right', name: 'docs' });
 
-    assert.strictEqual(tool.folderOf(tab), root);
+    assert.strictEqual(tool.pathOf(tab), at('a.zip'));
   });
 });

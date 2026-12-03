@@ -182,12 +182,8 @@ export class DiffTool implements Tool<'diff'> {
     );
   }
 
-  fits(): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
-  folderOf(): string | undefined {
-    return undefined;
+  pathOf(tab: Tab): string | undefined {
+    return tab.compare?.new;
   }
 
   visited(): void {}

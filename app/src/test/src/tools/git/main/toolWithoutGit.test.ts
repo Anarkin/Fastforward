@@ -54,41 +54,21 @@ suite('Git tool without git', () => {
 
   afterAll(closeViews);
 
-  test('opens a folder of a repository asked for with the commander rather than git, saying git is needed and why, and nothing of a folder in no repository', async () => {
-    const { locator } = lookingFor();
-    await withView(
-      log,
-      [],
-      async (view) => {
-        await view.shell.openFolders([path.join(repository, 'src')]);
-        const asked = view.page.last('chooseTool');
-        assert.strictEqual(asked?.picked, 'commander');
-        assert.deepStrictEqual(
-          asked.choices.find((choice) => choice.tool === 'git'),
-          { tool: 'git', fits: false },
-        );
-        assert.deepStrictEqual(noticesOf(view.page), [['error', missing]]);
-
-        await view.connection.receive({ type: 'openWith', tool: undefined });
-        await view.shell.openFolders([plain]);
-        assert.strictEqual(view.page.last('chooseTool')?.picked, 'commander');
-        assert.deepStrictEqual(noticesOf(view.page), [['error', missing]]);
-      },
-      true,
-      undefined,
-      locator,
-    );
-  });
-
   test('looks for git again at each git action while it is missing, doing none of them but saying why, and goes on with them once git is found, looking no more', async () => {
     const { locator, looked, install } = lookingFor();
     const host = new FakeHost();
+    host.readsDisk = true;
     await withView(
       log,
       [],
       async (view) => {
         const actions = [
-          () => view.shell.openFolders([repository]),
+          () =>
+            view.connection.receive({
+              type: 'pathCommand',
+              path: repository,
+              command: 'openInGit',
+            }),
           () => view.connection.receive({ type: 'newTab', tool: 'git' }),
           () => view.connection.receive({ type: 'browseRepositories' }),
           () =>

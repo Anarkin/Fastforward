@@ -92,7 +92,7 @@ suite('Commander tool', () => {
     slow.resolve();
     await waitFor(() => trashed.length === 2, 'the items in the Recycle Bin');
     assert.deepStrictEqual(trashed, [at('big'), at('dist')]);
-    assert.strictEqual(tool.folderOf(tab), at('next'));
+    assert.strictEqual(tool.pathOf(tab), at('next'));
   });
   test('refuses to move to the Recycle Bin of Windows an item whose name ends in a dot or a space, saying why, as the Recycle Bin trims it and took the item of the name without it, and deletes it permanently when asked', async () => {
     const { tool, page, send, notices, trashed, transfers } = commander(

@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { suite, test } from 'vitest';
 import {
   foldersHandedOff,
-  foldersOf,
+  pathsOf,
   handOff,
   startedAgainWith,
 } from '../../../boot/commandLine';
@@ -15,7 +15,7 @@ suite('Command line', () => {
 
   test('opens the folders it is given, resolved from the folder it was started in, skipping the switches', () => {
     assert.deepStrictEqual(
-      foldersOf(
+      pathsOf(
         [app, '--updated', 'repository', path.join('..', 'other')],
         false,
         started,
@@ -25,15 +25,15 @@ suite('Command line', () => {
   });
 
   test('opens no folder when given none, as when started from the Start menu or by the installer', () => {
-    assert.deepStrictEqual(foldersOf([app], false, started), []);
-    assert.deepStrictEqual(foldersOf([app, '--updated'], false, started), []);
+    assert.deepStrictEqual(pathsOf([app], false, started), []);
+    assert.deepStrictEqual(pathsOf([app, '--updated'], false, started), []);
   });
 
   test('skips the folder of the app, the first argument after the switches, when run from the source by Electron', () => {
     const electron = path.resolve('electron.exe');
     const source = path.resolve('app');
     assert.deepStrictEqual(
-      foldersOf(
+      pathsOf(
         [electron, '--inspect=0', source, '--user-data-dir=profile'],
         true,
         started,
@@ -41,14 +41,14 @@ suite('Command line', () => {
       [],
     );
     assert.deepStrictEqual(
-      foldersOf([electron, source, '--', '.'], true, started),
+      pathsOf([electron, source, '--', '.'], true, started),
       [started],
     );
   });
 
   test('takes every argument after -- as a folder, even one starting with a dash, so no folder passes for a switch', () => {
     assert.deepStrictEqual(
-      foldersOf(
+      pathsOf(
         [app, '--', '--remote-debugging-port=9222', 'a b', '--'],
         false,
         started,
@@ -64,7 +64,7 @@ suite('Command line', () => {
   test('opens the folder a file URL names, as a folder dropped on the launcher of a Linux desktop comes as one, which was taken for a path inside the folder started in', () => {
     const dropped = path.join(started, 'a b');
     assert.deepStrictEqual(
-      foldersOf([app, pathToFileURL(dropped).href], false, started),
+      pathsOf([app, pathToFileURL(dropped).href], false, started),
       [dropped],
     );
   });
@@ -99,10 +99,7 @@ suite('Command line', () => {
       '--',
       ...asked,
     ]);
-    assert.deepStrictEqual(
-      foldersOf([app, ...packaged], false, started),
-      asked,
-    );
+    assert.deepStrictEqual(pathsOf([app, ...packaged], false, started), asked);
     const fromSource = startedAgainWith(
       [
         electron,
@@ -121,7 +118,7 @@ suite('Command line', () => {
       ...asked,
     ]);
     assert.deepStrictEqual(
-      foldersOf([electron, ...fromSource], true, started),
+      pathsOf([electron, ...fromSource], true, started),
       asked,
     );
   });

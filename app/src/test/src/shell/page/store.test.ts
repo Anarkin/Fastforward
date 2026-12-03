@@ -447,26 +447,25 @@ suite('Shell store', () => {
     ]);
   });
 
-  test('opens the Open With popup the main process asks for, and answers it with the tool chosen or none', () => {
+  test('opens the Open With popup the main process asks for, and tells it once the popup is done, for the next path to be asked about', () => {
     const { posted, store } = posting();
     const choosing = {
-      type: 'chooseTool',
-      folders: ['/repo'],
-      choices: [{ tool: 'commander', fits: true }],
-      picked: 'commander',
+      type: 'openWith',
+      path: '/repo',
+      facts: { kind: 'folder', inRepository: false, gitMissing: false },
     } as const;
     store.getState().showPopup('about', true);
     store.getState().receive(choosing);
     assert.strictEqual(store.getState().choosing, choosing);
     assert.deepStrictEqual(store.getState().popups, ['about', 'openWith']);
-    store.getState().openWith('commander');
+    store.getState().openWith();
     store.getState().receive(choosing);
-    store.getState().openWith(undefined);
+    store.getState().openWith();
     assert.strictEqual(store.getState().choosing, undefined);
     assert.deepStrictEqual(store.getState().popups, ['about']);
     assert.deepStrictEqual(posted, [
-      { type: 'openWith', tool: 'commander' },
-      { type: 'openWith', tool: undefined },
+      { type: 'openWith' },
+      { type: 'openWith' },
     ]);
   });
 
@@ -559,6 +558,7 @@ suite('Shell store', () => {
     actions.installUpdate();
     actions.installTerminalCommand();
     actions.openIn();
+    actions.openIn('/code');
     assert.deepStrictEqual(posted, [
       { type: 'ready' },
       { type: 'log', level: 'info', message: 'drag started' },
@@ -571,6 +571,7 @@ suite('Shell store', () => {
       { type: 'installUpdate' },
       { type: 'installTerminalCommand' },
       { type: 'openIn' },
+      { type: 'openIn', path: '/code' },
     ]);
   });
 

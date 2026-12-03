@@ -96,7 +96,7 @@ export function received(
         confirming: windowConfirming(message),
         popups: withPopup(state.popups, 'confirm', true),
       };
-    case 'chooseTool':
+    case 'openWith':
       return {
         choosing: message,
         popups: withPopup(state.popups, 'openWith', true),

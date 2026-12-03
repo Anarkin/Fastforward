@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 const switchTerminator = '--';
 
-export function foldersOf(
+export function pathsOf(
   argv: readonly string[],
   fromSource: boolean,
   startedIn: string,
@@ -12,14 +12,14 @@ export function foldersOf(
   const terminator = args.indexOf(switchTerminator);
   const beforeTerminator = terminator === -1 ? args : args.slice(0, terminator);
   const positional = beforeTerminator.filter((arg) => !arg.startsWith('-'));
-  const folders = [
+  const paths = [
     ...(fromSource ? positional.slice(1) : positional),
     ...(terminator === -1 ? [] : args.slice(terminator + 1)),
   ];
-  return folders.map((folder) => folderOf(folder, startedIn));
+  return paths.map((each) => absolutePathOf(each, startedIn));
 }
 
-function folderOf(arg: string, startedIn: string): string {
+function absolutePathOf(arg: string, startedIn: string): string {
   if (arg.startsWith('file://')) {
     try {
       return fileURLToPath(arg);

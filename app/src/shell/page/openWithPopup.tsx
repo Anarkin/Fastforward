@@ -1,56 +1,51 @@
 import { closeLabel } from '../../lib/page/closeLabel';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { strings } from '../../lib/shared/strings';
-import type { ToolId } from '../shared/tools';
-import { keymap } from '../../lib/page/keymap';
-import { nextMenuItem } from '../../lib/page/menuControls';
+import { onMenuKeyDown } from '../../lib/page/menuControls';
+import { MenuItems } from '../../lib/page/menuItems';
 import { useDismiss } from '../../lib/page/dismiss';
-import { keyPressed } from '../../lib/page/shortcuts';
-import { CloseIcon, ToolIcon } from '../../lib/page/icons';
+import { CloseIcon } from '../../lib/page/icons';
 import { useModalDialog } from '../../lib/page/modalDialog';
 import { useDialogDrag } from '../../lib/page/dialogDrag';
 import { useShell, useShellActions } from './store';
 import { NamedPath } from '../../lib/page/name';
-
-function moveBetweenTools(event: React.KeyboardEvent<HTMLElement>): void {
-  const move = keyPressed(keymap.menuItem, event);
-  if (move === undefined) {
-    return;
-  }
-  const tools = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>(
-      '.open-with-tool:not(:disabled)',
-    ),
-  );
-  const next = nextMenuItem(
-    move,
-    tools.findIndex(
-      (tool) => tool === event.currentTarget.ownerDocument.activeElement,
-    ),
-    tools.length,
-  );
-  if (next !== undefined) {
-    event.preventDefault();
-    tools[next].focus();
-  }
-}
+import { preferredOpening } from './openWith';
 
 export function OpenWithPopup() {
-  const choice = useShell((state) => state.choosing);
-  const { openWith } = useShellActions();
-  const onOpen = (tool: ToolId) => openWith(tool);
-  const onClose = useCallback(() => openWith(undefined), [openWith]);
+  const shown = useShell((state) => state.choosing);
+  const scrolling = useShell((state) => state.scrolling);
+  const { openWith, openWithItems } = useShellActions();
+  const onClose = useCallback(() => openWith(), [openWith]);
   const popup = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   useDismiss(popup, onClose, { byKeyOnly: true });
   const dialog = useModalDialog(popup);
   const drag = useDialogDrag(popup);
-  const picked = choice?.picked;
+  const items = useMemo(
+    () =>
+      shown === undefined
+        ? []
+        : openWithItems(shown, {
+            x: window.innerWidth / 2,
+            y: window.innerHeight / 2,
+          }),
+    [shown, openWithItems],
+  );
   useEffect(() => {
-    popup.current
-      ?.querySelector<HTMLElement>(`[data-tool="${picked}"]`)
-      ?.focus();
-  }, [picked]);
-  if (choice === undefined) {
+    if (shown === undefined) {
+      return;
+    }
+    const preferred = preferredOpening(shown.facts);
+    const enabled = Array.from(
+      list.current?.querySelectorAll<HTMLButtonElement>(
+        ':scope > .menu-entry > .menu-item:not(:disabled)',
+      ) ?? [],
+    );
+    (
+      enabled.find((item) => item.textContent === preferred) ?? enabled.at(0)
+    )?.focus();
+  }, [shown]);
+  if (shown === undefined) {
     return null;
   }
   return (
@@ -74,26 +69,17 @@ export function OpenWithPopup() {
           </button>
         </div>
         <div className="open-with-body">
-          <div className="open-with-folders">
-            {choice.folders.map((folder) => (
-              <div key={folder}>
-                <NamedPath path={folder} />
-              </div>
-            ))}
+          <div className="open-with-path">
+            <NamedPath path={shown.path} file={shown.facts.kind === 'file'} />
           </div>
-          <div className="open-with-tools" onKeyDown={moveBetweenTools}>
-            {choice.choices.map(({ tool, fits }) => (
-              <button
-                key={tool}
-                data-tool={tool}
-                className="open-with-tool"
-                disabled={!fits}
-                onClick={() => onOpen(tool)}
-              >
-                <ToolIcon tool={tool} />
-                <span>{strings.tools[tool]}</span>
-              </button>
-            ))}
+          <div
+            ref={list}
+            className="menu open-with-menu"
+            role="menu"
+            onKeyDown={(event) => onMenuKeyDown(event)}
+          >
+            <div className="menu-separator" />
+            <MenuItems items={items} scrolling={scrolling} onClose={onClose} />
           </div>
         </div>
       </div>

@@ -53,11 +53,6 @@ export interface StripPlace {
   readonly tabs: number;
 }
 
-export interface ToolChoice {
-  readonly tool: ToolId;
-  readonly fits: boolean;
-}
-
 export type Elevation = 'administrator' | 'root';
 
 export interface AboutInfo {
@@ -126,8 +121,8 @@ export type ToHost =
   | { readonly type: 'newTab'; readonly tool: ToolId }
   | { readonly type: 'newWindow' }
   | { readonly type: 'closeWindow'; readonly save?: true }
-  | { readonly type: 'openWith'; readonly tool: ToolId | undefined }
-  | { readonly type: 'openIn' }
+  | { readonly type: 'openWith' }
+  | { readonly type: 'openIn'; readonly path?: string }
   | { readonly type: 'copyText'; readonly text: string }
   | {
       readonly type: 'taskbarBadge';
@@ -205,10 +200,9 @@ export type ToWebview =
     }
   | { readonly type: 'confirmCloseTab'; readonly tab: string }
   | {
-      readonly type: 'chooseTool';
-      readonly folders: readonly string[];
-      readonly choices: readonly ToolChoice[];
-      readonly picked: ToolId | undefined;
+      readonly type: 'openWith';
+      readonly path: string;
+      readonly facts: PathFacts;
     }
   | {
       readonly type: 'notice';

@@ -154,7 +154,7 @@ export function App({ name, post, listen, dropFiles }: Props) {
 
   useBinding(shellKeymap.shortcuts, () => togglePopup('shortcuts'));
   useBinding(shellKeymap.about, () => togglePopup('about'));
-  useBinding(shellKeymap.openIn, openIn);
+  useBinding(shellKeymap.openIn, () => openIn());
   useBinding(shellKeymap.newWindow, newWindow);
   useBinding(shellKeymap.closeTab, () => {
     const { active } = store.getState();

@@ -1,4 +1,4 @@
-import type { OpenMenu } from '../../lib/page/contextMenuItem';
+import type { ContextMenuItem, OpenMenu } from '../../lib/page/contextMenuItem';
 import type { PathMenuAsk } from '../../lib/page/pathMenu';
 import type { PathFacts } from '../../lib/shared/pathFacts';
 import type { ToHost } from '../shared/protocol';
@@ -12,6 +12,7 @@ interface ShownPathMenu {
 export interface PathMenuAsks {
   readonly open: (ask: PathMenuAsk) => ShownPathMenu | undefined;
   readonly answered: (ask: number, facts: PathFacts) => OpenMenu | undefined;
+  readonly itemsOf: (ask: PathMenuAsk, facts: PathFacts) => ContextMenuItem[];
 }
 
 export function pathMenuAsks(
@@ -21,6 +22,21 @@ export function pathMenuAsks(
   let asks = 0;
   let waiting: { readonly id: number; readonly ask: PathMenuAsk } | undefined;
   const copy = (text: string) => post({ type: 'copyText', text });
+  const itemsOf = (ask: PathMenuAsk, facts: PathFacts) =>
+    pathMenuItems(ask, facts, platform(), {
+      command: (command) =>
+        post({
+          type: 'pathCommand',
+          path: ask.path,
+          command,
+          ...(command === 'systemMenu' && {
+            x: ask.at.x,
+            y: ask.at.y,
+            extended: false,
+          }),
+        }),
+      copy,
+    });
   return {
     open: (ask) => {
       if (ask.version !== undefined) {
@@ -56,21 +72,9 @@ export function pathMenuAsks(
       }
       const { ask } = waiting;
       waiting = undefined;
-      const items = pathMenuItems(ask, facts, platform(), {
-        command: (command) =>
-          post({
-            type: 'pathCommand',
-            path: ask.path,
-            command,
-            ...(command === 'systemMenu' && {
-              x: ask.at.x,
-              y: ask.at.y,
-              extended: false,
-            }),
-          }),
-        copy,
-      });
+      const items = itemsOf(ask, facts);
       return { x: ask.at.x, y: ask.at.y, items: ask.within?.(items) ?? items };
     },
+    itemsOf,
   };
 }

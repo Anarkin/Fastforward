@@ -1,3 +1,4 @@
+import { PathMenuButton } from '../../../shell/page/pathMenuButton';
 import { ComparedPath } from './comparedPath';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBinding } from '../../../lib/page/shortcuts';
@@ -121,6 +122,7 @@ export function CompareView({ tab }: { tab: string }) {
           error={compare?.error}
           entire={compare?.entire ?? false}
           sizes={compare?.sizes}
+          pathMenu={<PathMenuButton />}
           pathRow={
             compare && (
               <ComparedPath

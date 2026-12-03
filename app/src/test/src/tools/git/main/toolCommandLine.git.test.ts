@@ -21,6 +21,8 @@ import {
   shownTabs,
 } from '../../../../helpers/harness';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
+import { FakeHost } from '../../../../helpers/fakeHost';
+import type { FolderCommand } from '../../../../../lib/shared/folderCommands';
 
 function sameRealFolder(a: string | undefined, b: string): boolean {
   return (
@@ -39,6 +41,28 @@ function headsShown(view: OpenView): readonly (string | undefined)[] {
     message.type === 'repository' ? [message.headCommit] : [],
   );
 }
+
+const diskHost = () => {
+  const host = new FakeHost();
+  host.readsDisk = true;
+  return host;
+};
+
+const asked = (view: Pick<OpenView, 'page'>) =>
+  view.page.messages.flatMap((message) =>
+    message.type === 'openWith'
+      ? [[message.path, message.facts.kind, message.facts.inRepository]]
+      : [],
+  );
+
+const pick = async (
+  view: Pick<OpenView, 'connection'>,
+  at: string,
+  command: FolderCommand,
+) => {
+  await view.connection.receive({ type: 'pathCommand', path: at, command });
+  await view.connection.receive({ type: 'openWith' });
+};
 
 suite('Git tool of folders asked for from the command line', () => {
   const { log, error: logged } = recordingLog();
@@ -75,25 +99,18 @@ suite('Git tool of folders asked for from the command line', () => {
     removeFolder(folder);
   });
 
-  test('asks which tool opens the folders asked for before the page is ready, once it is, then opens them in the tool picked, showing the last', async () => {
-    const view = await openView(log, [repository.root], false);
+  test('asks about each folder asked for before the page is ready in turn once it is, opening each with what is picked from the menu of its path, showing the last', async () => {
+    const view = await openView(log, [repository.root], false, diskHost());
     try {
       const inner = path.join(other, 'inner');
-      await view.shell.openFolders([third, inner]);
+      await view.shell.openPaths([third, inner]);
       await view.connection.receive({ type: 'ready' });
       await view.view.idle();
-      assert.deepStrictEqual(view.page.last('chooseTool'), {
-        type: 'chooseTool',
-        folders: [third, inner],
-        choices: [
-          { tool: 'terminal', fits: true },
-          { tool: 'commander', fits: true },
-          { tool: 'git', fits: true },
-        ],
-        picked: 'git',
-      });
+      assert.deepStrictEqual(asked(view), [[third, 'folder', true]]);
       assert.deepStrictEqual(tabNames(view), ['main']);
-      await view.connection.receive({ type: 'openWith', tool: 'git' });
+      await pick(view, third, 'openInGit');
+      assert.deepStrictEqual(asked(view).at(-1), [inner, 'folder', true]);
+      await pick(view, inner, 'openInGit');
       await view.view.idle();
       assert.deepStrictEqual(tabNames(view), ['main', 'third', 'other']);
       const shown = shownTabs(view.page);
@@ -105,176 +122,210 @@ suite('Git tool of folders asked for from the command line', () => {
   });
 
   test('switches to the tab of a folder asked for while the page is shown, adding none for a repository open already', async () => {
-    await withView(log, [repository.root, other], async (view) => {
-      await view.shell.openFolders([path.join(other, 'inner')]);
-      await view.connection.receive({ type: 'openWith', tool: 'git' });
-      assert.deepStrictEqual(tabNames(view), ['main', 'other']);
-      const shown = shownTabs(view.page);
-      assert.ok(shown?.active && sameRoot(shown.active, other));
-      assert.strictEqual(view.page.last('repository')?.headCommit, otherHead);
-    });
+    await withView(
+      log,
+      [repository.root, other],
+      async (view) => {
+        const inner = path.join(other, 'inner');
+        await view.shell.openPaths([inner]);
+        await pick(view, inner, 'openInGit');
+        assert.deepStrictEqual(tabNames(view), ['main', 'other']);
+        const shown = shownTabs(view.page);
+        assert.ok(shown?.active && sameRoot(shown.active, other));
+        assert.strictEqual(view.page.last('repository')?.headCommit, otherHead);
+      },
+      true,
+      diskHost(),
+    );
   });
 
   test('shows the worktree a folder asked for is in, in the tab of its repository showing another', async () => {
-    await withView(log, [repository.root], async (view) => {
-      await view.shell.openFolders([feature]);
-      await view.connection.receive({ type: 'openWith', tool: 'git' });
-      assert.deepStrictEqual(tabNames(view), ['main']);
-      assert.ok(sameRealFolder(shownTabs(view.page)?.worktree, feature));
-      assert.strictEqual(view.page.last('repository')?.head, 'feature');
-    });
+    await withView(
+      log,
+      [repository.root],
+      async (view) => {
+        await view.shell.openPaths([feature]);
+        await pick(view, feature, 'openInGit');
+        assert.deepStrictEqual(tabNames(view), ['main']);
+        assert.ok(sameRealFolder(shownTabs(view.page)?.worktree, feature));
+        assert.strictEqual(view.page.last('repository')?.head, 'feature');
+      },
+      true,
+      diskHost(),
+    );
   });
 
-  test('turns the git tool off for a folder outside a repository, picking the Commander, and opens a Commander tab for it', async () => {
-    await withView(log, [repository.root], async (view) => {
-      await view.shell.openFolders([plain]);
-      assert.deepStrictEqual(view.page.last('chooseTool'), {
-        type: 'chooseTool',
-        folders: [plain],
-        choices: [
-          { tool: 'terminal', fits: true },
-          { tool: 'commander', fits: true },
-          { tool: 'git', fits: false },
-        ],
-        picked: 'commander',
-      });
-      await view.connection.receive({ type: 'openWith', tool: 'git' });
-      assert.deepStrictEqual(tabNames(view), ['main']);
-      await view.connection.receive({ type: 'openWith', tool: 'commander' });
-      const tabs = view.page.last('tabs');
-      assert.deepStrictEqual(
-        tabs?.tabs.map(({ tool, name, root }) => ({ tool, name, root })),
-        [
-          { tool: 'git', name: 'main', root: repository.root },
-          {
-            tool: 'commander',
-            name: strings.tabs.sides(commanderRootName, path.basename(plain)),
-            root: plain,
-          },
-        ],
-      );
-      assert.strictEqual(tabs?.active, tabs?.tabs.at(-1)?.id);
-    });
+  test('offers a folder outside a repository as one, so the menu of its path turns git off, and opens a Commander tab for it when that is picked', async () => {
+    await withView(
+      log,
+      [repository.root],
+      async (view) => {
+        await view.shell.openPaths([plain]);
+        assert.deepStrictEqual(asked(view), [[plain, 'folder', false]]);
+        await pick(view, plain, 'openInCommander');
+        const tabs = view.page.last('tabs');
+        assert.deepStrictEqual(
+          tabs?.tabs.map(({ tool, name, root }) => ({ tool, name, root })),
+          [
+            { tool: 'git', name: 'main', root: repository.root },
+            {
+              tool: 'commander',
+              name: strings.tabs.sides(commanderRootName, path.basename(plain)),
+              root: plain,
+            },
+          ],
+        );
+        assert.strictEqual(tabs?.active, tabs?.tabs.at(-1)?.id);
+      },
+      true,
+      diskHost(),
+    );
   });
 
   test('opens a terminal tab for a folder picked to open in Terminal', async () => {
-    await withView(log, [repository.root], async (view) => {
-      await view.shell.openFolders([plain]);
-      await view.connection.receive({ type: 'openWith', tool: 'terminal' });
-      const tabs = view.page.last('tabs');
-      assert.deepStrictEqual(
-        tabs?.tabs.map(({ tool, name, root }) => ({ tool, name, root })),
-        [
-          { tool: 'git', name: 'main', root: repository.root },
-          { tool: 'terminal', name: 'plain', root: plain },
-        ],
-      );
-      assert.strictEqual(tabs?.active, tabs?.tabs.at(-1)?.id);
-    });
+    await withView(
+      log,
+      [repository.root],
+      async (view) => {
+        await view.shell.openPaths([plain]);
+        await pick(view, plain, 'newTerminal');
+        const tabs = view.page.last('tabs');
+        assert.deepStrictEqual(
+          tabs?.tabs.map(({ tool, name, root }) => ({ tool, name, root })),
+          [
+            { tool: 'git', name: 'main', root: repository.root },
+            { tool: 'terminal', name: 'plain', root: plain },
+          ],
+        );
+        assert.strictEqual(tabs?.active, tabs?.tabs.at(-1)?.id);
+      },
+      true,
+      diskHost(),
+    );
   });
 
   test('counts a repository opened, and a folder opened in a terminal, as visits the terminal ranks the folders it offers by', async () => {
-    await withView(log, [], async (view) => {
-      await view.shell.openFolders([third]);
-      await view.connection.receive({ type: 'openWith', tool: 'git' });
-      await view.shell.openFolders([plain]);
-      await view.connection.receive({ type: 'openWith', tool: 'terminal' });
-      const visited = visitsIn(
-        toolState(view.store, 'terminal').get('folders'),
-      ).map((entry) => entry.folder);
-      assert.ok(
-        visited.some((each) => sameRoot(each, third)) &&
-          visited.some((each) => sameRoot(each, plain)),
-        JSON.stringify(visited),
-      );
-    });
+    await withView(
+      log,
+      [],
+      async (view) => {
+        await view.shell.openPaths([third]);
+        await pick(view, third, 'openInGit');
+        await view.shell.openPaths([plain]);
+        await pick(view, plain, 'newTerminal');
+        const visited = visitsIn(
+          toolState(view.store, 'terminal').get('folders'),
+        ).map((entry) => entry.folder);
+        assert.ok(
+          visited.some((each) => sameRoot(each, third)) &&
+            visited.some((each) => sameRoot(each, plain)),
+          JSON.stringify(visited),
+        );
+      },
+      true,
+      diskHost(),
+    );
   });
 
   test('says no tool opens a folder that is not there, asking nothing', async () => {
-    await withView(log, [repository.root], async (view) => {
-      const missing = path.join(folder, 'missing');
-      const sent = view.page.messages.length;
-      await view.shell.openFolders([missing]);
-      assert.deepStrictEqual(
-        view.page.messages
-          .slice(sent)
-          .map((message) =>
-            message.type === 'notice' ? message.message : message.type,
-          ),
-        [strings.messages.noToolOpens(missing)],
-      );
-      await view.connection.receive({ type: 'openWith', tool: 'commander' });
-      assert.deepStrictEqual(tabNames(view), ['main']);
-    });
-  });
-
-  test('asks again when the page answers with a tool that cannot open the folders, as the page has closed its question', async () => {
-    await withView(log, [repository.root], async (view) => {
-      await view.shell.openFolders([plain]);
-      const asked = () =>
-        view.page.messages.filter((message) => message.type === 'chooseTool');
-      assert.strictEqual(asked().length, 1);
-      await view.connection.receive({ type: 'openWith', tool: 'git' });
-      assert.strictEqual(asked().length, 2);
-      assert.deepStrictEqual(asked().at(-1), asked().at(0));
-      assert.deepStrictEqual(tabNames(view), ['main']);
-    });
+    await withView(
+      log,
+      [repository.root],
+      async (view) => {
+        const missing = path.join(folder, 'missing');
+        const sent = view.page.messages.length;
+        await view.shell.openPaths([missing]);
+        assert.deepStrictEqual(
+          view.page.messages
+            .slice(sent)
+            .map((message) =>
+              message.type === 'notice' ? message.message : message.type,
+            ),
+          [strings.messages.noToolOpens(missing)],
+        );
+        await view.connection.receive({ type: 'openWith' });
+        assert.deepStrictEqual(tabNames(view), ['main']);
+      },
+      true,
+      diskHost(),
+    );
   });
 
   test('asks about a folder asked for twice once, however it is spelled', async () => {
-    await withView(log, [repository.root], async (view) => {
-      await view.shell.openFolders([other]);
-      await view.shell.openFolders([other, `${other}${path.sep}`]);
-      assert.deepStrictEqual(view.page.last('chooseTool')?.folders, [other]);
-      await view.connection.receive({ type: 'openWith', tool: 'commander' });
-      assert.deepStrictEqual(tabNames(view), [
-        'main',
-        strings.tabs.sides(commanderRootName, path.basename(other)),
-      ]);
-    });
+    await withView(
+      log,
+      [repository.root],
+      async (view) => {
+        await view.shell.openPaths([other]);
+        await view.shell.openPaths([other, `${other}${path.sep}`]);
+        await pick(view, other, 'openInCommander');
+        assert.deepStrictEqual(asked(view), [[other, 'folder', true]]);
+        assert.deepStrictEqual(tabNames(view), [
+          'main',
+          strings.tabs.sides(commanderRootName, path.basename(other)),
+        ]);
+      },
+      true,
+      diskHost(),
+    );
   });
 
   test('opens nothing when the question is closed', async () => {
-    await withView(log, [repository.root], async (view) => {
-      await view.shell.openFolders([other]);
-      await view.connection.receive({ type: 'openWith', tool: undefined });
-      await view.connection.receive({ type: 'openWith', tool: 'git' });
-      assert.deepStrictEqual(tabNames(view), ['main']);
-    });
+    await withView(
+      log,
+      [repository.root],
+      async (view) => {
+        await view.shell.openPaths([other]);
+        await view.connection.receive({ type: 'openWith' });
+        assert.deepStrictEqual(tabNames(view), ['main']);
+        assert.strictEqual(asked(view).length, 1);
+      },
+      true,
+      diskHost(),
+    );
   });
 
-  test('asks again about the folders asked for while the page loads again once it is ready', async () => {
-    await withView(log, [repository.root], async (view) => {
-      view.connection.dispose();
-      await view.shell.openFolders([other]);
-      const reloaded = reopen(view.view);
-      try {
-        await reloaded.ready;
-        await view.view.idle();
-        assert.deepStrictEqual(reloaded.page.last('chooseTool')?.folders, [
-          other,
-        ]);
-        await reloaded.connection.receive({ type: 'openWith', tool: 'git' });
-        const shown = shownTabs(reloaded.page);
-        assert.ok(shown?.active && sameRoot(shown.active, other));
-      } finally {
-        reloaded.connection.dispose();
-      }
-    });
+  test('asks again about the folder asked for while the page loads again once it is ready', async () => {
+    await withView(
+      log,
+      [repository.root],
+      async (view) => {
+        view.connection.dispose();
+        await view.shell.openPaths([other]);
+        const reloaded = reopen(view.view);
+        try {
+          await reloaded.ready;
+          await view.view.idle();
+          assert.strictEqual(reloaded.page.last('openWith')?.path, other);
+          await pick(reloaded, other, 'openInGit');
+          const shown = shownTabs(reloaded.page);
+          assert.ok(shown?.active && sameRoot(shown.active, other));
+        } finally {
+          reloaded.connection.dispose();
+        }
+      },
+      true,
+      diskHost(),
+    );
   });
 
-  test('asks about a folder asked for while the question is open together with those asked for before it', async () => {
-    await withView(log, [repository.root], async (view) => {
-      await view.shell.openFolders([other]);
-      await view.shell.openFolders([third]);
-      assert.deepStrictEqual(view.page.last('chooseTool')?.folders, [
-        other,
-        third,
-      ]);
-      await view.connection.receive({ type: 'openWith', tool: 'git' });
-      assert.deepStrictEqual(tabNames(view), ['main', 'other', 'third']);
-      const shown = shownTabs(view.page);
-      assert.ok(shown?.active && sameRoot(shown.active, third));
-    });
+  test('asks about a folder asked for while the question about another is open once that one is done', async () => {
+    await withView(
+      log,
+      [repository.root],
+      async (view) => {
+        await view.shell.openPaths([other]);
+        await view.shell.openPaths([third]);
+        assert.deepStrictEqual(asked(view), [[other, 'folder', true]]);
+        await pick(view, other, 'openInGit');
+        assert.deepStrictEqual(asked(view).at(-1), [third, 'folder', true]);
+        await pick(view, third, 'openInGit');
+        assert.deepStrictEqual(tabNames(view), ['main', 'other', 'third']);
+        const shown = shownTabs(view.page);
+        assert.ok(shown?.active && sameRoot(shown.active, third));
+      },
+      true,
+      diskHost(),
+    );
   });
 });

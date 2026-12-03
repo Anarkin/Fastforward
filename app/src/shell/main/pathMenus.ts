@@ -28,7 +28,7 @@ export interface PathMenuHost {
   ): Promise<void>;
 }
 
-const isPath = (value: unknown): value is string =>
+export const isPath = (value: unknown): value is string =>
   typeof value === 'string' &&
   value.length > 0 &&
   value.length <= maxLookedPathLength;

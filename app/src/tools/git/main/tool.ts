@@ -3,7 +3,6 @@ import { viewVersion } from '../shared/protocol';
 import type { AutoFetch } from './autoFetch';
 import { runningGits } from './run';
 import { writesRunning } from './gitProcesses';
-import { locateRepository } from './repositoryLocation';
 import type { Clones } from './clones';
 import type { Log } from '../../../shell/main/log';
 import type { GitToHost } from '../shared/protocol';
@@ -48,7 +47,6 @@ import type { Runs } from './runs';
 import type { GitMessages } from './messages';
 import { buildParts } from './parts';
 import { needsGit, type GitLocator } from './gitLocator';
-import { inFolderWithGit } from './repository';
 import { versionCopy, type ViewedFile } from './viewedFiles';
 import { fileHistory } from './fileHistory';
 import type { FileHistoryListed } from '../../../components/versions/shared/versions';
@@ -296,25 +294,7 @@ export class GitTool implements Tool<'git'> {
     return namesOfTabs(tabs);
   }
 
-  async fits(folder: string): Promise<boolean> {
-    const git = await this.locator.located();
-    if (git.kind !== 'found') {
-      if (await inFolderWithGit(folder)) {
-        this.shell.notice(undefined, {
-          level: 'error',
-          message: needsGit(git),
-        });
-      }
-      return false;
-    }
-    try {
-      return (await locateRepository(git.path, folder)) !== undefined;
-    } catch {
-      return false;
-    }
-  }
-
-  folderOf(tab: Tab): string | undefined {
+  pathOf(tab: Tab): string | undefined {
     return tab.root === undefined
       ? undefined
       : this.storage.worktreeOf(tab.root);

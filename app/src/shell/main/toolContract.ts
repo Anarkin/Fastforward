@@ -77,8 +77,7 @@ export interface Tool<K extends ToolId> {
   dropped?(page: Page, files: unknown, message: unknown): Promise<void>;
   refreshShown(page: Page): Promise<void>;
   names(tabs: readonly Tab[]): ReadonlyMap<string, TabName>;
-  fits(folder: string): Promise<boolean>;
-  folderOf(tab: Tab): string | undefined;
+  pathOf(tab: Tab): string | undefined;
   visited(folder: string): void;
   open(page: Page, folders: readonly string[]): Promise<void>;
   newTab(page: Page): Promise<void>;

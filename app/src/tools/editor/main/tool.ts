@@ -152,12 +152,8 @@ export class EditorTool implements Tool<'editor'> {
     );
   }
 
-  fits(): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
-  folderOf(tab: Tab): string | undefined {
-    return tab.root === undefined ? undefined : path.dirname(tab.root);
+  pathOf(tab: Tab): string | undefined {
+    return tab.root;
   }
 
   visited(): void {}

@@ -27,7 +27,7 @@ import {
 import type { Storage } from './storage';
 import { TabHistory } from './tabHistory';
 import { activeTabOf } from './windows';
-import { ToolChoosing } from './toolChoosing';
+import { OpenWithQueue } from './openWithQueue';
 import {
   CommandOffer,
   type CommandInstall,
@@ -103,7 +103,7 @@ export class Shell {
   private lastPageLog: string | undefined;
   private readonly inFlight = new InFlight();
   private readonly history = new TabHistory();
-  private readonly choosing: ToolChoosing;
+  private readonly choosing: OpenWithQueue;
   private readonly command: CommandOffer;
   private readonly moves: TabMoves;
   private readonly closing: Closing;
@@ -153,9 +153,10 @@ export class Shell {
       release: (page, tab) => this.views.release(page, tab),
       save: (saving) => this.save(saving),
     });
-    this.choosing = new ToolChoosing(tools, {
+    this.choosing = new OpenWithQueue(tools, {
       activeTab: (page) => this.pages.activeTab(page),
       notice: (page, notice) => this.pages.notice(page, notice),
+      pathFacts: (path) => host.pathFacts(path),
     });
     this.command = new CommandOffer({
       shellHost: host,
@@ -277,15 +278,15 @@ export class Shell {
     };
   }
 
-  openFolders(folders: readonly string[]): Promise<void> {
-    this.log.info(strings.log.openingAsked(folders.join(', ')));
-    this.choosing.asked(folders);
+  openPaths(paths: readonly string[]): Promise<void> {
+    this.log.info(strings.log.openingAsked(paths.join(', ')));
+    this.choosing.ask(paths);
     const page = this.pages.focused();
     if (page === undefined || page.disposed) {
       return Promise.resolve();
     }
     return this.inFlight.track(
-      this.choosing.askFolders(page).catch((error: unknown) => {
+      this.choosing.showAsked(page).catch((error: unknown) => {
         this.log.error(strings.log.openingAskedFailed);
         this.log.error(error);
       }),
@@ -581,10 +582,10 @@ export class Shell {
         }
         return;
       case 'openWith':
-        await this.choosing.openWith(page, message.tool);
+        await this.choosing.openWith(page);
         return;
       case 'openIn':
-        await this.choosing.openIn(page);
+        await this.choosing.openIn(page, message.path);
         return;
       case 'tool':
         if (isTool(message.tool) && isMessage(message.message)) {
@@ -634,7 +635,7 @@ export class Shell {
     this.tabs.forgetShown(page);
     await this.tabs.show(page, window.active);
     if (laidOut) {
-      await this.choosing.askFolders(page);
+      await this.choosing.showAgain(page);
     }
   }
 

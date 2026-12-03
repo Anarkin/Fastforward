@@ -9,6 +9,7 @@ import { closeOrKill, launchApp } from './appLaunch';
 import { gridLines, gridRuler } from './gridLines';
 import { barOf, barParts } from './scrollbarsShown';
 import { waitFor } from '../helpers/fixtures';
+import { waitForFocus } from './waits';
 import { writeSettings } from './settingsWritten';
 import {
   textOn,
@@ -409,12 +410,12 @@ suite('Terminal', () => {
     );
   });
 
-  test('opens the folder the shell is in in another tool on Ctrl+Shift+O, offering every tool but the Terminal', async () => {
+  test('shows the menu of the folder the shell is in on Ctrl+Shift+O, the Commander focused for a folder outside a repository, and opens it there on Enter', async () => {
     const inner = path.join(folder, 'work', 'inner');
     fs.mkdirSync(inner);
     const tabs = page.locator('.tabs .tab');
     const popup = page.locator('.open-with-popup');
-    const shown = popup.locator('.open-with-folders > div');
+    const shown = popup.locator('.open-with-path');
     await run('cd inner');
     await waitFor(
       async () =>
@@ -432,17 +433,11 @@ suite('Terminal', () => {
       await popup.waitFor({ state: 'detached' });
       return false;
     }, 'the folder the shell went to');
-    assert.deepStrictEqual(
-      await popup
-        .locator('.open-with-tool')
-        .evaluateAll((buttons: HTMLButtonElement[]) =>
-          buttons.map((button) => [button.dataset.tool, button.disabled]),
-        ),
-      [
-        ['terminal', true],
-        ['commander', false],
-        ['git', true],
-      ],
+    await waitForFocus(
+      popup.locator('.open-with-menu .menu-item', {
+        hasText: strings.commander.openWithCommander,
+      }),
+      'Open with Commander',
     );
     await page.keyboard.press('Enter');
     await waitFor(async () => (await tabs.count()) === 2, 'a second tab');

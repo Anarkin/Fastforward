@@ -215,11 +215,17 @@ suite('Shell with several windows', () => {
   test('asks about the folders of the command in a window still shown once the one it took for focused is gone, as a torn-off tab put back left it on the window that closed and swallowed the next one', async () => {
     const work = tempFolder('work');
     try {
-      const { first, second } = await twoWindows(log, noGit);
+      const host = new FakeHost();
+      host.facts.set(work, {
+        kind: 'folder',
+        inRepository: false,
+        gitMissing: false,
+      });
+      const { first, second } = await twoWindows(log, noGit, host);
       first.shell.focus('2');
       second.connection.dispose();
-      await first.shell.openFolders([work]);
-      assert.deepStrictEqual(first.page.last('chooseTool')?.folders, [work]);
+      await first.shell.openPaths([work]);
+      assert.deepStrictEqual(first.page.last('openWith')?.path, work);
     } finally {
       removeFolder(work);
     }
@@ -228,14 +234,20 @@ suite('Shell with several windows', () => {
   test('asks about the folders of the command in the window with the focus, not in the one whose page reloaded last, as saving the settings reloads every page and left the question in the window behind', async () => {
     const work = tempFolder('work');
     try {
-      const { first, second } = await twoWindows(log, noGit);
+      const host = new FakeHost();
+      host.facts.set(work, {
+        kind: 'folder',
+        inRepository: false,
+        gitMissing: false,
+      });
+      const { first, second } = await twoWindows(log, noGit, host);
       first.shell.focus('1');
       second.connection.dispose();
       const reloaded = attach(first.view, '2');
       await reloaded.connection.receive({ type: 'ready' });
-      await first.shell.openFolders([work]);
-      assert.deepStrictEqual(first.page.last('chooseTool')?.folders, [work]);
-      assert.strictEqual(reloaded.page.last('chooseTool'), undefined);
+      await first.shell.openPaths([work]);
+      assert.deepStrictEqual(first.page.last('openWith')?.path, work);
+      assert.strictEqual(reloaded.page.last('openWith'), undefined);
     } finally {
       removeFolder(work);
     }
@@ -245,9 +257,14 @@ suite('Shell with several windows', () => {
     const work = tempFolder('work');
     try {
       const host = new FakeHost();
+      host.facts.set(work, {
+        kind: 'folder',
+        inRepository: false,
+        gitMissing: false,
+      });
       const { first, second } = await twoWindows(log, noGit, host);
-      await first.shell.openFolders([work]);
-      assert.ok(second.page.last('chooseTool'));
+      await first.shell.openPaths([work]);
+      assert.ok(second.page.last('openWith'));
       first.connection.dispose();
       second.connection.dispose();
       first.shell.notify({ level: 'info', message: 'update ready' });
@@ -255,7 +272,7 @@ suite('Shell with several windows', () => {
       const spare = attach(first.view, 's1');
       await spare.connection.receive({ type: 'ready' });
       assert.deepStrictEqual(noticesOf(spare.page), []);
-      assert.strictEqual(spare.page.last('chooseTool'), undefined);
+      assert.strictEqual(spare.page.last('openWith'), undefined);
 
       const reloaded = attach(first.view, '1');
       await reloaded.connection.receive({ type: 'ready' });
@@ -263,7 +280,7 @@ suite('Shell with several windows', () => {
         noticesOf(reloaded.page).map(([, message]) => plainOf(message)),
         [plainOf(strings.state.putAside('state.json.corrupt')), 'update ready'],
       );
-      assert.deepStrictEqual(reloaded.page.last('chooseTool')?.folders, [work]);
+      assert.deepStrictEqual(reloaded.page.last('openWith')?.path, work);
     } finally {
       removeFolder(work);
     }

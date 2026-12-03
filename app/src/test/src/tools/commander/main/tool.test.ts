@@ -181,7 +181,7 @@ suite('Commander tool', () => {
         `left ${root}: Users`,
         `right ${opened} ↑: opened.txt`,
       ]);
-      assert.strictEqual(tool.folderOf({ ...tab, root: opened }), opened);
+      assert.strictEqual(tool.pathOf({ ...tab, root: opened }), opened);
     });
   });
 
@@ -246,17 +246,17 @@ suite('Commander tool', () => {
     });
     await tool.show(page, tab);
     await send({ type: 'open', tab: '1', side: 'left', name: 'Users' });
-    assert.strictEqual(tool.folderOf(tab), root);
+    assert.strictEqual(tool.pathOf(tab), root);
 
     await send({ type: 'activate', tab: '1', side: 'left' });
-    assert.strictEqual(tool.folderOf(tab), at('Users'));
+    assert.strictEqual(tool.pathOf(tab), at('Users'));
 
     await send(forged('{ "type": "activate", "tab": "1", "side": "middle" }'));
     await send({ type: 'activate', tab: '2', side: 'right' });
-    assert.strictEqual(tool.folderOf(tab), at('Users'));
+    assert.strictEqual(tool.pathOf(tab), at('Users'));
 
     await send({ type: 'activate', tab: '1', side: 'right' });
-    assert.strictEqual(tool.folderOf(tab), root);
+    assert.strictEqual(tool.pathOf(tab), root);
   });
 
   test('watches the folders of the tab shown, listing a side again when its folder changes', async () => {

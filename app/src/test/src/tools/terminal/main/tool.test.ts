@@ -344,15 +344,15 @@ suite('Terminal tool', () => {
   test('knows the folder the shell of a tab reported last, until the shell starts again', async () => {
     const { tool, ptys, clock, send, open } = terminal();
     await open(work);
-    assert.strictEqual(tool.folderOf(work), undefined);
+    assert.strictEqual(tool.pathOf(work), undefined);
     ptys.last().print('\x1b]9;9;/work/app\x07');
     await clock.fire();
-    await until(() => tool.folderOf(work) === '/work/app');
-    assert.strictEqual(tool.folderOf(other), undefined);
+    await until(() => tool.pathOf(work) === '/work/app');
+    assert.strictEqual(tool.pathOf(other), undefined);
     ptys.last().exit(0);
     await clock.fire();
     await send({ type: 'restart', tab: '1' });
-    assert.strictEqual(tool.folderOf(work), undefined);
+    assert.strictEqual(tool.pathOf(work), undefined);
   });
 
   test('makes the folder the shell of a tab goes to the folder of the tab, which names it and is where a new shell starts, once each time it goes to another', async () => {

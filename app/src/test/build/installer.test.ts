@@ -200,7 +200,7 @@ suite.skipIf(process.platform !== 'win32')(
       const keys = new Set(
         menu.map((value) => value.key.replace(/\\command$/, '')),
       );
-      assert.strictEqual(keys.size, 2);
+      assert.strictEqual(keys.size, 3);
       for (const key of keys) {
         assert.ok(
           lines.includes(

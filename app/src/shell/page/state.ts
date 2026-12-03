@@ -60,7 +60,7 @@ export interface ShellSource {
   readonly imageView: ImageView;
   readonly zoomBase: ZoomBase | undefined;
   readonly zooms: ReadonlyMap<string, number>;
-  readonly choosing: ToWebviewOf<'chooseTool'> | undefined;
+  readonly choosing: ToWebviewOf<'openWith'> | undefined;
   readonly popups: readonly Popup[];
   readonly confirming: Confirming | undefined;
   readonly menu: TabMenu | undefined;
@@ -87,7 +87,11 @@ export interface ShellActions {
   readonly confirm: () => void;
   readonly dontSave: () => void;
   readonly cancel: () => void;
-  readonly openWith: (tool: ToolId | undefined) => void;
+  readonly openWith: () => void;
+  readonly openWithItems: (
+    shown: ToWebviewOf<'openWith'>,
+    at: { readonly x: number; readonly y: number },
+  ) => readonly ContextMenuItem[];
   readonly moveTab: (id: string, index: number) => void;
   readonly moveTabToWindow: (id: string, window?: string) => void;
   readonly tearTab: (id: string, grab: ScreenPoint, at: ScreenPoint) => void;
@@ -121,7 +125,7 @@ export interface ShellActions {
   readonly checkForUpdates: () => void;
   readonly installUpdate: () => void;
   readonly installTerminalCommand: () => void;
-  readonly openIn: () => void;
+  readonly openIn: (path?: string) => void;
 }
 
 export type ShellState = ShellSource & ShellActions;

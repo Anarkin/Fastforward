@@ -35,5 +35,6 @@ if ($$env:INSTALLER_PATH_CHANGE -eq 'add') { \
     !insertmacro changeUserPath remove
     DeleteRegKey HKCU "Software\Classes\Directory\shell\${PRODUCT_NAME}"
     DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\${PRODUCT_NAME}"
+    DeleteRegKey HKCU "Software\Classes\*\shell\${PRODUCT_NAME}"
   ${endIf}
 !macroend

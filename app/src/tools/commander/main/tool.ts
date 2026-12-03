@@ -215,17 +215,13 @@ export class CommanderTool implements Tool<'commander'> {
     );
   }
 
-  fits(folder: string): Promise<boolean> {
-    return isFolder(folder);
-  }
-
-  folderOf(tab: Tab): string | undefined {
+  pathOf(tab: Tab): string | undefined {
     const panes = this.sides.panes.get(tab.id);
     if (panes === undefined) {
       return tab.root;
     }
     const { folder, archive } = panes[panes.active];
-    return archive === undefined ? folder : path.dirname(archive);
+    return archive ?? folder;
   }
 
   visited(): void {}

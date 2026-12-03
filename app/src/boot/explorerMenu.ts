@@ -10,9 +10,18 @@ export interface RegistryValue {
   readonly data: string;
 }
 
+const folderArgument = '"%V\\."';
+
 const menuKeys = [
-  `Software\\Classes\\Directory\\shell\\${brand.name}`,
-  `Software\\Classes\\Directory\\Background\\shell\\${brand.name}`,
+  {
+    key: `Software\\Classes\\Directory\\shell\\${brand.name}`,
+    argument: folderArgument,
+  },
+  {
+    key: `Software\\Classes\\Directory\\Background\\shell\\${brand.name}`,
+    argument: folderArgument,
+  },
+  { key: `Software\\Classes\\*\\shell\\${brand.name}`, argument: '"%1"' },
 ];
 
 export function explorerMenuOf(
@@ -23,13 +32,13 @@ export function explorerMenuOf(
   if (platform !== 'win32' || !installedOnWindows(executable, exists)) {
     return undefined;
   }
-  return menuKeys.flatMap((key) => [
+  return menuKeys.flatMap(({ key, argument }) => [
     { key, name: undefined, data: strings.app.explorerMenuEntry },
     { key, name: 'Icon', data: executable },
     {
       key: `${key}\\command`,
       name: undefined,
-      data: `"${executable}" -- "%V\\."`,
+      data: `"${executable}" -- ${argument}`,
     },
   ]);
 }

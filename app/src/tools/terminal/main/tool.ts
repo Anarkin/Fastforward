@@ -1,5 +1,4 @@
 import { viewVersion } from '../shared/protocol';
-import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
 import { HostLink, type ConnectHost } from './hostLink';
 import type { HostEvent, ShellLaunch } from './hostProtocol';
@@ -266,15 +265,7 @@ export class TerminalTool implements Tool<'terminal'> {
     );
   }
 
-  async fits(folder: string): Promise<boolean> {
-    try {
-      return (await fs.promises.stat(folder)).isDirectory();
-    } catch {
-      return false;
-    }
-  }
-
-  folderOf(tab: Tab): string | undefined {
+  pathOf(tab: Tab): string | undefined {
     return this.sessions.get(tab.id)?.folder;
   }
 

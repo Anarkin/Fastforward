@@ -53,6 +53,7 @@ import { useBoardClipboard } from './boardClipboard';
 import { useBoardKeys } from './boardKeys';
 import { fontZoomed } from '../../../lib/page/zoom';
 import { ZoomControl } from '../../../lib/page/zoomControl';
+import { PathMenuButton } from '../../../shell/page/pathMenuButton';
 import { Toolbar } from '../../../lib/page/toolbar';
 import { useZoomKeys, useZoomWheel } from '../../../lib/page/zoomKeys';
 import { useTabZoom } from '../../../shell/page/tabZoom';
@@ -788,6 +789,7 @@ export function BoardView() {
         </ColumnStatus>
         <Toolbar className="column-actions">
           <ZoomControl zoom={zoom} />
+          <PathMenuButton />
         </Toolbar>
       </header>
     </section>

@@ -21,6 +21,7 @@ import { terminalKeymap } from './keymap';
 import { Toolbar } from '../../../lib/page/toolbar';
 import { fontZoomed } from '../../../lib/page/zoom';
 import { ZoomControl } from '../../../lib/page/zoomControl';
+import { PathMenuButton } from '../../../shell/page/pathMenuButton';
 import {
   useRezoomed,
   useZoomKeys,
@@ -184,6 +185,7 @@ export function TerminalTool({
           <header className="column-title">
             <Toolbar className="column-actions">
               <ZoomControl zoom={zoom} />
+              <PathMenuButton />
             </Toolbar>
           </header>
           {find !== undefined && shown !== undefined && (

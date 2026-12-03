@@ -54,7 +54,9 @@ const toolbar = (enabled: ReadonlySet<string>) =>
     strings.viewer.realSize,
     strings.common.zoomOut,
     strings.common.zoomIn,
-  ].map((said) => [said, !enabled.has(said)]);
+  ]
+    .map((said) => [said, !enabled.has(said)])
+    .concat([[strings.actions.openIn, false]]);
 
 const kinds = [
   { name: 'Markdown', values: '.md .markdown' },

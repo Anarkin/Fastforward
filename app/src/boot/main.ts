@@ -13,7 +13,7 @@ import {
 import { autoUpdater } from 'electron-updater';
 import {
   foldersHandedOff,
-  foldersOf,
+  pathsOf,
   handOff,
   startedAgainWith,
 } from './commandLine';
@@ -107,11 +107,7 @@ function startApp(): void {
     app.setPath('logs', path.join(userDataDir, 'logs'));
   }
 
-  const askedFolders = foldersOf(
-    process.argv,
-    process.defaultApp,
-    process.cwd(),
-  );
+  const askedFolders = pathsOf(process.argv, process.defaultApp, process.cwd());
 
   if (app.requestSingleInstanceLock(handOff(askedFolders))) {
     void exitOnFailure(app, start(askedFolders), (error) =>
@@ -233,7 +229,7 @@ async function start(asked: readonly string[]): Promise<void> {
       }
       const folders = foldersHandedOff(additionalData);
       if (folders.length > 0) {
-        void views.promise.then(({ shell: view }) => view.openFolders(folders));
+        void views.promise.then(({ shell: view }) => view.openPaths(folders));
       }
     },
   );
@@ -406,7 +402,7 @@ async function start(asked: readonly string[]): Promise<void> {
     windows.sendToEvery('message', { type: 'about', ...shellHost.about() });
   });
   if (asked.length > 0) {
-    void view.openFolders(asked);
+    void view.openPaths(asked);
   }
   views.resolve({
     shell: view,

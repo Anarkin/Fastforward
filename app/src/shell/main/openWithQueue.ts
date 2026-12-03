@@ -1,0 +1,105 @@
+import { strings } from '../../lib/shared/strings';
+import type { PathFacts } from '../../lib/shared/pathFacts';
+import * as nodePath from 'node:path';
+import { sameRoot } from '../../lib/main/paths';
+import { isPath } from './pathMenus';
+import type { Notice, Page, Tab, Tools } from './toolContract';
+
+interface Shown {
+  readonly path: string;
+  readonly facts: PathFacts;
+}
+
+export interface OpenWithQueueHost {
+  readonly activeTab: (page: Page) => Tab | undefined;
+  readonly notice: (page: Page | undefined, notice: Notice) => void;
+  readonly pathFacts: (path: string) => Promise<PathFacts>;
+}
+
+export class OpenWithQueue {
+  private asked: readonly string[] = [];
+  private shown: Shown | undefined;
+  private turn: Promise<void> = Promise.resolve();
+
+  constructor(
+    private readonly tools: Tools,
+    private readonly host: OpenWithQueueHost,
+  ) {}
+
+  ask(paths: readonly string[]): void {
+    this.asked = [...this.asked, ...paths].filter(
+      (path, index, all) =>
+        all.findIndex((other) => sameRoot(other, path)) === index &&
+        (this.shown === undefined || !sameRoot(this.shown.path, path)),
+    );
+  }
+
+  showAsked(page: Page): Promise<void> {
+    return this.inTurn(() => this.showNext(page, false));
+  }
+
+  showAgain(page: Page): Promise<void> {
+    return this.inTurn(() => this.showNext(page, true));
+  }
+
+  openIn(page: Page, named?: unknown): Promise<void> {
+    if (named !== undefined) {
+      if (!isPath(named) || !nodePath.isAbsolute(named)) {
+        return Promise.resolve();
+      }
+      this.ask([named]);
+      return this.inTurn(() => this.showNext(page, false));
+    }
+    const tab = this.host.activeTab(page);
+    if (tab === undefined) {
+      return Promise.resolve();
+    }
+    const path = this.tools[tab.tool].pathOf(tab);
+    if (path === undefined) {
+      this.host.notice(page, {
+        level: 'info',
+        message: strings.messages.noFolder(strings.tools[tab.tool]),
+      });
+      return Promise.resolve();
+    }
+    this.ask([path]);
+    return this.inTurn(() => this.showNext(page, false));
+  }
+
+  openWith(page: Page): Promise<void> {
+    this.shown = undefined;
+    return this.inTurn(() => this.showNext(page, false));
+  }
+
+  private inTurn(asking: () => Promise<void>): Promise<void> {
+    this.turn = this.turn.catch(() => undefined).then(asking);
+    return this.turn;
+  }
+
+  private async showNext(page: Page, again: boolean): Promise<void> {
+    if (this.shown !== undefined) {
+      if (again) {
+        page.post({ type: 'openWith', ...this.shown });
+      }
+      return;
+    }
+    for (;;) {
+      const [path, ...rest] = this.asked;
+      if (path === undefined) {
+        return;
+      }
+      this.asked = rest;
+      const facts = await this.host.pathFacts(path);
+      if (facts.kind === 'missing') {
+        this.host.notice(page, {
+          level: 'error',
+          message: strings.messages.noToolOpens(path),
+        });
+        continue;
+      }
+      this.shown = { path, facts };
+      page.post({ type: 'openWith', path, facts });
+      return;
+    }
+  }
+}

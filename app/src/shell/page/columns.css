@@ -96,6 +96,10 @@
   gap: 0;
 }
 
+.column-actions > .zoom-control + .path-menu-button {
+  margin-left: var(--bar-space);
+}
+
 .zoom-control > .nav-button {
   width: round(var(--button-size) * 0.75, var(--device-pixel, 1px));
 }

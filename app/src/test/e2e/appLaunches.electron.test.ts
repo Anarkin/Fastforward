@@ -111,8 +111,10 @@ suite('App started from a terminal', () => {
         const popup = page.locator('.open-with-popup');
         await popup.waitFor();
         await waitForFocus(
-          popup.locator('.open-with-tool', { hasText: strings.tools.git }),
-          'Git',
+          popup.locator('.open-with-menu .menu-item', {
+            hasText: strings.commander.openWithGit,
+          }),
+          'Open with Git',
         );
         await page.keyboard.press('Enter');
         await popup.waitFor({ state: 'detached' });
@@ -282,14 +284,11 @@ suite('App without git', () => {
       const popup = page.locator('.open-with-popup');
       await popup.waitFor();
       await waitForFocus(
-        popup.locator('.open-with-tool', { hasText: strings.tools.commander }),
-        'Commander',
+        popup.locator('.open-with-menu .menu-item', {
+          hasText: strings.commander.openWithCommander,
+        }),
+        'Open with Commander',
       );
-      await page
-        .locator('.notice.error', {
-          hasText: plainOf(needsGit({ kind: 'missing' })),
-        })
-        .waitFor();
       await page.keyboard.press('Enter');
       await popup.waitFor({ state: 'detached' });
       const right = page.locator('.commander-pane').nth(1);

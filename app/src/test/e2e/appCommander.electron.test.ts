@@ -99,13 +99,13 @@ suite('App commander', () => {
       await right().locator('.column-name').textContent(),
     );
     await page.keyboard.press('ControlOrMeta+Shift+O');
-    await page.locator('.open-with-folders').waitFor();
+    await page.locator('.open-with-path').waitFor();
     assert.strictEqual(
-      await page.locator('.open-with-folders').textContent(),
+      await page.locator('.open-with-path').textContent(),
       await left.locator('.column-name').textContent(),
     );
     await page.keyboard.press('Escape');
-    await page.locator('.open-with-folders').waitFor({ state: 'detached' });
+    await page.locator('.open-with-path').waitFor({ state: 'detached' });
     await page.keyboard.press('Tab');
     await waitForFocus(
       right().locator('.virtual-rows'),

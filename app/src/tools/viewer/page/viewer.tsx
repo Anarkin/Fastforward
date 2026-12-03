@@ -40,6 +40,7 @@ import { ViewedVersionButton } from './versionButton';
 import { viewerKey } from './keys';
 import { Toolbar } from '../../../lib/page/toolbar';
 import { ZoomControl } from '../../../lib/page/zoomControl';
+import { PathMenuButton } from '../../../shell/page/pathMenuButton';
 import { useZoomKeys, useZoomWheel } from '../../../lib/page/zoomKeys';
 import { useTabZoom } from '../../../shell/page/tabZoom';
 
@@ -360,6 +361,7 @@ export function Viewer() {
         </ColumnStatus>
         <Toolbar className="column-actions">
           <ZoomControl zoom={zoom} />
+          <PathMenuButton />
         </Toolbar>
       </header>
       <div className="path-row search-area">

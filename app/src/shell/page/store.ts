@@ -141,13 +141,18 @@ export function createShellStore(
           confirming: undefined,
           popups: withPopup(state.popups, 'confirm', false),
         })),
-      openWith: (tool) => {
+      openWith: () => {
         set((state) => ({
           choosing: undefined,
           popups: withPopup(state.popups, 'openWith', false),
         }));
-        post({ type: 'openWith', tool });
+        post({ type: 'openWith' });
       },
+      openWithItems: ({ path, facts }, at) =>
+        pathMenus.itemsOf(
+          { path, file: facts.kind === 'file', at, extended: false },
+          facts,
+        ),
       moveTab: (id, index) => {
         set((state) => ({
           tabs: state.tabs && movedTab(state.tabs, id, index),
@@ -232,7 +237,10 @@ export function createShellStore(
       checkForUpdates: () => post({ type: 'checkForUpdates' }),
       installUpdate: () => post({ type: 'installUpdate' }),
       installTerminalCommand: () => post({ type: 'installTerminalCommand' }),
-      openIn: () => post({ type: 'openIn' }),
+      openIn: (path?: string) =>
+        post(
+          path === undefined ? { type: 'openIn' } : { type: 'openIn', path },
+        ),
     };
   });
 }
