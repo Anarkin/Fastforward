@@ -12,6 +12,7 @@ import { diffLinesSeen, untilDiffLine, type DiffLineSeen } from './diffSeen';
 import { appSaving, markedSettings, writeSettings } from './settingsWritten';
 import { commitRow } from './commitRows';
 import { fileRow } from './fileRows';
+import { onceTwoFramesDrawn } from './waits';
 
 export let folder: string;
 export let profile: string;
@@ -174,7 +175,7 @@ export async function diffLineNumbered(number: number): Promise<DiffLineSeen> {
       numbers.includes(String(number)),
     );
     const from = line?.top;
-    return list.evaluate((element, top) => {
+    const found = await list.evaluate((element, top) => {
       const box = element.getBoundingClientRect();
       const before = element.scrollTop;
       if (top === undefined) {
@@ -188,6 +189,10 @@ export async function diffLineNumbered(number: number): Promise<DiffLineSeen> {
       element.scrollTop += top - box.top - box.height / 4;
       return element.scrollTop === before;
     }, from);
+    if (!found) {
+      await onceTwoFramesDrawn(page);
+    }
+    return found;
   }, `line ${number} of the diff`);
   assert.ok(line, `the diff shows no line ${number}`);
   return line;
