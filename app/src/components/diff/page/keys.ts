@@ -2,6 +2,7 @@ import type { Virtualizer } from '@tanstack/react-virtual';
 import type { KeyboardEvent, RefObject } from 'react';
 import { keyPressed } from '../../../lib/page/shortcuts';
 import { listMoveOf } from '../../../lib/page/listMoves';
+import { shownHeight } from '../../../lib/page/listRows';
 import type { RowFollower } from '../../../lib/page/rowScroll';
 import type { TextWidths } from '../../../lib/page/textWidths';
 import { diffKeymap } from './keymap';
@@ -50,7 +51,7 @@ export function diffKeyDown(
   }
   const step = keyPressed(diffKeymap.change, event);
   const move = listMoveOf(event);
-  const viewport = event.currentTarget.clientHeight;
+  const viewport = shownHeight(event.currentTarget);
   const top = keyedScrollTop(
     step,
     move,

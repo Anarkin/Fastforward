@@ -33,6 +33,7 @@ import {
   revealAgain,
   revealedIn,
   rowRoom,
+  shownHeight,
   scrollTarget,
   type ListedRows,
   type Reveal,
@@ -347,7 +348,7 @@ export function VirtualRows({
                 fullyVisible(
                   virtualizer.getVirtualItems(),
                   (list.current?.scrollTop ?? 0) + covered,
-                  (list.current?.clientHeight ?? 0) -
+                  shownHeight(list.current) -
                     covered -
                     endCovered(list.current),
                   0,

@@ -68,7 +68,7 @@ import { followRows, type RowFollower } from '../../../lib/page/rowScroll';
 import { useShell } from '../../../shell/page/store';
 import { usePlacesMenu } from './placesMenuShown';
 import { watchDevicePixels } from '../../../lib/page/devicePixels';
-import { endCovered, rowRoom } from '../../../lib/page/listRows';
+import { endCovered, rowRoom, shownHeight } from '../../../lib/page/listRows';
 import {
   ReportedPlaces,
   movingPlaces,
@@ -472,7 +472,7 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
       fullyVisible(
         virtualizer.getVirtualItems(),
         scrollTop(element),
-        (element?.clientHeight ?? 0) - endPadding,
+        shownHeight(element) - endPadding,
         offset,
       ),
       headCommit,

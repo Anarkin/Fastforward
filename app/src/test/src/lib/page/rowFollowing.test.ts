@@ -5,14 +5,22 @@ import { followRows } from '../../../../lib/page/rowScroll';
 import { holdRest } from '../../../../lib/page/scrollSettings';
 import { rowScrollerOf } from '../../../../lib/page/scrollbarLinks';
 
-function followed(smooth: boolean, settles = true, furthest = 2000) {
+function followed(
+  smooth: boolean,
+  settles = true,
+  furthest = 2000,
+  view = 400,
+) {
   const dom = new JSDOM('<!doctype html><div id="list" tabindex="0"></div>');
   const element = dom.window.document.getElementById('list');
   assert.ok(element);
   let top = 0;
   Object.defineProperties(element, {
     scrollHeight: { value: 2400 },
-    clientHeight: { value: 400 },
+    clientHeight: { value: Math.round(view) },
+    getBoundingClientRect: {
+      value: () => new dom.window.DOMRect(0, 0, 300, view),
+    },
     scrollTop: {
       get: () => top,
       set: (value: number) => {
@@ -75,6 +83,16 @@ function followed(smooth: boolean, settles = true, furthest = 2000) {
       inner.dispatchEvent(event);
       inner.remove();
     },
+    pageWheel: () => {
+      const event = new dom.window.WheelEvent('wheel', {
+        deltaY: 1,
+        deltaMode: 2,
+        bubbles: true,
+        cancelable: true,
+      });
+      Object.defineProperty(event, 'wheelDeltaY', { value: -1 });
+      element.dispatchEvent(event);
+    },
     wheel: (deltaY: number, notches: number | undefined) => {
       const event = new dom.window.WheelEvent('wheel', {
         deltaY,
@@ -129,6 +147,17 @@ function ended(go: (list: ReturnType<typeof followed>) => void): number {
     list.close();
   }
 }
+
+const paged = (go: (list: ReturnType<typeof followed>) => void) => {
+  const list = followed(false, true, 2000, 399.7);
+  try {
+    go(list);
+    list.scrolled();
+    return list.top();
+  } finally {
+    list.close();
+  }
+};
 
 suite('Following a list scrolled by hand', () => {
   test('glides only the last view of a far reveal though another still glides, as Ctrl+End pressed right after Ctrl+Home in the editor glided through the whole file, from where the glide before it was', async () => {
@@ -333,6 +362,16 @@ suite('Following a list scrolled by hand', () => {
         jumping.close();
       }
     }
+  });
+
+  test('pages by the whole rows the box of the view holds but one on a page key, and by the rows it holds on a page of the wheel, to a fraction of a pixel, rather than by the height the browser rounds to a whole pixel, as a view 19.985 rows tall paged as one of 20', () => {
+    assert.deepStrictEqual(
+      {
+        key: paged((list) => list.key('PageDown')),
+        wheel: paged((list) => list.pageWheel()),
+      },
+      { key: 360, wheel: 380 },
+    );
   });
 
   test('glides by the rows of a notch of the wheel while scrolling glides, as it did, a hold of the scrollbar or the touchpad ending any glide under way', () => {

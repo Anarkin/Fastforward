@@ -1,5 +1,6 @@
 import { wheeledAlone } from '../shared/keymap';
 import { listMoveOf, type ListMove } from './listMoves';
+import { shownHeight } from './listRows';
 import { holdRest } from './scrollSettings';
 import { alongLine, gliderOf } from './glide';
 import {
@@ -203,7 +204,7 @@ export function followRows(
     const turned = wheelTurn(pending, event, {
       row,
       step: step() > 0 ? step() : row,
-      page: element.clientHeight,
+      page: shownHeight(element),
       perNotch: perNotch(),
     });
     pending = turned.pending;
@@ -244,7 +245,7 @@ export function followRows(
       return;
     }
     event.preventDefault();
-    const page = Math.max(1, Math.floor(element.clientHeight / row) - 1);
+    const page = Math.max(1, Math.floor(shownHeight(element) / row) - 1);
     const rows = moveSteps[move](page);
     scrollTo(snap(snap(aim()) + rows * row, Math.sign(rows)), true);
   };

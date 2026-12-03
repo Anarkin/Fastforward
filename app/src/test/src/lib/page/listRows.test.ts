@@ -6,7 +6,9 @@ import {
   revealOffset,
   rowRoom,
   scrollTarget,
+  shownHeight,
 } from '../../../../lib/page/listRows';
+import { fullyVisible } from '../../../../lib/page/listMoves';
 
 suite('List rows', () => {
   test('leaves the padding under the end of a list out of the room its rows have, as the diff counted the three pixels under its line among them and stopped that far before the end of its scrollbar, its last button drawn as one that scrolls', () => {
@@ -17,6 +19,23 @@ suite('List rows', () => {
     assert.ok(list);
     list.getBoundingClientRect = () => new window.DOMRect(0, 0, 400, 813.5);
     assert.strictEqual(rowRoom(list), 810.5);
+  });
+
+  test('counts the rows wholly in sight by the height of the box of a list, to a fraction of a pixel, rather than the height the browser rounds to a whole pixel, as a list 29.98 rows tall counted 30 rows wholly in sight and paged a row too far', () => {
+    const { window } = new JSDOM('<!doctype html><div></div>');
+    const list = window.document.querySelector('div');
+    assert.ok(list);
+    list.getBoundingClientRect = () => new window.DOMRect(0, 0, 400, 479.7);
+    Object.defineProperty(list, 'clientHeight', { value: 480 });
+    const rows = Array.from({ length: 60 }, (_, index) => ({
+      index,
+      start: index * 16,
+      end: (index + 1) * 16,
+    }));
+    assert.deepStrictEqual(fullyVisible(rows, 0, shownHeight(list), 0), {
+      first: 0,
+      last: 28,
+    });
   });
 
   test('scrolls to the selected row again once it arrives, as a tree loads after its file was selected', () => {

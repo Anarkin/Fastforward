@@ -68,6 +68,10 @@ export function endCovered(element: Element | null): number {
   return parseFloat(style?.paddingBottom ?? '') || 0;
 }
 
+export function shownHeight(element: Element | null): number {
+  return element?.getBoundingClientRect().height ?? 0;
+}
+
 export function rowRoom(element: Element): number {
   return element.getBoundingClientRect().height - endCovered(element);
 }
