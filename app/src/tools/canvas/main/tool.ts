@@ -129,7 +129,11 @@ export class CanvasTool implements Tool<'canvas'> {
       return;
     }
     const current = this.held.get(tab.id);
-    if (current?.file === file && current.board.changed()) {
+    if (
+      current?.file === file &&
+      (current.board.changed() ||
+        ('held' in read && read.held.board.text() === current.board.text()))
+    ) {
       this.postBoard(page, tab.id);
       this.postNodes(page, tab.id);
       return;

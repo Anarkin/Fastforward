@@ -156,6 +156,32 @@ suite('Canvas tool', () => {
     assert.strictEqual(board(page).board?.nodes[0]?.x, 700);
   });
 
+  test('keeps its undo and redo once its tab shows again with nothing unsaved and the file as it holds it, as reading the file anew lost the history of a canvas just saved', async () => {
+    const files = {
+      [file]: JSON.stringify({ nodes: [node] }),
+      '/boards/b.canvas': '{}',
+    };
+    const { tool, page } = canvas(files);
+    await tool.show(page, tab);
+    await tool.receive(page, {
+      type: 'edit',
+      tab: '7',
+      edit: { kind: 'place', boxes: [{ ...node, x: 14 }] },
+    });
+    await tool.receive(page, { type: 'save', tab: '7' });
+    await tool.show(page, {
+      id: '8',
+      tool: 'canvas',
+      root: '/boards/b.canvas',
+    });
+    await tool.show(page, tab);
+    await tool.receive(page, { type: 'undo', tab: '7' });
+    assert.deepStrictEqual(
+      [board(page).board?.nodes[0]?.x, tool.unsaved(tab)],
+      [node.x, true],
+    );
+  });
+
   test('keeps a copy of a canvas while it has changes not saved, as they lived in memory alone and a shutdown or a crash lost them, and drops it once saved, undone to what was saved or closed', async () => {
     const { recovery, copies } = fakeRecovery();
     const files = { [file]: JSON.stringify({ nodes: [node] }) };
@@ -220,6 +246,23 @@ suite('Canvas tool', () => {
     await tool.receive(page, { type: 'undo', tab: '7' });
     assert.strictEqual(board(page).board?.nodes[0]?.x, node.x);
     assert.strictEqual(tool.unsaved(tab), false);
+  });
+
+  test('drops a copy a run left that holds the canvas of the file as it is, as one left on disk came back once the file changed outside as changes not saved, and saving them undid the change', async () => {
+    const text = JSON.stringify({ nodes: [node] });
+    const { recovery, dropped } = fakeRecovery({
+      'canvas 7': { file, text },
+    });
+    const { tool, page } = canvas(
+      { [file]: text },
+      {},
+      [],
+      { saves: 0 },
+      recovery,
+    );
+    await tool.show(page, tab);
+    assert.strictEqual(tool.unsaved(tab), false);
+    assert.deepStrictEqual(dropped, ['canvas 7']);
   });
 
   test('says once that saving writes over the change of a file changed while its tab was away with edits not saved, as it said so only of a change while the tab showed', async () => {
