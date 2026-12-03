@@ -102,6 +102,39 @@ type Grip =
     }
   | { readonly kind: 'block'; readonly from: Pointed };
 
+interface Reaching {
+  readonly getBoundingClientRect: () => {
+    readonly top: number;
+    readonly bottom: number;
+    readonly left: number;
+  };
+  readonly clientWidth: number;
+}
+
+export function edgesReached(
+  pointer: { readonly x: number; readonly y: number },
+  scroller: Reaching,
+  gutter: number,
+  {
+    row,
+    column,
+  }: { readonly row: number; readonly column: number | undefined },
+): { readonly rows: number; readonly columns: number } {
+  const area = scroller.getBoundingClientRect();
+  return {
+    rows: rowsReached(pointer.y, area.top, area.bottom, row),
+    columns:
+      column === undefined
+        ? 0
+        : columnsReached(
+            pointer.x,
+            area.left + gutter,
+            area.left + scroller.clientWidth,
+            column,
+          ),
+  };
+}
+
 function lineRange(state: EditorState, pos: number): SelectionRange {
   const line = state.doc.lineAt(pos);
   return EditorSelection.range(
@@ -237,25 +270,15 @@ class Pointing implements SurfacePart {
     this.dragged();
     const { view } = this;
     const scroller = view.scrollDOM;
-    const area = scroller.getBoundingClientRect();
     const grid = gridOf(view);
     const row = grid?.rowHeight ?? 0;
     const column = grid?.advance ?? 0;
-    const rows = rowsReached(
-      pointer.clientY,
-      area.top,
-      area.top + scroller.clientHeight,
-      row,
+    const { rows, columns } = edgesReached(
+      { x: pointer.clientX, y: pointer.clientY },
+      scroller,
+      parseFloat(getComputedStyle(view.contentDOM).marginLeft) || 0,
+      { row, column: view.lineWrapping ? undefined : column },
     );
-    const columns = view.lineWrapping
-      ? 0
-      : columnsReached(
-          pointer.clientX,
-          area.left +
-            (parseFloat(getComputedStyle(view.contentDOM).marginLeft) || 0),
-          area.left + scroller.clientWidth,
-          column,
-        );
     clearInterval(this.reaching);
     this.reaching = undefined;
     if (rows !== 0 || columns !== 0) {

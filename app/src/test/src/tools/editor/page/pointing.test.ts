@@ -3,7 +3,10 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { suite, test } from 'vitest';
 import type { TextWidths } from '../../../../../lib/page/textWidths';
 import { bracketPairs } from '../../../../../tools/editor/page/brackets';
-import { blockBetween } from '../../../../../tools/editor/page/pointing';
+import {
+  blockBetween,
+  edgesReached,
+} from '../../../../../tools/editor/page/pointing';
 
 const wide: TextWidths = {
   char: 1,
@@ -60,6 +63,23 @@ suite('Pointing at the text edited', () => {
         }),
       ),
       [],
+    );
+  });
+
+  test('scrolls a drag on once the pointer leaves the text where the text ends, to a fraction of a pixel, rather than where its height rounded to a whole pixel ends it, as at 175% the pointer passed the last row onto the scrollbar below by four tenths of a pixel and the text stood still', () => {
+    const scroller = {
+      getBoundingClientRect: () => ({ top: 70.25, bottom: 526.84, left: 0 }),
+      clientWidth: 800,
+      clientHeight: 457,
+    };
+    const reached = (y: number) =>
+      edgesReached({ x: 100, y }, scroller, 40, {
+        row: 32 / 1.75,
+        column: 8,
+      }).rows;
+    assert.deepStrictEqual(
+      [reached(526.5), reached(527.1), reached(560), reached(70)],
+      [0, 1, 2, -1],
     );
   });
 });

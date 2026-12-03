@@ -2,8 +2,18 @@ import * as assert from 'node:assert';
 import { EditorSelection } from '@codemirror/state';
 import { suite, test } from 'vitest';
 import { escapeCloses } from '../../../../../tools/editor/page/commands';
-import { pageRows } from '../../../../../tools/editor/page/cursorKeys';
+import {
+  cursorShown,
+  pageOf,
+  pageRows,
+} from '../../../../../tools/editor/page/cursorKeys';
 import { editorKeymap } from '../../../../../tools/editor/page/keymap';
+
+const scrollerOf = (height: number) => ({
+  getBoundingClientRect: () => ({ top: 70, height }),
+  scrollTop: 160,
+  clientHeight: Math.round(height),
+});
 
 suite('Editor keys', () => {
   test('closes the file on Escape, as the viewer does, only once it has one cursor and nothing selected, dropping the extra cursors or the selection first', () => {
@@ -82,6 +92,23 @@ suite('Editor keys', () => {
         pageRows(400, 0),
       ],
       [42, 19, 1, 1, 1],
+    );
+  });
+
+  test('counts the rows of a page and whether the cursor is in sight by the height the view has, to a fraction of a pixel, rather than the one the browser rounds to a whole pixel, as a view of 29.98 rows counted 30, and a cursor cut by eight tenths of a pixel was out of sight in one view and one cut by a pixel and a fifth in sight in another', () => {
+    const cutBy = (height: number, cut: number) =>
+      cursorShown(
+        scrollerOf(height),
+        { top: 70 + height + cut - 18, height: 18 },
+        160,
+      );
+    assert.deepStrictEqual(
+      {
+        page: pageOf(scrollerOf(479.7), 16),
+        shown: cutBy(456.4, 0.8),
+        hidden: cutBy(456.6, 1.2),
+      },
+      { page: 28, shown: true, hidden: false },
     );
   });
 

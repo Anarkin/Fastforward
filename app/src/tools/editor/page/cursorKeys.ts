@@ -121,13 +121,32 @@ export function pageRows(viewHeight: number, row: number): number {
   return row > 0 ? Math.max(1, Math.floor(viewHeight / row) - 1) : 1;
 }
 
-function shownAt(view: EditorSurface, grid: Grid, top: number): boolean {
-  const scroller = view.scrollDOM;
-  const { main } = view.state.selection;
-  const cursor = cellAt(view, grid, main.head, main.assoc || 1);
+interface Scroller {
+  readonly getBoundingClientRect: () => {
+    readonly top: number;
+    readonly height: number;
+  };
+  readonly scrollTop: number;
+}
+
+export function pageOf(scroller: Scroller, row: number): number {
+  return pageRows(scroller.getBoundingClientRect().height, row);
+}
+
+export function cursorShown(
+  scroller: Scroller,
+  cursor: { readonly top: number; readonly height: number },
+  top: number,
+): boolean {
   const box = scroller.getBoundingClientRect();
   const above = cursor.top - box.top + scroller.scrollTop - top;
-  return above > -1 && above + cursor.height < scroller.clientHeight + 1;
+  return above > -1 && above + cursor.height < box.height + 1;
+}
+
+function shownAt(view: EditorSurface, grid: Grid, top: number): boolean {
+  const { main } = view.state.selection;
+  const cursor = cellAt(view, grid, main.head, main.assoc || 1);
+  return cursorShown(view.scrollDOM, cursor, top);
 }
 
 function byPage(move: CursorMove, follower: Follower): Command {
@@ -139,7 +158,7 @@ function byPage(move: CursorMove, follower: Follower): Command {
       return true;
     }
     const { selection } = view.state;
-    const rows = pageRows(view.scrollDOM.clientHeight, grid.rowHeight);
+    const rows = pageOf(view.scrollDOM, grid.rowHeight);
     const page = rows * grid.rowHeight;
     const next = EditorSelection.create(
       selection.ranges.map((range) => {
