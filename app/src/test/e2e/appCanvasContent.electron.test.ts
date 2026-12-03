@@ -370,7 +370,7 @@ suite('App canvas content', () => {
     await app.evaluate(({ clipboard }) =>
       clipboard.writeText('https://example.invalid/pasted'),
     );
-    const empty = await pointAt({ column: 115, row: 5 });
+    const empty = await pointAt({ column: 40, row: 4 });
     await page.mouse.click(empty.x, empty.y);
     await page.keyboard.press('ControlOrMeta+V');
     await page.keyboard.press('ControlOrMeta+S');
