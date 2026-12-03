@@ -65,7 +65,7 @@
 
 - Write over a file the app watches with `writeOver` or `writeWhenFree`, never by emptying it first
 - Press a key only once what handles it has the focus
-- Take what a page shows for settled with `untilSettled`, never after a sleep or two reads alike
+- Take what a page shows for settled with `untilSettled`, never after a sleep or two reads alike, and with `untilDrawnSettled` from reads after a frame drawn when it is what the page left on screen, as a page whose frames stalled on macOS ran no scroll listener for a second and was read between rows
 - Wait for two frames with `onceTwoFramesDrawn` before each place read of what glides, as a slow machine of CI may draw no frame for half a second, and a glide it paused is read as one at rest
 - Start no installed program a test doesn't need, as `gh`, whose first start took 9 seconds in CI
 - Rely on no window width, frame rate or speed of the machine

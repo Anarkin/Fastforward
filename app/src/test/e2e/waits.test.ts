@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { afterEach, beforeEach, suite, test, vi } from 'vitest';
-import { untilSettled } from './waits';
+import { untilDrawnSettled, untilSettled } from './waits';
 
 function reading<T>(...reads: readonly (readonly [T, number])[]) {
   let at = 0;
@@ -91,5 +91,57 @@ suite('Waiting for what a page shows to settle', () => {
       ),
       /Timed out waiting for the prompt/,
     );
+  });
+
+  test('takes no value read while the page drew no frame for settled, however long it stays alike, as a scroll the page set is told to it only in a frame, so a list stalled between rows has yet to snap to one', async () => {
+    assert.strictEqual(
+      await whenSettled(
+        untilDrawnSettled(
+          reading(
+            [{ drew: false, value: 'between rows' }, 250],
+            [{ drew: false, value: 'between rows' }, 250],
+            [{ drew: false, value: 'between rows' }, 250],
+            [{ drew: false, value: 'between rows' }, 250],
+            [{ drew: false, value: 'between rows' }, 250],
+            [{ drew: false, value: 'between rows' }, 250],
+            [{ drew: true, value: 'on a row' }, 0],
+          ),
+          'the list',
+          { quiet: 1000 },
+        ),
+      ),
+      'on a row',
+    );
+  });
+
+  test('starts the quiet time anew once the page draws again, even when it shows what it showed without frames', async () => {
+    const started = Date.now();
+    assert.strictEqual(
+      await whenSettled(
+        untilDrawnSettled(
+          reading(
+            [{ drew: false, value: 'shown' }, 0],
+            [{ drew: false, value: 'shown' }, 600],
+            [{ drew: true, value: 'shown' }, 0],
+          ),
+          'the value',
+        ),
+      ),
+      'shown',
+    );
+    assert.ok(Date.now() - started >= 1000);
+  });
+
+  test('passes only what was read, not whether a frame was drawn, to what accepts it', async () => {
+    const seen: string[] = [];
+    await whenSettled(
+      untilDrawnSettled(reading([{ drew: true, value: 'shown' }, 0]), 'it', {
+        accepted: (value) => {
+          seen.push(value);
+          return true;
+        },
+      }),
+    );
+    assert.deepStrictEqual([...new Set(seen)], ['shown']);
   });
 });

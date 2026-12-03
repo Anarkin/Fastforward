@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import type { ElectronApplication, Page } from 'playwright-core';
 import { strings } from '../../lib/shared/strings';
 import { waitFor } from '../helpers/fixtures';
-import { onceDrawn, untilSettled } from './waits';
+import { onceDrawn, untilDrawnSettled } from './waits';
 
 export interface TabLooks {
   readonly focus: string | null;
@@ -252,8 +252,13 @@ const scrollerHeld = (page: Page): Promise<boolean> =>
     }),
   );
 
+const drawnLooks = async (page: Page) => ({
+  drew: await onceDrawn(page),
+  value: await looksNow(page),
+});
+
 export function settledLooks(page: Page, quiet = 400): Promise<TabLooks> {
-  return untilSettled(() => tabLooks(page), 'the tab to settle', {
+  return untilDrawnSettled(() => drawnLooks(page), 'the tab to settle', {
     quiet,
     accepted: async (now) =>
       !busy.some((sentence) => now.text.split(newline).includes(sentence)) &&

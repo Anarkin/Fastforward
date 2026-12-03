@@ -1,17 +1,17 @@
 import type { Locator, Page } from 'playwright-core';
 import { waitFor } from '../helpers/fixtures';
 
-export const onceDrawn = (page: Page): Promise<void> =>
-  page.evaluate(
+export const onceDrawn = async (page: Page): Promise<boolean> =>
+  (await page.evaluate(
     () =>
-      new Promise<void>((resolve) => {
+      new Promise<boolean | undefined>((resolve) => {
         const withoutFrames = setTimeout(resolve, 250);
         requestAnimationFrame(() => {
           clearTimeout(withoutFrames);
-          setTimeout(resolve);
+          setTimeout(() => resolve(true));
         });
       }),
-  );
+  )) === true;
 
 export const onceTwoFramesDrawn = (page: Page): Promise<void> =>
   page.evaluate(
@@ -62,6 +62,32 @@ export async function untilSettled<T>(
     timeout,
   );
   return last;
+}
+
+export interface DrawnRead<T> {
+  readonly drew: boolean;
+  readonly value: T;
+}
+
+export async function untilDrawnSettled<T>(
+  read: () => Promise<DrawnRead<T>>,
+  what: string,
+  {
+    quiet,
+    accepted = () => true,
+    timeout,
+  }: {
+    readonly quiet?: number;
+    readonly accepted?: (value: T) => boolean | Promise<boolean>;
+    readonly timeout?: number;
+  } = {},
+): Promise<T> {
+  const { value } = await untilSettled(read, what, {
+    quiet,
+    timeout,
+    accepted: async (now) => now.drew && (await accepted(now.value)),
+  });
+  return value;
 }
 
 export function waitForCount(
