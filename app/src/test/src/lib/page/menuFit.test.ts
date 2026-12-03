@@ -4,6 +4,9 @@ import { menuFit } from '../../../../lib/page/menuFit';
 
 const view = { width: 1402, height: 900, ratio: 1.25 };
 
+const movedBy = (left: number, right: number) =>
+  menuFit(undefined, { left, right, top: 72 }, 66, false, view)?.moved ?? 0;
+
 suite('Fitting a menu into the window', () => {
   test('moves a menu running past the right edge of the window back inside by as much, but never past the left edge', () => {
     assert.deepStrictEqual(
@@ -14,11 +17,18 @@ suite('Fitting a menu into the window', () => {
         false,
         view,
       ),
-      { tallest: undefined, moved: 1485.6 - (1402 - 4) },
+      { tallest: undefined, moved: 88 },
     );
     assert.deepStrictEqual(
       menuFit(undefined, { left: 10, right: 1500, top: 72 }, 66, false, view),
-      { tallest: undefined, moved: 6 },
+      { tallest: undefined, moved: 5.6 },
+    );
+  });
+
+  test('moves a menu by whole device pixels, rounded away from the edge it runs past so it stays inside, as one moved by a fraction of a device pixel drew its edges and its text blurred and its corners unrounded at 125%', () => {
+    assert.deepStrictEqual(
+      [movedBy(823.2, 1485.6), movedBy(-0.3, 300)].map((each) => each * 1.25),
+      [110, -6],
     );
   });
 

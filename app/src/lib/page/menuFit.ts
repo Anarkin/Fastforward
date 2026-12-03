@@ -48,8 +48,16 @@ export function menuFit(
   const was = fit?.moved ?? 0;
   const left = box.left + was;
   const past = box.right + was - (view.width - menuGap);
+  const toPixels = (length: number, rounding: (value: number) => number) =>
+    rounding(length * view.ratio) / view.ratio;
   const moved =
-    left < 0 ? left - menuGap : Math.max(0, Math.min(past, left - menuGap));
+    left < 0
+      ? toPixels(left - menuGap, Math.floor)
+      : past <= 0
+        ? 0
+        : past <= left - menuGap
+          ? toPixels(past, Math.ceil)
+          : toPixels(Math.max(0, left - menuGap), Math.floor);
   return sameLength(fit?.tallest, tallest, view.ratio) &&
     withinHalfDevicePixel(was, moved, view.ratio)
     ? undefined
