@@ -36,7 +36,7 @@ const skippedFolders: Readonly<Record<string, readonly string[]>> = {
   'app/build': ['7zip', 'icons'],
 };
 
-const skippedFiles = ['app/test-durations.json'];
+const skippedFiles = ['app/test-durations.json', '.git'];
 
 const pictures =
   /\.(?:png|ico|icns|gif|jpe?g|webp|bmp|pdf|zip|7z|wasm|woff2?)$/;
