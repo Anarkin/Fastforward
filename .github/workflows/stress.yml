@@ -24,14 +24,41 @@ on:
         description: Run every time though one fails, to measure how often they fail, rather than stopping at the first failure
         type: boolean
         default: false
+      jobs:
+        description: How many machines to share the runs between, at once; macOS runs 5 jobs of the account at a time, CI's included
+        type: number
+        default: 5
 
 permissions:
   contents: read
 
 jobs:
+  share:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.share.outputs.parts }}
+    steps:
+      - id: share
+        env:
+          TIMES: ${{ inputs.times }}
+          JOBS: ${{ inputs.jobs }}
+        run: |
+          jobs=$(( JOBS < TIMES ? JOBS : TIMES ))
+          jobs=$(( jobs < 1 ? 1 : jobs ))
+          parts=$(seq 1 "$jobs" | while read -r part; do
+            echo "{\"part\":$part,\"times\":$(( TIMES / jobs + (part <= TIMES % jobs ? 1 : 0) ))}"
+          done | paste -sd, -)
+          echo "parts=[$parts]" >> "$GITHUB_OUTPUT"
+
   stress:
+    needs: share
     runs-on: ${{ inputs.os }}
     timeout-minutes: 60
+    strategy:
+      fail-fast: ${{ !inputs.every }}
+      matrix:
+        share: ${{ fromJSON(needs.share.outputs.parts) }}
+    name: stress (${{ matrix.share.part }})
     env:
       FASTFORWARD_TEST_SCALE: ${{ inputs.scale }}
     defaults:
@@ -65,7 +92,7 @@ jobs:
         shell: pwsh
         env:
           FILES: ${{ inputs.files }}
-          TIMES: ${{ inputs.times }}
+          TIMES: ${{ matrix.share.times }}
           EVERY: ${{ inputs.every }}
         run: |
           $failed = 0
@@ -85,7 +112,7 @@ jobs:
         shell: bash
         env:
           FILES: ${{ inputs.files }}
-          TIMES: ${{ inputs.times }}
+          TIMES: ${{ matrix.share.times }}
           EVERY: ${{ inputs.every }}
         run: |
           failed=0
