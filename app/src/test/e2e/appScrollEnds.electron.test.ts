@@ -26,9 +26,11 @@ const focused: Record<ViewName, string> = {
   'commit list': views['commit list'].vertical,
 };
 
-const shrunkBy = [0, 1, 2, 3];
+const windowHeights = 2;
 
-const everyHeightTime = 150_000;
+const mostShrunk = 100;
+
+const bothHeightsTime = 150_000;
 
 const topOf = (scroller: Locator) =>
   scroller.evaluate((element) => element.scrollTop);
@@ -95,6 +97,16 @@ suite('App scrolled to its ends', () => {
     );
   };
 
+  const stepShorter = async (than: number) => {
+    for (let less = 1; less <= mostShrunk; less++) {
+      const tall = await sizedTo(than - less);
+      if (tall < than) {
+        return tall;
+      }
+    }
+    throw new Error('The window took no height shorter than it stood at');
+  };
+
   const byKey = async (name: ViewName, scroller: Locator) => {
     await page.locator(focused[name]).first().focus();
     await page.keyboard.press(
@@ -141,7 +153,7 @@ suite('App scrolled to its ends', () => {
 
   for (const name of everyView) {
     test(
-      `glides the ${name} to as far as the browser scrolls it, on the key that goes to its end and on the wheel turned on and on, in a window of every height a device pixel can fall at, rather than to the end the sizes it rounds give, so the end of a list or a text is never left a fraction of a pixel out of sight, as the editor and the commit list stopped a device pixel short of it at 175% in the window CI has`,
+      `glides the ${name} to as far as the browser scrolls it, on the key that goes to its end and on the wheel turned on and on, in the window as it opens and in one a step of its cells shorter, rather than to the end the sizes it rounds give, so the end of a list or a text is never left a fraction of a pixel out of sight, as the editor and the commit list stopped a device pixel short of it at 175% in the window CI has; the window takes no height between the steps of its cells, so every height a device pixel can fall at is left to the unit tests of scrolling by whole rows to the end`,
       async () => {
         const view = views[name];
         await page.locator('.tabs .tab').nth(view.tab).click();
@@ -149,8 +161,11 @@ suite('App scrolled to its ends', () => {
         const scroller = page.locator(view.vertical).first();
         const seen: Record<string, { stopped: number; furthest: number }> = {};
         try {
-          for (const shrink of shrunkBy) {
-            const tall = await sizedTo(base.height - shrink);
+          let tall = await sizedTo(base.height);
+          for (let height = 0; height < windowHeights; height++) {
+            if (height > 0) {
+              tall = await stepShorter(tall);
+            }
             if (name !== 'commit list') {
               seen[`by key, ${tall} tall`] = await byKey(name, scroller);
             }
@@ -159,6 +174,11 @@ suite('App scrolled to its ends', () => {
         } finally {
           await sizedTo(base.height);
         }
+        assert.strictEqual(
+          Object.keys(seen).length,
+          windowHeights * (name === 'commit list' ? 1 : 2),
+          JSON.stringify(seen),
+        );
         assert.ok(
           Object.values(seen).every(
             ({ stopped, furthest }) => Math.abs(stopped - furthest) < 0.01,
@@ -166,7 +186,7 @@ suite('App scrolled to its ends', () => {
           JSON.stringify(seen),
         );
       },
-      everyHeightTime,
+      bothHeightsTime,
     );
   }
 });
