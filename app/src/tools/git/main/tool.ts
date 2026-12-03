@@ -198,7 +198,9 @@ export class GitTool implements Tool<'git'> {
     }
     const missing =
       this.locator.path === undefined ? await this.missingGit(page) : undefined;
-    if (missing !== undefined) {
+    if (missing === undefined) {
+      await this.repositoryOpening.forgetRemovedWorktree(root);
+    } else {
       this.contexts.tabState(this.storage.worktreeOf(root)).refused = true;
       this.posts.postTabs(session);
       session.post({ type: 'error', message: missing });
@@ -228,6 +230,7 @@ export class GitTool implements Tool<'git'> {
       return;
     }
     const session = this.sessions.of(page);
+    await this.repositoryOpening.forgetRemovedWorktree(root);
     await this.runs.run(strings.log.preloadingFailed(root), session, () =>
       allSettled([
         this.worktrees.loadWorktrees(session, root),

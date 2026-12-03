@@ -1,6 +1,7 @@
 import { gitErrorText } from '../../../lib/main/errorText';
 import { isFolder, spellingOf } from './folders';
 import {
+  listWorktrees,
   locateRepository,
   type Location,
   type Worktree,
@@ -154,6 +155,23 @@ export class RepositoryOpening {
       tab.refused = true;
       throw new OpeningFailed(worktree, error);
     }
+  }
+
+  async forgetRemovedWorktree(repository: string): Promise<void> {
+    const kept = this.storage.worktreeOf(repository);
+    if (sameRoot(kept, repository) || (await isFolder(kept))) {
+      return;
+    }
+    const listed = await listWorktrees(this.gitPath(), repository).catch(
+      () => undefined,
+    );
+    if (
+      listed === undefined ||
+      listed.some(({ path }) => sameRoot(path, kept))
+    ) {
+      return;
+    }
+    await this.storage.setWorktree(repository, repository);
   }
 
   private async openWorktree(session: Session, root: string): Promise<void> {

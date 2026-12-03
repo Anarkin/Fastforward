@@ -155,7 +155,7 @@ suite('Git tool of worktrees', () => {
     );
   });
 
-  test('says a worktree whose folder is gone is not a repository, still listing the worktrees to switch to', async () => {
+  test('says a worktree whose folder is gone is not a repository while git still lists it, as its folder may come back, still listing the worktrees to switch to', async () => {
     const view = await openView(log, [repository.root], false);
     try {
       const gone = path.join(folder, 'app.worktrees', 'gone');
@@ -173,6 +173,25 @@ suite('Git tool of worktrees', () => {
         root: repository.root,
       });
       assert.strictEqual(view.page.last('repository')?.head, 'main');
+    } finally {
+      view.connection.dispose();
+    }
+  });
+
+  test('opens the repository itself once git removed the worktree it showed last, as a tab left on a removed worktree said it was no repository and had no other worktree to switch back to', async () => {
+    const own = await tempRepository(path.join(folder, 'removed'));
+    await own.commit('a');
+    const linked = path.join(folder, 'removed.worktrees', 'linked');
+    await own.git('worktree', 'add', '-q', '-b', 'linked', linked);
+    await own.git('worktree', 'remove', linked);
+    const view = await openView(log, [own.root], false);
+    try {
+      await gitState(view.store).update(worktreesKey, { [own.root]: linked });
+      await view.connection.receive({ type: 'ready' });
+      assert.strictEqual(view.page.last('error'), undefined);
+      assert.strictEqual(shownTabs(view.page)?.worktree, own.root);
+      assert.strictEqual(view.page.last('repository')?.head, 'main');
+      assert.deepStrictEqual(gitState(view.store).get(worktreesKey), {});
     } finally {
       view.connection.dispose();
     }
