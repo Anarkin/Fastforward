@@ -111,6 +111,44 @@ const kindsOf = async (line: number) =>
   (await editorLinesSeen(page)).find(({ number }) => number === line)?.kinds ??
   {};
 
+async function dotsAroundTheColumnsInSight() {
+  const scroller = page.locator('.editor .editor-scroller');
+  const dotted = async () => {
+    const columns = (await cells().dots()).map(({ column }) => column);
+    const advance = (await editorRowsSeen(page))[0]?.advance ?? 0;
+    return {
+      runs: columns.length,
+      from: Math.min(...columns) * advance,
+      to: Math.max(...columns) * advance,
+      ...(await scroller.evaluate((element) => ({
+        left: element.scrollLeft,
+        wide: element.clientWidth,
+      }))),
+    };
+  };
+  await waitFor(async () => (await dotted()).runs > 0, 'the dots');
+  const atStart = await dotted();
+  await scroller.evaluate((element) => {
+    element.scrollLeft = element.scrollWidth / 2;
+  });
+  await waitFor(async () => {
+    const now = await dotted();
+    return now.left > 0 && now.from > atStart.to;
+  }, 'the dots of the columns scrolled to');
+  const scrolled = await dotted();
+
+  assert.ok(
+    atStart.to - atStart.from < 3 * atStart.wide,
+    JSON.stringify(atStart),
+  );
+  assert.ok(
+    scrolled.from < scrolled.left + scrolled.wide &&
+      scrolled.to > scrolled.left &&
+      scrolled.to - scrolled.from < 3 * scrolled.wide,
+    JSON.stringify(scrolled),
+  );
+}
+
 suite('App editor', () => {
   sharedEditorApp();
 
@@ -138,7 +176,7 @@ suite('App editor', () => {
     );
   });
 
-  test('shows the whitespace, as it does by default, the spaces dotted, the tabs signed and a sign after each line that ends in CRLF, hides it once its button is pressed, and shows it again', async () => {
+  test('hides the whitespace, as it does by default, shows it once its button is pressed, the spaces dotted, the tabs signed and a sign after each line that ends in CRLF, and hides it again', async () => {
     fs.writeFileSync(path.join(opened, 'blanks.txt'), 'a  b\r\nc\td\n e\r\n');
     await backToCommander();
     await edit('blanks.txt');
@@ -152,21 +190,18 @@ suite('App editor', () => {
       (await cells().glyphs(strings.symbols.carriageReturn))
         .map(({ row }) => row)
         .toSorted((one, other) => one - other);
-    await waitFor(async () => (await dotted()) === 3, 'the spaces dotted');
-    assert.strictEqual((await cells().glyphs(strings.symbols.tab)).length, 1);
-    assert.deepStrictEqual(await signedRows(), [0, 2]);
+    assert.strictEqual(await dotted(), 0);
+    assert.deepStrictEqual(await signedRows(), []);
+    assert.strictEqual((await cells().glyphs(strings.symbols.tab)).length, 0);
     await toggle.click();
     try {
-      await waitFor(async () => (await dotted()) === 0, 'no space dotted');
-      assert.deepStrictEqual(await signedRows(), []);
-      assert.strictEqual((await cells().glyphs(strings.symbols.tab)).length, 0);
+      await waitFor(async () => (await dotted()) === 3, 'the spaces dotted');
+      assert.strictEqual((await cells().glyphs(strings.symbols.tab)).length, 1);
+      assert.deepStrictEqual(await signedRows(), [0, 2]);
     } finally {
       await toggle.click();
     }
-    await waitFor(
-      async () => (await dotted()) === 3,
-      'the spaces dotted again',
-    );
+    await waitFor(async () => (await dotted()) === 0, 'no space dotted again');
   });
 
   test('shows the text selected as selected, focused or not', async () => {
@@ -236,7 +271,7 @@ suite('App editor', () => {
     );
   });
 
-  test('dots the spaces of a line of thousands of columns only around the columns in sight, and around those it is scrolled sideways to once it is, as every run of the line was measured and drawn wherever the editor scrolled', async () => {
+  test('dots the spaces of a line of thousands of columns, while whitespace is shown, only around the columns in sight, and around those it is scrolled sideways to once it is, as every run of the line was measured and drawn wherever the editor scrolled', async () => {
     fs.writeFileSync(
       path.join(opened, 'wide.txt'),
       Array.from({ length: 3 }, () =>
@@ -250,41 +285,13 @@ suite('App editor', () => {
       'the text',
     );
     await toStart();
-    const scroller = page.locator('.editor .editor-scroller');
-    const dotted = async () => {
-      const columns = (await cells().dots()).map(({ column }) => column);
-      const advance = (await editorRowsSeen(page))[0]?.advance ?? 0;
-      return {
-        runs: columns.length,
-        from: Math.min(...columns) * advance,
-        to: Math.max(...columns) * advance,
-        ...(await scroller.evaluate((element) => ({
-          left: element.scrollLeft,
-          wide: element.clientWidth,
-        }))),
-      };
-    };
-    await waitFor(async () => (await dotted()).runs > 0, 'the dots');
-    const atStart = await dotted();
-    await scroller.evaluate((element) => {
-      element.scrollLeft = element.scrollWidth / 2;
-    });
-    await waitFor(async () => {
-      const now = await dotted();
-      return now.left > 0 && now.from > atStart.to;
-    }, 'the dots of the columns scrolled to');
-    const scrolled = await dotted();
-
-    assert.ok(
-      atStart.to - atStart.from < 3 * atStart.wide,
-      JSON.stringify(atStart),
-    );
-    assert.ok(
-      scrolled.from < scrolled.left + scrolled.wide &&
-        scrolled.to > scrolled.left &&
-        scrolled.to - scrolled.from < 3 * scrolled.wide,
-      JSON.stringify(scrolled),
-    );
+    const toggle = page.locator('.editor button[data-tip="Show Whitespace"]');
+    await toggle.click();
+    try {
+      await dotsAroundTheColumnsInSight();
+    } finally {
+      await toggle.click();
+    }
   });
 
   test('keeps the name of a file where it stands in its path once a mark in the font of the app follows it, as Read-only, the mark on the line of the name', async () => {

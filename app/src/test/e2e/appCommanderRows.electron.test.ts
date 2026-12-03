@@ -332,14 +332,22 @@ suite('App commander', () => {
     await page.keyboard.press('Tab');
   });
 
-  test('draws rows as the diff draws lines, in the monospace font and its line height', async () => {
+  test('draws rows in the font of the app rather than in monospace, each as tall as the line height of its side', async () => {
     const [line] = await linesShown(right());
     assert.ok(line);
     const lineHeight = await right()
       .locator('.commander-ruler')
       .evaluate((element) => getComputedStyle(element).lineHeight);
+    const appFont = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.fontFamily = 'var(--font-family)';
+      document.body.append(probe);
+      const family = getComputedStyle(probe).fontFamily;
+      probe.remove();
+      return family;
+    });
     const row = { family: line.family, height: line.height, lineHeight };
-    assert.match(row.family, /JetBrains Mono/);
+    assert.strictEqual(row.family, appFont);
     assert.ok(
       Math.abs(row.height - parseFloat(row.lineHeight)) < 0.01,
       `${row.height} ${row.lineHeight}`,

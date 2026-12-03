@@ -77,6 +77,7 @@ const placesOf = () =>
     const header = box('.column-title');
     const start = box('.column-title .column-start');
     const zoom = box('.column-title .zoom-control');
+    const menu = box('.column-title .path-menu-button');
     const text = box('.path-text');
     const row = box('.viewer-rows .cell-rows');
     const layoutUnit = 1 / 64;
@@ -92,9 +93,10 @@ const placesOf = () =>
               getComputedStyle(viewer.querySelector('.column-title') ?? viewer)
                 .paddingRight,
             ) -
-            zoom.right,
+            menu.right,
         ) + 0,
       toZoom: Math.round(zoom.left - start.right) + 0,
+      menuAfterZoom: menu.left >= zoom.right,
     };
   });
 
@@ -169,7 +171,7 @@ suite('App commander', () => {
     );
   });
 
-  test('puts the path of a file viewed on a line of its own atop it, above the bar of its buttons below, starting where the editor starts its path, the empty column of line numbers before its text, its buttons and its zoom at the end of the bar, after what it says, as its search opens on Mod+F', async () => {
+  test('puts the path of a file viewed on a line of its own atop it, above the bar of its buttons below, starting where the editor starts its path, the empty column of line numbers before its text, its buttons, its zoom and the button of its Path Menu at the end of the bar, after what it says, as its search opens on Mod+F', async () => {
     await select('notes');
     await page.keyboard.press('F3');
     await page.locator(viewerRows).first().waitFor();
@@ -180,6 +182,7 @@ suite('App commander', () => {
       fromText: 8 - 56 - 6,
       toEnd: 0,
       toZoom: 5,
+      menuAfterZoom: true,
     });
 
     await page.keyboard.press('Escape');

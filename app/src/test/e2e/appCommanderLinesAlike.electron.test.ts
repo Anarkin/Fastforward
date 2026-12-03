@@ -87,17 +87,30 @@ for (const scale of [1, 1.25, 1.5]) {
         y: handle.y + handle.height / 2,
       };
       const line = await lineOf(right(), 'plain');
-      const advance = await right().evaluate((side) => {
+      const { advance, fits } = await right().evaluate((side, room) => {
         const ruler = side.querySelector('.commander-ruler');
-        return ruler === null
-          ? 0
-          : parseFloat(getComputedStyle(ruler).columnGap) / 2;
-      });
-      const fits = Math.floor(
-        (line.extensionLeft - line.nameLeft) / advance - 2 + 0.001,
-      );
+        const name = ruler?.querySelector('.commander-name');
+        if (!ruler || !name) {
+          return { advance: 0, fits: 0 };
+        }
+        const gap = parseFloat(getComputedStyle(ruler).columnGap) / 2;
+        const style = getComputedStyle(name);
+        const probe = document.createElement('span');
+        probe.style.font = style.font;
+        probe.style.letterSpacing = style.letterSpacing;
+        probe.style.whiteSpace = 'pre';
+        probe.style.position = 'fixed';
+        document.body.append(probe);
+        let count = 0;
+        do {
+          count += 1;
+          probe.textContent = 'f'.repeat(count + 1);
+        } while (probe.getBoundingClientRect().width <= room - 3 * gap);
+        probe.remove();
+        return { advance: gap, fits: count };
+      }, line.extensionLeft - line.nameLeft);
       assert.ok(fits >= shortest, `room for names of ${fits} characters`);
-      const fitting = 'f'.repeat(fits - 1);
+      const fitting = 'f'.repeat(fits);
       fs.writeFileSync(path.join(opened, `${fitting}.md`), '12345');
       const drawnOf = async () => (await lineOf(right(), fitting)).drawn;
       await waitFor(

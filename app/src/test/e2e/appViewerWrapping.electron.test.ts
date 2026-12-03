@@ -16,7 +16,7 @@ import {
   viewerMarks,
 } from './cellsSeen';
 import { gridLines, gridRuler } from './gridLines';
-import { waitForFocus } from './waits';
+import { untilSettled, waitForFocus } from './waits';
 import { writeSettings } from './settingsWritten';
 import {
   opened,
@@ -120,7 +120,7 @@ const labelOf = (button: string) =>
 suite('App commander', () => {
   sharedCommanderApp();
 
-  test('wraps the long lines of a file viewed as the diff wraps its lines, indenting the rows they wrap onto and marking where they wrap and the spaces they wrap at, copies a wrapped line as one line, stops on W or its button for the diff too, and shows whitespace, as it does by default, until a dot', async () => {
+  test('wraps the long lines of a file viewed as the diff wraps its lines, indenting the rows they wrap onto and marking where they wrap and the spaces they wrap at, copies a wrapped line as one line, stops on W or its button for the diff too, and hides whitespace, as it does by default, until a dot', async () => {
     const words = Array.from({ length: 80 }, (_, index) => `word${index}`).join(
       ' ',
     );
@@ -201,25 +201,25 @@ suite('App commander', () => {
       );
 
       const every = line.split(' ').length - 1;
-      await waitFor(
-        async () => (await seenDots(page)).length === every,
-        'every space dotted, as whitespace is shown by default',
-      );
-      await page.keyboard.press('.');
       const wraps = (await breaks()).length;
       await waitFor(
         async () => (await seenDots(page)).length === wraps,
-        'only the spaces the rows wrap at marked once whitespace is hidden',
+        'only the spaces the rows wrap at marked, as whitespace is hidden by default',
+      );
+      await page.keyboard.press('.');
+      await waitFor(
+        async () => (await seenDots(page)).length === every,
+        'every space dotted once whitespace is shown',
       );
       await waitFor(
-        () => savedText(profile, 'showWhitespace') === false,
-        'whitespace hidden saved',
+        () => savedText(profile, 'showWhitespace') === true,
+        'whitespace shown saved',
       );
       assert.strictEqual(savedText(profile, 'wordWrap'), undefined);
       await page.keyboard.press('.');
       await waitFor(
-        async () => (await seenDots(page)).length === every,
-        'the spaces drawn again',
+        async () => (await seenDots(page)).length === wraps,
+        'only the spaces the rows wrap at marked again',
       );
       await waitFor(
         () => savedText(profile, 'showWhitespace') === undefined,
@@ -326,16 +326,21 @@ suite('App commander', () => {
         async () => (await rowTexts()).length > 5,
         'the padded line to wrap',
       );
-      await waitFor(async () => (await dots()) > 0, 'the spaces dotted');
-      const shown = await dots();
-      assert.deepStrictEqual(await overflow(), { wider: false, left: 0 });
-      await page.keyboard.press('.');
-      await waitFor(async () => (await dots()) < shown, 'whitespace hidden');
+      const hidden = await untilSettled(
+        dots,
+        'the dots of the blanks the rows wrap at',
+      );
       assert.deepStrictEqual(await overflow(), { wider: false, left: 0 });
       await page.keyboard.press('.');
       await waitFor(
-        async () => (await dots()) === shown,
-        'the spaces dotted again',
+        async () => (await dots()) > hidden,
+        'the spaces dotted once whitespace is shown',
+      );
+      assert.deepStrictEqual(await overflow(), { wider: false, left: 0 });
+      await page.keyboard.press('.');
+      await waitFor(
+        async () => (await dots()) === hidden,
+        'whitespace hidden again',
       );
       await page.keyboard.press('w');
       await waitFor(
@@ -415,16 +420,21 @@ suite('App commander', () => {
         async () => (await firstViewerRow()).startsWith('one'),
         'the first row',
       );
+      assert.strictEqual(
+        await returns(),
+        0,
+        'a sign at the end of a line, though whitespace is hidden by default',
+      );
+      await page.keyboard.press('.');
       await waitFor(
         async () => (await returns()) === 2,
-        'a sign at the end of each line, as whitespace is shown by default',
+        'a sign at the end of each line once whitespace is shown',
       );
       await page.keyboard.press('.');
       await waitFor(
         async () => (await returns()) === 0,
-        'no sign once whitespace is hidden',
+        'no sign once whitespace is hidden again',
       );
-      await page.keyboard.press('.');
       await waitFor(
         () => savedText(profile, 'showWhitespace') === undefined,
         'whitespace left to the default',

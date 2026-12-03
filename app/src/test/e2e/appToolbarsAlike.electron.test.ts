@@ -189,9 +189,9 @@ for (const scale of ['1', '1.25', '1.5']) {
       assert.ok(seen >= fitting, String(seen));
     });
 
-    test('draws the row naming the file above the viewer, the editor and a comparison of two files, and the repository above the columns of git, alike, as tall as a bar, its name as far from the start and the top of the row in each, as the row of the viewer and the editor stood a pixel taller than the header of the diff, its name half a pixel lower', async () => {
+    test('draws the row naming the file above the viewer, the editor and a comparison of two files alike, as tall as a bar, its name as far from the start and the top of the row in each, as the row of the viewer and the editor stood a pixel taller than the header of the diff, its name half a pixel lower', async () => {
       const rows: Record<string, unknown> = {};
-      for (const tool of ['viewer', 'editor', 'diff', 'git'] as const) {
+      for (const tool of ['viewer', 'editor', 'diff'] as const) {
         await show(tool);
         rows[tool] = await untilSettled(
           () =>
@@ -222,7 +222,6 @@ for (const scale of ['1', '1.25', '1.5']) {
         viewer: rows.viewer,
         editor: rows.viewer,
         diff: rows.viewer,
-        git: rows.viewer,
       });
     });
   });

@@ -33,7 +33,7 @@ const appMenuOpening: Opening = { trigger: appMenu };
 const toolMenus: Readonly<Record<(typeof kinds)[number], Opening | undefined>> =
   {
     commander: {
-      trigger: `.commander-pane button[aria-label="${strings.commander.bookmarks}"]`,
+      trigger: `.commander-pane button[data-tip="${strings.commander.goToBookmark}"]`,
       key: 'Control+d',
     },
     git: undefined,

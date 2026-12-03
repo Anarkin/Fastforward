@@ -151,7 +151,7 @@ export function framesOfFile(
           },
           settings: {
             scrolling: { smooth: true },
-            text: { wordWrap },
+            text: { wordWrap, showWhitespace: true },
           },
         },
         (page) => page.locator('.commander-pane').first().waitFor(),

@@ -187,7 +187,11 @@ suite('App, every view alike', () => {
       path.join(profile, 'settings.user.json'),
       JSON.stringify({
         scrolling: { smooth: false },
-        text: { highlightOccurrences: true, wordWrap: false },
+        text: {
+          showWhitespace: true,
+          highlightOccurrences: true,
+          wordWrap: false,
+        },
       }),
     );
     app = await launchApp(profile);

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, suite, test } from 'vitest';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 import { closeOrKill, launchApp } from './appLaunch';
 import { showTab } from './tabReturns';
-import { untilSettled } from './waits';
+import { untilSettled, waitForFocus } from './waits';
 import { strings } from '../../lib/shared/strings';
 
 suite('App canvas content', () => {
@@ -444,6 +444,7 @@ suite('App canvas content', () => {
     await page
       .locator('.tabs .tab.active .tab-name', { hasText: name })
       .waitFor();
+    await waitForFocus(page.locator('.editor .editor-content'), 'the editor');
     await page.keyboard.press('ControlOrMeta+S');
     await untilSettled(
       () => Promise.resolve(fs.existsSync(made)),

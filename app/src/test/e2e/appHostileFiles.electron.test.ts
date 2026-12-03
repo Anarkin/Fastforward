@@ -41,6 +41,11 @@ suite('App showing hostile files', () => {
   let page: Page;
   const asked: string[] = [];
 
+  const askedOutside = () =>
+    asked.filter(
+      (each) => URL.canParse(each) && new URL(each).hostname === outside,
+    );
+
   const pwned = () =>
     app.evaluate(({ BrowserWindow }) =>
       Promise.all(
@@ -78,7 +83,7 @@ suite('App showing hostile files', () => {
     removeFolder(folder);
   });
 
-  test('renders the Markdown of a document without running its scripts, its handlers or its javascript links, loading no frame and asking no host of the web for anything', async () => {
+  test('renders the Markdown of a document without running its scripts, its handlers or its javascript links, loading no frame and the page asking no host of the web for anything itself, as it asks the app for an image of the web', async () => {
     await page.locator('.viewer .column-body').first().focus();
     await page.keyboard.press('3');
     await page.locator('.viewer .markdown', { hasText: 'The end.' }).waitFor();
@@ -103,10 +108,7 @@ suite('App showing hostile files', () => {
         .count(),
       0,
     );
-    assert.deepStrictEqual(
-      asked.filter((each) => each.includes(outside)),
-      [],
-    );
+    assert.deepStrictEqual(askedOutside(), []);
   });
 
   test('previews an SVG as a picture, running none of its scripts nor its handlers and asking no host of the web for what it links', async () => {
@@ -122,9 +124,6 @@ suite('App showing hostile files', () => {
       'the page to settle',
     );
     assert.deepStrictEqual(new Set(await pwned()), new Set(['']));
-    assert.deepStrictEqual(
-      asked.filter((each) => each.includes(outside)),
-      [],
-    );
+    assert.deepStrictEqual(askedOutside(), []);
   });
 });

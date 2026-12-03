@@ -171,7 +171,11 @@ suite('App text drawn alike', () => {
       path.join(profile, 'settings.user.json'),
       JSON.stringify({
         scrolling: { smooth: false },
-        text: { wordWrap: false, highlightOccurrences: false },
+        text: {
+          showWhitespace: true,
+          wordWrap: false,
+          highlightOccurrences: false,
+        },
       }),
     );
     app = await launchApp(profile);

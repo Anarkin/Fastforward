@@ -136,7 +136,7 @@ function comparedForPerf(
 
 const notGliding = {
   scrolling: { smooth: false },
-  text: { wordWrap: true },
+  text: { wordWrap: true, showWhitespace: true },
 };
 
 const layoutButton = (label: string) =>

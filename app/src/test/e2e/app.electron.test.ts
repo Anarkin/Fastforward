@@ -230,7 +230,7 @@ suite('App', () => {
     }
   });
 
-  test('opens the version of a file viewed against the one before it in a diff tab on Shift+F3, under the whole path of the file, the version of each side on a button in its bar, side by side the old ending and the new starting as far from the line between the sides, which is where the sides meet rather than the middle of the diff with its scrollbar, inline both after what its bar says with an arrow between them', async () => {
+  test('opens the version of a file viewed against the one before it in a diff tab on Shift+F3, under the whole path of the file, the version of each side on a button in its bar, side by side the old ending and the new starting as far from the line between the sides, which is where the sides meet rather than the middle of the diff with its scrollbar, inline both after what its bar says and before its buttons, the old before the new', async () => {
     const [first, second] = await repository.resolve('HEAD~1', 'HEAD');
     await commitRow(page, 'second').click();
     await fileRow(page, 'changed.txt', { kind: 'file' }).clickPart(-1, {

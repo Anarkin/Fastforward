@@ -89,7 +89,7 @@ suite('App commander', () => {
     );
   });
 
-  test('hands the focus to the list of a side once a bookmark is chosen with the pointer from the menu Ctrl+D opens atop its path, and to the text of a file viewed once an encoding or a language is, so their keys work at once', async () => {
+  test('hands the focus to the list of a side once a bookmark is chosen with the pointer from the menu Ctrl+D opens from the Go to button of its bar, and to the text of a file viewed once an encoding or a language is, so their keys work at once', async () => {
     const inList = '.commander-pane:nth-child(2) .column-body';
     await select('notes');
 

@@ -309,6 +309,9 @@ export async function mountEditorAndField(
         'position: fixed; left: 40px; top: 220px; width: 300px; z-index: 10; display: flex; flex-direction: column';
       const field = document.createElement('input');
       field.className = 'prompt-input';
+      field.style.fontFamily = 'var(--monospace-font-family)';
+      field.style.fontSize = 'var(--monospace-font-size)';
+      field.style.letterSpacing = 'calc(var(--text-advance) - 1ch)';
       field.value = shown.text;
       fieldBox.append(field);
       document.body.append(fieldBox);

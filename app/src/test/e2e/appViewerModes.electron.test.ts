@@ -139,16 +139,21 @@ suite('App commander', () => {
       'the bytes of a binary file',
     );
     await waitForFocus(page.locator('.viewer-body'), 'the viewer');
-    const inBytes = await untilSettled(blanks, 'the bytes drawn');
+    await page.keyboard.press('.');
+    const signed = {
+      accepted: ({ dots }: { dots: number[] }) => dots.length > 0,
+    };
+    const inBytes = await untilSettled(blanks, 'the bytes drawn', signed);
     await page.keyboard.press('1');
     await waitFor(
       async () => (await firstViewerRow()).endsWith('   ¤a b¤c¤d¤e'),
       'the bytes in hex',
     );
-    const inHex = await untilSettled(blanks, 'the hex drawn');
+    const inHex = await untilSettled(blanks, 'the hex drawn', signed);
     await page.keyboard.press('.');
-    const hidden = await untilSettled(blanks, 'the hex drawn plain');
-    await page.keyboard.press('.');
+    const hidden = await untilSettled(blanks, 'the hex drawn plain', {
+      accepted: ({ dots }) => dots.length === 0,
+    });
     await page.keyboard.press('Escape');
     assert.deepStrictEqual(
       { inBytes, inHex, hidden },

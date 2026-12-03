@@ -14,24 +14,27 @@ import { clickLine } from './commanderRows';
 interface ButtonLayout {
   readonly gaps: readonly number[];
   readonly widths: readonly number[];
+  readonly zoomWidths: readonly number[];
 }
 
 const buttonsOf = (page: Page): Promise<ButtonLayout> =>
   page.evaluate(() => {
     const gaps: number[] = [];
     const widths: number[] = [];
+    const zoomWidths: number[] = [];
     for (const title of document.querySelectorAll('.column-title')) {
       const buttons = [...title.querySelectorAll('.nav-button')]
         .map((button) => ({
           round: !button.matches('.labelled, .arrowed, .worded, .chip'),
+          zoom: button.closest('.zoom-control') !== null,
           box: button.getBoundingClientRect(),
           group: button.closest('.column-start, .column-actions'),
         }))
         .filter(({ box }) => box.width > 0 && box.height > 0)
         .toSorted((one, other) => one.box.left - other.box.left);
-      buttons.forEach(({ round, box, group }, at) => {
+      buttons.forEach(({ round, zoom, box, group }, at) => {
         if (round) {
-          widths.push(box.width * devicePixelRatio);
+          (zoom ? zoomWidths : widths).push(box.width * devicePixelRatio);
         }
         const next = buttons[at + 1];
         if (next !== undefined && next.group === group) {
@@ -39,7 +42,7 @@ const buttonsOf = (page: Page): Promise<ButtonLayout> =>
         }
       });
     }
-    return { gaps, widths };
+    return { gaps, widths, zoomWidths };
   });
 
 const whole = (values: readonly number[]) =>
@@ -84,7 +87,7 @@ suite('App buttons', () => {
     removeFolder(folder);
   });
 
-  test('spaces the buttons of every header alike at 125%, each gap and any button of an icon a whole number of screen pixels, as Chromium drew a gap of 2.5 pixels as 2 or 3 and a button of 32.5 as 32 or 33', async () => {
+  test('spaces the buttons of every header alike at 125%, each gap and any button of an icon a whole number of screen pixels, every button of an icon but the arrows of a zoom as wide as the others and the arrows of every zoom alike, as Chromium drew a gap of 2.5 pixels as 2 or 3 and a button of 32.5 as 32 or 33', async () => {
     const display = await page.evaluate(() => devicePixelRatio);
     await app.evaluate(
       ({ BrowserWindow }, zoom) =>
@@ -116,6 +119,7 @@ suite('App buttons', () => {
     const all = [git, viewer];
     const gaps = all.flatMap((layout) => layout.gaps);
     const widths = all.flatMap((layout) => layout.widths);
+    const zoomWidths = all.flatMap((layout) => layout.zoomWidths);
 
     assert.ok(git.gaps.length > 7, String(git.gaps.length));
     assert.ok(viewer.gaps.length > 4);
@@ -128,7 +132,11 @@ suite('App buttons', () => {
         viewer: viewer.gaps,
       }),
     );
-    assert.ok(whole(widths), widths.join());
+    assert.ok(
+      whole([...widths, ...zoomWidths]),
+      [...widths, ...zoomWidths].join(),
+    );
     assert.ok(distinct(widths).length <= 1, widths.join());
+    assert.ok(distinct(zoomWidths).length <= 1, zoomWidths.join());
   });
 });

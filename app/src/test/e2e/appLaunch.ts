@@ -100,7 +100,7 @@ function killWithChildren(child: ChildProcess): void {
 
 export const baseSettings = {
   scrolling: { smooth: true },
-  text: { wordWrap: false },
+  text: { wordWrap: false, showWhitespace: true },
   tools: {
     diff: { diffLayout: 'inline' },
     git: { columnWidths: [300, 300] },

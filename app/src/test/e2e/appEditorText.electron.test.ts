@@ -298,7 +298,7 @@ suite('App', () => {
     assert.deepStrictEqual(await misplacedLines(true), []);
   });
 
-  test('marks the whitespace in the editor as the diff marks it while it is shown, as it is by default, every space in sight in the diff dotted and every tab and other blank signed like the diff, every character still in the column the diff draws it in', async () => {
+  test('marks the whitespace in the editor as the diff marks it while it is shown, every space in sight in the diff dotted and every tab and other blank signed like the diff, every character still in the column the diff draws it in', async () => {
     await openLines();
     await waitFor(
       async () => (await cellsOf(page, diffSides).dots()).length > 0,

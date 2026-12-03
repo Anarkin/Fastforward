@@ -163,13 +163,11 @@ interface Hanging {
   readonly width: number;
 }
 
-const whitespaceButton = (pressed?: boolean) =>
+const whitespaceHidden = () =>
   page.locator('.viewer').getByRole('button', {
     name: 'Show Whitespace',
-    ...(pressed === undefined ? {} : { pressed }),
+    pressed: false,
   });
-
-const showWhitespace = () => whitespaceButton().click();
 
 const hangingOf = async (view: Viewed): Promise<Hanging[]> => {
   const origin = await originOf(view);
@@ -353,15 +351,12 @@ suite('App', () => {
         'the viewer to settle, its breaks marked',
         { accepted: ({ breaks }) => breaks.length > 0 },
       );
-      await showWhitespace();
-      await whitespaceButton(false).waitFor();
+      await whitespaceHidden().waitFor();
       const viewedHanging = await untilSettled(
         () => hangingOf(viewer),
         'the blanks hanging in the viewer',
         { accepted: (hanging) => hanging.length > 0 },
       );
-      await showWhitespace();
-      await whitespaceButton(true).waitFor();
 
       await page.keyboard.press('F4');
       await page.locator('.editor .editor-content').waitFor();
@@ -375,8 +370,6 @@ suite('App', () => {
         String(viewed.rows.length),
       );
       alikeWithin(edited, viewed, layoutUnit);
-      await showWhitespace();
-      await whitespaceButton(false).waitFor();
       const editedHanging = await untilSettled(
         () => hangingOf(editor),
         'the blanks hanging in the editor',
@@ -384,8 +377,6 @@ suite('App', () => {
       );
       assert.ok(viewedHanging.length > 0);
       alikeWithin(editedHanging, viewedHanging, layoutUnit);
-      await showWhitespace();
-      await whitespaceButton(true).waitFor();
       await closeTabShown(page.locator('.editor'));
       await closeTabShown(page.locator('.viewer'));
 
