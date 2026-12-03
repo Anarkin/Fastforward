@@ -29,6 +29,9 @@ interface BubbleGeometry {
   readonly icons: readonly IconPlace[];
   readonly actionBoxes: readonly ButtonPlace[];
   readonly counts: readonly CountPlace[];
+  readonly font: string;
+  readonly spacing: number;
+  readonly size: number;
 }
 
 interface BubbleInks {
@@ -41,10 +44,7 @@ export interface BubbleLooks {
   readonly geometries: ReadonlyMap<string, BubbleGeometry>;
   readonly plain: BubbleInks;
   readonly checkedOut: BubbleInks;
-  readonly font: string;
-  readonly spacing: number;
   readonly baseline: number;
-  readonly size: number;
 }
 
 function colorOf(host: HTMLElement, value: string): string {
@@ -79,6 +79,9 @@ function geometryOf(badge: HTMLElement): BubbleGeometry {
     width: box.width,
     height: box.height,
     textLeft,
+    font: `${style.fontStyle} ${style.fontWeight} SIZE ${style.fontFamily}`,
+    spacing: parseFloat(style.letterSpacing) || 0,
+    size: parseFloat(style.fontSize),
     tag:
       badge.classList.contains('tag') || badge.classList.contains('remote-tag'),
     icons: Array.from(badge.querySelectorAll('svg'), (icon) => {
@@ -123,7 +126,6 @@ export function bubbleLooksOf(probe: HTMLElement): BubbleLooks | undefined {
   mark.style.display = 'inline-block';
   mark.style.height = '0';
   mark.style.verticalAlign = 'baseline';
-  const style = getComputedStyle(marked);
   const geometries = new Map<string, BubbleGeometry>();
   for (const shape of probe.querySelectorAll<HTMLElement>('[data-shape]')) {
     const badge = shape.querySelector<HTMLElement>('.badge');
@@ -135,9 +137,6 @@ export function bubbleLooksOf(probe: HTMLElement): BubbleLooks | undefined {
     geometries,
     plain: inksOf(marked, false),
     checkedOut: inksOf(checkedOut, true),
-    font: `${style.fontStyle} ${style.fontWeight} SIZE ${style.fontFamily}`,
-    spacing: parseFloat(style.letterSpacing) || 0,
-    size: parseFloat(style.fontSize),
     baseline:
       mark.getBoundingClientRect().bottom - marked.getBoundingClientRect().top,
   };
@@ -172,8 +171,8 @@ export function bobAt(time: number, reversed: boolean): number {
   return Math.round((eased(share) * 2 - 1) * bobReach * bobSteps) / bobSteps;
 }
 
-export function bubbleFontOf(looks: BubbleLooks, scale: number): string {
-  return looks.font.replace('SIZE', `${looks.size * scale}px`);
+export function bubbleFontOf(geometry: BubbleGeometry, scale: number): string {
+  return geometry.font.replace('SIZE', `${geometry.size * scale}px`);
 }
 
 function tagPath(
@@ -400,8 +399,8 @@ export function paintBubble(
   context.rect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
   context.clip();
   context.fillStyle = inks.ink;
-  context.font = bubbleFontOf(looks, scale / place.textScale);
-  context.letterSpacing = `${(looks.spacing * scale) / place.textScale}px`;
+  context.font = bubbleFontOf(geometry, scale / place.textScale);
+  context.letterSpacing = `${(geometry.spacing * scale) / place.textScale}px`;
   context.textBaseline = 'alphabetic';
   written(
     context,

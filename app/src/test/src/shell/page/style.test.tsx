@@ -588,9 +588,13 @@ suite('Style', () => {
     looks(withClass(view, 'file-header'), { 'user-select': 'none' });
   });
 
-  test('writes every text as normal or bold, rather than in weights between or beyond them, which some fonts draw alike and others do not', () => {
+  test('writes every text as normal or bold, rather than in weights between or beyond them, which some fonts draw alike and others do not, the range of weights a font face covers being no weight of a text', () => {
     assert.deepStrictEqual(
-      [...css.matchAll(/font-weight:\s*([^;}]+)/g)]
+      [
+        ...css
+          .replaceAll(/@font-face\s*\{[^}]*\}/g, '')
+          .matchAll(/font-weight:\s*([^;}]+)/g),
+      ]
         .map(([, weight]) => weight.trim())
         .filter((weight) => weight !== 'normal' && weight !== 'bold'),
       [],
@@ -705,6 +709,12 @@ suite('Style', () => {
       ),
       ['.markdown a[href], .markdown a[data-link]'],
     );
+  });
+
+  test('frames an image on the ground of the panel, as a PDF, a Markdown preview and a text are, rather than on the gray of the bars, which set an image apart from every other preview', () => {
+    looks(rendered(<div className="image-frame" />), {
+      background: 'var(--color-panel-background)',
+    });
   });
 
   test('mutes text by the one muted opacity, from the text color', () => {

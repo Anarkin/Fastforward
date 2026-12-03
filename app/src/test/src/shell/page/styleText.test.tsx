@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { cascaded, matchingRules, resolved } from '../../../helpers/cascade';
 import { diffView } from '../../../helpers/styleMarkup';
+import { defaultSettings } from '../../../helpers/fixtures';
 import { compact, css, looks, noop } from './stylesheetFixtures';
 import { TerminalTool } from '../../../../tools/terminal/page/tool';
 import { CellGridProbe } from '../../../../shell/page/cellGridProbe';
@@ -100,9 +101,9 @@ const monospaceRules = () =>
   );
 
 suite('Style', () => {
-  test('draws every text of the page in the monospace font at its size and spaced on the grid of the text, as the text drawn as cells is, so code, paths, names, keys and fields look alike in every tool, as a rule that set the font alone left a path in the diff wider than in the editor', () => {
+  test('draws every text of the page set in the monospace font, as code, hashes and the fields that search code, at its size and spaced on the grid of the text, as the text drawn as cells is, so it looks alike in every tool, as a rule that set the font alone left a path in the diff wider than in the editor', () => {
     const rules = monospaceRules();
-    assert.ok(rules.length >= 20, String(rules.length));
+    assert.ok(rules.length >= 10, String(rules.length));
     assert.deepStrictEqual(
       rules.filter(
         ({ drawn }) =>
@@ -262,14 +263,12 @@ suite('Style', () => {
     });
   });
 
-  test('spaces the characters of a path on the grid of the text in every tool, the terminal, the canvas, the viewer and the commander alike, as a variable of the commander alone spaced them there and left the others to the spacing of the font', () => {
+  test('spaces the characters of a path by its font alone in every tool, the terminal, the canvas, the viewer and the commander alike, as a path is written in the font of the app rather than on the grid of the text', () => {
     assert.deepStrictEqual(
       ['path-row', 'commander-pane', 'column terminal', 'column board'].map(
         pathSpacing,
       ),
-      Array.from({ length: 4 }, () =>
-        compact('calc(var(--text-advance) - 1ch)'),
-      ),
+      Array.from({ length: 4 }, () => undefined),
     );
   });
 
@@ -288,7 +287,7 @@ suite('Style', () => {
     );
   });
 
-  test('lays out the screen the window is sized by in whole cells as the screen of a terminal is laid out, in a framed column below the row of its path, so a terminal shown fits its window to the pixel, the row of the probe of a class of its own so a page looking for the row of a path finds only the one shown', () => {
+  test('lays out the screen the window is sized by in whole cells as the screen of a terminal is laid out, in a column without a frame or a row of its path, so a terminal shown fits its window to the pixel', () => {
     const terminal = rendered(
       <div className="tool-area">
         <TerminalTool active post={noop} listen={() => noop} />
@@ -304,7 +303,6 @@ suite('Style', () => {
         ['cell-grid-repository'],
         ['cell-grid-columns'],
         ['column', 'terminal'],
-        ['cell-grid-path-row'],
         ['column-body', 'terminal-panel'],
         ['cell-grid-screen'],
       ]),
@@ -312,17 +310,19 @@ suite('Style', () => {
         ['repository'],
         ['columns', 'terminal-columns'],
         ['column', 'terminal'],
-        ['path-row'],
         ['column-body', 'terminal-panel'],
         ['terminal-screen'],
       ]),
     );
-    assert.strictEqual(allWithClass(probe, 'path-row').length, 0);
-    assert.notStrictEqual(
-      compact(
-        cascaded(withClass(probe, 'column', 'terminal'), '--column-line'),
-      ),
-      undefined,
+    assert.deepStrictEqual(
+      [terminal, probe].map((shown) => [
+        allWithClass(shown, 'path-row').length,
+        cascaded(withClass(shown, 'column', 'terminal'), '--column-line'),
+      ]),
+      [
+        [0, '0px'],
+        [0, '0px'],
+      ],
     );
   });
 
@@ -393,6 +393,23 @@ suite('Style', () => {
       { top: 'var(--block-gap)', bottom: '0' },
     ]);
     assert.strictEqual(verticalMargins(tagged(preview, 'ul')[1]).bottom, '0');
+  });
+
+  test('colors the links of a Markdown preview in the color of links, the blue of keywords unless a theme sets it apart, rather than in the color of the focus, which stood out brighter than every other blue of the app', () => {
+    const preview = rendered(
+      <div className="markdown">
+        <a href="#end">end</a>
+        <a data-link="">docs</a>
+      </div>,
+    );
+    assert.deepStrictEqual(
+      tagged(preview, 'a').map((link) => cascaded(link, 'color')),
+      ['var(--color-link)', 'var(--color-link)'],
+    );
+    assert.deepStrictEqual(
+      [defaultSettings().colors.light.link, defaultSettings().colors.dark.link],
+      ['var(--color-syntax-keyword)', 'var(--color-syntax-keyword)'],
+    );
   });
 
   test('draws an item of a loose task list in a Markdown preview without a bullet, its box out where the bullet was, as an item of a tight one, as the box of a loose item stands at the start of its paragraph rather than in the item itself', () => {

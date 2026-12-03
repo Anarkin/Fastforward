@@ -384,7 +384,7 @@ suite('Shortcuts popup', () => {
         [
           'Open a new tab',
           'Open a new window',
-          'Open the folder of the tab in another tool',
+          'Path Menu',
           'Next or previous tab',
           'Close a tab',
           'Move a tab among the tabs',

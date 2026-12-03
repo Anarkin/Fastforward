@@ -317,7 +317,7 @@ export function Files() {
       resizer={<ColumnResizer index={1} />}
       start={start}
       status={
-        <ColumnStatus loading={loading} font="proportional">
+        <ColumnStatus loading={loading}>
           {filesStatus(hash, counted)}
         </ColumnStatus>
       }

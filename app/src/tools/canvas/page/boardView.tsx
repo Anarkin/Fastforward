@@ -781,10 +781,7 @@ export function BoardView() {
         )}
       </div>
       <header className="column-title">
-        <ColumnStatus
-          loading={board === undefined && error === undefined}
-          font="proportional"
-        >
+        <ColumnStatus loading={board === undefined && error === undefined}>
           {boardStatus(board)}
         </ColumnStatus>
         <Toolbar className="column-actions">

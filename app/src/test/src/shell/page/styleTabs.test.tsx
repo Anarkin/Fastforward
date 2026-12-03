@@ -312,6 +312,20 @@ suite('Style', () => {
     });
   });
 
+  test('sizes a worktree as the worded buttons of a bar, a line of the text of the app tall and as far in from its sides, so the buttons above the columns and below them look alike', () => {
+    const tab = withClass(
+      rendered(<WorktreeBarShown worktrees={[worktree('a'), worktree('b')]} />),
+      'tab',
+    );
+    looks(tab, {
+      height: 'var(--row-line-height)',
+      padding: '0 var(--bar-space)',
+    });
+    looks(rendered(<button className="nav-button worded" />), {
+      padding: '0 var(--bar-space)',
+    });
+  });
+
   test('wraps the worktrees onto more rows rather than scrolling them sideways', () => {
     looks(
       withClass(

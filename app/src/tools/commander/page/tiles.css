@@ -4,9 +4,8 @@
   flex-direction: column;
   height: auto;
   padding: 8px;
-  font-family: var(--monospace-font-family);
-  font-size: var(--monospace-font-size);
-  letter-spacing: calc(var(--commander-advance) - 1ch);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
   text-align: center;
 }
 

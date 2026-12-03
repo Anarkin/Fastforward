@@ -10,7 +10,6 @@ import type { ChipTexts } from '../../../../lib/page/chipTexts';
 interface Shown {
   readonly loading: boolean;
   readonly text: string | ChipTexts | undefined;
-  readonly font: 'monospace' | 'proportional';
 }
 
 async function rendering(
@@ -31,10 +30,10 @@ async function rendering(
     const main = dom.window.document.querySelector('main');
     assert.ok(main);
     const root = createRoot(main);
-    await check(async ({ loading, text, font }) => {
+    await check(async ({ loading, text }) => {
       await act(async () => {
         root.render(
-          <ColumnStatus loading={loading} font={font}>
+          <ColumnStatus loading={loading}>
             {typeof text === 'string' ? [text] : text}
           </ColumnStatus>,
         );
@@ -72,13 +71,12 @@ suite('Git column status', () => {
     vi.useRealTimers();
   });
 
-  test('says what it is given in the font of its column, quietly, and keeps an empty line as tall when given nothing, so the bar of buttons above it never moves as it loads', async () => {
+  test('says what it is given quietly, and keeps an empty line as tall when given nothing, so the bar of buttons above it never moves as it loads', async () => {
     await rendering(async (show) => {
       assert.deepStrictEqual(
         await show({
           loading: false,
           text: '3 files changed',
-          font: 'proportional',
         }),
         {
           text: '3 files changed',
@@ -86,58 +84,48 @@ suite('Git column status', () => {
           role: undefined,
         },
       );
-      assert.deepStrictEqual(
-        await show({ loading: false, text: '+2 −1', font: 'monospace' }),
-        {
-          text: '+2 −1',
-          className: 'column-status monospace',
-          role: undefined,
-        },
-      );
-      assert.deepStrictEqual(
-        await show({ loading: false, text: undefined, font: 'monospace' }),
-        {
-          text: '',
-          className: 'column-status monospace empty',
-          role: undefined,
-        },
-      );
+      assert.deepStrictEqual(await show({ loading: false, text: '+2 −1' }), {
+        text: '+2 −1',
+        className: 'column-status',
+        role: undefined,
+      });
+      assert.deepStrictEqual(await show({ loading: false, text: undefined }), {
+        text: '',
+        className: 'column-status empty',
+        role: undefined,
+      });
     });
   });
 
-  test('keeps an empty line the first half second its column loads when it said nothing before, then says that it reads, in the font of its column, until it is loaded', async () => {
+  test('keeps an empty line the first half second its column loads when it said nothing before, then says that it reads until it is loaded', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await rendering(async (show) => {
       const loading = {
         loading: true,
         text: undefined,
-        font: 'monospace',
       } as const;
       assert.deepStrictEqual(await show(loading), {
         text: '',
-        className: 'column-status monospace empty',
+        className: 'column-status empty',
         role: undefined,
       });
       await waited(499);
       assert.deepStrictEqual(await show(loading), {
         text: '',
-        className: 'column-status monospace empty',
+        className: 'column-status empty',
         role: undefined,
       });
       await waited(1);
       assert.deepStrictEqual(await show(loading), {
         text: strings.common.reading,
-        className: 'column-status monospace',
+        className: 'column-status',
         role: 'status',
       });
-      assert.deepStrictEqual(
-        await show({ loading: false, text: '+1 −0', font: 'monospace' }),
-        {
-          text: '+1 −0',
-          className: 'column-status monospace',
-          role: undefined,
-        },
-      );
+      assert.deepStrictEqual(await show({ loading: false, text: '+1 −0' }), {
+        text: '+1 −0',
+        className: 'column-status',
+        role: undefined,
+      });
     });
   });
 
@@ -154,7 +142,6 @@ suite('Git column status', () => {
         show({
           loading,
           text: [[named('0123456')], '1'],
-          font: 'proportional',
         });
       assert.deepStrictEqual(await shown(false), said);
       assert.deepStrictEqual(await shown(true), said);
@@ -174,14 +161,12 @@ suite('Git column status', () => {
         await show({
           loading: false,
           text: '12 files changed',
-          font: 'proportional',
         }),
         before,
       );
       const loading = {
         loading: true,
         text: undefined,
-        font: 'proportional',
       } as const;
       assert.deepStrictEqual(await show(loading), before);
       await waited(499);
@@ -199,7 +184,6 @@ suite('Git column status', () => {
         await show({
           loading: false,
           text: '3 files changed',
-          font: 'proportional',
         }),
         {
           text: '3 files changed',

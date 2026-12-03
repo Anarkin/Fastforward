@@ -54,27 +54,31 @@ const rules = [
   ...stylesheet()
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .matchAll(/([^{}]+)\{([^{}]*)\}/g),
-].map(([, selectors, body], order) => ({
-  order,
-  selectors: split(selectors, ',').map((selector) =>
-    selector.trim().replace(/\s+/g, ' '),
-  ),
-  declarations: new Map(
-    body
-      .split(';')
-      .filter((declaration) => declaration.includes(':'))
-      .map((declaration) => {
-        const colon = declaration.indexOf(':');
-        return [
-          declaration.slice(0, colon).trim(),
-          declaration
-            .slice(colon + 1)
-            .trim()
-            .replace(/\s+/g, ' '),
-        ];
-      }),
-  ),
-}));
+]
+  .map(([, selectors, body], order) => ({
+    order,
+    selectors: split(selectors, ',').map((selector) =>
+      selector.trim().replace(/\s+/g, ' '),
+    ),
+    declarations: new Map(
+      body
+        .split(';')
+        .filter((declaration) => declaration.includes(':'))
+        .map((declaration) => {
+          const colon = declaration.indexOf(':');
+          return [
+            declaration.slice(0, colon).trim(),
+            declaration
+              .slice(colon + 1)
+              .trim()
+              .replace(/\s+/g, ' '),
+          ];
+        }),
+    ),
+  }))
+  .filter(
+    ({ selectors }) => !selectors.some((selector) => selector.startsWith('@')),
+  );
 
 function compounds(selector: string): [string, string][] {
   const parts: [string, string][] = [];

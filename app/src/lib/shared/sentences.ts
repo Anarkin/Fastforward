@@ -2,6 +2,7 @@ type Named = {
   readonly name: string;
   readonly path?: 'file' | 'folder';
   readonly root?: string;
+  readonly hash?: true;
 };
 
 export type Value = Named | { readonly text: string };
@@ -16,6 +17,8 @@ export const labeled = (label: string, value: Value): Line => ({
 });
 
 export const named = (name: string): Named => ({ name });
+
+export const hashed = (hash: string): Named => ({ name: hash, hash: true });
 
 export const namedFile = (path: string, root?: string): Named => ({
   name: path,
@@ -64,7 +67,9 @@ const partsOf = (piece: Sentence | Value): readonly (string | Named)[] =>
     : 'name' in piece
       ? [
           piece.path === undefined
-            ? named(piece.name)
+            ? piece.hash === true
+              ? hashed(piece.name)
+              : named(piece.name)
             : {
                 name: piece.name,
                 path: piece.path,

@@ -49,16 +49,3 @@ export function leavesOf(
         : leavesOf(item.submenu),
   );
 }
-
-export function menuFont(
-  items: readonly ContextMenuItem[],
-): 'monospace' | 'proportional' {
-  const leaves = leavesOf(items);
-  return leaves.length > 0 &&
-    leaves.every(
-      (leaf) =>
-        !('separator' in leaf) && (leaf.name === true || leaf.path === true),
-    )
-    ? 'monospace'
-    : 'proportional';
-}

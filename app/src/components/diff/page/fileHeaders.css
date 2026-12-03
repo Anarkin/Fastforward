@@ -4,9 +4,8 @@
   box-sizing: border-box;
   height: var(--diff-file-height);
   padding: 0 var(--text-advance);
-  font-family: var(--monospace-font-family);
-  font-size: var(--monospace-font-size);
-  letter-spacing: calc(var(--text-advance) - 1ch);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
   line-height: var(--diff-file-height);
   background: var(--color-border);
   user-select: none;
@@ -34,9 +33,8 @@
 .file-header .path {
   flex: 1;
   min-width: 0;
-  font-family: var(--monospace-font-family);
-  font-size: var(--monospace-font-size);
-  letter-spacing: calc(var(--text-advance) - 1ch);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

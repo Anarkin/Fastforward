@@ -31,14 +31,14 @@ export function PaneStatus({
       : [strings.commander.driveSpace(space.free, space.total)];
   if (reading) {
     return (
-      <StatusLine font="monospace" announced>
+      <StatusLine announced>
         <Chips chips={[...first, strings.common.reading]} />
       </StatusLine>
     );
   }
   const chips = path === undefined ? first : [...first, [namedFile(path)]];
   return chips.length === 0 ? null : (
-    <StatusLine font="monospace">
+    <StatusLine>
       <Chips chips={chips} />
     </StatusLine>
   );

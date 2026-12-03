@@ -155,7 +155,7 @@ const filled = (
 };
 
 suite('Style', () => {
-  test('names the columns of the commander in the font of the app, the grid of its header and the handles between its columns staying in the monospace font of the rows, as the widths of the columns are counted in characters of that font and the font of the app drew every column narrower than the rows below it', () => {
+  test('names the columns of the commander in the font of the app, its header, the handles between its columns and its sort buttons alike, as its rows are written in that font and the widths of the columns are counted in its characters, so the header and the rows below it take the same widths', () => {
     const header = rendered(
       <div className="commander">
         <div className="commander-header commander-line">
@@ -180,14 +180,9 @@ suite('Style', () => {
       return undefined;
     };
     const fontOf = (names: readonly string[]) =>
-      ['font-family', 'font-size', 'letter-spacing'].map((property) =>
+      ['font-family', 'font-size'].map((property) =>
         compact(inherited(names, property)),
       );
-    const monospace = [
-      'var(--monospace-font-family)',
-      'var(--monospace-font-size)',
-      'calc(var(--commander-advance) - 1ch)',
-    ];
     assert.deepStrictEqual(
       [
         fontOf(['commander-header']),
@@ -195,12 +190,10 @@ suite('Style', () => {
         fontOf(['column-handle']),
         fontOf(['commander-sort']),
       ],
-      [
-        monospace,
-        monospace,
-        monospace,
-        ['var(--font-family)', 'var(--font-size)', 'normal'],
-      ],
+      Array.from({ length: 4 }, () => [
+        'var(--font-family)',
+        'var(--font-size)',
+      ]),
     );
   });
 
@@ -284,20 +277,25 @@ suite('Style', () => {
     });
   });
 
-  test('opens the bookmarks and the drives below the path of a side as far in from the frame of the side as from the path, past the line of the frame, as the floating search stands', () => {
+  test('opens the drives and the bookmarks of a side upward from the bar below it and leftward from the right edge of their buttons, as the buttons stand at the right end of the bar and a menu opened rightward ran past the side, over the other one', () => {
     looks(
       withClass(
         rendered(
-          <div className="commander-path-menus">
-            <div className="menu" />
+          <div className="columns bars-below">
+            <section className="column commander-pane">
+              <header className="column-title">
+                <div className="toolbar column-start">
+                  <div className="menu-button">
+                    <div className="menu" />
+                  </div>
+                </div>
+              </header>
+            </section>
           </div>,
         ),
         'menu',
       ),
-      {
-        top: 'calc(100% + var(--bar-space))',
-        left: 'calc(var(--column-line, 0px) + var(--bar-space))',
-      },
+      { top: 'auto', bottom: '100%', left: 'auto', right: '0' },
     );
   });
 
@@ -669,7 +667,7 @@ suite('Style', () => {
     });
   });
 
-  test('draws the path above what the commander, the viewer, the editor and the terminal show on the background of the header of a file in the diff, as git draws the path of each file', () => {
+  test('draws the path above what the commander, the viewer and the editor show on the background of the header of a file in the diff, as git draws the path of each file', () => {
     const header = withClass(
       rendered(<div className="file-header" />),
       'file-header',
@@ -681,12 +679,11 @@ suite('Style', () => {
         </div>
         <div className="path-row" />
         <div className="path-row editor-path" />
-        <div className="path-row terminal-path" />
       </div>,
     );
     assert.deepStrictEqual(
       allWithClass(rows, 'path-row').map((row) => cascaded(row, 'background')),
-      Array.from({ length: 4 }, () => cascaded(header, 'background')),
+      Array.from({ length: 3 }, () => cascaded(header, 'background')),
     );
   });
 
@@ -720,8 +717,8 @@ suite('Style', () => {
     const title = rendered(<PathTitle path="C:/notes.txt" looks={[]} />);
     looks(title, {
       display: 'flex',
-      'font-family': 'var(--monospace-font-family)',
-      'font-size': 'var(--monospace-font-size)',
+      'font-family': 'var(--font-family)',
+      'font-size': 'var(--font-size)',
     });
     looks(withClass(title, 'path-text'), {
       display: 'flex',

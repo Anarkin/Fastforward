@@ -9,9 +9,11 @@ const piecesOf = (name: string) => name.split(/(?<=[\\/])/);
 export function Name({
   children,
   filter = noFilter,
+  hash = false,
 }: {
   readonly children: string;
   readonly filter?: Filter;
+  readonly hash?: boolean;
 }) {
   const ranges = filterRanges(children, filter);
   const starts = piecesOf(children).reduce<number[]>(
@@ -19,7 +21,7 @@ export function Name({
     [0],
   );
   return (
-    <code className="name">
+    <code className={hash ? 'name hash' : 'name'}>
       {piecesOf(children).map((piece, index) => (
         <span key={index}>
           <Marked text={piece} ranges={ranges} at={starts[index]} />
@@ -61,13 +63,16 @@ function NamedPart({
     readonly name: string;
     readonly path?: 'file' | 'folder';
     readonly root?: string;
+    readonly hash?: true;
   };
   readonly filter?: Filter;
   readonly boxed?: boolean;
 }) {
   if (part.path === undefined) {
     return boxed ? (
-      <Name filter={filter}>{part.name}</Name>
+      <Name filter={filter} hash={part.hash === true}>
+        {part.name}
+      </Name>
     ) : (
       <HighlightWords text={part.name} filter={filter} />
     );

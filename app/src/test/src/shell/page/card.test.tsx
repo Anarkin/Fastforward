@@ -32,7 +32,7 @@ suite('The card a tooltip and a notice are drawn as', () => {
     assert.doesNotMatch(html, /shortcut|<kbd/);
   });
 
-  test('draws the rows a tooltip tells under its words, a row its name and its values in monospace', () => {
+  test('draws the rows a tooltip tells under its words, a row its name and its values in the font of the app, as the words of the tooltip above them', () => {
     const html = renderToStaticMarkup(
       <Card
         kind="tip"
@@ -62,8 +62,8 @@ suite('The card a tooltip and a notice are drawn as', () => {
       display: 'grid',
     });
     looks(withClass(card, 'card-row-values'), {
-      'font-family': 'var(--monospace-font-family)',
-      'font-size': 'var(--monospace-font-size)',
+      'font-family': 'var(--font-family)',
+      'font-size': 'var(--font-size)',
     });
   });
 

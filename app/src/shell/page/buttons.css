@@ -79,8 +79,7 @@
   flex: none;
 }
 
-.column-status.monospace .chip-text,
-.column-status:not(.monospace) .chip-text > .name {
+.column-status .chip-text > .name.hash {
   position: relative;
   top: var(--monospace-baseline-shift, 0px);
 }

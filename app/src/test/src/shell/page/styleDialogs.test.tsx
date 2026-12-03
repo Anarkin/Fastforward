@@ -15,7 +15,7 @@ const widthOf = (className: string) =>
   cascaded(rendered(<div className={className} />), 'width');
 
 suite('Style', () => {
-  test('draws the button of a dialog the keyboard moved the focus to as the tool chooser draws its tool, tinted inside the outline of focus, the default button then plain, as Enter presses the one focused', () => {
+  test('draws the button of a dialog the keyboard moved the focus to as a menu draws the item the keyboard is on, tinted inside the outline of focus, the default button then plain, as Enter presses the one focused', () => {
     const row = rendered(
       <div className="confirm-buttons">
         <button className="confirm-button">Cancel</button>
@@ -23,26 +23,47 @@ suite('Style', () => {
       </div>,
     );
     const [cancel, ok] = allWithClass(row, 'confirm-button');
-    const tool = rendered(<button className="open-with-tool">Terminal</button>);
-    const asTool = {
+    const item = withClass(
+      rendered(
+        <div className="menu">
+          <div className="menu-entry">
+            <button className="menu-item">Terminal</button>
+          </div>
+        </div>,
+      ),
+      'menu-item',
+    );
+    const asItem = {
       color: 'inherit',
-      background: cascaded(tool, 'background', { focus: tool }),
-      outline: cascaded(tool, 'outline', { focus: tool }),
-      'outline-offset': cascaded(tool, 'outline-offset', { focus: tool }),
+      background: cascaded(item, 'background', { focus: item }),
     };
-    assert.strictEqual(asTool.background, 'var(--selection-background)');
+    assert.strictEqual(asItem.background, 'var(--selection-background)');
     looks(ok, {
       color: 'var(--color-focus-foreground)',
       background: 'var(--color-focus)',
     });
     looks(cancel, { background: 'var(--color-background)' });
-    looks(cancel, asTool, { focus: cancel });
+    looks(cancel, asItem, { focus: cancel });
     looks(
       ok,
       { color: 'inherit', background: 'var(--color-background)' },
       { focus: cancel },
     );
-    looks(ok, asTool, { focus: ok });
+    looks(ok, asItem, { focus: ok });
+  });
+
+  test('spaces the items of the path menu from the edges of its window as a menu spaces its items from its own, the path above them in from the side as the title is', () => {
+    const body = rendered(
+      <div className="open-with-body">
+        <div className="open-with-path" />
+        <div className="menu open-with-menu" />
+      </div>,
+    );
+    looks(body, { padding: undefined, gap: undefined });
+    looks(withClass(body, 'open-with-menu'), {
+      padding: 'var(--menu-padding)',
+    });
+    looks(withClass(body, 'open-with-path'), { padding: '12px 16px 0' });
   });
 
   test('paints the default button of a confirmation in the color of focus, hovered or not, so it shows what Enter does', () => {
@@ -65,7 +86,7 @@ suite('Style', () => {
     });
   });
 
-  test('writes the names, paths and addresses typed into a dialog in the monospace font of the settings, so every character tells apart, a space at the end, l from I and 0 from O', () => {
+  test('writes the names, paths and addresses typed into a dialog in the font of the app, as the app writes every name and path it shows', () => {
     const store = createGitStore(noop, {
       clone: {
         view: { kind: 'form', url: '', folder: '/code', name: '' },
@@ -99,13 +120,13 @@ suite('Style', () => {
     assert.strictEqual(fields.length, 4);
     for (const field of fields) {
       looks(field, {
-        'font-family': 'var(--monospace-font-family)',
-        'font-size': 'var(--monospace-font-size)',
+        'font-family': 'var(--font-family)',
+        'font-size': 'var(--font-size)',
       });
     }
   });
 
-  test('sets a name apart in a dialog in the monospace font of the settings alone, with no tint or padding around it, the same on a line of its own as in a sentence, each piece of a path kept whole on a line unless it alone is wider', () => {
+  test('sets a name in a dialog in the font of the sentence around it, with no tint or padding around it, the same on a line of its own as in a sentence, each piece of a path kept whole on a line unless it alone is wider', () => {
     const popup = rendered(
       <ConfirmPopup
         title="Copy"
@@ -120,8 +141,8 @@ suite('Style', () => {
     );
     const name = withClass(popup, 'name');
     looks(name, {
-      'font-family': 'var(--monospace-font-family)',
-      'font-size': 'var(--monospace-font-size)',
+      'font-family': 'var(--font-family)',
+      'font-size': 'var(--font-size)',
     });
     assert.deepStrictEqual(
       ['background', 'padding'].map((property) => cascaded(name, property)),
@@ -172,7 +193,7 @@ suite('Style', () => {
     );
   });
 
-  test('writes a path in a dialog, a sentence or a menu in the monospace font of the settings with no tint behind it, as a path of a side is written, its parts in their colors', () => {
+  test('writes a path in a dialog, a sentence or a menu in the font of the app with no tint behind it, as a path of a side is written, its parts in their colors', () => {
     const popup = rendered(
       <ConfirmPopup
         title="Copy"
@@ -189,8 +210,8 @@ suite('Style', () => {
     assert.strictEqual(paths.length, 2);
     for (const path of paths) {
       looks(path, {
-        'font-family': 'var(--monospace-font-family)',
-        'font-size': 'var(--monospace-font-size)',
+        'font-family': 'var(--font-family)',
+        'font-size': 'var(--font-size)',
       });
       assert.deepStrictEqual(
         ['background', 'padding'].map((property) => cascaded(path, property)),
@@ -234,7 +255,7 @@ suite('Style', () => {
     }
   });
 
-  test('sets a name on a button apart only in the monospace font, as everywhere', () => {
+  test('writes a name on a button in the font of the app, as everywhere, with no tint or padding of its own', () => {
     const name = withClass(
       rendered(
         <MenuButton
@@ -247,7 +268,7 @@ suite('Style', () => {
       ),
       'name',
     );
-    looks(name, { 'font-family': 'var(--monospace-font-family)' });
+    looks(name, { 'font-family': 'var(--font-family)' });
     assert.deepStrictEqual(
       ['background', 'padding'].map((property) => cascaded(name, property)),
       [undefined, undefined],

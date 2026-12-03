@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { cascaded } from '../../../helpers/cascade';
 import { Chips } from '../../../../lib/page/chips';
-import { namedFile } from '../../../../lib/shared/sentences';
+import { hashed, namedFile } from '../../../../lib/shared/sentences';
 import { strings } from '../../../../lib/shared/strings';
 import { ComparedPath } from '../../../../tools/diff/page/comparedPath';
 import { rendered, withClass } from '../../../helpers/markup';
@@ -44,25 +44,22 @@ suite('Style', () => {
     );
   });
 
-  test('sets the monospace text of a Chip on the baseline of the proportional text of the buttons beside it, by the shift the window measures, as a monospace font sat higher in the same row', () => {
-    const monospace = rendered(
-      <span className="column-status monospace">
-        <Chips chips={['553']} />
+  test('sets the hash a Chip names on the baseline of the text of the app beside it, by the shift the window measures, as its monospace font sat higher in the same row, and a path in the font of the app where it is', () => {
+    const hash = rendered(
+      <span className="column-status">
+        <Chips chips={[[hashed('1a2b3c4')]]} />
       </span>,
     );
-    looks(withClass(monospace, 'chip-text'), {
+    looks(withClass(hash, 'name'), {
       position: 'relative',
       top: 'var(--monospace-baseline-shift, 0px)',
     });
-    const named = rendered(
+    const path = rendered(
       <span className="column-status">
         <Chips chips={[[namedFile('C:/a/notes.md')]]} />
       </span>,
     );
-    looks(withClass(named, 'name'), {
-      position: 'relative',
-      top: 'var(--monospace-baseline-shift, 0px)',
-    });
+    looks(withClass(path, 'name'), { position: undefined, top: undefined });
   });
 
   test('sets the proportional note beside the paths of two files compared in a line of their font and height, so the browser sets the two on one baseline, as each font is rounded to whole pixels in the height of the row by itself, which set the note up to two pixels off them, by other pixels at each scale and font', () => {
@@ -87,14 +84,14 @@ suite('Style', () => {
     );
   });
 
-  test('sets every button and Chip of a status bar in one line height, whatever its font, so the monospace and proportional texts of the bar sit on one baseline rather than each centered by the line box of its own font', () => {
+  test('sets every button and Chip of a status bar in one line height, whatever its font, so a hash in monospace and the text of the app beside it sit on one baseline rather than each centered by the line box of its own font', () => {
     const bar = rendered(
       <div className="bars-below">
         <div className="column">
           <header className="column-title">
             <button className="nav-button labelled" />
-            <span className="column-status monospace">
-              <Chips chips={['553']} />
+            <span className="column-status">
+              <Chips chips={[[hashed('1a2b3c4')]]} />
             </span>
           </header>
         </div>

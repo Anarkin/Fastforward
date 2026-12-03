@@ -31,7 +31,7 @@ export function FileFilterField({
 }) {
   return (
     <SearchBar
-      font="monospace"
+      font="proportional"
       query={query}
       options={options}
       found={found}

@@ -1,4 +1,5 @@
 import {
+  hashed,
   labeled,
   named,
   namesBetween,
@@ -595,9 +596,9 @@ export const strings = {
     tags: 'Tags',
     stashes: 'Stashes',
     noCommitStartsWith: (hash: string) =>
-      sentence`No commit starts with ${named(hash)}`,
+      sentence`No commit starts with ${hashed(hash)}`,
     commitsStartWith: (count: number, hash: string) =>
-      sentence`${String(count)} commits start with ${named(hash)}`,
+      sentence`${String(count)} commits start with ${hashed(hash)}`,
   },
   commits: {
     soloFace: 'Solo',
@@ -628,8 +629,8 @@ export const strings = {
         ? '1 commit merged, click to expand'
         : `${count} commits merged, click to expand`,
     head: (hash: string) => `HEAD ${hash}`,
-    detachedAt: (hash: string) => sentence`HEAD is detached at ${named(hash)}`,
-    commit: (hash: string) => sentence`Commit ${named(hash)}`,
+    detachedAt: (hash: string) => sentence`HEAD is detached at ${hashed(hash)}`,
+    commit: (hash: string) => sentence`Commit ${hashed(hash)}`,
     checkedOut: (name: string) => sentence`${named(name)}, checked out`,
     gone: (name: string) => sentence`${named(name)} doesn't exist anymore`,
     checkout: 'Checkout',
@@ -638,7 +639,7 @@ export const strings = {
     addBookmark: 'Add bookmark',
     removeBookmark: 'Remove bookmark',
     notInHistory: (hash: string) =>
-      sentence`${named(hash)} is not in the history`,
+      sentence`${hashed(hash)} is not in the history`,
   },
   files: {
     showAllFace: 'All',

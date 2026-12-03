@@ -149,7 +149,7 @@ suite('Style', () => {
     );
   });
 
-  test('starts a file with its mark in monospace, its blanks kept, spaced from its name by a column, in the theme color of its kind of change, a conflict in a color of its own', () => {
+  test('starts a file with its mark in the font of its name, its blanks kept, spaced from its name by a column, in the theme color of its kind of change, a conflict in a color of its own', () => {
     for (const [extra, kind] of [
       [{ status: 'A' }, 'added'],
       [{ status: 'M' }, 'modified'],
@@ -166,7 +166,7 @@ suite('Style', () => {
         color: `var(--color-change-${kind})`,
         'flex-shrink': '0',
         'margin-right': '1ch',
-        'font-family': 'var(--monospace-font-family)',
+        'font-family': 'var(--font-family)',
         'white-space': 'pre',
       });
     }

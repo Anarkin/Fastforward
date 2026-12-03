@@ -37,17 +37,15 @@
 }
 
 .tree-row .path {
-  font-family: var(--monospace-font-family);
-  font-size: var(--monospace-font-size);
-  letter-spacing: calc(var(--text-advance) - 1ch);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
 }
 
 .row .change-mark {
   flex-shrink: 0;
   margin-right: 1ch;
-  font-family: var(--monospace-font-family);
-  font-size: var(--monospace-font-size);
-  letter-spacing: calc(var(--text-advance) - 1ch);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
   white-space: pre;
 }
 

@@ -13,6 +13,8 @@
 
 - The i18n dictionary, `app/src/lib/shared/strings.ts`, holds whole sentences, never parts to join, to support localization and globalization
 - A dialog names the names, paths, branches, hashes, URLs and keys it is about on lines of their own after a sentence without them, the rest naming them in their sentence
+- What the app writes, its names, paths, branches, lists, bars and menus, is in the font of the app, and what a file holds, the code of a view, the terminal and the fields that search them, in the monospace font, as editors and file managers set them; a hash is monospace wherever it is shown, known as a hash by the sentence that names it rather than by its look
+- The digits of Inter are of one width everywhere, by a font face over the installed Inter that turns on its tabular figures for the digits alone, as the text drawn on a canvas takes no `font-variant-numeric`, and Chromium gives no computed `font` while one is set, which the cursor of a text box is drawn by
 
 ### Processes and windows
 

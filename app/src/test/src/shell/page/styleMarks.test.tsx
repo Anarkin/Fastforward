@@ -124,6 +124,21 @@ const marks: readonly [string, MarkupElement][] = [
       'match',
     ),
   ],
+  [
+    'a hash in a menu',
+    withClass(
+      rendered(
+        <div className="menu filtered-menu">
+          <button className="menu-item">
+            <Name filter={filter} hash>
+              x
+            </Name>
+          </button>
+        </div>,
+      ),
+      'match',
+    ),
+  ],
 ];
 
 function fontOf(element: MarkupElement): string {

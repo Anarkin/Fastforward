@@ -180,13 +180,19 @@ suite('Capabilities', () => {
     heldBy(/['"]@codemirror\/view['"]/, []);
   });
 
-  test('makes no font of its own, the sign of a character that shows nothing and the signs of whitespace drawn in the monospace font of the settings, rather than by pictures or a font of the app, as two letters of a name drawn in a cell told no one what the character was and a font of the app needed making on every page', () => {
+  test('makes no font of its own, the sign of a character that shows nothing and the signs of whitespace drawn in the monospace font of the settings, rather than by pictures or a font of the app, as two letters of a name drawn in a cell told no one what the character was and a font of the app needed making on every page; the one sheet that declares a font takes it from the fonts installed alone, to give the digits of Inter one width', () => {
+    const declaring = sourceFiles.filter(
+      (file) =>
+        /\.(?:tsx?|css|html)$/.test(file) &&
+        /@font-face|\bnew FontFace\(|\bfonts\.add\(/.test(read(file)),
+    );
+    assert.deepStrictEqual(declaring, ['shell/page/digits.css']);
+    const sources = [
+      ...read('shell/page/digits.css').matchAll(/\bsrc:\s*([^;]*);/g),
+    ].map(([, source]) => source);
+    assert.ok(sources.length > 0);
     assert.deepStrictEqual(
-      sourceFiles.filter(
-        (file) =>
-          /\.(?:tsx?|css|html)$/.test(file) &&
-          /@font-face|\bnew FontFace\(|\bfonts\.add\(/.test(read(file)),
-      ),
+      sources.filter((source) => !/^local\('[^']+'\)$/.test(source ?? '')),
       [],
     );
   });

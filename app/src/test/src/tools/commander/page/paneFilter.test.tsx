@@ -15,7 +15,7 @@ suite('The filter of a side', () => {
       <Pane
         side="left"
         driveTrigger={null}
-        bookmarkTrigger={null}
+        bookmarkTrigger={{ current: null }}
         resizer={null}
       />,
       async ({ main, selected }) => {
@@ -38,7 +38,7 @@ suite('The filter of a side', () => {
         const bar = () => main.querySelector('.floating-search > .search-bar');
         assert.ok(bar());
         assert.ok(
-          bar()?.classList.contains('monospace'),
+          !bar()?.classList.contains('monospace'),
           'the font of the names',
         );
         assert.strictEqual(

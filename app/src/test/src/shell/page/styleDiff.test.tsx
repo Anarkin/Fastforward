@@ -506,11 +506,8 @@ suite('Style', () => {
     );
   });
 
-  test('sets the paths of git in monospace, as every path of the app, the header of a file of the diff and the names of the files tree, and not the headings of the changes', () => {
-    const monospace = [
-      'var(--monospace-font-family)',
-      'var(--monospace-font-size)',
-    ];
+  test('sets the paths of git in the font of the app, as every path of the app, the header of a file of the diff and the names of the files tree, the headings of the changes taking the font of their list', () => {
+    const app = ['var(--font-family)', 'var(--font-size)'];
     const header = withClass(
       diffView(
         <DiffViewShown />,
@@ -526,7 +523,7 @@ suite('Style', () => {
       ),
       'file-header',
     );
-    assert.deepStrictEqual(fontOf(withClass(header, 'path')), monospace);
+    assert.deepStrictEqual(fontOf(withClass(header, 'path')), app);
     const files = rendered(
       <div>
         <div className="row group">
@@ -542,8 +539,8 @@ suite('Style', () => {
     );
     assert.deepStrictEqual(allWithClass(files, 'path').map(fontOf), [
       [undefined, undefined],
-      monospace,
-      monospace,
+      app,
+      app,
     ]);
   });
 

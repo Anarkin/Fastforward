@@ -344,25 +344,24 @@ suite('Style', () => {
     });
   });
 
-  test('writes the keys of a shortcut in the monospace font at its size, as a path or a hash is written, so keys of as many characters are as wide in every shortcut, in the weight of the words beside them', () => {
+  test('writes the keys of a shortcut in the font of the app at its size, as the words beside them and the names of the app are written, in the weight of those words', () => {
     const popup = popupOf(<ShortcutsPopupShown />);
     const key = keyOf(withClass(popup, 'shortcut-combo'));
     assert.ok(key);
     looks(key, {
-      'font-family': 'var(--monospace-font-family)',
-      'font-size': 'var(--monospace-font-size)',
+      'font-family': 'var(--font-family)',
+      'font-size': 'var(--font-size)',
       'font-weight': undefined,
       'line-height': 'var(--keycap-line, var(--row-line-height))',
     });
   });
 
-  test('sets the keys of a shortcut on the baseline of the words beside them, though their font is another, by the difference of where the two fonts put their baselines in a row of the app, as the page measures it, so a key cap stands on its line as the words do', () => {
+  test('sets the keys of a shortcut on the baseline of the words beside them unshifted, as the two share a font and so a baseline', () => {
     const key = keyOf(
       withClass(popupOf(<ShortcutsPopupShown />), 'shortcut-combo'),
     );
     assert.ok(key);
-    looks(key, { position: 'relative' });
-    looks(key, { top: 'var(--monospace-baseline-shift, 0px)' });
+    looks(key, { top: undefined });
   });
 
   test('marks what the filter found in a shortcut, words and keys alike, in the colors of a search match', () => {

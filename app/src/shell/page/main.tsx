@@ -13,6 +13,7 @@ import { watchDevicePixels } from '../../lib/page/devicePixels';
 import { showGenericIcons } from './genericIcons';
 import { installTextCursors } from './textCursor';
 import { installTextHeights } from './textHeights';
+import { uiFontsLoaded } from './uiFonts';
 import { copyReal } from '../../lib/page/signedCopy';
 import { reportGpu } from './gpuReport';
 import {
@@ -75,21 +76,23 @@ document.addEventListener('copy', copyReal);
 
 const root = document.getElementById('root');
 if (root) {
-  createRoot(root).render(
-    <ErrorBoundary
-      title={bridge.name}
-      onError={(message) => post({ type: 'log', level: 'error', message })}
-      listen={listen}
-      post={post}
-    >
-      <App
-        name={bridge.name}
-        post={post}
+  void uiFontsLoaded(document).then(() =>
+    createRoot(root).render(
+      <ErrorBoundary
+        title={bridge.name}
+        onError={(message) => post({ type: 'log', level: 'error', message })}
         listen={listen}
-        dropFiles={(files, tool, message) =>
-          bridge.dropFiles(files, tool, message)
-        }
-      />
-    </ErrorBoundary>,
+        post={post}
+      >
+        <App
+          name={bridge.name}
+          post={post}
+          listen={listen}
+          dropFiles={(files, tool, message) =>
+            bridge.dropFiles(files, tool, message)
+          }
+        />
+      </ErrorBoundary>,
+    ),
   );
 }

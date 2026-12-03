@@ -38,7 +38,7 @@ export function PaneFilter({
 }) {
   return (
     <SearchBar
-      font="monospace"
+      font="proportional"
       query={query}
       options={options}
       found={found}

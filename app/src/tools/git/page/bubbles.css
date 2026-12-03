@@ -13,10 +13,9 @@
   height: 16px;
   line-height: 16px;
   padding: 0 6px;
-  font-family: var(--monospace-font-family);
-  font-size: var(--monospace-font-size);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
   font-style: normal;
-  letter-spacing: calc(var(--text-advance) - 1ch);
   white-space: nowrap;
   color: var(--color-git-bubble-foreground);
   background: var(--color-git-bubble);
@@ -171,15 +170,21 @@
   pointer-events: none;
 }
 
+.badge.hash,
+.badge.head {
+  font-family: var(--monospace-font-family);
+  font-size: var(--monospace-font-size);
+  letter-spacing: calc(var(--text-advance) - 1ch);
+}
+
 .bubble-lab-row {
   display: inline-block;
 }
 
 .bubble-lab-text {
-  font-family: var(--monospace-font-family);
-  font-size: var(--monospace-font-size);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
   font-style: normal;
-  letter-spacing: calc(var(--text-advance) - 1ch);
 }
 
 .bubble-lab-end {

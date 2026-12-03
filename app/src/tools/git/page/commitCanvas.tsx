@@ -344,8 +344,6 @@ export function CommitCanvas({
           return;
         }
         let counted = 0;
-        const bubbleFont = bubbleFontOf(bubbleLooks, fontScale);
-        const bubbleSpacing = bubbleLooks.spacing * fontScale;
         const most = room + bubbleInset;
         const clipRight = Math.round((indent + room) * scale);
         const lines = look.lines ?? [look.bubbles.length];
@@ -360,6 +358,8 @@ export function CommitCanvas({
             if (geometry === undefined) {
               continue;
             }
+            const bubbleFont = bubbleFontOf(geometry, fontScale);
+            const bubbleSpacing = geometry.spacing * fontScale;
             let shownText = bubble.text;
             let textWidth =
               Math.ceil(

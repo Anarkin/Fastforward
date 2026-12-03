@@ -349,7 +349,7 @@ export function Viewer() {
             </button>
           </Toolbar>
         </Toolbar>
-        <ColumnStatus loading={viewing === undefined} font="monospace">
+        <ColumnStatus loading={viewing === undefined}>
           {viewing?.size === undefined
             ? undefined
             : [

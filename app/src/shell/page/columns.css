@@ -281,9 +281,3 @@ body.resizing {
 .column-status.empty {
   display: none;
 }
-
-.column-status.monospace {
-  font-family: var(--monospace-font-family);
-  font-size: var(--monospace-font-size);
-  letter-spacing: calc(var(--text-advance) - 1ch);
-}

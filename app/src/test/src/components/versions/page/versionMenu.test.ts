@@ -30,9 +30,11 @@ const shown = (items: readonly ContextMenuItem[]) =>
       ? '-'
       : [
           [
-            ...(item.details ?? [])
-              .map((detail) => detail.trim())
-              .filter((detail) => detail !== ''),
+            ...(item.detailsBlank === true
+              ? []
+              : (item.details ?? []).map((detail) =>
+                  typeof detail === 'string' ? detail : `#${detail.hash}`,
+                )),
             item.label,
           ].join(' | '),
           item.checked === true,
@@ -48,9 +50,9 @@ suite('Version menu', () => {
         [strings.commits.uncommitted, false, false],
         [strings.versions.staged, false, false],
         '-',
-        ['aaaaaaa | 2026-11-17 | gone', false, true],
-        ['bbbbbbb | 2026-11-17 | two', true, false],
-        ['ccccccc | 2026-11-17 | one', false, false],
+        ['#aaaaaaa | 2026-11-17 | gone', false, true],
+        ['#bbbbbbb | 2026-11-17 | two', true, false],
+        ['#ccccccc | 2026-11-17 | one', false, false],
       ],
     );
     assert.deepStrictEqual(
@@ -62,7 +64,7 @@ suite('Version menu', () => {
           () => {},
         ),
       ).slice(0, 1),
-      [['aaaaaaa | 2026-11-17 | gone', false, true]],
+      [['#aaaaaaa | 2026-11-17 | gone', false, true]],
     );
     assert.deepStrictEqual(
       versionMenu(listed, b, 'YYYY-MM-DD', () => {}).map((item) =>
@@ -91,8 +93,8 @@ suite('Version menu', () => {
       chosen.push(rev),
     );
     assert.deepStrictEqual(shown(items), [
-      ['bbbbbbb | 2026-11-17 | two', true, false],
-      ['ccccccc | 2026-11-17 | one', false, false],
+      ['#bbbbbbb | 2026-11-17 | two', true, false],
+      ['#ccccccc | 2026-11-17 | one', false, false],
     ]);
     for (const item of items) {
       if (!('separator' in item)) {
@@ -108,19 +110,28 @@ suite('Version menu', () => {
     );
   });
 
-  test('puts the names of the file on disk and of the index in the column of the subjects, their columns of hash and date left blank as wide as those of the commits', () => {
+  test('puts the names of the file on disk and of the index in the column of the subjects, their columns of hash and date blank, holding a hidden hash and date as wide as those of the commits, so the columns line up in a font whose spaces are narrower than its digits', () => {
     const items = versionMenu(listed, undefined, 'YYYY-MM-DD HH:mm', () => {});
-    const widths = items.flatMap((item) =>
+    const columns = items.flatMap((item) =>
       'separator' in item
         ? []
-        : [(item.details ?? []).map((detail) => detail.length)],
+        : [
+            [
+              item.detailsBlank === true,
+              ...(item.details ?? []).map((detail) =>
+                typeof detail === 'string'
+                  ? detail.length
+                  : `hash of ${String(detail.hash.length)}`,
+              ),
+            ],
+          ],
     );
-    assert.deepStrictEqual(widths, [
-      [7, 16],
-      [7, 16],
-      [7, 16],
-      [7, 16],
-      [7, 16],
+    assert.deepStrictEqual(columns, [
+      [true, 'hash of 7', 16],
+      [true, 'hash of 7', 16],
+      [false, 'hash of 7', 16],
+      [false, 'hash of 7', 16],
+      [false, 'hash of 7', 16],
     ]);
   });
 

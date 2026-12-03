@@ -15,7 +15,7 @@ import { MenuItems } from './menuItems';
 import { DropdownIcon, MoreIcon } from './icons';
 import { NamedPath } from './name';
 import { keyPressed } from './shortcuts';
-import { filteredItems, menuFont } from './menuFilter';
+import { filteredItems } from './menuFilter';
 import { searchFilter } from '../shared/filter';
 import { noSearch } from '../shared/searchOptions';
 import { SearchBar } from './searchBar';
@@ -297,7 +297,7 @@ function FilteredDropdown({
       }}
     >
       <SearchBar
-        font={menuFont(items)}
+        font="proportional"
         compact
         query={query}
         options={options}

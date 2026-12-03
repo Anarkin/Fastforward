@@ -431,7 +431,7 @@ suite('App', () => {
     await waitFor(async () => (await spread()) <= 3, 'the selection in gray');
   });
 
-  test('counts under the commit list the commits of the history shown, in the font of the app', async () => {
+  test('counts under the commit list the commits of the history shown', async () => {
     const commits = page.locator('.columns > .column').first();
     const total = Number(
       (await repository.git('rev-list', '--count', '--all')).trim(),
@@ -441,10 +441,6 @@ suite('App', () => {
         (await commits.locator('.column-status').textContent()) ===
         `${total.toLocaleString()} commits`,
       'the commits counted',
-    );
-    assert.strictEqual(
-      await commits.locator('.column-status.monospace').count(),
-      0,
     );
   });
 
@@ -474,13 +470,11 @@ suite('App', () => {
     );
   });
 
-  test('counts under the diff the lines added and removed in the file shown, or in every file shown, in monospace', async () => {
+  test('counts under the diff the lines added and removed in the file shown, or in every file shown', async () => {
     const diff = page.locator('.columns > .column').nth(2);
     const status = () =>
       diff
-        .locator(
-          `.column-status.monospace .chip[data-tip="${strings.diff.linesHint}"]`,
-        )
+        .locator(`.column-status .chip[data-tip="${strings.diff.linesHint}"]`)
         .textContent();
     await commitRow(page, 'second').click();
     await fileRow(page, 'changed.txt', { kind: 'file' }).click();

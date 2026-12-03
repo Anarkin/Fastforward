@@ -24,6 +24,7 @@ export function menuItemsOf(
           (option) => ({
             label: option.label,
             name: true,
+            hash: option.target.kind === 'commit',
             disabled: option.disabled,
             onClick: () => checkout(option.target),
           }),
@@ -35,6 +36,7 @@ export function menuItemsOf(
         submenu: bookmarkOptions(target.hash, refs).map((option) => ({
           label: option.label,
           name: true,
+          hash: option.bookmark.kind === 'commit',
           checked: marked(option.bookmark),
           onClick: () => toggleBookmark(option.bookmark),
         })),

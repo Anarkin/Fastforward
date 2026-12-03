@@ -45,8 +45,8 @@ export function versionMenu(
   const { versions, staged, changed, onDisk } = listed;
   const diskRev = onDiskAs(listed);
   const blank = [
-    ' '.repeat(shortHash('0'.repeat(40)).length),
-    ' '.repeat(formatDate(0, dateFormat).length),
+    { hash: shortHash('0'.repeat(40)) },
+    formatDate(0, dateFormat),
   ];
   const local: ContextMenuItem[] = [
     ...(onDisk && changed
@@ -54,6 +54,7 @@ export function versionMenu(
           {
             label: strings.commits.uncommitted,
             details: blank,
+            detailsBlank: true,
             checked: shown === undefined,
             onClick: () => choose(undefined),
           },
@@ -64,6 +65,7 @@ export function versionMenu(
           {
             label: strings.versions.staged,
             details: blank,
+            detailsBlank: true,
             checked: shown === indexRev,
             onClick: () => choose(indexRev),
           },
@@ -73,7 +75,7 @@ export function versionMenu(
   const commits = versions.map(
     ({ rev, date, subject, gone }): ContextMenuItem => ({
       label: subject,
-      details: [shortHash(rev), formatDate(date, dateFormat)],
+      details: [{ hash: shortHash(rev) }, formatDate(date, dateFormat)],
       keywords: rev,
       checked: shown === rev || (rev === diskRev && shown === undefined),
       ...(gone

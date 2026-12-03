@@ -161,7 +161,7 @@ suite('Style', () => {
     });
   });
 
-  test('stands the bar of every column below its body, on the gray of the row of its path, a row of text tall with the space of a bar above and below it and the line of the column under it, its Chips first at its start, its buttons after them at its end, its menus opening above it, its body square at its foot', () => {
+  test('stands the bar of every column below its body, on the gray of the row of its path, a line of the text of the app tall, as its buttons and Chips are, with the space of a bar above and below it and the line of the column under it, its Chips first at its start, its buttons after them at its end, its menus opening above it, its body square at its foot', () => {
     const column = blocks('columns bars-below');
     assert.strictEqual(
       unwrapped(cascaded(column, '--title-above')),
@@ -173,11 +173,11 @@ suite('Style', () => {
     );
     assert.strictEqual(
       unwrapped(cascaded(column, '--title-height')),
-      'calc(2 * var(--bar-space) + var(--text-row-height) + var(--title-line) + var(--column-line, 0px))',
+      'calc(2 * var(--bar-space) + var(--row-line-height) + var(--title-line) + var(--column-line, 0px))',
     );
     const title = withClass(column, 'column-title');
     looks(title, {
-      '--button-size': 'var(--text-row-height)',
+      '--button-size': 'var(--row-line-height)',
       background: 'var(--color-border)',
       order: '1',
       'justify-content': 'flex-start',

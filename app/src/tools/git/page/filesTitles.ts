@@ -6,7 +6,7 @@ import {
 import { shortHash } from '../../../lib/shared/hashes';
 import { workingTreeHash, type ChangeArea } from '../shared/protocol';
 import { strings } from '../../../lib/shared/strings';
-import { named, type Sentence } from '../../../lib/shared/sentences';
+import { hashed, type Sentence } from '../../../lib/shared/sentences';
 import {
   hinted,
   type ChipTexts,
@@ -32,7 +32,7 @@ function filesHeading(selection: string | undefined): Sentence {
   if (compared) {
     return comparisonHeading(compared);
   }
-  return selection === workingTreeHash ? '' : [named(shortHash(selection))];
+  return selection === workingTreeHash ? '' : [hashed(shortHash(selection))];
 }
 
 export function filesStatus(

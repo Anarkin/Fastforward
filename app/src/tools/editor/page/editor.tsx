@@ -107,9 +107,9 @@ export function Editor() {
         status={
           <>
             {sized === undefined || said !== undefined ? (
-              <StatusLine font="monospace" empty />
+              <StatusLine empty />
             ) : (
-              <StatusLine font="monospace">
+              <StatusLine>
                 <Chips chips={sized} />
               </StatusLine>
             )}

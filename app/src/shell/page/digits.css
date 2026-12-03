@@ -1,0 +1,35 @@
+@font-face {
+  font-family: Inter;
+  src: local('Inter');
+  font-weight: 100 900;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: Inter;
+  src: local('Inter Italic');
+  font-weight: 100 900;
+  font-style: italic;
+}
+
+@font-face {
+  font-family: Inter;
+  src: local('Inter');
+  font-weight: 100 900;
+  font-style: normal;
+  font-feature-settings: 'tnum';
+  unicode-range: U+0030-0039;
+}
+
+@font-face {
+  font-family: Inter;
+  src: local('Inter Italic');
+  font-weight: 100 900;
+  font-style: italic;
+  font-feature-settings: 'tnum';
+  unicode-range: U+0030-0039;
+}
+
+.markdown {
+  font-variant-numeric: proportional-nums;
+}

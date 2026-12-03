@@ -1,4 +1,9 @@
 .name {
+  font-family: var(--font-family);
+  font-size: var(--font-size);
+}
+
+.name.hash {
   font-family: var(--monospace-font-family);
   font-size: var(--monospace-font-size);
   letter-spacing: calc(var(--text-advance) - 1ch);
@@ -189,9 +194,7 @@ mark.match,
 }
 
 .find-match,
-.commander-row mark.match,
-.tree-row .path mark.match,
-.name mark.match,
+.name.hash mark.match,
 .occurrence-match {
   --mark-text-height: var(--monospace-text-height, 1lh);
 }
@@ -248,9 +251,8 @@ mark.match,
   display: flex;
   align-items: center;
   color: var(--color-foreground);
-  font-family: var(--monospace-font-family);
-  font-size: var(--monospace-font-size);
-  letter-spacing: calc(var(--text-advance) - 1ch);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
 }
 
 .path-text {

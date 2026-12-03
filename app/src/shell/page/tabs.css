@@ -354,9 +354,8 @@
 
 .worktrees .tab-name,
 .worktrees .tab-folder {
-  font-family: var(--monospace-font-family);
-  font-size: var(--monospace-font-size);
-  letter-spacing: calc(var(--text-advance) - 1ch);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
 }
 
 .worktrees .tab:hover {

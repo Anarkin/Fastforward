@@ -48,9 +48,9 @@ function columnVisibility(columns: React.ReactElement) {
   );
 }
 
-function lineOf(font: 'monospace' | 'proportional') {
+function lineOf() {
   return rendered(
-    <Column status={<StatusLine font={font}>+1 −0</StatusLine>}>
+    <Column status={<StatusLine>+1 −0</StatusLine>}>
       <div />
     </Column>,
   );
@@ -69,7 +69,6 @@ const shownColumns = (className: string) =>
         <section className="column">
           <header className="column-title" />
         </section>
-        <div className="path-row repository-path" />
       </div>,
     ),
     'column',
@@ -78,11 +77,18 @@ const shownColumns = (className: string) =>
 const visibility = (className: string) =>
   shownColumns(className).map((column) => cascaded(column, 'visibility'));
 
-const columnSides = (className: string) =>
-  shownColumns(className).map((column) => [
-    cascaded(column, '--frame-left'),
-    cascaded(column, '--frame-right'),
-  ]);
+const percentIn = (className: string) =>
+  cascaded(
+    withClass(
+      rendered(
+        <div className={className}>
+          <span className="zoom-percent" />
+        </div>,
+      ),
+      'zoom-percent',
+    ),
+    'min-width',
+  );
 
 suite('Style', () => {
   test('highlights what a search matched in the search match colors', () => {
@@ -218,7 +224,7 @@ suite('Style', () => {
     }
   });
 
-  test('hides the diff column while a commit or the index has no changes, and the files and the diff while nothing is selected, though the path of the repository stands after the columns', () => {
+  test('hides the diff column while a commit or the index has no changes, and the files and the diff while nothing is selected', () => {
     assert.deepStrictEqual(visibility(columnsClass(true, 'a', false)), [
       undefined,
       undefined,
@@ -229,66 +235,6 @@ suite('Style', () => {
       'hidden',
       'hidden',
     ]);
-  });
-
-  test('frames the path of a repository and its columns together, the path atop the frame on the background of the path of every tool and the columns a gutter inside its line, below the path, from its sides and from its bottom, their bars below them inside the frame, so the three columns read as parts of one repository; the first shown taking the left side, whichever are hidden, and the diff column the right side though it is hidden, as a hidden column keeps its room and the commit column the inset took narrowed its rows as nothing was selected any longer', () => {
-    const inset = 'var(--repository-inset)';
-    assert.deepStrictEqual(columnSides(columnsClass(true, 'a')), [
-      [inset, '0px'],
-      ['0px', '0px'],
-      ['0px', inset],
-    ]);
-    assert.deepStrictEqual(columnSides(columnsClass(false, 'a')), [
-      ['0px', '0px'],
-      [inset, '0px'],
-      ['0px', inset],
-    ]);
-    assert.deepStrictEqual(columnSides(columnsClass(true, undefined)), [
-      [inset, '0px'],
-      ['0px', '0px'],
-      ['0px', inset],
-    ]);
-    assert.deepStrictEqual(columnSides(columnsClass(true, 'a', false)), [
-      [inset, '0px'],
-      ['0px', '0px'],
-      ['0px', inset],
-    ]);
-    const [first] = shownColumns(columnsClass(true, 'a'));
-    assert.ok(first);
-    assert.strictEqual(cascaded(first, '--frame-bottom'), inset);
-    const below =
-      'calc(var(--repository-path-height) + var(--gutter-width)) var(--frame-right) var(--frame-bottom) var(--frame-left)';
-    looks(first, { padding: below });
-    looks(first, { inset: below }, after);
-    assert.strictEqual(
-      cascaded(withClass(first, 'column-title'), 'margin'),
-      undefined,
-    );
-    const columns = rendered(
-      <div className={columnsClass(true, 'a')}>
-        <div className="path-row repository-path" />
-      </div>,
-    );
-    assert.strictEqual(
-      unwrapped(cascaded(columns, '--repository-inset')),
-      'calc(var(--repository-frame-line) + var(--gutter-width))',
-    );
-    looks(
-      columns,
-      {
-        inset:
-          'var(--repository-frame-top) var(--gutter-width) var(--gutter-width)',
-        'box-shadow':
-          'inset 0 0 0 var(--repository-frame-line) var(--color-border)',
-        'pointer-events': 'none',
-      },
-      { pseudoElement: '::before' },
-    );
-    looks(withClass(columns, 'repository-path'), {
-      top: 'var(--repository-frame-top)',
-      left: 'var(--gutter-width)',
-      right: 'var(--gutter-width)',
-    });
   });
 
   test('edges every column in the border color, whichever has the keyboard, over their contents but letting the pointer through, as wide as the line it tells the scrollbars it draws, and grays what is selected in the columns without the keyboard, so the blue selection alone tells the column that has it, and outlines nothing in them', () => {
@@ -333,50 +279,33 @@ suite('Style', () => {
     });
   });
 
-  test('writes a status line in the monospace font of the code under which it sits, and in the font of the app under what is written in it', () => {
+  test('writes a status line in the font of the app under every view, as a bar of buttons, the code of the view above it or not', () => {
     looks(
-      withClass(
-        rendered(<StatusLine font="monospace">Col 12</StatusLine>),
-        'column-status',
-      ),
-      {
-        'font-family': 'var(--monospace-font-family)',
-        'font-size': 'var(--monospace-font-size)',
-      },
-    );
-    looks(
-      withClass(
-        rendered(<StatusLine font="proportional">Reading…</StatusLine>),
-        'column-status',
-      ),
+      withClass(rendered(<StatusLine>Col 12</StatusLine>), 'column-status'),
       { 'font-family': undefined, 'font-size': undefined },
     );
   });
 
   test('draws the text of a status line in the color of the text it sits under, not muted, as what it says is read as the text of the column', () => {
-    for (const font of ['monospace', 'proportional'] as const) {
-      looks(
-        withClass(
-          rendered(<StatusLine font={font}>12 files changed</StatusLine>),
-          'column-status',
-        ),
-        { color: 'var(--color-foreground)' },
-      );
-    }
+    looks(
+      withClass(
+        rendered(<StatusLine>12 files changed</StatusLine>),
+        'column-status',
+      ),
+      { color: 'var(--color-foreground)' },
+    );
   });
 
   test('lays the Chips of a status in the bar of its column, before its buttons, as tall as the bar holds them, the gap between them that of the buttons, giving way when the bar runs out of room rather than pushing the buttons out', () => {
-    for (const font of ['monospace', 'proportional'] as const) {
-      looks(withClass(lineOf(font), 'column-status'), {
-        flex: '0 1 auto',
-        display: 'flex',
-        gap: 'var(--bar-space)',
-        'min-width': '0',
-        overflow: 'hidden',
-        height: undefined,
-        'box-shadow': undefined,
-      });
-    }
+    looks(withClass(lineOf(), 'column-status'), {
+      flex: '0 1 auto',
+      display: 'flex',
+      gap: 'var(--bar-space)',
+      'min-width': '0',
+      overflow: 'hidden',
+      height: undefined,
+      'box-shadow': undefined,
+    });
   });
 
   test('mutes the search placeholders like other muted text', () => {
@@ -428,6 +357,38 @@ suite('Style', () => {
     assert.deepStrictEqual(
       columnVisibility(<Columns className={columnsClass(true, 'a', false)} />),
       [undefined, undefined, 'hidden'],
+    );
+  });
+
+  test('spaces the button of the menu of the path from the zoom before it as the buttons of a bar are spaced, though the zoom sets the bar without gaps to hide what does not fit', () => {
+    const actions = withClass(
+      rendered(
+        <div className="bars-below">
+          <section className="column">
+            <header className="column-title">
+              <div className="toolbar column-actions">
+                <div className="toolbar zoom-control" />
+                <button className="nav-button path-menu-button" />
+              </div>
+            </header>
+          </section>
+        </div>,
+      ),
+      'column-actions',
+    );
+    looks(actions, { gap: '0' });
+    looks(withClass(actions, 'path-menu-button'), {
+      'margin-left': 'var(--bar-space)',
+    });
+  });
+
+  test('makes the percent of every zoom as wide, room for the four digits an image zooms to in the viewer, so the control looks alike in every tool', () => {
+    assert.deepStrictEqual(
+      ['viewer', 'viewer editor', 'terminal', 'diff'].map(percentIn),
+      Array.from(
+        { length: 4 },
+        () => 'round(up, 6ch, var(--device-pixel, 1px))',
+      ),
     );
   });
 });

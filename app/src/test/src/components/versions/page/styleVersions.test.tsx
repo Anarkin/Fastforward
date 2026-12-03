@@ -1,5 +1,6 @@
+import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { rendered, withClass } from '../../../../helpers/markup';
+import { allWithClass, rendered, withClass } from '../../../../helpers/markup';
 import { looks } from '../../../shell/page/stylesheetFixtures';
 
 const button = (className: string) =>
@@ -30,18 +31,30 @@ suite('Style of the versions', () => {
     });
   });
 
-  test('draws the details of a menu item dimmed and in the font of names, so their columns line up', () => {
+  test('draws the details of a menu item dimmed, a hash in the font of names and the others, as a date, in the font of the app, whose digits are all as wide, hiding those of an item that has none so its columns line up with the others', () => {
     const item = rendered(
       <button className="menu-item">
-        <span className="menu-detail">917d84c</span>
+        <span className="menu-detail hash">917d84c</span>
+        <span className="menu-detail">2026-11-17</span>
+        <span className="menu-detail blank">2026-11-17</span>
       </button>,
     );
-    looks(withClass(item, 'menu-detail'), {
+    const [hash, date, blank] = allWithClass(item, 'menu-detail');
+    assert.ok(hash && date && blank);
+    looks(hash, {
       'white-space': 'pre',
       color: 'var(--muted-foreground)',
       'font-family': 'var(--monospace-font-family)',
       'font-size': 'var(--monospace-font-size)',
     });
+    looks(date, {
+      'white-space': 'pre',
+      color: 'var(--muted-foreground)',
+      'font-family': 'var(--font-family)',
+      'font-size': 'var(--font-size)',
+      visibility: undefined,
+    });
+    looks(blank, { visibility: 'hidden' });
   });
 
   test('draws the hash on the button of the versions in the font of names, as the menu draws hashes, and its other names in the font of the buttons', () => {

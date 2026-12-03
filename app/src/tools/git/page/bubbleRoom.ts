@@ -8,14 +8,21 @@ function pixels(value: string | undefined): number {
 
 const measuredTexts = new Map<string, Map<string, number>>();
 
-function textMeasure(probe: Element): (text: string) => number {
-  const style = probe.ownerDocument.defaultView?.getComputedStyle(probe);
+const mostMeasuredFonts = 8;
+
+function textMeasure(
+  probe: Element,
+  styled: Element,
+): (text: string) => number {
+  const style = styled.ownerDocument.defaultView?.getComputedStyle(styled);
   const font = `${style?.fontStyle ?? ''} ${style?.fontWeight ?? ''} ${style?.fontSize ?? ''} ${style?.fontFamily ?? ''}`;
   const spacing = pixels(style?.letterSpacing);
   const key = `${font}\n${spacing}\n${probe.getBoundingClientRect().width}`;
   let known = measuredTexts.get(key);
   if (known === undefined) {
-    measuredTexts.clear();
+    if (measuredTexts.size >= mostMeasuredFonts) {
+      measuredTexts.clear();
+    }
     known = new Map();
     measuredTexts.set(key, known);
   }
@@ -70,9 +77,12 @@ export function advancesOf(
     row.children,
     (child) => child.getBoundingClientRect().left,
   );
-  const widthOfText = textMeasure(probe);
+  const measures = Array.from(row.children, (child) =>
+    textMeasure(probe, child),
+  );
   const advances = new Map<string, number>();
   for (const { key, shape, text } of texts) {
+    const widthOfText = measures[shape] ?? textMeasure(probe, probe);
     advances.set(
       key,
       (lefts[shape + 1] ?? 0) - (lefts[shape] ?? 0) + widthOfText(text),

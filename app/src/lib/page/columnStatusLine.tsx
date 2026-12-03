@@ -10,11 +10,9 @@ const keyOf = (said: ChipTexts | undefined) =>
 
 export function ColumnStatus({
   loading,
-  font,
   children,
 }: {
   loading: boolean;
-  font: 'monospace' | 'proportional';
   children: ChipTexts | undefined;
 }) {
   const reading = useShownAfter(loading);
@@ -24,16 +22,16 @@ export function ColumnStatus({
   }
   if (loading && reading) {
     return (
-      <StatusLine font={font} announced>
+      <StatusLine announced>
         <Chips chips={[strings.common.reading]} />
       </StatusLine>
     );
   }
   const shown = loading ? said : children;
   return shown === undefined || shown.length === 0 ? (
-    <StatusLine font={font} empty />
+    <StatusLine empty />
   ) : (
-    <StatusLine font={font}>
+    <StatusLine>
       <Chips chips={shown} />
     </StatusLine>
   );

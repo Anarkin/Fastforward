@@ -605,7 +605,7 @@ suite('Files search', () => {
     const open = filesOf(filesStore({ filter: 'view' }));
     assert.ok(isValidElement<{ searching: React.ReactNode }>(open));
     const html = renderToStaticMarkup(<>{open.props.searching}</>);
-    assert.match(html, /class="toolbar search-bar monospace"/);
+    assert.match(html, /class="toolbar search-bar"/);
     assert.doesNotMatch(html, /autofocus/i);
     assert.match(html, /<input[^>]*placeholder="Search…"[^>]*value="view"/);
   });
