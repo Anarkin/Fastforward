@@ -636,7 +636,6 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
           {countedCommits === undefined ? undefined : [countedCommits]}
         </ColumnStatus>
       }
-      searchOverTitle
       searching={
         filtering.filter !== undefined && (
           <FileFilterField

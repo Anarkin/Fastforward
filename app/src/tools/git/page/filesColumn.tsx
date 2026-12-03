@@ -321,7 +321,6 @@ export function Files() {
           {filesStatus(hash, counted)}
         </ColumnStatus>
       }
-      searchOverTitle
       searching={
         filter !== undefined && (
           <FileFilterField

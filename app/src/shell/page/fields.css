@@ -86,11 +86,6 @@ input[type='checkbox']:focus-visible {
   top: calc(anchor(bottom) + var(--bar-space));
 }
 
-.floating-search.over {
-  top: auto;
-  bottom: calc(anchor(top) + var(--bar-space));
-}
-
 .search-box {
   flex: 1;
   display: flex;

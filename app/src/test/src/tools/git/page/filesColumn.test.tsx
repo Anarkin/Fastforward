@@ -590,18 +590,17 @@ suite('Files search', () => {
     );
   });
 
-  test('has no button of its own for the search, Ctrl+F opening it, floating it above the files rather than over them, taking the keyboard only when asked so a tab switched back to keeps it where it was', () => {
+  test('has no button of its own for the search, Ctrl+F opening it, floating it over the top of the files as the search of every tool floats, as above the files is the row of tabs, taking the keyboard only when asked so a tab switched back to keeps it where it was', () => {
     const closed = filesOf(filesStore());
     assert.ok(
       isValidElement<{
         search: unknown;
         searching: unknown;
-        searchOverTitle: boolean;
       }>(closed),
     );
     assert.strictEqual(closed.props.search, undefined);
     assert.ok(!closed.props.searching);
-    assert.strictEqual(closed.props.searchOverTitle, true);
+    assert.ok(!('searchOverTitle' in closed.props));
     const open = filesOf(filesStore({ filter: 'view' }));
     assert.ok(isValidElement<{ searching: React.ReactNode }>(open));
     const html = renderToStaticMarkup(<>{open.props.searching}</>);
