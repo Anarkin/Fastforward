@@ -24,7 +24,7 @@ import { showAgain } from './showAgain';
 import { tellMaximized } from './maximized';
 import { WindowDrag } from './windowDrag';
 import { prepareWindowPixels, windowPixels } from './windowPixels';
-import { replacedLoad } from './pageLoads';
+import { loadFailed } from './pageLoads';
 import { createWindow } from './browserWindow';
 import {
   boundsKey,
@@ -411,7 +411,12 @@ export class AppWindows {
       ),
     );
     void entry.loading.catch((error: unknown) => {
-      if (replacedLoad(error)) {
+      if (
+        !loadFailed(error, {
+          windowGone: window.isDestroyed(),
+          quitting: this.deps.quitGuard.quits,
+        })
+      ) {
         return;
       }
       log.error(strings.log.pageNotLoaded);

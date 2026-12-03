@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { replacedLoad } from '../../../boot/pageLoads';
+import { loadFailed, replacedLoad } from '../../../boot/pageLoads';
 
 const failure = (code: string, errno: number) =>
   Object.assign(
@@ -19,6 +19,22 @@ suite('Loading the page of a window', () => {
         replacedLoad('ERR_ABORTED'),
       ],
       [true, false, false, false, false],
+    );
+  });
+
+  test('takes no load for failed once its window is gone or the app quits, whatever it ended with, as a spare window still loading as the app quit ended with ERR_FAILED and was logged as an error', () => {
+    const failed = failure('ERR_FAILED', -2);
+    assert.deepStrictEqual(
+      [
+        loadFailed(failed, { windowGone: false, quitting: false }),
+        loadFailed(failed, { windowGone: true, quitting: false }),
+        loadFailed(failed, { windowGone: false, quitting: true }),
+        loadFailed(failure('ERR_ABORTED', -3), {
+          windowGone: false,
+          quitting: false,
+        }),
+      ],
+      [true, false, false, false],
     );
   });
 });
