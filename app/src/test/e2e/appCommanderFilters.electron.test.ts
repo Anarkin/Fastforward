@@ -27,6 +27,9 @@ const colorsOf = (selector: string) =>
     .locator(selector)
     .evaluateAll((parts) => parts.map((part) => getComputedStyle(part).color));
 
+const markedFound = async () =>
+  (await linesShown(right())).find((line) => line.found.length > 0)?.found;
+
 suite('App commander', () => {
   sharedCommanderApp();
 
@@ -250,11 +253,11 @@ suite('App commander', () => {
         'the files and the folder with the word',
       );
       assert.strictEqual(await count(), '2 of 3');
-      assert.deepStrictEqual(
-        (await linesShown(right())).find((line) => line.found.length > 0)
-          ?.found,
-        ['report'],
+      await waitFor(
+        async () => JSON.stringify(await markedFound()) === '["report"]',
+        'the whole word marked',
       );
+      assert.deepStrictEqual(await markedFound(), ['report']);
       await page.keyboard.press('ArrowDown');
       await waitFor(
         async () => (await selected()).includes('alpha-report'),

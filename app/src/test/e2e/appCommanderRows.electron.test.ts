@@ -44,6 +44,11 @@ const fillOf = () =>
       };
     });
 
+const spacedDrawn = async () =>
+  (await linesShown(right()))
+    .map((line) => line.drawn)
+    .filter((text) => text.includes('spaced'));
+
 suite('App commander', () => {
   sharedCommanderApp();
 
@@ -224,10 +229,14 @@ suite('App commander', () => {
         const shown = await rowNames();
         return names.every((name) => shown.includes(`${name}.txt`));
       }, 'the files to be listed');
-      const drawn = (await linesShown(right()))
-        .map((line) => line.drawn)
-        .filter((text) => text.includes('spaced'));
-      assert.deepStrictEqual(drawn.toSorted(), names.toSorted());
+      await waitFor(
+        async () => (await spacedDrawn()).length === names.length,
+        'the names drawn',
+      );
+      assert.deepStrictEqual(
+        (await spacedDrawn()).toSorted(),
+        names.toSorted(),
+      );
     } finally {
       for (const name of names) {
         fs.rmSync(path.join(opened, `${name}.txt`));
