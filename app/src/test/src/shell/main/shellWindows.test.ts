@@ -286,6 +286,30 @@ suite('Shell with several windows', () => {
     }
   });
 
+  test('shows the menu of a path a window asks for once the window that showed the last one closed without closing it, as the next menu waited for an answer from a window gone', async () => {
+    const work = tempFolder('work');
+    const other = tempFolder('other');
+    try {
+      const host = new FakeHost();
+      for (const folder of [work, other]) {
+        host.facts.set(folder, {
+          kind: 'folder',
+          inRepository: false,
+          gitMissing: false,
+        });
+      }
+      const { first, second } = await twoWindows(log, noGit, host);
+      await first.connection.receive({ type: 'openIn', path: work });
+      assert.deepStrictEqual(first.page.last('openWith')?.path, work);
+      first.connection.dispose();
+      await second.connection.receive({ type: 'openIn', path: other });
+      assert.deepStrictEqual(second.page.last('openWith')?.path, other);
+    } finally {
+      removeFolder(work);
+      removeFolder(other);
+    }
+  });
+
   test("tells every window how text is shown once one of them changes it, as that is the app's setting", async () => {
     const { first, second } = await twoWindows(log, noGit);
     const view = {

@@ -8,6 +8,7 @@ import type { Notice, Page, Tab, Tools } from './toolContract';
 interface Shown {
   readonly path: string;
   readonly facts: PathFacts;
+  readonly on: Page;
 }
 
 export interface OpenWithQueueHost {
@@ -77,9 +78,14 @@ export class OpenWithQueue {
   }
 
   private async showNext(page: Page, again: boolean): Promise<void> {
+    if (this.shown?.on.disposed === true) {
+      this.asked = [...this.asked, this.shown.path];
+      this.shown = undefined;
+    }
     if (this.shown !== undefined) {
       if (again) {
-        page.post({ type: 'openWith', ...this.shown });
+        const { path, facts } = this.shown;
+        page.post({ type: 'openWith', path, facts });
       }
       return;
     }
@@ -97,7 +103,7 @@ export class OpenWithQueue {
         });
         continue;
       }
-      this.shown = { path, facts };
+      this.shown = { path, facts, on: page };
       page.post({ type: 'openWith', path, facts });
       return;
     }
