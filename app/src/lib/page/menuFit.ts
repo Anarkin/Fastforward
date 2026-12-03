@@ -1,6 +1,8 @@
 import { withinHalfDevicePixel } from './devicePixels';
 import { menuGap } from './menuControls';
 
+const pixelSlack = 1e-6;
+
 export interface MenuFit {
   readonly tallest: number | undefined;
   readonly moved: number;
@@ -48,18 +50,21 @@ export function menuFit(
   const was = fit?.moved ?? 0;
   const left = box.left + was;
   const past = box.right + was - (view.width - menuGap);
-  const toPixels = (length: number, rounding: (value: number) => number) =>
-    rounding(length * view.ratio) / view.ratio;
-  const moved =
-    left < 0
-      ? toPixels(left - menuGap, Math.floor)
-      : past <= 0
-        ? 0
-        : past <= left - menuGap
-          ? toPixels(past, Math.ceil)
-          : toPixels(Math.max(0, left - menuGap), Math.floor);
-  return sameLength(fit?.tallest, tallest, view.ratio) &&
-    withinHalfDevicePixel(was, moved, view.ratio)
+  const exact =
+    left < 0 ? left - menuGap : Math.max(0, Math.min(past, left - menuGap));
+  const placed = (left - exact) * view.ratio;
+  const onPixels =
+    (exact > 0
+      ? Math.floor(placed + pixelSlack)
+      : exact < 0
+        ? Math.ceil(placed - pixelSlack)
+        : Math.round(placed)) / view.ratio;
+  const moved = left - onPixels;
+  const settled =
+    fit === undefined
+      ? Math.abs(moved) < pixelSlack
+      : withinHalfDevicePixel(was, exact, view.ratio);
+  return sameLength(fit?.tallest, tallest, view.ratio) && settled
     ? undefined
     : { tallest, moved };
 }

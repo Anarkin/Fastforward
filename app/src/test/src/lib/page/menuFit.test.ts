@@ -21,15 +21,26 @@ suite('Fitting a menu into the window', () => {
     );
     assert.deepStrictEqual(
       menuFit(undefined, { left: 10, right: 1500, top: 72 }, 66, false, view),
-      { tallest: undefined, moved: 5.6 },
+      { tallest: undefined, moved: 6 },
     );
   });
 
-  test('moves a menu by whole device pixels, rounded away from the edge it runs past so it stays inside, as one moved by a fraction of a device pixel drew its edges and its text blurred and its corners unrounded at 125%', () => {
+  test('places a menu on whole device pixels, rounding toward the inside of the window, as one hanging from a button of a fraction of a device pixel wide, or moved by such a fraction, drew its edges and its text blurred and its corners unrounded at 125%', () => {
+    const boxes = [
+      [823.2, 1485.6],
+      [-0.3, 300],
+      [10, 1500],
+      [1121.825, 1381.825],
+    ] as const;
     assert.deepStrictEqual(
-      [movedBy(823.2, 1485.6), movedBy(-0.3, 300)].map((each) => each * 1.25),
-      [110, -6],
+      boxes.map(([left, right]) => {
+        const placed = (left - movedBy(left, right)) * view.ratio;
+        return Math.abs(placed - Math.round(placed)) < 1e-6;
+      }),
+      [true, true, true, true],
     );
+    assert.ok(1485.6 - movedBy(823.2, 1485.6) <= view.width - 4);
+    assert.ok(-0.3 - movedBy(-0.3, 300) >= 4);
   });
 
   test('moves a menu running past the left edge of the window, as one opened leftward from a button at the end of a bar, back inside by as much', () => {
