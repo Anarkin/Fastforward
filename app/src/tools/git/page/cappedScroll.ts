@@ -49,10 +49,6 @@ function homeBase(real: number, spans: Spans): number {
   );
 }
 
-export function homeVirtual(real: number, range: ScrollRange): number {
-  return real + homeBase(real, spansOf(range));
-}
-
 export function homeReal(virtual: number, range: ScrollRange): number {
   const spans = spansOf(range);
   if (virtual <= spans.edge) {

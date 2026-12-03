@@ -230,37 +230,3 @@ export function keyed<K, V>(
     encode: (map) => entries.encode([...map]),
   };
 }
-
-export function set<T>(
-  item: Schema<T>,
-  { max }: { readonly max?: number } = {},
-): Schema<ReadonlySet<T>> {
-  const items = list(item, { max });
-  return {
-    decode: (value) => {
-      const decoded = items.decode(value);
-      return decoded === undefined ? undefined : new Set(decoded);
-    },
-    encode: (value) => items.encode([...value]),
-  };
-}
-
-export function bounded<T>(
-  schema: Schema<T>,
-  { chars }: { readonly chars: number },
-): Schema<T> {
-  const fits = (encoded: Json | undefined) =>
-    encoded !== undefined && JSON.stringify(encoded).length <= chars;
-  return {
-    decode: (value) => {
-      const decoded = schema.decode(value);
-      return decoded !== undefined && fits(schema.encode(decoded))
-        ? decoded
-        : undefined;
-    },
-    encode: (value) => {
-      const encoded = schema.encode(value);
-      return fits(encoded) ? encoded : undefined;
-    },
-  };
-}

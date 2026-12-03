@@ -18,12 +18,6 @@ const beyondAscii = /[^\0-\x7f]/;
 const onOneRow = (line: string, { columns, widths }: WrapMeasure): boolean =>
   !beyondAscii.test(line) && columnsOf(line, widths) <= columns;
 
-export function rowsOfLine(line: string, measure: WrapMeasure): number {
-  return onOneRow(line, measure)
-    ? 1
-    : wrappedLines(line, measure.columns, measure.widths);
-}
-
 const mostWrapsKept = 200_000;
 
 export class RowIndex {

@@ -1,12 +1,9 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
-  filterNeedles,
   filterRanges,
-  filterText,
   narrows,
   matchesFilter,
-  matchesNeedles,
   searchFilter,
 } from '../../../../lib/shared/filter';
 import {
@@ -84,32 +81,6 @@ suite('Filter', () => {
     assert.deepStrictEqual(filterRanges('élan', plain('ÉLAN')), [
       { start: 0, end: 5 },
     ]);
-  });
-
-  test('matches a text folded beforehand, as the refs of a large repository are kept, exactly as it matches the text itself, whatever the options', () => {
-    const texts = ['feature/Cursor-Fix', 'ΟΔΟΣ', 'élan', 'main', 'fix_it'];
-    for (const options of everyOptions) {
-      for (const query of [
-        'fix cursor',
-        'Fix',
-        'οδοσ',
-        'ÉLAN',
-        'ma in',
-        'zz',
-        '',
-        'fix|main',
-        '(',
-      ]) {
-        const filter = searchFilter(query, options);
-        for (const text of texts) {
-          assert.strictEqual(
-            matchesNeedles(filterNeedles(filter), filterText(text)),
-            matchesFilter(filter, text),
-            `${query} in ${text} with ${JSON.stringify(options)}`,
-          );
-        }
-      }
-    }
   });
 });
 

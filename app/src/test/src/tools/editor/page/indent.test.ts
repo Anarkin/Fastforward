@@ -2,7 +2,6 @@ import * as assert from 'node:assert';
 import { EditorState, Text } from '@codemirror/state';
 import { suite, test } from 'vitest';
 import {
-  detectedIndent,
   drawnTabSize,
   indentField,
   indentShownOf,
@@ -13,18 +12,6 @@ import {
 const doc = (...lines: string[]) => Text.of(lines);
 
 suite('Commands of the editor', () => {
-  test('indents as the file is indented, with tabs where most indented lines start with one, and otherwise by the step its lines are most often indented by', () => {
-    assert.strictEqual(detectedIndent(doc('a', '\tb', '\t\tc', '  d')), '\t');
-    assert.strictEqual(
-      detectedIndent(doc('a', '  b', '    c', '  d', 'e')),
-      '  ',
-    );
-    assert.strictEqual(
-      detectedIndent(doc('a', '    b', '        c', '    d')),
-      '    ',
-    );
-  });
-
   test('takes tabs only where more indented lines start with a tab than with a space, spaces on a tie, a line starting with a tab and then spaces counted as one with a tab', () => {
     const tab = String.fromCharCode(9);
     assert.deepStrictEqual(
@@ -86,10 +73,6 @@ suite('Commands of the editor', () => {
       ...Array.from({ length: 20_000 }, () => tab + 'c'),
     ];
     assert.strictEqual(shownIndent(doc(...lines)), '  ');
-  });
-
-  test('indents a file with no indented lines by four spaces, as the viewer draws a tab', () => {
-    assert.strictEqual(detectedIndent(doc('a', 'b', '', 'c')), '    ');
   });
 
   test('draws a tab as wide as its .editorconfig asks, else leaves it to the settings', () => {

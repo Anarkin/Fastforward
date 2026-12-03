@@ -44,10 +44,6 @@ export function shownIndent(doc: Text): string | undefined {
   return mostUsed === undefined ? undefined : ' '.repeat(mostUsed[0]);
 }
 
-export function detectedIndent(doc: Text, fallback = '    '): string {
-  return shownIndent(doc) ?? fallback;
-}
-
 export interface IndentRules {
   readonly indent?: string;
   readonly indentFile?: string;

@@ -1,10 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import {
-  colorOfFileNamed,
-  fileColorOf,
-  fileColorsOf,
-} from '../../../../lib/page/fileColors';
+import { fileColorOf, fileColorsOf } from '../../../../lib/page/fileColors';
 import { languageOf } from '../../../../lib/page/languages';
 import type { Entry } from '../../../../tools/commander/shared/protocol';
 import { defaultSettings } from '../../../helpers/fixtures';
@@ -370,13 +366,6 @@ suite('Commander file colors', () => {
     );
   });
 
-  test('colors a file by its name alone, as the viewer knows no more of it', () => {
-    assert.strictEqual(colorOfFileNamed('report.PDF', defaults), document);
-    assert.strictEqual(colorOfFileNamed('setup.exe', defaults), executable);
-    assert.strictEqual(colorOfFileNamed('.bashrc', defaults), undefined);
-    assert.strictEqual(colorOfFileNamed('Makefile', defaults), language);
-  });
-
   test('colors the languages where their group is, an earlier group keeping its extensions and the first group of the languages counting alone', () => {
     const last = fileColorsOf([
       { extensions: ['ps1'], colors: colorsOf('#001') },
@@ -384,11 +373,11 @@ suite('Commander file colors', () => {
       { extensions: 'languages', colors: colorsOf('#003') },
     ]);
     assert.strictEqual(
-      colorOfFileNamed('run.ps1', last),
+      fileColorOf(file('run.ps1'), last),
       'light-dark(#001, #001)',
     );
     assert.strictEqual(
-      colorOfFileNamed('main.rs', last),
+      fileColorOf(file('main.rs'), last),
       'light-dark(#002, #002)',
     );
     const first = fileColorsOf([
@@ -396,9 +385,9 @@ suite('Commander file colors', () => {
       { extensions: ['ps1'], colors: colorsOf('#001') },
     ]);
     assert.strictEqual(
-      colorOfFileNamed('run.ps1', first),
+      fileColorOf(file('run.ps1'), first),
       'light-dark(#002, #002)',
     );
-    assert.strictEqual(colorOfFileNamed('setup.exe', first), undefined);
+    assert.strictEqual(fileColorOf(file('setup.exe'), first), undefined);
   });
 });

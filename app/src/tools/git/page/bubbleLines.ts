@@ -50,13 +50,6 @@ export function fittedLines(
   return { lines: kept(lines), from, until };
 }
 
-export function bubbleLines(
-  advances: readonly number[],
-  width: number,
-): readonly number[] {
-  return fittedLines(advances, width).lines;
-}
-
 export function inLines<T>(
   items: readonly T[],
   lines: readonly number[],
@@ -68,22 +61,6 @@ export function inLines<T>(
     from += count;
   }
   return split;
-}
-
-export function linesAcross(
-  keys: readonly string[],
-  advances: ReadonlyMap<string, number>,
-  width: number,
-): readonly number[] | undefined {
-  const known: number[] = [];
-  for (const key of keys) {
-    const advance = advances.get(key);
-    if (advance === undefined) {
-      return undefined;
-    }
-    known.push(advance);
-  }
-  return width > 0 ? bubbleLines(known, width) : undefined;
 }
 
 export interface CrowdedLooks {

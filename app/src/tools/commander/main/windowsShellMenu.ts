@@ -1,5 +1,4 @@
 import koffi from 'koffi';
-import { textOf } from '../../../lib/main/nativeCalls';
 import {
   comMethod,
   guid,
@@ -19,8 +18,6 @@ export interface ScreenPoint {
 const extendedVerbs = 0x100;
 const firstCommand = 1;
 const lastCommand = 0x7fff;
-const verbWide = 0x4;
-const verbLength = 256;
 const returnCommand = 0x100;
 const rightButton = 0x2;
 const unicodeMask = 0x4000;
@@ -88,8 +85,6 @@ function created() {
     ),
     createMenu: user32.func('void *CreatePopupMenu()'),
     destroyMenu: user32.func('bool DestroyMenu(void *menu)'),
-    itemCount: user32.func('int GetMenuItemCount(void *menu)'),
-    itemId: user32.func('uint32_t GetMenuItemID(void *menu, int position)'),
     track: user32.func(
       'int TrackPopupMenuEx(void *menu, uint32_t flags, int x, int y, void *window, void *params)',
     ),
@@ -119,9 +114,6 @@ function created() {
     ),
     invoke: protoOnce(
       `int32_t __stdcall ShellMenuInvokeCommand(void *self, ${invokeInfo.name} *info)`,
-    ),
-    commandString: protoOnce(
-      'int32_t __stdcall ShellMenuGetCommandString(void *self, uintptr_t command, uint32_t kind, void *reserved, void *name, uint32_t length)',
     ),
     handleMessage: protoOnce(
       'int32_t __stdcall ShellMenuHandleMenuMsg2(void *self, uint32_t message, uintptr_t w, intptr_t l, _Out_ intptr_t *result)',
@@ -220,45 +212,6 @@ function withShellMenu<T>(
       }
     }
   });
-}
-
-function verbOf(commands: Pointer, command: number): string | undefined {
-  const name = Buffer.alloc(verbLength * 2);
-  const found = comMethod(commands, 5, native().commandString)(
-    command - firstCommand,
-    verbWide,
-    null,
-    name,
-    verbLength,
-  );
-  if (!succeeded(found)) {
-    return undefined;
-  }
-  return textOf(name);
-}
-
-export function shellVerbs(
-  files: readonly string[],
-  extended: boolean,
-): string[] {
-  const api = native();
-  return (
-    withShellMenu(files, null, extended, ({ handle, commands }) => {
-      const verbs: string[] = [];
-      const count = Number(api.itemCount(handle));
-      for (let position = 0; position < count; position++) {
-        const command = Number(api.itemId(handle, position));
-        const verb =
-          command >= firstCommand && command <= lastCommand
-            ? verbOf(commands, command)
-            : undefined;
-        if (verb) {
-          verbs.push(verb);
-        }
-      }
-      return verbs;
-    }) ?? []
-  );
 }
 
 let handling: Pointer = null;

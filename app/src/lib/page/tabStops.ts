@@ -1,7 +1,5 @@
 import { defaultTabSize } from '../shared/tabSize';
 
-export { defaultTabSize };
-
 let pageTabSize: number | undefined;
 
 function themedTabSize(): number {

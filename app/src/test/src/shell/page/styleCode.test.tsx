@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { defaultTabSize } from '../../../../lib/page/tabStops';
+import { defaultTabSize } from '../../../../lib/shared/tabSize';
 import { diffView, shownRow } from '../../../helpers/styleMarkup';
 import { cascaded } from '../../../helpers/cascade';
 import { bodyVariable, compact, looks } from './stylesheetFixtures';

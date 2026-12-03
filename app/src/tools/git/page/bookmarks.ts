@@ -1,13 +1,6 @@
-import { matchesFilter, type Filter } from '../../../lib/shared/filter';
 import { shortHash } from '../../../lib/shared/hashes';
 import type { RefInfo, Bookmark, BookmarkRef } from '../shared/protocol';
-import {
-  findRef,
-  hasRef,
-  refOf,
-  sameRef,
-  withoutRemote,
-} from '../shared/refNames';
+import { hasRef, refOf, sameRef, withoutRemote } from '../shared/refNames';
 
 const kindOrder: Record<BookmarkRef['kind'], number> = {
   branch: 0,
@@ -69,19 +62,4 @@ export function toggleBookmark(
   return hasRef(bookmarks, bookmark)
     ? bookmarks.filter((other) => !sameRef(other, bookmark))
     : [...bookmarks, bookmark];
-}
-
-export function searchedBookmarks(
-  bookmarks: readonly Bookmark[],
-  refs: readonly RefInfo[],
-  filter: Filter,
-): Bookmark[] {
-  return bookmarks
-    .filter((bookmark) => matchesFilter(filter, bookmark.name))
-    .map((bookmark): [Bookmark, SortedBookmark] => [
-      bookmark,
-      onRemote(bookmark) ? (findRef(refs, bookmark) ?? bookmark) : bookmark,
-    ])
-    .toSorted(([, a], [, b]) => compareBookmarks(a, b))
-    .map(([bookmark]) => bookmark);
 }

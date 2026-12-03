@@ -1,7 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
-  breakOffsets,
   wrapColumns,
   wrapIndent,
   wrappedLines,
@@ -36,15 +35,6 @@ suite('Word wrap', () => {
     assert.strictEqual(wrappedLines('one\ttwo', 4), 2);
   });
 
-  test('breaks a line where VS Code does, after . , ; ) ] } ? | / & and before ( [ { +, keeping a run of them together, and leaves the breaks at spaces to the browser', () => {
-    assert.deepStrictEqual(breakOffsets('log.info(strings.log)'), [4, 8, 17]);
-    assert.deepStrictEqual(breakOffsets('f(a)), b[0] = {c}'), [1, 8]);
-    assert.deepStrictEqual(breakOffsets('a+b?c|d/e&f;g'), [1, 4, 6, 8, 10, 12]);
-    assert.deepStrictEqual(breakOffsets('((a'), []);
-    assert.deepStrictEqual(breakOffsets('a((b'), [1]);
-    assert.deepStrictEqual(breakOffsets('one two'), []);
-  });
-
   test('estimates a line broken after the punctuation VS Code breaks at', () => {
     assert.strictEqual(wrappedLines('log.info(strings.log)', 12), 3);
   });
@@ -52,8 +42,6 @@ suite('Word wrap', () => {
   test('marks no place to break a line longer than 64 KiB where VS Code would, and wraps it only where the browser breaks it, as marking every such place in a minified file drew a node for each, keeping its indentation on the row with its code', () => {
     const minified = 'abcdef.'.repeat(10_000);
     assert.ok(minified.length > 64 * 1024);
-    assert.deepStrictEqual(breakOffsets(minified), []);
-    assert.deepStrictEqual(breakOffsets('abcdef.abcdef'), [7]);
     const starts = wrapStarts(minified, 100);
     assert.strictEqual(starts.length, 700);
     assert.deepStrictEqual(starts.slice(0, 3), [0, 100, 200]);
@@ -62,9 +50,7 @@ suite('Word wrap', () => {
     assert.strictEqual(measured.length, 701);
     assert.deepStrictEqual(measured.slice(0, 3), [0, 100, 200]);
     const longest = minified.slice(0, 64 * 1024);
-    assert.notDeepStrictEqual(breakOffsets(longest), []);
     assert.strictEqual(wrapStarts(longest, 100)[1], 98);
-    assert.deepStrictEqual(breakOffsets(`${longest}\r`), []);
     assert.strictEqual(wrapStarts(`${longest}\r`, 100)[1], 100);
     const indented = `    ${'x'.repeat(70_000)}`;
     assert.deepStrictEqual(

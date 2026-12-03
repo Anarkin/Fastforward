@@ -51,23 +51,6 @@ const longestMarkedLine = 64 * 1024;
 
 export const breaksMarked = (text: string) => text.length <= longestMarkedLine;
 
-export function breakOffsets(
-  text: string,
-  from = 1,
-  to = text.length - 1,
-): number[] {
-  const offsets: number[] = [];
-  if (!breaksMarked(text)) {
-    return offsets;
-  }
-  for (let at = Math.max(1, from); at <= Math.min(to, text.length - 1); at++) {
-    if (breaksAt(text, at)) {
-      offsets.push(at);
-    }
-  }
-  return offsets;
-}
-
 export function leadLength(text: string): number {
   let at = 0;
   while (isBlank(text[at])) {

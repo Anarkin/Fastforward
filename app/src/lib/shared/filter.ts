@@ -46,33 +46,6 @@ export function filterText(text: string): FilterText {
   return { text, folded: folded(text) };
 }
 
-export interface Needles {
-  readonly filter: Filter;
-  readonly folded: readonly string[] | undefined;
-}
-
-export function filterNeedles(filter: Filter): Needles {
-  const { caseSensitive, wholeWord, regex } = filter.options;
-  return {
-    filter,
-    folded:
-      caseSensitive || wholeWord || regex
-        ? undefined
-        : filter.words.map(folded),
-  };
-}
-
-export function matchesNeedles(
-  { filter, folded: needles }: Needles,
-  ...texts: readonly FilterText[]
-): boolean {
-  return needles === undefined
-    ? matchesFilter(filter, ...texts.map(({ text }) => text))
-    : needles.every((needle) =>
-        texts.some(({ folded: text }) => text.includes(needle)),
-      );
-}
-
 export function filterRanges(text: string, filter: Filter): FindRange[] {
   const ranges = filter.words
     .flatMap((word) => matchesIn(text, word, filter.options))

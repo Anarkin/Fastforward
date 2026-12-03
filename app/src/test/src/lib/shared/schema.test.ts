@@ -1,7 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
-  bounded,
   count,
   flag,
   keyed,
@@ -10,7 +9,6 @@ import {
   oneOf,
   optional,
   record,
-  set,
   text,
   type Infer,
 } from '../../../../lib/shared/schema';
@@ -111,7 +109,7 @@ suite('Schemas of what a view keeps', () => {
     assert.strictEqual(marks.decode(['a', 1]), undefined);
   });
 
-  test('keeps a Map and a Set as their entries, the last ones within its bound, as the last thousand folders toggled', () => {
+  test('keeps a Map as its entries, dropping those that are not well formed', () => {
     const scrolls = keyed(text(), count({ min: 0 }));
     const kept = new Map([
       ['left', 40],
@@ -126,30 +124,5 @@ suite('Schemas of what a view keeps', () => {
       scrolls.decode([['left', -1], 'x', ['right', 5], ['a', 1, 2]]),
       new Map([['right', 5]]),
     );
-
-    const folders = set(text(), { max: 1000 });
-    const toggled = new Set(
-      Array.from({ length: 1500 }, (_, index) => `folder ${index}`),
-    );
-    const back = roundTrip(folders, toggled);
-    assert.strictEqual(back?.size, 1000);
-    assert.ok(back.has('folder 1499') && !back.has('folder 499'));
-    assert.strictEqual(folders.decode('folder'), undefined);
-  });
-
-  test('keeps what it bounds whole or not at all by the length of what it encodes, as a dialog naming many items within 128K characters', () => {
-    const dialog = bounded(record({ names: list(text()) }), {
-      chars: 128 * 1024,
-    });
-    const few = { names: ['a.txt', 'b.txt'] };
-    const many = {
-      names: Array.from(
-        { length: 20_000 },
-        (_, index) => `a file with a long name, the ${index}th.txt`,
-      ),
-    };
-    assert.deepStrictEqual(roundTrip(dialog, few), few);
-    assert.strictEqual(dialog.encode(many), undefined);
-    assert.strictEqual(dialog.decode(many), undefined);
   });
 });

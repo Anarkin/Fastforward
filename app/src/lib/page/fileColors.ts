@@ -104,14 +104,6 @@ export function groupOfEntry(
     : byName;
 }
 
-export function colorOfFileNamed(
-  name: string,
-  fileColors: FileColors,
-): string | undefined {
-  const group = groupOfFileNamed(name, fileColors);
-  return group === undefined ? undefined : fileColors.colors[group];
-}
-
 export function fileColorOf(
   entry: ColoredEntry,
   fileColors: FileColors,

@@ -35,20 +35,3 @@ export function withValue(
 export function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
-
-export function overridesOf(defaults: object, settings: object): Json {
-  const fallback: Json = { ...defaults };
-  const overrides: Json = {};
-  for (const [key, value] of Object.entries(settings)) {
-    const base = fallback[key];
-    if (isObject(base) && isObject(value)) {
-      const nested = overridesOf(base, value);
-      if (Object.keys(nested).length > 0) {
-        overrides[key] = nested;
-      }
-    } else if (!same(base, value)) {
-      overrides[key] = value;
-    }
-  }
-  return overrides;
-}

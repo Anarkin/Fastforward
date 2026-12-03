@@ -2,7 +2,6 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
   homeReal,
-  homeVirtual,
   realHeight,
   scrollCap,
   scrolled,
@@ -18,6 +17,9 @@ const virtualMax = long.total - viewport;
 const top: ScrollAnchor = { real: 0, base: 0 };
 
 const virtualOf = (anchor: ScrollAnchor) => anchor.real + anchor.base;
+
+const virtualAtTrack = (real: number, range: ScrollRange) =>
+  virtualOf(scrolled(top, real, range, 'track'));
 
 function wheel(
   from: ScrollAnchor,
@@ -51,7 +53,7 @@ suite('Capped scroll', () => {
       real: 90_000,
       base: 0,
     });
-    assert.strictEqual(homeVirtual(1234, range), 1234);
+    assert.strictEqual(virtualAtTrack(1234, range), 1234);
     assert.strictEqual(homeReal(1234, range), 1234);
   });
 
@@ -61,13 +63,13 @@ suite('Capped scroll', () => {
   });
 
   test('spreads the rows of a long list over its scroll range from end to end, in order', () => {
-    assert.strictEqual(homeVirtual(0, long), 0);
-    assert.strictEqual(homeVirtual(realMax, long), virtualMax);
+    assert.strictEqual(virtualAtTrack(0, long), 0);
+    assert.strictEqual(virtualAtTrack(realMax, long), virtualMax);
     assert.strictEqual(homeReal(0, long), 0);
     assert.strictEqual(homeReal(virtualMax, long), realMax);
     let previous = -1;
     for (let real = 0; real <= realMax; real += realMax / 1000) {
-      const virtual = homeVirtual(real, long);
+      const virtual = virtualAtTrack(real, long);
       assert.ok(virtual > previous);
       assert.ok(Math.abs(homeReal(virtual, long) - real) < 1e-6);
       previous = virtual;
@@ -111,26 +113,27 @@ suite('Capped scroll', () => {
     const edge: ScrollAnchor = { real: 1_000_000, base: 0 };
     assert.strictEqual(
       virtualOf(scrolled(edge, 1_000_002, long, 'thumb')),
-      homeVirtual(1_000_002, long),
+      virtualAtTrack(1_000_002, long),
     );
   });
 
   test('follows the scrollbar dragged along a long list one to one over its first and last million pixels, and in proportion between them, to either end', () => {
-    assert.strictEqual(homeVirtual(1_000_000, long), 1_000_000);
+    assert.strictEqual(virtualAtTrack(1_000_000, long), 1_000_000);
     assert.strictEqual(
       virtualOf(scrolled(top, 900_000, long, 'thumb')),
       900_000,
     );
     assert.strictEqual(
-      homeVirtual(realMax - 1_000_000, long),
+      virtualAtTrack(realMax - 1_000_000, long),
       virtualMax - 1_000_000,
     );
     assert.ok(
-      homeVirtual(1_100_000, long) - homeVirtual(1_000_000, long) > 1_000_000,
+      virtualAtTrack(1_100_000, long) - virtualAtTrack(1_000_000, long) >
+        1_000_000,
     );
     const middle = scrolled(top, realMax / 2, long, 'thumb');
     assert.strictEqual(middle.real, realMax / 2);
-    assert.strictEqual(virtualOf(middle), homeVirtual(realMax / 2, long));
+    assert.strictEqual(virtualOf(middle), virtualAtTrack(realMax / 2, long));
     assert.ok(Math.abs(virtualOf(middle) - virtualMax / 2) < 1);
     assert.strictEqual(
       virtualOf(scrolled(middle, realMax, long, 'thumb')),
@@ -175,7 +178,8 @@ suite('Capped scroll', () => {
     const wheeled = scrolled(jumped, jumped.real + 10_000, long);
     const nudged = scrolled(wheeled, wheeled.real + 1, long, 'thumb');
     const pixel =
-      homeVirtual(wheeled.real + 1, long) - homeVirtual(wheeled.real, long);
+      virtualAtTrack(wheeled.real + 1, long) -
+      virtualAtTrack(wheeled.real, long);
     const moved = virtualOf(nudged) - virtualOf(wheeled);
     assert.ok(moved > 0 && moved < 2 * pixel, `${moved}`);
     const fromTop = scrolled(top, 3_000_000, long);
@@ -210,9 +214,9 @@ suite('Capped scroll', () => {
   test('goes to where a pressed track stands for in a long list, though the wheel moved it, and follows the pointer held there in proportion', () => {
     const fromTop = scrolled(top, 3_000_000, long);
     const pressed = scrolled(fromTop, realMax / 2, long, 'track');
-    assert.strictEqual(virtualOf(pressed), homeVirtual(realMax / 2, long));
+    assert.strictEqual(virtualOf(pressed), virtualAtTrack(realMax / 2, long));
     const held = scrolled(pressed, realMax / 4, long, 'track');
-    assert.strictEqual(virtualOf(held), homeVirtual(realMax / 4, long));
+    assert.strictEqual(virtualOf(held), virtualAtTrack(realMax / 4, long));
   });
 
   test('keeps showing the end of a long list as it gets shorter, and its place once it fits', () => {

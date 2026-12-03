@@ -6,7 +6,3 @@ export function Toolbar({ className, ...rest }: React.ComponentProps<'div'>) {
     />
   );
 }
-
-export function ToolbarSpace() {
-  return <span className="toolbar-space" />;
-}

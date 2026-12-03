@@ -126,8 +126,3 @@
   align-items: center;
   gap: var(--bar-space);
 }
-
-.toolbar-space {
-  flex: none;
-  width: var(--button-size);
-}

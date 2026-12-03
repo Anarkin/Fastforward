@@ -4,7 +4,6 @@ import { suite, test } from 'vitest';
 import {
   RowIndex,
   WidestLine,
-  rowsOfLine,
 } from '../../../../../tools/editor/page/rowIndex';
 import { wrappedLines } from '../../../../../lib/page/wordWrap';
 import { columnsOf } from '../../../../../lib/page/columns';
@@ -40,18 +39,6 @@ function widestOf(text: Text): number {
 }
 
 suite('The rows of the text edited', () => {
-  test('counts a line as many rows as the editor wraps it onto, one for a line too short to wrap', () => {
-    for (let at = 0; at < 300; at++) {
-      const line = lineOf(at);
-      assert.strictEqual(
-        rowsOfLine(line, measure),
-        wrappedLines(line, measure.columns),
-        JSON.stringify(line),
-      );
-    }
-    assert.strictEqual(rowsOfLine('short', measure), 1);
-  });
-
   test('knows how many rows stand above a line, how many rows the line is and how many the whole text has, as many as counting line by line gives, so the height the browser scrolls through is that of the whole text before a line of it is drawn', () => {
     const index = new RowIndex(measure);
     const above = tops(doc);

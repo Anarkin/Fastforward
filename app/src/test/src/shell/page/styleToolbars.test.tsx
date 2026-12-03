@@ -1,7 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { Column } from '../../../../lib/page/column';
-import { ToolbarSpace } from '../../../../lib/page/toolbar';
 import { cascaded } from '../../../helpers/cascade';
 import { renderedBy } from '../../../helpers/componentFixtures';
 import {
@@ -66,10 +65,7 @@ function spacedByItself(part: MarkupElement): string[] {
       : [
           ...set(paddings),
           ...(gap === undefined || gap === 'var(--bar-space)' ? [] : ['gap']),
-          ...(part.children.length === 0 &&
-          !part.classes.includes('toolbar-space')
-            ? ['empty']
-            : []),
+          ...(part.children.length === 0 ? ['empty'] : []),
         ]),
   ].map((property) => `${part.classes.join('.')} ${property}`);
 }
@@ -86,7 +82,6 @@ function barsShown(): MarkupElement[] {
     rendered(
       renderedBy(Column, {
         start: <NavButtonsShown autoFetch autoFetchMinutes={5} />,
-        actions: <ToolbarSpace />,
         children: null,
       }),
     ),
@@ -197,7 +192,7 @@ suite('Style', () => {
     });
   });
 
-  test('spaces what stands in a toolbar by the one space of a bar alone, as far apart as from the line around them, a toolbar inside another too: nothing in it has a margin, a padding or a gap of its own but the inside of a button and of a search field, and nothing empty stands in it but the space as wide as a button', () => {
+  test('spaces what stands in a toolbar by the one space of a bar alone, as far apart as from the line around them, a toolbar inside another too: nothing in it has a margin, a padding or a gap of its own but the inside of a button and of a search field, and nothing empty stands in it', () => {
     const toolbars = barsShown().flatMap((bar) => allWithClass(bar, 'toolbar'));
     assert.ok(toolbars.length >= 9, String(toolbars.length));
     for (const toolbar of toolbars) {
@@ -216,10 +211,6 @@ suite('Style', () => {
       spacedByItself(rendered(<span className="menu-button" />)),
       ['menu-button empty'],
     );
-    looks(rendered(<ToolbarSpace />), {
-      flex: 'none',
-      width: 'var(--button-size)',
-    });
     for (const part of parts.filter(isInside)) {
       assert.ok(
         ['var(--button-size)', 'var(--search-height)'].includes(
