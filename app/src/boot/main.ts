@@ -3,12 +3,14 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   app,
+  BrowserWindow,
   dialog,
   Menu,
   nativeTheme,
   powerMonitor,
   protocol,
   shell,
+  webContents,
 } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import {
@@ -44,6 +46,7 @@ import { keepCommandPointed, keepExplorerMenu } from './installs';
 import { archivesFolder, profileFolder, viewedFilesFolder } from './profile';
 import { QuitGuard } from './quitGuard';
 import { exitOnFailure, flushBeforeQuit } from './quit';
+import { watchQuit } from './quitWatch';
 import { whileWindowOpen } from './whileWindowOpen';
 import { reloadOnRebuild } from './rebuild';
 import { commandPlaceOf } from './terminalCommand';
@@ -235,6 +238,17 @@ async function start(asked: readonly string[]): Promise<void> {
   );
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => log.info(strings.log.quitting));
+  watchQuit(
+    app,
+    () => ({
+      windows: BrowserWindow.getAllWindows().length,
+      pages: webContents
+        .getAllWebContents()
+        .map((page) => `${page.getType()} ${page.getURL()}`),
+      resources: process.getActiveResourcesInfo(),
+    }),
+    (line) => log.info(line),
+  );
   app.on('child-process-gone', (_event, details) =>
     log.warn(
       strings.log.childGone(details.type, details.reason, details.exitCode),
