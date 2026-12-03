@@ -1,6 +1,10 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { loadFailed, replacedLoad } from '../../../boot/pageLoads';
+import {
+  loadFailed,
+  replacedLoad,
+  reportFailedLoad,
+} from '../../../boot/pageLoads';
 
 const failure = (code: string, errno: number) =>
   Object.assign(
@@ -36,5 +40,33 @@ suite('Loading the page of a window', () => {
       ],
       [true, false, false, false],
     );
+  });
+
+  test('reports a failed load only once its window had the time to close, and not when it closed meanwhile, as quitting closes a spare window still loading while the question of quitting holds the quit, its load failing just before the window is gone', () => {
+    const timers: (() => void)[] = [];
+    const timer = (run: () => void) => {
+      timers.push(run);
+      return () => undefined;
+    };
+    const reported: unknown[] = [];
+    const states = [
+      { windowGone: false, quitting: false },
+      { windowGone: false, quitting: false },
+    ];
+    const failed = failure('ERR_FAILED', -2);
+    for (const at of [0, 1]) {
+      reportFailedLoad(
+        failed,
+        () => states[at] ?? { windowGone: true, quitting: true },
+        (error) => reported.push(error),
+        timer,
+      );
+    }
+    assert.deepStrictEqual(reported, []);
+    states[0] = { windowGone: true, quitting: false };
+    for (const run of timers) {
+      run();
+    }
+    assert.deepStrictEqual(reported, [failed]);
   });
 });
