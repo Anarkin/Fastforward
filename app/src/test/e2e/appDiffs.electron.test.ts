@@ -72,7 +72,7 @@ suite('App', () => {
     'long.txt': `${longLines.join('\n')}\n`,
   });
 
-  test('colors code away from the page, offers every language for a file selected from a button in line with the others, opening rightwards from the button, as it starts the toolbar, marking what its filter found as tall as the item it is on, but only Auto and Plain Text for many, leaves code plain on Plain Text until Auto, and colors a file in a language chosen for it until another is selected', async () => {
+  test('colors code away from the page, offers every language for a file selected from a button in line with the others, opening rightwards from the button within a device pixel, as it starts on whole device pixels, as it starts the toolbar, marking what its filter found as tall as the item it is on, but only Auto and Plain Text for many, leaves code plain on Plain Text until Auto, and colors a file in a language chosen for it until another is selected', async () => {
     await commitRow(page, 'first').click();
     await fileRow(page, 'code.ts', { kind: 'file' }).click();
     await untilDiffLine(
@@ -113,7 +113,11 @@ suite('App', () => {
       button.locator('.menu').boundingBox(),
       button.locator('.menu-button').boundingBox(),
     ]);
-    assert.strictEqual(menuBox?.x, buttonBox?.x);
+    const pixel = 1 / (await page.evaluate(() => devicePixelRatio));
+    assert.ok(
+      Math.abs((menuBox?.x ?? Infinity) - (buttonBox?.x ?? 0)) < pixel,
+      JSON.stringify({ menu: menuBox?.x, button: buttonBox?.x }),
+    );
     await page.keyboard.type('typescript');
     const found = button.locator('.menu-item .match').first();
     await found.waitFor();
