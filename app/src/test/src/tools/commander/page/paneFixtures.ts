@@ -10,6 +10,7 @@ import {
 import { emptyView } from '../../../../../tools/commander/page/view';
 import type { PaneView } from '../../../../../tools/commander/page/paneView';
 import { createCommanderStore } from '../../../../../tools/commander/page/store';
+import type { FlatWorker } from '../../../../../tools/commander/page/flatLists';
 import type {
   CommanderToHost,
   CommanderToWebview,
@@ -184,6 +185,7 @@ export async function inSide(
     readonly selected: () => string | undefined;
     readonly marked: () => readonly string[];
     readonly receive: (message: CommanderToWebview) => void;
+    readonly flatWorkers: () => number;
   }) => Promise<void>,
   layout: Layout = 'details',
   shownPane: PaneView = workPane(),
@@ -238,18 +240,32 @@ export async function inSide(
     assert.ok(main);
     const root = createRoot(main);
     const posted: CommanderToHost[] = [];
-    const commander = createCommanderStore((message) => posted.push(message), {
-      drives: ['C:\\', 'D:\\'],
-      view: {
-        ...emptyView,
-        tab: '1',
-        active: 'left',
-        platform: 'win32',
-        bookmarks: ['/work/docs'],
-        layouts: { left: layout, right: 'details' },
-        panes: { left: shownPane, right: undefined },
+    let flatWorkers = 0;
+    const idleFlatWorker = (): FlatWorker => {
+      flatWorkers += 1;
+      return {
+        postMessage: noop,
+        onAnswer: noop,
+        onError: noop,
+        terminate: noop,
+      };
+    };
+    const commander = createCommanderStore(
+      (message) => posted.push(message),
+      {
+        drives: ['C:\\', 'D:\\'],
+        view: {
+          ...emptyView,
+          tab: '1',
+          active: 'left',
+          platform: 'win32',
+          bookmarks: ['/work/docs'],
+          layouts: { left: layout, right: 'details' },
+          panes: { left: shownPane, right: undefined },
+        },
       },
-    });
+      { worker: idleFlatWorker },
+    );
     const shellPosted: ToHost[] = [];
     const shell = createShellStore((message) => shellPosted.push(message));
     await act(async () => {
@@ -311,6 +327,7 @@ export async function inSide(
           );
         });
       },
+      flatWorkers: () => flatWorkers,
       menu: () => items().map((item) => item.label),
       choose: (label) => {
         const item = items().find((each) => each.label === label);

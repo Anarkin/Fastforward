@@ -130,6 +130,18 @@ suite('Commander side status', () => {
     assert.strictEqual(duplicates([], false, progress(), 'a.txt'), undefined);
   });
 
+  test('lists a side read flat once it is pointed at in a flat worker of the tests rather than a worker of the page, as jsdom has none and the side threw as it was activated', async () => {
+    await inSide(
+      paneElement,
+      async ({ main, point, flatWorkers }) => {
+        point(main.querySelector('.commander-pane'), 'pointerdown');
+        assert.strictEqual(flatWorkers(), 1);
+      },
+      'details',
+      flatPane('C:\\a', progress({ reading: true }), 'sub\\b.txt'),
+    );
+  });
+
   test('says nothing under a side the first half second it reads flat, not even the path of the file selected, and then that it reads', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await inSide(
