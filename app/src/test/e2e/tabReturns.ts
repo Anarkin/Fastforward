@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import type { ElectronApplication, Page } from 'playwright-core';
 import { strings } from '../../lib/shared/strings';
 import { waitFor } from '../helpers/fixtures';
+import { spaceAsLeft } from './driveSpaces';
 import { onceDrawn, untilDrawnSettled } from './waits';
 
 export interface TabLooks {
@@ -214,6 +215,7 @@ const standsIn = (path: string) => /\.scroll-proxy\.[^>]*$/.test(path);
 
 const withinPercent = (now: TabLooks, left: TabLooks): TabLooks => ({
   ...now,
+  text: spaceAsLeft(now.text, left.text),
   scrolls: now.scrolls.map((scroll, index) => {
     const before = left.scrolls[index];
     const [path, text, top, across] = scroll;
