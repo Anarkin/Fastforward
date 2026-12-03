@@ -46,7 +46,7 @@ import {
 import { showsSideBySide, splitPairs } from './sideBySideRows';
 import { rowMeasures, rowHeight } from './rowMeasures';
 import { RowContent, rowsAround, rowsRoom } from './rowContent';
-import { rowAnchors, useScrollAnchor } from './scrollAnchor';
+import { rowAnchors } from './scrollAnchor';
 import { unplaced, type DiffPlace } from './place';
 import type { PlaceChange } from './slice';
 import { useKeptPlace } from './placeKeeping';
@@ -514,17 +514,11 @@ export function DiffView({
   const stuck = stuckHeader(rows, items, scrollTop);
 
   const anchors = useMemo(() => rowAnchors(rows, keys), [rows, keys]);
-  useScrollAnchor({
-    list,
-    virtualizer,
-    shown: anchors,
+  useKeptPlace({
     split,
     wordWrap,
     columns,
-    line: lineHeight,
     diff,
-  });
-  useKeptPlace({
     list,
     place: placeNow(),
     onPlace,

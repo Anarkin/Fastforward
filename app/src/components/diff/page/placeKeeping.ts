@@ -1,8 +1,13 @@
 import type { Virtualizer } from '@tanstack/react-virtual';
 import { useEffect, useEffectEvent, type RefObject } from 'react';
 import { useRestore } from '../../../lib/page/restore';
-import { anchoredScrollTop, scrollAnchor } from './scrollAnchor';
+import {
+  anchoredScrollTop,
+  scrollAnchor,
+  useScrollAnchor,
+} from './scrollAnchor';
 import type { DiffPlace } from './place';
+import type { WrapColumns } from './rowMeasures';
 
 const placeWithin = 10_000;
 
@@ -15,6 +20,10 @@ export function useKeptPlace({
   anchors,
   reveal,
   line,
+  split,
+  wordWrap,
+  columns,
+  diff,
 }: {
   readonly list: RefObject<HTMLDivElement | null>;
   readonly place: DiffPlace | undefined;
@@ -24,7 +33,21 @@ export function useKeptPlace({
   readonly anchors: readonly (readonly string[])[];
   readonly reveal: (scrolled: number) => void;
   readonly line: number;
+  readonly split: boolean;
+  readonly wordWrap: boolean;
+  readonly columns: WrapColumns | undefined;
+  readonly diff: number;
 }): void {
+  const anchorHere = useScrollAnchor({
+    list,
+    virtualizer,
+    shown: anchors,
+    split,
+    wordWrap,
+    columns,
+    line,
+    diff,
+  });
   const restoring = useRestore(
     place,
     () => settled && list.current !== null,
@@ -39,6 +62,7 @@ export function useKeptPlace({
           )) ??
         target.top;
       virtualizer.scrollToOffset(top);
+      anchorHere();
       reveal(target.sideways);
     },
     { key: list, on: list, within: placeWithin, beforePaint: true },

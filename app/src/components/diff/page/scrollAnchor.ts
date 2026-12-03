@@ -137,7 +137,7 @@ export function useScrollAnchor({
   readonly columns: WrapColumns | undefined;
   readonly line: number;
   readonly diff: number;
-}): void {
+}): () => void {
   const layoutKey = `${split}:${line}:${wordWrap ? `${columns?.left}:${columns?.right}` : ''}`;
   const anchor = useRef<
     (Anchored & { readonly at: ScrollAnchor | undefined }) | undefined
@@ -177,14 +177,9 @@ export function useScrollAnchor({
         !isPlaced() && item.start < (scrollOffset ?? 0),
     );
   };
-  const anchorNow = useEffectEvent(() => {
+  const anchorHere = () => {
     const element = list.current;
-    if (
-      element === null ||
-      anchor.current?.key !== layoutKey ||
-      drawn.current !== shown ||
-      isPlaced()
-    ) {
+    if (element === null) {
       return;
     }
     letGo();
@@ -194,6 +189,16 @@ export function useScrollAnchor({
       shown,
       at: scrollAnchor(virtualizer.measurementsCache, shown, element.scrollTop),
     };
+  };
+  const anchorNow = useEffectEvent(() => {
+    if (
+      anchor.current?.key !== layoutKey ||
+      drawn.current !== shown ||
+      isPlaced()
+    ) {
+      return;
+    }
+    anchorHere();
   });
   useEffect(() => {
     const element = list.current;
@@ -229,4 +234,5 @@ export function useScrollAnchor({
       ),
     };
   });
+  return anchorHere;
 }
