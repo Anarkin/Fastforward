@@ -3,6 +3,8 @@ import { menuGap } from './menuControls';
 
 const pixelSlack = 1e-6;
 
+const measuringSlack = 0.25;
+
 export interface MenuFit {
   readonly tallest: number | undefined;
   readonly moved: number;
@@ -63,7 +65,7 @@ export function menuFit(
   const settled =
     fit === undefined
       ? Math.abs(moved) < pixelSlack
-      : Math.abs(was - moved) < pixelSlack ||
+      : Math.abs(was - moved) * view.ratio < measuringSlack ||
         withinHalfDevicePixel(was, exact, view.ratio);
   return sameLength(fit?.tallest, tallest, view.ratio) && settled
     ? undefined

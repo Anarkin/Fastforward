@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { menuFit } from '../../../../lib/page/menuFit';
+import { menuFit, type MenuFit } from '../../../../lib/page/menuFit';
 
 const view = { width: 1402, height: 900, ratio: 1.25 };
 
@@ -108,6 +108,68 @@ suite('Fitting a menu into the window', () => {
       ),
       undefined,
     );
+  });
+
+  test('keeps a menu put on the device pixels where it is though it measures a 64th of a pixel off, as Chromium measures in 64ths, and a menu put nearly a device pixel from where it would hang was put again at every measure until React gave up', () => {
+    const first = menuFit(
+      undefined,
+      { left: 823.2, right: 1485.28, top: 72 },
+      66,
+      false,
+      view,
+    );
+    assert.ok(first);
+    const off = 1 / 64;
+    assert.strictEqual(
+      menuFit(
+        first,
+        {
+          left: 823.2 - first.moved + off,
+          right: 1485.28 - first.moved + off,
+          top: 72,
+        },
+        66,
+        false,
+        view,
+      ),
+      undefined,
+    );
+  });
+
+  test('settles every menu within three fits wherever it hangs, whatever its width and the scale, though each measure is up to a 64th of a pixel off, as one that never settled hung the page', () => {
+    const unsettled: string[] = [];
+    for (const ratio of [1, 1.25, 1.5, 1.75, 2]) {
+      for (let left = -60; left < 1460; left += 7.3) {
+        for (const width of [120.4, 260, 662.4]) {
+          const scale = { ...view, ratio };
+          let fit: MenuFit | undefined;
+          let fits = 0;
+          for (let measure = 0; measure < 12; measure++) {
+            const off = ((measure % 3) - 1) / 64;
+            const moved = fit?.moved ?? 0;
+            const next = menuFit(
+              fit,
+              {
+                left: left - moved + off,
+                right: left + width - moved + off,
+                top: 72,
+              },
+              66,
+              false,
+              scale,
+            );
+            if (next !== undefined) {
+              fit = next;
+              fits += 1;
+            }
+          }
+          if (fits > 3) {
+            unsettled.push(`${ratio} ${left} ${width}: ${fits}`);
+          }
+        }
+      }
+    }
+    assert.deepStrictEqual(unsettled.slice(0, 5), []);
   });
 
   test('moves a menu again once it measures half a device pixel or more from where it was put, as when the window was narrowed', () => {
