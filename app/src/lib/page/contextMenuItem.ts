@@ -11,12 +11,18 @@ export type MenuIcon =
   | 'editor'
   | 'canvas';
 
+export type MenuDetail = string | { readonly hash: string };
+
+export const detailText = (detail: MenuDetail): string =>
+  typeof detail === 'string' ? detail : detail.hash;
+
 export type ContextMenuItem =
   | {
       readonly label: string;
       readonly sentence?: Sentence;
       readonly path?: boolean;
       readonly name?: boolean;
+      readonly hash?: boolean;
       readonly icon?: MenuIcon;
       readonly title?: Sentence;
       readonly onClick?: () => void;
@@ -29,7 +35,9 @@ export type ContextMenuItem =
       readonly removeTitle?: string;
       readonly accessKey?: string;
       readonly keywords?: string;
-      readonly details?: readonly string[];
+      readonly identity?: string;
+      readonly details?: readonly MenuDetail[];
+      readonly detailsBlank?: boolean;
     }
   | { readonly separator: true };
 
@@ -38,4 +46,5 @@ export interface OpenMenu {
   readonly y: number;
   readonly items: readonly ContextMenuItem[];
   readonly trigger?: string;
+  readonly filtered?: boolean;
 }

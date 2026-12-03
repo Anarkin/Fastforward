@@ -129,6 +129,7 @@ export const strings = {
     sizesHint: 'Size in bytes, before and after',
     whitespaceFace: 'WS',
     wrapFace: 'Wrap',
+    goToFace: 'Go to',
     fileSize: (bytes: number) => bytes.toLocaleString('en-US'),
     noGpu: `${brand.name} draws with the GPU, and this computer lets it use none.`,
     gpuLost: `${brand.name} lost the GPU it draws with. Restart it to draw again.`,
@@ -587,6 +588,8 @@ export const strings = {
   },
   search: {
     placeholder: 'Search…',
+    moreMatches: (count: number) =>
+      `${count.toLocaleString('en-US')} more match; type more to narrow them down`,
     localBranches: 'Local branches',
     remoteBranches: 'Remote branches',
     tags: 'Tags',
@@ -1113,6 +1116,8 @@ export const strings = {
     size: 'Size',
     date: 'Date',
     chooseDrive: 'Choose a drive',
+    drivesFace: 'Drives',
+    goToBookmark: 'Go to a bookmark',
     bookmarks: 'Bookmarks',
     addBookmark: 'Add Bookmark',
     removeBookmark: 'Remove Bookmark',

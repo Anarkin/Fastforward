@@ -229,8 +229,7 @@ mark.match,
   color: var(--color-syntax-comment);
 }
 
-.path-row,
-.cell-grid-path-row {
+.path-row {
   --path-row-height: calc(
     2 * var(--bar-space) + var(--text-row-height) + var(--hairline) +
       var(--column-line, 0px)

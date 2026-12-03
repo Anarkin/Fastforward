@@ -1,4 +1,3 @@
-import { PathTitle } from '../../../lib/page/pathTitle';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShell } from '../../../shell/page/store';
 import { useBinding } from '../../../lib/page/shortcuts';
@@ -146,6 +145,7 @@ const RepositoryDiff = memo(function RepositoryDiff() {
 });
 
 const commitNavigation = <NavButtons />;
+
 export function RepositoryColumns() {
   const columnWidths = useGit((state) => state.columnWidths);
   const commitsShown = useGit(commitsShownOf);
@@ -281,9 +281,6 @@ export function RepositoryColumns() {
         <FileColumn />
         <RepositoryDiff />
       </VersionedPaths>
-      <div className="path-row repository-path">
-        {root !== undefined && <PathTitle path={root} />}
-      </div>
     </div>
   );
 }

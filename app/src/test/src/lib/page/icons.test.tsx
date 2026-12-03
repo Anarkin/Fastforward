@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test } from 'vitest';
 import { tools } from '../../../../shell/shared/tools';
 import * as icons from '../../../../lib/page/icons';
-import { AddIcon, BookmarkIcon, CloseIcon } from '../../../../lib/page/icons';
+import { AddIcon, CloseIcon } from '../../../../lib/page/icons';
 
 function withoutProps(value: unknown): value is () => React.ReactNode {
   return typeof value === 'function' && value.length === 0;
@@ -22,10 +22,6 @@ function everyIcon(): { readonly name: string; readonly html: string }[] {
       name: `ToolIcon ${tool}`,
       html: renderToStaticMarkup(<icons.ToolIcon tool={tool} />),
     })),
-    {
-      name: 'BookmarkIcon',
-      html: renderToStaticMarkup(<BookmarkIcon filled={false} />),
-    },
   ];
 }
 
@@ -161,19 +157,6 @@ suite('Icons', () => {
     assert.deepStrictEqual(
       strokesOfPaths(renderToStaticMarkup(<CloseIcon />)),
       [1, 1],
-    );
-  });
-
-  test('draws the bookmark star filled for a folder bookmarked and as an outline otherwise, the same star either way', () => {
-    const filled = renderToStaticMarkup(<BookmarkIcon filled />);
-    const outline = renderToStaticMarkup(<BookmarkIcon filled={false} />);
-    assert.match(filled, /class="icon bookmark-icon filled"/);
-    assert.match(filled, /<path d="[^"]+" fill="currentColor"/);
-    assert.match(outline, /class="icon bookmark-icon"/);
-    assert.doesNotMatch(outline, /fill="currentColor"/);
-    assert.strictEqual(
-      /<path d="([^"]+)"/.exec(filled)?.[1],
-      /<path d="([^"]+)"/.exec(outline)?.[1],
     );
   });
 

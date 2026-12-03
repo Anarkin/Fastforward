@@ -1,4 +1,4 @@
-import type { ContextMenuItem } from './contextMenuItem';
+import { detailText, type ContextMenuItem } from './contextMenuItem';
 import { matchesFilter, narrows, type Filter } from '../shared/filter';
 
 export function filteredItems(
@@ -11,8 +11,31 @@ export function filteredItems(
   return items.filter(
     (item) =>
       !('separator' in item) &&
-      matchesFilter(filter, item.label, item.keywords, ...(item.details ?? [])),
+      matchesFilter(
+        filter,
+        item.label,
+        item.keywords,
+        ...(item.detailsBlank === true
+          ? []
+          : (item.details ?? []).map(detailText)),
+      ),
   );
+}
+
+export function distinctItems(
+  items: readonly ContextMenuItem[],
+): readonly ContextMenuItem[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if ('separator' in item || item.identity === undefined) {
+      return true;
+    }
+    if (seen.has(item.identity)) {
+      return false;
+    }
+    seen.add(item.identity);
+    return true;
+  });
 }
 
 export function leavesOf(

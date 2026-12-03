@@ -41,8 +41,8 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a moment: the submenu open in a menu, whether it was opened by key and where the pointer rests while the menu scrolls, which closes on a tab change as the focus leaves it',
   'lib/page/menuItems.tsx place':
     'a measure: where a submenu fits on the window beside its item, measured anew from their boxes as it opens',
-  'lib/page/menuItems.tsx search':
-    'a moment: what is typed into the filter of a submenu, which closing it lets go',
+  'lib/page/menuSearch.ts search':
+    'a moment: what is typed into the search of a submenu, or of a context menu searched as a whole, which closing the menu lets go',
   'lib/page/shownAfter.ts shown':
     'a moment: false until a reading has gone on 500 ms, timed anew as mounted',
   'lib/page/virtualRows.tsx measuredHeight':

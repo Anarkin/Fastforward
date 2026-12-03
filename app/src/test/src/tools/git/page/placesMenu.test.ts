@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import type { ContextMenuItem } from '../../../../../lib/page/contextMenuItem';
-import { leavesOf } from '../../../../../lib/page/menuFilter';
+import { distinctItems, leavesOf } from '../../../../../lib/page/menuFilter';
 import type { RefInfo } from '../../../../../tools/git/shared/protocol';
 import { placesMenu } from '../../../../../tools/git/page/placesMenu';
 import { indexRefs } from '../../../../../tools/git/page/refIndex';
@@ -122,5 +122,32 @@ suite('Places menu', () => {
       first.onClick?.();
     }
     assert.deepStrictEqual(picked, ['t', 'v']);
+  });
+
+  test('stands each bookmark, branch, tag and stash for what it points to, so a search across the menu lists a bookmarked branch once rather than once more in its group, and a branch and a tag of one name as two', () => {
+    const both = [ref('branch', 'v1', 'b'), ref('tag', 'v1', 'v')];
+    const searched = distinctItems(
+      leavesOf(
+        placesMenu(
+          {
+            bookmarks: [
+              { kind: 'tag', name: 'v1' },
+              { kind: 'branch', name: 'main' },
+            ],
+            refs: [...both, ref('branch', 'main', 'm')],
+            groups: indexRefs([...both, ref('branch', 'main', 'm')]),
+            stashes: [],
+          },
+          () => undefined,
+        ),
+      ),
+    ).map((item) =>
+      'separator' in item ? '-' : [item.label, item.identity ?? ''],
+    );
+    assert.deepStrictEqual(searched, [
+      ['v1', 'tag:v1'],
+      ['main', 'branch:main'],
+      ['v1', 'branch:v1'],
+    ]);
   });
 });

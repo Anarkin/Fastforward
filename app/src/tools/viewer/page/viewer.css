@@ -213,7 +213,3 @@
 .viewer-actions .language-button .menu-button-trigger {
   max-width: var(--widest-language-button);
 }
-
-.viewer:not(.editor) .zoom-percent {
-  min-width: round(up, 6ch, var(--device-pixel, 1px));
-}

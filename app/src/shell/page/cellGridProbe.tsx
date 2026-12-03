@@ -52,7 +52,6 @@ export function CellGridProbe({
       <div className="cell-grid-repository">
         <div className="cell-grid-columns bars-below">
           <section className="column terminal">
-            <div className="cell-grid-path-row" />
             <div className="column-body terminal-panel">
               <div className="cell-grid-screen" ref={screen} />
               <span className="cell-grid-cell" ref={cell} />

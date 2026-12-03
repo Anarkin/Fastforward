@@ -28,18 +28,6 @@ import {
   useZoomWheel,
 } from '../../../lib/page/zoomKeys';
 import { useTabZoom } from '../../../shell/page/tabZoom';
-import { PathTitle } from '../../../lib/page/pathTitle';
-
-function ShellFolder({ tab }: { readonly tab: string | undefined }) {
-  const folder = useShell(
-    (state) => state.tabs?.find((each) => each.id === tab)?.root,
-  );
-  return (
-    <div className="path-row">
-      {tab !== undefined && folder !== undefined && <PathTitle path={folder} />}
-    </div>
-  );
-}
 
 export function TerminalTool({
   active,
@@ -174,7 +162,6 @@ export function TerminalTool({
     <div className="repository">
       <div className="columns bars-below terminal-columns">
         <section className="column terminal search-scope">
-          <ShellFolder tab={shown} />
           <div
             className="column-body terminal-panel search-area"
             ref={panel}

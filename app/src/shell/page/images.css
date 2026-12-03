@@ -15,7 +15,7 @@
   align-items: center;
   justify-content: center;
   min-height: 0;
-  background: var(--color-border);
+  background: var(--color-panel-background);
 }
 
 .image-frame img {

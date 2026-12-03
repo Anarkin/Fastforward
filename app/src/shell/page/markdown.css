@@ -206,7 +206,7 @@
 
 .markdown a[href],
 .markdown a[data-link] {
-  color: var(--color-focus);
+  color: var(--color-link);
   cursor: pointer;
 }
 

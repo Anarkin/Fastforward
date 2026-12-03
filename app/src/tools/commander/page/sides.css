@@ -1,6 +1,6 @@
 .commander {
   --commander-row-height: var(--text-row-height);
-  --commander-advance: var(--text-advance);
+  --commander-advance: round(up, 1ch, var(--device-pixel, 1px));
   --commander-gap: calc(2 * var(--commander-advance));
   --commander-check: 12px;
   --commander-check-start: 4px;
@@ -34,9 +34,8 @@
   padding: 0 calc(8px + var(--scrollbar-size) + var(--column-line, 0px)) 0
     var(--commander-row-start);
   line-height: var(--commander-row-height);
-  font-family: var(--monospace-font-family);
-  font-size: var(--monospace-font-size);
-  letter-spacing: calc(var(--commander-advance) - 1ch);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
 }
 
 .commander-header {
@@ -468,29 +467,7 @@
   position: relative;
 }
 
-.commander-path-menus {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-}
-
-.commander-path-menus .menu-button-trigger {
-  width: 0;
-  min-width: 0;
-  padding: 0;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.commander-path-menus .menu-button {
-  position: static;
-}
-
-.commander-path-menus .menu {
-  top: calc(100% + var(--bar-space));
-  left: calc(var(--column-line, 0px) + var(--bar-space));
-  right: auto;
+.commander-pane .column-start .menu {
+  left: auto;
+  right: 0;
 }

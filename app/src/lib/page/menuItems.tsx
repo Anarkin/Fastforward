@@ -4,7 +4,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -16,7 +15,7 @@ import {
   ToolIcon,
 } from './icons';
 import { NamedPath, Words } from './name';
-import { named } from '../shared/sentences';
+import { hashed, named } from '../shared/sentences';
 import { HighlightWords } from './highlight';
 import { keymap } from './keymap';
 import { strings } from '../shared/strings';
@@ -28,17 +27,19 @@ import {
   submenuPlace,
   useMenuFocus,
 } from './menuControls';
-import type { ContextMenuItem, MenuIcon } from './contextMenuItem';
-import { narrows, noFilter, searchFilter, type Filter } from '../shared/filter';
-import { filteredItems, leavesOf, menuFont } from './menuFilter';
+import {
+  detailText,
+  type ContextMenuItem,
+  type MenuIcon,
+} from './contextMenuItem';
+import { noFilter, type Filter } from '../shared/filter';
+import { typedIntoSearch, useMenuSearch } from './menuSearch';
+import { MenuSearchBar } from './menuSearchBar';
 import {
   openSubmenuStore,
   useSubmenuOpen,
   type OpenSubmenuStore,
 } from './openSubmenu';
-import { SearchBar } from './searchBar';
-import { letterTyped, pressedAlone } from '../shared/keymap';
-import { noSearch } from '../shared/searchOptions';
 import type { ScrollSettings } from './scrollSettings';
 import { useWholeRows } from './wholeRows';
 
@@ -219,8 +220,15 @@ const MenuEntry = memo(function MenuEntry({
           )}
         </span>
         {item.details?.map((detail, at) => (
-          <span key={at} className="menu-detail">
-            <HighlightWords text={detail} filter={filter} />
+          <span
+            key={at}
+            className={[
+              'menu-detail',
+              ...(typeof detail === 'string' ? [] : ['hash']),
+              ...(item.detailsBlank === true ? ['blank'] : []),
+            ].join(' ')}
+          >
+            <HighlightWords text={detailText(detail)} filter={filter} />
           </span>
         ))}
         {item.sentence !== undefined && item.struck === true ? (
@@ -231,6 +239,8 @@ const MenuEntry = memo(function MenuEntry({
           <Words filter={filter}>{item.sentence}</Words>
         ) : item.path === true ? (
           <NamedPath path={item.label} filter={filter} />
+        ) : item.hash === true ? (
+          <Words filter={filter}>{[hashed(item.label)]}</Words>
         ) : item.name === true ? (
           <Words filter={filter}>{[named(item.label)]}</Words>
         ) : (
@@ -289,13 +299,9 @@ function Submenu({
   onBack: () => void;
 }) {
   const element = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const [{ query, options }, setSearch] = useState(noSearch);
-  const filter = useMemo(() => searchFilter(query, options), [query, options]);
-  const shown = narrows(filter)
-    ? filteredItems(leavesOf(items), filter)
-    : items;
-  useMenuFocus(element, focusFirst, filtered ? input : undefined);
+  const search = useMenuSearch(items);
+  const { shown, filter } = search;
+  useMenuFocus(element, focusFirst, filtered ? search.input : undefined);
   useWholeRows(element, menuRows, scrolling, 'children');
   const [place, setPlace] = useState<{
     left: number;
@@ -356,49 +362,13 @@ function Submenu({
       }
       role="menu"
       onKeyDown={(event) => {
-        if (
-          filtered &&
-          event.target !== input.current &&
-          pressedAlone(event) &&
-          letterTyped(event) !== undefined
-        ) {
-          input.current?.focus();
-          event.stopPropagation();
+        if (filtered && typedIntoSearch(event, search)) {
           return;
         }
         onMenuKeyDown(event, onBack);
       }}
     >
-      {filtered && (
-        <SearchBar
-          font={menuFont(items)}
-          compact
-          query={query}
-          options={options}
-          found={{
-            current: -1,
-            matches: shown.filter((item) => !('separator' in item)).length,
-          }}
-          placeholder={strings.search.placeholder}
-          input={input}
-          onQuery={(next) => setSearch({ query: next, options })}
-          onOptions={(next) => setSearch({ query, options: next })}
-          onKeyDown={(event) => {
-            const wanted = keyPressed(keymap.menuFilter, event);
-            const first = element.current?.querySelector<HTMLButtonElement>(
-              ':scope > .menu-entry > .menu-item:not(:disabled)',
-            );
-            if (wanted === 'items') {
-              event.preventDefault();
-              first?.focus();
-            } else if (wanted === 'first') {
-              event.preventDefault();
-              first?.click();
-            }
-            event.stopPropagation();
-          }}
-        />
-      )}
+      {filtered && <MenuSearchBar search={search} menu={element} />}
       <MenuItems
         items={shown}
         filter={filter}

@@ -18,7 +18,7 @@ const placed = () =>
   page.evaluate(() => {
     const view = document.querySelector('.compare-view .diff-view');
     const title = document.querySelector('.compare-view .column-title');
-    const arrow = document.querySelector('.compare-view .compare-arrow');
+    const buttons = document.querySelector('.compare-view .column-start');
     const [old, changed] = [
       ...document.querySelectorAll(
         '.compare-view .compare-version .menu-button-trigger',
@@ -43,7 +43,7 @@ const placed = () =>
               ?.getBoundingClientRect().right ?? header.left,
           old: [old.left, old.right],
           new: [changed.left, changed.right],
-          arrow: arrow?.getBoundingClientRect().left,
+          buttons: buttons?.getBoundingClientRect().left,
         };
   });
 
@@ -269,8 +269,8 @@ suite('App', () => {
         true;
       await layout.last().click();
       await page
-        .locator('.compare-view .compare-arrow')
-        .waitFor({ state: 'detached' });
+        .locator('.compare-view .compare-versions.side-by-side')
+        .waitFor();
       const sideBySide = await placed();
       assert.ok(sideBySide !== undefined);
       const [, oldEnd = 0] = sideBySide.old;
@@ -283,17 +283,19 @@ suite('App', () => {
       );
 
       await layout.first().click();
-      await page.locator('.compare-view .compare-arrow').waitFor();
+      await page
+        .locator('.compare-view .compare-versions:not(.side-by-side)')
+        .waitFor();
       const inline = await placed();
-      assert.ok(inline?.arrow !== undefined);
+      assert.ok(inline?.buttons !== undefined);
       const [oldStart = 0, oldRight = 0] = inline.old;
       const [newLeft = 0, newEnd = 0] = inline.new;
       assert.ok(
         oldStart >= inline.said &&
           oldStart < oldRight &&
-          oldRight <= inline.arrow + layoutUnit &&
-          inline.arrow < newLeft &&
-          newLeft < newEnd,
+          oldRight <= newLeft + layoutUnit &&
+          newLeft < newEnd &&
+          newEnd <= inline.buttons + layoutUnit,
         JSON.stringify(inline),
       );
     } finally {

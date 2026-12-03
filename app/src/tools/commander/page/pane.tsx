@@ -51,9 +51,12 @@ import { tileWidthOf } from './tiles';
 import { tileCheckSize, tileCheckStart } from './lineCheck';
 import { PathLooksContext } from '../../../lib/page/pathLooks';
 import { PaneStatus } from './paneStatus';
+import { BookmarkButton } from './bookmarkButton';
+import { DriveButton } from './driveButton';
+import { PathMenuButton } from '../../../shell/page/pathMenuButton';
+import { Toolbar } from '../../../lib/page/toolbar';
 import { goesOn } from './sideStatus';
 import { folderLooks } from './headerLooks';
-import { PaneMenus } from './paneHeader';
 import { inFirstPart } from '../../../lib/page/pathLooks';
 import { FloatingSearch } from '../../../lib/page/floatingSearch';
 declare module 'react' {
@@ -503,12 +506,6 @@ export function Pane({
           }
         }}
       >
-        <PaneMenus
-          side={side}
-          driveTrigger={driveTrigger}
-          bookmarkTrigger={bookmarkTrigger}
-          onChosen={focusList}
-        />
         <PathTitle
           path={paneFolder ?? ''}
           looks={folderLooks(hidden ?? [], archive)}
@@ -642,10 +639,27 @@ export function Pane({
         </FloatingSearch>
       )}
       <header className="column-title">
+        <Toolbar className="column-start">
+          <DriveButton
+            side={side}
+            trigger={driveTrigger}
+            onChosen={focusList}
+          />
+          <BookmarkButton
+            side={side}
+            trigger={bookmarkTrigger}
+            onChosen={focusList}
+          />
+        </Toolbar>
         <PaneStatus
           side={side}
           selected={selectedIndex === -1 ? undefined : rows[selectedIndex]}
         />
+        {paneFolder !== undefined && (
+          <Toolbar className="column-actions">
+            <PathMenuButton path={archive ?? paneFolder} />
+          </Toolbar>
+        )}
       </header>
       {resizer}
     </section>

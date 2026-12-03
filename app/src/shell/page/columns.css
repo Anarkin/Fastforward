@@ -36,13 +36,13 @@
   --title-above: calc(var(--bar-space) + var(--title-line));
   --title-below: calc(var(--bar-space) + var(--column-line, 0px));
   --title-height: calc(
-    2 * var(--bar-space) + var(--text-row-height) + var(--title-line) +
+    2 * var(--bar-space) + var(--row-line-height) + var(--title-line) +
       var(--column-line, 0px)
   );
 }
 
 .bars-below > .column > .column-title {
-  --button-size: var(--text-row-height);
+  --button-size: var(--row-line-height);
   background: var(--color-border);
   order: 1;
   justify-content: flex-start;
@@ -109,7 +109,7 @@
 }
 
 .zoom-percent {
-  min-width: round(up, 5ch, var(--device-pixel, 1px));
+  min-width: round(up, 6ch, var(--device-pixel, 1px));
   text-align: center;
   color: var(--color-foreground);
   font-variant-numeric: tabular-nums;

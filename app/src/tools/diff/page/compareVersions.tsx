@@ -1,4 +1,3 @@
-import { ForwardIcon } from '../../../lib/page/icons';
 import { VersionButton } from '../../../components/versions/page/versionButton';
 import { useShell } from '../../../shell/page/store';
 import type { ComparedSide } from '../shared/protocol';
@@ -34,11 +33,6 @@ export function CompareVersions() {
       }
     >
       <SideVersion side="old" />
-      {!sideBySide && (
-        <span className="compare-arrow">
-          <ForwardIcon />
-        </span>
-      )}
       <SideVersion side="new" />
     </div>
   );

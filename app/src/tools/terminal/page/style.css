@@ -3,6 +3,11 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.terminal-columns > .column.terminal,
+.cell-grid-columns > .column.terminal {
+  --column-line: 0px;
+}
+
 .terminal-panel {
   --terminal-row-height: var(--text-row-height);
   --terminal-advance: var(--text-advance);

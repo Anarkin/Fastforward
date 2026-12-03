@@ -217,14 +217,6 @@ export function AddIcon() {
   );
 }
 
-export function ForwardIcon() {
-  return (
-    <Icon>
-      <path d="M3 7.5h10M8.5 3L13 7.5l-4.5 4.5" />
-    </Icon>
-  );
-}
-
 export function PullIcon() {
   return (
     <Icon>
@@ -251,17 +243,6 @@ export function MoreIcon() {
         <circle cx="8" cy="8" r="1.25" />
         <circle cx="8" cy="12.5" r="1.25" />
       </g>
-    </Icon>
-  );
-}
-
-export function BookmarkIcon({ filled }: { filled: boolean }) {
-  return (
-    <Icon className={filled ? 'bookmark-icon filled' : 'bookmark-icon'}>
-      <path
-        d="M8 2.2 9.53 6.3l4.37.18-3.43 2.72 1.17 4.22L8 11l-3.64 2.42 1.17-4.22L2.1 6.48l4.37-.18Z"
-        fill={filled ? 'currentColor' : undefined}
-      />
     </Icon>
   );
 }

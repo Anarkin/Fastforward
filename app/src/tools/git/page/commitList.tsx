@@ -1,4 +1,6 @@
 import { CollapseMergesButton } from './collapseMergesButton';
+import { PlacesButton } from './placesButton';
+import { PathMenuButton } from '../../../shell/page/pathMenuButton';
 import {
   useCallback,
   useEffect,
@@ -630,7 +632,7 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
     <Column
       focusName="commits"
       status={
-        <ColumnStatus loading={opening} font="proportional">
+        <ColumnStatus loading={opening}>
           {countedCommits === undefined ? undefined : [countedCommits]}
         </ColumnStatus>
       }
@@ -668,6 +670,8 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
         <>
           <SoloButton />
           <CollapseMergesButton />
+          <PlacesButton />
+          <PathMenuButton />
         </>
       }
     >

@@ -58,11 +58,11 @@ const shownFolderMenu = [
 ];
 
 suite('Commander menu on a side', () => {
-  test('hands the focus to the list of the side once a drive or a bookmark is chosen from the menus atop its path, so its keys work at once', async () => {
+  test('hands the focus to the list of the side once a drive or a bookmark is chosen from the menus of its bar, so its keys work at once', async () => {
     await inPane(async ({ main }) => {
       const chosenFrom = async (title: string, label: string) => {
         const trigger = main.querySelector<HTMLButtonElement>(
-          `button[aria-label="${title}"]`,
+          `.column-title button[data-tip="${title}"]`,
         );
         assert.ok(trigger, title);
         await act(async () => trigger.focus());
@@ -80,21 +80,32 @@ suite('Commander menu on a side', () => {
       assert.deepStrictEqual(
         [
           await chosenFrom(strings.commander.chooseDrive, 'D:\\'),
-          await chosenFrom(strings.commander.bookmarks, '/work/docs'),
+          await chosenFrom(strings.commander.goToBookmark, '/work/docs'),
         ],
         [true, true],
       );
     });
   });
 
-  test('draws no path in the hidden button of the drives, so the drive of the path itself is the first part of its row, which a click opens the drives on, checked in the menu of the drives', async () => {
+  test('names the drive of a side on the button of the drives in its bar, before Go to, the button of the menu of its path at the end, and opens the same menu on a click on the drive of its path, the drive checked in it', async () => {
     await inPane(
       async ({ main }) => {
-        const trigger = main.querySelector<HTMLButtonElement>(
-          `button[aria-label="${strings.commander.chooseDrive}"]`,
+        const buttons = [
+          ...main.querySelectorAll<HTMLButtonElement>('.column-title button'),
+        ];
+        assert.deepStrictEqual(
+          buttons.map((button) => [button.textContent, button.dataset.tip]),
+          [
+            ['C:\\', strings.commander.chooseDrive],
+            [strings.common.goToFace, strings.commander.goToBookmark],
+            ['', strings.actions.openIn],
+          ],
         );
-        assert.ok(trigger);
-        assert.strictEqual(trigger.querySelector('.path-part'), null);
+        assert.strictEqual(
+          main.querySelector('.commander-path button'),
+          null,
+          'no hidden button in the path row',
+        );
         const drive = main.querySelector('.commander-path .path-part');
         assert.ok(drive);
         const named = drive.textContent;
@@ -128,7 +139,7 @@ suite('Commander menu on a side', () => {
         <Pane
           side="left"
           driveTrigger={null}
-          bookmarkTrigger={null}
+          bookmarkTrigger={{ current: null }}
           resizer={null}
         />
       </PathMenuContext>,

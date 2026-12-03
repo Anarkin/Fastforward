@@ -12,15 +12,20 @@ export interface Places {
   readonly stashes: readonly StashInfo[];
 }
 
+const identityOf = ({ kind, name }: { kind: string; name: string }) =>
+  `${kind}:${name}`;
+
 const leaf = (
   label: string,
   full: string,
   commit: string | undefined,
   onJump: (commit: string) => void,
+  identity: string | undefined,
 ): ContextMenuItem => ({
   label,
   name: true,
   keywords: full,
+  ...(identity !== undefined && { identity }),
   disabled: commit === undefined,
   onClick: () => {
     if (commit !== undefined) {
@@ -40,6 +45,7 @@ function treeItems(
           child.ref?.name ?? child.name,
           child.ref?.commit,
           onJump,
+          child.ref && identityOf(child.ref),
         )
       : {
           label: child.name,
@@ -47,7 +53,15 @@ function treeItems(
           submenu: [
             ...(child.ref === undefined
               ? []
-              : [leaf(child.name, child.ref.name, child.ref.commit, onJump)]),
+              : [
+                  leaf(
+                    child.name,
+                    child.ref.name,
+                    child.ref.commit,
+                    onJump,
+                    identityOf(child.ref),
+                  ),
+                ]),
             ...treeItems(child, onJump),
           ],
         },
@@ -71,14 +85,24 @@ export function placesMenu(
   onJump: (commit: string) => void,
 ): ContextMenuItem[] {
   const bookmarked = bookmarks.map((bookmark) =>
-    leaf(
-      bookmark.kind === 'commit' ? shortHash(bookmark.name) : bookmark.name,
-      bookmark.name,
-      bookmark.kind === 'commit'
-        ? bookmark.name
-        : findRef(refs, bookmark)?.commit,
-      onJump,
-    ),
+    bookmark.kind === 'commit'
+      ? {
+          ...leaf(
+            shortHash(bookmark.name),
+            bookmark.name,
+            bookmark.name,
+            onJump,
+            identityOf(bookmark),
+          ),
+          hash: true,
+        }
+      : leaf(
+          bookmark.name,
+          bookmark.name,
+          findRef(refs, bookmark)?.commit,
+          onJump,
+          identityOf(bookmark),
+        ),
   );
   return [
     ...bookmarked,
@@ -92,6 +116,7 @@ export function placesMenu(
           `${stash.name} ${stash.message}`,
           stash.commit,
           onJump,
+          `stash:${stash.name}`,
         ),
         name: false,
       })),

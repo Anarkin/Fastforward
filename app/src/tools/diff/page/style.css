@@ -13,10 +13,14 @@
 
 .compare-versions:not(.side-by-side) {
   position: static;
-  order: 1;
   flex: none;
   gap: var(--bar-space);
   justify-content: flex-start;
+}
+
+.column-title:has(> .compare-versions:not(.side-by-side)) > .column-start,
+.column-title:has(> .compare-versions:not(.side-by-side)) > .column-actions {
+  order: 1;
 }
 
 .compare-versions > * {
@@ -35,11 +39,6 @@
 
 .compare-versions.side-by-side > .new {
   justify-self: start;
-}
-
-.compare-arrow {
-  display: flex;
-  color: var(--muted-foreground);
 }
 
 .compare-versions .menu-button {
@@ -64,8 +63,7 @@
 
 .compared-note::before {
   content: '';
-  font-family: var(--monospace-font-family);
-  font-size: var(--monospace-font-size);
-  letter-spacing: calc(var(--text-advance) - 1ch);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
   line-height: var(--path-row-height);
 }

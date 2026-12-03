@@ -86,9 +86,9 @@ suite('App Markdown links', () => {
 
   test('scrolls to the heading a link of the document names, as GitHub anchors it, colored as a link', async () => {
     const link = page.locator('.markdown a', { hasText: 'the end' });
-    const [color, focus] = await link.evaluate((shown) => {
+    const [color, linkColor] = await link.evaluate((shown) => {
       const probe = document.createElement('span');
-      probe.style.color = 'var(--color-focus)';
+      probe.style.color = 'var(--color-link)';
       document.body.append(probe);
       const colors = [
         getComputedStyle(shown).color,
@@ -97,7 +97,7 @@ suite('App Markdown links', () => {
       probe.remove();
       return colors;
     });
-    assert.strictEqual(color, focus);
+    assert.strictEqual(color, linkColor);
     await link.click();
     await waitFor(
       async () => ((await headingAtTop('The end')) ?? Infinity) < 1,

@@ -36,7 +36,7 @@
   },
   "text": {
     "wordWrap": true,
-    "showWhitespace": true,
+    "showWhitespace": false,
     "highlightSyntax": true,
     "highlightOccurrences": true,
     "tabSize": 4
@@ -462,7 +462,7 @@
       "autoFetch": true,
       "autoFetchMinutes": 1,
       "keepGitRunning": true,
-      "columnWidths": [500, 300],
+      "columnWidths": [475, 275],
       "colors": {
         "light": {
           "icon": "#c63d1d",
@@ -570,6 +570,7 @@
       "syntax-string": "#d00",
       "syntax-number": "#d00",
       "syntax-comment": "#080",
+      "link": "var(--color-syntax-keyword)",
 
       "viewer-icon": "#26a269",
       "diff-icon": "#e5a50a",
@@ -623,6 +624,7 @@
       "syntax-string": "#e75",
       "syntax-number": "#e75",
       "syntax-comment": "#5a5",
+      "link": "var(--color-syntax-keyword)",
 
       "viewer-icon": "#57e389",
       "diff-icon": "#f8e45c",

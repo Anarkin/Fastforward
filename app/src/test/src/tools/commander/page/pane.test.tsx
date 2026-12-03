@@ -50,7 +50,7 @@ const paneDocument = (
         <Pane
           side="left"
           driveTrigger={null}
-          bookmarkTrigger={null}
+          bookmarkTrigger={{ current: null }}
           resizer={null}
         />
       </CommanderStore>,
@@ -58,7 +58,6 @@ const paneDocument = (
   ).window.document;
 const pathLine = (elevated: boolean, hidden: readonly boolean[] = []) => {
   const path = paneDocument(elevated, hidden).querySelector('.commander-path');
-  path?.querySelector('.commander-path-menus')?.remove();
   return path?.innerHTML;
 };
 const pathOf = (elevated: boolean, hidden: readonly boolean[] = []) =>
@@ -143,7 +142,7 @@ const side = (
         <Pane
           side="left"
           driveTrigger={null}
-          bookmarkTrigger={null}
+          bookmarkTrigger={{ current: null }}
           resizer={null}
         />
       </CommanderStore>,

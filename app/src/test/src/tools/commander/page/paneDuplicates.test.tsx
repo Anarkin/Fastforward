@@ -21,7 +21,7 @@ const inPane = (
     <Pane
       side="left"
       driveTrigger={null}
-      bookmarkTrigger={null}
+      bookmarkTrigger={{ current: null }}
       resizer={null}
     />,
     run,

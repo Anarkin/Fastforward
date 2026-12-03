@@ -85,7 +85,7 @@ async function withTerminal(
 }
 
 suite('Terminal page', () => {
-  test('frames the screen in a column as every tool frames its view, a row above it keeping the place of the path of the folder of its shell, so the screen stays put once the folder is known, and a bar below it as every tool has', () => {
+  test('shows the screen in a column without a frame or a row of the path of its folder, a bar below it as every tool has, so the output takes all the room the tab has', () => {
     const column = withClass(
       rendered(<TerminalTool active post={noop} listen={() => noop} />),
       'column',
@@ -93,31 +93,12 @@ suite('Terminal page', () => {
     );
     assert.deepStrictEqual(
       column.children.map((child) => child.classes),
-      [
-        ['path-row'],
-        ['column-body', 'terminal-panel', 'search-area'],
-        ['column-title'],
-      ],
+      [['column-body', 'terminal-panel', 'search-area'], ['column-title']],
     );
     assert.strictEqual(
       allWithClass(withClass(column, 'column-body'), 'terminal-screen').length,
       1,
     );
-  });
-
-  test('names the folder the shell of the tab shown is in, in the row above its screen, as the main process tells it the shell went to it', async () => {
-    const shell = tabsStore(
-      [{ id: '1', tool: 'terminal', root: 'C:\\Users\\me', name: 'me' }],
-      '1',
-    );
-    await withTerminal(async (show, main) => {
-      await act(async () => show(true));
-      await act(async () => show(true, settings, { type: 'show', tab: '1' }));
-      assert.strictEqual(
-        main.querySelector('.path-row')?.textContent,
-        'C:\\Users\\me',
-      );
-    }, shell);
   });
 
   test('shows the tab the main process shows though the show comes before the page has done going to another tool and back, as when a tab of another tool is closed right after it opens', async () => {
