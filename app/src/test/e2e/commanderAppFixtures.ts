@@ -330,3 +330,24 @@ export function sharedCommanderApp(): void {
     removeFolder(folder);
   });
 }
+
+export async function widenedWindow(
+  width: number,
+): Promise<() => Promise<void>> {
+  const [before, height] = await app.evaluate(
+    ({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .toSorted((a, b) => a.id - b.id)[0]
+        ?.getContentSize() ?? [0, 0],
+  );
+  const sized = (wide: number) =>
+    app.evaluate(
+      ({ BrowserWindow }, size) =>
+        BrowserWindow.getAllWindows()
+          .toSorted((a, b) => a.id - b.id)[0]
+          ?.setContentSize(size.wide, size.height),
+      { wide, height: height ?? 0 },
+    );
+  await sized(Math.max(width, before ?? 0));
+  return () => sized(before ?? width);
+}

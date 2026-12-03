@@ -18,6 +18,7 @@ import {
   select,
   openFolder,
   sharedCommanderApp,
+  widenedWindow,
 } from './commanderAppFixtures';
 
 const count = () => right().locator('.search-count').textContent();
@@ -222,6 +223,7 @@ suite('App commander', () => {
       fs.writeFileSync(path.join(opened, name), name);
     }
     fs.mkdirSync(path.join(opened, 'reports-folder'));
+    const restore = await widenedWindow(1600);
     try {
       await waitFor(
         async () => (await rowNames()).includes('reports-folder'),
@@ -330,6 +332,7 @@ suite('App commander', () => {
       await page.keyboard.press('Escape');
       await right().locator('.search-box-input').waitFor({ state: 'detached' });
     } finally {
+      await restore();
       if (await right().locator('.search-box-input').isVisible()) {
         await right().locator('.search-box-input').press('Escape');
         await right()

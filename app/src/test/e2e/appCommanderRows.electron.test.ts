@@ -16,6 +16,7 @@ import {
   rowNames,
   icons,
   sharedCommanderApp,
+  widenedWindow,
 } from './commanderAppFixtures';
 import {
   clickLine,
@@ -224,6 +225,7 @@ suite('App commander', () => {
     for (const name of names) {
       fs.writeFileSync(path.join(opened, `${name}.txt`), '');
     }
+    const restore = await widenedWindow(1600);
     try {
       await waitFor(async () => {
         const shown = await rowNames();
@@ -238,6 +240,7 @@ suite('App commander', () => {
         names.toSorted(),
       );
     } finally {
+      await restore();
       for (const name of names) {
         fs.rmSync(path.join(opened, `${name}.txt`));
       }
