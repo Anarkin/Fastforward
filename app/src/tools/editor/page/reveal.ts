@@ -16,6 +16,18 @@ interface Span {
 
 const hair = 0.01;
 
+interface Scroller {
+  readonly getBoundingClientRect: () => {
+    readonly top: number;
+    readonly bottom: number;
+  };
+}
+
+export function shownSpan(scroller: Scroller): Span {
+  const { top, bottom } = scroller.getBoundingClientRect();
+  return { from: top, to: bottom };
+}
+
 export function movedInto(
   shown: Span,
   wanted: Span,
@@ -103,7 +115,7 @@ function revealOnGrid(
   const margins = marginsOf(view);
   const side = range.head < range.anchor ? -1 : 1;
   const down = movedInto(
-    { from: box.top, to: box.top + scroller.clientHeight },
+    shownSpan(scroller),
     {
       from: cell.top - margins.top,
       to: cell.top + cell.height + margins.bottom,

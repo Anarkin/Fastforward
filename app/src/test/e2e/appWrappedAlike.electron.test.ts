@@ -96,6 +96,11 @@ const originOf = async ({ name, body }: Viewed) => {
   return box;
 };
 
+const inSight = (
+  origin: { readonly y: number; readonly height: number },
+  top: number,
+) => top - origin.y < origin.height;
+
 const layoutOf = async (view: Viewed): Promise<Layout> => {
   const origin = await originOf(view);
   const edge = await page.locator(view.body).evaluate((body, within) => {
@@ -117,7 +122,7 @@ const layoutOf = async (view: Viewed): Promise<Layout> => {
     if (!starts.includes(start)) {
       starts.push(start);
     }
-    return text.length === 0
+    return text.length === 0 || !inSight(origin, top)
       ? []
       : [
           {
@@ -131,7 +136,7 @@ const layoutOf = async (view: Viewed): Promise<Layout> => {
   const breaks = (await cells.glyphs(strings.symbols.breaks)).flatMap(
     ({ row, column }) => {
       const at = seen[row];
-      return at === undefined
+      return at === undefined || !inSight(origin, at.top)
         ? []
         : [
             {
@@ -180,7 +185,7 @@ const hangingOf = async (view: Viewed): Promise<Hanging[]> => {
     kind: string,
   ) => {
     const at = seen[row];
-    return at === undefined
+    return at === undefined || !inSight(origin, at.top)
       ? []
       : [
           {
@@ -330,7 +335,7 @@ async function closeTabShown(what: Locator): Promise<void> {
 suite('App', () => {
   sharedCommanderApp();
 
-  test('wraps a file viewed and the same file edited alike in one window, every row starting at the same character in the same place, the text ending as far from the edge and every break and every blank hanging at it while whitespace is hidden marked in the same place, and the diff of it inline and side by side where its text box says, the marks of its breaks left of the scrollbar', async () => {
+  test('wraps a file viewed and the same file edited alike in one window, every row in sight starting at the same character in the same place, as each draws a part of its own of the rows out of sight, the text ending as far from the edge and every break and every blank hanging at it while whitespace is hidden marked in the same place, and the diff of it inline and side by side where its text box says, the marks of its breaks left of the scrollbar', async () => {
     const text = wrappedLines.join(String.fromCharCode(10));
     fs.writeFileSync(path.join(opened, 'wrapped.txt'), text);
     fs.writeFileSync(
@@ -425,6 +430,7 @@ suite('App', () => {
       await page.keyboard.press('Escape');
       await page.locator('.compare-view').waitFor({ state: 'detached' });
     } finally {
+      await closeTabShown(page.locator('.editor'));
       await closeTabShown(page.locator('.viewer'));
       for (const name of ['wrapped.txt', 'before.txt']) {
         fs.rmSync(path.join(opened, name));
