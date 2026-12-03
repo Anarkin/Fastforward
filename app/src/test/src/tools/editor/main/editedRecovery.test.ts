@@ -1,14 +1,21 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { recoveredOf } from '../../../../../tools/editor/main/editedRecovery';
+import { EditedText } from '../../../../../tools/editor/main/editedText';
+import { decodedText } from '../../../../../tools/editor/main/textCodec';
 import type { RecoveryCopies } from '../../../../../lib/main/recoveryCopies';
 
-function copiesWith(key: string, copy: unknown): RecoveryCopies {
+function copiesWith(
+  key: string,
+  copy: unknown,
+  dropped: string[] = [],
+): RecoveryCopies {
   const left = new Map([[key, copy]]);
   return {
     keep: () => undefined,
-    drop: (dropped) => {
-      left.delete(dropped);
+    drop: (each) => {
+      dropped.push(each);
+      left.delete(each);
     },
     take: (taken) => {
       const found = left.get(taken);
@@ -27,5 +34,17 @@ suite('Edits recovered after a restart', () => {
       undefined,
     );
     assert.notStrictEqual(recovery.take('editor 1'), undefined);
+  });
+
+  test('drops a copy that holds the text of the file as it is, as one left on disk came back once the file changed outside as edits not saved, and saving them undid the change', () => {
+    const dropped: string[] = [];
+    const onDisk = new EditedText(decodedText(Buffer.from('same'), 'utf-8'));
+    const recovery = copiesWith(
+      'editor 1',
+      { file: '/a.txt', ...onDisk.shown() },
+      dropped,
+    );
+    assert.strictEqual(recoveredOf(recovery, '1', '/a.txt', onDisk), undefined);
+    assert.deepStrictEqual(dropped, ['editor 1']);
   });
 });

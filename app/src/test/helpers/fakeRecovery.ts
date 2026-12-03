@@ -3,11 +3,13 @@ import type { RecoveryCopies } from '../../lib/main/recoveryCopies';
 export function fakeRecovery(left: Record<string, unknown> = {}) {
   const leftBefore = new Map(Object.entries(left));
   const kept = new Map<string, () => unknown>();
+  const dropped: string[] = [];
   const recovery: RecoveryCopies = {
     keep: (key, copy) => {
       kept.set(key, copy);
     },
     drop: (key) => {
+      dropped.push(key);
       kept.delete(key);
     },
     take: (key) => {
@@ -19,5 +21,5 @@ export function fakeRecovery(left: Record<string, unknown> = {}) {
   };
   const copies = () =>
     Object.fromEntries([...kept].map(([key, copy]) => [key, copy()]));
-  return { recovery, copies };
+  return { recovery, copies, dropped };
 }
