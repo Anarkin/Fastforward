@@ -62,6 +62,11 @@ async function reachable(
   return addresses.length > 0 && addresses.every(onTheWeb);
 }
 
+const noBody = new Set([204, 205]);
+
+export const answered = (status: number): boolean =>
+  status >= 200 && status < 300 && !noBody.has(status);
+
 export function pageRequest(url: string): {
   readonly url: string;
   readonly redirect: 'manual';

@@ -1,6 +1,11 @@
 import { lookup } from 'node:dns/promises';
 import { net } from 'electron';
-import { pageRequest, type Fetched, type Reach } from '../lib/main/webReach';
+import {
+  answered,
+  pageRequest,
+  type Fetched,
+  type Reach,
+} from '../lib/main/webReach';
 
 function fetchedOnce(url: string, signal: AbortSignal): Promise<Fetched> {
   return new Promise((resolve, reject) => {
@@ -22,8 +27,7 @@ function fetchedOnce(url: string, signal: AbortSignal): Promise<Fetched> {
           headers.append(name, each);
         }
       }
-      const ok = response.statusCode >= 200 && response.statusCode < 300;
-      if (!ok) {
+      if (!answered(response.statusCode)) {
         request.abort();
         resolve(new Response(null, { status: 502, headers }));
         return;
@@ -44,7 +48,12 @@ function fetchedOnce(url: string, signal: AbortSignal): Promise<Fetched> {
           request.abort();
         },
       });
-      resolve(new Response(body, { status: response.statusCode, headers }));
+      try {
+        resolve(new Response(body, { status: response.statusCode, headers }));
+      } catch (error) {
+        request.abort();
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
     });
     request.on('error', (error) => {
       signal.removeEventListener('abort', abort);
