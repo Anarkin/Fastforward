@@ -51,6 +51,15 @@ export function revealOffset(
   return undefined;
 }
 
+export function revealedIn(
+  element: Element,
+  row: RowPlacement,
+  scrollTop: number,
+  covered: number,
+): number | undefined {
+  return revealOffset(row, scrollTop, rowRoom(element), covered);
+}
+
 export function endCovered(element: Element | null): number {
   const style =
     element === null

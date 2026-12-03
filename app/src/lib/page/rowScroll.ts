@@ -28,12 +28,20 @@ export function revealGlides(
   return distance > row + onRow && distance <= page + onRow;
 }
 
-export function rowPadding(viewport: number, row: number): number {
+export const devicePixelOf = (element: Element | null | undefined): number =>
+  1 / (element?.ownerDocument.defaultView?.devicePixelRatio ?? 1);
+
+export function rowPadding(
+  viewport: number,
+  row: number,
+  pixel: number,
+): number {
   if (row <= 0) {
     return 0;
   }
   const over = viewport % row;
-  return over < onRow || row - over < onRow ? 0 : over;
+  const near = Math.max(onRow * row, pixel);
+  return over < near || row - over < near ? 0 : over;
 }
 
 const moveSteps: Readonly<Record<ListMove, (page: number) => number>> = {
@@ -223,9 +231,9 @@ export function followRows(
       return;
     }
     heldAt = undefined;
-    const snapped = snap(scrolled, Math.sign(scrolled - seen));
+    const snapped = toEnd(snap(scrolled, Math.sign(scrolled - seen)));
     if (Math.abs(snapped - scrolled) > onRow) {
-      element.scrollTop = toEnd(snapped);
+      element.scrollTop = snapped;
     }
     seen = element.scrollTop;
   };

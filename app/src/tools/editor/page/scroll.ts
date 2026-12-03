@@ -7,6 +7,7 @@ import {
 } from './surface';
 import { Prec, type Extension } from '@codemirror/state';
 import {
+  devicePixelOf,
   followRows,
   rowPadding,
   type RowFollower,
@@ -26,6 +27,10 @@ import {
   type Shown,
 } from '../../../lib/page/scrollProxies';
 
+export const scrolledThrough = (
+  view: Pick<EditorSurface, 'contentHeight' | 'scrollDOM'>,
+): number => view.contentHeight - view.scrollDOM.getBoundingClientRect().height;
+
 class RowScrolling implements SurfacePart {
   readonly following: RowFollower;
   private readonly across: ColumnFollower;
@@ -35,6 +40,7 @@ class RowScrolling implements SurfacePart {
       rowPadding(
         view.scrollDOM.getBoundingClientRect().height,
         view.defaultLineHeight,
+        devicePixelOf(view.scrollDOM),
       ),
     write: (padding: number, view: EditorSurface) => {
       if (padding !== this.padded) {
@@ -85,7 +91,7 @@ class RowScrolling implements SurfacePart {
   ) {
     const scroller = view.scrollDOM;
     this.following = followRows(scroller, () => view.defaultLineHeight, {
-      limit: () => scroller.scrollHeight - scroller.clientHeight,
+      limit: () => scrolledThrough(view),
       perNotch: () => scrolling().wheelRows,
       smooth: () => scrolling().smooth,
       settles: () => scrolling().smoothSnap,

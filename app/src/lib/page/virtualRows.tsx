@@ -18,6 +18,7 @@ import { columnFocusAttribute } from './columnFocus';
 import { fullyVisible, type VisibleRows } from './listMoves';
 import { rowPlace } from './rowPlace';
 import {
+  devicePixelOf,
   followRows,
   revealGlides,
   rowPadding,
@@ -30,7 +31,7 @@ import {
   endCovered,
   estimatedRowHeight,
   revealAgain,
-  revealOffset,
+  revealedIn,
   rowRoom,
   scrollTarget,
   type ListedRows,
@@ -183,7 +184,11 @@ export function VirtualRows({
   const settles = useEffectEvent(() => scrolling.smoothSnap);
   const [roomHeight, setRoomHeight] = useState(0);
   const padding = wholeRows
-    ? rowPadding(roomHeight, fixedHeight ?? estimatedRowHeight)
+    ? rowPadding(
+        roomHeight,
+        fixedHeight ?? estimatedRowHeight,
+        devicePixelOf(list.current),
+      )
     : 0;
   useEffect(() => {
     const element = list.current;
@@ -192,7 +197,10 @@ export function VirtualRows({
     }
     const room = () => rowRoom(element);
     const following = followRows(element, rowHeight, {
-      limit: () => totalSize() + rowPadding(room(), rowHeight()) - room(),
+      limit: () =>
+        totalSize() +
+        rowPadding(room(), rowHeight(), devicePixelOf(element)) -
+        room(),
       step: stepOf,
       perNotch,
       smooth,
@@ -257,10 +265,10 @@ export function VirtualRows({
       return;
     }
     const scrolled = follower.current?.aim() ?? element.scrollTop;
-    const offset = revealOffset(
+    const offset = revealedIn(
+      element,
       row,
       scrolled,
-      element.clientHeight - endCovered(element),
       ancestorsOf(index).reduce((sum, ancestor) => sum + heightOf(ancestor), 0),
     );
     if (offset === undefined) {

@@ -73,7 +73,7 @@ suite('How far a view scrolls to bring a cell of the grid into sight', () => {
       clientHeight: Math.round(height),
     };
     const rows = 400;
-    const padding = rowPadding(height, row);
+    const padding = rowPadding(height, row, 1 / ratio);
     const max = rows * row + padding - height;
     const lastRow = { from: top + (rows - 1) * row, to: top + rows * row };
     const down = movedInto(shownSpan(scroller), lastRow, 'nearest', 0, 1);

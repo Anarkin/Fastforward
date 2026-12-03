@@ -2,6 +2,7 @@ import type { Virtualizer } from '@tanstack/react-virtual';
 import { useEffect, useEffectEvent, useState, type RefObject } from 'react';
 import { rowRoom } from '../../../lib/page/listRows';
 import {
+  devicePixelOf,
   followRows,
   rowPadding,
   type RowFollower,
@@ -24,7 +25,11 @@ export function useDiffFollow({
   readonly scrolling: ScrollSettings;
 }): number {
   const [roomHeight, setRoomHeight] = useState(0);
-  const endPadding = rowPadding(roomHeight, lineHeight);
+  const endPadding = rowPadding(
+    roomHeight,
+    lineHeight,
+    devicePixelOf(list.current),
+  );
   const lineOf = useEffectEvent(() => lineHeight);
   const totalOf = useEffectEvent(() => virtualizer.getTotalSize());
   const perNotch = useEffectEvent(() => scrolling.wheelRows);
@@ -37,7 +42,10 @@ export function useDiffFollow({
     }
     const room = () => rowRoom(element);
     const following = followRows(element, lineOf, {
-      limit: () => totalOf() + rowPadding(room(), lineOf()) - room(),
+      limit: () =>
+        totalOf() +
+        rowPadding(room(), lineOf(), devicePixelOf(element)) -
+        room(),
       perNotch,
       smooth,
       settles,
