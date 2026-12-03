@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import { appRoutes } from '../../../boot/appRoutes';
 import { viewedFileRoute } from '../../../tools/viewer/shared/files';
+import { webImageRoute } from '../../../tools/viewer/shared/webImages';
 import { iconRoute } from '../../../tools/commander/shared/icons';
 import { thumbnailRoute } from '../../../tools/commander/shared/thumbnails';
 import { gitImageRoute } from '../../../tools/git/shared/images';
@@ -33,7 +34,10 @@ const respond = appRoutes(
       icon: () => servedDrawing(),
       thumbnail: () => servedDrawing(),
     },
-    viewer: { file: (_url, range) => servedDrawing(range) },
+    viewer: {
+      file: (_url, range) => servedDrawing(range),
+      webImage: () => servedDrawing(),
+    },
     diff: { image: () => servedDrawing() },
   }),
   () =>
@@ -50,13 +54,14 @@ const headersOf = (response: Response) => ({
 });
 
 suite('The routes of the app', () => {
-  test('serves the files of the tools by a policy that loads and runs nothing and sniffs no other type, as an SVG of a repository or a folder opened as a page would run its scripts as the app', async () => {
+  test('serves the files of the tools and the images of the web by a policy that loads and runs nothing and sniffs no other type, as an SVG of a repository, a folder or the web opened as a page would run its scripts as the app', async () => {
     for (const route of [
       gitImageRoute,
       iconRoute,
       thumbnailRoute,
       viewedFileRoute,
       comparedImageRoute,
+      webImageRoute,
     ]) {
       const response = await respond(
         new Request(`app://app${route}?file=drawing.svg`),

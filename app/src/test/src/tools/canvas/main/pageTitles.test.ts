@@ -1,13 +1,15 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
-  pageRequest,
   readTitle,
   titleIn,
+} from '../../../../../tools/canvas/main/pageTitles';
+import {
+  pageRequest,
   type Fetched,
   type PageFetch,
   type Reach,
-} from '../../../../../tools/canvas/main/pageTitles';
+} from '../../../../../lib/main/webReach';
 
 const publicAddress = '93.184.215.14';
 

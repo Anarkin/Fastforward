@@ -2,6 +2,7 @@ import { strings } from '../lib/shared/strings';
 import type { Settings } from '../shell/main/settings';
 import { themeCss } from '../shell/main/theme';
 import { viewedFileRoute } from '../tools/viewer/shared/files';
+import { webImageRoute } from '../tools/viewer/shared/webImages';
 import type { ViewerTool } from '../tools/viewer/main/tool';
 import { iconRoute } from '../tools/commander/shared/icons';
 import { thumbnailRoute } from '../tools/commander/shared/thumbnails';
@@ -15,7 +16,7 @@ import { appFile } from './files';
 export interface RoutedTools {
   readonly git: Pick<GitTool, 'image'>;
   readonly commander: Pick<CommanderTool, 'icon' | 'thumbnail'>;
-  readonly viewer: Pick<ViewerTool, 'file'>;
+  readonly viewer: Pick<ViewerTool, 'file' | 'webImage'>;
   readonly diff: Pick<DiffTool, 'image'>;
 }
 
@@ -70,6 +71,9 @@ export function appRoutes(
       return tools
         .then(({ viewer }) => viewer.file(url, request.headers.get('range')))
         .then(servedFile);
+    }
+    if (url.pathname === webImageRoute) {
+      return tools.then(({ viewer }) => viewer.webImage(url)).then(servedFile);
     }
     const file = appFile(dist, request.url);
     return file

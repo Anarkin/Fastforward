@@ -1,4 +1,8 @@
 import { imageType } from '../../../lib/shared/images';
+import { isWebLink } from '../../../lib/shared/webLinks';
+import { viewedFileUrl } from '../shared/files';
+import { webImageUrl } from '../shared/webImages';
+import type { MarkdownImages } from './markdownBlocks';
 
 const scheme = /^[a-z][a-z\d+.-]*:/i;
 
@@ -32,4 +36,17 @@ export function documentImagePath(
   }
   const path = parts.join('/');
   return imageType(path) === undefined ? undefined : path;
+}
+
+export function previewImages(
+  file: string,
+  tab: string,
+  version: number | string | undefined,
+): MarkdownImages {
+  const document = file.replaceAll('\\', '/');
+  return {
+    path: (src) => (isWebLink(src) ? src : documentImagePath(document, src)),
+    url: (path) =>
+      isWebLink(path) ? webImageUrl(path) : viewedFileUrl(tab, path, version),
+  };
 }

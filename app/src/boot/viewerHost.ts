@@ -10,6 +10,7 @@ import type { GitTool } from '../tools/git/main/tool';
 import type { DiffTool } from '../tools/diff/main/tool';
 import type { PatternSearch } from '../lib/main/patternSearch';
 import { clipboardText } from '../lib/shared/clipboardText';
+import { webReach } from './webRequests';
 
 export interface ViewerHostDeps {
   readonly pdfPlaces: PdfPlaces;
@@ -43,5 +44,6 @@ export function viewerToolOf({
     fileHistory: (file) => gitTool.fileHistory(file),
     compareHistory: (page, file, rev) => diffTool.openHistory(page, file, rev),
     patterns,
+    webReach,
   });
 }

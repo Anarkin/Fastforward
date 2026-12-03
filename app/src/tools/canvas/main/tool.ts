@@ -15,8 +15,8 @@ import {
   type TabName,
   type Tool,
 } from '../../../shell/main/toolContract';
+import { isWebLink } from '../../../lib/shared/webLinks';
 import {
-  isWebLink,
   viewVersion,
   type CanvasDrop,
   type CanvasToHost,

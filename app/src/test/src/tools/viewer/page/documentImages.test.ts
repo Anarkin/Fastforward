@@ -1,6 +1,11 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { documentImagePath } from '../../../../../tools/viewer/page/documentImages';
+import {
+  documentImagePath,
+  previewImages,
+} from '../../../../../tools/viewer/page/documentImages';
+import { viewedFileUrl } from '../../../../../tools/viewer/shared/files';
+import { webImageUrl } from '../../../../../tools/viewer/shared/webImages';
 
 const from = (src: string) => documentImagePath('docs/guide/a.md', src);
 
@@ -41,5 +46,29 @@ suite('Images in documents', () => {
     ]) {
       assert.strictEqual(from(outside), undefined, outside);
     }
+  });
+
+  test('shows an image of the document by the file the viewer serves, and one on the web over https by the main process, which fetches it, as the page reaches no server itself, and nothing for one over plain http', () => {
+    const images = previewImages('C:\\docs\\README.md', '1', 3);
+    const shown = (src: string) => {
+      const path = images.path(src);
+      return path === undefined ? undefined : images.url(path);
+    };
+    assert.deepStrictEqual(
+      [
+        'logo.png',
+        'https://github.com/a/b/actions/workflows/ci.yml/badge.svg',
+        'http://example.com/a.png',
+        '//example.com/a.png',
+      ].map(shown),
+      [
+        viewedFileUrl('1', 'C:/docs/logo.png', 3),
+        webImageUrl(
+          'https://github.com/a/b/actions/workflows/ci.yml/badge.svg',
+        ),
+        undefined,
+        undefined,
+      ],
+    );
   });
 });

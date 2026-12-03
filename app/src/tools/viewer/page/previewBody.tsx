@@ -8,10 +8,9 @@ import {
   useRef,
 } from 'react';
 import { maxPreviewBytes } from '../shared/protocol';
-import { viewedFileUrl } from '../shared/files';
 import { strings } from '../../../lib/shared/strings';
 import { Words } from '../../../lib/page/name';
-import { documentImagePath } from './documentImages';
+import { previewImages } from './documentImages';
 import { ImagePane } from '../../../lib/page/images';
 import { imageType, vectorType } from '../../../lib/shared/images';
 import { MarkdownPane } from './markdownView';
@@ -55,13 +54,10 @@ function MarkdownPreview({
   const tooLarge = viewing.size !== undefined && viewing.size > maxPreviewBytes;
   const text = useWholeText(viewing, !tooLarge, previewEncoding(viewing))?.text;
   const { tab, version } = viewing;
-  const images = useMemo(() => {
-    const document = file.replaceAll('\\', '/');
-    return {
-      path: (src: string) => documentImagePath(document, src),
-      url: (path: string) => viewedFileUrl(tab, path, version),
-    };
-  }, [file, tab, version]);
+  const images = useMemo(
+    () => previewImages(file, tab, version),
+    [file, tab, version],
+  );
   const follow = useContext(FollowPathContext);
   const anchor = useViewer((state) => state.anchors.get(documentKey(file)));
   const { aimAt, anchored } = useViewerActions();

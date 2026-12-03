@@ -28,6 +28,8 @@ import { shortHash } from '../../../lib/shared/hashes';
 import type { FileVersion } from '../../../shell/main/savedTabs';
 import { fs } from '../../../lib/main/files';
 import { reasonOf } from '../../../lib/main/reasons';
+import type { Reach } from '../../../lib/main/webReach';
+import { webImage } from './webImages';
 
 type VersionCopy =
   | { readonly kind: 'file'; readonly file: string }
@@ -56,6 +58,7 @@ export interface ViewerAccess {
     rev: string | undefined,
   ) => Promise<void>;
   readonly patterns?: PatternSearch;
+  readonly webReach?: Reach;
 }
 
 export class ViewerTool implements Tool<'viewer'> {
@@ -351,6 +354,13 @@ export class ViewerTool implements Tool<'viewer'> {
 
   file(url: URL, range: string | null): Promise<Response> {
     return this.serving.file(url, range);
+  }
+
+  webImage(url: URL): Promise<Response> {
+    const reach = this.access.webReach;
+    return reach === undefined
+      ? Promise.resolve(new Response(strings.errors.notFound, { status: 404 }))
+      : webImage(url, reach);
   }
 
   private async editViewed(

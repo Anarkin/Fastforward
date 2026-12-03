@@ -33,9 +33,6 @@ export const isPresetColor = (color: string): boolean => /^[1-6]$/.test(color);
 export const isBoardColor = (color: string): boolean =>
   isPresetColor(color) || isHexColor(color);
 
-export const isWebLink = (url: string): boolean =>
-  URL.parse(url)?.protocol === 'https:';
-
 export const sixDigitColor = (color: string): string =>
   isHexColor(color) && color.length === 4
     ? `#${color.slice(1).replaceAll(/./g, (digit) => digit.repeat(2))}`

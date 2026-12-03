@@ -36,7 +36,7 @@
 | Image zoom | Zoom an image in and out | Common | ✅ | From 10% to 1600% of its real size, around the pointer by the wheel; not in the diff |
 | Rotate images | Turn an image a quarter at a time | Common | ❌ |  |
 | Copy an image | Put the image shown on the clipboard | Advanced | ❌ |  |
-| Markdown | Preview Markdown rendered | Advanced | ✅ | None over 1 MB; invisible characters not drawn in its prose |
+| Markdown | Preview Markdown rendered | Advanced | ✅ | None over 1 MB; invisible characters not drawn in its prose; web images over https alone |
 | PDF | Preview PDFs | Common | ✅ | None locked with a password; its zoom forgotten once its tab closes |
 | Web pages | Preview HTML files rendered | Advanced | ❌ |  |
 | Media | Play audio and video | Common | ❌ |  |

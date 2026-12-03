@@ -1,4 +1,4 @@
-import { isWebLink } from '../shared/protocol';
+import { isWebLink } from '../../../lib/shared/webLinks';
 
 export function pastedLink(text: string): string | undefined {
   const trimmed = text.trim();
