@@ -74,3 +74,4 @@
 - Search every end-to-end file for the buttons, bars and lists a new control or group of F1 joins, and run each one found before pushing, as picking them by their topic missed four files that failed on every system in CI
 - Read every failed job of a CI run once it has ended, not only the one `push` names first, as it stops at the first; one fix pushed for one job left the same failure in three others
 - Close an app a test of your own starts in a `finally`, as one that timed out first left its windows open
+- Stress an end-to-end test that fails only in CI together with every file of its shard, as the shard's job ran them, never its file alone: a menu that never settled froze the page in 3 runs of 5 of its shard on Windows, yet passed every run of its file alone, and was taken for flaky
