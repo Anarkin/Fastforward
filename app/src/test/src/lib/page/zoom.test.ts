@@ -146,6 +146,21 @@ suite('Zoom', () => {
     });
   });
 
+  test('zooms a step for a turn of a notch of pixels a rounding short of one, as a screen at 234% hands the page a notch of 100 pixels as 99.99999714712801 with a wheelDelta of 119, and keeps no rest of it', () => {
+    const short = 99.99999714712801;
+    const pixels = { deltaMode: 0 };
+    assert.deepStrictEqual(
+      [
+        zoomTurn(0, { ...pixels, deltaY: -short, wheelDeltaY: 119 }),
+        zoomTurn(0, { ...pixels, deltaY: short, wheelDeltaY: -119 }),
+      ],
+      [
+        { steps: 1, rest: 0 },
+        { steps: -1, rest: 0 },
+      ],
+    );
+  });
+
   test('zooms by a pinch about as far as the fingers move, however many moves it comes in', () => {
     assert.deepStrictEqual(
       [pinched(14, 1.12), pinched(1, 1.12), pinched(122, 2), pinched(122, 0.5)],

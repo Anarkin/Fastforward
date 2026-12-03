@@ -134,8 +134,9 @@ function turnBy(
   total: number,
   step: number,
 ): { readonly steps: number; readonly rest: number } {
-  const turned = Math.trunc(total / step);
-  return { steps: 0 - turned, rest: total - turned * step };
+  const turned = Math.trunc(total / step + (total > 0 ? onRow : -onRow));
+  const rest = total - turned * step;
+  return { steps: 0 - turned, rest: Math.abs(rest) < onRow ? 0 : rest };
 }
 
 export const pinchTurn = (rest: number, deltaY: number) =>
