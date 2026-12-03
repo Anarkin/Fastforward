@@ -1,6 +1,7 @@
 import { gridOf } from './grid';
 import { textAdvance } from './rows';
-import { rowsBefore, stillAt } from '../../../lib/page/zoom';
+import { rowsBefore, stillAt, stillPlaced } from '../../../lib/page/zoom';
+import { scrolledThrough } from './scroll';
 import { placeOf as rowOn } from '../../../components/editing/page/rowSteps';
 import {
   EditorSelection,
@@ -88,11 +89,26 @@ interface TopRow {
 }
 
 export interface ZoomPlace {
-  readonly view: EditorSurface;
+  readonly view: Pick<EditorSurface, 'scrollDOM' | 'contentHeight'>;
   readonly doc: Text;
   readonly row: TopRow;
   readonly top: number;
+  readonly wanted: number;
   readonly left: number;
+}
+
+export function stillHeld(
+  kept: ZoomPlace | undefined,
+  view: Pick<EditorSurface, 'scrollDOM' | 'contentHeight'>,
+  doc: Text,
+): kept is ZoomPlace {
+  const { scrollDOM } = view;
+  return (
+    kept?.view === view &&
+    kept.doc === doc &&
+    stillPlaced(kept, scrollDOM.scrollTop, scrolledThrough(view)) &&
+    stillAt(kept.left, scrollDOM.scrollLeft)
+  );
 }
 
 const nearRow = 1.5;
@@ -120,26 +136,22 @@ export function refitAtPlace(
     return;
   }
   const kept = held.current;
-  const row =
-    kept?.view === view &&
-    kept.doc === doc &&
-    stillAt(kept.top, scrollDOM.scrollTop) &&
-    stillAt(kept.left, scrollDOM.scrollLeft)
-      ? kept.row
-      : topRowOf(view);
+  const row = stillHeld(kept, view, doc) ? kept.row : topRowOf(view);
   view.refit();
   view.requestMeasure({
     read: () => view.lineBlockAt(row.from),
     write: ({ top, height }) => {
       const rowHeight = view.defaultLineHeight;
-      scrollDOM.scrollTop =
+      const wanted =
         top + rowsBefore(row.share * height, rowHeight) * rowHeight;
+      scrollDOM.scrollTop = wanted;
       scrollDOM.scrollLeft = row.column * textAdvance(view);
       held.current = {
         view,
         doc,
         row,
         top: scrollDOM.scrollTop,
+        wanted,
         left: scrollDOM.scrollLeft,
       };
     },
