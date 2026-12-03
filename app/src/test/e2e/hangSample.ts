@@ -19,7 +19,45 @@ export function mainThreadOf(sample: string, count: number): string[] {
   return lines.slice(start, end === -1 ? undefined : end).slice(0, count);
 }
 
-export function mainThreadSampled(pid: number | undefined): string[] {
+export function everyThreadOf(sample: string, frames: number): string[] {
+  const kept: string[] = [];
+  let thread: string[] = [];
+  const ended = () => {
+    const [header, ...stack] = thread;
+    if (header !== undefined) {
+      kept.push(header.trim(), ...stack.slice(-frames));
+    }
+    thread = [];
+  };
+  for (const line of sample.split('\n')) {
+    if (threadStart.test(line)) {
+      ended();
+      thread = [line];
+    } else if (thread.length > 0 && line.startsWith('    +')) {
+      thread.push(line);
+    } else {
+      ended();
+    }
+  }
+  ended();
+  return kept;
+}
+
+export function fsyncTook(folder: string): number {
+  const file = path.join(folder, 'fsync-probe');
+  const started = performance.now();
+  const handle = fs.openSync(file, 'w');
+  try {
+    fs.writeSync(handle, Buffer.alloc(4096));
+    fs.fsyncSync(handle);
+  } finally {
+    fs.closeSync(handle);
+    fs.rmSync(file, { force: true });
+  }
+  return performance.now() - started;
+}
+
+export function threadsSampled(pid: number | undefined): string[] {
   if (process.platform !== 'darwin' || pid === undefined) {
     return [];
   }
@@ -38,7 +76,11 @@ export function mainThreadSampled(pid: number | undefined): string[] {
           sampled.stderr,
           `sample ended with ${String(sampled.status ?? sampled.signal)}${sampled.error === undefined ? '' : `: ${sampled.error.message}`}`,
         ].join('\n');
-    return mainThreadOf(written, 120);
+    return [
+      ...mainThreadOf(written, 120),
+      'The deepest frames of every thread:',
+      ...everyThreadOf(written, 8),
+    ];
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }

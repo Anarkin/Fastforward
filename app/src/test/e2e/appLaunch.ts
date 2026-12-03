@@ -1,11 +1,12 @@
 import { brand } from '../../lib/shared/brand';
 import { noOpeningSwitch } from '../../shell/shared/opening';
 import { spawnSync, type ChildProcess } from 'node:child_process';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { _electron, type ElectronApplication } from 'playwright-core';
 import { strings } from '../../lib/shared/strings';
 import { lastLogged, rememberProfile } from './appLogs';
-import { mainThreadSampled } from './hangSample';
+import { fsyncTook, threadsSampled } from './hangSample';
 
 export const appFolder = path.join(__dirname, '..', '..', '..');
 
@@ -75,11 +76,14 @@ export async function closeOrKill(app: ElectronApplication): Promise<void> {
   const answering = answeringToQuit(app, ended.signal);
   let logged: string[] | undefined;
   let sampled: string[] = [];
+  let flushed = 0;
   try {
     await within(closing, 'the app to close');
   } catch {
-    logged = lastLogged(profileOf.get(app) ?? '', 40);
-    sampled = mainThreadSampled(app.process().pid);
+    const profile = profileOf.get(app) ?? '';
+    logged = lastLogged(profile, 40);
+    flushed = fsyncTook(profile === '' ? os.tmpdir() : profile);
+    sampled = threadsSampled(app.process().pid);
     killWithChildren(app.process());
     closing.catch(() => undefined);
   } finally {
@@ -90,9 +94,10 @@ export async function closeOrKill(app: ElectronApplication): Promise<void> {
     throw new Error(
       [
         `The app did not quit within 10 seconds and was killed, the last lines it logged:\n${logged.join('\n')}`,
+        `A write of 4 KB and its flush beside its profile took ${Math.round(flushed)} ms`,
         ...(sampled.length > 0
           ? [
-              `Its main thread, sampled before it was killed:\n${sampled.join('\n')}`,
+              `Its threads, sampled before it was killed:\n${sampled.join('\n')}`,
             ]
           : []),
       ].join('\n'),
