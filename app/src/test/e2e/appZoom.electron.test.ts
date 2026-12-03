@@ -4,7 +4,7 @@ import { strings } from '../../lib/shared/strings';
 import { waitFor } from '../helpers/fixtures';
 import { app, kinds, page, sharedEveryToolApp } from './everyToolAppFixtures';
 import { settledLooks, showTab, sizedWindow } from './tabReturns';
-import { onceDrawn, untilSettled } from './waits';
+import { onceDrawn, untilDrawnSettled, untilSettled } from './waits';
 
 interface TextView {
   readonly tab: number;
@@ -63,6 +63,11 @@ const topRow = ({ rows, scroller }: TextView) =>
     [rows, scroller] as const,
   );
 
+const drawnTopRow = async (view: TextView) => ({
+  drew: await onceDrawn(page),
+  value: await topRow(view),
+});
+
 const resetZoom = async () => {
   await page.keyboard.press('ControlOrMeta+0');
   await zoomedTo((percent) => percent === 100, 'the zoom reset');
@@ -112,15 +117,18 @@ const alike = async (
 suite('App zoom', () => {
   sharedEveryToolApp();
 
-  test('zooms the text of the viewer, the editor and the diff a device pixel of the width of a cell a press, its rows whole, and back to where it was, the row on top kept on top from the least zoom to the most', async () => {
-    for (const [kind, view] of Object.entries(textViews)) {
+  for (const [kind, view] of Object.entries(textViews)) {
+    test(`zooms the text of the ${kind} a device pixel of the width of a cell a press, its rows whole, and back to where it was, the row on top kept on top from the least zoom to the most`, async () => {
       await showTab(page, view.tab);
       await settledLooks(page);
       const box = await page.locator(view.scroller).first().boundingBox();
       assert.ok(box !== null, kind);
       await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
       await page.mouse.wheel(0, 1500);
-      const before = await untilSettled(() => topRow(view), `${kind} scrolled`);
+      const before = await untilDrawnSettled(
+        () => drawnTopRow(view),
+        `${kind} scrolled`,
+      );
       assert.ok(before !== undefined, kind);
       const least = Math.max(2, Math.ceil(before.advance / 2));
       for (const [keys, advance] of [
@@ -128,22 +136,26 @@ suite('App zoom', () => {
         ['ControlOrMeta+Equal', before.advance * 3],
       ] as const) {
         await pressTimes(keys, before.advance * 3);
-        const now = await untilSettled(() => topRow(view), `${kind} zoomed`, {
-          accepted: (row) => row?.advance === advance,
-        });
+        const now = await untilDrawnSettled(
+          () => drawnTopRow(view),
+          `${kind} zoomed`,
+          {
+            accepted: (row) => row?.advance === advance,
+          },
+        );
         assert.deepStrictEqual(now, { ...before, off: 0, advance }, kind);
       }
       await resetZoom();
       assert.deepStrictEqual(
-        await untilSettled(() => topRow(view), `${kind} reset`),
+        await untilDrawnSettled(() => drawnTopRow(view), `${kind} reset`),
         before,
         kind,
       );
-    }
-  });
+    });
+  }
 
-  test('is back at the end of the viewer, the editor and the diff as it was once zoomed all the way out, where more rows fit than are left below it, and reset', async () => {
-    for (const [kind, view] of Object.entries(textViews)) {
+  for (const [kind, view] of Object.entries(textViews)) {
+    test(`is back at the end of the ${kind} as it was once zoomed all the way out, where more rows fit than are left below it, and reset`, async () => {
       await showTab(page, view.tab);
       await settledLooks(page);
       const box = await page.locator(view.scroller).first().boundingBox();
@@ -152,23 +164,26 @@ suite('App zoom', () => {
       for (let turns = 0; turns < 12; turns++) {
         await page.mouse.wheel(0, 3000);
       }
-      const before = await untilSettled(
-        () => topRow(view),
+      const before = await untilDrawnSettled(
+        () => drawnTopRow(view),
         `${kind} at its end`,
       );
       assert.ok(before !== undefined, kind);
       for (let steps = 0; steps < before.advance; steps++) {
         await page.keyboard.press('ControlOrMeta+Minus');
-        await untilSettled(() => topRow(view), `${kind} a step out`);
+        await untilDrawnSettled(() => drawnTopRow(view), `${kind} a step out`);
       }
       await resetZoom();
       assert.deepStrictEqual(
-        await untilSettled(() => topRow(view), `${kind} reset at its end`),
+        await untilDrawnSettled(
+          () => drawnTopRow(view),
+          `${kind} reset at its end`,
+        ),
         before,
         kind,
       );
-    }
-  });
+    });
+  }
 
   test('zooms every tool with text, a Markdown preview and the canvas by the wheel with Mod and by the buttons of its status alike, and not the lists of the commander', async () => {
     for (const [tab, kind] of kinds.entries()) {
@@ -259,7 +274,7 @@ suite('App zoom', () => {
     await page.keyboard.press('ControlOrMeta+Home');
     for (const times of [0, 5]) {
       await pressTimes('ControlOrMeta+Equal', times);
-      await untilSettled(() => topRow(editor), 'the editor zoomed');
+      await untilDrawnSettled(() => drawnTopRow(editor), 'the editor zoomed');
       for (const columns of [1, 2, 4, 8]) {
         const room = await page
           .locator(editor.scroller)
