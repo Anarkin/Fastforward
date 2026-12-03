@@ -69,4 +69,17 @@ suite('Git message checks', () => {
       [true, false, false, false],
     );
   });
+
+  test('chooses the folder of a clone from a folder, and checks its target in a folder under a name, each a string', () => {
+    assert.deepStrictEqual(
+      [
+        { type: 'chooseCloneFolder', folder: '/code' },
+        { type: 'chooseCloneFolder', folder: 7 },
+        { type: 'checkCloneTarget', folder: '/code', name: 'a' },
+        { type: 'checkCloneTarget', folder: '/code', name: null },
+        { type: 'checkCloneTarget', folder: {}, name: 'a' },
+      ].map((message) => wellFormed(JSON.parse(JSON.stringify(message)))),
+      [true, false, true, false, false],
+    );
+  });
 });
