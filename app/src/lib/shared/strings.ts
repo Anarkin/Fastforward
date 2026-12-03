@@ -1731,7 +1731,10 @@ export const strings = {
       `Still quitting after ${seconds} s, with ${windows} windows and the pages ${pages || 'none'} open, and the event loop kept alive by ${resources || 'nothing'}`,
     quitUnreadable: (seconds: number, error: string) =>
       `Still quitting after ${seconds} s, but what is open could not be read: ${error}`,
-    quit: (code: number) => `Quit with exit code ${code}`,
+    quitWithoutState: (code: number, error: string) =>
+      `Quit with exit code ${code}, but what is open could not be read: ${error}`,
+    quit: (code: number, windows: number, resources: string) =>
+      `Quit with exit code ${code}, with ${windows} windows open, and the event loop kept alive by ${resources || 'nothing'}`,
     pageGone: (reason: string, exitCode: number) =>
       `The page's process is gone (${reason}, exit code ${exitCode}), loading the page again`,
     pageGoneAgain: (reason: string, exitCode: number) =>

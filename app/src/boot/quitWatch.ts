@@ -34,6 +34,15 @@ function said(read: () => QuitState, seconds: number): string {
   }
 }
 
+function quitSaid(read: () => QuitState, code: number): string {
+  try {
+    const { windows, resources } = read();
+    return strings.log.quit(code, windows, resources.join(', '));
+  } catch (error) {
+    return strings.log.quitWithoutState(code, String(error));
+  }
+}
+
 export function watchQuit(
   app: WatchedApp,
   read: () => QuitState,
@@ -56,6 +65,6 @@ export function watchQuit(
   app.on('quit', (_event, code) => {
     ended = true;
     stop?.();
-    say(strings.log.quit(code));
+    say(quitSaid(read, code));
   });
 }

@@ -86,7 +86,7 @@ suite('Watching a quit', () => {
     assert.strictEqual(time.pending.length, 1);
   });
 
-  test('says the code the app quit with and stops watching, so the last line of a quit that ended says it ended', () => {
+  test('says the code the app quit with, the windows still open and what keeps its event loop alive, and stops watching, as an app that hung on macOS in CI did so after it said it quit', () => {
     const app = quittingApp();
     const time = fakeTimer();
     const said: string[] = [];
@@ -98,7 +98,7 @@ suite('Watching a quit', () => {
     );
     app.emit('before-quit');
     app.emit('quit', 0);
-    assert.deepStrictEqual(said, [strings.log.quit(0)]);
+    assert.deepStrictEqual(said, [strings.log.quit(0, 1, 'FSEvent, Timeout')]);
     assert.strictEqual(time.pending.length, 0);
   });
 
