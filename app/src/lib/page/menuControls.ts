@@ -49,14 +49,14 @@ export function useMenuFocus(
   useLayoutEffect(() => {
     if (focusOnOpen) {
       before.current = document.activeElement;
-      focusOnOpen.current?.focus();
+      focusOnOpen.current?.focus({ preventScroll: true });
     }
   }, [focusOnOpen]);
   useEffect(() => {
     const element = menu.current;
     const previous = focusOnOpen ? before.current : document.activeElement;
     if (focusFirst && !focusOnOpen) {
-      menuItems(element).at(0)?.focus();
+      menuItems(element).at(0)?.focus({ preventScroll: true });
     }
     return () => {
       const active = document.activeElement;

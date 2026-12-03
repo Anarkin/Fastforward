@@ -67,6 +67,7 @@
   box-shadow: var(--popup-drop);
   --scrollbar-round-start: max(0px, var(--radius) - var(--popup-line, 0px));
   --scrollbar-round-end: max(0px, var(--radius) - var(--popup-line, 0px));
+  -webkit-app-region: no-drag;
 }
 
 .menu.filtered-menu {

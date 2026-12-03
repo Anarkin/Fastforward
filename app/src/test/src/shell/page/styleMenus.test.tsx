@@ -28,6 +28,24 @@ const zIndexOf = (className: string) =>
   Number(cascaded(rendered(<div className={className} />), 'z-index'));
 
 suite('Style', () => {
+  test('keeps every menu from dragging the window where it reaches over the tab row, which does, as the first item of a tall submenu pushed up to the top of the window took no pointer there and never opened its own submenu', () => {
+    for (const className of [
+      'menu',
+      'menu context-menu scrolls',
+      'menu submenu scrolls',
+      'menu filtered-menu',
+    ]) {
+      assert.strictEqual(
+        cascaded(
+          withClass(rendered(<div className={className} />), 'menu'),
+          '-webkit-app-region',
+        ),
+        'no-drag',
+        className,
+      );
+    }
+  });
+
   test('starts the labels of every menu alike, leaving the same room before each for an icon, a check or nothing, as an item without an icon started further left than those with one', () => {
     const menu = rendered(
       <ContextMenu

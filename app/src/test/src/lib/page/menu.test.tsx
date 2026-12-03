@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { suite, test } from 'vitest';
+import { suite, test, vi } from 'vitest';
 import { noop } from '../../../helpers/fixtures';
 import { MenuButton } from '../../../../lib/page/menu';
 import { defaultScrolling } from '../../../../lib/page/scrollSettings';
@@ -53,10 +53,14 @@ async function rendered(
   }
 }
 
+const translatedBy = (transform: string) =>
+  parseFloat(/translateX\((-?[\d.]+)px\)/.exec(transform)?.[1] ?? '0');
+
 async function openedMenu(
   tall: number,
   items: Parameters<typeof MenuButton>[0]['items'],
   across = { x: 0, width: 200 },
+  anchored: 'left' | 'right' = 'left',
 ) {
   let seen: { scrolls: boolean; tallest: string; moved: string } | undefined;
   await rendered(
@@ -83,7 +87,12 @@ async function openedMenu(
           value(this: HTMLElement) {
             const scrolls = this.classList.contains('scrolls');
             return window.DOMRect.fromRect({
-              x: across.x + (parseFloat(this.style.marginLeft) || 0),
+              x:
+                across.x +
+                (anchored === 'left'
+                  ? parseFloat(this.style.marginLeft) || 0
+                  : 0) +
+                translatedBy(this.style.transform),
               y: 100,
               width: across.width + (scrolls ? 20 : 0),
               height: tall,
@@ -103,7 +112,7 @@ async function openedMenu(
       seen = {
         scrolls: menu.classList.contains('scrolls'),
         tallest: menu.style.maxHeight,
-        moved: menu.style.marginLeft,
+        moved: menu.style.transform,
       };
     },
   );
@@ -364,7 +373,7 @@ suite('Menu button', () => {
       {
         scrolls: false,
         tallest: '',
-        moved: '-204px',
+        moved: 'translateX(-204px)',
       },
     );
     assert.deepStrictEqual(
@@ -372,7 +381,7 @@ suite('Menu button', () => {
       {
         scrolls: false,
         tallest: '',
-        moved: '-96px',
+        moved: 'translateX(-96px)',
       },
     );
     assert.deepStrictEqual(
@@ -380,9 +389,51 @@ suite('Menu button', () => {
       {
         scrolls: true,
         tallest: '496px',
-        moved: '-224px',
+        moved: 'translateX(-224px)',
       },
     );
+  });
+
+  test('moves a menu anchored by its right edge back inside the window too, as one wider than the room left of its button reached past the left edge, a margin moved it nowhere and it asked to be moved further each time until React gave up', async () => {
+    assert.deepStrictEqual(
+      await openedMenu(
+        300,
+        [{ label: 'One', onClick: noop }],
+        { x: -100, width: 500 },
+        'right',
+      ),
+      { scrolls: false, tallest: '', moved: 'translateX(104px)' },
+    );
+  });
+
+  test('takes the focus as it opens without scrolling what holds it, its filter or its first item, as a menu still past the edge of the window as it opened scrolled the window sideways, which then scrolled back by as much as the menu moved in, so the menu asked to move further each time until React gave up', async () => {
+    for (const filter of ['Find', undefined]) {
+      await rendered(
+        <MenuButton
+          scrolling={defaultScrolling}
+          title="Version"
+          label="007901e"
+          {...(filter !== undefined && { filter })}
+          items={[{ label: 'One', onClick: noop }]}
+        />,
+        async (main, window) => {
+          const focus = vi.spyOn(window.HTMLElement.prototype, 'focus');
+          await act(async () =>
+            main
+              .querySelector<HTMLButtonElement>('.menu-button-trigger')
+              ?.click(),
+          );
+          const focused = focus.mock.calls.map(([options]) => options);
+          focus.mockRestore();
+          assert.ok(focused.length > 0, String(filter));
+          assert.deepStrictEqual(
+            focused,
+            focused.map(() => ({ preventScroll: true })),
+            String(filter),
+          );
+        },
+      );
+    }
   });
 
   test('keeps a menu with a filter as wide as it opened while it is typed in, so what is typed stays readable when nothing is left to list', async () => {

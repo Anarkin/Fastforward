@@ -195,7 +195,8 @@ function Dropdown({
       className={tallest === undefined ? 'menu' : 'menu scrolls'}
       style={{
         maxHeight: tallest,
-        marginLeft: fit && fit.moved !== 0 ? -fit.moved : undefined,
+        transform:
+          fit && fit.moved !== 0 ? `translateX(${-fit.moved}px)` : undefined,
       }}
       role="menu"
       ref={menu}
@@ -266,7 +267,10 @@ function FilteredDropdown({
     <div
       className="menu filtered-menu"
       style={{
-        marginLeft: shift && shift.moved !== 0 ? -shift.moved : undefined,
+        transform:
+          shift && shift.moved !== 0
+            ? `translateX(${-shift.moved}px)`
+            : undefined,
       }}
       role="menu"
       ref={menu}
