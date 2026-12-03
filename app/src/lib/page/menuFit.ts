@@ -63,7 +63,8 @@ export function menuFit(
   const settled =
     fit === undefined
       ? Math.abs(moved) < pixelSlack
-      : withinHalfDevicePixel(was, exact, view.ratio);
+      : Math.abs(was - moved) < pixelSlack ||
+        withinHalfDevicePixel(was, exact, view.ratio);
   return sameLength(fit?.tallest, tallest, view.ratio) && settled
     ? undefined
     : { tallest, moved };

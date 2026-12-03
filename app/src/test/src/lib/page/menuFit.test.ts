@@ -97,6 +97,19 @@ suite('Fitting a menu into the window', () => {
     );
   });
 
+  test('keeps a menu put on the device pixels where it is once it measures as it was put, though that is half a device pixel from where it hangs, as at 100% a menu hanging at half a pixel was put there again at every measure and never held still', () => {
+    assert.strictEqual(
+      menuFit(
+        { tallest: undefined, moved: -0.5 },
+        { left: 101, right: 301, top: 72 },
+        66,
+        false,
+        { ...view, ratio: 1 },
+      ),
+      undefined,
+    );
+  });
+
   test('moves a menu again once it measures half a device pixel or more from where it was put, as when the window was narrowed', () => {
     assert.deepStrictEqual(
       menuFit(
