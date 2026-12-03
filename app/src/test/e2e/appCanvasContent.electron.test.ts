@@ -431,42 +431,44 @@ suite('App canvas content', () => {
     );
   });
 
-  test('makes a new canvas named on Shift+F4 in the commander, empty in a canvas tab of its own, writing its file once it is saved', async () => {
-    const fresh = path.join(folder, 'fresh.canvas');
+  const newCanvas = async (name: string) => {
+    const made = path.join(folder, name);
     await showTab(page, 0);
     await page.locator('.commander-pane').last().click();
     await page.keyboard.press('Shift+F4');
     const prompt = page.locator('.prompt-input');
     await prompt.waitFor();
-    await prompt.fill('fresh.canvas');
+    await prompt.fill(name);
     await prompt.press('Enter');
+    await page
+      .locator('.tabs .tab.active .tab-name', { hasText: name })
+      .waitFor();
+    await page.keyboard.press('ControlOrMeta+S');
+    await untilSettled(
+      () => Promise.resolve(fs.existsSync(made)),
+      'the new file written',
+      { accepted: (written) => written },
+    );
+    await page.keyboard.press('ControlOrMeta+Shift+O');
+    await page
+      .locator('.open-with-menu .menu-item', {
+        hasText: strings.commander.openWithCanvas,
+      })
+      .click();
+    await page.locator('.board-host canvas').first().waitFor();
+    return made;
+  };
+
+  test('makes a new canvas of a file named on Shift+F4 in the commander, which opens it in the editor as any new file, and draws its empty file as an empty canvas once opened with Canvas from the menu of its path', async () => {
+    const fresh = await newCanvas('fresh.canvas');
+    assert.strictEqual(fs.readFileSync(fresh, 'utf8'), '');
     await page
       .locator('.tabs .tab.active .tab-name', { hasText: 'fresh.canvas' })
       .waitFor();
-    await page.locator('.board-host canvas').first().waitFor();
-    assert.strictEqual(fs.existsSync(fresh), false);
-    await page.keyboard.press('ControlOrMeta+S');
-    await untilSettled(
-      () => Promise.resolve(fs.existsSync(fresh)),
-      'the new canvas written',
-      { accepted: (written) => written },
-    );
-    assert.strictEqual(fs.readFileSync(fresh, 'utf8'), '{}');
   });
 
   test('places the first node of a new canvas where the pointer is once it moves, though the pointer had not moved over the canvas before Mod+1, and keeps the view where it was as the nodes change, rather than fitting it to them again', async () => {
-    const placed = path.join(folder, 'placed.canvas');
-    await showTab(page, 0);
-    await page.locator('.commander-pane').last().click();
-    await page.keyboard.press('Shift+F4');
-    const prompt = page.locator('.prompt-input');
-    await prompt.waitFor();
-    await prompt.fill('placed.canvas');
-    await prompt.press('Enter');
-    await page
-      .locator('.tabs .tab.active .tab-name', { hasText: 'placed.canvas' })
-      .waitFor();
-    await page.locator('.board-host canvas').first().waitFor();
+    const placed = await newCanvas('placed.canvas');
     await page.locator('.board-body').focus();
     await page.keyboard.press('ControlOrMeta+1');
     const seen = await seenBoard();

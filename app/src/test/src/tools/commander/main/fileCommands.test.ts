@@ -28,7 +28,7 @@ suite('Commander tool', () => {
         ),
       },
     ]);
-    assert.strictEqual(tool.folderOf(tab), root);
+    assert.strictEqual(tool.pathOf(tab), root);
   });
   test('acts on the files a page names only in the folder it names, which the side must still show, as Delete right after Backspace trashed a file of the same name in the folder the side went to, and F4 would edit one', async () => {
     const {
@@ -147,13 +147,13 @@ suite('Commander tool', () => {
       },
     );
     assert.strictEqual(page.listings().length, listings);
-    assert.strictEqual(tool.folderOf(tab), root);
+    assert.strictEqual(tool.pathOf(tab), root);
     assert.deepStrictEqual(clipboard.files, [at('same.txt')]);
     assert.deepStrictEqual(dragged, []);
     assert.deepStrictEqual(edited, []);
     assert.deepStrictEqual(renamed, []);
   });
-  test('opens a file named as new in an editor tab, and one named as a canvas in any case in a canvas tab of its own, either made once saved', async () => {
+  test('opens a file named as new in an editor tab, made once saved, one named as a canvas too, as a new file is text to type in whatever it is named', async () => {
     const { tool, page, send, edited, tabsOpened } = commander({ [root]: [] });
     await tool.show(page, tab);
     const named = { tab: '1', side: 'right', folder: root } as const;
@@ -161,10 +161,7 @@ suite('Commander tool', () => {
     await send({ type: 'newFile', ...named, name: 'Plan.Canvas' });
     assert.deepStrictEqual(
       { edited, tabsOpened },
-      {
-        edited: [at('notes.txt')],
-        tabsOpened: [['canvas', [at('Plan.Canvas')], true]],
-      },
+      { edited: [at('notes.txt'), at('Plan.Canvas')], tabsOpened: [] },
     );
   });
 

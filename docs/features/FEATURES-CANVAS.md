@@ -13,7 +13,7 @@
 | Restore after a restart | Open the canvases again once the app starts | Common | ✅ |  |
 | Follow changes | Draw a canvas anew once its file changes | Common | ✅ |  |
 | Save | Write the canvas | Core | ✅ | Written as Obsidian writes a canvas; a read-only file refused |
-| New canvas | Make a canvas | Core | ✅ | Only from the commander, by a name ending in .canvas |
+| New canvas | Make a canvas | Core | 🟡 | An empty file opened with Canvas, as Shift+F4 in the commander makes in the editor |
 | Export | Save the canvas as an image | Core | ❌ |  |
 | Collaboration | Edit a canvas with others at once | Common | ❌ |  |
 
