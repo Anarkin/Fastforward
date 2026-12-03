@@ -19,7 +19,11 @@ on:
       scale:
         description: The scale to start the apps at, as the Windows jobs of CI start them at 1.25; none for the scale of the screen
         type: string
-        default: ''
+        default: ""
+      every:
+        description: Run every time though one fails, to measure how often they fail, rather than stopping at the first failure
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -62,15 +66,19 @@ jobs:
         env:
           FILES: ${{ inputs.files }}
           TIMES: ${{ inputs.times }}
+          EVERY: ${{ inputs.every }}
         run: |
           $failed = 0
+          $ran = 0
           foreach ($run in 1..[int]$env:TIMES) {
             Write-Output "::group::Run $run of $env:TIMES"
             npx vitest run @($env:FILES -split ' ' | Where-Object { $_ })
             if ($LASTEXITCODE -ne 0) { $failed++ }
+            $ran = $run
             Write-Output "::endgroup::"
+            if ($failed -ne 0 -and $env:EVERY -ne 'true') { break }
           }
-          "$failed of $env:TIMES runs failed" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "$failed of $ran runs failed, of $env:TIMES asked" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
           if ($failed -ne 0) { exit 1 }
       - name: Run the files again and again
         if: runner.os != 'Windows'
@@ -78,8 +86,10 @@ jobs:
         env:
           FILES: ${{ inputs.files }}
           TIMES: ${{ inputs.times }}
+          EVERY: ${{ inputs.every }}
         run: |
           failed=0
+          ran=0
           for run in $(seq 1 "$TIMES"); do
             echo "::group::Run $run of $TIMES"
             if [ "$RUNNER_OS" = Linux ]; then
@@ -87,7 +97,11 @@ jobs:
             else
               npx vitest run $FILES || failed=$((failed + 1))
             fi
+            ran=$run
             echo "::endgroup::"
+            if [ "$failed" -ne 0 ] && [ "$EVERY" != true ]; then
+              break
+            fi
           done
-          echo "$failed of $TIMES runs failed" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "$failed of $ran runs failed, of $TIMES asked" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$failed" -eq 0 ]
