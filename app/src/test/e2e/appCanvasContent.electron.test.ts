@@ -35,12 +35,20 @@ suite('App canvas content', () => {
     const box = await page.locator('.board-host').boundingBox();
     const ratio = await page.evaluate(() => devicePixelRatio);
     assert.ok(seen !== undefined && box !== null);
-    return {
+    const point = {
       x:
         box.x +
         (cell.column - seen.origin.column + 0.5) * (seen.advance / ratio),
       y: box.y + (cell.row - seen.origin.row + 0.5) * (seen.rowHeight / ratio),
     };
+    assert.ok(
+      point.x >= box.x &&
+        point.x < box.x + box.width &&
+        point.y >= box.y &&
+        point.y < box.y + box.height,
+      `the cell ${JSON.stringify(cell)} is on the canvas shown, ${String(box.width)} by ${String(box.height)}, from ${JSON.stringify(seen.origin)}`,
+    );
+    return point;
   };
 
   const advanceSeen = async () => (await seenBoard())?.advance ?? 0;
@@ -348,7 +356,7 @@ suite('App canvas content', () => {
       ({ clipboard }, copied) => clipboard.writeText(`"${copied}"`),
       note,
     );
-    const empty = await pointAt({ column: 80, row: 30 });
+    const empty = await pointAt({ column: 80, row: 16 });
     await page.mouse.click(empty.x, empty.y);
     await page.keyboard.press('ControlOrMeta+V');
     await page.keyboard.press('ControlOrMeta+S');
@@ -362,7 +370,7 @@ suite('App canvas content', () => {
     await app.evaluate(({ clipboard }) =>
       clipboard.writeText('https://example.invalid/pasted'),
     );
-    const empty = await pointAt({ column: 60, row: 25 });
+    const empty = await pointAt({ column: 115, row: 5 });
     await page.mouse.click(empty.x, empty.y);
     await page.keyboard.press('ControlOrMeta+V');
     await page.keyboard.press('ControlOrMeta+S');

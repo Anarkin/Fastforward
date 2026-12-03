@@ -334,12 +334,20 @@ suite('App canvas', () => {
     const box = await page.locator('.board-host').boundingBox();
     const ratio = await page.evaluate(() => devicePixelRatio);
     assert.ok(seen !== undefined && box !== null);
-    return {
+    const point = {
       x:
         box.x +
         (cell.column - seen.origin.column + 0.5) * (seen.advance / ratio),
       y: box.y + (cell.row - seen.origin.row + 0.5) * (seen.rowHeight / ratio),
     };
+    assert.ok(
+      point.x >= box.x &&
+        point.x < box.x + box.width &&
+        point.y >= box.y &&
+        point.y < box.y + box.height,
+      `the cell ${JSON.stringify(cell)} is on the canvas shown, ${String(box.width)} by ${String(box.height)}, from ${JSON.stringify(seen.origin)}`,
+    );
+    return point;
   };
 
   const drawnAt = async (cell: Placed) => {
@@ -534,7 +542,7 @@ suite('App canvas', () => {
   });
 
   test('extends what a double click on a word of a node selected by whole words as it is dragged, as the editor and the views extend it, rather than from where the second press fell', async () => {
-    const spot = await pointAt({ column: 2, row: 28 });
+    const spot = await pointAt({ column: 75, row: 12 });
     await page.mouse.move(spot.x, spot.y);
     await page.keyboard.press('ControlOrMeta+1');
     await page.mouse.click(spot.x, spot.y);
