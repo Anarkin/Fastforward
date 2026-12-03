@@ -1,7 +1,7 @@
 import type { Locator, Page } from 'playwright-core';
 import type { SeenLine } from '../../tools/commander/page/lineRecords';
 import { waitFor } from '../helpers/fixtures';
-import { untilSettled } from './waits';
+import { onceTwoFramesDrawn, untilSettled } from './waits';
 
 export interface ShownRow {
   readonly name: string;
@@ -104,11 +104,56 @@ export const selectedText = async (pane: Locator): Promise<string> => {
   return line === undefined ? '' : lineText(line);
 };
 
+const scrolledOn = (
+  pane: Locator,
+  before: number | undefined,
+): Promise<number> =>
+  pane.evaluate((side, last) => {
+    const list = side
+      .querySelector('.commander-layer')
+      ?.closest('.virtual-rows');
+    if (!(list instanceof HTMLElement)) {
+      return 0;
+    }
+    const now = list.scrollTop;
+    list.scrollTop =
+      last !== undefined && now > 0 && now <= last
+        ? 0
+        : now + list.clientHeight / 2;
+    return now;
+  }, before);
+
+const reachedLineOf = async (
+  pane: Locator,
+  match: LineMatch,
+): Promise<{ line: SeenLine; scrolled: boolean }> => {
+  let found: SeenLine | undefined;
+  let scrolled = false;
+  let before: number | undefined;
+  await waitFor(
+    async () => {
+      const lines = await linesShown(pane);
+      found = lines.find((line) => matches(line, match));
+      if (found === undefined && lines.length > 0) {
+        before = await scrolledOn(pane, before);
+        scrolled = true;
+        await onceTwoFramesDrawn(pane.page());
+      }
+      return found !== undefined;
+    },
+    `a line of ${nameOf(match)} drawn, the list scrolled to it`,
+  );
+  if (found === undefined) {
+    throw new Error(`No line of ${nameOf(match)}`);
+  }
+  return { line: found, scrolled };
+};
+
 const settledLineOf = async (
   pane: Locator,
   match: LineMatch,
 ): Promise<SeenLine> => {
-  await lineOf(pane, match);
+  await reachedLineOf(pane, match);
   const settled = await untilSettled(
     async () => (await linesShown(pane)).find((line) => matches(line, match)),
     `the line of ${nameOf(match)} at rest`,
@@ -144,7 +189,11 @@ export async function clickLine(
   match: LineMatch,
   { button = 'left', clickCount = 1, modifiers = [], at }: Pressing = {},
 ): Promise<void> {
-  const { x, y } = pointOf(await lineOf(pane, match), at);
+  const reached = await reachedLineOf(pane, match);
+  const line = reached.scrolled
+    ? await settledLineOf(pane, match)
+    : reached.line;
+  const { x, y } = pointOf(line, at);
   await page.mouse.move(x, y);
   for (const key of modifiers) {
     await page.keyboard.down(key);
@@ -164,7 +213,7 @@ export async function clickBox(
   pane: Locator,
   match: LineMatch,
 ): Promise<void> {
-  const line = await lineOf(pane, match);
+  const { line } = await reachedLineOf(pane, match);
   await clickLine(page, pane, match, { at: onBoxOf(line) });
 }
 
@@ -173,8 +222,8 @@ export async function pointedLine(
   pane: Locator,
   match: LineMatch,
 ): Promise<Locator> {
-  const line = await lineOf(pane, match);
   await hoverLine(page, pane, match);
+  const line = await lineOf(pane, match);
   const pointed = pane.locator(
     `.commander-pointed[data-key=${JSON.stringify(line.key)}]`,
   );
