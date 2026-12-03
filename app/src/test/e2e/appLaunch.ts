@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { _electron, type ElectronApplication } from 'playwright-core';
 import { strings } from '../../lib/shared/strings';
 import { lastLogged, rememberProfile } from './appLogs';
-import { fsyncTook, threadsSampled } from './hangSample';
+import { fsyncTook, groupListed, threadsSampled } from './hangSample';
 
 export const appFolder = path.join(__dirname, '..', '..', '..');
 
@@ -76,12 +76,19 @@ export async function closeOrKill(app: ElectronApplication): Promise<void> {
   const answering = answeringToQuit(app, ended.signal);
   let logged: string[] | undefined;
   let sampled: string[] = [];
+  let group: string[] = [];
   let flushed = 0;
+  const closeStarted = Date.now();
+  let exitedAfter: number | undefined;
+  app.process().once('exit', () => {
+    exitedAfter = Date.now() - closeStarted;
+  });
   try {
     await within(closing, 'the app to close');
   } catch {
     const profile = profileOf.get(app) ?? '';
     logged = lastLogged(profile, 40);
+    group = groupListed(app.process().pid);
     flushed = fsyncTook(profile === '' ? os.tmpdir() : profile);
     sampled = threadsSampled(app.process().pid);
     killWithChildren(app.process());
@@ -94,6 +101,10 @@ export async function closeOrKill(app: ElectronApplication): Promise<void> {
     throw new Error(
       [
         `The app did not quit within 10 seconds and was killed, the last lines it logged:\n${logged.join('\n')}`,
+        exitedAfter === undefined
+          ? 'Its main process had not exited'
+          : `Its main process exited ${exitedAfter} ms after the close began, but its output stayed open`,
+        `The processes of its group:\n${group.join('\n')}`,
         `A write of 4 KB and its flush beside its profile took ${Math.round(flushed)} ms`,
         ...(sampled.length > 0
           ? [
@@ -109,6 +120,15 @@ function killWithChildren(child: ChildProcess): void {
   if (process.platform === 'win32' && child.pid !== undefined) {
     spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f']);
     return;
+  }
+  if (child.pid !== undefined) {
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+      return;
+    } catch {
+      child.kill('SIGKILL');
+      return;
+    }
   }
   child.kill('SIGKILL');
 }

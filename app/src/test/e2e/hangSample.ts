@@ -43,6 +43,25 @@ export function everyThreadOf(sample: string, frames: number): string[] {
   return kept;
 }
 
+export function processesOfGroup(listed: string, group: number): string[] {
+  const [header = '', ...rows] = listed.split('\n');
+  return [
+    header,
+    ...rows.filter((row) => row.trim().split(/\s+/)[2] === String(group)),
+  ];
+}
+
+export function groupListed(group: number | undefined): string[] {
+  if (process.platform === 'win32' || group === undefined) {
+    return [];
+  }
+  const listed = spawnSync('ps', ['-axo', 'pid,ppid,pgid,stat,etime,command'], {
+    encoding: 'utf8',
+    timeout: 10_000,
+  });
+  return processesOfGroup(listed.stdout, group).map((row) => row.slice(0, 200));
+}
+
 export function fsyncTook(folder: string): number {
   const file = path.join(folder, 'fsync-probe');
   const started = performance.now();

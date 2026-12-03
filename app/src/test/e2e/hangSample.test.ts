@@ -3,7 +3,12 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
-import { everyThreadOf, fsyncTook, mainThreadOf } from './hangSample';
+import {
+  everyThreadOf,
+  fsyncTook,
+  mainThreadOf,
+  processesOfGroup,
+} from './hangSample';
 
 const sample = [
   'Analysis of sampling Electron (pid 4242) every 1 millisecond',
@@ -56,5 +61,22 @@ suite('Sampling an app that did not quit', () => {
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
     }
+  });
+
+  test('keeps the processes of the group of the app, with their states, as the end of the app is told only once every process holding its output has ended, its helpers too', () => {
+    const listed = [
+      '  PID  PPID  PGID STAT     ELAPSED COMMAND',
+      '  700     1   700 Ss    01:00:00 /sbin/launchd',
+      '15967 15628 15967 E        00:17 Electron --inspect=0 /app',
+      '15970 15967 15967 S        00:16 Electron Helper (GPU) --type=gpu-process',
+      '15999 15628 15628 S        00:30 node vitest',
+      '16001 15970 15967 Z        00:01 (Electron Helper)',
+    ].join('\n');
+    assert.deepStrictEqual(processesOfGroup(listed, 15967), [
+      '  PID  PPID  PGID STAT     ELAPSED COMMAND',
+      '15967 15628 15967 E        00:17 Electron --inspect=0 /app',
+      '15970 15967 15967 S        00:16 Electron Helper (GPU) --type=gpu-process',
+      '16001 15970 15967 Z        00:01 (Electron Helper)',
+    ]);
   });
 });
