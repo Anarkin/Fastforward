@@ -41,3 +41,17 @@ export async function spelledFrom(
   );
   return (await sameFolder(reached, folder)) ? reached : folder;
 }
+
+export async function realPathReached(folder: string): Promise<string> {
+  const below: string[] = [];
+  for (let at = path.resolve(folder); ; at = path.dirname(at)) {
+    try {
+      return path.join(await fs.realpath(at), ...below.toReversed());
+    } catch {
+      if (path.dirname(at) === at) {
+        return path.resolve(folder);
+      }
+      below.push(path.basename(at));
+    }
+  }
+}

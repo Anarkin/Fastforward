@@ -178,6 +178,25 @@ suite('Git tool of worktrees', () => {
     }
   });
 
+  test('keeps a gone worktree git still lists however the path to it is spelled, through a link or the short names of Windows, as git lists it by its real path and the tab forgot it where the two spellings differed', async () => {
+    const linked = path.join(folder, 'app.worktrees.link');
+    fs.symlinkSync(path.join(folder, 'app.worktrees'), linked, 'junction');
+    const view = await openView(log, [repository.root], false);
+    try {
+      await gitState(view.store).update(worktreesKey, {
+        [repository.root]: path.join(linked, 'gone'),
+      });
+      await view.connection.receive({ type: 'ready' });
+      assert.match(
+        plainOf(view.page.last('error')?.message ?? ''),
+        /is not a git repository/,
+      );
+    } finally {
+      view.connection.dispose();
+      fs.rmSync(linked, { force: true, recursive: false });
+    }
+  });
+
   test('opens the repository itself once git removed the worktree it showed last, as a tab left on a removed worktree said it was no repository and had no other worktree to switch back to', async () => {
     const own = await tempRepository(path.join(folder, 'removed'));
     await own.commit('a');

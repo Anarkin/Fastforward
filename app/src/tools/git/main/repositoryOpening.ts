@@ -1,5 +1,5 @@
 import { gitErrorText } from '../../../lib/main/errorText';
-import { isFolder, spellingOf } from './folders';
+import { isFolder, realPathReached, spellingOf } from './folders';
 import {
   listWorktrees,
   locateRepository,
@@ -165,10 +165,11 @@ export class RepositoryOpening {
     const listed = await listWorktrees(this.gitPath(), repository).catch(
       () => undefined,
     );
-    if (
-      listed === undefined ||
-      listed.some(({ path }) => sameRoot(path, kept))
-    ) {
+    const real = await realPathReached(kept);
+    const reals = await Promise.all(
+      (listed ?? []).map(({ path }) => realPathReached(path)),
+    );
+    if (listed === undefined || reals.some((each) => sameRoot(each, real))) {
       return;
     }
     await this.storage.setWorktree(repository, repository);
