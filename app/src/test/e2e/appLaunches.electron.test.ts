@@ -1,3 +1,4 @@
+import { pathMenuItem } from './pathMenuItems';
 import { brand } from '../../lib/shared/brand';
 import * as assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
@@ -111,9 +112,7 @@ suite('App started from a terminal', () => {
         const popup = page.locator('.open-with-popup');
         await popup.waitFor();
         await waitForFocus(
-          popup.locator('.open-with-menu .menu-item', {
-            hasText: strings.commander.openWithGit,
-          }),
+          pathMenuItem(popup, strings.commander.openWithGit),
           'Open with Git',
         );
         await page.keyboard.press('Enter');
@@ -284,9 +283,7 @@ suite('App without git', () => {
       const popup = page.locator('.open-with-popup');
       await popup.waitFor();
       await waitForFocus(
-        popup.locator('.open-with-menu .menu-item', {
-          hasText: strings.commander.openWithCommander,
-        }),
+        pathMenuItem(popup, strings.commander.openWithCommander),
         'Open with Commander',
       );
       await page.keyboard.press('Enter');

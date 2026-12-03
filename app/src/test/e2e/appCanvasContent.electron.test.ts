@@ -1,3 +1,4 @@
+import { pathMenuItem } from './pathMenuItems';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -450,11 +451,10 @@ suite('App canvas content', () => {
       { accepted: (written) => written },
     );
     await page.keyboard.press('ControlOrMeta+Shift+O');
-    await page
-      .locator('.open-with-menu .menu-item', {
-        hasText: strings.commander.openWithCanvas,
-      })
-      .click();
+    await pathMenuItem(
+      page.locator('.open-with-popup'),
+      strings.commander.openWithCanvas,
+    ).click();
     await page.locator('.board-host canvas').first().waitFor();
     return made;
   };

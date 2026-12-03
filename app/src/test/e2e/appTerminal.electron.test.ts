@@ -1,3 +1,4 @@
+import { pathMenuItem } from './pathMenuItems';
 import * as assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -434,9 +435,7 @@ suite('Terminal', () => {
       return false;
     }, 'the folder the shell went to');
     await waitForFocus(
-      popup.locator('.open-with-menu .menu-item', {
-        hasText: strings.commander.openWithCommander,
-      }),
+      pathMenuItem(popup, strings.commander.openWithCommander),
       'Open with Commander',
     );
     await page.keyboard.press('Enter');
