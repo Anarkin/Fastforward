@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { suite, test } from 'vitest';
+import { beforeEach, suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
 import { waitFor } from '../helpers/fixtures';
 import {
@@ -15,7 +15,7 @@ import {
 } from './commanderAppFixtures';
 import { grayPng, withOrientation } from './images';
 import { untilSettled } from './waits';
-import { linesCount, linesShown } from './commanderRows';
+import { linesCount, linesShown, untilLines } from './commanderRows';
 import {
   clickTile,
   selectedTile,
@@ -123,8 +123,45 @@ const place = async () => {
 
 const selectedName = () => selectedTile(right());
 
+const folderShown = () => right().locator('.column-name').textContent();
+
+const startFromDetailsOfOpened = async () => {
+  const tabs = page.locator('.tabs [role="tab"]');
+  for (let count = await tabs.count(); count > 1; count--) {
+    await tabs
+      .nth(count - 1)
+      .locator('.tab-close')
+      .click();
+    await waitFor(
+      async () => (await tabs.count()) === count - 1,
+      'a tab an earlier test left open closed',
+    );
+  }
+  if ((await page.locator('.viewer').count()) > 0) {
+    await page.keyboard.press('Escape');
+    await page.locator('.viewer').waitFor({ state: 'detached' });
+  }
+  await right().locator('.virtual-rows').focus();
+  await page.keyboard.press('ControlOrMeta+1');
+  await right().locator('.commander-header').waitFor();
+  if ((await folderShown()) !== opened) {
+    const field = page.locator('.prompt-input');
+    await page.keyboard.press('Control+Shift+F6');
+    await field.waitFor();
+    await page.keyboard.type(opened);
+    await page.keyboard.press('Enter');
+    await field.waitFor({ state: 'detached' });
+    await waitFor(
+      async () => (await folderShown()) === opened,
+      'the folder the tests start from',
+    );
+  }
+  await untilLines(right());
+};
+
 suite('App commander', () => {
   sharedCommanderApp();
+  beforeEach(startFromDetailsOfOpened);
 
   test('shows a side as thumbnails on Mod+2, each file and folder a tile of its icon, name, size and date, moving among them as on a grid, and as details again on Mod+1, for its tab only, another tab showing details', async () => {
     const tiles = path.join(opened, 'tiles');
@@ -199,8 +236,8 @@ suite('App commander', () => {
     assert.ok((await rowNames()).includes('t7.txt'));
     await page.keyboard.press('ControlOrMeta+2');
     await waitFor(
-      async () => (await tileNames(right())).length === 8,
-      'the thumbnails again',
+      async () => (await selectedTile(right())) === names.at(-1),
+      'the thumbnails again, the last tile selected still',
     );
 
     await page.locator('.tab-add').click();
@@ -223,8 +260,8 @@ suite('App commander', () => {
       'the other tab closed',
     );
     await waitFor(
-      async () => (await tileNames(right())).length === 8,
-      'the thumbnails of the first tab again',
+      async () => (await selectedTile(right())) === names.at(-1),
+      'the thumbnails of the first tab again, the last tile selected still',
     );
     assert.strictEqual(await layoutShown(), 'thumbnails');
     await clickTile(page, right());

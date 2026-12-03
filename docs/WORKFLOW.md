@@ -79,3 +79,5 @@
 - Read every failed job of a CI run once it has ended, not only the one `push` names first, as it stops at the first; one fix pushed for one job left the same failure in three others
 - Close an app a test of your own starts in a `finally`, as one that timed out first left its windows open
 - Take no failure of CI for flaky before a stress run of its file, and of its shard if the file alone never fails: a menu that never settled froze the page in 3 runs of 5 of its shard on Windows, yet passed every run of its file alone, and was taken for flaky
+- Take the rows and tiles a list draws on its canvas for those in sight, never for every one it lists: a side of the commander scrolled to its last tile rests a whole row down, so a test that waited for all 8 tiles failed every night at 150% and 175%, and on macOS once its 1024 by 737 window fell 12 pixels short
+- Start each test of a file that shares an app from the state it needs, in a `beforeEach`, as one test that failed in thumbnails failed the 7 after it in the commander
