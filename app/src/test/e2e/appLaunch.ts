@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { _electron, type ElectronApplication } from 'playwright-core';
 import { strings } from '../../lib/shared/strings';
 import { lastLogged, rememberProfile } from './appLogs';
-import { fsyncTook, groupListed, threadsSampled } from './hangSample';
+import { fsyncTook, groupListed, kernelStacksOf } from './hangSample';
 
 export const appFolder = path.join(__dirname, '..', '..', '..');
 
@@ -96,7 +96,7 @@ export async function closeOrKill(app: ElectronApplication): Promise<void> {
     logged = lastLogged(profile, 40);
     group = groupListed(launched?.child.pid);
     flushed = fsyncTook(profile === '' ? os.tmpdir() : profile);
-    sampled = threadsSampled(launched?.child.pid);
+    sampled = kernelStacksOf(launched?.child.pid);
     if (launched !== undefined) {
       killWithChildren(launched.child);
     }
@@ -116,7 +116,7 @@ export async function closeOrKill(app: ElectronApplication): Promise<void> {
         `A write of 4 KB and its flush beside its profile took ${Math.round(flushed)} ms`,
         ...(sampled.length > 0
           ? [
-              `Its threads, sampled before it was killed:\n${sampled.join('\n')}`,
+              `Its threads, the kernel's frames too, dumped before it was killed:\n${sampled.join('\n')}`,
             ]
           : []),
       ].join('\n'),

@@ -8,6 +8,6 @@
     "attrib",
     "mountvol",
     "mkfifo",
-    "sample"
+    "sudo"
   ]
 }

@@ -3,46 +3,6 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-const threadStart = /^\s+\d+ Thread_/;
-
-export function mainThreadOf(sample: string, count: number): string[] {
-  const lines = sample.split('\n');
-  const start = lines.findIndex(
-    (line) => threadStart.test(line) && line.includes('com.apple.main-thread'),
-  );
-  if (start === -1) {
-    return lines.filter((line) => line !== '').slice(0, count);
-  }
-  const end = lines.findIndex(
-    (line, index) => index > start && !line.startsWith('    +'),
-  );
-  return lines.slice(start, end === -1 ? undefined : end).slice(0, count);
-}
-
-export function everyThreadOf(sample: string, frames: number): string[] {
-  const kept: string[] = [];
-  let thread: string[] = [];
-  const ended = () => {
-    const [header, ...stack] = thread;
-    if (header !== undefined) {
-      kept.push(header.trim(), ...stack.slice(-frames));
-    }
-    thread = [];
-  };
-  for (const line of sample.split('\n')) {
-    if (threadStart.test(line)) {
-      ended();
-      thread = [line];
-    } else if (thread.length > 0 && line.startsWith('    +')) {
-      thread.push(line);
-    } else {
-      ended();
-    }
-  }
-  ended();
-  return kept;
-}
-
 export function processesOfGroup(listed: string, group: number): string[] {
   const [header = '', ...rows] = listed.split('\n');
   return [
@@ -62,6 +22,48 @@ export function groupListed(group: number | undefined): string[] {
   return processesOfGroup(listed.stdout, group).map((row) => row.slice(0, 200));
 }
 
+export function processSectionOf(
+  spindump: string,
+  pid: number,
+  count: number,
+): string[] {
+  const lines = spindump.split('\n');
+  const start = lines.findIndex(
+    (line) => line.startsWith('Process:') && line.includes(`[${pid}]`),
+  );
+  if (start === -1) {
+    return lines.filter((line) => line !== '').slice(0, count);
+  }
+  const end = lines.findIndex(
+    (line, index) => index > start && line.startsWith('Process:'),
+  );
+  return lines
+    .slice(start, end === -1 ? undefined : end)
+    .filter((line) => line !== '')
+    .slice(0, count);
+}
+
+export function kernelStacksOf(pid: number | undefined): string[] {
+  if (process.platform !== 'darwin' || pid === undefined) {
+    return [];
+  }
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'spindump-'));
+  const file = path.join(folder, 'spindump.txt');
+  try {
+    const dumped = spawnSync(
+      'sudo',
+      ['-n', 'spindump', String(pid), '1', '-file', file],
+      { encoding: 'utf8', timeout: 40_000 },
+    );
+    const written = fs.existsSync(file)
+      ? fs.readFileSync(file, 'utf8')
+      : `${dumped.stdout}${dumped.stderr}spindump ended with ${String(dumped.status ?? dumped.signal)}`;
+    return processSectionOf(written, pid, 150);
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 export function fsyncTook(folder: string): number {
   const file = path.join(folder, 'fsync-probe');
   const started = performance.now();
@@ -74,33 +76,4 @@ export function fsyncTook(folder: string): number {
     fs.rmSync(file, { force: true });
   }
   return performance.now() - started;
-}
-
-export function threadsSampled(pid: number | undefined): string[] {
-  if (process.platform !== 'darwin' || pid === undefined) {
-    return [];
-  }
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hang-'));
-  const file = path.join(folder, 'sample.txt');
-  try {
-    const sampled = spawnSync(
-      'sample',
-      [String(pid), '1', '-mayDie', '-file', file],
-      { encoding: 'utf8', timeout: 40_000 },
-    );
-    const written = fs.existsSync(file)
-      ? fs.readFileSync(file, 'utf8')
-      : [
-          sampled.stdout,
-          sampled.stderr,
-          `sample ended with ${String(sampled.status ?? sampled.signal)}${sampled.error === undefined ? '' : `: ${sampled.error.message}`}`,
-        ].join('\n');
-    return [
-      ...mainThreadOf(written, 120),
-      'The deepest frames of every thread:',
-      ...everyThreadOf(written, 8),
-    ];
-  } finally {
-    fs.rmSync(folder, { recursive: true, force: true });
-  }
 }
