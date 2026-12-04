@@ -73,6 +73,36 @@ suite('State file', () => {
     assert.strictEqual(reopened.get('solo'), true);
   });
 
+  test('writes nothing for a change that leaves the file as it read or last wrote it, as each window saved its place as it closed, unchanged, so every quit wrote and flushed the same state again, which took seconds on a disk that stalled', async () => {
+    const place = { '1': { maximized: false } };
+    await new JsonFileStore(file).update('windowPlaces', place);
+    const store = new JsonFileStore(file);
+    const rename = fs.promises.rename;
+    let writes = 0;
+    Reflect.set(fs.promises, 'rename', (...args: Parameters<typeof rename>) => {
+      writes++;
+      return rename(...args);
+    });
+    try {
+      await store.update('windowPlaces', { '1': { maximized: false } });
+      assert.strictEqual(writes, 0);
+      await store.update('windowPlaces', { '1': { maximized: true } });
+      assert.strictEqual(writes, 1);
+      await store.update('windowPlaces', { '1': { maximized: true } });
+      assert.strictEqual(writes, 1);
+      await Promise.all([
+        store.update('windowPlaces', place),
+        store.update('windowPlaces', { '1': { maximized: true } }),
+      ]);
+      assert.strictEqual(writes, 1);
+    } finally {
+      Reflect.set(fs.promises, 'rename', rename);
+    }
+    assert.deepStrictEqual(new JsonFileStore(file).get('windowPlaces'), {
+      '1': { maximized: true },
+    });
+  });
+
   test('merges the changes of a run into a state file that was not there at its start and came since, as on a drive mounted late, rather than writing over its tabs and bookmarks', async () => {
     const late = path.join(folder, 'late', 'state.json');
     fs.writeFileSync(path.dirname(late), 'no drive here yet');

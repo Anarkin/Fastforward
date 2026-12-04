@@ -60,13 +60,15 @@ export class JsonFileStore implements Store {
   private readonly changedUnread = new Map<string, Change>();
   private writing: Promise<void> = Promise.resolve();
   private waiting = false;
+  private written: string | undefined;
 
   constructor(
     private readonly file: string,
     private readonly read: Reader = readText,
   ) {
-    const { values, problem, absent } = readJson(file, read, heldAtStart);
+    const { values, problem, absent, text } = readJson(file, read, heldAtStart);
     this.values = values ?? {};
+    this.written = text;
     this.unreadable = values === undefined;
     this.unwritten = absent === true;
     this.problems = problem === undefined ? [] : [problem];
@@ -98,10 +100,12 @@ export class JsonFileStore implements Store {
         .catch(() => undefined)
         .then(() => {
           this.waiting = false;
-          return writeAtomically(
-            this.file,
-            JSON.stringify(this.values, undefined, 2),
-          ).then(() => {
+          const text = JSON.stringify(this.values, undefined, 2);
+          if (text === this.written) {
+            return undefined;
+          }
+          return writeAtomically(this.file, text).then(() => {
+            this.written = text;
             this.unwritten = false;
             this.changedUnread.clear();
           });
@@ -158,6 +162,7 @@ function readJson(
   values: Record<string, unknown> | undefined;
   problem?: Sentence;
   absent?: true;
+  text?: string;
 } {
   const text = readWhileHeld(file, read, holding);
   if (text === undefined) {
@@ -172,7 +177,7 @@ function readJson(
   try {
     const parsed: unknown = JSON.parse(text);
     if (isObject(parsed)) {
-      return { values: { ...parsed } };
+      return { values: { ...parsed }, text };
     }
   } catch {}
   const copy = `${file}.corrupt`;
