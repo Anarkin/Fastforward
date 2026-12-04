@@ -133,6 +133,7 @@ export function VirtualRows({
   const fixedHeight = fixedRowHeight ?? measuredHeight;
   const { observeOffset, offsetSeen } = useSeenOffsets<HTMLDivElement>();
   const follower = useRef<RowFollower>(undefined);
+  const committing = useRef(false);
   const slotsOf = useRowSlots();
   const rowsNow = useLaterRows(
     (range: Parameters<typeof defaultRangeExtractor>[0]) => {
@@ -206,7 +207,13 @@ export function VirtualRows({
       perNotch,
       smooth,
       settles,
-      onPlace: (top) => offsetSeen.current?.(top),
+      onPlace: (top) => {
+        if (committing.current) {
+          queueMicrotask(() => offsetSeen.current?.(top));
+        } else {
+          offsetSeen.current?.(top);
+        }
+      },
     });
     follower.current = following;
     const measure = () => setRoomHeight(room());
@@ -276,11 +283,16 @@ export function VirtualRows({
       return;
     }
     if (follower.current) {
-      follower.current.scrollTo(
-        offset,
-        performance.now() - keyed.current < keyReveals ||
-          revealGlides(scrolled, offset, rowHeight(), element.clientHeight),
-      );
+      committing.current = true;
+      try {
+        follower.current.scrollTo(
+          offset,
+          performance.now() - keyed.current < keyReveals ||
+            revealGlides(scrolled, offset, rowHeight(), element.clientHeight),
+        );
+      } finally {
+        committing.current = false;
+      }
     } else {
       virtualizer.scrollToOffset(offset);
     }

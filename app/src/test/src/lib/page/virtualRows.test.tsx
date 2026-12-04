@@ -13,7 +13,8 @@ async function inWholeRows(
     readonly main: Element;
     readonly scroller: Element;
     readonly window: JSDOM['window'];
-  }) => void,
+    readonly select: (key: string) => void;
+  }) => void | Promise<void>,
   recycled = false,
 ): Promise<void> {
   const dom = new JSDOM('<!doctype html><main></main>', {
@@ -62,26 +63,30 @@ async function inWholeRows(
     assert.ok(main);
     const root = createRoot(main);
     const keys = Array.from({ length: 1000 }, (_, index) => `row:${index}`);
-    await act(async () =>
-      root.render(
-        <VirtualRows
-          scrolling={{ ...defaultScrolling, smooth: false }}
-          rows={{
-            count: keys.length,
-            keyOf: (index: number) => keys[index],
-            indexOf: (key: string) => keys.indexOf(key),
-          }}
-          renderRow={(index) => keys[index]}
-          selectedKey={undefined}
-          initialRect={{ width: 400, height: 240 }}
-          wholeRows
-          recycled={recycled}
-        />,
-      ),
+    const list = (selectedKey: string | undefined) => (
+      <VirtualRows
+        scrolling={{ ...defaultScrolling, smooth: false }}
+        rows={{
+          count: keys.length,
+          keyOf: (index: number) => keys[index],
+          indexOf: (key: string) => keys.indexOf(key),
+        }}
+        renderRow={(index) => keys[index]}
+        selectedKey={selectedKey}
+        initialRect={{ width: 400, height: 240 }}
+        wholeRows
+        recycled={recycled}
+      />
     );
+    await act(async () => root.render(list(undefined)));
     const scroller = main.querySelector('.virtual-rows');
     assert.ok(scroller);
-    run({ main, scroller, window: dom.window });
+    await run({
+      main,
+      scroller,
+      window: dom.window,
+      select: (key) => root.render(list(key)),
+    });
     await act(async () => root.unmount());
   } finally {
     Object.assign(globalThis, saved);
@@ -258,6 +263,22 @@ suite('Virtual rows', () => {
       act(() => moveTo.dragTo(row * estimatedRowHeight));
 
       assert.strictEqual(scroller.scrollTop, row * estimatedRowHeight);
+      assert.ok(
+        main.querySelector(`.virtual-row[data-index="${row}"]`),
+        [...main.querySelectorAll('.virtual-row')]
+          .map((shown) => shown.getAttribute('data-index'))
+          .join(' '),
+      );
+    });
+  });
+
+  test('draws the rows of the row selected far down a list of whole rows as it goes there without gliding, telling the rows where the list is only once React has committed, as telling them while it committed flushed nothing and printed an error', async () => {
+    const { act } = await import('react');
+    await inWholeRows(async ({ main, scroller, select }) => {
+      const row = 500;
+      await act(async () => select(`row:${row}`));
+
+      assert.ok(scroller.scrollTop > 0, String(scroller.scrollTop));
       assert.ok(
         main.querySelector(`.virtual-row[data-index="${row}"]`),
         [...main.querySelectorAll('.virtual-row')]
