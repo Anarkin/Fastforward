@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import type { ElectronApplication } from 'playwright-core';
 import { suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
 import { waitFor } from '../helpers/fixtures';
@@ -18,10 +19,11 @@ import {
   select,
   sharedCommanderApp,
   textOnClipboard,
+  onClipboard,
 } from './commanderAppFixtures';
 import { rounded } from './rounding';
 import { clickLine, untilLines } from './commanderRows';
-import { closeOrKill, launchApp } from './appLaunch';
+import { closeOrKill, launchApp, within } from './appLaunch';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 import { windowsMenus } from './windowsMenus';
 
@@ -64,6 +66,77 @@ const closeLanguageMenu = async (file: string) => {
     async () => !(await rowNames()).includes(file),
     `${file} to be gone from the list`,
   );
+};
+
+const withWindowsMenu = async (
+  row: RegExp,
+  inspect: (menu: unknown) => Promise<void>,
+) => {
+  const { shown, post } = await windowsMenus();
+  const clicking = clickLine(page, right(), row, {
+    button: 'right',
+    modifiers: ['Shift'],
+  }).catch(() => undefined);
+  try {
+    await waitFor(() => shown() !== null, 'the menu of Windows');
+    await inspect(shown());
+  } finally {
+    await waitFor(() => {
+      const open = shown();
+      if (open !== null) {
+        post(open, 0x100, 0x1b);
+      }
+      return open === null;
+    }, 'the menu of Windows to close');
+    await clicking;
+  }
+};
+
+const listed = async (name: string, make: (file: string) => void) => {
+  make(path.join(opened, name));
+  await waitFor(
+    async () => (await rowNames()).includes(name),
+    `${name} to be listed`,
+  );
+};
+
+const filesOnClipboard = async () =>
+  (await onClipboard()).map((each) => fs.realpathSync.native(each));
+
+const withMenuOpen = async (
+  end: (app: ElectronApplication) => Promise<void>,
+) => {
+  const folder = tempFolder('menu-quit');
+  const profile = path.join(folder, 'profile');
+  const shownFolder = path.join(folder, 'listed');
+  fs.mkdirSync(profile, { recursive: true });
+  fs.mkdirSync(shownFolder, { recursive: true });
+  fs.writeFileSync(path.join(shownFolder, 'one.txt'), 'one');
+  fs.writeFileSync(
+    path.join(profile, 'state.json'),
+    JSON.stringify({
+      tabs: [{ id: '1', tool: 'commander', root: shownFolder }],
+      activeTab: '1',
+    }),
+  );
+  const { shown } = await windowsMenus();
+  const quitting = await launchApp(profile);
+  try {
+    const window = await quitting.firstWindow();
+    const pane = window.locator('.commander-pane').nth(1);
+    await untilLines(pane);
+    const clicking = clickLine(window, pane, /^one\s*txt/, {
+      button: 'right',
+      modifiers: ['Shift'],
+    }).catch(() => undefined);
+    await waitFor(() => shown() !== null, 'the menu of Windows');
+    await end(quitting);
+    await clicking;
+    assert.strictEqual(shown(), null);
+  } finally {
+    await closeOrKill(quitting).catch(() => undefined);
+    removeFolder(folder);
+  }
 };
 
 suite('App commander', () => {
@@ -492,15 +565,18 @@ suite('App commander', () => {
           () => sizeOf(window).width !== before.width,
           'the window resized while the menu is open',
         );
-        const calls = await app.evaluate((_, key) => {
-          const counted: unknown = Reflect.get(globalThis, key);
-          const called: unknown =
-            typeof counted === 'object' && counted !== null
-              ? Reflect.get(counted, 'calls')
-              : undefined;
-          return typeof called === 'number' ? called : 0;
-        }, counter);
-        assert.ok(calls > 0, String(calls));
+        await waitFor(
+          async () =>
+            (await app.evaluate((_, key) => {
+              const counted: unknown = Reflect.get(globalThis, key);
+              const called: unknown =
+                typeof counted === 'object' && counted !== null
+                  ? Reflect.get(counted, 'calls')
+                  : undefined;
+              return typeof called === 'number' ? called : 0;
+            }, counter)) > 0,
+          'the app to run what the window resized runs, the menu still open',
+        );
         assert.notStrictEqual(shown(), null);
         post(shown(), 0x100, 0x1b);
         await waitFor(() => shown() === null, 'the menu to close');
@@ -523,43 +599,174 @@ suite('App commander', () => {
       }
     },
   );
+
+  test.skipIf(process.platform !== 'win32')(
+    'copies a file from the menu of Windows onto the clipboard, keeping it there once the thread of the menu ends, and offers to paste files into a folder from its menu of Windows, as the shell copies and pastes through OLE, which the thread of that menu has to set up as the main thread had',
+    async () => {
+      const {
+        itemsOf,
+        choose: pick,
+        shown,
+        threadWindow,
+        post,
+      } = await windowsMenus();
+      const file = path.join(opened, 'copied.txt');
+      const folder = path.join(opened, 'pasted');
+      await listed('copied.txt', (at) => fs.writeFileSync(at, 'copied'));
+      const longFile = fs.realpathSync.native(file);
+      await listed('pasted', (at) => fs.mkdirSync(at));
+      try {
+        await app.evaluate(({ clipboard }) => clipboard.clear());
+        await withWindowsMenu(/^copied\s*txt/, async (menu) => {
+          const copy = itemsOf(menu).findIndex((item) => item.text === 'Copy');
+          assert.ok(copy !== -1, JSON.stringify(itemsOf(menu)));
+          pick(menu, copy, 0x0d);
+          await waitFor(() => shown() === null, 'Copy to be chosen');
+        });
+        await waitFor(
+          async () => (await filesOnClipboard()).join() === longFile,
+          'the file copied to be on the clipboard',
+        );
+        await withWindowsMenu(/^\[pasted\]/, async (menu) => {
+          assert.deepStrictEqual(
+            itemsOf(menu).find((item) => item.text === 'Paste'),
+            { text: 'Paste', enabled: true },
+          );
+        });
+        const control = threadWindow();
+        assert.notStrictEqual(control, null);
+        post(control, 0x8002, 0);
+        await waitFor(
+          () => threadWindow() === null,
+          'the thread of the menu to end',
+        );
+        assert.deepStrictEqual(await filesOnClipboard(), [longFile]);
+      } finally {
+        fs.rmSync(file);
+        fs.rmSync(folder, { recursive: true });
+      }
+    },
+  );
+
+  test.skipIf(process.platform !== 'win32')(
+    'fills in a submenu of the menu of Windows as it opens, as Send to, through the menu of the shell, which draws and fills its submenus as the window of the menu asks',
+    async () => {
+      const { itemsOf, choose: pick, allShown } = await windowsMenus();
+      await listed('sent.txt', (at) => fs.writeFileSync(at, 'sent'));
+      try {
+        await withWindowsMenu(/^sent\s*txt/, async (menu) => {
+          const sendTo = itemsOf(menu).findIndex(
+            (item) => item.text === 'Send to',
+          );
+          assert.ok(sendTo !== -1, JSON.stringify(itemsOf(menu)));
+          pick(menu, sendTo, 0x27);
+          await waitFor(
+            () => allShown().length === 2,
+            'the submenu Send to to open',
+          );
+          const submenu = allShown().find((each) => each !== menu);
+          await waitFor(
+            () => itemsOf(submenu).length > 1,
+            'Send to to be filled in',
+          );
+          assert.ok(
+            itemsOf(submenu).some(
+              (item) => item.text === 'Desktop (create shortcut)',
+            ),
+            JSON.stringify(itemsOf(submenu)),
+          );
+        });
+      } finally {
+        fs.rmSync(path.join(opened, 'sent.txt'));
+      }
+    },
+  );
+
+  test.skipIf(process.platform !== 'win32')(
+    'shows a menu of Windows asked while another is open once that one closes, as the thread of the menu takes one ask at a time',
+    async () => {
+      const { shown, post } = await windowsMenus();
+      await listed('first.txt', (at) => fs.writeFileSync(at, 'first'));
+      await listed('second.txt', (at) => fs.writeFileSync(at, 'second'));
+      const clicks: Promise<unknown>[] = [];
+      try {
+        clicks.push(
+          clickLine(page, right(), /^first\s*txt/, {
+            button: 'right',
+            modifiers: ['Shift'],
+          }).catch(() => undefined),
+        );
+        await waitFor(() => shown() !== null, 'the first menu of Windows');
+        const first = shown();
+        clicks.push(
+          clickLine(page, right(), /^second\s*txt/, {
+            button: 'right',
+            modifiers: ['Shift'],
+          }).catch(() => undefined),
+        );
+        await clicks[1];
+        post(first, 0x100, 0x1b);
+        await waitFor(
+          () => shown() !== null && shown() !== first,
+          'the second menu of Windows',
+        );
+        post(shown(), 0x100, 0x1b);
+        await waitFor(() => shown() === null, 'the second menu to close');
+        assert.strictEqual(await app.evaluate(() => 'answering'), 'answering');
+      } finally {
+        const open = shown();
+        if (open !== null) {
+          post(open, 0x10, 0);
+        }
+        await Promise.all(clicks);
+        fs.rmSync(path.join(opened, 'first.txt'));
+        fs.rmSync(path.join(opened, 'second.txt'));
+      }
+    },
+  );
+
+  test.skipIf(process.platform !== 'win32')(
+    'shows the menu of Windows again once its thread has ended, as a thread that ended left its classes of windows behind with procedures that were gone, which the next thread then used',
+    async () => {
+      const { threadWindow, post } = await windowsMenus();
+      await listed('again.txt', (at) => fs.writeFileSync(at, 'again'));
+      try {
+        await withWindowsMenu(/^again\s*txt/, () => Promise.resolve());
+        const control = threadWindow();
+        assert.notStrictEqual(control, null);
+        post(control, 0x8002, 0);
+        await waitFor(
+          () => threadWindow() === null,
+          'the thread of the menu to end',
+        );
+        await withWindowsMenu(/^again\s*txt/, () => Promise.resolve());
+        assert.strictEqual(await app.evaluate(() => 'answering'), 'answering');
+      } finally {
+        fs.rmSync(path.join(opened, 'again.txt'));
+      }
+    },
+  );
 });
 
 suite('App closing with the menu of Windows open', () => {
   test.skipIf(process.platform !== 'win32')(
     'quits while the menu of Windows is open, closing it, as the loop of that menu held the app from quitting until it was closed',
-    async () => {
-      const folder = tempFolder('menu-quit');
-      const profile = path.join(folder, 'profile');
-      const listed = path.join(folder, 'listed');
-      fs.mkdirSync(profile, { recursive: true });
-      fs.mkdirSync(listed, { recursive: true });
-      fs.writeFileSync(path.join(listed, 'one.txt'), 'one');
-      fs.writeFileSync(
-        path.join(profile, 'state.json'),
-        JSON.stringify({
-          tabs: [{ id: '1', tool: 'commander', root: listed }],
-          activeTab: '1',
-        }),
-      );
-      const { shown } = await windowsMenus();
-      const quitting = await launchApp(profile);
-      try {
-        const window = await quitting.firstWindow();
-        const pane = window.locator('.commander-pane').nth(1);
-        await untilLines(pane);
-        const clicking = clickLine(window, pane, /^one\s*txt/, {
-          button: 'right',
-          modifiers: ['Shift'],
-        }).catch(() => undefined);
-        await waitFor(() => shown() !== null, 'the menu of Windows');
-        await closeOrKill(quitting);
-        await clicking;
-        assert.strictEqual(shown(), null);
-      } finally {
-        await closeOrKill(quitting).catch(() => undefined);
-        removeFolder(folder);
-      }
-    },
+    () => withMenuOpen((quitting) => closeOrKill(quitting)),
+  );
+
+  test.skipIf(process.platform !== 'win32')(
+    'ends on app.exit while the menu of Windows is open, closing it, as no will-quit comes then, and Node waits for every worker thread before it ends',
+    () =>
+      withMenuOpen(async (quitting) => {
+        const ended = new Promise<number | null>((resolve) => {
+          quitting.process().once('exit', resolve);
+        });
+        await quitting
+          .evaluate(({ app: electron }) => {
+            setTimeout(() => electron.exit(0), 0);
+          })
+          .catch(() => undefined);
+        assert.strictEqual(await within(ended, 'the app to end'), 0);
+      }),
   );
 });

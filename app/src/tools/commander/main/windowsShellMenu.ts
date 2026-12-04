@@ -6,6 +6,7 @@ import {
   succeeded,
   type Pointer,
 } from './windowsComIn';
+import { registeredClass, type WindowClass } from './windowClasses';
 
 export interface ScreenPoint {
   readonly x: number;
@@ -35,7 +36,6 @@ function created(koffi: Koffi) {
   const ole32 = koffi.load('ole32.dll');
   const shell32 = koffi.load('shell32.dll');
   const user32 = koffi.load('user32.dll');
-  const kernel32 = koffi.load('kernel32.dll');
   const invokeInfo = structOnce('CMINVOKECOMMANDINFOEX', {
     cbSize: 'uint32_t',
     fMask: 'uint32_t',
@@ -53,27 +53,8 @@ function created(koffi: Koffi) {
     lpTitleW: 'void *',
     ptInvoke: koffi.struct({ x: 'int32_t', y: 'int32_t' }),
   });
-  const windowProcedure = protoOnce(
-    'intptr_t __stdcall ShellMenuWindowProcedure(void *window, uint32_t message, uintptr_t w, intptr_t l)',
-  );
-  const windowClassInfo = structOnce('ShellMenuWindowClass', {
-    cbSize: 'uint32_t',
-    style: 'uint32_t',
-    lpfnWndProc: koffi.pointer(windowProcedure),
-    cbClsExtra: 'int',
-    cbWndExtra: 'int',
-    hInstance: 'void *',
-    hIcon: 'void *',
-    hCursor: 'void *',
-    hbrBackground: 'void *',
-    lpszMenuName: 'void *',
-    lpszClassName: 'const char16_t *',
-    hIconSm: 'void *',
-  });
   return {
     invokeInfo,
-    windowProcedure,
-    windowClassInfo,
     freeMemory: ole32.func('void CoTaskMemFree(void *memory)'),
     parseName: shell32.func(
       'int32_t SHParseDisplayName(const char16_t *name, void *context, _Out_ void **list, uint32_t asked, void *attributes)',
@@ -90,9 +71,6 @@ function created(koffi: Koffi) {
     postMessage: user32.func(
       'bool PostMessageW(void *window, uint32_t message, uintptr_t w, intptr_t l)',
     ),
-    registerClass: user32.func(
-      `uint16_t RegisterClassExW(const ${windowClassInfo.name} *info)`,
-    ),
     createWindow: user32.func(
       'void *CreateWindowExW(uint32_t exStyle, const char16_t *className, const char16_t *title, uint32_t style, int x, int y, int width, int height, void *parent, void *menu, void *instance, void *param)',
     ),
@@ -100,7 +78,6 @@ function created(koffi: Koffi) {
     defaultProcedure: user32.func(
       'intptr_t DefWindowProcW(void *window, uint32_t message, uintptr_t w, intptr_t l)',
     ),
-    moduleHandle: kernel32.func('void *GetModuleHandleW(const char16_t *name)'),
     queryInterface: protoOnce(
       'int32_t __stdcall ShellMenuQueryInterface(void *self, const void *iid, _Out_ void **object)',
     ),
@@ -126,14 +103,17 @@ interface ShellMenu {
   readonly commands: Pointer;
 }
 
-export type ShowShellMenu = (
-  owner: Buffer,
-  files: readonly string[],
-  at: ScreenPoint,
-  extended: boolean,
-) => void;
+export interface ShellMenus {
+  readonly show: (
+    owner: Buffer,
+    files: readonly string[],
+    at: ScreenPoint,
+    extended: boolean,
+  ) => void;
+  readonly close: () => void;
+}
 
-export function shellMenus(koffi: Koffi): ShowShellMenu {
+export function shellMenus(koffi: Koffi): ShellMenus {
   const { comMethod, release, inApartment } = comIn(koffi);
 
   let loaded: Native | undefined;
@@ -223,14 +203,13 @@ export function shellMenus(koffi: Koffi): ShowShellMenu {
   }
 
   let handling: Pointer = null;
-  let registered = false;
+  let registered: WindowClass | undefined;
 
-  function registerWindowClass(api: Native): void {
-    if (registered) {
-      return;
-    }
-    const procedure = koffi.register(
-      (window: Pointer, message: number, w: unknown, l: unknown): unknown => {
+  function windowClassOf(api: Native): WindowClass {
+    registered ??= registeredClass(
+      koffi,
+      windowClass,
+      (window, message, w, l) => {
         if (handling !== null && menuMessages.has(message)) {
           const result: unknown[] = [0];
           if (
@@ -243,23 +222,8 @@ export function shellMenus(koffi: Koffi): ShowShellMenu {
         }
         return api.defaultProcedure(window, message, w, l);
       },
-      koffi.pointer(api.windowProcedure),
     );
-    api.registerClass({
-      cbSize: koffi.sizeof(api.windowClassInfo),
-      style: 0,
-      lpfnWndProc: procedure,
-      cbClsExtra: 0,
-      cbWndExtra: 0,
-      hInstance: api.moduleHandle(null),
-      hIcon: null,
-      hCursor: null,
-      hbrBackground: null,
-      lpszMenuName: null,
-      lpszClassName: windowClass,
-      hIconSm: null,
-    });
-    registered = true;
+    return registered;
   }
 
   function showShellMenu(
@@ -270,13 +234,13 @@ export function shellMenus(koffi: Koffi): ShowShellMenu {
   ): void {
     const api = native();
     const parent: unknown = koffi.decode(owner, 'void *');
-    registerWindowClass(api);
+    const owning = windowClassOf(api);
     withShellMenu(files, parent, extended, ({ handle, commands }) => {
       const answering: Pointer[] = [null];
       comMethod(commands, 0, api.queryInterface)(contextMenu3Id, answering);
       const window: unknown = api.createWindow(
         0,
-        windowClass,
+        owning.name,
         null,
         popupStyle,
         0,
@@ -285,9 +249,13 @@ export function shellMenus(koffi: Koffi): ShowShellMenu {
         0,
         parent,
         null,
-        api.moduleHandle(null),
+        owning.instance,
         null,
       );
+      if (window === null) {
+        release(answering[0]);
+        throw new Error('CreateWindowExW failed for the menu of Windows');
+      }
       try {
         handling = answering[0];
         api.bringForward(window);
@@ -333,5 +301,11 @@ export function shellMenus(koffi: Koffi): ShowShellMenu {
     });
   }
 
-  return showShellMenu;
+  return {
+    show: showShellMenu,
+    close: () => {
+      registered?.close();
+      registered = undefined;
+    },
+  };
 }

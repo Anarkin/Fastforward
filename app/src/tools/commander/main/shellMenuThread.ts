@@ -3,8 +3,11 @@ import { Worker } from 'node:worker_threads';
 import koffi from 'koffi';
 import { appFs } from '../../../lib/main/appFiles';
 import {
+  closeAskedAt,
   closeMessage,
+  sharedBytes,
   wakeMessage,
+  windowAt,
   type ShellMenuAnswer,
   type ShellMenuAsk,
 } from './shellMenuAsks';
@@ -22,7 +25,8 @@ export interface ShellMenuThread {
 
 interface Running {
   readonly worker: Worker;
-  readonly control: Promise<unknown>;
+  readonly shared: SharedArrayBuffer;
+  readonly ready: Promise<boolean>;
   readonly waiting: Map<number, (failed: string | undefined) => void>;
 }
 
@@ -37,26 +41,31 @@ export function shellMenuThread(
   const postMessage = koffi
     .load('user32.dll')
     .func(
-      'bool PostMessageW(void *window, uint32_t message, uintptr_t w, intptr_t l)',
+      'bool PostMessageW(intptr_t window, uint32_t message, uintptr_t w, intptr_t l)',
     );
   let running: Running | undefined;
   let asked = 0;
-  let controlWindow: unknown;
-  let closed = false;
+
+  const post = (shared: SharedArrayBuffer, message: number): void => {
+    const window = Atomics.load(new BigInt64Array(shared), windowAt);
+    if (window !== 0n) {
+      postMessage(window, message, 0, 0);
+    }
+  };
 
   const start = (): Running => {
+    const shared = new SharedArrayBuffer(sharedBytes);
     const worker = new Worker(appFs.readFileSync(file, 'utf8'), {
       eval: true,
-      workerData: { koffi: koffiFile },
+      workerData: { koffi: koffiFile, shared },
     });
     worker.unref();
     const waiting = new Map<number, (failed: string | undefined) => void>();
-    const control = new Promise<unknown>((resolve) => {
+    const ready = new Promise<boolean>((resolve) => {
       const ended = (why: string) => {
-        resolve(undefined);
+        resolve(false);
         if (running?.worker === worker) {
           running = undefined;
-          controlWindow = undefined;
         }
         for (const done of waiting.values()) {
           done(why);
@@ -64,12 +73,8 @@ export function shellMenuThread(
         waiting.clear();
       };
       worker.on('message', (answer: ShellMenuAnswer) => {
-        if ('window' in answer) {
-          controlWindow = koffi.decode(Buffer.from(answer.window), 'void *');
-          resolve(controlWindow);
-          if (closed) {
-            postMessage(controlWindow, closeMessage, 0, 0);
-          }
+        if ('ready' in answer) {
+          resolve(true);
           return;
         }
         waiting.get(answer.shown)?.(answer.failed);
@@ -78,22 +83,21 @@ export function shellMenuThread(
       worker.on('error', (error) => ended(error.message));
       worker.on('exit', (code) => ended(`exit ${code}`));
     });
-    return { worker, control, waiting };
+    return { worker, shared, ready, waiting };
   };
 
   return {
     show: async (owner, files, at, extended) => {
       running ??= start();
-      const { worker, control, waiting } = running;
+      const { worker, shared, ready, waiting } = running;
       const id = (asked += 1);
       const failed = new Promise<string | undefined>((resolve) => {
         waiting.set(id, resolve);
       });
       const ask: ShellMenuAsk = { id, owner: [...owner], files, at, extended };
       worker.postMessage(ask);
-      const window = await control;
-      if (window !== undefined) {
-        postMessage(window, wakeMessage, 0, 0);
+      if (await ready) {
+        post(shared, wakeMessage);
       }
       const why = await failed;
       if (why !== undefined) {
@@ -101,9 +105,10 @@ export function shellMenuThread(
       }
     },
     close: () => {
-      closed = true;
-      if (controlWindow !== undefined) {
-        postMessage(controlWindow, closeMessage, 0, 0);
+      if (running !== undefined) {
+        Atomics.store(new Int32Array(running.shared), closeAskedAt, 1);
+        post(running.shared, closeMessage);
+        running = undefined;
       }
     },
   };

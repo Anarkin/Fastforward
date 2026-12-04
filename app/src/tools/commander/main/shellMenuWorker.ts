@@ -7,11 +7,13 @@ import {
 } from 'node:worker_threads';
 import { definitionsIn, type Koffi } from '../../../lib/main/koffiDefinitions';
 import { messageOf } from '../../../lib/shared/errors';
-import { comIn } from './windowsComIn';
-import { shellMenus, type ShowShellMenu } from './windowsShellMenu';
+import { shellMenus, type ShellMenus } from './windowsShellMenu';
+import { registeredClass } from './windowClasses';
 import {
+  closeAskedAt,
   closeMessage,
   shellMenuAskOf,
+  windowAt,
   type ShellMenuAnswer,
 } from './shellMenuAsks';
 
@@ -24,7 +26,7 @@ function answer(port: MessagePort, answered: ShellMenuAnswer): void {
 
 function showAsked(
   port: MessagePort,
-  show: ShowShellMenu,
+  menus: ShellMenus,
   closing: () => boolean,
 ): void {
   for (
@@ -37,7 +39,7 @@ function showAsked(
       continue;
     }
     try {
-      show(Buffer.from(ask.owner), ask.files, ask.at, ask.extended);
+      menus.show(Buffer.from(ask.owner), ask.files, ask.at, ask.extended);
       answer(port, { shown: ask.id });
     } catch (error) {
       answer(port, { shown: ask.id, failed: messageOf(error) });
@@ -45,10 +47,11 @@ function showAsked(
   }
 }
 
-function pump(port: MessagePort, koffi: Koffi): void {
-  const { protoOnce, structOnce } = definitionsIn(koffi);
+function pump(port: MessagePort, koffi: Koffi, shared: SharedArrayBuffer) {
+  const { structOnce } = definitionsIn(koffi);
+  const flags = new Int32Array(shared);
+  const windows = new BigInt64Array(shared);
   const user32 = koffi.load('user32.dll');
-  const kernel32 = koffi.load('kernel32.dll');
   const point = structOnce('ShellMenuThreadPoint', {
     x: 'int32_t',
     y: 'int32_t',
@@ -62,23 +65,6 @@ function pump(port: MessagePort, koffi: Koffi): void {
     pt: point,
     lPrivate: 'uint32_t',
   });
-  const procedure = protoOnce(
-    'intptr_t __stdcall ShellMenuThreadProcedure(void *window, uint32_t message, uintptr_t w, intptr_t l)',
-  );
-  const windowClass = structOnce('ShellMenuThreadClass', {
-    cbSize: 'uint32_t',
-    style: 'uint32_t',
-    lpfnWndProc: koffi.pointer(procedure),
-    cbClsExtra: 'int',
-    cbWndExtra: 'int',
-    hInstance: 'void *',
-    hIcon: 'void *',
-    hCursor: 'void *',
-    hbrBackground: 'void *',
-    lpszMenuName: 'void *',
-    lpszClassName: 'const char16_t *',
-    hIconSm: 'void *',
-  });
   const next = user32.func(
     `int GetMessageW(_Out_ ${message.name} *message, void *window, uint32_t first, uint32_t last)`,
   );
@@ -88,84 +74,78 @@ function pump(port: MessagePort, koffi: Koffi): void {
   const dispatch = user32.func(
     `intptr_t DispatchMessageW(const ${message.name} *message)`,
   );
-  const defaultProcedure = user32.func(
-    'intptr_t DefWindowProcW(void *window, uint32_t message, uintptr_t w, intptr_t l)',
-  );
-  const registerClass = user32.func(
-    `uint16_t RegisterClassExW(const ${windowClass.name} *info)`,
-  );
   const createWindow = user32.func(
     'void *CreateWindowExW(uint32_t exStyle, const char16_t *className, const char16_t *title, uint32_t style, int x, int y, int width, int height, intptr_t parent, void *menu, void *instance, void *param)',
   );
   const destroyWindow = user32.func('bool DestroyWindow(void *window)');
   const endMenu = user32.func('bool EndMenu()');
   const postQuit = user32.func('void PostQuitMessage(int code)');
-  const moduleHandle = kernel32.func(
-    'void *GetModuleHandleW(const char16_t *name)',
-  );
   const state = { closing: false };
-  const control = koffi.register(
-    (window: unknown, code: number, w: unknown, l: unknown): unknown => {
-      if (code === closeMessage) {
-        state.closing = true;
-        endMenu();
-        postQuit(0);
-        return 0;
-      }
-      return defaultProcedure(window, code, w, l);
-    },
-    koffi.pointer(procedure),
-  );
-  registerClass({
-    cbSize: koffi.sizeof(windowClass),
-    style: 0,
-    lpfnWndProc: control,
-    cbClsExtra: 0,
-    cbWndExtra: 0,
-    hInstance: moduleHandle(null),
-    hIcon: null,
-    hCursor: null,
-    hbrBackground: null,
-    lpszMenuName: null,
-    lpszClassName: controlClass,
-    hIconSm: null,
+  const closing = () =>
+    state.closing || Atomics.load(flags, closeAskedAt) !== 0;
+  const control = registeredClass(koffi, controlClass, (window, code, w, l) => {
+    if (code === closeMessage) {
+      state.closing = true;
+      endMenu();
+      postQuit(0);
+      return 0;
+    }
+    return control.defaultProcedure(window, code, w, l);
   });
-  const window: unknown = createWindow(
-    0,
-    controlClass,
-    null,
-    0,
-    0,
-    0,
-    0,
-    0,
-    messageOnly,
-    null,
-    moduleHandle(null),
-    null,
-  );
-  const show = shellMenus(koffi);
-  const handle = Buffer.alloc(8);
-  koffi.encode(handle, 'void *', window);
-  answer(port, { window: [...handle] });
-  const received: Record<string, unknown> = {};
+  const menus = shellMenus(koffi);
   try {
-    while (!state.closing && Number(next(received, null, 0, 0)) > 0) {
-      translate(received);
-      dispatch(received);
-      showAsked(port, show, () => state.closing);
+    const window: unknown = createWindow(
+      0,
+      control.name,
+      null,
+      0,
+      0,
+      0,
+      0,
+      0,
+      messageOnly,
+      null,
+      control.instance,
+      null,
+    );
+    if (window === null) {
+      throw new Error('CreateWindowExW failed for the thread of the menu');
+    }
+    try {
+      Atomics.store(windows, windowAt, koffi.address(window));
+      answer(port, { ready: true });
+      const received: Record<string, unknown> = {};
+      while (!closing() && Number(next(received, null, 0, 0)) > 0) {
+        translate(received);
+        dispatch(received);
+        showAsked(port, menus, closing);
+      }
+    } finally {
+      Atomics.store(windows, windowAt, 0n);
+      destroyWindow(window);
     }
   } finally {
-    destroyWindow(window);
-    koffi.unregister(control);
+    menus.close();
+    control.close();
   }
 }
 
 if (parentPort !== null) {
   const port = parentPort;
   const where: unknown = Reflect.get(Object(workerData), 'koffi');
-  if (typeof where === 'string') {
+  const shared: unknown = Reflect.get(Object(workerData), 'shared');
+  if (typeof where === 'string' && shared instanceof SharedArrayBuffer) {
     const koffi: Koffi = createRequire(where)(where);
-    comIn(koffi).inApartment(() => pump(port, koffi));
+    const ole32 = koffi.load('ole32.dll');
+    const started = Number(
+      ole32.func('int32_t OleInitialize(void *reserved)')(null),
+    );
+    try {
+      pump(port, koffi, shared);
+    } finally {
+      if (started >= 0) {
+        ole32.func('void OleUninitialize()')();
+      }
+    }
   }
 }

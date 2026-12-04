@@ -1,5 +1,8 @@
 export const wakeMessage = 0x8001;
 export const closeMessage = 0x8002;
+export const closeAskedAt = 0;
+export const windowAt = 1;
+export const sharedBytes = 16;
 
 export interface ShellMenuAsk {
   readonly id: number;
@@ -10,7 +13,7 @@ export interface ShellMenuAsk {
 }
 
 export type ShellMenuAnswer =
-  | { readonly window: readonly number[] }
+  | { readonly ready: true }
   | { readonly shown: number; readonly failed?: string };
 
 const isNumber = (value: unknown): value is number =>
