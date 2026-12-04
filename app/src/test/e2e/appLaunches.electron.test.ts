@@ -145,6 +145,44 @@ suite('App started from a terminal', () => {
   });
 });
 
+suite('App and the features of Chromium', () => {
+  test('turns off bounce tracking mitigations after the features turned off before it, such as by Playwright, so quitting waits on no database of theirs, which Chromium makes at background priority and a busy disk of macOS held for seconds', async () => {
+    const folder = tempFolder('chromium-features');
+    const profile = path.join(folder, 'profile');
+    fs.mkdirSync(profile, { recursive: true });
+    fs.writeFileSync(
+      path.join(profile, 'state.json'),
+      JSON.stringify({
+        tabs: [{ id: '1', tool: 'commander', root: folder }],
+        activeTab: '1',
+      }),
+    );
+    const app = await launchApp(profile);
+    try {
+      await (
+        await app.firstWindow()
+      )
+        .locator('.commander-pane')
+        .first()
+        .waitFor();
+      const turnedOff = (
+        await app.evaluate(({ app: started }) =>
+          started.commandLine.getSwitchValue('disable-features'),
+        )
+      ).split(',');
+      assert.strictEqual(turnedOff.at(-1), 'DIPS');
+      assert.ok(turnedOff.length > 1, turnedOff.join(','));
+    } finally {
+      await closeOrKill(app);
+    }
+    try {
+      assert.ok(!fs.existsSync(path.join(profile, 'DIPS')));
+    } finally {
+      removeFolder(folder);
+    }
+  });
+});
+
 suite('App whose page is gone', () => {
   test('loads the page again once its process is gone, such as killed or out of memory, saying so in the log, as the window stayed blank', async () => {
     const folder = tempFolder('page-gone');

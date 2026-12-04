@@ -72,9 +72,12 @@ import type { EditorTool } from '../tools/editor/main/tool';
 import { canvasToolOf } from './canvasHost';
 import { shellHostOf } from './shellHost';
 import { runsElevated } from './elevated';
+import { turnOffUnusedFeatures } from './chromiumFeatures';
 
 const dist = __dirname;
 const development = !app.isPackaged;
+
+turnOffUnusedFeatures(app.commandLine);
 
 protocol.registerSchemesAsPrivileged([
   {
