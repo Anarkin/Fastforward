@@ -1,7 +1,8 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { suite, test } from 'vitest';
+import { isDeepStrictEqual } from 'node:util';
+import { beforeEach, suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
 import { waitFor } from '../helpers/fixtures';
 import {
@@ -55,14 +56,23 @@ const madeFolder = async (name: string) => {
   return made;
 };
 
-const leaveFolder = async (name: string) => {
+const folderShown = () => right().locator('.column-name').textContent();
+
+const startFromOpened = async () => {
   await backToCommander();
-  await select('..');
-  await page.keyboard.press('Enter');
-  await waitFor(
-    async () => (await rowNames()).includes(name),
-    'the folder above to be listed again',
-  );
+  if ((await folderShown()) !== opened) {
+    const field = page.locator('.prompt-input');
+    await right().locator('.virtual-rows').focus();
+    await page.keyboard.press('Control+Shift+F6');
+    await field.waitFor();
+    await page.keyboard.type(opened);
+    await page.keyboard.press('Enter');
+    await field.waitFor({ state: 'detached' });
+    await waitFor(
+      async () => (await folderShown()) === opened,
+      'the folder the tests start from',
+    );
+  }
 };
 
 const readNow = (folder: string) =>
@@ -73,20 +83,25 @@ const readNow = (folder: string) =>
       .map((name) => [name, fs.readFileSync(path.join(folder, name), 'utf8')]),
   );
 
-async function contentsOf(folder: string): Promise<Record<string, string>> {
-  let read: Record<string, string> | undefined;
+const changing = new Set(['EBUSY', 'ENOENT']);
+
+async function untilHolding(
+  folder: string,
+  expected: Record<string, string>,
+  what: string,
+): Promise<void> {
   await waitFor(() => {
     try {
-      read = readNow(folder);
-      return true;
+      return isDeepStrictEqual(readNow(folder), expected);
     } catch (error) {
-      if (Reflect.get(Object(error), 'code') === 'EBUSY') {
+      if (changing.has(String(Reflect.get(Object(error), 'code')))) {
         return false;
       }
       throw error;
     }
-  }, `the files of ${folder} to be written whole`);
-  return read ?? {};
+  }, what).catch(() => {
+    assert.deepStrictEqual(readNow(folder), expected);
+  });
 }
 
 const popup = () => page.locator('.confirm-popup');
@@ -105,6 +120,7 @@ suite(
   'App commander on files whose names differ only in their extension',
   () => {
     sharedEditorApp();
+    beforeEach(startFromOpened);
 
     test('renames the file selected alone, leaving the file of the same name with another extension as it was', async () => {
       const folder = await madeFolder('renaming');
@@ -116,20 +132,16 @@ suite(
       await field.fill('renamed.br2');
       await page.keyboard.press('Enter');
       await field.waitFor({ state: 'detached' });
-      await waitFor(
-        () => fs.existsSync(path.join(folder, 'renamed.br2')),
+      const { 'default.br2': renamed, ...others } = twins;
+      await untilHolding(
+        folder,
+        { ...others, 'renamed.br2': renamed },
         'the file to be renamed',
       );
-      const { 'default.br2': renamed, ...others } = twins;
-      assert.deepStrictEqual(await contentsOf(folder), {
-        ...others,
-        'renamed.br2': renamed,
-      });
       await waitFor(
         async () => (await selectedName()) === 'renamed.br2',
         'the renamed file to be selected',
       );
-      await leaveFolder('renaming');
     });
 
     test('copies the file selected alone into the folder of the other side, and the marked files rather than the one selected once some are marked', async () => {
@@ -154,13 +166,12 @@ suite(
         ['To', target],
       ]);
       await page.keyboard.press('Enter');
-      await waitFor(
-        () => fs.existsSync(path.join(target, 'vertical.br2')),
+      await untilHolding(
+        target,
+        { 'vertical.br2': twins['vertical.br2'] },
         'the selected file to be copied',
       );
-      assert.deepStrictEqual(await contentsOf(target), {
-        'vertical.br2': twins['vertical.br2'],
-      });
+      await page.locator('.transfer-popup').waitFor({ state: 'detached' });
 
       for (const name of ['default.bar', 'wincmd.ini']) {
         await clickLine(
@@ -187,19 +198,16 @@ suite(
         ['To', target],
       ]);
       await page.keyboard.press('Enter');
-      await waitFor(
-        () =>
-          ['default.bar', 'vertical.br2', 'wincmd.ini'].every((name) =>
-            fs.existsSync(path.join(target, name)),
-          ),
+      await untilHolding(
+        target,
+        {
+          'default.bar': twins['default.bar'],
+          'vertical.br2': twins['vertical.br2'],
+          'wincmd.ini': twins['wincmd.ini'],
+        },
         'the marked files to be copied',
       );
-      assert.deepStrictEqual(await contentsOf(target), {
-        'default.bar': twins['default.bar'],
-        'vertical.br2': twins['vertical.br2'],
-        'wincmd.ini': twins['wincmd.ini'],
-      });
-      await leaveFolder('copying');
+      await page.locator('.transfer-popup').waitFor({ state: 'detached' });
     });
 
     test('deletes the file selected alone for good, and the marked files rather than the one selected once some are marked', async () => {
@@ -211,12 +219,8 @@ suite(
         path.join(folder, 'vertical.bar'),
       ]);
       await page.keyboard.press('Enter');
-      await waitFor(
-        () => !fs.existsSync(path.join(folder, 'vertical.bar')),
-        'the selected file to be deleted',
-      );
       const { 'vertical.bar': _deleted, ...left } = twins;
-      assert.deepStrictEqual(await contentsOf(folder), left);
+      await untilHolding(folder, left, 'the selected file to be deleted');
 
       for (const name of ['wcx_ftp.ini', 'wincmd.key']) {
         await clickLine(
@@ -236,13 +240,8 @@ suite(
         strings.commander.items(2),
       );
       await page.keyboard.press('Enter');
-      await waitFor(
-        () => !fs.existsSync(path.join(folder, 'wincmd.key')),
-        'the marked files to be deleted',
-      );
       const { 'wcx_ftp.ini': _empty, 'wincmd.key': _key, ...kept } = left;
-      assert.deepStrictEqual(await contentsOf(folder), kept);
-      await leaveFolder('deleting');
+      await untilHolding(folder, kept, 'the marked files to be deleted');
     });
 
     test('views and edits the file selected in the order the side shows, while a filter keeps files of one name and the sort is reversed', async () => {
