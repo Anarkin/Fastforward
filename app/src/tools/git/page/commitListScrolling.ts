@@ -91,6 +91,8 @@ export class ReportedPlaces {
           this.tops.set(told, at + moved);
         }
       }
+    } else if (report !== undefined) {
+      this.tops.set(report, top);
     }
     return top;
   }

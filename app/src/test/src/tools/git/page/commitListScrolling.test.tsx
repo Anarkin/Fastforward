@@ -120,6 +120,13 @@ suite('Places told', () => {
     assert.strictEqual(places.kept(1000, 7, 900, undefined), 1007);
   });
 
+  test('keeps a place it never told as it is once, and by what was scrolled since when the same place comes again, as a list whose page loaded again was sent the place its page before told twice and went back to it after it was scrolled', () => {
+    const places = new ReportedPlaces();
+    const first = places.kept(1000, 7, 0, 12);
+    assert.strictEqual(first, 1007);
+    assert.strictEqual(places.kept(1000, 7, first + 30, 12), 1037);
+  });
+
   test('keeps its place by what was scrolled since the place told, not by the list moving the rows in view down as the working tree row appears above them', () => {
     const top = 20 * commitRowHeight;
     const places = new ReportedPlaces();
