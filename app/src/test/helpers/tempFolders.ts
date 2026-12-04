@@ -30,9 +30,12 @@ function tryRemoving(folder: string, maxRetries = 5): unknown {
 }
 
 export function removeFolder(
-  folder: string,
+  folder: string | undefined,
   remove: (folder: string) => unknown = tryRemoving,
 ): void {
+  if (folder === undefined) {
+    return;
+  }
   made.delete(folder);
   if (remove(folder) !== undefined) {
     unremoved.add(folder);

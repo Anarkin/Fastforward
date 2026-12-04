@@ -45,4 +45,15 @@ suite('Folders left behind', () => {
     removeFolder(forgotten);
     assert.ok(!foldersToSweep().includes(forgotten));
   });
+
+  test('removes nothing for a folder its hook never got to make, as after a beforeAll timed out, so the folders left behind name only those made, not an undefined path', () => {
+    const made = tempFolder('made-by-the-hook');
+    const folder: string | undefined = undefined;
+    assert.doesNotThrow(() => removeFolder(folder));
+    assert.deepStrictEqual(
+      foldersToSweep().filter((each) => each === made || each === folder),
+      [made],
+    );
+    removeFolder(made);
+  });
 });
