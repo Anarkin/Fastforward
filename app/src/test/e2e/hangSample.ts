@@ -11,9 +11,67 @@ export function processesOfGroup(listed: string, group: number): string[] {
   ];
 }
 
+interface WindowsProcess {
+  readonly pid: number;
+  readonly parent: number;
+  readonly created: number;
+  readonly row: string;
+}
+
+export function processTreeOf(listed: string, root: number): string[] {
+  const processes = listed.split(/\r?\n/).flatMap((line): WindowsProcess[] => {
+    const [pid, parent, created, name, ...command] = line.split('\t');
+    return name === undefined
+      ? []
+      : [
+          {
+            pid: Number(pid),
+            parent: Number(parent),
+            created: Number(created),
+            row: `${pid} ${parent} ${name} ${command.join('\t')}`,
+          },
+        ];
+  });
+  const rows: string[] = [];
+  const seen = new Set<number>();
+  const walk = (pid: number, created: number) => {
+    for (const child of processes) {
+      if (
+        child.parent === pid &&
+        child.created >= created &&
+        !seen.has(child.pid)
+      ) {
+        seen.add(child.pid);
+        rows.push(child.row);
+        walk(child.pid, child.created);
+      }
+    }
+  };
+  const own = processes.find((each) => each.pid === root);
+  if (own !== undefined) {
+    seen.add(root);
+    rows.push(own.row);
+  }
+  walk(root, own?.created ?? 0);
+  return ['PID PPID NAME COMMAND', ...rows];
+}
+
+const windowsProcesses = [
+  '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
+  'Get-CimInstance Win32_Process | ForEach-Object { $created = if ($_.CreationDate) { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } else { 0 }; "$($_.ProcessId)`t$($_.ParentProcessId)`t$created`t$($_.Name)`t$($_.CommandLine)" }',
+].join('; ');
+
 export function groupListed(group: number | undefined): string[] {
-  if (process.platform === 'win32' || group === undefined) {
+  if (group === undefined) {
     return [];
+  }
+  if (process.platform === 'win32') {
+    const listed = spawnSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', windowsProcesses],
+      { encoding: 'utf8', timeout: 20_000, windowsHide: true },
+    );
+    return processTreeOf(listed.stdout, group).map((row) => row.slice(0, 200));
   }
   const listed = spawnSync('ps', ['-axo', 'pid,ppid,pgid,stat,etime,command'], {
     encoding: 'utf8',

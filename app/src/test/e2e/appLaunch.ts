@@ -112,7 +112,7 @@ export async function closeOrKill(app: ElectronApplication): Promise<void> {
         exitedAfter === undefined
           ? 'Its main process had not exited'
           : `Its main process exited ${exitedAfter} ms after the close began, but its output stayed open`,
-        `The processes of its group:\n${group.join('\n')}`,
+        `The processes of its group, or of its tree on Windows:\n${group.join('\n')}`,
         `A write of 4 KB and its flush beside its profile took ${Math.round(flushed)} ms`,
         ...(sampled.length > 0
           ? [

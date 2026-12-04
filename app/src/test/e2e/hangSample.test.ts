@@ -3,7 +3,12 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
-import { fsyncTook, processesOfGroup, processSectionOf } from './hangSample';
+import {
+  fsyncTook,
+  processesOfGroup,
+  processSectionOf,
+  processTreeOf,
+} from './hangSample';
 
 suite('Sampling an app that did not quit', () => {
   test('times a write of 4 KB and its flush beside a profile and leaves nothing there, so a quit that hung says whether the disk stalled', () => {
@@ -31,6 +36,41 @@ suite('Sampling an app that did not quit', () => {
       '15967 15628 15967 E        00:17 Electron --inspect=0 /app',
       '15970 15967 15967 S        00:16 Electron Helper (GPU) --type=gpu-process',
       '16001 15970 15967 Z        00:01 (Electron Helper)',
+    ]);
+  });
+
+  test('keeps the tree of processes the app started on Windows, its own process first, each with its command line, and its helpers once it exited, as Windows has no groups of processes and a quit that hung there listed none', () => {
+    const listed = [
+      '0\t0\t0\tSystem Idle Process\t',
+      '4\t0\t0\tSystem\t',
+      '3000\t700\t1700000000000\tnode.exe\tnode vitest',
+      '5000\t3000\t1700000100000\telectron.exe\t"electron.exe" --inspect=0 app',
+      '5010\t5000\t1700000100500\telectron.exe\t"electron.exe" --type=gpu-process',
+      '5030\t5000\t1690000000000\tgit.exe\tgit cat-file --batch',
+      '5020\t5010\t1700000101000\tconhost.exe\tconhost.exe 0xffffffff\t-ForceV1',
+      '5040\t5000\t1700000102000\tgit.exe\tgit status',
+      '6000\t3000\t1700000200000\tnode.exe\tnode worker',
+      '7010\t6999\t1700000300000\telectron.exe\t"electron.exe" --type=crashpad-handler',
+      '',
+    ].join('\r\n');
+    assert.deepStrictEqual(processTreeOf(listed, 5000), [
+      'PID PPID NAME COMMAND',
+      '5000 3000 electron.exe "electron.exe" --inspect=0 app',
+      '5010 5000 electron.exe "electron.exe" --type=gpu-process',
+      '5020 5010 conhost.exe conhost.exe 0xffffffff\t-ForceV1',
+      '5040 5000 git.exe git status',
+    ]);
+    assert.deepStrictEqual(processTreeOf(listed, 4999), [
+      'PID PPID NAME COMMAND',
+    ]);
+    assert.deepStrictEqual(processTreeOf(listed, 6999), [
+      'PID PPID NAME COMMAND',
+      '7010 6999 electron.exe "electron.exe" --type=crashpad-handler',
+    ]);
+    assert.deepStrictEqual(processTreeOf(listed, 0), [
+      'PID PPID NAME COMMAND',
+      '0 0 System Idle Process ',
+      '4 0 System ',
     ]);
   });
 
