@@ -447,37 +447,42 @@ suite('App scrolling alike', () => {
         const landed = (before.part + 2 * each) % before.row;
         return landed > 2 && landed < before.row - 2;
       }) ?? touched;
-    const { parts, samples } = await sampled(read, () =>
-      page
-        .locator(views[name].pane)
-        .first()
-        .evaluate(
-          (pane, by) => {
-            const box = pane.getBoundingClientRect();
-            const at = {
-              x: box.left + box.width / 3,
-              y: box.top + box.height / 2,
-            };
-            for (let swipe = 0; swipe < 2; swipe++) {
-              (document.elementFromPoint(at.x, at.y) ?? pane).dispatchEvent(
-                new WheelEvent('wheel', {
-                  ...by,
-                  bubbles: true,
-                  cancelable: true,
-                }),
-              );
-            }
-          },
-          delta.deltaX === undefined ? { deltaY: stroke } : { deltaX: stroke },
-        ),
+    const { pane, rows, across: moved } = views[name];
+    await page.evaluate(
+      `(${String(recordPainted)})(${String(placeDown)}, ${String(placeAcross)}, ${JSON.stringify(pane)}, ${JSON.stringify(rows)}, ${JSON.stringify(delta.deltaX === undefined ? null : moved)})`,
     );
+    await page
+      .locator(pane)
+      .first()
+      .evaluate(
+        (element, by) => {
+          const box = element.getBoundingClientRect();
+          const at = {
+            x: box.left + box.width / 3,
+            y: box.top + box.height / 2,
+          };
+          for (let swipe = 0; swipe < 2; swipe++) {
+            (document.elementFromPoint(at.x, at.y) ?? element).dispatchEvent(
+              new WheelEvent('wheel', {
+                ...by,
+                bubbles: true,
+                cancelable: true,
+              }),
+            );
+          }
+        },
+        delta.deltaX === undefined ? { deltaY: stroke } : { deltaX: stroke },
+      );
     const part = (before.part + 2 * stroke) % before.row;
     const last = await rested(read, `the ${name} to rest`);
+    const painted = await page.evaluate(paintedPlaces);
     return {
-      moved: samples.at(-1) !== samples[0],
-      followed: parts.some(
+      moved: painted.at(-1)?.state !== painted[0]?.state,
+      followed: painted.some(
         (seen) =>
-          Math.abs(seen - part) < 1 && part > 1.5 && part < before.row - 1.5,
+          Math.abs(seen.part - part) < 1 &&
+          part > 1.5 &&
+          part < before.row - 1.5,
       ),
       whole: last.onRow,
     };

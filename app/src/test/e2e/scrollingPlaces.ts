@@ -183,17 +183,19 @@ export function recordPainted(
   rows: string,
   moved: string | null,
 ): void {
-  const seen: { readonly state: string; readonly at: number }[] = [];
+  const seen: {
+    readonly state: string;
+    readonly part: number;
+    readonly at: number;
+  }[] = [];
   Reflect.set(window, 'placesPainted', seen);
   Reflect.set(window, 'placesWatched', true);
   const read = () => {
     const element = document.querySelector(moved ?? pane);
     if (element !== null) {
-      seen.push({
-        state:
-          moved === null ? down(element, rows).state : sideways(element).state,
-        at: performance.now(),
-      });
+      const { state, part } =
+        moved === null ? down(element, rows) : sideways(element);
+      seen.push({ state, part, at: performance.now() });
     }
   };
   const frame = () => {
@@ -210,12 +212,17 @@ export function recordPainted(
   requestAnimationFrame(frame);
 }
 
-export function paintedPlaces(): { state: string; at: number }[] {
+export function paintedPlaces(): {
+  state: string;
+  part: number;
+  at: number;
+}[] {
   Reflect.set(window, 'placesWatched', false);
   const seen: unknown = Reflect.get(window, 'placesPainted');
   return Array.isArray(seen)
     ? seen.map((each: unknown) => ({
         state: String(Reflect.get(Object(each), 'state')),
+        part: Number(Reflect.get(Object(each), 'part')),
         at: Number(Reflect.get(Object(each), 'at')),
       }))
     : [];
