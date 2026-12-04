@@ -23,7 +23,12 @@ import {
 } from './diffSeen';
 import { gridLines } from './gridLines';
 import { barOf, barParts } from './scrollbarsShown';
-import { waitForCount, waitForFocus } from './waits';
+import {
+  onceDrawn,
+  untilDrawnSettled,
+  waitForCount,
+  waitForFocus,
+} from './waits';
 import { waitFor } from '../helpers/fixtures';
 import {
   codeRow,
@@ -299,7 +304,11 @@ suite('App', () => {
         room: end.left - thumb.left - thumb.width,
       };
     };
-    const before = await textStart();
+    const before = await untilDrawnSettled(
+      async () => ({ drew: await onceDrawn(page), value: await textStart() }),
+      'the code of the second side drawn',
+      { accepted: (start) => start !== undefined },
+    );
     assert.ok(before !== undefined, 'the second side shows no code');
     const right = await thumbBelow(1);
     const left = await thumbBelow(0);
