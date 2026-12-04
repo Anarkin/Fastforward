@@ -73,6 +73,7 @@
 - Press a key only once what handles it has the focus
 - Take what a page shows for settled with `untilSettled`, never after a sleep or two reads alike, and with `untilDrawnSettled` from reads after a frame drawn when it is what the page left on screen, as a page whose frames stalled on macOS ran no scroll listener for a second and was read between rows
 - Wait for two frames with `onceTwoFramesDrawn` before each place read of what glides, as a slow machine of CI may draw no frame for half a second, and a glide it paused is read as one at rest
+- Read a place a page shows only for a moment, as where a touchpad stroke is held for 120 ms before it settles, from the places the page painted, recorded at each frame in the page as `recordPainted` does, never from reads of the test in between, as the reads of a diff on a busy machine of CI missed the place held and the glide after it, which the page had painted
 - Read a picture of a window taken by `capturePage` only once it shows a stamp the page painted after it was asked for, as `shot` of `cursorAppFixtures.ts` does, as it copies the last frame the page drew, and a test of the cursor on macOS read the character the test before had left under the block
 - Start no installed program a test doesn't need, as `gh`, whose first start took 9 seconds in CI
 - Rely on no window width, frame rate or speed of the machine
