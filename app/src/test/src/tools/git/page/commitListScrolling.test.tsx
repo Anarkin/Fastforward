@@ -1,5 +1,5 @@
 import * as assert from 'node:assert';
-import { suite, test } from 'vitest';
+import { suite, test, vi } from 'vitest';
 import { act, useCallback, useLayoutEffect, useRef } from 'react';
 import { JSDOM } from 'jsdom';
 import { Virtualizer } from '@tanstack/react-virtual';
@@ -24,6 +24,13 @@ import {
 } from '../../../../../tools/git/page/commitListRows';
 import { renderIn } from '../../../../helpers/componentFixtures';
 import { commitInfo } from '../../../../helpers/gitValues';
+
+async function pageLoaded() {
+  vi.resetModules();
+  const loaded =
+    await import('../../../../../tools/git/page/commitListScrolling.js');
+  return new loaded.ReportedPlaces();
+}
 
 suite('Commit list top', () => {
   const rows = [0, 1, 2].map((index) => ({
@@ -125,6 +132,29 @@ suite('Places told', () => {
     const first = places.kept(1000, 7, 0, 12);
     assert.strictEqual(first, 1007);
     assert.strictEqual(places.kept(1000, 7, first + 30, 12), 1037);
+  });
+
+  test('keeps a place its page before told by what was scrolled since it was kept, though the page loaded again told a place under the same number since, as a page loaded again counted its places from the first again and took the place it told for the one sent, which took a list a wheel had moved back on a busy machine', async () => {
+    const before = await pageLoaded();
+    before.told(500);
+    const report = before.told(1000);
+    const places = await pageLoaded();
+    const first = places.kept(1000, 7, 0, report);
+    places.told(first + 10);
+    places.told(first + 30);
+    assert.strictEqual(places.kept(1000, 7, first + 30, report), 1037);
+  });
+
+  test('keeps a place told since its page before told one sent again by what was scrolled since, as a page loaded again that told fewer places than the one before took its own for older and forgot them', async () => {
+    const before = await pageLoaded();
+    const report = [1000, 1001, 1002, 1003, 1004]
+      .map((top) => before.told(top))
+      .at(-1);
+    const places = await pageLoaded();
+    const first = places.kept(1000, 7, 0, report);
+    const told = places.told(first + 30);
+    places.kept(1000, 7, first + 30, report);
+    assert.strictEqual(places.kept(1030, 7, first + 70, told), 1077);
   });
 
   test('keeps its place by what was scrolled since the place told, not by the list moving the rows in view down as the working tree row appears above them', () => {

@@ -93,6 +93,7 @@ export class ReportedPlaces {
       }
     } else if (report !== undefined) {
       this.tops.set(report, top);
+      reports = Math.max(reports, report);
     }
     return top;
   }
