@@ -17,10 +17,13 @@ import type * as cellTableModule from '../../lib/page/cellTable';
 import { closeOrKill, launchApp, within } from './appLaunch';
 import { waitFor } from '../helpers/fixtures';
 import {
+  type Rgb,
   type Shot,
   around,
   drawnBox,
   cursorWidth,
+  pixelAt,
+  sameColor,
   selectedBeside,
 } from './cursorPixels';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
@@ -101,7 +104,54 @@ export async function partsInPage(): Promise<JSHandle<PageParts>> {
 
 let windowId: number;
 
+const stampColors: readonly Rgb[] = [
+  [0, 255, 0],
+  [255, 0, 255],
+];
+
+let shotsAskedFor = 0;
+
+interface Stamp {
+  readonly x: number;
+  readonly y: number;
+  readonly color: Rgb;
+}
+
+async function stampAnew(): Promise<Stamp> {
+  const color = stampColors[shotsAskedFor % stampColors.length];
+  shotsAskedFor += 1;
+  const [x, y] = await page.evaluate((rgb) => {
+    const found = document.querySelector('.frame-stamp');
+    const stamp =
+      found instanceof HTMLElement ? found : document.createElement('div');
+    stamp.className = 'frame-stamp';
+    stamp.style.cssText = `position: fixed; right: 0; bottom: 0; width: 4px; height: 4px; z-index: 2147483647; pointer-events: none; background: rgb(${rgb.join(', ')})`;
+    if (!stamp.isConnected) {
+      document.body.append(stamp);
+    }
+    const { left, top, width, height } = stamp.getBoundingClientRect();
+    return [left + width / 2, top + height / 2].map((middle) =>
+      Math.floor(middle * devicePixelRatio),
+    );
+  }, color);
+  return { x, y, color };
+}
+
 export async function shot(): Promise<Shot> {
+  const stamp = await stampAnew();
+  let taken: Shot | undefined;
+  await waitFor(async () => {
+    await onceDrawn(page);
+    taken = await pictureOfWindow();
+    return sameColor(pixelAt(taken, stamp.x, stamp.y), stamp.color);
+  }, 'a picture of the window drawn since it was asked for, its stamp painted');
+  if (taken === undefined) {
+    throw new Error('No picture of the window');
+  }
+  return taken;
+}
+
+async function pictureOfWindow(): Promise<Shot> {
   const taken = await app.evaluate(async ({ BrowserWindow, screen }, id) => {
     const window = BrowserWindow.fromId(id);
     if (window === null) {

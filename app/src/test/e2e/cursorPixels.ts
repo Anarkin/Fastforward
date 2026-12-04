@@ -21,7 +21,7 @@ export function pixelAt(taken: Shot, x: number, y: number): Rgb {
   return [taken.pixels[at], taken.pixels[at + 1], taken.pixels[at + 2]];
 }
 
-const sameColor = (a: Rgb, b: Rgb) =>
+export const sameColor = (a: Rgb, b: Rgb) =>
   a.every((value, channel) => Math.abs(value - b[channel]) <= 2);
 
 export const sortedColor = (color: Rgb) => [...color].toSorted((a, b) => a - b);
