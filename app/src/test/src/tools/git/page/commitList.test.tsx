@@ -120,6 +120,7 @@ async function scrollingList(
   const globals = {
     window,
     document: window.document,
+    Element: window.Element,
     HTMLElement: window.HTMLElement,
     ResizeObserver: class {
       observe() {}
@@ -178,7 +179,9 @@ async function scrollingList(
       scroll: async (top) => {
         list().scrollTop = top;
         await listSettled();
-        list().dispatchEvent(new window.Event('scroll'));
+        await act(async () => {
+          list().dispatchEvent(new window.Event('scroll'));
+        });
         await listSettled();
       },
       filter: async (found) => {

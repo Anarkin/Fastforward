@@ -71,6 +71,7 @@ suite('Commander focus', () => {
     const globals = {
       window: dom.window,
       document: dom.window.document,
+      Element: dom.window.Element,
       HTMLElement: dom.window.HTMLElement,
       matchMedia: dom.window.matchMedia,
       devicePixelRatio: 1,

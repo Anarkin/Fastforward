@@ -33,6 +33,7 @@ async function inPage(
   const globals = {
     window: dom.window,
     document: dom.window.document,
+    Element: dom.window.Element,
     HTMLElement: dom.window.HTMLElement,
     ResizeObserver: class {
       observe() {}

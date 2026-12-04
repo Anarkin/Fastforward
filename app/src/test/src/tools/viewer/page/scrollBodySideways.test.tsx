@@ -17,6 +17,7 @@ async function inDom(
   const globals = {
     window: dom.window,
     document: dom.window.document,
+    Element: dom.window.Element,
     HTMLElement: dom.window.HTMLElement,
     getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
     requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),

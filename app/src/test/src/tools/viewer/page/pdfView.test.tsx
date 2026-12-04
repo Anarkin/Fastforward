@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
 import { act } from 'react';
 import { suite, test, vi } from 'vitest';
+import { windowPage } from '../../../../../boot/files';
 import {
   plainSearch,
   type SearchOptions,
@@ -56,7 +57,9 @@ async function paned(
   }) => Promise<void>,
 ): Promise<void> {
   openings.length = 0;
-  const dom = new JSDOM('<!doctype html><main></main><input>');
+  const dom = new JSDOM('<!doctype html><main></main><input>', {
+    url: windowPage(false),
+  });
   const globals = {
     window: dom.window,
     document: dom.window.document,

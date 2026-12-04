@@ -78,6 +78,7 @@ suite('Commander thumbnails', () => {
     const globals = {
       window: dom.window,
       document: dom.window.document,
+      Element: dom.window.Element,
       HTMLElement: dom.window.HTMLElement,
       ResizeObserver: class {
         observe(): void {}
@@ -137,6 +138,7 @@ suite('Commander thumbnails', () => {
     const globals = {
       window: dom.window,
       document: dom.window.document,
+      Element: dom.window.Element,
       HTMLElement: dom.window.HTMLElement,
       ResizeObserver: class {
         observe(): void {}
@@ -239,6 +241,7 @@ suite('Commander thumbnails', () => {
     const globals = {
       window: dom.window,
       document: dom.window.document,
+      Element: dom.window.Element,
       HTMLElement: dom.window.HTMLElement,
       Node: dom.window.Node,
       ResizeObserver: class {

@@ -202,6 +202,7 @@ export async function inSide(
   const globals = {
     window: dom.window,
     document: dom.window.document,
+    Element: dom.window.Element,
     HTMLElement: dom.window.HTMLElement,
     Node: dom.window.Node,
     matchMedia: dom.window.matchMedia,

@@ -42,6 +42,7 @@ async function inList(
   const globals = {
     window: dom.window,
     document: dom.window.document,
+    Element: dom.window.Element,
     HTMLElement: dom.window.HTMLElement,
     requestAnimationFrame: (frame: () => void) => setTimeout(frame, 0),
     cancelAnimationFrame: (frame: number) => clearTimeout(frame),

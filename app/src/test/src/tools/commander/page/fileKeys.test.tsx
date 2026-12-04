@@ -402,15 +402,11 @@ suite('Commander file keys', () => {
     ));
 
   test('asks on F8 to move the file selected to the bin and on Shift+F8 to delete it for good, deleting it as the question said once confirmed', () =>
-    inCommander(async ({ document, posted, press }) => {
+    inCommander(async ({ document, posted, press, click }) => {
       const asked = () =>
         document.querySelector('[role="dialog"]')?.getAttribute('aria-label');
-      const confirm = async () => {
-        document
-          .querySelector<HTMLButtonElement>('.confirm-button.default')
-          ?.click();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      };
+      const confirm = () =>
+        click(document.querySelector('.confirm-button.default'));
       await press('F8');
       assert.strictEqual(asked(), strings.commander.deleteTitle);
       await confirm();

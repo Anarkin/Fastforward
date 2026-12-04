@@ -110,6 +110,7 @@ suite('Diff options shown by a host holding the diff slice', () => {
     const globals = {
       window: dom.window,
       document: dom.window.document,
+      Element: dom.window.Element,
       HTMLElement: dom.window.HTMLElement,
       IS_REACT_ACT_ENVIRONMENT: true,
     };
@@ -132,7 +133,7 @@ suite('Diff options shown by a host holding the diff slice', () => {
         });
       await show('a.txt');
       const key = languageKeyOf(tab);
-      git.getState().pickLanguage(key, 'python');
+      await act(async () => git.getState().pickLanguage(key, 'python'));
       await show('a.txt');
       assert.strictEqual(pickedFor(key)(git.getState()), 'python');
       await show('b.txt');

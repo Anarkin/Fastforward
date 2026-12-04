@@ -1,11 +1,14 @@
 import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
 import { suite, test } from 'vitest';
+import { windowPage } from '../../../../../boot/files';
 import { holdPdfStyles } from '../../../../../tools/viewer/page/pdfStyles';
 
 suite('Styles of the PDF viewer', () => {
   test('are in the page only while a PDF is shown, in a layer below the styles of the app, one sheet for every PDF shown, taken out with the last of them, as every element the app draws was matched against the 370 nested rules of PDF.js, more than half of the time a screen of the diff took to restyle', async () => {
-    const { window } = new JSDOM('<!doctype html><title>page</title>');
+    const { window } = new JSDOM('<!doctype html><title>page</title>', {
+      url: windowPage(false),
+    });
     const { document } = window;
     const sheets = () =>
       [...document.head.querySelectorAll('style')].map(

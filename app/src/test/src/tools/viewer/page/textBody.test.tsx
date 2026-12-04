@@ -99,6 +99,7 @@ async function viewing(
   const globals = {
     window: dom.window,
     document: dom.window.document,
+    Element: dom.window.Element,
     HTMLElement: dom.window.HTMLElement,
     matchMedia: dom.window.matchMedia,
     getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
