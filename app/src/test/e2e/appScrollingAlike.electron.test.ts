@@ -10,12 +10,13 @@ import { closeOrKill, launchApp } from './appLaunch';
 import { rowsShown, untilRowsShown } from './rowsShown';
 import { barOf, barParts, type Axis } from './scrollbarsShown';
 import { writeSettings } from './settingsWritten';
-import { untilSettled } from './waits';
+import { onceDrawn, untilDrawnSettled } from './waits';
 import {
   paintedPlaces,
   placeAcross,
   placeDown,
   recordPainted,
+  stallFramesOnScroll,
   stalled,
   thumbShownAt,
   views,
@@ -28,6 +29,7 @@ const everyViewTime = 180_000;
 
 const perNotch = 10;
 const touched = 13;
+const framesStalled = 4000;
 
 const lines = (changed: boolean) =>
   Array.from(
@@ -161,6 +163,12 @@ suite('App scrolling alike', () => {
       return first.state === (await down(name)).state;
     }, `the ${name} at rest`);
   };
+
+  const rested = (read: () => Promise<Place>, what: string) =>
+    untilDrawnSettled(
+      async () => ({ drew: await onceDrawn(page), value: await read() }),
+      what,
+    );
 
   const center = async (name: ViewName) => {
     const box = await page.locator(views[name].pane).first().boundingBox();
@@ -379,12 +387,7 @@ suite('App scrolling alike', () => {
         `the ${name} to move`,
         3000,
       ).catch(() => undefined);
-      const rested = await untilSettled(read, `the ${name} to rest`);
-      const last = rested.onRow
-        ? rested
-        : await untilSettled(read, `the ${name} to rest on a row`, {
-            quiet: 1500,
-          });
+      const last = await rested(read, `the ${name} to rest`);
       const painted = await page.evaluate(paintedPlaces);
       const samples = painted.map((each) => each.state);
       return {
@@ -460,14 +463,14 @@ suite('App scrolling alike', () => {
         ),
     );
     const part = (before.part + 2 * stroke) % before.row;
-    const rested = await untilSettled(read, `the ${name} to rest`);
+    const last = await rested(read, `the ${name} to rest`);
     return {
       moved: samples.at(-1) !== samples[0],
       followed: parts.some(
         (seen) =>
           Math.abs(seen - part) < 1 && part > 1.5 && part < before.row - 1.5,
       ),
-      whole: rested.onRow,
+      whole: last.onRow,
     };
   };
 
@@ -497,12 +500,12 @@ suite('App scrolling alike', () => {
       places.push(await read());
     }
     await page.mouse.up();
-    const rested = await untilSettled(read, `the ${name} to rest once let go`);
+    const last = await rested(read, `the ${name} to rest once let go`);
     return {
       moved: held.last.state !== before.state,
       still: still(held.samples),
       between: places.some((place) => !place.onRow),
-      whole: rested.onRow,
+      whole: last.onRow,
     };
   };
 
@@ -553,6 +556,21 @@ suite('App scrolling alike', () => {
     },
     everyViewTime,
   );
+
+  test('reads a view as at rest only from frames the page drew, so a glide whose frames stall between rows for longer than a rest is read by comes to rest on a whole row, as a notch of the wheel the frames of macOS in CI stalled was read as resting between rows', async () => {
+    await show('commander');
+    await center('commander');
+    assert.deepStrictEqual(
+      await pressed('commander', false, async () => {
+        await page
+          .locator(views.commander.pane)
+          .first()
+          .evaluate(stallFramesOnScroll, framesStalled);
+        await page.mouse.wheel(0, 100);
+      }),
+      { moved: true, glides: true, whole: true },
+    );
+  });
 
   test(
     'moves every view while scrolling glides with whatever is held, at once and by pixels, between rows too, its scrollbar staying where the pointer holds it rather than gliding after it and a touchpad moving it as far as it is stroked, the file viewed as the lists, and settles on a whole row once let go',

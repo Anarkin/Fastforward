@@ -237,6 +237,27 @@ export function thumbShownAt(bar: {
     : !thumb.hidden;
 }
 
+export function stallFramesOnScroll(pane: Element, ms: number): void {
+  pane.addEventListener(
+    'scroll',
+    () => {
+      const frame = window.requestAnimationFrame;
+      const held: FrameRequestCallback[] = [];
+      window.requestAnimationFrame = (callback) => {
+        held.push(callback);
+        return 0;
+      };
+      setTimeout(() => {
+        window.requestAnimationFrame = frame;
+        for (const callback of held) {
+          frame(callback);
+        }
+      }, ms);
+    },
+    { once: true },
+  );
+}
+
 export const longestFrame = 100;
 
 export function stalled(
