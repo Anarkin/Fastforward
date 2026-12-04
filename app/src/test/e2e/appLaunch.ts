@@ -68,6 +68,10 @@ async function answeringToQuit(
 
 const closedByTests = new WeakSet<ElectronApplication>();
 const profileOf = new WeakMap<ElectronApplication, string>();
+const launchedOf = new WeakMap<
+  ElectronApplication,
+  { readonly child: ChildProcess; exitedAt?: number }
+>();
 
 export async function closeOrKill(app: ElectronApplication): Promise<void> {
   closedByTests.add(app);
@@ -80,18 +84,22 @@ export async function closeOrKill(app: ElectronApplication): Promise<void> {
   let flushed = 0;
   const closeStarted = Date.now();
   let exitedAfter: number | undefined;
-  app.process().once('exit', () => {
-    exitedAfter = Date.now() - closeStarted;
-  });
   try {
     await within(closing, 'the app to close');
   } catch {
     const profile = profileOf.get(app) ?? '';
+    const launched = launchedOf.get(app);
+    exitedAfter =
+      launched?.exitedAt === undefined
+        ? undefined
+        : launched.exitedAt - closeStarted;
     logged = lastLogged(profile, 40);
-    group = groupListed(app.process().pid);
+    group = groupListed(launched?.child.pid);
     flushed = fsyncTook(profile === '' ? os.tmpdir() : profile);
-    sampled = threadsSampled(app.process().pid);
-    killWithChildren(app.process());
+    sampled = threadsSampled(launched?.child.pid);
+    if (launched !== undefined) {
+      killWithChildren(launched.child);
+    }
     closing.catch(() => undefined);
   } finally {
     ended.abort();
@@ -218,7 +226,12 @@ export async function launchApp(
     ...(env === undefined ? {} : { env }),
   });
   profileOf.set(app, profile);
+  const launched: { readonly child: ChildProcess; exitedAt?: number } = {
+    child: app.process(),
+  };
+  launchedOf.set(app, launched);
   app.process().once('exit', (code, signal) => {
+    launched.exitedAt = Date.now();
     if (!closedByTests.has(app)) {
       process.stderr.write(
         `The app ended before its test closed it, with exit code ${String(code)} and signal ${String(signal)}, the last lines it logged:\n${lastLogged(profile).join('\n')}\n`,
