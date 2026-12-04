@@ -192,6 +192,22 @@ export interface SelectionShape {
   ) => string | undefined;
 }
 
+export function keptOnShow(
+  kept: KeptText | undefined,
+  rows: readonly TextLine[],
+  partial: boolean,
+): { readonly settled: boolean; readonly restored: KeptText | undefined } {
+  return {
+    settled: rows.length > 0,
+    restored:
+      kept !== undefined &&
+      rows.length > 0 &&
+      (partial || selectedText(kept.selection, rows) === kept.text)
+        ? kept
+        : undefined,
+  };
+}
+
 export function keptText(
   kept: KeptText | undefined,
   selection: TextSelection,

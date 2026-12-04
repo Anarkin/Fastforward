@@ -3,6 +3,7 @@ import { suite, test } from 'vitest';
 import {
   breakSelected,
   isEmpty,
+  keptOnShow,
   keptText,
   lineAt,
   ordered,
@@ -245,5 +246,38 @@ suite('Text selected in a file viewed', () => {
       keptText(kept, { anchor: from(0, 3), focus: from(17, 1) }, rows.slice(2)),
       undefined,
     );
+  });
+
+  test('puts back the selection a view kept once it is shown with rows, the one it had while its text is the same and any while it holds a part of its text, and none for a text changed, but waits through a show without rows, as a diff shown again on a busy machine first showed none and dropped its selection for good', () => {
+    const kept = {
+      selection: { anchor: from(0, 3), focus: from(6, 2) },
+      text: 'st\nse',
+    };
+    const changed = [{ start: 0, end: 6, text: 'fixed' }, ...rows.slice(1)];
+
+    assert.deepStrictEqual(keptOnShow(kept, [], false), {
+      settled: false,
+      restored: undefined,
+    });
+    assert.deepStrictEqual(keptOnShow(kept, [], true), {
+      settled: false,
+      restored: undefined,
+    });
+    assert.deepStrictEqual(keptOnShow(kept, rows, false), {
+      settled: true,
+      restored: kept,
+    });
+    assert.deepStrictEqual(keptOnShow(kept, changed, false), {
+      settled: true,
+      restored: undefined,
+    });
+    assert.deepStrictEqual(keptOnShow(kept, changed, true), {
+      settled: true,
+      restored: kept,
+    });
+    assert.deepStrictEqual(keptOnShow(undefined, rows, false), {
+      settled: true,
+      restored: undefined,
+    });
   });
 });

@@ -421,6 +421,8 @@ suite('App commander', () => {
       await page.keyboard.press('Escape');
       await page.locator('.tabs .tab.active:has(.tool-commander)').waitFor();
     } finally {
+      await page.locator('.tabs .tab:has(.tool-commander)').click();
+      await page.locator('.tabs .tab.active:has(.tool-commander)').waitFor();
       for (const name of ['copies1.txt', 'copies2.txt']) {
         fs.rmSync(path.join(opened, name));
       }

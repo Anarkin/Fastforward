@@ -19,6 +19,7 @@ import { IdleWork, pageIdling, type IdleJob } from './idleWork';
 import { poolOf, type Pool } from './surfacePool';
 import { paletteOf, textStyles, type DotBox, type TextLook } from './textCells';
 import {
+  keptOnShow,
   selectedText,
   textEnd,
   type KeptText,
@@ -381,15 +382,17 @@ export class CellView {
     this.partial = partial;
     this.events = events;
     this.selecting.rowsChanged();
-    if (
-      !this.restored &&
-      kept !== undefined &&
-      (partial ||
-        selectedText(kept.selection, heldRows(this.heldRows())) === kept.text)
-    ) {
-      this.selecting.restore(kept);
+    if (!this.restored) {
+      const { settled, restored } = keptOnShow(
+        kept,
+        heldRows(this.heldRows()),
+        partial,
+      );
+      if (restored !== undefined) {
+        this.selecting.restore(restored);
+      }
+      this.restored = settled;
     }
-    this.restored = true;
     this.paint();
     this.idle.put(
       'rows',
