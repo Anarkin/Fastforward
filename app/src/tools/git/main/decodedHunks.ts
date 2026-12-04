@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { fsPromises as fs } from '../../../lib/main/files';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
@@ -7,6 +6,7 @@ import {
   diffOptionArgs,
   type PatchScope,
 } from '../../../components/diff/main/args';
+import { placeWholeCopy } from '../../../components/encodings/main/wholeCopy';
 import { runGit } from './run';
 
 export async function decodedHunks(
@@ -22,10 +22,9 @@ export async function decodedHunks(
   );
   const oldFile = join(folder, 'old');
   const newFile = join(folder, 'new');
-  await fs.mkdir(folder, { recursive: true });
   await Promise.all([
-    fs.writeFile(oldFile, old, 'utf8'),
-    fs.writeFile(newFile, changed, 'utf8'),
+    placeWholeCopy(oldFile, old),
+    placeWholeCopy(newFile, changed),
   ]);
   const outside = tmpdir();
   return runGit(

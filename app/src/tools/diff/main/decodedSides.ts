@@ -1,9 +1,10 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { fsPromises } from '../../../lib/main/files';
 import { basename, join } from 'node:path';
 import type { Compared } from '../../../shell/main/savedTabs';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import { decodedText } from '../../../components/encodings/main/encodingDetection';
+import { placeWholeCopy } from '../../../components/encodings/main/wholeCopy';
 import type { ComparedSide } from '../shared/protocol';
 import { compareMaxBytes } from './compare';
 
@@ -20,21 +21,6 @@ interface DecodedSide {
   readonly file: string;
   readonly encoding?: TextEncoding;
   readonly bom?: boolean;
-}
-
-async function writtenWhole(file: string, text: string): Promise<void> {
-  const writing = `${file}.${randomUUID()}`;
-  await fsPromises.writeFile(writing, text, 'utf8');
-  try {
-    await fsPromises.rename(writing, file);
-  } catch (failure) {
-    await fsPromises.rm(writing, { force: true });
-    if (
-      (await fsPromises.stat(file).catch(() => undefined))?.isFile() !== true
-    ) {
-      throw failure;
-    }
-  }
 }
 
 async function decodedSide(
@@ -56,10 +42,7 @@ async function decodedSide(
     createHash('sha256').update(bytes).digest('hex'),
     basename(file),
   );
-  if ((await fsPromises.stat(copy).catch(() => undefined))?.isFile() !== true) {
-    await fsPromises.mkdir(join(copy, '..'), { recursive: true });
-    await writtenWhole(copy, decoded.text);
-  }
+  await placeWholeCopy(copy, decoded.text);
   return { file: copy, encoding: decoded.encoding, bom: decoded.bom };
 }
 
