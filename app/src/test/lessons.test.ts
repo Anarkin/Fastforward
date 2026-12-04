@@ -398,6 +398,44 @@ suite('Lessons from past mistakes', () => {
     );
   });
 
+  test('stops the Storage Service of Windows in every job that runs the tests on Windows, as its burst of disk work 6 to 10 minutes into a job stalled the disk of the machine, a quit taking 7 s to save and a git fixture 37 s to build', () => {
+    const workflows = path.join(sources, '..', '..', '.github', 'workflows');
+    const stopsTheStorageService =
+      /if: runner\.os == 'Windows'\s+shell: pwsh\s+run: \|\s+Set-Service StorSvc -StartupType Disabled\s+Stop-Service StorSvc -Force\s/;
+    const scalesStopsIt =
+      /shell: pwsh\s+run: \|\s+Set-Service StorSvc -StartupType Disabled\s+Stop-Service StorSvc -Force\s/;
+    const jobsOf = (file: string) =>
+      fs
+        .readFileSync(path.join(workflows, file), 'utf8')
+        .split(/^jobs:$/m)[1]
+        .split(/^ {2}(?=[\w-]+:$)/m)
+        .filter((job) => job.trim() !== '');
+    const onWindows = fs.readdirSync(workflows).flatMap((file) =>
+      jobsOf(file)
+        .filter((job) => job.includes('Add-MpPreference'))
+        .map((job) => ({ name: `${file} ${job.split(':')[0]}`, job })),
+    );
+    assert.deepStrictEqual(onWindows.map(({ name }) => name).toSorted(), [
+      'ci.yml playground',
+      'ci.yml test',
+      'scales.yml scales',
+      'stress.yml stress',
+    ]);
+    assert.deepStrictEqual(
+      onWindows
+        .filter(
+          ({ name, job }) =>
+            !(
+              name.startsWith('scales.yml')
+                ? scalesStopsIt
+                : stopsTheStorageService
+            ).test(job),
+        )
+        .map(({ name }) => name),
+      [],
+    );
+  });
+
   test('keeps the packages of 7-Zip the build fetches in the cache of every job of a workflow that builds, by the script that pins them, as GitHub refused a macOS machine of CI their download five times over 40 seconds with 403, failing its job before any test ran', () => {
     const workflows = path.join(sources, '..', '..', '.github', 'workflows');
     const keepsTheArchives =

@@ -71,6 +71,12 @@ jobs:
       - run: Add-MpPreference -ExclusionPath $env:TEMP, $env:GITHUB_WORKSPACE
         if: runner.os == 'Windows'
         shell: pwsh
+      - name: Stop the Storage Service of Windows, whose disk work stalled the tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-Service StorSvc -StartupType Disabled
+          Stop-Service StorSvc -Force
       - name: Give the screen 1920 by 1080 pixels
         if: runner.os == 'Windows'
         shell: pwsh
