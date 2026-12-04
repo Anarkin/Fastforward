@@ -347,17 +347,21 @@ suite('App zoom', () => {
     assert.ok(viewer !== undefined);
     await showTab(page, viewer.tab);
     const widths: (readonly [number, string])[] = [];
+    let wider = Number.POSITIVE_INFINITY;
     for (const width of [1000, 800, 600, 500]) {
       await app.evaluate(({ BrowserWindow }, wide) => {
         for (const window of BrowserWindow.getAllWindows()) {
           window.setContentSize(wide, 600);
         }
       }, width);
-      await waitFor(
-        async () => (await page.evaluate(() => innerWidth)) <= width,
-        `a window ${width} wide`,
+      const [wide, shown] = await untilSettled(
+        async () =>
+          [await page.evaluate(() => innerWidth), await barSeen()] as const,
+        `the bar of a window about ${width} wide laid out`,
+        { accepted: ([now]) => now < wider },
       );
-      widths.push([width, await untilSettled(barSeen, 'the bar laid out')]);
+      wider = wide;
+      widths.push([width, shown]);
     }
     await sizedWindow(app);
     assert.deepStrictEqual(
