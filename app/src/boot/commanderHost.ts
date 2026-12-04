@@ -142,7 +142,7 @@ export function commanderToolOf({
           process.platform,
         );
       },
-      shellMenu: shellMenuIn(windows),
+      shellMenu: shellMenuIn(windows, dist),
     }),
     archives: new Archives(
       sevenZipReaderAt(

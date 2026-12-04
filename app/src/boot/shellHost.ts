@@ -141,7 +141,9 @@ export function shellHostOf({
     editRefusal: (file) => editRefusal(file),
     cloneInto: (folder) => gitTool.cloneInto(folder),
     initRepository: (folder) => gitTool.initRepositoryIn(folder),
-    ...(process.platform === 'win32' && { shellMenu: shellMenuIn(windows) }),
+    ...(process.platform === 'win32' && {
+      shellMenu: shellMenuIn(windows, dist),
+    }),
     partLooks: async (paths) => {
       looking ??= fileSystemFor(process.platform);
       const files = await looking;

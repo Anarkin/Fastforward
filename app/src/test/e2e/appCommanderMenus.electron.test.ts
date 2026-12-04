@@ -20,7 +20,10 @@ import {
   textOnClipboard,
 } from './commanderAppFixtures';
 import { rounded } from './rounding';
-import { clickLine } from './commanderRows';
+import { clickLine, untilLines } from './commanderRows';
+import { closeOrKill, launchApp } from './appLaunch';
+import { removeFolder, tempFolder } from '../helpers/tempFolders';
+import { windowsMenus } from './windowsMenus';
 
 const focusIn = (selector: string) =>
   page.evaluate(
@@ -422,6 +425,140 @@ suite('App commander', () => {
           postMessage(open, 0x10, 0, 0);
         }
         fs.rmSync(file);
+      }
+    },
+  );
+
+  test.skipIf(process.platform !== 'win32')(
+    'keeps the app running and answering while the menu of Windows is open, though what a window runs then throws, as the loop of that menu ran on the main thread on the stack of koffi, where V8 ended the app with 0xFFFF7003 at the first exception thrown, caught or not',
+    async () => {
+      const file = path.join(opened, 'thrown.txt');
+      fs.writeFileSync(file, 'thrown\n');
+      await waitFor(
+        async () => (await rowNames()).includes('thrown.txt'),
+        'the file to be listed',
+      );
+      const { default: koffi } = await import('koffi');
+      const user32 = koffi.load('user32.dll');
+      const setWindowPos = user32.func(
+        'bool SetWindowPos(void *window, void *after, int x, int y, int width, int height, uint32_t flags)',
+      );
+      const windowRect = user32.func(
+        'bool GetWindowRect(void *window, _Out_ int32_t *rect)',
+      );
+      const { shown, post } = await windowsMenus();
+      const sizeOf = (window: unknown) => {
+        const rect = [0, 0, 0, 0];
+        windowRect(window, rect);
+        const [left = 0, top = 0, end = 0, bottom = 0] = rect;
+        return { width: end - left, height: bottom - top };
+      };
+      const counter = 'resizesCounted';
+      const handle = await app.evaluate(({ BrowserWindow }, key) => {
+        const window = BrowserWindow.getAllWindows().find((each) =>
+          each.isVisible(),
+        );
+        const counted = { calls: 0, throwing: true };
+        Reflect.set(globalThis, key, counted);
+        window?.on('resize', () => {
+          if (counted.throwing) {
+            counted.calls += 1;
+            try {
+              throw new Error('thrown in a resize');
+            } catch {}
+          }
+        });
+        return [...(window?.getNativeWindowHandle() ?? [])];
+      }, counter);
+      const window: unknown = koffi.decode(Buffer.from(handle), 'void *');
+      const before = sizeOf(window);
+      let clicking: Promise<void> | undefined;
+      try {
+        clicking = clickLine(page, right(), /^thrown\s*txt/, {
+          button: 'right',
+          modifiers: ['Shift'],
+        });
+        await waitFor(() => shown() !== null, 'the menu of Windows');
+        setWindowPos(
+          window,
+          null,
+          0,
+          0,
+          before.width - 37,
+          before.height - 13,
+          0x0002 | 0x0004 | 0x0010 | 0x4000,
+        );
+        await waitFor(
+          () => sizeOf(window).width !== before.width,
+          'the window resized while the menu is open',
+        );
+        const calls = await app.evaluate((_, key) => {
+          const counted: unknown = Reflect.get(globalThis, key);
+          const called: unknown =
+            typeof counted === 'object' && counted !== null
+              ? Reflect.get(counted, 'calls')
+              : undefined;
+          return typeof called === 'number' ? called : 0;
+        }, counter);
+        assert.ok(calls > 0, String(calls));
+        assert.notStrictEqual(shown(), null);
+        post(shown(), 0x100, 0x1b);
+        await waitFor(() => shown() === null, 'the menu to close');
+        await clicking;
+      } finally {
+        const open = shown();
+        if (open !== null) {
+          post(open, 0x10, 0);
+        }
+        await clicking?.catch(() => undefined);
+        await app
+          .evaluate((_, key) => {
+            const counted: unknown = Reflect.get(globalThis, key);
+            if (typeof counted === 'object' && counted !== null) {
+              Reflect.set(counted, 'throwing', false);
+            }
+          }, counter)
+          .catch(() => undefined);
+        fs.rmSync(file);
+      }
+    },
+  );
+});
+
+suite('App closing with the menu of Windows open', () => {
+  test.skipIf(process.platform !== 'win32')(
+    'quits while the menu of Windows is open, closing it, as the loop of that menu held the app from quitting until it was closed',
+    async () => {
+      const folder = tempFolder('menu-quit');
+      const profile = path.join(folder, 'profile');
+      const listed = path.join(folder, 'listed');
+      fs.mkdirSync(profile, { recursive: true });
+      fs.mkdirSync(listed, { recursive: true });
+      fs.writeFileSync(path.join(listed, 'one.txt'), 'one');
+      fs.writeFileSync(
+        path.join(profile, 'state.json'),
+        JSON.stringify({
+          tabs: [{ id: '1', tool: 'commander', root: listed }],
+          activeTab: '1',
+        }),
+      );
+      const { shown } = await windowsMenus();
+      const quitting = await launchApp(profile);
+      try {
+        const window = await quitting.firstWindow();
+        const pane = window.locator('.commander-pane').nth(1);
+        await untilLines(pane);
+        const clicking = clickLine(window, pane, /^one\s*txt/, {
+          button: 'right',
+          modifiers: ['Shift'],
+        }).catch(() => undefined);
+        await waitFor(() => shown() !== null, 'the menu of Windows');
+        await closeOrKill(quitting);
+        await clicking;
+        assert.strictEqual(shown(), null);
+      } finally {
+        await closeOrKill(quitting).catch(() => undefined);
+        removeFolder(folder);
       }
     },
   );
