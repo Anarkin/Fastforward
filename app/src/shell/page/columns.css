@@ -45,7 +45,7 @@
   --button-size: var(--row-line-height);
   background: var(--color-border);
   order: 1;
-  justify-content: flex-start;
+  justify-content: safe flex-end;
   gap: var(--bar-space);
   padding: var(--title-above) var(--bar-edge) var(--title-below);
   border-bottom: none;
@@ -61,13 +61,6 @@
 .bars-below > .column > .column-title > .column-status {
   order: -1;
   margin-right: auto;
-}
-
-.bars-below
-  > .column
-  > .column-title:not(:has(> .column-start, > .column-status:not(.empty)))
-  > .column-actions {
-  margin-left: auto;
 }
 
 .bars-below > .column > .column-title:has(.zoom-control) > .column-status {

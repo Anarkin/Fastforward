@@ -189,6 +189,42 @@ for (const scale of ['1', '1.25', '1.5']) {
       assert.ok(seen >= fitting, String(seen));
     });
 
+    test('stands the buttons at the end of every bar that has room for them while its status says nothing, as while its tool reads, rather than right after the buttons at its start, as they stood halfway along the bar of a diff read on a busy machine', async () => {
+      const [model] = await show('git');
+      assert.ok(model);
+      const off: string[] = [];
+      let seen = 0;
+      for (const tool of tools) {
+        await show(tool);
+        await page.evaluate(() => {
+          for (const status of document.querySelectorAll(
+            '.column-title > .column-status:not(.empty)',
+          )) {
+            status.classList.add('empty', 'emptied');
+          }
+        });
+        try {
+          const ending = (await bars(`${tool} saying nothing`)).filter(
+            (each) => each.fits && each.endsRight,
+          );
+          for (const bar of ending) {
+            seen += 1;
+            if (apart(bar.after, model.before)) {
+              off.push(`${tool} ${bar.name}: ${JSON.stringify(bar)}`);
+            }
+          }
+        } finally {
+          await page.evaluate(() => {
+            for (const status of document.querySelectorAll('.emptied')) {
+              status.classList.remove('empty', 'emptied');
+            }
+          });
+        }
+      }
+      assert.deepStrictEqual(off, []);
+      assert.ok(seen >= fitting, String(seen));
+    });
+
     test('draws the row naming the file above the viewer, the editor and a comparison of two files alike, as tall as a bar, its name as far from the start and the top of the row in each, as the row of the viewer and the editor stood a pixel taller than the header of the diff, its name half a pixel lower', async () => {
       const rows: Record<string, unknown> = {};
       for (const tool of ['viewer', 'editor', 'diff'] as const) {

@@ -156,7 +156,7 @@ suite('Style', () => {
     });
   });
 
-  test('stands the bar of every column below its body, on the gray of the row of its path, a line of the text of the app tall, as its buttons and Chips are, with the space of a bar above and below it and the line of the column under it, its Chips first at its start, its buttons after them at its end, its menus opening above it, its body square at its foot', () => {
+  test('stands the bar of every column below its body, on the gray of the row of its path, a line of the text of the app tall, as its buttons and Chips are, with the space of a bar above and below it and the line of the column under it, its Chips first at its start, its buttons after them at its end, with Chips or without, unless they overflow it, its menus opening above it, its body square at its foot', () => {
     const column = blocks('columns bars-below');
     assert.strictEqual(
       unwrapped(cascaded(column, '--title-above')),
@@ -175,7 +175,7 @@ suite('Style', () => {
       '--button-size': 'var(--row-line-height)',
       background: 'var(--color-border)',
       order: '1',
-      'justify-content': 'flex-start',
+      'justify-content': 'safe flex-end',
       gap: 'var(--bar-space)',
       padding: 'var(--title-above) var(--bar-edge) var(--title-below)',
       'border-bottom': 'none',
