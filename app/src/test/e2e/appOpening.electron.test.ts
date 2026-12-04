@@ -6,79 +6,14 @@ import { afterAll, beforeAll, suite, test } from 'vitest';
 import { waitFor } from '../helpers/fixtures';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 import { closeOrKill, launchApp } from './appLaunch';
+import {
+  openingsPlayed,
+  openingsWatchedFrom,
+  seen,
+  type Seen,
+} from './openingWatch';
 import { writeSettings } from './settingsWritten';
 import { shownWindows } from './windowFixtures';
-
-interface Seen {
-  readonly playing: boolean;
-  readonly opening: boolean;
-  readonly iconHidden: boolean | undefined;
-  readonly addHidden: boolean | undefined;
-  readonly hash: string;
-}
-
-interface Watched {
-  readonly played: (Seen | undefined)[];
-  seenNow(): Seen;
-}
-
-function watchOpenings(): void {
-  const watched: Watched = {
-    played: [],
-    seenNow() {
-      const icon = document.querySelector('.tabs .title-bar-icon');
-      const add = document.querySelector('.tabs .tab-add');
-      const addStyle = add === null ? undefined : getComputedStyle(add);
-      return {
-        playing: document.documentElement.hasAttribute('data-opening'),
-        opening: document.getElementById('opening') !== null,
-        iconHidden:
-          icon === null
-            ? undefined
-            : getComputedStyle(icon).visibility === 'hidden',
-        addHidden:
-          addStyle === undefined
-            ? undefined
-            : addStyle.pointerEvents === 'none',
-        hash: location.hash,
-      };
-    },
-  };
-  const { played } = watched;
-  let shown: Element | null = null;
-  Reflect.set(globalThis, 'openingsWatched', watched);
-  new MutationObserver(() => {
-    const canvas = document.querySelector('#opening > canvas.opening-icon');
-    if (canvas !== null && canvas !== shown) {
-      played.push(undefined);
-    }
-    shown = canvas;
-    if (
-      played.length > 0 &&
-      played.at(-1) === undefined &&
-      document.querySelector('.tabs .title-bar-icon') !== null
-    ) {
-      played[played.length - 1] = watched.seenNow();
-    }
-  }).observe(document, { childList: true, subtree: true });
-}
-
-function seen(page: Page): Promise<Seen> {
-  return page.evaluate((): Seen => {
-    const watched: Watched = Reflect.get(globalThis, 'openingsWatched');
-    return watched.seenNow();
-  });
-}
-
-function openingsPlayed(page: Page): Promise<(Seen | undefined)[]> {
-  return page.evaluate((): (Seen | undefined)[] => {
-    const watched: Watched | undefined = Reflect.get(
-      globalThis,
-      'openingsWatched',
-    );
-    return watched?.played ?? [];
-  });
-}
 
 async function playedThrough(page: Page, count: number): Promise<void> {
   let played: (Seen | undefined)[] = [];
@@ -148,8 +83,10 @@ suite('App opening', () => {
     folder = tempFolder('opening');
     profile = path.join(folder, 'profile');
     fs.mkdirSync(profile, { recursive: true });
-    app = await launchApp(profile, { opening: true });
-    await app.context().addInitScript(watchOpenings);
+    app = await launchApp(profile, {
+      opening: true,
+      before: openingsWatchedFrom(folder),
+    });
   });
 
   afterAll(async () => {
