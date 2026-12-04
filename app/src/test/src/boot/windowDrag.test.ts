@@ -15,7 +15,8 @@ const strip: Strip = {
 };
 
 class FakeWindow implements DraggedWindow {
-  private opacity = 1;
+  opacity = 1;
+  onTop = false;
   private visible = true;
 
   constructor(private readonly place: Bounds) {}
@@ -52,7 +53,9 @@ class FakeWindow implements DraggedWindow {
     this.visible = true;
   }
 
-  setAlwaysOnTop(): void {}
+  setAlwaysOnTop(onTop: boolean): void {
+    this.onTop = onTop;
+  }
 
   restore(): void {}
 
@@ -62,7 +65,7 @@ class FakeWindow implements DraggedWindow {
 const placed = (x: number) =>
   new FakeWindow({ x, y: 0, width: 900, height: 600 });
 
-function dragOf(count = 2) {
+function dragOf(count = 2, moving = () => Promise.resolve()) {
   const windows = new Map(
     Array.from({ length: count }, (_, at) => [
       String(at + 1),
@@ -84,8 +87,10 @@ function dragOf(count = 2) {
     },
     keepSpare: () => calls.push('keep spare'),
     close: (id) => calls.push(`close ${id}`),
-    moveContent: (window, x, y) =>
-      calls.push(`move ${nameOf(window)} ${x} ${y}`),
+    moveContent: (window, x, y) => {
+      calls.push(`move ${nameOf(window)} ${x} ${y}`);
+      return moving();
+    },
     asking: () => ({
       tearOff: (tab, into) => {
         calls.push(`tear ${tab} into ${into}`);
@@ -99,7 +104,7 @@ function dragOf(count = 2) {
     drag.dragged(id, { kind: 'strip', strip });
   }
   const taken = (): string[] => calls.splice(0);
-  return { drag, taken };
+  return { drag, taken, windows };
 }
 
 const start = (alone = false): DragEvent => ({
@@ -166,5 +171,33 @@ suite('Dragging a tab out of its window', () => {
       drag.dragged('1', start(true));
       assert.deepStrictEqual(taken(), moved, String(count));
     }
+  });
+
+  test('leaves the window of a tab torn off in front but not on top of every window once dropped, though showing it waits for its move, as Windows moves it on a thread of its own', async () => {
+    const moving: (() => void)[] = [];
+    const { drag, windows } = dragOf(
+      2,
+      () =>
+        new Promise<void>((resolve) => {
+          moving.push(resolve);
+        }),
+    );
+    drag.dragged('1', start());
+    drag.dragged('1', { kind: 'drop' });
+    const torn = windows.get('3');
+    assert.ok(torn);
+    assert.deepStrictEqual(
+      { opacity: torn.opacity, onTop: torn.onTop },
+      { opacity: 1, onTop: false },
+    );
+    assert.ok(moving.length > 0);
+    for (const moved of moving) {
+      moved();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepStrictEqual(
+      { opacity: torn.opacity, onTop: torn.onTop },
+      { opacity: 1, onTop: false },
+    );
   });
 });

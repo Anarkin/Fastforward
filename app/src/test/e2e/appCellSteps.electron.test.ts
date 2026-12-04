@@ -146,6 +146,52 @@ suite('App window in whole cells', () => {
     assert.deepStrictEqual(await leftOver(), { width: 0, height: 0 });
   });
 
+  test('fits the window to whole cells while what its resizes run throws, as what Windows ran while koffi moved or sized a window ran on the stack of koffi, where V8 ended the app with 0xFFFF7003 at the first exception thrown, caught or not, such as one of the evaluations of a test', async () => {
+    await untilWhole();
+    const resizes = 'resizesCounted';
+    const before = await app.evaluate(({ BrowserWindow }, key) => {
+      const window = BrowserWindow.getAllWindows().find((each) =>
+        each.isVisible(),
+      );
+      const counted = { calls: 0, throwing: true };
+      Reflect.set(globalThis, key, counted);
+      window?.on('resize', () => {
+        if (counted.throwing) {
+          counted.calls += 1;
+          try {
+            throw new Error('thrown in a resize');
+          } catch {}
+        }
+      });
+      const [width = 0, height = 0] = window?.getContentSize() ?? [];
+      window?.setContentSize(width - 37, height - 13);
+      return counted.calls;
+    }, resizes);
+    const resizesSince = () =>
+      app.evaluate((_, key) => {
+        const counted: unknown = Reflect.get(globalThis, key);
+        const calls: unknown =
+          typeof counted === 'object' && counted !== null
+            ? Reflect.get(counted, 'calls')
+            : undefined;
+        return typeof calls === 'number' ? calls : 0;
+      }, resizes);
+    try {
+      await waitFor(
+        async () => (await resizesSince()) > before,
+        'the app to fit the window it was asked to resize',
+      );
+      await untilWhole();
+    } finally {
+      await app.evaluate((_, key) => {
+        const counted: unknown = Reflect.get(globalThis, key);
+        if (typeof counted === 'object' && counted !== null) {
+          Reflect.set(counted, 'throwing', false);
+        }
+      }, resizes);
+    }
+  });
+
   test.runIf(process.platform === 'win32')(
     'rounds the window dragged on Windows to whole cells as Windows asks while it is dragged, as the Windows console does, the corner dragged moving and the one across from it kept',
     async () => {

@@ -33,12 +33,14 @@ export interface WindowDragHost<Window extends DraggedWindow> {
   takeSpare(source: Window): string | undefined;
   keepSpare(): void;
   close(id: string): void;
-  moveContent(window: Window, x: number, y: number): void;
+  moveContent(window: Window, x: number, y: number): Promise<void>;
   asking(): Pick<Shell, 'tearOff' | 'visit' | 'moveTab'> | undefined;
 }
 
 export class WindowDrag<Window extends DraggedWindow = BrowserWindow> {
   private readonly strips = new Map<string, Strip>();
+  private readonly moved = new Map<string, Promise<void>>();
+  private readonly shownAs = new Map<string, number>();
   private drag: TabDrag | undefined;
   private readonly dragHost: DragHost;
 
@@ -68,6 +70,7 @@ export class WindowDrag<Window extends DraggedWindow = BrowserWindow> {
       focus: (window) => {
         const shown = host.windowOf(window);
         if (shown !== undefined && !shown.isDestroyed()) {
+          this.shownNext(window);
           shown.setAlwaysOnTop(false);
           shown.setOpacity(1);
           showAgain(shown);
@@ -121,6 +124,14 @@ export class WindowDrag<Window extends DraggedWindow = BrowserWindow> {
 
   forget(id: string): void {
     this.strips.delete(id);
+    this.moved.delete(id);
+    this.shownAs.delete(id);
+  }
+
+  private shownNext(id: string): number {
+    const turn = (this.shownAs.get(id) ?? 0) + 1;
+    this.shownAs.set(id, turn);
+    return turn;
   }
 
   private dragWindowOf(id: string): DragWindow | undefined {
@@ -140,13 +151,17 @@ export class WindowDrag<Window extends DraggedWindow = BrowserWindow> {
         window.getOpacity() > 0,
       moveContentTo: (x, y) => {
         if (!window.isDestroyed()) {
-          this.host.moveContent(window, x, y);
+          this.moved.set(
+            id,
+            this.host.moveContent(window, x, y).catch(() => undefined),
+          );
         }
       },
       veil: () => {
         if (window.isDestroyed()) {
           return;
         }
+        this.shownNext(id);
         window.setOpacity(0);
         if (!window.isVisible()) {
           window.showInactive();
@@ -157,14 +172,21 @@ export class WindowDrag<Window extends DraggedWindow = BrowserWindow> {
         if (window.isDestroyed()) {
           return;
         }
-        window.setOpacity(hidden ? 0 : 1);
+        const turn = this.shownNext(id);
         if (hidden) {
+          window.setOpacity(0);
           return;
         }
-        if (!window.isVisible()) {
-          window.showInactive();
-        }
-        window.setAlwaysOnTop(true);
+        void (this.moved.get(id) ?? Promise.resolve()).then(() => {
+          if (window.isDestroyed() || this.shownAs.get(id) !== turn) {
+            return;
+          }
+          window.setOpacity(1);
+          if (!window.isVisible()) {
+            window.showInactive();
+          }
+          window.setAlwaysOnTop(true);
+        });
       },
     };
   }

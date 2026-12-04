@@ -156,7 +156,7 @@ export function windowsCellSteps(): CellSteps {
       fitted.width !== sizes.client.width ||
       fitted.height !== sizes.client.height
     ) {
-      windowPixels().sizeClientTo(window, fitted);
+      void windowPixels().sizeClientTo(window, fitted);
     }
   };
   const apply = (window: BrowserWindow, report: CellReport | undefined) => {

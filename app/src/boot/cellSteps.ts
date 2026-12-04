@@ -65,7 +65,7 @@ export function fitByElectron(window: BrowserWindow, grid: CellGrid): void {
     towardOf(window, grid),
   );
   if (fitted.width !== pixels.width || fitted.height !== pixels.height) {
-    windowPixels().sizeClientTo(window, fitted);
+    void windowPixels().sizeClientTo(window, fitted);
   }
 }
 

@@ -65,18 +65,25 @@ export function createWindow(
   });
   const { maximized } = saved;
   const asked = bounds ?? size;
-  windowPixels().sizeTo(window, {
-    width: asked.width,
-    height: asked.height,
-  });
+  const sized = windowPixels()
+    .sizeTo(window, {
+      width: asked.width,
+      height: asked.height,
+    })
+    .catch(() => undefined);
   let showing = shown;
   const showFirst = () => {
     if (showing) {
       showing = false;
-      if (maximized) {
-        window.maximize();
-      }
-      window.show();
+      void sized.then(() => {
+        if (window.isDestroyed()) {
+          return;
+        }
+        if (maximized) {
+          window.maximize();
+        }
+        window.show();
+      });
     }
   };
   window.once('ready-to-show', showFirst);

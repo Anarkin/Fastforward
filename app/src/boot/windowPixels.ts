@@ -1,10 +1,10 @@
 import { screen, type BrowserWindow } from 'electron';
 
 export interface WindowPixels {
-  moveContent(window: BrowserWindow, x: number, y: number): void;
-  sizeLike(window: BrowserWindow, source: BrowserWindow): void;
-  sizeTo(window: BrowserWindow, size: Size): void;
-  sizeClientTo(window: BrowserWindow, pixels: Size): void;
+  moveContent(window: BrowserWindow, x: number, y: number): Promise<void>;
+  sizeLike(window: BrowserWindow, source: BrowserWindow): Promise<void>;
+  sizeTo(window: BrowserWindow, size: Size): Promise<void>;
+  sizeClientTo(window: BrowserWindow, pixels: Size): Promise<void>;
 }
 
 export interface Size {
@@ -46,18 +46,21 @@ const byElectron: WindowPixels = {
     const bounds = window.getBounds();
     const content = window.getContentBounds();
     window.setPosition(x - (content.x - bounds.x), y - (content.y - bounds.y));
+    return Promise.resolve();
   },
   sizeLike: (window, source) => {
     const { width, height } = source.getNormalBounds();
     window.setSize(width, height);
+    return Promise.resolve();
   },
-  sizeTo: () => undefined,
+  sizeTo: () => Promise.resolve(),
   sizeClientTo: (window, pixels) => {
     const { scaleFactor } = screen.getDisplayMatching(window.getBounds());
     window.setContentSize(
       Math.round(pixels.width / scaleFactor),
       Math.round(pixels.height / scaleFactor),
     );
+    return Promise.resolve();
   },
 };
 

@@ -459,7 +459,7 @@ export class AppWindows {
     this.opened.set(taken.id, taken.entry);
     this.frontToBack = [taken.id, ...this.frontToBack];
     this.grouped(taken.id, taken.entry.window);
-    windowPixels().sizeLike(taken.entry.window, source);
+    void windowPixels().sizeLike(taken.entry.window, source);
     return taken.id;
   }
 }
