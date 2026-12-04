@@ -16,14 +16,16 @@ export const rowsShown = (page: Page, rows: string): Promise<RowShown[]> =>
       const commits =
         element instanceof HTMLElement ? element.seenCommits?.() : undefined;
       if (commits !== undefined) {
-        return commits.map((commit) => ({
-          text: commit.subject ?? '',
-          left: commit.left,
-          top: commit.top,
-          bottom: commit.top + commit.height,
-          width: commit.width,
-          height: commit.height,
-        }));
+        return commits
+          .filter((commit) => commit.kind !== 'placeholder')
+          .map((commit) => ({
+            text: commit.subject ?? '',
+            left: commit.left,
+            top: commit.top,
+            bottom: commit.top + commit.height,
+            width: commit.width,
+            height: commit.height,
+          }));
       }
       const files =
         element instanceof HTMLElement ? element.seenFiles?.() : undefined;
