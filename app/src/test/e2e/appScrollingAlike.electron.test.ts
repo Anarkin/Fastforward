@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { ElectronApplication, Page } from 'playwright-core';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import { waitFor } from '../helpers/fixtures';
@@ -108,6 +109,7 @@ suite('App scrolling alike', () => {
   let app: ElectronApplication;
   let page: Page;
   let profile: string;
+  let written: object | undefined = settingsWith(true, true);
 
   const down = (name: ViewName) =>
     page
@@ -272,7 +274,7 @@ suite('App scrolling alike', () => {
     );
     fs.writeFileSync(
       path.join(profile, 'settings.user.json'),
-      JSON.stringify(settingsWith(true, true)),
+      JSON.stringify(written),
     );
     app = await launchApp(profile);
     page = await app.firstWindow();
@@ -282,8 +284,15 @@ suite('App scrolling alike', () => {
     await closeOrKill(app);
   });
 
-  const scrollsSet = (smooth: boolean, smoothSnap: boolean) =>
-    writeSettings(page, profile, settingsWith(smooth, smoothSnap));
+  const scrollsSet = async (smooth: boolean, smoothSnap: boolean) => {
+    const settings = settingsWith(smooth, smoothSnap);
+    if (isDeepStrictEqual(settings, written)) {
+      return;
+    }
+    written = undefined;
+    await writeSettings(page, profile, settings);
+    written = settings;
+  };
 
   const thumbsShown = async (name: ViewName) => {
     const shown: boolean[] = [];
@@ -514,6 +523,7 @@ suite('App scrolling alike', () => {
   test(
     'glides every view while scrolling glides on whatever is pressed, a notch of the wheel, Page Down, an arrow or End, through places between where it was and where it comes to rest, on a whole row, the commit list and the file viewed as the others, which jumped on their keys, and the editor as its cursor is paged, sent to the end of the file or brought back into view by an arrow, which the caret of the browser scrolled at once',
     async () => {
+      await scrollsSet(true, true);
       const glided = { moved: true, glides: true, whole: true };
       const arrowed: readonly ViewName[] = ['viewer', 'editor', 'diff'];
       const ended: readonly ViewName[] = [
@@ -558,6 +568,7 @@ suite('App scrolling alike', () => {
   );
 
   test('reads a view as at rest only from frames the page drew, so a glide whose frames stall between rows for longer than a rest is read by comes to rest on a whole row, as a notch of the wheel the frames of macOS in CI stalled was read as resting between rows', async () => {
+    await scrollsSet(true, true);
     await show('commander');
     await center('commander');
     assert.deepStrictEqual(
@@ -575,6 +586,7 @@ suite('App scrolling alike', () => {
   test(
     'moves every view while scrolling glides with whatever is held, at once and by pixels, between rows too, its scrollbar staying where the pointer holds it rather than gliding after it and a touchpad moving it as far as it is stroked, the file viewed as the lists, and settles on a whole row once let go',
     async () => {
+      await scrollsSet(true, true);
       assert.deepStrictEqual(
         {
           scrollbar: await inEvery(everyView, (name) =>
@@ -603,6 +615,7 @@ suite('App scrolling alike', () => {
   );
 
   test('scrolls the text of the viewer, the editor and the diff sideways as it scrolls down while scrolling glides, gliding onto a whole column on the wheel with Shift and on Right, and following the scrollbar held and a touchpad stroked sideways at once, between columns too, to settle on a whole column once let go', async () => {
+    await scrollsSet(true, true);
     assert.deepStrictEqual(
       {
         wheel: await inEvery(textViews, async (name) => {
@@ -726,6 +739,7 @@ suite('App scrolling alike', () => {
   test(
     'leaves every view as it is while all of it fits in the view and scrolling does not glide either',
     async () => {
+      await scrollsSet(false, true);
       assert.deepStrictEqual(
         await inEveryFitting(fitting),
         alike(everyView, { still: true, thumbs: 0 }),
