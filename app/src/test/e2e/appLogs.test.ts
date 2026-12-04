@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { errorsIn, lastLines } from './appLogs';
+import { strings } from '../../lib/shared/strings';
+import { appQuitIn, errorsIn, lastLines } from './appLogs';
 
 const log = [
   '2026-11-21T00:00:01.000Z [info] Using git 2.52.0',
@@ -40,5 +41,17 @@ suite('Errors an app logged', () => {
       '2026-11-21T00:00:08.000Z [error] The page did not finish loading',
     ]);
     assert.deepStrictEqual(lastLines('', 3), []);
+  });
+
+  test('tells an app that logged its quit, its own part of quitting done, from one still saving or closing its windows, as only the teardown of Chromium and the system that follows ran past 10 s on the busy Macs of CI', () => {
+    const quit = `2026-11-21T00:00:09.000Z [info] ${strings.log.quit(0, 0, 'Timeout')}`;
+    assert.deepStrictEqual(
+      [
+        appQuitIn([...log.split('\n'), quit]),
+        appQuitIn(log.split('\n')),
+        appQuitIn([`2026-11-21T00:00:09.000Z [info] ${strings.log.quitting}`]),
+      ],
+      [true, false, false],
+    );
   });
 });

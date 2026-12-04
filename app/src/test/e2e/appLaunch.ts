@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { _electron, type ElectronApplication } from 'playwright-core';
 import { strings } from '../../lib/shared/strings';
-import { lastLogged, rememberProfile } from './appLogs';
+import { appQuitIn, lastLogged, rememberProfile } from './appLogs';
 import { fsyncTook, groupListed, kernelStacksOf } from './hangSample';
 
 export const appFolder = path.join(__dirname, '..', '..', '..');
@@ -66,6 +66,9 @@ async function answeringToQuit(
   }
 }
 
+const appQuitsWithin = 10_000;
+const processEndsWithin = 30_000;
+
 const closedByTests = new WeakSet<ElectronApplication>();
 const profileOf = new WeakMap<ElectronApplication, string>();
 const launchedOf = new WeakMap<
@@ -84,31 +87,45 @@ export async function closeOrKill(app: ElectronApplication): Promise<void> {
   let flushed = 0;
   const closeStarted = Date.now();
   let exitedAfter: number | undefined;
+  let failure: string | undefined;
+  const profile = profileOf.get(app) ?? '';
   try {
-    await within(closing, 'the app to close');
+    await within(closing, 'the app to close', appQuitsWithin);
   } catch {
-    const profile = profileOf.get(app) ?? '';
-    const launched = launchedOf.get(app);
-    exitedAfter =
-      launched?.exitedAt === undefined
-        ? undefined
-        : launched.exitedAt - closeStarted;
-    logged = lastLogged(profile, 40);
-    group = groupListed(launched?.child.pid);
-    flushed = fsyncTook(profile === '' ? os.tmpdir() : profile);
-    sampled = kernelStacksOf(launched?.child.pid);
-    if (launched !== undefined) {
-      killWithChildren(launched.child);
+    if (!appQuitIn(lastLogged(profile, 40))) {
+      failure = `The app did not quit within ${appQuitsWithin / 1000} seconds and was killed`;
+    } else {
+      try {
+        await within(closing, 'the app to end', processEndsWithin);
+      } catch {
+        failure = `The app quit within ${appQuitsWithin / 1000} seconds, but its process did not end within ${processEndsWithin / 1000} seconds more and was killed`;
+      }
     }
-    closing.catch(() => undefined);
+  }
+  try {
+    if (failure !== undefined) {
+      const launched = launchedOf.get(app);
+      exitedAfter =
+        launched?.exitedAt === undefined
+          ? undefined
+          : launched.exitedAt - closeStarted;
+      logged = lastLogged(profile, 40);
+      group = groupListed(launched?.child.pid);
+      flushed = fsyncTook(profile === '' ? os.tmpdir() : profile);
+      sampled = kernelStacksOf(launched?.child.pid);
+      if (launched !== undefined) {
+        killWithChildren(launched.child);
+      }
+      closing.catch(() => undefined);
+    }
   } finally {
     ended.abort();
   }
   await answering;
-  if (logged !== undefined) {
+  if (failure !== undefined) {
     throw new Error(
       [
-        `The app did not quit within 10 seconds and was killed, the last lines it logged:\n${logged.join('\n')}`,
+        `${failure}, the last lines it logged:\n${(logged ?? []).join('\n')}`,
         exitedAfter === undefined
           ? 'Its main process had not exited'
           : `Its main process exited ${exitedAfter} ms after the close began, but its output stayed open`,

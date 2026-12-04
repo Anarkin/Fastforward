@@ -1,4 +1,5 @@
 import { brand } from '../../lib/shared/brand';
+import { strings } from '../../lib/shared/strings';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -56,6 +57,12 @@ export function lastLines(log: string, count: number): string[] {
     .split('\n')
     .filter((line) => line !== '')
     .slice(-count);
+}
+
+const quitSaid = strings.log.quit(0, 0, '').split('0')[0] ?? '';
+
+export function appQuitIn(lines: readonly string[]): boolean {
+  return lines.some((line) => line.includes(`] ${quitSaid}`));
 }
 
 export function lastLogged(profile: string, count = 20): string[] {

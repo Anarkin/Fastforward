@@ -94,7 +94,7 @@ export default defineConfig({
           setupFiles: ['src/test/e2e/electronSetup.ts'],
           fileParallelism: false,
           testTimeout: 60_000,
-          hookTimeout: 60_000,
+          hookTimeout: 120_000,
         },
       },
       {
