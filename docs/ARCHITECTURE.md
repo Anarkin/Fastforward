@@ -21,6 +21,7 @@
 - The page is not trusted: the main process checks everything the page sends before it acts on it, as the page shows content from outside the app
 - The page reaches no server: an image of the web a Markdown preview shows is fetched by the main process, over https alone to addresses of the web, as the titles of the links of a canvas are, and served to the page as a file of the app, so a compromised page has no way to the web of its own
 - Each window is a `BrowserWindow` loading a page of its own, rather than windows opened from one page, so a window can close without the others and no page code needs to know which document it draws in
+- On macOS the network service of Chromium is ended a second after the app's Node has ended, by a helper the app starts as it quits, if it has not ended by then, rather than waited for ten seconds, as Chromium waits, since a busy Mac left its background threads without the processor or the disk; ending it at the quit event instead had Chromium start it again and report it gone
 - A tab dragged out of its row is run by the main process, as Chrome runs it, rather than by HTML drag and drop, so a window follows the pointer and the tab shows in the row it is dragged over; the window the tab left is kept see-through rather than hidden until the drop, as hiding or closing the window the pointer was pressed in ended the drag, and Electron has no move loop of the system to hand the window to
 
 ### The page

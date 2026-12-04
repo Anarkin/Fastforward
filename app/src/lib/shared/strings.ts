@@ -1726,6 +1726,10 @@ export const strings = {
       `Raised ${raised} of ${all} threads to quit`,
     raisingThreadsFailed: (error: string) =>
       `Raising the threads to quit failed: ${error}`,
+    networkServiceEndsAfterApp: (seconds: number) =>
+      `The network service is ended ${seconds} s after the app, if it has not ended by then`,
+    endingNetworkServiceFailed: (error: string) =>
+      `Ending the network service after the app failed: ${error}`,
     stillQuitting: (
       seconds: number,
       windows: number,

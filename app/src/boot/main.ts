@@ -75,6 +75,8 @@ import { runsElevated } from './elevated';
 import { turnOffUnusedFeatures } from './chromiumFeatures';
 import { raiseThreadsOnQuit } from './quitThreads';
 import { macThreads } from './macThreads';
+import { endNetworkServiceAfterQuit } from './quitNetwork';
+import { runAfterApp } from './afterApp';
 
 const dist = __dirname;
 const development = !app.isPackaged;
@@ -250,6 +252,14 @@ async function start(asked: readonly string[]): Promise<void> {
   app.on('before-quit', () => log.info(strings.log.quitting));
   if (process.platform === 'darwin') {
     raiseThreadsOnQuit(app, macThreads, (line) => log.info(line));
+    endNetworkServiceAfterQuit(
+      app,
+      process.pid,
+      runAfterApp((error) =>
+        log.info(strings.log.endingNetworkServiceFailed(error.message)),
+      ),
+      (line) => log.info(line),
+    );
   }
   watchQuit(
     app,

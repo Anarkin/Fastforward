@@ -222,6 +222,64 @@ suite('App quitting', () => {
       removeFolder(folder);
     }
   });
+
+  test.runIf(process.platform === 'darwin')(
+    'ends the network service a second after the app has quit, when it has not ended by itself, rather than waiting the ten seconds Chromium waits for it, as a busy Mac left its background threads without the processor or the disk, logging no warning',
+    async () => {
+      const folder = tempFolder('network-ended');
+      const profile = path.join(folder, 'profile');
+      const log = path.join(profile, 'logs', `${brand.name}.log`);
+      fs.mkdirSync(profile, { recursive: true });
+      fs.writeFileSync(
+        path.join(profile, 'state.json'),
+        JSON.stringify({
+          tabs: [{ id: '1', tool: 'commander', root: folder }],
+          activeTab: '1',
+        }),
+      );
+      const app = await launchApp(profile);
+      const exited = new Promise<number>((resolve) =>
+        app.process().once('exit', () => resolve(Date.now())),
+      );
+      try {
+        await (
+          await app.firstWindow()
+        )
+          .locator('.commander-pane')
+          .first()
+          .waitFor();
+        const network = await app.evaluate(
+          ({ app: started }) =>
+            started
+              .getAppMetrics()
+              .find(
+                (each) => each.serviceName === 'network.mojom.NetworkService',
+              )?.pid,
+        );
+        assert.ok(network !== undefined, 'no network service');
+        process.kill(network, 'SIGSTOP');
+      } finally {
+        await closeOrKill(app);
+      }
+      try {
+        const logged = fs.readFileSync(log, 'utf8');
+        const quit = /^(\S+) \[info\] Quit with exit code/m.exec(logged);
+        assert.ok(quit, 'no quit logged');
+        const afterQuit = (await exited) - Date.parse(quit[1] ?? '');
+        assert.ok(afterQuit < 9000, `ended ${afterQuit} ms after it quit`);
+        assert.ok(
+          logged.includes(strings.log.networkServiceEndsAfterApp(1)),
+          'no network service ended',
+        );
+        assert.deepStrictEqual(
+          logged.split('\n').filter((line) => /\[(warn|error)\]/.test(line)),
+          [],
+        );
+      } finally {
+        removeFolder(folder);
+      }
+    },
+  );
 });
 
 suite('App whose page is gone', () => {
