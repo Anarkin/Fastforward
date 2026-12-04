@@ -210,6 +210,7 @@ suite('Terminal folders in real shells', () => {
         const events: HostEvent[] = [];
         let printed = '';
         let printedAt = Date.now();
+        let exited: number | undefined;
         const host = new PtyHost(
           (launched, columns, rows) => {
             const pty = spawn(launched.file, [...launched.args], {
@@ -223,6 +224,9 @@ suite('Terminal folders in real shells', () => {
             pty.onData((data) => {
               printed += data;
               printedAt = Date.now();
+            });
+            pty.onExit(({ exitCode }) => {
+              exited = exitCode;
             });
             return pty;
           },
@@ -243,7 +247,7 @@ suite('Terminal folders in real shells', () => {
             );
           } catch {
             assert.fail(
-              `${shell.name} told ${JSON.stringify(told())} rather than ${folder}, having printed last ${JSON.stringify(printed.slice(-600))}`,
+              `${shell.name} told ${JSON.stringify(told())} rather than ${folder}, ${exited === undefined ? 'still running' : `having exited with ${exited}`}, having printed last ${JSON.stringify(printed.slice(-600))}`,
             );
           }
         };
