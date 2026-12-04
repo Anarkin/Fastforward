@@ -386,7 +386,9 @@ suite('Scrollbars', () => {
       });
       pointer('pointerdown', cover, { clientY: 50 + 290, buttons: 1 });
       assert.deepStrictEqual(steps, [1]);
+      painted();
       vi.advanceTimersByTime(400);
+      painted();
       vi.advanceTimersByTime(60);
       assert.deepStrictEqual(steps, [1, 1, 1]);
       pointer('pointerup', cover, { buttons: 0 });
@@ -395,6 +397,40 @@ suite('Scrollbars', () => {
       pointer('pointerdown', cover, { clientY: 50 + 5, buttons: 1 });
       pointer('pointerup', cover, { buttons: 0 });
       assert.deepStrictEqual(steps, [1, 1, 1, -1]);
+      setRowScroller(list, undefined);
+    } finally {
+      close();
+    }
+  });
+
+  test('steps a button held again only once the page has drawn the step before it, so a page slower to draw a step than the steps come still takes the release of the button and everything else, as a file viewed at 150% in CI drew each row for as long as the steps came apart and its page took nothing else for seconds', () => {
+    const { cover, list, row, pointer, painted, close } = scrolledList();
+    try {
+      pointer('pointermove', row);
+      painted();
+      const steps: number[] = [];
+      setRowScroller(list, {
+        dragTo: () => {},
+        dragEnd: () => {},
+        stepBy: (by) => steps.push(by) > 0,
+      });
+      pointer('pointerdown', cover, { clientY: 50 + 290, buttons: 1 });
+      vi.advanceTimersByTime(2000);
+      const undrawn = steps.length;
+      painted();
+      vi.advanceTimersByTime(400);
+      vi.advanceTimersByTime(1000);
+      const drawnOnce = steps.length;
+      painted();
+      vi.advanceTimersByTime(60);
+      const drawnTwice = steps.length;
+      pointer('pointerup', cover, { buttons: 0 });
+      painted();
+      vi.advanceTimersByTime(1000);
+      assert.deepStrictEqual(
+        { undrawn, drawnOnce, drawnTwice, released: steps.length },
+        { undrawn: 1, drawnOnce: 2, drawnTwice: 3, released: 3 },
+      );
       setRowScroller(list, undefined);
     } finally {
       close();

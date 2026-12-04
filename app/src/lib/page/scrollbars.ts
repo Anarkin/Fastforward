@@ -226,7 +226,7 @@ class Cover {
   private dragging = false;
   private from = 0;
   private hovered: Named | undefined;
-  private stepping: ReturnType<typeof setTimeout> | undefined;
+  private stepping: { readonly cancel: () => void } | undefined;
 
   constructor(readonly axis: Axis) {
     this.element.className = `${scrollbarCoverClass} ${axis}`;
@@ -451,15 +451,31 @@ class Cover {
     const steps = part === 'start' ? -1 : 1;
     const button = this.parts.get(part);
     let over = true;
+    let held = true;
+    const afterDrawn = (wait: number) => {
+      requestAnimationFrame(() => {
+        if (held) {
+          setTimeout(again, wait);
+        }
+      });
+    };
     const again = () => {
+      if (!held) {
+        return;
+      }
       if (over) {
         stepBy(this.axis, scroller, steps);
       }
-      this.stepping = setTimeout(again, stepEvery);
+      afterDrawn(stepEvery);
     };
     this.element.setPointerCapture(event.pointerId);
     stepBy(this.axis, scroller, steps);
-    this.stepping = setTimeout(again, stepWait);
+    afterDrawn(stepWait);
+    this.stepping = {
+      cancel: () => {
+        held = false;
+      },
+    };
     this.hold(scroller, part);
     followDrag(
       this.element,
@@ -473,7 +489,7 @@ class Cover {
           pointer.clientY < box.bottom;
       },
       () => {
-        clearTimeout(this.stepping);
+        this.stepping?.cancel();
         this.stepping = undefined;
         this.hold(scroller, undefined);
         this.marked();
