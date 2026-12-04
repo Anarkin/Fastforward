@@ -5,6 +5,7 @@ import { fitToward, fitsWhenMoved } from '../../../boot/cellsChanged';
 const report = (width: number, height: number) => ({
   cell: { width, height },
   screen: { width: width * 80, height: height * 24 },
+  page: { width: width * 80 + 40, height: height * 24 + 80 },
 });
 
 suite('Cells changed', () => {

@@ -113,8 +113,11 @@ suite('Fitting the window to the cells of the terminal', () => {
 
   test('fits the window by the screen the page lays out at a fractional scale, a CSS pixel larger than the window rounded up, so the screen is whole cells at every step of a drag at 125% rather than a pixel off at every other one', () => {
     const scaled = gridAround(
-      { cell: { width: 9, height: 22 }, screen: { width: 1746, height: 1078 } },
-      { width: 1777, height: 1128 },
+      {
+        cell: { width: 9, height: 22 },
+        screen: { width: 1746, height: 1078 },
+        page: { width: 1778, height: 1129 },
+      },
       1.25,
     );
     assert.ok(scaled);
@@ -144,8 +147,11 @@ suite('Fitting the window to the cells of the terminal', () => {
 
   test('takes the smallest of the window sizes that lay the page out alike, so a drag never stops on a size a pixel from one that shows the same, as 1536 and 1537 pixels showed one screen at 125%', () => {
     const scaled = gridAround(
-      { cell: { width: 9, height: 22 }, screen: { width: 1746, height: 1078 } },
-      { width: 1777, height: 1128 },
+      {
+        cell: { width: 9, height: 22 },
+        screen: { width: 1746, height: 1078 },
+        page: { width: 1778, height: 1129 },
+      },
       1.25,
     );
     assert.ok(scaled);

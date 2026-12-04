@@ -93,9 +93,7 @@ export function x11CellSteps(): CellSteps | undefined {
         return;
       }
       const grid =
-        report === undefined
-          ? undefined
-          : gridAround(report, electronClient(window), scaleOf(window));
+        report === undefined ? undefined : gridAround(report, scaleOf(window));
       hinted(window, (hints) => {
         const flags = Number(hints.flags) & ~(resizeSteps | baseSize);
         return grid === undefined

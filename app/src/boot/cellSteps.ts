@@ -13,8 +13,16 @@ export interface CellSteps {
   follow(window: BrowserWindow, report: CellReport | undefined): void;
 }
 
-export const resting = (window: BrowserWindow): boolean =>
-  !window.isMaximized() && !window.isFullScreen() && !window.isDestroyed();
+export const resting = (
+  window: Pick<
+    BrowserWindow,
+    'isMinimized' | 'isMaximized' | 'isFullScreen' | 'isDestroyed'
+  >,
+): boolean =>
+  !window.isDestroyed() &&
+  !window.isMinimized() &&
+  !window.isMaximized() &&
+  !window.isFullScreen();
 
 export function leastClient(
   window: BrowserWindow,
@@ -74,9 +82,7 @@ const fits = fitsWhenMoved();
 const byElectron: CellSteps = {
   follow: (window, report) => {
     const grid =
-      report === undefined
-        ? undefined
-        : gridAround(report, electronClient(window), scaleOf(window));
+      report === undefined ? undefined : gridAround(report, scaleOf(window));
     if (
       report !== undefined &&
       grid !== undefined &&

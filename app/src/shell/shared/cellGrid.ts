@@ -6,6 +6,7 @@ export interface Size {
 export interface CellReport {
   readonly cell: Size;
   readonly screen: Size;
+  readonly page: Size;
 }
 
 export interface CellGrid {
@@ -40,9 +41,10 @@ function sizeOf(value: unknown): Size | undefined {
 export function cellReportOf(value: unknown): CellReport | undefined {
   const cell = sizeOf(fieldOf(value, 'cell'));
   const screen = sizeOf(fieldOf(value, 'screen'));
-  return cell === undefined || screen === undefined
+  const page = sizeOf(fieldOf(value, 'page'));
+  return cell === undefined || screen === undefined || page === undefined
     ? undefined
-    : { cell, screen };
+    : { cell, screen, page };
 }
 
 const hair = 1e-9;
@@ -51,13 +53,12 @@ export const pagePixels = (client: number, scale: number): number =>
   Math.ceil(Math.ceil(client / scale - hair) * scale - hair);
 
 export function gridAround(
-  { cell, screen }: CellReport,
-  client: Size,
+  { cell, screen, page }: CellReport,
   scale = 1,
 ): CellGrid | undefined {
   const around = {
-    width: pagePixels(client.width, scale) - screen.width,
-    height: pagePixels(client.height, scale) - screen.height,
+    width: page.width - screen.width,
+    height: page.height - screen.height,
   };
   return around.width < 0 || around.height < 0
     ? undefined

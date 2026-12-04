@@ -160,11 +160,8 @@ export function windowsCellSteps(): CellSteps {
     }
   };
   const apply = (window: BrowserWindow, report: CellReport | undefined) => {
-    const sizes = sizesOf(handleOf(window));
     const grid =
-      report === undefined || sizes === undefined
-        ? undefined
-        : gridAround(report, sizes.client, scaleOf(window));
+      report === undefined ? undefined : gridAround(report, scaleOf(window));
     if (grid === undefined) {
       grids.delete(window);
       return;

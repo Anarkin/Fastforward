@@ -23,10 +23,12 @@ export function CellGridProbe({
       return undefined;
     }
     let told = '';
+    const viewport = view.visualViewport;
     const measure = () => {
       const grid = cellReportWithin(
         screenElement.getBoundingClientRect(),
         cellElement.getBoundingClientRect(),
+        viewport ?? { width: view.innerWidth, height: view.innerHeight },
         view.devicePixelRatio,
       );
       const key = JSON.stringify(grid);
@@ -40,11 +42,13 @@ export function CellGridProbe({
     observer.observe(cellElement);
     const unwatched = watchDevicePixels(measure, view);
     view.addEventListener('resize', measure);
+    viewport?.addEventListener('resize', measure);
     measure();
     return () => {
       observer.disconnect();
       unwatched();
       view.removeEventListener('resize', measure);
+      viewport?.removeEventListener('resize', measure);
     };
   }, [onGrid]);
   return (

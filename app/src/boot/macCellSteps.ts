@@ -101,19 +101,7 @@ export function macCellSteps(): CellSteps | undefined {
         return;
       }
       const scale = Number(double(nsWindow, selectors.scale)) || 1;
-      const outer = frameOf(frame(nsWindow, selectors.frame));
-      const content = frameOf(contentOf(nsWindow, selectors.content, outer));
-      const grid =
-        report === undefined
-          ? undefined
-          : gridAround(
-              report,
-              {
-                width: Math.round(content.size.width * scale),
-                height: Math.round(content.size.height * scale),
-              },
-              scale,
-            );
+      const grid = report === undefined ? undefined : gridAround(report, scale);
       if (grid === undefined) {
         setSize(nsWindow, selectors.increments, unstepped);
         return;
