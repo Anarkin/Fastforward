@@ -55,12 +55,18 @@ const restartApp: esbuild.Plugin = {
 };
 
 const target = `${process.platform}-${process.arch}`;
+const sevenZipArchives = 'build/7zip/archives';
 const sevenZip = await ensureSevenZip({
   folder: `build/7zip/${target}`,
+  archives: sevenZipArchives,
   target,
 });
 if (sevenZip === 'fetched') {
   console.log(`Fetched 7-Zip for ${target}.`);
+} else if (sevenZip === 'unpacked') {
+  console.log(
+    `Unpacked 7-Zip for ${target} from the package kept in ${sevenZipArchives}.`,
+  );
 } else if (sevenZip === 'unsupported') {
   console.log(
     `No 7-Zip is pinned for ${target}, so the commander opens no archives.`,

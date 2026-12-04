@@ -398,6 +398,37 @@ suite('Lessons from past mistakes', () => {
     );
   });
 
+  test('keeps the packages of 7-Zip the build fetches in the cache of every job of a workflow that builds, by the script that pins them, as GitHub refused a macOS machine of CI their download five times over 40 seconds with 403, failing its job before any test ran', () => {
+    const workflows = path.join(sources, '..', '..', '.github', 'workflows');
+    const keepsTheArchives =
+      /uses: actions\/cache@[0-9a-f]{40} # v[\d.]+\s+with:\s+path: app\/build\/7zip\/archives\s+key: 7zip-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-\$\{\{ hashFiles\('app\/scripts\/sevenZip\.mts'\) \}\}\n/;
+    const builds = /npm test|npm run build|npm run dist|scripts\/esbuild\.mts/;
+    const jobsOf = (file: string) =>
+      fs
+        .readFileSync(path.join(workflows, file), 'utf8')
+        .split(/^jobs:$/m)[1]
+        .split(/^ {2}(?=[\w-]+:$)/m)
+        .filter((job) => job.trim() !== '');
+    const building = fs.readdirSync(workflows).flatMap((file) =>
+      jobsOf(file)
+        .filter((job) => builds.test(job))
+        .map((job) => ({ name: `${file} ${job.split(':')[0]}`, job })),
+    );
+    assert.deepStrictEqual(building.map(({ name }) => name).toSorted(), [
+      'ci.yml package',
+      'ci.yml test',
+      'release.yml build',
+      'scales.yml scales',
+      'stress.yml stress',
+    ]);
+    assert.deepStrictEqual(
+      building
+        .filter(({ job }) => !keepsTheArchives.test(job))
+        .map(({ name }) => name),
+      [],
+    );
+  });
+
   test('loads the Oniguruma engine of the colors from onig.wasm, a file of its own the build copies beside the page, rather than from shiki/wasm, which bundles it as a script of base64 that Windows Defender took for an obfuscated trojan and deleted, leaving no code colored', () => {
     assert.deepStrictEqual(
       ['boot', 'components', 'lib', 'shell', 'tools'].flatMap((folder) =>

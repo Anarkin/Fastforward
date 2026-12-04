@@ -87,6 +87,7 @@ function unpacked(file: string, into: string): void {
 
 export interface SevenZipFetch {
   readonly folder: string;
+  readonly archives: string;
   readonly target: string;
   readonly packages?: Partial<Record<string, SevenZipPackage>>;
   readonly download?: (url: string) => Promise<Uint8Array>;
@@ -94,14 +95,27 @@ export interface SevenZipFetch {
   readonly unpack?: (file: string, into: string) => void;
 }
 
+function sha256Of(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function keptArchive(file: string, sha256: string): Uint8Array | undefined {
+  if (!fs.existsSync(file)) {
+    return undefined;
+  }
+  const bytes = new Uint8Array(fs.readFileSync(file));
+  return sha256Of(bytes) === sha256 ? bytes : undefined;
+}
+
 export async function ensureSevenZip({
   folder,
+  archives,
   target,
   packages = sevenZipPackages,
   download = downloaded,
   wait = (milliseconds) => sleep(milliseconds),
   unpack = unpacked,
-}: SevenZipFetch): Promise<'present' | 'fetched' | 'unsupported'> {
+}: SevenZipFetch): Promise<'present' | 'unpacked' | 'fetched' | 'unsupported'> {
   const wanted = packages[target];
   if (wanted === undefined) {
     return 'unsupported';
@@ -115,12 +129,18 @@ export async function ensureSevenZip({
   ) {
     return 'present';
   }
-  const bytes = await downloadedInTime(wanted.url, download, wait);
-  const sha256 = createHash('sha256').update(bytes).digest('hex');
-  if (sha256 !== wanted.sha256) {
-    throw new Error(
-      `${wanted.url} has the SHA-256 ${sha256} rather than ${wanted.sha256}, so it is left out.`,
-    );
+  const archive = path.join(archives, path.posix.basename(wanted.url));
+  const kept = keptArchive(archive, wanted.sha256);
+  const bytes = kept ?? (await downloadedInTime(wanted.url, download, wait));
+  if (kept === undefined) {
+    const sha256 = sha256Of(bytes);
+    if (sha256 !== wanted.sha256) {
+      throw new Error(
+        `${wanted.url} has the SHA-256 ${sha256} rather than ${wanted.sha256}, so it is left out.`,
+      );
+    }
+    fs.mkdirSync(archives, { recursive: true });
+    fs.writeFileSync(archive, bytes);
   }
   const work = fs.mkdtempSync(path.join(os.tmpdir(), `${brand.slug}-7zip-`));
   try {
@@ -145,5 +165,5 @@ export async function ensureSevenZip({
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
-  return 'fetched';
+  return kept === undefined ? 'fetched' : 'unpacked';
 }

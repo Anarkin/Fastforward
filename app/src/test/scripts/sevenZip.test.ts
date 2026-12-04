@@ -18,12 +18,13 @@ interface SevenZipPackage {
 
 type EnsureSevenZip = (options: {
   readonly folder: string;
+  readonly archives: string;
   readonly target: string;
   readonly packages?: Partial<Record<string, SevenZipPackage>>;
   readonly download?: (url: string) => Promise<Uint8Array>;
   readonly wait?: (milliseconds: number) => Promise<void>;
   readonly unpack?: (file: string, into: string) => void;
-}) => Promise<'present' | 'fetched' | 'unsupported'>;
+}) => Promise<'present' | 'unpacked' | 'fetched' | 'unsupported'>;
 
 async function loadEnsure(): Promise<EnsureSevenZip> {
   const { ensureSevenZip }: { ensureSevenZip: EnsureSevenZip } = await import(
@@ -59,17 +60,19 @@ function unpackInto(file: string, into: string): void {
 suite('ensureSevenZip', () => {
   let root: string;
   let folder: string;
+  let archives: string;
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), '7zip-fetch-'));
     folder = path.join(root, 'linux-x64');
+    archives = path.join(root, 'archives');
   });
 
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  test('downloads the package of the platform, checks its SHA-256 and keeps only the program and the files it names, finding them there afterwards without downloading again', async () => {
+  test('downloads the package of the platform, checks its SHA-256, keeps the package among the archives and only the program and the files it names in the folder, finding them there afterwards without downloading again', async () => {
     const ensureSevenZip = await loadEnsure();
     const asked: string[] = [];
     const download = (url: string) => {
@@ -80,6 +83,7 @@ suite('ensureSevenZip', () => {
     assert.strictEqual(
       await ensureSevenZip({
         folder,
+        archives,
         target: 'linux-x64',
         packages,
         download,
@@ -102,11 +106,20 @@ suite('ensureSevenZip', () => {
         0o111,
       );
     }
-    assert.deepStrictEqual(fs.readdirSync(root), ['linux-x64']);
+    assert.deepStrictEqual(
+      fs.readdirSync(root).toSorted((one, other) => one.localeCompare(other)),
+      ['archives', 'linux-x64'],
+    );
+    assert.deepStrictEqual(fs.readdirSync(archives), ['7z-linux-x64.tar.xz']);
+    assert.deepStrictEqual(
+      fs.readFileSync(path.join(archives, '7z-linux-x64.tar.xz')),
+      Buffer.from(asset),
+    );
 
     assert.strictEqual(
       await ensureSevenZip({
         folder,
+        archives,
         target: 'linux-x64',
         packages,
         download,
@@ -117,7 +130,7 @@ suite('ensureSevenZip', () => {
     assert.strictEqual(asked.length, 1);
   });
 
-  test('downloads again once a file is missing or the package pinned is another', async () => {
+  test('unpacks the package kept among the archives again, without downloading it, once a file is missing, the package unpacked is another or the folder is gone, as CI restores only the archives from its cache, GitHub having refused a machine of CI the download five times over 40 seconds with 403', async () => {
     const ensureSevenZip = await loadEnsure();
     let downloads = 0;
     const download = () => {
@@ -126,6 +139,7 @@ suite('ensureSevenZip', () => {
     };
     const options = {
       folder,
+      archives,
       target: 'linux-x64',
       packages,
       download,
@@ -133,11 +147,45 @@ suite('ensureSevenZip', () => {
     };
     await ensureSevenZip(options);
     fs.rmSync(path.join(folder, 'License.txt'));
-    assert.strictEqual(await ensureSevenZip(options), 'fetched');
+    assert.strictEqual(await ensureSevenZip(options), 'unpacked');
     fs.writeFileSync(path.join(folder, '.sha256'), 'an older package');
-    assert.strictEqual(await ensureSevenZip(options), 'fetched');
-    assert.strictEqual(downloads, 3);
-    assert.ok(fs.existsSync(path.join(folder, 'License.txt')));
+    assert.strictEqual(await ensureSevenZip(options), 'unpacked');
+    fs.rmSync(folder, { recursive: true });
+    assert.strictEqual(await ensureSevenZip(options), 'unpacked');
+    assert.strictEqual(downloads, 1);
+    assert.deepStrictEqual(
+      fs.readdirSync(folder).toSorted((one, other) => one.localeCompare(other)),
+      ['.sha256', '7zz', 'License.txt'],
+    );
+  });
+
+  test('downloads the package again over one kept among the archives whose SHA-256 is not the one pinned, as one cut short or of another version, keeping the one downloaded in its place', async () => {
+    const ensureSevenZip = await loadEnsure();
+    fs.mkdirSync(archives);
+    const kept = path.join(archives, '7z-linux-x64.tar.xz');
+    fs.writeFileSync(kept, 'the package of 7-Z');
+    let downloads = 0;
+
+    assert.strictEqual(
+      await ensureSevenZip({
+        folder,
+        archives,
+        target: 'linux-x64',
+        packages,
+        download: () => {
+          downloads++;
+          return Promise.resolve(asset);
+        },
+        unpack: unpackInto,
+      }),
+      'fetched',
+    );
+    assert.strictEqual(downloads, 1);
+    assert.deepStrictEqual(fs.readFileSync(kept), Buffer.from(asset));
+    assert.strictEqual(
+      fs.readFileSync(path.join(folder, '.sha256'), 'utf8'),
+      packages['linux-x64']?.sha256,
+    );
   });
 
   test('downloads again after a longer wait each time a download fails, as GitHub answered some machines of CI with 618 for a while, which stopped their builds before any test ran', async () => {
@@ -147,6 +195,7 @@ suite('ensureSevenZip', () => {
     assert.strictEqual(
       await ensureSevenZip({
         folder,
+        archives,
         target: 'linux-x64',
         packages,
         download: () => {
@@ -179,6 +228,7 @@ suite('ensureSevenZip', () => {
     await assert.rejects(
       ensureSevenZip({
         folder,
+        archives,
         target: 'linux-x64',
         packages,
         download: () => {
@@ -198,7 +248,7 @@ suite('ensureSevenZip', () => {
     assert.deepStrictEqual(fs.readdirSync(folder), ['kept.txt']);
   });
 
-  test('refuses a download whose SHA-256 is not the one pinned, without downloading it again, leaving the folder as it was', async () => {
+  test('refuses a download whose SHA-256 is not the one pinned, without downloading it again or keeping it among the archives, leaving the folder as it was', async () => {
     const ensureSevenZip = await loadEnsure();
     fs.mkdirSync(folder);
     fs.writeFileSync(path.join(folder, 'kept.txt'), 'kept');
@@ -206,6 +256,7 @@ suite('ensureSevenZip', () => {
     await assert.rejects(
       ensureSevenZip({
         folder,
+        archives,
         target: 'linux-x64',
         packages,
         download: () =>
@@ -216,6 +267,7 @@ suite('ensureSevenZip', () => {
       /has the SHA-256 [0-9a-f]{64} rather than [0-9a-f]{64}, so it is left out\./,
     );
     assert.deepStrictEqual(fs.readdirSync(folder), ['kept.txt']);
+    assert.ok(!fs.existsSync(archives));
   });
 
   test('ships the 7-Zip fetched for each platform among its resources, in a folder of its own, without the stamp of the fetch', () => {
@@ -247,13 +299,19 @@ suite('ensureSevenZip', () => {
     const ensureSevenZip = await loadEnsure();
     for (const target of ['win32-x64', 'darwin-arm64', 'linux-x64']) {
       await assert.rejects(
-        ensureSevenZip({ folder, target, download: refused, wait: noWait }),
+        ensureSevenZip({
+          folder,
+          archives,
+          target,
+          download: refused,
+          wait: noWait,
+        }),
         /no download/,
       );
     }
     for (const target of ['win32-arm64', 'darwin-x64', 'freebsd-x64']) {
       assert.strictEqual(
-        await ensureSevenZip({ folder, target, download: refused }),
+        await ensureSevenZip({ folder, archives, target, download: refused }),
         'unsupported',
       );
     }
