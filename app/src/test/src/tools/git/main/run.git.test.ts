@@ -20,6 +20,7 @@ import {
 import { filteredSlowly } from './runFixtures';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 import { withEnv } from '../../../../helpers/env';
+import { holdAlone } from '../../../../helpers/fileHolds';
 
 async function printing300MB(run: () => Promise<unknown>): Promise<void> {
   const childProcess = process.getBuiltinModule('node:child_process');
@@ -60,6 +61,9 @@ async function printing300MB(run: () => Promise<unknown>): Promise<void> {
     replaceBuiltin(childProcess, 'spawn', spawn);
   }
 }
+
+const unreadConfig =
+  /^fatal: unknown error occurred while reading the configuration files$/m;
 
 suite('Running git in a repository', () => {
   let gitPath: string;
@@ -438,6 +442,63 @@ suite('Running git in a repository', () => {
       assert.strictEqual(started, 3);
     } finally {
       replaceBuiltin(childProcess, 'spawn', spawn);
+    }
+  });
+
+  test('runs its own git again once it could not open the config of the repository, as Windows denies it for the instant another git, such as one the user runs, renames the config it wrote over it', async (context) => {
+    if (process.platform !== 'win32') {
+      context.skip();
+    }
+    const release = holdAlone(path.join(cwd, '.git', 'config'));
+    try {
+      let said = '';
+      const changes = await runGit(
+        gitPath,
+        cwd,
+        ['diff', '--cached', '--raw'],
+        {
+          onErrorOutput: (chunk) => {
+            said += chunk.toString('utf8');
+            if (unreadConfig.test(said)) {
+              release();
+            }
+          },
+        },
+      );
+      assert.strictEqual(changes, '');
+      assert.match(said, unreadConfig);
+    } finally {
+      release();
+    }
+  });
+
+  test("gives up on its own git once it could not open the config three times, and on one running the user's code at once, as what it ran may have read the config after acting", async (context) => {
+    if (process.platform !== 'win32') {
+      context.skip();
+    }
+    const release = holdAlone(path.join(cwd, '.git', 'config'));
+    try {
+      for (const [runsUserCode, starts] of [
+        [false, 3],
+        [true, 1],
+      ] as const) {
+        let said = '';
+        await assert.rejects(
+          runGit(gitPath, cwd, ['diff', '--cached', '--raw'], {
+            runsUserCode,
+            onErrorOutput: (chunk) => {
+              said += chunk.toString('utf8');
+            },
+          }),
+          /unable to access '.*config': Permission denied/,
+        );
+        assert.strictEqual(
+          said.match(new RegExp(unreadConfig, 'gm'))?.length,
+          starts,
+        );
+      }
+    } finally {
+      release();
     }
   });
 

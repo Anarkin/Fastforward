@@ -101,7 +101,7 @@ export async function runGitBytes(
       options,
       attempt < startAttempts,
     );
-    if (ran !== notStarted) {
+    if (ran !== ranNothing) {
       return ran;
     }
   }
@@ -139,7 +139,16 @@ const processNotInitialized = 0xc0000142;
 
 const startAttempts = 3;
 
-const notStarted = Symbol('notStarted');
+const ranNothing = Symbol('ranNothing');
+
+const configNotOpened = /^warning: unable to access '.+': Permission denied$/m;
+
+const configUnread =
+  /^fatal: unknown error occurred while reading the configuration files$/m;
+
+function couldNotOpenConfig(said: string): boolean {
+  return configNotOpened.test(said) && configUnread.test(said);
+}
 
 function runGitOnce(
   gitPath: string,
@@ -162,7 +171,7 @@ function runGitOnce(
     unbounded = false,
   }: RunOptions,
   startsAgain: boolean,
-): Promise<Buffer | typeof notStarted> {
+): Promise<Buffer | typeof ranNothing> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(signal.reason);
@@ -205,6 +214,7 @@ function runGitOnce(
     };
     let tooLarge = false;
     let printed = false;
+    let printedOutput = false;
     const collect = (
       stream: Readable,
       take?: (chunk: Buffer) => void,
@@ -214,6 +224,7 @@ function runGitOnce(
       let size = 0;
       stream.on('data', (chunk: Buffer) => {
         printed = true;
+        printedOutput ||= stream === child.stdout;
         onActivity?.();
         peek?.(chunk);
         size += chunk.length;
@@ -255,10 +266,20 @@ function runGitOnce(
         return;
       }
       if (startsAgain && code === processNotInitialized && !printed) {
-        resolve(notStarted);
+        resolve(ranNothing);
         return;
       }
       const printedErrors = Buffer.concat(stderr).toString('utf8').trim();
+      if (
+        startsAgain &&
+        !runsUserCode &&
+        !printedOutput &&
+        !stopping.has(child) &&
+        couldNotOpenConfig(printedErrors)
+      ) {
+        resolve(ranNothing);
+        return;
+      }
       const said = withoutCredentials(
         progress ? withoutProgress(printedErrors) : printedErrors,
       );
