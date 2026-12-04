@@ -183,6 +183,47 @@ suite('App and the features of Chromium', () => {
   });
 });
 
+suite('App quitting', () => {
+  test('raises every thread of the app as it quits on macOS, and on no other system, as Chromium waits to quit for the work of its background threads, which a busy machine left without the processor or the disk for seconds', async () => {
+    const folder = tempFolder('threads-raised');
+    const profile = path.join(folder, 'profile');
+    const log = path.join(profile, 'logs', `${brand.name}.log`);
+    fs.mkdirSync(profile, { recursive: true });
+    fs.writeFileSync(
+      path.join(profile, 'state.json'),
+      JSON.stringify({
+        tabs: [{ id: '1', tool: 'commander', root: folder }],
+        activeTab: '1',
+      }),
+    );
+    const app = await launchApp(profile);
+    try {
+      await (
+        await app.firstWindow()
+      )
+        .locator('.commander-pane')
+        .first()
+        .waitFor();
+    } finally {
+      await closeOrKill(app);
+    }
+    try {
+      const raised = /Raised (\d+) of (\d+) threads to quit/.exec(
+        fs.readFileSync(log, 'utf8'),
+      );
+      if (process.platform === 'darwin') {
+        assert.ok(raised, 'no threads raised');
+        assert.ok(Number(raised[1]) > 1, raised[0]);
+        assert.strictEqual(raised[1], raised[2], raised[0]);
+      } else {
+        assert.strictEqual(raised, null);
+      }
+    } finally {
+      removeFolder(folder);
+    }
+  });
+});
+
 suite('App whose page is gone', () => {
   test('loads the page again once its process is gone, such as killed or out of memory, saying so in the log, as the window stayed blank', async () => {
     const folder = tempFolder('page-gone');

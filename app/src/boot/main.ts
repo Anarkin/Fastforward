@@ -73,6 +73,8 @@ import { canvasToolOf } from './canvasHost';
 import { shellHostOf } from './shellHost';
 import { runsElevated } from './elevated';
 import { turnOffUnusedFeatures } from './chromiumFeatures';
+import { raiseThreadsOnQuit } from './quitThreads';
+import { macThreads } from './macThreads';
 
 const dist = __dirname;
 const development = !app.isPackaged;
@@ -246,6 +248,9 @@ async function start(asked: readonly string[]): Promise<void> {
   );
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => log.info(strings.log.quitting));
+  if (process.platform === 'darwin') {
+    raiseThreadsOnQuit(app, macThreads, (line) => log.info(line));
+  }
   watchQuit(
     app,
     () => ({
