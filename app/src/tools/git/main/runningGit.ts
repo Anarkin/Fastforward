@@ -1,4 +1,5 @@
 import { strings } from '../../../lib/shared/strings';
+import { stopGitByInput } from './gitProcesses';
 import { GitOutput } from './gitOutput';
 import type { GitChild } from './spawnedGit';
 
@@ -90,6 +91,10 @@ export class RunningGit {
     }
     this.alive = false;
     this.output.end(new Error(strings.errors.runningGitEnded));
+    if (!this.answering) {
+      void stopGitByInput(this.child);
+      return;
+    }
     this.child.stdin.end();
     void this.child.stop();
   }
@@ -238,6 +243,10 @@ export class RunningGits {
     }
     this.kept.delete(key);
     clearTimeout(kept.idle);
+    if (kept.started !== undefined) {
+      kept.started.stop();
+      return;
+    }
     void kept.git.then((git) => git?.stop());
   }
 }

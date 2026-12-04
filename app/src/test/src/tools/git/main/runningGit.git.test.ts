@@ -1,7 +1,9 @@
 import * as assert from 'node:assert';
 import * as path from 'node:path';
-import { suite, test } from 'vitest';
+import { suite, test, vi } from 'vitest';
+import { replaceBuiltin } from '../../../../helpers/builtins';
 import { waitFor } from '../../../../helpers/fixtures';
+import { stopEveryGit } from '../../../../../tools/git/main/gitProcesses';
 import { RunningGits } from '../../../../../tools/git/main/runningGit';
 import { startGit } from '../../../../../tools/git/main/run';
 import type { GitChild } from '../../../../../tools/git/main/spawnedGit';
@@ -262,5 +264,38 @@ suite('A git kept running', () => {
     } finally {
       kept.stopAll();
     }
+  });
+
+  test('ends a git it kept that answers nothing by closing its input, which git exits on by itself, rather than by stopping it, as quitting waited a third of a second for each taskkill on Windows', async () => {
+    const gitPath = await installedGit();
+    const started: GitChild[] = [];
+    const kept = new RunningGits(counting(started));
+    await headerOf(kept, gitPath);
+    const stops: string[] = [];
+    const childProcess = process.getBuiltinModule('node:child_process');
+    const { execFile } = childProcess;
+    replaceBuiltin(
+      childProcess,
+      'execFile',
+      (file: string, ...rest: unknown[]) => {
+        stops.push(path.basename(file));
+        return Reflect.apply(execFile, childProcess, [file, ...rest]);
+      },
+    );
+    const realKill = process.kill.bind(process);
+    const kill = vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+      stops.push(`${String(signal)} to ${pid}`);
+      return realKill(pid, signal);
+    });
+    try {
+      kept.stopAll();
+      await stopEveryGit(Infinity);
+    } finally {
+      replaceBuiltin(childProcess, 'execFile', execFile);
+      kill.mockRestore();
+    }
+
+    assert.deepStrictEqual(stops, []);
+    assert.strictEqual(started[0].exitCode, 0);
   });
 });

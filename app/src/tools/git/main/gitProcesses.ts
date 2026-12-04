@@ -162,16 +162,48 @@ export const stopping = new Map<StoppableGit, Promise<void>>();
 
 const held = processHolderAt(koffiOnWindows());
 
+export const inputEndWait = 1000;
+
 export function stopGit(
   child: StoppableGit,
   platform = process.platform,
 ): Promise<void> {
+  return stoppedOnce(child, () => endGit(child, platform));
+}
+
+export function stopGitByInput(child: GitChild): Promise<void> {
+  return stoppedOnce(child, () => endedByInput(child));
+}
+
+function stoppedOnce(
+  child: StoppableGit,
+  stop: () => Promise<void>,
+): Promise<void> {
   let stopped = stopping.get(child);
   if (stopped === undefined) {
-    stopped = endGit(child, platform).finally(() => stopping.delete(child));
+    stopped = stop().finally(() => stopping.delete(child));
     stopping.set(child, stopped);
   }
   return stopped;
+}
+
+async function endedByInput(child: GitChild): Promise<void> {
+  child.stdin.end();
+  const closed = running.get(child);
+  if (closed === undefined) {
+    return;
+  }
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<'late'>((resolve) => {
+    timer = setTimeout(() => resolve('late'), inputEndWait);
+  });
+  try {
+    if ((await Promise.race([closed, late])) === 'late') {
+      await endGit(child, process.platform);
+    }
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function endGit(
