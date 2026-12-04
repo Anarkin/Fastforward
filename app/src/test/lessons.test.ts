@@ -189,6 +189,13 @@ suite('Lessons from past mistakes', () => {
     ]);
   });
 
+  test('acts on the window of a page by app.browserWindow, never by its place among BrowserWindow.getAllWindows, which lists the newest first, the hidden spare a tab torn off is moved into, so a test that minimized and restored the first window to lose the device of its page while it was down did so to the spare, never minimizing the window of the page and showing the empty spare over it', () => {
+    assert.deepStrictEqual(
+      filesWith('test', /getAllWindows\(\)\s*(?:\[|\.at\()/),
+      [],
+    );
+  });
+
   test('reads the pixels of a screenshot in the test by screenshotPixels, never by nativeImage in the main process of the app, which app.evaluate hands the screenshot to through the inspector of the Node that Electron 45 bundles, and that inspector takes a frame it is sent for whole while its last ten bytes are still to come and reads past its end, which ended the app with SIGILL or SIGSEGV in one of forty runs of the viewer drawn as cells, a screenshot of a megabyte going to it at each look', () => {
     assert.deepStrictEqual(
       filesWith('test', /\bnativeImage\.createFromBuffer\b/),

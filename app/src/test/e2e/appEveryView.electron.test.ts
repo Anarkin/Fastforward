@@ -515,9 +515,10 @@ suite('App, every view alike', () => {
         );
       const before = await inkNow();
       assert.ok(before > 0, `${name} drawn no ink before its device is lost`);
-      await app.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows()[0]?.minimize(),
-      );
+      const window = await app.browserWindow(page);
+      await window.evaluate((shownIn) => {
+        shownIn.minimize();
+      });
       const lost = await page
         .locator(`${view.cells} >> visible=true`)
         .first()
@@ -536,9 +537,9 @@ suite('App, every view alike', () => {
         () => page.evaluate(() => navigator.gpu.requestAdapter().then(Boolean)),
         'a GPU to ask again',
       );
-      await app.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows()[0]?.restore(),
-      );
+      await window.evaluate((shownIn) => {
+        shownIn.restore();
+      });
       inked[name] = await waitFor(
         async () => (await inkNow()) >= before * 0.9,
         `${name} drawn again`,
