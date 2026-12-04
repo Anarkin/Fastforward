@@ -1,3 +1,5 @@
+import { strings } from '../lib/shared/strings';
+
 interface QuittingApp {
   on(
     event: 'will-quit',
@@ -28,13 +30,35 @@ export async function exitOnFailure(
   }
 }
 
+type Steps = Readonly<Record<string, () => Promise<unknown>>>;
+
+export interface QuitFlush {
+  readonly waited?: Steps;
+  readonly ending: () => void;
+  readonly saved: Steps;
+  readonly stopped: Steps;
+}
+
+const slowFlush = 1000;
+
 export function flushBeforeQuit(
   app: QuittingApp,
-  ending: () => void,
-  saved: () => Promise<unknown>,
-  stopped: () => Promise<unknown>,
-  waited: () => Promise<unknown> = () => Promise.resolve(),
+  { waited = {}, ending, saved, stopped }: QuitFlush,
+  told: (line: string) => void = () => undefined,
+  now: () => number = () => performance.now(),
 ): Quitting {
+  const took: { name: string; milliseconds: number }[] = [];
+  const timed = (steps: Steps) =>
+    Promise.all(
+      Object.entries(steps).map(([name, step]) => {
+        const time = { name, milliseconds: 0 };
+        took.push(time);
+        const from = now();
+        return step().finally(() => {
+          time.milliseconds = Math.round(now() - from);
+        });
+      }),
+    );
   let flushed = false;
   let started = false;
   let relaunching = false;
@@ -47,16 +71,21 @@ export function flushBeforeQuit(
       return;
     }
     started = true;
-    void waited()
+    const from = now();
+    void timed(waited)
       .catch(() => undefined)
       .then(() => {
         ending();
         return Promise.all([
-          saved().then(() => app.releaseSingleInstanceLock()),
-          stopped(),
+          timed(saved).then(() => app.releaseSingleInstanceLock()),
+          timed(stopped),
         ]);
       })
       .finally(() => {
+        const milliseconds = Math.round(now() - from);
+        if (milliseconds >= slowFlush) {
+          told(strings.log.slowQuitFlush(milliseconds, took));
+        }
         flushed = true;
         app.quit();
       });

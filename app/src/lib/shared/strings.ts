@@ -1735,6 +1735,14 @@ export const strings = {
       `Quit with exit code ${code}, but what is open could not be read: ${error}`,
     quit: (code: number, windows: number, resources: string) =>
       `Quit with exit code ${code}, with ${windows} windows open, and the event loop kept alive by ${resources || 'nothing'}`,
+    slowQuitFlush: (
+      milliseconds: number,
+      steps: readonly {
+        readonly name: string;
+        readonly milliseconds: number;
+      }[],
+    ) =>
+      `Saving and stopping before quitting took ${milliseconds} ms: ${steps.map((step) => `${step.name} ${step.milliseconds} ms`).join(', ')}`,
     pageGone: (reason: string, exitCode: number) =>
       `The page's process is gone (${reason}, exit code ${exitCode}), loading the page again`,
     pageGoneAgain: (reason: string, exitCode: number) =>

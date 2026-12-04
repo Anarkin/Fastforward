@@ -201,16 +201,21 @@ async function start(asked: readonly string[]): Promise<void> {
   const loading = windows.openLaidOut();
   const quitting = flushBeforeQuit(
     app,
-    () => asking?.quit(),
-    () =>
-      Promise.all([
-        state.saved(),
-        userSettings.saved(),
-        pdfPlaces.saved(),
-        recovery.flush(),
-      ]),
-    () => Promise.all([stopRunningGit(Infinity), archiveWork.clear()]),
-    () => asking?.quitWaits() ?? Promise.resolve(),
+    {
+      waited: { tools: () => asking?.quitWaits() ?? Promise.resolve() },
+      ending: () => asking?.quit(),
+      saved: {
+        state: () => state.saved(),
+        settings: () => userSettings.saved(),
+        pdfPlaces: () => pdfPlaces.saved(),
+        recovery: () => recovery.flush(),
+      },
+      stopped: {
+        git: () => stopRunningGit(Infinity),
+        archives: () => archiveWork.clear(),
+      },
+    },
+    (line) => log.info(line),
   );
   app.on(
     'second-instance',
