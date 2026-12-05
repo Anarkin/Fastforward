@@ -7,6 +7,7 @@ import { _electron, type ElectronApplication } from 'playwright-core';
 import { strings } from '../../lib/shared/strings';
 import { appQuitIn, lastLogged, rememberProfile } from './appLogs';
 import { fsyncTook, groupListed, kernelStacksOf } from './hangSample';
+import { hangForgotten, hangWatched } from './hangReport';
 
 export const appFolder = path.join(__dirname, '..', '..', '..');
 
@@ -78,6 +79,7 @@ const launchedOf = new WeakMap<
 
 export async function closeOrKill(app: ElectronApplication): Promise<void> {
   closedByTests.add(app);
+  hangForgotten(app);
   const closing = app.close();
   const ended = new AbortController();
   const answering = answeringToQuit(app, ended.signal);
@@ -243,6 +245,7 @@ export async function launchApp(
     ...(env === undefined ? {} : { env }),
   });
   profileOf.set(app, profile);
+  hangWatched(app);
   const launched: { readonly child: ChildProcess; exitedAt?: number } = {
     child: app.process(),
   };

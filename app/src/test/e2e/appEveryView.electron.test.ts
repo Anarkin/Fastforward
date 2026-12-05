@@ -9,6 +9,7 @@ import { tempRepository } from '../helpers/repositories';
 import { closeOrKill, launchApp } from './appLaunch';
 import { cellsOf } from './cellsSeen';
 import { inkSeen, type Box } from './inkAlike';
+import { hangStep } from './hangReport';
 import { screenshotPixels } from './screenshotPixels';
 import { diffTexts } from './diffSeen';
 import { untilSettled } from './waits';
@@ -494,6 +495,7 @@ suite('App, every view alike', () => {
   test('draws every view again with the device the GPU gives it once the one it had is lost while its window was down, a block of Markdown code too, which kept drawing with the device lost once the new one came before its next frame', async () => {
     const inked: Record<string, boolean> = {};
     for (const [name, view] of Object.entries(views)) {
+      hangStep(`${name}: shown`);
       await shown(view);
       const area = async (): Promise<Box> => {
         const box = await page
@@ -513,12 +515,15 @@ suite('App, every view alike', () => {
           async (box) => (await inkSeen(page, box)).inked,
           () => 0,
         );
+      hangStep(`${name}: its ink before`);
       const before = await inkNow();
       assert.ok(before > 0, `${name} drawn no ink before its device is lost`);
+      hangStep(`${name}: minimized`);
       const window = await app.browserWindow(page);
       await window.evaluate((shownIn) => {
         shownIn.minimize();
       });
+      hangStep(`${name}: its device destroyed`);
       const lost = await page
         .locator(`${view.cells} >> visible=true`)
         .first()
@@ -533,13 +538,16 @@ suite('App, every view alike', () => {
           return device !== undefined;
         });
       assert.ok(lost, `${name} has no device to lose`);
+      hangStep(`${name}: a GPU asked for`);
       await waitFor(
         () => page.evaluate(() => navigator.gpu.requestAdapter().then(Boolean)),
         'a GPU to ask again',
       );
+      hangStep(`${name}: restored`);
       await window.evaluate((shownIn) => {
         shownIn.restore();
       });
+      hangStep(`${name}: its ink after`);
       inked[name] = await waitFor(
         async () => (await inkNow()) >= before * 0.9,
         `${name} drawn again`,
