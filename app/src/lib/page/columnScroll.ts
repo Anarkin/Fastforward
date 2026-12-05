@@ -1,5 +1,5 @@
 import { alongLine, gliderOf } from './glide';
-import { holdRest } from './scrollSettings';
+import { heldRest } from './heldRest';
 import {
   setColumnScroller,
   setWheeled,
@@ -56,7 +56,7 @@ export function followColumns(
   let pending = 0;
   let swiped = 0;
   let held = false;
-  let rest: ReturnType<typeof setTimeout> | undefined;
+  const rest = heldRest(() => letGo());
   const glider = gliderOf(scrollTo, alongLine);
   const settle = glider.settle;
   const moveTo = (left: number, glides: boolean) => {
@@ -69,15 +69,13 @@ export function followColumns(
     glider.glideTo(to, scrolled());
   };
   const hold = (left: number) => {
-    clearTimeout(rest);
-    rest = undefined;
+    rest.cancel();
     held = true;
     settle();
     scrollTo(Math.max(0, Math.min(Math.max(0, room()), left)));
   };
   const letGo = () => {
-    clearTimeout(rest);
-    rest = undefined;
+    rest.cancel();
     if (!held) {
       return;
     }
@@ -131,7 +129,7 @@ export function followColumns(
     event.preventDefault();
     if (smooth()) {
       hold(scrolled() + event.deltaX);
-      rest = setTimeout(letGo, holdRest);
+      rest.start();
       return;
     }
     const turn = wheelTurn(
@@ -160,7 +158,7 @@ export function followColumns(
     dragEnd: letGo,
     stepBy,
     stop: () => {
-      clearTimeout(rest);
+      rest.cancel();
       settle();
       element.removeEventListener('wheel', onWheel);
       setColumnScroller(element, undefined);

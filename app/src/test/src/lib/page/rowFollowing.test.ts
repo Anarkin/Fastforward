@@ -262,6 +262,7 @@ suite('Following a list scrolled by hand', () => {
       gliding.wheel(13, undefined);
       gliding.wheel(14, undefined);
       const touched = gliding.top();
+      gliding.frame(16);
       gliding.rest();
       const settling = gliding.glided();
 
@@ -280,6 +281,22 @@ suite('Following a list scrolled by hand', () => {
       assert.deepStrictEqual([short, stepping.top()], [0, 20]);
     } finally {
       stepping.close();
+    }
+  });
+
+  test('holds the place a touchpad moved a list to through the first frame drawn after it, settling a rest after that frame rather than a rest after the stroke, as a busy machine drew no frame for longer than a rest and glided on before it ever showed where the touchpad had taken the list', () => {
+    const list = followed(true);
+    try {
+      list.wheel(13, undefined);
+      list.rest();
+      list.frame(1000);
+      const drawn = list.top();
+      list.rest();
+      list.glided();
+
+      assert.deepStrictEqual([drawn, list.top()], [13, 20]);
+    } finally {
+      list.close();
     }
   });
 
@@ -324,6 +341,7 @@ suite('Following a list scrolled by hand', () => {
     try {
       list.wheel(13, undefined);
       list.wheel(13, undefined);
+      list.frame(16);
       list.rest();
       list.scrolled();
       const left = list.top();

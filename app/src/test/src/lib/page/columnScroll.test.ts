@@ -186,6 +186,7 @@ suite('Scrolling sideways by whole columns', () => {
       gliding.swipe(14, 0);
       const touched = gliding.left();
       const down = gliding.swipe(2, 13);
+      gliding.frame(16);
       gliding.rest();
       gliding.frame(1000);
 
@@ -205,6 +206,22 @@ suite('Scrolling sideways by whole columns', () => {
       assert.deepStrictEqual([short, stepping.left()], [0, 8]);
     } finally {
       stepping.close();
+    }
+  });
+
+  test('holds the place a touchpad swiped to through the first frame drawn after it, settling a rest after that frame rather than a rest after the swipe, as a busy machine drew no frame for longer than a rest and glided on before it ever showed where the touchpad had taken the text', () => {
+    const gliding = scrolledAcross(true);
+    try {
+      gliding.swipe(13, 0);
+      gliding.rest();
+      gliding.frame(1000);
+      const drawn = gliding.left();
+      gliding.rest();
+      gliding.frame(1000);
+
+      assert.deepStrictEqual([drawn, gliding.left()], [13, 16]);
+    } finally {
+      gliding.close();
     }
   });
 

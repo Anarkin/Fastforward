@@ -1,7 +1,7 @@
 import { wheeledAlone } from '../shared/keymap';
 import { listMoveOf, type ListMove } from './listMoves';
 import { shownHeight } from './listRows';
-import { holdRest } from './scrollSettings';
+import { heldRest } from './heldRest';
 import { alongLine, gliderOf } from './glide';
 import {
   setRowScroller,
@@ -91,7 +91,7 @@ export function followRows(
   let held = false;
   let heldFrom = 0;
   let heldAt: number | undefined;
-  let rest: ReturnType<typeof setTimeout> | undefined;
+  const rest = heldRest(() => letGo());
   let seen = element.scrollTop;
   const max = () => Math.max(0, limit());
   const snap = (top: number, toward = 0) =>
@@ -151,8 +151,7 @@ export function followRows(
     });
   };
   const hold = (top: number) => {
-    clearTimeout(rest);
-    rest = undefined;
+    rest.cancel();
     if (!held) {
       heldFrom = element.scrollTop;
     }
@@ -162,8 +161,7 @@ export function followRows(
     heldAt = element.scrollTop;
   };
   const letGo = () => {
-    clearTimeout(rest);
-    rest = undefined;
+    rest.cancel();
     if (!held) {
       return;
     }
@@ -198,7 +196,7 @@ export function followRows(
     event.preventDefault();
     if (smooth() && notchesOf(event) === undefined && event.deltaMode === 0) {
       hold(element.scrollTop + event.deltaY);
-      rest = setTimeout(letGo, holdRest);
+      rest.start();
       return;
     }
     const turned = wheelTurn(pending, event, {
@@ -276,7 +274,7 @@ export function followRows(
     dragEnd: letGo,
     stepBy,
     stop: () => {
-      clearTimeout(rest);
+      rest.cancel();
       settle();
       setRowScroller(element, undefined);
       setWheeled(element, 'rows', undefined);

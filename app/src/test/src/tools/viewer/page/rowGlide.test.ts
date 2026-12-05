@@ -99,6 +99,7 @@ suite('Gliding the rows of a file viewed', () => {
       glider.holdBy(0.3);
       glider.holdBy(1.1);
       const held = [rows(), Math.round(shifted() * 100) / 100];
+      run();
       rest();
       run();
 
@@ -110,6 +111,7 @@ suite('Gliding the rows of a file viewed', () => {
     const free = gliding({ settles: false });
     try {
       free.glider.holdBy(0.3);
+      free.run();
       free.rest();
       free.run();
 
@@ -119,6 +121,23 @@ suite('Gliding the rows of a file viewed', () => {
       );
     } finally {
       free.close();
+    }
+  });
+
+  test('holds the part of a row a touchpad moved a file viewed by through the first frame drawn after it, settling a rest after that frame rather than a rest after the stroke, as a busy machine drew no frame for longer than a rest and glided on before it ever showed where the touchpad had taken the text', () => {
+    const { glider, rows, shifted, run, rest, close } = gliding();
+    try {
+      glider.holdBy(0.3);
+      rest();
+      run();
+      const drawn = [rows(), Math.round(shifted() * 100) / 100];
+      rest();
+      run();
+
+      assert.deepStrictEqual(drawn, [0, 0.3]);
+      assert.deepStrictEqual([rows(), shifted()], [0, 0]);
+    } finally {
+      close();
     }
   });
 

@@ -1,5 +1,5 @@
 import { alongLine, gliderOf } from '../../../lib/page/glide';
-import { holdRest } from '../../../lib/page/scrollSettings';
+import { heldRest } from '../../../lib/page/heldRest';
 
 const onRow = 1e-6;
 
@@ -28,7 +28,7 @@ export function glideRowsOf({
 }): RowGlider {
   let at = 0;
   let moved = 0;
-  let rest: ReturnType<typeof setTimeout> | undefined;
+  const rest = heldRest(() => letGo());
   let held = false;
   const place = (next: number) => {
     const blocked =
@@ -54,7 +54,6 @@ export function glideRowsOf({
     glider.glideTo(to, at);
   };
   const letGo = () => {
-    rest = undefined;
     if (at - moved < onRow) {
       return;
     }
@@ -62,12 +61,7 @@ export function glideRowsOf({
       glideTo(Math.round(at));
     }
   };
-  const unrest = () => {
-    if (rest !== undefined) {
-      clearTimeout(rest);
-      rest = undefined;
-    }
-  };
+  const unrest = rest.cancel;
   return {
     glideBy: (rows) => {
       unrest();
@@ -77,7 +71,7 @@ export function glideRowsOf({
       unrest();
       settle();
       place(at + rows);
-      rest = setTimeout(letGo, holdRest);
+      rest.start();
     },
     hold: () => {
       held = true;
