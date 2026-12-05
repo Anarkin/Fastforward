@@ -16,6 +16,7 @@ import { removeFolder, tempFolder } from '../helpers/tempFolders';
 import { rounded } from './rounding';
 import { commitRow, commitsSeen } from './commitRows';
 import { fileRow } from './fileRows';
+import { keysWatched, listStood } from './listStood';
 import { clickLine } from './commanderRows';
 
 const scale = 1.25;
@@ -315,6 +316,7 @@ suite('App at a scale of 125%', () => {
     await list.evaluate((element) => {
       element.scrollTop = 0;
     });
+    await keysWatched(page);
     await fileRow(page, 'file0.txt', { kind: 'file' }).click();
     for (let step = 0; step < 45; step++) {
       await page.keyboard.press('ArrowDown');
@@ -338,7 +340,12 @@ suite('App at a scale of 125%', () => {
           (selected.top + selected.height)
         );
       });
-    await waitFor(async () => !Number.isNaN(await below()), 'a row selected');
+    await waitFor(
+      async () => !Number.isNaN(await below()),
+      'a row selected',
+    ).catch(async (error: unknown) => {
+      throw new Error(`${String(error)}, the list: ${await listStood(list)}`);
+    });
     await page.waitForTimeout(500);
     assert.ok((await below()) >= -0.01, String(await below()));
   });
