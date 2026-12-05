@@ -1,4 +1,6 @@
 import * as assert from 'node:assert';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { suite, test } from 'vitest';
 import { gpuOf } from '../../../../../components/cells/page/gpuDevice';
 
@@ -13,6 +15,15 @@ function fakeDevice(): FakeDevice {
 }
 
 const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+function collectGarbage(): void {
+  setFlagsFromString('--expose-gc');
+  const collect: unknown = runInNewContext('gc');
+  if (typeof collect !== 'function') {
+    throw new Error('No gc to collect the garbage with');
+  }
+  Reflect.apply(collect, undefined, []);
+}
 
 suite('GPU the cells are drawn with', () => {
   test('asks the page for a device once, however often it is asked for one, hands it out once it came and tells whoever watches, counting on', async () => {
@@ -91,6 +102,36 @@ suite('GPU the cells are drawn with', () => {
     assert.deepStrictEqual(
       [without.refused(), noAdapter.refused(), failing.refused(), told],
       [true, true, true, 2],
+    );
+  });
+
+  test('keeps every device it was given, a lost one too, as Chromium froze the page for good once the queue of a device let go was freed by the callback of the work last submitted to it, which took a lock the page already held to unregister it', async () => {
+    const given: WeakRef<FakeDevice>[] = [];
+    const losers: (() => void)[] = [];
+    const gpu = gpuOf<FakeDevice>({
+      gpu: {
+        requestAdapter: () =>
+          Promise.resolve({
+            requestDevice: () => {
+              const device = fakeDevice();
+              given.push(new WeakRef(device));
+              losers.push(device.lose);
+              return Promise.resolve(device);
+            },
+          }),
+      },
+    });
+    gpu.device();
+    await settled();
+    losers[0]?.();
+    await settled();
+    collectGarbage();
+    await settled();
+    collectGarbage();
+
+    assert.deepStrictEqual(
+      given.map((device) => device.deref() !== undefined),
+      [true, true],
     );
   });
 });

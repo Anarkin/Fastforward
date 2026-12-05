@@ -37,6 +37,7 @@ export function gpuOf<Device extends Lost>(page: {
   readonly gpu?: Asked<Device> | undefined;
 }): Gpu<Device> {
   const listeners = new Set<Listener>();
+  const keptForGood: Device[] = [];
   let device: Device | undefined;
   let generation = 0;
   let asked = false;
@@ -62,6 +63,7 @@ export function gpuOf<Device extends Lost>(page: {
           return;
         }
         device = made;
+        keptForGood.push(made);
         told();
         void made.lost.then(() => {
           if (device === made) {
