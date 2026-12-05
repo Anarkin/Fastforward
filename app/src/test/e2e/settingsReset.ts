@@ -1,6 +1,6 @@
 export interface SettingsAccess {
   readonly read: () => string | undefined;
-  readonly write: (text: string) => void;
+  readonly write: (text: string) => void | Promise<void>;
   readonly saving: () => boolean;
   readonly shown: () => Promise<string>;
 }
@@ -47,7 +47,7 @@ export async function shownReset(
       timeout,
     );
     const text = textOf(count);
-    access.write(text);
+    await access.write(text);
     await awaited(
       async () =>
         access.read() !== text ||

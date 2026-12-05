@@ -5,7 +5,9 @@ import type { Sentence } from '../../lib/shared/sentences';
 import type { TextView } from '../shared/views';
 import { isObject, type Json } from '../../lib/main/json';
 import { readText } from './readText';
-import { writeAtomically } from '../../lib/main/textFiles';
+import { heldRetries, writeAtomically } from '../../lib/main/textFiles';
+import { isHeld } from '../../lib/main/fileSaving';
+import { fs } from '../../lib/main/files';
 import { merge, mergeSettings } from './settingsMerge';
 import { same, valueAt, withValue } from './settingsPaths';
 import type { Settings } from './settings';
@@ -142,16 +144,9 @@ export class UserSettings {
     });
     this.writing = this.writing
       .catch(() => undefined)
-      .then(() => {
-        const latest = writtenIn(file);
-        if (latest === undefined) {
-          return Promise.resolve();
-        }
-        return writeAtomically(
-          file,
-          `${JSON.stringify(this.withSetting(latest, keys, value), undefined, 2)}\n`,
-        );
-      })
+      .then(() =>
+        writtenOver(file, (latest) => this.withSetting(latest, keys, value)),
+      )
       .finally(() => {
         const unsaved = this.unsaved.get(key);
         if (unsaved === undefined || unsaved.saves <= 1) {
@@ -201,5 +196,52 @@ function writtenIn(file: string): Json | undefined {
     return isObject(parsed) ? parsed : undefined;
   } catch {
     return undefined;
+  }
+}
+
+class ChangedMeanwhile extends Error {}
+
+function stampOf(file: string): string | undefined {
+  try {
+    const { size, mtimeMs, ino } = fs.statSync(file);
+    return `${size} ${mtimeMs} ${ino}`;
+  } catch {
+    return undefined;
+  }
+}
+
+async function writtenOver(
+  file: string,
+  changed: (latest: Json) => Json,
+): Promise<void> {
+  for (const delay of [...heldRetries, undefined]) {
+    const stamp = stampOf(file);
+    const latest = writtenIn(file);
+    if (latest === undefined) {
+      return;
+    }
+    try {
+      await writeAtomically(
+        file,
+        `${JSON.stringify(changed(latest), undefined, 2)}\n`,
+        [],
+        async (target, beside) => {
+          if (stampOf(target) !== stamp) {
+            throw new ChangedMeanwhile();
+          }
+          await fs.promises.rename(beside, target);
+          return true;
+        },
+      );
+      return;
+    } catch (error) {
+      if (
+        delay === undefined ||
+        !(isHeld(error) || error instanceof ChangedMeanwhile)
+      ) {
+        throw error;
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay));
   }
 }

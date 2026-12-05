@@ -1,5 +1,5 @@
 import { readDefaults, type Settings } from '../../shell/main/settings';
-import { statSync, writeFileSync } from 'node:fs';
+import { renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Sentence } from '../../lib/shared/sentences';
 
@@ -64,6 +64,26 @@ export function writeOver(file: string, content: string): void {
     );
   }
   writeFileSync(file, bytes, { flag: 'r+' });
+}
+
+export async function writeWhole(file: string, content: string): Promise<void> {
+  const beside = `${file}.written`;
+  writeFileSync(beside, content);
+  try {
+    await waitFor(() => {
+      try {
+        renameSync(beside, file);
+        return true;
+      } catch (error) {
+        if (busyCodes.has(String(Reflect.get(Object(error), 'code')))) {
+          return false;
+        }
+        throw error;
+      }
+    }, `${file} to be free to write`);
+  } finally {
+    rmSync(beside, { force: true });
+  }
 }
 
 export async function until(

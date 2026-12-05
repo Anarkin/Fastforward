@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Page } from 'playwright-core';
-import { defaultSettings } from '../helpers/fixtures';
+import { defaultSettings, writeWhole } from '../helpers/fixtures';
 import { resetMark, shownReset } from './settingsReset';
 
 let writes = 0;
@@ -43,7 +43,7 @@ export async function writeSettings(
           return undefined;
         }
       },
-      write: (text) => fs.writeFileSync(file, text),
+      write: (text) => writeWhole(file, text),
       saving: () => appSaving(profile),
       shown: () =>
         page

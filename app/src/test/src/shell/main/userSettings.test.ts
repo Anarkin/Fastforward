@@ -235,6 +235,64 @@ suite('User settings file', () => {
     assert.strictEqual(user.settings.tools.git.collapseMerges, false);
   });
 
+  test('keeps a change made to the file while its own save waits for the file to be free, rather than writing over it what it read before', async () => {
+    const user = new UserSettings(defaults, file);
+    const { rename } = fs.promises;
+    let held = true;
+    Reflect.set(fs.promises, 'rename', (...args: Parameters<typeof rename>) => {
+      if (!held) {
+        return rename(...args);
+      }
+      held = false;
+      fs.writeFileSync(
+        file,
+        JSON.stringify({ tools: { viewer: { realSize: true } } }),
+      );
+      return Promise.reject(
+        Object.assign(new Error('EBUSY'), { code: 'EBUSY' }),
+      );
+    });
+    try {
+      await user.setIn('git', 'collapseMerges', false);
+    } finally {
+      Reflect.set(fs.promises, 'rename', rename);
+    }
+    assert.deepStrictEqual(written(), {
+      tools: { git: { collapseMerges: false }, viewer: { realSize: true } },
+    });
+  });
+
+  test('keeps a change made to the file while its own save writes its text beside it, rather than putting that text in its place', async () => {
+    fs.writeFileSync(file, '{}\n');
+    const user = new UserSettings(defaults, file);
+    const { open } = fs.promises;
+    let changed = false;
+    Reflect.set(
+      fs.promises,
+      'open',
+      async (...args: Parameters<typeof open>) => {
+        const handle = await open(...args);
+        if (!changed && String(args[0]) !== file) {
+          changed = true;
+          fs.writeFileSync(
+            file,
+            JSON.stringify({ tools: { viewer: { realSize: true } } }),
+          );
+        }
+        return handle;
+      },
+    );
+    try {
+      await user.setIn('git', 'collapseMerges', false);
+    } finally {
+      Reflect.set(fs.promises, 'open', open);
+    }
+    assert.ok(changed);
+    assert.deepStrictEqual(written(), {
+      tools: { git: { collapseMerges: false }, viewer: { realSize: true } },
+    });
+  });
+
   test('leaves a file broken since it was read alone when saving', async () => {
     const user = new UserSettings(defaults, file);
     fs.writeFileSync(file, '{ "solo": ');
