@@ -249,7 +249,7 @@ export const ShellStore = createContext<StoreApi<ShellState> | undefined>(
   undefined,
 );
 
-function useShellStore(): StoreApi<ShellState> {
+export function useShellStore(): StoreApi<ShellState> {
   const store = useContext(ShellStore);
   if (store === undefined) {
     throw new Error(strings.errors.storeOutsideProvider('shell'));

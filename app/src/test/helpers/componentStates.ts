@@ -83,6 +83,8 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a measure: whether the tabs overflow their row, measured anew from the strip as it changes',
   'shell/page/tabVisit.ts index':
     'a moment: the slot a tab dragged in from another window takes, set only while it is over the row',
+  'shell/page/tooltip.tsx tips':
+    'made once: the watch of the pointer the tooltip follows, made once for the page of the window, reading the delays from the shell store as the pointer comes',
   'tools/commander/page/dropping.ts dropInto':
     'a moment: the row files dragged from another app are over, set only while they are dragged',
   'tools/editor/page/finding.ts focusAsks':

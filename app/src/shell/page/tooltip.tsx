@@ -1,27 +1,36 @@
 import { characterTip } from '../../lib/page/tips';
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useSyncExternalStore,
-} from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { StoreApi } from 'zustand';
 import { Card } from './card';
-import { useShell } from './store';
+import type { ShellState } from './state';
+import { useShellStore } from './store';
 import { placedTip, type TipBox } from './tipPlace';
 import { watchTips, type ShownTip, type TipWatch } from './tipWatch';
 
-let waits = 0;
-let characterWaits = 0;
-let watch: TipWatch | undefined;
-
-const subscribe = (listener: () => void) => {
-  watch ??= watchTips(document, (anchor) =>
-    anchor.hasAttribute(characterTip) ? characterWaits : waits,
-  );
-  return watch.subscribe(listener);
-};
-
-const shownNow = () => watch?.shown();
+function tipsIn(store: StoreApi<ShellState>) {
+  let watch: TipWatch | undefined;
+  let watching = 0;
+  const delayOf = (anchor: Element) => {
+    const { tipDelay, characterTipDelay } = store.getState();
+    return anchor.hasAttribute(characterTip) ? characterTipDelay : tipDelay;
+  };
+  return {
+    subscribe: (listener: () => void) => {
+      watch ??= watchTips(document, delayOf);
+      watching += 1;
+      const unsubscribe = watch.subscribe(listener);
+      return () => {
+        unsubscribe();
+        watching -= 1;
+        if (watching === 0) {
+          watch?.stop();
+          watch = undefined;
+        }
+      };
+    },
+    shown: () => watch?.shown(),
+  };
+}
 
 const shownNowhere = () => undefined;
 
@@ -57,13 +66,9 @@ function place(card: HTMLElement, { tip, anchor }: ShownTip): void {
 }
 
 export function Tooltip() {
-  const delay = useShell((state) => state.tipDelay);
-  const characterDelay = useShell((state) => state.characterTipDelay);
-  useEffect(() => {
-    waits = delay;
-    characterWaits = characterDelay;
-  }, [delay, characterDelay]);
-  const shown = useSyncExternalStore(subscribe, shownNow, shownNowhere);
+  const store = useShellStore();
+  const [tips] = useState(() => tipsIn(store));
+  const shown = useSyncExternalStore(tips.subscribe, tips.shown, shownNowhere);
   const card = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (shown !== undefined && card.current !== null) {
