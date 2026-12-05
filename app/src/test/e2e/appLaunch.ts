@@ -8,6 +8,7 @@ import { strings } from '../../lib/shared/strings';
 import { appQuitIn, lastLogged, rememberProfile } from './appLogs';
 import { fsyncTook, groupListed, kernelStacksOf } from './hangSample';
 import { hangForgotten, hangWatched } from './hangReport';
+import { onceFirstLoaded } from './firstLoad';
 
 export const appFolder = path.join(__dirname, '..', '..', '..');
 
@@ -260,8 +261,8 @@ export async function launchApp(
   });
   const display = Number(process.env[`${brand.envPrefix}TEST_DISPLAY`] ?? '');
   if (Number.isInteger(display) && display > 0) {
-    void app
-      .evaluate(({ app: started, BrowserWindow, screen }, number) => {
+    onceFirstLoaded(app, () =>
+      app.evaluate(({ app: started, BrowserWindow, screen }, number) => {
         const target = screen.getAllDisplays()[number - 1];
         if (target === undefined) {
           return;
@@ -283,20 +284,20 @@ export async function launchApp(
         started.on('browser-window-created', (_event, window) => {
           moved(window);
         });
-      }, display)
-      .catch(() => undefined);
+      }, display),
+    );
   }
   if (process.platform !== 'linux') {
-    void app
-      .evaluate(({ app: started, BrowserWindow }) => {
+    onceFirstLoaded(app, () =>
+      app.evaluate(({ app: started, BrowserWindow }) => {
         for (const window of BrowserWindow.getAllWindows()) {
           window.setIgnoreMouseEvents(true);
         }
         started.on('browser-window-created', (_event, window) => {
           window.setIgnoreMouseEvents(true);
         });
-      })
-      .catch(() => undefined);
+      }),
+    );
   }
   return app;
 }

@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { ElectronApplication, Page } from 'playwright-core';
+import { onceFirstLoaded } from './firstLoad';
 
 const liveApps = new Set<ElectronApplication>();
 
@@ -39,8 +40,8 @@ export function bounded<T>(
 
 export function hangWatched(app: ElectronApplication): void {
   liveApps.add(app);
-  void app
-    .evaluate(({ app: started, webContents }) => {
+  onceFirstLoaded(app, () =>
+    app.evaluate(({ app: started, webContents }) => {
       const events: string[] = [];
       Reflect.set(globalThis, 'hangEvents', events);
       const noted = (what: string) => {
@@ -69,8 +70,8 @@ export function hangWatched(app: ElectronApplication): void {
         ),
       );
       started.on('gpu-info-update', () => noted('GPU info updated'));
-    })
-    .catch(() => undefined);
+    }),
+  );
 }
 
 export function hangForgotten(app: ElectronApplication): void {
