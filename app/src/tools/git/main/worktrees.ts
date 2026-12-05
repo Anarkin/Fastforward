@@ -1,7 +1,11 @@
 import { isFolder } from './folders';
 import * as path from 'node:path';
 import { runningGits } from './run';
-import { listWorktrees, type Worktree } from './repositoryLocation';
+import {
+  listWorktrees,
+  worktreeWasChanging,
+  type Worktree,
+} from './repositoryLocation';
 import type { Log } from '../../../shell/main/log';
 import { shortHash } from '../../../lib/shared/hashes';
 import type { WorktreeInfo } from '../shared/protocol';
@@ -135,17 +139,40 @@ export class Worktrees {
         (worktree) => worktree.root,
       ),
     ];
-    try {
-      return await this.worktreesOf(repository, known);
-    } catch (error) {
-      if (await isFolder(repository)) {
-        this.log.error(strings.log.listingWorktreesFailed(repository));
-        this.log.error(error);
-      } else {
-        this.log.info(strings.log.listingWorktreesFailed(repository));
-      }
-      return undefined;
+    const listed = await this.worktreesOf(repository, known).then(
+      (worktrees) => ({ worktrees }),
+      (error: unknown) => ({ error }),
+    );
+    if ('worktrees' in listed) {
+      return listed.worktrees;
     }
+    if (await worktreeWasChanging(listed.error, repository)) {
+      this.log.info(strings.log.worktreesChanging(repository));
+      return this.listedAfter(repository, known);
+    }
+    return this.listingFailed(repository, listed.error);
+  }
+
+  private listedAfter(
+    repository: string,
+    known: readonly string[],
+  ): Promise<Worktree[] | undefined> {
+    return this.worktreesOf(repository, known).catch((error: unknown) =>
+      this.listingFailed(repository, error),
+    );
+  }
+
+  private async listingFailed(
+    repository: string,
+    error: unknown,
+  ): Promise<undefined> {
+    if (await isFolder(repository)) {
+      this.log.error(strings.log.listingWorktreesFailed(repository));
+      this.log.error(error);
+    } else {
+      this.log.info(strings.log.listingWorktreesFailed(repository));
+    }
+    return undefined;
   }
 
   private worktreesOf(

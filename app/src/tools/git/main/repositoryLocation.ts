@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import { fsPromises } from '../../../lib/main/files';
 import { gitErrorText } from '../../../lib/main/errorText';
+import { isMissing } from '../../../lib/main/missing';
 import { isFolder, sameFolder, spelledFrom, spellingOf } from './folders';
 import { repositoryRoot } from './repository';
 import { runGit } from './run';
@@ -180,6 +181,27 @@ export async function listWorktrees(
         (!worktree.bare && !(await isFolder(worktree.path))),
     })),
   );
+}
+
+const unreadWorktreeFile =
+  /failed to read (.*?worktrees[\\/][^\\/]+[\\/][^:\\/]+): /;
+
+export async function worktreeWasChanging(
+  error: unknown,
+  cwd: string,
+): Promise<boolean> {
+  const named = [
+    gitErrorText(error),
+    error instanceof Error ? error.message : '',
+  ]
+    .map((text) => unreadWorktreeFile.exec(text)?.[1])
+    .find((file) => file !== undefined);
+  if (named === undefined) {
+    return false;
+  }
+  return fsPromises
+    .readFile(path.resolve(cwd, named))
+    .then(() => true, isMissing);
 }
 
 export function parseWorktrees(output: string): Worktree[] {

@@ -1,3 +1,4 @@
+import { strings } from '../../../../../lib/shared/strings';
 import * as assert from 'node:assert';
 import * as path from 'node:path';
 import { afterAll, beforeAll, suite, test } from 'vitest';
@@ -34,7 +35,7 @@ import { commitsSent } from '../../../../helpers/fakePage';
 import { removeFolder } from '../../../../helpers/tempFolders';
 
 suite('Git tool of worktrees', () => {
-  const { log, error: logged } = recordingLog();
+  const { log, error: logged, info } = recordingLog();
   failOnErrorsLogged(logged);
   let folder: string;
   let repository: TempRepository;
@@ -243,6 +244,43 @@ suite('Git tool of worktrees', () => {
         logged,
         /^Listing the worktrees of .* failed$/,
         /^fatal: unable to read worktrees$/,
+      );
+    } finally {
+      opened.connection.dispose();
+    }
+  });
+
+  test('logs no error for a listing that failed on a file of a worktree another git was removing, and shows the worktrees listed once it is gone, as removing a worktree with git while the app watched failed a test on Windows', async () => {
+    const own = await tempRepository(path.join(folder, 'removing'));
+    await own.commit('a');
+    const linked = path.join(folder, 'removing.worktrees', 'linked');
+    await own.git('worktree', 'add', '-q', '--detach', linked);
+    const opened = await openView(log, [own.root], { watched: true });
+    let failed = false;
+    stubMethod(opened.view, 'worktreesOf', (original, ...args) => {
+      if (failed) {
+        return original(...args);
+      }
+      failed = true;
+      return Promise.reject(
+        new Error(
+          'git worktree list --porcelain -z failed: fatal: failed to read .git/worktrees/linked/commondir: No such file or directory',
+        ),
+      );
+    });
+    try {
+      assert.strictEqual(worktreesOf(opened).length, 2);
+      await own.git('worktree', 'remove', '--force', linked);
+      await waitFor(
+        () => worktreesOf(opened).length === 1,
+        'the worktree removed to be left out',
+      );
+      assert.ok(failed);
+      assert.ok(
+        info.some((line) =>
+          line.includes(strings.log.worktreesChanging(own.root)),
+        ),
+        JSON.stringify(info),
       );
     } finally {
       opened.connection.dispose();

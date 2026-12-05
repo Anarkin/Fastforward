@@ -5,6 +5,7 @@ import { afterAll, beforeAll, suite, test } from 'vitest';
 import {
   listWorktrees,
   locateRepository,
+  worktreeWasChanging,
 } from '../../../../../tools/git/main/repositoryLocation';
 import {
   tempRepository,
@@ -304,5 +305,57 @@ suite('Git worktrees', () => {
       await locateRepository(repository.gitPath, plain),
       undefined,
     );
+  });
+});
+
+suite('Git worktrees another git adds or removes', () => {
+  test('tells a listing that failed on a file of a worktree another git was adding or removing, as a file Windows was deleting still showed in its folder but could not be read, from a worktree whose file stays unreadable', async () => {
+    const folder = tempFolder('changing-worktrees');
+    try {
+      const repository = await tempRepository(path.join(folder, 'repo'));
+      await repository.commit('first');
+      await repository.git(
+        'worktree',
+        'add',
+        '-q',
+        path.join(folder, 'changing'),
+      );
+      const admin = path.join(repository.root, '.git', 'worktrees', 'changing');
+      const commondir = path.join(admin, 'commondir');
+      const written = fs.readFileSync(commondir);
+      fs.rmSync(commondir);
+      fs.mkdirSync(commondir);
+      const failure = await listWorktrees(
+        repository.gitPath,
+        repository.root,
+      ).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      assert.ok(failure instanceof Error, String(failure));
+      const stillUnreadable = await worktreeWasChanging(
+        failure,
+        repository.root,
+      );
+      fs.rmSync(commondir, { recursive: true });
+      fs.writeFileSync(commondir, written);
+      const added = await worktreeWasChanging(failure, repository.root);
+      fs.rmSync(admin, { recursive: true });
+      const removed = await worktreeWasChanging(failure, repository.root);
+      assert.deepStrictEqual(
+        [
+          stillUnreadable,
+          added,
+          removed,
+          await worktreeWasChanging(
+            new Error('git worktree list failed: fatal: not a git repository'),
+            repository.root,
+          ),
+        ],
+        [false, true, true, false],
+      );
+    } finally {
+      removeFolder(folder);
+    }
   });
 });

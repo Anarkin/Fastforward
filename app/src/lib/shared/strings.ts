@@ -1826,6 +1826,8 @@ export const strings = {
     tabShownAsLeft: (root: string) => `Tab ${root} is shown as it was left`,
     listingWorktreesFailed: (repository: string) =>
       `Listing the worktrees of ${repository} failed`,
+    worktreesChanging: (repository: string) =>
+      `Another git added or removed a worktree of ${repository} while the app listed them, so they are listed again`,
     savingFailed: 'Saving the state failed',
     preloading: (root: string) => `Preloading tab ${root}`,
     preloadingFailed: (root: string) => `Preloading tab ${root} failed`,
