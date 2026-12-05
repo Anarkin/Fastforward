@@ -23,11 +23,15 @@ export interface ShellMenuThread {
   close(): void;
 }
 
+type Served =
+  | { readonly failed: string | undefined }
+  | { readonly ended: string; readonly untaken: boolean };
+
 interface Running {
   readonly worker: Worker;
   readonly shared: SharedArrayBuffer;
   readonly ready: Promise<boolean>;
-  readonly waiting: Map<number, (failed: string | undefined) => void>;
+  readonly waiting: Map<number, (served: Served) => void>;
 }
 
 export function shellMenuThread(
@@ -60,15 +64,15 @@ export function shellMenuThread(
       workerData: { koffi: koffiFile, shared },
     });
     worker.unref();
-    const waiting = new Map<number, (failed: string | undefined) => void>();
+    const waiting = new Map<number, (served: Served) => void>();
     const ready = new Promise<boolean>((resolve) => {
-      const ended = (why: string) => {
+      const ended = (why: string, untaken: boolean) => {
         resolve(false);
         if (running?.worker === worker) {
           running = undefined;
         }
         for (const done of waiting.values()) {
-          done(why);
+          done({ ended: why, untaken });
         }
         waiting.clear();
       };
@@ -77,29 +81,42 @@ export function shellMenuThread(
           resolve(true);
           return;
         }
-        waiting.get(answer.shown)?.(answer.failed);
+        waiting.get(answer.shown)?.({ failed: answer.failed });
         waiting.delete(answer.shown);
       });
-      worker.on('error', (error) => ended(error.message));
-      worker.on('exit', (code) => ended(`exit ${code}`));
+      worker.on('error', (error) => ended(error.message, false));
+      worker.on('exit', (code) =>
+        ended(
+          `exit ${code}`,
+          code === 0 &&
+            Atomics.load(new Int32Array(shared), closeAskedAt) === 0,
+        ),
+      );
     });
     return { worker, shared, ready, waiting };
   };
 
+  const serve = async (ask: ShellMenuAsk): Promise<Served> => {
+    running ??= start();
+    const { worker, shared, ready, waiting } = running;
+    const served = new Promise<Served>((resolve) => {
+      waiting.set(ask.id, resolve);
+    });
+    worker.postMessage(ask);
+    if (await ready) {
+      post(shared, wakeMessage);
+    }
+    return served;
+  };
+
   return {
     show: async (owner, files, at, extended) => {
-      running ??= start();
-      const { worker, shared, ready, waiting } = running;
       const id = (asked += 1);
-      const failed = new Promise<string | undefined>((resolve) => {
-        waiting.set(id, resolve);
-      });
       const ask: ShellMenuAsk = { id, owner: [...owner], files, at, extended };
-      worker.postMessage(ask);
-      if (await ready) {
-        post(shared, wakeMessage);
-      }
-      const why = await failed;
+      const first = await serve(ask);
+      const served =
+        'ended' in first && first.untaken ? await serve(ask) : first;
+      const why = 'ended' in served ? served.ended : served.failed;
       if (why !== undefined) {
         throw new Error(why);
       }
