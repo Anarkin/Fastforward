@@ -443,6 +443,37 @@ suite('Lessons from past mistakes', () => {
     );
   });
 
+  test('downloads Electron in a step of its own before any test of a job runs, as Electron downloads itself only once it is first loaded, and two workers of a Windows machine of CI that loaded it at once each downloaded it, one crashing in the client of Node as the other wrote it, failing a unit test', () => {
+    const workflows = path.join(sources, '..', '..', '.github', 'workflows');
+    const testing = /npm test|npm run test:|vitest run/;
+    const jobsOf = (file: string) =>
+      fs
+        .readFileSync(path.join(workflows, file), 'utf8')
+        .split(/^jobs:$/m)[1]
+        .split(/^ {2}(?=[\w-]+:$)/m)
+        .filter((job) => job.trim() !== '');
+    const tests = fs.readdirSync(workflows).flatMap((file) =>
+      jobsOf(file)
+        .filter((job) => testing.test(job))
+        .map((job) => ({ name: `${file} ${job.split(':')[0]}`, job })),
+    );
+    assert.deepStrictEqual(tests.map(({ name }) => name).toSorted(), [
+      'ci.yml playground',
+      'ci.yml test',
+      'scales.yml scales',
+      'stress.yml stress',
+    ]);
+    assert.deepStrictEqual(
+      tests
+        .filter(
+          ({ job }) =>
+            !/- run: npm ci\n\s+- run: npx --no install-electron\n/.test(job),
+        )
+        .map(({ name }) => name),
+      [],
+    );
+  });
+
   test('keeps the packages of 7-Zip the build fetches in the cache of every job of a workflow that builds, by the script that pins them, as GitHub refused a macOS machine of CI their download five times over 40 seconds with 403, failing its job before any test ran', () => {
     const workflows = path.join(sources, '..', '..', '.github', 'workflows');
     const keepsTheArchives =

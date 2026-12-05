@@ -97,6 +97,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+      - run: npx --no install-electron
       - run: npm run build
       - name: Run the files again and again
         if: runner.os == 'Windows'
