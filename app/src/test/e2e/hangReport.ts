@@ -179,9 +179,11 @@ async function pausedStack(
     void session.send('Debugger.enable').catch(() => undefined);
     void session.send('Debugger.pause').catch(() => undefined);
     const stack = await bounded(paused, pausedWithin);
-    await bounded(session.send('Debugger.resume'), askedWithin).catch(
-      () => undefined,
-    );
+    const resumed = Promise.all([
+      session.send('Debugger.resume').catch(() => undefined),
+      session.send('Debugger.disable').catch(() => undefined),
+    ]);
+    await bounded(resumed, askedWithin);
     const answered = await bounded(
       session.send('Runtime.evaluate', { expression: '1' }),
       askedWithin,
@@ -197,9 +199,7 @@ async function pausedStack(
         : '  evaluated 1 after',
     ];
   } finally {
-    void bounded(session.send('Debugger.disable'), askedWithin)
-      .then(() => session.detach())
-      .catch(() => undefined);
+    void session.detach().catch(() => undefined);
   }
 }
 
