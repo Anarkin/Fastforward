@@ -137,6 +137,8 @@ export const runningGits = new RunningGits(startGit, () => keepingGitRunning());
 
 const processNotInitialized = 0xc0000142;
 
+const accessViolation = 0xc0000005;
+
 const startAttempts = 3;
 
 const ranNothing = Symbol('ranNothing');
@@ -266,6 +268,18 @@ function runGitOnce(
         return;
       }
       if (startsAgain && code === processNotInitialized && !printed) {
+        resolve(ranNothing);
+        return;
+      }
+      if (
+        startsAgain &&
+        code === accessViolation &&
+        !runsUserCode &&
+        !writes &&
+        !writesRefs &&
+        !(onOutput && printedOutput) &&
+        !stopping.has(child)
+      ) {
         resolve(ranNothing);
         return;
       }

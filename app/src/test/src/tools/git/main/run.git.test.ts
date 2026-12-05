@@ -445,6 +445,87 @@ suite('Running git in a repository', () => {
     }
   });
 
+  test('reads again with a git that crashed, up to three times, as Git for Windows crashes now and then reading a file of the working tree another program replaces, the status and the diff alike', async (context) => {
+    if (process.platform !== 'win32') {
+      context.skip();
+    }
+    const childProcess = process.getBuiltinModule('node:child_process');
+    const { spawn } = childProcess;
+    let started = 0;
+    replaceBuiltin(
+      childProcess,
+      'spawn',
+      (command: string, args: readonly string[], options: object) => {
+        if (!args.includes('status')) {
+          return spawn(command, args, options);
+        }
+        started += 1;
+        return started < 3
+          ? spawn(
+              process.execPath,
+              ['-e', 'process.stdout.write("1 .M"); process.exit(0xc0000005)'],
+              options,
+            )
+          : spawn(command, args, options);
+      },
+    );
+    try {
+      fs.writeFileSync(path.join(cwd, 'b.txt'), 'b\n');
+      const status = await runGit(gitPath, cwd, [
+        'status',
+        '--porcelain=v2',
+        '--untracked-files=all',
+      ]);
+      assert.strictEqual(status, '? b.txt\n');
+      assert.strictEqual(started, 3);
+    } finally {
+      replaceBuiltin(childProcess, 'spawn', spawn);
+      fs.rmSync(path.join(cwd, 'b.txt'), { force: true });
+    }
+  });
+
+  test("gives up on a git that crashed three times, and at once on one that writes, runs the user's code or handed on what it printed, as what it did before it crashed may not be done twice", async (context) => {
+    if (process.platform !== 'win32') {
+      context.skip();
+    }
+    const childProcess = process.getBuiltinModule('node:child_process');
+    const { spawn } = childProcess;
+    let started = 0;
+    replaceBuiltin(
+      childProcess,
+      'spawn',
+      (command: string, args: readonly string[], options: object) => {
+        if (!args.includes('status')) {
+          return spawn(command, args, options);
+        }
+        started += 1;
+        return spawn(
+          process.execPath,
+          ['-e', 'process.stdout.write("1 .M"); process.exit(0xc0000005)'],
+          options,
+        );
+      },
+    );
+    try {
+      for (const [options, starts] of [
+        [{}, 3],
+        [{ writes: true }, 1],
+        [{ writesRefs: true }, 1],
+        [{ runsUserCode: true }, 1],
+        [{ onOutput: () => undefined }, 1],
+      ] as const) {
+        started = 0;
+        await assert.rejects(
+          runGit(gitPath, cwd, ['status'], options),
+          /git status failed: it exited with code 3221225477/,
+        );
+        assert.strictEqual(started, starts, JSON.stringify(options));
+      }
+    } finally {
+      replaceBuiltin(childProcess, 'spawn', spawn);
+    }
+  });
+
   test('runs its own git again once it could not open the config of the repository, as Windows denies it for the instant another git, such as one the user runs, renames the config it wrote over it', async (context) => {
     if (process.platform !== 'win32') {
       context.skip();
