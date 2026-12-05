@@ -1,9 +1,11 @@
 import { messageOf } from '../lib/shared/errors';
 import { strings } from '../lib/shared/strings';
 
+export type Raised = 'raised' | 'no pthread' | 'refused';
+
 export interface ProcessThreads {
   list(): readonly unknown[];
-  raise(thread: unknown): boolean;
+  raise(thread: unknown): Raised;
 }
 
 interface QuittingApp {
@@ -19,8 +21,16 @@ export function raiseThreadsOnQuit(
     try {
       const ofApp = threads();
       const all = ofApp.list();
-      const raised = all.filter((thread) => ofApp.raise(thread)).length;
-      say(strings.log.threadsRaised(raised, all.length));
+      const outcomes = all.map((thread) => ofApp.raise(thread));
+      const counted = (outcome: Raised) =>
+        outcomes.filter((each) => each === outcome).length;
+      say(
+        strings.log.threadsRaised(
+          counted('raised'),
+          all.length,
+          counted('no pthread'),
+        ),
+      );
     } catch (error) {
       say(strings.log.raisingThreadsFailed(messageOf(error)));
     }

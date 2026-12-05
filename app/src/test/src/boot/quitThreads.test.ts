@@ -25,18 +25,38 @@ suite('Threads raised to quit', () => {
     raiseThreadsOnQuit(
       app,
       () => ({
-        list: () => ['main', 'background', 'gone'],
+        list: () => ['main', 'background'],
         raise: (thread) => {
           raised.push(String(thread));
-          return thread !== 'gone';
+          return 'raised';
         },
       }),
       (line) => said.push(line),
     );
     assert.deepStrictEqual(raised, []);
     app.quit();
-    assert.deepStrictEqual(raised, ['main', 'background', 'gone']);
-    assert.deepStrictEqual(said, [strings.log.threadsRaised(2, 3)]);
+    assert.deepStrictEqual(raised, ['main', 'background']);
+    assert.deepStrictEqual(said, [strings.log.threadsRaised(2, 2, 0)]);
+  });
+
+  test('counts apart a thread that has no pthread to raise, as a Mac of CI listed a thread waiting with no pthread in one quit of six, which nothing can raise and which runs nothing of the app while it waits, from one that refused', () => {
+    const app = quittingApp();
+    const said: string[] = [];
+    raiseThreadsOnQuit(
+      app,
+      () => ({
+        list: () => ['main', 'waiting', 'refusing'],
+        raise: (thread) =>
+          thread === 'main'
+            ? 'raised'
+            : thread === 'waiting'
+              ? 'no pthread'
+              : 'refused',
+      }),
+      (line) => said.push(line),
+    );
+    app.quit();
+    assert.deepStrictEqual(said, [strings.log.threadsRaised(1, 3, 1)]);
   });
 
   test('says why it raised none when the threads could not be read, and lets the app quit', () => {

@@ -1,5 +1,5 @@
 import koffi from 'koffi';
-import type { ProcessThreads } from './quitThreads';
+import type { ProcessThreads, Raised } from './quitThreads';
 
 const userInitiated = 0x19;
 
@@ -28,10 +28,15 @@ export function macThreads(): ProcessThreads {
         'uint32_t',
         count[0] ?? 0,
       );
-      const ports = decoded instanceof Uint32Array ? [...decoded] : [];
-      return ports.map((port): unknown => pthreadOf(port));
+      return decoded instanceof Uint32Array ? [...decoded] : [];
     },
-    raise: (thread) =>
-      thread !== null && override(thread, userInitiated, 0) !== null,
+    raise: (port): Raised => {
+      const thread: unknown = pthreadOf(port);
+      return thread === null
+        ? 'no pthread'
+        : override(thread, userInitiated, 0) === null
+          ? 'refused'
+          : 'raised';
+    },
   };
 }

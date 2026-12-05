@@ -184,7 +184,7 @@ suite('App and the features of Chromium', () => {
 });
 
 suite('App quitting', () => {
-  test('raises every thread of the app as it quits on macOS, and on no other system, as Chromium waits to quit for the work of its background threads, which a busy machine left without the processor or the disk for seconds', async () => {
+  test('raises every thread of the app that has a pthread as it quits on macOS, and on no other system, as Chromium waits to quit for the work of its background threads, which a busy machine left without the processor or the disk for seconds', async () => {
     const folder = tempFolder('threads-raised');
     const profile = path.join(folder, 'profile');
     const log = path.join(profile, 'logs', `${brand.name}.log`);
@@ -208,13 +208,18 @@ suite('App quitting', () => {
       await closeOrKill(app);
     }
     try {
-      const raised = /Raised (\d+) of (\d+) threads to quit/.exec(
-        fs.readFileSync(log, 'utf8'),
-      );
+      const raised =
+        /Raised (\d+) of (\d+) threads to quit, (\d+) of them having no pthread/.exec(
+          fs.readFileSync(log, 'utf8'),
+        );
       if (process.platform === 'darwin') {
         assert.ok(raised, 'no threads raised');
         assert.ok(Number(raised[1]) > 1, raised[0]);
-        assert.strictEqual(raised[1], raised[2], raised[0]);
+        assert.strictEqual(
+          Number(raised[1]) + Number(raised[3]),
+          Number(raised[2]),
+          raised[0],
+        );
       } else {
         assert.strictEqual(raised, null);
       }

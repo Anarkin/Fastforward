@@ -1722,8 +1722,8 @@ export const strings = {
       `The ${kind} process is gone (${reason}, exit code ${exitCode})`,
     windowClosed: (id: string) => `Window ${id} closed`,
     quitting: 'Quitting',
-    threadsRaised: (raised: number, all: number) =>
-      `Raised ${raised} of ${all} threads to quit`,
+    threadsRaised: (raised: number, all: number, unthreaded: number) =>
+      `Raised ${raised} of ${all} threads to quit, ${unthreaded} of them having no pthread to raise`,
     raisingThreadsFailed: (error: string) =>
       `Raising the threads to quit failed: ${error}`,
     networkServiceEndsAfterApp: (seconds: number) =>
