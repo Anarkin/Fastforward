@@ -382,3 +382,63 @@ suite('App window in whole cells', () => {
     },
   );
 });
+
+suite('App window in whole cells at a scale asked of Chromium', () => {
+  const scale = 1.25;
+  let folder: string;
+  let app: ElectronApplication;
+
+  const windowSizes = () =>
+    app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().map((each) => {
+        const [width = 0, height = 0] = each.getContentSize();
+        return { id: each.id, visible: each.isVisible(), width, height };
+      }),
+    );
+
+  beforeAll(async () => {
+    folder = tempFolder('cell-steps-scaled');
+    const profile = path.join(folder, 'profile');
+    fs.mkdirSync(profile, { recursive: true });
+    fs.writeFileSync(
+      path.join(profile, 'state.json'),
+      JSON.stringify({
+        tabs: [{ id: '1', tool: 'commander', root: folder }],
+        activeTab: '1',
+      }),
+    );
+    app = await launchApp(profile, { scale });
+    await (await app.firstWindow()).locator('.tabs').waitFor();
+  });
+
+  afterAll(async () => {
+    await closeOrKill(app);
+    removeFolder(folder);
+  });
+
+  test('fits every window of the app at 125% to the cells nearest its size, the one kept hidden for the next window too, whatever the scale of its screen, as macOS measured a window at the scale of its screen and set its size at that of the page, a fifth smaller at every fit until it was as small as it goes', async () => {
+    let last = '';
+    let since = Date.now();
+    await waitFor(async () => {
+      const now = JSON.stringify(await windowSizes());
+      if (now !== last) {
+        last = now;
+        since = Date.now();
+      }
+      return (await windowSizes()).length > 1 && Date.now() - since > 2000;
+    }, 'the windows at rest, the hidden one among them');
+    const sizes = await windowSizes();
+    const shown = sizes.find((each) => each.visible);
+    assert.ok(shown, JSON.stringify(sizes));
+    const cell = 22;
+    assert.deepStrictEqual(
+      sizes.map(
+        (each) =>
+          Math.abs(each.width - shown.width) <= 2 * cell &&
+          Math.abs(each.height - shown.height) <= 2 * cell,
+      ),
+      sizes.map(() => true),
+      JSON.stringify(sizes),
+    );
+  });
+});

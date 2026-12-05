@@ -3,7 +3,13 @@ import type { BrowserWindow } from 'electron';
 import { gridAround, type CellGrid } from '../shell/shared/cellGrid';
 import { structOnce } from '../lib/main/koffiTypes';
 import { fittedSize } from './cellFit';
-import { leastClient, resting, towardOf, type CellSteps } from './cellSteps';
+import {
+  leastClient,
+  resting,
+  scaleOf,
+  towardOf,
+  type CellSteps,
+} from './cellSteps';
 import { windowPixels } from './windowPixels';
 
 const sizeType = 'CellStepsSize';
@@ -53,13 +59,11 @@ export function macCellSteps(): CellSteps | undefined {
   const send = (result: string, ...parameters: string[]) =>
     objc.func('objc_msgSend', result, ['void *', 'void *', ...parameters]);
   const object = send('void *');
-  const double = send('double');
   const frame = send(frameType);
   const contentOf = send(frameType, frameType);
   const setSize = send('void', sizeType);
   const selectors = {
     window: selector('window'),
-    scale: selector('backingScaleFactor'),
     frame: selector('frame'),
     content: selector('contentRectForFrameRect:'),
     increments: selector('setContentResizeIncrements:'),
@@ -73,7 +77,7 @@ export function macCellSteps(): CellSteps | undefined {
     if (!resting(window)) {
       return;
     }
-    const scale = Number(double(nsWindow, selectors.scale)) || 1;
+    const scale = scaleOf(window);
     const outer = frameOf(frame(nsWindow, selectors.frame));
     const content = frameOf(contentOf(nsWindow, selectors.content, outer));
     const pixels = {
@@ -100,7 +104,7 @@ export function macCellSteps(): CellSteps | undefined {
       if (nsWindow === null) {
         return;
       }
-      const scale = Number(double(nsWindow, selectors.scale)) || 1;
+      const scale = scaleOf(window);
       const grid = report === undefined ? undefined : gridAround(report, scale);
       if (grid === undefined) {
         setSize(nsWindow, selectors.increments, unstepped);
