@@ -15,7 +15,7 @@ import type * as editorSelectionModule from '../../tools/editor/page/selection';
 import type * as editorTextModule from '../../tools/editor/page/text';
 import type * as cellTableModule from '../../lib/page/cellTable';
 import { closeOrKill, launchApp, within } from './appLaunch';
-import { waitFor } from '../helpers/fixtures';
+import { waitFor, writeWhole } from '../helpers/fixtures';
 import {
   type Rgb,
   type Shot,
@@ -61,8 +61,8 @@ let settingsFile: string;
 let app: ElectronApplication;
 export let page: Page;
 
-function writeSettings(style: CursorStyle, blink = false): void {
-  fs.writeFileSync(
+function writeSettings(style: CursorStyle, blink = false): Promise<void> {
+  return writeWhole(
     settingsFile,
     JSON.stringify({
       theme: 'light',
@@ -171,7 +171,7 @@ export async function useStyle(
   style: CursorStyle,
   blink = false,
 ): Promise<void> {
-  writeSettings(style, blink);
+  await writeSettings(style, blink);
   const wanted = `${style} ${blink ? 'on' : 'off'}`;
   await waitFor(
     () =>
@@ -513,7 +513,7 @@ export function sharedCursorApp(): void {
       }),
     );
     settingsFile = path.join(profile, 'settings.user.json');
-    writeSettings('block');
+    await writeSettings('block');
     app = await launchApp(profile, {
       before: launchSwitches,
       colorScheme: 'light',

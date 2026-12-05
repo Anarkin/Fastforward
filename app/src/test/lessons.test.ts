@@ -136,6 +136,34 @@ suite('Lessons from past mistakes', () => {
     );
   });
 
+  test('writes the settings of an app that runs by writeWhole or writeSettings alone, which rename a whole file in, never by emptying the file first, which writeFileSync does, as the app read it empty or half written and loaded its pages again at a moment the test did not expect; a write the launch of the app follows empties no file the app watches', () => {
+    const settingsPath = String.raw`path\.join\([^)]*'settings\.user\.json'\s*\)`;
+    const launchedAfter =
+      /^(?:(?!\bpage\b|firstWindow)[\s\S])*?(?:launchApp\(|return\s*\{?\s*profile\b)/;
+    assert.deepStrictEqual(
+      filesIn('test/e2e').flatMap((file) => {
+        const text = textOf(file);
+        const names = Array.from(
+          text.matchAll(
+            new RegExp(String.raw`\b(\w+)\s*=\s*${settingsPath}`, 'g'),
+          ),
+          ([, name = '']) => name,
+        );
+        const emptied = new RegExp(
+          String.raw`\b(?:writeFileSync|writeFile|writeWhenFree)\(\s*(?:${[settingsPath, ...names.map((name) => String.raw`${name}\b`)].join('|')})`,
+          'g',
+        );
+        return Array.from(text.matchAll(emptied), (write) => write.index)
+          .filter((at) => !launchedAfter.test(text.slice(at)))
+          .map(
+            (at) =>
+              `${file}:${text.slice(0, at).split(String.fromCharCode(10)).length}`,
+          );
+      }),
+      [],
+    );
+  });
+
   test('compares what an effect measures with what it stored within half a device pixel, through menuFit, nextLift or withinHalfDevicePixel, where the effect runs again once that changes or after every render, as the browser lays out in 64ths of a device pixel, so at 125% a menu moved into the window measured 0.00006 pixels past its edge at every pass and moving it by that again and again crashed the page; the slot a tab visits is a whole index, and what a diff reveals is only cleared', () => {
     assert.deepStrictEqual(
       ['lib', 'shell', 'tools', 'components'].flatMap((folder) =>

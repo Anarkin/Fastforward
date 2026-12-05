@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import type { Page } from 'playwright-core';
 import { suite, test } from 'vitest';
 import { baseSettings, closeOrKill, launchApp } from './appLaunch';
-import { waitFor } from '../helpers/fixtures';
+import { waitFor, writeWhole } from '../helpers/fixtures';
 import {
   page as sharedPage,
   profile as sharedProfile,
@@ -42,7 +42,7 @@ suite('App with a theme', () => {
         [source, await dark(page)],
         ['system', systemDark],
       );
-      fs.writeFileSync(
+      await writeWhole(
         settingsFile,
         JSON.stringify({
           ...baseSettings,
@@ -88,7 +88,7 @@ suite('App', () => {
           .trim() === '#123456',
     );
     assert.strictEqual(await focusColor(), '#123456');
-    fs.writeFileSync(file, '{ "showAllFiles": tru');
+    await writeWhole(file, '{ "showAllFiles": tru');
     await sharedPage
       .locator('.notice.error', { hasText: 'not valid JSON' })
       .waitFor();
