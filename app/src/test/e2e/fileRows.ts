@@ -1,6 +1,7 @@
 import type { Page } from 'playwright-core';
 import type { SeenFile } from '../../tools/git/page/fileHits';
 import { waitFor } from '../helpers/fixtures';
+import { explained } from './filesStood';
 import { onceTwoFramesDrawn, untilSettled } from './waits';
 
 export const filesSeen = (page: Page): Promise<SeenFile[]> =>
@@ -36,30 +37,33 @@ async function fileSeen(
   timeout = 30_000,
 ): Promise<SeenFile> {
   let found: SeenFile | undefined;
-  await waitFor(
-    async () => {
-      found = (await filesSeen(page)).filter((row) => fits(row, name, wanted))[
-        wanted.at ?? 0
-      ];
-      if (found === undefined && scrolling) {
-        await page.evaluate(() => {
-          const layer = [...document.querySelectorAll('.files-layer')].find(
-            (each) => each instanceof HTMLElement && each.checkVisibility(),
-          );
-          const list = layer?.closest('.virtual-rows');
-          if (list instanceof HTMLElement) {
-            list.scrollTop =
-              list.scrollTop + list.clientHeight >= list.scrollHeight - 1
-                ? 0
-                : list.scrollTop + list.clientHeight / 2;
-          }
-        });
-        await onceTwoFramesDrawn(page);
-      }
-      return found !== undefined;
-    },
-    `the files to draw ${String(name)}${wanted.selected === true ? ' selected' : ''}`,
-    timeout,
+  await explained(
+    waitFor(
+      async () => {
+        found = (await filesSeen(page)).filter((row) =>
+          fits(row, name, wanted),
+        )[wanted.at ?? 0];
+        if (found === undefined && scrolling) {
+          await page.evaluate(() => {
+            const layer = [...document.querySelectorAll('.files-layer')].find(
+              (each) => each instanceof HTMLElement && each.checkVisibility(),
+            );
+            const list = layer?.closest('.virtual-rows');
+            if (list instanceof HTMLElement) {
+              list.scrollTop =
+                list.scrollTop + list.clientHeight >= list.scrollHeight - 1
+                  ? 0
+                  : list.scrollTop + list.clientHeight / 2;
+            }
+          });
+          await onceTwoFramesDrawn(page);
+        }
+        return found !== undefined;
+      },
+      `the files to draw ${String(name)}${wanted.selected === true ? ' selected' : ''}`,
+      timeout,
+    ),
+    page,
   );
   if (found === undefined) {
     throw new Error(`No file ${String(name)} drawn`);
