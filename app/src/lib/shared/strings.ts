@@ -1751,6 +1751,38 @@ export const strings = {
       }[],
     ) =>
       `Saving and stopping before quitting took ${milliseconds} ms: ${steps.map((step) => `${step.name} ${step.milliseconds} ms`).join(', ')}`,
+    slowGitConfig: (folder: string, milliseconds: number, ended: boolean) =>
+      ended
+        ? `Reading whether git's own file system monitor is on in ${folder} took ${milliseconds} ms, every git of the folder waiting on it`
+        : `Reading whether git's own file system monitor is on in ${folder} has taken ${milliseconds} ms so far, every git of the folder waiting on it`,
+    slowGitStart: (
+      command: string,
+      folder: string,
+      thread: number,
+      milliseconds: number,
+      ended: boolean,
+    ) =>
+      ended
+        ? `Starting git ${command} in ${folder} on thread ${thread} took ${milliseconds} ms`
+        : `Starting git ${command} in ${folder} on thread ${thread} has taken ${milliseconds} ms so far`,
+    slowKeptGitTurn: (
+      command: string,
+      folder: string,
+      milliseconds: number,
+      ended: boolean,
+    ) =>
+      ended
+        ? `A request to the git ${command} kept running in ${folder} waited ${milliseconds} ms for the requests before it`
+        : `A request to the git ${command} kept running in ${folder} has waited ${milliseconds} ms so far for the requests before it`,
+    slowKeptGitAnswer: (
+      command: string,
+      folder: string,
+      milliseconds: number,
+      ended: boolean,
+    ) =>
+      ended
+        ? `The git ${command} kept running in ${folder} took ${milliseconds} ms to answer a request`
+        : `The git ${command} kept running in ${folder} has taken ${milliseconds} ms so far to answer a request`,
     pageGone: (reason: string, exitCode: number) =>
       `The page's process is gone (${reason}, exit code ${exitCode}), loading the page again`,
     pageGoneAgain: (reason: string, exitCode: number) =>

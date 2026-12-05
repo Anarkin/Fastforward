@@ -1,5 +1,6 @@
 import type { Page } from 'playwright-core';
 import { waitFor } from '../helpers/fixtures';
+import { lastLoggedByEvery } from './appLogs';
 
 export interface RowShown {
   readonly text: string;
@@ -88,12 +89,20 @@ export const rowsShown = (page: Page, rows: string): Promise<RowShown[]> =>
     }),
   );
 
-export const untilRowsShown = (
+export async function untilRowsShown(
   page: Page,
   rows: string,
   least: number,
-): Promise<void> =>
-  waitFor(
-    async () => (await rowsShown(page, rows)).length >= least,
-    `${least} rows of ${rows}`,
-  );
+): Promise<void> {
+  try {
+    await waitFor(
+      async () => (await rowsShown(page, rows)).length >= least,
+      `${least} rows of ${rows}`,
+    );
+  } catch (error) {
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}\n${lastLoggedByEvery()}`,
+      { cause: error },
+    );
+  }
+}

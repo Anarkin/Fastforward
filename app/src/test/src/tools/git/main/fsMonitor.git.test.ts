@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import { replaceBuiltin } from '../../../../helpers/builtins';
 import { runGit } from '../../../../../tools/git/main/run';
+import { monitorArgs } from '../../../../../tools/git/main/fsMonitor';
 import { workingTreeFiles } from '../../../../../tools/git/main/workingTree';
 import { workingTreePatch } from '../../../../../tools/git/main/workingTreePatch';
 import { tempRepository } from '../../../../helpers/repositories';
@@ -94,6 +95,50 @@ suite('A file system monitor the repository sets', () => {
         'false',
       );
     } finally {
+      removeFolder(repository.root);
+    }
+  });
+
+  test("gives up on reading whether git's own monitor is on once the git reading it has not ended for a while, reading it again for the next git, as every git of the folder waits on that one read and a git that never ended held them all for good", async () => {
+    const repository = await tempRepository(tempFolder('daemon-hangs'));
+    const childProcess = process.getBuiltinModule('node:child_process');
+    const { spawn } = childProcess;
+    let hung = 0;
+    replaceBuiltin(
+      childProcess,
+      'spawn',
+      (command: string, args: readonly string[], options: object) => {
+        if (args.includes('core.fsmonitor') && hung === 0) {
+          hung++;
+          return spawn(
+            command,
+            ['-c', 'alias.hang=!sleep 60', 'hang'],
+            options,
+          );
+        }
+        return spawn(command, args, options);
+      },
+    );
+    try {
+      await repository.git('config', 'core.fsmonitor', 'true');
+      const late = new Promise<'late'>((resolve) =>
+        setTimeout(() => resolve('late'), 10_000).unref(),
+      );
+
+      assert.deepStrictEqual(
+        await Promise.race([
+          monitorArgs(repository.gitPath, repository.root, 500),
+          late,
+        ]),
+        ['-c', 'core.fsmonitor=false'],
+      );
+      assert.deepStrictEqual(
+        await monitorArgs(repository.gitPath, repository.root, 500),
+        ['-c', 'core.fsmonitor=true'],
+      );
+      assert.strictEqual(hung, 1);
+    } finally {
+      replaceBuiltin(childProcess, 'spawn', spawn);
       removeFolder(repository.root);
     }
   });

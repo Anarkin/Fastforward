@@ -1,6 +1,7 @@
 import { strings } from '../../../lib/shared/strings';
 import { stopGitByInput } from './gitProcesses';
 import { GitOutput } from './gitOutput';
+import { commandOf, timedGit } from './slowGit';
 import type { GitChild } from './spawnedGit';
 
 const runningGitTimeout = 30_000;
@@ -12,7 +13,11 @@ export class RunningGit {
   private pending = 0;
   private lastAnswered = Date.now();
 
-  constructor(private readonly child: GitChild) {
+  constructor(
+    private readonly child: GitChild,
+    private readonly command = 'git',
+    private readonly folder = '',
+  ) {
     this.output = new GitOutput(child.stdout);
     child.stderr.resume();
     child.stdin.on('error', () => undefined);
@@ -48,7 +53,17 @@ export class RunningGit {
     } = {},
   ): Promise<T> {
     this.pending += 1;
+    const turn = Promise.withResolvers<void>();
+    void timedGit(turn.promise, (milliseconds, ended) =>
+      strings.log.slowKeptGitTurn(
+        this.command,
+        this.folder,
+        milliseconds,
+        ended,
+      ),
+    );
     const answered = this.queue.then(async () => {
+      turn.resolve();
       signal?.throwIfAborted();
       if (!this.alive) {
         throw new Error(strings.errors.runningGitEnded);
@@ -68,7 +83,16 @@ export class RunningGit {
       signal?.addEventListener('abort', stopped, { once: true });
       try {
         this.child.stdin.write(input);
-        return await Promise.race([read(this.output), late]);
+        return await timedGit(
+          Promise.race([read(this.output), late]),
+          (milliseconds, ended) =>
+            strings.log.slowKeptGitAnswer(
+              this.command,
+              this.folder,
+              milliseconds,
+              ended,
+            ),
+        );
       } catch (error) {
         this.stop();
         throw signal?.aborted === true ? signal.reason : error;
@@ -175,7 +199,7 @@ export class RunningGits {
       cwd,
       git: this.start(gitPath, cwd, args).then(
         (child) => {
-          kept.started = new RunningGit(child);
+          kept.started = new RunningGit(child, commandOf(args), cwd);
           return kept.started;
         },
         () => {

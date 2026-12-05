@@ -22,6 +22,7 @@ import {
 import { prettyName, systemOf } from './system';
 import { writesEnded } from '../tools/git/main/gitProcesses';
 import { keepGitRunningWhile, stopRunningGit } from '../tools/git/main/run';
+import { tellSlowGitTo } from '../tools/git/main/slowGit';
 import { errorLine, fileLog, type Log } from '../shell/main/log';
 import { setKeyPlatform } from '../lib/shared/keymap';
 import { brand } from '../lib/shared/brand';
@@ -139,6 +140,7 @@ async function start(asked: readonly string[]): Promise<void> {
     path.join(app.getPath('logs'), `${brand.name}.log`),
     development,
   );
+  tellSlowGitTo((line) => log.warn(line));
   log.info(
     strings.log.started(
       app.getVersion(),

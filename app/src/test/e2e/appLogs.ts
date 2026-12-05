@@ -75,3 +75,14 @@ export function lastLogged(profile: string, count = 20): string[] {
     return [];
   }
 }
+
+export function lastLoggedByEvery(count = 30): string {
+  return [...profiles]
+    .map((profile) =>
+      [
+        `The last lines the app logged in ${profile}:`,
+        ...lastLogged(profile, count),
+      ].join('\n'),
+    )
+    .join('\n');
+}

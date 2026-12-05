@@ -12,6 +12,7 @@ import {
   type ToSpawner,
 } from './gitSpawner';
 import { processHolderAt } from './processHold';
+import { commandOf, timedGit } from './slowGit';
 
 export interface SpawnOptions {
   readonly cwd: string;
@@ -30,6 +31,7 @@ export class GitChild extends EventEmitter {
   private endStopping: (() => void) | undefined;
   private closed = false;
   private stopped = false;
+  private readonly started = Promise.withResolvers<void>();
 
   constructor(
     private readonly id: number,
@@ -60,6 +62,10 @@ export class GitChild extends EventEmitter {
     return this.stopping;
   }
 
+  get spawned(): Promise<void> {
+    return this.started.promise;
+  }
+
   kill(): boolean {
     void this.stop();
     return true;
@@ -73,6 +79,7 @@ export class GitChild extends EventEmitter {
     switch (message.type) {
       case 'spawned':
         this.pid = message.pid;
+        this.started.resolve();
         return;
       case 'output': {
         const stream = this[message.stream];
@@ -83,6 +90,7 @@ export class GitChild extends EventEmitter {
         return;
       }
       case 'error':
+        this.started.resolve();
         if (this.pid === undefined) {
           this.closed = true;
         }
@@ -120,6 +128,7 @@ export class GitChild extends EventEmitter {
   }
 
   lost(): void {
+    this.started.resolve();
     this.emit('error', new Error(strings.errors.gitStarterStopped));
     this.endStopping?.();
   }
@@ -275,6 +284,16 @@ export function gitStarter(
       thread.children.set(id, child);
       thread.starting.add(id);
       send({ type: 'spawn', id, command, args, cwd, env, detached });
+      const number = threads.indexOf(thread) + 1;
+      void timedGit(child.spawned, (milliseconds, ended) =>
+        strings.log.slowGitStart(
+          commandOf(args),
+          cwd,
+          number,
+          milliseconds,
+          ended,
+        ),
+      );
       return child;
     },
   };

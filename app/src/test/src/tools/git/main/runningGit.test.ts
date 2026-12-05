@@ -6,6 +6,11 @@ import {
   stopEveryGit,
 } from '../../../../../tools/git/main/gitProcesses';
 import { RunningGits } from '../../../../../tools/git/main/runningGit';
+import {
+  slowGitWait,
+  tellSlowGitTo,
+} from '../../../../../tools/git/main/slowGit';
+import { strings } from '../../../../../lib/shared/strings';
 import { GitChild } from '../../../../../tools/git/main/spawnedGit';
 
 const catFile = ['cat-file', '--batch-command', '-Z'];
@@ -83,5 +88,35 @@ suite('A git kept running, stopped', () => {
 
     assert.ok(sent.includes('stop'));
     await stopEveryGit(Infinity);
+  });
+});
+
+suite('A git kept running, slow', () => {
+  test('says in the log how long a request has waited for its turn and how long the one before it has taken to be answered, so a request held up names what held it', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'performance'],
+    });
+    const told: string[] = [];
+    tellSlowGitTo((line) => told.push(line));
+    try {
+      const { kept } = keptGit({ exitsAtEndOfInput: true });
+      const git = await kept.use('git', 'repo', catFile);
+      assert.ok(git);
+      const first = git.request('info HEAD\0', (output) => output.until(0));
+      const second = git.request('info HEAD\0', (output) => output.until(0));
+
+      await vi.advanceTimersByTimeAsync(slowGitWait);
+
+      assert.deepStrictEqual(told, [
+        strings.log.slowKeptGitTurn('cat-file', 'repo', slowGitWait, false),
+        strings.log.slowKeptGitAnswer('cat-file', 'repo', slowGitWait, false),
+      ]);
+      kept.stopAll();
+      await Promise.allSettled([first, second]);
+      await stopEveryGit(Infinity);
+    } finally {
+      tellSlowGitTo(() => undefined);
+      vi.useRealTimers();
+    }
   });
 });
