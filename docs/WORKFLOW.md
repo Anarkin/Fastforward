@@ -1,11 +1,6 @@
 # WORKFLOW
 
-Recommendations for fast, safe iteration (use judgement and say so when deviating). Put checkable lessons in `app/src/test/lessons.test.ts`; add process lessons — with why — to the relevant workflow doc.
-
-## Fixing
-
-- Write a failing test first, then fix.
-- Prove the root cause with the cheapest hack before building the real fix.
+Recommendations for fast, safe iteration (use judgement and say so when deviating). Put checkable lessons in `app/src/test/lessons.test.ts`; add process lessons — with why — here or to the relevant `WORKFLOW-*.md` doc.
 
 ## Running tests
 
@@ -21,12 +16,6 @@ Recommendations for fast, safe iteration (use judgement and say so when deviatin
   - `.electron` — Electron app end-to-end tests (run `npm run build` first; see `docs/WORKFLOW-E2E.md`)
   - `.perf` — Electron performance benchmarks (run via `npm run perf`, never `npm run build`; see `docs/WORKFLOW-PERF.md`)
 - `src/test/build/` (`packaging` project — bundling, fuses, installer, CLI scripts) is also excluded from `test:unit`; run matching files by path when changing build/packaging config.
-
-## Reviewing
-
-- Before committing or handing a non-trivial change set to the user for review (skip only for trivial, mechanical, or user-dictated edits such as `durations.json`, release bumps, or one-line typos), get an independent sign-off from a fresh-context, read-only reviewer (e.g. a subagent using the parent's model, not a downgraded fast model) once targeted tests pass:
-  - Keep the brief neutral — point it at the change set and ask it to check correctness, edge cases, missed call sites or docs, architectural invariants, and test strength (false negatives or brittle assertions) against the codebase.
-  - Fix every verified Medium+ finding (Low findings are optional; re-check and explain rather than apply any disputed claim). If Medium+ fixes were made, send the revised change set back to the same reviewer to verify the fixes (cap at 3 rounds; if still disputed, take the safer code-verified call and note the disagreement in your report).
 
 ## Committing and pushing
 
