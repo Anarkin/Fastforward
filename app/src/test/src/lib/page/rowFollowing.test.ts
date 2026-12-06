@@ -533,4 +533,37 @@ suite('Following a list scrolled by hand', () => {
       dom.window.close();
     }
   });
+  test('steps a list up a row from its end where that end lies less than a device pixel past the start of a row, as a view a hair short of a whole number of rows is given no padding, and the step aimed at that start, which counted as the end, so the editor and the diff stayed where they were', () => {
+    const dom = new JSDOM('<!doctype html><div id="list"></div>');
+    const element = dom.window.document.getElementById('list');
+    assert.ok(element);
+    Object.defineProperty(dom.window, 'devicePixelRatio', { value: 1.25 });
+    const row = 17.6;
+    const end = 358 * row + 0.8;
+    let top = 0;
+    Object.defineProperties(element, {
+      scrollHeight: { value: end + 300 },
+      clientHeight: { value: 300 },
+      scrollTop: {
+        get: () => top,
+        set: (value: number) => {
+          top = Math.max(0, Math.min(end, Math.round(value * 1.25) / 1.25));
+        },
+      },
+    });
+    const following = followRows(element, () => row, { limit: () => end });
+    try {
+      following.scrollTo(end, false);
+      const atEnd = top;
+      following.stepBy?.(-1);
+
+      assert.deepStrictEqual(
+        { atEnd, up: Math.round((atEnd - top) * 10) / 10 },
+        { atEnd: end, up: 18.4 },
+      );
+    } finally {
+      following.stop();
+      dom.window.close();
+    }
+  });
 });

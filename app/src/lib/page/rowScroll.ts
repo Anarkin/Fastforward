@@ -10,11 +10,19 @@ import {
 } from './scrollbarLinks';
 import { notchesOf, onRow, wheelTurn } from './wheelTurns';
 
-export function snappedTop(top: number, row: number, max: number): number {
+export function snappedTop(
+  top: number,
+  row: number,
+  max: number,
+  pixel = 0,
+): number {
   if (row <= 0) {
     return top;
   }
-  return Math.max(0, Math.min(max, Math.ceil(top / row - onRow) * row));
+  return Math.max(
+    0,
+    Math.min(max, Math.ceil((top - pixel) / row - onRow) * row),
+  );
 }
 
 const farViews = 2;
@@ -126,6 +134,10 @@ export function followRows(
     glider.glideTo(target, element.scrollTop);
   };
   const aim = () => glider.target() ?? element.scrollTop;
+  const firstShown = () =>
+    snapTo === undefined
+      ? snappedTop(aim(), rowHeight(), max(), devicePixelOf(element))
+      : snap(aim());
   const reveals = () => {
     if (!smooth()) {
       return;
@@ -208,7 +220,7 @@ export function followRows(
     pending = turned.pending;
     if (turned.rows !== 0) {
       scrollTo(
-        snap(snap(aim()) + turned.rows * row, Math.sign(turned.rows)),
+        snap(firstShown() + turned.rows * row, Math.sign(turned.rows)),
         true,
       );
     }
@@ -245,7 +257,7 @@ export function followRows(
     event.preventDefault();
     const page = Math.max(1, Math.floor(shownHeight(element) / row) - 1);
     const rows = moveSteps[move](page);
-    scrollTo(snap(snap(aim()) + rows * row, Math.sign(rows)), true);
+    scrollTo(snap(firstShown() + rows * row, Math.sign(rows)), true);
   };
   element.addEventListener('wheel', onWheel, { passive: false });
   element.addEventListener('scroll', onScroll, {
@@ -255,7 +267,7 @@ export function followRows(
   const stepBy = (steps: number) => {
     const row = rowHeight();
     if (row > 0) {
-      scrollTo(snap(snap(aim()) + steps * row, Math.sign(steps)), true);
+      scrollTo(snap(firstShown() + steps * row, Math.sign(steps)), true);
     }
     return row > 0;
   };
