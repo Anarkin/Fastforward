@@ -433,12 +433,20 @@ suite('Lessons from past mistakes', () => {
     );
   });
 
-  test('stops the Storage Service of Windows in every job that runs the tests on Windows, as its burst of disk work 6 to 10 minutes into a job stalled the disk of the machine, a quit taking 7 s to save and a git fixture 37 s to build', () => {
+  test('stops the Storage Service of Windows in every job that runs the tests on Windows, by one script that waits out a start or stop under way before stopping it, as its burst of disk work 6 to 10 minutes into a job stalled the disk of the machine, a quit taking 7 s to save and a git fixture 37 s to build, and a machine that was still starting it refused to stop it', () => {
     const workflows = path.join(sources, '..', '..', '.github', 'workflows');
     const stopsTheStorageService =
-      /if: runner\.os == 'Windows'\s+shell: pwsh\s+run: \|\s+Set-Service StorSvc -StartupType Disabled\s+Stop-Service StorSvc -Force\s/;
+      /if: runner\.os == 'Windows'\s+shell: pwsh\s+run: \.\/scripts\/stopStorageService\.ps1\n/;
     const scalesStopsIt =
-      /shell: pwsh\s+run: \|\s+Set-Service StorSvc -StartupType Disabled\s+Stop-Service StorSvc -Force\s/;
+      /shell: pwsh\s+run: \.\/scripts\/stopStorageService\.ps1\n/;
+    const script = fs.readFileSync(
+      path.join(sources, '..', 'scripts', 'stopStorageService.ps1'),
+      'utf8',
+    );
+    assert.match(
+      script,
+      /Set-Service StorSvc -StartupType Disabled[\s\S]*Pending[\s\S]*Stop-Service StorSvc -Force/,
+    );
     const jobsOf = (file: string) =>
       fs
         .readFileSync(path.join(workflows, file), 'utf8')

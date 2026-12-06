@@ -114,9 +114,7 @@ jobs:
       - name: Stop the Storage Service of Windows, whose disk work stalled the tests
         if: runner.os == 'Windows'
         shell: pwsh
-        run: |
-          Set-Service StorSvc -StartupType Disabled
-          Stop-Service StorSvc -Force
+        run: ./scripts/stopStorageService.ps1
       - name: Give the screen 1920 by 1080 pixels
         if: runner.os == 'Windows'
         shell: pwsh
@@ -192,9 +190,7 @@ jobs:
       - name: Stop the Storage Service of Windows, whose disk work stalled the tests
         if: runner.os == 'Windows'
         shell: pwsh
-        run: |
-          Set-Service StorSvc -StartupType Disabled
-          Stop-Service StorSvc -Force
+        run: ./scripts/stopStorageService.ps1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24

@@ -29,9 +29,7 @@ jobs:
         shell: pwsh
       - name: Stop the Storage Service of Windows, whose disk work stalled the tests
         shell: pwsh
-        run: |
-          Set-Service StorSvc -StartupType Disabled
-          Stop-Service StorSvc -Force
+        run: ./scripts/stopStorageService.ps1
       - name: Give the screen 1920 by 1080 pixels
         shell: pwsh
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
