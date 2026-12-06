@@ -1,14 +1,44 @@
 # AGENTS
 
-## Context
-
-- @docs/INDEX.md
-
 ## Protected files
 
-- Do not change the following files without approval. If you think an update is necessary or would be beneficial, suggest it and wait for approval:
-  - `AGENTS.md`
-  - `CODEOWNERS`
-  - `LICENSE`
-  - `docs/CONTRIBUTING.md`
-  - `docs/README.md`
+Do not change the following files without approval. If you think an update is necessary or would be beneficial, suggest it and wait for approval.
+
+- [AGENTS.md](AGENTS.md)
+- [CODEOWNERS](CODEOWNERS)
+- [LICENSE](LICENSE)
+- [docs/README.md](docs/README.md)
+- [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
+
+## Documentation to read
+
+### Must reads
+
+Always read these files, no matter what.
+
+- [docs/README.md](docs/README.md)
+- [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- [docs/WORKFLOW.md](docs/WORKFLOW.md)
+- [docs/FEATURES.md](docs/FEATURES.md)
+
+### Situational reads
+
+Read these files when applicable.
+
+#### Features
+
+Feature lists with implementation states. Read the relevant file(s) before changing or reviewing behavior in that area.
+
+| File | When to read |
+| --- | --- |
+| [docs/FEATURES-APP.md](docs/FEATURES-APP.md) | App-wide features shared by all tools (tabs, windows, keyboard, menus, lists, themes, settings, updates) |
+| [docs/FEATURES-TEXT.md](docs/FEATURES-TEXT.md) | Shared text-engine features (drawing, whitespace, scrolling, selection, find — viewer, editor, diff, and Markdown code blocks) |
+| [docs/FEATURES-CANVAS.md](docs/FEATURES-CANVAS.md) | Canvas tool |
+| [docs/FEATURES-COMMANDER.md](docs/FEATURES-COMMANDER.md) | Commander (file manager) tool |
+| [docs/FEATURES-DIFF.md](docs/FEATURES-DIFF.md) | Diff tool |
+| [docs/FEATURES-EDITOR.md](docs/FEATURES-EDITOR.md) | Editor tool |
+| [docs/FEATURES-GIT.md](docs/FEATURES-GIT.md) | Git tool |
+| [docs/FEATURES-TERMINAL.md](docs/FEATURES-TERMINAL.md) | Terminal tool |
+| [docs/FEATURES-VIEWER.md](docs/FEATURES-VIEWER.md) | Viewer tool |
+

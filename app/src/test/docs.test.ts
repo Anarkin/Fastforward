@@ -9,10 +9,10 @@ const root = path.join(appFolder, '..');
 const relative = (file: string): string =>
   path.relative(root, file).split(path.sep).join('/');
 
-const includesOf = (text: string): string[] =>
+const linksOf = (text: string): string[] =>
   Array.from(
-    text.matchAll(/(?:^|\s)@([\w./-]+\.md)\b/gm),
-    ([, included = '']) => included,
+    text.matchAll(/(?<!`)\[([\w./-]+)\]\(\1\)(?!`)/g),
+    ([, linked = '']) => linked,
   );
 
 function reachedFrom(start: string): { reached: string[]; missing: string[] } {
@@ -28,20 +28,29 @@ function reachedFrom(start: string): { reached: string[]; missing: string[] } {
       continue;
     }
     reached.add(relative(file));
-    pending.push(
-      ...includesOf(fs.readFileSync(file, 'utf8')).map((included) =>
-        path.join(path.dirname(file), included),
-      ),
-    );
+    if (file.endsWith('.md')) {
+      pending.push(
+        ...linksOf(fs.readFileSync(file, 'utf8')).map((linked) =>
+          path.join(path.dirname(file), linked),
+        ),
+      );
+    }
   }
   return { reached: [...reached], missing };
 }
 
 suite('Docs', () => {
-  test('loads every doc into the context of an agent, each Markdown file of docs reached by the includes that start in AGENTS.md through the index of each folder, and includes no file that is not there, as a doc left out of its index is read by no session', () => {
+  test('lists every doc in AGENTS.md, each Markdown file of docs linked from AGENTS.md with its path as its label, and links no file that is not there, as a doc left out of AGENTS.md is read by no session', () => {
     assert.deepStrictEqual(
-      ['@a.md', '- @docs/INDEX.md', 'mail@host.md', '`@b.md`'].map(includesOf),
-      [['a.md'], ['docs/INDEX.md'], [], []],
+      [
+        '[a.md](a.md)',
+        '- [LICENSE](LICENSE)',
+        '- [docs/README.md](docs/README.md)',
+        '| [docs/FEATURES.md](docs/FEATURES.md) | App |',
+        '[wrong](a.md)',
+        '`[b.md](b.md)`',
+      ].map(linksOf),
+      [['a.md'], ['LICENSE'], ['docs/README.md'], ['docs/FEATURES.md'], [], []],
     );
     const { reached, missing } = reachedFrom('AGENTS.md');
     const docs = fs
@@ -61,11 +70,11 @@ suite('Docs', () => {
   });
 });
 
-const folder = path.join(appFolder, '..', 'docs', 'features');
+const folder = path.join(appFolder, '..', 'docs');
 
 const lists = fs
   .readdirSync(folder)
-  .filter((file) => /^FEATURES(?:-[A-Z]+)?\.md$/.test(file))
+  .filter((file) => /^FEATURES-[A-Z]+\.md$/.test(file))
   .toSorted();
 
 const linesOf = (file: string): string[] =>
@@ -112,7 +121,7 @@ const rowsOf = (file: string): Record<string, string>[] => {
 };
 
 suite('Feature lists', () => {
-  test('keeps their tables compact, one space either side of each cell, between the comments that keep prettier off them, as prettier pads every cell to the widest of its column and more than doubles their size, which every session loads', () => {
+  test('keeps their tables compact, one space either side of each cell, between the comments that keep prettier off them, as prettier pads every cell to the widest of its column and more than doubles their size', () => {
     assert.deepStrictEqual(
       ['| a | b |', '| a |  |', '| a  | b |', '|a | b |', '| a | b|'].map(
         compact,
@@ -163,7 +172,7 @@ suite('Feature lists', () => {
     );
   });
 
-  test('keeps every note within 100 characters, as the notes grew into paragraphs of what each feature does, which its tests say, until they were two thirds of the 168 KB every session loads', () => {
+  test('keeps every note within 100 characters, as the notes grew into paragraphs of what each feature does, which its tests say, until they were two thirds of the 168 KB every session loaded', () => {
     assert.deepStrictEqual(
       lists.flatMap((file) =>
         rowsOf(file)
