@@ -1,2 +1,9 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
+
+*.png binary !eol
+*.ico binary !eol
+*.icns binary !eol
+
+app/src/test/durations.json linguist-generated=true
+app/build/icon.svg linguist-generated=true

@@ -638,4 +638,23 @@ suite('Lessons from past mistakes', () => {
       [],
     );
   });
+
+  test('holds no literal NUL byte in a source file, writing it as an escape instead, as git took two test files with raw NUL bytes in their string literals for binary files', () => {
+    const app = path.join(sources, '..');
+    const sourceFiles = ['src', 'scripts'].flatMap((folder) =>
+      fs
+        .readdirSync(path.join(app, folder), {
+          recursive: true,
+          encoding: 'utf8',
+        })
+        .filter((file) => /\.[cm]?tsx?$/.test(file))
+        .map((file) => `${folder}/${file.split(path.sep).join('/')}`),
+    );
+    assert.deepStrictEqual(
+      sourceFiles
+        .filter((file) => fs.readFileSync(path.join(app, file)).includes(0))
+        .toSorted(),
+      [],
+    );
+  });
 });

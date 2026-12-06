@@ -44,12 +44,12 @@ export async function gitEndingOf(
   if (attributes === undefined) {
     return undefined;
   }
+  if (/: text: unset/.test(attributes)) {
+    return undefined;
+  }
   const eol = /: eol: (\S+)/.exec(attributes)?.[1];
   if (eol === 'lf' || eol === 'crlf') {
     return { ending: eol, by: 'eol' };
-  }
-  if (/: text: unset/.test(attributes)) {
-    return undefined;
   }
   const autocrlf = (
     await output(git, folder, ['config', '--get', 'core.autocrlf'])

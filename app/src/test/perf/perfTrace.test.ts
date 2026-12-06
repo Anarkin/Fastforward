@@ -503,7 +503,7 @@ suite('Reading a trace', () => {
       [event],
     );
     assert.deepStrictEqual(traceEventsOf(JSON.stringify([event])), [event]);
-    assert.strictEqual(traceEventsOf(' protobuf'), undefined);
+    assert.strictEqual(traceEventsOf('\0protobuf'), undefined);
     assert.strictEqual(traceEventsOf('{"metadata":{}}'), undefined);
   });
 

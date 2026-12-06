@@ -23,10 +23,10 @@ suite('Line endings git gives a new file', () => {
     removeFolder(folder);
   });
 
-  test('takes the eol attribute of the path, by the .gitattributes of the repository, over the config', async () => {
+  test('takes the eol attribute of the path, by the .gitattributes of the repository, over the config, and nothing when text is unset', async () => {
     fs.writeFileSync(
       path.join(repository.root, '.gitattributes'),
-      '* text=auto eol=lf\n*.cmd text eol=crlf\n',
+      '* text=auto eol=lf\n*.cmd text eol=crlf\n*.png binary\n',
     );
     await repository.git('config', 'core.autocrlf', 'true');
     const at = (name: string) => path.join(repository.root, name);
@@ -37,6 +37,10 @@ suite('Line endings git gives a new file', () => {
     assert.deepStrictEqual(
       await gitEndingOf(repository.gitPath, at('run.cmd')),
       { ending: 'crlf', by: 'eol' },
+    );
+    assert.strictEqual(
+      await gitEndingOf(repository.gitPath, at('icon.png')),
+      undefined,
     );
   });
 
