@@ -15,6 +15,7 @@ import {
 } from './scrollbarsShown';
 import { writeSettings } from './settingsWritten';
 import { untilSettled } from './waits';
+import { pressesTold } from './pressesTold';
 import {
   alike,
   everyView,
@@ -158,6 +159,7 @@ suite('App scrollbars alike', () => {
 
   const rested = (name: ViewName) =>
     untilSettled(() => firstRow(name), `the ${name} to rest`);
+  const presses = pressesTold(() => page, views, rested);
 
   test('gives every view a scrollbar of the browser that takes a strip of its own beside what it scrolls, as wide as the settings say, shown whether pointed at or not, drawn alike in every view, a button at either end with its arrow, muted on the one that can scroll no further, the track and the thumb, the page knowing each part where the browser draws it', async () => {
     const seen = await inEvery(everyView, async (name) => {
@@ -240,16 +242,14 @@ suite('App scrollbars alike', () => {
         const { box } = await bar(name, 'vertical');
         const parts = await barParts(page, box, 'vertical');
         const from = await rested(name);
-        await page.mouse.click(middle(parts.end).x, middle(parts.end).y);
-        const stepped = await rested(name);
+        const stepped = await presses.press(name, middle(parts.end));
         await page.mouse.move(middle(parts.end).x, middle(parts.end).y);
         await page.mouse.down();
         const once = await movedFrom(name, stepped.text);
         await movedFrom(name, once);
         await page.mouse.up();
         const held = await rested(name);
-        await page.mouse.click(middle(parts.start).x, middle(parts.start).y);
-        const back = await rested(name);
+        const back = await presses.press(name, middle(parts.start));
         const before = (await barParts(page, box, 'vertical')).thumb;
         assert.ok(before, `the ${name} has no thumb`);
         const pressed =
@@ -277,7 +277,7 @@ suite('App scrollbars alike', () => {
           back: true,
           centered: true,
         }),
-        `gliding ${smooth}: ${JSON.stringify(seen)}`,
+        `gliding ${smooth}: ${JSON.stringify(seen)}; what each press did: ${JSON.stringify(presses.told())}`,
       );
     }
   });
