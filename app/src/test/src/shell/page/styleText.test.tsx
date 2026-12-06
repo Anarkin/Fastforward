@@ -451,4 +451,23 @@ suite('Style', () => {
       resolved(view, '--diff-advance'),
     );
   });
+
+  test('sets no font-variant-numeric on the page or on a text input, as Chromium leaves computed font empty while it is set and the cursor of a text box reads it, while a Markdown preview turns proportional numerals back on', () => {
+    const page = rendered(
+      <body>
+        <input className="search-box" type="text" />
+        <div className="markdown">
+          <p>123</p>
+        </div>
+      </body>,
+    );
+    assert.strictEqual(
+      resolved(tagged(page, 'input')[0], 'font-variant-numeric'),
+      undefined,
+    );
+    assert.strictEqual(
+      resolved(withClass(page, 'markdown'), 'font-variant-numeric'),
+      'proportional-nums',
+    );
+  });
 });

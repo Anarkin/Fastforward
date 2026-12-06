@@ -179,19 +179,76 @@ suite('Capabilities', () => {
     heldBy(/['"]@codemirror\/view['"]/, []);
   });
 
-  test('makes no font of its own, the sign of a character that shows nothing and the signs of whitespace drawn in the monospace font of the settings, rather than by pictures or a font of the app, as two letters of a name drawn in a cell told no one what the character was and a font of the app needed making on every page; the one sheet that declares a font takes it from the fonts installed alone, to give the digits of Inter one width', () => {
+  test('colors every code view through shiki in the syntax component alone, never by Lezer or CodeMirror grammars or highlighters, so the viewer, the diff, the editor and the canvas highlight alike with the TextMate grammars of VS Code', () => {
+    heldBy(/from 'shiki(?:\/[^']+)?'/, [
+      'components/syntax/page/cache.ts',
+      'components/syntax/page/codeColors.ts',
+      'components/syntax/page/editedColors.ts',
+      'components/syntax/page/engine.ts',
+      'components/syntax/page/grammars.ts',
+      'components/syntax/page/sources.ts',
+      'lib/page/languages.ts',
+    ]);
+    assert.doesNotMatch(
+      read('../package.json'),
+      /"(?:@lezer\/|@codemirror\/lang-|@codemirror\/legacy-modes)/,
+    );
+    heldBy(/['"](?:@lezer\/|@codemirror\/lang-|@codemirror\/legacy-modes)/, []);
+    const allowed = new Set(['indentUnit', 'matchBrackets', 'MatchResult']);
+    assert.deepStrictEqual(
+      codeFiles.flatMap((file) =>
+        [
+          ...read(file).matchAll(
+            /import\s*\{([^}]+)\}\s*from\s*'@codemirror\/language'/g,
+          ),
+        ].flatMap(([, names = '']) =>
+          names
+            .split(',')
+            .map((name) => name.replace(/^\s*type\s+/, '').trim())
+            .filter((name) => name !== '' && !allowed.has(name))
+            .map((name) => `${file}: ${name}`),
+        ),
+      ),
+      [],
+    );
+    heldBy(/import\s+(?!\{)[^;]+from\s*'@codemirror\/language'/, []);
+  });
+
+  test('makes no font of its own, the sign of a character that shows nothing and the signs of whitespace drawn in the monospace font of the settings, rather than by pictures or a font of the app, as two letters of a name drawn in a cell told no one what the character was and a font of the app needed making on every page; the one sheet that declares a font takes it from the fonts installed alone and turns on tabular figures on each digit face of Inter rather than by font-variant-numeric, as a 2D canvas ignores font-variant-numeric and Chromium leaves computed font empty while it is set, which the cursor of a text box reads', () => {
     const declaring = sourceFiles.filter(
       (file) =>
         /\.(?:tsx?|css|html)$/.test(file) &&
         /@font-face|\bnew FontFace\(|\bfonts\.add\(/.test(read(file)),
     );
     assert.deepStrictEqual(declaring, ['shell/page/digits.css']);
-    const sources = [
-      ...read('shell/page/digits.css').matchAll(/\bsrc:\s*([^;]*);/g),
-    ].map(([, source]) => source);
-    assert.ok(sources.length > 0);
+    const digits = read('shell/page/digits.css');
+    const faces = [...digits.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(
+      ([, body = '']) => body,
+    );
+    assert.ok(faces.length > 0);
+    for (const face of faces) {
+      const sources = [...face.matchAll(/\bsrc:\s*([^;]*);/g)].map(
+        ([, source]) => source,
+      );
+      assert.ok(sources.length > 0);
+      assert.deepStrictEqual(
+        sources.filter((source) => !/^local\('[^']+'\)$/.test(source ?? '')),
+        [],
+      );
+    }
+    const digitFaces = faces.filter((face) =>
+      /unicode-range:\s*U\+0030-0039;/.test(face),
+    );
     assert.deepStrictEqual(
-      sources.filter((source) => !/^local\('[^']+'\)$/.test(source ?? '')),
+      digitFaces
+        .map((face) => /font-style:\s*([^;]+);/.exec(face)?.[1]?.trim() ?? '')
+        .toSorted(),
+      ['italic', 'normal'],
+    );
+    assert.deepStrictEqual(
+      digitFaces.filter(
+        (face) => !/font-feature-settings:\s*'tnum';/.test(face),
+      ),
       [],
     );
   });

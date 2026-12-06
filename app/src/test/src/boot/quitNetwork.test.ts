@@ -18,7 +18,7 @@ function quittingApp() {
 }
 
 suite('Network service ended after the app quit', () => {
-  test('starts, once the app quits, a helper that waits for the app to end and a second more, then ends the network service of this app alone, as Chromium waits up to ten seconds for it to end, which a busy Mac left without the processor or the disk', () => {
+  test('starts on macOS, once the app quits, a helper that waits for the app to end and a second more, then ends the network service of this app alone, rather than waiting out the ten seconds Chromium allows while a busy Mac leaves its background threads without the processor or the disk, as ending it inside the quit event had Chromium start it again and report it gone', () => {
     const app = quittingApp();
     const started: { command: string; args: readonly string[] }[] = [];
     const said: string[] = [];
