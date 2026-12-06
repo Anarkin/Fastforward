@@ -407,8 +407,11 @@ suite('App scrollbars alike', () => {
       await atRest(200);
       await page.mouse.move(button.x, button.y);
       await page.mouse.down();
-      await atRest(600);
-      await page.mouse.up();
+      try {
+        await atRest(600);
+      } finally {
+        await page.mouse.up();
+      }
       await atRest(200);
     };
     const arrows = async () => {

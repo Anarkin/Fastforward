@@ -38,31 +38,56 @@ export async function untilSettled<T>(
     readonly timeout?: number;
   } = {},
 ): Promise<T> {
+  const started = Date.now();
   let last = await read();
   let lastRead = JSON.stringify(last);
   let since = Date.now();
   let readsAlike = 1;
-  await waitFor(
-    async () => {
-      const now = await read();
-      const nowRead = JSON.stringify(now);
-      if (nowRead === lastRead) {
-        readsAlike += 1;
-      } else {
-        last = now;
-        lastRead = nowRead;
-        since = Date.now();
-        readsAlike = 1;
-      }
-      return (
-        Date.now() - since >= quiet && readsAlike >= 3 && (await accepted(now))
-      );
-    },
-    what,
-    timeout,
-  );
+  let changes = 0;
+  const lastChanges: { readonly read: string; readonly at: number }[] = [
+    { read: lastRead, at: since - started },
+  ];
+  try {
+    await waitFor(
+      async () => {
+        const now = await read();
+        const nowRead = JSON.stringify(now);
+        if (nowRead === lastRead) {
+          readsAlike += 1;
+        } else {
+          last = now;
+          lastRead = nowRead;
+          since = Date.now();
+          readsAlike = 1;
+          changes += 1;
+          lastChanges.push({ read: nowRead, at: since - started });
+          lastChanges.splice(0, lastChanges.length - changesTold);
+        }
+        return (
+          Date.now() - since >= quiet &&
+          readsAlike >= 3 &&
+          (await accepted(now))
+        );
+      },
+      what,
+      timeout,
+    );
+  } catch (error) {
+    throw new Error(
+      [
+        error instanceof Error ? error.message : String(error),
+        `What it read changed ${changes} times in ${Date.now() - started} ms, last to ${lastRead} at ${since - started} ms`,
+        ...lastChanges
+          .toReversed()
+          .map(({ read: value, at }) => `  ${value} at ${at} ms`),
+      ].join('\n'),
+      { cause: error },
+    );
+  }
   return last;
 }
+
+const changesTold = 6;
 
 export interface DrawnRead<T> {
   readonly drew: boolean;

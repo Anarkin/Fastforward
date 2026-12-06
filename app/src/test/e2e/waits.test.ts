@@ -93,6 +93,35 @@ suite('Waiting for what a page shows to settle', () => {
     );
   });
 
+  test('says, once it gives up, how often what it read changed and the last values it read, each from when, so a wait that timed out in CI tells a value that never stopped moving from one that went back and forth', async () => {
+    let at = 0;
+    const readTakes = 100;
+    const read = async () => {
+      at += 1;
+      await new Promise((resolve) => setTimeout(resolve, readTakes));
+      return { top: at % 2 === 0 ? 380 : 400 };
+    };
+    await assert.rejects(
+      whenSettled(untilSettled(read, 'the list to rest', { timeout: 2000 })),
+      (error: Error) => {
+        const [first, ...rest] = error.message.split('\n');
+        assert.strictEqual(first, 'Timed out waiting for the list to rest');
+        assert.match(
+          rest[0] ?? '',
+          /^What it read changed 1\d times in 2\d\d\d ms, last to \{"top":(380|400)\} at 2\d\d\d ms$/,
+        );
+        assert.strictEqual(rest.length, 7);
+        assert.ok(
+          rest
+            .slice(1)
+            .every((line) => /^ {2}\{"top":(380|400)\} at \d+ ms$/.test(line)),
+          error.message,
+        );
+        return true;
+      },
+    );
+  });
+
   test('takes no value read while the page drew no frame for settled, however long it stays alike, as a scroll the page set is told to it only in a frame, so a list stalled between rows has yet to snap to one', async () => {
     assert.strictEqual(
       await whenSettled(
