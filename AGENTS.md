@@ -10,25 +10,22 @@ Do not change the following files without approval. If you think an update is ne
 - [docs/README.md](docs/README.md)
 - [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
 
-## Documentation to read
+## Documentation
 
 ### Must reads
 
-Always read these files, no matter what.
+Always read these files before starting, no matter what.
 
 - [docs/README.md](docs/README.md)
 - [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - [docs/WORKFLOW.md](docs/WORKFLOW.md)
-- [docs/FEATURES.md](docs/FEATURES.md)
 
 ### Situational reads
 
-Read these files when applicable.
-
 #### Features
 
-Feature lists with implementation states. Read the relevant file(s) before changing or reviewing behavior in that area.
+Feature lists with implementation states. Read the relevant file(s) below before changing, reviewing, or documenting behavior in that area. Always read [docs/FEATURES.md](docs/FEATURES.md) first for the legend and table rules before reading or editing any `FEATURES-*.md` file.
 
 | File | When to read |
 | --- | --- |
@@ -36,9 +33,9 @@ Feature lists with implementation states. Read the relevant file(s) before chang
 | [docs/FEATURES-TEXT.md](docs/FEATURES-TEXT.md) | Shared text-engine features (drawing, whitespace, scrolling, selection, find — viewer, editor, diff, and Markdown code blocks) |
 | [docs/FEATURES-CANVAS.md](docs/FEATURES-CANVAS.md) | Canvas tool |
 | [docs/FEATURES-COMMANDER.md](docs/FEATURES-COMMANDER.md) | Commander (file manager) tool |
-| [docs/FEATURES-DIFF.md](docs/FEATURES-DIFF.md) | Diff tool |
+| [docs/FEATURES-DIFF.md](docs/FEATURES-DIFF.md) | Diff tool and diff views in Git |
 | [docs/FEATURES-EDITOR.md](docs/FEATURES-EDITOR.md) | Editor tool |
 | [docs/FEATURES-GIT.md](docs/FEATURES-GIT.md) | Git tool |
 | [docs/FEATURES-TERMINAL.md](docs/FEATURES-TERMINAL.md) | Terminal tool |
-| [docs/FEATURES-VIEWER.md](docs/FEATURES-VIEWER.md) | Viewer tool |
+| [docs/FEATURES-VIEWER.md](docs/FEATURES-VIEWER.md) | Viewer tool (text, hex, images, Markdown, PDF) |
 
