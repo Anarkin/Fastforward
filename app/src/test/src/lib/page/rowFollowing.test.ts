@@ -4,6 +4,7 @@ import { suite, test, vi } from 'vitest';
 import { followRows } from '../../../../lib/page/rowScroll';
 import { holdRest } from '../../../../lib/page/scrollSettings';
 import { rowScrollerOf } from '../../../../lib/page/scrollbarLinks';
+import { snappedToStart } from '../../../../lib/page/rowStarts';
 
 function followed(
   smooth: boolean,
@@ -489,6 +490,47 @@ suite('Following a list scrolled by hand', () => {
       );
     } finally {
       list.close();
+    }
+  });
+  test('rests a list held at its end by a button of its scrollbar while scrolling does not glide, where the browser lets it scroll a fraction of a pixel past the whole pixels the list says it scrolls, as the snap toward where it went took that fraction for a step up, put it a row up, and the next step down again, back and forth while the button was held', () => {
+    const dom = new JSDOM('<!doctype html><div id="list"></div>');
+    const element = dom.window.document.getElementById('list');
+    assert.ok(element);
+    const row = 20.8;
+    const rows = 122;
+    let top = 0;
+    let told = false;
+    Object.defineProperties(element, {
+      scrollHeight: { value: 2546 },
+      clientHeight: { value: 300 },
+      scrollTop: {
+        get: () => top,
+        set: (value: number) => {
+          const was = top;
+          top = Math.max(0, Math.min(2246.4, Math.round(value * 1.25) / 1.25));
+          told ||= top !== was;
+        },
+      },
+    });
+    const following = followRows(element, () => row, {
+      snapTo: (to, toward, max) =>
+        snappedToStart((index) => index * row, rows, to, toward, max),
+    });
+    try {
+      const tops: number[] = [];
+      for (let step = 0; step < 120; step++) {
+        following.stepBy?.(1);
+        if (told) {
+          told = false;
+          element.dispatchEvent(new dom.window.Event('scroll'));
+        }
+        tops.push(top);
+      }
+
+      assert.deepStrictEqual(new Set(tops.slice(-10)), new Set([2246.4]));
+    } finally {
+      following.stop();
+      dom.window.close();
     }
   });
 });
