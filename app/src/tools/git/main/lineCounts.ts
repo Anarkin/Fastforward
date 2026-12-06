@@ -54,7 +54,9 @@ export class LineCounts {
   ) {}
 
   async of(file: string): Promise<Counted> {
-    const stats = await fsPromises.lstat(file).catch(() => undefined);
+    const stats = await fsPromises
+      .lstat(file, { bigint: true })
+      .catch(() => undefined);
     if (stats === undefined) {
       return this.count(file);
     }

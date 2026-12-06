@@ -192,7 +192,7 @@ export class Archives implements ArchiveAccess {
     }
     let version: string;
     try {
-      const stats = await fs.promises.stat(file);
+      const stats = await fs.promises.stat(file, { bigint: true });
       if (!stats.isFile()) {
         return {
           kind: 'refused',

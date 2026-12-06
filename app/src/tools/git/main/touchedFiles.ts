@@ -93,7 +93,7 @@ export class FileHashes {
   ): Promise<(string | undefined)[]> {
     const stamps = await Promise.all(
       files.map((file) =>
-        fsPromises.lstat(join(cwd, file)).then(
+        fsPromises.lstat(join(cwd, file), { bigint: true }).then(
           (stats) => stampOf(stats, false),
           () => undefined,
         ),

@@ -1,8 +1,8 @@
-import type { Stats } from '../../../lib/main/files';
+import type { BigIntStats } from '../../../lib/main/files';
 
 export function stampOf(
-  { size, mtimeMs, ctimeMs, ino }: Stats,
+  { size, mtimeNs, ctimeNs, ino }: BigIntStats,
   reverse: boolean,
 ): string {
-  return `${size} ${mtimeMs} ${ctimeMs} ${ino}${reverse ? ' reverse' : ''}`;
+  return `${size} ${mtimeNs} ${ctimeNs} ${ino}${reverse ? ' reverse' : ''}`;
 }

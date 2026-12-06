@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterEach, beforeEach, suite, test } from 'vitest';
+import { afterEach, beforeEach, suite, test, vi } from 'vitest';
 import { UserSettings } from '../../../../shell/main/userSettings';
 import { plainOf } from '../../../../lib/shared/sentences';
 import { strings } from '../../../../lib/shared/strings';
@@ -20,7 +20,10 @@ suite('User settings file', () => {
     file = path.join(folder, 'settings.user.json');
   });
 
-  afterEach(() => removeFolder(folder));
+  afterEach(() => {
+    vi.restoreAllMocks();
+    removeFolder(folder);
+  });
 
   const written = (): unknown => JSON.parse(fs.readFileSync(file, 'utf8'));
 
@@ -290,6 +293,57 @@ suite('User settings file', () => {
     assert.ok(changed);
     assert.deepStrictEqual(written(), {
       tools: { git: { collapseMerges: false }, viewer: { realSize: true } },
+    });
+  });
+
+  test('keeps a same-size change made to the file while saving when its 64-bit inode changes by one above 2^53, where float64 loses precision', async () => {
+    fs.writeFileSync(file, '{"a":1}\n');
+    const realFile = fs.realpathSync(file);
+    const user = new UserSettings(defaults, file);
+    let ino = 17_451_448_559_236_875n;
+    const stat = fs.promises.stat.bind(fs.promises);
+    vi.spyOn(fs.promises, 'stat').mockImplementation(
+      async (target, options) => {
+        const stats = await stat(target, options);
+        if (String(target) === file || String(target) === realFile) {
+          Object.assign(
+            stats,
+            options?.bigint
+              ? { ino, mtimeNs: 1_000_000_000n }
+              : { ino: Number(ino), mtimeMs: 1_000 },
+          );
+        }
+        return stats;
+      },
+    );
+    const { open } = fs.promises;
+    let changed = false;
+    Reflect.set(
+      fs.promises,
+      'open',
+      async (...args: Parameters<typeof open>) => {
+        const handle = await open(...args);
+        if (
+          !changed &&
+          String(args[0]) !== file &&
+          String(args[0]) !== realFile
+        ) {
+          changed = true;
+          fs.writeFileSync(file, '{"b":2}\n');
+          ino = 17_451_448_559_236_876n;
+        }
+        return handle;
+      },
+    );
+    try {
+      await user.setIn('git', 'collapseMerges', false);
+    } finally {
+      Reflect.set(fs.promises, 'open', open);
+    }
+    assert.ok(changed);
+    assert.deepStrictEqual(written(), {
+      b: 2,
+      tools: { git: { collapseMerges: false } },
     });
   });
 

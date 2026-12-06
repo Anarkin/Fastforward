@@ -41,8 +41,10 @@ async function indexStamp(cwd: string): Promise<string | undefined> {
   const stats =
     gitDir === undefined
       ? undefined
-      : await fs.stat(join(gitDir, 'index')).catch(() => undefined);
-  return stats && `${stats.size} ${stats.mtimeMs} ${stats.ino}`;
+      : await fs
+          .stat(join(gitDir, 'index'), { bigint: true })
+          .catch(() => undefined);
+  return stats && `${stats.size} ${stats.mtimeNs} ${stats.ino}`;
 }
 
 async function keptIndexMode(

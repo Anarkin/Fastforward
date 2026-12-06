@@ -1,5 +1,5 @@
 import { fs } from './files';
-import type { FSWatcher, Stats } from './files';
+import type { BigIntStats, FSWatcher } from './files';
 import * as path from 'node:path';
 
 export type WatchFolder = (
@@ -35,18 +35,20 @@ export function watched(
   }
 }
 
-type Stat = (folder: string) => Promise<Stats>;
+type Stat = (folder: string) => Promise<BigIntStats>;
 
-function identityOf(stats: Stats): string {
-  return `${stats.ino}:${stats.birthtimeMs}`;
+const statFolder: Stat = (folder) => fs.promises.stat(folder, { bigint: true });
+
+function identityOf(stats: BigIntStats): string {
+  return `${stats.ino}:${stats.birthtimeNs}`;
 }
 
-function stampOf(stats: Stats): string {
-  return `${stats.ino}:${stats.mtimeMs}`;
+function stampOf(stats: BigIntStats): string {
+  return `${stats.ino}:${stats.mtimeNs}`;
 }
 
 export function folderStamp(folder: string): Promise<string | undefined> {
-  return fs.promises.stat(folder).then(stampOf, () => undefined);
+  return statFolder(folder).then(stampOf, () => undefined);
 }
 
 export function watchFolder(
@@ -57,7 +59,7 @@ export function watchFolder(
     delay = changeDelay,
     settle = settleDelay,
     start = startWatching,
-    stat = fs.promises.stat,
+    stat = statFolder,
   }: {
     readonly delay?: number;
     readonly settle?: number;

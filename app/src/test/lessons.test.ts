@@ -128,6 +128,69 @@ function titlesAnElement(text: string): boolean {
   return false;
 }
 
+function closingParen(text: string, open: number): number {
+  let depth = 0;
+  for (let at = open; at < text.length; at++) {
+    if (text[at] === '(') {
+      depth++;
+    } else if (text[at] === ')' && --depth === 0) {
+      return at;
+    }
+  }
+  return text.length;
+}
+
+const fsStat = String.raw`\b(?:fs(?:\s*\.\s*promises)?|fsPromises|nodeFs(?:\s*\.\s*promises)?)\s*\.\s*(?:l|f)?stat(?:Sync)?`;
+
+const nonInoMember =
+  /^\s*\??\.\s*(?:isSymbolicLink|isDirectory|isFile|isBlockDevice|isCharacterDevice|isFIFO|isSocket|mode|size|nlink|uid|gid|rdev|blksize|blocks|(?:m|a|c|birth)time(?:Ms|Ns)?)\b/;
+
+function floatInodeUses(text: string): string[] {
+  const readsIno =
+    /\.ino\b|\[['"]ino['"]\]|\bino\??\s*:\s*number\b|\{[^{}]*\bino\b(?:\s*[,}=]|\s*:\s*[A-Za-z_$])/;
+  if (!readsIno.test(text)) {
+    return [];
+  }
+  const found: string[] = [];
+  if (/\bino\??\s*:\s*number\b/.test(text)) {
+    found.push('ino: number');
+  }
+  if (/(?<![A-Za-z])Stats\b/.test(text)) {
+    found.push('Stats');
+  }
+  const bareStat = new RegExp(
+    String.raw`(?<!\btypeof\s+)${fsStat}\b(?!\s*(?:\(|\.\s*bind\b))`,
+  );
+  if (bareStat.test(text)) {
+    found.push('bare stat reference');
+  }
+  const statCalls = new RegExp(
+    String.raw`(?:${fsStat}|\b(?:l|f)?statSync)\s*\(`,
+    'g',
+  );
+  for (const call of text.matchAll(statCalls)) {
+    const open = call.index + call[0].length - 1;
+    const close = closingParen(text, open);
+    const args = text.slice(open + 1, close);
+    if (/\bbigint\s*:\s*true\b/.test(args)) {
+      continue;
+    }
+    let after = text.slice(close + 1);
+    const caught = /^\s*\.\s*catch\s*\(/.exec(after);
+    if (caught) {
+      const catchClose = closingParen(after, caught[0].length - 1);
+      after = after.slice(catchClose + 1);
+    }
+    if (/(?<![A-Za-z0-9_$])\(\s*await\s+$/.test(text.slice(0, call.index))) {
+      after = after.replace(/^\s*\)/, '');
+    }
+    if (!nonInoMember.test(after)) {
+      found.push(text.slice(call.index, close + 1).replace(/\s+/g, ' '));
+    }
+  }
+  return found;
+}
+
 suite('Lessons from past mistakes', () => {
   test('waits for a page to load again in no end-to-end test, as the app loads its pages again only for settings other than those it has and a save of its own under way replaces the settings a test wrote, so a test waited 30 seconds for a page that loaded no more; writeSettings writes them until the page shows them', () => {
     assert.deepStrictEqual(
@@ -654,6 +717,72 @@ suite('Lessons from past mistakes', () => {
       sourceFiles
         .filter((file) => fs.readFileSync(path.join(app, file)).includes(0))
         .toSorted(),
+      [],
+    );
+  });
+
+  test('reads file inodes with bigint stats alone, never as a JavaScript number, as a 64-bit NTFS file reference number above 2^53 loses low bits in float64 so adjacent MFT records compare equal', () => {
+    assert.deepStrictEqual(
+      [
+        'fs.statSync(file).ino',
+        'fs.statSync(file, { bigint: true }).ino',
+        'interface S { readonly ino: number }',
+        'const f = (s: Stats) => s.ino;',
+        'const s = await fs.promises.stat(file); s.ino',
+        'const fn = fs.promises.stat; s.ino',
+        'const opts = { stat: fs.promises.stat }; s.ino',
+        'const { size, ino } = fs.statSync(file);',
+        'const stamp = ({ size, ino }: Stats) => `${size} ${ino}`;',
+        'const s = await fs\n  .stat(file); s.ino',
+        'const s = await fs\n  .stat(file, { bigint: true }); s.ino',
+        'fs.statSync(file, { bigint: true }).ino; fs.statSync(file).mtimeMs',
+        's.ino; const dir = (await fs.promises.stat(file).catch(() => undefined))?.isDirectory();',
+        'const bad = (await fs.promises.stat(file).catch(() => undefined))?.ino;',
+        's.ino; const n = foo(fs.statSync(file)).size;',
+        'const lstat = fs.promises.lstat.bind(fs.promises); Object.assign(await lstat(file, options), { ino: 0n, dev: 1n });',
+        'type Stat = typeof fs.statSync; s.ino',
+        'const s = await fs.promises.lstat(file, { bigint: true }); s.ino',
+      ].map((sample) => floatInodeUses(sample).length > 0),
+      [
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+        false,
+      ],
+    );
+    const app = path.join(sources, '..');
+    const sourceFiles = ['src', 'scripts'].flatMap((folder) =>
+      fs
+        .readdirSync(path.join(app, folder), {
+          recursive: true,
+          encoding: 'utf8',
+        })
+        .filter((file) => /\.[cm]?tsx?$/.test(file))
+        .map((file) => `${folder}/${file.split(path.sep).join('/')}`)
+        .filter((file) => file !== 'src/test/lessons.test.ts')
+        .toSorted(),
+    );
+    assert.deepStrictEqual(
+      sourceFiles.flatMap((file) => {
+        const uses = floatInodeUses(
+          fs.readFileSync(path.join(app, file), 'utf8'),
+        );
+        return uses.length > 0 ? [`${file}: ${uses.join(', ')}`] : [];
+      }),
       [],
     );
   });

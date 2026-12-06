@@ -20,10 +20,10 @@ suite('A file written over', () => {
   test('gets its new text in place of the old, byte for byte, as the same file', () => {
     const file = path.join(folder, 'edited.md');
     fs.writeFileSync(file, 'Edited 1 times.\n');
-    const before = fs.statSync(file).ino;
+    const before = fs.statSync(file, { bigint: true }).ino;
     writeOver(file, 'Edited 2 times.\n');
     assert.strictEqual(fs.readFileSync(file, 'utf8'), 'Edited 2 times.\n');
-    assert.strictEqual(fs.statSync(file).ino, before);
+    assert.strictEqual(fs.statSync(file, { bigint: true }).ino, before);
   });
 
   test('is refused a text of another length, which only cutting the file first could write, leaving it empty or with the end of its old text for whoever reads it meanwhile', () => {
@@ -55,10 +55,10 @@ suite('A file written whole', () => {
   test('gets its new text of any length at once, put in place of the old rather than written into it, so whoever reads it meanwhile reads the old text or the new, never an empty file', async () => {
     const file = path.join(folder, 'settings.json');
     fs.writeFileSync(file, '{"old":true}\n');
-    const before = fs.statSync(file).ino;
+    const before = fs.statSync(file, { bigint: true }).ino;
     await writeWhole(file, '{"new":"longer"}\n');
     assert.strictEqual(fs.readFileSync(file, 'utf8'), '{"new":"longer"}\n');
-    assert.notStrictEqual(fs.statSync(file).ino, before);
+    assert.notStrictEqual(fs.statSync(file, { bigint: true }).ino, before);
     assert.deepStrictEqual(fs.readdirSync(folder), ['settings.json']);
   });
 

@@ -1,7 +1,7 @@
 import { codeOf, hasCode } from '../../../lib/shared/errors';
 import { randomBytes } from 'node:crypto';
 import { fs } from '../../../lib/main/files';
-import type { Dirent, FileHandle, Stats } from '../../../lib/main/files';
+import type { BigIntStats, Dirent, FileHandle } from '../../../lib/main/files';
 import * as path from 'node:path';
 import type {
   Clash,
@@ -56,17 +56,17 @@ const none: Count = { files: 0, bytes: 0 };
 
 class Stopped extends Error {}
 
-async function statsOf(file: string): Promise<Stats | undefined> {
+async function statsOf(file: string): Promise<BigIntStats | undefined> {
   try {
-    return await fs.promises.lstat(file);
+    return await fs.promises.lstat(file, { bigint: true });
   } catch {
     return undefined;
   }
 }
 
-async function targetStatsOf(file: string): Promise<Stats | undefined> {
+async function targetStatsOf(file: string): Promise<BigIntStats | undefined> {
   try {
-    return await fs.promises.lstat(file);
+    return await fs.promises.lstat(file, { bigint: true });
   } catch (error) {
     if (hasCode(error, 'ENOENT', 'ENOTDIR')) {
       return undefined;
@@ -75,11 +75,11 @@ async function targetStatsOf(file: string): Promise<Stats | undefined> {
   }
 }
 
-const unchanged = (was: Stats, now: Stats): boolean =>
+const unchanged = (was: BigIntStats, now: BigIntStats): boolean =>
   was.ino === now.ino &&
   was.dev === now.dev &&
   was.size === now.size &&
-  was.mtimeMs === now.mtimeMs;
+  was.mtimeNs === now.mtimeNs;
 
 async function identityOf(file: string): Promise<string | undefined> {
   try {
@@ -122,11 +122,11 @@ function partOf(target: string): string {
 
 const ownerWrites = 0o200;
 
-function sideOf(stats: Stats): ClashSide {
+function sideOf(stats: BigIntStats): ClashSide {
   return {
-    size: stats.isDirectory() ? undefined : stats.size,
-    modified: stats.mtimeMs,
-    ...((stats.mode & ownerWrites) === 0 && { readOnly: true }),
+    size: stats.isDirectory() ? undefined : Number(stats.size),
+    modified: Number(stats.mtimeMs),
+    ...((Number(stats.mode) & ownerWrites) === 0 && { readOnly: true }),
   };
 }
 
@@ -145,10 +145,10 @@ async function freeName(file: string, folder: boolean): Promise<string> {
 
 const ignored = () => undefined;
 
-async function lockedAgain(target: string, was: Stats): Promise<void> {
+async function lockedAgain(target: string, was: BigIntStats): Promise<void> {
   const now = await statsOf(target);
   if (now !== undefined && now.ino === was.ino && now.dev === was.dev) {
-    await fs.promises.chmod(target, was.mode).catch(ignored);
+    await fs.promises.chmod(target, Number(was.mode)).catch(ignored);
   }
 }
 
@@ -272,11 +272,11 @@ class Transfer {
 
   private async countWith(
     source: string,
-    stats: Stats,
+    stats: BigIntStats,
     listedAsLink?: boolean,
   ): Promise<Count> {
     if (!stats.isDirectory()) {
-      return { files: 1, bytes: stats.isFile() ? stats.size : 0 };
+      return { files: 1, bytes: stats.isFile() ? Number(stats.size) : 0 };
     }
     if (await this.linkFolder(source, listedAsLink)) {
       return none;
@@ -308,17 +308,17 @@ class Transfer {
     return count;
   }
 
-  private countOf(source: string, stats: Stats): Count {
+  private countOf(source: string, stats: BigIntStats): Count {
     if (stats.isDirectory()) {
       return this.counts.get(source) ?? none;
     }
-    return { files: 1, bytes: stats.isFile() ? stats.size : 0 };
+    return { files: 1, bytes: stats.isFile() ? Number(stats.size) : 0 };
   }
 
   private async answerTo(
     name: string,
-    source: Stats,
-    target: Stats,
+    source: BigIntStats,
+    target: BigIntStats,
     { itself, keptAs }: { readonly itself: boolean; readonly keptAs: string },
   ): Promise<ClashAnswer> {
     if (this.always !== undefined) {
@@ -350,9 +350,9 @@ class Transfer {
   ): Promise<void> {
     this.stopIfAsked();
     const name = this.nameOf(target);
-    let from: Stats;
+    let from: BigIntStats;
     try {
-      from = await fs.promises.lstat(source);
+      from = await fs.promises.lstat(source, { bigint: true });
     } catch (error) {
       this.failed(name, error);
       return;
@@ -361,7 +361,7 @@ class Transfer {
       this.events.failed(name, strings.commander.mountedFolder);
       return;
     }
-    let there: Stats | undefined;
+    let there: BigIntStats | undefined;
     try {
       there = await targetStatsOf(target);
     } catch (error) {
@@ -370,7 +370,7 @@ class Transfer {
     }
     let into = target;
     let overwrite = false;
-    let unlocked: Stats | undefined;
+    let unlocked: BigIntStats | undefined;
     if (there !== undefined) {
       const itself = await sameItem(source, target);
       if (itself && this.plan.move) {
@@ -408,9 +408,9 @@ class Transfer {
         into = await freeName(target, folder);
       } else {
         overwrite = true;
-        if ((there.mode & ownerWrites) === 0) {
+        if ((Number(there.mode) & ownerWrites) === 0) {
           await fs.promises
-            .chmod(target, there.mode | ownerWrites)
+            .chmod(target, Number(there.mode) | ownerWrites)
             .catch(ignored);
           unlocked = there;
         }
@@ -425,7 +425,7 @@ class Transfer {
     }
   }
 
-  private itselfThere(name: string, source: string, from: Stats): void {
+  private itselfThere(name: string, source: string, from: BigIntStats): void {
     this.events.failed(name, strings.commander.itselfThere);
     this.passed(this.countOf(source, from));
   }
@@ -434,7 +434,7 @@ class Transfer {
     source: string,
     target: string,
     into: string,
-    from: Stats,
+    from: BigIntStats,
     overwrite: boolean,
     renaming: boolean,
   ): Promise<void> {
@@ -492,7 +492,7 @@ class Transfer {
   private async copyFolder(
     source: string,
     target: string,
-    stats: Stats,
+    stats: BigIntStats,
   ): Promise<void> {
     const was = await identityOf(source);
     if (was !== undefined && this.made.has(was)) {
@@ -514,7 +514,9 @@ class Transfer {
     await this.merge(source, target, false);
     await fs.promises.utimes(target, stats.atime, stats.mtime).catch(ignored);
     if (process.platform !== 'win32') {
-      await fs.promises.chmod(target, stats.mode & 0o7777).catch(ignored);
+      await fs.promises
+        .chmod(target, Number(stats.mode) & 0o7777)
+        .catch(ignored);
     }
   }
 
@@ -561,15 +563,16 @@ class Transfer {
   private async copyFile(
     source: string,
     target: string,
-    stats: Stats,
+    stats: BigIntStats,
     overwrite: boolean,
     name: string,
   ): Promise<void> {
     this.current = source;
     const bytesBefore = this.bytes;
+    const size = Number(stats.size);
     const into = partOf(target);
     try {
-      if (stats.size >= (this.options.piecesFrom ?? 16 * 1024 * 1024)) {
+      if (size >= (this.options.piecesFrom ?? 16 * 1024 * 1024)) {
         await this.copyLarge(source, into, stats);
       } else {
         await fs.promises.copyFile(
@@ -589,11 +592,11 @@ class Transfer {
       }
       this.failed(name, error);
       this.bytes = bytesBefore;
-      this.passed({ files: 1, bytes: stats.size });
+      this.passed({ files: 1, bytes: size });
       return;
     }
     this.bytes = bytesBefore;
-    this.passed({ files: 1, bytes: stats.size });
+    this.passed({ files: 1, bytes: size });
     if (this.plan.move) {
       const now = await statsOf(source);
       if (now === undefined) {
@@ -612,7 +615,7 @@ class Transfer {
   private async copyLarge(
     source: string,
     target: string,
-    stats: Stats,
+    stats: BigIntStats,
   ): Promise<void> {
     if (this.options.cloning ?? true) {
       try {
@@ -634,7 +637,7 @@ class Transfer {
   private async copyInPieces(
     source: string,
     target: string,
-    stats: Stats,
+    stats: BigIntStats,
   ): Promise<void> {
     const pieceBytes = this.options.pieceBytes ?? 1024 * 1024;
     const input = await fs.promises.open(source, 'r');
@@ -666,7 +669,9 @@ class Transfer {
       await output.close();
       output = undefined;
       await keptMark(source, target);
-      await fs.promises.chmod(target, stats.mode & 0o7777).catch(ignored);
+      await fs.promises
+        .chmod(target, Number(stats.mode) & 0o7777)
+        .catch(ignored);
     } catch (error) {
       await output?.close().catch(ignored);
       output = undefined;

@@ -70,9 +70,9 @@ export class Viewers {
     let detected: TextEncoding | undefined;
     let hidden: readonly boolean[];
     try {
-      const stats = await fs.promises.stat(read);
+      const stats = await fs.promises.stat(read, { bigint: true });
       hidden = await this.hiddenParts(file);
-      size = stats.size;
+      size = Number(stats.size);
       version = await sampledVersion(read, stats);
       const first = await firstBytes(read);
       binary = looksBinary(first);
@@ -97,7 +97,7 @@ export class Viewers {
     let refreshes = 0;
     const readAgain = (refreshed: boolean) => {
       void fs.promises
-        .stat(read)
+        .stat(read, { bigint: true })
         .then(async (stats) => ({
           stats,
           changed: await sampledVersion(read, stats),
@@ -109,11 +109,12 @@ export class Viewers {
               this.pages.shown.get(page) === showing
             ) {
               viewing.blocks.forget();
-              viewing.size = stats.size;
+              const nextSize = Number(stats.size);
+              viewing.size = nextSize;
               post(page, {
                 type: 'viewing',
                 tab,
-                size: stats.size,
+                size: nextSize,
                 version: refreshed ? `${changed} ${++refreshes}` : changed,
                 binary,
                 hidden,

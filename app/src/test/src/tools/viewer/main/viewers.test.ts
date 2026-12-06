@@ -86,7 +86,10 @@ suite('Viewer tool viewing a file', () => {
         type: 'viewing',
         tab: '3',
         size: 19,
-        version: await sampledVersion(notes, fs.statSync(notes)),
+        version: await sampledVersion(
+          notes,
+          fs.statSync(notes, { bigint: true }),
+        ),
         binary: false,
         hidden: pathParts(notes).map(() => false),
       },
@@ -479,7 +482,7 @@ suite('Viewer tool viewing a file', () => {
     assert.notStrictEqual(second?.version, first?.version);
     assert.strictEqual(
       second?.version,
-      await sampledVersion(picture, fs.statSync(picture)),
+      await sampledVersion(picture, fs.statSync(picture, { bigint: true })),
     );
   });
 

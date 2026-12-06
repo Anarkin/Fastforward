@@ -78,7 +78,7 @@ suite('Watching a folder of the commander', () => {
         const elsewhere = path.join(folder, 'elsewhere');
         fs.mkdirSync(watched);
         fs.mkdirSync(elsewhere);
-        const listed = fs.statSync(watched);
+        const listed = fs.statSync(watched, { bigint: true });
         let looked = false;
         let changes = 0;
         stops.push(
@@ -88,7 +88,7 @@ suite('Watching a folder of the commander', () => {
             start: deaf(elsewhere),
             stat: (asked) => {
               if (looked) {
-                return fs.promises.stat(asked);
+                return fs.promises.stat(asked, { bigint: true });
               }
               looked = true;
               return Promise.resolve(listed);
@@ -166,7 +166,7 @@ suite('Watching a folder of the commander', () => {
     () => {
       test('is watched only once it answers, holding nothing up meanwhile', async () => {
         const counted = { started: 0 };
-        const answers: ((stats: fs.Stats) => void)[] = [];
+        const answers: ((stats: fs.BigIntStats) => void)[] = [];
         let changes = 0;
         stops.push(
           watchFolder(folder, () => changes++, undefined, {
@@ -177,7 +177,7 @@ suite('Watching a folder of the commander', () => {
         );
 
         assert.strictEqual(counted.started, 0);
-        answers[0]?.(fs.statSync(folder));
+        answers[0]?.(fs.statSync(folder, { bigint: true }));
         await waitFor(() => counted.started > 0, 'the watching to start');
         fs.writeFileSync(path.join(folder, 'added.txt'), 'x');
 
@@ -186,7 +186,7 @@ suite('Watching a folder of the commander', () => {
 
       test('is not watched once stopped before it answers, nor when it fails to', async () => {
         const counted = { started: 0 };
-        const answers: ((stats: fs.Stats) => void)[] = [];
+        const answers: ((stats: fs.BigIntStats) => void)[] = [];
         watchFolder(folder, () => {}, undefined, {
           delay: 10,
           stat: () => new Promise((resolve) => answers.push(resolve)),
@@ -200,7 +200,7 @@ suite('Watching a folder of the commander', () => {
           }),
         );
 
-        answers[0]?.(fs.statSync(folder));
+        answers[0]?.(fs.statSync(folder, { bigint: true }));
         await new Promise((resolve) => setTimeout(resolve, 50));
 
         assert.strictEqual(counted.started, 0);
@@ -254,9 +254,9 @@ suite('Watching a folder of the commander', () => {
     };
     let answering = true;
     let unanswered = 0;
-    const stat = (asked: string): Promise<fs.Stats> => {
+    const stat = (asked: string): Promise<fs.BigIntStats> => {
       if (answering) {
-        return fs.promises.stat(asked);
+        return fs.promises.stat(asked, { bigint: true });
       }
       unanswered++;
       return Promise.reject(new Error('ETIMEDOUT'));
@@ -351,6 +351,36 @@ suite('Watching a folder of the commander', () => {
     await new Promise((resolve) => setTimeout(resolve, 500));
 
     assert.ok(changes - afterRemoval < 3, String(changes - afterRemoval));
+  });
+
+  test('watches anew a folder whose 64-bit inode changes by one above 2^53, where float64 loses precision', async () => {
+    const withIno = (ino: bigint): fs.BigIntStats => {
+      const current = fs.statSync(folder, { bigint: true });
+      current.ino = ino;
+      current.birthtimeNs = 1_000n;
+      return current;
+    };
+    let current = withIno(17_451_448_559_236_875n);
+    const counted = { started: 0 };
+    let changes = 0;
+    stops.push(
+      watchFolder(folder, () => changes++, undefined, {
+        delay: 10,
+        settle: 20,
+        start: watching(counted),
+        stat: () => Promise.resolve(current),
+      }),
+    );
+    await waitFor(() => {
+      fs.writeFileSync(path.join(folder, 'ready.txt'), String(Date.now()));
+      return changes > 0;
+    }, 'the watching to start');
+    const startedBefore = counted.started;
+    current = withIno(17_451_448_559_236_876n);
+    await waitFor(() => {
+      fs.writeFileSync(path.join(folder, 'trigger.txt'), String(Date.now()));
+      return counted.started > startedBefore;
+    }, 'the folder with the next 64-bit inode to be watched anew');
   });
 
   test('tells nothing once stopped, nor for a folder it could not watch', async () => {

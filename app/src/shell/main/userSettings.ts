@@ -201,10 +201,12 @@ function writtenIn(file: string): Json | undefined {
 
 class ChangedMeanwhile extends Error {}
 
-function stampOf(file: string): string | undefined {
+async function stampOf(file: string): Promise<string | undefined> {
   try {
-    const { size, mtimeMs, ino } = fs.statSync(file);
-    return `${size} ${mtimeMs} ${ino}`;
+    const { size, mtimeNs, ino } = await fs.promises.stat(file, {
+      bigint: true,
+    });
+    return `${size} ${mtimeNs} ${ino}`;
   } catch {
     return undefined;
   }
@@ -215,7 +217,7 @@ async function writtenOver(
   changed: (latest: Json) => Json,
 ): Promise<void> {
   for (const delay of [...heldRetries, undefined]) {
-    const stamp = stampOf(file);
+    const stamp = await stampOf(file);
     const latest = writtenIn(file);
     if (latest === undefined) {
       return;
@@ -226,7 +228,7 @@ async function writtenOver(
         `${JSON.stringify(changed(latest), undefined, 2)}\n`,
         [],
         async (target, beside) => {
-          if (stampOf(target) !== stamp) {
+          if ((await stampOf(target)) !== stamp) {
             throw new ChangedMeanwhile();
           }
           await fs.promises.rename(beside, target);

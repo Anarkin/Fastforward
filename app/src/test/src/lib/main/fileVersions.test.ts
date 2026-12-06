@@ -9,11 +9,11 @@ import {
 import { removeFolder, tempFolder } from '../../../helpers/tempFolders';
 
 const stats = (size: number) => ({
-  ino: 0,
-  size,
-  mtimeMs: 1_767_323_045_000,
-  ctimeMs: 1_767_323_045_000,
-  birthtimeMs: 1_767_323_045_000,
+  ino: 0n,
+  size: BigInt(size),
+  mtimeNs: 1_767_323_045_000_000_000n,
+  ctimeNs: 1_767_323_045_000_000_000n,
+  birthtimeNs: 1_767_323_045_000_000_000n,
 });
 
 suite('File versions', () => {
@@ -74,13 +74,17 @@ suite('File versions', () => {
     const file = written('small.txt', Buffer.from('small'));
     const plain = await sampledVersion(file, stats(5));
     for (const changed of [
-      { ...stats(5), ino: 7 },
-      { ...stats(5), mtimeMs: 1 },
-      { ...stats(5), ctimeMs: 1 },
-      { ...stats(5), birthtimeMs: 1 },
+      { ...stats(5), ino: 7n },
+      { ...stats(5), mtimeNs: 1n },
+      { ...stats(5), ctimeNs: 1n },
+      { ...stats(5), birthtimeNs: 1n },
     ]) {
       assert.notStrictEqual(await sampledVersion(file, changed), plain);
     }
+    assert.notStrictEqual(
+      await sampledVersion(file, { ...stats(5), ino: 17_451_448_559_236_875n }),
+      await sampledVersion(file, { ...stats(5), ino: 17_451_448_559_236_876n }),
+    );
   });
 
   test('reads a file shorter than what it samples, or empty, whole', async () => {

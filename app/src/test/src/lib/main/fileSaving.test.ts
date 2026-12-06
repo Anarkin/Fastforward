@@ -93,7 +93,10 @@ suite('Saving a file', () => {
     fs.linkSync(file, other);
     assert.strictEqual(await saveFile(file, bytes('new')), 'inPlace');
     assert.strictEqual(fs.readFileSync(other, 'utf8'), 'new');
-    assert.strictEqual(fs.statSync(file).ino, fs.statSync(other).ino);
+    assert.strictEqual(
+      fs.statSync(file, { bigint: true }).ino,
+      fs.statSync(other, { bigint: true }).ino,
+    );
   });
 
   test.skipIf(!linksMade())(

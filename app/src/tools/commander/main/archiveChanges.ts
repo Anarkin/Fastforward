@@ -219,7 +219,7 @@ export class ArchiveChanges {
     free: readonly string[],
     password: { readonly password?: string },
   ): Promise<string[]> {
-    const stats = await fs.promises.stat(archive.file);
+    const stats = await fs.promises.stat(archive.file, { bigint: true });
     if ((await sampledVersion(archive.file, stats)) === archive.version) {
       return [];
     }

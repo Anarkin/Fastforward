@@ -101,7 +101,7 @@ export async function workingTreePatch(
       return '';
     }
     const stats = await fsPromises
-      .lstat(join(cwd, file))
+      .lstat(join(cwd, file), { bigint: true })
       .catch(() => undefined);
     const stamp = stats && stampOf(stats, workingTree.reverse);
     const known = kept.get(file);
@@ -119,7 +119,7 @@ export async function workingTreePatch(
       { okExitCodes: [0, 1], signal },
     );
     const patch = asked === file ? diffed : named(diffed, asked, file);
-    if (stats && stats.size <= maxFileSize) {
+    if (stats && Number(stats.size) <= maxFileSize) {
       kept.set(file, { stamp: stampOf(stats, workingTree.reverse), patch });
     }
     return patch;
