@@ -2,6 +2,7 @@ import type { Page } from 'playwright-core';
 import type { SeenFile } from '../../tools/git/page/fileHits';
 import { waitFor } from '../helpers/fixtures';
 import { explained } from './filesStood';
+import { hangStep } from './hangReport';
 import { onceTwoFramesDrawn, untilSettled } from './waits';
 
 export const filesSeen = (page: Page): Promise<SeenFile[]> =>
@@ -96,6 +97,9 @@ export function fileRow(
       button = 'left',
     }: { readonly button?: Button } = {}): Promise<void> => {
       const seen = await settledFile(page, name, wanted);
+      hangStep(
+        `clicked the file ${String(name)} at ${Math.round(seen.nameLeft + 4)}, ${Math.round(seen.top + seen.height / 2)}`,
+      );
       await page.mouse.click(seen.nameLeft + 4, seen.top + seen.height / 2, {
         button,
       });

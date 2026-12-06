@@ -1,6 +1,8 @@
 import type { Page } from 'playwright-core';
 import type { SeenCommit } from '../../tools/git/page/commitHits';
 import { waitFor } from '../helpers/fixtures';
+import { hangStep } from './hangReport';
+import { untilSettled } from './waits';
 
 export const commitsSeen = (page: Page): Promise<SeenCommit[]> =>
   page.evaluate(() =>
@@ -63,9 +65,15 @@ export function commitRow(page: Page, name: string, wanted: Wanted = {}) {
       button = 'left',
       clickCount = 1,
     }: Clicked = {}): Promise<void> => {
-      const seen = await commitSeen(page, name, wanted);
+      const seen = await untilSettled(
+        () => commitSeen(page, name, wanted),
+        `the commit list at rest with ${name}`,
+      );
       const x = seen.subjectLeft + Math.min(12, seen.width / 4);
       const y = seen.top + seen.line / 2;
+      hangStep(
+        `clicked the commit ${name} at ${Math.round(x)}, ${Math.round(y)}, its row at ${Math.round(seen.top)}+${Math.round(seen.height)}`,
+      );
       for (const modifier of modifiers) {
         await page.keyboard.down(modifier);
       }
