@@ -9,7 +9,7 @@
 
 - Before committing or handing off a non-trivial change set (skip trivial or mechanical edits), get sign-off from a fresh-context, read-only subagent on the parent's model and effort once targeted tests pass.
 - Give a neutral brief: check correctness, edge cases, invariants, docs, and test strength against the codebase.
-- Fix all verified Medium+ findings (Low optional) and re-verify with the same reviewer (max 3 rounds; if still disputed, take the safer call and note it).
+- Fix all verified Medium+ findings (Low optional) and re-verify with the same reviewer (max 5 rounds; if still disputed, take the safer call and note it).
 
 ## Protected files
 
