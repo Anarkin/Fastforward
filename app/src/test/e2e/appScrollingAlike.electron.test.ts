@@ -16,6 +16,7 @@ import {
   paintedPlaces,
   placeAcross,
   placeDown,
+  pressThenStall,
   recordPainted,
   stallFramesOnScroll,
   stalled,
@@ -31,6 +32,7 @@ const everyViewTime = 180_000;
 const perNotch = 10;
 const touched = 13;
 const framesStalled = 4000;
+const keyStalled = 2 * 150;
 
 const lines = (changed: boolean) =>
   Array.from(
@@ -583,6 +585,22 @@ suite('App scrolling alike', () => {
           .first()
           .evaluate(stallFramesOnScroll, framesStalled);
         await page.mouse.wheel(0, 100);
+      }),
+      { moved: true, glides: true, whole: true },
+    );
+  });
+
+  test('reads a glide as unclear rather than as a jump once the page stalls between a key and the read of the frame before it, timing a stall from the frame a place was drawn in rather than from when it was read, so the glide is pressed again, as an arrow of the viewer on Linux in CI was read as jumping', async () => {
+    await scrollsSet(true, true);
+    await show('viewer');
+    const stalls = [true];
+    assert.deepStrictEqual(
+      await pressed('viewer', false, async () => {
+        const stalling = stalls.shift() === true;
+        await page
+          .locator(views.viewer.pane)
+          .first()
+          .evaluate(pressThenStall, stalling ? keyStalled : 0);
       }),
       { moved: true, glides: true, whole: true },
     );

@@ -187,28 +187,31 @@ export function recordPainted(
     readonly state: string;
     readonly part: number;
     readonly at: number;
+    readonly frame: number;
   }[] = [];
   Reflect.set(window, 'placesPainted', seen);
   Reflect.set(window, 'placesWatched', true);
-  const read = () => {
+  const read = (frame: number) => {
     const element = document.querySelector(moved ?? pane);
     if (element !== null) {
       const { state, part } =
         moved === null ? down(element, rows) : sideways(element);
-      seen.push({ state, part, at: performance.now() });
+      seen.push({ state, part, at: performance.now(), frame });
     }
   };
-  const frame = () => {
+  const frame = (time: number) => {
     if (Reflect.get(window, 'placesWatched') !== true) {
       return;
     }
     const painted = new MessageChannel();
-    painted.port1.addEventListener('message', read, { once: true });
+    painted.port1.addEventListener('message', () => read(time), {
+      once: true,
+    });
     painted.port1.start();
     painted.port2.postMessage(0);
     requestAnimationFrame(frame);
   };
-  read();
+  read(performance.now());
   requestAnimationFrame(frame);
 }
 
@@ -216,6 +219,7 @@ export function paintedPlaces(): {
   state: string;
   part: number;
   at: number;
+  frame: number;
 }[] {
   Reflect.set(window, 'placesWatched', false);
   const seen: unknown = Reflect.get(window, 'placesPainted');
@@ -224,6 +228,7 @@ export function paintedPlaces(): {
         state: String(Reflect.get(Object(each), 'state')),
         part: Number(Reflect.get(Object(each), 'part')),
         at: Number(Reflect.get(Object(each), 'at')),
+        frame: Number(Reflect.get(Object(each), 'frame')),
       }))
     : [];
 }
@@ -268,7 +273,7 @@ export function stallFramesOnScroll(pane: Element, ms: number): void {
 export const longestFrame = 100;
 
 export function stalled(
-  painted: readonly { state: string; at: number }[],
+  painted: readonly { state: string; at: number; frame: number }[],
 ): boolean {
   const first = painted.findIndex((each) => each.state !== painted[0]?.state);
   const last = painted.findLastIndex(
@@ -280,7 +285,25 @@ export function stalled(
       .slice(first, last + 1)
       .some(
         (each, index) =>
-          each.at - (painted[first + index - 1]?.at ?? each.at) > longestFrame,
+          each.at - (painted[first + index - 1]?.frame ?? each.at) >
+          longestFrame,
       )
   );
+}
+
+export function pressThenStall(pane: Element, ms: number): void {
+  requestAnimationFrame(() => {
+    pane.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        code: 'ArrowDown',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    const until = performance.now() + ms;
+    while (performance.now() < until) {
+      continue;
+    }
+  });
 }
