@@ -1,103 +1,39 @@
 # WORKFLOW
 
-- How to test, commit and push a change quickly and safely
-- These are recommendations, not rules: use your judgement, and say so when you do otherwise
-- Keep this file up to date with what you learn along the way
+Recommendations for fast, safe iteration (use judgement and say so when deviating). Put checkable lessons in `app/src/test/lessons.test.ts`; add process lessons — with why — to the relevant workflow doc.
 
 ## Fixing
 
-- Write the test of a fix first and watch it fail, then fix it
-- Prove a cause with the cheapest hack before building its fix, as a first guess at a cause was wrong more than once
+- Write a failing test first, then fix.
+- Prove the root cause with the cheapest hack before building the real fix.
 
 ## Running tests
 
-- Run only what a change reaches, while working and before a commit; the whole suite is CI's
-- Run the tests in `app/`; the tests of `src/<path>` are in `src/test/src/<path>`, and those of `scripts/<path>` in `src/test/scripts/<path>`
-- While working, run only the test files of what changed, by path: `npx vitest run <files>`; imports don't pick the tests: `strings.ts` and the shared protocols reach nearly every test file, so `vitest related` and `--changed` select almost all of them
-- Tests check the app's sentences word for word: after rewording one in `strings.ts`, search `src/test` for the old text and run the files that have it
-- Leave the whole suite to CI, which runs it on Windows, macOS and Linux for every push to `main` and every pull request, never locally: after changing the test harness or `vitest.config.mts`, run one file of each project it reaches, and after changing a fixture, the files that use it
-
-### Test files and the programs they start
-
-- A test file is named for the real program it starts, `.git`, `.7zip`, `.shells`, `.system` for any other program of the system, or `.electron` and `.perf` for the built app, which puts it in a project of its own with longer timeouts, left out of `test:unit`; the unit tests fake these programs; a test that starts one its name doesn't claim, or a file that never starts the one it claims, fails, saying so; a module tested both ways has a file of each, as `run.test.ts` and `run.git.test.ts`
-- Run a `.git`, `.shells`, `.system`, `.electron`, `.7zip` or packaging test file only when the change is what it tests, by path, never its whole project; while working on one of its tests, run only that test with `-t '<a distinctive part of its name, without + ? ( ) . *>'`, checking it reports 1 passed rather than all skipped, and the whole file once before committing, as its tests may depend on the ones before them
-  - `.git`: what runs the installed git: most of `src/tools/git/main/`, `src/tools/editor/main/gitEnding.ts`, `scripts/release.mts`, `scripts/push.mts`, the repositories of `src/test/helpers` and the playgrounds of `scripts/playground/`, which `npm test` leaves to a project of their own
-  - `.electron`: what only the running app shows: the window, the preload, the app's protocol, focus, drag and drop, layout, wrapping and styles, the previews, the syntax worker, settings applied as saved, the terminal, quitting; after `npm run build`
-  - `.shells`: what starts real shells: the terminal's shells and the login shell `src/boot/shellPath.ts` reads the environment from
-  - `.system`: what starts other programs of the system, as `reg.exe`, `taskkill` and esbuild
-  - `.7zip`: anything that runs 7-Zip: the `sevenZip*.ts` modules of `src/tools/commander/main/` and the archives of the playground; after `npm run build`, which fetches it
-  - packaging, every test of `src/test/build/`: `esbuild.config.mts`, `build/`, the scripts of the terminal command and the Explorer menu
+- Never run the full suite (`npm test`) locally — CI runs it across Windows, macOS, and Linux.
+- Run from `app/` by file path: `npx vitest run <files>` (relative to `app/`: mirrors `src/<path>` → `src/test/src/<path>`, `scripts/<path>` → `src/test/scripts/<path>`). Avoid `vitest related` and `--changed` (`strings.ts` and shared protocols pull in nearly every test).
+- After rewording a string in `app/src/lib/shared/strings.ts`, search `app/src/test` for the old text and run those files.
+- After changing the test harness or `app/vitest.config.mts`, run one file per affected project; after changing a fixture, run the files using it.
+- Non-unit tests are excluded from `test:unit` / `verify:fast` — run affected files manually by path, never a whole project. Program-spawning files are named for the real program they start (enforced by `app/src/test/helpers/programs.ts`; modules tested both with fakes and real programs split into `foo.test.ts` + `foo.<suffix>.test.ts`). Use `-t '<distinctive substring without regex chars>'` while iterating (check it reports 1 passed, not all skipped), then run the whole file once before committing (later tests may depend on earlier ones):
+  - `.git` — real `git` CLI (playground `.git` files run in the `playground` project)
+  - `.7zip` — bundled 7-Zip CLI (run `npm run build` first)
+  - `.shells` — real shells (`node-pty`, login shell env)
+  - `.system` — other OS/native binaries (`reg.exe`, `taskkill`, `esbuild`, etc.)
+  - `.electron` — Electron app end-to-end tests (run `npm run build` first; see `docs/WORKFLOW-E2E.md`)
+  - `.perf` — Electron performance benchmarks (run via `npm run perf`, never `npm run build`; see `docs/WORKFLOW-PERF.md`)
+- `src/test/build/` (`packaging` project — bundling, fuses, installer, CLI scripts) is also excluded from `test:unit`; run matching files by path when changing build/packaging config.
 
 ## Committing and pushing
 
-- Look at what you changed in the running app before committing: a screenshot of every state the change branches on, at 100%, 125% and 150%, compared pixel by pixel with the build of the commit before where it should look the same
-- Commit only once the checks and the unit tests pass, about 30 seconds, chaining the commit to them from the repo root, naming only your own files: `npm --prefix app run verify:fast && npm --prefix app run build && git add <paths> && git commit -m '<first line>' -m '<bullets, one per line>' -- <paths>`, every bullet in that one second `-m`, a line each, as each `-m` more adds a blank line the hook refuses, and the second `-m` left out when there is no body; for most changes nothing else is needed
-- Count a test that skips on some system in `src/test/skipped.json`, and lower the count of sleeps in `lessons.test.ts` once one goes, in the commit that does it, as CI's skipped job compares the counts only once every shard has passed, and tests of Windows alone failed it after every test passed
-- Commit a file that must stay executable, as `.githooks/commit-msg`, by the same chain but with `git add --chmod=+x <path> && git commit -m ...` without paths, once nothing else is staged, as `git commit -- <paths>` takes each mode from the working tree, which on Windows marks nothing executable, and stored the hook as a plain file
-- Read every commit an agent made before pushing it, `git log origin/main..main` after a `git fetch`, as two pushed unread carried problems a review then found; name in an agent's brief what a commit of it needs beyond the code, as the counts above
-- After committing to `main`, run `npm --prefix app run push` in the background; it pushes without force, then watches the CI run of the pushed commit, exiting with 1 when the push fails or as soon as a job of the run has failed, naming the job and the command that reads its log while the other jobs still run, and 2 when it pushed but could not watch CI; when it says a job never got a machine from GitHub, no commit caused it: run the job again as it says, once the run has ended
-- Run the chain of a commit and the push never through a pipe such as `tail`, `grep`, `head` or `Select-Object`, as a pipe ends with the code of its last command and hides a failure, and their output is short as it is
-- After adding, splitting or slowing down end-to-end files, run `npm --prefix app run durations` once CI of `main` has passed, and commit `src/test/durations.json`, which CI balances its shards by
-
-## When CI fails
-
-- Read every failure, of your commits or not, and every failed job of a run once it has ended, not only the one `push` names first; run a job again only when GitHub gave it no machine or failed an action of its own, as most failures taken for flaky in one week were bugs of the app
-- When CI fails because of one of your commits, read the failed job's log, run what failed locally by path, and fix it in a new commit; a failure only on macOS or Linux may pass here, so fix it from the log
-- Read what a failure of CI logged before stressing it, and when it says too little to find its cause, have the tests or the app log what would, in every run, rather than on a branch of a stress run, so its next failure in CI explains itself: an app that did not quit logs what it still holds every 2 seconds of its quit, and a test that waited too long tells what it read
-- Read what an end-to-end test that timed out printed of its apps: their windows, the CPU of their processes, where DevTools paused each page, the steps the test told, and on Windows the native stacks cdb printed; a frame of `electron` names the nearest export, so look up its return address less the start of `electron` in the list of modules in the `electron.exe.sym` of `electron-v<version>-win32-x64-symbols.zip` of the release, whose `FUNC` lines give each function's start and size in hex
-- Take no missing line of the log for a step the app never took before reading what logs it: the app drops a line of the page that repeats the one before it, so a reload laid out as the last one logged no layout, and a page taken for stalled 33 s had come back at once
-- Run end-to-end files here to reproduce a mechanism at will, as with the CPU throttled, a stall forced or the window sized as CI's, never to conclude a failure of CI is gone: a pass here proves nothing at the sizes and speeds of CI's machines, where a snap of the rows that passed 8 runs here failed 3 of 3
-
-## Flaky tests
-
-- Fix a flaky test at its cause, in the app or in the test, never by a retry, a skip or a longer limit, which hide a failure as well as cure it
-- Hold a limit of time to what the app does itself, and give what follows outside it, the teardown of Chromium and of the system, a bound only a hang outlasts: the end-to-end tests wait 10 s for the app to log its quit and 30 s more for its process to end, as the busy Macs of CI starved Chromium's teardown past 10 s after the app had quit, while one limit over both failed them and a longer one would have let a quit of the app's own hang
-- Reproduce a flaky test before fixing it: with `npx vitest run <file> -t '<name>' --repeats 20`, or an end-to-end one, whose file starts the app once, by running its file again and again, never by rerunning its project or its CI run; one that fails only in CI, or on a system not at hand, with `gh workflow run stress.yml --ref <branch> -f os=<ubuntu-latest, macos-latest or windows-latest> -f files=<files> -f times=<count>`, which shares the runs between 5 machines of that system at once, or as many as `-f jobs=<count>` asks, and stops them all at the first failure, or runs every time with `-f every=true` to measure how often they fail, from a branch pushed for it and deleted after
-- Stress a change to how lists scroll or lay out on the machines of CI before pushing it, by its files with `stress.yml`, for the reason above
-- Stress on Linux or Windows rather than macOS when the test failed there too, or when it fails on every system: a machine of macOS took 5 to 15 minutes to start a third of the time in one day, or never started, and one of Linux or Windows a few seconds; push nothing to `main` while 5 jobs of macOS stress, as CI waits for the machines they hold
-- Stress a test that fails only in CI first by its file alone, a run taking seconds, and only once that never fails by every file of the shard its job ran, a run of which took 7 to 9 minutes on macOS: a menu that never settled failed 3 runs of 5 of its shard on Windows yet none of its file alone, and was taken for flaky
-- Run as many times as the rate a test failed at asks, `ln(0.05) / ln(1 − rate)` for 95%: about 4 to see or to rule out a failure of 60%, 20 of 14%, 60 of 5% and 180 of 1 in 60, the runs before a fix measuring the rate and those after proving it; below a few percent, find the mechanism from logs or a reproduction made at will rather than by more runs; take a commit for stable only by such counts, never a round number, as 20 clean runs of CI hid a failure of its 22nd
-- Watch a run of CI or stress with `gh run watch <run> --interval 60` or a check a minute, never the default watch, which asks every 3 seconds: three agents watching their stress runs used up the 5000 calls an hour of GitHub's API, and every `gh` command failed for a quarter of an hour
-- The unit tests share their workers, a file after another in one, their order shuffled each run by a seed it prints: a file that leaves a global, an environment variable, the working folder, an export of a built-in module or an act of React changed fails at its end, naming it; a unit test that fails only after other files is reproduced with `npx vitest run --project unit --maxWorkers=1 --sequence.seed=<seed> <the files>`, which runs them in one worker in that order
-
-## Writing end-to-end tests
-
-### Waiting for the page
-
-- Take what a page shows for settled with `untilSettled`, never after a sleep or two reads alike, and with `untilDrawnSettled` from reads after a frame drawn when it is what the page left on screen, as a page whose frames stalled on macOS ran no scroll listener for a second and was read between rows, and a list still gliding after a sleep of 500 ms on a busy Mac had not yet shown the row it moved to
-- Read what glides, or a place a page shows only for a moment, as where a touchpad stroke is held for 120 ms before it settles, from the places the page painted, recorded at each frame as `recordPainted` does, timing a stall from the frame drawn, never from reads of the test in between, and wait for two frames with `onceTwoFramesDrawn` before each place read of what glides: a slow machine of CI may draw no frame for half a second, and the reads of a diff on a busy machine missed the place held and the glide after it
-- Read a picture of a window taken by `capturePage` only once it shows a stamp the page painted after it was asked for, as `shot` of `cursorAppFixtures.ts` does, as it copies the last frame the page drew, and a test of the cursor on macOS read the character the test before had left under the block
-- Record what a page shows only for a moment, as the opening, from the start of the page by a preload that a hook given to Electron with `-r` registers on the session before `ready`, as `openingWatch.ts` does, never by waiting for it, as the page's own start can keep its main thread from a wait until it is gone, nor by an init script added once the app is launched, as the first page loaded before one on Linux
-- Press a key only once what handles it has the focus, and click a row only once it rests, as `fileRow` and `commitRow` do, as a click on a commit right after a page loaded fell on the row above once the list moved down 10 pixels on Linux
-- Take no placeholder of a list still reading for a row it shows: a git tab reading on a busy machine drew 20 placeholder rows under Reading…, and a test that counted them measured the height of its list before the commits came
-- Wait for a folder the app changes to hold all it leaves, never read it once the first file shows, as the commander links a file copied or renamed under its new name before it unlinks the old one, and a test read a copy's `.part` beside it
-
-### Windows, scales and machines
-
-- Rely on no window width, frame rate or speed of the machine: compare positions and sizes within a fraction of a pixel, never exactly, as CI runs Windows at 125% and the rest at 100%, nightly at 150% and 175%, while other screens scale by other fractions, and run a test that measures the page under a condition CI lacks, as another scale, before trusting it
-- Point a test only at what is in sight in the smallest window CI opens, about 1097 by 589 at 175% on its 1920 by 1080 screen, and have the helper that finds the point fail once it falls outside the view, as three canvas tests clicked below the canvas at 175% and timed out waiting for nodes never placed
-- Take the rows and tiles a list draws on its canvas for those in sight, never for every one it lists, as a side of the commander scrolled to its last tile rests a whole row down and a test that waited for all 8 tiles failed every night at 150% and 175%, and scroll a list to a row out of sight before clicking it
-- Wait for a window sized by a test to be narrower or wider than it was, never as wide as asked: at 125% a window standing between two device pixels came out a device pixel wider than asked, and a test that waited for 500 waited for ever on 502
-
-### State, files and programs
-
-- Start each end-to-end test of a shared app from a state of its own in a `beforeEach`, never from where the test before it left off, as one failure inside a folder failed the two tests after it, and one left in thumbnails failed the 7 after it
-- Show the view a `finally` reads before it reads it, and let go there of any button a test holds, as a failure may have left another view shown or a button pressed: a `finally` that waited on the rows of the commander while a diff stayed shown hid the real failure, and a scrollbar button left held took the next test's click
-- Close an app a test of your own starts in a `finally`, as one that timed out first left its windows open
-- Write a file the app watches with `writeWhole`, which puts it in place whole, or with `writeOver` when it must keep its size and identity, never by emptying it first, as `writeFileSync` and `writeWhenFree` do, as the app read an empty settings file and reloaded its pages under a test
-- Start no installed program a test doesn't need, as `gh`, whose first start took 9 seconds in CI
-- Search every end-to-end file for the buttons, bars and lists a new control or group of F1 joins, and run each one found before pushing, as picking them by their topic missed four files that failed on every system in CI
-
-## Measuring performance
-
-- Measure in `app/` with `npm run perf -- --runs=<count> --against=<commit> <files> -t '<part of a name>'`; `scripts/perf.mts` and the scenarios of `src/test/perf/` say the rest, their switches the `FASTFORWARD_PERF_` variables they read
-- Measure a change to how text is drawn over the heavy files of `scripts/playground/heavyFiles.mts` too, each made the worst case of one cost and `nemesis.js` of all of them in every line, kept in the `perf` folder of the playground of files to look at, in the viewer, the editor, the diff and the git tab, with `src/test/perf/heavy.perf.test.ts -t '<file>.*<wrapped or unwrapped>.*<view> <scenario>'`, as files of ordinary code and prose hid what a screen of tokens, of tabs or of wide characters costs; another file is measured the same way with `FASTFORWARD_PERF_FILE` and `src/test/perf/file.perf.test.ts`
-- Compare only with `--against`, at the refresh rate the table names, one run at a time with nothing else working the machine
-- Start from `Main work a step ms`, which counts the work between the frames too: `Frame work` misses it, and `Janky %` rises as work moves into the frames and falls while something animates on the compositor
-- Hold a scenario to having moved what it measures, as one that moved nothing looks fast
-- Prove a cause with the cheapest hack, measured against the commit, before building its fix
-
-## Lessons learned
-
-- When a mistake cost a second try, add what to do instead, and why, to the section of this file it belongs to
-- When a test can check it, add the lesson as a test in `app/src/test/lessons.test.ts` instead
+- For UI/visual/rendering changes, inspect the running app across affected states at 100%, 125%, and 150% (pixel-diff against the prior commit where output should match).
+- When adding a control or F1 shortcut group, search `app/src/test/e2e` for affected bars, lists, and buttons and run every matching file before pushing.
+- Stress list-scrolling or layout changes on CI with `stress.yml` before pushing (see `docs/WORKFLOW-CI.md`).
+- Commit from the repo root only after checks, unit tests, and build pass — naming only your files and **never piping** (pipes hide failing exit codes):
+  `npm --prefix app run verify:fast && npm --prefix app run build && git add <paths> && git commit -m '<header>' -m '<bullets, one per line>' -- <paths>`
+  Omit the second `-m` when there is no body; never pass a third `-m` (adds a blank line the commit-msg hook rejects).
+- Commit housekeeping (include in the same commit, and name in subagent briefs):
+  - Tests skipped on any OS: update `app/src/test/skipped.json` (CI checks skip counts only after all shards pass).
+  - Removed fixed e2e sleeps: lower `fixedSleeps` in `app/src/test/lessons.test.ts`.
+  - Files that must stay executable on Windows (e.g. `.githooks/commit-msg`): stage with `git add --chmod=+x <path>` and commit without `-- <paths>` once nothing else is staged (`-- <paths>` reads non-executable mode from the Windows working tree).
+- Review every subagent commit (`git fetch && git log origin/main..main`) before pushing.
+- After committing to `main`, run `npm --prefix app run push` in the background (never piped). It pushes without force and watches CI (exiting 1 on push failure or on the first failed job while others still run, and 2 if pushed but unwatched — see `docs/WORKFLOW-CI.md` on failure).
+- After adding, splitting, or slowing down e2e files, once `main` CI has passed, run `npm --prefix app run durations` and commit `app/src/test/durations.json`.

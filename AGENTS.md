@@ -23,6 +23,16 @@ Always read these files before starting, no matter what.
 
 ### Situational reads
 
+#### Workflows
+
+Read the relevant playbook when doing that kind of work.
+
+| File | When to read |
+| --- | --- |
+| [docs/WORKFLOW-E2E.md](docs/WORKFLOW-E2E.md) | Writing, editing, or debugging `*.electron.test.ts` tests or `app/src/test/e2e/` helpers |
+| [docs/WORKFLOW-CI.md](docs/WORKFLOW-CI.md) | Debugging CI failures, flaky tests, or `stress.yml` runs |
+| [docs/WORKFLOW-PERF.md](docs/WORKFLOW-PERF.md) | Measuring or optimizing performance, or running/writing `*.perf.test.ts` benchmarks (`npm run perf`) |
+
 #### Features
 
 Feature lists with implementation states. Read the relevant file(s) below before changing, reviewing, or documenting behavior in that area. Always read [docs/FEATURES.md](docs/FEATURES.md) first for the legend and table rules before reading or editing any `FEATURES-*.md` file.
