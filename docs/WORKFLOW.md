@@ -22,6 +22,12 @@ Recommendations for fast, safe iteration (use judgement and say so when deviatin
   - `.perf` — Electron performance benchmarks (run via `npm run perf`, never `npm run build`; see `docs/WORKFLOW-PERF.md`)
 - `src/test/build/` (`packaging` project — bundling, fuses, installer, CLI scripts) is also excluded from `test:unit`; run matching files by path when changing build/packaging config.
 
+## Reviewing
+
+- Before committing or handing a non-trivial change set to the user for review (skip only for trivial, mechanical, or user-dictated edits such as `durations.json`, release bumps, or one-line typos), get an independent sign-off from a fresh-context, read-only reviewer (e.g. a subagent using the parent's model, not a downgraded fast model) once targeted tests pass:
+  - Keep the brief neutral — point it at the change set and ask it to check correctness, edge cases, missed call sites or docs, architectural invariants, and test strength (false negatives or brittle assertions) against the codebase.
+  - Fix every verified Medium+ finding (Low findings are optional; re-check and explain rather than apply any disputed claim). If Medium+ fixes were made, send the revised change set back to the same reviewer to verify the fixes (cap at 3 rounds; if still disputed, take the safer code-verified call and note the disagreement in your report).
+
 ## Committing and pushing
 
 - For UI/visual/rendering changes, inspect the running app across affected states at 100%, 125%, and 150% (pixel-diff against the prior commit where output should match).
@@ -34,6 +40,5 @@ Recommendations for fast, safe iteration (use judgement and say so when deviatin
   - Tests skipped on any OS: update `app/src/test/skipped.json` (CI checks skip counts only after all shards pass).
   - Removed fixed e2e sleeps: lower `fixedSleeps` in `app/src/test/lessons.test.ts`.
   - Files that must stay executable on Windows (e.g. `.githooks/commit-msg`): stage with `git add --chmod=+x <path>` and commit without `-- <paths>` once nothing else is staged (`-- <paths>` reads non-executable mode from the Windows working tree).
-- Review every subagent commit (`git fetch && git log origin/main..main`) before pushing.
 - After committing to `main`, run `npm --prefix app run push` in the background (never piped). It pushes without force and watches CI (exiting 1 on push failure or on the first failed job while others still run, and 2 if pushed but unwatched — see `docs/WORKFLOW-CI.md` on failure).
 - After adding, splitting, or slowing down e2e files, once `main` CI has passed, run `npm --prefix app run durations` and commit `app/src/test/durations.json`.
