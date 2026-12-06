@@ -7,7 +7,7 @@ import { afterAll, beforeAll, suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
 import { baseSettings, launchApp } from './appLaunch';
 import { barOf, barParts, type Axis } from './scrollbarsShown';
-import { onceDrawn } from './waits';
+import { onceDrawn, untilDrawnSettled } from './waits';
 import { longLines } from './wrappingSamples';
 import { waitFor } from '../helpers/fixtures';
 import { viewerRows, viewerTexts } from './cellsSeen';
@@ -346,8 +346,11 @@ suite('App at a scale of 125%', () => {
     ).catch(async (error: unknown) => {
       throw new Error(`${String(error)}, the list: ${await listStood(list)}`);
     });
-    await page.waitForTimeout(500);
-    assert.ok((await below()) >= -0.01, String(await below()));
+    const rested = await untilDrawnSettled(
+      async () => ({ drew: await onceDrawn(page), value: await below() }),
+      'the row moved to at rest',
+    );
+    assert.ok(rested >= -0.01, String(rested));
   });
 
   test('draws the line of each column on whole device pixels, so what stands against it meets it', async () => {
@@ -616,21 +619,28 @@ suite('App at a scale of 125%', () => {
     for (let step = 0; step < 45; step++) {
       await page.keyboard.press('ArrowDown');
     }
-    await page.waitForTimeout(500);
-    const selected = (await commitsSeen(page)).find((row) => row.selected);
-    const below = await list.evaluate(
-      (element, bottom) => {
-        const column = element.closest('.column');
-        if (!column || bottom === undefined) {
-          return Number.NaN;
-        }
-        const line = parseFloat(
-          getComputedStyle(column).getPropertyValue('--column-line'),
-        );
-        return column.getBoundingClientRect().bottom - line - bottom;
+    const bottom = await untilDrawnSettled(
+      async () => {
+        const drew = await onceDrawn(page);
+        const selected = (await commitsSeen(page)).find((row) => row.selected);
+        return {
+          drew,
+          value: selected && selected.top + selected.height,
+        };
       },
-      selected && selected.top + selected.height,
+      'the commit moved to at rest in sight',
+      { accepted: (value) => value !== undefined },
     );
+    const below = await list.evaluate((element, end) => {
+      const column = element.closest('.column');
+      if (!column) {
+        return Number.NaN;
+      }
+      const line = parseFloat(
+        getComputedStyle(column).getPropertyValue('--column-line'),
+      );
+      return column.getBoundingClientRect().bottom - line - end;
+    }, bottom ?? Number.NaN);
     assert.ok(below >= -0.01, String(below));
   });
 
