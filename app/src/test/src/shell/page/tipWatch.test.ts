@@ -12,6 +12,8 @@ function page(delay = 500) {
       '<p id="plain"></p>',
       '<span id="cut" data-tip="a/long/path.ts" data-tip-cut><i id="inner"></i></span>',
       '<div id="cells" data-tip-source><canvas id="canvas"></canvas></div>',
+      '<div id="list"><button id="row" data-tip="Row"></button></div>',
+      '<div id="aside"></div>',
     ].join(''),
   );
   const { document } = dom.window;
@@ -207,6 +209,30 @@ suite('The tooltips of the page', () => {
       over('wrap');
       after(500);
       assert.strictEqual(said(), 'Wrap');
+    } finally {
+      close();
+    }
+  });
+
+  test('keep the tooltip shown or still to come over an element a scroll elsewhere in the page moves nothing of, as a viewer scrolling its text into place as it comes in, and hide it at a scroll of what holds it or of the view whose characters it names', () => {
+    const { over, moveOver, after, said, told, by, close } = page();
+    try {
+      over('wrap');
+      after(200);
+      told('scroll', by('aside'));
+      after(300);
+      assert.strictEqual(said(), 'Wrap');
+      told('scroll', by('aside'));
+      assert.strictEqual(said(), 'Wrap');
+      over('row');
+      assert.strictEqual(said(), 'Row');
+      told('scroll', by('list'));
+      assert.strictEqual(said(), undefined);
+      over('canvas');
+      moveOver('canvas', 15);
+      assert.strictEqual(said(), 'cell 1');
+      told('scroll', by('cells'));
+      assert.strictEqual(said(), undefined);
     } finally {
       close();
     }

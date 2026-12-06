@@ -22,7 +22,6 @@ const hiding = [
   'pointerdown',
   'keydown',
   'wheel',
-  'scroll',
   'dragstart',
   'contextmenu',
 ] as const;
@@ -43,7 +42,13 @@ const isCut = (element: Element) =>
 const isElement = (target: unknown): target is Element =>
   typeof target === 'object' && target !== null && 'closest' in target;
 
-type TipUnder = (x: number, y: number) => Element | undefined;
+const isNode = (target: unknown): target is Node =>
+  typeof target === 'object' && target !== null && 'contains' in target;
+
+interface TipUnder {
+  readonly source: Element;
+  readonly at: (x: number, y: number) => Element | undefined;
+}
 
 function tipUnderOf(target: EventTarget | null): TipUnder | undefined {
   const source = isElement(target) ? target.closest(`[${tipSource}]`) : null;
@@ -52,9 +57,12 @@ function tipUnderOf(target: EventTarget | null): TipUnder | undefined {
   }
   const { tipUnder } = source;
   return typeof tipUnder === 'function'
-    ? (x, y) => {
-        const found: unknown = tipUnder.call(source, x, y);
-        return isElement(found) ? found : undefined;
+    ? {
+        source,
+        at: (x, y) => {
+          const found: unknown = tipUnder.call(source, x, y);
+          return isElement(found) ? found : undefined;
+        },
       }
     : undefined;
 }
@@ -66,6 +74,7 @@ export function watchTips(
 ): TipWatch {
   const listeners = new Set<() => void>();
   let under: Element | undefined;
+  let underPlace: Element | undefined;
   let shown: ShownTip | undefined;
   let due: (() => void) | undefined;
   let hiddenAt = -Infinity;
@@ -92,13 +101,14 @@ export function watchTips(
     shown = { tip, anchor };
     listeners.forEach((listener) => listener());
   };
-  const over = (anchor: Element | undefined) => {
+  const over = (anchor: Element | undefined, place = anchor) => {
     if (anchor === under) {
       return;
     }
     const warm = shown !== undefined || clock.now() - hiddenAt < warmFor;
     hide();
     under = anchor;
+    underPlace = place;
     if (anchor === undefined) {
       return;
     }
@@ -133,15 +143,28 @@ export function watchTips(
       typeof event.clientX === 'number' &&
       typeof event.clientY === 'number'
     ) {
-      over(tipUnder(event.clientX, event.clientY));
+      over(tipUnder.at(event.clientX, event.clientY), tipUnder.source);
       return;
     }
     if (shown !== undefined && !shown.anchor.isConnected) {
       hide();
     }
   };
+  const onScroll = (event: Event) => {
+    const { target } = event;
+    if (
+      underPlace !== undefined &&
+      isNode(target) &&
+      !target.contains(underPlace) &&
+      !underPlace.contains(target)
+    ) {
+      return;
+    }
+    hide();
+  };
   const view = page.defaultView;
   page.addEventListener('pointerover', onOver, true);
+  page.addEventListener('scroll', onScroll, true);
   page.addEventListener('pointerout', onOut, true);
   page.addEventListener('pointermove', onMove, true);
   for (const type of hiding) {
@@ -159,6 +182,7 @@ export function watchTips(
       page.removeEventListener('pointerover', onOver, true);
       page.removeEventListener('pointerout', onOut, true);
       page.removeEventListener('pointermove', onMove, true);
+      page.removeEventListener('scroll', onScroll, true);
       for (const type of hiding) {
         page.removeEventListener(type, hide, true);
       }
