@@ -113,7 +113,7 @@ export function followRows(
     const to = Math.max(0, Math.min(max(), top));
     if (!glides || !smooth()) {
       settle();
-      place(to);
+      place(snap(to, Math.sign(to - element.scrollTop)));
       return;
     }
     const target = snap(to);

@@ -56,6 +56,7 @@ function followed(
     top: () => top,
     end: () => following.end(),
     glidingTo: () => following.glidingTo(),
+    scrollTo: (to: number) => following.scrollTo(to, true),
     revealed: async (reveal: (seen: number) => number | undefined) => {
       following.reveals();
       const to = reveal(top);
@@ -472,6 +473,22 @@ suite('Following a list scrolled by hand', () => {
       );
     } finally {
       still.close();
+    }
+  });
+
+  test('puts a list on a whole row at once when asked to scroll between rows while scrolling does not glide, rather than there and then onto a row as the browser tells of the scroll, as Page Down in the diff moves a view less a row, which in a view not a whole number of rows tall left it between rows until the scroll was told, where a test read it as a glide', () => {
+    const list = followed(false);
+    try {
+      list.scrollTo(370);
+      const atOnce = list.top();
+      list.scrolled();
+
+      assert.deepStrictEqual(
+        [atOnce, list.top(), list.glided()],
+        [380, 380, []],
+      );
+    } finally {
+      list.close();
     }
   });
 });
