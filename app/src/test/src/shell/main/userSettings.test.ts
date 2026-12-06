@@ -298,7 +298,7 @@ suite('User settings file', () => {
 
   test('keeps a same-size change made to the file while saving when its 64-bit inode changes by one above 2^53, where float64 loses precision', async () => {
     fs.writeFileSync(file, '{"a":1}\n');
-    const realFile = fs.realpathSync(file);
+    const realFile = fs.realpathSync.native(file);
     const user = new UserSettings(defaults, file);
     let ino = 17_451_448_559_236_875n;
     const stat = fs.promises.stat.bind(fs.promises);
