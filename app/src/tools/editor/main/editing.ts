@@ -1,4 +1,3 @@
-import { hasCode } from '../../../lib/shared/errors';
 import { basename } from 'node:path';
 import type { Page } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';
@@ -6,7 +5,6 @@ import type { Sentence } from '../../../lib/shared/sentences';
 import {
   type EditorToHost,
   type EditorToWebview,
-  type EncodingSource,
   type EndingSource,
   type TextShown,
 } from '../shared/protocol';
@@ -14,7 +12,7 @@ import {
   isTextEncoding,
   type TextEncoding,
 } from '../../../components/encodings/shared/textEncodings';
-import { EditedText } from './editedText';
+import type { EditedText } from './editedText';
 import type { EditingAccess, EditingShell } from './editingAccess';
 import { keepCopy, recoveredOf, recoveryKey } from './editedRecovery';
 import {
@@ -24,18 +22,13 @@ import {
   ReadOnlyFile,
 } from '../../../lib/main/fileSaving';
 import { reasonOf } from '../../../lib/main/reasons';
-import { rulesOf, type TextRules } from './textDefaults';
-import { decodedText } from './textCodec';
-import { looksBinary } from '../../../components/encodings/main/encodingDetection';
 import { bytesVersion } from '../../../lib/main/fileVersions';
 import {
-  foundIn,
-  sourcesOf,
-  startBytes,
-  textEncodingOf,
-} from './encodingSources';
-
-export const maxEditedBytes = 50 * 1024 * 1024;
+  loadEditedFile,
+  refusalOf,
+  savedReadOf,
+  type Read,
+} from './editingLoad';
 
 const maxKeptState = 16 * 1024 * 1024;
 
@@ -59,17 +52,6 @@ export type EditingMessage = Extract<
 export interface Overwriting {
   readonly readOnly?: boolean;
   readonly changed?: boolean;
-}
-
-interface Read {
-  readonly text: EditedText | undefined;
-  readonly size?: number;
-  readonly error?: Sentence;
-  readonly made: boolean;
-  readonly stamp: string | undefined;
-  readonly rules?: TextRules;
-  readonly startAt?: number;
-  readonly encodings?: readonly EncodingSource[];
 }
 
 export interface ViewedStart {
@@ -114,21 +96,8 @@ export class Editing {
     private readonly shell: EditingShell,
   ) {}
 
-  async refusal(file: string, named = file): Promise<Sentence | undefined> {
-    const stat = await this.access.statFile(file);
-    if (stat === undefined) {
-      return undefined;
-    }
-    if (stat.folder) {
-      return strings.editor.folder(named);
-    }
-    if (stat.size > maxEditedBytes) {
-      return strings.editor.tooLarge(named);
-    }
-    const start = await this.access.readStart(file);
-    return looksBinary(start) && textEncodingOf(start) === undefined
-      ? strings.editor.binary(named)
-      : undefined;
+  refusal(file: string, named = file): Promise<Sentence | undefined> {
+    return refusalOf(this.access, file, named);
   }
 
   startAt(file: string, start: ViewedStart): void {
@@ -211,28 +180,27 @@ export class Editing {
     }
     const start = this.starts.get(file);
     this.starts.delete(file);
-    const loading = this.load(file, 0, start?.encoding, start?.byte).then(
-      (read): Opened => {
-        const recovered = recoveredOf(
-          this.access.recovery,
-          tab,
-          file,
-          read.text,
-        );
-        return {
-          file,
-          readOnly: this.access.readOnly(file),
-          read: recovered === undefined ? read : { ...read, text: recovered },
-          ...(start?.encoding !== undefined && { chosen: start.encoding }),
-          changed: recovered !== undefined,
-          outside: false,
-          untold: false,
-          saving: false,
-          stop: noWatching,
-          ...(recovered !== undefined && { recovered: true }),
-        };
-      },
-    );
+    const loading = loadEditedFile(
+      this.access,
+      file,
+      0,
+      start?.encoding,
+      start?.byte,
+    ).then((read): Opened => {
+      const recovered = recoveredOf(this.access.recovery, tab, file, read.text);
+      return {
+        file,
+        readOnly: this.access.readOnly(file),
+        read: recovered === undefined ? read : { ...read, text: recovered },
+        ...(start?.encoding !== undefined && { chosen: start.encoding }),
+        changed: recovered !== undefined,
+        outside: false,
+        untold: false,
+        saving: false,
+        stop: noWatching,
+        ...(recovered !== undefined && { recovered: true }),
+      };
+    });
     this.opening.set(tab, { file, loading });
     try {
       const opened = await loading;
@@ -252,86 +220,6 @@ export class Editing {
         this.opening.delete(tab);
       }
     }
-  }
-
-  private async load(
-    file: string,
-    version: number,
-    chosen?: TextEncoding,
-    startByte?: number,
-  ): Promise<Read> {
-    const stamp = await this.access.stampOf(file);
-    const stat = await this.access.statFile(file).catch(() => undefined);
-    if (stat !== undefined && !stat.folder && stat.size > maxEditedBytes) {
-      return {
-        text: undefined,
-        error: strings.editor.tooLarge(file),
-        made: false,
-        stamp,
-      };
-    }
-    let bytes: Buffer;
-    try {
-      bytes = await this.access.readFile(file);
-    } catch (error) {
-      if (hasCode(error, 'ENOENT')) {
-        const defaults = await this.access.textDefaults?.(file, true);
-        return {
-          text: new EditedText(
-            {
-              ...decodedText(new Uint8Array(), defaults?.encoding ?? 'utf-8'),
-              bom: defaults?.bom ?? false,
-            },
-            defaults?.ending ?? 'lf',
-            version,
-          ),
-          made: true,
-          size: 0,
-          stamp: undefined,
-          ...rulesOf(defaults),
-          ...(defaults !== undefined && { encodings: defaults.charsets }),
-        };
-      }
-      return {
-        text: undefined,
-        error: strings.textFile.couldNotRead(file, reasonOf(error)),
-        made: false,
-        stamp,
-      };
-    }
-    const start = bytes.subarray(0, startBytes);
-    const marked = textEncodingOf(start);
-    const refusal =
-      bytes.length > maxEditedBytes
-        ? strings.editor.tooLarge(file)
-        : looksBinary(start) && marked === undefined
-          ? strings.editor.binary(file)
-          : undefined;
-    if (refusal !== undefined) {
-      return { text: undefined, error: refusal, made: false, stamp };
-    }
-    const codePage = await this.access.codePage();
-    const found = foundIn(bytes, codePage);
-    const encoding = chosen ?? found.encoding;
-    const decoded = decodedText(bytes, encoding);
-    const defaults = await this.access.textDefaults?.(
-      file,
-      decoded.ending === undefined,
-    );
-    return {
-      text: new EditedText(decoded, defaults?.ending ?? 'lf', version),
-      made: false,
-      size: bytes.length,
-      stamp,
-      ...rulesOf(defaults),
-      encodings: sourcesOf(found, chosen, codePage),
-      ...(startByte !== undefined && {
-        startAt: Math.min(
-          decodedText(bytes.subarray(0, startByte), encoding).text.length,
-          decoded.text.length,
-        ),
-      }),
-    };
   }
 
   private async changedOnDisk(tab: string, opened: Opened): Promise<void> {
@@ -379,7 +267,7 @@ export class Editing {
     keepsEdits = false,
   ): Promise<void> {
     const chosen = choice === 'auto' ? undefined : choice;
-    const read = await this.load(opened.file, 0, chosen);
+    const read = await loadEditedFile(this.access, opened.file, 0, chosen);
     if (this.opened.get(tab) !== opened) {
       return;
     }
@@ -698,26 +586,15 @@ export class Editing {
     text.saved(checkpoint);
     opened.savingOver = undefined;
     try {
-      const target = text.target().encoding;
-      const codePage = await this.access.codePage();
-      const found = foundIn(
-        Buffer.from(
-          written.bytes.buffer,
-          written.bytes.byteOffset,
-          written.bytes.byteLength,
-        ),
-        codePage,
+      const updated = await savedReadOf(
+        this.access,
+        opened.read,
+        written.bytes,
+        text.target().encoding,
+        opened.chosen,
       );
-      if (opened.chosen !== undefined || found.encoding !== target) {
-        opened.chosen = target;
-      }
-      opened.read = {
-        ...opened.read,
-        made: false,
-        size: written.bytes.length,
-        stamp: bytesVersion(written.bytes),
-        encodings: sourcesOf(found, opened.chosen, codePage),
-      };
+      opened.chosen = updated.chosen;
+      opened.read = updated.read;
     } finally {
       opened.saving = false;
     }
