@@ -113,7 +113,7 @@ suite('Syntax', () => {
     assert.ok(tokens.includes('string esbuild app'), JSON.stringify(lines));
   });
 
-  test('leaves the keys of JSON plain, quotes and all', async () => {
+  test('leaves the names of JSON keys plain while coloring their quotes as punctuation, like string quotes', async () => {
     assert.deepStrictEqual(
       await coloredText(
         'settings.json',
@@ -122,14 +122,31 @@ suite('Syntax', () => {
       {
         '0:0': [
           'keyword {',
-          'keyword :',
+          'keyword "',
+          'keyword ":',
           'keyword false,',
-          'keyword :',
+          'keyword "',
+          'keyword ":',
           'keyword "',
           'string 12px',
           'keyword \\n",',
-          'keyword :',
+          'keyword "',
+          'keyword ":',
           'number 2',
+          'keyword }',
+        ],
+      },
+    );
+    assert.deepStrictEqual(
+      await coloredText('settings.jsonc', '{ "solo": "one" }'),
+      {
+        '0:0': [
+          'keyword {',
+          'keyword "',
+          'keyword ":',
+          'keyword "',
+          'string one',
+          'keyword "',
           'keyword }',
         ],
       },

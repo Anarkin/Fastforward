@@ -49,7 +49,6 @@ const plainScopes = [
   'meta.embedded',
   'meta.template.expression',
   'support.type.property-name',
-  'punctuation.support.type.property-name',
   'entity.name.tag.yaml',
 ];
 
