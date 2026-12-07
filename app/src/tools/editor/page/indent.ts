@@ -1,6 +1,5 @@
 import { indentUnit } from '@codemirror/language';
 import {
-  Facet,
   StateField,
   type EditorState,
   type Extension,
@@ -51,11 +50,14 @@ export interface IndentRules {
   readonly tabSize?: FileTabSize;
 }
 
-const indentRules = Facet.define<IndentRules, IndentRules>({
-  combine: (values) => values[0] ?? {},
+const noRules: IndentRules = {};
+
+export const indentRulesField = StateField.define<IndentRules>({
+  create: () => noRules,
+  update: (rules) => rules,
 });
 
-const linesIndentField = StateField.define<string | undefined>({
+export const linesIndentField = StateField.define<string | undefined>({
   create: () => undefined,
   update: (unit) => unit,
 });
@@ -67,7 +69,7 @@ export const indentField = StateField.define<string>({
 });
 
 export function drawnTabSize(state: EditorState): number | undefined {
-  return state.facet(indentRules).tabSize?.size;
+  return state.field(indentRulesField, false)?.tabSize?.size;
 }
 
 export interface IndentShown {
@@ -80,14 +82,14 @@ export function indentShownOf(state: EditorState): IndentShown {
   return {
     indent: state.field(indentField),
     lines: state.field(linesIndentField, false),
-    rules: state.facet(indentRules),
+    rules: state.field(indentRulesField, false) ?? noRules,
   };
 }
 
 export function indentionOf(doc: Text, rules: IndentRules): Extension {
   const lines = shownIndent(doc);
   return [
-    indentRules.of(rules),
+    indentRulesField.init(() => rules),
     linesIndentField.init(() => lines),
     indentField.init(
       () => rules.indent ?? lines ?? rules.fallbackIndent ?? ' '.repeat(4),

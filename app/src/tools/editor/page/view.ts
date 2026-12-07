@@ -11,6 +11,7 @@ import {
   Compartment,
   EditorSelection,
   EditorState,
+  Prec,
   StateEffect,
 } from '@codemirror/state';
 import type { EditorSurface } from './surface';
@@ -163,10 +164,15 @@ export function useEditorView(
     let place: EditorPlace | undefined;
     let keepTimer: ReturnType<typeof setTimeout> | undefined;
     const keepState = (state: EditorState) => {
-      keepEditor({ state, version, place });
+      if (shown.awaiting) {
+        return;
+      }
+      const keptVersion = version;
+      const keptPlace = place;
+      keepEditor({ state, version: keptVersion, place: keptPlace });
       clearTimeout(keepTimer);
       keepTimer = setTimeout(
-        () => keepEditState(tab, version, keptJson(state, place)),
+        () => keepEditState(tab, keptVersion, keptJson(state, keptPlace)),
         stateKeepDelay,
       );
     };
@@ -186,6 +192,9 @@ export function useEditorView(
       cursor: pageCursorLook(),
       keys: {
         save: () => {
+          if (shown.awaiting) {
+            return;
+          }
           const fixes = savingFixes(shown.state);
           if (fixes !== undefined) {
             shown.dispatch(fixes);
@@ -204,6 +213,9 @@ export function useEditorView(
       },
       scrolling: scrollingNow,
       onUpdate: (update) => {
+        if (shown.awaiting) {
+          return;
+        }
         const converted = endingsChanged(update.transactions);
         const restored = keptRestored(update.transactions);
         if (update.docChanged && place !== undefined) {
@@ -224,8 +236,10 @@ export function useEditorView(
         if (update.transactions.some((each) => each.effects.length > 0)) {
           setIndentShown((before) => keptIndent(before, update.state));
         }
-        if (update.docChanged || update.selectionSet) {
+        if (update.docChanged || converted || restored || update.selectionSet) {
           keepState(update.state);
+        }
+        if (update.docChanged || update.selectionSet) {
           setStatus(statusOf(update.state, table));
         }
         const count = countOf(update.state);
@@ -238,7 +252,7 @@ export function useEditorView(
     let settling = false;
     let stopSettling = () => {};
     const onScroll = () => {
-      if (!settling) {
+      if (!settling && !shown.awaiting) {
         place = placeOf(shown);
         keepState(shown.state);
       }
@@ -273,7 +287,18 @@ export function useEditorView(
           }).state,
           kept.place,
         )
-      : mounted(EditorState.create({ extensions: [extensions, fieldsKept] }));
+      : mounted(
+          EditorState.create({
+            extensions: [
+              extensions,
+              fieldsKept,
+              Prec.highest(EditorState.readOnly.of(true)),
+              EditorState.transactionFilter.of((transaction) =>
+                transaction.docChanged ? [] : transaction,
+              ),
+            ],
+          }),
+        );
     setStatus(reused ? statusOf(shown.state, table) : undefined);
     setFindCount(reused ? countOf(shown.state) : undefined);
     setEndingsShown(reused ? endingsShownOf(shown.state) : undefined);
@@ -286,6 +311,7 @@ export function useEditorView(
       if (message.tab !== tab || message.type !== 'editedText') {
         return;
       }
+      clearTimeout(keepTimer);
       shown.awaiting = false;
       const head = shown.state.selection.main.head;
       version = message.shown.version;
@@ -364,8 +390,10 @@ export function useEditorView(
       stopSettling();
       clearTimeout(keepTimer);
       shown.scrollDOM.removeEventListener('scroll', onScroll);
-      keepEditor({ state: shown.state, version, place });
-      keepEditState(tab, version, keptJson(shown.state, place));
+      if (!shown.awaiting) {
+        keepEditor({ state: shown.state, version, place });
+        keepEditState(tab, version, keptJson(shown.state, place));
+      }
       shown.destroy();
       view.current = undefined;
     };

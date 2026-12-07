@@ -1,0 +1,367 @@
+import * as assert from 'node:assert';
+import { act } from 'react';
+import { EditorState } from '@codemirror/state';
+import { afterEach, beforeEach, suite, test, vi } from 'vitest';
+import { usesMacKeys } from '../../../../../lib/shared/keymap';
+import { terminalCells } from '../../../../../lib/page/cellTable';
+import { createShellStore, ShellStore } from '../../../../../shell/page/store';
+import type { EditorToHost } from '../../../../../tools/editor/shared/protocol';
+import { convertedTo } from '../../../../../tools/editor/page/endings';
+import { stateKeepDelay } from '../../../../../tools/editor/page/setup';
+import { linesWrapped } from '../../../../../tools/editor/page/surface';
+import { blanksShown } from '../../../../../tools/editor/page/text';
+import {
+  createEditorStore,
+  EditorStore,
+} from '../../../../../tools/editor/page/store';
+import { useEditorView } from '../../../../../tools/editor/page/view';
+import { noop } from '../../../../helpers/fixtures';
+import { mounted } from '../../../../helpers/mounted';
+
+const scale = 'devicePixelRatio';
+
+class FakeResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
+function Harness({
+  onView,
+}: {
+  readonly onView?: (view: ReturnType<typeof useEditorView>['view']) => void;
+}) {
+  const { host, view } = useEditorView(undefined, undefined);
+  onView?.(view);
+  return (
+    <div className="editor">
+      <div ref={host} />
+    </div>
+  );
+}
+
+const editingOf = (tab: string, version: number, readOnly = false) => ({
+  type: 'editing' as const,
+  tab,
+  file: `/tmp/${tab}.txt`,
+  version,
+  encoding: 'utf-8' as const,
+  ...(readOnly && { readOnly: true as const }),
+  endingSources: [] as const,
+  encodingSources: [] as const,
+});
+
+const textOf = (tab: string, text: string, version: number) => ({
+  type: 'editedText' as const,
+  tab,
+  shown: {
+    text,
+    version,
+    encoding: 'utf-8' as const,
+    bom: false,
+    ending: 'lf' as const,
+    strayEndings: [] as const,
+    keptBytes: [] as const,
+  },
+});
+
+suite('The editor view lifecycle', () => {
+  let savedScale: PropertyDescriptor | undefined;
+  let savedObserver: PropertyDescriptor | undefined;
+  let savedComputedStyle: PropertyDescriptor | undefined;
+
+  beforeEach(async () => {
+    savedScale = Object.getOwnPropertyDescriptor(globalThis, scale);
+    savedObserver = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'ResizeObserver',
+    );
+    savedComputedStyle = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'getComputedStyle',
+    );
+    Object.defineProperty(globalThis, scale, {
+      configurable: true,
+      writable: true,
+      value: 1,
+    });
+    Object.defineProperty(globalThis, 'ResizeObserver', {
+      configurable: true,
+      writable: true,
+      value: FakeResizeObserver,
+    });
+    Object.defineProperty(globalThis, 'getComputedStyle', {
+      configurable: true,
+      writable: true,
+      value: (element: Element) =>
+        element.ownerDocument.defaultView?.getComputedStyle(element) ?? {
+          marginLeft: '0',
+        },
+    });
+    await terminalCells();
+  });
+
+  afterEach(() => {
+    for (const [name, descriptor] of [
+      [scale, savedScale],
+      ['ResizeObserver', savedObserver],
+      ['getComputedStyle', savedComputedStyle],
+    ] as const) {
+      if (descriptor === undefined) {
+        Reflect.deleteProperty(globalThis, name);
+      } else {
+        Object.defineProperty(globalThis, name, descriptor);
+      }
+    }
+  });
+
+  test('does not cache the empty placeholder or send editState when leaving a tab or toggling readOnly while editedText is still in flight', async () => {
+    const sent: EditorToHost[] = [];
+    const shell = createShellStore(noop);
+    const editor = createEditorStore((message) => sent.push(message));
+    editor.getState().receive({ type: 'show', tab: '1', file: '/tmp/1.txt' });
+    editor.getState().receive(editingOf('1', 5));
+
+    let currentView: ReturnType<typeof useEditorView>['view'] | undefined;
+
+    await mounted(
+      <ShellStore.Provider value={shell}>
+        <EditorStore.Provider value={editor}>
+          <Harness
+            onView={(view) => {
+              currentView = view;
+            }}
+          />
+        </EditorStore.Provider>
+      </ShellStore.Provider>,
+      (main, window) => {
+        assert.ok(
+          sent.some(
+            (message) => message.type === 'readEdited' && message.tab === '1',
+          ),
+        );
+        assert.strictEqual(currentView?.current?.state.readOnly, true);
+        act(() => {
+          currentView?.current?.dispatch({
+            changes: { from: 0, insert: 'typed-early' },
+          });
+        });
+        assert.strictEqual(currentView?.current?.state.doc.toString(), '');
+        assert.deepStrictEqual(
+          sent.filter((message) => message.type === 'editText'),
+          [],
+        );
+        const saveEvent = new window.KeyboardEvent('keydown', {
+          key: 's',
+          code: 'KeyS',
+          ctrlKey: !usesMacKeys(),
+          metaKey: usesMacKeys(),
+          bubbles: true,
+          cancelable: true,
+        });
+        act(() => {
+          currentView?.current?.contentDOM.dispatchEvent(saveEvent);
+        });
+        assert.strictEqual(saveEvent.defaultPrevented, true);
+        assert.deepStrictEqual(
+          sent.filter((message) => message.type === 'saveText'),
+          [],
+        );
+        const scroller = main.querySelector('.editor-scroller');
+        assert.ok(scroller);
+        act(() => {
+          scroller.dispatchEvent(new window.Event('scroll'));
+        });
+        act(() => {
+          editor.getState().receive(editingOf('1', 5, true));
+        });
+        assert.strictEqual(editor.getState().keptEditor('1'), undefined);
+        assert.deepStrictEqual(
+          sent.filter((message) => message.type === 'editState'),
+          [],
+        );
+
+        act(() => {
+          editor.getState().receive({
+            type: 'show',
+            tab: '2',
+            file: '/tmp/2.txt',
+          });
+        });
+        assert.strictEqual(editor.getState().keptEditor('1'), undefined);
+        assert.deepStrictEqual(
+          sent.filter((message) => message.type === 'editState'),
+          [],
+        );
+      },
+    );
+  });
+
+  test('preserves an older cached state and avoids overwriting main state when leaving before a newer version arrives, and caches once editedText has arrived', async () => {
+    const sent: EditorToHost[] = [];
+    const shell = createShellStore(noop);
+    const editor = createEditorStore((message) => sent.push(message));
+    const older = { state: EditorState.create({ doc: 'old' }), version: 4 };
+    editor.getState().editorKeeper('1')(older);
+    editor.getState().receive({ type: 'show', tab: '1', file: '/tmp/1.txt' });
+    editor.getState().receive(editingOf('1', 5));
+
+    let currentView: ReturnType<typeof useEditorView>['view'] | undefined;
+
+    await mounted(
+      <ShellStore.Provider value={shell}>
+        <EditorStore.Provider value={editor}>
+          <Harness
+            onView={(view) => {
+              currentView = view;
+            }}
+          />
+        </EditorStore.Provider>
+      </ShellStore.Provider>,
+      () => {
+        act(() => {
+          editor.getState().receive({
+            type: 'show',
+            tab: '2',
+            file: '/tmp/2.txt',
+          });
+        });
+        assert.strictEqual(editor.getState().keptEditor('1'), older);
+        assert.deepStrictEqual(
+          sent.filter((message) => message.type === 'editState'),
+          [],
+        );
+
+        act(() => {
+          editor
+            .getState()
+            .receive({ type: 'show', tab: '1', file: '/tmp/1.txt' });
+          editor.getState().receive(editingOf('1', 5));
+        });
+        act(() => {
+          shell.setState((state) => ({
+            textView: {
+              ...state.textView,
+              wordWrap: true,
+              showWhitespace: true,
+            },
+          }));
+        });
+        act(() => {
+          editor.getState().receive(textOf('1', 'real text', 5));
+        });
+        assert.strictEqual(currentView?.current?.state.readOnly, false);
+        assert.strictEqual(
+          currentView?.current?.state.facet(linesWrapped),
+          true,
+        );
+        assert.strictEqual(
+          currentView?.current?.state.facet(blanksShown),
+          true,
+        );
+        act(() => {
+          currentView?.current?.dispatch({
+            changes: { from: 9, insert: '!' },
+          });
+        });
+        assert.strictEqual(
+          currentView?.current?.state.doc.toString(),
+          'real text!',
+        );
+        assert.ok(
+          sent.some(
+            (message) => message.type === 'editText' && message.tab === '1',
+          ),
+        );
+        act(() => {
+          editor.getState().receive({
+            type: 'show',
+            tab: '2',
+            file: '/tmp/2.txt',
+          });
+        });
+        const cached = editor.getState().keptEditor('1');
+        assert.strictEqual(cached?.version, 6);
+        assert.strictEqual(cached?.state.doc.toString(), 'real text!');
+        assert.ok(
+          sent.some(
+            (message) =>
+              message.type === 'editState' &&
+              message.tab === '1' &&
+              message.version === 6,
+          ),
+        );
+      },
+    );
+  });
+
+  test('keeps post-conversion state and history effects under the incremented version without leaking a pending pre-conversion timer', async () => {
+    vi.useFakeTimers();
+    try {
+      const sent: EditorToHost[] = [];
+      const shell = createShellStore(noop);
+      const editor = createEditorStore((message) => sent.push(message));
+      editor.getState().receive({ type: 'show', tab: '1', file: '/tmp/1.txt' });
+      editor.getState().receive(editingOf('1', 0));
+      let currentView: ReturnType<typeof useEditorView>['view'] | undefined;
+
+      await mounted(
+        <ShellStore.Provider value={shell}>
+          <EditorStore.Provider value={editor}>
+            <Harness
+              onView={(view) => {
+                currentView = view;
+              }}
+            />
+          </EditorStore.Provider>
+        </ShellStore.Provider>,
+        () => {
+          act(() => {
+            editor.getState().receive(textOf('1', 'a\nb', 0));
+          });
+          act(() => {
+            currentView?.current?.dispatch({
+              changes: { from: 0, insert: 'x' },
+            });
+          });
+          act(() => {
+            currentView?.current?.dispatch(convertedTo('crlf'));
+          });
+          assert.strictEqual(editor.getState().keptEditor('1')?.version, 2);
+
+          act(() => {
+            vi.advanceTimersByTime(stateKeepDelay);
+          });
+          const states = sent.filter(
+            (
+              message,
+            ): message is Extract<
+              EditorToHost,
+              { readonly type: 'editState' }
+            > => message.type === 'editState' && message.tab === '1',
+          );
+          assert.strictEqual(states.length, 1);
+          assert.strictEqual(states[0].version, 2);
+          const parsed: unknown = JSON.parse(states[0].state);
+          assert.ok(typeof parsed === 'object' && parsed !== null);
+          assert.deepStrictEqual(Reflect.get(parsed, 'historyEffects'), {
+            done: [
+              {
+                at: 1,
+                effects: [
+                  {
+                    type: 'setEndings',
+                    ending: 'lf',
+                    strayEndings: [],
+                  },
+                ],
+              },
+            ],
+          });
+        },
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

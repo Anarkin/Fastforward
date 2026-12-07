@@ -11,13 +11,14 @@ import {
 import { strings } from '../../../lib/shared/strings';
 import {
   droppedMapped,
+  EndingMark,
+  isLineEnding,
   marksAdded,
   marksDropped,
   marksListed,
   movedMarks,
   strayMarks,
   type DroppedMark,
-  type EndingMark,
   type LineEnding,
   type StrayEnding,
 } from '../shared/textMarks';
@@ -27,7 +28,12 @@ export interface Endings {
   readonly strays: RangeSet<EndingMark>;
 }
 
-const setEndings = StateEffect.define<Endings>();
+interface SentEndings {
+  readonly ending: LineEnding;
+  readonly strayEndings: readonly StrayEnding[];
+}
+
+const setEndings = StateEffect.define<SentEndings>();
 
 const restoredStrays = StateEffect.define<readonly DroppedMark<EndingMark>[]>({
   map: droppedMapped,
@@ -41,7 +47,10 @@ export const endingsField = StateField.define<Endings>({
       : value;
     for (const effect of transaction.effects) {
       if (effect.is(setEndings)) {
-        next = effect.value;
+        next = {
+          ending: effect.value.ending,
+          strays: strayMarks(transaction.newDoc, effect.value.strayEndings),
+        };
       }
       if (effect.is(restoredStrays)) {
         next = {
@@ -93,7 +102,7 @@ export const endingsUndone = invertedEffects.of((transaction) => {
     : [];
   return [
     ...(transaction.effects.some((effect) => effect.is(setEndings))
-      ? [setEndings.of(before)]
+      ? [setEndings.of(endingsSent(before))]
       : []),
     ...(dropped.length > 0 ? [restoredStrays.of(dropped)] : []),
   ];
@@ -101,7 +110,7 @@ export const endingsUndone = invertedEffects.of((transaction) => {
 
 export function convertedTo(ending: LineEnding): TransactionSpec {
   return {
-    effects: setEndings.of({ ending, strays: RangeSet.empty }),
+    effects: setEndings.of({ ending, strayEndings: [] }),
     userEvent: 'convert',
   };
 }
@@ -163,3 +172,94 @@ export const conversionsOf = (
       ([other, count]) => other !== ending && count > 0,
     ),
   }));
+
+export type SerializedEndingEffect =
+  | {
+      readonly type: 'setEndings';
+      readonly ending: LineEnding;
+      readonly strayEndings: readonly StrayEnding[];
+    }
+  | {
+      readonly type: 'restoredStrays';
+      readonly strays: readonly StrayEnding[];
+    };
+
+export function endingEffectToJson(
+  effect: StateEffect<unknown>,
+): SerializedEndingEffect | undefined {
+  if (effect.is(setEndings)) {
+    return {
+      type: 'setEndings',
+      ending: effect.value.ending,
+      strayEndings: effect.value.strayEndings,
+    };
+  }
+  if (effect.is(restoredStrays)) {
+    return {
+      type: 'restoredStrays',
+      strays: effect.value.map(({ at, mark }) => ({
+        at,
+        ending: mark.ending,
+      })),
+    };
+  }
+  return undefined;
+}
+
+function validStrays(value: unknown): readonly StrayEnding[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const strays: StrayEnding[] = [];
+  const seen = new Set<number>();
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null) {
+      return undefined;
+    }
+    const at: unknown = Reflect.get(item, 'at');
+    const ending: unknown = Reflect.get(item, 'ending');
+    if (
+      typeof at !== 'number' ||
+      !Number.isSafeInteger(at) ||
+      at < 0 ||
+      seen.has(at) ||
+      !isLineEnding(ending)
+    ) {
+      return undefined;
+    }
+    seen.add(at);
+    strays.push({ at, ending });
+  }
+  return strays;
+}
+
+export function endingEffectFromJson(
+  value: unknown,
+): StateEffect<unknown> | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const type: unknown = Reflect.get(value, 'type');
+  if (type === 'setEndings') {
+    const ending: unknown = Reflect.get(value, 'ending');
+    const strayEndings = validStrays(Reflect.get(value, 'strayEndings'));
+    if (
+      !isLineEnding(ending) ||
+      strayEndings === undefined ||
+      strayEndings.some((each) => each.ending === ending)
+    ) {
+      throw new RangeError('Invalid setEndings history effect');
+    }
+    return setEndings.of({ ending, strayEndings });
+  }
+  if (type === 'restoredStrays') {
+    const strays = validStrays(Reflect.get(value, 'strays'));
+    if (strays === undefined) {
+      throw new RangeError('Invalid restoredStrays history effect');
+    }
+    return restoredStrays.of(
+      strays.map(({ at, ending }) => ({ at, mark: new EndingMark(ending) })),
+    );
+  }
+  return undefined;
+}

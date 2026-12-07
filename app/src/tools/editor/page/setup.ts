@@ -22,7 +22,12 @@ import { findTicks } from './findTicks';
 import { editorOccurrences } from './occurrences';
 import { commentsOf } from './comments';
 import { editorKeys, type EditorKeyActions } from './commands';
-import { indentField, indentionOf } from './indent';
+import {
+  indentField,
+  indentRulesField,
+  indentionOf,
+  linesIndentField,
+} from './indent';
 import { savingRulesField, savingRulesOf, sinceSavedField } from './saving';
 import { editorKeymap } from './keymap';
 import {
@@ -34,7 +39,8 @@ import {
 import { maxColoredBytes } from '../../../components/syntax/shared/colorLimit';
 import { type TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import { endingsField, endingsFrom, endingsUndone } from './endings';
-import { keptFrom, keptUndone } from './undecodedBytes';
+import { keptField, keptFrom, keptUndone } from './undecodedBytes';
+import { historyEffectsToJson, restoreHistoryEffects } from './historyEffects';
 import { type Encoded } from './encodings';
 import { type EditorPlace } from './place';
 import type { CursorLook } from '../../../lib/shared/cursorSettings';
@@ -153,11 +159,13 @@ export function stateOf(
   ];
   if (typeof kept === 'object' && kept !== null) {
     try {
-      return EditorState.fromJSON(
+      const restored = EditorState.fromJSON(
         { ...kept, doc: shown.text },
         { extensions: all },
         { history: historyField },
       );
+      restoreHistoryEffects(restored, kept);
+      return restored;
     } catch {
       return EditorState.create({ doc, extensions: all });
     }
@@ -184,13 +192,16 @@ export function keptJson(
   place: EditorPlace | undefined,
 ): unknown {
   const json: unknown = state.toJSON({ history: historyField });
-  return typeof json === 'object' && json !== null
-    ? {
-        selection: Reflect.get(json, 'selection'),
-        history: Reflect.get(json, 'history'),
-        ...(place !== undefined && { place }),
-      }
-    : undefined;
+  if (typeof json !== 'object' || json === null) {
+    return undefined;
+  }
+  const historyEffects = historyEffectsToJson(state);
+  return {
+    selection: Reflect.get(json, 'selection'),
+    history: Reflect.get(json, 'history'),
+    ...(historyEffects !== undefined && { historyEffects }),
+    ...(place !== undefined && { place }),
+  };
 }
 
 export const colorsOf = (
@@ -203,6 +214,9 @@ export const colorsOf = (
 
 export const fieldsKept = [
   endingsField,
+  keptField,
+  indentRulesField,
+  linesIndentField,
   indentField,
   sinceSavedField,
   savingRulesField,
