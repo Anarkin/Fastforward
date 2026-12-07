@@ -23,9 +23,12 @@ export async function windowsMenus(): Promise<{
   const findWindow = user32.func(
     'void *FindWindowExW(intptr_t parent, void *after, const char16_t *className, const char16_t *title)',
   );
-  const visible = user32.func('bool IsWindowVisible(void *window)');
+  const visible = user32.func('int IsWindowVisible(void *window)');
+  const className = user32.func(
+    'int GetClassNameW(void *window, _Out_ char16_t *text, int maxCount)',
+  );
   const postMessage = user32.func(
-    'bool PostMessageW(void *window, uint32_t message, uintptr_t w, intptr_t l)',
+    'int PostMessageW(void *window, uint32_t message, uintptr_t w, intptr_t l)',
   );
   const sendMessage = user32.func(
     'intptr_t SendMessageW(void *window, uint32_t message, uintptr_t w, intptr_t l)',
@@ -44,7 +47,7 @@ export async function windowsMenus(): Promise<{
       menu !== null;
       menu = findWindow(0, menu, '#32768', null)
     ) {
-      if (visible(menu) === true) {
+      if (Number(visible(menu)) !== 0) {
         menus.push(menu);
       }
     }
@@ -76,7 +79,25 @@ export async function windowsMenus(): Promise<{
       sendMessage(menuWindow, selectItem, index, 0);
       postMessage(menuWindow, keyDown, key, 0);
     },
-    threadWindow: () =>
-      findWindow(messageOnly, null, 'ShellMenuThreadWindow', null),
+    threadWindow: () => {
+      const text = Buffer.alloc(512);
+      for (
+        let window: unknown = findWindow(messageOnly, null, null, null);
+        window !== null;
+        window = findWindow(messageOnly, window, null, null)
+      ) {
+        const length = Number(className(window, text, 256));
+        if (length > 0) {
+          const name = text.toString('utf16le', 0, length * 2);
+          if (
+            name === 'ShellMenuThreadWindow' ||
+            name.startsWith('ShellMenuThreadWindow-')
+          ) {
+            return window;
+          }
+        }
+      }
+      return null;
+    },
   };
 }

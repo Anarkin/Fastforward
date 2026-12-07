@@ -78,10 +78,11 @@ suite('Requests to the elevated helper', () => {
   });
 
   test.runIf(process.platform === 'win32')(
-    'accepts a Windows named pipe only when served by the expected executable',
+    'accepts a Windows named pipe only when served by the expected executable or an explicitly allowed parent PID',
     async () => {
       const address = newHelperAddress('win32');
       const server = net.createServer((socket) => socket.destroy());
+      const otherExe = path.join(path.dirname(process.execPath), 'other.exe');
       await new Promise<void>((resolve) =>
         server.listen(address.pipe, resolve),
       );
@@ -90,11 +91,17 @@ suite('Requests to the elevated helper', () => {
           windowsServerMatches(address.pipe, process.execPath),
           true,
         );
+        assert.strictEqual(windowsServerMatches(address.pipe, otherExe), false);
         assert.strictEqual(
-          windowsServerMatches(
-            address.pipe,
-            path.join(path.dirname(process.execPath), 'other.exe'),
-          ),
+          windowsServerMatches(address.pipe, otherExe, process.pid),
+          true,
+        );
+        assert.strictEqual(
+          windowsServerMatches(address.pipe, otherExe, process.pid + 1),
+          false,
+        );
+        assert.strictEqual(
+          windowsServerMatches(address.pipe, otherExe, 0),
           false,
         );
         assert.strictEqual(

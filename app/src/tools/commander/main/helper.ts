@@ -40,6 +40,7 @@ function canonicalPath(file: string): string {
 function probeWindowsServer(
   pipe: string,
   expectedExecutable: string,
+  allowParentPid?: number,
 ): (() => void) | undefined {
   if (process.platform !== 'win32') {
     return () => undefined;
@@ -73,10 +74,27 @@ function probeWindowsServer(
       return undefined;
     }
     let keepOpen = false;
+    const keepHandle = () => {
+      keepOpen = true;
+      let released = false;
+      return () => {
+        if (!released) {
+          released = true;
+          closeHandle(pipeHandle);
+        }
+      };
+    };
     try {
       const pid = [0];
       if (Number(getPipePid(pipeHandle, pid)) === 0 || pid[0] === 0) {
         return undefined;
+      }
+      if (
+        allowParentPid !== undefined &&
+        allowParentPid !== 0 &&
+        pid[0] === allowParentPid
+      ) {
+        return keepHandle();
       }
       const procHandle: unknown = openProcess(queryLimitedInfo, 0, pid[0]);
       if (procHandle === null || procHandle === invalidHandle) {
@@ -92,14 +110,7 @@ function probeWindowsServer(
         if (canonicalPath(serverPath) !== canonicalPath(expectedExecutable)) {
           return undefined;
         }
-        keepOpen = true;
-        let released = false;
-        return () => {
-          if (!released) {
-            released = true;
-            closeHandle(pipeHandle);
-          }
-        };
+        return keepHandle();
       } finally {
         closeHandle(procHandle);
       }
@@ -116,8 +127,9 @@ function probeWindowsServer(
 export function windowsServerMatches(
   pipe: string,
   expectedExecutable: string,
+  allowParentPid?: number,
 ): boolean {
-  const release = probeWindowsServer(pipe, expectedExecutable);
+  const release = probeWindowsServer(pipe, expectedExecutable, allowParentPid);
   if (release === undefined) {
     return false;
   }
@@ -162,9 +174,10 @@ export function runHelper(
     exit();
     return;
   }
+  const allowParentPid = process.defaultApp ? process.ppid : undefined;
   const releaseProbe =
     verifyServer === undefined
-      ? probeWindowsServer(pipe, process.execPath)
+      ? probeWindowsServer(pipe, process.execPath, allowParentPid)
       : verifyServer(pipe)
         ? () => undefined
         : undefined;
