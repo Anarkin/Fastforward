@@ -224,6 +224,24 @@ export class CommanderTool implements Tool<'commander'> {
     return archive ?? folder;
   }
 
+  pathsOf(tab: Tab): readonly string[] {
+    const panes = this.sides.panes.get(tab.id);
+    if (panes !== undefined) {
+      return sides.flatMap((side) => {
+        const { folder, archive } = panes[side];
+        return archive === undefined ? [folder] : [folder, archive];
+      });
+    }
+    const saved = this.savedSides.of(tab.id);
+    return [
+      ...(tab.root === undefined ? [] : [tab.root]),
+      ...sides.flatMap((side) => {
+        const folder = saved[side];
+        return folder === undefined ? [] : [folder];
+      }),
+    ];
+  }
+
   visited(): void {}
 
   open(page: Page, folders: readonly string[]): Promise<void> {

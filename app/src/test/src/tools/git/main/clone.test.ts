@@ -3,11 +3,14 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import {
+  cloneTargetProblem,
   cloningFolder,
   placeClone,
   progressOf,
   progressReader,
 } from '../../../../../tools/git/main/clone';
+import { isLocalShare } from '../../../../../lib/main/paths';
+import { strings } from '../../../../../lib/shared/strings';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 import type { CloneProgress } from '../../../../../tools/git/shared/clone';
 
@@ -124,6 +127,45 @@ suite('Putting a clone in place', () => {
       assert.deepStrictEqual(fs.readdirSync(cloned), ['.git']);
     } finally {
       removeFolder(folder);
+    }
+  });
+
+  test('rejects relative, drive-relative, NUL-containing, device, and untrusted UNC folders before touching the filesystem, while allowing WSL and trusted shares', async () => {
+    for (const badWin of [
+      '',
+      'relative',
+      'C:relative',
+      '\\Windows',
+      '/Windows',
+      'C:\\bad\0path',
+      '\\\\?\\C:\\temp',
+      '\\\\.\\pipe\\x',
+      '\\\\attacker\\share',
+      '//attacker/share',
+      '\\\\wsl$\\Ubuntu\\home',
+    ]) {
+      assert.deepStrictEqual(
+        await cloneTargetProblem(badWin, 'app', () => false, 'win32'),
+        strings.clone.notFullPath(badWin),
+        badWin,
+      );
+    }
+    assert.strictEqual(isLocalShare('wsl.localhost'), true);
+    assert.strictEqual(isLocalShare('WSL$'), false);
+    assert.strictEqual(isLocalShare('attacker'), false);
+
+    for (const badPosix of [
+      '',
+      'relative',
+      'C:/temp',
+      '//attacker/share',
+      '/bad\0path',
+    ]) {
+      assert.deepStrictEqual(
+        await cloneTargetProblem(badPosix, 'app', () => false, 'darwin'),
+        strings.clone.notFullPath(badPosix),
+        badPosix,
+      );
     }
   });
 });

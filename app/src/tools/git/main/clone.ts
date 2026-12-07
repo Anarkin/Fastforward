@@ -6,6 +6,7 @@ import { StringDecoder } from 'node:string_decoder';
 import type { CloneProgress } from '../shared/clone';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
+import { isAllowedPath } from '../../../lib/main/paths';
 import { isFolder } from './folders';
 import { quietFor, remoteTimeout } from './transfers';
 import { runGit } from './run';
@@ -46,8 +47,10 @@ export function progressReader(
 export async function cloneTargetProblem(
   folder: string,
   name: string,
+  allowedShare: (server: string) => boolean = () => false,
+  platform: NodeJS.Platform = process.platform,
 ): Promise<Sentence | undefined> {
-  if (!path.isAbsolute(folder)) {
+  if (!isAllowedPath(folder, allowedShare, platform)) {
     return strings.clone.notFullPath(folder);
   }
   if (!(await isFolder(folder))) {

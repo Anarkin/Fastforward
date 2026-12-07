@@ -21,6 +21,7 @@ import {
   removeClone,
 } from './clone';
 import { withoutCredentials } from './credentials';
+import { isLocalShare, shareServerOf } from '../../../lib/main/paths';
 import { gitErrorText } from '../../../lib/main/errorText';
 
 export type CloneMessage = Extract<
@@ -61,6 +62,8 @@ type Form = Extract<CloneView, { readonly kind: 'form' }>;
 
 export class Clones {
   private shown = false;
+  private openGeneration = 0;
+  private readonly trustedShares = new Set<string>();
   private running: Running | undefined;
   private starting = false;
   private form: Form | undefined;
@@ -73,19 +76,33 @@ export class Clones {
   ) {}
 
   pageLoaded(): void {
+    this.openGeneration++;
     this.shown = false;
   }
 
   async receive(message: CloneMessage): Promise<void> {
     switch (message.type) {
-      case 'openClone':
+      case 'openClone': {
+        const opening = ++this.openGeneration;
         this.shown = true;
-        this.form ??= await this.newForm(
-          this.host.savedFolder() ?? os.homedir(),
-        );
+        if (this.running === undefined && this.form === undefined) {
+          const saved = this.host.savedFolder();
+          this.trustFolder(saved);
+          const form = await this.newForm(saved ?? os.homedir());
+          if (
+            opening !== this.openGeneration ||
+            !this.shown ||
+            this.running !== undefined
+          ) {
+            return;
+          }
+          this.form = form;
+        }
         this.show();
         return;
+      }
       case 'closeClone':
+        this.openGeneration++;
         this.shown = false;
         if (this.running === undefined) {
           this.form = undefined;
@@ -95,6 +112,7 @@ export class Clones {
       case 'chooseCloneFolder': {
         const folder = await this.host.chooseFolder(message.folder);
         if (folder !== undefined) {
+          this.trustFolder(folder);
           this.host.post({ type: 'cloneFolder', folder });
         }
         return;
@@ -102,7 +120,10 @@ export class Clones {
       case 'checkCloneTarget': {
         const { folder, name } = message;
         const problem =
-          nameProblem(name) ?? (await cloneTargetProblem(folder, name));
+          nameProblem(name) ??
+          (await cloneTargetProblem(folder, name, (server) =>
+            this.allowsShare(server),
+          ));
         this.host.post({
           type: 'cloneTarget',
           folder,
@@ -112,6 +133,9 @@ export class Clones {
         return;
       }
       case 'clone':
+        if (!this.shown || this.form === undefined) {
+          return;
+        }
         await this.start({
           url: message.url.trim(),
           folder: message.folder,
@@ -125,9 +149,19 @@ export class Clones {
   }
 
   async openIn(folder: string): Promise<void> {
+    this.trustFolder(folder);
+    const opening = ++this.openGeneration;
     this.shown = true;
     if (this.running === undefined) {
-      this.form = await this.newForm(folder);
+      const form = await this.newForm(folder);
+      if (
+        opening !== this.openGeneration ||
+        !this.shown ||
+        this.running !== undefined
+      ) {
+        return;
+      }
+      this.form = form;
     }
     this.show();
   }
@@ -153,9 +187,29 @@ export class Clones {
     }
   }
 
+  private trustFolder(folder: string | undefined): void {
+    if (folder !== undefined) {
+      const server = shareServerOf(folder);
+      if (server !== undefined) {
+        this.trustedShares.add(server);
+      }
+    }
+  }
+
+  private allowsShare(server: string): boolean {
+    if (isLocalShare(server) || this.trustedShares.has(server)) {
+      return true;
+    }
+    const saved = this.host.savedFolder();
+    return saved !== undefined && shareServerOf(saved) === server;
+  }
+
   private async started(ask: CloneAsk): Promise<void> {
     const problem =
-      cloneProblem(ask) ?? (await cloneTargetProblem(ask.folder, ask.name));
+      cloneProblem(ask) ??
+      (await cloneTargetProblem(ask.folder, ask.name, (server) =>
+        this.allowsShare(server),
+      ));
     if (problem !== undefined) {
       this.showForm({ ...ask, message: problem });
       return;

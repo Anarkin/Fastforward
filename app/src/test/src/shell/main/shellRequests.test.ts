@@ -223,6 +223,7 @@ suite('Shell with no tab open', () => {
 
   test('answers what a page asks of a path to draw the menu of a part of it, and nothing to a forged ask', async () => {
     const host = new FakeHost();
+    host.platform = 'win32';
     host.facts.set('C:\\Code', {
       kind: 'folder',
       inRepository: false,
@@ -263,6 +264,7 @@ suite('Shell with no tab open', () => {
 
   test('runs a command of the menu of a part of a path only where what the path is allows it, opening a terminal or the commander in a folder, cloning or initing a repository in one, an archive in the commander and the menu of Windows', async () => {
     const host = new FakeHost();
+    host.platform = 'win32';
     const folder: PathFacts = {
       kind: 'folder',
       inRepository: false,
@@ -329,6 +331,7 @@ suite('Shell with no tab open', () => {
 
   test('opens a file or a folder of the menu of a part of a path with the OS, nothing that is not there, and says why the OS could not open one', async () => {
     const host = new FakeHost();
+    host.platform = 'win32';
     const facts: PathFacts = {
       kind: 'folder',
       inRepository: false,
@@ -377,6 +380,7 @@ suite('Shell with no tab open', () => {
 
   test('views or edits a file of the menu of a part of a path in a tab of its own, nothing that is no file, and says why the editor refuses a file rather than opening it', async () => {
     const host = new FakeHost();
+    host.platform = 'win32';
     const file: PathFacts = {
       kind: 'file',
       inRepository: false,
@@ -425,6 +429,7 @@ suite('Shell with no tab open', () => {
 
   test('draws a file of a canvas of the menu of a part of a path in a canvas tab of its own, or the tab drawing it already, and nothing that is no file of a canvas on disk', async () => {
     const host = new FakeHost();
+    host.platform = 'win32';
     const file: PathFacts = {
       kind: 'file',
       inRepository: false,
@@ -473,6 +478,7 @@ suite('Shell with no tab open', () => {
 
   test('goes to the tab viewing a file already when the menu of a part of a path views it again, as it goes to the tab editing it already, rather than opening another', async () => {
     const host = new FakeHost();
+    host.platform = 'win32';
     host.facts.set('C:\\notes.txt', {
       kind: 'file',
       inRepository: false,
@@ -523,6 +529,7 @@ suite('Shell with no tab open', () => {
 
   test('follows a link of a document to a file in a viewer tab of its own and to a folder in a commander tab, saying when nothing is there, and follows nothing inside an archive or a forged path', async () => {
     const host = new FakeHost();
+    host.platform = 'win32';
     const file: PathFacts = {
       kind: 'file',
       inRepository: false,

@@ -166,6 +166,124 @@ suite('Git tool cloning repositories', () => {
     });
   });
 
+  test('ignores clone requests when the clone dialog is closed, reloaded, or already finished, while allowing retries on an open dialog', async () => {
+    const parent = into('unopened-clone');
+    const missing = pathToFileURL(path.join(folder, 'missing-retry')).href;
+    await withView(log, [], async (view) => {
+      await view.connection.receive({
+        type: 'clone',
+        url,
+        folder: parent,
+        name: 'without-open',
+      });
+      await view.connection.receive({ type: 'openClone' });
+      await view.connection.receive({ type: 'closeClone' });
+      await view.connection.receive({
+        type: 'clone',
+        url,
+        folder: parent,
+        name: 'after-close',
+      });
+      await view.connection.receive({ type: 'openClone' });
+      await view.connection.receive({ type: 'ready' });
+      await view.connection.receive({
+        type: 'clone',
+        url,
+        folder: parent,
+        name: 'after-reload',
+      });
+      await view.view.idle();
+      assert.deepStrictEqual(fs.readdirSync(parent), []);
+
+      await view.connection.receive({ type: 'openClone' });
+      await view.connection.receive({
+        type: 'clone',
+        url: missing,
+        folder: parent,
+        name: 'retried',
+      });
+      await view.view.idle();
+      takeErrorsLogged(
+        logged,
+        /^Cloning file:.+ failed$/,
+        /does not appear to be a git repository/,
+      );
+      assert.strictEqual(lastView(view)?.kind, 'form');
+      await view.connection.receive({
+        type: 'clone',
+        url,
+        folder: parent,
+        name: 'retried',
+      });
+      await view.view.idle();
+      assert.deepStrictEqual(fs.readdirSync(parent), ['retried']);
+      assert.strictEqual(lastView(view), undefined);
+
+      await view.connection.receive({
+        type: 'clone',
+        url,
+        folder: parent,
+        name: 'after-done',
+      });
+      await view.view.idle();
+      assert.deepStrictEqual(fs.readdirSync(parent), ['retried']);
+    });
+  });
+
+  test('does not reopen the clone dialog if closed while reading the clipboard, nor cache a stale form while a clone is running', async () => {
+    const parent = into('clipboard-race');
+    const host = new FakeHost();
+    let releaseClipboard!: (text: string) => void;
+    host.clipboardText = () =>
+      new Promise<string>((resolve) => {
+        releaseClipboard = resolve;
+      });
+    await withView(
+      log,
+      [],
+      async (view) => {
+        const opening = view.connection.receive({ type: 'openClone' });
+        await view.connection.receive({ type: 'closeClone' });
+        releaseClipboard('git@github.com:someone/Late.git');
+        await opening;
+        assert.strictEqual(lastView(view), undefined);
+
+        let clipboardReads = 0;
+        host.clipboardText = () => {
+          clipboardReads++;
+          return Promise.resolve('git@github.com:someone/First.git');
+        };
+        await view.connection.receive({ type: 'openClone' });
+        await view.connection.receive({
+          type: 'clone',
+          url,
+          folder: parent,
+          name: 'app',
+        });
+        await view.connection.receive({ type: 'closeClone' });
+        clipboardReads = 0;
+        host.clipboardText = () => {
+          clipboardReads++;
+          return Promise.resolve('git@github.com:someone/Stale.git');
+        };
+        await view.connection.receive({ type: 'openClone' });
+        assert.strictEqual(lastView(view)?.kind, 'running');
+        assert.strictEqual(clipboardReads, 0);
+        await view.view.idle();
+        host.clipboardText = () =>
+          Promise.resolve('git@github.com:someone/Fresh.git');
+        await view.connection.receive({ type: 'openClone' });
+        assert.strictEqual(lastView(view)?.kind, 'form');
+        assert.strictEqual(
+          lastView(view)?.kind === 'form' ? lastView(view)?.url : undefined,
+          'git@github.com:someone/Fresh.git',
+        );
+      },
+      true,
+      host,
+    );
+  });
+
   test("refuses to clone into a folder that isn't empty, or with a URL or name that can't clone, saying why in the dialog and running no git", async () => {
     const parent = into('refused');
     fs.mkdirSync(path.join(parent, 'taken'));

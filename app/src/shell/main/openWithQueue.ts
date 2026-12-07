@@ -1,8 +1,6 @@
 import { strings } from '../../lib/shared/strings';
 import type { PathFacts } from '../../lib/shared/pathFacts';
-import * as nodePath from 'node:path';
-import { sameRoot } from '../../lib/main/paths';
-import { isPath } from './pathMenus';
+import { isAllowedPath, sameRoot } from '../../lib/main/paths';
 import type { Notice, Page, Tab, Tools } from './toolContract';
 
 interface Shown {
@@ -12,9 +10,11 @@ interface Shown {
 }
 
 export interface OpenWithQueueHost {
+  readonly platform?: NodeJS.Platform;
   readonly activeTab: (page: Page) => Tab | undefined;
   readonly notice: (page: Page | undefined, notice: Notice) => void;
   readonly pathFacts: (path: string) => Promise<PathFacts>;
+  readonly allowedShare: (server: string) => boolean;
 }
 
 export class OpenWithQueue {
@@ -45,7 +45,13 @@ export class OpenWithQueue {
 
   openIn(page: Page, named?: unknown): Promise<void> {
     if (named !== undefined) {
-      if (!isPath(named) || !nodePath.isAbsolute(named)) {
+      if (
+        !isAllowedPath(
+          named,
+          this.host.allowedShare,
+          this.host.platform ?? process.platform,
+        )
+      ) {
         return Promise.resolve();
       }
       this.ask([named]);

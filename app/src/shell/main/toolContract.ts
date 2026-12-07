@@ -78,6 +78,7 @@ export interface Tool<K extends ToolId> {
   refreshShown(page: Page): Promise<void>;
   names(tabs: readonly Tab[]): ReadonlyMap<string, TabName>;
   pathOf(tab: Tab): string | undefined;
+  pathsOf?(tab: Tab): readonly string[];
   visited(folder: string): void;
   open(page: Page, folders: readonly string[]): Promise<void>;
   newTab(page: Page): Promise<void>;

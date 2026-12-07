@@ -28,6 +28,7 @@ function underGit(folder: string): boolean {
 }
 
 export class FakeHost implements ShellHost, GitHost {
+  platform: NodeJS.Platform = process.platform;
   readonly viewedFiles = path.join(os.tmpdir(), 'test-viewed-files');
   folders: readonly string[] = [];
   folder: string | undefined;

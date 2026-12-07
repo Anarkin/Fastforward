@@ -163,7 +163,15 @@ suite('Opening a path with what the menu of its path offers', () => {
           assert.deepStrictEqual(shownWith(view.page), [other, 'folder']);
           await view.connection.receive({ type: 'openWith' });
           view.page.clear();
-          for (const forged of [5, '', 'other']) {
+          for (const forged of [
+            5,
+            '',
+            'other',
+            'C:\\bad\0path',
+            '\\\\attacker\\share',
+            '//attacker/share',
+            '\\\\?\\C:\\work',
+          ]) {
             await view.connection.receive(
               JSON.parse(JSON.stringify({ type: 'openIn', path: forged })),
             );
@@ -171,13 +179,59 @@ suite('Opening a path with what the menu of its path offers', () => {
           assert.strictEqual(view.page.last('openWith'), undefined);
         },
         true,
-        knowing([work, other], []),
+        knowing(
+          [
+            work,
+            other,
+            '\\\\attacker\\share',
+            '//attacker/share',
+            '\\\\?\\C:\\work',
+          ],
+          [],
+        ),
         noGit,
       );
     } finally {
       removeFolder(work);
       removeFolder(other);
     }
+  });
+
+  test('offers a UNC folder through openIn only once that share is already opened, and ignores Windows drive paths on POSIX', async () => {
+    const host = knowing(['\\\\nas\\work', '\\\\nas\\other', 'C:/win'], []);
+    host.platform = 'win32';
+    await withView(
+      log,
+      [],
+      async (view) => {
+        await view.connection.receive({
+          type: 'openIn',
+          path: '\\\\nas\\other',
+        });
+        assert.strictEqual(view.page.last('openWith'), undefined);
+
+        await view.shell.openPaths(['\\\\nas\\work']);
+        await view.connection.receive({ type: 'openWith' });
+        view.page.clear();
+        await view.connection.receive({
+          type: 'openIn',
+          path: '\\\\nas\\other',
+        });
+        assert.deepStrictEqual(shownWith(view.page), [
+          '\\\\nas\\other',
+          'folder',
+        ]);
+        await view.connection.receive({ type: 'openWith' });
+        view.page.clear();
+
+        host.platform = 'darwin';
+        await view.connection.receive({ type: 'openIn', path: 'C:/win' });
+        assert.strictEqual(view.page.last('openWith'), undefined);
+      },
+      true,
+      host,
+      noGit,
+    );
   });
 
   test('says when the active tab does not know its folder, as a terminal whose shell has not told it', async () => {

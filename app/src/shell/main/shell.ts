@@ -1,6 +1,7 @@
 import { messageOf } from '../../lib/shared/errors';
 import type { Log } from './log';
 import { lookedPaths, type PathLooks } from '../../lib/shared/partLooks';
+import { isLocalShare, shareServerOf } from '../../lib/main/paths';
 import {
   answerPathFacts,
   runPathCommand,
@@ -101,6 +102,7 @@ function isMessage(message: unknown): message is ToHost {
 export class Shell {
   private readonly pages: Pages;
   private lastPageLog: string | undefined;
+  private readonly openedShares = new Set<string>();
   private readonly inFlight = new InFlight();
   private readonly history = new TabHistory();
   private readonly choosing: OpenWithQueue;
@@ -154,9 +156,13 @@ export class Shell {
       save: (saving) => this.save(saving),
     });
     this.choosing = new OpenWithQueue(tools, {
+      get platform() {
+        return host.platform;
+      },
       activeTab: (page) => this.pages.activeTab(page),
       notice: (page, notice) => this.pages.notice(page, notice),
       pathFacts: (path) => host.pathFacts(path),
+      allowedShare: (server) => this.allowsShare(server),
     });
     this.command = new CommandOffer({
       shellHost: host,
@@ -280,6 +286,12 @@ export class Shell {
 
   openPaths(paths: readonly string[]): Promise<void> {
     this.log.info(strings.log.openingAsked(paths.join(', ')));
+    for (const each of paths) {
+      const server = shareServerOf(each);
+      if (server !== undefined) {
+        this.openedShares.add(server);
+      }
+    }
     this.choosing.ask(paths);
     const page = this.pages.focused();
     if (page === undefined || page.disposed) {
@@ -312,6 +324,30 @@ export class Shell {
     for (const tool of toolIds) {
       this.tools[tool].quit();
     }
+  }
+
+  private allowsShare(server: string): boolean {
+    if (isLocalShare(server) || this.openedShares.has(server)) {
+      return true;
+    }
+    for (const tab of this.storage.savedTabs) {
+      const tool = this.tools[tab.tool];
+      const paths = [
+        tab.root,
+        tab.compare?.old,
+        tab.compare?.new,
+        tool.pathOf(tab),
+        ...(tool.pathsOf?.(tab) ?? []),
+      ];
+      if (
+        paths.some(
+          (each) => each !== undefined && shareServerOf(each) === server,
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private readonly viewVersions: ViewVersions = (tool) =>
@@ -485,14 +521,23 @@ export class Shell {
         return;
       }
       case 'pathFacts':
-        await answerPathFacts(page, message, host);
+        await answerPathFacts(page, message, host, (server) =>
+          this.allowsShare(server),
+        );
         return;
       case 'pathCommand':
-        await runPathCommand(page, message, host, this.tools, {
-          view: (at, file) => this.tabs.open(at, 'viewer', [file], true),
-          edit: (at, file) => this.tabs.open(at, 'editor', [file], true),
-          notice: (at, notice) => this.pages.notice(at, notice),
-        });
+        await runPathCommand(
+          page,
+          message,
+          host,
+          this.tools,
+          {
+            view: (at, file) => this.tabs.open(at, 'viewer', [file], true),
+            edit: (at, file) => this.tabs.open(at, 'editor', [file], true),
+            notice: (at, notice) => this.pages.notice(at, notice),
+          },
+          (server) => this.allowsShare(server),
+        );
         return;
       case 'log':
         if (

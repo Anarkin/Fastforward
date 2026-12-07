@@ -1,9 +1,9 @@
-import { normalize } from 'node:path';
+import { posix, win32 } from 'node:path';
 import { strings } from '../../lib/shared/strings';
 import { isCanvasFile } from '../../lib/shared/canvasFiles';
 import { isFolderCommand } from '../../lib/shared/folderCommands';
 import { runFolderCommand } from '../../lib/main/folderCommands';
-import { maxLookedPathLength } from '../../lib/shared/partLooks';
+import { isAllowedPath } from '../../lib/main/paths';
 import type { PathFacts } from '../../lib/shared/pathFacts';
 import type { Sentence } from '../../lib/shared/sentences';
 import type { ToHost } from '../shared/protocol';
@@ -16,6 +16,7 @@ export interface PathOpening {
 }
 
 export interface PathMenuHost {
+  readonly platform?: NodeJS.Platform;
   pathFacts(file: string): Promise<PathFacts>;
   editRefusal(file: string): Promise<Sentence | undefined>;
   cloneInto(folder: string): Promise<void>;
@@ -28,17 +29,18 @@ export interface PathMenuHost {
   ): Promise<void>;
 }
 
-export const isPath = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  value.length > 0 &&
-  value.length <= maxLookedPathLength;
-
 export async function answerPathFacts(
   page: Page,
   { ask, path }: Extract<ToHost, { type: 'pathFacts' }>,
   host: PathMenuHost,
+  allowedShare: (server: string) => boolean = () => false,
 ): Promise<void> {
-  if (typeof ask === 'number' && Number.isInteger(ask) && isPath(path)) {
+  const platform = host.platform ?? process.platform;
+  if (
+    typeof ask === 'number' &&
+    Number.isInteger(ask) &&
+    isAllowedPath(path, allowedShare, platform)
+  ) {
     page.post({ type: 'pathFacts', ask, facts: await host.pathFacts(path) });
   }
 }
@@ -70,12 +72,17 @@ export async function runPathCommand(
   host: PathMenuHost,
   tools: Pick<Tools, 'terminal' | 'git' | 'commander' | 'diff' | 'canvas'>,
   opening: PathOpening,
+  allowedShare: (server: string) => boolean = () => false,
 ): Promise<void> {
-  if (!isPath(path)) {
+  const platform = host.platform ?? process.platform;
+  if (!isAllowedPath(path, allowedShare, platform)) {
     return;
   }
   if (command === 'follow') {
-    const at = normalize(path);
+    const at = (platform === 'win32' ? win32 : posix).normalize(path);
+    if (!isAllowedPath(at, allowedShare, platform)) {
+      return;
+    }
     return followLink(page, at, await host.pathFacts(at), tools, opening);
   }
   const facts = await host.pathFacts(path);

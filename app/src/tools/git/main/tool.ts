@@ -179,6 +179,7 @@ export class GitTool implements Tool<'git'> {
     const { cloningIn } = this.sessions;
     if (
       cloningIn === undefined ||
+      cloningIn.page === page ||
       this.sessions.live(cloningIn) === undefined
     ) {
       this.clones.pageLoaded();
