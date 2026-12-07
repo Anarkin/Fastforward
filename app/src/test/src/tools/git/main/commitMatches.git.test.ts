@@ -311,6 +311,8 @@ suite('Commit search', { timeout: 60000 }, () => {
 
       let paused = false;
       let resumed = false;
+      const pauseGate = Promise.withResolvers<void>();
+      let heldFirst = false;
       const printing = `
         const record = '${'0'.repeat(40)}\\0a\\0b\\0c\\0d\\0' + 'm'.repeat(2048) + '\\0';
         let left = 3000;
@@ -328,12 +330,14 @@ suite('Commit search', { timeout: 60000 }, () => {
       await searchingWith(
         (spawn, _command, _args, options) => {
           const child = spawn(process.execPath, ['-e', printing], options);
+          child.on('close', () => pauseGate.resolve());
           if (child.stdout !== null) {
             const { stdout } = child;
             const originalPause = stdout.pause.bind(stdout);
             const originalResume = stdout.resume.bind(stdout);
             stdout.pause = () => {
               paused = true;
+              pauseGate.resolve();
               return originalPause();
             };
             stdout.resume = () => {
@@ -356,7 +360,10 @@ suite('Commit search', { timeout: 60000 }, () => {
             {
               ...inThread,
               matching: async (fields) => {
-                await new Promise((resolve) => setTimeout(resolve, 10));
+                if (!heldFirst) {
+                  heldFirst = true;
+                  await pauseGate.promise;
+                }
                 return fields.map(() => false);
               },
             },
