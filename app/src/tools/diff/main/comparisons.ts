@@ -175,13 +175,16 @@ export class Comparisons {
     if (comparing === undefined) {
       return;
     }
+    const { version } = comparing;
+    let decoded: Promise<DecodedSides> | undefined;
+    const readSides = () => (decoded ??= this.decodedOf(comparing.compared));
     const sides = new Map<TextRequest['side'], Promise<string | undefined>>();
     const sideText = (side: TextRequest['side']) => {
       const known = sides.get(side);
       if (known !== undefined) {
         return known;
       }
-      const reading = this.decodedOf(comparing.compared).then(
+      const reading = readSides().then(
         ({ read }) => comparedText(read, side),
         () => undefined,
       );
@@ -196,7 +199,11 @@ export class Comparisons {
         text: await sideText(request.side),
       })),
     );
-    if (this.shown.get(page) === comparing && texts.length > 0) {
+    if (
+      this.shown.get(page) === comparing &&
+      comparing.version === version &&
+      texts.length > 0
+    ) {
       post(page, { type: 'texts', tab: comparing.tab, texts });
     }
   }

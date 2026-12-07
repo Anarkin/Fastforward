@@ -36,7 +36,27 @@ const pointer = (row: number, char: number, more: MouseEventInit = {}) => ({
   ...more,
 });
 
-function selectingIn(partial: boolean) {
+const rectOf = (top: number, height: number): DOMRect => ({
+  x: 0,
+  y: top,
+  left: 0,
+  top,
+  width: 200,
+  height,
+  right: 200,
+  bottom: top + height,
+  toJSON: () => ({}),
+});
+
+function selectingIn(
+  partial: boolean,
+  options: {
+    readonly area?: () => DOMRect | undefined;
+    readonly onMove?: (rows: number) => void;
+    readonly onHeld?: () => void;
+    readonly onChanged?: () => void;
+  } = {},
+) {
   const { window } = new JSDOM('<!doctype html><main></main>');
   const { document } = window;
   const host = document.createElement('div');
@@ -52,18 +72,23 @@ function selectingIn(partial: boolean) {
       copiedWhole += 1;
     },
     shown: () => shown(held),
-    held: () => held,
+    held: () => {
+      options.onHeld?.();
+      return held;
+    },
     partial: () => partial,
     cell: () => metrics,
-    area: () => undefined,
+    area: options.area ?? (() => undefined),
     pressedAs: (press) => (press.shiftKey ? 'extend' : 'start'),
-    changed: noop,
+    changed: options.onChanged ?? noop,
     began: noop,
     chosen: (copy) => chosen.push(copy),
     kept: (selection) => kept.push(selection),
-    move: noop,
+    move: options.onMove ?? noop,
   });
   return {
+    window,
+    canvas,
     selecting,
     chosen,
     kept,
@@ -72,9 +97,9 @@ function selectingIn(partial: boolean) {
       host.dispatchEvent(
         new window.MouseEvent('mousedown', pointer(row, char, more)),
       ),
-    drag: (row: number, char: number) =>
+    drag: (row: number, char: number, more: MouseEventInit = {}) =>
       document.dispatchEvent(
-        new window.MouseEvent('mousemove', pointer(row, char)),
+        new window.MouseEvent('mousemove', pointer(row, char, more)),
       ),
     release: () => document.dispatchEvent(new window.MouseEvent('mouseup')),
     hold: (rows: readonly ScreenRow[]) => {
@@ -99,7 +124,9 @@ function selectingIn(partial: boolean) {
 
 suite('Text selected in cells', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
   });
 
   afterEach(() => {
@@ -330,5 +357,91 @@ suite('Text selected in cells', () => {
     view.selecting.restore(undefined);
     assert.strictEqual(view.selecting.selection, undefined);
     assert.deepStrictEqual(view.chosen, ['word', undefined]);
+  });
+
+  test('keeps autoscrolling across continuous pointer moves, stops on window blur or external mouseup, and defers whole-text scanning until release', () => {
+    const moved: number[] = [];
+    let heldCalls = 0;
+    let changedCalls = 0;
+    const area = rectOf(0, metrics.rowHeight * 2);
+    const view = selectingIn(false, {
+      area: () => area,
+      onMove: (rows) => moved.push(rows),
+      onHeld: () => {
+        heldCalls += 1;
+      },
+      onChanged: () => {
+        changedCalls += 1;
+      },
+    });
+    view.hold(all);
+    heldCalls = 0;
+    let canvasTop = 0;
+    view.canvas.width = 200;
+    view.canvas.getBoundingClientRect = () =>
+      rectOf(canvasTop, metrics.rowHeight * all.length);
+
+    view.press(0, 0, { buttons: 1 });
+    assert.strictEqual(heldCalls, 0);
+
+    for (let step = 0; step < 5; step += 1) {
+      view.drag(3, 2, { buttons: 1 });
+      vi.advanceTimersByTime(20);
+    }
+    assert.ok(
+      moved.length >= 2,
+      `expected autoscroll ticks, got ${moved.length}`,
+    );
+    assert.strictEqual(heldCalls, 0);
+    assert.deepStrictEqual(view.selecting.selection, {
+      anchor: at(0, 0),
+      focus: at(3, 2),
+    });
+
+    const beforeRefocus = changedCalls;
+    canvasTop = -metrics.rowHeight;
+    view.selecting.refocusDrag();
+    assert.ok(changedCalls > beforeRefocus);
+    assert.deepStrictEqual(view.selecting.selection, {
+      anchor: at(0, 0),
+      focus: at(4, 2),
+    });
+
+    const movedBeforeBlur = moved.length;
+    view.window.dispatchEvent(new view.window.Event('blur'));
+    vi.advanceTimersByTime(200);
+    assert.strictEqual(moved.length, movedBeforeBlur);
+    assert.ok(heldCalls > 0);
+    assert.strictEqual(view.kept.length, 1);
+
+    const externalMoved: number[] = [];
+    const external = selectingIn(false, {
+      area: () => area,
+      onMove: (rows) => externalMoved.push(rows),
+    });
+    external.press(0, 0, { buttons: 1 });
+    external.drag(4, 2, { buttons: 1 });
+    vi.advanceTimersByTime(60);
+    assert.ok(externalMoved.length > 0);
+    const beforeExternalUp = externalMoved.length;
+    external.drag(4, 2, { buttons: 0 });
+    vi.advanceTimersByTime(200);
+    assert.strictEqual(externalMoved.length, beforeExternalUp);
+    assert.strictEqual(external.kept.length, 1);
+
+    const restartedMoved: number[] = [];
+    const restarted = selectingIn(false, {
+      area: () => area,
+      onMove: (rows) => restartedMoved.push(rows),
+    });
+    restarted.press(0, 0, { buttons: 1 });
+    restarted.drag(4, 2, { buttons: 1 });
+    vi.advanceTimersByTime(60);
+    const beforeRestart = restartedMoved.length;
+    assert.ok(beforeRestart > 0);
+    restarted.press(0, 0, { buttons: 1 });
+    vi.advanceTimersByTime(200);
+    assert.strictEqual(restartedMoved.length, beforeRestart);
+    restarted.release();
   });
 });

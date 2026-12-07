@@ -50,13 +50,46 @@ export function changedTokens(
   a: readonly string[],
   b: readonly string[],
 ): { readonly a: boolean[]; readonly b: boolean[] } {
-  const rows = a.length + 1;
-  const columns = b.length + 1;
-  const common = new Uint32Array(rows * columns);
-  for (let i = a.length - 1; i >= 0; i--) {
-    for (let j = b.length - 1; j >= 0; j--) {
+  const changedA = a.map(() => true);
+  const changedB = b.map(() => true);
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) {
+    changedA[start] = false;
+    changedB[start] = false;
+    start++;
+  }
+  const innerA = a.length - start;
+  const innerB = b.length - start;
+  if (innerA === 0 || innerB === 0) {
+    return { a: changedA, b: changedB };
+  }
+  if (innerA === 1) {
+    const found = b.indexOf(a[start], start);
+    if (found >= 0) {
+      changedA[start] = false;
+      changedB[found] = false;
+    }
+    return { a: changedA, b: changedB };
+  }
+  if (innerB === 1) {
+    const found = a.indexOf(b[start], start);
+    if (found >= 0) {
+      changedA[found] = false;
+      changedB[start] = false;
+    }
+    return { a: changedA, b: changedB };
+  }
+  const rows = innerA + 1;
+  const columns = innerB + 1;
+  const common =
+    Math.min(innerA, innerB) <= 0xffff
+      ? new Uint16Array(rows * columns)
+      : new Uint32Array(rows * columns);
+  for (let i = innerA - 1; i >= 0; i--) {
+    const tokenA = a[start + i];
+    for (let j = innerB - 1; j >= 0; j--) {
       common[i * columns + j] =
-        a[i] === b[j]
+        tokenA === b[start + j]
           ? common[(i + 1) * columns + j + 1] + 1
           : Math.max(
               common[(i + 1) * columns + j],
@@ -64,20 +97,24 @@ export function changedTokens(
             );
     }
   }
-  const changedA = a.map(() => true);
-  const changedB = b.map(() => true);
   let i = 0;
   let j = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      changedA[i] = false;
-      changedB[j] = false;
+  while (i < innerA && j < innerB) {
+    const tokenA = a[start + i];
+    const tokenB = b[start + j];
+    if (tokenA === tokenB) {
+      changedA[start + i] = false;
+      changedB[start + j] = false;
       i++;
       j++;
-    } else if (common[(i + 1) * columns + j] >= common[i * columns + j + 1]) {
-      i++;
     } else {
-      j++;
+      const dropA = common[(i + 1) * columns + j];
+      const dropB = common[i * columns + j + 1];
+      if (dropA > dropB || (dropA === dropB && tokenA < tokenB)) {
+        i++;
+      } else {
+        j++;
+      }
     }
   }
   return { a: changedA, b: changedB };

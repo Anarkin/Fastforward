@@ -6,11 +6,14 @@ export interface Cell {
   readonly row: number;
 }
 
+export const maxRouteCells = 20_000;
+
 export interface Route {
   readonly from: Cell;
   readonly to: Cell;
   readonly fromSide: NodeSide;
   readonly toSide: NodeSide;
+  readonly points: readonly Cell[];
   readonly cells: readonly Cell[];
 }
 
@@ -214,20 +217,61 @@ function candidates(
   return found;
 }
 
-function cellsAlong(points: readonly Cell[]): Cell[] {
+export function middleCellOf({
+  points,
+}: Pick<Route, 'points'>): Cell | undefined {
   const [first] = points;
   if (first === undefined) {
+    return undefined;
+  }
+  let steps = 0;
+  for (let at = 1; at < points.length; at++) {
+    const from = points[at - 1];
+    const to = points[at];
+    if (
+      from === undefined ||
+      to === undefined ||
+      (from.column !== to.column && from.row !== to.row)
+    ) {
+      return undefined;
+    }
+    steps += Math.abs(to.column - from.column) + Math.abs(to.row - from.row);
+  }
+  let remaining = Math.floor((steps + 1) / 2);
+  for (let at = 1; at < points.length; at++) {
+    const from = points[at - 1];
+    const to = points[at];
+    if (from === undefined || to === undefined) {
+      continue;
+    }
+    const span =
+      Math.abs(to.column - from.column) + Math.abs(to.row - from.row);
+    if (remaining <= span) {
+      return moved(from, stepOf(from, to), remaining);
+    }
+    remaining -= span;
+  }
+  return first;
+}
+
+function cellsAlong(points: readonly Cell[], limit = maxRouteCells): Cell[] {
+  const [first] = points;
+  if (first === undefined || limit <= 0) {
     return [];
   }
   const cells: Cell[] = [first];
-  for (let at = 1; at < points.length; at++) {
+  for (let at = 1; at < points.length && cells.length < limit; at++) {
     const to = points[at];
     let from = points[at - 1];
-    if (to === undefined || from === undefined) {
+    if (
+      to === undefined ||
+      from === undefined ||
+      (from.column !== to.column && from.row !== to.row)
+    ) {
       continue;
     }
     const step = stepOf(from, to);
-    while (!same(from, to)) {
+    while (!same(from, to) && cells.length < limit) {
       from = moved(from, step);
       cells.push(from);
     }
@@ -264,11 +308,16 @@ export function routeOf(
       best = { points: kept, cost };
     }
   }
+  const points: readonly Cell[] = best?.points ?? [start];
+  let cachedCells: readonly Cell[] | undefined;
   return {
     from: start,
     to: end,
     fromSide,
     toSide,
-    cells: cellsAlong(best?.points ?? [start]),
+    points,
+    get cells() {
+      return (cachedCells ??= cellsAlong(points));
+    },
   };
 }

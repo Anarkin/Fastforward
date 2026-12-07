@@ -9,7 +9,7 @@ import {
 import type { Board } from '../shared/board';
 import { boxOf, type Box, type Unit } from './grid';
 import { linesOf } from './nodeText';
-import { routeOf } from './routes';
+import { middleCellOf, routeOf } from './routes';
 import { typedTextOf } from './typedTexts';
 
 export interface CanvasMatch {
@@ -130,8 +130,9 @@ function ownerBoxesOf(board: Board, unit: Unit): Map<string, Box> {
     const from = boxes.get(edge.fromNode);
     const to = boxes.get(edge.toNode);
     if (from !== undefined && to !== undefined) {
-      const { cells } = routeOf(from, to, unit, edge.fromSide, edge.toSide);
-      const middle = cells[Math.floor(cells.length / 2)];
+      const middle = middleCellOf(
+        routeOf(from, to, unit, edge.fromSide, edge.toSide),
+      );
       if (middle !== undefined) {
         boxes.set(edge.id, { ...middle, columns: 1, rows: 1 });
       }

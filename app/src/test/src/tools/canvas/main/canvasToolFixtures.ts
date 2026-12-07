@@ -36,6 +36,7 @@ export interface Gates {
   saving?: Promise<void> | undefined;
   reading?: Promise<void> | undefined;
   readBack?: Promise<void> | undefined;
+  readNodeFile?: ((file: string) => Promise<void> | undefined) | undefined;
   saves: number;
   refused?: boolean;
 }
@@ -67,11 +68,13 @@ export function canvas(
     files: {
       realPath: (name) => Promise.resolve(name),
       isFolder: () => Promise.resolve(false),
-      readHead: (name, bytes) => {
+      readHead: async (name, bytes) => {
+        await gates.readNodeFile?.(name);
         const text = files[name];
-        return text === undefined
-          ? Promise.reject(Object.assign(new Error('gone'), { code: 'ENOENT' }))
-          : Promise.resolve(Buffer.from(text).subarray(0, bytes));
+        if (text === undefined) {
+          throw Object.assign(new Error('gone'), { code: 'ENOENT' });
+        }
+        return Buffer.from(text).subarray(0, bytes);
       },
       codePage: () => Promise.resolve('utf-8'),
     },

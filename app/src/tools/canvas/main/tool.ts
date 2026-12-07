@@ -20,6 +20,7 @@ import {
   viewVersion,
   type CanvasDrop,
   type CanvasToHost,
+  type NodeFile,
 } from '../shared/protocol';
 import { EditedBoard } from './edited';
 import { dropOf, editOf } from './edits';
@@ -88,6 +89,8 @@ export class CanvasTool implements Tool<'canvas'> {
   private readonly titles: TitleCache | undefined;
   private readonly turns = new Map<string, Promise<unknown>>();
   private readonly loadingRecovery = new Map<string, object>();
+  private readonly filesReads = new Map<string, number>();
+  private readonly postedFiles = new Set<string>();
   private readonly watching = new Map<
     string,
     { readonly file: string; readonly stop: () => void }
@@ -149,6 +152,8 @@ export class CanvasTool implements Tool<'canvas'> {
       }
       if ('error' in read) {
         this.held.delete(tab.id);
+        this.filesReads.delete(tab.id);
+        this.postedFiles.delete(tab.id);
         post(page, { type: 'board', tab: tab.id, file, error: read.error });
         return;
       }
@@ -265,8 +270,25 @@ export class CanvasTool implements Tool<'canvas'> {
     if (held === undefined || access === undefined || read?.kind !== 'board') {
       return;
     }
-    const files = await nodeFilesOf(held.file, read.board, access);
-    if (this.held.get(tab) === held && Object.keys(files).length > 0) {
+    const request = (this.filesReads.get(tab) ?? 0) + 1;
+    this.filesReads.set(tab, request);
+    let files: Record<string, NodeFile>;
+    try {
+      files = await nodeFilesOf(held.file, read.board, access);
+    } catch {
+      return;
+    }
+    if (
+      this.held.get(tab) !== held ||
+      this.filesReads.get(tab) !== request ||
+      this.shown.get(page) !== tab
+    ) {
+      return;
+    }
+    if (Object.keys(files).length > 0) {
+      this.postedFiles.add(tab);
+      post(page, { type: 'files', tab, files });
+    } else if (this.postedFiles.delete(tab)) {
       post(page, { type: 'files', tab, files });
     }
   }
@@ -380,6 +402,8 @@ export class CanvasTool implements Tool<'canvas'> {
     }
     this.toldSkipped.delete(tab.id);
     this.loadingRecovery.delete(tab.id);
+    this.filesReads.delete(tab.id);
+    this.postedFiles.delete(tab.id);
     this.held.delete(tab.id);
     this.typedNodes.get(tab.id)?.();
     this.typedNodes.delete(tab.id);
@@ -448,6 +472,12 @@ export class CanvasTool implements Tool<'canvas'> {
         }
         if (done !== undefined && edit?.kind === 'link') {
           this.postNodes(page, tab);
+        } else if (
+          done !== undefined &&
+          edit?.kind === 'delete' &&
+          (this.postedFiles.has(tab) || this.filesReads.has(tab))
+        ) {
+          void this.postFiles(page, tab);
         } else if (
           done !== undefined &&
           edit?.kind === 'text' &&

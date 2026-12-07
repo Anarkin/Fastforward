@@ -83,6 +83,36 @@ suite('Word diff', () => {
     });
   });
 
+  test('chooses symmetric unchanged tokens when arguments are swapped and handles one-token asymmetric lines cleanly', () => {
+    for (const [left, right] of [
+      [
+        ['a', 'b'],
+        ['b', 'a'],
+      ],
+      [
+        ['a', 'b', 'c'],
+        ['b', 'a', 'c'],
+      ],
+      [
+        ['x', ' ', 'y'],
+        ['y', ' ', 'x'],
+      ],
+    ] as const) {
+      const forward = changedTokens(left, right);
+      const reverse = changedTokens(right, left);
+      assert.deepStrictEqual(reverse, { a: forward.b, b: forward.a });
+    }
+    const many = Array.from({ length: 100_000 }, (_, i) =>
+      i === 50_000 ? 'hit' : 'other',
+    );
+    const single = changedTokens(['hit'], many);
+    assert.deepStrictEqual(single.a, [false]);
+    assert.strictEqual(single.b[50_000], false);
+    assert.strictEqual(single.b.filter((flag) => !flag).length, 1);
+    const swapped = changedTokens(many, ['hit']);
+    assert.deepStrictEqual(swapped, { a: single.b, b: single.a });
+  });
+
   test('marks only the words a change replaced, joining neighbours across spaces', () => {
     const before = 'const total = a + b;';
     const after = 'const sum = a + b + c;';

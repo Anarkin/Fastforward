@@ -86,6 +86,47 @@ function fileTarget(
 const idOf = (item: unknown): string | undefined =>
   isObject(item) && typeof item.id === 'string' ? item.id : undefined;
 
+const maxIdAttempts = 64;
+
+function usedIds(raw: Json): Set<string> {
+  const ids = new Set<string>();
+  for (const key of ['nodes', 'edges'] as const) {
+    const listed = raw[key];
+    if (!Array.isArray(listed)) {
+      continue;
+    }
+    for (const item of listed) {
+      const id = idOf(item);
+      if (id !== undefined) {
+        ids.add(id);
+      }
+    }
+  }
+  return ids;
+}
+
+function uniqueId(used: Set<string>, newId: () => string): string {
+  let base = '';
+  for (let attempt = 0; attempt < maxIdAttempts; attempt++) {
+    const candidate = newId();
+    if (attempt === 0) {
+      base = candidate;
+    }
+    if (candidate.length > 0 && !used.has(candidate)) {
+      used.add(candidate);
+      return candidate;
+    }
+  }
+  const prefix = base.length > 0 ? base : 'id';
+  for (let suffix = 1; ; suffix++) {
+    const candidate = `${prefix}-${suffix}`;
+    if (!used.has(candidate)) {
+      used.add(candidate);
+      return candidate;
+    }
+  }
+}
+
 const lineBreak = /[\r\n]/;
 
 function pointedAt(node: Json, text: string): boolean {
@@ -154,7 +195,7 @@ function applied(
       if (!Array.isArray(raw.edges)) {
         raw.edges = [];
       }
-      const id = newId();
+      const id = uniqueId(usedIds(raw), newId);
       const { type, x, y, width, height } = edit.node;
       if (type === 'group') {
         nodes.unshift({ id, type, x, y, width, height });
@@ -168,7 +209,7 @@ function applied(
       if (!Array.isArray(raw.edges)) {
         raw.edges = [];
       }
-      const id = newId();
+      const id = uniqueId(usedIds(raw), newId);
       nodes.push({ id, type: 'link', url: edit.url, ...edit.box });
       return id;
     }
@@ -177,8 +218,9 @@ function applied(
       if (!Array.isArray(raw.edges)) {
         raw.edges = [];
       }
+      const used = usedIds(raw);
       const ids = edit.files.map(({ file, box }) => {
-        const id = newId();
+        const id = uniqueId(used, newId);
         nodes.push({ id, type: 'file', file, ...box });
         return id;
       });
@@ -219,7 +261,7 @@ function applied(
       ) {
         return false;
       }
-      const id = newId();
+      const id = uniqueId(usedIds(raw), newId);
       const { fromNode, fromSide, toNode, toSide } = edit;
       listIn(raw, 'edges').push({ id, fromNode, fromSide, toNode, toSide });
       return id;
@@ -286,7 +328,22 @@ function applied(
               typeof node.text === 'string'
             ? 'text'
             : undefined;
-      if (!isObject(node) || key === undefined || node[key] === edit.text) {
+      if (!isObject(node) || key === undefined) {
+        return false;
+      }
+      if (key === 'label') {
+        const current = typeof node.label === 'string' ? node.label : '';
+        if (current === edit.text) {
+          return false;
+        }
+        if (edit.text === '') {
+          delete node.label;
+        } else {
+          node.label = edit.text;
+        }
+        return true;
+      }
+      if (node[key] === edit.text) {
         return false;
       }
       node[key] = edit.text;

@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
+import { Comparisons } from '../../../../../tools/diff/main/comparisons';
 import { UserSettings } from '../../../../../shell/main/userSettings';
 import { DiffTool } from '../../../../../tools/diff/main/tool';
 import { defaultSettings } from '../../../../helpers/fixtures';
@@ -141,6 +142,72 @@ suite('Diff tool', () => {
       await moved;
       assert.strictEqual(tool.shows(other.page, tab2), true);
       tool.quit();
+    } finally {
+      removeFolder(dir);
+    }
+  });
+
+  test('sendTexts decodes compared sides once for both sides and drops stale responses after version advances', async () => {
+    const dir = tempFolder('diff-comparisons');
+    try {
+      const oldFile = path.join(dir, 'old.txt');
+      const newFile = path.join(dir, 'new.txt');
+      fs.writeFileSync(oldFile, 'old line\n');
+      fs.writeFileSync(newFile, 'new line\n');
+      let decodeCalls = 0;
+      let gate: PromiseWithResolvers<void> | undefined;
+      let entered: PromiseWithResolvers<void> | undefined;
+      const comparisons = new Comparisons(
+        recordingLog().log,
+        () => Promise.resolve(''),
+        () => ({
+          diffLayout: 'sideBySide',
+          showEntireFile: false,
+          ignoreWhitespace: false,
+        }),
+        () => unattachedShell,
+        () => Promise.reject(new Error('no copy')),
+        () => Promise.resolve(undefined),
+        async (read) => {
+          decodeCalls += 1;
+          const activeGate = gate;
+          if (activeGate !== undefined) {
+            entered?.resolve();
+            await activeGate.promise;
+          }
+          return { read, encodings: {} };
+        },
+      );
+      const { page, messages, hasMessageType } = testPage();
+      await comparisons.show(page, '1', { old: oldFile, new: newFile });
+      decodeCalls = 0;
+      messages.length = 0;
+
+      await comparisons.sendTexts(page, [
+        { path: 'a.txt', side: 'old', blob: '1' },
+        { path: 'a.txt', side: 'new', blob: '2' },
+      ]);
+      assert.strictEqual(decodeCalls, 1);
+      assert.strictEqual(messages.length, 1);
+      assert.strictEqual(hasMessageType('texts'), true);
+
+      messages.length = 0;
+      gate = Promise.withResolvers<void>();
+      entered = Promise.withResolvers<void>();
+      const refreshGate = gate;
+      const staleTexts = comparisons.sendTexts(page, [
+        { path: 'a.txt', side: 'old', blob: '1' },
+      ]);
+      await entered.promise;
+      gate = undefined;
+      entered = undefined;
+      await comparisons.send(page);
+      const afterSend = messages.length;
+      refreshGate.resolve();
+      await staleTexts;
+      assert.strictEqual(messages.length, afterSend);
+      assert.strictEqual(hasMessageType('texts'), false);
+      comparisons.stop(page);
     } finally {
       removeFolder(dir);
     }

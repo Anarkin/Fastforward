@@ -85,20 +85,20 @@ const indexLine = /^index ([0-9a-f]+)\.\.([0-9a-f]+)(?: (\d+))?/;
 
 const blob = (id: string) => (/^0+$/.test(id) ? undefined : id);
 
-const escapes: Record<string, number> = {
-  a: 7,
-  b: 8,
-  t: 9,
-  n: 10,
-  v: 11,
-  f: 12,
-  r: 13,
-  '"': 34,
-  '\\': 92,
-};
+const escapes = new Map<string, number>([
+  ['a', 7],
+  ['b', 8],
+  ['t', 9],
+  ['n', 10],
+  ['v', 11],
+  ['f', 12],
+  ['r', 13],
+  ['"', 34],
+  ['\\', 92],
+]);
 
 export function unquotePath(path: string): string {
-  if (!path.startsWith('"') || !path.endsWith('"')) {
+  if (path.length < 2 || !path.startsWith('"') || !path.endsWith('"')) {
     return path;
   }
   const bytes: number[] = [];
@@ -111,11 +111,23 @@ export function unquotePath(path: string): string {
       continue;
     }
     const next = inner[++i];
-    if (/[0-7]/.test(next)) {
-      bytes.push(Number.parseInt(inner.slice(i, i + 3).join(''), 8));
-      i += 2;
+    if (next === undefined) {
+      bytes.push(0x5c);
+      break;
+    }
+    if (/^[0-7]$/.test(next)) {
+      let digits = next;
+      while (digits.length < 3 && /^[0-7]$/.test(inner[i + 1] ?? '')) {
+        digits += inner[++i];
+      }
+      bytes.push(Number.parseInt(digits, 8) & 0xff);
     } else {
-      bytes.push(escapes[next] ?? next.charCodeAt(0));
+      const escaped = escapes.get(next);
+      if (escaped !== undefined) {
+        bytes.push(escaped);
+      } else {
+        bytes.push(...encoder.encode(next));
+      }
     }
   }
   return new TextDecoder().decode(new Uint8Array(bytes));

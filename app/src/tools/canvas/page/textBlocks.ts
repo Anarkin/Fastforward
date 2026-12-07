@@ -9,7 +9,7 @@ import { columnsOf } from '../../../lib/page/columns';
 import type { TextWidths } from '../../../lib/page/textWidths';
 import { strings } from '../../../lib/shared/strings';
 import type { Box } from './grid';
-import type { Route } from './routes';
+import { middleCellOf, type Route } from './routes';
 import { linesOf, placeOf, rowsOf, textPlaceOf, type Place } from './nodeText';
 import type { Painter, Screen, TextBlock } from './screen';
 import type { RowMarks } from './finds';
@@ -51,7 +51,7 @@ export function edgeLabelAreaOf(
   text: string,
   widths: TextWidths,
 ): TextArea | undefined {
-  const middle = route.cells[Math.floor(route.cells.length / 2)];
+  const middle = middleCellOf(route);
   if (middle === undefined) {
     return undefined;
   }

@@ -249,6 +249,7 @@ export class CodeCells {
       this.view !== undefined &&
       holds(this.drawn, block, cell, sight)
     ) {
+      this.view.refocusDrag();
       return;
     }
     const drawn = cellWindow(block, cell, sight, margin);

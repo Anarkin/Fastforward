@@ -291,4 +291,30 @@ suite('Canvas reading', () => {
       },
     );
   });
+
+  test('skips an edge whose id collides with a node id, counting it', () => {
+    const read = boardOf(
+      JSON.stringify({
+        nodes: [
+          { id: 'a', type: 'text', ...placed, text: 'first' },
+          { id: 'b', type: 'text', ...placed, text: 'second' },
+        ],
+        edges: [
+          { id: 'a', fromNode: 'a', toNode: 'b' },
+          { id: 'e', fromNode: 'a', toNode: 'b' },
+        ],
+      }),
+    );
+    assert.deepStrictEqual(read, {
+      kind: 'board',
+      board: {
+        nodes: [
+          { id: 'a', type: 'text', ...placed, text: 'first' },
+          { id: 'b', type: 'text', ...placed, text: 'second' },
+        ],
+        edges: [{ id: 'e', fromNode: 'a', toNode: 'b' }],
+      },
+      skipped: 1,
+    });
+  });
 });

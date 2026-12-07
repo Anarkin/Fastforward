@@ -1,11 +1,16 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
+  maxRouteCells,
+  middleCellOf,
   normalOf,
   reversed,
   routeOf,
   type Cell,
 } from '../../../../../tools/canvas/page/routes';
+import { screenOf } from '../../../../../tools/canvas/page/boardScreen';
+import { cellWidthsOf } from '../../../../../lib/page/textWidths';
+import { plainCells } from '../../../../../lib/page/cellTable';
 import type { Box } from '../../../../../tools/canvas/page/grid';
 
 const unit = { width: 7, height: 18 };
@@ -113,5 +118,57 @@ suite('Canvas edge routes', () => {
     assert.deepStrictEqual([down.fromSide, down.toSide], ['bottom', 'top']);
     const steep = routeOf(box(0, 0), box(10, 5), unit);
     assert.deepStrictEqual([steep.fromSide, steep.toSide], ['bottom', 'top']);
+  });
+
+  test('bounds cell expansion and computes exact midpoint and clipped screen lines for far-apart nodes', () => {
+    const far = routeOf(box(0, 0), box(200_000, 0), unit, 'right', 'left');
+    assert.ok(far.points.length <= 6);
+    assert.deepStrictEqual(middleCellOf(far), { column: 100_005, row: 1 });
+    assert.ok(far.cells.length <= maxRouteCells);
+
+    const bent = routeOf(box(0, 0), box(11, 4), unit, 'right', 'top');
+    assert.deepStrictEqual(
+      middleCellOf(bent),
+      bent.cells[Math.floor(bent.cells.length / 2)],
+    );
+
+    const screen = screenOf({
+      board: {
+        nodes: [
+          {
+            id: 'a',
+            type: 'text',
+            text: 'A',
+            x: -1_000_000,
+            y: 0,
+            width: 70,
+            height: 54,
+          },
+          {
+            id: 'b',
+            type: 'text',
+            text: 'B',
+            x: 1_000_000,
+            y: 0,
+            width: 70,
+            height: 54,
+          },
+        ],
+        edges: [
+          {
+            id: 'e',
+            fromNode: 'a',
+            fromSide: 'right',
+            toNode: 'b',
+            toSide: 'left',
+          },
+        ],
+      },
+      unit,
+      view: { column: 0, row: 0, columns: 20, rows: 5 },
+      widths: cellWidthsOf(plainCells),
+    });
+    const lineCells = [...screen.lines].filter((bits) => bits !== 0);
+    assert.strictEqual(lineCells.length, 20);
   });
 });

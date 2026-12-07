@@ -419,6 +419,9 @@ export class DiffCells {
       (before.top === 0 || top - guard >= before.top) &&
       (before.bottom >= end || top + view + guard <= before.bottom)
     ) {
+      for (const cellView of this.views) {
+        cellView?.refocusDrag();
+      }
       return;
     }
     const margin = Math.max(

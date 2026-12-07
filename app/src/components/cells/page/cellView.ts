@@ -352,6 +352,10 @@ export class CellView {
     this.selecting.clear();
   }
 
+  refocusDrag(): void {
+    this.selecting.refocusDrag();
+  }
+
   selectAll(selection: TextSelection, text: string | undefined): void {
     this.selecting.selectAll(selection, text);
   }

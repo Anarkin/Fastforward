@@ -265,6 +265,11 @@ suite('Patch parser', () => {
     assert.strictEqual(unquotePath('"\\303\\251t\\303\\251.md"'), 'été.md');
     assert.strictEqual(unquotePath('plain.md'), 'plain.md');
     assert.strictEqual(unquotePath('"say \\"hi\\" 😀.md"'), 'say "hi" 😀.md');
+    assert.strictEqual(unquotePath('"'), '"');
+    assert.strictEqual(unquotePath('"foo\\"'), 'foo\\');
+    assert.strictEqual(unquotePath('"\\1a"'), '\x01a');
+    assert.strictEqual(unquotePath('"\\é\\😀"'), 'é😀');
+    assert.strictEqual(unquotePath('"\\x"'), 'x');
     const [file] = parsePatch(
       [
         'diff --git "a/say \\"hi\\".md" "b/say \\"hi\\".md"',

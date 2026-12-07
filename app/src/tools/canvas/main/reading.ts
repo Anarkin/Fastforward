@@ -132,10 +132,13 @@ function listOf(value: unknown): readonly unknown[] | undefined {
   return Array.isArray(value) ? value : undefined;
 }
 
+const noIds: ReadonlySet<string> = new Set();
+
 function firstOfEachId<T extends { readonly id: string }>(
   items: readonly (T | undefined)[],
+  taken: ReadonlySet<string> = noIds,
 ): T[] {
-  const seen = new Set<string>();
+  const seen = new Set(taken);
   return items.filter(
     (item): item is T =>
       item !== undefined && !seen.has(item.id) && Boolean(seen.add(item.id)),
@@ -162,7 +165,10 @@ export function boardFrom(value: unknown): BoardRead {
   }
   const nodes = firstOfEachId(listedNodes.map(nodeOf));
   const ids = new Set(nodes.map((node) => node.id));
-  const edges = firstOfEachId(listedEdges.map((edge) => edgeOf(edge, ids)));
+  const edges = firstOfEachId(
+    listedEdges.map((edge) => edgeOf(edge, ids)),
+    ids,
+  );
   return {
     kind: 'board',
     board: { nodes, edges },

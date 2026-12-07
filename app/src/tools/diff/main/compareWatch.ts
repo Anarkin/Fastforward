@@ -1,14 +1,26 @@
-import { startWatching } from '../../../lib/main/watch';
+import { startWatching, type StartWatching } from '../../../lib/main/watch';
 import * as path from 'node:path';
 
 const changeDelay = 100;
+
+const defaultCaseInsensitive =
+  process.platform === 'win32' || process.platform === 'darwin';
+
+const fold = (value: string, caseInsensitive: boolean): string =>
+  caseInsensitive ? value.toLowerCase() : value;
 
 export function watchFiles(
   files: readonly string[],
   onChange: () => void,
   onFailed: (error: unknown) => void,
   delay = changeDelay,
+  options: {
+    readonly caseInsensitive?: boolean;
+    readonly start?: StartWatching;
+  } = {},
 ): () => void {
+  const caseInsensitive = options.caseInsensitive ?? defaultCaseInsensitive;
+  const start = options.start ?? startWatching;
   let pending: NodeJS.Timeout | undefined;
   let stopped = false;
   const changed = () => {
@@ -19,12 +31,21 @@ export function watchFiles(
       }, delay);
     }
   };
-  const folders = Map.groupBy(files, (file) => path.dirname(file));
-  const watchers = [...folders].flatMap(([folder, inside]) => {
-    const names = new Set(inside.map((file) => path.basename(file)));
+  const folders = Map.groupBy(files, (file) =>
+    fold(path.dirname(file), caseInsensitive),
+  );
+  const watchers = [...folders.values()].flatMap((inside) => {
+    const first = inside[0];
+    if (first === undefined) {
+      return [];
+    }
+    const folder = path.dirname(first);
+    const names = new Set(
+      inside.map((file) => fold(path.basename(file), caseInsensitive)),
+    );
     try {
-      const watcher = startWatching(folder, (_event, name) => {
-        if (name === null || names.has(name)) {
+      const watcher = start(folder, (_event, name) => {
+        if (name === null || names.has(fold(name, caseInsensitive))) {
           changed();
         }
       });

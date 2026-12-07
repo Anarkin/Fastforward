@@ -366,29 +366,100 @@ interface Routed {
   readonly to: Box;
 }
 
+function paintRouteCell(
+  painter: Painter,
+  column: number,
+  row: number,
+  bits: number,
+  kind: string | undefined,
+  id: string,
+  selected: boolean,
+): void {
+  if (selected) {
+    painter.unarrow(column, row);
+  }
+  painter.line(column, row, bits, kind);
+  painter.edge(column, row, id);
+  if (selected) {
+    painter.choose(column, row, true);
+  }
+}
+
 function paintRoute(
   painter: Painter,
   { edge, route }: Routed,
   selected: boolean,
 ): void {
   const kind = colorKind(edge.color);
-  const { cells } = route;
-  for (const [at, cell] of cells.entries()) {
-    const before = cells[at - 1];
-    const after = cells[at + 1];
-    if (selected) {
-      painter.unarrow(cell.column, cell.row);
-    }
-    painter.line(
-      cell.column,
-      cell.row,
-      (before === undefined ? 0 : bitOf(cell, before)) |
-        (after === undefined ? 0 : bitOf(cell, after)),
+  const { points } = route;
+  const [first] = points;
+  if (first === undefined) {
+    return;
+  }
+  if (points.length === 1) {
+    paintRouteCell(
+      painter,
+      first.column,
+      first.row,
+      0,
       kind,
+      edge.id,
+      selected,
     );
-    painter.edge(cell.column, cell.row, edge.id);
-    if (selected) {
-      painter.choose(cell.column, cell.row, true);
+    return;
+  }
+  const { screen } = painter;
+  const maxColumn = screen.column + screen.columns - 1;
+  const maxRow = screen.row + screen.rows - 1;
+  for (let at = 1; at < points.length; at++) {
+    const from = points[at - 1];
+    const to = points[at];
+    if (from === undefined || to === undefined) {
+      continue;
+    }
+    if (from.row === to.row) {
+      if (from.row < screen.row || from.row > maxRow) {
+        continue;
+      }
+      const left = Math.min(from.column, to.column);
+      const right = Math.max(from.column, to.column);
+      const start = Math.max(left, screen.column);
+      const end = Math.min(right, maxColumn);
+      for (let column = start; column <= end; column++) {
+        const bits =
+          (column > left ? wayBits.left : 0) |
+          (column < right ? wayBits.right : 0);
+        paintRouteCell(
+          painter,
+          column,
+          from.row,
+          bits,
+          kind,
+          edge.id,
+          selected,
+        );
+      }
+    } else if (from.column === to.column) {
+      if (from.column < screen.column || from.column > maxColumn) {
+        continue;
+      }
+      const top = Math.min(from.row, to.row);
+      const bottom = Math.max(from.row, to.row);
+      const start = Math.max(top, screen.row);
+      const end = Math.min(bottom, maxRow);
+      for (let row = start; row <= end; row++) {
+        const bits =
+          (row > top ? wayBits.up : 0) | (row < bottom ? wayBits.down : 0);
+        paintRouteCell(
+          painter,
+          from.column,
+          row,
+          bits,
+          kind,
+          edge.id,
+          selected,
+        );
+      }
     }
   }
 }

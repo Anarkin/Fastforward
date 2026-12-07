@@ -20,6 +20,7 @@ import {
   type TextSelection,
 } from './textSelection';
 import { clipboardText } from '../../../lib/shared/clipboardText';
+import { released } from '../../../lib/shared/keymap';
 
 export interface Selecting {
   readonly shown: () => ShownRows | undefined;
@@ -36,11 +37,26 @@ export interface Selecting {
   readonly copiedWhole?: () => void;
 }
 
+const samePlace = (one: TextPlace, other: TextPlace): boolean =>
+  one.start === other.start && one.char === other.char;
+
+const sameSelection = (
+  one: TextSelection | undefined,
+  other: TextSelection | undefined,
+): boolean =>
+  one === other ||
+  (one !== undefined &&
+    other !== undefined &&
+    samePlace(one.anchor, other.anchor) &&
+    samePlace(one.focus, other.focus));
+
 export class CellSelecting {
   selection: TextSelection | undefined;
   private dragging = false;
+  private heldButton = false;
   private pointer = { x: 0, y: 0 };
   private reaching: ReturnType<typeof setInterval> | undefined;
+  private reachRows = 0;
   private told: string | undefined;
   private kept: KeptText | undefined;
   private whole: TextSelection | undefined;
@@ -99,10 +115,14 @@ export class CellSelecting {
   }
 
   private select(selection: TextSelection | undefined): void {
-    this.selection =
-      selection === undefined ? undefined : this.taken(selection);
     if (selection === undefined) {
+      this.selection = undefined;
       this.kept = undefined;
+    } else if (this.dragging && !this.on.partial()) {
+      this.selection = selection;
+      this.kept = undefined;
+    } else {
+      this.selection = this.taken(selection);
     }
     this.on.changed();
     this.tell();
@@ -177,8 +197,12 @@ export class CellSelecting {
       return;
     }
     const extending = way === 'extend';
+    clearInterval(this.reaching);
+    this.reaching = undefined;
+    this.reachRows = 0;
     this.on.began();
     this.dragging = true;
+    this.heldButton = !released(press);
     const chosen = pressed(
       this.selection,
       under,
@@ -194,6 +218,7 @@ export class CellSelecting {
     const page = this.host.ownerDocument;
     page.addEventListener('mousemove', this.moved);
     page.addEventListener('mouseup', this.up);
+    page.defaultView?.addEventListener('blur', this.up);
   };
 
   private reached(
@@ -214,13 +239,27 @@ export class CellSelecting {
 
   private refocus(): void {
     const under = this.under();
-    if (this.selection !== undefined && under !== undefined) {
-      this.select(this.reached(under, this.selection.anchor));
+    if (this.selection === undefined || under === undefined) {
+      return;
+    }
+    const next = this.reached(under, this.selection.anchor);
+    if (!sameSelection(this.selection, next)) {
+      this.select(next);
+    }
+  }
+
+  refocusDrag(): void {
+    if (this.dragging) {
+      this.refocus();
     }
   }
 
   private readonly moved = (pointer: MouseEvent) => {
     if (!this.dragging) {
+      return;
+    }
+    if (this.heldButton && released(pointer)) {
+      this.up();
       return;
     }
     this.pointer = { x: pointer.clientX, y: pointer.clientY };
@@ -238,21 +277,39 @@ export class CellSelecting {
             area.height,
             rowHeight / scale,
           );
-    clearInterval(this.reaching);
-    if (rows !== 0) {
-      this.reaching = setInterval(() => this.on.move(rows), reachEvery);
+    if (rows === 0) {
+      clearInterval(this.reaching);
+      this.reaching = undefined;
+      this.reachRows = 0;
+    } else {
+      this.reachRows = rows;
+      this.reaching ??= setInterval(
+        () => this.on.move(this.reachRows),
+        reachEvery,
+      );
     }
   };
 
   private readonly up = () => {
     const dragged = this.dragging;
     this.dragging = false;
+    this.heldButton = false;
     this.grip = undefined;
     clearInterval(this.reaching);
+    this.reaching = undefined;
+    this.reachRows = 0;
     const page = this.host.ownerDocument;
     page.removeEventListener('mousemove', this.moved);
     page.removeEventListener('mouseup', this.up);
+    page.defaultView?.removeEventListener('blur', this.up);
     if (dragged) {
+      if (this.selection !== undefined && this.kept === undefined) {
+        const prior = this.selection;
+        this.selection = this.taken(prior);
+        if (!sameSelection(prior, this.selection)) {
+          this.on.changed();
+        }
+      }
       this.on.kept?.(this.kept);
       this.tell();
     }
@@ -306,7 +363,13 @@ export class CellSelecting {
     } else if (this.dragging) {
       const under = this.under();
       if (under !== undefined) {
-        this.selection = this.taken(this.reached(under, selection.anchor));
+        const next = this.reached(under, selection.anchor);
+        if (whole) {
+          this.selection = next;
+          this.kept = undefined;
+        } else {
+          this.selection = this.taken(next);
+        }
       }
     }
   }
