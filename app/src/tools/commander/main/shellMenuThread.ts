@@ -31,6 +31,7 @@ interface Running {
   readonly worker: Worker;
   readonly shared: SharedArrayBuffer;
   readonly ready: Promise<boolean>;
+  readonly exited: Promise<void>;
   readonly waiting: Map<number, (served: Served) => void>;
 }
 
@@ -45,9 +46,11 @@ export function shellMenuThread(
   const postMessage = koffi
     .load('user32.dll')
     .func(
-      'bool PostMessageW(intptr_t window, uint32_t message, uintptr_t w, intptr_t l)',
+      'int PostMessageW(intptr_t window, uint32_t message, uintptr_t w, intptr_t l)',
     );
   let running: Running | undefined;
+  let exiting: Promise<void> | undefined;
+  let generation = 0;
   let asked = 0;
 
   const post = (shared: SharedArrayBuffer, message: number): void => {
@@ -65,6 +68,7 @@ export function shellMenuThread(
     });
     worker.unref();
     const waiting = new Map<number, (served: Served) => void>();
+    const exitDone = Promise.withResolvers<void>();
     const ready = new Promise<boolean>((resolve) => {
       const ended = (why: string, untaken: boolean) => {
         resolve(false);
@@ -85,18 +89,26 @@ export function shellMenuThread(
         waiting.delete(answer.shown);
       });
       worker.on('error', (error) => ended(error.message, false));
-      worker.on('exit', (code) =>
+      worker.on('exit', (code) => {
         ended(
           `exit ${code}`,
           code === 0 &&
             Atomics.load(new Int32Array(shared), closeAskedAt) === 0,
-        ),
-      );
+        );
+        exitDone.resolve();
+      });
     });
-    return { worker, shared, ready, waiting };
+    return { worker, shared, ready, exited: exitDone.promise, waiting };
   };
 
   const serve = async (ask: ShellMenuAsk): Promise<Served> => {
+    const mine = generation;
+    for (let closing = exiting; closing !== undefined; closing = exiting) {
+      await closing;
+      if (mine !== generation) {
+        return { ended: 'exit 0', untaken: false };
+      }
+    }
     running ??= start();
     const { worker, shared, ready, waiting } = running;
     const served = new Promise<Served>((resolve) => {
@@ -122,10 +134,18 @@ export function shellMenuThread(
       }
     },
     close: () => {
+      generation += 1;
       if (running !== undefined) {
-        Atomics.store(new Int32Array(running.shared), closeAskedAt, 1);
-        post(running.shared, closeMessage);
+        const closing = running;
+        const done = closing.exited.finally(() => {
+          if (exiting === done) {
+            exiting = undefined;
+          }
+        });
+        exiting = done;
         running = undefined;
+        Atomics.store(new Int32Array(closing.shared), closeAskedAt, 1);
+        post(closing.shared, closeMessage);
       }
     },
   };

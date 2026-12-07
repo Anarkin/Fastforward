@@ -46,17 +46,23 @@ export function flushBeforeQuit(
   { waited = {}, ending, saved, stopped }: QuitFlush,
   told: (line: string) => void = () => undefined,
   now: () => number = () => performance.now(),
+  onError: (error: unknown) => void = () => undefined,
 ): Quitting {
   const took: { name: string; milliseconds: number }[] = [];
   const timed = (steps: Steps) =>
-    Promise.all(
+    Promise.allSettled(
       Object.entries(steps).map(([name, step]) => {
         const time = { name, milliseconds: 0 };
         took.push(time);
         const from = now();
-        return step().finally(() => {
-          time.milliseconds = Math.round(now() - from);
-        });
+        return Promise.resolve()
+          .then(step)
+          .catch((error: unknown) => {
+            onError(error);
+          })
+          .finally(() => {
+            time.milliseconds = Math.round(now() - from);
+          });
       }),
     );
   let flushed = false;
@@ -73,11 +79,14 @@ export function flushBeforeQuit(
     started = true;
     const from = now();
     void timed(waited)
-      .catch(() => undefined)
       .then(() => {
-        ending();
-        return Promise.all([
-          timed(saved).then(() => app.releaseSingleInstanceLock()),
+        try {
+          ending();
+        } catch (error) {
+          onError(error);
+        }
+        return Promise.allSettled([
+          timed(saved).finally(() => app.releaseSingleInstanceLock()),
           timed(stopped),
         ]);
       })

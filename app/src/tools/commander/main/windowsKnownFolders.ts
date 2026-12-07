@@ -13,7 +13,7 @@ function native() {
       'int32_t SHParseDisplayName(const char16_t *name, void *context, _Out_ void **list, uint32_t asked, void *attributes)',
     ),
     pathOf: shell32.func(
-      'bool SHGetPathFromIDListEx(void *list, void *path, uint32_t length, int32_t options)',
+      'int SHGetPathFromIDListEx(void *list, void *path, uint32_t length, int32_t options)',
     ),
   };
 }
@@ -30,7 +30,7 @@ export function windowsKnownFolder(name: string): string | undefined {
         return undefined;
       }
       const found = Buffer.alloc(longestPath * 2);
-      return api.pathOf(list[0], found, longestPath, 0) === true
+      return Number(api.pathOf(list[0], found, longestPath, 0)) !== 0
         ? textOf(found)
         : undefined;
     } finally {

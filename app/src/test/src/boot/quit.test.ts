@@ -227,4 +227,47 @@ suite('Quitting', () => {
     assert.deepStrictEqual(said, [failure]);
     assert.deepStrictEqual(exits, [1]);
   });
+
+  test('releases the single-instance lock and quits even when a quit step rejects or ending throws', async () => {
+    let quitting: ((event: { preventDefault(): void }) => void) | undefined;
+    const steps: string[] = [];
+    const errors: unknown[] = [];
+    const app = {
+      on: (_event: 'will-quit', listener: typeof quitting) => {
+        quitting = listener;
+      },
+      quit: () => steps.push('quit'),
+      releaseSingleInstanceLock: () => steps.push('released'),
+      relaunch: () => {},
+    };
+    flushBeforeQuit(
+      app,
+      {
+        ending: () => {
+          throw new Error('ending boom');
+        },
+        saved: {
+          state: () => Promise.reject(new Error('save boom')),
+          settings: () => {
+            steps.push('settings');
+            return Promise.resolve();
+          },
+        },
+        waited: {
+          transfers: () => Promise.reject(new Error('wait boom')),
+        },
+        stopped: {
+          git: () => Promise.reject(new Error('stop boom')),
+        },
+      },
+      () => undefined,
+      () => 0,
+      (error) => errors.push(error),
+    );
+    quitting?.({ preventDefault: () => {} });
+    await settle();
+    await settle();
+    assert.deepStrictEqual(steps, ['settings', 'released', 'quit']);
+    assert.strictEqual(errors.length, 4);
+  });
 });

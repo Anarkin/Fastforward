@@ -18,7 +18,7 @@ const linkTags: ReadonlySet<number> = new Set([
 
 export const createFileSignature =
   'void *CreateFileW(const char16_t *name, uint32_t access, uint32_t share, void *security, uint32_t disposition, uint32_t flags, void *template)';
-export const closeHandleSignature = 'bool CloseHandle(void *handle)';
+export const closeHandleSignature = 'int CloseHandle(void *handle)';
 export const queryDirectorySignature =
   'int32_t NtQueryDirectoryFile(void *handle, void *event, void *apc, void *context, void *status, void *page, uint32_t length, int kind, bool single, void *name, bool restart)';
 
@@ -38,33 +38,51 @@ export function isLink(attributes: number, reparseTag: number): boolean {
   return (attributes & reparsePointAttribute) !== 0 && linkTags.has(reparseTag);
 }
 
-export function nameAt(page: Buffer, start: number): string {
+export function nameAt(
+  page: Buffer,
+  start: number,
+  limit: number = page.length,
+): string {
+  const end = Math.min(limit, page.length);
   const nameStart = start + record.name;
-  return page.toString(
-    'utf16le',
-    nameStart,
-    nameStart + page.readUInt32LE(start + record.nameLength),
-  );
-}
-
-function isDots(page: Buffer, start: number): boolean {
+  if (start < 0 || nameStart > end) {
+    return '';
+  }
   const length = page.readUInt32LE(start + record.nameLength);
-  const first = page.readUInt16LE(start + record.name);
+  const nameEnd = nameStart + length;
+  return nameEnd > end ? '' : page.toString('utf16le', nameStart, nameEnd);
+}
+
+function isDots(page: Buffer, start: number, end: number): boolean {
+  const nameStart = start + record.name;
+  const length = page.readUInt32LE(start + record.nameLength);
+  if (nameStart + length > end) {
+    return false;
+  }
   return (
-    (length === 2 && first === dot) ||
+    (length === 2 && page.readUInt16LE(nameStart) === dot) ||
     (length === 4 &&
-      first === dot &&
-      page.readUInt16LE(start + record.name + 2) === dot)
+      page.readUInt16LE(nameStart) === dot &&
+      page.readUInt16LE(nameStart + 2) === dot)
   );
 }
 
-export function eachOnPage(page: Buffer, take: (start: number) => void): void {
-  for (let start = 0; ;) {
-    if (!isDots(page, start)) {
+export function eachOnPage(
+  page: Buffer,
+  limit: number,
+  take: (start: number) => void,
+): void {
+  const end = Math.min(limit, page.length);
+  for (let start = 0; start >= 0 && start + record.name <= end;) {
+    const nameLength = page.readUInt32LE(start + record.nameLength);
+    if (start + record.name + nameLength > end) {
+      return;
+    }
+    if (!isDots(page, start, end)) {
       take(start);
     }
     const next = page.readUInt32LE(start + record.next);
-    if (next === 0) {
+    if (next === 0 || next < record.name || start + next > end) {
       return;
     }
     start += next;

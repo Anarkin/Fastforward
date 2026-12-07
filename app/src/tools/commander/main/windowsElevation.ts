@@ -4,6 +4,7 @@ import { helperArguments, type HelperAddress } from './helperProtocol';
 import type { Native } from '../../../lib/main/nativeCalls';
 import { structOnce } from '../../../lib/main/koffiTypes';
 
+const flagNoAsync = 0x100;
 const flagNoUi = 0x400;
 const hidden = 0;
 
@@ -50,7 +51,7 @@ function shellExecuteEx(): Native {
       hProcess: 'void *',
     });
     shellExecute = shell32.func(
-      `bool ShellExecuteExW(_Inout_ ${info.name} *info)`,
+      `int ShellExecuteExW(_Inout_ ${info.name} *info)`,
     );
   }
   return shellExecute;
@@ -69,7 +70,7 @@ export function windowsLauncher(
       native.async(
         {
           cbSize: koffi.sizeof('SHELLEXECUTEINFOW'),
-          fMask: flagNoUi,
+          fMask: flagNoUi | flagNoAsync,
           hwnd: window === undefined ? null : koffi.decode(window, 'void *'),
           lpVerb: 'runas',
           lpFile: file,
@@ -85,7 +86,7 @@ export function windowsLauncher(
           hProcess: null,
         },
         (error: unknown, launched: unknown) =>
-          resolve(error === null && launched === true),
+          resolve(error === null && Number(launched) !== 0),
       );
     });
   };

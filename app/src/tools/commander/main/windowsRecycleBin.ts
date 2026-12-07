@@ -14,10 +14,10 @@ export function windowsRegistry(): WindowsRegistry {
   const kernel32 = koffi.load('kernel32.dll');
   const advapi32 = koffi.load('advapi32.dll');
   const volumePath = kernel32.func(
-    'bool GetVolumePathNameW(const char16_t *name, void *path, uint32_t length)',
+    'int GetVolumePathNameW(const char16_t *name, void *path, uint32_t length)',
   );
   const volumeName = kernel32.func(
-    'bool GetVolumeNameForVolumeMountPointW(const char16_t *mountPoint, void *name, uint32_t length)',
+    'int GetVolumeNameForVolumeMountPointW(const char16_t *mountPoint, void *name, uint32_t length)',
   );
   const getValue = advapi32.func(
     'int32_t RegGetValueW(intptr_t key, const char16_t *subKey, const char16_t *value, uint32_t flags, void *type, void *data, void *size)',
@@ -26,16 +26,13 @@ export function windowsRegistry(): WindowsRegistry {
     volumeOf: async (folder) => {
       const length = Math.max(folder.length + 2, shortestPath);
       const mountPoint = Buffer.alloc(length * 2);
-      if ((await called(volumePath, folder, mountPoint, length)) !== true) {
+      if (Number(await called(volumePath, folder, mountPoint, length)) === 0) {
         return undefined;
       }
       const name = Buffer.alloc(volumeNameLength * 2);
-      return (await called(
-        volumeName,
-        textOf(mountPoint),
-        name,
-        volumeNameLength,
-      )) === true
+      return Number(
+        await called(volumeName, textOf(mountPoint), name, volumeNameLength),
+      ) !== 0
         ? textOf(name)
         : undefined;
     },

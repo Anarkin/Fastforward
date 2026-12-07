@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import * as net from 'node:net';
 import { strings } from '../../../lib/shared/strings';
 import type { Entry } from '../shared/protocol';
@@ -22,6 +23,16 @@ export interface ElevatedFileSystem extends FileSystem {
 const connectWithin = 60_000;
 const authenticateWithin = 10_000;
 const longestSecret = 1024;
+const longestAnswer = 128 * 1024 * 1024;
+
+function sameToken(given: unknown, expected: string): boolean {
+  if (typeof given !== 'string') {
+    return false;
+  }
+  const actual = Buffer.from(given, 'utf8');
+  const target = Buffer.from(expected, 'utf8');
+  return actual.length === target.length && timingSafeEqual(actual, target);
+}
 
 function errorFrom(error: HelperError): Error {
   return Object.assign(
@@ -53,7 +64,7 @@ function connected(
           answered = true;
           stop();
           socket.setTimeout(0);
-          if (isObject(value) && value.token === token) {
+          if (isObject(value) && sameToken(value.token, token)) {
             resolve(socket);
           } else {
             socket.destroy();
@@ -102,29 +113,33 @@ function overSocket(socket: net.Socket): ElevatedFileSystem {
     });
   });
   socket.on('error', () => socket.destroy());
-  lines(socket, (value) => {
-    if (!isObject(value) || typeof value.id !== 'number') {
-      return;
-    }
-    if (value.changed === true) {
-      watchers.get(value.id)?.();
-      return;
-    }
-    const answer = waiting.get(value.id);
-    waiting.delete(value.id);
-    if (Array.isArray(value.entries)) {
-      answer?.resolve(value.entries as readonly Entry[]);
-    } else if (isObject(value.error)) {
-      answer?.reject(
-        errorFrom({
-          message: String(value.error.message),
-          ...(typeof value.error.code === 'string'
-            ? { code: value.error.code }
-            : {}),
-        }),
-      );
-    }
-  });
+  lines(
+    socket,
+    (value) => {
+      if (!isObject(value) || typeof value.id !== 'number') {
+        return;
+      }
+      if (value.changed === true) {
+        watchers.get(value.id)?.();
+        return;
+      }
+      const answer = waiting.get(value.id);
+      waiting.delete(value.id);
+      if (Array.isArray(value.entries)) {
+        answer?.resolve(value.entries as readonly Entry[]);
+      } else if (isObject(value.error)) {
+        answer?.reject(
+          errorFrom({
+            message: String(value.error.message),
+            ...(typeof value.error.code === 'string'
+              ? { code: value.error.code }
+              : {}),
+          }),
+        );
+      }
+    },
+    longestAnswer,
+  );
   return {
     closed,
     close: () => socket.destroy(),

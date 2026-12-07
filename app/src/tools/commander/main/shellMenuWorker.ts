@@ -69,7 +69,7 @@ function pump(port: MessagePort, koffi: Koffi, shared: SharedArrayBuffer) {
     `int GetMessageW(_Out_ ${message.name} *message, void *window, uint32_t first, uint32_t last)`,
   );
   const translate = user32.func(
-    `bool TranslateMessage(const ${message.name} *message)`,
+    `int TranslateMessage(const ${message.name} *message)`,
   );
   const dispatch = user32.func(
     `intptr_t DispatchMessageW(const ${message.name} *message)`,
@@ -77,8 +77,8 @@ function pump(port: MessagePort, koffi: Koffi, shared: SharedArrayBuffer) {
   const createWindow = user32.func(
     'void *CreateWindowExW(uint32_t exStyle, const char16_t *className, const char16_t *title, uint32_t style, int x, int y, int width, int height, intptr_t parent, void *menu, void *instance, void *param)',
   );
-  const destroyWindow = user32.func('bool DestroyWindow(void *window)');
-  const endMenu = user32.func('bool EndMenu()');
+  const destroyWindow = user32.func('int DestroyWindow(void *window)');
+  const endMenu = user32.func('int EndMenu()');
   const postQuit = user32.func('void PostQuitMessage(int code)');
   const state = { closing: false };
   const closing = () =>

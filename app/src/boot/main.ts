@@ -96,14 +96,19 @@ const helper = helperOf(process.argv);
 if (helper === undefined) {
   startApp();
 } else {
-  app.setPath(
-    'userData',
-    path.join(app.getPath('temp'), `${brand.slug}-commander-helper`),
+  const helperUserData = fs.mkdtempSync(
+    path.join(app.getPath('temp'), `${brand.slug}-commander-helper-`),
   );
+  app.setPath('userData', helperUserData);
   runHelper(
     helper,
     () => fileSystemFor(process.platform),
-    () => app.exit(0),
+    () => {
+      try {
+        fs.rmSync(helperUserData, { recursive: true, force: true });
+      } catch {}
+      app.exit(0);
+    },
   );
 }
 
@@ -222,6 +227,8 @@ async function start(asked: readonly string[]): Promise<void> {
       },
     },
     (line) => log.info(line),
+    undefined,
+    (error) => log.error(error),
   );
   app.on(
     'second-instance',

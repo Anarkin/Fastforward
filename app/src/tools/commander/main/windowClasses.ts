@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { definitionsIn, type Koffi } from '../../../lib/main/koffiDefinitions';
 
 export type WindowProcedure = (
@@ -42,7 +43,7 @@ function created(koffi: Koffi) {
       `uint16_t RegisterClassExW(const ${info.name} *info)`,
     ),
     unregister: user32.func(
-      'bool UnregisterClassW(const char16_t *name, void *instance)',
+      'int UnregisterClassW(const char16_t *name, void *instance)',
     ),
     defaultProcedure: user32.func(
       'intptr_t DefWindowProcW(void *window, uint32_t message, uintptr_t w, intptr_t l)',
@@ -58,39 +59,42 @@ export function registeredClass(
 ): WindowClass {
   const api = created(koffi);
   const instance: unknown = api.moduleHandle(null);
+  const unique = `${name}-${randomBytes(8).toString('hex')}`;
   const callback = koffi.register(procedure, koffi.pointer(api.procedure));
-  const register = () =>
-    Number(
-      api.register({
-        cbSize: koffi.sizeof(api.info),
-        style: 0,
-        lpfnWndProc: callback,
-        cbClsExtra: 0,
-        cbWndExtra: 0,
-        hInstance: instance,
-        hIcon: null,
-        hCursor: null,
-        hbrBackground: null,
-        lpszMenuName: null,
-        lpszClassName: name,
-        hIconSm: null,
-      }),
-    );
-  if (register() === 0) {
-    api.unregister(name, instance);
-    if (register() === 0) {
-      koffi.unregister(callback);
-      throw new Error(`RegisterClassExW failed for ${name}`);
-    }
+  const registered = Number(
+    api.register({
+      cbSize: koffi.sizeof(api.info),
+      style: 0,
+      lpfnWndProc: callback,
+      cbClsExtra: 0,
+      cbWndExtra: 0,
+      hInstance: instance,
+      hIcon: null,
+      hCursor: null,
+      hbrBackground: null,
+      lpszMenuName: null,
+      lpszClassName: unique,
+      hIconSm: null,
+    }),
+  );
+  if (registered === 0) {
+    koffi.unregister(callback);
+    throw new Error(`RegisterClassExW failed for ${unique}`);
   }
+  let closed = false;
   return {
-    name,
+    name: unique,
     instance,
     defaultProcedure: (window, message, w, l) =>
       api.defaultProcedure(window, message, w, l),
     close: () => {
-      api.unregister(name, instance);
-      koffi.unregister(callback);
+      if (closed) {
+        return;
+      }
+      if (Number(api.unregister(unique, instance)) !== 0) {
+        closed = true;
+        koffi.unregister(callback);
+      }
     },
   };
 }

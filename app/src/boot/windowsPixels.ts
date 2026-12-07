@@ -38,20 +38,20 @@ export function windowsPixels(byElectron: WindowPixels): WindowPixels {
   });
   structOnce('WindowsPixelsPoint', { x: 'int32_t', y: 'int32_t' });
   const windowRect = user32.func(
-    'bool GetWindowRect(void *window, _Out_ WindowsPixelsRect *rect)',
+    'int GetWindowRect(void *window, _Out_ WindowsPixelsRect *rect)',
   );
   const clientRect = user32.func(
-    'bool GetClientRect(void *window, _Out_ WindowsPixelsRect *rect)',
+    'int GetClientRect(void *window, _Out_ WindowsPixelsRect *rect)',
   );
   const clientToScreen = user32.func(
-    'bool ClientToScreen(void *window, _Inout_ WindowsPixelsPoint *point)',
+    'int ClientToScreen(void *window, _Inout_ WindowsPixelsPoint *point)',
   );
   const setWindowPos = user32.func(
-    'bool SetWindowPos(void *window, void *after, int x, int y, int width, int height, uint32_t flags)',
+    'int SetWindowPos(void *window, void *after, int x, int y, int width, int height, uint32_t flags)',
   );
   const rectOf = (handle: unknown): Rect | undefined => {
     const rect = { left: 0, top: 0, right: 0, bottom: 0 };
-    return windowRect(handle, rect) ? rect : undefined;
+    return Number(windowRect(handle, rect)) !== 0 ? rect : undefined;
   };
   const turns = new WeakMap<BrowserWindow, Promise<void>>();
   const inTurn = (
@@ -97,7 +97,10 @@ export function windowsPixels(byElectron: WindowPixels): WindowPixels {
           }
           const outer = rectOf(handle);
           const client = { x: 0, y: 0 };
-          if (outer === undefined || !clientToScreen(handle, client)) {
+          if (
+            outer === undefined ||
+            Number(clientToScreen(handle, client)) === 0
+          ) {
             return undefined;
           }
           const at = screen.dipToScreenPoint({ x: move.x, y: move.y });
@@ -151,7 +154,7 @@ export function windowsPixels(byElectron: WindowPixels): WindowPixels {
         }
         const outer = rectOf(handle);
         const client = { left: 0, top: 0, right: 0, bottom: 0 };
-        if (outer === undefined || clientRect(handle, client) !== true) {
+        if (outer === undefined || Number(clientRect(handle, client)) === 0) {
           return undefined;
         }
         return placed(

@@ -1,7 +1,6 @@
 import { fs } from '../../../lib/main/files';
 import type { Dirent, Stats } from '../../../lib/main/files';
 import * as path from 'node:path';
-import type { load } from 'koffi';
 import type { SizeRead } from './sizeWalk';
 import {
   backupSemantics,
@@ -60,9 +59,13 @@ export function nodeSizeReader(): FolderReader {
   };
 }
 
-export function windowsSizeReader(koffi: {
-  readonly load: typeof load;
-}): FolderReader {
+export interface DirectoryKoffi {
+  readonly load: (name: string) => {
+    readonly func: (signature: string) => (...args: unknown[]) => unknown;
+  };
+}
+
+export function windowsSizeReader(koffi: DirectoryKoffi): FolderReader {
   const kernel32 = koffi.load('kernel32.dll');
   const ntdll = koffi.load('ntdll.dll');
   const createFile = kernel32.func(createFileSignature);
@@ -87,6 +90,7 @@ export function windowsSizeReader(koffi: {
       let bytes = 0;
       const folders: string[] = [];
       for (let restart = true; ; restart = false) {
+        status.fill(0);
         const result = Number(
           queryDirectory(
             handle,
@@ -105,10 +109,17 @@ export function windowsSizeReader(koffi: {
         if (result === noMoreFiles || result === noSuchFile) {
           return { bytes, folders };
         }
-        if (result < 0) {
+        if (result !== 0) {
           return undefined;
         }
-        eachOnPage(page, (start) => {
+        const bytesWritten = Math.min(
+          page.length,
+          Number(status.readBigUInt64LE(8)),
+        );
+        if (bytesWritten < record.name) {
+          return { bytes, folders };
+        }
+        eachOnPage(page, bytesWritten, (start) => {
           const attributes = page.readUInt32LE(start + record.attributes);
           if (
             isLink(attributes, page.readUInt32LE(start + record.reparseTag))
@@ -116,7 +127,7 @@ export function windowsSizeReader(koffi: {
             return;
           }
           if ((attributes & directoryAttribute) !== 0) {
-            folders.push(path.join(folder, nameAt(page, start)));
+            folders.push(path.join(folder, nameAt(page, start, bytesWritten)));
           } else {
             bytes += Number(page.readBigUInt64LE(start + record.size));
           }

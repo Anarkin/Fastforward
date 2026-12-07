@@ -65,14 +65,14 @@ export function windowsCellSteps(): CellSteps {
     bottom: 'int32_t',
   });
   const windowRect = user32.func(
-    `bool GetWindowRect(void *window, _Out_ ${rectType} *rect)`,
+    `int GetWindowRect(void *window, _Out_ ${rectType} *rect)`,
   );
   const clientRect = user32.func(
-    `bool GetClientRect(void *window, _Out_ ${rectType} *rect)`,
+    `int GetClientRect(void *window, _Out_ ${rectType} *rect)`,
   );
   const arranged = (() => {
     try {
-      return user32.func('bool IsWindowArranged(void *window)');
+      return user32.func('int IsWindowArranged(void *window)');
     } catch {
       return undefined;
     }
@@ -82,7 +82,7 @@ export function windowsCellSteps(): CellSteps {
     handle: unknown,
   ): Edges | undefined => {
     const rect = { left: 0, top: 0, right: 0, bottom: 0 };
-    return read(handle, rect) === true ? rect : undefined;
+    return Number(read(handle, rect)) !== 0 ? rect : undefined;
   };
   const sizesOf = (handle: unknown) => {
     const outer = rectOf(windowRect, handle);
@@ -141,7 +141,7 @@ export function windowsCellSteps(): CellSteps {
     if (
       sizes === undefined ||
       !resting(window) ||
-      arranged?.(handle) === true
+      (arranged !== undefined && Number(arranged(handle)) !== 0)
     ) {
       return;
     }

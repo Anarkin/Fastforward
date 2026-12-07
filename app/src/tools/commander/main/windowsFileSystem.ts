@@ -40,9 +40,9 @@ interface Found {
   readonly modified: number;
 }
 
-function foundAt(page: Buffer, start: number): Found {
+function foundAt(page: Buffer, start: number, limit: number): Found {
   return {
-    name: nameAt(page, start),
+    name: nameAt(page, start, limit),
     attributes: page.readUInt32LE(start + record.attributes),
     reparseTag: page.readUInt32LE(start + record.reparseTag),
     size: Number(page.readBigUInt64LE(start + record.size)),
@@ -53,9 +53,9 @@ function foundAt(page: Buffer, start: number): Found {
   };
 }
 
-function foundOnPage(page: Buffer): Found[] {
+function foundOnPage(page: Buffer, limit: number): Found[] {
   const found: Found[] = [];
-  eachOnPage(page, (start) => found.push(foundAt(page, start)));
+  eachOnPage(page, limit, (start) => found.push(foundAt(page, start, limit)));
   return found;
 }
 
@@ -130,6 +130,7 @@ export function windowsFileSystem(): LocalFileSystem {
       const status = Buffer.alloc(16);
       const page = Buffer.alloc(pageSize);
       for (let restart = true; ; restart = false) {
+        status.fill(0);
         const result = Number(
           await called(
             queryDirectory,
@@ -149,10 +150,17 @@ export function windowsFileSystem(): LocalFileSystem {
         if (result === noMoreFiles || result === noSuchFile) {
           return found;
         }
-        if (result < 0) {
+        if (result !== 0) {
           throw await failure(folder);
         }
-        found.push(...foundOnPage(page));
+        const bytesWritten = Math.min(
+          page.length,
+          Number(status.readBigUInt64LE(8)),
+        );
+        if (bytesWritten < record.name) {
+          return found;
+        }
+        found.push(...foundOnPage(page, bytesWritten));
       }
     } finally {
       await called(closeHandle, handle);

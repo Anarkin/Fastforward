@@ -63,18 +63,18 @@ function created(koffi: Koffi) {
       'int32_t SHBindToParent(void *list, const void *iid, _Out_ void **parent, _Out_ void **last)',
     ),
     createMenu: user32.func('void *CreatePopupMenu()'),
-    destroyMenu: user32.func('bool DestroyMenu(void *menu)'),
+    destroyMenu: user32.func('int DestroyMenu(void *menu)'),
     track: user32.func(
       'int TrackPopupMenuEx(void *menu, uint32_t flags, int x, int y, void *window, void *params)',
     ),
-    bringForward: user32.func('bool SetForegroundWindow(void *window)'),
+    bringForward: user32.func('int SetForegroundWindow(void *window)'),
     postMessage: user32.func(
-      'bool PostMessageW(void *window, uint32_t message, uintptr_t w, intptr_t l)',
+      'int PostMessageW(void *window, uint32_t message, uintptr_t w, intptr_t l)',
     ),
     createWindow: user32.func(
       'void *CreateWindowExW(uint32_t exStyle, const char16_t *className, const char16_t *title, uint32_t style, int x, int y, int width, int height, void *parent, void *menu, void *instance, void *param)',
     ),
-    destroyWindow: user32.func('bool DestroyWindow(void *window)'),
+    destroyWindow: user32.func('int DestroyWindow(void *window)'),
     defaultProcedure: user32.func(
       'intptr_t DefWindowProcW(void *window, uint32_t message, uintptr_t w, intptr_t l)',
     ),

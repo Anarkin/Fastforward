@@ -8,10 +8,10 @@ const writeThrough = 0x1;
 export function windowsReplaceFile(): ReplaceFile {
   const kernel32 = koffi.load('kernel32.dll');
   const replaceFile = kernel32.func(
-    'bool ReplaceFileW(const char16_t *replaced, const char16_t *replacement, const char16_t *backup, uint32_t flags, void *exclude, void *reserved)',
+    'int ReplaceFileW(const char16_t *replaced, const char16_t *replacement, const char16_t *backup, uint32_t flags, void *exclude, void *reserved)',
   );
   return async (replaced, replacement) =>
-    Boolean(
+    Number(
       await called(
         replaceFile,
         path.toNamespacedPath(replaced),
@@ -21,5 +21,5 @@ export function windowsReplaceFile(): ReplaceFile {
         null,
         null,
       ),
-    );
+    ) !== 0;
 }

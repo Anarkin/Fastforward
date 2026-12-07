@@ -13,7 +13,7 @@ function windowsProcessHolder(koffi: {
   const openProcess = kernel32.func(
     'void *OpenProcess(uint32_t access, int inherited, uint32_t pid)',
   );
-  const closeHandle = kernel32.func('bool CloseHandle(void *handle)');
+  const closeHandle = kernel32.func('int CloseHandle(void *handle)');
   return (pid) => {
     const handle: unknown = openProcess(synchronize, notInherited, pid);
     if (handle === null) {
