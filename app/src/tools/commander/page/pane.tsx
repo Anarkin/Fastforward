@@ -439,10 +439,13 @@ export function Pane({
                   thumbnailOf,
                   thumbnails: tileThumbnails,
                   made: (index, made, pixelRatio) => {
+                    const row = rows[index];
                     const source = sourceOf(index);
-                    if (source !== undefined) {
+                    if (source !== undefined && row?.entry !== undefined) {
                       void actions.saveThumbnail(
                         source,
+                        row.entry.size ?? 0,
+                        row.entry.modified ?? 0,
                         thumbnailSize,
                         pixelRatio,
                         made,

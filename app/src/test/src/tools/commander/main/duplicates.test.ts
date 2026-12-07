@@ -265,4 +265,136 @@ suite('Duplicate files', () => {
       [false, []],
     );
   });
+
+  test('bounds concurrent hash calls across many groups and large groups', async () => {
+    const contents: Record<string, string> = {};
+    for (let group = 0; group < 10; group++) {
+      const payload = `g${group}-`.padEnd(10 + group, 'x');
+      for (let item = 0; item < 6; item++) {
+        contents[`g${group}-${item}.txt`] = payload;
+      }
+    }
+    let active = 0;
+    let peak = 0;
+    const reader: ContentReader = {
+      hash: async (file, bytes) => {
+        active++;
+        peak = Math.max(peak, active);
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        active--;
+        const content = contents[file];
+        return {
+          hash: bytes === undefined ? content : content.slice(0, bytes),
+          id: file,
+          size: content.length,
+        };
+      },
+    };
+    const duplicates = new Duplicates(reader, () => {}, { head });
+    duplicates.look(compared(contents));
+    await duplicates.idle();
+
+    assert.ok(peak <= 4, `peak concurrent hashes was ${peak}`);
+    assert.strictEqual(duplicates.groups.length, 10);
+  });
+
+  test('retries a file whose read or skip check failed transiently instead of caching the failure forever', async () => {
+    let failHash = true;
+    let failSkip = true;
+    const contents: Record<string, string> = {
+      'a.txt': 'same content',
+      'b.txt': 'same content',
+      'c.txt': 'same content',
+    };
+    const reader: ContentReader = {
+      hash: async (file, bytes) => {
+        if (file === 'b.txt' && failHash) {
+          return undefined;
+        }
+        const content = contents[file];
+        return {
+          hash: bytes === undefined ? content : content.slice(0, bytes),
+          id: file,
+          size: content.length,
+        };
+      },
+    };
+    const duplicates = new Duplicates(reader, () => {}, {
+      head,
+      skip: async (file) => {
+        if (file === 'c.txt' && failSkip) {
+          throw new Error('transient');
+        }
+        return false;
+      },
+    });
+
+    duplicates.look(compared(contents));
+    await duplicates.idle();
+    assert.deepStrictEqual(sorted(duplicates.groups), []);
+
+    failHash = false;
+    failSkip = false;
+    duplicates.look(compared(contents));
+    await duplicates.idle();
+    assert.deepStrictEqual(sorted(duplicates.groups), [
+      ['a.txt', 'b.txt', 'c.txt'],
+    ]);
+  });
+
+  test('prunes removed files even below the cache cap, caps known hashes, and does not evict cached groups while stopped', async () => {
+    const initial = { 'a.txt': 'abc', 'b.txt': 'abc' };
+    const pruningFake = fakeReader(initial);
+    const pruning = new Duplicates(pruningFake.reader, () => {}, {
+      head,
+      maxKnown: 100,
+    });
+    pruning.look(compared(initial));
+    await pruning.idle();
+    pruningFake.reads.length = 0;
+
+    pruning.look([]);
+    await pruning.idle();
+    pruning.look(compared(initial));
+    await pruning.idle();
+    assert.deepStrictEqual(pruningFake.reads.toSorted(), [
+      'a.txt start',
+      'b.txt start',
+    ]);
+
+    const contents = {
+      'a.txt': 'abc',
+      'b.txt': 'abc',
+      'c.txt': 'defg',
+      'd.txt': 'defg',
+      'e.txt': 'hijkl',
+      'f.txt': 'hijkl',
+    };
+    const fake = fakeReader(contents);
+    const duplicates = new Duplicates(fake.reader, () => {}, {
+      head,
+      maxKnown: 4,
+    });
+    duplicates.look(compared(initial));
+    await duplicates.idle();
+    duplicates.stop();
+    duplicates.look(compared(contents));
+    await duplicates.idle();
+    duplicates.look(compared(initial));
+    await duplicates.idle();
+    assert.deepStrictEqual(sorted(duplicates.groups), [['a.txt', 'b.txt']]);
+
+    duplicates.forget();
+    duplicates.look(compared(initial));
+    await duplicates.idle();
+    fake.reads.length = 0;
+
+    duplicates.look(compared(contents));
+    await duplicates.idle();
+    fake.reads.length = 0;
+
+    duplicates.look(compared(initial));
+    await duplicates.idle();
+    assert.ok(fake.reads.length > 0, 'oldest entries should have been evicted');
+  });
 });

@@ -45,7 +45,7 @@ export function workerPool<Ask, Answer>(
   const cooperative = options.cooperative === true;
   let code: string | undefined;
   const threads: Thread<Ask, Answer>[] = [];
-  const queue: PooledTask<Ask, Answer>[] = [];
+  const queue = new Set<PooledTask<Ask, Answer>>();
   let resting: NodeJS.Timeout | undefined;
   let closed = false;
 
@@ -53,7 +53,7 @@ export function workerPool<Ask, Answer>(
     clearTimeout(resting);
     if (
       closed ||
-      queue.length > 0 ||
+      queue.size > 0 ||
       threads.some((thread) => thread.task !== undefined || thread.draining)
     ) {
       return;
@@ -116,8 +116,9 @@ export function workerPool<Ask, Answer>(
   };
 
   const next = () => {
-    for (let task = queue.shift(); task !== undefined; task = queue.shift()) {
+    for (const task of queue) {
       if (task.signal.aborted) {
+        queue.delete(task);
         task.unanswered('aborted');
         continue;
       }
@@ -125,9 +126,9 @@ export function workerPool<Ask, Answer>(
         threads.find((each) => each.task === undefined && !each.draining) ??
         (threads.length < workerCount && !closed ? spawn() : undefined);
       if (thread === undefined) {
-        queue.unshift(task);
         break;
       }
+      queue.delete(task);
       thread.task = task;
       thread.worker.postMessage(task.asked);
     }
@@ -144,14 +145,13 @@ export function workerPool<Ask, Answer>(
         task.unanswered('aborted');
         return;
       }
-      queue.push(task);
+      queue.add(task);
       next();
     },
     stop: (task) => {
-      const waiting = queue.indexOf(task);
-      if (waiting !== -1) {
-        queue.splice(waiting, 1);
+      if (queue.delete(task)) {
         task.unanswered('aborted');
+        rest();
         return;
       }
       const running = threads.find((thread) => thread.task === task);
@@ -172,7 +172,9 @@ export function workerPool<Ask, Answer>(
     close: () => {
       closed = true;
       clearTimeout(resting);
-      for (const task of queue.splice(0)) {
+      const pending = [...queue];
+      queue.clear();
+      for (const task of pending) {
         task.unanswered('closed');
       }
       for (const thread of threads.splice(0)) {

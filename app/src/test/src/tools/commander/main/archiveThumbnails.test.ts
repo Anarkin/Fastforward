@@ -105,6 +105,8 @@ suite('Commander tool in archives', () => {
           side: 'right',
           folder: at('a.zip'),
           name,
+          size: archiveItem(name).size ?? 0,
+          modified: 0,
           box: 144,
           pixelRatio: 1.5,
           bytes: webp,

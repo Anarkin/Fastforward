@@ -267,6 +267,8 @@ export type CommanderToHost =
       readonly side: Side;
       readonly folder: string;
       readonly name: string;
+      readonly size: number;
+      readonly modified: number;
       readonly box: number;
       readonly pixelRatio: number;
       readonly bytes: Uint8Array;

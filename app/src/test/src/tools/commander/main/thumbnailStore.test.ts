@@ -183,4 +183,181 @@ suite('Thumbnail store', () => {
     assert.strictEqual(await store.full(), true);
     assert.strictEqual(await new ThumbnailStore(folder, () => 50).full(), true);
   });
+
+  test('does not double-count the first thumbnail written before measuring, nor falsely report full or trim it away', async () => {
+    const store = new ThumbnailStore(folder, () => 100);
+    await store.write('a'.repeat(64), bytes(50));
+    assert.strictEqual(await store.full(), false);
+    assert.deepStrictEqual(fs.readdirSync(folder), [`${'a'.repeat(64)}.webp`]);
+  });
+
+  test('waits for initial measuring to clean stale temporary files before creating a new temporary file', async () => {
+    fs.mkdirSync(folder, { recursive: true });
+    const stale = path.join(folder, `${'b'.repeat(64)}.webp.1.1.tmp`);
+    fs.writeFileSync(stale, bytes(100));
+
+    const store = new ThumbnailStore(folder, () => 1000);
+    const removingStale = Promise.withResolvers<void>();
+    const finishMeasure = Promise.withResolvers<void>();
+    const originalRm = fs.promises.rm.bind(fs.promises);
+    const rm = vi
+      .spyOn(fs.promises, 'rm')
+      .mockImplementation(async (target, options) => {
+        if (String(target).endsWith('.tmp')) {
+          removingStale.resolve();
+          await finishMeasure.promise;
+        }
+        return originalRm(target, options);
+      });
+    try {
+      const measuring = store.full();
+      await removingStale.promise;
+      const writing = store.write('a'.repeat(64), bytes(20));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.strictEqual(
+        fs.readdirSync(folder).some((name) => name.startsWith('a'.repeat(64))),
+        false,
+      );
+      finishMeasure.resolve();
+      const [wasFull] = await Promise.all([measuring, writing]);
+      assert.strictEqual(wasFull, false);
+    } finally {
+      rm.mockRestore();
+    }
+    assert.deepStrictEqual(await store.read('a'.repeat(64)), bytes(20));
+    assert.deepStrictEqual(fs.readdirSync(folder), [`${'a'.repeat(64)}.webp`]);
+  });
+
+  test('serializes concurrent trims and keeps stored size accurate when another write lands during a trim', async () => {
+    const store = new ThumbnailStore(folder, () => 25);
+    const old = Date.now() / 1000 - 1000;
+    await store.write('a'.repeat(64), bytes(10));
+    fs.utimesSync(path.join(folder, `${'a'.repeat(64)}.webp`), old, old);
+    await store.write('b'.repeat(64), bytes(10));
+    fs.utimesSync(
+      path.join(folder, `${'b'.repeat(64)}.webp`),
+      old + 1,
+      old + 1,
+    );
+
+    const inTrim = Promise.withResolvers<void>();
+    const releaseTrim = Promise.withResolvers<void>();
+    const wroteDuringTrim = Promise.withResolvers<void>();
+    let trimsRunning = 0;
+    let peakTrims = 0;
+    let pausedOnce = false;
+    const dFile = path.join(folder, `${'d'.repeat(64)}.webp`);
+    const originalRm = fs.promises.rm.bind(fs.promises);
+    const originalRename = fs.promises.rename.bind(fs.promises);
+    const rm = vi
+      .spyOn(fs.promises, 'rm')
+      .mockImplementation(async (target, options) => {
+        if (String(target).endsWith('.webp')) {
+          trimsRunning++;
+          peakTrims = Math.max(peakTrims, trimsRunning);
+          try {
+            if (!pausedOnce) {
+              pausedOnce = true;
+              inTrim.resolve();
+              await releaseTrim.promise;
+            }
+            return await originalRm(target, options);
+          } finally {
+            trimsRunning--;
+          }
+        }
+        return originalRm(target, options);
+      });
+    const rename = vi
+      .spyOn(fs.promises, 'rename')
+      .mockImplementation(async (from, to) => {
+        const result = await originalRename(from, to);
+        if (String(to) === dFile) {
+          wroteDuringTrim.resolve();
+        }
+        return result;
+      });
+    try {
+      const firstTrim = store.write('c'.repeat(64), bytes(10));
+      await inTrim.promise;
+      const concurrentWrite = store.write('d'.repeat(64), bytes(10));
+      await wroteDuringTrim.promise;
+      await Promise.resolve();
+      releaseTrim.resolve();
+      await Promise.all([firstTrim, concurrentWrite]);
+    } finally {
+      rm.mockRestore();
+      rename.mockRestore();
+    }
+
+    assert.strictEqual(peakTrims, 1);
+    const diskBytes = fs
+      .readdirSync(folder)
+      .filter((name) => name.endsWith('.webp'))
+      .reduce(
+        (sum, name) => sum + fs.statSync(path.join(folder, name)).size,
+        0,
+      );
+    assert.ok(diskBytes <= 25, `diskBytes ${diskBytes} exceeded 25`);
+    assert.strictEqual(await store.full(), diskBytes >= 25);
+  });
+
+  test('does not re-scan the cache after a small write lands during a trim when the trimmed total is already under limit', async () => {
+    const store = new ThumbnailStore(folder, () => 100);
+    const old = Date.now() / 1000 - 1000;
+    for (const [index, name] of ['a', 'b', 'c', 'd', 'e'].entries()) {
+      await store.write(name.repeat(64), bytes(20));
+      fs.utimesSync(
+        path.join(folder, `${name.repeat(64)}.webp`),
+        old + index,
+        old + index,
+      );
+    }
+
+    const inTrim = Promise.withResolvers<void>();
+    const releaseTrim = Promise.withResolvers<void>();
+    const smallLanded = Promise.withResolvers<void>();
+    let paused = false;
+    const smallFile = path.join(folder, `${'9'.repeat(64)}.webp`);
+    const originalRm = fs.promises.rm.bind(fs.promises);
+    const originalRename = fs.promises.rename.bind(fs.promises);
+    const readdir = vi.spyOn(fs.promises, 'readdir');
+    const rm = vi
+      .spyOn(fs.promises, 'rm')
+      .mockImplementation(async (target, options) => {
+        if (!paused && String(target).endsWith('.webp')) {
+          paused = true;
+          inTrim.resolve();
+          await releaseTrim.promise;
+        }
+        return originalRm(target, options);
+      });
+    const rename = vi
+      .spyOn(fs.promises, 'rename')
+      .mockImplementation(async (from, to) => {
+        const result = await originalRename(from, to);
+        if (String(to) === smallFile) {
+          smallLanded.resolve();
+        }
+        return result;
+      });
+    let readdirCalls = 0;
+    try {
+      const trimming = store.write('f'.repeat(64), bytes(20));
+      await inTrim.promise;
+      const smallWrite = store.write('9'.repeat(64), bytes(5));
+      await smallLanded.promise;
+      await Promise.resolve();
+      releaseTrim.resolve();
+      await Promise.all([trimming, smallWrite]);
+      readdirCalls = readdir.mock.calls.length;
+    } finally {
+      readdir.mockRestore();
+      rm.mockRestore();
+      rename.mockRestore();
+    }
+
+    assert.strictEqual(readdirCalls, 1);
+    assert.strictEqual(await store.full(), false);
+  });
 });

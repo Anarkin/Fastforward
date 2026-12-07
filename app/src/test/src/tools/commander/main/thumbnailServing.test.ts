@@ -77,6 +77,8 @@ suite('Commander tool serving images', () => {
         side: 'right',
         folder: opened,
         name: 'dot.png',
+        size: 1,
+        modified: 0,
         box,
         pixelRatio: 1.5,
         bytes: new Uint8Array(Buffer.from('RIFF\0\0\0\0WEBPVP8 made')),
@@ -107,6 +109,8 @@ suite('Commander tool serving images', () => {
             side: 'right',
             folder: opened,
             name: 'dot.png',
+            size: 1,
+            modified: 0,
             box: 144,
             pixelRatio: 1.5,
             bytes: webp,
@@ -126,6 +130,9 @@ suite('Commander tool serving images', () => {
     await save({ name: 'notes.txt' });
     await save({ name: 'secret.png' });
     await save({ folder: root });
+    await save({ size: 2, box: 96 });
+    await save({ modified: 1, box: 96 });
+    await save({ size: undefined, box: 96 });
     await save({ box: 4000 });
     await save({ pixelRatio: 0 });
     await save({ bytes: [...webp] });
@@ -194,5 +201,51 @@ suite('Commander tool serving images', () => {
     thumbnailsFull.now = true;
     assert.strictEqual(await asked('new.png', true), 507);
     assert.strictEqual(await asked('new.png', false), 200);
+  });
+
+  test('ignores a stale saved thumbnail whose file size or modified time no longer matches the listed image', async () => {
+    fs.writeFileSync(path.join(opened, 'dot.png'), 'the image');
+    const listed: Record<string, readonly ReturnType<typeof file>[]> = {
+      [root]: [],
+      [opened]: [{ ...file('dot.png'), size: 100, modified: 1000 }],
+    };
+    const { tool, page, send, thumbnails, change } = commander(listed);
+    await tool.show(page, { ...tab, root: opened });
+
+    listed[opened] = [{ ...file('dot.png'), size: 200, modified: 2000 }];
+    await change(opened);
+
+    const webp = new Uint8Array(
+      Buffer.from('RIFF\x00\x00\x00\x00WEBPVP8 stale'),
+    );
+    await send({
+      type: 'saveThumbnail',
+      tab: '1',
+      side: 'right',
+      folder: opened,
+      name: 'dot.png',
+      size: 100,
+      modified: 1000,
+      box: 144,
+      pixelRatio: 1.5,
+      bytes: webp,
+    });
+    assert.deepStrictEqual([...thumbnails.keys()], []);
+    await send({
+      type: 'saveThumbnail',
+      tab: '1',
+      side: 'right',
+      folder: opened,
+      name: 'dot.png',
+      size: 200,
+      modified: 2000,
+      box: 144,
+      pixelRatio: 1.5,
+      bytes: webp,
+    });
+    assert.deepStrictEqual(
+      [...thumbnails.keys()],
+      [thumbnailKey(path.join(opened, 'dot.png'), 200, 2000, 144, 1.5)],
+    );
   });
 });

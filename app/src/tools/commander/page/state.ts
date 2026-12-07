@@ -297,6 +297,8 @@ export interface CommanderActions {
   readonly releaseTab: (tab: string) => string | undefined;
   readonly saveThumbnail: (
     source: IconSource,
+    size: number,
+    modified: number,
     box: number,
     pixelRatio: number,
     made: Blob,

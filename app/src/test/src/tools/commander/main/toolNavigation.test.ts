@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { suite, test } from 'vitest';
+import { suite, test, vi } from 'vitest';
 import type { Entry } from '../../../../../tools/commander/shared/protocol';
 import { strings } from '../../../../../lib/shared/strings';
 import { waitFor } from '../../../../helpers/fixtures';
@@ -456,5 +456,133 @@ suite('Commander tool', () => {
       `left ${work} ↑: a.txt`,
       `right ${work} ↑: a.txt`,
     ]);
+  });
+
+  test('does not let a queued watcher refresh for a deleted folder hijack the side after it navigates elsewhere', async () => {
+    const opened = tempFolder('commander-watch-race');
+    try {
+      const gone = path.join(opened, 'gone');
+      const other = path.join(opened, 'other');
+      fs.mkdirSync(gone, { recursive: true });
+      fs.mkdirSync(other, { recursive: true });
+      const slowRefresh = Promise.withResolvers<readonly Entry[]>();
+      const listed: Record<string, Listed> = {
+        [root]: [],
+        [opened]: [folder('gone'), folder('other')],
+        [gone]: [file('a.txt')],
+        [other]: [file('keep.txt')],
+      };
+      const { tool, page, send, change } = commander(listed);
+      await tool.show(page, { ...tab, root: gone });
+
+      listed[gone] = slowRefresh.promise;
+      await change(gone);
+      await change(gone);
+
+      await send({
+        type: 'goTo',
+        tab: '1',
+        side: 'right',
+        folder: gone,
+        to: other,
+      });
+      assert.strictEqual(
+        page
+          .listings()
+          .filter((line) => line.startsWith('right '))
+          .at(-1),
+        `right ${other} ↑: keep.txt`,
+      );
+
+      fs.rmSync(gone, { recursive: true });
+      delete listed[gone];
+      slowRefresh.resolve([file('stale.txt')]);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      assert.strictEqual(
+        page
+          .listings()
+          .filter((line) => line.startsWith('right '))
+          .at(-1),
+        `right ${other} ↑: keep.txt`,
+      );
+    } finally {
+      removeFolder(opened);
+    }
+  });
+
+  test('does not let a gone-folder fallback hijack the side when the user navigates during nearestFolder lookup', async () => {
+    const opened = tempFolder('commander-nearest-race');
+    try {
+      const gone = path.join(opened, 'gone');
+      const other = path.join(opened, 'other');
+      fs.mkdirSync(gone, { recursive: true });
+      fs.mkdirSync(other, { recursive: true });
+      const listed: Record<string, Listed> = {
+        [root]: [],
+        [opened]: [folder('gone'), folder('other')],
+        [gone]: [file('a.txt')],
+        [other]: [file('keep.txt')],
+      };
+      const { tool, page, send, change } = commander(listed);
+      await tool.show(page, { ...tab, root: gone });
+
+      const paused = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      const statDone = Promise.withResolvers<void>();
+      const realOpened = fs.realpathSync.native(opened);
+      const originalStat = fs.promises.stat.bind(fs.promises);
+      let intercepted = false;
+      const statSpy = vi
+        .spyOn(fs.promises, 'stat')
+        .mockImplementation(async (target, options) => {
+          const text = String(target);
+          if (!intercepted && (text === opened || text === realOpened)) {
+            intercepted = true;
+            paused.resolve();
+            await resume.promise;
+            try {
+              return options === undefined
+                ? await originalStat(target)
+                : await originalStat(target, options);
+            } finally {
+              statDone.resolve();
+            }
+          }
+          return options === undefined
+            ? originalStat(target)
+            : originalStat(target, options);
+        });
+      try {
+        fs.rmSync(gone, { recursive: true });
+        delete listed[gone];
+        const refreshing = change(gone);
+        await paused.promise;
+
+        await send({
+          type: 'goTo',
+          tab: '1',
+          side: 'right',
+          folder: gone,
+          to: other,
+        });
+        resume.resolve();
+        await statDone.promise;
+        await refreshing;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      } finally {
+        statSpy.mockRestore();
+      }
+
+      assert.strictEqual(
+        page
+          .listings()
+          .filter((line) => line.startsWith('right '))
+          .at(-1),
+        `right ${other} ↑: keep.txt`,
+      );
+    } finally {
+      removeFolder(opened);
+    }
   });
 });

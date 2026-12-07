@@ -159,14 +159,25 @@ export class Listings {
       this.parts.duplicates.flushDuplicates(tab, side, pane.duplicates);
       return;
     }
-    if (how === 'refresh' && pane.reading !== undefined) {
-      await pane.reading;
+    if (how === 'refresh') {
       if (pane.folder !== folder) {
         return;
+      }
+      if (pane.reading !== undefined) {
+        await pane.reading;
+        if (pane.folder !== folder) {
+          return;
+        }
       }
     }
     const asked = how === 'refresh' ? pane.asked : ++pane.asked;
     const stamp = await this.access.stamp?.(folder);
+    if (
+      pane.asked !== asked ||
+      (how === 'refresh' && (pane.landed !== asked || pane.folder !== folder))
+    ) {
+      return;
+    }
     let listing: Awaited<ReturnType<Listings['listed']>>;
     try {
       listing = await this.listed(
@@ -191,7 +202,7 @@ export class Listings {
       }
       if (
         pane.asked !== asked ||
-        (how === 'refresh' && pane.landed !== asked)
+        (how === 'refresh' && (pane.landed !== asked || pane.folder !== folder))
       ) {
         return;
       }
@@ -199,6 +210,12 @@ export class Listings {
         (how === 'refresh' || how === 'show') && isGone(error)
           ? await this.nearestFolder(folder)
           : folder;
+      if (
+        pane.asked !== asked ||
+        (how === 'refresh' && (pane.landed !== asked || pane.folder !== folder))
+      ) {
+        return;
+      }
       if (nearest !== folder) {
         await this.list(page, tab, side, nearest, 'show');
         return;
@@ -373,7 +390,11 @@ export class Listings {
     const watch = elevated?.watch ?? this.access.watch;
     let listing = false;
     let changedMeanwhile = false;
+    let stopped = false;
     const refresh = (): void => {
+      if (stopped) {
+        return;
+      }
       if (listing) {
         changedMeanwhile = true;
         return;
@@ -381,19 +402,24 @@ export class Listings {
       listing = true;
       void this.list(page, tab, side, folder, 'refresh').finally(() => {
         listing = false;
-        if (changedMeanwhile) {
+        if (!stopped && changedMeanwhile) {
           changedMeanwhile = false;
           refresh();
         }
       });
     };
+    const stopWatch =
+      archive === undefined
+        ? watch(folder, refresh, listed)
+        : watch(archive, refresh);
     showing.watching.set(side, {
       folder,
       elevated: elevated !== undefined,
-      stop:
-        archive === undefined
-          ? watch(folder, refresh, listed)
-          : watch(archive, refresh),
+      stop: () => {
+        stopped = true;
+        changedMeanwhile = false;
+        stopWatch();
+      },
     });
   }
 

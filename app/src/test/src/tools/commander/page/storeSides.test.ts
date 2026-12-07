@@ -429,6 +429,8 @@ suite('Commander store', () => {
       .getState()
       .saveThumbnail(
         { tab: '1', side: 'left', folder: 'C:\\albums\\a', name: 'a.png' },
+        42,
+        1234,
         64,
         2,
         new Blob([new Uint8Array([1, 2])]),
@@ -440,6 +442,8 @@ suite('Commander store', () => {
         side: 'left',
         folder: 'C:\\albums\\a',
         name: 'a.png',
+        size: 42,
+        modified: 1234,
         box: 64,
         pixelRatio: 2,
         bytes: new Uint8Array([1, 2]),

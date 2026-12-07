@@ -428,9 +428,17 @@ export function createCommanderStore(
           }
         });
       },
-      saveThumbnail: async (source, box, pixelRatio, made) => {
+      saveThumbnail: async (source, size, modified, box, pixelRatio, made) => {
         const bytes = new Uint8Array(await made.arrayBuffer());
-        post({ type: 'saveThumbnail', ...source, box, pixelRatio, bytes });
+        post({
+          type: 'saveThumbnail',
+          ...source,
+          size,
+          modified,
+          box,
+          pixelRatio,
+          bytes,
+        });
       },
     };
   });

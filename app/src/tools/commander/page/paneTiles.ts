@@ -23,6 +23,8 @@ const fillDelay = 250;
 export type ThumbnailFill = FillItem & {
   readonly index: number;
   readonly source: IconSource;
+  readonly size: number;
+  readonly modified: number;
 };
 
 function thumbnailFills(
@@ -47,6 +49,8 @@ function thumbnailFills(
         name: row.key,
         index,
         source,
+        size: row.entry.size ?? 0,
+        modified: row.entry.modified ?? 0,
       },
     ];
   });
@@ -150,7 +154,14 @@ export function useTiles(
     thumbnailSize,
     tiled && shownList !== undefined && fillFrom !== undefined,
     (item, made, pixelRatio) =>
-      void actions.saveThumbnail(item.source, thumbnailSize, pixelRatio, made),
+      void actions.saveThumbnail(
+        item.source,
+        item.size,
+        item.modified,
+        thumbnailSize,
+        pixelRatio,
+        made,
+      ),
   );
   const tileRows = useMemo(() => tileRowsOf(rows, across), [rows, across]);
   return { tiled, across, shownList, tileTextRow, fillScrolledTo, tileRows };

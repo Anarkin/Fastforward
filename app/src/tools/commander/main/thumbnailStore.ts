@@ -49,6 +49,8 @@ async function eachFew<T, Result>(
 export class ThumbnailStore {
   private stored: number | undefined;
   private measuring: Promise<number> | undefined;
+  private trimming: Promise<void> | undefined;
+  private writeGeneration = 0;
   private readonly writing = new Map<string, Promise<void>>();
 
   constructor(
@@ -109,8 +111,11 @@ export class ThumbnailStore {
   }
 
   private async written(key: string, bytes: Uint8Array): Promise<void> {
+    await this.storedNow();
     await fs.promises.mkdir(this.folder, { recursive: true });
     const file = this.fileOf(key);
+    const before =
+      (await fs.promises.stat(file).catch(() => undefined))?.size ?? 0;
     const temporary = `${file}.${process.pid}.${++writes}${temporaryEnding}`;
     try {
       await fs.promises.writeFile(temporary, bytes);
@@ -119,9 +124,10 @@ export class ThumbnailStore {
       await fs.promises.rm(temporary, { force: true }).catch(() => undefined);
       throw error;
     }
-    this.stored = (await this.storedNow()) + bytes.length;
+    this.writeGeneration++;
+    this.stored = Math.max(0, (this.stored ?? 0) + bytes.length - before);
     if (this.stored > this.limit()) {
-      await this.trim();
+      await this.scheduleTrim();
     }
   }
 
@@ -130,7 +136,12 @@ export class ThumbnailStore {
   }
 
   private async kept(): Promise<
-    { readonly file: string; readonly size: number; readonly used: number }[]
+    {
+      readonly key: string;
+      readonly file: string;
+      readonly size: number;
+      readonly used: number;
+    }[]
   > {
     const names = await fs.promises.readdir(this.folder).catch(() => []);
     const kept = await eachFew(
@@ -138,7 +149,14 @@ export class ThumbnailStore {
       async (name) => {
         const file = path.join(this.folder, name);
         const stats = await fs.promises.stat(file).catch(() => undefined);
-        return stats && { file, size: stats.size, used: stats.mtimeMs };
+        return (
+          stats && {
+            key: name.slice(0, -'.webp'.length),
+            file,
+            size: stats.size,
+            used: stats.mtimeMs,
+          }
+        );
       },
     );
     return kept.filter((each) => each !== undefined);
@@ -156,16 +174,51 @@ export class ThumbnailStore {
     return (await this.kept()).reduce((sum, each) => sum + each.size, 0);
   }
 
-  private async trim(): Promise<void> {
+  private scheduleTrim(): Promise<void> {
+    this.trimming ??= this.runTrim();
+    return this.trimming;
+  }
+
+  private async runTrim(): Promise<void> {
+    try {
+      while ((this.stored ?? 0) > this.limit()) {
+        const generation = this.writeGeneration;
+        const removed = await this.trim(generation);
+        if (removed === 0 && this.writeGeneration === generation) {
+          break;
+        }
+      }
+    } finally {
+      this.trimming = undefined;
+    }
+  }
+
+  private async trim(generation: number): Promise<number> {
     const kept = (await this.kept()).toSorted((a, b) => a.used - b.used);
     let stored = kept.reduce((sum, each) => sum + each.size, 0);
-    for (const each of kept) {
-      if (stored <= this.limit() * keptShare) {
-        break;
+    let removedBytes = 0;
+    if (stored > this.limit()) {
+      for (const each of kept) {
+        if (stored <= this.limit() * keptShare) {
+          break;
+        }
+        if (this.writing.has(each.key)) {
+          continue;
+        }
+        const removed = await fs.promises
+          .rm(each.file, { force: true })
+          .then(() => true)
+          .catch(() => false);
+        if (removed) {
+          stored -= each.size;
+          removedBytes += each.size;
+        }
       }
-      await fs.promises.rm(each.file, { force: true });
-      stored -= each.size;
     }
-    this.stored = stored;
+    this.stored =
+      this.writeGeneration === generation
+        ? stored
+        : Math.max(0, (this.stored ?? stored) - removedBytes);
+    return removedBytes;
   }
 }

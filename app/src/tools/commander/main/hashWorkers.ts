@@ -18,8 +18,11 @@ export function hashWorkers(
     return undefined;
   }
   return {
-    hash: (file, bytes, signal) =>
-      new Promise((resolve) => {
+    hash: (file, bytes, signal) => {
+      if (signal.aborted) {
+        return Promise.resolve(undefined);
+      }
+      return new Promise((resolve) => {
         const done = (hashed: Hashed | undefined) => {
           signal.removeEventListener('abort', onAbort);
           resolve(hashed);
@@ -38,7 +41,8 @@ export function hashWorkers(
         const onAbort = () => pool.stop(task);
         signal.addEventListener('abort', onAbort, { once: true });
         pool.run(task);
-      }),
+      });
+    },
     close: pool.close,
   };
 }

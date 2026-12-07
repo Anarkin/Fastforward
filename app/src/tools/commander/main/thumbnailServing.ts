@@ -114,6 +114,8 @@ export class ThumbnailServing {
     if (
       listed !== undefined &&
       !this.encryptedInArchive(listed) &&
+      message.size === (listed.entry.size ?? 0) &&
+      message.modified === (listed.entry.modified ?? 0) &&
       isThumbnailBox(message.box, message.pixelRatio) &&
       message.bytes instanceof Uint8Array &&
       message.bytes.length <= maxThumbnailBytes &&

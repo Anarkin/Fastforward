@@ -177,4 +177,69 @@ parentPort.on('message', (ask) => {
       'cooperative worker to run finally cleanup on close',
     );
   });
+
+  test('cancels thousands of queued tasks cleanly on abort and keeps running subsequent tasks', async () => {
+    const pool = workerPool<
+      { id: number; latch?: SharedArrayBuffer },
+      { id: number }
+    >(folder, 'echoWorker.js');
+    assert.ok(pool !== undefined);
+    try {
+      const blockers: Int32Array[] = [];
+      for (let index = 0; index < 4; index++) {
+        const latch = new SharedArrayBuffer(16);
+        const view = new Int32Array(latch);
+        blockers.push(view);
+        pool.run({
+          asked: { id: index, latch },
+          signal: new AbortController().signal,
+          answered: () => {},
+          unanswered: () => {},
+        });
+      }
+      await waitFor(
+        () => blockers.every((view) => Atomics.load(view, startedAt) === 1),
+        'all four workers to start blocking tasks',
+      );
+
+      const controller = new AbortController();
+      const count = 4000;
+      let aborted = 0;
+      for (let index = 0; index < count; index++) {
+        const task = {
+          asked: { id: 100 + index },
+          signal: controller.signal,
+          answered: () => {},
+          unanswered: (why: string) => {
+            if (why === 'aborted') {
+              aborted++;
+            }
+          },
+        };
+        controller.signal.addEventListener('abort', () => pool.stop(task), {
+          once: true,
+        });
+        pool.run(task);
+      }
+
+      const afterAbort = new Promise<{ id: number }>((resolve, reject) => {
+        pool.run({
+          asked: { id: 99_999 },
+          signal: new AbortController().signal,
+          answered: resolve,
+          unanswered: (why) => reject(new Error(why)),
+        });
+      });
+      controller.abort();
+      assert.strictEqual(aborted, count);
+
+      for (const view of blockers) {
+        Atomics.store(view, releaseAt, 1);
+        Atomics.notify(view, releaseAt);
+      }
+      assert.deepStrictEqual(await afterAbort, { id: 99_999 });
+    } finally {
+      pool.close();
+    }
+  });
 });
