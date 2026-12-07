@@ -17,6 +17,7 @@ interface Task {
   readonly options: Readonly<Record<string, unknown>>;
   readonly opened: PromiseWithResolvers<unknown>;
   destroyed: number;
+  destroyError?: Error;
 }
 
 const pdfjs = vi.hoisted(
@@ -52,7 +53,9 @@ vi.mock('pdfjs-dist', () => ({
       promise: opened.promise,
       destroy: () => {
         task.destroyed++;
-        return Promise.resolve();
+        return task.destroyError === undefined
+          ? Promise.resolve()
+          : Promise.reject(task.destroyError);
       },
     };
   },
@@ -289,5 +292,34 @@ suite('PDF documents', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.deepStrictEqual(failures, []);
     assert.strictEqual(lastTask().destroyed, 1);
+  });
+
+  test('ignores a range fetch that finishes after abort and catches destroy and post-close rejections', async () => {
+    const leaving = new AbortController();
+    const pending = Promise.withResolvers<Response>();
+    answering(() => pending.promise);
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const { shown, failures } = opening(leaving.signal);
+      const task = lastTask();
+      task.destroyError = new Error('destroy failed');
+      task.ranges.requestDataRange(0, 4);
+
+      leaving.abort();
+      task.opened.reject(new Error('Worker was destroyed'));
+      pending.resolve(new Response(new Uint8Array(4), { status: 206 }));
+
+      assert.strictEqual(await shown, undefined);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.deepStrictEqual(pdfjs.received, []);
+      assert.deepStrictEqual(failures, []);
+      assert.deepStrictEqual(unhandled, []);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 });

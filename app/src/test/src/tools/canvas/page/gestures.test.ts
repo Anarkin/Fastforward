@@ -319,4 +319,62 @@ suite('Canvas gestures', () => {
       [ghostId, 15 * unit.width, 6 * unit.height, unit.width, unit.height],
     );
   });
+
+  test('returns no edit when a resize clamps to the same box, a move leaves bounds, or a reroute drops back on the same node and side', () => {
+    const minNode: BoardNode = {
+      id: 'm',
+      type: 'text',
+      text: 'm',
+      x: 0,
+      y: 0,
+      width: 2 * unit.width,
+      height: 2 * unit.height,
+    };
+    const small: Board = { nodes: [minNode], edges: [] };
+    const shrink = pressed(
+      small,
+      unit,
+      {
+        kind: 'handle',
+        id: 'm',
+        sides: { left: false, right: true, top: false, bottom: false },
+      },
+      { column: 1, row: 1 },
+      ['m'],
+      'one',
+    );
+    assert.ok(shrink.gesture !== undefined);
+    assert.strictEqual(
+      released(shrink.gesture, small, unit, { column: 0, row: 1 }),
+      undefined,
+    );
+
+    const move = pressed(
+      board,
+      unit,
+      { kind: 'node', id: 'a' },
+      { column: 2, row: 2 },
+      ['a'],
+      'one',
+    );
+    assert.ok(move.gesture !== undefined);
+    assert.strictEqual(
+      released(move.gesture, board, unit, { column: 200_000, row: 2 }),
+      undefined,
+    );
+
+    const sameEnd = pressed(
+      edged,
+      unit,
+      { kind: 'end', id: 'ab', end: 'to' },
+      { column: 19, row: 1 },
+      ['ab'],
+      'one',
+    );
+    assert.ok(sameEnd.gesture !== undefined);
+    assert.strictEqual(
+      released(sameEnd.gesture, edged, unit, { column: 21, row: 1 }),
+      undefined,
+    );
+  });
 });

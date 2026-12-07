@@ -71,6 +71,9 @@ class FileRanges extends PDFDataRangeTransport {
   }
 
   override requestDataRange(begin: number, end: number): void {
+    if (this.#signal.aborted) {
+      return;
+    }
     void fetch(this.#url, {
       headers: { range: `bytes=${begin}-${end - 1}` },
       signal: this.#signal,
@@ -81,6 +84,9 @@ class FileRanges extends PDFDataRangeTransport {
           : Promise.reject(new Error(strings.pdf.partUnread)),
       )
       .then((bytes) => {
+        if (this.#signal.aborted) {
+          return;
+        }
         if (bytes.byteLength !== end - begin) {
           throw new Error(strings.pdf.partUnread);
         }
@@ -150,7 +156,7 @@ export async function showPdf(
   const text = pdfText();
   Reflect.set(options, 'l10n', text);
   Reflect.set(options, 'abortSignal', signal);
-  void text.translate(container);
+  void text.translate(container).catch(() => undefined);
   const viewer = new PDFViewer(options);
   linkService.setViewer(viewer);
   const closed = Promise.withResolvers<undefined>();
@@ -176,12 +182,13 @@ export async function showPdf(
       return;
     }
     open = false;
+    void task.promise.catch(() => undefined);
     closed.resolve(undefined);
-    void text.destroy();
+    void text.destroy().catch(() => undefined);
     viewer.cleanup();
     viewer.setDocument(null);
     linkService.setDocument(null);
-    void task.destroy();
+    void task.destroy().catch(() => undefined);
   };
   signal.addEventListener('abort', close, { once: true });
   const pdf = await Promise.race([task.promise, closed.promise]);
@@ -193,7 +200,10 @@ export async function showPdf(
     () => undefined,
     () => undefined,
   );
-  const remembered = await events.placeOf(fingerprint);
+  const remembered = await Promise.race([
+    events.placeOf(fingerprint).catch(() => undefined),
+    closed.promise,
+  ]);
   await Promise.race([firstPageSettled, closed.promise]);
   if (!open) {
     return undefined;

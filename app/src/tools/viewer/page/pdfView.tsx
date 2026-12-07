@@ -10,6 +10,8 @@ import type { ShownPdf } from './pdfDocument';
 import type { PdfFound } from './pdfFinds';
 import type { PdfZoom } from './pdfZoom';
 import { holdPdfStyles, type HeldPdfStyles } from './pdfStyles';
+import { messageOf } from '../../../lib/shared/errors';
+import { strings } from '../../../lib/shared/strings';
 import type { SearchOptions } from '../../../lib/shared/searchOptions';
 
 export function PdfPane({
@@ -47,7 +49,16 @@ export function PdfPane({
   const queryEvent = useEffectEvent(() => query);
   const optionsEvent = useEffectEvent(() => options);
   const opened = useRef(false);
+  const openedKey = useRef<string>(undefined);
   const styles = useRef<HeldPdfStyles>(undefined);
+
+  useLayoutEffect(() => {
+    const next = `${url}\0${size}`;
+    if (openedKey.current !== undefined && openedKey.current !== next) {
+      shown.current?.tellPlace();
+    }
+    openedKey.current = next;
+  }, [url, size]);
 
   useLayoutEffect(() => () => shown.current?.tellPlace(), []);
 
@@ -114,6 +125,11 @@ export function PdfPane({
             }
           }
         }, failed);
+      },
+      (error: unknown) => {
+        if (!leaving.signal.aborted) {
+          setFailure(strings.pdf.couldNotOpen(messageOf(error)));
+        }
       },
     );
     return () => {

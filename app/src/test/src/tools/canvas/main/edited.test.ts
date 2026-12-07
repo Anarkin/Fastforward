@@ -623,4 +623,144 @@ suite('Canvas edited', () => {
       assert.strictEqual(editOf(forged), undefined, JSON.stringify(forged));
     }
   });
+
+  test('refuses to recover a JSON object that is not a valid board', () => {
+    const board = new EditedBoard(canvas);
+    assert.strictEqual(board.recover('{"nodes":"bad"}'), false);
+    assert.strictEqual(board.recover('{"edges":123}'), false);
+    assert.strictEqual(board.read().kind, 'board');
+    assert.strictEqual(board.changed(), false);
+  });
+
+  test('enforces an undo byte budget across edits, redo, and recovery while keeping at least one undo step', () => {
+    const big = 'x'.repeat(2000);
+    const initial = JSON.stringify({
+      nodes: [node('a', 0, { text: big })],
+      edges: [],
+    });
+    const board = new EditedBoard(initial, 9000);
+    for (let x = 1; x <= 6; x++) {
+      board.apply(
+        { kind: 'place', boxes: [{ id: 'a', x, y: 0, width: 70, height: 54 }] },
+        ids(),
+      );
+    }
+    let undone = 0;
+    while (board.undo()) {
+      undone += 1;
+    }
+    assert.ok(
+      undone >= 1 && undone < 6,
+      `expected bounded undo, got ${undone}`,
+    );
+
+    const tiny = new EditedBoard(initial, 100);
+    tiny.apply(
+      {
+        kind: 'place',
+        boxes: [{ id: 'a', x: 10, y: 0, width: 70, height: 54 }],
+      },
+      ids(),
+    );
+    tiny.apply(
+      {
+        kind: 'place',
+        boxes: [{ id: 'a', x: 20, y: 0, width: 70, height: 54 }],
+      },
+      ids(),
+    );
+    assert.strictEqual(tiny.undo(), true);
+    assert.strictEqual(tiny.undo(), false);
+    assert.strictEqual(tiny.redo(), true);
+    assert.strictEqual(tiny.undo(), true);
+    assert.strictEqual(tiny.undo(), false);
+
+    assert.strictEqual(
+      tiny.recover(
+        JSON.stringify({ nodes: [node('a', 30, { text: big })], edges: [] }),
+      ),
+      true,
+    );
+    assert.strictEqual(tiny.undo(), true);
+    assert.strictEqual(tiny.undo(), false);
+  });
+
+  test('keeps # inside folder names and existing file paths when editing a file node', () => {
+    const box = { x: 0, y: 0, width: 140, height: 90 };
+    const board = new EditedBoard(
+      JSON.stringify({
+        nodes: [
+          { id: 'dir', type: 'file', file: 'a.md', ...box },
+          { id: 'name', type: 'file', file: 'notes/file#1.md', ...box },
+        ],
+      }),
+    );
+    const readFile = (id: string) => {
+      const read = board.read();
+      assert.ok(read.kind === 'board');
+      const found = read.board.nodes.find((each) => each.id === id);
+      return found?.type === 'file' ? [found.file, found.subpath] : undefined;
+    };
+
+    for (const typed of ['C', 'C#', 'C# notes', 'C# notes/', 'C# notes/a.md']) {
+      board.apply({ kind: 'text', id: 'dir', text: typed, session: 1 }, ids());
+    }
+    assert.deepStrictEqual(readFile('dir'), ['C# notes/a.md', undefined]);
+
+    board.apply(
+      { kind: 'text', id: 'dir', text: 'C# notes/a.md#Intro', session: 2 },
+      ids(),
+    );
+    assert.deepStrictEqual(readFile('dir'), ['C# notes/a.md', '#Intro']);
+
+    board.apply(
+      { kind: 'text', id: 'name', text: 'notes/file#1.md#Top', session: 3 },
+      ids(),
+    );
+    assert.deepStrictEqual(readFile('name'), ['notes/file#1.md', '#Top']);
+
+    board.apply(
+      { kind: 'text', id: 'name', text: 'notes/file#1.md', session: 4 },
+      ids(),
+    );
+    assert.deepStrictEqual(readFile('name'), ['notes/file#1.md', undefined]);
+
+    board.apply(
+      { kind: 'text', id: 'dir', text: 'notes/a.md#HTTP/2', session: 5 },
+      ids(),
+    );
+    assert.deepStrictEqual(readFile('dir'), ['notes/a.md', '#HTTP/2']);
+
+    board.apply(
+      { kind: 'text', id: 'dir', text: 'notes/a.md#CI/CD2', session: 6 },
+      ids(),
+    );
+    assert.deepStrictEqual(readFile('dir'), ['notes/a.md', '#CI/CD2']);
+
+    const slashSubpath = new EditedBoard(
+      JSON.stringify({
+        nodes: [
+          {
+            id: 'm',
+            type: 'file',
+            file: 'notes/Makefile',
+            subpath: '#CI/CD',
+            ...box,
+          },
+        ],
+      }),
+    );
+    slashSubpath.apply(
+      { kind: 'text', id: 'm', text: 'notes/Makefile#CI/CD2', session: 1 },
+      ids(),
+    );
+    const readSlash = slashSubpath.read();
+    assert.ok(readSlash.kind === 'board');
+    assert.deepStrictEqual(
+      readSlash.board.nodes[0]?.type === 'file'
+        ? [readSlash.board.nodes[0].file, readSlash.board.nodes[0].subpath]
+        : undefined,
+      ['notes/Makefile', '#CI/CD2'],
+    );
+  });
 });

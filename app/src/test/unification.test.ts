@@ -209,7 +209,7 @@ suite('Unification', () => {
     ]);
     assert.deepStrictEqual(doing(/\bgrippedReach\(/), [
       'components/cells/page/cellSelecting.ts',
-      'tools/canvas/page/boardView.tsx',
+      'tools/canvas/page/boardPointers.ts',
       'tools/editor/page/pointing.ts',
     ]);
   });

@@ -3,6 +3,7 @@ import type { PdfPlace } from '../shared/pdf';
 import type { MatchesFound } from '../../../lib/shared/textMatches';
 import {
   noSearch,
+  sameSearchOptions,
   type Search,
   type SearchOptions,
 } from '../../../lib/shared/searchOptions';
@@ -52,22 +53,32 @@ export function usePdfPreview(tab: string | undefined) {
   const [found, setFound] = useState<PdfFound>();
   const [match] = useState(() => new KeptMatch(undefined));
   useEffect(() => flushPdfPlace, [flushPdfPlace]);
-  const current = found?.current ?? 0;
   useEffect(() => {
     if (tab !== undefined) {
       match.seek(keptViewer(tab).pdfFind?.current);
     }
   }, [match, tab, keptViewer]);
   useEffect(() => {
-    if (tab !== undefined) {
-      keepViewer(tab, {
-        pdfFind: {
-          search: { query, options },
-          current: match.kept ?? current,
-        },
-      });
+    if (tab === undefined || found === undefined) {
+      return;
     }
-  }, [tab, keepViewer, query, options, current, match]);
+    const nextCurrent = match.kept ?? found.current;
+    const prev = keptViewer(tab).pdfFind;
+    if (
+      prev !== undefined &&
+      prev.current === nextCurrent &&
+      prev.search.query === query &&
+      sameSearchOptions(prev.search.options, options)
+    ) {
+      return;
+    }
+    keepViewer(tab, {
+      pdfFind: {
+        search: { query, options },
+        current: nextCurrent,
+      },
+    });
+  }, [tab, keepViewer, keptViewer, query, options, found, match]);
 
   const searchFor = (next: Search) => {
     match.drop();
@@ -107,6 +118,7 @@ export function usePdfPreview(tab: string | undefined) {
     onShown: (opened) => {
       shown.current = opened;
       if (opened === undefined) {
+        setFound(undefined);
         flushPdfPlace();
       }
     },

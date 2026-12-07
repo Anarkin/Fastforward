@@ -36,10 +36,23 @@ suite('Canvas store keeping its tabs', () => {
   test('brings a canvas tab back where it was moved to, and lets go of it once released', () => {
     const left = keepingViews();
     left.store.getState().receive(show('7'));
+    left.store.getState().receive({
+      type: 'board',
+      tab: '7',
+      file: '/boards/7.canvas',
+      board: { nodes: [], edges: [] },
+    });
+    left.store.getState().receive({
+      type: 'files',
+      tab: '7',
+      files: { 'a.md': { path: '/boards/a.md', text: 'hi' } },
+    });
     left.store.getState().pan('7', { column: -12, row: 4 });
     left.store.getState().receive(show('8'));
     const sent = left.release('7') ?? '';
     assert.strictEqual(left.store.getState().originOf('7'), undefined);
+    assert.strictEqual(left.store.getState().boards.has('7'), false);
+    assert.strictEqual(left.store.getState().files.has('7'), false);
 
     const back = keepingViews();
     back.hand('7', sent);

@@ -65,6 +65,7 @@ export class ViewerTool implements Tool<'viewer'> {
   readonly viewVersion = viewVersion;
   private shell: ShellAccess = unattachedShell;
   private readonly pages = new ViewerPages();
+  private readonly pdfPlaces: ViewedPdfPlaces;
   private readonly viewers: Viewers;
   private readonly messages: ViewerMessages;
   private readonly serving: Serving;
@@ -77,12 +78,12 @@ export class ViewerTool implements Tool<'viewer'> {
   >();
 
   constructor(private readonly access: ViewerAccess) {
-    const pdfPlaces = new ViewedPdfPlaces(access, this.pages);
+    this.pdfPlaces = new ViewedPdfPlaces(access, this.pages);
     this.viewers = new Viewers(
       access,
       this.pages,
       (file) => access.hiddenParts(file),
-      (tab, file) => pdfPlaces.viewed(tab, file),
+      (tab, file) => this.pdfPlaces.viewed(tab, file),
     );
     this.messages = new ViewerMessages(
       this.pages,
@@ -93,7 +94,7 @@ export class ViewerTool implements Tool<'viewer'> {
           message: strings.find.tooSlow,
         }),
       ),
-      pdfPlaces,
+      this.pdfPlaces,
       (page, tab, at) => this.editViewed(page, tab, at),
       (page, tab) => this.editTabSizeSource(page, tab),
       (page, tab, rev) => this.chooseVersion(page, tab, rev),
@@ -290,6 +291,7 @@ export class ViewerTool implements Tool<'viewer'> {
     }
     this.copies.delete(tab.id);
     this.listed.delete(tab.id);
+    this.pdfPlaces.closed(tab.id);
     if (tab.root !== undefined) {
       this.access.closed(tab.root);
     }
@@ -347,6 +349,7 @@ export class ViewerTool implements Tool<'viewer'> {
     for (const page of this.pages.shown.keys()) {
       this.pages.stopShowing(page);
     }
+    this.pdfPlaces.clear();
   }
 
   file(url: URL, range: string | null): Promise<Response> {

@@ -1,6 +1,6 @@
 const scheme = /^[a-z][a-z\d+.-]*:/i;
 
-const shareRoot = 4;
+export const shareRoot = 4;
 
 export interface DocumentLink {
   readonly path: string;

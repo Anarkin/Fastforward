@@ -9,8 +9,11 @@ export interface ViewedPdfPlacesAccess {
   readonly pdfPlaces: PdfPlaceStore;
 }
 
+const maxClosedPdfTabs = 64;
+
 export class ViewedPdfPlaces {
   private readonly pdfTabs = new Map<string, string>();
+  private readonly closedPdfTabs = new Map<string, string>();
 
   constructor(
     private readonly access: ViewedPdfPlacesAccess,
@@ -18,9 +21,34 @@ export class ViewedPdfPlaces {
   ) {}
 
   viewed(tab: string, file: string): void {
+    this.closedPdfTabs.delete(tab);
     if (isPdf(file)) {
       this.pdfTabs.set(tab, file);
+    } else {
+      this.pdfTabs.delete(tab);
     }
+  }
+
+  closed(tab: string): void {
+    const file = this.pdfTabs.get(tab);
+    if (file === undefined) {
+      return;
+    }
+    this.pdfTabs.delete(tab);
+    this.closedPdfTabs.delete(tab);
+    this.closedPdfTabs.set(tab, file);
+    while (this.closedPdfTabs.size > maxClosedPdfTabs) {
+      const oldest = this.closedPdfTabs.keys().next().value;
+      if (oldest === undefined) {
+        break;
+      }
+      this.closedPdfTabs.delete(oldest);
+    }
+  }
+
+  clear(): void {
+    this.pdfTabs.clear();
+    this.closedPdfTabs.clear();
   }
 
   private viewedPdf(page: Page, tab: unknown, fingerprint: unknown) {
@@ -64,7 +92,10 @@ export class ViewedPdfPlaces {
       place,
     }: Extract<ViewerToHost, { type: 'savePdfPlace' }>,
   ): Promise<void> {
-    const file = typeof tab === 'string' ? this.pdfTabs.get(tab) : undefined;
+    const file =
+      typeof tab === 'string'
+        ? (this.pdfTabs.get(tab) ?? this.closedPdfTabs.get(tab))
+        : undefined;
     const checked = pdfPlaceOf(place);
     if (
       file === undefined ||

@@ -6,6 +6,83 @@ import { boardFrom, type BoardRead } from './reading';
 
 const mostUndone = 500;
 
+const mostUndoneBytes = 64 * 1024 * 1024;
+
+interface Snapshot {
+  readonly raw: Json;
+  readonly bytes: number;
+}
+
+function estimatedBytes(value: unknown): number {
+  let total = 0;
+  const stack: unknown[] = [value];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (typeof current === 'string') {
+      total += current.length * 2 + 16;
+    } else if (typeof current === 'number' || typeof current === 'boolean') {
+      total += 8;
+    } else if (Array.isArray(current)) {
+      total += 32;
+      for (const item of current) {
+        stack.push(item);
+      }
+    } else if (isObject(current)) {
+      total += 32;
+      for (const [key, item] of Object.entries(current)) {
+        total += key.length * 2 + 16;
+        stack.push(item);
+      }
+    } else {
+      total += 8;
+    }
+  }
+  return total;
+}
+
+const hasFileExtension = /(?:^|[/\\])[^/\\]+\.[^/\\.\s]+$/;
+
+function fileTarget(
+  text: string,
+  currentFile: unknown,
+  currentSubpath: unknown,
+): { readonly file: string; readonly subpath?: string } {
+  if (typeof currentFile === 'string' && currentFile.length > 0) {
+    if (currentFile.includes('#')) {
+      if (text === currentFile) {
+        return { file: currentFile };
+      }
+      if (text.startsWith(`${currentFile}#`)) {
+        return { file: currentFile, subpath: text.slice(currentFile.length) };
+      }
+      if (typeof currentSubpath !== 'string' && currentFile.startsWith(text)) {
+        return { file: text };
+      }
+    } else if (
+      typeof currentSubpath === 'string' &&
+      /[/\\]/.test(currentSubpath) &&
+      text.startsWith(`${currentFile}#`)
+    ) {
+      return { file: currentFile, subpath: text.slice(currentFile.length) };
+    }
+  }
+  for (
+    let mark = text.indexOf('#');
+    mark >= 0;
+    mark = text.indexOf('#', mark + 1)
+  ) {
+    if (hasFileExtension.test(text.slice(0, mark))) {
+      return { file: text.slice(0, mark), subpath: text.slice(mark) };
+    }
+  }
+  const afterFolder =
+    Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\')) + 1;
+  const mark = text.indexOf('#', afterFolder);
+  return mark < 0
+    ? { file: text }
+    : { file: text.slice(0, mark), subpath: text.slice(mark) };
+}
+
 const idOf = (item: unknown): string | undefined =>
   isObject(item) && typeof item.id === 'string' ? item.id : undefined;
 
@@ -22,9 +99,7 @@ function pointedAt(node: Json, text: string): boolean {
     node.url = text;
     return true;
   }
-  const mark = text.indexOf('#');
-  const file = mark < 0 ? text : text.slice(0, mark);
-  const subpath = mark < 0 ? undefined : text.slice(mark);
+  const { file, subpath } = fileTarget(text, node.file, node.subpath);
   if (node.file === file && node.subpath === subpath) {
     return false;
   }
@@ -65,7 +140,10 @@ function applied(
             node.width !== box.width ||
             node.height !== box.height)
         ) {
-          Object.assign(node, box);
+          node.x = box.x;
+          node.y = box.y;
+          node.width = box.width;
+          node.height = box.height;
           moved = true;
         }
       }
@@ -264,18 +342,37 @@ export interface Checkpoint {
 export class EditedBoard {
   private raw: Json;
   private readonly layout: Layout;
-  private readonly undone: Json[] = [];
+  private readonly undone: Snapshot[] = [];
   private readonly redone: Json[] = [];
+  private undoneBytes = 0;
   private at = 0;
   private revision = 0;
   private savedAt: number | undefined = 0;
   private typing: { readonly id: string; readonly session: number } | undefined;
 
-  constructor(text: string) {
+  constructor(
+    text: string,
+    private readonly maxUndoneBytes = mostUndoneBytes,
+  ) {
     this.layout = layoutOf(text);
     const json = withoutMark(text);
     const parsed: unknown = json.trim() === '' ? {} : JSON.parse(json);
     this.raw = isObject(parsed) ? parsed : {};
+  }
+
+  private pushUndone(raw: Json): void {
+    const bytes = estimatedBytes(raw);
+    this.undone.push({ raw, bytes });
+    this.undoneBytes += bytes;
+    while (
+      this.undone.length > mostUndone ||
+      (this.undone.length > 1 && this.undoneBytes > this.maxUndoneBytes)
+    ) {
+      const dropped = this.undone.shift();
+      if (dropped !== undefined) {
+        this.undoneBytes -= dropped.bytes;
+      }
+    }
   }
 
   read(): BoardRead {
@@ -302,10 +399,7 @@ export class EditedBoard {
     if (before === undefined) {
       return {};
     }
-    this.undone.push(before);
-    if (this.undone.length > mostUndone) {
-      this.undone.shift();
-    }
+    this.pushUndone(before);
     this.redone.length = 0;
     if (this.savedAt !== undefined && this.savedAt > this.at) {
       this.savedAt = undefined;
@@ -320,8 +414,9 @@ export class EditedBoard {
     if (before === undefined) {
       return false;
     }
+    this.undoneBytes -= before.bytes;
     this.redone.push(this.raw);
-    this.raw = before;
+    this.raw = before.raw;
     this.at--;
     this.revision++;
     return true;
@@ -333,7 +428,7 @@ export class EditedBoard {
     if (after === undefined) {
       return false;
     }
-    this.undone.push(this.raw);
+    this.pushUndone(this.raw);
     this.raw = after;
     this.at++;
     this.revision++;
@@ -351,10 +446,14 @@ export class EditedBoard {
     } catch {
       return false;
     }
-    if (!isObject(parsed) || written(parsed, this.layout) === this.text()) {
+    if (
+      !isObject(parsed) ||
+      boardFrom(parsed).kind !== 'board' ||
+      written(parsed, this.layout) === this.text()
+    ) {
       return false;
     }
-    this.undone.push(this.raw);
+    this.pushUndone(this.raw);
     this.redone.length = 0;
     this.raw = parsed;
     this.typing = undefined;

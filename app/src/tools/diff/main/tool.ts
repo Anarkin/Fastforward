@@ -55,6 +55,11 @@ export class DiffTool implements Tool<'diff'> {
   private shell: ShellAccess = unattachedShell;
   private readonly comparisons: Comparisons;
   private readonly images: ComparedImages;
+  private readonly showing = new Map<
+    Page,
+    { readonly tab: string; readonly token: number }
+  >();
+  private nextToken = 0;
 
   constructor(private readonly access: DiffAccess) {
     this.comparisons = new Comparisons(
@@ -84,11 +89,33 @@ export class DiffTool implements Tool<'diff'> {
   ready(): void {}
 
   async show(page: Page, tab: Tab): Promise<void> {
+    for (const [other, active] of this.showing) {
+      if (active.tab === tab.id && other !== page) {
+        this.showing.delete(other);
+        this.comparisons.stop(other);
+        post(other, { type: 'hide' });
+      }
+    }
+    for (const [other, comparing] of this.comparisons.shown) {
+      if (comparing.tab === tab.id && other !== page) {
+        this.comparisons.stop(other);
+        post(other, { type: 'hide' });
+      }
+    }
     if (tab.compare === undefined) {
+      this.hide(page);
       return;
     }
+    if (this.comparisons.shown.get(page)?.tab !== tab.id) {
+      this.comparisons.stop(page);
+    }
+    const token = ++this.nextToken;
+    this.showing.set(page, { tab: tab.id, token });
     post(page, { type: 'show', tab: tab.id, settings: this.settings });
     const missing = await this.access.missingGit();
+    if (this.showing.get(page)?.token !== token) {
+      return;
+    }
     if (missing !== undefined) {
       this.shell.notice(page, { level: 'error', message: missing });
     }
@@ -96,12 +123,19 @@ export class DiffTool implements Tool<'diff'> {
   }
 
   shows(page: Page, tab: Tab): boolean {
-    return this.comparisons.shown.get(page)?.tab === tab.id;
+    return (
+      this.showing.get(page)?.tab === tab.id ||
+      this.comparisons.shown.get(page)?.tab === tab.id
+    );
   }
 
   hide(page: Page): void {
-    if (this.comparisons.shown.has(page)) {
+    const hadShowing = this.showing.delete(page);
+    const hadComparison = this.comparisons.shown.has(page);
+    if (hadComparison) {
       this.comparisons.stop(page);
+    }
+    if (hadShowing || hadComparison) {
       post(page, { type: 'hide' });
     }
   }
@@ -115,6 +149,11 @@ export class DiffTool implements Tool<'diff'> {
     if (tab.compare !== undefined) {
       this.access.closed?.(tab.compare.old);
       this.access.closed?.(tab.compare.new);
+    }
+    for (const [shownIn, active] of this.showing) {
+      if (active.tab === tab.id) {
+        this.showing.delete(shownIn);
+      }
     }
     for (const [shownIn, comparing] of this.comparisons.shown) {
       if (comparing.tab === tab.id) {
@@ -221,6 +260,7 @@ export class DiffTool implements Tool<'diff'> {
   }
 
   quit(): void {
+    this.showing.clear();
     for (const page of this.comparisons.shown.keys()) {
       this.comparisons.stop(page);
     }

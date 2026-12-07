@@ -1,4 +1,9 @@
-import type { Board, NodeSide, WhichEnd } from '../shared/board';
+import {
+  farthestPlace,
+  type Board,
+  type NodeSide,
+  type WhichEnd,
+} from '../shared/board';
 import type { BoardEdit } from '../shared/protocol';
 import { boxOf, type Box, type Unit } from './grid';
 import { areaBetween, holds, touched, type Hit, type Sides } from './hits';
@@ -250,6 +255,9 @@ export function dragging(
   };
 }
 
+const inPlaceBounds = (value: number): boolean =>
+  Number.isSafeInteger(value) && Math.abs(value) <= farthestPlace;
+
 export function released(
   gesture: Gesture,
   board: Board,
@@ -258,9 +266,19 @@ export function released(
 ): BoardEdit | undefined {
   if (gesture.kind === 'reroute') {
     const { id, end, to } = rerouteTo(gesture, board, unit, at);
-    return 'node' in to
-      ? { kind: 'reroute', edge: id, end, node: to.node, side: to.side }
-      : undefined;
+    if (!('node' in to)) {
+      return undefined;
+    }
+    const edge = board.edges.find((each) => each.id === id);
+    if (edge === undefined) {
+      return undefined;
+    }
+    const currentNode = end === 'from' ? edge.fromNode : edge.toNode;
+    const currentSide = end === 'from' ? edge.fromSide : edge.toSide;
+    if (currentNode === to.node && currentSide === to.side) {
+      return undefined;
+    }
+    return { kind: 'reroute', edge: id, end, node: to.node, side: to.side };
   }
   if (gesture.kind === 'connect') {
     const { fromNode, fromSide, to } = wireTo(gesture, board, unit, at);
@@ -283,5 +301,29 @@ export function released(
   const boxes = [...boxesAt(gesture, at)].map(([id, box]) =>
     fileBox(id, box, unit),
   );
-  return boxes.length === 0 ? undefined : { kind: 'place', boxes };
+  if (
+    boxes.length === 0 ||
+    !boxes.every(
+      (box) =>
+        inPlaceBounds(box.x) &&
+        inPlaceBounds(box.y) &&
+        inPlaceBounds(box.width) &&
+        box.width >= 1 &&
+        inPlaceBounds(box.height) &&
+        box.height >= 1,
+    )
+  ) {
+    return undefined;
+  }
+  const changed = boxes.some((box) => {
+    const node = board.nodes.find((each) => each.id === box.id);
+    return (
+      node !== undefined &&
+      (node.x !== box.x ||
+        node.y !== box.y ||
+        node.width !== box.width ||
+        node.height !== box.height)
+    );
+  });
+  return changed ? { kind: 'place', boxes } : undefined;
 }

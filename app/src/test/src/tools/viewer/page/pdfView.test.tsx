@@ -23,6 +23,25 @@ interface Opening {
 
 const openings = vi.hoisted((): Opening[] => []);
 
+const styleLoad = vi.hoisted((): { error?: Error } => ({}));
+
+vi.mock('../../../../../tools/viewer/page/pdfStyles', async (actual) => {
+  const real =
+    await actual<typeof import('../../../../../tools/viewer/page/pdfStyles')>();
+  return {
+    ...real,
+    holdPdfStyles: (doc: Document) => {
+      const held = real.holdPdfStyles(doc);
+      if (styleLoad.error === undefined) {
+        return held;
+      }
+      const error = styleLoad.error;
+      styleLoad.error = undefined;
+      return { loaded: Promise.reject(error), release: held.release };
+    },
+  };
+});
+
 vi.mock('../../../../../tools/viewer/page/pdfDocument', () => ({
   showPdf: (
     _container: unknown,
@@ -212,5 +231,46 @@ suite('PDF pane', () => {
 
       assert.strictEqual(openings.length, 0);
     });
+  });
+
+  test('flushes the remembered place before reloading the same tab with a new size', async () => {
+    await paned(async ({ show }) => {
+      show(10);
+      await waitFor(() => openings.length === 1, 'the PDF opened');
+      let told = 0;
+      await act(async () => {
+        openings[0]?.shown.resolve({
+          ...shownPdf,
+          tellPlace: () => {
+            told += 1;
+          },
+        });
+        await Promise.resolve();
+      });
+
+      show(20);
+      await waitFor(() => openings.length === 2, 'the PDF reloaded');
+      assert.strictEqual(told, 1);
+    });
+  });
+
+  test('shows a failure message instead of leaving an unhandled rejection when PDF setup fails', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    styleLoad.error = new Error('Styles failed');
+    try {
+      await paned(async ({ main, show }) => {
+        show(10);
+        await settle();
+        assert.ok(failureOf(main)?.includes('Styles failed'));
+      });
+      assert.deepStrictEqual(unhandled, []);
+    } finally {
+      styleLoad.error = undefined;
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 });

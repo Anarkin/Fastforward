@@ -72,4 +72,43 @@ suite('Images in documents', () => {
       ],
     );
   });
+
+  test('preserves volume roots for root-relative images and blocks climbing past POSIX, drive, or UNC roots or encoded schemes', () => {
+    assert.strictEqual(
+      documentImagePath('/repo/docs/a.md', '/images/logo.png'),
+      '/images/logo.png',
+    );
+    assert.strictEqual(
+      documentImagePath('C:/repo/docs/a.md', '/images/logo.png'),
+      'C:/images/logo.png',
+    );
+    assert.strictEqual(
+      documentImagePath('C:\\repo\\docs\\a.md', '/images/logo.png'),
+      'C:/images/logo.png',
+    );
+    assert.strictEqual(
+      documentImagePath('//server/share/docs/a.md', '/images/logo.png'),
+      '//server/share/images/logo.png',
+    );
+    assert.strictEqual(
+      documentImagePath('//server/share/docs/a.md', '../b.png'),
+      '//server/share/b.png',
+    );
+    for (const [doc, src] of [
+      ['/docs/a.md', '../../etc/logo.png'],
+      ['C:/docs/a.md', '../../D:/logo.png'],
+      ['//server/share/docs/a.md', '../../evil/s/logo.png'],
+      ['//server/share/docs/a.md', '../../../evil/s/logo.png'],
+      ['/docs/a.md', '/../../logo.png'],
+      ['/docs/a.md', '%2F%2Fevil.com/a.png'],
+      ['C:/docs/a.md', '%5C%5Cevil%5Cshare%5Ca.png'],
+      ['/docs/a.md', 'file%3A///a.png'],
+    ] as const) {
+      assert.strictEqual(
+        documentImagePath(doc, src),
+        undefined,
+        `${doc} ${src}`,
+      );
+    }
+  });
 });

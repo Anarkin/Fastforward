@@ -221,7 +221,11 @@ export class CanvasTool implements Tool<'canvas'> {
     }
   }
 
-  private postBoard(page: Page, tab: string, made?: string): void {
+  private postBoard(
+    page: Page,
+    tab: string,
+    options: { readonly made?: string; readonly reloaded?: true } = {},
+  ): void {
     const held = this.held.get(tab);
     const read = held?.board.read();
     if (held === undefined || read?.kind !== 'board') {
@@ -233,7 +237,8 @@ export class CanvasTool implements Tool<'canvas'> {
       file: held.file,
       board: read.board,
       ...(held.board.changed() && { changed: true }),
-      ...(made !== undefined && { made }),
+      ...(options.made !== undefined && { made: options.made }),
+      ...(options.reloaded === true && { reloaded: true }),
     });
   }
 
@@ -343,7 +348,7 @@ export class CanvasTool implements Tool<'canvas'> {
     }
     this.held.set(tab, read.held);
     for (const page of pages) {
-      this.postBoard(page, tab);
+      this.postBoard(page, tab, { reloaded: true });
       this.postNodes(page, tab);
     }
   }
@@ -437,7 +442,9 @@ export class CanvasTool implements Tool<'canvas'> {
             ? undefined
             : held.board.apply(edit, this.access.newId ?? hexId);
         if (done !== undefined) {
-          this.postBoard(page, tab, done.made);
+          this.postBoard(page, tab, { made: done.made });
+        } else if (edit?.kind === 'place' || edit?.kind === 'reroute') {
+          this.postBoard(page, tab);
         }
         if (done !== undefined && edit?.kind === 'link') {
           this.postNodes(page, tab);
@@ -529,7 +536,7 @@ export class CanvasTool implements Tool<'canvas'> {
     if (done === undefined) {
       return;
     }
-    this.postBoard(page, drop.tab, done.made);
+    this.postBoard(page, drop.tab, { made: done.made });
     this.postNodes(page, drop.tab);
     this.remember(drop.tab, held);
     if (held.board.changed() !== wasChanged) {

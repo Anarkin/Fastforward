@@ -112,6 +112,9 @@ export class Comparisons {
     };
     this.shown.set(page, comparing);
     await this.send(page);
+    if (this.shown.get(page) !== comparing) {
+      return;
+    }
     await this.listVersions(page, comparing);
   }
 
@@ -122,6 +125,9 @@ export class Comparisons {
       ['new', compared.newVersion?.file ?? compared.new],
     ];
     for (const [side, file] of sides) {
+      if (this.shown.get(page) !== comparing) {
+        return;
+      }
       const listed = await this.listed(file);
       if (listed === undefined) {
         continue;

@@ -45,6 +45,14 @@ suite('Viewer store keeping its tabs', () => {
     const { store, release } = keepingViews();
     const { receive } = store.getState();
     receive({ type: 'show', tab: '2', file });
+    receive({
+      type: 'versions',
+      tab: '2',
+      versions: [],
+      staged: false,
+      changed: false,
+      onDisk: true,
+    });
     store.getState().choose({ mode: 'hex' });
     store.getState().keepViewer('2', { finding: true });
     store.getState().keepPlace('2', 12);
@@ -55,6 +63,7 @@ suite('Viewer store keeping its tabs', () => {
     assert.ok(released.includes('"place":12'));
     assert.strictEqual(release('9'), '');
     assert.deepStrictEqual([...store.getState().choices.keys()], []);
+    assert.deepStrictEqual([...store.getState().versions.keys()], []);
     assert.deepStrictEqual(store.getState().keptViewer('2'), noKeptViewer);
     assert.strictEqual(store.getState().placeOf('2'), 0);
   });

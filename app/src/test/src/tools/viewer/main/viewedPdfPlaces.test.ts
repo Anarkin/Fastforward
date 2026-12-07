@@ -151,4 +151,51 @@ suite('Viewer tool remembering the place in a PDF viewed', () => {
 
     assert.deepStrictEqual(page.of('pdfPlace'), []);
   });
+
+  test('bounds closed PDF tab entries so closing many PDF tabs does not leak memory indefinitely', async () => {
+    const book = path.join(opened, 'book.pdf');
+    fs.writeFileSync(book, '%PDF-1.7');
+    const { tool, page, send } = viewer();
+    for (let index = 0; index < 80; index++) {
+      const viewed: Tab = { id: `tab-${index}`, tool: 'viewer', root: book };
+      await tool.show(page, viewed);
+      tool.closed(page, viewed);
+    }
+
+    await send({
+      type: 'savePdfPlace',
+      tab: 'tab-0',
+      fingerprint: 'ab00',
+      place: { page: 5, left: 0, top: 0 },
+    });
+    await send({
+      type: 'savePdfPlace',
+      tab: 'tab-79',
+      fingerprint: 'ab79',
+      place: { page: 9, left: 0, top: 0 },
+    });
+    await tool.show(page, { id: 'check', tool: 'viewer', root: book });
+    await send({
+      type: 'readPdfPlace',
+      tab: 'check',
+      fingerprint: 'ab00',
+      request: 1,
+    });
+    await send({
+      type: 'readPdfPlace',
+      tab: 'check',
+      fingerprint: 'ab79',
+      request: 2,
+    });
+
+    assert.deepStrictEqual(page.of('pdfPlace'), [
+      { type: 'pdfPlace', tab: 'check', request: 1 },
+      {
+        type: 'pdfPlace',
+        tab: 'check',
+        request: 2,
+        place: { page: 9, left: 0, top: 0 },
+      },
+    ]);
+  });
 });

@@ -88,12 +88,15 @@ export function createCanvasStore(
   return createStore<CanvasState>()((set, get) => {
     let sessions = Date.now();
     const kept = new Map<string, Kept>();
+    const pendingTexts = new Map<string, string[]>();
     const typingAfter = (
       tab: string,
       board: Board | undefined,
       made: string | undefined,
+      reloaded: true | undefined,
     ): Typing | undefined => {
       if (made !== undefined) {
+        pendingTexts.delete(tab);
         const text =
           board?.nodes.find((each) => each.id === made)?.type === 'text'
             ? typedTextOf(board, made)
@@ -109,15 +112,52 @@ export function createCanvasStore(
       const waiting = kept.get(tab);
       if (waiting !== undefined) {
         kept.delete(tab);
+        pendingTexts.delete(tab);
         const text = typedTextOf(board, waiting.id);
         return text === undefined
           ? undefined
           : typingIn(text, waiting, ++sessions);
       }
       const typing = get().typings.get(tab);
-      return typing === undefined || typedTextOf(board, typing.id) === undefined
-        ? undefined
-        : typing;
+      if (typing === undefined) {
+        pendingTexts.delete(tab);
+        return undefined;
+      }
+      const nextText = typedTextOf(board, typing.id);
+      if (nextText === undefined) {
+        pendingTexts.delete(tab);
+        return undefined;
+      }
+      if (reloaded === true) {
+        if (nextText !== typing.text) {
+          pendingTexts.delete(tab);
+          return undefined;
+        }
+        return typing;
+      }
+      const pending = pendingTexts.get(tab);
+      if (pending !== undefined && pending.length > 0) {
+        const matched = pending.indexOf(nextText);
+        if (matched >= 0) {
+          pending.splice(0, matched + 1);
+          if (pending.length === 0) {
+            pendingTexts.delete(tab);
+          }
+          return typing;
+        }
+        const previousText = typedTextOf(
+          get().boards.get(tab)?.board,
+          typing.id,
+        );
+        if (nextText === previousText || nextText === typing.text) {
+          return typing;
+        }
+      }
+      if (nextText !== typing.text) {
+        pendingTexts.delete(tab);
+        return undefined;
+      }
+      return typing;
     };
     const tabs = new TabLife(
       views,
@@ -205,7 +245,10 @@ export function createCanvasStore(
         },
         forget: (tab) => {
           kept.delete(tab);
+          pendingTexts.delete(tab);
           set((state) => ({
+            boards: without(state.boards, tab),
+            files: without(state.files, tab),
             typings: without(state.typings, tab),
             origins: without(state.origins, tab),
             scrolls: without(state.scrolls, tab),
@@ -239,19 +282,14 @@ export function createCanvasStore(
             }));
             break;
           case 'closed': {
-            const boards = new Map(get().boards);
-            boards.delete(message.tab);
-            const files = without(get().files, message.tab);
-            set(
-              get().tab === message.tab
-                ? { ...hidden, boards, files }
-                : { boards, files },
-            );
+            if (get().tab === message.tab) {
+              set(hidden);
+            }
             tabs.closed(message.tab);
             break;
           }
           case 'board': {
-            const { type: _type, tab, made, ...shown } = message;
+            const { type: _type, tab, made, reloaded, ...shown } = message;
             const ids = new Set([
               ...(shown.board?.nodes.map((node) => node.id) ?? []),
               ...(shown.board?.edges.map((edge) => edge.id) ?? []),
@@ -259,7 +297,7 @@ export function createCanvasStore(
             const still = (get().selections.get(tab) ?? []).filter((id) =>
               ids.has(id),
             );
-            const typing = typingAfter(tab, shown.board, made);
+            const typing = typingAfter(tab, shown.board, made, reloaded);
             set((state) => ({
               boards: new Map(state.boards).set(tab, shown),
               selections: new Map(state.selections).set(
@@ -304,6 +342,7 @@ export function createCanvasStore(
         if (text === undefined) {
           return;
         }
+        pendingTexts.delete(tab);
         const scroll = get().scrolls.get(tab)?.get(id);
         const typing = {
           ...typingIn(
@@ -340,6 +379,12 @@ export function createCanvasStore(
           }),
         }));
         if (caret.text !== typing.text) {
+          const queued = pendingTexts.get(tab);
+          if (queued === undefined) {
+            pendingTexts.set(tab, [caret.text]);
+          } else {
+            queued.push(caret.text);
+          }
           post({
             type: 'edit',
             tab,
@@ -386,6 +431,7 @@ export function createCanvasStore(
       },
       stopTyping: (tab) => {
         kept.delete(tab);
+        pendingTexts.delete(tab);
         const typing = get().typings.get(tab);
         set((state) => ({
           typings: without(state.typings, tab),

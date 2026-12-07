@@ -203,4 +203,59 @@ suite('Canvas store typing', () => {
       { id: 'note', text: 'Plan', head: 1 },
     );
   });
+
+  test('closes active typing when an external board reload changes that node text, while keeping typing open if only another node changed', () => {
+    const { store, posted } = opened();
+    store.getState().receive(shown('7', 'Plan'));
+    store.getState().startTyping('7', 'note');
+
+    store.getState().receive({
+      type: 'board',
+      tab: '7',
+      file: '/boards/plan.canvas',
+      board: board('Plan', [
+        {
+          id: 'made',
+          type: 'text',
+          text: 'Other changed',
+          x: 0,
+          y: 90,
+          width: 70,
+          height: 54,
+        },
+      ]),
+      reloaded: true,
+    });
+    assert.strictEqual(store.getState().typingOf('7')?.text, 'Plan');
+
+    store.getState().receive({
+      type: 'board',
+      tab: '7',
+      file: '/boards/plan.canvas',
+      board: board('Updated on disk'),
+      reloaded: true,
+    });
+    assert.strictEqual(store.getState().typingOf('7'), undefined);
+
+    store.getState().typed('7', { text: 'PlanX', anchor: 5, head: 5 });
+    assert.deepStrictEqual(posted, []);
+
+    store.getState().startTyping('7', 'note');
+    store.getState().receive(shown('7', 'Reloaded on return'));
+    assert.strictEqual(store.getState().typingOf('7'), undefined);
+  });
+
+  test('keeps active typing open on fast type-then-backspace before the first edit reply returns', () => {
+    const { store } = opened();
+    store.getState().receive(shown('7', 'Plan'));
+    store.getState().startTyping('7', 'note');
+    store.getState().typed('7', { text: 'Planx', anchor: 5, head: 5 });
+    store.getState().typed('7', { text: 'Plan', anchor: 4, head: 4 });
+
+    store.getState().receive(shown('7', 'Planx'));
+    assert.strictEqual(store.getState().typingOf('7')?.text, 'Plan');
+
+    store.getState().receive(shown('7', 'Plan'));
+    assert.strictEqual(store.getState().typingOf('7')?.text, 'Plan');
+  });
 });

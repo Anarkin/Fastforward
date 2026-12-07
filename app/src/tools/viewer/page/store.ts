@@ -115,6 +115,7 @@ export function createViewerStore(
             places: without(state.places, tab),
             pdfZooms: without(state.pdfZooms, tab),
             imageZooms: without(state.imageZooms, tab),
+            versions: without(state.versions, tab),
           }));
         },
       },
@@ -183,9 +184,6 @@ export function createViewerStore(
                 viewed: undefined,
               });
             }
-            set((state) => ({
-              versions: without(state.versions, message.tab),
-            }));
             tabs.closed(message.tab);
             break;
           case 'versions': {

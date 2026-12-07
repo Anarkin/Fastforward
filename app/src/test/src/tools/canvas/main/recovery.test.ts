@@ -138,4 +138,23 @@ suite('Canvas recovery of unshown tabs', () => {
     assert.deepStrictEqual(JSON.parse(files[file]).nodes, [{ ...node, y: 42 }]);
     assert.strictEqual(tool.unsaved(tab), false);
   });
+
+  test('ignores a recovery object with invalid board fields and still shows the disk board instead of sticking on loading', async () => {
+    const disk = JSON.stringify({ nodes: [node], edges: [] });
+    const badBoard = fakeRecovery({
+      'canvas 7': { file, text: '{"nodes":"bad"}' },
+    });
+    const { tool, page } = canvas(
+      { [file]: disk },
+      {},
+      [],
+      { saves: 0 },
+      badBoard.recovery,
+    );
+
+    await tool.show(page, tab);
+
+    assert.deepStrictEqual(board(page).board?.nodes, [node]);
+    assert.strictEqual(tool.unsaved(tab), false);
+  });
 });

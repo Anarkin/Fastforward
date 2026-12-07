@@ -130,6 +130,7 @@ export type CanvasToWebview =
       readonly error?: Sentence;
       readonly changed?: true;
       readonly made?: string;
+      readonly reloaded?: true;
     }
   | {
       readonly type: 'files';
