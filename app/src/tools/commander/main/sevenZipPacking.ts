@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { strings } from '../../../lib/shared/strings';
 import type { PackLevel } from '../shared/packing';
 import type { PackOptions, PackPlan, Packing } from './archiveReader';
-import { listOf, packNames, type SevenZip } from './sevenZip';
+import { hasLineBreak, listOf, packNames, type SevenZip } from './sevenZip';
 import { outcomeOf, packOutput } from './sevenZipOutput';
 
 const packLevels: Record<PackLevel, number> = {
@@ -47,6 +47,7 @@ function packRun(
         level,
         `-si${tarNameOf(plan.archive)}`,
         ...volumes,
+        '-spd',
         '-bso0',
         '-bsp0',
         '--',
@@ -89,6 +90,9 @@ export async function packed(
   into: string,
   options: PackOptions = {},
 ): Promise<Packing> {
+  if (plan.password !== undefined && hasLineBreak(plan.password)) {
+    return { kind: 'refused', reason: strings.commander.passwordLineBreak };
+  }
   const names = listOf(plan.items);
   if (names === undefined) {
     return { kind: 'refused', reason: strings.commander.lineBreakInName };

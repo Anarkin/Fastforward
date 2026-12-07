@@ -19,10 +19,15 @@ function childKey(folder: string, name: string): string {
   return folder === '' ? name : `${folder}/${name}`;
 }
 
+const driveLetter = /^[a-zA-Z]:$/;
+
 export function entryParts(entry: string): string[] {
-  return entry
-    .split('/')
+  const parts = entry
+    .split(/[\\/]/)
     .filter((part) => part !== '' && part !== '.' && part !== '..');
+  return parts[0] !== undefined && driveLetter.test(parts[0])
+    ? parts.slice(1)
+    : parts;
 }
 
 export class ArchiveTree {

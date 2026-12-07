@@ -1,9 +1,49 @@
 import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
+import { maxImageSize } from '../../../lib/shared/images';
+import { isInside } from './archiveFiles';
 import { entryParts } from './archiveTree';
 import type { ArchiveAccess, OpenedArchive } from './archives';
+import { removed } from './workFolders';
 
 type Answer = (bytes: Buffer | undefined) => void;
+
+async function readSafeImage(
+  folder: string,
+  realFolder: string,
+  item: string,
+): Promise<Buffer | undefined> {
+  const parts = entryParts(item);
+  if (
+    parts.length === 0 ||
+    (process.platform === 'win32' && parts.some((part) => part.includes(':')))
+  ) {
+    return undefined;
+  }
+  const resolvedFolder = path.resolve(folder);
+  const candidate = path.resolve(path.join(resolvedFolder, ...parts));
+  if (!isInside(resolvedFolder, candidate)) {
+    return undefined;
+  }
+  try {
+    const stats = await fs.promises.lstat(candidate);
+    if (
+      stats.isSymbolicLink() ||
+      !stats.isFile() ||
+      stats.size > maxImageSize
+    ) {
+      return undefined;
+    }
+    const realTarget = await fs.promises.realpath(candidate);
+    if (!isInside(realFolder, realTarget)) {
+      return undefined;
+    }
+    const bytes = await fs.promises.readFile(realTarget);
+    return bytes.length <= maxImageSize ? bytes : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export class ArchiveImages {
   private readonly waiting = new Map<OpenedArchive, Map<string, Answer[]>>();
@@ -49,18 +89,19 @@ export class ArchiveImages {
       extracted?.kind === 'extracted' ? extracted.folder : undefined;
     const read: (Buffer | undefined)[] = [];
     if (folder !== undefined) {
-      read.push(
-        ...(await Promise.all(
-          [...waiting.keys()].map((item) =>
-            fs.promises
-              .readFile(path.join(folder, ...entryParts(item)))
-              .catch(() => undefined),
-          ),
-        )),
-      );
-      await fs.promises
-        .rm(folder, { recursive: true, force: true })
+      const realFolder = await fs.promises
+        .realpath(folder)
         .catch(() => undefined);
+      if (realFolder !== undefined) {
+        read.push(
+          ...(await Promise.all(
+            [...waiting.keys()].map((item) =>
+              readSafeImage(folder, realFolder, item),
+            ),
+          )),
+        );
+      }
+      await removed(folder).catch(() => undefined);
     }
     for (const [at, answers] of [...waiting.values()].entries()) {
       for (const answer of answers) {

@@ -45,6 +45,7 @@ export function encrypts(format: PackFormat): boolean {
 }
 
 const ascii = /^[\x20-\x7e]*$/;
+const lineBreak = /[\r\n]/;
 
 export function packPasswordProblem(
   password: string,
@@ -52,6 +53,9 @@ export function packPasswordProblem(
 ): string | undefined {
   if (password === '') {
     return strings.commander.noPassword;
+  }
+  if (lineBreak.test(password)) {
+    return strings.commander.passwordLineBreak;
   }
   return format === 'zip' && !ascii.test(password)
     ? strings.commander.zipPasswordAscii

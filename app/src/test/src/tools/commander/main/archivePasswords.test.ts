@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import { strings } from '../../../../../lib/shared/strings';
+import { packPasswordProblem } from '../../../../../tools/commander/shared/packing';
 import { waitFor } from '../../../../helpers/fixtures';
 import { commander, tab } from './commanderFixtures';
 import { CommanderPage } from './fakePage';
@@ -271,6 +272,37 @@ suite('Commander tool in archives', () => {
         },
       ]);
       assert.deepStrictEqual(opened, []);
+    });
+
+    test('rejects line breaks in 7z and archive passwords', async () => {
+      assert.ok(packPasswordProblem('line\nbreak', '7z') !== undefined);
+      assert.ok(packPasswordProblem('line\rbreak', '7z') !== undefined);
+      assert.strictEqual(packPasswordProblem('pässwörd', '7z'), undefined);
+
+      const { page, send, archived, secrets, viewed } = await inArchive();
+      archived.set(at('a.zip'), [
+        ...zipped,
+        { ...archiveItem('secret.txt'), encrypted: true },
+      ]);
+      secrets.set(at('a.zip'), 'right');
+      await send({ type: 'reread', tab: '1', side: 'right' });
+      const viewing = send({
+        type: 'view',
+        tab: '1',
+        side: 'right',
+        name: 'secret.txt',
+      });
+      await waitFor(
+        () => page.of('askPassword').length === 1,
+        'the password prompt',
+      );
+      await send({
+        type: 'password',
+        ask: page.of('askPassword')[0]?.ask ?? 0,
+        password: 'bad\npassword',
+      });
+      await viewing;
+      assert.deepStrictEqual(viewed, []);
     });
   });
 });

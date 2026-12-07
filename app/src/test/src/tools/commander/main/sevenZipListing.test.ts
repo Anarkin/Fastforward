@@ -69,7 +69,17 @@ suite('sevenZipReader', () => {
       return Promise.resolve({ code: 0, output: listed, errors: '' });
     }).list('-dash.zip');
     assert.deepStrictEqual(asked, [
-      ['l', '-slt', '-sccUTF-8', '-slsl', '-slmu', '-p-', '--', '-dash.zip'],
+      [
+        'l',
+        '-slt',
+        '-spd',
+        '-sccUTF-8',
+        '-slsl',
+        '-slmu',
+        '-p-',
+        '--',
+        '-dash.zip',
+      ],
     ]);
   });
 

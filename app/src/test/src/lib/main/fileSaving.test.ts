@@ -332,12 +332,16 @@ suite('Saving a file', () => {
     await assert.rejects(saveFile(file, bytes('new')));
     openSpy.mockRestore();
 
+    const realFile = fs.realpathSync.native(file);
     const stat = fs.promises.stat.bind(fs.promises);
     let failNextStat = false;
     const statSpy = vi
       .spyOn(fs.promises, 'stat')
       .mockImplementation((target, options) => {
-        if (failNextStat && String(target) === file) {
+        if (
+          failNextStat &&
+          (String(target) === file || String(target) === realFile)
+        ) {
           failNextStat = false;
           return Promise.reject(
             Object.assign(new Error('denied'), { code: 'EACCES' }),

@@ -8,6 +8,8 @@ import type { ArchiveReader, PackOptions, Packing } from './archiveReader';
 import type { OpenedArchive } from './archives';
 import { sampledVersion } from '../../../lib/main/fileVersions';
 import { ArchiveTree } from './archiveTree';
+import { fileIdOf } from './fileIds';
+import { linkFolderTest, type LinkFolder } from './linkFolders';
 
 export interface AddOptions extends PackOptions {
   readonly free?: readonly string[];
@@ -25,14 +27,50 @@ export interface ArchiveChangesHost {
   readonly passwordOf: (file: string) => { readonly password?: string };
 }
 
-async function linkedTree(from: string, to: string): Promise<void> {
-  const stats = await fs.promises.stat(from);
+async function linkedTree(
+  from: string,
+  to: string,
+  platform: NodeJS.Platform,
+  isLinkFolder: LinkFolder,
+  seen: Set<string>,
+  listedAsLink?: boolean,
+): Promise<void> {
+  const stats = await fs.promises.lstat(from, { bigint: true });
+  if (stats.isSymbolicLink()) {
+    return;
+  }
   if (stats.isDirectory()) {
-    await fs.promises.mkdir(to);
-    for (const name of await fs.promises.readdir(from)) {
-      await linkedTree(path.join(from, name), path.join(to, name));
+    if (await isLinkFolder(from, listedAsLink)) {
+      return;
     }
-    await fs.promises.utimes(to, stats.atime, stats.mtime);
+    const id =
+      fileIdOf(stats) ??
+      `path:${folderKey(await fs.promises.realpath(from).catch(() => path.resolve(from)), platform)}`;
+    if (seen.has(id)) {
+      return;
+    }
+    seen.add(id);
+    try {
+      await fs.promises.mkdir(to);
+      for (const entry of await fs.promises.readdir(from, {
+        withFileTypes: true,
+      })) {
+        await linkedTree(
+          path.join(from, entry.name),
+          path.join(to, entry.name),
+          platform,
+          isLinkFolder,
+          seen,
+          entry.isSymbolicLink(),
+        );
+      }
+      await fs.promises.utimes(to, stats.atime, stats.mtime);
+    } finally {
+      seen.delete(id);
+    }
+    return;
+  }
+  if (!stats.isFile()) {
     return;
   }
   try {
@@ -278,10 +316,15 @@ export class ArchiveChanges {
       try {
         const into = path.join(staged, ...inner);
         await fs.promises.mkdir(into, { recursive: true });
+        const isLinkFolder = linkFolderTest(this.access.platform);
+        const seen = new Set<string>();
         for (const item of items) {
           await linkedTree(
             path.join(folder, item),
             path.join(into, path.basename(item)),
+            this.access.platform,
+            isLinkFolder,
+            seen,
           );
         }
         return await adding(

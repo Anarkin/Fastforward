@@ -10,11 +10,16 @@ import type {
   TransferProgress,
 } from '../shared/transfers';
 import { strings } from '../../../lib/shared/strings';
+import { folderKey } from '../shared/paths';
 import { unlinked } from './deletion';
 import { fileIdOf } from './fileIds';
 import { linkFolderTest, type LinkFolder } from './linkFolders';
 import { reasonOf } from '../../../lib/main/reasons';
 import { renameUnlessTaken } from './renaming';
+import {
+  copyWindowsMetadata,
+  isDirectoryLinkOnWindows,
+} from './windowsFileMetadata';
 
 export interface TransferPlan {
   readonly sources: readonly string[];
@@ -82,9 +87,22 @@ const unchanged = (was: BigIntStats, now: BigIntStats): boolean =>
   was.size === now.size &&
   was.mtimeNs === now.mtimeNs;
 
+async function canonicalEntryPath(file: string): Promise<string> {
+  const resolved = path.resolve(file);
+  const parent = path.dirname(resolved);
+  const base = path.basename(resolved);
+  const realParent =
+    parent === resolved
+      ? resolved
+      : await fs.promises.realpath(parent).catch(() => parent);
+  const full = parent === resolved ? realParent : path.join(realParent, base);
+  return folderKey(full, process.platform);
+}
+
 async function identityOf(file: string): Promise<string | undefined> {
   try {
-    return fileIdOf(await fs.promises.lstat(file, { bigint: true }));
+    const stats = await fs.promises.lstat(file, { bigint: true });
+    return fileIdOf(stats) ?? `path:${await canonicalEntryPath(file)}`;
   } catch {
     return undefined;
   }
@@ -96,22 +114,6 @@ async function sameItem(source: string, target: string): Promise<boolean> {
     identityOf(target),
   ]);
   return from !== undefined && from === to;
-}
-
-const markOfTheWeb = ':Zone.Identifier';
-
-async function keptMark(source: string, target: string): Promise<void> {
-  if (process.platform !== 'win32') {
-    return;
-  }
-  const mark = await fs.promises
-    .readFile(`${source}${markOfTheWeb}`)
-    .catch(() => undefined);
-  if (mark !== undefined) {
-    await fs.promises
-      .writeFile(`${target}${markOfTheWeb}`, mark)
-      .catch(() => undefined);
-  }
 }
 
 function partOf(target: string): string {
@@ -409,7 +411,10 @@ class Transfer {
         into = await freeName(target, folder);
       } else {
         overwrite = true;
-        if ((Number(there.mode) & ownerWrites) === 0) {
+        if (
+          !there.isSymbolicLink() &&
+          (Number(there.mode) & ownerWrites) === 0
+        ) {
           await fs.promises
             .chmod(target, Number(there.mode) | ownerWrites)
             .catch(ignored);
@@ -530,15 +535,16 @@ class Transfer {
     const into = overwrite ? partOf(target) : target;
     try {
       const pointed = await fs.promises.readlink(source);
-      const folder = (
-        await fs.promises.stat(source).catch(() => undefined)
-      )?.isDirectory();
+      const folder =
+        (
+          await fs.promises.stat(source).catch(() => undefined)
+        )?.isDirectory() ?? isDirectoryLinkOnWindows(source);
       await fs.promises
         .symlink(pointed, into, folder ? 'dir' : 'file')
         .catch((error: unknown) => {
           if (
             process.platform !== 'win32' ||
-            folder !== true ||
+            !folder ||
             !path.isAbsolute(pointed) ||
             codeOf(error) !== 'EPERM'
           ) {
@@ -663,6 +669,9 @@ class Transfer {
             bytesRead - written,
             position + written,
           );
+          if (bytesWritten === 0) {
+            throw new Error(`Could not write ${bytesRead - written} bytes`);
+          }
           written += bytesWritten;
         }
         position += bytesRead;
@@ -671,7 +680,7 @@ class Transfer {
       }
       await output.close();
       output = undefined;
-      await keptMark(source, target);
+      await copyWindowsMetadata(source, target);
     } catch (error) {
       await output?.close().catch(ignored);
       output = undefined;

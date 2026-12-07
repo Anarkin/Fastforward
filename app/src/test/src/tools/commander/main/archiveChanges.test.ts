@@ -512,4 +512,36 @@ suite('Archives', () => {
     );
     assert.strictEqual(lists, listsBefore);
   });
+
+  test('does not recurse into directory symlinks or junctions when staging folders into an archive subfolder', async () => {
+    const zip = path.join(folder, 'cycle.zip');
+    const source = path.join(folder, 'src');
+    const dir = path.join(source, 'dir');
+    fs.writeFileSync(zip, 'zip');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'file.txt'), 'ok');
+    fs.symlinkSync(dir, path.join(dir, 'loop'), 'junction');
+    const stagedEntries: string[] = [];
+    const reader: ArchiveReader = {
+      pack: notPacked,
+      test: notPacked,
+      remove: notPacked,
+      rename: notPacked,
+      list: () => Promise.resolve({ kind: 'listed', items: [] }),
+      extract: () => Promise.resolve(undefined),
+      add: (_file, staged) => {
+        stagedEntries.push(...fs.readdirSync(path.join(staged, 'sub', 'dir')));
+        return Promise.resolve({ kind: 'packed' });
+      },
+    };
+    const archives = new Archives(reader, process.platform, workFolder);
+    const opened = await archives.open(zip);
+    assert.ok(opened.kind === 'opened');
+    const result = await archives.addItems(opened.archive, ['sub'], source, [
+      'dir',
+    ]);
+    assert.deepStrictEqual(result, { kind: 'packed' });
+    assert.ok(stagedEntries.includes('file.txt'));
+    assert.strictEqual(stagedEntries.includes('loop'), false);
+  });
 });

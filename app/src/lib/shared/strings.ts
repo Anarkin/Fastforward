@@ -807,6 +807,7 @@ export const strings = {
     passwordLabel: 'Password',
     passwordOpen: 'Open',
     noPassword: 'No password is typed.',
+    passwordLineBreak: "A password can't hold a line break.",
     zipPasswordAscii:
       "A zip's password can hold only the letters, digits and signs of English, as 7-Zip writes no other into a zip.",
     nothingTakenOut: '7-Zip took nothing out.',

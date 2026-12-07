@@ -180,12 +180,12 @@ suite('testing an archive with 7-Zip', () => {
     });
     assert.deepStrictEqual(asked, [
       {
-        args: ['t', '-y', '-sccUTF-8', '-bsp1', '--', 'a.zip'],
+        args: ['t', '-y', '-spd', '-sccUTF-8', '-bsp1', '--', 'a.zip'],
         input: 'secret\n',
         onOutput: undefined,
       },
       {
-        args: ['t', '-y', '-p-', '-sccUTF-8', '-bsp1', '--', 'a.zip'],
+        args: ['t', '-y', '-spd', '-p-', '-sccUTF-8', '-bsp1', '--', 'a.zip'],
         onOutput: undefined,
       },
     ]);
@@ -228,6 +228,62 @@ suite('the password of an archive', () => {
         [true, false, undefined],
       ],
     );
+
+    const before = asked.length;
+    const listIn = tempFolder('pw-newline');
+    try {
+      assert.strictEqual(
+        (await reader.list('a.7z', undefined, 'a\nb')).kind,
+        'refused',
+      );
+      assert.ok(
+        (await reader.extract('a.7z', ['a.txt'], listIn, {
+          password: 'a\rb',
+        })) !== undefined,
+      );
+      assert.strictEqual(
+        (await reader.remove('a.7z', ['a.txt'], { listIn, password: 'a\nb' }))
+          .kind,
+        'refused',
+      );
+      assert.strictEqual(
+        (await reader.rename('a.7z', 'a', 'b', { listIn, password: 'a\nb' }))
+          .kind,
+        'refused',
+      );
+      assert.strictEqual(
+        (
+          await reader.add('a.7z', listIn, ['a'], {
+            listIn,
+            password: 'a\nb',
+          })
+        ).kind,
+        'refused',
+      );
+      assert.strictEqual(
+        (await reader.test('a.7z', { password: 'a\nb' })).kind,
+        'refused',
+      );
+      assert.strictEqual(
+        (
+          await reader.pack(
+            {
+              folder: listIn,
+              items: ['a.txt'],
+              archive: path.join(listIn, 'out.7z'),
+              format: '7z',
+              level: 'normal',
+              password: 'a\nb',
+            },
+            path.join(listIn, 'out.part'),
+          )
+        ).kind,
+        'refused',
+      );
+      assert.strictEqual(asked.length, before);
+    } finally {
+      removeFolder(listIn);
+    }
   });
 });
 

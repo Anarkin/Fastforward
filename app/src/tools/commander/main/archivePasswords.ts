@@ -63,7 +63,11 @@ export class ArchivePasswords {
     const asked = this.passwordsAsked.get(ask);
     if (asked !== undefined) {
       this.passwordsAsked.delete(ask);
-      asked.answer(password);
+      asked.answer(
+        password !== undefined && /[\r\n]/.test(password)
+          ? undefined
+          : password,
+      );
     }
   }
 }

@@ -118,6 +118,7 @@ suite('packing with 7-Zip', () => {
           '-mx7',
           '-siphotos.tar',
           '-v1048576b',
+          '-spd',
           '-bso0',
           '-bsp0',
           '--',

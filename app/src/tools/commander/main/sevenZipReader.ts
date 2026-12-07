@@ -10,6 +10,7 @@ import type {
   UpdateOptions,
 } from './archiveReader';
 import {
+  hasLineBreak,
   listOf,
   packNames,
   passwordGiven,
@@ -34,6 +35,9 @@ async function extracted(
   into: string,
   { signal, onProgress, withoutFolders = false, password }: ExtractOptions = {},
 ): Promise<ArchiveRefusal | undefined> {
+  if (password !== undefined && hasLineBreak(password)) {
+    return { reason: strings.commander.passwordLineBreak };
+  }
   const names = listOf(paths);
   if (names === undefined) {
     return { reason: strings.commander.lineBreakInName };
@@ -78,6 +82,9 @@ async function removed(
   paths: readonly string[],
   { listIn, password, signal, ...told }: ListedOptions,
 ): Promise<Packing> {
+  if (password !== undefined && hasLineBreak(password)) {
+    return { kind: 'refused', reason: strings.commander.passwordLineBreak };
+  }
   const names = listOf(paths);
   if (names === undefined) {
     return { kind: 'refused', reason: strings.commander.lineBreakInName };
@@ -125,6 +132,9 @@ async function renamedIn(
   to: string,
   { listIn, password, signal, ...told }: ListedOptions,
 ): Promise<Packing> {
+  if (password !== undefined && hasLineBreak(password)) {
+    return { kind: 'refused', reason: strings.commander.passwordLineBreak };
+  }
   const names = listOf([from, to]);
   if (names === undefined) {
     return { kind: 'refused', reason: strings.commander.lineBreakInName };
@@ -166,6 +176,9 @@ async function addedTo(
   items: readonly string[],
   { listIn, password, signal, ...told }: ListedOptions,
 ): Promise<Packing> {
+  if (password !== undefined && hasLineBreak(password)) {
+    return { kind: 'refused', reason: strings.commander.passwordLineBreak };
+  }
   const names = listOf(items);
   if (names === undefined) {
     return { kind: 'refused', reason: strings.commander.lineBreakInName };
@@ -205,11 +218,15 @@ async function tested(
   file: string,
   { password, signal, onProgress }: UpdateOptions,
 ): Promise<Packing> {
+  if (password !== undefined && hasLineBreak(password)) {
+    return { kind: 'refused', reason: strings.commander.passwordLineBreak };
+  }
   const { switches, input } = passwordGiven(password);
   const run = await sevenZip(
     [
       't',
       '-y',
+      '-spd',
       ...switches,
       '-sccUTF-8',
       ...(onProgress === undefined ? [] : ['-bsp1']),

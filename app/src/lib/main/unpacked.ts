@@ -8,6 +8,6 @@ export function unpacked(file: string): string {
   );
 }
 
-export function unpackedKoffi(): string {
-  return unpacked(createRequire(__filename).resolve('koffi'));
+export function unpackedKoffi(from = __filename): string {
+  return unpacked(createRequire(unpacked(from)).resolve('koffi'));
 }

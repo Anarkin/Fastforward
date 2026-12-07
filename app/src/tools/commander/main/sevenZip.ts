@@ -139,8 +139,12 @@ const noPrompt = '-p-';
 
 const lineBreak = /[\r\n]/;
 
+export function hasLineBreak(value: string): boolean {
+  return lineBreak.test(value);
+}
+
 export function listOf(paths: readonly string[]): string | undefined {
-  return paths.some((each) => lineBreak.test(each))
+  return paths.some(hasLineBreak)
     ? undefined
     : paths.map((each) => `"${each}"`).join('\n');
 }

@@ -112,7 +112,7 @@ suite('Capabilities', () => {
         'tools/commander/main/sevenZipPacking.ts',
         'tools/commander/main/sevenZipReader.ts',
         'tools/commander/main/thumbnailStore.ts',
-        'tools/commander/main/transfer.ts',
+        'tools/commander/main/windowsFileMetadata.ts',
         'tools/commander/main/workFolders.ts',
         'tools/git/main/viewedFiles.ts',
         'tools/terminal/main/shellIntegration.ts',

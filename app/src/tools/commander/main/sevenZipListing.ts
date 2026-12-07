@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import type { ArchiveItem, ArchiveListing } from './archiveReader';
-import { passwordGiven, type SevenZip } from './sevenZip';
+import { hasLineBreak, passwordGiven, type SevenZip } from './sevenZip';
+import { strings } from '../../../lib/shared/strings';
 import { refusalOf } from './sevenZipOutput';
 
 const itemsStart = '----------';
@@ -81,9 +82,22 @@ export async function listed(
   signal?: AbortSignal,
   password?: string,
 ): Promise<ArchiveListing> {
+  if (password !== undefined && hasLineBreak(password)) {
+    return { kind: 'refused', reason: strings.commander.passwordLineBreak };
+  }
   const { switches, input } = passwordGiven(password);
   const run = await sevenZip(
-    ['l', '-slt', '-sccUTF-8', '-slsl', '-slmu', ...switches, '--', file],
+    [
+      'l',
+      '-slt',
+      '-spd',
+      '-sccUTF-8',
+      '-slsl',
+      '-slmu',
+      ...switches,
+      '--',
+      file,
+    ],
     { signal, input },
   );
   const lines = run.output.split(/\r?\n/);
