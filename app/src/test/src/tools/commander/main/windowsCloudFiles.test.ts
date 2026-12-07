@@ -6,7 +6,7 @@ import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
 suite.skipIf(process.platform !== 'win32')('Files Google Drive streams', () => {
   test('says a file on this disk does not stream from Google Drive, whether Drive is installed or not, asking twice as the app does for each file', async () => {
-    const { streamsFromGoogleDrive } =
+    const { closeGoogleDriveStreams, streamsFromGoogleDrive } =
       await import('../../../../../tools/commander/main/windowsCloudFiles.js');
     const folder = tempFolder('cloud-files');
     try {
@@ -15,6 +15,7 @@ suite.skipIf(process.platform !== 'win32')('Files Google Drive streams', () => {
       assert.strictEqual(streamsFromGoogleDrive(file), false);
       assert.strictEqual(streamsFromGoogleDrive(file), false);
     } finally {
+      closeGoogleDriveStreams();
       removeFolder(folder);
     }
   });

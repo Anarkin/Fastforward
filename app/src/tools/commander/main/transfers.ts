@@ -25,6 +25,7 @@ export interface TransferListener {
 interface TransferConnection {
   readonly send: (command: TransferCommand) => void;
   readonly dispose: () => void;
+  readonly ended?: Promise<void>;
 }
 
 export type ConnectTransfer = (
@@ -169,6 +170,7 @@ const puttingBack = ({ ask }: Running) => ask.archive?.job === 'update';
 export class Transfers {
   private readonly running: Running[] = [];
   private readonly updatesWaiting: (() => void)[] = [];
+  private stopping: Promise<void> = Promise.resolve();
   private ids = 0;
   private asks = 0;
 
@@ -255,10 +257,22 @@ export class Transfers {
   }
 
   quit(): void {
+    const stopped: Promise<unknown>[] = [];
     for (const running of this.running.splice(0)) {
-      running.connection?.dispose();
+      const connection = running.connection;
       running.connection = undefined;
+      if (connection !== undefined) {
+        connection.dispose();
+        if (connection.ended !== undefined) {
+          stopped.push(connection.ended.catch(() => undefined));
+        }
+      }
     }
+    this.stopping = Promise.all(stopped).then(() => undefined);
+  }
+
+  quitEnded(): Promise<void> {
+    return this.stopping;
   }
 
   private find(id: unknown): Running | undefined {

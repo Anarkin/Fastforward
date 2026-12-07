@@ -6,6 +6,7 @@ import { suite, test } from 'vitest';
 import {
   envFromOutput,
   envFromShell,
+  loginShellCommand,
   loginShellOptions,
   mergePaths,
   withLoginShellEnv,
@@ -138,5 +139,41 @@ suite('Login shell environment', () => {
     const env: NodeJS.ProcessEnv = { PATH: '/usr/bin', EDITOR: 'nano' };
     await withLoginShellEnv('darwin', env, () => Promise.resolve(undefined));
     assert.deepStrictEqual(env, { PATH: '/usr/bin', EDITOR: 'nano' });
+  });
+
+  test('builds shell-safe commands for POSIX set -u, fish PATH joining, and csh/tcsh flags, and unrefs detached shell children', async () => {
+    const bash = loginShellCommand('/bin/bash');
+    assert.strictEqual(bash.args[0], '-ilc');
+    assert.match(bash.args[1] ?? '', /\$\{PATH-\}/);
+    assert.match(bash.args[1] ?? '', /\$\{HTTPS_PROXY-\}/);
+
+    const fish = loginShellCommand('/opt/homebrew/bin/fish');
+    assert.strictEqual(fish.args[0], '-ilc');
+    assert.match(fish.args[1] ?? '', /string join :/);
+    assert.match(fish.args[1] ?? '', /set -q/);
+
+    for (const cshPath of ['/bin/csh', '/usr/bin/tcsh']) {
+      const csh = loginShellCommand(cshPath);
+      assert.strictEqual(csh.args[0], '-ic');
+      assert.match(
+        csh.args[1] ?? '',
+        /if \(\$\?PATH\) then\n\s+printf 'PATH=%s\\0' \$PATH:q\nendif/,
+      );
+    }
+
+    let unreffed = false;
+    const stdout = new PassThrough();
+    const shell = Object.assign(new EventEmitter(), {
+      stdout,
+      pid: undefined,
+      kill: () => true,
+      unref: () => {
+        unreffed = true;
+      },
+    });
+    const found = envFromShell(shell, fakeTimer().timer);
+    stdout.write(printed('PATH=/usr/bin'));
+    assert.deepStrictEqual(await found, { PATH: '/usr/bin' });
+    assert.strictEqual(unreffed, true);
   });
 });

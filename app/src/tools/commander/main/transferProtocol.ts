@@ -5,7 +5,8 @@ import type { ClashReply, TransferPlan } from './transfer';
 export type TransferCommand =
   | { readonly type: 'start'; readonly plan: TransferPlan }
   | { readonly type: 'answer'; readonly reply: ClashReply }
-  | { readonly type: 'stop' };
+  | { readonly type: 'stop' }
+  | { readonly type: 'dispose' };
 
 export type TransferEvent =
   | { readonly type: 'progress'; readonly progress: TransferProgress }

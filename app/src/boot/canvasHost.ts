@@ -5,10 +5,24 @@ import { fs } from '../lib/main/files';
 import { readTitle } from '../tools/canvas/main/pageTitles';
 import { webReach } from './webRequests';
 import { CanvasTool } from '../tools/canvas/main/tool';
-import { ReadOnlyFile, saveFile } from '../lib/main/fileSaving';
+import {
+  ReadOnlyFile,
+  saveFile,
+  type ReplaceFile,
+} from '../lib/main/fileSaving';
 import { watchFolder } from '../lib/main/watch';
 
 export function canvasToolOf(recovery: RecoveryCopies): CanvasTool {
+  let replaceFile: Promise<ReplaceFile> | undefined;
+  const replaceOnWindows = (): Promise<ReplaceFile> => {
+    replaceFile ??= import('./windowsReplaceFile.js')
+      .then(({ windowsReplaceFile }) => windowsReplaceFile())
+      .catch((error: unknown) => {
+        replaceFile = undefined;
+        throw error;
+      });
+    return replaceFile;
+  };
   return new CanvasTool({
     recovery,
     sizeOf: async (file) => (await fs.promises.stat(file)).size,
@@ -18,11 +32,7 @@ export function canvasToolOf(recovery: RecoveryCopies): CanvasTool {
         file,
         bytes,
         process.platform === 'win32'
-          ? {
-              replaceFile: (
-                await import('./windowsReplaceFile.js')
-              ).windowsReplaceFile(),
-            }
+          ? { replaceFile: await replaceOnWindows() }
           : {},
       ),
     readOnly: (error) => error instanceof ReadOnlyFile,

@@ -175,6 +175,9 @@ export function shellMenus(koffi: Koffi): ShellMenus {
         }
         [commands] = menu;
         handle = api.createMenu();
+        if (handle === null) {
+          return undefined;
+        }
         if (
           !succeeded(
             comMethod(commands, 3, api.queryMenu)(
@@ -210,15 +213,24 @@ export function shellMenus(koffi: Koffi): ShellMenus {
       koffi,
       windowClass,
       (window, message, w, l) => {
-        if (handling !== null && menuMessages.has(message)) {
-          const result: unknown[] = [0];
-          if (
-            succeeded(
-              comMethod(handling, 7, api.handleMessage)(message, w, l, result),
-            )
-          ) {
-            return result[0];
+        try {
+          if (handling !== null && menuMessages.has(message)) {
+            const result: unknown[] = [0];
+            if (
+              succeeded(
+                comMethod(handling, 7, api.handleMessage)(
+                  message,
+                  w,
+                  l,
+                  result,
+                ),
+              )
+            ) {
+              return result[0];
+            }
           }
+        } catch {
+          return api.defaultProcedure(window, message, w, l);
         }
         return api.defaultProcedure(window, message, w, l);
       },
@@ -237,27 +249,31 @@ export function shellMenus(koffi: Koffi): ShellMenus {
     const owning = windowClassOf(api);
     withShellMenu(files, parent, extended, ({ handle, commands }) => {
       const answering: Pointer[] = [null];
-      comMethod(commands, 0, api.queryInterface)(contextMenu3Id, answering);
-      const window: unknown = api.createWindow(
-        0,
-        owning.name,
-        null,
-        popupStyle,
-        0,
-        0,
-        0,
-        0,
-        parent,
-        null,
-        owning.instance,
-        null,
-      );
-      if (window === null) {
-        release(answering[0]);
-        throw new Error('CreateWindowExW failed for the menu of Windows');
-      }
+      const menu3: Pointer = succeeded(
+        comMethod(commands, 0, api.queryInterface)(contextMenu3Id, answering),
+      )
+        ? answering[0]
+        : null;
+      let window: unknown = null;
       try {
-        handling = answering[0];
+        window = api.createWindow(
+          0,
+          owning.name,
+          null,
+          popupStyle,
+          0,
+          0,
+          0,
+          0,
+          parent,
+          null,
+          owning.instance,
+          null,
+        );
+        if (window === null) {
+          throw new Error('CreateWindowExW failed for the menu of Windows');
+        }
+        handling = menu3;
         api.bringForward(window);
         const command = Number(
           api.track(
@@ -295,8 +311,10 @@ export function shellMenus(koffi: Koffi): ShellMenus {
         }
       } finally {
         handling = null;
-        release(answering[0]);
-        api.destroyWindow(window);
+        release(menu3);
+        if (window !== null) {
+          api.destroyWindow(window);
+        }
       }
     });
   }

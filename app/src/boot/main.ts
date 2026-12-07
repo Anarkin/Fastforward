@@ -195,7 +195,14 @@ async function start(asked: readonly string[]): Promise<void> {
   const storage = new Storage(userSettings, state);
   let asking: Shell | undefined;
   let patterns: PatternSearch | undefined;
-  const quitGuard = new QuitGuard(() => asking);
+  let stopQuitWatch: (() => void) | undefined;
+  let activeTerminal: { quitEnded(): Promise<void> } | undefined;
+  let activeCommander: { quitEnded(): Promise<void> } | undefined;
+  const quitGuard = new QuitGuard(
+    () => asking,
+    undefined,
+    () => stopQuitWatch?.(),
+  );
   powerMonitor.on('shutdown', () => quitGuard.systemEnding());
   app.on('before-quit', () => quitGuard.quitStarts());
   const windows = new AppWindows({
@@ -228,6 +235,8 @@ async function start(asked: readonly string[]): Promise<void> {
       stopped: {
         git: () => stopRunningGit(Infinity),
         archives: () => archiveWork.clear(),
+        terminal: () => activeTerminal?.quitEnded() ?? Promise.resolve(),
+        transfers: () => activeCommander?.quitEnded() ?? Promise.resolve(),
       },
     },
     (line) => log.info(line),
@@ -274,7 +283,7 @@ async function start(asked: readonly string[]): Promise<void> {
       (line) => log.info(line),
     );
   }
-  watchQuit(
+  stopQuitWatch = watchQuit(
     app,
     () => ({
       windows: BrowserWindow.getAllWindows().length,
@@ -383,6 +392,7 @@ async function start(asked: readonly string[]): Promise<void> {
     state,
     chooseFolders,
   });
+  activeTerminal = terminalTool;
   const commanderTool = commanderToolOf({
     log,
     dist,
@@ -396,6 +406,7 @@ async function start(asked: readonly string[]): Promise<void> {
     viewedFiles,
     editRefusal: (file, named) => editorTool.refusal(file, named),
   });
+  activeCommander = commanderTool;
   const editorTool = editorToolOf({
     userSettings,
     git,

@@ -21,6 +21,7 @@ export class QuitGuard {
   constructor(
     private readonly shell: () => AskingShell | undefined,
     private readonly timer: Timer = realTimer,
+    private readonly onHeld?: () => void,
   ) {}
 
   holds(then: () => void): boolean {
@@ -35,6 +36,7 @@ export class QuitGuard {
       return false;
     }
     this.pending = then;
+    this.onHeld?.();
     shell.askToQuit();
     return true;
   }
@@ -87,6 +89,7 @@ export class QuitGuard {
 
   reset(): void {
     this.allowed = false;
+    this.onHeld?.();
   }
 
   systemEnding(): void {

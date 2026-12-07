@@ -40,7 +40,7 @@ suite('Login shell environment', () => {
       for (const profile of ['.bash_profile', '.profile']) {
         fs.writeFileSync(
           path.join(home, profile),
-          'read answer\nPATH="/path-probe:$PATH"\nexport SSH_AUTH_SOCK=/probe/agent.sock\nexport https_proxy=http://probe:3128\nexport EDITOR=probe\n',
+          'set -u\nread answer\nPATH="/path-probe:$PATH"\nexport SSH_AUTH_SOCK=/probe/agent.sock\nexport https_proxy=http://probe:3128\nexport EDITOR=probe\n',
         );
       }
       const env = { ...process.env, HOME: home, SHELL: shell, EDITOR: 'nano' };

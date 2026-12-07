@@ -2,6 +2,7 @@ import { utilityProcess } from 'electron';
 import type { Log } from '../../../shell/main/log';
 import { brand } from '../../../lib/shared/brand';
 import { strings } from '../../../lib/shared/strings';
+import { utilityLifecycle } from '../../../lib/main/utilityDispose';
 import type { TransferEvent } from './transferProtocol';
 import type { ConnectTransfer } from './transfers';
 
@@ -11,27 +12,26 @@ export function transferProcess(modulePath: string, log: Log): ConnectTransfer {
       serviceName: `${brand.name} Copying`,
       stdio: ['ignore', 'ignore', 'pipe'],
     });
-    let disposed = false;
+    const life = utilityLifecycle(child, { type: 'dispose' }, (code) =>
+      listener.stopped(code),
+    );
     child.stderr?.setEncoding('utf8');
     child.stderr?.on('data', (text: string) => {
       for (const line of text.split(/\r?\n/).filter(Boolean)) {
         log.error(strings.log.transferHost(line));
       }
     });
-    child.on('message', (event: TransferEvent) => listener.event(event));
-    child.once('exit', (code) => {
-      if (!disposed) {
-        listener.stopped(code);
+    child.on('message', (event: TransferEvent) => {
+      if (!life.isDisposed()) {
+        listener.event(event);
       }
     });
     return {
       send: (command) => {
         child.postMessage(command);
       },
-      dispose: () => {
-        disposed = true;
-        child.kill();
-      },
+      ended: life.ended,
+      dispose: life.dispose,
     };
   };
 }

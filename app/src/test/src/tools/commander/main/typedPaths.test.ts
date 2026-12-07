@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import {
+  pathVariable,
   typedPath,
   type PathTyping,
 } from '../../../../../tools/commander/main/typedPaths';
@@ -166,5 +167,47 @@ suite('Commander typed paths', () => {
     assert.deepStrictEqual(await typedOn(linux, '/srv', ['shell:downloads']), [
       '/srv/shell:downloads',
     ]);
+  });
+
+  test('allowlists only safe path environment variables and refuses to expand secret variables', async () => {
+    const winEnv: NodeJS.ProcessEnv = {
+      APPDATA: 'C:\\Users\\me\\AppData\\Roaming',
+      ProgramFiles: 'C:\\Program Files',
+      USERPROFILE: 'C:\\Users\\me',
+      AWS_SECRET_ACCESS_KEY: 'super-secret',
+      GITHUB_TOKEN: 'ghp_secret',
+    };
+    const winVar = pathVariable(winEnv, 'win32');
+    assert.strictEqual(winVar('appdata'), 'C:\\Users\\me\\AppData\\Roaming');
+    assert.strictEqual(winVar('programfiles'), 'C:\\Program Files');
+    assert.strictEqual(winVar('USERPROFILE'), 'C:\\Users\\me');
+    assert.strictEqual(winVar('AWS_SECRET_ACCESS_KEY'), undefined);
+    assert.strictEqual(winVar('GITHUB_TOKEN'), undefined);
+    assert.strictEqual(
+      await typedPath('%AWS_SECRET_ACCESS_KEY%\\x', 'C:\\Code', {
+        ...windows,
+        variable: winVar,
+      }),
+      'C:\\Code\\%AWS_SECRET_ACCESS_KEY%\\x',
+    );
+
+    const posixEnv: NodeJS.ProcessEnv = {
+      HOME: '/home/me',
+      XDG_CONFIG_HOME: '/home/me/.config',
+      AWS_SECRET_ACCESS_KEY: 'super-secret',
+      GITHUB_TOKEN: 'ghp_secret',
+    };
+    const posixVar = pathVariable(posixEnv, 'linux');
+    assert.strictEqual(posixVar('HOME'), '/home/me');
+    assert.strictEqual(posixVar('XDG_CONFIG_HOME'), '/home/me/.config');
+    assert.strictEqual(posixVar('AWS_SECRET_ACCESS_KEY'), undefined);
+    assert.strictEqual(posixVar('GITHUB_TOKEN'), undefined);
+    assert.strictEqual(
+      await typedPath('$AWS_SECRET_ACCESS_KEY/x', '/srv', {
+        ...linux,
+        variable: posixVar,
+      }),
+      '/srv/$AWS_SECRET_ACCESS_KEY/x',
+    );
   });
 });

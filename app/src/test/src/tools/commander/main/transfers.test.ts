@@ -505,7 +505,7 @@ suite('Transfers', () => {
     assert.strictEqual(finished.length, 2);
   });
 
-  test('shows the transfer it shows again to a page loaded anew, and ends every process on quitting', () => {
+  test('shows the transfer it shows again to a page loaded anew, and ends every process on quitting', async () => {
     const { coordinator, processes, shown, last } = transfers();
     coordinator.start(ask(['a.txt']));
     coordinator.start(ask(['b.txt']));
@@ -515,6 +515,7 @@ suite('Transfers', () => {
     assert.strictEqual(shown.length, before + 1);
     assert.strictEqual(last()?.id, 2);
     coordinator.quit();
+    await coordinator.quitEnded();
     assert.deepStrictEqual(
       processes.map((each) => each.disposed),
       [true, true],

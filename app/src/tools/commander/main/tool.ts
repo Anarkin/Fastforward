@@ -272,6 +272,10 @@ export class CommanderTool implements Tool<'commander'> {
     return this.transfers.updatesEnded();
   }
 
+  quitEnded(): Promise<void> {
+    return this.transfers.quitEnded();
+  }
+
   quit(): void {
     this.transfers.quit();
     for (const { stop } of this.copies.copiesWatched) {

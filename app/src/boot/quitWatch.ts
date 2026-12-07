@@ -48,9 +48,13 @@ export function watchQuit(
   read: () => QuitState,
   say: (line: string) => void,
   timer: Timer = unrefTimer,
-): void {
+): () => void {
   let stop: (() => void) | undefined;
   let ended = false;
+  const cancel = () => {
+    stop?.();
+    stop = undefined;
+  };
   const tick = (seconds: number) => {
     stop = timer(() => {
       say(said(read, seconds));
@@ -64,7 +68,8 @@ export function watchQuit(
   });
   app.on('quit', (_event, code) => {
     ended = true;
-    stop?.();
+    cancel();
     say(quitSaid(read, code));
   });
+  return cancel;
 }

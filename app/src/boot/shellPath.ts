@@ -5,6 +5,7 @@ import {
   type StdioPipe,
   spawn,
 } from 'node:child_process';
+import * as path from 'node:path';
 import type { EventEmitter } from 'node:events';
 import { brand } from '../lib/shared/brand';
 import { realTimer, type Timer } from '../lib/main/timer';
@@ -47,18 +48,50 @@ export async function withLoginShellEnv(
   env.PATH = mergePaths(PATH, env.PATH, ':');
 }
 
+export function loginShellCommand(shellPath: string): {
+  readonly file: string;
+  readonly args: readonly string[];
+} {
+  const file = shellPath || '/bin/sh';
+  const name = path.posix.basename(file).toLowerCase();
+  if (name === 'fish') {
+    const vars = carried.join(' ');
+    const script = [
+      `printf '%s\\0' '${marker}'`,
+      `for v in ${vars}; if set -q $v; printf '%s=%s\\0' $v (string join : -- $$v); end; end`,
+      `printf '%s\\0' '${marker}'`,
+    ].join('; ');
+    return { file, args: ['-ilc', script] };
+  }
+  if (name === 'csh' || name === 'tcsh') {
+    const lines = [
+      `printf '%s\\0' '${marker}'`,
+      ...carried.flatMap((variable) => [
+        `if ($?${variable}) then`,
+        `  printf '${variable}=%s\\0' $${variable}:q`,
+        'endif',
+      ]),
+      `printf '%s\\0' '${marker}'`,
+    ];
+    return { file, args: ['-ic', lines.join('\n')] };
+  }
+  const printed = [
+    marker,
+    ...carried.map((variable) => `${variable}=\${${variable}-}`),
+    marker,
+  ]
+    .map((value) => `"${value}"`)
+    .join(' ');
+  return { file, args: ['-ilc', `printf '%s\\0' ${printed}`] };
+}
+
 export async function loginShellEnv(
   env: NodeJS.ProcessEnv = process.env,
   timer: Timer = realTimer,
 ): Promise<ShellEnv | undefined> {
-  const printed = [marker, ...carried.map((name) => `${name}=$${name}`), marker]
-    .map((value) => `"${value}"`)
-    .join(' ');
-  const shell = spawn(
-    env.SHELL || '/bin/sh',
-    ['-ilc', `printf '%s\\0' ${printed}`],
-    loginShellOptions(env),
-  );
+  const { file, args } = loginShellCommand(env.SHELL || '/bin/sh');
+  const shell = spawn(file, args, loginShellOptions(env));
+  shell.unref();
   return envFromShell(shell, timer);
 }
 
@@ -68,7 +101,9 @@ export function loginShellOptions(
   return { env, stdio: ['ignore', 'pipe', 'ignore'], detached: true };
 }
 
-type Shell = Pick<ChildProcess, 'stdout' | 'kill' | 'pid'> & EventEmitter;
+type Shell = Pick<ChildProcess, 'stdout' | 'kill' | 'pid'> & {
+  readonly unref?: () => unknown;
+} & EventEmitter;
 
 type GroupKill = (pid: number, signal: NodeJS.Signals) => void;
 
@@ -91,6 +126,7 @@ export function envFromShell(
   timer: Timer = realTimer,
   kill: GroupKill = killGroup,
 ): Promise<ShellEnv | undefined> {
+  shell.unref?.();
   return new Promise((resolve) => {
     let output = '';
     const finish = (found: ShellEnv | undefined) => {

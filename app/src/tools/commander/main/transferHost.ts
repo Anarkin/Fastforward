@@ -5,6 +5,36 @@ process.noAsar = true;
 
 const parent = process.parentPort;
 
-const receive = transferServer((event) => parent.postMessage(event));
+let started = false;
+let finished = false;
+let disposing = false;
 
-parent.on('message', ({ data }: { data: TransferCommand }) => receive(data));
+const receive = transferServer((event) => {
+  if (event.type === 'done') {
+    finished = true;
+  }
+  if (!disposing) {
+    parent.postMessage(event);
+  }
+  if (disposing && event.type === 'done') {
+    process.exit(0);
+  }
+});
+
+parent.on('message', ({ data }: { data: TransferCommand }) => {
+  if (data.type === 'start') {
+    started = true;
+    receive(data);
+    return;
+  }
+  if (data.type === 'dispose') {
+    disposing = true;
+    if (!started || finished) {
+      process.exit(0);
+      return;
+    }
+    receive({ type: 'stop' });
+    return;
+  }
+  receive(data);
+});

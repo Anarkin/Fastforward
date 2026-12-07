@@ -122,4 +122,26 @@ suite('Watching a quit', () => {
       strings.log.quitUnreadable(4, 'Error: Object has been destroyed'),
     ]);
   });
+
+  test('stops logging when a held quit is cancelled and resumes watching on a later quit', () => {
+    const app = quittingApp();
+    const time = fakeTimer();
+    const said: string[] = [];
+    const cancel = watchQuit(
+      app,
+      () => state,
+      (line) => said.push(line),
+      time.timer,
+    );
+    app.emit('before-quit');
+    assert.strictEqual(time.pending.length, 1);
+    cancel();
+    assert.strictEqual(time.pending.length, 0);
+    assert.deepStrictEqual(said, []);
+
+    app.emit('before-quit');
+    assert.strictEqual(time.pending.length, 1);
+    assert.strictEqual(time.fire(), 2000);
+    assert.strictEqual(said.length, 1);
+  });
 });

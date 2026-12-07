@@ -54,6 +54,7 @@ export function transferServer(
         answer(command.reply);
         return;
       case 'stop':
+      case 'dispose':
         stopped = true;
         answer({ answer: 'stop', all: false });
         return;

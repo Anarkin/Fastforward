@@ -5,6 +5,7 @@ import { strings } from '../../../lib/shared/strings';
 export interface HostConnection {
   send(command: HostCommand): void;
   dispose(): void;
+  readonly ended?: Promise<void>;
 }
 
 export interface HostListener {
@@ -17,6 +18,7 @@ export type ConnectHost = (listener: HostListener) => HostConnection;
 export class HostLink {
   private host: HostConnection | undefined;
   private quitting = false;
+  private stopping: Promise<void> = Promise.resolve();
   readonly queued = new Map<string, Promise<void>>();
 
   constructor(
@@ -26,13 +28,25 @@ export class HostLink {
   ) {}
 
   quit(): void {
+    if (this.quitting) {
+      return;
+    }
     this.quitting = true;
-    this.host?.dispose();
+    const host = this.host;
     this.host = undefined;
+    host?.dispose();
+    this.stopping = (host?.ended ?? Promise.resolve()).catch(() => undefined);
+  }
+
+  quitEnded(): Promise<void> {
+    return this.stopping;
   }
 
   send(command: HostCommand, starting = true): void {
-    if (this.queued.has(command.id)) {
+    if (this.quitting) {
+      return;
+    }
+    if ('id' in command && this.queued.has(command.id)) {
       this.sendWhen(command.id, Promise.resolve(), () => command);
     } else if (starting) {
       this.connected().send(command);

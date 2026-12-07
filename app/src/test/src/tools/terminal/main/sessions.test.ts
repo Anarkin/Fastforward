@@ -373,6 +373,7 @@ suite('Terminal sessions', () => {
     ]) {
       for (const close of [
         (ptyHost: PtyHost) => ptyHost.receive({ type: 'kill', id: '1' }),
+        (ptyHost: PtyHost) => ptyHost.receive({ type: 'dispose' }),
         (ptyHost: PtyHost) => ptyHost.dispose(),
         (ptyHost: PtyHost) =>
           ptyHost.receive({

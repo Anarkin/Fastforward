@@ -42,7 +42,8 @@ export type HostCommand =
       readonly id: string;
       readonly selection: CellRange | undefined;
     }
-  | { readonly type: 'kill'; readonly id: string };
+  | { readonly type: 'kill'; readonly id: string }
+  | { readonly type: 'dispose' };
 
 export type HostEvent =
   | {

@@ -227,7 +227,7 @@ class Session {
     this.cancelFlush?.();
     this.cancelExit?.();
     this.freeExited();
-    this.pty?.kill();
+    attempt(() => this.pty?.kill());
     this.pty = undefined;
     this.mirror.dispose();
   }
@@ -382,6 +382,9 @@ export class PtyHost {
       case 'kill':
         this.sessions.get(command.id)?.kill();
         this.sessions.delete(command.id);
+        return;
+      case 'dispose':
+        this.dispose();
         return;
       default:
         return command satisfies never;

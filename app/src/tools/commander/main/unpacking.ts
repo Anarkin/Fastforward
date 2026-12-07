@@ -48,17 +48,24 @@ export function unpackingFirst(
     let staging: string | undefined;
     let deleting = false;
     let ended = false;
+    const closed = Promise.withResolvers<void>();
+    const finishClosed = () => {
+      closed.resolve(undefined);
+    };
     const removeStaging = () => {
-      if (staging !== undefined) {
-        void fs.promises
-          .rm(staging, { recursive: true, force: true, maxRetries: 3 })
+      const folder = staging;
+      staging = undefined;
+      if (folder !== undefined) {
+        return fs.promises
+          .rm(folder, { recursive: true, force: true, maxRetries: 3 })
           .catch(() => undefined);
       }
+      return Promise.resolve();
     };
     const end = (event: TransferEvent) => {
       if (!ended) {
         ended = true;
-        removeStaging();
+        void removeStaging();
         listener.event(event);
       }
     };
@@ -192,7 +199,8 @@ export function unpackingFirst(
             : listener.event(event),
         stopped: (code) => {
           if (!deleting) {
-            removeStaging();
+            void removeStaging();
+            finishClosed();
             listener.stopped(code);
           }
         },
@@ -219,10 +227,15 @@ export function unpackingFirst(
           aborting.abort();
         }
       },
+      ended: closed.promise,
       dispose: () => {
         aborting.abort();
-        inner?.dispose();
-        removeStaging();
+        const current = inner;
+        current?.dispose();
+        void (current?.ended ?? Promise.resolve())
+          .catch(() => undefined)
+          .then(() => removeStaging())
+          .finally(finishClosed);
       },
     };
   };

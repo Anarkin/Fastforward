@@ -11,7 +11,7 @@ const errorAccessDenied = 5;
 const errorSharingViolation = 32;
 const errorLockViolation = 33;
 
-export interface AsyncNative {
+interface AsyncNative {
   (...args: unknown[]): unknown;
   async(...args: unknown[]): void;
 }
@@ -56,15 +56,33 @@ function replaceOnce(
   });
 }
 
+interface ReplaceBindings {
+  readonly replaceFile: AsyncNative;
+  readonly getLastError: AsyncNative;
+}
+
+const bindings = new WeakMap<ReplaceKoffi, ReplaceBindings>();
+
+function bindingsFor(native: ReplaceKoffi): ReplaceBindings {
+  let loaded = bindings.get(native);
+  if (loaded === undefined) {
+    const kernel32 = native.load('kernel32.dll');
+    loaded = {
+      replaceFile: kernel32.func(
+        'int ReplaceFileW(const char16_t *replaced, const char16_t *replacement, const char16_t *backup, uint32_t flags, void *exclude, void *reserved)',
+      ),
+      getLastError: kernel32.func('uint32_t GetLastError()'),
+    };
+    bindings.set(native, loaded);
+  }
+  return loaded;
+}
+
 export function windowsReplaceFile(
   retries: readonly number[] = heldRetries,
   native: ReplaceKoffi = koffi,
 ): ReplaceFile {
-  const kernel32 = native.load('kernel32.dll');
-  const replaceFile = kernel32.func(
-    'int ReplaceFileW(const char16_t *replaced, const char16_t *replacement, const char16_t *backup, uint32_t flags, void *exclude, void *reserved)',
-  );
-  const getLastError = kernel32.func('uint32_t GetLastError()');
+  const { replaceFile, getLastError } = bindingsFor(native);
   return async (replaced, replacement) => {
     for (const delay of retries) {
       const attempt = await replaceOnce(

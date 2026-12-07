@@ -49,31 +49,61 @@ function connected(
   server: net.Server,
   token: string,
   authenticate: number,
-): Promise<net.Socket> {
-  return new Promise((resolve) => {
-    server.on('connection', (socket) => {
-      socket.on('error', () => socket.destroy());
-      socket.setTimeout(authenticate, () => socket.destroy());
+): { readonly socket: Promise<net.Socket>; readonly cancel: () => void } {
+  let done = false;
+  const pending = new Set<net.Socket>();
+  let settled: net.Socket | undefined;
+  const socket = new Promise<net.Socket>((resolve) => {
+    server.on('connection', (incoming) => {
+      if (done) {
+        incoming.destroy();
+        return;
+      }
+      pending.add(incoming);
+      incoming.on('close', () => pending.delete(incoming));
+      incoming.on('error', () => incoming.destroy());
+      incoming.setTimeout(authenticate, () => incoming.destroy());
       let answered = false;
       const stop = lines(
-        socket,
+        incoming,
         (value) => {
           if (answered) {
             return;
           }
           answered = true;
           stop();
-          socket.setTimeout(0);
-          if (isObject(value) && sameToken(value.token, token)) {
-            resolve(socket);
+          incoming.setTimeout(0);
+          if (!done && isObject(value) && sameToken(value.token, token)) {
+            done = true;
+            settled = incoming;
+            pending.delete(incoming);
+            for (const other of pending) {
+              other.destroy();
+            }
+            pending.clear();
+            resolve(incoming);
           } else {
-            socket.destroy();
+            incoming.destroy();
           }
         },
         longestSecret,
       );
     });
   });
+  return {
+    socket,
+    cancel: () => {
+      done = true;
+      for (const other of pending) {
+        other.destroy();
+      }
+      pending.clear();
+      if (settled !== undefined) {
+        settled.destroy();
+        settled = undefined;
+      }
+    },
+  };
 }
 
 async function within<T>(
@@ -95,6 +125,7 @@ async function within<T>(
 
 function overSocket(socket: net.Socket): ElevatedFileSystem {
   let next = 0;
+  let ended = socket.destroyed;
   const waiting = new Map<
     number,
     {
@@ -104,11 +135,17 @@ function overSocket(socket: net.Socket): ElevatedFileSystem {
   >();
   const watchers = new Map<number, () => void>();
   const closed = new Promise<void>((resolve) => {
+    if (socket.destroyed) {
+      resolve();
+      return;
+    }
     socket.on('close', () => {
+      ended = true;
       for (const { reject } of waiting.values()) {
         reject(new Error(strings.commander.helperGone));
       }
       waiting.clear();
+      watchers.clear();
       resolve();
     });
   });
@@ -142,21 +179,31 @@ function overSocket(socket: net.Socket): ElevatedFileSystem {
   );
   return {
     closed,
-    close: () => socket.destroy(),
-    list: (folder) =>
-      new Promise((resolve, reject) => {
+    close: () => {
+      ended = true;
+      socket.destroy();
+    },
+    list: (folder) => {
+      if (ended || socket.destroyed) {
+        return Promise.reject(new Error(strings.commander.helperGone));
+      }
+      return new Promise((resolve, reject) => {
         const id = ++next;
         waiting.set(id, { resolve, reject });
         send(socket, { id, folder });
-      }),
+      });
+    },
     drives: () => Promise.resolve([]),
     watch: (folder, onChange) => {
+      if (ended || socket.destroyed) {
+        return () => undefined;
+      }
       const id = ++next;
       watchers.set(id, onChange);
       send(socket, { id, folder, watch: true });
       return () => {
         watchers.delete(id);
-        if (!socket.destroyed) {
+        if (!ended && !socket.destroyed) {
           send(socket, { id, unwatch: true });
         }
       };
@@ -176,17 +223,22 @@ export async function elevatedFileSystem(
     server.once('error', reject);
     server.listen(address.pipe, resolve);
   });
+  let handedOff = false;
+  const connecting = connected(server, address.token, authenticate);
   try {
-    const connecting = connected(server, address.token, authenticate);
     if (!(await launch(address))) {
       return undefined;
     }
-    const socket = await within(connecting, timeout);
+    const socket = await within(connecting.socket, timeout);
     if (socket === undefined) {
       throw new Error(strings.commander.helperNotConnected);
     }
+    handedOff = true;
     return overSocket(socket);
   } finally {
+    if (!handedOff) {
+      connecting.cancel();
+    }
     server.close();
   }
 }

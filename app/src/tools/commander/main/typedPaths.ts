@@ -7,6 +7,70 @@ export interface PathTyping extends BookmarkSystem {
     ((name: string) => Promise<string | undefined>) | undefined;
 }
 
+const windowsPathVariables = new Set([
+  'USERPROFILE',
+  'HOMEDRIVE',
+  'HOMEPATH',
+  'HOME',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'TEMP',
+  'TMP',
+  'PROGRAMFILES',
+  'PROGRAMFILES(X86)',
+  'PROGRAMW6432',
+  'PROGRAMDATA',
+  'COMMONPROGRAMFILES',
+  'COMMONPROGRAMFILES(X86)',
+  'COMMONPROGRAMW6432',
+  'SYSTEMROOT',
+  'WINDIR',
+  'SYSTEMDRIVE',
+  'PUBLIC',
+  'ALLUSERSPROFILE',
+  'ONEDRIVE',
+  'ONEDRIVECOMMERCIAL',
+  'ONEDRIVECONSUMER',
+]);
+
+const posixPathVariables = new Set([
+  'HOME',
+  'TMPDIR',
+  'TEMP',
+  'TMP',
+  'XDG_CONFIG_HOME',
+  'XDG_DATA_HOME',
+  'XDG_CACHE_HOME',
+  'XDG_STATE_HOME',
+  'XDG_RUNTIME_DIR',
+  'XDG_DOWNLOAD_DIR',
+  'XDG_DOCUMENTS_DIR',
+  'XDG_DESKTOP_DIR',
+]);
+
+export function pathVariable(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform,
+): (name: string) => string | undefined {
+  if (platform !== 'win32') {
+    return (name) => (posixPathVariables.has(name) ? env[name] : undefined);
+  }
+  return (name) => {
+    const upper = name.toUpperCase();
+    if (!windowsPathVariables.has(upper)) {
+      return undefined;
+    }
+    if (env[name] !== undefined) {
+      return env[name];
+    }
+    if (env[upper] !== undefined) {
+      return env[upper];
+    }
+    const key = Object.keys(env).find((each) => each.toUpperCase() === upper);
+    return key === undefined ? undefined : env[key];
+  };
+}
+
 const quoted = /^"[^"]*"$/;
 const driveAlone = /^[a-z]:$/i;
 const windowsVariable = /%([^%]+)%/g;

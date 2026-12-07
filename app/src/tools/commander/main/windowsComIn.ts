@@ -3,7 +3,6 @@ import { definitionsIn, type Koffi } from '../../../lib/main/koffiDefinitions';
 export type Pointer = unknown;
 
 const apartmentThreaded = 0x2;
-const changedMode = 0x80010106 | 0;
 
 export const pointerSize = 8;
 
@@ -67,7 +66,7 @@ export function comIn(koffi: Koffi): Com {
       try {
         return apply();
       } finally {
-        if (started !== changedMode) {
+        if (succeeded(started)) {
           api.uninitialize();
         }
       }

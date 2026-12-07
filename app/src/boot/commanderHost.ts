@@ -35,6 +35,7 @@ import { ThumbnailStore } from '../tools/commander/main/thumbnailStore';
 import { Archives } from '../tools/commander/main/archives';
 import { CommanderTool } from '../tools/commander/main/tool';
 import { rootFolder } from '../tools/commander/main/folderPaths';
+import { pathVariable } from '../tools/commander/main/typedPaths';
 import { stockOf } from '../tools/commander/main/originals';
 import { thumbnailFolder } from './profile';
 
@@ -102,10 +103,18 @@ export function commanderToolOf({
         1024,
     ),
     ...(process.platform === 'win32' && {
-      streamed: async (file: string) =>
-        (
-          await import('../tools/commander/main/windowsCloudFiles.js')
-        ).streamsFromGoogleDrive(file),
+      streamed: (() => {
+        let quitRegistered = false;
+        return async (file: string) => {
+          const cloud =
+            await import('../tools/commander/main/windowsCloudFiles.js');
+          if (!quitRegistered) {
+            quitRegistered = true;
+            app.once('will-quit', () => cloud.closeGoogleDriveStreams());
+          }
+          return cloud.streamsFromGoogleDrive(file);
+        };
+      })(),
       binOff: async (folder: string) =>
         (
           await import('../tools/commander/main/windowsRecycleBin.js')
@@ -186,7 +195,7 @@ export function commanderToolOf({
     ),
     root: rootFolder(process.platform, process.env),
     home: os.homedir(),
-    variable: (name) => process.env[name],
+    variable: pathVariable(process.env, process.platform),
     ...(process.platform === 'win32' && {
       knownFolder: async (name: string) =>
         (

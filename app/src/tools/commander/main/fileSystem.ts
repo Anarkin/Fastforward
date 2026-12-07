@@ -10,12 +10,19 @@ export interface LocalFileSystem extends FileSystem {
   hidden(file: string): Promise<boolean>;
 }
 
-export async function fileSystemFor(
+let windowsFiles: Promise<LocalFileSystem> | undefined;
+
+export function fileSystemFor(
   platform: NodeJS.Platform,
 ): Promise<LocalFileSystem> {
   if (platform !== 'win32') {
-    return nodeFileSystem;
+    return Promise.resolve(nodeFileSystem);
   }
-  const { windowsFileSystem } = await import('./windowsFileSystem.js');
-  return windowsFileSystem();
+  windowsFiles ??= import('./windowsFileSystem.js')
+    .then(({ windowsFileSystem }) => windowsFileSystem())
+    .catch((error: unknown) => {
+      windowsFiles = undefined;
+      throw error;
+    });
+  return windowsFiles;
 }

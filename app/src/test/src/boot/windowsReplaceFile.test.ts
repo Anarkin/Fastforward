@@ -20,41 +20,46 @@ function fakeReplaceKoffi(
   readonly koffi: ReplaceKoffi;
   readonly flags: number[];
   readonly calls: () => number;
+  readonly loads: () => number;
 } {
   const flags: number[] = [];
   let index = 0;
   let lastError = 0;
+  let loads = 0;
   const koffi: ReplaceKoffi = {
-    load: () => ({
-      func: (signature: string) => {
-        if (signature.includes('GetLastError')) {
+    load: () => {
+      loads += 1;
+      return {
+        func: (signature: string) => {
+          if (signature.includes('GetLastError')) {
+            return makeNative(
+              () => lastError,
+              (...args: unknown[]) => {
+                const done = args.at(-1);
+                if (typeof done === 'function') {
+                  done(null, lastError);
+                }
+              },
+            );
+          }
           return makeNative(
-            () => lastError,
+            () => 0,
             (...args: unknown[]) => {
+              flags.push(Number(args[3]));
+              const entry = results[index] ?? { result: 0, lastError: 50 };
+              index += 1;
+              lastError = entry.lastError;
               const done = args.at(-1);
               if (typeof done === 'function') {
-                done(null, lastError);
+                done(null, entry.result);
               }
             },
           );
-        }
-        return makeNative(
-          () => 0,
-          (...args: unknown[]) => {
-            flags.push(Number(args[3]));
-            const entry = results[index] ?? { result: 0, lastError: 50 };
-            index += 1;
-            lastError = entry.lastError;
-            const done = args.at(-1);
-            if (typeof done === 'function') {
-              done(null, entry.result);
-            }
-          },
-        );
-      },
-    }),
+        },
+      };
+    },
   };
-  return { koffi, flags, calls: () => index };
+  return { koffi, flags, calls: () => index, loads: () => loads };
 }
 
 suite('Replacing a file on Windows', () => {
@@ -83,5 +88,8 @@ suite('Replacing a file on Windows', () => {
     const replaceMoved = windowsReplaceFile([10, 10], moved.koffi);
     assert.strictEqual(await replaceMoved('C:\\a.txt', 'C:\\a.tmp'), false);
     assert.strictEqual(moved.calls(), 1);
+
+    windowsReplaceFile([1], moved.koffi);
+    assert.strictEqual(moved.loads(), 1);
   });
 });

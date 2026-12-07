@@ -397,4 +397,64 @@ suite('Watching a folder of the commander', () => {
 
     assert.strictEqual(changes, 0);
   });
+
+  test('ignores stale errors from closed watchers and does not open a watcher if in-flight begin settles after stop', async () => {
+    const answers: ((stats: fs.BigIntStats) => void)[] = [];
+    const opened: { readonly closed: () => boolean }[] = [];
+    const watchers: fs.FSWatcher[] = [];
+    const start = (
+      watched: string,
+      listener: (event: string, name: string | null) => void,
+    ): fs.FSWatcher => {
+      let isClosed = false;
+      const real = fs.watch(watched, { persistent: false }, listener);
+      const origClose = real.close.bind(real);
+      Reflect.set(real, 'close', () => {
+        isClosed = true;
+        origClose();
+      });
+      if (watched === folder) {
+        opened.push({ closed: () => isClosed });
+        watchers.push(real);
+      }
+      return real;
+    };
+    const stop = watchFolder(folder, () => {}, undefined, {
+      delay: 10,
+      settle: 25,
+      start,
+      stat: () => new Promise((resolve) => answers.push(resolve)),
+    });
+    stops.push(stop);
+    const stats = fs.statSync(folder, { bigint: true });
+    answers.shift()?.(stats);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(watchers.length, 1);
+    assert.strictEqual(answers.length, 0);
+    watchers[0]?.emit('error', new Error('EPERM'));
+    await waitFor(() => answers.length === 1, 'retry stat queued');
+    const retryStat = answers.shift();
+    watchers[0]?.emit('error', new Error('EPERM'));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.strictEqual(answers.length, 0);
+    retryStat?.(stats);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(watchers.length, 2);
+    watchers[0]?.emit('error', new Error('EPERM'));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.strictEqual(opened[1]?.closed(), false);
+
+    answers.length = 0;
+    watchers[1]?.emit('error', new Error('EPERM'));
+    await waitFor(() => answers.length === 1, 'second retry stat queued');
+    const afterStopStat = answers.shift();
+    stop();
+    afterStopStat?.(stats);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.strictEqual(watchers.length, 2);
+    assert.strictEqual(
+      opened.every((entry) => entry.closed()),
+      true,
+    );
+  });
 });

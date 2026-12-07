@@ -24,4 +24,27 @@ const host = new PtyHost(
   windowsPtyOf(process.platform, os.release()),
 );
 
-parent.on('message', ({ data }: { data: HostCommand }) => host.receive(data));
+let disposed = false;
+
+function shutdown(): void {
+  if (disposed) {
+    return;
+  }
+  disposed = true;
+  try {
+    host.dispose();
+  } finally {
+    process.exit(0);
+  }
+}
+
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);
+
+parent.on('message', ({ data }: { data: HostCommand }) => {
+  if (data.type === 'dispose') {
+    shutdown();
+    return;
+  }
+  host.receive(data);
+});

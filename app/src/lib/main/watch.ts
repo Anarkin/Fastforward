@@ -74,10 +74,12 @@ export function watchFolder(
   let stopWatching: (() => void) | undefined;
   let watchedIdentity: string | undefined;
   let looking = false;
+  let generation = 0;
   const lookAgain = () => {
     if (looking || stopWatching === undefined) {
       return;
     }
+    const current = generation;
     looking = true;
     void stat(folder)
       .then(
@@ -86,7 +88,12 @@ export function watchFolder(
       )
       .then((same) => {
         looking = false;
-        if (!same && !stopped && stopWatching !== undefined) {
+        if (
+          !same &&
+          !stopped &&
+          current === generation &&
+          stopWatching !== undefined
+        ) {
           watchAgain();
         }
       });
@@ -95,30 +102,47 @@ export function watchFolder(
     if (stopped) {
       return;
     }
-    pending ??= setTimeout(() => {
-      pending = undefined;
-      onChange();
-      lookAgain();
-    }, delay);
-  };
-  const heard = (_event: string, name: string | null) => {
-    if (name !== null && path.isAbsolute(name) && stopWatching !== undefined) {
-      watchAgain();
+    if (pending === undefined) {
+      pending = setTimeout(() => {
+        pending = undefined;
+        onChange();
+        lookAgain();
+      }, delay);
+      pending.unref();
     }
-    changed();
   };
   const watchAnswered = (stamp: string): (() => void) | undefined => {
-    const own = watched(start, folder, heard);
+    let active = true;
+    const own = watched(start, folder, (_event, name) => {
+      if (!active) {
+        return;
+      }
+      if (
+        name !== null &&
+        path.isAbsolute(name) &&
+        stopWatching !== undefined
+      ) {
+        watchAgain();
+      }
+      changed();
+    });
     if (own === undefined) {
       return undefined;
     }
     const settled = setTimeout(() => {
+      if (!active) {
+        return;
+      }
       void stat(folder).then(
-        (stats) => stampOf(stats) !== stamp && changed(),
-        () => changed(),
+        (stats) => active && stampOf(stats) !== stamp && changed(),
+        () => active && changed(),
       );
     }, settle);
+    settled.unref();
     own.on('error', () => {
+      if (!active) {
+        return;
+      }
       changed();
       watchAgain();
     });
@@ -128,23 +152,27 @@ export function watchFolder(
       parent === folder
         ? undefined
         : watched(start, parent, (_event, changedName) => {
-            if (changedName === name) {
+            if (active && changedName === name) {
               changed();
             }
           });
     around?.on('error', () => around.close());
     return () => {
+      active = false;
       clearTimeout(settled);
       own.close();
       around?.close();
     };
   };
-  const begin = () =>
+  const begin = () => {
+    const attempt = ++generation;
     void stat(folder).then(
       (stats) => {
-        if (stopped) {
+        if (stopped || attempt !== generation) {
           return;
         }
+        stopWatching?.();
+        stopWatching = undefined;
         watchedIdentity = identityOf(stats);
         stopWatching = watchAnswered(listed ?? stampOf(stats));
         if (stopWatching === undefined) {
@@ -155,12 +183,17 @@ export function watchFolder(
         }
       },
       () => {
-        if (!stopped) {
+        if (!stopped && attempt === generation) {
           watchAgain();
         }
       },
     );
+  };
   const watchAgain = () => {
+    if (stopped) {
+      return;
+    }
+    generation += 1;
     stopWatching?.();
     stopWatching = undefined;
     clearTimeout(retrying);
@@ -168,12 +201,15 @@ export function watchFolder(
       begin,
       Math.min(settle * 2 ** failures++, longestRetry),
     );
+    retrying.unref();
   };
   begin();
   return () => {
     stopped = true;
+    generation += 1;
     clearTimeout(pending);
     clearTimeout(retrying);
     stopWatching?.();
+    stopWatching = undefined;
   };
 }

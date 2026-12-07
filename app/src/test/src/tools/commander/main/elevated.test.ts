@@ -3,6 +3,7 @@ import * as net from 'node:net';
 import { strings } from '../../../../../lib/shared/strings';
 import { suite, test } from 'vitest';
 import { elevatedFileSystem } from '../../../../../tools/commander/main/elevated';
+import { Elevation } from '../../../../../tools/commander/main/elevation';
 import type { FileSystem } from '../../../../../tools/commander/main/fileSystem';
 import { runHelper } from '../../../../../tools/commander/main/helper';
 import { send } from '../../../../../tools/commander/main/helperProtocol';
@@ -213,5 +214,103 @@ suite('The elevated helper of the commander', () => {
     socketOfHelper();
     await assert.rejects(waiting, { message: strings.commander.helperGone });
     await elevated.closed;
+    await assert.rejects(elevated.list(root), {
+      message: strings.commander.helperGone,
+    });
+  });
+
+  test('destroys a late-connecting helper after timeout and closes an in-flight Elevation helper after close()', async () => {
+    let lateSocketClosed = false;
+    let savedAddress:
+      { readonly pipe: string; readonly token: string } | undefined;
+    const attempting = elevatedFileSystem(
+      (address) => {
+        savedAddress = address;
+        const late = net.connect(address.pipe);
+        late.on('error', () => {});
+        late.on('close', () => {
+          lateSocketClosed = true;
+        });
+        return Promise.resolve(true);
+      },
+      process.platform,
+      40,
+      5000,
+    );
+    await assert.rejects(attempting, {
+      message: strings.commander.helperNotConnected,
+    });
+    assert.ok(savedAddress !== undefined);
+    await waitFor(() => lateSocketClosed, 'late socket destroyed on timeout');
+
+    const immediateGone = await elevatedFileSystem(async (address) => {
+      const quick = net.connect(address.pipe);
+      await new Promise<void>((resolve) => quick.once('connect', resolve));
+      send(quick, { token: address.token });
+      quick.end();
+      await new Promise<void>((resolve) => quick.once('close', resolve));
+      return true;
+    }, process.platform);
+    assert.ok(immediateGone !== undefined);
+    await immediateGone.closed;
+    await assert.rejects(immediateGone.list(root), {
+      message: strings.commander.helperGone,
+    });
+
+    let lateClosed = false;
+    let resolveHelper: ((value: unknown) => void) | undefined;
+    const pendingHelper = new Promise<unknown>((resolve) => {
+      resolveHelper = resolve;
+    });
+    const fakeElevated = {
+      list: () => Promise.resolve([]),
+      drives: () => Promise.resolve([]),
+      watch: () => () => {},
+      closed: new Promise<void>(() => {}),
+      close: () => {
+        lateClosed = true;
+      },
+    };
+    const sides = {
+      shownPane: () => ({
+        tab: 't1',
+        side: 'left' as const,
+        pane: { denied: root },
+      }),
+      panes: new Map(),
+      pageShowing: () => undefined,
+    };
+    const elevation = new Elevation(
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      { elevate: () => pendingHelper } as unknown as ConstructorParameters<
+        typeof Elevation
+      >[0],
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      sides as unknown as ConstructorParameters<typeof Elevation>[1],
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      { list: () => Promise.resolve() } as unknown as ConstructorParameters<
+        typeof Elevation
+      >[2],
+      {
+        shell: () =>
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+          ({
+            notice: () => {},
+            page: () => undefined,
+          }) as unknown as ReturnType<
+            ConstructorParameters<typeof Elevation>[3]['shell']
+          >,
+      },
+    );
+    const elevating = elevation.elevate(
+      { post: () => {}, disposed: false },
+      't1',
+      'left',
+    );
+    elevation.close();
+    resolveHelper?.(fakeElevated);
+    await elevating;
+    assert.strictEqual(lateClosed, true);
+    assert.strictEqual(elevation.current, undefined);
   });
 });

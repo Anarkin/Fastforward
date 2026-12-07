@@ -14,6 +14,7 @@ export interface ElevationHost {
 export class Elevation {
   private elevated: ElevatedFileSystem | undefined;
   private elevating: Promise<ElevatedFileSystem | undefined> | undefined;
+  private closed = false;
 
   constructor(
     private readonly access: CommanderAccess,
@@ -27,10 +28,15 @@ export class Elevation {
   }
 
   close(): void {
+    this.closed = true;
     this.elevated?.close();
+    this.elevated = undefined;
   }
 
   async elevate(page: Page, tab: unknown, side: unknown): Promise<void> {
+    if (this.closed) {
+      return;
+    }
     const shown = this.sides.shownPane(page, tab, side);
     const folder = shown?.pane.denied;
     const { elevate } = this.access;
@@ -44,6 +50,10 @@ export class Elevation {
     this.elevating ??= elevate().then(
       (elevated) => {
         this.elevating = undefined;
+        if (this.closed) {
+          elevated?.close();
+          return undefined;
+        }
         if (elevated !== undefined) {
           this.elevated = elevated;
           void elevated.closed.then(() => {
@@ -57,14 +67,16 @@ export class Elevation {
       },
       () => {
         this.elevating = undefined;
-        this.host.shell().notice(page, {
-          level: 'error',
-          message: strings.commander.helperFailed,
-        });
+        if (!this.closed) {
+          this.host.shell().notice(page, {
+            level: 'error',
+            message: strings.commander.helperFailed,
+          });
+        }
         return undefined;
       },
     );
-    if ((await this.elevating) !== undefined) {
+    if ((await this.elevating) !== undefined && !this.closed) {
       await this.listings.list(page, shown.tab, shown.side, folder, 'visit');
     }
   }

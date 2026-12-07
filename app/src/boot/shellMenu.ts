@@ -5,16 +5,19 @@ import type { ShellMenuThread } from '../tools/commander/main/shellMenuThread';
 let running: Promise<ShellMenuThread | undefined> | undefined;
 
 function threadIn(dist: string): Promise<ShellMenuThread | undefined> {
-  running ??= import('../tools/commander/main/shellMenuThread.js').then(
-    ({ shellMenuThread }) => {
+  running ??= import('../tools/commander/main/shellMenuThread.js')
+    .then(({ shellMenuThread }) => {
       const thread = shellMenuThread(dist, unpackedKoffi());
       if (thread !== undefined) {
         app.once('will-quit', () => thread.close());
         process.once('exit', () => thread.close());
       }
       return thread;
-    },
-  );
+    })
+    .catch((error: unknown) => {
+      running = undefined;
+      throw error;
+    });
   return running;
 }
 

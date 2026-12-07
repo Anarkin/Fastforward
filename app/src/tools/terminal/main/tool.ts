@@ -289,6 +289,10 @@ export class TerminalTool implements Tool<'terminal'> {
     this.link.quit();
   }
 
+  quitEnded(): Promise<void> {
+    return this.link.quitEnded();
+  }
+
   private spawn({ tab, columns, rows }: Shown): void {
     const root = this.shell.tabs().find((each) => each.id === tab)?.root;
     const session: Session = { exited: false };

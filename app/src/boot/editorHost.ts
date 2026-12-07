@@ -7,7 +7,7 @@ import { watchFolder } from '../lib/main/watch';
 import { systemCodePage } from '../components/encodings/main/codePages';
 import type { CommanderTool } from '../tools/commander/main/tool';
 import { editorConfigOf } from '../lib/main/editorConfig';
-import { saveFile } from '../lib/main/fileSaving';
+import { saveFile, type ReplaceFile } from '../lib/main/fileSaving';
 import { gitEndingOf } from '../tools/editor/main/gitEnding';
 import {
   endingSourcesOf,
@@ -46,6 +46,16 @@ export function editorToolOf({
         ? Promise.resolve(undefined)
         : gitEndingOf(git.path, edited),
   });
+  let replaceFile: Promise<ReplaceFile> | undefined;
+  const replaceOnWindows = (): Promise<ReplaceFile> => {
+    replaceFile ??= import('./windowsReplaceFile.js')
+      .then(({ windowsReplaceFile }) => windowsReplaceFile())
+      .catch((error: unknown) => {
+        replaceFile = undefined;
+        throw error;
+      });
+    return replaceFile;
+  };
   return new EditorTool({
     watch: (file, onChange) => watchFolder(file, onChange),
     codePage: () => systemCodePage(process.platform),
@@ -53,9 +63,7 @@ export function editorToolOf({
       saveFile(file, bytes, {
         overwriteReadOnly,
         ...(process.platform === 'win32' && {
-          replaceFile: (
-            await import('./windowsReplaceFile.js')
-          ).windowsReplaceFile(),
+          replaceFile: await replaceOnWindows(),
         }),
       }),
     readOnlyFile: (file) => path.relative(file, defaultSettingsCopy) === '',

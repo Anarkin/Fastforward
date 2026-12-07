@@ -3,13 +3,13 @@ import { suite, test } from 'vitest';
 import { QuitGuard } from '../../../boot/quitGuard';
 import { fakeTimer } from '../../helpers/fakeTimer';
 
-function guarded(asks = true, timer = fakeTimer().timer) {
+function guarded(asks = true, timer = fakeTimer().timer, onHeld?: () => void) {
   const done: string[] = [];
   const shell = {
     asksBeforeQuit: () => asks,
     askToQuit: () => done.push('asked'),
   };
-  const guard = new QuitGuard(() => shell, timer);
+  const guard = new QuitGuard(() => shell, timer, onHeld);
   return { guard, done };
 }
 
@@ -186,5 +186,19 @@ suite('Quit guard', () => {
       guard.holds(() => undefined),
       true,
     );
+  });
+
+  test('notifies onHeld when a quit is held or reset so quit watching stops', () => {
+    let cancelled = 0;
+    const { guard } = guarded(true, fakeTimer().timer, () => {
+      cancelled += 1;
+    });
+    assert.strictEqual(
+      guard.holds(() => undefined),
+      true,
+    );
+    assert.strictEqual(cancelled, 1);
+    guard.reset();
+    assert.strictEqual(cancelled, 2);
   });
 });
