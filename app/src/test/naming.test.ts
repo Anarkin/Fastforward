@@ -142,13 +142,7 @@ const namesAllowed: Readonly<Record<string, readonly string[]>> = {
     brand.repo,
   ],
   'app/src/shell/page/index.html': [brand.name],
-  'docs/README.md': [
-    brand.name,
-    brand.repo,
-    brand.repo,
-    brand.name,
-    brand.name,
-  ],
+  'README.md': [brand.name, brand.repo, brand.repo, brand.name, brand.name],
   'docs/WORKFLOW.md': [variable('PERF_'), variable('PERF_FILE')],
 };
 
@@ -156,7 +150,7 @@ const commandsAllowed: Readonly<Record<string, number>> = {
   [posixCommand]: 1,
   [windowsCommand]: 1,
   'app/package.json': 8,
-  'docs/README.md': 2,
+  'README.md': 2,
 };
 
 suite('Naming', () => {

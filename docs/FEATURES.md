@@ -5,6 +5,8 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - States: ✅ = Yes, 🟡 = Partial, ❌ = No
 - Format: one bullet per feature under each subgroup, grouped in ✅, 🟡, ❌ order, with an optional limit, gap, or workaround after an em dash (at most 100 characters; tests describe full behavior)
 
+[App](#app) · [Text](#text) · [Canvas](#canvas) · [Commander](#commander) · [Diff](#diff) · [Editor](#editor) · [Git](#git) · [Terminal](#terminal) · [Viewer](#viewer)
+
 ## App
 
 ### Tabs and windows

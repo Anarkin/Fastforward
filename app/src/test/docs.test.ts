@@ -41,26 +41,33 @@ function reachedFrom(start: string): { reached: string[]; missing: string[] } {
 }
 
 suite('Docs', () => {
-  test('lists every doc in AGENTS.md, each Markdown file of docs linked from AGENTS.md with its path as its label, and links no file that is not there, as a doc left out of AGENTS.md is read by no session', () => {
+  test('lists every doc in AGENTS.md, each Markdown file at the root or under docs linked from AGENTS.md with its path as its label, and links no file that is not there, as a doc left out of AGENTS.md is read by no session', () => {
     assert.deepStrictEqual(
       [
         '[a.md](a.md)',
         '- [LICENSE](LICENSE)',
-        '- [docs/README.md](docs/README.md)',
+        '- [README.md](README.md)',
         '| [docs/FEATURES.md](docs/FEATURES.md) | App |',
         '[wrong](a.md)',
         '`[b.md](b.md)`',
       ].map(linksOf),
-      [['a.md'], ['LICENSE'], ['docs/README.md'], ['docs/FEATURES.md'], [], []],
+      [['a.md'], ['LICENSE'], ['README.md'], ['docs/FEATURES.md'], [], []],
     );
     const { reached, missing } = reachedFrom('AGENTS.md');
-    const docs = fs
-      .readdirSync(path.join(root, 'docs'), {
-        recursive: true,
-        encoding: 'utf8',
-      })
-      .filter((file) => file.endsWith('.md'))
-      .map((file) => relative(path.join(root, 'docs', file)));
+    const rootDocs = fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+      .map((entry) => entry.name);
+    const docs = [
+      ...rootDocs,
+      ...fs
+        .readdirSync(path.join(root, 'docs'), {
+          recursive: true,
+          encoding: 'utf8',
+        })
+        .filter((file) => file.endsWith('.md'))
+        .map((file) => relative(path.join(root, 'docs', file))),
+    ];
     assert.deepStrictEqual(
       {
         missing,
