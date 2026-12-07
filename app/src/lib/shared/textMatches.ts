@@ -154,6 +154,28 @@ export function standsAlone(text: string, start: number, end: number): boolean {
   );
 }
 
+const combiningMark = /\p{M}/u;
+
+const canonicalChunk = /\P{M}\p{M}*|\p{M}+/uy;
+
+function hasSurrogate(text: string): boolean {
+  for (let at = 0; at < text.length; at++) {
+    const code = text.charCodeAt(at);
+    if (code >= 0xd800 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function needsPositionMap(text: string, whole: string): boolean {
+  return (
+    whole.length !== text.length ||
+    combiningMark.test(text) ||
+    hasSurrogate(text)
+  );
+}
+
 function plainMatches(
   text: string,
   query: string,
@@ -163,22 +185,34 @@ function plainMatches(
   const fold = caseSensitive ? decomposed : folded;
   const needle = fold(query);
   const whole = fold(text);
-  const map =
-    whole.length === text.length ? undefined : foldedPlaces(text, fold);
+  let from = whole.indexOf(needle);
+  if (from === -1) {
+    return [];
+  }
+  const map = needsPositionMap(text, whole)
+    ? foldedPlaces(text, fold, caseSensitive)
+    : undefined;
   const searched = map?.folded ?? whole;
+  from = map === undefined ? from : searched.indexOf(needle);
   const ranges: FindRange[] = [];
-  let from = searched.indexOf(needle);
   while (from !== -1 && ranges.length < limit) {
     const end = from + needle.length;
     if (wholeWord && !standsAlone(searched, from, end)) {
       from = searched.indexOf(needle, from + 1);
       continue;
     }
-    ranges.push(
+    const range =
       map === undefined
         ? { start: from, end }
-        : { start: map.starts[from], end: map.ends[end - 1] },
-    );
+        : { start: map.starts[from], end: map.ends[end - 1] };
+    const previous = ranges.at(-1);
+    if (
+      previous === undefined ||
+      previous.start !== range.start ||
+      previous.end !== range.end
+    ) {
+      ranges.push(range);
+    }
     from = searched.indexOf(needle, end);
   }
   return ranges;
@@ -192,9 +226,23 @@ function decomposed(text: string): string {
   return text.normalize('NFD');
 }
 
+function pushSpan(
+  starts: number[],
+  ends: number[],
+  count: number,
+  start: number,
+  end: number,
+): void {
+  for (let unit = 0; unit < count; unit++) {
+    starts.push(start);
+    ends.push(end);
+  }
+}
+
 function foldedPlaces(
   text: string,
   fold: (text: string) => string,
+  caseSensitive: boolean,
 ): {
   folded: string;
   starts: number[];
@@ -203,15 +251,74 @@ function foldedPlaces(
   let all = '';
   const starts: number[] = [];
   const ends: number[] = [];
-  let index = 0;
-  for (const character of text) {
-    const each = fold(character);
-    for (let unit = 0; unit < each.length; unit++) {
-      starts.push(index);
-      ends.push(index + character.length);
+  for (let at = 0; at < text.length;) {
+    const asciiStart = at;
+    while (
+      at < text.length &&
+      text.charCodeAt(at) <= 0x7f &&
+      (at + 1 === text.length || text.charCodeAt(at + 1) <= 0x7f)
+    ) {
+      starts.push(at);
+      ends.push(at + 1);
+      at++;
+    }
+    if (at > asciiStart) {
+      const slice = text.slice(asciiStart, at);
+      all += caseSensitive ? slice : slice.toLowerCase();
+      continue;
+    }
+    canonicalChunk.lastIndex = at;
+    const match = canonicalChunk.exec(text);
+    if (match === null) {
+      break;
+    }
+    const chunk = match[0];
+    const index = at;
+    at = canonicalChunk.lastIndex;
+    const each = fold(chunk);
+    const parts = Array.from(chunk);
+    if (parts.length === 1) {
+      pushSpan(starts, ends, each.length, index, index + chunk.length);
+    } else {
+      const foldedParts = parts.map(fold);
+      if (foldedParts.join('') === each) {
+        let offset = index;
+        for (let partAt = 0; partAt < parts.length; partAt++) {
+          const part = parts[partAt];
+          pushSpan(
+            starts,
+            ends,
+            foldedParts[partAt].length,
+            offset,
+            offset + part.length,
+          );
+          offset += part.length;
+        }
+      } else {
+        const first = parts[0];
+        const firstFolded = foldedParts[0];
+        const restFolded = fold(chunk.slice(first.length));
+        if (firstFolded + restFolded === each) {
+          pushSpan(
+            starts,
+            ends,
+            firstFolded.length,
+            index,
+            index + first.length,
+          );
+          pushSpan(
+            starts,
+            ends,
+            restFolded.length,
+            index + first.length,
+            index + chunk.length,
+          );
+        } else {
+          pushSpan(starts, ends, each.length, index, index + chunk.length);
+        }
+      }
     }
     all += each;
-    index += character.length;
   }
   return { folded: all, starts, ends };
 }

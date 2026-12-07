@@ -122,6 +122,7 @@ suite('Window', () => {
         root.unmount();
       });
     } finally {
+      dom.window.close();
       Object.assign(globalThis, saved);
     }
   });
@@ -214,6 +215,7 @@ suite('Window', () => {
         root.unmount();
       });
     } finally {
+      dom.window.close();
       Object.assign(globalThis, saved);
     }
   });
@@ -295,6 +297,7 @@ suite('Window', () => {
         root.unmount();
       });
     } finally {
+      dom.window.close();
       Object.assign(globalThis, saved);
     }
   });
@@ -404,6 +407,112 @@ suite('Window', () => {
         root.unmount();
       });
     } finally {
+      dom.window.close();
+      Object.assign(globalThis, saved);
+    }
+  });
+
+  test('lets a dynamically mounted Canvas tab take Escape before the window dismisses a notice with it', async () => {
+    const dom = new JSDOM('<!doctype html><main></main>', {
+      pretendToBeVisual: true,
+    });
+    withStillMediaQueries(dom.window);
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      Element: dom.window.Element,
+      HTMLElement: dom.window.HTMLElement,
+      getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+      MutationObserver: dom.window.MutationObserver,
+      requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+      cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+      ResizeObserver: class {
+        observe() {}
+        disconnect() {}
+      },
+      devicePixelRatio: 1,
+      innerWidth: dom.window.innerWidth,
+      innerHeight: dom.window.innerHeight,
+      matchMedia: dom.window.matchMedia,
+      location: new URL('file:///page/index.html'),
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const { document } = dom.window;
+      const main = document.querySelector('main');
+      assert.ok(main);
+      const root = createRoot(main);
+      const posted: ToHost[] = [];
+      let send: (message: ToWebview) => void = noop;
+      await act(async () => {
+        root.render(
+          <App
+            name="Sample"
+            post={(message) => posted.push(message)}
+            listen={(handler) => {
+              send = handler;
+              return noop;
+            }}
+          />,
+        );
+      });
+      await act(async () => {
+        send({
+          type: 'tabs',
+          tabs: [{ id: 'board-1', tool: 'canvas', name: 'a.canvas' }],
+          active: 'board-1',
+        });
+        send({
+          type: 'tool',
+          tool: 'canvas',
+          message: {
+            type: 'show',
+            tab: 'board-1',
+            file: '/a.canvas',
+          },
+        });
+        send({
+          type: 'tool',
+          tool: 'canvas',
+          message: {
+            type: 'board',
+            tab: 'board-1',
+            file: '/a.canvas',
+            board: { nodes: [], edges: [] },
+          },
+        });
+        send({ type: 'notice', level: 'error', message: 'kept-on-canvas' });
+      });
+      await act(async () => {
+        document.body.dispatchEvent(
+          new dom.window.KeyboardEvent('keydown', {
+            key: 'Escape',
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+      assert.deepStrictEqual(
+        posted.filter((message) => message.type === 'closeTab'),
+        [{ type: 'closeTab', tab: 'board-1' }],
+      );
+      assert.deepStrictEqual(
+        Array.from(
+          document.querySelectorAll('.card-message'),
+          (message) => message.textContent,
+        ),
+        ['kept-on-canvas'],
+      );
+      await act(async () => {
+        root.unmount();
+      });
+    } finally {
+      dom.window.close();
       Object.assign(globalThis, saved);
     }
   });

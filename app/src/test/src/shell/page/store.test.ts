@@ -3,6 +3,7 @@ import { maxLookedPaths } from '../../../../lib/shared/partLooks';
 import { suite, test } from 'vitest';
 import type { ToHost, TabInfo } from '../../../../shell/shared/protocol';
 import { createShellStore } from '../../../../shell/page/store';
+import { lookAsker } from '../../../../shell/page/lookAsker';
 import { defaultTextView } from '../../../../shell/page/textView';
 import { noop } from '../../../helpers/fixtures';
 import { strings } from '../../../../lib/shared/strings';
@@ -667,6 +668,93 @@ suite('Shell store', () => {
         y: 8,
         extended: true,
       },
+    ]);
+  });
+
+  test('cancels pending and open path menus when the active tab changes or the path menu closes', () => {
+    const posted: ToHost[] = [];
+    const store = createShellStore(
+      (message) => posted.push(message),
+      {},
+      noop,
+      () => 'linux',
+    );
+    const facts = {
+      kind: 'folder',
+      inRepository: false,
+      gitMissing: false,
+    } as const;
+    store
+      .getState()
+      .receive({ type: 'tabs', tabs: [terminal, git], active: '1' });
+    store.getState().openPathMenu(ask('/first'));
+    store
+      .getState()
+      .receive({ type: 'tabs', tabs: [terminal, git], active: '2' });
+    store.getState().receive({ type: 'pathFacts', ask: 1, facts });
+    assert.strictEqual(store.getState().pathMenu, undefined);
+
+    store.getState().openPathMenu(ask('/second'));
+    store
+      .getState()
+      .receive({ type: 'tabs', tabs: [terminal, git], active: '1' });
+    store
+      .getState()
+      .receive({ type: 'tabs', tabs: [terminal, git], active: '2' });
+    store.getState().receive({ type: 'pathFacts', ask: 2, facts });
+    assert.strictEqual(store.getState().pathMenu, undefined);
+
+    store.getState().openPathMenu(ask('/third'));
+    store.getState().closePathMenu();
+    store.getState().receive({ type: 'pathFacts', ask: 3, facts });
+    assert.strictEqual(store.getState().pathMenu, undefined);
+
+    store.getState().openPathMenu(ask('/fourth'));
+    store
+      .getState()
+      .receive({ type: 'tabs', tabs: [terminal, git], active: '2' });
+    store.getState().receive({ type: 'pathFacts', ask: 4, facts });
+    assert.ok(store.getState().pathMenu !== undefined);
+    store
+      .getState()
+      .receive({ type: 'tabs', tabs: [terminal, git], active: '2' });
+    assert.ok(store.getState().pathMenu !== undefined);
+    store
+      .getState()
+      .receive({ type: 'tabs', tabs: [terminal, git], active: '1' });
+    assert.strictEqual(store.getState().pathMenu, undefined);
+  });
+
+  test('bounds lookAsker and clears answered paths so paths evicted from partLooks can be asked again', async () => {
+    const asked: string[][] = [];
+    const asker = lookAsker((paths) => asked.push([...paths]), 3);
+    for (let i = 0; i < 4; i++) {
+      asker.ask(`/p${i}`);
+    }
+    await Promise.resolve();
+    asked.length = 0;
+    asker.ask('/p0');
+    await Promise.resolve();
+    assert.deepStrictEqual(asked, [['/p0']]);
+
+    const { posted, store } = posting();
+    const { askLooks, receive } = store.getState();
+    const folder = { hidden: false, file: false, executable: false };
+    const file = { hidden: false, file: true, executable: false };
+    askLooks('/reasked');
+    await Promise.resolve();
+    assert.deepStrictEqual(posted, [
+      { type: 'partLooks', paths: ['/reasked'] },
+    ]);
+    receive({
+      type: 'partLooks',
+      looks: [{ path: '/reasked', parts: [folder, file] }],
+    });
+    posted.length = 0;
+    askLooks('/reasked');
+    await Promise.resolve();
+    assert.deepStrictEqual(posted, [
+      { type: 'partLooks', paths: ['/reasked'] },
     ]);
   });
 });

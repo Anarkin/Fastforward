@@ -35,9 +35,10 @@ export function createShellStore(
 ): StoreApi<ShellState> {
   let noticesShown = 0;
   const { channels, deliver, views } = toolChannels(post, dropFiles);
-  const askLooks = lookAsker((paths) => post({ type: 'partLooks', paths }));
-  const pathMenus = pathMenuAsks(post, platform);
+  const looks = lookAsker((paths) => post({ type: 'partLooks', paths }));
+  const askLooks = looks.ask;
   return createStore<ShellState>()((set, get) => {
+    const pathMenus = pathMenuAsks(post, platform, () => get().active);
     return {
       ...shellDefaults,
       ...initial,
@@ -55,7 +56,12 @@ export function createShellStore(
           }
         } else {
           if (message.type === 'tabs') {
+            if (message.active !== get().active) {
+              pathMenus.cancel();
+            }
             views.held(message.tabs.map((tab) => tab.id));
+          } else if (message.type === 'partLooks') {
+            looks.answered(message.looks);
           }
           set((state) => received(state, message, () => ++noticesShown));
         }
@@ -91,7 +97,10 @@ export function createShellStore(
           set({ pathMenu: shown });
         }
       },
-      closePathMenu: () => set({ pathMenu: undefined }),
+      closePathMenu: () => {
+        pathMenus.cancel();
+        set({ pathMenu: undefined });
+      },
       followPath: (path) =>
         post({ type: 'pathCommand', path, command: 'follow' }),
       closeTab: (id) => {

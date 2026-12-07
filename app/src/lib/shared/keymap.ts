@@ -128,7 +128,7 @@ function modifiersMatch(combo: Combo, held: Modifiers): boolean {
   return (
     ctrl &&
     held.altKey === combo.alt &&
-    (!shiftMatters(combo.key) || held.shiftKey === combo.shift)
+    (combo.shift ? held.shiftKey : !shiftMatters(combo.key) || !held.shiftKey)
   );
 }
 
@@ -162,7 +162,8 @@ function keyMatches(combo: Combo, press: KeyPress): boolean {
   const held = combo.mod ? heldSigns[combo.key] : undefined;
   if (held !== undefined) {
     return (
-      signPressed(held, press) && !(combo.key === 'Minus' && press.shiftKey)
+      signPressed(held, press) &&
+      !(combo.key === 'Minus' && !combo.shift && press.shiftKey)
     );
   }
   return isLetter(combo.key)
@@ -202,6 +203,7 @@ export function pressed<Value>(
   if (
     press.defaultPrevented === true ||
     press.isComposing === true ||
+    press.key === composingKey ||
     press.keyCode === 229 ||
     (press.repeat === true && !binding.repeats)
   ) {
@@ -341,6 +343,7 @@ export function pressOfInput(input: {
   readonly alt: boolean;
   readonly shift: boolean;
   readonly isAutoRepeat: boolean;
+  readonly isComposing?: boolean;
 }): KeyPress {
   return {
     key: input.key,
@@ -350,5 +353,6 @@ export function pressOfInput(input: {
     altKey: input.alt,
     shiftKey: input.shift,
     repeat: input.isAutoRepeat,
+    ...(input.isComposing !== undefined && { isComposing: input.isComposing }),
   };
 }

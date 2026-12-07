@@ -65,13 +65,27 @@ export class JsonFileStore implements Store {
   constructor(
     private readonly file: string,
     private readonly read: Reader = readText,
+    initial: ReadResult = parseJson(file, read(file)),
   ) {
-    const { values, problem, absent, text } = readJson(file, read, heldAtStart);
+    const { values, problem, absent, text } = initial;
     this.values = values ?? {};
     this.written = text;
     this.unreadable = values === undefined;
     this.unwritten = absent === true;
     this.problems = problem === undefined ? [] : [problem];
+  }
+
+  static async open(
+    file: string,
+    read: Reader = readText,
+    pause: (ms: number) => Promise<void> = delay,
+  ): Promise<JsonFileStore> {
+    let text = read(file);
+    for (let tried = 1; tried < heldAtStart.tries && isHeld(text); tried += 1) {
+      await pause(heldAtStart.every);
+      text = read(file);
+    }
+    return new JsonFileStore(file, read, parseJson(file, text));
   }
 
   get readable(): boolean {
@@ -124,7 +138,7 @@ export class JsonFileStore implements Store {
       this.changedUnread.delete(id);
       this.changedUnread.set(id, change);
     }
-    const { values, absent } = readJson(this.file, this.read);
+    const { values, absent } = parseJson(this.file, this.read(this.file));
     this.unreadable = values === undefined;
     this.values = [...this.changedUnread.values()].reduce(
       withChange,
@@ -139,32 +153,21 @@ export class JsonFileStore implements Store {
 
 type Reader = (file: string) => string | Error | undefined;
 
-const heldAtStart = { tries: 20, every: 100 };
-
-function readWhileHeld(
-  file: string,
-  read: Reader,
-  { tries, every }: { readonly tries: number; readonly every: number },
-): ReturnType<Reader> {
-  let text = read(file);
-  for (let tried = 1; tried < tries && isHeld(text); tried += 1) {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, every);
-    text = read(file);
-  }
-  return text;
+interface ReadResult {
+  readonly values: Record<string, unknown> | undefined;
+  readonly problem?: Sentence;
+  readonly absent?: true;
+  readonly text?: string;
 }
 
-function readJson(
-  file: string,
-  read: Reader,
-  holding = { tries: 1, every: 0 },
-): {
-  values: Record<string, unknown> | undefined;
-  problem?: Sentence;
-  absent?: true;
-  text?: string;
-} {
-  const text = readWhileHeld(file, read, holding);
+const heldAtStart = { tries: 20, every: 100 };
+
+const delay = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+function parseJson(file: string, text: ReturnType<Reader>): ReadResult {
   if (text === undefined) {
     return { values: {}, absent: true };
   }

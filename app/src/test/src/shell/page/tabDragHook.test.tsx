@@ -1,0 +1,275 @@
+import * as assert from 'node:assert';
+import { JSDOM } from 'jsdom';
+import { act, useRef } from 'react';
+import { afterEach, suite, test, vi } from 'vitest';
+import type { TabInfo } from '../../../../shell/shared/protocol';
+import { useTabDrag, type Tearing } from '../../../../shell/page/tabDrag';
+
+const tabs: readonly TabInfo[] = [
+  { id: '1', tool: 'git', name: 'one' },
+  { id: '2', tool: 'git', name: 'two' },
+];
+
+interface Harness {
+  readonly tearing: Tearing;
+  readonly actions: string[];
+  readonly released: number[];
+  readonly stripBox: {
+    top: number;
+    bottom: number;
+    left: number;
+    width: number;
+  };
+}
+
+function DragProbe({
+  harness,
+  onReady,
+}: {
+  readonly harness: Harness;
+  readonly onReady: (
+    drag: ReturnType<typeof useTabDrag>,
+    strip: HTMLDivElement,
+  ) => void;
+}) {
+  const strip = useRef<HTMLDivElement>(null);
+  const drag = useTabDrag(
+    strip,
+    tabs,
+    '1',
+    () => {},
+    () => {},
+    harness.tearing,
+  );
+  return (
+    <div
+      ref={(node) => {
+        strip.current = node;
+        if (node !== null) {
+          Reflect.set(node, 'getBoundingClientRect', () => harness.stripBox);
+          Reflect.set(node, 'setPointerCapture', () => {});
+          Reflect.set(node, 'hasPointerCapture', () => true);
+          Reflect.set(node, 'releasePointerCapture', (id: number) =>
+            harness.released.push(id),
+          );
+          onReady(drag, node);
+        }
+      }}
+    >
+      {drag.shown.map((tab) => (
+        <div
+          key={tab.id}
+          ref={(node) => {
+            if (node !== null) {
+              Reflect.set(node, 'getBoundingClientRect', () => ({
+                left: 0,
+                top: 0,
+                width: 80,
+                height: 30,
+              }));
+            }
+            return drag.element(tab.id)(node);
+          }}
+        >
+          {tab.name}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function pointerEvent(
+  extra: Partial<React.PointerEvent<HTMLElement>> = {},
+): React.PointerEvent<HTMLElement> {
+  const raw = {
+    pointerId: 7,
+    button: 0,
+    buttons: 1,
+    clientX: 10,
+    clientY: 10,
+    screenX: 10,
+    screenY: 10,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    target: null,
+    currentTarget: {
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 80, height: 30 }),
+    },
+    ...extra,
+  };
+  return Object.setPrototypeOf(raw, Object.prototype);
+}
+
+async function mountDrag() {
+  const dom = new JSDOM('<!doctype html><main></main>', {
+    pretendToBeVisual: true,
+  });
+  vi.stubGlobal('window', dom.window);
+  vi.stubGlobal('document', dom.window.document);
+  vi.stubGlobal('Element', dom.window.Element);
+  vi.stubGlobal(
+    'getComputedStyle',
+    dom.window.getComputedStyle.bind(dom.window),
+  );
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+
+  const actions: string[] = [];
+  const released: number[] = [];
+  const harness: Harness = {
+    actions,
+    released,
+    stripBox: { top: 0, bottom: 32, left: 0, width: 300 },
+    tearing: {
+      tear: () => actions.push('tear'),
+      to: () => actions.push('to'),
+      drop: () => actions.push('drop'),
+      cancel: () => actions.push('cancel'),
+    },
+  };
+  const { createRoot } = await import('react-dom/client');
+  const main = dom.window.document.querySelector('main');
+  assert.ok(main);
+  let latest: ReturnType<typeof useTabDrag> | undefined;
+  const root = createRoot(main);
+  act(() => {
+    root.render(
+      <DragProbe
+        harness={harness}
+        onReady={(drag) => {
+          latest = drag;
+        }}
+      />,
+    );
+  });
+  const tearOut = () => {
+    assert.ok(latest !== undefined);
+    act(() => {
+      latest?.pressing('1').onPointerDown?.(pointerEvent());
+    });
+    act(() => {
+      latest?.dragging.onPointerMove(
+        pointerEvent({ clientX: 20, clientY: 10, screenX: 20, screenY: 10 }),
+      );
+    });
+    act(() => {
+      latest?.dragging.onPointerMove(
+        pointerEvent({
+          clientX: 20,
+          clientY: 120,
+          screenX: 20,
+          screenY: 120,
+        }),
+      );
+    });
+  };
+  return {
+    dom,
+    root,
+    actions,
+    released,
+    tearOut,
+    drag: () => {
+      assert.ok(latest !== undefined);
+      return latest;
+    },
+  };
+}
+
+suite('Tab drag remote cancellation and cleanup', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('cancels remote tearing on pointercancel instead of dropping', async () => {
+    const { dom, root, actions, tearOut, drag } = await mountDrag();
+    try {
+      tearOut();
+      assert.deepStrictEqual(actions, ['tear']);
+      act(() => {
+        drag().dragging.onPointerCancel(pointerEvent());
+      });
+      assert.deepStrictEqual(actions, ['tear', 'cancel']);
+    } finally {
+      act(() => {
+        root.unmount();
+      });
+      dom.window.close();
+    }
+  });
+
+  test('cancels remote tearing on lostpointercapture while a button is held and drops when released', async () => {
+    const held = await mountDrag();
+    try {
+      held.tearOut();
+      act(() => {
+        held.drag().dragging.onLostPointerCapture(pointerEvent({ buttons: 1 }));
+      });
+      assert.deepStrictEqual(held.actions, ['tear', 'cancel']);
+    } finally {
+      act(() => {
+        held.root.unmount();
+      });
+      held.dom.window.close();
+    }
+
+    const done = await mountDrag();
+    try {
+      done.tearOut();
+      act(() => {
+        done.drag().dragging.onLostPointerCapture(pointerEvent({ buttons: 0 }));
+      });
+      assert.deepStrictEqual(done.actions, ['tear', 'drop']);
+    } finally {
+      act(() => {
+        done.root.unmount();
+      });
+      done.dom.window.close();
+    }
+  });
+
+  test('releases pointer capture when Escape cancels a remote tear-off', async () => {
+    const { dom, root, actions, released, tearOut } = await mountDrag();
+    try {
+      tearOut();
+      act(() => {
+        dom.window.dispatchEvent(
+          new dom.window.KeyboardEvent('keydown', {
+            key: 'Escape',
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+      assert.deepStrictEqual(actions, ['tear', 'cancel']);
+      assert.deepStrictEqual(released, [7]);
+    } finally {
+      act(() => {
+        root.unmount();
+      });
+      dom.window.close();
+    }
+  });
+
+  test('cancels active remote tearing if the tab bar unmounts mid-drag', async () => {
+    const { dom, root, actions, tearOut } = await mountDrag();
+    let unmounted = false;
+    try {
+      tearOut();
+      assert.deepStrictEqual(actions, ['tear']);
+      act(() => {
+        root.unmount();
+      });
+      unmounted = true;
+      assert.deepStrictEqual(actions, ['tear', 'cancel']);
+    } finally {
+      if (!unmounted) {
+        act(() => {
+          root.unmount();
+        });
+      }
+      dom.window.close();
+    }
+  });
+});

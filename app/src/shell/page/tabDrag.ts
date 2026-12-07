@@ -127,6 +127,21 @@ export function useTabDrag(
   const [torn, setTorn] = useState<string>();
   const cancelTearing = useEffectEvent(() => tearing?.cancel());
 
+  const cancelRemote = () => {
+    const pressed = press.current;
+    press.current = undefined;
+    setTorn(undefined);
+    if (
+      pressed !== undefined &&
+      strip.current?.hasPointerCapture(pressed.pointer) === true
+    ) {
+      strip.current.releasePointerCapture(pressed.pointer);
+    }
+    tearing?.cancel();
+  };
+
+  const escapeRemote = useEffectEvent(cancelRemote);
+
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (
@@ -135,13 +150,17 @@ export function useTabDrag(
       ) {
         event.preventDefault();
         event.stopPropagation();
-        press.current = undefined;
-        setTorn(undefined);
-        cancelTearing();
+        escapeRemote();
       }
     };
     window.addEventListener('keydown', escape, true);
-    return () => window.removeEventListener('keydown', escape, true);
+    return () => {
+      window.removeEventListener('keydown', escape, true);
+      if (press.current?.remote) {
+        press.current = undefined;
+        cancelTearing();
+      }
+    };
   }, []);
 
   const endRemote = () => {
@@ -239,7 +258,20 @@ export function useTabDrag(
   const cancel = (event: React.PointerEvent<HTMLElement>) => {
     const pressed = press.current;
     if (pressed?.remote && pressed.pointer === event.pointerId) {
-      endRemote();
+      cancelRemote();
+    } else if (pressed?.pointer === event.pointerId) {
+      finish(pressed, false);
+    }
+  };
+
+  const lostCapture = (event: React.PointerEvent<HTMLElement>) => {
+    const pressed = press.current;
+    if (pressed?.remote && pressed.pointer === event.pointerId) {
+      if (released(event)) {
+        endRemote();
+      } else {
+        cancelRemote();
+      }
     } else if (pressed?.pointer === event.pointerId) {
       finish(pressed, false);
     }
@@ -332,7 +364,7 @@ export function useTabDrag(
       }
     },
     onPointerCancel: cancel,
-    onLostPointerCapture: cancel,
+    onLostPointerCapture: lostCapture,
   };
 
   const byId = new Map(tabs.map((tab) => [tab.id, tab]));

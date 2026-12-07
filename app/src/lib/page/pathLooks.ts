@@ -35,18 +35,65 @@ export const PathLooksContext = createContext<PathLooksSource>({
   dotHides: () => false,
 });
 
+export const maxKnownLooks = 10_000;
+
+function sameLook(
+  was: PartLook | null | undefined,
+  look: PartLook | null,
+): boolean {
+  return (
+    was === look ||
+    (was !== undefined &&
+      was !== null &&
+      look !== null &&
+      was.hidden === look.hidden &&
+      was.file === look.file &&
+      was.executable === look.executable)
+  );
+}
+
 export function knownWith(
   known: KnownLooks,
   answers: readonly { readonly path: string; readonly parts: PartLooks }[],
+  limit = maxKnownLooks,
 ): KnownLooks {
+  let changed = false;
+  for (const { path, parts } of answers) {
+    const segments = pathParts(path);
+    for (let index = 0; index < segments.length; index++) {
+      const look = parts[index];
+      if (
+        look !== undefined &&
+        !sameLook(known.get(segments[index].path), look)
+      ) {
+        changed = true;
+        break;
+      }
+    }
+    if (changed) {
+      break;
+    }
+  }
+  if (!changed) {
+    return known;
+  }
   const next = new Map(known);
   for (const { path, parts } of answers) {
     pathParts(path).forEach((part, index) => {
       const look = parts[index];
-      if (look !== undefined) {
-        next.set(part.path, look);
+      if (look === undefined) {
+        return;
       }
+      next.delete(part.path);
+      next.set(part.path, look);
     });
+  }
+  while (next.size > limit) {
+    const oldest = next.keys().next().value;
+    if (oldest === undefined) {
+      break;
+    }
+    next.delete(oldest);
   }
   return next;
 }
@@ -58,13 +105,7 @@ export function newlyKnown(
 ): boolean {
   return pathParts(path).some((part, index) => {
     const look = looks[index];
-    const was = known.get(part.path);
-    return (
-      look !== undefined &&
-      (was === undefined ||
-        was?.hidden !== look?.hidden ||
-        was?.file !== look?.file)
-    );
+    return look !== undefined && !sameLook(known.get(part.path), look);
   });
 }
 

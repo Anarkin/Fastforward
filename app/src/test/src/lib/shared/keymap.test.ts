@@ -524,6 +524,71 @@ suite('Keymap', () => {
       ),
       undefined,
     );
+    assert.strictEqual(
+      pressed(
+        shellKeymap.devTools,
+        pressOfInput({ ...input, isComposing: true }),
+        false,
+      ),
+      undefined,
+    );
+    assert.strictEqual(
+      pressed(
+        shellKeymap.devTools,
+        pressOfInput({ ...input, key: 'Process', code: 'KeyI' }),
+        false,
+      ),
+      undefined,
+    );
+  });
+
+  test('honors explicit Shift on digit and sign bindings while still accepting Shift when needed to type them', () => {
+    const shifted = bind(undefined, 'shifted', {
+      'Mod+Shift+0': 'resetAll',
+      'Shift+Plus': 'bigPlus',
+      'Mod+Shift+Minus': 'bigMinus',
+    } as const);
+    const plainDigit = bind(undefined, 'plain', { 'Mod+0': 'reset' } as const);
+    assert.strictEqual(
+      pressed(
+        shifted,
+        keyPress('0', { ctrlKey: true, shiftKey: false }),
+        false,
+      ),
+      undefined,
+    );
+    assert.strictEqual(
+      pressed(shifted, keyPress('0', { ctrlKey: true, shiftKey: true }), false),
+      'resetAll',
+    );
+    assert.strictEqual(
+      pressed(shifted, keyPress('+', { shiftKey: false }), false),
+      undefined,
+    );
+    assert.strictEqual(
+      pressed(shifted, keyPress('+', { shiftKey: true }), false),
+      'bigPlus',
+    );
+    assert.strictEqual(
+      pressed(
+        shifted,
+        keyPress('-', { ctrlKey: true, shiftKey: false }),
+        false,
+      ),
+      undefined,
+    );
+    assert.strictEqual(
+      pressed(shifted, keyPress('-', { ctrlKey: true, shiftKey: true }), false),
+      'bigMinus',
+    );
+    assert.strictEqual(
+      pressed(
+        plainDigit,
+        keyPress('0', { ctrlKey: true, shiftKey: true }),
+        false,
+      ),
+      'reset',
+    );
   });
 
   test('names the keys of a binding for the tooltip of its button as the shortcuts list them, every one it has, a button of the mouse among them, and only those for a way where it has keys for each', () => {

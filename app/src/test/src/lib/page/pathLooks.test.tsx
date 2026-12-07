@@ -237,4 +237,36 @@ suite('The parts of a path, as the commander lists them', () => {
       },
     );
   });
+
+  test('avoids cloning known looks when nothing changes and bounds knownWith while keeping shared ancestor prefixes hot', () => {
+    const initial = knownWith(new Map(), [
+      { path: '/a', parts: [folder, file] },
+    ]);
+    const unchanged = knownWith(initial, [
+      { path: '/a', parts: [{ ...folder }, { ...file }] },
+    ]);
+    assert.strictEqual(unchanged, initial);
+    assert.strictEqual(
+      newlyKnown(initial, '/a', [
+        folder,
+        { hidden: false, file: true, executable: true },
+      ]),
+      true,
+    );
+
+    const bounded = knownWith(
+      new Map(),
+      Array.from({ length: 10_050 }, (_, i) => ({
+        path: `/f${i}`,
+        parts: [folder, file],
+      })),
+    );
+    assert.ok(
+      bounded.size <= 10_000,
+      `expected bounded size, got ${bounded.size}`,
+    );
+    assert.strictEqual(bounded.has('/'), true);
+    assert.strictEqual(bounded.has('/f0'), false);
+    assert.strictEqual(bounded.has('/f10049'), true);
+  });
 });

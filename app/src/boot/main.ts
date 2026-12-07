@@ -175,7 +175,7 @@ async function start(asked: readonly string[]): Promise<void> {
     log.warn(plainOf(problem));
   }
   applyTheme(userSettings.settings.theme);
-  const state = new JsonFileStore(path.join(profile, 'state.json'));
+  const state = await JsonFileStore.open(path.join(profile, 'state.json'));
   for (const problem of state.problems) {
     log.warn(plainOf(problem));
   }

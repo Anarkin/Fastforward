@@ -41,13 +41,16 @@ export function received(
           menuIn(state.menu, message.active) === undefined
             ? undefined
             : state.menu,
+        ...(message.active !== state.active && { pathMenu: undefined }),
       };
     case 'dateFormat':
       return { dateFormat: message.format };
     case 'fileColors':
       return { fileColors: fileColorsOf(message.groups) };
-    case 'partLooks':
-      return { partLooks: knownWith(state.partLooks, message.looks) };
+    case 'partLooks': {
+      const partLooks = knownWith(state.partLooks, message.looks);
+      return partLooks === state.partLooks ? {} : { partLooks };
+    }
     case 'scrolling':
       return {
         scrolling: {

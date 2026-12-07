@@ -35,12 +35,59 @@ function typing(target: EventTarget | null): boolean {
   );
 }
 
-function useWindowKeyDown(handler: (event: KeyboardEvent) => void): void {
+interface KeyDownRegistry {
+  readonly normal: Set<(event: KeyboardEvent) => void>;
+  readonly fallback: Set<(event: KeyboardEvent) => void>;
+  readonly dispatch: (event: KeyboardEvent) => void;
+}
+
+const keyDownRegistries = new WeakMap<Window, KeyDownRegistry>();
+
+function registerWindowKeyDown(
+  target: Window,
+  handler: (event: KeyboardEvent) => void,
+  fallback: boolean,
+): () => void {
+  let registry = keyDownRegistries.get(target);
+  if (registry === undefined) {
+    const normal = new Set<(event: KeyboardEvent) => void>();
+    const fallbacks = new Set<(event: KeyboardEvent) => void>();
+    const dispatch = (event: KeyboardEvent) => {
+      for (const each of Array.from(normal)) {
+        each(event);
+      }
+      for (const each of Array.from(fallbacks)) {
+        each(event);
+      }
+    };
+    registry = { normal, fallback: fallbacks, dispatch };
+    keyDownRegistries.set(target, registry);
+    target.addEventListener('keydown', dispatch);
+  }
+  const bucket = fallback ? registry.fallback : registry.normal;
+  bucket.add(handler);
+  return () => {
+    bucket.delete(handler);
+    if (registry.normal.size === 0 && registry.fallback.size === 0) {
+      target.removeEventListener('keydown', registry.dispatch);
+      keyDownRegistries.delete(target);
+    }
+  };
+}
+
+function useWindowKeyDown(
+  handler: (event: KeyboardEvent) => void,
+  fallback = false,
+): void {
   const onKeyDown = useEffectEvent(handler);
-  useEffect(() => {
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  useEffect(
+    () => registerWindowKeyDown(window, onKeyDown, fallback),
+    [fallback],
+  );
+}
+
+export function modalOpen(): boolean {
+  return document.querySelector("[aria-modal='true']") !== null;
 }
 
 export function appKeyPressed<Value>(
@@ -59,6 +106,7 @@ export function useBinding<Value>(
   binding: Binding<Value>,
   action: (value: Value) => void,
   enabled = true,
+  { fallback = false }: { readonly fallback?: boolean } = {},
 ): void {
   useWindowKeyDown((event) => {
     const value = enabled ? appKeyPressed(binding, event) : undefined;
@@ -66,5 +114,5 @@ export function useBinding<Value>(
       event.preventDefault();
       action(value);
     }
-  });
+  }, fallback);
 }

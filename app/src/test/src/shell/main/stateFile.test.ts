@@ -149,20 +149,29 @@ suite('State file', () => {
     );
   });
 
-  test('reads a file held by another program at start once it lets it go within a moment, telling it read it, as a backup or an antivirus holding it lost the tabs and the copies they viewed', () => {
+  test('reads a file held by another program at start once it lets it go within a moment without blocking the event loop, telling it read it, as a backup or an antivirus holding it lost the tabs and the copies they viewed', async () => {
     fs.writeFileSync(file, JSON.stringify({ tabs: ['/a'] }));
     let tries = 0;
-    const store = new JsonFileStore(file, (read) => {
-      tries += 1;
-      return tries < 4
-        ? Object.assign(new Error('EBUSY: resource busy or locked'), {
-            code: 'EBUSY',
-          })
-        : fs.readFileSync(read, 'utf8');
-    });
-    assert.deepStrictEqual(store.get('tabs'), ['/a']);
-    assert.deepStrictEqual(store.problems, []);
-    assert.strictEqual(store.readable, true);
+    let timerFired = false;
+    const timer = setTimeout(() => {
+      timerFired = true;
+    }, 10);
+    try {
+      const store = await JsonFileStore.open(file, (read) => {
+        tries += 1;
+        return tries < 4
+          ? Object.assign(new Error('EBUSY: resource busy or locked'), {
+              code: 'EBUSY',
+            })
+          : fs.readFileSync(read, 'utf8');
+      });
+      assert.deepStrictEqual(store.get('tabs'), ['/a']);
+      assert.deepStrictEqual(store.problems, []);
+      assert.strictEqual(store.readable, true);
+      assert.strictEqual(timerFired, true);
+    } finally {
+      clearTimeout(timer);
+    }
   });
 
   test('tells it could not read a file it was not let read', () => {

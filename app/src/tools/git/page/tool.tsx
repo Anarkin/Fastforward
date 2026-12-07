@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type GitToHost, type GitToWebview } from '../shared/protocol';
 import { createGitStore, GitStore, useGit, useGitActions } from './store';
 import { clicked } from '../../../lib/shared/keymap';
-import { useBinding } from '../../../lib/page/shortcuts';
+import { modalOpen, useBinding } from '../../../lib/page/shortcuts';
 import { startColorer } from '../../../components/syntax/page/colorer';
 import { strings } from '../../../lib/shared/strings';
 import { WorktreeBar } from './worktreeBar';
@@ -129,6 +129,9 @@ export function GitTool({
       return undefined;
     }
     const onMouseUp = (event: MouseEvent) => {
+      if (modalOpen()) {
+        return;
+      }
       const direction = clicked(gitKeymap.navigate, event);
       if (direction) {
         event.preventDefault();

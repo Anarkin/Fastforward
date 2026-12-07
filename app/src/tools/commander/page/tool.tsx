@@ -11,7 +11,7 @@ import {
 import { sides } from '../shared/sides';
 import { Pane } from './pane';
 import { followDrag } from '../../../lib/page/followDrag';
-import { useBinding } from '../../../lib/page/shortcuts';
+import { modalOpen, useBinding } from '../../../lib/page/shortcuts';
 import { CommanderPopups } from './popups';
 import { CommanderStore, createCommanderStore } from './store';
 import { sideToFocus } from './sideFocus';
@@ -140,6 +140,9 @@ export function CommanderTool({
     }
     const side = activeSide;
     const onMouseUp = (event: MouseEvent) => {
+      if (modalOpen()) {
+        return;
+      }
       const direction = clicked(commanderKeymap.history, event);
       if (direction !== undefined) {
         event.preventDefault();

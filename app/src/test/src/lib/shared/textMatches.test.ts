@@ -64,6 +64,30 @@ suite('Find in diff', () => {
     ]);
   });
 
+  test('matches combining marks regardless of canonical NFD ordering and preserves offsets across shrinking or reordered clusters', () => {
+    assert.deepStrictEqual(matchesIn('é e\u0301\u0323', 'e\u0323\u0301'), [
+      { start: 2, end: 5 },
+    ]);
+    assert.deepStrictEqual(matchesIn('é e\u0301\u0323', '\u1eb9\u0301'), [
+      { start: 2, end: 5 },
+    ]);
+    assert.deepStrictEqual(matchesIn('e\u0301\u0323', 'e\u0323'), [
+      { start: 0, end: 3 },
+    ]);
+    assert.deepStrictEqual(matchesIn('İ\u0323', 'i\u0323\u0307'), [
+      { start: 0, end: 2 },
+    ]);
+    assert.deepStrictEqual(matchesIn('é foo \u{2F800}', 'foo'), [
+      { start: 2, end: 5 },
+    ]);
+    assert.deepStrictEqual(matchesIn('e\u0301\u0323\u0323', '\u0323'), [
+      { start: 1, end: 4 },
+    ]);
+    assert.deepStrictEqual(matchesIn('é cafe\u0301.txt', 'cafe'), [
+      { start: 2, end: 6 },
+    ]);
+  });
+
   test('finds a capital sigma by its lowercase, also at the end of a word', () => {
     assert.deepStrictEqual(matchesIn('ΟΔΟΣ ΟΔΟΣ', 'σ'), [
       { start: 3, end: 4 },

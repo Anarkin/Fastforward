@@ -12,15 +12,23 @@ interface ShownPathMenu {
 export interface PathMenuAsks {
   readonly open: (ask: PathMenuAsk) => ShownPathMenu | undefined;
   readonly answered: (ask: number, facts: PathFacts) => OpenMenu | undefined;
+  readonly cancel: () => void;
   readonly itemsOf: (ask: PathMenuAsk, facts: PathFacts) => ContextMenuItem[];
 }
 
 export function pathMenuAsks(
   post: (message: ToHost) => void,
   platform: () => string | undefined,
+  activeTab: () => string | undefined = () => undefined,
 ): PathMenuAsks {
   let asks = 0;
-  let waiting: { readonly id: number; readonly ask: PathMenuAsk } | undefined;
+  let waiting:
+    | {
+        readonly id: number;
+        readonly ask: PathMenuAsk;
+        readonly tab: string | undefined;
+      }
+    | undefined;
   const copy = (text: string) => post({ type: 'copyText', text });
   const itemsOf = (ask: PathMenuAsk, facts: PathFacts) =>
     pathMenuItems(ask, facts, platform(), {
@@ -62,7 +70,7 @@ export function pathMenuAsks(
         });
         return undefined;
       }
-      waiting = { id: ++asks, ask };
+      waiting = { id: ++asks, ask, tab: activeTab() };
       post({ type: 'pathFacts', ask: waiting.id, path: ask.path });
       return undefined;
     },
@@ -70,10 +78,16 @@ export function pathMenuAsks(
       if (waiting?.id !== id) {
         return undefined;
       }
-      const { ask } = waiting;
+      const { ask, tab } = waiting;
       waiting = undefined;
+      if (tab !== activeTab()) {
+        return undefined;
+      }
       const items = itemsOf(ask, facts);
       return { x: ask.at.x, y: ask.at.y, items: ask.within?.(items) ?? items };
+    },
+    cancel: () => {
+      waiting = undefined;
     },
     itemsOf,
   };

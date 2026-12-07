@@ -126,6 +126,7 @@ function NoticeKey() {
       }
     },
     newest !== undefined,
+    { fallback: true },
   );
   return null;
 }
