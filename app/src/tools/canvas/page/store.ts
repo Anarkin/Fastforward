@@ -58,6 +58,27 @@ function without<T>(
 
 const noScrolls: ReadonlyMap<string, number> = new Map();
 
+const maxPageTitles = 500;
+
+function keptTitles(
+  existing: ReadonlyMap<string, string>,
+  added: Readonly<Record<string, string>>,
+): Map<string, string> {
+  const next = new Map(existing);
+  for (const [url, title] of Object.entries(added)) {
+    next.delete(url);
+    next.set(url, title);
+  }
+  while (next.size > maxPageTitles) {
+    const oldest = next.keys().next().value;
+    if (oldest === undefined) {
+      break;
+    }
+    next.delete(oldest);
+  }
+  return next;
+}
+
 export function createCanvasStore(
   post: (message: CanvasToHost) => void,
   initial: Partial<CanvasSource> = {},
@@ -214,10 +235,7 @@ export function createCanvasStore(
             break;
           case 'titles':
             set((state) => ({
-              titles: new Map([
-                ...state.titles,
-                ...Object.entries(message.titles),
-              ]),
+              titles: keptTitles(state.titles, message.titles),
             }));
             break;
           case 'closed': {

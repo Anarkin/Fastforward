@@ -64,6 +64,7 @@ suite('Images in documents', () => {
       [
         viewedFileUrl('1', 'C:/docs/logo.png', 3),
         webImageUrl(
+          '1',
           'https://github.com/a/b/actions/workflows/ci.yml/badge.svg',
         ),
         undefined,

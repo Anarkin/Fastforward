@@ -1,12 +1,19 @@
 export const webImageRoute = '/web-image';
 
-export function webImageUrl(address: string): string {
-  return `${webImageRoute}?${new URLSearchParams({ url: address })}`;
+export function webImageUrl(tab: string, address: string): string {
+  return `${webImageRoute}?${new URLSearchParams({ tab, url: address })}`;
 }
 
-export function webImageOf(url: URL): string | undefined {
+export function webImageOf(
+  url: URL,
+): { readonly tab: string; readonly address: string } | undefined {
+  const tab = url.searchParams.get('tab');
   const address = url.searchParams.get('url');
-  return url.pathname === webImageRoute && address !== null && address !== ''
-    ? address
+  return url.pathname === webImageRoute &&
+    tab !== null &&
+    tab !== '' &&
+    address !== null &&
+    address !== ''
+    ? { tab, address }
     : undefined;
 }

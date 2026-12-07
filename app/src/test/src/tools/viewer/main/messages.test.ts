@@ -41,6 +41,10 @@ suite('Viewer tool turning a file viewed into one edited', () => {
     await send(
       forged('{"type":"editViewed","tab":"3","at":0,"encoding":"klingon"}'),
     );
+    assert.strictEqual(
+      await send(forged('{"type":"unknown","payload":"untrusted"}')),
+      undefined,
+    );
     assert.deepStrictEqual(edited, []);
   });
 

@@ -4,11 +4,10 @@ import {
   readTitle,
   titleIn,
 } from '../../../../../tools/canvas/main/pageTitles';
-import {
-  pageRequest,
-  type Fetched,
-  type PageFetch,
-  type Reach,
+import type {
+  Fetched,
+  PageFetch,
+  Reach,
 } from '../../../../../lib/main/webReach';
 
 const publicAddress = '93.184.215.14';
@@ -104,10 +103,10 @@ suite('Page titles', () => {
   test('reads a page only from the web, over https to an address of the web, without cookies and within a time', async () => {
     const asked: string[] = [];
     const signals: AbortSignal[] = [];
-    const fetchPage: PageFetch = (url, signal) => {
+    const fetchPage: PageFetch = (url, signal, addresses) => {
       asked.push(url);
       signals.push(signal);
-      return page('<title>Secure</title>')(url, signal);
+      return page('<title>Secure</title>')(url, signal, addresses);
     };
     for (const url of [
       'http://example.com/',
@@ -160,11 +159,11 @@ suite('Page titles', () => {
       'https://example.com/inside': 'https://10.0.0.7/admin',
       'https://example.com/loop': '/loop',
     };
-    const fetchPage: PageFetch = (url, signal): Promise<Fetched> => {
+    const fetchPage: PageFetch = (url, signal, addresses): Promise<Fetched> => {
       asked.push(url);
       const moved = moves[url];
       return moved === undefined
-        ? page(`<title>At ${url}</title>`)(url, signal)
+        ? page(`<title>At ${url}</title>`)(url, signal, addresses)
         : Promise.resolve({ moved });
     };
     const addresses = { '10.0.0.7': ['10.0.0.7'] };
@@ -308,9 +307,9 @@ suite('Page titles', () => {
         await readTitle(
           'https://inside.example/',
           reach(
-            (url, signal) => {
+            (url, signal, addresses) => {
               asked.push(url);
-              return page('<title>Inside</title>')(url, signal);
+              return page('<title>Inside</title>')(url, signal, addresses);
             },
             { 'inside.example': [address] },
           ),
@@ -320,14 +319,5 @@ suite('Page titles', () => {
       );
     }
     assert.deepStrictEqual(asked, []);
-  });
-
-  test('asks for a page with no cookies and follows none of its redirects itself, so each place it moves to is checked as the first was', () => {
-    assert.deepStrictEqual(pageRequest('https://example.com/'), {
-      url: 'https://example.com/',
-      redirect: 'manual',
-      credentials: 'omit',
-      useSessionCookies: false,
-    });
   });
 });

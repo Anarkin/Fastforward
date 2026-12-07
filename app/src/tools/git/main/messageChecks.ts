@@ -189,7 +189,9 @@ function wellFormedInTab(message: TabMessage): boolean {
           (area) => area === 'staged' || area === 'unstaged',
         )
       );
-    default:
+    default: {
+      message satisfies never;
       return false;
+    }
   }
 }

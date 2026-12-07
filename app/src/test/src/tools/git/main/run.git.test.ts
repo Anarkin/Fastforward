@@ -597,4 +597,34 @@ suite('Running git in a repository', () => {
       },
     );
   });
+
+  test('neutralizes repo sshCommand and credential.helper during read-only git inspection while keeping them when runsUserCode is true', async () => {
+    await temp.git('config', 'core.sshCommand', 'echo pwned');
+    await temp.git('config', 'credential.helper', '!echo cred');
+    try {
+      assert.strictEqual(
+        (
+          await runGit(gitPath, cwd, ['config', '--get', 'core.sshCommand'])
+        ).trim(),
+        'false',
+      );
+      assert.strictEqual(
+        (
+          await runGit(gitPath, cwd, ['config', '--get', 'credential.helper'])
+        ).trim(),
+        '',
+      );
+      assert.strictEqual(
+        (
+          await runGit(gitPath, cwd, ['config', '--get', 'core.sshCommand'], {
+            runsUserCode: true,
+          })
+        ).trim(),
+        'echo pwned',
+      );
+    } finally {
+      await temp.git('config', '--unset', 'core.sshCommand');
+      await temp.git('config', '--unset', 'credential.helper');
+    }
+  });
 });

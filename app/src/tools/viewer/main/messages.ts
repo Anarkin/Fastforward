@@ -106,8 +106,10 @@ export class ViewerMessages {
           ? this.copyWhole(page, as, encoding)
           : Promise.resolve();
       }
-      default:
-        return message satisfies never;
+      default: {
+        message satisfies never;
+        return Promise.resolve();
+      }
     }
   }
 }

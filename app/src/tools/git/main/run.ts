@@ -39,6 +39,10 @@ const gitConfigArgs = [
   'diff.indentHeuristic=true',
   '-c',
   'core.disambiguate=none',
+  '-c',
+  'core.sshCommand=false',
+  '-c',
+  'credential.helper=',
 ];
 
 interface RunOptions {

@@ -53,6 +53,7 @@ export function gitEnv(pathspecMagic = false): NodeJS.ProcessEnv {
     GIT_FLUSH: '0',
     GIT_TERMINAL_PROMPT: '0',
     GIT_ADVICE: '0',
+    GIT_NO_LAZY_FETCH: '1',
     GIT_LITERAL_PATHSPECS: pathspecMagic ? '0' : '1',
   };
 }

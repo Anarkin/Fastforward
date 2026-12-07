@@ -26,18 +26,22 @@ const reach = (
   lookup: (host) => Promise.resolve(addresses[host] ?? [publicAddress]),
 });
 
-const asked = (address: string) => new URL(webImageUrl(address), 'app://app');
+const asked = (address: string, tab = '1') =>
+  new URL(webImageUrl(tab, address), 'app://app');
 
-const movedBadge: PageFetch = (url, signal) =>
+const movedBadge: PageFetch = (url, signal, addresses) =>
   url === 'https://example.com/badge.svg'
     ? Promise.resolve({ moved: 'https://img.example.org/badge.svg' })
-    : served('<svg/>', 'image/svg+xml')(url, signal);
+    : served('<svg/>', 'image/svg+xml')(url, signal, addresses);
+
+const allowAll = async () => true;
 
 suite('Images of the web', () => {
   test('serves an image of the web a document shows, in the type the web gives it, as the badges of a README are', async () => {
     const response = await webImage(
       asked('https://example.com/badge.png'),
       reach(served(png)),
+      allowAll,
     );
     assert.strictEqual(response.status, 200);
     assert.strictEqual(response.headers.get('content-type'), 'image/png');
@@ -48,12 +52,13 @@ suite('Images of the web', () => {
     const fetched: string[] = [];
     const fetchPage =
       (inner: PageFetch): PageFetch =>
-      (url, signal) => {
+      (url, signal, addresses) => {
         fetched.push(url);
-        return inner(url, signal);
+        return inner(url, signal, addresses);
       };
     for (const [address, how] of [
       ['https://example.com/page', served('<html>', 'text/html')],
+      ['https://example.com/custom.img', served(png, 'image/x-custom')],
       ['https://example.com/gone.png', served(null, 'image/png', 404)],
       ['http://example.com/a.png', served(png)],
       ['https://inside.example/a.png', served(png)],
@@ -62,18 +67,33 @@ suite('Images of the web', () => {
       const response = await webImage(
         asked(address),
         reach(fetchPage(how), { 'inside.example': ['192.168.1.1'] }),
+        allowAll,
       );
       assert.strictEqual(response.status, 404, address);
     }
     assert.deepStrictEqual(fetched, [
       'https://example.com/page',
+      'https://example.com/custom.img',
       'https://example.com/gone.png',
     ]);
     const other = await webImage(
       new URL('app://app/viewer-file?url=https://example.com/a.png'),
       reach(served(png)),
+      allowAll,
     );
     assert.strictEqual(other.status, 404);
+    const missingTab = await webImage(
+      new URL('app://app/web-image?url=https://example.com/a.png'),
+      reach(served(png)),
+      allowAll,
+    );
+    assert.strictEqual(missingTab.status, 404);
+    const disallowed = await webImage(
+      asked('https://example.com/a.png'),
+      reach(served(png)),
+      async () => false,
+    );
+    assert.strictEqual(disallowed.status, 404);
   });
 
   test('serves no image larger than its most bytes, letting go of it as soon as it grows past them', async () => {
@@ -92,6 +112,7 @@ suite('Images of the web', () => {
     const response = await webImage(
       asked('https://example.com/huge.png'),
       reach(served(endless)),
+      allowAll,
     );
     assert.strictEqual(response.status, 404);
     assert.ok(cancelled);
@@ -102,10 +123,14 @@ suite('Images of the web', () => {
     const stalled = new ReadableStream<Uint8Array>({
       start: (controller) => controller.enqueue(png),
     });
-    const response = await webImage(asked('https://example.com/slow.png'), {
-      ...reach(served(stalled)),
-      wait: 50,
-    });
+    const response = await webImage(
+      asked('https://example.com/slow.png'),
+      {
+        ...reach(served(stalled)),
+        wait: 50,
+      },
+      allowAll,
+    );
     assert.strictEqual(response.status, 404);
   });
 
@@ -113,6 +138,7 @@ suite('Images of the web', () => {
     const response = await webImage(
       asked('https://example.com/badge.svg'),
       reach(movedBadge),
+      allowAll,
     );
     assert.strictEqual(response.status, 200);
     assert.strictEqual(response.headers.get('content-type'), 'image/svg+xml');

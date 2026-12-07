@@ -1,16 +1,130 @@
+import { byteOrderMarkOf } from '../../../components/encodings/shared/byteOrderMarks';
+import { utf16Order } from '../../../components/encodings/main/encodingDetection';
+import { fs } from '../../../lib/main/files';
 import { strings } from '../../../lib/shared/strings';
 import {
   reachedOnTheWeb,
   waitMilliseconds,
   type Reach,
 } from '../../../lib/main/webReach';
+import { maxPreviewBytes } from '../shared/protocol';
 import { webImageOf } from '../shared/webImages';
 
 export const mostWebImageBytes = 16 * 1024 * 1024;
 
-const imageTypes = /^\s*image\/[\w.+-]+/i;
+const allowedImageTypes: ReadonlySet<string> = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/avif',
+  'image/bmp',
+  'image/x-icon',
+  'image/vnd.microsoft.icon',
+  'image/svg+xml',
+]);
+
+const markdownFile = /\.(?:md|markdown)$/i;
+
+const maxCachedDocuments = 16;
+
+const urlBoundaryBefore = /[^\w+.-]/;
+
+const urlBoundaryAfter = /[\s"'`<>)\]]/;
 
 const notServed = () => new Response(strings.errors.notFound, { status: 404 });
+
+function mediaTypeOf(header: string | null): string | undefined {
+  const base = (header ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
+  return allowedImageTypes.has(base) ? base : undefined;
+}
+
+function decodedText(bytes: Buffer): string {
+  const encoding = byteOrderMarkOf(bytes) ?? utf16Order(bytes) ?? 'utf-8';
+  return new TextDecoder(encoding).decode(bytes);
+}
+
+function decodedAddress(address: string): string | undefined {
+  try {
+    return decodeURI(address);
+  } catch {
+    return undefined;
+  }
+}
+
+function containsUrl(text: string, target: string): boolean {
+  for (
+    let at = text.indexOf(target);
+    at !== -1;
+    at = text.indexOf(target, at + 1)
+  ) {
+    const before = at === 0 ? undefined : text[at - 1];
+    const after =
+      at + target.length >= text.length ? undefined : text[at + target.length];
+    if (
+      (before === undefined || urlBoundaryBefore.test(before)) &&
+      (after === undefined || urlBoundaryAfter.test(after))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export class MarkdownWebImages {
+  private readonly cache = new Map<
+    string,
+    { readonly stamp: string; readonly text: string }
+  >();
+
+  async references(
+    root: string,
+    source: string,
+    address: string,
+  ): Promise<boolean> {
+    if (!markdownFile.test(root)) {
+      return false;
+    }
+    const text = await this.textOf(source);
+    if (text === undefined) {
+      return false;
+    }
+    if (containsUrl(text, address)) {
+      return true;
+    }
+    const decoded = decodedAddress(address);
+    return decoded !== undefined && containsUrl(text, decoded);
+  }
+
+  private async textOf(source: string): Promise<string | undefined> {
+    try {
+      const stats = await fs.promises.stat(source);
+      if (!stats.isFile() || stats.size > maxPreviewBytes) {
+        return undefined;
+      }
+      const stamp = `${stats.size}:${stats.mtimeMs}`;
+      const kept = this.cache.get(source);
+      if (kept?.stamp === stamp) {
+        this.cache.delete(source);
+        this.cache.set(source, kept);
+        return kept.text;
+      }
+      const bytes = await fs.promises.readFile(source);
+      const text = decodedText(bytes).replace(/&(?:amp|#0*38|#x0*26);/gi, '&');
+      this.cache.delete(source);
+      this.cache.set(source, { stamp, text });
+      if (this.cache.size > maxCachedDocuments) {
+        const oldest = this.cache.keys().next().value;
+        if (oldest !== undefined) {
+          this.cache.delete(oldest);
+        }
+      }
+      return text;
+    } catch {
+      return undefined;
+    }
+  }
+}
 
 async function bytesUpTo(
   body: ReadableStream<Uint8Array>,
@@ -47,20 +161,27 @@ async function bytesUpTo(
   return bytes;
 }
 
-export async function webImage(url: URL, reach: Reach): Promise<Response> {
-  const address = webImageOf(url);
-  if (address === undefined) {
+export async function webImage(
+  url: URL,
+  reach: Reach,
+  allowed: (tab: string, address: string) => Promise<boolean>,
+): Promise<Response> {
+  const asked = webImageOf(url);
+  if (asked === undefined || !(await allowed(asked.tab, asked.address))) {
     return notServed();
   }
   const signal = AbortSignal.timeout(reach.wait ?? waitMilliseconds);
   try {
-    const response = await reachedOnTheWeb(address, reach, signal);
-    const type = imageTypes.exec(response?.headers.get('content-type') ?? '');
+    const response = await reachedOnTheWeb(asked.address, reach, signal);
+    const type =
+      response === undefined
+        ? undefined
+        : mediaTypeOf(response.headers.get('content-type'));
     if (
       response === undefined ||
       !response.ok ||
       response.body === null ||
-      type === null
+      type === undefined
     ) {
       await response?.body?.cancel();
       return notServed();
@@ -68,7 +189,7 @@ export async function webImage(url: URL, reach: Reach): Promise<Response> {
     const bytes = await bytesUpTo(response.body, signal);
     return bytes === undefined
       ? notServed()
-      : new Response(bytes, { headers: { 'content-type': type[0].trim() } });
+      : new Response(bytes, { headers: { 'content-type': type } });
   } catch {
     return notServed();
   }

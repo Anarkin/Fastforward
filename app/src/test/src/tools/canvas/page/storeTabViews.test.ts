@@ -185,4 +185,18 @@ suite('Canvas store keeping its tabs', () => {
       row: -3,
     });
   });
+
+  test('bounds cached web link titles in page state so the map cannot grow without limit', () => {
+    const { store } = keepingViews();
+    const titles: Record<string, string> = {};
+    for (let index = 0; index < 600; index++) {
+      titles[`https://example.com/${index}`] = `Page ${index}`;
+    }
+    store.getState().receive({ type: 'titles', titles });
+    assert.ok(store.getState().titles.size <= 500);
+    assert.strictEqual(
+      store.getState().titles.get('https://example.com/599'),
+      'Page 599',
+    );
+  });
 });

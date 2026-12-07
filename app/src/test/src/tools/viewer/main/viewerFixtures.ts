@@ -12,6 +12,7 @@ import type { TextEncoding } from '../../../../../components/encodings/shared/te
 import type { FileHistoryListed } from '../../../../../components/versions/shared/versions';
 import { fakeShell } from '../../commander/main/fakeShell';
 import type { PatternSearch } from '../../../../../lib/main/patternSearch';
+import type { Reach } from '../../../../../lib/main/webReach';
 
 export class ViewerPage implements Page {
   readonly messages: ViewerToWebview[] = [];
@@ -33,7 +34,10 @@ export class ViewerPage implements Page {
   }
 }
 
-export function viewer({ patterns }: { patterns?: PatternSearch } = {}) {
+export function viewer({
+  patterns,
+  webReach,
+}: { patterns?: PatternSearch; webReach?: Reach } = {}) {
   const watching: { file: string; changed: () => void }[] = [];
   const places = new Map<string, { place: PdfPlace; file: string }>();
   const edited: {
@@ -93,6 +97,7 @@ export function viewer({ patterns }: { patterns?: PatternSearch } = {}) {
         : { kind: 'file', file: copy };
     },
     ...(patterns !== undefined && { patterns }),
+    ...(webReach !== undefined && { webReach }),
   });
   const page = new ViewerPage();
   const { shell, pages, tabs, notices, versionsSet, tabsOpened } =

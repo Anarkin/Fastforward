@@ -57,6 +57,7 @@ export function canvas(
   gates: Gates = { saves: 0 },
   recovery?: RecoveryCopies,
   timer?: Timer,
+  titleOf?: (url: string) => Promise<string | undefined>,
 ) {
   const saved: [string, string][] = [];
   const watched = new Map<string, () => void>();
@@ -74,12 +75,14 @@ export function canvas(
       },
       codePage: () => Promise.resolve('utf-8'),
     },
-    titleOf: (url) => {
-      titled.push(url);
-      return Promise.resolve(
-        url.includes('nameless') ? undefined : `Title of ${url}`,
-      );
-    },
+    titleOf:
+      titleOf ??
+      ((url) => {
+        titled.push(url);
+        return Promise.resolve(
+          url.includes('nameless') ? undefined : `Title of ${url}`,
+        );
+      }),
     watch: (name, onChange) => {
       watched.set(name, onChange);
       return () => watched.delete(name);

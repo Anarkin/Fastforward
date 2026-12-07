@@ -4,8 +4,9 @@ import { gitEnv, gitGuards, realGit } from '../../../../lib/main/gitCommand';
 import { withEnv } from '../../../helpers/env';
 
 suite('Running git', () => {
-  test('runs git without prompting for credentials', () => {
+  test('runs git without prompting for credentials or lazy-fetching promisor objects', () => {
     assert.strictEqual(gitEnv().GIT_TERMINAL_PROMPT, '0');
+    assert.strictEqual(gitEnv().GIT_NO_LAZY_FETCH, '1');
   });
 
   test('lets git fill its output buffer instead of flushing it after every commit', () => {

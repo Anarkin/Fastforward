@@ -47,6 +47,8 @@ export function previewImages(
   return {
     path: (src) => (isWebLink(src) ? src : documentImagePath(document, src)),
     url: (path) =>
-      isWebLink(path) ? webImageUrl(path) : viewedFileUrl(tab, path, version),
+      isWebLink(path)
+        ? webImageUrl(tab, path)
+        : viewedFileUrl(tab, path, version),
   };
 }

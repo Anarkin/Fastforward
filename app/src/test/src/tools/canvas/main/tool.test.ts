@@ -713,4 +713,80 @@ suite('Canvas tool', () => {
     assert.strictEqual(page.messages.length, before);
     assert.strictEqual(tool.unsaved(tab), false);
   });
+
+  test('bounds concurrent title fetches, retries rejected fetches, and does not post titles after the tab is hidden', async () => {
+    const urls = Array.from(
+      { length: 8 },
+      (_, index) => `https://example.com/${index}`,
+    );
+    const files = {
+      [file]: JSON.stringify({
+        nodes: urls.map((url, index) => link(`n${index}`, url)),
+      }),
+    };
+    let active = 0;
+    let peak = 0;
+    let failFirst = true;
+    const pending: {
+      url: string;
+      finish: (title: string | undefined) => void;
+    }[] = [];
+    const { tool, page } = canvas(
+      files,
+      {},
+      [],
+      undefined,
+      undefined,
+      undefined,
+      (url) => {
+        if (url === urls[0] && failFirst) {
+          failFirst = false;
+          return Promise.reject(new Error('offline'));
+        }
+        active += 1;
+        peak = Math.max(peak, active);
+        return new Promise((resolve) => {
+          pending.push({
+            url,
+            finish: (title) => {
+              active -= 1;
+              resolve(title);
+            },
+          });
+        });
+      },
+    );
+    await tool.show(page, tab);
+    await tick();
+    assert.ok(peak <= 4, `peak concurrency was ${peak}`);
+    tool.hide(page);
+    while (pending.length > 0) {
+      const next = pending.shift();
+      next?.finish(`Title of ${next.url}`);
+      await tick();
+    }
+    assert.deepStrictEqual(
+      page.messages.filter((each) => each.type === 'titles'),
+      [],
+    );
+
+    await tool.show(page, tab);
+    await tick();
+    assert.strictEqual(
+      pending.some((each) => each.url === urls[0]),
+      true,
+    );
+    while (pending.length > 0) {
+      const next = pending.shift();
+      next?.finish(`Title of ${next.url}`);
+      await tick();
+    }
+    assert.ok(
+      page.messages.some(
+        (each) =>
+          each.type === 'titles' &&
+          each.titles[urls[0]] === `Title of ${urls[0]}`,
+      ),
+    );
+  });
 });

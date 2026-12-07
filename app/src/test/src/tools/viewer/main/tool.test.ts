@@ -8,6 +8,7 @@ import { ViewerPage, viewer } from './viewerFixtures';
 import { pathParts } from '../../../../../lib/shared/pathParts';
 import { strings } from '../../../../../lib/shared/strings';
 import { viewedFileUrl } from '../../../../../tools/viewer/shared/files';
+import { webImageUrl } from '../../../../../tools/viewer/shared/webImages';
 
 const hash = '0123456789abcdef0123456789abcdef01234567';
 const otherHash = 'fedcba9876543210fedcba9876543210fedcba98';
@@ -355,5 +356,80 @@ suite('Viewer tool', () => {
       { type: 'show', tab: '5', file: notes },
     ]);
     assert.strictEqual(tabsOpened.length, 2);
+  });
+
+  test('serves a web image only for an open Markdown tab whose file references that exact URL, including BOM-less UTF-16, decoded URIs, and version copies', async () => {
+    const readme = path.join(opened, 'README.md');
+    const utf16 = path.join(opened, 'utf16.md');
+    const versionCopy = path.join(opened, 'old-copy');
+    const notes = path.join(opened, 'notes.txt');
+    const badge = 'https://example.com/badge.png?a=1&b=2';
+    const spaced = 'https://example.com/my%20logo.png';
+    const utf16Badge = 'https://example.com/utf16.png';
+    const versionBadge = 'https://example.com/old.png';
+    const other = 'https://example.com/other.png';
+    fs.writeFileSync(
+      readme,
+      `# Demo\n<img src="https://example.com/badge.png?a=1&amp;b=2">\n![logo](<https://example.com/my logo.png>)\n`,
+    );
+    fs.writeFileSync(
+      utf16,
+      Buffer.from(`# UTF16\n![](${utf16Badge})\n`, 'utf16le'),
+    );
+    fs.writeFileSync(versionCopy, `# Old\n![](${versionBadge})\n`);
+    fs.writeFileSync(notes, badge);
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const fetched: string[] = [];
+    const { tool, page, tabs, versions } = viewer({
+      webReach: {
+        lookup: () => Promise.resolve(['93.184.215.14']),
+        fetchPage: (url) => {
+          fetched.push(url);
+          return Promise.resolve(
+            new Response(png, { headers: { 'content-type': 'image/png' } }),
+          );
+        },
+      },
+    });
+    versions.set(`${hash} ${readme}`, versionCopy);
+    const versionTab: Tab = {
+      id: '4',
+      tool: 'viewer',
+      root: readme,
+      version: { rev: hash, file: readme },
+    };
+    tabs.push(
+      { id: '1', tool: 'viewer', root: readme },
+      { id: '2', tool: 'viewer', root: notes },
+      { id: '3', tool: 'viewer', root: utf16 },
+      versionTab,
+    );
+    await tool.show(page, versionTab);
+
+    for (const url of [
+      webImageUrl('99', badge),
+      webImageUrl('2', badge),
+      webImageUrl('1', other),
+      webImageUrl('1', 'https://example.co'),
+      webImageUrl('1', 'https://example.com/badge.png'),
+      webImageUrl('4', badge),
+    ]) {
+      const denied = await tool.webImage(new URL(url, 'app://app'));
+      assert.strictEqual(denied.status, 404, url);
+    }
+    assert.deepStrictEqual(fetched, []);
+
+    for (const [tabId, address] of [
+      ['1', badge],
+      ['1', spaced],
+      ['3', utf16Badge],
+      ['4', versionBadge],
+    ] as const) {
+      const allowed = await tool.webImage(
+        new URL(webImageUrl(tabId, address), 'app://app'),
+      );
+      assert.strictEqual(allowed.status, 200, address);
+    }
+    assert.deepStrictEqual(fetched, [badge, spaced, utf16Badge, versionBadge]);
   });
 });

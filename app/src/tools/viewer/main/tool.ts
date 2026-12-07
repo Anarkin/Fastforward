@@ -29,7 +29,7 @@ import type { FileVersion } from '../../../shell/main/savedTabs';
 import { fs } from '../../../lib/main/files';
 import { reasonOf } from '../../../lib/main/reasons';
 import type { Reach } from '../../../lib/main/webReach';
-import { webImage } from './webImages';
+import { MarkdownWebImages, webImage } from './webImages';
 
 type VersionCopy =
   | { readonly kind: 'file'; readonly file: string }
@@ -68,6 +68,7 @@ export class ViewerTool implements Tool<'viewer'> {
   private readonly viewers: Viewers;
   private readonly messages: ViewerMessages;
   private readonly serving: Serving;
+  private readonly webImages = new MarkdownWebImages();
   private readonly copies = new Map<string, string>();
   private readonly listed = new Map<string, FileHistoryListed>();
   private readonly starts = new Map<
@@ -356,7 +357,19 @@ export class ViewerTool implements Tool<'viewer'> {
     const reach = this.access.webReach;
     return reach === undefined
       ? Promise.resolve(new Response(strings.errors.notFound, { status: 404 }))
-      : webImage(url, reach);
+      : webImage(url, reach, async (tab, address) => {
+          const viewer = this.shell
+            .tabs()
+            .find((each) => each.id === tab && each.tool === 'viewer');
+          if (viewer?.root === undefined) {
+            return false;
+          }
+          return this.webImages.references(
+            viewer.root,
+            this.copies.get(viewer.id) ?? viewer.root,
+            address,
+          );
+        });
   }
 
   private async editViewed(

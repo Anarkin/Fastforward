@@ -26,6 +26,7 @@ import { dropOf, editOf } from './edits';
 import { fileIn, nodeFilesOf, vaultOf, type FileAccess } from './nodeFiles';
 import { post } from './post';
 import { boardOf } from './reading';
+import { TitleCache } from './titleCache';
 
 export interface CanvasAccess {
   readonly sizeOf: (file: string) => Promise<number>;
@@ -84,7 +85,7 @@ export class CanvasTool implements Tool<'canvas'> {
   private readonly toldSkipped = new Set<string>();
   private readonly held = new Map<string, Held>();
   private readonly typedNodes = new Map<string, () => void>();
-  private readonly titles = new Map<string, Promise<string | undefined>>();
+  private readonly titles: TitleCache | undefined;
   private readonly turns = new Map<string, Promise<unknown>>();
   private readonly loadingRecovery = new Map<string, object>();
   private readonly watching = new Map<
@@ -92,7 +93,10 @@ export class CanvasTool implements Tool<'canvas'> {
     { readonly file: string; readonly stop: () => void }
   >();
 
-  constructor(private readonly access: CanvasAccess) {}
+  constructor(private readonly access: CanvasAccess) {
+    this.titles =
+      access.titleOf === undefined ? undefined : new TitleCache(access.titleOf);
+  }
 
   attach(shell: ShellAccess): void {
     this.shell = shell;
@@ -263,9 +267,9 @@ export class CanvasTool implements Tool<'canvas'> {
   }
 
   private postTitles(page: Page, tab: string): void {
-    const titleOf = this.access.titleOf;
+    const titles = this.titles;
     const read = this.held.get(tab)?.board.read();
-    if (titleOf === undefined || read?.kind !== 'board') {
+    if (titles === undefined || read?.kind !== 'board') {
       return;
     }
     const urls = new Set(
@@ -274,10 +278,8 @@ export class CanvasTool implements Tool<'canvas'> {
       ),
     );
     for (const url of urls) {
-      const asked = this.titles.get(url) ?? titleOf(url);
-      this.titles.set(url, asked);
-      void asked.then((title) => {
-        if (title !== undefined) {
+      void titles.read(url).then((title) => {
+        if (title !== undefined && this.shown.get(page) === tab) {
           post(page, { type: 'titles', titles: { [url]: title } });
         }
       });
