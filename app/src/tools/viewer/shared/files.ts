@@ -9,7 +9,7 @@ export function viewedFileUrl(
   if (version !== undefined) {
     query.set('version', String(version));
   }
-  return `${viewedFileRoute}?${query}`;
+  return `${viewedFileRoute}?${query.toString()}`;
 }
 
 export function viewedFileOf(

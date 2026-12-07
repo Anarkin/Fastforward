@@ -1,37 +1,15 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { afterEach, suite, test } from 'vitest';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
+import * as testDurations from '../../../scripts/testDurations.mts';
 
-type Gh = (...args: string[]) => Promise<string>;
+type Gh = Parameters<typeof testDurations.latestDurations>[0];
+type Report = Parameters<typeof testDurations.secondsOfReport>[0];
 
-interface Report {
-  readonly testResults: readonly {
-    readonly name: string;
-    readonly startTime: number;
-    readonly endTime: number;
-  }[];
-}
-
-interface TestDurations {
-  readonly artifactPrefix: string;
-  readonly reportFile: string;
-  readonly secondsOfReport: (report: Report) => Record<string, number>;
-  readonly latestDurations: (
-    gh: Gh,
-    folder: string,
-  ) => Promise<Record<string, Record<string, number>>>;
-}
-
-async function loadTestDurations(): Promise<TestDurations> {
-  const loaded: TestDurations = await import(
-    pathToFileURL(
-      path.join(__dirname, '..', '..', '..', 'scripts', 'testDurations.mts'),
-    ).href
-  );
-  return loaded;
+function loadTestDurations(): Promise<typeof testDurations> {
+  return Promise.resolve(testDurations);
 }
 
 const reportOf = (...files: readonly [string, number][]): Report => ({

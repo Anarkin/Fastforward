@@ -1,9 +1,7 @@
-import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import type { load } from 'koffi';
 import { fs } from '../../../lib/main/files';
-import { unpackedKoffi } from '../../../lib/main/unpacked';
+import { loadKoffi, unpackedKoffi } from '../../../lib/main/unpacked';
 import {
   directoryAttribute,
   hiddenAttribute,
@@ -46,9 +44,7 @@ function windowsApi(): WindowsMetadataApi | undefined {
     return cachedApi ?? undefined;
   }
   try {
-    const koffiFile = unpackedKoffi();
-    const koffi: { readonly load: typeof load } =
-      createRequire(koffiFile)(koffiFile);
+    const koffi = loadKoffi(unpackedKoffi());
     const kernel32 = koffi.load('kernel32.dll');
     cachedApi = {
       getFileAttributes: kernel32.func(

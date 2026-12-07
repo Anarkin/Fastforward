@@ -1,6 +1,7 @@
 import koffi from 'koffi';
 import type { BrowserWindow } from 'electron';
 import { gridAround, type CellGrid } from '../shell/shared/cellGrid';
+import { propertyOf } from '../lib/shared/objects';
 import { structOnce } from '../lib/main/koffiTypes';
 import { fittedSize } from './cellFit';
 import {
@@ -22,26 +23,18 @@ interface Frame {
 }
 
 const numberOf = (value: unknown, key: string): number => {
-  const read: unknown =
-    typeof value === 'object' && value !== null
-      ? Reflect.get(value, key)
-      : undefined;
+  const read = propertyOf(value, key);
   return typeof read === 'number' ? read : 0;
 };
 
-const fieldOf = (value: unknown, key: string): unknown =>
-  typeof value === 'object' && value !== null
-    ? Reflect.get(value, key)
-    : undefined;
-
 const frameOf = (value: unknown): Frame => ({
   origin: {
-    x: numberOf(fieldOf(value, 'origin'), 'x'),
-    y: numberOf(fieldOf(value, 'origin'), 'y'),
+    x: numberOf(propertyOf(value, 'origin'), 'x'),
+    y: numberOf(propertyOf(value, 'origin'), 'y'),
   },
   size: {
-    width: numberOf(fieldOf(value, 'size'), 'width'),
-    height: numberOf(fieldOf(value, 'size'), 'height'),
+    width: numberOf(propertyOf(value, 'size'), 'width'),
+    height: numberOf(propertyOf(value, 'size'), 'height'),
   },
 });
 
@@ -62,11 +55,12 @@ export function macCellSteps(): CellSteps | undefined {
   const frame = send(frameType);
   const contentOf = send(frameType, frameType);
   const setSize = send('void', sizeType);
+  const selectorOf = (name: string): unknown => selector(name);
   const selectors = {
-    window: selector('window'),
-    frame: selector('frame'),
-    content: selector('contentRectForFrameRect:'),
-    increments: selector('setContentResizeIncrements:'),
+    window: selectorOf('window'),
+    frame: selectorOf('frame'),
+    content: selectorOf('contentRectForFrameRect:'),
+    increments: selectorOf('setContentResizeIncrements:'),
   };
   const nsWindowOf = (window: BrowserWindow): unknown =>
     object(

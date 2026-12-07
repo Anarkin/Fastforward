@@ -1,9 +1,16 @@
 {
-  "extends": "./tsconfig.json",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": [],
-    "noEmit": true
+    "jsx": "react-jsx"
   },
   "include": ["src/**/page", "src/**/shared"],
-  "exclude": ["src/test"]
+  "exclude": [
+    "src/test",
+    "src/shell/page/openingWorker.ts",
+    "src/components/syntax/page/worker.ts",
+    "src/tools/commander/page/thumbnailWorker.ts",
+    "src/tools/commander/page/flatWorker.ts"
+  ]
 }

@@ -1,4 +1,5 @@
 import { ChangeSet, RangeSet, Text } from '@codemirror/state';
+import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
 import type { TextShown } from '../shared/protocol';
 import {
   isTextEncoding,
@@ -27,11 +28,11 @@ function strayEndingsOf(value: unknown): StrayEnding[] | undefined {
   }
   const strays: StrayEnding[] = [];
   for (const each of value) {
-    if (typeof each !== 'object' || each === null) {
+    if (!isRecord(each)) {
       return undefined;
     }
-    const at: unknown = Reflect.get(each, 'at');
-    const ending: unknown = Reflect.get(each, 'ending');
+    const at = ownPropertyOf(each, 'at');
+    const ending = ownPropertyOf(each, 'ending');
     if (
       !Number.isSafeInteger(at) ||
       typeof at !== 'number' ||
@@ -47,11 +48,11 @@ function strayEndingsOf(value: unknown): StrayEnding[] | undefined {
 function endingsOf(
   value: unknown,
 ): { ending: LineEnding; strayEndings: StrayEnding[] } | undefined {
-  if (typeof value !== 'object' || value === null) {
+  if (!isRecord(value)) {
     return undefined;
   }
-  const ending: unknown = Reflect.get(value, 'ending');
-  const strayEndings = strayEndingsOf(Reflect.get(value, 'strayEndings'));
+  const ending = ownPropertyOf(value, 'ending');
+  const strayEndings = strayEndingsOf(ownPropertyOf(value, 'strayEndings'));
   return isLineEnding(ending) && strayEndings !== undefined
     ? { ending, strayEndings }
     : undefined;
@@ -73,11 +74,11 @@ function keptBytesOf(value: unknown): KeptBytes[] | undefined {
   }
   const kept: KeptBytes[] = [];
   for (const each of value) {
-    if (typeof each !== 'object' || each === null) {
+    if (!isRecord(each)) {
       return undefined;
     }
-    const at: unknown = Reflect.get(each, 'at');
-    const bytes: unknown = Reflect.get(each, 'bytes');
+    const at = ownPropertyOf(each, 'at');
+    const bytes = ownPropertyOf(each, 'bytes');
     if (
       !Number.isSafeInteger(at) ||
       typeof at !== 'number' ||
@@ -96,15 +97,15 @@ export function recoveredText(
   copy: unknown,
   file: string,
 ): DecodedText | undefined {
-  if (typeof copy !== 'object' || copy === null) {
+  if (!isRecord(copy)) {
     return undefined;
   }
-  const text: unknown = Reflect.get(copy, 'text');
-  const encoding: unknown = Reflect.get(copy, 'encoding');
-  const bom: unknown = Reflect.get(copy, 'bom');
+  const text = ownPropertyOf(copy, 'text');
+  const encoding = ownPropertyOf(copy, 'encoding');
+  const bom = ownPropertyOf(copy, 'bom');
   const endings = endingsOf(copy);
-  const keptBytes = keptBytesOf(Reflect.get(copy, 'keptBytes'));
-  return Reflect.get(copy, 'file') === file &&
+  const keptBytes = keptBytesOf(ownPropertyOf(copy, 'keptBytes'));
+  return ownPropertyOf(copy, 'file') === file &&
     typeof text === 'string' &&
     isTextEncoding(encoding) &&
     typeof bom === 'boolean' &&
@@ -219,20 +220,20 @@ export class EditedText {
   }
 
   edit(update: unknown): boolean {
-    if (typeof update !== 'object' || update === null) {
+    if (!isRecord(update)) {
       return false;
     }
-    const sentGeneration: unknown = Reflect.get(update, 'generation');
+    const sentGeneration = ownPropertyOf(update, 'generation');
     if (
-      Reflect.get(update, 'version') !== this.version ||
+      ownPropertyOf(update, 'version') !== this.version ||
       (sentGeneration !== undefined && sentGeneration !== this.generation) ||
       (sentGeneration === undefined && this.generation !== 0)
     ) {
       return false;
     }
-    const sentChanges: unknown = Reflect.get(update, 'changes');
-    const sentEndings: unknown = Reflect.get(update, 'endings');
-    const sentKept: unknown = Reflect.get(update, 'kept');
+    const sentChanges = ownPropertyOf(update, 'changes');
+    const sentEndings = ownPropertyOf(update, 'endings');
+    const sentKept = ownPropertyOf(update, 'kept');
     if (
       sentChanges === undefined &&
       sentEndings === undefined &&
@@ -271,7 +272,7 @@ export class EditedText {
               this.doc,
               kept.filter(({ bytes }) => this.keptRead.has(bytesKey(bytes))),
             )
-          : RangeSet.empty;
+          : RangeSet.of([]);
     }
     this.version += 1;
     return true;

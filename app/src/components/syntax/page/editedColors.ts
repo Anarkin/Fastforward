@@ -2,7 +2,7 @@ import type { HighlighterCore } from 'shiki/core';
 import { INITIAL, type StateStack } from 'shiki/textmate';
 import { languageIds } from '../../../lib/page/languages';
 import { packedPart, type CodePart } from './parts';
-import { SyntaxRange, LineColorer, lineColorer } from './engine';
+import { type SyntaxRange, type LineColorer, lineColorer } from './engine';
 import { grammars, loadLanguages } from './grammars';
 import { sliceTime } from './slices';
 import { replacedIn } from '../../../lib/page/replacedIn';

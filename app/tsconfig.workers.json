@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "WebWorker"],
+    "types": []
+  },
+  "include": [
+    "src/shell/page/openingWorker.ts",
+    "src/components/syntax/page/worker.ts",
+    "src/tools/commander/page/thumbnailWorker.ts",
+    "src/tools/commander/page/flatWorker.ts"
+  ]
+}

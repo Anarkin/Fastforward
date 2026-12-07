@@ -4,7 +4,7 @@ import { asObsidianWrites, obsidianCanvases } from './obsidianCanvases.mts';
 import { architectureCanvases, meetingCanvases } from './canvasSamples.mts';
 import { obsidianResources } from './obsidianResources.mts';
 
-export const defaultCell = { width: 7, height: 18 } as const;
+const defaultCell = { width: 7, height: 18 } as const;
 
 type Json = Readonly<Record<string, unknown>>;
 
@@ -88,7 +88,7 @@ function hexIds(count: number): string[] {
   });
 }
 
-export const tourBoard = {
+const tourBoard = {
   nodes: [
     group('tour', cells(0, 0, 100, 22), { label: 'A tour of JSON Canvas' }),
     text(

@@ -1,59 +1,12 @@
 import * as assert from 'node:assert';
-import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { suite, test } from 'vitest';
+import * as ciRun from '../../../scripts/ciRun.mts';
 
-interface Run {
-  readonly databaseId: number;
-  readonly status: string;
-  readonly conclusion: string;
-  readonly url: string;
-}
+type Run = Parameters<typeof ciRun.failureOfPush>[1];
+type Gh = Parameters<typeof ciRun.runOfPush>[0];
 
-type Gh = (...args: string[]) => Promise<string>;
-
-interface Clock {
-  readonly now: () => number;
-  readonly pause: (milliseconds: number) => Promise<unknown>;
-}
-
-interface CiRun {
-  readonly runOfPush: (gh: Gh, commit: string) => Promise<Run | undefined>;
-  readonly runOfRelease: (
-    gh: Gh,
-    commit: string,
-    tag: string,
-  ) => Promise<Run | undefined>;
-  readonly watchRun: (
-    gh: Gh,
-    find: () => Promise<Run | undefined>,
-    clock: Clock,
-  ) => Promise<unknown>;
-  readonly watchRunToFirstFailure: (
-    gh: Gh,
-    find: () => Promise<Run | undefined>,
-    clock: Clock,
-  ) => Promise<unknown>;
-  readonly failureOfPush: (
-    commit: string,
-    run: Run,
-    failedJobs: readonly FailedJob[],
-  ) => string;
-}
-
-interface FailedJob {
-  readonly name: string;
-  readonly databaseId: number;
-  readonly started: boolean;
-}
-
-async function loadCiRun(): Promise<CiRun> {
-  const loaded: CiRun = await import(
-    pathToFileURL(
-      path.join(__dirname, '..', '..', '..', 'scripts', 'ciRun.mts'),
-    ).href
-  );
-  return loaded;
+async function loadCiRun(): Promise<typeof ciRun> {
+  return Promise.resolve(ciRun);
 }
 
 interface ListedRun extends Run {
@@ -473,5 +426,60 @@ suite('Watching a run', () => {
       run: running,
     });
     assert.strictEqual(time.now(), 3_600_000);
+  });
+
+  test('accepts null conclusion on runs, null steps on cancelled jobs, and ignores malformed JSON payloads', async () => {
+    const { runOfPush, watchRunToFirstFailure } = await loadCiRun();
+    assert.deepStrictEqual(
+      await runOfPush(
+        () =>
+          Promise.resolve(
+            JSON.stringify([
+              {
+                databaseId: 9,
+                status: 'in_progress',
+                conclusion: null,
+                url: 'https://github.com/runs/9',
+              },
+            ]),
+          ),
+        commit,
+      ),
+      {
+        databaseId: 9,
+        status: 'in_progress',
+        conclusion: '',
+        url: 'https://github.com/runs/9',
+      },
+    );
+
+    assert.strictEqual(
+      await runOfPush(
+        () => Promise.resolve(JSON.stringify([{ databaseId: 'bad' }])),
+        commit,
+      ),
+      undefined,
+    );
+
+    const nullStepsJob = {
+      name: 'test (macos-latest, 3/5)',
+      conclusion: 'cancelled',
+      databaseId: 14,
+      steps: null,
+    };
+    assert.deepStrictEqual(
+      await watchRunToFirstFailure(
+        jobsAtEachPoll([building, nullStepsJob]),
+        finding(running),
+        clock(),
+      ),
+      {
+        ended: 'failed',
+        run: running,
+        failedJobs: [
+          { name: nullStepsJob.name, databaseId: 14, started: false },
+        ],
+      },
+    );
   });
 });

@@ -2,8 +2,8 @@ import { plainOf } from '../../../lib/shared/sentences';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, suite, test } from 'vitest';
+import { plan } from '../../../../scripts/playground/filesPlan.mts';
 import { ArchiveImages } from '../../../tools/commander/main/archiveImages';
 import { Archives, type Opening } from '../../../tools/commander/main/archives';
 import {
@@ -12,18 +12,6 @@ import {
 } from '../../../tools/commander/main/sevenZip';
 import { sevenZipReader } from '../../../tools/commander/main/sevenZipReader';
 import { removeFolder, tempFolder } from '../../helpers/tempFolders';
-
-interface PlannedFile {
-  readonly kind: string;
-  readonly path: string;
-  readonly content?: () => string | Buffer;
-}
-
-interface FilesPlan {
-  readonly plan: (options: {
-    readonly platform: 'win32' | 'darwin' | 'linux';
-  }) => { readonly items: readonly PlannedFile[] };
-}
 
 const appFolder = path.join(__dirname, '..', '..', '..', '..');
 
@@ -60,23 +48,14 @@ suite('Archives of the playground of files', () => {
       .toSorted((one, other) => one.localeCompare(other));
   };
 
-  beforeAll(async () => {
+  beforeAll(() => {
     folder = tempFolder('archives-playground');
-    const { plan }: FilesPlan = await import(
-      pathToFileURL(
-        path.join(appFolder, 'scripts', 'playground', 'filesPlan.mts'),
-      ).href
-    );
     const platform =
       process.platform === 'win32' || process.platform === 'darwin'
         ? process.platform
         : 'linux';
     for (const item of plan({ platform }).items) {
-      if (
-        item.kind === 'file' &&
-        item.path.startsWith('archives/') &&
-        item.content !== undefined
-      ) {
+      if (item.kind === 'file' && item.path.startsWith('archives/')) {
         const file = path.join(folder, ...item.path.split('/'));
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, item.content());

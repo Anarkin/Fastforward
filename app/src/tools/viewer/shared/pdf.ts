@@ -1,3 +1,5 @@
+import { isRecord } from '../../../lib/shared/objects';
+
 export const pdfType = 'application/pdf';
 
 export const pdfExtensions: readonly string[] = ['pdf'];
@@ -25,7 +27,7 @@ function offsetOf(value: unknown): number | undefined {
 }
 
 export function pdfPlaceOf(value: unknown): PdfPlace | undefined {
-  if (typeof value !== 'object' || value === null) {
+  if (!isRecord(value)) {
     return undefined;
   }
   const fields = new Map(Object.entries(value));

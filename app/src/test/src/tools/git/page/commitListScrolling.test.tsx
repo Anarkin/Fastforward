@@ -28,7 +28,7 @@ import { commitInfo } from '../../../../helpers/gitValues';
 async function pageLoaded() {
   vi.resetModules();
   const loaded =
-    await import('../../../../../tools/git/page/commitListScrolling.js');
+    await import('../../../../../tools/git/page/commitListScrolling');
   return new loaded.ReportedPlaces();
 }
 

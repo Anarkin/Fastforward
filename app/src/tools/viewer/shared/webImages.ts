@@ -1,7 +1,7 @@
 export const webImageRoute = '/web-image';
 
 export function webImageUrl(tab: string, address: string): string {
-  return `${webImageRoute}?${new URLSearchParams({ tab, url: address })}`;
+  return `${webImageRoute}?${new URLSearchParams({ tab, url: address }).toString()}`;
 }
 
 export function webImageOf(

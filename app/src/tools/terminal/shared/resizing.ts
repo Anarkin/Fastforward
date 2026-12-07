@@ -1,4 +1,5 @@
 import type { Terminal } from '@xterm/headless';
+import { isRecord, propertyOf } from '../../../lib/shared/objects';
 
 interface Line {
   readonly isWrapped: boolean;
@@ -72,12 +73,8 @@ function cellsWrapped(screen: Screen, row: number, columns: number): number {
 }
 
 function moveCursor(terminal: Resizable, column: number, row: number): void {
-  const core: unknown = Reflect.get(terminal, '_core');
-  const buffer: unknown =
-    typeof core === 'object' && core !== null
-      ? Reflect.get(core, 'buffer')
-      : undefined;
-  if (typeof buffer === 'object' && buffer !== null) {
+  const buffer = propertyOf(propertyOf(terminal, '_core'), 'buffer');
+  if (isRecord(buffer)) {
     Reflect.set(buffer, 'x', column);
     Reflect.set(buffer, 'y', row);
   }

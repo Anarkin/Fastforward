@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { BaseSequencer, type TestSpecification } from 'vitest/node';
+import { isRecord } from './objects.mts';
 import { durationsFile, type Durations } from './testDurations.mts';
 
 export interface TestFile {
@@ -71,8 +72,58 @@ export function balancedShards(
   return shards.map(({ files }) => files);
 }
 
+function parsePlatformDurations(
+  value: unknown,
+): Readonly<Record<string, number>> | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const seconds: Record<string, number> = {};
+  for (const [file, duration] of Object.entries(value)) {
+    if (typeof duration === 'number') {
+      seconds[file] = duration;
+    }
+  }
+  return seconds;
+}
+
+const knownPlatforms: readonly NodeJS.Platform[] = [
+  'aix',
+  'android',
+  'darwin',
+  'freebsd',
+  'haiku',
+  'linux',
+  'openbsd',
+  'sunos',
+  'win32',
+  'cygwin',
+  'netbsd',
+];
+
+const isPlatform = (value: string): value is NodeJS.Platform =>
+  knownPlatforms.some((platform) => platform === value);
+
 export function readDurations(file = durationsFile): Durations {
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  if (!fs.existsSync(file)) {
+    return {};
+  }
+  const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!isRecord(parsed)) {
+    return {};
+  }
+  const durations: Partial<
+    Record<NodeJS.Platform, Readonly<Record<string, number>>>
+  > = {};
+  for (const [platform, value] of Object.entries(parsed)) {
+    if (isPlatform(platform)) {
+      const seconds = parsePlatformDurations(value);
+      if (seconds !== undefined) {
+        durations[platform] = seconds;
+      }
+    }
+  }
+  return durations;
 }
 
 function seeded(seed: number, key: string): number {
@@ -105,6 +156,36 @@ export function shuffledBy<T>(
 const sharing = (specification: TestSpecification): boolean =>
   !specification.project.config.isolate;
 
+export interface ShardedSpecification {
+  readonly moduleId: string;
+  readonly project: { readonly name: string };
+}
+
+export function shardSpecifications<S extends ShardedSpecification>(
+  specifications: readonly S[],
+  root: string,
+  shard: { readonly index: number; readonly count: number } | undefined,
+): S[] {
+  if (shard === undefined) {
+    return [...specifications];
+  }
+  const fileOf = (specification: S) =>
+    path.relative(root, specification.moduleId).replaceAll('\\', '/');
+  const files = specifications.map((specification) => ({
+    file: fileOf(specification),
+    project: specification.project.name,
+    workers: workersToWeighBy(specification.project.name),
+  }));
+  const shards = balancedShards(
+    weightsOf(files, readDurations()[process.platform] ?? {}),
+    shard.count,
+  );
+  const taken = new Set(shards[shard.index - 1]);
+  return specifications.filter((specification) =>
+    taken.has(fileOf(specification)),
+  );
+}
+
 export class ShardsByDuration extends BaseSequencer {
   override async sort(
     specifications: TestSpecification[],
@@ -129,27 +210,15 @@ export class ShardsByDuration extends BaseSequencer {
     ];
   }
 
-  override async shard(
+  override shard(
     specifications: TestSpecification[],
   ): Promise<TestSpecification[]> {
-    const { root, shard } = this.ctx.config;
-    if (shard === undefined) {
-      return specifications;
-    }
-    const fileOf = (specification: TestSpecification) =>
-      path.relative(root, specification.moduleId).replaceAll('\\', '/');
-    const files = specifications.map((specification) => ({
-      file: fileOf(specification),
-      project: specification.project.name,
-      workers: workersToWeighBy(specification.project.name),
-    }));
-    const shards = balancedShards(
-      weightsOf(files, readDurations()[process.platform] ?? {}),
-      shard.count,
-    );
-    const taken = new Set(shards[shard.index - 1]);
-    return specifications.filter((specification) =>
-      taken.has(fileOf(specification)),
+    return Promise.resolve(
+      shardSpecifications(
+        specifications,
+        this.ctx.config.root,
+        this.ctx.config.shard,
+      ),
     );
   }
 }

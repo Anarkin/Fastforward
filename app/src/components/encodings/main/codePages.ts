@@ -56,7 +56,7 @@ async function lookedUp(platform: NodeJS.Platform): Promise<TextEncoding> {
   if (platform !== 'win32') {
     return encodingOfLocale(locale);
   }
-  const { windowsCodePage } = await import('./windowsCodePage.js');
+  const { windowsCodePage } = await import('./windowsCodePage');
   return encodingOfCodePage(windowsCodePage(), locale);
 }
 

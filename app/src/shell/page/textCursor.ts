@@ -91,10 +91,10 @@ const measuredStyles = [
 const textStylesOf = (
   style: CSSStyleDeclaration,
 ): Readonly<Record<string, string>> =>
-  Object.fromEntries([
+  Object.fromEntries<string>([
     ...measuredStyles
       .filter((name) => name !== 'font')
-      .map((name) => [name, style[name]]),
+      .map((name): readonly [string, string] => [name, style[name]]),
     ['direction', style.direction],
   ]);
 

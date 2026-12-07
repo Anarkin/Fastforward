@@ -1,6 +1,11 @@
 import { historyField } from '@codemirror/commands';
 import { ChangeSet, StateEffect, type EditorState } from '@codemirror/state';
 import {
+  isRecord,
+  ownPropertyOf,
+  propertyOf,
+} from '../../../lib/shared/objects';
+import {
   endingEffectFromJson,
   endingEffectToJson,
   type SerializedEndingEffect,
@@ -41,18 +46,12 @@ function branchOf(
   history: unknown,
   name: 'done' | 'undone',
 ): unknown[] | undefined {
-  if (typeof history !== 'object' || history === null) {
-    return undefined;
-  }
-  const branch: unknown = Reflect.get(history, name);
+  const branch = propertyOf(history, name);
   return Array.isArray(branch) ? branch : undefined;
 }
 
 function effectsOfEvent(event: unknown): readonly StateEffect<unknown>[] {
-  if (typeof event !== 'object' || event === null) {
-    return [];
-  }
-  const effects: unknown = Reflect.get(event, 'effects');
+  const effects = propertyOf(event, 'effects');
   return Array.isArray(effects)
     ? effects.filter(
         (effect): effect is StateEffect<unknown> =>
@@ -104,11 +103,11 @@ function restoreBranch(branch: readonly unknown[], saved: unknown): void {
   }
   const seen = new Set<number>();
   for (const entry of saved) {
-    if (typeof entry !== 'object' || entry === null) {
+    if (!isRecord(entry)) {
       throw new RangeError('Invalid history effects entry');
     }
-    const at: unknown = Reflect.get(entry, 'at');
-    const effects: unknown = Reflect.get(entry, 'effects');
+    const at = ownPropertyOf(entry, 'at');
+    const effects = ownPropertyOf(entry, 'effects');
     if (
       typeof at !== 'number' ||
       !Number.isSafeInteger(at) ||
@@ -122,10 +121,9 @@ function restoreBranch(branch: readonly unknown[], saved: unknown): void {
     seen.add(at);
     const event = branch[at];
     if (
-      typeof event !== 'object' ||
-      event === null ||
-      !(Reflect.get(event, 'changes') instanceof ChangeSet) ||
-      !Array.isArray(Reflect.get(event, 'effects'))
+      !isRecord(event) ||
+      !(propertyOf(event, 'changes') instanceof ChangeSet) ||
+      !Array.isArray(propertyOf(event, 'effects'))
     ) {
       throw new RangeError('Unexpected history event shape');
     }
@@ -136,14 +134,11 @@ function restoreBranch(branch: readonly unknown[], saved: unknown): void {
 }
 
 export function restoreHistoryEffects(state: EditorState, kept: unknown): void {
-  if (typeof kept !== 'object' || kept === null) {
-    return;
-  }
-  const saved: unknown = Reflect.get(kept, 'historyEffects');
+  const saved = ownPropertyOf(kept, 'historyEffects');
   if (saved === undefined) {
     return;
   }
-  if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) {
+  if (!isRecord(saved)) {
     throw new RangeError('Invalid historyEffects');
   }
   const history = state.field(historyField, false);
@@ -152,6 +147,6 @@ export function restoreHistoryEffects(state: EditorState, kept: unknown): void {
   if (doneBranch === undefined || undoneBranch === undefined) {
     throw new RangeError('Missing history field');
   }
-  restoreBranch(doneBranch, Reflect.get(saved, 'done'));
-  restoreBranch(undoneBranch, Reflect.get(saved, 'undone'));
+  restoreBranch(doneBranch, ownPropertyOf(saved, 'done'));
+  restoreBranch(undoneBranch, ownPropertyOf(saved, 'undone'));
 }

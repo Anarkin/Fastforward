@@ -3,9 +3,9 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
 import { suite, test } from 'vitest';
+import { mainOptions, webviewOptions } from '../../../esbuild.config.mts';
 
 const appFolder = path.join(__dirname, '..', '..', '..');
 
@@ -96,8 +96,6 @@ async function packedFilesOf(moduleFolder: string): Promise<string[]> {
   );
 }
 
-type Options = (production: boolean) => esbuild.BuildOptions;
-
 type Built = esbuild.BuildResult<{ write: false; metafile: true }>;
 
 const releaseBuilds = new Map<string, Promise<Built>>();
@@ -107,17 +105,13 @@ function releaseBuild(
 ): Promise<Built> {
   let built = releaseBuilds.get(options);
   if (built === undefined) {
-    built = import(
-      pathToFileURL(path.join(appFolder, 'esbuild.config.mts')).href
-    ).then((config: Record<typeof options, Options>) =>
-      esbuild.build({
-        ...config[options](true),
-        absWorkingDir: appFolder,
-        write: false,
-        metafile: true,
-        logLevel: 'silent',
-      }),
-    );
+    built = esbuild.build({
+      ...(options === 'mainOptions' ? mainOptions(true) : webviewOptions(true)),
+      absWorkingDir: appFolder,
+      write: false,
+      metafile: true,
+      logLevel: 'silent',
+    });
     releaseBuilds.set(options, built);
   }
   return built;

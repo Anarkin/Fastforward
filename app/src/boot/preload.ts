@@ -39,4 +39,4 @@ contextBridge.exposeInMainWorld('bridge', {
     ipcRenderer.on('maximized', listener);
     return () => ipcRenderer.off('maximized', listener);
   },
-} satisfies Bridge);
+} satisfies Bridge<File>);

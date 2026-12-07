@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module';
 import {
   parentPort,
   receiveMessageOnPort,
@@ -6,7 +5,9 @@ import {
   type MessagePort,
 } from 'node:worker_threads';
 import { definitionsIn, type Koffi } from '../../../lib/main/koffiDefinitions';
+import { loadKoffi } from '../../../lib/main/unpacked';
 import { messageOf } from '../../../lib/shared/errors';
+import { ownPropertyOf } from '../../../lib/shared/objects';
 import { shellMenus, type ShellMenus } from './windowsShellMenu';
 import { registeredClass } from './windowClasses';
 import {
@@ -132,10 +133,10 @@ function pump(port: MessagePort, koffi: Koffi, shared: SharedArrayBuffer) {
 
 if (parentPort !== null) {
   const port = parentPort;
-  const where: unknown = Reflect.get(Object(workerData), 'koffi');
-  const shared: unknown = Reflect.get(Object(workerData), 'shared');
+  const where = ownPropertyOf(workerData, 'koffi');
+  const shared = ownPropertyOf(workerData, 'shared');
   if (typeof where === 'string' && shared instanceof SharedArrayBuffer) {
-    const koffi: Koffi = createRequire(where)(where);
+    const koffi: Koffi = loadKoffi(where);
     const ole32 = koffi.load('ole32.dll');
     const started = Number(
       ole32.func('int32_t OleInitialize(void *reserved)')(null),

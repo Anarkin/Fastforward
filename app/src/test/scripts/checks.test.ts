@@ -1,36 +1,12 @@
 import * as assert from 'node:assert';
-import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { suite, test } from 'vitest';
-
-interface Ended {
-  readonly code: number;
-  readonly output: string;
-}
-
-interface Checks {
-  readonly checks: readonly string[];
-  readonly runChecks: (
-    names: readonly string[],
-    run: (name: string) => Promise<Ended>,
-  ) => Promise<{ readonly code: number; readonly said: string }>;
-}
-
-async function loadChecks(): Promise<Checks> {
-  const loaded: Checks = await import(
-    pathToFileURL(
-      path.join(__dirname, '..', '..', '..', 'scripts', 'checks.mts'),
-    ).href
-  );
-  return loaded;
-}
+import { checks, runChecks } from '../../../scripts/checks.mts';
 
 const later = (milliseconds: number) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 suite('Checks run side by side', () => {
-  test('runs the format check, the lint, knip and the type check, the checks a commit waits for besides its tests', async () => {
-    const { checks } = await loadChecks();
+  test('runs the format check, the lint, knip and the type check, the checks a commit waits for besides its tests', () => {
     assert.deepStrictEqual(checks, [
       'format:check',
       'lint',
@@ -40,7 +16,6 @@ suite('Checks run side by side', () => {
   });
 
   test('starts every check at once rather than one after another, and says they passed without what they printed', async () => {
-    const { runChecks } = await loadChecks();
     let running = 0;
     let mostAtOnce = 0;
     const checked = await runChecks(['one', 'two', 'three'], async (name) => {
@@ -58,7 +33,6 @@ suite('Checks run side by side', () => {
   });
 
   test('fails once any check failed, having let the others end, and shows what each failed one printed, in the order of the checks whichever ended first', async () => {
-    const { runChecks } = await loadChecks();
     const ended: string[] = [];
     const checked = await runChecks(
       ['one', 'two', 'three', 'four'],
@@ -85,7 +59,6 @@ suite('Checks run side by side', () => {
   });
 
   test('takes a check that could not be started as failed, saying why', async () => {
-    const { runChecks } = await loadChecks();
     assert.deepStrictEqual(
       await runChecks(['one'], () =>
         Promise.reject(new Error('spawn npm ENOENT')),

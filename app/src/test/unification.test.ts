@@ -269,4 +269,8 @@ suite('Unification', () => {
     ]);
     assert.deepStrictEqual(styling(/\.chip\b/), ['shell/page/buttons.css']);
   });
+
+  test('reads properties of unknown values through the shared object guards rather than Reflect.get or Object(...), which typed every read as any', () => {
+    assert.deepStrictEqual(doing(/\bReflect\.get\b|\bObject\(/), []);
+  });
 });

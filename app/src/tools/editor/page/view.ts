@@ -236,10 +236,13 @@ export function useEditorView(
           place = placeMapped(place, update.changes);
         }
         if (update.docChanged || converted || restored) {
+          const changes: unknown = update.docChanged
+            ? update.changes.toJSON()
+            : undefined;
           editText(tab, {
             version,
             ...(generation > 0 && { generation }),
-            ...(update.docChanged && { changes: update.changes.toJSON() }),
+            ...(update.docChanged && { changes }),
             ...(converted && {
               endings: endingsSent(update.state.field(endingsField)),
             }),

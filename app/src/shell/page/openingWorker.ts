@@ -1,22 +1,15 @@
 import type { FromOpeningWorker, ToOpeningWorker } from './openingMessages';
 import { OpeningFrames } from './openingFrames';
 
-interface WorkerScope {
-  postMessage(message: FromOpeningWorker): void;
-  addEventListener(
-    type: 'message',
-    listener: (event: MessageEvent<ToOpeningWorker>) => void,
-  ): void;
-  requestAnimationFrame(run: () => void): number;
-}
-
-const scope: WorkerScope = Reflect.get(globalThis, 'self');
+const post = (message: FromOpeningWorker) => postMessage(message);
 
 const frames = new OpeningFrames({
   now: () => performance.timeOrigin + performance.now(),
-  frame: (run) => scope.requestAnimationFrame(run),
+  frame: (run) => requestAnimationFrame(run),
   outline: (path) => new Path2D(path),
-  post: (message) => scope.postMessage(message),
+  post,
 });
 
-scope.addEventListener('message', ({ data }) => frames.receive(data));
+addEventListener('message', ({ data }: MessageEvent<ToOpeningWorker>) =>
+  frames.receive(data),
+);

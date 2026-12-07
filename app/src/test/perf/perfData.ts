@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { pathToFileURL } from 'node:url';
+import { heavyFiles } from '../../../scripts/playground/heavyFiles.mts';
 import { pngChunk } from '../e2e/images';
 
 const version = 6;
@@ -162,22 +162,8 @@ interface HeavyVersions extends HeavyFile {
   readonly after: string;
 }
 
-async function heavyVersions(): Promise<readonly HeavyVersions[]> {
-  const made: { readonly heavyFiles: () => readonly HeavyVersions[] } =
-    await import(
-      pathToFileURL(
-        path.join(
-          __dirname,
-          '..',
-          '..',
-          '..',
-          'scripts',
-          'playground',
-          'heavyFiles.mts',
-        ),
-      ).href
-    );
-  return made.heavyFiles();
+function heavyVersions(): Promise<readonly HeavyVersions[]> {
+  return Promise.resolve(heavyFiles());
 }
 
 function makeHeavy(root: string, files: readonly HeavyVersions[]): void {

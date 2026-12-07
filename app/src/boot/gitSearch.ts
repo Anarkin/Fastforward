@@ -28,7 +28,7 @@ async function savedPathReader(
     return () => [];
   }
   try {
-    const { windowsSavedPath } = await import('./windowsSavedPath.js');
+    const { windowsSavedPath } = await import('./windowsSavedPath');
     const read = windowsSavedPath();
     return () => {
       try {

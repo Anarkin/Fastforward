@@ -9,7 +9,7 @@ import type { Layout } from '../../../../../tools/commander/page/layouts';
 import { inSide, sort, workPane } from './paneFixtures';
 
 vi.mock('../../../../../lib/page/virtualRows', async (importOriginal) =>
-  (await import('./listMock.js')).withListMock(importOriginal),
+  (await import('./listMock')).withListMock(importOriginal),
 );
 
 const inPane = (

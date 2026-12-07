@@ -4,8 +4,7 @@ import { suite, test } from 'vitest';
 
 suite.skipIf(process.platform !== 'win32')('Windows saved PATH', () => {
   test('reads the PATH Windows saved for the machine and the user, its variables put in, as new processes get it', async () => {
-    const { windowsSavedPath } =
-      await import('../../../boot/windowsSavedPath.js');
+    const { windowsSavedPath } = await import('../../../boot/windowsSavedPath');
     const system32 = path.join(
       process.env.SystemRoot ?? 'C:\\Windows',
       'System32',

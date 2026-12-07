@@ -76,7 +76,7 @@ import {
   keySelection,
   mergeToToggle,
   keyboardMenuTarget,
-  PendingKey,
+  type PendingKey,
   pendingSelection,
   listKeyPosition,
   commitMoveOf,

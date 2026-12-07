@@ -1,28 +1,10 @@
 import * as assert from 'node:assert';
-import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { suite, test } from 'vitest';
 import type { ScenarioResult } from '../perf/perfResults';
+import * as summary from '../../../scripts/perfSummary.mts';
 
-const appFolder = path.join(__dirname, '..', '..', '..');
-
-interface Ran {
-  readonly variant: string;
-  readonly result: ScenarioResult;
-}
-
-interface PerfSummary {
-  readonly summaryTable: (
-    ran: readonly Ran[],
-    variants: readonly string[],
-  ) => string;
-}
-
-async function perfSummary(): Promise<PerfSummary> {
-  const loaded: PerfSummary = await import(
-    pathToFileURL(path.join(appFolder, 'scripts', 'perfSummary.mts')).href
-  );
-  return loaded;
+function perfSummary(): Promise<typeof summary> {
+  return Promise.resolve(summary);
 }
 
 function scenario(

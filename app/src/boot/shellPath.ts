@@ -163,7 +163,7 @@ export function envFromOutput(output: string): ShellEnv | undefined {
     output
       .slice(start + opening.length, end)
       .split('\0')
-      .map((entry) => {
+      .map((entry): readonly [string, string] => {
         const equals = entry.indexOf('=');
         return [entry.slice(0, equals), entry.slice(equals + 1)];
       })

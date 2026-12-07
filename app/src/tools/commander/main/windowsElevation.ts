@@ -66,12 +66,14 @@ export function windowsLauncher(
     const native = shellExecuteEx();
     const { file, parameters } = elevatedCommand(execPath, appPath, address);
     const window = owner();
+    const hwnd: unknown =
+      window === undefined ? null : koffi.decode(window, 'void *');
     return new Promise((resolve) => {
       native.async(
         {
           cbSize: koffi.sizeof('SHELLEXECUTEINFOW'),
           fMask: flagNoUi | flagNoAsync,
-          hwnd: window === undefined ? null : koffi.decode(window, 'void *'),
+          hwnd,
           lpVerb: 'runas',
           lpFile: file,
           lpParameters: parameters,

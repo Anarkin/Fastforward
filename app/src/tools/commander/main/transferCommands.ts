@@ -1,4 +1,5 @@
 import * as path from 'node:path';
+import { isUnknownArray } from '../../../lib/shared/objects';
 import type { Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import type { Page, ShellAccess } from '../../../shell/main/toolContract';
@@ -107,10 +108,11 @@ export class TransferCommands {
       shown === undefined ||
       other === undefined ||
       other.folder !== target ||
-      !Array.isArray(names) ||
+      !isUnknownArray(names) ||
       names.length === 0 ||
       !names.every(
-        (name: unknown) => listedIn(shown.pane, name) !== undefined,
+        (name): name is string =>
+          typeof name === 'string' && listedIn(shown.pane, name) !== undefined,
       ) ||
       typeof move !== 'boolean'
     ) {

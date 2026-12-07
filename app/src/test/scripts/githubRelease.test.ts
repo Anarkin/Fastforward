@@ -1,28 +1,11 @@
 import * as assert from 'node:assert';
-import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { suite, test } from 'vitest';
+import * as release from '../../../scripts/githubRelease.mts';
 
-type Gh = (args: readonly string[]) => string;
+type Gh = Parameters<typeof release.draftRelease>[0];
 
-interface GithubRelease {
-  readonly draftRelease: (gh: Gh, tag: string, built: string) => void;
-  readonly uploadRelease: (
-    gh: Gh,
-    tag: string,
-    built: string,
-    files: readonly string[],
-  ) => void;
-  readonly publishRelease: (gh: Gh, tag: string, built: string) => void;
-}
-
-async function githubRelease(): Promise<GithubRelease> {
-  const loaded: GithubRelease = await import(
-    pathToFileURL(
-      path.join(__dirname, '..', '..', '..', 'scripts', 'githubRelease.mts'),
-    ).href
-  );
-  return loaded;
+function githubRelease(): Promise<typeof release> {
+  return Promise.resolve(release);
 }
 
 const built = 'a'.repeat(40);

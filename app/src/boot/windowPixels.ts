@@ -68,7 +68,7 @@ let current = byElectron;
 
 export function prepareWindowPixels(platform: NodeJS.Platform): Promise<void> {
   return platform === 'win32'
-    ? import('./windowsPixels.js').then(
+    ? import('./windowsPixels').then(
         ({ windowsPixels }) => {
           current = windowsPixels(byElectron);
         },

@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isRecord, isUnknownArray, ownPropertyOf } from './objects.mts';
 
 export const skippedFile = path.join(
   import.meta.dirname,
@@ -48,6 +49,47 @@ export function skippedOfReport(report: Report): string[] {
   );
 }
 
+function parseReport(value: unknown): Report {
+  const results = ownPropertyOf(value, 'testResults');
+  if (!isUnknownArray(results)) {
+    throw new Error('Invalid Vitest report');
+  }
+  return {
+    testResults: results.map((entry) => {
+      const name = ownPropertyOf(entry, 'name');
+      const assertions = ownPropertyOf(entry, 'assertionResults');
+      if (typeof name !== 'string' || !isUnknownArray(assertions)) {
+        throw new Error('Invalid Vitest test result');
+      }
+      return {
+        name,
+        assertionResults: assertions.map((assertion) => {
+          const fullName = ownPropertyOf(assertion, 'fullName');
+          const status = ownPropertyOf(assertion, 'status');
+          if (typeof fullName !== 'string' || typeof status !== 'string') {
+            throw new Error('Invalid Vitest assertion result');
+          }
+          return { fullName, status };
+        }),
+      };
+    }),
+  };
+}
+
+function parseCounts(value: unknown): Readonly<Record<string, number>> {
+  if (!isRecord(value)) {
+    throw new Error('Invalid skipped counts');
+  }
+  const counts: Record<string, number> = {};
+  for (const [platform, count] of Object.entries(value)) {
+    if (typeof count !== 'number') {
+      throw new Error(`Invalid skipped count for ${platform}`);
+    }
+    counts[platform] = count;
+  }
+  return counts;
+}
+
 export function skippedIn(folder: string): Skipped {
   const skipped: Record<string, string[]> = {};
   for (const shard of fs.readdirSync(folder).toSorted()) {
@@ -57,8 +99,8 @@ export function skippedIn(folder: string): Skipped {
     if (platform === undefined) {
       continue;
     }
-    const report: Report = JSON.parse(
-      fs.readFileSync(path.join(folder, shard, reportFile), 'utf8'),
+    const report = parseReport(
+      JSON.parse(fs.readFileSync(path.join(folder, shard, reportFile), 'utf8')),
     );
     skipped[platform] = [
       ...(skipped[platform] ?? []),
@@ -94,7 +136,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   }
   const changed = skipsChanged(
     skippedIn(folder),
-    JSON.parse(fs.readFileSync(skippedFile, 'utf8')),
+    parseCounts(JSON.parse(fs.readFileSync(skippedFile, 'utf8'))),
   );
   for (const line of changed) {
     console.error(line);

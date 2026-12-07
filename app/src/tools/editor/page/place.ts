@@ -1,4 +1,5 @@
 import { gridOf } from './grid';
+import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
 import { textAdvance } from './rows';
 import { rowsBefore, stillAt, stillPlaced } from '../../../lib/page/zoom';
 import { scrolledThrough } from './scroll';
@@ -23,16 +24,13 @@ const placeNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
 export function placeIn(kept: unknown): EditorPlace | undefined {
-  const place: unknown =
-    typeof kept === 'object' && kept !== null
-      ? Reflect.get(kept, 'place')
-      : undefined;
-  if (typeof place !== 'object' || place === null) {
+  const place = ownPropertyOf(kept, 'place');
+  if (!isRecord(place)) {
     return undefined;
   }
-  const from: unknown = Reflect.get(place, 'from');
-  const offset: unknown = Reflect.get(place, 'offset');
-  const left: unknown = Reflect.get(place, 'left');
+  const from = ownPropertyOf(place, 'from');
+  const offset = ownPropertyOf(place, 'offset');
+  const left = ownPropertyOf(place, 'left');
   return placeNumber(from) && placeNumber(offset)
     ? { from, offset, ...(placeNumber(left) && left > 0 && { left }) }
     : undefined;

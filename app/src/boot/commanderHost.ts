@@ -107,7 +107,7 @@ export function commanderToolOf({
         let quitRegistered = false;
         return async (file: string) => {
           const cloud =
-            await import('../tools/commander/main/windowsCloudFiles.js');
+            await import('../tools/commander/main/windowsCloudFiles');
           if (!quitRegistered) {
             quitRegistered = true;
             app.once('will-quit', () => cloud.closeGoogleDriveStreams());
@@ -117,7 +117,7 @@ export function commanderToolOf({
       })(),
       binOff: async (folder: string) =>
         (
-          await import('../tools/commander/main/windowsRecycleBin.js')
+          await import('../tools/commander/main/windowsRecycleBin')
         ).windowsRecycleBinOff(folder),
     }),
     freeSpace: freeSpaceOf,
@@ -136,7 +136,7 @@ export function commanderToolOf({
     ...(process.platform === 'win32' && {
       elevate: async () => {
         const { windowsLauncher } =
-          await import('../tools/commander/main/windowsElevation.js');
+          await import('../tools/commander/main/windowsElevation');
         return elevatedFileSystem(
           windowsLauncher(
             process.execPath,
@@ -199,7 +199,7 @@ export function commanderToolOf({
     ...(process.platform === 'win32' && {
       knownFolder: async (name: string) =>
         (
-          await import('../tools/commander/main/windowsKnownFolders.js')
+          await import('../tools/commander/main/windowsKnownFolders')
         ).windowsKnownFolder(name),
     }),
   });

@@ -1,5 +1,5 @@
-import { createRequire } from 'node:module';
 import type { load } from 'koffi';
+import { loadKoffi } from '../../../lib/main/unpacked';
 
 export type ProcessHolder = (pid: number) => (() => void) | undefined;
 
@@ -31,7 +31,7 @@ export function processHolderAt(koffi: string | undefined): ProcessHolder {
     if (koffi === undefined) {
       return undefined;
     }
-    holder ??= windowsProcessHolder(createRequire(koffi)(koffi));
+    holder ??= windowsProcessHolder(loadKoffi(koffi));
     return holder(pid);
   };
 }

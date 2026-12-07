@@ -1,10 +1,9 @@
 {
-  "extends": "./tsconfig.json",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2024"],
-    "types": ["node"],
-    "noEmit": true
+    "types": ["node"]
   },
   "include": ["src"],
-  "exclude": ["src/**/page", "src/test"]
+  "exclude": ["src/**/page", "src/boot/preload.ts", "src/test"]
 }

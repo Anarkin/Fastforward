@@ -88,7 +88,7 @@ export function shellMenuThread(
         waiting.get(answer.shown)?.({ failed: answer.failed });
         waiting.delete(answer.shown);
       });
-      worker.on('error', (error) => ended(error.message, false));
+      worker.on('error', (error: Error) => ended(error.message, false));
       worker.on('exit', (code) => {
         ended(
           `exit ${code}`,

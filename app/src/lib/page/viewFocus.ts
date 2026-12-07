@@ -1,3 +1,4 @@
+import { isUnknownArray } from '../shared/objects';
 import { maxViewText } from '../shared/searchOptions';
 import { useEffect, useEffectEvent, type RefObject } from 'react';
 import { restoreWhen } from './restore';
@@ -85,10 +86,10 @@ const direction = oneOf(directions);
 
 const caretSchema: Schema<NonNullable<KeptFocus['selection']>> = {
   decode: (value) => {
-    if (!Array.isArray(value) || value.length !== 3) {
+    if (!isUnknownArray(value) || value.length !== 3) {
       return undefined;
     }
-    const [start, end, way]: unknown[] = value;
+    const [start, end, way] = value;
     const from = place.decode(start);
     const to = place.decode(end);
     const toward = direction.decode(way);

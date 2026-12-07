@@ -277,7 +277,7 @@ const planeEnds = Array.from({ length: 17 }, (_, plane) => [
   plane * 0x10000 + 0xffff,
 ]).flat();
 
-export const invisibleGroups: readonly InvisibleGroup[] = [
+const invisibleGroups: readonly InvisibleGroup[] = [
   {
     title:
       'C0 controls; LF and CR end lines, and NUL is in the hex samples, as the viewer takes a file holding it for bytes',
@@ -343,7 +343,7 @@ interface DrawingRule {
   readonly samples?: readonly string[];
 }
 
-export const drawingRules: readonly DrawingRule[] = [
+const drawingRules: readonly DrawingRule[] = [
   {
     title: 'The space: a dot the app draws, only while whitespace is shown',
     codes: [0x20],

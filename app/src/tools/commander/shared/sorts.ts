@@ -1,3 +1,5 @@
+import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
+
 export const sortColumns = ['name', 'extension', 'size', 'date'] as const;
 
 export type SortColumn = (typeof sortColumns)[number];
@@ -12,10 +14,9 @@ export type Sorts = Readonly<Record<'left' | 'right', Sort>>;
 
 export function isSort(value: unknown): value is Sort {
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    sortColumns.some((column) => column === Reflect.get(value, 'column')) &&
-    typeof Reflect.get(value, 'descending') === 'boolean' &&
-    typeof Reflect.get(value, 'groupByColor') === 'boolean'
+    isRecord(value) &&
+    sortColumns.some((column) => column === ownPropertyOf(value, 'column')) &&
+    typeof ownPropertyOf(value, 'descending') === 'boolean' &&
+    typeof ownPropertyOf(value, 'groupByColor') === 'boolean'
   );
 }

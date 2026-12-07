@@ -1,3 +1,4 @@
+import { isUnknownArray } from '../../../lib/shared/objects';
 import {
   plainSearch,
   searchSchema,
@@ -122,7 +123,8 @@ export function drawnPlaceFor(
 }
 
 function languageScopeOf(key: string): string {
-  const [scope]: unknown[] = JSON.parse(key);
+  const parsed: unknown = JSON.parse(key);
+  const scope = isUnknownArray(parsed) ? parsed[0] : undefined;
   return typeof scope !== 'string' ? key : scope;
 }
 

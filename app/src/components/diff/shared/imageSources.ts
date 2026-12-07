@@ -21,7 +21,7 @@ export function imageUrl(
   if (disk) {
     query.set('disk', '1');
   }
-  return `${route}?${query}`;
+  return `${route}?${query.toString()}`;
 }
 
 export function imageSourceOf(

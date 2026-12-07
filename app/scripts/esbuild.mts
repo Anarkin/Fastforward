@@ -44,7 +44,13 @@ const restartApp: esbuild.Plugin = {
         await quitApp(app);
       }
       await webviewBuild.promise;
-      const electron: string = createRequire(import.meta.url)('electron');
+      const requireModule: (name: string) => unknown = createRequire(
+        import.meta.url,
+      );
+      const electron = requireModule('electron');
+      if (typeof electron !== 'string') {
+        throw new Error('Could not resolve electron executable');
+      }
       app = spawn(electron, ['.'], {
         stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
         env: { ...process.env, [`${brand.envPrefix}DEV`]: '1' },

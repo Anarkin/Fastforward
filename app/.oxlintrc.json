@@ -16,6 +16,11 @@
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
     "typescript/await-thenable": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-call": "error",
     "unicorn/require-post-message-target-origin": "off",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
@@ -153,8 +158,19 @@
       }
     },
     {
+      "files": ["scripts/**"],
+      "rules": {
+        "typescript/consistent-type-imports": "error"
+      }
+    },
+    {
       "files": ["src/test/**"],
       "rules": {
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
         "no-underscore-dangle": [
           "error",
           {

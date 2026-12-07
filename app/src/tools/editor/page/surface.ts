@@ -1,4 +1,5 @@
 import { onPixel } from '../../../lib/page/pixelBoxes';
+import { ownPropertyOf } from '../../../lib/shared/objects';
 import { drawnTabSize } from './indent';
 import {
   ChangeSet,
@@ -659,7 +660,7 @@ export class EditorSurface {
       if (event.defaultPrevented) {
         return;
       }
-      const handler: unknown = Reflect.get(each, name);
+      const handler = ownPropertyOf(each, name);
       if (
         typeof handler === 'function' &&
         Reflect.apply(handler, each, [event, this]) === true

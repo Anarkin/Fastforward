@@ -174,20 +174,28 @@ async function started(): Promise<void> {
     for (;;) {
       const names = await page.evaluate(() =>
         [...document.querySelectorAll('.commander-layer')].flatMap((layer) => {
-          const seen: unknown = Reflect.get(layer, 'seenLines');
+          const seen = 'seenLines' in layer ? layer.seenLines : undefined;
           const lines: unknown =
             typeof seen === 'function' ? Reflect.apply(seen, layer, []) : [];
           return Array.isArray(lines)
-            ? lines.map((line: unknown) =>
-                ['name', 'extension']
-                  .map((key) =>
-                    typeof line === 'object' && line !== null
-                      ? Reflect.get(line, key)
-                      : undefined,
+            ? lines.map((line: unknown) => {
+                const name =
+                  typeof line === 'object' && line !== null && 'name' in line
+                    ? line.name
+                    : undefined;
+                const extension =
+                  typeof line === 'object' &&
+                  line !== null &&
+                  'extension' in line
+                    ? line.extension
+                    : undefined;
+                return [name, extension]
+                  .filter(
+                    (part): part is string =>
+                      typeof part === 'string' && part !== '',
                   )
-                  .filter((part) => typeof part === 'string' && part !== '')
-                  .join('.'),
-              )
+                  .join('.');
+              })
             : [];
         }),
       );

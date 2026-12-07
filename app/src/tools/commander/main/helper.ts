@@ -1,10 +1,9 @@
-import { createRequire } from 'node:module';
 import * as net from 'node:net';
 import * as path from 'node:path';
-import type { load } from 'koffi';
 import { codeOf, messageOf } from '../../../lib/shared/errors';
+import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
 import { fs } from '../../../lib/main/files';
-import { unpackedKoffi } from '../../../lib/main/unpacked';
+import { loadKoffi, unpackedKoffi } from '../../../lib/main/unpacked';
 import type { FileSystem } from './fileSystem';
 import {
   lines,
@@ -46,9 +45,7 @@ function probeWindowsServer(
     return () => undefined;
   }
   try {
-    const koffiFile = unpackedKoffi();
-    const koffi: { readonly load: typeof load } =
-      createRequire(koffiFile)(koffiFile);
+    const koffi = loadKoffi(unpackedKoffi());
     const kernel32 = koffi.load('kernel32.dll');
     const createFile = kernel32.func(createFileSignature);
     const getPipePid = kernel32.func(
@@ -138,16 +135,12 @@ export function windowsServerMatches(
 }
 
 export function isRequest(value: unknown): value is Request {
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    typeof Reflect.get(value, 'id') !== 'number'
-  ) {
+  if (!isRecord(value) || typeof ownPropertyOf(value, 'id') !== 'number') {
     return false;
   }
-  const folder: unknown = Reflect.get(value, 'folder');
-  const watch: unknown = Reflect.get(value, 'watch');
-  return Reflect.get(value, 'unwatch') === true
+  const folder = ownPropertyOf(value, 'folder');
+  const watch = ownPropertyOf(value, 'watch');
+  return ownPropertyOf(value, 'unwatch') === true
     ? folder === undefined
     : typeof folder === 'string' &&
         path.isAbsolute(folder) &&

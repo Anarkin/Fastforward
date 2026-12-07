@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isUnknownArray, ownPropertyOf } from './objects.mts';
 import { ghCli, type Gh } from './ciRun.mts';
 
 export type Durations = Readonly<
@@ -50,11 +51,33 @@ export function secondsOfReport(report: Report): Record<string, number> {
   );
 }
 
+function parseReport(value: unknown): Report {
+  const results = ownPropertyOf(value, 'testResults');
+  if (!isUnknownArray(results)) {
+    throw new Error('Invalid Vitest duration report');
+  }
+  return {
+    testResults: results.map((entry) => {
+      const name = ownPropertyOf(entry, 'name');
+      const startTime = ownPropertyOf(entry, 'startTime');
+      const endTime = ownPropertyOf(entry, 'endTime');
+      if (
+        typeof name !== 'string' ||
+        typeof startTime !== 'number' ||
+        typeof endTime !== 'number'
+      ) {
+        throw new Error('Invalid Vitest duration entry');
+      }
+      return { name, startTime, endTime };
+    }),
+  };
+}
+
 export async function latestDurations(
   gh: Gh,
   folder: string,
 ): Promise<Durations> {
-  const [run]: readonly { readonly databaseId: number }[] = JSON.parse(
+  const parsedRuns: unknown = JSON.parse(
     await gh(
       'run',
       'list',
@@ -70,9 +93,13 @@ export async function latestDurations(
       'databaseId',
     ),
   );
-  if (run === undefined) {
+  const runId = isUnknownArray(parsedRuns)
+    ? ownPropertyOf(parsedRuns[0], 'databaseId')
+    : undefined;
+  if (typeof runId !== 'number') {
     throw new Error('No run of CI on main has passed to read durations from');
   }
+  const run = { databaseId: runId };
   const artifacts = (
     await gh(
       'api',
@@ -105,7 +132,7 @@ export async function latestDurations(
     if (platform !== undefined && fs.existsSync(report)) {
       const merged = (byPlatform[platform] ??= {});
       const seconds = secondsOfReport(
-        JSON.parse(fs.readFileSync(report, 'utf8')),
+        parseReport(JSON.parse(fs.readFileSync(report, 'utf8'))),
       );
       const twice = Object.keys(seconds).filter((file) => file in merged);
       if (twice.length > 0) {

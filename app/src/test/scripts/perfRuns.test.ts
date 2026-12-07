@@ -1,30 +1,9 @@
 import * as assert from 'node:assert';
-import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { suite, test } from 'vitest';
+import * as runs from '../../../scripts/perfRuns.mts';
 
-const appFolder = path.join(__dirname, '..', '..', '..');
-
-interface RunArgs {
-  readonly runs: number;
-  readonly against: string | undefined;
-  readonly vitest: readonly string[];
-}
-
-interface PerfRuns {
-  readonly parseRunArgs: (args: readonly string[]) => RunArgs;
-  readonly variantName: (ref: string) => string;
-  readonly runOrder: (
-    variants: readonly string[],
-    rounds: number,
-  ) => { readonly variant: string; readonly round: number }[];
-}
-
-async function perfRuns(): Promise<PerfRuns> {
-  const loaded: PerfRuns = await import(
-    pathToFileURL(path.join(appFolder, 'scripts', 'perfRuns.mts')).href
-  );
-  return loaded;
+function perfRuns(): Promise<typeof runs> {
+  return Promise.resolve(runs);
 }
 
 suite('Running the perf scenarios several times', () => {

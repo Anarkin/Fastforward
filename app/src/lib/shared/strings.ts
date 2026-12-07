@@ -1697,6 +1697,7 @@ export const strings = {
     outsideRepository: (path: string) => `${path} is outside the repository`,
     notInCommit: (path: string, hash: string) => `${path} is not in ${hash}`,
     notObject: (file: string) => `${file} is not a JSON object`,
+    invalidSettings: (file: string) => `${file} has invalid default settings`,
     commandScriptMissing: (file: string) =>
       `The ${brand.command} of ${brand.name} is missing from ${file}`,
     notFound: 'Not found',

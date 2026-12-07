@@ -1,4 +1,5 @@
 import { invertedEffects } from '@codemirror/commands';
+import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
 import {
   RangeSet,
   StateEffect,
@@ -96,11 +97,11 @@ function validKept(value: unknown): readonly KeptBytes[] | undefined {
   const kept: KeptBytes[] = [];
   const seen = new Set<number>();
   for (const item of value) {
-    if (typeof item !== 'object' || item === null) {
+    if (!isRecord(item)) {
       return undefined;
     }
-    const at: unknown = Reflect.get(item, 'at');
-    const bytes: unknown = Reflect.get(item, 'bytes');
+    const at = ownPropertyOf(item, 'at');
+    const bytes = ownPropertyOf(item, 'bytes');
     if (
       typeof at !== 'number' ||
       !Number.isSafeInteger(at) ||
@@ -127,14 +128,10 @@ function validKept(value: unknown): readonly KeptBytes[] | undefined {
 export function keptEffectFromJson(
   value: unknown,
 ): StateEffect<unknown> | undefined {
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    Reflect.get(value, 'type') !== 'restoredKept'
-  ) {
+  if (!isRecord(value) || ownPropertyOf(value, 'type') !== 'restoredKept') {
     return undefined;
   }
-  const kept = validKept(Reflect.get(value, 'kept'));
+  const kept = validKept(ownPropertyOf(value, 'kept'));
   if (kept === undefined) {
     throw new RangeError('Invalid restoredKept history effect');
   }

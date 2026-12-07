@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { isRecord, isUnknownArray, ownPropertyOf } from './objects.mts';
 
 export interface Run {
   readonly databaseId: number;
@@ -61,11 +62,51 @@ const realClock: Clock = {
   pause: (milliseconds) => setTimeout(milliseconds),
 };
 
+function parseRun(value: unknown): Run | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const databaseId = ownPropertyOf(value, 'databaseId');
+  const status = ownPropertyOf(value, 'status');
+  const conclusion = ownPropertyOf(value, 'conclusion');
+  const url = ownPropertyOf(value, 'url');
+  return typeof databaseId === 'number' &&
+    typeof status === 'string' &&
+    (conclusion === null || typeof conclusion === 'string') &&
+    typeof url === 'string'
+    ? { databaseId, status, conclusion: conclusion ?? '', url }
+    : undefined;
+}
+
+function parseJob(value: unknown): Job | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const name = ownPropertyOf(value, 'name');
+  const conclusion = ownPropertyOf(value, 'conclusion');
+  const databaseId = ownPropertyOf(value, 'databaseId');
+  const steps = ownPropertyOf(value, 'steps');
+  if (
+    typeof name !== 'string' ||
+    (conclusion !== null && typeof conclusion !== 'string') ||
+    typeof databaseId !== 'number' ||
+    (steps !== undefined && steps !== null && !isUnknownArray(steps))
+  ) {
+    return undefined;
+  }
+  return {
+    name,
+    conclusion,
+    databaseId,
+    ...(isUnknownArray(steps) && { steps }),
+  };
+}
+
 async function latestRun(
   gh: Gh,
   filters: readonly string[],
 ): Promise<Run | undefined> {
-  const runs: readonly Run[] = JSON.parse(
+  const parsed: unknown = JSON.parse(
     await gh(
       'run',
       'list',
@@ -76,7 +117,7 @@ async function latestRun(
       'databaseId,status,conclusion,url',
     ),
   );
-  return runs[0];
+  return isUnknownArray(parsed) ? parseRun(parsed[0]) : undefined;
 }
 
 export const runOfPush = (gh: Gh, commit: string) =>
@@ -154,10 +195,18 @@ const saidBy = (error: unknown) =>
 
 async function failedJobsOf(gh: Gh, run: Run): Promise<readonly FailedJob[]> {
   try {
-    const { jobs }: { readonly jobs: readonly Job[] } = JSON.parse(
+    const parsed: unknown = JSON.parse(
       await gh('run', 'view', String(run.databaseId), '--json', 'jobs'),
     );
-    return jobs
+    const rawJobs = ownPropertyOf(parsed, 'jobs');
+    if (!isUnknownArray(rawJobs)) {
+      return [];
+    }
+    return rawJobs
+      .flatMap((entry) => {
+        const job = parseJob(entry);
+        return job === undefined ? [] : [job];
+      })
       .filter((job) => !notFailed.includes(job.conclusion))
       .map((job) => ({
         name: job.name,

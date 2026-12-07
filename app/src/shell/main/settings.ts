@@ -1,13 +1,68 @@
 import { appFs as fs } from '../../lib/main/appFiles';
-import type { ThemeColors, ToolSettings } from '../shared/tools';
+import {
+  themeColorsSchema,
+  toolSettingsSchema,
+  type ThemeColors,
+  type ToolSettings,
+} from '../shared/tools';
 import { strings } from '../../lib/shared/strings';
 import type { TextView } from '../shared/views';
-import type { CursorLook } from '../../lib/shared/cursorSettings';
-import { isObject } from '../../lib/main/json';
+import { cursorStyles, type CursorLook } from '../../lib/shared/cursorSettings';
+import { isRecord } from '../../lib/shared/objects';
+import {
+  count,
+  flag,
+  oneOf,
+  record,
+  text,
+  type Schema,
+} from '../../lib/shared/schema';
 
 export const themes = ['auto', 'light', 'dark'] as const;
 
 export type Theme = (typeof themes)[number];
+
+export const lineHeightBounds = [0.5, 10] as const;
+
+export const cursorWidthBounds = [1, 16] as const;
+
+export const tabSizeBounds = [1, 16] as const;
+
+export const wheelRowsBounds = [1, 50] as const;
+
+export const recentFoldersBounds = [0, 50] as const;
+
+export const tipDelayBounds = [0, 10_000] as const;
+
+export const noticeSecondsBounds = [1, 3600] as const;
+
+const closers: Readonly<Record<string, string>> = { '(': ')', '[': ']' };
+
+const readsPastValue = /[\\\p{Cc}]|\/\*/u;
+
+export function isCssValue(value: string): boolean {
+  if (readsPastValue.test(value)) {
+    return false;
+  }
+  const open: string[] = [];
+  let quote: string | undefined;
+  for (const character of value) {
+    if (quote !== undefined) {
+      quote = character === quote ? undefined : quote;
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else if (character in closers) {
+      open.push(closers[character]);
+    } else if (character === ')' || character === ']') {
+      if (open.pop() !== character) {
+        return false;
+      }
+    } else if (character === ';' || character === '{' || character === '}') {
+      return false;
+    }
+  }
+  return quote === undefined && open.length === 0;
+}
 
 interface NoticeSeconds {
   readonly leastSeconds: number;
@@ -53,11 +108,105 @@ export interface Settings {
   readonly colors: ThemeColors;
 }
 
+const bounded = ([min, max]: readonly [number, number]): Schema<number> =>
+  count({ min, max });
+
+const cssValueSchema: Schema<string> = {
+  decode: (value) =>
+    typeof value === 'string' && isCssValue(value) ? value : undefined,
+  encode: (value) => (isCssValue(value) ? value : undefined),
+};
+
+const noticeSecondsSchema: Schema<NoticeSeconds> = record(
+  {
+    leastSeconds: bounded(noticeSecondsBounds),
+    mostSeconds: bounded(noticeSecondsBounds),
+  },
+  { strict: true },
+);
+
+const settingsSchema: Schema<Settings> = record(
+  {
+    tabs: record(
+      { recentFolders: bounded(recentFoldersBounds) },
+      { strict: true },
+    ),
+    windows: record(
+      {
+        openingAnimation: flag(),
+        taskbarButtonPerWindow: flag(),
+      },
+      { strict: true },
+    ),
+    theme: oneOf(themes),
+    dateFormat: text(),
+    scrolling: record(
+      {
+        wheelRows: bounded(wheelRowsBounds),
+        smooth: flag(),
+        smoothSnap: flag(),
+        scrollbarSize: cssValueSchema,
+        scrollbarSizeWithMarkers: cssValueSchema,
+      },
+      { strict: true },
+    ),
+    tooltips: record(
+      {
+        delayMilliseconds: bounded(tipDelayBounds),
+        characterDelayMilliseconds: bounded(tipDelayBounds),
+      },
+      { strict: true },
+    ),
+    notices: record(
+      {
+        info: noticeSecondsSchema,
+        error: noticeSecondsSchema,
+      },
+      { strict: true },
+    ),
+    cursor: record(
+      {
+        style: oneOf(cursorStyles),
+        width: bounded(cursorWidthBounds),
+        blink: flag(),
+      },
+      { strict: true },
+    ),
+    text: record(
+      {
+        wordWrap: flag(),
+        showWhitespace: flag(),
+        highlightSyntax: flag(),
+        highlightOccurrences: flag(),
+        tabSize: bounded(tabSizeBounds),
+      },
+      { strict: true },
+    ),
+    tools: toolSettingsSchema(cssValueSchema),
+    fonts: record(
+      {
+        family: cssValueSchema,
+        size: cssValueSchema,
+        lineHeight: bounded(lineHeightBounds),
+        monospaceFamily: cssValueSchema,
+        monospaceSize: cssValueSchema,
+        monospaceLineHeight: bounded(lineHeightBounds),
+      },
+      { strict: true },
+    ),
+    colors: themeColorsSchema(cssValueSchema),
+  },
+  { strict: true },
+);
+
 export function readDefaults(file: string): Settings {
   const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (!isObject(parsed)) {
+  if (!isRecord(parsed)) {
     throw new Error(strings.errors.notObject(file));
   }
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return parsed as unknown as Settings;
+  const settings = settingsSchema.decode(parsed);
+  if (settings === undefined) {
+    throw new Error(strings.errors.invalidSettings(file));
+  }
+  return settings;
 }

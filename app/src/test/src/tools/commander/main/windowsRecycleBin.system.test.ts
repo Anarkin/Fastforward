@@ -7,7 +7,7 @@ import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 suite.skipIf(process.platform !== 'win32')('Files Recycle Bin', () => {
   test('finds the volume of a folder as mountvol names the volume of its drive', async () => {
     const { windowsRegistry } =
-      await import('../../../../../tools/commander/main/windowsRecycleBin.js');
+      await import('../../../../../tools/commander/main/windowsRecycleBin');
     const folder = tempFolder('recycle-bin');
     try {
       const drive = path.parse(folder).root;
@@ -23,7 +23,7 @@ suite.skipIf(process.platform !== 'win32')('Files Recycle Bin', () => {
 
   test('reads a number from the registry, and nothing for a value missing or of another type', async () => {
     const { windowsRegistry } =
-      await import('../../../../../tools/commander/main/windowsRecycleBin.js');
+      await import('../../../../../tools/commander/main/windowsRecycleBin');
     const { number } = windowsRegistry();
     const version = 'Software\\Microsoft\\Windows NT\\CurrentVersion';
     assert.strictEqual(

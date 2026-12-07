@@ -43,6 +43,7 @@ import { keptField, keptFrom, keptUndone } from './undecodedBytes';
 import { historyEffectsToJson, restoreHistoryEffects } from './historyEffects';
 import { type Encoded } from './encodings';
 import { type EditorPlace } from './place';
+import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
 import type { CursorLook } from '../../../lib/shared/cursorSettings';
 
 export interface EditedTab {
@@ -193,13 +194,13 @@ export function keptJson(
   place: EditorPlace | undefined,
 ): unknown {
   const json: unknown = state.toJSON({ history: historyField });
-  if (typeof json !== 'object' || json === null) {
+  if (!isRecord(json)) {
     return undefined;
   }
   const historyEffects = historyEffectsToJson(state);
   return {
-    selection: Reflect.get(json, 'selection'),
-    history: Reflect.get(json, 'history'),
+    selection: ownPropertyOf(json, 'selection'),
+    history: ownPropertyOf(json, 'history'),
     ...(historyEffects !== undefined && { historyEffects }),
     ...(place !== undefined && { place }),
   };

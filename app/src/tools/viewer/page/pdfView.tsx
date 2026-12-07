@@ -92,7 +92,7 @@ export function PdfPane({
     }
     setFailure(undefined);
     const leaving = new AbortController();
-    void Promise.all([import('./pdfDocument.js'), styles.current?.loaded]).then(
+    void Promise.all([import('./pdfDocument'), styles.current?.loaded]).then(
       ([{ showPdf, pdfFailure }]) => {
         if (leaving.signal.aborted) {
           return;

@@ -1,6 +1,12 @@
 import { isObject } from '../../lib/main/json';
 import type { FileColor } from '../../lib/shared/fileColors';
-import type { Settings } from './settings';
+import {
+  noticeSecondsBounds,
+  recentFoldersBounds,
+  tipDelayBounds,
+  wheelRowsBounds,
+  type Settings,
+} from './settings';
 import type { UserSettings } from './userSettings';
 import type { ImageView, TextView } from '../shared/views';
 import {
@@ -13,12 +19,6 @@ import type { ToolId } from '../shared/tools';
 import type { Layout } from './windows';
 import type { Store } from './stateFile';
 import { savedLayout, savedTabOf, sameTab, type SavedTab } from './savedTabs';
-import {
-  noticeSecondsBounds,
-  recentFoldersBounds,
-  tipDelayBounds,
-  wheelRowsBounds,
-} from './settingsMerge';
 
 export const tabsKey = 'tabs';
 export const activeTabKey = 'activeTab';

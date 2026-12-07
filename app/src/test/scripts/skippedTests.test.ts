@@ -2,27 +2,13 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeAll, beforeEach, suite, test } from 'vitest';
-import { pathToFileURL } from 'node:url';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
+import * as skippedTests from '../../../scripts/skippedTests.mts';
 
-type Skipped = Partial<Record<string, readonly string[]>>;
+type SkippedTests = typeof skippedTests;
 
-interface SkippedTests {
-  readonly skippedOfReport: (report: object) => string[];
-  readonly skippedIn: (folder: string) => Skipped;
-  readonly skipsChanged: (
-    skipped: Skipped,
-    counted: Readonly<Record<string, number>>,
-  ) => string[];
-}
-
-async function loadSkippedTests(): Promise<SkippedTests> {
-  const loaded: SkippedTests = await import(
-    pathToFileURL(
-      path.join(__dirname, '..', '..', '..', 'scripts', 'skippedTests.mts'),
-    ).href
-  );
-  return loaded;
+function loadSkippedTests(): Promise<SkippedTests> {
+  return Promise.resolve(skippedTests);
 }
 
 const report = (

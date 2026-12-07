@@ -237,7 +237,7 @@ suite('Saving a file', () => {
     'keeps the attributes and the streams of a file on Windows, its Mark of the Web too, as ReplaceFile carries them over to the new one',
     async () => {
       const { windowsReplaceFile } =
-        await import('../../../../boot/windowsReplaceFile.js');
+        await import('../../../../boot/windowsReplaceFile');
       fs.writeFileSync(file, 'old');
       fs.writeFileSync(
         `${file}:Zone.Identifier`,

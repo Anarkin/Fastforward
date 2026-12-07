@@ -1,5 +1,6 @@
 import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
+import { isUnknownArray } from '../../../lib/shared/objects';
 import { strings } from '../../../lib/shared/strings';
 import type { Page } from '../../../shell/main/toolContract';
 import type { CommanderToHost } from '../shared/protocol';
@@ -47,13 +48,16 @@ export class PackCommands {
     if (
       shown === undefined ||
       archives === undefined ||
-      !Array.isArray(names) ||
-      !names.every((name: unknown) => listedIn(shown.pane, name) !== undefined)
+      !isUnknownArray(names) ||
+      !names.every(
+        (name): name is string =>
+          typeof name === 'string' && listedIn(shown.pane, name) !== undefined,
+      )
     ) {
       return;
     }
     const files = names.filter(
-      (name: string) => listedIn(shown.pane, name)?.folder === false,
+      (name) => listedIn(shown.pane, name)?.folder === false,
     );
     if (files.length === 0) {
       return;

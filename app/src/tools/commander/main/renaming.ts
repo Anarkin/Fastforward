@@ -1,11 +1,9 @@
-import { createRequire } from 'node:module';
 import * as path from 'node:path';
-import type { load } from 'koffi';
 import { codeOf } from '../../../lib/shared/errors';
 import { fs } from '../../../lib/main/files';
 import type { BigIntStats } from '../../../lib/main/files';
 import type { Native } from '../../../lib/main/nativeCalls';
-import { unpacked } from '../../../lib/main/unpacked';
+import { loadKoffi, unpackedKoffi } from '../../../lib/main/unpacked';
 import { fileIdOf } from './fileIds';
 
 async function statOf(file: string): Promise<BigIntStats | undefined> {
@@ -55,9 +53,7 @@ let windowsMove: WindowsMoveApi | undefined;
 
 function windowsMoveApi(): WindowsMoveApi {
   if (windowsMove === undefined) {
-    const koffiFile = createRequire(unpacked(__filename)).resolve('koffi');
-    const koffi: { readonly load: typeof load } =
-      createRequire(koffiFile)(koffiFile);
+    const koffi = loadKoffi(unpackedKoffi(__filename));
     const kernel32 = koffi.load('kernel32.dll');
     windowsMove = {
       moveFileEx: kernel32.func(

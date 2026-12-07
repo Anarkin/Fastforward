@@ -85,7 +85,7 @@ export function registeredClass(
   return {
     name: unique,
     instance,
-    defaultProcedure: (window, message, w, l) =>
+    defaultProcedure: (window, message, w, l): unknown =>
       api.defaultProcedure(window, message, w, l),
     close: () => {
       if (closed) {

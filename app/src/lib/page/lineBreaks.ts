@@ -1,3 +1,5 @@
+import { propertyOf } from '../shared/objects';
+
 export type LineBreaker = (text: string) => Iterable<number>;
 
 export type Box = readonly [start: number, end: number];
@@ -98,7 +100,7 @@ const icuIterators = new Map<BoundaryKind, BreakIterator | false>();
 function icuBoundaries(kind: BoundaryKind, text: string): number[] | undefined {
   let iterator = icuIterators.get(kind);
   if (iterator === undefined) {
-    const found: unknown = Reflect.get(Intl, 'v8BreakIterator');
+    const found = propertyOf(Intl, 'v8BreakIterator');
     iterator = isBreakIteratorClass(found)
       ? new found(undefined, { type: kind })
       : false;

@@ -100,13 +100,13 @@ const loaded: Partial<
   Record<NodeJS.Platform, () => Promise<CellSteps | undefined>>
 > = {
   win32: () =>
-    import('./windowsCellSteps.js').then(({ windowsCellSteps }) =>
+    import('./windowsCellSteps').then(({ windowsCellSteps }) =>
       windowsCellSteps(),
     ),
   darwin: () =>
-    import('./macCellSteps.js').then(({ macCellSteps }) => macCellSteps()),
+    import('./macCellSteps').then(({ macCellSteps }) => macCellSteps()),
   linux: () =>
-    import('./x11CellSteps.js').then(({ x11CellSteps }) => x11CellSteps()),
+    import('./x11CellSteps').then(({ x11CellSteps }) => x11CellSteps()),
 };
 
 export function prepareCellSteps(platform: NodeJS.Platform): Promise<void> {

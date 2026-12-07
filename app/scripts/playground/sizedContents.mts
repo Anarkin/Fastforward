@@ -7,7 +7,7 @@ export const gib = 1024 * mib;
 export const lines = (count: number, line: (i: number) => string) =>
   `${Array.from({ length: count }, (_, i) => line(i)).join('\n')}\n`;
 
-export function* textOfSize(
+function* textOfSize(
   size: number,
   line: (i: number) => string,
   last = (length: number) => `${'.'.repeat(Math.max(0, length - 1))}\n`,
@@ -48,7 +48,7 @@ export function* randomOfSize(size: number, seed: number): Iterable<Buffer> {
   }
 }
 
-export const logLine = (i: number) =>
+const logLine = (i: number) =>
   `2026-02-01T${String(Math.floor(i / 3600) % 24).padStart(2, '0')}:${String(Math.floor(i / 60) % 60).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}.${String(i % 1000).padStart(3, '0')}Z ${['INFO', 'DEBUG', 'WARN', 'INFO', 'ERROR'][i % 5]} worker-${i % 8} request ${100_000 + i} ${sentence(i, 5)} took ${(i * 7) % 900} ms`;
 
 export const logOfSize = (size: number): Iterable<string> => {

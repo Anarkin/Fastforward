@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { isUnknownArray, ownPropertyOf } from '../objects.mts';
 import {
   markerName,
   plan,
@@ -52,10 +53,23 @@ const quietly = (command: string, args: readonly string[], cwd?: string) =>
     },
   });
 
+const isStringArray = (value: unknown): value is readonly string[] =>
+  isUnknownArray(value) &&
+  value.every((entry): entry is string => typeof entry === 'string');
+
 const madeBefore = (): Made | undefined => {
   try {
-    const made: Made = JSON.parse(fs.readFileSync(marker, 'utf8'));
-    return made;
+    const parsed: unknown = JSON.parse(fs.readFileSync(marker, 'utf8'));
+    const madeBy = ownPropertyOf(parsed, 'madeBy');
+    const locked = ownPropertyOf(parsed, 'locked');
+    const readOnly = ownPropertyOf(parsed, 'readOnly');
+    const skipped = ownPropertyOf(parsed, 'skipped');
+    return typeof madeBy === 'string' &&
+      isStringArray(locked) &&
+      isStringArray(readOnly) &&
+      isStringArray(skipped)
+      ? { madeBy, locked, readOnly, skipped }
+      : undefined;
   } catch {
     return undefined;
   }

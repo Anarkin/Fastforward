@@ -1,22 +1,11 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { suite, test } from 'vitest';
+import * as commitMessage from '../../../scripts/commitMessage.mts';
 
-interface CommitMessage {
-  readonly types: readonly string[];
-  readonly cleanedUp: (raw: string) => string;
-  readonly problemsOf: (message: string) => string[];
-}
-
-async function loadCommitMessage(): Promise<CommitMessage> {
-  const loaded: CommitMessage = await import(
-    pathToFileURL(
-      path.join(__dirname, '..', '..', '..', 'scripts', 'commitMessage.mts'),
-    ).href
-  );
-  return loaded;
+function loadCommitMessage(): Promise<typeof commitMessage> {
+  return Promise.resolve(commitMessage);
 }
 
 const firstLineProblem =

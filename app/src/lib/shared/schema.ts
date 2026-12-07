@@ -1,3 +1,5 @@
+import { isRecord, isUnknownArray } from './objects';
+
 type Json =
   | string
   | number
@@ -41,10 +43,6 @@ type Optionals<F extends Fields> = {
 };
 
 export type RecordOf<F extends Fields> = Expanded<Needed<F> & Optionals<F>>;
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 export function text({ max }: { readonly max?: number } = {}): Schema<string> {
   const fits = (value: string) => max === undefined || value.length <= max;
@@ -106,13 +104,23 @@ function schemaOf(field: AnySchema | AnyOptional): AnySchema {
   return 'optional' in field ? field.optional : field;
 }
 
-export function record<const F extends Fields>(fields: F): Schema<RecordOf<F>> {
+export function record<const F extends Fields>(
+  fields: F,
+  { strict = false }: { readonly strict?: boolean } = {},
+): Schema<RecordOf<F>> {
   const entries = Object.entries(fields).map(
     ([name, field]) => [name, schemaOf(field), 'optional' in field] as const,
   );
+  const allowed = strict ? new Set(Object.keys(fields)) : undefined;
   return {
     decode: (value) => {
       if (!isRecord(value)) {
+        return undefined;
+      }
+      if (
+        allowed !== undefined &&
+        Object.keys(value).some((key) => !allowed.has(key))
+      ) {
         return undefined;
       }
       const decoded: Record<string, unknown> = {};
@@ -142,6 +150,53 @@ export function record<const F extends Fields>(fields: F): Schema<RecordOf<F>> {
         }
       }
       return encoded;
+    },
+  };
+}
+
+const forbiddenDictionaryKeys = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
+
+export function dictionary<V>(
+  item: Schema<V>,
+  { keys }: { readonly keys?: (key: string) => boolean } = {},
+): Schema<Readonly<Record<string, V>>> {
+  const validKey = (key: string): boolean =>
+    !forbiddenDictionaryKeys.has(key) && (keys === undefined || keys(key));
+  return {
+    decode: (value) => {
+      if (!isRecord(value)) {
+        return undefined;
+      }
+      const decoded: [string, V][] = [];
+      for (const [key, entry] of Object.entries(value)) {
+        if (!validKey(key)) {
+          return undefined;
+        }
+        const parsed = item.decode(entry);
+        if (parsed === undefined) {
+          return undefined;
+        }
+        decoded.push([key, parsed]);
+      }
+      return Object.fromEntries(decoded);
+    },
+    encode: (value) => {
+      const encoded: [string, Json][] = [];
+      for (const [key, entry] of Object.entries(value)) {
+        if (!validKey(key)) {
+          return undefined;
+        }
+        const serialized = item.encode(entry);
+        if (serialized === undefined) {
+          return undefined;
+        }
+        encoded.push([key, serialized]);
+      }
+      return Object.fromEntries(encoded);
     },
   };
 }
@@ -203,10 +258,10 @@ export function keyed<K, V>(
 ): Schema<ReadonlyMap<K, V>> {
   const entry: Schema<readonly [K, V]> = {
     decode: (each) => {
-      if (!Array.isArray(each) || each.length !== 2) {
+      if (!isUnknownArray(each) || each.length !== 2) {
         return undefined;
       }
-      const [named, held]: unknown[] = each;
+      const [named, held] = each;
       const decodedKey = key.decode(named);
       const decodedValue = value.decode(held);
       return decodedKey === undefined || decodedValue === undefined

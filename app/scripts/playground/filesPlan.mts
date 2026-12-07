@@ -21,7 +21,7 @@ interface Placed {
   readonly modified?: Date;
 }
 
-export interface FileItem extends Placed {
+interface FileItem extends Placed {
   readonly kind: 'file';
   readonly content: () => Content;
   readonly mode?: number;
@@ -31,45 +31,45 @@ export interface FileItem extends Placed {
   readonly flaggedHidden?: true;
 }
 
-export interface ChunksItem extends Placed {
+interface ChunksItem extends Placed {
   readonly kind: 'chunks';
   readonly size?: number;
   readonly chunks: () => Iterable<Content>;
 }
 
-export interface SparseItem extends Placed {
+interface SparseItem extends Placed {
   readonly kind: 'sparse';
   readonly size: number;
 }
 
-export interface FolderItem extends Placed {
+interface FolderItem extends Placed {
   readonly kind: 'folder';
   readonly hidden?: true;
   readonly unreadable?: true;
 }
 
-export interface LinkItem extends Placed {
+interface LinkItem extends Placed {
   readonly kind: 'link';
   readonly target: string;
   readonly folder: boolean;
 }
 
-export interface JunctionItem extends Placed {
+interface JunctionItem extends Placed {
   readonly kind: 'junction';
   readonly target: string;
 }
 
-export interface CopyItem extends Placed {
+interface CopyItem extends Placed {
   readonly kind: 'copy';
   readonly from: string;
 }
 
-export interface HardLinkItem extends Placed {
+interface HardLinkItem extends Placed {
   readonly kind: 'hardLink';
   readonly target: string;
 }
 
-export interface RepositoryItem extends Placed {
+interface RepositoryItem extends Placed {
   readonly kind: 'repository';
   readonly config?: Readonly<Record<string, string>>;
 }
@@ -85,7 +85,7 @@ export type Item =
   | HardLinkItem
   | RepositoryItem;
 
-export interface EncodedSample {
+interface EncodedSample {
   readonly path: string;
   readonly encoding: string;
   readonly text: string;
@@ -107,7 +107,7 @@ export interface PlanOptions {
   readonly large: boolean;
 }
 
-export function planBuilder() {
+function planBuilder() {
   const items: Item[] = [];
   const guide: [string, string][] = [];
   const pairs: [string, string][] = [];

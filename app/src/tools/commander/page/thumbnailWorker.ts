@@ -19,16 +19,6 @@ import {
   thumbnailPixels,
 } from './thumbnailSize';
 
-interface WorkerScope {
-  postMessage(message: FromThumbnailWorker): void;
-  addEventListener(
-    type: 'message',
-    listener: (event: MessageEvent<ToThumbnailWorker>) => void,
-  ): void;
-}
-
-const scope: WorkerScope = Reflect.get(globalThis, 'self');
-
 const headerBytes = 1024 * 1024;
 
 async function stored(image: Blob, pixelRatio: number): Promise<MadeThumbnail> {
@@ -186,11 +176,15 @@ async function made(
   };
 }
 
-scope.addEventListener(
+const post = (message: FromThumbnailWorker) => postMessage(message);
+
+addEventListener(
   'message',
-  ({ data: { id, url, box, pixelRatio, filling } }) => {
+  ({
+    data: { id, url, box, pixelRatio, filling },
+  }: MessageEvent<ToThumbnailWorker>) => {
     void made(url, box, pixelRatio, filling)
       .catch(() => ({}))
-      .then((answer) => scope.postMessage({ id, ...answer }));
+      .then((answer) => post({ id, ...answer }));
   },
 );

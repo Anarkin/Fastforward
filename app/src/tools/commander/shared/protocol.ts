@@ -4,6 +4,7 @@ import type { ColumnWidths } from './columnWidths';
 import type { FileColor } from '../../../lib/shared/fileColors';
 import type { Sort, Sorts } from './sorts';
 import type { ClashAnswer, TransferView } from './transfers';
+import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
 import { isSide, type Side } from './sides';
 
 export const viewVersion = 1;
@@ -312,18 +313,17 @@ export interface CommanderDrop {
 }
 
 export function isDrop(message: unknown): message is CommanderDrop {
-  if (typeof message !== 'object' || message === null) {
+  if (!isRecord(message)) {
     return false;
   }
-  const field = (name: string): unknown => Reflect.get(message, name);
-  const into = field('into');
+  const into = ownPropertyOf(message, 'into');
   return (
-    field('type') === 'drop' &&
-    typeof field('tab') === 'string' &&
-    isSide(field('side')) &&
-    typeof field('folder') === 'string' &&
+    ownPropertyOf(message, 'type') === 'drop' &&
+    typeof ownPropertyOf(message, 'tab') === 'string' &&
+    isSide(ownPropertyOf(message, 'side')) &&
+    typeof ownPropertyOf(message, 'folder') === 'string' &&
     (into === undefined || typeof into === 'string') &&
-    typeof field('move') === 'boolean'
+    typeof ownPropertyOf(message, 'move') === 'boolean'
   );
 }
 

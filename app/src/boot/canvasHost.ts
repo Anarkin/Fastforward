@@ -15,7 +15,7 @@ import { watchFolder } from '../lib/main/watch';
 export function canvasToolOf(recovery: RecoveryCopies): CanvasTool {
   let replaceFile: Promise<ReplaceFile> | undefined;
   const replaceOnWindows = (): Promise<ReplaceFile> => {
-    replaceFile ??= import('./windowsReplaceFile.js')
+    replaceFile ??= import('./windowsReplaceFile')
       .then(({ windowsReplaceFile }) => windowsReplaceFile())
       .catch((error: unknown) => {
         replaceFile = undefined;

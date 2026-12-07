@@ -1,30 +1,9 @@
 import * as assert from 'node:assert';
-import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { suite, test } from 'vitest';
-
-const appFolder = path.join(__dirname, '..', '..', '..', '..');
-
-interface IcnsEntry {
-  readonly type: string;
-  readonly png: Uint8Array;
-}
-
-interface Icns {
-  readonly icnsOf: (entries: readonly IcnsEntry[]) => Uint8Array;
-  readonly entriesOfIcns: (bytes: Uint8Array) => IcnsEntry[];
-}
-
-async function loadIcns(): Promise<Icns> {
-  const loaded: Icns = await import(
-    pathToFileURL(path.join(appFolder, 'scripts', 'icons', 'icns.mts')).href
-  );
-  return loaded;
-}
+import { entriesOfIcns, icnsOf } from '../../../../scripts/icons/icns.mts';
 
 suite('ICNS', () => {
-  test('heads the file and each entry with its type and its length in big-endian bytes, as macOS reads them, and gives the entries back as they were given', async () => {
-    const { icnsOf, entriesOfIcns } = await loadIcns();
+  test('heads the file and each entry with its type and its length in big-endian bytes, as macOS reads them, and gives the entries back as they were given', () => {
     const entries = [
       { type: 'icp4', png: Uint8Array.of(1, 2, 3) },
       { type: 'ic10', png: Uint8Array.of(4) },

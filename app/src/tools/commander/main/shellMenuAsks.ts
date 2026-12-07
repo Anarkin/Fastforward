@@ -1,3 +1,5 @@
+import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
+
 export const wakeMessage = 0x8001;
 export const closeMessage = 0x8002;
 export const closeAskedAt = 0;
@@ -20,18 +22,16 @@ const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
 export function shellMenuAskOf(value: unknown): ShellMenuAsk | undefined {
-  if (typeof value !== 'object' || value === null) {
+  if (!isRecord(value)) {
     return undefined;
   }
-  const id: unknown = Reflect.get(value, 'id');
-  const owner: unknown = Reflect.get(value, 'owner');
-  const files: unknown = Reflect.get(value, 'files');
-  const at: unknown = Reflect.get(value, 'at');
-  const extended: unknown = Reflect.get(value, 'extended');
-  const x: unknown =
-    typeof at === 'object' && at !== null ? Reflect.get(at, 'x') : undefined;
-  const y: unknown =
-    typeof at === 'object' && at !== null ? Reflect.get(at, 'y') : undefined;
+  const id = ownPropertyOf(value, 'id');
+  const owner = ownPropertyOf(value, 'owner');
+  const files = ownPropertyOf(value, 'files');
+  const at = ownPropertyOf(value, 'at');
+  const extended = ownPropertyOf(value, 'extended');
+  const x = ownPropertyOf(at, 'x');
+  const y = ownPropertyOf(at, 'y');
   return isNumber(id) &&
     Array.isArray(owner) &&
     owner.every(isNumber) &&

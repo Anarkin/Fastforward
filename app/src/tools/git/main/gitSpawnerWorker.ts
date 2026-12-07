@@ -1,9 +1,10 @@
 import { parentPort, workerData } from 'node:worker_threads';
+import { ownPropertyOf } from '../../../lib/shared/objects';
 import { serveGitSpawns } from './gitSpawner';
 import { processHolderAt } from './processHold';
 
 if (parentPort !== null) {
-  const koffi: unknown = Reflect.get(Object(workerData), 'koffi');
+  const koffi = ownPropertyOf(workerData, 'koffi');
   serveGitSpawns(
     parentPort,
     processHolderAt(typeof koffi === 'string' ? koffi : undefined),

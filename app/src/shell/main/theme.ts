@@ -1,10 +1,10 @@
 import { defaultTabSize } from '../../lib/shared/tabSize';
-import type { Settings } from './settings';
 import {
   cursorWidthBounds,
   lineHeightBounds,
   tabSizeBounds,
-} from './settingsMerge';
+  type Settings,
+} from './settings';
 import type { ToolId } from '../shared/tools';
 import {
   cursorVariables,

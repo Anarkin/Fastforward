@@ -1,31 +1,9 @@
 import * as assert from 'node:assert';
-import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { suite, test } from 'vitest';
-
-const appFolder = path.join(__dirname, '..', '..', '..', '..');
-
-interface Pixels {
-  readonly width: number;
-  readonly height: number;
-  readonly rgba: Uint8Array;
-}
-
-interface Png {
-  readonly encodedPng: (pixels: Pixels) => Uint8Array;
-  readonly decodedPng: (bytes: Uint8Array) => Pixels;
-}
-
-async function loadPng(): Promise<Png> {
-  const loaded: Png = await import(
-    pathToFileURL(path.join(appFolder, 'scripts', 'icons', 'png.mts')).href
-  );
-  return loaded;
-}
+import { decodedPng, encodedPng } from '../../../../scripts/icons/png.mts';
 
 suite('PNG', () => {
-  test('gives back the pixels it was given, as an 8-bit RGBA PNG any viewer opens', async () => {
-    const { encodedPng, decodedPng } = await loadPng();
+  test('gives back the pixels it was given, as an 8-bit RGBA PNG any viewer opens', () => {
     const rgba = Uint8Array.from(
       { length: 3 * 2 * 4 },
       (_, index) => (index * 37) % 256,

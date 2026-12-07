@@ -1,3 +1,5 @@
+import { ownPropertyOf } from '../../lib/shared/objects';
+
 export interface Size {
   readonly width: number;
   readonly height: number;
@@ -25,23 +27,18 @@ const pixelsOf = (value: unknown): number | undefined =>
     ? value
     : undefined;
 
-const fieldOf = (value: unknown, key: string): unknown =>
-  typeof value === 'object' && value !== null
-    ? Reflect.get(value, key)
-    : undefined;
-
 function sizeOf(value: unknown): Size | undefined {
-  const width = pixelsOf(fieldOf(value, 'width'));
-  const height = pixelsOf(fieldOf(value, 'height'));
+  const width = pixelsOf(ownPropertyOf(value, 'width'));
+  const height = pixelsOf(ownPropertyOf(value, 'height'));
   return width === undefined || height === undefined
     ? undefined
     : { width, height };
 }
 
 export function cellReportOf(value: unknown): CellReport | undefined {
-  const cell = sizeOf(fieldOf(value, 'cell'));
-  const screen = sizeOf(fieldOf(value, 'screen'));
-  const page = sizeOf(fieldOf(value, 'page'));
+  const cell = sizeOf(ownPropertyOf(value, 'cell'));
+  const screen = sizeOf(ownPropertyOf(value, 'screen'));
+  const page = sizeOf(ownPropertyOf(value, 'page'));
   return cell === undefined || screen === undefined || page === undefined
     ? undefined
     : { cell, screen, page };

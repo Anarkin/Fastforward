@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
+import { ownPropertyOf } from './objects.mts';
 import { ghCli, inFailedJobs, runOfRelease, watchRun } from './ciRun.mts';
 
 const bump = process.argv[2] ?? 'major';
@@ -49,7 +50,13 @@ const undos = [() => run('git', ['checkout', 'HEAD', '--', ...files])];
 let pushed: { readonly tag: string; readonly commit: string };
 try {
   run(process.execPath, [npm, 'version', bump, '--no-git-tag-version']);
-  const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+  const version = ownPropertyOf(
+    JSON.parse(fs.readFileSync('package.json', 'utf8')),
+    'version',
+  );
+  if (typeof version !== 'string') {
+    throw new Error('package.json has no version string');
+  }
   const tag = `v${version}`;
   run('git', ['add', ...files]);
   run('git', ['commit', '-m', `chore(release): ${version}`]);

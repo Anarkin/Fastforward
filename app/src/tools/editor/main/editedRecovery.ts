@@ -1,4 +1,5 @@
 import type { RecoveryCopies } from '../../../lib/main/recoveryCopies';
+import { ownPropertyOf } from '../../../lib/shared/objects';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import type { EndingSource } from '../shared/protocol';
 import { EditedText, recoveredText } from './editedText';
@@ -97,10 +98,7 @@ function stampIn(copy: unknown): {
   readonly hasStamp: boolean;
   readonly stamp: string | undefined;
 } {
-  if (typeof copy !== 'object' || copy === null) {
-    return { hasStamp: false, stamp: undefined };
-  }
-  const stamp: unknown = Reflect.get(copy, 'stamp');
+  const stamp = ownPropertyOf(copy, 'stamp');
   if (stamp === null) {
     return { hasStamp: true, stamp: undefined };
   }

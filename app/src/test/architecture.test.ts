@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import { toolSections, tools } from '../shell/shared/tools';
+import { isRecord, ownPropertyOf } from '../lib/shared/objects';
 import { shortcutEntries } from '../shell/page/toolShortcuts';
 import { defaultSettings } from './helpers/fixtures';
 import { programsOfSuffixes } from './helpers/programs';
@@ -605,6 +606,10 @@ suite('Architecture', () => {
   });
 
   test('keeps the settings of each tool under tools, by its id, in the order the shortcuts list the tools, the viewer, the diff and the editor among them, as people know them', () => {
+    const raw: unknown = JSON.parse(read('shell/main/settings.json'));
+    const rawTools = ownPropertyOf(raw, 'tools');
+    assert.ok(isRecord(rawTools));
+    assert.deepStrictEqual(Object.keys(rawTools), [...toolSections]);
     const settings = defaultSettings();
     assert.deepStrictEqual(Object.keys(settings.tools), [...toolSections]);
     assert.deepStrictEqual(

@@ -51,7 +51,7 @@ export function comIn(koffi: Koffi): Com {
   const comMethod: Com['comMethod'] = (object, index, proto) => {
     const table: unknown = koffi.decode(object, 'void *');
     const called: unknown = koffi.decode(table, index * pointerSize, 'void *');
-    return (...args) => koffi.call(called, proto, object, ...args);
+    return (...args): unknown => koffi.call(called, proto, object, ...args);
   };
   return {
     comMethod,

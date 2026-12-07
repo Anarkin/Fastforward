@@ -4,7 +4,7 @@ export async function runsElevated(
   platform: NodeJS.Platform,
   userId: number | undefined = process.getuid?.(),
   windows: () => Promise<boolean> = async () =>
-    (await import('./windowsElevated.js')).windowsElevated(),
+    (await import('./windowsElevated')).windowsElevated(),
 ): Promise<Elevation | undefined> {
   if (platform !== 'win32') {
     return userId === 0 ? 'root' : undefined;

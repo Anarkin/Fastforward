@@ -13,14 +13,14 @@ import {
   nestedGitDir,
   watchedFolder,
 } from './gitDirPaths';
-import { Ignored, ignoredPaths, NotIgnored } from './ignoredFiles';
+import { type Ignored, ignoredPaths, NotIgnored } from './ignoredFiles';
 import { isInside } from './insideFolder';
 import { runGit } from './run';
 
 import {
-  Watcher,
+  type Watcher,
   watchEach,
-  TreeWatcher,
+  type TreeWatcher,
   watchTree,
   watchOneFolder,
 } from './watchFolders';

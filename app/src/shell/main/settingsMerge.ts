@@ -3,12 +3,24 @@ import {
   toolSettingChoices,
   toolSettingListKinds,
   toolSettingStandIns,
+  type SettingPath,
 } from '../shared/tools';
 import { strings } from '../../lib/shared/strings';
 import type { Sentence } from '../../lib/shared/sentences';
 import { cursorStyles } from '../../lib/shared/cursorSettings';
 import { isObject, type Json } from '../../lib/main/json';
-import { themes } from './settings';
+import {
+  cursorWidthBounds,
+  isCssValue,
+  lineHeightBounds,
+  noticeSecondsBounds,
+  recentFoldersBounds,
+  tabSizeBounds,
+  themes,
+  tipDelayBounds,
+  wheelRowsBounds,
+  type Settings,
+} from './settings';
 
 type JsonKind = 'boolean' | 'number' | 'string' | 'object';
 
@@ -64,74 +76,43 @@ function sameKind(name: string, fallback: unknown, value: unknown): boolean {
   );
 }
 
-export const lineHeightBounds = [0.5, 10] as const;
+export const settingBounds: ReadonlyMap<string, readonly [number, number]> =
+  new Map<string, readonly [number, number]>([
+    ...toolSettingBounds,
+    ...([
+      ['fonts.lineHeight', lineHeightBounds],
+      ['fonts.monospaceLineHeight', lineHeightBounds],
+      ['cursor.width', cursorWidthBounds],
+      ['text.tabSize', tabSizeBounds],
+      ['scrolling.wheelRows', wheelRowsBounds],
+      ['tabs.recentFolders', recentFoldersBounds],
+      ['tooltips.delayMilliseconds', tipDelayBounds],
+      ['tooltips.characterDelayMilliseconds', tipDelayBounds],
+      ['notices.info.leastSeconds', noticeSecondsBounds],
+      ['notices.info.mostSeconds', noticeSecondsBounds],
+      ['notices.error.leastSeconds', noticeSecondsBounds],
+      ['notices.error.mostSeconds', noticeSecondsBounds],
+    ] satisfies readonly (readonly [
+      SettingPath<Settings>,
+      readonly [number, number],
+    ])[]),
+  ]);
 
-export const cursorWidthBounds = [1, 16] as const;
-
-export const tabSizeBounds = [1, 16] as const;
-
-export const wheelRowsBounds = [1, 50] as const;
-
-export const recentFoldersBounds = [0, 50] as const;
-
-export const tipDelayBounds = [0, 10_000] as const;
-
-export const noticeSecondsBounds = [1, 3600] as const;
-
-const numberBounds = new Map<string, readonly [number, number]>([
-  ...toolSettingBounds,
-  ['fonts.lineHeight', lineHeightBounds],
-  ['fonts.monospaceLineHeight', lineHeightBounds],
-  ['cursor.width', cursorWidthBounds],
-  ['text.tabSize', tabSizeBounds],
-  ['scrolling.wheelRows', wheelRowsBounds],
-  ['tabs.recentFolders', recentFoldersBounds],
-  ['tooltips.delayMilliseconds', tipDelayBounds],
-  ['tooltips.characterDelayMilliseconds', tipDelayBounds],
-  ['notices.info.leastSeconds', noticeSecondsBounds],
-  ['notices.info.mostSeconds', noticeSecondsBounds],
-  ['notices.error.leastSeconds', noticeSecondsBounds],
-  ['notices.error.mostSeconds', noticeSecondsBounds],
-]);
-
-const choices: ReadonlyMap<string, readonly string[]> = new Map([
+export const settingChoices: ReadonlyMap<string, readonly string[]> = new Map<
+  string,
+  readonly string[]
+>([
   ...toolSettingChoices,
-  ['theme', themes],
-  ['cursor.style', cursorStyles],
+  ...([
+    ['theme', themes],
+    ['cursor.style', cursorStyles],
+  ] satisfies readonly (readonly [SettingPath<Settings>, readonly string[]])[]),
 ]);
 
 const themed =
   /^(?:colors\.|fonts\.|scrolling\.scrollbarSize|tools\.[^.]+\.colors\.)/;
 
 const themedItem = /\.colors\.[^.]+$/;
-
-const closers: Readonly<Record<string, string>> = { '(': ')', '[': ']' };
-
-const readsPastValue = /[\\\p{Cc}]|\/\*/u;
-
-function isCssValue(text: string): boolean {
-  if (readsPastValue.test(text)) {
-    return false;
-  }
-  const open: string[] = [];
-  let quote: string | undefined;
-  for (const character of text) {
-    if (quote !== undefined) {
-      quote = character === quote ? undefined : quote;
-    } else if (character === '"' || character === "'") {
-      quote = character;
-    } else if (character in closers) {
-      open.push(closers[character]);
-    } else if (character === ')' || character === ']') {
-      if (open.pop() !== character) {
-        return false;
-      }
-    } else if (character === ';' || character === '{' || character === '}') {
-      return false;
-    }
-  }
-  return quote === undefined && open.length === 0;
-}
 
 function itemProblems(template: Json, item: unknown, name: string): Sentence[] {
   if (!isObject(item)) {
@@ -199,7 +180,7 @@ export function merge<T extends object>(
       continue;
     }
     const fallback = fallbacks[key];
-    const allowed = choices.get(name);
+    const allowed = settingChoices.get(name);
     const template: unknown = Array.isArray(fallback) ? fallback[0] : undefined;
     if (isObject(template)) {
       const issues = listProblems(template, value, name, fallback);
@@ -214,11 +195,11 @@ export function merge<T extends object>(
       problems.push(strings.settings.shouldBeOneOf(name, allowed));
     } else if (
       typeof value === 'number' &&
-      numberBounds.has(name) &&
-      (value < (numberBounds.get(name)?.[0] ?? -Infinity) ||
-        value > (numberBounds.get(name)?.[1] ?? Infinity))
+      settingBounds.has(name) &&
+      (value < (settingBounds.get(name)?.[0] ?? -Infinity) ||
+        value > (settingBounds.get(name)?.[1] ?? Infinity))
     ) {
-      const [min, max] = numberBounds.get(name) ?? [0, 0];
+      const [min, max] = settingBounds.get(name) ?? [0, 0];
       problems.push(strings.settings.shouldBeBetween(name, min, max));
     } else if (
       typeof value === 'string' &&

@@ -1,17 +1,12 @@
 {
-  "compilerOptions": {
-    "module": "Node20",
-    "target": "ES2024",
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["node"],
-    "rootDir": "src",
-    "strict": true,
-    "isolatedModules": true,
-    "noFallthroughCasesInSwitch": true,
-    "noImplicitReturns": true,
-    "noImplicitOverride": true,
-    "skipLibCheck": true,
-    "jsx": "react-jsx"
-  },
-  "include": ["src"]
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.shared.json" },
+    { "path": "./tsconfig.main.json" },
+    { "path": "./tsconfig.preload.json" },
+    { "path": "./tsconfig.webview.json" },
+    { "path": "./tsconfig.workers.json" },
+    { "path": "./tsconfig.scripts.json" },
+    { "path": "./tsconfig.test.json" }
+  ]
 }

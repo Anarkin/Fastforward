@@ -21,7 +21,11 @@ export interface SpawnOptions {
   readonly detached: boolean;
 }
 
-export class GitChild extends EventEmitter {
+export class GitChild extends EventEmitter<{
+  error: [Error];
+  exit: [number | null, NodeJS.Signals | null];
+  close: [number | null, NodeJS.Signals | null];
+}> {
   pid: number | undefined;
   exitCode: number | null = null;
   signalCode: NodeJS.Signals | null = null;

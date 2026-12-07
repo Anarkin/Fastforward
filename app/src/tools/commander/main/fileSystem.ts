@@ -18,7 +18,7 @@ export function fileSystemFor(
   if (platform !== 'win32') {
     return Promise.resolve(nodeFileSystem);
   }
-  windowsFiles ??= import('./windowsFileSystem.js')
+  windowsFiles ??= import('./windowsFileSystem')
     .then(({ windowsFileSystem }) => windowsFileSystem())
     .catch((error: unknown) => {
       windowsFiles = undefined;

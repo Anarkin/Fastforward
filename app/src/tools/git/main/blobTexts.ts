@@ -18,7 +18,8 @@ export class BlobTexts {
         known.set(id, text);
       }
     }
-    const fresh = unknown.length === 0 ? new Map() : await read(unknown);
+    const fresh: ReadonlyMap<string, string> =
+      unknown.length === 0 ? new Map() : await read(unknown);
     const found = new Map<string, string>();
     for (const id of blobIds) {
       const text = known.get(id) ?? fresh.get(id);

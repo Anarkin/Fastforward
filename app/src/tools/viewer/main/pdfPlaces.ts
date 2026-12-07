@@ -1,5 +1,7 @@
 import { fs } from '../../../lib/main/files';
+import { isMissing } from '../../../lib/main/missing';
 import { writeAtomically } from '../../../lib/main/textFiles';
+import { isRecord } from '../../../lib/shared/objects';
 import { isPdfFingerprint, pdfPlaceOf, type PdfPlace } from '../shared/pdf';
 
 const keptPlaces = 1000;
@@ -11,7 +13,7 @@ interface Kept extends PdfPlace {
 
 function keptOf(value: unknown): Kept | undefined {
   const place = pdfPlaceOf(value);
-  if (place === undefined || typeof value !== 'object' || value === null) {
+  if (place === undefined || !isRecord(value)) {
     return undefined;
   }
   const fields = new Map(Object.entries(value));
@@ -104,7 +106,7 @@ export class PdfPlaces {
           return places;
         },
         (error: unknown) => {
-          if (Reflect.get(Object(error), 'code') !== 'ENOENT') {
+          if (!isMissing(error)) {
             this.unreadable = true;
           }
           return new Map<string, Kept>();

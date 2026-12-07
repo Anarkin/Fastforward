@@ -2,7 +2,12 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
-import { unpacked, unpackedKoffi } from '../../../../lib/main/unpacked';
+import {
+  loadKoffi,
+  unpacked,
+  unpackedKoffi,
+} from '../../../../lib/main/unpacked';
+import { removeFolder, tempFolder } from '../../../helpers/tempFolders';
 
 suite('Files unpacked from the asar', () => {
   test('loads koffi in a worker from where the app keeps it unpacked from its asar, as a worker can read no asar', () => {
@@ -43,5 +48,21 @@ suite('Files unpacked from the asar', () => {
 
     assert.ok(path.isAbsolute(koffi));
     assert.ok(fs.existsSync(koffi));
+  });
+
+  test('loads koffi from its resolved path and rejects modules that do not expose load', () => {
+    const koffi = loadKoffi(unpackedKoffi());
+
+    assert.strictEqual(typeof koffi.load, 'function');
+    const folder = tempFolder('not-koffi');
+    try {
+      const dummy = path.join(folder, 'dummy.cjs');
+      fs.writeFileSync(dummy, 'module.exports = {};\n');
+      assert.throws(() => loadKoffi(dummy), {
+        message: /Could not load koffi/,
+      });
+    } finally {
+      removeFolder(folder);
+    }
   });
 });

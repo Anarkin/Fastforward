@@ -5,6 +5,7 @@ import {
   type CellGrid,
   type CellReport,
 } from '../shell/shared/cellGrid';
+import { propertyOf } from '../lib/shared/objects';
 import { structOnce } from '../lib/main/koffiTypes';
 import { draggedTo, fittedSize, type DraggedEdge, type Edges } from './cellFit';
 import { leastClient, resting, towardOf, type CellSteps } from './cellSteps';
@@ -28,10 +29,7 @@ const draggedEdges: Readonly<Record<number, DraggedEdge>> = {
 const rectType = 'CellStepsRect';
 
 const edgeOf = (value: unknown, key: keyof Edges): number => {
-  const read: unknown =
-    typeof value === 'object' && value !== null
-      ? Reflect.get(value, key)
-      : undefined;
+  const read = propertyOf(value, key);
   return typeof read === 'number' ? read : 0;
 };
 

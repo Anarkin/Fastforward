@@ -1,3 +1,5 @@
+import { propertyOf } from '../../../lib/shared/objects';
+
 type Listener = () => void;
 
 export const bufferUsage = { copyDst: 8, uniform: 64, storage: 128 } as const;
@@ -27,14 +29,8 @@ interface Lost {
 const defaultRecoveryDelays: readonly number[] = [100, 300, 1000, 3000];
 
 function reportUncaptured(event: unknown): void {
-  const error: unknown =
-    typeof event === 'object' && event !== null
-      ? Reflect.get(event, 'error')
-      : undefined;
-  const message: unknown =
-    typeof error === 'object' && error !== null
-      ? Reflect.get(error, 'message')
-      : undefined;
+  const error = propertyOf(event, 'error');
+  const message = propertyOf(error, 'message');
   const text =
     typeof message === 'string' && message !== ''
       ? message

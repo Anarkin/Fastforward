@@ -3,14 +3,13 @@ import * as assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import {
-  playgroundScripts,
-  runPlayground,
-  stopPlaygrounds,
-  type Ran,
-} from './playgroundRuns';
+  plan,
+  type Item,
+  type Platform,
+} from '../../../../scripts/playground/filesPlan.mts';
+import { runPlayground, stopPlaygrounds, type Ran } from './playgroundRuns';
 import { removeFolder, tempFolder } from '../../helpers/tempFolders';
 
 const playground = (folder: string, ...flags: string[]): Promise<Ran> =>
@@ -20,31 +19,6 @@ const name = `${brand.name}-playground-files`;
 const builds = 180_000;
 const windows = process.platform === 'win32';
 const everyone = '*S-1-1-0';
-
-type Platform = 'win32' | 'darwin' | 'linux';
-
-interface Item {
-  readonly kind: string;
-  readonly path: string;
-  readonly content?: () => string | Buffer;
-  readonly size?: number;
-  readonly mode?: number;
-  readonly modified?: Date;
-  readonly target?: string;
-  readonly from?: string;
-  readonly hidden?: true;
-  readonly system?: true;
-  readonly readOnly?: true;
-  readonly unreadable?: true;
-  readonly flaggedHidden?: true;
-  readonly config?: Readonly<Record<string, string>>;
-}
-
-interface FilesPlan {
-  readonly plan: (options: { readonly platform: Platform }) => {
-    readonly items: readonly Item[];
-  };
-}
 
 interface Made {
   readonly locked: readonly string[];
@@ -93,9 +67,6 @@ suite('Playground of files on disk', () => {
     root = path.join(folder, name);
     const ran = await playground(folder);
     assert.strictEqual(ran.code, 0, ran.output);
-    const { plan }: FilesPlan = await import(
-      pathToFileURL(path.join(playgroundScripts, 'filesPlan.mts')).href
-    );
     items = plan({ platform }).items;
     made = madeOf();
   }, builds);
@@ -106,7 +77,12 @@ suite('Playground of files on disk', () => {
     removeFolder(folder);
   }, 60_000);
 
-  const ofKind = (kind: string) => items.filter((item) => item.kind === kind);
+  const ofKind = <K extends Item['kind']>(
+    kind: K,
+  ): Extract<Item, { readonly kind: K }>[] =>
+    items.filter(
+      (item): item is Extract<Item, { readonly kind: K }> => item.kind === kind,
+    );
 
   test('writes every file of its plan with the content the plan gives it, and the files of a given size at that size', () => {
     for (const item of ofKind('file')) {

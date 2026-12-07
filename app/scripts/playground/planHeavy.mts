@@ -8,7 +8,7 @@ function heavy(): readonly HeavyFile[] {
   return made;
 }
 
-export function versionsOf(name: string): readonly [string, string] {
+function versionsOf(name: string): readonly [string, string] {
   const dot = name.lastIndexOf('.');
   const stem = dot === -1 ? name : name.slice(0, dot);
   const extension = dot === -1 ? '' : name.slice(dot);

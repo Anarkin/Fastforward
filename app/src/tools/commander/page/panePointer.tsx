@@ -79,11 +79,7 @@ function PointedLine({
 }
 
 const onMark = (target: EventTarget | null) =>
-  typeof target === 'object' &&
-  target !== null &&
-  'closest' in target &&
-  typeof target.closest === 'function' &&
-  target.closest(`.${markClass}`) !== null;
+  target instanceof Element && target.closest(`.${markClass}`) !== null;
 
 const sameBox = (one: Located | undefined, other: Located) =>
   one !== undefined &&

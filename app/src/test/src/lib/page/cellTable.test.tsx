@@ -81,7 +81,7 @@ suite('Widths of text in columns on a page', () => {
     try {
       const react = await import('react');
       const { createRoot } = await import('react-dom/client');
-      const widths = await import('../../../../lib/page/cellTable.js');
+      const widths = await import('../../../../lib/page/cellTable');
       const Fresh = () =>
         react.createElement(
           react.Fragment,

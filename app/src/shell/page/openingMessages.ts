@@ -8,7 +8,7 @@ export interface OpeningPixels extends OpeningViewport {
 export interface OpeningContext {
   readonly canvas: { width: number; height: number };
   globalAlpha: number;
-  fillStyle: CanvasRenderingContext2D['fillStyle'];
+  fillStyle: string | CanvasGradient | CanvasPattern;
   setTransform(
     a: number,
     b: number,

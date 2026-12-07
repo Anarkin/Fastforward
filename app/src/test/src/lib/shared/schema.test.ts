@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
   count,
+  dictionary,
   flag,
   keyed,
   list,
@@ -124,5 +125,61 @@ suite('Schemas of what a view keeps', () => {
       scrolls.decode([['left', -1], 'x', ['right', 5], ['a', 1, 2]]),
       new Map([['right', 5]]),
     );
+  });
+
+  test('rejects unknown keys on a strict record including own __proto__ while honoring optional fields', () => {
+    const exact = record(
+      { name: text(), count: count(), label: optional(text()) },
+      { strict: true },
+    );
+    assert.deepStrictEqual(exact.decode({ name: 'a', count: 1 }), {
+      name: 'a',
+      count: 1,
+    });
+    assert.deepStrictEqual(exact.decode({ name: 'a', count: 1, label: 'ok' }), {
+      name: 'a',
+      count: 1,
+      label: 'ok',
+    });
+    assert.strictEqual(
+      exact.decode({ name: 'a', count: 1, extra: true }),
+      undefined,
+    );
+    assert.strictEqual(
+      exact.decode(JSON.parse('{"name":"a","count":1,"__proto__":1}')),
+      undefined,
+    );
+  });
+
+  test('validates every value and key of a dictionary and rejects prototype keys on decode and encode', () => {
+    const colors = dictionary(text({ max: 10 }), {
+      keys: (key) => /^[a-z0-9-]+$/i.test(key),
+    });
+    assert.deepStrictEqual(colors.decode({ light: '#fff', dark: '#000' }), {
+      light: '#fff',
+      dark: '#000',
+    });
+    assert.deepStrictEqual(roundTrip(colors, { light: '#fff', dark: '#000' }), {
+      light: '#fff',
+      dark: '#000',
+    });
+    assert.strictEqual(colors.decode({ light: '#fff', bad: 12 }), undefined);
+    assert.strictEqual(colors.decode({ light: 'way-too-long' }), undefined);
+    assert.strictEqual(colors.decode({ 'bad; key': '#fff' }), undefined);
+    assert.strictEqual(colors.decode(['#fff']), undefined);
+    for (const key of ['__proto__', 'constructor', 'prototype']) {
+      assert.strictEqual(
+        colors.decode(JSON.parse(`{"${key}":"#fff"}`)),
+        undefined,
+        key,
+      );
+      assert.strictEqual(
+        colors.encode(Object.fromEntries([[key, '#fff']])),
+        undefined,
+        key,
+      );
+    }
+    assert.strictEqual(colors.encode({ light: 'way-too-long' }), undefined);
+    assert.strictEqual(colors.encode({ 'bad; key': '#fff' }), undefined);
   });
 });

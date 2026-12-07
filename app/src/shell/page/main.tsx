@@ -1,6 +1,5 @@
 import './style.css';
 import { createRoot } from 'react-dom/client';
-import type { Bridge } from '../shared/bridge';
 import { setKeyPlatform } from '../../lib/shared/keymap';
 import type { ToHost, ToWebview } from '../shared/protocol';
 import { App } from './App';
@@ -21,12 +20,6 @@ import {
   gpuRefused,
   watchGpu,
 } from '../../components/cells/page/gpuDevice';
-
-declare global {
-  interface Window {
-    readonly bridge: Bridge;
-  }
-}
 
 const { bridge } = window;
 document.documentElement.dataset.platform = bridge.platform;

@@ -6,7 +6,7 @@ import { inSide } from './paneFixtures';
 import { clicked, typed } from '../../../../helpers/mounted';
 
 vi.mock('../../../../../lib/page/virtualRows', async (importOriginal) =>
-  (await import('./listMock.js')).withListMock(importOriginal),
+  (await import('./listMock')).withListMock(importOriginal),
 );
 
 suite('The filter of a side', () => {

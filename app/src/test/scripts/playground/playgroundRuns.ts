@@ -6,7 +6,7 @@ export interface Ran {
   readonly output: string;
 }
 
-export const playgroundScripts = path.join(
+const playgroundScripts = path.join(
   __dirname,
   '..',
   '..',

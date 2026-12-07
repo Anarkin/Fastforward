@@ -1,6 +1,5 @@
-import { createRequire } from 'node:module';
 import { parentPort, workerData } from 'node:worker_threads';
-import type { load } from 'koffi';
+import { loadKoffi } from '../../../lib/main/unpacked';
 import { folderIdOfSync } from './fileIds';
 import { walkFolders } from './sizeWalk';
 import type { SizeWorkerAsk } from './sizeWorkers';
@@ -34,8 +33,7 @@ function readerFor(koffi: string | undefined): FolderReader {
   if (koffi === undefined) {
     return nodeSizeReader();
   }
-  const loaded: { readonly load: typeof load } = createRequire(koffi)(koffi);
-  return windowsSizeReader(loaded);
+  return windowsSizeReader(loadKoffi(koffi));
 }
 
 if (parentPort !== null) {

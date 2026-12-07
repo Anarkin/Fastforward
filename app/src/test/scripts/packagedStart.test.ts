@@ -1,36 +1,13 @@
 import { brand } from '../../lib/shared/brand';
 import * as assert from 'node:assert';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { beforeAll, suite, test } from 'vitest';
+import * as packagedStart from '../../../scripts/packagedStart.mts';
 
-interface PackagedStart {
-  readonly unpackedExecutable: (
-    platform: NodeJS.Platform,
-    release: string,
-  ) => string;
-  readonly switchesOf: (platform: NodeJS.Platform) => string[];
-  readonly quitProblem: (
-    exit:
-      { readonly code: number | null; readonly signal: string | null } | 'hung',
-  ) => string | undefined;
-  readonly connectedOrGone: <T>(
-    connect: () => Promise<T>,
-    exited: Promise<{
-      readonly code: number | null;
-      readonly signal: string | null;
-    }>,
-    deadline: number,
-  ) => Promise<T>;
-}
+type PackagedStart = typeof packagedStart;
 
-async function loadPackagedStart(): Promise<PackagedStart> {
-  const loaded: PackagedStart = await import(
-    pathToFileURL(
-      path.join(__dirname, '..', '..', '..', 'scripts', 'packagedStart.mts'),
-    ).href
-  );
-  return loaded;
+function loadPackagedStart(): Promise<PackagedStart> {
+  return Promise.resolve(packagedStart);
 }
 
 suite('Starting the packaged app', () => {

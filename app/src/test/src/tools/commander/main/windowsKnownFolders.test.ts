@@ -5,7 +5,7 @@ import { suite, test } from 'vitest';
 suite.skipIf(process.platform !== 'win32')('Known folders of Windows', () => {
   test('finds the folder on disk a shell: name stands for, whatever its case, and none for a folder with no place on disk or a name Windows does not know', async () => {
     const { windowsKnownFolder } =
-      await import('../../../../../tools/commander/main/windowsKnownFolders.js');
+      await import('../../../../../tools/commander/main/windowsKnownFolders');
 
     assert.deepStrictEqual(
       [

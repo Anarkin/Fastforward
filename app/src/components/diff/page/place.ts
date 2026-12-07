@@ -1,3 +1,4 @@
+import { isUnknownArray } from '../../../lib/shared/objects';
 import {
   sameSearchOptions,
   searchSchema,
@@ -43,7 +44,8 @@ export function diffPlaceKey(scope: string, selection: string): string {
 }
 
 export function diffPlaceScopeOf(key: string): string | undefined {
-  const [scope]: unknown[] = JSON.parse(key);
+  const parsed: unknown = JSON.parse(key);
+  const scope = isUnknownArray(parsed) ? parsed[0] : undefined;
   return typeof scope === 'string' ? scope : undefined;
 }
 

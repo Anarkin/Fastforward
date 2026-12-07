@@ -1,4 +1,15 @@
 import type { Sentence } from '../../lib/shared/sentences';
+import { isRecord } from '../../lib/shared/objects';
+import {
+  count,
+  dictionary,
+  flag,
+  list,
+  oneOf,
+  record,
+  text,
+  type Schema,
+} from '../../lib/shared/schema';
 import {
   diffLayouts,
   type GitToHost,
@@ -6,6 +17,7 @@ import {
 } from '../../tools/git/shared/protocol';
 import {
   autoFetchMinutesBounds,
+  isColumnWidths as isGitColumnWidths,
   type GitSettings,
 } from '../../tools/git/shared/settings';
 import type { DiffSettings } from '../../components/diff/shared/settings';
@@ -21,9 +33,14 @@ import type {
   CommanderToHost,
   CommanderToWebview,
 } from '../../tools/commander/shared/protocol';
+import { maxColumnWidth } from '../../tools/commander/shared/columnWidths';
 import { type CommanderSettings } from '../../tools/commander/shared/settings';
 import { fileColorProblems } from '../../tools/commander/shared/fileColors';
-import { groupStandIns } from '../../lib/shared/fileColors';
+import {
+  groupStandIns,
+  type FileColor,
+  type GroupStandIn,
+} from '../../lib/shared/fileColors';
 import { sortColumns } from '../../tools/commander/shared/sorts';
 import type {
   EditorToHost,
@@ -165,6 +182,30 @@ export interface ToolSettings {
   readonly terminal: TerminalSettings & Themed;
 }
 
+export type SettingPath<T> = T extends readonly (infer Item)[]
+  ? Item extends object
+    ? `[]` | `[].${SettingPath<Item>}`
+    : never
+  : T extends object
+    ? string extends keyof T
+      ? never
+      : {
+          [K in keyof T & string]:
+            | K
+            | (T[K] extends readonly (infer Item)[]
+                ? Item extends object
+                  ? `${K}[].${SettingPath<Item>}`
+                  : never
+                : T[K] extends object
+                  ? string extends keyof T[K]
+                    ? never
+                    : `${K}.${SettingPath<T[K]>}`
+                  : never);
+        }[keyof T & string]
+    : never;
+
+type ToolSettingPath = `tools.${SettingPath<ToolSettings>}`;
+
 export const toolSettingChoices: ReadonlyMap<string, readonly string[]> =
   new Map<string, readonly string[]>([
     ['tools.diff.diffLayout', diffLayouts],
@@ -173,17 +214,17 @@ export const toolSettingChoices: ReadonlyMap<string, readonly string[]> =
     ['tools.editor.indentStyle', indentStyles],
     ['tools.commander.sort.left.column', sortColumns],
     ['tools.commander.sort.right.column', sortColumns],
-  ]);
+  ] satisfies readonly (readonly [ToolSettingPath, readonly string[]])[]);
 
 export const toolSettingListKinds: ReadonlyMap<string, 'string'> = new Map([
   ['tools.terminal.shellArgs', 'string'],
   ['tools.commander.bookmarks', 'string'],
-]);
+] satisfies readonly (readonly [ToolSettingPath, 'string'])[]);
 
 export const toolSettingStandIns: ReadonlyMap<string, readonly string[]> =
   new Map<string, readonly string[]>([
     ['tools.commander.fileColors[].extensions', groupStandIns],
-  ]);
+  ] satisfies readonly (readonly [ToolSettingPath, readonly string[]])[]);
 
 export const toolSettingBounds: ReadonlyMap<string, readonly [number, number]> =
   new Map<string, readonly [number, number]>([
@@ -191,7 +232,162 @@ export const toolSettingBounds: ReadonlyMap<string, readonly [number, number]> =
     ['tools.terminal.scrollback', scrollbackBounds],
     ['tools.terminal.minimumContrastRatio', contrastRatioBounds],
     ['tools.git.autoFetchMinutes', autoFetchMinutesBounds],
-  ]);
+  ] satisfies readonly (readonly [
+    ToolSettingPath,
+    readonly [number, number],
+  ])[]);
+
+const bounded = ([min, max]: readonly [number, number]): Schema<number> =>
+  count({ min, max });
+
+const stringList = list(text(), { whole: true });
+
+const groupStandInSchema = oneOf(groupStandIns);
+
+const fileColorExtensionsSchema: Schema<readonly string[] | GroupStandIn> = {
+  decode: (value) =>
+    groupStandInSchema.decode(value) ?? stringList.decode(value),
+  encode: (value) =>
+    typeof value === 'string'
+      ? groupStandInSchema.encode(value)
+      : stringList.encode(value),
+};
+
+const emptyRecordSchema: Schema<Readonly<Record<string, never>>> = {
+  decode: (value) =>
+    isRecord(value) && Object.keys(value).length === 0 ? {} : undefined,
+  encode: () => ({}),
+};
+
+const gitColumnWidthsSchema: Schema<readonly number[]> = {
+  decode: (value) => (isGitColumnWidths(value) ? [...value] : undefined),
+  encode: (value) => (isGitColumnWidths(value) ? [...value] : undefined),
+};
+
+const editorEndingSchema = oneOf(editorEndings);
+
+const editorFileEndingSchema: Schema<string> = {
+  decode: (value) => editorEndingSchema.decode(value),
+  encode: (value) => editorEndingSchema.decode(value),
+};
+
+const sortSchema = record(
+  {
+    column: oneOf(sortColumns),
+    descending: flag(),
+    groupByColor: flag(),
+  },
+  { strict: true },
+);
+
+const columnWidthSchema = count({
+  min: 1,
+  max: maxColumnWidth,
+  integer: true,
+});
+
+const isPaletteKey = (key: string): boolean => /^[a-z0-9-]+$/i.test(key);
+
+export function themeColorsSchema(
+  cssValue: Schema<string>,
+): Schema<ThemeColors> {
+  const palette = dictionary(cssValue, { keys: isPaletteKey });
+  return record({ light: palette, dark: palette }, { strict: true });
+}
+
+export function toolSettingsSchema(
+  cssValue: Schema<string>,
+): Schema<ToolSettings> {
+  const colors = themeColorsSchema(cssValue);
+  const fileColorSchema: Schema<FileColor> = record(
+    {
+      extensions: fileColorExtensionsSchema,
+      colors: record({ light: cssValue, dark: cssValue }, { strict: true }),
+    },
+    { strict: true },
+  );
+  return record(
+    {
+      terminal: record(
+        {
+          shell: text(),
+          shellArgs: stringList,
+          scrollback: bounded(scrollbackBounds),
+          minimumContrastRatio: bounded(contrastRatioBounds),
+          colors,
+        },
+        { strict: true },
+      ),
+      commander: record(
+        {
+          showHidden: flag(),
+          sort: record(
+            { left: sortSchema, right: sortSchema },
+            { strict: true },
+          ),
+          columns: record(
+            {
+              extension: columnWidthSchema,
+              size: columnWidthSchema,
+              date: columnWidthSchema,
+            },
+            { strict: true },
+          ),
+          thumbnailSize: count({ min: 1 }),
+          thumbnailCacheMegabytes: count({ min: 0 }),
+          fileColors: list(fileColorSchema, { whole: true }),
+          bookmarks: stringList,
+          colors,
+        },
+        { strict: true },
+      ),
+      git: record(
+        {
+          collapseMerges: flag(),
+          showAllFiles: flag(),
+          solo: flag(),
+          autoFetch: flag(),
+          autoFetchMinutes: bounded(autoFetchMinutesBounds),
+          keepGitRunning: flag(),
+          columnWidths: gitColumnWidthsSchema,
+          colors,
+        },
+        { strict: true },
+      ),
+      viewer: record({ realSize: flag() }, { strict: true }),
+      diff: record(
+        {
+          diffLayout: oneOf(diffLayouts),
+          ignoreWhitespace: flag(),
+          showEntireFile: flag(),
+        },
+        { strict: true },
+      ),
+      editor: record(
+        {
+          endOfLine: oneOf(editorEndings),
+          charset: oneOf(editorCharsets),
+          indentStyle: oneOf(indentStyles),
+          indentSize: bounded(indentSizeBounds),
+          files: list(
+            record(
+              {
+                extensions: stringList,
+                endOfLine: editorFileEndingSchema,
+              },
+              { strict: true },
+            ),
+            { whole: true },
+          ),
+          closeBrackets: flag(),
+        },
+        { strict: true },
+      ),
+      canvas: emptyRecordSchema,
+    },
+    { strict: true },
+  );
+}
 
 export function toolSettingProblems(settings: ToolSettings): Sentence[] {
   return fileColorProblems(settings.commander.fileColors);

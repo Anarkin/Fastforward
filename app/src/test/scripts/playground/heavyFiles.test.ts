@@ -1,25 +1,13 @@
 import * as assert from 'node:assert';
-import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { beforeAll, suite, test } from 'vitest';
+import { suite, test } from 'vitest';
+import * as made from '../../../../scripts/playground/heavyFiles.mts';
 
-interface HeavyFile {
-  readonly name: string;
-  readonly heavy: string;
-  readonly before: string;
-  readonly after: string;
-  readonly oneLine?: true;
-}
-
-interface HeavyFiles {
-  readonly heavyFiles: () => readonly HeavyFile[];
-}
+type HeavyFile = ReturnType<typeof made.heavyFiles>[number];
 
 const newline = String.fromCharCode(10);
 const tab = String.fromCharCode(9);
 
-let made: HeavyFiles;
-let files: readonly HeavyFile[];
+const files = made.heavyFiles();
 
 function named(name: string): HeavyFile {
   const file = files.find((each) => each.name === name);
@@ -39,25 +27,6 @@ const shareOf = (text: string, counted: (code: number) => boolean) => {
 };
 
 suite('The heavy files the frames are measured over', () => {
-  beforeAll(async () => {
-    const loaded: HeavyFiles = await import(
-      pathToFileURL(
-        path.join(
-          __dirname,
-          '..',
-          '..',
-          '..',
-          '..',
-          'scripts',
-          'playground',
-          'heavyFiles.mts',
-        ),
-      ).href
-    );
-    made = loaded;
-    files = made.heavyFiles();
-  });
-
   test('are the same at every making, so one build is measured over the very text another was', () => {
     assert.deepStrictEqual(made.heavyFiles(), files);
     assert.deepStrictEqual(

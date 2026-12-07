@@ -1,7 +1,13 @@
 import * as assert from 'node:assert';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { beforeAll, suite, test } from 'vitest';
+import { suite, test } from 'vitest';
+import * as filesPlan from '../../../../scripts/playground/filesPlan.mts';
+import * as heavy from '../../../../scripts/playground/heavyFiles.mts';
+import type {
+  Item,
+  Plan,
+  Platform,
+} from '../../../../scripts/playground/filesPlan.mts';
 import { imageType, maxImageSize } from '../../../lib/shared/images';
 import { maxMatches } from '../../../lib/shared/textMatches';
 import { rowBytes } from '../../../tools/viewer/shared/protocol';
@@ -24,63 +30,8 @@ import { maxBoardBytes } from '../../../tools/canvas/main/tool';
 import { isCanvasFile } from '../../../lib/shared/canvasFiles';
 import { nodeSides } from '../../../tools/canvas/shared/board';
 
-type Platform = 'win32' | 'darwin' | 'linux';
-
-type Content = string | Buffer;
-
-interface Item {
-  readonly kind: string;
-  readonly path: string;
-  readonly content?: () => Content;
-  readonly chunks?: () => Iterable<Content>;
-  readonly size?: number;
-  readonly mode?: number;
-  readonly hidden?: true;
-  readonly system?: true;
-  readonly unreadable?: true;
-  readonly target?: string;
-}
-
-interface Plan {
-  readonly items: readonly Item[];
-  readonly pairs: readonly (readonly [string, string])[];
-  readonly encodings: readonly {
-    readonly path: string;
-    readonly encoding: string;
-    readonly text: string;
-  }[];
-}
-
-interface FilesPlan {
-  readonly plan: (options: {
-    readonly platform: Platform;
-    readonly large?: boolean;
-  }) => Plan;
-  readonly limits: Readonly<Record<string, number>>;
-}
-
-interface HeavyFiles {
-  readonly heavyFiles: () => readonly {
-    readonly name: string;
-    readonly before: string;
-    readonly after: string;
-  }[];
-}
-
 const platforms: readonly Platform[] = ['win32', 'darwin', 'linux'];
 
-const scripts = path.join(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  '..',
-  'scripts',
-  'playground',
-);
-
-let filesPlan: FilesPlan;
-let heavy: HeavyFiles;
 const plans = new Map<string, Plan>();
 
 const planFor = (platform: Platform, large = false): Plan => {
@@ -101,11 +52,16 @@ const itemAt = (made: Plan, where: string): Item => {
 };
 
 const contentOf = (item: Item): Buffer => {
-  assert.ok(item.content !== undefined, item.path);
+  assert.ok(item.kind === 'file', item.path);
   return Buffer.from(item.content());
 };
 
-const sizeOf = (item: Item): number => item.size ?? contentOf(item).length;
+const sizeOf = (item: Item): number =>
+  item.kind === 'sparse'
+    ? item.size
+    : item.kind === 'chunks' && item.size !== undefined
+      ? item.size
+      : contentOf(item).length;
 
 const longestLine = (item: Item) =>
   Math.max(
@@ -129,7 +85,9 @@ const planHas = (platform: Platform, check: (item: Item) => boolean) =>
   planFor(platform).items.some(check);
 
 const madeOnlyOnWindows = (item: Item) =>
-  item.hidden === true || item.system === true || item.kind === 'junction';
+  (item.kind === 'file' && (item.hidden === true || item.system === true)) ||
+  (item.kind === 'folder' && item.hidden === true) ||
+  item.kind === 'junction';
 
 const refusedByWindows = (item: Item) => item.path === 'names/a:colon.txt';
 
@@ -139,17 +97,6 @@ const sortedColors = (colors: Iterable<string | undefined>) =>
   [...colors].toSorted((a, b) => String(a).localeCompare(String(b)));
 
 suite('Playground of files', () => {
-  beforeAll(async () => {
-    const loaded: FilesPlan = await import(
-      pathToFileURL(path.join(scripts, 'filesPlan.mts')).href
-    );
-    filesPlan = loaded;
-    const generated: HeavyFiles = await import(
-      pathToFileURL(path.join(scripts, 'heavyFiles.mts')).href
-    );
-    heavy = generated;
-  });
-
   test('holds a file of every extension of every default color group, a program by its exec bit outside Windows, and files no group colors, so that every group shows', () => {
     const groups = defaultSettings().tools.commander.fileColors;
     const executables = groups.findIndex(
@@ -171,7 +118,9 @@ suite('Playground of files', () => {
       const shown = new Set(
         childrenOf(made, 'colors').map((item) => {
           const executable =
-            platform !== 'win32' && ((item.mode ?? 0) & 0o111) !== 0;
+            platform !== 'win32' &&
+            item.kind === 'file' &&
+            ((item.mode ?? 0) & 0o111) !== 0;
           return fileColorOf(
             {
               name: path.posix.basename(item.path),
@@ -564,7 +513,7 @@ suite('Playground of files', () => {
         2,
     );
     assert.ok(
-      hardLink?.target !== undefined &&
+      hardLink?.kind === 'hardLink' &&
         files.some((item) => item.path === hardLink.target),
     );
     assert.ok(
@@ -733,7 +682,7 @@ suite('Playground of files', () => {
       sizeOf(itemAt(large, 'operations/copy-from/big-2-gib.bin')),
       2 * 1024 ** 3,
     );
-    assert.ok(itemAt(large, 'huge/pdf-of-100-mib.pdf').chunks !== undefined);
+    assert.strictEqual(itemAt(large, 'huge/pdf-of-100-mib.pdf').kind, 'chunks');
     assert.strictEqual(countUnder(large, 'many'), 100_000);
     assert.strictEqual(countUnder(large, 'thumbnails'), 2000);
     assert.strictEqual(countUnder(small, 'huge'), 0);
@@ -757,7 +706,10 @@ suite('Playground of files', () => {
     );
     for (const platform of platforms) {
       assert.ok(
-        planHas(platform, (item) => item.unreadable === true),
+        planHas(
+          platform,
+          (item) => item.kind === 'folder' && item.unreadable === true,
+        ),
         platform,
       );
     }

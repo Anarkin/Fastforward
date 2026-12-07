@@ -1,24 +1,7 @@
-import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import * as obsidianCanvases from '../../../scripts/playground/obsidianCanvases.mts';
 
-export interface ObsidianCanvases {
-  readonly obsidianCanvases: Readonly<Record<string, string>>;
-  readonly everyAttribute: string;
-  readonly unicodeAndPlaces: string;
-}
+export type ObsidianCanvases = typeof obsidianCanvases;
 
-const playground = path.join(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  'scripts',
-  'playground',
-);
-
-export async function obsidianCanvasesLoaded(): Promise<ObsidianCanvases> {
-  const loaded: ObsidianCanvases = await import(
-    pathToFileURL(path.join(playground, 'obsidianCanvases.mts')).href
-  );
-  return loaded;
+export function obsidianCanvasesLoaded(): Promise<ObsidianCanvases> {
+  return Promise.resolve(obsidianCanvases);
 }

@@ -1,5 +1,5 @@
 import type { Entry } from '../shared/protocol';
-import { ArchiveItem } from './archiveReader';
+import type { ArchiveItem } from './archiveReader';
 
 export interface ArchiveNode {
   readonly entry: Entry;

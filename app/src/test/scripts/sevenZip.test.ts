@@ -3,36 +3,13 @@ import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, suite, test } from 'vitest';
+import {
+  ensureSevenZip,
+  type SevenZipPackage,
+} from '../../../scripts/sevenZip.mts';
 
 const appFolder = path.join(__dirname, '..', '..', '..');
-
-interface SevenZipPackage {
-  readonly url: string;
-  readonly sha256: string;
-  readonly unpacked: string;
-  readonly program: string;
-  readonly files: readonly string[];
-}
-
-type EnsureSevenZip = (options: {
-  readonly folder: string;
-  readonly archives: string;
-  readonly target: string;
-  readonly packages?: Partial<Record<string, SevenZipPackage>>;
-  readonly download?: (url: string) => Promise<Uint8Array>;
-  readonly wait?: (milliseconds: number) => Promise<void>;
-  readonly unpack?: (file: string, into: string) => void;
-  readonly rename?: (from: string, to: string) => void;
-}) => Promise<'present' | 'unpacked' | 'fetched' | 'unsupported'>;
-
-async function loadEnsure(): Promise<EnsureSevenZip> {
-  const { ensureSevenZip }: { ensureSevenZip: EnsureSevenZip } = await import(
-    pathToFileURL(path.join(appFolder, 'scripts', 'sevenZip.mts')).href
-  );
-  return ensureSevenZip;
-}
 
 const asset = new TextEncoder().encode('the package of 7-Zip');
 
@@ -74,7 +51,6 @@ suite('ensureSevenZip', () => {
   });
 
   test('downloads the package of the platform, checks its SHA-256, keeps the package among the archives and only the program and the files it names in the folder, finding them there afterwards without downloading again', async () => {
-    const ensureSevenZip = await loadEnsure();
     const asked: string[] = [];
     const download = (url: string) => {
       asked.push(url);
@@ -132,7 +108,6 @@ suite('ensureSevenZip', () => {
   });
 
   test('unpacks the package kept among the archives again, without downloading it, once a file is missing, the package unpacked is another or the folder is gone, as CI restores only the archives from its cache, GitHub having refused a machine of CI the download five times over 40 seconds with 403', async () => {
-    const ensureSevenZip = await loadEnsure();
     let downloads = 0;
     const download = () => {
       downloads++;
@@ -161,7 +136,6 @@ suite('ensureSevenZip', () => {
   });
 
   test('downloads the package again over one kept among the archives whose SHA-256 is not the one pinned, as one cut short or of another version, keeping the one downloaded in its place', async () => {
-    const ensureSevenZip = await loadEnsure();
     fs.mkdirSync(archives);
     const kept = path.join(archives, '7z-linux-x64.tar.xz');
     fs.writeFileSync(kept, 'the package of 7-Z');
@@ -190,7 +164,6 @@ suite('ensureSevenZip', () => {
   });
 
   test('downloads again after a longer wait each time a download fails, as GitHub answered some machines of CI with 618 for a while, which stopped their builds before any test ran', async () => {
-    const ensureSevenZip = await loadEnsure();
     const done: (string | number)[] = [];
     let failures = 2;
     assert.strictEqual(
@@ -221,7 +194,6 @@ suite('ensureSevenZip', () => {
   });
 
   test('gives up with the last failure after five downloads, waiting less than a minute in all, leaving the folder as it was', async () => {
-    const ensureSevenZip = await loadEnsure();
     fs.mkdirSync(folder);
     fs.writeFileSync(path.join(folder, 'kept.txt'), 'kept');
     let downloads = 0;
@@ -250,7 +222,6 @@ suite('ensureSevenZip', () => {
   });
 
   test('refuses a download whose SHA-256 is not the one pinned, without downloading it again or keeping it among the archives, leaving the folder as it was', async () => {
-    const ensureSevenZip = await loadEnsure();
     fs.mkdirSync(folder);
     fs.writeFileSync(path.join(folder, 'kept.txt'), 'kept');
 
@@ -297,7 +268,6 @@ suite('ensureSevenZip', () => {
   });
 
   test('pins a package for each platform the app ships for, and none for the others', async () => {
-    const ensureSevenZip = await loadEnsure();
     for (const target of ['win32-x64', 'darwin-arm64', 'linux-x64']) {
       await assert.rejects(
         ensureSevenZip({
@@ -319,7 +289,6 @@ suite('ensureSevenZip', () => {
   });
 
   test('leaves an existing folder intact and removes temporary staging directories when unpacking fails', async () => {
-    const ensureSevenZip = await loadEnsure();
     fs.mkdirSync(folder);
     fs.writeFileSync(path.join(folder, 'kept.txt'), 'kept');
     const unrelatedPartial = `${folder}.partial`;
@@ -348,7 +317,6 @@ suite('ensureSevenZip', () => {
   });
 
   test('restores the existing folder when moving the staged folder into place fails, and writes archives via a temporary file', async () => {
-    const ensureSevenZip = await loadEnsure();
     fs.mkdirSync(folder);
     fs.writeFileSync(path.join(folder, 'kept.txt'), 'kept');
     const renames: [string, string][] = [];
@@ -389,7 +357,6 @@ suite('ensureSevenZip', () => {
   });
 
   test('uses distinct staging paths, handles trailing folder separators, and cleans up when another process finishes swapping first', async () => {
-    const ensureSevenZip = await loadEnsure();
     const archiveTarget = path.join(archives, '7z-linux-x64.tar.xz');
     const seenArchiveTemps: string[] = [];
     const seenFolderTemps: string[] = [];
@@ -463,7 +430,6 @@ suite('ensureSevenZip', () => {
   });
 
   test('preserves the backup folder instead of deleting it when both swapping and rollback fail', async () => {
-    const ensureSevenZip = await loadEnsure();
     fs.mkdirSync(folder);
     fs.writeFileSync(path.join(folder, 'kept.txt'), 'kept');
     let backupPath: string | undefined;

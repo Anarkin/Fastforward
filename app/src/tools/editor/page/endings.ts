@@ -8,6 +8,7 @@ import {
   type Text,
   type TransactionSpec,
 } from '@codemirror/state';
+import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
 import { strings } from '../../../lib/shared/strings';
 import {
   droppedMapped,
@@ -40,7 +41,7 @@ const restoredStrays = StateEffect.define<readonly DroppedMark<EndingMark>[]>({
 });
 
 export const endingsField = StateField.define<Endings>({
-  create: () => ({ ending: 'lf', strays: RangeSet.empty }),
+  create: () => ({ ending: 'lf', strays: RangeSet.of([]) }),
   update(value, transaction) {
     let next = transaction.docChanged
       ? { ...value, strays: movedMarks(value.strays, transaction.changes) }
@@ -213,11 +214,11 @@ function validStrays(value: unknown): readonly StrayEnding[] | undefined {
   const strays: StrayEnding[] = [];
   const seen = new Set<number>();
   for (const item of value) {
-    if (typeof item !== 'object' || item === null) {
+    if (!isRecord(item)) {
       return undefined;
     }
-    const at: unknown = Reflect.get(item, 'at');
-    const ending: unknown = Reflect.get(item, 'ending');
+    const at = ownPropertyOf(item, 'at');
+    const ending = ownPropertyOf(item, 'ending');
     if (
       typeof at !== 'number' ||
       !Number.isSafeInteger(at) ||
@@ -236,13 +237,13 @@ function validStrays(value: unknown): readonly StrayEnding[] | undefined {
 export function endingEffectFromJson(
   value: unknown,
 ): StateEffect<unknown> | undefined {
-  if (typeof value !== 'object' || value === null) {
+  if (!isRecord(value)) {
     return undefined;
   }
-  const type: unknown = Reflect.get(value, 'type');
+  const type = ownPropertyOf(value, 'type');
   if (type === 'setEndings') {
-    const ending: unknown = Reflect.get(value, 'ending');
-    const strayEndings = validStrays(Reflect.get(value, 'strayEndings'));
+    const ending = ownPropertyOf(value, 'ending');
+    const strayEndings = validStrays(ownPropertyOf(value, 'strayEndings'));
     if (
       !isLineEnding(ending) ||
       strayEndings === undefined ||
@@ -253,7 +254,7 @@ export function endingEffectFromJson(
     return setEndings.of({ ending, strayEndings });
   }
   if (type === 'restoredStrays') {
-    const strays = validStrays(Reflect.get(value, 'strays'));
+    const strays = validStrays(ownPropertyOf(value, 'strays'));
     if (strays === undefined) {
       throw new RangeError('Invalid restoredStrays history effect');
     }

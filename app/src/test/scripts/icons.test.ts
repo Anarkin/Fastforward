@@ -1,27 +1,14 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { suite, test } from 'vitest';
+import * as icons from '../../../scripts/icons.mts';
 
 const appFolder = path.join(__dirname, '..', '..', '..');
 
-interface Icons {
-  readonly windowsSizes: readonly number[];
-  readonly iconFileNames: readonly string[];
-  readonly iconFiles: () => Record<string, Uint8Array>;
-  readonly imagesOfIconFile: (
-    file: string,
-    bytes: Uint8Array,
-  ) => Record<string, unknown>;
-}
-
-async function loadIcons(): Promise<Icons> {
-  const loaded: Icons = await import(
-    pathToFileURL(path.join(appFolder, 'scripts', 'icons.mts')).href
-  );
-  return loaded;
+function loadIcons(): Promise<typeof icons> {
+  return Promise.resolve(icons);
 }
 
 suite('Icons', () => {
@@ -52,8 +39,9 @@ suite('Icons', () => {
         .map((scale) => size * scale)
         .filter((pixels) => Number.isInteger(pixels) && pixels <= 96),
     );
+    const allowed: readonly number[] = windowsSizes;
     assert.deepStrictEqual(
-      [...new Set(asked)].filter((pixels) => !windowsSizes.includes(pixels)),
+      [...new Set(asked)].filter((pixels) => !allowed.includes(pixels)),
       [],
     );
   });

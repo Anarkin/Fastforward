@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { isUnknownArray, ownPropertyOf } from '../objects.mts';
 
 export const limits = {
   maxColoredBytes: 10 * 1024 * 1024,
@@ -18,17 +19,30 @@ export interface FileColorGroup {
 }
 
 export const defaultColorGroups = (): readonly FileColorGroup[] => {
-  const settings: {
-    readonly tools: {
-      readonly commander: { readonly fileColors: readonly FileColorGroup[] };
-    };
-  } = JSON.parse(
+  const parsed: unknown = JSON.parse(
     fs.readFileSync(
       path.join(appRoot, 'src', 'shell', 'main', 'settings.json'),
       'utf8',
     ),
   );
-  return settings.tools.commander.fileColors;
+  const groups = ownPropertyOf(
+    ownPropertyOf(ownPropertyOf(parsed, 'tools'), 'commander'),
+    'fileColors',
+  );
+  if (!isUnknownArray(groups)) {
+    throw new Error('settings.json has no tools.commander.fileColors array');
+  }
+  return groups.map((group) => {
+    const extensions = ownPropertyOf(group, 'extensions');
+    if (
+      typeof extensions === 'string' ||
+      (isUnknownArray(extensions) &&
+        extensions.every((each): each is string => typeof each === 'string'))
+    ) {
+      return { extensions };
+    }
+    throw new Error('Invalid fileColors group in settings.json');
+  });
 };
 
 export const realSources = [

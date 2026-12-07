@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { hasCode, messageOf } from '../../lib/shared/errors';
+import { ownPropertyOf } from '../../lib/shared/objects';
 import { toolSettingProblems } from '../shared/tools';
 import { strings } from '../../lib/shared/strings';
 import type { Sentence } from '../../lib/shared/sentences';
@@ -118,7 +119,10 @@ export class UserSettings {
   }
 
   private update(keys: readonly string[], value: unknown): Promise<void> {
-    const written: unknown = JSON.parse(JSON.stringify({ value })).value;
+    const written = ownPropertyOf(
+      JSON.parse(JSON.stringify({ value })),
+      'value',
+    );
     const problems: Sentence[] = [];
     const settings = merge(
       this.current,

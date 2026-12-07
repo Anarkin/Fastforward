@@ -1,3 +1,5 @@
+import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
+
 export const sizedColumns = ['extension', 'size', 'date'] as const;
 
 export type SizedColumn = (typeof sizedColumns)[number];
@@ -20,10 +22,9 @@ export function heldColumns(columns: ColumnWidths): ColumnWidths {
 
 export function isColumnWidths(value: unknown): value is ColumnWidths {
   return (
-    typeof value === 'object' &&
-    value !== null &&
+    isRecord(value) &&
     sizedColumns.every((column) => {
-      const width: unknown = Reflect.get(value, column);
+      const width = ownPropertyOf(value, column);
       return (
         typeof width === 'number' &&
         Number.isInteger(width) &&

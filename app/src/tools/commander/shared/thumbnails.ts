@@ -6,7 +6,7 @@ export function thumbnailUrl(
   { tab, side, folder, name }: IconSource,
   version: string,
 ): string {
-  return `${thumbnailRoute}?${new URLSearchParams({ tab, side, folder, name, version })}`;
+  return `${thumbnailRoute}?${new URLSearchParams({ tab, side, folder, name, version }).toString()}`;
 }
 
 export function thumbnailSourceOf(url: URL): IconSource | undefined {
@@ -48,7 +48,7 @@ export function boxedThumbnailUrl(
   box: number,
   pixelRatio: number,
 ): string {
-  return `${url}&${new URLSearchParams({ box: String(box), ratio: String(pixelRatio) })}`;
+  return `${url}&${new URLSearchParams({ box: String(box), ratio: String(pixelRatio) }).toString()}`;
 }
 
 export function thumbnailBoxOf(url: URL): ThumbnailBox | undefined {

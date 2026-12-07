@@ -66,7 +66,7 @@ export const encoded = (text: string, encoding: string): Buffer => {
   }
 };
 
-export const hungarianOf852: Readonly<Record<string, number>> = {
+const hungarianOf852: Readonly<Record<string, number>> = {
   á: 0xa0,
   é: 0x82,
   í: 0xa1,
