@@ -1,17 +1,19 @@
 import * as path from 'node:path';
 import { isUnknownArray } from '../../../lib/shared/objects';
-import type { Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
-import type { Page, ShellAccess } from '../../../shell/main/toolContract';
+import type { Page } from '../../../shell/main/toolContract';
 import { parentFolder, isDrop, type CommanderToHost } from '../shared/protocol';
-import { otherSide, sides as bothSides, type Side } from '../shared/sides';
+import { otherSide, sides as bothSides } from '../shared/sides';
 import { folderKey } from '../shared/paths';
 import type { ConnectTransfer, TransferAsk, Transfers } from './transfers';
-import { type Sides, type Listing } from './sides';
+import { type Sides } from './sides';
 import { listedIn } from './listedEntries';
 import { parentOf } from './folderPaths';
 import type { ArchiveAccess } from './archives';
-import type { ArchiveTransferCommands } from './archiveTransferCommands';
+import type {
+  ArchiveTransferCommands,
+  TransferCommandsHost,
+} from './archiveTransferCommands';
 import { refusedTargetOnDisk } from './transferTargets';
 import { nameProblem } from '../shared/names';
 
@@ -23,21 +25,6 @@ export interface TransferCommandsAccess {
   readonly clipboardFiles?: {
     readonly read: () => Promise<readonly string[]>;
   };
-}
-
-export interface TransferCommandsHost {
-  readonly shell: () => ShellAccess;
-  readonly refuse: (page: Page, message: Sentence) => void;
-  readonly list: (
-    page: Page,
-    tab: string,
-    side: Side,
-    folder: string,
-    how: Listing,
-    fallback?: string,
-    selecting?: string,
-  ) => Promise<void>;
-  readonly releaseArchives: (candidates: readonly string[]) => void;
 }
 
 export class TransferCommands {

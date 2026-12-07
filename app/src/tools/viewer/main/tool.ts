@@ -88,22 +88,22 @@ export class ViewerTool implements Tool {
       (file) => access.hiddenParts(file),
       (tab, file) => this.pdfPlaces.viewed(tab, file),
     );
-    this.messages = new ViewerMessages(
-      this.pages,
-      this.viewers,
-      new ViewerFind(this.pages, access.patterns ?? inThread, (page) =>
+    this.messages = new ViewerMessages({
+      pages: this.pages,
+      viewers: this.viewers,
+      find: new ViewerFind(this.pages, access.patterns ?? inThread, (page) =>
         this.shell.notice(page, {
           level: 'error',
           message: strings.find.tooSlow,
         }),
       ),
-      this.pdfPlaces,
-      (page, tab, at) => this.editViewed(page, tab, at),
-      (page, tab) => this.editTabSizeSource(page, tab),
-      (page, tab, rev) => this.chooseVersion(page, tab, rev),
-      (page, tab) => this.compareVersions(page, tab),
-      (page, as, encoding) => this.copyWhole(page, as, encoding),
-    );
+      pdfPlaces: this.pdfPlaces,
+      editViewed: (page, tab, at) => this.editViewed(page, tab, at),
+      editTabSizeSource: (page, tab) => this.editTabSizeSource(page, tab),
+      chooseVersion: (page, tab, rev) => this.chooseVersion(page, tab, rev),
+      compareVersions: (page, tab) => this.compareVersions(page, tab),
+      copyWhole: (page, as, encoding) => this.copyWhole(page, as, encoding),
+    });
     this.serving = new Serving(
       () => this.shell.tabs(),
       (tab) => this.copies.get(tab.id),

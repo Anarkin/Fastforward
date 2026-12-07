@@ -1,8 +1,8 @@
 import type { RefObject } from 'react';
 import type { EditorSurface } from './surface';
 import { strings } from '../../../lib/shared/strings';
-import { ConfirmPopup } from '../../../shell/page/confirmPopup';
-import { PromptPopup } from '../../../shell/page/promptPopup';
+import { ConfirmPopup } from '../../../lib/page/confirmPopup';
+import { PromptPopup } from '../../../lib/page/promptPopup';
 import { useEditor, useEditorActions } from './store';
 
 export function EditorAsks({

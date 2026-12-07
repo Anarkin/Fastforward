@@ -1,5 +1,5 @@
 import { isHexColor } from '../shared/protocol';
-import { PromptPopup } from '../../../shell/page/promptPopup';
+import { PromptPopup } from '../../../lib/page/promptPopup';
 import { strings } from '../../../lib/shared/strings';
 import { coloringShown } from './state';
 import { useCanvas, useCanvasActions } from './store';

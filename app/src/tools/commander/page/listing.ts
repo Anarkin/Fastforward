@@ -1,18 +1,13 @@
 import { parentFolder, type Entry } from '../shared/protocol';
 import type { Sort } from '../shared/sorts';
 import { noFileColors, type FileColors } from '../../../lib/page/fileColors';
-import { fileGroupOf, mergedRows, sortedRows } from './rowOrder';
+import { fileGroupOf, mergedRows, sortedRows, type Row } from './rowOrder';
 
-export interface Row {
-  readonly key: string;
-  readonly entry: Entry | undefined;
-  readonly base: string;
-  readonly extension: string;
-  readonly repository: boolean;
-  readonly under?: string;
-}
+export type { Row };
 
 const noRepositories: ReadonlySet<string> = new Set();
+
+const inFolders = (row: Row) => row.entry?.folder === true;
 
 export function nameParts(entry: Entry): {
   readonly base: string;
@@ -169,7 +164,6 @@ export function rowsOf(
   if (same) {
     return before;
   }
-  const inFolders = (row: Row) => row.entry?.folder === true;
   return [
     ...parent,
     ...mergedRows(

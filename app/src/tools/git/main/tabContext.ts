@@ -1,7 +1,7 @@
+import type { PatternSearch } from '../../../lib/main/patternSearch';
 import type { ReadPatch } from './patchBudget';
 import type { Refs } from './refReads';
 import { UntrackedPatches } from './workingTreePatch';
-import type { Fetched } from './fetches';
 import type { RepositoryAt, Notify } from './operations';
 import type { GitToWebview } from '../shared/protocol';
 import type { ToWebviewOf } from '../../../shell/shared/protocol';
@@ -21,19 +21,12 @@ export interface TabWork extends TabState {
   loadingHistory: Promise<void> | undefined;
   readingHistory: AbortController | undefined;
   refreshing: boolean;
-  refreshAgain: Map<Session | undefined, Context>;
-  changedAgain: Changed;
-  refreshedAgain: PromiseWithResolvers<void> | undefined;
-  loadsAgain: Refresh[];
   refreshError: Sentence | undefined;
   isRepository: boolean | undefined;
   refused: boolean;
   selection: number | undefined;
-  navigating: Promise<void>;
-  movingHead: Promise<void>;
   running: Record<Running, number>;
   runningOn: Record<RunningOn, Map<string, number>>;
-  diffRequest: number;
   filesOwed: boolean;
   diffOwed: boolean;
   loadingFiles: AbortController;
@@ -43,8 +36,6 @@ export interface TabWork extends TabState {
   readonly closed: AbortController;
   untrackedPatches: UntrackedPatches;
   indexPaths: readonly string[] | undefined;
-  refsRead: number;
-  repositoryShown: number;
 }
 
 interface Prefetching {
@@ -66,14 +57,26 @@ export interface Session {
   watching: AbortController | undefined;
 }
 
+export type Fetched =
+  | { readonly failed: false; readonly changed: boolean }
+  | { readonly failed: true; readonly error: unknown };
+
+export type FolderPurpose = 'init' | 'clone';
+
+export interface GitHost {
+  readonly viewedFiles: string;
+  chooseFolders(): Promise<readonly string[]>;
+  chooseFolder(
+    purpose: FolderPurpose,
+    from?: string,
+  ): Promise<string | undefined>;
+  clipboardText(): Promise<string>;
+  readonly patterns?: PatternSearch;
+}
+
 export interface Fetching {
   readonly fetched: Promise<Fetched>;
   readonly interactive: boolean;
-}
-
-export interface Refresh {
-  readonly run: () => Promise<void>;
-  readonly done: PromiseWithResolvers<void>;
 }
 
 export interface EarlyPatch {

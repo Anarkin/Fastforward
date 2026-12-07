@@ -1,6 +1,6 @@
 import { isFullHash } from '../../../lib/shared/hashes';
 import { isObject } from '../../../lib/main/json';
-import type { Store } from '../../../shell/main/stateFile';
+import type { Store } from '../../../lib/main/stateStore';
 import { keyOf, recordOf, withoutRoots } from './rootRecords';
 
 export const remoteTagsKey = 'remoteTags';

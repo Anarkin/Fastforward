@@ -1,5 +1,5 @@
 import type { LastFetch } from '../shared/protocol';
-import type { Store } from '../../../shell/main/stateFile';
+import type { Store } from '../../../lib/main/stateStore';
 import { keyIn, keyOf, recordOf, withoutRoots } from './rootRecords';
 
 export const lastFetchesKey = 'lastFetches';

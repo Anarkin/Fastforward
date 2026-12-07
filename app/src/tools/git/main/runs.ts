@@ -1,7 +1,7 @@
 import { gitErrorText } from '../../../lib/main/errorText';
 import { isFolder } from './folders';
 import { hasGitFolder } from './repository';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import type { ShellAccess } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';
 import { type TabWork, type Session, OpeningFailed } from './tabContext';

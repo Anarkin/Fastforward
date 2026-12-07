@@ -1,4 +1,4 @@
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import type { ShellAccess } from '../../../shell/main/toolContract';
 import type { CommitNavigation } from './commitNavigation';
 import type { Refreshes } from './refreshes';

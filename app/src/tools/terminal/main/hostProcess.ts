@@ -1,7 +1,7 @@
 import { utilityProcess } from 'electron';
 import type { HostEvent } from './hostProtocol';
 import type { ConnectHost } from './hostLink';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import { brand } from '../../../lib/shared/brand';
 import { strings } from '../../../lib/shared/strings';
 import { utilityLifecycle } from '../../../lib/main/utilityDispose';

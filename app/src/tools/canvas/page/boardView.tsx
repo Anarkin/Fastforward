@@ -15,6 +15,7 @@ import { canvasKeymap } from './keymap';
 import { Panner } from './panner';
 import {
   boardShown,
+  errorShown,
   filesShown,
   scrollsShown,
   originShown,
@@ -45,8 +46,8 @@ import { useBoardPointers, type LivePointers } from './boardPointers';
 export function BoardView() {
   const tab = useCanvas((state) => state.tab);
   const file = useCanvas((state) => state.file);
-  const error = useCanvas((state) => boardShown(state)?.error);
-  const board = useCanvas((state) => boardShown(state)?.board);
+  const error = useCanvas(errorShown);
+  const board = useCanvas(boardShown);
   const origin = useCanvas(originShown);
   const selected = useCanvas(selectedShown);
   const placing = useCanvas((state) => state.placing);

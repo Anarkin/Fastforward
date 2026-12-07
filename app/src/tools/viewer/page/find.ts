@@ -54,13 +54,13 @@ export function useViewerFind(
   const { query, options } = useViewer((state) =>
     tab === undefined
       ? noSearch
-      : (state.tabViews.get(tab)?.search ?? noSearch),
+      : (state.tabs.get(tab)?.tabView?.search ?? noSearch),
   );
   const current = useViewer((state) =>
-    tab === undefined ? 0 : (state.tabViews.get(tab)?.current ?? 0),
+    tab === undefined ? 0 : (state.tabs.get(tab)?.tabView?.current ?? 0),
   );
   const found = useViewer((state) =>
-    tab === undefined ? undefined : state.caches.get(tab)?.found,
+    tab === undefined ? undefined : state.tabs.get(tab)?.cache?.found,
   );
   const [jump, setJump] = useState(0);
   const awaitingFirst = useRef(false);

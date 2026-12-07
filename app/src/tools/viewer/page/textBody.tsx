@@ -60,7 +60,7 @@ export function TextBody({
     sideways?.body === sidewaysBody ? sideways : undefined;
   const across = useViewer((state) =>
     steppedColumn(
-      sidewaysOf(state.tabViews.get(viewing.tab)?.sideways)?.column ?? 0,
+      sidewaysOf(state.tabs.get(viewing.tab)?.tabView?.sideways)?.column ?? 0,
     ),
   );
   const sidewaysColumn = useRef<number>(undefined);
@@ -68,8 +68,8 @@ export function TextBody({
   const [measured, setMeasured] = useState<number>();
   const screen = measured ?? 1;
   const [columns, setColumns] = useState<number>();
-  const tabSize = useViewer((state) =>
-    state.fileTabSizes.get(viewing.tab),
+  const tabSize = useViewer(
+    (state) => state.tabs.get(viewing.tab)?.fileTabSize,
   )?.size;
   const { font, onFont, table, widths, dotLook } = useCellFont(tabSize);
   const counting =

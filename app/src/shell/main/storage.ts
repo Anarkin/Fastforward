@@ -16,9 +16,9 @@ import {
   type NoticeTimes,
 } from '../shared/notices';
 import type { ToolId } from '../shared/tools';
-import type { Layout } from './windows';
-import type { Store } from './stateFile';
-import { savedLayout, savedTabOf, sameTab, type SavedTab } from './savedTabs';
+import { savedLayout, type Layout } from './windows';
+import type { Store } from '../../lib/main/stateStore';
+import { savedTabOf, sameTab, type SavedTab } from './savedTabs';
 
 export const tabsKey = 'tabs';
 export const activeTabKey = 'activeTab';

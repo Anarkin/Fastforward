@@ -8,8 +8,7 @@ import {
   sameSearchOptions,
   type SearchOptions,
 } from '../../../lib/shared/searchOptions';
-import type { WholeFile } from './rows';
-import { wholeLines } from './lines';
+import { wholeLines, type WholeFile } from './lines';
 
 export type { FindRange };
 

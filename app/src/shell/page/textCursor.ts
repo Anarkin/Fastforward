@@ -8,7 +8,11 @@ import {
   pageCursorLook,
 } from '../../lib/page/cursor';
 import { pixelBox, placedBox, type Box } from '../../lib/page/pixelBoxes';
-import { fieldSelection, paintSelection } from './fieldSelection';
+import {
+  fieldSelection,
+  paintSelection,
+  type FieldMetrics,
+} from './fieldSelection';
 import { scratchRange } from '../../lib/page/scratchRange';
 
 const textCursorClass = 'text-cursor';
@@ -57,15 +61,6 @@ export function headOf(field: {
       ? field.selectionStart
       : field.selectionEnd) ?? 0
   );
-}
-
-export interface FieldMetrics {
-  readonly content: Box;
-  readonly lineHeight: number;
-  readonly scrolled: number;
-  readonly before: number;
-  readonly through: number | undefined;
-  readonly emptyCell: number;
 }
 
 export function fieldCell(metrics: FieldMetrics): Box {

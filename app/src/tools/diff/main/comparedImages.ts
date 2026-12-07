@@ -5,7 +5,7 @@ import {
 } from '../../../components/diff/shared/imageSources';
 import { gitErrorText } from '../../../lib/main/errorText';
 import { ImageReads } from '../../../components/diff/main/imageReads';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import type { Compared } from '../../../shell/main/savedTabs';
 import { comparedImageRoute } from '../shared/images';
 import { comparedImage } from './compare';

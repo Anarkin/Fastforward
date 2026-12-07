@@ -10,7 +10,7 @@ import {
 } from '../shared/clone';
 import type { GitToHost, GitToWebviewOf } from '../shared/protocol';
 import type { ToWebviewOf } from '../../../shell/shared/protocol';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import { strings } from '../../../lib/shared/strings';
 import { plainOf, type Sentence } from '../../../lib/shared/sentences';
 import {

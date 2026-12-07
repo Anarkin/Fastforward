@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import { isValidElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test } from 'vitest';
-import { ConfirmPopup } from '../../../../shell/page/confirmPopup';
+import { ConfirmPopup } from '../../../../lib/page/confirmPopup';
 import { noop } from '../../../helpers/fixtures';
 import { renderedBy } from '../../../helpers/componentFixtures';
 

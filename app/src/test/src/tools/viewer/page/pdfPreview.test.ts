@@ -88,7 +88,7 @@ suite('Searching a PDF viewed', () => {
         );
       });
       assert.strictEqual(
-        store.getState().tabViews.get('2')?.pdfFind,
+        store.getState().tabs.get('2')?.tabView?.pdfFind,
         undefined,
       );
 
@@ -102,7 +102,7 @@ suite('Searching a PDF viewed', () => {
       });
       assert.strictEqual(latest?.find.found.matches, 5);
       assert.strictEqual(
-        store.getState().tabViews.get('2')?.pdfFind?.current,
+        store.getState().tabs.get('2')?.tabView?.pdfFind?.current,
         2,
       );
 
@@ -112,7 +112,7 @@ suite('Searching a PDF viewed', () => {
       assert.strictEqual(latest?.find.found.matches, 0);
       assert.strictEqual(latest?.find.found.searching, true);
       assert.strictEqual(
-        store.getState().tabViews.get('2')?.pdfFind?.current,
+        store.getState().tabs.get('2')?.tabView?.pdfFind?.current,
         2,
       );
 

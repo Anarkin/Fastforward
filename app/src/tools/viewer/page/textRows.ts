@@ -103,7 +103,7 @@ export function useTextRows({
 }) {
   const { tab, size, version } = viewing;
   const { keepViewer } = useViewerActions();
-  const kept = useViewer((state) => state.caches.get(tab)?.rows);
+  const kept = useViewer((state) => state.tabs.get(tab)?.cache?.rows);
   const read: Read =
     kept?.encoding === encoding && kept.version === version ? kept : noRead;
   const setRead = useCallback(

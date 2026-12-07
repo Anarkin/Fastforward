@@ -28,7 +28,7 @@ import {
   refreshDelays,
   type GitHost,
 } from '../../tools/git/main/tool';
-import type { Log } from '../../shell/main/log';
+import type { Log } from '../../lib/main/log';
 import { Shell, type ShellHost } from '../../shell/main/shell';
 import {
   activeTabKey,
@@ -37,7 +37,7 @@ import {
   toolState,
 } from '../../shell/main/storage';
 import { sameRoot } from '../../lib/main/paths';
-import type { Store } from '../../shell/main/stateFile';
+import type { Store } from '../../lib/main/stateStore';
 import { GitStorage } from '../../tools/git/main/storage';
 import { GitLocator } from '../../tools/git/main/gitLocator';
 import { minimumGitVersion } from '../../tools/git/main/locate';

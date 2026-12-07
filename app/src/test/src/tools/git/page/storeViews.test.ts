@@ -76,7 +76,7 @@ const looks = (store: StoreApi<GitState>) => {
     folders: shownFoldersOf(state),
     folds: fileFoldsOf(state),
     cursor: fileCursorOf(state),
-    pin: state.pinnedMessages.get('/repo'),
+    pin: state.worktreeStates.get('/repo')?.pinnedMessage,
     filesScroll: state.filesScrollOf(view),
     find: diffFindOf(scope)(state),
     focus: state.keptFocusOf(scope),

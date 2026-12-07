@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { fs } from '../../../lib/main/files';
-import type { ContentReader } from './duplicates';
 import { fileIdOf } from './fileIds';
 
 const chunkBytes = 1024 * 1024;
@@ -9,6 +8,14 @@ export interface Hashed {
   readonly hash: string;
   readonly id: string | undefined;
   readonly size: number;
+}
+
+export interface ContentReader {
+  hash(
+    file: string,
+    bytes: number | undefined,
+    signal: AbortSignal,
+  ): Promise<Hashed | undefined>;
 }
 
 export function hashOf(file: string, bytes: number | undefined): Hashed {

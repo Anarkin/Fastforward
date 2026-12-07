@@ -1,11 +1,12 @@
 import { gitErrorText } from '../../../lib/main/errorText';
 import { isFolder } from './folders';
 import { fetchAllRemotes, remotesNotFetched } from './transfers';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import { reportFailure, type Notify, type RepositoryAt } from './operations';
 import { strings } from '../../../lib/shared/strings';
 import {
   type Session,
+  type Fetched,
   type Fetching,
   type Fetchable,
   type Context,
@@ -16,10 +17,6 @@ import type { RemoteAccess } from './remoteWork';
 import type { RemoteTags } from './remoteTags';
 
 const silent = () => undefined;
-
-export type Fetched =
-  | { readonly failed: false; readonly changed: boolean }
-  | { readonly failed: true; readonly error: unknown };
 
 async function fetchAll(
   { gitPath, root }: RepositoryAt,

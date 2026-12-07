@@ -623,9 +623,12 @@ suite('Measures of the diff kept for the next diff shown', () => {
     const options = { ...plainSearch, caseSensitive: true, regex: true };
     filterCommits('fi', options);
     filterCommits('fix');
-    assert.deepStrictEqual(store.getState().commitFilters.get('/repo'), {
-      query: 'fix',
-      options,
-    });
+    assert.deepStrictEqual(
+      store.getState().worktreeStates.get('/repo')?.commitFilter,
+      {
+        query: 'fix',
+        options,
+      },
+    );
   });
 });

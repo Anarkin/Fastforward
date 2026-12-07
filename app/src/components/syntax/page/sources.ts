@@ -1,4 +1,3 @@
-import type { SyntaxSource } from './colorer';
 import type { HighlighterCore } from 'shiki/core';
 import { INITIAL, type StateStack } from 'shiki/textmate';
 import { generationOf, grammars, loadLanguages, ready } from './grammars';
@@ -17,6 +16,19 @@ import {
   type CachedPrefix,
   type Colors,
 } from './cache';
+
+interface Twin {
+  readonly source: number;
+  readonly lines: readonly (number | undefined)[];
+}
+
+export interface SyntaxSource {
+  readonly language: string;
+  readonly lines: readonly string[];
+  readonly keys: readonly (string | undefined)[];
+  readonly twin?: Twin;
+  readonly entire?: true;
+}
 
 type EntireColors = (source: number, lines: LineRanges) => void;
 

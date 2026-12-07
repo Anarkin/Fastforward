@@ -10,11 +10,8 @@ import {
   text,
   type Schema,
 } from '../../lib/shared/schema';
-import {
-  diffLayouts,
-  type GitToHost,
-  type GitToWebview,
-} from '../../tools/git/shared/protocol';
+import type { GitToHost, GitToWebview } from '../../tools/git/shared/protocol';
+import { diffLayouts } from '../../components/diff/shared/protocol';
 import {
   autoFetchMinutesBounds,
   isColumnWidths as isGitColumnWidths,

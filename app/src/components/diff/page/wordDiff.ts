@@ -4,7 +4,7 @@ import {
   type ChangeBlock,
   type NumberedLine,
 } from './changeBlocks';
-import { type FindRange } from './find';
+import type { FindRange } from '../../../lib/shared/textMatches';
 import { keyedLine } from './lines';
 import { changePairs } from './pairing';
 import { spacedTokens as tokenPattern, tokenSteps } from './tokenSteps';

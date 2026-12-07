@@ -119,7 +119,7 @@ suite('Bytes of a viewed file', () => {
     await showingBytes(
       rows * rowBytes,
       async ({ show, store, resize, press }) => {
-        const place = () => store.getState().places.get('3');
+        const place = () => store.getState().tabs.get('3')?.place;
         await show('1');
         await resize(10);
         await press('End');

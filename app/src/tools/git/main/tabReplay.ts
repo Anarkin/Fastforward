@@ -1,24 +1,6 @@
 import type { GitToWebview, GitToWebviewOf } from '../shared/protocol';
-import type { TabState } from './tabState';
+import type { Shown, TabState } from './tabState';
 import { anchorOf, indexTarget, keysFrom } from './tabLayout';
-
-export interface Shown {
-  repository?: GitToWebviewOf<'repository'> | undefined;
-  fetching?: GitToWebviewOf<'fetching'> | undefined;
-  pulling?: GitToWebviewOf<'pulling'> | undefined;
-  pushing?: GitToWebviewOf<'pushing'> | undefined;
-  pushingTag?: GitToWebviewOf<'pushingTag'> | undefined;
-  pullingBranch?: GitToWebviewOf<'pullingBranch'> | undefined;
-  pushingBranch?: GitToWebviewOf<'pushingBranch'> | undefined;
-  applyingSolo?: GitToWebviewOf<'applyingSolo'> | undefined;
-  navigation?: GitToWebviewOf<'navigation'> | undefined;
-  commits?: GitToWebviewOf<'commits'> | undefined;
-  workingTree?: GitToWebviewOf<'workingTree'> | undefined;
-  files?: GitToWebviewOf<'files'> | undefined;
-  diff?: GitToWebviewOf<'diff'> | GitToWebviewOf<'fileContent'> | undefined;
-  fileDiffs?: ReadonlyMap<string, GitToWebviewOf<'fileDiff'>> | undefined;
-  tree?: GitToWebviewOf<'tree'> | undefined;
-}
 
 export function keep(shown: Shown, message: GitToWebview): void {
   switch (message.type) {

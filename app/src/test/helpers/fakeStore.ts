@@ -1,4 +1,4 @@
-import type { Store } from '../../shell/main/stateFile';
+import type { Store } from '../../lib/main/stateStore';
 
 export class FakeStore implements Store {
   readonly values = new Map<string, unknown>();

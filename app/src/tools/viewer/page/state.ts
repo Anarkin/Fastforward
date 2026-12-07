@@ -17,20 +17,24 @@ export interface ViewerChoices {
   readonly language?: string | undefined;
 }
 
+export interface ViewerTab {
+  readonly versions?: ListedVersions;
+  readonly keptViewed?: Viewing;
+  readonly fileTabSize?: FileTabSize | undefined;
+  readonly choices?: ViewerChoices;
+  readonly tabView?: ViewerTabView;
+  readonly place?: number;
+  readonly cache?: Partial<KeptViewer>;
+  readonly pdfZoom?: PdfZoom;
+  readonly imageZoom?: ImageZoom;
+}
+
 export interface ViewerSource {
   readonly tab: string | undefined;
   readonly file: string | undefined;
   readonly version: string | undefined;
-  readonly versions: ReadonlyMap<string, ListedVersions>;
   readonly viewed: Viewing | undefined;
-  readonly keptViewed: ReadonlyMap<string, Viewing>;
-  readonly fileTabSizes: ReadonlyMap<string, FileTabSize | undefined>;
-  readonly choices: ReadonlyMap<string, ViewerChoices>;
-  readonly tabViews: ReadonlyMap<string, ViewerTabView>;
-  readonly places: ReadonlyMap<string, number>;
-  readonly caches: ReadonlyMap<string, Partial<KeptViewer>>;
-  readonly pdfZooms: ReadonlyMap<string, PdfZoom>;
-  readonly imageZooms: ReadonlyMap<string, ImageZoom>;
+  readonly tabs: ReadonlyMap<string, ViewerTab>;
   readonly anchors: ReadonlyMap<string, string>;
   readonly allAsked: number;
 }
@@ -93,16 +97,8 @@ export const viewerDefaults: ViewerSource = {
   tab: undefined,
   file: undefined,
   version: undefined,
-  versions: new Map(),
   viewed: undefined,
-  keptViewed: new Map(),
-  fileTabSizes: new Map(),
-  choices: new Map(),
-  tabViews: new Map(),
-  places: new Map(),
-  caches: new Map(),
-  pdfZooms: new Map(),
-  imageZooms: new Map(),
+  tabs: new Map(),
   anchors: new Map(),
   allAsked: 0,
 };
@@ -112,5 +108,5 @@ const noChoices: ViewerChoices = {};
 export function choicesOf(state: ViewerSource): ViewerChoices {
   return state.tab === undefined
     ? noChoices
-    : (state.choices.get(state.tab) ?? noChoices);
+    : (state.tabs.get(state.tab)?.choices ?? noChoices);
 }

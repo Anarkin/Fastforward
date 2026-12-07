@@ -2,7 +2,7 @@ import { readUpstream } from './branches';
 import { logCommits } from './commitLog';
 import { findCommit, headCommit } from './commitLookup';
 import { step, visit } from './navigation';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import { foundUpstream } from './operations';
 import { comparedOf } from '../../../lib/shared/comparisons';
 import { isFullHash } from '../../../lib/shared/hashes';
@@ -17,7 +17,7 @@ import type { GitStorage } from './storage';
 import { hiddenSides, parentOf, select, stillThere } from './tabState';
 import { expandMerges, mergesHidingCommit } from './tabLayout';
 import { keepSubjects, navigationEntry, nearestSteps } from './tabSteps';
-import type { Context, GitCore } from './tabContext';
+import type { Context, GitCore, TabWork } from './tabContext';
 import type { Diffs } from './diffs';
 import type { HistoryPages } from './historyPages';
 
@@ -30,6 +30,8 @@ export type NavigationMessage = Extract<
 >;
 
 export class CommitNavigation {
+  private readonly navigating = new WeakMap<TabWork, Promise<void>>();
+
   constructor(
     private readonly log: Log,
     private readonly storage: GitStorage,
@@ -142,10 +144,14 @@ export class CommitNavigation {
     picked: number | undefined,
   ): Promise<void> {
     const { tab } = context;
-    const navigating = tab.navigating.then(() =>
+    const current = this.navigating.get(tab) ?? Promise.resolve();
+    const navigating = current.then(() =>
       this.navigateNow(context, direction, steps, picked),
     );
-    tab.navigating = navigating.catch(() => undefined);
+    this.navigating.set(
+      tab,
+      navigating.catch(() => undefined),
+    );
     return navigating;
   }
 

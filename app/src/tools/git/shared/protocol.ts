@@ -12,7 +12,6 @@ import {
   type FileChange,
 } from '../../../lib/shared/changes';
 import {
-  diffLayouts,
   diffSettingVariants,
   pathAskedSchema,
   textRequestsSchema,
@@ -45,7 +44,6 @@ import { isColumnWidths } from './settings';
 export const viewVersion = 1;
 
 export {
-  diffLayouts,
   linkMode,
   workingTreeHash,
   type ChangeArea,

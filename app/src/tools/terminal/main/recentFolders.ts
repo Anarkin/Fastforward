@@ -4,9 +4,9 @@ import {
   withVisit,
   type FolderVisits,
 } from './folderRanks';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import { sameRoot } from '../../../lib/main/paths';
-import type { Store } from '../../../shell/main/stateFile';
+import type { Store } from '../../../lib/main/stateStore';
 import type { Page } from '../../../shell/main/toolContract';
 import type { TerminalToWebview } from '../shared/protocol';
 import { strings } from '../../../lib/shared/strings';

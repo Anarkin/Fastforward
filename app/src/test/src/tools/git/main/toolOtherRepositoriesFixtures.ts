@@ -1,4 +1,4 @@
-import type { Store } from '../../../../../shell/main/stateFile';
+import type { Store } from '../../../../../lib/main/stateStore';
 import { bookmarksKey, soloKey } from '../../../../../tools/git/main/storage';
 import { lastFetchesKey } from '../../../../../tools/git/main/lastFetches';
 import { remoteTagsKey } from '../../../../../tools/git/main/remoteTagStore';

@@ -191,8 +191,11 @@ async function scrollingList(
           const { tab } = store.getState();
           assert.ok(tab.root !== undefined);
           store.setState({
-            commitFilters: new Map([
-              [tab.root, { query: 'xyz', options: plainSearch }],
+            worktreeStates: new Map([
+              [
+                tab.root,
+                { commitFilter: { query: 'xyz', options: plainSearch } },
+              ],
             ]),
             tab: {
               ...tab,

@@ -20,6 +20,7 @@ import {
   type ViewerChoices,
   type ViewerSource,
   type ViewerState,
+  type ViewerTab,
 } from './state';
 import { isViewerStream, sameViewing, viewingOf } from './viewing';
 
@@ -35,21 +36,14 @@ function without<T>(
   return next;
 }
 
-function recentFirst<T>(
-  map: ReadonlyMap<string, T>,
+function updateTab(
+  tabs: ReadonlyMap<string, ViewerTab>,
   tab: string,
-  value: T,
-): ReadonlyMap<string, T> {
-  const next = new Map(map);
-  next.delete(tab);
-  next.set(tab, value);
-  for (const oldest of next.keys()) {
-    if (next.size <= maxCachedViewers) {
-      break;
-    }
-    next.delete(oldest);
-  }
-  return next;
+  update: (existing: ViewerTab) => ViewerTab,
+): ReadonlyMap<string, ViewerTab> {
+  const existing = tabs.get(tab) ?? {};
+  const next = update(existing);
+  return next === existing ? tabs : new Map(tabs).set(tab, next);
 }
 
 export function createViewerStore(
@@ -59,15 +53,20 @@ export function createViewerStore(
 ): StoreApi<ViewerState> {
   return createStore<ViewerState>()((set, get) => {
     const viewer = viewerActions(post);
+    const cachedTabs = new Set<string>(
+      [...(initial.tabs ?? [])].flatMap(([tab, entry]) =>
+        entry.cache !== undefined ? [tab] : [],
+      ),
+    );
     const tabs = new TabLife(
       views,
       viewerViewSchema,
       {
         viewOf: (tab) => {
-          const { choices, tabViews, places } = get();
-          const view = tabViews.get(tab) ?? noKeptViewer;
-          const place = places.get(tab);
-          const picked = choices.get(tab);
+          const entry = get().tabs.get(tab);
+          const view = entry?.tabView ?? noKeptViewer;
+          const place = entry?.place;
+          const picked = entry?.choices;
           const encodedChoices =
             picked === undefined
               ? undefined
@@ -108,42 +107,36 @@ export function createViewerStore(
         },
         restore: (tab, { choices, place, ...view }) => {
           set((state) => ({
-            caches: state.caches.has(tab)
-              ? new Map(state.caches).set(tab, {})
-              : state.caches,
-            choices:
-              choices === undefined
-                ? without(state.choices, tab)
-                : new Map(state.choices).set(tab, choices),
-            places:
-              place === undefined
-                ? without(state.places, tab)
-                : new Map(state.places).set(tab, place),
-            tabViews: new Map(state.tabViews).set(tab, {
-              finding: view.finding ?? false,
-              search: view.search ?? noSearch,
-              current: view.current ?? 0,
-              focus: view.focus,
-              sideways: view.sideways,
-              preview: view.preview,
-              pdfFind: view.pdfFind,
-              markdownFind: view.markdownFind,
-              selected: view.selected,
+            tabs: updateTab(state.tabs, tab, (existing) => {
+              const {
+                choices: _choices,
+                place: _place,
+                cache,
+                ...rest
+              } = existing;
+              return {
+                ...rest,
+                ...(cache !== undefined && { cache: {} }),
+                ...(choices !== undefined && { choices }),
+                ...(place !== undefined && { place }),
+                tabView: {
+                  finding: view.finding ?? false,
+                  search: view.search ?? noSearch,
+                  current: view.current ?? 0,
+                  focus: view.focus,
+                  sideways: view.sideways,
+                  preview: view.preview,
+                  pdfFind: view.pdfFind,
+                  markdownFind: view.markdownFind,
+                  selected: view.selected,
+                },
+              };
             }),
           }));
         },
         forget: (tab) => {
-          set((state) => ({
-            caches: without(state.caches, tab),
-            keptViewed: without(state.keptViewed, tab),
-            fileTabSizes: without(state.fileTabSizes, tab),
-            choices: without(state.choices, tab),
-            tabViews: without(state.tabViews, tab),
-            places: without(state.places, tab),
-            pdfZooms: without(state.pdfZooms, tab),
-            imageZooms: without(state.imageZooms, tab),
-            versions: without(state.versions, tab),
-          }));
+          cachedTabs.delete(tab);
+          set((state) => ({ tabs: without(state.tabs, tab) }));
         },
       },
       () => get().tab,
@@ -161,33 +154,57 @@ export function createViewerStore(
           case 'show': {
             tabs.showing(message.tab, leaving);
             viewer.awaitViewing(message.tab);
-            set((state) => ({
-              tab: message.tab,
-              file: message.file,
-              version: message.version,
-              caches: recentFirst(
-                state.caches,
-                message.tab,
-                state.caches.get(message.tab) ?? {},
-              ),
-              viewed:
-                state.tab !== message.tab
-                  ? state.keptViewed.get(message.tab)
-                  : state.file === message.file &&
-                      state.version === message.version
-                    ? state.viewed
-                    : undefined,
-            }));
+            cachedTabs.delete(message.tab);
+            cachedTabs.add(message.tab);
+            const evicted: string[] = [];
+            for (const oldest of cachedTabs) {
+              if (cachedTabs.size <= maxCachedViewers) {
+                break;
+              }
+              cachedTabs.delete(oldest);
+              evicted.push(oldest);
+            }
+            set((state) => {
+              const existing = state.tabs.get(message.tab) ?? {};
+              let nextTabs = state.tabs;
+              if (existing.cache === undefined || evicted.length > 0) {
+                const updated = new Map(state.tabs);
+                if (existing.cache === undefined) {
+                  updated.set(message.tab, { ...existing, cache: {} });
+                }
+                for (const oldest of evicted) {
+                  const held = updated.get(oldest);
+                  if (held?.cache !== undefined) {
+                    const { cache: _was, ...rest } = held;
+                    updated.set(oldest, rest);
+                  }
+                }
+                nextTabs = updated;
+              }
+              return {
+                tab: message.tab,
+                file: message.file,
+                version: message.version,
+                tabs: nextTabs,
+                viewed:
+                  state.tab !== message.tab
+                    ? state.tabs.get(message.tab)?.keptViewed
+                    : state.file === message.file &&
+                        state.version === message.version
+                      ? state.viewed
+                      : undefined,
+              };
+            });
             const { at, encoding } = message;
             if (at !== undefined) {
               set((state) => ({
-                places: new Map(state.places).set(message.tab, at),
-                ...(encoding !== undefined && {
-                  choices: new Map(state.choices).set(message.tab, {
-                    ...state.choices.get(message.tab),
-                    encoding,
+                tabs: updateTab(state.tabs, message.tab, (existing) => ({
+                  ...existing,
+                  place: at,
+                  ...(encoding !== undefined && {
+                    choices: { ...existing.choices, encoding },
                   }),
-                }),
+                })),
               }));
               changed(message.tab);
             }
@@ -215,21 +232,24 @@ export function createViewerStore(
             break;
           case 'versions': {
             set((state) => ({
-              versions: new Map(state.versions).set(message.tab, {
-                versions: message.versions,
-                staged: message.staged,
-                changed: message.changed,
-                onDisk: message.onDisk,
-              }),
+              tabs: updateTab(state.tabs, message.tab, (existing) => ({
+                ...existing,
+                versions: {
+                  versions: message.versions,
+                  staged: message.staged,
+                  changed: message.changed,
+                  onDisk: message.onDisk,
+                },
+              })),
             }));
             break;
           }
           case 'tabSize':
             set((state) => ({
-              fileTabSizes: new Map(state.fileTabSizes).set(
-                message.tab,
-                message.tabSize,
-              ),
+              tabs: updateTab(state.tabs, message.tab, (existing) => ({
+                ...existing,
+                fileTabSize: message.tabSize,
+              })),
             }));
             break;
           case 'viewing': {
@@ -237,7 +257,10 @@ export function createViewerStore(
             if (!sameViewing(get().viewed, viewed)) {
               set((state) => ({
                 viewed,
-                keptViewed: new Map(state.keptViewed).set(viewed.tab, viewed),
+                tabs: updateTab(state.tabs, viewed.tab, (existing) => ({
+                  ...existing,
+                  keptViewed: viewed,
+                })),
               }));
             }
             viewer.viewingCame(message.tab);
@@ -254,10 +277,10 @@ export function createViewerStore(
           return;
         }
         set((state) => ({
-          choices: new Map(state.choices).set(tab, {
-            ...choicesOf(state),
-            ...choices,
-          }),
+          tabs: updateTab(state.tabs, tab, (existing) => ({
+            ...existing,
+            choices: { ...choicesOf(state), ...choices },
+          })),
         }));
         changed(tab);
       },
@@ -299,53 +322,68 @@ export function createViewerStore(
         }),
       keepPdfZoom: (tab, zoom) =>
         set((state) => ({
-          pdfZooms: new Map(state.pdfZooms).set(tab, zoom),
+          tabs: updateTab(state.tabs, tab, (existing) => ({
+            ...existing,
+            pdfZoom: zoom,
+          })),
         })),
       keepImageZoom: (tab, change) =>
         set((state) => ({
-          imageZooms: new Map(state.imageZooms).set(tab, {
-            ...state.imageZooms.get(tab),
-            ...change,
-          }),
+          tabs: updateTab(state.tabs, tab, (existing) => ({
+            ...existing,
+            imageZoom: { ...existing.imageZoom, ...change },
+          })),
         })),
-      placeOf: (tab) => get().places.get(tab) ?? 0,
+      placeOf: (tab) => get().tabs.get(tab)?.place ?? 0,
       keepPlace: (tab, byte) => {
-        if (get().places.get(tab) !== byte) {
-          set((state) => ({ places: new Map(state.places).set(tab, byte) }));
+        if (get().tabs.get(tab)?.place !== byte) {
+          set((state) => ({
+            tabs: updateTab(state.tabs, tab, (existing) => ({
+              ...existing,
+              place: byte,
+            })),
+          }));
         }
         changed(tab);
       },
-      keptViewer: (tab) => ({
-        ...noKeptViewer,
-        ...get().tabViews.get(tab),
-        ...get().caches.get(tab),
-      }),
+      keptViewer: (tab) => {
+        const entry = get().tabs.get(tab);
+        return {
+          ...noKeptViewer,
+          ...entry?.tabView,
+          ...entry?.cache,
+        };
+      },
       keepViewer: (tab, change) => {
         const view = withoutCaches(change);
-        if (Object.keys(view).length > 0) {
+        const cached = cachesOf(change);
+        const hasView = Object.keys(view).length > 0;
+        const hasCached = Object.keys(cached).length > 0;
+        if (hasView || hasCached) {
           set((state) => ({
-            tabViews: new Map(state.tabViews).set(tab, {
-              ...noKeptViewer,
-              ...state.tabViews.get(tab),
-              ...view,
+            tabs: updateTab(state.tabs, tab, (existing) => {
+              const nextView = hasView
+                ? { ...noKeptViewer, ...existing.tabView, ...view }
+                : existing.tabView;
+              const nextCache =
+                hasCached && existing.cache !== undefined
+                  ? { ...existing.cache, ...cached }
+                  : existing.cache;
+              if (
+                nextView === existing.tabView &&
+                nextCache === existing.cache
+              ) {
+                return existing;
+              }
+              return {
+                ...existing,
+                ...(nextView !== undefined && { tabView: nextView }),
+                ...(nextCache !== undefined && { cache: nextCache }),
+              };
             }),
           }));
         }
-        const cached = cachesOf(change);
-        if (Object.keys(cached).length > 0) {
-          set((state) => {
-            const held = state.caches.get(tab);
-            return held === undefined
-              ? state
-              : {
-                  caches: new Map(state.caches).set(tab, {
-                    ...held,
-                    ...cached,
-                  }),
-                };
-          });
-        }
-        if (Object.keys(view).length > 0) {
+        if (hasView) {
           changed(tab);
         }
       },

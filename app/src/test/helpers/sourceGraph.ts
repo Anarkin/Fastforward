@@ -39,14 +39,28 @@ export function read(file: string): string {
   return text;
 }
 
+function resolveSpecs(
+  file: string,
+  matches: Iterable<RegExpExecArray>,
+): string[] {
+  return [...matches].map(([, spec = '']) =>
+    path.posix.normalize(path.posix.join(path.posix.dirname(file), spec)),
+  );
+}
+
+function staticImportsIn(file: string, text: string): string[] {
+  return resolveSpecs(file, [
+    ...text.matchAll(/from '(\.{1,2}\/[^']+)'/g),
+    ...text.matchAll(/^import '(\.{1,2}\/[^']+)';/gm),
+  ]);
+}
+
 export function importsIn(file: string, text: string): string[] {
-  return [
+  return resolveSpecs(file, [
     ...text.matchAll(/from '(\.{1,2}\/[^']+)'/g),
     ...text.matchAll(/import\('(\.{1,2}\/[^']+?)(?:\.js)?'\)/g),
     ...text.matchAll(/^import '(\.{1,2}\/[^']+)';/gm),
-  ].map(([, spec = '']) =>
-    path.posix.normalize(path.posix.join(path.posix.dirname(file), spec)),
-  );
+  ]);
 }
 
 export function importsOf(file: string): string[] {
@@ -54,6 +68,17 @@ export function importsOf(file: string): string[] {
   if (found === undefined) {
     found = importsIn(file, read(file));
     imports.set(file, found);
+  }
+  return [...found];
+}
+
+const staticImports = new Map<string, readonly string[]>();
+
+export function staticImportsOf(file: string): string[] {
+  let found = staticImports.get(file);
+  if (found === undefined) {
+    found = staticImportsIn(file, read(file));
+    staticImports.set(file, found);
   }
   return [...found];
 }

@@ -1,6 +1,15 @@
+import type { Entry } from '../shared/protocol';
 import type { Sort, SortColumn } from '../shared/sorts';
 import { groupOfEntry, type FileColors } from '../../../lib/page/fileColors';
-import type { Row } from './listing';
+
+export interface Row {
+  readonly key: string;
+  readonly entry: Entry | undefined;
+  readonly base: string;
+  readonly extension: string;
+  readonly repository: boolean;
+  readonly under?: string;
+}
 
 const collator = new Intl.Collator(undefined, {
   numeric: true,

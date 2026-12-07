@@ -64,6 +64,13 @@ export interface ShellAccess {
   idle(): Promise<void>;
 }
 
+export interface ToolUnsaved {
+  has(tab: Tab): boolean;
+  save(page: Page, tab: Tab): Promise<boolean>;
+  discardAll(): void;
+  discard(tab: Tab): void;
+}
+
 export interface Tool {
   readonly viewVersion: number;
   attach(shell: ShellAccess): void;
@@ -85,10 +92,7 @@ export interface Tool {
   reloadSettings(): void;
   quitNote?(): string | undefined;
   quitWaits?(): Promise<void>;
-  unsaved?(tab: Tab): boolean;
-  saveUnsaved?(page: Page, tab: Tab): Promise<boolean>;
-  discardUnsaved?(): void;
-  discardTab?(tab: Tab): void;
+  readonly unsaved?: ToolUnsaved;
   quit(): void;
 }
 

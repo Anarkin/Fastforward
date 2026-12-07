@@ -3,7 +3,7 @@ import { readHead, readRefs, type Head } from './refReads';
 import { fetchRemote } from './transfers';
 import { listWorktrees } from './repositoryLocation';
 import { checkout } from './checkout';
-import type { Fetched, Fetches } from './fetches';
+import type { Fetches } from './fetches';
 import { foundUpstream } from './operations';
 import { canPull, fastForwardToUpstream } from './pull';
 import { pushToUpstream, type Pushed } from './push';
@@ -14,6 +14,8 @@ import { strings } from '../../../lib/shared/strings';
 import { sameRoot } from '../../../lib/main/paths';
 import {
   type Context,
+  type Fetched,
+  type TabWork,
   notInHistory,
   refsAlone,
   whileRunning,
@@ -36,6 +38,8 @@ export type RemoteMessage = Extract<
 >;
 
 export class Remotes {
+  private readonly movingHead = new WeakMap<TabWork, Promise<void>>();
+
   constructor(
     private readonly access: RemoteAccess,
     private readonly fetches: Fetches,
@@ -187,7 +191,7 @@ export class Remotes {
   }
 
   async push(context: Context): Promise<void> {
-    await context.tab.movingHead;
+    await (this.movingHead.get(context.tab) ?? Promise.resolve());
     const head = await readHead(context.gitPath, context.root).catch(
       () => undefined,
     );
@@ -299,10 +303,14 @@ export class Remotes {
     work: () => Promise<T>,
   ): Promise<T> {
     const { tab } = context;
-    const moving = tab.movingHead.then(work);
-    tab.movingHead = moving.then(
-      () => undefined,
-      () => undefined,
+    const current = this.movingHead.get(tab) ?? Promise.resolve();
+    const moving = current.then(work);
+    this.movingHead.set(
+      tab,
+      moving.then(
+        () => undefined,
+        () => undefined,
+      ),
     );
     return moving;
   }

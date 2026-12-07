@@ -79,7 +79,7 @@ suite('Canvas tool reloads and rejected placement edits', () => {
 
     const after = page.messages.filter((each) => each.type === 'board').length;
     assert.strictEqual(after, before + 2);
-    assert.strictEqual(tool.unsaved(tab), false);
+    assert.strictEqual(tool.unsaved.has(tab), false);
   });
 
   test('drops stale async node file reads and clears posted files when file nodes are deleted', async () => {

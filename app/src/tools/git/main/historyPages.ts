@@ -2,7 +2,7 @@ import { logCommits } from './commitLog';
 import { listHistory, listRecentHistory, recentTips } from './history';
 import type { Commits } from './commits';
 import type { Refs } from './refReads';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import { commitPageSize, type GitToWebviewOf } from '../shared/protocol';
 import type { ShellAccess } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';

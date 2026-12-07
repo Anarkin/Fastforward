@@ -1,8 +1,27 @@
-import type { Board, BoardEdge, BoardNode } from '../shared/board';
-import type { Wire, Rerouted } from './gestures';
+import type {
+  Board,
+  BoardEdge,
+  BoardNode,
+  NodeSide,
+  WhichEnd,
+} from '../shared/board';
 import type { NodeBox } from '../shared/protocol';
 import { boxOf, type Box, type Unit } from './grid';
 import type { Sides } from './hits';
+import type { Cell } from './routes';
+
+export interface Wire {
+  readonly fromNode: string;
+  readonly fromSide: NodeSide;
+  readonly to:
+    { readonly node: string; readonly side: NodeSide } | { readonly at: Cell };
+}
+
+export interface Rerouted {
+  readonly id: string;
+  readonly end: WhichEnd;
+  readonly to: Wire['to'];
+}
 
 const leastColumns = 2;
 

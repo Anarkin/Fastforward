@@ -3,8 +3,9 @@ import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
 import type { TransferProgress } from '../shared/transfers';
 import { reasonOf } from '../../../lib/main/reasons';
-import type { TransferEnd } from './transfer';
 import { linkFolderTest, type LinkFolder } from './linkFolders';
+
+export type TransferEnd = 'done' | 'stopped';
 
 export interface DeletionEvents {
   readonly progress: (progress: TransferProgress) => void;

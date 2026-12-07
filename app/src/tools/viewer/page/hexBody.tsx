@@ -88,7 +88,7 @@ export function ByteBody({
   const all = useMemo(() => wholeFile(size), [size]);
   const [screen, setScreen] = useState(1);
   const [columns, setColumns] = useState(minTextColumns);
-  const topByte = useViewer((state) => state.places.get(tab) ?? 0);
+  const topByte = useViewer((state) => state.tabs.get(tab)?.place ?? 0);
   const setTopByte = useCallback(
     (byte: number) => keepPlace(tab, byte),
     [keepPlace, tab],
@@ -100,7 +100,7 @@ export function ByteBody({
     (left: number) => keepViewer(tab, { sideways: { body, left, column: 0 } }),
     [keepViewer, tab, body],
   );
-  const keptBytes = useViewer((state) => state.caches.get(tab)?.bytes);
+  const keptBytes = useViewer((state) => state.tabs.get(tab)?.cache?.bytes);
   const bytes = keptBytes?.version === version ? keptBytes : undefined;
   const setBytes = useCallback(
     (next: Bytes | undefined) => keepViewer(tab, { bytes: next }),

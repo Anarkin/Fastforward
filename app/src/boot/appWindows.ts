@@ -8,7 +8,7 @@ import {
   screen,
 } from 'electron';
 import type { TaskbarBadge } from '../shell/main/taskbarBadge';
-import type { Log } from '../shell/main/log';
+import type { Log } from '../lib/main/log';
 import type { ToWebview } from '../shell/shared/protocol';
 import { brand } from '../lib/shared/brand';
 import { strings } from '../lib/shared/strings';

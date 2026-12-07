@@ -13,6 +13,7 @@ import {
   type Tab,
   type TabName,
   type Tool,
+  type ToolUnsaved,
 } from '../../../shell/main/toolContract';
 import { Editing, type ViewedStart } from './editing';
 import { editingFiles, type EditingFilesAccess } from './editingFiles';
@@ -183,26 +184,18 @@ export class EditorTool implements Tool {
     }
   }
 
-  unsaved(tab: Tab): boolean {
-    return this.editing.unsaved(tab.id, tab.root);
-  }
-
-  discardUnsaved(): void {
-    this.editing.discardUnsaved(
-      this.shell
-        .tabs()
-        .filter((tab) => tab.tool === 'editor')
-        .map((tab) => tab.id),
-    );
-  }
-
-  discardTab(tab: Tab): void {
-    this.editing.discardTab(tab.id);
-  }
-
-  saveUnsaved(page: Page, tab: Tab): Promise<boolean> {
-    return this.editing.save(page, tab.id, {}, tab.root);
-  }
+  readonly unsaved: ToolUnsaved = {
+    has: (tab) => this.editing.unsaved(tab.id, tab.root),
+    save: (page, tab) => this.editing.save(page, tab.id, {}, tab.root),
+    discardAll: () =>
+      this.editing.discardUnsaved(
+        this.shell
+          .tabs()
+          .filter((tab) => tab.tool === 'editor')
+          .map((tab) => tab.id),
+      ),
+    discard: (tab) => this.editing.discardTab(tab.id),
+  };
 
   quit(): void {
     this.shown.clear();

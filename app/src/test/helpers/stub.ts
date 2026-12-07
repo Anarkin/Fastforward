@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { afterEach } from 'vitest';
-import type { Log } from '../../shell/main/log';
+import type { Log } from '../../lib/main/log';
 
 export interface RecordingLog {
   readonly log: Log;

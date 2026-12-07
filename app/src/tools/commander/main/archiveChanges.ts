@@ -6,11 +6,19 @@ import type { Sentence } from '../../../lib/shared/sentences';
 import { folderKey } from '../shared/paths';
 import { removed } from './workFolders';
 import type { ArchiveReader, PackOptions, Packing } from './archiveReader';
-import type { OpenedArchive } from './archives';
 import { sampledVersion } from '../../../lib/main/fileVersions';
 import { ArchiveTree } from './archiveTree';
 import { fileIdOf } from './fileIds';
 import { linkFolderTest, type LinkFolder } from './linkFolders';
+
+export interface OpenedArchive {
+  readonly file: string;
+  readonly version: string;
+  readonly source: string;
+  readonly tree: ArchiveTree;
+  readonly outer?: { readonly file: string; readonly version: string };
+  readonly work?: readonly string[];
+}
 
 export interface AddOptions extends PackOptions {
   readonly free?: readonly string[];

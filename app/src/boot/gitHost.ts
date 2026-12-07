@@ -1,5 +1,5 @@
 import { clipboard } from 'electron';
-import type { Log } from '../shell/main/log';
+import type { Log } from '../lib/main/log';
 import { strings } from '../lib/shared/strings';
 import type { UserSettings } from '../shell/main/userSettings';
 import type { JsonFileStore } from '../shell/main/stateFile';

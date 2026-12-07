@@ -11,7 +11,7 @@ import type {
 } from '../shared/transfers';
 import { strings } from '../../../lib/shared/strings';
 import { folderKey } from '../shared/paths';
-import { unlinked } from './deletion';
+import { unlinked, type TransferEnd } from './deletion';
 import { fileIdOf } from './fileIds';
 import { linkFolderTest, type LinkFolder } from './linkFolders';
 import { reasonOf } from '../../../lib/main/reasons';
@@ -50,8 +50,6 @@ export interface TransferOptions {
   readonly progressEvery?: number;
   readonly linkFolder?: LinkFolder;
 }
-
-export type TransferEnd = 'done' | 'stopped';
 
 interface Count {
   readonly files: number;

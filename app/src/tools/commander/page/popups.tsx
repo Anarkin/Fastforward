@@ -1,6 +1,6 @@
 import { joinedPath } from '../../../lib/page/pathLooks';
-import { ConfirmPopup } from '../../../shell/page/confirmPopup';
-import { PromptPopup } from '../../../shell/page/promptPopup';
+import { ConfirmPopup } from '../../../lib/page/confirmPopup';
+import { PromptPopup } from '../../../lib/page/promptPopup';
 import { otherSide } from '../shared/sides';
 import {
   baseNameOf,

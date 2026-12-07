@@ -1,6 +1,6 @@
 import { isObject } from '../../../lib/main/json';
 import { sameRoot } from '../../../lib/main/paths';
-import type { Store } from '../../../shell/main/stateFile';
+import type { Store } from '../../../lib/main/stateStore';
 
 export function keyOf(roots: Record<string, unknown>, root: string): string {
   return Object.keys(roots).find((key) => sameRoot(key, root)) ?? root;

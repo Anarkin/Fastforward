@@ -1,5 +1,7 @@
-import type { Hashed } from './contentHash';
+import type { ContentReader, Hashed } from './contentHash';
 import { workerCount } from '../shared/workers';
+
+export type { ContentReader };
 
 const headBytes = 64 * 1024;
 const defaultMaxKnown = 50_000;
@@ -9,14 +11,6 @@ export interface Compared {
   readonly file: string;
   readonly size: number;
   readonly modified: number | undefined;
-}
-
-export interface ContentReader {
-  hash(
-    file: string,
-    bytes: number | undefined,
-    signal: AbortSignal,
-  ): Promise<Hashed | undefined>;
 }
 
 export interface DuplicatesOptions {

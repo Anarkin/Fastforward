@@ -22,7 +22,7 @@ export function useMarkdownFind(tab: string | undefined): {
 } {
   const { keepViewer } = useViewerActions();
   const kept = useViewer((state) =>
-    tab === undefined ? undefined : state.tabViews.get(tab)?.markdownFind,
+    tab === undefined ? undefined : state.tabs.get(tab)?.tabView?.markdownFind,
   );
   const { query, options } = kept?.search ?? noSearch;
   const current = kept?.current ?? 0;

@@ -1,5 +1,5 @@
 import { strings } from '../lib/shared/strings';
-import type { Log } from '../shell/main/log';
+import type { Log } from '../lib/main/log';
 import { explorerMenuOf, keepExplorerMenuIn } from './explorerMenu';
 import {
   commandFiles,

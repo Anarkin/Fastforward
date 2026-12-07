@@ -13,9 +13,11 @@ import { snapped } from './pan';
 import {
   canvasDefaults,
   noFind,
+  type BoardShown,
   type CanvasActions,
   type CanvasSource,
   type CanvasState,
+  type CanvasTab,
   type Typing,
 } from './state';
 
@@ -54,6 +56,20 @@ function without<T>(
   const next = new Map(map);
   next.delete(tab);
   return next;
+}
+
+function updateTab(
+  tabs: ReadonlyMap<string, CanvasTab>,
+  tab: string,
+  update: (existing: CanvasTab) => CanvasTab,
+): ReadonlyMap<string, CanvasTab> {
+  const existing = tabs.get(tab) ?? {};
+  const next = update(existing);
+  return next === existing ? tabs : new Map(tabs).set(tab, next);
+}
+
+function loadedBoard(shown: BoardShown | undefined): Board | undefined {
+  return shown !== undefined && 'board' in shown ? shown.board : undefined;
 }
 
 const noScrolls: ReadonlyMap<string, number> = new Map();
@@ -118,7 +134,8 @@ export function createCanvasStore(
           ? undefined
           : typingIn(text, waiting, ++sessions);
       }
-      const typing = get().typings.get(tab);
+      const current = get().tabs.get(tab);
+      const typing = current?.typing;
       if (typing === undefined) {
         pendingTexts.delete(tab);
         return undefined;
@@ -146,7 +163,7 @@ export function createCanvasStore(
           return typing;
         }
         const previousText = typedTextOf(
-          get().boards.get(tab)?.board,
+          loadedBoard(current?.board),
           typing.id,
         );
         if (nextText === previousText || nextText === typing.text) {
@@ -164,15 +181,16 @@ export function createCanvasStore(
       canvasViewSchema,
       {
         viewOf: (tab) => {
-          const origin = get().origins.get(tab);
-          const selected = get().selections.get(tab);
-          const coloring = get().colorings.get(tab);
-          const typing = get().typings.get(tab) ?? kept.get(tab);
+          const current = get().tabs.get(tab);
+          const origin = current?.origin;
+          const selected = current?.selection;
+          const coloring = current?.coloring;
+          const typing = current?.typing ?? kept.get(tab);
           return {
             ...(origin !== undefined && { origin }),
             ...(selected !== undefined && { selected }),
             ...(coloring !== undefined && { coloring }),
-            ...get().finds.get(tab),
+            ...current?.find,
             ...(typing !== undefined && {
               typing: {
                 id: typing.id,
@@ -183,7 +201,7 @@ export function createCanvasStore(
                 }),
               },
             }),
-            scrolls: [...(get().scrolls.get(tab) ?? noScrolls)].map(
+            scrolls: [...(current?.scrolls ?? noScrolls)].map(
               ([id, scroll]) => ({ id, scroll }),
             ),
           };
@@ -204,60 +222,41 @@ export function createCanvasStore(
           const text =
             typing === undefined
               ? undefined
-              : typedTextOf(get().boards.get(tab)?.board, typing.id);
+              : typedTextOf(loadedBoard(get().tabs.get(tab)?.board), typing.id);
           if (typing !== undefined && text === undefined) {
             kept.set(tab, typing);
           }
           set((state) => ({
-            origins:
-              origin === undefined
-                ? without(state.origins, tab)
-                : new Map(state.origins).set(tab, snapped(origin)),
-            scrolls:
-              scrolls === undefined || scrolls.length === 0
-                ? without(state.scrolls, tab)
-                : new Map(state.scrolls).set(
-                    tab,
-                    new Map(scrolls.map(({ id, scroll }) => [id, scroll])),
+            tabs: updateTab(state.tabs, tab, (existing) => ({
+              ...(existing.board !== undefined && { board: existing.board }),
+              ...(existing.files !== undefined && { files: existing.files }),
+              ...(origin !== undefined && { origin: snapped(origin) }),
+              ...(scrolls !== undefined &&
+                scrolls.length > 0 && {
+                  scrolls: new Map(
+                    scrolls.map(({ id, scroll }) => [id, scroll]),
                   ),
-            selections:
-              selected === undefined
-                ? without(state.selections, tab)
-                : new Map(state.selections).set(tab, selected),
-            colorings:
-              coloring === undefined
-                ? without(state.colorings, tab)
-                : new Map(state.colorings).set(tab, coloring),
-            finds:
-              search === undefined
-                ? without(state.finds, tab)
-                : new Map(state.finds).set(tab, {
-                    finding: finding === true,
-                    search,
-                    current: current ?? 0,
-                  }),
-            typings:
-              typing === undefined || text === undefined
-                ? without(state.typings, tab)
-                : new Map(state.typings).set(
-                    tab,
-                    typingIn(text, typing, ++sessions),
-                  ),
+                }),
+              ...(selected !== undefined && { selection: selected }),
+              ...(coloring !== undefined && { coloring }),
+              ...(search !== undefined && {
+                find: {
+                  finding: finding === true,
+                  search,
+                  current: current ?? 0,
+                },
+              }),
+              ...(typing !== undefined &&
+                text !== undefined && {
+                  typing: typingIn(text, typing, ++sessions),
+                }),
+            })),
           }));
         },
         forget: (tab) => {
           kept.delete(tab);
           pendingTexts.delete(tab);
-          set((state) => ({
-            boards: without(state.boards, tab),
-            files: without(state.files, tab),
-            typings: without(state.typings, tab),
-            origins: without(state.origins, tab),
-            scrolls: without(state.scrolls, tab),
-            selections: without(state.selections, tab),
-            colorings: without(state.colorings, tab),
-            finds: without(state.finds, tab),
-          }));
+          set((state) => ({ tabs: without(state.tabs, tab) }));
         },
       },
       () => get().tab,
@@ -275,7 +274,10 @@ export function createCanvasStore(
             break;
           case 'files':
             set((state) => ({
-              files: new Map(state.files).set(message.tab, message.files),
+              tabs: updateTab(state.tabs, message.tab, (existing) => ({
+                ...existing,
+                files: message.files,
+              })),
             }));
             break;
           case 'titles':
@@ -291,25 +293,36 @@ export function createCanvasStore(
             break;
           }
           case 'board': {
-            const { type: _type, tab, made, reloaded, ...shown } = message;
+            const { tab } = message;
+            const shown: BoardShown =
+              'board' in message
+                ? {
+                    file: message.file,
+                    board: message.board,
+                    ...(message.changed === true && { changed: true }),
+                  }
+                : { file: message.file, error: message.error };
+            const board = 'board' in message ? message.board : undefined;
+            const made = 'board' in message ? message.made : undefined;
+            const reloaded = 'board' in message ? message.reloaded : undefined;
             const ids = new Set([
-              ...(shown.board?.nodes.map((node) => node.id) ?? []),
-              ...(shown.board?.edges.map((edge) => edge.id) ?? []),
+              ...(board?.nodes.map((node) => node.id) ?? []),
+              ...(board?.edges.map((edge) => edge.id) ?? []),
             ]);
-            const still = (get().selections.get(tab) ?? []).filter((id) =>
+            const still = (get().tabs.get(tab)?.selection ?? []).filter((id) =>
               ids.has(id),
             );
-            const typing = typingAfter(tab, shown.board, made, reloaded);
+            const typing = typingAfter(tab, board, made, reloaded);
             set((state) => ({
-              boards: new Map(state.boards).set(tab, shown),
-              selections: new Map(state.selections).set(
-                tab,
-                made === undefined ? still : [made],
-              ),
-              typings:
-                typing === undefined
-                  ? without(state.typings, tab)
-                  : new Map(state.typings).set(tab, typing),
+              tabs: updateTab(state.tabs, tab, (existing) => {
+                const { typing: _was, ...rest } = existing;
+                return {
+                  ...rest,
+                  board: shown,
+                  selection: made === undefined ? still : [made],
+                  ...(typing !== undefined && { typing }),
+                };
+              }),
             }));
             tabs.changed(tab);
             break;
@@ -322,30 +335,47 @@ export function createCanvasStore(
         }
       },
       pan: (tab, origin) => {
-        set((state) => ({ origins: new Map(state.origins).set(tab, origin) }));
-        tabs.changed(tab);
-      },
-      panHome: (tab) => {
-        set((state) => ({ origins: without(state.origins, tab) }));
-        tabs.changed(tab);
-      },
-      originOf: (tab) => get().origins.get(tab),
-      typingOf: (tab) => get().typings.get(tab),
-      select: (tab, ids) => {
         set((state) => ({
-          selections: new Map(state.selections).set(tab, ids),
+          tabs: updateTab(state.tabs, tab, (existing) => ({
+            ...existing,
+            origin,
+          })),
         }));
         tabs.changed(tab);
       },
-      selectedOf: (tab) => get().selections.get(tab) ?? [],
+      panHome: (tab) => {
+        set((state) => ({
+          tabs: updateTab(state.tabs, tab, (existing) => {
+            if (existing.origin === undefined) {
+              return existing;
+            }
+            const { origin: _was, ...rest } = existing;
+            return rest;
+          }),
+        }));
+        tabs.changed(tab);
+      },
+      originOf: (tab) => get().tabs.get(tab)?.origin,
+      typingOf: (tab) => get().tabs.get(tab)?.typing,
+      select: (tab, ids) => {
+        set((state) => ({
+          tabs: updateTab(state.tabs, tab, (existing) => ({
+            ...existing,
+            selection: ids,
+          })),
+        }));
+        tabs.changed(tab);
+      },
+      selectedOf: (tab) => get().tabs.get(tab)?.selection ?? [],
       place: (placing) => set({ placing }),
       startTyping: (tab, id, span) => {
-        const text = typedTextOf(get().boards.get(tab)?.board, id);
+        const current = get().tabs.get(tab);
+        const text = typedTextOf(loadedBoard(current?.board), id);
         if (text === undefined) {
           return;
         }
         pendingTexts.delete(tab);
-        const scroll = get().scrolls.get(tab)?.get(id);
+        const scroll = current?.scrolls?.get(id);
         const typing = {
           ...typingIn(
             text,
@@ -362,23 +392,29 @@ export function createCanvasStore(
           }),
         };
         set((state) => ({
-          typings: new Map(state.typings).set(tab, typing),
-          selections: new Map(state.selections).set(tab, [id]),
+          tabs: updateTab(state.tabs, tab, (existing) => ({
+            ...existing,
+            typing,
+            selection: [id],
+          })),
         }));
         tabs.changed(tab);
       },
       typed: (tab, caret) => {
-        const typing = get().typings.get(tab);
+        const typing = get().tabs.get(tab)?.typing;
         if (typing === undefined) {
           return;
         }
         set((state) => ({
-          typings: new Map(state.typings).set(tab, {
-            id: typing.id,
-            session: typing.session,
-            ...(typing.scroll !== undefined && { scroll: typing.scroll }),
-            ...caret,
-          }),
+          tabs: updateTab(state.tabs, tab, (existing) => ({
+            ...existing,
+            typing: {
+              id: typing.id,
+              session: typing.session,
+              ...(typing.scroll !== undefined && { scroll: typing.scroll }),
+              ...caret,
+            },
+          })),
         }));
         if (caret.text !== typing.text) {
           const queued = pendingTexts.get(tab);
@@ -401,20 +437,20 @@ export function createCanvasStore(
         tabs.changed(tab);
       },
       scrollNode: (tab, id, scroll) => {
-        if (get().scrolls.get(tab)?.get(id) === scroll) {
+        if (get().tabs.get(tab)?.scrolls?.get(id) === scroll) {
           return;
         }
         set((state) => ({
-          scrolls: new Map(state.scrolls).set(
-            tab,
-            new Map(state.scrolls.get(tab)).set(id, scroll),
-          ),
+          tabs: updateTab(state.tabs, tab, (existing) => ({
+            ...existing,
+            scrolls: new Map(existing.scrolls).set(id, scroll),
+          })),
         }));
         tabs.changed(tab);
       },
-      scrollsOf: (tab) => get().scrolls.get(tab) ?? noScrolls,
+      scrollsOf: (tab) => get().tabs.get(tab)?.scrolls ?? noScrolls,
       scrollTyped: (tab, scroll, free = false) => {
-        const typing = get().typings.get(tab);
+        const typing = get().tabs.get(tab)?.typing;
         if (
           typing === undefined ||
           (typing.scroll === scroll && (typing.scrollFree === true) === free)
@@ -423,28 +459,36 @@ export function createCanvasStore(
         }
         const { scrollFree: _was, ...rest } = typing;
         set((state) => ({
-          typings: new Map(state.typings).set(tab, {
-            ...rest,
-            scroll,
-            ...(free && { scrollFree: true as const }),
-          }),
+          tabs: updateTab(state.tabs, tab, (existing) => ({
+            ...existing,
+            typing: {
+              ...rest,
+              scroll,
+              ...(free && { scrollFree: true as const }),
+            },
+          })),
         }));
         tabs.changed(tab);
       },
       stopTyping: (tab) => {
         kept.delete(tab);
         pendingTexts.delete(tab);
-        const typing = get().typings.get(tab);
+        const typing = get().tabs.get(tab)?.typing;
         set((state) => ({
-          typings: without(state.typings, tab),
-          ...(typing !== undefined && {
-            scrolls: new Map(state.scrolls).set(
-              tab,
-              new Map(state.scrolls.get(tab)).set(
-                typing.id,
-                typing.scroll ?? 0,
-              ),
-            ),
+          tabs: updateTab(state.tabs, tab, (existing) => {
+            if (existing.typing === undefined && typing === undefined) {
+              return existing;
+            }
+            const { typing: _was, ...rest } = existing;
+            return {
+              ...rest,
+              ...(typing !== undefined && {
+                scrolls: new Map(existing.scrolls).set(
+                  typing.id,
+                  typing.scroll ?? 0,
+                ),
+              }),
+            };
           }),
         }));
         tabs.changed(tab);
@@ -471,23 +515,37 @@ export function createCanvasStore(
       },
       askColor: (tab, { nodes, edges }) => {
         set((state) => ({
-          colorings: new Map(state.colorings).set(tab, { nodes, edges }),
+          tabs: updateTab(state.tabs, tab, (existing) => ({
+            ...existing,
+            coloring: { nodes, edges },
+          })),
         }));
         tabs.changed(tab);
       },
       keepColorTyped: (tab, typed) => {
-        const coloring = get().colorings.get(tab);
+        const coloring = get().tabs.get(tab)?.coloring;
         if (coloring === undefined) {
           return;
         }
         set((state) => ({
-          colorings: new Map(state.colorings).set(tab, { ...coloring, typed }),
+          tabs: updateTab(state.tabs, tab, (existing) => ({
+            ...existing,
+            coloring: { ...coloring, typed },
+          })),
         }));
         tabs.changed(tab);
       },
       answerColor: (tab, color) => {
-        const coloring = get().colorings.get(tab);
-        set((state) => ({ colorings: without(state.colorings, tab) }));
+        const coloring = get().tabs.get(tab)?.coloring;
+        set((state) => ({
+          tabs: updateTab(state.tabs, tab, (existing) => {
+            if (existing.coloring === undefined) {
+              return existing;
+            }
+            const { coloring: _was, ...rest } = existing;
+            return rest;
+          }),
+        }));
         tabs.changed(tab);
         if (coloring !== undefined && color !== undefined) {
           post({
@@ -504,14 +562,17 @@ export function createCanvasStore(
       },
       keepFind: (tab, find) => {
         set((state) => ({
-          finds: new Map(state.finds).set(tab, {
-            ...(state.finds.get(tab) ?? noFind),
-            ...find,
-          }),
+          tabs: updateTab(state.tabs, tab, (existing) => ({
+            ...existing,
+            find: {
+              ...(existing.find ?? noFind),
+              ...find,
+            },
+          })),
         }));
         tabs.changed(tab);
       },
-      findOf: (tab) => get().finds.get(tab) ?? noFind,
+      findOf: (tab) => get().tabs.get(tab)?.find ?? noFind,
       keepTabs: () => tabs.flush(),
       releaseTab: (tab) => tabs.release(tab, get().tab),
     };

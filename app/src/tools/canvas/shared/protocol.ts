@@ -197,11 +197,16 @@ export type CanvasToWebview =
       readonly type: 'board';
       readonly tab: string;
       readonly file: string;
-      readonly board?: Board;
-      readonly error?: Sentence;
+      readonly board: Board;
       readonly changed?: true;
       readonly made?: string;
       readonly reloaded?: true;
+    }
+  | {
+      readonly type: 'board';
+      readonly tab: string;
+      readonly file: string;
+      readonly error: Sentence;
     }
   | {
       readonly type: 'files';

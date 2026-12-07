@@ -2,13 +2,13 @@ import { inThread } from '../../../lib/main/patternSearch';
 import { join } from 'node:path';
 import { AutoFetch, fetchOrder } from './autoFetch';
 import { Clones } from './clones';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import type { WorktreeInfo } from '../shared/protocol';
 import type { ShellAccess } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';
 import type { Timer } from '../../../lib/main/timer';
 import type { GitStorage } from './storage';
-import type { TabWork, GitCore } from './tabContext';
+import type { TabWork, GitCore, GitHost } from './tabContext';
 import { Diffs } from './diffs';
 import { DiffTexts } from './diffTexts';
 import { TreePaths } from './treePaths';
@@ -35,7 +35,6 @@ import { ViewSettings } from './viewSettings';
 import { TabLoads } from './tabLoads';
 import { Runs } from './runs';
 import { GitMessages } from './messages';
-import type { GitHost } from './tool';
 import type { GitLocator } from './gitLocator';
 
 export interface GitParts {
@@ -284,7 +283,7 @@ export function buildParts(
     },
     quitting.signal,
   );
-  const messages = new GitMessages(
+  const messages = new GitMessages({
     storage,
     host,
     tabStates,
@@ -305,7 +304,7 @@ export function buildParts(
     fileViews,
     refreshes,
     save,
-  );
+  });
   return {
     tabStates,
     autoFetch,

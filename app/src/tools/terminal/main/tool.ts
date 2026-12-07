@@ -9,7 +9,7 @@ import * as path from 'node:path';
 import { HostLink, type ConnectHost } from './hostLink';
 import type { HostEvent, ShellLaunch } from './hostProtocol';
 import { RecentFolders, type FolderAccess } from './recentFolders';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import {
   unattachedShell,
   type Page,

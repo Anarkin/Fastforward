@@ -31,12 +31,12 @@ suite('Canvas recovery of unshown tabs', () => {
       seeded.recovery,
     );
 
-    assert.strictEqual(tool.unsaved(tab), true);
+    assert.strictEqual(tool.unsaved.has(tab), true);
     assert.strictEqual(tool.names([tab]).get('7')?.unsaved, true);
-    assert.strictEqual(await tool.saveUnsaved(page, tab), true);
+    assert.strictEqual(await tool.unsaved.save(page, tab), true);
     assert.strictEqual(saved.length, 1);
     assert.deepStrictEqual(JSON.parse(files[file]).nodes, [{ ...node, y: 42 }]);
-    assert.strictEqual(tool.unsaved(tab), false);
+    assert.strictEqual(tool.unsaved.has(tab), false);
 
     const discardSeeded = fakeRecovery({
       'canvas 7': { file, text: recoveredBoard },
@@ -49,9 +49,9 @@ suite('Canvas recovery of unshown tabs', () => {
       discardSeeded.recovery,
     );
     discardCanvas.tabs.push(tab);
-    discardCanvas.tool.discardTab(tab);
+    discardCanvas.tool.unsaved.discard(tab);
     assert.ok(discardSeeded.dropped.includes('canvas 7'));
-    assert.strictEqual(discardCanvas.tool.unsaved(tab), false);
+    assert.strictEqual(discardCanvas.tool.unsaved.has(tab), false);
   });
 
   test('clears unsaved tabs on stale or corrupt recovery copies and keeps recovery intact when disk is unreadable or tab closes mid-read', async () => {
@@ -64,9 +64,9 @@ suite('Canvas recovery of unshown tabs', () => {
       { saves: 0 },
       stale.recovery,
     );
-    assert.strictEqual(staleRun.tool.unsaved(tab), true);
+    assert.strictEqual(staleRun.tool.unsaved.has(tab), true);
     await staleRun.tool.show(staleRun.page, tab);
-    assert.strictEqual(staleRun.tool.unsaved(tab), false);
+    assert.strictEqual(staleRun.tool.unsaved.has(tab), false);
     assert.strictEqual(staleRun.tabsPosted.length, 1);
 
     const corrupt = fakeRecovery({ 'canvas 7': { file, text: '{bad' } });
@@ -78,11 +78,11 @@ suite('Canvas recovery of unshown tabs', () => {
       corrupt.recovery,
     );
     assert.strictEqual(
-      await corruptRun.tool.saveUnsaved(corruptRun.page, tab),
+      await corruptRun.tool.unsaved.save(corruptRun.page, tab),
       true,
     );
     assert.strictEqual(corruptRun.tabsPosted.length, 1);
-    assert.strictEqual(corruptRun.tool.unsaved(tab), false);
+    assert.strictEqual(corruptRun.tool.unsaved.has(tab), false);
 
     const unreadable = fakeRecovery({
       'canvas 7': { file, text: recoveredBoard },
@@ -95,11 +95,11 @@ suite('Canvas recovery of unshown tabs', () => {
       unreadable.recovery,
     );
     assert.strictEqual(
-      await unreadableRun.tool.saveUnsaved(unreadableRun.page, tab),
+      await unreadableRun.tool.unsaved.save(unreadableRun.page, tab),
       false,
     );
     assert.strictEqual(unreadableRun.notices.length, 1);
-    assert.strictEqual(unreadableRun.tool.unsaved(tab), true);
+    assert.strictEqual(unreadableRun.tool.unsaved.has(tab), true);
 
     const closed = fakeRecovery({
       'canvas 7': { file, text: recoveredBoard },
@@ -108,7 +108,7 @@ suite('Canvas recovery of unshown tabs', () => {
     const reading = gate();
     gates.reading = reading.closed;
     const closedRun = canvas({ [file]: same }, {}, [], gates, closed.recovery);
-    const saving = closedRun.tool.saveUnsaved(closedRun.page, tab);
+    const saving = closedRun.tool.unsaved.save(closedRun.page, tab);
     await tick();
     closedRun.tool.closed(closedRun.page, tab);
     reading.open();
@@ -128,7 +128,7 @@ suite('Canvas recovery of unshown tabs', () => {
 
     const showing = tool.show(page, tab);
     await tick();
-    const saving = tool.saveUnsaved(page, tab);
+    const saving = tool.unsaved.save(page, tab);
     gates.reading = undefined;
     reading.open();
     const [saved] = await Promise.all([saving, showing]);
@@ -136,7 +136,7 @@ suite('Canvas recovery of unshown tabs', () => {
     assert.strictEqual(saved, true);
     assert.deepStrictEqual(board(page).board?.nodes, [{ ...node, y: 42 }]);
     assert.deepStrictEqual(JSON.parse(files[file]).nodes, [{ ...node, y: 42 }]);
-    assert.strictEqual(tool.unsaved(tab), false);
+    assert.strictEqual(tool.unsaved.has(tab), false);
   });
 
   test('ignores a recovery object with invalid board fields and still shows the disk board instead of sticking on loading', async () => {
@@ -155,6 +155,6 @@ suite('Canvas recovery of unshown tabs', () => {
     await tool.show(page, tab);
 
     assert.deepStrictEqual(board(page).board?.nodes, [node]);
-    assert.strictEqual(tool.unsaved(tab), false);
+    assert.strictEqual(tool.unsaved.has(tab), false);
   });
 });

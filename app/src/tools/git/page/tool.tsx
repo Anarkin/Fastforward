@@ -11,7 +11,7 @@ import { strings } from '../../../lib/shared/strings';
 import { WorktreeBar } from './worktreeBar';
 import { treeToLoad } from './shownTab';
 import { repositoryMenuItems } from './repositoryMenu';
-import { ConfirmPopup } from '../../../shell/page/confirmPopup';
+import { ConfirmPopup } from '../../../lib/page/confirmPopup';
 import { ClonePopup } from './clonePopup';
 import { RepositoryColumns } from './repositoryColumns';
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';

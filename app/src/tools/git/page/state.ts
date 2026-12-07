@@ -17,7 +17,6 @@ import type {
 import type { ColumnName } from './activeColumn';
 import type { ChosenFolder, CloneTarget } from './cloneForm';
 import type { ViewedSource } from '../../../components/diff/page/viewedSource';
-import type { MenuTarget } from './menus';
 import type { RefGroup } from './refIndex';
 import type { FilterFolds, Folders, ViewFolders } from './viewFolders';
 import type { MovedCursor } from './filesCursor';
@@ -28,6 +27,10 @@ import {
   type DiffSource,
 } from '../../../components/diff/page/slice';
 import type { KeptFocus } from '../../../lib/page/viewFocus';
+
+export type MenuTarget =
+  | { readonly kind: 'ref'; readonly ref: Bookmark }
+  | { readonly kind: 'commit'; readonly hash: string };
 
 type FoundCommits = Pick<TabView, 'commitSearch' | 'hashLookup'>;
 
@@ -41,6 +44,18 @@ export interface Cloning {
   readonly form: number;
   readonly folder: ChosenFolder | undefined;
   readonly target: CloneTarget | undefined;
+}
+
+export interface WorktreeState {
+  readonly commitsHidden?: true;
+  readonly activeColumn?: ColumnName;
+  readonly fileFilter?: Search;
+  readonly commitFilter?: Search;
+  readonly foundCommits?: FoundCommits;
+  readonly folders?: ViewFolders;
+  readonly fileFolds?: FilterFolds;
+  readonly fileCursor?: MovedCursor;
+  readonly pinnedMessage?: KeptPin;
 }
 
 export interface GitSource extends DiffSource {
@@ -58,15 +73,7 @@ export interface GitSource extends DiffSource {
   readonly initAsked: GitToWebviewOf<'confirmInit'> | undefined;
   readonly clone: Cloning;
   readonly lastFetch: LastFetch;
-  readonly commitsHidden: ReadonlySet<string>;
-  readonly activeColumns: ReadonlyMap<string, ColumnName>;
-  readonly fileFilters: ReadonlyMap<string, Search>;
-  readonly commitFilters: ReadonlyMap<string, Search>;
-  readonly foundCommits: ReadonlyMap<string, FoundCommits>;
-  readonly folders: ReadonlyMap<string, ViewFolders>;
-  readonly fileFolds: ReadonlyMap<string, FilterFolds>;
-  readonly fileCursors: ReadonlyMap<string, MovedCursor>;
-  readonly pinnedMessages: ReadonlyMap<string, KeptPin>;
+  readonly worktreeStates: ReadonlyMap<string, WorktreeState>;
   readonly focuses: ReadonlyMap<string, KeptFocus>;
   readonly filesScrolls: ReadonlyMap<string, number>;
 }
@@ -186,18 +193,32 @@ export const gitDefaults: GitSource = {
   initAsked: undefined,
   clone: { view: undefined, form: 0, folder: undefined, target: undefined },
   lastFetch: {},
-  commitsHidden: new Set(),
-  activeColumns: new Map(),
-  fileFilters: new Map(),
-  commitFilters: new Map(),
-  foundCommits: new Map(),
-  folders: new Map(),
-  fileFolds: new Map(),
-  fileCursors: new Map(),
-  pinnedMessages: new Map(),
+  worktreeStates: new Map(),
   focuses: new Map(),
   filesScrolls: new Map(),
 };
+
+export function updateWorktreeState(
+  states: ReadonlyMap<string, WorktreeState>,
+  root: string | undefined,
+  update: (existing: WorktreeState) => WorktreeState,
+): ReadonlyMap<string, WorktreeState> {
+  if (root === undefined) {
+    return states;
+  }
+  const existing = states.get(root) ?? {};
+  const next = update(existing);
+  if (next === existing) {
+    return states;
+  }
+  const copy = new Map(states);
+  if (Object.keys(next).length === 0) {
+    copy.delete(root);
+  } else {
+    copy.set(root, next);
+  }
+  return copy;
+}
 
 export type GitData = GitSource & GitCollections;
 

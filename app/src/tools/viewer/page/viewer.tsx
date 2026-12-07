@@ -77,7 +77,9 @@ export function Viewer() {
   const { changeTextView, changeImageView, openSettings } = useShellActions();
   const { editTabSizeSource } = useViewerActions();
   const fileTabSize = useViewer((state) =>
-    state.tab === undefined ? undefined : state.fileTabSizes.get(state.tab),
+    state.tab === undefined
+      ? undefined
+      : state.tabs.get(state.tab)?.fileTabSize,
   );
   const tabsShown = {
     ...(fileTabSize !== undefined && { file: fileTabSize }),
@@ -150,7 +152,8 @@ export function Viewer() {
   const inMarkdown = mode === 'preview' && preview === 'markdown';
   const searched = inPdf ? pdf.find : inMarkdown ? markdown.find : finder;
   const finding = useViewer(
-    (state) => tab !== undefined && state.tabViews.get(tab)?.finding === true,
+    (state) =>
+      tab !== undefined && state.tabs.get(tab)?.tabView?.finding === true,
   );
   const setFinding = (open: boolean) => {
     if (tab !== undefined) {

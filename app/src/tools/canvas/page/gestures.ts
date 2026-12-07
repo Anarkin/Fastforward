@@ -7,7 +7,14 @@ import {
 import type { BoardEdit } from '../shared/protocol';
 import { boxOf, type Box, type Unit } from './grid';
 import { areaBetween, holds, touched, type Hit, type Sides } from './hits';
-import { boxesOf, fileBox, movedBy, resizedBy } from './placing';
+import {
+  boxesOf,
+  fileBox,
+  movedBy,
+  resizedBy,
+  type Rerouted,
+  type Wire,
+} from './placing';
 import type { Cell } from './routes';
 import { hoveredAt, nearestSide } from './wiring';
 
@@ -41,19 +48,6 @@ export type Gesture =
       readonly id: string;
       readonly end: WhichEnd;
     };
-
-export interface Wire {
-  readonly fromNode: string;
-  readonly fromSide: NodeSide;
-  readonly to:
-    { readonly node: string; readonly side: NodeSide } | { readonly at: Cell };
-}
-
-export interface Rerouted {
-  readonly id: string;
-  readonly end: WhichEnd;
-  readonly to: Wire['to'];
-}
 
 export type Way = 'one' | 'toggle' | 'add';
 

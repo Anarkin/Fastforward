@@ -4,7 +4,7 @@ import { gitErrorText } from '../../../lib/main/errorText';
 import { listRemotes, readHead } from './refReads';
 import { pushRef } from './transfers';
 import { strings } from '../../../lib/shared/strings';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import {
   foundUpstream,
   reportFailure,

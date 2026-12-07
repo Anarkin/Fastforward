@@ -15,8 +15,26 @@ import {
   workingTreeIndex,
   type ChangeArea,
   type FileChange,
+  type GitToWebviewOf,
 } from '../shared/protocol';
-import type { Shown } from './tabReplay';
+
+export interface Shown {
+  repository?: GitToWebviewOf<'repository'> | undefined;
+  fetching?: GitToWebviewOf<'fetching'> | undefined;
+  pulling?: GitToWebviewOf<'pulling'> | undefined;
+  pushing?: GitToWebviewOf<'pushing'> | undefined;
+  pushingTag?: GitToWebviewOf<'pushingTag'> | undefined;
+  pullingBranch?: GitToWebviewOf<'pullingBranch'> | undefined;
+  pushingBranch?: GitToWebviewOf<'pushingBranch'> | undefined;
+  applyingSolo?: GitToWebviewOf<'applyingSolo'> | undefined;
+  navigation?: GitToWebviewOf<'navigation'> | undefined;
+  commits?: GitToWebviewOf<'commits'> | undefined;
+  workingTree?: GitToWebviewOf<'workingTree'> | undefined;
+  files?: GitToWebviewOf<'files'> | undefined;
+  diff?: GitToWebviewOf<'diff'> | GitToWebviewOf<'fileContent'> | undefined;
+  fileDiffs?: ReadonlyMap<string, GitToWebviewOf<'fileDiff'>> | undefined;
+  tree?: GitToWebviewOf<'tree'> | undefined;
+}
 
 export interface TabState {
   hash: string | undefined;

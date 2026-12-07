@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
-import type { Store } from '../../../../../shell/main/stateFile';
+import type { Store } from '../../../../../lib/main/stateStore';
 import {
   RemoteTagStore,
   remoteTagsKey,

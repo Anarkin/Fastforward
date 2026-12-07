@@ -1,4 +1,4 @@
-import type { Log } from '../shell/main/log';
+import type { Log } from '../lib/main/log';
 import type { UserSettings } from '../shell/main/userSettings';
 import { needsGit, type GitLocator } from '../tools/git/main/gitLocator';
 import { runGit } from '../tools/git/main/run';

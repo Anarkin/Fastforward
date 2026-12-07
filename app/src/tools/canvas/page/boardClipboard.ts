@@ -16,7 +16,7 @@ export function useBoardClipboard(
   lastAt: RefObject<Cell | undefined>,
 ): void {
   const tab = useCanvas((state) => state.tab);
-  const board = useCanvas((state) => boardShown(state)?.board);
+  const board = useCanvas(boardShown);
   const { typingOf, typed, pasteOnBoard } = useCanvasActions();
 
   const copied = (event: ClipboardEvent, cut: boolean) => {

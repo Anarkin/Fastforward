@@ -2,19 +2,9 @@ import { partLines, type CodePart } from './parts';
 import { partsAfter, type LineEdit } from './editedParts';
 import type { FromSyntax, ToSyntax } from './serving';
 import type { LineRanges, SyntaxRange } from './engine';
+import type { SyntaxSource } from './sources';
 
-interface Twin {
-  readonly source: number;
-  readonly lines: readonly (number | undefined)[];
-}
-
-export interface SyntaxSource {
-  readonly language: string;
-  readonly lines: readonly string[];
-  readonly keys: readonly (string | undefined)[];
-  readonly twin?: Twin;
-  readonly entire?: true;
-}
+export type { SyntaxSource };
 
 export interface SyntaxPort {
   post(message: ToSyntax): void;

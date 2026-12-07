@@ -2,8 +2,7 @@ import { errorText } from '../../../lib/page/errors';
 import { packedPart, type CodePart } from './parts';
 import type { SyntaxRange } from './engine';
 import { generationOf } from './grammars';
-import type { SyntaxSource } from './colorer';
-import { startColoring } from './sources';
+import { startColoring, type SyntaxSource } from './sources';
 import { colorCode } from './codeColors';
 import { type EditedColoring, colorEdited } from './editedColors';
 

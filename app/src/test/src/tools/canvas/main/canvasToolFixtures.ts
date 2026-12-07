@@ -146,6 +146,6 @@ export const node = {
 
 export const board = (page: CanvasPage) => {
   const last = page.messages.findLast((each) => each.type === 'board');
-  assert.ok(last?.type === 'board');
+  assert.ok(last?.type === 'board' && 'board' in last);
   return last;
 };

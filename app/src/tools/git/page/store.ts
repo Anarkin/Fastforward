@@ -22,6 +22,7 @@ import {
 } from './viewFolders';
 import {
   gitDefaults,
+  updateWorktreeState,
   type GitActions,
   type GitSource,
   type GitState,
@@ -29,7 +30,6 @@ import {
 import { commitsShownOf, detachedHead, folderViewOf } from './selectors';
 import { diffSlice } from '../../../components/diff/page/slice';
 import { withRecent } from '../../../lib/page/recentPlaces';
-import { withEntry, withKey } from '../../../lib/page/tabKeyed';
 import { collected } from './collections';
 import { menuItemsOf } from './commitMenuItems';
 import { checking, received, withTab } from './receivedMessages';
@@ -48,7 +48,7 @@ import { fileVersions } from './fileVersions';
 import { wholePath } from '../../../lib/page/pathLooks';
 
 function foldersIn(state: GitState, root: string): ViewFolders {
-  return state.folders.get(root) ?? noFolders;
+  return state.worktreeStates.get(root)?.folders ?? noFolders;
 }
 
 function withFolders(
@@ -58,7 +58,14 @@ function withFolders(
 ): GitState {
   return folders === foldersIn(state, root)
     ? state
-    : { ...state, folders: withEntry(state.folders, root, folders) };
+    : {
+        ...state,
+        worktreeStates: updateWorktreeState(
+          state.worktreeStates,
+          root,
+          (existing) => ({ ...existing, folders }),
+        ),
+      };
 }
 
 function withSeenView(state: GitState): GitState {
@@ -363,43 +370,63 @@ export function createGitStore(
       preloadWorktree: (root) => post({ type: 'preloadWorktree', root }),
       activateColumn: (column) =>
         set((state) => ({
-          activeColumns: withEntry(state.activeColumns, state.tab.root, column),
+          worktreeStates: updateWorktreeState(
+            state.worktreeStates,
+            state.tab.root,
+            (existing) =>
+              existing.activeColumn === column
+                ? existing
+                : { ...existing, activeColumn: column },
+          ),
         })),
       filterFiles: (filter, options) =>
-        set((state) => {
-          const { root } = state.tab;
-          if (root === undefined) {
-            return state;
-          }
-          const fileFilters = new Map(state.fileFilters);
-          if (filter === undefined) {
-            fileFilters.delete(root);
-          } else {
-            fileFilters.set(root, {
-              query: filter,
-              options: options ?? fileFilters.get(root)?.options ?? plainSearch,
-            });
-          }
-          return { fileFilters };
-        }),
+        set((state) => ({
+          worktreeStates: updateWorktreeState(
+            state.worktreeStates,
+            state.tab.root,
+            (existing) => {
+              if (filter === undefined) {
+                if (existing.fileFilter === undefined) {
+                  return existing;
+                }
+                const { fileFilter: _was, ...rest } = existing;
+                return rest;
+              }
+              return {
+                ...existing,
+                fileFilter: {
+                  query: filter,
+                  options:
+                    options ?? existing.fileFilter?.options ?? plainSearch,
+                },
+              };
+            },
+          ),
+        })),
       filterCommits: (filter, options) =>
-        set((state) => {
-          const { root } = state.tab;
-          if (root === undefined) {
-            return state;
-          }
-          const commitFilters = new Map(state.commitFilters);
-          if (filter === undefined) {
-            commitFilters.delete(root);
-          } else {
-            commitFilters.set(root, {
-              query: filter,
-              options:
-                options ?? commitFilters.get(root)?.options ?? plainSearch,
-            });
-          }
-          return { commitFilters };
-        }),
+        set((state) => ({
+          worktreeStates: updateWorktreeState(
+            state.worktreeStates,
+            state.tab.root,
+            (existing) => {
+              if (filter === undefined) {
+                if (existing.commitFilter === undefined) {
+                  return existing;
+                }
+                const { commitFilter: _was, ...rest } = existing;
+                return rest;
+              }
+              return {
+                ...existing,
+                commitFilter: {
+                  query: filter,
+                  options:
+                    options ?? existing.commitFilter?.options ?? plainSearch,
+                },
+              };
+            },
+          ),
+        })),
       toggleFolder: (kind, folder) =>
         set((state) => {
           const { root } = state.tab;
@@ -429,15 +456,45 @@ export function createGitStore(
         }),
       foldFilesWhileFiltering: (folds) =>
         set((state) => ({
-          fileFolds: withEntry(state.fileFolds, state.tab.root, folds),
+          worktreeStates: updateWorktreeState(
+            state.worktreeStates,
+            state.tab.root,
+            (existing) => ({ ...existing, fileFolds: folds }),
+          ),
         })),
       moveFilesCursor: (cursor) =>
         set((state) => ({
-          fileCursors: withEntry(state.fileCursors, state.tab.root, cursor),
+          worktreeStates: updateWorktreeState(
+            state.worktreeStates,
+            state.tab.root,
+            (existing) => {
+              if (cursor === undefined) {
+                if (existing.fileCursor === undefined) {
+                  return existing;
+                }
+                const { fileCursor: _was, ...rest } = existing;
+                return rest;
+              }
+              return { ...existing, fileCursor: cursor };
+            },
+          ),
         })),
       pinMessage: (pin) =>
         set((state) => ({
-          pinnedMessages: withEntry(state.pinnedMessages, state.tab.root, pin),
+          worktreeStates: updateWorktreeState(
+            state.worktreeStates,
+            state.tab.root,
+            (existing) => {
+              if (pin === undefined) {
+                if (existing.pinnedMessage === undefined) {
+                  return existing;
+                }
+                const { pinnedMessage: _was, ...rest } = existing;
+                return rest;
+              }
+              return { ...existing, pinnedMessage: pin };
+            },
+          ),
         })),
       filesScrollOf: (view) => get().filesScrolls.get(view),
       keepFilesScroll: (view, offset) =>
@@ -494,10 +551,19 @@ export function createGitStore(
       },
       toggleCommits: () =>
         set((state) => ({
-          commitsHidden: withKey(
-            state.commitsHidden,
+          worktreeStates: updateWorktreeState(
+            state.worktreeStates,
             state.tab.root,
-            commitsShownOf(state),
+            (existing) => {
+              if (commitsShownOf(state)) {
+                return { ...existing, commitsHidden: true as const };
+              }
+              if (existing.commitsHidden === undefined) {
+                return existing;
+              }
+              const { commitsHidden: _was, ...rest } = existing;
+              return rest;
+            },
           ),
         })),
       checkout: (target) => postTab({ type: 'checkout', target }),

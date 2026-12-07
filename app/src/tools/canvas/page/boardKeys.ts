@@ -7,7 +7,7 @@ import { useShellActions } from '../../../shell/page/store';
 
 export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
   const tab = useCanvas((state) => state.tab);
-  const board = useCanvas((state) => boardShown(state)?.board);
+  const board = useCanvas(boardShown);
   const selected = useCanvas(selectedShown);
   const placing = useCanvas((state) => state.placing);
   const typing = useCanvas(typingShown);

@@ -13,12 +13,16 @@ import type {
 import type { Origin } from './pan';
 import type { Caret } from './typing';
 
-export interface BoardShown {
-  readonly file: string;
-  readonly board?: Board;
-  readonly error?: Sentence;
-  readonly changed?: true;
-}
+export type BoardShown =
+  | {
+      readonly file: string;
+      readonly board: Board;
+      readonly changed?: true;
+    }
+  | {
+      readonly file: string;
+      readonly error: Sentence;
+    };
 
 export type Placing = 'text' | 'group';
 
@@ -41,19 +45,23 @@ export interface CanvasFind {
   readonly current: number;
 }
 
+export interface CanvasTab {
+  readonly board?: BoardShown;
+  readonly origin?: Origin;
+  readonly scrolls?: ReadonlyMap<string, number>;
+  readonly selection?: readonly string[];
+  readonly typing?: Typing;
+  readonly coloring?: Coloring;
+  readonly find?: CanvasFind;
+  readonly files?: Readonly<Record<string, NodeFile>>;
+}
+
 export interface CanvasSource {
   readonly tab: string | undefined;
   readonly file: string | undefined;
-  readonly boards: ReadonlyMap<string, BoardShown>;
-  readonly origins: ReadonlyMap<string, Origin>;
-  readonly scrolls: ReadonlyMap<string, ReadonlyMap<string, number>>;
-  readonly selections: ReadonlyMap<string, readonly string[]>;
   readonly placing: Placing | undefined;
-  readonly typings: ReadonlyMap<string, Typing>;
-  readonly colorings: ReadonlyMap<string, Coloring>;
-  readonly finds: ReadonlyMap<string, CanvasFind>;
+  readonly tabs: ReadonlyMap<string, CanvasTab>;
   readonly titles: ReadonlyMap<string, string>;
-  readonly files: ReadonlyMap<string, Readonly<Record<string, NodeFile>>>;
 }
 
 export interface CanvasActions {
@@ -109,16 +117,9 @@ const noneSelected: readonly string[] = [];
 export const canvasDefaults: CanvasSource = {
   tab: undefined,
   file: undefined,
-  boards: new Map(),
-  origins: new Map(),
-  scrolls: new Map(),
-  selections: new Map(),
   placing: undefined,
-  typings: new Map(),
-  colorings: new Map(),
-  finds: new Map(),
+  tabs: new Map(),
   titles: new Map(),
-  files: new Map(),
 };
 
 export const noFind: CanvasFind = {
@@ -127,34 +128,40 @@ export const noFind: CanvasFind = {
   current: 0,
 };
 
+const tabShown = (state: CanvasSource): CanvasTab | undefined =>
+  state.tab === undefined ? undefined : state.tabs.get(state.tab);
+
 export const findShown = (state: CanvasSource): CanvasFind =>
-  (state.tab === undefined ? undefined : state.finds.get(state.tab)) ?? noFind;
+  tabShown(state)?.find ?? noFind;
 
 export const coloringShown = (state: CanvasSource): Coloring | undefined =>
-  state.tab === undefined ? undefined : state.colorings.get(state.tab);
+  tabShown(state)?.coloring;
 
 export const originShown = (state: CanvasSource): Origin | undefined =>
-  state.tab === undefined ? undefined : state.origins.get(state.tab);
+  tabShown(state)?.origin;
 
-export const boardShown = (state: CanvasSource): BoardShown | undefined =>
-  state.tab === undefined ? undefined : state.boards.get(state.tab);
+export const boardShown = (state: CanvasSource): Board | undefined => {
+  const shown = tabShown(state)?.board;
+  return shown !== undefined && 'board' in shown ? shown.board : undefined;
+};
+
+export const errorShown = (state: CanvasSource): Sentence | undefined => {
+  const shown = tabShown(state)?.board;
+  return shown !== undefined && 'error' in shown ? shown.error : undefined;
+};
 
 export const filesShown = (
   state: CanvasSource,
-): Readonly<Record<string, NodeFile>> | undefined =>
-  state.tab === undefined ? undefined : state.files.get(state.tab);
+): Readonly<Record<string, NodeFile>> | undefined => tabShown(state)?.files;
 
 const noScrollsShown: ReadonlyMap<string, number> = new Map();
 
 export const scrollsShown = (
   state: CanvasSource,
-): ReadonlyMap<string, number> =>
-  (state.tab === undefined ? undefined : state.scrolls.get(state.tab)) ??
-  noScrollsShown;
+): ReadonlyMap<string, number> => tabShown(state)?.scrolls ?? noScrollsShown;
 
 export const typingShown = (state: CanvasSource): Typing | undefined =>
-  state.tab === undefined ? undefined : state.typings.get(state.tab);
+  tabShown(state)?.typing;
 
 export const selectedShown = (state: CanvasSource): readonly string[] =>
-  (state.tab === undefined ? undefined : state.selections.get(state.tab)) ??
-  noneSelected;
+  tabShown(state)?.selection ?? noneSelected;

@@ -14,6 +14,7 @@ import {
   type Tab,
   type TabName,
   type Tool,
+  type ToolUnsaved,
 } from '../../../shell/main/toolContract';
 import { isWebLink } from '../../../lib/shared/webLinks';
 import {
@@ -414,20 +415,6 @@ export class CanvasTool implements Tool {
     this.unwatchHidden(tab.id);
   }
 
-  discardUnsaved(): void {
-    const tabs = this.shell
-      .tabs()
-      .filter((tab) => tab.tool === 'canvas')
-      .map((tab) => tab.id);
-    for (const tab of new Set([...this.held.keys(), ...tabs])) {
-      this.access.recovery?.drop(recoveryKey(tab));
-    }
-  }
-
-  discardTab(tab: Tab): void {
-    this.access.recovery?.drop(recoveryKey(tab.id));
-  }
-
   private hasRecovered(tab: string, file: string): boolean {
     return (
       recoveredText(this.access.recovery?.peek(recoveryKey(tab)), file) !==
@@ -674,7 +661,7 @@ export class CanvasTool implements Tool {
                 tab.id,
                 {
                   name: path.basename(tab.root),
-                  ...(this.unsaved(tab) && { unsaved: true }),
+                  ...(this.unsaved.has(tab) && { unsaved: true }),
                 },
               ],
             ],
@@ -682,16 +669,27 @@ export class CanvasTool implements Tool {
     );
   }
 
-  unsaved(tab: Tab): boolean {
-    if (this.held.get(tab.id)?.board.changed() === true) {
-      return true;
-    }
-    return tab.root !== undefined && this.hasRecovered(tab.id, tab.root);
-  }
-
-  saveUnsaved(page: Page, tab: Tab): Promise<boolean> {
-    return this.save(page, tab.id, tab.root);
-  }
+  readonly unsaved: ToolUnsaved = {
+    has: (tab) => {
+      if (this.held.get(tab.id)?.board.changed() === true) {
+        return true;
+      }
+      return tab.root !== undefined && this.hasRecovered(tab.id, tab.root);
+    },
+    save: (page, tab) => this.save(page, tab.id, tab.root),
+    discardAll: () => {
+      const tabs = this.shell
+        .tabs()
+        .filter((tab) => tab.tool === 'canvas')
+        .map((tab) => tab.id);
+      for (const tab of new Set([...this.held.keys(), ...tabs])) {
+        this.access.recovery?.drop(recoveryKey(tab));
+      }
+    },
+    discard: (tab) => {
+      this.access.recovery?.drop(recoveryKey(tab.id));
+    },
+  };
 
   pathOf(tab: Tab): string | undefined {
     return tab.root;

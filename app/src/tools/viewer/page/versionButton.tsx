@@ -10,7 +10,7 @@ export function ViewedVersionButton({
   readonly onChosen: () => void;
 }) {
   const listed = useViewer((state) =>
-    state.tab === undefined ? undefined : state.versions.get(state.tab),
+    state.tab === undefined ? undefined : state.tabs.get(state.tab)?.versions,
   );
   const version = useViewer((state) => state.version);
   const { chooseVersion } = useViewerActions();

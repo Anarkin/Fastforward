@@ -21,119 +21,113 @@ import type { ThumbnailServing } from './thumbnailServing';
 import type { Icons } from './icons';
 import type { SideDuplicates } from './sideDuplicates';
 
+export interface CommanderMessageDeps {
+  readonly sides: Sides;
+  readonly fileCommands: FileCommands;
+  readonly navigation: Navigation;
+  readonly systemCommands: SystemCommands;
+  readonly itemChanges: ItemChanges;
+  readonly transferCommands: TransferCommands;
+  readonly packCommands: PackCommands;
+  readonly transfers: Transfers;
+  readonly listings: Listings;
+  readonly flat: SideFlat;
+  readonly sizes: SideSizes;
+  readonly archiveListing: ArchiveListing;
+  readonly passwords: ArchivePasswords;
+  readonly copies: ArchiveCopies;
+  readonly elevation: Elevation;
+  readonly settings: SettingsCommands;
+  readonly thumbnailServing: ThumbnailServing;
+  readonly icons: Icons;
+  readonly duplicates: SideDuplicates;
+  readonly postDrives: (page: Page) => Promise<void>;
+}
+
 export class CommanderMessages {
-  constructor(
-    private readonly sides: Sides,
-    private readonly fileCommands: FileCommands,
-    private readonly navigation: Navigation,
-    private readonly systemCommands: SystemCommands,
-    private readonly itemChanges: ItemChanges,
-    private readonly transferCommands: TransferCommands,
-    private readonly packCommands: PackCommands,
-    private readonly transfers: Transfers,
-    private readonly listings: Listings,
-    private readonly flat: SideFlat,
-    private readonly sizes: SideSizes,
-    private readonly archiveListing: ArchiveListing,
-    private readonly passwords: ArchivePasswords,
-    private readonly copies: ArchiveCopies,
-    private readonly elevation: Elevation,
-    private readonly settings: SettingsCommands,
-    private readonly thumbnailServing: ThumbnailServing,
-    private readonly icons: Icons,
-    private readonly duplicates: SideDuplicates,
-    private readonly postDrives: (page: Page) => Promise<void>,
-  ) {}
+  constructor(private readonly deps: CommanderMessageDeps) {}
 
   async receive(page: Page, message: CommanderToHost): Promise<void> {
+    const {
+      sides,
+      fileCommands,
+      navigation,
+      systemCommands,
+      itemChanges,
+      transferCommands,
+      packCommands,
+      transfers,
+      listings,
+      flat,
+      sizes,
+      archiveListing,
+      passwords,
+      copies,
+      elevation,
+      settings,
+      thumbnailServing,
+      icons,
+      duplicates,
+      postDrives,
+    } = this.deps;
     switch (message.type) {
       case 'editFile':
-        return this.fileCommands.editFile(
+        return fileCommands.editFile(
           page,
-          this.sides.namingPane(
-            page,
-            message.tab,
-            message.side,
-            message.folder,
-          ),
+          sides.namingPane(page, message.tab, message.side, message.folder),
           message.name,
         );
       case 'open':
-        return this.fileCommands.openEntry(
+        return fileCommands.openEntry(
           page,
-          this.sides.namingPane(
-            page,
-            message.tab,
-            message.side,
-            message.folder,
-          ),
+          sides.namingPane(page, message.tab, message.side, message.folder),
           message.name,
         );
       case 'drive':
-        return this.navigation.drive(
-          page,
-          message.tab,
-          message.side,
-          message.drive,
-        );
+        return navigation.drive(page, message.tab, message.side, message.drive);
       case 'listDrives':
-        return this.postDrives(page);
+        return postDrives(page);
       case 'step':
-        return this.navigation.step(
-          page,
-          message.tab,
-          message.side,
-          message.step,
-        );
+        return navigation.step(page, message.tab, message.side, message.step);
       case 'view':
-        return this.fileCommands.view(
+        return fileCommands.view(
           page,
-          this.sides.namingPane(
-            page,
-            message.tab,
-            message.side,
-            message.folder,
-          ),
+          sides.namingPane(page, message.tab, message.side, message.folder),
           message.name,
         );
       case 'drawCanvas':
-        return this.fileCommands.drawCanvas(
+        return fileCommands.drawCanvas(
           page,
-          this.sides.namingPane(
-            page,
-            message.tab,
-            message.side,
-            message.folder,
-          ),
+          sides.namingPane(page, message.tab, message.side, message.folder),
           message.name,
         );
       case 'shellMenu':
-        return this.systemCommands.shellMenu(page, message);
+        return systemCommands.shellMenu(page, message);
       case 'delete':
-        return this.itemChanges.delete(page, message);
+        return itemChanges.delete(page, message);
       case 'transfer':
-        return this.transferCommands.transfer(page, message);
+        return transferCommands.transfer(page, message);
       case 'newFolder':
-        return this.itemChanges.newFolder(page, message);
+        return itemChanges.newFolder(page, message);
       case 'newFile':
-        return this.fileCommands.newFile(page, message);
+        return fileCommands.newFile(page, message);
       case 'rename':
-        return this.itemChanges.rename(page, message);
+        return itemChanges.rename(page, message);
       case 'copyAs':
-        return this.transferCommands.copyAs(page, message);
+        return transferCommands.copyAs(page, message);
       case 'pack':
-        return this.packCommands.pack(page, message);
+        return packCommands.pack(page, message);
       case 'testArchives':
-        this.packCommands.testArchives(page, message);
+        packCommands.testArchives(page, message);
         return undefined;
       case 'copyToClipboard':
-        return this.systemCommands.copyToClipboard(page, message);
+        return systemCommands.copyToClipboard(page, message);
       case 'drag':
-        return this.systemCommands.drag(page, message);
+        return systemCommands.drag(page, message);
       case 'paste':
-        return this.transferCommands.paste(page, message);
+        return transferCommands.paste(page, message);
       case 'answerClash':
-        this.transfers.answer(
+        transfers.answer(
           message.transfer,
           message.asked,
           message.answer,
@@ -141,74 +135,74 @@ export class CommanderMessages {
         );
         return undefined;
       case 'stopTransfer':
-        this.transfers.stop(message.transfer);
+        transfers.stop(message.transfer);
         return undefined;
       case 'hideTransfer':
-        this.transfers.hide(message.transfer);
+        transfers.hide(message.transfer);
         return undefined;
       case 'compare':
-        return this.fileCommands.compare(page, message.tab, message.files);
+        return fileCommands.compare(page, message.tab, message.files);
       case 'reread':
-        return this.listings.reread(page, message);
+        return listings.reread(page, message);
       case 'flat':
-        return this.flat.turnFlat(page, message);
+        return flat.turnFlat(page, message);
       case 'stopReading':
-        this.listings.stopReading(page, message);
+        listings.stopReading(page, message);
         return undefined;
       case 'countSizes':
-        this.sizes.countSizes(page, message);
+        sizes.countSizes(page, message);
         return undefined;
       case 'openOnSide':
-        return this.archiveListing.openOnSide(page, message);
+        return archiveListing.openOnSide(page, message);
       case 'enterArchive':
-        return this.archiveListing.enterArchive(page, message);
+        return archiveListing.enterArchive(page, message);
       case 'password':
-        this.passwords.answerPassword(message.ask, message.password);
+        passwords.answerPassword(message.ask, message.password);
         return undefined;
       case 'updateArchive':
-        this.copies.answerUpdate(message.ask, message.update);
+        copies.answerUpdate(message.ask, message.update);
         return undefined;
       case 'openRepository':
-        return this.fileCommands.openRepository(page, message);
+        return fileCommands.openRepository(page, message);
       case 'folderCommand':
-        return this.fileCommands.folderCommand(page, message);
+        return fileCommands.folderCommand(page, message);
       case 'elevate':
-        return this.elevation.elevate(page, message.tab, message.side);
+        return elevation.elevate(page, message.tab, message.side);
       case 'activate': {
-        const shown = this.sides.shownPane(page, message.tab, message.side);
-        const panes = shown && this.sides.panes.get(shown.tab);
+        const shown = sides.shownPane(page, message.tab, message.side);
+        const panes = shown && sides.panes.get(shown.tab);
         if (shown !== undefined && panes !== undefined) {
           panes.active = shown.side;
         }
         return undefined;
       }
       case 'columns':
-        return this.settings.columns(page, message);
+        return settings.columns(page, message);
       case 'sort':
-        return this.settings.sort(page, message);
+        return settings.sort(page, message);
       case 'saveThumbnail':
-        return this.thumbnailServing.saveThumbnail(message);
+        return thumbnailServing.saveThumbnail(message);
       case 'dropIcons':
         if (
           Array.isArray(message.tickets) &&
           message.tickets.length <= maxDroppedIcons &&
           message.tickets.every((ticket) => typeof ticket === 'string')
         ) {
-          this.icons.drop(message.tickets);
+          icons.drop(message.tickets);
         }
         return undefined;
       case 'showHidden':
-        return this.settings.showHidden(page, message);
+        return settings.showHidden(page, message);
       case 'addBookmark':
-        return this.settings.addBookmark(page, message);
+        return settings.addBookmark(page, message);
       case 'removeBookmark':
-        return this.settings.removeBookmark(page, message);
+        return settings.removeBookmark(page, message);
       case 'goToBookmark':
-        return this.navigation.goToBookmark(page, message);
+        return navigation.goToBookmark(page, message);
       case 'goTo':
-        return this.navigation.goTo(page, message);
+        return navigation.goTo(page, message);
       case 'duplicates':
-        this.duplicates.turnDuplicates(page, message);
+        duplicates.turnDuplicates(page, message);
         return undefined;
       default:
         return message satisfies never;

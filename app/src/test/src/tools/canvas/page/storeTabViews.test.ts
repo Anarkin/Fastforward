@@ -51,8 +51,7 @@ suite('Canvas store keeping its tabs', () => {
     left.store.getState().receive(show('8'));
     const sent = left.release('7') ?? '';
     assert.strictEqual(left.store.getState().originOf('7'), undefined);
-    assert.strictEqual(left.store.getState().boards.has('7'), false);
-    assert.strictEqual(left.store.getState().files.has('7'), false);
+    assert.strictEqual(left.store.getState().tabs.has('7'), false);
 
     const back = keepingViews();
     back.hand('7', sent);
@@ -151,7 +150,7 @@ suite('Canvas store keeping its tabs', () => {
     const back = keepingViews();
     back.hand('7', sent);
     back.store.getState().receive(show('7'));
-    assert.deepStrictEqual(back.store.getState().colorings.get('7'), {
+    assert.deepStrictEqual(back.store.getState().tabs.get('7')?.coloring, {
       nodes: ['a'],
       edges: ['e'],
       typed: { value: '#12' },
@@ -162,12 +161,18 @@ suite('Canvas store keeping its tabs', () => {
       tab: '7',
       edit: { kind: 'color', nodes: ['a'], edges: ['e'], color: '#123456' },
     });
-    assert.strictEqual(back.store.getState().colorings.get('7'), undefined);
+    assert.strictEqual(
+      back.store.getState().tabs.get('7')?.coloring,
+      undefined,
+    );
     back.store.getState().askColor('7', { nodes: ['a'], edges: [] });
     const posts = back.posted.length;
     back.store.getState().answerColor('7', undefined);
     assert.strictEqual(back.posted.length, posts);
-    assert.strictEqual(back.store.getState().colorings.get('7'), undefined);
+    assert.strictEqual(
+      back.store.getState().tabs.get('7')?.coloring,
+      undefined,
+    );
   });
 
   test('brings back the find bar of a canvas tab, what it sought and the match it was on, once the tab is moved or its page reloads, a tab never searched showing none', () => {

@@ -1,7 +1,7 @@
 import { brand } from '../lib/shared/brand';
 import { messageOf } from '../lib/shared/errors';
 import { realTimer, type Timer } from '../lib/main/timer';
-import type { Log } from '../shell/main/log';
+import type { Log } from '../lib/main/log';
 import type { Notice } from '../shell/main/toolContract';
 import type { ToWebview, UpdateStatus } from '../shell/shared/protocol';
 import { strings } from '../lib/shared/strings';

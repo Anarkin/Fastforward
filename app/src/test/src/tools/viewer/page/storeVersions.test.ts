@@ -27,13 +27,13 @@ suite('Viewer store versions', () => {
     receive({ type: 'show', tab: '1', file: '/work/a.txt', version: hash });
     receive({ type: 'versions', tab: '1', ...listed });
     assert.strictEqual(store.getState().version, hash);
-    assert.deepStrictEqual(store.getState().versions.get('1'), listed);
+    assert.deepStrictEqual(store.getState().tabs.get('1')?.versions, listed);
 
     receive({ type: 'show', tab: '2', file: '/work/b.txt' });
     assert.strictEqual(store.getState().version, undefined);
-    assert.deepStrictEqual(store.getState().versions.get('1'), listed);
+    assert.deepStrictEqual(store.getState().tabs.get('1')?.versions, listed);
     receive({ type: 'closed', tab: '1' });
-    assert.strictEqual(store.getState().versions.has('1'), false);
+    assert.strictEqual(store.getState().tabs.has('1'), false);
   });
 
   test('drops what a tab showed once it shows another version of its file, as the main process views that anew', () => {

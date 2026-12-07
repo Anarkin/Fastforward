@@ -4,13 +4,7 @@ import { readRefs } from './refReads';
 import { repositoryRoot } from './repository';
 import type { GitSessions } from './sessions';
 import type { GitStorage } from './storage';
-import {
-  nothing,
-  type Context,
-  type ReadRefs,
-  type Session,
-  type TabWork,
-} from './tabContext';
+import type { Context, ReadRefs, Session, TabWork } from './tabContext';
 import { newTabState } from './tabState';
 import { keep } from './tabReplay';
 import { UntrackedPatches } from './workingTreePatch';
@@ -18,6 +12,8 @@ import { UntrackedPatches } from './workingTreePatch';
 const maxKeptUntrackedChars = 32_000_000;
 
 export class Contexts {
+  private readonly refsReads = new WeakMap<TabWork, number>();
+
   constructor(
     private readonly gitPath: () => string,
     private readonly storage: GitStorage,
@@ -38,16 +34,10 @@ export class Contexts {
         loadingHistory: undefined,
         readingHistory: undefined,
         refreshing: false,
-        refreshAgain: new Map(),
-        changedAgain: nothing,
-        refreshedAgain: undefined,
-        loadsAgain: [],
         refreshError: undefined,
         isRepository: undefined,
         refused: false,
         selection: undefined,
-        navigating: Promise.resolve(),
-        movingHead: Promise.resolve(),
         running: {
           fetching: 0,
           pulling: 0,
@@ -59,7 +49,6 @@ export class Contexts {
           pullingBranch: new Map(),
           pushingBranch: new Map(),
         },
-        diffRequest: 0,
         filesOwed: false,
         diffOwed: false,
         loadingFiles: new AbortController(),
@@ -69,8 +58,6 @@ export class Contexts {
         closed: new AbortController(),
         untrackedPatches: new UntrackedPatches(maxKeptUntrackedChars),
         indexPaths: undefined,
-        refsRead: 0,
-        repositoryShown: 0,
       };
       this.tabStates.set(root, tab);
     }
@@ -78,7 +65,8 @@ export class Contexts {
   }
 
   async refsOf(context: Context): Promise<ReadRefs> {
-    const read = ++context.tab.refsRead;
+    const read = (this.refsReads.get(context.tab) ?? 0) + 1;
+    this.refsReads.set(context.tab, read);
     const refs = await readRefs(context.gitPath, context.root);
     return {
       ...refs,

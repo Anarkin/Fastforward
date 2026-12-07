@@ -1,9 +1,8 @@
 import type { DiffFile } from './diff';
-import { changeBlocks } from './changeBlocks';
-import { lineKey } from './lines';
+import { changeBlocks, type NumberedLine } from './changeBlocks';
+import { lineKey, type WholeFile } from './lines';
 import { changePairs, pairingBudget, type PairingBudget } from './pairing';
 import type { Pair } from './wordDiff';
-import type { DiffRow, WholeFile } from './rows';
 
 export function showsSideBySide(
   sideBySide: boolean,
@@ -12,7 +11,14 @@ export function showsSideBySide(
   return sideBySide && !whole;
 }
 
-type SplitRow = Extract<DiffRow, { kind: 'split' | 'hunk' }>;
+export type SplitRow =
+  | { readonly kind: 'hunk'; readonly file: number }
+  | {
+      readonly kind: 'split';
+      readonly file: number;
+      readonly left: NumberedLine | undefined;
+      readonly right: NumberedLine | undefined;
+    };
 
 const splitRowsOfFile = new WeakMap<
   DiffFile,
@@ -76,11 +82,13 @@ function alignedRows(
 }
 
 export function splitPairs(
-  rows: readonly DiffRow[],
+  rows: readonly (
+    Extract<SplitRow, { readonly kind: 'split' }> | { readonly kind: string }
+  )[],
 ): ReadonlyMap<string, Pair> {
   const pairs = new Map<string, Pair>();
   for (const row of rows) {
-    if (row.kind !== 'split' || row.left === row.right) {
+    if (row.kind !== 'split' || !('left' in row) || row.left === row.right) {
       continue;
     }
     const pair = { removed: row.left, added: row.right };

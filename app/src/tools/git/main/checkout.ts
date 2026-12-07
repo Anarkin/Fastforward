@@ -5,7 +5,7 @@ import type { CheckoutTarget } from '../shared/protocol';
 import { shortHash } from '../../../lib/shared/hashes';
 import { hasRef, localBranchOf } from '../shared/refNames';
 import { strings } from '../../../lib/shared/strings';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import {
   reportFailure,
   say,

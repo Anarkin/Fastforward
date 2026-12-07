@@ -1,15 +1,15 @@
-import { closeLabel } from '../../lib/page/closeLabel';
-import { tip } from '../../lib/page/tips';
+import { closeLabel } from './closeLabel';
+import { tip } from './tips';
 import { useEffectEvent, useLayoutEffect, useRef } from 'react';
-import { strings } from '../../lib/shared/strings';
-import type { Line, Sentence } from '../../lib/shared/sentences';
-import { useDismiss } from '../../lib/page/dismiss';
-import { CloseIcon } from '../../lib/page/icons';
-import { moveBetweenButtons } from '../../lib/page/dialogButtons';
-import { useModalDialog } from '../../lib/page/modalDialog';
-import { useDialogDrag } from '../../lib/page/dialogDrag';
-import { NameLines, Words } from '../../lib/page/name';
-import type { KeptTyped } from '../../lib/page/viewFocus';
+import { strings } from '../shared/strings';
+import type { Line, Sentence } from '../shared/sentences';
+import { useDismiss } from './dismiss';
+import { CloseIcon } from './icons';
+import { moveBetweenButtons } from './dialogButtons';
+import { useModalDialog } from './modalDialog';
+import { useDialogDrag } from './dialogDrag';
+import { NameLines, Words } from './name';
+import type { KeptTyped } from './viewFocus';
 
 const typedIn = (field: HTMLInputElement): KeptTyped =>
   field.selectionStart === null || field.selectionEnd === null

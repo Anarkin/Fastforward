@@ -20,7 +20,7 @@ export function useImageZoom(
   tab: string | undefined,
 ) {
   const zoom = useViewer((state) =>
-    tab === undefined ? undefined : state.imageZooms.get(tab),
+    tab === undefined ? undefined : state.tabs.get(tab)?.imageZoom,
   );
   const { keepImageZoom } = useViewerActions();
   const held = useRef<ImagePoint>(undefined);

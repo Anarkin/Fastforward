@@ -6,7 +6,7 @@ import {
   worktreeWasChanging,
   type Worktree,
 } from './repositoryLocation';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import { shortHash } from '../../../lib/shared/hashes';
 import type { WorktreeInfo } from '../shared/protocol';
 import { strings } from '../../../lib/shared/strings';

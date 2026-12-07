@@ -8,10 +8,12 @@ import { tagRemoteOf } from './push';
 import type { Refs } from './refReads';
 import type { GitSessions } from './sessions';
 import type { GitStorage } from './storage';
-import type { Context, ReadRefs, Session } from './tabContext';
+import type { Context, ReadRefs, Session, TabWork } from './tabContext';
 import { tabInfos } from './tabNames';
 
 export class TabPosts {
+  private readonly shownReads = new WeakMap<TabWork, number>();
+
   constructor(
     private readonly storage: GitStorage,
     private readonly shell: () => ShellAccess,
@@ -36,10 +38,10 @@ export class TabPosts {
       remotes,
     ).catch(() => undefined);
     const { tab } = context;
-    if (read < tab.repositoryShown) {
+    if (read < (this.shownReads.get(tab) ?? 0)) {
       return;
     }
-    tab.repositoryShown = read;
+    this.shownReads.set(tab, read);
     context.post({
       type: 'repository',
       head: head?.name,

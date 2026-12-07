@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { app, type BrowserWindow, nativeImage, shell } from 'electron';
 import { shellMenuIn } from './shellMenu';
-import type { Log } from '../shell/main/log';
+import type { Log } from '../lib/main/log';
 import type { UserSettings } from '../shell/main/userSettings';
 import type { JsonFileStore } from '../shell/main/stateFile';
 import { toolState } from '../shell/main/storage';

@@ -17,16 +17,13 @@ import type {
   Packing,
   Refused,
 } from './archiveReader';
-import { ArchiveChanges, type AddOptions } from './archiveChanges';
+import {
+  ArchiveChanges,
+  type AddOptions,
+  type OpenedArchive,
+} from './archiveChanges';
 
-export interface OpenedArchive {
-  readonly file: string;
-  readonly version: string;
-  readonly source: string;
-  readonly tree: ArchiveTree;
-  readonly outer?: { readonly file: string; readonly version: string };
-  readonly work?: readonly string[];
-}
+export type { OpenedArchive };
 
 export type Opening =
   { readonly kind: 'opened'; readonly archive: OpenedArchive } | Refused;

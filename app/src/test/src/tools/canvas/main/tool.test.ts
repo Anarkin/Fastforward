@@ -134,7 +134,7 @@ suite('Canvas tool', () => {
       [board(page).board?.nodes.map((each) => each.x), board(page).changed],
       [[0], undefined],
     );
-    assert.strictEqual(tool.unsaved(tab), false);
+    assert.strictEqual(tool.unsaved.has(tab), false);
     await tool.receive(page, { type: 'redo', tab: '7' });
     assert.strictEqual(board(page).board?.nodes[0]?.x, 14);
   });
@@ -177,7 +177,7 @@ suite('Canvas tool', () => {
     await tool.show(page, tab);
     await tool.receive(page, { type: 'undo', tab: '7' });
     assert.deepStrictEqual(
-      [board(page).board?.nodes[0]?.x, tool.unsaved(tab)],
+      [board(page).board?.nodes[0]?.x, tool.unsaved.has(tab)],
       [node.x, true],
     );
   });
@@ -230,12 +230,12 @@ suite('Canvas tool', () => {
       root: '/boards/b.canvas',
     });
     assert.strictEqual(
-      tool.unsaved({ id: '8', tool: 'canvas', root: '/boards/b.canvas' }),
+      tool.unsaved.has({ id: '8', tool: 'canvas', root: '/boards/b.canvas' }),
       false,
     );
     await tool.show(page, tab);
     assert.strictEqual(board(page).board?.nodes[0]?.x, 700);
-    assert.strictEqual(tool.unsaved(tab), true);
+    assert.strictEqual(tool.unsaved.has(tab), true);
     assert.deepStrictEqual(
       notices.map(({ message }) => message),
       [strings.editor.recovered(file)],
@@ -245,7 +245,7 @@ suite('Canvas tool', () => {
 
     await tool.receive(page, { type: 'undo', tab: '7' });
     assert.strictEqual(board(page).board?.nodes[0]?.x, node.x);
-    assert.strictEqual(tool.unsaved(tab), false);
+    assert.strictEqual(tool.unsaved.has(tab), false);
   });
 
   test('drops a copy a run left that holds the canvas of the file as it is, as one left on disk came back once the file changed outside as changes not saved, and saving them undid the change', async () => {
@@ -261,7 +261,7 @@ suite('Canvas tool', () => {
       recovery,
     );
     await tool.show(page, tab);
-    assert.strictEqual(tool.unsaved(tab), false);
+    assert.strictEqual(tool.unsaved.has(tab), false);
     assert.deepStrictEqual(dropped, ['canvas 7']);
   });
 
@@ -347,7 +347,6 @@ suite('Canvas tool', () => {
     const { tool, page, saved } = canvas(files);
     await tool.show(page, { id: '9', tool: 'canvas', root: made });
     assert.deepStrictEqual(board(page).board, { nodes: [], edges: [] });
-    assert.strictEqual(board(page).error, undefined);
     await tool.receive(page, { type: 'save', tab: '9' });
     await tool.receive(page, { type: 'save', tab: '9' });
     assert.deepStrictEqual(saved, [[made, '{}']]);
@@ -362,12 +361,12 @@ suite('Canvas tool', () => {
     await tool.show(page, tab);
     const box = { x: 14, y: 36, width: 210, height: 144 };
     await tool.dropped(page, [note, other, outside], { tab: '7', box });
-    const shown = page.messages.filter((each) => each.type === 'board').at(-1);
-    assert.deepStrictEqual(shown?.type === 'board' && shown.board?.nodes, [
+    const shown = board(page);
+    assert.deepStrictEqual(shown.board.nodes, [
       { id: 'made', type: 'file', file: 'notes/a.md', ...box },
       { id: 'made2', type: 'file', file: 'b.txt', ...box, y: 180 },
     ]);
-    assert.deepStrictEqual(shown?.type === 'board' && shown.made, 'made');
+    assert.deepStrictEqual(shown.made, 'made');
     assert.deepStrictEqual(notices, [
       {
         level: 'info',
@@ -375,8 +374,7 @@ suite('Canvas tool', () => {
       },
     ]);
     await tool.receive(page, { type: 'undo', tab: '7' });
-    const undone = page.messages.filter((each) => each.type === 'board').at(-1);
-    assert.deepStrictEqual(undone?.type === 'board' && undone.board?.nodes, []);
+    assert.deepStrictEqual(board(page).board.nodes, []);
   });
 
   test('places the paths pasted on a canvas as file nodes, as files dropped on it are', async () => {
@@ -390,8 +388,7 @@ suite('Canvas tool', () => {
       files: [note],
       box,
     });
-    const shown = page.messages.filter((each) => each.type === 'board').at(-1);
-    assert.deepStrictEqual(shown?.type === 'board' && shown.board?.nodes, [
+    assert.deepStrictEqual(board(page).board.nodes, [
       { id: 'made', type: 'file', file: 'notes/a.md', ...box },
     ]);
   });
@@ -435,7 +432,7 @@ suite('Canvas tool', () => {
       await tool.receive(page, { type, tab: '7' });
     }
     assert.deepStrictEqual(
-      [page.messages.length, tool.unsaved(tab), gates.saves],
+      [page.messages.length, tool.unsaved.has(tab), gates.saves],
       [before, false, 0],
     );
   });
@@ -577,14 +574,14 @@ suite('Canvas tool', () => {
       tab: '7',
       edit: { kind: 'place', boxes: [{ ...node, y: 18 }] },
     });
-    assert.strictEqual(await tool.saveUnsaved(page, tab), true);
+    assert.strictEqual(await tool.unsaved.save(page, tab), true);
     assert.deepStrictEqual(saved, [
       [
         file,
         JSON.stringify({ nodes: [{ ...node, y: 18 }], edges: [] }, null, 2),
       ],
     ]);
-    assert.strictEqual(tool.unsaved(tab), false);
+    assert.strictEqual(tool.unsaved.has(tab), false);
     assert.strictEqual(board(page).changed, undefined);
   });
 
@@ -613,7 +610,7 @@ suite('Canvas tool', () => {
     first.open();
     await saving;
     assert.deepStrictEqual(saved, [[file, writtenAt(18)]]);
-    assert.strictEqual(tool.unsaved(tab), true);
+    assert.strictEqual(tool.unsaved.has(tab), true);
     assert.strictEqual(board(page).changed, true);
     await changed(file);
     assert.deepStrictEqual(board(page).board?.nodes, [{ ...node, y: 36 }]);
@@ -624,7 +621,7 @@ suite('Canvas tool', () => {
     gates.saves = 0;
     const both = [
       tool.receive(page, { type: 'save', tab: '7' }),
-      tool.saveUnsaved(page, tab),
+      tool.unsaved.save(page, tab),
     ];
     await tick();
     assert.strictEqual(gates.saves, 1);
@@ -634,7 +631,7 @@ suite('Canvas tool', () => {
       [file, writtenAt(18)],
       [file, writtenAt(36)],
     ]);
-    assert.strictEqual(tool.unsaved(tab), false);
+    assert.strictEqual(tool.unsaved.has(tab), false);
   });
 
   test('keeps the board it saved when the file read as it changed outside was read before the save wrote it, as the board read from before the save replaced the one saved', async () => {
@@ -658,7 +655,7 @@ suite('Canvas tool', () => {
     await tick();
 
     assert.deepStrictEqual(board(page).board?.nodes, [{ ...node, y: 18 }]);
-    assert.strictEqual(tool.unsaved(tab), false);
+    assert.strictEqual(tool.unsaved.has(tab), false);
     assert.deepStrictEqual(notices, []);
   });
 
@@ -679,7 +676,7 @@ suite('Canvas tool', () => {
     reading.open();
     await showing;
     assert.deepStrictEqual(board(page).board?.nodes, [{ ...node, y: 18 }]);
-    assert.strictEqual(tool.unsaved(tab), true);
+    assert.strictEqual(tool.unsaved.has(tab), true);
   });
 
   test('says why it saves no canvas that is read-only, keeping its edits unsaved', async () => {
@@ -691,11 +688,11 @@ suite('Canvas tool', () => {
       tab: '7',
       edit: { kind: 'delete', nodes: ['a'], edges: [] },
     });
-    assert.strictEqual(await tool.saveUnsaved(page, tab), false);
+    assert.strictEqual(await tool.unsaved.save(page, tab), false);
     assert.deepStrictEqual(notices, [
       { level: 'error', message: strings.canvas.readOnly(file) },
     ]);
-    assert.strictEqual(tool.unsaved(tab), true);
+    assert.strictEqual(tool.unsaved.has(tab), true);
   });
 
   test('takes no edit that is not whole, as the page is not trusted', async () => {
@@ -711,7 +708,7 @@ suite('Canvas tool', () => {
     );
     await tool.receive(page, JSON.parse('{"type":"edit","tab":9,"edit":{}}'));
     assert.strictEqual(page.messages.length, before);
-    assert.strictEqual(tool.unsaved(tab), false);
+    assert.strictEqual(tool.unsaved.has(tab), false);
   });
 
   test('bounds concurrent title fetches, retries rejected fetches, and does not post titles after the tab is hidden', async () => {

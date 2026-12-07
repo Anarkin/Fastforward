@@ -2,7 +2,7 @@ import { labelTip } from '../../../lib/page/tips';
 import type { ReactNode, RefObject } from 'react';
 import type { EditorSurface } from './surface';
 import { strings } from '../../../lib/shared/strings';
-import { ConfirmPopup } from '../../../shell/page/confirmPopup';
+import { ConfirmPopup } from '../../../lib/page/confirmPopup';
 import { useShell, useShellActions } from '../../../shell/page/store';
 import { type TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import {

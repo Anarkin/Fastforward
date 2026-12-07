@@ -1,5 +1,5 @@
 import type { HostCommand, HostEvent } from './hostProtocol';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import { strings } from '../../../lib/shared/strings';
 
 export interface HostConnection {

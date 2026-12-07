@@ -47,7 +47,12 @@ import {
 import type { ShellAccess } from '../../../shell/main/toolContract';
 import type { GitStorage } from './storage';
 import { changesOf, pickable, stillThere, type TabState } from './tabState';
-import { type EarlyPatch, type Context, notInHistory } from './tabContext';
+import {
+  type EarlyPatch,
+  type Context,
+  type TabWork,
+  notInHistory,
+} from './tabContext';
 import type { TreePaths } from './treePaths';
 import { decodedPatch, mayNeedDecoding } from './decodedPatch';
 import { decodedHunks } from './decodedHunks';
@@ -76,6 +81,8 @@ function listedBefore(
 }
 
 export class Diffs {
+  private readonly diffRequests = new WeakMap<TabWork, number>();
+
   constructor(
     private readonly storage: GitStorage,
     private readonly shell: () => ShellAccess,
@@ -147,7 +154,7 @@ export class Diffs {
     if (listed !== undefined) {
       this.showFiles(context, hash, listed.files, listed.staged, listed.all);
     }
-    const { diffRequest } = tab;
+    const diffRequest = this.diffRequests.get(tab) ?? 0;
     let files: readonly FileChange[];
     let staged: readonly FileChange[] | undefined;
     let all: readonly FileChange[] | undefined;
@@ -200,7 +207,7 @@ export class Diffs {
     await this.sendDiff(
       context,
       hash,
-      refreshing || tab.diffRequest !== diffRequest,
+      refreshing || (this.diffRequests.get(tab) ?? 0) !== diffRequest,
       early,
     );
     await this.sendTabSizes(
@@ -534,7 +541,8 @@ export class Diffs {
   ): Promise<void> {
     const { tab } = context;
     const { path: file, area } = tab;
-    const request = ++tab.diffRequest;
+    const request = (this.diffRequests.get(tab) ?? 0) + 1;
+    this.diffRequests.set(tab, request);
     if (!refreshing) {
       tab.diffOwed = true;
       tab.loadingSelection.abort();
@@ -556,7 +564,7 @@ export class Diffs {
       }
     }
     const stale = () =>
-      tab.diffRequest !== request ||
+      (this.diffRequests.get(tab) ?? 0) !== request ||
       tab.hash !== hash ||
       tab.path !== file ||
       tab.area !== area;

@@ -1,28 +1,43 @@
 import * as path from 'node:path';
 import { fs } from '../../../lib/main/files';
-import { sentencesOf } from '../../../lib/shared/sentences';
+import { sentencesOf, type Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
-import type { Page } from '../../../shell/main/toolContract';
+import type { Page, ShellAccess } from '../../../shell/main/toolContract';
 import { folderKey } from '../shared/paths';
+import type { Side } from '../shared/sides';
 import { archiveJob } from './archiveJobs';
 import { copiedBetween } from './betweenArchives';
 import { unpackingFirst } from './unpacking';
 import { reasonOf } from '../../../lib/main/reasons';
 import type { ConnectTransfer, Transfers } from './transfers';
-import type { Pane, ShownPane } from './sides';
+import type { Listing, Pane, ShownPane } from './sides';
 import { post } from './post';
 import { archiveItems } from './archiveItems';
 import type { ArchivePasswords } from './archivePasswords';
 import type { ArchiveCommands } from './archiveCommands';
 import type { ArchiveAccess, OpenedArchive } from './archives';
 import type { ArchiveBranch } from './archiveTree';
-import type { TransferCommandsHost } from './transferCommands';
 import {
   itemHoldingArchive,
   nameShared,
   refusedTargetInArchives,
 } from './transferTargets';
 import type { Stock } from './originals';
+
+export interface TransferCommandsHost {
+  readonly shell: () => ShellAccess;
+  readonly refuse: (page: Page, message: Sentence) => void;
+  readonly list: (
+    page: Page,
+    tab: string,
+    side: Side,
+    folder: string,
+    how: Listing,
+    fallback?: string,
+    selecting?: string,
+  ) => Promise<void>;
+  readonly releaseArchives: (candidates: readonly string[]) => void;
+}
 
 export interface ArchiveTransferCommandsAccess {
   readonly archives?: ArchiveAccess;

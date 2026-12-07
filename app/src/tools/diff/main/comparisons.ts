@@ -5,7 +5,7 @@ import type { TextRequest } from '../../../components/diff/shared/protocol';
 import type { DiffSettings } from '../../../components/diff/shared/settings';
 import { gitErrorText } from '../../../lib/main/errorText';
 import { uniqueTexts } from '../../../components/diff/main/textRequests';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import type { Compared } from '../../../shell/main/savedTabs';
 import type { Page, ShellAccess } from '../../../shell/main/toolContract';
 import {

@@ -1,5 +1,13 @@
 import type { Box } from '../../lib/page/pixelBoxes';
-import type { FieldMetrics } from './textCursor';
+
+export interface FieldMetrics {
+  readonly content: Box;
+  readonly lineHeight: number;
+  readonly scrolled: number;
+  readonly before: number;
+  readonly through: number | undefined;
+  readonly emptyCell: number;
+}
 
 export function fieldSelection(
   {

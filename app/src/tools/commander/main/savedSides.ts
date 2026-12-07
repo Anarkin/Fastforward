@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import { isObject } from '../../../lib/main/json';
-import type { Store } from '../../../shell/main/stateFile';
+import type { Store } from '../../../lib/main/stateStore';
 import { sides, type Side } from '../shared/sides';
 
 const sidesKey = 'sides';

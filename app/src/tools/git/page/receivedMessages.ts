@@ -3,9 +3,7 @@ import type { GitToWebview } from '../shared/protocol';
 import type { CloneTarget } from './cloneForm';
 import { widthsToLoad } from './columns';
 import { reduceTabView, type TabAction, type TabView } from './shownTab';
-import { withEntry } from '../../../lib/page/tabKeyed';
-
-import type { Cloning, GitState } from './state';
+import { updateWorktreeState, type Cloning, type GitState } from './state';
 
 export function withTab(state: GitState, action: TabAction): GitState {
   const tab = reduceTabView(state.tab, action);
@@ -24,18 +22,31 @@ function withFoundCommits(state: GitState, left: TabView): GitState {
   if (state.tab === left) {
     return state;
   }
-  const foundCommits = withEntry(
-    state.foundCommits,
-    root,
+  const found =
     commitSearch === undefined && hashLookup === undefined
       ? undefined
-      : { commitSearch, hashLookup },
+      : { commitSearch, hashLookup };
+  const worktreeStates = updateWorktreeState(
+    state.worktreeStates,
+    root,
+    (existing) => {
+      if (found === undefined) {
+        if (existing.foundCommits === undefined) {
+          return existing;
+        }
+        const { foundCommits: _was, ...rest } = existing;
+        return rest;
+      }
+      return { ...existing, foundCommits: found };
+    },
   );
   const back =
-    state.tab.root === undefined ? undefined : foundCommits.get(state.tab.root);
+    state.tab.root === undefined
+      ? undefined
+      : worktreeStates.get(state.tab.root)?.foundCommits;
   return {
     ...state,
-    foundCommits,
+    worktreeStates,
     ...(back !== undefined && { tab: { ...state.tab, ...back } }),
   };
 }

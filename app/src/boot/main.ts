@@ -23,7 +23,7 @@ import { prettyName, systemOf } from './system';
 import { writesEnded } from '../tools/git/main/gitProcesses';
 import { keepGitRunningWhile, stopRunningGit } from '../tools/git/main/run';
 import { tellSlowGitTo } from '../tools/git/main/slowGit';
-import { errorLine, fileLog, type Log } from '../shell/main/log';
+import { errorLine, fileLog, type Log } from '../lib/main/log';
 import { setKeyPlatform } from '../lib/shared/keymap';
 import { brand } from '../lib/shared/brand';
 import { strings } from '../lib/shared/strings';

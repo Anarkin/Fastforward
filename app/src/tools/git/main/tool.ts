@@ -1,4 +1,3 @@
-import type { PatternSearch } from '../../../lib/main/patternSearch';
 import {
   gitToHostDecoder,
   viewVersion,
@@ -8,7 +7,7 @@ import type { AutoFetch } from './autoFetch';
 import { runningGits } from './run';
 import { writesRunning } from './gitProcesses';
 import type { Clones } from './clones';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import {
   unattachedShell,
   type Page,
@@ -22,7 +21,7 @@ import type { Sentence } from '../../../lib/shared/sentences';
 import { sameRoot } from '../../../lib/main/paths';
 import type { Timer } from '../../../lib/main/timer';
 import type { GitStorage } from './storage';
-import type { TabWork } from './tabContext';
+import type { FolderPurpose, GitHost, TabWork } from './tabContext';
 import { allSettled } from './allSettled';
 import type { Diffs } from './diffs';
 import type { TreePaths } from './treePaths';
@@ -54,7 +53,7 @@ import { fileHistory } from './fileHistory';
 import type { FileHistoryListed } from '../../../components/versions/shared/versions';
 
 export const refreshDelays = { delay: 100, gitDirDelay: 300, maxDelay: 1500 };
-export type FolderPurpose = 'init' | 'clone';
+export type { FolderPurpose, GitHost };
 
 const runsNoGit: ReadonlySet<GitToHost['type']> = new Set([
   'forgetRecent',
@@ -65,17 +64,6 @@ const runsNoGit: ReadonlySet<GitToHost['type']> = new Set([
   'scrolled',
   'stopCommitSearch',
 ]);
-
-export interface GitHost {
-  readonly viewedFiles: string;
-  chooseFolders(): Promise<readonly string[]>;
-  chooseFolder(
-    purpose: FolderPurpose,
-    from?: string,
-  ): Promise<string | undefined>;
-  clipboardText(): Promise<string>;
-  readonly patterns?: PatternSearch;
-}
 
 export class GitTool implements Tool {
   readonly viewVersion = viewVersion;

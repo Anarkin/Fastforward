@@ -1,5 +1,12 @@
 import { brokenLines, type BrokenLine } from '../../../lib/page/textLines';
-import type { WholeFile } from './rows';
+
+export interface WholeFile {
+  readonly path: string;
+  readonly content: string;
+  readonly binary: boolean;
+  readonly id?: string;
+  readonly link?: true;
+}
 
 export function wholeBrokenLines(whole: WholeFile): BrokenLine[] {
   return whole.binary ? [] : brokenLines(whole.content);

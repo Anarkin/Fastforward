@@ -115,7 +115,9 @@ export function PreviewBody({
   const { tab } = viewing;
   const zoom = useTabZoom(tab);
   const { keptViewer, keepViewer, keepImageZoom } = useViewerActions();
-  const imageScale = useViewer((state) => state.imageZooms.get(tab)?.scale);
+  const imageScale = useViewer(
+    (state) => state.tabs.get(tab)?.imageZoom?.scale,
+  );
   const back = useRef(keptViewer(tab).preview);
   const centerImage = useCallback(() => {
     const scroller = body.current;

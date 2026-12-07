@@ -6,11 +6,7 @@ import { isHeld } from '../../lib/main/fileSaving';
 import { writeAtomically } from '../../lib/main/textFiles';
 import { strings } from '../../lib/shared/strings';
 import type { Sentence } from '../../lib/shared/sentences';
-
-export interface Store {
-  get(key: string): unknown;
-  update(key: string, value: unknown): Promise<void>;
-}
+import type { Store } from '../../lib/main/stateStore';
 
 interface Change {
   readonly keys: readonly string[];

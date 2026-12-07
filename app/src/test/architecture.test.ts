@@ -17,13 +17,9 @@ import {
   sourceFiles,
   importsOf,
   read,
-  toolOf,
   components,
   sourceAndHelperFiles,
   filesAmong,
-  reachedFrom,
-  usesOf,
-  partOf,
 } from './helpers/sourceGraph';
 
 function doorsOf(tool: string): boolean[] {
@@ -36,12 +32,6 @@ function doorsOf(tool: string): boolean[] {
       importsOf('shell/page/tools.tsx').includes(`tools/${tool}/page/tool`),
   ];
 }
-
-const registries = [
-  'shell/shared/tools.ts',
-  'shell/page/tools.tsx',
-  'shell/page/toolShortcuts.ts',
-];
 
 function exportsOtherThanComponents(file: string): number {
   const text = read(file);
@@ -139,19 +129,6 @@ suite('Architecture', () => {
     assert.deepStrictEqual(
       Object.fromEntries(tools.map((tool) => [tool, doorsOf(tool)])),
       Object.fromEntries(tools.map((tool) => [tool, [true, true]])),
-    );
-  });
-
-  test('lets nothing import boot, which builds every part', () => {
-    assert.deepStrictEqual(
-      sourceFiles
-        .filter((file) => !file.startsWith('boot/'))
-        .flatMap((file) =>
-          importsOf(file)
-            .filter((target) => target.startsWith('boot/'))
-            .map((target) => `${file} -> ${target}`),
-        ),
-      [],
     );
   });
 
@@ -255,101 +232,6 @@ suite('Architecture', () => {
           .map((file) => `tools/${tool}/${file}`),
       ),
       [],
-    );
-  });
-
-  test('lets no tool import another', () => {
-    assert.deepStrictEqual(
-      sourceFiles.flatMap((file) => {
-        const own = toolOf(file);
-        return own === undefined
-          ? []
-          : importsOf(file)
-              .filter((target) => ![undefined, own].includes(toolOf(target)))
-              .map((target) => `${file} -> ${target}`);
-      }),
-      [],
-    );
-  });
-
-  test('lets the library import nothing from boot, the shell, the tools or the components, as every one of them builds on it', () => {
-    assert.deepStrictEqual(
-      sourceFiles
-        .filter((file) => file.startsWith('lib/'))
-        .flatMap((file) =>
-          importsOf(file)
-            .filter((target) => !target.startsWith('lib/'))
-            .map((target) => `${file} -> ${target}`),
-        ),
-      [],
-    );
-  });
-
-  test('keeps in the library only what several parts use, directly or through other library code, as what one part alone uses belongs to it', () => {
-    const parts = new Map<string, Set<string>>();
-    for (const file of sourceFiles) {
-      const part = partOf(file);
-      if (part === undefined) {
-        continue;
-      }
-      const seen = new Set<string>();
-      const pending = usesOf(file).filter((target) =>
-        target.startsWith('lib/'),
-      );
-      for (
-        let target = pending.pop();
-        target !== undefined;
-        target = pending.pop()
-      ) {
-        if (!seen.has(target)) {
-          seen.add(target);
-          parts.set(target, (parts.get(target) ?? new Set()).add(part));
-          pending.push(
-            ...usesOf(target).filter((next) => next.startsWith('lib/')),
-          );
-        }
-      }
-    }
-    assert.deepStrictEqual(
-      sourceFiles.filter(
-        (file) => file.startsWith('lib/') && (parts.get(file)?.size ?? 0) < 2,
-      ),
-      [],
-    );
-  });
-
-  test('lets the shell reach the tools only through its registries, as the app starts them', () => {
-    assert.deepStrictEqual(
-      sourceFiles
-        .filter((file) => file.startsWith('shell/'))
-        .filter((file) => !registries.includes(file))
-        .flatMap((file) =>
-          importsOf(file)
-            .filter((target) => toolOf(target) !== undefined)
-            .map((target) => `${file} -> ${target}`),
-        ),
-      [],
-    );
-  });
-
-  test('keeps in a shared folder only what both the main process and the page import, directly or through other shared code, as what one side alone imports belongs in the main or the page folder of its part', () => {
-    const sides = {
-      main: /^(?:boot|(?:lib|shell|tools\/[^/]+|components\/[^/]+)\/main)\//,
-      page: /^(?:lib|shell|tools\/[^/]+|components\/[^/]+)\/page\//,
-    };
-    const shared = sourceFiles.filter((file) =>
-      /^(?:lib|shell|tools\/[^/]+|components\/[^/]+)\/shared\//.test(file),
-    );
-    assert.deepStrictEqual(
-      Object.fromEntries(
-        Object.entries(sides).map(([side, pattern]) => {
-          const reached = reachedFrom(
-            sourceFiles.filter((file) => pattern.test(file)),
-          );
-          return [side, shared.filter((file) => !reached.has(file))];
-        }),
-      ),
-      { main: [], page: [] },
     );
   });
 
@@ -466,6 +348,7 @@ suite('Architecture', () => {
         return folder === '.'
           ? ![
               'architecture.test.ts',
+              'boundaries.test.ts',
               'capabilities.test.ts',
               'components.test.ts',
               'docs.test.ts',
@@ -575,25 +458,6 @@ suite('Architecture', () => {
     );
   });
 
-  test('lets boot alone import 7-Zip, so the commander reaches archives only through a reader of its own, which another could replace', () => {
-    const sevenZip = /^tools\/commander\/main\/sevenZip/;
-    assert.deepStrictEqual(
-      sourceFiles.filter(
-        (file) =>
-          !sevenZip.test(file) &&
-          importsOf(file).some((imported) => sevenZip.test(imported)),
-      ),
-      ['boot/commanderHost.ts'],
-    );
-  });
-
-  test('loads node-pty only in ptyHost, the utility process of the shells, so a crash in its native code or a flood of output can neither stop nor slow the window and the other tools', () => {
-    assert.deepStrictEqual(
-      sourceFiles.filter((file) => /['"]node-pty['"]/.test(read(file))),
-      ['tools/terminal/main/ptyHost.ts'],
-    );
-  });
-
   test('keeps every sheet of styles within 800 lines, as the linter holds the code to and reads no styles', () => {
     assert.deepStrictEqual(
       sourceFiles.filter(
@@ -658,9 +522,9 @@ suite('Architecture', () => {
         (file) => file.endsWith('.css') && /\bsearch-match\b/.test(read(file)),
       ),
       [
-        'shell/page/pdf.css',
         'shell/page/scrollbarMarks.css',
         'shell/page/text.css',
+        'tools/viewer/page/pdf.css',
       ],
     );
   });
@@ -669,10 +533,10 @@ suite('Architecture', () => {
     const styles = sourceFiles.filter((file) => file.endsWith('.css'));
     assert.deepStrictEqual(
       styles.filter((file) => read(file).includes('::-webkit-scrollbar')),
-      ['shell/page/text.css', 'shell/page/window.css'],
+      ['shell/page/window.css', 'tools/editor/page/editor.css'],
     );
     assert.deepStrictEqual(
-      read('shell/page/text.css')
+      read('tools/editor/page/editor.css')
         .split('}')
         .filter((rule) => rule.includes('::-webkit-scrollbar'))
         .map((rule) => rule.replace(/\s+/g, ' ').trim()),
@@ -686,15 +550,15 @@ suite('Architecture', () => {
       ),
       [
         'shell/page/columns.css',
-        'shell/page/markdown.css',
         'shell/page/menus.css',
         'shell/page/notices.css',
-        'shell/page/pdf.css',
         'shell/page/rows.css',
         'shell/page/shortcuts.css',
         'shell/page/text.css',
         'tools/git/page/clone.css',
         'tools/git/page/messagePeek.css',
+        'tools/viewer/page/markdown.css',
+        'tools/viewer/page/pdf.css',
         'tools/viewer/page/viewer.css',
       ],
     );
@@ -714,8 +578,8 @@ suite('Architecture', () => {
         (file) => file.endsWith('.tsx') && /<input\b/.test(read(file)),
       ),
       [
+        'lib/page/promptPopup.tsx',
         'lib/page/searchBar.tsx',
-        'shell/page/promptPopup.tsx',
         'tools/commander/page/packPopup.tsx',
         'tools/commander/page/transferPopup.tsx',
         'tools/editor/page/findBar.tsx',

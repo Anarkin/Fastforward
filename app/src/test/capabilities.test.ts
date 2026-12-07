@@ -108,7 +108,7 @@ suite('Capabilities', () => {
         'boot/terminalCommand.ts',
         'components/encodings/main/wholeCopy.ts',
         'lib/main/fileSaving.ts',
-        'shell/main/log.ts',
+        'lib/main/log.ts',
         'tools/commander/main/sevenZipPacking.ts',
         'tools/commander/main/sevenZipReader.ts',
         'tools/commander/main/thumbnailStore.ts',

@@ -50,10 +50,6 @@
   overflow: scroll;
 }
 
-.editor-surface .editor-scroller::-webkit-scrollbar:horizontal {
-  height: 0;
-}
-
 .editor-surface.wrapped .editor-scroller {
   --scrollbar-round-end: var(--corner-round, 0px);
   margin-bottom: var(--line-below, 0px);

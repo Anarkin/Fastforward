@@ -1,20 +1,13 @@
 import { collapseThreshold } from '../shared/patchBudget';
 import type { DiffFile, DiffLine, LinkTargets } from './diff';
-import { type NumberedLine } from './changeBlocks';
-import { lineKey, wholeBrokenLines } from './lines';
+import { lineKey, wholeBrokenLines, type WholeFile } from './lines';
 import { pairingBudget } from './pairing';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
 import { previewsImage, previewsWholeImage } from './images';
-import { splitRows } from './sideBySideRows';
+import { splitRows, type SplitRow } from './sideBySideRows';
 
-export interface WholeFile {
-  readonly path: string;
-  readonly content: string;
-  readonly binary: boolean;
-  readonly id?: string;
-  readonly link?: true;
-}
+export type { WholeFile };
 
 export type DiffRow =
   | { readonly kind: 'error' }
@@ -43,14 +36,8 @@ export type DiffRow =
   | { readonly kind: 'image'; readonly file: number }
   | { readonly kind: 'skeleton' }
   | { readonly kind: 'skeletonLines'; readonly file: number }
-  | { readonly kind: 'hunk'; readonly file: number }
+  | SplitRow
   | { readonly kind: 'line'; readonly file: number; readonly line: DiffLine }
-  | {
-      readonly kind: 'split';
-      readonly file: number;
-      readonly left: NumberedLine | undefined;
-      readonly right: NumberedLine | undefined;
-    }
   | {
       readonly kind: 'wholeLine';
       readonly file: number;

@@ -2,7 +2,15 @@ import { fs } from '../../../lib/main/files';
 import type { Dirent, Stats } from '../../../lib/main/files';
 import * as path from 'node:path';
 import type { Entry } from '../shared/protocol';
-import type { LocalFileSystem } from './fileSystem';
+
+export interface FileSystem {
+  list(folder: string): Promise<readonly Entry[]>;
+  drives(): Promise<readonly string[]>;
+}
+
+export interface LocalFileSystem extends FileSystem {
+  hidden(file: string): Promise<boolean>;
+}
 
 async function statsOf(
   file: string,

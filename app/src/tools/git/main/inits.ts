@@ -1,5 +1,5 @@
 import { strings } from '../../../lib/shared/strings';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import { sameRoot } from '../../../lib/main/paths';
 import { gitErrorText } from '../../../lib/main/errorText';
 import { isFolder } from './folders';

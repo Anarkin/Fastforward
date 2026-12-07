@@ -1,11 +1,10 @@
 import { useShellActions } from '../../../shell/page/store';
-import type { Bookmark, BookmarkRef } from '../shared/protocol';
+import type { BookmarkRef } from '../shared/protocol';
 import { refOf } from '../shared/refNames';
+import type { MenuTarget } from './state';
 import { useGitActions } from './store';
 
-export type MenuTarget =
-  | { readonly kind: 'ref'; readonly ref: Bookmark }
-  | { readonly kind: 'commit'; readonly hash: string };
+export type { MenuTarget };
 
 export const refMenuTarget = (ref: BookmarkRef): MenuTarget => ({
   kind: 'ref',

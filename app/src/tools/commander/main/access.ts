@@ -1,5 +1,5 @@
 import type { DriveSpace } from '../shared/protocol';
-import type { Store } from '../../../shell/main/stateFile';
+import type { Store } from '../../../lib/main/stateStore';
 import type { Sentence } from '../../../lib/shared/sentences';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import type { CommanderSettings } from '../shared/settings';

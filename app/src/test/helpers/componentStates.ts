@@ -250,13 +250,13 @@ export const componentStates: Readonly<Record<string, string>> = {
   'components/diff/page/view.tsx dragged':
     'a moment: true only while the thumb of the scrollbar is held',
   'tools/git/page/commitList.tsx filterAsked':
-    'a trigger: counts the find key presses, read only as changes; the filter itself is kept per repository in commitFilters',
+    'a trigger: counts the find key presses, read only as changes; the filter itself is kept per repository in worktreeStates',
   'tools/git/page/commitFiltering.ts kept':
     'a moment: the commits found last, shown while git looks for those of what was typed since',
   'tools/git/page/filesCanvas.tsx scale':
     'a measure: the device pixels of a CSS pixel, followed as the window moves between screens',
   'tools/git/page/filesColumn.tsx filterAsked':
-    'a trigger: counts the find key presses, read only as changes; the filter itself is kept per repository in fileFilters',
+    'a trigger: counts the find key presses, read only as changes; the filter itself is kept per repository in worktreeStates',
   'tools/git/page/filesColumn.tsx line':
     'a measure: the height of a row of the files, measured by the ruler row of the stylesheet',
   'tools/git/page/filesFilter.ts clicked':
@@ -270,7 +270,7 @@ export const componentStates: Readonly<Record<string, string>> = {
   'tools/git/page/messagePanel.tsx lifted':
     'a measure: how far a message panel is lifted to fit, measured anew from its box',
   'tools/git/page/messagePeek.tsx placed':
-    'a measure: where the row of the pinned commit was drawn as it was pinned or found again, the pin itself kept per worktree in pinnedMessages',
+    'a measure: where the row of the pinned commit was drawn as it was pinned or found again, the pin itself kept per worktree in worktreeStates',
   'tools/git/page/messagePeek.tsx peek':
     'a moment: the message peeked at, shown only while alt is held over a row',
   'tools/git/page/navBar.tsx now': 'a measure: the clock, read anew every tick',

@@ -1,4 +1,4 @@
-import { fs } from '../../lib/main/files';
+import { fs } from './files';
 import * as path from 'node:path';
 
 export interface Log {

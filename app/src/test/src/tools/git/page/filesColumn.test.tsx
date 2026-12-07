@@ -6,7 +6,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test } from 'vitest';
 import {
   plainSearch,
-  type Search,
   type SearchOptions,
 } from '../../../../../lib/shared/searchOptions';
 import {
@@ -77,26 +76,21 @@ function filesState(shown: Shown) {
   return {
     tab,
     showAllFiles: shown.showAll ?? false,
-    fileFilters: new Map<string, Search>(
-      shown.filter === undefined
-        ? []
-        : [
-            [
-              '/repo',
-              {
-                query: shown.filter,
-                options: shown.filterOptions ?? plainSearch,
-              },
-            ],
-          ],
-    ),
-    folders: new Map([
+    worktreeStates: new Map([
       [
         '/repo',
         {
-          view: folderViewOf(tab),
-          open: shown.openedFolders ?? new Set<string>(),
-          closed: shown.closedFolders ?? new Set<string>(),
+          ...(shown.filter !== undefined && {
+            fileFilter: {
+              query: shown.filter,
+              options: shown.filterOptions ?? plainSearch,
+            },
+          }),
+          folders: {
+            view: folderViewOf(tab),
+            open: shown.openedFolders ?? new Set<string>(),
+            closed: shown.closedFolders ?? new Set<string>(),
+          },
         },
       ],
     ]),
@@ -546,7 +540,7 @@ suite('Files search', () => {
           showAll,
           tree: ['lib/old/OldView.tsx', ...found.map(({ path }) => path)],
         });
-        const folders = store.getState().folders;
+        const folders = store.getState().worktreeStates.get('/repo')?.folders;
         const opened = listOf(drawn()).keys;
         await act(async () => {
           startButton(drawn(), 'Collapse All').props.onClick();
@@ -561,7 +555,10 @@ suite('Files search', () => {
           startButton(drawn(), 'Expand All').props.onClick();
         });
         assert.deepStrictEqual(listOf(drawn()).keys, opened);
-        assert.strictEqual(store.getState().folders, folders);
+        assert.strictEqual(
+          store.getState().worktreeStates.get('/repo')?.folders,
+          folders,
+        );
       });
     }
   });

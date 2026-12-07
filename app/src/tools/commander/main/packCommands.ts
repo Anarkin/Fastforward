@@ -20,10 +20,8 @@ import { nameProblem } from '../shared/names';
 import { type Sides } from './sides';
 import { listedIn } from './listedEntries';
 import type { ArchivePasswords } from './archivePasswords';
-import type {
-  TransferCommandsAccess,
-  TransferCommandsHost,
-} from './transferCommands';
+import type { TransferCommandsHost } from './archiveTransferCommands';
+import type { TransferCommandsAccess } from './transferCommands';
 
 export class PackCommands {
   constructor(

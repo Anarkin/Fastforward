@@ -2,10 +2,10 @@ import {
   diffPlaceKey,
   diffPlaceScopeOf,
 } from '../../../components/diff/page/place';
-import type { GitSource } from './state';
+import type { GitSource, WorktreeState } from './state';
 import { tabScopeOf } from './selectors';
 import { withoutWhere, withRecent } from '../../../lib/page/recentPlaces';
-import { withEntry, withKey } from '../../../lib/page/tabKeyed';
+import { withEntry } from '../../../lib/page/tabKeyed';
 import { maxViewChars } from '../../../shell/shared/protocol';
 import {
   gitViewSchema,
@@ -69,13 +69,14 @@ function lastOf<T>(
 
 function worktreeViewOf(source: GitSource, root: string): WorktreeView {
   const scope = worktreeScope(root);
-  const folders = source.folders.get(root);
-  const folds = source.fileFolds.get(root);
-  const column = source.activeColumns.get(root);
-  const filter = source.fileFilters.get(root);
-  const commitFilter = source.commitFilters.get(root);
-  const cursor = source.fileCursors.get(root);
-  const pin = source.pinnedMessages.get(root);
+  const kept = source.worktreeStates.get(root);
+  const folders = kept?.folders;
+  const folds = kept?.fileFolds;
+  const column = kept?.activeColumn;
+  const filter = kept?.fileFilter;
+  const commitFilter = kept?.commitFilter;
+  const cursor = kept?.fileCursor;
+  const pin = kept?.pinnedMessage;
   const filesScrolls = lastOf(
     [...source.filesScrolls].filter(([view]) => rootOfView(view) === root),
   );
@@ -89,7 +90,7 @@ function worktreeViewOf(source: GitSource, root: string): WorktreeView {
   );
   const language = source.pickedLanguages.get(root);
   return {
-    ...(source.commitsHidden.has(root) && { commitsHidden: true as const }),
+    ...(kept?.commitsHidden === true && { commitsHidden: true as const }),
     ...(column !== undefined && { column }),
     ...(filter !== undefined && { filter }),
     ...(commitFilter !== undefined && { commitFilter }),
@@ -128,20 +129,28 @@ export function tabViewOf(
   source: GitSource,
   worktrees: readonly string[],
 ): string {
-  const kept = worktrees.map((root) =>
-    JSON.stringify([
-      root,
-      worktreeViewSchema.encode(worktreeViewOf(source, root)) ?? {},
-    ]),
+  const entries = worktrees.map(
+    (root) =>
+      [
+        root,
+        worktreeViewSchema.encode(worktreeViewOf(source, root)) ?? {},
+      ] as const,
   );
+  const sizes = entries.map((entry) => JSON.stringify(entry).length);
   const fits = (from: number) =>
-    kept.slice(from).reduce((chars, each) => chars + each.length + 1, 16) <=
+    16 +
+      sizes
+        .slice(from)
+        .reduce(
+          (chars, each, index) => chars + each + (index > 0 ? 1 : 0),
+          0,
+        ) <=
     maxViewChars;
   let from = 0;
-  while (from < kept.length && !fits(from)) {
+  while (from < entries.length && !fits(from)) {
     from += 1;
   }
-  return `{"worktrees":[${kept.slice(from).join(',')}]}`;
+  return JSON.stringify({ worktrees: entries.slice(from) });
 }
 
 export function handedWorktrees(
@@ -197,36 +206,32 @@ export function restoredWorktree(
     }
   }
   const { folders, folds } = view;
-  return {
-    commitsHidden: withKey(
-      source.commitsHidden,
-      root,
-      view.commitsHidden === true,
-    ),
-    activeColumns: withEntry(source.activeColumns, root, view.column),
-    fileFilters: withEntry(source.fileFilters, root, view.filter),
-    commitFilters: withEntry(source.commitFilters, root, view.commitFilter),
-    folders: withEntry(
-      source.folders,
-      root,
-      folders && {
+  const nextState: WorktreeState = {
+    ...(view.commitsHidden === true && { commitsHidden: true as const }),
+    ...(view.column !== undefined && { activeColumn: view.column }),
+    ...(view.filter !== undefined && { fileFilter: view.filter }),
+    ...(view.commitFilter !== undefined && { commitFilter: view.commitFilter }),
+    ...(folders !== undefined && {
+      folders: {
         view: folders.view,
         open: new Set(folders.open),
         closed: new Set(folders.closed),
       },
-    ),
-    fileFolds: withEntry(
-      source.fileFolds,
+    }),
+    ...(folds !== undefined && {
+      fileFolds: { ...folds, closed: new Set(folds.closed) },
+    }),
+    ...(view.cursor !== undefined && {
+      fileCursor: { ...view.cursor, from: view.cursor.from },
+    }),
+    ...(view.pin !== undefined && { pinnedMessage: view.pin }),
+  };
+  return {
+    worktreeStates: withEntry(
+      source.worktreeStates,
       root,
-      folds && { ...folds, closed: new Set(folds.closed) },
+      Object.keys(nextState).length === 0 ? undefined : nextState,
     ),
-    fileCursors: withEntry(
-      source.fileCursors,
-      root,
-      view.cursor && { ...view.cursor, from: view.cursor.from },
-    ),
-    pinnedMessages: withEntry(source.pinnedMessages, root, view.pin),
-    foundCommits: withEntry(source.foundCommits, root, undefined),
     filesScrolls,
     ...restoreScope(source, root, view),
   };
@@ -243,35 +248,39 @@ function changedKeys(
       );
 }
 
-function changedMembers(
-  next: ReadonlySet<string>,
-  prev: ReadonlySet<string>,
-): string[] {
-  return next === prev
-    ? []
-    : [...new Set([...next, ...prev])].filter(
-        (key) => next.has(key) !== prev.has(key),
-      );
-}
-
-const keptByRoot = [
-  'activeColumns',
-  'fileFilters',
-  'commitFilters',
+const keptWorktreeFields = [
+  'commitsHidden',
+  'activeColumn',
+  'fileFilter',
+  'commitFilter',
   'folders',
   'fileFolds',
-  'fileCursors',
-  'pinnedMessages',
-] as const satisfies readonly (keyof GitSource)[];
+  'fileCursor',
+  'pinnedMessage',
+] as const satisfies readonly (keyof WorktreeState)[];
+
+function changedWorktreeRoots(
+  next: ReadonlyMap<string, WorktreeState>,
+  prev: ReadonlyMap<string, WorktreeState>,
+): string[] {
+  if (next === prev) {
+    return [];
+  }
+  return [...new Set([...next.keys(), ...prev.keys()])].filter((root) => {
+    const after = next.get(root);
+    const before = prev.get(root);
+    return (
+      after !== before &&
+      keptWorktreeFields.some((field) => after?.[field] !== before?.[field])
+    );
+  });
+}
 
 export function changedScopes(next: GitSource, prev: GitSource): string[] {
   return [
     ...new Set([
-      ...changedMembers(next.commitsHidden, prev.commitsHidden).map(
+      ...changedWorktreeRoots(next.worktreeStates, prev.worktreeStates).map(
         worktreeScope,
-      ),
-      ...keptByRoot.flatMap((name) =>
-        changedKeys(next[name], prev[name]).map(worktreeScope),
       ),
       ...changedKeys(next.diffFinds, prev.diffFinds),
       ...changedKeys(next.focuses, prev.focuses),

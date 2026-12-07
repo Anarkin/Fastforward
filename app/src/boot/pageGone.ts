@@ -1,4 +1,4 @@
-import type { Log } from '../shell/main/log';
+import type { Log } from '../lib/main/log';
 import { strings } from '../lib/shared/strings';
 
 interface PageWindow {

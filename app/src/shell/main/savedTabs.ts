@@ -1,7 +1,6 @@
 import { sameRoot } from '../../lib/main/paths';
 import { isObject } from '../../lib/main/json';
 import { isTool, type ToolId } from '../shared/tools';
-import type { Layout, TabWindow } from './windows';
 
 export interface FileVersion {
   readonly rev: string;
@@ -77,60 +76,6 @@ export function savedTabOf(value: unknown): SavedTab | undefined {
     !Object.hasOwn(value, 'edit')
     ? value
     : undefined;
-}
-
-interface SavedWindow {
-  readonly id: string;
-  readonly tabs: readonly unknown[];
-  readonly active?: unknown;
-}
-
-function isSavedWindow(value: unknown): value is SavedWindow {
-  return (
-    isObject(value) && typeof value.id === 'string' && Array.isArray(value.tabs)
-  );
-}
-
-function windowWith(
-  id: string,
-  tabs: readonly SavedTab[],
-  active: unknown,
-): TabWindow {
-  return {
-    id,
-    tabs,
-    ...(typeof active === 'string' &&
-      tabs.some((tab) => tab.id === active) && { active }),
-  };
-}
-
-export function savedLayout(
-  tabs: readonly SavedTab[],
-  windows: unknown,
-  active: unknown,
-): Layout {
-  const byId = new Map(tabs.map((tab) => [tab.id, tab]));
-  const placed = new Set<string>();
-  const ids = new Set<string>();
-  const saved = (Array.isArray(windows) ? windows : [])
-    .filter(isSavedWindow)
-    .filter((window) => !ids.has(window.id) && Boolean(ids.add(window.id)));
-  const layout = saved.map((window) => {
-    const own = window.tabs.flatMap((id) => {
-      const tab = typeof id === 'string' ? byId.get(id) : undefined;
-      if (tab === undefined || placed.has(tab.id)) {
-        return [];
-      }
-      placed.add(tab.id);
-      return [tab];
-    });
-    return windowWith(window.id, own, window.active);
-  });
-  const left = tabs.filter((tab) => !placed.has(tab.id));
-  const [first, ...rest] = layout;
-  return first === undefined
-    ? [windowWith('1', left, active)]
-    : [{ ...first, tabs: [...first.tabs, ...left] }, ...rest];
 }
 
 export function showsSame(

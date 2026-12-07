@@ -48,48 +48,62 @@ export function folderViewOf({ root, hash }: TabView): string {
 export function shownFoldersOf(state: GitSource): Folders {
   const { root } = state.tab;
   return shownFolders(
-    (root === undefined ? undefined : state.folders.get(root)) ?? noFolders,
+    (root === undefined
+      ? undefined
+      : state.worktreeStates.get(root)?.folders) ?? noFolders,
     folderViewOf(state.tab),
   );
 }
 
 export function fileFoldsOf({
   tab,
-  fileFolds,
+  worktreeStates,
 }: GitSource): FilterFolds | undefined {
-  return tab.root === undefined ? undefined : fileFolds.get(tab.root);
+  return tab.root === undefined
+    ? undefined
+    : worktreeStates.get(tab.root)?.fileFolds;
 }
 
 export function fileCursorOf({
   tab,
-  fileCursors,
+  worktreeStates,
 }: GitSource): MovedCursor | undefined {
-  return tab.root === undefined ? undefined : fileCursors.get(tab.root);
+  return tab.root === undefined
+    ? undefined
+    : worktreeStates.get(tab.root)?.fileCursor;
 }
 
-export function commitsShownOf({ tab, commitsHidden }: GitSource): boolean {
-  return tab.root === undefined || !commitsHidden.has(tab.root);
-}
-
-export function activeColumnOf({ tab, activeColumns }: GitSource): ColumnName {
+export function commitsShownOf({ tab, worktreeStates }: GitSource): boolean {
   return (
-    (tab.root === undefined ? undefined : activeColumns.get(tab.root)) ??
-    'commits'
+    tab.root === undefined ||
+    worktreeStates.get(tab.root)?.commitsHidden !== true
+  );
+}
+
+export function activeColumnOf({ tab, worktreeStates }: GitSource): ColumnName {
+  return (
+    (tab.root === undefined
+      ? undefined
+      : worktreeStates.get(tab.root)?.activeColumn) ?? 'commits'
   );
 }
 
 export function commitFilterOf({
   tab,
-  commitFilters,
+  worktreeStates,
 }: GitSource): Search | undefined {
-  return tab.root === undefined ? undefined : commitFilters.get(tab.root);
+  return tab.root === undefined
+    ? undefined
+    : worktreeStates.get(tab.root)?.commitFilter;
 }
 
 export function fileFilterOf({
   tab,
-  fileFilters,
+  worktreeStates,
 }: GitSource): Search | undefined {
-  return tab.root === undefined ? undefined : fileFilters.get(tab.root);
+  return tab.root === undefined
+    ? undefined
+    : worktreeStates.get(tab.root)?.fileFilter;
 }
 
 export function tabScopeOf(root: string | undefined): string {

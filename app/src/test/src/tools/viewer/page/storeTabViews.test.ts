@@ -67,8 +67,7 @@ suite('Viewer store keeping its tabs', () => {
     assert.ok(released.includes('"mode":"hex"'));
     assert.ok(released.includes('"place":12'));
     assert.strictEqual(release('9'), '');
-    assert.deepStrictEqual([...store.getState().choices.keys()], []);
-    assert.deepStrictEqual([...store.getState().versions.keys()], []);
+    assert.strictEqual(store.getState().tabs.has('2'), false);
     assert.deepStrictEqual(store.getState().keptViewer('2'), noKeptViewer);
     assert.strictEqual(store.getState().placeOf('2'), 0);
   });
@@ -247,7 +246,7 @@ suite('Viewer store keeping its tabs', () => {
     assert.ok(release('2')?.includes('hex'));
     receive({ type: 'show', tab: '3', file });
 
-    assert.deepStrictEqual([...store.getState().choices.keys()], []);
+    assert.strictEqual(store.getState().tabs.has('2'), false);
     assert.strictEqual(store.getState().placeOf('2'), 0);
   });
 

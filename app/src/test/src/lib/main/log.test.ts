@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test } from 'vitest';
 import { replaceBuiltin } from '../../../helpers/builtins';
-import { fileLog } from '../../../../shell/main/log';
+import { fileLog } from '../../../../lib/main/log';
 import { removeFolder, tempFolder } from '../../../helpers/tempFolders';
 
 const megabyte = 1024 * 1024;

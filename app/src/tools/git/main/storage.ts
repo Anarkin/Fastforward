@@ -11,7 +11,7 @@ import { isObject } from '../../../lib/main/json';
 import type { UserSettings } from '../../../shell/main/userSettings';
 import { maxRecentItems } from '../../../shell/main/storage';
 import { sameRoot } from '../../../lib/main/paths';
-import type { Store } from '../../../shell/main/stateFile';
+import type { Store } from '../../../lib/main/stateStore';
 import { LastFetches } from './lastFetches';
 import { RemoteTagStore } from './remoteTagStore';
 import { GitPreferences } from './preferences';

@@ -1,4 +1,4 @@
-import type { Log } from '../../../../../shell/main/log';
+import type { Log } from '../../../../../lib/main/log';
 import type { Notice, Page, Tab } from '../../../../../shell/main/toolContract';
 import type { ToWebview } from '../../../../../shell/shared/protocol';
 import { flowLimits } from '../../../../../tools/terminal/main/flowControl';

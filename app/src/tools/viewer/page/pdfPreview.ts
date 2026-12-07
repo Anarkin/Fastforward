@@ -43,12 +43,12 @@ export function usePdfPreview(tab: string | undefined) {
     keepPdfZoom,
   } = useViewerActions();
   const zoom = useViewer((state) =>
-    tab === undefined ? undefined : state.pdfZooms.get(tab),
+    tab === undefined ? undefined : state.tabs.get(tab)?.pdfZoom,
   );
   const { query, options } = useViewer((state) =>
     tab === undefined
       ? noSearch
-      : (state.tabViews.get(tab)?.pdfFind?.search ?? noSearch),
+      : (state.tabs.get(tab)?.tabView?.pdfFind?.search ?? noSearch),
   );
   const [found, setFound] = useState<PdfFound>();
   const [match] = useState(() => new KeptMatch(undefined));

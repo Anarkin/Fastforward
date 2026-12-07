@@ -71,7 +71,7 @@ export class Closing {
       }
       const shownIn =
         (useHolder ? this.pages.live(holder.id) : undefined) ?? page;
-      if ((await this.tools[tab.tool].saveUnsaved?.(shownIn, tab)) !== true) {
+      if ((await this.tools[tab.tool].unsaved?.save(shownIn, tab)) !== true) {
         return false;
       }
     }
@@ -79,7 +79,9 @@ export class Closing {
   }
 
   private unsavedOf(tabs: readonly Tab[]): Tab[] {
-    return tabs.filter((tab) => this.tools[tab.tool].unsaved?.(tab) === true);
+    return tabs.filter(
+      (tab) => this.tools[tab.tool].unsaved?.has(tab) === true,
+    );
   }
 
   private namesOf(tabs: readonly Tab[]): string[] {

@@ -197,7 +197,7 @@ export function buildParts(
     shell,
   });
   const settings = new SettingsCommands(access, sides);
-  const messages = new CommanderMessages(
+  const messages = new CommanderMessages({
     sides,
     fileCommands,
     navigation,
@@ -218,7 +218,7 @@ export function buildParts(
     icons,
     duplicates,
     postDrives,
-  );
+  });
   return {
     sides,
     flat,

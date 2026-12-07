@@ -138,7 +138,9 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
     pinMessage,
   } = useGitActions();
   const keptPin = useGit((state) =>
-    worktree === undefined ? undefined : state.pinnedMessages.get(worktree),
+    worktree === undefined
+      ? undefined
+      : state.worktreeStates.get(worktree)?.pinnedMessage,
   );
   const onScrolled = useCallback(
     (top: string, offset: number, report: number) =>

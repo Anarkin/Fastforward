@@ -162,7 +162,6 @@ suite('Git refs', () => {
     await temp.git('checkout', '-q', '--detach');
     try {
       assert.deepStrictEqual(await readHead(gitPath, cwd), {
-        name: undefined,
         commit: rename,
       });
     } finally {

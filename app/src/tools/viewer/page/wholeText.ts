@@ -22,7 +22,7 @@ export function useWholeText(
   encoding: TextEncoding,
 ): WholeText | undefined {
   const { readWholeText, keepViewer } = useViewerActions();
-  const kept = useViewer((state) => state.caches.get(viewing.tab)?.text);
+  const kept = useViewer((state) => state.tabs.get(viewing.tab)?.cache?.text);
   const text =
     kept?.encoding === encoding && kept.version === viewing.version
       ? kept.text
@@ -53,7 +53,7 @@ export function useColors(
   whole: WholeText | undefined,
 ): ColoredText | undefined {
   const { keepViewer } = useViewerActions();
-  const kept = useViewer((state) => state.caches.get(tab)?.colors);
+  const kept = useViewer((state) => state.tabs.get(tab)?.cache?.colors);
   const ours =
     kept !== undefined && kept.language === language && kept.whole === whole
       ? kept

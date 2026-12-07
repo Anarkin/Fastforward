@@ -3,7 +3,7 @@ import { JSDOM } from 'jsdom';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test } from 'vitest';
-import { PromptPopup } from '../../../../shell/page/promptPopup';
+import { PromptPopup } from '../../../../lib/page/promptPopup';
 import { renderIn } from '../../../helpers/componentFixtures';
 import { noop } from '../../../helpers/fixtures';
 

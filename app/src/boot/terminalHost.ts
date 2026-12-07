@@ -2,7 +2,7 @@ import { fs } from '../lib/main/files';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { app } from 'electron';
-import type { Log } from '../shell/main/log';
+import type { Log } from '../lib/main/log';
 import { strings } from '../lib/shared/strings';
 import type { UserSettings } from '../shell/main/userSettings';
 import type { JsonFileStore } from '../shell/main/stateFile';

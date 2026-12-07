@@ -8,7 +8,7 @@ import {
   workingTreeFiles,
   type WorkingTree,
 } from './workingTree';
-import type { Log } from '../../../shell/main/log';
+import type { Log } from '../../../lib/main/log';
 import { fingerprint } from './refs';
 import { shownCommit, workingTreeSide } from '../../../lib/shared/comparisons';
 import { workingTreeHash } from '../shared/protocol';
@@ -27,7 +27,6 @@ import {
   type TabWork,
   type ReadRefs,
   type Session,
-  type Refresh,
   type Context,
   nothing,
 } from './tabContext';
@@ -62,7 +61,21 @@ function toAll(contexts: readonly Context[]): Context | undefined {
   };
 }
 
+interface Refresh {
+  readonly run: () => Promise<void>;
+  readonly done: PromiseWithResolvers<void>;
+}
+
+interface RefreshQueue {
+  readonly refreshAgain: Map<Session | undefined, Context>;
+  changedAgain: Changed;
+  refreshedAgain: PromiseWithResolvers<void> | undefined;
+  readonly loadsAgain: Refresh[];
+}
+
 export class Refreshes {
+  private readonly queues = new WeakMap<TabWork, RefreshQueue>();
+
   constructor(
     private readonly log: Log,
     private readonly storage: GitStorage,
@@ -71,6 +84,20 @@ export class Refreshes {
     private readonly historyPages: HistoryPages,
     private readonly host: RefreshesHost,
   ) {}
+
+  private queueOf(tab: TabWork): RefreshQueue {
+    let queue = this.queues.get(tab);
+    if (queue === undefined) {
+      queue = {
+        refreshAgain: new Map(),
+        changedAgain: nothing,
+        refreshedAgain: undefined,
+        loadsAgain: [],
+      };
+      this.queues.set(tab, queue);
+    }
+    return queue;
+  }
 
   async refresh(
     context: Context,
@@ -103,18 +130,19 @@ export class Refreshes {
       void this.runRefreshes(tab, { run, done });
       return done.promise;
     }
+    const queue = this.queueOf(tab);
     if (load) {
       const done = Promise.withResolvers<void>();
-      tab.loadsAgain.push({ run, done });
+      queue.loadsAgain.push({ run, done });
       return done.promise;
     }
-    tab.refreshAgain.set(context.session, context);
-    tab.changedAgain = {
-      refs: tab.changedAgain.refs || change.refs,
-      workingTree: tab.changedAgain.workingTree || change.workingTree,
+    queue.refreshAgain.set(context.session, context);
+    queue.changedAgain = {
+      refs: queue.changedAgain.refs || change.refs,
+      workingTree: queue.changedAgain.workingTree || change.workingTree,
     };
-    tab.refreshedAgain ??= Promise.withResolvers();
-    return tab.refreshedAgain.promise;
+    queue.refreshedAgain ??= Promise.withResolvers();
+    return queue.refreshedAgain.promise;
   }
 
   private async runRefreshes(tab: TabWork, first: Refresh): Promise<void> {
@@ -126,14 +154,19 @@ export class Refreshes {
       } catch (error) {
         next.done.reject(error);
       }
-      next = tab.loadsAgain.shift() ?? this.queuedRefresh(tab);
+      next =
+        this.queues.get(tab)?.loadsAgain.shift() ?? this.queuedRefresh(tab);
     }
     tab.refreshing = false;
   }
 
   private queuedRefresh(tab: TabWork): Refresh | undefined {
+    const queue = this.queues.get(tab);
+    if (queue === undefined) {
+      return undefined;
+    }
     const pages = new Map<Session | undefined, Context>();
-    for (const [session, context] of tab.refreshAgain) {
+    for (const [session, context] of queue.refreshAgain) {
       const page =
         session === undefined
           ? undefined
@@ -141,14 +174,14 @@ export class Refreshes {
       pages.set(page, pages.get(page) ?? context);
     }
     const again = toAll([...pages.values()]);
-    const done = tab.refreshedAgain;
+    const done = queue.refreshedAgain;
     if (!again || !done) {
       return undefined;
     }
-    const change = tab.changedAgain;
-    tab.refreshAgain.clear();
-    tab.changedAgain = nothing;
-    tab.refreshedAgain = undefined;
+    const change = queue.changedAgain;
+    queue.refreshAgain.clear();
+    queue.changedAgain = nothing;
+    queue.refreshedAgain = undefined;
     return { run: () => this.refreshOnce(again, change), done };
   }
 

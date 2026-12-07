@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import type { Page, Tab } from '../../../../../shell/main/toolContract';
-import type { Store } from '../../../../../shell/main/stateFile';
+import type { Store } from '../../../../../lib/main/stateStore';
 import type { LocalFileSystem } from '../../../../../tools/commander/main/fileSystem';
 import { CommanderTool } from '../../../../../tools/commander/main/tool';
 import type {

@@ -127,7 +127,7 @@ async function viewing(
     const root = createRoot(main);
     const posted: ViewerToHost[] = [];
     const store = createViewerStore((message) => posted.push(message), {
-      caches: new Map([['3', {}]]),
+      tabs: new Map([['3', { cache: {} }]]),
     });
     const answered = new Set<number>();
     const places: number[] = [];

@@ -41,7 +41,7 @@ export function useKeptSelection(
   readonly onKept: (kept: KeptText | undefined) => void;
 } {
   const { keepViewer } = useViewerActions();
-  const selected = useViewer((state) => state.tabViews.get(tab)?.selected);
+  const selected = useViewer((state) => state.tabs.get(tab)?.tabView?.selected);
   const onKept = useCallback(
     (next: KeptText | undefined) =>
       keepViewer(tab, { selected: selectionKept(next, body, version) }),

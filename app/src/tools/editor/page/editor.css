@@ -38,3 +38,7 @@
   z-index: 1;
   pointer-events: none;
 }
+
+.editor-surface .editor-scroller::-webkit-scrollbar:horizontal {
+  height: 0;
+}

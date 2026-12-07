@@ -1,35 +1,24 @@
 import { messageOf } from '../../lib/shared/errors';
 import { isRecord, ownPropertyOf } from '../../lib/shared/objects';
-import type { Log } from './log';
-import type { PathLooks } from '../../lib/shared/partLooks';
+import type { Log } from '../../lib/main/log';
 import { isLocalShare, shareServerOf } from '../../lib/main/paths';
-import {
-  answerPathFacts,
-  runPathCommand,
-  type PathMenuHost,
-} from './pathMenus';
-import type { DragEvent, Visit } from './dragEvents';
+import { answerPathFacts, runPathCommand } from './pathMenus';
+import type { Visit } from './dragEvents';
 import { InFlight } from '../../lib/main/inFlight';
 import { gpuAnswers } from './gpuAnswers';
 import {
   shellToHostDecoder,
-  type AboutInfo,
   type ShellToHost,
   type ToWebview,
-  type UpdateStatus,
 } from '../shared/protocol';
 import { strings } from '../../lib/shared/strings';
-import type { Sentence } from '../../lib/shared/sentences';
 import { isTool, tools as toolIds, type ToolId } from '../shared/tools';
 import type { Storage } from './storage';
 import { TabHistory } from './tabHistory';
 import { activeTabOf } from './windows';
 import { OpenWithQueue } from './openWithQueue';
-import {
-  CommandOffer,
-  type CommandInstall,
-  type CommandState,
-} from './commandOffer';
+import { CommandOffer } from './commandOffer';
+import type { ShellHost } from './host';
 import { Pages } from './pages';
 import { TabMoves } from './tabMoves';
 import { Closing } from './closing';
@@ -42,31 +31,9 @@ import {
   type ViewVersions,
 } from './savedViews';
 import type { Notice, Page, ShellAccess, Tools } from './toolContract';
-import { taskbarBadgeOf, type TaskbarBadge } from './taskbarBadge';
+import { taskbarBadgeOf } from './taskbarBadge';
 
-export interface ShellHost extends PathMenuHost {
-  userSettingsFile(): Promise<string>;
-  defaultSettingsFile(): Promise<string>;
-  settingsProblems(): readonly Sentence[];
-  stateProblems(): readonly Sentence[];
-  checkForUpdates(): void;
-  installUpdate(): void;
-  quit(): void;
-  quitWithoutGpu(): void;
-  updateStatus(): UpdateStatus;
-  about(): AboutInfo;
-  copyText(text: string): void;
-  badgeTaskbar(window: string, badge: TaskbarBadge | undefined): void;
-  canInstallCommand(): boolean;
-  commandState(): Promise<CommandState>;
-  installCommand(): Promise<CommandInstall>;
-  openWindow(window: string, near: string | undefined): void;
-  closeWindow(window: string): void;
-  showWindow(window: string): void;
-  tearsOff(): boolean;
-  drag(window: string, event: DragEvent): void;
-  partLooks(paths: readonly string[]): Promise<readonly PathLooks[]>;
-}
+export type { ShellHost };
 
 export interface Connection {
   receive(message: unknown): Promise<void>;
@@ -427,7 +394,7 @@ export class Shell {
       return;
     }
     for (const tab of closing.tabs) {
-      this.tools[tab.tool].discardTab?.(tab);
+      this.tools[tab.tool].unsaved?.discard(tab);
     }
   }
 
@@ -521,7 +488,7 @@ export class Shell {
         }
         if (message.discard === true) {
           for (const tool of Object.values(this.tools)) {
-            tool.discardUnsaved?.();
+            tool.unsaved?.discardAll();
           }
         }
         await this.quitWaits();
@@ -616,7 +583,7 @@ export class Shell {
         if (
           message.save !== true &&
           message.discard !== true &&
-          closing.some((tab) => this.tools[tab.tool].unsaved?.(tab) === true)
+          closing.some((tab) => this.tools[tab.tool].unsaved?.has(tab) === true)
         ) {
           this.pages.postTabs(page);
           page.post({ type: 'confirmCloseTab', tab: message.tab });

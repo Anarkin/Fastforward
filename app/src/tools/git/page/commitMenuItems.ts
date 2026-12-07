@@ -4,7 +4,7 @@ import type { Bookmark, CheckoutTarget, RefInfo } from '../shared/protocol';
 import { hasRef } from '../shared/refNames';
 import { bookmarkOptions } from './bookmarks';
 import { checkoutCommit, checkoutOptions, checkoutRef } from './checkout';
-import type { MenuTarget } from './menus';
+import type { MenuTarget } from './state';
 
 export function menuItemsOf(
   target: MenuTarget,
