@@ -26,6 +26,9 @@ import type { ComparedSide } from '../shared/protocol';
 import type { DecodedSides } from './decodedSides';
 import type { FileHistoryListed } from '../../../components/versions/shared/versions';
 import { fs } from '../../../lib/main/files';
+import { sampledVersion } from '../../../lib/main/fileVersions';
+import { isMissing } from '../../../lib/main/missing';
+import { codeOf } from '../../../lib/shared/errors';
 
 const sameCompared = (a: Compared, b: Compared): boolean =>
   a.old === b.old &&
@@ -33,17 +36,45 @@ const sameCompared = (a: Compared, b: Compared): boolean =>
   a.oldVersion?.rev === b.oldVersion?.rev &&
   a.newVersion?.rev === b.newVersion?.rev;
 
+const watchedPaths = (compared: Compared): string[] => [
+  ...(compared.oldVersion === undefined ? [compared.old] : []),
+  ...(compared.newVersion === undefined ? [compared.new] : []),
+];
+
+const defaultStamp = async (file: string): Promise<string> => {
+  try {
+    const stats = await fs.promises.stat(file, { bigint: true });
+    if (!stats.isFile()) {
+      return `other:${stats.ino}:${stats.mode}:${stats.mtimeNs}:${stats.ctimeNs}`;
+    }
+    return `file:${await sampledVersion(file, stats)}`;
+  } catch (error) {
+    return isMissing(error) ? 'missing' : `error:${codeOf(error) ?? 'unknown'}`;
+  }
+};
+
+const sameStamps = (
+  a: readonly string[] | undefined,
+  b: readonly string[],
+): boolean =>
+  a !== undefined &&
+  a.length === b.length &&
+  b.every((stamp, at) => stamp === a[at]);
+
 export interface Comparing {
   readonly tab: string;
   readonly compared: Compared;
   running: AbortController | undefined;
   readonly stop: () => void;
   version: number;
+  stamps: Promise<readonly string[]> | undefined;
   readonly listed: Partial<Record<ComparedSide, SideListed>>;
 }
 
 export class Comparisons {
   readonly shown = new Map<Page, Comparing>();
+  private readonly watch: typeof watchFiles;
+  private readonly stamp: (file: string) => Promise<string>;
 
   constructor(
     private readonly log: Log,
@@ -55,7 +86,14 @@ export class Comparisons {
       file: string,
     ) => Promise<FileHistoryListed | undefined>,
     private readonly decoded: (read: Compared) => Promise<DecodedSides>,
-  ) {}
+    options: {
+      readonly watch?: typeof watchFiles;
+      readonly stamp?: (file: string) => Promise<string>;
+    } = {},
+  ) {
+    this.watch = options.watch ?? watchFiles;
+    this.stamp = options.stamp ?? defaultStamp;
+  }
 
   readable(compared: Compared): Promise<Compared> {
     return readableSides(compared, this.copyOf);
@@ -81,20 +119,19 @@ export class Comparisons {
       return;
     }
     this.stop(page);
+    const watched = watchedPaths(compared);
     const comparing: Comparing = {
       tab,
       compared,
       running: undefined,
       version: 0,
+      stamps: undefined,
       listed: {},
-      stop: watchFiles(
-        [
-          ...(compared.oldVersion === undefined ? [compared.old] : []),
-          ...(compared.newVersion === undefined ? [compared.new] : []),
-        ],
+      stop: this.watch(
+        watched,
         () => {
           if (this.shown.get(page) === comparing) {
-            void this.refresh(page);
+            void this.changedOutside(page, comparing, watched);
           }
         },
         (error) => {
@@ -140,6 +177,26 @@ export class Comparisons {
     }
   }
 
+  private async changedOutside(
+    page: Page,
+    comparing: Comparing,
+    watched: readonly string[],
+  ): Promise<void> {
+    const next = await Promise.all(watched.map((file) => this.stamp(file)));
+    let known: readonly string[] | undefined;
+    while (this.shown.get(page) === comparing) {
+      const pending = comparing.stamps;
+      known = await pending;
+      if (comparing.stamps === pending) {
+        break;
+      }
+    }
+    if (this.shown.get(page) !== comparing || sameStamps(known, next)) {
+      return;
+    }
+    await this.refresh(page);
+  }
+
   async refresh(page: Page): Promise<void> {
     await this.send(page);
     const comparing = this.shown.get(page);
@@ -151,7 +208,7 @@ export class Comparisons {
   async listed(file: string): Promise<SideListed | undefined> {
     const [history, onDisk] = await Promise.all([
       this.historyOf(file).catch(() => undefined),
-      fs.promises.stat(file).then(
+      fs.promises.stat(file, { bigint: true }).then(
         (stats) => stats.isFile(),
         () => false,
       ),
@@ -219,6 +276,14 @@ export class Comparisons {
     comparing.running?.abort();
     const running = new AbortController();
     comparing.running = running;
+    const stamping = Promise.all(
+      watchedPaths(compared).map((file) => this.stamp(file)),
+    );
+    comparing.stamps = stamping;
+    await stamping;
+    if (this.shown.get(page) !== comparing || comparing.version !== version) {
+      return;
+    }
     let patch = '';
     let same: FilesAlike | undefined;
     let encodings: DecodedSides['encodings'] = {};
@@ -228,10 +293,10 @@ export class Comparisons {
     try {
       const readable = await this.readable(compared);
       const [oldStat, newStat] = await Promise.all([
-        fs.promises.stat(readable.old),
-        fs.promises.stat(readable.new),
+        fs.promises.stat(readable.old, { bigint: true }),
+        fs.promises.stat(readable.new, { bigint: true }),
       ]);
-      sizes = { old: oldStat.size, new: newStat.size };
+      sizes = { old: Number(oldStat.size), new: Number(newStat.size) };
       const decoded = await this.decoded(readable);
       const { read } = decoded;
       encodings = decoded.encodings;

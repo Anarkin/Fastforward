@@ -5,7 +5,7 @@ import { suite, test } from 'vitest';
 import { Comparisons } from '../../../../../tools/diff/main/comparisons';
 import { UserSettings } from '../../../../../shell/main/userSettings';
 import { DiffTool } from '../../../../../tools/diff/main/tool';
-import { defaultSettings } from '../../../../helpers/fixtures';
+import { defaultSettings, waitFor } from '../../../../helpers/fixtures';
 import {
   unattachedShell,
   type Page,
@@ -209,6 +209,260 @@ suite('Diff tool', () => {
       assert.strictEqual(hasMessageType('texts'), false);
       comparisons.stop(page);
     } finally {
+      removeFolder(dir);
+    }
+  });
+
+  test('ignores spurious watch callbacks without bumping version or dropping sendTexts, handles initial-send and overlapping watch races, and reloads on real changes or stop/missing transitions', async () => {
+    const dir = tempFolder('diff-watch-stamp');
+    const oldFile = path.join(dir, 'old.txt');
+    const newFile = path.join(dir, 'new.txt');
+    fs.writeFileSync(oldFile, 'same\n');
+    fs.writeFileSync(newFile, 'same\n');
+    let watchedFiles: readonly string[] = [];
+    let triggerWatch: (() => void) | undefined;
+    let decodeGate: PromiseWithResolvers<void> | undefined;
+    let decodeEntered: PromiseWithResolvers<void> | undefined;
+    const stamps = new Map<string, string>([
+      [oldFile, 'file:old:1'],
+      [newFile, 'file:new:1'],
+    ]);
+    let stampWaiters: PromiseWithResolvers<void>[] = [];
+    let stampGate: PromiseWithResolvers<void> | undefined;
+    let stampCalls = 0;
+    const flushStamps = async (expectedCalls: number) => {
+      await waitFor(() => stampCalls >= expectedCalls, 'stamp calls to start');
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+    const comparisons = new Comparisons(
+      recordingLog().log,
+      () => Promise.resolve(''),
+      () => ({
+        diffLayout: 'sideBySide',
+        showEntireFile: false,
+        ignoreWhitespace: false,
+      }),
+      () => unattachedShell,
+      () => Promise.reject(new Error('no copy')),
+      () => Promise.resolve(undefined),
+      async (read) => {
+        const activeGate = decodeGate;
+        if (activeGate !== undefined) {
+          decodeEntered?.resolve();
+          await activeGate.promise;
+        }
+        return { read, encodings: {} };
+      },
+      {
+        watch: (files, onChange) => {
+          watchedFiles = files;
+          triggerWatch = onChange;
+          return () => {
+            triggerWatch = undefined;
+          };
+        },
+        stamp: async (file) => {
+          stampCalls += 1;
+          const waiter = stampWaiters.shift();
+          waiter?.resolve();
+          if (stampGate !== undefined) {
+            await stampGate.promise;
+          }
+          return stamps.get(file) ?? 'missing';
+        },
+      },
+    );
+    const { page, messages, hasMessageType } = testPage();
+    try {
+      stampGate = Promise.withResolvers<void>();
+      const initialGate = stampGate;
+      const firstStamp = Promise.withResolvers<void>();
+      stampWaiters = [firstStamp];
+      const showing = comparisons.show(page, '1', {
+        old: oldFile,
+        new: newFile,
+      });
+      await firstStamp.promise;
+      assert.ok(triggerWatch !== undefined);
+      assert.deepStrictEqual(watchedFiles, [oldFile, newFile]);
+      const spuriousDuringInit = stampCalls + 2;
+      stampGate = undefined;
+      triggerWatch();
+      await flushStamps(spuriousDuringInit);
+      initialGate.resolve();
+      await showing;
+      assert.strictEqual(comparisons.shown.get(page)?.version, 1);
+      assert.strictEqual(
+        messages.filter(
+          (envelope) =>
+            typeof envelope === 'object' &&
+            envelope !== null &&
+            Reflect.get(Object(Reflect.get(envelope, 'message')), 'type') ===
+              'compare',
+        ).length,
+        1,
+      );
+
+      messages.length = 0;
+      decodeGate = Promise.withResolvers<void>();
+      decodeEntered = Promise.withResolvers<void>();
+      const activeDecode = decodeGate;
+      const loading = comparisons.sendTexts(page, [
+        { path: 'new.txt', side: 'old', blob: 'a' },
+        { path: 'new.txt', side: 'new', blob: 'b' },
+      ]);
+      await decodeEntered.promise;
+      decodeGate = undefined;
+      decodeEntered = undefined;
+      const beforeSpurious = stampCalls;
+      triggerWatch();
+      await flushStamps(beforeSpurious + 2);
+      activeDecode.resolve();
+      await loading;
+      assert.strictEqual(comparisons.shown.get(page)?.version, 1);
+      assert.strictEqual(hasMessageType('compare'), false);
+      assert.strictEqual(hasMessageType('texts'), true);
+
+      messages.length = 0;
+      decodeGate = Promise.withResolvers<void>();
+      decodeEntered = Promise.withResolvers<void>();
+      const staleDecode = decodeGate;
+      const staleLoading = comparisons.sendTexts(page, [
+        { path: 'new.txt', side: 'old', blob: 'a' },
+      ]);
+      await decodeEntered.promise;
+      decodeGate = undefined;
+      decodeEntered = undefined;
+      stamps.set(newFile, 'file:new:2');
+      triggerWatch();
+      triggerWatch();
+      await waitFor(
+        () => hasMessageType('compare'),
+        'compare refreshed after real edit',
+      );
+      staleDecode.resolve();
+      await staleLoading;
+      assert.strictEqual(comparisons.shown.get(page)?.version, 2);
+      assert.strictEqual(hasMessageType('texts'), false);
+
+      messages.length = 0;
+      await comparisons.refresh(page);
+      assert.strictEqual(comparisons.shown.get(page)?.version, 3);
+      assert.strictEqual(hasMessageType('compare'), true);
+
+      messages.length = 0;
+      stampGate = Promise.withResolvers<void>();
+      const stopGate = stampGate;
+      stamps.set(newFile, 'file:new:3');
+      const stopWaiter = Promise.withResolvers<void>();
+      stampWaiters = [stopWaiter];
+      triggerWatch();
+      await stopWaiter.promise;
+      comparisons.stop(page);
+      stampGate = undefined;
+      stopGate.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      assert.strictEqual(hasMessageType('compare'), false);
+
+      const missingFile = path.join(dir, 'later.txt');
+      messages.length = 0;
+      await comparisons.show(page, '2', { old: oldFile, new: missingFile });
+      assert.ok(triggerWatch !== undefined);
+      messages.length = 0;
+      const beforeMissingSpurious = stampCalls;
+      triggerWatch();
+      await flushStamps(beforeMissingSpurious + 2);
+      assert.strictEqual(hasMessageType('compare'), false);
+      stamps.set(missingFile, 'file:later:1');
+      triggerWatch();
+      await waitFor(
+        () => hasMessageType('compare'),
+        'compare refreshed after missing file appeared',
+      );
+
+      messages.length = 0;
+      await comparisons.show(page, '3', {
+        old: oldFile,
+        new: newFile,
+        oldVersion: { rev: 'a'.repeat(40), file: oldFile },
+        newVersion: { rev: 'b'.repeat(40), file: newFile },
+      });
+      assert.deepStrictEqual(watchedFiles, []);
+    } finally {
+      comparisons.stop(page);
+      removeFolder(dir);
+    }
+  });
+
+  test('default file stamp detects same-size same-mtime overwrites, deletions, and recreations on disk', async () => {
+    const dir = tempFolder('diff-real-stamp');
+    const oldFile = path.join(dir, 'old.txt');
+    const newFile = path.join(dir, 'new.txt');
+    fs.writeFileSync(oldFile, 'aaaa\n');
+    fs.writeFileSync(newFile, 'aaaa\n');
+    let triggerWatch: (() => void) | undefined;
+    const comparisons = new Comparisons(
+      recordingLog().log,
+      () => Promise.resolve(''),
+      () => ({
+        diffLayout: 'sideBySide',
+        showEntireFile: false,
+        ignoreWhitespace: false,
+      }),
+      () => unattachedShell,
+      () => Promise.reject(new Error('no copy')),
+      () => Promise.resolve(undefined),
+      (read) => Promise.resolve({ read, encodings: {} }),
+      {
+        watch: (_files, onChange) => {
+          triggerWatch = onChange;
+          return () => {
+            triggerWatch = undefined;
+          };
+        },
+      },
+    );
+    const { page, messages, hasMessageType } = testPage();
+    try {
+      const fixed = new Date(1_700_000_000_000);
+      fs.utimesSync(newFile, fixed, fixed);
+      const before = fs.statSync(newFile, { bigint: true });
+      await comparisons.show(page, '1', { old: oldFile, new: newFile });
+      assert.ok(triggerWatch !== undefined);
+      messages.length = 0;
+      fs.writeFileSync(newFile, 'bbbb\n');
+      fs.utimesSync(newFile, fixed, fixed);
+      const after = fs.statSync(newFile, { bigint: true });
+      assert.deepStrictEqual(
+        [after.ino, after.size, after.mtimeNs],
+        [before.ino, before.size, before.mtimeNs],
+      );
+      triggerWatch();
+      await waitFor(
+        () => hasMessageType('compare'),
+        'compare refreshed after same-size same-mtime overwrite',
+      );
+
+      messages.length = 0;
+      fs.unlinkSync(newFile);
+      triggerWatch();
+      await waitFor(
+        () => hasMessageType('compare'),
+        'compare refreshed after watched file deleted',
+      );
+
+      messages.length = 0;
+      fs.writeFileSync(newFile, 'cccc\n');
+      triggerWatch();
+      await waitFor(
+        () => hasMessageType('compare'),
+        'compare refreshed after deleted file recreated',
+      );
+    } finally {
+      comparisons.stop(page);
       removeFolder(dir);
     }
   });
