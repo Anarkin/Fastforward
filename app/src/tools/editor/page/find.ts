@@ -76,42 +76,102 @@ export function foundIn(doc: Text, query: FindQuery): Omit<Finding, 'query'> {
   };
 }
 
+function stickyOf(query: FindQuery): RegExp | undefined {
+  if (!query.options.regex) {
+    return undefined;
+  }
+  const pattern = searchPattern(query.text, query.options);
+  return pattern === undefined
+    ? undefined
+    : new RegExp(pattern.source, `${pattern.flags.replace('g', '')}y`);
+}
+
+function expandReplacement(
+  matched: RegExpExecArray,
+  text: string,
+  replacement: string,
+): string {
+  if (!replacement.includes('$')) {
+    return replacement;
+  }
+  let expanded = '';
+  for (let at = 0; at < replacement.length; at++) {
+    const char = replacement[at];
+    if (char !== '$' || at + 1 >= replacement.length) {
+      expanded += char;
+      continue;
+    }
+    const next = replacement[at + 1];
+    if (next === '$') {
+      expanded += '$';
+      at += 1;
+    } else if (next === '&') {
+      expanded += matched[0];
+      at += 1;
+    } else if (next === '`') {
+      expanded += text.slice(0, matched.index);
+      at += 1;
+    } else if (next === "'") {
+      expanded += text.slice(matched.index + matched[0].length);
+      at += 1;
+    } else if (next === '<' && matched.groups !== undefined) {
+      const close = replacement.indexOf('>', at + 2);
+      if (close !== -1) {
+        expanded += matched.groups[replacement.slice(at + 2, close)] ?? '';
+        at = close;
+      } else {
+        expanded += '$';
+      }
+    } else if (next >= '0' && next <= '9') {
+      const captureCount = matched.length - 1;
+      const two =
+        at + 2 < replacement.length &&
+        replacement[at + 2] >= '0' &&
+        replacement[at + 2] <= '9'
+          ? Number(replacement.slice(at + 1, at + 3))
+          : 0;
+      if (two >= 1 && two <= captureCount) {
+        expanded += matched[two] ?? '';
+        at += 2;
+      } else {
+        const one = Number(next);
+        if (one >= 1 && one <= captureCount) {
+          expanded += matched[one] ?? '';
+          at += 1;
+        } else {
+          expanded += '$';
+        }
+      }
+    } else {
+      expanded += '$';
+    }
+  }
+  return expanded;
+}
+
+function replaceMatch(
+  sticky: RegExp | undefined,
+  text: string,
+  at: number,
+  replacement: string,
+): string {
+  if (sticky === undefined) {
+    return replacement;
+  }
+  sticky.lastIndex = at;
+  const matched = sticky.exec(text);
+  return matched === null
+    ? replacement
+    : expandReplacement(matched, text, replacement);
+}
+
 export function replacedText(
   line: string,
   at: number,
   query: FindQuery,
   replacement: string,
 ): string {
-  if (!query.options.regex) {
-    return replacement;
-  }
-  const pattern = searchPattern(query.text, query.options);
-  if (pattern === undefined) {
-    return replacement;
-  }
-  const sticky = new RegExp(
-    pattern.source,
-    `${pattern.flags.replace('g', '')}y`,
-  );
-  sticky.lastIndex = at;
-  const matched = sticky.exec(line);
-  if (matched === null) {
-    return replacement;
-  }
-  sticky.lastIndex = at;
-  const end = at + matched[0].length;
-  const replaced = line.replace(sticky, replacement);
-  return replaced.slice(at, replaced.length - (line.length - end));
-}
-
-function replacedAt(
-  state: EditorState,
-  from: number,
-  query: FindQuery,
-  replacement: string,
-): string {
-  const line = state.doc.lineAt(from);
-  return replacedText(line.text, from - line.from, query, replacement);
+  return replaceMatch(stickyOf(query), line, at, replacement);
 }
 
 export const setFind = StateEffect.define<FindQuery | undefined>();
@@ -238,7 +298,11 @@ export function replace(view: EditorSurface, replacement: string): void {
     step(view, 1);
     return;
   }
-  const inserted = replacedAt(state, current.from, query, replacement);
+  const sticky = stickyOf(query);
+  const inserted =
+    sticky === undefined
+      ? replacement
+      : replaceMatch(sticky, state.doc.toString(), current.from, replacement);
   view.dispatch({
     changes: { from: current.from, to: current.to, insert: inserted },
     selection: EditorSelection.cursor(current.from + inserted.length),
@@ -259,11 +323,16 @@ export function replaceAll(view: EditorSurface, replacement: string): number {
         to: end,
       }))
     : found;
+  const sticky = stickyOf(query);
+  const docText = sticky === undefined ? undefined : state.doc.toString();
   view.dispatch({
     changes: every.map(({ from, to }) => ({
       from,
       to,
-      insert: replacedAt(state, from, query, replacement),
+      insert:
+        docText === undefined
+          ? replacement
+          : replaceMatch(sticky, docText, from, replacement),
     })),
     userEvent: 'input.replace.all',
   });

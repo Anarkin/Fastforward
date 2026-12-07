@@ -221,8 +221,10 @@ export class InputSession {
     };
     this.pending = change;
     if (!view.state.readOnly) {
-      const length =
-        this.to - this.from + (change.to - change.from + change.insert.length);
+      const length = Math.max(
+        0,
+        this.to - this.from + change.insert.length - (change.to - change.from),
+      );
       const composing = !this.composing
         ? undefined
         : this.started
@@ -242,8 +244,11 @@ export class InputSession {
       );
     }
     if (this.pending !== undefined) {
-      this.revert(view.state, context);
-      this.select(view.state, context);
+      if (!this.revert(view.state, context)) {
+        this.reset(view.state, context);
+      } else {
+        this.select(view.state, context);
+      }
     }
   };
 
@@ -308,11 +313,16 @@ export class InputSession {
         return;
       }
       const grown = insert.length - (endA - startA);
-      if (pending !== undefined && endA >= pending.to) {
+      if (
+        pending !== undefined &&
+        (endA > pending.from || endA >= pending.to)
+      ) {
         if (
           pending.from === startA &&
           pending.to === endA &&
-          pending.insert.eq(insert)
+          pending.insert.eq(insert) &&
+          pending.from + off >= this.from &&
+          pending.to + off <= this.to
         ) {
           pending = undefined;
           this.pending = undefined;
@@ -321,7 +331,10 @@ export class InputSession {
           return;
         }
         pending = undefined;
-        this.revert(update.state, context);
+        if (!this.revert(update.startState, context, off)) {
+          within = false;
+          return;
+        }
       }
       const fromA = startA + off;
       const toA = endA + off;
@@ -347,7 +360,7 @@ export class InputSession {
       off += grown;
     });
     if (pending !== undefined && within) {
-      this.revert(update.state, context);
+      within = this.revert(update.startState, context, off);
     }
     return within;
   }
@@ -368,16 +381,31 @@ export class InputSession {
     this.select(state, context);
   }
 
-  private revert(state: EditorState, context: TextContext): void {
+  private revert(state: EditorState, context: TextContext, off = 0): boolean {
     const { pending } = this;
     this.pending = undefined;
-    if (pending !== undefined) {
-      context.updateText(
-        this.inContext(pending.from),
-        this.inContext(pending.from + pending.insert.length),
-        state.doc.sliceString(pending.from, pending.to),
-      );
+    if (pending === undefined) {
+      return true;
     }
+    const from = pending.from + off;
+    const to = pending.to + off;
+    const start = this.inContext(from);
+    const end = this.inContext(from + pending.insert.length);
+    if (
+      from < this.from ||
+      to > this.to ||
+      start < 0 ||
+      end < start ||
+      end > context.text.length
+    ) {
+      return false;
+    }
+    context.updateText(
+      start,
+      end,
+      state.doc.sliceString(pending.from, pending.to),
+    );
+    return true;
   }
 
   private select(state: EditorState, context: TextContext): void {

@@ -135,6 +135,7 @@ export function useEditorView(
   const loaded = edited?.version !== undefined;
   const readOnly = edited?.readOnly === true;
   const startingVersion = useEffectEvent(() => edited?.version ?? 0);
+  const startingGeneration = useEffectEvent(() => edited?.generation ?? 0);
   const wrapsFirst = useEffectEvent(() => wordWrap);
   const blanksFirst = useEffectEvent(() => showWhitespace);
   const closesFirst = useEffectEvent(() => closesBrackets);
@@ -161,6 +162,7 @@ export function useEditorView(
       }
     };
     let version = startingVersion();
+    let generation = startingGeneration();
     let place: EditorPlace | undefined;
     let keepTimer: ReturnType<typeof setTimeout> | undefined;
     const keepState = (state: EditorState) => {
@@ -168,11 +170,23 @@ export function useEditorView(
         return;
       }
       const keptVersion = version;
+      const keptGeneration = generation;
       const keptPlace = place;
-      keepEditor({ state, version: keptVersion, place: keptPlace });
+      keepEditor({
+        state,
+        version: keptVersion,
+        generation: keptGeneration,
+        place: keptPlace,
+      });
       clearTimeout(keepTimer);
       keepTimer = setTimeout(
-        () => keepEditState(tab, keptVersion, keptJson(state, keptPlace)),
+        () =>
+          keepEditState(
+            tab,
+            keptVersion,
+            keptJson(state, keptPlace),
+            keptGeneration,
+          ),
         stateKeepDelay,
       );
     };
@@ -224,6 +238,7 @@ export function useEditorView(
         if (update.docChanged || converted || restored) {
           editText(tab, {
             version,
+            ...(generation > 0 && { generation }),
             ...(update.docChanged && { changes: update.changes.toJSON() }),
             ...(converted && {
               endings: endingsSent(update.state.field(endingsField)),
@@ -247,7 +262,10 @@ export function useEditorView(
       },
     });
     const kept = keptEditor(tab);
-    const reused = kept !== undefined && kept.version === version;
+    const reused =
+      kept !== undefined &&
+      kept.version === version &&
+      (kept.generation ?? 0) === generation;
     let readAgain = reused ? undefined : kept;
     let settling = false;
     let stopSettling = () => {};
@@ -315,6 +333,7 @@ export function useEditorView(
       shown.awaiting = false;
       const head = shown.state.selection.main.head;
       version = message.shown.version;
+      generation = message.shown.generation ?? 0;
       const keptState =
         message.state === undefined ? undefined : parsedState(message.state);
       const next = settingsKept(
@@ -371,7 +390,7 @@ export function useEditorView(
         }
       }
       readAgain = undefined;
-      keepEditor({ state: shown.state, version, place });
+      keepEditor({ state: shown.state, version, generation, place });
       setEndingsShown(endingsShownOf(shown.state));
       setIndentShown((before) => keptIndent(before, shown.state));
       setStatus(statusOf(shown.state, table));
@@ -391,8 +410,8 @@ export function useEditorView(
       clearTimeout(keepTimer);
       shown.scrollDOM.removeEventListener('scroll', onScroll);
       if (!shown.awaiting) {
-        keepEditor({ state: shown.state, version, place });
-        keepEditState(tab, version, keptJson(shown.state, place));
+        keepEditor({ state: shown.state, version, generation, place });
+        keepEditState(tab, version, keptJson(shown.state, place), generation);
       }
       shown.destroy();
       view.current = undefined;

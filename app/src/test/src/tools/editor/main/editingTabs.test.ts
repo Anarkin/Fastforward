@@ -106,4 +106,63 @@ suite('Editing a file in a tab', () => {
     assert.strictEqual(page.last('editedText')?.shown.text, 'one\n');
     assert.strictEqual(page.last('editedText')?.state, undefined);
   });
+
+  test('bumps generation when an errored tab recovers via show so stale cached state at generation 0 is never reused', async () => {
+    const files: Record<string, string | Uint8Array> = { 'a.txt': 'hello\n' };
+    const { edits, changeOnDisk, showing } = editing(files);
+    const page = new EditorPage();
+    showing.push(page);
+    await edits.show(page, '1', 'a.txt');
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    assert.strictEqual(page.last('editing')?.version, 0);
+    assert.strictEqual(page.last('editing')?.generation, undefined);
+
+    await changeOnDisk('a.txt', Buffer.from([0x00, 0x01, 0x02]));
+    assert.notStrictEqual(page.last('editing')?.error, undefined);
+
+    files['a.txt'] = 'world\n';
+    await edits.show(page, '1', 'a.txt');
+    assert.strictEqual(page.last('editing')?.error, undefined);
+    assert.strictEqual(page.last('editing')?.generation, 1);
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    assert.strictEqual(page.last('editedText')?.shown.text, 'world\n');
+    assert.strictEqual(page.last('editedText')?.shown.generation, 1);
+  });
+
+  test('does not let an in-flight show open overwrite a tab that already recovered via reloadEdited', async () => {
+    const files: Record<string, string | Uint8Array> = {
+      'a.txt': Buffer.from([0x00, 0x01]),
+    };
+    const { edits, access, showing } = editing(files);
+    const page = new EditorPage();
+    showing.push(page);
+    await edits.show(page, '1', 'a.txt');
+    assert.notStrictEqual(page.last('editing')?.error, undefined);
+
+    const realRead = access.readFile;
+    const firstGate = Promise.withResolvers<void>();
+    const firstEntered = Promise.withResolvers<void>();
+    let reads = 0;
+    Object.assign(access, {
+      readFile: async (file: string) => {
+        reads += 1;
+        if (reads === 1) {
+          firstEntered.resolve();
+          await firstGate.promise;
+          return Buffer.from('stale\n');
+        }
+        return realRead(file);
+      },
+    });
+    files['a.txt'] = 'fresh\n';
+    const showingAgain = edits.show(page, '1', 'a.txt');
+    await firstEntered.promise;
+    await edits.receive(page, { type: 'reloadEdited', tab: '1' });
+    await edits.receive(page, editFrom(page, '1', { from: 0, insert: 'X' }));
+    firstGate.resolve();
+    await showingAgain;
+
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    assert.strictEqual(page.last('editedText')?.shown.text, 'Xfresh\n');
+  });
 });

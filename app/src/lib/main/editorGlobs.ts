@@ -119,11 +119,16 @@ function braced(chars: readonly string[], from: number, to: number): Node {
       high: Math.max(one, other),
     };
   }
+  const options = parts(chars, from, to);
+  if (options.length < 2) {
+    return {
+      kind: 'seq',
+      items: [literal('{'), parsed(chars, from, to), literal('}')],
+    };
+  }
   return {
     kind: 'alt',
-    options: parts(chars, from, to).map(([start, end]) =>
-      parsed(chars, start, end),
-    ),
+    options: options.map(([start, end]) => parsed(chars, start, end)),
   };
 }
 
@@ -220,24 +225,25 @@ function matcherOf(glob: string): Matcher {
   const anchored = glob.startsWith('/');
   const chars = Array.from(anchored ? glob.slice(1) : glob);
   const body = parsed(chars, 0, chars.length);
-  const node: Node = chars.includes('/')
-    ? body
-    : {
-        kind: 'seq',
-        items: [
-          {
-            kind: 'alt',
-            options: [
-              { kind: 'seq', items: [] },
-              {
-                kind: 'seq',
-                items: [{ kind: 'star', slash: true }, literal('/')],
-              },
-            ],
-          },
-          body,
-        ],
-      };
+  const node: Node =
+    anchored || chars.includes('/')
+      ? body
+      : {
+          kind: 'seq',
+          items: [
+            {
+              kind: 'alt',
+              options: [
+                { kind: 'seq', items: [] },
+                {
+                  kind: 'seq',
+                  items: [{ kind: 'star', slash: true }, literal('/')],
+                },
+              ],
+            },
+            body,
+          ],
+        };
   const states: State[] = [{ kind: 'end' }];
   return { states, start: compiled(node, 0, states) };
 }

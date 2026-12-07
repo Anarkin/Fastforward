@@ -105,6 +105,7 @@ const editingOnDisk = (putBack = { now: true }) => {
       notice: (_page, notice) => notices.push(JSON.stringify(notice)),
       namesChanged: () => {},
       pagesShowing: () => [page],
+      shows: (shownIn) => shownIn === page,
       holds: (shownIn) => shownIn === page,
       openEdit: () => Promise.resolve(),
     },

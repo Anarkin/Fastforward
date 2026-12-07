@@ -221,4 +221,25 @@ suite('Text being edited', () => {
       edited.edit(change(edited, { from: 0, insert: 'a'.repeat(past - 1) })),
     );
   });
+
+  test('does not restore undecoded raw bytes after target encoding changed away from the read encoding', () => {
+    const edited = read('a\xe9b\n');
+    const kept = edited.shown().keptBytes;
+    assert.strictEqual(kept.length, 1);
+    assert.ok(edited.edit(change(edited, { from: 1, to: 2 })));
+    assert.ok('bytes' in edited.saveIn('utf-16le', false));
+    assert.ok(
+      edited.edit({
+        ...change(edited, { from: 1, insert: '\ufffd' }),
+        kept,
+      }),
+    );
+    assert.deepStrictEqual(edited.shown().keptBytes, []);
+    const encoded = edited.encoded();
+    assert.ok('bytes' in encoded);
+    assert.deepStrictEqual(
+      Buffer.from(encoded.bytes),
+      Buffer.from('a\ufffdb\n', 'utf16le'),
+    );
+  });
 });

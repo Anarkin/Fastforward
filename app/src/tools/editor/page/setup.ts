@@ -49,6 +49,7 @@ export interface EditedTab {
   readonly tab: string;
   readonly file: string;
   readonly version: number | undefined;
+  readonly generation: number | undefined;
   readonly encoding: TextEncoding | undefined;
   readonly bom: boolean;
   readonly onDisk: Encoded | undefined;

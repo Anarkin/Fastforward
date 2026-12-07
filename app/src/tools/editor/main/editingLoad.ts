@@ -1,8 +1,13 @@
 import { hasCode } from '../../../lib/shared/errors';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
-import type { EncodingSource } from '../shared/protocol';
+import type {
+  EditorToWebviewOf,
+  EncodingSource,
+  EndingSource,
+} from '../shared/protocol';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
+import { KeptBeside, NoRoomToSave } from '../../../lib/main/fileSaving';
 import { EditedText } from './editedText';
 import type { EditingAccess } from './editingAccess';
 import { reasonOf } from '../../../lib/main/reasons';
@@ -155,5 +160,66 @@ export async function savedReadOf(
       stamp: bytesVersion(bytes),
       encodings: sourcesOf(found, nextChosen, codePage),
     },
+  };
+}
+
+const maxUnencodableNamed = 5;
+
+export function unencodableMessage(
+  file: string,
+  encoding: TextEncoding,
+  unencodable: readonly { readonly character: string }[],
+): Sentence {
+  const characters = [
+    ...new Set(unencodable.map(({ character }) => character)),
+  ].slice(0, maxUnencodableNamed);
+  return strings.editor.unencodable(file, encoding, characters);
+}
+
+export function saveErrorMessage(file: string, error: unknown): Sentence {
+  return error instanceof NoRoomToSave
+    ? strings.editor.noRoom(file)
+    : error instanceof KeptBeside
+      ? strings.editor.keptBeside(file, error.beside)
+      : strings.editor.couldNotSave(file, reasonOf(error));
+}
+
+export function editingMessageOf(
+  tab: string,
+  file: string,
+  read: Read,
+  {
+    changed,
+    readOnly,
+    endings,
+  }: {
+    readonly changed: boolean;
+    readonly readOnly: boolean;
+    readonly endings?: readonly EndingSource[] | undefined;
+  },
+): EditorToWebviewOf<'editing'> {
+  const target = read.text?.target();
+  const onDisk = read.text?.onDisk();
+  return {
+    type: 'editing',
+    tab,
+    file,
+    ...(read.text !== undefined && {
+      version: read.text.version,
+      ...(read.text.generation > 0 && { generation: read.text.generation }),
+    }),
+    ...(target !== undefined && { encoding: target.encoding }),
+    ...(target?.bom === true && { bom: true }),
+    ...(onDisk !== undefined &&
+      (onDisk.encoding !== target?.encoding || onDisk.bom !== target.bom) && {
+        onDisk,
+      }),
+    ...(changed && { changed: true }),
+    ...(readOnly && { readOnly: true }),
+    ...(read.made && { made: true }),
+    ...(read.size !== undefined && { size: read.size }),
+    ...(read.error !== undefined && { error: read.error }),
+    ...(endings !== undefined && { endingSources: endings }),
+    ...(read.encodings !== undefined && { encodingSources: read.encodings }),
   };
 }

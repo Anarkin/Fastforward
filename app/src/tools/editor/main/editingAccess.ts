@@ -33,6 +33,7 @@ export interface EditingShell {
   notice(page: Page, notice: Notice): void;
   namesChanged(page: Page): void;
   pagesShowing(tab: string): readonly Page[];
+  shows(page: Page, tab: string): boolean;
   holds(page: Page, tab: string): boolean;
   openEdit(page: Page, file: string): Promise<void>;
 }

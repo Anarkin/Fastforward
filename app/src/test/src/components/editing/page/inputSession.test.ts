@@ -1,6 +1,153 @@
 import * as assert from 'node:assert';
+import { EventEmitter } from 'node:events';
+import {
+  EditorSelection,
+  EditorState,
+  type Transaction,
+  type TransactionSpec,
+} from '@codemirror/state';
+import { JSDOM } from 'jsdom';
 import { suite, test } from 'vitest';
-import { differing } from '../../../../../components/editing/page/inputSession';
+import {
+  differing,
+  InputSession,
+  type InputHost,
+} from '../../../../../components/editing/page/inputSession';
+import type {
+  TextContext,
+  TextUpdate,
+} from '../../../../../lib/page/textContext';
+
+class FakeEditContext implements TextContext {
+  text: string;
+  selectionStart: number;
+  selectionEnd: number;
+  private readonly events = new EventEmitter();
+
+  constructor(init: {
+    readonly text: string;
+    readonly selectionStart: number;
+    readonly selectionEnd: number;
+  }) {
+    this.text = init.text;
+    this.selectionStart = init.selectionStart;
+    this.selectionEnd = init.selectionEnd;
+  }
+
+  updateText(rangeStart: number, rangeEnd: number, text: string): void {
+    if (
+      rangeStart < 0 ||
+      rangeEnd < rangeStart ||
+      rangeEnd > this.text.length
+    ) {
+      throw new RangeError(
+        `Invalid range [${rangeStart}, ${rangeEnd}] for length ${this.text.length}`,
+      );
+    }
+    this.text =
+      this.text.slice(0, rangeStart) + text + this.text.slice(rangeEnd);
+  }
+
+  updateSelection(start: number, end: number): void {
+    if (
+      start < 0 ||
+      end < 0 ||
+      start > this.text.length ||
+      end > this.text.length
+    ) {
+      throw new RangeError(
+        `Invalid selection (${start}, ${end}) for length ${this.text.length}`,
+      );
+    }
+    this.selectionStart = start;
+    this.selectionEnd = end;
+  }
+
+  updateControlBounds(): void {}
+  updateSelectionBounds(): void {}
+  updateCharacterBounds(): void {}
+  characterBounds(): DOMRect[] {
+    return [];
+  }
+
+  addEventListener: TextContext['addEventListener'] = (kind, listener) => {
+    this.events.on(kind, listener);
+  };
+
+  removeEventListener: TextContext['removeEventListener'] = (
+    kind,
+    listener,
+  ) => {
+    this.events.off(kind, listener);
+  };
+
+  fireTextUpdate(
+    updateRangeStart: number,
+    updateRangeEnd: number,
+    text: string,
+    selectionStart: number,
+    selectionEnd: number,
+  ): void {
+    this.updateText(updateRangeStart, updateRangeEnd, text);
+    this.selectionStart = selectionStart;
+    this.selectionEnd = selectionEnd;
+    const event: TextUpdate = Object.assign(new Event('textupdate'), {
+      updateRangeStart,
+      updateRangeEnd,
+      text,
+      selectionStart,
+      selectionEnd,
+    });
+    this.events.emit('textupdate', event);
+  }
+}
+
+function createSession(
+  initial: EditorState,
+  transform?: (
+    state: EditorState,
+    change: Transaction | TransactionSpec,
+  ) => Transaction,
+) {
+  const dom = new JSDOM('<!doctype html><div></div>');
+  Object.defineProperty(dom.window, 'EditContext', {
+    configurable: true,
+    value: FakeEditContext,
+  });
+  const element = dom.window.document.querySelector('div');
+  assert.ok(element);
+  let state = initial;
+  const host: InputHost = {
+    get state() {
+      return state;
+    },
+    element,
+    dispatch: (change) => {
+      const startState = state;
+      const transaction = transform
+        ? transform(state, change)
+        : change instanceof Object && 'startState' in change
+          ? change
+          : state.update(change);
+      state = transaction.state;
+      session.update({
+        state,
+        startState,
+        transactions: [transaction],
+        changes: transaction.changes,
+        docChanged: transaction.docChanged,
+        selectionSet: transaction.selection !== undefined,
+        geometryChanged: false,
+      });
+    },
+    cellOf: () => undefined,
+    control: () => new dom.window.DOMRect(0, 0, 100, 100),
+  };
+  const session = new InputSession(host);
+  const context = element.editContext;
+  assert.ok(context instanceof FakeEditContext);
+  return { session, context, getState: () => state };
+}
 
 suite('The text typed into the editor', () => {
   test('finds what changed between the text the input held and the one it holds now: what was typed, what was deleted and what was put in place of another text, and nothing where they are alike', () => {
@@ -38,5 +185,79 @@ suite('The text typed into the editor', () => {
       toA: 2,
       toB: 1,
     });
+  });
+
+  test('keeps EditContext text synchronized when multi-cursor or auto-close edits modify text before and at the pending input', () => {
+    const initial = EditorState.create({
+      doc: 'a()b',
+      selection: EditorSelection.single(3),
+    });
+    const { session, context, getState } = createSession(initial, (state) =>
+      state.update({
+        changes: [
+          { from: 1, to: 1, insert: 'x' },
+          { from: 3, to: 3, insert: 'x)' },
+        ],
+        selection: EditorSelection.cursor(6),
+      }),
+    );
+    try {
+      context.fireTextUpdate(3, 3, 'x', 4, 4);
+      assert.strictEqual(getState().doc.toString(), 'ax()x)b');
+      assert.strictEqual(context.text, 'ax()x)b');
+    } finally {
+      session.destroy();
+    }
+  });
+
+  test('resets cleanly without negative indices when a selection extends outside the EditContext window', () => {
+    const initial = EditorState.create({
+      doc: 'a'.repeat(25_000),
+      selection: EditorSelection.single(100, 20_000),
+    });
+    const { session, context, getState } = createSession(initial);
+    try {
+      context.fireTextUpdate(0, 10_000, 'X', 1, 1);
+      assert.strictEqual(getState().doc.sliceString(99, 102), 'aXa');
+      assert.ok(context.text.includes('aXa'));
+    } finally {
+      session.destroy();
+    }
+
+    const readOnly = EditorState.create({
+      doc: 'a'.repeat(25_000),
+      selection: EditorSelection.single(100, 20_000),
+      extensions: [EditorState.readOnly.of(true)],
+    });
+    const readonlySession = createSession(readOnly);
+    try {
+      readonlySession.context.fireTextUpdate(0, 10_000, 'X', 1, 1);
+      assert.strictEqual(readonlySession.getState().doc.length, 25_000);
+      assert.strictEqual(readonlySession.context.text, 'a'.repeat(15_000));
+    } finally {
+      readonlySession.session.destroy();
+    }
+  });
+
+  test('clamps selection against shrunk length after a deletion rather than adding deleted length', () => {
+    const initial = EditorState.create({
+      doc: 'abcdef',
+      selection: EditorSelection.single(0, 5),
+    });
+    let receivedSelection: EditorSelection | undefined;
+    const { session, context } = createSession(initial, (state, change) => {
+      const tx =
+        change instanceof Object && 'startState' in change
+          ? change
+          : state.update(change);
+      receivedSelection = tx.selection;
+      return tx;
+    });
+    try {
+      context.fireTextUpdate(0, 5, 'x', 5, 5);
+      assert.strictEqual(receivedSelection?.main.head, 2);
+    } finally {
+      session.destroy();
+    }
   });
 });

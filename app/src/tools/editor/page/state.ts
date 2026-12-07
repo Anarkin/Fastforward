@@ -8,6 +8,7 @@ import type { EditedTab, ToEditor } from './setup';
 export interface KeptEditor {
   readonly state: EditorState;
   readonly version: number;
+  readonly generation?: number;
   readonly place?: EditorPlace | undefined;
 }
 
@@ -30,6 +31,7 @@ export interface EditorActions {
     tab: string,
     version: number,
     state: unknown,
+    generation?: number,
   ) => void;
   readonly saveText: (
     tab: string,

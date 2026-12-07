@@ -138,6 +138,7 @@ export function editing(
     notice: (_page, notice) => notices.push(plainOf(notice.message)),
     namesChanged: (page) => named.push(page),
     pagesShowing: () => showing,
+    shows: () => true,
     holds: (page, tab) => (windows.get(tab) ?? page) === page,
     openEdit: (_page, file) => {
       editedSources.push(file);
@@ -193,11 +194,13 @@ export function editFrom(
   if (shown === undefined) {
     throw new Error('No text');
   }
+  const generation = page.last('editing')?.generation ?? shown.generation;
   return {
     type: 'editText',
     tab,
     update: {
       version: page.last('editing')?.version ?? shown.version,
+      ...(generation !== undefined && { generation }),
       changes: ChangeSet.of(spec, shown.text.length).toJSON(),
     },
   };

@@ -154,13 +154,16 @@ export class EditedText {
   private readonly keptRead: ReadonlySet<string>;
   private last: Saved;
   version: number;
+  generation: number;
 
   constructor(
     private readonly read: DecodedText,
     fallbackEnding: LineEnding = 'lf',
     version = 0,
+    generation = 0,
   ) {
     this.version = version;
+    this.generation = generation;
     this.encoding = read.encoding;
     this.bom = read.bom;
     this.doc = Text.of(read.text.split('\n'));
@@ -214,7 +217,12 @@ export class EditedText {
     if (typeof update !== 'object' || update === null) {
       return false;
     }
-    if (Reflect.get(update, 'version') !== this.version) {
+    const sentGeneration: unknown = Reflect.get(update, 'generation');
+    if (
+      Reflect.get(update, 'version') !== this.version ||
+      (sentGeneration !== undefined && sentGeneration !== this.generation) ||
+      (sentGeneration === undefined && this.generation !== 0)
+    ) {
       return false;
     }
     const sentChanges: unknown = Reflect.get(update, 'changes');
@@ -251,10 +259,13 @@ export class EditedText {
       this.strays = strayMarks(this.doc, endings.strayEndings);
     }
     if (kept !== undefined) {
-      this.kept = keptMarks(
-        this.doc,
-        kept.filter(({ bytes }) => this.keptRead.has(bytesKey(bytes))),
-      );
+      this.kept =
+        this.encoding === this.read.encoding
+          ? keptMarks(
+              this.doc,
+              kept.filter(({ bytes }) => this.keptRead.has(bytesKey(bytes))),
+            )
+          : RangeSet.empty;
     }
     this.version += 1;
     return true;
@@ -283,6 +294,7 @@ export class EditedText {
     return {
       text: this.doc.toString(),
       version: this.version,
+      ...(this.generation > 0 && { generation: this.generation }),
       encoding: this.encoding,
       bom: this.bom,
       ending: this.ending,
@@ -296,7 +308,11 @@ export class EditedText {
 
   encoded(): EncodedText {
     const shown = this.shown();
-    return encodedText(shown);
+    return encodedText(
+      this.encoding === this.read.encoding
+        ? shown
+        : { ...shown, keptBytes: [] },
+    );
   }
 
   byteAt(at: number): number {

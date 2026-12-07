@@ -50,4 +50,15 @@ suite('EditorConfig globs', () => {
     assert.ok(!matches('**a**a**a**a**a**a**b', `${'a/'.repeat(200)}c`));
     assert.ok(performance.now() - started < 1000);
   });
+
+  test('anchors leading-slash globs to the root and treats single-item braces literally per EditorConfig spec', () => {
+    assert.ok(matches('/Makefile', 'Makefile'));
+    assert.ok(!matches('/Makefile', 'sub/Makefile'));
+    assert.ok(matches('/*.js', 'a.js'));
+    assert.ok(!matches('/*.js', 'src/a.js'));
+    assert.ok(matches('{single}.b', '{single}.b'));
+    assert.ok(!matches('{single}.b', 'single.b'));
+    assert.ok(matches('{{a,b}}.b', '{a}.b'));
+    assert.ok(!matches('{{a,b}}.b', 'a.b'));
+  });
 });

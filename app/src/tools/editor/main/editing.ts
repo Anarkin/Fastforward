@@ -20,24 +20,19 @@ import {
   recoveredOf,
   recoveryKey,
 } from './editedRecovery';
-import {
-  KeptBeside,
-  NoRoomToSave,
-  NotPutBack,
-  ReadOnlyFile,
-} from '../../../lib/main/fileSaving';
-import { reasonOf } from '../../../lib/main/reasons';
+import { NotPutBack, ReadOnlyFile } from '../../../lib/main/fileSaving';
 import { bytesVersion } from '../../../lib/main/fileVersions';
 import {
+  editingMessageOf,
   loadEditedFile,
   refusalOf,
   savedReadOf,
+  saveErrorMessage,
+  unencodableMessage,
   type Read,
 } from './editingLoad';
 
 const maxKeptState = 16 * 1024 * 1024;
-
-const maxUnencodableNamed = 5;
 
 export type EditingMessage = Extract<
   EditorToHost,
@@ -79,7 +74,11 @@ interface Opened {
   outside: boolean;
   untold: boolean;
   saving: boolean;
-  kept?: { readonly version: number; readonly state: string };
+  kept?: {
+    readonly version: number;
+    readonly generation: number;
+    readonly state: string;
+  };
   recovered?: boolean;
   droppedRecovery?: boolean;
   savingOver?: { readonly stamp: string | undefined };
@@ -90,6 +89,7 @@ const noWatching = () => {};
 
 export class Editing {
   private readonly opened = new Map<string, Opened>();
+  private readonly generations = new Map<string, number>();
   private readonly saves = new Map<string, Promise<unknown>>();
   private readonly opening = new Map<
     string,
@@ -113,6 +113,14 @@ export class Editing {
   async show(page: Page, tab: string, file: string): Promise<void> {
     const opened = await this.open(tab, file);
     if (this.opened.get(tab) !== opened) {
+      return;
+    }
+    if (!this.shell.shows(page, tab)) {
+      if (opened.droppedRecovery === true && this.shell.holds(page, tab)) {
+        opened.droppedRecovery = false;
+        this.shell.namesChanged(page);
+      }
+      void this.findSources(tab, opened);
       return;
     }
     this.postEditing(page, tab, opened);
@@ -154,32 +162,20 @@ export class Editing {
   }
 
   private postEditing(page: Page, tab: string, opened: Opened): void {
-    const { read } = opened;
-    const target = read.text?.target();
-    const onDisk = read.text?.onDisk();
-    this.shell.post(page, {
-      type: 'editing',
-      tab,
-      file: opened.file,
-      ...(read.text !== undefined && { version: read.text.version }),
-      ...(target !== undefined && { encoding: target.encoding }),
-      ...(target?.bom === true && { bom: true }),
-      ...(onDisk !== undefined &&
-        (onDisk.encoding !== target?.encoding || onDisk.bom !== target.bom) && {
-          onDisk,
-        }),
-      ...(opened.changed && { changed: true }),
-      ...(opened.readOnly && { readOnly: true }),
-      ...(read.made && { made: true }),
-      ...(read.size !== undefined && { size: read.size }),
-      ...(read.error !== undefined && { error: read.error }),
-      ...(opened.endings !== undefined && { endingSources: opened.endings }),
-      ...(read.encodings !== undefined && { encodingSources: read.encodings }),
-    });
+    this.shell.post(
+      page,
+      editingMessageOf(tab, opened.file, opened.read, opened),
+    );
   }
 
   private hasRecovered(tab: string, file: string): boolean {
     return hasRecoveredCopy(this.access.recovery, tab, file);
+  }
+
+  private nextGeneration(tab: string): number {
+    const next = (this.generations.get(tab) ?? -1) + 1;
+    this.generations.set(tab, next);
+    return next;
   }
 
   private async open(tab: string, file: string): Promise<Opened> {
@@ -187,7 +183,7 @@ export class Editing {
     if (
       known !== undefined &&
       known.file === file &&
-      (known.read.text !== undefined || !this.hasRecovered(tab, file))
+      known.read.text !== undefined
     ) {
       return known;
     }
@@ -205,6 +201,15 @@ export class Editing {
       start?.byte,
     ).then((read): Opened => {
       const active = this.opening.get(tab)?.loading === loading;
+      const current = this.opened.get(tab);
+      if (
+        active &&
+        current !== undefined &&
+        current.file === file &&
+        current.read.text !== undefined
+      ) {
+        return current;
+      }
       const hadRecovered =
         active && read.text !== undefined && this.hasRecovered(tab, file);
       const recovered = active
@@ -215,13 +220,17 @@ export class Editing {
         recovered !== undefined &&
         recovered.hasStamp &&
         recovered.stamp !== read.stamp;
+      const finalRead =
+        recovered === undefined
+          ? read
+          : { ...read, text: recovered.text, stamp };
+      if (active && finalRead.text !== undefined) {
+        finalRead.text.generation = this.nextGeneration(tab);
+      }
       const opened: Opened = {
         file,
         readOnly: this.access.readOnly(file),
-        read:
-          recovered === undefined
-            ? read
-            : { ...read, text: recovered.text, stamp },
+        read: finalRead,
         ...(start?.encoding !== undefined && { chosen: start.encoding }),
         changed: recovered !== undefined,
         outside,
@@ -350,6 +359,7 @@ export class Editing {
     }
     if (read.text !== undefined) {
       read.text.version = (opened.read.text?.version ?? 0) + 1;
+      read.text.generation = this.nextGeneration(tab);
     }
     opened.read = read;
     opened.chosen = chosen;
@@ -369,14 +379,56 @@ export class Editing {
     }
   }
 
+  async refresh(tab: string): Promise<void> {
+    const opened = this.opened.get(tab);
+    if (opened === undefined || opened.read.text !== undefined) {
+      return;
+    }
+    await this.inTurn(tab, async () => {
+      if (this.opened.get(tab) !== opened || opened.read.text !== undefined) {
+        return;
+      }
+      if (this.hasRecovered(tab, opened.file)) {
+        await this.recoverReadable(tab, opened);
+        return;
+      }
+      await this.readAgain(tab, opened, opened.chosen ?? 'auto', true);
+      if (this.opened.get(tab) === opened && opened.read.text !== undefined) {
+        void this.findSources(tab, opened);
+      }
+    });
+  }
+
   async receive(page: Page, message: EditingMessage): Promise<void> {
     const opened = this.opened.get(message.tab);
-    const text = opened?.read.text;
-    if (
-      opened === undefined ||
-      text === undefined ||
-      !this.shell.holds(page, message.tab)
-    ) {
+    if (opened === undefined || !this.shell.holds(page, message.tab)) {
+      return;
+    }
+    if (message.type === 'reloadEdited') {
+      await this.inTurn(message.tab, async () => {
+        if (this.opened.get(message.tab) !== opened) {
+          return;
+        }
+        if (
+          opened.read.text === undefined &&
+          this.hasRecovered(message.tab, opened.file)
+        ) {
+          await this.recoverReadable(message.tab, opened);
+          return;
+        }
+        await this.readAgain(message.tab, opened);
+        if (
+          this.opened.get(message.tab) === opened &&
+          opened.read.text !== undefined &&
+          opened.endings === undefined
+        ) {
+          void this.findSources(message.tab, opened);
+        }
+      });
+      return;
+    }
+    const text = opened.read.text;
+    if (text === undefined) {
       return;
     }
     switch (message.type) {
@@ -386,25 +438,27 @@ export class Editing {
       case 'editText':
         this.edit(page, message.tab, opened, text, message.update);
         return;
-      case 'editState':
+      case 'editState': {
+        const generation = message.generation ?? 0;
         if (
           message.version === text.version &&
+          generation === text.generation &&
           typeof message.state === 'string' &&
           message.state.length <= maxKeptState
         ) {
-          opened.kept = { version: message.version, state: message.state };
+          opened.kept = {
+            version: message.version,
+            generation,
+            state: message.state,
+          };
         }
         return;
+      }
       case 'saveText':
         await this.save(page, message.tab, {
           readOnly: message.overwriteReadOnly === true,
           changed: message.overwriteChanged === true,
         });
-        return;
-      case 'reloadEdited':
-        await this.inTurn(message.tab, () =>
-          this.readAgain(message.tab, opened),
-        );
         return;
       case 'saveIn':
         this.saveIn(page, message.tab, opened, text, message);
@@ -470,15 +524,12 @@ export class Editing {
       return;
     }
     if (!('bytes' in tried)) {
-      const characters = [
-        ...new Set(tried.unencodable.map(({ character }) => character)),
-      ].slice(0, maxUnencodableNamed);
       this.shell.notice(page, {
         level: 'error',
-        message: strings.editor.unencodable(
+        message: unencodableMessage(
           opened.file,
           wanted.encoding,
-          characters,
+          tried.unencodable,
         ),
       });
       return;
@@ -500,7 +551,9 @@ export class Editing {
       type: 'editedText',
       tab,
       shown: shownOf(read, text),
-      ...(kept !== undefined && kept.version === text.version
+      ...(kept !== undefined &&
+      kept.version === text.version &&
+      kept.generation === text.generation
         ? { state: kept.state }
         : read.startAt !== undefined && { at: read.startAt }),
     });
@@ -633,15 +686,12 @@ export class Editing {
     const checkpoint = text.checkpoint();
     const written = text.encoded();
     if (!('bytes' in written)) {
-      const characters = [
-        ...new Set(written.unencodable.map(({ character }) => character)),
-      ].slice(0, maxUnencodableNamed);
       this.shell.notice(page, {
         level: 'error',
-        message: strings.editor.unencodable(
+        message: unencodableMessage(
           file,
           text.shown().encoding,
-          characters,
+          written.unencodable,
         ),
       });
       return false;
@@ -668,12 +718,7 @@ export class Editing {
       } else {
         this.shell.notice(page, {
           level: 'error',
-          message:
-            error instanceof NoRoomToSave
-              ? strings.editor.noRoom(file)
-              : error instanceof KeptBeside
-                ? strings.editor.keptBeside(file, error.beside)
-                : strings.editor.couldNotSave(file, reasonOf(error)),
+          message: saveErrorMessage(file, error),
         });
       }
       return false;
@@ -746,5 +791,6 @@ export class Editing {
     this.opened.get(tab)?.stop();
     this.opened.delete(tab);
     this.opening.delete(tab);
+    this.generations.delete(tab);
   }
 }

@@ -7,6 +7,7 @@ import {
   utf16Order,
   looksBinary,
 } from '../../../../../components/encodings/main/encodingDetection';
+import { utf8 } from '../../../../../components/encodings/main/textCodings';
 
 suite('The encoding of a file', () => {
   test('takes a file for binary as git does, when its first 8000 bytes hold a NUL', () => {
@@ -56,6 +57,17 @@ suite('The encoding of a file', () => {
     assert.strictEqual(isUtf8(Buffer.from([0x61, 0xe1, 0x72, 0x76])), false);
     assert.strictEqual(isUtf8(Buffer.from('a€', 'utf8').subarray(0, 3)), true);
     assert.strictEqual(isUtf8(Buffer.from([0x61, 0xe2, 0x82, 0x41])), false);
+    for (const invalidLead of [0xc0, 0xc1, 0xf5, 0xff]) {
+      assert.strictEqual(
+        isUtf8(Buffer.from([0x61, invalidLead]), false),
+        false,
+        `0x${invalidLead.toString(16)}`,
+      );
+    }
+    assert.strictEqual(
+      utf8.boundaryBefore(Buffer.from('a€', 'utf8').subarray(0, 3), 3),
+      1,
+    );
   });
 
   test('reads a file in the encoding its byte order mark names, then UTF-16 told by its zeros, then UTF-8, then the code page of the system, and takes it for binary only when none of them reads it and it holds a NUL, so every tool reads a file alike', () => {

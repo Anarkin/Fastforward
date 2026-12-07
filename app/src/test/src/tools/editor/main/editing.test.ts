@@ -623,4 +623,101 @@ suite('Editing a file', () => {
       '"a.txt" changed on disk while edited here. Saving it writes over those changes.',
     ]);
   });
+
+  test('detects Windows-1252 files ending with a high byte without a trailing newline as the system code page rather than UTF-8', async () => {
+    const { edits } = editing({
+      'a.txt': Buffer.from([0x63, 0x61, 0x66, 0xe9]),
+    });
+    const page = new EditorPage();
+    await edits.show(page, '1', 'a.txt');
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    assert.strictEqual(page.last('editedText')?.shown.encoding, 'windows-1252');
+    assert.strictEqual(page.last('editedText')?.shown.text, 'café');
+  });
+
+  test('retries loading an errored tab on show and on reloadEdited once a transient read error clears', async () => {
+    const files: Record<string, string | Uint8Array> = { 'busy.txt': 'ok\n' };
+    const { edits, access, showing } = editing(files);
+    const page = new EditorPage();
+    showing.push(page);
+    const realRead = access.readFile;
+    let locked = true;
+    Object.assign(access, {
+      readFile: (file: string) =>
+        locked
+          ? Promise.reject(Object.assign(new Error('EBUSY'), { code: 'EBUSY' }))
+          : realRead(file),
+    });
+
+    await edits.show(page, '1', 'busy.txt');
+    assert.notStrictEqual(page.last('editing')?.error, undefined);
+    assert.strictEqual(page.last('editing')?.version, undefined);
+
+    locked = false;
+    await edits.receive(page, { type: 'reloadEdited', tab: '1' });
+    assert.strictEqual(page.last('editing')?.error, undefined);
+    assert.strictEqual(page.last('editedText')?.shown.text, 'ok\n');
+
+    locked = true;
+    await edits.show(page, '2', 'busy.txt');
+    assert.notStrictEqual(page.last('editing')?.error, undefined);
+    locked = false;
+    await edits.show(page, '2', 'busy.txt');
+    assert.strictEqual(page.last('editing')?.error, undefined);
+    await edits.receive(page, { type: 'readEdited', tab: '2' });
+    assert.strictEqual(page.last('editedText')?.shown.text, 'ok\n');
+  });
+
+  test('rejects pre-reload edits and editState whose version collides with a reloaded generation', async () => {
+    const { edits, changeOnDisk, showing } = editing({ 'a.txt': 'abc\n' });
+    const page = new EditorPage();
+    showing.push(page);
+    await edits.show(page, '1', 'a.txt');
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    await changeOnDisk('a.txt', 'xyz\n');
+    const reloaded = page.last('editedText');
+    assert.strictEqual(reloaded?.shown.text, 'xyz\n');
+    assert.strictEqual(reloaded?.shown.version, 1);
+
+    await edits.receive(page, {
+      type: 'editText',
+      tab: '1',
+      update: {
+        version: 1,
+        changes: ChangeSet.of({ from: 0, insert: 'STALE' }, 4).toJSON(),
+      },
+    });
+    assert.strictEqual(page.last('editedText')?.shown.text, 'xyz\n');
+    assert.strictEqual(edits.unsaved('1'), false);
+
+    await edits.receive(page, {
+      type: 'editState',
+      tab: '1',
+      version: 1,
+      state: '{"selection":2}',
+    });
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    assert.strictEqual(page.last('editedText')?.state, undefined);
+
+    await edits.receive(page, {
+      type: 'editText',
+      tab: '1',
+      update: {
+        version: 1,
+        generation: 1,
+        changes: ChangeSet.of({ from: 0, insert: 'OK ' }, 4).toJSON(),
+      },
+    });
+    assert.strictEqual(edits.unsaved('1'), true);
+    await edits.receive(page, {
+      type: 'editState',
+      tab: '1',
+      version: 2,
+      generation: 1,
+      state: '{"selection":3}',
+    });
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    assert.strictEqual(page.last('editedText')?.shown.text, 'OK xyz\n');
+    assert.strictEqual(page.last('editedText')?.state, '{"selection":3}');
+  });
 });

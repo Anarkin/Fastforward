@@ -96,8 +96,14 @@ export function editorActions(
       },
       readEdited: (tab) => post({ type: 'readEdited', tab }),
       editText: (tab, update) => post({ type: 'editText', tab, update }),
-      keepEditState: (tab, version, state) =>
-        post({ type: 'editState', tab, version, state: JSON.stringify(state) }),
+      keepEditState: (tab, version, state, generation) =>
+        post({
+          type: 'editState',
+          tab,
+          version,
+          ...(generation !== undefined && generation > 0 && { generation }),
+          state: JSON.stringify(state),
+        }),
       saveText: (tab, overwrite) =>
         post({
           type: 'saveText',

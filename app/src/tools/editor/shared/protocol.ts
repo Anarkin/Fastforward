@@ -44,6 +44,7 @@ export type EncodingSource =
 export interface TextShown {
   readonly text: string;
   readonly version: number;
+  readonly generation?: number;
   readonly encoding: TextEncoding;
   readonly bom: boolean;
   readonly ending: LineEnding;
@@ -68,6 +69,7 @@ export type EditorToHost =
       readonly type: 'editState';
       readonly tab: string;
       readonly version: number;
+      readonly generation?: number;
       readonly state: string;
     }
   | {
@@ -111,6 +113,7 @@ export type EditorToWebview =
       readonly tab: string;
       readonly file: string;
       readonly version?: number;
+      readonly generation?: number;
       readonly encoding?: TextEncoding;
       readonly bom?: true;
       readonly onDisk?: {

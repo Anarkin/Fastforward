@@ -162,4 +162,29 @@ suite('Replacing in the editor', () => {
     assert.strictEqual(textOf(view), 'one two one');
     assert.ok(currentFound(view.state) !== undefined);
   });
+
+  test('expands capture groups across multiline regex matches in both replace and replaceAll', () => {
+    const one = editing('alpha\nbeta\ngamma\ndelta', String.raw`(\w+)\n(\w+)`, {
+      options: { regex: true },
+    });
+    one.dispatch({ selection: EditorSelection.single(0, 10) });
+    replace(one, '$2-$1');
+    assert.strictEqual(textOf(one), 'beta-alpha\ngamma\ndelta');
+
+    const all = editing(
+      'alpha\nbeta\ngamma\ndelta',
+      String.raw`(?<first>\w+)\n(?<second>\w+)`,
+      { options: { regex: true } },
+    );
+    assert.strictEqual(replaceAll(all, '$<second>:$<first> ($$)'), 2);
+    assert.strictEqual(textOf(all), 'beta:alpha ($)\ndelta:gamma ($)');
+
+    const many = editing('ab '.repeat(5000), '(a)(b)', {
+      options: { regex: true },
+    });
+    const started = performance.now();
+    assert.strictEqual(replaceAll(many, '$2$1'), 5000);
+    assert.strictEqual(textOf(many), 'ba '.repeat(5000));
+    assert.ok(performance.now() - started < 1000);
+  });
 });

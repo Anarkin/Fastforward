@@ -275,6 +275,14 @@ suite('Viewer tool viewing a file', () => {
       root: modern,
     });
     assert.strictEqual(page.of('viewing').at(-1)?.detected, undefined);
+    const trailingHigh = path.join(opened, 'cafe.txt');
+    fs.writeFileSync(trailingHigh, Buffer.from([0x63, 0x61, 0x66, 0xe9]));
+    await tool.show(page, {
+      id: '5',
+      tool: 'viewer',
+      root: trailingHigh,
+    });
+    assert.strictEqual(page.of('viewing').at(-1)?.detected, 'windows-1250');
   });
 
   test('tells whether a file viewed is binary and sends the bytes asked for, answering each request by its number', async () => {

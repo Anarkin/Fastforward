@@ -41,6 +41,7 @@ export class EditorTool implements Tool<'editor'> {
         [...this.shown].flatMap(([page, shown]) =>
           shown === tab ? [page] : [],
         ),
+      shows: (page, tab) => this.shown.get(page) === tab,
       holds: (page, tab) => this.shell.holds(page, tab),
       openEdit: (page, file) => this.shell.openEdit(page, file),
     });
@@ -130,8 +131,9 @@ export class EditorTool implements Tool<'editor'> {
     await this.access.viewEdited(page, file, viewing.start);
   }
 
-  refreshShown(): Promise<void> {
-    return Promise.resolve();
+  refreshShown(page: Page): Promise<void> {
+    const tab = this.shown.get(page);
+    return tab === undefined ? Promise.resolve() : this.editing.refresh(tab);
   }
 
   names(tabs: readonly Tab[]): ReadonlyMap<string, TabName> {

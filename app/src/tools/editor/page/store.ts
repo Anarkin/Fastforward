@@ -114,23 +114,28 @@ export function createEditorStore(
             set({ closeBrackets: message.closeBrackets });
             break;
           case 'editing':
-            set({
-              edited: {
-                tab: message.tab,
-                file: message.file,
-                version: message.version,
-                encoding: message.encoding,
-                bom: message.bom === true,
-                onDisk: message.onDisk,
-                changed: message.changed === true,
-                readOnly: message.readOnly === true,
-                made: message.made === true,
-                size: message.size,
-                error: message.error,
-                endingSources: message.endingSources,
-                encodingSources: message.encodingSources,
-              },
-            });
+            set((state) =>
+              state.tab === message.tab
+                ? {
+                    edited: {
+                      tab: message.tab,
+                      file: message.file,
+                      version: message.version,
+                      generation: message.generation,
+                      encoding: message.encoding,
+                      bom: message.bom === true,
+                      onDisk: message.onDisk,
+                      changed: message.changed === true,
+                      readOnly: message.readOnly === true,
+                      made: message.made === true,
+                      size: message.size,
+                      error: message.error,
+                      endingSources: message.endingSources,
+                      encodingSources: message.encodingSources,
+                    },
+                  }
+                : state,
+            );
             if (
               message.changed !== true &&
               get().editings.get(message.tab)?.reopening !== undefined

@@ -6,6 +6,7 @@ import type { Tab } from '../../../../../shell/main/toolContract';
 import { strings } from '../../../../../lib/shared/strings';
 import { plainOf } from '../../../../../lib/shared/sentences';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
+import { replaceBuiltin } from '../../../../helpers/builtins';
 import { editFrom, settled } from './editingFixtures';
 import { editor } from './editorFixtures';
 
@@ -132,6 +133,66 @@ suite('Editor tool', () => {
     assert.deepStrictEqual(
       tool.names([{ id: '6', tool: 'editor', root: code }]).get('6'),
       { name: 'code.ts' },
+    );
+  });
+
+  test('recovers an errored editor tab when refreshShown runs after the file becomes readable', async () => {
+    const file = path.join(opened, 'transient.txt');
+    fs.writeFileSync(file, Buffer.from([0x00, 0x01, 0x02]));
+    const { tool, page, tabs } = editor();
+    const tab: Tab = { id: '7', tool: 'editor', root: file };
+    tabs.push(tab);
+    await tool.show(page, tab);
+    assert.notStrictEqual(page.last('editing')?.error, undefined);
+
+    fs.writeFileSync(file, 'recovered text\n');
+    await tool.refreshShown(page);
+    assert.strictEqual(page.last('editing')?.error, undefined);
+    assert.strictEqual(page.last('editedText')?.shown.text, 'recovered text\n');
+  });
+
+  test('does not post a late slow-open editing message after the page switched to another tab', async () => {
+    const slow = path.join(opened, 'slow.txt');
+    const fast = path.join(opened, 'fast.txt');
+    fs.writeFileSync(slow, 'slow\n');
+    fs.writeFileSync(fast, 'fast\n');
+    const { tool, page, tabs } = editor();
+    const first: Tab = { id: '1', tool: 'editor', root: slow };
+    const second: Tab = { id: '2', tool: 'editor', root: fast };
+    tabs.push(first, second);
+
+    const readGate = Promise.withResolvers<void>();
+    const enteredRead = Promise.withResolvers<void>();
+    const realRead = fs.promises.readFile;
+    let blocked = false;
+    replaceBuiltin(
+      fs.promises,
+      'readFile',
+      async (...args: Parameters<typeof realRead>) => {
+        if (!blocked && args[0] === slow) {
+          blocked = true;
+          enteredRead.resolve();
+          await readGate.promise;
+        }
+        return realRead(...args);
+      },
+    );
+    try {
+      const showingFirst = tool.show(page, first);
+      await enteredRead.promise;
+      await tool.show(page, second);
+      readGate.resolve();
+      await showingFirst;
+      await settled();
+    } finally {
+      replaceBuiltin(fs.promises, 'readFile', realRead);
+    }
+    assert.strictEqual(page.last('editing')?.tab, '2');
+    assert.deepStrictEqual(
+      page.messages.flatMap((message) =>
+        message.type === 'editing' ? [message.tab] : [],
+      ),
+      ['2'],
     );
   });
 });

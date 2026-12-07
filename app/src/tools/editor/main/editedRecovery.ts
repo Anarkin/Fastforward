@@ -63,7 +63,12 @@ function changedFrom(
   if (decoded === undefined) {
     return undefined;
   }
-  const recovered = new EditedText(decoded, decoded.ending, onDisk.version);
+  const recovered = new EditedText(
+    decoded,
+    decoded.ending,
+    onDisk.version,
+    onDisk.generation,
+  );
   recovered.saved(onDisk.checkpoint());
   return recovered.changed() ? recovered : undefined;
 }

@@ -23,7 +23,7 @@ export function foundIn(bytes: Buffer, codePage: TextEncoding): Found {
   const start = bytes.subarray(0, startBytes);
   const bom = byteOrderMarkOf(start);
   const order = bom === undefined ? utf16Order(start) : undefined;
-  const valid = isUtf8(bytes);
+  const valid = isUtf8(bytes, true);
   return {
     bom,
     order,

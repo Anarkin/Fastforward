@@ -79,7 +79,9 @@ export class Viewers {
       detected =
         byteOrderMarkOf(first) ??
         utf16Order(first) ??
-        (binary || isUtf8(first) ? undefined : await this.access.codePage());
+        (binary || isUtf8(first, size <= first.length)
+          ? undefined
+          : await this.access.codePage());
     } catch (error) {
       if (current()) {
         post(page, {

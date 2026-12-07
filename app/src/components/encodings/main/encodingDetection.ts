@@ -4,7 +4,7 @@ import {
   startsWithMark,
 } from '../shared/byteOrderMarks';
 import type { TextEncoding } from '../shared/textEncodings';
-import { codingOf, continuation, high } from './textCodings';
+import { codingOf, high, utf8BoundaryBefore } from './textCodings';
 import { readingFile } from '../../../lib/main/fileBlocks';
 
 const binaryCheckBytes = 8000;
@@ -87,28 +87,8 @@ export async function firstBytes(file: string): Promise<Buffer> {
 
 const fatalUtf8 = new TextDecoder('utf-8', { fatal: true });
 
-function lengthOfLead(byte: number): number {
-  if (byte >= 0xf0) {
-    return 4;
-  }
-  if (byte >= 0xe0) {
-    return 3;
-  }
-  return byte >= 0xc0 ? 2 : 1;
-}
-
-function endOfWholeCharacters(bytes: Buffer): number {
-  for (let back = 1; back <= Math.min(3, bytes.length); back++) {
-    const byte = bytes[bytes.length - back] ?? 0;
-    if (!continuation(byte)) {
-      return lengthOfLead(byte) > back ? bytes.length - back : bytes.length;
-    }
-  }
-  return bytes.length;
-}
-
 export function isUtf8(bytes: Buffer, whole = false): boolean {
-  const end = whole ? bytes.length : endOfWholeCharacters(bytes);
+  const end = whole ? bytes.length : utf8BoundaryBefore(bytes, bytes.length);
   try {
     fatalUtf8.decode(bytes.subarray(0, end));
     return true;

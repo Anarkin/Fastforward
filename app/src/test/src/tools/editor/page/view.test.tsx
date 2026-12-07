@@ -40,11 +40,17 @@ function Harness({
   );
 }
 
-const editingOf = (tab: string, version: number, readOnly = false) => ({
+const editingOf = (
+  tab: string,
+  version: number,
+  readOnly = false,
+  generation?: number,
+) => ({
   type: 'editing' as const,
   tab,
   file: `/tmp/${tab}.txt`,
   version,
+  ...(generation !== undefined && { generation }),
   encoding: 'utf-8' as const,
   ...(readOnly && { readOnly: true as const }),
   endingSources: [] as const,
@@ -363,5 +369,43 @@ suite('The editor view lifecycle', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  test('ignores editing messages for inactive tabs so a slow open cannot blank the active tab', () => {
+    const editor = createEditorStore(noop);
+    editor.getState().receive({ type: 'show', tab: '2', file: '/tmp/2.txt' });
+    editor.getState().receive(editingOf('2', 0));
+    assert.strictEqual(editor.getState().edited?.tab, '2');
+
+    editor.getState().receive(editingOf('1', 0));
+    assert.strictEqual(editor.getState().edited?.tab, '2');
+  });
+
+  test('does not reuse a cached editor state from an earlier reload generation even when versions match', async () => {
+    const sent: EditorToHost[] = [];
+    const shell = createShellStore(noop);
+    const editor = createEditorStore((message) => sent.push(message));
+    editor.getState().editorKeeper('1')({
+      state: EditorState.create({ doc: 'before-reload' }),
+      version: 1,
+      generation: 0,
+    });
+    editor.getState().receive({ type: 'show', tab: '1', file: '/tmp/1.txt' });
+    editor.getState().receive(editingOf('1', 1, false, 1));
+
+    await mounted(
+      <ShellStore.Provider value={shell}>
+        <EditorStore.Provider value={editor}>
+          <Harness />
+        </EditorStore.Provider>
+      </ShellStore.Provider>,
+      () => {
+        assert.ok(
+          sent.some(
+            (message) => message.type === 'readEdited' && message.tab === '1',
+          ),
+        );
+      },
+    );
   });
 });

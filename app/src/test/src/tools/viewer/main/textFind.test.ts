@@ -87,6 +87,34 @@ suite('Finding text in a file viewed', () => {
         ?.matches,
       [{ start: 3, end: 7 }],
     );
+    const euroBytes = Buffer.from('a' + '€'.repeat(30), 'utf8');
+    const euroMem = inMemory(euroBytes);
+    assert.deepStrictEqual(
+      (
+        await findInFile(
+          euroMem.read,
+          euroMem.size,
+          '€',
+          plainSearch,
+          'utf-8',
+          { chunk: 2 },
+        )
+      )?.matches.length,
+      30,
+    );
+    assert.deepStrictEqual(
+      (
+        await findInFile(
+          euroMem.read,
+          euroMem.size,
+          '\ufffd',
+          plainSearch,
+          'utf-8',
+          { chunk: 2 },
+        )
+      )?.matches,
+      [],
+    );
   });
 
   test('gives the bytes of matches after bytes that are not UTF-8 by the bytes each replaced character stood for, as each was counted as the three bytes of the character replacing it', async () => {
