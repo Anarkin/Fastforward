@@ -2,11 +2,47 @@ import { brand } from '../../../lib/shared/brand';
 import { hasCode } from '../../../lib/shared/errors';
 import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
+import { unlinked } from './deletion';
+import { linkFolderTest, type LinkFolder } from './linkFolders';
 
-export async function removed(folder: string): Promise<void> {
-  await fs.promises
-    .rm(folder, { recursive: true, force: true, maxRetries: 3 })
-    .catch(() => undefined);
+async function removeTree(
+  item: string,
+  linkFolder: LinkFolder,
+  listedAsLink?: boolean,
+): Promise<void> {
+  const stats = await fs.promises.lstat(item).catch(() => undefined);
+  if (stats === undefined) {
+    return;
+  }
+  if (stats.isDirectory()) {
+    if (!(await linkFolder(item, listedAsLink))) {
+      if (process.platform !== 'win32' && (stats.mode & 0o700) !== 0o700) {
+        await fs.promises
+          .chmod(item, (stats.mode & 0o7777) | 0o700)
+          .catch(() => undefined);
+      }
+      const entries = await fs.promises
+        .readdir(item, { withFileTypes: true })
+        .catch(() => []);
+      for (const entry of entries) {
+        await removeTree(
+          path.join(item, entry.name),
+          linkFolder,
+          entry.isSymbolicLink(),
+        );
+      }
+    }
+    await fs.promises.rmdir(item).catch(() => undefined);
+    return;
+  }
+  await unlinked(item).catch(() => undefined);
+}
+
+export async function removed(
+  folder: string,
+  linkFolder: LinkFolder = linkFolderTest(),
+): Promise<void> {
+  await removeTree(folder, linkFolder);
 }
 
 function running(pid: number): boolean {

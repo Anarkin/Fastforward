@@ -3,6 +3,7 @@ import { fs } from '../../../lib/main/files';
 import type { BigIntStats } from '../../../lib/main/files';
 import * as path from 'node:path';
 import { unlinked } from './deletion';
+import { linkFolderTest, type LinkFolder } from './linkFolders';
 
 export interface Stock {
   readonly remove: () => Promise<readonly string[]>;
@@ -12,21 +13,38 @@ interface Original {
   readonly item: string;
   readonly folder: boolean;
   readonly stats: BigIntStats;
+  readonly mounted?: true;
 }
 
 const lstatOf = (item: string): Promise<BigIntStats | undefined> =>
   fs.promises.lstat(item, { bigint: true }).catch(() => undefined);
 
-async function originalsOf(item: string, found: Original[]): Promise<void> {
+async function originalsOf(
+  item: string,
+  found: Original[],
+  linkFolder: LinkFolder,
+  listedAsLink?: boolean,
+): Promise<void> {
   const stats = await lstatOf(item);
   if (stats === undefined) {
     return;
   }
   const folder = stats.isDirectory();
   if (folder) {
-    const names = await fs.promises.readdir(item).catch(() => []);
-    for (const name of names) {
-      await originalsOf(path.join(item, name), found);
+    if (await linkFolder(item, listedAsLink)) {
+      found.push({ item, folder: true, stats, mounted: true });
+      return;
+    }
+    const entries = await fs.promises
+      .readdir(item, { withFileTypes: true })
+      .catch(() => []);
+    for (const entry of entries) {
+      await originalsOf(
+        path.join(item, entry.name),
+        found,
+        linkFolder,
+        entry.isSymbolicLink(),
+      );
     }
   }
   found.push({ item, folder, stats });
@@ -42,7 +60,11 @@ async function removedOriginal({
   item,
   folder,
   stats,
+  mounted,
 }: Original): Promise<boolean> {
+  if (mounted === true) {
+    return false;
+  }
   if (folder) {
     try {
       await fs.promises.rmdir(item);
@@ -69,9 +91,12 @@ async function removedOriginal({
   return true;
 }
 
-export async function stockOf(item: string): Promise<Stock> {
+export async function stockOf(
+  item: string,
+  linkFolder: LinkFolder = linkFolderTest(),
+): Promise<Stock> {
   const originals: Original[] = [];
-  await originalsOf(item, originals);
+  await originalsOf(item, originals, linkFolder);
   return {
     remove: async () => {
       const kept: string[] = [];

@@ -7,6 +7,7 @@ import {
   sameName,
 } from '../../../../../tools/commander/main/renaming';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
+import { holdAlone } from '../../../../helpers/fileHolds';
 
 suite('renameUnlessTaken', () => {
   let folder: string;
@@ -89,7 +90,7 @@ suite('renameUnlessTaken', () => {
         code: 'EPERM',
       }),
     );
-    await renameUnlessTaken(at('a.txt'), at('b.txt'));
+    await renameUnlessTaken(at('a.txt'), at('b.txt'), 'linux');
     assert.deepStrictEqual(listed(), ['b.txt']);
   });
 
@@ -101,7 +102,7 @@ suite('renameUnlessTaken', () => {
         { code: 'EISDIR' },
       ),
     );
-    await renameUnlessTaken(at('a.txt'), at('b.txt'));
+    await renameUnlessTaken(at('a.txt'), at('b.txt'), 'linux');
     assert.deepStrictEqual(listed(), ['b.txt']);
   });
 
@@ -115,7 +116,11 @@ suite('renameUnlessTaken', () => {
     for (const [index, refusal] of refusals.entries()) {
       fs.writeFileSync(at(`a${index}.txt`), 'a');
       vi.spyOn(fs.promises, 'link').mockRejectedValueOnce(refusal);
-      await renameUnlessTaken(at(`a${index}.txt`), at(`b${index}.txt`));
+      await renameUnlessTaken(
+        at(`a${index}.txt`),
+        at(`b${index}.txt`),
+        'linux',
+      );
     }
     assert.deepStrictEqual(listed(), ['b0.txt', 'b1.txt']);
   });
@@ -128,7 +133,7 @@ suite('renameUnlessTaken', () => {
       }),
     );
     const renamed = vi.spyOn(fs.promises, 'rename');
-    await assert.rejects(renameUnlessTaken(at('a.txt'), at('b.txt')), {
+    await assert.rejects(renameUnlessTaken(at('a.txt'), at('b.txt'), 'linux'), {
       code: 'EEXIST',
     });
     assert.strictEqual(renamed.mock.calls.length, 0);
@@ -143,7 +148,7 @@ suite('renameUnlessTaken', () => {
         code: 'ENOENT',
       });
     });
-    await renameUnlessTaken(at('a.txt'), at('b.txt'));
+    await renameUnlessTaken(at('a.txt'), at('b.txt'), 'linux');
     assert.deepStrictEqual(listed(), ['b.txt']);
     assert.strictEqual(fs.readFileSync(at('b.txt'), 'utf8'), 'a');
   });
@@ -155,7 +160,7 @@ suite('renameUnlessTaken', () => {
       await link(from, to);
       throw Object.assign(new Error('EIO: i/o error, link'), { code: 'EIO' });
     });
-    await renameUnlessTaken(at('a.txt'), at('b.txt'));
+    await renameUnlessTaken(at('a.txt'), at('b.txt'), 'linux');
     assert.deepStrictEqual(listed(), ['b.txt']);
   });
 
@@ -199,7 +204,7 @@ suite('renameUnlessTaken', () => {
       }
       return lstat(file, options);
     });
-    await renameUnlessTaken(at('a.txt'), at('b.txt'));
+    await renameUnlessTaken(at('a.txt'), at('b.txt'), 'linux');
     assert.deepStrictEqual(listed(), ['b.txt']);
   });
 
@@ -209,7 +214,7 @@ suite('renameUnlessTaken', () => {
       fs.writeFileSync(to, 'b');
       throw Object.assign(new Error('EIO: i/o error, link'), { code: 'EIO' });
     });
-    await assert.rejects(renameUnlessTaken(at('a.txt'), at('b.txt')), {
+    await assert.rejects(renameUnlessTaken(at('a.txt'), at('b.txt'), 'linux'), {
       code: 'EEXIST',
     });
     assert.deepStrictEqual(
@@ -228,13 +233,13 @@ suite('renameUnlessTaken', () => {
       fs.writeFileSync(from, 'new');
     });
     fs.writeFileSync(at('a.txt'), 'a');
-    await renameUnlessTaken(at('a.txt'), at('b.txt'));
+    await renameUnlessTaken(at('a.txt'), at('b.txt'), 'linux');
     const lstat = fs.promises.lstat.bind(fs.promises);
     vi.spyOn(fs.promises, 'lstat').mockImplementation(async (file, options) =>
       Object.assign(await lstat(file, options), { ino: 0n, dev: 1n }),
     );
     fs.writeFileSync(at('c.txt'), 'c');
-    await renameUnlessTaken(at('c.txt'), at('d.txt'));
+    await renameUnlessTaken(at('c.txt'), at('d.txt'), 'linux');
     assert.deepStrictEqual(
       ['a.txt', 'b.txt', 'c.txt', 'd.txt'].map((name) =>
         fs.readFileSync(at(name), 'utf8'),
@@ -250,9 +255,165 @@ suite('renameUnlessTaken', () => {
         code: 'EBUSY',
       }),
     );
-    await assert.rejects(renameUnlessTaken(at('a.txt'), at('b.txt')), {
+    await assert.rejects(renameUnlessTaken(at('a.txt'), at('b.txt'), 'linux'), {
       code: 'EBUSY',
     });
     assert.deepStrictEqual(listed(), ['a.txt']);
   });
+
+  test('refuses a case-differing name when file identities are absent and both entries exist in the folder', async () => {
+    fs.writeFileSync(at('foo.txt'), 'one');
+    const lstat = fs.promises.lstat.bind(fs.promises);
+    vi.spyOn(fs.promises, 'lstat').mockImplementation(async (file, options) =>
+      Object.assign(await lstat(at('foo.txt'), options), { ino: 0n, dev: 1n }),
+    );
+    const readdir = fs.promises.readdir.bind(fs.promises);
+    vi.spyOn(fs.promises, 'readdir').mockImplementation(async (dir, options) =>
+      Object.assign(await readdir(dir, options), {
+        0: 'foo.txt',
+        1: 'Foo.txt',
+        length: 2,
+      }),
+    );
+    const rename = vi.spyOn(fs.promises, 'rename');
+
+    await assert.rejects(renameUnlessTaken(at('foo.txt'), at('Foo.txt')), {
+      code: 'EEXIST',
+    });
+    assert.strictEqual(rename.mock.calls.length, 0);
+  });
+
+  test('refuses a case-differing hard link that shares an inode with the source', async () => {
+    fs.writeFileSync(at('foo.txt'), 'same');
+    const lstat = fs.promises.lstat.bind(fs.promises);
+    const stats = await lstat(at('foo.txt'), { bigint: true });
+    vi.spyOn(fs.promises, 'lstat').mockResolvedValue(stats);
+    const readdir = fs.promises.readdir.bind(fs.promises);
+    vi.spyOn(fs.promises, 'readdir').mockImplementation(async (dir, options) =>
+      Object.assign(await readdir(dir, options), {
+        0: 'foo.txt',
+        1: 'Foo.txt',
+        length: 2,
+      }),
+    );
+    const rename = vi.spyOn(fs.promises, 'rename');
+
+    await assert.rejects(renameUnlessTaken(at('foo.txt'), at('Foo.txt')), {
+      code: 'EEXIST',
+    });
+    assert.strictEqual(rename.mock.calls.length, 0);
+  });
+
+  test('refuses overwriting across different parent directories whose names differ only in case', async () => {
+    fs.mkdirSync(at('one'));
+    fs.writeFileSync(path.join(at('one'), 'a.txt'), 'one');
+    const lstat = fs.promises.lstat.bind(fs.promises);
+    vi.spyOn(fs.promises, 'lstat').mockImplementation(async (file, options) =>
+      Object.assign(await lstat(path.join(at('one'), 'a.txt'), options), {
+        ino: 0n,
+        dev: 1n,
+      }),
+    );
+
+    await assert.rejects(
+      renameUnlessTaken(
+        path.join(at('one'), 'a.txt'),
+        path.join(at('One'), 'A.txt'),
+      ),
+      { code: 'EEXIST' },
+    );
+  });
+
+  test('removes the old case-differing name on a case-sensitive drive when a hard link succeeded before throwing EIO', async () => {
+    fs.writeFileSync(at('a.txt'), 'a');
+    vi.spyOn(fs.promises, 'link').mockRejectedValueOnce(
+      Object.assign(new Error('EIO: i/o error, link'), { code: 'EIO' }),
+    );
+    const lstat = fs.promises.lstat.bind(fs.promises);
+    const stats = await lstat(at('a.txt'), { bigint: true });
+    let checked = false;
+    vi.spyOn(fs.promises, 'lstat').mockImplementation(async (file, options) => {
+      if (String(file) === at('A.txt') && !checked) {
+        checked = true;
+        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      }
+      return String(file) === at('a.txt') || String(file) === at('A.txt')
+        ? stats
+        : lstat(file, options);
+    });
+    vi.spyOn(fs.promises, 'rename').mockResolvedValueOnce(undefined);
+    const readdir = fs.promises.readdir.bind(fs.promises);
+    vi.spyOn(fs.promises, 'readdir').mockImplementation(async (dir, options) =>
+      Object.assign(await readdir(dir, options), {
+        0: 'a.txt',
+        1: 'A.txt',
+        length: 2,
+      }),
+    );
+    const unlinked: string[] = [];
+    vi.spyOn(fs.promises, 'unlink').mockImplementation(async (file) => {
+      unlinked.push(String(file));
+    });
+
+    await renameUnlessTaken(at('a.txt'), at('A.txt'), 'linux');
+
+    assert.deepStrictEqual(unlinked, [at('a.txt')]);
+  });
+
+  test.skipIf(process.platform !== 'win32')(
+    'renames a read-only file on Windows without hard linking or unlinking, preserves read-only mode, and refuses concurrent or missing targets atomically without falling back to rename',
+    async () => {
+      fs.writeFileSync(at('a.txt'), 'locked');
+      fs.chmodSync(at('a.txt'), 0o444);
+      const link = vi.spyOn(fs.promises, 'link');
+      const unlink = vi.spyOn(fs.promises, 'unlink');
+
+      await renameUnlessTaken(at('a.txt'), at('b.txt'));
+      await renameUnlessTaken(at('b.txt'), at('B.txt'));
+
+      assert.strictEqual(link.mock.calls.length, 0);
+      assert.strictEqual(unlink.mock.calls.length, 0);
+      assert.deepStrictEqual(listed(), ['B.txt']);
+      assert.strictEqual(fs.readFileSync(at('B.txt'), 'utf8'), 'locked');
+      assert.strictEqual(fs.statSync(at('B.txt')).mode & 0o200, 0);
+
+      fs.writeFileSync(at('taken.txt'), 'theirs');
+      const lstat = fs.promises.lstat.bind(fs.promises);
+      vi.spyOn(fs.promises, 'lstat').mockImplementation((file, options) =>
+        String(file) === at('taken.txt')
+          ? Promise.reject(
+              Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+            )
+          : lstat(file, options),
+      );
+      const rename = vi.spyOn(fs.promises, 'rename');
+      await assert.rejects(renameUnlessTaken(at('B.txt'), at('taken.txt')), {
+        code: 'EEXIST',
+      });
+      await assert.rejects(
+        renameUnlessTaken(at('B.txt'), path.join(at('missing'), 'c.txt')),
+        { code: 'ENOENT' },
+      );
+      assert.strictEqual(rename.mock.calls.length, 0);
+      assert.strictEqual(fs.readFileSync(at('taken.txt'), 'utf8'), 'theirs');
+    },
+  );
+
+  test.skipIf(process.platform !== 'win32')(
+    'rejects with EBUSY when renaming a file held exclusively open on Windows, without calling fs.promises.rename',
+    async () => {
+      fs.writeFileSync(at('a.txt'), 'held');
+      const rename = vi.spyOn(fs.promises, 'rename');
+      const release = holdAlone(at('a.txt'));
+      try {
+        await assert.rejects(renameUnlessTaken(at('a.txt'), at('b.txt')), {
+          code: 'EBUSY',
+        });
+      } finally {
+        release();
+      }
+      assert.strictEqual(rename.mock.calls.length, 0);
+      assert.deepStrictEqual(listed(), ['a.txt']);
+    },
+  );
 });

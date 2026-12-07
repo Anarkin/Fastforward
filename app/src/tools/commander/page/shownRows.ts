@@ -67,7 +67,8 @@ export function filteredRows(
 ): readonly Row[] {
   return narrows(filter)
     ? rows.filter(
-        (row) => row.entry === undefined || matchesFilter(filter, row.key),
+        (row) =>
+          row.entry === undefined || matchesFilter(filter, row.entry.name),
       )
     : rows;
 }

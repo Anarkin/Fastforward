@@ -5,7 +5,7 @@ import {
   duplicateRows,
   filteredRows,
 } from '../../../../../tools/commander/page/shownRows';
-import { rowsOf } from '../../../../../tools/commander/page/listing';
+import { flatRowOf, rowsOf } from '../../../../../tools/commander/page/listing';
 import type { Sort } from '../../../../../tools/commander/shared/sorts';
 import { entry, filterRow } from './listingFixtures';
 
@@ -24,6 +24,17 @@ suite('Filtering the rows of a side', () => {
       ['..', 'Report-Q3-2024.xlsx', 'report.md'],
     );
     assert.strictEqual(filteredRows(rows, plainFilter('')), rows);
+  });
+
+  test('matches flat rows by file name rather than their folder prefix', () => {
+    const flatRows = [
+      flatRowOf(entry('readme.md'), 'secret/'),
+      flatRowOf(entry('secret.txt'), 'docs/'),
+    ];
+    assert.deepStrictEqual(
+      filteredRows(flatRows, plainFilter('secret')).map((each) => each.key),
+      ['docs/secret.txt'],
+    );
   });
 });
 

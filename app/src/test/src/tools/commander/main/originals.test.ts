@@ -62,4 +62,29 @@ suite('Originals of a move into an archive', () => {
     ]);
     assert.deepStrictEqual(left(at('moved')), ['a.txt', 'sub', 'sub/new.txt']);
   });
+
+  test('does not recurse into or delete a mounted folder or its contents when removing originals', async () => {
+    write(at('moved', 'a.txt'), 'a');
+    write(at('moved', 'mounted', 'on-volume.txt'), 'kept');
+    const mounted = at('moved', 'mounted');
+
+    const stock = await stockOf(at('moved'), async (item) => item === mounted);
+
+    assert.deepStrictEqual(await stock.remove(), [mounted, at('moved')]);
+    assert.deepStrictEqual(left(at('moved')), [
+      'mounted',
+      'mounted/on-volume.txt',
+    ]);
+    assert.strictEqual(
+      fs.readFileSync(at('moved', 'mounted', 'on-volume.txt'), 'utf8'),
+      'kept',
+    );
+
+    const direct = await stockOf(mounted, async (item) => item === mounted);
+    assert.deepStrictEqual(await direct.remove(), [mounted]);
+    assert.strictEqual(
+      fs.readFileSync(at('moved', 'mounted', 'on-volume.txt'), 'utf8'),
+      'kept',
+    );
+  });
 });

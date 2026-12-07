@@ -10,6 +10,7 @@ import type {
   TransferProgress,
 } from '../shared/transfers';
 import { strings } from '../../../lib/shared/strings';
+import { unlinked } from './deletion';
 import { fileIdOf } from './fileIds';
 import { linkFolderTest, type LinkFolder } from './linkFolders';
 import { reasonOf } from '../../../lib/main/reasons';
@@ -549,11 +550,11 @@ class Transfer {
         await fs.promises.rename(into, target);
       }
       if (this.plan.move) {
-        await fs.promises.unlink(source);
+        await unlinked(source);
       }
     } catch (error) {
       if (into !== target) {
-        await fs.promises.rm(into, { force: true }).catch(ignored);
+        await unlinked(into).catch(ignored);
       }
       this.failed(name, error);
     }
@@ -571,9 +572,12 @@ class Transfer {
     const bytesBefore = this.bytes;
     const size = Number(stats.size);
     const into = partOf(target);
+    const mode = Number(stats.mode) & 0o7777;
+    const readOnly = (mode & ownerWrites) === 0;
     try {
+      let copiedInPieces = false;
       if (size >= (this.options.piecesFrom ?? 16 * 1024 * 1024)) {
-        await this.copyLarge(source, into, stats);
+        copiedInPieces = await this.copyLarge(source, into);
       } else {
         await fs.promises.copyFile(
           source,
@@ -581,12 +585,18 @@ class Transfer {
           fs.constants.COPYFILE_FICLONE | fs.constants.COPYFILE_EXCL,
         );
       }
+      if (process.platform === 'win32' && readOnly && !copiedInPieces) {
+        await fs.promises.chmod(into, mode | ownerWrites).catch(ignored);
+      }
       await fs.promises.utimes(into, stats.atime, stats.mtime).catch(ignored);
+      if (copiedInPieces || (process.platform === 'win32' && readOnly)) {
+        await fs.promises.chmod(into, mode).catch(ignored);
+      }
       await (overwrite
         ? fs.promises.rename(into, target)
         : renameUnlessTaken(into, target));
     } catch (error) {
-      await fs.promises.rm(into, { force: true }).catch(ignored);
+      await unlinked(into).catch(ignored);
       if (error instanceof Stopped) {
         throw error;
       }
@@ -606,17 +616,13 @@ class Transfer {
         this.events.failed(name, strings.commander.changedWhileMoved);
         return;
       }
-      await fs.promises
-        .unlink(source)
-        .catch((error: unknown) => this.failed(name, error));
+      await unlinked(source).catch((error: unknown) =>
+        this.failed(name, error),
+      );
     }
   }
 
-  private async copyLarge(
-    source: string,
-    target: string,
-    stats: BigIntStats,
-  ): Promise<void> {
+  private async copyLarge(source: string, target: string): Promise<boolean> {
     if (this.options.cloning ?? true) {
       try {
         await fs.promises.copyFile(
@@ -624,21 +630,18 @@ class Transfer {
           target,
           fs.constants.COPYFILE_FICLONE_FORCE | fs.constants.COPYFILE_EXCL,
         );
-        return;
+        return false;
       } catch (error) {
         if (codeOf(error) === 'EEXIST') {
           throw error;
         }
       }
     }
-    await this.copyInPieces(source, target, stats);
+    await this.copyInPieces(source, target);
+    return true;
   }
 
-  private async copyInPieces(
-    source: string,
-    target: string,
-    stats: BigIntStats,
-  ): Promise<void> {
+  private async copyInPieces(source: string, target: string): Promise<void> {
     const pieceBytes = this.options.pieceBytes ?? 1024 * 1024;
     const input = await fs.promises.open(source, 'r');
     let output: FileHandle | undefined;
@@ -669,14 +672,11 @@ class Transfer {
       await output.close();
       output = undefined;
       await keptMark(source, target);
-      await fs.promises
-        .chmod(target, Number(stats.mode) & 0o7777)
-        .catch(ignored);
     } catch (error) {
       await output?.close().catch(ignored);
       output = undefined;
       if (made) {
-        await fs.promises.rm(target, { force: true }).catch(ignored);
+        await unlinked(target).catch(ignored);
       }
       throw error;
     } finally {

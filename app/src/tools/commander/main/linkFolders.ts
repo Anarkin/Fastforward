@@ -40,8 +40,21 @@ async function windowsLinkFolder(
   );
 }
 
+async function posixLinkFolder(item: string): Promise<boolean> {
+  const resolved = path.resolve(item);
+  const parent = path.dirname(resolved);
+  if (parent === resolved) {
+    return false;
+  }
+  const [here, up] = await Promise.all([
+    fs.promises.lstat(resolved, { bigint: true }).catch(() => undefined),
+    fs.promises.stat(parent, { bigint: true }).catch(() => undefined),
+  ]);
+  return here !== undefined && up !== undefined && here.dev !== up.dev;
+}
+
 export function linkFolderTest(
   platform: NodeJS.Platform = process.platform,
 ): LinkFolder {
-  return platform === 'win32' ? windowsLinkFolder : async () => false;
+  return platform === 'win32' ? windowsLinkFolder : posixLinkFolder;
 }

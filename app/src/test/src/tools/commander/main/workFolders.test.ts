@@ -1,9 +1,10 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterEach, beforeEach, suite, test } from 'vitest';
+import { afterEach, beforeEach, suite, test, vi } from 'vitest';
 import {
   markCopy,
+  removed,
   workFolders,
 } from '../../../../../tools/commander/main/workFolders';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
@@ -16,6 +17,7 @@ suite('The work folders of archives', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     removeFolder(folder);
   });
 
@@ -102,5 +104,49 @@ suite('The work folders of archives', () => {
       [{ copy, archive: path.join(folder, 'a.zip'), name: 'docs/notes.txt' }],
     );
     assert.ok(fs.existsSync(copy));
+  });
+
+  test('removes read-only files and folders without following symlinks or recursing into mounted folders', async () => {
+    const work = path.join(folder, 'work');
+    const nested = path.join(work, 'sub');
+    const locked = path.join(nested, 'locked.txt');
+    const mounted = path.join(work, 'mounted');
+    const onMount = path.join(mounted, 'on-volume.txt');
+    const outside = path.join(folder, 'outside');
+    fs.mkdirSync(nested, { recursive: true });
+    fs.mkdirSync(mounted);
+    fs.mkdirSync(outside);
+    fs.writeFileSync(locked, 'locked');
+    fs.chmodSync(locked, 0o444);
+    fs.writeFileSync(onMount, 'on volume');
+    fs.writeFileSync(path.join(outside, 'kept.txt'), 'kept');
+    fs.symlinkSync(outside, path.join(work, 'link'), 'junction');
+    if (process.platform !== 'win32') {
+      fs.chmodSync(nested, 0o555);
+    }
+
+    const unlink = fs.promises.unlink.bind(fs.promises);
+    if (process.platform === 'win32') {
+      vi.spyOn(fs.promises, 'unlink').mockImplementation(async (file) => {
+        if ((fs.lstatSync(String(file)).mode & 0o200) === 0) {
+          throw Object.assign(new Error('EPERM: operation not permitted'), {
+            code: 'EPERM',
+          });
+        }
+        return unlink(file);
+      });
+    }
+
+    await removed(work, async (item) => item === mounted);
+
+    vi.restoreAllMocks();
+    assert.strictEqual(fs.existsSync(locked), false);
+    assert.strictEqual(fs.existsSync(nested), false);
+    assert.strictEqual(fs.existsSync(path.join(work, 'link')), false);
+    assert.strictEqual(fs.readFileSync(onMount, 'utf8'), 'on volume');
+    assert.strictEqual(
+      fs.readFileSync(path.join(outside, 'kept.txt'), 'utf8'),
+      'kept',
+    );
   });
 });
