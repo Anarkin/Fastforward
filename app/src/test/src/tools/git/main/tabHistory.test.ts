@@ -8,14 +8,14 @@ import {
   refsKeepHistory,
   tipsInGitOrder,
 } from '../../../../../tools/git/main/tabHistory';
-import { Commits } from '../../../../../tools/git/main/commits';
+import { commitsOf } from '../../../../../tools/git/main/commitsBuilder';
 import { at, history } from './tabStateFixtures';
 
 suite('Tab history', () => {
   test('knows whether the history is loaded, until it is forgotten', () => {
     const tab = newTabState();
     assert.strictEqual(historyLoaded(tab), false);
-    loadHistory(tab, Commits.of(history), { name: 'main', commit: 'c' }, []);
+    loadHistory(tab, commitsOf(history), { name: 'main', commit: 'c' }, []);
     assert.strictEqual(historyLoaded(tab), true);
     forgetHistory(tab);
     assert.strictEqual(historyLoaded(tab), false);
@@ -25,7 +25,7 @@ suite('Tab history', () => {
     const tab = newTabState();
     const main = { name: 'main', commit: 'c' };
     assert.strictEqual(refsKeepHistory(tab, main, [], false), false);
-    loadHistory(tab, Commits.of(history), main, [at('c')]);
+    loadHistory(tab, commitsOf(history), main, [at('c')]);
     assert.strictEqual(
       refsKeepHistory(tab, main, [at('c'), at('b')], false),
       true,
@@ -56,7 +56,7 @@ suite('Tab history', () => {
     };
     loadHistory(
       tab,
-      Commits.of([{ hash: 's', parents: ['c'] }, ...history]),
+      commitsOf([{ hash: 's', parents: ['c'] }, ...history]),
       main,
       [at('c')],
       [stash],
@@ -66,7 +66,7 @@ suite('Tab history', () => {
       true,
     );
     assert.strictEqual(refsKeepHistory(tab, main, [at('c')], false), false);
-    loadHistory(tab, Commits.of(history), main, [at('c')]);
+    loadHistory(tab, commitsOf(history), main, [at('c')]);
     assert.strictEqual(
       refsKeepHistory(tab, main, [at('c')], false, [stash]),
       false,
@@ -88,7 +88,7 @@ suite('Tab history', () => {
     };
     loadHistory(
       tab,
-      Commits.of([{ hash: 's', parents: ['c'] }, ...history]),
+      commitsOf([{ hash: 's', parents: ['c'] }, ...history]),
       main,
       [at('c')],
       [stash],
@@ -103,7 +103,7 @@ suite('Tab history', () => {
     );
     loadHistory(
       tab,
-      Commits.of([{ hash: 's', parents: ['c', 'i'] }, ...history]),
+      commitsOf([{ hash: 's', parents: ['c', 'i'] }, ...history]),
       main,
       [at('c'), at('s')],
     );
@@ -131,7 +131,7 @@ suite('Tab history', () => {
       ['a', 10],
     ]);
     const tab = newTabState();
-    loadHistory(tab, Commits.of(tied), main, refs, [], sameTime);
+    loadHistory(tab, commitsOf(tied), main, refs, [], sameTime);
     assert.strictEqual(
       refsKeepHistory(tab, main, refs, false, [], sameTime),
       true,
@@ -157,7 +157,7 @@ suite('Tab history', () => {
     );
     const detached = { commit: 'x' };
     const [a, c, x] = tied;
-    loadHistory(tab, Commits.of([c, a, x]), detached, refs, [], sameTime);
+    loadHistory(tab, commitsOf([c, a, x]), detached, refs, [], sameTime);
     const renamed = [
       { ...at('a'), name: 'main' },
       { ...at('c'), name: 'zzz' },

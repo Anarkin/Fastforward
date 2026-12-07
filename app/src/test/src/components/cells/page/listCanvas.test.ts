@@ -72,6 +72,7 @@ suite('List canvas', () => {
     };
     const makeSurface = (tag: string) => ({
       device: fakeDevice,
+      canvas: { parentElement: null as HTMLElement | null },
       sized: () => {},
       texturedBy: () => {},
       frame: { reset: () => {}, rect: () => {}, tile: () => {} },
@@ -81,7 +82,10 @@ suite('List canvas', () => {
     });
     let currentSurface = makeSurface('swapped1');
     Reflect.set(list, 'held', {
-      in: () => currentSurface,
+      in: (el: HTMLElement) => {
+        currentSurface.canvas.parentElement = el;
+        return currentSurface;
+      },
       dispose: () => {},
     });
     class FakeOffscreen {
@@ -95,6 +99,11 @@ suite('List canvas', () => {
           fillStyle: '',
           font: '',
           letterSpacing: '',
+          save: () => {},
+          restore: () => {},
+          beginPath: () => {},
+          rect: () => {},
+          clip: () => {},
           fillRect: () => {},
           fillText: () => {},
           measureText: () => ({ width: 8 }),
@@ -134,6 +143,16 @@ suite('List canvas', () => {
       assert.ok(thirdView !== undefined);
       assert.strictEqual(list.rowsFor('k', 'owner').size, 0);
       assert.strictEqual(list.present(thirdView, shown(row), 'frame'), 'drawn');
+      assert.strictEqual(list.present(thirdView, shown(row), 'frame'), 'same');
+
+      const remountedHost = dom.window.document.createElement('div');
+      parent.append(remountedHost);
+      const remountedView = list.viewOf(remountedHost, container, 1, 24);
+      assert.ok(remountedView !== undefined);
+      assert.strictEqual(
+        list.present(remountedView, shown(row), 'frame'),
+        'drawn',
+      );
     } finally {
       vi.unstubAllGlobals();
     }

@@ -69,7 +69,12 @@ export class GlyphAtlas implements GlyphPainter {
       ? (cells * advance - (stage.measureText(shown).width + spacing)) / 2
       : 0;
     stage.fillStyle = style.ink;
+    stage.save();
+    stage.beginPath();
+    stage.rect(x, 0, width, this.tileHeight);
+    stage.clip();
     stage.fillText(shown, x + this.padX + shift + left, this.padY + baseline);
+    stage.restore();
   }
 
   upload(shelf: number): void {

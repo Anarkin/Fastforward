@@ -1,7 +1,10 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { Commits } from '../../../../../tools/git/main/commits';
-import { CommitsBuilder } from '../../../../../tools/git/main/commitsBuilder';
+import {
+  CommitsBuilder,
+  commitsOf,
+} from '../../../../../tools/git/main/commitsBuilder';
 import {
   keepsTiedOrder,
   ranksOf,
@@ -33,7 +36,7 @@ function extended(
   tips: readonly string[],
   oldTimes: Readonly<Record<string, number>> = { c2: 30, s1: 25 },
 ) {
-  const history = Commits.of(older);
+  const history = commitsOf(older);
   return onTopOf(
     history,
     topOfExtension({
@@ -47,7 +50,7 @@ function extended(
 }
 
 function joined(newer: readonly { hash: string; parents: string[] }[]) {
-  return entriesOf(Commits.of([...newer, ...older]));
+  return entriesOf(commitsOf([...newer, ...older]));
 }
 
 suite('Extending a history', () => {
@@ -163,7 +166,7 @@ suite('Extending a history among its newest commits', () => {
     belowTimes: Readonly<Record<string, number>> = { c0: 10 },
     tips: readonly string[] = ['m'],
   ) {
-    const history = Commits.of(line);
+    const history = commitsOf(line);
     return onTopOf(
       history,
       topOfRegion({
@@ -185,7 +188,7 @@ suite('Extending a history among its newest commits', () => {
     assert.deepStrictEqual(
       entriesOf(history),
       entriesOf(
-        Commits.of([
+        commitsOf([
           { hash: 'm', parents: ['c2', 'f1'] },
           { hash: 'c2', parents: ['c1'] },
           { hash: 'c1', parents: ['c0'] },
@@ -257,7 +260,7 @@ suite('Extending a history among its newest commits', () => {
 
   test('leaves it to be read again when git takes old tips of the same time below the newest in another order than the history has them', () => {
     const below = {
-      older: Commits.of([
+      older: commitsOf([
         { hash: 'h', parents: ['c0'] },
         { hash: 'p', parents: ['c0'] },
         { hash: 'q', parents: ['c0'] },
@@ -283,7 +286,7 @@ suite('Extending a history among its newest commits', () => {
 
   test('leaves it to be read again when an old tip just below the newest is built on and shares its time with another old tip, as git queues it only once the commit on it is out', () => {
     const builtOn = {
-      older: Commits.of([
+      older: commitsOf([
         { hash: 'p', parents: ['c0'] },
         { hash: 'a', parents: ['c0'] },
         { hash: 'c0', parents: [] },

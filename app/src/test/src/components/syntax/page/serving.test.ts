@@ -1,9 +1,17 @@
 import * as assert from 'node:assert';
-import { suite, test } from 'vitest';
+import type { HighlighterCore } from 'shiki/core';
+import { suite, test, vi } from 'vitest';
 import { partLines } from '../../../../../components/syntax/page/parts';
 import { waitFor } from '../../../../helpers/fixtures';
-import { syntaxRanges, sideKeys, warmsUpTheGrammar } from './fixtures';
+import {
+  assertNotLoaded,
+  syntaxRanges,
+  sideKeys,
+  warmsUpTheGrammar,
+} from './fixtures';
+import * as grammarsModule from '../../../../../components/syntax/page/grammars';
 import { loadLanguages } from '../../../../../components/syntax/page/grammars';
+import * as sourcesModule from '../../../../../components/syntax/page/sources';
 import {
   sendUncaught,
   serveColoring,
@@ -162,5 +170,88 @@ suite('Coloring away from the page', () => {
     sendUncaught((message) => posted.push(message))(uncaught);
     assert.ok(uncaught.defaultPrevented);
     assert.deepStrictEqual(posted, [{ type: 'failed', message: error.stack }]);
+  });
+
+  test('releases completed color jobs from the active job table so later stop messages do not invoke finished handlers', async () => {
+    await loadLanguages(['typescript']);
+    let stopCalls = 0;
+    const original = sourcesModule.startColoring;
+    const spy = vi
+      .spyOn(sourcesModule, 'startColoring')
+      .mockImplementation((...args) => {
+        const stop = original(...args);
+        return () => {
+          stopCalls += 1;
+          stop();
+        };
+      });
+    try {
+      const { serve, run } = served();
+      serve({
+        type: 'color',
+        job: 99,
+        sources: [
+          {
+            language: 'typescript',
+            lines: ['const releasedColorJob = 1;'],
+            keys: ['0:0'],
+          },
+        ],
+      });
+      run();
+      serve({ type: 'stop', job: 99 });
+      assert.strictEqual(stopCalls, 0);
+
+      serve({
+        type: 'color',
+        job: 100,
+        sources: [
+          {
+            language: 'typescript',
+            lines: ['const releasedColorJob = 1;'],
+            keys: ['0:0'],
+          },
+        ],
+      });
+      serve({ type: 'stop', job: 100 });
+      assert.strictEqual(stopCalls, 0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('publishes cached colors when another job warms the cache before loadLanguages resolves after a grammar bump', async () => {
+    await assertNotLoaded('perl');
+    const source = {
+      language: 'perl',
+      lines: ['my $cachedMidLoad = 1;'],
+      keys: ['0:0'],
+    };
+    const deferred = Promise.withResolvers<HighlighterCore>();
+    const loadSpy = vi
+      .spyOn(grammarsModule, 'loadLanguages')
+      .mockReturnValueOnce(deferred.promise);
+    const { posted, serve, run } = served();
+    try {
+      serve({ type: 'color', job: 101, sources: [source] });
+    } finally {
+      loadSpy.mockRestore();
+    }
+    serve({ type: 'color', job: 102, sources: [source] });
+    const highlighter = await loadLanguages(['perl']);
+    run();
+    posted.length = 0;
+
+    deferred.resolve(highlighter);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    run();
+    const published = posted.filter(
+      (message) => message.type === 'colors' && message.job === 101,
+    );
+    assert.strictEqual(published.length, 1);
+    assert.deepStrictEqual(
+      published[0]?.type === 'colors' ? published[0].ranges[0]?.[0] : undefined,
+      '0:0',
+    );
   });
 });

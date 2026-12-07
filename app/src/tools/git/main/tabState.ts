@@ -1,6 +1,7 @@
 import type { Stash } from './stashes';
 import type { WorkingTree } from './workingTree';
-import { Commits } from './commits';
+import type { Commits } from './commits';
+import { commitsOf } from './commitsBuilder';
 import { Graph } from './graph';
 import {
   showHistory,
@@ -85,7 +86,7 @@ export function newTabState(): TabState {
   };
 }
 
-const noCommits = Commits.of([]);
+const noCommits = commitsOf([]);
 const noneShown = showHistory(noCommits, new Set(), () => false);
 
 export function select(tab: TabState, hash: string | undefined): void {

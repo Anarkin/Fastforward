@@ -237,6 +237,9 @@ function placed(
     frame.missing++;
     return;
   }
+  if (tile < 0) {
+    return;
+  }
   const cell = left + Math.round((column - first) * tiles.metrics.advance);
   const cut = withinCell ? tiles.padX : 0;
   frame.tile(
@@ -265,7 +268,7 @@ export function drawDigits(
     const tile = known < 0 ? tiles.ascii(style, code) : known;
     if (tile === notDrawn) {
       frame.missing++;
-    } else {
+    } else if (tile >= 0) {
       frame.tile(
         right - (digits.length - at) * advance - tiles.padX,
         y - tiles.padY,
@@ -321,15 +324,7 @@ export function drawSign(
     mark === undefined && !selected
       ? mutedStyle(drawing, tint)
       : controlStyle(drawing, tint, mark, selected);
-  placed(
-    drawing,
-    style,
-    tiles.known(style, sign) ??
-      tiles.glyph(style, sign, sign, { cells: 1, centered: false, scale: 1 }),
-    column,
-    y,
-    true,
-  );
+  placed(drawing, style, tiles.sign(style, sign), column, y, true);
 }
 
 export function drawDot(
@@ -433,8 +428,7 @@ function drawText(
         const tile =
           tiles.known(style, cluster) ?? glyphOf(drawing, style, cluster);
         placed(drawing, style, tile, column, y);
-        column +=
-          tile === notDrawn ? cellsOf(drawing, cluster) : tiles.cells[tile];
+        column += tile < 0 ? cellsOf(drawing, cluster) : tiles.cells[tile];
       }
     }
   }
@@ -469,7 +463,7 @@ function drawInvisible(
     } else {
       const tile = tiles.known(style, text) ?? glyphOf(drawing, style, text);
       placed(drawing, style, tile, column, y);
-      column += tile === notDrawn ? cellsOf(drawing, text) : tiles.cells[tile];
+      column += tile < 0 ? cellsOf(drawing, text) : tiles.cells[tile];
     }
   }
   return column;

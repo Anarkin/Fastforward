@@ -7,7 +7,7 @@ import {
   firstPage,
 } from '../../../../../tools/git/main/tabLayout';
 import { keep, replayOf } from '../../../../../tools/git/main/tabReplay';
-import { Commits } from '../../../../../tools/git/main/commits';
+import { commitsOf } from '../../../../../tools/git/main/commitsBuilder';
 import { history, laidOut } from './tabStateFixtures';
 
 suite('Tab replay', () => {
@@ -90,7 +90,7 @@ suite('Tab replay', () => {
 
   test('replays no files, diff or tree of a commit no longer selected', () => {
     const tab = newTabState();
-    loadHistory(tab, Commits.of(history), undefined, []);
+    loadHistory(tab, commitsOf(history), undefined, []);
     select(tab, 'a');
     keep(tab.shown, { type: 'files', hash: 'a', files: [] });
     keep(tab.shown, { type: 'diff', hash: 'a', path: 'x', patch: '' });

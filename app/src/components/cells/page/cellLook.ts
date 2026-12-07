@@ -1,4 +1,10 @@
-import { filled, over, parsedColor, type Rgba } from './cellColors';
+import {
+  filled,
+  over,
+  parsedColor,
+  tryParsedColor,
+  type Rgba,
+} from './cellColors';
 import type { CellMetrics } from './glyphTiles';
 import { probed } from './listLooks';
 import type { TextLook } from './textCells';
@@ -38,14 +44,104 @@ export function groundUnder(element: Element): Rgba {
   );
 }
 
-const gradient =
-  /linear-gradient\(\s*((?:rgba?|color|hsla?|oklch|oklab|lab|lch)\([^)]*\)|#[\da-f]+|[a-z]+)/gi;
+const gradientOpen = /linear-gradient\(/gi;
+
+const gradientDirection =
+  /^(?:to\s+[a-z]+|in\s+[a-z-]+|[+-]?\d*\.?\d+(?:e[-+]?\d+)?(?:deg|rad|grad|turn)(?:\s|$)|[+-]?0(?:\s|$))/i;
+
+function splitTopLevel(content: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let at = 0; at < content.length; at++) {
+    const ch = content[at];
+    if (ch === '(') {
+      depth++;
+    } else if (ch === ')') {
+      depth = Math.max(0, depth - 1);
+    } else if (ch === ',' && depth === 0) {
+      parts.push(content.slice(start, at).trim());
+      start = at + 1;
+    }
+  }
+  parts.push(content.slice(start).trim());
+  return parts;
+}
+
+function stopColorToken(stop: string): string {
+  const trimmed = stop.trim();
+  const open = trimmed.indexOf('(');
+  const space = trimmed.search(/\s/);
+  if (open !== -1 && (space === -1 || open < space)) {
+    let depth = 0;
+    for (let at = open; at < trimmed.length; at++) {
+      if (trimmed[at] === '(') {
+        depth++;
+      } else if (trimmed[at] === ')') {
+        depth--;
+        if (depth === 0) {
+          return trimmed.slice(0, at + 1);
+        }
+      }
+    }
+    return trimmed;
+  }
+  return space === -1 ? trimmed : trimmed.slice(0, space);
+}
+
+function gradientColors(backgroundImage: string): string[] {
+  const colors: string[] = [];
+  for (const match of backgroundImage.matchAll(gradientOpen)) {
+    const from = match.index + match[0].length;
+    let depth = 1;
+    let end = from;
+    while (end < backgroundImage.length && depth > 0) {
+      const ch = backgroundImage[end];
+      if (ch === '(') {
+        depth++;
+      } else if (ch === ')') {
+        depth--;
+      }
+      end++;
+    }
+    if (depth !== 0) {
+      continue;
+    }
+    const args = splitTopLevel(backgroundImage.slice(from, end - 1));
+    const first = args[0] ?? '';
+    const stop = gradientDirection.test(first) ? (args[1] ?? '') : first;
+    if (stop !== '') {
+      colors.push(stopColorToken(stop));
+    }
+  }
+  return colors;
+}
+
+function resolvedColor(color: string): Rgba {
+  const direct = tryParsedColor(color);
+  if (direct !== undefined) {
+    return direct;
+  }
+  if (typeof document !== 'undefined' && document.documentElement !== null) {
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = color;
+    if (probe.style.backgroundColor === '') {
+      return parsedColor('');
+    }
+    document.documentElement.append(probe);
+    const computed = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const resolved = tryParsedColor(computed);
+    if (resolved !== undefined) {
+      return resolved;
+    }
+  }
+  return parsedColor(color);
+}
 
 export function tintedGround(style: CSSStyleDeclaration, under: Rgba): Rgba {
   let ground = filled(under, backgroundOf(style));
-  const tints = [...style.backgroundImage.matchAll(gradient)].map(([, color]) =>
-    parsedColor(color ?? ''),
-  );
+  const tints = gradientColors(style.backgroundImage).map(resolvedColor);
   for (const tint of tints.toReversed()) {
     ground = filled(ground, tint);
   }

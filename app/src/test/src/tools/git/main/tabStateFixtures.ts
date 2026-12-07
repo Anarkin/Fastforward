@@ -2,7 +2,7 @@ import { commitPageSize } from '../../../../../tools/git/shared/protocol';
 import { newTabState } from '../../../../../tools/git/main/tabState';
 import { loadHistory } from '../../../../../tools/git/main/tabHistory';
 import { layOutHistory } from '../../../../../tools/git/main/tabLayout';
-import { Commits } from '../../../../../tools/git/main/commits';
+import { commitsOf } from '../../../../../tools/git/main/commitsBuilder';
 import { commitInfo } from '../../../../helpers/gitValues';
 
 export const at = (commit: string) => ({
@@ -26,7 +26,7 @@ export const long = Array.from({ length: 3 * commitPageSize }, (_, i) => ({
 
 export function laidOut(entries = long) {
   const tab = newTabState();
-  loadHistory(tab, Commits.of(entries), undefined, []);
+  loadHistory(tab, commitsOf(entries), undefined, []);
   layOutHistory(tab, false, undefined);
   return tab;
 }

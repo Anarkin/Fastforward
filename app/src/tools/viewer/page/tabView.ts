@@ -9,7 +9,16 @@ import {
 import { focusSchema } from '../../../lib/page/viewFocus';
 import { textEncodings } from '../../../components/encodings/shared/textEncodings';
 import { searchSchema } from '../../../lib/shared/searchOptions';
-import { mostKeptText } from './tabSelection';
+
+export const mostKeptText = 65_536;
+
+export interface KeptViewerSelection {
+  readonly body: string;
+  readonly version?: string | undefined;
+  readonly anchor: { readonly start: number; readonly char: number };
+  readonly focus: { readonly start: number; readonly char: number };
+  readonly text: string;
+}
 
 const offset = count();
 

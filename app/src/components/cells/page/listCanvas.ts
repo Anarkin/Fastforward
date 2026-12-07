@@ -65,6 +65,7 @@ function replay(row: RowPaint, originPixels: number, into: CellFrame): void {
 export class ListCanvas<Row extends RowRecord> {
   private readonly held: HeldSurface;
   private surface: CellSurface | undefined;
+  private host: HTMLElement | undefined;
   private atlas: RunAtlas | undefined;
   private kept:
     | {
@@ -91,6 +92,10 @@ export class ListCanvas<Row extends RowRecord> {
     scale: number,
     tileHeight: number,
   ): ListView | undefined {
+    const reattached =
+      this.host !== host ||
+      (this.surface !== undefined &&
+        this.surface.canvas.parentElement !== host);
     const surface = this.held.in(host);
     if (surface === undefined) {
       return undefined;
@@ -101,7 +106,10 @@ export class ListCanvas<Row extends RowRecord> {
       this.atlas = undefined;
       this.kept = undefined;
       this.last = undefined;
+    } else if (reattached) {
+      this.last = undefined;
     }
+    this.host = host;
     if (this.atlas?.tileHeight !== tileHeight) {
       this.atlas?.dispose();
       this.atlas = new RunAtlas(surface.device, tileHeight);
@@ -192,6 +200,7 @@ export class ListCanvas<Row extends RowRecord> {
     this.held.dispose();
     this.atlas?.dispose();
     this.surface = undefined;
+    this.host = undefined;
     this.atlas = undefined;
     this.kept = undefined;
     this.last = undefined;

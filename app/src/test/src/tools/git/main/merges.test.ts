@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import type { HistoryEntry } from '../../../../../tools/git/main/history';
-import { Commits } from '../../../../../tools/git/main/commits';
+import { commitsOf } from '../../../../../tools/git/main/commitsBuilder';
 import {
   mergesHiding,
   showHistory,
@@ -32,7 +32,7 @@ function shownOf(
   isExpanded: (hash: string, isPull: boolean) => boolean,
   partial?: boolean,
 ): ShownEntry[] {
-  const commits = Commits.of(entries);
+  const commits = commitsOf(entries);
   return rowsOf(
     showHistory(
       commits,
@@ -202,7 +202,7 @@ suite('Merges shown', () => {
 suite('Positions shown', () => {
   test('places each shown commit, and none hidden or outside the history', () => {
     const { positions } = showHistory(
-      Commits.of(history),
+      commitsOf(history),
       new Set(['m']),
       () => false,
     );
@@ -218,14 +218,14 @@ suite('Positions shown', () => {
 suite('Merges hiding a commit', () => {
   test('finds the merge that brought a hidden commit in', () => {
     const shown = new Set(['m', 'a', 'c']);
-    assert.deepStrictEqual(mergesHiding(Commits.of(history), shown, 'b1'), [
+    assert.deepStrictEqual(mergesHiding(commitsOf(history), shown, 'b1'), [
       'm',
     ]);
   });
 
   test('finds nothing for a shown commit', () => {
     const shown = new Set(['m', 'a', 'c']);
-    assert.deepStrictEqual(mergesHiding(Commits.of(history), shown, 'a'), []);
+    assert.deepStrictEqual(mergesHiding(commitsOf(history), shown, 'a'), []);
   });
 
   test('finds nested merges on the way', () => {
@@ -236,7 +236,7 @@ suite('Merges hiding a commit', () => {
     ];
     const shown = new Set(['n', 'x', 'c']);
     assert.deepStrictEqual(
-      mergesHiding(Commits.of(nested), shown, 'b1').toSorted(),
+      mergesHiding(commitsOf(nested), shown, 'b1').toSorted(),
       ['m', 'n'],
     );
   });

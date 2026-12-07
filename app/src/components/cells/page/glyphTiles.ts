@@ -15,6 +15,7 @@ export interface GlyphStyle {
   readonly packed: number;
   readonly ascii: Int32Array;
   readonly others: Map<string, number>;
+  readonly signs: Map<string, number>;
 }
 
 export interface GlyphShape {
@@ -37,6 +38,8 @@ export interface GlyphPainter {
 const unknown = -1;
 
 export const notDrawn = -2;
+
+export const tooLarge = -3;
 
 const asciiCodes = 128;
 
@@ -103,6 +106,7 @@ export class GlyphTiles {
         packed: packedOf(ground),
         ascii: new Int32Array(asciiCodes).fill(unknown),
         others: new Map(),
+        signs: new Map(),
       };
       this.styles.set(key, style);
     }
@@ -115,7 +119,7 @@ export class GlyphTiles {
       return known;
     }
     const tile = this.drawn(style, String.fromCharCode(code), alone);
-    if (tile !== notDrawn) {
+    if (tile >= 0) {
       style.ascii[code] = tile;
     }
     return tile;
@@ -125,15 +129,38 @@ export class GlyphTiles {
     return style.others.get(cluster);
   }
 
+  sign(style: GlyphStyle, shown: string): number {
+    const known = style.signs.get(shown);
+    if (known !== undefined) {
+      return known;
+    }
+    const tile = this.drawn(style, shown, alone);
+    if (tile >= 0) {
+      style.signs.set(shown, tile);
+    }
+    return tile;
+  }
+
   tilesOf(cluster: string): number[] {
     const code = cluster.length === 1 ? cluster.charCodeAt(0) : asciiCodes;
-    return [...this.styles.values()]
-      .map(
-        (style) =>
-          style.others.get(cluster) ??
-          (code < asciiCodes ? style.ascii[code] : unknown),
-      )
-      .filter((tile) => tile >= 0);
+    const found: number[] = [];
+    for (const style of this.styles.values()) {
+      const other = style.others.get(cluster);
+      if (other !== undefined && other >= 0) {
+        found.push(other);
+      }
+      const sign = style.signs.get(cluster);
+      if (sign !== undefined && sign >= 0) {
+        found.push(sign);
+      }
+      if (other === undefined && code < asciiCodes) {
+        const ascii = style.ascii[code];
+        if (ascii >= 0) {
+          found.push(ascii);
+        }
+      }
+    }
+    return found;
   }
 
   glyph(
@@ -143,7 +170,7 @@ export class GlyphTiles {
     shape: GlyphShape,
   ): number {
     const tile = this.drawn(style, shown, shape);
-    if (tile !== notDrawn) {
+    if (tile >= 0) {
       style.others.set(cluster, tile);
     }
     return tile;
@@ -155,7 +182,10 @@ export class GlyphTiles {
     }
     const width =
       Math.max(1, shape.cells) * this.metrics.advance + 2 * this.padX;
-    if (this.shelfX + width > this.size) {
+    if (width > this.size || this.tileHeight > this.size) {
+      return tooLarge;
+    }
+    if (this.shelfX > 0 && this.shelfX + width > this.size) {
       this.flush();
       this.shelfX = 0;
       this.shelfY += this.tileHeight;
@@ -201,6 +231,7 @@ export class GlyphTiles {
     for (const style of this.styles.values()) {
       style.ascii.fill(unknown);
       style.others.clear();
+      style.signs.clear();
     }
     this.count = 0;
     this.generation++;

@@ -115,11 +115,11 @@ export interface CellViewShown {
 const noRows: readonly ScreenRow[] = [];
 
 export const viewKey = (
-  { font }: CellViewFont,
+  { font, dotLook }: CellViewFont,
   ratio: number,
   generation: number,
 ): string =>
-  `${font.family}|${font.char}|${font.spacing}|${ratio}|${generation}`;
+  `${font.family}|${font.char}|${font.spacing}|${dotLook?.dot ?? ''}|${dotLook?.start ?? ''}|${ratio}|${generation}`;
 
 export function dotBoxOf(
   dotLook: DotLook | undefined,
@@ -457,11 +457,15 @@ export class CellView {
       this.size?.height ?? shown.rows.length * rowHeight,
     );
     surface.clipped(this.size?.clip ?? 0);
-    const whole = paintRows(
-      this.painting,
-      { ...shown, selection: this.selecting.selection },
-      this.budgetFor(shown),
-    );
+    const budget = this.budgetFor(shown);
+    const frameShown = { ...shown, selection: this.selecting.selection };
+    let whole = paintRows(this.painting, frameShown, budget);
+    if (!whole && tiles.full && this.refills === 0) {
+      tiles.reset();
+      this.warm();
+      this.refills = 1;
+      whole = paintRows(this.painting, frameShown, budget);
+    }
     surface.draw();
     const filled = tiles.full;
     if (filled) {

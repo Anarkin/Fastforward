@@ -212,3 +212,16 @@ function concatenated(first: Uint8Array, second: Uint8Array): Uint8Array {
   joined.set(second, first.length);
   return joined;
 }
+
+export function commitsOf(
+  entries: readonly {
+    readonly hash: string;
+    readonly parents: readonly string[];
+  }[],
+): Commits {
+  const builder = new CommitsBuilder();
+  for (const { hash, parents } of entries) {
+    builder.add(Buffer.from(`${[hash, ...parents].join(' ')}\n`, 'latin1'));
+  }
+  return builder.finishNow();
+}

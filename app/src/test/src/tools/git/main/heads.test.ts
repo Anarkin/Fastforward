@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { Commits } from '../../../../../tools/git/main/commits';
+import { commitsOf } from '../../../../../tools/git/main/commitsBuilder';
 import { headsOf } from '../../../../../tools/git/main/heads';
 
 const history = [
@@ -14,7 +14,7 @@ const history = [
 suite('Branch heads', () => {
   test('finds unmerged tips, not the tips of merged branches', () => {
     const heads = headsOf(
-      Commits.of([{ hash: 'u', parents: ['c'] }, ...history]),
+      commitsOf([{ hash: 'u', parents: ['c'] }, ...history]),
     );
     assert.deepStrictEqual([...heads].toSorted(), ['m', 'u']);
   });

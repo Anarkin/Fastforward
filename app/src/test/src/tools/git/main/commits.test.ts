@@ -4,7 +4,10 @@ import * as v8 from 'node:v8';
 import * as vm from 'node:vm';
 import { suite, test } from 'vitest';
 import { Commits } from '../../../../../tools/git/main/commits';
-import { CommitsBuilder } from '../../../../../tools/git/main/commitsBuilder';
+import {
+  CommitsBuilder,
+  commitsOf,
+} from '../../../../../tools/git/main/commitsBuilder';
 import { entriesOf } from './historyFixtures';
 
 function read(chunks: readonly string[], stashes?: readonly string[]) {
@@ -50,7 +53,7 @@ async function memoryKeptBy(make: () => unknown): Promise<number> {
 
 suite('Commits read from git', () => {
   test('finds a commit by its hash, and numbers the parents outside the history after its commits', () => {
-    const commits = Commits.of([
+    const commits = commitsOf([
       { hash: 'm', parents: ['a', 'x'] },
       { hash: 'a', parents: ['y'] },
     ]);
@@ -96,7 +99,7 @@ suite('Commits read from git', () => {
 
   test('finds no commit by a string whose characters only share their low bytes with its hash, as the page may send any characters', () => {
     const hash = sha1(1);
-    const commits = Commits.of([{ hash, parents: [] }]);
+    const commits = commitsOf([{ hash, parents: [] }]);
     const forged = hash.replaceAll(/./g, (char) =>
       String.fromCharCode(char.charCodeAt(0) + 0x100),
     );
@@ -133,11 +136,11 @@ suite('Commits read from git', () => {
         ...older.slice(Math.floor(dropped / 2), dropped),
       ];
       const joined = Commits.replacingTop(
-        Commits.of(top),
-        Commits.of(older),
+        commitsOf(top),
+        commitsOf(older),
         dropped,
       );
-      const whole = Commits.of([...top, ...older.slice(dropped)]);
+      const whole = commitsOf([...top, ...older.slice(dropped)]);
       assert.deepStrictEqual(entriesOf(joined), entriesOf(whole));
       assert.strictEqual(joined.size, whole.size);
       for (let at = 0; at < whole.size; at++) {

@@ -6,7 +6,7 @@ import {
   parseHistory,
   recentTips,
 } from '../../../../../tools/git/main/history';
-import { Commits } from '../../../../../tools/git/main/commits';
+import { commitsOf } from '../../../../../tools/git/main/commitsBuilder';
 
 suite('Git rev-list parser', () => {
   test('parses hashes and parents', () => {
@@ -48,7 +48,7 @@ suite('Recent tips', () => {
 
 suite('Extending a history', () => {
   test('leaves it to be read whole without running git when no tip is new, as only new commits can build on the old tips', async () => {
-    const older = Commits.of([
+    const older = commitsOf([
       { hash: 'c1', parents: ['c0'] },
       { hash: 'c0', parents: [] },
     ]);

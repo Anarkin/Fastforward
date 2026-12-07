@@ -1,6 +1,9 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { notDrawn } from '../../../../../components/cells/page/glyphTiles';
+import {
+  notDrawn,
+  tooLarge,
+} from '../../../../../components/cells/page/glyphTiles';
 import {
   fakePainter,
   metrics,
@@ -149,6 +152,45 @@ suite('Tiles of the glyphs drawn', () => {
         tiles.generation,
       ],
       [style, letter, 2, 0],
+    );
+  });
+
+  test('refuses oversized glyphs without corrupting shelf state or marking the atlas full', () => {
+    const painter = fakePainter();
+    const tiles = tilesWith(painter, 30);
+    const style = tiles.style('plain', ground);
+
+    const huge = tiles.glyph(style, 'wide', 'wide', {
+      cells: 10,
+      centered: false,
+      scale: 1,
+    });
+    assert.strictEqual(huge, tooLarge);
+    assert.strictEqual(tiles.full, false);
+    assert.strictEqual(painter.painted.length, 0);
+
+    const fitting = tiles.ascii(style, 97);
+    assert.strictEqual(fitting, 0);
+    assert.strictEqual(tiles.us[fitting], 0);
+    assert.strictEqual(tiles.vs[fitting], 0);
+  });
+
+  test('caches signs separately from regular text glyphs of the same cluster while returning both in tilesOf', () => {
+    const painter = fakePainter();
+    const tiles = tilesWith(painter);
+    const style = tiles.style('plain', ground);
+
+    const signTile = tiles.sign(style, '→');
+    const glyphTile = tiles.glyph(style, '→', '→', wide);
+
+    assert.notStrictEqual(signTile, glyphTile);
+    assert.strictEqual(tiles.sign(style, '→'), signTile);
+    assert.strictEqual(tiles.known(style, '→'), glyphTile);
+    assert.strictEqual(tiles.cells[signTile], 1);
+    assert.strictEqual(tiles.cells[glyphTile], 2);
+    assert.deepStrictEqual(
+      tiles.tilesOf('→').toSorted((a, b) => a - b),
+      [signTile, glyphTile],
     );
   });
 });

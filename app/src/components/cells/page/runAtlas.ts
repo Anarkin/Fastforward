@@ -130,16 +130,23 @@ export class RunAtlas {
       this.spacing = spacing;
     }
     stage.fillStyle = style.ink;
+    stage.save();
+    stage.beginPath();
+    stage.rect(x, 0, width, this.tileHeight);
+    stage.clip();
     if (this.textScale === 1) {
       stage.fillText(text, x + runPadding + offset, style.baseline);
     } else {
-      stage.save();
       stage.translate(x + runPadding + offset, style.baseline);
       stage.scale(this.textScale, this.textScale);
       stage.fillText(text, 0, 0);
-      stage.restore();
     }
+    stage.restore();
     if (style.strike !== undefined) {
+      stage.save();
+      stage.beginPath();
+      stage.rect(x, 0, width, this.tileHeight);
+      stage.clip();
       const left = x + runPadding + Math.round(offset);
       stage.fillRect(
         left,
@@ -150,6 +157,7 @@ export class RunAtlas {
           left,
         style.strike.thickness,
       );
+      stage.restore();
     }
     this.waiting = true;
     const tile = { u: x, v: this.shelfY, width };

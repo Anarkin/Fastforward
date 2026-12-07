@@ -1,16 +1,7 @@
 import { useCallback } from 'react';
 import type { KeptText } from '../../../components/cells/page/cellView';
 import { useViewer, useViewerActions } from './store';
-
-export const mostKeptText = 65_536;
-
-export interface KeptViewerSelection {
-  readonly body: string;
-  readonly version?: string | undefined;
-  readonly anchor: { readonly start: number; readonly char: number };
-  readonly focus: { readonly start: number; readonly char: number };
-  readonly text: string;
-}
+import { mostKeptText, type KeptViewerSelection } from './tabView';
 
 function keptSelectionOf(
   kept: KeptViewerSelection | undefined,

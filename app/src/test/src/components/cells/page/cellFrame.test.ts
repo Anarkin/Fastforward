@@ -99,4 +99,42 @@ suite('Cells of a frame', () => {
       [0, 0, 0],
     );
   });
+
+  test('skips off-range tiles and clamps rects and appended shifts without Int16 coordinate wrap', () => {
+    const frame = new CellFrame();
+    frame.tile(65_540, 12, 0, 0, 15, 24, 1);
+    frame.tile(-40_000, 12, 0, 0, 15, 24, 1);
+    frame.tile(10, 12, 0, 0, 15, 24, 2);
+    assert.strictEqual(frame.tileCount, 1);
+    assert.strictEqual(tilesIn(frame)[0]?.x, 10);
+
+    frame.rect(10, 0, 50_000, 16, 3);
+    frame.rect(-40_000, 0, 50_000, 16, 4);
+    frame.rect(50_000, 0, 100, 16, 5);
+    const rects = rectsIn(frame);
+    assert.ok(
+      rects[0].x === 10 &&
+        rects[0].width > 0 &&
+        rects[0].x + rects[0].width <= 32_767,
+    );
+    assert.ok(
+      rects[1].x <= 0 &&
+        rects[1].width > 0 &&
+        rects[1].x + rects[1].width === 10_000,
+    );
+    assert.strictEqual(rects[2].width, 0);
+
+    const row = frame.kept(0, 0);
+    frame.reset();
+    frame.append(row, 40_000, 0);
+    assert.strictEqual(tilesIn(frame)[0]?.width, 0);
+    assert.deepStrictEqual(frame.tilesPlaced(), []);
+    assert.strictEqual(rectsIn(frame)[0]?.width, 0);
+
+    frame.reset();
+    frame.append(row, Number.NaN, 0);
+    assert.strictEqual(tilesIn(frame)[0]?.width, 0);
+    assert.deepStrictEqual(frame.tilesPlaced(), []);
+    assert.strictEqual(rectsIn(frame)[0]?.width, 0);
+  });
 });

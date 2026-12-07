@@ -8,7 +8,7 @@ import {
   navigationEntry,
   nearestSteps,
 } from '../../../../../tools/git/main/tabSteps';
-import { Commits } from '../../../../../tools/git/main/commits';
+import { commitsOf } from '../../../../../tools/git/main/commitsBuilder';
 import { history, laidOut, page } from './tabStateFixtures';
 import { commitInfo } from '../../../../helpers/gitValues';
 
@@ -39,7 +39,7 @@ suite('Tab steps', () => {
 
   test('lists no step to the commit shown in the dropdowns', () => {
     const tab = newTabState();
-    loadHistory(tab, Commits.of(history), undefined, []);
+    loadHistory(tab, commitsOf(history), undefined, []);
     tab.hash = 'a';
     tab.navigation = { back: ['b', 'a'], forward: [] };
     assert.deepStrictEqual(nearestSteps(tab), { back: ['b'], forward: [] });

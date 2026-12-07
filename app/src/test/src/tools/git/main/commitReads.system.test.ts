@@ -3,7 +3,10 @@ import * as path from 'node:path';
 import { build } from 'esbuild';
 import { suite, test } from 'vitest';
 import { Commits } from '../../../../../tools/git/main/commits';
-import { CommitsBuilder } from '../../../../../tools/git/main/commitsBuilder';
+import {
+  CommitsBuilder,
+  commitsOf,
+} from '../../../../../tools/git/main/commitsBuilder';
 import {
   commitReads,
   type CommitReads,
@@ -103,7 +106,7 @@ suite('Reading commits', () => {
     const folder = tempFolder('commit-joiner');
     try {
       await builtReader(folder);
-      const older = Commits.of(
+      const older = commitsOf(
         Array.from({ length: 300 }, (_, at) => ({
           hash: `c${at}`,
           parents: at < 299 ? [`c${at + 1}`, ...(at % 7 ? [] : ['out'])] : [],
@@ -119,7 +122,7 @@ suite('Reading commits', () => {
           2,
         ],
       ] as const) {
-        const commits = Commits.of(top);
+        const commits = commitsOf(top);
         const expected = Commits.replacingTop(commits, older, dropped);
         const joined = await Promise.all([
           commitReads(folder).join(commits, older, dropped),
@@ -146,7 +149,7 @@ suite('Reading commits', () => {
     reading.add(Buffer.from('a b\nb\n'));
     const { commits } = await reading.finish();
     const joined = await reads.join(
-      Commits.of([{ hash: 'n', parents: ['a'] }]),
+      commitsOf([{ hash: 'n', parents: ['a'] }]),
       commits,
       0,
     );

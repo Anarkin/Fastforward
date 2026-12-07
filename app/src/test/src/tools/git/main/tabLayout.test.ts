@@ -19,7 +19,7 @@ import {
   toggleMerges,
 } from '../../../../../tools/git/main/tabLayout';
 import { keep, replayOf } from '../../../../../tools/git/main/tabReplay';
-import { Commits } from '../../../../../tools/git/main/commits';
+import { commitsOf } from '../../../../../tools/git/main/commitsBuilder';
 import { rowsOf } from './historyFixtures';
 import { at, history, laidOut, long, page } from './tabStateFixtures';
 
@@ -31,7 +31,7 @@ suite('Tab layout', () => {
     const head = { commit: 'h40' };
     const layOut = (entries: typeof long, partial: boolean) => {
       const tab = newTabState();
-      loadHistory(tab, Commits.of(entries), head, [], [], new Map(), partial);
+      loadHistory(tab, commitsOf(entries), head, [], [], new Map(), partial);
       assert.strictEqual(historyLoaded(tab), !partial);
       layOutHistory(tab, false, head.commit);
       return commitsMessage(tab, firstPage(tab, false), page(0, 25));
@@ -46,7 +46,7 @@ suite('Tab layout', () => {
 
   test('lays out the history with merges collapsed, keeping the selection', () => {
     const tab = newTabState();
-    loadHistory(tab, Commits.of(history), { name: 'main', commit: 'c' }, []);
+    loadHistory(tab, commitsOf(history), { name: 'main', commit: 'c' }, []);
     tab.hash = 'a';
     const generation = layOutHistory(tab, true, 'c');
     assert.deepStrictEqual(
@@ -60,7 +60,7 @@ suite('Tab layout', () => {
 
   test('keeps a merged branch in its collapsed merge though a ref points at it, unless HEAD is there', () => {
     const tab = newTabState();
-    loadHistory(tab, Commits.of(history), { name: 'main', commit: 'c' }, [
+    loadHistory(tab, commitsOf(history), { name: 'main', commit: 'c' }, [
       { kind: 'branch', name: 'feature', commit: 'b' },
     ]);
     layOutHistory(tab, true, 'c');
@@ -92,7 +92,7 @@ suite('Tab layout', () => {
     const tab = newTabState();
     loadHistory(
       tab,
-      Commits.of([...entries, { hash: `m${merges}`, parents: [] }]),
+      commitsOf([...entries, { hash: `m${merges}`, parents: [] }]),
       { name: 'main', commit: 'm0' },
       [],
     );
@@ -122,7 +122,7 @@ suite('Tab layout', () => {
 
   test('expands a pull merge while merges are collapsed, as collapsing it would hide the merges that landed on the mainline, until it is toggled', () => {
     const tab = newTabState();
-    loadHistory(tab, Commits.of(pull), { name: 'main', commit: 'p' }, []);
+    loadHistory(tab, commitsOf(pull), { name: 'main', commit: 'p' }, []);
     layOutHistory(tab, true, 'p');
     assert.deepStrictEqual(
       rowsOf(tab.history).map((entry) => entry.hash),
@@ -138,7 +138,7 @@ suite('Tab layout', () => {
 
   test('expands the merges hiding a commit, though a pull merge among them was collapsed by hand', () => {
     const tab = newTabState();
-    loadHistory(tab, Commits.of(pull), { name: 'main', commit: 'p' }, []);
+    loadHistory(tab, commitsOf(pull), { name: 'main', commit: 'p' }, []);
     toggleMerges(tab, ['p']);
     layOutHistory(tab, true, 'p');
     expandMerges(tab, mergesHidingCommit(tab, 'f'), true);
@@ -150,7 +150,7 @@ suite('Tab layout', () => {
     const tab = newTabState();
     loadHistory(
       tab,
-      Commits.of([
+      commitsOf([
         { hash: 'outer', parents: ['a', 'inner'] },
         { hash: 'a', parents: ['base'] },
         { hash: 'inner', parents: ['b', 'x'] },
@@ -173,7 +173,7 @@ suite('Tab layout', () => {
     const tab = newTabState();
     loadHistory(
       tab,
-      Commits.of([{ hash: 's', parents: ['c'] }, ...history]),
+      commitsOf([{ hash: 's', parents: ['c'] }, ...history]),
       { name: 'main', commit: 'c' },
       [at('c')],
       [
@@ -239,7 +239,7 @@ suite('Tab layout', () => {
 
   test('keeps the working tree selected at index -1 when the history is laid out again', () => {
     const tab = newTabState();
-    loadHistory(tab, Commits.of(history), { name: 'main', commit: 'c' }, []);
+    loadHistory(tab, commitsOf(history), { name: 'main', commit: 'c' }, []);
     tab.hash = workingTreeHash;
     layOutHistory(tab, true, 'c');
     assert.strictEqual(tab.index, -1);
@@ -247,7 +247,7 @@ suite('Tab layout', () => {
 
   test('lets the keys go on from the merge that collapsing hides the selected commit in', () => {
     const tab = newTabState();
-    loadHistory(tab, Commits.of(history), { name: 'main', commit: 'c' }, []);
+    loadHistory(tab, commitsOf(history), { name: 'main', commit: 'c' }, []);
     tab.hash = 'b';
     layOutHistory(tab, true, 'c');
     assert.strictEqual(tab.index, undefined);
@@ -263,7 +263,7 @@ suite('Tab layout', () => {
 
   test('lets the keys go on from the merge that collapsing hides the commit compared to in', () => {
     const tab = newTabState();
-    loadHistory(tab, Commits.of(pull), { name: 'main', commit: 'p' }, []);
+    loadHistory(tab, commitsOf(pull), { name: 'main', commit: 'p' }, []);
     layOutHistory(tab, false, 'p');
     select(tab, comparisonOf('base', 'f'));
     toggleMerges(tab, ['p']);

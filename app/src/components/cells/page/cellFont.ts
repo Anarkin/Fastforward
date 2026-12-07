@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useCellTable, type CellTable } from '../../../lib/page/cellTable';
+import { watchDevicePixels } from '../../../lib/page/devicePixels';
 import { fontDotLook, type DotLook } from '../../../lib/page/dotLook';
 import {
   textWidths,
@@ -15,6 +16,11 @@ interface CellFontMeasured {
   readonly widths: TextWidths | undefined;
   readonly dotLook: DotLook | undefined;
 }
+
+const subscribeDevicePixels = (onChange: () => void) =>
+  watchDevicePixels(onChange);
+
+const readDevicePixels = () => window.devicePixelRatio;
 
 export function useCellFont(tabSize?: number): CellFontMeasured {
   const [font, setFont] = useState<CellFont>({
@@ -42,9 +48,10 @@ export function useCellFont(tabSize?: number): CellFontMeasured {
         : undefined,
     [font, table, tabSize],
   );
+  const ratio = useSyncExternalStore(subscribeDevicePixels, readDevicePixels);
   const dotLook = useMemo(
-    () => fontDotLook(font.family, font.char, 1 / devicePixelRatio),
-    [font],
+    () => fontDotLook(font.family, font.char, 1 / ratio),
+    [font, ratio],
   );
   return { font, onFont, table, widths, dotLook };
 }

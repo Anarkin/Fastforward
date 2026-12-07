@@ -15,6 +15,8 @@ export class HeldSurface {
       this.surface?.dispose();
       this.surface = new CellSurface(device);
       this.surface.canvas.className = this.className;
+    }
+    if (this.surface.canvas.parentElement !== host) {
       host.append(this.surface.canvas);
     }
     return this.surface;

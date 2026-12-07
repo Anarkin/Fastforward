@@ -1,3 +1,4 @@
+import { graphemes } from '../../../lib/page/graphemes';
 import { metricsIn } from '../../../lib/page/textWidths';
 import { cssOf, packedOf, type Rgba } from './cellColors';
 import { offsetOf, runPadding, type RunAtlas } from './runAtlas';
@@ -98,10 +99,12 @@ export function putRun(
         packedOf(look.markGround),
       );
     }
+    const strikeKey =
+      strike === undefined ? '' : `${strike.rise},${strike.thickness}`;
     const tile = runs.tile(
       piece,
       {
-        key: `${font}|${ink}|${ground.join(',')}|${shift}|${strike !== undefined}${spacing === 0 ? '' : `|${spacing}`}`,
+        key: `${font}|${ink}|${ground.join(',')}|${shift}|${strikeKey}${spacing === 0 ? '' : `|${spacing}`}`,
         font,
         ink,
         ground: cssOf(ground),
@@ -140,7 +143,10 @@ export function fitted(
   if (atlas.measure(text, font, spacing) <= room) {
     return text;
   }
-  const characters = Array.from(text);
+  const characters = Array.from(
+    graphemes.segment(text),
+    ({ segment }) => segment,
+  );
   let low = 0;
   let high = characters.length;
   while (low < high) {

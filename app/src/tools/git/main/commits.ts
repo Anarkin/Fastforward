@@ -1,5 +1,3 @@
-import type { HistoryEntry } from './history';
-import { CommitsBuilder } from './commitsBuilder';
 import { HashTable, type HashTableParts } from './hashTable';
 import { sharedInts } from './sharedArrays';
 
@@ -90,14 +88,6 @@ export class Commits {
       HashTable.fromParts(hashes),
       times,
     );
-  }
-
-  static of(entries: readonly HistoryEntry[]): Commits {
-    const builder = new CommitsBuilder();
-    for (const { hash, parents } of entries) {
-      builder.add(Buffer.from(`${[hash, ...parents].join(' ')}\n`, 'latin1'));
-    }
-    return builder.finishNow();
   }
 
   get size(): number {

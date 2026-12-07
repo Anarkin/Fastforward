@@ -10,6 +10,42 @@ const rectShorts = rectBytes / 2;
 
 const rectWords = rectBytes / 4;
 
+const minCoord = -32_768;
+
+const maxCoord = 32_767;
+
+const clampedCoord = (value: number): number =>
+  Math.max(minCoord, Math.min(maxCoord, Math.trunc(value)));
+
+const clampedSize = (value: number): number =>
+  Math.max(0, Math.min(maxCoord, Math.trunc(value)));
+
+function clampedSpan(
+  start: number,
+  length: number,
+): readonly [start: number, length: number] {
+  if (!Number.isFinite(start) || !Number.isFinite(length) || length <= 0) {
+    return [0, 0];
+  }
+  const end = start + length;
+  if (end <= minCoord || start >= maxCoord) {
+    return [0, 0];
+  }
+  let from = clampedCoord(start);
+  let to = clampedCoord(end);
+  if (to <= from) {
+    return [0, 0];
+  }
+  if (to - from > maxCoord) {
+    if (to > 0) {
+      from = to - maxCoord;
+    } else {
+      to = from + maxCoord;
+    }
+  }
+  return [from, to - from];
+}
+
 function doubled(data: ArrayBuffer): ArrayBuffer {
   const grown = new ArrayBuffer(data.byteLength * 2);
   new Uint8Array(grown).set(new Uint8Array(data));
@@ -55,6 +91,20 @@ export class CellFrame {
     height: number,
     ground: number,
   ): void {
+    if (
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      !Number.isFinite(width) ||
+      !Number.isFinite(height) ||
+      width <= 0 ||
+      height <= 0 ||
+      x < minCoord ||
+      x > maxCoord ||
+      y < minCoord ||
+      y > maxCoord
+    ) {
+      return;
+    }
     if ((this.tileCount + 1) * tileBytes > this.tileData.byteLength) {
       this.tileData = doubled(this.tileData);
       this.tilePlaces = new Int16Array(this.tileData);
@@ -62,27 +112,31 @@ export class CellFrame {
     }
     const at = this.tileCount * tileShorts;
     const places = this.tilePlaces;
-    places[at] = x;
-    places[at + 1] = y;
-    places[at + 2] = u;
-    places[at + 3] = v;
-    places[at + 4] = width;
-    places[at + 5] = height;
+    places[at] = clampedCoord(x);
+    places[at + 1] = clampedCoord(y);
+    places[at + 2] = clampedSize(u);
+    places[at + 3] = clampedSize(v);
+    places[at + 4] = clampedSize(width);
+    places[at + 5] = clampedSize(height);
     this.tileGrounds[this.tileCount * tileWords + 3] = ground;
     this.tileCount++;
   }
 
   tilesPlaced(): { x: number; y: number; u: number; v: number }[] {
     const places = this.tilePlaces;
-    return Array.from({ length: this.tileCount }, (_, tile) => {
+    const placed: { x: number; y: number; u: number; v: number }[] = [];
+    for (let tile = 0; tile < this.tileCount; tile++) {
       const at = tile * tileShorts;
-      return {
-        x: places[at],
-        y: places[at + 1],
-        u: places[at + 2],
-        v: places[at + 3],
-      };
-    });
+      if (places[at + 4] > 0 && places[at + 5] > 0) {
+        placed.push({
+          x: places[at],
+          y: places[at + 1],
+          u: places[at + 2],
+          v: places[at + 3],
+        });
+      }
+    }
+    return placed;
   }
 
   rectsPlaced(): {
@@ -145,8 +199,24 @@ export class CellFrame {
         at < tileEnd * tileShorts;
         at += tileShorts
       ) {
-        tilePlaces[at] += right;
-        tilePlaces[at + 1] += down;
+        const nextX = tilePlaces[at] + right;
+        const nextY = tilePlaces[at + 1] + down;
+        if (
+          !Number.isFinite(nextX) ||
+          !Number.isFinite(nextY) ||
+          nextX < minCoord ||
+          nextX > maxCoord ||
+          nextY < minCoord ||
+          nextY > maxCoord
+        ) {
+          tilePlaces[at] = 0;
+          tilePlaces[at + 1] = 0;
+          tilePlaces[at + 4] = 0;
+          tilePlaces[at + 5] = 0;
+        } else {
+          tilePlaces[at] = nextX;
+          tilePlaces[at + 1] = nextY;
+        }
       }
       const rectPlaces = this.rectPlaces;
       for (
@@ -154,8 +224,18 @@ export class CellFrame {
         at < rectEnd * rectShorts;
         at += rectShorts
       ) {
-        rectPlaces[at] += right;
-        rectPlaces[at + 1] += down;
+        const [x, width] = clampedSpan(
+          rectPlaces[at] + right,
+          rectPlaces[at + 2],
+        );
+        const [y, height] = clampedSpan(
+          rectPlaces[at + 1] + down,
+          rectPlaces[at + 3],
+        );
+        rectPlaces[at] = x;
+        rectPlaces[at + 1] = y;
+        rectPlaces[at + 2] = width;
+        rectPlaces[at + 3] = height;
       }
     }
     this.tileCount = tileEnd;
@@ -188,10 +268,12 @@ export class CellFrame {
   ): void {
     const at = index * rectShorts;
     const places = this.rectPlaces;
-    places[at] = x;
-    places[at + 1] = y;
-    places[at + 2] = width;
-    places[at + 3] = height;
+    const [left, spanWidth] = clampedSpan(x, width);
+    const [top, spanHeight] = clampedSpan(y, height);
+    places[at] = left;
+    places[at + 1] = top;
+    places[at + 2] = spanWidth;
+    places[at + 3] = spanHeight;
     this.rectColors[index * rectWords + 2] = color;
   }
 }

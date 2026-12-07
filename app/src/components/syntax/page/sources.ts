@@ -260,12 +260,26 @@ export function startColoring(
   later: (run: () => void) => void = (run) => setTimeout(run),
   entire?: EntireColors,
   onFailed?: (error: unknown) => void,
+  onDone?: () => void,
 ): () => void {
   let current = true;
   let job = 0;
+  let remaining = 0;
+  const finish = () => {
+    remaining -= 1;
+    if (remaining === 0 && current) {
+      current = false;
+      onDone?.();
+    }
+  };
   const pending = uncachedSources(sources, ranges, entire);
   publish();
   const work = (highlighter: HighlighterCore, todo: readonly Pending[]) => {
+    if (todo.length === 0) {
+      publish();
+      finish();
+      return;
+    }
     const step = tokenizing(highlighter, todo, entire);
     const mine = job;
     let published = -Infinity;
@@ -280,6 +294,8 @@ export function startColoring(
       }
       if (more) {
         later(slice);
+      } else {
+        finish();
       }
     };
     later(slice);
@@ -287,10 +303,20 @@ export function startColoring(
   const loaded = ready?.getLoadedLanguages() ?? [];
   const now = pending.filter(({ source }) => loaded.includes(source.language));
   const missing = pending.filter((item) => !now.includes(item));
-  if (ready && now.length > 0) {
+  const runNow = ready !== undefined && now.length > 0;
+  const runMissing = missing.length > 0;
+  remaining = (runNow ? 1 : 0) + (runMissing ? 1 : 0);
+  if (remaining === 0) {
+    current = false;
+    onDone?.();
+    return () => {
+      current = false;
+    };
+  }
+  if (runNow && ready !== undefined) {
     work(ready, now);
   }
-  if (missing.length > 0) {
+  if (runMissing) {
     const before = grammars;
     void loadLanguages(missing.map(({ source }) => source.language)).then(
       (highlighter) => {
@@ -301,6 +327,7 @@ export function startColoring(
           work(highlighter, missing);
         } else {
           job += 1;
+          remaining = 1;
           work(highlighter, uncachedSources(sources, ranges, entire));
         }
       },

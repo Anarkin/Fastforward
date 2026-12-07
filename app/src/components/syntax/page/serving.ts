@@ -107,6 +107,9 @@ export function serveColoring(
       });
   const start = (message: Exclude<ToSyntax, { type: 'stop' }>) => {
     const { job } = message;
+    if (message.type !== 'editLines') {
+      stop(job);
+    }
     if (message.type === 'openLines') {
       let edits = 0;
       const session = colorEdited(
@@ -143,24 +146,29 @@ export function serveColoring(
           ranges.changed.clear();
         }
       };
-      jobs.set(
-        job,
-        startColoring(
-          sources,
-          ranges,
-          publish,
-          guarded(job, message.background ? inBackground : inForeground),
-          (source, lines) =>
-            post({
-              type: 'entire',
-              job,
-              generation: generationOf(sources[source].language),
-              source,
-              part: packedPart(lines, 0, true),
-            }),
-          (error) => failed(job, error),
-        ),
+      let finished = false;
+      const stopColoring = startColoring(
+        sources,
+        ranges,
+        publish,
+        guarded(job, message.background ? inBackground : inForeground),
+        (source, lines) =>
+          post({
+            type: 'entire',
+            job,
+            generation: generationOf(sources[source].language),
+            source,
+            part: packedPart(lines, 0, true),
+          }),
+        (error) => failed(job, error),
+        () => {
+          finished = true;
+          jobs.delete(job);
+        },
       );
+      if (!finished) {
+        jobs.set(job, stopColoring);
+      }
     } else {
       let finished = false;
       const stopCoding = colorCode(

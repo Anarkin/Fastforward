@@ -10,7 +10,7 @@ import {
 } from '../../../../../tools/git/main/tabState';
 import { loadHistory } from '../../../../../tools/git/main/tabHistory';
 import { layOutHistory } from '../../../../../tools/git/main/tabLayout';
-import { Commits } from '../../../../../tools/git/main/commits';
+import { commitsOf } from '../../../../../tools/git/main/commitsBuilder';
 import { history, laidOut } from './tabStateFixtures';
 
 suite('Tab state', () => {
@@ -30,7 +30,7 @@ suite('Tab state', () => {
 
   test('finds the first parent of the selected commit, past the commits its merge brought in', () => {
     const tab = newTabState();
-    loadHistory(tab, Commits.of(history), { name: 'main', commit: 'c' }, []);
+    loadHistory(tab, commitsOf(history), { name: 'main', commit: 'c' }, []);
     layOutHistory(tab, false, 'c');
     const parent = (selection: string) => {
       select(tab, selection);
