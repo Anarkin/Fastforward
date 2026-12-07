@@ -1,6 +1,11 @@
+import { tmpdir } from 'node:os';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { promisify } from 'node:util';
+import { inflate } from 'node:zlib';
 import type { ImageRead } from '../../../components/diff/main/imageReads';
-import { fsPromises as fs } from '../../../lib/main/files';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { fs as syncFs, fsPromises as fs } from '../../../lib/main/files';
+import { isMissing } from '../../../lib/main/missing';
+import { isFullHash } from '../../../lib/shared/hashes';
 import {
   maxImageSize,
   type ImageSource,
@@ -202,6 +207,130 @@ export async function readImage(
     : { kind: 'image', bytes: blob.content };
 }
 
+const inflated = promisify(inflate);
+
+const openRegularFlags =
+  syncFs.constants.O_RDONLY |
+  (syncFs.constants.O_NOFOLLOW ?? 0) |
+  (syncFs.constants.O_NONBLOCK ?? 0);
+
+function quotedGitPath(value: string): string {
+  return `"${value
+    .replaceAll('\\', '\\\\')
+    .replaceAll('"', '\\"')
+    .replaceAll('\n', '\\n')
+    .replaceAll('\r', '\\r')}"`;
+}
+
+async function readRegularFile(
+  file: string,
+  limit: number,
+): Promise<Buffer | undefined> {
+  const handle = await fs.open(file, openRegularFlags).catch(() => undefined);
+  if (handle === undefined) {
+    return undefined;
+  }
+  try {
+    const stats = await handle.stat();
+    if (!stats.isFile() || stats.size > limit) {
+      return undefined;
+    }
+    const chunks: Buffer[] = [];
+    let total = 0;
+    const buffer = Buffer.allocUnsafe(Math.min(limit + 1, 64 * 1024));
+    for (;;) {
+      const { bytesRead } = await handle.read(
+        buffer,
+        0,
+        Math.min(buffer.length, limit + 1 - total),
+        null,
+      );
+      if (bytesRead === 0) {
+        return Buffer.concat(chunks, total);
+      }
+      total += bytesRead;
+      if (total > limit) {
+        return undefined;
+      }
+      chunks.push(Buffer.from(buffer.subarray(0, bytesRead)));
+    }
+  } catch {
+    return undefined;
+  } finally {
+    await handle.close().catch(() => undefined);
+  }
+}
+
+async function disabledFilterEnv(
+  gitPath: string,
+  cwd: string,
+): Promise<NodeJS.ProcessEnv | undefined> {
+  const raw = await runGitBytes(
+    gitPath,
+    cwd,
+    [
+      'config',
+      '-z',
+      '--get-regexp',
+      '^filter\\..*\\.(clean|process|required)$',
+    ],
+    { okExitCodes: [0, 1] },
+  );
+  const keys = new Set<string>();
+  let start = 0;
+  while (start < raw.length) {
+    const end = raw.indexOf(0, start);
+    if (end === -1) {
+      return undefined;
+    }
+    const entry = raw.subarray(start, end);
+    const newline = entry.indexOf(0x0a);
+    const rawKey = newline === -1 ? entry : entry.subarray(0, newline);
+    const key = rawKey.toString('utf8');
+    if (key.length === 0 || !Buffer.from(key, 'utf8').equals(rawKey)) {
+      return undefined;
+    }
+    keys.add(key);
+    start = end + 1;
+  }
+  if (keys.size === 0) {
+    return {};
+  }
+  const env: NodeJS.ProcessEnv = { GIT_CONFIG_COUNT: String(keys.size) };
+  let index = 0;
+  for (const key of keys) {
+    env[`GIT_CONFIG_KEY_${index}`] = key;
+    env[`GIT_CONFIG_VALUE_${index}`] = key.endsWith('.required') ? 'false' : '';
+    index++;
+  }
+  return env;
+}
+
+async function looseBlob(
+  objectsDir: string,
+  id: string,
+  limit: number,
+): Promise<Buffer | undefined | 'missing'> {
+  const raw = await fs
+    .readFile(join(objectsDir, id.slice(0, 2), id.slice(2)))
+    .catch((error: unknown) => {
+      if (isMissing(error)) {
+        return undefined;
+      }
+      throw error;
+    });
+  if (raw === undefined) {
+    return 'missing';
+  }
+  const unpacked = await inflated(raw);
+  const nul = unpacked.indexOf(0);
+  if (nul === -1) {
+    return undefined;
+  }
+  const content = unpacked.subarray(nul + 1);
+  return content.length <= limit ? content : undefined;
+}
+
 export async function cleanWorkingFile(
   gitPath: string,
   cwd: string,
@@ -209,20 +338,58 @@ export async function cleanWorkingFile(
   limit: number,
 ): Promise<Buffer | undefined> {
   const file = repositoryFile(cwd, path);
-  const stats = await fs.stat(file).catch(() => undefined);
+  const stats = await lstatFollowingNoLink(cwd, file);
   if (stats?.isFile() !== true || stats.size > limit) {
     return undefined;
   }
-  const id = (
-    await runGit(gitPath, cwd, [
-      'hash-object',
-      '-w',
-      `--path=${path}`,
-      '--',
-      file,
-    ])
-  ).trim();
-  const [read] = await readObjects(gitPath, cwd, [id], limit);
-  const blob = blobOf(read);
-  return blob?.kind === 'object' ? blob.content : undefined;
+  const bytes = await readRegularFile(file, limit);
+  if (bytes === undefined) {
+    return undefined;
+  }
+  const [filterEnv, objectsPath] = await Promise.all([
+    disabledFilterEnv(gitPath, cwd),
+    runGit(gitPath, cwd, ['rev-parse', '--git-path', 'objects']),
+  ]);
+  if (filterEnv === undefined) {
+    return undefined;
+  }
+  const repoPath = relative(cwd, file).split(sep).join('/');
+  const objectsDir = resolve(cwd, objectsPath.replace(/\r?\n$/, ''));
+  const temporaryObjects = await fs.mkdtemp(join(tmpdir(), 'git-clean-'));
+  try {
+    const id = (
+      await runGit(
+        gitPath,
+        cwd,
+        ['hash-object', '-w', '--stdin', `--path=${repoPath}`],
+        {
+          input: bytes,
+          env: {
+            ...filterEnv,
+            GIT_OBJECT_DIRECTORY: temporaryObjects,
+            GIT_ALTERNATE_OBJECT_DIRECTORIES: quotedGitPath(objectsDir),
+          },
+        },
+      )
+    ).trim();
+    if (!isFullHash(id)) {
+      return undefined;
+    }
+    const written = await looseBlob(temporaryObjects, id, limit);
+    if (written !== 'missing') {
+      return written;
+    }
+    const [read] = await readObjects(gitPath, cwd, [id], limit);
+    const blob = blobOf(read);
+    return blob?.kind === 'object' ? blob.content : undefined;
+  } finally {
+    await fs
+      .rm(temporaryObjects, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 50,
+      })
+      .catch(() => undefined);
+  }
 }

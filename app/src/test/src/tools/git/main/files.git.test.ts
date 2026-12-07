@@ -99,6 +99,205 @@ suite('Repository files', () => {
     }
   });
 
+  test('cleans a working-tree file without writing into .git/objects, running clean or process filters, or following links outside the repository', async () => {
+    const isolated = await tempRepository(path.join(parent, 'clean-isolated'));
+    const sentinel = path.join(parent, 'clean-filter-ran.txt');
+    const outside = path.join(parent, 'clean-outside');
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(outside, 'secret.txt'), 'secret\r\n');
+    const link = path.join(isolated.root, 'linked');
+    fs.symlinkSync(outside, link, 'junction');
+    try {
+      await isolated.commit('initial', {
+        'tracked.txt': 'same\n',
+      });
+      await isolated.git('config', 'core.autocrlf', 'true');
+      const shellSentinel = sentinel.replaceAll('\\', '/');
+      const trigger = `echo ran > "${shellSentinel}" && cat`;
+      await isolated.git('config', 'filter.evil.clean', trigger);
+      await isolated.git('config', 'filter.evil.required', 'true');
+      await isolated.git('config', 'filter.proc.process', trigger);
+      await isolated.git('config', 'filter.proc.required', 'true');
+      await isolated.git('config', 'filter.unspecified.clean', trigger);
+      await isolated.git('config', 'filter.unspecified.required', 'true');
+      fs.appendFileSync(
+        path.join(isolated.root, '.git', 'config'),
+        `\n[filter ""]\n\tclean = ${trigger}\n\trequired = true\n`,
+      );
+      fs.writeFileSync(
+        path.join(isolated.root, '.gitattributes'),
+        [
+          '*.txt filter=evil',
+          'SubDir/*.txt -filter',
+          '*.proc filter=proc',
+          '*.emp filter=',
+          '*.unspec filter=unspecified',
+          '*.exp working-tree-encoding=ISO-8859-1',
+          '',
+        ].join('\n'),
+      );
+      fs.mkdirSync(path.join(isolated.root, 'SubDir'));
+      fs.writeFileSync(
+        path.join(isolated.root, 'SubDir', 'nested.txt'),
+        Buffer.from([0x63, 0xe9, 0x0d, 0x0a]),
+      );
+      fs.writeFileSync(
+        path.join(isolated.root, 'fresh.txt'),
+        Buffer.from([0x63, 0xe9, 0x0d, 0x0a, 0x62, 0x0d, 0x0a]),
+      );
+      fs.writeFileSync(
+        path.join(isolated.root, 'long.proc'),
+        Buffer.from([0x63, 0xe9, 0x0d, 0x0a]),
+      );
+      fs.writeFileSync(
+        path.join(isolated.root, 'empty-filter.emp'),
+        Buffer.from([0x63, 0xe9, 0x0d, 0x0a]),
+      );
+      fs.writeFileSync(
+        path.join(isolated.root, 'tricky.unspec'),
+        Buffer.from([0x63, 0xe9, 0x0d, 0x0a]),
+      );
+      fs.writeFileSync(
+        path.join(isolated.root, 'expand.exp'),
+        Buffer.from([0xe9, 0xe9, 0xe9, 0xe9]),
+      );
+      fs.writeFileSync(path.join(isolated.root, 'tracked.txt'), 'same\r\n');
+      const objectsDir = path.join(isolated.root, '.git', 'objects');
+      const looseObjects = () =>
+        fs
+          .readdirSync(objectsDir)
+          .filter((entry) => /^[0-9a-f]{2}$/i.test(entry))
+          .flatMap((bucket) =>
+            fs
+              .readdirSync(path.join(objectsDir, bucket))
+              .map((name) => `${bucket}${name}`),
+          )
+          .toSorted();
+      const before = looseObjects();
+
+      assert.strictEqual(
+        await cleanWorkingFile(
+          gitPath,
+          isolated.root,
+          'linked/secret.txt',
+          100,
+        ),
+        undefined,
+      );
+      assert.deepStrictEqual(
+        await cleanWorkingFile(gitPath, isolated.root, 'fresh.txt', 100),
+        Buffer.from([0x63, 0xe9, 0x0a, 0x62, 0x0a]),
+      );
+      assert.deepStrictEqual(
+        await cleanWorkingFile(gitPath, isolated.root, 'long.proc', 100),
+        Buffer.from([0x63, 0xe9, 0x0a]),
+      );
+      assert.deepStrictEqual(
+        await cleanWorkingFile(gitPath, isolated.root, 'empty-filter.emp', 100),
+        Buffer.from([0x63, 0xe9, 0x0a]),
+      );
+      assert.deepStrictEqual(
+        await cleanWorkingFile(gitPath, isolated.root, 'tricky.unspec', 100),
+        Buffer.from([0x63, 0xe9, 0x0a]),
+      );
+      for (const nonCanonical of [
+        'SubDir//nested.txt',
+        'SubDir/./nested.txt',
+      ]) {
+        assert.deepStrictEqual(
+          await cleanWorkingFile(gitPath, isolated.root, nonCanonical, 100),
+          Buffer.from([0x63, 0xe9, 0x0a]),
+        );
+      }
+      if (process.platform === 'win32') {
+        assert.deepStrictEqual(
+          await cleanWorkingFile(
+            gitPath,
+            isolated.root,
+            'SubDir\\nested.txt',
+            100,
+          ),
+          Buffer.from([0x63, 0xe9, 0x0a]),
+        );
+      }
+      assert.strictEqual(
+        await cleanWorkingFile(gitPath, isolated.root, 'expand.exp', 6),
+        undefined,
+      );
+      assert.deepStrictEqual(
+        await cleanWorkingFile(gitPath, isolated.root, 'tracked.txt', 100),
+        Buffer.from('same\n'),
+      );
+      assert.strictEqual(fs.existsSync(sentinel), false);
+      assert.deepStrictEqual(looseObjects(), before);
+    } finally {
+      fs.rmSync(link, { force: true });
+      fs.rmSync(outside, { recursive: true, force: true });
+      fs.rmSync(sentinel, { force: true });
+      removeFolder(isolated.root);
+    }
+  });
+
+  test('fails closed when a repository configures a non-UTF-8 filter name, and cleans files in a linked worktree whose path holds a separator', async () => {
+    const semiParent = path.join(parent, 'semi;repo');
+    fs.mkdirSync(semiParent, { recursive: true });
+    const main = await tempRepository(path.join(semiParent, 'main'));
+    const worktree = path.join(semiParent, 'linked-wt');
+    const sentinel = path.join(parent, 'non-utf8-filter-ran.txt');
+    try {
+      await main.commit('initial', { 'a.txt': 'same\n' });
+      await main.git('config', 'core.autocrlf', 'true');
+      await main.git('worktree', 'add', '-b', 'wt', worktree);
+      fs.writeFileSync(path.join(worktree, 'a.txt'), 'same\r\n');
+      assert.deepStrictEqual(
+        await cleanWorkingFile(gitPath, worktree, 'a.txt', 100),
+        Buffer.from('same\n'),
+      );
+      const shellSentinel = sentinel.replaceAll('\\', '/');
+      fs.appendFileSync(
+        path.join(main.root, '.git', 'config'),
+        Buffer.concat([
+          Buffer.from('\n[filter "'),
+          Buffer.from([0xe9]),
+          Buffer.from(`"]\n\tclean = echo ran > "${shellSentinel}" && cat\n`),
+        ]),
+      );
+      fs.writeFileSync(
+        path.join(main.root, '.gitattributes'),
+        Buffer.concat([
+          Buffer.from('*.lat filter='),
+          Buffer.from([0xe9]),
+          Buffer.from('\n'),
+        ]),
+      );
+      fs.writeFileSync(path.join(main.root, 'file.lat'), 'hello\r\n');
+      assert.strictEqual(
+        await cleanWorkingFile(gitPath, main.root, 'file.lat', 100),
+        undefined,
+      );
+      assert.strictEqual(fs.existsSync(sentinel), false);
+    } finally {
+      fs.rmSync(sentinel, { force: true });
+      removeFolder(semiParent);
+    }
+  });
+
+  test('cleans no file reached through a symbolic link in the working tree', async (context) => {
+    const outside = path.join(parent, 'clean-link-outside.txt');
+    const link = path.join(cwd, 'clean-link.txt');
+    try {
+      fs.writeFileSync(outside, 'secret\n');
+      symlinkOrSkip(context, outside, link);
+      assert.strictEqual(
+        await cleanWorkingFile(gitPath, cwd, 'clean-link.txt', 100),
+        undefined,
+      );
+    } finally {
+      fs.rmSync(link, { force: true });
+      fs.rmSync(outside, { force: true });
+    }
+  });
+
   test('reads a file at a commit and in the working tree', async () => {
     const committed = await readFile(gitPath, cwd, 'HEAD', 'src/tracked.txt');
     assert.deepStrictEqual(committed, { content: 'one\n', binary: false });

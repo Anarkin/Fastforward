@@ -43,7 +43,7 @@ const gitConfigArgs = [
 
 interface RunOptions {
   readonly okExitCodes?: readonly number[];
-  readonly input?: string;
+  readonly input?: string | Buffer;
   readonly pathspecMagic?: boolean;
   readonly signal?: AbortSignal;
   readonly env?: NodeJS.ProcessEnv;
