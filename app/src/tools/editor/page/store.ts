@@ -44,10 +44,24 @@ export function createEditorStore(
       views,
       editorViewSchema,
       {
-        viewOf: (tab) => ({
-          ...(get().editings.get(tab) ?? noKeptEditing),
-          language: get().languages.get(tab),
-        }),
+        viewOf: (tab) => {
+          const editing = get().editings.get(tab) ?? noKeptEditing;
+          const language = get().languages.get(tab);
+          return {
+            finding: editing.finding,
+            replacing: editing.replacing,
+            query: editing.query,
+            replacement: editing.replacement,
+            ...(editing.focus !== undefined && { focus: editing.focus }),
+            ...(editing.goingToLine !== undefined && {
+              goingToLine: editing.goingToLine,
+            }),
+            ...(editing.reopening !== undefined && {
+              reopening: editing.reopening,
+            }),
+            ...(language !== undefined && { language }),
+          };
+        },
         restore: (tab, { language, ...kept }) => {
           editor.restore(tab);
           set((state) => ({

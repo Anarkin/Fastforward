@@ -164,20 +164,20 @@ export interface PaneFilter {
   readonly options: SearchOptions;
 }
 
-export type ParkedDialogs = Partial<
-  Pick<
-    CommanderSource,
-    | 'deleting'
-    | 'transferring'
-    | 'makingFolder'
-    | 'makingFile'
-    | 'renaming'
-    | 'copyingAs'
-    | 'goingTo'
-    | 'markingPattern'
-    | 'packing'
-  >
->;
+type DialogKeys =
+  | 'deleting'
+  | 'transferring'
+  | 'makingFolder'
+  | 'makingFile'
+  | 'renaming'
+  | 'copyingAs'
+  | 'goingTo'
+  | 'markingPattern'
+  | 'packing';
+
+export type ParkedDialogs = {
+  readonly [K in DialogKeys]?: NonNullable<CommanderSource[K]>;
+};
 
 export interface CommanderActions {
   readonly receive: (message: CommanderToWebview) => void;

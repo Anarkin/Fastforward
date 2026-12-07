@@ -19,7 +19,7 @@ import type { ArchivePasswords } from './archivePasswords';
 
 export interface ArchiveCopiesAccess {
   readonly archives?: ArchiveAccess;
-  readonly viewedCopies?: string;
+  readonly viewedCopies?: string | undefined;
   readonly watch: WatchFolder;
   readonly editRefusal?: (
     file: string,

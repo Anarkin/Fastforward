@@ -39,18 +39,14 @@ export function createWindow(
       ? settings.colors.dark
       : settings.colors.light
     ).background,
-    icon:
-      process.platform === 'darwin'
-        ? undefined
-        : path.join(
-            dist,
-            process.platform === 'win32' ? 'icon.ico' : 'icon.png',
-          ),
+    ...(process.platform !== 'darwin' && {
+      icon: path.join(
+        dist,
+        process.platform === 'win32' ? 'icon.ico' : 'icon.png',
+      ),
+      titleBarOverlay: { color: '#00000000', height: titleBarHeight },
+    }),
     titleBarStyle: 'hidden',
-    titleBarOverlay:
-      process.platform === 'darwin'
-        ? undefined
-        : { color: '#00000000', height: titleBarHeight },
     trafficLightPosition: { x: 12, y: (titleBarHeight - 12) / 2 },
     webPreferences: {
       preload: path.join(dist, 'preload.js'),

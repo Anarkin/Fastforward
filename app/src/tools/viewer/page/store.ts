@@ -66,18 +66,44 @@ export function createViewerStore(
         viewOf: (tab) => {
           const { choices, tabViews, places } = get();
           const view = tabViews.get(tab) ?? noKeptViewer;
+          const place = places.get(tab);
+          const picked = choices.get(tab);
+          const encodedChoices =
+            picked === undefined
+              ? undefined
+              : {
+                  ...(picked.mode !== undefined && { mode: picked.mode }),
+                  ...(picked.encoding !== undefined && {
+                    encoding: picked.encoding,
+                  }),
+                  ...(picked.language !== undefined && {
+                    language: picked.language,
+                  }),
+                };
           return {
-            place: places.get(tab),
+            ...(place !== undefined && { place }),
             finding: view.finding,
             search: view.search,
             current: view.current,
-            focus: view.focus,
-            sideways: view.sideways,
-            preview: view.preview,
-            pdfFind: view.pdfFind,
-            markdownFind: view.markdownFind,
-            selected: view.selected,
-            choices: choices.get(tab),
+            ...(view.focus !== undefined && { focus: view.focus }),
+            ...(view.sideways !== undefined && { sideways: view.sideways }),
+            ...(view.preview !== undefined && { preview: view.preview }),
+            ...(view.pdfFind !== undefined && { pdfFind: view.pdfFind }),
+            ...(view.markdownFind !== undefined && {
+              markdownFind: view.markdownFind,
+            }),
+            ...(view.selected !== undefined && {
+              selected: {
+                body: view.selected.body,
+                ...(view.selected.version !== undefined && {
+                  version: view.selected.version,
+                }),
+                anchor: view.selected.anchor,
+                focus: view.selected.focus,
+                text: view.selected.text,
+              },
+            }),
+            ...(encodedChoices !== undefined && { choices: encodedChoices }),
           };
         },
         restore: (tab, { choices, place, ...view }) => {

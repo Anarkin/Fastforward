@@ -342,12 +342,14 @@ async function start(asked: readonly string[]): Promise<void> {
       log.error(strings.log.updater(String(message))),
     debug: () => {},
   };
+  const distribution =
+    process.platform === 'linux' ? distributionName() : undefined;
   const system = systemOf({
     platform: process.platform,
     release: os.release(),
     arch: process.arch,
     systemVersion: process.getSystemVersion(),
-    distribution: process.platform === 'linux' ? distributionName() : undefined,
+    ...(distribution !== undefined && { distribution }),
   });
   const viewedFiles = viewedFilesFolder(
     process.platform,

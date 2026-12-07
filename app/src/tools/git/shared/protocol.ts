@@ -1,7 +1,11 @@
 import type { Sentence } from '../../../lib/shared/sentences';
-import type { SearchOptions } from '../../../lib/shared/searchOptions';
-import type { CloneAsk, CloneView } from './clone';
 import {
+  strictSearchOptionsSchema,
+  type SearchOptions,
+} from '../../../lib/shared/searchOptions';
+import type { CloneView } from './clone';
+import {
+  changeAreas,
   linkMode,
   workingTreeHash,
   type ChangeArea,
@@ -9,11 +13,34 @@ import {
 } from '../../../lib/shared/changes';
 import {
   diffLayouts,
+  diffSettingVariants,
+  pathAskedSchema,
+  textRequestsSchema,
   type DiffLayout,
-  type DiffSettingMessage,
   type LeftOut,
   type TextRequest,
 } from '../../../components/diff/shared/protocol';
+import {
+  anyOf,
+  count,
+  decoderSchema,
+  filtered,
+  flag,
+  kinded,
+  list,
+  literal,
+  maybe,
+  oneOf,
+  optional,
+  record,
+  tagged,
+  text,
+  typed,
+  type Decoded,
+  type Schema,
+} from '../../../lib/shared/schema';
+import { isFileRev } from './fileRevs';
+import { isColumnWidths } from './settings';
 
 export const viewVersion = 1;
 
@@ -30,7 +57,11 @@ export {
 
 export const workingTreeIndex = -1;
 
-export type RefKind = 'branch' | 'remote' | 'tag' | 'remote-tag';
+export const maxSteps = 100;
+
+const refKinds = ['branch', 'remote', 'tag', 'remote-tag'] as const;
+
+export type RefKind = (typeof refKinds)[number];
 
 export interface CommitResults {
   readonly commits: readonly CommitInfo[];
@@ -77,9 +108,15 @@ export interface StashInfo {
   readonly message: string;
 }
 
-export type CheckoutTarget =
-  | { readonly kind: Exclude<RefKind, 'remote-tag'>; readonly name: string }
-  | { readonly kind: 'commit'; readonly hash: string };
+const checkoutTargetDecoder = tagged(
+  'kind',
+  kinded('branch', { name: text() }),
+  kinded('remote', { name: text() }),
+  kinded('tag', { name: text() }),
+  kinded('commit', { hash: text() }),
+);
+
+export type CheckoutTarget = Decoded<typeof checkoutTargetDecoder>;
 
 export interface BookmarkRef {
   readonly kind: RefKind;
@@ -93,13 +130,7 @@ interface BookmarkCommit {
 
 export type Bookmark = BookmarkRef | BookmarkCommit;
 
-const bookmarkKinds: readonly (RefKind | 'commit')[] = [
-  'branch',
-  'remote',
-  'tag',
-  'remote-tag',
-  'commit',
-];
+const bookmarkKinds: readonly (RefKind | 'commit')[] = [...refKinds, 'commit'];
 
 export function isBookmark(value: unknown): value is Bookmark {
   return (
@@ -174,7 +205,9 @@ export interface LastFetch {
   readonly failed?: number;
 }
 
-export type Direction = 'back' | 'forward';
+const directions = ['back', 'forward'] as const;
+
+export type Direction = (typeof directions)[number];
 
 export interface ScrollTarget {
   readonly index: number;
@@ -182,111 +215,142 @@ export interface ScrollTarget {
   readonly report?: number;
 }
 
-export type GitToHost =
-  | { readonly type: 'openRepository'; readonly root: string }
-  | { readonly type: 'browseRepositories' }
-  | { readonly type: 'initRepository' }
-  | { readonly type: 'initInside'; readonly folder: string }
-  | { readonly type: 'openClone' }
-  | { readonly type: 'closeClone' }
-  | { readonly type: 'chooseCloneFolder'; readonly folder: string }
-  | {
-      readonly type: 'checkCloneTarget';
-      readonly folder: string;
-      readonly name: string;
-    }
-  | ({ readonly type: 'clone' } & CloneAsk)
-  | { readonly type: 'stopClone' }
-  | { readonly type: 'forgetRecent'; readonly root: string }
-  | { readonly type: 'selectWorktree'; readonly root: string }
-  | { readonly type: 'preloadWorktree'; readonly root: string }
-  | { readonly type: 'setColumnWidths'; readonly widths: readonly number[] }
-  | { readonly type: 'setCollapseMerges'; readonly collapse: boolean }
-  | DiffSettingMessage
-  | { readonly type: 'setShowAllFiles'; readonly show: boolean }
-  | { readonly type: 'setAutoFetch'; readonly on: boolean }
-  | (TabMessage & {
-      readonly root: string;
-    });
+const maxBookmarks = 1000;
+const maxBookmarkName = 4096;
+const mostFound = 10_000;
+const maxCommitsAsked = commitPagesAsked * commitPageSize;
 
-export type TabMessage =
-  | { readonly type: 'setBookmarks'; readonly bookmarks: readonly Bookmark[] }
-  | { readonly type: 'setSolo'; readonly solo: boolean }
-  | { readonly type: 'loadTree'; readonly hash: string }
-  | { readonly type: 'showUpstream' }
-  | { readonly type: 'showParent' }
-  | {
-      readonly type: 'loadFileDiff';
-      readonly hash: string;
-      readonly path: string;
-      readonly diff: number;
-    }
-  | {
-      readonly type: 'loadTexts';
-      readonly hash: string;
-      readonly diff: number;
-      readonly texts: readonly TextRequest[];
-    }
-  | { readonly type: 'prefetchDiff'; readonly hash: string }
-  | {
-      readonly type: 'prefetchTexts';
-      readonly hash: string;
-      readonly texts: readonly TextRequest[];
-    }
-  | { readonly type: 'jump'; readonly hash: string }
-  | { readonly type: 'revealSelection' }
-  | {
-      readonly type: 'viewFile';
-      readonly path: string;
-      readonly blob?: string;
-      readonly rev?: string;
-    }
-  | { readonly type: 'checkout'; readonly target: CheckoutTarget }
-  | { readonly type: 'fetch' }
-  | { readonly type: 'refresh' }
-  | { readonly type: 'pull' }
-  | { readonly type: 'push' }
-  | { readonly type: 'pushTag'; readonly name: string }
-  | { readonly type: 'pullBranch'; readonly name: string }
-  | { readonly type: 'pushBranch'; readonly name: string }
-  | { readonly type: 'lookupHash'; readonly query: string }
-  | {
-      readonly type: 'searchCommits';
-      readonly query: string;
-      readonly options: SearchOptions;
-      readonly limit?: number;
-    }
-  | { readonly type: 'stopCommitSearch' }
-  | {
-      readonly type: 'navigate';
-      readonly direction: Direction;
-      readonly steps: number;
-    }
-  | {
-      readonly type: 'loadCommits';
-      readonly generation: number;
-      readonly start: number;
-      readonly count: number;
-    }
-  | {
-      readonly type: 'scrolled';
-      readonly hash: string;
-      readonly offset: number;
-      readonly report: number;
-    }
-  | { readonly type: 'toggleMerge'; readonly hash: string }
-  | {
-      readonly type: 'selectCommit';
-      readonly hash: string | undefined;
-      readonly replace?: boolean;
-      readonly selection?: number;
-    }
-  | {
-      readonly type: 'selectFile';
-      readonly hash: string;
-      readonly path: string | undefined;
-      readonly area?: ChangeArea;
-    };
+const bookmarkDecoder = anyOf(
+  record({ kind: oneOf(refKinds), name: text({ max: maxBookmarkName }) }),
+  record({ kind: literal('commit'), name: text({ max: maxBookmarkName }) }),
+);
+
+const columnWidthsSchema: Schema<readonly number[]> = {
+  decode: (value) => (isColumnWidths(value) ? [...value] : undefined),
+  encode: (value) => (isColumnWidths(value) ? [...value] : undefined),
+};
+
+const fileRevSchema = filtered(text(), isFileRev);
+
+const gitWindowDecoder = tagged(
+  'type',
+  typed('openRepository', { root: text() }),
+  typed('browseRepositories', {}),
+  typed('initRepository', {}),
+  typed('initInside', { folder: text() }),
+  typed('openClone', {}),
+  typed('closeClone', {}),
+  typed('chooseCloneFolder', { folder: text() }),
+  typed('checkCloneTarget', { folder: text(), name: text() }),
+  typed('clone', { url: text(), folder: text(), name: text() }),
+  typed('stopClone', {}),
+  typed('forgetRecent', { root: text() }),
+  typed('selectWorktree', { root: text() }),
+  typed('preloadWorktree', { root: text() }),
+  typed('setColumnWidths', { widths: columnWidthsSchema }),
+  typed('setCollapseMerges', { collapse: flag() }),
+  ...diffSettingVariants,
+  typed('setShowAllFiles', { show: flag() }),
+  typed('setAutoFetch', { on: flag() }),
+);
+
+const gitTabDecoder = tagged(
+  'type',
+  typed('setBookmarks', {
+    root: text(),
+    bookmarks: list(decoderSchema(bookmarkDecoder), {
+      max: maxBookmarks,
+      whole: true,
+    }),
+  }),
+  typed('setSolo', { root: text(), solo: flag() }),
+  typed('loadTree', { root: text(), hash: text() }),
+  typed('showUpstream', { root: text() }),
+  typed('showParent', { root: text() }),
+  typed('loadFileDiff', {
+    root: text(),
+    hash: text(),
+    path: pathAskedSchema,
+    diff: count(),
+  }),
+  typed('loadTexts', {
+    root: text(),
+    hash: text(),
+    diff: count(),
+    texts: textRequestsSchema,
+  }),
+  typed('prefetchDiff', { root: text(), hash: text() }),
+  typed('prefetchTexts', {
+    root: text(),
+    hash: text(),
+    texts: textRequestsSchema,
+  }),
+  typed('jump', { root: text(), hash: text() }),
+  typed('revealSelection', { root: text() }),
+  typed('viewFile', {
+    root: text(),
+    path: pathAskedSchema,
+    blob: optional(text()),
+    rev: optional(fileRevSchema),
+  }),
+  typed('checkout', {
+    root: text(),
+    target: decoderSchema(checkoutTargetDecoder),
+  }),
+  typed('fetch', { root: text() }),
+  typed('refresh', { root: text() }),
+  typed('pull', { root: text() }),
+  typed('push', { root: text() }),
+  typed('pushTag', { root: text(), name: text() }),
+  typed('pullBranch', { root: text(), name: text() }),
+  typed('pushBranch', { root: text(), name: text() }),
+  typed('lookupHash', { root: text(), query: text() }),
+  typed('searchCommits', {
+    root: text(),
+    query: text(),
+    options: strictSearchOptionsSchema,
+    limit: optional(count({ min: 1, max: mostFound, integer: true })),
+  }),
+  typed('stopCommitSearch', { root: text() }),
+  typed('navigate', {
+    root: text(),
+    direction: oneOf(directions),
+    steps: count({ min: 1, max: maxSteps, integer: true }),
+  }),
+  typed('loadCommits', {
+    root: text(),
+    generation: count({ integer: true }),
+    start: count({ min: 0, integer: true }),
+    count: count({ min: 1, max: maxCommitsAsked, integer: true }),
+  }),
+  typed('scrolled', {
+    root: text(),
+    hash: text(),
+    offset: count(),
+    report: count(),
+  }),
+  typed('toggleMerge', { root: text(), hash: text() }),
+  typed('selectCommit', {
+    root: text(),
+    hash: maybe(text()),
+    replace: optional(flag()),
+    selection: optional(count()),
+  }),
+  typed('selectFile', {
+    root: text(),
+    hash: text(),
+    path: maybe(pathAskedSchema),
+    area: optional(oneOf(changeAreas)),
+  }),
+);
+
+export const gitToHostDecoder = anyOf(gitWindowDecoder, gitTabDecoder);
+
+type WithoutRoot<T> = T extends unknown ? Omit<T, 'root'> : never;
+
+export type TabMessage = WithoutRoot<Decoded<typeof gitTabDecoder>>;
+
+export type GitToHost = Decoded<typeof gitToHostDecoder>;
 
 export type GitToWebview =
   | {

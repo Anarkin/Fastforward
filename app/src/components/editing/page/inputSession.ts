@@ -7,6 +7,7 @@ import {
   type TransactionSpec,
 } from '@codemirror/state';
 import {
+  detachTextContext,
   textContextIn,
   type CharacterBoundsUpdate,
   type TextContext,
@@ -167,9 +168,7 @@ export class InputSession {
     context.removeEventListener('characterboundsupdate', this.bounded);
     context.removeEventListener('compositionstart', this.began);
     context.removeEventListener('compositionend', this.ended);
-    if (this.host.element.editContext === context) {
-      this.host.element.editContext = null;
-    }
+    detachTextContext(this.host.element, context);
   }
 
   private readonly updated = (event: TextUpdate) => {

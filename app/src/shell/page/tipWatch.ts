@@ -1,4 +1,10 @@
-import { tipOf, tipped, tipSource, type Tip } from '../../lib/page/tips';
+import {
+  tipOf,
+  tipped,
+  tipSource,
+  tipUnderAt,
+  type Tip,
+} from '../../lib/page/tips';
 
 export interface ShownTip {
   readonly tip: Tip;
@@ -52,19 +58,11 @@ interface TipUnder {
 
 function tipUnderOf(target: EventTarget | null): TipUnder | undefined {
   const source = isElement(target) ? target.closest(`[${tipSource}]`) : null;
-  if (source === null || !('tipUnder' in source)) {
+  if (source === null) {
     return undefined;
   }
-  const { tipUnder } = source;
-  return typeof tipUnder === 'function'
-    ? {
-        source,
-        at: (x, y) => {
-          const found: unknown = tipUnder.call(source, x, y);
-          return isElement(found) ? found : undefined;
-        },
-      }
-    : undefined;
+  const at = tipUnderAt(source);
+  return at === undefined ? undefined : { source, at };
 }
 
 export function watchTips(

@@ -326,8 +326,8 @@ function foldedPlaces(
 export interface MatchesFound {
   readonly current: number;
   readonly matches: number;
-  readonly capped?: boolean;
-  readonly searching?: boolean;
+  readonly capped?: boolean | undefined;
+  readonly searching?: boolean | undefined;
 }
 
 export function matchCount(

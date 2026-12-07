@@ -13,19 +13,21 @@ import {
 
 export const focusNameAttribute = 'data-focus-name';
 
+type CaretSelection = readonly [
+  start: number,
+  end: number,
+  direction: 'forward' | 'backward' | 'none',
+];
+
 export interface KeptFocus {
   readonly name: string;
-  readonly selection?: readonly [
-    start: number,
-    end: number,
-    direction: 'forward' | 'backward' | 'none',
-  ];
+  readonly selection?: CaretSelection;
   readonly scroll?: number;
 }
 
 export interface KeptTyped {
   readonly value: string;
-  readonly selection?: KeptFocus['selection'];
+  readonly selection?: CaretSelection;
 }
 
 interface TextField {

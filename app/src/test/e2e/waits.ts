@@ -108,8 +108,8 @@ export async function untilDrawnSettled<T>(
   } = {},
 ): Promise<T> {
   const { value } = await untilSettled(read, what, {
-    quiet,
-    timeout,
+    ...(quiet !== undefined && { quiet }),
+    ...(timeout !== undefined && { timeout }),
     accepted: async (now) => now.drew && (await accepted(now.value)),
   });
   return value;

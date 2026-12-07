@@ -33,8 +33,8 @@ export type ContextMenuItem =
       readonly checked?: boolean;
       readonly onRemove?: () => void;
       readonly removeTitle?: string;
-      readonly accessKey?: string;
-      readonly keywords?: string;
+      readonly accessKey?: string | undefined;
+      readonly keywords?: string | undefined;
       readonly identity?: string;
       readonly details?: readonly MenuDetail[];
       readonly detailsBlank?: boolean;

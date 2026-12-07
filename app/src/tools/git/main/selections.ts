@@ -121,7 +121,11 @@ export class Selections {
         root,
         tab.hash === undefined
           ? undefined
-          : { hash: tab.hash, path: tab.path, area: tab.area },
+          : {
+              hash: tab.hash,
+              ...(tab.path !== undefined && { path: tab.path }),
+              ...(tab.area !== undefined && { area: tab.area }),
+            },
       ),
     );
   }

@@ -78,7 +78,10 @@ export class HistoryPages {
         abortLoading(tab);
         unselect(tab);
         this.host.rememberSelection(context);
-        context.post({ type: 'unselect', selection: tab.selection });
+        context.post({
+          type: 'unselect',
+          ...(tab.selection !== undefined && { selection: tab.selection }),
+        });
       }
       await this.sendShownHistory(context, { keepPlace: keepPlace || early });
     } finally {

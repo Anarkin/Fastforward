@@ -201,7 +201,15 @@ suite('Graph shapes', () => {
   test('sizes the ring of a collapsed merge by how many commits it folds, a square for a stash as for the uncommitted changes, and folds lanes past the widest graph onto its last lane', () => {
     const ring = (hidden: number | undefined) =>
       graphShapes(
-        stacked([{ lane: 0, color: 0, lines: [], merge: 'collapsed', hidden }]),
+        stacked([
+          {
+            lane: 0,
+            color: 0,
+            lines: [],
+            merge: 'collapsed',
+            ...(hidden !== undefined && { hidden }),
+          },
+        ]),
         0,
         20,
         1,

@@ -29,27 +29,29 @@ export interface Sizing {
 
 export interface Pane {
   folder: string;
-  flat?: Flat;
-  sizing?: Sizing;
-  duplicates?: Duplicating;
-  hidden?: readonly boolean[];
+  flat?: Flat | undefined;
+  sizing?: Sizing | undefined;
+  duplicates?: Duplicating | undefined;
+  hidden?: readonly boolean[] | undefined;
   entries: readonly Entry[] | undefined;
   asked: number;
   landed: number;
   history: readonly string[];
   at: number;
-  denied?: string;
-  elevated?: boolean;
-  archive?: string;
-  opening?: AbortController;
-  reading?: Promise<void>;
-  binOff?: boolean;
+  denied?: string | undefined;
+  elevated?: boolean | undefined;
+  archive?: string | undefined;
+  opening?: AbortController | undefined;
+  reading?: Promise<void> | undefined;
+  binOff?: boolean | undefined;
   repositories: ReadonlySet<string>;
   repositoriesAsked: number;
-  looked?: {
-    readonly folder: string;
-    readonly folders: ReadonlyMap<string, number | undefined>;
-  };
+  looked?:
+    | {
+        readonly folder: string;
+        readonly folders: ReadonlyMap<string, number | undefined>;
+      }
+    | undefined;
 }
 
 export function newPane(folder: string): Pane {

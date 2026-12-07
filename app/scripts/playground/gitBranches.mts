@@ -146,7 +146,7 @@ export function branches(main: number, first: number, large: boolean) {
       from: odd,
       changes: [{ path: 'odd-commits.txt', content: oddText }],
       message,
-      author,
+      ...(author !== undefined && { author }),
     });
   }
   for (const [side, content] of [

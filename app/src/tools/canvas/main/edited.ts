@@ -1,6 +1,16 @@
 import { withoutMark } from '../../../components/encodings/shared/byteOrderMarks';
 import { isObject, type Json } from '../../../lib/main/json';
-import type { BoardEdit } from '../shared/protocol';
+import type { BoardEdit, PlacedBox } from '../shared/protocol';
+
+type AppliedEdit =
+  | BoardEdit
+  | {
+      readonly kind: 'files';
+      readonly files: readonly {
+        readonly file: string;
+        readonly box: PlacedBox;
+      }[];
+    };
 import { layoutOf, written, type Layout } from './layout';
 import { boardFrom, type BoardRead } from './reading';
 
@@ -165,7 +175,7 @@ function listIn(raw: Json, key: 'nodes' | 'edges'): unknown[] {
 
 function applied(
   raw: Json,
-  edit: BoardEdit,
+  edit: AppliedEdit,
   newId: () => string,
 ): string | boolean {
   switch (edit.kind) {
@@ -437,7 +447,7 @@ export class EditedBoard {
   }
 
   apply(
-    edit: BoardEdit,
+    edit: AppliedEdit,
     newId: () => string,
   ): { readonly made?: string } | undefined {
     const typing =

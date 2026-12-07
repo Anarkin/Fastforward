@@ -164,23 +164,25 @@ export function createCanvasStore(
       canvasViewSchema,
       {
         viewOf: (tab) => {
+          const origin = get().origins.get(tab);
+          const selected = get().selections.get(tab);
+          const coloring = get().colorings.get(tab);
           const typing = get().typings.get(tab) ?? kept.get(tab);
           return {
-            origin: get().origins.get(tab),
-            selected: get().selections.get(tab),
-            coloring: get().colorings.get(tab),
+            ...(origin !== undefined && { origin }),
+            ...(selected !== undefined && { selected }),
+            ...(coloring !== undefined && { coloring }),
             ...get().finds.get(tab),
-            typing:
-              typing === undefined
-                ? undefined
-                : {
-                    id: typing.id,
-                    anchor: typing.anchor,
-                    head: typing.head,
-                    ...(typing.scroll !== undefined && {
-                      scroll: typing.scroll,
-                    }),
-                  },
+            ...(typing !== undefined && {
+              typing: {
+                id: typing.id,
+                anchor: typing.anchor,
+                head: typing.head,
+                ...(typing.scroll !== undefined && {
+                  scroll: typing.scroll,
+                }),
+              },
+            }),
             scrolls: [...(get().scrolls.get(tab) ?? noScrolls)].map(
               ([id, scroll]) => ({ id, scroll }),
             ),

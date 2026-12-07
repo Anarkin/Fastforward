@@ -68,7 +68,7 @@ export function sidesKeptOf(
   return {
     active: kept.active,
     share: kept.share,
-    focus: kept.focus,
+    ...(kept.focus !== undefined && { focus: kept.focus }),
     layouts: kept.layouts,
     panes,
     filters: filtered,
@@ -92,9 +92,58 @@ export function keptTabOf(kept: SidesKept): KeptTab {
 }
 
 export function sidesViewOf(kept: SidesKept): string | undefined {
+  const { panes, filters, scrolls, ...rest } = kept;
+  const encodedPanes =
+    panes === undefined
+      ? undefined
+      : {
+          ...(panes.left !== undefined && {
+            left: {
+              folder: panes.left.folder,
+              ...(panes.left.selected !== undefined && {
+                selected: panes.left.selected,
+              }),
+              marked: panes.left.marked,
+            },
+          }),
+          ...(panes.right !== undefined && {
+            right: {
+              folder: panes.right.folder,
+              ...(panes.right.selected !== undefined && {
+                selected: panes.right.selected,
+              }),
+              marked: panes.right.marked,
+            },
+          }),
+        };
+  const encodedFilters =
+    filters === undefined
+      ? undefined
+      : {
+          ...(filters.left !== undefined && {
+            left: {
+              ...(filters.left.folder !== undefined && {
+                folder: filters.left.folder,
+              }),
+              query: filters.left.query,
+              options: filters.left.options,
+            },
+          }),
+          ...(filters.right !== undefined && {
+            right: {
+              ...(filters.right.folder !== undefined && {
+                folder: filters.right.folder,
+              }),
+              query: filters.right.query,
+              options: filters.right.options,
+            },
+          }),
+        };
   const encoded = commanderViewSchema.encode({
-    ...kept,
-    scrolls: kept.scrolls === undefined ? undefined : new Map(kept.scrolls),
+    ...rest,
+    ...(encodedPanes !== undefined && { panes: encodedPanes }),
+    ...(encodedFilters !== undefined && { filters: encodedFilters }),
+    ...(scrolls !== undefined && { scrolls: new Map(scrolls) }),
   });
   return encoded === undefined ? undefined : JSON.stringify(encoded);
 }
@@ -191,10 +240,10 @@ export function sidesKeptFrom(
     }
   }
   return {
-    active: view.active,
-    share: view.share,
-    focus: view.focus,
-    layouts: view.layouts,
+    ...(view.active !== undefined && { active: view.active }),
+    ...(view.share !== undefined && { share: view.share }),
+    ...(view.focus !== undefined && { focus: view.focus }),
+    ...(view.layouts !== undefined && { layouts: view.layouts }),
     panes,
     filters,
     scrolls: view.scrolls === undefined ? [] : [...view.scrolls],

@@ -59,18 +59,6 @@ export interface SeenGlyph {
   readonly column: number;
 }
 
-declare global {
-  interface HTMLElement {
-    seenRows?: (() => readonly SeenRow[]) | undefined;
-    seenPlaces?:
-      | ((row: number) => readonly (readonly [at: number, column: number])[])
-      | undefined;
-    seenGlyphs?: ((cluster: string) => readonly SeenGlyph[]) | undefined;
-    seenDots?: (() => readonly SeenGlyph[]) | undefined;
-    tipUnder?: ((x: number, y: number) => Element | undefined) | undefined;
-  }
-}
-
 const plain = 'plain';
 
 const nameOf = ({ current, occurrence }: FindMark): SeenMark['name'] =>

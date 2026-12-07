@@ -72,11 +72,15 @@ export function createDiffStore(
       {
         viewOf: (tab) => {
           const { diffFinds, pickedLanguages, diffPlaces, focuses } = get();
+          const find = diffFinds.get(tab);
+          const place = diffPlaces.get(diffPlaceKey(tab, tab));
+          const language = pickedLanguages.get(tab)?.language;
+          const focus = focuses.get(tab);
           return {
-            find: diffFinds.get(tab),
-            place: diffPlaces.get(diffPlaceKey(tab, tab)),
-            language: pickedLanguages.get(tab)?.language,
-            focus: focuses.get(tab),
+            ...(find !== undefined && { find }),
+            ...(place !== undefined && { place }),
+            ...(language !== undefined && { language }),
+            ...(focus !== undefined && { focus }),
           };
         },
         restore: (tab, { find, place, language, focus }) => {

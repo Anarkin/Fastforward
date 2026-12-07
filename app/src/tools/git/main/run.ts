@@ -54,7 +54,7 @@ interface RunOptions {
   readonly okExitCodes?: readonly number[];
   readonly input?: string | Buffer;
   readonly pathspecMagic?: boolean;
-  readonly signal?: AbortSignal;
+  readonly signal?: AbortSignal | undefined;
   readonly env?: NodeJS.ProcessEnv;
   readonly runsUserCode?: boolean;
   readonly readsNoRepository?: boolean;

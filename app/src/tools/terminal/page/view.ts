@@ -23,6 +23,7 @@ import type { MatchesFound } from '../../../lib/shared/textMatches';
 import { cellOf, cellsOf } from './cells';
 import { gridWithin } from './grid';
 import { seenScreen } from './seen';
+import { attachSeenProbe } from '../../../lib/page/seenProbes';
 import { type TerminalToWebview } from '../shared/protocol';
 import { inputChunks } from './inputChunks';
 import { resizeKeepingCursor } from '../shared/resizing';
@@ -205,7 +206,7 @@ export class TerminalView {
     this.showBar();
     this.loadWebgl();
     this.layOut();
-    element.seenScreen = () => seenScreen(this.terminal);
+    attachSeenProbe(element, 'seenScreen', () => seenScreen(this.terminal));
     this.size = this.sizeKey();
     this.observer.observe(element);
     this.scheme.addEventListener('change', this.followScheme);
@@ -324,7 +325,7 @@ export class TerminalView {
     this.place.dispose();
     this.cursor.dispose();
     this.barShown.cancel();
-    this.element.seenScreen = undefined;
+    attachSeenProbe(this.element, 'seenScreen', undefined);
     this.terminal.dispose();
     this.bar.stop();
     setWheeled(this.element, 'rows', undefined);

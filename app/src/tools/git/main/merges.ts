@@ -90,9 +90,10 @@ export class Shown {
     const hash = this.hashAt(row);
     const parents = this.parents(row).map((at) => this.commits.hashAt(at));
     const merge = this.merge(row);
+    const hidden = this.hidden(row);
     return merge === undefined
       ? { hash, parents }
-      : { hash, parents, merge, hidden: this.hidden(row) };
+      : { hash, parents, merge, ...(hidden !== undefined && { hidden }) };
   }
 
   firstRows(count: number): Shown {

@@ -32,7 +32,7 @@ import {
 import { inLines } from './bubbleLines';
 import { shapeKey } from './bubbleLooks';
 import type { RowLook } from './commitLooks';
-import { hitAt, type RowHit, type SeenCommit } from './commitHits';
+import { hitAt, type RowHit } from './commitHits';
 import { laneMiddle } from './graphShapes';
 import { graphShapes, type GraphRowPlace } from './graphShapes';
 import {
@@ -42,7 +42,7 @@ import {
   type Rgba,
 } from '../../../components/cells/page/cellColors';
 import { looksOf, type Looks } from './commitListLooks';
-import { seenShapesOf, shapesOf, type SeenShape } from './graphSeen';
+import { seenShapesOf, shapesOf } from './graphSeen';
 import {
   barsOf,
   recordOf,
@@ -54,18 +54,11 @@ import type { FindRange } from '../../../lib/shared/textMatches';
 import { piecesOf } from './canvasText';
 import { ellipsis, fitted } from '../../../components/cells/page/runText';
 import { darkNow, watchScheme } from '../../../lib/page/colorScheme';
+import { attachSeenProbe } from '../../../lib/page/seenProbes';
 
 export interface GraphPlace {
   readonly top: number;
   readonly height: number;
-}
-
-declare global {
-  interface HTMLElement {
-    seenCommits?: (() => readonly SeenCommit[]) | undefined;
-    seenShapes?: (() => readonly SeenShape[]) | undefined;
-    seenTexts?: (() => readonly SeenText[]) | undefined;
-  }
 }
 
 const noMarks: readonly FindRange[] = [];
@@ -639,9 +632,11 @@ export function CommitCanvas({
           redraw.current();
         });
       }
-      element.seenShapes = () => seenShapesOf(shapes, origin, scale);
-      element.seenTexts = () => seenTexts;
-      element.seenCommits = () => {
+      attachSeenProbe(element, 'seenShapes', () =>
+        seenShapesOf(shapes, origin, scale),
+      );
+      attachSeenProbe(element, 'seenTexts', () => seenTexts);
+      attachSeenProbe(element, 'seenCommits', () => {
         const box = element.parentElement?.getBoundingClientRect();
         const left = box?.left ?? 0;
         const top = box?.top ?? 0;
@@ -687,7 +682,7 @@ export function CommitCanvas({
             })),
           };
         });
-      };
+      });
       return presented;
     };
     const draw = () => drawnWithRoom(frame);

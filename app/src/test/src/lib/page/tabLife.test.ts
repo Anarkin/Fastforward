@@ -17,7 +17,10 @@ function life(handed: ReadonlyMap<string, string> = new Map()) {
     },
     schema,
     {
-      viewOf: (tab) => ({ place: places.get(tab) }),
+      viewOf: (tab) => {
+        const place = places.get(tab);
+        return place === undefined ? {} : { place };
+      },
       restore: (tab, view) => {
         if (view.place === undefined) {
           places.delete(tab);

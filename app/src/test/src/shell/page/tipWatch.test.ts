@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
 import { suite, test } from 'vitest';
 import { warmFor, watchTips } from '../../../../shell/page/tipWatch';
+import { registerTipUnder } from '../../../../lib/page/tips';
 
 function page(delay = 500) {
   const dom = new JSDOM(
@@ -20,22 +21,20 @@ function page(delay = 500) {
   const anchors = new Map<number, Element>();
   const cells = document.getElementById('cells');
   assert.ok(cells);
-  Object.assign(cells, {
-    tipUnder: (x: number) => {
-      if (x >= 100) {
-        return undefined;
-      }
-      const cell = Math.floor(x / 10);
-      let anchor = anchors.get(cell);
-      if (anchor === undefined) {
-        anchor = document.createElement('span');
-        anchor.setAttribute('data-tip', `cell ${cell}`);
-        anchor.setAttribute('data-tip-character', '');
-        document.body.append(anchor);
-        anchors.set(cell, anchor);
-      }
-      return anchor;
-    },
+  registerTipUnder(cells, (x: number) => {
+    if (x >= 100) {
+      return undefined;
+    }
+    const cell = Math.floor(x / 10);
+    let anchor = anchors.get(cell);
+    if (anchor === undefined) {
+      anchor = document.createElement('span');
+      anchor.setAttribute('data-tip', `cell ${cell}`);
+      anchor.setAttribute('data-tip-character', '');
+      document.body.append(anchor);
+      anchors.set(cell, anchor);
+    }
+    return anchor;
   });
   let now = 0;
   let timers: { at: number; run: () => void }[] = [];

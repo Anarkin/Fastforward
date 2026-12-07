@@ -10,7 +10,7 @@ import { post } from './post';
 import { flushThrottled } from './throttledFlush';
 
 export interface SideSizesAccess {
-  readonly sizeWalker?: SizeWalker;
+  readonly sizeWalker?: SizeWalker | undefined;
 }
 
 export interface SideSizesHost {

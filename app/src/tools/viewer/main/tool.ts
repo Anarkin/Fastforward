@@ -1,6 +1,10 @@
 import { inThread, type PatternSearch } from '../../../lib/main/patternSearch';
 import type { FileTabSize } from '../../../lib/shared/tabSize';
-import { viewVersion } from '../shared/protocol';
+import {
+  viewerToHostDecoder,
+  viewVersion,
+  type CopiedAs,
+} from '../shared/protocol';
 import * as path from 'node:path';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import {
@@ -11,7 +15,6 @@ import {
   type TabName,
   type Tool,
 } from '../../../shell/main/toolContract';
-import type { CopiedAs, ViewerToHost } from '../shared/protocol';
 import type { FileHistoryListed } from '../../../components/versions/shared/versions';
 import type { WatchFolder } from '../../../lib/main/watch';
 import { post } from './post';
@@ -61,7 +64,7 @@ export interface ViewerAccess {
   readonly webReach?: Reach;
 }
 
-export class ViewerTool implements Tool<'viewer'> {
+export class ViewerTool implements Tool {
   readonly viewVersion = viewVersion;
   private shell: ShellAccess = unattachedShell;
   private readonly pages = new ViewerPages();
@@ -297,8 +300,11 @@ export class ViewerTool implements Tool<'viewer'> {
     }
   }
 
-  receive(page: Page, message: ViewerToHost): Promise<void> {
-    return this.messages.receive(page, message);
+  receive(page: Page, raw: unknown): Promise<void> {
+    const message = viewerToHostDecoder.decode(raw);
+    return message === undefined
+      ? Promise.resolve()
+      : this.messages.receive(page, message);
   }
 
   refreshShown(): Promise<void> {

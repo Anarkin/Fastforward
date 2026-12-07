@@ -9,7 +9,7 @@ import {
 } from 'electron';
 import type { TaskbarBadge } from '../shell/main/taskbarBadge';
 import type { Log } from '../shell/main/log';
-import type { ToHost, ToWebview } from '../shell/shared/protocol';
+import type { ToWebview } from '../shell/shared/protocol';
 import { brand } from '../lib/shared/brand';
 import { strings } from '../lib/shared/strings';
 import type { Settings } from '../shell/main/settings';
@@ -137,7 +137,7 @@ export class AppWindows {
       event.senderFrame !== null && isAppUrl(event.senderFrame.url)
         ? this.openedBy(event.sender)
         : undefined;
-    ipcMain.on('message', (event, message: ToHost) => {
+    ipcMain.on('message', (event, message: unknown) => {
       void fromApp(event)?.connection.then((current) =>
         current?.receive(message),
       );

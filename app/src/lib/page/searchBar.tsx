@@ -95,17 +95,17 @@ export function SearchBar({
   font: 'monospace' | 'proportional';
   options: SearchOptions;
   found: MatchesFound;
-  countTitle?: string;
+  countTitle?: string | undefined;
   placeholder?: string;
-  input?: RefObject<HTMLInputElement | null>;
+  input?: RefObject<HTMLInputElement | null> | undefined;
   focusName?: string;
   compact?: boolean;
-  noRegex?: string;
+  noRegex?: string | undefined;
   combobox?: ComboboxProps;
   onQuery: (query: string) => void;
   onOptions: (options: SearchOptions) => void;
-  onStep?: (step: 1 | -1) => void;
-  onClose?: () => void;
+  onStep?: ((step: 1 | -1) => void) | undefined;
+  onClose?: (() => void) | undefined;
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   const shown = noRegex === undefined ? options : { ...options, regex: false };

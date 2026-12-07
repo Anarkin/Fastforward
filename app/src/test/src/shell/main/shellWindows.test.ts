@@ -321,4 +321,72 @@ suite('Shell with several windows', () => {
     await first.connection.receive({ type: 'setTextView', view });
     assert.deepStrictEqual(second.page.last('textView')?.view, view);
   });
+
+  test('ignores malformed shell and tool IPC messages before mutating window or host state', async () => {
+    const host = new FakeHost();
+    const { first } = await twoWindows(log, noGit, host);
+    const beforeTabs = shownIn(first.page);
+    for (const invalid of [
+      null,
+      'ready',
+      [],
+      { type: 'unknown' },
+      { type: 'closeTab', tab: '1', save: 'yes' },
+      { type: 'openIn', path: 7 },
+      {
+        type: 'taskbarBadge',
+        tool: 'bogus',
+        png: 'data:image/png;base64,AA==',
+      },
+      { type: 'partLooks', paths: [] },
+      { type: 'partLooks', paths: [123] },
+      { type: 'setTextView', view: { wordWrap: 'yes' } },
+      { type: 'tool', tool: 'bogus', message: { type: 'refresh' } },
+      { type: 'tool', tool: 'terminal', message: null },
+      {
+        type: 'tool',
+        tool: 'terminal',
+        message: { type: 'forgetFolder', folder: 42 },
+      },
+    ]) {
+      await first.connection.receiveRaw(invalid);
+    }
+    assert.deepStrictEqual(shownIn(first.page), beforeTabs);
+    assert.deepStrictEqual(host.badges, []);
+    assert.deepStrictEqual(host.opened, []);
+    await first.connection.receive({ type: 'newTab', tool: 'commander' });
+    assert.deepStrictEqual(shownIn(first.page), [['1', '6', '5'], '6']);
+  });
+
+  test('catches synchronous throws from a tool receive handler, logs them, and posts an error notice', async () => {
+    const local = recordingLog();
+    const { first } = await twoWindows(local.log, noGit);
+    const tools: unknown = Reflect.get(first.shell, 'tools');
+    assert.ok(typeof tools === 'object' && tools !== null);
+    const terminal: unknown = Reflect.get(tools, 'terminal');
+    assert.ok(typeof terminal === 'object' && terminal !== null);
+    const original: unknown = Reflect.get(terminal, 'receive');
+    Reflect.set(terminal, 'receive', () => {
+      throw new Error('sync boom');
+    });
+    try {
+      await first.connection.receiveRaw({
+        type: 'tool',
+        tool: 'terminal',
+        message: { type: 'forgetFolder', folder: '/tmp' },
+      });
+    } finally {
+      Reflect.set(terminal, 'receive', original);
+    }
+    assert.strictEqual(
+      local.error.some((entry) =>
+        String(entry).includes(strings.log.handlingFailed('forgetFolder')),
+      ),
+      true,
+    );
+    assert.deepStrictEqual(
+      noticesOf(first.page).map(([level, text]) => [level, plainOf(text)]),
+      [['error', 'sync boom']],
+    );
+  });
 });

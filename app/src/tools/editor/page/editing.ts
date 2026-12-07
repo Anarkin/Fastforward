@@ -11,8 +11,8 @@ export interface KeptEditing {
   readonly query: FindQuery;
   readonly replacement: string;
   readonly focus: KeptFocus | undefined;
-  readonly goingToLine?: KeptTyped;
-  readonly reopening?: TextEncoding | 'auto';
+  readonly goingToLine?: KeptTyped | undefined;
+  readonly reopening?: TextEncoding | 'auto' | undefined;
 }
 
 export const noKeptEditing: KeptEditing = {

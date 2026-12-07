@@ -73,6 +73,11 @@ export function commanderToolOf({
   viewedFiles,
   editRefusal,
 }: CommanderHostDeps): CommanderTool {
+  const contentReader = hashWorkers(dist);
+  const sizeWalker = sizeWorkers(
+    dist,
+    process.platform === 'win32' ? unpackedKoffi() : undefined,
+  );
   return new CommanderTool({
     fileSystem: () => fileSystemFor(process.platform),
     codePage: () => systemCodePage(process.platform),
@@ -140,7 +145,9 @@ export function commanderToolOf({
         return elevatedFileSystem(
           windowsLauncher(
             process.execPath,
-            process.defaultApp ? path.resolve(process.argv[1]) : undefined,
+            process.defaultApp && process.argv[1] !== undefined
+              ? path.resolve(process.argv[1])
+              : undefined,
             () => {
               const window = windows.focusedWindow();
               return window === undefined || window.isDestroyed()
@@ -188,11 +195,8 @@ export function commanderToolOf({
       }
     },
     connectTransfer: transferProcess(path.join(dist, 'transferHost.js'), log),
-    contentReader: hashWorkers(dist),
-    sizeWalker: sizeWorkers(
-      dist,
-      process.platform === 'win32' ? unpackedKoffi() : undefined,
-    ),
+    ...(contentReader !== undefined && { contentReader }),
+    ...(sizeWalker !== undefined && { sizeWalker }),
     root: rootFolder(process.platform, process.env),
     home: os.homedir(),
     variable: pathVariable(process.env, process.platform),

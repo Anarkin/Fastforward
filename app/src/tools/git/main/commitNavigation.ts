@@ -208,7 +208,7 @@ export class CommitNavigation {
         type: 'reveal',
         hash,
         index: tab.index,
-        selection: picked,
+        ...(picked !== undefined && { selection: picked }),
       });
     }
     await this.diffs.sendCommit(context);

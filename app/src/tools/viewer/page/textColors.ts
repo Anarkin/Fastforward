@@ -1,5 +1,5 @@
 import { markCharacter } from '../../../components/encodings/shared/byteOrderMarks';
-import type { TextRow } from '../shared/protocol';
+import type { TextLine } from '../../../components/cells/page/lines';
 import { brokenLines } from '../../../lib/page/textLines';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import type { CodeSegment } from '../../../components/syntax/page/codeSegments';
@@ -123,7 +123,7 @@ function hasRanges(colored: ColoredText, index: number): boolean {
 
 function markedRowSegments(
   colored: ColoredText,
-  row: TextRow,
+  row: TextLine,
 ): CodeSegment[] | undefined {
   const marked = row.text.startsWith(markCharacter);
   const segments = lineSegments(
@@ -139,12 +139,12 @@ function markedRowSegments(
 
 export const segmentsFrom =
   (colored: ColoredText) =>
-  (row: TextRow): CodeSegment[] | undefined =>
+  (row: TextLine): CodeSegment[] | undefined =>
     rowSegments(colored, row);
 
 export function rowSegments(
   colored: ColoredText,
-  row: TextRow,
+  row: TextLine,
 ): CodeSegment[] | undefined {
   const firstStart = colored.lineStarts[0] ?? 0;
   if (row.start < firstStart) {

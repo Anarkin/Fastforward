@@ -6,7 +6,7 @@ import { isKeyPress, keyPressed } from './shortcuts';
 
 export interface DismissOptions {
   readonly onScroll?: boolean;
-  readonly ignore?: string;
+  readonly ignore?: string | undefined;
   readonly byKeyOnly?: boolean;
 }
 

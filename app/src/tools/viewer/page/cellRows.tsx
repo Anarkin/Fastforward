@@ -13,6 +13,7 @@ import type {
   SegmentsOf,
 } from '../../../components/cells/page/cellPainting';
 import { seenRows } from '../../../components/cells/page/seen';
+import { attachSeenProbe } from '../../../lib/page/seenProbes';
 import {
   CellView,
   viewKey,
@@ -111,7 +112,7 @@ export function CellRows({
     if (!element || widths === undefined) {
       return;
     }
-    element.seenRows = () => {
+    attachSeenProbe(element, 'seenRows', () => {
       const box = (
         element.querySelector('canvas') ?? element
       ).getBoundingClientRect();
@@ -136,7 +137,7 @@ export function CellRows({
           rowHeight: box.height / Math.max(1, rows.length),
         },
       );
-    };
+    });
   });
   useLayoutEffect(() => {
     const element = host.current;
@@ -195,7 +196,7 @@ export function CellRows({
       view.current?.dispose();
       view.current = undefined;
       if (element) {
-        element.seenRows = undefined;
+        attachSeenProbe(element, 'seenRows', undefined);
       }
     };
   }, []);

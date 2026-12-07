@@ -1,15 +1,26 @@
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import type { Sentence } from '../../../lib/shared/sentences';
-import type {
-  DiffSettingMessage,
-  TextRequest,
+import {
+  oneOf,
+  optional,
+  tagged,
+  text,
+  typed,
+  type Decoded,
+} from '../../../lib/shared/schema';
+import {
+  diffSettingVariants,
+  textRequestsSchema,
+  type TextRequest,
 } from '../../../components/diff/shared/protocol';
 import type { DiffSettings } from '../../../components/diff/shared/settings';
 import type { ListedVersions } from '../../../components/versions/shared/versions';
 
 export const viewVersion = 1;
 
-export type ComparedSide = 'old' | 'new';
+const comparedSides = ['old', 'new'] as const;
+
+export type ComparedSide = (typeof comparedSides)[number];
 
 export interface CompareView {
   readonly oldVersion?: string;
@@ -34,15 +45,18 @@ export interface CompareView {
 
 export type ComparedText = TextRequest & { readonly text: string | undefined };
 
-export type DiffToHost =
-  | { readonly type: 'loadTexts'; readonly requests: readonly TextRequest[] }
-  | { readonly type: 'refresh' }
-  | {
-      readonly type: 'chooseVersion';
-      readonly side: ComparedSide;
-      readonly rev?: string;
-    }
-  | DiffSettingMessage;
+export const diffToHostDecoder = tagged(
+  'type',
+  typed('loadTexts', { requests: textRequestsSchema }),
+  typed('refresh', {}),
+  typed('chooseVersion', {
+    side: oneOf(comparedSides),
+    rev: optional(text()),
+  }),
+  ...diffSettingVariants,
+);
+
+export type DiffToHost = Decoded<typeof diffToHostDecoder>;
 
 export type DiffToWebview =
   | {

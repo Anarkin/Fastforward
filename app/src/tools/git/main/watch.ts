@@ -104,7 +104,12 @@ export async function watchRepository(
     pending =
       withGitDir || pending.lastGitDir === undefined
         ? {}
-        : { lastGitDir: pending.lastGitDir, refsAlone: pending.refsAlone };
+        : {
+            lastGitDir: pending.lastGitDir,
+            ...(pending.refsAlone !== undefined && {
+              refsAlone: pending.refsAlone,
+            }),
+          };
     schedule();
     try {
       const workingTree =

@@ -55,9 +55,9 @@ export function graphOf(
     hidden: (row) => entries[row].hidden,
   };
   return new Graph(source, {
-    head: head === undefined ? undefined : key(head),
-    stashes: stashes && new Set([...stashes].map(key)),
-    checkpointEvery,
-    partial,
+    ...(head !== undefined && { head: key(head) }),
+    ...(stashes !== undefined && { stashes: new Set([...stashes].map(key)) }),
+    ...(checkpointEvery !== undefined && { checkpointEvery }),
+    ...(partial !== undefined && { partial }),
   });
 }

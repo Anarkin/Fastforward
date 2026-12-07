@@ -23,6 +23,7 @@ import {
 import { dotBoxOf, nudgeOf } from '../../../components/cells/page/cellView';
 import { gpuGeneration } from '../../../components/cells/page/gpuDevice';
 import type { CellTable } from '../../../lib/page/cellTable';
+import { attachSeenProbe } from '../../../lib/page/seenProbes';
 import {
   CursorMark,
   drawnCursor,
@@ -57,7 +58,7 @@ import type { RowMarks } from './finds';
 import { armKindOf, type Screen } from './screen';
 import { chosenRows, screenRows } from './seenScreen';
 
-interface SeenBoard {
+export interface SeenBoard {
   readonly rows: readonly string[];
   readonly chosen: readonly string[];
   readonly column: number;
@@ -71,12 +72,6 @@ interface SeenBoard {
     readonly row: number;
     readonly kinds: readonly (readonly [string, string])[];
   }[];
-}
-
-declare global {
-  interface HTMLElement {
-    seenBoard?: (() => SeenBoard) | undefined;
-  }
 }
 
 export const probeRowClass = 'board-probe-row';
@@ -342,7 +337,7 @@ export class BoardSurface {
     }
     cells.draw();
     this.drawCursor(screen, { shift, advance, rowHeight, ratio });
-    host.seenBoard = () => ({
+    attachSeenProbe(host, 'seenBoard', () => ({
       rows: screenRows(screen),
       chosen: chosenRows(screen),
       column: screen.column,
@@ -367,7 +362,7 @@ export class BoardSurface {
               ];
         }),
       ),
-    });
+    }));
     return {
       origin,
       cell: { width: advance / ratio, height: rowHeight / ratio },
@@ -430,7 +425,7 @@ export class BoardSurface {
   dispose(): void {
     this.cursor?.hide();
     this.cursor = undefined;
-    this.host.seenBoard = undefined;
+    attachSeenProbe(this.host, 'seenBoard', undefined);
     this.held.dispose();
   }
 }

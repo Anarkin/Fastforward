@@ -1,4 +1,8 @@
-import { viewVersion } from '../shared/protocol';
+import {
+  diffToHostDecoder,
+  viewVersion,
+  type ComparedSide,
+} from '../shared/protocol';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
 import type { DiffSettings } from '../../../components/diff/shared/settings';
@@ -12,18 +16,15 @@ import {
   type TabName,
   type Tool,
 } from '../../../shell/main/toolContract';
-import type { DiffToHost } from '../shared/protocol';
 import { comparedNames, type GitRun } from './compare';
 import type { CopyOf } from './readableSides';
 import { decodedSides } from './decodedSides';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import { withChosen } from './versionChoice';
-import type { ComparedSide } from '../shared/protocol';
 import type { FileHistoryListed } from '../../../components/versions/shared/versions';
 import type { Compared } from '../../../shell/main/savedTabs';
 import { ComparedImages } from './comparedImages';
 import { Comparisons } from './comparisons';
-import { isWellFormed } from './messageChecks';
 import { post } from './post';
 
 export interface DiffAccess {
@@ -50,7 +51,7 @@ function comparedTabName(compared: Compared): TabName {
   };
 }
 
-export class DiffTool implements Tool<'diff'> {
+export class DiffTool implements Tool {
   readonly viewVersion = viewVersion;
   private shell: ShellAccess = unattachedShell;
   private readonly comparisons: Comparisons;
@@ -162,8 +163,9 @@ export class DiffTool implements Tool<'diff'> {
     }
   }
 
-  async receive(page: Page, message: DiffToHost): Promise<void> {
-    if (!isWellFormed(message)) {
+  async receive(page: Page, raw: unknown): Promise<void> {
+    const message = diffToHostDecoder.decode(raw);
+    if (message === undefined) {
       return;
     }
     switch (message.type) {

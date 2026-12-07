@@ -104,7 +104,7 @@ suite('Style', () => {
       withClass(about, 'nav-button'),
       about.children[1]?.children.find((child) => child.tag === 'a'),
     ]) {
-      looks(control, ring, { focus: control });
+      looks(control, ring, control === undefined ? {} : { focus: control });
     }
     looks(withClass(rendered(<TabBarShown />), 'tab-add'), {
       outline: undefined,

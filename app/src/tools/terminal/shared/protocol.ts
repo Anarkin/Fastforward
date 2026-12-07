@@ -1,3 +1,14 @@
+import {
+  count,
+  maybe,
+  record,
+  tagged,
+  text,
+  typed,
+  type Decoded,
+  type Infer,
+} from '../../../lib/shared/schema';
+
 export const viewVersion = 1;
 
 export const maxInputLength = 65_536;
@@ -7,47 +18,35 @@ export interface WindowsPty {
   readonly buildNumber: number;
 }
 
-export interface CellPosition {
-  readonly x: number;
-  readonly y: number;
-}
+const lineSchema = count({ min: 0, integer: true });
+const positiveInt = count({ min: 1, integer: true });
 
-export interface CellRange {
-  readonly start: CellPosition;
-  readonly end: CellPosition;
-}
+const cellPositionSchema = record({ x: lineSchema, y: lineSchema });
 
-export type TerminalToHost =
-  | {
-      readonly type: 'open';
-      readonly tab: string;
-      readonly columns: number;
-      readonly rows: number;
-    }
-  | { readonly type: 'input'; readonly tab: string; readonly data: string }
-  | {
-      readonly type: 'resize';
-      readonly tab: string;
-      readonly columns: number;
-      readonly rows: number;
-    }
-  | { readonly type: 'ack'; readonly tab: string; readonly chars: number }
-  | { readonly type: 'restart'; readonly tab: string }
-  | {
-      readonly type: 'scrolled';
-      readonly tab: string;
-      readonly top: number | undefined;
-    }
-  | {
-      readonly type: 'selected';
-      readonly tab: string;
-      readonly selection: CellRange | undefined;
-    }
-  | { readonly type: 'noGpu' }
-  | { readonly type: 'newTab' }
-  | { readonly type: 'openFolder'; readonly folder: string }
-  | { readonly type: 'browseFolders' }
-  | { readonly type: 'forgetFolder'; readonly folder: string };
+const cellRangeSchema = record({
+  start: cellPositionSchema,
+  end: cellPositionSchema,
+});
+
+export type CellRange = Infer<typeof cellRangeSchema>;
+
+export const terminalToHostDecoder = tagged(
+  'type',
+  typed('open', { tab: text(), columns: positiveInt, rows: positiveInt }),
+  typed('input', { tab: text(), data: text({ max: maxInputLength }) }),
+  typed('resize', { tab: text(), columns: positiveInt, rows: positiveInt }),
+  typed('ack', { tab: text(), chars: positiveInt }),
+  typed('restart', { tab: text() }),
+  typed('scrolled', { tab: text(), top: maybe(lineSchema) }),
+  typed('selected', { tab: text(), selection: maybe(cellRangeSchema) }),
+  typed('noGpu', {}),
+  typed('newTab', {}),
+  typed('openFolder', { folder: text() }),
+  typed('browseFolders', {}),
+  typed('forgetFolder', { folder: text() }),
+);
+
+export type TerminalToHost = Decoded<typeof terminalToHostDecoder>;
 
 export type TerminalToWebview =
   | {

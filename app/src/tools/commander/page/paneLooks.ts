@@ -17,6 +17,12 @@ import {
 import { checkSize, checkStart, overCheckAttribute } from './lineCheck';
 import { outlineOf, type Outline } from './rowOutline';
 
+export interface SeenInks {
+  readonly ground: string;
+  readonly ink: string;
+  readonly iconOpacity: number;
+}
+
 interface TextFont {
   readonly family: string;
   readonly size: number;

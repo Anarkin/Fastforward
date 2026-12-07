@@ -12,9 +12,9 @@ import type { PdfZoom } from './pdfZoom';
 import type { ToViewer, ViewerRequest, Viewing } from './viewing';
 
 export interface ViewerChoices {
-  readonly mode?: ViewMode;
-  readonly encoding?: EncodingChoice;
-  readonly language?: string;
+  readonly mode?: ViewMode | undefined;
+  readonly encoding?: EncodingChoice | undefined;
+  readonly language?: string | undefined;
 }
 
 export interface ViewerSource {

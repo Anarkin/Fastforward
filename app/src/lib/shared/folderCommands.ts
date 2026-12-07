@@ -1,4 +1,4 @@
-const folderCommands = [
+export const folderCommands = [
   'newTerminal',
   'openInCommander',
   'openInGit',

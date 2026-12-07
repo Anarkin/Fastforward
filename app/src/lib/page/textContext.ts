@@ -1,3 +1,5 @@
+import { propertyOf } from '../shared/objects';
+
 export interface TextUpdate extends Event {
   readonly updateRangeStart: number;
   readonly updateRangeEnd: number;
@@ -44,29 +46,36 @@ interface TextContextInit {
   readonly selectionEnd: number;
 }
 
-declare global {
-  interface HTMLElement {
-    editContext?: TextContext | null;
-  }
+type TextContextConstructor = new (init: TextContextInit) => TextContext;
 
-  interface Window {
-    EditContext?: new (init: TextContextInit) => TextContext;
-  }
+function isTextContextConstructor(
+  value: unknown,
+): value is TextContextConstructor {
+  return typeof value === 'function';
 }
 
 export function textContextIn(
   element: HTMLElement,
   init: TextContextInit,
 ): TextContext | undefined {
-  const Context = element.ownerDocument.defaultView?.EditContext;
-  if (Context === undefined) {
+  const Context = propertyOf(element.ownerDocument.defaultView, 'EditContext');
+  if (!isTextContextConstructor(Context)) {
     return undefined;
   }
   const context = new Context(init);
-  element.editContext = context;
+  Reflect.set(element, 'editContext', context);
   element.style.caretColor = 'transparent';
   return context;
 }
 
+export function detachTextContext(
+  element: HTMLElement,
+  context: TextContext,
+): void {
+  if (propertyOf(element, 'editContext') === context) {
+    Reflect.set(element, 'editContext', null);
+  }
+}
+
 export const takesText = (element: HTMLElement): boolean =>
-  (element.editContext ?? null) !== null;
+  (propertyOf(element, 'editContext') ?? null) !== null;

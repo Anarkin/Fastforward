@@ -5,7 +5,7 @@ import type { Storage } from './storage';
 import { windowOf } from './windows';
 
 export function quitNoteOf(
-  tools: Readonly<Record<ToolId, Pick<Tool<ToolId>, 'quitNote'>>>,
+  tools: Readonly<Record<ToolId, Pick<Tool, 'quitNote'>>>,
 ): string | undefined {
   const notes = toolIds.flatMap((tool) => tools[tool].quitNote?.() ?? []);
   return notes.length === 0 ? undefined : notes.join(' ');

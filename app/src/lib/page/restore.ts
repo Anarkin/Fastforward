@@ -11,11 +11,11 @@ export const restoreWithin = 2000;
 const handsOn = ['keydown', 'pointerdown', 'wheel', 'input'] as const;
 
 export interface RestoreOptions {
-  readonly within?: number;
-  readonly on?: EventTarget;
-  readonly watch?: (check: () => void) => () => void;
-  readonly late?: () => void;
-  readonly ended?: () => void;
+  readonly within?: number | undefined;
+  readonly on?: EventTarget | undefined;
+  readonly watch?: ((check: () => void) => () => void) | undefined;
+  readonly late?: (() => void) | undefined;
+  readonly ended?: (() => void) | undefined;
 }
 
 export interface Restoring {

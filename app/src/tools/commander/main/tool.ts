@@ -1,5 +1,5 @@
 import type { TabNames } from './tabName';
-import { viewVersion } from '../shared/protocol';
+import { commanderToHostDecoder, viewVersion } from '../shared/protocol';
 import * as path from 'node:path';
 import { strings } from '../../../lib/shared/strings';
 import {
@@ -11,7 +11,6 @@ import {
   type Tool,
 } from '../../../shell/main/toolContract';
 import type { SavedSides } from './savedSides';
-import { type CommanderToHost } from '../shared/protocol';
 import { sides } from '../shared/sides';
 import type { LocalFileSystem } from './fileSystem';
 import type { SettingsCommands } from './settingsCommands';
@@ -34,7 +33,7 @@ import type { Elevation } from './elevation';
 import type { CommanderMessages } from './messages';
 import { buildParts } from './parts';
 
-export class CommanderTool implements Tool<'commander'> {
+export class CommanderTool implements Tool {
   readonly viewVersion = viewVersion;
   private shell: ShellAccess = unattachedShell;
   private readonly sides: Sides;
@@ -206,8 +205,11 @@ export class CommanderTool implements Tool<'commander'> {
     }
   }
 
-  receive(page: Page, message: CommanderToHost): Promise<void> {
-    return this.messages.receive(page, message);
+  receive(page: Page, raw: unknown): Promise<void> {
+    const message = commanderToHostDecoder.decode(raw);
+    return message === undefined
+      ? Promise.resolve()
+      : this.messages.receive(page, message);
   }
 
   dropped(page: Page, files: unknown, message: unknown): Promise<void> {

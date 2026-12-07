@@ -64,8 +64,9 @@ export interface CommanderAccess {
   ) => Promise<void>;
   readonly connectTransfer: ConnectTransfer;
   readonly archives?: ArchiveAccess;
-  readonly viewedCopies?: string;
-  readonly sizeWalker?: SizeWalker & { readonly close?: () => void };
+  readonly viewedCopies?: string | undefined;
+  readonly sizeWalker?:
+    (SizeWalker & { readonly close?: () => void }) | undefined;
   readonly root: string;
   readonly home?: string;
   readonly variable?: (name: string) => string | undefined;

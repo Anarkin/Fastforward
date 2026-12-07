@@ -77,19 +77,19 @@ export function ScrollBody({
   move: (by: number) => void;
   jump: (share: number, part?: (fraction: number) => void) => void;
   error: Sentence | undefined;
-  width?: number;
+  width?: number | undefined;
   wrapped?: boolean;
   numbered?: boolean;
   onSideways?: (column: number) => void;
-  keptLeft?: number;
+  keptLeft?: number | undefined;
   settled?: boolean;
   onLeft?: (left: number) => void;
-  reveal?: { readonly column: number; readonly asked: number };
+  reveal?: { readonly column: number; readonly asked: number } | undefined;
   jumps?: number;
-  matches?: readonly ByteRange[];
+  matches?: readonly ByteRange[] | undefined;
   currentMatch?: ByteRange | undefined;
-  size?: number;
-  lead?: number;
+  size?: number | undefined;
+  lead?: number | undefined;
   zoom?: ZoomedFont;
   children: React.ReactNode;
 }) {

@@ -567,7 +567,10 @@ suite('Tab view', () => {
     assert.ok(!loaded.filesLoading);
     for (const earlier of [1, undefined]) {
       assert.strictEqual(
-        reduceTabView(picked, { type: 'unselect', selection: earlier }),
+        reduceTabView(picked, {
+          type: 'unselect',
+          ...(earlier !== undefined && { selection: earlier }),
+        }),
         picked,
       );
     }

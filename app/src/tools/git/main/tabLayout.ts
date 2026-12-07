@@ -74,6 +74,7 @@ export function commitsMessage(
   bookmarked: ReadonlySet<string> = new Set(),
 ): GitToWebviewOf<'commits'> {
   const { start, scrollTarget } = page;
+  const from = keysFrom(tab);
   return {
     type: 'commits',
     generation: tab.generation,
@@ -93,7 +94,7 @@ export function commitsMessage(
     graph: tab.graph.rows(start, commits.length),
     workingTreeGraph: tab.graph.workingTreeRow,
     selectedIndex: tab.index,
-    keysFrom: keysFrom(tab),
+    ...(from !== undefined && { keysFrom: from }),
     scrollTarget,
   };
 }

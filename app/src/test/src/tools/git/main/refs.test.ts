@@ -49,8 +49,13 @@ suite('Fingerprint', () => {
 
   test('changes when a branch takes another upstream or loses it, though no commit moves, so the page learns of it', () => {
     const head = { name: 'main', commit: 'a' };
-    const tracking = (main: RefInfo['tracking']) =>
-      fingerprint(head, [{ ...refs[0], tracking: main }, ...refs.slice(1)]);
+    const tracking = (main: RefInfo['tracking']) => {
+      const { tracking: _was, ...first } = refs[0];
+      return fingerprint(head, [
+        { ...first, ...(main !== undefined && { tracking: main }) },
+        ...refs.slice(1),
+      ]);
+    };
     const before = tracking({ upstream: 'origin/main', ahead: 0, behind: 0 });
     for (const after of [
       undefined,
@@ -95,7 +100,7 @@ suite('Decorated commits', () => {
   });
 
   test('tells the commits shown with more than one bubble, a bookmark counted, with the lanes of their row once the graph has walked through it, so the page can tell how many lines their bubbles take before it loads them', () => {
-    const bubbles = bubblesOnCommits(refs, { name: undefined, commit: 'd' }, [
+    const bubbles = bubblesOnCommits(refs, { commit: 'd' }, [
       { name: 'stash@{0}', commit: 'd', message: 'On main: kept' },
     ]);
     assert.deepStrictEqual(Object.fromEntries(bubbles), {
@@ -124,7 +129,7 @@ suite('Decorated commits', () => {
 
 suite('Detached HEAD', () => {
   test('counts as a bubble on its commit', () => {
-    const detached = { name: undefined, commit: 'd' };
+    const detached = { commit: 'd' };
     assert.ok(bubblesOnCommits(refs, detached).has('d'));
     assert.strictEqual(detachedHead(detached), 'd');
   });

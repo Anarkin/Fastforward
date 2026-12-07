@@ -8,7 +8,7 @@ export interface Colored {
   readonly files: readonly DiffFile[];
   readonly whole: WholeFile | undefined;
   readonly ranges: Map<string, readonly SyntaxRange[]>;
-  readonly chosen?: string;
+  readonly chosen?: string | undefined;
 }
 
 function keyedLines(files: readonly DiffFile[], whole: WholeFile | undefined) {

@@ -53,10 +53,10 @@ suite('The progress of a pack', () => {
   });
 
   test('counts and names the files a copy on disk copied, as it copies them one at a time, each by its path, for the dialog to draw on a line of its own as the path of a side, its folders giving way first', () => {
+    const { archiveJob: _job, ...diskView } = view;
     assert.deepStrictEqual(
       progressLines({
-        ...view,
-        archiveJob: undefined,
+        ...diskView,
         progress: { ...progress, current: '/home/me/docs/a.txt' },
       }),
       {
@@ -68,10 +68,10 @@ suite('The progress of a pack', () => {
   });
 
   test('says a move out of an archive deletes from it what it moved, once moved, without counting files', () => {
+    const { archiveJob: _job, ...diskView } = view;
     assert.deepStrictEqual(
       progressLines({
-        ...view,
-        archiveJob: undefined,
+        ...diskView,
         progress: { ...progress, current: 'a.zip', deleting: true },
       }),
       {

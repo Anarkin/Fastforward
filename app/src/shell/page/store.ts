@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 import { strings } from '../../lib/shared/strings';
 import type { ToHost } from '../shared/protocol';
-import { confirmsClose, type ToolId } from '../shared/tools';
+import { confirmsClose, type DropFiles } from '../shared/tools';
 import { movedTab } from './tabDrag';
 import { closingOf } from './confirming';
 import { toolChannels } from './toolChannels';
@@ -23,11 +23,7 @@ import { pathMenuAsks } from './pathMenuAsks';
 export function createShellStore(
   post: (message: ToHost) => void,
   initial: Partial<ShellSource> = {},
-  dropFiles: (
-    files: readonly File[],
-    tool: ToolId,
-    message: unknown,
-  ) => void = () => {},
+  dropFiles: DropFiles<File> = () => {},
   platform: () => string | undefined = () =>
     typeof document === 'undefined'
       ? undefined

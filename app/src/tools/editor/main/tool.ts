@@ -1,4 +1,8 @@
-import { viewVersion } from '../shared/protocol';
+import {
+  editorToHostDecoder,
+  viewVersion,
+  type EditorToHost,
+} from '../shared/protocol';
 import * as path from 'node:path';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
@@ -10,7 +14,6 @@ import {
   type TabName,
   type Tool,
 } from '../../../shell/main/toolContract';
-import type { EditorToHost } from '../shared/protocol';
 import { Editing, type ViewedStart } from './editing';
 import { editingFiles, type EditingFilesAccess } from './editingFiles';
 import { post } from './post';
@@ -26,7 +29,7 @@ export interface EditorAccess extends EditingFilesAccess {
   readonly compareHistory: (page: Page, file: string) => Promise<void>;
 }
 
-export class EditorTool implements Tool<'editor'> {
+export class EditorTool implements Tool {
   readonly viewVersion = viewVersion;
   private shell: ShellAccess = unattachedShell;
   private readonly shown = new Map<Page, string>();
@@ -94,7 +97,11 @@ export class EditorTool implements Tool<'editor'> {
     this.editing.closed(tab.id);
   }
 
-  receive(page: Page, message: EditorToHost): Promise<void> {
+  receive(page: Page, raw: unknown): Promise<void> {
+    const message = editorToHostDecoder.decode(raw);
+    if (message === undefined) {
+      return Promise.resolve();
+    }
     switch (message.type) {
       case 'viewEdited':
         return this.viewEdited(page, message);

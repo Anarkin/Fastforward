@@ -36,7 +36,11 @@ export function terminalTheme(resolve: (color: string) => string): ITheme {
 }
 
 export function withHiddenCursor(theme: ITheme): ITheme {
-  return { ...theme, cursor: theme.background };
+  const { cursor: _was, ...rest } = theme;
+  return {
+    ...rest,
+    ...(theme.background !== undefined && { cursor: theme.background }),
+  };
 }
 
 const colorFunction = /^(?:rgba?|color)\(/;

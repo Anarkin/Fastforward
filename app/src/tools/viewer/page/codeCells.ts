@@ -3,18 +3,18 @@ import {
   occurrencesOf,
   type FindMark,
 } from '../../../components/cells/page/marks';
-import type { ScreenRow } from '../../../components/cells/page/lines';
+import type { ScreenRow, TextLine } from '../../../components/cells/page/lines';
 import type { LineRanges } from '../../../components/syntax/page/engine';
 import type { ColoredSegment } from '../../../components/syntax/page/lineColors';
 import type { DotLook } from '../../../lib/page/dotLook';
 import type { TextWidths } from '../../../lib/page/textWidths';
-import type { TextRow } from '../shared/protocol';
 import type { CellFont } from '../../../components/cells/page/cellLook';
 import type {
   SegmentsOf,
   ShownRows,
 } from '../../../components/cells/page/cellPainting';
 import { seenRows, type SeenRow } from '../../../components/cells/page/seen';
+import { attachSeenProbe } from '../../../lib/page/seenProbes';
 import { CellView } from '../../../components/cells/page/cellView';
 import {
   cellWindow,
@@ -88,7 +88,7 @@ export function lineSegments(
       codeSegments(row.row.text, [lines[line] ?? []]),
     ]),
   );
-  return (row: TextRow) => colored.get(row.start);
+  return (row: TextLine) => colored.get(row.start);
 }
 
 export class CodeCells {
@@ -130,7 +130,7 @@ export class CodeCells {
     this.block.style.height = `calc(${this.rows.length} * var(--viewer-row-height))`;
     this.host = page.createElement('div');
     this.host.className = 'cell-rows';
-    this.host.seenRows = () => this.seen();
+    attachSeenProbe(this.host, 'seenRows', () => this.seen());
     this.block.append(this.host);
     code.replaceChildren(this.block);
   }

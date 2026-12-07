@@ -1,5 +1,6 @@
 import { mostCanvas } from '../../../components/cells/page/cellView';
 import { layoutUnits } from '../../../lib/page/pixelBoxes';
+import { attachSeenProbe } from '../../../lib/page/seenProbes';
 import { drawnTabSize } from './indent';
 import { widthsFor } from '../../../lib/page/textWidths';
 import type { Extension } from '@codemirror/state';
@@ -127,9 +128,10 @@ class EditorCells implements SurfacePart {
   ) {
     this.host = view.dom.ownerDocument.createElement('div');
     this.host.className = 'editor-cells cell-rows';
-    this.host.seenRows = () => this.seen();
-    this.host.seenPlaces = (row) =>
-      this.painted === undefined ? [] : seenPlaces(this.painted.cells, row);
+    attachSeenProbe(this.host, 'seenRows', () => this.seen());
+    attachSeenProbe(this.host, 'seenPlaces', (row: number) =>
+      this.painted === undefined ? [] : seenPlaces(this.painted.cells, row),
+    );
     view.scrollDOM.append(this.host);
     view.scrollDOM.addEventListener('scroll', this.scrolled, {
       passive: true,

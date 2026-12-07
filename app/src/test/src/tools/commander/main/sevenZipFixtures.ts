@@ -12,11 +12,11 @@ export function ran(run: Partial<SevenZipRun>): SevenZip {
 export interface Asked {
   readonly args: readonly string[];
   readonly onOutput: undefined;
-  readonly input?: string;
-  readonly cwd?: string;
-  readonly pipeInto?: readonly string[];
-  readonly signal?: AbortSignal;
-  readonly list?: string;
+  readonly input?: string | undefined;
+  readonly cwd?: string | undefined;
+  readonly pipeInto?: readonly string[] | undefined;
+  readonly signal?: AbortSignal | undefined;
+  readonly list?: string | undefined;
 }
 
 export const listedBy = (args: readonly string[]) => {

@@ -1,26 +1,82 @@
 import type { Sentence } from '../../../lib/shared/sentences';
-import type { Board, EdgeEnd, NodeSide, WhichEnd } from './board';
+import {
+  count,
+  decoderSchema,
+  filtered,
+  kinded,
+  list,
+  oneOf,
+  optional,
+  record,
+  tagged,
+  text,
+  typed,
+  type Decoded,
+  type Infer,
+  type Schema,
+} from '../../../lib/shared/schema';
+import {
+  edgeEnds,
+  farthestPlace,
+  nodeSides,
+  whichEnds,
+  type Board,
+} from './board';
 
 export const viewVersion = 1;
 
-export interface NodeBox {
-  readonly id: string;
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
+export const mostBoardItems = 100_000;
 
-export type PlacedBox = Omit<NodeBox, 'id'>;
+const mostBoardId = 256;
+
+const longestBoardText = 50_000_000;
+
+const longestBoardUrl = 8192;
+
+export const boardIdSchema = filtered(
+  text({ max: mostBoardId }),
+  (value) => value.length > 0,
+);
+
+const placeSchema = count({
+  min: -farthestPlace,
+  max: farthestPlace,
+  integer: true,
+});
+
+const sizeSchema = count({
+  min: 1,
+  max: farthestPlace,
+  integer: true,
+});
+
+export const placedBoxSchema = record({
+  x: placeSchema,
+  y: placeSchema,
+  width: sizeSchema,
+  height: sizeSchema,
+});
+
+export type PlacedBox = Infer<typeof placedBoxSchema>;
+
+const nodeBoxSchema = record({
+  id: boardIdSchema,
+  x: placeSchema,
+  y: placeSchema,
+  width: sizeSchema,
+  height: sizeSchema,
+});
+
+export type NodeBox = Infer<typeof nodeBoxSchema>;
 
 export interface CanvasDrop {
   readonly tab: string;
   readonly box: PlacedBox;
 }
 
-export const addedKinds = ['text', 'group'] as const;
+const addedKinds = ['text', 'group'] as const;
 
-export const nodeOrders = ['front', 'back'] as const;
+const nodeOrders = ['front', 'back'] as const;
 
 export type NodeOrder = (typeof nodeOrders)[number];
 
@@ -30,88 +86,103 @@ export const isHexColor = (color: string): boolean => hexColor.test(color);
 
 export const isPresetColor = (color: string): boolean => /^[1-6]$/.test(color);
 
-export const isBoardColor = (color: string): boolean =>
+const isBoardColor = (color: string): boolean =>
   isPresetColor(color) || isHexColor(color);
 
-export const sixDigitColor = (color: string): string =>
+const sixDigitColor = (color: string): string =>
   isHexColor(color) && color.length === 4
     ? `#${color.slice(1).replaceAll(/./g, (digit) => digit.repeat(2))}`
     : color;
 
-type AddedKind = (typeof addedKinds)[number];
+const idsSchema = list(boardIdSchema, { max: mostBoardItems, whole: true });
 
-export type BoardEdit =
-  | { readonly kind: 'place'; readonly boxes: readonly NodeBox[] }
-  | {
-      readonly kind: 'add';
-      readonly node: Omit<NodeBox, 'id'> & { readonly type: AddedKind };
-    }
-  | {
-      readonly kind: 'delete';
-      readonly nodes: readonly string[];
-      readonly edges: readonly string[];
-    }
-  | {
-      readonly kind: 'connect';
-      readonly fromNode: string;
-      readonly fromSide: NodeSide;
-      readonly toNode: string;
-      readonly toSide: NodeSide;
-    }
-  | {
-      readonly kind: 'link';
-      readonly url: string;
-      readonly box: PlacedBox;
-    }
-  | {
-      readonly kind: 'files';
-      readonly files: readonly {
-        readonly file: string;
-        readonly box: PlacedBox;
-      }[];
-    }
-  | {
-      readonly kind: 'reroute';
-      readonly edge: string;
-      readonly end: WhichEnd;
-      readonly node: string;
-      readonly side: NodeSide;
-    }
-  | {
-      readonly kind: 'ends';
-      readonly edges: readonly string[];
-      readonly fromEnd: EdgeEnd;
-      readonly toEnd: EdgeEnd;
-    }
-  | {
-      readonly kind: 'text';
-      readonly id: string;
-      readonly text: string;
-      readonly session: number;
-    }
-  | {
-      readonly kind: 'color';
-      readonly nodes: readonly string[];
-      readonly edges: readonly string[];
-      readonly color?: string;
-    }
-  | {
-      readonly kind: 'order';
-      readonly nodes: readonly string[];
-      readonly to: NodeOrder;
-    };
+const normalizedTextSchema: Schema<string> = {
+  decode: (value) =>
+    typeof value === 'string' && value.length <= longestBoardText
+      ? value.replaceAll(/\r\n?/g, '\n')
+      : undefined,
+  encode: (value) => (value.length <= longestBoardText ? value : undefined),
+};
 
-export type CanvasToHost =
-  | {
-      readonly type: 'placeFiles';
-      readonly tab: string;
-      readonly files: readonly string[];
-      readonly box: PlacedBox;
-    }
-  | { readonly type: 'edit'; readonly tab: string; readonly edit: BoardEdit }
-  | { readonly type: 'undo'; readonly tab: string }
-  | { readonly type: 'redo'; readonly tab: string }
-  | { readonly type: 'save'; readonly tab: string };
+const normalizedColorSchema: Schema<string> = {
+  decode: (value) =>
+    typeof value === 'string' && isBoardColor(value)
+      ? sixDigitColor(value)
+      : undefined,
+  encode: (value) => (isBoardColor(value) ? sixDigitColor(value) : undefined),
+};
+
+const addedNodeSchema = record({
+  type: oneOf(addedKinds),
+  x: placeSchema,
+  y: placeSchema,
+  width: sizeSchema,
+  height: sizeSchema,
+});
+
+const sideSchema = oneOf(nodeSides);
+const endSchema = oneOf(edgeEnds);
+
+export const boardEditDecoder = tagged(
+  'kind',
+  kinded('place', {
+    boxes: list(nodeBoxSchema, { max: mostBoardItems, whole: true }),
+  }),
+  kinded('add', { node: addedNodeSchema }),
+  kinded('delete', { nodes: idsSchema, edges: idsSchema }),
+  kinded('connect', {
+    fromNode: boardIdSchema,
+    fromSide: sideSchema,
+    toNode: boardIdSchema,
+    toSide: sideSchema,
+  }),
+  kinded('link', {
+    url: text({ max: longestBoardUrl }),
+    box: placedBoxSchema,
+  }),
+  kinded('reroute', {
+    edge: boardIdSchema,
+    end: oneOf(whichEnds),
+    node: boardIdSchema,
+    side: sideSchema,
+  }),
+  kinded('ends', {
+    edges: idsSchema,
+    fromEnd: endSchema,
+    toEnd: endSchema,
+  }),
+  kinded('text', {
+    id: boardIdSchema,
+    text: normalizedTextSchema,
+    session: count({ integer: true }),
+  }),
+  kinded('color', {
+    nodes: idsSchema,
+    edges: idsSchema,
+    color: optional(normalizedColorSchema),
+  }),
+  kinded('order', {
+    nodes: idsSchema,
+    to: oneOf(nodeOrders),
+  }),
+);
+
+export type BoardEdit = Decoded<typeof boardEditDecoder>;
+
+export const canvasToHostDecoder = tagged(
+  'type',
+  typed('placeFiles', {
+    tab: text(),
+    files: list(text(), { max: mostBoardItems, whole: true }),
+    box: placedBoxSchema,
+  }),
+  typed('edit', { tab: text(), edit: decoderSchema(boardEditDecoder) }),
+  typed('undo', { tab: text() }),
+  typed('redo', { tab: text() }),
+  typed('save', { tab: text() }),
+);
+
+export type CanvasToHost = Decoded<typeof canvasToHostDecoder>;
 
 export interface NodeFile {
   readonly path: string;

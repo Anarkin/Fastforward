@@ -50,7 +50,7 @@ export function blockAtTop(scroller: Element): PreviewPlace {
   }
   const shown = blocks[low];
   if (shown === undefined) {
-    return { block: undefined, offset: 0 };
+    return { offset: 0 };
   }
   const offset = top - shown.getBoundingClientRect().top;
   return {

@@ -29,7 +29,7 @@ export function ConfirmPopup({
   onConfirm: () => void;
   onCancel: () => void;
   cancel?: string | null;
-  extra?: { readonly label: string; readonly onClick: () => void };
+  extra?: { readonly label: string; readonly onClick: () => void } | undefined;
 }) {
   const popup = useRef<HTMLDivElement>(null);
   const confirming = useRef<HTMLButtonElement>(null);

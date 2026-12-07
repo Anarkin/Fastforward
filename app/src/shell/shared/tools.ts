@@ -30,6 +30,7 @@ import {
 } from '../../tools/editor/shared/settings';
 import type { ImageView } from './views';
 import type {
+  CommanderDrop,
   CommanderToHost,
   CommanderToWebview,
 } from '../../tools/commander/shared/protocol';
@@ -51,6 +52,7 @@ import type {
   DiffToWebview,
 } from '../../tools/diff/shared/protocol';
 import type {
+  CanvasDrop,
   CanvasToHost,
   CanvasToWebview,
 } from '../../tools/canvas/shared/protocol';
@@ -162,6 +164,21 @@ export type ToolToWebview = {
 export type ToHostOf<K extends ToolId> = ToolMessages[K]['toHost'];
 
 export type ToWebviewOfTool<K extends ToolId> = ToolMessages[K]['toWebview'];
+
+interface DropMessages {
+  readonly commander: CommanderDrop;
+  readonly canvas: CanvasDrop;
+}
+
+export type DropToolId = keyof DropMessages;
+
+export type DropMessageOf<K extends DropToolId> = DropMessages[K];
+
+export type DropFiles<DroppedFile = unknown> = <K extends DropToolId>(
+  files: readonly DroppedFile[],
+  tool: K,
+  message: DropMessageOf<K>,
+) => void;
 
 export interface ThemeColors {
   readonly light: Readonly<Record<string, string>>;

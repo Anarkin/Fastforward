@@ -1,16 +1,27 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
+  anyOf,
+  bytes,
   count,
+  decoderSchema,
   dictionary,
+  filtered,
   flag,
   keyed,
+  kinded,
   list,
+  literal,
+  maybe,
   never,
   oneOf,
   optional,
+  present,
   record,
+  tagged,
   text,
+  typed,
+  type Decoded,
   type Infer,
 } from '../../../../lib/shared/schema';
 
@@ -141,6 +152,14 @@ suite('Schemas of what a view keeps', () => {
       count: 1,
       label: 'ok',
     });
+    assert.deepStrictEqual(
+      exact.decode({ name: 'a', count: 1, label: undefined }),
+      { name: 'a', count: 1 },
+    );
+    assert.strictEqual(
+      exact.decode({ name: 'a', count: 1, label: 123 }),
+      undefined,
+    );
     assert.strictEqual(
       exact.decode({ name: 'a', count: 1, extra: true }),
       undefined,
@@ -181,5 +200,115 @@ suite('Schemas of what a view keeps', () => {
     }
     assert.strictEqual(colors.encode({ light: 'way-too-long' }), undefined);
     assert.strictEqual(colors.encode({ 'bad; key': '#fff' }), undefined);
+  });
+
+  test('validates literals, filtered schemas, present values, byte arrays, and minimum list lengths', () => {
+    const yes = literal(true);
+    assert.deepStrictEqual([true, false, 'true'].map(yes.decode), [
+      true,
+      undefined,
+      undefined,
+    ]);
+    assert.strictEqual(yes.encode(true), true);
+
+    const nonEmpty = filtered(text({ max: 4 }), (value) => value.length > 0);
+    assert.deepStrictEqual(['', 'ok', 'long!', 1].map(nonEmpty.decode), [
+      undefined,
+      'ok',
+      undefined,
+      undefined,
+    ]);
+    assert.strictEqual(nonEmpty.encode(''), undefined);
+    assert.strictEqual(nonEmpty.encode('ok'), 'ok');
+
+    const anyValue = present();
+    const token = { nested: [1] };
+    assert.strictEqual(anyValue.decode(token), token);
+    assert.strictEqual(anyValue.decode(null), null);
+    assert.strictEqual(anyValue.decode(undefined), undefined);
+
+    const raw = new Uint8Array([1, 2, 3]);
+    assert.strictEqual(bytes().decode(raw), raw);
+    assert.strictEqual(bytes().decode([1, 2, 3]), undefined);
+
+    const atLeastTwo = list(text(), { min: 2, max: 3, whole: true });
+    assert.strictEqual(atLeastTwo.decode(['a']), undefined);
+    assert.deepStrictEqual(atLeastTwo.decode(['a', 'b']), ['a', 'b']);
+    assert.strictEqual(atLeastTwo.decode(['a', 'b', 'c', 'd']), undefined);
+    assert.strictEqual(atLeastTwo.encode(['a']), undefined);
+    assert.deepStrictEqual(atLeastTwo.encode(['a', 'b']), ['a', 'b']);
+  });
+
+  test('dispatches discriminated unions by tag, combines decoders with anyOf, rejects malformed optional fields, and guards against duplicate tags', () => {
+    const inner = tagged(
+      'kind',
+      kinded('a', { count: count({ min: 0, integer: true }) }),
+      kinded('b', { note: optional(text()) }),
+    );
+    const messages = anyOf(
+      tagged(
+        'type',
+        typed('ping', {}),
+        typed('save', {
+          name: text(),
+          force: optional(literal(true)),
+          cursor: maybe(count({ min: 0, integer: true })),
+          payload: decoderSchema(inner),
+        }),
+      ),
+      tagged('type', typed('extra', { raw: present() })),
+    );
+    type Message = Decoded<typeof messages>;
+
+    const ping: Message | undefined = messages.decode({ type: 'ping' });
+    assert.deepStrictEqual(ping, { type: 'ping' });
+    assert.deepStrictEqual(
+      messages.decode({
+        type: 'save',
+        name: 'a.ts',
+        cursor: undefined,
+        payload: { kind: 'a', count: 3 },
+        ignoredExtra: 'stripped',
+      }),
+      { type: 'save', name: 'a.ts', payload: { kind: 'a', count: 3 } },
+    );
+    assert.deepStrictEqual(
+      messages.decode({
+        type: 'save',
+        name: 'a.ts',
+        force: true,
+        cursor: 2,
+        payload: { kind: 'b', note: 'hi' },
+      }),
+      {
+        type: 'save',
+        name: 'a.ts',
+        force: true,
+        cursor: 2,
+        payload: { kind: 'b', note: 'hi' },
+      },
+    );
+    assert.deepStrictEqual(messages.decode({ type: 'extra', raw: { x: 1 } }), {
+      type: 'extra',
+      raw: { x: 1 },
+    });
+    for (const invalid of [
+      null,
+      [],
+      { type: 'unknown' },
+      { type: 'save', name: 'a.ts', force: false, payload: { kind: 'b' } },
+      { type: 'save', name: 'a.ts', cursor: -1, payload: { kind: 'b' } },
+      { type: 'save', name: 'a.ts', cursor: null, payload: { kind: 'b' } },
+      { type: 'save', name: 'a.ts', payload: { kind: 'b', note: 9 } },
+      { type: 'extra' },
+      Object.create({ type: 'ping' }),
+    ]) {
+      assert.strictEqual(messages.decode(invalid), undefined);
+    }
+
+    assert.throws(
+      () => tagged('type', typed('same', {}), typed('same', { x: flag() })),
+      /Duplicate type: same/,
+    );
   });
 });

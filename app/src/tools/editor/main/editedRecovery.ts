@@ -12,20 +12,22 @@ export interface Opened {
   readonly file: string;
   readonly readOnly: boolean;
   read: Read;
-  chosen?: TextEncoding;
-  endings?: readonly EndingSource[];
+  chosen?: TextEncoding | undefined;
+  endings?: readonly EndingSource[] | undefined;
   changed: boolean;
   outside: boolean;
   untold: boolean;
   saving: boolean;
-  kept?: {
-    readonly version: number;
-    readonly generation: number;
-    readonly state: string;
-  };
-  recovered?: boolean;
-  droppedRecovery?: boolean;
-  savingOver?: { readonly stamp: string | undefined };
+  kept?:
+    | {
+        readonly version: number;
+        readonly generation: number;
+        readonly state: string;
+      }
+    | undefined;
+  recovered?: boolean | undefined;
+  droppedRecovery?: boolean | undefined;
+  savingOver?: { readonly stamp: string | undefined } | undefined;
   stop: () => void;
 }
 

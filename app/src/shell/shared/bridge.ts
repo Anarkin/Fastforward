@@ -1,16 +1,12 @@
 import type { ToHost, ToWebview } from './protocol';
-import type { ToolId } from './tools';
+import type { DropFiles } from './tools';
 import type { CellReport } from './cellGrid';
 
 export interface Bridge<DroppedFile = unknown> {
   readonly platform: string;
   readonly name: string;
   post(message: ToHost): void;
-  dropFiles(
-    files: readonly DroppedFile[],
-    tool: ToolId,
-    message: unknown,
-  ): void;
+  dropFiles: DropFiles<DroppedFile>;
   setWindowButtonColor(color: string): void;
   setCellGrid(grid: CellReport | undefined): void;
   showWindow(): void;

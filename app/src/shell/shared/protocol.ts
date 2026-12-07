@@ -1,21 +1,46 @@
 import type { Sentence } from '../../lib/shared/sentences';
 import type { FileColor } from '../../lib/shared/fileColors';
-import type { PathLooks } from '../../lib/shared/partLooks';
+import { lookedPathsSchema, type PathLooks } from '../../lib/shared/partLooks';
 import type { PathFacts } from '../../lib/shared/pathFacts';
-import type { FolderCommand } from '../../lib/shared/folderCommands';
-import type { ImageView, TextView } from './views';
+import { folderCommands } from '../../lib/shared/folderCommands';
+import {
+  count,
+  flag,
+  literal,
+  oneOf,
+  optional,
+  tagged,
+  text,
+  typed,
+  type Decoded,
+  type Schema,
+} from '../../lib/shared/schema';
+import {
+  imageViewSchema,
+  textViewSchema,
+  type ImageView,
+  type TextView,
+} from './views';
 import type { NoticeTimes } from './notices';
-import type { ToolId, ToolToHost, ToolToWebview } from './tools';
+import {
+  tools,
+  type ToolId,
+  type ToolToHost,
+  type ToolToWebview,
+} from './tools';
 
-export type PathCommand =
-  | FolderCommand
-  | 'view'
-  | 'edit'
-  | 'canvas'
-  | 'compare'
-  | 'enterArchive'
-  | 'systemMenu'
-  | 'follow';
+const pathCommands = [
+  ...folderCommands,
+  'view',
+  'edit',
+  'canvas',
+  'compare',
+  'enterArchive',
+  'systemMenu',
+  'follow',
+] as const;
+
+export type PathCommand = (typeof pathCommands)[number];
 
 export const maxViewChars = 1024 * 1024;
 
@@ -76,82 +101,86 @@ export type UpdateStatus =
   | { readonly kind: 'available'; readonly version: string }
   | { readonly kind: 'failed' };
 
-export type ToHost =
-  | { readonly type: 'ready' }
-  | { readonly type: 'selectTab'; readonly tab: string }
-  | {
-      readonly type: 'closeTab';
-      readonly tab: string;
-      readonly save?: true;
-      readonly discard?: true;
-    }
-  | {
-      readonly type: 'pinTab';
-      readonly tab: string;
-      readonly pinned: boolean;
-    }
-  | { readonly type: 'moveTab'; readonly tab: string; readonly index: number }
-  | {
-      readonly type: 'tearTab';
-      readonly tab: string;
-      readonly grabX: number;
-      readonly grabY: number;
-      readonly screenX: number;
-      readonly screenY: number;
-    }
-  | {
-      readonly type: 'dragTabTo';
-      readonly screenX: number;
-      readonly screenY: number;
-    }
-  | { readonly type: 'dropTab' }
-  | { readonly type: 'cancelTabDrag' }
-  | ({ readonly type: 'tabStrip' } & StripPlace)
-  | { readonly type: 'visitIndex'; readonly index: number }
-  | {
-      readonly type: 'moveTabToWindow';
-      readonly tab: string;
-      readonly window?: string;
-    }
-  | { readonly type: 'preloadTab'; readonly tab: string }
-  | { readonly type: 'keepView'; readonly tab: string; readonly view: string }
-  | { readonly type: 'released'; readonly tab: string; readonly view: string }
-  | { readonly type: 'setTextView'; readonly view: TextView }
-  | { readonly type: 'setImageView'; readonly view: ImageView }
-  | { readonly type: 'newTab'; readonly tool: ToolId }
-  | { readonly type: 'newWindow' }
-  | { readonly type: 'closeWindow'; readonly save?: true }
-  | { readonly type: 'openWith' }
-  | { readonly type: 'openIn'; readonly path?: string }
-  | { readonly type: 'copyText'; readonly text: string }
-  | {
-      readonly type: 'taskbarBadge';
-      readonly tool?: ToolId;
-      readonly png?: string;
-    }
-  | { readonly type: 'partLooks'; readonly paths: readonly string[] }
-  | { readonly type: 'pathFacts'; readonly ask: number; readonly path: string }
-  | {
-      readonly type: 'pathCommand';
-      readonly path: string;
-      readonly command: PathCommand;
-      readonly x?: number;
-      readonly y?: number;
-      readonly extended?: boolean;
-    }
-  | { readonly type: 'openSettings' }
-  | { readonly type: 'openDefaultSettings' }
-  | { readonly type: 'checkForUpdates' }
-  | { readonly type: 'installUpdate' }
-  | { readonly type: 'quit'; readonly save?: true; readonly discard?: true }
-  | { readonly type: 'installTerminalCommand' }
-  | { readonly type: 'gpu'; readonly drawing: boolean }
-  | {
-      readonly type: 'log';
-      readonly level: 'info' | 'error';
-      readonly message: string;
-    }
-  | ToolToHost;
+const moveIndex: Schema<number> = {
+  decode: (value) => (typeof value === 'number' ? value : undefined),
+  encode: (value) => (Number.isFinite(value) ? value : undefined),
+};
+
+const toolIdSchema = oneOf(tools);
+const logLevels = ['info', 'error'] as const;
+
+export const shellToHostDecoder = tagged(
+  'type',
+  typed('ready', {}),
+  typed('selectTab', { tab: text() }),
+  typed('closeTab', {
+    tab: text(),
+    save: optional(literal(true)),
+    discard: optional(literal(true)),
+  }),
+  typed('pinTab', { tab: text(), pinned: flag() }),
+  typed('moveTab', { tab: text(), index: moveIndex }),
+  typed('tearTab', {
+    tab: text(),
+    grabX: count(),
+    grabY: count(),
+    screenX: count(),
+    screenY: count(),
+  }),
+  typed('dragTabTo', { screenX: count(), screenY: count() }),
+  typed('dropTab', {}),
+  typed('cancelTabDrag', {}),
+  typed('tabStrip', {
+    left: count(),
+    right: count(),
+    top: count(),
+    bottom: count(),
+    firstTabLeft: count(),
+    tabTop: count(),
+    tabs: count({ min: 0, integer: true }),
+  }),
+  typed('visitIndex', { index: count({ min: 0, integer: true }) }),
+  typed('moveTabToWindow', { tab: text(), window: optional(text()) }),
+  typed('preloadTab', { tab: text() }),
+  typed('keepView', { tab: text(), view: text() }),
+  typed('released', { tab: text(), view: text() }),
+  typed('setTextView', { view: textViewSchema }),
+  typed('setImageView', { view: imageViewSchema }),
+  typed('newTab', { tool: toolIdSchema }),
+  typed('newWindow', {}),
+  typed('closeWindow', { save: optional(literal(true)) }),
+  typed('openWith', {}),
+  typed('openIn', { path: optional(text()) }),
+  typed('copyText', { text: text() }),
+  typed('taskbarBadge', {
+    tool: optional(toolIdSchema),
+    png: optional(text()),
+  }),
+  typed('partLooks', { paths: lookedPathsSchema }),
+  typed('pathFacts', { ask: count({ integer: true }), path: text() }),
+  typed('pathCommand', {
+    path: text(),
+    command: oneOf(pathCommands),
+    x: optional(count()),
+    y: optional(count()),
+    extended: optional(flag()),
+  }),
+  typed('openSettings', {}),
+  typed('openDefaultSettings', {}),
+  typed('checkForUpdates', {}),
+  typed('installUpdate', {}),
+  typed('quit', {
+    save: optional(literal(true)),
+    discard: optional(literal(true)),
+  }),
+  typed('installTerminalCommand', {}),
+  typed('gpu', { drawing: flag() }),
+  typed('log', { level: oneOf(logLevels), message: text() }),
+);
+
+export type ShellToHost = Decoded<typeof shellToHostDecoder>;
+
+export type ToHost = ShellToHost | ToolToHost;
 
 export type ToWebview =
   | {

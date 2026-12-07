@@ -1,6 +1,10 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import type { EditingMessage } from '../../../../../tools/editor/main/editing';
+import {
+  editorToHostDecoder,
+  maxKeptState,
+} from '../../../../../tools/editor/shared/protocol';
 import { fakeRecovery } from '../../../../helpers/fakeRecovery';
 import { EditorPage, settled, editing, editFrom } from './editingFixtures';
 
@@ -195,5 +199,45 @@ suite('Editing a file in a tab', () => {
     assert.deepStrictEqual(copies(), {});
     assert.ok(dropped.includes('editor 1'));
     assert.strictEqual(named.length, namedBefore + 1);
+  });
+
+  test('rejects malformed editor IPC messages and accepts valid boundary payloads', () => {
+    for (const invalid of [
+      { type: 'editText', tab: '1' },
+      { type: 'editText', tab: '1', update: undefined },
+      { type: 'saveText', tab: '1', overwriteReadOnly: false },
+      { type: 'saveText', tab: '1', overwriteChanged: false },
+      { type: 'viewEdited', tab: '1', at: -1 },
+      { type: 'viewEdited', tab: '1', at: 1.5 },
+      {
+        type: 'editState',
+        tab: '1',
+        version: 0,
+        state: 'x'.repeat(maxKeptState + 1),
+      },
+      { type: 'reopenIn', tab: '1', encoding: 'utf-8', discard: false },
+    ]) {
+      assert.strictEqual(editorToHostDecoder.decode(invalid), undefined);
+    }
+    assert.deepStrictEqual(
+      editorToHostDecoder.decode({
+        type: 'editText',
+        tab: '1',
+        update: { changes: [] },
+      }),
+      { type: 'editText', tab: '1', update: { changes: [] } },
+    );
+    assert.deepStrictEqual(
+      editorToHostDecoder.decode({
+        type: 'saveText',
+        tab: '1',
+        overwriteReadOnly: true,
+      }),
+      { type: 'saveText', tab: '1', overwriteReadOnly: true },
+    );
+    assert.deepStrictEqual(
+      editorToHostDecoder.decode({ type: 'viewEdited', tab: '1', at: 0 }),
+      { type: 'viewEdited', tab: '1', at: 0 },
+    );
   });
 });

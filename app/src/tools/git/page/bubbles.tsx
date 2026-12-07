@@ -51,7 +51,7 @@ export function RefBubble({
   info: BookmarkRef;
   missing?: boolean;
   actions?: boolean;
-  tracking?: Tracking;
+  tracking?: Tracking | undefined;
 }) {
   const { kind, name } = info;
   const menu = useContextMenu(refMenuTarget(info));

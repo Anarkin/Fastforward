@@ -61,10 +61,7 @@ export class RecentFolders {
     }
   }
 
-  forget(folder: unknown): void {
-    if (typeof folder !== 'string') {
-      return;
-    }
+  forget(folder: string): void {
     this.saveFolders(
       this.visits().filter((entry) => !sameRoot(entry.folder, folder)),
     );

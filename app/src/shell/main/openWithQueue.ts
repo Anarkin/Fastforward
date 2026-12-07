@@ -10,7 +10,7 @@ interface Shown {
 }
 
 export interface OpenWithQueueHost {
-  readonly platform?: NodeJS.Platform;
+  readonly platform?: NodeJS.Platform | undefined;
   readonly activeTab: (page: Page) => Tab | undefined;
   readonly notice: (page: Page | undefined, notice: Notice) => void;
   readonly pathFacts: (path: string) => Promise<PathFacts>;

@@ -1,9 +1,26 @@
 import type { FileTabSize } from '../../../lib/shared/tabSize';
 import type { Sentence } from '../../../lib/shared/sentences';
-import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
+import {
+  textEncodings,
+  type TextEncoding,
+} from '../../../components/encodings/shared/textEncodings';
+import {
+  count,
+  flag,
+  literal,
+  oneOf,
+  optional,
+  present,
+  tagged,
+  text,
+  typed,
+  type Decoded,
+} from '../../../lib/shared/schema';
 import type { KeptBytes, LineEnding, StrayEnding } from './textMarks';
 
 export const viewVersion = 1;
+
+export const maxKeptState = 16 * 1024 * 1024;
 
 export type EndingSource =
   | {
@@ -58,50 +75,40 @@ export interface TextShown {
   readonly insertFinalNewline?: true;
 }
 
-export type EditorToHost =
-  | { readonly type: 'readEdited'; readonly tab: string }
-  | {
-      readonly type: 'editText';
-      readonly tab: string;
-      readonly update: unknown;
-    }
-  | {
-      readonly type: 'editState';
-      readonly tab: string;
-      readonly version: number;
-      readonly generation?: number;
-      readonly state: string;
-    }
-  | {
-      readonly type: 'saveText';
-      readonly tab: string;
-      readonly overwriteReadOnly?: true;
-      readonly overwriteChanged?: true;
-    }
-  | { readonly type: 'reloadEdited'; readonly tab: string }
-  | { readonly type: 'compareVersions'; readonly tab: string }
-  | {
-      readonly type: 'viewEdited';
-      readonly tab: string;
-      readonly at: number;
-    }
-  | {
-      readonly type: 'saveIn';
-      readonly tab: string;
-      readonly encoding: TextEncoding | 'auto';
-      readonly bom: boolean;
-    }
-  | {
-      readonly type: 'reopenIn';
-      readonly tab: string;
-      readonly encoding: TextEncoding | 'auto';
-      readonly discard?: true;
-    }
-  | {
-      readonly type: 'editSource';
-      readonly tab: string;
-      readonly file: string;
-    };
+const encodingChoiceSchema = oneOf([...textEncodings, 'auto'] as const);
+
+export const editorToHostDecoder = tagged(
+  'type',
+  typed('readEdited', { tab: text() }),
+  typed('editText', { tab: text(), update: present() }),
+  typed('editState', {
+    tab: text(),
+    version: count({ integer: true }),
+    generation: optional(count({ integer: true })),
+    state: text({ max: maxKeptState }),
+  }),
+  typed('saveText', {
+    tab: text(),
+    overwriteReadOnly: optional(literal(true)),
+    overwriteChanged: optional(literal(true)),
+  }),
+  typed('reloadEdited', { tab: text() }),
+  typed('compareVersions', { tab: text() }),
+  typed('viewEdited', { tab: text(), at: count({ min: 0, integer: true }) }),
+  typed('saveIn', {
+    tab: text(),
+    encoding: encodingChoiceSchema,
+    bom: flag(),
+  }),
+  typed('reopenIn', {
+    tab: text(),
+    encoding: encodingChoiceSchema,
+    discard: optional(literal(true)),
+  }),
+  typed('editSource', { tab: text(), file: text() }),
+);
+
+export type EditorToHost = Decoded<typeof editorToHostDecoder>;
 
 export type EditorToWebview =
   | { readonly type: 'show'; readonly tab: string; readonly file: string }

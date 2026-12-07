@@ -72,7 +72,7 @@ export function remotesNotFetched(said: string): string[] {
 interface FetchOptions {
   readonly timeout?: number;
   readonly interactive?: boolean;
-  readonly stop?: AbortSignal;
+  readonly stop?: AbortSignal | undefined;
 }
 
 export function fetchAllRemotes(

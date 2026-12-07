@@ -56,7 +56,7 @@ export interface TreeOptions {
   ) => void;
   readonly onError: (error: unknown) => void;
   readonly onStopped?: (error: unknown) => void;
-  readonly signal?: AbortSignal;
+  readonly signal?: AbortSignal | undefined;
   readonly watch: (
     folder: string,
     listener: (event: string, file: string | null) => void,

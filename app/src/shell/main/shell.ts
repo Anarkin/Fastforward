@@ -1,30 +1,26 @@
 import { messageOf } from '../../lib/shared/errors';
+import { isRecord, ownPropertyOf } from '../../lib/shared/objects';
 import type { Log } from './log';
-import { lookedPaths, type PathLooks } from '../../lib/shared/partLooks';
+import type { PathLooks } from '../../lib/shared/partLooks';
 import { isLocalShare, shareServerOf } from '../../lib/main/paths';
 import {
   answerPathFacts,
   runPathCommand,
   type PathMenuHost,
 } from './pathMenus';
-import { isImageView, isTextView } from '../shared/views';
 import type { DragEvent, Visit } from './dragEvents';
 import { InFlight } from '../../lib/main/inFlight';
 import { gpuAnswers } from './gpuAnswers';
-import type {
-  AboutInfo,
-  ToHost,
-  ToWebview,
-  UpdateStatus,
+import {
+  shellToHostDecoder,
+  type AboutInfo,
+  type ShellToHost,
+  type ToWebview,
+  type UpdateStatus,
 } from '../shared/protocol';
 import { strings } from '../../lib/shared/strings';
 import type { Sentence } from '../../lib/shared/sentences';
-import {
-  isTool,
-  tools as toolIds,
-  type ToHostOf,
-  type ToolId,
-} from '../shared/tools';
+import { isTool, tools as toolIds, type ToolId } from '../shared/tools';
 import type { Storage } from './storage';
 import { TabHistory } from './tabHistory';
 import { activeTabOf } from './windows';
@@ -73,31 +69,13 @@ export interface ShellHost extends PathMenuHost {
 }
 
 export interface Connection {
-  receive(message: ToHost): Promise<void>;
+  receive(message: unknown): Promise<void>;
   dropped(files: unknown, tool: unknown, message: unknown): Promise<void>;
   refresh(): Promise<void>;
   dispose(): void;
 }
 
 const closedPage: Page = { post: () => undefined, disposed: true };
-
-function receiveIn<K extends ToolId>(
-  all: Tools,
-  tool: K,
-  page: Page,
-  message: ToHostOf<K>,
-): Promise<void> {
-  return all[tool].receive(page, message);
-}
-
-function isMessage(message: unknown): message is ToHost {
-  return (
-    typeof message === 'object' &&
-    message !== null &&
-    'type' in message &&
-    typeof message.type === 'string'
-  );
-}
 
 export class Shell {
   private readonly pages: Pages;
@@ -238,32 +216,61 @@ export class Shell {
     };
     this.pages.connected(page, window);
     return {
-      receive: (message) =>
-        isMessage(message)
-          ? this.inFlight.track(
-              this.handle(message, page).catch((error: unknown) => {
-                this.log.error(strings.log.handlingFailed(message.type));
-                this.log.error(error);
-                this.pages.notice(page, {
-                  level: 'error',
-                  message: messageOf(error),
-                });
-              }),
-            )
-          : Promise.resolve(),
-      dropped: (files, tool, message) => {
-        const receiving = isTool(tool) ? this.tools[tool] : undefined;
-        if (receiving?.dropped === undefined) {
+      receive: (message) => {
+        if (!isRecord(message)) {
+          return Promise.resolve();
+        }
+        if (ownPropertyOf(message, 'type') === 'tool') {
+          const tool = ownPropertyOf(message, 'tool');
+          if (!isTool(tool)) {
+            return Promise.resolve();
+          }
+          const inner = ownPropertyOf(message, 'message');
+          const innerType = ownPropertyOf(inner, 'type');
+          return this.inFlight.track(
+            this.receiveTool(tool, page, inner).catch((error: unknown) => {
+              this.log.error(
+                strings.log.handlingFailed(
+                  typeof innerType === 'string' ? innerType : 'tool',
+                ),
+              );
+              this.log.error(error);
+              this.pages.notice(page, {
+                level: 'error',
+                message: messageOf(error),
+              });
+            }),
+          );
+        }
+        const decoded = shellToHostDecoder.decode(message);
+        if (decoded === undefined) {
           return Promise.resolve();
         }
         return this.inFlight.track(
-          receiving.dropped(page, files, message).catch((error: unknown) => {
+          this.handle(decoded, page).catch((error: unknown) => {
+            this.log.error(strings.log.handlingFailed(decoded.type));
             this.log.error(error);
             this.pages.notice(page, {
               level: 'error',
               message: messageOf(error),
             });
           }),
+        );
+      },
+      dropped: (files, tool, message) => {
+        if (!isTool(tool) || this.tools[tool].dropped === undefined) {
+          return Promise.resolve();
+        }
+        return this.inFlight.track(
+          this.receiveDrop(tool, page, files, message).catch(
+            (error: unknown) => {
+              this.log.error(error);
+              this.pages.notice(page, {
+                level: 'error',
+                message: messageOf(error),
+              });
+            },
+          ),
         );
       },
       refresh: () => {
@@ -454,7 +461,24 @@ export class Shell {
     this.moves.visit(window, visit);
   }
 
-  private async handle(message: ToHost, page: Page): Promise<void> {
+  private async receiveTool(
+    tool: ToolId,
+    page: Page,
+    inner: unknown,
+  ): Promise<void> {
+    await this.tools[tool].receive(page, inner);
+  }
+
+  private async receiveDrop(
+    tool: ToolId,
+    page: Page,
+    files: unknown,
+    message: unknown,
+  ): Promise<void> {
+    await this.tools[tool].dropped?.(page, files, message);
+  }
+
+  private async handle(message: ShellToHost, page: Page): Promise<void> {
     const { storage, host } = this;
     switch (message.type) {
       case 'ready':
@@ -480,9 +504,7 @@ export class Shell {
         await this.command.install(page);
         return;
       case 'gpu':
-        if (typeof message.drawing === 'boolean') {
-          this.gpu(message.drawing);
-        }
+        this.gpu(message.drawing);
         return;
       case 'checkForUpdates':
         host.checkForUpdates();
@@ -529,9 +551,7 @@ export class Shell {
         await this.moves.receive(page, message);
         return;
       case 'copyText':
-        if (typeof message.text === 'string') {
-          host.copyText(message.text);
-        }
+        host.copyText(message.text);
         return;
       case 'taskbarBadge': {
         const window = this.pages.windowOf(page);
@@ -541,13 +561,12 @@ export class Shell {
         );
         return;
       }
-      case 'partLooks': {
-        const paths = lookedPaths(message.paths);
-        if (paths !== undefined) {
-          page.post({ type: 'partLooks', looks: await host.partLooks(paths) });
-        }
+      case 'partLooks':
+        page.post({
+          type: 'partLooks',
+          looks: await host.partLooks(message.paths),
+        });
         return;
-      }
       case 'pathFacts':
         await answerPathFacts(page, message, host, (server) =>
           this.allowsShare(server),
@@ -568,11 +587,7 @@ export class Shell {
         );
         return;
       case 'log':
-        if (
-          (message.level === 'info' || message.level === 'error') &&
-          typeof message.message === 'string' &&
-          message.message !== this.lastPageLog
-        ) {
+        if (message.message !== this.lastPageLog) {
           this.lastPageLog = message.message;
           this.log[message.level](strings.log.webview(message.message));
         }
@@ -592,12 +607,7 @@ export class Shell {
         return;
       }
       case 'pinTab':
-        if (
-          typeof message.tab === 'string' &&
-          typeof message.pinned === 'boolean'
-        ) {
-          this.tabs.setPinned(page, message.tab, message.pinned);
-        }
+        this.tabs.setPinned(page, message.tab, message.pinned);
         return;
       case 'closeTab': {
         const closing = this.pages
@@ -636,34 +646,21 @@ export class Shell {
         this.views.released(page, message.tab, message.view);
         return;
       case 'setTextView':
-        if (!isTextView(message.view)) {
-          return;
-        }
         this.save(storage.setTextView(message.view));
         this.pages.postToAll({ type: 'textView', view: storage.textView });
         return;
       case 'setImageView':
-        if (!isImageView(message.view)) {
-          return;
-        }
         this.save(storage.setImageView(message.view));
         this.pages.postToAll({ type: 'imageView', view: storage.imageView });
         return;
       case 'newTab':
-        if (isTool(message.tool)) {
-          await this.tools[message.tool].newTab(page);
-        }
+        await this.tools[message.tool].newTab(page);
         return;
       case 'openWith':
         await this.choosing.openWith(page);
         return;
       case 'openIn':
         await this.choosing.openIn(page, message.path);
-        return;
-      case 'tool':
-        if (isTool(message.tool) && isMessage(message.message)) {
-          await receiveIn(this.tools, message.tool, page, message.message);
-        }
         return;
       default:
         return message satisfies never;

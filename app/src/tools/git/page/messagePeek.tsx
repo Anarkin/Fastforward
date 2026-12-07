@@ -108,7 +108,7 @@ export function MessagePeek({
   commitAt: (index: number) => CommitInfo | undefined;
   indent: number;
   renderRow: (commit: CommitInfo, corner: React.ReactNode) => React.ReactNode;
-  keptPin?: KeptPin;
+  keptPin?: KeptPin | undefined;
   onPin?: (pin: KeptPin | undefined) => void;
 }) {
   const rowsOf = (): Rows | undefined =>

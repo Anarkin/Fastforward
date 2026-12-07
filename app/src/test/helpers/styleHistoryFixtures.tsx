@@ -39,7 +39,11 @@ export function CommitColumn({
 }) {
   return (
     <ColumnShown
-      start={<NavButtonsShown autoFetchMinutes={autoFetchMinutes} />}
+      start={
+        <NavButtonsShown
+          {...(autoFetchMinutes !== undefined && { autoFetchMinutes })}
+        />
+      }
     />
   );
 }
@@ -81,13 +85,17 @@ export function CommitRowShown({
   ...props
 }: RowShown & { readonly bookmarked?: boolean }) {
   const commit = props.commit ?? commitInfo('a');
+  const resolvedHead = detached
+    ? undefined
+    : (head ?? (headCommit === undefined ? undefined : 'main'));
+  const resolvedHeadCommit = detached ? commit.hash : headCommit;
   return (
     <GitStore
       value={gitStore({
-        head: detached
-          ? undefined
-          : (head ?? (headCommit === undefined ? undefined : 'main')),
-        headCommit: detached ? commit.hash : headCommit,
+        ...(resolvedHead !== undefined && { head: resolvedHead }),
+        ...(resolvedHeadCommit !== undefined && {
+          headCommit: resolvedHeadCommit,
+        }),
         refs,
         stashes: stash
           ? [{ name: 'stash@{0}', commit: commit.hash, message: '' }]
@@ -218,7 +226,7 @@ export function BubbleSources({
           refs={repository.refs}
           stash
           selected="a"
-          head={checkedOut}
+          {...(checkedOut !== undefined && { head: checkedOut })}
         />
       </GitStore>
       <GitStore value={store()}>

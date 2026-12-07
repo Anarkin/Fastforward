@@ -23,6 +23,7 @@ import {
 import type { FindMark } from '../../cells/page/marks';
 import type { KeptPaneSelection } from './place';
 import { seenPlaces, seenRows, type SeenRow } from '../../cells/page/seen';
+import { attachSeenProbe } from '../../../lib/page/seenProbes';
 import type { SyntaxRange } from '../../syntax/page/engine';
 import {
   segmentsOfLine,
@@ -476,11 +477,11 @@ export class DiffCells {
       if (this.views[pane]?.key !== key || this.viewed[pane] !== host) {
         this.views[pane]?.dispose();
         this.viewed[pane] = host;
-        host.seenRows = () => this.seen(pane);
-        host.seenPlaces = (row) => {
+        attachSeenProbe(host, 'seenRows', () => this.seen(pane));
+        attachSeenProbe(host, 'seenPlaces', (row: number) => {
           const painted = this.painted[pane];
           return painted === undefined ? [] : seenPlaces(painted.cells, row);
-        };
+        });
         this.views[pane] = new CellView(
           device,
           generation,

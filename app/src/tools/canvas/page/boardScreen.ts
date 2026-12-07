@@ -63,7 +63,7 @@ export interface Drawn {
   readonly widths: TextWidths;
   readonly selected?: ReadonlySet<string>;
   readonly typing?: TypedNode | undefined;
-  readonly marks?: readonly Cell[];
+  readonly marks?: readonly Cell[] | undefined;
   readonly colorsOf?: ColorsOf | undefined;
   readonly titles?: ReadonlyMap<string, string> | undefined;
   readonly files?: Readonly<Record<string, NodeFile>> | undefined;

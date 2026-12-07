@@ -1,5 +1,5 @@
 import type { ToWebview, ToWebviewOf } from '../shared/protocol';
-import type { ToHostOf, ToolId } from '../shared/tools';
+import type { ToolId } from '../shared/tools';
 import type { Compared, FileVersion, SavedTab } from './savedTabs';
 
 export interface Page {
@@ -64,7 +64,7 @@ export interface ShellAccess {
   idle(): Promise<void>;
 }
 
-export interface Tool<K extends ToolId> {
+export interface Tool {
   readonly viewVersion: number;
   attach(shell: ShellAccess): void;
   ready(page: Page): void;
@@ -73,7 +73,7 @@ export interface Tool<K extends ToolId> {
   hide(page: Page): void;
   preload(page: Page, tab: Tab): Promise<void>;
   closed(page: Page, tab: Tab): void;
-  receive(page: Page, message: ToHostOf<K>): Promise<void>;
+  receive(page: Page, message: unknown): Promise<void>;
   dropped?(page: Page, files: unknown, message: unknown): Promise<void>;
   refreshShown(page: Page): Promise<void>;
   names(tabs: readonly Tab[]): ReadonlyMap<string, TabName>;
@@ -92,7 +92,7 @@ export interface Tool<K extends ToolId> {
   quit(): void;
 }
 
-export type Tools = { readonly [K in ToolId]: Tool<K> };
+export type Tools = Readonly<Record<ToolId, Tool>>;
 
 export const unattachedShell: ShellAccess = {
   page: () => undefined,

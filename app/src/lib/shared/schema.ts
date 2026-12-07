@@ -1,4 +1,4 @@
-import { isRecord, isUnknownArray } from './objects';
+import { isRecord, isUnknownArray, ownPropertyOf } from './objects';
 
 type Json =
   | string
@@ -8,8 +8,13 @@ type Json =
   | readonly Json[]
   | { readonly [key: string]: Json };
 
-export interface Schema<T> {
+export interface Decoder<out T> {
   readonly decode: (value: unknown) => T | undefined;
+}
+
+export type Decoded<D> = D extends Decoder<infer T> ? T : never;
+
+export interface Schema<T> extends Decoder<T> {
   readonly encode: (value: T) => Json | undefined;
 }
 
@@ -90,8 +95,158 @@ export function oneOf<const V extends string | number | boolean>(
   };
 }
 
+export function literal<const V extends string | number | boolean>(
+  expected: V,
+): Schema<V> {
+  return {
+    decode: (value) => (value === expected ? expected : undefined),
+    encode: (value) => value,
+  };
+}
+
+export function filtered<T>(
+  schema: Schema<T>,
+  check: (value: T) => boolean,
+): Schema<T> {
+  return {
+    decode: (value) => {
+      const decoded = schema.decode(value);
+      return decoded !== undefined && check(decoded) ? decoded : undefined;
+    },
+    encode: (value) => (check(value) ? schema.encode(value) : undefined),
+  };
+}
+
+export function present(): Schema<unknown> {
+  return {
+    decode: (value) => value,
+    encode: () => undefined,
+  };
+}
+
+export function bytes(): Schema<Uint8Array> {
+  return {
+    decode: (value) => (value instanceof Uint8Array ? value : undefined),
+    encode: () => undefined,
+  };
+}
+
+export function decoderSchema<T>(decoder: Decoder<T>): Schema<T> {
+  return {
+    decode: decoder.decode,
+    encode: () => undefined,
+  };
+}
+
+export function anyOf<const T extends readonly unknown[]>(
+  ...decoders: { readonly [K in keyof T]: Decoder<T[K]> }
+): Decoder<T[number]> {
+  return {
+    decode: (value) => {
+      for (const decoder of decoders) {
+        const decoded = decoder.decode(value);
+        if (decoded !== undefined) {
+          return decoded;
+        }
+      }
+      return undefined;
+    },
+  };
+}
+
+export interface TaggedDecoder<
+  Tag extends string,
+  Kind extends string,
+  out T extends Readonly<Record<Tag, Kind>>,
+> extends Decoder<T> {
+  readonly tag: Tag;
+  readonly kind: Kind;
+}
+
+export function typed<const Kind extends string, const F extends Fields>(
+  type: Kind,
+  fields: F,
+): TaggedDecoder<
+  'type',
+  Kind,
+  Expanded<{ readonly type: Kind } & RecordOf<F>>
+> {
+  const body = record(fields, { rejectInvalidOptional: true });
+  return {
+    tag: 'type',
+    kind: type,
+    decode: (value) => {
+      if (ownPropertyOf(value, 'type') !== type) {
+        return undefined;
+      }
+      const decoded = body.decode(value);
+      return decoded === undefined ? undefined : { ...decoded, type };
+    },
+  };
+}
+
+export function kinded<const Kind extends string, const F extends Fields>(
+  kind: Kind,
+  fields: F,
+): TaggedDecoder<
+  'kind',
+  Kind,
+  Expanded<{ readonly kind: Kind } & RecordOf<F>>
+> {
+  const body = record(fields, { rejectInvalidOptional: true });
+  return {
+    tag: 'kind',
+    kind,
+    decode: (value) => {
+      if (ownPropertyOf(value, 'kind') !== kind) {
+        return undefined;
+      }
+      const decoded = body.decode(value);
+      return decoded === undefined ? undefined : { ...decoded, kind };
+    },
+  };
+}
+
+export function tagged<
+  const Tag extends string,
+  const T extends readonly Readonly<Record<Tag, string>>[],
+>(
+  tag: Tag,
+  ...variants: { readonly [K in keyof T]: TaggedDecoder<Tag, string, T[K]> }
+): Decoder<T[number]> {
+  const byKind = new Map<string, TaggedDecoder<Tag, string, T[number]>>();
+  for (const entry of variants) {
+    if (byKind.has(entry.kind)) {
+      throw new Error(`Duplicate ${tag}: ${entry.kind}`);
+    }
+    byKind.set(entry.kind, entry);
+  }
+  return {
+    decode: (value) => {
+      if (!isRecord(value)) {
+        return undefined;
+      }
+      const kind = ownPropertyOf(value, tag);
+      if (typeof kind !== 'string') {
+        return undefined;
+      }
+      return byKind.get(kind)?.decode(value);
+    },
+  };
+}
+
 export function optional<T>(schema: Schema<T>): Optional<T> {
   return { optional: schema };
+}
+
+export function maybe<T>(schema: Schema<T>): Optional<T | undefined> {
+  return {
+    optional: {
+      decode: (value) => schema.decode(value),
+      encode: (value) =>
+        value === undefined ? undefined : schema.encode(value),
+    },
+  };
 }
 
 export function never<T>(): Optional<T> {
@@ -106,12 +261,19 @@ function schemaOf(field: AnySchema | AnyOptional): AnySchema {
 
 export function record<const F extends Fields>(
   fields: F,
-  { strict = false }: { readonly strict?: boolean } = {},
+  {
+    strict = false,
+    rejectInvalidOptional = false,
+  }: {
+    readonly strict?: boolean;
+    readonly rejectInvalidOptional?: boolean;
+  } = {},
 ): Schema<RecordOf<F>> {
   const entries = Object.entries(fields).map(
     ([name, field]) => [name, schemaOf(field), 'optional' in field] as const,
   );
   const allowed = strict ? new Set(Object.keys(fields)) : undefined;
+  const rejectBadOptional = strict || rejectInvalidOptional;
   return {
     decode: (value) => {
       if (!isRecord(value)) {
@@ -125,12 +287,12 @@ export function record<const F extends Fields>(
       }
       const decoded: Record<string, unknown> = {};
       for (const [name, schema, isOptional] of entries) {
-        const field = Object.hasOwn(value, name)
-          ? schema.decode(value[name])
-          : undefined;
+        const has = Object.hasOwn(value, name);
+        const raw = has ? value[name] : undefined;
+        const field = raw === undefined ? undefined : schema.decode(raw);
         if (field !== undefined) {
           decoded[name] = field;
-        } else if (!isOptional) {
+        } else if (!isOptional || (rejectBadOptional && raw !== undefined)) {
           return undefined;
         }
       }
@@ -210,9 +372,14 @@ function kept<T>(items: readonly T[], max: number | undefined): readonly T[] {
 export function list<T>(
   item: Schema<T>,
   {
+    min,
     max,
     whole = false,
-  }: { readonly max?: number; readonly whole?: boolean } = {},
+  }: {
+    readonly min?: number;
+    readonly max?: number;
+    readonly whole?: boolean;
+  } = {},
 ): Schema<readonly T[]> {
   return {
     decode: (value) => {
@@ -231,14 +398,19 @@ export function list<T>(
           return undefined;
         }
       }
-      return kept(decoded, max);
+      const result = kept(decoded, max);
+      return min !== undefined && result.length < min ? undefined : result;
     },
     encode: (value) => {
       if (whole && max !== undefined && value.length > max) {
         return undefined;
       }
+      const items = kept(value, max);
+      if (min !== undefined && items.length < min) {
+        return undefined;
+      }
       const encoded: Json[] = [];
-      for (const each of kept(value, max)) {
+      for (const each of items) {
         const one = item.encode(each);
         if (one !== undefined) {
           encoded.push(one);
@@ -246,7 +418,7 @@ export function list<T>(
           return undefined;
         }
       }
-      return encoded;
+      return min !== undefined && encoded.length < min ? undefined : encoded;
     },
   };
 }
@@ -276,7 +448,7 @@ export function keyed<K, V>(
         : [encodedKey, encodedValue];
     },
   };
-  const entries = list(entry, { max });
+  const entries = list(entry, max === undefined ? {} : { max });
   return {
     decode: (each) => {
       const decoded = entries.decode(each);

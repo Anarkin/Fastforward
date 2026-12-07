@@ -27,7 +27,8 @@ import {
 } from './textSelection';
 import { heldRows, unitUnder } from './cellPointing';
 import { SignTips, characterTipOf, type TipOf } from './signTips';
-import { tipSource } from '../../../lib/page/tips';
+import { attachSeenProbe } from '../../../lib/page/seenProbes';
+import { registerTipUnder } from '../../../lib/page/tips';
 
 export type { KeptText, SelectionShape, TextSelection } from './textSelection';
 export type { TipOf } from './signTips';
@@ -71,9 +72,9 @@ export interface CellViewFont {
 export interface CellViewEvents {
   readonly chosen: (copy: string | undefined) => void;
   readonly move: (rows: number) => void;
-  readonly began?: () => void;
-  readonly kept?: (kept: KeptText | undefined) => void;
-  readonly copiedWhole?: () => void;
+  readonly began?: (() => void) | undefined;
+  readonly kept?: ((kept: KeptText | undefined) => void) | undefined;
+  readonly copiedWhole?: (() => void) | undefined;
 }
 
 export interface CellPlace {
@@ -184,7 +185,7 @@ export class CellView {
   private painting: CellPainting;
   private readonly scheme = matchMedia('(prefers-color-scheme: dark)');
   private readonly signTips: SignTips;
-  private readonly tipFrom: HTMLElement;
+  private readonly stopTips: () => void;
   private readonly idle: IdleWork;
   private readonly selecting: CellSelecting;
   private held: CellViewShown['held'] = noRows;
@@ -226,15 +227,13 @@ export class CellView {
     this.scheme.addEventListener('change', this.relook);
     canvas.addEventListener('transitionend', this.relook);
     this.signTips = new SignTips(host.ownerDocument);
-    this.tipFrom = place.tipFrom ?? host;
-    this.tipFrom.setAttribute(tipSource, '');
-    this.tipFrom.tipUnder = this.tipUnder;
+    this.stopTips = registerTipUnder(place.tipFrom ?? host, this.tipUnder);
     this.idle = new IdleWork(
       pageIdling(),
       (slice) => this.tiles.within(slice),
       () => this.tiles.flush(),
     );
-    host.seenGlyphs = (cluster) =>
+    attachSeenProbe(host, 'seenGlyphs', (cluster: string) =>
       seenGlyphs(
         this.surface.frame,
         this.tiles,
@@ -242,14 +241,16 @@ export class CellView {
         this.shown?.first ?? 0,
         this.shown?.left,
         this.shown?.tops,
-      );
-    host.seenDots = () =>
+      ),
+    );
+    attachSeenProbe(host, 'seenDots', () =>
       seenDots(
         this.painting,
         this.shown?.first ?? 0,
         this.shown?.left,
         this.shown?.tops,
-      );
+      ),
+    );
     this.selecting = new CellSelecting(host, canvas, {
       shown: () => this.shown,
       held: () => this.heldRows(),
@@ -516,12 +517,9 @@ export class CellView {
 
   dispose(): void {
     this.signTips.clear();
-    if (this.tipFrom.tipUnder === this.tipUnder) {
-      this.tipFrom.tipUnder = undefined;
-      this.tipFrom.removeAttribute(tipSource);
-    }
-    this.host.seenGlyphs = undefined;
-    this.host.seenDots = undefined;
+    this.stopTips();
+    attachSeenProbe(this.host, 'seenGlyphs', undefined);
+    attachSeenProbe(this.host, 'seenDots', undefined);
     this.selecting.dispose();
     this.idle.clear();
     cancelAnimationFrame(this.again);

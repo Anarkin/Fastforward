@@ -36,6 +36,9 @@ function withChange(
   { keys, value }: Change,
 ): Record<string, unknown> {
   const [key, ...rest] = keys;
+  if (key === undefined) {
+    return values;
+  }
   const result = { ...values };
   const inner =
     rest.length === 0

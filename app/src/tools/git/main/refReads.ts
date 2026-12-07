@@ -107,7 +107,13 @@ async function headAndGitPaths(
     ? ref.slice('refs/heads/'.length)
     : undefined;
   return {
-    head: name || hash ? { name, commit: hash } : undefined,
+    head:
+      name || hash
+        ? {
+            ...(name !== undefined && { name }),
+            ...(hash !== undefined && { commit: hash }),
+          }
+        : undefined,
     shallowFile,
     commitGraphFiles: graphs,
   };

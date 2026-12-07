@@ -1,4 +1,10 @@
-import { viewVersion } from '../shared/protocol';
+import {
+  terminalToHostDecoder,
+  viewVersion,
+  type TerminalToHost,
+  type TerminalToWebview,
+  type WindowsPty,
+} from '../shared/protocol';
 import * as path from 'node:path';
 import { HostLink, type ConnectHost } from './hostLink';
 import type { HostEvent, ShellLaunch } from './hostProtocol';
@@ -12,12 +18,6 @@ import {
   type TabName,
   type Tool,
 } from '../../../shell/main/toolContract';
-import {
-  maxInputLength,
-  type TerminalToHost,
-  type TerminalToWebview,
-  type WindowsPty,
-} from '../shared/protocol';
 import { sizeWithin } from '../shared/size';
 import {
   contrastRatio,
@@ -25,7 +25,6 @@ import {
   type TerminalSettings,
 } from '../shared/settings';
 import { strings } from '../../../lib/shared/strings';
-import { cellRangeOf, isLine } from './cellRanges';
 
 interface Shown {
   readonly page: Page;
@@ -43,7 +42,7 @@ interface Session {
 
 type ShownMessage = Extract<TerminalToHost, { readonly tab: string }>;
 
-export class TerminalTool implements Tool<'terminal'> {
+export class TerminalTool implements Tool {
   readonly viewVersion = viewVersion;
   private shell: ShellAccess = unattachedShell;
   private readonly link: HostLink;
@@ -142,7 +141,11 @@ export class TerminalTool implements Tool<'terminal'> {
     }
   }
 
-  receive(page: Page, message: TerminalToHost): Promise<void> {
+  receive(page: Page, raw: unknown): Promise<void> {
+    const message = terminalToHostDecoder.decode(raw);
+    if (message === undefined) {
+      return Promise.resolve();
+    }
     switch (message.type) {
       case 'noGpu':
         this.shell.notice(page, {
@@ -184,11 +187,7 @@ export class TerminalTool implements Tool<'terminal'> {
         break;
       }
       case 'input':
-        if (
-          session?.exited === false &&
-          typeof message.data === 'string' &&
-          message.data.length <= maxInputLength
-        ) {
+        if (session?.exited === false) {
           this.link.send({ type: 'input', id: shown.tab, data: message.data });
         }
         break;
@@ -204,35 +203,24 @@ export class TerminalTool implements Tool<'terminal'> {
         break;
       }
       case 'ack':
-        if (
-          shown.attached &&
-          session !== undefined &&
-          Number.isSafeInteger(message.chars) &&
-          message.chars > 0
-        ) {
+        if (shown.attached && session !== undefined) {
           this.link.send({ type: 'ack', id: shown.tab, chars: message.chars });
         }
         break;
       case 'scrolled':
-        if (
-          shown.attached &&
-          session !== undefined &&
-          (message.top === undefined || isLine(message.top))
-        ) {
+        if (shown.attached && session !== undefined) {
           this.link.send({ type: 'scrolled', id: shown.tab, top: message.top });
         }
         break;
-      case 'selected': {
-        const selection = cellRangeOf(message.selection);
-        if (
-          shown.attached &&
-          session !== undefined &&
-          (message.selection === undefined || selection !== undefined)
-        ) {
-          this.link.send({ type: 'selected', id: shown.tab, selection });
+      case 'selected':
+        if (shown.attached && session !== undefined) {
+          this.link.send({
+            type: 'selected',
+            id: shown.tab,
+            selection: message.selection,
+          });
         }
         break;
-      }
       case 'restart':
         if (shown.attached && session?.exited !== false) {
           this.spawn(shown);

@@ -1,4 +1,4 @@
-const clashAnswers = ['overwrite', 'skip', 'keepBoth'] as const;
+export const clashAnswers = ['overwrite', 'skip', 'keepBoth'] as const;
 
 export type ClashAnswer = (typeof clashAnswers)[number];
 

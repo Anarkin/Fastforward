@@ -38,7 +38,11 @@ vi.mock('../../../../../lib/page/virtualRows', async (importOriginal) => {
       revealAtStart?: boolean;
     }) => {
       useState(() => started.push(initialOffset));
-      placed.push({ placeKey, initialOffset, revealAtStart });
+      placed.push({
+        ...(placeKey !== undefined && { placeKey }),
+        ...(initialOffset !== undefined && { initialOffset }),
+        ...(revealAtStart !== undefined && { revealAtStart }),
+      });
       return null;
     },
   };

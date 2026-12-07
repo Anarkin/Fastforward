@@ -3,21 +3,21 @@ import type { TabState } from './tabState';
 import { anchorOf, indexTarget, keysFrom } from './tabLayout';
 
 export interface Shown {
-  repository?: GitToWebviewOf<'repository'>;
-  fetching?: GitToWebviewOf<'fetching'>;
-  pulling?: GitToWebviewOf<'pulling'>;
-  pushing?: GitToWebviewOf<'pushing'>;
-  pushingTag?: GitToWebviewOf<'pushingTag'>;
-  pullingBranch?: GitToWebviewOf<'pullingBranch'>;
-  pushingBranch?: GitToWebviewOf<'pushingBranch'>;
-  applyingSolo?: GitToWebviewOf<'applyingSolo'>;
-  navigation?: GitToWebviewOf<'navigation'>;
-  commits?: GitToWebviewOf<'commits'>;
-  workingTree?: GitToWebviewOf<'workingTree'>;
-  files?: GitToWebviewOf<'files'>;
-  diff?: GitToWebviewOf<'diff'> | GitToWebviewOf<'fileContent'>;
-  fileDiffs?: ReadonlyMap<string, GitToWebviewOf<'fileDiff'>>;
-  tree?: GitToWebviewOf<'tree'>;
+  repository?: GitToWebviewOf<'repository'> | undefined;
+  fetching?: GitToWebviewOf<'fetching'> | undefined;
+  pulling?: GitToWebviewOf<'pulling'> | undefined;
+  pushing?: GitToWebviewOf<'pushing'> | undefined;
+  pushingTag?: GitToWebviewOf<'pushingTag'> | undefined;
+  pullingBranch?: GitToWebviewOf<'pullingBranch'> | undefined;
+  pushingBranch?: GitToWebviewOf<'pushingBranch'> | undefined;
+  applyingSolo?: GitToWebviewOf<'applyingSolo'> | undefined;
+  navigation?: GitToWebviewOf<'navigation'> | undefined;
+  commits?: GitToWebviewOf<'commits'> | undefined;
+  workingTree?: GitToWebviewOf<'workingTree'> | undefined;
+  files?: GitToWebviewOf<'files'> | undefined;
+  diff?: GitToWebviewOf<'diff'> | GitToWebviewOf<'fileContent'> | undefined;
+  fileDiffs?: ReadonlyMap<string, GitToWebviewOf<'fileDiff'>> | undefined;
+  tree?: GitToWebviewOf<'tree'> | undefined;
 }
 
 export function keep(shown: Shown, message: GitToWebview): void {
@@ -82,6 +82,19 @@ export function replayOf(tab: TabState): GitToWebview[] {
   const selected = [shown.files, shown.diff, shown.tree].filter(
     (message) => message?.hash === tab.hash,
   );
+  const from = keysFrom(tab);
+  const replayedCommits: GitToWebviewOf<'commits'> | undefined =
+    shown.commits === undefined
+      ? undefined
+      : (() => {
+          const { keysFrom: _was, ...rest } = shown.commits;
+          return {
+            ...rest,
+            selectedIndex: tab.index,
+            ...(from !== undefined && { keysFrom: from }),
+            scrollTarget: anchorOf(tab) ?? indexTarget(tab.index),
+          };
+        })();
   return [
     shown.repository,
     shown.fetching,
@@ -92,12 +105,7 @@ export function replayOf(tab: TabState): GitToWebview[] {
     shown.pushingBranch,
     shown.applyingSolo,
     shown.navigation,
-    shown.commits && {
-      ...shown.commits,
-      selectedIndex: tab.index,
-      keysFrom: keysFrom(tab),
-      scrollTarget: anchorOf(tab) ?? indexTarget(tab.index),
-    },
+    replayedCommits,
     shown.workingTree,
     ...selected,
   ].filter((message) => message !== undefined);

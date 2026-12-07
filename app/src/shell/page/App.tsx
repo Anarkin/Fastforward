@@ -5,7 +5,7 @@ import { PathLooksContext } from '../../lib/page/pathLooks';
 import { shellPathLooks } from './pathLooks';
 import { shellKeymap } from '../shared/keymap';
 import type { ToHost, ToWebview } from '../shared/protocol';
-import { type ToolId } from '../shared/tools';
+import type { DropFiles } from '../shared/tools';
 import { AboutPopup } from './aboutPopup';
 import { ShellConfirm } from './confirmPopup';
 import { AppMenu } from './appMenu';
@@ -55,7 +55,7 @@ interface Props {
   name: string;
   post: (message: ToHost) => void;
   listen: (handler: (message: ToWebview) => void) => () => void;
-  dropFiles?: (files: readonly File[], tool: ToolId, message: unknown) => void;
+  dropFiles?: DropFiles<File>;
 }
 
 function WindowTitle({ name }: { name: string }) {

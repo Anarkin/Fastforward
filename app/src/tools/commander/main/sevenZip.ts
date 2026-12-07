@@ -8,11 +8,11 @@ export interface SevenZipRun {
 }
 
 interface SevenZipOptions {
-  readonly signal?: AbortSignal;
-  readonly onOutput?: (text: string) => void;
-  readonly input?: string;
-  readonly cwd?: string;
-  readonly pipeInto?: readonly string[];
+  readonly signal?: AbortSignal | undefined;
+  readonly onOutput?: ((text: string) => void) | undefined;
+  readonly input?: string | undefined;
+  readonly cwd?: string | undefined;
+  readonly pipeInto?: readonly string[] | undefined;
 }
 
 export type SevenZip = (

@@ -48,7 +48,7 @@ export class RunningGit {
       signal,
       timeout = runningGitTimeout,
     }: {
-      readonly signal?: AbortSignal;
+      readonly signal?: AbortSignal | undefined;
       readonly timeout?: number | false;
     } = {},
   ): Promise<T> {

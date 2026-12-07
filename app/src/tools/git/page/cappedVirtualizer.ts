@@ -131,7 +131,10 @@ export function cappedScrolling<T extends Element>(scroll: CappedScroll) {
       );
       scroll.anchor = next;
       const top = element.scrollTop;
-      element.scrollTo({ top: next.real, behavior });
+      element.scrollTo({
+        top: next.real,
+        ...(behavior !== undefined && { behavior }),
+      });
       if (next.base !== before.base && element.scrollTop === top) {
         element.dispatchEvent(new Event('scroll'));
       }

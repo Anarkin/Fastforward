@@ -143,9 +143,9 @@ function step(
         lane,
         color,
         lines,
-        merge: entry.merge,
-        hidden: entry.hidden,
-        stash: stash || undefined,
+        ...(entry.merge !== undefined && { merge: entry.merge }),
+        ...(entry.hidden !== undefined && { hidden: entry.hidden }),
+        ...(stash && { stash: true }),
       };
 }
 
@@ -176,7 +176,7 @@ export class Graph {
       checkpointEvery = 1000,
       partial = false,
     }: {
-      head?: number;
+      head?: number | undefined;
       stashes?: ReadonlySet<number>;
       checkpointEvery?: number;
       partial?: boolean;
@@ -239,11 +239,13 @@ export class Graph {
     }
     const row = index - 1;
     const { source } = this;
+    const merge = source.merge(row);
+    const hidden = source.hidden(row);
     return {
       key: source.key(row),
       parents: source.parents(row),
-      merge: source.merge(row),
-      hidden: source.hidden(row),
+      ...(merge !== undefined && { merge }),
+      ...(hidden !== undefined && { hidden }),
     };
   }
 

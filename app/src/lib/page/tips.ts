@@ -42,6 +42,25 @@ export const tipped = '[data-tip]';
 
 export const tipSource = 'data-tip-source';
 
+export type TipUnderAt = (x: number, y: number) => Element | undefined;
+
+const tipUnders = new WeakMap<Element, TipUnderAt>();
+
+export function registerTipUnder(element: Element, at: TipUnderAt): () => void {
+  element.setAttribute(tipSource, '');
+  tipUnders.set(element, at);
+  return () => {
+    if (tipUnders.get(element) === at) {
+      tipUnders.delete(element);
+      element.removeAttribute(tipSource);
+    }
+  };
+}
+
+export function tipUnderAt(element: Element): TipUnderAt | undefined {
+  return tipUnders.get(element);
+}
+
 export const characterTip = 'data-tip-character';
 
 const wordsOf = (said: Sentence): string =>

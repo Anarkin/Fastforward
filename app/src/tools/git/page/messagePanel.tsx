@@ -28,7 +28,7 @@ export function MessagePanel({
 }: {
   anchor: PeekAnchor;
   indent: number;
-  onUnpin?: () => void;
+  onUnpin?: (() => void) | undefined;
   takesKeyboard?: boolean;
   children: React.ReactNode;
 }) {
@@ -110,7 +110,11 @@ export function MessagePanel({
   );
 }
 
-export function MessageCorner({ onUnpin }: { onUnpin?: () => void }) {
+export function MessageCorner({
+  onUnpin,
+}: {
+  onUnpin?: (() => void) | undefined;
+}) {
   return (
     <span className={onUnpin ? 'message-corner pinned' : 'message-corner'}>
       <button

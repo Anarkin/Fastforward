@@ -1,6 +1,9 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { wellFormed } from '../../../../../tools/git/main/messageChecks';
+import { gitToHostDecoder } from '../../../../../tools/git/shared/protocol';
+
+const wellFormed = (message: unknown): boolean =>
+  gitToHostDecoder.decode(message) !== undefined;
 
 const viewing = (more: object) =>
   wellFormed({

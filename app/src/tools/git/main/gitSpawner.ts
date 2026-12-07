@@ -70,13 +70,15 @@ export function serveGitSpawns(
   stop: typeof stopTree = stopTree,
 ): void {
   const children = new Map<number, SpawnedChild>();
-  const failed = (id: number, error: unknown) =>
+  const failed = (id: number, error: unknown) => {
+    const code = codeOf(error);
     port.postMessage({
       type: 'error',
       id,
       message: messageOf(error),
-      ...(codeOf(error) === undefined ? {} : { code: codeOf(error) }),
+      ...(code !== undefined && { code }),
     });
+  };
   const started = (message: Extract<ToSpawner, { type: 'spawn' }>) => {
     const { id } = message;
     let child: ChildProcess;

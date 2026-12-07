@@ -25,7 +25,7 @@ export function FileHeader({
 }: {
   path: string;
   root?: string | undefined;
-  oldPath?: string;
+  oldPath?: string | undefined;
   open: boolean;
   notes: readonly Sentence[];
   collapsible: boolean;

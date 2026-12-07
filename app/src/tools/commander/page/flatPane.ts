@@ -115,11 +115,12 @@ export function withFlatRows(
   shown: FlatShown | undefined,
   complete: boolean,
 ): PaneView {
+  const { flat: _was, ...rest } = pane;
   return {
-    ...pane,
+    ...rest,
     rows,
     selected: flatSelection(pane, rows, shown, complete),
     marked: marksKept(pane, pane.folder, rows),
-    flat: pane.flat && { ...pane.flat, shown },
+    ...(pane.flat !== undefined && { flat: { ...pane.flat, shown } }),
   };
 }

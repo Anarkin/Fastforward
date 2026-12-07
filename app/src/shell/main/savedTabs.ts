@@ -137,16 +137,16 @@ export function showsSame(
   tab: SavedTab,
   wanted: Omit<SavedTab, 'id'>,
 ): boolean {
-  const { root } = wanted;
+  const { root, ...rest } = wanted;
   return (
     (root !== undefined || wanted.compare !== undefined) &&
     (tab.root === undefined
       ? root === undefined
       : root !== undefined && sameRoot(tab.root, root)) &&
     sameTab(tab, {
-      ...wanted,
+      ...rest,
       id: tab.id,
-      root: tab.root,
+      ...(tab.root !== undefined && { root: tab.root }),
       ...(tab.pinned === true && { pinned: true as const }),
     })
   );

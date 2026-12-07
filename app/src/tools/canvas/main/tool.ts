@@ -17,13 +17,13 @@ import {
 } from '../../../shell/main/toolContract';
 import { isWebLink } from '../../../lib/shared/webLinks';
 import {
+  canvasToHostDecoder,
   viewVersion,
   type CanvasDrop,
-  type CanvasToHost,
   type NodeFile,
 } from '../shared/protocol';
 import { EditedBoard } from './edited';
-import { dropOf, editOf } from './edits';
+import { dropOf } from './edits';
 import { fileIn, nodeFilesOf, vaultOf, type FileAccess } from './nodeFiles';
 import { post } from './post';
 import { boardOf } from './reading';
@@ -67,8 +67,8 @@ interface Held {
   readonly file: string;
   readonly board: EditedBoard;
   made: boolean;
-  written?: string;
-  toldChange?: string;
+  written?: string | undefined;
+  toldChange?: string | undefined;
 }
 
 const newBoard = '{}';
@@ -79,7 +79,7 @@ type Read =
 
 const hexId = () => randomBytes(8).toString('hex');
 
-export class CanvasTool implements Tool<'canvas'> {
+export class CanvasTool implements Tool {
   readonly viewVersion = viewVersion;
   private shell: ShellAccess = unattachedShell;
   private readonly shown = new Map<Page, string>();
@@ -229,7 +229,10 @@ export class CanvasTool implements Tool<'canvas'> {
   private postBoard(
     page: Page,
     tab: string,
-    options: { readonly made?: string; readonly reloaded?: true } = {},
+    options: {
+      readonly made?: string | undefined;
+      readonly reloaded?: true;
+    } = {},
   ): void {
     const held = this.held.get(tab);
     const read = held?.board.read();
@@ -443,44 +446,37 @@ export class CanvasTool implements Tool<'canvas'> {
     }
   }
 
-  async receive(page: Page, message: CanvasToHost): Promise<void> {
-    const sent: unknown = message;
-    if (
-      !isObject(sent) ||
-      typeof sent.tab !== 'string' ||
-      !this.shell.holds(page, sent.tab)
-    ) {
+  async receive(page: Page, raw: unknown): Promise<void> {
+    const message = canvasToHostDecoder.decode(raw);
+    if (message === undefined || !this.shell.holds(page, message.tab)) {
       return;
     }
-    const { tab } = sent;
+    const { tab } = message;
     const held = this.held.get(tab);
     if (held === undefined) {
       return;
     }
     const wasChanged = held.board.changed();
-    switch (sent.type) {
+    switch (message.type) {
       case 'edit': {
-        const edit = editOf(sent.edit);
-        const done =
-          edit === undefined
-            ? undefined
-            : held.board.apply(edit, this.access.newId ?? hexId);
+        const { edit } = message;
+        const done = held.board.apply(edit, this.access.newId ?? hexId);
         if (done !== undefined) {
           this.postBoard(page, tab, { made: done.made });
-        } else if (edit?.kind === 'place' || edit?.kind === 'reroute') {
+        } else if (edit.kind === 'place' || edit.kind === 'reroute') {
           this.postBoard(page, tab);
         }
-        if (done !== undefined && edit?.kind === 'link') {
+        if (done !== undefined && edit.kind === 'link') {
           this.postNodes(page, tab);
         } else if (
           done !== undefined &&
-          edit?.kind === 'delete' &&
+          edit.kind === 'delete' &&
           (this.postedFiles.has(tab) || this.filesReads.has(tab))
         ) {
           void this.postFiles(page, tab);
         } else if (
           done !== undefined &&
-          edit?.kind === 'text' &&
+          edit.kind === 'text' &&
           pointsElsewhere(held, edit.id)
         ) {
           this.postNodesOnceTyped(page, tab);
@@ -503,10 +499,10 @@ export class CanvasTool implements Tool<'canvas'> {
         await this.save(page, tab);
         return;
       case 'placeFiles':
-        await this.dropped(page, sent.files, { tab, box: sent.box });
+        await this.dropped(page, message.files, { tab, box: message.box });
         return;
       default:
-        return;
+        return message satisfies never;
     }
     this.remember(tab, held);
     if (held.board.changed() !== wasChanged) {

@@ -103,15 +103,15 @@ export function VirtualRows({
   onKeyDown?: (event: React.KeyboardEvent, visible: VisibleRows) => void;
   initialRect?: Rect;
   label?: string;
-  treeItemOf?: (index: number) => TreeItem;
+  treeItemOf?: ((index: number) => TreeItem) | undefined;
   wholeRows?: boolean;
-  initialOffset?: number;
+  initialOffset?: number | undefined;
   revealAtStart?: boolean;
   placeKey?: string;
-  onScrolled?: (offset: number) => void;
-  wheelStep?: () => number;
-  notchRows?: number;
-  overscan?: number;
+  onScrolled?: ((offset: number) => void) | undefined;
+  wheelStep?: (() => number) | undefined;
+  notchRows?: number | undefined;
+  overscan?: number | undefined;
   recycled?: boolean;
   scrolling: ScrollSettings;
   fixedRowHeight?: number | undefined;
@@ -169,7 +169,7 @@ export function VirtualRows({
     ),
     getItemKey: rows.keyOf,
     overscan,
-    initialRect,
+    ...(initialRect !== undefined && { initialRect }),
     observeElementOffset: observeOffset,
   });
 

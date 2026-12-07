@@ -13,10 +13,10 @@ interface Viewing {
 
 interface Showing {
   readonly tab: string;
-  viewing?: Viewing;
+  viewing?: Viewing | undefined;
   viewingsAsked: number;
-  finding?: AbortController;
-  findingRequest?: number;
+  finding?: AbortController | undefined;
+  findingRequest?: number | undefined;
 }
 
 export class ViewerPages {

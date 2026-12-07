@@ -78,7 +78,12 @@ class Session {
     private readonly windowsPty: WindowsPty | undefined,
     place: FolderPlace,
   ) {
-    this.mirror = createMirror({ columns, rows, scrollback, windowsPty });
+    this.mirror = createMirror({
+      columns,
+      rows,
+      scrollback,
+      ...(windowsPty !== undefined && { windowsPty }),
+    });
     this.toMirror = new Backlog(limits);
     this.toPage = new Backlog(limits);
     this.mirror.terminal.onData((reply) => {

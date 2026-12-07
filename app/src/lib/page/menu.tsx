@@ -69,9 +69,9 @@ export function MenuButton({
   arrow?: boolean;
   label?: string;
   path?: boolean;
-  trigger?: React.Ref<HTMLButtonElement>;
-  filter?: string;
-  onChosen?: () => void;
+  trigger?: React.Ref<HTMLButtonElement> | undefined;
+  filter?: string | undefined;
+  onChosen?: (() => void) | undefined;
   scrolling: ScrollSettings;
   disabled?: boolean;
   onContextMenu?: (event: React.MouseEvent<HTMLButtonElement>) => void;

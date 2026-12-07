@@ -273,4 +273,10 @@ suite('Unification', () => {
   test('reads properties of unknown values through the shared object guards rather than Reflect.get or Object(...), which typed every read as any', () => {
     assert.deepStrictEqual(doing(/\bReflect\.get\b|\bObject\(/), []);
   });
+
+  test('augments global DOM types only in shell/page/bridge.d.ts for window.bridge, never from tools or components', () => {
+    assert.deepStrictEqual(doing(/\bdeclare global\b/), [
+      'shell/page/bridge.d.ts',
+    ]);
+  });
 });

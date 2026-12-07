@@ -53,6 +53,15 @@ export const searchOptionsSchema: Schema<SearchOptions> = record({
   regex: flag(),
 });
 
+export const strictSearchOptionsSchema: Schema<SearchOptions> = record(
+  {
+    caseSensitive: flag(),
+    wholeWord: flag(),
+    regex: flag(),
+  },
+  { strict: true },
+);
+
 export const maxViewText = 32 * 1024;
 
 export const searchSchema: Schema<Search> = record({

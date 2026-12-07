@@ -1,19 +1,93 @@
-import type { FolderCommand } from '../../../lib/shared/folderCommands';
-import type { PackFormat, PackLevel, ZipCipher } from './packing';
-import type { ColumnWidths } from './columnWidths';
+import { folderCommands } from '../../../lib/shared/folderCommands';
+import { packFormats, packLevels, smallestVolume, zipCiphers } from './packing';
+import { maxColumnWidth, type ColumnWidths } from './columnWidths';
 import type { FileColor } from '../../../lib/shared/fileColors';
-import type { Sort, Sorts } from './sorts';
-import type { ClashAnswer, TransferView } from './transfers';
-import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
-import { isSide, type Side } from './sides';
+import { sortColumns, type Sorts } from './sorts';
+import { clashAnswers, type TransferView } from './transfers';
+import {
+  bytes,
+  count,
+  flag,
+  list,
+  literal,
+  oneOf,
+  optional,
+  record,
+  tagged,
+  text,
+  typed,
+  type Decoded,
+  type Infer,
+  type Schema,
+} from '../../../lib/shared/schema';
+import { maxDroppedIcons } from './icons';
+import { sides, type Side } from './sides';
 
 export const viewVersion = 1;
 
-export interface ComparedFile {
-  readonly side: Side;
-  readonly folder: string;
-  readonly name: string;
-}
+const sideSchema = oneOf(sides);
+
+const comparedFileSchema = record({
+  side: sideSchema,
+  folder: text(),
+  name: text(),
+});
+
+export type ComparedFile = Infer<typeof comparedFileSchema>;
+
+const comparedFilesList = list(comparedFileSchema, { max: 2, whole: true });
+
+const comparedFilesSchema: Schema<
+  readonly [ComparedFile, ComparedFile] | readonly [ComparedFile] | readonly []
+> = {
+  decode: (value) => {
+    const items = comparedFilesList.decode(value);
+    if (items === undefined) {
+      return undefined;
+    }
+    const [first, second] = items;
+    if (first === undefined) {
+      return [];
+    }
+    return second === undefined ? [first] : [first, second];
+  },
+  encode: (value) => comparedFilesList.encode(value),
+};
+
+const namesSchema = list(text(), { whole: true });
+const existingChoices = ['replace', 'skip'] as const;
+const stepChoices = [-1, 1] as const;
+const integerSchema = count({ integer: true });
+
+const columnWidthSchema = count({
+  min: 1,
+  max: maxColumnWidth,
+  integer: true,
+});
+
+const columnWidthsSchema = record({
+  extension: columnWidthSchema,
+  size: columnWidthSchema,
+  date: columnWidthSchema,
+});
+
+const sortSchema = record({
+  column: oneOf(sortColumns),
+  descending: flag(),
+  groupByColor: flag(),
+});
+
+const paneFileFields = {
+  tab: text(),
+  side: sideSchema,
+  folder: text(),
+  name: text(),
+} as const;
+
+const paneFields = {
+  tab: text(),
+  side: sideSchema,
+} as const;
 
 export interface Entry {
   readonly name: string;
@@ -42,289 +116,142 @@ export interface FlatProgress {
 
 export const parentFolder = '..';
 
-export type CommanderToHost =
-  | {
-      readonly type: 'editFile';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly name: string;
-    }
-  | {
-      readonly type: 'open';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly name: string;
-    }
-  | {
-      readonly type: 'drive';
-      readonly tab: string;
-      readonly side: Side;
-      readonly drive: string;
-    }
-  | { readonly type: 'listDrives' }
-  | {
-      readonly type: 'compare';
-      readonly tab: string;
-      readonly files:
-        | readonly [ComparedFile, ComparedFile]
-        | readonly [ComparedFile]
-        | readonly [];
-    }
-  | {
-      readonly type: 'view';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly name: string;
-    }
-  | {
-      readonly type: 'drawCanvas';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly name: string;
-    }
-  | {
-      readonly type: 'shellMenu';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly names: readonly string[];
-      readonly x: number;
-      readonly y: number;
-      readonly extended: boolean;
-    }
-  | {
-      readonly type: 'delete';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly names: readonly string[];
-      readonly permanently: boolean;
-    }
-  | {
-      readonly type: 'transfer';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly names: readonly string[];
-      readonly target: string;
-      readonly move: boolean;
-      readonly existing?: 'replace' | 'skip';
-    }
-  | {
-      readonly type: 'answerClash';
-      readonly transfer: number;
-      readonly asked: number;
-      readonly answer: ClashAnswer;
-      readonly all: boolean;
-    }
-  | {
-      readonly type: 'newFolder';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly name: string;
-    }
-  | {
-      readonly type: 'newFile';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly name: string;
-    }
-  | {
-      readonly type: 'testArchives';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly names: readonly string[];
-    }
-  | {
-      readonly type: 'pack';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly names: readonly string[];
-      readonly archive: string;
-      readonly format: PackFormat;
-      readonly level: PackLevel;
-      readonly password?: string;
-      readonly encryptNames?: boolean;
-      readonly zipCipher?: ZipCipher;
-      readonly volumeBytes?: number;
-      readonly test?: boolean;
-      readonly replace?: boolean;
-    }
-  | {
-      readonly type: 'rename';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly name: string;
-      readonly to: string;
-    }
-  | {
-      readonly type: 'copyAs';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly name: string;
-      readonly target: string;
-      readonly to: string;
-    }
-  | {
-      readonly type: 'copyToClipboard';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly names: readonly string[];
-    }
-  | {
-      readonly type: 'drag';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly names: readonly string[];
-    }
-  | {
-      readonly type: 'paste';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-    }
-  | { readonly type: 'stopTransfer'; readonly transfer: number }
-  | { readonly type: 'hideTransfer'; readonly transfer: number }
-  | { readonly type: 'reread'; readonly tab: string; readonly side: Side }
-  | {
-      readonly type: 'flat';
-      readonly tab: string;
-      readonly side: Side;
-      readonly flat: boolean;
-    }
-  | { readonly type: 'stopReading'; readonly tab: string; readonly side: Side }
-  | {
-      readonly type: 'countSizes';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly names: readonly string[];
-    }
-  | { readonly type: 'elevate'; readonly tab: string; readonly side: Side }
-  | {
-      readonly type: 'openRepository';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly name: string;
-    }
-  | {
-      readonly type: 'folderCommand';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly name?: string;
-      readonly command: FolderCommand;
-    }
-  | {
-      readonly type: 'password';
-      readonly ask: number;
-      readonly password?: string;
-    }
-  | {
-      readonly type: 'updateArchive';
-      readonly ask: number;
-      readonly update: boolean;
-    }
-  | {
-      readonly type: 'enterArchive';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly name: string;
-    }
-  | {
-      readonly type: 'openOnSide';
-      readonly tab: string;
-      readonly from: Side;
-      readonly side: Side;
-      readonly folder: string;
-      readonly name: string;
-    }
-  | {
-      readonly type: 'step';
-      readonly tab: string;
-      readonly side: Side;
-      readonly step: -1 | 1;
-    }
-  | { readonly type: 'activate'; readonly tab: string; readonly side: Side }
-  | { readonly type: 'columns'; readonly columns: ColumnWidths }
-  | { readonly type: 'sort'; readonly side: Side; readonly sort: Sort }
-  | {
-      readonly type: 'saveThumbnail';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly name: string;
-      readonly size: number;
-      readonly modified: number;
-      readonly box: number;
-      readonly pixelRatio: number;
-      readonly bytes: Uint8Array;
-    }
-  | { readonly type: 'showHidden'; readonly shown: boolean }
-  | {
-      readonly type: 'addBookmark';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-    }
-  | { readonly type: 'removeBookmark'; readonly folder: string }
-  | {
-      readonly type: 'goToBookmark';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-    }
-  | {
-      readonly type: 'goTo';
-      readonly tab: string;
-      readonly side: Side;
-      readonly folder: string;
-      readonly to: string;
-    }
-  | {
-      readonly type: 'duplicates';
-      readonly tab: string;
-      readonly side: Side;
-      readonly duplicates: boolean;
-    }
-  | { readonly type: 'dropIcons'; readonly tickets: readonly string[] };
+export const commanderToHostDecoder = tagged(
+  'type',
+  typed('editFile', paneFileFields),
+  typed('open', paneFileFields),
+  typed('drive', { ...paneFields, drive: text() }),
+  typed('listDrives', {}),
+  typed('compare', { tab: text(), files: comparedFilesSchema }),
+  typed('view', paneFileFields),
+  typed('drawCanvas', paneFileFields),
+  typed('shellMenu', {
+    ...paneFields,
+    folder: text(),
+    names: namesSchema,
+    x: count(),
+    y: count(),
+    extended: flag(),
+  }),
+  typed('delete', {
+    ...paneFields,
+    folder: text(),
+    names: namesSchema,
+    permanently: flag(),
+  }),
+  typed('transfer', {
+    ...paneFields,
+    folder: text(),
+    names: namesSchema,
+    target: text(),
+    move: flag(),
+    existing: optional(oneOf(existingChoices)),
+  }),
+  typed('answerClash', {
+    transfer: integerSchema,
+    asked: integerSchema,
+    answer: oneOf(clashAnswers),
+    all: flag(),
+  }),
+  typed('newFolder', paneFileFields),
+  typed('newFile', paneFileFields),
+  typed('testArchives', {
+    ...paneFields,
+    folder: text(),
+    names: namesSchema,
+  }),
+  typed('pack', {
+    ...paneFields,
+    folder: text(),
+    names: namesSchema,
+    archive: text(),
+    format: oneOf(packFormats),
+    level: oneOf(packLevels),
+    password: optional(text()),
+    encryptNames: optional(flag()),
+    zipCipher: optional(oneOf(zipCiphers)),
+    volumeBytes: optional(count({ min: smallestVolume, integer: true })),
+    test: optional(flag()),
+    replace: optional(flag()),
+  }),
+  typed('rename', { ...paneFileFields, to: text() }),
+  typed('copyAs', { ...paneFileFields, target: text(), to: text() }),
+  typed('copyToClipboard', {
+    ...paneFields,
+    folder: text(),
+    names: namesSchema,
+  }),
+  typed('drag', { ...paneFields, folder: text(), names: namesSchema }),
+  typed('paste', { ...paneFields, folder: text() }),
+  typed('stopTransfer', { transfer: integerSchema }),
+  typed('hideTransfer', { transfer: integerSchema }),
+  typed('reread', paneFields),
+  typed('flat', { ...paneFields, flat: flag() }),
+  typed('stopReading', paneFields),
+  typed('countSizes', {
+    ...paneFields,
+    folder: text(),
+    names: namesSchema,
+  }),
+  typed('elevate', paneFields),
+  typed('openRepository', paneFileFields),
+  typed('folderCommand', {
+    ...paneFields,
+    folder: text(),
+    name: optional(text()),
+    command: oneOf(folderCommands),
+  }),
+  typed('password', { ask: integerSchema, password: optional(text()) }),
+  typed('updateArchive', { ask: integerSchema, update: flag() }),
+  typed('enterArchive', paneFileFields),
+  typed('openOnSide', {
+    tab: text(),
+    from: sideSchema,
+    side: sideSchema,
+    folder: text(),
+    name: text(),
+  }),
+  typed('step', { ...paneFields, step: oneOf(stepChoices) }),
+  typed('activate', paneFields),
+  typed('columns', { columns: columnWidthsSchema }),
+  typed('sort', { side: sideSchema, sort: sortSchema }),
+  typed('saveThumbnail', {
+    ...paneFileFields,
+    size: count({ min: 0 }),
+    modified: count(),
+    box: count(),
+    pixelRatio: count(),
+    bytes: bytes(),
+  }),
+  typed('showHidden', { shown: flag() }),
+  typed('addBookmark', { ...paneFields, folder: text() }),
+  typed('removeBookmark', { folder: text() }),
+  typed('goToBookmark', { ...paneFields, folder: text() }),
+  typed('goTo', { ...paneFields, folder: text(), to: text() }),
+  typed('duplicates', { ...paneFields, duplicates: flag() }),
+  typed('dropIcons', {
+    tickets: list(text(), { max: maxDroppedIcons, whole: true }),
+  }),
+);
 
-export interface CommanderDrop {
-  readonly type: 'drop';
-  readonly tab: string;
-  readonly side: Side;
-  readonly folder: string;
-  readonly into?: string;
-  readonly move: boolean;
-}
+export type CommanderToHost = Decoded<typeof commanderToHostDecoder>;
+
+const commanderDropSchema = record(
+  {
+    type: literal('drop'),
+    tab: text(),
+    side: sideSchema,
+    folder: text(),
+    into: optional(text()),
+    move: flag(),
+  },
+  { rejectInvalidOptional: true },
+);
+
+export type CommanderDrop = Infer<typeof commanderDropSchema>;
 
 export function isDrop(message: unknown): message is CommanderDrop {
-  if (!isRecord(message)) {
-    return false;
-  }
-  const into = ownPropertyOf(message, 'into');
-  return (
-    ownPropertyOf(message, 'type') === 'drop' &&
-    typeof ownPropertyOf(message, 'tab') === 'string' &&
-    isSide(ownPropertyOf(message, 'side')) &&
-    typeof ownPropertyOf(message, 'folder') === 'string' &&
-    (into === undefined || typeof into === 'string') &&
-    typeof ownPropertyOf(message, 'move') === 'boolean'
-  );
+  return commanderDropSchema.decode(message) !== undefined;
 }
 
 export interface DriveSpace {

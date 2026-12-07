@@ -50,6 +50,7 @@ import { installedGit } from './repositories';
 
 export interface Connection {
   receive(message: ToHost | GitToHost): Promise<void>;
+  receiveRaw(message: unknown): Promise<void>;
   refresh(): Promise<void>;
   dispose(): void;
 }
@@ -437,6 +438,7 @@ export function attach(
           ? message
           : { type: 'tool', tool: 'git', message },
       ),
+    receiveRaw: (message) => opened.receive(message),
     refresh: () => opened.refresh(),
     dispose: () => opened.dispose(),
   };

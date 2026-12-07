@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, type RefObject } from 'react';
 import { SignTips } from '../../../components/cells/page/signTips';
-import { tipSource } from '../../../lib/page/tips';
+import { registerTipUnder } from '../../../lib/page/tips';
 import { strings } from '../../../lib/shared/strings';
 import type { Board } from '../shared/board';
 import { cellAt } from './boardPaint';
@@ -50,11 +50,9 @@ function tipsFrom(
   tipAt: (tips: SignTips, x: number, y: number) => Element | undefined,
 ): () => void {
   const tips = new SignTips(element.ownerDocument);
-  element.setAttribute(tipSource, '');
-  element.tipUnder = (x, y) => tipAt(tips, x, y);
+  const stop = registerTipUnder(element, (x, y) => tipAt(tips, x, y));
   return () => {
     tips.clear();
-    element.tipUnder = undefined;
-    element.removeAttribute(tipSource);
+    stop();
   };
 }

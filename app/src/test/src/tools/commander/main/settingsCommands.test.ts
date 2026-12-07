@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import type { Sorts } from '../../../../../tools/commander/shared/sorts';
+import { commanderToHostDecoder } from '../../../../../tools/commander/shared/protocol';
 import { commander, tab, forged } from './commanderFixtures';
 import { CommanderPage } from './fakePage';
 import { root, at, folder } from './entryFixtures';
@@ -207,5 +208,32 @@ suite('Commander tool', () => {
     tool.reloadSettings();
     assert.strictEqual(page.of('settings').length, 1);
     assert.strictEqual(other.of('settings').length, 1);
+  });
+
+  test('strips unknown extra keys when decoding columns and sort messages', () => {
+    assert.deepStrictEqual(
+      commanderToHostDecoder.decode({
+        type: 'columns',
+        columns: { extension: 6, size: 12, date: 16, name: 40, extra: true },
+      }),
+      { type: 'columns', columns: { extension: 6, size: 12, date: 16 } },
+    );
+    assert.deepStrictEqual(
+      commanderToHostDecoder.decode({
+        type: 'sort',
+        side: 'left',
+        sort: {
+          column: 'name',
+          descending: false,
+          groupByColor: true,
+          extra: 'ignored',
+        },
+      }),
+      {
+        type: 'sort',
+        side: 'left',
+        sort: { column: 'name', descending: false, groupByColor: true },
+      },
+    );
   });
 });

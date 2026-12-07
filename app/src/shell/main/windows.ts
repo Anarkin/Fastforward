@@ -81,7 +81,11 @@ export function withActive(
   tab: string | undefined,
 ): Layout {
   return withWindow(layout, window, (each) =>
-    settled({ ...each, active: tab }),
+    settled({
+      id: each.id,
+      tabs: each.tabs,
+      ...(tab !== undefined && { active: tab }),
+    }),
   );
 }
 
@@ -131,7 +135,11 @@ export function withClosed(
   const active =
     from.active === tab ? history.after(tab, rest, index) : from.active;
   return withWindow(layout, from.id, (window) =>
-    settled({ ...window, tabs: rest, active }),
+    settled({
+      id: window.id,
+      tabs: rest,
+      ...(active !== undefined && { active }),
+    }),
   );
 }
 

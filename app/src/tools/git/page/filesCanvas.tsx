@@ -42,6 +42,7 @@ import {
 } from '../../../components/cells/page/cellColors';
 import { fadedOf } from '../../../components/cells/page/listLooks';
 import { darkNow, watchScheme } from '../../../lib/page/colorScheme';
+import { attachSeenProbe } from '../../../lib/page/seenProbes';
 import {
   fileListLooksOf,
   type FileListLooks,
@@ -49,12 +50,6 @@ import {
 } from './fileListLooks';
 import type { FileRowLook } from './fileRowLooks';
 import { fileHitAt, type FileHit, type SeenFile } from './fileHits';
-
-declare global {
-  interface HTMLElement {
-    seenFiles?: (() => readonly SeenFile[]) | undefined;
-  }
-}
 
 interface FileRecord extends RowRecord {
   readonly hit: FileHit;
@@ -508,7 +503,7 @@ export function FilesCanvas({
         });
       }
       hits.current = rowHits;
-      element.seenFiles = () => {
+      attachSeenProbe(element, 'seenFiles', () => {
         const box = listed.getBoundingClientRect();
         const left = box.left + listed.clientLeft;
         const top = box.top + listed.clientTop;
@@ -519,7 +514,7 @@ export function FilesCanvas({
           nameLeft: left + row.nameLeft,
           parts: row.parts.map((part) => ({ ...part, left: left + part.left })),
         }));
-      };
+      });
       if (wanted.size > 0) {
         queueMicrotask(() => {
           for (const path of wanted) {

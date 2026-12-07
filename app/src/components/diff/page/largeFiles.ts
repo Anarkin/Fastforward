@@ -33,7 +33,7 @@ export function useLargeFileLoads({
   readonly toggled: ReadonlyMap<string, boolean>;
   readonly diff: number;
   readonly onLoad: (path: string) => void;
-  readonly deferred?: ReadonlySet<string>;
+  readonly deferred?: ReadonlySet<string> | undefined;
 }): void {
   const requested = useRef(new Map<string, number>());
   useEffect(() => {

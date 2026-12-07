@@ -31,9 +31,9 @@ type Groups = readonly (readonly string[])[];
 interface Known {
   readonly size: number;
   readonly modified: number | undefined;
-  skipped?: Promise<boolean>;
-  start?: Promise<Hashed | undefined>;
-  whole?: Promise<Hashed | undefined>;
+  skipped?: Promise<boolean> | undefined;
+  start?: Promise<Hashed | undefined> | undefined;
+  whole?: Promise<Hashed | undefined> | undefined;
 }
 
 interface Read {

@@ -23,7 +23,7 @@ interface Opening {
 
 const openings = vi.hoisted((): Opening[] => []);
 
-const styleLoad = vi.hoisted((): { error?: Error } => ({}));
+const styleLoad = vi.hoisted((): { error?: Error | undefined } => ({}));
 
 vi.mock('../../../../../tools/viewer/page/pdfStyles', async (actual) => {
   const real =

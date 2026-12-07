@@ -24,33 +24,19 @@ import { iconUrl } from '../shared/icons';
 import type { LineLook } from './lineLooks';
 import { paneLooksOf, type PaneLooks } from './paneLooks';
 import type { PaneIcons } from './paneIcons';
-import { lineRecordOf, type LineRecord, type SeenLine } from './lineRecords';
+import { lineRecordOf, type LineRecord } from './lineRecords';
 import { useImages } from './paneImages';
 import type { LineSight } from './lineSight';
 import { signOf } from './rowLooks';
 import { tileLooksOf, type TileLooks } from './tileProbes';
 import {
   tileRowRecordOf,
-  type SeenTile,
   type ShownTile,
   type TileRecord,
 } from './tileRecords';
 import { tilePicturesOf, type TileMode } from './tilePictures';
 import { darkNow, watchScheme } from '../../../lib/page/colorScheme';
-
-declare global {
-  interface HTMLElement {
-    seenLines?: (() => readonly SeenLine[]) | undefined;
-    seenInks?: ((classes: string) => SeenInks) | undefined;
-    seenTiles?: (() => readonly SeenTile[]) | undefined;
-  }
-}
-
-interface SeenInks {
-  readonly ground: string;
-  readonly ink: string;
-  readonly iconOpacity: number;
-}
+import { attachSeenProbe } from '../../../lib/page/seenProbes';
 
 const isTileRow = (row: LineRecord | TileRecord): row is TileRecord =>
   Array.isArray(row.seen);
@@ -150,14 +136,14 @@ export function PaneCanvas({
         };
       }
       const { looks } = read.current;
-      element.seenInks = (classes) => {
+      attachSeenProbe(element, 'seenInks', (classes: string) => {
         const inks = looks.inksOf(classes, false, false);
         return {
           ground: cssOf(inks.ground),
           ink: inks.ink,
           iconOpacity: inks.iconOpacity,
         };
-      };
+      });
       sight.place({
         gitLeft: looks.gitLeft,
         gitSize: looks.gitSize,
@@ -272,7 +258,7 @@ export function PaneCanvas({
         if (presented !== 'drawn') {
           return presented;
         }
-        element.seenTiles = () => {
+        attachSeenProbe(element, 'seenTiles', () => {
           const box = listed.getBoundingClientRect();
           const left = box.left + listed.clientLeft;
           const top = box.top + listed.clientTop;
@@ -283,11 +269,11 @@ export function PaneCanvas({
               top: top + each.top,
             })),
           );
-        };
-        element.seenLines = undefined;
+        });
+        attachSeenProbe(element, 'seenLines', undefined);
         return presented;
       }
-      element.seenTiles = undefined;
+      attachSeenProbe(element, 'seenTiles', undefined);
       images.keep(new Set());
       const shown: (ShownRow<LineRecord> & { top: number })[] = [];
       const first = Math.max(0, Math.floor(origin / line));
@@ -339,7 +325,7 @@ export function PaneCanvas({
       if (presented !== 'drawn') {
         return presented;
       }
-      element.seenLines = () => {
+      attachSeenProbe(element, 'seenLines', () => {
         const box = listed.getBoundingClientRect();
         const left = box.left + listed.clientLeft;
         const top = box.top + listed.clientTop;
@@ -350,7 +336,7 @@ export function PaneCanvas({
           left,
           top: top + each.top,
         }));
-      };
+      });
       return presented;
     };
     const draw = () => drawnWithRoom(frame);

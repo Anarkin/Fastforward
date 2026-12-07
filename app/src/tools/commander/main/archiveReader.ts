@@ -32,10 +32,10 @@ export interface ExtractProgress {
 }
 
 export interface ExtractOptions {
-  readonly signal?: AbortSignal;
-  readonly onProgress?: (progress: ExtractProgress) => void;
+  readonly signal?: AbortSignal | undefined;
+  readonly onProgress?: ((progress: ExtractProgress) => void) | undefined;
   readonly withoutFolders?: boolean;
-  readonly password?: string;
+  readonly password?: string | undefined;
 }
 
 export interface PackPlan {

@@ -169,7 +169,7 @@ export function commander(
     },
     platform,
     codePage: () => Promise.resolve('windows-1250'),
-    elevate,
+    ...(elevate !== undefined && { elevate }),
     shellMenu: (files, point, extended) => {
       menus.push({ files, at: point, extended });
       return Promise.resolve();

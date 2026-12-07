@@ -1,6 +1,8 @@
 export const workingTreeHash = 'working-tree';
 
-export type ChangeArea = 'staged' | 'unstaged';
+export const changeAreas = ['staged', 'unstaged'] as const;
+
+export type ChangeArea = (typeof changeAreas)[number];
 
 export const linkMode = '120000';
 

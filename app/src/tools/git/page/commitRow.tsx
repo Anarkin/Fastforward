@@ -20,7 +20,7 @@ export const CommitBubbles = memo(function CommitBubbles({
   lines,
 }: {
   hash: string;
-  lines?: readonly number[];
+  lines?: readonly number[] | undefined;
 }) {
   const refs = useGit((state) => state.refsByCommit.get(hash) ?? noRefs);
   const stash = useGit((state) => state.stashCommits.has(hash));

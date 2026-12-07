@@ -1,11 +1,14 @@
 import type { PatternSearch } from '../../../lib/main/patternSearch';
-import { viewVersion } from '../shared/protocol';
+import {
+  gitToHostDecoder,
+  viewVersion,
+  type GitToHost,
+} from '../shared/protocol';
 import type { AutoFetch } from './autoFetch';
 import { runningGits } from './run';
 import { writesRunning } from './gitProcesses';
 import type { Clones } from './clones';
 import type { Log } from '../../../shell/main/log';
-import type { GitToHost } from '../shared/protocol';
 import {
   unattachedShell,
   type Page,
@@ -32,7 +35,6 @@ import type { RemoteTags } from './remoteTags';
 import type { RemoteWork } from './remoteWork';
 import type { Remotes } from './remotes';
 import type { Watching } from './watching';
-import { wellFormed } from './messageChecks';
 import type { Worktrees } from './worktrees';
 import type { RepositoryOpening } from './repositoryOpening';
 import { namesOfTabs } from './tabNames';
@@ -75,7 +77,7 @@ export interface GitHost {
   readonly patterns?: PatternSearch;
 }
 
-export class GitTool implements Tool<'git'> {
+export class GitTool implements Tool {
   readonly viewVersion = viewVersion;
   private shell: ShellAccess = unattachedShell;
   private readonly tabStates: Map<string, TabWork>;
@@ -252,8 +254,9 @@ export class GitTool implements Tool<'git'> {
     this.posts.sendRecentEverywhere();
   }
 
-  receive(page: Page, message: GitToHost): Promise<void> {
-    if (!wellFormed(message)) {
+  receive(page: Page, raw: unknown): Promise<void> {
+    const message = gitToHostDecoder.decode(raw);
+    if (message === undefined) {
       return Promise.resolve();
     }
     const session = this.sessions.of(page);

@@ -71,39 +71,56 @@ function worktreeViewOf(source: GitSource, root: string): WorktreeView {
   const scope = worktreeScope(root);
   const folders = source.folders.get(root);
   const folds = source.fileFolds.get(root);
+  const column = source.activeColumns.get(root);
+  const filter = source.fileFilters.get(root);
+  const commitFilter = source.commitFilters.get(root);
+  const cursor = source.fileCursors.get(root);
+  const pin = source.pinnedMessages.get(root);
+  const filesScrolls = lastOf(
+    [...source.filesScrolls].filter(([view]) => rootOfView(view) === root),
+  );
+  const find = source.diffFinds.get(scope);
+  const focus = source.focuses.get(scope);
+  const places = lastOf(
+    [...source.diffPlaces].flatMap(([key, place]) => {
+      const selection = selectionIn(scope, key);
+      return selection === undefined ? [] : [[selection, place] as const];
+    }),
+  );
+  const language = source.pickedLanguages.get(root);
   return {
-    commitsHidden: source.commitsHidden.has(root) ? true : undefined,
-    column: source.activeColumns.get(root),
-    filter: source.fileFilters.get(root),
-    commitFilter: source.commitFilters.get(root),
-    folders:
-      folders !== undefined &&
-      (folders.open.size > 0 || folders.closed.size > 0)
-        ? {
-            view: folders.view,
-            open: lastNamed(folders.open),
-            closed: lastNamed(folders.closed),
-          }
-        : undefined,
-    folds: folds && {
-      view: folds.view,
-      searched: folds.searched,
-      closed: lastNamed(folds.closed),
-    },
-    cursor: source.fileCursors.get(root),
-    pin: source.pinnedMessages.get(root),
-    filesScrolls: lastOf(
-      [...source.filesScrolls].filter(([view]) => rootOfView(view) === root),
-    ),
-    find: source.diffFinds.get(scope),
-    focus: source.focuses.get(scope),
-    places: lastOf(
-      [...source.diffPlaces].flatMap(([key, place]) => {
-        const selection = selectionIn(scope, key);
-        return selection === undefined ? [] : [[selection, place] as const];
+    ...(source.commitsHidden.has(root) && { commitsHidden: true as const }),
+    ...(column !== undefined && { column }),
+    ...(filter !== undefined && { filter }),
+    ...(commitFilter !== undefined && { commitFilter }),
+    ...(folders !== undefined &&
+      (folders.open.size > 0 || folders.closed.size > 0) && {
+        folders: {
+          ...(folders.view !== undefined && { view: folders.view }),
+          open: lastNamed(folders.open),
+          closed: lastNamed(folders.closed),
+        },
       }),
-    ),
-    language: source.pickedLanguages.get(root),
+    ...(folds !== undefined && {
+      folds: {
+        view: folds.view,
+        searched: folds.searched,
+        closed: lastNamed(folds.closed),
+      },
+    }),
+    ...(cursor !== undefined && {
+      cursor: {
+        key: cursor.key,
+        ...(cursor.from !== undefined && { from: cursor.from }),
+        view: cursor.view,
+      },
+    }),
+    ...(pin !== undefined && { pin }),
+    ...(filesScrolls !== undefined && { filesScrolls }),
+    ...(find !== undefined && { find }),
+    ...(focus !== undefined && { focus }),
+    ...(places !== undefined && { places }),
+    ...(language !== undefined && { language }),
   };
 }
 

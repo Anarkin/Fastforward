@@ -4,6 +4,7 @@
     "scripts/githubRelease.mts",
     "scripts/packagedStart.mts",
     "scripts/skippedTests.mts",
+    "src/test/e2e/seen.d.ts",
     "src/test/**/*.test.{ts,tsx}"
   ],
   "project": [

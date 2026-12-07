@@ -101,9 +101,9 @@ export function SlicedDiff({
   readonly textView: DiffTextView;
   readonly languageKey: string | undefined;
   readonly root: string | undefined;
-  readonly wholePaths?: WholePaths;
-  readonly note?: string;
-  readonly readAs?: string;
+  readonly wholePaths?: WholePaths | undefined;
+  readonly note?: string | undefined;
+  readonly readAs?: string | undefined;
 }) {
   const { scope, selection } = shown;
   const sideBySide = useStore(

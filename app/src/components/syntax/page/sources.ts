@@ -110,9 +110,9 @@ interface Coloring extends Colors {
   readonly pending: Pending;
   ranges: (readonly SyntaxRange[])[];
   states: StateStack[];
-  color?: LineColorer;
-  pulls?: Coloring;
-  twin?: Colors;
+  color?: LineColorer | undefined;
+  pulls?: Coloring | undefined;
+  twin?: Colors | undefined;
 }
 
 const stateBefore = (colors: Colors, line: number) =>

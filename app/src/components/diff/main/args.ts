@@ -36,11 +36,11 @@ export function comparePatchArgs(
 }
 
 export interface PatchScope {
-  readonly path?: string;
-  readonly oldPath?: string;
-  readonly include?: readonly string[];
-  readonly entireFile?: boolean;
-  readonly ignoreWhitespace?: boolean;
+  readonly path?: string | undefined;
+  readonly oldPath?: string | undefined;
+  readonly include?: readonly string[] | undefined;
+  readonly entireFile?: boolean | undefined;
+  readonly ignoreWhitespace?: boolean | undefined;
 }
 
 export function diffOptionArgs({

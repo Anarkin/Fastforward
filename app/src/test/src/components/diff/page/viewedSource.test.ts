@@ -109,16 +109,16 @@ suite('Files to view', () => {
     assert.deepStrictEqual(wholeViewedSource(at(workingTreeHash), whole), {
       path: 'a.md',
     });
+    const { id: _id, ...wholeWithoutId } = whole;
     assert.strictEqual(
-      wholeViewedSource(at(commit), { ...whole, id: undefined }),
+      wholeViewedSource(at(commit), wholeWithoutId),
       undefined,
     );
-    assert.deepStrictEqual(
-      viewedSource(at(commit), {
-        ...textFile(`${oldId}..${newId}`),
-        blobs: undefined,
-      }),
-      { path: 'docs/a.md' },
+    const { blobs: _blobs, ...fileWithoutBlobs } = textFile(
+      `${oldId}..${newId}`,
     );
+    assert.deepStrictEqual(viewedSource(at(commit), fileWithoutBlobs), {
+      path: 'docs/a.md',
+    });
   });
 });

@@ -11,7 +11,7 @@ suite('Webview errors', () => {
 
   test('logs the message of an error without a stack, or what was thrown', () => {
     const error = new Error('x');
-    error.stack = undefined;
+    delete error.stack;
     assert.strictEqual(errorText(error), 'x');
     assert.strictEqual(errorText('boom'), 'boom');
   });

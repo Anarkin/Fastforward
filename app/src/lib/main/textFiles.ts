@@ -13,6 +13,6 @@ export async function writeAtomically(
   await fs.promises.mkdir(path.dirname(file), { recursive: true });
   await saveFile(file, Buffer.from(text), {
     heldRetries: retries,
-    beforeCommit,
+    ...(beforeCommit !== undefined && { beforeCommit }),
   });
 }

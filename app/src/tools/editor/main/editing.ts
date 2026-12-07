@@ -3,6 +3,7 @@ import type { Page } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
 import {
+  maxKeptState,
   type EditorToHost,
   type EditorToWebview,
   type EndingSource,
@@ -33,8 +34,6 @@ import {
   shownOf,
   unencodableMessage,
 } from './editingLoad';
-
-const maxKeptState = 16 * 1024 * 1024;
 
 export type EditingMessage = Extract<
   EditorToHost,

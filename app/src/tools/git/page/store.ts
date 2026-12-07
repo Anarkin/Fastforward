@@ -262,8 +262,19 @@ export function createGitStore(
       },
       selectFile: (path, area) =>
         withHash((hash) => {
-          apply((state) => withTab(state, { type: 'showFile', path, area }));
-          postTab({ type: 'selectFile', hash, path, area });
+          apply((state) =>
+            withTab(state, {
+              type: 'showFile',
+              path,
+              ...(area !== undefined && { area }),
+            }),
+          );
+          postTab({
+            type: 'selectFile',
+            hash,
+            path,
+            ...(area !== undefined && { area }),
+          });
         }),
       navigate: (direction, steps) =>
         postTab({ type: 'navigate', direction, steps }),

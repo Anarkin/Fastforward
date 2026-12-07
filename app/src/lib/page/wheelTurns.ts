@@ -7,7 +7,7 @@ const notch = 120;
 export interface Wheel {
   readonly deltaY: number;
   readonly deltaMode: number;
-  readonly wheelDeltaY?: number;
+  readonly wheelDeltaY?: number | undefined;
 }
 
 export interface WheelSizes {

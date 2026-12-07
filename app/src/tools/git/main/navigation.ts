@@ -1,4 +1,4 @@
-import type { Direction } from '../shared/protocol';
+import { maxSteps, type Direction } from '../shared/protocol';
 
 export interface Navigation {
   readonly back: readonly string[];
@@ -6,8 +6,6 @@ export interface Navigation {
 }
 
 export const noNavigation: Navigation = { back: [], forward: [] };
-
-export const maxSteps = 100;
 
 export function visit(
   navigation: Navigation,

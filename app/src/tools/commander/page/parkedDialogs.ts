@@ -18,7 +18,9 @@ type DialogSlot = (typeof dialogSlots)[number];
 
 export type Dialogs = ParkedDialogs;
 
-type Parking = { -readonly [K in DialogSlot]?: CommanderSource[K] };
+type Parking = {
+  -readonly [K in DialogSlot]?: NonNullable<CommanderSource[K]>;
+};
 
 interface Placed {
   readonly tab: string;
@@ -68,7 +70,7 @@ export function settledDialogs(
     }
     return gone(view, dialog, targeted) ? undefined : dialog;
   };
-  const settled: Dialogs = {
+  const settled: Pick<CommanderSource, DialogSlot> = {
     deleting: settle(state.deleting, back.deleting, (parking, dialog) => {
       parking.deleting = dialog;
     }),

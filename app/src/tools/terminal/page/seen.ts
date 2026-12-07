@@ -17,12 +17,6 @@ export interface SeenScreen {
   readonly rowHeight: number;
 }
 
-declare global {
-  interface HTMLElement {
-    seenScreen?: (() => SeenScreen | undefined) | undefined;
-  }
-}
-
 const restOfCluster = '';
 
 export function seenScreen(terminal: SeenTerminal): SeenScreen | undefined {
