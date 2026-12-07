@@ -149,7 +149,7 @@ const namesAllowed: Readonly<Record<string, readonly string[]>> = {
     brand.name,
     brand.name,
   ],
-  'docs/WORKFLOW-PERF.md': [variable('PERF_'), variable('PERF_FILE')],
+  'docs/WORKFLOW.md': [variable('PERF_'), variable('PERF_FILE')],
 };
 
 const commandsAllowed: Readonly<Record<string, number>> = {

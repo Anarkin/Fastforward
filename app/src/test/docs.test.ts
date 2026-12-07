@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
+import { tools } from '../shell/shared/tools';
 import { appFolder } from './helpers/sourceGraph';
 
 const root = path.join(appFolder, '..');
@@ -71,114 +72,265 @@ suite('Docs', () => {
 });
 
 const folder = path.join(appFolder, '..', 'docs');
+const featuresFile = 'FEATURES.md';
 
-const lists = fs
-  .readdirSync(folder)
-  .filter((file) => /^FEATURES-[A-Z]+\.md$/.test(file))
-  .toSorted();
+const featureLines = (): string[] =>
+  fs.readFileSync(path.join(folder, featuresFile), 'utf8').split('\n');
 
-const linesOf = (file: string): string[] =>
-  fs.readFileSync(path.join(folder, file), 'utf8').split('\n');
+const stateOrder = ['✅', '🟡', '❌'] as const;
 
-const cellsOf = (line: string): string[] => line.slice(2, -2).split(' | ');
+interface FeatureItem {
+  readonly section: string;
+  readonly subgroup: string;
+  readonly name: string;
+  readonly note: string;
+}
 
-const compact = (line: string): boolean =>
-  /^\|(?: [^ |](?:[^|]*[^ |])? \|| {2}\|)+$/.test(line);
-
-const plainColumns = ['Feature', 'What it does', 'Tier', 'State', 'Notes'];
-
-const columnsByFile: Readonly<Record<string, readonly string[]>> = {
-  'FEATURES-GIT.md': [
-    'Feature',
-    'What it does',
-    'Git command',
-    'Tier',
-    'State',
-    'Notes',
-  ],
-  'FEATURES-TERMINAL.md': [
-    'Feature',
-    'What it does',
-    'Sequence',
-    'Tier',
-    'State',
-    'Notes',
-  ],
+const parseFeatureItem = (
+  item: string,
+): { readonly name: string; readonly note: string } | undefined => {
+  const parts = item.split(' — ');
+  if (parts.length > 2) {
+    return undefined;
+  }
+  const name = parts[0] ?? '';
+  const note = parts[1];
+  if (name === '' || name.trim() !== name || name.includes('—')) {
+    return undefined;
+  }
+  if (
+    note !== undefined &&
+    (note === '' || note.trim() !== note || note.includes('—'))
+  ) {
+    return undefined;
+  }
+  return { name, note: note ?? '' };
 };
 
-const columnsOf = (file: string): readonly string[] =>
-  columnsByFile[file] ?? plainColumns;
+function parseFeatures(lines: readonly string[]): {
+  readonly sections: string[];
+  readonly items: FeatureItem[];
+  readonly errors: string[];
+} {
+  const sections: string[] = [];
+  const items: FeatureItem[] = [];
+  const errors: string[] = [];
+  let inBody = false;
+  let section = '';
+  let sectionLine = 0;
+  let sectionHasSubgroups = false;
+  let subgroup = '';
+  let subgroupLine = 0;
+  let subgroupHasStates = false;
+  let lastState = -1;
 
-const rowsOf = (file: string): Record<string, string>[] => {
-  const columns = columnsOf(file);
-  return linesOf(file)
-    .filter((line) => line.startsWith('| ') && !line.startsWith('| ---'))
-    .map(cellsOf)
-    .filter(([first]) => first !== 'Feature')
-    .map((cells) =>
-      Object.fromEntries(columns.map((name, at) => [name, cells[at] ?? ''])),
-    );
-};
+  const closeSubgroup = () => {
+    if (subgroup !== '' && !subgroupHasStates) {
+      errors.push(`${featuresFile}:${subgroupLine} empty subgroup`);
+    }
+  };
 
-suite('Feature lists', () => {
-  test('keeps their tables compact, one space either side of each cell, between the comments that keep prettier off them, as prettier pads every cell to the widest of its column and more than doubles their size', () => {
-    assert.deepStrictEqual(
-      ['| a | b |', '| a |  |', '| a  | b |', '|a | b |', '| a | b|'].map(
-        compact,
-      ),
-      [true, true, false, false, false],
-    );
-    assert.deepStrictEqual(
-      lists.flatMap((file) => {
-        const lines = linesOf(file);
-        const start = lines.indexOf('<!-- prettier-ignore-start -->');
-        const end = lines.indexOf('<!-- prettier-ignore-end -->');
-        return lines.flatMap((line, at) =>
-          line.startsWith('|') && (!compact(line) || at < start || at > end)
-            ? [`${file}:${at + 1}`]
-            : [],
-        );
-      }),
-      [],
-    );
-  });
+  const closeSection = () => {
+    closeSubgroup();
+    if (section !== '' && !sectionHasSubgroups) {
+      errors.push(`${featuresFile}:${sectionLine} empty section`);
+    }
+  };
 
-  test('gives every table the columns of its file, the git command or the sequence of the terminal beside what a feature does, and no column of keys, which F1 lists, a line of --- under its heading, and every row as many cells, a feature and what it does, a tier and a state of their legends, the state its mark alone, as the legend of FEATURES.md names what each mark means', () => {
-    const tiers = ['Core', 'Common', 'Advanced', 'Niche'];
-    const states = ['✅', '🟡', '❌'];
+  for (let at = 0; at < lines.length; at++) {
+    const line = lines[at] ?? '';
+    const number = at + 1;
+    if (line.startsWith('## ')) {
+      closeSection();
+      inBody = true;
+      subgroup = '';
+      subgroupHasStates = false;
+      lastState = -1;
+      const title = line.slice(3);
+      if (title === '' || title.trim() !== title) {
+        section = '';
+        sectionHasSubgroups = false;
+        errors.push(`${featuresFile}:${number}`);
+        continue;
+      }
+      section = title;
+      sectionLine = number;
+      sectionHasSubgroups = false;
+      sections.push(title);
+      continue;
+    }
+    if (!inBody) {
+      continue;
+    }
+    if (line.startsWith('### ')) {
+      closeSubgroup();
+      lastState = -1;
+      subgroupHasStates = false;
+      const title = line.slice(4);
+      if (section !== '') {
+        sectionHasSubgroups = true;
+      }
+      if (section === '' || title === '' || title.trim() !== title) {
+        subgroup = '';
+        errors.push(`${featuresFile}:${number}`);
+        continue;
+      }
+      subgroup = title;
+      subgroupLine = number;
+      continue;
+    }
+    if (line === '') {
+      continue;
+    }
+    const stateIndex = stateOrder.findIndex((state) =>
+      line.startsWith(`- ${state} `),
+    );
+    if (subgroup === '' || stateIndex === -1) {
+      errors.push(`${featuresFile}:${number}`);
+      continue;
+    }
+    const outOfOrder = stateIndex < lastState;
+    if (!outOfOrder) {
+      lastState = stateIndex;
+    }
+    subgroupHasStates = true;
+    const prefix = `- ${stateOrder[stateIndex] ?? ''} `;
+    const parsed = parseFeatureItem(line.slice(prefix.length));
+    if (outOfOrder || !parsed) {
+      errors.push(`${featuresFile}:${number}`);
+    }
+    if (parsed) {
+      items.push({ section, subgroup, ...parsed });
+    }
+  }
+  closeSection();
+  return { sections, items, errors };
+}
+
+suite('Feature list', () => {
+  test('lists one bullet per feature under each subgroup in ✅, 🟡, ❌ order, with an optional note after an em dash, covering App, Text and every tool, and rejects malformed headings, stray lines, or out-of-order states', () => {
     assert.deepStrictEqual(
-      lists.flatMap((file) => {
-        const columns = columnsOf(file);
-        const lines = linesOf(file);
-        return lines.flatMap((line, at) => {
-          const cells = cellsOf(line);
-          const wrong = !line.startsWith('| ')
-            ? false
-            : line.startsWith('| ---')
-              ? cells.length !== columns.length ||
-                cells.some((cell) => cell !== '---')
-              : cells[0] === 'Feature'
-                ? cells.join('|') !== columns.join('|') ||
-                  !(lines[at + 1] ?? '').startsWith('| ---')
-                : cells.length !== columns.length ||
-                  (cells[0] ?? '') === '' ||
-                  (cells[1] ?? '') === '' ||
-                  !tiers.includes(cells[columns.indexOf('Tier')] ?? '') ||
-                  !states.includes(cells[columns.indexOf('State')] ?? '');
-          return wrong ? [`${file}:${at + 1}`] : [];
-        });
-      }),
-      [],
+      [
+        'Tabs',
+        'Full screen — macOS only',
+        'Case, whole words, regular expressions — toggles only',
+        'Tabs —',
+        '— note',
+        'Tabs—note',
+        'Tabs —note',
+        'Tabs— note',
+        'Tabs — ',
+        ' — note',
+        'Tabs — a — b',
+        ' Tabs',
+        'Tabs ',
+        '',
+      ].map(parseFeatureItem),
+      [
+        { name: 'Tabs', note: '' },
+        { name: 'Full screen', note: 'macOS only' },
+        {
+          name: 'Case, whole words, regular expressions',
+          note: 'toggles only',
+        },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ],
+    );
+    assert.deepStrictEqual(
+      parseFeatures([
+        '# FEATURES',
+        '',
+        'Intro',
+        '',
+        '## App',
+        '',
+        '### Tabs',
+        '',
+        '- ✅ One',
+        '- 🟡 Two — partial',
+        '- ❌ Three',
+      ]),
+      {
+        sections: ['App'],
+        items: [
+          { section: 'App', subgroup: 'Tabs', name: 'One', note: '' },
+          { section: 'App', subgroup: 'Tabs', name: 'Two', note: 'partial' },
+          { section: 'App', subgroup: 'Tabs', name: 'Three', note: '' },
+        ],
+        errors: [],
+      },
+    );
+    assert.deepStrictEqual(
+      parseFeatures([
+        '## App',
+        '### Order',
+        '- ❌ A',
+        '- ✅ B',
+        '- 🟡 C',
+        '- ✅ Bad —',
+        '### EmptySub',
+        '### Stray',
+        '- ✅ Ok',
+        'plain text',
+        '| a | b |',
+        '#### Too deep',
+        '## EmptySec',
+        '## ',
+        '- ✅ AfterBlank',
+        '### SubUnderBlank',
+        '## Trailing ',
+        '### ',
+        '### BadSub ',
+        '## NoSub',
+        '- ✅ BeforeSub',
+      ]).errors,
+      [
+        'FEATURES.md:4',
+        'FEATURES.md:5',
+        'FEATURES.md:6',
+        'FEATURES.md:7 empty subgroup',
+        'FEATURES.md:10',
+        'FEATURES.md:11',
+        'FEATURES.md:12',
+        'FEATURES.md:13 empty section',
+        'FEATURES.md:14',
+        'FEATURES.md:15',
+        'FEATURES.md:16',
+        'FEATURES.md:17',
+        'FEATURES.md:18',
+        'FEATURES.md:19',
+        'FEATURES.md:21',
+        'FEATURES.md:20 empty section',
+      ],
+    );
+    const { sections, items, errors } = parseFeatures(featureLines());
+    assert.ok(items.length > 0);
+    assert.deepStrictEqual(errors, []);
+    assert.deepStrictEqual(
+      sections.map((name) => name.toLowerCase()).toSorted(),
+      ['app', 'text', ...tools].toSorted(),
     );
   });
 
   test('keeps every note within 100 characters, as the notes grew into paragraphs of what each feature does, which its tests say, until they were two thirds of the 168 KB every session loaded', () => {
+    const { items } = parseFeatures(featureLines());
+    assert.ok(items.length > 0);
     assert.deepStrictEqual(
-      lists.flatMap((file) =>
-        rowsOf(file)
-          .filter((row) => (row['Notes'] ?? '').trim().length > 100)
-          .map((row) => `${file}: ${row['Feature'] ?? ''}`),
-      ),
+      items
+        .filter(({ note }) => note.length > 100)
+        .map(
+          ({ section, subgroup, name }) => `${section} / ${subgroup}: ${name}`,
+        ),
       [],
     );
   });

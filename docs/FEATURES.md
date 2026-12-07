@@ -1,15 +1,766 @@
 # FEATURES
 
-- What the tools of the app can do, and how much of it they do, tracked across the `FEATURES-*.md` files: app-wide features in `FEATURES-APP.md`, shared text-engine features in `FEATURES-TEXT.md`, and each tool in a file of its own
+Feature checklist and backlog across the app and its tools: App (shared across all tools), Text (shared cell engine used by Viewer, Editor, Diff, and Markdown code blocks), and each tool in its own section.
 
-- The legends and rules below apply to every `FEATURES-*.md` file
+- States: ✅ = Yes, 🟡 = Partial, ❌ = No
+- Format: one bullet per feature under each subgroup, grouped in ✅, 🟡, ❌ order, with an optional limit, gap, or workaround after an em dash (at most 100 characters; tests describe full behavior)
 
-- Keep the tables of `FEATURES-*.md` compact, one space either side of each cell and `---` under each heading, between the `prettier-ignore-start` and `prettier-ignore-end` comments so Prettier doesn't pad every cell and more than double their size
+## App
 
-## Fields
+### Tabs and windows
 
-- Tier: a judgement call from what the reference apps of each list offer: `Core` is in nearly every one, `Common` in most, `Advanced` in a few, `Niche` in one or two, if any
+- ✅ Tabs
+- ✅ Windows — On Wayland no tab dragged between windows, nor sized in steps of a cell; no least size
+- ✅ Opening
+- ✅ Restore after a restart
+- ✅ Survive a reload
+- ✅ Open from outside
+- ✅ Path menu
+- 🟡 Full screen — On macOS alone, by its window button or View menu; none on Windows or Linux
+- ❌ Go to a tab — Ctrl+Tab steps through them in their order
+- ❌ Close several tabs — Closing a window closes its tabs
+- ❌ Reopen a closed tab
+- ❌ Split the window — Two windows side by side
 
-- State: ✅ = Yes, 🟡 = Partial, ❌ = No
+### Keyboard, menus and lists
 
-- Notes: leave a note empty, or name a limit, a gap or a workaround in at most 100 characters; the tests say what a feature does
+- ✅ Keyboard
+- ✅ Paths — Open with Paint does nothing yet; the menu of Windows on Windows only
+- ✅ Menus
+- ✅ Lists
+- ✅ Filters
+- ✅ Text boxes
+- ❌ Key bindings
+- ❌ Command palette
+
+### Look and settings
+
+- ✅ Scrollbars
+- ✅ Themes
+- ✅ Tooltips
+- ✅ Notices
+- 🟡 Settings — JSON files; no settings page
+
+### General
+
+- ✅ Updates
+- ✅ Run as administrator
+- ✅ Platforms — Windows x64, macOS on Apple silicon, Linux x64; none without a GPU Chromium allows
+- 🟡 Screen readers — Not the rows of the lists drawn on a canvas; menus only by their role
+- ❌ Languages — English only; every sentence is in one dictionary
+
+## Text
+
+### Drawing
+
+- ✅ One look
+- ✅ Marks of the app
+- ✅ Syntax highlighting — Nothing over 10 MB; by color alone, never bold or italic
+- ✅ Zoom — From half the cell of the font to three times it; not the lists of git and the commander
+- 🟡 Line numbers — In the editor and the diff; empty in the viewer, which reads a file by byte position
+- ❌ Right-to-left text — Drawn left to right, each letter in the form it has alone
+- ❌ Ligatures — The font without them first in the settings
+- ❌ Indent guides
+- ❌ Rulers
+- ❌ Current line
+- ❌ Bracket pair colors — The editor marks the bracket matching the one at the cursor
+- ❌ Sticky scroll
+
+### Whitespace and characters
+
+- ✅ Show whitespace
+- ✅ Control characters — A NUL copied on Windows as ␀
+- ✅ Invisible characters
+- ✅ Wrap
+- ✅ Line endings
+- ✅ Encodings — No East Asian encodings, as Shift JIS, GBK or Big5
+- ❌ Confusable characters
+
+### Scrolling
+
+- ✅ Scrolling
+- ✅ Sideways
+- ✅ Scrollbar
+
+### Selecting and finding
+
+- ✅ Select and copy
+- ✅ Occurrences — Only in the rows drawn, for a text of one line of 200 characters at most
+- ✅ Find toggles — Regular expressions within a line
+- 🟡 Select by keyboard — In the editor; not in the viewer or the diff, whose keys scroll
+- 🟡 Go to a line — In the editor; not in the viewer or the diff
+- 🟡 Column selection — In the editor; not in the viewer or the diff
+- ❌ Context menu
+- ❌ Find in selection
+- ❌ Find history
+- ❌ Links
+
+### App
+
+- ❌ Screen readers — The text is drawn as cells and is in no element of the page
+
+## Canvas
+
+### Files
+
+- ✅ Open a canvas — None over 50 MB, nor inside an archive
+- ✅ JSON Canvas — A node or an edge it can't read left out, a notice counting them
+- ✅ Restore after a restart
+- ✅ Follow changes
+- ✅ Save — Written as Obsidian writes a canvas; a read-only file refused
+- 🟡 New canvas — An empty file opened with Canvas, as Shift+F4 in the commander makes in the editor
+- ❌ Export
+
+### Board
+
+- ✅ Nodes
+- ✅ Grid
+- ✅ Pan — No scrollbars, as a canvas has no ends
+- ✅ Zoom — From half the cell of the font to three times it
+- ✅ Select
+- ✅ Move and resize — Not by the arrow keys
+- ✅ Add nodes — None by a double click on the empty canvas
+- ✅ Delete
+- ✅ Undo and redo — Up to 500 changes
+- ✅ Find — Not in the files or page titles shown in nodes
+- ❌ Zoom to fit — Home pans back to the top left of the nodes, at the zoom it has
+- ❌ Align and distribute
+- ❌ Lock
+- ❌ Copy and paste — Only the text typed in a node is copied
+
+### Nodes and edges
+
+- ✅ Text
+- ✅ Edges — Drawn through the nodes in their way, not around them
+- ✅ Arrows
+- ✅ Edge sides
+- ✅ Edge labels — On one line
+- ✅ Colors
+- ✅ Order
+- ✅ Groups — None made around the nodes selected
+- ✅ Group labels — On one line
+- 🟡 Markdown — Colored as the viewer colors Markdown; not rendered
+- 🟡 Files — The first 16 KB of a file; no subpath gone to, not followed as it changes
+- 🟡 Links — The title of its page, over https alone; not the page itself
+- ❌ Group backgrounds — Read and kept, not drawn
+- ❌ Images — A file node of an image shows its path alone
+
+## Commander
+
+### Folders
+
+- ✅ Two sides — No bar of buttons
+- ✅ Switch sides
+- ✅ Open a folder
+- ✅ Parent folder
+- ✅ Back and forward — Up to 100 folders a side
+- ✅ Drives — On Windows only
+- ✅ Free space — Read anew as a side lists, not as another program fills the drive
+- ✅ Open on the other side
+- ✅ Type a path
+- ✅ Bookmarks
+- ✅ Outside changes
+- ✅ Reread
+- ✅ Restore after a restart — Not their back and forward
+- ✅ Folders of an administrator — Windows only; no copy, move, rename, copy as, new folder or file, edit, delete, pack or test yet
+- 🟡 Folder tabs — Tabs of the app with both sides each; none per side
+- ❌ Swap the sides
+- ❌ Breadcrumbs
+- ❌ Folder tree
+- ❌ Recent folders — Back and forward keep the folders of each side while the app runs
+
+### Listing
+
+- ✅ Details
+- ✅ Thumbnails — None of files kept online only
+- ✅ Icons
+- ✅ Sort — By clicking a header; no keys
+- ✅ Hidden files
+- ✅ File colors
+- ✅ Group by color
+- ✅ Filter
+- ✅ Folder sizes
+- ✅ Flat view — Follows changes on Windows and macOS
+- ✅ Large folders
+- ✅ Repositories
+- 🟡 Quick search — Alt and a letter starts the filter rather than jumping
+- 🟡 Links — Followed when opened; not marked as links
+- ❌ Columns — Name, extension, size and date alone
+- ❌ Brief
+
+### Marking
+
+- ✅ Mark files
+- ✅ Mark all
+- ✅ Mark by pattern
+- ✅ Invert marks
+- ❌ Totals
+
+### Files
+
+- ✅ Open a file
+- ✅ Copy — No pipes, sockets or devices
+- ✅ Move
+- ✅ Rename — In a dialog rather than in place
+- ✅ Copy as — Not yet inside an archive
+- ✅ New folder — One folder, not a path of them
+- ✅ New file
+- ✅ Delete
+- ✅ Drag and drop — Another app dropped into copies, never moves
+- ✅ Context menu — The menu of Windows on Windows only
+- ✅ Copy names and paths
+- 🟡 Open with — Through the menu of Windows alone
+- 🟡 Clipboard — No cut; files cut in another app are pasted as copies
+- 🟡 Properties — From the menu of Windows
+- ❌ Pause and queue — Stop alone; each copy on disk starts at once in a process of its own
+- ❌ Make links
+- ❌ Attributes
+- ❌ Multi-rename
+- ❌ Checksums
+- ❌ Undo
+
+### Viewing
+
+- ✅ View a file
+- ✅ Edit
+- ✅ Compare files
+- ❌ Quick view
+
+### Archives
+
+- ✅ Browse an archive — Whatever 7-Zip opens
+- ✅ Follow changes
+- ✅ Archives in archives
+- ✅ Flat view
+- ✅ Use its files — Markdown previewed without the images next to it
+- ✅ Edit and update — Read-only once no side shows its archive
+- ✅ Copy out
+- ✅ Move out
+- ✅ Copy and move in
+- ✅ Delete inside
+- ✅ Rename inside
+- ✅ New folder inside
+- ✅ How changes are written
+- ✅ Pack — zip, 7z, tar, tar.gz or tar.xz
+- ✅ Encrypted archives — The password of a zip in English characters alone
+- ✅ Volumes
+- ✅ Test
+- ✅ Archive to archive — Not moved out of an archive inside another
+- 🟡 Unpack — No command of its own; mark every item inside and copy, an archive at a time
+- 🟡 Names in code pages — On Windows only
+- ❌ Change nested archives — Refused, saying so; volumes too
+- ❌ Drag out
+
+### More
+
+- ✅ Duplicate files — Not inside an archive
+- ✅ Platforms — The drives, the menu of Windows and reading as administrator on Windows only
+- 🟡 Search files — By name alone, through flat view and its filter; not by content, size or date
+- 🟡 Cloud files — No thumbnail made of them; not marked
+- 🟡 Command line — Opens the folder in the terminal of the app; no command line of its own
+- ❌ Compare folders
+- ❌ Synchronize folders
+- ❌ User commands
+
+## Diff
+
+### Tabs
+
+- ✅ Compare two files — Runs the installed git; no Markdown preview
+- ✅ Versions of a file
+- ✅ Follow changes
+- ✅ Restore after a restart
+- ✅ Close
+- ❌ Choose the files — Two files only from the commander, by Shift+F3 or Open with Diff
+- ❌ Command line — The command of the terminal opens folders alone
+- ❌ Compare folders
+- ❌ Three-way
+- ❌ Compare text
+
+### Showing
+
+- ✅ Inline and side by side
+- ✅ Select and copy — On one side at a time
+- ✅ Changed words
+- ✅ Context — No expanding a few lines at a time
+- ✅ Change counts
+- ✅ Minimap — On the track of the scrollbar rather than a strip of its own
+- ✅ Large diffs — Large files load when asked for; two files over 16 MB together not compared
+- ❌ Swap sides
+- ❌ Moved lines
+- ❌ Hunk headers
+
+### Whitespace and text
+
+- ✅ Ignore whitespace
+- ✅ Line endings — Ignored with the whitespace
+- 🟡 Encodings — No encoding chosen in the diff
+- ❌ Ignore case
+- ❌ Line filters
+
+### Moving around
+
+- ✅ Next change
+- ✅ Find in the diff
+
+### Not text
+
+- ✅ Binary files
+- ✅ Image diff — No swipe or onion skin
+
+### Changing
+
+- ❌ Edit — Open with Editor in the menu of its path opens an editor tab
+- ❌ Copy a change
+- ❌ Save a patch
+
+## Editor
+
+### Files
+
+- ✅ Edit a file — No Open dialog; from the commander or the menu of a path
+- ✅ New file — Only by Shift+F4 in the commander, named first
+- ✅ Save
+- ✅ Unsaved changes
+- ✅ Read-only files
+- ✅ Outside changes
+- ✅ Restore after a restart
+- ✅ Survive a reload
+- ✅ Settings files — Problems told in notices, not on their lines
+- ✅ Files in archives — Read-only from an archive that can't be changed, and once the app starts again
+- ✅ From the viewer
+- ✅ To the viewer
+- ✅ Compare versions
+- 🟡 Save all — Only as a window closes or the app quits
+- 🟡 Large files — Up to 50 MB; F3 views a larger one
+- ❌ Recent files
+- ❌ Save as
+- ❌ Files read as administrator
+
+### Text and encodings
+
+- ✅ Byte for byte
+- ✅ Reopen in an encoding
+- ✅ Save in an encoding — Refused while the text has characters the encoding lacks
+- 🟡 Bytes it cannot decode — Drawn as a replacement character; saving them in another encoding refused
+
+### Line endings
+
+- ✅ Keep the line endings
+- ✅ Show the line ending
+- ✅ Convert — None to CR
+- ✅ Line ending of a new file
+- ✅ Where it comes from
+
+### Editing
+
+- ✅ Type and delete
+- ✅ Input methods — The underline of the part composed not drawn
+- ✅ Clipboard — No dragging of the text selected
+- ✅ Undo and redo
+- ✅ Indent
+- ✅ Keep the indentation
+- ✅ Comment lines
+- ✅ Move lines
+- ✅ Close brackets
+- 🟡 Trim trailing whitespace — Only by .editorconfig, for the lines edited
+- 🟡 Final newline — Only by .editorconfig
+- ❌ Overwrite
+- ❌ Duplicate and delete lines
+- ❌ Sort and join lines
+- ❌ Change case
+
+### Cursors and selections
+
+- ✅ Characters and words — Not Alt+Left, Alt+Right, Cmd+Left and Cmd+Right of macOS
+- ✅ Rows and pages — Not Cmd+Up and Cmd+Down of macOS
+- ✅ Several cursors
+- ✅ Select all
+- ✅ Cursors above and below
+- ✅ Next occurrence
+- ✅ Column selection
+- ✅ End of a wrapped row
+- ✅ Go to a line
+- ✅ Bracket matching — Brackets in strings and comments counted too
+- ❌ Smart Home — Home goes to the start of the row alone
+- ❌ All occurrences — Ctrl+D steps to them one at a time
+- ❌ Bookmarks
+- ❌ Go to the bracket
+
+### Finding
+
+- ✅ Find
+- ✅ Replace
+- ✅ Occurrences — By text rather than by symbol; not on the scrollbar
+- 🟡 Case, whole words, regular expressions — By the toggles of the find bar; no keys
+- ❌ Find in files
+
+### Display
+
+- ✅ Cursor
+- 🟡 Status line — No line number
+- ❌ Minimap
+- ❌ Folding
+- ❌ Split view
+- ❌ Change marks
+
+### App
+
+- ✅ Keyboard
+- ✅ Settings
+- ✅ EditorConfig
+
+## Git
+
+### Repositories
+
+- ✅ Open a repository — Without git, or one older than 2.52, it opens the folder in the commander
+- ✅ Recent repositories
+- ✅ Several repositories at once
+- ✅ Restore after a restart — Not where the commits were scrolled, the merges expanded or back and forward
+- ✅ Create a repository
+- ✅ Clone
+- ✅ Shallow repositories
+- ✅ Outside changes — The watchers can miss a change on a share or in WSL; F2 reads it all again
+- ✅ Large repositories
+- 🟡 Open in other tools — The file manager by Open with OS; a terminal or editor outside only from the menu of Windows
+- ❌ Repository groups — Only the list of recent ones
+- ❌ Clone options
+- ❌ Repository settings — Writes only the upstream of a branch
+- ❌ Maintenance
+
+### Working tree
+
+- ✅ Status
+- ✅ Staged and unstaged apart
+- ✅ Symbolic links
+- ❌ Ignored files
+- ❌ Stage and unstage files — The staged and unstaged views are read-only
+- ❌ Stage hunks or lines
+- ❌ Discard changes
+- ❌ Remove untracked files
+- ❌ Ignore a file
+- ❌ Stop tracking a file
+- ❌ Hide local edits
+- ❌ Move and remove tracked files
+
+### Committing
+
+- ❌ Commit
+- ❌ Message editor
+- ❌ Amend
+- ❌ Sign commits
+- ❌ Verify signatures
+- ❌ Trailers
+- ❌ Fixup and squash commits
+- ❌ Commit hooks — The hooks git runs on checkout, pull and push do run
+- ❌ Commit templates
+
+### History and graph
+
+- ✅ Commit list
+- ✅ Graph — Up to 12 lanes in 8 colors
+- ✅ All branches or one
+- ✅ Collapsed merges
+- ✅ Ref labels
+- ✅ Uncommitted changes in the graph
+- ✅ Stashes in the graph
+- ✅ Jumps
+- ✅ Back and forward — No list of where they went
+- ✅ Bookmarks — Kept by the app for each repository, not as refs
+- ✅ Search messages and people — Up to 1000 commits, listed without the graph
+- ✅ Find a hash — Up to 20 commits a start may be
+- 🟡 First parent — Collapsed merges come close
+- 🟡 Sort order — Date order only
+- 🟡 Commit details — No committer, emails or whole hash
+- 🟡 Copy a hash or message — No command copies a hash
+- ❌ Chosen branches — Solo shows HEAD's only
+- ❌ Hidden branches
+- ❌ Branches containing a commit
+- ❌ Search the content
+- ❌ Filter by date
+- ❌ Reflog
+- ❌ Notes
+- ❌ Links in messages
+
+### Diffs
+
+- ✅ Commit diff
+- ✅ Working tree diffs
+- ✅ Compare two commits
+- ✅ Compare with the working tree
+- ✅ Diff view
+- ✅ Mode and type changes
+- ✅ Rendered Markdown — In a viewer tab, not in the diff
+- 🟡 Merge diff — Against the first parent only, no combined diff
+- 🟡 Renames and copies — Renames only
+- 🟡 Diff algorithm — Always histogram
+- ❌ Compare from the merge base — Comparing two tips shows the changes of both
+- ❌ External diff tool
+
+### Files
+
+- ✅ Browse a revision
+- ✅ A file at a revision
+- ✅ Filter the files
+- ✅ Open a file — From the menu of its path; the version of a commit or the index only in the viewer
+- 🟡 Tree or list — A tree only
+- 🟡 File history — In the Version button of the viewer; no list in git
+- ❌ Blame
+- ❌ Line history
+- ❌ Restore a file
+- ❌ Save a file
+
+### Branches
+
+- ✅ Local branches
+- ✅ Remote branches
+- ✅ Switch — Never overwrites ignored files
+- ✅ Check out a remote branch
+- ✅ Check out a commit
+- ✅ Ahead and behind — Since the last fetch
+- ✅ Fast-forward another branch
+- ✅ Find a branch
+- 🟡 Upstream — Set by checking out a remote branch or publishing; never changed or unset
+- ❌ Carry changes — Says why git refused
+- ❌ Create
+- ❌ Rename
+- ❌ Delete
+- ❌ Delete a remote branch
+- ❌ Merged branches
+
+### Tags
+
+- ✅ Tags
+- ✅ Remote tags — Listed after each fetch and kept by the app, not as refs
+- ✅ Push a tag — Refused when the remote has it on another commit
+- ❌ Push all tags
+- ❌ Create
+- ❌ Signed tags
+- ❌ Delete
+- ❌ Delete a remote tag
+- ❌ Prune tags — The remote tags are listed afresh after each fetch
+- ❌ Tag message
+
+### Remotes
+
+- ✅ Fetch
+- ✅ Prune — Only for remotes whose fetch writes into `refs/remotes`
+- ✅ Fetch in the background — Of repositories fetched by hand once or cloned here, never an ext remote
+- ✅ Fetch status
+- ✅ Pull by fast-forward — Says why when ahead or diverged
+- ✅ Push — Not by `remote.<name>.push`
+- ✅ Publish — With a single remote only
+- ✅ Push another branch
+- 🟡 Remotes — Remote branches grouped by remote; no URLs
+- 🟡 Progress — A clone only; a fetch or push shows no progress and can't be stopped
+- 🟡 Authentication — Through git's credential helpers and SSH, never a terminal prompt
+- ❌ Manage remotes
+- ❌ Fetch one remote
+- ❌ Pull by merging
+- ❌ Pull by rebasing
+- ❌ Choose the remote — Says it's unclear with several remotes
+- ❌ Force push — Refuses to push a diverged branch
+- ❌ Sync
+
+### Merging and rewriting
+
+- ❌ Merge
+- ❌ Squash merge
+- ❌ Rebase
+- ❌ Interactive rebase
+- ❌ Cherry-pick
+- ❌ Revert
+- ❌ Reset
+- ❌ Reword
+- ❌ Operation in progress
+- ❌ Undo
+
+### Conflicts
+
+- 🟡 Conflicted files — Marked and diffed; not resolved in the app
+- ❌ Ours or theirs
+- ❌ Merge editor
+- ❌ External merge tool
+- ❌ Mark resolved
+- ❌ Reuse resolutions
+
+### Stashes
+
+- ✅ Stashes
+- ✅ A stash's changes
+- ❌ Stash
+- ❌ Stash some files
+- ❌ Apply or pop
+- ❌ Drop
+- ❌ Branch from a stash
+
+### Worktrees
+
+- ✅ Worktrees
+- ✅ Switch worktrees
+- ✅ Branches in other worktrees
+- ❌ Add
+- ❌ Remove
+- ❌ Lock and move
+
+### Submodules and large files
+
+- 🟡 Submodule changes — Untracked content inside left out
+- 🟡 Open a submodule — Only by Open with Git in the menu of its path in the working tree, not of a commit
+- ❌ Init and update
+- ❌ Add and remove
+- ❌ Subtrees
+- ❌ Git LFS
+
+### More git
+
+- ❌ Bisect
+- ❌ Patches
+- ❌ Sparse checkout
+- ❌ Archive
+- ❌ Hooks
+- ❌ Range diff
+- ❌ Any command
+- ❌ Custom commands
+- ❌ Command log
+
+### App
+
+- ❌ Identities
+
+## Terminal
+
+### Shells
+
+- ✅ Default shell
+- ✅ Choose the shell — The same for every tab
+- ✅ Restart a shell
+- ✅ Windows console
+- ✅ Environment
+- ❌ Profiles — One shell for every tab
+- ❌ WSL — `wsl.exe` as the shell runs the default one
+
+### Tabs and sessions
+
+- ✅ Tabs
+- ✅ Recent folders
+- ✅ Open from other tools
+- ✅ Folder of the shell — Other shells only by telling it themselves; a share only on the server the shell started on
+- ✅ Background shells — Not the cursor a program saved, its character sets or its tab stops
+- ✅ Survive a reload
+- ✅ Ask before closing — Whether a command runs or not
+- ✅ Crash isolation
+- ✅ Heavy output
+- 🟡 Restore after a restart — A new shell in the folder it was in, without its output
+- ❌ New tab in the same folder — Once a command ran there, the Terminal submenu of the + menu offers it
+- ❌ Split panes
+- ❌ Broadcast input
+- ❌ Rename a tab — Named after the folder of its shell
+- ❌ Title from programs — Named after the folder of its shell
+
+### Display
+
+- ✅ GPU rendering
+- ✅ Font
+- ✅ Zoom — From half the cell of the font to three times it
+- ✅ Colors
+- ✅ Colors from programs
+- ✅ True color
+- ✅ Underline styles
+- ✅ Minimum contrast
+- ✅ Wide characters
+- ✅ Box drawing
+- ✅ Cursor style
+- ✅ Synchronized output
+- ❌ Ligatures
+- ❌ Color schemes — Each color set one by one in the settings
+- ❌ Images
+
+### Input
+
+- ✅ Copy
+- ✅ Paste
+- ✅ Bracketed paste
+- ✅ Selection
+- ✅ Block selection — Alt+drag, not listed in F1
+- ✅ Click to move the cursor — Alt+click, by arrow keys sent to the shell, not while scrolled back; not listed in F1
+- ✅ Keys left to programs — All but the few shortcuts the app keeps
+- ✅ Input methods
+- ✅ Mouse in programs
+- ✅ Focus reporting
+- ❌ Paste warnings
+- ❌ Copy on select
+- ❌ Context menu
+- ❌ Select by keyboard
+- ❌ Option as Meta — Option types characters as macOS has it
+- ❌ Full keyboard reporting
+- ❌ Drop files
+
+### Scrollback
+
+- ✅ Scrollback — Up to 100,000 lines
+- ✅ Scroll
+- ✅ Alternate screen
+- ✅ Reflow
+- ✅ Find — Not on the track of the scrollbar yet
+- 🟡 Scroll by keyboard — Only a page, on Shift+PgUp and Shift+PgDn, not listed in F1
+- ❌ Save the output
+
+### Shell integration
+
+- ❌ Command marks — The shells are set up to tell only their folder
+- ❌ Jump to a prompt
+- ❌ Exit status
+- ❌ Select an output
+- ❌ Suggestions
+
+### Links and clipboard
+
+- ❌ Links
+- ❌ Hyperlinks — `xterm.js` underlines them, but nothing opens them
+- ❌ File paths
+- ❌ Clipboard from programs
+
+### Notifications
+
+- ❌ Bell
+- ❌ Notifications — OSC 9;9 tells the folder of the shell
+- ❌ Progress
+- ❌ Activity
+
+### App
+
+- 🟡 Settings — No settings page; a new shell or arguments apply to the shells started after
+- ❌ Screen readers — The screen reader mode of `xterm.js` is off
+
+## Viewer
+
+### Files
+
+- ✅ View a file
+- ✅ Open from other tools
+- ✅ Follow changes — Misses a change in its middle that keeps its size and dates; F2 reads it anew
+- ✅ Restore after a restart
+- ✅ Versions
+- ✅ Edit — Not a copy taken out of an archive or a commit, nor a version of git
+- ❌ Next file — Back to the commander and F3 on the next
+- ❌ Follow the end
+
+### Text and bytes
+
+- ✅ Text — Lines over 64 KiB cut into rows of 4 KiB; copies a whole file of up to 50 MB
+- ✅ Hex — No cursor; copies a whole file of up to 16 MB
+- ✅ Encodings
+- ✅ Tab width — No width of its own for one tab
+- ✅ Find in the file — Regular expressions within a line, none in a PDF; gives up after 3 s on a part
+- ❌ Find bytes
+
+### Previews
+
+- ✅ Images — No TIFF, HEIC or camera RAW; none over 192 MB
+- ✅ Image zoom — From 10% to 1600% of its real size, around the pointer by the wheel; not in the diff
+- ✅ Markdown — None over 1 MB; invisible characters not drawn in its prose; web images over https alone
+- ✅ PDF — None locked with a password; its zoom forgotten once its tab closes
+- ❌ Rotate images
+- ❌ Copy an image
