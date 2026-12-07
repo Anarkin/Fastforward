@@ -10,7 +10,7 @@ Do not change the following files without approval. If you think an update is ne
 - [docs/README.md](docs/README.md)
 - [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
 
-## Documentation - Must reads
+## Must-read files
 
 Always read these files before starting, no matter what.
 
@@ -19,7 +19,7 @@ Always read these files before starting, no matter what.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - [docs/WORKFLOW.md](docs/WORKFLOW.md)
 
-## Documentation - Situational reads
+## Read as needed
 
 ### Workflows
 
