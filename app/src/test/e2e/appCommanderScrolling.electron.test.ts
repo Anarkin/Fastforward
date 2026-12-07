@@ -89,167 +89,185 @@ suite('App commander', () => {
     for (let index = 0; index < 400; index++) {
       fs.writeFileSync(path.join(many, `file${index}.txt`), '');
     }
-    await select('many');
-    await page.keyboard.press('Enter');
-    await waitFor(
-      async () => (await rowNames()).includes('file10.txt'),
-      'the folder of many files',
-    );
-    const list = right().locator('.virtual-rows');
-    const offRow = () =>
-      list.evaluate((element) => {
+    try {
+      await select('many');
+      await page.keyboard.press('Enter');
+      await waitFor(
+        async () => (await rowNames()).includes('file10.txt'),
+        'the folder of many files',
+      );
+      const list = right().locator('.virtual-rows');
+      const offRow = () =>
+        list.evaluate((element) => {
+          const row =
+            element
+              .closest('.commander-pane')
+              ?.querySelector('.commander-ruler')
+              ?.getBoundingClientRect().height ?? 1;
+          const rows = element.scrollTop / row;
+          return {
+            top: element.scrollTop,
+            off: Math.abs(rows - Math.round(rows)),
+          };
+        });
+
+      await list.hover();
+      const oneRow = await list.evaluate(
+        (element) =>
+          element
+            .closest('.commander-pane')
+            ?.querySelector('.commander-ruler')
+            ?.getBoundingClientRect().height ?? 0,
+      );
+      const notch = () =>
+        scrollPlaces(page, list, () => page.mouse.wheel(0, 300));
+      let notched = await notch();
+      for (
+        let again = 0;
+        again < 2 &&
+        !betweenRows(notched, oneRow) &&
+        (await scrollStalled(page));
+        again++
+      ) {
+        await scrollPlaces(page, list, () => page.mouse.wheel(0, -300));
+        notched = await notch();
+      }
+      assert.ok(
+        Math.abs(
+          (notched.at(-1) ?? 0) -
+            oneRow * defaultSettings().scrolling.wheelRows,
+        ) < 0.01,
+        JSON.stringify(notched),
+      );
+      assert.ok(betweenRows(notched, oneRow), JSON.stringify(notched));
+
+      const far = await scrollPlaces(page, list, () =>
+        list.evaluate((element) => {
+          element.dispatchEvent(
+            new WheelEvent('wheel', {
+              deltaY: 2990,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        }),
+      );
+      assert.ok((far.at(-1) ?? 0) > 2000, JSON.stringify(far));
+      const firstRowOffset = await list.evaluate((element) => {
+        const top = element.getBoundingClientRect().top;
+        const boxes = [...element.querySelectorAll('.virtual-row')]
+          .map((row) => row.getBoundingClientRect())
+          .filter((box) => box.bottom > top + 0.5)
+          .toSorted((one, other) => one.top - other.top);
+        return (boxes[0]?.top ?? top) - top;
+      });
+      assert.ok(
+        Math.abs(firstRowOffset) < 0.01,
+        `The first row shown starts ${firstRowOffset} from the top`,
+      );
+
+      await list.evaluate((element) => {
+        element.scrollTop = 25;
+      });
+      await waitFor(
+        async () => (await offRow()).off < 0.01,
+        'a place between rows to snap to a row',
+      );
+      await list.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await waitFor(
+        async () => (await offRow()).top > 100 && (await offRow()).off < 0.01,
+        'the end of the list to start on a row',
+      );
+
+      await list.evaluate((element) => {
+        element.scrollTop = 0;
+      });
+      const { box } = await barOf(page, sideRows, 'vertical');
+      const { thumb } = await barParts(page, box, 'vertical');
+      assert.ok(thumb, 'the scrollbar of the list has no thumb');
+      await list.evaluate((element) => {
         const row =
           element
             .closest('.commander-pane')
             ?.querySelector('.commander-ruler')
             ?.getBoundingClientRect().height ?? 1;
-        const rows = element.scrollTop / row;
-        return {
-          top: element.scrollTop,
-          off: Math.abs(rows - Math.round(rows)),
+        const offs: number[] = [];
+        Reflect.set(window, 'dragOffs', offs);
+        const record = () => {
+          const rows = element.scrollTop / row;
+          offs.push(Math.abs(rows - Math.round(rows)));
+          if (Reflect.get(window, 'dragOffs') === offs) {
+            requestAnimationFrame(record);
+          }
         };
+        requestAnimationFrame(record);
       });
-
-    await list.hover();
-    const oneRow = await list.evaluate(
-      (element) =>
-        element
-          .closest('.commander-pane')
-          ?.querySelector('.commander-ruler')
-          ?.getBoundingClientRect().height ?? 0,
-    );
-    const notch = () =>
-      scrollPlaces(page, list, () => page.mouse.wheel(0, 300));
-    let notched = await notch();
-    for (
-      let again = 0;
-      again < 2 && !betweenRows(notched, oneRow) && (await scrollStalled(page));
-      again++
-    ) {
-      await scrollPlaces(page, list, () => page.mouse.wheel(0, -300));
-      notched = await notch();
-    }
-    assert.ok(
-      Math.abs(
-        (notched.at(-1) ?? 0) - oneRow * defaultSettings().scrolling.wheelRows,
-      ) < 0.01,
-      JSON.stringify(notched),
-    );
-    assert.ok(betweenRows(notched, oneRow), JSON.stringify(notched));
-
-    const far = await scrollPlaces(page, list, () =>
-      list.evaluate((element) => {
-        element.dispatchEvent(
-          new WheelEvent('wheel', {
-            deltaY: 2990,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
-      }),
-    );
-    assert.ok((far.at(-1) ?? 0) > 2000, JSON.stringify(far));
-    const firstRowOffset = await list.evaluate((element) => {
-      const top = element.getBoundingClientRect().top;
-      const boxes = [...element.querySelectorAll('.virtual-row')]
-        .map((row) => row.getBoundingClientRect())
-        .filter((box) => box.bottom > top + 0.5)
-        .toSorted((one, other) => one.top - other.top);
-      return (boxes[0]?.top ?? top) - top;
-    });
-    assert.ok(
-      Math.abs(firstRowOffset) < 0.01,
-      `The first row shown starts ${firstRowOffset} from the top`,
-    );
-
-    await list.evaluate((element) => {
-      element.scrollTop = 25;
-    });
-    await waitFor(
-      async () => (await offRow()).off < 0.01,
-      'a place between rows to snap to a row',
-    );
-    await list.evaluate((element) => {
-      element.scrollTop = element.scrollHeight;
-    });
-    await waitFor(
-      async () => (await offRow()).top > 100 && (await offRow()).off < 0.01,
-      'the end of the list to start on a row',
-    );
-
-    await list.evaluate((element) => {
-      element.scrollTop = 0;
-    });
-    const { box } = await barOf(page, sideRows, 'vertical');
-    const { thumb } = await barParts(page, box, 'vertical');
-    assert.ok(thumb, 'the scrollbar of the list has no thumb');
-    await list.evaluate((element) => {
-      const row =
-        element
-          .closest('.commander-pane')
-          ?.querySelector('.commander-ruler')
-          ?.getBoundingClientRect().height ?? 1;
-      const offs: number[] = [];
-      Reflect.set(window, 'dragOffs', offs);
-      const record = () => {
-        const rows = element.scrollTop / row;
-        offs.push(Math.abs(rows - Math.round(rows)));
-        if (Reflect.get(window, 'dragOffs') === offs) {
-          requestAnimationFrame(record);
+      const x = thumb.left + thumb.width / 2;
+      const y = thumb.top + thumb.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      try {
+        for (let step = 1; step <= 40; step++) {
+          await page.mouse.move(x, y + step * 3);
+          await page.evaluate(
+            () => new Promise((resolve) => requestAnimationFrame(resolve)),
+          );
         }
-      };
-      requestAnimationFrame(record);
-    });
-    const x = thumb.left + thumb.width / 2;
-    const y = thumb.top + thumb.height / 2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    for (let step = 1; step <= 40; step++) {
-      await page.mouse.move(x, y + step * 3);
-      await page.evaluate(
-        () => new Promise((resolve) => requestAnimationFrame(resolve)),
+      } finally {
+        await page.mouse.up();
+      }
+      const offs = await page.evaluate(() => {
+        const recorded: unknown = Reflect.get(window, 'dragOffs');
+        Reflect.set(window, 'dragOffs', undefined);
+        return Array.isArray(recorded) ? recorded.map(Number) : [];
+      });
+      assert.ok(
+        (await offRow()).top > 0,
+        'the list to scroll on its scrollbar',
+      );
+      assert.ok(offs.length > 20, String(offs.length));
+      assert.ok(
+        offs.some((off) => off >= 0.01),
+        'the list to follow the thumb between rows',
+      );
+      await waitFor(
+        async () => (await offRow()).off < 0.01,
+        'the list to come to rest on a row',
+      );
+
+      await list.evaluate((element) => {
+        element.scrollTop = 0;
+      });
+      await waitFor(async () => (await offRow()).top === 0, 'the top again');
+      await list.focus();
+      await page.keyboard.press('PageDown');
+      const pageDown = () =>
+        scrollPlaces(page, list, () => page.keyboard.press('PageDown'));
+      let paged = await pageDown();
+      for (
+        let again = 0;
+        again < 2 && !betweenRows(paged, oneRow) && (await scrollStalled(page));
+        again++
+      ) {
+        paged = await pageDown();
+      }
+      assert.ok((paged.at(-1) ?? 0) > oneRow * 5, JSON.stringify(paged));
+      assert.ok((await offRow()).off < 0.01, JSON.stringify(await offRow()));
+      assert.ok(betweenRows(paged, oneRow), JSON.stringify(paged));
+    } finally {
+      if ((await right().locator('.column-name').textContent()) !== opened) {
+        await page.keyboard.press('Backspace');
+      }
+      fs.rmSync(many, { recursive: true, force: true });
+      await waitFor(
+        async () =>
+          (await right().locator('.column-name').textContent()) === opened &&
+          !(await rowNames()).includes('many'),
+        'the parent folder without many',
       );
     }
-    await page.mouse.up();
-    const offs = await page.evaluate(() => {
-      const recorded: unknown = Reflect.get(window, 'dragOffs');
-      Reflect.set(window, 'dragOffs', undefined);
-      return Array.isArray(recorded) ? recorded.map(Number) : [];
-    });
-    assert.ok((await offRow()).top > 0, 'the list to scroll on its scrollbar');
-    assert.ok(offs.length > 20, String(offs.length));
-    assert.ok(
-      offs.some((off) => off >= 0.01),
-      'the list to follow the thumb between rows',
-    );
-    await waitFor(
-      async () => (await offRow()).off < 0.01,
-      'the list to come to rest on a row',
-    );
-
-    await list.evaluate((element) => {
-      element.scrollTop = 0;
-    });
-    await waitFor(async () => (await offRow()).top === 0, 'the top again');
-    await list.focus();
-    await page.keyboard.press('PageDown');
-    const paged = await scrollPlaces(page, list, () =>
-      page.keyboard.press('PageDown'),
-    );
-    assert.ok((paged.at(-1) ?? 0) > oneRow * 5, JSON.stringify(paged));
-    assert.ok((await offRow()).off < 0.01, JSON.stringify(await offRow()));
-    assert.ok(betweenRows(paged, oneRow), JSON.stringify(paged));
-
-    await page.keyboard.press('Backspace');
-    await waitFor(
-      async () => (await rowNames()).includes('many'),
-      'the parent folder',
-    );
-    fs.rmSync(many, { recursive: true });
-    await waitFor(
-      async () => !(await rowNames()).includes('many'),
-      'the folder to be gone from the list',
-    );
   });
 
   test('gives the scrollbar of a side a strip of its own beside the rows, as wide as the settings say, from the header of the side down to the bar below it and against the line its column draws on the right, a button at either end and the thumb against the one the list has reached', async () => {
@@ -313,62 +331,82 @@ suite('App commander', () => {
     for (let index = 0; index < 200; index++) {
       fs.writeFileSync(path.join(many, `tile${index}.txt`), '');
     }
-    await select('many tiles');
-    await page.keyboard.press('Enter');
-    await waitFor(
-      async () => (await rowNames()).includes('tile10.txt'),
-      'the folder of many files',
-    );
-    await page.keyboard.press('ControlOrMeta+2');
-    const list = right().locator('.virtual-rows');
-    await waitFor(
-      async () => (await tilesCount(right())) > 0,
-      'the thumbnails',
-    );
-    const { tile, text } = await tileSizes();
-    assert.ok(tile > text * 2 && text > 0, JSON.stringify(await tileSizes()));
+    try {
+      await select('many tiles');
+      await page.keyboard.press('Enter');
+      await waitFor(
+        async () => (await rowNames()).includes('tile10.txt'),
+        'the folder of many files',
+      );
+      await page.keyboard.press('ControlOrMeta+2');
+      const list = right().locator('.virtual-rows');
+      await waitFor(
+        async () => (await tilesCount(right())) > 0,
+        'the thumbnails',
+      );
+      const { tile, text } = await tileSizes();
+      assert.ok(tile > text * 2 && text > 0, JSON.stringify(await tileSizes()));
 
-    await list.hover();
-    const notched = await scrollPlaces(page, list, () =>
-      page.mouse.wheel(0, 100),
-    );
-    assert.ok(
-      Math.abs((notched.at(-1) ?? 0) - tile) < 0.01,
-      JSON.stringify(notched),
-    );
-    assert.ok(betweenRows(notched, tile), JSON.stringify(notched));
+      await list.hover();
+      const notch = () =>
+        scrollPlaces(page, list, () => page.mouse.wheel(0, 100));
+      let notched = await notch();
+      for (
+        let again = 0;
+        again < 2 && !betweenRows(notched, tile) && (await scrollStalled(page));
+        again++
+      ) {
+        await scrollPlaces(page, list, () => page.mouse.wheel(0, -100));
+        notched = await notch();
+      }
+      assert.ok(
+        Math.abs((notched.at(-1) ?? 0) - tile) < 0.01,
+        JSON.stringify(notched),
+      );
+      assert.ok(betweenRows(notched, tile), JSON.stringify(notched));
 
-    const glided = await scrollPlaces(page, list, () =>
-      list.evaluate((element, glide) => {
-        element.dispatchEvent(
-          new WheelEvent('wheel', {
-            deltaY: glide,
-            bubbles: true,
-            cancelable: true,
-          }),
+      const glide = () =>
+        scrollPlaces(page, list, () =>
+          list.evaluate((element, step) => {
+            element.dispatchEvent(
+              new WheelEvent('wheel', {
+                deltaY: step,
+                bubbles: true,
+                cancelable: true,
+              }),
+            );
+          }, text + 1),
         );
-      }, text + 1),
-    );
-    assert.ok(
-      Math.abs((glided.at(-1) ?? 0) - tile * 2) < 0.01,
-      JSON.stringify(glided),
-    );
-    assert.ok(betweenRows(glided, tile), JSON.stringify(glided));
-
-    await page.keyboard.press('ControlOrMeta+1');
-    await waitFor(
-      async () => (await tilesCount(right())) === 0,
-      'the details again',
-    );
-    await page.keyboard.press('Backspace');
-    await waitFor(
-      async () => (await rowNames()).includes('many tiles'),
-      'the parent folder',
-    );
-    fs.rmSync(many, { recursive: true });
-    await waitFor(
-      async () => !(await rowNames()).includes('many tiles'),
-      'the folder to be gone from the list',
-    );
+      let glided = await glide();
+      for (
+        let again = 0;
+        again < 2 && !betweenRows(glided, tile) && (await scrollStalled(page));
+        again++
+      ) {
+        await scrollPlaces(page, list, () => page.mouse.wheel(0, -100));
+        glided = await glide();
+      }
+      assert.ok(
+        Math.abs((glided.at(-1) ?? 0) - tile * 2) < 0.01,
+        JSON.stringify(glided),
+      );
+      assert.ok(betweenRows(glided, tile), JSON.stringify(glided));
+    } finally {
+      await page.keyboard.press('ControlOrMeta+1');
+      await waitFor(
+        async () => (await tilesCount(right())) === 0,
+        'the details again',
+      );
+      if ((await right().locator('.column-name').textContent()) !== opened) {
+        await page.keyboard.press('Backspace');
+      }
+      fs.rmSync(many, { recursive: true, force: true });
+      await waitFor(
+        async () =>
+          (await right().locator('.column-name').textContent()) === opened &&
+          !(await rowNames()).includes('many tiles'),
+        'the parent folder without many tiles',
+      );
+    }
   });
 });
