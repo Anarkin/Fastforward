@@ -5,7 +5,9 @@ import type {
   EditorToWebviewOf,
   EncodingSource,
   EndingSource,
+  TextShown,
 } from '../shared/protocol';
+import type { SavingRules } from '../shared/savingRules';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import { KeptBeside, NoRoomToSave } from '../../../lib/main/fileSaving';
 import { EditedText } from './editedText';
@@ -63,14 +65,13 @@ export async function loadEditedFile(
   chosen?: TextEncoding,
   startByte?: number,
 ): Promise<Read> {
-  const stamp = await access.stampOf(file);
   const stat = await access.statFile(file).catch(() => undefined);
   if (stat !== undefined && !stat.folder && stat.size > maxEditedBytes) {
     return {
       text: undefined,
       error: strings.editor.tooLarge(file),
       made: false,
-      stamp,
+      stamp: await access.stampOf(file),
     };
   }
   let bytes: Buffer;
@@ -99,19 +100,27 @@ export async function loadEditedFile(
       text: undefined,
       error: strings.textFile.couldNotRead(file, reasonOf(error)),
       made: false,
-      stamp,
+      stamp: await access.stampOf(file),
     };
   }
+  if (bytes.length > maxEditedBytes) {
+    return {
+      text: undefined,
+      error: strings.editor.tooLarge(file),
+      made: false,
+      stamp: await access.stampOf(file),
+    };
+  }
+  const stamp = bytesVersion(bytes);
   const start = bytes.subarray(0, startBytes);
   const marked = textEncodingOf(start);
-  const refusal =
-    bytes.length > maxEditedBytes
-      ? strings.editor.tooLarge(file)
-      : looksBinary(start) && marked === undefined
-        ? strings.editor.binary(file)
-        : undefined;
-  if (refusal !== undefined) {
-    return { text: undefined, error: refusal, made: false, stamp };
+  if (looksBinary(start) && marked === undefined) {
+    return {
+      text: undefined,
+      error: strings.editor.binary(file),
+      made: false,
+      stamp,
+    };
   }
   const codePage = await access.codePage();
   const found = foundIn(bytes, codePage);
@@ -183,6 +192,25 @@ export function saveErrorMessage(file: string, error: unknown): Sentence {
       ? strings.editor.keptBeside(file, error.beside)
       : strings.editor.couldNotSave(file, reasonOf(error));
 }
+
+export const shownOf = (read: Read, text: EditedText): TextShown => ({
+  ...text.shown(),
+  ...read.rules,
+});
+
+export const savingRulesFor = (rules: TextRules | undefined): SavingRules => ({
+  trimTrailingWhitespace: rules?.trimTrailingWhitespace === true,
+  insertFinalNewline: rules?.insertFinalNewline === true,
+});
+
+export const hasSource = (
+  endings: readonly EndingSource[] | undefined,
+  encodings: readonly EncodingSource[] | undefined,
+  file: string,
+): boolean =>
+  [...(endings ?? []), ...(encodings ?? [])].some(
+    (source) => 'file' in source && source.file === file,
+  );
 
 export function editingMessageOf(
   tab: string,

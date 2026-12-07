@@ -332,4 +332,40 @@ suite('Editing files on disk', () => {
       await access.stampOf(other),
     );
   });
+
+  test('loads a readable file in a single read without redundantly calling stampOf', async () => {
+    const file = written('single.txt', Buffer.from('hello world\n'));
+    let stamps = 0;
+    let reads = 0;
+    const base = editingFiles({
+      watch: () => () => {},
+      codePage: () => Promise.resolve('utf-8'),
+      readOnlyCopy: () => false,
+      copySaved: () => Promise.resolve(true),
+    });
+    const access = {
+      ...base,
+      readFile: async (target: string) => {
+        reads += 1;
+        return base.readFile(target);
+      },
+      stampOf: async (target: string) => {
+        stamps += 1;
+        return base.stampOf(target);
+      },
+    };
+    const edits = new Editing(access, {
+      post: () => {},
+      notice: () => {},
+      namesChanged: () => {},
+      pagesShowing: () => [],
+      shows: () => false,
+      holds: () => true,
+      openEdit: () => Promise.resolve(),
+    });
+    const page = new EditorPage();
+    await edits.show(page, '1', file);
+    assert.strictEqual(reads, 1);
+    assert.strictEqual(stamps, 0);
+  });
 });

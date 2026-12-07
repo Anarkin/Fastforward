@@ -112,10 +112,11 @@ export function fileListLooksOf(
   const part = at('[data-part]');
   const inks = new Map<string, string>();
   const row = at('[data-file]');
+  const ground = over([0, 0, 0, 1], layerOf(list));
   const looks: FileListLooks = {
-    ground: over([0, 0, 0, 1], layerOf(list)),
+    ground,
     hover: layerOf(hover),
-    selected: layerOf(at('[data-selected]')),
+    selected: over(ground, layerOf(at('[data-selected]'))),
     border: layerOf(border),
     ink: getComputedStyle(at('[data-file] .path')).color,
     selectedInk: getComputedStyle(at('[data-selected] .path')).color,
@@ -143,7 +144,7 @@ export function fileListLooksOf(
       ]),
     ),
     markInk: getComputedStyle(marked).color,
-    markGround: over([0, 0, 0, 1], layerOf(marked)),
+    markGround: over(ground, layerOf(marked)),
     markTop:
       marked.getBoundingClientRect().top -
       at('[data-marked]').getBoundingClientRect().top,

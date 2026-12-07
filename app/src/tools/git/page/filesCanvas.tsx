@@ -223,7 +223,7 @@ export function FilesCanvas({
         const topPixels = Math.round(top * scale);
         const heightPixels = Math.round((top + line) * scale) - topPixels;
         const ground: Rgba = look.selected
-          ? over(looks.ground, looks.selected)
+          ? looks.selected
           : index === hovered.current
             ? over(looks.ground, looks.hover)
             : looks.ground;

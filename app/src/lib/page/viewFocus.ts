@@ -105,7 +105,7 @@ export const typedSchema: Schema<KeptTyped> = record({
 });
 
 export const focusSchema: Schema<KeptFocus> = record({
-  name: text(),
+  name: text({ max: 256 }),
   selection: optional(caretSchema),
   scroll: optional(count({ min: 1, integer: true })),
 });

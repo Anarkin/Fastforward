@@ -18,6 +18,32 @@ export function bytesVersion(bytes: Uint8Array): string {
   return `${bytes.length}:${createHash('sha256').update(bytes).digest('base64url')}`;
 }
 
+export async function fileBytesVersion(
+  file: string,
+  maxBytes: number,
+): Promise<string | undefined> {
+  const hash = createHash('sha256');
+  const buffer = Buffer.alloc(sampledBytes);
+  const handle = await fs.promises.open(file, 'r');
+  let total = 0;
+  try {
+    while (true) {
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
+      if (bytesRead === 0) {
+        break;
+      }
+      total += bytesRead;
+      if (total > maxBytes) {
+        return undefined;
+      }
+      hash.update(buffer.subarray(0, bytesRead));
+    }
+  } finally {
+    await handle.close();
+  }
+  return `${total}:${hash.digest('base64url')}`;
+}
+
 export async function sampledVersion(
   file: string,
   stats: FileStats,

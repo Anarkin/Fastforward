@@ -621,4 +621,78 @@ suite('Viewer tool viewing a file', () => {
       [['error', true]],
     );
   });
+
+  test('re-detects binary and encoding when the viewed file changes on disk', async () => {
+    const changing = path.join(opened, 'changing.dat');
+    fs.writeFileSync(changing, 'plain utf-8 text\n');
+    const { tool, page, change } = viewer();
+    await tool.show(page, { id: '8', tool: 'viewer', root: changing });
+    assert.strictEqual(page.of('viewing').at(-1)?.binary, false);
+    assert.strictEqual(page.of('viewing').at(-1)?.detected, undefined);
+
+    fs.writeFileSync(changing, Buffer.from([1, 0, 2, 3, 4, 5]));
+    await change(changing);
+    await waitFor(
+      () => page.of('viewing').length === 2,
+      'binary change to be told',
+    );
+    assert.strictEqual(page.of('viewing').at(-1)?.binary, true);
+    assert.strictEqual(page.of('viewing').at(-1)?.detected, undefined);
+
+    fs.writeFileSync(changing, Buffer.from([0xe1, 0x72, 0x76, 0xed, 0x7a]));
+    await change(changing);
+    await waitFor(
+      () => page.of('viewing').length === 3,
+      'codepage change to be told',
+    );
+    assert.strictEqual(page.of('viewing').at(-1)?.binary, false);
+    assert.strictEqual(page.of('viewing').at(-1)?.detected, 'windows-1250');
+
+    fs.writeFileSync(
+      changing,
+      Buffer.concat([
+        Buffer.from([0xff, 0xfe]),
+        Buffer.from('wide\n', 'utf16le'),
+      ]),
+    );
+    await change(changing);
+    await waitFor(
+      () => page.of('viewing').length === 4,
+      'utf-16 change to be told',
+    );
+    assert.strictEqual(page.of('viewing').at(-1)?.detected, 'utf-16le');
+  });
+
+  test('ignores stale overlapping readAgain results when a newer disk change completes first', async () => {
+    const raced = path.join(opened, 'raced.txt');
+    fs.writeFileSync(raced, 'initial\n');
+    const firstGate = Promise.withResolvers<void>();
+    const firstEntered = Promise.withResolvers<void>();
+    const { tool, page, change } = viewer({
+      codePage: async () => {
+        firstEntered.resolve();
+        await firstGate.promise;
+        return 'windows-1250';
+      },
+    });
+    await tool.show(page, { id: '9', tool: 'viewer', root: raced });
+    assert.strictEqual(page.of('viewing').at(-1)?.size, 8);
+
+    fs.writeFileSync(raced, Buffer.from([0xe1, 0x72, 0x76, 0xed, 0x7a]));
+    const first = change(raced);
+    await firstEntered.promise;
+    fs.writeFileSync(raced, 'newer-content-here\n');
+    await change(raced);
+    await waitFor(
+      () => page.of('viewing').at(-1)?.size === 19,
+      'newer readAgain to post',
+    );
+    firstGate.resolve();
+    await first;
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.strictEqual(page.of('viewing').at(-1)?.size, 19);
+    assert.strictEqual(page.of('viewing').at(-1)?.detected, undefined);
+    assert.strictEqual(page.of('viewing').length, 2);
+  });
 });

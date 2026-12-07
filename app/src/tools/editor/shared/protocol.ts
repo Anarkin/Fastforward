@@ -141,6 +141,11 @@ export type EditorToWebview =
       readonly tab: string;
       readonly changed: boolean;
     }
+  | {
+      readonly type: 'textSaved';
+      readonly tab: string;
+      readonly version: number;
+    }
   | { readonly type: 'askOverwrite'; readonly tab: string }
   | { readonly type: 'askChangedOnDisk'; readonly tab: string }
   | {

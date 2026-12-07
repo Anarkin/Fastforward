@@ -6,7 +6,6 @@ import {
   type EditorToHost,
   type EditorToWebview,
   type EndingSource,
-  type TextShown,
 } from '../shared/protocol';
 import {
   isTextEncoding,
@@ -17,19 +16,22 @@ import type { EditingAccess, EditingShell } from './editingAccess';
 import {
   hasRecoveredCopy,
   keepCopy,
-  recoveredOf,
+  openedFromRead,
   recoveryKey,
+  type Opened,
 } from './editedRecovery';
 import { NotPutBack, ReadOnlyFile } from '../../../lib/main/fileSaving';
 import { bytesVersion } from '../../../lib/main/fileVersions';
 import {
   editingMessageOf,
+  hasSource,
   loadEditedFile,
   refusalOf,
   savedReadOf,
   saveErrorMessage,
+  savingRulesFor,
+  shownOf,
   unencodableMessage,
-  type Read,
 } from './editingLoad';
 
 const maxKeptState = 16 * 1024 * 1024;
@@ -58,34 +60,6 @@ export interface ViewedStart {
   readonly byte: number;
   readonly encoding?: TextEncoding;
 }
-
-const shownOf = (read: Read, text: EditedText): TextShown => ({
-  ...text.shown(),
-  ...read.rules,
-});
-
-interface Opened {
-  readonly file: string;
-  readonly readOnly: boolean;
-  read: Read;
-  chosen?: TextEncoding;
-  endings?: readonly EndingSource[];
-  changed: boolean;
-  outside: boolean;
-  untold: boolean;
-  saving: boolean;
-  kept?: {
-    readonly version: number;
-    readonly generation: number;
-    readonly state: string;
-  };
-  recovered?: boolean;
-  droppedRecovery?: boolean;
-  savingOver?: { readonly stamp: string | undefined };
-  stop: () => void;
-}
-
-const noWatching = () => {};
 
 export class Editing {
   private readonly opened = new Map<string, Opened>();
@@ -210,37 +184,16 @@ export class Editing {
       ) {
         return current;
       }
-      const hadRecovered =
-        active && read.text !== undefined && this.hasRecovered(tab, file);
-      const recovered = active
-        ? recoveredOf(this.access.recovery, tab, file, read.text)
-        : undefined;
-      const stamp = recovered?.hasStamp === true ? recovered.stamp : read.stamp;
-      const outside =
-        recovered !== undefined &&
-        recovered.hasStamp &&
-        recovered.stamp !== read.stamp;
-      const finalRead =
-        recovered === undefined
-          ? read
-          : { ...read, text: recovered.text, stamp };
-      if (active && finalRead.text !== undefined) {
-        finalRead.text.generation = this.nextGeneration(tab);
-      }
-      const opened: Opened = {
+      const opened = openedFromRead({
+        recovery: this.access.recovery,
+        tab,
         file,
+        read,
         readOnly: this.access.readOnly(file),
-        read: finalRead,
-        ...(start?.encoding !== undefined && { chosen: start.encoding }),
-        changed: recovered !== undefined,
-        outside,
-        untold: outside,
-        saving: false,
-        stop: noWatching,
-        ...(recovered !== undefined && { recovered: true }),
-        ...(hadRecovered &&
-          recovered === undefined && { droppedRecovery: true }),
-      };
+        chosen: start?.encoding,
+        active,
+        nextGeneration: () => this.nextGeneration(tab),
+      });
       if (active) {
         this.opened.get(tab)?.stop();
         opened.stop = this.access.watch(file, () => {
@@ -347,6 +300,7 @@ export class Editing {
     opened: Opened,
     choice: TextEncoding | 'auto' = opened.chosen ?? 'auto',
     keepsEdits = false,
+    origin?: Page,
   ): Promise<void> {
     const chosen = choice === 'auto' ? undefined : choice;
     const read = await loadEditedFile(this.access, opened.file, 0, chosen);
@@ -364,9 +318,17 @@ export class Editing {
     opened.read = read;
     opened.chosen = chosen;
     opened.outside = false;
+    opened.untold = false;
     opened.kept = undefined;
-    for (const page of this.shell.pagesShowing(tab)) {
-      this.changedTo(page, tab, opened, false);
+    const wasChanged = opened.changed;
+    opened.changed = false;
+    this.access.recovery?.drop(recoveryKey(tab));
+    const showing = this.shell.pagesShowing(tab);
+    for (const page of showing) {
+      if (wasChanged) {
+        this.shell.post(page, { type: 'textChanged', tab, changed: false });
+        this.shell.namesChanged(page);
+      }
       this.postEditing(page, tab, opened);
       if (read.text !== undefined) {
         this.shell.post(page, {
@@ -376,6 +338,14 @@ export class Editing {
           reloaded: true,
         });
       }
+    }
+    if (
+      wasChanged &&
+      origin !== undefined &&
+      !showing.includes(origin) &&
+      this.shell.holds(origin, tab)
+    ) {
+      this.shell.namesChanged(origin);
     }
   }
 
@@ -416,7 +386,13 @@ export class Editing {
           await this.recoverReadable(message.tab, opened);
           return;
         }
-        await this.readAgain(message.tab, opened);
+        await this.readAgain(
+          message.tab,
+          opened,
+          opened.chosen ?? 'auto',
+          false,
+          page,
+        );
         if (
           this.opened.get(message.tab) === opened &&
           opened.read.text !== undefined &&
@@ -475,20 +451,12 @@ export class Editing {
             return;
           }
           await this.inTurn(message.tab, () =>
-            this.readAgain(message.tab, opened, encoding),
+            this.readAgain(message.tab, opened, encoding, false, page),
           );
         }
         return;
       case 'editSource':
-        if (
-          [...(opened.endings ?? []), ...(opened.read.encodings ?? [])]
-            .flatMap((source) =>
-              'file' in source && source.file !== undefined
-                ? [source.file]
-                : [],
-            )
-            .some((file) => file === message.file)
-        ) {
+        if (hasSource(opened.endings, opened.read.encodings, message.file)) {
           await this.shell.openEdit(page, message.file);
         }
         return;
@@ -683,6 +651,20 @@ export class Editing {
       this.ask(page, tab, file, { type: 'askChangedOnDisk', tab });
       return false;
     }
+    if (text.applySavingFixes(savingRulesFor(opened.read.rules))) {
+      opened.kept = undefined;
+      this.changedTo(page, tab, opened, text.changed());
+      for (const shownIn of this.shell.pagesShowing(tab)) {
+        this.postEditing(shownIn, tab, opened);
+        this.shell.post(shownIn, {
+          type: 'editedText',
+          tab,
+          shown: shownOf(opened.read, text),
+          reloaded: true,
+        });
+      }
+    }
+    const savedVersion = text.version;
     const checkpoint = text.checkpoint();
     const written = text.encoded();
     if (!('bytes' in written)) {
@@ -741,6 +723,11 @@ export class Editing {
     opened.outside = false;
     this.changedTo(page, tab, opened, text.changed());
     for (const shownIn of this.shell.pagesShowing(tab)) {
+      this.shell.post(shownIn, {
+        type: 'textSaved',
+        tab,
+        version: savedVersion,
+      });
       this.postEditing(shownIn, tab, opened);
     }
     await this.changedOnDisk(tab, opened);

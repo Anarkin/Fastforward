@@ -11,22 +11,27 @@ import {
   type Infer,
 } from '../../../lib/shared/schema';
 import { focusSchema, typedSchema } from '../../../lib/page/viewFocus';
-import { searchOptionsSchema } from '../../../lib/shared/searchOptions';
+import {
+  maxViewText,
+  searchOptionsSchema,
+} from '../../../lib/shared/searchOptions';
 import { packFormats, packLevels, zipCiphers } from '../shared/packing';
 import { sides } from '../shared/sides';
 import { layouts } from './layouts';
 
 const side = oneOf(sides);
 
-const names = list(text(), { whole: true });
+const pathText = text({ max: 4096 });
 
-const placed = { side, folder: text() };
+const names = list(pathText, { max: 10_000, whole: true });
+
+const placed = { side, folder: pathText };
 
 const prompted = { ...placed, typed: optional(typedSchema) };
 
 const formSchema = record({
   format: oneOf(packFormats),
-  archive: text(),
+  archive: pathText,
   level: oneOf(packLevels),
   password: never<string>(),
   shown: optional(flag()),
@@ -34,7 +39,7 @@ const formSchema = record({
   zipCipher: oneOf(zipCiphers),
   splitting: optional(flag()),
   testing: optional(flag()),
-  volume: text(),
+  volume: text({ max: 256 }),
 });
 
 const dialogsSchema = record({
@@ -44,14 +49,14 @@ const dialogsSchema = record({
       names,
       permanently: flag(),
       binOff: optional(oneOf([true])),
-      archive: optional(text()),
+      archive: optional(pathText),
     }),
   ),
   transferring: optional(
     record({
       ...placed,
       names,
-      target: text(),
+      target: pathText,
       move: flag(),
       existing: optional(names),
     }),
@@ -59,25 +64,27 @@ const dialogsSchema = record({
   makingFolder: optional(record(prompted)),
   makingFile: optional(record(prompted)),
   goingTo: optional(record(prompted)),
-  renaming: optional(record({ ...prompted, name: text() })),
-  copyingAs: optional(record({ ...prompted, name: text(), target: text() })),
+  renaming: optional(record({ ...prompted, name: pathText })),
+  copyingAs: optional(
+    record({ ...prompted, name: pathText, target: pathText }),
+  ),
   markingPattern: optional(
-    record({ ...prompted, mark: flag(), initial: text() }),
+    record({ ...prompted, mark: flag(), initial: text({ max: maxViewText }) }),
   ),
   packing: optional(
-    record({ ...placed, names, target: text(), form: optional(formSchema) }),
+    record({ ...placed, names, target: pathText, form: optional(formSchema) }),
   ),
 });
 
 const marksSchema = record({
-  folder: text(),
-  selected: optional(text()),
-  marked: optional(list(text())),
+  folder: pathText,
+  selected: optional(pathText),
+  marked: optional(list(pathText, { max: 10_000 })),
 });
 
 const filterSchema = record({
-  folder: optional(text()),
-  query: text(),
+  folder: optional(pathText),
+  query: text({ max: maxViewText }),
   options: searchOptionsSchema,
 });
 
@@ -97,7 +104,7 @@ export const commanderViewSchema = record({
   filters: optional(
     record({ left: optional(filterSchema), right: optional(filterSchema) }),
   ),
-  scrolls: optional(keyed(text(), count({ min: 0 }))),
+  scrolls: optional(keyed(pathText, count({ min: 0 }), { max: 1000 })),
   dialogs: optional(dialogsSchema),
 });
 

@@ -16,6 +16,7 @@ import {
 
 const streams: ReadonlySet<EditorToWebview['type']> = new Set([
   'editedText',
+  'textSaved',
   'askOverwrite',
   'askChangedOnDisk',
 ]);
@@ -82,6 +83,7 @@ export function createEditorStore(
         if (streams.has(message.type)) {
           if (
             message.type === 'editedText' ||
+            message.type === 'textSaved' ||
             message.type === 'askOverwrite' ||
             message.type === 'askChangedOnDisk'
           ) {

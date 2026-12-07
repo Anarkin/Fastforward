@@ -9,7 +9,7 @@ import {
   text,
   type Infer,
 } from '../../../lib/shared/schema';
-import { searchSchema } from '../../../lib/shared/searchOptions';
+import { maxViewText, searchSchema } from '../../../lib/shared/searchOptions';
 import { focusSchema } from '../../../lib/page/viewFocus';
 import { diffPlaceSchema } from '../../../components/diff/page/place';
 import { diffViewFields } from '../../../components/diff/page/slice';
@@ -20,7 +20,9 @@ export const mostPlaces = 20;
 
 export const mostNamed = 1000;
 
-const names = list(text(), { max: mostNamed, whole: true });
+const keyText = text({ max: 4096 });
+
+const names = list(keyText, { max: mostNamed, whole: true });
 
 export const worktreeViewSchema = record({
   commitsHidden: optional(oneOf([true])),
@@ -28,22 +30,28 @@ export const worktreeViewSchema = record({
   filter: optional(searchSchema),
   commitFilter: optional(searchSchema),
   folders: optional(
-    record({ view: optional(text()), open: names, closed: names }),
+    record({ view: optional(keyText), open: names, closed: names }),
   ),
-  folds: optional(record({ view: text(), searched: text(), closed: names })),
+  folds: optional(
+    record({
+      view: keyText,
+      searched: text({ max: maxViewText }),
+      closed: names,
+    }),
+  ),
   cursor: optional(
-    record({ key: text(), from: optional(text()), view: text() }),
+    record({ key: keyText, from: optional(keyText), view: keyText }),
   ),
-  pin: optional(record({ hash: text(), byKey: flag() })),
-  filesScrolls: optional(keyed(text(), count(), { max: mostPlaces })),
+  pin: optional(record({ hash: text({ max: 256 }), byKey: flag() })),
+  filesScrolls: optional(keyed(keyText, count(), { max: mostPlaces })),
   find: diffViewFields.find,
   focus: optional(focusSchema),
-  places: optional(keyed(text(), diffPlaceSchema, { max: mostPlaces })),
-  language: optional(record({ key: text(), language: text() })),
+  places: optional(keyed(keyText, diffPlaceSchema, { max: mostPlaces })),
+  language: optional(record({ key: keyText, language: text({ max: 256 }) })),
 });
 
 export type WorktreeView = Infer<typeof worktreeViewSchema>;
 
 export const gitViewSchema = record({
-  worktrees: keyed(text(), worktreeViewSchema, { max: mostWorktrees }),
+  worktrees: keyed(keyText, worktreeViewSchema, { max: mostWorktrees }),
 });

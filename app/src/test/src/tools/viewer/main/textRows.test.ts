@@ -429,4 +429,32 @@ next`);
       rows.map((row) => row.start),
     );
   });
+
+  test('skips a UTF-16 file byte order mark on row 0 while preserving U+FEFF at the start of later rows', async () => {
+    for (const encoding of ['utf-16le', 'utf-16be'] as const) {
+      const little = Buffer.concat([
+        Buffer.from([0xff, 0xfe]),
+        Buffer.from('one\n\uFEFFtwo\n', 'utf16le'),
+      ]);
+      const bytes =
+        encoding === 'utf-16le' ? little : Buffer.from(little).swap16();
+      const coding = codingOf(encoding);
+      const { read, size } = inMemory(bytes);
+      const expected = [
+        { start: 2, end: 10, text: 'one', ending: '␊', opensText: true },
+        { start: 10, end: 20, text: '\uFEFFtwo', ending: '␊' },
+      ];
+      assert.deepStrictEqual(
+        await rowsFrom(read, size, 0, 10, coding),
+        expected,
+        encoding,
+      );
+      assert.deepStrictEqual(
+        await rowsBefore(read, size, size, 10, coding),
+        expected,
+        encoding,
+      );
+      assert.deepStrictEqual(lineStartsIn(bytes, coding), [2, 10], encoding);
+    }
+  });
 });

@@ -1,8 +1,83 @@
 import type { RecoveryCopies } from '../../../lib/main/recoveryCopies';
+import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
+import type { EndingSource } from '../shared/protocol';
 import { EditedText, recoveredText } from './editedText';
+import type { Read } from './editingLoad';
 import type { DecodedText } from './textCodec';
 
 export const recoveryKey = (tab: string) => `editor ${tab}`;
+
+export interface Opened {
+  readonly file: string;
+  readonly readOnly: boolean;
+  read: Read;
+  chosen?: TextEncoding;
+  endings?: readonly EndingSource[];
+  changed: boolean;
+  outside: boolean;
+  untold: boolean;
+  saving: boolean;
+  kept?: {
+    readonly version: number;
+    readonly generation: number;
+    readonly state: string;
+  };
+  recovered?: boolean;
+  droppedRecovery?: boolean;
+  savingOver?: { readonly stamp: string | undefined };
+  stop: () => void;
+}
+
+const noWatching = () => {};
+
+export function openedFromRead({
+  recovery,
+  tab,
+  file,
+  read,
+  readOnly,
+  chosen,
+  active,
+  nextGeneration,
+}: {
+  readonly recovery: RecoveryCopies | undefined;
+  readonly tab: string;
+  readonly file: string;
+  readonly read: Read;
+  readonly readOnly: boolean;
+  readonly chosen: TextEncoding | undefined;
+  readonly active: boolean;
+  readonly nextGeneration: () => number;
+}): Opened {
+  const hadRecovered =
+    active && read.text !== undefined && hasRecoveredCopy(recovery, tab, file);
+  const recovered = active
+    ? recoveredOf(recovery, tab, file, read.text)
+    : undefined;
+  const stamp = recovered?.hasStamp === true ? recovered.stamp : read.stamp;
+  const outside =
+    recovered !== undefined &&
+    recovered.hasStamp &&
+    recovered.stamp !== read.stamp;
+  const finalRead =
+    recovered === undefined ? read : { ...read, text: recovered.text, stamp };
+  if (active && finalRead.text !== undefined) {
+    finalRead.text.generation = nextGeneration();
+  }
+  return {
+    file,
+    readOnly,
+    read: finalRead,
+    ...(chosen !== undefined && { chosen }),
+    changed: recovered !== undefined,
+    outside,
+    untold: outside,
+    saving: false,
+    stop: noWatching,
+    ...(recovered !== undefined && { recovered: true }),
+    ...(hadRecovered && recovered === undefined && { droppedRecovery: true }),
+  };
+}
 
 export interface RecoveredCopy {
   readonly text: EditedText;

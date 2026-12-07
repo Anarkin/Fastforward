@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { EditorState, type TransactionSpec } from '@codemirror/state';
 import { suite, test } from 'vitest';
 import {
+  markedSaved,
   savingFixes,
   savingRulesOf,
   sinceSavedField,
@@ -26,6 +27,7 @@ function editing(
     if (fixes !== undefined) {
       apply(fixes);
     }
+    apply(markedSaved());
     return state.doc.toString();
   };
   return {
@@ -75,5 +77,40 @@ suite('What the editor fixes as it saves', () => {
     apply({ changes: { from: at('two'), insert: 'and ' } });
     apply({ changes: { from: at('one'), insert: 'zero ' } });
     assert.strictEqual(save(), 'zero one  \nand two');
+  });
+
+  test('does not add an extra blank line when trimming leaves the last line empty', () => {
+    const trailing = editing('one\n', {
+      trimTrailingWhitespace: true,
+      insertFinalNewline: true,
+    });
+    trailing.apply({ changes: { from: 4, insert: '   ' } });
+    assert.strictEqual(trailing.save(), 'one\n');
+
+    const blankOnly = editing('', {
+      trimTrailingWhitespace: true,
+      insertFinalNewline: true,
+    });
+    blankOnly.apply({ changes: { from: 0, insert: ' \t ' } });
+    assert.strictEqual(blankOnly.save(), '');
+  });
+
+  test('keeps edited lines tracked until a save actually succeeds', () => {
+    let state = EditorState.create({
+      doc: 'one  \ntwo',
+      extensions: [
+        sinceSavedField,
+        savingRulesOf({
+          trimTrailingWhitespace: true,
+          insertFinalNewline: true,
+        }),
+      ],
+    });
+    state = state.update({ changes: { from: 0, insert: 'x' } }).state;
+    const fixes = savingFixes(state);
+    assert.notStrictEqual(fixes, undefined);
+    state = state.update(fixes ?? {}).state;
+    assert.strictEqual(state.doc.toString(), 'xone\ntwo');
+    assert.strictEqual(state.field(sinceSavedField).empty, false);
   });
 });

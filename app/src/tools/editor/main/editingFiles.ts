@@ -6,7 +6,7 @@ import { firstBytes } from '../../../components/encodings/main/encodingDetection
 import type { EditingAccess } from './editingAccess';
 import { maxEditedBytes } from './editingLoad';
 import { NotPutBack, saveFile } from '../../../lib/main/fileSaving';
-import { bytesVersion } from '../../../lib/main/fileVersions';
+import { fileBytesVersion } from '../../../lib/main/fileVersions';
 import type { Saved } from '../../../lib/main/fileSaving';
 import type { TextDefaults } from './textDefaults';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
@@ -48,10 +48,14 @@ export function editingFiles(access: EditingFilesAccess): EditingAccess {
     },
     stampOf: async (file) => {
       try {
-        const { size, mtimeMs } = await fs.promises.stat(file);
-        return size > maxEditedBytes
-          ? `size:${size}:${mtimeMs}`
-          : bytesVersion(await fs.promises.readFile(file));
+        const { size, mtimeNs } = await fs.promises.stat(file, {
+          bigint: true,
+        });
+        if (size > BigInt(maxEditedBytes)) {
+          return `size:${size}:${mtimeNs}`;
+        }
+        const version = await fileBytesVersion(file, maxEditedBytes);
+        return version ?? `size:${size}:${mtimeNs}`;
       } catch (error) {
         return codeOf(error) === 'ENOENT'
           ? undefined

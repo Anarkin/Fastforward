@@ -283,53 +283,6 @@ export function MarkdownPane({
       showImages(element, imageUrlOf);
     }
   });
-  useLayoutEffect(() => {
-    const element = content.current;
-    if (!element || html === undefined) {
-      return;
-    }
-    if (drawnDark.current !== dark) {
-      stopDrawing(drawn.current);
-      element.replaceChildren();
-      drawnDark.current = dark;
-    }
-    const { added, removed } = showBlocks(element, html);
-    for (const block of removed) {
-      drawn.current.get(block)?.();
-      drawn.current.delete(block);
-    }
-    const drawer = () =>
-      loadMermaid().then((mermaid) =>
-        mermaidDrawer(mermaid, {
-          dark,
-          fontFamily: getComputedStyle(element).fontFamily,
-        }),
-      );
-    const occurrences = (copies.current ??= new MarkdownOccurrences(
-      element,
-      (each) => code.current?.textOf(each),
-      () => code.current,
-    ));
-    const blocks = (code.current ??= new CodeBlocks(
-      element,
-      occurrences.chosen,
-    ));
-    relook(blocks, element, table, showWhitespace, marking);
-    for (const block of added) {
-      const stopColoring = drawCodeBlocks(block, blocks);
-      const stopDiagrams = showDiagrams(block, drawer);
-      drawn.current.set(block, () => {
-        stopColoring();
-        stopDiagrams();
-      });
-    }
-    showDocumentImages(element);
-  }, [html, dark, table, showWhitespace, marking]);
-  useRezoomed(fontSize, () => {
-    if (content.current !== null) {
-      relook(code.current, content.current, table, showWhitespace, marking);
-    }
-  });
   const query = find?.query ?? '';
   const options = find?.options ?? plainSearch;
   const current = find?.current ?? 0;
@@ -395,6 +348,60 @@ export function MarkdownPane({
       copies.current?.marks(marking && shown.search.query === '');
     },
   );
+  const diagramsChanged = useEffectEvent(() =>
+    searchAgain({
+      html,
+      redrawnBy: [dark, table, showWhitespace, marking, fontSize],
+      search: { query, options },
+    }),
+  );
+  useLayoutEffect(() => {
+    const element = content.current;
+    if (!element || html === undefined) {
+      return;
+    }
+    if (drawnDark.current !== dark) {
+      stopDrawing(drawn.current);
+      element.replaceChildren();
+      drawnDark.current = dark;
+    }
+    const { added, removed } = showBlocks(element, html);
+    for (const block of removed) {
+      drawn.current.get(block)?.();
+      drawn.current.delete(block);
+    }
+    const drawer = () =>
+      loadMermaid().then((mermaid) =>
+        mermaidDrawer(mermaid, {
+          dark,
+          fontFamily: getComputedStyle(element).fontFamily,
+        }),
+      );
+    const occurrences = (copies.current ??= new MarkdownOccurrences(
+      element,
+      (each) => code.current?.textOf(each),
+      () => code.current,
+    ));
+    const blocks = (code.current ??= new CodeBlocks(
+      element,
+      occurrences.chosen,
+    ));
+    relook(blocks, element, table, showWhitespace, marking);
+    for (const block of added) {
+      const stopColoring = drawCodeBlocks(block, blocks);
+      const stopDiagrams = showDiagrams(block, drawer, () => diagramsChanged());
+      drawn.current.set(block, () => {
+        stopColoring();
+        stopDiagrams();
+      });
+    }
+    showDocumentImages(element);
+  }, [html, dark, table, showWhitespace, marking]);
+  useRezoomed(fontSize, () => {
+    if (content.current !== null) {
+      relook(code.current, content.current, table, showWhitespace, marking);
+    }
+  });
   useLayoutEffect(
     () =>
       searchAgain({

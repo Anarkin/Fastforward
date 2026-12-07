@@ -2,24 +2,18 @@ import {
   ChangeSet,
   StateEffect,
   StateField,
-  type ChangeSpec,
   type EditorState,
   type Extension,
   type TransactionSpec,
 } from '@codemirror/state';
-
-interface SavingRules {
-  readonly trimTrailingWhitespace: boolean;
-  readonly insertFinalNewline: boolean;
-}
-
-const noRules: SavingRules = {
-  trimTrailingWhitespace: false,
-  insertFinalNewline: false,
-};
+import {
+  noSavingRules,
+  savingFixChanges,
+  type SavingRules,
+} from '../shared/savingRules';
 
 export const savingRulesField = StateField.define<SavingRules>({
-  create: () => noRules,
+  create: () => noSavingRules,
   update: (rules) => rules,
 });
 
@@ -34,6 +28,8 @@ export const savingRulesOf = (shown: {
 
 const saved = StateEffect.define();
 
+export const markedSaved = (): TransactionSpec => ({ effects: saved.of(null) });
+
 export const sinceSavedField = StateField.define<ChangeSet>({
   create: (state) => ChangeSet.empty(state.doc.length),
   update: (since, transaction) =>
@@ -44,39 +40,12 @@ export const sinceSavedField = StateField.define<ChangeSet>({
         : since,
 });
 
-const trailingSpace = /[ \t]+$/;
-
-function editedLines(state: EditorState, since: ChangeSet): Set<number> {
-  const lines = new Set<number>();
-  since.iterChangedRanges((_fromA, _toA, fromB, toB) => {
-    const last = state.doc.lineAt(toB).number;
-    for (let line = state.doc.lineAt(fromB).number; line <= last; line++) {
-      lines.add(line);
-    }
-  });
-  return lines;
-}
-
 export function savingFixes(state: EditorState): TransactionSpec | undefined {
   const since = state.field(sinceSavedField, false);
   if (since === undefined) {
     return undefined;
   }
-  const rules = state.field(savingRulesField, false) ?? noRules;
-  const lines = editedLines(state, since);
-  const changes: ChangeSpec[] = [];
-  if (rules.trimTrailingWhitespace) {
-    for (const number of lines) {
-      const line = state.doc.line(number);
-      const trailing = trailingSpace.exec(line.text);
-      if (trailing !== null) {
-        changes.push({ from: line.to - trailing[0].length, to: line.to });
-      }
-    }
-  }
-  const last = state.doc.line(state.doc.lines);
-  if (rules.insertFinalNewline && last.length > 0 && lines.has(last.number)) {
-    changes.push({ from: last.to, insert: '\n' });
-  }
-  return { changes, effects: saved.of(null) };
+  const rules = state.field(savingRulesField, false) ?? noSavingRules;
+  const changes = savingFixChanges(state.doc, since, rules);
+  return changes.length === 0 ? undefined : { changes };
 }

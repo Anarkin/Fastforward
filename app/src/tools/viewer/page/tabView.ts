@@ -21,7 +21,7 @@ const place = record({
 const choicesSchema = record({
   mode: optional(oneOf(['text', 'hex', 'preview'])),
   encoding: optional(oneOf(['auto', 'bytes', ...textEncodings])),
-  language: optional(text()),
+  language: optional(text({ max: 256 })),
 });
 
 export const viewerViewSchema = record({
@@ -31,7 +31,9 @@ export const viewerViewSchema = record({
   search: optional(searchSchema),
   current: optional(count({ min: 0, integer: true })),
   focus: optional(focusSchema),
-  sideways: optional(record({ body: text(), left: offset, column: offset })),
+  sideways: optional(
+    record({ body: text({ max: 64 }), left: offset, column: offset }),
+  ),
   preview: optional(
     record({
       top: offset,
@@ -55,8 +57,8 @@ export const viewerViewSchema = record({
   ),
   selected: optional(
     record({
-      body: text(),
-      version: optional(text()),
+      body: text({ max: 64 }),
+      version: optional(text({ max: 512 })),
       anchor: place,
       focus: place,
       text: text({ max: mostKeptText }),

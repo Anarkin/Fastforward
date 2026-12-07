@@ -25,7 +25,7 @@ import {
   type FindAsk,
   type FindCount,
 } from './find';
-import { savingFixes } from './saving';
+import { markedSaved, savingFixes } from './saving';
 import { endingsChanged, endingsField, endingsSent } from './endings';
 import { keptRestored, keptSent } from './undecodedBytes';
 import { endingsShownOf, type EndingsShown } from './endingsLabel';
@@ -326,7 +326,16 @@ export function useEditorView(
       readEdited(tab);
     }
     const stop = listenEditor((message) => {
-      if (message.tab !== tab || message.type !== 'editedText') {
+      if (message.tab !== tab) {
+        return;
+      }
+      if (message.type === 'textSaved') {
+        if (!shown.awaiting && message.version === version) {
+          shown.dispatch(markedSaved());
+        }
+        return;
+      }
+      if (message.type !== 'editedText') {
         return;
       }
       clearTimeout(keepTimer);

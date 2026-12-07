@@ -5,7 +5,7 @@ interface Viewing {
   readonly tab: string;
   readonly file: string;
   size: number;
-  readonly binary: boolean;
+  binary: boolean;
   readonly blocks: BlockCache;
   readonly stop: () => void;
   readonly refresh: () => void;

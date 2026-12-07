@@ -62,10 +62,13 @@ export function currentOf(
 const placeFields = record({
   top: count({ min: 0 }),
   anchor: optional(
-    record({ shows: list(text(), { whole: true }), fraction: count() }),
+    record({
+      shows: list(text({ max: 4096 }), { max: 16, whole: true }),
+      fraction: count(),
+    }),
   ),
   sideways: count({ min: 0 }),
-  toggled: keyed(text(), flag(), { max: 1000 }),
+  toggled: keyed(text({ max: 4096 }), flag(), { max: 1000 }),
   current: count({ min: 0, integer: true }),
   currentFor: optional(searchSchema),
 });

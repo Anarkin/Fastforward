@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import type { EditingMessage } from '../../../../../tools/editor/main/editing';
+import { fakeRecovery } from '../../../../helpers/fakeRecovery';
 import { EditorPage, settled, editing, editFrom } from './editingFixtures';
 
 suite('Editing a file in a tab', () => {
@@ -164,5 +165,35 @@ suite('Editing a file in a tab', () => {
 
     await edits.receive(page, { type: 'readEdited', tab: '1' });
     assert.strictEqual(page.last('editedText')?.shown.text, 'Xfresh\n');
+  });
+
+  test('resets changed state, drops the recovery copy, and updates tab names when reloadEdited finishes for a hidden tab', async () => {
+    const { recovery, copies, dropped } = fakeRecovery();
+    const { edits, held, showing, named } = editing(
+      { 'a.txt': 'disk\n' },
+      undefined,
+      undefined,
+      recovery,
+    );
+    const page = new EditorPage();
+    showing.push(page);
+    await edits.show(page, '1', 'a.txt');
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    await edits.receive(page, editFrom(page, '1', { from: 0, insert: 'X' }));
+    assert.strictEqual(edits.unsaved('1'), true);
+    assert.ok('editor 1' in copies());
+
+    const gate = Promise.withResolvers<void>();
+    held.set('a.txt', gate.promise);
+    const namedBefore = named.length;
+    const reloading = edits.receive(page, { type: 'reloadEdited', tab: '1' });
+    showing.length = 0;
+    gate.resolve();
+    await reloading;
+
+    assert.strictEqual(edits.unsaved('1'), false);
+    assert.deepStrictEqual(copies(), {});
+    assert.ok(dropped.includes('editor 1'));
+    assert.strictEqual(named.length, namedBefore + 1);
   });
 });

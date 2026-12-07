@@ -4,6 +4,11 @@ import { plainSearch } from '../../../../../lib/shared/searchOptions';
 import { keepingWait } from '../../../../../lib/page/viewKeeper';
 import { pageViews } from '../../../../../shell/page/toolViews';
 import type { ToHost } from '../../../../../shell/shared/protocol';
+import { viewerViewSchema } from '../../../../../tools/viewer/page/tabView';
+import { editorViewSchema } from '../../../../../tools/editor/page/tabView';
+import { gitViewSchema } from '../../../../../tools/git/page/tabView';
+import { commanderViewSchema } from '../../../../../tools/commander/page/tabView';
+import { focusSchema } from '../../../../../lib/page/viewFocus';
 import { createViewerStore } from '../../../../../tools/viewer/page/store';
 import { choicesOf } from '../../../../../tools/viewer/page/state';
 import { noKeptViewer } from '../../../../../tools/viewer/page/tabParts';
@@ -256,6 +261,63 @@ suite('Viewer store keeping its tabs', () => {
     assert.deepStrictEqual(
       [store.getState().placeOf('1'), choicesOf(store.getState()).encoding],
       [12, 'windows-1250'],
+    );
+  });
+
+  test('round-trips viewer tab selected text through view persistence', () => {
+    const left = keepingViews();
+    left.store.getState().receive({ type: 'show', tab: '2', file });
+    const selected = {
+      body: 'text',
+      version: 'v1',
+      anchor: { start: 0, char: 1 },
+      focus: { start: 0, char: 5 },
+      text: 'ello',
+    };
+    left.store.getState().keepViewer('2', { selected });
+    left.store.getState().receive({ type: 'hide' });
+
+    const back = keepingViews();
+    back.hand('2', left.keptOf('2') ?? '');
+    back.store.getState().receive({ type: 'show', tab: '2', file });
+    assert.deepStrictEqual(
+      back.store.getState().keptViewer('2').selected,
+      selected,
+    );
+  });
+
+  test('bounds string and list fields in tab view schemas so oversized values are rejected', () => {
+    const huge = 'x'.repeat(100_000);
+    assert.strictEqual(focusSchema.decode({ name: huge }), undefined);
+    assert.strictEqual(
+      viewerViewSchema.decode({ choices: { language: huge } })?.choices
+        ?.language,
+      undefined,
+    );
+    assert.strictEqual(
+      viewerViewSchema.decode({ sideways: { body: huge, left: 0, column: 0 } })
+        ?.sideways,
+      undefined,
+    );
+    assert.strictEqual(
+      editorViewSchema.decode({ replacement: huge })?.replacement,
+      undefined,
+    );
+    assert.strictEqual(
+      editorViewSchema.decode({ language: huge })?.language,
+      undefined,
+    );
+    assert.strictEqual(
+      gitViewSchema.decode({
+        worktrees: [[huge, {}]],
+      })?.worktrees.size,
+      0,
+    );
+    assert.strictEqual(
+      commanderViewSchema.decode({
+        scrolls: [[huge, 1]],
+      })?.scrolls?.size,
+      0,
     );
   });
 });

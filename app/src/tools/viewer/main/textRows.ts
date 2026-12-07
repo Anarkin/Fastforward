@@ -410,16 +410,19 @@ async function textStartOf(
   read: ReadBytes,
   coding: TextCoding,
 ): Promise<number> {
-  const mark = markBytesOf('utf-8') ?? [];
-  return coding === utf8 && startsWithMark(await read(0, mark.length), 'utf-8')
+  const mark = markBytesOf(coding.encoding);
+  return mark !== undefined &&
+    startsWithMark(await read(0, mark.length), coding.encoding)
     ? mark.length
     : 0;
 }
 
 export function lineStartsIn(bytes: Buffer, coding: TextCoding): number[] {
-  const mark = markBytesOf('utf-8') ?? [];
+  const mark = markBytesOf(coding.encoding);
   const first =
-    coding === utf8 && startsWithMark(bytes, 'utf-8') ? mark.length : 0;
+    mark !== undefined && startsWithMark(bytes, coding.encoding)
+      ? mark.length
+      : 0;
   const starts = [first];
   const breaks = breaksIn(bytes, true, coding);
   for (

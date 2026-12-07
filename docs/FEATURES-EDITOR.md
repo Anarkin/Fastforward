@@ -65,8 +65,8 @@
 | Sort and join lines | Sort the lines selected, or join them into one | Common | ❌ |  |
 | Change case | Turn the text selected into upper or lower case | Common | ❌ |  |
 | Close brackets | Type the closing bracket or quote with the opening one | Common | ✅ |  |
-| Trim trailing whitespace | Drop the spaces at the ends of lines as saved | Common | 🟡 | Only by .editorconfig and on Ctrl+S, for the lines edited |
-| Final newline | End the file with a line break as saved | Common | 🟡 | Only by .editorconfig and on Ctrl+S |
+| Trim trailing whitespace | Drop the spaces at the ends of lines as saved | Common | 🟡 | Only by .editorconfig, for the lines edited |
+| Final newline | End the file with a line break as saved | Common | 🟡 | Only by .editorconfig |
 | Autocompletion | Suggest words and names as typed | Common | ❌ |  |
 
 ## Cursors and selections

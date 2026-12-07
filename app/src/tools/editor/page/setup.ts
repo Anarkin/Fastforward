@@ -63,7 +63,7 @@ export interface EditedTab {
 }
 
 export type ToEditor = EditorToWebviewOf<
-  'editedText' | 'askOverwrite' | 'askChangedOnDisk'
+  'editedText' | 'textSaved' | 'askOverwrite' | 'askChangedOnDisk'
 >;
 
 export const stateKeepDelay = 300;

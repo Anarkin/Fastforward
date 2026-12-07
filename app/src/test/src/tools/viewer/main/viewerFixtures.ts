@@ -37,7 +37,14 @@ export class ViewerPage implements Page {
 export function viewer({
   patterns,
   webReach,
-}: { patterns?: PatternSearch; webReach?: Reach } = {}) {
+  hiddenParts,
+  codePage,
+}: {
+  patterns?: PatternSearch;
+  webReach?: Reach;
+  hiddenParts?: (file: string) => Promise<readonly boolean[]>;
+  codePage?: () => Promise<TextEncoding>;
+} = {}) {
   const watching: { file: string; changed: () => void }[] = [];
   const places = new Map<string, { place: PdfPlace; file: string }>();
   const edited: {
@@ -54,7 +61,7 @@ export function viewer({
     copy: (text) => {
       clipboard.push(text);
     },
-    codePage: () => Promise.resolve('windows-1250'),
+    codePage: codePage ?? (() => Promise.resolve('windows-1250')),
     fileTabSize: (file) =>
       Promise.resolve(
         file.endsWith('.go')
@@ -73,10 +80,14 @@ export function viewer({
         return Promise.resolve();
       },
     },
-    hiddenParts: (file) =>
-      Promise.resolve(
-        pathParts(file).map((part) => path.basename(part.path).startsWith('.')),
-      ),
+    hiddenParts:
+      hiddenParts ??
+      ((file) =>
+        Promise.resolve(
+          pathParts(file).map((part) =>
+            path.basename(part.path).startsWith('.'),
+          ),
+        )),
     editViewed: (_page, file, at) => {
       edited.push({ file, at });
       return Promise.resolve();

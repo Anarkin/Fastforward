@@ -9,25 +9,43 @@ interface Mermaid {
 }
 
 let diagrams = 0;
+const queues = new WeakMap<Mermaid, Promise<void>>();
+const configured = new WeakMap<Mermaid, string>();
 
 export function mermaidDrawer(
   mermaid: Mermaid,
   { dark, fontFamily }: { dark: boolean; fontFamily: string },
 ): DrawDiagram {
-  mermaid.initialize({
+  const config: MermaidConfig = {
     startOnLoad: false,
     securityLevel: 'strict',
     suppressErrorRendering: true,
     theme: dark ? 'dark' : 'default',
     fontFamily,
-  });
-  return async (source) => {
-    diagrams++;
-    const { svg } = await mermaid.render(
-      `markdown-diagram-${diagrams}`,
-      source,
+  };
+  const configKey = JSON.stringify(config);
+  return (source) => {
+    const previous = queues.get(mermaid) ?? Promise.resolve();
+    const run = previous.then(async () => {
+      if (configured.get(mermaid) !== configKey) {
+        mermaid.initialize(config);
+        configured.set(mermaid, configKey);
+      }
+      diagrams++;
+      const { svg } = await mermaid.render(
+        `markdown-diagram-${diagrams}`,
+        source,
+      );
+      return svg;
+    });
+    queues.set(
+      mermaid,
+      run.then(
+        () => undefined,
+        () => undefined,
+      ),
     );
-    return svg;
+    return run;
   };
 }
 
@@ -66,6 +84,7 @@ function diagramImage(document: Document, svg: string): HTMLElement {
 export function showDiagrams(
   element: ParentNode,
   drawer: () => Promise<DrawDiagram>,
+  onChange?: () => void,
 ): () => void {
   const blocks = [
     ...element.querySelectorAll<HTMLElement>('pre > code.language-mermaid'),
@@ -80,27 +99,42 @@ export function showDiagrams(
     added.push(shownBefore);
   };
   void drawer().then(
-    (draw) => {
+    async (draw) => {
+      if (leaving.signal.aborted) {
+        return;
+      }
       for (const pre of blocks) {
-        draw(pre.textContent).then(
-          (svg) => {
-            if (!leaving.signal.aborted) {
-              shown(pre, diagramImage(pre.ownerDocument, svg));
-              pre.hidden = true;
-            }
-          },
-          () => {
-            if (!leaving.signal.aborted) {
-              const note = pre.ownerDocument.createElement('div');
-              note.className = 'markdown-note';
-              note.textContent = strings.diff.diagramFailed;
-              shown(pre, note);
-            }
-          },
-        );
+        if (leaving.signal.aborted) {
+          return;
+        }
+        let rendered = false;
+        try {
+          const svg = await draw(pre.textContent);
+          if (leaving.signal.aborted) {
+            return;
+          }
+          shown(pre, diagramImage(pre.ownerDocument, svg));
+          pre.hidden = true;
+          rendered = true;
+        } catch {
+          if (leaving.signal.aborted) {
+            return;
+          }
+          const note = pre.ownerDocument.createElement('div');
+          note.className = 'markdown-note';
+          note.textContent = strings.diff.diagramFailed;
+          shown(pre, note);
+        }
+        if (rendered) {
+          onChange?.();
+        }
       }
     },
-    (error: unknown) => reportError(error),
+    (error: unknown) => {
+      if (!leaving.signal.aborted) {
+        reportError(error);
+      }
+    },
   );
   return () => {
     leaving.abort();

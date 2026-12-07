@@ -1,6 +1,7 @@
 import type { TextEncoding } from '../shared/textEncodings';
 
 export interface TextCoding {
+  readonly encoding: TextEncoding;
   readonly unit: 1 | 2;
   readonly newline: Buffer;
   readonly carriageReturn: Buffer;
@@ -36,6 +37,7 @@ export function utf8BoundaryBefore(bytes: Uint8Array, at: number): number {
 }
 
 export const utf8: TextCoding = {
+  encoding: 'utf-8',
   unit: 1,
   newline: Buffer.from([0x0a]),
   carriageReturn: Buffer.from([0x0d]),
@@ -46,6 +48,7 @@ export const utf8: TextCoding = {
 function singleByte(encoding: TextEncoding): TextCoding {
   const decoder = new TextDecoder(encoding);
   return {
+    encoding,
     unit: 1,
     newline: utf8.newline,
     carriageReturn: utf8.carriageReturn,
@@ -58,13 +61,14 @@ export const high = (value: number) => value >= 0xd800 && value <= 0xdbff;
 
 function utf16(encoding: 'utf-16le' | 'utf-16be'): TextCoding {
   const little = encoding === 'utf-16le';
-  const decoder = new TextDecoder(encoding);
+  const decoder = new TextDecoder(encoding, { ignoreBOM: true });
   const unitOf = (code: number) => Buffer.from(little ? [code, 0] : [0, code]);
   const valueAt = (bytes: Buffer, index: number) =>
     little
       ? (bytes[index] ?? 0) | ((bytes[index + 1] ?? 0) << 8)
       : ((bytes[index] ?? 0) << 8) | (bytes[index + 1] ?? 0);
   return {
+    encoding,
     unit: 2,
     newline: unitOf(0x0a),
     carriageReturn: unitOf(0x0d),

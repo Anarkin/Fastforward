@@ -16,6 +16,7 @@ import {
   type LineEnding,
   type StrayEnding,
 } from '../shared/textMarks';
+import { savingFixChanges, type SavingRules } from '../shared/savingRules';
 import { encodedText, type DecodedText, type EncodedText } from './textCodec';
 
 const maxEditedLength = 64 * 1024 * 1024;
@@ -142,6 +143,7 @@ interface Saved {
   readonly ending: LineEnding;
   readonly strays: RangeSet<EndingMark>;
   readonly kept: RangeSet<KeptMark>;
+  readonly version: number;
 }
 
 export class EditedText {
@@ -152,6 +154,7 @@ export class EditedText {
   private strays: RangeSet<EndingMark>;
   private kept: RangeSet<KeptMark>;
   private readonly keptRead: ReadonlySet<string>;
+  private sinceSaved: ChangeSet;
   private last: Saved;
   version: number;
   generation: number;
@@ -171,6 +174,7 @@ export class EditedText {
     this.strays = strayMarks(this.doc, read.strayEndings);
     this.kept = keptMarks(this.doc, read.keptBytes);
     this.keptRead = new Set(read.keptBytes.map(({ bytes }) => bytesKey(bytes)));
+    this.sinceSaved = ChangeSet.empty(this.doc.length);
     this.last = this.current();
   }
 
@@ -186,6 +190,7 @@ export class EditedText {
       ending: this.ending,
       strays: this.strays,
       kept: this.kept,
+      version: this.version,
     };
   }
 
@@ -253,6 +258,7 @@ export class EditedText {
       this.doc = changes.apply(this.doc);
       this.strays = movedMarks(this.strays, changes);
       this.kept = movedMarks(this.kept, changes);
+      this.sinceSaved = this.sinceSaved.compose(changes);
     }
     if (endings !== undefined) {
       this.ending = endings.ending;
@@ -284,9 +290,26 @@ export class EditedText {
     );
   }
 
+  applySavingFixes(rules: SavingRules): boolean {
+    const specs = savingFixChanges(this.doc, this.sinceSaved, rules);
+    if (specs.length === 0) {
+      return false;
+    }
+    const changes = ChangeSet.of(specs, this.doc.length);
+    this.doc = changes.apply(this.doc);
+    this.strays = movedMarks(this.strays, changes);
+    this.kept = movedMarks(this.kept, changes);
+    this.sinceSaved = this.sinceSaved.compose(changes);
+    this.version += 1;
+    return true;
+  }
+
   saved(checkpoint: object = this.current()): void {
     if (isSaved(checkpoint)) {
       this.last = checkpoint;
+      if (checkpoint.version === this.version) {
+        this.sinceSaved = ChangeSet.empty(this.doc.length);
+      }
     }
   }
 

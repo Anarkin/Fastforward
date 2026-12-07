@@ -3,7 +3,18 @@ import { ChangeSet } from '@codemirror/state';
 import { suite, test } from 'vitest';
 import { plainOf } from '../../../../../lib/shared/sentences';
 import { strings } from '../../../../../lib/shared/strings';
+import { fakeRecovery } from '../../../../helpers/fakeRecovery';
 import { EditorPage, editing, editFrom, settled } from './editingFixtures';
+
+const trimRules = () =>
+  Promise.resolve({
+    ending: 'lf' as const,
+    encoding: 'utf-8' as const,
+    bom: false,
+    fallbackIndent: '    ',
+    charsets: [],
+    trimTrailingWhitespace: true as const,
+  });
 
 const typed = (version: number, insert: string, length: number) => ({
   type: 'editText' as const,
@@ -349,5 +360,85 @@ suite('Saving a file edited', () => {
     const shown = page.last('editedText')?.shown;
     assert.strictEqual(shown?.trimTrailingWhitespace, true);
     assert.strictEqual(shown?.insertFinalNewline, true);
+  });
+
+  test('applies trimTrailingWhitespace and insertFinalNewline on direct main saves like saveUnsaved without touching unedited lines', async () => {
+    const { edits, saved, showing } = editing(
+      { 'a.txt': 'untouched  \ntwo  \nthree' },
+      () =>
+        Promise.resolve({
+          ending: 'lf',
+          encoding: 'utf-8',
+          bom: false,
+          fallbackIndent: '    ',
+          charsets: [],
+          trimTrailingWhitespace: true,
+          insertFinalNewline: true,
+        }),
+    );
+    const page = new EditorPage();
+    showing.push(page);
+    await edits.show(page, '1', 'a.txt');
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    await edits.receive(
+      page,
+      editFrom(page, '1', [
+        { from: 12, insert: 'X' },
+        { from: 23, insert: '  ' },
+      ]),
+    );
+    assert.strictEqual(await edits.save(page, '1'), true);
+    assert.deepStrictEqual(saved, [
+      {
+        file: 'a.txt',
+        bytes: 'untouched  \nXtwo\nthree\n',
+        overwrite: false,
+      },
+    ]);
+  });
+
+  test('keeps changed state, recovery copy, and editing version in sync when applySavingFixes runs before a failed save', async () => {
+    const firstRecovery = fakeRecovery();
+    const first = editing(
+      { 'read-only.txt': 'one\n' },
+      trimRules,
+      undefined,
+      firstRecovery.recovery,
+    );
+    const page1 = new EditorPage();
+    first.showing.push(page1);
+    await first.edits.show(page1, '1', 'read-only.txt');
+    await first.edits.receive(page1, { type: 'readEdited', tab: '1' });
+    await first.edits.receive(
+      page1,
+      editFrom(page1, '1', { from: 4, insert: '  ' }),
+    );
+    assert.strictEqual(first.edits.unsaved('1'), true);
+    assert.ok('editor 1' in firstRecovery.copies());
+    assert.strictEqual(await first.edits.save(page1, '1'), false);
+    assert.strictEqual(first.edits.unsaved('1'), false);
+    assert.deepStrictEqual(firstRecovery.copies(), {});
+    assert.strictEqual(page1.last('editing')?.version, 2);
+
+    const secondRecovery = fakeRecovery();
+    const second = editing(
+      { 'read-only.txt': 'one  \n' },
+      trimRules,
+      undefined,
+      secondRecovery.recovery,
+    );
+    const page2 = new EditorPage();
+    second.showing.push(page2);
+    await second.edits.show(page2, '1', 'read-only.txt');
+    await second.edits.receive(page2, { type: 'readEdited', tab: '1' });
+    await second.edits.receive(
+      page2,
+      editFrom(page2, '1', { from: 2, to: 3, insert: 'e' }),
+    );
+    assert.strictEqual(second.edits.unsaved('1'), false);
+    assert.strictEqual(await second.edits.save(page2, '1'), false);
+    assert.strictEqual(second.edits.unsaved('1'), true);
+    assert.ok('editor 1' in secondRecovery.copies());
+    assert.strictEqual(page2.last('editing')?.version, 2);
   });
 });

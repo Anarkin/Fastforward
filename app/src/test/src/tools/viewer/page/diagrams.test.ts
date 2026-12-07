@@ -159,7 +159,9 @@ suite('Diagrams', () => {
     });
     assert.strictEqual(await draw('graph TD'), '<svg>graph TD</svg>');
     await draw('pie');
-    mermaidDrawer(mermaid, { dark: false, fontFamily: 'Segoe UI' });
+    await mermaidDrawer(mermaid, { dark: false, fontFamily: 'Segoe UI' })(
+      'graph LR',
+    );
     assert.deepStrictEqual(configs, [
       {
         startOnLoad: false,
@@ -176,6 +178,98 @@ suite('Diagrams', () => {
         fontFamily: 'Segoe UI',
       },
     ]);
-    assert.strictEqual(new Set(ids).size, 2);
+    assert.strictEqual(new Set(ids).size, 3);
+  });
+
+  test('skips drawing and suppresses drawer errors when left before drawer resolves', async () => {
+    const element = preview(['mermaid', 'graph TD\n  A --> B\n']);
+    const pending = Promise.withResolvers<DrawDiagram>();
+    let called = 0;
+    const leave = showDiagrams(element, () => pending.promise);
+    leave();
+    pending.resolve(async () => {
+      called++;
+      return svg(100, 50, 'late');
+    });
+    await settled();
+    assert.strictEqual(called, 0);
+
+    const rejected = Promise.withResolvers<DrawDiagram>();
+    const reported: unknown[] = [];
+    const savedReport = globalThis.reportError;
+    globalThis.reportError = (error: unknown) => {
+      reported.push(error);
+    };
+    try {
+      const leaveRejected = showDiagrams(element, () => rejected.promise);
+      leaveRejected();
+      rejected.reject(new Error('load failed'));
+      await settled();
+      assert.deepStrictEqual(reported, []);
+    } finally {
+      globalThis.reportError = savedReport;
+    }
+  });
+
+  test('serializes initialize and render across concurrent mermaidDrawers so one theme never clobbers an in-flight render', async () => {
+    const events: string[] = [];
+    const firstRender = Promise.withResolvers<{
+      svg: string;
+      diagramType: string;
+    }>();
+    let renders = 0;
+    const mermaid = {
+      initialize: (config: { readonly theme?: string }) => {
+        events.push(`init:${config.theme ?? ''}`);
+      },
+      render: async (_id: string, source: string) => {
+        renders++;
+        events.push(`render-start:${source}`);
+        if (renders === 1) {
+          const result = await firstRender.promise;
+          events.push(`render-end:${source}`);
+          return result;
+        }
+        events.push(`render-end:${source}`);
+        return { svg: `<svg>${source}</svg>`, diagramType: 'flowchart' };
+      },
+    };
+    const dark = mermaidDrawer(mermaid, { dark: true, fontFamily: 'Segoe UI' });
+    const light = mermaidDrawer(mermaid, {
+      dark: false,
+      fontFamily: 'Segoe UI',
+    });
+    const first = dark('A');
+    const second = light('B');
+    await settled();
+    assert.deepStrictEqual(events, ['init:dark', 'render-start:A']);
+    firstRender.resolve({ svg: '<svg>A</svg>', diagramType: 'flowchart' });
+    assert.deepStrictEqual(await Promise.all([first, second]), [
+      '<svg>A</svg>',
+      '<svg>B</svg>',
+    ]);
+    assert.deepStrictEqual(events, [
+      'init:dark',
+      'render-start:A',
+      'render-end:A',
+      'init:default',
+      'render-start:B',
+      'render-end:B',
+    ]);
+  });
+
+  test('notifies onChange once a diagram hides its source pre block', async () => {
+    const element = preview(['mermaid', 'graph TD\n  A --> B\n']);
+    let changes = 0;
+    showDiagrams(
+      element,
+      async () => async () => svg(100, 50, 'ok'),
+      () => {
+        assert.strictEqual(element.querySelector('pre')?.hidden, true);
+        changes++;
+      },
+    );
+    await settled();
+    assert.strictEqual(changes, 1);
   });
 });

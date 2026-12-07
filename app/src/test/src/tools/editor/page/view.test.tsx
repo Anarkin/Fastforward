@@ -7,6 +7,7 @@ import { terminalCells } from '../../../../../lib/page/cellTable';
 import { createShellStore, ShellStore } from '../../../../../shell/page/store';
 import type { EditorToHost } from '../../../../../tools/editor/shared/protocol';
 import { convertedTo } from '../../../../../tools/editor/page/endings';
+import { sinceSavedField } from '../../../../../tools/editor/page/saving';
 import { stateKeepDelay } from '../../../../../tools/editor/page/setup';
 import { linesWrapped } from '../../../../../tools/editor/page/surface';
 import { blanksShown } from '../../../../../tools/editor/page/text';
@@ -404,6 +405,83 @@ suite('The editor view lifecycle', () => {
           sent.some(
             (message) => message.type === 'readEdited' && message.tab === '1',
           ),
+        );
+      },
+    );
+  });
+
+  test('clears sinceSavedField only when main confirms textSaved for the current version', async () => {
+    const sent: EditorToHost[] = [];
+    const shell = createShellStore(noop);
+    const editor = createEditorStore((message) => sent.push(message));
+    editor.getState().receive({ type: 'show', tab: '1', file: '/tmp/1.txt' });
+    editor.getState().receive(editingOf('1', 0));
+    let currentView: ReturnType<typeof useEditorView>['view'] | undefined;
+
+    await mounted(
+      <ShellStore.Provider value={shell}>
+        <EditorStore.Provider value={editor}>
+          <Harness
+            onView={(view) => {
+              currentView = view;
+            }}
+          />
+        </EditorStore.Provider>
+      </ShellStore.Provider>,
+      (_main, window) => {
+        act(() => {
+          editor.getState().receive({
+            type: 'editedText',
+            tab: '1',
+            shown: {
+              ...textOf('1', 'one\ntwo', 0).shown,
+              trimTrailingWhitespace: true,
+              insertFinalNewline: true,
+            },
+          });
+        });
+        act(() => {
+          currentView?.current?.dispatch({
+            changes: { from: 0, insert: 'x' },
+          });
+        });
+        assert.strictEqual(
+          currentView?.current?.state.field(sinceSavedField).empty,
+          false,
+        );
+        const saveEvent = new window.KeyboardEvent('keydown', {
+          key: 's',
+          code: 'KeyS',
+          ctrlKey: !usesMacKeys(),
+          metaKey: usesMacKeys(),
+          bubbles: true,
+          cancelable: true,
+        });
+        act(() => {
+          currentView?.current?.contentDOM.dispatchEvent(saveEvent);
+        });
+        assert.ok(sent.some((message) => message.type === 'saveText'));
+        assert.strictEqual(
+          currentView?.current?.state.field(sinceSavedField).empty,
+          false,
+        );
+        act(() => {
+          editor
+            .getState()
+            .receive({ type: 'textSaved', tab: '1', version: 0 });
+        });
+        assert.strictEqual(
+          currentView?.current?.state.field(sinceSavedField).empty,
+          false,
+        );
+        act(() => {
+          editor
+            .getState()
+            .receive({ type: 'textSaved', tab: '1', version: 1 });
+        });
+        assert.strictEqual(
+          currentView?.current?.state.field(sinceSavedField).empty,
+          true,
         );
       },
     );

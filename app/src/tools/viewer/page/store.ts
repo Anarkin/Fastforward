@@ -76,6 +76,7 @@ export function createViewerStore(
             preview: view.preview,
             pdfFind: view.pdfFind,
             markdownFind: view.markdownFind,
+            selected: view.selected,
             choices: choices.get(tab),
           };
         },

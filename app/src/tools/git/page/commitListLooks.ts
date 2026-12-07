@@ -60,6 +60,7 @@ export function looksOf(list: HTMLElement, scale: number): Looks {
   hover.style.background = 'var(--hover-background)';
   const focus = at('[data-focus]');
   focus.style.background = 'var(--color-focus)';
+  const ground = over([0, 0, 0, 1], layerOf(list));
   const lane = document.createElement('span');
   probe.append(lane);
   const lanes = Array.from({ length: graphColors }, (_, index) => {
@@ -86,10 +87,10 @@ export function looksOf(list: HTMLElement, scale: number): Looks {
     baseline:
       baselineMark.getBoundingClientRect().bottom -
       at('[data-line]').getBoundingClientRect().top,
-    ground: over([0, 0, 0, 1], layerOf(list)),
+    ground,
     hover: layerOf(hover),
-    selected: layerOf(at('.commit.selected')),
-    focus: layerOf(focus),
+    selected: over(ground, layerOf(at('.commit.selected'))),
+    focus: over(ground, layerOf(focus)),
     bar: [
       barColor[0],
       barColor[1],
@@ -100,7 +101,7 @@ export function looksOf(list: HTMLElement, scale: number): Looks {
     ink: subject.color,
     muted: getComputedStyle(at('.secondary .author')).color,
     markInk: getComputedStyle(marked).color,
-    markGround: over([0, 0, 0, 1], layerOf(marked)),
+    markGround: over(ground, layerOf(marked)),
     markTop:
       marked.getBoundingClientRect().top -
       at('[data-marked]').getBoundingClientRect().top,

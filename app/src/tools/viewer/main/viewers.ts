@@ -49,6 +49,31 @@ export class Viewers {
     private readonly viewed: (tab: string, file: string) => void,
   ) {}
 
+  private async inspect(
+    file: string,
+    read: string,
+  ): Promise<{
+    readonly size: number;
+    readonly version: string;
+    readonly binary: boolean;
+    readonly detected: TextEncoding | undefined;
+    readonly hidden: readonly boolean[];
+  }> {
+    const stats = await fs.promises.stat(read, { bigint: true });
+    const hidden = await this.hiddenParts(file);
+    const size = Number(stats.size);
+    const version = await sampledVersion(read, stats);
+    const first = await firstBytes(read);
+    const binary = looksBinary(first);
+    const detected =
+      byteOrderMarkOf(first) ??
+      utf16Order(first) ??
+      (binary || isUtf8(first, size <= first.length)
+        ? undefined
+        : await this.access.codePage());
+    return { size, version, binary, detected, hidden };
+  }
+
   async startViewing(
     page: Page,
     tab: string,
@@ -64,24 +89,9 @@ export class Viewers {
       this.pages.shown.get(page) === showing &&
       showing.viewingsAsked === asked &&
       showing.tab === tab;
-    let size: number;
-    let version: string;
-    let binary: boolean;
-    let detected: TextEncoding | undefined;
-    let hidden: readonly boolean[];
+    let initial: Awaited<ReturnType<Viewers['inspect']>>;
     try {
-      const stats = await fs.promises.stat(read, { bigint: true });
-      hidden = await this.hiddenParts(file);
-      size = Number(stats.size);
-      version = await sampledVersion(read, stats);
-      const first = await firstBytes(read);
-      binary = looksBinary(first);
-      detected =
-        byteOrderMarkOf(first) ??
-        utf16Order(first) ??
-        (binary || isUtf8(first, size <= first.length)
-          ? undefined
-          : await this.access.codePage());
+      initial = await this.inspect(file, read);
     } catch (error) {
       if (current()) {
         post(page, {
@@ -97,53 +107,58 @@ export class Viewers {
       return;
     }
     let refreshes = 0;
+    let reads = 0;
+    let forceVersion = false;
     const readAgain = (refreshed: boolean) => {
-      void fs.promises
-        .stat(read, { bigint: true })
-        .then(async (stats) => ({
-          stats,
-          changed: await sampledVersion(read, stats),
-        }))
-        .then(
-          ({ stats, changed }) => {
-            if (
-              showing.viewing === viewing &&
-              this.pages.shown.get(page) === showing
-            ) {
-              viewing.blocks.forget();
-              const nextSize = Number(stats.size);
-              viewing.size = nextSize;
-              post(page, {
-                type: 'viewing',
-                tab,
-                size: nextSize,
-                version: refreshed ? `${changed} ${++refreshes}` : changed,
-                binary,
-                hidden,
-                ...(detected !== undefined && { detected }),
-              });
-            }
-          },
-          (error: unknown) => {
-            if (
-              showing.viewing === viewing &&
-              this.pages.shown.get(page) === showing
-            ) {
-              post(page, {
-                type: 'viewing',
-                tab,
-                size: undefined,
-                error: strings.textFile.couldNotRead(file, reasonOf(error)),
-              });
-            }
-          },
-        );
+      const readNumber = ++reads;
+      if (refreshed) {
+        forceVersion = true;
+      }
+      void this.inspect(file, read).then(
+        (next) => {
+          if (
+            readNumber === reads &&
+            showing.viewing === viewing &&
+            this.pages.shown.get(page) === showing
+          ) {
+            const forced = forceVersion;
+            forceVersion = false;
+            viewing.blocks.forget();
+            viewing.size = next.size;
+            viewing.binary = next.binary;
+            post(page, {
+              type: 'viewing',
+              tab,
+              size: next.size,
+              version: forced ? `${next.version} ${++refreshes}` : next.version,
+              binary: next.binary,
+              hidden: next.hidden,
+              ...(next.detected !== undefined && { detected: next.detected }),
+            });
+          }
+        },
+        (error: unknown) => {
+          if (
+            readNumber === reads &&
+            showing.viewing === viewing &&
+            this.pages.shown.get(page) === showing
+          ) {
+            forceVersion = false;
+            post(page, {
+              type: 'viewing',
+              tab,
+              size: undefined,
+              error: strings.textFile.couldNotRead(file, reasonOf(error)),
+            });
+          }
+        },
+      );
     };
     const viewing = {
       tab,
       file: read,
-      size,
-      binary,
+      size: initial.size,
+      binary: initial.binary,
       blocks: blockCache(),
       stop: this.access.watch(read, () => readAgain(false)),
       refresh: () => readAgain(true),
@@ -155,11 +170,11 @@ export class Viewers {
     post(page, {
       type: 'viewing',
       tab,
-      size,
-      version,
-      binary,
-      hidden,
-      ...(detected !== undefined && { detected }),
+      size: initial.size,
+      version: initial.version,
+      binary: initial.binary,
+      hidden: initial.hidden,
+      ...(initial.detected !== undefined && { detected: initial.detected }),
     });
     const tabSize = await this.access.fileTabSize(file);
     if (current()) {
