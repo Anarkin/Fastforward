@@ -65,6 +65,9 @@ export async function copiedBetween(
       items.map((item) => path.basename(item)),
       options,
     );
+    if (added.kind === 'refused' && added.needsPassword === true) {
+      archives.usePassword(into.archive.file, undefined);
+    }
     if (!move || added.kind === 'refused') {
       return added;
     }
@@ -104,6 +107,9 @@ export async function copiedBetween(
       signal === undefined ? {} : { signal },
     );
     if (removed.kind === 'refused') {
+      if (removed.needsPassword === true) {
+        archives.usePassword(from.archive.file, undefined);
+      }
       return {
         kind: 'packed',
         warning: strings.commander.movedOutKept(name, removed.reason),

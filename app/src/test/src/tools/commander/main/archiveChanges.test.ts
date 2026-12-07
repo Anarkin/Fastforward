@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterEach, beforeEach, suite, test } from 'vitest';
+import { afterEach, beforeEach, suite, test, vi } from 'vitest';
 import { strings } from '../../../../../lib/shared/strings';
 import { waitFor } from '../../../../helpers/fixtures';
 import { item, notPacked, readerOf } from './archivesFixtures';
@@ -543,5 +543,57 @@ suite('Archives', () => {
     assert.deepStrictEqual(result, { kind: 'packed' });
     assert.ok(stagedEntries.includes('file.txt'));
     assert.strictEqual(stagedEntries.includes('loop'), false);
+  });
+
+  test('retries EBUSY when restoring a temporary archive and cleaning leftover temps after abort', async () => {
+    const zip = path.join(folder, 'a.zip');
+    fs.writeFileSync(zip, 'old');
+    const realRename = fs.promises.rename.bind(fs.promises);
+    const realRm = fs.promises.rm.bind(fs.promises);
+    let renameFails = 2;
+    let rmFails = 2;
+    vi.spyOn(fs.promises, 'rename').mockImplementation(async (from, to) => {
+      if (String(from).endsWith('.tmp') && renameFails > 0) {
+        renameFails -= 1;
+        throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+      }
+      return realRename(from, to);
+    });
+    vi.spyOn(fs.promises, 'rm').mockImplementation(async (target, options) => {
+      if (String(target).endsWith('.tmp1') && rmFails > 0) {
+        rmFails -= 1;
+        throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+      }
+      return realRm(target, options);
+    });
+    try {
+      const reader: ArchiveReader = {
+        ...readerOf({}).reader,
+        list: () => Promise.resolve({ kind: 'listed', items: [item('x.txt')] }),
+        remove: async (file) => {
+          await fs.promises.writeFile(`${file}.tmp1`, 'older');
+          const old = new Date(Date.now() - 5000);
+          await fs.promises.utimes(`${file}.tmp1`, old, old);
+          await fs.promises.writeFile(`${file}.tmp`, 'restored');
+          await fs.promises.rm(file);
+          throw new Error('The operation was aborted');
+        },
+      };
+      const archives = new Archives(reader, process.platform, workFolder);
+      const opened = await archives.open(zip);
+      assert.ok(opened.kind === 'opened');
+
+      await assert.rejects(archives.remove(opened.archive, ['x.txt']));
+
+      assert.strictEqual(fs.readFileSync(zip, 'utf8'), 'restored');
+      assert.deepStrictEqual(
+        fs.readdirSync(folder).filter((name) => name.startsWith('a.zip')),
+        ['a.zip'],
+      );
+      assert.strictEqual(renameFails, 0);
+      assert.strictEqual(rmFails, 0);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

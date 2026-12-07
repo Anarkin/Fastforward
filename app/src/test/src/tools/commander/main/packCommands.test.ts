@@ -136,6 +136,71 @@ suite('Commander tool', () => {
       removeFolder(there);
     }
   });
+
+  test('refuses packing into a symlink resolving inside a packed folder or over a volume included in the items', async () => {
+    const base = tempFolder('pack-into-itself');
+    try {
+      const real = path.join(base, 'docs');
+      const link = path.join(base, 'alias');
+      fs.mkdirSync(real);
+      fs.writeFileSync(path.join(base, 'parts.7z.001'), 'vol');
+      fs.symlinkSync(real, link, 'junction');
+      const { tool, page, send, packed, notices } = commander(
+        {
+          [root]: [],
+          [base]: [folder('docs'), file('parts.7z.001')],
+        },
+        [],
+        undefined,
+        undefined,
+        process.platform,
+      );
+      await tool.show(page, tab);
+      await send({
+        type: 'goTo',
+        tab: '1',
+        side: 'right',
+        folder: root,
+        to: base,
+      });
+
+      await send({
+        type: 'pack',
+        tab: '1',
+        side: 'right',
+        folder: base,
+        names: ['docs'],
+        archive: path.join(link, 'sub', 'out.zip'),
+        format: 'zip',
+        level: 'normal',
+      });
+      await send({
+        type: 'pack',
+        tab: '1',
+        side: 'right',
+        folder: base,
+        names: ['parts.7z.001'],
+        archive: path.join(base, 'parts.7z'),
+        format: '7z',
+        level: 'normal',
+        volumeBytes: 1_048_576,
+        replace: true,
+      });
+
+      assert.deepStrictEqual(packed, []);
+      assert.deepStrictEqual(notices, [
+        { level: 'error', message: strings.commander.intoItself(real) },
+        {
+          level: 'error',
+          message: strings.commander.intoItself(
+            path.join(base, 'parts.7z.001'),
+          ),
+        },
+      ]);
+    } finally {
+      removeFolder(base);
+    }
+  });
   test('tests the archives a side lists one after another in the dialog of copies, asking the password of one encrypted, saying which failed and why or that they passed, and nothing of folders or items not listed', async () => {
     const { tool, page, send, tested, archiveTests, secrets, notices } =
       commander({

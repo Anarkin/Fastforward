@@ -460,4 +460,40 @@ suite('Commander tool in archives', () => {
 
     assert.strictEqual(tool.pathOf(tab), at('a.zip'));
   });
+
+  test('releases archives when a side navigates out of an archive or when a tab inside an archive closes', async () => {
+    const { tool, page, send, archived, releasedArchives } = commander({
+      [root]: [file('a.zip')],
+    });
+    archived.set(at('a.zip'), [archiveItem('inner.zip')]);
+    archived.set(at('a.zip', 'inner.zip'), zipped);
+    await tool.show(page, tab);
+    await send({
+      type: 'enterArchive',
+      tab: '1',
+      side: 'right',
+      name: 'a.zip',
+    });
+    await send({
+      type: 'enterArchive',
+      tab: '1',
+      side: 'right',
+      name: 'inner.zip',
+    });
+    assert.deepStrictEqual(releasedArchives, []);
+
+    await send({ type: 'open', tab: '1', side: 'right', name: '..' });
+    assert.deepStrictEqual(releasedArchives, [
+      {
+        candidates: [at('a.zip', 'inner.zip')],
+        kept: [root, at('a.zip'), at('a.zip')],
+      },
+    ]);
+
+    tool.closed(page, tab);
+    assert.deepStrictEqual(releasedArchives.at(-1), {
+      candidates: [at('a.zip')],
+      kept: [],
+    });
+  });
 });

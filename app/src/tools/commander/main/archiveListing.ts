@@ -29,6 +29,7 @@ export interface ArchiveListingHost {
     fallback?: string,
     selecting?: string,
   ) => Promise<void>;
+  readonly releaseArchives: (candidates: readonly string[]) => void;
 }
 
 export class ReadingStopped extends Error {
@@ -264,6 +265,7 @@ export class ArchiveListing {
     if (
       this.sides.namingPane(page, shown.tab, shown.side, from) === undefined
     ) {
+      this.host.releaseArchives([file]);
       return;
     }
     await this.host.list(page, shown.tab, shown.side, file, 'visit');
@@ -301,6 +303,10 @@ export class ArchiveListing {
         return undefined;
       }
       if (opening.kind === 'opened') {
+        if (this.sides.shownPane(page, source.tab, side) === undefined) {
+          this.host.releaseArchives([file]);
+          return undefined;
+        }
         return this.host.list(page, source.tab, side, file, 'visit');
       }
       if (opening.kind === 'refused' && opening.noArchive !== true) {

@@ -56,9 +56,13 @@ function itemOf(
   fields: ReadonlyMap<string, string>,
   file: string,
 ): ArchiveItem | undefined {
+  const rawPath = fields.get('Path');
   const itemPath =
-    fields.get('Path') ??
-    (fields.has('Size') ? nameExtractedOf(file) : undefined);
+    rawPath !== undefined && rawPath !== ''
+      ? rawPath
+      : fields.has('Size')
+        ? nameExtractedOf(file)
+        : undefined;
   if (itemPath === undefined) {
     return undefined;
   }
@@ -74,6 +78,148 @@ function itemOf(
     link: (fields.get('Symbolic Link') ?? '') !== '',
     encrypted: fields.get('Encrypted') === '+',
   };
+}
+
+const trailingSummary = /^(?:Warnings|Errors): \d+$/;
+const trailingSection = /^(?:WARNINGS|ERRORS):$/;
+
+function isFieldLine(line: string): boolean {
+  return line.indexOf(' = ') > 0;
+}
+
+function isMultilineOpen(lines: readonly string[], at: number): boolean {
+  return (lines[at]?.endsWith(' = ') ?? false) && lines[at + 1] === '{';
+}
+
+function isHeaderSeparator(lines: readonly string[], at: number): boolean {
+  if (lines[at] !== itemsStart) {
+    return false;
+  }
+  if (at === 0) {
+    return true;
+  }
+  if (lines[at - 1] !== '') {
+    return false;
+  }
+  for (let i = at - 2; i >= 0; i--) {
+    const line = lines[i] ?? '';
+    if (line === '}') {
+      return true;
+    }
+    if (line === '') {
+      return false;
+    }
+  }
+  return false;
+}
+
+function validTail(lines: readonly string[], from: number): boolean {
+  let under = false;
+  for (let i = from; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    if (line === itemsStart) {
+      return false;
+    }
+    if (line === '') {
+      under = false;
+    } else if (trailingSection.test(line)) {
+      under = true;
+    } else if (!under && !trailingSummary.test(line)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function createItemsValidator(lines: readonly string[]): {
+  readonly valid: (start: number, inItem: boolean, hasKey: boolean) => boolean;
+  readonly closeOf: Map<number, number>;
+} {
+  const memo = new Map<number, boolean>();
+  const closeOf = new Map<number, number>();
+  const valid = (
+    start: number,
+    startInItem: boolean,
+    startHasKey: boolean,
+  ): boolean => {
+    const startKey = start * 4 + (startInItem ? 2 : 0) + (startHasKey ? 1 : 0);
+    const cached = memo.get(startKey);
+    if (cached !== undefined) {
+      return cached;
+    }
+    let i = start;
+    let inItem = startInItem;
+    let hasKey = startHasKey;
+    const finish = (ok: boolean): boolean => {
+      memo.set(startKey, ok);
+      return ok;
+    };
+    while (i < lines.length) {
+      const line = lines[i] ?? '';
+      if (line === '') {
+        if (inItem && !hasKey) {
+          return finish(false);
+        }
+        inItem = false;
+        hasKey = false;
+        i += 1;
+        continue;
+      }
+      if (
+        !inItem &&
+        (trailingSummary.test(line) || trailingSection.test(line))
+      ) {
+        return finish(validTail(lines, i));
+      }
+      if (!isFieldLine(line)) {
+        return finish(false);
+      }
+      inItem = true;
+      if (line.startsWith('Path = ') || line.startsWith('Size = ')) {
+        hasKey = true;
+      }
+      if (isMultilineOpen(lines, i)) {
+        for (let close = i + 2; close < lines.length; close++) {
+          if (lines[close] === '}' && valid(close + 1, true, hasKey)) {
+            closeOf.set(i, close);
+            return finish(true);
+          }
+        }
+        return finish(false);
+      }
+      i += 1;
+    }
+    return finish(!inItem || hasKey);
+  };
+  return { valid, closeOf };
+}
+
+function itemsStartOf(lines: readonly string[]): {
+  readonly start: number;
+  readonly closeOf: Map<number, number>;
+  readonly valid: (start: number, inItem: boolean, hasKey: boolean) => boolean;
+} {
+  const validator = createItemsValidator(lines);
+  const first = lines.indexOf(itemsStart);
+  if (first < 0) {
+    return { start: -1, ...validator };
+  }
+  let multilineAt = -1;
+  for (let i = 0; i < first; i++) {
+    if (isMultilineOpen(lines, i)) {
+      multilineAt = i;
+      break;
+    }
+  }
+  if (multilineAt < 0) {
+    return { start: first, ...validator };
+  }
+  for (let i = multilineAt + 2; i < lines.length; i++) {
+    if (isHeaderSeparator(lines, i) && validator.valid(i + 1, false, false)) {
+      return { start: i, ...validator };
+    }
+  }
+  return { start: first, ...validator };
 }
 
 export async function listed(
@@ -101,22 +247,41 @@ export async function listed(
     { signal, input },
   );
   const lines = run.output.split(/\r?\n/);
-  const start = lines.indexOf(itemsStart);
+  const { start, closeOf, valid } = itemsStartOf(lines);
   if ((run.code !== 0 && run.code !== 1) || start < 0) {
     return { kind: 'refused', ...refusalOf(run, file) };
   }
   const items: ArchiveItem[] = [];
   let block: string[] = [];
-  for (const line of [...lines.slice(start + 1), '']) {
-    if (line !== '') {
-      block.push(line);
-      continue;
-    }
+  const flush = () => {
     const item = itemOf(fieldsOf(block), file);
     if (item !== undefined) {
       items.push(item);
     }
     block = [];
+  };
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    if (line === '') {
+      flush();
+      continue;
+    }
+    if (isMultilineOpen(lines, i)) {
+      let close = closeOf.get(i);
+      if (close === undefined) {
+        valid(i, true, true);
+        close = closeOf.get(i);
+      }
+      if (close !== undefined) {
+        if (line.startsWith('Symbolic Link = ') && close > i + 2) {
+          block.push('Symbolic Link = +');
+        }
+        i = close;
+        continue;
+      }
+    }
+    block.push(line);
   }
+  flush();
   return { kind: 'listed', items };
 }

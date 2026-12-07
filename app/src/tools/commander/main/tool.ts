@@ -55,6 +55,7 @@ export class CommanderTool implements Tool<'commander'> {
   private readonly elevation: Elevation;
   private readonly settings: SettingsCommands;
   private readonly messages: CommanderMessages;
+  private readonly releaseArchives: (candidates: readonly string[]) => void;
 
   constructor(private readonly access: CommanderAccess) {
     const parts = buildParts(
@@ -81,6 +82,7 @@ export class CommanderTool implements Tool<'commander'> {
     this.elevation = parts.elevation;
     this.settings = parts.settings;
     this.messages = parts.messages;
+    this.releaseArchives = parts.releaseArchives;
     access.whenGitFound?.(() => {
       for (const page of this.shell.pages()) {
         this.settings.post(page);
@@ -179,6 +181,12 @@ export class CommanderTool implements Tool<'commander'> {
   closed(page: Page, tab: Tab): void {
     post(page, { type: 'closed', tab: tab.id });
     const panes = this.sides.panes.get(tab.id);
+    const leftArchives =
+      panes === undefined
+        ? []
+        : sides.flatMap((side) =>
+            panes[side].archive === undefined ? [] : [panes[side].archive],
+          );
     if (panes !== undefined) {
       for (const side of sides) {
         this.flat.endFlat(panes[side]);
@@ -189,6 +197,7 @@ export class CommanderTool implements Tool<'commander'> {
     this.sides.panes.delete(tab.id);
     this.tabNames.forget(tab.id);
     this.copies.letGoOfCopies();
+    this.releaseArchives(leftArchives);
     this.saveQuietly(this.savedSides.keep((kept) => kept !== tab.id));
     for (const [shownIn, showing] of this.sides.shown) {
       if (showing.tab === tab.id) {

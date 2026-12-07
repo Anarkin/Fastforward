@@ -122,7 +122,7 @@ export function createCommanderStore(
       }
     };
     const parts: StoreParts = { set, get, post, onTab, onPane, onDisk };
-    const flat = flatActions(parts, flatOptions);
+    const flat = flatActions(parts, announced, flatOptions);
     const kept = keptTabActions(parts, views);
     const shownWhenReleased = new Set<string>();
     const letGo = (tab: string) => {

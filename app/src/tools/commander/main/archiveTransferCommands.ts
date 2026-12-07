@@ -17,7 +17,11 @@ import type { ArchiveCommands } from './archiveCommands';
 import type { ArchiveAccess, OpenedArchive } from './archives';
 import type { ArchiveBranch } from './archiveTree';
 import type { TransferCommandsHost } from './transferCommands';
-import { nameShared, refusedTargetInArchives } from './transferTargets';
+import {
+  itemHoldingArchive,
+  nameShared,
+  refusedTargetInArchives,
+} from './transferTargets';
 import type { Stock } from './originals';
 
 export interface ArchiveTransferCommandsAccess {
@@ -41,6 +45,15 @@ function branchesNamed(
       ) ?? []
     );
   });
+}
+
+function archiveEncrypted(archive: OpenedArchive): boolean {
+  return archive.tree.totals(
+    (archive.tree.entries([]) ?? []).map((entry) => ({
+      inner: [],
+      name: entry.name,
+    })),
+  ).encrypted;
 }
 
 const realKey = async (
@@ -119,13 +132,12 @@ export class ArchiveTransferCommands {
       return;
     }
     const { folder } = shown.pane;
-    const into = kept.find((name) => {
-      const item = key(path.join(folder, name));
-      return (
-        key(archive.file) === item ||
-        key(archive.file).startsWith(`${item}${path.sep}`)
-      );
-    });
+    const into = await itemHoldingArchive(
+      folder,
+      kept,
+      [archive.file],
+      platform,
+    );
     if (into !== undefined) {
       this.host.refuse(
         page,
@@ -136,14 +148,8 @@ export class ArchiveTransferCommands {
     if (kept.length === 0 || !this.archiveCommands.changeable(page, archive)) {
       return;
     }
-    const encrypted = archive.tree.totals(
-      (archive.tree.entries([]) ?? []).map((entry) => ({
-        inner: [],
-        name: entry.name,
-      })),
-    ).encrypted;
     if (
-      encrypted &&
+      archiveEncrypted(archive) &&
       !archives.hasPassword(archive.file) &&
       !(await this.passwords.passwordGiven(page, archive.file, false))
     ) {
@@ -175,6 +181,9 @@ export class ArchiveTransferCommands {
           ...options,
           free: kept.filter((name) => !clashing.includes(name)),
         });
+        if (added.kind === 'refused' && added.needsPassword === true) {
+          archives.usePassword(archive.file, undefined);
+        }
         if (!move || added.kind === 'refused') {
           return added;
         }
@@ -278,6 +287,13 @@ export class ArchiveTransferCommands {
       encrypted &&
       !archives.hasPassword(archive.file) &&
       !(await this.passwords.passwordGiven(page, archive.file, false))
+    ) {
+      return;
+    }
+    if (
+      archiveEncrypted(into.archive) &&
+      !archives.hasPassword(into.archive.file) &&
+      !(await this.passwords.passwordGiven(page, into.archive.file, false))
     ) {
       return;
     }

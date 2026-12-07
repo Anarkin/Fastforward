@@ -10,7 +10,7 @@ import {
   type FlatWorker,
 } from './flatLists';
 import { filterKey, filterOf } from './sideFilters';
-import { reduceView } from './view';
+import { reduceView, type ViewAction } from './view';
 
 export function startFlatWorker(): FlatWorker {
   const worker = new Worker(new URL('flatWorker.js', location.href), {
@@ -37,6 +37,7 @@ type FlatActions = Pick<CommanderActions, 'flat' | 'stopReading'>;
 
 export function flatActions(
   { set, get, post, onTab }: StoreParts,
+  announced: (change: () => void) => void,
   flatOptions: FlatOptions,
 ): {
   readonly actions: FlatActions;
@@ -48,40 +49,46 @@ export function flatActions(
     () => reconcileFlats(),
     flatOptions.timing,
   );
+  let reconciling = false;
   const reconcileFlats = () => {
-    const state = get();
-    const { view } = state;
-    const live = flatPanesOf(view);
-    for (const pane of flats.panes()) {
-      if (!live.has(pane)) {
-        flats.drop(pane);
-      }
-    }
-    const { tab, panes } = view;
-    if (tab === undefined) {
+    if (reconciling) {
       return;
     }
-    for (const side of sides) {
-      const pane = panes[side];
-      const flat = pane?.flat;
-      if (pane === undefined || flat === undefined) {
-        continue;
+    reconciling = true;
+    try {
+      const state = get();
+      const { view } = state;
+      const live = flatPanesOf(view);
+      for (const pane of flats.panes()) {
+        if (!live.has(pane)) {
+          flats.drop(pane);
+        }
       }
-      const key = filterKey(tab, side);
-      flats.ensure(key, flat.walk, pane.parent, {
-        sort: pane.sort,
-        showHidden: view.showHidden,
-        fileColors: view.fileColors,
-        query: filterOf(state, side)?.query ?? '',
-        options: filterOf(state, side)?.options ?? plainSearch,
-      });
-      const built = flats.built(key, flat.walk);
-      if (
-        built !== undefined &&
-        (built.rows !== pane.rows || built.shown !== flat.shown)
-      ) {
-        set((now) => ({
-          view: reduceView(now.view, {
+      const { tab, panes } = view;
+      if (tab === undefined) {
+        return;
+      }
+      const updates: ViewAction[] = [];
+      for (const side of sides) {
+        const pane = panes[side];
+        const flat = pane?.flat;
+        if (pane === undefined || flat === undefined) {
+          continue;
+        }
+        const key = filterKey(tab, side);
+        flats.ensure(key, flat.walk, pane.parent, {
+          sort: pane.sort,
+          showHidden: view.showHidden,
+          fileColors: view.fileColors,
+          query: filterOf(state, side)?.query ?? '',
+          options: filterOf(state, side)?.options ?? plainSearch,
+        });
+        const built = flats.built(key, flat.walk);
+        if (
+          built !== undefined &&
+          (built.rows !== pane.rows || built.shown !== flat.shown)
+        ) {
+          updates.push({
             type: 'flatRows',
             tab,
             side,
@@ -89,9 +96,20 @@ export function flatActions(
             rows: built.rows,
             shown: built.shown,
             complete: built.complete,
-          }),
-        }));
+          });
+        }
       }
+      if (updates.length > 0) {
+        announced(() => {
+          for (const update of updates) {
+            set((now) => ({
+              view: reduceView(now.view, update),
+            }));
+          }
+        });
+      }
+    } finally {
+      reconciling = false;
     }
   };
   return {

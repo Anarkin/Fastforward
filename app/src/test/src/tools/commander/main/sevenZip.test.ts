@@ -8,6 +8,24 @@ import {
 } from '../../../../../tools/commander/main/sevenZip';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
+function waitPid(file: string): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    const start = Date.now();
+    const check = () => {
+      if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').trim() !== '') {
+        resolve(Number(fs.readFileSync(file, 'utf8').trim()));
+        return;
+      }
+      if (Date.now() - start > 5000) {
+        reject(new Error(`timed out waiting for ${file}`));
+        return;
+      }
+      setTimeout(check, 20);
+    };
+    check();
+  });
+}
+
 suite('sevenZipAt', () => {
   const node = sevenZipAt(process.execPath);
 
@@ -89,6 +107,85 @@ suite('sevenZipAt', () => {
       [warned.code, warned.errors.includes('locked.txt : in use')],
       [1, true],
     );
+  });
+
+  test('bounds buffered progress output while preserving initial warnings and trailing errors when streaming onOutput', async () => {
+    const streamed: string[] = [];
+    const run = await node(
+      [
+        '-e',
+        [
+          "process.stdout.write('Scan WARNINGS for files:\\nlocked.txt : in use\\n----------------\\n');",
+          "const chunk = ' 42% 100 + some/file.bin\\r'.repeat(400);",
+          'for (let i = 0; i < 120; i++) process.stdout.write(chunk);',
+          "process.stdout.write('\\nERROR: disk full\\n');",
+        ].join(' '),
+      ],
+      { onOutput: (text) => streamed.push(text) },
+    );
+
+    assert.strictEqual(run.code, 0);
+    assert.ok(streamed.join('').length > 1_000_000);
+    assert.ok(
+      run.output.length <= 300_000,
+      `output length was ${run.output.length}`,
+    );
+    assert.ok(run.output.includes('locked.txt : in use'));
+    assert.ok(run.output.includes('ERROR: disk full'));
+  });
+
+  test('kills both piped children and waits for both to exit when aborted, when the first fails non-zero, or when spawning fails', async () => {
+    const folder = tempFolder('sevenzip-cleanup');
+    const firstPidFile = path.join(folder, 'first.pid');
+    const lastPidFile = path.join(folder, 'last.pid');
+    try {
+      const aborting = new AbortController();
+      const running = node(
+        [
+          '-e',
+          `require('node:fs').writeFileSync(${JSON.stringify(firstPidFile)}, String(process.pid)); setInterval(() => {}, 1000);`,
+        ],
+        {
+          signal: aborting.signal,
+          pipeInto: [
+            '-e',
+            `require('node:fs').writeFileSync(${JSON.stringify(lastPidFile)}, String(process.pid)); process.stdin.resume(); setInterval(() => {}, 1000);`,
+          ],
+        },
+      );
+      const [firstPid, lastPid] = await Promise.all([
+        waitPid(firstPidFile),
+        waitPid(lastPidFile),
+      ]);
+      aborting.abort();
+      await assert.rejects(running);
+      assert.throws(() => process.kill(firstPid, 0));
+      assert.throws(() => process.kill(lastPid, 0));
+
+      const hungLastPidFile = path.join(folder, 'hung-last.pid');
+      const failedFirst = node(
+        [
+          '-e',
+          `const fs = require('node:fs'); const wait = () => { if (fs.existsSync(${JSON.stringify(hungLastPidFile)}) && fs.readFileSync(${JSON.stringify(hungLastPidFile)}, 'utf8').trim() !== '') { process.stderr.write('ERROR: bad input'); process.exit(2); } setTimeout(wait, 20); }; wait();`,
+        ],
+        {
+          pipeInto: [
+            '-e',
+            `require('node:fs').writeFileSync(${JSON.stringify(hungLastPidFile)}, String(process.pid)); setInterval(() => {}, 1000);`,
+          ],
+        },
+      );
+      const hungLastPid = await waitPid(hungLastPidFile);
+      const result = await failedFirst;
+      assert.strictEqual(result.code, 2);
+      assert.ok(result.errors.includes('ERROR: bad input'));
+      assert.throws(() => process.kill(hungLastPid, 0));
+
+      const missing = sevenZipAt(path.join(folder, 'no-such-binary'));
+      await assert.rejects(missing(['a'], { pipeInto: ['b'] }));
+    } finally {
+      removeFolder(folder);
+    }
   });
 });
 

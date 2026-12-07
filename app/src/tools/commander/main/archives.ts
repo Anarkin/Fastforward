@@ -80,9 +80,17 @@ export interface ArchiveAccess {
     options?: AddOptions,
   ): Promise<Packing>;
   test(file: string, options?: PackOptions): Promise<Packing>;
+  release?(
+    candidates: readonly string[],
+    kept: readonly string[],
+  ): Promise<void>;
 }
 
 const tarName = /\.tar$/i;
+
+function isInside(inner: string, outer: string): boolean {
+  return inner === outer || inner.startsWith(`${outer}${path.sep}`);
+}
 
 export async function filesUnder(folder: string): Promise<string[]> {
   const found = await fs.promises
@@ -518,5 +526,51 @@ export class Archives implements ArchiveAccess {
       }
     }
     return undefined;
+  }
+
+  async release(
+    candidates: readonly string[],
+    kept: readonly string[],
+  ): Promise<void> {
+    if (candidates.length === 0 || this.opened.size === 0) {
+      return;
+    }
+    const keptKeys = new Set<string>();
+    const markChain = (target: Set<string>, start: OpenedArchive) => {
+      let current: OpenedArchive | undefined = start;
+      while (current !== undefined) {
+        const key = this.keyOf(current.file);
+        if (target.has(key)) {
+          break;
+        }
+        target.add(key);
+        current =
+          current.outer === undefined
+            ? undefined
+            : this.opened.get(this.keyOf(current.outer.file));
+      }
+    };
+    for (const folder of kept) {
+      const folderKeyValue = this.keyOf(folder);
+      for (const [key, archive] of this.opened) {
+        if (isInside(folderKeyValue, key)) {
+          markChain(keptKeys, archive);
+        }
+      }
+    }
+    const evictKeys = new Set<string>();
+    for (const candidate of candidates) {
+      const candidateKey = this.keyOf(candidate);
+      for (const [key, archive] of this.opened) {
+        if (isInside(candidateKey, key) || isInside(key, candidateKey)) {
+          markChain(evictKeys, archive);
+        }
+      }
+    }
+    await Promise.all(
+      [...evictKeys]
+        .filter((key) => !keptKeys.has(key))
+        .map((key) => this.replaced(key, undefined)),
+    );
   }
 }

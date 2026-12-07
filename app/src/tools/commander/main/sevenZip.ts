@@ -42,6 +42,86 @@ function decoded(chunks: readonly Buffer[]): string {
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
+const streamedHeadBytes = 64 * 1024;
+const streamedTailBytes = 192 * 1024;
+const errorTailBytes = 1024 * 1024;
+
+interface CapturedOutput {
+  readonly push: (chunk: Buffer) => void;
+  readonly text: () => string;
+}
+
+function captureAll(): CapturedOutput {
+  const chunks: Buffer[] = [];
+  return {
+    push: (chunk) => {
+      chunks.push(chunk);
+    },
+    text: () => decoded(chunks),
+  };
+}
+
+function captureBounded(headMax: number, tailMax: number): CapturedOutput {
+  const head: Buffer[] = [];
+  let headBytes = 0;
+  const tail: Buffer[] = [];
+  let tailBytes = 0;
+  let dropped = false;
+  return {
+    push: (chunk) => {
+      if (chunk.length === 0) {
+        return;
+      }
+      let rest = chunk;
+      if (headBytes < headMax) {
+        const take = Math.min(rest.length, headMax - headBytes);
+        head.push(take === rest.length ? rest : rest.subarray(0, take));
+        headBytes += take;
+        if (take === rest.length) {
+          return;
+        }
+        rest = rest.subarray(take);
+      }
+      if (rest.length >= tailMax) {
+        dropped = dropped || tailBytes > 0 || rest.length > tailMax;
+        tail.length = 0;
+        tail.push(rest.subarray(rest.length - tailMax));
+        tailBytes = tailMax;
+        return;
+      }
+      tail.push(rest);
+      tailBytes += rest.length;
+      while (tailBytes > tailMax && tail.length > 0) {
+        dropped = true;
+        const first = tail[0];
+        if (first === undefined) {
+          break;
+        }
+        const excess = tailBytes - tailMax;
+        if (first.length <= excess) {
+          tail.shift();
+          tailBytes -= first.length;
+        } else {
+          tail[0] = first.subarray(excess);
+          tailBytes -= excess;
+        }
+      }
+    },
+    text: () =>
+      dropped
+        ? decoded([...head, Buffer.from('\n'), ...tail])
+        : decoded([...head, ...tail]),
+  };
+}
+
+function killChild(child: ChildProcessWithoutNullStreams): void {
+  if (child.exitCode === null && child.signalCode === null) {
+    try {
+      child.kill();
+    } catch {}
+  }
+}
+
 function ended(child: ChildProcessWithoutNullStreams): Promise<number | null> {
   return new Promise((resolve, reject) => {
     let failure: unknown;
@@ -85,18 +165,39 @@ export function sevenZipAt(program: string): SevenZip {
         ...(cwd !== undefined && { cwd }),
       });
     const first = started(args);
-    const last = pipeInto === undefined ? first : started(pipeInto);
+    const firstDone = ended(first);
+    let last: ChildProcessWithoutNullStreams;
+    try {
+      last = pipeInto === undefined ? first : started(pipeInto);
+    } catch (error) {
+      killChild(first);
+      await firstDone.catch(() => undefined);
+      throw error;
+    }
     first.stdin.on('error', () => undefined);
+    first.stdout.on('error', () => undefined);
     first.stdin.end(input);
     last.stdin.on('error', () => undefined);
     if (last !== first) {
       first.stdout.pipe(last.stdin);
     }
-    const output: Buffer[] = [];
-    const errors: Buffer[] = [];
+    const output =
+      onOutput === undefined
+        ? captureAll()
+        : captureBounded(streamedHeadBytes, streamedTailBytes);
+    const errors = captureBounded(
+      streamedHeadBytes,
+      onOutput === undefined ? errorTailBytes : streamedTailBytes,
+    );
     const streamed = new TextDecoder();
     const told = (chunk: Buffer) =>
       onOutput?.(streamed.decode(chunk, { stream: true }));
+    const flushStreamed = () => {
+      const rest = streamed.decode();
+      if (rest !== '') {
+        onOutput?.(rest);
+      }
+    };
     last.stdout.on('data', (chunk: Buffer) => {
       output.push(chunk);
       if (last === first) {
@@ -109,29 +210,61 @@ export function sevenZipAt(program: string): SevenZip {
         told(chunk);
       }
     });
+    if (onOutput !== undefined) {
+      (last === first ? last.stdout : first.stderr).once('end', flushStreamed);
+    }
     let cutShort = false;
     if (last !== first) {
       last.stderr.on('data', (chunk: Buffer) => errors.push(chunk));
-      last.once('close', (lastEnded) => {
+      first.once('error', () => {
+        last.stdin.destroy();
+        killChild(last);
+      });
+      last.once('error', () => {
+        cutShort = true;
+        first.stdout.destroy();
+        killChild(first);
+      });
+      first.once('close', (firstEnded) => {
         if (
-          lastEnded !== 0 &&
-          first.exitCode === null &&
-          first.signalCode === null
+          firstEnded !== 0 &&
+          firstEnded !== 1 &&
+          last.exitCode === null &&
+          last.signalCode === null
         ) {
-          cutShort = true;
-          first.kill();
+          last.stdin.destroy();
+          killChild(last);
+        }
+      });
+      last.once('close', (lastEnded) => {
+        if (first.exitCode === null && first.signalCode === null) {
+          if (lastEnded === 0) {
+            first.stdout.destroy();
+          } else {
+            cutShort = true;
+            killChild(first);
+          }
         }
       });
     }
-    const [firstCode, lastCode] = await Promise.all([
-      ended(first),
-      last === first ? undefined : ended(last),
+    const lastDone = last === first ? Promise.resolve(undefined) : ended(last);
+    const [firstSettled, lastSettled] = await Promise.allSettled([
+      firstDone,
+      lastDone,
     ]);
+    if (firstSettled.status === 'rejected') {
+      throw firstSettled.reason;
+    }
+    if (lastSettled.status === 'rejected') {
+      throw lastSettled.reason;
+    }
+    const firstCode = firstSettled.value;
+    const lastCode = lastSettled.value;
     const code =
       lastCode === undefined
         ? firstCode
         : pipedCode(firstCode, lastCode, cutShort);
-    return { code, output: decoded(output), errors: decoded(errors) };
+    return { code, output: output.text(), errors: errors.text() };
   };
 }
 

@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterEach, beforeEach, suite, test } from 'vitest';
+import { afterEach, beforeEach, suite, test, vi } from 'vitest';
 import { transferServer } from '../../../../../tools/commander/main/transferServer';
 import type {
   TransferCommand,
@@ -136,5 +136,49 @@ suite('Transfer server', () => {
 
     const last = events.at(-1);
     assert.ok(last?.type === 'done' && last.error !== undefined);
+  });
+
+  test('reports failed flat-view permanent delete paths relative to plan.target', async () => {
+    fs.mkdirSync(path.join(source, 'subA'));
+    fs.mkdirSync(path.join(source, 'subB'));
+    fs.writeFileSync(path.join(source, 'subA', 'a.txt'), 'a');
+    fs.writeFileSync(path.join(source, 'subB', 'held.txt'), 'held');
+    const unlink = fs.promises.unlink.bind(fs.promises);
+    vi.spyOn(fs.promises, 'unlink').mockImplementation((file) =>
+      String(file).endsWith('held.txt')
+        ? Promise.reject(
+            Object.assign(new Error('EBUSY: busy'), { code: 'EBUSY' }),
+          )
+        : unlink(file),
+    );
+    try {
+      const { events, receive, ended } = served();
+      receive({
+        type: 'start',
+        plan: {
+          sources: [
+            path.join(source, 'subA', 'a.txt'),
+            path.join(source, 'subB', 'held.txt'),
+          ],
+          target: source,
+          move: true,
+          deletes: true,
+        },
+      });
+      await waitFor(ended, 'the flat delete to end');
+
+      assert.deepStrictEqual(
+        events.filter((event) => event.type === 'failed'),
+        [
+          {
+            type: 'failed',
+            name: path.join('subB', 'held.txt'),
+            reason: 'EBUSY: busy',
+          },
+        ],
+      );
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

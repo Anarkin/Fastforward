@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterEach, beforeEach, suite, test } from 'vitest';
+import { afterEach, beforeEach, suite, test, vi } from 'vitest';
 import { waitFor } from '../../../../helpers/fixtures';
 import { item, notPacked, readerOf } from './archivesFixtures';
 import { Archives } from '../../../../../tools/commander/main/archives';
@@ -464,5 +464,73 @@ suite('Archives', () => {
       await archives.fileHolding(path.join(folder, 'gone', 'deeper')),
       undefined,
     );
+  });
+
+  test('evicts extracted work folders for released archives that are no longer kept while preserving kept archives and their outer chain', async () => {
+    const tgz = path.join(folder, 'outer.tar.gz');
+    fs.writeFileSync(tgz, 'compressed');
+    const { reader } = readerOf({
+      'outer.tar.gz': { kind: 'listed', items: [item('outer.tar')] },
+      'outer.tar': { kind: 'listed', items: [item('inner.zip')] },
+      'inner.zip': { kind: 'listed', items: [item('readme.md')] },
+    });
+    const archives = new Archives(reader, 'linux', workFolder);
+    const outer = await archives.open(tgz);
+    assert.ok(outer.kind === 'opened');
+    const nested = path.join(tgz, 'inner.zip');
+    const inner = await archives.openInside(nested, outer.archive, 'inner.zip');
+    assert.ok(inner.kind === 'opened');
+    assert.deepStrictEqual(workLeft(), ['work-1', 'work-2']);
+
+    await archives.release([nested], [nested]);
+    assert.deepStrictEqual(workLeft(), ['work-1', 'work-2']);
+
+    await archives.release([nested], [tgz]);
+    assert.deepStrictEqual(workLeft(), ['work-1']);
+    assert.strictEqual(archives.within(nested)?.archive.file, tgz);
+
+    await archives.release([tgz], [folder]);
+    assert.deepStrictEqual(workLeft(), []);
+    assert.strictEqual(archives.within(tgz), undefined);
+  });
+
+  test('does not evict an archive re-opened while another archive work folder is still being removed by release', async () => {
+    const first = path.join(folder, 'first.tar.gz');
+    const second = path.join(folder, 'second.tar.gz');
+    fs.writeFileSync(first, 'one');
+    fs.writeFileSync(second, 'two');
+    const { reader } = readerOf({
+      'first.tar.gz': { kind: 'listed', items: [item('first.tar')] },
+      'first.tar': { kind: 'listed', items: [item('a.txt')] },
+      'second.tar.gz': { kind: 'listed', items: [item('second.tar')] },
+      'second.tar': { kind: 'listed', items: [item('b.txt')] },
+    });
+    const archives = new Archives(reader, 'linux', workFolder);
+    assert.strictEqual((await archives.open(first)).kind, 'opened');
+    assert.strictEqual((await archives.open(second)).kind, 'opened');
+    assert.deepStrictEqual(workLeft(), ['work-1', 'work-2']);
+
+    const realRmdir = fs.promises.rmdir.bind(fs.promises);
+    const hold = Promise.withResolvers<void>();
+    let paused = false;
+    vi.spyOn(fs.promises, 'rmdir').mockImplementation(async (dir) => {
+      if (!paused && String(dir).endsWith('work-1')) {
+        paused = true;
+        await hold.promise;
+      }
+      return realRmdir(dir);
+    });
+    try {
+      const releasing = archives.release([first, second], []);
+      await waitFor(() => paused, 'first work removal to pause');
+      const reopened = await archives.open(second);
+      assert.ok(reopened.kind === 'opened');
+      hold.resolve();
+      await releasing;
+      assert.strictEqual(archives.within(second)?.archive, reopened.archive);
+      assert.ok(fs.existsSync(reopened.archive.source));
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

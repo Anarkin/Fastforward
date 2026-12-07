@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { parentPort, workerData } from 'node:worker_threads';
 import type { load } from 'koffi';
+import { folderIdOfSync } from './fileIds';
 import { walkFolders } from './sizeWalk';
 import type { SizeWorkerAsk } from './sizeWorkers';
 import {
@@ -49,10 +50,17 @@ if (parentPort !== null) {
     const stopped = () =>
       (closing !== undefined && Atomics.load(closing, 0) !== 0) ||
       (taskStop !== undefined && Atomics.load(taskStop, 0) !== 0);
-    void walkFolders(walk, (folder) => read(folder, stopped), budgetMillis, {
-      get aborted() {
-        return stopped();
+    void walkFolders(
+      walk,
+      (folder) => read(folder, stopped),
+      budgetMillis,
+      {
+        get aborted() {
+          return stopped();
+        },
       },
-    }).then((walked) => port.postMessage(walked));
+      undefined,
+      folderIdOfSync,
+    ).then((walked) => port.postMessage(walked));
   });
 }

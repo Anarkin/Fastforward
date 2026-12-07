@@ -150,6 +150,7 @@ export function commander(
     changedInArchives,
     freeAsked,
     tested,
+    releasedArchives,
     archiveTests,
   } = fakeArchives();
   const counting: { walker: SizeWalker | undefined } = { walker: undefined };
@@ -471,6 +472,7 @@ export function commander(
     changedInArchives,
     freeAsked,
     tested,
+    releasedArchives,
     archiveTests,
     counting,
   };

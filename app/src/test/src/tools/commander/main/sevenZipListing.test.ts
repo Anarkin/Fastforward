@@ -209,4 +209,164 @@ suite('the one item of a compressed file', () => {
       ['backup.tar', false, undefined],
     ]);
   });
+
+  test('falls back to the extracted name when a single-stream archive emits an empty Path field', async () => {
+    const emptyPath = [
+      '--',
+      'Path = notes.txt.gz',
+      'Type = gzip',
+      '',
+      '----------',
+      'Path = ',
+      'Size = 42',
+      'Packed Size = 20',
+      '',
+    ].join('\n');
+    const listing = await sevenZipReader(ran({ output: emptyPath })).list(
+      path.join('C:', 'notes.txt.gz'),
+    );
+    assert.deepStrictEqual(
+      listing.kind === 'listed' &&
+        listing.items.map((each) => [each.path, each.folder, each.size]),
+      [['notes.txt', false, 42]],
+    );
+  });
+
+  test('ignores separator lines inside multiline archive comments', async () => {
+    const commented = [
+      '--',
+      'Path = c.zip',
+      'Type = zip',
+      'Physical Size = 200',
+      'Comment = ',
+      '{',
+      'Line 1',
+      '}',
+      '',
+      '----------',
+      'Path = spoof.txt',
+      'Size = 1',
+      '}',
+      'End',
+      '}',
+      '',
+      '----------',
+      'Path = real.txt',
+      'Folder = -',
+      'Size = 5',
+      'Attributes = A',
+      '',
+    ].join('\n');
+    const listing = await sevenZipReader(ran({ output: commented })).list(
+      'c.zip',
+    );
+    assert.deepStrictEqual(
+      listing.kind === 'listed' &&
+        listing.items.map((each) => [each.path, each.size]),
+      [['real.txt', 5]],
+    );
+  });
+
+  test('handles header diagnostics after multiline comments, item multiline comments with separators, and spoofed multiline openers inside comments', async () => {
+    const withWarning = [
+      '--',
+      'Path = warn.zip',
+      'Type = zip',
+      'Comment = ',
+      '{',
+      'Line 1',
+      '}',
+      '',
+      '----------',
+      'Fake = 1',
+      '}',
+      'WARNINGS:',
+      'There are data after the end of archive',
+      '',
+      '----------',
+      'Path = kept.txt',
+      'Size = 7',
+      '',
+      'Warnings: 1',
+      '',
+    ].join('\n');
+    const warnListing = await sevenZipReader(ran({ output: withWarning })).list(
+      'warn.zip',
+    );
+    assert.deepStrictEqual(
+      warnListing.kind === 'listed' &&
+        warnListing.items.map((each) => [each.path, each.size]),
+      [['kept.txt', 7]],
+    );
+
+    const withItemComment = [
+      '--',
+      'Path = item.zip',
+      'Type = zip',
+      'Comment = ',
+      '{',
+      'archive note',
+      '}',
+      '',
+      '----------',
+      'Path = first.txt',
+      'Size = 5',
+      'Comment = ',
+      '{',
+      'item note',
+      '}',
+      '}',
+      '',
+      '----------',
+      'Path = fake.txt',
+      'Size = 9',
+      '}',
+      'CRC = 3A771143',
+      '',
+      'Path = second.txt',
+      'Size = 3',
+      '',
+    ].join('\n');
+    const itemListing = await sevenZipReader(
+      ran({ output: withItemComment }),
+    ).list('item.zip');
+    assert.deepStrictEqual(
+      itemListing.kind === 'listed' &&
+        itemListing.items.map((each) => [each.path, each.size]),
+      [
+        ['first.txt', 5],
+        ['second.txt', 3],
+      ],
+    );
+
+    const withSpoofOpener = [
+      '--',
+      'Path = spoof.zip',
+      'Type = zip',
+      'Comment = ',
+      '{',
+      '}',
+      '',
+      '----------',
+      'Path = spoof.txt',
+      'Size = 1',
+      '',
+      'Note = ',
+      '{',
+      '}',
+      '',
+      '----------',
+      'Path = real.txt',
+      'Size = 4',
+      '',
+    ].join('\n');
+    const spoofListing = await sevenZipReader(
+      ran({ output: withSpoofOpener }),
+    ).list('spoof.zip');
+    assert.deepStrictEqual(
+      spoofListing.kind === 'listed' &&
+        spoofListing.items.map((each) => [each.path, each.size]),
+      [['real.txt', 4]],
+    );
+  });
 });

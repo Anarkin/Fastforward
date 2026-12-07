@@ -248,6 +248,14 @@ export class Transfers {
     return this.running.length > 0;
   }
 
+  activeFolders(): string[] {
+    return this.running.flatMap(({ ask }) => [
+      ask.folder,
+      ask.plan.target,
+      ...(ask.archive === undefined ? [] : [ask.archive.file]),
+    ]);
+  }
+
   updatesEnded(): Promise<void> {
     return this.running.some(puttingBack)
       ? new Promise((resolve) => {

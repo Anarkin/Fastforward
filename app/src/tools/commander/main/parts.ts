@@ -48,6 +48,7 @@ export interface CommanderParts {
   readonly elevation: Elevation;
   readonly settings: SettingsCommands;
   readonly messages: CommanderMessages;
+  readonly releaseArchives: (candidates: readonly string[]) => void;
 }
 
 export function buildParts(
@@ -100,8 +101,28 @@ export function buildParts(
     shell,
     refuse: (page, message) => refuse(page, message),
     saveQuietly: (saving) => saveQuietly(saving),
+    releaseArchives: (candidates) => releaseArchives(candidates),
   });
-  const archiveCommands = new ArchiveCommands(access, transfers, {
+  const releaseArchives = (candidates: readonly string[]): void => {
+    const { archives } = access;
+    if (candidates.length === 0 || archives?.release === undefined) {
+      return;
+    }
+    const kept = [
+      ...sides
+        .allPanes()
+        .flatMap((pane) =>
+          pane.archive === undefined
+            ? [pane.folder]
+            : [pane.folder, pane.archive],
+        ),
+      ...transfers.activeFolders(),
+      ...[...copies.editedCopies.values()].map((edited) => edited.archive.file),
+      ...[...copies.copiesWatched].map((watched) => watched.archive),
+    ];
+    saveQuietly(archives.release(candidates, kept));
+  };
+  const archiveCommands = new ArchiveCommands(access, passwords, transfers, {
     shell,
     refuse: (page, message) => refuse(page, message),
   });
@@ -117,6 +138,7 @@ export function buildParts(
       refuse: (page, message) => refuse(page, message),
       list: (page, tab, side, folder, how, fallback, selecting) =>
         listings.list(page, tab, side, folder, how, fallback, selecting),
+      releaseArchives,
     },
   );
   const packCommands = new PackCommands(access, sides, passwords, transfers, {
@@ -144,6 +166,7 @@ export function buildParts(
     refuse: (page, message) => refuse(page, message),
     list: (page, tab, side, folder, how, fallback, selecting) =>
       listings.list(page, tab, side, folder, how, fallback, selecting),
+    releaseArchives,
   });
   const listings = new Listings(
     access,
@@ -163,6 +186,7 @@ export function buildParts(
       elevated: () => elevation.current,
       files: () => files(),
       saveQuietly: (saving) => saveQuietly(saving),
+      releaseArchives,
     },
   );
   const navigation = new Navigation(access, sides, {
@@ -213,5 +237,6 @@ export function buildParts(
     elevation,
     settings,
     messages,
+    releaseArchives,
   };
 }

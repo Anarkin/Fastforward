@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import {
+  listingWalker,
   walkFolders,
   type SizeRead,
   type SizeWalked,
@@ -127,5 +128,98 @@ suite('A walk of folders', () => {
 
     assert.deepStrictEqual(read, [at('a')]);
     assert.deepStrictEqual(result.rest, [at('b')]);
+  });
+
+  test('skips bind-mount ancestor cycles within a walk and across split slices', async () => {
+    const ids = new Map<string, string>([
+      [root, '1:1'],
+      [at('a'), '1:2'],
+      [at('a', 'sub'), '1:3'],
+      [at('a', 'sub', 'loop'), '1:2'],
+    ]);
+    const read: string[] = [];
+    const reader = (each: string) => {
+      read.push(each);
+      if (read.length > 10) {
+        return { bytes: 0, folders: [] };
+      }
+      if (each === at('a')) {
+        return { bytes: 10, folders: [at('a', 'sub')] };
+      }
+      if (each === at('a', 'sub')) {
+        return { bytes: 5, folders: [at('a', 'sub', 'loop')] };
+      }
+      return { bytes: 10, folders: [path.join(each, 'sub')] };
+    };
+    const folderId = (each: string) => ids.get(each);
+
+    const single = await walkFolders(
+      { folders: [at('a')], asked: true },
+      reader,
+      100,
+      undefined,
+      () => 0,
+      folderId,
+    );
+    assert.deepStrictEqual(single, walked([], { bytes: 15 }));
+    assert.deepStrictEqual(read, [at('a'), at('a', 'sub')]);
+
+    read.length = 0;
+    const split = await walkFolders(
+      { folders: [at('a', 'sub', 'loop')], asked: false },
+      reader,
+      100,
+      undefined,
+      () => 0,
+      folderId,
+    );
+    assert.deepStrictEqual(split, walked([], { bytes: 0 }));
+    assert.deepStrictEqual(read, []);
+  });
+
+  test('reuses cached ancestor folder IDs across listingWalker steps', async () => {
+    const calls = new Map<string, number>();
+    const ids = new Map<string, string>([
+      [root, '1:1'],
+      [at('a'), '1:2'],
+      [at('a', 'b'), '1:3'],
+      [at('a', 'c'), '1:4'],
+    ]);
+    const walker = listingWalker(
+      (each) =>
+        Promise.resolve(
+          each === at('a')
+            ? [
+                {
+                  name: 'b',
+                  folder: true,
+                  link: false,
+                  hidden: false,
+                  size: undefined,
+                  modified: 0,
+                },
+                {
+                  name: 'c',
+                  folder: true,
+                  link: false,
+                  hidden: false,
+                  size: undefined,
+                  modified: 0,
+                },
+              ]
+            : [],
+        ),
+      (each) => {
+        calls.set(each, (calls.get(each) ?? 0) + 1);
+        return ids.get(each);
+      },
+    );
+    const signal = new AbortController().signal;
+    await walker.walk({ folders: [at('a')], asked: true }, signal);
+    await walker.walk({ folders: [at('a', 'b')], asked: false }, signal);
+    await walker.walk({ folders: [at('a', 'c')], asked: false }, signal);
+
+    assert.strictEqual(calls.get(at('a')), 1);
+    assert.strictEqual(calls.get(root), 1);
   });
 });

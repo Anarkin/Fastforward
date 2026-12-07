@@ -31,6 +31,7 @@ export interface ArchiveCopiesHost {
   readonly shell: () => ShellAccess;
   readonly refuse: (page: Page, message: Sentence) => void;
   readonly saveQuietly: (saving: Promise<void>) => void;
+  readonly releaseArchives?: (candidates: readonly string[]) => void;
 }
 
 export class ArchiveCopies {
@@ -101,6 +102,11 @@ export class ArchiveCopies {
           inside(open.compare?.new),
       );
     if (!stillHeld) {
+      const edited = this.editedCopies.get(viewed);
+      this.editedCopies.delete(viewed);
+      if (edited !== undefined) {
+        this.host.releaseArchives?.([edited.archive.file]);
+      }
       this.host.saveQuietly(
         fs.promises.rm(copy, { recursive: true, force: true, maxRetries: 3 }),
       );

@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { strings } from '../../../lib/shared/strings';
 import type { Page } from '../../../shell/main/toolContract';
 import type { CommanderToHost } from '../shared/protocol';
-import { folderKey } from '../shared/paths';
+import { itemHoldingArchive } from './transferTargets';
 import { archiveJob, archiveTests } from './archiveJobs';
 import {
   firstVolumeOf,
@@ -145,13 +145,14 @@ export class PackCommands {
       });
       return;
     }
-    const key = (each: string) => folderKey(each, platform);
-    const into = names.find((name) => {
-      const item = key(path.join(shown.pane.folder, name));
-      return (
-        key(archive) === item || key(archive).startsWith(`${item}${path.sep}`)
-      );
-    });
+    const first = volumeBytes === undefined ? archive : firstVolumeOf(archive);
+    const into = await itemHoldingArchive(
+      shown.pane.folder,
+      names,
+      volumeBytes === undefined ? [archive] : [archive, first],
+      platform,
+      volumeBytes === undefined ? undefined : archive,
+    );
     if (into !== undefined) {
       this.host.shell().notice(page, {
         level: 'error',
@@ -161,7 +162,6 @@ export class PackCommands {
       });
       return;
     }
-    const first = volumeBytes === undefined ? archive : firstVolumeOf(archive);
     if (
       replace !== true &&
       (await fs.promises.lstat(first).then(

@@ -1,4 +1,5 @@
 import { fs } from '../../../lib/main/files';
+import { heldRetries, isHeld } from '../../../lib/main/fileSaving';
 import * as path from 'node:path';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
@@ -81,13 +82,31 @@ async function linkedTree(
   }
 }
 
-async function temporariesOf(file: string): Promise<string[]> {
+async function temporariesOf(
+  file: string,
+  platform: NodeJS.Platform,
+): Promise<string[]> {
   const folder = path.dirname(file);
-  const name = `${path.basename(file)}.tmp`;
+  const prefix = folderKey(`${path.basename(file)}.tmp`, platform);
   const names = await fs.promises.readdir(folder).catch(() => []);
   return names
-    .filter((each) => each.startsWith(name))
+    .filter((each) => folderKey(each, platform).startsWith(prefix))
     .map((each) => path.join(folder, each));
+}
+
+async function withoutHold(run: () => Promise<void>): Promise<void> {
+  for (const delay of heldRetries) {
+    try {
+      await run();
+      return;
+    } catch (error) {
+      if (!isHeld(error)) {
+        throw error;
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  await run();
 }
 
 async function newestFileOf(
@@ -106,15 +125,23 @@ async function newestFileOf(
 async function restored(
   file: string,
   before: ReadonlySet<string>,
+  platform: NodeJS.Platform,
 ): Promise<void> {
-  const made = (await temporariesOf(file)).filter((left) => !before.has(left));
+  const made = (await temporariesOf(file, platform)).filter(
+    (left) => !before.has(folderKey(left, platform)),
+  );
   const gone = !(await fs.promises.lstat(file).then(
     () => true,
     () => false,
   ));
   const written = gone ? await newestFileOf(made) : undefined;
+  let renameFailure: unknown;
   if (written !== undefined) {
-    await fs.promises.rename(written, file);
+    try {
+      await withoutHold(() => fs.promises.rename(written, file));
+    } catch (error) {
+      renameFailure = error;
+    }
   }
   for (const left of made) {
     if (left === written) {
@@ -125,8 +152,13 @@ async function restored(
       () => false,
     );
     if (isFile) {
-      await fs.promises.rm(left, { force: true });
+      await withoutHold(() => fs.promises.rm(left, { force: true })).catch(
+        () => undefined,
+      );
     }
+  }
+  if (renameFailure !== undefined) {
+    throw renameFailure;
   }
 }
 
@@ -381,15 +413,20 @@ export class ArchiveChanges {
         reason: strings.commander.archiveGone(archive.file),
       };
     }
-    const before = new Set(await temporariesOf(archive.file));
+    const { platform } = this.access;
+    const before = new Set(
+      (await temporariesOf(archive.file, platform)).map((each) =>
+        folderKey(each, platform),
+      ),
+    );
     try {
       const changed = await run(reader, this.host.passwordOf(archive.file));
       if (changed.kind === 'refused') {
-        await restored(archive.file, before);
+        await restored(archive.file, before, platform);
       }
       return changed;
     } catch (error) {
-      await restored(archive.file, before);
+      await restored(archive.file, before, platform);
       throw error;
     }
   }

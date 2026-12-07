@@ -16,6 +16,7 @@ export interface DeletionOptions {
   readonly now?: () => number;
   readonly progressEvery?: number;
   readonly linkFolder?: LinkFolder;
+  readonly root?: string;
 }
 
 interface Item {
@@ -89,6 +90,7 @@ export async function runDeletion(
     now = Date.now,
     progressEvery = 100,
     linkFolder = linkFolderTest(),
+    root,
   }: DeletionOptions,
 ): Promise<TransferEnd> {
   const items: Item[] = [];
@@ -119,10 +121,14 @@ export async function runDeletion(
   };
   report(undefined, true);
   const failedUnder = new Set<string>();
-  const root = path.dirname(sources[0] ?? '');
+  const base = root ?? path.dirname(sources[0] ?? '');
   const failed = (item: string, error: unknown) => {
-    events.failed(path.relative(root, item), reasonOf(error));
-    for (let up = path.dirname(item); up !== root; up = path.dirname(up)) {
+    const relative = path.relative(base, item);
+    events.failed(
+      relative === '' ? path.basename(item) : relative,
+      reasonOf(error),
+    );
+    for (let up = path.dirname(item); up !== base; up = path.dirname(up)) {
       if (failedUnder.has(up) || up === path.dirname(up)) {
         break;
       }

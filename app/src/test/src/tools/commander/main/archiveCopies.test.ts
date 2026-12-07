@@ -599,5 +599,27 @@ suite('Commander tool in archives', () => {
       assert.ok(docs !== undefined);
       assert.ok(fs.existsSync(path.join(docs, 'deep', 'notes.md')));
     });
+
+    test('forgets edited copy tracking and releases the archive once the editor tab closes', async () => {
+      const { tool, send, edited, tabs, releasedArchives } = await inArchive();
+      await send({
+        type: 'editFile',
+        tab: '1',
+        side: 'right',
+        name: 'top.txt',
+      });
+      const [copy] = edited;
+      assert.ok(copy !== undefined);
+      tabs.push({ id: '7', tool: 'editor', root: copy });
+      await send({ type: 'open', tab: '1', side: 'right', name: '..' });
+      assert.ok(releasedArchives.at(-1)?.kept.includes(at('a.zip')));
+
+      tabs.splice(0);
+      releasedArchives.length = 0;
+      tool.viewClosed(copy);
+      assert.deepStrictEqual(releasedArchives, [
+        { candidates: [at('a.zip')], kept: [root, root] },
+      ]);
+    });
   });
 });

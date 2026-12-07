@@ -10,6 +10,7 @@ import { nameProblem } from '../shared/names';
 import { type ShownPane } from './sides';
 import { listedIn } from './listedEntries';
 import { archiveItems } from './archiveItems';
+import type { ArchivePasswords } from './archivePasswords';
 import type { OpenedArchive } from './archives';
 import type { PackOptions, Packing } from './archiveReader';
 import type { CommanderAccess } from './access';
@@ -27,6 +28,7 @@ export interface ArchiveCommandsHost {
 export class ArchiveCommands {
   constructor(
     private readonly access: ArchiveCommandsAccess,
+    private readonly passwords: ArchivePasswords,
     private readonly transfers: Transfers,
     private readonly host: ArchiveCommandsHost,
   ) {}
@@ -46,7 +48,7 @@ export class ArchiveCommands {
     }
     const { archives, archive, paths } = found;
     if (this.changeable(page, archive)) {
-      this.archiveChange(shown, archive, names, 'delete', (options) =>
+      this.archiveChange(page, shown, archive, names, 'delete', (options) =>
         archives.remove(archive, paths, options),
       );
     }
@@ -89,6 +91,7 @@ export class ArchiveCommands {
   }
 
   private archiveChange(
+    page: Page,
     shown: ShownPane,
     archive: OpenedArchive,
     names: readonly string[],
@@ -96,6 +99,7 @@ export class ArchiveCommands {
     run: (options: PackOptions) => Promise<Packing>,
     select?: string,
   ): void {
+    const { archives } = this.access;
     this.transfers.start(
       {
         plan: {
@@ -112,7 +116,41 @@ export class ArchiveCommands {
             shown.pane.flat === undefined && { select }),
         },
       },
-      archiveJob(path.basename(archive.file), run),
+      archiveJob(path.basename(archive.file), async (options) => {
+        const aborted = () => options.signal?.aborted === true;
+        for (;;) {
+          const changed = await run(options);
+          if (aborted()) {
+            throw options.signal?.reason;
+          }
+          if (
+            archives === undefined ||
+            changed.kind !== 'refused' ||
+            changed.needsPassword !== true
+          ) {
+            return changed;
+          }
+          const target =
+            this.host.shell().current(page) ?? this.host.shell().page();
+          if (
+            target === undefined ||
+            !(await this.passwords.passwordGiven(
+              target,
+              archive.file,
+              archives.hasPassword(archive.file),
+              options.signal,
+            ))
+          ) {
+            if (aborted()) {
+              throw options.signal?.reason;
+            }
+            return {
+              kind: 'refused',
+              reason: strings.commander.noPasswordGiven,
+            };
+          }
+        }
+      }),
     );
   }
 
@@ -149,6 +187,7 @@ export class ArchiveCommands {
     const slash = from.lastIndexOf('/');
     const renamed = slash < 0 ? to : `${from.slice(0, slash)}/${to}`;
     this.archiveChange(
+      page,
       shown,
       archive,
       [name],
@@ -178,6 +217,7 @@ export class ArchiveCommands {
       return;
     }
     this.archiveChange(
+      page,
       shown,
       archive,
       [name],

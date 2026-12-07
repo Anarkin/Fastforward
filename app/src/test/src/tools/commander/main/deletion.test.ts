@@ -162,4 +162,34 @@ suite('Deleting permanently', () => {
     assert.match(failures[0] ?? '', /held\.txt/);
     assert.deepStrictEqual(left(), ['docs', 'docs/held.txt']);
   });
+
+  test('names failed files from different flat-view folders relative to the deletion root', async () => {
+    write(at('subA', 'a.txt'), 'a');
+    write(at('subB', 'held.txt'), 'held');
+    const unlink = fs.promises.unlink.bind(fs.promises);
+    const failedNames: string[] = [];
+    vi.spyOn(fs.promises, 'unlink').mockImplementation((file) =>
+      String(file).endsWith('held.txt')
+        ? Promise.reject(
+            Object.assign(new Error('EBUSY: resource busy or locked'), {
+              code: 'EBUSY',
+            }),
+          )
+        : unlink(file),
+    );
+    try {
+      await runDeletion(
+        [at('subA', 'a.txt'), at('subB', 'held.txt')],
+        {
+          progress: () => undefined,
+          failed: (name) => failedNames.push(name),
+        },
+        { stopped: () => false, progressEvery: 0, root: folder },
+      );
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    assert.deepStrictEqual(failedNames, [path.join('subB', 'held.txt')]);
+  });
 });

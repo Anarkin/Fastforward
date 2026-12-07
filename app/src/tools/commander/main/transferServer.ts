@@ -24,7 +24,7 @@ export function transferServer(
                 failed: (name, reason) =>
                   post({ type: 'failed', name, reason }),
               },
-              { stopped: () => stopped },
+              { stopped: () => stopped, root: command.plan.target },
             )
           : runTransfer(
               command.plan,

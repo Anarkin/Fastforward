@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { Entry, FlatFolder, FlatProgress } from '../shared/protocol';
+import { folderKey } from '../shared/paths';
 
 const readAtOnce = 8;
 
@@ -8,6 +9,12 @@ interface Read {
   readonly files: readonly Entry[];
   readonly folders: ReadonlyMap<string, boolean>;
   readonly hidden: boolean;
+  readonly id?: string;
+}
+
+export interface FlatTreeOptions {
+  readonly platform?: NodeJS.Platform;
+  readonly folderId?: (folder: string) => Promise<string | undefined>;
 }
 
 interface Waiting {
@@ -27,13 +34,30 @@ function folderAt(root: string, under: string): string {
   return under === '' ? root : path.join(root, under.slice(0, -1));
 }
 
+function normalizedChanged(changed: string): string {
+  const normalized = path.normalize(changed);
+  return normalized.length > 1 ? normalized.replace(/[\\/]+$/, '') : normalized;
+}
+
 function underOf(changed: string): string {
-  const parent = path.dirname(path.normalize(changed));
+  const trimmed = normalizedChanged(changed);
+  if (trimmed === '.' || trimmed === '' || trimmed === path.sep) {
+    return '';
+  }
+  const parent = path.dirname(trimmed);
   return parent === '.' || parent === '' ? '' : `${parent}${path.sep}`;
+}
+
+function selfUnderOf(changed: string): string {
+  const trimmed = normalizedChanged(changed);
+  return trimmed === '.' || trimmed === '' || trimmed === path.sep
+    ? ''
+    : `${trimmed}${path.sep}`;
 }
 
 export class FlatTree {
   private readonly read = new Map<string, Read>();
+  private readonly underByKey = new Map<string, string>();
   private readonly failed = new Set<string>();
   private readonly files = new Map<string, Entry>();
   private readonly dirty = new Set<string>();
@@ -43,6 +67,9 @@ export class FlatTree {
   private readonly queued = new Set<string>();
   private readonly reading = new Map<string, { again: boolean }>();
   private readonly idling: (() => void)[] = [];
+  private readonly platform: NodeJS.Platform;
+  private readonly folderId:
+    ((folder: string) => Promise<string | undefined>) | undefined;
   private walked = false;
   private stopped = false;
   private closed = false;
@@ -51,7 +78,11 @@ export class FlatTree {
     private readonly root: string,
     private readonly list: (folder: string) => Promise<readonly Entry[]>,
     private readonly onChange: () => void,
-  ) {}
+    options: FlatTreeOptions = {},
+  ) {
+    this.platform = options.platform ?? process.platform;
+    this.folderId = options.folderId;
+  }
 
   get progress(): FlatProgress {
     return {
@@ -82,8 +113,18 @@ export class FlatTree {
     this.settle();
   }
 
-  changed(changed: string): void {
-    const under = underOf(changed);
+  private keyOf(under: string): string {
+    return folderKey(under, this.platform);
+  }
+
+  private resolveUnder(candidate: string): string {
+    return candidate === ''
+      ? ''
+      : (this.underByKey.get(this.keyOf(candidate)) ?? candidate);
+  }
+
+  private requeueUnder(candidate: string): void {
+    const under = this.resolveUnder(candidate);
     const reading = this.reading.get(under);
     if (reading !== undefined) {
       reading.again = true;
@@ -92,6 +133,15 @@ export class FlatTree {
     const known = this.read.get(under);
     if (known !== undefined) {
       this.queue({ under, hidden: known.hidden }, true);
+    }
+  }
+
+  changed(changed: string): void {
+    const parent = underOf(changed);
+    const self = selfUnderOf(changed);
+    this.requeueUnder(parent);
+    if (self !== parent) {
+      this.requeueUnder(self);
     }
   }
 
@@ -183,9 +233,57 @@ export class FlatTree {
     }
   }
 
+  private dropUnderKey(under: string): void {
+    const key = this.keyOf(under);
+    if (this.underByKey.get(key) === under) {
+      this.underByKey.delete(key);
+    }
+  }
+
+  private loopsAncestor(under: string, id: string): boolean {
+    for (
+      let ancestor = parentUnder(under);
+      ancestor !== undefined;
+      ancestor = parentUnder(ancestor)
+    ) {
+      if (this.read.get(ancestor)?.id === id) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private async readFolder({ under, hidden }: Waiting): Promise<void> {
     const reading = { again: false };
     this.reading.set(under, reading);
+    this.underByKey.set(this.keyOf(under), under);
+    const id =
+      this.folderId === undefined
+        ? undefined
+        : await this.folderId(folderAt(this.root, under)).catch(
+            () => undefined,
+          );
+    if (this.closed || !this.stillListed(under)) {
+      this.reading.delete(under);
+      if (!this.read.has(under)) {
+        this.dropUnderKey(under);
+      }
+      this.pump();
+      this.settle();
+      return;
+    }
+    if (id !== undefined && this.loopsAncestor(under, id)) {
+      this.reading.delete(under);
+      if (this.read.has(under)) {
+        this.drop(under);
+        this.changedNow();
+      } else {
+        this.dropUnderKey(under);
+      }
+      this.pump();
+      this.settle();
+      return;
+    }
     let entries: readonly Entry[] | undefined;
     try {
       entries = await this.list(folderAt(this.root, under));
@@ -197,11 +295,13 @@ export class FlatTree {
       if (entries === undefined) {
         this.unread(under);
       } else {
-        this.readAs(under, hidden, entries);
+        this.readAs(under, hidden, entries, id);
       }
       if (reading.again) {
         this.queue({ under, hidden }, true);
       }
+    } else if (!this.read.has(under)) {
+      this.dropUnderKey(under);
     }
     this.pump();
     this.settle();
@@ -227,9 +327,11 @@ export class FlatTree {
     under: string,
     hidden: boolean,
     entries: readonly Entry[],
+    id: string | undefined,
   ): void {
     const before = this.read.get(under);
     if (before === undefined && this.stopped) {
+      this.dropUnderKey(under);
       return;
     }
     const files: Entry[] = [];
@@ -243,6 +345,7 @@ export class FlatTree {
     }
     if (
       before?.hidden === hidden &&
+      before.id === id &&
       isDeepStrictEqual(before.files, files) &&
       isDeepStrictEqual(before.folders, folders)
     ) {
@@ -259,7 +362,13 @@ export class FlatTree {
         this.drop(folder);
       }
     }
-    this.read.set(under, { files, folders, hidden });
+    this.read.set(under, {
+      files,
+      folders,
+      hidden,
+      ...(id !== undefined && { id }),
+    });
+    this.underByKey.set(this.keyOf(under), under);
     this.failed.delete(under);
     this.dirty.add(under);
     if (!this.stopped) {
@@ -283,6 +392,9 @@ export class FlatTree {
     if (read !== undefined) {
       this.read.delete(under);
       this.dirty.add(under);
+    }
+    if (!this.reading.has(under)) {
+      this.dropUnderKey(under);
     }
     this.failed.delete(under);
   }

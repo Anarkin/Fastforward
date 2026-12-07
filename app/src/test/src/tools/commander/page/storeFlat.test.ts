@@ -272,4 +272,54 @@ suite('The commander store in flat view', () => {
     receive({ type: 'closed', tab: '1' });
     assert.deepStrictEqual(drops().length, 2);
   });
+
+  test('runs announced invariants when flat rows arrive from the worker so selection moves to the nearest shown duplicate row', () => {
+    const { store, sort } = flat();
+    const { receive, select } = store.getState();
+    receive({ ...listing(left.folder), flat: 1, duplicates: 1 });
+    receive(
+      flatFiles([
+        {
+          under: '',
+          entries: [
+            file('a_alone.txt'),
+            file('b_copy1.txt'),
+            file('c_alone.txt'),
+            file('d_copy2.txt'),
+            file('e_copy3.txt'),
+          ],
+        },
+      ]),
+    );
+    sort();
+    receive({
+      type: 'duplicateGroups',
+      tab: '1',
+      side: 'left',
+      folder: left.folder,
+      look: 1,
+      groups: [['b_copy1.txt', 'd_copy2.txt', 'e_copy3.txt']],
+      reading: false,
+    });
+    select('left', 'b_copy1.txt');
+
+    receive(
+      flatFiles([
+        {
+          under: '',
+          entries: [
+            file('a_alone.txt'),
+            file('c_alone.txt'),
+            file('d_copy2.txt'),
+            file('e_copy3.txt'),
+          ],
+        },
+      ]),
+    );
+    sort();
+    assert.strictEqual(
+      store.getState().view.panes.left?.selected,
+      'd_copy2.txt',
+    );
+  });
 });

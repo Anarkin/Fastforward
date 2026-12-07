@@ -36,6 +36,7 @@ export interface TransferCommandsHost {
     fallback?: string,
     selecting?: string,
   ) => Promise<void>;
+  readonly releaseArchives: (candidates: readonly string[]) => void;
 }
 
 export class TransferCommands {
@@ -263,6 +264,15 @@ export class TransferCommands {
   transferred(ask: TransferAsk): void {
     for (const [page, showing] of this.sides.shown) {
       this.transferredIn(page, showing.tab, ask);
+    }
+    const candidates = [
+      ...(ask.archive === undefined ? [] : [ask.archive.file]),
+      ...(this.access.archives?.within(ask.folder) === undefined
+        ? []
+        : [ask.folder]),
+    ];
+    if (candidates.length > 0) {
+      this.host.releaseArchives(candidates);
     }
   }
 

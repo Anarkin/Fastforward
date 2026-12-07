@@ -220,4 +220,121 @@ suite('Commander tool in archives', () => {
       },
     ]);
   });
+
+  test('asks for the password and retries when deleting from an archive reports a wrong or missing password', async () => {
+    const {
+      tool,
+      page,
+      send,
+      archived,
+      secrets,
+      copies,
+      removedFromArchives,
+      notices,
+    } = commander({ [root]: [file('solid.7z')] });
+    archived.set(at('solid.7z'), [
+      { ...archiveItem('secret.txt'), encrypted: true },
+    ]);
+    secrets.set(at('solid.7z'), 'right');
+    copies.removeChecksPassword = true;
+    await tool.show(page, tab);
+    await send({
+      type: 'enterArchive',
+      tab: '1',
+      side: 'right',
+      name: 'solid.7z',
+    });
+
+    await send({
+      type: 'delete',
+      tab: '1',
+      side: 'right',
+      folder: at('solid.7z'),
+      names: ['secret.txt'],
+      permanently: true,
+    });
+    await waitFor(
+      () => page.of('askPassword').length === 1,
+      'the password to be asked for delete',
+    );
+    assert.strictEqual(page.of('askPassword')[0]?.wrong, false);
+    await send({
+      type: 'password',
+      ask: page.of('askPassword')[0]?.ask ?? 0,
+      password: 'right',
+    });
+    await waitFor(
+      () => removedFromArchives.length === 1,
+      'the item to be deleted once password is given',
+    );
+
+    assert.deepStrictEqual(removedFromArchives, [
+      [at('solid.7z'), ['secret.txt']],
+    ]);
+    assert.deepStrictEqual(notices, []);
+  });
+
+  test('does not hang delete password retry when the originating page is disposed or when the transfer is stopped', async () => {
+    const { tool, page, send, archived, secrets, copies, notices } = commander({
+      [root]: [file('solid.7z')],
+    });
+    archived.set(at('solid.7z'), [
+      { ...archiveItem('secret.txt'), encrypted: true },
+    ]);
+    secrets.set(at('solid.7z'), 'right');
+    copies.removeChecksPassword = true;
+    await tool.show(page, tab);
+    await send({
+      type: 'enterArchive',
+      tab: '1',
+      side: 'right',
+      name: 'solid.7z',
+    });
+
+    await send({
+      type: 'delete',
+      tab: '1',
+      side: 'right',
+      folder: at('solid.7z'),
+      names: ['secret.txt'],
+      permanently: true,
+    });
+    await waitFor(
+      () => page.of('askPassword').length === 1,
+      'password prompt to open',
+    );
+    const active = page
+      .of('transfer')
+      .findLast((message) => message.view !== undefined)?.view;
+    assert.ok(active !== undefined);
+    await send({ type: 'stopTransfer', transfer: active.id });
+    await waitFor(
+      () => page.of('transfer').at(-1)?.view === undefined,
+      'stopped transfer to end without hanging on password prompt',
+    );
+    assert.deepStrictEqual(notices, []);
+
+    page.disposed = true;
+    await send({
+      type: 'delete',
+      tab: '1',
+      side: 'right',
+      folder: at('solid.7z'),
+      names: ['secret.txt'],
+      permanently: true,
+    });
+    await waitFor(
+      () => notices.length === 1,
+      'disposed page delete to fail instead of hanging',
+    );
+    assert.deepStrictEqual(notices, [
+      {
+        level: 'error',
+        message: strings.commander.deleteFromFailed(
+          at('solid.7z'),
+          strings.commander.noPasswordGiven,
+        ),
+      },
+    ]);
+  });
 });

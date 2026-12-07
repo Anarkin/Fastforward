@@ -20,16 +20,29 @@ export class ArchivePasswords {
     page: Page,
     file: string,
     wrong: boolean,
+    signal?: AbortSignal,
   ): Promise<boolean> {
     const { archives } = this.access;
-    if (archives === undefined) {
+    if (archives === undefined || page.disposed || signal?.aborted === true) {
       return false;
     }
     archives.usePassword(file, undefined);
     this.cancelPasswords(page);
     const ask = ++this.passwordAsks;
     const password = await new Promise<string | undefined>((resolve) => {
-      this.passwordsAsked.set(ask, { page, answer: resolve });
+      const onAbort = () => {
+        if (this.passwordsAsked.delete(ask)) {
+          resolve(undefined);
+        }
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
+      this.passwordsAsked.set(ask, {
+        page,
+        answer: (given) => {
+          signal?.removeEventListener('abort', onAbort);
+          resolve(given);
+        },
+      });
       post(page, {
         type: 'askPassword',
         ask,

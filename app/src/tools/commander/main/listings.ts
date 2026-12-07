@@ -13,6 +13,7 @@ import type { ElevatedFileSystem } from './elevated';
 import { reasonOf } from '../../../lib/main/reasons';
 import { type Pane, Sides, type Listing } from './sides';
 import { post } from './post';
+import { folderKey } from '../shared/paths';
 import { childToward, parentOf } from './folderPaths';
 import type { SideFlat } from './sideFlat';
 import { sizedEntry, type SideSizes } from './sideSizes';
@@ -75,6 +76,7 @@ export interface ListingsHost {
   readonly elevated: () => ElevatedFileSystem | undefined;
   readonly files: () => Promise<LocalFileSystem>;
   readonly saveQuietly: (saving: Promise<void>) => void;
+  readonly releaseArchives: (candidates: readonly string[]) => void;
 }
 
 export class Listings {
@@ -252,6 +254,9 @@ export class Listings {
       listing.archive === undefined ? this.binOff(folder) : false,
     ]);
     if (pane.asked !== asked || (how === 'refresh' && pane.folder !== folder)) {
+      if (listing.archive !== undefined) {
+        this.host.releaseArchives([listing.archive]);
+      }
       return;
     }
     const listedAsBefore =
@@ -287,17 +292,30 @@ export class Listings {
       this.host.saveQuietly(this.parts.savedSides.save(tab, side, folder));
     }
     const left = pane.folder !== folder;
+    const previousArchive = pane.archive;
     pane.folder = folder;
-    if (left) {
-      this.parts.copies.letGoOfCopies();
-      this.parts.tabNames.changed(tab);
-    }
     pane.hidden = hidden;
     pane.entries = listing.entries;
     pane.elevated = listing.elevated;
     pane.archive = listing.archive;
     pane.binOff = binOff;
     pane.landed = asked;
+    if (left) {
+      this.parts.copies.letGoOfCopies();
+      this.parts.tabNames.changed(tab);
+    }
+    if (
+      previousArchive !== undefined &&
+      previousArchive !== listing.archive &&
+      !(
+        listing.archive !== undefined &&
+        folderKey(listing.archive, this.access.platform).startsWith(
+          `${folderKey(previousArchive, this.access.platform)}${path.sep}`,
+        )
+      )
+    ) {
+      this.host.releaseArchives([previousArchive]);
+    }
     if (!listedAsBefore) {
       this.postListing(page, tab, side, pane, selected);
     }

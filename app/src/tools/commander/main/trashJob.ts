@@ -13,7 +13,7 @@ export function trashJob(
         listener.event(event);
       }
     };
-    const run = async (items: readonly string[]) => {
+    const run = async (items: readonly string[], target: string) => {
       const totalFiles = items.length;
       for (const [done, item] of items.entries()) {
         if (stopped) {
@@ -32,9 +32,17 @@ export function trashJob(
         try {
           await trash(item);
         } catch (error) {
+          const relative = path.relative(target, item);
+          const name =
+            relative === '' ||
+            relative === '..' ||
+            relative.startsWith(`..${path.sep}`) ||
+            path.isAbsolute(relative)
+              ? path.basename(item)
+              : relative;
           told({
             type: 'failed',
-            name: path.basename(item),
+            name,
             reason: reasonOf(error),
           });
         }
@@ -48,10 +56,12 @@ export function trashJob(
     return {
       send: (command) => {
         if (command.type === 'start') {
-          void run(command.plan.sources).then((wasStopped) => {
-            told({ type: 'done', stopped: wasStopped });
-            ended = true;
-          });
+          void run(command.plan.sources, command.plan.target).then(
+            (wasStopped) => {
+              told({ type: 'done', stopped: wasStopped });
+              ended = true;
+            },
+          );
         } else if (command.type === 'stop') {
           stopped = true;
         }

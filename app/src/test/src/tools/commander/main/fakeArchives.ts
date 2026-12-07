@@ -22,6 +22,8 @@ export function fakeArchives() {
     addRefused: undefined as string | undefined,
     addWarned: undefined as string | undefined,
     wrongPasswordLeavesEmpty: false,
+    removeChecksPassword: false,
+    addChecksPassword: false,
   };
   let extractions = 0;
   const opensHeld: { until: Promise<unknown> | undefined } = {
@@ -38,6 +40,10 @@ export function fakeArchives() {
   const changedInArchives: unknown[] = [];
   const freeAsked: (readonly string[])[] = [];
   const tested: string[] = [];
+  const releasedArchives: {
+    readonly candidates: readonly string[];
+    readonly kept: readonly string[];
+  }[] = [];
   const archiveTests = new Map<string, string>();
   const passwordRight = (archive: string) =>
     !secrets.has(archive) || passwords.get(archive) === secrets.get(archive);
@@ -55,6 +61,13 @@ export function fakeArchives() {
       return Promise.resolve({ kind: 'packed' });
     },
     remove: (archive, paths) => {
+      if (copies.removeChecksPassword && !passwordRight(archive.file)) {
+        return Promise.resolve({
+          kind: 'refused',
+          reason: 'Wrong password',
+          needsPassword: true,
+        });
+      }
       removedFromArchives.push([archive.file, paths]);
       return Promise.resolve({ kind: 'packed' });
     },
@@ -91,6 +104,13 @@ export function fakeArchives() {
       );
     },
     addItems: (archive, inner, from, items, options) => {
+      if (copies.addChecksPassword && !passwordRight(archive.file)) {
+        return Promise.resolve({
+          kind: 'refused',
+          reason: 'Wrong password',
+          needsPassword: true,
+        });
+      }
       changedInArchives.push(['add', archive.file, inner, from, items]);
       freeAsked.push(options?.free ?? []);
       return Promise.resolve(
@@ -246,6 +266,10 @@ export function fakeArchives() {
             inside.startsWith(`${archiveFile}${path.sep}`),
         ),
       ),
+    release: (candidates, kept) => {
+      releasedArchives.push({ candidates, kept });
+      return Promise.resolve();
+    },
   };
   return {
     archives,
@@ -261,6 +285,7 @@ export function fakeArchives() {
     changedInArchives,
     freeAsked,
     tested,
+    releasedArchives,
     archiveTests,
   };
 }

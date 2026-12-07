@@ -109,6 +109,34 @@ suite('Moving to the Recycle Bin', () => {
     assert.deepStrictEqual(events.at(-1), { type: 'done', stopped: true });
   });
 
+  test('names failed flat-view items relative to the plan target instead of dropping their subfolder', async () => {
+    const { events, connection } = started((item) =>
+      item.endsWith('locked')
+        ? Promise.reject(new Error('It is in use'))
+        : Promise.resolve(),
+    );
+
+    connection.send({
+      type: 'start',
+      plan: plan(['/folder/subA/a', '/folder/subB/locked']),
+    });
+    await waitFor(
+      () => events.some((event) => event.type === 'done'),
+      'the flat trash job to end',
+    );
+
+    assert.deepStrictEqual(
+      events.filter((event) => event.type === 'failed'),
+      [
+        {
+          type: 'failed',
+          name: path.join('subB', 'locked'),
+          reason: 'It is in use',
+        },
+      ],
+    );
+  });
+
   test('tells a path the Recycle Bin of Windows would take for another, as a name or a folder of it ending in a dot or a space, which Windows trims, so moving name. took name instead', () => {
     assert.deepStrictEqual(
       [

@@ -329,4 +329,36 @@ suite('Copying from one archive into another', () => {
     assert.deepStrictEqual(usedPasswords, [undefined]);
     assert.ok(calls.every(([kind]) => kind !== 'add'));
   });
+
+  test('forgets cached destination and source passwords when addItems or remove reports needsPassword', async () => {
+    assert.deepStrictEqual(
+      await copied(
+        archivesWith({
+          added: () =>
+            Promise.resolve({
+              kind: 'refused',
+              reason: 'Wrong password',
+              needsPassword: true,
+            }),
+        }),
+      ).done,
+      { kind: 'refused', reason: 'Wrong password', needsPassword: true },
+    );
+    assert.deepStrictEqual(calls.at(-1), ['password', target.file]);
+
+    const moved = await copied(
+      archivesWith({
+        removed: () =>
+          Promise.resolve({
+            kind: 'refused',
+            reason: 'Wrong password',
+            needsPassword: true,
+          }),
+      }),
+      { move: true },
+    ).done;
+    assert.strictEqual(moved.kind, 'packed');
+    assert.deepStrictEqual(calls.at(-1), ['password', source.file]);
+    assert.deepStrictEqual(usedPasswords, [undefined, undefined]);
+  });
 });

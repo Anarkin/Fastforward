@@ -1,8 +1,14 @@
 import * as assert from 'node:assert';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
+import {
+  folderIdOf,
+  folderIdOfSync,
+} from '../../../../../tools/commander/main/fileIds';
 import { FlatTree } from '../../../../../tools/commander/main/flatTree';
 import type { Entry } from '../../../../../tools/commander/shared/protocol';
+import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
 const root = path.resolve('/', 'Downloads');
 const at = (...names: string[]) => path.join(root, ...names);
@@ -453,5 +459,152 @@ suite('flatTree', () => {
     await flat.idle();
     assert.deepStrictEqual(taken(), []);
     assert.strictEqual(changes(), before);
+  });
+
+  test('re-reads a known subfolder when a watcher reports the folder itself', async () => {
+    const { flat, taken, listed } = tree({
+      [root]: [folder('photos')],
+      [at('photos')]: [file('cat.jpg')],
+    });
+    flat.start();
+    await flat.idle();
+    taken();
+
+    listed[at('photos')] = [file('cat.jpg'), file('dog.jpg')];
+    flat.changed('photos');
+    await flat.idle();
+    assert.deepStrictEqual(taken(), [`${under('photos')}: cat.jpg dog.jpg`]);
+
+    listed[at('photos')] = [file('dog.jpg')];
+    flat.changed(`photos${path.sep}`);
+    await flat.idle();
+    assert.deepStrictEqual(taken(), [`${under('photos')}: dog.jpg`]);
+  });
+
+  test('matches watcher paths case-insensitively on Windows and macOS', async () => {
+    const listed: Record<string, readonly Entry[]> = {
+      [root]: [folder('Photos')],
+      [at('Photos')]: [file('cat.jpg')],
+    };
+    const flat = new FlatTree(
+      root,
+      (each) => Promise.resolve(listed[each] ?? []),
+      () => {},
+      { platform: 'win32' },
+    );
+    flat.start();
+    await flat.idle();
+    flat.take();
+
+    listed[at('Photos')] = [file('cat.jpg'), file('dog.jpg')];
+    flat.changed(path.join('PHOTOS', 'dog.jpg'));
+    await flat.idle();
+    assert.deepStrictEqual(
+      flat
+        .take()
+        .map((each) => [each.under, each.entries.map((entry) => entry.name)]),
+      [[under('Photos'), ['cat.jpg', 'dog.jpg']]],
+    );
+  });
+
+  test('stops at bind-mount directory cycles identified by ancestor folder IDs', async () => {
+    const ids = new Map<string, string>([
+      [root, '1:1'],
+      [at('a'), '1:2'],
+      [at('a', 'loop'), '1:2'],
+      [at('a', 'loop', 'loop'), '1:2'],
+    ]);
+    const asked: string[] = [];
+    const flat = new FlatTree(
+      root,
+      (each) => {
+        asked.push(each);
+        if (asked.length > 10) {
+          return Promise.resolve([]);
+        }
+        if (each === root) {
+          return Promise.resolve([folder('a')]);
+        }
+        return Promise.resolve([file('one.txt'), folder('loop')]);
+      },
+      () => {},
+      { folderId: (each) => Promise.resolve(ids.get(each)) },
+    );
+    flat.start();
+    await flat.idle();
+
+    assert.deepStrictEqual(
+      flat
+        .take()
+        .map((each) => [each.under, each.entries.map((entry) => entry.name)]),
+      [
+        ['', []],
+        [under('a'), ['one.txt']],
+      ],
+    );
+    assert.ok(!asked.includes(at('a', 'loop', 'loop')));
+  });
+
+  test('preserves the live underByKey entry when a stale read of a case-renamed folder finishes late', async () => {
+    const listed: Record<string, readonly Entry[]> = {
+      [root]: [folder('Photos')],
+      [at('Photos')]: [file('cat.jpg')],
+    };
+    let holdOld: PromiseWithResolvers<void> | undefined;
+    const flat = new FlatTree(
+      root,
+      async (each) => {
+        if (each === at('Photos') && holdOld !== undefined) {
+          await holdOld.promise;
+        }
+        return listed[each] ?? [];
+      },
+      () => {},
+      { platform: 'win32' },
+    );
+    flat.start();
+    await flat.idle();
+    flat.take();
+
+    holdOld = Promise.withResolvers<void>();
+    flat.changed(path.join('Photos', 'cat.jpg'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    listed[root] = [folder('photos')];
+    listed[at('photos')] = [file('cat.jpg')];
+    flat.changed('photos');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    holdOld.resolve();
+    holdOld = undefined;
+    await flat.idle();
+    flat.take();
+
+    listed[at('photos')] = [file('cat.jpg'), file('dog.jpg')];
+    flat.changed(path.join('PHOTOS', 'dog.jpg'));
+    await flat.idle();
+    assert.deepStrictEqual(
+      flat
+        .take()
+        .map((each) => [each.under, each.entries.map((entry) => entry.name)]),
+      [[under('photos'), ['cat.jpg', 'dog.jpg']]],
+    );
+  });
+
+  test('resolves folder IDs through symlinked roots so bind-mount ancestor checks still match', async () => {
+    const base = tempFolder('folder-ids');
+    try {
+      const real = path.join(base, 'real');
+      const link = path.join(base, 'link');
+      fs.mkdirSync(real);
+      fs.symlinkSync(real, link, 'junction');
+      const realId = await folderIdOf(real);
+      const linkId = await folderIdOf(link);
+      assert.ok(realId !== undefined);
+      assert.strictEqual(linkId, realId);
+      assert.strictEqual(folderIdOfSync(link), realId);
+    } finally {
+      removeFolder(base);
+    }
   });
 });

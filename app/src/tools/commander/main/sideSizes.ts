@@ -1,6 +1,7 @@
 import type { Page } from '../../../shell/main/toolContract';
 import type { CommanderToHost, Entry } from '../shared/protocol';
 import type { Side } from '../shared/sides';
+import { folderIdOf } from './fileIds';
 import { FolderSizes, type FolderSize } from './folderSizes';
 import { listingWalker, type SizeWalker } from './sizeWalk';
 import { type Sizing, type Pane, type ShownPane, type Sides } from './sides';
@@ -67,7 +68,10 @@ export class SideSizes {
       sizes: new FolderSizes(
         pane.folder,
         (pane.elevated !== true && this.access.sizeWalker) ||
-          listingWalker(async (each) => (await this.host.listed(each)).entries),
+          listingWalker(
+            async (each) => (await this.host.listed(each)).entries,
+            folderIdOf,
+          ),
         () => this.sizesChanged(tab, side, sizing),
       ),
       flushing: undefined,

@@ -8,6 +8,7 @@ import type {
 import type { Side } from '../shared/sides';
 import type { WatchFolder } from '../../../lib/main/watch';
 import type { WatchTree } from './watchTree';
+import { folderIdOf } from './fileIds';
 import { FlatTree } from './flatTree';
 import {
   type Flat,
@@ -22,6 +23,7 @@ import { flushThrottled } from './throttledFlush';
 export interface SideFlatAccess {
   readonly watch: WatchFolder;
   readonly watchTree?: WatchTree;
+  readonly platform: NodeJS.Platform;
 }
 
 export interface SideFlatHost {
@@ -125,6 +127,10 @@ export class SideFlat {
       folder,
       async (each) => (await this.host.listed(each)).entries,
       () => this.flatChanged(tab, side, flat),
+      {
+        platform: this.access.platform,
+        ...(pane.archive === undefined && { folderId: folderIdOf }),
+      },
     );
     const flat: Flat = {
       walk: ++this.walks,
