@@ -1,16 +1,5 @@
 # AGENTS
 
-## Mandatory TDD for fixes
-
-- Write a failing test first, then make it pass.
-- Prove the root cause with the cheapest hack before building the real fix.
-
-## Mandatory code reviews
-
-- Before committing or handing off a non-trivial change set (skip trivial or mechanical edits), get sign-off from a fresh-context, read-only subagent on the parent's model and effort once targeted tests pass.
-- Give a neutral brief: check correctness, edge cases, invariants, docs, and test strength against the codebase.
-- Fix all verified Medium+ findings (Low optional) and re-verify with the same reviewer (max 5 rounds; if still disputed, take the safer call and note it).
-
 ## Protected files
 
 Do not change the following files without approval. If you think an update is necessary or would be beneficial, suggest it and wait for approval.
