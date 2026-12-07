@@ -10,6 +10,7 @@ import {
   type Fetchable,
   type Context,
   refsAlone,
+  whileRunning,
 } from './tabContext';
 import type { RemoteAccess } from './remoteWork';
 import type { RemoteTags } from './remoteTags';
@@ -62,17 +63,14 @@ export class Fetches {
     await this.refreshFetched(context, await this.fetchShown(context));
   }
 
-  async fetchShown(context: Context): Promise<Fetched> {
-    context.post({ type: 'fetching', running: true });
-    try {
-      return await this.fetchRemotes(
+  fetchShown(context: Context): Promise<Fetched> {
+    return whileRunning(context, 'fetching', () =>
+      this.fetchRemotes(
         context,
         this.access.log,
         this.access.core.notify(context),
-      );
-    } finally {
-      context.post({ type: 'fetching', running: false });
-    }
+      ),
+    );
   }
 
   async refreshFetched(context: Context, fetched: Fetched): Promise<void> {

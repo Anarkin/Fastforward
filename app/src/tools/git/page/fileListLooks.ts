@@ -5,7 +5,7 @@ import {
   shapedSample,
   textScaleOf,
 } from '../../../components/cells/page/listLooks';
-import { over, type Rgba } from './commitListLooks';
+import { over, type Rgba } from '../../../components/cells/page/cellColors';
 
 const changeKinds = [
   'added',

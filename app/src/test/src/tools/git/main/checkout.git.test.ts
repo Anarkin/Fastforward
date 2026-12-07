@@ -323,7 +323,7 @@ suite.concurrent('Operations checking out', () => {
     );
     assert.match(
       errors[1],
-      /^git merge --ff-only --no-overwrite-ignore refs\/remotes\/origin\/blocked failed: /,
+      /^git merge --ff-only --no-overwrite-ignore --end-of-options refs\/remotes\/origin\/blocked failed: /,
     );
   });
 
@@ -595,5 +595,27 @@ suite.concurrent('Operations checking out', () => {
       await repository.git('status', '--porcelain'),
       ' M same\n?? loose\n',
     );
+  });
+
+  test('refuses to check out and fast-forward a local branch onto a remote branch when the local branch tracks a local branch of the same name', async () => {
+    const repository = await copied();
+    await repository.git('branch', 'topic', a);
+    await repository.git('branch', 'origin/topic', a);
+    await repository.git('update-ref', 'refs/remotes/origin/topic', c);
+    await repository.git('config', 'branch.topic.remote', '.');
+    await repository.git(
+      'config',
+      'branch.topic.merge',
+      'refs/heads/origin/topic',
+    );
+    const { checkedOut, notices } = await checkOut(repository, {
+      kind: 'remote',
+      name: 'origin/topic',
+    });
+    assert.strictEqual(checkedOut, false);
+    assert.strictEqual(notices.length, 1);
+    assert.strictEqual(notices[0][0], 'info');
+    assert.strictEqual(await head(repository), 'main');
+    assert.deepStrictEqual(await repository.resolve('topic'), [a]);
   });
 });

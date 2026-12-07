@@ -247,7 +247,7 @@ suite('Git tool pulling', () => {
       takeErrorsLogged(
         logged,
         /^Pulling failed$/,
-        /^git merge --ff-only --no-overwrite-ignore [0-9a-f]{40} failed: /,
+        /^git merge --ff-only --no-overwrite-ignore --end-of-options [0-9a-f]{40} failed: /,
       );
       await repository.git('checkout', '--', 'shared');
     }
@@ -270,7 +270,7 @@ suite('Git tool pulling', () => {
       takeErrorsLogged(
         logged,
         /^Pulling failed$/,
-        /^git merge --ff-only --no-overwrite-ignore [0-9a-f]{40} failed: /,
+        /^git merge --ff-only --no-overwrite-ignore --end-of-options [0-9a-f]{40} failed: /,
       );
     } finally {
       fs.writeFileSync(exclude, excluded);

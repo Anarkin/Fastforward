@@ -1,3 +1,4 @@
+import { over, type Rgba } from '../../../components/cells/page/cellColors';
 import { layerOf } from '../../../components/cells/page/cellLook';
 import { graphColors } from '../shared/protocol';
 import {
@@ -7,8 +8,6 @@ import {
   textScaleOf,
 } from '../../../components/cells/page/listLooks';
 import { color } from './graphLanes';
-
-export type Rgba = ReturnType<typeof layerOf>;
 
 export interface Looks {
   readonly ground: Rgba;
@@ -36,23 +35,6 @@ export interface Looks {
   readonly bold: string;
   readonly lanes: readonly Rgba[];
 }
-
-export const over = (base: Rgba, layer: Rgba): Rgba => [
-  Math.round(base[0] + (layer[0] - base[0]) * layer[3]),
-  Math.round(base[1] + (layer[1] - base[1]) * layer[3]),
-  Math.round(base[2] + (layer[2] - base[2]) * layer[3]),
-  1,
-];
-
-export const packed = (rgba: Rgba): number => {
-  const [red, green, blue] = rgba.map(Math.round);
-  return ((255 << 24) | (blue << 16) | (green << 8) | red) >>> 0;
-};
-
-export const cssOf = (rgba: Rgba): string => {
-  const [red, green, blue] = rgba.map(Math.round);
-  return `rgb(${red} ${green} ${blue})`;
-};
 
 export function looksOf(list: HTMLElement, scale: number): Looks {
   const probe = probed(

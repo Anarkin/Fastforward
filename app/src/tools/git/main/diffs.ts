@@ -95,6 +95,7 @@ export class Diffs {
     }
     const { gitPath, root } = context;
     const onDisk = workingTreeSide(hash) && context.tab.area !== 'staged';
+    const diskSide = workingTreeDiffOf(hash)?.reverse ? 'old' : 'new';
     return decodedPatch(patch, {
       blobsOf: async (ids) => {
         const found = new Map<string, Buffer>();
@@ -118,6 +119,7 @@ export class Diffs {
       hunksOf: (old, changed) =>
         decodedHunks(gitPath, this.decodedCopies, old, changed, scope),
       codePage: await systemCodePage(process.platform),
+      diskSide,
     });
   }
 
@@ -469,19 +471,23 @@ export class Diffs {
     const prefetching = { hash, controller: new AbortController() };
     tab.prefetching = prefetching;
     const { signal } = prefetching.controller;
-    let read: ReadPatch;
+    let patch: string;
     try {
-      read = await this.budgetedPatch(context, hash, signal);
+      const read = await this.budgetedPatch(context, hash, signal);
+      void this.shell().track(read.exited);
+      patch = await this.decoded(
+        context,
+        hash,
+        read.patch,
+        { ignoreWhitespace: this.storage.preferences.ignoreWhitespace },
+        signal,
+      );
     } catch (error) {
       if (signal.aborted) {
         return;
       }
       throw error;
     }
-    void this.shell().track(read.exited);
-    const patch = await this.decoded(context, hash, read.patch, {
-      ignoreWhitespace: this.storage.preferences.ignoreWhitespace,
-    });
     if (!signal.aborted) {
       context.post({ type: 'prefetchedDiff', hash, patch });
     }
@@ -646,10 +652,16 @@ export class Diffs {
           ),
         );
       }
-      patch = await this.decoded(context, hash, patch, {
-        entireFile,
-        ignoreWhitespace: ignoreWhitespace && whitespaceOnly.length === 0,
-      });
+      patch = await this.decoded(
+        context,
+        hash,
+        patch,
+        {
+          entireFile,
+          ignoreWhitespace: ignoreWhitespace && whitespaceOnly.length === 0,
+        },
+        loading.signal,
+      );
     } catch (error) {
       if (loading.signal.aborted) {
         return;

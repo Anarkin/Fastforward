@@ -1,17 +1,21 @@
 import { plainOf } from '../../../../../lib/shared/sentences';
 import * as assert from 'node:assert';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import {
   pushToUpstream,
   type Pushed,
 } from '../../../../../tools/git/main/push';
+import { readPushTarget } from '../../../../../tools/git/main/pushTarget';
+import { pushRef } from '../../../../../tools/git/main/transfers';
 import {
   tempRepository,
   type TempRepository,
 } from '../../../../helpers/repositories';
 import { recordingLog } from '../../../../helpers/stub';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
+import { withEnv } from '../../../../helpers/env';
 
 type Notices = (readonly ['info' | 'error', string])[];
 
@@ -128,6 +132,55 @@ suite.concurrent('Operations pushing', () => {
     await pushesNothing(
       repository,
       '"follower" tracks the local branch "main", so it has no remote to push to',
+    );
+  });
+
+  test('treats a branch with merge config but no remote config as having no upstream, and strips disambiguated remotes/ prefixes from push tracking names', async () => {
+    const repository = await copied();
+    await repository.git('remote', 'rename', 'origin', 'up');
+    await repository.git('config', 'branch.main.merge', 'refs/heads/main');
+    assert.deepStrictEqual(
+      await readPushTarget(repository.gitPath, repository.root),
+      { kind: 'none', branch: 'main' },
+    );
+
+    await repository.git('remote', 'rename', 'up', 'origin');
+    await repository.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    await repository.git('branch', '--set-upstream-to=origin/main', 'main');
+    await repository.git('branch', 'origin/main', 'HEAD');
+    await repository.git('config', 'push.default', 'current');
+    const target = await readPushTarget(repository.gitPath, repository.root);
+    assert.strictEqual(target.kind, 'found');
+    assert.strictEqual(target.name, 'origin/main');
+  });
+});
+
+suite('Operations pushing with locale', () => {
+  test('pushes with git messages in English while keeping the user locale for ssh and hooks', async () => {
+    const repository = await copied();
+    const seen = path
+      .join(repository.root, '.git', 'push-locale.txt')
+      .replaceAll('\\', '/');
+    await repository.git('remote', 'add', 'gone', 'ssh://gone.invalid/x');
+    await repository.git(
+      'config',
+      'core.sshCommand',
+      `echo "[$LANGUAGE][$LC_ALL]" > '${seen}'; false`,
+    );
+    await withEnv({ LANGUAGE: 'de', LC_ALL: 'de_DE.UTF-8' }, () =>
+      assert.rejects(
+        pushRef(
+          repository.gitPath,
+          repository.root,
+          'gone',
+          'refs/heads/main',
+          'refs/heads/main',
+        ),
+      ),
+    );
+    assert.strictEqual(
+      fs.readFileSync(seen, 'utf8').trim(),
+      '[C][de_DE.UTF-8]',
     );
   });
 });

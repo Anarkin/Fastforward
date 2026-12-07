@@ -23,18 +23,14 @@ import { useCommitPointer } from './commitPointer';
 import type { RowHit } from './commitHits';
 import { CommitCanvas } from './commitCanvas';
 import {
-  keptLooksOf,
+  bubbleShapesOf,
+  freshRowLook,
+  keptIn,
   lookIn,
   type KeptLooks,
   type RowLook,
 } from './commitLooks';
 import { BubbleShapes } from './bubbleShapes';
-import {
-  looksOn,
-  shapeKey,
-  type ActionKey,
-  type BubbleLook,
-} from './bubbleLooks';
 import {
   activeColumnOf,
   layoutSelectionOf,
@@ -57,7 +53,7 @@ import { useCappedScroll } from './cappedVirtualizer';
 import { FileFilterField } from './filesFilterField';
 import { foundCount, steppedCommit } from './commitFilter';
 import { useCommitFilter } from './commitFiltering';
-import { filterRanges, searchFilter } from '../../../lib/shared/filter';
+import { searchFilter } from '../../../lib/shared/filter';
 import { useBinding } from '../../../lib/page/shortcuts';
 import { realHeight, scrollCap } from './cappedScroll';
 import {
@@ -92,8 +88,6 @@ import {
   drawnRows,
   crowdedResize,
 } from './commitListRows';
-import { selectionClasses } from './commitListItems';
-import { formatDate } from '../../../lib/page/dates';
 import { BubbleLab } from './bubbleLab';
 import { indentOf, rowIndent } from './bubbleLines';
 import { useCommitSurroundings, useCrowdedBubbles } from './crowdedBubbles';
@@ -113,31 +107,6 @@ const noVersion = () => 0;
 const noSelect = () => {};
 
 const openingRows = 20;
-
-function keptIn(
-  kept: { current: KeptLooks | undefined },
-  parts: readonly unknown[],
-): KeptLooks {
-  kept.current = keptLooksOf(kept.current, parts);
-  return kept.current;
-}
-
-function bubbleShapesOf(
-  looks: readonly (RowLook | undefined)[],
-): Map<string, BubbleLook> {
-  const shapes = new Map<string, BubbleLook>();
-  for (const look of looks) {
-    if (look?.kind === 'commit') {
-      for (const { look: bubble } of look.bubbles) {
-        const key = shapeKey(bubble);
-        if (!shapes.has(key)) {
-          shapes.set(key, { ...bubble, text: '' });
-        }
-      }
-    }
-  }
-  return shapes;
-}
 
 const ignoreScrolls = () => undefined;
 
@@ -549,66 +518,25 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
     ) {
       looksKept.looks.delete(index);
     }
-    return lookIn(looksKept, index, freshLookOf);
-  };
-
-  const freshLookOf = (index: number): RowLook | undefined => {
-    if (hasWorkingTree && index === 0) {
-      const sides = selectionClasses(workingTreeHash, selected);
-      return {
-        kind: 'workingTree',
-        text: strings.commits.uncommittedChanges(workingTree),
-        empty: workingTree === 0,
-        selected: sides.includes('selected'),
-        compareFrom: sides.includes('compare-from'),
-      };
-    }
-    const commit = history?.at(index - offset);
-    if (!commit) {
-      return { kind: 'placeholder' };
-    }
-    const sides = selectionClasses(commit.hash, selected);
-    return {
-      kind: 'commit',
-      bubbles: looksOn(commit.hash, around).map((bubble) => {
-        const checkedOut =
-          bubble.kind === 'head' ||
-          (bubble.kind === 'branch' && bubble.text === around.head);
-        const running: ActionKey[] =
-          bubble.kind === 'tag'
-            ? pushingTag.includes(bubble.text)
-              ? ['push']
-              : []
-            : bubble.kind === 'branch'
-              ? [
-                  ...((
-                    checkedOut ? pulling : pullingBranch.includes(bubble.text)
-                  )
-                    ? (['pull'] as const)
-                    : []),
-                  ...((
-                    checkedOut ? pushing : pushingBranch.includes(bubble.text)
-                  )
-                    ? (['push'] as const)
-                    : []),
-                ]
-              : [];
-        return { look: bubble, checkedOut, running };
+    return lookIn(looksKept, index, (at) =>
+      freshRowLook(at, {
+        hasWorkingTree,
+        workingTree,
+        history,
+        offset,
+        selected,
+        headCommit,
+        around,
+        bubbleRows,
+        words,
+        dateFormat,
+        pulling,
+        pushing,
+        pullingBranch,
+        pushingBranch,
+        pushingTag,
       }),
-      lines: bubbleRows.get(index - offset),
-      ...(words !== undefined && {
-        marks: {
-          subject: filterRanges(commit.subject, words),
-          author: filterRanges(commit.authorName, words),
-        },
-      }),
-      subject: commit.subject,
-      author: commit.authorName,
-      date: formatDate(commit.commitDate, dateFormat),
-      checkedOut: commit.hash === headCommit,
-      selected: sides.includes('selected'),
-      compareFrom: sides.includes('compare-from'),
-    };
+    );
   };
 
   const hashOf = (index: number): string | undefined =>
@@ -654,7 +582,7 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
               const next =
                 filtering.found &&
                 steppedCommit(filtering.found, sidesOf(selected).at(-1), step);
-              if (next !== undefined) {
+              if (next !== undefined && next !== selected) {
                 onSelect(next, true);
               }
             }}

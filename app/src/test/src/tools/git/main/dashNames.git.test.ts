@@ -3,9 +3,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import {
+  aheadBehind,
   commitOf as branchCommitOf,
   fastForward,
   moveBranch,
+  onNoRef,
 } from '../../../../../tools/git/main/branches';
 import { cloneRepository } from '../../../../../tools/git/main/clone';
 import { blobAt, commitOf } from '../../../../../tools/git/main/objects';
@@ -203,6 +205,41 @@ suite(
       } finally {
         await repository.git('switch', '-q', 'main');
         await repository.git('branch', '-D', 'diverged');
+      }
+    });
+
+    test('counts ahead/behind, fast-forwards, and checks unreachable commits for refs starting with a dash', async () => {
+      assert.deepStrictEqual(
+        await aheadBehind(
+          repository.gitPath,
+          repository.root,
+          '--detach',
+          'main',
+        ),
+        { ahead: 0, behind: 1 },
+      );
+      assert.deepStrictEqual(
+        await aheadBehind(
+          repository.gitPath,
+          repository.root,
+          '--not-a-branch',
+          'main',
+        ),
+        { ahead: 0, behind: 0 },
+      );
+      await repository.git('update-ref', 'refs/heads/--no-ff', newer);
+      await repository.git('switch', '-q', '-c', 'behind-dash', older);
+      try {
+        await fastForward(repository.gitPath, repository.root, '--no-ff');
+        assert.strictEqual(await head(), newer);
+        assert.deepStrictEqual(
+          await onNoRef(repository.gitPath, repository.root, '--detach'),
+          [],
+        );
+      } finally {
+        await repository.git('switch', '-q', 'main');
+        await repository.git('branch', '-D', 'behind-dash');
+        await repository.git('update-ref', '-d', 'refs/heads/--no-ff');
       }
     });
   },

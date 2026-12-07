@@ -122,6 +122,11 @@ export class TabPosts {
       refs ?? this.contexts.refsOf(context),
       remoteDefaultBranches(context.gitPath, context.root),
     ]);
+    const latest = this.storage.bookmarksOf(context.repository);
+    if (latest !== undefined) {
+      context.post({ type: 'bookmarks', bookmarks: latest });
+      return;
+    }
     const bookmarks = defaultBookmarks(listed, defaults);
     if (head?.commit !== undefined) {
       this.save(this.storage.setBookmarks(context.repository, bookmarks));

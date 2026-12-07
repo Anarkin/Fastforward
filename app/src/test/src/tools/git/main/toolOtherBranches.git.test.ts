@@ -478,4 +478,51 @@ suite('Git tool pulling and pushing other branches', () => {
     assert.deepStrictEqual(await send('pushBranch', '--mirror', 'error'), []);
     assert.strictEqual(await onRemote('nowhere'), undefined);
   });
+
+  test('keeps a branch marked busy when overlapping pushBranch calls target the same branch', async () => {
+    await repository.git('branch', 'dup', 'main');
+    const firstGate = gate();
+    const secondGate = gate();
+    let calls = 0;
+    const restore = Reflect.get(
+      holderOf(view, 'afterRemoteWork'),
+      'afterRemoteWork',
+    );
+    stubMethod(view, 'afterRemoteWork', async (original, ...args) => {
+      calls += 1;
+      const call = calls;
+      if (call === 1) {
+        await firstGate.opened;
+      } else {
+        await secondGate.opened;
+      }
+      return original(...args);
+    });
+    try {
+      page.clear();
+      const first = send('pushBranch', 'dup');
+      await waitFor(() => calls === 1, 'the first dup push to start');
+      const second = send('pushBranch', 'dup');
+      await waitFor(() => calls === 2, 'the second dup push to start');
+      firstGate.open();
+      await first;
+      assert.deepStrictEqual(page.messages.flatMap(running), [
+        'pushingBranch dup',
+      ]);
+      secondGate.open();
+      await second;
+      assert.deepStrictEqual(page.messages.flatMap(running), [
+        'pushingBranch dup',
+        'pushingBranch',
+      ]);
+    } finally {
+      firstGate.open();
+      secondGate.open();
+      Reflect.set(
+        holderOf(view, 'afterRemoteWork'),
+        'afterRemoteWork',
+        restore,
+      );
+    }
+  });
 });

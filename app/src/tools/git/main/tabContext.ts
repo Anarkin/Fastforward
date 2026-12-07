@@ -12,6 +12,8 @@ import type { TabState } from './tabState';
 import type { Changed } from './watch';
 import type { Watcher } from './watchFolders';
 
+export type Running = 'fetching' | 'pulling' | 'pushing' | 'applyingSolo';
+
 export type RunningOn = 'pushingTag' | 'pullingBranch' | 'pushingBranch';
 
 export interface TabWork extends TabState {
@@ -29,7 +31,8 @@ export interface TabWork extends TabState {
   selection: number | undefined;
   navigating: Promise<void>;
   movingHead: Promise<void>;
-  runningOn: Record<RunningOn, Set<string>>;
+  running: Record<Running, number>;
+  runningOn: Record<RunningOn, Map<string, number>>;
   diffRequest: number;
   filesOwed: boolean;
   diffOwed: boolean;
@@ -96,6 +99,27 @@ export function abortLoading(tab: TabWork): void {
   tab.loadingSelection = new AbortController();
   tab.filesOwed = false;
   tab.diffOwed = false;
+}
+
+export async function whileRunning<T>(
+  context: Context,
+  type: Running,
+  work: () => Promise<T>,
+): Promise<T> {
+  const count = context.tab.running[type];
+  context.tab.running[type] = count + 1;
+  if (count === 0) {
+    context.post({ type, running: true });
+  }
+  try {
+    return await work();
+  } finally {
+    const left = context.tab.running[type] - 1;
+    context.tab.running[type] = left;
+    if (left === 0) {
+      context.post({ type, running: false });
+    }
+  }
 }
 
 export function notInHistory(context: Context, hash: string): void {

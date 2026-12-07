@@ -58,6 +58,8 @@ async function scrollingList(
     readonly scroll: (top: number) => Promise<void>;
     readonly filter: (found: readonly string[]) => Promise<void>;
     readonly select: (hash: string) => Promise<void>;
+    readonly selected: () => string | undefined;
+    readonly step: (direction: 'previous' | 'next') => Promise<void>;
     readonly top: () => number;
     readonly told: () => ToldPlace | undefined;
   }) => Promise<void>,
@@ -214,6 +216,18 @@ async function scrollingList(
           store.setState({ tab: { ...store.getState().tab, hash } });
         });
       },
+      selected: () => store.getState().tab.hash,
+      step: async (direction) => {
+        const buttons = main.querySelectorAll<HTMLButtonElement>(
+          '.search-steps button',
+        );
+        const button = direction === 'previous' ? buttons[0] : buttons[1];
+        assert.ok(button);
+        await act(async () => {
+          button.click();
+        });
+        await listSettled();
+      },
       top: () => list().scrollTop,
       told: () => told.at(-1),
     });
@@ -260,6 +274,18 @@ suite('Commit list places', () => {
       await show('a', history, { index: 900 });
       assert.strictEqual(top(), 20 * commitRowHeight);
       assert.deepStrictEqual(told(), whole);
+    });
+  });
+
+  test('keeps a single matching filtered commit selected when stepping to next or previous match', async () => {
+    await scrollingList(async ({ show, filter, select, selected, step }) => {
+      await show('a', longHistory('a'));
+      await filter(['a5']);
+      await select('a5');
+      await step('next');
+      assert.strictEqual(selected(), 'a5');
+      await step('previous');
+      assert.strictEqual(selected(), 'a5');
     });
   });
 });

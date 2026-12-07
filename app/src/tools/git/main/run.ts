@@ -65,9 +65,10 @@ interface RunOptions {
   readonly onActivity?: () => void;
   readonly progress?: boolean;
   readonly unbounded?: boolean;
+  readonly maxOutput?: number;
 }
 
-const maxOutput = 256 * 1024 * 1024;
+export const maxGitOutput = 256 * 1024 * 1024;
 
 const progressLine = /\d+% \(\d+\/\d+\)|^(remote: )?[^:]+: \d+, [^,]+\.$/;
 
@@ -178,6 +179,7 @@ function runGitOnce(
     onActivity,
     progress = false,
     unbounded = false,
+    maxOutput = maxGitOutput,
   }: RunOptions,
   startsAgain: boolean,
 ): Promise<Buffer | typeof ranNothing> {
@@ -322,7 +324,10 @@ function runGitOnce(
       const reason = error
         ? strings.errors.gitFailed(command, error.message)
         : tooLarge
-          ? strings.errors.gitOutputTooLarge(command, maxOutput / 1024 / 1024)
+          ? strings.errors.gitOutputTooLarge(
+              command,
+              Math.round(maxOutput / 1024 / 1024),
+            )
           : stoppedBy !== null
             ? strings.errors.gitStoppedBy(command, stoppedBy)
             : strings.errors.gitExited(command, code);

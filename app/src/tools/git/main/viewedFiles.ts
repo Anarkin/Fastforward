@@ -12,7 +12,7 @@ import { repositoryFile } from './files';
 import { lstatFollowingNoLink, lstatIfThere } from './fileStats';
 import { blobAt, blobOf, readObjects } from './objects';
 
-const maxViewedSize = 256 * 1024 * 1024;
+export const maxViewedSize = 256 * 1024 * 1024;
 
 export type ViewedFile =
   | { readonly kind: 'file'; readonly file: string }
@@ -35,15 +35,22 @@ export async function viewedFile(
     return { kind: 'missing' };
   }
   const copy = join(copies, blob.toLowerCase(), copyName(basename(file)));
-  const copying = copiesBeingWritten.get(copy);
+  const key = copyKey(copy);
+  const copying = copiesBeingWritten.get(key);
   if (copying !== undefined) {
     return copying;
   }
   const written = copied(gitPath, cwd, blob, copy).finally(() =>
-    copiesBeingWritten.delete(copy),
+    copiesBeingWritten.delete(key),
   );
-  copiesBeingWritten.set(copy, written);
+  copiesBeingWritten.set(key, written);
   return written;
+}
+
+function copyKey(file: string): string {
+  return process.platform === 'win32' || process.platform === 'darwin'
+    ? file.toLowerCase()
+    : file;
 }
 
 const copiesBeingWritten = new Map<string, Promise<ViewedFile>>();
@@ -99,7 +106,12 @@ async function copied(
   }
   await fs.mkdir(dirname(copy), { recursive: true });
   const written = `${copy}.part`;
-  await fs.writeFile(written, read.content);
-  await fs.rename(written, copy);
+  try {
+    await fs.writeFile(written, read.content);
+    await fs.rename(written, copy);
+  } catch (error) {
+    await fs.rm(written, { force: true }).catch(() => undefined);
+    throw error;
+  }
   return { kind: 'file', file: copy };
 }

@@ -1,7 +1,7 @@
 import { fsPromises as fs } from '../../../lib/main/files';
 import { join } from 'node:path';
 import { gitDirOf } from './gitDir';
-import { runningGits, runGit, runGitBytes } from './run';
+import { maxGitOutput, runningGits, runGit, runGitBytes } from './run';
 import { isFullHash } from '../../../lib/shared/hashes';
 import { indexRev, revObject } from '../shared/fileRevs';
 
@@ -342,6 +342,12 @@ export function parseBatchObjects(output: Buffer, count: number): ObjectRead[] {
   return read;
 }
 
+const batchHeaderOverhead = 256;
+
+export function batchMaxOutput(count: number, limit: number): number {
+  return Math.max(maxGitOutput, count * (limit + batchHeaderOverhead));
+}
+
 async function objectsRead(
   gitPath: string,
   cwd: string,
@@ -365,7 +371,11 @@ async function objectsRead(
       '-Z',
       `--filter=blob:limit=${limit + 1}`,
     ],
-    { input: names.map((name) => `${name}\0`).join(''), signal },
+    {
+      input: names.map((name) => `${name}\0`).join(''),
+      signal,
+      maxOutput: batchMaxOutput(names.length, limit),
+    },
   );
   return parseBatchObjects(output, names.length);
 }

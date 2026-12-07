@@ -127,13 +127,19 @@ function withRemote(ref: RefInfo, remotes: readonly string[]): RefInfo {
   return remote === undefined ? ref : { ...ref, remote };
 }
 
+export function upstreamName(full: string, short: string): string {
+  return full.startsWith('refs/remotes/')
+    ? full.slice('refs/remotes/'.length)
+    : short;
+}
+
 async function listRefs(
   gitPath: string,
   root: string,
 ): Promise<{ refs: RefInfo[]; dates: Map<string, number> }> {
   const output = await runGit(gitPath, root, [
     'for-each-ref',
-    '--format=%(refname)%00%(objectname)%00%(objecttype)%00%(*objectname)%00%(*objecttype)%00%(committerdate:unix)%00%(*committerdate:unix)%00%(symref)%00%(upstream:short)%00%(upstream:track,nobracket)',
+    '--format=%(refname)%00%(objectname)%00%(objecttype)%00%(*objectname)%00%(*objecttype)%00%(committerdate:unix)%00%(*committerdate:unix)%00%(symref)%00%(upstream)%00%(upstream:short)%00%(upstream:track,nobracket)',
     'refs/heads',
     'refs/remotes',
     'refs/tags',
@@ -149,7 +155,8 @@ async function listRefs(
       date,
       peeledDate,
       symref,
-      upstream,
+      upstreamRef,
+      upstreamShort,
       track,
     ] = splitNul(line);
     if (!refname || !object || (peeled ? peeledType : type) !== 'commit') {
@@ -159,6 +166,10 @@ async function listRefs(
     dates.set(commit, Number(peeled ? peeledDate : date));
     if (refname.startsWith('refs/heads/')) {
       const name = refname.slice('refs/heads/'.length);
+      const upstream =
+        upstreamRef || upstreamShort
+          ? upstreamName(upstreamRef ?? '', upstreamShort ?? '')
+          : '';
       return [
         upstream
           ? {

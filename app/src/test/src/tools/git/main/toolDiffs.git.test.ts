@@ -295,4 +295,39 @@ suite('Git tool showing diffs', () => {
       assert.strictEqual(view.page.last('layout')?.ignoreWhitespace, false);
     });
   });
+
+  test('ignores AbortError when a prefetched diff is aborted during decoding', async () => {
+    await withView(log, [long.root], async (view) => {
+      const held = gate();
+      let decoding = false;
+      stubMethod(view.view, 'decoded', async (original, ...args) => {
+        if (!decoding) {
+          const signal = args[4];
+          decoding = true;
+          await held.opened;
+          if (signal instanceof AbortSignal) {
+            signal.throwIfAborted();
+          }
+          return '';
+        }
+        return original(...args);
+      });
+      view.page.clear();
+      const prefetching = view.connection.receive({
+        type: 'prefetchDiff',
+        root: long.root,
+        hash: second,
+      });
+      await waitFor(() => decoding, 'prefetchDiff to enter decoded');
+      await view.connection.receive({
+        type: 'selectCommit',
+        root: long.root,
+        hash: second,
+      });
+      held.open();
+      await prefetching;
+      assert.strictEqual(view.page.last('error'), undefined);
+      assert.strictEqual(view.page.last('prefetchedDiff'), undefined);
+    });
+  });
 });

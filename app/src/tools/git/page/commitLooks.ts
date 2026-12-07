@@ -1,5 +1,19 @@
+import { formatDate } from '../../../lib/page/dates';
+import { filterRanges, type Filter } from '../../../lib/shared/filter';
+import { strings } from '../../../lib/shared/strings';
 import type { FindRange } from '../../../lib/shared/textMatches';
+import { workingTreeHash } from '../shared/protocol';
+import {
+  looksOn,
+  shapeKey,
+  type ActionKey,
+  type BubbleLook,
+  type CommitSurroundings,
+} from './bubbleLooks';
+import type { CommitHistory } from './commitHistory';
 import type { ShownBubble } from './commitHits';
+import { selectionClasses } from './commitListItems';
+import type { CrowdLayout } from './crowdLayout';
 
 export type RowLook =
   | {
@@ -68,4 +82,121 @@ export function lookIn(
       : look;
   kept.looks.set(index, shown);
   return shown;
+}
+
+export function keptIn(
+  kept: { current: KeptLooks | undefined },
+  parts: readonly unknown[],
+): KeptLooks {
+  kept.current = keptLooksOf(kept.current, parts);
+  return kept.current;
+}
+
+export function bubbleShapesOf(
+  looks: readonly (RowLook | undefined)[],
+): Map<string, BubbleLook> {
+  const shapes = new Map<string, BubbleLook>();
+  for (const look of looks) {
+    if (look?.kind === 'commit') {
+      for (const { look: bubble } of look.bubbles) {
+        const key = shapeKey(bubble);
+        if (!shapes.has(key)) {
+          shapes.set(key, { ...bubble, text: '' });
+        }
+      }
+    }
+  }
+  return shapes;
+}
+
+export interface RowLookContext {
+  readonly hasWorkingTree: boolean;
+  readonly workingTree: number | undefined;
+  readonly history: CommitHistory | undefined;
+  readonly offset: number;
+  readonly selected: string | undefined;
+  readonly headCommit: string | undefined;
+  readonly around: CommitSurroundings;
+  readonly bubbleRows: CrowdLayout;
+  readonly words: Filter | undefined;
+  readonly dateFormat: Parameters<typeof formatDate>[1];
+  readonly pulling: boolean;
+  readonly pushing: boolean;
+  readonly pullingBranch: readonly string[];
+  readonly pushingBranch: readonly string[];
+  readonly pushingTag: readonly string[];
+}
+
+export function freshRowLook(
+  index: number,
+  {
+    hasWorkingTree,
+    workingTree,
+    history,
+    offset,
+    selected,
+    headCommit,
+    around,
+    bubbleRows,
+    words,
+    dateFormat,
+    pulling,
+    pushing,
+    pullingBranch,
+    pushingBranch,
+    pushingTag,
+  }: RowLookContext,
+): RowLook | undefined {
+  if (hasWorkingTree && index === 0) {
+    const sides = selectionClasses(workingTreeHash, selected);
+    return {
+      kind: 'workingTree',
+      text: strings.commits.uncommittedChanges(workingTree ?? 0),
+      empty: workingTree === 0,
+      selected: sides.includes('selected'),
+      compareFrom: sides.includes('compare-from'),
+    };
+  }
+  const commit = history?.at(index - offset);
+  if (!commit) {
+    return { kind: 'placeholder' };
+  }
+  const sides = selectionClasses(commit.hash, selected);
+  return {
+    kind: 'commit',
+    bubbles: looksOn(commit.hash, around).map((bubble) => {
+      const checkedOut =
+        bubble.kind === 'head' ||
+        (bubble.kind === 'branch' && bubble.text === around.head);
+      const running: ActionKey[] =
+        bubble.kind === 'tag'
+          ? pushingTag.includes(bubble.text)
+            ? ['push']
+            : []
+          : bubble.kind === 'branch'
+            ? [
+                ...((checkedOut ? pulling : pullingBranch.includes(bubble.text))
+                  ? (['pull'] as const)
+                  : []),
+                ...((checkedOut ? pushing : pushingBranch.includes(bubble.text))
+                  ? (['push'] as const)
+                  : []),
+              ]
+            : [];
+      return { look: bubble, checkedOut, running };
+    }),
+    lines: bubbleRows.get(index - offset),
+    ...(words !== undefined && {
+      marks: {
+        subject: filterRanges(commit.subject, words),
+        author: filterRanges(commit.authorName, words),
+      },
+    }),
+    subject: commit.subject,
+    author: commit.authorName,
+    date: formatDate(commit.commitDate, dateFormat),
+    checkedOut: commit.hash === headCommit,
+    selected: sides.includes('selected'),
+    compareFrom: sides.includes('compare-from'),
+  };
 }

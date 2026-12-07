@@ -37,12 +37,11 @@ import { laneMiddle } from './graphShapes';
 import { graphShapes, type GraphRowPlace } from './graphShapes';
 import {
   cssOf,
-  looksOf,
   over,
-  packed,
-  type Looks,
+  packedOf,
   type Rgba,
-} from './commitListLooks';
+} from '../../../components/cells/page/cellColors';
+import { looksOf, type Looks } from './commitListLooks';
 import { seenShapesOf, shapesOf, type SeenShape } from './graphSeen';
 import {
   barsOf,
@@ -303,7 +302,7 @@ export function CommitCanvas({
                 markLeft,
               Math.round((top + looks.markTop + looks.markHeight) * scale) -
                 Math.round((top + looks.markTop) * scale),
-              packed(looks.markGround),
+              packedOf(looks.markGround),
             );
           }
           const tile = runs.tile(
@@ -325,7 +324,7 @@ export function CommitCanvas({
               tile.v,
               tile.width,
               tileHeight,
-              packed(pieceGround),
+              packedOf(pieceGround),
             );
           }
         }
@@ -431,7 +430,7 @@ export function CommitCanvas({
                 tile.v,
                 tile.width,
                 tileHeight,
-                packed(ground),
+                packedOf(ground),
               );
               record.texts.push({ text: shownText, x: left, y: lineTop });
             }
@@ -473,7 +472,7 @@ export function CommitCanvas({
           : index === hovered.current && look?.kind !== 'placeholder'
             ? over(looks.ground, looks.hover)
             : looks.ground;
-        record.rects.push(0, top, pixelWidth, height, packed(ground));
+        record.rects.push(0, top, pixelWidth, height, packedOf(ground));
         if (look === undefined) {
           return;
         }
@@ -483,7 +482,7 @@ export function CommitCanvas({
             top,
             Math.round(compareBar * scale),
             height,
-            packed(looks.focus),
+            packedOf(looks.focus),
           );
         }
         const indent = indentOf(index);

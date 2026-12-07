@@ -1,4 +1,5 @@
 import { gitErrorText } from '../../../lib/main/errorText';
+import { upstreamName } from './refReads';
 import { runGit } from './run';
 import { splitNul } from './splitNul';
 
@@ -9,6 +10,7 @@ export type Upstream =
   | {
       readonly kind: 'found';
       readonly branch: string;
+      readonly ref: string;
       readonly name: string;
       readonly commit: string;
       readonly remote: string;
@@ -44,10 +46,19 @@ export async function readUpstream(
   if (!upstream) {
     return { kind: 'none', branch };
   }
+  const display = upstreamName(upstream, name);
   const commit = await commitOf(gitPath, cwd, upstream);
   return commit
-    ? { kind: 'found', branch, name, commit, remote, remoteRef }
-    : { kind: 'gone', branch, name };
+    ? {
+        kind: 'found',
+        branch,
+        ref: upstream,
+        name: display,
+        commit,
+        remote,
+        remoteRef,
+      }
+    : { kind: 'gone', branch, name: display };
 }
 
 export async function commitOf(
@@ -85,15 +96,19 @@ export async function aheadBehind(
       'rev-list',
       '--left-right',
       '--count',
+      '--end-of-options',
       `${ref}...${upstream}`,
       '--',
     ]);
   } catch (error) {
     const exist = await Promise.all(
       [ref, upstream].map((name) =>
-        runGit(gitPath, cwd, ['rev-parse', '--verify', '--quiet', name], {
-          okExitCodes: [0, 1],
-        }).then((hash) => hash.trim() !== ''),
+        runGit(
+          gitPath,
+          cwd,
+          ['rev-parse', '--verify', '--quiet', '--end-of-options', name],
+          { okExitCodes: [0, 1] },
+        ).then((hash) => hash.trim() !== ''),
       ),
     );
     if (exist.every(Boolean)) {
@@ -113,7 +128,7 @@ export async function fastForward(
   await runGit(
     gitPath,
     cwd,
-    ['merge', '--ff-only', '--no-overwrite-ignore', ref],
+    ['merge', '--ff-only', '--no-overwrite-ignore', '--end-of-options', ref],
     {
       runsUserCode: true,
       writes: true,
@@ -187,12 +202,14 @@ export async function onNoRef(
 ): Promise<string[]> {
   const output = await runGit(gitPath, cwd, [
     'rev-list',
-    commit,
     '--not',
     '--branches',
     '--remotes',
     '--tags',
     'HEAD',
+    '--not',
+    '--end-of-options',
+    commit,
     '--',
   ]);
   return output.split('\n').filter(Boolean);

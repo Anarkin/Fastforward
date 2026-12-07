@@ -11,6 +11,7 @@ export interface PatchSides {
   readonly fileOf: (path: string) => Promise<Buffer | undefined>;
   readonly hunksOf: (old: string, changed: string) => Promise<string>;
   readonly codePage: TextEncoding;
+  readonly diskSide?: 'old' | 'new';
 }
 
 const sectionStart = 'diff --git ';
@@ -18,7 +19,7 @@ const sectionStart = 'diff --git ';
 const unread = '�';
 
 const binaryLine =
-  /^Binary files (?:a\/(.+)|\/dev\/null) and (?:b\/(.+)|\/dev\/null) differ$/u;
+  /^Binary files (?:([ab]\/)(.+)|\/dev\/null) and (?:([ab]\/)(.+)|\/dev\/null) differ$/u;
 
 const indexLine = /^index ([0-9a-f]+)\.\.([0-9a-f]+)/u;
 
@@ -47,39 +48,70 @@ function sectionsOf(patch: string): string[] {
   return sections;
 }
 
+interface PatchSide {
+  readonly id: string;
+  readonly path: string;
+  readonly prefix: string;
+}
+
 interface Sides {
-  readonly old?: { readonly id: string; readonly path: string };
-  readonly new?: { readonly id: string; readonly path: string };
+  readonly old?: PatchSide;
+  readonly new?: PatchSide;
   readonly headerEnd: number;
 }
 
-const pathOf = (line: string, prefix: string): string | undefined =>
-  line.startsWith(prefix)
-    ? line.slice(prefix.length).replace(/\t$/u, '')
-    : undefined;
+function prefixedPathOf(
+  line: string,
+  marker: string,
+): { readonly prefix: string; readonly path: string } | undefined {
+  for (const prefix of ['a/', 'b/']) {
+    if (line.startsWith(`${marker}${prefix}`)) {
+      return {
+        prefix,
+        path: line.slice(marker.length + prefix.length).replace(/\t$/u, ''),
+      };
+    }
+  }
+  return undefined;
+}
 
 function sidesOf(lines: readonly string[]): Sides | undefined {
-  const ids = lines
-    .map((line) => indexLine.exec(line))
-    .find((found) => found !== null);
   const headerEnd = lines.findIndex(
     (line) => line.startsWith('--- ') || line.startsWith('Binary files '),
   );
-  if (ids === undefined || headerEnd === -1) {
+  if (headerEnd === -1) {
+    return undefined;
+  }
+  const ids = lines
+    .slice(0, headerEnd)
+    .map((line) => indexLine.exec(line))
+    .find((found) => found !== null);
+  if (ids === undefined) {
     return undefined;
   }
   const binary = binaryLine.exec(lines[headerEnd] ?? '');
-  const oldPath =
-    binary === null ? pathOf(lines[headerEnd] ?? '', '--- a/') : binary[1];
-  const newPath =
-    binary === null ? pathOf(lines[headerEnd + 1] ?? '', '+++ b/') : binary[2];
+  const oldTarget =
+    binary === null
+      ? prefixedPathOf(lines[headerEnd] ?? '', '--- ')
+      : binary[1] !== undefined && binary[2] !== undefined
+        ? { prefix: binary[1], path: binary[2] }
+        : undefined;
+  const newTarget =
+    binary === null
+      ? prefixedPathOf(lines[headerEnd + 1] ?? '', '+++ ')
+      : binary[3] !== undefined && binary[4] !== undefined
+        ? { prefix: binary[3], path: binary[4] }
+        : undefined;
   const [, oldId = '', newId = ''] = ids;
-  const side = (id: string, path: string | undefined) =>
-    absent.test(id) || path === undefined || path.startsWith('"')
+  const side = (
+    id: string,
+    target: { readonly prefix: string; readonly path: string } | undefined,
+  ) =>
+    absent.test(id) || target === undefined || target.path.startsWith('"')
       ? undefined
-      : { id, path };
-  const old = side(oldId, oldPath);
-  const changed = side(newId, newPath);
+      : { id, ...target };
+  const old = side(oldId, oldTarget);
+  const changed = side(newId, newTarget);
   if (
     (old === undefined && !absent.test(oldId)) ||
     (changed === undefined && !absent.test(newId))
@@ -118,6 +150,7 @@ async function decodedSection(
   if (sides === undefined) {
     return section;
   }
+  const diskSide = read.diskSide ?? 'new';
   const decode = async (
     side: Sides['old'],
     which: 'old' | 'new',
@@ -127,7 +160,7 @@ async function decodedSection(
     }
     const bytes =
       blobs.get(side.id) ??
-      (which === 'new' ? await read.fileOf(side.path) : undefined);
+      (which === diskSide ? await read.fileOf(side.path) : undefined);
     return bytes === undefined ? undefined : decodedText(bytes, read.codePage);
   };
   const [old, changed] = await Promise.all([
@@ -151,8 +184,12 @@ async function decodedSection(
     [
       ...lines.slice(0, sides.headerEnd),
       `encoding ${old?.encoding ?? encoding} ${changed?.encoding ?? encoding}`,
-      sides.old === undefined ? '--- /dev/null' : `--- a/${sides.old.path}`,
-      sides.new === undefined ? '+++ /dev/null' : `+++ b/${sides.new.path}`,
+      sides.old === undefined
+        ? '--- /dev/null'
+        : `--- ${sides.old.prefix}${sides.old.path}`,
+      sides.new === undefined
+        ? '+++ /dev/null'
+        : `+++ ${sides.new.prefix}${sides.new.path}`,
       ...(hunks === '' ? [] : [hunks.replace(/\n$/u, '')]),
     ].join('\n') + ending
   );
@@ -166,7 +203,11 @@ export async function decodedPatch(
     return patch;
   }
   const candidates = sectionsOf(patch).map((section): Candidate => {
-    if (!section.includes('\nBinary files ') && !section.includes(unread)) {
+    if (
+      !section.includes('\nBinary files ') &&
+      !section.startsWith('Binary files ') &&
+      !section.includes(unread)
+    ) {
       return { section, lines: [], sides: undefined };
     }
     const lines = section.split('\n');

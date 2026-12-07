@@ -248,4 +248,30 @@ suite('Git refs', () => {
       await temp.git('tag', '-d', 'main');
     }
   });
+
+  test('strips disambiguated remotes/ prefixes from remote upstreams while keeping local heads/ distinct', async () => {
+    await temp.git('remote', 'add', 'origin', 'https://example.com/x.git');
+    await temp.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    await temp.git('branch', '--set-upstream-to=origin/main', 'main');
+    await temp.git('branch', 'origin/main', 'HEAD');
+    await temp.git('branch', 'follower', 'HEAD');
+    await temp.git('config', 'branch.follower.remote', '.');
+    await temp.git('config', 'branch.follower.merge', 'refs/heads/origin/main');
+    try {
+      const { refs } = await readRefs(gitPath, cwd);
+      const tracked = Object.fromEntries(
+        refs
+          .filter((ref) => ref.kind === 'branch' && ref.tracking !== undefined)
+          .map((ref) => [ref.name, ref.tracking?.upstream]),
+      );
+      assert.deepStrictEqual(tracked, {
+        main: 'origin/main',
+        follower: 'heads/origin/main',
+      });
+    } finally {
+      await temp.git('branch', '-D', 'follower', 'origin/main');
+      await temp.git('branch', '--unset-upstream', 'main');
+      await temp.git('remote', 'remove', 'origin');
+    }
+  });
 });

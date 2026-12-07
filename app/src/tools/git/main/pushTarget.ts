@@ -1,4 +1,5 @@
 import { commitOf, readUpstream, type Upstream } from './branches';
+import { upstreamName } from './refReads';
 import { runGit } from './run';
 import { splitNul } from './splitNul';
 
@@ -67,7 +68,11 @@ async function branchPushSettings(
   gitPath: string,
   cwd: string,
   branch: string,
-): Promise<Omit<PushSettings, 'pushRemote'>> {
+): Promise<{
+  readonly pushDefault: string;
+  readonly fetchRemote: string | undefined;
+  readonly merges: readonly string[];
+}> {
   const output = await runGit(
     gitPath,
     cwd,
@@ -80,7 +85,7 @@ async function branchPushSettings(
     { okExitCodes: [0, 1] },
   );
   let pushDefault = 'simple';
-  let fetchRemote = 'origin';
+  let fetchRemote: string | undefined;
   const merges: string[] = [];
   for (const entry of splitNul(output).filter(Boolean)) {
     const end = entry.indexOf('\n');
@@ -89,7 +94,7 @@ async function branchPushSettings(
     if (key === 'push.default') {
       pushDefault = value;
     } else if (key === `branch.${branch}.remote`) {
-      fetchRemote = value;
+      fetchRemote = value || undefined;
     } else if (key === `branch.${branch}.merge`) {
       merges.push(value);
     }
@@ -121,16 +126,43 @@ export async function readPushTarget(
         `refs/heads/${branch}`,
       ]).then((output) => splitNul(output.trim())),
     ]);
-  if (upstream.kind === 'none' && settings.merges.length === 0) {
+  const fetchRemote =
+    settings.fetchRemote ??
+    (upstream.kind === 'found' ? upstream.remote : undefined);
+  if (
+    upstream.kind === 'none' &&
+    (fetchRemote === undefined || settings.merges.length === 0)
+  ) {
     return upstream;
   }
-  const upstreamName =
+  if (fetchRemote === undefined) {
+    return { kind: 'none', branch };
+  }
+  if (fetchRemote === '.') {
+    return {
+      kind: 'local',
+      branch,
+      name: (settings.merges[0] ?? '').replace(/^refs\/heads\//, ''),
+    };
+  }
+  const resolvedPushRemote = pushRemote || fetchRemote;
+  const upstreamNameShown =
     upstream.kind === 'found'
       ? upstream.name
-      : `${settings.fetchRemote}/${(settings.merges[0] ?? '').replace(/^refs\/heads\//, '')}`;
-  const destination = pushDestination(branch, { ...settings, pushRemote });
+      : `${fetchRemote}/${(settings.merges[0] ?? '').replace(/^refs\/heads\//, '')}`;
+  const destination = pushDestination(branch, {
+    pushDefault: settings.pushDefault,
+    fetchRemote,
+    pushRemote: resolvedPushRemote,
+    merges: settings.merges,
+  });
   if (typeof destination === 'string') {
-    return { kind: 'refused', branch, name: upstreamName, why: destination };
+    return {
+      kind: 'refused',
+      branch,
+      name: upstreamNameShown,
+      why: destination,
+    };
   }
   if (
     upstream.kind === 'found' &&
@@ -146,7 +178,7 @@ export async function readPushTarget(
     };
   }
   const tracked =
-    destination.remote === pushRemote &&
+    destination.remote === resolvedPushRemote &&
     destination.remoteRef === `refs/heads/${branch}` &&
     tracking !== '';
   return {
@@ -154,7 +186,7 @@ export async function readPushTarget(
     branch,
     ...destination,
     name: tracked
-      ? trackingName
+      ? upstreamName(tracking, trackingName)
       : `${destination.remote}/${destination.remoteRef.replace(/^refs\/heads\//, '')}`,
     commit: tracked ? await commitOf(gitPath, cwd, tracking) : undefined,
   };

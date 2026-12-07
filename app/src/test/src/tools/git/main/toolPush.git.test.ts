@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterAll, afterEach, beforeAll, suite, test } from 'vitest';
 import { replaceBuiltin } from '../../../../helpers/builtins';
+import type { GitTool } from '../../../../../tools/git/main/tool';
 import type { Connection } from '../../../../helpers/harness';
 import { waitFor } from '../../../../helpers/fixtures';
 import {
@@ -14,7 +15,13 @@ import {
   failOnErrorsLogged,
   takeErrorsLogged,
 } from '../../../../helpers/stub';
-import { closeViews, openView } from '../../../../helpers/harness';
+import {
+  closeViews,
+  gate as makeGate,
+  holderOf,
+  openView,
+  stubMethod,
+} from '../../../../helpers/harness';
 import {
   type FakePage,
   withNotices,
@@ -33,6 +40,7 @@ suite('Git tool pushing', () => {
   let folder: string;
   let repository: TempRepository;
   let remote: TempRepository;
+  let view: GitTool;
   let page: FakePage;
   let connection: Connection;
 
@@ -49,7 +57,7 @@ suite('Git tool pushing', () => {
     await repository.commit('a', { shared: 'a' });
     await repository.git('remote', 'add', 'origin', remote.root);
     await repository.git('push', '-u', 'origin', 'main');
-    ({ page, connection } = await openView(log, [repository.root]));
+    ({ view, page, connection } = await openView(log, [repository.root]));
   });
 
   afterEach(async () => {
@@ -379,6 +387,52 @@ suite('Git tool pushing', () => {
       fs.writeFileSync(gate, '');
       fs.rmSync(gate, { force: true });
       fs.rmSync(started, { force: true });
+    }
+  });
+
+  test('keeps the pushing indicator active until all overlapping pushes finish', async () => {
+    const firstGate = makeGate();
+    const secondGate = makeGate();
+    let calls = 0;
+    const restore = Reflect.get(
+      holderOf(view, 'pushAfterRemoteWork'),
+      'pushAfterRemoteWork',
+    );
+    stubMethod(view, 'pushAfterRemoteWork', async () => {
+      calls += 1;
+      const call = calls;
+      if (call === 1) {
+        await firstGate.opened;
+      } else {
+        await secondGate.opened;
+      }
+      return 'unchanged';
+    });
+    page.clear();
+    try {
+      const first = push();
+      await waitFor(() => calls === 1, 'the first push to start');
+      const second = push();
+      await waitFor(() => calls === 2, 'the second push to start');
+      firstGate.open();
+      await first;
+      assert.deepStrictEqual(page.messages.flatMap(runningState), [
+        'pushing true',
+      ]);
+      secondGate.open();
+      await second;
+      assert.deepStrictEqual(page.messages.flatMap(runningState), [
+        'pushing true',
+        'pushing false',
+      ]);
+    } finally {
+      firstGate.open();
+      secondGate.open();
+      Reflect.set(
+        holderOf(view, 'pushAfterRemoteWork'),
+        'pushAfterRemoteWork',
+        restore,
+      );
     }
   });
 });

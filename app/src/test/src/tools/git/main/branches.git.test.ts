@@ -38,6 +38,7 @@ suite('Git branches', () => {
       assert.deepStrictEqual(await readUpstream(gitPath, cwd), {
         kind: 'found',
         branch: 'main',
+        ref: 'refs/remotes/origin/main',
         name: 'origin/main',
         commit: behind,
         remote: 'origin',
@@ -68,6 +69,7 @@ suite('Git branches', () => {
       assert.deepStrictEqual(await readUpstream(gitPath, cwd), {
         kind: 'found',
         branch: 'main',
+        ref: 'refs/remotes/origin/trunk',
         name: 'origin/trunk',
         commit: head,
         remote: 'origin',
@@ -77,6 +79,7 @@ suite('Git branches', () => {
       assert.deepStrictEqual(await readUpstream(gitPath, cwd), {
         kind: 'found',
         branch: 'follower',
+        ref: 'refs/heads/main',
         name: 'main',
         commit: head,
         remote: '.',
@@ -102,6 +105,7 @@ suite('Git branches', () => {
       assert.deepStrictEqual(await readUpstream(gitPath, cwd, 'side'), {
         kind: 'found',
         branch: 'side',
+        ref: 'refs/remotes/origin/side',
         name: 'origin/side',
         commit: behind,
         remote: 'origin',
@@ -252,6 +256,29 @@ suite('Git branches', () => {
       );
     } finally {
       fs.rmSync(broken);
+    }
+  });
+
+  test('strips disambiguated remotes/ prefix when reading an upstream name', async () => {
+    await temp.git('remote', 'add', 'origin', 'https://example.com/x.git');
+    await temp.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    await temp.git('branch', '--set-upstream-to=origin/main', 'main');
+    await temp.git('branch', 'origin/main', 'HEAD');
+    const [head] = await temp.resolve('HEAD');
+    try {
+      assert.deepStrictEqual(await readUpstream(gitPath, cwd, 'main'), {
+        kind: 'found',
+        branch: 'main',
+        ref: 'refs/remotes/origin/main',
+        name: 'origin/main',
+        commit: head,
+        remote: 'origin',
+        remoteRef: 'refs/heads/main',
+      });
+    } finally {
+      await temp.git('branch', '--unset-upstream', 'main');
+      await temp.git('branch', '-D', 'origin/main');
+      await temp.git('remote', 'remove', 'origin');
     }
   });
 });

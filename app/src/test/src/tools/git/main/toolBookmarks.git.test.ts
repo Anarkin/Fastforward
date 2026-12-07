@@ -18,11 +18,14 @@ import type { TempRepository } from '../../../../helpers/repositories';
 import { recordingLog, failOnErrorsLogged } from '../../../../helpers/stub';
 import {
   type Connection,
+  gate,
   gitState,
   closeViews,
   openView,
   savedBookmarks,
+  stubMethod,
 } from '../../../../helpers/harness';
+import { waitFor } from '../../../../helpers/fixtures';
 import {
   viewRepositories,
   type ViewRepositories,
@@ -150,5 +153,45 @@ suite('Git tool keeping bookmarks', () => {
       );
       assert.deepStrictEqual((await setBookmarks([main]))?.decorations, [0]);
     });
+  });
+
+  test('does not overwrite bookmarks saved while addDefaultBookmarks is awaiting refs', async () => {
+    const opened = await openView(log, [repository.root], { ready: false });
+    const held = gate();
+    let readingRefs = false;
+    stubMethod(opened.view, 'refsOf', async (original, ...args) => {
+      if (!readingRefs) {
+        readingRefs = true;
+        await held.opened;
+      }
+      return original(...args);
+    });
+    try {
+      const opening = opened.connection.receive({ type: 'ready' });
+      await waitFor(() => readingRefs, 'addDefaultBookmarks to await refs');
+      const userBookmarks: readonly Bookmark[] = [
+        { kind: 'commit', name: fixture.b },
+      ];
+      await opened.connection.receive({
+        type: 'setBookmarks',
+        root: repository.root,
+        bookmarks: userBookmarks,
+      });
+      held.open();
+      await opening;
+      await opened.view.idle();
+
+      assert.deepStrictEqual(
+        savedBookmarks(opened.store, repository.root),
+        userBookmarks,
+      );
+      assert.deepStrictEqual(
+        opened.page.last('bookmarks')?.bookmarks,
+        userBookmarks,
+      );
+    } finally {
+      held.open();
+      opened.connection.dispose();
+    }
   });
 });

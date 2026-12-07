@@ -1,7 +1,8 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterAll, beforeAll, suite, test } from 'vitest';
+import { afterAll, beforeAll, suite, test, vi } from 'vitest';
+import { fsPromises } from '../../../../../lib/main/files';
 import { fileHistory } from '../../../../../tools/git/main/fileHistory';
 import {
   tempRepository,
@@ -116,5 +117,82 @@ suite('File history', () => {
       await fileHistory(repository.gitPath, path.join(parent, 'outside.txt')),
       undefined,
     );
+  });
+
+  test('returns empty history on an unborn HEAD, keeps commits whose subject contains \\x01, and hashes symlink targets instead of target file contents', async () => {
+    const empty = await tempRepository(path.join(parent, 'unborn'));
+    const draft = path.join(empty.root, 'draft.txt');
+    fs.writeFileSync(draft, 'hello\n');
+    assert.deepStrictEqual(await fileHistory(empty.gitPath, draft), {
+      versions: [],
+      staged: false,
+      changed: true,
+    });
+
+    const special = await tempRepository(path.join(parent, 'special'));
+    await special.commit('has\u0001control\u0001bytes', { 's.txt': 'v1\n' });
+    const [sohCommit] = await special.resolve('HEAD');
+    const sohHistory = await fileHistory(
+      special.gitPath,
+      path.join(special.root, 's.txt'),
+    );
+    assert.deepStrictEqual(
+      sohHistory?.versions.map((version) => [version.rev, version.subject]),
+      [[sohCommit, 'has\u0001control\u0001bytes']],
+    );
+
+    const linked = await tempRepository(path.join(parent, 'symlink'));
+    await linked.commit('base', { 'target.txt': 'different file contents\n' });
+    const linkTarget = 'target.txt';
+    const tmpTarget = path.join(linked.root, '.tmp-target');
+    fs.writeFileSync(tmpTarget, linkTarget);
+    const targetBlob = (
+      await linked.git('hash-object', '-w', tmpTarget)
+    ).trim();
+    fs.rmSync(tmpTarget);
+    await linked.git(
+      'update-index',
+      '--add',
+      '--cacheinfo',
+      `120000,${targetBlob},sym`,
+    );
+    await linked.git('commit', '-m', 'add symlink');
+    const symPath = path.join(linked.root, 'sym');
+    fs.writeFileSync(symPath, 'different file contents\n');
+    const fakeSymStats = Object.assign(fs.lstatSync(symPath), {
+      isSymbolicLink: () => true,
+      isFile: () => false,
+    });
+    const originalLstat = fsPromises.lstat.bind(fsPromises);
+    const lstatSpy = vi
+      .spyOn(fsPromises, 'lstat')
+      .mockImplementation((target, options) => {
+        if (String(target) === symPath) {
+          return Promise.resolve(fakeSymStats);
+        }
+        return options === undefined
+          ? originalLstat(target)
+          : options.bigint === true
+            ? originalLstat(target, { bigint: true })
+            : originalLstat(target, { bigint: false });
+      });
+    const readlinkSpy = vi
+      .spyOn(fsPromises, 'readlink')
+      .mockImplementation((_target, options) =>
+        Promise.resolve(
+          options === 'buffer' ? Buffer.from(linkTarget) : linkTarget,
+        ),
+      );
+    try {
+      const symHistory = await fileHistory(
+        linked.gitPath,
+        path.join(linked.root, 'sym'),
+      );
+      assert.strictEqual(symHistory?.changed, false);
+      assert.strictEqual(symHistory?.staged, false);
+    } finally {
+      readlinkSpy.mockRestore();
+      lstatSpy.mockRestore();
+    }
   });
 });

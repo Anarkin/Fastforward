@@ -1,4 +1,4 @@
-import { aheadBehind, fastForward, onNoRef } from './branches';
+import { aheadBehind, fastForward, onNoRef, readUpstream } from './branches';
 import { readHead, readRefs } from './refReads';
 import { checkoutNewBranch, switchToBranch, switchToCommit } from './switches';
 import type { CheckoutTarget } from '../shared/protocol';
@@ -30,14 +30,22 @@ export async function checkout(
       const { refs } = await readRefs(gitPath, root);
       const local = localBranchOf(refs, target.name);
       if (hasRef(refs, { kind: 'branch', name: local })) {
-        const upstream = refs.find(
-          (ref) => ref.kind === 'branch' && ref.name === local,
-        )?.tracking?.upstream;
-        if (upstream !== target.name) {
+        const upstream = await readUpstream(gitPath, root, local);
+        if (
+          upstream.kind !== 'found' ||
+          upstream.remote === '.' ||
+          upstream.ref !== `refs/remotes/${target.name}`
+        ) {
           say(
             log,
             notify,
-            strings.messages.branchTracksAnother(local, target.name, upstream),
+            strings.messages.branchTracksAnother(
+              local,
+              target.name,
+              upstream.kind === 'found' || upstream.kind === 'gone'
+                ? upstream.name
+                : undefined,
+            ),
           );
           return false;
         }

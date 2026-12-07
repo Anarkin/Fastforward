@@ -35,7 +35,11 @@ import { changeKind, changeMark } from '../../../lib/page/fileStatus';
 import { twistyWidth } from './treeLayout';
 import { filterRanges, type Filter } from '../../../lib/shared/filter';
 import { strings } from '../../../lib/shared/strings';
-import { over, packed, type Rgba } from './commitListLooks';
+import {
+  over,
+  packedOf,
+  type Rgba,
+} from '../../../components/cells/page/cellColors';
 import { fadedOf } from '../../../components/cells/page/listLooks';
 import { darkNow, watchScheme } from '../../../lib/page/colorScheme';
 import {
@@ -223,7 +227,7 @@ export function FilesCanvas({
           : index === hovered.current
             ? over(looks.ground, looks.hover)
             : looks.ground;
-        rects.push(0, topPixels, pixelWidth, heightPixels, packed(ground));
+        rects.push(0, topPixels, pixelWidth, heightPixels, packedOf(ground));
         const paint: RowPaint = { rects, tiles };
         const runLook = { ...looks, ground };
         const put = (
@@ -480,7 +484,7 @@ export function FilesCanvas({
               edge,
               pixelWidth,
               hairline,
-              packed(over(looks.ground, looks.border)),
+              packedOf(over(looks.ground, looks.border)),
             );
             cells.clipped(0, edge + hairline);
           } else {

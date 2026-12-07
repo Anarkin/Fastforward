@@ -1,11 +1,14 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterAll, beforeAll, suite, test } from 'vitest';
+import { afterAll, beforeAll, suite, test, vi } from 'vitest';
+import { fsPromises } from '../../../../../lib/main/files';
 import {
+  maxViewedSize,
   versionCopy,
   viewedFile,
 } from '../../../../../tools/git/main/viewedFiles';
+import { batchMaxOutput } from '../../../../../tools/git/main/objects';
 import {
   tempRepository,
   type TempRepository,
@@ -206,5 +209,43 @@ suite('Repository files', () => {
       ]),
       [{ kind: 'missing' }, { kind: 'missing' }, { kind: 'missing' }],
     );
+  });
+
+  test('deduplicates concurrent writes differing only by case on case-insensitive platforms, cleans up .part on failure, and budgets batch headers above maxViewedSize', async () => {
+    assert.ok(batchMaxOutput(1, maxViewedSize) > maxViewedSize + 128);
+
+    const blob = (
+      await repository.git('rev-parse', 'HEAD:src/tracked.txt')
+    ).trim();
+    const failCopies = path.join(parent, 'viewed-fail');
+    const renameSpy = vi
+      .spyOn(fsPromises, 'rename')
+      .mockRejectedValueOnce(new Error('rename failed'));
+    try {
+      await assert.rejects(
+        viewedFile(gitPath, cwd, 'src/tracked.txt', blob, failCopies),
+        /rename failed/,
+      );
+      const dir = path.join(failCopies, blob);
+      assert.deepStrictEqual(fs.existsSync(dir) ? fs.readdirSync(dir) : [], []);
+    } finally {
+      renameSpy.mockRestore();
+    }
+
+    if (process.platform === 'win32' || process.platform === 'darwin') {
+      const caseCopies = path.join(parent, 'viewed-case');
+      const writeSpy = vi.spyOn(fsPromises, 'writeFile');
+      try {
+        const [upper, lower] = await Promise.all([
+          viewedFile(gitPath, cwd, 'src/Tracked.txt', blob, caseCopies),
+          viewedFile(gitPath, cwd, 'src/tracked.txt', blob, caseCopies),
+        ]);
+        assert.strictEqual(upper.kind, 'file');
+        assert.strictEqual(lower.kind, 'file');
+        assert.strictEqual(writeSpy.mock.calls.length, 1);
+      } finally {
+        writeSpy.mockRestore();
+      }
+    }
   });
 });

@@ -1,5 +1,5 @@
 import type { Shape } from '../../../components/cells/page/shapeLayer';
-import type { Rgba } from './commitListLooks';
+import type { Rgba } from '../../../components/cells/page/cellColors';
 import { dashesOf, type GraphShapes } from './graphShapes';
 
 export interface SeenShape {

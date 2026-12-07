@@ -29,13 +29,21 @@ export class RemoteWork {
     work: () => Promise<T>,
   ): Promise<T> {
     const names = context.tab.runningOn[type];
-    names.add(name);
-    context.post({ type, names: [...names] });
+    const count = names.get(name) ?? 0;
+    names.set(name, count + 1);
+    if (count === 0) {
+      context.post({ type, names: [...names.keys()] });
+    }
     try {
       return await work();
     } finally {
-      names.delete(name);
-      context.post({ type, names: [...names] });
+      const left = (names.get(name) ?? 1) - 1;
+      if (left <= 0) {
+        names.delete(name);
+        context.post({ type, names: [...names.keys()] });
+      } else {
+        names.set(name, left);
+      }
     }
   }
 

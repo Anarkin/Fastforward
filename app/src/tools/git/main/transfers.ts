@@ -234,6 +234,7 @@ export async function pushRef(
       ],
       {
         signal: AbortSignal.any([quiet.stalled, stop]),
+        env: messagesInEnglish,
         runsUserCode: true,
         writesRefs: true,
         onActivity: quiet.heard,

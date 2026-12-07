@@ -12,7 +12,12 @@ import { hasRef } from '../shared/refNames';
 import type { CheckoutTarget, TabMessage } from '../shared/protocol';
 import { strings } from '../../../lib/shared/strings';
 import { sameRoot } from '../../../lib/main/paths';
-import { type Context, notInHistory, refsAlone } from './tabContext';
+import {
+  type Context,
+  notInHistory,
+  refsAlone,
+  whileRunning,
+} from './tabContext';
 import type { RemoteTags } from './remoteTags';
 import type { RemoteAccess } from './remoteWork';
 
@@ -131,19 +136,16 @@ export class Remotes {
     picked: number | undefined,
   ): Promise<void> {
     const notify = this.access.core.notify(context);
-    context.post({ type: 'pulling', running: true });
     let fetched: Fetched | undefined;
     let pulled = false;
-    try {
+    await whileRunning(context, 'pulling', async () => {
       if (await canPull(this.access.log, notify, context)) {
         fetched = await this.fetches.fetchShown(context);
         pulled =
           (await this.fetchedForPull(context, fetched)) &&
           (await fastForwardToUpstream(this.access.log, notify, context));
       }
-    } finally {
-      context.post({ type: 'pulling', running: false });
-    }
+    });
     if (pulled) {
       await this.access.refreshes.refresh(context);
       await context.tab.loadingHistory;
@@ -189,13 +191,9 @@ export class Remotes {
     const head = await readHead(context.gitPath, context.root).catch(
       () => undefined,
     );
-    context.post({ type: 'pushing', running: true });
-    let pushed: Pushed;
-    try {
-      pushed = await this.pushAfterRemoteWork(context, head);
-    } finally {
-      context.post({ type: 'pushing', running: false });
-    }
+    const pushed = await whileRunning(context, 'pushing', () =>
+      this.pushAfterRemoteWork(context, head),
+    );
     if (pushed === 'pushed') {
       await this.access.refreshes.refresh(context, undefined, refsAlone);
     } else if (pushed === 'rejected') {

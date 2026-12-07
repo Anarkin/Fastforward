@@ -10,6 +10,7 @@ import {
 } from '../../../../../tools/git/main/files';
 import {
   keepGitRunningWhile,
+  runGitBytes,
   runningGits,
 } from '../../../../../tools/git/main/run';
 import { gitsStarted, tempRepository } from '../../../../helpers/repositories';
@@ -321,6 +322,30 @@ suite('Repository files', () => {
     } finally {
       keepGitRunningWhile(() => false);
       runningGits.stopAll();
+      removeFolder(folder);
+    }
+  });
+
+  test('enforces custom maxOutput limits in runGitBytes', async () => {
+    const folder = tempFolder('max-output');
+    try {
+      const repo = await tempRepository(folder);
+      await repo.commit('first', { 'a.txt': '0123456789' });
+      const [blob = ''] = await repo.resolve('HEAD:a.txt');
+      const exact = await runGitBytes(
+        repo.gitPath,
+        repo.root,
+        ['cat-file', 'blob', blob],
+        { maxOutput: 10 },
+      );
+      assert.strictEqual(exact.toString('utf8'), '0123456789');
+      await assert.rejects(
+        runGitBytes(repo.gitPath, repo.root, ['cat-file', 'blob', blob], {
+          maxOutput: 9,
+        }),
+        /printed over/,
+      );
+    } finally {
       removeFolder(folder);
     }
   });

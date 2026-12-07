@@ -12,6 +12,7 @@ const wide = (text: string) =>
 const sides = (
   blobs: Readonly<Record<string, Buffer>>,
   files: Readonly<Record<string, Buffer>> = {},
+  diskSide?: 'old' | 'new',
 ) => {
   const compared: (readonly [string, string])[] = [];
   const asked: (readonly string[])[] = [];
@@ -38,6 +39,7 @@ const sides = (
         );
       },
       codePage: 'windows-1252' as const,
+      ...(diskSide !== undefined && { diskSide }),
     },
   };
 };
@@ -154,5 +156,54 @@ suite('Patches of git read in the encodings of their files', () => {
     const { compared, sides: read } = sides({});
     assert.strictEqual(await decodedPatch(patch, read), patch);
     assert.deepStrictEqual(compared, []);
+  });
+
+  test('decodes reverse diffs with swapped b/ and a/ prefixes and reads the old side from disk when diskSide is old', async () => {
+    const patch = [
+      'diff --git b/wide.txt a/wide.txt',
+      `index ${oldId}..${newId} 100644`,
+      'Binary files b/wide.txt and a/wide.txt differ',
+      'diff --git b/latin.txt a/latin.txt',
+      `index ${'e'.repeat(40)}..${'f'.repeat(40)} 100644`,
+      '--- b/latin.txt',
+      '+++ a/latin.txt',
+      '@@ -1 +1 @@',
+      '-caf\uFFFD',
+      '+caf\uFFFD',
+      '',
+    ].join('\n');
+    const { sides: read } = sides(
+      {
+        [newId]: wide('committed\n'),
+        ['f'.repeat(40)]: Buffer.from([0x63, 0x61, 0x66, 0xe8, 0x0a]),
+      },
+      {
+        'wide.txt': wide('working\n'),
+        'latin.txt': Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]),
+      },
+      'old',
+    );
+    assert.strictEqual(
+      await decodedPatch(patch, read),
+      [
+        'diff --git b/wide.txt a/wide.txt',
+        `index ${oldId}..${newId} 100644`,
+        'encoding utf-16le utf-16le',
+        '--- b/wide.txt',
+        '+++ a/wide.txt',
+        '@@ -1 +1 @@',
+        '-working',
+        '+committed',
+        'diff --git b/latin.txt a/latin.txt',
+        `index ${'e'.repeat(40)}..${'f'.repeat(40)} 100644`,
+        'encoding windows-1252 windows-1252',
+        '--- b/latin.txt',
+        '+++ a/latin.txt',
+        '@@ -1 +1 @@',
+        '-café',
+        '+cafè',
+        '',
+      ].join('\n'),
+    );
   });
 });

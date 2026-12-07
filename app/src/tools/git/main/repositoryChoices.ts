@@ -5,7 +5,7 @@ import type { HistoryPages } from './historyPages';
 import type { Refreshes } from './refreshes';
 import type { GitSessions } from './sessions';
 import type { GitStorage } from './storage';
-import type { Session, TabWork } from './tabContext';
+import { whileRunning, type Session, type TabWork } from './tabContext';
 import { forgetHistory, historyLoaded } from './tabHistory';
 
 export type RepositoryChoice = Extract<
@@ -42,8 +42,7 @@ export class RepositoryChoices {
           return;
         }
         context.post({ type: 'solo', solo: message.solo });
-        context.post({ type: 'applyingSolo', running: true });
-        try {
+        await whileRunning(context, 'applyingSolo', async () => {
           forgetHistory(context.tab);
           context.tab.readingHistory?.abort();
           if (sessions.isActiveIn(session, root)) {
@@ -55,9 +54,7 @@ export class RepositoryChoices {
               ),
             );
           }
-        } finally {
-          context.post({ type: 'applyingSolo', running: false });
-        }
+        });
         return;
       }
       case 'setBookmarks': {

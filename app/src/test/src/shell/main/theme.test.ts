@@ -111,7 +111,6 @@ suite('Theme', () => {
       'components/cells/page/listLooks.ts': [
         'rgba(${red}, ${green}, ${blue}, ${share})',
       ],
-      'tools/git/page/commitListLooks.ts': ['rgb(${red} ${green} ${blue})'],
       'shell/page/appIcon.tsx': ['#FFFFFF'],
       'shell/page/appIconDrawing.ts': ['#1A73E8', '#D88B00', '#FBBC04'],
       'shell/page/windowButtons.ts': [

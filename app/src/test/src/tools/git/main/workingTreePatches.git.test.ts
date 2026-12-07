@@ -1,12 +1,14 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterAll, beforeAll, suite, test } from 'vitest';
+import { afterAll, beforeAll, suite, test, vi } from 'vitest';
+import { fsPromises } from '../../../../../lib/main/files';
 import { workingTreeFiles } from '../../../../../tools/git/main/workingTree';
 import {
   UntrackedPatches,
   workingTreePatch,
 } from '../../../../../tools/git/main/workingTreePatch';
+import { holdingGit } from './workingTreeFixtures';
 import { tempRepository } from '../../../../helpers/repositories';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
@@ -154,6 +156,33 @@ suite('Uncommitted changes', () => {
       for (const file of files) {
         fs.rmSync(path.join(cwd, file));
       }
+    }
+  });
+
+  test('skips non-file untracked entries such as FIFOs without invoking git diff --no-index', async () => {
+    const workingTree = await workingTreeFiles(gitPath, cwd);
+    const withFifo = {
+      ...workingTree,
+      untracked: [...workingTree.untracked, 'pipe.fifo'],
+    };
+    const fakeFifo = Object.assign(fs.lstatSync(cwd, { bigint: true }), {
+      isFile: () => false,
+      isSymbolicLink: () => false,
+      isFIFO: () => true,
+    });
+    const lstatSpy = vi
+      .spyOn(fsPromises, 'lstat')
+      .mockResolvedValueOnce(fakeFifo);
+    const recording = holdingGit(() => false);
+    try {
+      const patch = await workingTreePatch(gitPath, cwd, withFifo, {
+        path: 'pipe.fifo',
+      });
+      assert.strictEqual(patch, '');
+      assert.strictEqual(recording.started('--no-index'), false);
+    } finally {
+      recording.release();
+      lstatSpy.mockRestore();
     }
   });
 });
