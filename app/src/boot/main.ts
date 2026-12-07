@@ -27,7 +27,7 @@ import { errorLine, fileLog, type Log } from '../lib/main/log';
 import { setKeyPlatform } from '../lib/shared/keymap';
 import { brand } from '../lib/shared/brand';
 import { strings } from '../lib/shared/strings';
-import { plainOf } from '../lib/shared/sentences';
+import { plainOf, type Sentence } from '../lib/shared/sentences';
 import { readDefaults, type Theme } from '../shell/main/settings';
 import { UserSettings } from '../shell/main/userSettings';
 import { watchSettings } from '../shell/main/settingsWatch';
@@ -37,8 +37,7 @@ import { fileSystemFor } from '../tools/commander/main/fileSystem';
 import { PdfPlaces } from '../tools/viewer/main/pdfPlaces';
 import { runHelper } from '../tools/commander/main/helper';
 import { helperOf } from '../tools/commander/main/helperProtocol';
-import type { GitTool } from '../tools/git/main/tool';
-import { Shell } from '../shell/main/shell';
+import type { Shell } from '../shell/main/shell';
 import { appScheme } from './files';
 import { showAgain } from './showAgain';
 import { AppWindows } from './appWindows';
@@ -50,34 +49,26 @@ import { exitOnFailure, flushBeforeQuit } from './quit';
 import { watchQuit } from './quitWatch';
 import { whileWindowOpen } from './whileWindowOpen';
 import { reloadOnRebuild } from './rebuild';
-import { commandPlaceOf } from './terminalCommand';
+import { commandPlaceOf, type CommandPlace } from './terminalCommand';
 import { Updates } from './updates';
 import { runsAsAppImage, updateMode } from './installation';
 import { removeUnviewedCopies, viewedRootsOf } from './viewedFiles';
 import { workFolders } from '../tools/commander/main/workFolders';
-import type { CommanderTool } from '../tools/commander/main/tool';
-import type { ViewerTool } from '../tools/viewer/main/tool';
 import { gitLocator } from './gitSearch';
 import { needsGit } from '../tools/git/main/gitLocator';
 import type { GitSearch } from '../tools/git/main/locate';
-import { gitToolOf } from './gitHost';
-import { diffToolOf } from './diffHost';
-import type { DiffTool } from '../tools/diff/main/tool';
-import { terminalToolOf } from './terminalHost';
-import { commanderToolOf } from './commanderHost';
-import { viewerToolOf } from './viewerHost';
-import { recoveryCopies } from '../lib/main/recoveryCopies';
+import {
+  recoveryCopies,
+  type RecoveryCopies,
+} from '../lib/main/recoveryCopies';
 import { patternWorker, type PatternSearch } from '../lib/main/patternSearch';
-import { editorToolOf } from './editorHost';
-import type { EditorTool } from '../tools/editor/main/tool';
-import { canvasToolOf } from './canvasHost';
-import { shellHostOf } from './shellHost';
 import { runsElevated } from './elevated';
 import { turnOffUnusedFeatures } from './chromiumFeatures';
 import { raiseThreadsOnQuit } from './quitThreads';
 import { macThreads } from './macThreads';
 import { endNetworkServiceAfterQuit } from './quitNetwork';
 import { runAfterApp } from './afterApp';
+import { buildAppTools, type AppViews } from './appWiring';
 
 const dist = __dirname;
 const development = !app.isPackaged;
@@ -137,36 +128,18 @@ function startApp(): void {
   }
 }
 
-async function start(asked: readonly string[]): Promise<void> {
-  setKeyPlatform(process.platform);
-  const locating = gitLocator();
-  await app.whenReady();
-  const log = fileLog(
-    path.join(app.getPath('logs'), `${brand.name}.log`),
-    development,
-  );
-  tellSlowGitTo((line) => log.warn(line));
-  log.info(
-    strings.log.started(
-      app.getVersion(),
-      process.platform,
-      process.arch,
-      process.versions.electron,
-    ),
-  );
-  process.on('uncaughtException', (error) => log.error(error));
-  process.on('unhandledRejection', (reason) => log.error(reason));
+interface ProfileStorage {
+  readonly userSettingsFile: string;
+  readonly defaultSettingsCopy: string;
+  readonly userSettings: UserSettings;
+  readonly state: JsonFileStore;
+  readonly untoldStateProblems: Sentence[];
+  readonly pdfPlaces: PdfPlaces;
+  readonly recovery: RecoveryCopies;
+  readonly storage: Storage;
+}
 
-  const profile = app.getPath('userData');
-  const archiveWork = workFolders(
-    archivesFolder(
-      process.platform,
-      development,
-      app.commandLine.getSwitchValue('user-data-dir'),
-      os.homedir(),
-      process.env,
-    ),
-  );
+async function openProfile(profile: string, log: Log): Promise<ProfileStorage> {
   const defaults = readDefaults(path.join(dist, 'settings.json'));
   const userSettingsFile = path.join(profile, 'settings.user.json');
   const defaultSettingsCopy = path.join(profile, 'settings.defaults.json');
@@ -182,49 +155,49 @@ async function start(asked: readonly string[]): Promise<void> {
   const untoldStateProblems = [...state.problems];
   const pdfPlaces = new PdfPlaces(path.join(profile, 'pdf-places.json'));
   const recovery = await recoveryCopies(path.join(profile, 'recovery'));
-  const views = Promise.withResolvers<{
-    shell: Shell;
-    git: GitTool;
-    commander: CommanderTool;
-    viewer: ViewerTool;
-    editor: EditorTool;
-    diff: DiffTool;
-  }>();
-  serveApp(dist, () => userSettings.settings, views.promise);
-  setMenu();
   const storage = new Storage(userSettings, state);
-  let asking: Shell | undefined;
-  let patterns: PatternSearch | undefined;
-  let stopQuitWatch: (() => void) | undefined;
-  let activeTerminal: { quitEnded(): Promise<void> } | undefined;
-  let activeCommander: { quitEnded(): Promise<void> } | undefined;
-  const quitGuard = new QuitGuard(
-    () => asking,
-    undefined,
-    () => stopQuitWatch?.(),
-  );
-  powerMonitor.on('shutdown', () => quitGuard.systemEnding());
-  app.on('before-quit', () => quitGuard.quitStarts());
-  const windows = new AppWindows({
-    log,
-    dist,
-    development,
-    storage,
+  return {
+    userSettingsFile,
+    defaultSettingsCopy,
+    userSettings,
     state,
-    settings: () => userSettings.settings,
-    quitGuard,
-    views: views.promise,
-    asking: () => asking,
-  });
-  windows.listen();
-  const loading = windows.openLaidOut();
+    untoldStateProblems,
+    pdfPlaces,
+    recovery,
+    storage,
+  };
+}
+
+interface QuitHandles {
+  asking: Shell | undefined;
+  patterns: PatternSearch | undefined;
+  activeTerminal: { quitEnded(): Promise<void> } | undefined;
+  activeCommander: { quitEnded(): Promise<void> } | undefined;
+}
+
+function attachAppLifecycle({
+  log,
+  windows,
+  views,
+  archiveWork,
+  profileStorage,
+  handles,
+}: {
+  readonly log: Log;
+  readonly windows: AppWindows;
+  readonly views: Promise<AppViews>;
+  readonly archiveWork: ReturnType<typeof workFolders>;
+  readonly profileStorage: ProfileStorage;
+  readonly handles: QuitHandles;
+}): () => void {
+  const { state, userSettings, pdfPlaces, recovery } = profileStorage;
   const quitting = flushBeforeQuit(
     app,
     {
-      waited: { tools: () => asking?.quitWaits() ?? Promise.resolve() },
+      waited: { tools: () => handles.asking?.quitWaits() ?? Promise.resolve() },
       ending: () => {
-        asking?.quit();
-        patterns?.close();
+        handles.asking?.quit();
+        handles.patterns?.close();
       },
       saved: {
         state: () => state.saved(),
@@ -235,8 +208,10 @@ async function start(asked: readonly string[]): Promise<void> {
       stopped: {
         git: () => stopRunningGit(Infinity),
         archives: () => archiveWork.clear(),
-        terminal: () => activeTerminal?.quitEnded() ?? Promise.resolve(),
-        transfers: () => activeCommander?.quitEnded() ?? Promise.resolve(),
+        terminal: () =>
+          handles.activeTerminal?.quitEnded() ?? Promise.resolve(),
+        transfers: () =>
+          handles.activeCommander?.quitEnded() ?? Promise.resolve(),
       },
     },
     (line) => log.info(line),
@@ -266,7 +241,7 @@ async function start(asked: readonly string[]): Promise<void> {
       }
       const folders = foldersHandedOff(additionalData);
       if (folders.length > 0) {
-        void views.promise.then(({ shell: view }) => view.openPaths(folders));
+        void views.then(({ shell: view }) => view.openPaths(folders));
       }
     },
   );
@@ -283,7 +258,7 @@ async function start(asked: readonly string[]): Promise<void> {
       (line) => log.info(line),
     );
   }
-  stopQuitWatch = watchQuit(
+  const stopQuitWatch = watchQuit(
     app,
     () => ({
       windows: BrowserWindow.getAllWindows().length,
@@ -299,26 +274,15 @@ async function start(asked: readonly string[]): Promise<void> {
       strings.log.childGone(details.type, details.reason, details.exitCode),
     ),
   );
-  const chooseFolders = async (
-    options: Electron.OpenDialogOptions,
-  ): Promise<Electron.OpenDialogReturnValue> => {
-    const parent = windows.focusedWindow();
-    return parent === undefined
-      ? dialog.showOpenDialog(options)
-      : dialog.showOpenDialog(parent, options);
-  };
+  return stopQuitWatch;
+}
 
-  const git = await locating;
-  logGit(log, git.git);
-  const commandPlace = commandPlaceOf({
-    platform: process.platform,
-    packaged: app.isPackaged,
-    resourcesPath: process.resourcesPath,
-    home: os.homedir(),
-    appImage: runsAsAppImage(process.execPath, process.env)
-      ? process.env.APPIMAGE
-      : undefined,
-  });
+function createUpdates(
+  log: Log,
+  windows: AppWindows,
+  quitGuard: QuitGuard,
+  views: Promise<AppViews>,
+): Updates {
   const updates = new Updates(
     updateMode(development, process.platform, process.execPath),
     app.getVersion(),
@@ -329,8 +293,7 @@ async function start(asked: readonly string[]): Promise<void> {
       }
       windows.sendToEvery('message', message);
     },
-    (notice) =>
-      void views.promise.then(({ shell: view }) => view.notify(notice)),
+    (notice) => void views.then(({ shell: view }) => view.notify(notice)),
     log,
     (url) => void shell.openExternal(url),
     writesEnded,
@@ -342,140 +305,30 @@ async function start(asked: readonly string[]): Promise<void> {
       log.error(strings.log.updater(String(message))),
     debug: () => {},
   };
-  const distribution =
-    process.platform === 'linux' ? distributionName() : undefined;
-  const system = systemOf({
-    platform: process.platform,
-    release: os.release(),
-    arch: process.arch,
-    systemVersion: process.getSystemVersion(),
-    ...(distribution !== undefined && { distribution }),
-  });
-  const viewedFiles = viewedFilesFolder(
-    process.platform,
-    development,
-    app.commandLine.getSwitchValue('user-data-dir'),
-    os.homedir(),
-    process.env,
-  );
-  const viewedRoots = viewedRootsOf(storage.savedTabs);
-  if (state.readable) {
-    for (const copies of new Set([
-      viewedFiles,
-      path.join(profile, 'viewed-files'),
-    ])) {
-      await removeUnviewedCopies(copies, viewedRoots);
-    }
-  }
-  for (const kept of await archiveWork.clearEnded()) {
-    void views.promise.then(({ shell: view }) =>
-      view.notify({
-        level: 'error',
-        message: strings.commander.copyKept(kept.copy, kept.archive),
-      }),
-    );
-  }
-  keepGitRunningWhile(() => userSettings.settings.tools.git.keepGitRunning);
-  patterns = patternWorker(dist);
-  const gitTool = gitToolOf({
-    log,
-    git,
-    userSettings,
-    state,
-    viewedFiles,
-    chooseFolders,
-    patterns,
-  });
-  const terminalTool = terminalToolOf({
-    log,
-    dist,
-    profile,
-    userSettings,
-    state,
-    chooseFolders,
-  });
-  activeTerminal = terminalTool;
-  const commanderTool = commanderToolOf({
-    log,
-    dist,
-    development,
-    userSettings,
-    state,
-    git,
-    gitTool,
-    windows,
-    archiveWork,
-    viewedFiles,
-    editRefusal: (file, named) => editorTool.refusal(file, named),
-  });
-  activeCommander = commanderTool;
-  const editorTool = editorToolOf({
-    userSettings,
-    git,
-    defaultSettingsCopy,
-    commanderTool,
-    viewEdited: (page, file, at) => viewerTool.viewEdited(page, file, at),
-    compareHistory: (page, file) => diffTool.open(page, [file]),
-    recovery,
-  });
-  const shellHost = shellHostOf({
-    dist,
-    development,
-    userSettingsFile,
-    defaultSettingsCopy,
-    userSettings,
-    untoldStateProblems,
-    updates,
-    quitGuard,
-    git,
-    system,
-    elevated: await runsElevated(process.platform),
-    commandPlace,
-    windows,
-    gitTool,
-    editRefusal: (file) => editorTool.refusal(file),
-  });
-  const diffTool = diffToolOf({
-    log,
-    userSettings,
-    git,
-    gitTool,
-    viewedFiles,
-    closed: (file) => commanderTool.viewClosed(file),
-  });
-  const viewerTool = viewerToolOf({
-    pdfPlaces,
-    commanderTool,
-    editorTool,
-    gitTool,
-    diffTool,
-    patterns,
-  });
-  const view = new Shell(log, storage, shellHost, {
-    terminal: terminalTool,
-    commander: commanderTool,
-    git: gitTool,
-    viewer: viewerTool,
-    editor: editorTool,
-    canvas: canvasToolOf(recovery),
-    diff: diffTool,
-  });
-  git.whenFound((found) => {
-    logGit(log, found);
-    windows.sendToEvery('message', { type: 'about', ...shellHost.about() });
-  });
-  if (asked.length > 0) {
-    void view.openPaths(asked);
-  }
-  views.resolve({
-    shell: view,
-    git: gitTool,
-    commander: commanderTool,
-    viewer: viewerTool,
-    editor: editorTool,
-    diff: diffTool,
-  });
-  asking = view;
+  return updates;
+}
+
+function startWatchers({
+  log,
+  userSettingsFile,
+  userSettings,
+  view,
+  windows,
+  quitGuard,
+  updates,
+  loading,
+  commandPlace,
+}: {
+  readonly log: Log;
+  readonly userSettingsFile: string;
+  readonly userSettings: UserSettings;
+  readonly view: Shell;
+  readonly windows: AppWindows;
+  readonly quitGuard: QuitGuard;
+  readonly updates: Updates;
+  readonly loading: Promise<void>;
+  readonly commandPlace: CommandPlace | undefined;
+}): void {
   const applySettings = () => {
     log.info(strings.log.settingsChanged);
     for (const problem of userSettings.problems) {
@@ -531,6 +384,187 @@ async function start(asked: readonly string[]): Promise<void> {
     );
   }
   keepExplorerMenu(log);
+}
+
+async function start(asked: readonly string[]): Promise<void> {
+  setKeyPlatform(process.platform);
+  const locating = gitLocator();
+  await app.whenReady();
+  const log = fileLog(
+    path.join(app.getPath('logs'), `${brand.name}.log`),
+    development,
+  );
+  tellSlowGitTo((line) => log.warn(line));
+  log.info(
+    strings.log.started(
+      app.getVersion(),
+      process.platform,
+      process.arch,
+      process.versions.electron,
+    ),
+  );
+  process.on('uncaughtException', (error) => log.error(error));
+  process.on('unhandledRejection', (reason) => log.error(reason));
+
+  const profile = app.getPath('userData');
+  const archiveWork = workFolders(
+    archivesFolder(
+      process.platform,
+      development,
+      app.commandLine.getSwitchValue('user-data-dir'),
+      os.homedir(),
+      process.env,
+    ),
+  );
+  const profileStorage = await openProfile(profile, log);
+  const { userSettings, state, storage } = profileStorage;
+  const views = Promise.withResolvers<AppViews>();
+  serveApp(dist, () => userSettings.settings, views.promise);
+  setMenu();
+
+  const handles: QuitHandles = {
+    asking: undefined,
+    patterns: undefined,
+    activeTerminal: undefined,
+    activeCommander: undefined,
+  };
+  let stopQuitWatch: (() => void) | undefined;
+  const quitGuard = new QuitGuard(
+    () => handles.asking,
+    undefined,
+    () => stopQuitWatch?.(),
+  );
+  powerMonitor.on('shutdown', () => quitGuard.systemEnding());
+  app.on('before-quit', () => quitGuard.quitStarts());
+  const windows = new AppWindows({
+    log,
+    dist,
+    development,
+    storage,
+    state,
+    settings: () => userSettings.settings,
+    quitGuard,
+    views: views.promise,
+    asking: () => handles.asking,
+  });
+  windows.listen();
+  const loading = windows.openLaidOut();
+  stopQuitWatch = attachAppLifecycle({
+    log,
+    windows,
+    views: views.promise,
+    archiveWork,
+    profileStorage,
+    handles,
+  });
+
+  const chooseFolders = async (
+    options: Electron.OpenDialogOptions,
+  ): Promise<Electron.OpenDialogReturnValue> => {
+    const parent = windows.focusedWindow();
+    return parent === undefined
+      ? dialog.showOpenDialog(options)
+      : dialog.showOpenDialog(parent, options);
+  };
+
+  const git = await locating;
+  logGit(log, git.git);
+  const commandPlace = commandPlaceOf({
+    platform: process.platform,
+    packaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+    home: os.homedir(),
+    appImage: runsAsAppImage(process.execPath, process.env)
+      ? process.env.APPIMAGE
+      : undefined,
+  });
+  const updates = createUpdates(log, windows, quitGuard, views.promise);
+  const distribution =
+    process.platform === 'linux' ? distributionName() : undefined;
+  const system = systemOf({
+    platform: process.platform,
+    release: os.release(),
+    arch: process.arch,
+    systemVersion: process.getSystemVersion(),
+    ...(distribution !== undefined && { distribution }),
+  });
+  const viewedFiles = viewedFilesFolder(
+    process.platform,
+    development,
+    app.commandLine.getSwitchValue('user-data-dir'),
+    os.homedir(),
+    process.env,
+  );
+  const viewedRoots = viewedRootsOf(storage.savedTabs);
+  if (state.readable) {
+    for (const copies of new Set([
+      viewedFiles,
+      path.join(profile, 'viewed-files'),
+    ])) {
+      await removeUnviewedCopies(copies, viewedRoots);
+    }
+  }
+  for (const kept of await archiveWork.clearEnded()) {
+    void views.promise.then(({ shell: view }) =>
+      view.notify({
+        level: 'error',
+        message: strings.commander.copyKept(kept.copy, kept.archive),
+      }),
+    );
+  }
+  keepGitRunningWhile(() => userSettings.settings.tools.git.keepGitRunning);
+  const patterns = patternWorker(dist);
+  handles.patterns = patterns;
+  const built = buildAppTools({
+    log,
+    dist,
+    development,
+    profile,
+    ...profileStorage,
+    archiveWork,
+    viewedFiles,
+    patterns,
+    git,
+    chooseFolders,
+    windows,
+    updates,
+    quitGuard,
+    system,
+    elevated: await runsElevated(process.platform),
+    commandPlace,
+  });
+  handles.activeTerminal = built.terminal;
+  handles.activeCommander = built.commander;
+  git.whenFound((found) => {
+    logGit(log, found);
+    windows.sendToEvery('message', {
+      type: 'about',
+      ...built.shellHost.about(),
+    });
+  });
+  if (asked.length > 0) {
+    void built.shell.openPaths(asked);
+  }
+  views.resolve({
+    shell: built.shell,
+    git: built.git,
+    commander: built.commander,
+    viewer: built.viewer,
+    editor: built.editor,
+    diff: built.diff,
+  });
+  handles.asking = built.shell;
+  startWatchers({
+    log,
+    userSettingsFile: profileStorage.userSettingsFile,
+    userSettings,
+    view: built.shell,
+    windows,
+    quitGuard,
+    updates,
+    loading,
+    commandPlace,
+  });
 }
 
 function logGit(log: Log, git: GitSearch): void {

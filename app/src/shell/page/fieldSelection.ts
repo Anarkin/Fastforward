@@ -1,4 +1,4 @@
-import type { Box } from '../../lib/page/pixelBoxes';
+import type { Box } from '../../lib/shared/geometry';
 
 export interface FieldMetrics {
   readonly content: Box;

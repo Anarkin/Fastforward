@@ -1,3 +1,4 @@
+import { isRecord } from '../shared/objects';
 import type { Sentence } from '../shared/sentences';
 
 const places = [
@@ -101,9 +102,6 @@ export function labelTip(
     ? {}
     : { 'aria-label': wordsOf(label), ...tip(label, options) };
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
 
 const isPart = (part: unknown): boolean =>
   typeof part === 'string' ||

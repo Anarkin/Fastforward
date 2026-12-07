@@ -1,11 +1,5 @@
-import { pagePixels, type CellGrid, type Size } from '../shell/shared/cellGrid';
-
-export interface Edges {
-  readonly left: number;
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
-}
+import type { Edges, Size } from '../lib/shared/geometry';
+import { pagePixels, type CellGrid } from '../shell/shared/cellGrid';
 
 export type DraggedEdge =
   | 'left'

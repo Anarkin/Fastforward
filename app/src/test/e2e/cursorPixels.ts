@@ -5,7 +5,8 @@ import {
   type CursorBox,
   type CursorShape,
 } from '../../lib/page/cursor';
-import { pixelBox, type Box } from '../../lib/page/pixelBoxes';
+import type { Box } from '../../lib/shared/geometry';
+import { pixelBox } from '../../lib/page/pixelBoxes';
 
 export const cursorWidth = 2;
 

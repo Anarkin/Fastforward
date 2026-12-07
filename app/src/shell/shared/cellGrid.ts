@@ -1,9 +1,5 @@
+import type { Size } from '../../lib/shared/geometry';
 import { ownPropertyOf } from '../../lib/shared/objects';
-
-export interface Size {
-  readonly width: number;
-  readonly height: number;
-}
 
 export interface CellReport {
   readonly cell: Size;

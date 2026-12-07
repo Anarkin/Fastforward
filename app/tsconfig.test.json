@@ -6,9 +6,5 @@
     "jsx": "react-jsx",
     "allowImportingTsExtensions": true
   },
-  "include": [
-    "src/test",
-    "src/shell/page/css.d.ts",
-    "src/shell/page/bridge.d.ts"
-  ]
+  "include": ["src/test", "src/lib/page/css.d.ts", "src/shell/page/bridge.d.ts"]
 }

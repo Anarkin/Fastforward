@@ -1,5 +1,5 @@
 import type { ToWebview, ToWebviewOf } from '../shared/protocol';
-import type { ToolId } from '../shared/tools';
+import type { ToolId, ToWebviewOfTool } from '../shared/tools';
 import type { Compared, FileVersion, SavedTab } from './savedTabs';
 
 export interface Page {
@@ -97,6 +97,25 @@ export interface Tool {
 }
 
 export type Tools = Readonly<Record<ToolId, Tool>>;
+
+type ToolPoster = {
+  readonly [K in ToolId]: (page: Page, message: ToWebviewOfTool<K>) => void;
+};
+
+export const postTool: ToolPoster = {
+  terminal: (page, message) =>
+    page.post({ type: 'tool', tool: 'terminal', message }),
+  commander: (page, message) =>
+    page.post({ type: 'tool', tool: 'commander', message }),
+  git: (page, message) => page.post({ type: 'tool', tool: 'git', message }),
+  viewer: (page, message) =>
+    page.post({ type: 'tool', tool: 'viewer', message }),
+  editor: (page, message) =>
+    page.post({ type: 'tool', tool: 'editor', message }),
+  canvas: (page, message) =>
+    page.post({ type: 'tool', tool: 'canvas', message }),
+  diff: (page, message) => page.post({ type: 'tool', tool: 'diff', message }),
+};
 
 export const unattachedShell: ShellAccess = {
   page: () => undefined,

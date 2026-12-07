@@ -48,11 +48,12 @@ import {
   type TypedNode,
   type ColorsOf,
 } from './boardScreen';
-import { unitOf, type Box, type Unit } from './grid';
+import { unitOf, type GridBox, type Unit } from './grid';
 import { arrowRects, lineRects, strokeOf } from './lineRects';
 import { drawTexts } from './drawnTexts';
 import { cornerRects } from './gridDots';
-import { originOf, type CellSize, type Origin } from './pan';
+import type { Size } from '../../../lib/shared/geometry';
+import { originOf, type Origin } from './pan';
 import type { Cell } from './routes';
 import type { RowMarks } from './finds';
 import { armKindOf, type Screen } from './screen';
@@ -101,8 +102,8 @@ const withinPixel = 0.01;
 
 export interface Drawn {
   readonly origin: Origin;
-  readonly cell: CellSize;
-  readonly view: CellSize;
+  readonly cell: Size;
+  readonly view: Size;
   readonly unit: Unit;
   readonly left: number;
   readonly top: number;
@@ -112,7 +113,7 @@ export interface Drawn {
 
 export interface Shown {
   readonly selected: ReadonlySet<string>;
-  readonly marquee?: Box | undefined;
+  readonly marquee?: GridBox | undefined;
   readonly typing?: TypedNode | undefined;
   readonly marks?: readonly Cell[];
   readonly whitespace?: boolean;
@@ -532,7 +533,7 @@ function drawMarquee(
   cells: CellSurface,
   screen: Screen,
   shift: { readonly x: number; readonly y: number },
-  area: Box,
+  area: GridBox,
   { advance, rowHeight, ratio, kinds, ground }: LineLook,
 ): void {
   const color = packedOf(

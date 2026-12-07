@@ -7,7 +7,8 @@ import {
   type DrawnCursor,
   pageCursorLook,
 } from '../../lib/page/cursor';
-import { pixelBox, placedBox, type Box } from '../../lib/page/pixelBoxes';
+import type { Box } from '../../lib/shared/geometry';
+import { pixelBox, placedBox } from '../../lib/page/pixelBoxes';
 import {
   fieldSelection,
   paintSelection,

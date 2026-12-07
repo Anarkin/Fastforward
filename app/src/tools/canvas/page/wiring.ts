@@ -1,5 +1,5 @@
 import { nodeSides, type Board, type NodeSide } from '../shared/board';
-import { boxOf, type Box, type Unit } from './grid';
+import { boxOf, type GridBox, type Unit } from './grid';
 import { stubOf, type Cell } from './routes';
 
 export interface Mark {
@@ -8,7 +8,7 @@ export interface Mark {
   readonly cell: Cell;
 }
 
-const holds = (box: Box, { column, row }: Cell, grown: number): boolean =>
+const holds = (box: GridBox, { column, row }: Cell, grown: number): boolean =>
   column >= box.column - grown &&
   column < box.column + box.columns + grown &&
   row >= box.row - grown &&
@@ -18,7 +18,7 @@ export function hoveredAt(
   board: Board,
   unit: Unit,
   at: Cell,
-): { readonly id: string; readonly box: Box } | undefined {
+): { readonly id: string; readonly box: GridBox } | undefined {
   for (const node of board.nodes.toReversed()) {
     const box = boxOf(node, unit);
     if (holds(box, at, 1) && (node.type !== 'group' || !holds(box, at, -2))) {
@@ -28,7 +28,7 @@ export function hoveredAt(
   return undefined;
 }
 
-export const marksOf = (id: string, box: Box): Mark[] =>
+export const marksOf = (id: string, box: GridBox): Mark[] =>
   nodeSides.map((side) => ({ id, side, cell: stubOf(box, side) }));
 
 export function markAt(board: Board, unit: Unit, at: Cell): Mark | undefined {
@@ -40,7 +40,7 @@ export function markAt(board: Board, unit: Unit, at: Cell): Mark | undefined {
       );
 }
 
-export function nearestSide(box: Box, at: Cell, unit: Unit): NodeSide {
+export function nearestSide(box: GridBox, at: Cell, unit: Unit): NodeSide {
   let nearest: NodeSide = 'top';
   let least = Infinity;
   for (const side of nodeSides) {

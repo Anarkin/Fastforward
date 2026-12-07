@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import * as net from 'node:net';
+import { isRecord } from '../../../lib/shared/objects';
 import { strings } from '../../../lib/shared/strings';
 import type { Entry } from '../shared/protocol';
 import type { FileSystem } from './fileSystem';
@@ -41,10 +42,6 @@ function errorFrom(error: HelperError): Error {
   );
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
 function connected(
   server: net.Server,
   token: string,
@@ -73,7 +70,7 @@ function connected(
           answered = true;
           stop();
           incoming.setTimeout(0);
-          if (!done && isObject(value) && sameToken(value.token, token)) {
+          if (!done && isRecord(value) && sameToken(value.token, token)) {
             done = true;
             settled = incoming;
             pending.delete(incoming);
@@ -153,7 +150,7 @@ function overSocket(socket: net.Socket): ElevatedFileSystem {
   lines(
     socket,
     (value) => {
-      if (!isObject(value) || typeof value.id !== 'number') {
+      if (!isRecord(value) || typeof value.id !== 'number') {
         return;
       }
       if (value.changed === true) {
@@ -164,7 +161,7 @@ function overSocket(socket: net.Socket): ElevatedFileSystem {
       waiting.delete(value.id);
       if (Array.isArray(value.entries)) {
         answer?.resolve(value.entries as readonly Entry[]);
-      } else if (isObject(value.error)) {
+      } else if (isRecord(value.error)) {
         answer?.reject(
           errorFrom({
             message: String(value.error.message),

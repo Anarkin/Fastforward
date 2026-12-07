@@ -2,7 +2,7 @@ import { propertyOf } from '../shared/objects';
 
 export type LineBreaker = (text: string) => Iterable<number>;
 
-export type Box = readonly [start: number, end: number];
+export type LineSpan = readonly [start: number, end: number];
 
 const tableSize = 128;
 const asciiBreaks = new Uint8Array(tableSize * tableSize);
@@ -131,7 +131,7 @@ const browserBreaks: LineBreaker = (text) =>
 
 function breakerInput(
   text: string,
-  boxes: readonly Box[],
+  boxes: readonly LineSpan[],
 ): { readonly input: string; readonly origins: readonly number[] | undefined } {
   const spaced = text.includes('\t') ? text.replaceAll('\t', ' ') : text;
   if (boxes.length === 0) {
@@ -159,7 +159,7 @@ function breakerInput(
 
 export function lineBreaks(
   text: string,
-  boxes: readonly Box[] = [],
+  boxes: readonly LineSpan[] = [],
   breaker: LineBreaker = browserBreaks,
 ): Uint8Array {
   const flags = new Uint8Array(text.length + 1);
@@ -189,7 +189,7 @@ export function lineBreaks(
 
 function hangIdeographicSpaces(
   text: string,
-  boxes: readonly Box[],
+  boxes: readonly LineSpan[],
   flags: Uint8Array,
 ): void {
   const boxStarts = new Set(boxes.map(([start]) => start));

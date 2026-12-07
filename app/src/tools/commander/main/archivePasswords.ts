@@ -1,5 +1,4 @@
-import type { Page } from '../../../shell/main/toolContract';
-import { post } from './post';
+import { postTool, type Page } from '../../../shell/main/toolContract';
 import type { CommanderAccess } from './access';
 
 export type ArchivePasswordsAccess = Pick<CommanderAccess, 'archives'>;
@@ -43,7 +42,7 @@ export class ArchivePasswords {
           resolve(given);
         },
       });
-      post(page, {
+      postTool.commander(page, {
         type: 'askPassword',
         ask,
         name: file,

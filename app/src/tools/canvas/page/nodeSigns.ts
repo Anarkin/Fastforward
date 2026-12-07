@@ -1,17 +1,17 @@
 import type { Board } from '../shared/board';
-import { boxOf, type Box, type Unit } from './grid';
+import { boxOf, type GridBox, type Unit } from './grid';
 import type { Cell } from './routes';
 
 export const nodeSigns = { file: '≡', link: '∞' } as const;
 
 export type SignedKind = keyof typeof nodeSigns;
 
-export const signCellOf = (box: Box): Cell | undefined =>
+export const signCellOf = (box: GridBox): Cell | undefined =>
   box.columns >= 6 && box.rows >= 2
     ? { column: box.column + 3, row: box.row }
     : undefined;
 
-const holds = (box: Box, { column, row }: Cell): boolean =>
+const holds = (box: GridBox, { column, row }: Cell): boolean =>
   column >= box.column &&
   column < box.column + box.columns &&
   row >= box.row &&

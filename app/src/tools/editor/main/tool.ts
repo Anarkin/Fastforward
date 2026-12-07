@@ -7,6 +7,7 @@ import * as path from 'node:path';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
 import {
+  postTool,
   unattachedShell,
   type Page,
   type ShellAccess,
@@ -17,7 +18,6 @@ import {
 } from '../../../shell/main/toolContract';
 import { Editing, type ViewedStart } from './editing';
 import { editingFiles, type EditingFilesAccess } from './editingFiles';
-import { post } from './post';
 
 export interface EditorAccess extends EditingFilesAccess {
   readonly closesBrackets: () => boolean;
@@ -38,7 +38,7 @@ export class EditorTool implements Tool {
 
   constructor(private readonly access: EditorAccess) {
     this.editing = new Editing(editingFiles(access), {
-      post: (page, message) => post(page, message),
+      post: (page, message) => postTool.editor(page, message),
       notice: (page, notice) => this.shell.notice(page, notice),
       namesChanged: (page) => this.shell.postTabs(page),
       pagesShowing: (tab) =>
@@ -63,14 +63,14 @@ export class EditorTool implements Tool {
     for (const [other, shown] of this.shown) {
       if (shown === tab.id && other !== page) {
         this.shown.delete(other);
-        post(other, { type: 'hide' });
+        postTool.editor(other, { type: 'hide' });
       }
     }
     if (tab.root === undefined) {
       return;
     }
     this.shown.set(page, tab.id);
-    post(page, { type: 'show', tab: tab.id, file: tab.root });
+    postTool.editor(page, { type: 'show', tab: tab.id, file: tab.root });
     await this.editing.show(page, tab.id, tab.root);
   }
 
@@ -80,7 +80,7 @@ export class EditorTool implements Tool {
 
   hide(page: Page): void {
     if (this.shown.delete(page)) {
-      post(page, { type: 'hide' });
+      postTool.editor(page, { type: 'hide' });
     }
   }
 
@@ -89,7 +89,7 @@ export class EditorTool implements Tool {
   }
 
   closed(page: Page, tab: Tab): void {
-    post(page, { type: 'closed', tab: tab.id });
+    postTool.editor(page, { type: 'closed', tab: tab.id });
     for (const [shownIn, shown] of this.shown) {
       if (shown === tab.id) {
         this.shown.delete(shownIn);
@@ -220,7 +220,7 @@ export class EditorTool implements Tool {
   }
 
   private postSettings(page: Page): void {
-    post(page, {
+    postTool.editor(page, {
       type: 'settings',
       closeBrackets: this.access.closesBrackets(),
     });

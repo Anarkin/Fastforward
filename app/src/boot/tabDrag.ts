@@ -1,5 +1,6 @@
 import type { Bounds } from './windowPlacement';
-import type { DragStart, Point, Strip, Visit } from '../shell/main/dragEvents';
+import type { Point } from '../lib/shared/geometry';
+import type { DragStart, Strip, Visit } from '../shell/main/dragEvents';
 import { tabMagnetism } from '../shell/shared/tabDrag';
 
 export interface DragWindow {

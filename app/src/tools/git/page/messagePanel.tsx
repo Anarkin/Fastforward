@@ -1,4 +1,5 @@
 import { closeLabel } from '../../../lib/page/closeLabel';
+import { isElement, isNode } from '../../../lib/page/dom';
 import { lineHeightOf } from '../../../lib/page/lineHeight';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { clicked } from '../../../lib/shared/keymap';
@@ -7,17 +8,10 @@ import { strings } from '../../../lib/shared/strings';
 import { listenForDismiss } from '../../../lib/page/dismiss';
 import { scrollbarCoverClass } from '../../../lib/page/scrollbars';
 
-const pinKeptBy = `.${scrollbarCoverClass}, [role="tablist"]`;
-
-function isNode(target: EventTarget | null): target is Node {
-  return target !== null && 'nodeType' in target;
-}
-
-function isElement(target: EventTarget | null): target is Element {
-  return isNode(target) && 'closest' in target;
-}
 import { CloseIcon } from '../../../lib/page/icons';
 import { type PeekAnchor, nextLift, hiddenLines } from './messageHolding';
+
+const pinKeptBy = `.${scrollbarCoverClass}, [role="tablist"]`;
 
 export function MessagePanel({
   anchor,

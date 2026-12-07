@@ -1,4 +1,4 @@
-import type { Page } from '../../../shell/main/toolContract';
+import { postTool, type Page } from '../../../shell/main/toolContract';
 import type {
   CommanderToHost,
   Entry,
@@ -17,7 +17,6 @@ import {
   type Sides,
   type Listing,
 } from './sides';
-import { post } from './post';
 import { flushThrottled } from './throttledFlush';
 
 export interface SideFlatAccess {
@@ -187,7 +186,7 @@ export class SideFlat {
     flat.told = progress;
     flat.flushed = Date.now();
     for (const part of inParts(folders)) {
-      post(shownIn, {
+      postTool.commander(shownIn, {
         type: 'flatFiles',
         tab,
         side,

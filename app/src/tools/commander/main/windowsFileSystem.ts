@@ -3,7 +3,7 @@ import type { Stats } from '../../../lib/main/files';
 import * as path from 'node:path';
 import koffi from 'koffi';
 import type { Entry } from '../shared/protocol';
-import type { LocalFileSystem } from './fileSystem';
+import type { LocalFileSystem } from './nodeFileSystem';
 import {
   backupSemantics,
   closeHandleSignature,

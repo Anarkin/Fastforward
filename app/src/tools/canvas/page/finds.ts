@@ -7,7 +7,7 @@ import {
   validSearch,
 } from '../../../lib/shared/textMatches';
 import type { Board } from '../shared/board';
-import { boxOf, type Box, type Unit } from './grid';
+import { boxOf, type GridBox, type Unit } from './grid';
 import { linesOf } from './nodeText';
 import { middleCellOf, routeOf } from './routes';
 import { typedTextOf } from './typedTexts';
@@ -122,7 +122,7 @@ export function findMarksOf(
   };
 }
 
-function ownerBoxesOf(board: Board, unit: Unit): Map<string, Box> {
+function ownerBoxesOf(board: Board, unit: Unit): Map<string, GridBox> {
   const boxes = new Map(
     board.nodes.map((node) => [node.id, boxOf(node, unit)]),
   );
@@ -141,7 +141,7 @@ function ownerBoxesOf(board: Board, unit: Unit): Map<string, Box> {
   return boxes;
 }
 
-const meets = (box: Box, view: Box): boolean =>
+const meets = (box: GridBox, view: GridBox): boolean =>
   box.column < view.column + view.columns &&
   box.column + box.columns > view.column &&
   box.row < view.row + view.rows &&
@@ -151,7 +151,7 @@ export function nearestFound(
   board: Board,
   unit: Unit,
   matches: readonly CanvasMatch[],
-  view: Box,
+  view: GridBox,
 ): number {
   const boxes = ownerBoxesOf(board, unit);
   const boxOfMatch = (match: CanvasMatch) => boxes.get(match.id);

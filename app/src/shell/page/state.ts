@@ -1,3 +1,4 @@
+import type { Point } from '../../lib/shared/geometry';
 import type { PathMenuAsk } from '../../lib/page/pathMenu';
 import type { ZoomBase } from '../../lib/page/zoom';
 import type { ContextMenuItem, OpenMenu } from '../../lib/page/contextMenuItem';
@@ -33,11 +34,6 @@ import type { Confirming } from './confirming';
 import type { ToolChannels } from './toolChannels';
 import type { Popup } from './popups';
 import type { TabMenu } from './openedMenu';
-
-export interface ScreenPoint {
-  readonly x: number;
-  readonly y: number;
-}
 
 export interface ShellSource {
   readonly tabs: readonly TabInfo[] | undefined;
@@ -94,8 +90,8 @@ export interface ShellActions {
   ) => readonly ContextMenuItem[];
   readonly moveTab: (id: string, index: number) => void;
   readonly moveTabToWindow: (id: string, window?: string) => void;
-  readonly tearTab: (id: string, grab: ScreenPoint, at: ScreenPoint) => void;
-  readonly dragTabTo: (at: ScreenPoint) => void;
+  readonly tearTab: (id: string, grab: Point, at: Point) => void;
+  readonly dragTabTo: (at: Point) => void;
   readonly dropTab: () => void;
   readonly cancelTabDrag: () => void;
   readonly reportStrip: (strip: StripPlace) => void;

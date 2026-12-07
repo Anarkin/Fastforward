@@ -9,6 +9,7 @@ import type { DiffSettings } from '../../../components/diff/shared/settings';
 import type { Log } from '../../../lib/main/log';
 import type { UserSettings } from '../../../shell/main/userSettings';
 import {
+  postTool,
   unattachedShell,
   type Page,
   type ShellAccess,
@@ -25,7 +26,6 @@ import type { FileHistoryListed } from '../../../components/versions/shared/vers
 import type { Compared } from '../../../shell/main/savedTabs';
 import { ComparedImages } from './comparedImages';
 import { Comparisons } from './comparisons';
-import { post } from './post';
 
 export interface DiffAccess {
   readonly log: Log;
@@ -94,13 +94,13 @@ export class DiffTool implements Tool {
       if (active.tab === tab.id && other !== page) {
         this.showing.delete(other);
         this.comparisons.stop(other);
-        post(other, { type: 'hide' });
+        postTool.diff(other, { type: 'hide' });
       }
     }
     for (const [other, comparing] of this.comparisons.shown) {
       if (comparing.tab === tab.id && other !== page) {
         this.comparisons.stop(other);
-        post(other, { type: 'hide' });
+        postTool.diff(other, { type: 'hide' });
       }
     }
     if (tab.compare === undefined) {
@@ -112,7 +112,7 @@ export class DiffTool implements Tool {
     }
     const token = ++this.nextToken;
     this.showing.set(page, { tab: tab.id, token });
-    post(page, { type: 'show', tab: tab.id, settings: this.settings });
+    postTool.diff(page, { type: 'show', tab: tab.id, settings: this.settings });
     const missing = await this.access.missingGit();
     if (this.showing.get(page)?.token !== token) {
       return;
@@ -137,7 +137,7 @@ export class DiffTool implements Tool {
       this.comparisons.stop(page);
     }
     if (hadShowing || hadComparison) {
-      post(page, { type: 'hide' });
+      postTool.diff(page, { type: 'hide' });
     }
   }
 
@@ -146,7 +146,7 @@ export class DiffTool implements Tool {
   }
 
   closed(page: Page, tab: Tab): void {
-    post(page, { type: 'closed', tab: tab.id });
+    postTool.diff(page, { type: 'closed', tab: tab.id });
     if (tab.compare !== undefined) {
       this.access.closed?.(tab.compare.old);
       this.access.closed?.(tab.compare.new);

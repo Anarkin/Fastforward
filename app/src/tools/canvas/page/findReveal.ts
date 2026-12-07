@@ -2,7 +2,7 @@ import { columnIn } from '../../../components/cells/page/textPlaces';
 import type { TextWidths } from '../../../lib/page/textWidths';
 import type { Board } from '../shared/board';
 import type { CanvasMatch } from './finds';
-import { boxOf, type Box, type Unit } from './grid';
+import { boxOf, type GridBox, type Unit } from './grid';
 import { linesOf, placeOf, rowsOf } from './nodeText';
 import type { Origin } from './pan';
 import { routeOf } from './routes';
@@ -15,8 +15,8 @@ import {
 } from './textBlocks';
 
 export interface MatchSpot {
-  readonly box: Box;
-  readonly around: Box;
+  readonly box: GridBox;
+  readonly around: GridBox;
   readonly scroll: number | undefined;
 }
 
@@ -31,7 +31,7 @@ const marginColumns = 5;
 const marginRows = 2;
 
 function spotIn(
-  around: Box,
+  around: GridBox,
   area: TextArea,
   text: string,
   match: CanvasMatch,
@@ -154,7 +154,7 @@ function along(
   return from;
 }
 
-const span = (box: Box, across: boolean) =>
+const span = (box: GridBox, across: boolean) =>
   across
     ? { at: box.column, size: box.columns }
     : { at: box.row, size: box.rows };

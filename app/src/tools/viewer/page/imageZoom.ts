@@ -1,4 +1,4 @@
-import type { Box } from '../../../lib/page/pixelBoxes';
+import type { Box } from '../../../lib/shared/geometry';
 import type { Zooming } from '../../../lib/page/zoom';
 
 export interface ImageZoom {

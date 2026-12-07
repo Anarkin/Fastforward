@@ -1,3 +1,4 @@
+import type { Point } from '../../../lib/shared/geometry';
 import { definitionsIn, type Koffi } from '../../../lib/main/koffiDefinitions';
 import {
   comIn,
@@ -7,11 +8,6 @@ import {
   type Pointer,
 } from './windowsComIn';
 import { registeredClass, type WindowClass } from './windowClasses';
-
-export interface ScreenPoint {
-  readonly x: number;
-  readonly y: number;
-}
 
 const extendedVerbs = 0x100;
 const firstCommand = 1;
@@ -107,7 +103,7 @@ export interface ShellMenus {
   readonly show: (
     owner: Buffer,
     files: readonly string[],
-    at: ScreenPoint,
+    at: Point,
     extended: boolean,
   ) => void;
   readonly close: () => void;
@@ -241,7 +237,7 @@ export function shellMenus(koffi: Koffi): ShellMenus {
   function showShellMenu(
     owner: Buffer,
     files: readonly string[],
-    at: ScreenPoint,
+    at: Point,
     extended: boolean,
   ): void {
     const api = native();

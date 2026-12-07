@@ -21,7 +21,7 @@ export function mainOptions(production: boolean): BuildOptions {
       sizeWorker: 'src/tools/commander/main/sizeWorker.ts',
       hashWorker: 'src/tools/commander/main/hashWorker.ts',
       shellMenuWorker: 'src/tools/commander/main/shellMenuWorker.ts',
-      patternWorker: 'src/boot/patternWorker.ts',
+      patternWorker: 'src/lib/main/patternWorker.ts',
     },
     format: 'cjs',
     platform: 'node',

@@ -1,5 +1,6 @@
 import type { ToHost } from '../shared/protocol';
-import type { Point, Strip, Visit } from './dragEvents';
+import type { Point } from '../../lib/shared/geometry';
+import type { Strip, Visit } from './dragEvents';
 import type { Pages } from './pages';
 import type { Page } from './toolContract';
 import type { ShellHost } from './host';

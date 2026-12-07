@@ -1,5 +1,5 @@
 import type { Board, NodeSide, WhichEnd } from '../shared/board';
-import { boxOf, type Box, type Unit } from './grid';
+import { boxOf, type GridBox, type Unit } from './grid';
 import type { Cell } from './routes';
 
 export interface Sides {
@@ -19,13 +19,13 @@ export type Hit =
 
 const leastHandled = 3;
 
-const inside = (box: Box, { column, row }: Cell): boolean =>
+const inside = (box: GridBox, { column, row }: Cell): boolean =>
   column >= box.column &&
   column < box.column + box.columns &&
   row >= box.row &&
   row < box.row + box.rows;
 
-function sidesAt(box: Box, { column, row }: Cell): Sides {
+function sidesAt(box: GridBox, { column, row }: Cell): Sides {
   return {
     left: column === box.column,
     right: column === box.column + box.columns - 1,
@@ -73,19 +73,19 @@ export function hitOf(
   return { kind: 'empty' };
 }
 
-const meets = (one: Box, other: Box): boolean =>
+const meets = (one: GridBox, other: GridBox): boolean =>
   one.column < other.column + other.columns &&
   other.column < one.column + one.columns &&
   one.row < other.row + other.rows &&
   other.row < one.row + one.rows;
 
-export const holds = (outer: Box, inner: Box): boolean =>
+export const holds = (outer: GridBox, inner: GridBox): boolean =>
   inner.column >= outer.column &&
   inner.row >= outer.row &&
   inner.column + inner.columns <= outer.column + outer.columns &&
   inner.row + inner.rows <= outer.row + outer.rows;
 
-export function touched(board: Board, unit: Unit, area: Box): string[] {
+export function touched(board: Board, unit: Unit, area: GridBox): string[] {
   return board.nodes.flatMap((node) => {
     const box = boxOf(node, unit);
     const taken = node.type === 'group' ? holds(area, box) : meets(area, box);
@@ -93,7 +93,7 @@ export function touched(board: Board, unit: Unit, area: Box): string[] {
   });
 }
 
-export function areaBetween(from: Cell, to: Cell): Box {
+export function areaBetween(from: Cell, to: Cell): GridBox {
   const column = Math.min(from.column, to.column);
   const row = Math.min(from.row, to.row);
   return {

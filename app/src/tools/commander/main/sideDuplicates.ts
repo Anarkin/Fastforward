@@ -1,5 +1,5 @@
 import * as path from 'node:path';
-import type { Page } from '../../../shell/main/toolContract';
+import { postTool, type Page } from '../../../shell/main/toolContract';
 import type { CommanderToHost, Entry } from '../shared/protocol';
 import type { Side } from '../shared/sides';
 import { Duplicates, type Compared, type ContentReader } from './duplicates';
@@ -10,7 +10,6 @@ import {
   type ShownPane,
   type Sides,
 } from './sides';
-import { post } from './post';
 import { flushThrottled } from './throttledFlush';
 
 export interface SideDuplicatesAccess {
@@ -146,7 +145,7 @@ export class SideDuplicates {
       return;
     }
     duplicating.flushed = Date.now();
-    post(shownIn, {
+    postTool.commander(shownIn, {
       type: 'duplicateGroups',
       tab,
       side,

@@ -9,8 +9,8 @@ import {
 import { maxImageSize } from '../shared/images';
 import { strings } from '../shared/strings';
 import { type LoadedImage, ImageCache } from './imageCache';
+import type { Size } from '../shared/geometry';
 import {
-  type Size,
   realSizeOf,
   scaledSize,
   usePixelRatio,

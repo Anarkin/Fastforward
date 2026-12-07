@@ -3,7 +3,11 @@ import { suite, test } from 'vitest';
 import { pageViews } from '../../../../../shell/page/toolViews';
 import type { ToHost } from '../../../../../shell/shared/protocol';
 import { createCanvasStore } from '../../../../../tools/canvas/page/store';
-import { findShown } from '../../../../../tools/canvas/page/state';
+import {
+  boardShown,
+  errorShown,
+  findShown,
+} from '../../../../../tools/canvas/page/state';
 import { plainSearch } from '../../../../../lib/shared/searchOptions';
 import type { CanvasToHost } from '../../../../../tools/canvas/shared/protocol';
 
@@ -216,5 +220,43 @@ suite('Canvas store keeping its tabs', () => {
       store.getState().titles.get('https://example.com/599'),
       'Page 599',
     );
+  });
+
+  test('replaces a loaded board with its error message and clears active selection and typing when an error board arrives', () => {
+    const { store } = keepingViews();
+    store.getState().receive(show('7'));
+    store.getState().receive({
+      type: 'board',
+      tab: '7',
+      file: '/boards/7.canvas',
+      board: {
+        nodes: [
+          {
+            id: 'a',
+            type: 'text',
+            text: 'hello',
+            x: 0,
+            y: 0,
+            width: 70,
+            height: 54,
+          },
+        ],
+        edges: [],
+      },
+    });
+    store.getState().select('7', ['a']);
+    store.getState().startTyping('7', 'a', { anchor: 0, head: 0 });
+
+    store.getState().receive({
+      type: 'board',
+      tab: '7',
+      file: '/boards/7.canvas',
+      error: 'Could not read board',
+    });
+
+    assert.strictEqual(boardShown(store.getState()), undefined);
+    assert.strictEqual(errorShown(store.getState()), 'Could not read board');
+    assert.deepStrictEqual(store.getState().selectedOf('7'), []);
+    assert.strictEqual(store.getState().typingOf('7'), undefined);
   });
 });

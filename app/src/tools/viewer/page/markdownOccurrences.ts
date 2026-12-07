@@ -1,12 +1,8 @@
+import { isElement } from '../../../lib/page/dom';
 import { clicked } from '../../../lib/shared/keymap';
 import { copySearch, soughtCopy } from '../../../lib/shared/textMatches';
 import { viewerKeymap } from './keymap';
-import {
-  highlights,
-  isElement,
-  markdownMatches,
-  textBlocks,
-} from './markdownFind';
+import { highlights, markdownMatches, textBlocks } from './markdownFind';
 
 const occurrenceName = 'markdown-occurrence';
 

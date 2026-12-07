@@ -1,5 +1,9 @@
 import type { Sentence } from '../../../lib/shared/sentences';
-import type { Page, ShellAccess } from '../../../shell/main/toolContract';
+import {
+  postTool,
+  type Page,
+  type ShellAccess,
+} from '../../../shell/main/toolContract';
 import { SavedSides } from './savedSides';
 import { TabNames } from './tabName';
 import type { LocalFileSystem } from './fileSystem';
@@ -7,7 +11,6 @@ import { SettingsCommands } from './settingsCommands';
 import { Icons } from './icons';
 import { Transfers } from './transfers';
 import { Sides } from './sides';
-import { post } from './post';
 import { SideFlat } from './sideFlat';
 import { SideSizes } from './sideSizes';
 import { SideDuplicates } from './sideDuplicates';
@@ -90,7 +93,7 @@ export function buildParts(
       const page = kept === undefined || kept.disposed ? shell().page() : kept;
       transferPage = view === undefined ? undefined : page;
       if (page !== undefined) {
-        post(page, { type: 'transfer', view });
+        postTool.commander(page, { type: 'transfer', view });
       }
     },
     notice: (notice) => shell().notice(undefined, notice),

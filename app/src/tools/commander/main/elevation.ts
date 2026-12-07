@@ -1,9 +1,12 @@
 import { strings } from '../../../lib/shared/strings';
-import type { Page, ShellAccess } from '../../../shell/main/toolContract';
+import {
+  postTool,
+  type Page,
+  type ShellAccess,
+} from '../../../shell/main/toolContract';
 import { sides as bothSides } from '../shared/sides';
 import type { ElevatedFileSystem } from './elevated';
 import type { Sides } from './sides';
-import { post } from './post';
 import type { CommanderAccess } from './access';
 import { Listings } from './listings';
 
@@ -97,7 +100,7 @@ export class Elevation {
         const shownIn = this.sides.pageShowing(tab);
         if (shownIn !== undefined) {
           this.listings.postListing(shownIn, tab, side, pane, undefined);
-          post(shownIn, {
+          postTool.commander(shownIn, {
             type: 'noAccess',
             tab,
             side,

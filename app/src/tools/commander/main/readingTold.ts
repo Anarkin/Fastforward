@@ -1,19 +1,18 @@
-import type { Page } from '../../../shell/main/toolContract';
+import { postTool, type Page } from '../../../shell/main/toolContract';
 import { readingShownAfter } from '../../../lib/shared/readingDelay';
 import type { Side } from '../shared/sides';
-import { post } from './post';
 
 export function tellReading(page: Page, tab: string, side: Side): () => void {
   let told = false;
   const telling = setTimeout(() => {
     told = true;
-    post(page, { type: 'reading', tab, side, reading: true });
+    postTool.commander(page, { type: 'reading', tab, side, reading: true });
   }, readingShownAfter);
   return () => {
     clearTimeout(telling);
     if (told) {
       told = false;
-      post(page, { type: 'reading', tab, side, reading: false });
+      postTool.commander(page, { type: 'reading', tab, side, reading: false });
     }
   };
 }

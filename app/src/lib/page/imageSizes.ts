@@ -1,10 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import type { Size } from '../shared/geometry';
 import { onDevicePixels, watchDevicePixels } from './devicePixels';
-
-export interface Size {
-  readonly width: number;
-  readonly height: number;
-}
 
 export function realSizeOf(
   natural: Size,

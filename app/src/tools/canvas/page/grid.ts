@@ -3,7 +3,7 @@ export interface Unit {
   readonly height: number;
 }
 
-export interface Box {
+export interface GridBox {
   readonly column: number;
   readonly row: number;
   readonly columns: number;
@@ -24,7 +24,7 @@ export function unitOf(char: number, line: number): Unit {
   };
 }
 
-export function boxOf({ x, y, width, height }: Placed, unit: Unit): Box {
+export function boxOf({ x, y, width, height }: Placed, unit: Unit): GridBox {
   const column = Math.round(x / unit.width);
   const row = Math.round(y / unit.height);
   return {

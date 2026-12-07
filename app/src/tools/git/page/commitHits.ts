@@ -1,16 +1,10 @@
+import type { Box } from '../../../lib/shared/geometry';
 import type { ActionKey, BubbleLook } from './bubbleLooks';
 
 export interface ShownBubble {
   readonly look: BubbleLook;
   readonly checkedOut: boolean;
   readonly running: readonly ActionKey[];
-}
-
-export interface Box {
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
 }
 
 interface ActionHit extends Box {

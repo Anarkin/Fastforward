@@ -3,7 +3,7 @@ import {
   asciiBreakAt,
   clusterBoundaries,
   lineBreaks,
-  type Box,
+  type LineSpan,
 } from './lineBreaks';
 import type { TextWidths } from './textWidths';
 import { columnsOf } from './columns';
@@ -95,7 +95,7 @@ const signedBreak = '\u00A4';
 function breaksOf(
   text: string,
   marked: boolean,
-  boxes: readonly Box[] = [],
+  boxes: readonly LineSpan[] = [],
 ): (at: number) => boolean {
   const markedAt = marked ? breaksAt : marksNoBreak;
   const drawn = text.replace(breaksDrawnAsSigns, signedBreak);
@@ -164,7 +164,7 @@ function measuredStarts(
   }
   const blank = (at: number) =>
     clusters[at].text === ' ' || clusters[at].text === '\t';
-  const boxes: Box[] = [];
+  const boxes: LineSpan[] = [];
   for (const { start, text: cluster } of clusters) {
     if (widths.boxed?.(cluster) !== undefined) {
       boxes.push([start, start + cluster.length]);

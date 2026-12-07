@@ -1,5 +1,5 @@
 import { markCharacter } from '../../../components/encodings/shared/byteOrderMarks';
-import type { Json } from '../../../lib/main/json';
+import type { JsonObject } from '../../../lib/main/json';
 
 export interface Layout {
   readonly style: 'objectsALine' | 'indented' | 'oneLine';
@@ -81,7 +81,7 @@ export function layoutOf(text: string): Layout {
 }
 
 function objectsALine(
-  raw: Json,
+  raw: JsonObject,
   unit: string,
   kept: ReadonlyMap<string, string>,
 ): string {
@@ -102,7 +102,7 @@ function objectsALine(
   return entries.length === 0 ? '{}' : `{\n${entries.join(',\n')}\n}`;
 }
 
-export function written(raw: Json, layout: Layout): string {
+export function written(raw: JsonObject, layout: Layout): string {
   const body =
     layout.style === 'objectsALine'
       ? objectsALine(raw, layout.indent, layout.kept)

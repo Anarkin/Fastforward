@@ -11,6 +11,7 @@ import type { HostEvent, ShellLaunch } from './hostProtocol';
 import { RecentFolders, type FolderAccess } from './recentFolders';
 import type { Log } from '../../../lib/main/log';
 import {
+  postTool,
   unattachedShell,
   type Page,
   type ShellAccess,
@@ -391,6 +392,6 @@ export class TerminalTool implements Tool {
   }
 
   private post(page: Page, message: TerminalToWebview): void {
-    page.post({ type: 'tool', tool: 'terminal', message });
+    postTool.terminal(page, message);
   }
 }

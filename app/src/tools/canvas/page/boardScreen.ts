@@ -6,7 +6,7 @@ import { isHexColor, isPresetColor } from '../shared/protocol';
 import type { LineRanges } from '../../../components/syntax/page/engine';
 import type { Board, BoardEdge, BoardNode } from '../shared/board';
 import type { TextWidths } from '../../../lib/page/textWidths';
-import { boxOf, type Box, type Unit } from './grid';
+import { boxOf, type GridBox, type Unit } from './grid';
 import {
   labelAreaOf,
   coloredSegments,
@@ -59,7 +59,7 @@ export function colorKind(color: string | undefined): string | undefined {
 export interface Drawn {
   readonly board: Board;
   readonly unit: Unit;
-  readonly view: Box;
+  readonly view: GridBox;
   readonly widths: TextWidths;
   readonly selected?: ReadonlySet<string>;
   readonly typing?: TypedNode | undefined;
@@ -113,7 +113,7 @@ const bitOf = (from: Cell, to: Cell): number => {
   return way === undefined ? 0 : wayBits[way];
 };
 
-const onBorder = (box: Box, column: number, row: number): boolean =>
+const onBorder = (box: GridBox, column: number, row: number): boolean =>
   row === box.row ||
   row === box.row + box.rows - 1 ||
   column === box.column ||
@@ -121,7 +121,7 @@ const onBorder = (box: Box, column: number, row: number): boolean =>
 
 function seenOf(
   painter: Painter,
-  box: Box,
+  box: GridBox,
 ): {
   readonly top: number;
   readonly bottom: number;
@@ -138,7 +138,11 @@ function seenOf(
   };
 }
 
-function border(painter: Painter, box: Box, kind: string | undefined): void {
+function border(
+  painter: Painter,
+  box: GridBox,
+  kind: string | undefined,
+): void {
   const right = box.column + box.columns - 1;
   const bottom = box.row + box.rows - 1;
   if (box.columns === 1 && box.rows === 1) {
@@ -227,7 +231,7 @@ function nodeTextOf(
 function paintNode(
   painter: Painter,
   node: BoardNode,
-  box: Box,
+  box: GridBox,
   selected: boolean,
   widths: TextWidths,
   typing: TypedNode | undefined,
@@ -362,8 +366,8 @@ function paintNode(
 interface Routed {
   readonly edge: BoardEdge;
   readonly route: Route;
-  readonly from: Box;
-  readonly to: Box;
+  readonly from: GridBox;
+  readonly to: GridBox;
 }
 
 function paintRouteCell(
@@ -578,7 +582,7 @@ function paintLabel(
 
 const routeReach = 3;
 
-const spanning = (one: Box, other: Box): Box => {
+const spanning = (one: GridBox, other: GridBox): GridBox => {
   const column = Math.min(one.column, other.column);
   const row = Math.min(one.row, other.row);
   return {
@@ -615,7 +619,7 @@ export function screenOf({
   const boxes = new Map(
     board.nodes.map((node) => [node.id, boxOf(node, unit)]),
   );
-  const inView = (box: Box, across = 0, down = 0) =>
+  const inView = (box: GridBox, across = 0, down = 0) =>
     box.column - across < view.column + view.columns &&
     box.column + box.columns + across > view.column &&
     box.row - down < view.row + view.rows &&
@@ -687,7 +691,7 @@ export function screenOf({
   return screen;
 }
 
-export function boundsOf(board: Board, unit: Unit): Box | undefined {
+export function boundsOf(board: Board, unit: Unit): GridBox | undefined {
   const boxes = board.nodes.map((node) => boxOf(node, unit));
   const [first] = boxes;
   if (first === undefined) {

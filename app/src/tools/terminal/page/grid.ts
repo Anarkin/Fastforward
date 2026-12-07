@@ -1,7 +1,4 @@
-export interface Box {
-  readonly width: number;
-  readonly height: number;
-}
+import type { Size } from '../../../lib/shared/geometry';
 
 export interface Grid {
   readonly columns: number;
@@ -11,8 +8,8 @@ export interface Grid {
 const slack = 0.05;
 
 export function gridWithin(
-  screen: Box,
-  cell: Box,
+  screen: Size,
+  cell: Size,
   grid: Grid,
   ratio: number,
   over = slack,

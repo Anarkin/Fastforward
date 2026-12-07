@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import koffi from 'koffi';
+import type { Point } from '../../../lib/shared/geometry';
 import { appFs } from '../../../lib/main/appFiles';
 import {
   closeAskedAt,
@@ -11,13 +12,12 @@ import {
   type ShellMenuAnswer,
   type ShellMenuAsk,
 } from './shellMenuAsks';
-import type { ScreenPoint } from './windowsShellMenu';
 
 export interface ShellMenuThread {
   show(
     owner: Buffer,
     files: readonly string[],
-    at: ScreenPoint,
+    at: Point,
     extended: boolean,
   ): Promise<void>;
   close(): void;

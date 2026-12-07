@@ -1,7 +1,4 @@
-export interface Point {
-  readonly x: number;
-  readonly y: number;
-}
+import type { Point } from '../../lib/shared/geometry';
 
 export interface Strip {
   readonly left: number;

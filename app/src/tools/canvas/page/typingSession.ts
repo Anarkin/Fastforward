@@ -17,6 +17,7 @@ import {
   type InputUpdate,
 } from '../../../components/editing/page/inputSession';
 import { keptOf } from '../../../components/editing/page/plainText';
+import type { Box } from '../../../lib/shared/geometry';
 import type { Board } from '../shared/board';
 import type { Unit } from './grid';
 import { placeOf } from './nodeText';
@@ -24,14 +25,7 @@ import type { Typing } from './state';
 import { typedLayout } from './typedLayout';
 import type { Caret } from './typing';
 
-export interface ClientBox {
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
-}
-
-type CellOf = (offset: number, assoc: number) => ClientBox | undefined;
+type CellOf = (offset: number, assoc: number) => Box | undefined;
 
 interface Placed {
   readonly origin: { readonly column: number; readonly row: number };
@@ -63,7 +57,7 @@ function typedCellOf(board: Board, drawn: Placed, typing: Typing): CellOf {
   };
 }
 
-const rectOf = ({ left, top, width, height }: ClientBox) =>
+const rectOf = ({ left, top, width, height }: Box) =>
   new DOMRect(left, top, width, height);
 
 const lineFeedsOnly = EditorState.lineSeparator.of('\n');
@@ -139,10 +133,10 @@ export function useTypingSession(
   board: Board,
   drawn: Placed | undefined,
   typing: Typing | undefined,
-  control: ClientBox,
+  control: Box,
 ) => void {
   const session = useRef<Session>(undefined);
-  const boxes = useRef<{ cellOf: CellOf; control: ClientBox }>(undefined);
+  const boxes = useRef<{ cellOf: CellOf; control: Box }>(undefined);
   const id = typing?.session;
   const started = useEffectEvent(() => typing);
   const onTyped = useEffectEvent((caret: Caret) => typed(caret));
@@ -205,7 +199,7 @@ export function useTypingSession(
       board: Board,
       drawn: Placed | undefined,
       now: Typing | undefined,
-      control: ClientBox,
+      control: Box,
     ) => {
       if (drawn === undefined || now === undefined) {
         return;

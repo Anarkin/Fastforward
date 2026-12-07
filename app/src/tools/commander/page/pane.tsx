@@ -1,4 +1,3 @@
-import { tip } from '../../../lib/page/tips';
 import {
   useCallback,
   useContext,
@@ -8,10 +7,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { Point } from '../../../lib/shared/geometry';
 import { type Side } from '../shared/sides';
-import { menuTargetOf } from './fileMenu';
 import { copiedText } from './copiedText';
-import { fileMenuItems, type Copied } from '../../../lib/page/fileMenu';
+import { type Copied } from '../../../lib/page/fileMenu';
 import { type Row } from './listing';
 import { goesInto } from './rowKeys';
 import { filterStep, keptFiles, steppedFile } from './filterSteps';
@@ -28,10 +27,8 @@ import { filterOf } from './sideFilters';
 import { useCommander, useCommanderActions } from './store';
 import { useShell, useShellActions } from '../../../shell/page/store';
 import { useFileDrop } from './dropping';
-import { ShieldIcon } from '../../../lib/page/icons';
 import { VirtualRows, type RowsDrawn } from '../../../lib/page/virtualRows';
 import { strings } from '../../../lib/shared/strings';
-import { PathTitle } from '../../../lib/page/pathTitle';
 import { menuOfClick, paneKey, type PaneAct } from './paneKeys';
 import { actOnPane } from './paneActs';
 import { useTiles } from './paneTiles';
@@ -42,23 +39,21 @@ import { LineSight } from './lineSight';
 import { PaneIcons, pageIconLoads } from './paneIcons';
 import { lineLookOf, type LineLook, type LineState } from './lineLooks';
 import { RowLooks } from './rowLooks';
-import { lineBoxOf, locatedLine, locatedTile, tileBoxOf } from './linePlaces';
 import { tileLookOf, type TileLook } from './tileLooks';
 import { tileThumbnailUrl } from './paneTiles';
 import { TileThumbnails } from './tileThumbnails';
 import { thumbnails as thumbnailCache } from './thumbnailCache';
 import { tileWidthOf } from './tiles';
-import { tileCheckSize, tileCheckStart } from './lineCheck';
 import { PathLooksContext } from '../../../lib/page/pathLooks';
-import { PaneStatus } from './paneStatus';
-import { BookmarkButton } from './bookmarkButton';
-import { DriveButton } from './driveButton';
-import { PathMenuButton } from '../../../shell/page/pathMenuButton';
-import { Toolbar } from '../../../lib/page/toolbar';
 import { goesOn } from './sideStatus';
-import { folderLooks } from './headerLooks';
-import { inFirstPart } from '../../../lib/page/pathLooks';
 import { FloatingSearch } from '../../../lib/page/floatingSearch';
+import { PanePathBar, PaneRuler, PaneToolbar } from './paneChrome';
+import {
+  dropKeyAtPoint,
+  locateInPane,
+  paneMenuAnchor,
+  paneMenuItems,
+} from './paneLayout';
 declare module 'react' {
   interface CSSProperties {
     readonly '--commander-extension'?: string;
@@ -127,7 +122,7 @@ export function Pane({
   const onActivate = () => actions.activate(side);
   const onShellMenu = (
     names: readonly string[],
-    at: { readonly x: number; readonly y: number },
+    at: Point,
     extended: boolean,
   ) => actions.shellMenu(side, names, at, extended);
   const filter = useCommander((state) => filterOf(state, side));
@@ -208,36 +203,21 @@ export function Pane({
     [rows],
   );
   const selectedIndex = listed.indexOf(selectedName ?? '');
-  const openMenu = (
-    key: string | undefined,
-    at: { readonly x: number; readonly y: number },
-  ) => {
-    const target = menuTargetOf(rows, key, marked, inRepository);
-    if (target === undefined) {
-      return;
-    }
-    const inArchive = archive !== undefined;
-    const items = fileMenuItems(
-      target,
-      {
-        onFolder: (command, name) => actions.folderCommand(side, name, command),
-        onEnterArchive: (name) => actions.enterArchive(side, name),
-        onView: (name) => actions.viewFile(side, name),
-        onCompare: actions.compare,
-        onEdit: (name) => actions.editFile(side, name),
-        onCanvas: (name) => actions.drawCanvas(side, name),
-        onCopy: copyItems,
-        onOpenWithSystem: (name) =>
-          target.kind === 'file' && name !== undefined
-            ? actions.open(side, name)
-            : actions.folderCommand(side, name, 'openWithSystem'),
-        onSystemMenu:
-          platform === 'win32' && !inArchive
-            ? (names) => onShellMenu(names, at, false)
-            : undefined,
-      },
-      { inArchive, gitMissing },
-    );
+  const openMenu = (key: string | undefined, at: Point) => {
+    const items = paneMenuItems({
+      rows,
+      key,
+      marked,
+      inRepository,
+      archive,
+      side,
+      actions,
+      copyItems,
+      platform,
+      gitMissing,
+      onShellMenu,
+      at,
+    });
     if (items.length > 0) {
       showMenu({ x: at.x, y: at.y, items });
     }
@@ -262,36 +242,22 @@ export function Pane({
     }
   }, [tiled, tileThumbnails]);
   const tileWidth = tileWidthOf(thumbnailSize);
-  const locate = (
-    element: HTMLElement,
-    at: { readonly x: number; readonly y: number },
-  ) =>
-    line === undefined
-      ? undefined
-      : tiled
-        ? locatedTile(element, at, {
-            height: line,
-            width: tileWidth,
-            across,
-            count: rows.length,
-            check: {
-              left: tileCheckStart,
-              top: tileCheckStart,
-              size: tileCheckSize,
-            },
-          })
-        : locatedLine(element, at, line, rows.length);
-  const keyAt = (event: React.DragEvent): string | null => {
-    const element = list.current;
-    const at =
-      element === null
-        ? undefined
-        : locate(element, { x: event.clientX, y: event.clientY });
-    const row = at === undefined ? undefined : rows[at.index];
-    return row !== undefined && (row.entry === undefined || row.entry.folder)
-      ? row.key
-      : null;
+  const locateOptions = {
+    line,
+    tiled,
+    tileWidth,
+    across,
+    count: rows.length,
   };
+  const locate = (element: HTMLElement, at: Point) =>
+    locateInPane(element, at, locateOptions);
+  const keyAt = (event: React.DragEvent): string | null =>
+    dropKeyAtPoint(
+      list.current,
+      { x: event.clientX, y: event.clientY },
+      rows,
+      locateOptions,
+    );
   const { dropInto, onDragOver, onDragLeave, onDrop } = useFileDrop(
     side,
     keyAt,
@@ -464,22 +430,16 @@ export function Pane({
       query,
       copyItems,
       openMenu: (key) => {
-        const element = list.current;
-        if (
-          key !== undefined &&
-          element !== null &&
-          line !== undefined &&
-          selectedIndex !== -1
-        ) {
-          const box = tiled
-            ? tileBoxOf(element, selectedIndex, line, tileWidth, across)
-            : lineBoxOf(element, selectedIndex, line);
-          openMenu(key, { x: box.left, y: box.bottom });
-          return;
-        }
-        const box = body.current?.getBoundingClientRect();
-        if (box !== undefined) {
-          openMenu(key, { x: box.left, y: box.top });
+        const at = paneMenuAnchor(list.current, body.current, {
+          key,
+          line,
+          selectedIndex,
+          tiled,
+          tileWidth,
+          across,
+        });
+        if (at !== undefined) {
+          openMenu(key, at);
         }
       },
       openFilter,
@@ -500,50 +460,22 @@ export function Pane({
         '--commander-date': String(columns.date),
       }}
     >
-      <div
-        className="path-row commander-path"
+      <PanePathBar
+        paneFolder={paneFolder}
+        hidden={hidden}
+        archive={archive}
+        flatShown={flatShown}
+        duplicatesShown={duplicatesShown}
+        elevated={elevated}
         onContextMenu={openFolderMenu}
-        onClick={(event) => {
-          if (inFirstPart(event.currentTarget, event.target)) {
-            openDrives();
-          }
-        }}
-      >
-        <PathTitle
-          path={paneFolder ?? ''}
-          looks={folderLooks(hidden ?? [], archive)}
-          flat={flatShown}
-          duplicates={duplicatesShown}
-        />
-        {elevated && (
-          <span
-            className="elevated-mark"
-            {...tip(strings.commander.readAsAdministrator)}
-          >
-            <ShieldIcon />
-          </span>
-        )}
-      </div>
+        onOpenDrives={openDrives}
+      />
       {!tiled && <ColumnHeader side={side} />}
-      {tiled ? (
-        <div
-          className="row commander-row commander-tile commander-ruler"
-          aria-hidden="true"
-          style={{ width: tileWidth }}
-        >
-          <div
-            className="commander-thumbnail"
-            style={{ height: thumbnailSize }}
-          />
-          <div className="commander-tile-name" />
-          <div className="commander-tile-size" />
-          <div className="commander-tile-date" />
-        </div>
-      ) : (
-        <div className="row commander-line commander-ruler" aria-hidden="true">
-          <span className="commander-name" />
-        </div>
-      )}
+      <PaneRuler
+        tiled={tiled}
+        tileWidth={tileWidth}
+        thumbnailSize={thumbnailSize}
+      />
       <div
         className={`column-body search-area${dropInto === null ? ' drop-target' : ''}`}
         ref={body}
@@ -641,29 +573,15 @@ export function Pane({
           />
         </FloatingSearch>
       )}
-      <header className="column-title">
-        <Toolbar className="column-start">
-          <DriveButton
-            side={side}
-            trigger={driveTrigger}
-            onChosen={focusList}
-          />
-          <BookmarkButton
-            side={side}
-            trigger={bookmarkTrigger}
-            onChosen={focusList}
-          />
-        </Toolbar>
-        <PaneStatus
-          side={side}
-          selected={selectedIndex === -1 ? undefined : rows[selectedIndex]}
-        />
-        {paneFolder !== undefined && (
-          <Toolbar className="column-actions">
-            <PathMenuButton path={archive ?? paneFolder} />
-          </Toolbar>
-        )}
-      </header>
+      <PaneToolbar
+        side={side}
+        driveTrigger={driveTrigger}
+        bookmarkTrigger={bookmarkTrigger}
+        onChosen={focusList}
+        selected={selectedIndex === -1 ? undefined : rows[selectedIndex]}
+        paneFolder={paneFolder}
+        archive={archive}
+      />
       {resizer}
     </section>
   );

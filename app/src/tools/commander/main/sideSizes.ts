@@ -1,4 +1,4 @@
-import type { Page } from '../../../shell/main/toolContract';
+import { postTool, type Page } from '../../../shell/main/toolContract';
 import type { CommanderToHost, Entry } from '../shared/protocol';
 import type { Side } from '../shared/sides';
 import { folderIdOf } from './fileIds';
@@ -6,7 +6,6 @@ import { FolderSizes, type FolderSize } from './folderSizes';
 import { listingWalker, type SizeWalker } from './sizeWalk';
 import { type Sizing, type Pane, type ShownPane, type Sides } from './sides';
 import { entryNamed } from './listedEntries';
-import { post } from './post';
 import { flushThrottled } from './throttledFlush';
 
 export interface SideSizesAccess {
@@ -111,7 +110,7 @@ export class SideSizes {
         : [];
     });
     if (entries.length > 0) {
-      post(shownIn, {
+      postTool.commander(shownIn, {
         type: 'folderSizes',
         tab,
         side,

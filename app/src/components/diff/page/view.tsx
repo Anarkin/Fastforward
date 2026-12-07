@@ -1,5 +1,4 @@
 import type { LinePlace } from './finding';
-import type { TabSizeOf } from './fileWidths';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   useCallback,
@@ -14,8 +13,7 @@ import {
 import type { TextRequest } from '../shared/protocol';
 import type { DiffFile } from './diff';
 import type { LoadedText } from './sideTexts';
-import { type FindMatch, type FindRange } from './find';
-import { copiesIn } from '../../../lib/shared/textMatches';
+import { type FindMatch } from './find';
 import { lineKey } from './lines';
 import { columnFocusAttribute } from '../../../lib/page/columnFocus';
 import { useSeenOffsets } from '../../../lib/page/seenOffsets';
@@ -34,18 +32,15 @@ import {
   type WholeFile,
   type DiffRow,
   type FileHeaderRow,
-  isCode,
   waitingRows,
   diffRows,
   openFiles,
   withoutHeaders,
-  fileNotes,
   lineKeys,
-  wholeNotes,
 } from './rows';
 import { showsSideBySide, splitPairs } from './sideBySideRows';
-import { rowMeasures, rowHeight } from './rowMeasures';
-import { RowContent, rowsAround, rowsRoom } from './rowContent';
+import { rowMeasures } from './rowMeasures';
+import { rowsAround, rowsRoom } from './rowContent';
 import { rowAnchors } from './scrollAnchor';
 import { unplaced, type DiffPlace } from './place';
 import type { PlaceChange } from './slice';
@@ -56,7 +51,6 @@ import { useDiffMarks } from './rowMarks';
 import { codePadding, unmeasured, layoutVariables } from './textLayout';
 import { fontZoomed, noZoom, type TextZoom } from '../../../lib/page/zoom';
 import { useZoomWheel } from '../../../lib/page/zoomKeys';
-import { WrapProbe, TextProbe } from './textProbes';
 import { DiffRowShown, type DiffRowParts } from './rowShown';
 import { useSideways } from './sideways';
 import { SidewaysBars } from './sidewaysBars';
@@ -71,15 +65,18 @@ import { snappedLeft } from '../../../lib/page/columnScroll';
 import { useLaterRows } from '../../../lib/page/laterRows';
 import { useFoundJumps, useRevealFound } from './jumps';
 import { useLargeFileLoads } from './largeFiles';
-import { diffRowClass, stripedFrom } from './rowClasses';
-import { rowPlace } from '../../../lib/page/rowPlace';
 import { FileHeader } from './rowParts';
 import { useCodeSnap, useDiffText } from './text';
 import { useDiffFollow } from './follow';
 import { diffKeyDown } from './keys';
-import { CellHosts, CellRuler, Fillers } from './cellParts';
 import { useDiffCells } from './cellsShown';
-import { fillerRuns } from './fillers';
+import { SpacerRows } from './spacerRows';
+import {
+  headerNotesOf,
+  topLineOf,
+  useCopyFinder,
+  useTabSizeOf,
+} from './viewHelpers';
 
 export function DiffView({
   error,
@@ -150,21 +147,7 @@ export function DiffView({
   const list = useRef<HTMLDivElement>(null);
   const [copy, setCopy] = useState<string>();
   const marking = highlightOccurrences && !findsText;
-  const copiesOf = useMemo(() => {
-    if (copy === undefined || !marking) {
-      return undefined;
-    }
-    const known = new Map<string, readonly FindRange[]>();
-    return (text: string) => {
-      const kept = known.get(text);
-      if (kept !== undefined) {
-        return kept;
-      }
-      const found = copiesIn(text, copy, false);
-      known.set(text, found);
-      return found;
-    };
-  }, [copy, marking]);
+  const copiesOf = useCopyFinder(copy, marking);
   const split = showsSideBySide(sideBySide, whole);
   const columns = measures.wrapColumns;
   const { keepWrapColumns } = measuring;
@@ -180,21 +163,11 @@ export function DiffView({
   } = useDiffText(measures, measuring);
   const padding = codePadding * zoom.scale;
   const keptSideways = keptPlace?.sideways ?? unplaced.sideways;
-  const tabSizeOf = useMemo<TabSizeOf | undefined>(
-    () =>
-      tabSizeOfPath &&
-      ((file) => {
-        const path =
-          whole !== undefined && file === 0 ? whole.path : files[file]?.path;
-        return path === undefined ? undefined : tabSizeOfPath(path);
-      }),
-    [tabSizeOfPath, files, whole],
-  );
+  const tabSizeOf = useTabSizeOf(tabSizeOfPath, files, whole);
   const setSideways = useCallback(
     (scrolled: number) => onPlace({ sideways: scrolled }),
     [onPlace],
   );
-  const changeColumns = keepWrapColumns;
   const toggled = keptPlace?.toggled ?? unplaced.toggled;
   const setToggled = useCallback(
     (
@@ -288,19 +261,7 @@ export function DiffView({
     if (topLine === undefined) {
       return undefined;
     }
-    topLine.current = () => {
-      const first = virtualizer.getVirtualItemForOffset(
-        list.current?.scrollTop ?? 0,
-      );
-      for (let at = first?.index ?? keys.length; at < keys.length; at++) {
-        const [key] = keys[at] ?? [];
-        if (key !== undefined) {
-          const [file = 0, line = 0] = key.split(':').map(Number);
-          return { file, line };
-        }
-      }
-      return undefined;
-    };
+    topLine.current = () => topLineOf(virtualizer, keys, list);
     return () => {
       topLine.current = undefined;
     };
@@ -375,16 +336,7 @@ export function DiffView({
             : wholePaths.old
       }
       open={row.open}
-      notes={[
-        ...(whole
-          ? wholeNotes(whole)
-          : files[row.file] === undefined
-            ? note === undefined
-              ? []
-              : [note]
-            : fileNotes(files[row.file])),
-        ...(readAs === undefined ? [] : [readAs]),
-      ]}
+      notes={headerNotesOf(row, files, whole, note, readAs)}
       collapsible={row.collapsible}
       onClick={() => {
         if (!row.collapsible) {
@@ -417,7 +369,6 @@ export function DiffView({
   );
 
   const rowInputs = [error, rows, files, whole, origin, split, virtualizer];
-
   const items = virtualizer.getVirtualItems();
   useLayoutEffect(() => {
     shownRow.current = items[0]?.index ?? 0;
@@ -591,48 +542,23 @@ export function DiffView({
         {stuck && (
           <div className="diff-stuck-header">{header(stuck, true)}</div>
         )}
-        <div
-          className="virtual-spacer"
-          ref={spacer}
-          style={{ height: virtualizer.getTotalSize() + endPadding }}
-        >
-          <TextProbe onMeasure={measureText} />
-          <CellRuler split={split} numbers={whole ? 1 : 2} />
-          <CellHosts panes={split ? 2 : 1} host={host} />
-          <Fillers runs={fillerRuns(rows, items)} />
-          {wordWrap && (
-            <WrapProbe
-              key={split ? 'split' : whole ? 'whole' : 'inline'}
-              split={split}
-              numbers={whole ? 1 : 2}
-              onColumns={changeColumns}
-            />
-          )}
-          {items.map((item) => {
-            const row = rows[item.index];
-            if (isCode(row)) {
-              return null;
-            }
-            const height = rowHeight(row, wordWrap, lineHeight, columns);
-            return (
-              <div
-                key={item.key}
-                className={diffRowClass(row.kind)}
-                data-index={item.index}
-                ref={height === undefined ? virtualizer.measureElement : null}
-                style={rowPlace(item.start, height)}
-              >
-                <RowContent
-                  row={row}
-                  index={item.index}
-                  top={stripedFrom(row, item.start)}
-                  inputs={rowInputs}
-                  render={renderRow}
-                />
-              </div>
-            );
-          })}
-        </div>
+        <SpacerRows
+          spacer={spacer}
+          totalHeight={virtualizer.getTotalSize() + endPadding}
+          split={split}
+          whole={whole}
+          wordWrap={wordWrap}
+          lineHeight={lineHeight}
+          columns={columns}
+          rows={rows}
+          items={items}
+          rowInputs={rowInputs}
+          renderRow={renderRow}
+          measureElement={virtualizer.measureElement}
+          measureText={measureText}
+          changeColumns={keepWrapColumns}
+          host={host}
+        />
       </div>
     </div>
   );

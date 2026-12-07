@@ -1,4 +1,5 @@
-import type { CellReport, Size } from '../shell/shared/cellGrid';
+import type { Size } from '../lib/shared/geometry';
+import type { CellReport } from '../shell/shared/cellGrid';
 import type { Toward } from './cellFit';
 
 export interface Fits {

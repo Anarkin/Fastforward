@@ -3,6 +3,7 @@ import { commanderToHostDecoder, viewVersion } from '../shared/protocol';
 import * as path from 'node:path';
 import { strings } from '../../../lib/shared/strings';
 import {
+  postTool,
   unattachedShell,
   type Page,
   type ShellAccess,
@@ -17,7 +18,6 @@ import type { SettingsCommands } from './settingsCommands';
 import type { Icons } from './icons';
 import type { Transfers } from './transfers';
 import { newPane, type Panes, type Sides } from './sides';
-import { post } from './post';
 import type { SideFlat } from './sideFlat';
 import type { SideSizes } from './sideSizes';
 import type { SideDuplicates } from './sideDuplicates';
@@ -118,7 +118,7 @@ export class CommanderTool implements Tool {
     for (const [other, showing] of this.sides.shown) {
       if (showing.tab === tab.id) {
         this.sides.stopShowing(other);
-        post(other, { type: 'hide' });
+        postTool.commander(other, { type: 'hide' });
       }
     }
     this.sides.shown.set(page, {
@@ -126,7 +126,7 @@ export class CommanderTool implements Tool {
       watching: new Map(),
     });
     this.copies.askNextUpdate();
-    post(page, { type: 'show', tab: tab.id });
+    postTool.commander(page, { type: 'show', tab: tab.id });
     const started = this.sides.panes.get(tab.id);
     const archive =
       started === undefined ? await this.archiveOpenedWith(tab) : undefined;
@@ -169,7 +169,7 @@ export class CommanderTool implements Tool {
     const shown = this.sides.shown.get(page);
     if (shown !== undefined) {
       this.sides.stopShowing(page);
-      post(page, { type: 'hide' });
+      postTool.commander(page, { type: 'hide' });
     }
   }
 
@@ -178,7 +178,7 @@ export class CommanderTool implements Tool {
   }
 
   closed(page: Page, tab: Tab): void {
-    post(page, { type: 'closed', tab: tab.id });
+    postTool.commander(page, { type: 'closed', tab: tab.id });
     const panes = this.sides.panes.get(tab.id);
     const leftArchives =
       panes === undefined
@@ -364,7 +364,7 @@ export class CommanderTool implements Tool {
   }
 
   private async postDrives(page: Page): Promise<void> {
-    post(page, {
+    postTool.commander(page, {
       type: 'drives',
       drives: await (await this.files()).drives(),
     });

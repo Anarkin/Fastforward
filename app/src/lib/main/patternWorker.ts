@@ -1,5 +1,5 @@
 import { parentPort } from 'node:worker_threads';
-import { answerTo, type PatternAsk } from '../lib/main/patternSearch';
+import { answerTo, type PatternAsk } from './patternSearch';
 
 if (parentPort !== null) {
   const port = parentPort;

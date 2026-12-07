@@ -8,20 +8,20 @@ import type { TextSelection } from '../../../components/cells/page/textSelection
 import { columnsOf } from '../../../lib/page/columns';
 import type { TextWidths } from '../../../lib/page/textWidths';
 import { strings } from '../../../lib/shared/strings';
-import type { Box } from './grid';
+import type { GridBox } from './grid';
 import { middleCellOf, type Route } from './routes';
 import { linesOf, placeOf, rowsOf, textPlaceOf, type Place } from './nodeText';
 import type { Painter, Screen, TextBlock } from './screen';
 import type { RowMarks } from './finds';
 
-export interface TextArea extends Box {
+export interface TextArea extends GridBox {
   readonly room: number;
   readonly wrapAt: number | undefined;
 }
 
 const breakColumns = 2;
 
-export function textAreaOf(box: Box): TextArea {
+export function textAreaOf(box: GridBox): TextArea {
   const padding = box.columns >= 5 ? 1 : 0;
   const room = box.columns - 2 - padding;
   return {
@@ -34,7 +34,7 @@ export function textAreaOf(box: Box): TextArea {
   };
 }
 
-export function labelAreaOf(box: Box): TextArea {
+export function labelAreaOf(box: GridBox): TextArea {
   const room = box.columns - 6;
   return {
     column: box.column + 3,
@@ -78,7 +78,7 @@ export const sidewaysOf = (
 
 export function scrollOf(
   place: Place | undefined,
-  area: Box,
+  area: GridBox,
   rows: number,
   kept = 0,
 ): number {

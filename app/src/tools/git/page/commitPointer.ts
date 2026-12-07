@@ -1,15 +1,9 @@
 import { useEffect, useEffectEvent, useState } from 'react';
+import type { Box } from '../../../lib/shared/geometry';
 import { type TipProps } from '../../../lib/page/tips';
 import { type GraphRow } from '../shared/protocol';
 import { isCompareClick } from './commitListItems';
-import {
-  clickOf,
-  hitAt,
-  hitKey,
-  type Box,
-  type Hit,
-  type RowHit,
-} from './commitHits';
+import { clickOf, hitAt, hitKey, type Hit, type RowHit } from './commitHits';
 import { useOpenMenu } from './menus';
 import { useGit, useGitActions } from './store';
 import { boxOf, menuOf, tipOf } from './commitTips';

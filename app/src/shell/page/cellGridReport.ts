@@ -1,4 +1,5 @@
-import { cellReportOf, type CellReport, type Size } from '../shared/cellGrid';
+import type { Size } from '../../lib/shared/geometry';
+import { cellReportOf, type CellReport } from '../shared/cellGrid';
 
 export function cellReportWithin(
   screen: Size,

@@ -4,7 +4,7 @@ import {
   CursorMark,
   drawnCursor,
 } from '../../../lib/page/cursor';
-import type { Box } from '../../../lib/page/pixelBoxes';
+import type { Box } from '../../../lib/shared/geometry';
 import type {
   CursorLook,
   CursorStyle,

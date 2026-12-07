@@ -1,16 +1,10 @@
+import type { Box } from '../../../lib/shared/geometry';
 import { blankSignOf } from './blankSigns';
 import { invisibleParts } from '../../../lib/page/invisibles';
 import { characterTip } from '../../../lib/page/tips';
 import { characterTipText } from './characterNames';
 import { strings } from '../../../lib/shared/strings';
 import type { TextLine } from './lines';
-
-export interface ClientBox {
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
-}
 
 export type TipOf = (
   row: TextLine,
@@ -44,7 +38,7 @@ export class SignTips {
   at(
     place: string,
     tip: string | undefined,
-    box: ClientBox,
+    box: Box,
   ): HTMLElement | undefined {
     if (tip === undefined) {
       this.clear();

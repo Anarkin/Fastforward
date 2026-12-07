@@ -4,14 +4,17 @@ import * as path from 'node:path';
 import { markCopy, removed } from './workFolders';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
-import type { Page, ShellAccess } from '../../../shell/main/toolContract';
+import {
+  postTool,
+  type Page,
+  type ShellAccess,
+} from '../../../shell/main/toolContract';
 import { sameRoot } from '../../../lib/main/paths';
 import type { WatchFolder } from '../../../lib/main/watch';
 import { archiveJob } from './archiveJobs';
 import type { Transfers } from './transfers';
 import { type Pane, type ShownPane, type Sides } from './sides';
 import { listedIn } from './listedEntries';
-import { post } from './post';
 import { archiveItems } from './archiveItems';
 import { itemsAt } from './archiveFiles';
 import type { ArchiveAccess, OpenedArchive } from './archives';
@@ -491,7 +494,7 @@ export class ArchiveCopies {
     this.updateAskedIn = page;
     if (page !== undefined) {
       const [ask, { name, archive }] = next;
-      post(page, { type: 'askUpdate', ask, name, archive });
+      postTool.commander(page, { type: 'askUpdate', ask, name, archive });
     }
   }
 

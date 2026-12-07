@@ -2,7 +2,7 @@ import type { FindMatch, FindRange } from './find';
 import { revealFound, sideArea, type Sideways } from './overflow';
 import type { TextWidths } from '../../../lib/page/textWidths';
 import type { DiffRow } from './rows';
-import type { Edges } from './textLayout';
+import type { VerticalEdges } from './textLayout';
 
 export function foundScroll(
   row: DiffRow,
@@ -28,8 +28,8 @@ export function foundScroll(
 }
 
 export function foundMiddle(
-  found: Edges,
-  view: Edges,
+  found: VerticalEdges,
+  view: VerticalEdges,
   row: { readonly top: number; readonly start: number },
 ): number | undefined {
   if (found.top >= view.top && found.bottom <= view.bottom) {
@@ -42,7 +42,7 @@ export function foundRows(
   parts: readonly { readonly from: number; readonly to: number }[],
   { start, end }: FindRange,
   lineHeight: number,
-): Edges {
+): VerticalEdges {
   const reached = parts.findIndex((part) => part.to > start);
   const first = reached === -1 ? Math.max(0, parts.length - 1) : reached;
   const last = Math.max(

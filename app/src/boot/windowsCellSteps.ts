@@ -7,7 +7,8 @@ import {
 } from '../shell/shared/cellGrid';
 import { propertyOf } from '../lib/shared/objects';
 import { structOnce } from '../lib/main/koffiTypes';
-import { draggedTo, fittedSize, type DraggedEdge, type Edges } from './cellFit';
+import type { Edges } from '../lib/shared/geometry';
+import { draggedTo, fittedSize, type DraggedEdge } from './cellFit';
 import { leastClient, resting, towardOf, type CellSteps } from './cellSteps';
 import { windowPixels } from './windowPixels';
 

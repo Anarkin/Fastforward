@@ -5,7 +5,7 @@ import {
   type WhichEnd,
 } from '../shared/board';
 import type { BoardEdit } from '../shared/protocol';
-import { boxOf, type Box, type Unit } from './grid';
+import { boxOf, type GridBox, type Unit } from './grid';
 import { areaBetween, holds, touched, type Hit, type Sides } from './hits';
 import {
   boxesOf,
@@ -22,13 +22,13 @@ export type Gesture =
   | {
       readonly kind: 'move';
       readonly from: Cell;
-      readonly boxes: ReadonlyMap<string, Box>;
+      readonly boxes: ReadonlyMap<string, GridBox>;
     }
   | {
       readonly kind: 'resize';
       readonly from: Cell;
       readonly id: string;
-      readonly box: Box;
+      readonly box: GridBox;
       readonly sides: Sides;
     }
   | {
@@ -52,19 +52,19 @@ export type Gesture =
 export type Way = 'one' | 'toggle' | 'add';
 
 export interface Preview {
-  readonly boxes: ReadonlyMap<string, Box>;
-  readonly area?: Box;
+  readonly boxes: ReadonlyMap<string, GridBox>;
+  readonly area?: GridBox;
   readonly wire?: Wire;
   readonly reroute?: Rerouted;
 }
 
-const noBoxes: ReadonlyMap<string, Box> = new Map();
+const noBoxes: ReadonlyMap<string, GridBox> = new Map();
 
 function carried(
   board: Board,
   unit: Unit,
   chosen: readonly string[],
-): ReadonlyMap<string, Box> {
+): ReadonlyMap<string, GridBox> {
   const ids = new Set(chosen);
   const groups = board.nodes.flatMap((node) =>
     node.type === 'group' && ids.has(node.id) ? [boxOf(node, unit)] : [],
@@ -198,7 +198,7 @@ function rerouteTo(
   };
 }
 
-function boxesAt(gesture: Gesture, at: Cell): ReadonlyMap<string, Box> {
+function boxesAt(gesture: Gesture, at: Cell): ReadonlyMap<string, GridBox> {
   const columns = at.column - gesture.from.column;
   const rows = at.row - gesture.from.row;
   switch (gesture.kind) {

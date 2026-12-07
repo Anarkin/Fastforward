@@ -1,5 +1,5 @@
 import { strings } from '../../../lib/shared/strings';
-import type { Page } from '../../../shell/main/toolContract';
+import { postTool, type Page } from '../../../shell/main/toolContract';
 import { maxFindLength, type ViewerToHost } from '../shared/protocol';
 import { isTextEncoding } from '../../../components/encodings/shared/textEncodings';
 import { readingFile } from '../../../lib/main/fileBlocks';
@@ -7,7 +7,6 @@ import { findInFile } from './textFind';
 import { isSearchOptions } from '../../../lib/shared/searchOptions';
 import { reasonOf } from '../../../lib/main/reasons';
 import type { ViewerPages } from './pages';
-import { post } from './post';
 import type { PatternSearch } from '../../../lib/main/patternSearch';
 
 const findProgressEvery = 150;
@@ -56,7 +55,7 @@ export class ViewerFind {
         onChunk: (matches) => {
           if (Date.now() - told >= findProgressEvery) {
             told = Date.now();
-            post(page, {
+            postTool.viewer(page, {
               type: 'found',
               tab,
               request,
@@ -81,7 +80,7 @@ export class ViewerFind {
         failed !== undefined &&
         this.pages.shown.get(page)?.viewing === viewing
       ) {
-        post(page, {
+        postTool.viewer(page, {
           type: 'viewing',
           tab,
           size: undefined,
@@ -90,7 +89,7 @@ export class ViewerFind {
       }
       return;
     }
-    post(page, {
+    postTool.viewer(page, {
       type: 'found',
       tab,
       request,

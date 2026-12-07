@@ -134,12 +134,12 @@ export function reachedFrom(roots: readonly string[]): ReadonlySet<string> {
 export function usesOf(file: string): string[] {
   let found = uses.get(file);
   if (found === undefined) {
-    const workers = [...read(file).matchAll(/new URL\('(\w+)\.js'/g)].flatMap(
-      ([, name]) =>
-        sourceFiles.filter(
-          (worker) =>
-            path.posix.basename(worker).replace(/\.tsx?$/, '') === name,
-        ),
+    const workers = [
+      ...read(file).matchAll(/(?:new URL\(|path\.join\([^)]*,\s*)'(\w+)\.js'/g),
+    ].flatMap(([, name]) =>
+      sourceFiles.filter(
+        (worker) => path.posix.basename(worker).replace(/\.tsx?$/, '') === name,
+      ),
     );
     found = [...importsOf(file).flatMap(sourceFilesOf), ...workers];
     uses.set(file, found);

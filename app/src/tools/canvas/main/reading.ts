@@ -1,5 +1,5 @@
 import { withoutMark } from '../../../components/encodings/shared/byteOrderMarks';
-import { isObject, type Json } from '../../../lib/main/json';
+import { isObject, type JsonObject } from '../../../lib/main/json';
 import {
   backgroundStyles,
   edgeEnds,
@@ -38,7 +38,7 @@ function oneOf<const T extends string>(
   return choices.find((choice) => choice === value);
 }
 
-function placedOf(value: Json) {
+function placedOf(value: JsonObject) {
   const { id, x, y, width, height, color } = value;
   return typeof id === 'string' &&
     isPlace(x) &&

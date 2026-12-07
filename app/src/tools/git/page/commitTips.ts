@@ -2,7 +2,8 @@ import { named } from '../../../lib/shared/sentences';
 import { labelTip, tip, type TipProps } from '../../../lib/page/tips';
 import { strings } from '../../../lib/shared/strings';
 import { workingTreeHash, type GraphRow } from '../shared/protocol';
-import type { Box, Hit } from './commitHits';
+import type { Box } from '../../../lib/shared/geometry';
+import type { Hit } from './commitHits';
 import {
   commitBookmarkTarget,
   commitMenuTarget,

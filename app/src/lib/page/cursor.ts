@@ -4,7 +4,8 @@ import {
   type CursorStyle,
   type CursorLook,
 } from '../shared/cursorSettings';
-import { pixelBox, placedBox, type Box, type Edges } from './pixelBoxes';
+import type { Box, Edges } from '../shared/geometry';
+import { pixelBox, placedBox } from './pixelBoxes';
 
 export type CursorShape = CursorStyle;
 

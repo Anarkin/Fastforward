@@ -2,7 +2,7 @@ import { byteOrderMarkOf } from '../../../components/encodings/shared/byteOrderM
 import type { FileTabSize } from '../../../lib/shared/tabSize';
 import { fs } from '../../../lib/main/files';
 import { strings } from '../../../lib/shared/strings';
-import type { Page } from '../../../shell/main/toolContract';
+import { postTool, type Page } from '../../../shell/main/toolContract';
 import {
   maxBytesAsked,
   maxLineIndexBytes,
@@ -33,7 +33,6 @@ import {
 import { blockCache, readingFile } from '../../../lib/main/fileBlocks';
 import { reasonOf } from '../../../lib/main/reasons';
 import type { ViewerPages } from './pages';
-import { post } from './post';
 
 export interface ViewersAccess {
   readonly codePage: () => Promise<TextEncoding>;
@@ -94,7 +93,7 @@ export class Viewers {
       initial = await this.inspect(file, read);
     } catch (error) {
       if (current()) {
-        post(page, {
+        postTool.viewer(page, {
           type: 'viewing',
           tab,
           size: undefined,
@@ -126,7 +125,7 @@ export class Viewers {
             viewing.blocks.forget();
             viewing.size = next.size;
             viewing.binary = next.binary;
-            post(page, {
+            postTool.viewer(page, {
               type: 'viewing',
               tab,
               size: next.size,
@@ -144,7 +143,7 @@ export class Viewers {
             this.pages.shown.get(page) === showing
           ) {
             forceVersion = false;
-            post(page, {
+            postTool.viewer(page, {
               type: 'viewing',
               tab,
               size: undefined,
@@ -167,7 +166,7 @@ export class Viewers {
     showing.finding = undefined;
     showing.viewing = viewing;
     this.viewed(tab, file);
-    post(page, {
+    postTool.viewer(page, {
       type: 'viewing',
       tab,
       size: initial.size,
@@ -178,7 +177,11 @@ export class Viewers {
     });
     const tabSize = await this.access.fileTabSize(file);
     if (current()) {
-      post(page, { type: 'tabSize', tab, ...(tabSize && { tabSize }) });
+      postTool.viewer(page, {
+        type: 'tabSize',
+        tab,
+        ...(tabSize && { tabSize }),
+      });
     }
   }
 
@@ -205,10 +208,16 @@ export class Viewers {
       const data = await readingFile(viewing.file, (read) =>
         blocks.reader(read)(start, length),
       );
-      post(page, { type: 'bytes', tab, request, start, data: [...data] });
+      postTool.viewer(page, {
+        type: 'bytes',
+        tab,
+        request,
+        start,
+        data: [...data],
+      });
     } catch (error) {
       if (this.pages.shown.get(page)?.viewing === viewing) {
-        post(page, {
+        postTool.viewer(page, {
           type: 'viewing',
           tab,
           size: undefined,
@@ -240,7 +249,7 @@ export class Viewers {
               new TextDecoder(encoding, { ignoreBOM: true }).decode(bytes),
             )
             .catch(() => undefined);
-    post(page, { type: 'text', tab, request, text });
+    postTool.viewer(page, { type: 'text', tab, request, text });
   }
 
   async readLineStarts(
@@ -264,7 +273,7 @@ export class Viewers {
       viewing.size > maxLineIndexBytes
         ? undefined
         : await fs.promises.readFile(viewing.file).catch(() => undefined);
-    post(page, {
+    postTool.viewer(page, {
       type: 'lineStarts',
       tab,
       request,
@@ -311,7 +320,7 @@ export class Viewers {
           ]);
         },
       );
-      post(page, {
+      postTool.viewer(page, {
         type: 'rows',
         tab: viewing.tab,
         request,
@@ -321,7 +330,7 @@ export class Viewers {
       });
     } catch (error) {
       if (this.pages.shown.get(page)?.viewing === viewing) {
-        post(page, {
+        postTool.viewer(page, {
           type: 'viewing',
           tab: viewing.tab,
           size: undefined,

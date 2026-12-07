@@ -11,7 +11,10 @@ beforeAll(async () => {
   built = tempFolder('pattern-worker');
   await build({
     entryPoints: {
-      patternWorker: path.join(__dirname, '../../../../boot/patternWorker.ts'),
+      patternWorker: path.join(
+        __dirname,
+        '../../../../lib/main/patternWorker.ts',
+      ),
     },
     bundle: true,
     platform: 'node',

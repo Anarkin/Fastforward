@@ -6,7 +6,7 @@ import { shellKeymap } from '../shared/keymap';
 import { clicked, released } from '../../lib/shared/keymap';
 import { keymap } from '../../lib/page/keymap';
 import { keyPressed } from '../../lib/page/shortcuts';
-import type { ScreenPoint } from './state';
+import type { Point } from '../../lib/shared/geometry';
 
 export function slotLefts(
   widths: readonly number[],
@@ -50,7 +50,7 @@ export interface Press {
   readonly pointer: number;
   readonly x: number;
   readonly y: number;
-  readonly grab: ScreenPoint;
+  readonly grab: Point;
   readonly scrolled: number;
   order: readonly string[];
   start?: number;
@@ -58,8 +58,8 @@ export interface Press {
 }
 
 export interface Tearing {
-  readonly tear: (id: string, grab: ScreenPoint, at: ScreenPoint) => void;
-  readonly to: (at: ScreenPoint) => void;
+  readonly tear: (id: string, grab: Point, at: Point) => void;
+  readonly to: (at: Point) => void;
   readonly drop: () => void;
   readonly cancel: () => void;
 }
@@ -169,7 +169,7 @@ export function useTabDrag(
     tearing?.drop();
   };
 
-  const tearOff = (pressed: Press, at: ScreenPoint) => {
+  const tearOff = (pressed: Press, at: Point) => {
     if (pressed.start !== undefined) {
       finish(pressed, false);
     }

@@ -11,11 +11,11 @@ import {
 import { screenOf } from '../../../../../tools/canvas/page/boardScreen';
 import { cellWidthsOf } from '../../../../../lib/page/textWidths';
 import { plainCells } from '../../../../../lib/page/cellTable';
-import type { Box } from '../../../../../tools/canvas/page/grid';
+import type { GridBox } from '../../../../../tools/canvas/page/grid';
 
 const unit = { width: 7, height: 18 };
 
-const box = (column: number, row: number, columns = 10, rows = 3): Box => ({
+const box = (column: number, row: number, columns = 10, rows = 3): GridBox => ({
   column,
   row,
   columns,

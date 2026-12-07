@@ -6,7 +6,7 @@ import type {
   WhichEnd,
 } from '../shared/board';
 import type { NodeBox } from '../shared/protocol';
-import { boxOf, type Box, type Unit } from './grid';
+import { boxOf, type GridBox, type Unit } from './grid';
 import type { Sides } from './hits';
 import type { Cell } from './routes';
 
@@ -36,7 +36,7 @@ export const droppedSize = { columns: 30, rows: 8 } as const;
 
 export const ghostId = '';
 
-export function movedBy(box: Box, columns: number, rows: number): Box {
+export function movedBy(box: GridBox, columns: number, rows: number): GridBox {
   return { ...box, column: box.column + columns, row: box.row + rows };
 }
 
@@ -55,11 +55,11 @@ function edgeMoved(
 }
 
 export function resizedBy(
-  box: Box,
+  box: GridBox,
   sides: Sides,
   columns: number,
   rows: number,
-): Box {
+): GridBox {
   const across =
     sides.left || sides.right
       ? edgeMoved(box.column, box.columns, columns, leastColumns, sides.left)
@@ -76,7 +76,7 @@ export function resizedBy(
   };
 }
 
-export function fileBox(id: string, box: Box, unit: Unit): NodeBox {
+export function fileBox(id: string, box: GridBox, unit: Unit): NodeBox {
   return {
     id,
     x: box.column * unit.width,
@@ -111,8 +111,8 @@ function rerouted(edge: BoardEdge, { id, end, to }: Rerouted): BoardEdge {
 export function previewed(
   board: Board,
   unit: Unit,
-  boxes: ReadonlyMap<string, Box>,
-  ghost?: { readonly type: 'text' | 'group'; readonly box: Box },
+  boxes: ReadonlyMap<string, GridBox>,
+  ghost?: { readonly type: 'text' | 'group'; readonly box: GridBox },
   link?: Wire | Rerouted,
 ): Board {
   const nodes = board.nodes.map((node): BoardNode => {
@@ -155,9 +155,9 @@ export function boxesOf(
   board: Board,
   unit: Unit,
   ids: ReadonlySet<string>,
-): Map<string, Box> {
+): Map<string, GridBox> {
   return new Map(
-    board.nodes.flatMap((node): [string, Box][] =>
+    board.nodes.flatMap((node): [string, GridBox][] =>
       ids.has(node.id) ? [[node.id, boxOf(node, unit)]] : [],
     ),
   );

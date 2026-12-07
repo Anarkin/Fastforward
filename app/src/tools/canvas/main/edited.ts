@@ -1,5 +1,5 @@
 import { withoutMark } from '../../../components/encodings/shared/byteOrderMarks';
-import { isObject, type Json } from '../../../lib/main/json';
+import { isObject, type JsonObject } from '../../../lib/main/json';
 import type { BoardEdit, PlacedBox } from '../shared/protocol';
 
 type AppliedEdit =
@@ -19,7 +19,7 @@ const mostUndone = 500;
 const mostUndoneBytes = 64 * 1024 * 1024;
 
 interface Snapshot {
-  readonly raw: Json;
+  readonly raw: JsonObject;
   readonly bytes: number;
 }
 
@@ -98,7 +98,7 @@ const idOf = (item: unknown): string | undefined =>
 
 const maxIdAttempts = 64;
 
-function usedIds(raw: Json): Set<string> {
+function usedIds(raw: JsonObject): Set<string> {
   const ids = new Set<string>();
   for (const key of ['nodes', 'edges'] as const) {
     const listed = raw[key];
@@ -139,7 +139,7 @@ function uniqueId(used: Set<string>, newId: () => string): string {
 
 const lineBreak = /[\r\n]/;
 
-function pointedAt(node: Json, text: string): boolean {
+function pointedAt(node: JsonObject, text: string): boolean {
   if (lineBreak.test(text)) {
     return false;
   }
@@ -163,7 +163,7 @@ function pointedAt(node: Json, text: string): boolean {
   return true;
 }
 
-function listIn(raw: Json, key: 'nodes' | 'edges'): unknown[] {
+function listIn(raw: JsonObject, key: 'nodes' | 'edges'): unknown[] {
   const listed = raw[key];
   if (Array.isArray(listed)) {
     return listed;
@@ -174,7 +174,7 @@ function listIn(raw: Json, key: 'nodes' | 'edges'): unknown[] {
 }
 
 function applied(
-  raw: Json,
+  raw: JsonObject,
   edit: AppliedEdit,
   newId: () => string,
 ): string | boolean {
@@ -407,10 +407,10 @@ export interface Checkpoint {
 }
 
 export class EditedBoard {
-  private raw: Json;
+  private raw: JsonObject;
   private readonly layout: Layout;
   private readonly undone: Snapshot[] = [];
-  private readonly redone: Json[] = [];
+  private readonly redone: JsonObject[] = [];
   private undoneBytes = 0;
   private at = 0;
   private revision = 0;
@@ -427,7 +427,7 @@ export class EditedBoard {
     this.raw = isObject(parsed) ? parsed : {};
   }
 
-  private pushUndone(raw: Json): void {
+  private pushUndone(raw: JsonObject): void {
     const bytes = estimatedBytes(raw);
     this.undone.push({ raw, bytes });
     this.undoneBytes += bytes;

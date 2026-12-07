@@ -1,15 +1,11 @@
 import { screen, type BrowserWindow } from 'electron';
+import type { Size } from '../lib/shared/geometry';
 
 export interface WindowPixels {
   moveContent(window: BrowserWindow, x: number, y: number): Promise<void>;
   sizeLike(window: BrowserWindow, source: BrowserWindow): Promise<void>;
   sizeTo(window: BrowserWindow, size: Size): Promise<void>;
   sizeClientTo(window: BrowserWindow, pixels: Size): Promise<void>;
-}
-
-export interface Size {
-  readonly width: number;
-  readonly height: number;
 }
 
 export function copiesPixels(source: {

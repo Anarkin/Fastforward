@@ -8,6 +8,7 @@ import {
 import * as path from 'node:path';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import {
+  postTool,
   unattachedShell,
   type Page,
   type ShellAccess,
@@ -17,7 +18,6 @@ import {
 } from '../../../shell/main/toolContract';
 import type { FileHistoryListed } from '../../../components/versions/shared/versions';
 import type { WatchFolder } from '../../../lib/main/watch';
-import { post } from './post';
 import { ViewerPages } from './pages';
 import { Viewers } from './viewers';
 import { ViewerFind } from './find';
@@ -121,7 +121,7 @@ export class ViewerTool implements Tool {
     for (const [other, showing] of this.pages.shown) {
       if (showing.tab === tab.id) {
         this.pages.stopShowing(other);
-        post(other, { type: 'hide' });
+        postTool.viewer(other, { type: 'hide' });
       }
     }
     if (tab.root === undefined) {
@@ -137,7 +137,7 @@ export class ViewerTool implements Tool {
     if (tab.version === undefined) {
       this.starts.delete(tab.root);
     }
-    post(page, {
+    postTool.viewer(page, {
       type: 'show',
       tab: tab.id,
       file: tab.root,
@@ -187,7 +187,7 @@ export class ViewerTool implements Tool {
     }
     this.listed.set(tab, history);
     if (this.pages.shown.get(page)?.tab === tab) {
-      post(page, {
+      postTool.viewer(page, {
         type: 'versions',
         tab,
         versions: history.versions,
@@ -257,7 +257,7 @@ export class ViewerTool implements Tool {
       return copy.file;
     }
     if (this.pages.shown.get(page)?.tab === tab) {
-      post(page, {
+      postTool.viewer(page, {
         type: 'viewing',
         tab,
         size: undefined,
@@ -277,7 +277,7 @@ export class ViewerTool implements Tool {
   hide(page: Page): void {
     if (this.pages.shown.has(page)) {
       this.pages.stopShowing(page);
-      post(page, { type: 'hide' });
+      postTool.viewer(page, { type: 'hide' });
     }
   }
 
@@ -286,7 +286,7 @@ export class ViewerTool implements Tool {
   }
 
   closed(page: Page, tab: Tab): void {
-    post(page, { type: 'closed', tab: tab.id });
+    postTool.viewer(page, { type: 'closed', tab: tab.id });
     for (const [shownIn, showing] of this.pages.shown) {
       if (showing.tab === tab.id) {
         this.pages.stopShowing(shownIn);

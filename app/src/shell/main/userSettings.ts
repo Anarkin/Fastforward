@@ -5,7 +5,7 @@ import { toolSettingProblems } from '../shared/tools';
 import { strings } from '../../lib/shared/strings';
 import type { Sentence } from '../../lib/shared/sentences';
 import type { TextView } from '../shared/views';
-import { isObject, type Json } from '../../lib/main/json';
+import { isObject, type JsonObject } from '../../lib/main/json';
 import { readText } from './readText';
 import { heldRetries, writeAtomically } from '../../lib/main/textFiles';
 import { isHeld } from '../../lib/main/fileSaving';
@@ -16,7 +16,7 @@ import type { Settings } from './settings';
 
 export class UserSettings {
   private current: Settings;
-  private inMemory: Json = {};
+  private inMemory: JsonObject = {};
   private broken = false;
   private issues: readonly Sentence[] = [];
   private writing: Promise<void> = Promise.resolve();
@@ -170,7 +170,7 @@ export class UserSettings {
   }
 
   private withUnsaved(settings: Settings): Settings {
-    let overrides: Json = {};
+    let overrides: JsonObject = {};
     for (const { keys, value } of this.unsaved.values()) {
       overrides = withValue(overrides, keys, value);
     }
@@ -182,10 +182,10 @@ export class UserSettings {
   }
 
   private withSetting(
-    written: Json,
+    written: JsonObject,
     keys: readonly string[],
     value: unknown,
-  ): Json {
+  ): JsonObject {
     return withValue(
       written,
       keys,
@@ -210,7 +210,7 @@ function readTextWithRetries(file: string): string | Error | undefined {
   return text;
 }
 
-function writtenIn(file: string): Json | undefined {
+function writtenIn(file: string): JsonObject | undefined {
   const text = readText(file);
   if (text instanceof Error) {
     if (isHeld(text)) {
@@ -249,7 +249,7 @@ async function stampOf(file: string): Promise<string | undefined> {
 
 async function writtenOver(
   file: string,
-  changed: (latest: Json) => Json,
+  changed: (latest: JsonObject) => JsonObject,
 ): Promise<boolean> {
   for (const delay of [...heldRetries, undefined]) {
     try {

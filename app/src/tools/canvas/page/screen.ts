@@ -2,7 +2,7 @@ import type { SegmentsOf } from '../../../components/cells/page/cellPainting';
 import type { ScreenRow } from '../../../components/cells/page/lines';
 import type { FindMark } from '../../../components/cells/page/marks';
 import type { TextSelection } from '../../../components/cells/page/textSelection';
-import type { Box } from './grid';
+import type { GridBox } from './grid';
 
 export type Way = 'up' | 'right' | 'down' | 'left';
 
@@ -84,7 +84,7 @@ function unset<Value>(cells: number): (Value | undefined)[] {
   return blank.slice(0, cells);
 }
 
-export function emptyScreen({ column, row, columns, rows }: Box): Screen {
+export function emptyScreen({ column, row, columns, rows }: GridBox): Screen {
   const cells = Math.max(0, columns * rows);
   return {
     column,

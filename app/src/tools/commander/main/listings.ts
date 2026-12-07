@@ -3,7 +3,11 @@ import type { TabNames } from './tabName';
 import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { strings } from '../../../lib/shared/strings';
-import type { Page, ShellAccess } from '../../../shell/main/toolContract';
+import {
+  postTool,
+  type Page,
+  type ShellAccess,
+} from '../../../shell/main/toolContract';
 import { SavedSides } from './savedSides';
 import { type CommanderToHost, type Entry } from '../shared/protocol';
 import { type Side } from '../shared/sides';
@@ -12,7 +16,6 @@ import { pathParts } from '../../../lib/shared/pathParts';
 import type { ElevatedFileSystem } from './elevated';
 import { reasonOf } from '../../../lib/main/reasons';
 import { type Pane, Sides, type Listing } from './sides';
-import { post } from './post';
 import { folderKey } from '../shared/paths';
 import { childToward, parentOf } from './folderPaths';
 import type { SideFlat } from './sideFlat';
@@ -229,7 +232,7 @@ export class Listings {
         }
         if (isDenied(error)) {
           pane.denied = folder;
-          post(page, {
+          postTool.commander(page, {
             type: 'noAccess',
             tab,
             side,
@@ -449,7 +452,7 @@ export class Listings {
     selected: string | undefined,
   ): void {
     if (this.sides.shown.get(page)?.tab === tab) {
-      post(page, {
+      postTool.commander(page, {
         type: 'listing',
         tab,
         side,
@@ -487,7 +490,7 @@ export class Listings {
       pane.archive === undefined ? folder : path.dirname(pane.archive),
     ).catch(() => undefined);
     if (this.sides.shown.get(page)?.tab === tab) {
-      post(page, { type: 'freeSpace', tab, side, folder, space });
+      postTool.commander(page, { type: 'freeSpace', tab, side, folder, space });
     }
   }
 

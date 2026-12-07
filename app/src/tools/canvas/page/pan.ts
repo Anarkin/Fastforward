@@ -1,24 +1,15 @@
+import type { Point, Size } from '../../../lib/shared/geometry';
 import {
   byPixels,
   notchesOf,
   pageMode,
   wheelPixels,
 } from '../../../lib/page/wheelTurns';
-import type { Box } from './grid';
+import type { GridBox } from './grid';
 
 export interface Origin {
   readonly column: number;
   readonly row: number;
-}
-
-export interface CellSize {
-  readonly width: number;
-  readonly height: number;
-}
-
-export interface Point {
-  readonly x: number;
-  readonly y: number;
 }
 
 export interface PanWheel {
@@ -31,7 +22,7 @@ export interface PanWheel {
 
 const unpanned: Origin = { column: 0, row: 0 };
 
-export function originOf(bounds: Box | undefined): Origin {
+export function originOf(bounds: GridBox | undefined): Origin {
   return bounds === undefined
     ? unpanned
     : { column: bounds.column - 2, row: bounds.row - 1 };
@@ -41,7 +32,7 @@ export function dragged(
   start: Origin,
   from: Point,
   to: Point,
-  cell: CellSize,
+  cell: Size,
 ): Origin {
   return {
     column: start.column - (to.x - from.x) / cell.width,
@@ -86,8 +77,8 @@ function axisMove(
 
 export function wheelMove(
   wheel: PanWheel,
-  cell: CellSize,
-  view: CellSize,
+  cell: Size,
+  view: Size,
   perNotch: number,
   across: boolean,
 ): WheelMove {
@@ -118,8 +109,8 @@ export function wheelMove(
 export function zoomedOrigin(
   origin: Origin,
   at: Point,
-  before: CellSize,
-  after: CellSize,
+  before: Size,
+  after: Size,
 ): Origin {
   return {
     column: Math.round(

@@ -1,5 +1,5 @@
 import type { NodeSide } from '../shared/board';
-import type { Box, Unit } from './grid';
+import type { GridBox, Unit } from './grid';
 
 export interface Cell {
   readonly column: number;
@@ -36,7 +36,7 @@ export const reversed = ({ column, row }: Cell): Cell => ({
   row: -row || 0,
 });
 
-function anchorOf(box: Box, side: NodeSide): Cell {
+function anchorOf(box: GridBox, side: NodeSide): Cell {
   const middleColumn = box.column + Math.floor((box.columns - 1) / 2);
   const middleRow = box.row + Math.floor((box.rows - 1) / 2);
   switch (side) {
@@ -53,15 +53,15 @@ function anchorOf(box: Box, side: NodeSide): Cell {
   }
 }
 
-export const stubOf = (box: Box, side: NodeSide): Cell =>
+export const stubOf = (box: GridBox, side: NodeSide): Cell =>
   moved(anchorOf(box, side), normalOf(side));
 
-const centerOf = (box: Box) => ({
+const centerOf = (box: GridBox) => ({
   column: box.column + box.columns / 2,
   row: box.row + box.rows / 2,
 });
 
-function sideToward(box: Box, other: Box, unit: Unit): NodeSide {
+function sideToward(box: GridBox, other: GridBox, unit: Unit): NodeSide {
   const from = centerOf(box);
   const to = centerOf(other);
   const across = (to.column - from.column) * unit.width;
@@ -280,8 +280,8 @@ function cellsAlong(points: readonly Cell[], limit = maxRouteCells): Cell[] {
 }
 
 export function routeOf(
-  from: Box,
-  to: Box,
+  from: GridBox,
+  to: GridBox,
   unit: Unit,
   fromSide: NodeSide = sideToward(from, to, unit),
   toSide: NodeSide = sideToward(to, from, unit),

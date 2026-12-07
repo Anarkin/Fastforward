@@ -1,9 +1,9 @@
 import { screen, type BrowserWindow } from 'electron';
+import type { Size } from '../lib/shared/geometry';
 import {
   gridAround,
   type CellGrid,
   type CellReport,
-  type Size,
 } from '../shell/shared/cellGrid';
 import { fittedSize, type Toward } from './cellFit';
 import { fitsWhenMoved, fitToward } from './cellsChanged';

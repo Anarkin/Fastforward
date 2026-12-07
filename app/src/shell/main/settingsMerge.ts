@@ -8,7 +8,7 @@ import {
 import { strings } from '../../lib/shared/strings';
 import type { Sentence } from '../../lib/shared/sentences';
 import { cursorStyles } from '../../lib/shared/cursorSettings';
-import { isObject, type Json } from '../../lib/main/json';
+import { isObject, type JsonObject } from '../../lib/main/json';
 import {
   cursorWidthBounds,
   isCssValue,
@@ -114,7 +114,11 @@ const themed =
 
 const themedItem = /\.colors\.[^.]+$/;
 
-function itemProblems(template: Json, item: unknown, name: string): Sentence[] {
+function itemProblems(
+  template: JsonObject,
+  item: unknown,
+  name: string,
+): Sentence[] {
   if (!isObject(item)) {
     return [strings.settings.shouldBe.object(name)];
   }
@@ -153,7 +157,7 @@ function itemProblems(template: Json, item: unknown, name: string): Sentence[] {
 }
 
 function listProblems(
-  template: Json,
+  template: JsonObject,
   value: unknown,
   name: string,
   fallback: unknown,
@@ -167,12 +171,12 @@ function listProblems(
 
 export function merge<T extends object>(
   defaults: T,
-  overrides: Json,
+  overrides: JsonObject,
   prefix: string,
   problems: Sentence[],
 ): T {
-  const fallbacks: Json = Object.fromEntries(Object.entries(defaults));
-  const accepted: Json = {};
+  const fallbacks: JsonObject = Object.fromEntries(Object.entries(defaults));
+  const accepted: JsonObject = {};
   for (const [key, value] of Object.entries(overrides)) {
     const name = `${prefix}${key}`;
     if (!Object.hasOwn(fallbacks, key)) {

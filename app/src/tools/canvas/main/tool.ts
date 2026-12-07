@@ -8,6 +8,7 @@ import { reasonOf } from '../../../lib/main/reasons';
 import type { Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import {
+  postTool,
   unattachedShell,
   type Page,
   type ShellAccess,
@@ -26,7 +27,6 @@ import {
 import { EditedBoard } from './edited';
 import { dropOf } from './edits';
 import { fileIn, nodeFilesOf, vaultOf, type FileAccess } from './nodeFiles';
-import { post } from './post';
 import { boardOf } from './reading';
 import { TitleCache } from './titleCache';
 
@@ -112,7 +112,7 @@ export class CanvasTool implements Tool {
     for (const [other, shown] of this.shown) {
       if (shown === tab.id && other !== page) {
         this.shown.delete(other);
-        post(other, { type: 'hide' });
+        postTool.canvas(other, { type: 'hide' });
       }
     }
     const file = tab.root;
@@ -125,7 +125,7 @@ export class CanvasTool implements Tool {
       this.unwatchHidden(before);
     }
     this.watched(tab.id, file);
-    post(page, { type: 'show', tab: tab.id, file });
+    postTool.canvas(page, { type: 'show', tab: tab.id, file });
     const kept = this.held.get(tab.id);
     if (kept?.file === file && kept.board.changed()) {
       this.postBoard(page, tab.id);
@@ -155,7 +155,12 @@ export class CanvasTool implements Tool {
         this.held.delete(tab.id);
         this.filesReads.delete(tab.id);
         this.postedFiles.delete(tab.id);
-        post(page, { type: 'board', tab: tab.id, file, error: read.error });
+        postTool.canvas(page, {
+          type: 'board',
+          tab: tab.id,
+          file,
+          error: read.error,
+        });
         return;
       }
       const hadRecovered = this.hasRecovered(tab.id, file);
@@ -240,7 +245,7 @@ export class CanvasTool implements Tool {
     if (held === undefined || read?.kind !== 'board') {
       return;
     }
-    post(page, {
+    postTool.canvas(page, {
       type: 'board',
       tab,
       file: held.file,
@@ -291,9 +296,9 @@ export class CanvasTool implements Tool {
     }
     if (Object.keys(files).length > 0) {
       this.postedFiles.add(tab);
-      post(page, { type: 'files', tab, files });
+      postTool.canvas(page, { type: 'files', tab, files });
     } else if (this.postedFiles.delete(tab)) {
-      post(page, { type: 'files', tab, files });
+      postTool.canvas(page, { type: 'files', tab, files });
     }
   }
 
@@ -311,7 +316,7 @@ export class CanvasTool implements Tool {
     for (const url of urls) {
       void titles.read(url).then((title) => {
         if (title !== undefined && this.shown.get(page) === tab) {
-          post(page, { type: 'titles', titles: { [url]: title } });
+          postTool.canvas(page, { type: 'titles', titles: { [url]: title } });
         }
       });
     }
@@ -386,7 +391,7 @@ export class CanvasTool implements Tool {
   hide(page: Page): void {
     const tab = this.shown.get(page);
     if (this.shown.delete(page)) {
-      post(page, { type: 'hide' });
+      postTool.canvas(page, { type: 'hide' });
     }
     if (tab !== undefined) {
       this.unwatchHidden(tab);
@@ -398,7 +403,7 @@ export class CanvasTool implements Tool {
   }
 
   closed(page: Page, tab: Tab): void {
-    post(page, { type: 'closed', tab: tab.id });
+    postTool.canvas(page, { type: 'closed', tab: tab.id });
     for (const [shownIn, shown] of this.shown) {
       if (shown === tab.id) {
         this.shown.delete(shownIn);

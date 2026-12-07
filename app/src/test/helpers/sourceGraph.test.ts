@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { importsIn } from './sourceGraph';
+import { importsIn, usesOf } from './sourceGraph';
 
 suite('Source graph', () => {
   test('finds every kind of import a file makes of another, a bare one too, so the rules over imports see what a tool takes from another', () => {
@@ -23,6 +23,12 @@ suite('Source graph', () => {
         'tools/git/page/side',
         'tools/terminal/page/style.css',
       ],
+    );
+  });
+
+  test('tracks worker scripts launched by path.join as used by their host module', () => {
+    assert.ok(
+      usesOf('lib/main/patternSearch.ts').includes('lib/main/patternWorker.ts'),
     );
   });
 });

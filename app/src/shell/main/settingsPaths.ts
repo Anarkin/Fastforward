@@ -1,4 +1,4 @@
-import { isObject, type Json } from '../../lib/main/json';
+import { isObject, type JsonObject } from '../../lib/main/json';
 
 export function valueAt(json: unknown, keys: readonly string[]): unknown {
   return keys.reduce<unknown>(
@@ -8,10 +8,10 @@ export function valueAt(json: unknown, keys: readonly string[]): unknown {
 }
 
 export function withValue(
-  json: Json,
+  json: JsonObject,
   keys: readonly string[],
   value: unknown,
-): Json {
+): JsonObject {
   const [key, ...rest] = keys;
   if (key === undefined) {
     return json;

@@ -1,8 +1,9 @@
 import { strings } from '../../../lib/shared/strings';
-import type {
-  Page,
-  ShellAccess,
-  ShownTab,
+import {
+  postTool,
+  type Page,
+  type ShellAccess,
+  type ShownTab,
 } from '../../../shell/main/toolContract';
 import { sameRoot } from '../../../lib/main/paths';
 import type { Notify } from './operations';
@@ -35,7 +36,7 @@ export class GitSessions {
             message: message.message,
           });
         } else {
-          page.post({ type: 'tool', tool: 'git', message });
+          postTool.git(page, message);
         }
       },
       get disposed() {

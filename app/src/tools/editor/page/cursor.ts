@@ -7,7 +7,8 @@ import {
   drawnCursor,
   type DrawnCursor,
 } from '../../../lib/page/cursor';
-import { snapped, type Box } from '../../../lib/page/pixelBoxes';
+import type { Box } from '../../../lib/shared/geometry';
+import { snapped } from '../../../lib/page/pixelBoxes';
 import { cellAt, gridOf, type Grid } from './grid';
 import { underAt } from '../../../components/cells/page/textPlaces';
 import { layerOrigin, scrolledAcross, textStart } from './rows';

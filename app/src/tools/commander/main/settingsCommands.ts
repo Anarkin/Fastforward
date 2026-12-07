@@ -1,5 +1,5 @@
 import * as path from 'node:path';
-import type { Page } from '../../../shell/main/toolContract';
+import { postTool, type Page } from '../../../shell/main/toolContract';
 import { type CommanderToHost } from '../shared/protocol';
 import { isSide } from '../shared/sides';
 import { heldColumns, isColumnWidths } from '../shared/columnWidths';
@@ -12,7 +12,6 @@ import {
 } from './bookmarks';
 import { heldBox } from '../shared/thumbnails';
 import type { Sides } from './sides';
-import { post } from './post';
 import type { CommanderAccess } from './access';
 
 export type SettingsCommandsAccess = Pick<
@@ -101,7 +100,7 @@ export class SettingsCommands {
   post(page: Page): void {
     const { showHidden, sort, columns, thumbnailSize, fileColors, bookmarks } =
       this.access.settings();
-    post(page, {
+    postTool.commander(page, {
       type: 'settings',
       showHidden,
       sort,

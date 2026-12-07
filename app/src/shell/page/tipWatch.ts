@@ -1,3 +1,4 @@
+import { isElement, isNode } from '../../lib/page/dom';
 import {
   tipOf,
   tipped,
@@ -44,12 +45,6 @@ const isCut = (element: Element) =>
   [element, ...element.querySelectorAll('*')].some(
     (part) => part.scrollWidth > part.clientWidth,
   );
-
-const isElement = (target: unknown): target is Element =>
-  typeof target === 'object' && target !== null && 'closest' in target;
-
-const isNode = (target: unknown): target is Node =>
-  typeof target === 'object' && target !== null && 'contains' in target;
 
 interface TipUnder {
   readonly source: Element;

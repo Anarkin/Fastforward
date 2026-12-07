@@ -191,6 +191,28 @@ suite('Viewer store keeping its tabs', () => {
     assert.strictEqual(store.getState().keptViewer('2').text, undefined);
   });
 
+  test('promotes a revisited viewer tab in the cache so an older untouched tab is evicted first', () => {
+    const store = createViewerStore(noop);
+    const { receive } = store.getState();
+    const text = {
+      encoding: 'utf-8',
+      version: '1',
+      text: { text: 'x', marked: false },
+    } as const;
+    for (const tab of ['1', '2', '3']) {
+      receive({ type: 'show', tab, file: `${folder}/${tab}.txt` });
+      store.getState().keepViewer(tab, { text });
+    }
+    receive({ type: 'show', tab: '1', file: `${folder}/1.txt` });
+    receive({ type: 'show', tab: '4', file: `${folder}/4.txt` });
+    store.getState().keepViewer('4', { text });
+
+    assert.deepStrictEqual(store.getState().keptViewer('1').text, text);
+    assert.strictEqual(store.getState().keptViewer('2').text, undefined);
+    assert.deepStrictEqual(store.getState().keptViewer('3').text, text);
+    assert.deepStrictEqual(store.getState().keptViewer('4').text, text);
+  });
+
   test('brings the find of a PDF back from what another page kept of it, its query, toggles and the match it was on', () => {
     const left = keepingViews();
     const { store } = left;

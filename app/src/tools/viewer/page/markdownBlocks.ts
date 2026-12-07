@@ -1,10 +1,7 @@
+import { isElement } from '../../../lib/page/dom';
 import { imagePath } from './markdownRender';
 
 const blockSources = new WeakMap<Node, string>();
-
-function isElement(node: Node): node is Element {
-  return node.nodeType === node.ELEMENT_NODE;
-}
 
 function sourceOf(node: Node): string {
   return isElement(node) ? node.outerHTML : (node.textContent ?? '');

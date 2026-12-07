@@ -1,8 +1,7 @@
-import type { Page } from '../../../shell/main/toolContract';
+import { postTool, type Page } from '../../../shell/main/toolContract';
 import type { Side } from '../shared/sides';
 import { repositoriesIn } from './repositories';
 import type { Pane, Sides } from './sides';
-import { post } from './post';
 import type { CommanderAccess } from './access';
 
 export type SideRepositoriesAccess = Pick<
@@ -53,7 +52,7 @@ export class SideRepositories {
     const found = new Set([...kept, ...names]);
     pane.repositories = found;
     if (this.sides.shown.get(page)?.tab === tab) {
-      post(page, {
+      postTool.commander(page, {
         type: 'repositories',
         tab,
         side,

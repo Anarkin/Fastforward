@@ -13,7 +13,7 @@ export interface DotRect {
   readonly height: number;
 }
 
-export interface DotLook {
+interface GridDotLook {
   readonly advance: number;
   readonly rowHeight: number;
   readonly stroke: number;
@@ -35,7 +35,7 @@ function cornerShown(
 
 export function cornerRects(
   screen: Screen,
-  { advance, rowHeight, stroke, shift }: DotLook,
+  { advance, rowHeight, stroke, shift }: GridDotLook,
 ): DotRect[] {
   const rects: DotRect[] = [];
   const pixel = (x: number, y: number) => {

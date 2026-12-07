@@ -49,7 +49,7 @@ export const layoutVariables = (zoom = 1): React.CSSProperties => ({
   '--diff-code-padding': `${codePadding * zoom}px`,
 });
 
-export interface Edges {
+export interface VerticalEdges {
   readonly top: number;
   readonly bottom: number;
 }

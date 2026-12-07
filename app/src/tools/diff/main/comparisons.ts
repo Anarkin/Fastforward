@@ -7,7 +7,11 @@ import { gitErrorText } from '../../../lib/main/errorText';
 import { uniqueTexts } from '../../../components/diff/main/textRequests';
 import type { Log } from '../../../lib/main/log';
 import type { Compared } from '../../../shell/main/savedTabs';
-import type { Page, ShellAccess } from '../../../shell/main/toolContract';
+import {
+  postTool,
+  type Page,
+  type ShellAccess,
+} from '../../../shell/main/toolContract';
 import {
   CompareTooLarge,
   compareMaxBytes,
@@ -19,7 +23,6 @@ import {
   type GitRun,
 } from './compare';
 import { watchFiles } from './compareWatch';
-import { post } from './post';
 import { readableSides, VersionMissing, type CopyOf } from './readableSides';
 import type { SideListed } from './versionChoice';
 import type { ComparedSide } from '../shared/protocol';
@@ -172,7 +175,12 @@ export class Comparisons {
       comparing.listed[side] = listed;
       if (this.shown.get(page) === comparing) {
         const { file: _file, ...versions } = listed;
-        post(page, { type: 'versions', tab: comparing.tab, side, ...versions });
+        postTool.diff(page, {
+          type: 'versions',
+          tab: comparing.tab,
+          side,
+          ...versions,
+        });
       }
     }
   }
@@ -261,7 +269,7 @@ export class Comparisons {
       comparing.version === version &&
       texts.length > 0
     ) {
-      post(page, { type: 'texts', tab: comparing.tab, texts });
+      postTool.diff(page, { type: 'texts', tab: comparing.tab, texts });
     }
   }
 
@@ -336,7 +344,7 @@ export class Comparisons {
     if (this.shown.get(page) !== comparing || comparing.version !== version) {
       return;
     }
-    post(page, {
+    postTool.diff(page, {
       type: 'compare',
       compare: {
         tab: comparing.tab,

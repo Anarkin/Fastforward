@@ -1,9 +1,8 @@
-import type { Page } from '../../../shell/main/toolContract';
+import { postTool, type Page } from '../../../shell/main/toolContract';
 import type { ViewerToHost } from '../shared/protocol';
 import { isPdf, isPdfFingerprint, pdfPlaceOf } from '../shared/pdf';
 import type { PdfPlaceStore } from './pdfPlaces';
 import type { ViewerPages } from './pages';
-import { post } from './post';
 
 export interface ViewedPdfPlacesAccess {
   readonly pdfPlaces: PdfPlaceStore;
@@ -76,7 +75,7 @@ export class ViewedPdfPlaces {
     const place = await this.access.pdfPlaces
       .of(viewed.fingerprint)
       .catch(() => undefined);
-    post(page, {
+    postTool.viewer(page, {
       type: 'pdfPlace',
       tab,
       request,

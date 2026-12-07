@@ -1,3 +1,4 @@
+import { isElement } from '../../../lib/page/dom';
 import { matchesIn, maxMatches } from '../../../lib/shared/textMatches';
 import type { SearchOptions } from '../../../lib/shared/searchOptions';
 import type { FindMark } from '../../../components/cells/page/marks';
@@ -19,8 +20,6 @@ export const textBlocks =
   'p, li, h1, h2, h3, h4, h5, h6, td, th, dt, dd, caption, figcaption, summary, blockquote';
 
 const isText = (node: Node): node is Text => node.nodeType === 3;
-
-export const isElement = (node: Node): node is Element => node.nodeType === 1;
 
 interface Run {
   block: Element | null;

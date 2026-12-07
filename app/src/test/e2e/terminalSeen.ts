@@ -1,5 +1,6 @@
 import type { Page } from 'playwright-core';
-import { pixelBox, type Box } from '../../lib/page/pixelBoxes';
+import type { Box } from '../../lib/shared/geometry';
+import { pixelBox } from '../../lib/page/pixelBoxes';
 import type { SeenScreen } from '../../tools/terminal/page/seen';
 import { waitFor } from '../helpers/fixtures';
 import { screenshotPixels, type ScreenshotPixels } from './screenshotPixels';

@@ -1,4 +1,4 @@
-import type { Size } from '../../../lib/page/imageSizes';
+import type { Size } from '../../../lib/shared/geometry';
 import { workers } from './thumbnailWorkers';
 import { workerCount } from '../shared/workers';
 

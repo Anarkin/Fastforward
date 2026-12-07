@@ -2,7 +2,11 @@ import * as path from 'node:path';
 import { fs } from '../../../lib/main/files';
 import { sentencesOf, type Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
-import type { Page, ShellAccess } from '../../../shell/main/toolContract';
+import {
+  postTool,
+  type Page,
+  type ShellAccess,
+} from '../../../shell/main/toolContract';
 import { folderKey } from '../shared/paths';
 import type { Side } from '../shared/sides';
 import { archiveJob } from './archiveJobs';
@@ -11,7 +15,6 @@ import { unpackingFirst } from './unpacking';
 import { reasonOf } from '../../../lib/main/reasons';
 import type { ConnectTransfer, Transfers } from './transfers';
 import type { Listing, Pane, ShownPane } from './sides';
-import { post } from './post';
 import { archiveItems } from './archiveItems';
 import type { ArchivePasswords } from './archivePasswords';
 import type { ArchiveCommands } from './archiveCommands';
@@ -429,7 +432,7 @@ export class ArchiveTransferCommands {
     move: boolean,
     existing: readonly string[],
   ): void {
-    post(page, {
+    postTool.commander(page, {
       type: 'askExisting',
       tab: shown.tab,
       side: shown.side,

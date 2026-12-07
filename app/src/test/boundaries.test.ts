@@ -1,7 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
-  filesAmong,
   importsOf,
   partOf,
   reachedFrom,
@@ -32,7 +31,11 @@ const shellDoors = [
   'shell/shared/protocol.ts',
 ];
 
-function staticCycles(files: readonly string[]): string[][] {
+function staticCycles(
+  files: readonly string[],
+  edgesOf: (file: string) => readonly string[] = (file) =>
+    staticImportsOf(file).flatMap(sourceFilesOf),
+): string[][] {
   const index = new Map<string, number>();
   const low = new Map<string, number>();
   const onStack = new Set<string>();
@@ -46,7 +49,11 @@ function staticCycles(files: readonly string[]): string[][] {
     low.set(file, current);
     stack.push(file);
     onStack.add(file);
-    for (const target of staticImportsOf(file).flatMap(sourceFilesOf)) {
+    let selfLoop = false;
+    for (const target of edgesOf(file)) {
+      if (target === file) {
+        selfLoop = true;
+      }
       if (!index.has(target)) {
         visit(target);
         low.set(file, Math.min(low.get(file) ?? current, low.get(target) ?? 0));
@@ -70,7 +77,7 @@ function staticCycles(files: readonly string[]): string[][] {
           break;
         }
       }
-      if (group.length > 1) {
+      if (group.length > 1 || selfLoop) {
         cycles.push(group.toSorted());
       }
     }
@@ -152,7 +159,10 @@ suite('Boundaries', () => {
     }
     assert.deepStrictEqual(
       sourceFiles.filter(
-        (file) => file.startsWith('lib/') && (parts.get(file)?.size ?? 0) < 2,
+        (file) =>
+          file.startsWith('lib/') &&
+          !file.endsWith('.d.ts') &&
+          (parts.get(file)?.size ?? 0) < 2,
       ),
       [],
     );
@@ -178,9 +188,7 @@ suite('Boundaries', () => {
     for (const file of sourceFiles.filter((each) =>
       each.startsWith('tools/'),
     )) {
-      for (const target of importsOf(file).flatMap((spec) =>
-        filesAmong(sourceFiles, spec),
-      )) {
+      for (const target of importsOf(file).flatMap(sourceFilesOf)) {
         if (target.startsWith('shell/')) {
           entered.add(target);
           if (!shellDoors.includes(target)) {
@@ -220,6 +228,15 @@ suite('Boundaries', () => {
   });
 
   test('keeps no static import cycles anywhere in the app', () => {
+    const synthetic = (edges: Readonly<Record<string, readonly string[]>>) =>
+      staticCycles(Object.keys(edges), (file) => edges[file] ?? []);
+    assert.deepStrictEqual(synthetic({ a: ['b'], b: ['c'], c: [] }), []);
+    assert.deepStrictEqual(synthetic({ a: ['b'], b: ['a'] }), [['a', 'b']]);
+    assert.deepStrictEqual(synthetic({ a: ['b'], b: ['c'], c: ['a'] }), [
+      ['a', 'b', 'c'],
+    ]);
+    assert.deepStrictEqual(synthetic({ a: ['a'], b: ['a'] }), [['a']]);
+
     const code = sourceFiles.filter((file) => /\.tsx?$/.test(file));
     assert.deepStrictEqual(staticCycles(code), []);
   });
