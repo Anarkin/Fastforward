@@ -88,6 +88,7 @@ export class Diffs {
     hash: string,
     patch: string,
     scope: Pick<PatchScope, 'entireFile' | 'ignoreWhitespace'>,
+    signal?: AbortSignal,
   ): Promise<string> {
     if (!mayNeedDecoding(patch)) {
       return patch;
@@ -97,7 +98,14 @@ export class Diffs {
     return decodedPatch(patch, {
       blobsOf: async (ids) => {
         const found = new Map<string, Buffer>();
-        for (const read of await readObjects(gitPath, root, ids, maxFileSize)) {
+        for (const read of await readObjects(
+          gitPath,
+          root,
+          ids,
+          maxFileSize,
+          undefined,
+          signal,
+        )) {
           const blob = blobOf(read);
           if (blob?.kind === 'object') {
             found.set(blob.id, blob.content);
@@ -123,11 +131,15 @@ export class Diffs {
       return;
     }
     const refreshing = knownWorkingTree !== undefined;
+    tab.loadingFiles.abort();
     if (!refreshing) {
-      tab.loadingFiles.abort();
+      tab.filesOwed = true;
+      tab.diffOwed = true;
       tab.loadingDiff.abort();
-      tab.loadingFiles = new AbortController();
+      tab.loadingSelection.abort();
+      tab.loadingSelection = new AbortController();
     }
+    tab.loadingFiles = new AbortController();
     const { signal } = tab.loadingFiles;
     const listed = refreshing ? undefined : listedBefore(tab, hash);
     if (listed !== undefined) {
@@ -213,10 +225,12 @@ export class Diffs {
         : new Map(all.map((file) => [file.path, file]));
     const shown = tab.shown.files;
     const unchanged =
+      !tab.filesOwed &&
       shown?.hash === hash &&
       JSON.stringify([shown.files, shown.staged, shown.all]) ===
         JSON.stringify([files, staged, all]);
     if (!(onlyChanged && unchanged)) {
+      tab.filesOwed = false;
       context.post({
         type: 'files',
         hash,
@@ -360,29 +374,66 @@ export class Diffs {
     diff: number,
     shownPatch?: string,
   ): Promise<void> {
-    const change = changesOf(context.tab).get(file);
+    const { tab } = context;
+    const { area, path: selectedPath } = tab;
+    if (selectedPath !== undefined && selectedPath !== file) {
+      return;
+    }
+    const signal = AbortSignal.any([
+      tab.loadingSelection.signal,
+      tab.closed.signal,
+    ]);
+    const change = changesOf(tab).get(file);
     const { ignoreWhitespace } = this.storage.preferences;
     const scope = {
       path: file,
       oldPath: change?.oldPath,
       entireFile: this.showsEntire(context, file),
     };
-    let patch = await this.patchOf(context, hash, {
-      ...scope,
-      ignoreWhitespace,
-    });
-    const whitespaceOnly =
-      ignoreWhitespace &&
-      change !== undefined &&
-      whitespaceOnlyChanges(patch, [change]).length > 0;
-    if (scope.entireFile && whitespaceOnly) {
-      patch = newSideUnchanged(await this.patchOf(context, hash, scope));
+    let patch: string;
+    let whitespaceOnly: boolean;
+    try {
+      patch = await this.patchOf(
+        context,
+        hash,
+        {
+          ...scope,
+          ignoreWhitespace,
+        },
+        signal,
+      );
+      whitespaceOnly =
+        ignoreWhitespace &&
+        change !== undefined &&
+        whitespaceOnlyChanges(patch, [change]).length > 0;
+      if (scope.entireFile && whitespaceOnly) {
+        patch = newSideUnchanged(
+          await this.patchOf(context, hash, scope, signal),
+        );
+      }
+      patch = await this.decoded(
+        context,
+        hash,
+        patch,
+        {
+          entireFile: scope.entireFile,
+          ignoreWhitespace: ignoreWhitespace && !whitespaceOnly,
+        },
+        signal,
+      );
+    } catch (error) {
+      if (signal.aborted) {
+        return;
+      }
+      throw error;
     }
-    patch = await this.decoded(context, hash, patch, {
-      entireFile: scope.entireFile,
-      ignoreWhitespace: ignoreWhitespace && !whitespaceOnly,
-    });
-    if (context.tab.hash === hash && patch !== shownPatch) {
+    if (
+      !signal.aborted &&
+      tab.hash === hash &&
+      tab.area === area &&
+      tab.path === selectedPath &&
+      patch !== shownPatch
+    ) {
       context.post({
         type: 'fileDiff',
         hash,
@@ -480,6 +531,8 @@ export class Diffs {
     const request = ++tab.diffRequest;
     if (!refreshing) {
       tab.diffOwed = true;
+      tab.loadingSelection.abort();
+      tab.loadingSelection = new AbortController();
     }
     tab.loadingDiff.abort();
     const loading = new AbortController();

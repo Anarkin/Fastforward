@@ -31,9 +31,11 @@ export interface TabWork extends TabState {
   movingHead: Promise<void>;
   runningOn: Record<RunningOn, Set<string>>;
   diffRequest: number;
+  filesOwed: boolean;
   diffOwed: boolean;
   loadingFiles: AbortController;
   loadingDiff: AbortController;
+  loadingSelection: AbortController;
   prefetching: Prefetching | undefined;
   readonly closed: AbortController;
   untrackedPatches: UntrackedPatches;
@@ -85,6 +87,15 @@ export interface Context extends Fetchable {
   readonly tab: TabWork;
   readonly session: Session | undefined;
   readonly post: (message: GitPost) => void;
+}
+
+export function abortLoading(tab: TabWork): void {
+  tab.loadingFiles.abort();
+  tab.loadingDiff.abort();
+  tab.loadingSelection.abort();
+  tab.loadingSelection = new AbortController();
+  tab.filesOwed = false;
+  tab.diffOwed = false;
 }
 
 export function notInHistory(context: Context, hash: string): void {

@@ -233,39 +233,46 @@ export class Clones {
     const { ask, target, stop } = running;
     const url = withoutCredentials(ask.url);
     const cloning = cloningFolder(target);
+    let placed = false;
     try {
-      await cloneRepository(
-        this.gitPath(),
-        ask.folder,
-        ask.url,
-        path.basename(cloning),
-        {
-          stop: AbortSignal.any([stop.signal, this.quitting]),
-          onProgress: (progress) => this.progressed(running, progress),
-        },
-      );
-    } catch (error) {
-      await removeClone(cloning).catch((removing: unknown) => {
-        this.log.error(strings.log.removingCloneFailed(cloning));
-        this.log.error(removing);
-      });
-      this.running = undefined;
-      if (stop.signal.aborted || this.quitting.aborted) {
-        this.log.info(strings.log.cloneStopped(url));
-        this.form = { kind: 'form', ...ask };
-        if (this.shown) {
-          this.show();
+      try {
+        await cloneRepository(
+          this.gitPath(),
+          ask.folder,
+          ask.url,
+          path.basename(cloning),
+          {
+            stop: AbortSignal.any([stop.signal, this.quitting]),
+            onProgress: (progress) => this.progressed(running, progress),
+          },
+        );
+      } catch (error) {
+        await removeClone(cloning).catch((removing: unknown) => {
+          this.log.error(strings.log.removingCloneFailed(cloning));
+          this.log.error(removing);
+        });
+        this.running = undefined;
+        if (stop.signal.aborted || this.quitting.aborted) {
+          this.log.info(strings.log.cloneStopped(url));
+          this.form = { kind: 'form', ...ask };
+          if (this.shown) {
+            this.show();
+          }
+          return;
         }
+        const text = gitErrorText(error);
+        this.log.error(strings.log.cloneFailed(url));
+        this.log.error(error instanceof Error ? error : text);
+        this.failed(ask, url, text);
         return;
       }
-      const text = gitErrorText(error);
-      this.log.error(strings.log.cloneFailed(url));
-      this.log.error(error instanceof Error ? error : text);
-      this.failed(ask, url, text);
-      return;
+      placed = await placeClone(cloning, target);
+    } finally {
+      if (this.running === running) {
+        this.running = undefined;
+      }
     }
-    this.running = undefined;
-    if (!(await placeClone(cloning, target))) {
+    if (!placed) {
       const kept = strings.clone.keptAside(target, cloning);
       this.log.error(strings.log.cloneFailed(url));
       this.log.error(plainOf(kept));

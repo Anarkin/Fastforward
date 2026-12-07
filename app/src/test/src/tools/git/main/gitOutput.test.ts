@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { PassThrough } from 'node:stream';
-import { suite, test } from 'vitest';
+import { suite, test, vi } from 'vitest';
 import {
   GitOutput,
   StoppedReading,
@@ -43,5 +43,29 @@ suite('What a git prints', () => {
       output.streamUntil(Buffer.from('#END#'), () => true),
       StoppedReading,
     );
+  });
+
+  test('scans only newly appended chunks in until() and concatenates at most once when the delimiter arrives', async () => {
+    const stream = new PassThrough();
+    const output = new GitOutput(stream);
+    const concat = vi.spyOn(Buffer, 'concat');
+    try {
+      const reading = output.until(0);
+      for (let index = 0; index < 40; index++) {
+        stream.write(`part-${index}-`);
+        await Promise.resolve();
+      }
+      stream.write('end\0tail');
+      const result = (await reading).toString();
+      assert.ok(result.startsWith('part-0-'));
+      assert.ok(result.endsWith('part-39-end'));
+      assert.ok(
+        concat.mock.calls.length <= 1,
+        `Buffer.concat called ${concat.mock.calls.length} times`,
+      );
+      assert.strictEqual((await output.take(4)).toString(), 'tail');
+    } finally {
+      concat.mockRestore();
+    }
   });
 });

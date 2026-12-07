@@ -83,10 +83,18 @@ export async function readBlobs(
   gitPath: string,
   cwd: string,
   ids: readonly string[],
+  signal?: AbortSignal,
 ): Promise<Map<string, string>> {
   const texts = new Map<string, string>();
   const codePage = await systemCodePage(process.platform);
-  for (const read of await readObjects(gitPath, cwd, ids, maxFileSize)) {
+  for (const read of await readObjects(
+    gitPath,
+    cwd,
+    ids,
+    maxFileSize,
+    undefined,
+    signal,
+  )) {
     const blob = blobOf(read);
     const decoded =
       blob?.kind === 'object' ? decodedText(blob.content, codePage) : undefined;
@@ -102,7 +110,9 @@ export async function readFile(
   cwd: string,
   hash: string | undefined,
   path: string,
+  signal?: AbortSignal,
 ): Promise<FileContent> {
+  signal?.throwIfAborted();
   if (hash === undefined) {
     const file = repositoryFile(cwd, path);
     const stats = await lstatFollowingNoLink(cwd, file);
@@ -132,6 +142,7 @@ export async function readFile(
       return binaryContent(id);
     }
     const content = await fs.readFile(file);
+    signal?.throwIfAborted();
     return (await linkCheckedOutAsFile(gitPath, cwd, path, content))
       ? linkContent(content.toString('utf8'))
       : toContent(content, id);
@@ -141,6 +152,8 @@ export async function readFile(
     cwd,
     [`${hash}:${path}`],
     maxFileSize,
+    undefined,
+    signal,
   );
   const blob = blobOf(read);
   if (blob?.kind === 'object') {
@@ -148,14 +161,12 @@ export async function readFile(
       ? linkContent(blob.content.toString('utf8'))
       : toContent(blob.content, blob.id);
   }
-  const entry = await runGit(gitPath, cwd, [
-    'ls-tree',
-    '-z',
-    '--long',
-    hash,
-    '--',
-    path,
-  ]);
+  const entry = await runGit(
+    gitPath,
+    cwd,
+    ['ls-tree', '-z', '--long', hash, '--', path],
+    { signal },
+  );
   const [mode, type, object, size] = entry
     .slice(0, entry.indexOf('\t'))
     .split(/ +/);
@@ -168,7 +179,9 @@ export async function readFile(
   return Number(size) > maxFileSize
     ? binaryContent(object)
     : toContent(
-        await runGitBytes(gitPath, cwd, ['cat-file', 'blob', object]),
+        await runGitBytes(gitPath, cwd, ['cat-file', 'blob', object], {
+          signal,
+        }),
         object,
       );
 }

@@ -45,6 +45,11 @@ const gitConfigArgs = [
   'credential.helper=',
 ];
 
+export interface OutputControl {
+  readonly pause: () => void;
+  readonly resume: () => void;
+}
+
 interface RunOptions {
   readonly okExitCodes?: readonly number[];
   readonly input?: string | Buffer;
@@ -55,7 +60,7 @@ interface RunOptions {
   readonly readsNoRepository?: boolean;
   readonly writes?: boolean;
   readonly writesRefs?: boolean;
-  readonly onOutput?: (chunk: Buffer) => void;
+  readonly onOutput?: (chunk: Buffer, control: OutputControl) => void;
   readonly onErrorOutput?: (chunk: Buffer) => void;
   readonly onActivity?: () => void;
   readonly progress?: boolean;
@@ -74,8 +79,6 @@ function withoutProgress(said: string): string {
     .join('\n')
     .trim();
 }
-
-const quietTimeBeforeClosingOutput = 200;
 
 export async function runGit(
   gitPath: string,
@@ -207,8 +210,11 @@ function runGitOnce(
     );
     if (writesRefs) {
       writingRefs.set(child, { cwd, since: Date.now() });
-      child.once('close', () => writingRefs.delete(child));
     }
+    const outputControl: OutputControl = {
+      pause: () => child.pauseOutput('stdout'),
+      resume: () => child.resumeOutput('stdout'),
+    };
     const stop = () => void stopGit(child);
     const fail = (reason: unknown) => {
       const stopped = stopping.get(child);
@@ -245,7 +251,10 @@ function runGitOnce(
       });
       return chunks;
     };
-    const stdout = collect(child.stdout, onOutput);
+    const stdout = collect(
+      child.stdout,
+      onOutput ? (chunk) => onOutput(chunk, outputControl) : undefined,
+    );
     const stderr = collect(child.stderr, undefined, onErrorOutput);
     let settled = false;
     const settle = (
@@ -257,6 +266,7 @@ function runGitOnce(
         return;
       }
       settled = true;
+      writingRefs.delete(child);
       signal?.removeEventListener('abort', stop);
       if (signal?.aborted) {
         fail(signal.reason);
@@ -271,7 +281,13 @@ function runGitOnce(
         resolve(Buffer.concat(stdout));
         return;
       }
-      if (startsAgain && code === processNotInitialized && !printed) {
+      const wasStopped = stopping.has(child) || child.wasStopped;
+      if (
+        startsAgain &&
+        code === processNotInitialized &&
+        !printed &&
+        !wasStopped
+      ) {
         resolve(ranNothing);
         return;
       }
@@ -282,7 +298,7 @@ function runGitOnce(
         !writes &&
         !writesRefs &&
         !(onOutput && printedOutput) &&
-        !stopping.has(child)
+        !wasStopped
       ) {
         resolve(ranNothing);
         return;
@@ -292,7 +308,7 @@ function runGitOnce(
         startsAgain &&
         !runsUserCode &&
         !printedOutput &&
-        !stopping.has(child) &&
+        !wasStopped &&
         couldNotOpenConfig(printedErrors)
       ) {
         resolve(ranNothing);
@@ -321,26 +337,10 @@ function runGitOnce(
     };
     child.on('error', (error) => settle(null, null, error));
     child.on('close', (code, stoppedBy) => settle(code, stoppedBy));
-    child.on('exit', () => closeOutputHeldPastExit(child));
     signal?.addEventListener('abort', stop, { once: true });
     child.stdin.on('error', () => undefined);
     child.stdin.end(input);
   });
-}
-
-function closeOutputHeldPastExit(child: GitChild): void {
-  let closing: NodeJS.Timeout | undefined;
-  const closeOnceQuiet = () => {
-    clearTimeout(closing);
-    closing = setTimeout(() => {
-      child.stdout.destroy();
-      child.stderr.destroy();
-    }, quietTimeBeforeClosingOutput);
-  };
-  child.stdout.on('data', closeOnceQuiet);
-  child.stderr.on('data', closeOnceQuiet);
-  child.once('close', () => clearTimeout(closing));
-  closeOnceQuiet();
 }
 
 export async function stopRunningGit(waitTime?: number): Promise<void> {

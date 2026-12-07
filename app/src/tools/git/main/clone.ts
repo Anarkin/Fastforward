@@ -58,6 +58,10 @@ export async function cloneTargetProblem(
   }
   const target = path.join(folder, name);
   try {
+    const stats = await fs.lstat(target);
+    if (stats.isSymbolicLink() || !stats.isDirectory()) {
+      return strings.clone.taken(target);
+    }
     const entries = await fs.readdir(target);
     return entries.length === 0 ? undefined : strings.clone.taken(target);
   } catch (error) {
@@ -72,8 +76,47 @@ export function cloningFolder(target: string): string {
   );
 }
 
+async function makeWritable(item: string): Promise<void> {
+  const stats = await fs.lstat(item).catch(() => undefined);
+  if (stats === undefined || stats.isSymbolicLink()) {
+    return;
+  }
+  if (stats.isDirectory()) {
+    if (process.platform === 'win32') {
+      await fs.chmod(item, 0o777).catch(() => undefined);
+    } else if ((stats.mode & 0o700) !== 0o700) {
+      await fs
+        .chmod(item, (stats.mode & 0o7777) | 0o700)
+        .catch(() => undefined);
+    }
+    const entries = await fs
+      .readdir(item, { withFileTypes: true })
+      .catch(() => []);
+    for (const entry of entries) {
+      if (!entry.isSymbolicLink()) {
+        await makeWritable(path.join(item, entry.name));
+      }
+    }
+    return;
+  }
+  if (process.platform === 'win32' && (stats.mode & 0o200) === 0) {
+    await fs.chmod(item, 0o666).catch(() => undefined);
+  }
+}
+
 export async function removeClone(cloned: string): Promise<void> {
-  await fs.rm(cloned, { recursive: true, force: true, maxRetries: 10 });
+  if (process.platform === 'win32') {
+    await makeWritable(cloned);
+  }
+  try {
+    await fs.rm(cloned, { recursive: true, force: true, maxRetries: 10 });
+  } catch (error) {
+    if (!hasCode(error, 'EPERM') && !hasCode(error, 'EACCES')) {
+      throw error;
+    }
+    await makeWritable(cloned);
+    await fs.rm(cloned, { recursive: true, force: true, maxRetries: 10 });
+  }
 }
 
 const placeAttempts = 10;
@@ -84,7 +127,14 @@ export async function placeClone(
   cloned: string,
   target: string,
 ): Promise<boolean> {
-  await fs.rmdir(target).catch(() => undefined);
+  const existing = await fs.lstat(target).catch(() => undefined);
+  if (
+    existing !== undefined &&
+    !existing.isSymbolicLink() &&
+    existing.isDirectory()
+  ) {
+    await fs.rmdir(target).catch(() => undefined);
+  }
   const taken = () =>
     fs.lstat(target).then(
       () => true,

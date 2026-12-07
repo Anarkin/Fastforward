@@ -87,6 +87,7 @@ export function DiffView({
   whole,
   loading,
   diff,
+  deferred,
   onLoad,
   texts,
   onLoadTexts,
@@ -118,6 +119,7 @@ export function DiffView({
   origin: ImageOrigin | undefined;
   loading: boolean;
   diff: number;
+  deferred?: ReadonlySet<string>;
   onLoad: (path: string) => void;
   texts: ReadonlyMap<string, LoadedText>;
   onLoadTexts: (texts: TextRequest[]) => void;
@@ -359,7 +361,7 @@ export function DiffView({
     lineHeight,
     placed: keptPlace !== undefined,
   });
-  useLargeFileLoads({ files, toggled, diff, onLoad });
+  useLargeFileLoads({ files, toggled, diff, onLoad, deferred });
 
   const header = (row: FileHeaderRow, stuck = false) => (
     <FileHeader

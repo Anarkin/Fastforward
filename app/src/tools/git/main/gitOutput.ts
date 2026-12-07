@@ -27,12 +27,30 @@ export class GitOutput {
   }
 
   async until(byte: number): Promise<Buffer> {
+    let scanned = 0;
+    let prefixLength = 0;
     for (;;) {
-      const joined = this.joined();
-      const at = joined.indexOf(byte);
-      if (at !== -1) {
-        this.keep(joined.subarray(at + 1));
-        return joined.subarray(0, at);
+      while (scanned < this.chunks.length) {
+        const chunk = this.chunks[scanned];
+        const at = chunk.indexOf(byte);
+        if (at !== -1) {
+          const total = prefixLength + at;
+          const head = this.chunks.slice(0, scanned);
+          if (at > 0) {
+            head.push(chunk.subarray(0, at));
+          }
+          const rest = chunk.subarray(at + 1);
+          const tail = this.chunks.slice(scanned + 1);
+          this.chunks = rest.length > 0 ? [rest, ...tail] : tail;
+          this.length -= total + 1;
+          return head.length === 0
+            ? Buffer.alloc(0)
+            : head.length === 1
+              ? head[0]
+              : Buffer.concat(head, total);
+        }
+        prefixLength += chunk.length;
+        scanned++;
       }
       await this.more();
     }

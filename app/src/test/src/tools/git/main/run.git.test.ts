@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterAll, beforeAll, suite, test } from 'vitest';
+import { afterAll, beforeAll, suite, test, vi } from 'vitest';
 import { replaceBuiltin } from '../../../../helpers/builtins';
 import { gitErrorText } from '../../../../../lib/main/errorText';
 import { fastForward } from '../../../../../tools/git/main/branches';
@@ -12,6 +12,13 @@ import {
 } from '../../../../../tools/git/main/switches';
 import { fetchAllRemotes } from '../../../../../tools/git/main/transfers';
 import { runGit, runGitBytes } from '../../../../../tools/git/main/run';
+import { GitChild } from '../../../../../tools/git/main/spawnedGit';
+import {
+  stopEveryGit,
+  writingRefs,
+} from '../../../../../tools/git/main/gitProcesses';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { waitFor } from '../../../../helpers/fixtures';
 import {
   tempRepository,
@@ -625,6 +632,132 @@ suite('Running git in a repository', () => {
     } finally {
       await temp.git('config', '--unset', 'core.sshCommand');
       await temp.git('config', '--unset', 'credential.helper');
+    }
+  });
+
+  test('removes child from writingRefs when spawn emits error without close', async () => {
+    const before = writingRefs.size;
+    await assert.rejects(
+      runGit(path.join(cwd, 'definitely-missing-git-binary'), cwd, ['status'], {
+        writesRefs: true,
+      }),
+    );
+    assert.strictEqual(writingRefs.size, before);
+  });
+
+  test('does not retry processNotInitialized (0xc0000142) when git is being stopped', async () => {
+    const childProcess = process.getBuiltinModule('node:child_process');
+    const { spawn } = childProcess;
+    let started = 0;
+    const spawned = Promise.withResolvers<void>();
+    replaceBuiltin(
+      childProcess,
+      'spawn',
+      (command: string, args: readonly string[], options: object) => {
+        if (!args.includes('stop-dll-init')) {
+          return spawn(command, args, options);
+        }
+        started += 1;
+        const fake = Object.assign(new EventEmitter(), {
+          pid: 2_147_483_647,
+          exitCode: null as number | null,
+          signalCode: null as NodeJS.Signals | null,
+          stdout: new PassThrough(),
+          stderr: new PassThrough(),
+          stdin: new PassThrough(),
+          kill: () => {
+            fake.exitCode = 0xc0000142;
+            queueMicrotask(() => {
+              fake.emit('exit', 0xc0000142, null);
+              fake.emit('close', 0xc0000142, null);
+            });
+            return true;
+          },
+        });
+        spawned.resolve();
+        return fake;
+      },
+    );
+    try {
+      const running = runGit(gitPath, cwd, ['stop-dll-init']);
+      await spawned.promise;
+      await Promise.all([stopEveryGit(500), assert.rejects(running)]);
+      assert.strictEqual(started, 1);
+    } finally {
+      replaceBuiltin(childProcess, 'spawn', spawn);
+    }
+  });
+
+  test('does not silently truncate stdout when the main thread stalls over 200 ms after exit', async () => {
+    const childProcess = process.getBuiltinModule('node:child_process');
+    const { spawn } = childProcess;
+    replaceBuiltin(
+      childProcess,
+      'spawn',
+      (command: string, args: readonly string[], options: object) => {
+        if (!args.includes('main-stall')) {
+          return spawn(command, args, options);
+        }
+        const fake = Object.assign(new EventEmitter(), {
+          pid: 2_147_483_647,
+          exitCode: null as number | null,
+          signalCode: null as NodeJS.Signals | null,
+          stdout: new PassThrough(),
+          stderr: new PassThrough(),
+          stdin: new PassThrough(),
+          kill: () => true,
+        });
+        setTimeout(() => {
+          fake.stdout.write('first-');
+          fake.exitCode = 0;
+          fake.emit('exit', 0, null);
+          fake.stdout.write('second');
+          fake.stdout.end();
+          fake.stderr.end();
+          fake.emit('close', 0, null);
+        }, 5);
+        return fake;
+      },
+    );
+    const originalReceive: unknown = Reflect.get(GitChild.prototype, 'receive');
+    assert.strictEqual(typeof originalReceive, 'function');
+    const exited = new WeakSet<GitChild>();
+    const timers = new Set<NodeJS.Timeout>();
+    const receiveSpy = vi
+      .spyOn(GitChild.prototype, 'receive')
+      .mockImplementation(function (this: GitChild, message) {
+        const deliver = () => {
+          if (typeof originalReceive === 'function') {
+            Reflect.apply(originalReceive, this, [message]);
+          }
+        };
+        if (message.type === 'exit') {
+          exited.add(this);
+          deliver();
+          return;
+        }
+        if (
+          exited.has(this) &&
+          (message.type === 'output' || message.type === 'close')
+        ) {
+          const timer = setTimeout(() => {
+            timers.delete(timer);
+            deliver();
+          }, 250);
+          timers.add(timer);
+          return;
+        }
+        deliver();
+      });
+    try {
+      const result = await runGit(gitPath, cwd, ['main-stall']);
+      assert.strictEqual(result, 'first-second');
+    } finally {
+      for (const timer of timers) {
+        clearTimeout(timer);
+      }
+      receiveSpy.mockRestore();
+      replaceBuiltin(childProcess, 'spawn', spawn);
     }
   });
 });

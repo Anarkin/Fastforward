@@ -334,4 +334,31 @@ suite('Large files fetched', () => {
       [],
     );
   });
+
+  test('fetches an already-loaded expanded large file again when diff increments and it is still deferred', () => {
+    const requested = new Map<string, number>();
+    const open = new Map([['a.json', true]]);
+    const deferred = new Set(['a.json']);
+    assert.deepStrictEqual(
+      largeFilesToLoad([placeholder('a.json')], open, 1, requested, deferred),
+      ['a.json'],
+    );
+    const loaded = [parseFilePatch('a.json', patch('a.json', 1))];
+    assert.deepStrictEqual(
+      largeFilesToLoad(loaded, open, 1, requested, deferred),
+      [],
+    );
+    assert.deepStrictEqual(
+      largeFilesToLoad(loaded, open, 2, requested, deferred),
+      ['a.json'],
+    );
+    assert.deepStrictEqual(
+      largeFilesToLoad(loaded, open, 2, requested, deferred),
+      [],
+    );
+    assert.deepStrictEqual(
+      largeFilesToLoad(loaded, open, 2, new Map(), new Set()),
+      [],
+    );
+  });
 });

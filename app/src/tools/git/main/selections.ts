@@ -3,7 +3,7 @@ import type { CommitNavigation } from './commitNavigation';
 import type { Diffs } from './diffs';
 import type { DiffTexts } from './diffTexts';
 import type { GitStorage } from './storage';
-import { notInHistory, type Context } from './tabContext';
+import { abortLoading, notInHistory, type Context } from './tabContext';
 import {
   hiddenSides,
   pickable,
@@ -44,6 +44,7 @@ export class Selections {
         context.tab.prefetching?.controller.abort();
         context.tab.selection = message.selection;
         if (message.hash === undefined) {
+          abortLoading(context.tab);
           unselect(context.tab);
           this.remember(context);
           return;

@@ -126,6 +126,7 @@ export class Worktrees {
     tab.closed.abort();
     tab.loadingFiles.abort();
     tab.loadingDiff.abort();
+    tab.loadingSelection.abort();
     this.commitSearch.commitSearches.get(root)?.abort();
   }
 

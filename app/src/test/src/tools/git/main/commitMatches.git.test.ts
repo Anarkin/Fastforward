@@ -6,6 +6,7 @@ import { afterAll, beforeAll, suite, test } from 'vitest';
 import { replaceBuiltin } from '../../../../helpers/builtins';
 import { gitErrorText } from '../../../../../lib/main/errorText';
 import { searchCommits } from '../../../../../tools/git/main/commitMatches';
+import { inThread } from '../../../../../lib/main/patternSearch';
 import { plainSearch } from '../../../../../lib/shared/searchOptions';
 import {
   tempRepository,
@@ -279,5 +280,93 @@ suite('Commit search', { timeout: 60000 }, () => {
         );
       },
     );
+  });
+
+  test('propagates pattern search errors cleanly without unhandled rejections and bounds queued records with backpressure', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      await assert.rejects(
+        searchCommits(
+          gitPath,
+          search.root,
+          'ada',
+          plainSearch,
+          false,
+          [],
+          undefined,
+          50,
+          {
+            ...inThread,
+            matching: async () => {
+              throw new Error('matcher boom');
+            },
+          },
+        ),
+        /matcher boom/,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.deepStrictEqual(unhandled, []);
+
+      let paused = false;
+      let resumed = false;
+      const printing = `
+        const record = '${'0'.repeat(40)}\\0a\\0b\\0c\\0d\\0' + 'm'.repeat(2048) + '\\0';
+        let left = 3000;
+        const write = () => {
+          while (left-- > 0) {
+            if (!process.stdout.write(record)) {
+              process.stdout.once('drain', write);
+              return;
+            }
+          }
+          process.stdout.end();
+        };
+        write();
+      `;
+      await searchingWith(
+        (spawn, _command, _args, options) => {
+          const child = spawn(process.execPath, ['-e', printing], options);
+          if (child.stdout !== null) {
+            const { stdout } = child;
+            const originalPause = stdout.pause.bind(stdout);
+            const originalResume = stdout.resume.bind(stdout);
+            stdout.pause = () => {
+              paused = true;
+              return originalPause();
+            };
+            stdout.resume = () => {
+              resumed = true;
+              return originalResume();
+            };
+          }
+          return child;
+        },
+        async () => {
+          await searchCommits(
+            gitPath,
+            search.root,
+            'zzz-no-match',
+            plainSearch,
+            false,
+            [],
+            undefined,
+            50,
+            {
+              ...inThread,
+              matching: async (fields) => {
+                await new Promise((resolve) => setTimeout(resolve, 10));
+                return fields.map(() => false);
+              },
+            },
+          );
+        },
+      );
+      assert.strictEqual(paused, true);
+      assert.strictEqual(resumed, true);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 });

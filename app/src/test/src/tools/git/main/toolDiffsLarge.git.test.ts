@@ -23,6 +23,7 @@ import {
 } from '../../../../helpers/harness';
 import { fortyLines, numberedLines } from '../../../../helpers/gitFixtures';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
+import { replaceBuiltin } from '../../../../helpers/builtins';
 
 const longLines = (text: string) =>
   `${text} ${'x'.repeat(1024)}\n`.repeat(maxFileSize / 1024 + 1);
@@ -347,6 +348,109 @@ suite('Git tool showing diffs', () => {
       const last = `${String(files - 1).padStart(2, '0')}.txt`;
       assert.ok(patch.includes('b/00.txt'), patch.slice(0, 200));
       assert.ok(!patch.includes(last), last);
+    });
+  });
+
+  test('ignores a stale fileDiff completion after the user switched to another area or file', async () => {
+    const repo = await tempRepository(path.join(folder, 'stale-file-diff'));
+    await repo.commit('first', {
+      'large.txt': numberedLines('base'),
+      'small.txt': 'small\n',
+    });
+    fs.writeFileSync(path.join(repo.root, 'large.txt'), numberedLines('work'));
+    fs.writeFileSync(path.join(repo.root, 'small.txt'), 'staged\n');
+    await repo.git('add', 'small.txt');
+    await withView(log, [repo.root], async (view) => {
+      await view.connection.receive({
+        type: 'selectCommit',
+        root: repo.root,
+        hash: workingTreeHash,
+      });
+      const held = gate();
+      let patched = false;
+      stubMethod(view.view, 'patchOf', async (original, ...args) => {
+        if (!patched) {
+          patched = true;
+          await held.opened;
+        }
+        return original(...args);
+      });
+      const loading = view.connection.receive({
+        type: 'loadFileDiff',
+        root: repo.root,
+        hash: workingTreeHash,
+        path: 'large.txt',
+        diff: 1,
+      });
+      await waitFor(() => patched, 'loadFileDiff to reach patchOf');
+      view.page.clear();
+      await view.connection.receive({
+        type: 'selectFile',
+        root: repo.root,
+        hash: workingTreeHash,
+        path: undefined,
+        area: 'staged',
+      });
+      held.open();
+      await loading;
+      assert.strictEqual(view.page.last('fileDiff'), undefined);
+    });
+  });
+
+  test('aborts an earlier working-tree comparison sendCommit when a newer refresh starts and still delivers files and diff when unchanged', async () => {
+    const repo = await tempRepository(path.join(folder, 'refresh-compare'));
+    await repo.commit('first', { 'a.txt': 'one\n' });
+    const [head = ''] = await repo.resolve('HEAD');
+    const compared = `${head}..${workingTreeHash}`;
+    fs.writeFileSync(path.join(repo.root, 'a.txt'), 'two\n');
+    await withView(log, [repo.root], async (view) => {
+      await view.connection.receive({
+        type: 'selectCommit',
+        root: repo.root,
+        hash: compared,
+      });
+      view.page.clear();
+      const childProcess = process.getBuiltinModule('node:child_process');
+      const { spawn } = childProcess;
+      const firstStarted = gate();
+      let held = false;
+      let heldAborted = false;
+      replaceBuiltin(
+        childProcess,
+        'spawn',
+        (command: string, args: readonly string[], options: object) => {
+          if (!held && args.includes(head)) {
+            held = true;
+            const sleeping = spawn(
+              process.execPath,
+              ['-e', 'setTimeout(() => {}, 30000)'],
+              options,
+            );
+            sleeping.on('exit', () => {
+              heldAborted = true;
+            });
+            firstStarted.open();
+            return sleeping;
+          }
+          return spawn(command, args, options);
+        },
+      );
+      try {
+        const first = view.connection.receive({
+          type: 'selectCommit',
+          root: repo.root,
+          hash: compared,
+        });
+        await firstStarted.opened;
+        const refreshed = view.connection.refresh();
+        await Promise.all([first, refreshed]);
+      } finally {
+        replaceBuiltin(childProcess, 'spawn', spawn);
+      }
+      assert.strictEqual(held, true);
+      assert.strictEqual(heldAborted, true);
+      assert.strictEqual(view.page.last('files')?.hash, compared);
+      assert.strictEqual(view.page.last('diff')?.hash, compared);
     });
   });
 });

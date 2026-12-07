@@ -124,4 +124,101 @@ suite('Git spawner lifecycle and orphan cleanup', () => {
     await unlistened.stop();
     assert.strictEqual(unlistened.finished, true);
   });
+
+  test('does not destroy paused stdout after exit until resumed or closed and quiet', async () => {
+    for (const finish of ['resumeOutput', 'closeOutput'] as const) {
+      const id = finish === 'resumeOutput' ? 10 : 11;
+      const emitter = new EventEmitter();
+      const sent: FromSpawner[] = [];
+      let output = '';
+      let grandchildPid: number | undefined;
+      serveGitSpawns(
+        {
+          postMessage: (message) => {
+            sent.push(message);
+            if (message.type === 'output' && message.id === id) {
+              output += Buffer.from(message.data).toString('utf8');
+              const match = /^(\d+)\n/.exec(output);
+              if (match !== null) {
+                grandchildPid = Number(match[1]);
+              }
+            }
+            if (message.type === 'exit' && message.id === id) {
+              emitter.emit('message', {
+                type: 'pauseOutput',
+                id,
+                stream: 'stdout',
+              } satisfies ToSpawner);
+            }
+          },
+          on: (event, listener) => emitter.on(event, listener),
+        },
+        () => undefined,
+      );
+      emitter.emit('message', {
+        type: 'spawn',
+        id,
+        command: process.execPath,
+        args: [
+          '-e',
+          `const { spawn } = require('node:child_process');
+           const hold = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], { stdio: ['ignore', process.stdout, process.stderr], detached: true });
+           hold.unref();
+           process.stdout.write(String(hold.pid) + '\\n');
+           process.stdin.resume();
+           process.stdin.on('end', () => process.exit(0));`,
+        ],
+        cwd: process.cwd(),
+        env: process.env,
+        detached: false,
+      } satisfies ToSpawner);
+      try {
+        await waitFor(
+          () => grandchildPid !== undefined && grandchildPid > 0,
+          'child to print grandchild pid',
+        );
+        emitter.emit('message', {
+          type: 'input',
+          id,
+          data: undefined,
+          end: true,
+        } satisfies ToSpawner);
+        await waitFor(
+          () =>
+            sent.some(
+              (message) => message.type === 'exit' && message.id === id,
+            ),
+          'child to exit while grandchild holds stdout',
+        );
+        await new Promise((resolve) => setTimeout(resolve, 260));
+        assert.strictEqual(
+          sent.some((message) => message.type === 'close' && message.id === id),
+          false,
+        );
+        emitter.emit('message', {
+          type: finish,
+          id,
+          stream: 'stdout',
+        } satisfies ToSpawner);
+        await waitFor(
+          () =>
+            sent.some(
+              (message) => message.type === 'close' && message.id === id,
+            ),
+          `spawner to close held streams after ${finish}`,
+        );
+      } finally {
+        emitter.emit('message', { type: 'stop', id } satisfies ToSpawner);
+        if (
+          grandchildPid !== undefined &&
+          Number.isInteger(grandchildPid) &&
+          grandchildPid > 0
+        ) {
+          try {
+            process.kill(grandchildPid);
+          } catch {}
+        }
+      }
+    }
+  });
 });

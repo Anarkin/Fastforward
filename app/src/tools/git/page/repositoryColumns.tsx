@@ -52,6 +52,7 @@ const RepositoryDiff = memo(function RepositoryDiff() {
   const area = useGit((state) => state.tab.area);
   const loading = useGit((state) => state.tab.patchLoading || openingOf(state));
   const largeFiles = useGit((state) => state.tab.largeFiles);
+  const largeFileDiffs = useGit((state) => state.tab.largeFileDiffs);
   const texts = useGit((state) => state.tab.texts);
   const files = useGit((state) => changesShown(state.tab));
   const patch = useGit((state) => state.tab.patch);
@@ -121,6 +122,7 @@ const RepositoryDiff = memo(function RepositoryDiff() {
       path={path}
       loading={loading}
       largeFiles={largeFiles}
+      largeFileDiffs={largeFileDiffs}
       onLoadFile={loadFileDiff}
       texts={texts}
       onLoadTexts={loadTexts}

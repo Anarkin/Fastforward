@@ -22,12 +22,30 @@ type ObjectInfo =
     }
   | { readonly kind: 'missing' };
 
-function parsedInfo(header: string): ObjectInfo {
-  if (header.endsWith(' missing') || header.endsWith(' ambiguous')) {
+const nonNegativeInt = /^\d+$/;
+
+export function parsedInfo(header: string): ObjectInfo {
+  if (
+    header.endsWith(' missing') ||
+    header.endsWith(' ambiguous') ||
+    header.endsWith(' submodule') ||
+    header.endsWith(' excluded')
+  ) {
     return { kind: 'missing' };
   }
-  const [id = '', type = '', size = '', mode = ''] = header.split(' ');
-  return { kind: 'found', id, type, size: Number(size), mode };
+  const parts = header.split(' ');
+  const rawSize = parts[2] ?? '';
+  const size = nonNegativeInt.test(rawSize) ? Number(rawSize) : -1;
+  if (parts.length < 3 || !Number.isSafeInteger(size) || size < 0) {
+    return { kind: 'missing' };
+  }
+  return {
+    kind: 'found',
+    id: parts[0] ?? '',
+    type: parts[1] ?? '',
+    size,
+    mode: parts[3] ?? '',
+  };
 }
 
 const fixedName = /^[0-9a-f]{40}(?:[0-9a-f]{24})?(?:$|:|\^1$)/;
@@ -133,24 +151,36 @@ async function keptContents(
   gitPath: string,
   cwd: string,
   ids: readonly string[],
+  signal?: AbortSignal,
 ): Promise<Map<string, Buffer> | undefined> {
+  if (ids.length === 0) {
+    return new Map();
+  }
+  signal?.throwIfAborted();
   const git = await runningGits.use(gitPath, cwd, keptCatFile);
   if (git === undefined) {
     return undefined;
   }
   return git
-    .request(ids.map((id) => `contents ${id}\0`).join(''), async (output) => {
-      const read = new Map<string, Buffer>();
-      for (const id of ids) {
-        const header = parsedInfo((await output.until(0)).toString('utf8'));
-        if (header.kind === 'found') {
-          read.set(id, await output.take(header.size));
-          await output.take(1);
+    .request(
+      ids.map((id) => `contents ${id}\0`).join(''),
+      async (output) => {
+        const read = new Map<string, Buffer>();
+        for (const id of ids) {
+          const header = parsedInfo((await output.until(0)).toString('utf8'));
+          if (header.kind === 'found') {
+            read.set(id, await output.take(header.size));
+            await output.take(1);
+          }
         }
-      }
-      return read;
-    })
-    .catch(() => undefined);
+        return read;
+      },
+      { signal },
+    )
+    .catch(() => {
+      signal?.throwIfAborted();
+      return undefined;
+    });
 }
 
 async function keptObjects(
@@ -158,8 +188,9 @@ async function keptObjects(
   cwd: string,
   names: readonly string[],
   limit: number,
+  signal?: AbortSignal,
 ): Promise<ObjectRead[] | undefined> {
-  const infos = await keptInfo(gitPath, cwd, names);
+  const infos = await keptInfo(gitPath, cwd, names, signal);
   if (infos === undefined) {
     return undefined;
   }
@@ -175,6 +206,7 @@ async function keptObjects(
     gitPath,
     cwd,
     wanted.map((info) => info.id),
+    signal,
   );
   if (contents === undefined) {
     return undefined;
@@ -248,17 +280,64 @@ export async function readObjects(
   names: readonly string[],
   limit: number,
   atOnce = Math.max(1, Math.floor(mostReadAtOnce / (limit + 1))),
+  signal?: AbortSignal,
 ): Promise<ObjectRead[]> {
   const read: ObjectRead[] = [];
   for (let from = 0; from < names.length; from += atOnce) {
+    signal?.throwIfAborted();
     read.push(
       ...(await objectsRead(
         gitPath,
         cwd,
         names.slice(from, from + atOnce),
         limit,
+        signal,
       )),
     );
+  }
+  return read;
+}
+
+export function parseBatchObjects(output: Buffer, count: number): ObjectRead[] {
+  const read: ObjectRead[] = [];
+  let at = 0;
+  while (at < output.length && read.length < count) {
+    const end = output.indexOf(0, at);
+    if (end === -1) {
+      break;
+    }
+    const header = output.subarray(at, end).toString('utf8');
+    at = end + 1;
+    if (
+      header.endsWith(' missing') ||
+      header.endsWith(' ambiguous') ||
+      header.endsWith(' submodule')
+    ) {
+      read.push({ kind: 'missing' });
+      continue;
+    }
+    if (header.endsWith(' excluded')) {
+      read.push({ kind: 'tooLarge' });
+      continue;
+    }
+    const [id = '', type = '', size = '', mode = ''] = header.split(' ');
+    const length = nonNegativeInt.test(size) ? Number(size) : -1;
+    if (
+      !Number.isSafeInteger(length) ||
+      length < 0 ||
+      at + length + 1 > output.length ||
+      output[at + length] !== 0
+    ) {
+      break;
+    }
+    read.push({
+      kind: 'object',
+      id,
+      type,
+      mode,
+      content: output.subarray(at, at + length),
+    });
+    at += length + 1;
   }
   return read;
 }
@@ -268,11 +347,12 @@ async function objectsRead(
   cwd: string,
   names: readonly string[],
   limit: number,
+  signal?: AbortSignal,
 ): Promise<ObjectRead[]> {
   if (names.length === 0) {
     return [];
   }
-  const kept = await keptObjects(gitPath, cwd, names, limit);
+  const kept = await keptObjects(gitPath, cwd, names, limit, signal);
   if (kept !== undefined) {
     return kept;
   }
@@ -285,34 +365,9 @@ async function objectsRead(
       '-Z',
       `--filter=blob:limit=${limit + 1}`,
     ],
-    { input: names.map((name) => `${name}\0`).join('') },
+    { input: names.map((name) => `${name}\0`).join(''), signal },
   );
-  const read: ObjectRead[] = [];
-  let at = 0;
-  while (at < output.length && read.length < names.length) {
-    const end = output.indexOf(0, at);
-    const header = output.subarray(at, end).toString('utf8');
-    at = end + 1;
-    if (header.endsWith(' missing') || header.endsWith(' ambiguous')) {
-      read.push({ kind: 'missing' });
-      continue;
-    }
-    if (header.endsWith(' excluded')) {
-      read.push({ kind: 'tooLarge' });
-      continue;
-    }
-    const [id = '', type = '', size, mode = ''] = header.split(' ');
-    const length = Number(size);
-    read.push({
-      kind: 'object',
-      id,
-      type,
-      mode,
-      content: output.subarray(at, at + length),
-    });
-    at += length + 1;
-  }
-  return read;
+  return parseBatchObjects(output, names.length);
 }
 
 export function blobOf(

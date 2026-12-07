@@ -47,6 +47,7 @@ export interface TabView {
   readonly fileContent: WholeFile | undefined;
   readonly tabSizes: Readonly<Record<string, number>>;
   readonly largeFiles: ReadonlyMap<string, DiffFile>;
+  readonly largeFileDiffs: ReadonlyMap<string, number>;
   readonly texts: ReadonlyMap<string, LoadedText>;
   readonly tree: GitToWebviewOf<'tree'> | undefined;
   readonly treeRequested: string | undefined;
@@ -104,6 +105,7 @@ export const emptyTabView: TabView = {
   fileContent: undefined,
   tabSizes: {},
   largeFiles: new Map(),
+  largeFileDiffs: new Map(),
   texts: new Map(),
   tree: undefined,
   treeRequested: undefined,
@@ -154,6 +156,7 @@ function selected(state: TabView, hash: string | undefined): TabView {
     sizes: undefined,
     fileContent: undefined,
     largeFiles: new Map(),
+    largeFileDiffs: new Map(),
     texts: new Map(),
     treeRequested: hash === state.hash ? state.treeRequested : undefined,
     error: undefined,
@@ -215,6 +218,7 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         sizes: undefined,
         fileContent: undefined,
         largeFiles: new Map(),
+        largeFileDiffs: new Map(),
         texts: new Map(),
         error: undefined,
       };
@@ -315,8 +319,16 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         ...(action.hash === state.hash &&
         action.path === state.path &&
         action.area === state.area
-          ? { largeFiles: state.largeFiles, texts: state.texts }
-          : { largeFiles: new Map(), texts: new Map() }),
+          ? {
+              largeFiles: state.largeFiles,
+              largeFileDiffs: state.largeFileDiffs,
+              texts: state.texts,
+            }
+          : {
+              largeFiles: new Map(),
+              largeFileDiffs: new Map(),
+              texts: new Map(),
+            }),
       };
     case 'fileDiff':
       return action.hash === state.hash && action.diff === state.diffs
@@ -325,6 +337,10 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
             largeFiles: new Map(state.largeFiles).set(
               action.path,
               parseFilePatch(action.path, action.patch, action.whitespaceOnly),
+            ),
+            largeFileDiffs: new Map(state.largeFileDiffs).set(
+              action.path,
+              action.diff,
             ),
           }
         : state;

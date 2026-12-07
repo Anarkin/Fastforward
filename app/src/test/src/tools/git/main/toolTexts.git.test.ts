@@ -16,8 +16,12 @@ import { recordingLog, failOnErrorsLogged } from '../../../../helpers/stub';
 import {
   type Connection,
   closeViews,
+  gate,
   openView,
+  stubMethod,
 } from '../../../../helpers/harness';
+import type { GitTool } from '../../../../../tools/git/main/tool';
+import { waitFor } from '../../../../helpers/fixtures';
 import {
   viewRepositories,
   type ViewRepositories,
@@ -43,11 +47,12 @@ suite('Git tool sending the texts of a diff', () => {
   });
 
   suite('with its tab open', () => {
+    let view: GitTool;
     let page: FakePage;
     let connection: Connection;
 
     beforeEach(async () => {
-      ({ page, connection } = await openView(log, [repository.root]));
+      ({ view, page, connection } = await openView(log, [repository.root]));
     });
 
     afterEach(() => connection.dispose());
@@ -215,6 +220,52 @@ suite('Git tool sending the texts of a diff', () => {
         assert.strictEqual(gits, 1);
       } finally {
         replaceBuiltin(childProcess, 'spawn', spawn);
+        fs.rmSync(file, { force: true });
+      }
+    });
+
+    test('drops stale texts when the user switches area or file while loadTexts is in flight', async () => {
+      const file = path.join(repository.root, 'stale-texts.ts');
+      fs.writeFileSync(file, 'old\n');
+      try {
+        const [blob] = await repository.resolve(
+          (await repository.git('hash-object', '-w', file)).trim(),
+        );
+        fs.writeFileSync(file, 'new\n');
+        await connection.receive({
+          type: 'selectCommit',
+          root: repository.root,
+          hash: workingTreeHash,
+        });
+        const held = gate();
+        let started = false;
+        stubMethod(view, 'inWorkingTree', async (original, ...args) => {
+          if (!started) {
+            started = true;
+            await held.opened;
+          }
+          return original(...args);
+        });
+        const loading = connection.receive({
+          type: 'loadTexts',
+          root: repository.root,
+          hash: workingTreeHash,
+          diff: 1,
+          texts: [{ path: 'stale-texts.ts', side: 'new', blob }],
+        });
+        await waitFor(() => started, 'loadTexts to reach inWorkingTree');
+        page.clear();
+        await connection.receive({
+          type: 'selectFile',
+          root: repository.root,
+          hash: workingTreeHash,
+          path: undefined,
+          area: 'staged',
+        });
+        held.open();
+        await loading;
+        assert.strictEqual(page.last('texts'), undefined);
+      } finally {
         fs.rmSync(file, { force: true });
       }
     });

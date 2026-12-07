@@ -4,7 +4,7 @@ import { createServer, type Server } from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterAll, beforeAll, suite, test } from 'vitest';
+import { afterAll, beforeAll, suite, test, vi } from 'vitest';
 import { plainOf } from '../../../../../lib/shared/sentences';
 import { strings } from '../../../../../lib/shared/strings';
 import { sameRoot } from '../../../../../lib/main/paths';
@@ -612,5 +612,53 @@ suite('Git tool cloning repositories', () => {
       true,
       host,
     );
+  });
+
+  test('keeps running state through placeClone so an overlapping clone cannot start while renaming', async () => {
+    const parent = into('place-overlap');
+    const target = path.join(parent, 'app');
+    const realTarget = path.join(fs.realpathSync.native(parent), 'app');
+    const placing = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const originalRename = fs.promises.rename.bind(fs.promises);
+    let intercepted = false;
+    const rename = vi
+      .spyOn(fs.promises, 'rename')
+      .mockImplementation(async (from, to) => {
+        const text = String(to);
+        if (!intercepted && (text === target || text === realTarget)) {
+          intercepted = true;
+          placing.resolve();
+          await release.promise;
+        }
+        return originalRename(from, to);
+      });
+    try {
+      await withView(log, [], async (view) => {
+        await view.connection.receive({ type: 'openClone' });
+        await view.connection.receive({
+          type: 'clone',
+          url,
+          folder: parent,
+          name: 'app',
+        });
+        await placing.promise;
+
+        await view.connection.receive({ type: 'openClone' });
+        assert.strictEqual(lastView(view)?.kind, 'running');
+        await view.connection.receive({
+          type: 'clone',
+          url,
+          folder: parent,
+          name: 'second',
+        });
+        release.resolve();
+        await view.view.idle();
+        assert.deepStrictEqual(fs.readdirSync(parent), ['app']);
+      });
+    } finally {
+      release.resolve();
+      rename.mockRestore();
+    }
   });
 });

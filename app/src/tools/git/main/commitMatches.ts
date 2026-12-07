@@ -8,7 +8,7 @@ import {
 } from '../../../lib/shared/filter';
 import type { SearchOptions } from '../../../lib/shared/searchOptions';
 import type { CommitSearch } from '../shared/protocol';
-import { runGit, runGitBytes } from './run';
+import { runGit, runGitBytes, type OutputControl } from './run';
 import { inThread, type PatternSearch } from '../../../lib/main/patternSearch';
 
 const searchLimit = 50;
@@ -143,6 +143,10 @@ interface Searched {
   readonly hidden: ReadonlySet<string>;
 }
 
+const maxQueuedRecords = 2000;
+const resumeQueuedRecords = 500;
+const matchBatchSize = 500;
+
 function streamMatches(
   gitPath: string,
   cwd: string,
@@ -155,22 +159,93 @@ function streamMatches(
 ): Promise<FoundHashes> {
   const matches = new SearchMatches(query, options, limit, hidden, patterns);
   const stopping = new AbortController();
+  const matchSignal = signal
+    ? AbortSignal.any([signal, stopping.signal])
+    : stopping.signal;
   const capped = Promise.withResolvers<FoundHashes>();
-  let checked: Promise<void> = Promise.resolve();
-  const settle = (result: FoundHashes | 'slow' | undefined) => {
-    if (result !== undefined && !stopping.signal.aborted) {
+  const pendingRecords: string[] = [];
+  let draining: Promise<void> | undefined;
+  let pausedControl: OutputControl | undefined;
+  let settled = false;
+  let drainError: unknown;
+  const resumeStream = () => {
+    if (pausedControl !== undefined) {
+      const control = pausedControl;
+      pausedControl = undefined;
+      control.resume();
+    }
+  };
+  const stopSearching = () => {
+    pendingRecords.length = 0;
+    resumeStream();
+    if (!stopping.signal.aborted) {
       stopping.abort();
+    }
+  };
+  const settle = (result: FoundHashes | 'slow' | undefined) => {
+    if (result !== undefined && !settled) {
+      settled = true;
+      stopSearching();
       capped.resolve(
         result === 'slow' ? { ...matches.end(), slow: true } : result,
       );
     }
   };
-  const addAll = (records: readonly string[]) => {
-    checked = checked.then(async () => {
-      if (!stopping.signal.aborted && records.length > 0) {
-        settle(await matches.addAll(records, signal));
+  const fail = (error: unknown) => {
+    if (!settled) {
+      settled = true;
+      drainError = error;
+      stopSearching();
+      capped.reject(error);
+    }
+  };
+  const drain = (): Promise<void> => {
+    draining ??= (async () => {
+      try {
+        for (;;) {
+          if (settled || pendingRecords.length === 0) {
+            break;
+          }
+          if (signal?.aborted) {
+            fail(signal.reason);
+            return;
+          }
+          const batch = pendingRecords.splice(0, matchBatchSize);
+          if (pendingRecords.length <= resumeQueuedRecords) {
+            resumeStream();
+          }
+          const result = await matches.addAll(batch, matchSignal);
+          if (signal?.aborted) {
+            fail(signal.reason);
+            return;
+          }
+          settle(result);
+        }
+      } catch (error) {
+        fail(error);
+      } finally {
+        draining = undefined;
+        if (!settled && pendingRecords.length > 0) {
+          void drain();
+        }
       }
-    });
+    })();
+    return draining;
+  };
+  const addAll = (records: readonly string[], control?: OutputControl) => {
+    if (settled || records.length === 0) {
+      return;
+    }
+    pendingRecords.push(...records);
+    if (
+      control !== undefined &&
+      pausedControl === undefined &&
+      pendingRecords.length >= maxQueuedRecords
+    ) {
+      pausedControl = control;
+      control.pause();
+    }
+    void drain();
   };
   const decoder = new StringDecoder('utf8');
   let pending = '';
@@ -187,22 +262,44 @@ function streamMatches(
     ],
     {
       input: hashLines(stashes),
-      signal: signal
-        ? AbortSignal.any([signal, stopping.signal])
-        : stopping.signal,
+      signal: matchSignal,
       unbounded: true,
-      onOutput: (chunk) => {
+      onOutput: (chunk, control) => {
+        if (settled) {
+          return;
+        }
         const { records, rest } = takeRecords(pending + decoder.write(chunk));
         pending = rest;
-        addAll(records);
+        addAll(records, control);
       },
     },
-  ).then(async () => {
-    const last = pending + decoder.end();
-    addAll(last.length > 0 ? [last] : []);
-    await checked;
-    return matches.end();
-  });
+  )
+    .then(async () => {
+      const last = pending + decoder.end();
+      if (last.length > 0) {
+        addAll([last]);
+      }
+      for (;;) {
+        if (
+          settled ||
+          (draining === undefined && pendingRecords.length === 0)
+        ) {
+          break;
+        }
+        await (draining ?? drain());
+      }
+      if (drainError !== undefined) {
+        throw drainError;
+      }
+      return matches.end();
+    })
+    .catch((error: unknown) => {
+      if (settled && drainError === undefined) {
+        return capped.promise;
+      }
+      stopSearching();
+      throw error;
+    });
   return Promise.race([searching, capped.promise]);
 }
 

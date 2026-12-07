@@ -81,6 +81,22 @@ export class GitChild extends EventEmitter {
     return this.closed && (this.stopping === undefined || this.stopped);
   }
 
+  get wasStopped(): boolean {
+    return this.stopping !== undefined;
+  }
+
+  pauseOutput(stream: OutputStream): void {
+    if (!this.closed) {
+      this.send({ type: 'pauseOutput', id: this.id, stream });
+    }
+  }
+
+  resumeOutput(stream: OutputStream): void {
+    if (!this.closed) {
+      this.send({ type: 'resumeOutput', id: this.id, stream });
+    }
+  }
+
   receive(message: FromSpawner): void {
     switch (message.type) {
       case 'spawned':

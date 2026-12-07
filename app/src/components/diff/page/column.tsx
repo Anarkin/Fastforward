@@ -41,6 +41,7 @@ export interface DiffProps {
   readonly whitespaceOnly: readonly string[];
   readonly diffs: number;
   readonly largeFiles: ReadonlyMap<string, DiffFile>;
+  readonly largeFileDiffs?: ReadonlyMap<string, number>;
   readonly onLoadFile: (path: string) => void;
   readonly texts: ReadonlyMap<string, LoadedText>;
   readonly onLoadTexts: (texts: TextRequest[]) => void;
@@ -76,6 +77,7 @@ export function Diff({
   whitespaceOnly,
   diffs,
   largeFiles,
+  largeFileDiffs,
   onLoadFile,
   texts,
   onLoadTexts,
@@ -101,6 +103,15 @@ export function Diff({
 }: DiffProps) {
   useZoomKeys(zoom);
   const parsed = useMemo(() => parsePatch(patch), [patch]);
+  const deferred = useMemo(
+    () =>
+      new Set(
+        leftOut
+          .map((each) => each.path)
+          .filter((file) => largeFileDiffs?.get(file) !== diffs),
+      ),
+    [leftOut, largeFileDiffs, diffs],
+  );
   const diffFiles = useMemo(
     () =>
       withUnchangedObjects(
@@ -210,6 +221,7 @@ export function Diff({
         whole={fileContent}
         loading={loading}
         diff={diffs}
+        deferred={deferred}
         onLoad={onLoadFile}
         texts={texts}
         onLoadTexts={onLoadTexts}

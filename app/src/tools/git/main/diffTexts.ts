@@ -17,38 +17,57 @@ export class DiffTexts {
     context: Context,
     { hash, diff, texts: asked }: Extract<TabMessage, { type: 'loadTexts' }>,
   ): Promise<void> {
-    const { gitPath, root } = context;
+    const { gitPath, root, tab } = context;
+    const { area, path: selectedPath } = tab;
+    const signal = AbortSignal.any([
+      tab.loadingSelection.signal,
+      tab.closed.signal,
+    ]);
     const texts = uniqueTexts(asked);
     const fromDisk = (request: TextRequest) =>
-      context.tab.area !== 'staged' && request.side === workingTreeSide(hash);
-    const blobs = await this.blobTexts.read(
-      texts
-        .filter((request) => !fromDisk(request) && isFullHash(request.blob))
-        .map(({ blob }) => blob),
-      (ids) => readBlobs(gitPath, root, ids),
-    );
-    const read = await Promise.all(
-      texts.map(async (request) => {
-        if (!fromDisk(request)) {
-          return {
-            ...request,
-            text: isFullHash(request.blob)
-              ? blobs.get(request.blob)
-              : undefined,
-          };
-        }
-        const onDisk =
-          (request.side === 'old'
-            ? changesOf(context.tab).get(request.path)?.oldPath
-            : undefined) ?? request.path;
-        if (!(await this.treePaths.inWorkingTree(context, onDisk))) {
-          return { ...request, text: undefined };
-        }
-        const file = await readFile(gitPath, root, undefined, onDisk);
-        return { ...request, text: file.binary ? undefined : file.content };
-      }),
-    );
-    if (context.tab.hash === hash) {
+      area !== 'staged' && request.side === workingTreeSide(hash);
+    let read: (TextRequest & { readonly text: string | undefined })[];
+    try {
+      const blobs = await this.blobTexts.read(
+        texts
+          .filter((request) => !fromDisk(request) && isFullHash(request.blob))
+          .map(({ blob }) => blob),
+        (ids) => readBlobs(gitPath, root, ids, signal),
+      );
+      read = await Promise.all(
+        texts.map(async (request) => {
+          signal.throwIfAborted();
+          if (!fromDisk(request)) {
+            return {
+              ...request,
+              text: isFullHash(request.blob)
+                ? blobs.get(request.blob)
+                : undefined,
+            };
+          }
+          const onDisk =
+            (request.side === 'old'
+              ? changesOf(tab).get(request.path)?.oldPath
+              : undefined) ?? request.path;
+          if (!(await this.treePaths.inWorkingTree(context, onDisk))) {
+            return { ...request, text: undefined };
+          }
+          const file = await readFile(gitPath, root, undefined, onDisk, signal);
+          return { ...request, text: file.binary ? undefined : file.content };
+        }),
+      );
+    } catch (error) {
+      if (signal.aborted) {
+        return;
+      }
+      throw error;
+    }
+    if (
+      !signal.aborted &&
+      tab.hash === hash &&
+      tab.area === area &&
+      tab.path === selectedPath
+    ) {
       context.post({ type: 'texts', hash, diff, texts: read });
     }
   }

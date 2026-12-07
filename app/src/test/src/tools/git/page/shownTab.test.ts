@@ -723,6 +723,7 @@ suite('Tab view', () => {
       diff: busyTab().diffs,
     });
     assert.ok(view.largeFiles.has('big.json'));
+    assert.strictEqual(view.largeFileDiffs.get('big.json'), busyTab().diffs);
     const again = reduceTabView(view, {
       type: 'diff',
       hash: 'a',
@@ -731,27 +732,23 @@ suite('Tab view', () => {
     });
     assert.strictEqual(again.diffs, view.diffs + 1);
     assert.strictEqual(again.largeFiles, view.largeFiles);
+    assert.strictEqual(again.largeFileDiffs.get('big.json'), view.diffs);
 
-    const answer = (diff: number) =>
+    const answer = (hash: string, diff: number) =>
       reduceTabView(again, {
         type: 'fileDiff',
-        hash: 'a',
+        hash,
         path: 'x.ts',
         patch: '',
         diff,
       });
-    assert.strictEqual(answer(view.diffs), again);
-    assert.ok(answer(again.diffs).largeFiles.has('x.ts'));
+    assert.strictEqual(answer('a', view.diffs), again);
+    assert.ok(answer('a', again.diffs).largeFiles.has('x.ts'));
     assert.strictEqual(
-      reduceTabView(again, {
-        type: 'fileDiff',
-        hash: 'b',
-        path: 'x.ts',
-        patch: '',
-        diff: again.diffs,
-      }),
-      again,
+      answer('a', again.diffs).largeFileDiffs.get('x.ts'),
+      again.diffs,
     );
+    assert.strictEqual(answer('b', again.diffs), again);
   });
 
   test('keeps the texts sent for the current diff with the blob each was read for, and which of them could not be read, through the next diffs of the same file', () => {

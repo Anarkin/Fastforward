@@ -8,6 +8,7 @@ import {
   placeClone,
   progressOf,
   progressReader,
+  removeClone,
 } from '../../../../../tools/git/main/clone';
 import { isLocalShare } from '../../../../../lib/main/paths';
 import { strings } from '../../../../../lib/shared/strings';
@@ -166,6 +167,53 @@ suite('Putting a clone in place', () => {
         strings.clone.notFullPath(badPosix),
         badPosix,
       );
+    }
+  });
+
+  test('removes a partial clone containing read-only packfiles and read-only directories', async () => {
+    const folder = tempFolder('remove-readonly-clone');
+    const cloned = path.join(folder, '.app.cloning-1234');
+    const packDir = path.join(cloned, '.git', 'objects', 'pack');
+    try {
+      fs.mkdirSync(packDir, { recursive: true });
+      const pack = path.join(packDir, 'pack-1.pack');
+      fs.writeFileSync(pack, 'packdata');
+      fs.chmodSync(pack, 0o444);
+      fs.chmodSync(packDir, 0o555);
+
+      await removeClone(cloned);
+      assert.strictEqual(fs.existsSync(cloned), false);
+    } finally {
+      try {
+        fs.chmodSync(packDir, 0o755);
+      } catch {}
+      removeFolder(folder);
+    }
+  });
+
+  test('rejects a symlink target pointing to an empty directory and does not delete it during placeClone', async () => {
+    const folder = tempFolder('clone-symlink-target');
+    try {
+      const realEmpty = path.join(folder, 'real-empty');
+      const linkTarget = path.join(folder, 'app');
+      fs.mkdirSync(realEmpty);
+      fs.symlinkSync(
+        realEmpty,
+        linkTarget,
+        process.platform === 'win32' ? 'junction' : 'dir',
+      );
+
+      assert.deepStrictEqual(
+        await cloneTargetProblem(folder, 'app'),
+        strings.clone.taken(linkTarget),
+      );
+
+      const cloned = cloningFolder(linkTarget);
+      fs.mkdirSync(path.join(cloned, '.git'), { recursive: true });
+      assert.strictEqual(await placeClone(cloned, linkTarget), false);
+      assert.strictEqual(fs.lstatSync(linkTarget).isSymbolicLink(), true);
+    } finally {
+      removeFolder(folder);
     }
   });
 });

@@ -11,7 +11,7 @@ import { stillThere, unselect } from './tabState';
 import { forgetHistory, loadHistory, tipsInGitOrder } from './tabHistory';
 import { commitsMessage, firstPage, layOutHistory } from './tabLayout';
 import { keepSubjects } from './tabSteps';
-import type { TabWork, Context } from './tabContext';
+import { abortLoading, type TabWork, type Context } from './tabContext';
 
 export interface HistoryPagesHost {
   readonly rememberSelection: (context: Context) => void;
@@ -75,6 +75,7 @@ export class HistoryPages {
         forgetHistory(tab);
       }
       if (tab.hash !== undefined && !stillThere(tab)(tab.hash)) {
+        abortLoading(tab);
         unselect(tab);
         this.host.rememberSelection(context);
         context.post({ type: 'unselect', selection: tab.selection });

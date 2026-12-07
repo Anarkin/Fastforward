@@ -229,4 +229,99 @@ suite('Repository files', () => {
       removeFolder(folder);
     }
   });
+
+  test('handles submodule gitlink entries without dropping later objects or desyncing a kept git', async () => {
+    const folder = tempFolder('submodule-objects');
+    try {
+      const repo = await tempRepository(folder);
+      await repo.commit('first', { 'a.txt': 'alpha\n', 'b.txt': 'beta\n' });
+      const subCommit = '1'.repeat(40);
+      await repo.git(
+        'update-index',
+        '--add',
+        '--cacheinfo',
+        `160000,${subCommit},sub`,
+      );
+      await repo.git('commit', '-m', 'add submodule');
+      const [head = ''] = await repo.resolve('HEAD');
+      const names = [`${head}:a.txt`, `${head}:sub`, `${head}:b.txt`];
+
+      const oneshot = await readObjects(
+        repo.gitPath,
+        repo.root,
+        names,
+        maxFileSize,
+      );
+      assert.deepStrictEqual(
+        oneshot.map((each) =>
+          each.kind === 'object' ? each.content.toString() : each.kind,
+        ),
+        ['alpha\n', 'missing', 'beta\n'],
+      );
+
+      keepGitRunningWhile(() => true);
+      const kept = await readObjects(
+        repo.gitPath,
+        repo.root,
+        names,
+        maxFileSize,
+      );
+      assert.deepStrictEqual(
+        kept.map((each) =>
+          each.kind === 'object' ? each.content.toString() : each.kind,
+        ),
+        ['alpha\n', 'missing', 'beta\n'],
+      );
+      const after = await readFile(repo.gitPath, repo.root, head, 'a.txt');
+      assert.strictEqual(after.content, 'alpha\n');
+    } finally {
+      keepGitRunningWhile(() => false);
+      runningGits.stopAll();
+      removeFolder(folder);
+    }
+  });
+
+  test('honors AbortSignal in readObjects for both one-shot and kept-git paths without breaking later reads', async () => {
+    const folder = tempFolder('abort-objects');
+    try {
+      const repo = await tempRepository(folder);
+      await repo.commit('first', { 'a.txt': 'alpha\n' });
+      const [head = ''] = await repo.resolve('HEAD');
+      const aborted = new AbortController();
+      aborted.abort();
+
+      await assert.rejects(
+        readObjects(
+          repo.gitPath,
+          repo.root,
+          [`${head}:a.txt`],
+          maxFileSize,
+          undefined,
+          aborted.signal,
+        ),
+        { name: 'AbortError' },
+      );
+
+      keepGitRunningWhile(() => true);
+      const before = await readFile(repo.gitPath, repo.root, head, 'a.txt');
+      assert.strictEqual(before.content, 'alpha\n');
+      await assert.rejects(
+        readObjects(
+          repo.gitPath,
+          repo.root,
+          [`${head}:a.txt`],
+          maxFileSize,
+          undefined,
+          aborted.signal,
+        ),
+        { name: 'AbortError' },
+      );
+      const after = await readFile(repo.gitPath, repo.root, head, 'a.txt');
+      assert.strictEqual(after.content, 'alpha\n');
+    } finally {
+      keepGitRunningWhile(() => false);
+      runningGits.stopAll();
+      removeFolder(folder);
+    }
+  });
 });
