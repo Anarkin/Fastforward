@@ -8,6 +8,7 @@ const copyWait = 1000;
 export interface RecoveryCopies {
   readonly keep: (key: string, copy: () => unknown) => void;
   readonly drop: (key: string) => void;
+  readonly peek: (key: string) => unknown;
   readonly take: (key: string) => unknown;
   readonly flush: () => Promise<void>;
 }
@@ -82,6 +83,7 @@ export async function recoveryCopies(
           .catch(() => undefined),
       );
     },
+    peek: (key) => left.get(key),
     take: (key) => {
       const copy = left.get(key);
       left.delete(key);

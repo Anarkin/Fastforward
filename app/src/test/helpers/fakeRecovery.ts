@@ -6,12 +6,15 @@ export function fakeRecovery(left: Record<string, unknown> = {}) {
   const dropped: string[] = [];
   const recovery: RecoveryCopies = {
     keep: (key, copy) => {
+      leftBefore.delete(key);
       kept.set(key, copy);
     },
     drop: (key) => {
       dropped.push(key);
       kept.delete(key);
+      leftBefore.delete(key);
     },
+    peek: (key) => leftBefore.get(key),
     take: (key) => {
       const copy = leftBefore.get(key);
       leftBefore.delete(key);

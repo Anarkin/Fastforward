@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import {
   app,
   type BrowserWindow,
+  dialog,
   ipcMain,
   nativeImage,
   screen,
@@ -40,6 +41,7 @@ import type { QuitGuard } from './quitGuard';
 import { TaskbarIds, taskbarBase, taskbarDetails } from './taskbarIds';
 import { cellSteps, prepareCellSteps } from './cellSteps';
 import { cellReportOf } from '../shell/shared/cellGrid';
+import { holdWindowClose } from './windowClose';
 
 interface OpenedWindow {
   readonly window: BrowserWindow;
@@ -48,6 +50,8 @@ interface OpenedWindow {
   loading: Promise<void>;
   connection: Promise<Connection | undefined>;
   closing: boolean;
+  responsive: boolean;
+  confirming: boolean;
 }
 
 export interface AppWindowsDeps {
@@ -313,6 +317,8 @@ export class AppWindows {
       loading: Promise.resolve(),
       connection: Promise.resolve(undefined),
       closing: false,
+      responsive: true,
+      confirming: false,
     };
     if (!kept) {
       this.opened.set(id, entry);
@@ -337,32 +343,77 @@ export class AppWindows {
         entry.closing,
       );
       if (closing === 'held') {
+        entry.closing = false;
         event.preventDefault();
         shownToAsk(window);
         return;
       }
       if (closing === 'quits') {
+        if (entry.closing) {
+          this.deps.asking()?.discardWindow(id);
+        }
         this.savePlace(id, entry);
         return;
       }
       const asking = this.deps.asking();
       if (
-        !entry.closing &&
-        asking?.asksBeforeClosing(id) === true &&
-        asking.askToCloseWindow(id)
+        holdWindowClose(
+          {
+            id,
+            get closing() {
+              return entry.closing;
+            },
+            get responsive() {
+              return entry.responsive;
+            },
+            get confirming() {
+              return entry.confirming;
+            },
+            set confirming(value: boolean) {
+              entry.confirming = value;
+            },
+            isOpen: () =>
+              !window.isDestroyed() &&
+              this.opened.get(id) === entry &&
+              !entry.closing,
+            show: () => shownToAsk(window),
+            close: () => this.close(id),
+          },
+          asking,
+          (options) =>
+            dialog
+              .showMessageBox(window, {
+                type: 'question',
+                title: options.title,
+                message: options.message,
+                ...(options.detail !== undefined && { detail: options.detail }),
+                buttons: [...options.choices],
+                defaultId: options.defaultId,
+                cancelId: options.cancelId,
+                noLink: true,
+              })
+              .then((result) => result.response),
+        )
       ) {
         event.preventDefault();
-        shownToAsk(window);
         return;
       }
       asking?.closeWindow(id);
       this.savePlace(id, entry);
     });
     window.on('query-session-end', () => quitGuard.systemEnding());
-    window.on('unresponsive', () => quitGuard.responsive(id, false));
-    window.on('responsive', () => quitGuard.responsive(id, true));
+    window.on('unresponsive', () => {
+      entry.responsive = false;
+      quitGuard.responsive(id, false);
+    });
+    window.on('responsive', () => {
+      entry.responsive = true;
+      quitGuard.responsive(id, true);
+    });
     window.webContents.on('did-start-navigation', (details) => {
       if (startsAppPage(details)) {
+        entry.responsive = true;
+        quitGuard.responsive(id, true);
         entry.connection = Promise.all([entry.connection, views]).then(
           ([previous, { shell: view }]) => {
             previous?.dispose();

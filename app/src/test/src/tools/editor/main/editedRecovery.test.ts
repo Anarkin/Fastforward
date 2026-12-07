@@ -17,6 +17,7 @@ function copiesWith(
       dropped.push(each);
       left.delete(each);
     },
+    peek: (seen) => left.get(seen),
     take: (taken) => {
       const found = left.get(taken);
       left.delete(taken);

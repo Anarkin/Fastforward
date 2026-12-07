@@ -45,9 +45,13 @@ export class Closing {
     );
   }
 
+  unsavedInWindow(window: string): readonly string[] {
+    return this.namesOf(this.unsavedOf(this.tabsOfWindow(window)));
+  }
+
   askToCloseWindow(window: string): boolean {
     const page = this.pages.live(window);
-    const unsaved = this.namesOf(this.unsavedOf(this.tabsOfWindow(window)));
+    const unsaved = this.unsavedInWindow(window);
     page?.post({
       type: 'confirmCloseWindow',
       ...(unsaved.length > 0 && { unsaved }),
@@ -55,11 +59,18 @@ export class Closing {
     return page !== undefined;
   }
 
-  async savedAll(page: Page, tabs: readonly Tab[]): Promise<boolean> {
+  async savedAll(
+    page: Page,
+    tabs: readonly Tab[],
+    useHolder = true,
+  ): Promise<boolean> {
     for (const tab of this.unsavedOf(tabs)) {
       const holder = windowOf(this.storage.layout, tab.id);
+      if (holder === undefined) {
+        continue;
+      }
       const shownIn =
-        (holder === undefined ? undefined : this.pages.live(holder.id)) ?? page;
+        (useHolder ? this.pages.live(holder.id) : undefined) ?? page;
       if ((await this.tools[tab.tool].saveUnsaved?.(shownIn, tab)) !== true) {
         return false;
       }

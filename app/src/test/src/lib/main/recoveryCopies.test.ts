@@ -53,8 +53,12 @@ suite('Copies of unsaved text to recover', () => {
     await first.flush();
 
     const next = await recoveryCopies(copies, fakeTimer().timer);
+    assert.deepStrictEqual(next.peek('editor 1'), { text: 'left' });
+    assert.deepStrictEqual(next.peek('editor 1'), { text: 'left' });
     assert.deepStrictEqual(next.take('editor 1'), { text: 'left' });
+    assert.strictEqual(next.peek('editor 1'), undefined);
     assert.strictEqual(next.take('editor 1'), undefined);
+    assert.strictEqual(next.peek('editor 3'), undefined);
     assert.strictEqual(next.take('editor 3'), undefined);
     next.drop('editor 1');
     next.keep('editor 4', () => ({ text: 'written as it quits' }));
@@ -62,6 +66,7 @@ suite('Copies of unsaved text to recover', () => {
 
     assert.deepStrictEqual(kept(), ['editor%202.json', 'editor%204.json']);
     const third = await recoveryCopies(copies, fakeTimer().timer);
+    assert.deepStrictEqual(third.peek('editor 2'), { text: 'never shown' });
     assert.deepStrictEqual(third.take('editor 2'), { text: 'never shown' });
   });
 

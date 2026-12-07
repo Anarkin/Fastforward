@@ -88,6 +88,7 @@ export interface Tool<K extends ToolId> {
   unsaved?(tab: Tab): boolean;
   saveUnsaved?(page: Page, tab: Tab): Promise<boolean>;
   discardUnsaved?(): void;
+  discardTab?(tab: Tab): void;
   quit(): void;
 }
 

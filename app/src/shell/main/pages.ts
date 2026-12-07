@@ -9,6 +9,7 @@ import { activeTabOf, type TabWindow } from './windows';
 export class Pages {
   private readonly pages = new Map<string, Page>();
   private readonly windowsOfPages = new WeakMap<Page, string>();
+  private readonly avoidedWindows = new WeakMap<Page, string>();
   private readonly windowsSent = new WeakMap<Page, string>();
   private focusedWindow: string | undefined;
   private focusTold = false;
@@ -54,13 +55,24 @@ export class Pages {
     return this.shown();
   }
 
-  shown(): Page | undefined {
+  shown(avoidWindow?: string): Page | undefined {
+    const focused =
+      this.focusedWindow === avoidWindow
+        ? undefined
+        : this.live(this.focusedWindow);
     return (
-      this.live(this.focusedWindow) ??
+      focused ??
       this.storage.layout
+        .filter((window) => window.id !== avoidWindow)
         .map((window) => this.live(window.id))
         .find((page) => page !== undefined)
     );
+  }
+
+  detachedFor(window: string): Page {
+    const page: Page = { post: () => {}, disposed: true };
+    this.avoidedWindows.set(page, window);
+    return page;
   }
 
   focus(window: string): void {
@@ -165,12 +177,14 @@ export class Pages {
   }
 
   notice(page: Page | undefined, notice: Notice): void {
+    const avoid =
+      page === undefined ? undefined : this.avoidedWindows.get(page);
     const live =
       page !== undefined && !page.disposed
         ? page
         : (this.live(
             page === undefined ? undefined : this.windowsOfPages.get(page),
-          ) ?? this.live(this.focusedWindow));
+          ) ?? this.shown(avoid));
     const message = { type: 'notice', ...notice } as const;
     if (live === undefined) {
       this.unsentNotices = addNotice(this.unsentNotices, message);

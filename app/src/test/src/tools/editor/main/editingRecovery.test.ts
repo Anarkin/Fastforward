@@ -82,4 +82,196 @@ suite('Recovering the text edited', () => {
       'recovered\nline',
     );
   });
+
+  test('records the pre-crash file stamp in recovery copies so post-crash disk changes trigger askChangedOnDisk on save instead of silently overwriting', async () => {
+    const first = fakeRecovery();
+    const files: Record<string, string> = { 'a.txt': 'one\n' };
+    const before = editing(files, undefined, undefined, first.recovery);
+    const page1 = new EditorPage();
+    await before.edits.show(page1, '1', 'a.txt');
+    await before.edits.receive(page1, typed(0, 'mine ', 4));
+    const savedCopy = first.copies()['editor 1'];
+    assert.ok(typeof savedCopy === 'object' && savedCopy !== null);
+    assert.strictEqual(typeof Reflect.get(savedCopy, 'stamp'), 'string');
+
+    files['a.txt'] = 'changed externally\n';
+    const second = fakeRecovery({ 'editor 1': savedCopy });
+    const after = editing(files, undefined, undefined, second.recovery);
+    const page2 = new EditorPage();
+    after.showing.push(page2);
+    await after.edits.show(page2, '1', 'a.txt');
+
+    assert.strictEqual(await after.edits.save(page2, '1'), false);
+    assert.strictEqual(
+      Buffer.from(files['a.txt']).toString('latin1'),
+      'changed externally\n',
+    );
+    assert.deepStrictEqual(page2.last('askChangedOnDisk'), {
+      type: 'askChangedOnDisk',
+      tab: '1',
+    });
+
+    assert.strictEqual(
+      await after.edits.save(page2, '1', { changed: true }),
+      true,
+    );
+    assert.strictEqual(
+      Buffer.from(files['a.txt']).toString('latin1'),
+      'mine one\n',
+    );
+  });
+
+  test('records a missing pre-crash file stamp so an externally created file triggers askChangedOnDisk on save, while an unchanged disk file saves cleanly', async () => {
+    const first = fakeRecovery();
+    const files: Record<string, string> = { 'same.txt': 'keep\n' };
+    const before = editing(files, undefined, undefined, first.recovery);
+    const page1 = new EditorPage();
+    await before.edits.show(page1, '1', 'new.txt');
+    await before.edits.receive(page1, typed(0, 'draft', 0));
+    await before.edits.show(page1, '2', 'same.txt');
+    await before.edits.receive(page1, {
+      ...typed(0, 'ok ', 5),
+      tab: '2',
+    });
+
+    files['new.txt'] = 'created outside\n';
+    const second = fakeRecovery(first.copies());
+    const after = editing(files, undefined, undefined, second.recovery);
+    const page2 = new EditorPage();
+    after.showing.push(page2);
+    await after.edits.show(page2, '1', 'new.txt');
+    await after.edits.show(page2, '2', 'same.txt');
+
+    assert.strictEqual(await after.edits.save(page2, '1'), false);
+    assert.strictEqual(
+      Buffer.from(files['new.txt']).toString('latin1'),
+      'created outside\n',
+    );
+    assert.deepStrictEqual(page2.last('askChangedOnDisk'), {
+      type: 'askChangedOnDisk',
+      tab: '1',
+    });
+
+    assert.strictEqual(await after.edits.save(page2, '2'), true);
+    assert.strictEqual(
+      Buffer.from(files['same.txt']).toString('latin1'),
+      'ok keep\n',
+    );
+  });
+
+  test('triggers askChangedOnDisk when a pre-crash existing file is deleted externally before recovery save', async () => {
+    const first = fakeRecovery();
+    const files: Record<string, string | Uint8Array> = {
+      'gone.txt': 'before\n',
+    };
+    const before = editing(files, undefined, undefined, first.recovery);
+    const page1 = new EditorPage();
+    await before.edits.show(page1, '1', 'gone.txt');
+    await before.edits.receive(page1, typed(0, 'draft ', 7));
+
+    delete files['gone.txt'];
+    const second = fakeRecovery(first.copies());
+    const after = editing(files, undefined, undefined, second.recovery);
+    const page2 = new EditorPage();
+    after.showing.push(page2);
+    await after.edits.show(page2, '1', 'gone.txt');
+
+    assert.strictEqual(await after.edits.save(page2, '1'), false);
+    assert.strictEqual(files['gone.txt'], undefined);
+    assert.deepStrictEqual(page2.last('askChangedOnDisk'), {
+      type: 'askChangedOnDisk',
+      tab: '1',
+    });
+
+    assert.strictEqual(
+      await after.edits.save(page2, '1', { changed: true }),
+      true,
+    );
+    assert.strictEqual(
+      Buffer.from(files['gone.txt']).toString('latin1'),
+      'draft before\n',
+    );
+  });
+
+  test('recovers a preserved copy when an initially unreadable file later becomes readable via its watcher', async () => {
+    const first = fakeRecovery();
+    const files: Record<string, string | Uint8Array> = { 'a.txt': 'base\n' };
+    const before = editing(files, undefined, undefined, first.recovery);
+    const page1 = new EditorPage();
+    await before.edits.show(page1, '1', 'a.txt');
+    await before.edits.receive(page1, typed(0, 'edit ', 5));
+    const savedCopy = first.copies()['editor 1'];
+
+    const second = fakeRecovery({ 'editor 1': savedCopy });
+    const after = editing(
+      { 'a.txt': Buffer.from([0, 1, 2, 3]) },
+      undefined,
+      undefined,
+      second.recovery,
+    );
+    const page2 = new EditorPage();
+    after.showing.push(page2);
+    await after.edits.show(page2, '1', 'a.txt');
+    assert.strictEqual(after.edits.unsaved('1', 'a.txt'), true);
+    assert.notStrictEqual(second.recovery.peek('editor 1'), undefined);
+
+    await after.changeOnDisk('a.txt', 'base\n');
+    await after.edits.receive(page2, { type: 'readEdited', tab: '1' });
+    assert.strictEqual(page2.last('editedText')?.shown.text, 'edit base\n');
+    assert.strictEqual(after.edits.unsaved('1', 'a.txt'), true);
+    assert.strictEqual(await after.edits.save(page2, '1'), true);
+  });
+
+  test('clears unsaved indicator on stale recovery copy matching disk, preserves stamp across further edits, and ignores closed in-flight opens', async () => {
+    const stale = fakeRecovery({
+      'editor 1': copyOf('same.txt', 'same\n'),
+    });
+    const staleHost = editing(
+      { 'same.txt': 'same\n' },
+      undefined,
+      undefined,
+      stale.recovery,
+    );
+    const stalePage = new EditorPage();
+    assert.strictEqual(staleHost.edits.unsaved('1', 'same.txt'), true);
+    await staleHost.edits.show(stalePage, '1', 'same.txt');
+    assert.strictEqual(staleHost.edits.unsaved('1', 'same.txt'), false);
+    assert.deepStrictEqual(staleHost.named, [stalePage]);
+
+    const first = fakeRecovery();
+    const files: Record<string, string | Uint8Array> = { 'a.txt': 'one\n' };
+    const run1 = editing(files, undefined, undefined, first.recovery);
+    const p1 = new EditorPage();
+    await run1.edits.show(p1, '1', 'a.txt');
+    await run1.edits.receive(p1, typed(0, 'v1 ', 4));
+    const copy1 = first.copies()['editor 1'];
+    const preStamp = Reflect.get(Object(copy1), 'stamp');
+
+    files['a.txt'] = 'disk2\n';
+    const second = fakeRecovery({ 'editor 1': copy1 });
+    const run2 = editing(files, undefined, undefined, second.recovery);
+    const p2 = new EditorPage();
+    await run2.edits.show(p2, '1', 'a.txt');
+    await run2.edits.receive(p2, typed(0, 'v2 ', 7));
+    assert.strictEqual(
+      Reflect.get(Object(second.copies()['editor 1']), 'stamp'),
+      preStamp,
+    );
+
+    const closing = fakeRecovery({ 'editor 1': copyOf('slow.txt', 'kept\n') });
+    const slow = editing(
+      { 'slow.txt': 'disk\n' },
+      undefined,
+      undefined,
+      closing.recovery,
+    );
+    const gate = Promise.withResolvers<void>();
+    slow.held.set('slow.txt', gate.promise);
+    const p3 = new EditorPage();
+    const opening = slow.edits.show(p3, '1', 'slow.txt');
+    slow.edits.closed('1');
+    gate.resolve();
+    await opening;
+    assert.strictEqual(slow.edits.unsaved('1', 'slow.txt'), false);
+  });
 });

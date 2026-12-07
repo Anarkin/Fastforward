@@ -8,10 +8,14 @@ import { recordingLog, failOnErrorsLogged } from '../../../helpers/stub';
 import {
   attach,
   closeViews,
+  newView,
   recoveryOf,
+  settingsForViews,
   shellOf,
   withView,
 } from '../../../helpers/harness';
+import { fakeRecovery } from '../../../helpers/fakeRecovery';
+import { FakeStore } from '../../../helpers/fakeStore';
 import { quitNoteOf } from '../../../../shell/main/closing';
 import { saying, twoWindows } from './shellFixtures';
 import { FakeHost } from '../../../helpers/fakeHost';
@@ -354,5 +358,205 @@ suite('Quitting and closing windows', () => {
     assert.deepStrictEqual(first.page.last('confirmQuit'), {
       type: 'confirmQuit',
     });
+  });
+
+  test('marks unshown recovered Editor and Canvas tabs as unsaved, prompts before closing them, saves them on close or disconnected window save, and drops their recovery copies on quit discard', async () => {
+    const host = new FakeHost();
+    const folder = tempFolder('unshown-recovery');
+    const textFile = path.join(folder, 'notes.txt');
+    const canvasFile = path.join(folder, 'board.canvas');
+    const changedFile = path.join(folder, 'changed.txt');
+    fs.writeFileSync(textFile, 'original\n');
+    fs.writeFileSync(canvasFile, '{"nodes":[],"edges":[]}');
+    fs.writeFileSync(changedFile, 'external\n');
+    try {
+      const recoveredCanvas = JSON.stringify({
+        nodes: [
+          {
+            id: 'n1',
+            type: 'text',
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 60,
+            text: 'hello',
+          },
+        ],
+        edges: [],
+      });
+      const seeded = fakeRecovery({
+        'editor 2': {
+          file: textFile,
+          text: 'recovered text\n',
+          encoding: 'utf-8',
+          bom: false,
+          ending: 'lf',
+          strayEndings: [],
+          keptBytes: [],
+        },
+        'canvas 3': {
+          file: canvasFile,
+          text: recoveredCanvas,
+        },
+        'editor 4': {
+          file: changedFile,
+          text: 'my edit\n',
+          encoding: 'utf-8',
+          bom: false,
+          ending: 'lf',
+          strayEndings: [],
+          keptBytes: [],
+          stamp: 'pre-crash-stamp',
+        },
+      });
+      const store = new FakeStore();
+      await store.update('tabs', [
+        { id: '1', tool: 'commander' },
+        { id: '2', tool: 'editor', root: textFile },
+        { id: '3', tool: 'canvas', root: canvasFile },
+        { id: '4', tool: 'editor', root: changedFile },
+      ]);
+      await store.update('windows', [
+        { id: '1', active: '1', tabs: ['1', '2'] },
+        { id: '2', active: '3', tabs: ['3', '4'] },
+      ]);
+      const view = newView(
+        log,
+        noGit,
+        settingsForViews(),
+        store,
+        host,
+        undefined,
+        undefined,
+        seeded,
+      );
+      const shell = shellOf(view);
+      const { page, connection } = attach(view, '1');
+      await connection.receive({ type: 'ready' });
+      await view.idle();
+
+      assert.strictEqual(
+        page.tabs?.tabs.find((each) => each.id === '2')?.unsaved,
+        true,
+      );
+      assert.strictEqual(shell.asksBeforeQuit(), true);
+      assert.strictEqual(shell.asksBeforeClosing('1'), true);
+      assert.strictEqual(shell.asksBeforeClosing('2'), true);
+      assert.deepStrictEqual(shell.unsavedInWindow('2'), [
+        canvasFile,
+        changedFile,
+      ]);
+      assert.strictEqual(shell.askToCloseWindow('2'), false);
+
+      await connection.receive({ type: 'closeTab', tab: '2' });
+      assert.deepStrictEqual(page.last('confirmCloseTab'), {
+        type: 'confirmCloseTab',
+        tab: '2',
+      });
+      assert.ok(page.tabs?.tabs.some((each) => each.id === '2'));
+      assert.strictEqual(seeded.dropped.length, 0);
+
+      await connection.receive({ type: 'closeTab', tab: '2', save: true });
+      assert.strictEqual(fs.readFileSync(textFile, 'utf8'), 'recovered text\n');
+      assert.strictEqual(
+        page.tabs?.tabs.some((each) => each.id === '2'),
+        false,
+      );
+
+      assert.strictEqual(await shell.saveWindow('2'), false);
+      assert.strictEqual(
+        JSON.parse(fs.readFileSync(canvasFile, 'utf8')).nodes.length,
+        1,
+      );
+      assert.strictEqual(fs.readFileSync(changedFile, 'utf8'), 'external\n');
+      assert.strictEqual(shell.asksBeforeClosing('2'), true);
+
+      shell.focus('2');
+      assert.strictEqual(await shell.saveWindow('2'), false);
+      assert.strictEqual(page.last('notice')?.level, 'error');
+
+      shell.discardWindow('2');
+      assert.ok(seeded.dropped.includes('editor 4'));
+      connection.dispose();
+    } finally {
+      removeFolder(folder);
+    }
+  });
+
+  test('drops recovery copies of truly unopened Editor and Canvas tabs on quit discard and prompts before closing an unshown recovered Canvas tab', async () => {
+    const host = new FakeHost();
+    const folder = tempFolder('unopened-discard');
+    const textFile = path.join(folder, 'notes.txt');
+    const canvasFile = path.join(folder, 'board.canvas');
+    fs.writeFileSync(textFile, 'original\n');
+    fs.writeFileSync(canvasFile, '{"nodes":[],"edges":[]}');
+    try {
+      const seeded = fakeRecovery({
+        'editor 2': {
+          file: textFile,
+          text: 'draft\n',
+          encoding: 'utf-8',
+          bom: false,
+          ending: 'lf',
+          strayEndings: [],
+          keptBytes: [],
+        },
+        'canvas 3': {
+          file: canvasFile,
+          text: JSON.stringify({
+            nodes: [
+              {
+                id: 'n1',
+                type: 'text',
+                x: 0,
+                y: 0,
+                width: 100,
+                height: 60,
+                text: 'hello',
+              },
+            ],
+            edges: [],
+          }),
+        },
+      });
+      const store = new FakeStore();
+      await store.update('tabs', [
+        { id: '1', tool: 'commander' },
+        { id: '2', tool: 'editor', root: textFile },
+        { id: '3', tool: 'canvas', root: canvasFile },
+      ]);
+      await store.update('activeTab', '1');
+      const view = newView(
+        log,
+        noGit,
+        settingsForViews(),
+        store,
+        host,
+        undefined,
+        undefined,
+        seeded,
+      );
+      const { page, connection } = attach(view, '1');
+      await connection.receive({ type: 'ready' });
+      await view.idle();
+
+      assert.strictEqual(
+        page.tabs?.tabs.find((each) => each.id === '3')?.unsaved,
+        true,
+      );
+      await connection.receive({ type: 'closeTab', tab: '3' });
+      assert.deepStrictEqual(page.last('confirmCloseTab'), {
+        type: 'confirmCloseTab',
+        tab: '3',
+      });
+      assert.strictEqual(seeded.dropped.length, 0);
+
+      await connection.receive({ type: 'quit', discard: true });
+      assert.ok(seeded.dropped.includes('editor 2'));
+      assert.ok(seeded.dropped.includes('canvas 3'));
+      connection.dispose();
+    } finally {
+      removeFolder(folder);
+    }
   });
 });

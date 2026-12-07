@@ -144,7 +144,9 @@ export class EditorTool implements Tool<'editor'> {
                 tab.id,
                 {
                   name: path.basename(tab.root),
-                  ...(this.editing.unsaved(tab.id) && { unsaved: true }),
+                  ...(this.editing.unsaved(tab.id, tab.root) && {
+                    unsaved: true,
+                  }),
                 },
               ],
             ],
@@ -173,15 +175,24 @@ export class EditorTool implements Tool<'editor'> {
   }
 
   unsaved(tab: Tab): boolean {
-    return this.editing.unsaved(tab.id);
+    return this.editing.unsaved(tab.id, tab.root);
   }
 
   discardUnsaved(): void {
-    this.editing.discardUnsaved();
+    this.editing.discardUnsaved(
+      this.shell
+        .tabs()
+        .filter((tab) => tab.tool === 'editor')
+        .map((tab) => tab.id),
+    );
+  }
+
+  discardTab(tab: Tab): void {
+    this.editing.discardTab(tab.id);
   }
 
   saveUnsaved(page: Page, tab: Tab): Promise<boolean> {
-    return this.editing.save(page, tab.id);
+    return this.editing.save(page, tab.id, {}, tab.root);
   }
 
   quit(): void {

@@ -164,9 +164,9 @@ export function newView(
   host: ShellHost & GitHost = new FakeHost(),
   timer?: Timer,
   delays = quickerRefreshDelays,
+  recovered = fakeRecovery(),
 ): GitTool {
   const locator = locatorOf(git);
-  const recovered = fakeRecovery();
   const view = new GitTool(
     log,
     locator,

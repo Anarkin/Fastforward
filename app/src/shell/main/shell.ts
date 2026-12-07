@@ -392,8 +392,36 @@ export class Shell {
     return this.closing.asksBeforeClosing(window);
   }
 
+  unsavedInWindow(window: string): readonly string[] {
+    return this.closing.unsavedInWindow(window);
+  }
+
   askToCloseWindow(window: string): boolean {
     return this.closing.askToCloseWindow(window);
+  }
+
+  saveWindow(window: string): Promise<boolean> {
+    const closing = this.storage.layout.find((each) => each.id === window);
+    if (closing === undefined) {
+      return Promise.resolve(true);
+    }
+    return this.inFlight.track(
+      this.closing.savedAll(
+        this.pages.detachedFor(window),
+        closing.tabs,
+        false,
+      ),
+    );
+  }
+
+  discardWindow(window: string): void {
+    const closing = this.storage.layout.find((each) => each.id === window);
+    if (closing === undefined) {
+      return;
+    }
+    for (const tab of closing.tabs) {
+      this.tools[tab.tool].discardTab?.(tab);
+    }
   }
 
   closeWindow(window: string): void {

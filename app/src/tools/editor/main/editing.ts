@@ -14,7 +14,12 @@ import {
 } from '../../../components/encodings/shared/textEncodings';
 import type { EditedText } from './editedText';
 import type { EditingAccess, EditingShell } from './editingAccess';
-import { keepCopy, recoveredOf, recoveryKey } from './editedRecovery';
+import {
+  hasRecoveredCopy,
+  keepCopy,
+  recoveredOf,
+  recoveryKey,
+} from './editedRecovery';
 import {
   KeptBeside,
   NoRoomToSave,
@@ -76,7 +81,8 @@ interface Opened {
   saving: boolean;
   kept?: { readonly version: number; readonly state: string };
   recovered?: boolean;
-  savingOver?: string | undefined;
+  droppedRecovery?: boolean;
+  savingOver?: { readonly stamp: string | undefined };
   stop: () => void;
 }
 
@@ -120,6 +126,9 @@ export class Editing {
         level: 'info',
         message: strings.editor.recovered(opened.file),
       });
+    } else if (opened.droppedRecovery === true) {
+      opened.droppedRecovery = false;
+      this.shell.namesChanged(page);
     }
     void this.findSources(tab, opened);
   }
@@ -169,9 +178,17 @@ export class Editing {
     });
   }
 
+  private hasRecovered(tab: string, file: string): boolean {
+    return hasRecoveredCopy(this.access.recovery, tab, file);
+  }
+
   private async open(tab: string, file: string): Promise<Opened> {
     const known = this.opened.get(tab);
-    if (known !== undefined && known.file === file) {
+    if (
+      known !== undefined &&
+      known.file === file &&
+      (known.read.text !== undefined || !this.hasRecovered(tab, file))
+    ) {
       return known;
     }
     const pending = this.opening.get(tab);
@@ -187,34 +204,55 @@ export class Editing {
       start?.encoding,
       start?.byte,
     ).then((read): Opened => {
-      const recovered = recoveredOf(this.access.recovery, tab, file, read.text);
-      return {
+      const active = this.opening.get(tab)?.loading === loading;
+      const hadRecovered =
+        active && read.text !== undefined && this.hasRecovered(tab, file);
+      const recovered = active
+        ? recoveredOf(this.access.recovery, tab, file, read.text)
+        : undefined;
+      const stamp = recovered?.hasStamp === true ? recovered.stamp : read.stamp;
+      const outside =
+        recovered !== undefined &&
+        recovered.hasStamp &&
+        recovered.stamp !== read.stamp;
+      const opened: Opened = {
         file,
         readOnly: this.access.readOnly(file),
-        read: recovered === undefined ? read : { ...read, text: recovered },
+        read:
+          recovered === undefined
+            ? read
+            : { ...read, text: recovered.text, stamp },
         ...(start?.encoding !== undefined && { chosen: start.encoding }),
         changed: recovered !== undefined,
-        outside: false,
-        untold: false,
+        outside,
+        untold: outside,
         saving: false,
         stop: noWatching,
         ...(recovered !== undefined && { recovered: true }),
+        ...(hadRecovered &&
+          recovered === undefined && { droppedRecovery: true }),
       };
-    });
-    this.opening.set(tab, { file, loading });
-    try {
-      const opened = await loading;
-      if (this.opening.get(tab)?.loading === loading) {
+      if (active) {
         this.opened.get(tab)?.stop();
         opened.stop = this.access.watch(file, () => {
           void this.inTurn(tab, () => this.changedOnDisk(tab, opened));
         });
         this.opened.set(tab, opened);
         if (opened.changed && opened.read.text !== undefined) {
-          keepCopy(this.access.recovery, tab, opened.file, opened.read.text);
+          keepCopy(
+            this.access.recovery,
+            tab,
+            opened.file,
+            opened.read.text,
+            opened.read.stamp,
+          );
         }
       }
       return opened;
+    });
+    this.opening.set(tab, { file, loading });
+    try {
+      return await loading;
     } finally {
       if (this.opening.get(tab)?.loading === loading) {
         this.opening.delete(tab);
@@ -235,10 +273,45 @@ export class Editing {
       return;
     }
     if (!opened.changed) {
+      if (
+        opened.read.text === undefined &&
+        this.hasRecovered(tab, opened.file)
+      ) {
+        await this.recoverReadable(tab, opened);
+        return;
+      }
       await this.readAgain(tab, opened, opened.chosen ?? 'auto', true);
       return;
     }
     this.changedOutside(tab, opened);
+  }
+
+  private async recoverReadable(tab: string, previous: Opened): Promise<void> {
+    const opened = await this.open(tab, previous.file);
+    if (this.opened.get(tab) !== opened || opened.read.text === undefined) {
+      return;
+    }
+    const pages = this.shell.pagesShowing(tab);
+    for (const page of pages) {
+      this.postEditing(page, tab, opened);
+      if (opened.untold) {
+        this.tellChanged(page, opened);
+      }
+      if (opened.recovered === true) {
+        opened.recovered = false;
+        this.shell.namesChanged(page);
+        this.shell.notice(page, {
+          level: 'info',
+          message: strings.editor.recovered(opened.file),
+        });
+      } else if (opened.droppedRecovery === true) {
+        opened.droppedRecovery = false;
+        this.shell.namesChanged(page);
+      }
+    }
+    if (pages.length > 0) {
+      void this.findSources(tab, opened);
+    }
   }
 
   private changedOutside(tab: string, opened: Opened): void {
@@ -456,7 +529,7 @@ export class Editing {
   ): void {
     const { text } = opened.read;
     if (changed && text !== undefined) {
-      keepCopy(this.access.recovery, tab, opened.file, text);
+      keepCopy(this.access.recovery, tab, opened.file, text, opened.read.stamp);
     } else {
       this.access.recovery?.drop(recoveryKey(tab));
     }
@@ -488,8 +561,9 @@ export class Editing {
     page: Page,
     tab: string,
     overwriting: Overwriting = {},
+    file?: string,
   ): Promise<boolean> {
-    return this.inTurn(tab, () => this.savedNow(page, tab, overwriting));
+    return this.inTurn(tab, () => this.savedNow(page, tab, overwriting, file));
   }
 
   private inTurn<T>(tab: string, work: () => Promise<T>): Promise<T> {
@@ -509,10 +583,31 @@ export class Editing {
     page: Page,
     tab: string,
     overwriting: Overwriting,
+    fileToLoad?: string,
   ): Promise<boolean> {
-    const opened = this.opened.get(tab);
+    let opened = this.opened.get(tab);
+    if (
+      (opened === undefined || opened.read.text === undefined) &&
+      fileToLoad !== undefined &&
+      this.hasRecovered(tab, fileToLoad)
+    ) {
+      opened = await this.open(tab, fileToLoad);
+      if (this.opened.get(tab) !== opened) {
+        return false;
+      }
+      if (opened.read.text !== undefined && !opened.changed) {
+        if (opened.droppedRecovery === true) {
+          opened.droppedRecovery = false;
+          this.shell.namesChanged(page);
+        }
+        return true;
+      }
+    }
     const text = opened?.read.text;
     if (opened === undefined || text === undefined) {
+      if (opened?.read.error !== undefined) {
+        this.shell.notice(page, { level: 'error', message: opened.read.error });
+      }
       return false;
     }
     const { file } = opened;
@@ -525,10 +620,10 @@ export class Editing {
     }
     const onDisk = await this.access.stampOf(file);
     if (overwriting.changed === true) {
-      opened.savingOver = onDisk;
+      opened.savingOver = { stamp: onDisk };
     }
     if (
-      opened.savingOver !== onDisk &&
+      (opened.savingOver === undefined || opened.savingOver.stamp !== onDisk) &&
       (opened.outside || onDisk !== opened.read.stamp)
     ) {
       opened.savingOver = undefined;
@@ -607,8 +702,11 @@ export class Editing {
     return true;
   }
 
-  unsaved(tab: string): boolean {
-    return this.opened.get(tab)?.changed === true;
+  unsaved(tab: string, file?: string): boolean {
+    if (this.opened.get(tab)?.changed === true) {
+      return true;
+    }
+    return file !== undefined && this.hasRecovered(tab, file);
   }
 
   viewedStart(
@@ -633,10 +731,14 @@ export class Editing {
     };
   }
 
-  discardUnsaved(): void {
-    for (const tab of this.opened.keys()) {
+  discardUnsaved(tabs: readonly string[] = []): void {
+    for (const tab of new Set([...this.opened.keys(), ...tabs])) {
       this.access.recovery?.drop(recoveryKey(tab));
     }
+  }
+
+  discardTab(tab: string): void {
+    this.access.recovery?.drop(recoveryKey(tab));
   }
 
   closed(tab: string): void {
