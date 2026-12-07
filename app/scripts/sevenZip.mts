@@ -1,6 +1,7 @@
 import { brand } from '../src/lib/shared/brand.ts';
+import { hasCode } from '../src/lib/shared/errors.ts';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -93,6 +94,7 @@ export interface SevenZipFetch {
   readonly download?: (url: string) => Promise<Uint8Array>;
   readonly wait?: (milliseconds: number) => Promise<void>;
   readonly unpack?: (file: string, into: string) => void;
+  readonly rename?: (from: string, to: string) => void;
 }
 
 function sha256Of(bytes: Uint8Array): string {
@@ -100,11 +102,114 @@ function sha256Of(bytes: Uint8Array): string {
 }
 
 function keptArchive(file: string, sha256: string): Uint8Array | undefined {
-  if (!fs.existsSync(file)) {
+  try {
+    const bytes = new Uint8Array(fs.readFileSync(file));
+    return sha256Of(bytes) === sha256 ? bytes : undefined;
+  } catch {
     return undefined;
   }
-  const bytes = new Uint8Array(fs.readFileSync(file));
-  return sha256Of(bytes) === sha256 ? bytes : undefined;
+}
+
+function removeQuietly(target: string): void {
+  try {
+    fs.rmSync(target, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 50,
+    });
+  } catch {
+    return;
+  }
+}
+
+function isPresent(
+  folder: string,
+  sha256: string,
+  files: readonly string[],
+): boolean {
+  const stamp = path.join(folder, stampName);
+  try {
+    return (
+      fs.readFileSync(stamp, 'utf8') === sha256 &&
+      files.every((file) => fs.existsSync(path.join(folder, file)))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function writeFileAtomically(
+  file: string,
+  bytes: Uint8Array,
+  sha256: string,
+  rename: (from: string, to: string) => void,
+): void {
+  const staged = `${file}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(staged, bytes);
+    try {
+      rename(staged, file);
+    } catch (error) {
+      if (keptArchive(file, sha256) === undefined) {
+        throw error;
+      }
+    }
+  } finally {
+    removeQuietly(staged);
+  }
+}
+
+function replaceFolder(
+  staged: string,
+  target: string,
+  ready: () => boolean,
+  rename: (from: string, to: string) => void,
+): void {
+  const backup = path.join(
+    path.dirname(target),
+    `${path.basename(target)}.old-${process.pid}-${randomUUID()}`,
+  );
+  let movedAside = false;
+  let discardBackup = false;
+  try {
+    try {
+      rename(target, backup);
+      movedAside = true;
+    } catch (error) {
+      if (!hasCode(error, 'ENOENT')) {
+        if (ready()) {
+          return;
+        }
+        throw error;
+      }
+    }
+    try {
+      rename(staged, target);
+      discardBackup = movedAside;
+    } catch (error) {
+      if (ready()) {
+        discardBackup = movedAside;
+        return;
+      }
+      if (movedAside) {
+        try {
+          rename(backup, target);
+        } catch {
+          if (ready()) {
+            discardBackup = true;
+            return;
+          }
+          throw error;
+        }
+      }
+      throw error;
+    }
+  } finally {
+    if (discardBackup) {
+      removeQuietly(backup);
+    }
+  }
 }
 
 export async function ensureSevenZip({
@@ -115,18 +220,15 @@ export async function ensureSevenZip({
   download = downloaded,
   wait = (milliseconds) => sleep(milliseconds),
   unpack = unpacked,
+  rename = fs.renameSync,
 }: SevenZipFetch): Promise<'present' | 'unpacked' | 'fetched' | 'unsupported'> {
   const wanted = packages[target];
   if (wanted === undefined) {
     return 'unsupported';
   }
+  const targetFolder = path.resolve(folder);
   const files = [wanted.program, ...wanted.files];
-  const stamp = path.join(folder, stampName);
-  if (
-    fs.existsSync(stamp) &&
-    fs.readFileSync(stamp, 'utf8') === wanted.sha256 &&
-    files.every((file) => fs.existsSync(path.join(folder, file)))
-  ) {
+  if (isPresent(targetFolder, wanted.sha256, files)) {
     return 'present';
   }
   const archive = path.join(archives, path.posix.basename(wanted.url));
@@ -140,18 +242,23 @@ export async function ensureSevenZip({
       );
     }
     fs.mkdirSync(archives, { recursive: true });
-    fs.writeFileSync(archive, bytes);
+    writeFileAtomically(archive, bytes, wanted.sha256, rename);
   }
   const work = fs.mkdtempSync(path.join(os.tmpdir(), `${brand.slug}-7zip-`));
+  let partial: string | undefined;
   try {
     const asset = path.join(work, path.posix.basename(wanted.url));
     fs.writeFileSync(asset, bytes);
     const into = path.join(work, 'unpacked');
     fs.mkdirSync(into);
     unpack(asset, into);
-    const partial = `${folder}.partial`;
-    fs.rmSync(partial, { recursive: true, force: true });
-    fs.mkdirSync(partial, { recursive: true });
+    fs.mkdirSync(path.dirname(targetFolder), { recursive: true });
+    partial = fs.mkdtempSync(
+      path.join(
+        path.dirname(targetFolder),
+        `${path.basename(targetFolder)}.partial-`,
+      ),
+    );
     for (const file of files) {
       fs.copyFileSync(
         path.join(into, wanted.unpacked, file),
@@ -160,10 +267,17 @@ export async function ensureSevenZip({
     }
     fs.chmodSync(path.join(partial, wanted.program), 0o755);
     fs.writeFileSync(path.join(partial, stampName), wanted.sha256);
-    fs.rmSync(folder, { recursive: true, force: true });
-    fs.renameSync(partial, folder);
+    replaceFolder(
+      partial,
+      targetFolder,
+      () => isPresent(targetFolder, wanted.sha256, files),
+      rename,
+    );
   } finally {
-    fs.rmSync(work, { recursive: true, force: true });
+    if (partial !== undefined) {
+      removeQuietly(partial);
+    }
+    removeQuietly(work);
   }
   return kept === undefined ? 'fetched' : 'unpacked';
 }

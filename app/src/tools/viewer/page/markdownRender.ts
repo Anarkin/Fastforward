@@ -1,6 +1,6 @@
 import { characterTipText } from '../../../components/cells/page/characterNames';
 import { characterTip } from '../../../lib/page/tips';
-import type { DOMPurify } from 'dompurify';
+import type { Config, DOMPurify } from 'dompurify';
 import type MarkdownIt from 'markdown-it';
 import type { StateCore } from 'markdown-it';
 import { controlCharacters } from '../../../lib/page/invisibles';
@@ -237,8 +237,15 @@ const noImages: ImageResolver = () => undefined;
 
 export type Render = (text: string, image: ImageResolver) => string;
 
+type FragmentPurify = Pick<DOMPurify, 'addHook'> & {
+  sanitize(
+    source: string | Node,
+    config: Config & { RETURN_DOM_FRAGMENT: true },
+  ): DocumentFragment | null;
+};
+
 export function markdownRenderer(
-  purify: DOMPurify,
+  purify: FragmentPurify,
   markdownIt: typeof MarkdownIt,
 ): Render {
   const markdown = markdownIt({ html: true, linkify: true });
@@ -282,7 +289,7 @@ export function markdownRenderer(
   });
   return (text, image) => {
     resolve = image;
-    let fragment: DocumentFragment;
+    let fragment: DocumentFragment | null;
     try {
       fragment = purify.sanitize(markdown.render(text), {
         ALLOWED_TAGS: tagsGitHubKeeps,
@@ -293,6 +300,9 @@ export function markdownRenderer(
       });
     } finally {
       resolve = noImages;
+    }
+    if (fragment === null) {
+      return '';
     }
     const document = fragment.ownerDocument;
     anchoredHeadings(fragment);

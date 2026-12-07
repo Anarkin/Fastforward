@@ -1,13 +1,42 @@
 import * as assert from 'node:assert';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test } from 'vitest';
-import { tempRepository, type TempRepository } from '../helpers/repositories';
+import {
+  installedGit,
+  tempRepository,
+  type TempRepository,
+} from '../helpers/repositories';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 
 const root = path.join(__dirname, '..', '..', '..', '..');
 const script = path.join(root, 'app', 'scripts', 'commitMessage.mts');
+const ciWorkflow = path.join(root, '.github', 'workflows', 'ci.yml');
+
+async function bashPath(): Promise<string> {
+  if (process.platform !== 'win32') {
+    return 'bash';
+  }
+  let folder = path.dirname(await installedGit());
+  while (!fs.existsSync(path.join(folder, 'usr', 'bin', 'bash.exe'))) {
+    const parent = path.dirname(folder);
+    assert.notStrictEqual(parent, folder, 'no bash beside git');
+    folder = parent;
+  }
+  return path.join(folder, 'usr', 'bin', 'bash.exe');
+}
+
+function ciCommitStep(): string {
+  const workflow = fs.readFileSync(ciWorkflow, 'utf8');
+  const job = / {2}commit-messages:\r?\n([\s\S]*?)\r?\n {2}[a-z-]+:\r?\n/.exec(
+    workflow,
+  );
+  assert.ok(job, 'no commit-messages job in ci.yml');
+  const block = / {6}- run: \|\r?\n((?: {10}.*\r?\n?)*)/.exec(job[1]);
+  assert.ok(block, 'commit-messages step does not resolve range safely');
+  return block[1].replace(/\r\n/g, '\n').replace(/^ {10}/gm, '');
+}
 
 suite('Commit messages checked by git', () => {
   let folder: string;
@@ -125,5 +154,105 @@ suite('Commit messages checked by git', () => {
       code: 0,
       said: '',
     });
+  });
+
+  test('ci commit-messages step checks ranges safely for normal pushes, initial branch pushes, and unreachable force-push bases', async () => {
+    const quotedScript = `'${script.replaceAll('\\', '/').replaceAll("'", "'\\''")}'`;
+    const step = ciCommitStep().replace(
+      'app/scripts/commitMessage.mts',
+      quotedScript,
+    );
+    const bash = await bashPath();
+    const runStep = (before: string, after: string) =>
+      spawnSync(bash, ['-euo', 'pipefail', '-c', step], {
+        cwd: repository.root,
+        env: {
+          ...process.env,
+          PATH: [
+            ...(process.platform === 'win32' ? [path.dirname(bash)] : []),
+            process.env.PATH,
+          ].join(path.delimiter),
+          BEFORE: before,
+          AFTER: after,
+        },
+        encoding: 'utf8',
+      });
+
+    await repository.git(
+      'commit',
+      '--allow-empty',
+      '--no-verify',
+      '-m',
+      'fix: valid commit',
+    );
+    const [validHead] = await repository.resolve('HEAD');
+
+    const normalOk = runStep(start, validHead);
+    assert.strictEqual(normalOk.status, 0, normalOk.stderr);
+
+    const initialOk = runStep(
+      '0000000000000000000000000000000000000000',
+      validHead,
+    );
+    assert.strictEqual(initialOk.status, 0, initialOk.stderr);
+
+    const forceOk = runStep(
+      '1111111111111111111111111111111111111111',
+      validHead,
+    );
+    assert.strictEqual(forceOk.status, 0, forceOk.stderr);
+
+    await repository.git(
+      'commit',
+      '--allow-empty',
+      '--no-verify',
+      '-m',
+      'broken commit',
+    );
+    const [brokenHead] = await repository.resolve('HEAD');
+
+    const initialBad = runStep(
+      '0000000000000000000000000000000000000000',
+      brokenHead,
+    );
+    assert.strictEqual(initialBad.status, 1);
+    assert.match(initialBad.stderr, /broken commit/);
+
+    const emptyBad = runStep('', brokenHead);
+    assert.strictEqual(emptyBad.status, 1);
+    assert.match(emptyBad.stderr, /broken commit/);
+
+    const forceBad = runStep(
+      '1111111111111111111111111111111111111111',
+      brokenHead,
+    );
+    assert.strictEqual(forceBad.status, 1);
+    assert.match(forceBad.stderr, /broken commit/);
+
+    await repository.git(
+      'commit',
+      '--allow-empty',
+      '--no-verify',
+      '-m',
+      'feat: valid after broken',
+    );
+    const [validAfterBroken] = await repository.resolve('HEAD');
+
+    const rangeCatchesEarlier = runStep(start, validAfterBroken);
+    assert.strictEqual(rangeCatchesEarlier.status, 1);
+    assert.match(rangeCatchesEarlier.stderr, /broken commit/);
+
+    const fallbackChecksTipOnly = runStep(
+      '0000000000000000000000000000000000000000',
+      validAfterBroken,
+    );
+    assert.strictEqual(
+      fallbackChecksTipOnly.status,
+      0,
+      fallbackChecksTipOnly.stderr,
+    );
+
+    const emptyChecksTipOnly = runStep('', validAfterBroken);
+    assert.strictEqual(emptyChecksTipOnly.status, 0, emptyChecksTipOnly.stderr);
   });
 });

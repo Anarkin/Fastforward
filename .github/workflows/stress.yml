@@ -43,10 +43,11 @@ jobs:
           TIMES: ${{ inputs.times }}
           JOBS: ${{ inputs.jobs }}
         run: |
-          jobs=$(( JOBS < TIMES ? JOBS : TIMES ))
+          times=$(( TIMES > 0 ? TIMES : 0 ))
+          jobs=$(( JOBS < times ? JOBS : times ))
           jobs=$(( jobs < 1 ? 1 : jobs ))
           parts=$(seq 1 "$jobs" | while read -r part; do
-            echo "{\"part\":$part,\"times\":$(( TIMES / jobs + (part <= TIMES % jobs ? 1 : 0) ))}"
+            echo "{\"part\":$part,\"times\":$(( times / jobs + (part <= times % jobs ? 1 : 0) ))}"
           done | paste -sd, -)
           echo "parts=[$parts]" >> "$GITHUB_OUTPUT"
 
@@ -107,9 +108,10 @@ jobs:
         run: |
           $failed = 0
           $ran = 0
-          foreach ($run in 1..[int]$env:TIMES) {
+          $files = @($env:FILES -split '\s+' | Where-Object { $_ })
+          for ($run = 1; $run -le [int]$env:TIMES; $run++) {
             Write-Output "::group::Run $run of $env:TIMES"
-            npx vitest run @($env:FILES -split ' ' | Where-Object { $_ })
+            npx vitest run @files
             if ($LASTEXITCODE -ne 0) { $failed++ }
             $ran = $run
             Write-Output "::endgroup::"
@@ -127,12 +129,15 @@ jobs:
         run: |
           failed=0
           ran=0
-          for run in $(seq 1 "$TIMES"); do
+          set -f
+          files=($FILES)
+          set +f
+          for ((run = 1; run <= TIMES; run++)); do
             echo "::group::Run $run of $TIMES"
             if [ "$RUNNER_OS" = Linux ]; then
-              xvfb-run -a npx vitest run $FILES || failed=$((failed + 1))
+              xvfb-run -a npx vitest run "${files[@]}" || failed=$((failed + 1))
             else
-              npx vitest run $FILES || failed=$((failed + 1))
+              npx vitest run "${files[@]}" || failed=$((failed + 1))
             fi
             ran=$run
             echo "::endgroup::"

@@ -24,6 +24,7 @@ type EnsureSevenZip = (options: {
   readonly download?: (url: string) => Promise<Uint8Array>;
   readonly wait?: (milliseconds: number) => Promise<void>;
   readonly unpack?: (file: string, into: string) => void;
+  readonly rename?: (from: string, to: string) => void;
 }) => Promise<'present' | 'unpacked' | 'fetched' | 'unsupported'>;
 
 async function loadEnsure(): Promise<EnsureSevenZip> {
@@ -315,5 +316,189 @@ suite('ensureSevenZip', () => {
         'unsupported',
       );
     }
+  });
+
+  test('leaves an existing folder intact and removes temporary staging directories when unpacking fails', async () => {
+    const ensureSevenZip = await loadEnsure();
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, 'kept.txt'), 'kept');
+    const unrelatedPartial = `${folder}.partial`;
+    fs.writeFileSync(unrelatedPartial, 'untouched');
+
+    await assert.rejects(
+      ensureSevenZip({
+        folder,
+        archives,
+        target: 'linux-x64',
+        packages,
+        download: () => Promise.resolve(asset),
+        unpack: (_file, into) => {
+          fs.mkdirSync(path.join(into, 'inside'));
+          fs.writeFileSync(path.join(into, 'inside', '7zz'), '7zz');
+        },
+      }),
+    );
+
+    assert.deepStrictEqual(fs.readdirSync(folder), ['kept.txt']);
+    assert.strictEqual(fs.readFileSync(unrelatedPartial, 'utf8'), 'untouched');
+    assert.deepStrictEqual(
+      fs.readdirSync(root).toSorted((one, other) => one.localeCompare(other)),
+      ['archives', 'linux-x64', 'linux-x64.partial'],
+    );
+  });
+
+  test('restores the existing folder when moving the staged folder into place fails, and writes archives via a temporary file', async () => {
+    const ensureSevenZip = await loadEnsure();
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, 'kept.txt'), 'kept');
+    const renames: [string, string][] = [];
+    let targetSwaps = 0;
+
+    await assert.rejects(
+      ensureSevenZip({
+        folder,
+        archives,
+        target: 'linux-x64',
+        packages,
+        download: () => Promise.resolve(asset),
+        unpack: unpackInto,
+        rename: (from, to) => {
+          renames.push([from, to]);
+          if (to === folder && ++targetSwaps === 1) {
+            throw new Error('swap failed');
+          }
+          fs.renameSync(from, to);
+        },
+      }),
+      /swap failed/,
+    );
+
+    assert.ok(
+      renames.some(
+        ([from, to]) =>
+          to === path.join(archives, '7z-linux-x64.tar.xz') && from !== to,
+      ),
+      'archive was not written atomically via rename',
+    );
+    assert.deepStrictEqual(fs.readdirSync(folder), ['kept.txt']);
+    assert.deepStrictEqual(
+      fs.readdirSync(root).toSorted((one, other) => one.localeCompare(other)),
+      ['archives', 'linux-x64'],
+    );
+    assert.deepStrictEqual(fs.readdirSync(archives), ['7z-linux-x64.tar.xz']);
+  });
+
+  test('uses distinct staging paths, handles trailing folder separators, and cleans up when another process finishes swapping first', async () => {
+    const ensureSevenZip = await loadEnsure();
+    const archiveTarget = path.join(archives, '7z-linux-x64.tar.xz');
+    const seenArchiveTemps: string[] = [];
+    const seenFolderTemps: string[] = [];
+
+    const first = await ensureSevenZip({
+      folder: `${folder}${path.sep}`,
+      archives,
+      target: 'linux-x64',
+      packages,
+      download: () => Promise.resolve(asset),
+      unpack: unpackInto,
+      rename: (from, to) => {
+        if (to === archiveTarget) {
+          seenArchiveTemps.push(from);
+        } else if (to === folder) {
+          seenFolderTemps.push(from);
+        }
+        fs.renameSync(from, to);
+      },
+    });
+    assert.strictEqual(first, 'fetched');
+
+    fs.writeFileSync(path.join(folder, '.sha256'), 'stale');
+    fs.rmSync(archiveTarget);
+
+    const second = await ensureSevenZip({
+      folder: `${folder}${path.sep}`,
+      archives,
+      target: 'linux-x64',
+      packages,
+      download: () => Promise.resolve(asset),
+      unpack: unpackInto,
+      rename: (from, to) => {
+        if (to === archiveTarget) {
+          seenArchiveTemps.push(from);
+          fs.writeFileSync(archiveTarget, asset);
+          throw Object.assign(new Error('concurrent archive'), {
+            code: 'EPERM',
+          });
+        }
+        if (to === folder) {
+          seenFolderTemps.push(from);
+          fs.mkdirSync(folder);
+          fs.writeFileSync(path.join(folder, '7zz'), 'winner');
+          fs.writeFileSync(path.join(folder, 'License.txt'), 'License.txt');
+          fs.writeFileSync(
+            path.join(folder, '.sha256'),
+            packages['linux-x64']?.sha256 ?? '',
+          );
+          throw Object.assign(new Error('concurrent swap'), {
+            code: 'EEXIST',
+          });
+        }
+        fs.renameSync(from, to);
+      },
+    });
+    assert.strictEqual(second, 'fetched');
+    assert.strictEqual(seenArchiveTemps.length, 2);
+    assert.notStrictEqual(seenArchiveTemps[0], seenArchiveTemps[1]);
+    assert.strictEqual(seenFolderTemps.length, 2);
+    assert.notStrictEqual(seenFolderTemps[0], seenFolderTemps[1]);
+    assert.strictEqual(
+      fs.readFileSync(path.join(folder, '7zz'), 'utf8'),
+      'winner',
+    );
+    assert.deepStrictEqual(
+      fs.readdirSync(root).toSorted((one, other) => one.localeCompare(other)),
+      ['archives', 'linux-x64'],
+    );
+    assert.deepStrictEqual(fs.readdirSync(archives), ['7z-linux-x64.tar.xz']);
+  });
+
+  test('preserves the backup folder instead of deleting it when both swapping and rollback fail', async () => {
+    const ensureSevenZip = await loadEnsure();
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, 'kept.txt'), 'kept');
+    let backupPath: string | undefined;
+
+    await assert.rejects(
+      ensureSevenZip({
+        folder,
+        archives,
+        target: 'linux-x64',
+        packages,
+        download: () => Promise.resolve(asset),
+        unpack: unpackInto,
+        rename: (from, to) => {
+          if (from === folder) {
+            backupPath = to;
+            fs.renameSync(from, to);
+            return;
+          }
+          if (to === folder) {
+            throw new Error(
+              from === backupPath ? 'rollback failed' : 'swap failed',
+            );
+          }
+          fs.renameSync(from, to);
+        },
+      }),
+      /swap failed/,
+    );
+
+    assert.ok(backupPath !== undefined);
+    assert.ok(!fs.existsSync(folder));
+    assert.deepStrictEqual(fs.readdirSync(backupPath), ['kept.txt']);
+    assert.deepStrictEqual(
+      fs.readdirSync(root).toSorted((one, other) => one.localeCompare(other)),
+      ['archives', path.basename(backupPath)],
+    );
   });
 });

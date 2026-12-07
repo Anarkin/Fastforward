@@ -126,6 +126,15 @@ suite.skipIf(process.platform !== 'win32')(
         kind: 'REG_SZ',
         value: `C:\\other;${bin}`,
       });
+      setPath({
+        kind: 'REG_EXPAND_SZ',
+        value: `C:\\other; "${bin.toUpperCase()}\\" ;C:\\tail`,
+      });
+      change('add');
+      assert.deepStrictEqual(readPath(), {
+        kind: 'REG_EXPAND_SZ',
+        value: `C:\\other; "${bin.toUpperCase()}\\" ;C:\\tail`,
+      });
     });
 
     test('makes a user PATH holding only its bin folder when there is none', () => {
@@ -153,7 +162,7 @@ suite.skipIf(process.platform !== 'win32')(
     test('removes only its bin folder, however spelled, leaving the rest of the PATH as it was', () => {
       setPath({
         kind: 'REG_SZ',
-        value: `C:\\a;;${bin.toUpperCase()}\\;%X%\\b;${bin}`,
+        value: `C:\\a;;${bin.toUpperCase()}\\; "${bin}\\" ;%X%\\b;"${bin}"`,
       });
       change('remove');
       assert.deepStrictEqual(readPath(), {
@@ -212,3 +221,18 @@ suite.skipIf(process.platform !== 'win32')(
     });
   },
 );
+
+suite('Installer script', () => {
+  test('checks the exit code of the user PATH helper before broadcasting Environment changes and keeps $0 balanced', () => {
+    const text = fs.readFileSync(installer, 'utf8');
+    const macro = /!macro changeUserPath change([\s\S]*?)!macroend/.exec(text);
+    assert.ok(macro, 'no changeUserPath macro');
+    const body = macro[1];
+    assert.strictEqual([...body.matchAll(/^\s*Push \$0\s*$/gm)].length, 1);
+    assert.strictEqual([...body.matchAll(/^\s*Pop \$0\s*$/gm)].length, 2);
+    assert.match(
+      body,
+      /nsExec::Exec[\s\S]*?Pop \$0[\s\S]*?\$\{if\} \$0 == "0"[\s\S]*?SendMessage 0xFFFF 0x1A 0 "STR:Environment"[\s\S]*?\$\{endIf\}[\s\S]*?Pop \$0/,
+    );
+  });
+});

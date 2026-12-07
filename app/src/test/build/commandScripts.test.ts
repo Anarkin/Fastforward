@@ -294,6 +294,158 @@ suite('The command of the terminal', () => {
     assert.match(String(listed.stdout), /^100755 /);
   });
 
+  test('handles root PWD, dash-prefixed script paths, missing script folders, and symlink cycles', async () => {
+    const dashDir = path.join(folder, '-dash');
+    const launcher = path.join(dashDir, 'sample.AppImage');
+    writeRunnable(launcher, shellRecorder);
+    const copy = path.join(dashDir, 'bin', command);
+    writeRunnable(
+      copy,
+      scriptForAppImage(
+        fs.readFileSync(posixScript, 'utf8'),
+        forShell(launcher),
+      ),
+    );
+    const fakes = path.join(folder, 'fakes-Linux');
+    writeRunnable(path.join(fakes, 'uname'), '#!/bin/sh\necho Linux\n');
+    const searched = [fakes, ...(tools === undefined ? [] : [tools])];
+    const envOf = (recording: string) => ({
+      ...process.env,
+      PATH: [...searched, process.env.PATH].join(path.delimiter),
+      RECORDED_TO: forShell(recording),
+    });
+
+    const dashRun = nextRecording();
+    const fromDash = spawnSync(sh, ['--', `-dash/bin/${command}`, 'sub'], {
+      cwd: folder,
+      env: { ...envOf(dashRun), CDPATH: forShell(folder) },
+      timeout: 10_000,
+    });
+    assert.strictEqual(fromDash.status, 0, String(fromDash.stderr));
+    const shellFolderPath = String(
+      spawnSync(sh, ['-c', 'pwd -P'], { cwd: folder }).stdout,
+    ).trim();
+    assert.deepStrictEqual((await recorded(dashRun)).slice(1), [
+      '--',
+      `${shellFolderPath}/sub`,
+    ]);
+
+    const darwinApp = path.join(folder, '-mac.app');
+    const darwinScript = path.join(
+      darwinApp,
+      'Contents',
+      'Resources',
+      'bin',
+      command,
+    );
+    writeRunnable(darwinScript, fs.readFileSync(posixScript, 'utf8'));
+    const darwinFakes = path.join(folder, 'fakes-Darwin-cdpath');
+    writeRunnable(path.join(darwinFakes, 'uname'), '#!/bin/sh\necho Darwin\n');
+    writeRunnable(path.join(darwinFakes, 'open'), shellRecorder);
+    const darwinRun = nextRecording();
+    const fromDarwinCdpath = spawnSync(
+      sh,
+      ['--', `-mac.app/Contents/Resources/bin/${command}`, 'sub'],
+      {
+        cwd: folder,
+        env: {
+          ...process.env,
+          PATH: [
+            darwinFakes,
+            ...(tools === undefined ? [] : [tools]),
+            process.env.PATH,
+          ].join(path.delimiter),
+          CDPATH: forShell(folder),
+          RECORDED_TO: forShell(darwinRun),
+        },
+        timeout: 10_000,
+      },
+    );
+    assert.strictEqual(
+      fromDarwinCdpath.status,
+      0,
+      String(fromDarwinCdpath.stderr),
+    );
+    const shellDarwinApp = String(
+      spawnSync(sh, ['-c', 'pwd -P'], { cwd: darwinApp }).stdout,
+    ).trim();
+    assert.deepStrictEqual((await recorded(darwinRun)).slice(1), [
+      '-n',
+      '-a',
+      shellDarwinApp,
+      '--args',
+      '--',
+      `${shellFolderPath}/sub`,
+    ]);
+
+    const rootRun = nextRecording();
+    const fromRoot = spawnSync(
+      sh,
+      ['-c', 'cd / && "$1" repo', '--', forShell(copy)],
+      {
+        cwd: work,
+        env: envOf(rootRun),
+        timeout: 10_000,
+      },
+    );
+    assert.strictEqual(fromRoot.status, 0, String(fromRoot.stderr));
+    assert.deepStrictEqual((await recorded(rootRun)).slice(1), ['--', '/repo']);
+
+    const missingRun = nextRecording();
+    const missingDir = spawnSync(
+      sh,
+      [
+        '-c',
+        'script=$1; set -- repo; . "$script"',
+        `missing-dir/${command}`,
+        forShell(copy),
+      ],
+      {
+        cwd: work,
+        env: envOf(missingRun),
+        timeout: 10_000,
+      },
+    );
+    assert.notStrictEqual(missingDir.status, 0);
+    assert.match(String(missingDir.stderr), /missing-dir/);
+    assert.ok(!fs.existsSync(missingRun));
+
+    if (process.platform !== 'win32') {
+      const dashLink = path.join(folder, `-link-${command}`);
+      fs.symlinkSync(`-dash/bin/${command}`, dashLink);
+      const dashLinkRun = nextRecording();
+      const fromDashLink = spawnSync(sh, ['--', `-link-${command}`, 'sub'], {
+        cwd: folder,
+        env: { ...envOf(dashLinkRun), CDPATH: forShell(folder) },
+        timeout: 10_000,
+      });
+      assert.strictEqual(fromDashLink.status, 0, String(fromDashLink.stderr));
+      assert.deepStrictEqual((await recorded(dashLinkRun)).slice(1), [
+        '--',
+        `${shellFolderPath}/sub`,
+      ]);
+
+      const loopA = path.join(folder, 'loop-a');
+      const loopB = path.join(folder, 'loop-b');
+      fs.symlinkSync(loopB, loopA);
+      fs.symlinkSync(loopA, loopB);
+      const loopRun = nextRecording();
+      const looped = spawnSync(
+        sh,
+        ['-c', 'script=$1; set -- repo; . "$script"', loopA, forShell(copy)],
+        {
+          cwd: work,
+          env: envOf(loopRun),
+          timeout: 10_000,
+        },
+      );
+      assert.notStrictEqual(looped.status, 0);
+      assert.strictEqual(looped.signal, null);
+      assert.match(String(looped.stderr), /too many levels of symbolic links/);
+      assert.ok(!fs.existsSync(loopRun));
+    }
+  });
+
   suite.skipIf(process.platform !== 'win32')(
     `${command}.cmd`,
     { timeout: 30_000 },

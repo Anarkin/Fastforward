@@ -4,23 +4,38 @@ fastforward_appimage=
 for folder do
   case $folder in
     /* | [A-Za-z]:*) ;;
-    *) folder=$PWD/$folder ;;
+    *) folder=${PWD%/}/$folder ;;
   esac
   set -- "$@" "$folder"
   shift
 done
 script=$0
+hops=0
 while [ -L "$script" ]; do
-  link=$(readlink "$script")
+  hops=$((hops + 1))
+  if [ "$hops" -gt 40 ]; then
+    printf '%s: too many levels of symbolic links\n' "$0" >&2
+    exit 1
+  fi
+  link=$(readlink -- "$script") || exit 1
   case $link in
     /*) script=$link ;;
-    *) script=$(dirname "$script")/$link ;;
+    *)
+      dir=$(dirname -- "$script") || exit 1
+      script=${dir%/}/$link
+      ;;
   esac
 done
-here=$(cd "$(dirname "$script")" && pwd -P)
+dir=$(dirname -- "$script") || exit 1
+case $dir in
+  /* | [A-Za-z]:*) ;;
+  *) dir=./$dir ;;
+esac
+here=$(CDPATH= cd -- "$dir" && pwd -P) || exit 1
 case $(uname) in
   Darwin)
-    exec open -n -a "$(cd "$here/../../.." && pwd -P)" --args -- "$@"
+    app=$(CDPATH= cd -- "$here/../../.." && pwd -P) || exit 1
+    exec open -n -a "$app" --args -- "$@"
     ;;
   MINGW* | MSYS*)
     "$here/../Fastforward.exe" -- "$@" </dev/null >/dev/null 2>&1 &

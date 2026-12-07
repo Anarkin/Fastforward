@@ -288,4 +288,30 @@ suite('Markdown', () => {
     );
     assert.match(html, /<span>x<\/span>/);
   });
+
+  test('returns empty markup and resets image resolution when sanitizer returns null', () => {
+    const purify = createDOMPurify(window);
+    let dropNext = true;
+    const localRender = markdownRenderer(
+      {
+        addHook: purify.addHook.bind(purify),
+        sanitize: (source, config) => {
+          if (dropNext) {
+            dropNext = false;
+            return null;
+          }
+          return purify.sanitize(source, config);
+        },
+      },
+      markdownIt,
+    );
+    assert.strictEqual(
+      localRender('![a](x.png)', () => 'resolved.png'),
+      '',
+    );
+    assert.match(
+      localRender('![a](x.png)', noImages),
+      /<span class="markdown-alt">a<\/span>/,
+    );
+  });
 });
