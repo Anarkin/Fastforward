@@ -281,4 +281,20 @@ suite('Theme', () => {
       ['4', '2', '8', '1', '16', '4'],
     );
   });
+
+  test('clamps invalid font line heights and cursor width to safe positive values in theme CSS', () => {
+    const defaults = defaultSettings();
+    const css = themeCss({
+      ...defaults,
+      fonts: {
+        ...defaults.fonts,
+        lineHeight: 0,
+        monospaceLineHeight: Number.NaN,
+      },
+      cursor: { ...defaults.cursor, width: -5 },
+    });
+    assert.match(css, /^  --line-height: 0\.5;$/m);
+    assert.match(css, /^  --monospace-line-height: 1\.5;$/m);
+    assert.match(css, /^  --cursor-width: 1;$/m);
+  });
 });

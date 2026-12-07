@@ -216,6 +216,13 @@ class CellDrawing {
       this.glyphs.delete(spare.key);
     }
   }
+
+  dispose(): void {
+    for (const glyphs of this.glyphs.values()) {
+      glyphs.atlas.dispose();
+    }
+    this.glyphs.clear();
+  }
 }
 
 const drawings = new WeakMap<GPUDevice, CellDrawing>();
@@ -225,6 +232,13 @@ function drawingOf(device: GPUDevice): CellDrawing {
   if (drawing === undefined) {
     drawing = new CellDrawing(device);
     drawings.set(device, drawing);
+    const created = drawing;
+    void device.lost.then(() => {
+      if (drawings.get(device) === created) {
+        drawings.delete(device);
+      }
+      created.dispose();
+    });
   }
   return drawing;
 }
@@ -278,13 +292,22 @@ export class CellSurface {
     this.tileRoom = this.roomOf(firstRoom);
   }
 
+  private maxStorageBytes(): number {
+    const limits = this.device.limits;
+    return Math.min(
+      limits?.maxBufferSize ?? Number.MAX_SAFE_INTEGER,
+      limits?.maxStorageBufferBindingSize ?? Number.MAX_SAFE_INTEGER,
+    );
+  }
+
   private roomOf(size: number): Room {
+    const clamped = Math.max(4, Math.min(size, this.maxStorageBytes()));
     const buffer = this.device.createBuffer({
-      size,
+      size: clamped,
       usage: bufferUsage.storage | bufferUsage.copyDst,
     });
     return {
-      size,
+      size: clamped,
       buffer,
       group: this.device.createBindGroup({
         layout: this.drawing.recordGroups,
@@ -294,11 +317,16 @@ export class CellSurface {
   }
 
   private filled(room: Room, data: ArrayBuffer, bytes: number): GPUBindGroup {
-    if (bytes > room.size) {
+    const limit = this.maxStorageBytes();
+    const clamped = Math.min(bytes, limit);
+    if (clamped > room.size) {
       room.buffer.destroy();
-      Object.assign(room, this.roomOf(Math.max(bytes, room.size * 2)));
+      Object.assign(
+        room,
+        this.roomOf(Math.min(Math.max(clamped, room.size * 2), limit)),
+      );
     }
-    this.device.queue.writeBuffer(room.buffer, 0, data, 0, bytes);
+    this.device.queue.writeBuffer(room.buffer, 0, data, 0, clamped);
     return room.group;
   }
 
@@ -360,9 +388,19 @@ export class CellSurface {
   }
 
   sized(width: number, height: number): void {
-    if (this.canvas.width !== width || this.canvas.height !== height) {
-      this.canvas.width = width;
-      this.canvas.height = height;
+    const limit = this.device.limits?.maxTextureDimension2D ?? 8192;
+    const clampedWidth = Number.isFinite(width)
+      ? Math.max(0, Math.min(Math.trunc(width), limit))
+      : 0;
+    const clampedHeight = Number.isFinite(height)
+      ? Math.max(0, Math.min(Math.trunc(height), limit))
+      : 0;
+    if (
+      this.canvas.width !== clampedWidth ||
+      this.canvas.height !== clampedHeight
+    ) {
+      this.canvas.width = clampedWidth;
+      this.canvas.height = clampedHeight;
     }
   }
 
@@ -395,56 +433,63 @@ export class CellSurface {
       ],
     });
     const { under, clip, clipTop } = this;
-    if (under.rectCount > 0) {
+    const maxBytes = this.maxStorageBytes();
+    const maxRects = Math.floor(maxBytes / rectBytes);
+    const maxTiles = Math.floor(maxBytes / tileBytes);
+    const underRectsCount = Math.min(under.rectCount, maxRects);
+    if (underRectsCount > 0) {
       this.underRects ??= this.roomOf(firstRoom);
       pass.setPipeline(drawing.rects);
       pass.setBindGroup(0, this.rectGroup);
       pass.setBindGroup(
         1,
-        this.filled(this.underRects, under.rects, under.rectCount * rectBytes),
+        this.filled(this.underRects, under.rects, underRectsCount * rectBytes),
       );
-      pass.draw(under.rectCount * cornersOfEach);
+      pass.draw(underRectsCount * cornersOfEach);
     }
     const scissor = scissorOf(clip, clipTop, canvas.width, canvas.height);
     const cut = scissor !== undefined;
     if (cut) {
       pass.setScissorRect(scissor.x, scissor.y, scissor.width, scissor.height);
     }
-    if (frame.rectCount > 0) {
+    const frameRectsCount = Math.min(frame.rectCount, maxRects);
+    if (frameRectsCount > 0) {
       pass.setPipeline(drawing.rects);
       pass.setBindGroup(0, this.rectGroup);
       pass.setBindGroup(
         1,
-        this.filled(this.rectRoom, frame.rects, frame.rectCount * rectBytes),
+        this.filled(this.rectRoom, frame.rects, frameRectsCount * rectBytes),
       );
-      pass.draw(frame.rectCount * cornersOfEach);
+      pass.draw(frameRectsCount * cornersOfEach);
     }
     this.shapeLayer?.encoded(pass);
-    if (frame.tileCount > 0) {
+    const frameTilesCount = Math.min(frame.tileCount, maxTiles);
+    if (frameTilesCount > 0) {
       pass.setBindGroup(0, tileGroup);
       pass.setBindGroup(
         1,
-        this.filled(this.tileRoom, frame.tiles, frame.tileCount * tileBytes),
+        this.filled(this.tileRoom, frame.tiles, frameTilesCount * tileBytes),
       );
       pass.setPipeline(drawing.lighter);
-      pass.draw(frame.tileCount * cornersOfEach);
+      pass.draw(frameTilesCount * cornersOfEach);
       pass.setPipeline(drawing.darker);
-      pass.draw(frame.tileCount * cornersOfEach);
+      pass.draw(frameTilesCount * cornersOfEach);
     }
     if (cut) {
       pass.setScissorRect(0, 0, canvas.width, canvas.height);
     }
-    if (under.tileCount > 0) {
+    const underTilesCount = Math.min(under.tileCount, maxTiles);
+    if (underTilesCount > 0) {
       this.underTiles ??= this.roomOf(firstRoom);
       pass.setBindGroup(0, tileGroup);
       pass.setBindGroup(
         1,
-        this.filled(this.underTiles, under.tiles, under.tileCount * tileBytes),
+        this.filled(this.underTiles, under.tiles, underTilesCount * tileBytes),
       );
       pass.setPipeline(drawing.lighter);
-      pass.draw(under.tileCount * cornersOfEach);
+      pass.draw(underTilesCount * cornersOfEach);
       pass.setPipeline(drawing.darker);
-      pass.draw(under.tileCount * cornersOfEach);
+      pass.draw(underTilesCount * cornersOfEach);
     }
     pass.end();
     device.queue.submit([encoder.finish()]);

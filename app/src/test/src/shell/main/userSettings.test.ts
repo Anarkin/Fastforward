@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test, vi } from 'vitest';
 import { UserSettings } from '../../../../shell/main/userSettings';
+import * as readTextModule from '../../../../shell/main/readText';
 import { plainOf } from '../../../../lib/shared/sentences';
 import { strings } from '../../../../lib/shared/strings';
 import { defaultSettings } from '../../../helpers/fixtures';
@@ -390,6 +391,140 @@ suite('User settings file', () => {
     assert.strictEqual(user.settings.tools.git.collapseMerges, false);
     assert.strictEqual(user.settings.tools.viewer.realSize, true);
     assert.strictEqual(user.replaceDefaults(user.defaults), false);
+  });
+
+  test('merges a settings file created concurrently during the first save instead of overwriting it', async () => {
+    const user = new UserSettings(defaults, file);
+    const { open } = fs.promises;
+    let createdMeanwhile = false;
+    Reflect.set(
+      fs.promises,
+      'open',
+      async (...args: Parameters<typeof open>) => {
+        const handle = await open(...args);
+        if (!createdMeanwhile && String(args[0]) !== file) {
+          createdMeanwhile = true;
+          fs.writeFileSync(
+            file,
+            JSON.stringify({ tools: { viewer: { realSize: true } } }),
+          );
+        }
+        return handle;
+      },
+    );
+    try {
+      await user.setIn('git', 'collapseMerges', false);
+    } finally {
+      Reflect.set(fs.promises, 'open', open);
+    }
+    assert.strictEqual(createdMeanwhile, true);
+    assert.deepStrictEqual(written(), {
+      tools: { git: { collapseMerges: false }, viewer: { realSize: true } },
+    });
+  });
+
+  test('retries transient EBUSY reads in read(), reconciles failed or skipped writes cleanly, and detects same-size same-tick edits via content hash', async () => {
+    fs.writeFileSync(file, '{"text":{"tabSize":2}}\n');
+    const realFile = fs.realpathSync.native(file);
+    const originalReadText = readTextModule.readText;
+    let busyCount = 0;
+    const readSpy = vi
+      .spyOn(readTextModule, 'readText')
+      .mockImplementation((target) => {
+        if (target === file && busyCount < 2) {
+          busyCount += 1;
+          return Object.assign(new Error('resource busy'), { code: 'EBUSY' });
+        }
+        return originalReadText(target);
+      });
+    const user = new UserSettings(defaults, file);
+    readSpy.mockRestore();
+    assert.strictEqual(busyCount, 2);
+    assert.deepStrictEqual(user.problems, []);
+    assert.strictEqual(user.settings.text.tabSize, 2);
+
+    const stat = fs.promises.stat.bind(fs.promises);
+    const statSpy = vi
+      .spyOn(fs.promises, 'stat')
+      .mockImplementation(async (target, options) => {
+        const stats = await stat(target, options);
+        if (String(target) === file || String(target) === realFile) {
+          Object.assign(
+            stats,
+            options?.bigint
+              ? { ino: 100n, mtimeNs: 1_000_000_000n }
+              : { ino: 100, mtimeMs: 1_000 },
+          );
+        }
+        return stats;
+      });
+    const { open } = fs.promises;
+    let swapped = false;
+    Reflect.set(
+      fs.promises,
+      'open',
+      async (...args: Parameters<typeof open>) => {
+        const handle = await open(...args);
+        if (
+          !swapped &&
+          String(args[0]) !== file &&
+          String(args[0]) !== realFile
+        ) {
+          swapped = true;
+          fs.writeFileSync(file, '{"text":{"tabSize":8}}\n');
+        }
+        return handle;
+      },
+    );
+    try {
+      await user.setIn('git', 'collapseMerges', false);
+    } finally {
+      Reflect.set(fs.promises, 'open', open);
+      statSpy.mockRestore();
+    }
+    assert.strictEqual(swapped, true);
+    assert.deepStrictEqual(written(), {
+      text: { tabSize: 8 },
+      tools: { git: { collapseMerges: false } },
+    });
+
+    const renameSpy = vi
+      .spyOn(fs.promises, 'rename')
+      .mockRejectedValueOnce(
+        Object.assign(new Error('disk full'), { code: 'ENOSPC' }),
+      );
+    await assert.rejects(user.setIn('viewer', 'realSize', true), {
+      code: 'ENOSPC',
+    });
+    renameSpy.mockRestore();
+    assert.strictEqual(user.settings.tools.viewer.realSize, false);
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ tools: { viewer: { realSize: true } } }),
+    );
+    assert.strictEqual(user.reload(), true);
+    assert.strictEqual(user.settings.tools.viewer.realSize, true);
+
+    const renameFailFirst = vi
+      .spyOn(fs.promises, 'rename')
+      .mockRejectedValueOnce(
+        Object.assign(new Error('disk full'), { code: 'ENOSPC' }),
+      );
+    const firstWrite = user.setIn('viewer', 'realSize', false);
+    const secondWrite = user.setIn('viewer', 'realSize', true);
+    await assert.rejects(firstWrite, { code: 'ENOSPC' });
+    await secondWrite;
+    renameFailFirst.mockRestore();
+    assert.strictEqual(user.settings.tools.viewer.realSize, true);
+
+    fs.writeFileSync(file, '{ broken');
+    await user.setIn('viewer', 'realSize', false);
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ tools: { viewer: { realSize: true } } }),
+    );
+    assert.strictEqual(user.reload(), true);
+    assert.strictEqual(user.settings.tools.viewer.realSize, true);
   });
 });
 

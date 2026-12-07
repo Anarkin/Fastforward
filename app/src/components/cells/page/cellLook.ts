@@ -134,11 +134,21 @@ export function cellMetricsOf(
   const box = row.getBoundingClientRect();
   const baseline = mark.getBoundingClientRect().bottom - box.top;
   row.remove();
-  const size = Number(sized.exec(font.family)?.[1] ?? 12) * ratio;
+  const size = Math.max(1, Number(sized.exec(font.family)?.[1] ?? 12) * ratio);
+  const rawAdvance = Math.round(font.char * ratio);
+  const rawHeight = Math.round(box.height * ratio);
+  const rowHeight = Math.max(
+    1,
+    Number.isFinite(rawHeight) && rawHeight > 0 ? rawHeight : Math.round(size),
+  );
+  const rawBaseline = Math.round(baseline * ratio);
   return {
-    advance: Math.round(font.char * ratio),
-    rowHeight: Math.round(box.height * ratio),
-    baseline: Math.round(baseline * ratio),
+    advance: Math.max(1, Number.isFinite(rawAdvance) ? rawAdvance : 1),
+    rowHeight,
+    baseline:
+      Number.isFinite(rawBaseline) && rawBaseline > 0
+        ? rawBaseline
+        : Math.round(rowHeight * 0.8),
     spacing: font.spacing * ratio,
     shift,
     fontAt: (scale) => font.family.replace(sized, `${size * scale}px`),

@@ -8,6 +8,11 @@ export interface GitSettings {
   readonly columnWidths: readonly number[];
 }
 
+export const autoFetchMinutesBounds = [
+  0,
+  Math.floor((2 ** 31 - 1) / 60_000),
+] as const;
+
 const sizedColumns = 2;
 
 const widestColumn = 100_000;

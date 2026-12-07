@@ -240,6 +240,12 @@ function drawingOf(device: GPUDevice): ShapeDrawing {
   if (drawing === undefined) {
     drawing = new ShapeDrawing(device);
     drawings.set(device, drawing);
+    const created = drawing;
+    void device.lost.then(() => {
+      if (drawings.get(device) === created) {
+        drawings.delete(device);
+      }
+    });
   }
   return drawing;
 }
@@ -284,19 +290,33 @@ export class ShapeLayer {
   private readonly drawing: ShapeDrawing;
   private readonly view: GPUBuffer;
   private records: GPUBuffer;
-  private room = firstRoom;
+  private room: number;
   private group: GPUBindGroup;
-  private data = new Float32Array(firstRoom / 4);
+  private data: Float32Array;
   private count = 0;
 
   constructor(private readonly device: GPUDevice) {
     this.drawing = drawingOf(device);
+    const limit = this.maxBytes();
+    this.room =
+      limit < bytesOfEach
+        ? Math.max(4, limit)
+        : Math.max(bytesOfEach, Math.min(firstRoom, limit));
+    this.data = new Float32Array(this.room / 4);
     this.view = device.createBuffer({
       size: 16,
       usage: bufferUsage.uniform | bufferUsage.copyDst,
     });
-    this.records = this.recordsOf(firstRoom);
+    this.records = this.recordsOf(this.room);
     this.group = this.groupOf();
+  }
+
+  private maxBytes(): number {
+    const limits = this.device.limits;
+    return Math.min(
+      limits?.maxBufferSize ?? Number.MAX_SAFE_INTEGER,
+      limits?.maxStorageBufferBindingSize ?? Number.MAX_SAFE_INTEGER,
+    );
   }
 
   private recordsOf(size: number): GPUBuffer {
@@ -322,30 +342,43 @@ export class ShapeLayer {
     height: number,
     origin: number,
   ): void {
-    const bytes = Math.max(bytesOfEach, shapes.length * bytesOfEach);
+    const limit = this.maxBytes();
+    const maxShapes = Math.floor(limit / bytesOfEach);
+    const count = Math.min(shapes.length, maxShapes);
+    if (count === 0) {
+      this.count = 0;
+      return;
+    }
+    const bytes = count * bytesOfEach;
     if (bytes > this.room) {
       this.records.destroy();
-      this.room = Math.max(bytes, this.room * 2);
+      const maxRoom = maxShapes * bytesOfEach;
+      this.room = Math.min(Math.max(bytes, this.room * 2), maxRoom);
       this.records = this.recordsOf(this.room);
       this.group = this.groupOf();
     }
     if (this.data.byteLength < bytes) {
       this.data = new Float32Array(this.room / 4);
     }
-    shapes.forEach((shape, at) => recordOf(shape, this.data, at));
+    for (let at = 0; at < count; at++) {
+      const shape = shapes[at];
+      if (shape !== undefined) {
+        recordOf(shape, this.data, at);
+      }
+    }
     this.device.queue.writeBuffer(
       this.records,
       0,
       this.data,
       0,
-      shapes.length * floatsOfEach,
+      count * floatsOfEach,
     );
     this.device.queue.writeBuffer(
       this.view,
       0,
       new Float32Array([width, height, origin, 0]),
     );
-    this.count = shapes.length;
+    this.count = count;
   }
 
   encoded(pass: GPURenderPassEncoder): void {

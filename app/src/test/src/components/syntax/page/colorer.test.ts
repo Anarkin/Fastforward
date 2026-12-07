@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
   colorerOf,
+  sharedColorer,
   workerPort,
   type SyntaxPort,
 } from '../../../../../components/syntax/page/colorer';
@@ -222,5 +223,86 @@ suite('Coloring away from the page', () => {
       failures.map((error) => (error instanceof Error ? error.message : error)),
       ['Uncaught Error: grammar failed'],
     );
+  });
+
+  test('settles pending jobs and respawns a fresh worker after a fatal worker error or global failed message', async () => {
+    const ports: {
+      readonly posted: ToSyntax[];
+      received?: (message: FromSyntax) => void;
+      failed?: (error: unknown) => void;
+      closed: number;
+    }[] = [];
+    const manager = sharedColorer(() => {
+      const entry: (typeof ports)[number] = { posted: [], closed: 0 };
+      ports.push(entry);
+      return {
+        post: (message) => entry.posted.push(message),
+        listen: (received, failed) => {
+          entry.received = received;
+          entry.failed = failed;
+        },
+        close: () => {
+          entry.closed += 1;
+        },
+      };
+    });
+    const reported: unknown[] = [];
+    const had: unknown = Reflect.get(globalThis, 'reportError');
+    Reflect.set(globalThis, 'reportError', (error: unknown) =>
+      reported.push(error),
+    );
+    try {
+      const first = manager.current();
+      const pendingCode = first.code('ts', 'let x = 1;');
+      const parts: (CodePart | undefined)[] = [];
+      first.colorParts('ts', 'let y = 2;', () => {
+        throw new Error('listener broke');
+      });
+      first.colorParts('ts', 'let w = 4;', (part) => parts.push(part));
+
+      ports[0]?.failed?.(new Error('worker crashed'));
+      assert.strictEqual(await pendingCode, undefined);
+      assert.deepStrictEqual(parts, [undefined]);
+      assert.strictEqual(ports[0]?.closed, 1);
+      assert.strictEqual(await first.code('ts', 'let after = 0;'), undefined);
+      assert.strictEqual(
+        await first.code('ts', 'let after = 1;', new AbortController().signal),
+        undefined,
+      );
+
+      const second = manager.current();
+      assert.notStrictEqual(second, first);
+      assert.strictEqual(ports.length, 2);
+
+      const secondPending = second.code('ts', 'let z = 3;');
+      ports[1]?.received?.({ type: 'failed', message: 'unhandled in worker' });
+      assert.strictEqual(await secondPending, undefined);
+      assert.strictEqual(ports[1]?.closed, 1);
+      assert.notStrictEqual(manager.current(), second);
+      assert.strictEqual(ports.length, 3);
+
+      const third = manager.current();
+      const kept = third.code('ts', 'let alive = 1;');
+      ports[2]?.received?.({
+        type: 'failed',
+        job: 99,
+        message: 'single job grammar failed',
+      });
+      assert.strictEqual(ports[2]?.closed, 0);
+      assert.strictEqual(manager.current(), third);
+      ports[2]?.received?.({
+        type: 'code',
+        job: 1,
+        part: {
+          from: 0,
+          done: true,
+          ends: new Uint32Array([0]),
+          ranges: new Uint32Array([]),
+        },
+      });
+      assert.deepStrictEqual(await kept, [[]]);
+    } finally {
+      Reflect.set(globalThis, 'reportError', had);
+    }
   });
 });

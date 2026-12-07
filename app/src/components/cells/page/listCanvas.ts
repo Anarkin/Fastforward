@@ -99,10 +99,14 @@ export class ListCanvas<Row extends RowRecord> {
       this.surface = surface;
       this.atlas?.dispose();
       this.atlas = undefined;
+      this.kept = undefined;
+      this.last = undefined;
     }
     if (this.atlas?.tileHeight !== tileHeight) {
       this.atlas?.dispose();
       this.atlas = new RunAtlas(surface.device, tileHeight);
+      this.kept = undefined;
+      this.last = undefined;
     }
     const spacer = (host.parentElement ?? list).getBoundingClientRect();
     const across = laidOut(spacer.left * scale);

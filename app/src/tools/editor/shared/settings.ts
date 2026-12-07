@@ -8,6 +8,15 @@ export const editorCharsets = [
 ] as const;
 export const indentStyles = ['space', 'tab'] as const;
 
+export const indentSizeBounds = [1, 16] as const;
+
+export function indentSizeOf(value: number): number {
+  const [min, max] = indentSizeBounds;
+  return Number.isFinite(value)
+    ? Math.min(max, Math.max(min, Math.round(value)))
+    : 4;
+}
+
 interface EditorFileRule {
   readonly extensions: readonly string[];
   readonly endOfLine: string;

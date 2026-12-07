@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import { suite, test, vi } from 'vitest';
 import { waitFor } from '../../../../helpers/fixtures';
+import * as grammars from '../../../../../components/syntax/page/grammars';
 import { warmsUpTheGrammar } from './fixtures';
 import {
   serveColoring,
@@ -110,5 +111,43 @@ suite('Coloring away from the page, a grammar failing', () => {
       posted.filter((message) => message.type === 'failed').length,
       1,
     );
+  });
+
+  test('routes loadLanguages rejections in code and openLines to job-tagged failed messages without leaving unhandled rejections', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    const spy = vi
+      .spyOn(grammars, 'loadLanguages')
+      .mockRejectedValueOnce(new Error('code wasm failed'))
+      .mockRejectedValueOnce(new Error('edited wasm failed'));
+    try {
+      const { posted, serve, run } = served();
+      serve({ type: 'code', job: 11, language: 'ts', code: 'let a = 1;' });
+      serve({
+        type: 'openLines',
+        job: 12,
+        language: 'ts',
+        lines: ['let b = 2;'],
+      });
+      await waitFor(() => {
+        run();
+        return endsOf(posted).length === 2;
+      }, 'both grammar loads failed');
+      const failed = posted.flatMap((message) =>
+        message.type === 'failed' ? [[message.job, message.message]] : [],
+      );
+      assert.strictEqual(failed.length, 2);
+      assert.strictEqual(failed[0]?.[0], 11);
+      assert.match(String(failed[0]?.[1] ?? ''), /code wasm failed/);
+      assert.strictEqual(failed[1]?.[0], 12);
+      assert.match(String(failed[1]?.[1] ?? ''), /edited wasm failed/);
+      assert.deepStrictEqual(unhandled, []);
+    } finally {
+      spy.mockRestore();
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 });

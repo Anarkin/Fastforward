@@ -18,6 +18,33 @@ export function isGpuContext(context: unknown): context is GPUCanvasContext {
 
 interface Lost {
   readonly lost: Promise<unknown>;
+  readonly addEventListener?: (
+    type: string,
+    listener: (event: unknown) => void,
+  ) => void;
+}
+
+const defaultRecoveryDelays: readonly number[] = [100, 300, 1000, 3000];
+
+function reportUncaptured(event: unknown): void {
+  const error: unknown =
+    typeof event === 'object' && event !== null
+      ? Reflect.get(event, 'error')
+      : undefined;
+  const message: unknown =
+    typeof error === 'object' && error !== null
+      ? Reflect.get(error, 'message')
+      : undefined;
+  const text =
+    typeof message === 'string' && message !== ''
+      ? message
+      : typeof error === 'string' && error !== ''
+        ? error
+        : 'WebGPU uncaptured error';
+  const reported = new Error(text);
+  if (typeof reportError === 'function') {
+    reportError(reported);
+  }
 }
 
 interface Asked<Device> {
@@ -33,15 +60,20 @@ interface Gpu<Device> {
   readonly watch: (listener: Listener) => () => void;
 }
 
-export function gpuOf<Device extends Lost>(page: {
-  readonly gpu?: Asked<Device> | undefined;
-}): Gpu<Device> {
+export function gpuOf<Device extends Lost>(
+  page: {
+    readonly gpu?: Asked<Device> | undefined;
+  },
+  recoveryDelays: readonly number[] = defaultRecoveryDelays,
+): Gpu<Device> {
   const listeners = new Set<Listener>();
   const keptForGood: Device[] = [];
   let device: Device | undefined;
   let generation = 0;
   let asked = false;
   let refused = false;
+  let hadDevice = false;
+  let recoveryAttempt = 0;
   const told = () => {
     generation++;
     for (const listener of listeners) {
@@ -54,16 +86,28 @@ export function gpuOf<Device extends Lost>(page: {
   };
   const ask = (gpu: Asked<Device>) => {
     asked = true;
+    const failed = () => {
+      if (hadDevice && recoveryAttempt < recoveryDelays.length) {
+        const delay = recoveryDelays[recoveryAttempt] ?? 0;
+        recoveryAttempt++;
+        setTimeout(() => ask(gpu), delay);
+        return;
+      }
+      refuse();
+    };
     void gpu
       .requestAdapter()
       .then((adapter) => adapter?.requestDevice())
       .then((made) => {
         if (made === undefined) {
-          refuse();
+          failed();
           return;
         }
         device = made;
+        hadDevice = true;
+        recoveryAttempt = 0;
         keptForGood.push(made);
+        made.addEventListener?.('uncapturederror', reportUncaptured);
         told();
         void made.lost.then(() => {
           if (device === made) {
@@ -72,7 +116,7 @@ export function gpuOf<Device extends Lost>(page: {
             ask(gpu);
           }
         });
-      }, refuse);
+      }, failed);
   };
   return {
     device: () => {

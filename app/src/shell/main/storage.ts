@@ -13,6 +13,12 @@ import type { ToolId } from '../shared/tools';
 import type { Layout } from './windows';
 import type { Store } from './stateFile';
 import { savedLayout, savedTabOf, sameTab, type SavedTab } from './savedTabs';
+import {
+  noticeSecondsBounds,
+  recentFoldersBounds,
+  tipDelayBounds,
+  wheelRowsBounds,
+} from './settingsMerge';
 
 export const tabsKey = 'tabs';
 export const activeTabKey = 'activeTab';
@@ -20,22 +26,26 @@ export const windowsKey = 'windows';
 const viewsKey = 'tabViews';
 const toolsKey = 'tools';
 const commandOfferedKey = 'terminalCommandOffered';
-export const maxRecentItems = 50;
+export const maxRecentItems = recentFoldersBounds[1];
 
-const maxWheelRows = 50;
+const [minWheelRows, maxWheelRows] = wheelRowsBounds;
 
-const maxTipDelay = 10_000;
+const [minTipDelay, maxTipDelay] = tipDelayBounds;
 
 const tipDelayOf = (delay: number, fallback: number): number =>
   Number.isFinite(delay)
-    ? Math.min(maxTipDelay, Math.max(0, Math.round(delay)))
+    ? Math.min(maxTipDelay, Math.max(minTipDelay, Math.round(delay)))
     : fallback;
 
-const longestNotice = 3_600_000;
+const shortestNotice = noticeSecondsBounds[0] * 1000;
+const longestNotice = noticeSecondsBounds[1] * 1000;
 
 const secondsOr = (seconds: number, otherwise: number) =>
   Number.isFinite(seconds)
-    ? Math.min(longestNotice, Math.max(1000, Math.round(seconds * 1000)))
+    ? Math.min(
+        longestNotice,
+        Math.max(shortestNotice, Math.round(seconds * 1000)),
+      )
     : otherwise;
 
 const textViewKeys = [
@@ -185,8 +195,8 @@ export class Storage {
   get wheelRows(): number {
     const rows = this.settings.scrolling.wheelRows;
     return Number.isFinite(rows)
-      ? Math.min(maxWheelRows, Math.max(1, Math.round(rows)))
-      : 1;
+      ? Math.min(maxWheelRows, Math.max(minWheelRows, Math.round(rows)))
+      : minWheelRows;
   }
 
   get smoothScrolling(): boolean {
@@ -260,8 +270,11 @@ export class Storage {
   get recentFolders(): number {
     const count = this.settings.tabs.recentFolders;
     return Number.isFinite(count)
-      ? Math.min(maxRecentItems, Math.max(0, Math.round(count)))
-      : 0;
+      ? Math.min(
+          maxRecentItems,
+          Math.max(recentFoldersBounds[0], Math.round(count)),
+        )
+      : recentFoldersBounds[0];
   }
 }
 

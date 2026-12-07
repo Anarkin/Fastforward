@@ -52,6 +52,13 @@ function surfacesOf(device: GPUDevice): Pool<CellSurface> {
       (surface) => surface.dispose(),
     );
     pools.set(device, pool);
+    const created = pool;
+    void device.lost.then(() => {
+      if (pools.get(device) === created) {
+        pools.delete(device);
+      }
+      created.dispose();
+    });
   }
   return pool;
 }
@@ -169,6 +176,7 @@ export function rasterBudget(
 
 export class CellView {
   readonly key: string;
+  private readonly pool: Pool<CellSurface>;
   private readonly surface: CellSurface;
   private readonly ratio = devicePixelRatio;
   private nudge: Nudge | undefined;
@@ -195,7 +203,7 @@ export class CellView {
   private budget = restingBudget;
 
   constructor(
-    private readonly device: GPUDevice,
+    device: GPUDevice,
     generation: number,
     private readonly host: HTMLElement,
     private readonly rows: Element,
@@ -208,7 +216,8 @@ export class CellView {
     },
   ) {
     this.key = viewKey(looked, this.ratio, generation);
-    this.surface = surfacesOf(device).taken();
+    this.pool = surfacesOf(device);
+    this.surface = this.pool.taken();
     const { canvas } = this.surface;
     host.append(canvas);
     const { tiles, painting } = this.placed(this.nudged());
@@ -510,6 +519,6 @@ export class CellView {
     cancelAnimationFrame(this.again);
     this.scheme.removeEventListener('change', this.relook);
     this.surface.canvas.removeEventListener('transitionend', this.relook);
-    surfacesOf(this.device).givenBack(this.surface);
+    this.pool.givenBack(this.surface);
   }
 }

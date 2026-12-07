@@ -5,14 +5,18 @@ export interface TerminalSettings {
   readonly minimumContrastRatio: number;
 }
 
-const maxScrollback = 100_000;
+export const scrollbackBounds = [0, 100_000] as const;
+
+export const contrastRatioBounds = [1, 21] as const;
 
 export function scrollbackLines(value: number): number {
+  const [min, max] = scrollbackBounds;
   return Number.isFinite(value)
-    ? Math.min(maxScrollback, Math.max(0, Math.round(value)))
-    : 0;
+    ? Math.min(max, Math.max(min, Math.round(value)))
+    : min;
 }
 
 export function contrastRatio(value: number): number {
-  return Number.isFinite(value) ? Math.min(21, Math.max(1, value)) : 1;
+  const [min, max] = contrastRatioBounds;
+  return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;
 }

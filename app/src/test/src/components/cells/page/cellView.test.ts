@@ -1,5 +1,7 @@
 import * as assert from 'node:assert';
+import { JSDOM } from 'jsdom';
 import { suite, test } from 'vitest';
+import { cellMetricsOf } from '../../../../../components/cells/page/cellLook';
 import { dotLook } from '../../../../../lib/page/dotLook';
 import {
   dotBoxOf,
@@ -79,5 +81,27 @@ suite('View of cells', () => {
   test('keeps the time a frame has while the same rows are drawn again, as a frame finishing the one before it', () => {
     assert.strictEqual(rasterBudget(8, false, 50), 50);
     assert.strictEqual(rasterBudget(400, false, 2), 2);
+  });
+
+  test('clamps cell metrics rowHeight and advance to positive integers when DOM measurements are zero', () => {
+    const dom = new JSDOM('<!doctype html><div id="host"></div>');
+    const prevDoc: unknown = Reflect.get(globalThis, 'document');
+    Reflect.set(globalThis, 'document', dom.window.document);
+    try {
+      const host = dom.window.document.getElementById('host');
+      assert.ok(host);
+      const metrics = cellMetricsOf(
+        host,
+        { family: '12px monospace', char: 0, spacing: 0 },
+        1,
+        0,
+        'row',
+      );
+      assert.ok(metrics.rowHeight >= 1, `rowHeight was ${metrics.rowHeight}`);
+      assert.ok(metrics.advance >= 1, `advance was ${metrics.advance}`);
+      assert.ok(metrics.baseline > 0, `baseline was ${metrics.baseline}`);
+    } finally {
+      Reflect.set(globalThis, 'document', prevDoc);
+    }
   });
 });

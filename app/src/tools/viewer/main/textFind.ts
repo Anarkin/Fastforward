@@ -128,9 +128,10 @@ async function rangesIn(
   options: SearchOptions,
   patterns: PatternSearch,
   signal: AbortSignal | undefined,
+  limit: number,
 ): Promise<FindRange[] | 'slow' | 'stopped'> {
   if (!options.regex) {
-    return matchesIn(text, query, options);
+    return matchesIn(text, query, options, limit);
   }
   const starts: number[] = [];
   const lines: string[] = [];
@@ -143,7 +144,7 @@ async function rangesIn(
     lines.push(text.slice(at, index));
     at = index + (text.startsWith('\r\n', index) ? 2 : 1);
   }
-  const found = await patterns.ranges(lines, query, options, signal);
+  const found = await patterns.ranges(lines, query, options, signal, limit);
   return typeof found === 'string'
     ? found
     : found.flatMap((ranges, line) =>
@@ -214,7 +215,14 @@ export async function findInFile(
     const decoded = bytes.subarray(0, end);
     const text = coding.decode(decoded);
     const offset = byteOffsets(text, decoded, encoding);
-    const ranges = await rangesIn(text, query, options, patterns, signal);
+    const ranges = await rangesIn(
+      text,
+      query,
+      options,
+      patterns,
+      signal,
+      limit - matches.length + lead,
+    );
     if (ranges === 'stopped' || signal?.aborted) {
       return undefined;
     }

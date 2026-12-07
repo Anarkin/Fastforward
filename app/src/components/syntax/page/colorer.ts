@@ -22,6 +22,7 @@ export interface SyntaxPort {
     received: (message: FromSyntax) => void,
     failed: (error: unknown) => void,
   ): void;
+  close?: () => void;
 }
 
 export interface Colorer {
@@ -56,10 +57,33 @@ export interface EditedColors {
   stop(): void;
 }
 
-export function colorerOf(port: SyntaxPort): Colorer {
+export function colorerOf(port: SyntaxPort, onFatal?: () => void): Colorer {
   const waiting = new Map<number, (message: FromSyntax) => void>();
   let jobs = 0;
+  let dead = false;
+  const failAll = (error: unknown) => {
+    if (dead) {
+      return;
+    }
+    dead = true;
+    const pending = [...waiting.entries()];
+    waiting.clear();
+    port.close?.();
+    onFatal?.();
+    for (const [job, notify] of pending) {
+      try {
+        notify({ type: 'code', job, part: undefined });
+      } catch (callbackError) {
+        reportError(callbackError);
+      }
+    }
+    reportError(error);
+  };
   const colorParts: Colorer['colorParts'] = (language, code, colored) => {
+    if (dead) {
+      colored(undefined);
+      return () => undefined;
+    }
     const job = (jobs += 1);
     waiting.set(job, (message) => {
       if (message.type !== 'code') {
@@ -80,15 +104,24 @@ export function colorerOf(port: SyntaxPort): Colorer {
   port.listen(
     (message) => {
       if (message.type === 'failed') {
-        reportError(new Error(message.message));
+        const error = new Error(message.message);
+        if (message.job === undefined) {
+          failAll(error);
+        } else {
+          reportError(error);
+        }
       } else {
         waiting.get(message.job)?.(message);
       }
     },
-    (error) => reportError(error),
+    (error) => failAll(error),
   );
   return {
     colorEdited(language, lines, colored) {
+      if (dead) {
+        colored(undefined);
+        return { edit: () => undefined, stop: () => undefined };
+      }
       const job = (jobs += 1);
       let seen = 0;
       let unseen: LineEdit[] = [];
@@ -121,6 +154,9 @@ export function colorerOf(port: SyntaxPort): Colorer {
       };
     },
     color(sources, colored, entire, background) {
+      if (dead) {
+        return () => undefined;
+      }
       const job = (jobs += 1);
       waiting.set(job, (message) => {
         if (message.type === 'colors') {
@@ -142,12 +178,25 @@ export function colorerOf(port: SyntaxPort): Colorer {
     },
     colorParts,
     code(language, code, signal) {
-      if (signal?.aborted) {
+      if (dead || signal?.aborted) {
         return Promise.resolve(undefined);
       }
       return new Promise((resolve) => {
         let lines: LineRanges = [];
-        const stop = colorParts(language, code, (part) => {
+        let settled = false;
+        let stop: (() => void) | undefined;
+        const stopped = () => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          stop?.();
+          resolve(undefined);
+        };
+        stop = colorParts(language, code, (part) => {
+          if (settled) {
+            return;
+          }
           if (part !== undefined) {
             lines =
               part.from === 0
@@ -155,24 +204,23 @@ export function colorerOf(port: SyntaxPort): Colorer {
                 : [...lines, ...partLines(part)];
           }
           if (part === undefined || part.done) {
+            settled = true;
             signal?.removeEventListener('abort', stopped);
             resolve(part === undefined ? undefined : lines);
           }
         });
-        const stopped = () => {
-          stop();
-          resolve(undefined);
-        };
-        signal?.addEventListener('abort', stopped, { once: true });
+        if (!settled) {
+          signal?.addEventListener('abort', stopped, { once: true });
+        }
       });
     },
   };
 }
 
-let shared: Colorer | undefined;
-
 export function workerPort(
-  worker: Pick<Worker, 'postMessage' | 'addEventListener'>,
+  worker: Pick<Worker, 'postMessage' | 'addEventListener'> & {
+    readonly terminate?: () => void;
+  },
 ): SyntaxPort {
   return {
     post: (message) => worker.postMessage(message),
@@ -185,18 +233,40 @@ export function workerPort(
         event.preventDefault();
       });
     },
+    close: () => worker.terminate?.(),
   };
 }
 
+export function sharedColorer(makePort: () => SyntaxPort): {
+  readonly current: () => Colorer;
+} {
+  let active: Colorer | undefined;
+  return {
+    current: () => {
+      if (active === undefined) {
+        let made: Colorer | undefined;
+        made = colorerOf(makePort(), () => {
+          if (active === made) {
+            active = undefined;
+          }
+        });
+        active = made;
+      }
+      return active;
+    },
+  };
+}
+
+const shared = sharedColorer(() =>
+  workerPort(
+    new Worker(new URL('syntaxWorker.js', location.href), {
+      type: 'module',
+    }),
+  ),
+);
+
 export function colorer(): Colorer {
-  shared ??= colorerOf(
-    workerPort(
-      new Worker(new URL('syntaxWorker.js', location.href), {
-        type: 'module',
-      }),
-    ),
-  );
-  return shared;
+  return shared.current();
 }
 
 export function startColorer(): void {

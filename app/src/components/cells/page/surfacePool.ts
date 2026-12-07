@@ -1,6 +1,7 @@
 export interface Pool<Kept> {
   readonly taken: () => Kept;
   readonly givenBack: (kept: Kept) => void;
+  readonly dispose: () => void;
 }
 
 export function poolOf<Kept>(
@@ -9,6 +10,7 @@ export function poolOf<Kept>(
   dropped: (kept: Kept) => void,
 ): Pool<Kept> {
   let spare: Kept | undefined;
+  let disposed = false;
   return {
     taken: () => {
       const kept = spare ?? make();
@@ -16,11 +18,19 @@ export function poolOf<Kept>(
       return kept;
     },
     givenBack: (kept) => {
-      if (spare === undefined) {
+      if (!disposed && spare === undefined) {
         rested(kept);
         spare = kept;
       } else {
         dropped(kept);
+      }
+    },
+    dispose: () => {
+      disposed = true;
+      if (spare !== undefined) {
+        const held = spare;
+        spare = undefined;
+        dropped(held);
       }
     },
   };

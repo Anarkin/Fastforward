@@ -55,7 +55,11 @@ export type FromSyntax =
       readonly part: CodePart | undefined;
       readonly edits?: number;
     }
-  | { readonly type: 'failed'; readonly message: string };
+  | {
+      readonly type: 'failed';
+      readonly message: string;
+      readonly job?: number;
+    };
 
 class ChangedRanges extends Map<string, readonly SyntaxRange[]> {
   readonly changed = new Map<string, readonly SyntaxRange[]>();
@@ -89,7 +93,7 @@ export function serveColoring(
   };
   const failed = (job: number, error: unknown) => {
     stop(job);
-    post({ type: 'failed', message: errorText(error) });
+    post({ type: 'failed', message: errorText(error), job });
     post({ type: 'code', job, part: undefined });
   };
   const guarded =
@@ -110,6 +114,7 @@ export function serveColoring(
         message.lines,
         (part) => post({ type: 'code', job, part, edits }),
         guarded(job, inForeground),
+        (error) => failed(job, error),
       );
       edited.set(job, {
         edit: (from, removed, lines) => {
@@ -153,6 +158,7 @@ export function serveColoring(
               source,
               part: packedPart(lines, 0, true),
             }),
+          (error) => failed(job, error),
         ),
       );
     } else {
@@ -168,6 +174,7 @@ export function serveColoring(
           post({ type: 'code', job, part });
         },
         guarded(job, inForeground),
+        (error) => failed(job, error),
       );
       if (!finished) {
         jobs.set(job, stopCoding);

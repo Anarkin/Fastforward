@@ -12,6 +12,7 @@ export function colorCode(
   code: string,
   publish: (part: CodePart | undefined) => void,
   later: (run: () => void) => void = (run) => setTimeout(run),
+  onFailed?: (error: unknown) => void,
 ): () => void {
   let stopped = false;
   const stop = () => {
@@ -84,10 +85,14 @@ export function colorCode(
       }
     },
     (error: unknown) => {
-      if (!stopped) {
+      if (stopped) {
+        return;
+      }
+      if (onFailed !== undefined) {
+        onFailed(error);
+      } else {
         publish(undefined);
       }
-      throw error;
     },
   );
   return stop;

@@ -56,6 +56,61 @@ suite('Finding text in a file viewed', () => {
     assert.deepStrictEqual(asked, [['ab', 'xab ab', 'long line']]);
   });
 
+  test('passes a bounded match limit to patterns.ranges across single and multi-chunk searches so broad regexes do not allocate unbounded match arrays', async () => {
+    const { read, size } = inMemory(Buffer.from('a'.repeat(200), 'utf8'));
+    const limits: (number | undefined)[] = [];
+    const spying: PatternSearch = {
+      ...inThread,
+      ranges: (texts, query, options, signal, limit) => {
+        limits.push(limit);
+        return inThread.ranges(texts, query, options, signal, limit);
+      },
+    };
+    const found = await findInFile(read, size, '.', regexSearch, 'utf-8', {
+      limit: 5,
+      patterns: spying,
+    });
+    assert.strictEqual(found?.matches.length, 5);
+    assert.strictEqual(found?.capped, true);
+    assert.deepStrictEqual(limits, [5]);
+
+    const big = inMemory(Buffer.from('a'.repeat(70_000), 'utf8'));
+    const chunkedLimits: (number | undefined)[] = [];
+    const chunkedSpy: PatternSearch = {
+      ...inThread,
+      ranges: (texts, query, options, signal, limit) => {
+        chunkedLimits.push(limit);
+        return inThread.ranges(texts, query, options, signal, limit);
+      },
+    };
+    const chunked = await findInFile(
+      big.read,
+      big.size,
+      'a',
+      regexSearch,
+      'utf-8',
+      {
+        chunk: 6,
+        limit: 8,
+        patterns: chunkedSpy,
+      },
+    );
+    assert.strictEqual(chunked?.matches.length, 8);
+    assert.strictEqual(chunked?.capped, true);
+    assert.deepStrictEqual(chunkedLimits, [8, 3]);
+
+    const plainLimited = await findInFile(
+      read,
+      size,
+      'a',
+      plainSearch,
+      'utf-8',
+      { limit: 5 },
+    );
+    assert.strictEqual(plainLimited?.matches.length, 5);
+    assert.strictEqual(plainLimited?.capped, true);
+  });
+
   test('finds every match ignoring case, as the diff does, giving the bytes each takes in UTF-8', async () => {
     const { read, size } = inMemory(Buffer.from('Árvíz ÁRVÍZ árvíz', 'utf8'));
 

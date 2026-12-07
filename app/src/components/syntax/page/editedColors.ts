@@ -17,6 +17,7 @@ export function colorEdited(
   initial: readonly string[],
   publish: (part: CodePart | undefined) => void,
   later: (run: () => void) => void = (run) => setTimeout(run),
+  onFailed?: (error: unknown) => void,
 ): EditedColoring {
   let stopped = false;
   const id = languageIds.get(language.toLowerCase());
@@ -86,10 +87,14 @@ export function colorEdited(
       schedule();
     },
     (error: unknown) => {
-      if (!stopped) {
+      if (stopped) {
+        return;
+      }
+      if (onFailed !== undefined) {
+        onFailed(error);
+      } else {
         publish(undefined);
       }
-      throw error;
     },
   );
   return {

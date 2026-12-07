@@ -1,7 +1,15 @@
 import { defaultTabSize } from '../../lib/shared/tabSize';
 import type { Settings } from './settings';
+import {
+  cursorWidthBounds,
+  lineHeightBounds,
+  tabSizeBounds,
+} from './settingsMerge';
 import type { ToolId } from '../shared/tools';
-import { cursorVariables } from '../../lib/shared/cursorSettings';
+import {
+  cursorVariables,
+  defaultCursorLook,
+} from '../../lib/shared/cursorSettings';
 import {
   fileColorClass,
   fileColorValue,
@@ -36,12 +44,31 @@ function fileColorRules(groups: readonly FileColor[]): string[] {
       ];
 }
 
-const mostTabSize = 16;
+const defaultLineHeight = 1.5;
+
+function clamped(
+  value: number,
+  [min, max]: readonly [number, number],
+  fallback: number,
+  rounded = false,
+): number {
+  if (!Number.isFinite(value)) {
+    return fallback;
+  }
+  const sized = rounded ? Math.round(value) : value;
+  return Math.min(max, Math.max(min, sized));
+}
 
 function tabSizeOf(size: number): number {
-  return Number.isFinite(size)
-    ? Math.min(mostTabSize, Math.max(1, Math.round(size)))
-    : defaultTabSize;
+  return clamped(size, tabSizeBounds, defaultTabSize, true);
+}
+
+function lineHeightOf(height: number): number {
+  return clamped(height, lineHeightBounds, defaultLineHeight);
+}
+
+function cursorWidthOf(width: number): number {
+  return clamped(width, cursorWidthBounds, defaultCursorLook.width, true);
 }
 
 export function themeCss({
@@ -63,15 +90,15 @@ export function themeCss({
     '  color-scheme: light;',
     `  --font-family: ${fonts.family};`,
     `  --font-size: ${fonts.size};`,
-    `  --line-height: ${fonts.lineHeight};`,
+    `  --line-height: ${lineHeightOf(fonts.lineHeight)};`,
     `  --monospace-font-family: ${fonts.monospaceFamily};`,
     `  --monospace-font-size: ${fonts.monospaceSize};`,
-    `  --monospace-line-height: ${fonts.monospaceLineHeight};`,
+    `  --monospace-line-height: ${lineHeightOf(fonts.monospaceLineHeight)};`,
     `  --tab-size: ${tabSizeOf(text.tabSize)};`,
     `  --scrollbar-setting: ${scrolling.scrollbarSize};`,
     `  --scrollbar-marked-setting: ${scrolling.scrollbarSizeWithMarkers};`,
     `  ${cursorVariables.style}: ${cursor.style};`,
-    `  ${cursorVariables.width}: ${cursor.width};`,
+    `  ${cursorVariables.width}: ${cursorWidthOf(cursor.width)};`,
     `  ${cursorVariables.blink}: ${cursor.blink ? 'on' : 'off'};`,
     ...themed('light', '  '),
     '}',

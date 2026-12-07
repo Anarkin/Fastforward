@@ -1657,6 +1657,8 @@ export const strings = {
       sentence`${named(name)} should be a value CSS takes, its brackets and quotes closed, with no ${namesBetween([';', '{', '}', '\\', '/*'], ' ')} or control character`,
     shouldBeOneOf: (name: string, choices: readonly string[]) =>
       sentence`${named(name)} should be ${namesBetween(choices, ' or ')}`,
+    shouldBeBetween: (name: string, min: number, max: number) =>
+      sentence`${named(name)} should be between ${String(min)} and ${String(max)}`,
     fileColorTwice: (extension: string, first: number, again: number) =>
       sentence`${named(`tools.commander.fileColors[${again}]`)} lists ${named(extension)}, which ${named(`tools.commander.fileColors[${first}]`)} lists already, so the earlier one colors it`,
     fileColorLanguagesTwice: (first: number, again: number) =>

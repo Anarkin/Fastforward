@@ -5,7 +5,7 @@ import type {
   TextShown,
 } from '../shared/protocol';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
-import type { EditorSettings } from '../shared/settings';
+import { indentSizeOf, type EditorSettings } from '../shared/settings';
 import { isLineEnding, type LineEnding } from '../shared/textMarks';
 import {
   fileTabSizeOf,
@@ -156,7 +156,9 @@ export async function textDefaultsOf(
     ...(indent !== undefined && { indent }),
     ...(indentFile !== undefined && { indentFile }),
     fallbackIndent:
-      settings.indentStyle === 'tab' ? '\t' : ' '.repeat(settings.indentSize),
+      settings.indentStyle === 'tab'
+        ? '\t'
+        : ' '.repeat(indentSizeOf(settings.indentSize)),
     ...(tabSize !== undefined && { tabSize }),
     charsets: sources.charsets,
     ...(config.trimTrailingWhitespace === true && {

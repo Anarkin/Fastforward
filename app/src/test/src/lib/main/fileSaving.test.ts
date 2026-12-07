@@ -374,4 +374,48 @@ suite('Saving a file', () => {
       (error: unknown) => error === primary,
     );
   });
+
+  test('runs beforeCommit conflict checks on new files without invoking replaceFile', async () => {
+    let replaceCalled = false;
+    await saveFile(file, bytes('created'), {
+      replaceFile: () => {
+        replaceCalled = true;
+        return Promise.resolve(true);
+      },
+    });
+    assert.strictEqual(replaceCalled, false);
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), 'created');
+    fs.rmSync(file);
+
+    let checked = false;
+    const conflict = new Error('created concurrently');
+    await assert.rejects(
+      saveFile(file, bytes('first'), {
+        beforeCommit: () => {
+          checked = true;
+          return Promise.reject(conflict);
+        },
+      }),
+      (error: unknown) => error === conflict,
+    );
+    assert.strictEqual(checked, true);
+    assert.deepStrictEqual(fs.readdirSync(folder), []);
+
+    fs.writeFileSync(file, 'original');
+    const link = path.join(folder, 'linked.txt');
+    fs.linkSync(file, link);
+    let linkChecked = false;
+    const linkConflict = new Error('hardlink changed');
+    await assert.rejects(
+      saveFile(file, bytes('updated'), {
+        beforeCommit: () => {
+          linkChecked = true;
+          return Promise.reject(linkConflict);
+        },
+      }),
+      (error: unknown) => error === linkConflict,
+    );
+    assert.strictEqual(linkChecked, true);
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), 'original');
+  });
 });

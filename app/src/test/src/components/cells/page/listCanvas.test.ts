@@ -1,5 +1,6 @@
 import * as assert from 'node:assert';
-import { suite, test } from 'vitest';
+import { JSDOM } from 'jsdom';
+import { suite, test, vi } from 'vitest';
 import {
   ListCanvas,
   type ListView,
@@ -29,6 +30,8 @@ const rowOf = (sign: string): RowRecord => ({ sign, rects: [], tiles: [] });
 const shown = (...rows: RowRecord[]) =>
   rows.map((row) => ({ row, pinned: false }));
 
+const boxRect = () => ({ left: 0, top: 0, width: 200, height: 100 });
+
 suite('List canvas', () => {
   test('draws nothing for a frame like the last, the same rows of the same key on the same surface, and draws again once a row, the key or the surface is another, as the main process answers the looks of the paths of new rows while the list scrolls and each answer drew every row again', () => {
     const draws: string[] = [];
@@ -49,5 +52,90 @@ suite('List canvas', () => {
       ['drawn', 'same', 'drawn', 'drawn', 'drawn', 'drawn', 'same'],
     );
     assert.deepStrictEqual(draws, ['one', 'one', 'one', 'one', 'other']);
+  });
+
+  test('clears kept row cache and last presented frame when viewOf swaps the surface or atlas tileHeight', () => {
+    const draws: string[] = [];
+    const list = new ListCanvas<RowRecord>('list-canvas');
+    const surfaceA = drawnOn(draws, 'A');
+    const viewA = viewOn(surfaceA);
+    const row = rowOf('same');
+    const rowsA = list.rowsFor('k', 'owner');
+    rowsA.set('0', row);
+    assert.strictEqual(list.present(viewA, shown(row), 'frame'), 'drawn');
+
+    const texture = { destroy: () => {}, createView: () => ({}) };
+    const fakeDevice = {
+      limits: { maxTextureDimension2D: 4096 },
+      createTexture: () => texture,
+      queue: { copyExternalImageToTexture: () => {} },
+    };
+    const makeSurface = (tag: string) => ({
+      device: fakeDevice,
+      sized: () => {},
+      texturedBy: () => {},
+      frame: { reset: () => {}, rect: () => {}, tile: () => {} },
+      under: { reset: () => {}, rect: () => {}, tile: () => {} },
+      shaped: () => {},
+      draw: () => draws.push(tag),
+    });
+    let currentSurface = makeSurface('swapped1');
+    Reflect.set(list, 'held', {
+      in: () => currentSurface,
+      dispose: () => {},
+    });
+    class FakeOffscreen {
+      constructor(
+        readonly width: number,
+        readonly height: number,
+      ) {}
+      getContext() {
+        return {
+          textBaseline: '',
+          fillStyle: '',
+          font: '',
+          letterSpacing: '',
+          fillRect: () => {},
+          fillText: () => {},
+          measureText: () => ({ width: 8 }),
+        };
+      }
+    }
+    vi.stubGlobal('OffscreenCanvas', FakeOffscreen);
+    try {
+      const dom = new JSDOM(
+        '<!doctype html><div id="parent"><div id="host"></div></div><div id="container"></div>',
+      );
+      const parent = dom.window.document.getElementById('parent');
+      const host = dom.window.document.getElementById('host');
+      const container = dom.window.document.getElementById('container');
+      assert.ok(parent && host && container);
+      Reflect.set(parent, 'getBoundingClientRect', boxRect);
+      Reflect.set(container, 'getBoundingClientRect', boxRect);
+      Object.defineProperty(container, 'clientHeight', { value: 100 });
+      const firstView = list.viewOf(host, container, 1, 18);
+      assert.ok(firstView !== undefined);
+      assert.strictEqual(list.rowsFor('k', 'owner').size, 0);
+      const kept1 = list.rowsFor('k', 'owner');
+      kept1.set('0', row);
+      assert.strictEqual(list.present(firstView, shown(row), 'frame'), 'drawn');
+
+      const secondView = list.viewOf(host, container, 1, 24);
+      assert.ok(secondView !== undefined);
+      assert.strictEqual(list.rowsFor('k', 'owner').size, 0);
+      list.rowsFor('k', 'owner').set('0', row);
+      assert.strictEqual(
+        list.present(secondView, shown(row), 'frame'),
+        'drawn',
+      );
+
+      currentSurface = makeSurface('swapped2');
+      const thirdView = list.viewOf(host, container, 1, 24);
+      assert.ok(thirdView !== undefined);
+      assert.strictEqual(list.rowsFor('k', 'owner').size, 0);
+      assert.strictEqual(list.present(thirdView, shown(row), 'frame'), 'drawn');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

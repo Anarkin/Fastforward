@@ -1,5 +1,6 @@
 import * as assert from 'node:assert';
-import { suite, test } from 'vitest';
+import { suite, test, vi } from 'vitest';
+import * as grammars from '../../../../../components/syntax/page/grammars';
 import { loadLanguages } from '../../../../../components/syntax/page/grammars';
 import type { SyntaxRange } from '../../../../../components/syntax/page/engine';
 import {
@@ -263,5 +264,34 @@ suite('Syntax', () => {
     step(Infinity, ranges);
     assert.strictEqual(letColored(), true);
     assert.deepStrictEqual(ranges, syntaxRanges(highlighter, [text]));
+  });
+
+  test('handles loadLanguages rejection cleanly in startColoring without leaving an unhandled rejection', async () => {
+    const spy = vi
+      .spyOn(grammars, 'loadLanguages')
+      .mockRejectedValueOnce(new Error('wasm load failed'));
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    const failed: unknown[] = [];
+    try {
+      const ranges = new Map<string, readonly SyntaxRange[]>();
+      startColoring(
+        [{ language: 'zig', lines: ['const x = 1;'], keys: ['0:0'] }],
+        ranges,
+        () => {},
+        (run) => run(),
+        undefined,
+        (error) => failed.push(error),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.deepStrictEqual(unhandled, []);
+      assert.strictEqual(failed.length, 1);
+    } finally {
+      spy.mockRestore();
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 });

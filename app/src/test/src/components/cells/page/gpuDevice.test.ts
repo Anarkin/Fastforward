@@ -2,16 +2,36 @@ import * as assert from 'node:assert';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { suite, test } from 'vitest';
+import { waitFor } from '../../../../helpers/fixtures';
 import { gpuOf } from '../../../../../components/cells/page/gpuDevice';
 
 interface FakeDevice {
   readonly lost: Promise<unknown>;
   readonly lose: () => void;
+  readonly addEventListener?: (
+    type: string,
+    listener: (event: unknown) => void,
+  ) => void;
+  readonly emitUncaptured?: (message: string) => void;
 }
 
 function fakeDevice(): FakeDevice {
   const { promise, resolve } = Promise.withResolvers<unknown>();
-  return { lost: promise, lose: () => resolve(undefined) };
+  const listeners = new Map<string, ((event: unknown) => void)[]>();
+  return {
+    lost: promise,
+    lose: () => resolve(undefined),
+    addEventListener: (type, listener) => {
+      const list = listeners.get(type) ?? [];
+      list.push(listener);
+      listeners.set(type, list);
+    },
+    emitUncaptured: (message) => {
+      for (const listener of listeners.get('uncapturederror') ?? []) {
+        listener({ error: { message } });
+      }
+    },
+  };
 }
 
 const settled = () => new Promise((resolve) => setTimeout(resolve));
@@ -133,5 +153,87 @@ suite('GPU the cells are drawn with', () => {
       given.map((device) => device.deref() !== undefined),
       [true, true],
     );
+  });
+
+  test('reports uncaptured GPU errors and retries transient device-loss recovery with bounded backoff before refusing', async () => {
+    const first = fakeDevice();
+    const recovered = fakeDevice();
+    let attempts = 0;
+    const gpu = gpuOf<FakeDevice>(
+      {
+        gpu: {
+          requestAdapter: () => {
+            attempts += 1;
+            if (attempts === 1) {
+              return Promise.resolve({
+                requestDevice: () => Promise.resolve(first),
+              });
+            }
+            if (attempts <= 3) {
+              return Promise.resolve(null);
+            }
+            return Promise.resolve({
+              requestDevice: () => Promise.resolve(recovered),
+            });
+          },
+        },
+      },
+      [1, 1, 1],
+    );
+    const reported: unknown[] = [];
+    const had: unknown = Reflect.get(globalThis, 'reportError');
+    Reflect.set(globalThis, 'reportError', (error: unknown) =>
+      reported.push(error),
+    );
+    try {
+      gpu.device();
+      await settled();
+      assert.strictEqual(gpu.device(), first);
+
+      first.emitUncaptured?.('validation failed');
+      assert.deepStrictEqual(
+        reported.map((error) =>
+          error instanceof Error ? error.message : error,
+        ),
+        ['validation failed'],
+      );
+
+      first.lose();
+      await waitFor(() => gpu.device() === recovered, 'device recovered');
+      assert.strictEqual(gpu.refused(), false);
+
+      let doomedAttempts = 0;
+      const doomedFirst = fakeDevice();
+      const doomed = gpuOf<FakeDevice>(
+        {
+          gpu: {
+            requestAdapter: () => {
+              doomedAttempts += 1;
+              return doomedAttempts === 1
+                ? Promise.resolve({
+                    requestDevice: () => Promise.resolve(doomedFirst),
+                  })
+                : Promise.resolve(null);
+            },
+          },
+        },
+        [1, 1],
+      );
+      let watched = 0;
+      doomed.watch(() => {
+        watched += 1;
+      });
+      doomed.device();
+      await waitFor(
+        () => doomed.device() === doomedFirst,
+        'initial doomed device',
+      );
+      doomedFirst.lose();
+      await waitFor(() => doomed.refused(), 'device refused after retries');
+      assert.strictEqual(doomedAttempts, 4);
+      assert.ok(watched >= 2);
+    } finally {
+      Reflect.set(globalThis, 'reportError', had);
+    }
   });
 });

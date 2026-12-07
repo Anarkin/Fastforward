@@ -1,4 +1,5 @@
 import {
+  toolSettingBounds,
   toolSettingChoices,
   toolSettingListKinds,
   toolSettingStandIns,
@@ -47,15 +48,51 @@ function sameKind(name: string, fallback: unknown, value: unknown): boolean {
     const kind = itemKind(name, fallback);
     return (
       Array.isArray(value) &&
-      (kind === undefined || value.every((item) => jsonKind(item) === kind))
+      (kind === undefined ||
+        value.every(
+          (item) =>
+            jsonKind(item) === kind &&
+            (kind !== 'number' || Number.isFinite(item)),
+        ))
     );
   }
   return (
     !Array.isArray(value) &&
     isObject(value) === isObject(fallback) &&
-    typeof value === typeof fallback
+    typeof value === typeof fallback &&
+    (typeof value !== 'number' || Number.isFinite(value))
   );
 }
+
+export const lineHeightBounds = [0.5, 10] as const;
+
+export const cursorWidthBounds = [1, 16] as const;
+
+export const tabSizeBounds = [1, 16] as const;
+
+export const wheelRowsBounds = [1, 50] as const;
+
+export const recentFoldersBounds = [0, 50] as const;
+
+export const tipDelayBounds = [0, 10_000] as const;
+
+export const noticeSecondsBounds = [1, 3600] as const;
+
+const numberBounds = new Map<string, readonly [number, number]>([
+  ...toolSettingBounds,
+  ['fonts.lineHeight', lineHeightBounds],
+  ['fonts.monospaceLineHeight', lineHeightBounds],
+  ['cursor.width', cursorWidthBounds],
+  ['text.tabSize', tabSizeBounds],
+  ['scrolling.wheelRows', wheelRowsBounds],
+  ['tabs.recentFolders', recentFoldersBounds],
+  ['tooltips.delayMilliseconds', tipDelayBounds],
+  ['tooltips.characterDelayMilliseconds', tipDelayBounds],
+  ['notices.info.leastSeconds', noticeSecondsBounds],
+  ['notices.info.mostSeconds', noticeSecondsBounds],
+  ['notices.error.leastSeconds', noticeSecondsBounds],
+  ['notices.error.mostSeconds', noticeSecondsBounds],
+]);
 
 const choices: ReadonlyMap<string, readonly string[]> = new Map([
   ...toolSettingChoices,
@@ -175,6 +212,14 @@ export function merge<T extends object>(
       problems.push(wrongKind(name, fallback));
     } else if (allowed && !allowed.some((choice) => choice === value)) {
       problems.push(strings.settings.shouldBeOneOf(name, allowed));
+    } else if (
+      typeof value === 'number' &&
+      numberBounds.has(name) &&
+      (value < (numberBounds.get(name)?.[0] ?? -Infinity) ||
+        value > (numberBounds.get(name)?.[1] ?? Infinity))
+    ) {
+      const [min, max] = numberBounds.get(name) ?? [0, 0];
+      problems.push(strings.settings.shouldBeBetween(name, min, max));
     } else if (
       typeof value === 'string' &&
       themed.test(name) &&

@@ -11,6 +11,7 @@ export type PatternAsk =
       readonly texts: readonly string[];
       readonly query: string;
       readonly options: SearchOptions;
+      readonly limit?: number;
     }
   | {
       readonly kind: 'filter';
@@ -31,6 +32,7 @@ export interface PatternSearch {
     query: string,
     options: SearchOptions,
     signal?: AbortSignal,
+    limit?: number,
   ) => Promise<Searched<FindRange[][]>>;
   readonly matching: (
     fields: readonly (readonly string[])[],
@@ -45,10 +47,18 @@ const patternBudgetMillis = 3000;
 
 export function answerTo(ask: PatternAsk): PatternAnswer {
   if (ask.kind === 'ranges') {
-    return {
-      kind: 'ranges',
-      ranges: ask.texts.map((text) => matchesIn(text, ask.query, ask.options)),
-    };
+    let remaining = ask.limit ?? Infinity;
+    const ranges: FindRange[][] = [];
+    for (const text of ask.texts) {
+      if (remaining <= 0) {
+        ranges.push([]);
+        continue;
+      }
+      const found = matchesIn(text, ask.query, ask.options, remaining);
+      ranges.push(found);
+      remaining -= found.length;
+    }
+    return { kind: 'ranges', ranges };
   }
   const filter = searchFilter(ask.query, ask.options);
   return {
@@ -79,13 +89,27 @@ const matchedOf = (answer: Searched<PatternAnswer>): Searched<boolean[]> =>
 const answered: Ask = async (ask, signal) =>
   signal?.aborted === true ? 'stopped' : answerTo(ask);
 
-function searchOf(asked: Ask, close: () => void): PatternSearch {
-  const by = (options: SearchOptions) => (options.regex ? asked : answered);
+function searchOf(
+  asked: Ask,
+  close: () => void,
+  isClosed: () => boolean = () => false,
+): PatternSearch {
+  const by = (options: SearchOptions): Ask =>
+    options.regex
+      ? asked
+      : async (ask, signal) => (isClosed() ? 'stopped' : answered(ask, signal));
   return {
-    ranges: (texts, query, options, signal) =>
-      by(options)({ kind: 'ranges', texts, query, options }, signal).then(
-        rangesOf,
-      ),
+    ranges: (texts, query, options, signal, limit) =>
+      by(options)(
+        {
+          kind: 'ranges',
+          texts,
+          query,
+          options,
+          ...(limit !== undefined && { limit }),
+        },
+        signal,
+      ).then(rangesOf),
     matching: (fields, query, options, signal) =>
       by(options)({ kind: 'filter', fields, query, options }, signal).then(
         matchedOf,
@@ -114,6 +138,7 @@ export function patternWorker(
   let worker: Worker | undefined;
   let running: Asked | undefined;
   let timer: NodeJS.Timeout | undefined;
+  let closed = false;
   const queue: Asked[] = [];
 
   const ended = (answer: Searched<PatternAnswer>, terminate: boolean) => {
@@ -162,26 +187,41 @@ export function patternWorker(
       waiting !== undefined;
       waiting = queue.shift()
     ) {
-      if (waiting.signal?.aborted === true) {
+      if (closed || waiting.signal?.aborted === true) {
         waiting.answered('stopped');
         continue;
       }
       running = waiting;
-      worker ??= started();
-      waiting.signal?.addEventListener('abort', onAbort, { once: true });
-      timer = setTimeout(() => ended('slow', true), budget);
-      worker.postMessage(waiting.ask);
-      return;
+      try {
+        worker ??= started();
+        waiting.signal?.addEventListener('abort', onAbort, { once: true });
+        timer = setTimeout(() => ended('slow', true), budget);
+        timer.unref();
+        worker.postMessage(waiting.ask);
+        return;
+      } catch {
+        clearTimeout(timer);
+        running = undefined;
+        if (worker !== undefined) {
+          void worker.terminate();
+          worker = undefined;
+        }
+        waiting.signal?.removeEventListener('abort', onAbort);
+        waiting.answered('stopped');
+      }
     }
   }
 
   return searchOf(
     (ask, signal) =>
-      new Promise((resolve) => {
-        queue.push({ ask, signal, answered: resolve });
-        next();
-      }),
+      closed || signal?.aborted === true
+        ? Promise.resolve('stopped')
+        : new Promise((resolve) => {
+            queue.push({ ask, signal, answered: resolve });
+            next();
+          }),
     () => {
+      closed = true;
       for (const each of queue.splice(0)) {
         each.answered('stopped');
       }
@@ -191,5 +231,6 @@ export function patternWorker(
       void worker?.terminate();
       worker = undefined;
     },
+    () => closed,
   );
 }

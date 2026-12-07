@@ -113,4 +113,46 @@ suite('Searching by a regular expression in a worker thread', () => {
       search.close();
     }
   });
+
+  test('respects match limits across texts, stops accepting work after close, and recovers from synchronous worker errors without deadlocking the queue', async () => {
+    const search = patternWorker(built);
+    try {
+      const limited = await search.ranges(
+        ['a'.repeat(500), 'a'.repeat(500)],
+        '.',
+        regex,
+        undefined,
+        5,
+      );
+      assert.ok(Array.isArray(limited));
+      assert.deepStrictEqual(
+        limited.map((row) => row.length),
+        [5, 0],
+      );
+
+      const uncloneable = await search.ranges(
+        [
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+          (() => undefined) as unknown as string,
+        ],
+        'a',
+        regex,
+      );
+      assert.strictEqual(uncloneable, 'stopped');
+      assert.deepStrictEqual(await search.ranges(['abc'], 'b', regex), [
+        [{ start: 1, end: 2 }],
+      ]);
+    } finally {
+      search.close();
+    }
+    assert.strictEqual(await search.ranges(['abc'], 'b', regex), 'stopped');
+    assert.strictEqual(
+      await search.ranges(['abc'], 'b', {
+        caseSensitive: false,
+        wholeWord: false,
+        regex: false,
+      }),
+      'stopped',
+    );
+  });
 });

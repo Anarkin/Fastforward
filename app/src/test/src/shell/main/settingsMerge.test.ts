@@ -322,4 +322,61 @@ suite('Settings', () => {
       problems: ['The user settings are not a JSON object'],
     });
   });
+
+  test('rejects non-positive, non-finite, or out-of-range numeric font, cursor, and layout settings', () => {
+    const { settings, problems } = mergeSettings(defaults, {
+      fonts: { lineHeight: 0, monospaceLineHeight: -2 },
+      cursor: { width: 0 },
+      scrolling: { wheelRows: 51 },
+      tabs: { recentFolders: 51 },
+      tooltips: { delayMilliseconds: 10_001 },
+      notices: { info: { leastSeconds: 0 } },
+      text: { tabSize: 0 },
+      tools: {
+        editor: { indentSize: 0 },
+        terminal: { scrollback: 100_001 },
+      },
+    });
+    assert.strictEqual(settings.fonts.lineHeight, defaults.fonts.lineHeight);
+    assert.strictEqual(
+      settings.fonts.monospaceLineHeight,
+      defaults.fonts.monospaceLineHeight,
+    );
+    assert.strictEqual(settings.cursor.width, defaults.cursor.width);
+    assert.strictEqual(
+      settings.scrolling.wheelRows,
+      defaults.scrolling.wheelRows,
+    );
+    assert.strictEqual(
+      settings.tabs.recentFolders,
+      defaults.tabs.recentFolders,
+    );
+    assert.strictEqual(
+      settings.tooltips.delayMilliseconds,
+      defaults.tooltips.delayMilliseconds,
+    );
+    assert.strictEqual(
+      settings.notices.info.leastSeconds,
+      defaults.notices.info.leastSeconds,
+    );
+    assert.strictEqual(settings.text.tabSize, defaults.text.tabSize);
+    assert.strictEqual(
+      settings.tools.editor.indentSize,
+      defaults.tools.editor.indentSize,
+    );
+    assert.strictEqual(
+      settings.tools.terminal.scrollback,
+      defaults.tools.terminal.scrollback,
+    );
+    assert.strictEqual(problems.length, 10);
+
+    const nanRun = mergeSettings(defaults, {
+      fonts: { monospaceLineHeight: Number.NaN },
+    });
+    assert.strictEqual(
+      nanRun.settings.fonts.monospaceLineHeight,
+      defaults.fonts.monospaceLineHeight,
+    );
+    assert.strictEqual(nanRun.problems.length, 1);
+  });
 });

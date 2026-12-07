@@ -37,4 +37,18 @@ suite('Pool of the surfaces cells are drawn on', () => {
     assert.deepStrictEqual(log, ['surface 1 rested', 'surface 2 dropped']);
     assert.strictEqual(surfaces.taken(), first);
   });
+
+  test('drops any cached spare on dispose and immediately drops surfaces returned afterwards', () => {
+    const { log, surfaces } = pool();
+    const first = surfaces.taken();
+    const second = surfaces.taken();
+    surfaces.givenBack(first);
+    surfaces.dispose();
+    surfaces.givenBack(second);
+    assert.deepStrictEqual(log, [
+      'surface 1 rested',
+      'surface 1 dropped',
+      'surface 2 dropped',
+    ]);
+  });
 });

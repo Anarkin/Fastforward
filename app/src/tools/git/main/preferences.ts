@@ -1,9 +1,7 @@
 import type { DiffLayout, GitToWebviewOf } from '../shared/protocol';
-import type { GitSettings } from '../shared/settings';
+import { autoFetchMinutesBounds, type GitSettings } from '../shared/settings';
 import type { DiffSettings } from '../../../components/diff/shared/settings';
 import type { UserSettings } from '../../../shell/main/userSettings';
-
-const maxAutoFetchMinutes = Math.floor((2 ** 31 - 1) / 60_000);
 
 export class GitPreferences {
   constructor(private readonly userSettings: UserSettings) {}
@@ -33,10 +31,8 @@ export class GitPreferences {
   }
 
   private get fetchMinutes(): number {
-    return Math.min(
-      Math.max(0, this.settings.autoFetchMinutes),
-      maxAutoFetchMinutes,
-    );
+    const [min, max] = autoFetchMinutesBounds;
+    return Math.min(Math.max(min, this.settings.autoFetchMinutes), max);
   }
 
   get autoFetchMinutes(): number {

@@ -1,4 +1,5 @@
-import { messageOf } from '../../lib/shared/errors';
+import { createHash } from 'node:crypto';
+import { hasCode, messageOf } from '../../lib/shared/errors';
 import { toolSettingProblems } from '../shared/tools';
 import { strings } from '../../lib/shared/strings';
 import type { Sentence } from '../../lib/shared/sentences';
@@ -18,12 +19,13 @@ export class UserSettings {
   private broken = false;
   private issues: readonly Sentence[] = [];
   private writing: Promise<void> = Promise.resolve();
+  private saveToken = 0;
   private readonly unsaved = new Map<
     string,
     {
       readonly keys: readonly string[];
       readonly value: unknown;
-      readonly saves: number;
+      readonly token: number;
     }
   >();
 
@@ -67,7 +69,7 @@ export class UserSettings {
       this.issues = [...problems, ...toolSettingProblems(settings.tools)];
       return;
     }
-    const text = readText(this.file);
+    const text = readTextWithRetries(this.file);
     this.broken = false;
     if (text instanceof Error) {
       this.broken = true;
@@ -137,22 +139,27 @@ export class UserSettings {
       return Promise.resolve();
     }
     const key = keys.join('.');
-    this.unsaved.set(key, {
-      keys,
-      value,
-      saves: (this.unsaved.get(key)?.saves ?? 0) + 1,
-    });
+    const token = ++this.saveToken;
+    this.unsaved.set(key, { keys, value, token });
     this.writing = this.writing
       .catch(() => undefined)
-      .then(() =>
-        writtenOver(file, (latest) => this.withSetting(latest, keys, value)),
-      )
-      .finally(() => {
-        const unsaved = this.unsaved.get(key);
-        if (unsaved === undefined || unsaved.saves <= 1) {
-          this.unsaved.delete(key);
-        } else {
-          this.unsaved.set(key, { ...unsaved, saves: unsaved.saves - 1 });
+      .then(async () => {
+        try {
+          const saved = await writtenOver(file, (latest) =>
+            this.withSetting(latest, keys, value),
+          );
+          if (this.unsaved.get(key)?.token === token) {
+            this.unsaved.delete(key);
+          }
+          if (!saved) {
+            this.read();
+          }
+        } catch (error) {
+          if (this.unsaved.get(key)?.token === token) {
+            this.unsaved.delete(key);
+          }
+          this.read();
+          throw error;
         }
       });
     return this.writing;
@@ -183,9 +190,28 @@ export class UserSettings {
   }
 }
 
+const readHeldRetries: readonly number[] = [10, 20, 40];
+
+const waitLock = new Int32Array(new SharedArrayBuffer(4));
+
+function readTextWithRetries(file: string): string | Error | undefined {
+  let text = readText(file);
+  for (const delay of readHeldRetries) {
+    if (!(text instanceof Error) || !isHeld(text)) {
+      return text;
+    }
+    Atomics.wait(waitLock, 0, 0, delay);
+    text = readText(file);
+  }
+  return text;
+}
+
 function writtenIn(file: string): Json | undefined {
   const text = readText(file);
   if (text instanceof Error) {
+    if (isHeld(text)) {
+      throw text;
+    }
     return undefined;
   }
   if (text === undefined || text.trim() === '') {
@@ -203,11 +229,16 @@ class ChangedMeanwhile extends Error {}
 
 async function stampOf(file: string): Promise<string | undefined> {
   try {
-    const { size, mtimeNs, ino } = await fs.promises.stat(file, {
-      bigint: true,
-    });
-    return `${size} ${mtimeNs} ${ino}`;
-  } catch {
+    const [{ size, mtimeNs, ino }, bytes] = await Promise.all([
+      fs.promises.stat(file, { bigint: true }),
+      fs.promises.readFile(file),
+    ]);
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    return `${size} ${mtimeNs} ${ino} ${digest}`;
+  } catch (error) {
+    if (isHeld(error)) {
+      throw error;
+    }
     return undefined;
   }
 }
@@ -215,35 +246,38 @@ async function stampOf(file: string): Promise<string | undefined> {
 async function writtenOver(
   file: string,
   changed: (latest: Json) => Json,
-): Promise<void> {
+): Promise<boolean> {
   for (const delay of [...heldRetries, undefined]) {
-    const stamp = await stampOf(file);
-    const latest = writtenIn(file);
-    if (latest === undefined) {
-      return;
-    }
     try {
+      const stamp = await stampOf(file);
+      const latest = writtenIn(file);
+      if (latest === undefined) {
+        return false;
+      }
       await writeAtomically(
         file,
         `${JSON.stringify(changed(latest), undefined, 2)}\n`,
         [],
-        async (target, beside) => {
+        async (target) => {
           if ((await stampOf(target)) !== stamp) {
             throw new ChangedMeanwhile();
           }
-          await fs.promises.rename(beside, target);
-          return true;
         },
       );
-      return;
+      return true;
     } catch (error) {
       if (
         delay === undefined ||
-        !(isHeld(error) || error instanceof ChangedMeanwhile)
+        !(
+          isHeld(error) ||
+          error instanceof ChangedMeanwhile ||
+          hasCode(error, 'EEXIST')
+        )
       ) {
         throw error;
       }
     }
     await new Promise((resolve) => setTimeout(resolve, delay));
   }
+  return false;
 }

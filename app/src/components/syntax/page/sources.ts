@@ -259,6 +259,7 @@ export function startColoring(
   publish: () => void,
   later: (run: () => void) => void = (run) => setTimeout(run),
   entire?: EntireColors,
+  onFailed?: (error: unknown) => void,
 ): () => void {
   let current = true;
   let job = 0;
@@ -301,6 +302,12 @@ export function startColoring(
         } else {
           job += 1;
           work(highlighter, uncachedSources(sources, ranges, entire));
+        }
+      },
+      (error: unknown) => {
+        if (current) {
+          current = false;
+          onFailed?.(error);
         }
       },
     );

@@ -13,6 +13,7 @@ export type ReplaceFile = (
 
 export interface Saving {
   readonly replaceFile?: ReplaceFile;
+  readonly beforeCommit?: (target: string) => Promise<void>;
   readonly overwriteReadOnly?: boolean;
   readonly freeBytes?: (folder: string) => Promise<number>;
   readonly heldRetries?: readonly number[];
@@ -249,13 +250,16 @@ async function replaced(
   saving: Saving,
 ): Promise<Saved> {
   if (stat.nlink > 1 || ownedByAnother(stat)) {
+    await saving.beforeCommit?.(target);
     return writtenInPlace(target, stat, bytes, saving);
   }
   const beside = await writtenBeside(target, bytes, stat);
   if (beside === undefined) {
+    await saving.beforeCommit?.(target);
     return writtenInPlace(target, stat, bytes, saving);
   }
   try {
+    await saving.beforeCommit?.(target);
     if (saving.replaceFile !== undefined) {
       if (await saving.replaceFile(target, beside)) {
         return 'replaced';
@@ -283,10 +287,12 @@ async function created(
 ): Promise<Saved> {
   const beside = await writtenBeside(target, bytes);
   if (beside === undefined) {
+    await saving.beforeCommit?.(target);
     await fs.promises.writeFile(target, bytes, { flag: 'wx' });
     return 'created';
   }
   try {
+    await saving.beforeCommit?.(target);
     await renamed(beside, target, saving);
   } catch (error) {
     await fs.promises.rm(beside, { force: true }).catch(() => undefined);

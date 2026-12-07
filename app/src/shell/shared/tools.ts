@@ -4,11 +4,15 @@ import {
   type GitToHost,
   type GitToWebview,
 } from '../../tools/git/shared/protocol';
-import type { GitSettings } from '../../tools/git/shared/settings';
+import {
+  autoFetchMinutesBounds,
+  type GitSettings,
+} from '../../tools/git/shared/settings';
 import type { DiffSettings } from '../../components/diff/shared/settings';
 import {
   editorCharsets,
   editorEndings,
+  indentSizeBounds,
   indentStyles,
   type EditorSettings,
 } from '../../tools/editor/shared/settings';
@@ -41,7 +45,11 @@ import type {
   TerminalToHost,
   TerminalToWebview,
 } from '../../tools/terminal/shared/protocol';
-import type { TerminalSettings } from '../../tools/terminal/shared/settings';
+import {
+  contrastRatioBounds,
+  scrollbackBounds,
+  type TerminalSettings,
+} from '../../tools/terminal/shared/settings';
 
 export const tools = [
   'terminal',
@@ -175,6 +183,14 @@ export const toolSettingListKinds: ReadonlyMap<string, 'string'> = new Map([
 export const toolSettingStandIns: ReadonlyMap<string, readonly string[]> =
   new Map<string, readonly string[]>([
     ['tools.commander.fileColors[].extensions', groupStandIns],
+  ]);
+
+export const toolSettingBounds: ReadonlyMap<string, readonly [number, number]> =
+  new Map<string, readonly [number, number]>([
+    ['tools.editor.indentSize', indentSizeBounds],
+    ['tools.terminal.scrollback', scrollbackBounds],
+    ['tools.terminal.minimumContrastRatio', contrastRatioBounds],
+    ['tools.git.autoFetchMinutes', autoFetchMinutesBounds],
   ]);
 
 export function toolSettingProblems(settings: ToolSettings): Sentence[] {
