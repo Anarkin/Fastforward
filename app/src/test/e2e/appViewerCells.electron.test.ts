@@ -139,6 +139,16 @@ suite('App viewer drawn as cells', () => {
       text: { wordWrap, highlightOccurrences },
     });
     await show('viewer');
+    if ((await seenSelected(page)).length > 0) {
+      const origin = await cellPoint(page, 0, 0);
+      await page.mouse.click(origin.x, origin.y);
+      await waitFor(
+        async () =>
+          (await seenSelected(page)).length === 0 &&
+          (await seenMarked(page, 'occurrence')).length === 0,
+        'the previous selection cleared in the viewer',
+      );
+    }
   };
 
   const bothTools = async (wordWrap: boolean) => {
