@@ -55,7 +55,11 @@ export interface SpawnerPort {
   on(event: 'message', listener: (message: ToSpawner) => void): unknown;
 }
 
-export function serveGitSpawns(port: SpawnerPort, held: ProcessHolder): void {
+export function serveGitSpawns(
+  port: SpawnerPort,
+  held: ProcessHolder,
+  stop: typeof stopTree = stopTree,
+): void {
   const children = new Map<number, ChildProcess>();
   const failed = (id: number, error: unknown) =>
     port.postMessage({
@@ -93,7 +97,12 @@ export function serveGitSpawns(port: SpawnerPort, held: ProcessHolder): void {
       });
     }
     child.stdin?.on('error', () => undefined);
-    child.on('error', (error) => failed(id, error));
+    child.on('error', (error) => {
+      if (child.pid === undefined) {
+        children.delete(id);
+      }
+      failed(id, error);
+    });
     child.on('exit', (code, signal) =>
       port.postMessage({ type: 'exit', id, code, signal }),
     );
@@ -104,12 +113,16 @@ export function serveGitSpawns(port: SpawnerPort, held: ProcessHolder): void {
   };
   const stopped = async (id: number) => {
     const child = children.get(id);
-    if (child !== undefined) {
-      child.stdout?.destroy();
-      child.stderr?.destroy();
-      await stopTree(child, process.platform, held);
+    try {
+      if (child !== undefined) {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        await stop(child, process.platform, held);
+      }
+    } catch {
+    } finally {
+      port.postMessage({ type: 'stopped', id });
     }
-    port.postMessage({ type: 'stopped', id });
   };
   port.on('message', (message) => {
     switch (message.type) {

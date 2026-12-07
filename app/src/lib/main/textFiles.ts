@@ -1,8 +1,8 @@
 import { fs } from './files';
 import * as path from 'node:path';
-import { saveFile, type ReplaceFile } from './fileSaving';
+import { heldRetries, saveFile, type ReplaceFile } from './fileSaving';
 
-export const heldRetries = [10, 20, 40, 80, 160, 320, 640];
+export { heldRetries };
 
 export async function writeAtomically(
   file: string,

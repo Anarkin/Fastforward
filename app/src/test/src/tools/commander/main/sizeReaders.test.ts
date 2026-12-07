@@ -72,6 +72,15 @@ suite('Reading the sizes in a folder', () => {
       folders: [],
     });
     assert.strictEqual(read(path.join(folder, 'gone')), undefined);
+    let checks = 0;
+    assert.strictEqual(
+      read(folder, () => {
+        checks += 1;
+        return checks >= 2;
+      }),
+      undefined,
+    );
+    assert.strictEqual(checks, 2);
   });
 
   test.runIf(process.platform === 'win32')(
@@ -145,5 +154,44 @@ suite('Reading the sizes in a folder', () => {
 
     mode = 'empty';
     assert.deepStrictEqual(read('C:\\fake'), { bytes: 0, folders: [] });
+  });
+
+  test('stops enumerating and closes the Win32 handle when cooperative stop is signalled', () => {
+    let closed = 0;
+    let calls = 0;
+    let stopNow = false;
+    const fakeKoffi: DirectoryKoffi = {
+      load: () => ({
+        func: (signature: string) => {
+          if (signature.includes('CreateFileW')) {
+            return () => 1n;
+          }
+          if (signature.includes('CloseHandle')) {
+            return () => {
+              closed += 1;
+              return 1;
+            };
+          }
+          return (...args: unknown[]) => {
+            calls += 1;
+            const status = args[4];
+            const page = args[5];
+            assert.ok(Buffer.isBuffer(status));
+            assert.ok(Buffer.isBuffer(page));
+            const end = writeRecord(page, 0, 0, 'a.bin', 10);
+            status.writeBigUInt64LE(BigInt(end), 8);
+            stopNow = true;
+            return 0;
+          };
+        },
+      }),
+    };
+    const read = windowsSizeReader(fakeKoffi);
+    assert.strictEqual(
+      read('C:\\fake', () => stopNow),
+      undefined,
+    );
+    assert.strictEqual(calls, 1);
+    assert.strictEqual(closed, 1);
   });
 });

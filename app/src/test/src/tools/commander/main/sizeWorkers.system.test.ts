@@ -94,6 +94,32 @@ suite('Walking folders in worker threads', () => {
     }
   });
 
+  test('stops an in-flight walk cooperatively when aborted and resolves nothing walked', async () => {
+    const workers = sizeWorkers(built, koffi);
+    assert.ok(workers);
+    try {
+      const stopping = new AbortController();
+      const walking = workers.walk(
+        {
+          folders: Array.from({ length: 6 }, (_, top) =>
+            path.join(tree, `top${top}`),
+          ),
+          asked: true,
+        },
+        stopping.signal,
+      );
+      stopping.abort();
+      assert.deepStrictEqual(await walking, {
+        bytes: 0,
+        unread: 0,
+        unreadable: false,
+        rest: [],
+      });
+    } finally {
+      workers.close();
+    }
+  });
+
   test('refuses every walk once closed', async () => {
     const workers = sizeWorkers(built, koffi);
     assert.ok(workers);

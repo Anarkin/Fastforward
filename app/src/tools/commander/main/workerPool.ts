@@ -4,6 +4,7 @@ import { appFs } from '../../../lib/main/appFiles';
 import { workerCount } from '../shared/workers';
 
 const idleMillis = 30_000;
+const cooperativeCloseMillis = 500;
 
 type Unanswered = 'aborted' | 'lost' | 'closed';
 
@@ -20,20 +21,28 @@ export interface WorkerPool<Ask, Answer> {
   readonly close: () => void;
 }
 
+export interface WorkerPoolOptions {
+  readonly cooperative?: boolean;
+}
+
 interface Thread<Ask, Answer> {
   readonly worker: Worker;
   task: PooledTask<Ask, Answer> | undefined;
+  draining: boolean;
+  closeTimer: NodeJS.Timeout | undefined;
 }
 
 export function workerPool<Ask, Answer>(
   folder: string,
   workerFile: string,
   workerData?: unknown,
+  options: WorkerPoolOptions = {},
 ): WorkerPool<Ask, Answer> | undefined {
   const file = path.join(folder, workerFile);
   if (!appFs.existsSync(file)) {
     return undefined;
   }
+  const cooperative = options.cooperative === true;
   let code: string | undefined;
   const threads: Thread<Ask, Answer>[] = [];
   const queue: PooledTask<Ask, Answer>[] = [];
@@ -42,7 +51,11 @@ export function workerPool<Ask, Answer>(
 
   const rest = () => {
     clearTimeout(resting);
-    if (queue.length > 0 || threads.some((thread) => thread.task)) {
+    if (
+      closed ||
+      queue.length > 0 ||
+      threads.some((thread) => thread.task !== undefined || thread.draining)
+    ) {
       return;
     }
     resting = setTimeout(() => {
@@ -60,20 +73,39 @@ export function workerPool<Ask, Answer>(
       ...(workerData !== undefined && { workerData }),
     });
     worker.unref();
-    const thread: Thread<Ask, Answer> = { worker, task: undefined };
+    const thread: Thread<Ask, Answer> = {
+      worker,
+      task: undefined,
+      draining: false,
+      closeTimer: undefined,
+    };
     worker.on('message', (answer: Answer) => {
+      if (thread.draining) {
+        thread.draining = false;
+        clearTimeout(thread.closeTimer);
+        thread.closeTimer = undefined;
+        if (closed) {
+          void thread.worker.terminate();
+          return;
+        }
+        next();
+        return;
+      }
       const { task } = thread;
       thread.task = undefined;
       task?.answered(answer);
       next();
     });
     const lost = () => {
+      clearTimeout(thread.closeTimer);
+      thread.closeTimer = undefined;
       const at = threads.indexOf(thread);
       if (at !== -1) {
         threads.splice(at, 1);
       }
       const { task } = thread;
       thread.task = undefined;
+      thread.draining = false;
       task?.unanswered('lost');
       next();
     };
@@ -90,7 +122,7 @@ export function workerPool<Ask, Answer>(
         continue;
       }
       const thread =
-        threads.find((each) => each.task === undefined) ??
+        threads.find((each) => each.task === undefined && !each.draining) ??
         (threads.length < workerCount && !closed ? spawn() : undefined);
       if (thread === undefined) {
         queue.unshift(task);
@@ -124,8 +156,17 @@ export function workerPool<Ask, Answer>(
       }
       const running = threads.find((thread) => thread.task === task);
       if (running !== undefined) {
+        running.task = undefined;
+        if (cooperative) {
+          running.draining = true;
+          task.unanswered('aborted');
+          next();
+          return;
+        }
         threads.splice(threads.indexOf(running), 1);
+        task.unanswered('aborted');
         void running.worker.terminate();
+        next();
       }
     },
     close: () => {
@@ -135,7 +176,19 @@ export function workerPool<Ask, Answer>(
         task.unanswered('closed');
       }
       for (const thread of threads.splice(0)) {
-        void thread.worker.terminate();
+        const { task } = thread;
+        thread.task = undefined;
+        const busy = task !== undefined || thread.draining;
+        task?.unanswered('closed');
+        if (cooperative && busy) {
+          thread.draining = true;
+          thread.closeTimer = setTimeout(() => {
+            void thread.worker.terminate();
+          }, cooperativeCloseMillis);
+          thread.closeTimer.unref();
+        } else {
+          void thread.worker.terminate();
+        }
       }
     },
   };

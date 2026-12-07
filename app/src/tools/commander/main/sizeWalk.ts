@@ -26,11 +26,15 @@ export type SizeReader = (
   folder: string,
 ) => SizeRead | undefined | Promise<SizeRead | undefined>;
 
+export interface StopSignal {
+  readonly aborted: boolean;
+}
+
 export async function walkFolders(
   { folders, asked }: SizeWalk,
   read: SizeReader,
   budgetMillis: number,
-  signal?: AbortSignal,
+  signal?: StopSignal,
   now: () => number = () => performance.now(),
 ): Promise<SizeWalked> {
   const until = now() + budgetMillis;
@@ -41,11 +45,17 @@ export async function walkFolders(
   let unreadable = false;
   let first = true;
   do {
+    if (stopped()) {
+      break;
+    }
     const folder = stack.pop();
     if (folder === undefined) {
       break;
     }
     const found = await read(folder);
+    if (stopped() && found === undefined) {
+      break;
+    }
     if (found === undefined && first && asked) {
       unreadable = true;
     } else if (found === undefined) {

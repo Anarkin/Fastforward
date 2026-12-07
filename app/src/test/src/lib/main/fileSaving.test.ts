@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterEach, beforeEach, suite, test } from 'vitest';
+import { afterEach, beforeEach, suite, test, vi } from 'vitest';
 import {
   KeptBeside,
   NoRoomToSave,
@@ -39,6 +39,7 @@ suite('Saving a file', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     removeFolder(folder);
   });
 
@@ -258,4 +259,115 @@ suite('Saving a file', () => {
       markHidden(file, false);
     },
   );
+
+  test('opens temporary replacement files with 0o600, measures temp names by UTF-8 bytes, and falls back to short names on ENAMETOOLONG', async () => {
+    const unicode = path.join(folder, `${'字'.repeat(83)}.txt`);
+    fs.writeFileSync(unicode, 'old');
+    const opened: { readonly path: string; readonly mode: unknown }[] = [];
+    const open = fs.promises.open.bind(fs.promises);
+    const openSpy = vi
+      .spyOn(fs.promises, 'open')
+      .mockImplementation((target, flags, mode) => {
+        opened.push({ path: String(target), mode });
+        return open(target, flags, mode);
+      });
+    await saveFile(unicode, bytes('new'));
+    assert.strictEqual(opened.length, 1);
+    assert.strictEqual(opened[0]?.mode, 0o600);
+    const tempName = path.basename(opened[0]?.path ?? '');
+    assert.ok(tempName.startsWith('.saving-'));
+    assert.ok(Buffer.byteLength(tempName, 'utf8') <= 255);
+    openSpy.mockRestore();
+
+    fs.writeFileSync(file, 'old');
+    const attempts: string[] = [];
+    let failFirst = true;
+    vi.spyOn(fs.promises, 'open').mockImplementation((target, flags, mode) => {
+      attempts.push(path.basename(String(target)));
+      if (failFirst) {
+        failFirst = false;
+        return Promise.reject(
+          Object.assign(new Error('name too long'), { code: 'ENAMETOOLONG' }),
+        );
+      }
+      return open(target, flags, mode);
+    });
+    assert.strictEqual(await saveFile(file, bytes('short')), 'replaced');
+    assert.strictEqual(attempts.length, 2);
+    assert.ok(attempts[0]?.startsWith('.notes.txt.saving-'));
+    assert.ok(attempts[1]?.startsWith('.saving-'));
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), 'short');
+  });
+
+  test.skipIf(windows)(
+    'preserves file mode even when a custom replaceFile callback performs the rename',
+    async () => {
+      for (const mode of [0o600, 0o751]) {
+        fs.writeFileSync(file, 'old');
+        fs.chmodSync(file, mode);
+        await saveFile(file, bytes('new'), {
+          replaceFile: async (target, beside) => {
+            await fs.promises.rename(beside, target);
+            return true;
+          },
+        });
+        assert.strictEqual(fs.statSync(file).mode & 0o777, mode);
+      }
+    },
+  );
+
+  test('fails cleanly on zero-byte writes, non-ENOENT stat errors, and cleanup errors without masking the primary error', async () => {
+    fs.writeFileSync(file, 'old');
+    const open = fs.promises.open.bind(fs.promises);
+    const openSpy = vi
+      .spyOn(fs.promises, 'open')
+      .mockImplementation(async (target, flags, mode) => {
+        const handle = await open(target, flags, mode);
+        vi.spyOn(handle, 'write').mockResolvedValue({
+          bytesWritten: 0,
+          buffer: '',
+        });
+        return handle;
+      });
+    await assert.rejects(saveFile(file, bytes('new')));
+    openSpy.mockRestore();
+
+    const stat = fs.promises.stat.bind(fs.promises);
+    let failNextStat = false;
+    const statSpy = vi
+      .spyOn(fs.promises, 'stat')
+      .mockImplementation((target, options) => {
+        if (failNextStat && String(target) === file) {
+          failNextStat = false;
+          return Promise.reject(
+            Object.assign(new Error('denied'), { code: 'EACCES' }),
+          );
+        }
+        return stat(target, options);
+      });
+    const renameSpy = vi.spyOn(fs.promises, 'rename');
+    await assert.rejects(
+      saveFile(file, bytes('new'), {
+        replaceFile: () => {
+          failNextStat = true;
+          return Promise.resolve(false);
+        },
+      }),
+      { code: 'EACCES' },
+    );
+    assert.strictEqual(renameSpy.mock.calls.length, 0);
+    statSpy.mockRestore();
+    renameSpy.mockRestore();
+
+    const primary = Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+    vi.spyOn(fs.promises, 'rm').mockRejectedValue(
+      Object.assign(new Error('rm failed'), { code: 'EIO' }),
+    );
+    await assert.rejects(
+      saveFile(file, bytes('new'), {
+        replaceFile: () => Promise.reject(primary),
+      }),
+      (error: unknown) => error === primary,
+    );
+  });
 });

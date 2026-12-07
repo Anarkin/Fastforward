@@ -22,7 +22,10 @@ import {
   shareAll,
 } from './windowsDirectory';
 
-export type FolderReader = (folder: string) => SizeRead | undefined;
+export type FolderReader = (
+  folder: string,
+  stopped?: () => boolean,
+) => SizeRead | undefined;
 
 function statsOf(file: string): Stats | undefined {
   try {
@@ -33,7 +36,10 @@ function statsOf(file: string): Stats | undefined {
 }
 
 export function nodeSizeReader(): FolderReader {
-  return (folder) => {
+  return (folder, stopped) => {
+    if (stopped?.() === true) {
+      return undefined;
+    }
     let found: Dirent[];
     try {
       found = fs.readdirSync(folder, { withFileTypes: true });
@@ -43,6 +49,9 @@ export function nodeSizeReader(): FolderReader {
     let bytes = 0;
     const folders: string[] = [];
     for (const each of found) {
+      if (stopped?.() === true) {
+        return undefined;
+      }
       const inside = path.join(folder, each.name);
       if (each.isDirectory()) {
         folders.push(inside);
@@ -73,7 +82,10 @@ export function windowsSizeReader(koffi: DirectoryKoffi): FolderReader {
   const queryDirectory = ntdll.func(queryDirectorySignature);
   const status = Buffer.alloc(16);
   const page = Buffer.alloc(pageSize);
-  return (folder) => {
+  return (folder, stopped) => {
+    if (stopped?.() === true) {
+      return undefined;
+    }
     const handle: unknown = createFile(
       path.toNamespacedPath(folder),
       listDirectory,
@@ -90,6 +102,9 @@ export function windowsSizeReader(koffi: DirectoryKoffi): FolderReader {
       let bytes = 0;
       const folders: string[] = [];
       for (let restart = true; ; restart = false) {
+        if (stopped?.() === true) {
+          return undefined;
+        }
         status.fill(0);
         const result = Number(
           queryDirectory(
@@ -106,6 +121,9 @@ export function windowsSizeReader(koffi: DirectoryKoffi): FolderReader {
             restart,
           ),
         );
+        if (stopped?.() === true) {
+          return undefined;
+        }
         if (result === noMoreFiles || result === noSuchFile) {
           return { bytes, folders };
         }

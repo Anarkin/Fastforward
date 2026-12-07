@@ -1,4 +1,5 @@
 import * as assert from 'node:assert';
+import { EventEmitter } from 'node:events';
 import * as path from 'node:path';
 import { suite, test, vi } from 'vitest';
 import {
@@ -14,6 +15,16 @@ const taskkill = path.join(
 
 function runningChild() {
   return { pid: 4321, exitCode: null, signalCode: null, kill: () => true };
+}
+
+function emitterChild() {
+  const emitter = new EventEmitter();
+  return {
+    ...runningChild(),
+    emitter,
+    once: (event: 'exit', listener: () => void) =>
+      emitter.once(event, listener),
+  };
 }
 
 function recorded() {
@@ -136,12 +147,61 @@ suite('Stopping a process and what it started', () => {
     assert.deepStrictEqual(unstarted.events, ['held 4321', 'released 4321']);
   });
 
-  test('starts no taskkill for a process it cannot hold, as its id may name another process by then', async () => {
+  test('starts no taskkill for a process it cannot hold, as its id may name another process by then, and falls back to child.kill', async () => {
     const { events, start } = recorded();
+    let killed = 0;
 
-    await stopTree(runningChild(), 'win32', () => undefined, start);
+    await stopTree(
+      {
+        ...runningChild(),
+        kill: () => {
+          killed += 1;
+          return true;
+        },
+      },
+      'win32',
+      () => undefined,
+      start,
+    );
 
     assert.deepStrictEqual(events, []);
+    assert.strictEqual(killed, 1);
+  });
+
+  test('escalates to SIGKILL on POSIX if the process has not exited after treeStopWait, cancelling on exit or when escalate is false', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const killed: unknown[][] = [];
+    const kill = vi.spyOn(process, 'kill').mockImplementation((...args) => {
+      killed.push(args);
+      return true;
+    });
+    try {
+      const { held, start } = recorded();
+      const stuck = emitterChild();
+      await stopTree(stuck, 'linux', held, start);
+      assert.deepStrictEqual(killed, [[-4321, 'SIGTERM']]);
+      await vi.advanceTimersByTimeAsync(treeStopWait);
+      assert.deepStrictEqual(killed, [
+        [-4321, 'SIGTERM'],
+        [-4321, 'SIGKILL'],
+      ]);
+
+      killed.length = 0;
+      const exiting = emitterChild();
+      await stopTree(exiting, 'linux', held, start);
+      exiting.emitter.emit('exit');
+      await vi.advanceTimersByTimeAsync(treeStopWait);
+      assert.deepStrictEqual(killed, [[-4321, 'SIGTERM']]);
+
+      killed.length = 0;
+      const noEscalate = emitterChild();
+      await stopTree(noEscalate, 'linux', held, start, false);
+      await vi.advanceTimersByTimeAsync(treeStopWait);
+      assert.deepStrictEqual(killed, [[-4321, 'SIGTERM']]);
+    } finally {
+      kill.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   test('neither holds nor stops a process that has ended, was ended by a signal or never started', async () => {

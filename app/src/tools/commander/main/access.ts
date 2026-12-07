@@ -65,10 +65,10 @@ export interface CommanderAccess {
   readonly connectTransfer: ConnectTransfer;
   readonly archives?: ArchiveAccess;
   readonly viewedCopies?: string;
-  readonly sizeWalker?: SizeWalker;
+  readonly sizeWalker?: SizeWalker & { readonly close?: () => void };
   readonly root: string;
   readonly home?: string;
   readonly variable?: (name: string) => string | undefined;
   readonly knownFolder?: (name: string) => Promise<string | undefined>;
-  readonly contentReader?: ContentReader;
+  readonly contentReader?: ContentReader & { readonly close?: () => void };
 }

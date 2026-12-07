@@ -5,7 +5,9 @@ import type { ProcessHolder } from './processHold';
 type StoppableTree = Pick<
   ChildProcess,
   'pid' | 'exitCode' | 'signalCode' | 'kill'
->;
+> & {
+  readonly once?: (event: 'exit', listener: () => void) => unknown;
+};
 
 export const treeStopWait = 5000;
 
@@ -21,6 +23,7 @@ export async function stopTree(
   platform: NodeJS.Platform,
   held: ProcessHolder,
   start: ProgramStarter = execFile,
+  escalate = true,
 ): Promise<void> {
   if (
     child.exitCode !== null ||
@@ -33,6 +36,7 @@ export async function stopTree(
   if (platform === 'win32') {
     const release = held(pid);
     if (release === undefined) {
+      child.kill();
       return;
     }
     try {
@@ -62,9 +66,21 @@ export async function stopTree(
     }
     return;
   }
-  try {
-    process.kill(-pid, 'SIGTERM');
-  } catch {
-    child.kill();
+  const sendSignal = (signal: NodeJS.Signals) => {
+    try {
+      process.kill(-pid, signal);
+    } catch {
+      child.kill(signal);
+    }
+  };
+  sendSignal('SIGTERM');
+  if (escalate && child.once !== undefined) {
+    const killer = setTimeout(() => {
+      if (child.exitCode === null && child.signalCode === null) {
+        sendSignal('SIGKILL');
+      }
+    }, treeStopWait);
+    killer.unref();
+    child.once('exit', () => clearTimeout(killer));
   }
 }

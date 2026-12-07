@@ -12,6 +12,7 @@ import {
   type ToSpawner,
 } from './gitSpawner';
 import { processHolderAt } from './processHold';
+import { stopTree } from './processTree';
 import { commandOf, timedGit } from './slowGit';
 
 export interface SpawnOptions {
@@ -36,17 +37,22 @@ export class GitChild extends EventEmitter {
   constructor(
     private readonly id: number,
     private readonly send: (message: ToSpawner) => void,
+    private readonly onLost?: (pid: number) => void,
   ) {
     super();
     this.stdout = this.output('stdout');
     this.stderr = this.output('stderr');
     this.stdin = new Writable({
       write: (chunk: Buffer, _encoding, done) => {
-        send({ type: 'input', id, data: chunk, end: false });
+        if (!this.closed) {
+          send({ type: 'input', id, data: chunk, end: false });
+        }
         done();
       },
       final: (done) => {
-        send({ type: 'input', id, data: undefined, end: true });
+        if (!this.closed) {
+          send({ type: 'input', id, data: undefined, end: true });
+        }
         done();
       },
     });
@@ -128,16 +134,34 @@ export class GitChild extends EventEmitter {
   }
 
   lost(): void {
+    const orphan =
+      !this.closed && this.exitCode === null && this.signalCode === null
+        ? this.pid
+        : undefined;
+    this.closed = true;
+    this.stopped = true;
+    for (const stream of [this.stdout, this.stderr]) {
+      if (!stream.destroyed) {
+        stream.push(null);
+      }
+    }
     this.started.resolve();
-    this.emit('error', new Error(strings.errors.gitStarterStopped));
     this.endStopping?.();
+    if (orphan !== undefined) {
+      this.onLost?.(orphan);
+    }
+    if (this.listenerCount('error') > 0) {
+      this.emit('error', new Error(strings.errors.gitStarterStopped));
+    }
   }
 
   private output(stream: OutputStream): Readable {
     return new Readable({
       read: () => undefined,
       destroy: (error, done) => {
-        this.send({ type: 'closeOutput', id: this.id, stream });
+        if (!this.closed) {
+          this.send({ type: 'closeOutput', id: this.id, stream });
+        }
         done(error);
       },
     });
@@ -228,6 +252,7 @@ export function gitStarter(
 ): GitStarter {
   const file = join(folder, starterFile);
   const threaded = appFs.existsSync(file);
+  const held = processHolderAt(koffi);
   const threads: Thread[] = [];
   let lastId = 0;
   const opened = (): Thread => {
@@ -253,7 +278,11 @@ export function gitStarter(
             threads.splice(at, 1);
             const orphans = [...children.values()];
             children.clear();
-            orphans.forEach((child) => child.lost());
+            for (const child of orphans) {
+              try {
+                child.lost();
+              } catch {}
+            }
           })
         : inThread(koffi, receive),
       children,
@@ -280,7 +309,15 @@ export function gitStarter(
       const id = ++lastId;
       const thread = chosen();
       const { send } = thread.connection;
-      const child = new GitChild(id, send);
+      const child = new GitChild(id, send, (pid) => {
+        void stopTree(
+          { pid, exitCode: null, signalCode: null, kill: () => false },
+          process.platform,
+          held,
+          undefined,
+          false,
+        ).catch(() => undefined);
+      });
       thread.children.set(id, child);
       thread.starting.add(id);
       send({ type: 'spawn', id, command, args, cwd, env, detached });

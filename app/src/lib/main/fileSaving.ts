@@ -4,6 +4,8 @@ import { fs } from './files';
 import type { FileHandle, Stats } from './files';
 import * as path from 'node:path';
 
+export const heldRetries = [10, 20, 40, 80, 160, 320, 640];
+
 export type ReplaceFile = (
   replaced: string,
   replacement: string,
@@ -23,9 +25,9 @@ export function isHeld(error: unknown): boolean {
 async function renamed(
   from: string,
   to: string,
-  { heldRetries = [] }: Saving,
+  { heldRetries: retries = [] }: Saving,
 ): Promise<void> {
-  for (const delay of heldRetries) {
+  for (const delay of retries) {
     try {
       await fs.promises.rename(from, to);
       return;
@@ -106,32 +108,47 @@ async function writeAll(handle: FileHandle, bytes: Uint8Array) {
       bytes.length - at,
       at,
     );
+    if (bytesWritten === 0) {
+      throw new Error(`Could not write ${bytes.length - at} remaining bytes`);
+    }
     at += bytesWritten;
   }
 }
 
 const longestName = 255;
 
-function savingName(target: string): string {
+function savingName(target: string, short = false): string {
   const tag = `.saving-${randomBytes(6).toString('hex')}`;
+  if (short) {
+    return path.join(path.dirname(target), tag);
+  }
   const named = `.${path.basename(target)}${tag}`;
   return path.join(
     path.dirname(target),
-    named.length <= longestName ? named : tag,
+    Buffer.byteLength(named, 'utf8') <= longestName ? named : tag,
   );
 }
 
 async function writtenBeside(
   target: string,
   bytes: Uint8Array,
+  stat?: Stats,
 ): Promise<string | undefined> {
+  let short = false;
   for (let tries = 0; ; tries++) {
-    const beside = savingName(target);
+    const beside = savingName(target, short);
     let handle: FileHandle;
     try {
-      handle = await fs.promises.open(beside, 'wx');
+      handle =
+        stat === undefined
+          ? await fs.promises.open(beside, 'wx')
+          : await fs.promises.open(beside, 'wx', 0o600);
     } catch (error) {
       if (codeOf(error) === 'EEXIST' && tries < 3) {
+        continue;
+      }
+      if (codeOf(error) === 'ENAMETOOLONG' && !short) {
+        short = true;
         continue;
       }
       if (refusesFiles(error)) {
@@ -139,15 +156,38 @@ async function writtenBeside(
       }
       throw error;
     }
+    let open = true;
     try {
       await writeAll(handle, bytes);
+      if (stat !== undefined && process.platform !== 'win32') {
+        const made = await handle.stat();
+        if (made.uid !== stat.uid || made.gid !== stat.gid) {
+          try {
+            await handle.chown(stat.uid, stat.gid);
+          } catch (error) {
+            if (hasCode(error, 'EPERM', 'EACCES')) {
+              open = false;
+              await handle.close().catch(() => undefined);
+              await fs.promises
+                .rm(beside, { force: true })
+                .catch(() => undefined);
+              return undefined;
+            }
+            throw error;
+          }
+        }
+        await handle.chmod(stat.mode & 0o7777);
+      }
       await handle.sync();
-    } catch (error) {
+      open = false;
       await handle.close();
-      await fs.promises.rm(beside, { force: true });
+    } catch (error) {
+      if (open) {
+        await handle.close().catch(() => undefined);
+      }
+      await fs.promises.rm(beside, { force: true }).catch(() => undefined);
       throw error;
     }
-    await handle.close();
     return beside;
   }
 }
@@ -181,11 +221,17 @@ async function writtenInPlace(
   return 'inPlace';
 }
 
-const stillThere = (file: string) =>
-  fs.promises.stat(file).then(
-    () => true,
-    () => false,
-  );
+async function stillThere(file: string): Promise<boolean> {
+  try {
+    await fs.promises.stat(file);
+    return true;
+  } catch (error) {
+    if (hasCode(error, 'ENOENT')) {
+      return false;
+    }
+    throw error;
+  }
+}
 
 async function inPlaceOfMoved(target: string, beside: string): Promise<Saved> {
   try {
@@ -205,7 +251,7 @@ async function replaced(
   if (stat.nlink > 1 || ownedByAnother(stat)) {
     return writtenInPlace(target, stat, bytes, saving);
   }
-  const beside = await writtenBeside(target, bytes);
+  const beside = await writtenBeside(target, bytes, stat);
   if (beside === undefined) {
     return writtenInPlace(target, stat, bytes, saving);
   }
@@ -220,12 +266,11 @@ async function replaced(
       await fs.promises.rm(beside, { force: true });
       return await writtenInPlace(target, stat, bytes, saving);
     }
-    await fs.promises.chmod(beside, stat.mode & 0o7777);
     await renamed(beside, target, saving);
     return 'replaced';
   } catch (error) {
     if (!(error instanceof KeptBeside)) {
-      await fs.promises.rm(beside, { force: true });
+      await fs.promises.rm(beside, { force: true }).catch(() => undefined);
     }
     throw error;
   }
@@ -244,7 +289,7 @@ async function created(
   try {
     await renamed(beside, target, saving);
   } catch (error) {
-    await fs.promises.rm(beside, { force: true });
+    await fs.promises.rm(beside, { force: true }).catch(() => undefined);
     throw error;
   }
   return 'created';
@@ -273,7 +318,9 @@ export async function saveFile(
     saved = await replaced(target, stat, bytes, saving);
   } catch (error) {
     if (!(error instanceof KeptBeside)) {
-      await fs.promises.chmod(target, stat.mode & 0o7777);
+      await fs.promises
+        .chmod(target, stat.mode & 0o7777)
+        .catch(() => undefined);
     }
     throw error;
   }

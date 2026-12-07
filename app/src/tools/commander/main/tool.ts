@@ -280,10 +280,14 @@ export class CommanderTool implements Tool<'commander'> {
     this.copies.copiesWatched.clear();
     for (const pane of this.sides.allPanes()) {
       this.flat.endFlat(pane);
+      this.sizes.endSizing(pane);
+      this.duplicates.endDuplicates(pane);
     }
     for (const page of this.sides.shown.keys()) {
       this.sides.stopShowing(page);
     }
+    this.access.sizeWalker?.close?.();
+    this.access.contentReader?.close?.();
     this.elevation.close();
   }
 

@@ -1,7 +1,8 @@
 import { createRequire } from 'node:module';
 import { parentPort, workerData } from 'node:worker_threads';
 import type { load } from 'koffi';
-import { walkFolders, type SizeWalk } from './sizeWalk';
+import { walkFolders } from './sizeWalk';
+import type { SizeWorkerAsk } from './sizeWorkers';
 import {
   nodeSizeReader,
   windowsSizeReader,
@@ -10,8 +11,26 @@ import {
 
 const budgetMillis = 50;
 
-function readerFor(koffi: unknown): FolderReader {
-  if (typeof koffi !== 'string') {
+function configOf(data: unknown): {
+  readonly koffi: string | undefined;
+  readonly closing: Int32Array | undefined;
+} {
+  if (typeof data !== 'object' || data === null) {
+    return { koffi: undefined, closing: undefined };
+  }
+  const koffi: unknown = 'koffi' in data ? data.koffi : undefined;
+  const closing: unknown = 'closing' in data ? data.closing : undefined;
+  return {
+    koffi: typeof koffi === 'string' ? koffi : undefined,
+    closing:
+      closing instanceof SharedArrayBuffer
+        ? new Int32Array(closing)
+        : undefined,
+  };
+}
+
+function readerFor(koffi: string | undefined): FolderReader {
+  if (koffi === undefined) {
     return nodeSizeReader();
   }
   const loaded: { readonly load: typeof load } = createRequire(koffi)(koffi);
@@ -20,10 +39,20 @@ function readerFor(koffi: unknown): FolderReader {
 
 if (parentPort !== null) {
   const port = parentPort;
-  const read = readerFor(Reflect.get(Object(workerData), 'koffi'));
-  port.on('message', (walk: SizeWalk) => {
-    void walkFolders(walk, read, budgetMillis).then((walked) =>
-      port.postMessage(walked),
-    );
+  const { koffi, closing } = configOf(workerData);
+  const read = readerFor(koffi);
+  port.on('message', (walk: SizeWorkerAsk) => {
+    const taskStop =
+      walk.stop instanceof SharedArrayBuffer
+        ? new Int32Array(walk.stop)
+        : undefined;
+    const stopped = () =>
+      (closing !== undefined && Atomics.load(closing, 0) !== 0) ||
+      (taskStop !== undefined && Atomics.load(taskStop, 0) !== 0);
+    void walkFolders(walk, (folder) => read(folder, stopped), budgetMillis, {
+      get aborted() {
+        return stopped();
+      },
+    }).then((walked) => port.postMessage(walked));
   });
 }

@@ -67,7 +67,7 @@ import { terminalToolOf } from './terminalHost';
 import { commanderToolOf } from './commanderHost';
 import { viewerToolOf } from './viewerHost';
 import { recoveryCopies } from '../lib/main/recoveryCopies';
-import { patternWorker } from '../lib/main/patternSearch';
+import { patternWorker, type PatternSearch } from '../lib/main/patternSearch';
 import { editorToolOf } from './editorHost';
 import type { EditorTool } from '../tools/editor/main/tool';
 import { canvasToolOf } from './canvasHost';
@@ -194,6 +194,7 @@ async function start(asked: readonly string[]): Promise<void> {
   setMenu();
   const storage = new Storage(userSettings, state);
   let asking: Shell | undefined;
+  let patterns: PatternSearch | undefined;
   const quitGuard = new QuitGuard(() => asking);
   powerMonitor.on('shutdown', () => quitGuard.systemEnding());
   app.on('before-quit', () => quitGuard.quitStarts());
@@ -214,7 +215,10 @@ async function start(asked: readonly string[]): Promise<void> {
     app,
     {
       waited: { tools: () => asking?.quitWaits() ?? Promise.resolve() },
-      ending: () => asking?.quit(),
+      ending: () => {
+        asking?.quit();
+        patterns?.close();
+      },
       saved: {
         state: () => state.saved(),
         settings: () => userSettings.saved(),
@@ -361,7 +365,7 @@ async function start(asked: readonly string[]): Promise<void> {
     );
   }
   keepGitRunningWhile(() => userSettings.settings.tools.git.keepGitRunning);
-  const patterns = patternWorker(dist);
+  patterns = patternWorker(dist);
   const gitTool = gitToolOf({
     log,
     git,
