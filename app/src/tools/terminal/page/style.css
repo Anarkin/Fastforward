@@ -19,7 +19,7 @@
 .terminal-screen,
 .cell-grid-screen {
   position: absolute;
-  inset: 0 calc(var(--scrollbar-size) + var(--line-right, 0px))
+  inset: 0 calc(var(--scrollbar-across) + var(--line-right, 0px))
     var(--line-below, 0px) var(--column-line, 0px);
 }
 

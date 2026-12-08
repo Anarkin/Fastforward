@@ -90,6 +90,8 @@ body {
 .column.viewer > .path-row,
 .column.viewer > .floating-search,
 .column:has(.diff-view) > .floating-search,
+.terminal-panel,
+.column.terminal > .floating-search,
 .editor-surface,
 .diff-view {
   --scrollbar-across: var(--scrollbar-marked-size);

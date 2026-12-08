@@ -272,17 +272,46 @@ suite('Style', () => {
     }
   });
 
-  test('makes the scrollbar beside the text of the viewer, the editor and the diff, whose track marks changes and matches, as wide as scrolling.scrollbarSizeWithMarkers, its marks and the stand-in scrollers there too, every other scrollbar as wide as scrolling.scrollbarSize, and its buttons as long as those of every other', () => {
+  test('makes the scrollbar beside the text of the viewer, the editor, the diff and the terminal, whose track marks changes and matches, as wide as scrolling.scrollbarSizeWithMarkers, its marks, its floating search offset and the stand-in scrollers there too, every other scrollbar as wide as scrolling.scrollbarSize, and its buttons as long as those of every other', () => {
     for (const marked of [
       <div key="viewer" className="viewer-body" />,
       <div key="editor" className="editor-surface" />,
       <div key="diff" className="diff-view" />,
+      <div key="terminal" className="terminal-panel" />,
     ]) {
       looks(rendered(marked), {
         '--scrollbar-across': 'var(--scrollbar-marked-size)',
         '--scrollbar-across-setting': 'var(--scrollbar-marked-setting)',
       });
     }
+    looks(
+      withClass(
+        rendered(
+          <section className="column terminal">
+            <div className="floating-search" />
+          </section>,
+        ),
+        'floating-search',
+      ),
+      {
+        '--scrollbar-across': 'var(--scrollbar-marked-size)',
+        '--scrollbar-across-setting': 'var(--scrollbar-marked-setting)',
+      },
+    );
+    looks(
+      withClass(
+        rendered(
+          <div className="terminal-panel">
+            <div className="terminal-screen" />
+          </div>,
+        ),
+        'terminal-screen',
+      ),
+      {
+        inset:
+          '0 calc(var(--scrollbar-across) + var(--line-right, 0px)) var(--line-below, 0px) var(--column-line, 0px)',
+      },
+    );
     const rules = stylesheet().replace(/\s+/g, ' ');
     for (const rule of [
       'body { --scrollbar-across: var(--scrollbar-size); --scrollbar-across-setting: var(--scrollbar-setting); }',

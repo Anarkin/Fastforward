@@ -705,7 +705,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Scroll
 - ✅ Alternate screen
 - ✅ Reflow
-- ✅ Find — Not on the track of the scrollbar yet
+- ✅ Find
 - 🟡 Scroll by keyboard — Only a page, on Shift+PgUp and Shift+PgDn, not listed in F1
 - ❌ Save the output
 

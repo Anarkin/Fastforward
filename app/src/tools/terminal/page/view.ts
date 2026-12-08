@@ -17,6 +17,7 @@ import {
 import { terminalKeymap } from './keymap';
 import { opaqueHexOf, terminalTheme, withHiddenCursor } from './theme';
 import { firstFrom, screenMatches, type ScreenMatch } from './screenFind';
+import { FindMarks } from './findMarks';
 import { maxMatches } from '../../../lib/shared/textMatches';
 import type { SearchOptions } from '../../../lib/shared/searchOptions';
 import type { MatchesFound } from '../../../lib/shared/textMatches';
@@ -135,6 +136,7 @@ export class TerminalView {
   private readonly probe = document.createElement('span');
   private readonly bar: ScrollProxy;
   private readonly barFrame: HTMLElement;
+  private readonly marks = new FindMarks();
   private readonly observer = new ResizeObserver(() => this.layOut());
   private readonly scheme = matchMedia('(prefers-color-scheme: dark)');
   private readonly stopWatching: () => void;
@@ -164,6 +166,8 @@ export class TerminalView {
     });
     this.terminal.loadAddon(new xterm.UnicodeGraphemesAddon());
     this.terminal.onWriteParsed(this.findAgain);
+    this.terminal.onResize(this.findAgain);
+    this.terminal.buffer.onBufferChange(this.findAgain);
     this.terminal.attachCustomKeyEventHandler((event) => this.key(event));
     this.terminal.onData((data) => this.typed(data));
     this.terminal.onResize(() => this.resized());
@@ -182,6 +186,7 @@ export class TerminalView {
     element.addEventListener('paste', this.pasted, { capture: true });
     const { frame, element: bar } = proxyElements('vertical');
     this.barFrame = frame;
+    frame.append(this.marks.element);
     element.after(frame);
     this.bar = scrollProxy(
       bar,
@@ -427,6 +432,9 @@ export class TerminalView {
       resizeKeepingCursor(this.terminal, within.columns, within.rows);
     }
     this.cursor.draw();
+    if (this.matches.length > 0 && this.refinding === 0) {
+      this.showMarks();
+    }
   }
 
   private readonly snapToPixels = () => {
@@ -524,6 +532,7 @@ export class TerminalView {
       matches: count,
       capped: count >= maxMatches,
     });
+    this.showMarks();
     const colors = this.matchColors();
     if (count === 0 || colors === undefined) {
       return;
@@ -554,6 +563,16 @@ export class TerminalView {
         }
       }
     });
+  }
+
+  private showMarks(): void {
+    const buffer = this.terminal.buffer.active;
+    this.marks.show(
+      this.matches,
+      this.currentMatch,
+      buffer.baseY + this.terminal.rows,
+      this.terminal.rows,
+    );
   }
 
   private matchColors():

@@ -8,8 +8,8 @@ import { afterAll, beforeAll, suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
 import { closeOrKill, launchApp } from './appLaunch';
 import { gridLines, gridRuler } from './gridLines';
-import { barOf, barParts } from './scrollbarsShown';
-import { waitFor } from '../helpers/fixtures';
+import { barOf, barParts, drawnBarWidth } from './scrollbarsShown';
+import { defaultSettings, waitFor } from '../helpers/fixtures';
 import { waitForFocus } from './waits';
 import { writeSettings } from './settingsWritten';
 import {
@@ -328,6 +328,146 @@ suite('Terminal', () => {
     assert.ok(screen.x + screen.width <= box.left + 0.5);
     await run('echo back-below');
     await rowShown((row) => row === 'back-below', 'the screen below again');
+  });
+
+  test('gives the terminal the extended scrollbar with yellow match marks and a blue current mark on its track, clears the floating search past it, jumps to a mark when clicked, and clears the marks on Escape', async () => {
+    const { box } = await barOf(
+      page,
+      '.terminal-panel .scroll-proxy.vertical',
+      'vertical',
+    );
+    const ratio = await page.evaluate(() => devicePixelRatio);
+    const expectedWidth = drawnBarWidth(
+      parseFloat(defaultSettings().scrolling.scrollbarSizeWithMarkers),
+      ratio,
+    );
+    assert.ok(
+      Math.abs(box.width - expectedWidth) <= 1,
+      `expected scrollbar width ${expectedWidth}, got ${box.width}`,
+    );
+    const track = await page
+      .locator(
+        '.terminal-panel .scroll-proxy-frame.vertical > .scrollbar-marks',
+      )
+      .boundingBox();
+    assert.ok(track);
+    assert.ok(
+      Math.abs(track.width - expectedWidth) <= 1,
+      `expected marks width ${expectedWidth}, got ${track.width}`,
+    );
+
+    await page.locator('.terminal-screen').click();
+    await page.keyboard.press('ControlOrMeta+Shift+F');
+    const input = page.locator('.terminal .floating-search .search-box-input');
+    await input.waitFor();
+    try {
+      const floating = await page
+        .locator('.terminal .floating-search')
+        .boundingBox();
+      assert.ok(floating);
+      assert.ok(
+        floating.x + floating.width <= box.left + 0.5,
+        `floating search ${floating.x + floating.width} overlapped scrollbar ${box.left}`,
+      );
+
+      await input.fill('line10');
+      const matchMarks = page.locator(
+        '.terminal-panel .scrollbar-marks .scrollbar-mark.match',
+      );
+      const currentMark = page.locator(
+        '.terminal-panel .scrollbar-marks .scrollbar-mark.current',
+      );
+      await waitFor(
+        async () =>
+          (await matchMarks.count()) === 2 && (await currentMark.count()) === 1,
+        'two match marks and one current mark on the scrollbar',
+      );
+      const first = await untilSettled(
+        () => matchMarks.nth(0).boundingBox(),
+        'first match mark',
+      );
+      const second = await untilSettled(
+        () => matchMarks.nth(1).boundingBox(),
+        'second match mark',
+      );
+      const currentBefore = await untilSettled(
+        () => currentMark.first().boundingBox(),
+        'current match mark before step',
+      );
+      assert.ok(first && second && currentBefore);
+      assert.ok(second.y > first.y + 20);
+
+      await input.press('Enter');
+      const currentAfter = await untilSettled(
+        () => currentMark.first().boundingBox(),
+        'current match mark after step',
+        {
+          accepted: (moved) =>
+            moved !== null && Math.abs(moved.y - currentBefore.y) > 20,
+        },
+      );
+      assert.ok(currentAfter);
+
+      const currentIsFirst = Math.abs(currentAfter.y - first.y) <= 2;
+      assert.ok(
+        currentIsFirst || Math.abs(currentAfter.y - second.y) <= 2,
+        `current mark ${currentAfter.y} aligned with neither ${first.y} nor ${second.y}`,
+      );
+      const currentLine = currentIsFirst ? 'line10' : 'line100';
+      const targetMark = currentIsFirst ? second : first;
+      const targetLine = currentIsFirst ? 'line100' : 'line10';
+      await waitFor(async () => {
+        const shown = await rows();
+        return shown.includes(currentLine) && !shown.includes(targetLine);
+      }, `${currentLine} shown and ${targetLine} scrolled out of sight`);
+
+      const shot = await terminalShot(page);
+      const markColor = (mark: {
+        readonly x: number;
+        readonly y: number;
+        readonly width: number;
+        readonly height: number;
+      }) =>
+        shot.colorAt(
+          Math.round((mark.x + mark.width / 2) * ratio),
+          Math.round((mark.y + mark.height / 2) * ratio),
+        );
+      const yellowColor = markColor(targetMark);
+      const blueColor = markColor(currentAfter);
+      assert.ok(
+        yellowColor[0] > 200 && yellowColor[1] > 180 && yellowColor[2] < 120,
+        `expected yellow match mark, got ${JSON.stringify(yellowColor)}`,
+      );
+      assert.deepStrictEqual(blueColor, cursorBlue);
+
+      const { thumb } = await barParts(page, box, 'vertical');
+      assert.ok(thumb);
+      const pressedY = targetMark.y + targetMark.height / 2;
+      assert.ok(
+        pressedY < thumb.top - 1 || pressedY > thumb.top + thumb.height + 1,
+        `target mark ${pressedY} overlapped thumb [${thumb.top}, ${thumb.top + thumb.height}]`,
+      );
+      await page.mouse.click(box.left + box.width / 2, pressedY);
+      await rowShown(
+        (row) => row === targetLine,
+        `${targetLine} after clicking its mark`,
+      );
+    } finally {
+      if ((await input.count()) > 0) {
+        await input.focus();
+        await input.press('Escape');
+      }
+    }
+    await page.locator('.terminal .floating-search').waitFor({
+      state: 'detached',
+    });
+    await waitFor(
+      async () =>
+        (await page
+          .locator('.terminal-panel .scrollbar-marks .scrollbar-mark')
+          .count()) === 0,
+      'scrollbar marks cleared on Escape',
+    );
   });
 
   test('keeps the shell running while the page reloads, showing what it printed before', async () => {
