@@ -18,6 +18,7 @@ import type { ArchivePasswords } from './archivePasswords';
 import type { ArchiveCopies } from './archiveCopies';
 import type { Elevation } from './elevation';
 import type { SettingsCommands } from './settingsCommands';
+import type { ChangeCommands } from './changeCommands';
 import type { ThumbnailServing } from './thumbnailServing';
 import type { Icons } from './icons';
 import type { SideDuplicates } from './sideDuplicates';
@@ -40,6 +41,7 @@ export interface CommanderMessageDeps {
   readonly copies: ArchiveCopies;
   readonly elevation: Elevation;
   readonly settings: SettingsCommands;
+  readonly changeCommands: ChangeCommands;
   readonly thumbnailServing: ThumbnailServing;
   readonly icons: Icons;
   readonly duplicates: SideDuplicates;
@@ -68,6 +70,7 @@ export class CommanderMessages {
       copies,
       elevation,
       settings,
+      changeCommands,
       thumbnailServing,
       icons,
       duplicates,
@@ -209,6 +212,26 @@ export class CommanderMessages {
       case 'duplicates':
         duplicates.turnDuplicates(page, message);
         return undefined;
+      case 'openChangeFiles':
+        return changeCommands.open(page, message);
+      case 'closeChangeFiles':
+        changeCommands.close(page, message.tab);
+        return undefined;
+      case 'applyChangeRename':
+        return changeCommands.applyRename(page, message);
+      case 'undoChangeRename':
+        return changeCommands.undoRename(page, message.tab);
+      case 'applyChangeDates':
+        return changeCommands.applyDates(page, message);
+      case 'applyChangeAttributes':
+        return changeCommands.applyAttributes(page, message);
+      case 'stopChangeFiles':
+        changeCommands.stop(page, message.tab);
+        return undefined;
+      case 'saveRenamePreset':
+        return settings.saveRenamePreset(page, message.preset);
+      case 'removeRenamePreset':
+        return settings.removeRenamePreset(page, message.name);
       default:
         return message satisfies never;
     }

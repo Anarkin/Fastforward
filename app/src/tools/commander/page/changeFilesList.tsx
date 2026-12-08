@@ -1,0 +1,429 @@
+import { useMemo, useRef } from 'react';
+import { followDrag } from '../../../lib/page/followDrag';
+import { keymap } from '../../../lib/page/keymap';
+import { Words } from '../../../lib/page/name';
+import { tip } from '../../../lib/page/tips';
+import { VirtualRows } from '../../../lib/page/virtualRows';
+import { clicked } from '../../../lib/shared/keymap';
+import { strings } from '../../../lib/shared/strings';
+import { useShell } from '../../../shell/page/store';
+import {
+  formatFlagsSummary,
+  type AttributePlanItem,
+  type ChangeFileInfo,
+  type ChangeTab,
+  type DatePlanItem,
+} from '../shared/changeFiles';
+import { displayDateTextOf } from '../shared/dateParts';
+import { relativeDirOf, type RenamePlanItem } from '../shared/renamePlan';
+import { shareOf } from './sideShare';
+import { useCommander, useCommanderActions } from './store';
+
+const initialListRect = { width: 600, height: 320 };
+
+function RelativeName({
+  relative,
+  name,
+  platform,
+}: {
+  readonly relative: string;
+  readonly name: string;
+  readonly platform: string | undefined;
+}) {
+  const dir = relativeDirOf(relative, platform);
+  if (dir === '') {
+    return <span className="change-cell-name">{name}</span>;
+  }
+  const sep = platform === 'win32' && relative.includes('\\') ? '\\' : '/';
+  return (
+    <span className="change-cell-name">
+      <span className="change-cell-dir">
+        {dir}
+        {sep}
+      </span>
+      {name}
+    </span>
+  );
+}
+
+function RenameTargetCell({
+  item,
+  platform,
+}: {
+  readonly item: RenamePlanItem;
+  readonly platform: string | undefined;
+}) {
+  const { commander } = strings;
+  if (item.status === 'loadingMedia') {
+    return (
+      <span className="change-cell-unchanged">
+        {commander.changeLoadingMedia}
+      </span>
+    );
+  }
+  if (item.status === 'missingMedia') {
+    return (
+      <span className="change-status-warning">
+        {commander.changeMissingMedia}
+      </span>
+    );
+  }
+  if (item.status === 'missingDate') {
+    return (
+      <span className="change-status-warning">
+        {commander.changeMissingDate}
+      </span>
+    );
+  }
+  if (item.status === 'badPattern') {
+    return (
+      <span className="change-status-error">{commander.changeBadPattern}</span>
+    );
+  }
+  if (item.status === 'duplicate') {
+    return (
+      <span className="change-status-error">
+        <RelativeName
+          relative={item.newRelative}
+          name={item.newName}
+          platform={platform}
+        />
+        <span className="change-badge">{commander.changeDuplicateName}</span>
+      </span>
+    );
+  }
+  if (item.status === 'invalid') {
+    return (
+      <span className="change-status-error">
+        <RelativeName
+          relative={item.newRelative}
+          name={item.newName}
+          platform={platform}
+        />
+        {item.problem !== undefined && (
+          <span className="change-badge">
+            <Words>{item.problem}</Words>
+          </span>
+        )}
+      </span>
+    );
+  }
+  return (
+    <span
+      className={
+        item.status === 'rename'
+          ? 'change-cell-changed'
+          : 'change-cell-unchanged'
+      }
+    >
+      <RelativeName
+        relative={item.newRelative}
+        name={item.newName}
+        platform={platform}
+      />
+    </span>
+  );
+}
+
+function DateTargetCell({ item }: { readonly item: DatePlanItem }) {
+  const { commander } = strings;
+  if (item.status === 'invalidDate') {
+    return (
+      <span className="change-status-error">{commander.changeInvalidDate}</span>
+    );
+  }
+  if (item.status === 'missingSource') {
+    return (
+      <span className="change-status-warning">
+        {commander.changeMissingSourceDate}
+      </span>
+    );
+  }
+  if (item.status === 'readOnlyMedia') {
+    return item.newDate !== undefined ? (
+      <span className="change-status-warning">
+        <span>{displayDateTextOf(item.newDate)}</span>
+        <span className="change-badge">{commander.changeReadOnlyMedia}</span>
+      </span>
+    ) : (
+      <span className="change-status-warning">
+        {commander.changeReadOnlyMediaSkipped}
+      </span>
+    );
+  }
+  if (item.status === 'noMediaSupport') {
+    return item.newDate !== undefined ? (
+      <span className="change-status-warning">
+        <span>{displayDateTextOf(item.newDate)}</span>
+        <span className="change-badge">{commander.changeNoMediaSupport}</span>
+      </span>
+    ) : (
+      <span className="change-status-warning">
+        {commander.changeNoMediaSupport}
+      </span>
+    );
+  }
+  if (item.newDate === undefined) {
+    return (
+      <span className="change-cell-unchanged">{commander.changeNoDate}</span>
+    );
+  }
+  return (
+    <span
+      className={
+        item.status === 'apply'
+          ? 'change-cell-changed'
+          : 'change-cell-unchanged'
+      }
+    >
+      {displayDateTextOf(item.newDate)}
+    </span>
+  );
+}
+
+function AttributeTargetCell({
+  item,
+  platform,
+}: {
+  readonly item: AttributePlanItem;
+  readonly platform: string | undefined;
+}) {
+  const { commander } = strings;
+  const summary =
+    formatFlagsSummary(item.next, platform) || strings.symbols.dash;
+  if (!item.changed) {
+    return (
+      <span className="change-cell-unchanged">
+        {commander.changeFlagSummaryUnchanged(summary)}
+      </span>
+    );
+  }
+  return <span className="change-cell-changed">{summary}</span>;
+}
+
+export function ChangeFilesList({
+  activeTab,
+  items,
+  renameItems,
+  dateItems,
+  attributeItems,
+  mediaLoading,
+}: {
+  readonly activeTab: ChangeTab;
+  readonly items: readonly ChangeFileInfo[];
+  readonly renameItems: readonly RenamePlanItem[];
+  readonly dateItems: readonly DatePlanItem[];
+  readonly attributeItems: readonly AttributePlanItem[];
+  readonly mediaLoading: boolean;
+}) {
+  const tab = useCommander((state) => state.view.tab);
+  const platform = useCommander((state) => state.view.platform);
+  const share = useCommander(
+    (state) =>
+      (tab === undefined ? undefined : state.changeFiles.get(tab)?.share) ??
+      0.5,
+  );
+  const selectedRelative = useCommander((state) =>
+    tab === undefined
+      ? undefined
+      : state.changeFiles.get(tab)?.selectedRelative,
+  );
+  const sortBy = useCommander((state) =>
+    tab === undefined ? 'none' : (state.changeFiles.get(tab)?.sortBy ?? 'none'),
+  );
+  const sortDescending = useCommander((state) =>
+    tab === undefined
+      ? false
+      : (state.changeFiles.get(tab)?.sortDescending ?? false),
+  );
+  const scrolling = useShell((state) => state.scrolling);
+  const {
+    selectChangeItem,
+    reorderChangeItem,
+    sortChangeItems,
+    setChangeShare,
+  } = useCommanderActions();
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const indexMap = useMemo(
+    () => new Map(items.map((item, index) => [item.relative, index])),
+    [items],
+  );
+  const rows = useMemo(
+    () => ({
+      count: items.length,
+      keyOf: (index: number) => items[index]?.relative ?? '',
+      indexOf: (key: string) => indexMap.get(key) ?? -1,
+    }),
+    [items, indexMap],
+  );
+
+  const { commander } = strings;
+  const gridStyle = {
+    gridTemplateColumns: `minmax(0, ${share}fr) minmax(0, ${1 - share}fr)`,
+  };
+  const sortGlyph = ` ${sortDescending ? strings.symbols.descending : strings.symbols.ascending}`;
+
+  const onDragSplitter = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!clicked(keymap.drag, event)) {
+      return;
+    }
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const box = containerRef.current?.getBoundingClientRect();
+    if (box === undefined) {
+      return;
+    }
+    followDrag(
+      window,
+      (move: PointerEvent) =>
+        setChangeShare(shareOf(move.clientX - box.left, box.width)),
+      () => document.body.classList.remove('resizing'),
+    );
+    document.body.classList.add('resizing');
+  };
+
+  return (
+    <div className="change-split" ref={containerRef}>
+      <div className="change-split-header" style={gridStyle}>
+        <div className="change-header-cell change-header-left">
+          <button
+            type="button"
+            className="change-sort-button"
+            onClick={() => sortChangeItems('name')}
+          >
+            {commander.changeCurrentName}
+            {sortBy === 'name' ? sortGlyph : ''}
+          </button>
+          {activeTab !== 'rename' && (
+            <button
+              type="button"
+              className="change-sort-button change-header-meta"
+              onClick={() =>
+                sortChangeItems(activeTab === 'dates' ? 'date' : 'flags')
+              }
+            >
+              {activeTab === 'dates'
+                ? commander.changeCurrentDate
+                : commander.changeCurrentFlags}
+              {(activeTab === 'dates' && sortBy === 'date') ||
+              (activeTab === 'attributes' && sortBy === 'flags')
+                ? sortGlyph
+                : ''}
+            </button>
+          )}
+        </div>
+        <div className="change-header-cell">
+          <span>
+            {activeTab === 'rename'
+              ? commander.changeTargetName
+              : activeTab === 'dates'
+                ? commander.changeNewDate
+                : commander.changeNewFlags}
+          </span>
+          {mediaLoading && (
+            <span className="change-loading-badge">
+              {commander.changeLoadingMedia}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div
+        className="resizer"
+        style={{
+          left: `calc((100% - var(--scrollbar-across)) * ${share} - 3px)`,
+        }}
+        onPointerDown={onDragSplitter}
+        onDoubleClick={() => setChangeShare(0.5)}
+      />
+
+      <div className="change-list-body">
+        <VirtualRows
+          rows={rows}
+          selectedKey={selectedRelative}
+          scrolling={scrolling}
+          label={commander.changeFiles}
+          initialRect={initialListRect}
+          renderRow={(index) => {
+            const file = items[index];
+            if (file === undefined) {
+              return null;
+            }
+            const selected = file.relative === selectedRelative;
+            const renameItem = renameItems[index];
+            const dateItem = dateItems[index];
+            const attrItem = attributeItems[index];
+            return (
+              <div
+                className={`change-row${selected ? ' selected' : ''}`}
+                style={gridStyle}
+                onMouseDown={() => selectChangeItem(file.relative)}
+              >
+                <div className="change-cell change-cell-left">
+                  <div className="change-order-buttons">
+                    <button
+                      type="button"
+                      className="change-order-button"
+                      disabled={index === 0}
+                      aria-label={commander.changeMoveUp}
+                      {...tip(commander.changeMoveUp)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        reorderChangeItem(index, index - 1);
+                      }}
+                    >
+                      {strings.symbols.moveUp}
+                    </button>
+                    <button
+                      type="button"
+                      className="change-order-button"
+                      disabled={index === items.length - 1}
+                      aria-label={commander.changeMoveDown}
+                      {...tip(commander.changeMoveDown)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        reorderChangeItem(index, index + 1);
+                      }}
+                    >
+                      {strings.symbols.moveDown}
+                    </button>
+                  </div>
+                  <RelativeName
+                    relative={file.relative}
+                    name={file.name}
+                    platform={platform}
+                  />
+                  {activeTab === 'dates' && (
+                    <span className="change-cell-meta">
+                      {dateItem?.currentDate === undefined
+                        ? commander.changeNoDate
+                        : displayDateTextOf(dateItem.currentDate)}
+                    </span>
+                  )}
+                  {activeTab === 'attributes' && (
+                    <span className="change-cell-meta">
+                      {formatFlagsSummary(file.flags, platform) ||
+                        strings.symbols.dash}
+                    </span>
+                  )}
+                </div>
+                <div className="change-cell">
+                  {activeTab === 'rename' && renameItem !== undefined && (
+                    <RenameTargetCell item={renameItem} platform={platform} />
+                  )}
+                  {activeTab === 'dates' && dateItem !== undefined && (
+                    <DateTargetCell item={dateItem} />
+                  )}
+                  {activeTab === 'attributes' && attrItem !== undefined && (
+                    <AttributeTargetCell item={attrItem} platform={platform} />
+                  )}
+                </div>
+              </div>
+            );
+          }}
+        />
+      </div>
+    </div>
+  );
+}

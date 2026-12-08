@@ -20,6 +20,7 @@ import { at, root } from './entryFixtures';
 import { defaultColumns, defaultSorts } from './defaultSettings';
 import type { TransferCommand } from '../../../../../tools/commander/main/transferProtocol';
 import type { TransferListener } from '../../../../../tools/commander/main/transfers';
+import type { RenamePreset } from '../../../../../tools/commander/shared/changeFiles';
 import type { TransferPlan } from '../../../../../tools/commander/main/transfer';
 
 export type Listed = readonly Entry[] | Error | Promise<readonly Entry[]>;
@@ -87,6 +88,7 @@ export function commander(
     thumbnailCacheMegabytes: 8192,
     fileColors: [],
     bookmarks: [] as readonly string[],
+    renamePresets: [] as readonly RenamePreset[],
   };
   const thumbnails = new Map<string, Uint8Array>();
   const streamed = new Set<string>();
@@ -231,6 +233,11 @@ export function commander(
     saveBookmarks: (bookmarks) => {
       saved.push(bookmarks);
       settings.bookmarks = bookmarks;
+      return Promise.resolve();
+    },
+    saveRenamePresets: (presets) => {
+      saved.push(presets);
+      settings.renamePresets = presets;
       return Promise.resolve();
     },
     store: state,

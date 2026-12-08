@@ -11,6 +11,7 @@ import { planOperations } from './planOperations.mts';
 import { planFolders } from './planFolders.mts';
 import { planThumbnails } from './planThumbnails.mts';
 import { planCanvases } from './planCanvases.mts';
+import { planChangeFiles } from './planChangeFiles.mts';
 
 export { limits } from './appFacts.mts';
 
@@ -163,6 +164,7 @@ export function plan({
   planArchives(builder, options);
   planThumbnails(builder, options);
   planOperations(builder, options);
+  planChangeFiles(builder, options);
   planFolders(builder, options);
   planHeavy(builder);
   planHuge(builder, options);

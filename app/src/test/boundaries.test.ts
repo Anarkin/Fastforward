@@ -253,6 +253,18 @@ suite('Boundaries', () => {
     );
   });
 
+  test('lets boot alone import ExifTool, so the commander reaches media metadata only through an interface of its own, which another could replace', () => {
+    const exifTool = /^tools\/commander\/main\/exifTool/;
+    assert.deepStrictEqual(
+      sourceFiles.filter(
+        (file) =>
+          !exifTool.test(file) &&
+          importsOf(file).some((imported) => exifTool.test(imported)),
+      ),
+      ['boot/commanderHost.ts'],
+    );
+  });
+
   test('loads node-pty only in ptyHost, the utility process of the shells, so a crash in its native code or a flood of output can neither stop nor slow the window and the other tools', () => {
     assert.deepStrictEqual(
       sourceFiles.filter((file) => /['"]node-pty['"]/.test(read(file))),

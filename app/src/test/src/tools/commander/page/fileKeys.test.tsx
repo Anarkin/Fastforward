@@ -47,6 +47,7 @@ const settings: CommanderToWebview = {
   thumbnailSize: 144,
   fileColors: [],
   bookmarks: [],
+  renamePresets: [],
 };
 
 const shownTransfer: TransferView = {

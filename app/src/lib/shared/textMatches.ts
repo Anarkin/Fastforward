@@ -60,6 +60,41 @@ export function validSearch(query: string, options: SearchOptions): boolean {
   return !options.regex || query === '' || !!searchPattern(query, options);
 }
 
+export function replaceMatches(
+  text: string,
+  query: string,
+  options: SearchOptions,
+  replacement: string,
+  firstOnly = false,
+): string {
+  if (query === '') {
+    return text;
+  }
+  if (options.regex) {
+    const pattern = searchPattern(query, options);
+    if (pattern === undefined) {
+      return text;
+    }
+    if (!firstOnly) {
+      pattern.lastIndex = 0;
+      return text.replace(pattern, replacement);
+    }
+    const single = new RegExp(pattern.source, pattern.flags.replace('g', ''));
+    return text.replace(single, replacement);
+  }
+  const found = matchesIn(text, query, options, firstOnly ? 1 : Infinity);
+  if (found.length === 0) {
+    return text;
+  }
+  let out = '';
+  let at = 0;
+  for (const range of found) {
+    out += text.slice(at, range.start) + replacement;
+    at = range.end;
+  }
+  return out + text.slice(at);
+}
+
 export function matchesIn(
   text: string,
   query: string,

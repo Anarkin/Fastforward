@@ -8,6 +8,7 @@ import {
   type Search,
 } from '../../../../../lib/shared/searchOptions';
 import { strings } from '../../../../../lib/shared/strings';
+import { defaultRenameConfig } from '../../../../../tools/commander/shared/changeFiles';
 import type { FileSearch } from '../../../../../tools/commander/shared/search';
 import { waitFor } from '../../../../helpers/fixtures';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
@@ -494,5 +495,84 @@ suite('Commander tool file search', () => {
     } finally {
       removeFolder(work);
     }
+  });
+
+  test('batch-renames nested and swapped search results via Change Files without doubling subfolder paths', async () => {
+    const { tool, page, send } = commander(
+      {
+        [root]: [folder('Downloads')],
+        [downloads]: [file('a.jpg'), file('b.jpg'), folder('photos')],
+        [inDownloads('photos')]: [file('cat.jpg')],
+      },
+      [],
+      undefined,
+      undefined,
+      process.platform,
+    );
+    await tool.show(page, tab);
+
+    await send({
+      type: 'search',
+      tab: '1',
+      side: 'left',
+      folder: downloads,
+      search: searchOf({ names: { query: 'jpg', options: plainSearch } }),
+    });
+    await readAll(page);
+
+    const nestedFrom = `${under('photos')}cat.jpg`;
+    const nestedTo = `${under('photos')}kitten.jpg`;
+    await send({
+      type: 'openChangeFiles',
+      tab: '1',
+      side: 'left',
+      folder: downloads,
+      names: ['a.jpg', 'b.jpg', nestedFrom],
+      initialTab: 'rename',
+    });
+
+    const beforeRename = page.of('searchFiles').length;
+    await send({
+      type: 'applyChangeRename',
+      tab: '1',
+      pairs: [
+        { from: 'a.jpg', to: 'b.jpg' },
+        { from: 'b.jpg', to: 'a.jpg' },
+        { from: nestedFrom, to: nestedTo },
+      ],
+      config: defaultRenameConfig,
+    });
+
+    const updates = page.of('searchFiles').slice(beforeRename);
+    assert.ok(
+      updates.some((message) =>
+        message.folders.some(
+          (each) =>
+            each.under === under('photos') &&
+            each.entries.length === 1 &&
+            each.entries[0]?.name === 'kitten.jpg',
+        ),
+      ),
+    );
+    assert.ok(
+      updates.every((message) =>
+        message.folders.every(
+          (each) =>
+            !each.under.includes(`${under('photos')}${under('photos')}`),
+        ),
+      ),
+    );
+    assert.ok(
+      updates.some((message) =>
+        message.folders.some(
+          (each) =>
+            each.under === '' &&
+            each.entries
+              .map((entry) => entry.name)
+              .toSorted()
+              .join(' ') === 'a.jpg b.jpg',
+        ),
+      ),
+    );
   });
 });

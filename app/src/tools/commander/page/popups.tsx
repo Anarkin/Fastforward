@@ -17,6 +17,7 @@ import { TransferPopup } from './transferPopup';
 import { PackPopup } from './packPopup';
 import { MarkPopup } from './markPopup';
 import { SearchPopup } from './searchPopup';
+import { ChangeFilesView } from './changeFilesView';
 import { strings } from '../../../lib/shared/strings';
 import { useCommander, useCommanderActions } from './store';
 import { noAccessShown } from './received';
@@ -101,6 +102,7 @@ export function CommanderPopups() {
       <PackPopup />
       <MarkPopup />
       <SearchPopup />
+      <ChangeFilesView />
       {askingUpdate !== undefined && (
         <ConfirmPopup
           key={askingUpdate.ask}

@@ -19,6 +19,7 @@ export const commanderSettings: CommanderToWebview = {
   thumbnailSize: 144,
   fileColors: [],
   bookmarks: [],
+  renamePresets: [],
 };
 
 export function listingOf(

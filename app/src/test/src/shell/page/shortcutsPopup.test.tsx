@@ -203,6 +203,7 @@ suite('Shortcuts popup', () => {
         [
           'Copy the marked items, or the selected one, into the folder of the other side, or move them there with F6',
           'Rename the selected file or folder',
+          'Open Change files to batch-rename or edit dates and attributes of marked items',
           'Copy the selected file or folder under a new name into the folder of the other side',
           'Make a folder in the folder of the side',
           'Edit a new file in the folder of the side, made once saved',

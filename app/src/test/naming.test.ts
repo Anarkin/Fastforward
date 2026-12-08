@@ -33,7 +33,7 @@ const skippedFolders: Readonly<Record<string, readonly string[]>> = {
     'perf-results',
     'perf-build',
   ],
-  'app/build': ['7zip', 'icons', 'launcher'],
+  'app/build': ['7zip', 'exiftool', 'icons', 'launcher'],
 };
 
 const skippedFiles = ['app/test-durations.json', '.git'];

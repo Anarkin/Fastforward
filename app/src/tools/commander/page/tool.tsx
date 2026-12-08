@@ -10,6 +10,8 @@ import {
 } from '../shared/protocol';
 import { sides } from '../shared/sides';
 import { Pane } from './pane';
+import { chosenKeys } from './rowKeys';
+import { shownRowsOf } from './shownRows';
 import { followDrag } from '../../../lib/page/followDrag';
 import { modalOpen, useBinding } from '../../../lib/page/shortcuts';
 import { CommanderPopups } from './popups';
@@ -55,6 +57,7 @@ export function CommanderTool({
     askSearch,
     askGoTo,
     duplicates,
+    openChangeFiles,
     dispatch,
   } = store.getState();
   const setShare = (next: number) => dispatch({ type: 'share', share: next });
@@ -77,7 +80,6 @@ export function CommanderTool({
   }, [store]);
 
   const shown = active && tab !== undefined;
-  const panesShown = shown;
 
   const listed = useStore(store, (state) =>
     sides.every((side) => state.view.panes[side] !== undefined),
@@ -88,7 +90,7 @@ export function CommanderTool({
     tab === undefined ? undefined : state.view.kept.get(tab)?.focus,
   );
   useRestore(
-    panesShown ? keptFocus : undefined,
+    shown ? keptFocus : undefined,
     () => columns.current !== null,
     (focus) => {
       const root = columns.current;
@@ -105,10 +107,10 @@ export function CommanderTool({
       )?.focus();
       return true;
     },
-    { key: panesShown ? tab : undefined },
+    { key: shown ? tab : undefined },
   );
   useEffect(() => {
-    if (!panesShown) {
+    if (!shown) {
       focusedTab.current = undefined;
       return;
     }
@@ -119,7 +121,7 @@ export function CommanderTool({
       return;
     }
     sideToFocus(column, fresh ? null : document.activeElement)?.focus();
-  }, [panesShown, activeSide, tab]);
+  }, [shown, activeSide, tab]);
   useEffect(() => {
     restored.current = false;
   });
@@ -127,13 +129,13 @@ export function CommanderTool({
   useBinding(
     commanderKeymap.history,
     (direction) => step(activeSide, direction),
-    panesShown,
+    shown,
   );
-  useBinding(commanderKeymap.reread, reread, panesShown);
+  useBinding(commanderKeymap.reread, reread, shown);
   useBinding(
     commanderKeymap.bookmarks,
     () => bookmarkTriggers[activeSide].current?.click(),
-    panesShown,
+    shown,
   );
   useEffect(() => {
     if (!shown) {
@@ -154,28 +156,39 @@ export function CommanderTool({
     return () => window.removeEventListener('mouseup', onMouseUp);
   }, [shown, activeSide, step]);
 
-  useBinding(commanderKeymap.goTo, () => askGoTo(activeSide), panesShown);
-  useBinding(commanderKeymap.showHidden, toggleHidden, panesShown);
-  useBinding(commanderKeymap.flatView, () => flat(activeSide), panesShown);
+  useBinding(commanderKeymap.goTo, () => askGoTo(activeSide), shown);
+  useBinding(commanderKeymap.showHidden, toggleHidden, shown);
+  useBinding(commanderKeymap.flatView, () => flat(activeSide), shown);
+  useBinding(commanderKeymap.searchFiles, () => askSearch(activeSide), shown);
   useBinding(
-    commanderKeymap.searchFiles,
-    () => askSearch(activeSide),
-    panesShown,
+    commanderKeymap.changeFiles,
+    () => {
+      const state = store.getState();
+      const pane = state.view.panes[activeSide];
+      if (pane === undefined) {
+        return;
+      }
+      const names = chosenKeys(
+        shownRowsOf(state, activeSide).rows,
+        pane.selected,
+        pane.marked,
+      );
+      if (names.length > 0) {
+        openChangeFiles(activeSide, names);
+      }
+    },
+    shown,
   );
-  useBinding(
-    commanderKeymap.duplicates,
-    () => duplicates(activeSide),
-    panesShown,
-  );
+  useBinding(commanderKeymap.duplicates, () => duplicates(activeSide), shown);
   useBinding(
     commanderKeymap.groupByColor,
     () => groupByColor(activeSide),
-    panesShown && canGroupByColor,
+    shown && canGroupByColor,
   );
   useBinding(
     commanderKeymap.layout,
     (layout) => chooseLayout(activeSide, layout),
-    panesShown,
+    shown,
   );
   useBinding(
     commanderKeymap.drive,
@@ -187,7 +200,7 @@ export function CommanderTool({
       )?.focus();
       triggers[side].current?.click();
     },
-    panesShown && hasDrives,
+    shown && hasDrives,
   );
 
   if (!active) {

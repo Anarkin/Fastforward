@@ -714,4 +714,27 @@ suite('Playground of files', () => {
       );
     }
   });
+
+  test('holds a change-files folder with mixed photo/video metadata, missing dates, regex episodes, flat subfolders, chains/swaps, and attributes', () => {
+    for (const platform of platforms) {
+      const made = planFor(platform);
+      itemAt(made, 'change-files/README.txt');
+      itemAt(made, 'change-files/media-mixed/IMG_8425.JPG');
+      itemAt(made, 'change-files/media-mixed/IMG_8426.MOV');
+      itemAt(made, 'change-files/media-mixed/screen-recording.mkv');
+      itemAt(made, 'change-files/missing-dates/WA-001.jpg');
+      itemAt(
+        made,
+        'change-files/episodes-regex/Mob Psycho - 01 - Awakening [1080p].mkv',
+      );
+      itemAt(made, 'change-files/flat-folders/Croatia/IMG_001.JPG');
+      itemAt(made, 'change-files/chains-and-swaps/1.txt');
+      const secret = itemAt(made, 'change-files/attributes/secret.txt');
+      assert.strictEqual(
+        secret.kind === 'file' && secret.hidden === true,
+        platform === 'win32',
+        platform,
+      );
+    }
+  });
 });

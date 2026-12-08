@@ -13,6 +13,7 @@ import {
 import { heldBox } from '../shared/thumbnails';
 import type { Sides } from './sides';
 import type { CommanderAccess } from './access';
+import type { RenamePreset } from '../shared/changeFiles';
 
 export type SettingsCommandsAccess = Pick<
   CommanderAccess,
@@ -21,6 +22,7 @@ export type SettingsCommandsAccess = Pick<
   | 'saveSorts'
   | 'saveShowHidden'
   | 'saveBookmarks'
+  | 'saveRenamePresets'
   | 'defaultColumns'
   | 'elevate'
   | 'platform'
@@ -97,9 +99,49 @@ export class SettingsCommands {
       : undefined;
   }
 
+  async saveRenamePreset(page: Page, preset: RenamePreset): Promise<void> {
+    if (this.access.saveRenamePresets === undefined) {
+      return;
+    }
+    const name = preset.name.trim();
+    if (name === '') {
+      return;
+    }
+    const normalized: RenamePreset = { ...preset, name };
+    const stored = this.access.settings().renamePresets;
+    const key = name.toLowerCase();
+    const index = stored.findIndex((each) => each.name.toLowerCase() === key);
+    const next =
+      index === -1
+        ? [...stored, normalized]
+        : stored.map((each, at) => (at === index ? normalized : each));
+    await this.access.saveRenamePresets(next);
+    this.post(page);
+  }
+
+  async removeRenamePreset(page: Page, name: string): Promise<void> {
+    if (this.access.saveRenamePresets === undefined) {
+      return;
+    }
+    const stored = this.access.settings().renamePresets;
+    const key = name.trim().toLowerCase();
+    const next = stored.filter((each) => each.name.toLowerCase() !== key);
+    if (next.length !== stored.length) {
+      await this.access.saveRenamePresets(next);
+      this.post(page);
+    }
+  }
+
   post(page: Page): void {
-    const { showHidden, sort, columns, thumbnailSize, fileColors, bookmarks } =
-      this.access.settings();
+    const {
+      showHidden,
+      sort,
+      columns,
+      thumbnailSize,
+      fileColors,
+      bookmarks,
+      renamePresets,
+    } = this.access.settings();
     postTool.commander(page, {
       type: 'settings',
       showHidden,
@@ -111,6 +153,7 @@ export class SettingsCommands {
       thumbnailSize: heldBox(thumbnailSize),
       fileColors,
       bookmarks: shownBookmarks(bookmarks, this.bookmarkSystem),
+      renamePresets,
       ...(this.access.gitMissing?.() === true && { gitMissing: true }),
     });
   }

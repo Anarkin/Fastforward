@@ -169,6 +169,7 @@ const MenuEntry = memo(function MenuEntry({
       }}
     >
       <button
+        type="button"
         ref={(button) => register(index, button)}
         onMouseMove={(event) => {
           const active = document.activeElement;
@@ -254,6 +255,7 @@ const MenuEntry = memo(function MenuEntry({
       </button>
       {item.onRemove && (
         <button
+          type="button"
           className="menu-remove"
           {...(item.removeTitle !== undefined && labelled(item.removeTitle))}
           tabIndex={-1}

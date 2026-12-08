@@ -191,6 +191,7 @@ suite('The commander store in flat view', () => {
       thumbnailSize: 144,
       fileColors: [],
       bookmarks: [],
+      renamePresets: [],
     });
     sort();
     assert.deepStrictEqual(keys(), ['..', 'a.txt', 'b.txt']);

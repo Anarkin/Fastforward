@@ -10,6 +10,7 @@ Recommendations for fast, safe iteration (use judgement and say so when deviatin
 - Non-unit tests are excluded from `test:unit` / `verify:fast` — run affected files by path (iterate with `-t '<substring>'`, then run the whole file before committing). Program-spawning files use suffix projects (`app/src/test/helpers/programs.ts`):
   - `.git` — real `git` CLI (playground `.git` runs in `playground`)
   - `.7zip` — bundled 7-Zip CLI (build first)
+  - `.exiftool` — bundled ExifTool CLI (build first)
   - `.shells` — real shells (`node-pty`, login shell env)
   - `.system` — other OS binaries (`reg.exe`, `taskkill`, `esbuild`, etc.)
   - `.electron` — Electron e2e tests (build first)

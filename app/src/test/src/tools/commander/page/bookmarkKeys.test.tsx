@@ -46,6 +46,7 @@ const settings = (bookmarks: readonly string[]): CommanderToWebview => ({
   thumbnailSize: 144,
   fileColors: [],
   bookmarks,
+  renamePresets: [],
 });
 
 interface Mounted {

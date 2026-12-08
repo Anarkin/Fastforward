@@ -1,0 +1,387 @@
+.shortcuts-popup.change-popup {
+  width: min(1080px, 100%);
+  height: min(720px, 100%);
+}
+
+.change-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.change-folder-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: normal;
+  color: var(--muted-foreground);
+}
+
+.change-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.change-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.change-toggle {
+  height: 28px;
+}
+
+.change-tab[aria-selected='true'],
+.change-tab[aria-selected='true']:disabled:hover {
+  color: var(--color-focus-foreground);
+  background: var(--color-focus);
+}
+
+.change-fields {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.change-fields .menu-button-trigger.labelled {
+  height: 28px;
+}
+
+.change-template-line,
+.change-replace-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.change-options-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-width: 0;
+}
+
+.change-template-input {
+  flex: 1;
+  min-width: 14em;
+}
+
+.change-replace-line .search-bar {
+  flex: 1;
+  min-width: 12em;
+}
+
+.change-replace-input {
+  flex: 1;
+  min-width: 12em;
+}
+
+.change-arrow {
+  color: var(--muted-foreground);
+}
+
+.change-inline-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.change-number {
+  width: 5.5em;
+}
+
+.change-digits {
+  width: 4.5em;
+}
+
+.change-date-input {
+  width: 11.5em;
+}
+
+.change-time-input {
+  width: 8.5em;
+}
+
+.change-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.change-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.change-choice[aria-checked='true'],
+.change-choice[aria-checked='true']:disabled:hover,
+.change-toggle[aria-pressed='true'],
+.change-toggle[aria-pressed='true']:disabled:hover {
+  color: var(--color-focus-foreground);
+  background: var(--color-focus);
+}
+
+.change-hint {
+  color: var(--muted-foreground);
+}
+
+.change-flag-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.change-flag-set,
+.change-flag-set:hover {
+  color: var(--color-focus-foreground);
+  background: var(--color-focus);
+}
+
+.change-flag-clear {
+  color: var(--color-error-foreground);
+}
+
+.change-flag-glyph {
+  display: inline-block;
+  width: 1em;
+  text-align: center;
+  font-weight: bold;
+}
+
+.change-split {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-panel-background);
+}
+
+.change-split-header {
+  flex: none;
+  display: grid;
+  padding-right: var(--scrollbar-across);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--muted-foreground);
+  user-select: none;
+}
+
+.change-header-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--row-line-height);
+  padding: 0 8px;
+  min-width: 0;
+}
+
+.change-header-left {
+  border-right: 1px solid var(--color-border);
+}
+
+.change-split .resizer {
+  right: auto;
+  width: 6px;
+}
+
+.change-split .resizer:hover {
+  background: color-mix(in srgb, var(--color-focus) 35%, transparent);
+}
+
+.change-sort-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.change-sort-button:hover {
+  color: var(--color-foreground);
+}
+
+.change-header-meta {
+  margin-left: auto;
+}
+
+.change-loading-badge {
+  color: var(--color-focus);
+  white-space: nowrap;
+}
+
+.change-list-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.change-row {
+  display: grid;
+  align-items: center;
+  height: var(--row-line-height);
+  line-height: var(--row-line-height);
+}
+
+.change-row:hover {
+  background: var(--hover-background);
+}
+
+.change-row.selected {
+  background: var(--selection-background);
+}
+
+.change-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 8px;
+  height: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.change-cell-left {
+  border-right: 1px solid var(--color-border);
+}
+
+.change-order-buttons {
+  display: inline-flex;
+  gap: 2px;
+  flex-shrink: 0;
+  opacity: var(--muted-opacity);
+}
+
+.change-row:hover .change-order-buttons,
+.change-row.selected .change-order-buttons,
+.change-order-buttons:focus-within {
+  opacity: 1;
+}
+
+.change-order-button {
+  background: none;
+  border: none;
+  padding: 0 2px;
+  color: var(--muted-foreground);
+  font: inherit;
+  line-height: 1;
+}
+
+.change-order-button:hover:not(:disabled) {
+  color: var(--color-foreground);
+}
+
+.change-order-button:disabled {
+  opacity: var(--muted-opacity);
+}
+
+.change-cell-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.change-cell-dir {
+  color: var(--muted-foreground);
+}
+
+.change-cell-meta {
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.change-cell-changed {
+  color: var(--color-change-renamed);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.change-cell-unchanged {
+  color: var(--muted-foreground);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.change-status-warning {
+  color: var(--color-warning-foreground);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.change-status-error {
+  color: var(--color-error-foreground);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.change-badge {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.change-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.change-summary {
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.change-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.change-progress-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.change-progress-bar {
+  width: 180px;
+  flex-shrink: 0;
+}

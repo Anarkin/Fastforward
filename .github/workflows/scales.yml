@@ -38,6 +38,11 @@ jobs:
         with:
           path: app/build/7zip/archives
           key: 7zip-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/scripts/sevenZip.mts') }}
+      - name: Restore the packages of ExifTool the build checks and unpacks
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/build/exiftool/archives
+          key: exiftool-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/scripts/exifTool.mts') }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24

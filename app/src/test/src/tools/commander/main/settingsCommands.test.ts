@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import type { Sorts } from '../../../../../tools/commander/shared/sorts';
+import { defaultRenameConfig } from '../../../../../tools/commander/shared/changeFiles';
 import { commanderToHostDecoder } from '../../../../../tools/commander/shared/protocol';
 import { commander, tab, forged } from './commanderFixtures';
 import { CommanderPage } from './fakePage';
@@ -154,6 +155,7 @@ suite('Commander tool', () => {
       thumbnailSize: 144,
       fileColors: [],
       bookmarks: [],
+      renamePresets: [],
     });
   });
 
@@ -199,6 +201,44 @@ suite('Commander tool', () => {
       page.of('settings').map((each) => each.bookmarks),
       [[at('work'), at('zeta')], [at('zeta')]],
     );
+  });
+
+  test('saves, updates, and removes Change Files rename presets in settings and tells every window', async () => {
+    const { tool, page, pages, send, saved } = commander({});
+    const other = new CommanderPage();
+    pages.push(other);
+    tool.ready(page);
+    tool.ready(other);
+
+    const mediaPreset = {
+      name: 'Media by date',
+      ...defaultRenameConfig,
+      template: '[media.date]--[media.time][.ext:lower]',
+    };
+    await send({ type: 'saveRenamePreset', preset: mediaPreset });
+    assert.strictEqual(saved.length, 1);
+    assert.deepStrictEqual(page.of('settings').at(-1)?.renamePresets, [
+      mediaPreset,
+    ]);
+    tool.reloadSettings();
+    assert.deepStrictEqual(other.of('settings').at(-1)?.renamePresets, [
+      mediaPreset,
+    ]);
+
+    const updatedPreset = {
+      ...mediaPreset,
+      name: '  media by date  ',
+      autoNumberDuplicates: true,
+    };
+    await send({ type: 'saveRenamePreset', preset: updatedPreset });
+    assert.deepStrictEqual(page.of('settings').at(-1)?.renamePresets, [
+      { ...updatedPreset, name: 'media by date' },
+    ]);
+
+    await send({ type: 'removeRenamePreset', name: 'Media by date' });
+    assert.deepStrictEqual(page.of('settings').at(-1)?.renamePresets, []);
+    tool.reloadSettings();
+    assert.deepStrictEqual(other.of('settings').at(-1)?.renamePresets, []);
   });
 
   test('tells every window the settings once they change', () => {

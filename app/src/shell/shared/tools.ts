@@ -31,6 +31,11 @@ import type {
   CommanderToWebview,
 } from '../../tools/commander/shared/protocol';
 import { maxColumnWidth } from '../../tools/commander/shared/columnWidths';
+import {
+  normalizePreset,
+  renamePresetListSchema,
+  type RenamePreset,
+} from '../../tools/commander/shared/changeFiles';
 import { type CommanderSettings } from '../../tools/commander/shared/settings';
 import { fileColorProblems } from '../../tools/commander/shared/fileColors';
 import {
@@ -303,6 +308,11 @@ export function themeColorsSchema(
   return record({ light: palette, dark: palette }, { strict: true });
 }
 
+const renamePresetsSettingSchema: Schema<readonly RenamePreset[]> = {
+  decode: (value) => renamePresetListSchema.decode(value)?.map(normalizePreset),
+  encode: (value) => renamePresetListSchema.encode(value),
+};
+
 export function toolSettingsSchema(
   cssValue: Schema<string>,
 ): Schema<ToolSettings> {
@@ -345,6 +355,7 @@ export function toolSettingsSchema(
           thumbnailCacheMegabytes: count({ min: 0 }),
           fileColors: list(fileColorSchema, { whole: true }),
           bookmarks: stringList,
+          renamePresets: renamePresetsSettingSchema,
           colors,
         },
         { strict: true },

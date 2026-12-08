@@ -60,6 +60,7 @@
 - Run the Windows shell context menu on a dedicated OLE-initialized worker thread (avoiding modal message dispatch on main-thread `koffi`, keeping the app responsive, and supporting OLE shell copy/paste) that owns its message window and COM objects and pumps messages between menus.
 - Read admin-only folders via an elevated helper mode of the app (like Total Commander) rather than restarting the whole app elevated, which would also elevate shells/git and break drag-and-drop with unelevated windows.
 - Read and edit archives via a bundled, pinned 7-Zip CLI rather than a JS library or `7z.dll`, for process isolation and consistent cross-platform format/write support.
+- Read and write photo and video metadata via a bundled, pinned ExifTool CLI running in persistent `-stay_open` mode (rather than JS parsers or native addons), giving unified EXIF/QuickTime/Matroska reads and lossless image/MP4/MOV date writes across platforms; `boot/commanderHost.ts` alone wires `exifTool*` into Commander's `MediaMetadataAccess` interface.
 - Offload heavy work off main threads: flat-view sorting/filtering and thumbnail decoding run in page Web Workers (flat view returns index order); duplicate SHA-256 hashing (~3 GB/s on SSDs saturates a core), blocking folder-size walks, and recursive file-search walks run in main-process worker threads (reusing the async lister kept the main thread 80–98% busy: 0.8 s vs 2.9 s on `C:\Program Files`, 8.8 s vs 15.6 s on `C:\Windows`).
 
 ### Editor

@@ -32,6 +32,7 @@ import { Listings } from './listings';
 import { Navigation } from './navigation';
 import { SideRepositories } from './sideRepositories';
 import { Elevation } from './elevation';
+import { ChangeCommands } from './changeCommands';
 import { CommanderMessages } from './messages';
 
 export interface CommanderParts {
@@ -52,6 +53,7 @@ export interface CommanderParts {
   readonly listings: Listings;
   readonly elevation: Elevation;
   readonly settings: SettingsCommands;
+  readonly changeCommands: ChangeCommands;
   readonly messages: CommanderMessages;
   readonly releaseArchives: (candidates: readonly string[]) => void;
 }
@@ -226,6 +228,12 @@ export function buildParts(
     shell,
   });
   const settings = new SettingsCommands(access, sides);
+  const changeCommands = new ChangeCommands(access, sides, {
+    shell,
+    list: (...listed) => listings.list(...listed),
+    renameSearched: (tab, side, pane, pairs) =>
+      search.renameItems(tab, side, pane, pairs),
+  });
   const messages = new CommanderMessages({
     sides,
     fileCommands,
@@ -244,6 +252,7 @@ export function buildParts(
     copies,
     elevation,
     settings,
+    changeCommands,
     thumbnailServing,
     icons,
     duplicates,
@@ -267,6 +276,7 @@ export function buildParts(
     listings,
     elevation,
     settings,
+    changeCommands,
     messages,
     releaseArchives,
   };

@@ -112,6 +112,7 @@ const keysAlone: readonly string[] = [
   'shellKeymap.newWindow',
   'shellKeymap.shortcuts',
   'commanderKeymap.bookmarks',
+  'commanderKeymap.changeFiles',
   'commanderKeymap.contextMenu',
   'commanderKeymap.copyAs',
   'commanderKeymap.copyNames',

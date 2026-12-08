@@ -1,7 +1,25 @@
 import { type CommanderToWebview } from '../shared/protocol';
+import { remapRelative } from '../shared/renamePlan';
 import type { Side } from '../shared/sides';
+import {
+  createChangeFilesSession,
+  initialDatesForm,
+  type ChangeFilesSession,
+} from './changeFilesState';
 import type { CommanderSource } from './state';
 import { reduceView } from './view';
+
+function withoutChangeFiles(
+  changeFiles: ReadonlyMap<string, ChangeFilesSession>,
+  tab: string,
+): ReadonlyMap<string, ChangeFilesSession> {
+  if (!changeFiles.has(tab)) {
+    return changeFiles;
+  }
+  const next = new Map(changeFiles);
+  next.delete(tab);
+  return next;
+}
 
 export function readingKey(tab: string | undefined, side: Side): string {
   return `${tab ?? ''} ${side}`;
@@ -81,8 +99,157 @@ export function received(
       return {
         view,
         noAccess: withoutNoAccess(state.noAccess, message.tab),
+        changeFiles: withoutChangeFiles(state.changeFiles, message.tab),
       };
     }
+    case 'changeFilesOpened': {
+      const existing = state.changeFiles.get(message.tab);
+      const next = new Map(state.changeFiles);
+      if (
+        message.restore === true &&
+        existing !== undefined &&
+        existing.folder === message.folder &&
+        existing.side === message.side
+      ) {
+        const byRelative = new Map(
+          message.items.map((item) => [item.relative, item]),
+        );
+        const seen = new Set<string>();
+        const merged = [];
+        for (const old of existing.items) {
+          const fresh = byRelative.get(old.relative);
+          if (fresh !== undefined && !seen.has(fresh.relative)) {
+            seen.add(fresh.relative);
+            merged.push(fresh);
+          }
+        }
+        for (const fresh of message.items) {
+          if (!seen.has(fresh.relative)) {
+            seen.add(fresh.relative);
+            merged.push(fresh);
+          }
+        }
+        const selectedRelative =
+          existing.selectedRelative !== undefined &&
+          merged.some((item) => item.relative === existing.selectedRelative)
+            ? existing.selectedRelative
+            : merged[0]?.relative;
+        next.set(message.tab, {
+          ...existing,
+          items: merged,
+          selectedRelative,
+          recent: message.recent,
+          canUndo: message.canUndo,
+          mediaLoading: message.mediaLoading,
+          progress: message.progress,
+          dates: existing.datesTouched
+            ? existing.dates
+            : initialDatesForm(merged),
+        });
+        return { changeFiles: next };
+      }
+      next.set(
+        message.tab,
+        createChangeFilesSession({
+          tab: message.tab,
+          side: message.side,
+          folder: message.folder,
+          activeTab: message.initialTab,
+          items: message.items,
+          recent: message.recent,
+          canUndo: message.canUndo,
+          mediaLoading: message.mediaLoading,
+          progress: message.progress,
+        }),
+      );
+      return { changeFiles: next };
+    }
+    case 'changeFilesMedia': {
+      const current = state.changeFiles.get(message.tab);
+      if (current === undefined) {
+        return {};
+      }
+      const nextItems = current.items.map((item) => {
+        const media = message.media[item.relative];
+        return media === undefined ? item : { ...item, media };
+      });
+      const next = new Map(state.changeFiles);
+      next.set(message.tab, {
+        ...current,
+        mediaLoading: false,
+        items: nextItems,
+        dates: current.datesTouched
+          ? current.dates
+          : initialDatesForm(nextItems),
+      });
+      return { changeFiles: next };
+    }
+    case 'changeFilesUpdated': {
+      const current = state.changeFiles.get(message.tab);
+      if (current === undefined) {
+        return {};
+      }
+      const platform = state.view.platform;
+      const renamed = message.renamed ?? [];
+      const byRelative = new Map(
+        message.items.map((item) => [item.relative, item]),
+      );
+      const seen = new Set<string>();
+      const nextItems = [];
+      for (const old of current.items) {
+        const expected =
+          renamed.length > 0
+            ? remapRelative(old.relative, renamed, platform)
+            : old.relative;
+        const fresh = byRelative.get(expected);
+        if (fresh !== undefined && !seen.has(fresh.relative)) {
+          seen.add(fresh.relative);
+          nextItems.push(fresh);
+        }
+      }
+      for (const fresh of message.items) {
+        if (!seen.has(fresh.relative)) {
+          seen.add(fresh.relative);
+          nextItems.push(fresh);
+        }
+      }
+      const selectedRelative =
+        current.selectedRelative === undefined
+          ? nextItems[0]?.relative
+          : renamed.length > 0
+            ? remapRelative(current.selectedRelative, renamed, platform)
+            : current.selectedRelative;
+      const next = new Map(state.changeFiles);
+      next.set(message.tab, {
+        ...current,
+        items: nextItems,
+        selectedRelative: nextItems.some(
+          (item) => item.relative === selectedRelative,
+        )
+          ? selectedRelative
+          : nextItems[0]?.relative,
+        recent: message.recent,
+        canUndo: message.canUndo,
+        fresh: false,
+      });
+      return { changeFiles: next };
+    }
+    case 'changeFilesProgress': {
+      const current = state.changeFiles.get(message.tab);
+      if (current === undefined) {
+        return {};
+      }
+      const next = new Map(state.changeFiles);
+      next.set(message.tab, {
+        ...current,
+        progress: message.progress,
+      });
+      return { changeFiles: next };
+    }
+    case 'changeFilesClosed':
+      return {
+        changeFiles: withoutChangeFiles(state.changeFiles, message.tab),
+      };
     case 'noAccess':
       return {
         noAccess: new Map(state.noAccess).set(message.tab, {
@@ -121,5 +288,6 @@ export function released(
   return {
     view: reduceView(state.view, { type: 'released', tab }),
     noAccess: withoutNoAccess(state.noAccess, tab),
+    changeFiles: withoutChangeFiles(state.changeFiles, tab),
   };
 }

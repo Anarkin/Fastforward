@@ -4,3 +4,5 @@ coverage/
 release/
 perf-results/
 perf-build/
+build/7zip/
+build/exiftool/

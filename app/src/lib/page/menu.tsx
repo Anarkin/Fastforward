@@ -97,6 +97,7 @@ export function MenuButton({
       }}
     >
       <button
+        type="button"
         ref={trigger}
         className={`nav-button menu-button-trigger${label === undefined ? '' : ' labelled'}${arrow ? ' arrowed' : ''}${open ? ' open' : ''}`}
         {...(label === undefined

@@ -11,6 +11,8 @@ import {
   type FileSearch,
   type SearchProgress,
 } from '../shared/search';
+import type { RenamePair } from '../shared/changeFiles';
+import { remapRelative } from '../shared/renamePlan';
 import type { Side } from '../shared/sides';
 import type { CommanderAccess } from './access';
 import { fileContainsText } from './contentSearch';
@@ -311,6 +313,57 @@ export class SideSearch {
         : `${nextRoot}${oldKey.slice(from.length)}`;
       const updated: Entry = isSelf ? { ...entry, name: to } : entry;
       const { under: nextUnder } = underAndName(nextKey);
+      search.items.set(nextKey, updated);
+      const nextList = search.byFolder.get(nextUnder) ?? [];
+      nextList.push(updated);
+      search.byFolder.set(nextUnder, nextList);
+      search.dirty.add(nextUnder);
+    }
+    this.flushSearch(tab, side, search);
+  }
+
+  renameItems(
+    tab: string,
+    side: Side,
+    pane: Pane,
+    pairs: readonly RenamePair[],
+  ): void {
+    const { search } = pane;
+    if (search === undefined || pairs.length === 0) {
+      return;
+    }
+    const { platform } = this.access;
+    const remapped: {
+      readonly oldKey: string;
+      readonly nextKey: string;
+      readonly entry: Entry;
+    }[] = [];
+    for (const [key, entry] of search.items) {
+      const nextKey = remapRelative(key, pairs, platform);
+      if (nextKey !== key) {
+        remapped.push({ oldKey: key, nextKey, entry });
+      }
+    }
+    if (remapped.length === 0) {
+      return;
+    }
+    for (const { oldKey } of remapped) {
+      search.items.delete(oldKey);
+      const { under: oldUnder, name: oldName } = underAndName(oldKey);
+      const oldList = search.byFolder.get(oldUnder);
+      if (oldList !== undefined) {
+        const left = oldList.filter((each) => each.name !== oldName);
+        if (left.length === 0) {
+          search.byFolder.delete(oldUnder);
+        } else {
+          search.byFolder.set(oldUnder, left);
+        }
+        search.dirty.add(oldUnder);
+      }
+    }
+    for (const { nextKey, entry } of remapped) {
+      const { under: nextUnder, name: nextName } = underAndName(nextKey);
+      const updated: Entry = { ...entry, name: nextName };
       search.items.set(nextKey, updated);
       const nextList = search.byFolder.get(nextUnder) ?? [];
       nextList.push(updated);

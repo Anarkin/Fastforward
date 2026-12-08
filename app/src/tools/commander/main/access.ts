@@ -19,6 +19,8 @@ import type { SizeWalker } from './sizeWalk';
 import type { SearchWalker } from './searchWalk';
 import type { Thumbnails } from './thumbnailServing';
 import type { Stock } from './originals';
+import type { RenamePreset } from '../shared/changeFiles';
+import type { MediaMetadataAccess } from './mediaMetadata';
 
 export interface CommanderAccess {
   readonly fileSystem: () => Promise<LocalFileSystem>;
@@ -28,6 +30,10 @@ export interface CommanderAccess {
   readonly saveColumns: (columns: ColumnWidths) => Promise<void>;
   readonly saveSorts: (sorts: Sorts) => Promise<void>;
   readonly saveBookmarks: (bookmarks: readonly string[]) => Promise<void>;
+  readonly saveRenamePresets?: (
+    presets: readonly RenamePreset[],
+  ) => Promise<void>;
+  readonly mediaMetadata?: MediaMetadataAccess;
   readonly store: Store;
   readonly thumbnails: Thumbnails;
   readonly streamed?: (file: string) => boolean | Promise<boolean>;

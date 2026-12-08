@@ -10,6 +10,14 @@ import type { Layout } from './layouts';
 import type { SortColumn } from '../shared/sorts';
 import type { ClashAnswer, TransferView } from '../shared/transfers';
 import type { KeptTyped } from '../../../lib/page/viewFocus';
+import type { ChangeTab, RenameConfig } from '../shared/changeFiles';
+import type { FlagChanges } from '../shared/mediaTypes';
+import type {
+  ChangeDatesForm,
+  ChangeFilesSession,
+  ChangeRenameNumberText,
+  ChangeSortBy,
+} from './changeFilesState';
 import { emptyView, type CommanderView, type ViewAction } from './view';
 
 interface Deleting {
@@ -180,6 +188,7 @@ export interface CommanderSource {
     { readonly from: ColumnWidths; readonly widths: ColumnWidths } | undefined;
   readonly filters: ReadonlyMap<string, PaneFilter>;
   readonly scrolls: ReadonlyMap<string, number>;
+  readonly changeFiles: ReadonlyMap<string, ChangeFilesSession>;
 }
 
 export interface PaneFilter {
@@ -333,6 +342,34 @@ export interface CommanderActions {
     pixelRatio: number,
     made: Blob,
   ) => Promise<void>;
+  readonly openChangeFiles: (
+    side: Side,
+    names: readonly string[],
+    initialTab?: ChangeTab,
+  ) => void;
+  readonly closeChangeFiles: () => void;
+  readonly setChangeTab: (tab: ChangeTab) => void;
+  readonly updateChangeRename: (change: Partial<RenameConfig>) => void;
+  readonly updateChangeRenameText: (
+    change: Partial<ChangeRenameNumberText>,
+  ) => void;
+  readonly resetChangeRename: () => void;
+  readonly applyChangeRename: () => void;
+  readonly undoChangeRename: () => void;
+  readonly askSaveRenamePreset: () => void;
+  readonly keepPresetTyped: (typed: KeptTyped) => void;
+  readonly saveRenamePreset: (name: string) => void;
+  readonly cancelSaveRenamePreset: () => void;
+  readonly removeRenamePreset: (name: string) => void;
+  readonly updateChangeDates: (change: Partial<ChangeDatesForm>) => void;
+  readonly applyChangeDates: () => void;
+  readonly updateChangeAttributes: (change: Partial<FlagChanges>) => void;
+  readonly applyChangeAttributes: () => void;
+  readonly stopChangeFiles: () => void;
+  readonly reorderChangeItem: (from: number, to: number) => void;
+  readonly sortChangeItems: (by: Exclude<ChangeSortBy, 'none'>) => void;
+  readonly selectChangeItem: (relative: string) => void;
+  readonly setChangeShare: (share: number) => void;
 }
 
 export type CommanderState = CommanderSource & CommanderActions;
@@ -369,4 +406,5 @@ export const commanderDefaults: CommanderSource = {
   resized: undefined,
   filters: new Map(),
   scrolls: new Map(),
+  changeFiles: new Map(),
 };

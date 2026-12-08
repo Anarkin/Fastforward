@@ -580,6 +580,8 @@ suite('Architecture', () => {
       [
         'lib/page/promptPopup.tsx',
         'lib/page/searchBar.tsx',
+        'tools/commander/page/changeDatesControls.tsx',
+        'tools/commander/page/changeRenameControls.tsx',
         'tools/commander/page/packPopup.tsx',
         'tools/commander/page/searchPopup.tsx',
         'tools/commander/page/transferPopup.tsx',

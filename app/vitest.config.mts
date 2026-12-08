@@ -6,6 +6,7 @@ const git = 'src/test/**/*.git.test.{ts,tsx}';
 const electron = 'src/test/**/*.electron.test.{ts,tsx}';
 const shells = 'src/test/**/*.shells.test.{ts,tsx}';
 const sevenZip = 'src/test/**/*.7zip.test.{ts,tsx}';
+const exifTool = 'src/test/**/*.exiftool.test.{ts,tsx}';
 const perf = 'src/test/**/*.perf.test.{ts,tsx}';
 const system = 'src/test/**/*.system.test.{ts,tsx}';
 const playgrounds = 'src/test/scripts/playground/*.git.test.ts';
@@ -32,7 +33,16 @@ export default defineConfig({
           setupFiles: ['src/test/unitSetup.ts'],
           isolate: false,
           include: ['src/test/**/*.test.{ts,tsx}'],
-          exclude: [git, electron, shells, sevenZip, perf, packaging, system],
+          exclude: [
+            git,
+            electron,
+            shells,
+            sevenZip,
+            exifTool,
+            perf,
+            packaging,
+            system,
+          ],
           testTimeout: process.env.CI === undefined ? 5000 : 20_000,
         },
       },
@@ -57,6 +67,14 @@ export default defineConfig({
         test: {
           name: '7zip',
           include: [sevenZip],
+          testTimeout: 30_000,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'exiftool',
+          include: [exifTool],
           testTimeout: 30_000,
         },
       },

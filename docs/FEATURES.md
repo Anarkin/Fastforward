@@ -164,7 +164,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Outside changes
 - ✅ Reread
 - ✅ Restore after a restart — Not their back and forward
-- ✅ Folders of an administrator — Windows only; no copy, move, rename, copy as, new folder or file, edit, delete, pack or test yet
+- ✅ Folders of an administrator — Windows only; no copy, move, rename, change files, copy as, new item, edit, delete, pack or test yet
 - 🟡 Folder tabs — Tabs of the app with both sides each; none per side
 - ❌ Swap the sides
 - ❌ Breadcrumbs
@@ -211,13 +211,13 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Drag and drop — Another app dropped into copies, never moves
 - ✅ Context menu — The menu of Windows on Windows only
 - ✅ Copy names and paths
+- ✅ Multi-rename — Change Files window (`Ctrl+M`, on disk) with tokens, regex replace, media dates, presets and Undo
+- ✅ Attributes — Change Files window (on disk) for media EXIF/QuickTime dates, OS timestamps and file flags
 - 🟡 Open with — Through the menu of Windows alone
 - 🟡 Clipboard — No cut; files cut in another app are pasted as copies
 - 🟡 Properties — From the menu of Windows
 - ❌ Pause and queue — Stop alone; each copy on disk starts at once in a process of its own
 - ❌ Make links
-- ❌ Attributes
-- ❌ Multi-rename
 - ❌ Checksums
 - ❌ Undo
 

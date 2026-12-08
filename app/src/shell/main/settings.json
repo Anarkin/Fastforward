@@ -126,6 +126,7 @@
       "thumbnailSize": 144,
       "thumbnailCacheMegabytes": 8192,
       "bookmarks": [],
+      "renamePresets": [],
       "fileColors": [
         {
           "extensions": [

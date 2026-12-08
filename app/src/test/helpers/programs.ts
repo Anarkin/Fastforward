@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 export type Program =
   | 'the installed git'
   | '7-Zip'
+  | 'ExifTool'
   | 'a shell'
   | 'Electron'
   | 'a program of the system';
@@ -15,6 +16,7 @@ export type Program =
 export const programsOfSuffixes: Readonly<Record<string, Program>> = {
   git: 'the installed git',
   '7zip': '7-Zip',
+  exiftool: 'ExifTool',
   shells: 'a shell',
   electron: 'Electron',
   perf: 'Electron',
@@ -25,6 +27,7 @@ const programsOfNames: Readonly<Record<string, Program>> = {
   git: 'the installed git',
   '7z': '7-Zip',
   '7zz': '7-Zip',
+  exiftool: 'ExifTool',
   sh: 'a shell',
   bash: 'a shell',
   zsh: 'a shell',

@@ -44,6 +44,7 @@ const settings = (gitMissing: boolean): CommanderToWebview => ({
   thumbnailSize: 144,
   fileColors: [],
   bookmarks: ['/work/docs'],
+  renamePresets: [],
   ...(gitMissing && { gitMissing: true }),
 });
 

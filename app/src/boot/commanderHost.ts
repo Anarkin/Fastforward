@@ -31,6 +31,8 @@ import type { Search } from '../lib/shared/searchOptions';
 import type { Page } from '../shell/main/toolContract';
 import { sevenZipProgram } from '../tools/commander/main/sevenZip';
 import { sevenZipReaderAt } from '../tools/commander/main/sevenZipReader';
+import { exifToolAt, exifToolProgram } from '../tools/commander/main/exifTool';
+import { exifToolMetadata } from '../tools/commander/main/exifToolMetadata';
 import {
   readClipboardFiles,
   writeClipboardFiles,
@@ -101,6 +103,19 @@ export function commanderToolOf({
     saveSorts: (sorts) => userSettings.setIn('commander', 'sort', sorts),
     saveBookmarks: (bookmarks) =>
       userSettings.setIn('commander', 'bookmarks', bookmarks),
+    saveRenamePresets: (presets) =>
+      userSettings.setIn('commander', 'renamePresets', presets),
+    mediaMetadata: exifToolMetadata(
+      exifToolAt(
+        exifToolProgram({
+          packaged: app.isPackaged,
+          resourcesPath: process.resourcesPath,
+          appPath: app.getAppPath(),
+          platform: process.platform,
+          arch: process.arch,
+        }),
+      ),
+    ),
     store: toolState(state, 'commander'),
     thumbnails: new ThumbnailStore(
       thumbnailFolder(

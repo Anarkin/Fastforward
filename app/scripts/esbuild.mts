@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as esbuild from 'esbuild';
 import { quitApp } from './devApp.mts';
+import { ensureExifTool } from './exifTool.mts';
 import { ensureSevenZip } from './sevenZip.mts';
 import { ensureWindowsLauncher } from './windowsLauncher.mts';
 import { mainOptions, webviewOptions } from '../esbuild.config.mts';
@@ -77,6 +78,24 @@ if (sevenZip === 'fetched') {
 } else if (sevenZip === 'unsupported') {
   console.log(
     `No 7-Zip is pinned for ${target}, so the commander opens no archives.`,
+  );
+}
+
+const exifToolArchives = 'build/exiftool/archives';
+const exifTool = await ensureExifTool({
+  folder: `build/exiftool/${target}`,
+  archives: exifToolArchives,
+  target,
+});
+if (exifTool === 'fetched') {
+  console.log(`Fetched ExifTool for ${target}.`);
+} else if (exifTool === 'unpacked') {
+  console.log(
+    `Unpacked ExifTool for ${target} from the package kept in ${exifToolArchives}.`,
+  );
+} else if (exifTool === 'unsupported') {
+  console.log(
+    `No ExifTool is pinned for ${target}, so media metadata is unavailable.`,
   );
 }
 

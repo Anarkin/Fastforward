@@ -15,6 +15,7 @@ import type { SavedSides } from './savedSides';
 import { sides } from '../shared/sides';
 import type { LocalFileSystem } from './fileSystem';
 import type { SettingsCommands } from './settingsCommands';
+import type { ChangeCommands } from './changeCommands';
 import type { Icons } from './icons';
 import type { Transfers } from './transfers';
 import { newPane, type Panes, type Sides } from './sides';
@@ -55,6 +56,7 @@ export class CommanderTool implements Tool {
   private readonly listings: Listings;
   private readonly elevation: Elevation;
   private readonly settings: SettingsCommands;
+  private readonly changeCommands: ChangeCommands;
   private readonly messages: CommanderMessages;
   private readonly releaseArchives: (candidates: readonly string[]) => void;
 
@@ -83,6 +85,7 @@ export class CommanderTool implements Tool {
     this.listings = parts.listings;
     this.elevation = parts.elevation;
     this.settings = parts.settings;
+    this.changeCommands = parts.changeCommands;
     this.messages = parts.messages;
     this.releaseArchives = parts.releaseArchives;
     access.whenGitFound?.(() => {
@@ -110,6 +113,7 @@ export class CommanderTool implements Tool {
     }
     this.settings.post(page);
     this.transfers.resend();
+    this.changeCommands.resend(page);
     const open = new Set(
       this.shell
         .tabs()
@@ -148,6 +152,9 @@ export class CommanderTool implements Tool {
       ),
       this.postDrives(page),
     ]);
+    if (this.shows(page, tab)) {
+      this.changeCommands.show(page, tab.id);
+    }
     if (archive !== undefined && this.shows(page, tab)) {
       await this.receive(page, {
         type: 'enterArchive',
@@ -201,6 +208,7 @@ export class CommanderTool implements Tool {
       }
     }
     this.sides.panes.delete(tab.id);
+    this.changeCommands.closeTab(tab.id);
     this.tabNames.forget(tab.id);
     this.copies.letGoOfCopies();
     this.releaseArchives(leftArchives);
@@ -279,6 +287,9 @@ export class CommanderTool implements Tool {
   quitNote(): string | undefined {
     const notes = [
       ...(this.transfers.busy() ? [strings.commander.quitStopsTransfers] : []),
+      ...(this.changeCommands.busy()
+        ? [strings.commander.quitStopsChangeFiles]
+        : []),
       ...(this.copies.updatesAsked.size > 0
         ? [strings.commander.quitDropsChanges]
         : []),
@@ -290,8 +301,11 @@ export class CommanderTool implements Tool {
     return this.transfers.updatesEnded();
   }
 
-  quitEnded(): Promise<void> {
-    return this.transfers.quitEnded();
+  async quitEnded(): Promise<void> {
+    await Promise.all([
+      this.transfers.quitEnded(),
+      this.changeCommands.quitEnded(),
+    ]);
   }
 
   quit(): void {
@@ -312,6 +326,7 @@ export class CommanderTool implements Tool {
     this.access.sizeWalker?.close?.();
     this.access.searchWalker?.close?.();
     this.access.contentReader?.close?.();
+    this.changeCommands.quit();
     this.elevation.close();
   }
 

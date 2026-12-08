@@ -23,6 +23,22 @@ import {
 } from '../../../lib/shared/schema';
 import { maxDroppedIcons } from './icons';
 import { sides, type Side } from './sides';
+import {
+  changeTabSchema,
+  dateActionSchema,
+  dateTargetsSchema,
+  flagChangesSchema,
+  renameConfigSchema,
+  renamePairsSchema,
+  renamePresetSchema,
+  type ChangeFileInfo,
+  type ChangeProgress,
+  type ChangeTab,
+  type RenameConfig,
+  type RenamePair,
+  type RenamePreset,
+} from './changeFiles';
+import type { MediaInfo } from './mediaTypes';
 
 export const viewVersion = 1;
 
@@ -234,6 +250,34 @@ export const commanderToHostDecoder = tagged(
   typed('dropIcons', {
     tickets: list(text(), { max: maxDroppedIcons, whole: true }),
   }),
+  typed('openChangeFiles', {
+    ...paneFields,
+    folder: text(),
+    names: namesSchema,
+    initialTab: changeTabSchema,
+  }),
+  typed('closeChangeFiles', { tab: text() }),
+  typed('applyChangeRename', {
+    tab: text(),
+    pairs: renamePairsSchema,
+    config: renameConfigSchema,
+  }),
+  typed('undoChangeRename', { tab: text() }),
+  typed('applyChangeDates', {
+    tab: text(),
+    relatives: namesSchema,
+    targets: dateTargetsSchema,
+    action: dateActionSchema,
+    offsetMinutes: count({ integer: true, min: -840, max: 840 }),
+  }),
+  typed('applyChangeAttributes', {
+    tab: text(),
+    relatives: namesSchema,
+    changes: flagChangesSchema,
+  }),
+  typed('stopChangeFiles', { tab: text() }),
+  typed('saveRenamePreset', { preset: renamePresetSchema }),
+  typed('removeRenamePreset', { name: text({ max: 120 }) }),
 );
 
 export type CommanderToHost = Decoded<typeof commanderToHostDecoder>;
@@ -273,6 +317,7 @@ export type CommanderToWebview =
       readonly thumbnailSize: number;
       readonly fileColors: readonly FileColor[];
       readonly bookmarks: readonly string[];
+      readonly renamePresets: readonly RenamePreset[];
       readonly gitMissing?: true;
     }
   | { readonly type: 'drives'; readonly drives: readonly string[] }
@@ -384,6 +429,41 @@ export type CommanderToWebview =
       readonly folder: string;
       readonly names: readonly string[];
       readonly inRepository?: true;
+    }
+  | {
+      readonly type: 'changeFilesOpened';
+      readonly tab: string;
+      readonly side: Side;
+      readonly folder: string;
+      readonly initialTab: ChangeTab;
+      readonly items: readonly ChangeFileInfo[];
+      readonly recent: readonly RenameConfig[];
+      readonly canUndo: boolean;
+      readonly mediaLoading: boolean;
+      readonly progress?: ChangeProgress | undefined;
+      readonly restore?: true;
+    }
+  | {
+      readonly type: 'changeFilesMedia';
+      readonly tab: string;
+      readonly media: Readonly<Record<string, MediaInfo>>;
+    }
+  | {
+      readonly type: 'changeFilesUpdated';
+      readonly tab: string;
+      readonly items: readonly ChangeFileInfo[];
+      readonly recent: readonly RenameConfig[];
+      readonly canUndo: boolean;
+      readonly renamed?: readonly RenamePair[];
+    }
+  | {
+      readonly type: 'changeFilesProgress';
+      readonly tab: string;
+      readonly progress: ChangeProgress | undefined;
+    }
+  | {
+      readonly type: 'changeFilesClosed';
+      readonly tab: string;
     };
 
 export type CommanderToWebviewOf<T extends CommanderToWebview['type']> =

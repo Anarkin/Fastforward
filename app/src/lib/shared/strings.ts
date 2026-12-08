@@ -184,6 +184,11 @@ export const strings = {
     foldersLeftOut: '…',
     ascending: '▴',
     descending: '▾',
+    moveUp: '↑',
+    moveDown: '↓',
+    arrowRight: '→',
+    dash: '−',
+    cross: '×',
     unsaved: '*',
   },
   about: {
@@ -499,6 +504,8 @@ export const strings = {
     stopReading:
       'Stop reading the folders of the side listed flat, searching them, or counting the sizes of its folders',
     countSizes: 'Count the sizes of the folders of the side',
+    changeFiles:
+      'Open Change files to batch-rename or edit dates and attributes of marked items',
   },
   shortcuts: {
     title: 'Shortcuts',
@@ -820,6 +827,8 @@ export const strings = {
     nothingTakenOut: '7-Zip took nothing out.',
     quitStopsTransfers:
       'A copy, a move or a change of an archive is still running, and quitting stops it unfinished.',
+    quitStopsChangeFiles:
+      'A batch change of files is still running, and quitting stops it unfinished.',
     quitDropsChanges:
       'A file opened from an archive was changed and not put back yet, and quitting leaves the change in its copy alone, named at the next start.',
     lineBreakInName:
@@ -1212,6 +1221,196 @@ export const strings = {
         : `${count.toLocaleString()} folders in it couldn't be read, so it may be larger`,
     nothingToCompare:
       'Select a file to compare its versions, or mark two files on a side, or select a file and mark one on the other side, to compare them.',
+    changeFiles: 'Change Files',
+    changeFilesInArchive:
+      'Change Files works on files on disk rather than inside an archive.',
+    changeFilesAsAdministrator:
+      'Change Files is not available yet in a folder read as administrator.',
+    changeFolderNote: (count: number, folder: string) =>
+      `${count === 1 ? '1 item' : `${count} items`} · ${folder}`,
+    changeTabs: {
+      rename: 'Rename',
+      dates: 'Dates',
+      attributes: 'Attributes',
+    },
+    changeNewName: 'New name',
+    changeFindPlaceholder: 'Find text or regex…',
+    changeReplace: 'Replace',
+    changeReplacePlaceholder: 'Replace with…',
+    changeFirstOnly: '1x',
+    changeFirstOnlyTip: 'Replace only the first match in each name',
+    changeTokenButton: '+ Token',
+    changePresetsButton: 'Presets',
+    changeTokenGroupFile: 'File',
+    changeTokenGroupMedia: 'Media (Photo & Video)',
+    changeTokenModifiers: 'Modifiers: :lower  :upper  :title  :first',
+    changeTokenDescriptions: {
+      name: 'Name',
+      dotExt: 'Extension',
+      full: 'Full name',
+      nameSlice: 'Name slice',
+      parent: 'Parent folder',
+      counter: 'Counter',
+      modifiedDate: 'File modified date',
+      modifiedTime: 'File modified time',
+      createdDate: 'File created date',
+      createdTime: 'File created time',
+      mediaDate: 'Date taken / recorded',
+      mediaTime: 'Time taken / recorded',
+      mediaYear: 'Year (.yy for 2-digit)',
+      mediaMonth: 'Month',
+      mediaDay: 'Day',
+      mediaHour: 'Hour (24h)',
+      mediaMinute: 'Minute',
+      mediaSecond: 'Second',
+      mediaCamera: 'Camera / device',
+      mediaWidth: 'Width',
+      mediaHeight: 'Height',
+    },
+    changeRecentDigits: (digits: number) => `digits: ${digits}`,
+    changeSavePreset: 'Save as preset…',
+    changeResetForm: 'Reset form',
+    changeSavedPresets: 'Saved',
+    changeRecentPresets: 'Recent',
+    changePresetPromptTitle: 'Save Preset',
+    changePresetPromptLabel: 'Preset name',
+    changePresetSave: 'Save',
+    changeRemovePresetOf: (name: string) => `Remove preset ${name}`,
+    changeCounter: 'Counter',
+    changeCounterStart: 'Start',
+    changeCounterStep: 'Step',
+    changeCounterDigits: 'Digits',
+    changePerFolder: 'Per folder',
+    changeAutoNumber: 'Auto-number duplicates',
+    changeCase: 'Case',
+    changeCases: {
+      unchanged: 'Unchanged',
+      lower: 'lowercase',
+      upper: 'UPPERCASE',
+      first: 'First letter',
+      title: 'Title Case',
+    },
+    changeCurrentName: 'Current name',
+    changeTargetName: 'New name',
+    changeCurrentDate: 'Current date',
+    changeNewDate: 'New date',
+    changeCurrentFlags: 'Current flags',
+    changeNewFlags: 'New flags',
+    changeLoadingMedia: 'Reading media metadata…',
+    changeMissingMedia: 'No media date (skipped)',
+    changeMissingDate: 'No file date (skipped)',
+    changeDuplicateName: 'Duplicate target name',
+    changeBadPattern: 'Invalid regular expression',
+    changeUndo: 'Undo',
+    changeRenameConfirm: (count: number) =>
+      count === 1 ? 'Rename 1 item' : `Rename ${count} items`,
+    changeRenameSummary: (
+      total: number,
+      renamed: number,
+      warnings: number,
+      errors: number,
+    ) => {
+      const parts = [
+        total === 1 ? '1 item' : `${total} items`,
+        `${renamed} to rename`,
+      ];
+      if (warnings > 0) {
+        parts.push(warnings === 1 ? '1 warning' : `${warnings} warnings`);
+      }
+      if (errors > 0) {
+        parts.push(errors === 1 ? '1 error' : `${errors} errors`);
+      }
+      return parts.join(' · ');
+    },
+    changeWriteTo: 'Write to',
+    changeTargetMedia: 'Media date (EXIF / Video)',
+    changeTargetModified: 'File modified',
+    changeTargetCreated: 'File created',
+    changeAction: 'Action',
+    changeDateActions: {
+      set: 'Set to',
+      shift: 'Shift by',
+      fromFilename: 'From filename',
+      sync: 'Sync from',
+    },
+    changeDateLabel: 'Date',
+    changeTimeLabel: 'Time',
+    changeStepSeconds: 'Add sec each',
+    changeTimezone: 'Zone',
+    changeShiftDays: 'Days',
+    changeShiftHours: 'Hours',
+    changeShiftMinutes: 'Min',
+    changeShiftSeconds: 'Sec',
+    changeFromFilenameHint:
+      'Extracts YYYY-MM-DD or YYYYMMDD_HHmmss from each filename.',
+    changeSyncSource: 'Copy from',
+    changeDateSources: {
+      media: 'Media date',
+      modified: 'File modified',
+      created: 'File created',
+    },
+    changeNoDate: '(none)',
+    changeReadOnlyMedia: 'Read-only media format (file date only)',
+    changeReadOnlyMediaSkipped: 'Read-only media format (skipped)',
+    changeNoMediaSupport: 'Not a writable media file',
+    changeMissingSourceDate: 'No source date (skipped)',
+    changeInvalidDate: 'Invalid date or time',
+    changeApplyDates: (count: number) =>
+      count === 1 ? 'Apply to 1 item' : `Apply to ${count} items`,
+    changeDatesSummary: (total: number, apply: number, skipped: number) => {
+      const parts = [
+        total === 1 ? '1 item' : `${total} items`,
+        `${apply} to update`,
+      ];
+      if (skipped > 0) {
+        parts.push(`${skipped} skipped`);
+      }
+      return parts.join(' · ');
+    },
+    changeFlagsLabel: 'Flags',
+    changeFlagNames: {
+      readOnly: 'Read-only',
+      hidden: 'Hidden',
+      system: 'System',
+      archive: 'Archive',
+      executable: 'Executable',
+    },
+    changeFlagLegend: 'Click to cycle: untouched · set · clear',
+    changeApplyAttributes: (count: number) =>
+      count === 1 ? 'Apply to 1 item' : `Apply to ${count} items`,
+    changeAttributesSummary: (total: number, changed: number) =>
+      `${total === 1 ? '1 item' : `${total} items`} · ${changed} to update`,
+    changeFlagSummaryUnchanged: (summary: string) => `${summary} (unchanged)`,
+    changeStop: 'Stop',
+    changeProgressText: (done: number, total: number, current: string) =>
+      `Updating ${done + 1} of ${total}: ${current}`,
+    changeRenamedCount: (count: number) =>
+      count === 1 ? 'Renamed 1 item.' : `Renamed ${count} items.`,
+    changeRenamePartial: (done: number, failed: number) =>
+      `Renamed ${done} items; ${failed} failed.`,
+    changeUndoneCount: (count: number) =>
+      count === 1
+        ? 'Undid rename of 1 item.'
+        : `Undid rename of ${count} items.`,
+    changeUndoPartial: (done: number, failed: number) =>
+      `Undid ${done} renames; ${failed} failed.`,
+    changeDatesCount: (count: number) =>
+      count === 1
+        ? 'Updated dates on 1 item.'
+        : `Updated dates on ${count} items.`,
+    changeDatesPartial: (done: number, failed: number) =>
+      `Updated dates on ${done} items; ${failed} failed.`,
+    changeDatesStopped: (done: number) =>
+      `Stopped after updating dates on ${done} items.`,
+    changeAttributesCount: (count: number) =>
+      count === 1
+        ? 'Updated attributes on 1 item.'
+        : `Updated attributes on ${count} items.`,
+    changeAttributesPartial: (done: number, failed: number) =>
+      `Updated attributes on ${done} items; ${failed} failed.`,
+    changeMoveUp: 'Move up',
+    changeMoveDown: 'Move down',
+    changeClose: 'Close',
   },
   versions: {
     version: 'Version',
