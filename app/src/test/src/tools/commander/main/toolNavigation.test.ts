@@ -458,6 +458,35 @@ suite('Commander tool', () => {
     ]);
   });
 
+  test('ignores goTo requests targeting device paths, malformed UNC paths, or NUL bytes', async () => {
+    const { tool, page, send, notices } = commander({
+      [root]: [file('a.txt')],
+    });
+    await tool.show(page, tab);
+    const before = page.listings().length;
+    for (const bad of [
+      `${root}bad\0dir`,
+      ...(process.platform === 'win32'
+        ? [
+            '\\\\.\\pipe\\helper',
+            '\\\\?\\C:\\Windows',
+            '\\\\server',
+            '\\\\server\\..\\other',
+          ]
+        : ['\0']),
+    ]) {
+      await send({
+        type: 'goTo',
+        tab: '1',
+        side: 'right',
+        folder: root,
+        to: bad,
+      });
+    }
+    assert.strictEqual(page.listings().length, before);
+    assert.deepStrictEqual(notices, []);
+  });
+
   test('does not let a queued watcher refresh for a deleted folder hijack the side after it navigates elsewhere', async () => {
     const opened = tempFolder('commander-watch-race');
     try {

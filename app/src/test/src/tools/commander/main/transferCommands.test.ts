@@ -276,6 +276,15 @@ suite('Commander tool', () => {
     await drop({ into: 'gone' });
     await drop({ folder: root });
     await drop({}, ['relative.txt']);
+    await drop({}, [`${root}bad\0dir${path.sep}x.txt`]);
+    if (process.platform === 'win32') {
+      await drop({}, ['\\\\.\\C:\\x.txt']);
+      await drop({}, ['\\\\?\\C:\\x.txt']);
+      await drop({}, ['\\Windows\\x.txt']);
+      await drop({}, ['C:x.txt']);
+    } else {
+      await drop({}, ['//attacker.example/share/x.txt']);
+    }
     await drop({}, []);
     await drop({}, [7]);
     await drop({}, 'x.txt');

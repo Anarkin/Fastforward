@@ -169,6 +169,47 @@ suite('Commander typed paths', () => {
     ]);
   });
 
+  test('refuses CLSID shell namespaces, device paths, malformed UNC paths, and NUL bytes', async () => {
+    const asked: string[] = [];
+    const tracked: PathTyping = {
+      ...windows,
+      knownFolder: (name) => {
+        asked.push(name);
+        return Promise.resolve('C:\\Users\\me\\Downloads');
+      },
+    };
+    await typedOn(tracked, 'C:\\Code', [
+      'shell:::{20D04FE0-3AEA-1069-A2D8-08002B30309D}',
+      'shell:downloads:extra',
+      'shell:downloads\nfoo',
+    ]);
+    assert.deepStrictEqual(asked, []);
+    assert.deepStrictEqual(
+      await typedOn(windows, 'C:\\Code', [
+        '\\\\.\\C:\\Windows',
+        '\\\\?\\C:\\Windows',
+        '\\\\.\\pipe\\helper',
+        '//?/C:/Windows',
+        '\\\\server',
+        '\\\\server\\..\\other',
+        'C:\\Code\0.txt',
+      ]),
+      [
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ],
+    );
+    assert.deepStrictEqual(
+      await typedOn(linux, '/srv', ['/srv/a\0b', 'a\0b']),
+      [undefined, undefined],
+    );
+  });
+
   test('allowlists only safe path environment variables and refuses to expand secret variables', async () => {
     const winEnv: NodeJS.ProcessEnv = {
       APPDATA: 'C:\\Users\\me\\AppData\\Roaming',

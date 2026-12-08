@@ -1,3 +1,4 @@
+import { isAllowedPath, shareServerOf } from '../../../lib/main/paths';
 import type { BookmarkSystem } from './bookmarks';
 
 export interface PathTyping extends BookmarkSystem {
@@ -77,7 +78,8 @@ const windowsVariable = /%([^%]+)%/g;
 const posixVariable = /\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g;
 const windowsHome = /^~(?=$|[\\/])/;
 const posixHome = /^~(?=$|\/)/;
-const knownName = /^shell:([^\\/]+)(.*)$/is;
+const knownName = /^shell:([A-Za-z0-9 _-]+)([\\/].*)?$/i;
+const uncPrefix = /^[\\/]{2}/;
 
 function withVariables(
   typed: string,
@@ -122,17 +124,29 @@ export async function typedPath(
 ): Promise<string | undefined> {
   const trimmed = typed.trim();
   const unquoted = quoted.test(trimmed) ? trimmed.slice(1, -1).trim() : trimmed;
-  if (unquoted === '') {
+  if (unquoted === '' || unquoted.includes('\0')) {
     return undefined;
   }
   const whole = await withKnownFolder(
     withHome(withVariables(unquoted, system), system),
     system,
   );
-  return system.paths.resolve(
+  const pathPlatform = system.paths.sep === '\\' ? 'win32' : 'linux';
+  if (
+    whole.includes('\0') ||
+    (pathPlatform === 'win32' &&
+      uncPrefix.test(whole) &&
+      shareServerOf(whole) === undefined)
+  ) {
+    return undefined;
+  }
+  const resolved = system.paths.resolve(
     from,
     system.platform === 'win32' && driveAlone.test(whole)
       ? `${whole}\\`
       : whole,
   );
+  return isAllowedPath(resolved, () => true, pathPlatform)
+    ? resolved
+    : undefined;
 }

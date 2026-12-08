@@ -3,7 +3,8 @@ import { fsPromises as fs } from '../../../lib/main/files';
 import { randomBytes } from 'node:crypto';
 import * as path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import type { CloneProgress } from '../shared/clone';
+import { fileURLToPath } from 'node:url';
+import { urlProblem, type CloneProgress } from '../shared/clone';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
 import { isAllowedPath } from '../../../lib/main/paths';
@@ -42,6 +43,53 @@ export function progressReader(
       }
     }
   };
+}
+
+const uncLike = /^[\\/]{2}/;
+const fileScheme = /^file:\/\//i;
+const fileAuthority = /^file:\/\/([^/\\]+)/i;
+
+export function cloneUrlProblem(
+  url: string,
+  allowedShare: (server: string) => boolean = () => false,
+  platform: NodeJS.Platform = process.platform,
+): Sentence | undefined {
+  const basic = urlProblem(url);
+  if (basic !== undefined) {
+    return basic;
+  }
+  const trimmed = url.trim();
+  if (fileScheme.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      const authority = fileAuthority.exec(trimmed)?.[1]?.toLowerCase();
+      if (
+        parsed.search !== '' ||
+        parsed.hash !== '' ||
+        parsed.username !== '' ||
+        parsed.password !== '' ||
+        parsed.port !== '' ||
+        (platform === 'win32' &&
+          authority !== undefined &&
+          !allowedShare(authority))
+      ) {
+        return strings.clone.urlUnsupported;
+      }
+      const target = fileURLToPath(parsed, { windows: platform === 'win32' });
+      return isAllowedPath(target, allowedShare, platform)
+        ? undefined
+        : strings.clone.urlUnsupported;
+    } catch {
+      return strings.clone.urlUnsupported;
+    }
+  }
+  if (
+    uncLike.test(trimmed) &&
+    !isAllowedPath(trimmed, allowedShare, platform)
+  ) {
+    return strings.clone.urlUnsupported;
+  }
+  return undefined;
 }
 
 export async function cloneTargetProblem(
@@ -178,7 +226,17 @@ export async function cloneRepository(
       folder,
       [
         '-c',
-        'protocol.ext.allow=never',
+        'protocol.allow=never',
+        '-c',
+        'protocol.http.allow=always',
+        '-c',
+        'protocol.https.allow=always',
+        '-c',
+        'protocol.ssh.allow=always',
+        '-c',
+        'protocol.git.allow=always',
+        '-c',
+        'protocol.file.allow=always',
         'clone',
         '--progress',
         '--end-of-options',

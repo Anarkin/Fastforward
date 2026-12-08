@@ -765,6 +765,7 @@ export const strings = {
     urlOneLine: 'The URL must be one line',
     urlDash: "The URL can't start with -",
     urlExt: "ext:: URLs run commands, so they aren't cloned",
+    urlUnsupported: "That repository address isn't supported",
     noName: 'Name the folder to clone into',
     badName: (name: string) =>
       sentence`${namedFolder(name)} can't be the name of a folder`,

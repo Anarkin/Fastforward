@@ -1,8 +1,9 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { suite, test } from 'vitest';
+import { suite, test, vi } from 'vitest';
 import { strings } from '../../../../../lib/shared/strings';
+import { FakeStore } from '../../../../helpers/fakeStore';
 import { waitFor } from '../../../../helpers/fixtures';
 import { commander, tab, forged } from './commanderFixtures';
 import { root, at, folder, file } from './entryFixtures';
@@ -59,6 +60,14 @@ suite('Commander tool', () => {
       { archive: 'photos.zip' },
       { archive: `${root}${path.sep}..` },
       { archive: at('docs', 'inside.zip') },
+      { archive: '\\\\attacker.example\\share\\loot.zip' },
+      { archive: '//attacker.example/share/loot.zip' },
+      { archive: '\\\\.\\C:\\loot.zip' },
+      { archive: '\\\\?\\C:\\loot.zip' },
+      { archive: `${root}bad\0dir${path.sep}loot.zip` },
+      ...(process.platform === 'win32'
+        ? [{ archive: '\\Windows\\loot.zip' }, { archive: 'C:loot.zip' }]
+        : []),
       { format: 'rar' },
       { level: 'best' },
       { password: 'pässwörd' },
@@ -86,6 +95,65 @@ suite('Commander tool', () => {
     assert.deepStrictEqual(notices, [
       { level: 'error', message: strings.commander.intoItself(at('docs')) },
     ]);
+
+    if (process.platform === 'win32') {
+      const trustedShare = '\\\\nas.example\\work';
+      const trustedState = new FakeStore();
+      trustedState.values.set('sides', {
+        '1': { left: trustedShare, right: root },
+      });
+      const realpath = vi
+        .spyOn(fs.promises, 'realpath')
+        .mockRejectedValue(
+          Object.assign(new Error('missing'), { code: 'ENOENT' }),
+        );
+      try {
+        const withShare = commander(
+          {
+            [root]: [file('a.txt')],
+            [trustedShare]: [],
+          },
+          [],
+          undefined,
+          trustedState,
+          'win32',
+        );
+        await withShare.tool.show(withShare.page, tab);
+        const trustedArchive = `${trustedShare}\\out.zip`;
+        await withShare.send({
+          type: 'pack',
+          tab: '1',
+          side: 'right',
+          folder: root,
+          names: ['a.txt'],
+          archive: '\\\\other.example\\share\\loot.zip',
+          format: 'zip',
+          level: 'normal',
+          replace: true,
+        });
+        await withShare.send({
+          type: 'pack',
+          tab: '1',
+          side: 'right',
+          folder: root,
+          names: ['a.txt'],
+          archive: trustedArchive,
+          format: 'zip',
+          level: 'normal',
+          replace: true,
+        });
+        await waitFor(
+          () => withShare.packed.length === 1,
+          'the pack to the open share to start',
+        );
+        assert.deepStrictEqual(
+          withShare.packed.map((plan) => plan.archive),
+          [trustedArchive],
+        );
+      } finally {
+        realpath.mockRestore();
+      }
+    }
   });
   test('packs over an archive there already, or its first volume, only when the dialog said it replaces it, saying so otherwise', async () => {
     const { tool, page, send, packed, notices } = commander({

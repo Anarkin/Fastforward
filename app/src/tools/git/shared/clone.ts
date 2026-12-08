@@ -28,7 +28,21 @@ export type CloneView =
     };
 
 const scheme = /^[a-z][a-z0-9+.-]*:\/\//i;
+const allowedScheme = /^(?:https?|ssh|git|file):\/\//i;
+const bareFileScheme = /^file:(?!\/\/)/i;
+const remoteHelper = /^(?:[a-z][a-z0-9+.-]*)?::/i;
+const devicePath = /^[\\/]{2}[.?][\\/]/;
 const trailingSeparators = /[\\/]+$/;
+
+function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
 const gitSuffix = /(?:[\\/]\.git|\.git)$/i;
 const urlLike = /^(?:(?:https?|ssh|git|file):\/\/|[\w.-]+@[\w.-]+:)[^\s]+$/i;
 
@@ -59,6 +73,15 @@ export function urlProblem(url: string): string | undefined {
   }
   if (/^ext::/i.test(trimmed)) {
     return strings.clone.urlExt;
+  }
+  if (
+    hasControlCharacter(trimmed) ||
+    remoteHelper.test(trimmed) ||
+    bareFileScheme.test(trimmed) ||
+    devicePath.test(trimmed) ||
+    (scheme.test(trimmed) && !allowedScheme.test(trimmed))
+  ) {
+    return strings.clone.urlUnsupported;
   }
   return undefined;
 }

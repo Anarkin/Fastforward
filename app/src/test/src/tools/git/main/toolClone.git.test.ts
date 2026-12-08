@@ -9,6 +9,7 @@ import { plainOf } from '../../../../../lib/shared/sentences';
 import { strings } from '../../../../../lib/shared/strings';
 import { sameRoot } from '../../../../../lib/main/paths';
 import { cloneFolderKey } from '../../../../../tools/git/main/storage';
+import { cloneRepository } from '../../../../../tools/git/main/clone';
 import type { CloneView } from '../../../../../tools/git/shared/clone';
 import {
   tempRepository,
@@ -303,6 +304,42 @@ suite('Git tool cloning repositories', () => {
           { url: 'ext::sh -c x', folder: parent, name: 'app' },
           "ext:: URLs run commands, so they aren't cloned",
         ],
+        [
+          { url: 'fd::7/repo', folder: parent, name: 'app' },
+          "That repository address isn't supported",
+        ],
+        [
+          { url: 'ftp://example.com/repo.git', folder: parent, name: 'app' },
+          "That repository address isn't supported",
+        ],
+        [
+          {
+            url: '\\\\attacker.example\\share\\repo.git',
+            folder: parent,
+            name: 'app',
+          },
+          "That repository address isn't supported",
+        ],
+        [
+          {
+            url: '//attacker.example/share/repo.git',
+            folder: parent,
+            name: 'app',
+          },
+          "That repository address isn't supported",
+        ],
+        [
+          {
+            url: 'file://attacker.example/share/repo.git',
+            folder: parent,
+            name: 'app',
+          },
+          "That repository address isn't supported",
+        ],
+        [
+          { url: '\\\\.\\C:\\repo', folder: parent, name: 'app' },
+          "That repository address isn't supported",
+        ],
         [{ url, folder: parent, name: '..' }, strings.clone.badName('..')],
         [
           { url, folder: 'relative', name: 'app' },
@@ -596,11 +633,31 @@ suite('Git tool cloning repositories', () => {
           type: 'chooseCloneFolder',
           folder: folder,
         });
+        assert.deepStrictEqual(host.foldersAsked, []);
+
+        await view.connection.receive({ type: 'openClone' });
+        await view.connection.receive({
+          type: 'chooseCloneFolder',
+          folder: folder,
+        });
         assert.deepStrictEqual(host.foldersAsked, [['clone', folder]]);
         assert.deepStrictEqual(view.page.last('cloneFolder'), {
           type: 'cloneFolder',
           folder: picked,
         });
+        await view.connection.receive({
+          type: 'chooseCloneFolder',
+          folder: '\\\\attacker.example\\share',
+        });
+        await view.connection.receive({
+          type: 'chooseCloneFolder',
+          folder: '\\\\.\\pipe\\x',
+        });
+        assert.deepStrictEqual(host.foldersAsked, [
+          ['clone', folder],
+          ['clone', os.homedir()],
+          ['clone', os.homedir()],
+        ]);
         host.folder = undefined;
         view.page.clear();
         await view.connection.receive({
@@ -660,5 +717,14 @@ suite('Git tool cloning repositories', () => {
       release.resolve();
       rename.mockRestore();
     }
+  });
+
+  test('blocks non-allowlisted git transport protocols at the git process boundary', async () => {
+    const parent = into('protocol-allowlist');
+    await assert.rejects(
+      cloneRepository(source.gitPath, parent, 'fd::99/repo', 'blocked'),
+      /transport 'fd' not allowed/,
+    );
+    assert.deepStrictEqual(fs.readdirSync(parent), []);
   });
 });

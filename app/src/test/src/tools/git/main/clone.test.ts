@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import {
   cloneTargetProblem,
+  cloneUrlProblem,
   cloningFolder,
   placeClone,
   progressOf,
@@ -14,6 +15,8 @@ import { isLocalShare } from '../../../../../lib/main/paths';
 import { strings } from '../../../../../lib/shared/strings';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 import type { CloneProgress } from '../../../../../tools/git/shared/clone';
+
+const trustedNas = (server: string) => server === 'nas';
 
 suite('Clone progress', () => {
   test("reads the phase, percent and what git says beside them from git's progress lines, from the remote's too", () => {
@@ -165,6 +168,79 @@ suite('Putting a clone in place', () => {
       assert.deepStrictEqual(
         await cloneTargetProblem(badPosix, 'app', () => false, 'darwin'),
         strings.clone.notFullPath(badPosix),
+        badPosix,
+      );
+    }
+  });
+
+  test('rejects remote helpers, unsupported schemes, device paths, and untrusted UNC or file:// share URLs while allowing safe URLs and trusted shares', () => {
+    for (const okWin of [
+      'https://github.com/org/repo.git',
+      'http://127.0.0.1:8080/repo.git',
+      'ssh://git@example.com/repo.git',
+      'git://example.com/repo.git',
+      'git@github.com:org/repo.git',
+      'file:///C:/Code/repo',
+      'C:\\Code\\repo',
+      '\\\\nas\\work\\repo.git',
+      'file://nas/work/repo.git',
+    ]) {
+      assert.strictEqual(
+        cloneUrlProblem(okWin, trustedNas, 'win32'),
+        undefined,
+        okWin,
+      );
+    }
+    for (const badWin of [
+      'fd::7/repo',
+      'custom::payload',
+      '::payload',
+      'ftp://example.com/repo.git',
+      'file:C:/Code/repo',
+      'file://localhost/C:/Code/repo',
+      'file://l\tocalhost/C:/Code/repo',
+      '\\\\attacker\\share\\repo.git',
+      '//attacker/share/repo.git',
+      'file://attacker/share/repo.git',
+      'file://\\\\attacker\\share\\repo.git',
+      'file://./pipe/x',
+      'file:///C:/Code/repo?q=1',
+      'file://user:pass@localhost/C:/Code/repo',
+      '\\\\.\\C:\\repo',
+      '\\\\?\\C:\\repo',
+      'https://example.com/a\0b',
+    ]) {
+      assert.strictEqual(
+        cloneUrlProblem(badWin, trustedNas, 'win32'),
+        strings.clone.urlUnsupported,
+        badWin,
+      );
+    }
+    for (const okPosix of [
+      'https://github.com/org/repo.git',
+      'file:///srv/git/repo.git',
+      'file://localhost/srv/git/repo.git',
+      '/srv/git/repo.git',
+    ]) {
+      assert.strictEqual(
+        cloneUrlProblem(okPosix, trustedNas, 'darwin'),
+        undefined,
+        okPosix,
+      );
+    }
+    for (const badPosix of [
+      'file:/srv/git/repo.git',
+      'file://l\tocalhost/srv/git/repo.git',
+      'file://attacker/share/repo.git',
+      'file:////attacker/share/repo.git',
+      '//attacker/share/repo.git',
+      '\\\\nas\\work\\repo.git',
+      'fd::7/repo',
+      '::payload',
+    ]) {
+      assert.strictEqual(
+        cloneUrlProblem(badPosix, trustedNas, 'darwin'),
+        strings.clone.urlUnsupported,
         badPosix,
       );
     }

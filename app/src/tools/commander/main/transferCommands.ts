@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import { fs } from '../../../lib/main/files';
+import { isAllowedPath } from '../../../lib/main/paths';
 import { isMissing } from '../../../lib/main/missing';
 import { isUnknownArray } from '../../../lib/shared/objects';
 import { strings } from '../../../lib/shared/strings';
@@ -47,8 +48,8 @@ export class TransferCommands {
       !isDrop(message) ||
       !Array.isArray(files) ||
       files.length === 0 ||
-      !files.every(
-        (file: unknown) => typeof file === 'string' && path.isAbsolute(file),
+      !files.every((file: unknown) =>
+        isAllowedPath(file, () => true, process.platform),
       )
     ) {
       return Promise.resolve();

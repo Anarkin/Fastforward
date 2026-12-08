@@ -50,6 +50,24 @@ suite('Clone', () => {
       urlProblem('EXT::sh -c touch% x'),
       "ext:: URLs run commands, so they aren't cloned",
     );
+    for (const bad of [
+      'fd::7/repo',
+      'custom::payload',
+      '::payload',
+      'ftp://example.com/repo.git',
+      'file:C:/Code/repo',
+      'file:/srv/repo',
+      'file://l\tocalhost/C:/repo',
+      '\\\\.\\pipe\\repo',
+      '\\\\?\\C:\\repo',
+      'https://example.com/a\0b',
+    ]) {
+      assert.strictEqual(
+        urlProblem(bad),
+        "That repository address isn't supported",
+        bad,
+      );
+    }
   });
 
   test("refuses names a folder can't have on any system", () => {

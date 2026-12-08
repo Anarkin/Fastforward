@@ -16,12 +16,17 @@ import { plainOf, type Sentence } from '../../../lib/shared/sentences';
 import {
   cloneRepository,
   cloneTargetProblem,
+  cloneUrlProblem,
   cloningFolder,
   placeClone,
   removeClone,
 } from './clone';
 import { withoutCredentials } from './credentials';
-import { isLocalShare, shareServerOf } from '../../../lib/main/paths';
+import {
+  isAllowedPath,
+  isLocalShare,
+  shareServerOf,
+} from '../../../lib/main/paths';
 import { gitErrorText } from '../../../lib/main/errorText';
 
 export type CloneMessage = Extract<
@@ -110,7 +115,11 @@ export class Clones {
         this.host.post({ type: 'clone', view: undefined });
         return;
       case 'chooseCloneFolder': {
-        const folder = await this.host.chooseFolder(message.folder);
+        if (!this.shown || this.form === undefined) {
+          return;
+        }
+        const from = this.allowedFolder(message.folder);
+        const folder = await this.host.chooseFolder(from);
         if (folder !== undefined) {
           this.trustFolder(folder);
           this.host.post({ type: 'cloneFolder', folder });
@@ -204,12 +213,26 @@ export class Clones {
     return saved !== undefined && shareServerOf(saved) === server;
   }
 
+  private allowedFolder(candidate: string): string {
+    const allowed = (server: string) => this.allowsShare(server);
+    for (const folder of [
+      candidate,
+      this.form?.folder,
+      this.host.savedFolder(),
+    ]) {
+      if (folder !== undefined && isAllowedPath(folder, allowed)) {
+        return folder;
+      }
+    }
+    return os.homedir();
+  }
+
   private async started(ask: CloneAsk): Promise<void> {
+    const allowed = (server: string) => this.allowsShare(server);
     const problem =
       cloneProblem(ask) ??
-      (await cloneTargetProblem(ask.folder, ask.name, (server) =>
-        this.allowsShare(server),
-      ));
+      cloneUrlProblem(ask.url, allowed) ??
+      (await cloneTargetProblem(ask.folder, ask.name, allowed));
     if (problem !== undefined) {
       this.showForm({ ...ask, message: problem });
       return;
