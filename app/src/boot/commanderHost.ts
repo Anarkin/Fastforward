@@ -167,6 +167,9 @@ export function commanderToolOf({
             },
           ),
           process.platform,
+          undefined,
+          undefined,
+          true,
         );
       },
       shellMenu: shellMenuIn(windows, dist),

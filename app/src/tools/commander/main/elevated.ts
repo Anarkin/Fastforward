@@ -1,17 +1,26 @@
-import { timingSafeEqual } from 'node:crypto';
 import * as net from 'node:net';
-import { isRecord } from '../../../lib/shared/objects';
+import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
 import { strings } from '../../../lib/shared/strings';
 import type { Entry } from '../shared/protocol';
 import type { FileSystem } from './fileSystem';
 import type { WatchFolder } from '../../../lib/main/watch';
 import {
+  authenticateWithin,
+  authProof,
   lines,
   newHelperAddress,
+  newNonce,
+  sameSecret,
   send,
+  validNonce,
   type HelperAddress,
   type HelperError,
+  type HelperSocket,
 } from './helperProtocol';
+import {
+  createWindowsPipeServer,
+  type HelperServer,
+} from './windowsHelperPipe';
 
 export type LaunchHelper = (address: HelperAddress) => Promise<boolean>;
 
@@ -22,17 +31,74 @@ export interface ElevatedFileSystem extends FileSystem {
 }
 
 const connectWithin = 60_000;
-const authenticateWithin = 10_000;
 const longestSecret = 1024;
 const longestAnswer = 128 * 1024 * 1024;
+const unsafeEntryName = /[\\/\0]/;
 
-function sameToken(given: unknown, expected: string): boolean {
-  if (typeof given !== 'string') {
-    return false;
+function validEntry(value: unknown): Entry | undefined {
+  if (!isRecord(value)) {
+    return undefined;
   }
-  const actual = Buffer.from(given, 'utf8');
-  const target = Buffer.from(expected, 'utf8');
-  return actual.length === target.length && timingSafeEqual(actual, target);
+  const name = ownPropertyOf(value, 'name');
+  const folder = ownPropertyOf(value, 'folder');
+  const link = ownPropertyOf(value, 'link');
+  const hidden = ownPropertyOf(value, 'hidden');
+  const size = ownPropertyOf(value, 'size');
+  const modified = ownPropertyOf(value, 'modified');
+  const online = ownPropertyOf(value, 'online');
+  const executable = ownPropertyOf(value, 'executable');
+  const counting = ownPropertyOf(value, 'counting');
+  const unreadFolders = ownPropertyOf(value, 'unreadFolders');
+  if (
+    typeof name !== 'string' ||
+    name === '' ||
+    name === '.' ||
+    name === '..' ||
+    unsafeEntryName.test(name) ||
+    typeof folder !== 'boolean' ||
+    typeof link !== 'boolean' ||
+    typeof hidden !== 'boolean' ||
+    (size !== undefined &&
+      (typeof size !== 'number' || !Number.isFinite(size) || size < 0)) ||
+    (modified !== undefined &&
+      (typeof modified !== 'number' || !Number.isFinite(modified))) ||
+    (online !== undefined && online !== true) ||
+    (executable !== undefined && executable !== true) ||
+    (counting !== undefined && counting !== true) ||
+    (unreadFolders !== undefined &&
+      (typeof unreadFolders !== 'number' ||
+        !Number.isSafeInteger(unreadFolders) ||
+        unreadFolders < 0))
+  ) {
+    return undefined;
+  }
+  return {
+    name,
+    folder,
+    link,
+    hidden,
+    size,
+    modified,
+    ...(online === true ? { online: true } : {}),
+    ...(executable === true ? { executable: true } : {}),
+    ...(counting === true ? { counting: true } : {}),
+    ...(unreadFolders !== undefined ? { unreadFolders } : {}),
+  };
+}
+
+function validEntries(value: unknown): readonly Entry[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const entries: Entry[] = [];
+  for (const item of value) {
+    const entry = validEntry(item);
+    if (entry === undefined) {
+      return undefined;
+    }
+    entries.push(entry);
+  }
+  return entries;
 }
 
 function errorFrom(error: HelperError): Error {
@@ -43,38 +109,76 @@ function errorFrom(error: HelperError): Error {
 }
 
 function connected(
-  server: net.Server,
+  server: HelperServer,
   token: string,
   authenticate: number,
-): { readonly socket: Promise<net.Socket>; readonly cancel: () => void } {
+): { readonly socket: Promise<HelperSocket>; readonly cancel: () => void } {
   let done = false;
-  const pending = new Set<net.Socket>();
-  let settled: net.Socket | undefined;
-  const socket = new Promise<net.Socket>((resolve) => {
-    server.on('connection', (incoming) => {
+  const pending = new Set<HelperSocket>();
+  const timers = new Map<HelperSocket, NodeJS.Timeout>();
+  let settled: HelperSocket | undefined;
+  const clearTimer = (incoming: HelperSocket) => {
+    const timer = timers.get(incoming);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timers.delete(incoming);
+    }
+  };
+  const socket = new Promise<HelperSocket>((resolve) => {
+    server.onConnection((incoming) => {
       if (done) {
         incoming.destroy();
         return;
       }
       pending.add(incoming);
-      incoming.on('close', () => pending.delete(incoming));
+      incoming.on('close', () => {
+        clearTimer(incoming);
+        pending.delete(incoming);
+      });
       incoming.on('error', () => incoming.destroy());
-      incoming.setTimeout(authenticate, () => incoming.destroy());
-      let answered = false;
+      timers.set(
+        incoming,
+        setTimeout(() => incoming.destroy(), authenticate),
+      );
+      let serverNonce: string | undefined;
       const stop = lines(
         incoming,
         (value) => {
-          if (answered) {
+          if (done) {
+            incoming.destroy();
             return;
           }
-          answered = true;
+          if (serverNonce === undefined) {
+            const clientNonce = isRecord(value)
+              ? ownPropertyOf(value, 'nonce')
+              : undefined;
+            if (!validNonce(clientNonce)) {
+              stop();
+              clearTimer(incoming);
+              incoming.destroy();
+              return;
+            }
+            serverNonce = newNonce();
+            send(incoming, {
+              proof: authProof(token, 'server', clientNonce),
+              nonce: serverNonce,
+            });
+            return;
+          }
           stop();
-          incoming.setTimeout(0);
-          if (!done && isRecord(value) && sameToken(value.token, token)) {
+          clearTimer(incoming);
+          const clientProof = isRecord(value)
+            ? ownPropertyOf(value, 'proof')
+            : undefined;
+          if (
+            sameSecret(clientProof, authProof(token, 'client', serverNonce))
+          ) {
             done = true;
             settled = incoming;
             pending.delete(incoming);
+            server.handOff(incoming);
             for (const other of pending) {
+              clearTimer(other);
               other.destroy();
             }
             pending.clear();
@@ -91,6 +195,10 @@ function connected(
     socket,
     cancel: () => {
       done = true;
+      for (const timer of timers.values()) {
+        clearTimeout(timer);
+      }
+      timers.clear();
       for (const other of pending) {
         other.destroy();
       }
@@ -120,7 +228,7 @@ async function within<T>(
   }
 }
 
-function overSocket(socket: net.Socket): ElevatedFileSystem {
+function overSocket(socket: HelperSocket): ElevatedFileSystem {
   let next = 0;
   let ended = socket.destroyed;
   const waiting = new Map<
@@ -150,27 +258,52 @@ function overSocket(socket: net.Socket): ElevatedFileSystem {
   lines(
     socket,
     (value) => {
-      if (!isRecord(value) || typeof value.id !== 'number') {
+      if (!isRecord(value)) {
+        socket.destroy();
         return;
       }
-      if (value.changed === true) {
-        watchers.get(value.id)?.();
+      const id = ownPropertyOf(value, 'id');
+      if (typeof id !== 'number' || !Number.isSafeInteger(id)) {
+        socket.destroy();
         return;
       }
-      const answer = waiting.get(value.id);
-      waiting.delete(value.id);
-      if (Array.isArray(value.entries)) {
-        answer?.resolve(value.entries as readonly Entry[]);
-      } else if (isRecord(value.error)) {
+      if (ownPropertyOf(value, 'changed') === true) {
+        watchers.get(id)?.();
+        return;
+      }
+      const answer = waiting.get(id);
+      const rawEntries = ownPropertyOf(value, 'entries');
+      if (rawEntries !== undefined) {
+        const entries = validEntries(rawEntries);
+        if (entries === undefined) {
+          socket.destroy();
+          return;
+        }
+        waiting.delete(id);
+        answer?.resolve(entries);
+        return;
+      }
+      const rawError = ownPropertyOf(value, 'error');
+      if (isRecord(rawError)) {
+        const message = ownPropertyOf(rawError, 'message');
+        const code = ownPropertyOf(rawError, 'code');
+        if (
+          typeof message !== 'string' ||
+          (code !== undefined && typeof code !== 'string')
+        ) {
+          socket.destroy();
+          return;
+        }
+        waiting.delete(id);
         answer?.reject(
           errorFrom({
-            message: String(value.error.message),
-            ...(typeof value.error.code === 'string'
-              ? { code: value.error.code }
-              : {}),
+            message,
+            ...(code === undefined ? {} : { code }),
           }),
         );
+        return;
       }
+      socket.destroy();
     },
     longestAnswer,
   );
@@ -208,18 +341,35 @@ function overSocket(socket: net.Socket): ElevatedFileSystem {
   };
 }
 
+async function posixServer(pipe: string): Promise<HelperServer> {
+  const server = net.createServer();
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(pipe, resolve);
+  });
+  return {
+    onConnection: (handler) => {
+      server.on('connection', handler);
+    },
+    handOff: () => undefined,
+    close: () => {
+      server.close();
+    },
+  };
+}
+
 export async function elevatedFileSystem(
   launch: LaunchHelper,
   platform: NodeJS.Platform,
   timeout = connectWithin,
   authenticate = authenticateWithin,
+  administratorsOnly = false,
 ): Promise<ElevatedFileSystem | undefined> {
   const address = newHelperAddress(platform);
-  const server = net.createServer();
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(address.pipe, resolve);
-  });
+  const server =
+    platform === 'win32'
+      ? createWindowsPipeServer(address.pipe, administratorsOnly)
+      : await posixServer(address.pipe);
   let handedOff = false;
   const connecting = connected(server, address.token, authenticate);
   try {

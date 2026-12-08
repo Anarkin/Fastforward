@@ -7,6 +7,10 @@ import {
   runHelper,
   windowsServerMatches,
 } from '../../../../../tools/commander/main/helper';
+import {
+  connectVerifiedWindowsPipe,
+  createWindowsPipeServer,
+} from '../../../../../tools/commander/main/windowsHelperPipe';
 import { newHelperAddress } from '../../../../../tools/commander/main/helperProtocol';
 import { waitFor } from '../../../../helpers/fixtures';
 
@@ -24,9 +28,30 @@ suite('Requests to the elevated helper', () => {
         { id: '7', folder },
         { id: 8, folder: 9 },
         { id: 9, unwatch: true, folder },
+        { id: 10, folder: '\\\\attacker.example\\share' },
+        { id: 11, folder: '//attacker.example/share' },
+        { id: 12, folder: '\\\\.\\C:\\secret' },
+        { id: 13, folder: '\\\\?\\C:\\secret' },
+        { id: Number.NaN, folder },
         null,
       ].map(isRequest),
-      [true, true, true, false, false, false, false, false, false, false],
+      [
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+      ],
     );
   });
 
@@ -77,6 +102,52 @@ suite('Requests to the elevated helper', () => {
     }
   });
 
+  test('never sends the raw token or executes requests for a server that fails mutual authentication', async () => {
+    const address = newHelperAddress(process.platform);
+    const seen: string[] = [];
+    let listed = false;
+    const server = net.createServer((socket) => {
+      socket.on('error', () => {});
+      socket.setEncoding('utf8');
+      socket.on('data', (chunk) => {
+        seen.push(String(chunk));
+        socket.write(
+          `${JSON.stringify({ proof: 'forged', nonce: '0'.repeat(64) })}\n`,
+        );
+        socket.write(
+          `${JSON.stringify({ id: 1, folder: path.resolve('/') })}\n`,
+        );
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(address.pipe, resolve));
+    try {
+      let exited = false;
+      runHelper(
+        address,
+        () => {
+          listed = true;
+          return Promise.resolve({
+            list: () => Promise.resolve([]),
+            drives: () => Promise.resolve([]),
+          });
+        },
+        () => {
+          exited = true;
+        },
+        undefined,
+        () => true,
+      );
+      await waitFor(
+        () => exited,
+        'helper to exit after rogue server fails auth',
+      );
+      assert.strictEqual(listed, false);
+      assert.strictEqual(seen.join('').includes(address.token), false);
+    } finally {
+      server.close();
+    }
+  });
+
   test.runIf(process.platform === 'win32')(
     'accepts a Windows named pipe only when served by the expected executable or an explicitly allowed parent PID',
     async () => {
@@ -111,8 +182,39 @@ suite('Requests to the elevated helper', () => {
           ),
           false,
         );
+        assert.strictEqual(
+          await connectVerifiedWindowsPipe(address.pipe, otherExe),
+          undefined,
+        );
       } finally {
         server.close();
+      }
+
+      const busyAddress = newHelperAddress('win32');
+      const busyServer = createWindowsPipeServer(busyAddress.pipe, false);
+      let connections = 0;
+      busyServer.onConnection((socket) => {
+        connections += 1;
+        if (connections === 1) {
+          setTimeout(() => socket.destroy(), 30);
+        } else {
+          busyServer.handOff(socket);
+          socket.on('close', () => {});
+        }
+      });
+      try {
+        const blocker = net.connect(busyAddress.pipe);
+        blocker.on('error', () => {});
+        await new Promise<void>((resolve) => blocker.once('connect', resolve));
+        const retried = await connectVerifiedWindowsPipe(
+          busyAddress.pipe,
+          process.execPath,
+        );
+        assert.ok(retried !== undefined);
+        retried.destroy();
+        blocker.destroy();
+      } finally {
+        busyServer.close();
       }
     },
   );

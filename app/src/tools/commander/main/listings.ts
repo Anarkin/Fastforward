@@ -2,6 +2,7 @@ import { codeOf, messageOf } from '../../../lib/shared/errors';
 import type { TabNames } from './tabName';
 import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { isAllowedPath } from '../../../lib/main/paths';
 import { strings } from '../../../lib/shared/strings';
 import {
   postTool,
@@ -129,7 +130,11 @@ export class Listings {
           opener,
         );
       }
-      if (!isDenied(error) || elevated === undefined) {
+      if (
+        !isDenied(error) ||
+        elevated === undefined ||
+        !isAllowedPath(folder, () => false, process.platform)
+      ) {
         throw error;
       }
     }
@@ -254,7 +259,8 @@ export class Listings {
             folder,
             asAdministrator:
               this.access.elevate !== undefined &&
-              !(error instanceof RefusedAsAdministrator),
+              !(error instanceof RefusedAsAdministrator) &&
+              isAllowedPath(folder, () => false, process.platform),
           });
         } else {
           this.host.shell().notice(page, {

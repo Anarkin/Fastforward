@@ -6,7 +6,16 @@ import { elevatedFileSystem } from '../../../../../tools/commander/main/elevated
 import { Elevation } from '../../../../../tools/commander/main/elevation';
 import type { FileSystem } from '../../../../../tools/commander/main/fileSystem';
 import { runHelper } from '../../../../../tools/commander/main/helper';
-import { send } from '../../../../../tools/commander/main/helperProtocol';
+import {
+  authProof,
+  lines,
+  newHelperAddress,
+  newNonce,
+  send,
+} from '../../../../../tools/commander/main/helperProtocol';
+import { loadKoffi, unpackedKoffi } from '../../../../../lib/main/unpacked';
+import { invalidHandle } from '../../../../../tools/commander/main/windowsDirectory';
+import { createWindowsPipeServer } from '../../../../../tools/commander/main/windowsHelperPipe';
 import type { Entry } from '../../../../../tools/commander/shared/protocol';
 import { waitFor } from '../../../../helpers/fixtures';
 import * as fs from 'node:fs';
@@ -246,8 +255,22 @@ suite('The elevated helper of the commander', () => {
     const immediateGone = await elevatedFileSystem(async (address) => {
       const quick = net.connect(address.pipe);
       await new Promise<void>((resolve) => quick.once('connect', resolve));
-      send(quick, { token: address.token });
-      quick.end();
+      const clientNonce = newNonce();
+      const stop = lines(quick, (value) => {
+        if (
+          typeof value === 'object' &&
+          value !== null &&
+          'nonce' in value &&
+          typeof value.nonce === 'string'
+        ) {
+          stop();
+          send(quick, {
+            proof: authProof(address.token, 'client', value.nonce),
+          });
+          quick.end();
+        }
+      });
+      send(quick, { nonce: clientNonce });
       await new Promise<void>((resolve) => quick.once('close', resolve));
       return true;
     }, process.platform);
@@ -313,4 +336,212 @@ suite('The elevated helper of the commander', () => {
     assert.strictEqual(lateClosed, true);
     assert.strictEqual(elevation.current, undefined);
   });
+
+  test('rejects forged or path-traversal Entry payloads from the helper and closes the connection', async () => {
+    const forgedPayloads: unknown[] = [
+      [{ ...notes, name: '../escape' }],
+      [{ ...notes, name: 'sub\\file.txt' }],
+      [{ ...notes, name: '..' }],
+      [{ ...notes, folder: 'yes' }],
+      [{ ...notes, size: -1 }],
+    ];
+    for (const entries of forgedPayloads) {
+      const elevated = await elevatedFileSystem((address) => {
+        const client = net.connect(address.pipe);
+        client.on('error', () => {});
+        let authed = false;
+        const clientNonce = newNonce();
+        client.on('connect', () => send(client, { nonce: clientNonce }));
+        lines(client, (value) => {
+          if (typeof value !== 'object' || value === null) {
+            return;
+          }
+          if (!authed && 'nonce' in value && typeof value.nonce === 'string') {
+            authed = true;
+            send(client, {
+              proof: authProof(address.token, 'client', value.nonce),
+            });
+            return;
+          }
+          if ('id' in value && typeof value.id === 'number') {
+            send(client, { id: value.id, entries });
+          }
+        });
+        return Promise.resolve(true);
+      }, process.platform);
+      assert.ok(elevated);
+      await assert.rejects(elevated.list(root), {
+        message: strings.commander.helperGone,
+      });
+      await elevated.closed;
+    }
+
+    const forgedErrors: unknown[] = [
+      { message: { toString: null, valueOf: null } },
+      { message: 42 },
+      { message: 'ok', code: 123 },
+    ];
+    for (const error of forgedErrors) {
+      const elevated = await elevatedFileSystem((address) => {
+        const client = net.connect(address.pipe);
+        client.on('error', () => {});
+        let authed = false;
+        const clientNonce = newNonce();
+        client.on('connect', () => send(client, { nonce: clientNonce }));
+        lines(client, (value) => {
+          if (typeof value !== 'object' || value === null) {
+            return;
+          }
+          if (!authed && 'nonce' in value && typeof value.nonce === 'string') {
+            authed = true;
+            send(client, {
+              proof: authProof(address.token, 'client', value.nonce),
+            });
+            return;
+          }
+          if ('id' in value && typeof value.id === 'number') {
+            send(client, { id: value.id, error });
+          }
+        });
+        return Promise.resolve(true);
+      }, process.platform);
+      assert.ok(elevated);
+      await assert.rejects(elevated.list(root), {
+        message: strings.commander.helperGone,
+      });
+      await elevated.closed;
+    }
+  });
+
+  test.runIf(process.platform === 'win32')(
+    'creates an atomic single-instance hardened named pipe that resists squatting and DACL reset',
+    async () => {
+      const koffi = loadKoffi(unpackedKoffi());
+      const kernel32 = koffi.load('kernel32.dll');
+      const advapi32 = koffi.load('advapi32.dll');
+      const createPipe = kernel32.func(
+        'void *CreateNamedPipeW(const char16_t *name, uint32_t openMode, uint32_t pipeMode, uint32_t maxInstances, uint32_t outBuf, uint32_t inBuf, uint32_t timeout, void *sa)',
+      );
+      const closeHandle = kernel32.func('int CloseHandle(void *handle)');
+      const getCurrentProcess = kernel32.func('void *GetCurrentProcess()');
+      const openProcessToken = advapi32.func(
+        'int OpenProcessToken(void *process, uint32_t access, _Out_ void **token)',
+      );
+      const getTokenInformation = advapi32.func(
+        'int GetTokenInformation(void *token, uint32_t infoClass, void *info, uint32_t length, _Out_ uint32_t *returned)',
+      );
+      const isElevated = (() => {
+        const token: unknown[] = [null];
+        if (
+          Number(openProcessToken(getCurrentProcess(), 0x0008, token)) === 0 ||
+          token[0] === null
+        ) {
+          return false;
+        }
+        try {
+          const info = Buffer.alloc(4);
+          const returned = [0];
+          return (
+            Number(getTokenInformation(token[0], 20, info, 4, returned)) !==
+              0 && info.readUInt32LE(0) !== 0
+          );
+        } finally {
+          closeHandle(token[0]);
+        }
+      })();
+      const trySquat = (pipe: string): boolean => {
+        const rogue: unknown = createPipe(pipe, 3, 0, 255, 4096, 4096, 0, null);
+        const ok =
+          rogue !== null &&
+          rogue !== invalidHandle &&
+          koffi.address(rogue) !== invalidHandle;
+        if (ok) {
+          closeHandle(rogue);
+        }
+        return ok;
+      };
+
+      const ownerPipe = createWindowsPipeServer(
+        newHelperAddress('win32').pipe,
+        false,
+      );
+      try {
+        assert.strictEqual(
+          ownerPipe.dacl(),
+          'D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;0x12019b;;;OW)',
+        );
+      } finally {
+        ownerPipe.close();
+      }
+      const adminPipe = createWindowsPipeServer(
+        newHelperAddress('win32').pipe,
+        true,
+      );
+      try {
+        assert.strictEqual(adminPipe.dacl(), 'D:P(A;;FA;;;SY)(A;;FA;;;BA)');
+      } finally {
+        adminPipe.close();
+      }
+
+      let squattedBefore = true;
+      let squattedAfter = true;
+      const elevated = await elevatedFileSystem(async (address) => {
+        squattedBefore = trySquat(address.pipe);
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          let closed = false;
+          const stranger = net.connect(address.pipe);
+          stranger.on('error', () => {});
+          stranger.on('close', () => {
+            closed = true;
+          });
+          send(stranger, { token: `wrong-${attempt}` });
+          await waitFor(() => closed, 'rejected stranger to disconnect');
+        }
+        squattedAfter = trySquat(address.pipe);
+        runHelper(
+          address,
+          () => Promise.resolve(files),
+          () => {},
+        );
+        return true;
+      }, 'win32');
+      assert.ok(elevated);
+      assert.strictEqual(squattedBefore, false);
+      assert.strictEqual(squattedAfter, false);
+      assert.deepStrictEqual(await elevated.list(root), [notes]);
+      elevated.close();
+
+      let connectCode: string | undefined;
+      let adminsOnlySquatted = true;
+      await assert.rejects(
+        elevatedFileSystem(
+          async (address) => {
+            adminsOnlySquatted = trySquat(address.pipe);
+            if (!isElevated) {
+              connectCode = await new Promise<string>((resolve) => {
+                const client = net.connect(address.pipe);
+                client.on('connect', () => {
+                  client.destroy();
+                  resolve('connected');
+                });
+                client.on('error', (error: NodeJS.ErrnoException) =>
+                  resolve(error.code ?? 'error'),
+                );
+              });
+            }
+            return true;
+          },
+          'win32',
+          40,
+          undefined,
+          true,
+        ),
+        { message: strings.commander.helperNotConnected },
+      );
+      assert.strictEqual(adminsOnlySquatted, false);
+      if (!isElevated) {
+        assert.ok(connectCode === 'EPERM' || connectCode === 'EACCES');
+      }
+    },
+  );
 });

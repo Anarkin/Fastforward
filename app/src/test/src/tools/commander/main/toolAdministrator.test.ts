@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import type { ElevatedFileSystem } from '../../../../../tools/commander/main/elevated';
 import { strings } from '../../../../../lib/shared/strings';
+import { FakeStore } from '../../../../helpers/fakeStore';
 import { type Listed, commander, tab } from './commanderFixtures';
 import { root, at, folder, file } from './entryFixtures';
 
@@ -384,5 +385,74 @@ suite('Commander tool', () => {
       },
     ]);
     assert.deepStrictEqual(page.of('noAccess'), []);
+  });
+
+  test('never offers elevation or falls back to the elevated helper for a denied UNC share', async () => {
+    const share =
+      process.platform === 'win32'
+        ? '\\\\server.example\\secret\\top\\docs'
+        : '//server.example/secret/top/docs';
+    const elevatedCalls: string[] = [];
+    let elevatePrompts = 0;
+    const helper: ElevatedFileSystem = {
+      list: (each) => {
+        elevatedCalls.push(each);
+        return Promise.resolve([file('leaked.txt')]);
+      },
+      drives: () => Promise.resolve([]),
+      watch: () => () => {},
+      closed: new Promise(() => {}),
+      close: () => {},
+    };
+    const state = new FakeStore();
+    state.values.set('sides', {
+      '2': { left: share, right: root },
+    });
+    const { tool, page, send, tabs } = commander(
+      {
+        [root]: [folder('Config.Msi')],
+        [at('Config.Msi')]: Object.assign(new Error('denied'), {
+          code: 'EPERM',
+        }),
+        [share]: Object.assign(new Error('denied'), { code: 'EACCES' }),
+      },
+      [],
+      () => {
+        elevatePrompts += 1;
+        return Promise.resolve(helper);
+      },
+      state,
+    );
+    const shareTab = { id: '2', tool: 'commander' as const, root: share };
+    tabs.push(shareTab);
+    await tool.show(page, shareTab);
+    assert.deepStrictEqual(page.of('noAccess'), [
+      {
+        type: 'noAccess',
+        tab: '2',
+        side: 'left',
+        folder: share,
+        asAdministrator: false,
+      },
+    ]);
+    await send({ type: 'elevate', tab: '2', side: 'left' });
+    assert.strictEqual(elevatePrompts, 0);
+    assert.deepStrictEqual(elevatedCalls, []);
+
+    await tool.show(page, tab);
+    await send({ type: 'open', tab: '1', side: 'left', name: 'Config.Msi' });
+    await send({ type: 'elevate', tab: '1', side: 'left' });
+    assert.strictEqual(elevatePrompts, 1);
+    assert.deepStrictEqual(elevatedCalls, [at('Config.Msi')]);
+
+    await tool.show(page, shareTab);
+    assert.deepStrictEqual(elevatedCalls, [at('Config.Msi')]);
+    assert.deepStrictEqual(page.of('noAccess').at(-1), {
+      type: 'noAccess',
+      tab: '2',
+      side: 'left',
+      folder: share,
+      asAdministrator: false,
+    });
   });
 });

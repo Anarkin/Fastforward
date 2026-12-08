@@ -1,3 +1,4 @@
+import { isAllowedPath } from '../../../lib/main/paths';
 import { strings } from '../../../lib/shared/strings';
 import {
   postTool,
@@ -43,7 +44,12 @@ export class Elevation {
     const shown = this.sides.shownPane(page, tab, side);
     const folder = shown?.pane.denied;
     const { elevate } = this.access;
-    if (shown === undefined || folder === undefined || elevate === undefined) {
+    if (
+      shown === undefined ||
+      folder === undefined ||
+      elevate === undefined ||
+      !isAllowedPath(folder, () => false, process.platform)
+    ) {
       return;
     }
     if (this.elevated !== undefined) {

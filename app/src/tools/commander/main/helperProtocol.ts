@@ -1,8 +1,7 @@
 import { brand } from '../../../lib/shared/brand';
-import type * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const pipeSwitch = '--commander-helper';
 const tokenSwitch = '--commander-token';
@@ -14,6 +13,9 @@ const windowsPipePattern = new RegExp(
 const posixSocketPattern = /\/helper-[0-9a-f]{16}\.sock$/;
 const controlChars = /[\0\r\n]/;
 const tokenPattern = /^[0-9a-f]{64}$/;
+const noncePattern = /^[0-9a-f]{64}$/;
+
+export const authenticateWithin = 10_000;
 
 export interface HelperAddress {
   readonly pipe: string;
@@ -34,6 +36,31 @@ export function validHelperPipe(
 
 export function validHelperToken(token: string): boolean {
   return tokenPattern.test(token);
+}
+
+export function newNonce(): string {
+  return randomBytes(32).toString('hex');
+}
+
+export function validNonce(value: unknown): value is string {
+  return typeof value === 'string' && noncePattern.test(value);
+}
+
+export function authProof(
+  token: string,
+  role: 'server' | 'client',
+  nonce: string,
+): string {
+  return createHmac('sha256', token).update(`${role}:${nonce}`).digest('hex');
+}
+
+export function sameSecret(given: unknown, expected: string): boolean {
+  if (typeof given !== 'string') {
+    return false;
+  }
+  const actual = Buffer.from(given, 'utf8');
+  const target = Buffer.from(expected, 'utf8');
+  return actual.length === target.length && timingSafeEqual(actual, target);
 }
 
 export function newHelperAddress(
@@ -92,6 +119,13 @@ export interface LineSocket {
   destroy(): unknown;
 }
 
+export interface HelperSocket extends LineSocket {
+  write(chunk: string): unknown;
+  on(event: 'data', listener: (chunk: string) => void): unknown;
+  on(event: 'close', listener: () => void): unknown;
+  on(event: 'error', listener: (error: Error) => void): unknown;
+}
+
 export function lines(
   socket: LineSocket,
   onLine: (value: unknown) => void,
@@ -141,6 +175,9 @@ export function lines(
   };
 }
 
-export function send(socket: net.Socket, value: unknown): void {
+export function send(
+  socket: { write(chunk: string): unknown },
+  value: unknown,
+): void {
   socket.write(`${JSON.stringify(value)}\n`);
 }
