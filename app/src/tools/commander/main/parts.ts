@@ -131,11 +131,14 @@ export function buildParts(
     const kept = [
       ...sides
         .allPanes()
-        .flatMap((pane) =>
-          pane.archive === undefined
-            ? [pane.folder]
-            : [pane.folder, pane.archive],
-        ),
+        .flatMap((pane) => [
+          ...(pane.entries === undefined
+            ? []
+            : pane.archive === undefined
+              ? [pane.folder]
+              : [pane.folder, pane.archive]),
+          ...pane.pending.values(),
+        ]),
       ...transfers.activeFolders(),
       ...[...copies.editedCopies.values()].map((edited) => edited.archive.file),
       ...[...copies.copiesWatched].map((watched) => watched.archive),

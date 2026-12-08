@@ -184,185 +184,219 @@ export class Listings {
       this.parts.duplicates.flushDuplicates(tab, side, pane.duplicates);
       return;
     }
+    const stillOpen = () => this.sides.panes.get(tab)?.[side] === pane;
     if (how === 'refresh') {
       if (pane.folder !== folder) {
         return;
       }
       if (pane.reading !== undefined) {
         await pane.reading;
-        if (pane.folder !== folder) {
+        if (!stillOpen() || pane.folder !== folder) {
           return;
         }
       }
+    }
+    if (how !== 'refresh') {
+      pane.opening?.abort();
     }
     const asked = how === 'refresh' ? pane.asked : ++pane.asked;
-    const stamp = await this.access.stamp?.(folder);
-    if (
-      pane.asked !== asked ||
-      (how === 'refresh' && (pane.landed !== asked || pane.folder !== folder))
-    ) {
-      return;
-    }
-    let listing: Awaited<ReturnType<Listings['listed']>>;
+    const isCurrent = () =>
+      stillOpen() &&
+      pane.asked === asked &&
+      (how !== 'refresh' || (pane.landed === asked && pane.folder === folder));
+    const pendingToken = Symbol();
+    pane.pending.set(pendingToken, folder);
+    const openedArchives = new Set<string>();
+    let settled = false;
+    const releaseOpened = () => {
+      pane.pending.delete(pendingToken);
+      if (openedArchives.size > 0) {
+        this.host.releaseArchives([...openedArchives]);
+      }
+    };
+    const handOff = (next: Promise<void>): Promise<void> => {
+      settled = true;
+      releaseOpened();
+      return next;
+    };
+    const opener: Opener = (file, opening) =>
+      this.parts.archiveListing.openFor(page, tab, side, file, {
+        opening,
+        isStale: () => !isCurrent(),
+        onOpened: (opened) => {
+          openedArchives.add(opened);
+        },
+      });
     try {
-      listing = await this.listed(
-        folder,
-        (file) => this.parts.archiveListing.openFor(page, tab, side, file),
-        (read) => toldReading(page, tab, side, read),
-      );
-    } catch (error) {
-      if (error instanceof ReadingStopped) {
-        if (pane.asked === asked && pane.folder === folder) {
-          await this.list(
-            page,
-            tab,
-            side,
-            path.dirname(error.file),
-            'show',
-            undefined,
-            path.basename(error.file),
-          );
-        }
+      const stamp = await this.access.stamp?.(folder);
+      if (!isCurrent()) {
         return;
       }
-      if (
-        pane.asked !== asked ||
-        (how === 'refresh' && (pane.landed !== asked || pane.folder !== folder))
-      ) {
-        return;
-      }
-      const nearest =
-        (how === 'refresh' || how === 'show') && isGone(error)
-          ? await this.nearestFolder(folder)
-          : folder;
-      if (
-        pane.asked !== asked ||
-        (how === 'refresh' && (pane.landed !== asked || pane.folder !== folder))
-      ) {
-        return;
-      }
-      if (nearest !== folder) {
-        await this.list(page, tab, side, nearest, 'show');
-        return;
-      }
-      if (how !== 'refresh') {
-        if (isDenied(error) && fallback !== undefined) {
-          await this.list(page, tab, side, fallback, how);
+      let listing: Awaited<ReturnType<Listings['listed']>>;
+      try {
+        listing = await this.listed(folder, opener, (read) =>
+          toldReading(page, tab, side, read, pane.readingStops),
+        );
+      } catch (error) {
+        if (error instanceof ReadingStopped) {
+          if (stillOpen() && pane.asked === asked && pane.folder === folder) {
+            await handOff(
+              this.list(
+                page,
+                tab,
+                side,
+                path.dirname(error.file),
+                'show',
+                undefined,
+                path.basename(error.file),
+              ),
+            );
+          }
           return;
         }
-        if (isDenied(error)) {
-          pane.denied = folder;
-          postTool.commander(page, {
-            type: 'noAccess',
-            tab,
-            side,
-            folder,
-            asAdministrator:
-              this.access.elevate !== undefined &&
-              !(error instanceof RefusedAsAdministrator) &&
-              isAllowedPath(folder, () => false, process.platform),
-          });
-        } else {
-          this.host.shell().notice(page, {
-            level: 'error',
-            message: strings.commander.couldNotOpen(folder, reasonOf(error)),
-          });
+        if (!isCurrent()) {
+          return;
         }
-        pane.landed = asked;
-        this.postListing(page, tab, side, pane, undefined);
+        const nearest =
+          (how === 'refresh' || how === 'show') && isGone(error)
+            ? await this.nearestFolder(folder, opener, isCurrent)
+            : folder;
+        if (!isCurrent()) {
+          return;
+        }
+        if (nearest !== folder) {
+          await handOff(this.list(page, tab, side, nearest, 'show'));
+          return;
+        }
+        if (how !== 'refresh') {
+          if (isDenied(error) && fallback !== undefined) {
+            await handOff(this.list(page, tab, side, fallback, how));
+            return;
+          }
+          if (isDenied(error)) {
+            pane.denied = folder;
+            postTool.commander(page, {
+              type: 'noAccess',
+              tab,
+              side,
+              folder,
+              asAdministrator:
+                this.access.elevate !== undefined &&
+                !(error instanceof RefusedAsAdministrator) &&
+                isAllowedPath(folder, () => false, process.platform),
+            });
+          } else {
+            this.host.shell().notice(page, {
+              level: 'error',
+              message: strings.commander.couldNotOpen(folder, reasonOf(error)),
+            });
+          }
+          pane.landed = asked;
+          this.postListing(page, tab, side, pane, undefined);
+        }
+        return;
       }
-      return;
-    }
-    const [hidden, binOff] = await Promise.all([
-      this.hiddenParts(folder),
-      listing.archive === undefined ? this.binOff(folder) : false,
-    ]);
-    if (pane.asked !== asked || (how === 'refresh' && pane.folder !== folder)) {
       if (listing.archive !== undefined) {
-        this.host.releaseArchives([listing.archive]);
+        openedArchives.add(listing.archive);
       }
-      return;
-    }
-    const listedAsBefore =
-      how === 'refresh' &&
-      pane.folder === folder &&
-      pane.landed === asked &&
-      pane.denied !== folder &&
-      pane.elevated === listing.elevated &&
-      pane.archive === listing.archive &&
-      pane.binOff === binOff &&
-      isDeepStrictEqual(pane.hidden, hidden) &&
-      isDeepStrictEqual(pane.entries, listing.entries);
-    const selected = selecting ?? childToward(folder, pane.folder);
-    if (typeof how === 'object') {
-      pane.at = how.at;
-    } else if (how === 'visit' && pane.history[pane.at] !== folder) {
-      const history = [...pane.history.slice(0, pane.at + 1), folder].slice(
-        -maxHistory,
-      );
-      pane.history = history;
-      pane.at = history.length - 1;
-    }
-    if (pane.folder !== folder) {
-      pane.repositories = new Set();
-      this.parts.flat.endFlat(pane);
-      this.parts.search.endSearch(pane);
-      this.parts.sizes.endSizing(pane);
-      this.parts.duplicates.endDuplicates(pane);
-    } else if (
-      pane.search !== undefined &&
-      (how === 'visit' || typeof how === 'object')
-    ) {
-      this.parts.search.endSearch(pane);
-    }
-    if (how === 'visit' || typeof how === 'object' || pane.denied === folder) {
-      pane.denied = undefined;
-    }
-    if (pane.folder !== folder && !listing.elevated) {
-      this.host.saveQuietly(this.parts.savedSides.save(tab, side, folder));
-    }
-    const left = pane.folder !== folder;
-    const previousArchive = pane.archive;
-    pane.folder = folder;
-    pane.hidden = hidden;
-    pane.entries = listing.entries;
-    pane.elevated = listing.elevated;
-    pane.archive = listing.archive;
-    pane.binOff = binOff;
-    pane.landed = asked;
-    if (left) {
-      this.parts.copies.letGoOfCopies();
-      this.parts.tabNames.changed(tab);
-    }
-    if (
-      previousArchive !== undefined &&
-      previousArchive !== listing.archive &&
-      !(
-        listing.archive !== undefined &&
-        folderKey(listing.archive, this.access.platform).startsWith(
-          `${folderKey(previousArchive, this.access.platform)}${path.sep}`,
-        )
-      )
-    ) {
-      this.host.releaseArchives([previousArchive]);
-    }
-    if (!listedAsBefore) {
-      this.postListing(page, tab, side, pane, selected);
-    }
-    this.parts.duplicates.feedDuplicates(pane);
-    this.watch(page, tab, side, folder, stamp);
-    if (listing.archive === undefined) {
-      void this.host
-        .shell()
-        .track(
-          this.parts.repositories.findRepositories(
-            page,
-            tab,
-            side,
-            pane,
-            how === 'refresh',
-          ),
+      const [hidden, binOff] = await Promise.all([
+        this.hiddenParts(folder),
+        listing.archive === undefined ? this.binOff(folder) : false,
+      ]);
+      if (!isCurrent()) {
+        return;
+      }
+      const listedAsBefore =
+        how === 'refresh' &&
+        pane.folder === folder &&
+        pane.landed === asked &&
+        pane.denied !== folder &&
+        pane.elevated === listing.elevated &&
+        pane.archive === listing.archive &&
+        pane.binOff === binOff &&
+        isDeepStrictEqual(pane.hidden, hidden) &&
+        isDeepStrictEqual(pane.entries, listing.entries);
+      const selected = selecting ?? childToward(folder, pane.folder);
+      if (typeof how === 'object') {
+        pane.at = how.at;
+      } else if (how === 'visit' && pane.history[pane.at] !== folder) {
+        const history = [...pane.history.slice(0, pane.at + 1), folder].slice(
+          -maxHistory,
         );
+        pane.history = history;
+        pane.at = history.length - 1;
+      }
+      if (pane.folder !== folder) {
+        pane.repositories = new Set();
+        this.parts.flat.endFlat(pane);
+        this.parts.search.endSearch(pane);
+        this.parts.sizes.endSizing(pane);
+        this.parts.duplicates.endDuplicates(pane);
+      } else if (
+        pane.search !== undefined &&
+        (how === 'visit' || typeof how === 'object')
+      ) {
+        this.parts.search.endSearch(pane);
+      }
+      if (
+        how === 'visit' ||
+        typeof how === 'object' ||
+        pane.denied === folder
+      ) {
+        pane.denied = undefined;
+      }
+      if (pane.folder !== folder && !listing.elevated) {
+        this.host.saveQuietly(this.parts.savedSides.save(tab, side, folder));
+      }
+      const left = pane.folder !== folder;
+      const previousArchive = pane.archive;
+      pane.folder = folder;
+      pane.hidden = hidden;
+      pane.entries = listing.entries;
+      pane.elevated = listing.elevated;
+      pane.archive = listing.archive;
+      pane.binOff = binOff;
+      pane.landed = asked;
+      pane.pending.delete(pendingToken);
+      settled = true;
+      if (left) {
+        this.parts.copies.letGoOfCopies();
+        this.parts.tabNames.changed(tab);
+      }
+      if (
+        previousArchive !== undefined &&
+        previousArchive !== listing.archive &&
+        !(
+          listing.archive !== undefined &&
+          folderKey(listing.archive, this.access.platform).startsWith(
+            `${folderKey(previousArchive, this.access.platform)}${path.sep}`,
+          )
+        )
+      ) {
+        this.host.releaseArchives([previousArchive]);
+      }
+      if (!listedAsBefore) {
+        this.postListing(page, tab, side, pane, selected);
+      }
+      this.parts.duplicates.feedDuplicates(pane);
+      this.watch(page, tab, side, folder, stamp);
+      if (listing.archive === undefined) {
+        void this.host
+          .shell()
+          .track(
+            this.parts.repositories.findRepositories(
+              page,
+              tab,
+              side,
+              pane,
+              how === 'refresh',
+            ),
+          );
+      }
+    } finally {
+      if (!settled) {
+        releaseOpened();
+      }
     }
   }
 
@@ -402,15 +436,19 @@ export class Listings {
     }
   }
 
-  private async nearestFolder(gone: string): Promise<string> {
+  private async nearestFolder(
+    gone: string,
+    opener?: Opener,
+    stillCurrent: () => boolean = () => true,
+  ): Promise<string> {
     for (
       let folder = parentOf(gone);
-      folder !== undefined;
+      folder !== undefined && stillCurrent();
       folder = parentOf(folder)
     ) {
       if (
         (await isFolder(folder)) ||
-        (await this.parts.archiveListing.isArchiveFolder(folder))
+        (await this.parts.archiveListing.isArchiveFolder(folder, opener))
       ) {
         return folder;
       }
@@ -526,7 +564,11 @@ export class Listings {
     const space = await freeSpace(
       pane.archive === undefined ? folder : path.dirname(pane.archive),
     ).catch(() => undefined);
-    if (this.sides.shown.get(page)?.tab === tab) {
+    if (
+      this.sides.shown.get(page)?.tab === tab &&
+      this.sides.panes.get(tab)?.[side] === pane &&
+      pane.folder === folder
+    ) {
       postTool.commander(page, { type: 'freeSpace', tab, side, folder, space });
     }
   }

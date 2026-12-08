@@ -42,6 +42,10 @@ export function received(
           wrong: message.wrong,
         },
       };
+    case 'cancelPassword':
+      return state.askingPassword?.ask === message.ask
+        ? { askingPassword: undefined }
+        : {};
     case 'askUpdate':
       return {
         askingUpdate: {

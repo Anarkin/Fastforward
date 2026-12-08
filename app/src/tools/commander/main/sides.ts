@@ -58,6 +58,8 @@ export interface Pane {
   archive?: string | undefined;
   opening?: AbortController | undefined;
   reading?: Promise<void> | undefined;
+  readonly pending: Map<symbol, string>;
+  readonly readingStops: Set<() => void>;
   binOff?: boolean | undefined;
   repositories: ReadonlySet<string>;
   repositoriesAsked: number;
@@ -77,6 +79,8 @@ export function newPane(folder: string): Pane {
     landed: 0,
     history: [folder],
     at: 0,
+    pending: new Map(),
+    readingStops: new Set(),
     repositories: new Set(),
     repositoriesAsked: 0,
   };

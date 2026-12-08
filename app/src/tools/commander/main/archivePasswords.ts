@@ -31,6 +31,9 @@ export class ArchivePasswords {
     const password = await new Promise<string | undefined>((resolve) => {
       const onAbort = () => {
         if (this.passwordsAsked.delete(ask)) {
+          if (!page.disposed) {
+            postTool.commander(page, { type: 'cancelPassword', ask });
+          }
           resolve(undefined);
         }
       };
@@ -60,8 +63,21 @@ export class ArchivePasswords {
     for (const [ask, { page, answer }] of this.passwordsAsked) {
       if (page === of || page.disposed) {
         this.passwordsAsked.delete(ask);
+        if (!page.disposed) {
+          postTool.commander(page, { type: 'cancelPassword', ask });
+        }
         answer(undefined);
       }
+    }
+  }
+
+  cancelAll(): void {
+    for (const [ask, { page, answer }] of this.passwordsAsked) {
+      this.passwordsAsked.delete(ask);
+      if (!page.disposed) {
+        postTool.commander(page, { type: 'cancelPassword', ask });
+      }
+      answer(undefined);
     }
   }
 

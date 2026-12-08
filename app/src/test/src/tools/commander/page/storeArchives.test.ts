@@ -301,4 +301,19 @@ suite('The commander store in archives', () => {
       ],
     );
   });
+
+  test('clears askingPassword only when cancelPassword matches the active ask', () => {
+    const { store } = shown();
+    store.getState().receive({
+      type: 'askPassword',
+      ask: 4,
+      name: 'a.zip',
+      wrong: false,
+    });
+    store.getState().receive({ type: 'cancelPassword', ask: 3 });
+    assert.strictEqual(store.getState().askingPassword?.ask, 4);
+
+    store.getState().receive({ type: 'cancelPassword', ask: 4 });
+    assert.strictEqual(store.getState().askingPassword, undefined);
+  });
 });

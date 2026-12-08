@@ -163,6 +163,7 @@ export class SideSearch {
     const watching = this.sides.shown.get(page)?.watching;
     watching?.get(side)?.stop();
     watching?.delete(side);
+    pane.opening?.abort();
     pane.asked++;
     pane.repositoriesAsked++;
     pane.repositories = new Set();

@@ -13,6 +13,7 @@ import type { SizeWalker } from '../../../../../tools/commander/main/sizeWalk';
 import type { SearchWalker } from '../../../../../tools/commander/main/searchWalk';
 import type { Search } from '../../../../../lib/shared/searchOptions';
 import { FakeStore } from '../../../../helpers/fakeStore';
+import type { ArchiveAccess } from '../../../../../tools/commander/main/archives';
 import { fakeArchives } from './fakeArchives';
 import { fakeShell } from './fakeShell';
 import { CommanderPage } from './fakePage';
@@ -55,6 +56,7 @@ export function commander(
   elevate?: () => Promise<ElevatedFileSystem | undefined>,
   state: Store = new FakeStore(),
   platform: NodeJS.Platform = 'linux',
+  customArchives?: ArchiveAccess,
 ) {
   const saved: unknown[] = [];
   const watching: {
@@ -96,6 +98,9 @@ export function commander(
   const contentReads: string[] = [];
   const binsOff = new Set<string>();
   const spaces = new Map<string, { free: number; total: number }>();
+  const freeSpaceHeld: { until: Promise<unknown> | undefined } = {
+    until: undefined,
+  };
   const thumbnailsFull = { now: false };
   const thumbnailWritesFail = { now: false };
   const repositories = new Set<string>();
@@ -188,7 +193,10 @@ export function commander(
       }
     },
     binOff: (listing) => Promise.resolve(binsOff.has(listing)),
-    freeSpace: (listing) => Promise.resolve(spaces.get(listing)),
+    freeSpace: async (listing) => {
+      await freeSpaceHeld.until;
+      return spaces.get(listing);
+    },
     stock: (item) =>
       Promise.resolve({
         remove: () => {
@@ -321,7 +329,7 @@ export function commander(
         },
       };
     },
-    archives,
+    archives: customArchives ?? archives,
     get viewedCopies() {
       return copies.folder === ''
         ? undefined
@@ -460,6 +468,8 @@ export function commander(
     contentReads,
     binsOff,
     spaces,
+    freeSpaceHeld,
+    fileSystem,
     thumbnailsFull,
     thumbnailWritesFail,
     settings,
@@ -478,6 +488,8 @@ export function commander(
     renamed,
     clipboard,
     dragged,
+    listings,
+    archives: customArchives ?? archives,
     archived,
     copies,
     opensHeld,

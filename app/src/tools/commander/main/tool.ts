@@ -179,6 +179,9 @@ export class CommanderTool implements Tool {
   }
 
   hide(page: Page): void {
+    if (page.disposed) {
+      this.passwords.cancelPasswords(page);
+    }
     const shown = this.sides.shown.get(page);
     if (shown !== undefined) {
       this.sides.stopShowing(page);
@@ -193,25 +196,36 @@ export class CommanderTool implements Tool {
   closed(page: Page, tab: Tab): void {
     postTool.commander(page, { type: 'closed', tab: tab.id });
     const panes = this.sides.panes.get(tab.id);
-    const leftArchives =
-      panes === undefined
-        ? []
-        : sides.flatMap((side) =>
-            panes[side].archive === undefined ? [] : [panes[side].archive],
-          );
+    const leftArchives = new Set<string>();
     if (panes !== undefined) {
       for (const side of sides) {
-        this.flat.endFlat(panes[side]);
-        this.search.endSearch(panes[side]);
-        this.sizes.endSizing(panes[side]);
-        this.duplicates.endDuplicates(panes[side]);
+        const pane = panes[side];
+        if (pane.archive !== undefined) {
+          leftArchives.add(pane.archive);
+        }
+        for (const pending of pane.pending.values()) {
+          const opened = this.access.archives?.within(pending)?.archive.file;
+          if (opened !== undefined) {
+            leftArchives.add(opened);
+          }
+        }
+        pane.opening?.abort();
+        pane.asked++;
+        pane.repositoriesAsked++;
+        for (const stop of pane.readingStops) {
+          stop();
+        }
+        this.flat.endFlat(pane);
+        this.search.endSearch(pane);
+        this.sizes.endSizing(pane);
+        this.duplicates.endDuplicates(pane);
       }
     }
     this.sides.panes.delete(tab.id);
     this.changeCommands.closeTab(tab.id);
     this.tabNames.forget(tab.id);
     this.copies.letGoOfCopies();
-    this.releaseArchives(leftArchives);
+    this.releaseArchives([...leftArchives]);
     this.saveQuietly(this.savedSides.keep((kept) => kept !== tab.id));
     for (const [shownIn, showing] of this.sides.shown) {
       if (showing.tab === tab.id) {
@@ -310,19 +324,43 @@ export class CommanderTool implements Tool {
 
   quit(): void {
     this.transfers.quit();
-    for (const { stop } of this.copies.copiesWatched) {
+    const openArchives = new Set<string>();
+    for (const { archive, stop } of this.copies.copiesWatched) {
+      openArchives.add(archive);
       stop();
     }
     this.copies.copiesWatched.clear();
+    for (const edited of this.copies.editedCopies.values()) {
+      openArchives.add(edited.archive.file);
+    }
+    this.copies.editedCopies.clear();
     for (const pane of this.sides.allPanes()) {
+      pane.opening?.abort();
+      pane.asked++;
+      pane.repositoriesAsked++;
+      for (const stop of pane.readingStops) {
+        stop();
+      }
+      if (pane.archive !== undefined) {
+        openArchives.add(pane.archive);
+      }
+      for (const pending of pane.pending.values()) {
+        const opened = this.access.archives?.within(pending)?.archive.file;
+        if (opened !== undefined) {
+          openArchives.add(opened);
+        }
+      }
       this.flat.endFlat(pane);
       this.search.endSearch(pane);
       this.sizes.endSizing(pane);
       this.duplicates.endDuplicates(pane);
     }
+    this.sides.panes.clear();
     for (const page of this.sides.shown.keys()) {
       this.sides.stopShowing(page);
     }
+    this.passwords.cancelAll();
+    this.releaseArchives([...openArchives]);
     this.access.sizeWalker?.close?.();
     this.access.searchWalker?.close?.();
     this.access.contentReader?.close?.();

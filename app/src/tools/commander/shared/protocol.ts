@@ -401,6 +401,10 @@ export type CommanderToWebview =
       readonly wrong: boolean;
     }
   | {
+      readonly type: 'cancelPassword';
+      readonly ask: number;
+    }
+  | {
       readonly type: 'askUpdate';
       readonly ask: number;
       readonly name: string;
