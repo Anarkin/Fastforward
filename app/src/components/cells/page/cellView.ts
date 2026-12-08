@@ -13,7 +13,7 @@ import {
 import { seenDots, seenGlyphs } from './seen';
 import { CellSelecting } from './cellSelecting';
 import { CellSurface } from './cellSurface';
-import type { GlyphTiles } from './glyphTiles';
+import type { CellMetrics, GlyphTiles } from './glyphTiles';
 import { asciiJob, rowsJob, type RowAhead } from './glyphWarmth';
 import { IdleWork, pageIdling, type IdleJob } from './idleWork';
 import { poolOf, type Pool } from './surfacePool';
@@ -122,6 +122,14 @@ export const viewKey = (
 ): string =>
   `${font.family}|${font.char}|${font.spacing}|${dotLook?.dot ?? ''}|${dotLook?.start ?? ''}|${ratio}|${generation}`;
 
+export const atlasKey = (
+  font: CellFont,
+  metrics: Pick<CellMetrics, 'rowHeight' | 'baseline' | 'shift'>,
+  ratio: number,
+  generation: number,
+): string =>
+  `${font.family}|${font.char}|${font.spacing}|${metrics.rowHeight}|${metrics.baseline}|${ratio}|${generation}|${metrics.shift}`;
+
 export function dotBoxOf(
   dotLook: DotLook | undefined,
   ratio: number,
@@ -205,7 +213,7 @@ export class CellView {
 
   constructor(
     device: GPUDevice,
-    generation: number,
+    private readonly generation: number,
     private readonly host: HTMLElement,
     private readonly rows: Element,
     private readonly looked: CellViewFont,
@@ -282,16 +290,17 @@ export class CellView {
     surface.canvas.style.left = `${nudge.left}px`;
     surface.canvas.style.top = `${nudge.top}px`;
     const look = this.looks.lookOf(rows);
+    const metrics = cellMetricsOf(
+      rows,
+      looked.font,
+      ratio,
+      nudge.shift,
+      this.looks.rowClass,
+      this.looks.textClass,
+    );
     const tiles = surface.measured(
-      `${this.key}|${nudge.shift}`,
-      cellMetricsOf(
-        rows,
-        looked.font,
-        ratio,
-        nudge.shift,
-        this.looks.rowClass,
-        this.looks.textClass,
-      ),
+      atlasKey(looked.font, metrics, ratio, this.generation),
+      metrics,
     );
     surface.grounded(look.ground);
     return {

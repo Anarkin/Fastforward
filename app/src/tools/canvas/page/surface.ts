@@ -20,7 +20,11 @@ import {
   type TextDrawing,
   type TextLook,
 } from '../../../components/cells/page/textCells';
-import { dotBoxOf, nudgeOf } from '../../../components/cells/page/cellView';
+import {
+  atlasKey,
+  dotBoxOf,
+  nudgeOf,
+} from '../../../components/cells/page/cellView';
 import { gpuGeneration } from '../../../components/cells/page/gpuDevice';
 import type { CellTable } from '../../../lib/page/cellTable';
 import { attachSeenProbe } from '../../../lib/page/seenProbes';
@@ -136,7 +140,6 @@ interface CellPlace {
 const noneShown: Shown = { selected: new Set() };
 
 interface Measured {
-  readonly key: string;
   readonly unit: Unit;
   readonly widths: TextWidths;
   readonly font: CellFont;
@@ -162,11 +165,7 @@ export class BoardSurface {
       : unitOf(widths.char, lineHeightOf(this.unitProbe, 18, ratio));
   }
 
-  private measured(
-    table: CellTable,
-    ratio: number,
-    unit: Unit,
-  ): Measured | undefined {
+  private measured(table: CellTable, unit: Unit): Measured | undefined {
     const widths = elementWidths(this.probe, table);
     if (widths === undefined) {
       return undefined;
@@ -177,7 +176,6 @@ export class BoardSurface {
       spacing: spacingOf(this.probe),
     };
     return {
-      key: `${font.family}|${font.char}|${ratio}|${gpuGeneration()}`,
       unit,
       widths,
       font,
@@ -219,9 +217,7 @@ export class BoardSurface {
     const ratio = devicePixelRatio;
     const unitShown = this.unitNow(table, ratio);
     const measured =
-      unitShown === undefined
-        ? undefined
-        : this.measured(table, ratio, unitShown);
+      unitShown === undefined ? undefined : this.measured(table, unitShown);
     if (measured === undefined) {
       return undefined;
     }
@@ -250,7 +246,10 @@ export class BoardSurface {
     const scheme = matchMedia('(prefers-color-scheme: dark)').matches;
     const look = this.lookOf(`${ground.join(',')}|${scheme}`, ground);
     cells.grounded(ground);
-    const tiles = cells.measured(measured.key, metrics);
+    const tiles = cells.measured(
+      atlasKey(measured.font, metrics, ratio, gpuGeneration()),
+      metrics,
+    );
     const { advance, rowHeight } = metrics;
     const { widths, unit } = measured;
     const origin = panned ?? originOf(boundsOf(board, unit));
@@ -279,8 +278,6 @@ export class BoardSurface {
       sought: shown.sought,
       findMarks: shown.findMarks,
     });
-    cells.frame.reset();
-    cells.under.reset();
     const kinds = new Map(look.kinds);
     for (const kind of [
       ...screen.kinds,
@@ -311,33 +308,49 @@ export class BoardSurface {
       ...drawing,
       palette: paletteOf({ ...look, kinds, ground: chosen }),
     };
-    if (shown.grid === true) {
-      drawDots(cells, screen, shift, {
+    const emitFrame = () => {
+      cells.frame.reset();
+      cells.under.reset();
+      tiles.within(Infinity);
+      if (shown.grid === true) {
+        drawDots(cells, screen, shift, {
+          advance,
+          rowHeight,
+          ratio,
+          kinds,
+          ground,
+        });
+      }
+      drawChosen(
+        cells,
+        screen,
+        shift,
+        { advance, rowHeight },
+        packedOf(chosen),
+      );
+      drawText(drawing, chosenDrawing, screen, rowHeight, shift.y);
+      drawTexts(screen, drawing, chosenDrawing, rowHeight, shift.y);
+      drawLines(cells, screen, shift, {
         advance,
         rowHeight,
         ratio,
         kinds,
         ground,
       });
-    }
-    drawChosen(cells, screen, shift, { advance, rowHeight }, packedOf(chosen));
-    drawText(drawing, chosenDrawing, screen, rowHeight, shift.y);
-    drawTexts(screen, drawing, chosenDrawing, rowHeight, shift.y);
-    drawLines(cells, screen, shift, {
-      advance,
-      rowHeight,
-      ratio,
-      kinds,
-      ground,
-    });
-    if (shown.marquee !== undefined) {
-      drawMarquee(cells, screen, shift, shown.marquee, {
-        advance,
-        rowHeight,
-        ratio,
-        kinds,
-        ground,
-      });
+      if (shown.marquee !== undefined) {
+        drawMarquee(cells, screen, shift, shown.marquee, {
+          advance,
+          rowHeight,
+          ratio,
+          kinds,
+          ground,
+        });
+      }
+    };
+    emitFrame();
+    if (tiles.full) {
+      tiles.reset();
+      emitFrame();
     }
     cells.draw();
     this.drawCursor(screen, { shift, advance, rowHeight, ratio });

@@ -4,6 +4,7 @@ import { suite, test } from 'vitest';
 import { cellMetricsOf } from '../../../../../components/cells/page/cellLook';
 import { dotLook } from '../../../../../lib/page/dotLook';
 import {
+  atlasKey,
   dotBoxOf,
   nudgeOf,
   paintedAgain,
@@ -103,5 +104,28 @@ suite('View of cells', () => {
     } finally {
       Reflect.set(globalThis, 'document', prevDoc);
     }
+  });
+
+  test('atlasKey distinguishes font, cell metrics, scale, device generation, and subpixel shift', () => {
+    const font = { family: '12px monospace', char: 8, spacing: 0 };
+    const cell = { rowHeight: 16, baseline: 12, shift: 0 };
+    const base = atlasKey(font, cell, 1, 1);
+    assert.notStrictEqual(
+      base,
+      atlasKey({ ...font, family: '14px monospace' }, cell, 1, 1),
+    );
+    assert.notStrictEqual(base, atlasKey({ ...font, char: 9 }, cell, 1, 1));
+    assert.notStrictEqual(base, atlasKey({ ...font, spacing: 1 }, cell, 1, 1));
+    assert.notStrictEqual(
+      base,
+      atlasKey(font, { ...cell, rowHeight: 18 }, 1, 1),
+    );
+    assert.notStrictEqual(
+      base,
+      atlasKey(font, { ...cell, baseline: 13 }, 1, 1),
+    );
+    assert.notStrictEqual(base, atlasKey(font, { ...cell, shift: -0.5 }, 1, 1));
+    assert.notStrictEqual(base, atlasKey(font, cell, 2, 1));
+    assert.notStrictEqual(base, atlasKey(font, cell, 1, 2));
   });
 });
