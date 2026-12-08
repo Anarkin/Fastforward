@@ -203,9 +203,21 @@ export class TabDrag {
 
   drop(): void {
     const { target } = this;
-    if (target === undefined) {
-      if (this.waiting > 0) {
-        this.shown(this.waiting);
+    const targetAlive =
+      target !== undefined &&
+      this.host.windows().some((each) => each.id === target.window.id);
+    if (target === undefined || !targetAlive) {
+      const needsReveal =
+        this.waiting > 0 || this.hidden || target !== undefined;
+      this.target = undefined;
+      this.waiting = 0;
+      if (target !== undefined) {
+        this.host.move(this.started.tab, this.floating.id, 0);
+      }
+      if (needsReveal) {
+        this.hidden = false;
+        this.place(this.at);
+        this.floating.hide(false);
       }
       this.host.focus(this.floating.id);
       return;
@@ -214,6 +226,64 @@ export class TabDrag {
     this.host.visit(target.window.id, undefined);
     this.host.close(this.floating.id);
     this.host.focus(target.window.id);
+  }
+
+  involves(id: string): boolean {
+    return (
+      id === this.source.id ||
+      id === this.floating.id ||
+      id === this.target?.window.id
+    );
+  }
+
+  forget(id: string): void {
+    if (id === this.source.id) {
+      const { target } = this;
+      this.target = undefined;
+      this.waiting = 0;
+      if (target !== undefined) {
+        if (target.window.id !== id) {
+          this.host.visit(target.window.id, undefined);
+        }
+        if (!this.started.alone) {
+          this.host.close(this.floating.id);
+        }
+        if (target.window.id !== id) {
+          this.host.focus(target.window.id);
+        }
+      } else if (!this.started.alone) {
+        this.hidden = false;
+        this.place(this.at);
+        this.floating.hide(false);
+        this.host.focus(this.floating.id);
+      }
+      return;
+    }
+    if (id === this.floating.id) {
+      const { target } = this;
+      this.target = undefined;
+      this.waiting = 0;
+      this.host.move(this.started.tab, this.source.id, this.started.index);
+      if (target !== undefined) {
+        this.host.visit(target.window.id, undefined);
+      }
+      this.host.focus(this.source.id);
+      return;
+    }
+    if (id === this.target?.window.id) {
+      this.target = undefined;
+      this.waiting = 0;
+      this.host.move(this.started.tab, this.source.id, this.started.index);
+      this.host.visit(id, undefined);
+      if (this.started.alone) {
+        this.hidden = false;
+        this.floating.moveContentTo(this.from.x, this.from.y);
+        this.floating.hide(false);
+      } else {
+        this.host.close(this.floating.id);
+      }
+      this.host.focus(this.source.id);
+    }
   }
 
   cancel(): void {

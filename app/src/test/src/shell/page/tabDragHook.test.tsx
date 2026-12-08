@@ -24,9 +24,11 @@ interface Harness {
 
 function DragProbe({
   harness,
+  tearing,
   onReady,
 }: {
   readonly harness: Harness;
+  readonly tearing: Tearing | undefined;
   readonly onReady: (
     drag: ReturnType<typeof useTabDrag>,
     strip: HTMLDivElement,
@@ -39,7 +41,7 @@ function DragProbe({
     '1',
     () => {},
     () => {},
-    harness.tearing,
+    tearing,
   );
   return (
     <div
@@ -133,16 +135,20 @@ async function mountDrag() {
   assert.ok(main);
   let latest: ReturnType<typeof useTabDrag> | undefined;
   const root = createRoot(main);
-  act(() => {
-    root.render(
-      <DragProbe
-        harness={harness}
-        onReady={(drag) => {
-          latest = drag;
-        }}
-      />,
-    );
-  });
+  const renderWith = (tearing: Tearing | undefined) => {
+    act(() => {
+      root.render(
+        <DragProbe
+          harness={harness}
+          tearing={tearing}
+          onReady={(drag) => {
+            latest = drag;
+          }}
+        />,
+      );
+    });
+  };
+  renderWith(harness.tearing);
   const tearOut = () => {
     assert.ok(latest !== undefined);
     act(() => {
@@ -170,6 +176,7 @@ async function mountDrag() {
     actions,
     released,
     tearOut,
+    setTearing: renderWith,
     drag: () => {
       assert.ok(latest !== undefined);
       return latest;
@@ -270,6 +277,54 @@ suite('Tab drag remote cancellation and cleanup', () => {
         });
       }
       dom.window.close();
+    }
+  });
+
+  test('still sends move, drop, and cancel when tearing becomes undefined mid-drag', async () => {
+    const dropped = await mountDrag();
+    try {
+      dropped.tearOut();
+      dropped.setTearing(undefined);
+      act(() => {
+        dropped.drag().dragging.onPointerMove(
+          pointerEvent({
+            clientX: 30,
+            clientY: 140,
+            screenX: 30,
+            screenY: 140,
+          }),
+        );
+      });
+      act(() => {
+        dropped.drag().dragging.onPointerUp(pointerEvent({ buttons: 0 }));
+      });
+      assert.deepStrictEqual(dropped.actions, ['tear', 'to', 'drop']);
+    } finally {
+      act(() => {
+        dropped.root.unmount();
+      });
+      dropped.dom.window.close();
+    }
+
+    const cancelled = await mountDrag();
+    try {
+      cancelled.tearOut();
+      cancelled.setTearing(undefined);
+      act(() => {
+        cancelled.dom.window.dispatchEvent(
+          new cancelled.dom.window.KeyboardEvent('keydown', {
+            key: 'Escape',
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+      assert.deepStrictEqual(cancelled.actions, ['tear', 'cancel']);
+    } finally {
+      act(() => {
+        cancelled.root.unmount();
+      });
+      cancelled.dom.window.close();
     }
   });
 });

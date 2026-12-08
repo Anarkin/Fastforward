@@ -2,6 +2,7 @@ import type { BrowserWindow } from 'electron';
 import type { Shell } from '../shell/main/shell';
 import type { DragEvent, Strip } from '../shell/main/dragEvents';
 import { showAgain } from './showAgain';
+import type { Bounds } from './windowPlacement';
 import {
   TabDrag,
   tearsOffTabs,
@@ -10,6 +11,7 @@ import {
 } from './tabDrag';
 
 const revealDelay = 1000;
+const emptyBounds: Bounds = { x: 0, y: 0, width: 0, height: 0 };
 
 export type DraggedWindow = Pick<
   BrowserWindow,
@@ -122,10 +124,35 @@ export class WindowDrag<Window extends DraggedWindow = BrowserWindow> {
     }
   }
 
+  closing(id: string): void {
+    const active = this.drag;
+    if (
+      active === undefined ||
+      id === active.source.id ||
+      !active.involves(id)
+    ) {
+      return;
+    }
+    this.drag = undefined;
+    active.forget(id);
+    if (this.host.windowCount() > 0) {
+      this.host.keepSpare();
+    }
+  }
+
   forget(id: string): void {
     this.strips.delete(id);
     this.moved.delete(id);
     this.shownAs.delete(id);
+    const active = this.drag;
+    if (active === undefined || !active.involves(id)) {
+      return;
+    }
+    this.drag = undefined;
+    active.forget(id);
+    if (this.host.windowCount() > 0) {
+      this.host.keepSpare();
+    }
   }
 
   private shownNext(id: string): number {
@@ -139,10 +166,22 @@ export class WindowDrag<Window extends DraggedWindow = BrowserWindow> {
     if (window === undefined || window.isDestroyed()) {
       return undefined;
     }
+    let lastBounds: Bounds | undefined;
+    let lastContentBounds: Bounds | undefined;
     return {
       id,
-      bounds: () => window.getBounds(),
-      contentBounds: () => window.getContentBounds(),
+      bounds: () => {
+        if (!window.isDestroyed()) {
+          lastBounds = window.getBounds();
+        }
+        return lastBounds ?? emptyBounds;
+      },
+      contentBounds: () => {
+        if (!window.isDestroyed()) {
+          lastContentBounds = window.getContentBounds();
+        }
+        return lastContentBounds ?? emptyBounds;
+      },
       strip: () => this.strips.get(id),
       shown: () =>
         !window.isDestroyed() &&

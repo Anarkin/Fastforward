@@ -54,7 +54,7 @@ export interface Press {
   readonly scrolled: number;
   order: readonly string[];
   start?: number;
-  remote?: true;
+  remote?: Tearing;
 }
 
 export interface Tearing {
@@ -125,7 +125,6 @@ export function useTabDrag(
   const elements = useRef(new Map<string, HTMLElement>());
   const [drag, setDrag] = useState<Drag>();
   const [torn, setTorn] = useState<string>();
-  const cancelTearing = useEffectEvent(() => tearing?.cancel());
 
   const cancelRemote = () => {
     const pressed = press.current;
@@ -137,7 +136,7 @@ export function useTabDrag(
     ) {
       strip.current.releasePointerCapture(pressed.pointer);
     }
-    tearing?.cancel();
+    pressed?.remote?.cancel();
   };
 
   const escapeRemote = useEffectEvent(cancelRemote);
@@ -145,7 +144,7 @@ export function useTabDrag(
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (
-        press.current?.remote &&
+        press.current?.remote !== undefined &&
         keyPressed(keymap.close, event) !== undefined
       ) {
         event.preventDefault();
@@ -156,28 +155,34 @@ export function useTabDrag(
     window.addEventListener('keydown', escape, true);
     return () => {
       window.removeEventListener('keydown', escape, true);
-      if (press.current?.remote) {
+      const remote = press.current?.remote;
+      if (remote !== undefined) {
         press.current = undefined;
-        cancelTearing();
+        remote.cancel();
       }
     };
   }, []);
 
   const endRemote = () => {
+    const remote = press.current?.remote;
     press.current = undefined;
     setTorn(undefined);
-    tearing?.drop();
+    remote?.drop();
   };
 
   const tearOff = (pressed: Press, at: Point) => {
     if (pressed.start !== undefined) {
       finish(pressed, false);
     }
-    press.current = { ...pressed, remote: true };
+    if (tearing === undefined) {
+      press.current = undefined;
+      return;
+    }
+    press.current = { ...pressed, remote: tearing };
     if (tabs.length > 1) {
       setTorn(pressed.id);
     }
-    tearing?.tear(pressed.id, pressed.grab, at);
+    tearing.tear(pressed.id, pressed.grab, at);
   };
 
   const sameTabs = (order: readonly string[]) =>
@@ -309,11 +314,11 @@ export function useTabDrag(
       if (!pressed || pressed.pointer !== event.pointerId || !row) {
         return;
       }
-      if (pressed.remote) {
+      if (pressed.remote !== undefined) {
         if (released(event)) {
           endRemote();
         } else {
-          tearing?.to({ x: event.screenX, y: event.screenY });
+          pressed.remote.to({ x: event.screenX, y: event.screenY });
         }
         return;
       }
@@ -331,6 +336,10 @@ export function useTabDrag(
             Math.abs(event.clientY - pressed.y),
           ) < dragDistance
         ) {
+          return;
+        }
+        if (tabs.length < 2 && tearing === undefined) {
+          press.current = undefined;
           return;
         }
         row.setPointerCapture(event.pointerId);

@@ -409,6 +409,211 @@ suite('Dragging a tab between windows', () => {
       undefined,
     );
   });
+
+  test('forgets closed source, floating, or target windows cleanly and recovers when drop sees a dead target', () => {
+    const sourceA = new FakeWindow('1', {
+      x: 0,
+      y: 0,
+      width: 900,
+      height: 600,
+    });
+    const otherA = new FakeWindow('2', {
+      x: 1000,
+      y: 0,
+      width: 900,
+      height: 600,
+    });
+    const a = hostOf([sourceA, otherA]);
+    const dragA = TabDrag.start(a.host, sourceA, start({ x: 300, y: 120 }));
+    assert.ok(dragA);
+    assert.strictEqual(dragA.involves('999'), false);
+    dragA.move({ x: 1300, y: 16 });
+    assert.strictEqual(dragA.involves('1'), true);
+    dragA.forget('1');
+    assert.deepStrictEqual(a.visits.at(-1), ['2', undefined]);
+    assert.deepStrictEqual(a.closed, ['9']);
+    assert.deepStrictEqual(a.focused, ['2']);
+
+    const sourceSelf = new FakeWindow('1', {
+      x: 0,
+      y: 0,
+      width: 900,
+      height: 600,
+    });
+    const selfHost = hostOf([sourceSelf]);
+    const dragSelf = TabDrag.start(
+      selfHost.host,
+      sourceSelf,
+      start({ x: 300, y: 120 }),
+    );
+    assert.ok(dragSelf);
+    dragSelf.move({ x: 300, y: 16 });
+    const visitsBefore = selfHost.visits.length;
+    dragSelf.forget('1');
+    assert.strictEqual(selfHost.visits.length, visitsBefore);
+    assert.deepStrictEqual(selfHost.closed, ['9']);
+    assert.deepStrictEqual(selfHost.focused, []);
+
+    const sourceNoTarget = new FakeWindow('1', {
+      x: 0,
+      y: 0,
+      width: 900,
+      height: 600,
+    });
+    const noTarget = hostOf([sourceNoTarget]);
+    const dragNoTarget = TabDrag.start(
+      noTarget.host,
+      sourceNoTarget,
+      start({ x: 300, y: 120 }),
+    );
+    assert.ok(dragNoTarget);
+    dragNoTarget.forget('1');
+    assert.strictEqual(noTarget.torn.shown(), true);
+    assert.deepStrictEqual(noTarget.focused, ['9']);
+    assert.deepStrictEqual(noTarget.closed, []);
+
+    const sourceAlone = new FakeWindow('1', {
+      x: 100,
+      y: 100,
+      width: 900,
+      height: 600,
+    });
+    const aloneHost = hostOf([sourceAlone]);
+    const dragAlone = TabDrag.start(
+      aloneHost.host,
+      sourceAlone,
+      start({ x: 400, y: 116 }, true),
+    );
+    assert.ok(dragAlone);
+    dragAlone.forget('1');
+    assert.deepStrictEqual(aloneHost.moved, []);
+    assert.deepStrictEqual(aloneHost.closed, []);
+    assert.deepStrictEqual(aloneHost.focused, []);
+
+    const sourceB = new FakeWindow('1', {
+      x: 0,
+      y: 0,
+      width: 900,
+      height: 600,
+    });
+    const otherB = new FakeWindow('2', {
+      x: 1000,
+      y: 0,
+      width: 900,
+      height: 600,
+    });
+    const b = hostOf([sourceB, otherB]);
+    const dragB = TabDrag.start(b.host, sourceB, start({ x: 300, y: 120 }));
+    assert.ok(dragB);
+    dragB.move({ x: 1300, y: 16 });
+    dragB.forget('9');
+    assert.deepStrictEqual(b.closed, []);
+    assert.deepStrictEqual(b.visits.at(-1), ['2', undefined]);
+    assert.deepStrictEqual(b.moved.at(-1), ['3', '1', 1]);
+    assert.deepStrictEqual(b.focused, ['1']);
+
+    const sourceFloatAlone = new FakeWindow('1', {
+      x: 0,
+      y: 0,
+      width: 900,
+      height: 600,
+    });
+    const floatAlone = hostOf([sourceFloatAlone]);
+    const dragFloatAlone = TabDrag.start(
+      floatAlone.host,
+      sourceFloatAlone,
+      start({ x: 300, y: 120 }),
+    );
+    assert.ok(dragFloatAlone);
+    dragFloatAlone.forget('9');
+    assert.deepStrictEqual(floatAlone.closed, []);
+    assert.deepStrictEqual(floatAlone.moved, [['3', '1', 1]]);
+    assert.deepStrictEqual(floatAlone.focused, ['1']);
+
+    const sourceTargetAlone = new FakeWindow('1', {
+      x: 100,
+      y: 100,
+      width: 900,
+      height: 600,
+    });
+    const otherTargetAlone = new FakeWindow('2', {
+      x: 1200,
+      y: 0,
+      width: 900,
+      height: 600,
+    });
+    const targetAlone = hostOf([sourceTargetAlone, otherTargetAlone]);
+    const dragTargetAlone = TabDrag.start(
+      targetAlone.host,
+      sourceTargetAlone,
+      start({ x: 400, y: 116 }, true),
+    );
+    assert.ok(dragTargetAlone);
+    dragTargetAlone.move({ x: 1500, y: 16 });
+    dragTargetAlone.forget('2');
+    assert.deepStrictEqual(targetAlone.moved.at(-1), ['3', '1', 0]);
+    assert.deepStrictEqual(targetAlone.visits.at(-1), ['2', undefined]);
+    assert.deepStrictEqual(sourceTargetAlone.moves.at(-1), [100, 100]);
+    assert.strictEqual(sourceTargetAlone.hidden, false);
+    assert.deepStrictEqual(targetAlone.closed, []);
+    assert.deepStrictEqual(targetAlone.focused, ['1']);
+
+    const sourceTargetTorn = new FakeWindow('1', {
+      x: 0,
+      y: 0,
+      width: 900,
+      height: 600,
+    });
+    const otherTargetTorn = new FakeWindow('2', {
+      x: 1000,
+      y: 0,
+      width: 900,
+      height: 600,
+    });
+    const targetTorn = hostOf([sourceTargetTorn, otherTargetTorn]);
+    const dragTargetTorn = TabDrag.start(
+      targetTorn.host,
+      sourceTargetTorn,
+      start({ x: 300, y: 120 }),
+    );
+    assert.ok(dragTargetTorn);
+    dragTargetTorn.move({ x: 1300, y: 16 });
+    dragTargetTorn.forget('2');
+    assert.deepStrictEqual(targetTorn.moved.at(-1), ['3', '1', 1]);
+    assert.deepStrictEqual(targetTorn.visits.at(-1), ['2', undefined]);
+    assert.deepStrictEqual(targetTorn.closed, ['9']);
+    assert.deepStrictEqual(targetTorn.focused, ['1']);
+
+    const sourceDeadDrop = new FakeWindow('1', {
+      x: 0,
+      y: 0,
+      width: 900,
+      height: 600,
+    });
+    const otherDeadDrop = new FakeWindow('2', {
+      x: 1000,
+      y: 0,
+      width: 900,
+      height: 600,
+    });
+    const windowsDeadDrop = [sourceDeadDrop, otherDeadDrop];
+    const deadDrop = hostOf(windowsDeadDrop);
+    const dragDeadDrop = TabDrag.start(
+      deadDrop.host,
+      sourceDeadDrop,
+      start({ x: 1300, y: 16 }),
+    );
+    assert.ok(dragDeadDrop);
+    assert.strictEqual(deadDrop.torn.hidden, true);
+    assert.deepStrictEqual(deadDrop.torn.moves, []);
+    windowsDeadDrop.splice(windowsDeadDrop.indexOf(otherDeadDrop), 1);
+    dragDeadDrop.drop();
+    assert.deepStrictEqual(deadDrop.moved.at(-1), ['3', '9', 0]);
+    assert.deepStrictEqual(deadDrop.torn.moves.at(-1), [1272, 2]);
+    assert.strictEqual(deadDrop.torn.shown(), true);
+    assert.deepStrictEqual(deadDrop.closed, []);
+    assert.deepStrictEqual(deadDrop.focused, ['9']);
+  });
 });
 
 suite('Tearing tabs off', () => {

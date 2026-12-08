@@ -17,19 +17,26 @@ const strip: Strip = {
 class FakeWindow implements DraggedWindow {
   opacity = 1;
   onTop = false;
+  destroyed = false;
   private visible = true;
 
   constructor(private readonly place: Bounds) {}
 
   isDestroyed(): boolean {
-    return false;
+    return this.destroyed;
   }
 
   getBounds(): Bounds {
+    if (this.destroyed) {
+      throw new Error('Object has been destroyed');
+    }
     return this.place;
   }
 
   getContentBounds(): Bounds {
+    if (this.destroyed) {
+      throw new Error('Object has been destroyed');
+    }
     return this.place;
   }
 
@@ -65,7 +72,11 @@ class FakeWindow implements DraggedWindow {
 const placed = (x: number) =>
   new FakeWindow({ x, y: 0, width: 900, height: 600 });
 
-function dragOf(count = 2, moving = () => Promise.resolve()) {
+function dragOf(
+  count = 2,
+  moving = () => Promise.resolve(),
+  onClose?: (id: string) => void,
+) {
   const windows = new Map(
     Array.from({ length: count }, (_, at) => [
       String(at + 1),
@@ -73,6 +84,8 @@ function dragOf(count = 2, moving = () => Promise.resolve()) {
     ]),
   );
   const calls: string[] = [];
+  const tabMoves: (readonly [string, string, number])[] = [];
+  const visits: (readonly [string, unknown])[] = [];
   const nameOf = (window: FakeWindow): string =>
     [...windows].find(([, each]) => each === window)?.[0] ?? '?';
   const drag = new WindowDrag<FakeWindow>({
@@ -86,7 +99,10 @@ function dragOf(count = 2, moving = () => Promise.resolve()) {
       return id;
     },
     keepSpare: () => calls.push('keep spare'),
-    close: (id) => calls.push(`close ${id}`),
+    close: (id) => {
+      calls.push(`close ${id}`);
+      onClose?.(id);
+    },
     moveContent: (window, x, y) => {
       calls.push(`move ${nameOf(window)} ${x} ${y}`);
       return moving();
@@ -96,15 +112,20 @@ function dragOf(count = 2, moving = () => Promise.resolve()) {
         calls.push(`tear ${tab} into ${into}`);
         return Promise.resolve(true);
       },
-      visit: () => undefined,
-      moveTab: () => Promise.resolve(),
+      visit: (window, visit) => {
+        visits.push([window, visit]);
+      },
+      moveTab: (tab, into, index) => {
+        tabMoves.push([tab, into, index]);
+        return Promise.resolve();
+      },
     }),
   });
   for (const id of windows.keys()) {
     drag.dragged(id, { kind: 'strip', strip });
   }
   const taken = (): string[] => calls.splice(0);
-  return { drag, taken, windows };
+  return { drag, taken, windows, tabMoves, visits };
 }
 
 const start = (alone = false): DragEvent => ({
@@ -199,5 +220,117 @@ suite('Dragging a tab out of its window', () => {
       { opacity: torn.opacity, onTop: torn.onTop },
       { opacity: 1, onTop: false },
     );
+  });
+
+  test('clears an active drag when the source, floating, or target window closes without throwing on destroyed windows, re-entering, or stranding an invisible sole-tab window', () => {
+    const fromClosed = dragOf(2);
+    fromClosed.drag.dragged('1', start());
+    fromClosed.taken();
+    const source1 = fromClosed.windows.get('1');
+    const torn1 = fromClosed.windows.get('3');
+    assert.ok(source1 && torn1);
+    source1.destroyed = true;
+    fromClosed.windows.delete('1');
+    fromClosed.drag.forget('1');
+    assert.deepStrictEqual(
+      { opacity: torn1.opacity, onTop: torn1.onTop },
+      { opacity: 1, onTop: false },
+    );
+    assert.strictEqual(
+      fromClosed.taken().filter((call) => call === 'keep spare').length,
+      1,
+    );
+    fromClosed.drag.dragged('2', start());
+    assert.strictEqual(fromClosed.taken()[0], 'spare 3 for 2');
+
+    const soleTargetClosed = dragOf(2);
+    soleTargetClosed.drag.dragged('1', {
+      kind: 'strip',
+      strip: { ...strip, tabs: 1 },
+    });
+    soleTargetClosed.drag.dragged('1', start(true));
+    soleTargetClosed.drag.dragged('1', {
+      kind: 'move',
+      at: { x: 1300, y: 16 },
+    });
+    const sole = soleTargetClosed.windows.get('1');
+    const target2 = soleTargetClosed.windows.get('2');
+    assert.ok(sole && target2);
+    assert.strictEqual(sole.opacity, 0);
+    soleTargetClosed.taken();
+    target2.destroyed = true;
+    soleTargetClosed.windows.delete('2');
+    soleTargetClosed.drag.forget('2');
+    assert.deepStrictEqual(
+      { opacity: sole.opacity, onTop: sole.onTop },
+      { opacity: 1, onTop: false },
+    );
+    assert.deepStrictEqual(soleTargetClosed.tabMoves.at(-1), ['3', '1', 0]);
+    const soleCalls = soleTargetClosed.taken();
+    assert.strictEqual(soleCalls.includes('close 1'), false);
+    assert.strictEqual(soleCalls.includes('keep spare'), true);
+
+    const floatingDestroyed = dragOf(2);
+    floatingDestroyed.drag.dragged('1', start());
+    const torn3 = floatingDestroyed.windows.get('3');
+    assert.ok(torn3);
+    torn3.destroyed = true;
+    assert.doesNotThrow(() => floatingDestroyed.drag.dragged('1', far));
+    floatingDestroyed.windows.delete('3');
+    floatingDestroyed.drag.forget('3');
+    assert.deepStrictEqual(floatingDestroyed.tabMoves.at(-1), ['3', '1', 1]);
+    floatingDestroyed.taken();
+    floatingDestroyed.drag.dragged('2', start());
+    assert.strictEqual(floatingDestroyed.taken()[0], 'spare 3 for 2');
+
+    let reentrantRef!: ReturnType<typeof dragOf>;
+    reentrantRef = dragOf(2, undefined, (closedId) => {
+      const closing = reentrantRef.windows.get(closedId);
+      if (closing !== undefined) {
+        closing.destroyed = true;
+        reentrantRef.windows.delete(closedId);
+        reentrantRef.drag.forget(closedId);
+      }
+    });
+    reentrantRef.drag.dragged('1', start());
+    reentrantRef.drag.dragged('1', { kind: 'move', at: { x: 1300, y: 16 } });
+    reentrantRef.taken();
+    const src = reentrantRef.windows.get('1');
+    assert.ok(src);
+    src.destroyed = true;
+    reentrantRef.windows.delete('1');
+    reentrantRef.drag.forget('1');
+    const reentrantCalls = reentrantRef.taken();
+    assert.strictEqual(
+      reentrantCalls.filter((call) => call === 'keep spare').length,
+      1,
+    );
+    assert.strictEqual(reentrantCalls.includes('close 3'), true);
+
+    const lastClosed = dragOf(2);
+    lastClosed.drag.dragged('1', {
+      kind: 'strip',
+      strip: { ...strip, tabs: 1 },
+    });
+    lastClosed.drag.dragged('1', start(true));
+    lastClosed.taken();
+    lastClosed.windows.clear();
+    lastClosed.drag.forget('1');
+    assert.strictEqual(lastClosed.taken().includes('keep spare'), false);
+
+    const cancelClose = dragOf(2);
+    cancelClose.drag.closing('2');
+    cancelClose.drag.dragged('2', start());
+    assert.strictEqual(cancelClose.taken()[0], 'spare 3 for 2');
+    cancelClose.drag.closing('2');
+    cancelClose.drag.dragged('2', far);
+    assert.deepStrictEqual(cancelClose.taken(), ['move 3 472 486']);
+    cancelClose.drag.dragged('2', { kind: 'move', at: { x: 300, y: 16 } });
+    cancelClose.taken();
+    cancelClose.drag.closing('1');
+    assert.deepStrictEqual(cancelClose.tabMoves.at(-1), ['3', '2', 1]);
+    assert.strictEqual(cancelClose.taken().includes('close 3'), true);
+    cancelClose.drag.dragged('1', start());
+    assert.strictEqual(cancelClose.taken()[0], 'spare 4 for 1');
   });
 });

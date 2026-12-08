@@ -392,6 +392,7 @@ export class AppWindows {
         return;
       }
       const asking = this.deps.asking();
+      this.windowDrag.closing(id);
       if (
         holdWindowClose(
           {
@@ -476,7 +477,6 @@ export class AppWindows {
       this.placeSaver.forget(id);
       this.taskbar.forget(id);
       disconnect();
-      this.windowDrag.forget(id);
       this.frontToBack = this.frontToBack.filter((other) => other !== id);
       if (this.spare?.entry === entry) {
         this.spare = undefined;
@@ -487,6 +487,7 @@ export class AppWindows {
       if (this.focused === id) {
         this.focused = undefined;
       }
+      this.windowDrag.forget(id);
       if (this.opened.size === 0) {
         this.spare?.entry.window.destroy();
       }
