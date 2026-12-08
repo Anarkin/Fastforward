@@ -197,6 +197,10 @@ export function unpackingFirst(
         end({ type: 'done', stopped: true });
         return;
       }
+      if (sources.length === 0) {
+        fail(strings.commander.nothingTakenOut);
+        return;
+      }
       inner = connect({
         event: (event) =>
           event.type === 'done'

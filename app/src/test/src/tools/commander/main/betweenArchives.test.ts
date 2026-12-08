@@ -404,4 +404,61 @@ suite('Copying from one archive into another', () => {
     assert.deepStrictEqual(addedGroups, [['sub'], ['hello.txt']]);
     assert.deepStrictEqual(freeSeen, [['sub'], ['hello.txt']]);
   });
+
+  test('does not remove a rejected unsafe directory from the source archive during a partial archive-to-archive move', async () => {
+    const outside = path.join(folder, 'outside');
+    fs.mkdirSync(outside, { recursive: true });
+    const removedPaths: (readonly string[])[] = [];
+    const addedItems: (readonly string[])[] = [];
+    const base = archivesWith({});
+    const archives: ArchiveAccess = {
+      ...base,
+      extract: () => {
+        const work = path.join(folder, 'partial-move');
+        fs.mkdirSync(path.join(work, 'docs', 'bad-dir'), { recursive: true });
+        fs.writeFileSync(path.join(work, 'docs', 'ok.txt'), 'docs/ok.txt');
+        fs.writeFileSync(
+          path.join(work, 'docs', 'bad-dir', 'keep.txt'),
+          'docs/bad-dir/keep.txt',
+        );
+        fs.symlinkSync(
+          outside,
+          path.join(work, 'docs', 'bad-dir', 'escape'),
+          'junction',
+        );
+        return Promise.resolve({ kind: 'extracted', folder: work });
+      },
+      addItems: (_archive, _inner, _from, items) => {
+        addedItems.push(items);
+        return Promise.resolve({ kind: 'packed' });
+      },
+      remove: (_archive, paths) => {
+        removedPaths.push(paths);
+        return Promise.resolve({ kind: 'packed' });
+      },
+    };
+    const result = await copiedBetween(
+      archives,
+      {
+        archive: source,
+        paths: ['docs/ok.txt', 'docs/bad-dir'],
+        depth: 1,
+        withoutFolders: false,
+        files: 2,
+        bytes: 6,
+        roots: rootsOf(
+          ['docs/ok.txt', 'docs/bad-dir/keep.txt'],
+          ['docs/ok.txt', 'docs/bad-dir'],
+          process.platform,
+        ),
+        platform: process.platform,
+      },
+      { archive: target, inner: [] },
+      true,
+      {},
+    );
+    assert.strictEqual(result.kind, 'packed');
+    assert.deepStrictEqual(addedItems, [['ok.txt']]);
+    assert.deepStrictEqual(removedPaths, [['docs/ok.txt']]);
+  });
 });

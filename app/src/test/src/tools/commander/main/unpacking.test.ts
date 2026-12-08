@@ -296,6 +296,42 @@ suite('Unpacking before a transfer', () => {
     assert.deepStrictEqual(stoppedWith, [3]);
     assert.strictEqual(inner[0]?.disposed, true);
   });
+
+  test('fails with nothingTakenOut and removes staging when every extracted item is rejected as unsafe', async () => {
+    const outside = path.join(folder, 'outside');
+    const work = path.join(folder, 'unsafe-work');
+    fs.mkdirSync(outside, { recursive: true });
+    fs.mkdirSync(path.join(work, 'docs'), { recursive: true });
+    fs.symlinkSync(outside, path.join(work, 'docs', 'escape'), 'junction');
+    const connection = unpackingFirst(
+      {
+        archives: archivesExtracting(() =>
+          Promise.resolve({ kind: 'extracted', folder: work }),
+        ),
+        archive,
+        paths: ['docs/escape'],
+        depth: 1,
+        withoutFolders: false,
+        files: 1,
+        bytes: 0,
+      },
+      connect,
+    )(listener);
+
+    connection.send({ type: 'start', plan });
+    await waitFor(() => events.length >= 2, 'the unsafe extraction to fail');
+
+    assert.deepStrictEqual(events, [
+      {
+        type: 'failed',
+        name: 'a.zip',
+        reason: strings.commander.nothingTakenOut,
+      },
+      { type: 'done', stopped: false },
+    ]);
+    assert.deepStrictEqual(inner, []);
+    await waitFor(() => !fs.existsSync(work), 'staging removed');
+  });
 });
 
 const fileOf = (at: string): ArchiveItem => ({

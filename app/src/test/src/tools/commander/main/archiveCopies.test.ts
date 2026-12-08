@@ -621,5 +621,41 @@ suite('Commander tool in archives', () => {
         { candidates: [at('a.zip')], kept: [root, root] },
       ]);
     });
+
+    test('refuses with nothingTakenOut and removes the extracted folder when every extracted archive item is rejected', async () => {
+      const outside = path.join(copiesFolder, 'outside');
+      fs.mkdirSync(outside, { recursive: true });
+      const made = await inArchive();
+      const viewedDir = path.join(copiesFolder, 'viewed');
+      made.copies.onExtracted = (extractedFolder) => {
+        fs.rmSync(path.join(extractedFolder, 'top.txt'), { force: true });
+        fs.symlinkSync(
+          outside,
+          path.join(extractedFolder, 'top.txt'),
+          'junction',
+        );
+      };
+
+      await made.send({
+        type: 'view',
+        tab: '1',
+        side: 'right',
+        name: 'top.txt',
+      });
+
+      assert.deepStrictEqual(made.viewed, []);
+      assert.deepStrictEqual(made.notices, [
+        {
+          level: 'error',
+          message: strings.commander.couldNotExtract(
+            strings.commander.nothingTakenOut,
+          ),
+        },
+      ]);
+      assert.deepStrictEqual(
+        fs.existsSync(viewedDir) ? fs.readdirSync(viewedDir) : [],
+        [],
+      );
+    });
   });
 });

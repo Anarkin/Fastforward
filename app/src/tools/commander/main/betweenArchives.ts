@@ -119,10 +119,19 @@ export async function copiedBetween(
         warning: strings.commander.movedOutKept(name, reasonOf(error)),
       };
     }
+    const accepted = items.map((item) =>
+      folderKey(path.relative(extracted.folder, item), from.platform),
+    );
+    const notAccepted = {
+      has: (key: string) =>
+        !accepted.some(
+          (root) => key === root || key.startsWith(`${root}${path.sep}`),
+        ),
+    };
     const { paths: moved, unmatched } = movedOut(
       from.roots,
       present,
-      new Set(),
+      notAccepted,
       from.withoutFolders,
       from.platform,
     );

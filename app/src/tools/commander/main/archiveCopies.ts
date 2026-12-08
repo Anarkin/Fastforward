@@ -155,6 +155,16 @@ export class ArchiveCopies {
                 extracted.folder,
                 withoutFolders ? 0 : inner.length,
               );
+        if (items.length === 0) {
+          await removed(extracted.folder);
+          this.host.refuse(
+            page,
+            strings.commander.couldNotExtract(
+              strings.commander.nothingTakenOut,
+            ),
+          );
+          return undefined;
+        }
         for (const item of items) {
           this.workFolderOf.set(item, extracted.folder);
         }

@@ -24,6 +24,7 @@ export function fakeArchives() {
     wrongPasswordLeavesEmpty: false,
     removeChecksPassword: false,
     addChecksPassword: false,
+    onExtracted: undefined as ((folder: string) => void) | undefined,
   };
   let extractions = 0;
   const opensHeld: { until: Promise<unknown> | undefined } = {
@@ -177,6 +178,7 @@ export function fakeArchives() {
           await fs.promises.writeFile(free, extractedText(item.path));
         }
       }
+      copies.onExtracted?.(extractedInto);
       return { kind: 'extracted', folder: extractedInto };
     },
     open: async (opening, signal) => {
