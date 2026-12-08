@@ -35,5 +35,6 @@ export interface EditingShell {
   pagesShowing(tab: string): readonly Page[];
   shows(page: Page, tab: string): boolean;
   holds(page: Page, tab: string): boolean;
+  releasing?(page: Page, tab: string): boolean;
   openEdit(page: Page, file: string): Promise<void>;
 }

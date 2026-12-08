@@ -179,6 +179,13 @@ suite('The editor view lifecycle', () => {
         act(() => {
           scroller.dispatchEvent(new window.Event('scroll'));
         });
+        editor.getState().keepTabs();
+        editor.getState().releaseTab('1');
+        assert.strictEqual(editor.getState().keptEditor('1'), undefined);
+        assert.deepStrictEqual(
+          sent.filter((message) => message.type === 'editState'),
+          [],
+        );
         act(() => {
           editor.getState().receive(editingOf('1', 5, true));
         });
@@ -485,5 +492,78 @@ suite('The editor view lifecycle', () => {
         );
       },
     );
+  });
+
+  test('flushes debounced editState synchronously on keepTabs (pagehide) and releaseTab before stateKeepDelay elapses', async () => {
+    vi.useFakeTimers();
+    try {
+      const sent: EditorToHost[] = [];
+      const shell = createShellStore(noop);
+      const editor = createEditorStore((message) => sent.push(message));
+      editor.getState().receive({ type: 'show', tab: '1', file: '/tmp/1.txt' });
+      editor.getState().receive(editingOf('1', 0));
+      let currentView: ReturnType<typeof useEditorView>['view'] | undefined;
+
+      await mounted(
+        <ShellStore.Provider value={shell}>
+          <EditorStore.Provider value={editor}>
+            <Harness
+              onView={(view) => {
+                currentView = view;
+              }}
+            />
+          </EditorStore.Provider>
+        </ShellStore.Provider>,
+        () => {
+          act(() => {
+            editor.getState().receive(textOf('1', 'hello\nworld', 0));
+          });
+          act(() => {
+            currentView?.current?.dispatch({
+              changes: { from: 5, insert: '!' },
+              selection: { anchor: 6 },
+            });
+          });
+          assert.deepStrictEqual(
+            sent.filter((message) => message.type === 'editState'),
+            [],
+          );
+
+          editor.getState().keepTabs();
+          const afterKeep = sent.filter(
+            (message) => message.type === 'editState',
+          );
+          assert.strictEqual(afterKeep.length, 1);
+          assert.strictEqual(afterKeep[0]?.version, 1);
+          assert.ok(afterKeep[0]?.state.includes('"head":6'));
+
+          vi.advanceTimersByTime(stateKeepDelay);
+          assert.strictEqual(
+            sent.filter((message) => message.type === 'editState').length,
+            1,
+          );
+
+          act(() => {
+            currentView?.current?.dispatch({
+              changes: { from: 6, insert: '?' },
+              selection: { anchor: 7 },
+            });
+          });
+          editor.getState().releaseTab('1');
+          const afterRelease = sent.filter(
+            (message) => message.type === 'editState',
+          );
+          assert.strictEqual(afterRelease.length, 2);
+          assert.strictEqual(afterRelease[1]?.version, 2);
+          assert.ok(afterRelease[1]?.state.includes('"head":7'));
+        },
+      );
+      assert.strictEqual(
+        sent.filter((message) => message.type === 'editState').length,
+        2,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

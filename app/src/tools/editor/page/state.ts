@@ -56,6 +56,10 @@ export interface EditorActions {
   readonly keepEditing: (tab: string, change: Partial<KeptEditing>) => void;
   readonly answerEditorAsk: (tab: string) => void;
   readonly editorKeeper: (tab: string) => (kept: KeptEditor) => void;
+  readonly registerStateFlush: (
+    tab: string,
+    flush: (releasing: boolean) => void,
+  ) => () => void;
   readonly chooseLanguage: (language: string | undefined) => void;
   readonly keepTabs: () => void;
   readonly releaseTab: (tab: string) => string | undefined;

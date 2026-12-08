@@ -9,6 +9,7 @@ type StreamActions = Pick<
   | 'keptEditor'
   | 'answerEditorAsk'
   | 'editorKeeper'
+  | 'registerStateFlush'
   | 'readEdited'
   | 'editText'
   | 'keepEditState'
@@ -34,10 +35,13 @@ export function editorActions(
   readonly heard: (message: ToEditor) => void;
   readonly forget: (tab: string) => void;
   readonly restore: (tab: string) => void;
+  readonly flushState: (tab: string, releasing: boolean) => void;
+  readonly flushStates: () => void;
 } {
   const editorListeners = new Set<(message: ToEditor) => void>();
   const keptEditors = new Map<string, KeptEditor>();
   const openTabs = new Map<string, object>();
+  const stateFlushers = new Map<string, (releasing: boolean) => void>();
   const openTabOf = (tab: string) => {
     const known = openTabs.get(tab);
     if (known !== undefined) {
@@ -79,9 +83,18 @@ export function editorActions(
     forget: (tab) => {
       keptEditors.delete(tab);
       openTabs.delete(tab);
+      stateFlushers.delete(tab);
       answered(tab);
     },
     restore: (tab) => keptEditors.delete(tab),
+    flushState: (tab, releasing) => {
+      stateFlushers.get(tab)?.(releasing);
+    },
+    flushStates: () => {
+      for (const flush of stateFlushers.values()) {
+        flush(false);
+      }
+    },
     actions: {
       listenEditor,
       keptEditor: (tab) => keptEditors.get(tab),
@@ -91,6 +104,14 @@ export function editorActions(
         return (kept) => {
           if (openTabs.get(tab) === open) {
             keptEditors.set(tab, kept);
+          }
+        };
+      },
+      registerStateFlush: (tab, flush) => {
+        stateFlushers.set(tab, flush);
+        return () => {
+          if (stateFlushers.get(tab) === flush) {
+            stateFlushers.delete(tab);
           }
         };
       },

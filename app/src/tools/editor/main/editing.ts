@@ -370,7 +370,11 @@ export class Editing {
 
   async receive(page: Page, message: EditingMessage): Promise<void> {
     const opened = this.opened.get(message.tab);
-    if (opened === undefined || !this.shell.holds(page, message.tab)) {
+    const allowed =
+      this.shell.holds(page, message.tab) ||
+      (message.type === 'editState' &&
+        this.shell.releasing?.(page, message.tab) === true);
+    if (opened === undefined || !allowed) {
       return;
     }
     if (message.type === 'reloadEdited') {

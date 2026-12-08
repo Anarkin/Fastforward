@@ -197,8 +197,14 @@ export function createEditorStore(
         }));
         changed(tab);
       },
-      keepTabs: () => tabs.flush(),
-      releaseTab: (tab) => tabs.release(tab, get().tab),
+      keepTabs: () => {
+        editor.flushStates();
+        tabs.flush();
+      },
+      releaseTab: (tab) => {
+        editor.flushState(tab, true);
+        return tabs.release(tab, get().tab);
+      },
     };
     return { ...editorDefaults, ...initial, ...actions };
   });

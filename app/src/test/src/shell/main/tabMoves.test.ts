@@ -1,7 +1,10 @@
 import * as assert from 'node:assert';
+import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { ChangeSet } from '@codemirror/state';
 import { afterAll, suite, test } from 'vitest';
+import { removeFolder, tempFolder } from '../../../helpers/tempFolders';
 import { recordingLog, failOnErrorsLogged } from '../../../helpers/stub';
 import {
   attach,
@@ -343,5 +346,117 @@ suite('Moving tabs between windows', () => {
     });
     first.shell.visit('2', undefined);
     assert.deepStrictEqual(second.page.last('tabVisit'), { type: 'tabVisit' });
+  });
+
+  test('preserves flushed editor editState across cross-window tab moves while rejecting non-state edits from the releasing window', async () => {
+    const folder = tempFolder('editor-move-state');
+    const file = path.join(folder, 'notes.txt');
+    fs.writeFileSync(file, 'hello\n');
+    try {
+      const host = new FakeHost();
+      host.readsDisk = true;
+      const { first, second } = await twoWindows(log, noGit, host);
+      await first.connection.receive({
+        type: 'pathCommand',
+        path: file,
+        command: 'edit',
+      });
+      const movedTab = first.page.tabs?.tabs.find(
+        (each) => each.tool === 'editor',
+      )?.id;
+      assert.ok(movedTab !== undefined);
+
+      await first.connection.receive({
+        type: 'tool',
+        tool: 'editor',
+        message: { type: 'readEdited', tab: movedTab },
+      });
+      await first.connection.receive({
+        type: 'tool',
+        tool: 'editor',
+        message: {
+          type: 'editText',
+          tab: movedTab,
+          update: {
+            version: 0,
+            changes: ChangeSet.of({ from: 5, insert: '!' }, 6).toJSON(),
+          },
+        },
+      });
+
+      first.page.releases = false;
+      const moving = first.connection.receive({
+        type: 'moveTabToWindow',
+        tab: movedTab,
+        window: '2',
+      });
+      assert.ok(
+        first.page.sent.some(
+          (message) => message.type === 'release' && message.tab === movedTab,
+        ),
+      );
+      const savedState =
+        '{"selection":{"ranges":[{"anchor":6,"head":6}],"main":0}}';
+      await first.connection.receive({
+        type: 'tool',
+        tool: 'editor',
+        message: {
+          type: 'editText',
+          tab: movedTab,
+          update: {
+            version: 1,
+            changes: ChangeSet.of({ from: 6, insert: 'X' }, 7).toJSON(),
+          },
+        },
+      });
+      await first.connection.receive({
+        type: 'tool',
+        tool: 'editor',
+        message: {
+          type: 'editState',
+          tab: movedTab,
+          version: 1,
+          state: savedState,
+        },
+      });
+      await first.connection.receive({
+        type: 'released',
+        tab: movedTab,
+        view: '',
+      });
+      await moving;
+
+      await first.connection.receive({
+        type: 'tool',
+        tool: 'editor',
+        message: {
+          type: 'editState',
+          tab: movedTab,
+          version: 1,
+          state: '{"selection":{"ranges":[{"anchor":0,"head":0}],"main":0}}',
+        },
+      });
+
+      await second.connection.receive({
+        type: 'tool',
+        tool: 'editor',
+        message: { type: 'readEdited', tab: movedTab },
+      });
+      const editedText = second.page.sent.findLast(
+        (message) =>
+          message.type === 'tool' &&
+          message.tool === 'editor' &&
+          message.message.type === 'editedText',
+      );
+      assert.ok(
+        editedText?.type === 'tool' &&
+          editedText.tool === 'editor' &&
+          editedText.message.type === 'editedText',
+      );
+      assert.strictEqual(editedText.message.shown.text, 'hello!\n');
+      assert.strictEqual(editedText.message.state, savedState);
+    } finally {
+      removeFolder(folder);
+    }
   });
 });

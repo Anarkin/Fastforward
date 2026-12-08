@@ -38,6 +38,7 @@ export interface ShellAccess {
   tabsOf(page: Page): readonly Tab[];
   active(page: Page): Tab | undefined;
   holds(page: Page, tab: string): boolean;
+  releasing?(page: Page, tab: string): boolean;
   shown(): readonly ShownTab[];
   open(
     page: Page,
@@ -126,6 +127,7 @@ export const unattachedShell: ShellAccess = {
   tabsOf: () => [],
   active: () => undefined,
   holds: () => false,
+  releasing: () => false,
   shown: () => [],
   open: () => Promise.resolve(),
   openView: () => Promise.resolve(),

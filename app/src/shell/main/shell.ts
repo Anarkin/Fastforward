@@ -126,6 +126,7 @@ export class Shell {
       active: (page) => this.pages.activeTab(page),
       holds: (page, tab) =>
         this.pages.windowOf(page).tabs.some((each) => each.id === tab),
+      releasing: (page, tab) => this.views.isReleasing(page, tab),
       shown: () =>
         this.storage.layout.flatMap((window) => {
           const tab = activeTabOf(window);

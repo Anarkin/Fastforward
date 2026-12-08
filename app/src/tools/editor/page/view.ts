@@ -95,6 +95,7 @@ export function useEditorView(
     saveText,
     keptEditor,
     editorKeeper,
+    registerStateFlush,
     keptEditing,
     keepEditing,
     compareVersions,
@@ -165,10 +166,12 @@ export function useEditorView(
     let generation = startingGeneration();
     let place: EditorPlace | undefined;
     let keepTimer: ReturnType<typeof setTimeout> | undefined;
+    let flushed = false;
     const keepState = (state: EditorState) => {
       if (shown.awaiting) {
         return;
       }
+      flushed = false;
       const keptVersion = version;
       const keptGeneration = generation;
       const keptPlace = place;
@@ -189,6 +192,28 @@ export function useEditorView(
           ),
         stateKeepDelay,
       );
+    };
+    const flushState = (releasing: boolean) => {
+      clearTimeout(keepTimer);
+      if (shown.awaiting) {
+        return;
+      }
+      if (!settling && shown.scrollDOM.getBoundingClientRect().height > 0) {
+        const current = placeOf(shown);
+        if (
+          place !== undefined ||
+          current.from > 0 ||
+          current.offset > 0 ||
+          (current.left ?? 0) > 0
+        ) {
+          place = current;
+        }
+      }
+      if (!releasing) {
+        keepEditor({ state: shown.state, version, generation, place });
+      }
+      keepEditState(tab, version, keptJson(shown.state, place), generation);
+      flushed = true;
     };
     const extensions = extensionsOf({
       table,
@@ -328,6 +353,7 @@ export function useEditorView(
       shown.awaiting = true;
       readEdited(tab);
     }
+    const stopFlush = registerStateFlush(tab, flushState);
     const stop = listenEditor((message) => {
       if (message.tab !== tab) {
         return;
@@ -343,6 +369,7 @@ export function useEditorView(
       }
       clearTimeout(keepTimer);
       shown.awaiting = false;
+      flushed = false;
       const head = shown.state.selection.main.head;
       version = message.shown.version;
       generation = message.shown.generation ?? 0;
@@ -417,13 +444,16 @@ export function useEditorView(
       shown.focus();
     }
     return () => {
+      stopFlush();
       stop();
       stopSettling();
       clearTimeout(keepTimer);
       shown.scrollDOM.removeEventListener('scroll', onScroll);
       if (!shown.awaiting) {
         keepEditor({ state: shown.state, version, generation, place });
-        keepEditState(tab, version, keptJson(shown.state, place), generation);
+        if (!flushed) {
+          keepEditState(tab, version, keptJson(shown.state, place), generation);
+        }
       }
       shown.destroy();
       view.current = undefined;
@@ -436,6 +466,7 @@ export function useEditorView(
     editText,
     keepEditState,
     editorKeeper,
+    registerStateFlush,
     keptEditor,
     keptEditing,
     listenEditor,

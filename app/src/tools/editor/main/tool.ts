@@ -47,6 +47,7 @@ export class EditorTool implements Tool {
         ),
       shows: (page, tab) => this.shown.get(page) === tab,
       holds: (page, tab) => this.shell.holds(page, tab),
+      releasing: (page, tab) => this.shell.releasing?.(page, tab) === true,
       openEdit: (page, file) => this.shell.openEdit(page, file),
     });
   }

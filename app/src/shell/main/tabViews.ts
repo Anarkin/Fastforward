@@ -92,6 +92,11 @@ export class TabViews {
     }
   }
 
+  isReleasing(page: Page, tab: string): boolean {
+    const pending = this.releasing.get(tab);
+    return pending?.page === page && !pending.overtaken;
+  }
+
   settled(tab: string): Promise<void> | undefined {
     return this.settling.get(tab);
   }
