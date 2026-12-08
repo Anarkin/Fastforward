@@ -57,7 +57,7 @@
 ### Commander
 
 - List Windows folders with `NtQueryDirectoryFile` via `koffi` off the main thread, because Node cannot read the hidden attribute or sizes of system-locked files like `pagefile.sys`.
-- Run the Windows shell context menu on a dedicated OLE-initialized worker thread (avoiding modal message dispatch on main-thread `koffi`, keeping the app responsive, and supporting OLE shell copy/paste) that owns its message window and COM objects and pumps messages between menus.
+- Run the Windows shell context menu on a dedicated OLE-initialized worker thread (avoiding modal message dispatch on main-thread `koffi`, keeping the app responsive, and supporting OLE shell copy/paste) that owns its message window and COM objects and pumps messages between menus; run Windows STA COM known-folder (`SHParseDisplayName`) and Google Drive cloud-overlay queries on a dedicated STA worker thread (`windowsComWorker`) for the same stack-safety reason.
 - Read admin-only folders via an elevated helper mode of the app (like Total Commander) rather than restarting the whole app elevated, which would also elevate shells/git and break drag-and-drop with unelevated windows.
 - Read and edit archives via a bundled, pinned 7-Zip CLI rather than a JS library or `7z.dll`, for process isolation and consistent cross-platform format/write support.
 - Read and write photo and video metadata via a bundled, pinned ExifTool CLI running in persistent `-stay_open` mode (rather than JS parsers or native addons), giving unified EXIF/QuickTime/Matroska reads and lossless image/MP4/MOV date writes across platforms; `boot/commanderHost.ts` alone wires `exifTool*` into Commander's `MediaMetadataAccess` interface.

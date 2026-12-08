@@ -26,6 +26,7 @@ import { transferProcess } from '../tools/commander/main/transferProcess';
 import { sizeWorkers } from '../tools/commander/main/sizeWorkers';
 import { searchWorkers } from '../tools/commander/main/searchWorkers';
 import { hashWorkers } from '../tools/commander/main/hashWorkers';
+import { windowsComThread } from '../tools/commander/main/windowsComThread';
 import type { PatternSearch } from '../lib/main/patternSearch';
 import type { Search } from '../lib/shared/searchOptions';
 import type { Page } from '../shell/main/toolContract';
@@ -91,6 +92,12 @@ export function commanderToolOf({
   const koffi = process.platform === 'win32' ? unpackedKoffi() : undefined;
   const sizeWalker = sizeWorkers(dist, koffi);
   const searchWalker = searchWorkers(dist, koffi);
+  const windowsCom =
+    koffi === undefined ? undefined : windowsComThread(dist, koffi);
+  if (windowsCom !== undefined) {
+    app.once('will-quit', () => windowsCom.close());
+    process.once('exit', () => windowsCom.close());
+  }
   return new CommanderTool({
     fileSystem: () => fileSystemFor(process.platform),
     codePage: () => systemCodePage(process.platform),
@@ -133,19 +140,10 @@ export function commanderToolOf({
         1024 *
         1024,
     ),
+    ...(windowsCom !== undefined && {
+      streamed: (file: string) => windowsCom.streamsFromGoogleDrive(file),
+    }),
     ...(process.platform === 'win32' && {
-      streamed: (() => {
-        let quitRegistered = false;
-        return async (file: string) => {
-          const cloud =
-            await import('../tools/commander/main/windowsCloudFiles');
-          if (!quitRegistered) {
-            quitRegistered = true;
-            app.once('will-quit', () => cloud.closeGoogleDriveStreams());
-          }
-          return cloud.streamsFromGoogleDrive(file);
-        };
-      })(),
       binOff: async (folder: string) =>
         (
           await import('../tools/commander/main/windowsRecycleBin')
@@ -232,11 +230,8 @@ export function commanderToolOf({
     root: rootFolder(process.platform, process.env),
     home: os.homedir(),
     variable: pathVariable(process.env, process.platform),
-    ...(process.platform === 'win32' && {
-      knownFolder: async (name: string) =>
-        (
-          await import('../tools/commander/main/windowsKnownFolders')
-        ).windowsKnownFolder(name),
+    ...(windowsCom !== undefined && {
+      knownFolder: (name: string) => windowsCom.knownFolder(name),
     }),
   });
 }

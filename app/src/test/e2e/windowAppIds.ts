@@ -1,13 +1,13 @@
 import koffi from 'koffi';
 import type { ElectronApplication } from 'playwright-core';
 import {
-  comMethod,
+  comIn,
   guid,
-  inApartment,
-  release,
   succeeded,
-} from '../../tools/commander/main/windowsCom';
+} from '../../tools/commander/main/windowsComIn';
 import { protoOnce } from '../../lib/main/koffiTypes';
+
+const { comMethod, release, inApartment } = comIn(koffi);
 
 const propertyStore = '886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99';
 

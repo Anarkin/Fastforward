@@ -22,6 +22,7 @@ export function mainOptions(production: boolean): BuildOptions {
       searchWorker: 'src/tools/commander/main/searchWorker.ts',
       hashWorker: 'src/tools/commander/main/hashWorker.ts',
       shellMenuWorker: 'src/tools/commander/main/shellMenuWorker.ts',
+      windowsComWorker: 'src/tools/commander/main/windowsComWorker.ts',
       patternWorker: 'src/lib/main/patternWorker.ts',
     },
     format: 'cjs',

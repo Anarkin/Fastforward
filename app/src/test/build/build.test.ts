@@ -230,6 +230,7 @@ suite('Release build', { timeout: 30_000 }, () => {
       'dist/hashWorker.js',
       'dist/patternWorker.js',
       'dist/shellMenuWorker.js',
+      'dist/windowsComWorker.js',
     ]) {
       const worker = outputs[file];
       assert.ok(worker, file);
@@ -257,6 +258,32 @@ suite('Release build', { timeout: 30_000 }, () => {
     );
     assert.ok(Object.keys(host.inputs).includes(engine));
     assert.ok(!Object.keys(outputs['dist/main.js'].inputs).includes(engine));
+  });
+
+  test('bundles Windows STA COM known-folder and cloud-file helpers in worker threads rather than the main bundle', async () => {
+    const { outputs } = (await releaseBuild('mainOptions')).metafile;
+    const worker = outputs['dist/windowsComWorker.js'];
+    assert.ok(worker);
+    const workerInputs = Object.keys(worker.inputs);
+    const mainInputs = Object.keys(outputs['dist/main.js'].inputs);
+    for (const file of [
+      'src/tools/commander/main/windowsKnownFoldersIn.ts',
+      'src/tools/commander/main/windowsCloudFilesIn.ts',
+    ]) {
+      assert.ok(workerInputs.includes(file), `expected ${file} in worker`);
+      assert.ok(!mainInputs.includes(file), `unexpected ${file} in main`);
+    }
+    for (const forbidden of [
+      'src/tools/commander/main/windowsCom.ts',
+      'src/tools/commander/main/windowsComIn.ts',
+      'src/tools/commander/main/windowsKnownFolders.ts',
+      'src/tools/commander/main/windowsCloudFiles.ts',
+    ]) {
+      assert.ok(
+        !mainInputs.includes(forbidden),
+        `unexpected ${forbidden} in main`,
+      );
+    }
   });
 
   test('leaves koffi out of the bundle and unpacked from the asar with the native module of each platform, which it looks for next to itself', async () => {
