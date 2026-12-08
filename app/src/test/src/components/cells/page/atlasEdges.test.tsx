@@ -80,6 +80,7 @@ function fakeGpuDevice(
         setPipeline: () => {},
         setBindGroup: () => {},
         setScissorRect: () => {},
+        setBlendConstant: () => {},
         draw: () => {},
         end: () => {},
       }),
@@ -253,6 +254,18 @@ suite('WebGPU atlas, surface, font, and run-text edge cases', () => {
       paintB.tiles[2],
       'distinct strike metrics must not share the same cached atlas tile',
     );
+    assert.strictEqual(paintA.tiles.length, 8);
+    assert.strictEqual(paintA.tiles[7], 0xff000000);
+
+    const emojiPaint = { rects: [] as number[], tiles: [] as number[] };
+    putRun(emojiPaint, atlas, 1, 0, runLook, {
+      text: 'hi ✅',
+      font: '12px monospace',
+      x: 0,
+      baseline: 12,
+      inks: [],
+    });
+    assert.strictEqual(emojiPaint.tiles[7], 0);
   });
 
   test('resets a full glyph atlas and repaints before presenting so CellView avoids a 1-frame partial draw', () => {

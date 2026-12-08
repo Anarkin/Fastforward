@@ -651,4 +651,20 @@ suite('Cells of a text', () => {
       ],
     );
   });
+
+  test('passes packed ink for monochrome glyphs and zero ink for color emoji so multi-color glyphs bypass monochrome over blending', () => {
+    const rgbLook: TextLook = {
+      ...look,
+      plain: 'rgb(221, 221, 221)',
+      muted: 'rgba(221, 221, 221, 0.45)',
+    };
+    const { frame } = drawn([{ text: 'a─—█✅🐷🌶👁\u200d🗨' }], {
+      tinted: rgbLook,
+    });
+
+    assert.deepStrictEqual(
+      tilesIn(frame).map(({ ink }) => ink),
+      [0xffdddddd, 0xffdddddd, 0xffdddddd, 0xffdddddd, 0, 0, 0, 0],
+    );
+  });
 });

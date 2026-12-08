@@ -2,9 +2,11 @@ import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
 import { suite, test, vi } from 'vitest';
 import {
+  blendConstantOf,
   cssOf,
   filled,
   over,
+  packedInkOf,
   packedOf,
   parsedColor,
 } from '../../../../../components/cells/page/cellColors';
@@ -70,6 +72,24 @@ suite('Colors of the cells', () => {
   test('writes a color for a canvas and packs it as the bytes of a pixel, red first', () => {
     assert.strictEqual(cssOf([1, 2, 3, 1]), 'rgb(1 2 3)');
     assert.strictEqual(packedOf([1, 2, 3, 1]), 0xff030201);
+  });
+
+  test('packs effective opaque ink over ground and unpacks it to a WebGPU blend constant', () => {
+    assert.strictEqual(
+      packedInkOf('rgb(85, 153, 204)', [17, 17, 17, 1]),
+      packedOf([85, 153, 204, 1]),
+    );
+    assert.strictEqual(
+      packedInkOf('rgba(221, 221, 221, 0.45)', [17, 17, 17, 1]),
+      packedOf([109, 109, 109, 1]),
+    );
+    assert.strictEqual(packedInkOf('not-a-color', [17, 17, 17, 1]), 0);
+    assert.deepStrictEqual(blendConstantOf(packedOf([85, 153, 204, 1])), {
+      r: 85 / 255,
+      g: 153 / 255,
+      b: 204 / 255,
+      a: 1,
+    });
   });
 
   test('parses hex, hsl, transparent, percentage rgb, and gradient direction prefixes cleanly', () => {

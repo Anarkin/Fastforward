@@ -36,7 +36,7 @@ export function drawnWithRoom(frame: () => Presented | undefined): void {
   }
 }
 
-const tileStride = 7;
+const tileStride = 8;
 
 function replay(row: RowPaint, originPixels: number, into: CellFrame): void {
   const { rects, tiles } = row;
@@ -58,6 +58,7 @@ function replay(row: RowPaint, originPixels: number, into: CellFrame): void {
       tiles[at + 4] ?? 0,
       tiles[at + 5] ?? 0,
       tiles[at + 6] ?? 0,
+      tiles[at + 7] ?? 0,
     );
   }
 }

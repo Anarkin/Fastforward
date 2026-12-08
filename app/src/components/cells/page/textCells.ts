@@ -250,6 +250,7 @@ function placed(
     tiles.widths[tile] - 2 * cut,
     tiles.tileHeight,
     style.packed,
+    tiles.colored[tile] === 0 ? style.inkPacked : 0,
   );
 }
 
@@ -277,6 +278,7 @@ export function drawDigits(
         tiles.widths[tile],
         tiles.tileHeight,
         style.packed,
+        style.inkPacked,
       );
     }
   }

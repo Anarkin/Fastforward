@@ -1,4 +1,9 @@
-import { cssOf, packedOf, type Rgba } from './cellColors';
+import { cssOf, packedInkOf, packedOf, type Rgba } from './cellColors';
+
+const colorGlyph =
+  /[\p{Emoji_Presentation}\p{Regional_Indicator}\uFE0F\u20E3[\p{Extended_Pictographic}&&[\u{10000}-\u{10FFFF}]]]/v;
+
+export const hasColorGlyph = (text: string): boolean => colorGlyph.test(text);
 
 export interface CellMetrics {
   readonly advance: number;
@@ -13,6 +18,7 @@ export interface GlyphStyle {
   readonly ink: string;
   readonly ground: string;
   readonly packed: number;
+  readonly inkPacked: number;
   readonly ascii: Int32Array;
   readonly others: Map<string, number>;
   readonly signs: Map<string, number>;
@@ -75,6 +81,7 @@ export class GlyphTiles {
   vs = new Uint16Array(4096);
   widths = new Uint16Array(4096);
   cells = new Uint8Array(4096);
+  colored = new Uint8Array(4096);
   count = 0;
   generation = 0;
   full = false;
@@ -104,6 +111,7 @@ export class GlyphTiles {
         ink,
         ground: cssOf(ground),
         packed: packedOf(ground),
+        inkPacked: packedInkOf(ink, ground),
         ascii: new Int32Array(asciiCodes).fill(unknown),
         others: new Map(),
         signs: new Map(),
@@ -169,14 +177,19 @@ export class GlyphTiles {
     shown: string,
     shape: GlyphShape,
   ): number {
-    const tile = this.drawn(style, shown, shape);
+    const tile = this.drawn(style, shown, shape, hasColorGlyph(shown));
     if (tile >= 0) {
       style.others.set(cluster, tile);
     }
     return tile;
   }
 
-  private drawn(style: GlyphStyle, shown: string, shape: GlyphShape): number {
+  private drawn(
+    style: GlyphStyle,
+    shown: string,
+    shape: GlyphShape,
+    color = false,
+  ): number {
     if (this.full || this.now() > this.until) {
       return notDrawn;
     }
@@ -203,11 +216,13 @@ export class GlyphTiles {
       this.vs = grownShorts(this.vs);
       this.widths = grownShorts(this.widths);
       this.cells = grownBytes(this.cells);
+      this.colored = grownBytes(this.colored);
     }
     this.us[tile] = x;
     this.vs[tile] = this.shelfY;
     this.widths[tile] = width;
     this.cells[tile] = shape.cells;
+    this.colored[tile] = color ? 1 : 0;
     this.waiting = true;
     return tile;
   }

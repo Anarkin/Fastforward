@@ -1,4 +1,4 @@
-export const tileBytes = 16;
+export const tileBytes = 20;
 
 export const rectBytes = 12;
 
@@ -60,7 +60,7 @@ export interface KeptCells {
 export class CellFrame {
   private tileData = new ArrayBuffer(tileBytes * 8192);
   private tilePlaces = new Int16Array(this.tileData);
-  private tileGrounds = new Uint32Array(this.tileData);
+  private tileColors = new Uint32Array(this.tileData);
   private rectData = new ArrayBuffer(rectBytes * 2048);
   private rectPlaces = new Int16Array(this.rectData);
   private rectColors = new Uint32Array(this.rectData);
@@ -90,6 +90,7 @@ export class CellFrame {
     width: number,
     height: number,
     ground: number,
+    ink = 0,
   ): void {
     if (
       !Number.isFinite(x) ||
@@ -108,7 +109,7 @@ export class CellFrame {
     if ((this.tileCount + 1) * tileBytes > this.tileData.byteLength) {
       this.tileData = doubled(this.tileData);
       this.tilePlaces = new Int16Array(this.tileData);
-      this.tileGrounds = new Uint32Array(this.tileData);
+      this.tileColors = new Uint32Array(this.tileData);
     }
     const at = this.tileCount * tileShorts;
     const places = this.tilePlaces;
@@ -118,7 +119,9 @@ export class CellFrame {
     places[at + 3] = clampedSize(v);
     places[at + 4] = clampedSize(width);
     places[at + 5] = clampedSize(height);
-    this.tileGrounds[this.tileCount * tileWords + 3] = ground;
+    const word = this.tileCount * tileWords;
+    this.tileColors[word + 3] = ground;
+    this.tileColors[word + 4] = ink;
     this.tileCount++;
   }
 
@@ -178,7 +181,7 @@ export class CellFrame {
     ) {
       this.tileData = doubled(this.tileData);
       this.tilePlaces = new Int16Array(this.tileData);
-      this.tileGrounds = new Uint32Array(this.tileData);
+      this.tileColors = new Uint32Array(this.tileData);
     }
     while (
       this.rectCount * rectBytes + rects.length >

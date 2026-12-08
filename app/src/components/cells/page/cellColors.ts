@@ -221,3 +221,22 @@ const byteOf = (part: number): number =>
 export const packedOf = ([red, green, blue]: Rgba): number =>
   ((255 << 24) | (byteOf(blue) << 16) | (byteOf(green) << 8) | byteOf(red)) >>>
   0;
+
+export function packedInkOf(ink: string, ground: Rgba): number {
+  const parsed = tryParsedColor(ink);
+  return parsed === undefined ? 0 : packedOf(over(ground, parsed));
+}
+
+export interface BlendColor {
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+  readonly a: number;
+}
+
+export const blendConstantOf = (packed: number): BlendColor => ({
+  r: (packed & byte) / byte,
+  g: ((packed >>> 8) & byte) / byte,
+  b: ((packed >>> 16) & byte) / byte,
+  a: 1,
+});

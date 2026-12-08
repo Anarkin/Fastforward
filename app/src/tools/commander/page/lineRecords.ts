@@ -156,6 +156,7 @@ export function lineRecordOf({
         tile.width,
         runs.tileHeight,
         packedOf(ground),
+        0,
       );
     }
     return tile !== undefined && width > 0;

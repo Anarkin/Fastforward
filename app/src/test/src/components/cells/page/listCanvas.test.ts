@@ -157,4 +157,34 @@ suite('List canvas', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  test('replays tile records including their packed ink word into the cell frame', () => {
+    const placed: unknown[][] = [];
+    const frame = {
+      reset: () => {},
+      rect: () => {},
+      tile: (...args: unknown[]) => placed.push(args),
+    };
+    const list = new ListCanvas<RowRecord>('list-canvas');
+    const view = viewOn({
+      frame,
+      under: frame,
+      shaped: () => {},
+      draw: () => 0,
+    });
+    const row: RowRecord = {
+      sign: 'r',
+      rects: [],
+      tiles: [
+        4, 20, 10, 0, 30, 18, 0xff111111, 0xffdddddd, 0, 20, 40, 0, 16, 18,
+        0xff111111, 0,
+      ],
+    };
+
+    assert.strictEqual(list.present(view, shown(row), 'k'), 'drawn');
+    assert.deepStrictEqual(placed, [
+      [4, 20, 10, 0, 30, 18, 0xff111111, 0xffdddddd],
+      [0, 20, 40, 0, 16, 18, 0xff111111, 0],
+    ]);
+  });
 });

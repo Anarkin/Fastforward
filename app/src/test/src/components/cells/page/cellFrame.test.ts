@@ -4,14 +4,32 @@ import { CellFrame } from '../../../../../components/cells/page/cellFrame';
 import { rectsIn, tilesIn } from './cellFixtures';
 
 suite('Cells of a frame', () => {
-  test('keeps where each tile stands, where its glyph is in the atlas and the ground under it', () => {
+  test('keeps where each tile stands, where its glyph is in the atlas, the ground under it, and its ink', () => {
     const frame = new CellFrame();
-    frame.tile(-4, 12, 30, 48, 15, 24, 0xff111111);
+    frame.tile(-4, 12, 30, 48, 15, 24, 0xff111111, 0xffdddddd);
     frame.tile(3, 12, 45, 48, 22, 24, 0xff00ccff);
 
     assert.deepStrictEqual(tilesIn(frame), [
-      { x: -4, y: 12, u: 30, v: 48, width: 15, height: 24, ground: 0xff111111 },
-      { x: 3, y: 12, u: 45, v: 48, width: 22, height: 24, ground: 0xff00ccff },
+      {
+        x: -4,
+        y: 12,
+        u: 30,
+        v: 48,
+        width: 15,
+        height: 24,
+        ground: 0xff111111,
+        ink: 0xffdddddd,
+      },
+      {
+        x: 3,
+        y: 12,
+        u: 45,
+        v: 48,
+        width: 22,
+        height: 24,
+        ground: 0xff00ccff,
+        ink: 0,
+      },
     ]);
   });
 
@@ -40,7 +58,7 @@ suite('Cells of a frame', () => {
   test('takes more tiles and rectangles than it first has room for, losing none', () => {
     const frame = new CellFrame();
     for (let at = 0; at < 20_000; at++) {
-      frame.tile(at % 3000, 0, at % 4000, 0, 15, 24, at);
+      frame.tile(at % 3000, 0, at % 4000, 0, 15, 24, at, at + 1);
       frame.rect(at % 3000, 1, 2, 2, at);
     }
 
@@ -53,6 +71,7 @@ suite('Cells of a frame', () => {
       width: 15,
       height: 24,
       ground: 19_999,
+      ink: 20_000,
     });
     assert.deepStrictEqual(rectsIn(frame)[19_999], {
       x: 19_999 % 3000,
@@ -65,20 +84,20 @@ suite('Cells of a frame', () => {
 
   test('hands back the cells of a row and takes them again moved, so a row drawn once is not worked out anew where it stands next', () => {
     const frame = new CellFrame();
-    frame.tile(0, 0, 0, 0, 15, 24, 1);
-    frame.tile(10, 32, 15, 0, 15, 24, 2);
+    frame.tile(0, 0, 0, 0, 15, 24, 1, 10);
+    frame.tile(10, 32, 15, 0, 15, 24, 2, 20);
     frame.rect(12, 39, 2, 2, 3);
     const row = frame.kept(1, 0);
     frame.reset();
-    frame.tile(0, 0, 0, 0, 15, 24, 1);
+    frame.tile(0, 0, 0, 0, 15, 24, 1, 10);
 
     frame.append(row, -7, 16);
 
     assert.deepStrictEqual(
-      tilesIn(frame).map(({ x, y, u, ground }) => [x, y, u, ground]),
+      tilesIn(frame).map(({ x, y, u, ground, ink }) => [x, y, u, ground, ink]),
       [
-        [0, 0, 0, 1],
-        [3, 48, 15, 2],
+        [0, 0, 0, 1, 10],
+        [3, 48, 15, 2, 20],
       ],
     );
     assert.deepStrictEqual(rectsIn(frame), [

@@ -11,7 +11,11 @@ import {
   packedOf,
   type Rgba,
 } from '../../../components/cells/page/cellColors';
-import { ellipsis, fitted } from '../../../components/cells/page/runText';
+import {
+  ellipsis,
+  fitted,
+  tileInkOf,
+} from '../../../components/cells/page/runText';
 import type { FindRange } from '../../../lib/shared/textMatches';
 import type { GraphRow } from '../shared/protocol';
 import {
@@ -170,6 +174,7 @@ function drawTextRun(
       offsetOf(from),
     );
     if (tile !== undefined) {
+      const pieceInk = piece.marked ? looks.markInk : ink;
       record.tiles.push(
         Math.floor(from) - runPadding,
         tileTop,
@@ -178,6 +183,7 @@ function drawTextRun(
         tile.width,
         tileHeight,
         packedOf(pieceGround),
+        tileInkOf(piece.text, pieceInk, pieceGround),
       );
     }
   }
@@ -297,6 +303,7 @@ function drawBubbles(
           tile.width,
           tileHeight,
           packedOf(ground),
+          0,
         );
         record.texts.push({ text: shownText, x: left, y: lineTop });
       }

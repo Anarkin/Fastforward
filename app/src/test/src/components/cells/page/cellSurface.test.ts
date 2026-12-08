@@ -14,13 +14,45 @@ function fakeWebGpu(limits: {
   const writtenSizes: number[] = [];
   let destroyedTextures = 0;
   let drawVertices: number[] = [];
+  let drawCalls: {
+    readonly pipeline: string;
+    readonly vertices: number;
+    readonly first: number;
+    readonly blendConstant: unknown;
+  }[] = [];
+  let currentPipeline = '';
+  let currentBlend: unknown;
+  const pipelines: {
+    readonly name: string;
+    readonly blend: unknown;
+  }[] = [];
   const device = {
     limits,
     lost: lost.promise,
     createBindGroupLayout: () => ({}),
     createPipelineLayout: () => ({}),
     createShaderModule: () => ({}),
-    createRenderPipeline: () => ({}),
+    createRenderPipeline: (descriptor: {
+      readonly fragment?: {
+        readonly entryPoint?: string;
+        readonly constants?: { readonly lighter?: number };
+        readonly targets?: readonly { readonly blend?: unknown }[];
+      };
+    }) => {
+      const target = descriptor.fragment?.targets?.[0];
+      const blend = target?.blend;
+      const lighter = descriptor.fragment?.constants?.lighter;
+      const name =
+        blend === undefined
+          ? 'rects'
+          : lighter === 1
+            ? 'lighter'
+            : lighter === -1
+              ? 'darker'
+              : 'over';
+      pipelines.push({ name, blend });
+      return { name };
+    },
     createBindGroup: () => ({}),
     createTexture: () => ({
       createView: () => ({}),
@@ -34,11 +66,22 @@ function fakeWebGpu(limits: {
     },
     createCommandEncoder: () => ({
       beginRenderPass: () => ({
-        setPipeline: () => {},
+        setPipeline: (pipeline: { readonly name?: string }) => {
+          currentPipeline = pipeline.name ?? '';
+        },
         setBindGroup: () => {},
         setScissorRect: () => {},
-        draw: (vertices: number) => {
+        setBlendConstant: (color: unknown) => {
+          currentBlend = color;
+        },
+        draw: (vertices: number, _instances?: number, first = 0) => {
           drawVertices.push(vertices);
+          drawCalls.push({
+            pipeline: currentPipeline,
+            vertices,
+            first,
+            blendConstant: currentBlend,
+          });
         },
         end: () => {},
       }),
@@ -68,8 +111,13 @@ function fakeWebGpu(limits: {
     writtenSizes,
     destroyedTextures: () => destroyedTextures,
     drawVertices: () => drawVertices,
+    drawCalls: () => drawCalls,
+    pipelines,
     resetDraws: () => {
       drawVertices = [];
+      drawCalls = [];
+      currentPipeline = '';
+      currentBlend = undefined;
     },
   };
 }
@@ -140,9 +188,10 @@ suite('WebGPU cell surface limits and device-loss cleanup', () => {
       });
       for (let i = 0; i < 20; i++) {
         surface.frame.rect(i, 0, 8, 16, 0xff0000ff);
+        surface.frame.tile(i, 0, 0, 0, 8, 16, 0xff111111, 0xffdddddd);
       }
       surface.draw();
-      assert.deepStrictEqual(gpu.drawVertices(), [60]);
+      assert.deepStrictEqual(gpu.drawVertices(), [60, 36]);
       assert.ok(
         gpu.bufferSizes.every((size) => size <= 128),
         `buffer sizes exceeded limit: ${String(gpu.bufferSizes)}`,
@@ -184,6 +233,111 @@ suite('WebGPU cell surface limits and device-loss cleanup', () => {
       gpu.lose();
       await new Promise((resolve) => setTimeout(resolve, 10));
       assert.strictEqual(gpu.destroyedTextures(), 1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('batches monochrome tiles by ink using constant-factor over blending and routes multi-color tiles to lighter/darker delta passes', () => {
+    vi.stubGlobal('navigator', {
+      gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' },
+    });
+    class FakeOffscreen {
+      constructor(
+        readonly width: number,
+        readonly height: number,
+      ) {}
+      getContext() {
+        return {
+          textBaseline: '',
+          fillStyle: '',
+          font: '',
+          save: () => {},
+          restore: () => {},
+          beginPath: () => {},
+          rect: () => {},
+          clip: () => {},
+          fillRect: () => {},
+          fillText: () => {},
+          measureText: () => ({ width: 8 }),
+        };
+      }
+    }
+    vi.stubGlobal('OffscreenCanvas', FakeOffscreen);
+    try {
+      const gpu = fakeWebGpu({
+        maxTextureDimension2D: 2048,
+        maxBufferSize: 1024 * 1024,
+        maxStorageBufferBindingSize: 1024 * 1024,
+      });
+      const surface = new CellSurface(gpu.device, fakePage());
+      surface.sized(200, 100);
+      surface.measured('k1', {
+        advance: 8,
+        rowHeight: 16,
+        baseline: 12,
+        spacing: 0,
+        shift: 0,
+        fontAt: () => '12px monospace',
+      });
+      const overPipeline = gpu.pipelines.find((each) => each.name === 'over');
+      assert.ok(overPipeline !== undefined, 'over pipeline must be created');
+      assert.deepStrictEqual(overPipeline.blend, {
+        color: {
+          operation: 'add',
+          srcFactor: 'constant',
+          dstFactor: 'one-minus-src',
+        },
+        alpha: {
+          operation: 'add',
+          srcFactor: 'zero',
+          dstFactor: 'one',
+        },
+      });
+
+      const inkA = 0xffcc9955;
+      const inkB = 0xffdddddd;
+      surface.frame.tile(0, 0, 0, 0, 12, 24, 0xff111111, inkA);
+      surface.frame.tile(8, 0, 12, 0, 12, 24, 0xff111111, inkB);
+      surface.frame.tile(16, 0, 0, 0, 12, 24, 0xff111111, inkA);
+      surface.frame.tile(24, 0, 24, 0, 12, 24, 0xff111111, 0);
+      surface.under.tile(0, 0, 0, 0, 12, 24, 0xff111111, inkB);
+      gpu.resetDraws();
+      surface.draw();
+
+      assert.deepStrictEqual(gpu.drawCalls(), [
+        {
+          pipeline: 'over',
+          vertices: 12,
+          first: 0,
+          blendConstant: { r: 85 / 255, g: 153 / 255, b: 204 / 255, a: 1 },
+        },
+        {
+          pipeline: 'over',
+          vertices: 6,
+          first: 12,
+          blendConstant: { r: 221 / 255, g: 221 / 255, b: 221 / 255, a: 1 },
+        },
+        {
+          pipeline: 'lighter',
+          vertices: 6,
+          first: 18,
+          blendConstant: { r: 221 / 255, g: 221 / 255, b: 221 / 255, a: 1 },
+        },
+        {
+          pipeline: 'darker',
+          vertices: 6,
+          first: 18,
+          blendConstant: { r: 221 / 255, g: 221 / 255, b: 221 / 255, a: 1 },
+        },
+        {
+          pipeline: 'over',
+          vertices: 6,
+          first: 0,
+          blendConstant: { r: 221 / 255, g: 221 / 255, b: 221 / 255, a: 1 },
+        },
+      ]);
+      surface.dispose();
     } finally {
       vi.unstubAllGlobals();
     }

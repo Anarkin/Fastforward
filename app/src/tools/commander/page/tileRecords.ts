@@ -168,6 +168,7 @@ export function tileRowRecordOf({
           tile.width,
           runs.tileHeight,
           packedOf(ground),
+          0,
         );
       }
     };

@@ -1,10 +1,11 @@
-import { cssOf, type Rgba } from './cellColors';
+import { blendConstantOf, cssOf, type Rgba } from './cellColors';
 import { CellFrame, rectBytes, tileBytes } from './cellFrame';
 import { GlyphAtlas } from './glyphAtlas';
 import { GlyphTiles, type CellMetrics } from './glyphTiles';
 import { bufferUsage, isGpuContext, shaderStage } from './gpuDevice';
 import { ShapeLayer, type Shape } from './shapeLayer';
 import { scissorOf } from './scissor';
+import { TileBatches } from './tileBatches';
 
 const placed = `
   var out: Placed;
@@ -87,7 +88,56 @@ struct Placed {
   return vec4f(max((drawn - tile.under) * lighter, vec3f(0.0)), 0.0);
 }`;
 
+const overShader = `
+struct View { size: vec2f };
+@group(0) @binding(0) var<uniform> view: View;
+@group(0) @binding(1) var tiles: texture_2d<f32>;
+${pulled}
+
+struct Placed {
+  @builtin(position) position: vec4f,
+  @location(0) texel: vec2f,
+  @location(1) @interpolate(flat) under: vec3f,
+  @location(2) @interpolate(flat) ink: vec3f,
+};
+
+@vertex fn placedTile(@builtin(vertex_index) vertex: u32) -> Placed {
+  let record = vertex / 6u * ${tileBytes / 4}u;
+  let reach = corner(vertex) * pair(records[record + 2u]);
+  let at = pair(records[record]) + reach;
+  ${placed}
+  out.texel = pair(records[record + 1u]) + reach;
+  out.under = unpack4x8unorm(records[record + 3u]).rgb;
+  out.ink = unpack4x8unorm(records[record + 4u]).rgb;
+  return out;
+}
+
+@fragment fn covered(tile: Placed) -> @location(0) vec4f {
+  let drawn = textureLoad(tiles, vec2<i32>(tile.texel), 0).rgb;
+  let diff = tile.ink - tile.under;
+  let span = abs(diff);
+  let valid = span >= vec3f(0.5 / 255.0);
+  let raw = clamp(
+    (drawn - tile.under) / select(vec3f(1.0), diff, valid),
+    vec3f(0.0),
+    vec3f(1.0),
+  );
+  let best = select(
+    select(raw.b, raw.g, span.g >= span.b),
+    raw.r,
+    span.r >= span.g && span.r >= span.b,
+  );
+  let mask = select(vec3f(best), raw, valid);
+  return vec4f(mask, 0.0);
+}`;
+
 const firstRoom = 1 << 16;
+
+const coveredOver: GPUBlendComponent = {
+  operation: 'add',
+  srcFactor: 'constant',
+  dstFactor: 'one-minus-src',
+};
 
 const addedTo: GPUBlendComponent = {
   operation: 'add',
@@ -132,6 +182,7 @@ const sparesKept = 1;
 class CellDrawing {
   readonly format = navigator.gpu.getPreferredCanvasFormat();
   readonly rects: GPURenderPipeline;
+  readonly over: GPURenderPipeline;
   readonly lighter: GPURenderPipeline;
   readonly darker: GPURenderPipeline;
   readonly rectGroups: GPUBindGroupLayout;
@@ -164,6 +215,7 @@ class CellDrawing {
     });
     const rectModule = device.createShaderModule({ code: rectShader });
     const tileModule = device.createShaderModule({ code: tileShader });
+    const overModule = device.createShaderModule({ code: overShader });
     this.rects = device.createRenderPipeline({
       layout: device.createPipelineLayout({
         bindGroupLayouts: [this.rectGroups, this.recordGroups],
@@ -173,6 +225,14 @@ class CellDrawing {
     });
     const tiled = device.createPipelineLayout({
       bindGroupLayouts: [this.tileGroups, this.recordGroups],
+    });
+    this.over = device.createRenderPipeline({
+      layout: tiled,
+      vertex: { module: overModule },
+      fragment: {
+        module: overModule,
+        targets: [{ format, blend: { color: coveredOver, alpha: kept } }],
+      },
     });
     const blended = (
       color: GPUBlendComponent,
@@ -253,6 +313,7 @@ export class CellSurface {
   private readonly rectGroup: GPUBindGroup;
   private readonly rectRoom: Room;
   private readonly tileRoom: Room;
+  private readonly batches = new TileBatches();
   private underRects: Room | undefined;
   private underTiles: Room | undefined;
   private clip = 0;
@@ -404,6 +465,38 @@ export class CellSurface {
     }
   }
 
+  private drawTiles(
+    pass: GPURenderPassEncoder,
+    tileGroup: GPUBindGroup,
+    room: Room,
+    data: ArrayBuffer,
+    count: number,
+  ): void {
+    const { drawing } = this;
+    const plan = this.batches.plan(data, count);
+    pass.setBindGroup(0, tileGroup);
+    pass.setBindGroup(1, this.filled(room, plan.data, count * tileBytes));
+    let overBound = false;
+    for (const batch of plan.batches) {
+      const vertices = batch.count * cornersOfEach;
+      const first = batch.first * cornersOfEach;
+      if (batch.ink !== 0) {
+        if (!overBound) {
+          pass.setPipeline(drawing.over);
+          overBound = true;
+        }
+        pass.setBlendConstant(blendConstantOf(batch.ink));
+        pass.draw(vertices, 1, first, 0);
+      } else {
+        overBound = false;
+        pass.setPipeline(drawing.lighter);
+        pass.draw(vertices, 1, first, 0);
+        pass.setPipeline(drawing.darker);
+        pass.draw(vertices, 1, first, 0);
+      }
+    }
+  }
+
   draw(): void {
     const { device, frame, canvas, measure, ground, drawing } = this;
     const tileGroup = this.textured?.group ?? measure?.group;
@@ -465,15 +558,13 @@ export class CellSurface {
     this.shapeLayer?.encoded(pass);
     const frameTilesCount = Math.min(frame.tileCount, maxTiles);
     if (frameTilesCount > 0) {
-      pass.setBindGroup(0, tileGroup);
-      pass.setBindGroup(
-        1,
-        this.filled(this.tileRoom, frame.tiles, frameTilesCount * tileBytes),
+      this.drawTiles(
+        pass,
+        tileGroup,
+        this.tileRoom,
+        frame.tiles,
+        frameTilesCount,
       );
-      pass.setPipeline(drawing.lighter);
-      pass.draw(frameTilesCount * cornersOfEach);
-      pass.setPipeline(drawing.darker);
-      pass.draw(frameTilesCount * cornersOfEach);
     }
     if (cut) {
       pass.setScissorRect(0, 0, canvas.width, canvas.height);
@@ -481,15 +572,13 @@ export class CellSurface {
     const underTilesCount = Math.min(under.tileCount, maxTiles);
     if (underTilesCount > 0) {
       this.underTiles ??= this.roomOf(firstRoom);
-      pass.setBindGroup(0, tileGroup);
-      pass.setBindGroup(
-        1,
-        this.filled(this.underTiles, under.tiles, underTilesCount * tileBytes),
+      this.drawTiles(
+        pass,
+        tileGroup,
+        this.underTiles,
+        under.tiles,
+        underTilesCount,
       );
-      pass.setPipeline(drawing.lighter);
-      pass.draw(underTilesCount * cornersOfEach);
-      pass.setPipeline(drawing.darker);
-      pass.draw(underTilesCount * cornersOfEach);
     }
     pass.end();
     device.queue.submit([encoder.finish()]);

@@ -1,7 +1,11 @@
 import { graphemes } from '../../../lib/page/graphemes';
 import { metricsIn } from '../../../lib/page/textWidths';
-import { cssOf, packedOf, type Rgba } from './cellColors';
+import { cssOf, packedInkOf, packedOf, type Rgba } from './cellColors';
+import { hasColorGlyph } from './glyphTiles';
 import { offsetOf, runPadding, type RunAtlas } from './runAtlas';
+
+export const tileInkOf = (text: string, ink: string, ground: Rgba): number =>
+  hasColorGlyph(text) ? 0 : packedInkOf(ink, ground);
 
 export const ellipsis = '…';
 
@@ -128,6 +132,7 @@ export function putRun(
         tile.width,
         runs.tileHeight,
         packedOf(ground),
+        tileInkOf(piece, ink, ground),
       );
     }
   }

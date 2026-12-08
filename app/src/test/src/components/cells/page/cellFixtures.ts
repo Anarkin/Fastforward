@@ -143,13 +143,15 @@ export interface TileSeen {
   readonly width: number;
   readonly height: number;
   readonly ground: number;
+  readonly ink: number;
 }
 
 export function tilesIn(frame: CellFrame): TileSeen[] {
   const places = new Int16Array(frame.tiles);
-  const grounds = new Uint32Array(frame.tiles);
+  const colors = new Uint32Array(frame.tiles);
   return Array.from({ length: frame.tileCount }, (_, tile) => {
     const at = (tile * tileBytes) / 2;
+    const word = (tile * tileBytes) / 4;
     return {
       x: places[at],
       y: places[at + 1],
@@ -157,7 +159,8 @@ export function tilesIn(frame: CellFrame): TileSeen[] {
       v: places[at + 3],
       width: places[at + 4],
       height: places[at + 5],
-      ground: grounds[(tile * tileBytes) / 4 + 3],
+      ground: colors[word + 3],
+      ink: colors[word + 4],
     };
   });
 }

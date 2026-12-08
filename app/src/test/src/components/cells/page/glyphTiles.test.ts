@@ -193,4 +193,51 @@ suite('Tiles of the glyphs drawn', () => {
       [signTile, glyphTile],
     );
   });
+
+  test('computes packed effective ink per style and flags color emoji tiles while keeping box-drawing and monochrome symbols unflagged', () => {
+    const painter = fakePainter();
+    const tiles = tilesWith(painter);
+    const blue = tiles.style('rgb(85, 153, 204)', ground);
+    const muted = tiles.style('rgba(221, 221, 221, 0.45)', ground);
+    const unknown = tiles.style('plain', ground);
+
+    assert.strictEqual(blue.inkPacked, 0xffcc9955);
+    assert.strictEqual(muted.inkPacked, 0xff6d6d6d);
+    assert.strictEqual(unknown.inkPacked, 0);
+
+    const ascii = tiles.ascii(blue, 65);
+    const box = tiles.glyph(blue, '─', '─', narrow);
+    const em = tiles.glyph(blue, '—', '—', narrow);
+    const block = tiles.glyph(blue, '█', '█', narrow);
+    const legacyBlock = tiles.glyph(blue, '\u{1FB00}', '\u{1FB00}', narrow);
+    const monoWarn = tiles.glyph(blue, '⚠', '⚠', narrow);
+    const emojiPig = tiles.glyph(blue, '🐷', '🐷', wide);
+    const emojiCheck = tiles.glyph(blue, '✅', '✅', wide);
+    const emojiWarn = tiles.glyph(blue, '⚠️', '⚠️', wide);
+    const emojiFlag = tiles.glyph(blue, '🇭🇺', '🇭🇺', wide);
+    const emojiKeycap = tiles.glyph(blue, '1️⃣', '1️⃣', wide);
+    const emojiPepper = tiles.glyph(blue, '🌶', '🌶', wide);
+    const emojiTools = tiles.glyph(blue, '🛠', '🛠', wide);
+    const emojiWitness = tiles.glyph(blue, '👁\u200d🗨', '👁\u200d🗨', wide);
+
+    assert.deepStrictEqual(
+      [ascii, box, em, block, legacyBlock, monoWarn].map(
+        (tile) => tiles.colored[tile],
+      ),
+      [0, 0, 0, 0, 0, 0],
+    );
+    assert.deepStrictEqual(
+      [
+        emojiPig,
+        emojiCheck,
+        emojiWarn,
+        emojiFlag,
+        emojiKeycap,
+        emojiPepper,
+        emojiTools,
+        emojiWitness,
+      ].map((tile) => tiles.colored[tile]),
+      [1, 1, 1, 1, 1, 1, 1, 1],
+    );
+  });
 });

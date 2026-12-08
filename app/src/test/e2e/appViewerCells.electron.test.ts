@@ -23,6 +23,7 @@ import {
   unlikeShare,
   type Seen,
 } from './inkAlike';
+import { screenshotPixels } from './screenshotPixels';
 import { writeSettings } from './settingsWritten';
 import { untilSettled, waitForFocus } from './waits';
 
@@ -47,6 +48,14 @@ const longLines = Array.from(
   { length: 1000 },
   (_, line) => `const total = compute(total, value${line}); // line ${line}`,
 );
+
+const seamLines = [
+  `// ── seam test ${'─'.repeat(28)}`,
+  `const box = '${'─'.repeat(28)}';`,
+  `const em = '${'—'.repeat(28)}';`,
+  `const block = '${'█'.repeat(28)}';`,
+  "const emoji = '🐷 ✅ 😀';",
+];
 
 const comparedRows = 14;
 
@@ -176,6 +185,8 @@ suite('App viewer drawn as cells', () => {
     fs.writeFileSync(file, lines.join('\n'));
     const long = path.join(folder, 'opened', 'long.ts');
     fs.writeFileSync(long, longLines.join('\n'));
+    const seams = path.join(folder, 'opened', 'seams.ts');
+    fs.writeFileSync(seams, seamLines.join('\n'));
     fs.writeFileSync(
       path.join(profile, 'state.json'),
       JSON.stringify({
@@ -183,6 +194,7 @@ suite('App viewer drawn as cells', () => {
           { id: '1', tool: 'viewer', root: file },
           { id: '2', tool: 'editor', root: file },
           { id: '3', tool: 'viewer', root: long },
+          { id: '4', tool: 'viewer', root: seams },
         ],
         activeTab: '1',
       }),
@@ -404,6 +416,199 @@ suite('App viewer drawn as cells', () => {
       );
     } finally {
       await page.emulateMedia({ colorScheme: null });
+    }
+  });
+
+  test('blends overlapping box-drawing, em-dash, and block glyphs without overshooting ink color in dark or light themes while preserving color emoji', async () => {
+    await drawn(false);
+    await page.locator('.tabs .tab').nth(3).click();
+    await waitFor(
+      async () =>
+        (await seenRows(page)).some(
+          ({ text, pieces }) =>
+            text === seamLines[1] &&
+            pieces.some(({ kind }) => kind === 'string'),
+        ),
+      'the seam file colored',
+    );
+    const checkTheme = async (scheme: 'dark' | 'light') => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const colors = await page.evaluate(() => {
+        const bgProbe = document.createElement('span');
+        bgProbe.style.color = getComputedStyle(document.body).getPropertyValue(
+          '--color-panel-background',
+        );
+        const commentProbe = document.createElement('span');
+        commentProbe.className = 'syntax-comment';
+        const stringProbe = document.createElement('span');
+        stringProbe.className = 'syntax-string';
+        const measured = [bgProbe, commentProbe, stringProbe].map((probe) => {
+          document.body.append(probe);
+          const parts = getComputedStyle(probe)
+            .color.match(/\d+/g)
+            ?.map(Number) ?? [0, 0, 0];
+          probe.remove();
+          return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0] as const;
+        });
+        return {
+          ground: measured[0] ?? ([0, 0, 0] as const),
+          comment: measured[1] ?? ([0, 0, 0] as const),
+          string: measured[2] ?? ([0, 0, 0] as const),
+        };
+      });
+      let shown = await seenRows(page);
+      let taken = screenshotPixels(await page.screenshot());
+      let ratio = taken.width / (await page.evaluate(() => innerWidth));
+      await untilSettled(
+        async () => {
+          shown = await seenRows(page);
+          const first = shown[0];
+          if (first === undefined) {
+            return '';
+          }
+          const region = await inkSeen(page, {
+            left: first.left - first.column * first.advance,
+            top: first.top,
+            width: 45 * first.advance,
+            height: seamLines.length * first.height,
+          });
+          taken = screenshotPixels(await page.screenshot());
+          ratio = taken.width / (await page.evaluate(() => innerWidth));
+          return region.hash;
+        },
+        `${scheme} seam canvas settled`,
+        {
+          accepted: () => {
+            const probeRow = shown[4];
+            if (probeRow === undefined) {
+              return false;
+            }
+            const gx = Math.round(
+              (probeRow.left + (30 - probeRow.column) * probeRow.advance) *
+                ratio,
+            );
+            const gy = Math.round((probeRow.top + probeRow.height / 2) * ratio);
+            const at = (gy * taken.width + gx) * 4;
+            const rgb = [
+              taken.bgra[at + 2] ?? 0,
+              taken.bgra[at + 1] ?? 0,
+              taken.bgra[at] ?? 0,
+            ];
+            return rgb.every(
+              (channel, index) => Math.abs(channel - colors.ground[index]) <= 2,
+            );
+          },
+        },
+      );
+      const runs = [
+        {
+          row: 0,
+          fromCol: 18,
+          toCol: 42,
+          ink: colors.comment,
+          name: 'comment ─',
+        },
+        {
+          row: 1,
+          fromCol: 15,
+          toCol: 39,
+          ink: colors.string,
+          name: 'string ─',
+        },
+        {
+          row: 2,
+          fromCol: 14,
+          toCol: 38,
+          ink: colors.string,
+          name: 'string —',
+        },
+        {
+          row: 3,
+          fromCol: 17,
+          toCol: 41,
+          ink: colors.string,
+          name: 'string █',
+        },
+      ];
+      for (const run of runs) {
+        const row = shown[run.row];
+        assert.ok(row !== undefined, `missing row ${run.row}`);
+        const x0 = Math.round(
+          (row.left + (run.fromCol - row.column) * row.advance) * ratio,
+        );
+        const x1 = Math.round(
+          (row.left + (run.toCol - row.column) * row.advance) * ratio,
+        );
+        const y0 = Math.round(row.top * ratio);
+        const y1 = Math.round((row.top + row.height) * ratio);
+        let worst = 0;
+        let inkedPixels = 0;
+        for (let y = y0; y < y1; y++) {
+          for (let x = x0; x < x1; x++) {
+            const at = (y * taken.width + x) * 4;
+            const rgb = [
+              taken.bgra[at + 2] ?? 0,
+              taken.bgra[at + 1] ?? 0,
+              taken.bgra[at] ?? 0,
+            ];
+            for (let c = 0; c < 3; c++) {
+              const lo = Math.min(colors.ground[c], run.ink[c]);
+              const hi = Math.max(colors.ground[c], run.ink[c]);
+              if (rgb[c] < lo - 3) {
+                worst = Math.max(worst, lo - rgb[c]);
+              }
+              if (rgb[c] > hi + 3) {
+                worst = Math.max(worst, rgb[c] - hi);
+              }
+              if (Math.abs(rgb[c] - colors.ground[c]) > 30) {
+                inkedPixels++;
+              }
+            }
+          }
+        }
+        assert.ok(
+          inkedPixels > 50,
+          `${scheme} ${run.name} had too few inked pixels: ${inkedPixels}`,
+        );
+        assert.strictEqual(
+          worst,
+          0,
+          `${scheme} ${run.name} overshot ink [${run.ink.join(',')}] on ground [${colors.ground.join(',')}] by ${worst}`,
+        );
+      }
+      const emojiRow = shown[4];
+      assert.ok(emojiRow !== undefined);
+      const ex0 = Math.round(
+        (emojiRow.left + (15 - emojiRow.column) * emojiRow.advance) * ratio,
+      );
+      const ex1 = Math.round(
+        (emojiRow.left + (25 - emojiRow.column) * emojiRow.advance) * ratio,
+      );
+      const ey0 = Math.round(emojiRow.top * ratio);
+      const ey1 = Math.round((emojiRow.top + emojiRow.height) * ratio);
+      let greenEmojiPixels = 0;
+      for (let y = ey0; y < ey1; y++) {
+        for (let x = ex0; x < ex1; x++) {
+          const at = (y * taken.width + x) * 4;
+          const r = taken.bgra[at + 2] ?? 0;
+          const g = taken.bgra[at + 1] ?? 0;
+          const b = taken.bgra[at] ?? 0;
+          if (g > r + 40 && g > b + 20) {
+            greenEmojiPixels++;
+          }
+        }
+      }
+      assert.ok(
+        greenEmojiPixels > 10,
+        `${scheme} color emoji ✅ lost its green pixels (found ${greenEmojiPixels})`,
+      );
+    };
+    try {
+      await checkTheme('dark');
+      await checkTheme('light');
+    } finally {
+      await page.emulateMedia({ colorScheme: null });
+      await show('viewer');
     }
   });
 });
