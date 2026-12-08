@@ -159,6 +159,118 @@ suite('App canvas content', () => {
     assert.deepStrictEqual(await kindsOf('plain words'), []);
   });
 
+  test('keeps the colors of a colored line on the frame each character is typed into it rather than blinking it plain while the new colors arrive', async () => {
+    await page.locator('.board-host canvas').first().waitFor();
+    await untilSettled(
+      async () => JSON.stringify(await kindsOf('# Heading')),
+      'the heading colored',
+      { accepted: (kinds) => kinds !== undefined && kinds !== '[]' },
+    );
+    const inside = await pointAt({ column: 4, row: 2 });
+    await page.mouse.dblclick(inside.x, inside.y);
+    await page.locator('.board-cursor').waitFor();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.evaluate(() => {
+      const host = document.querySelector<HTMLElement>('.board-host');
+      const cursor = document.querySelector<HTMLElement>('.board-cursor');
+      const frames: {
+        readonly text: string;
+        readonly kinds: readonly string[];
+      }[] = [];
+      const record = () => {
+        const seen = host?.seenBoard?.();
+        const piece = seen?.pieces.find(({ kinds }) =>
+          kinds
+            .map(([text]) => text)
+            .join('')
+            .startsWith('# Heading'),
+        );
+        if (piece !== undefined) {
+          frames.push({
+            text: piece.kinds.map(([text]) => text).join(''),
+            kinds: piece.kinds
+              .map(([, kind]) => kind)
+              .filter((kind) => kind !== ''),
+          });
+          return;
+        }
+        const row = seen?.rows.find((line) => line.includes('# Heading'));
+        if (row !== undefined) {
+          frames.push({ text: row.trim(), kinds: [] });
+        }
+      };
+      const observer = new MutationObserver(record);
+      if (cursor !== null) {
+        observer.observe(cursor, {
+          attributes: true,
+          attributeFilter: ['style'],
+        });
+      }
+      Reflect.set(globalThis, 'stopTypedHeadingWatch', () => {
+        observer.disconnect();
+        return frames;
+      });
+    });
+    try {
+      await page.keyboard.type(' more');
+      await untilSettled(
+        async () => JSON.stringify(await kindsOf('# Heading more')),
+        'the edited heading colored',
+        { accepted: (kinds) => kinds !== undefined && kinds !== '[]' },
+      );
+      const frames: readonly {
+        readonly text: string;
+        readonly kinds: readonly string[];
+      }[] = JSON.parse(
+        await page.evaluate(() => {
+          const stop: unknown = Reflect.get(
+            globalThis,
+            'stopTypedHeadingWatch',
+          );
+          return JSON.stringify(typeof stop === 'function' ? stop() : []);
+        }),
+      );
+      assert.deepStrictEqual(
+        frames.filter(({ kinds }) => kinds.length === 0),
+        [],
+        JSON.stringify(frames),
+      );
+      assert.deepStrictEqual(
+        [
+          ...new Set(
+            frames
+              .map(({ text }) => text)
+              .filter((text) => text !== '# Heading'),
+          ),
+        ],
+        [
+          '# Heading ',
+          '# Heading m',
+          '# Heading mo',
+          '# Heading mor',
+          '# Heading more',
+        ],
+        JSON.stringify(frames),
+      );
+    } finally {
+      await page.evaluate(() => {
+        const stop: unknown = Reflect.get(globalThis, 'stopTypedHeadingWatch');
+        if (typeof stop === 'function') {
+          stop();
+        }
+        Reflect.deleteProperty(globalThis, 'stopTypedHeadingWatch');
+      });
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('ControlOrMeta+Z');
+      await page.keyboard.press('Escape');
+      await untilSettled(
+        async () => JSON.stringify(await kindsOf('# Heading')),
+        'the heading restored',
+        { accepted: (kinds) => kinds !== undefined && kinds !== '[]' },
+      );
+    }
+  });
+
   test('signs a file or link node in its top border, where a group has its label, and names its kind in a tooltip once the pointer is on the sign, a text node unsigned', async () => {
     const rows = (await seenBoard())?.rows ?? [];
     const origin = (await seenBoard())?.origin ?? { column: 0, row: 0 };
