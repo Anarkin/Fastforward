@@ -2,7 +2,7 @@ import { fs } from '../../../lib/main/files';
 import { heldRetries, isHeld } from '../../../lib/main/fileSaving';
 import * as path from 'node:path';
 import { strings } from '../../../lib/shared/strings';
-import type { Sentence } from '../../../lib/shared/sentences';
+import { sentencesOf, type Sentence } from '../../../lib/shared/sentences';
 import { folderKey } from '../shared/paths';
 import { removed } from './workFolders';
 import type { ArchiveReader, PackOptions, Packing } from './archiveReader';
@@ -42,21 +42,25 @@ async function linkedTree(
   platform: NodeJS.Platform,
   isLinkFolder: LinkFolder,
   seen: Set<string>,
+  skipped: { count: number },
   listedAsLink?: boolean,
-): Promise<void> {
+): Promise<boolean> {
   const stats = await fs.promises.lstat(from, { bigint: true });
   if (stats.isSymbolicLink()) {
-    return;
+    skipped.count += 1;
+    return false;
   }
   if (stats.isDirectory()) {
     if (await isLinkFolder(from, listedAsLink)) {
-      return;
+      skipped.count += 1;
+      return false;
     }
     const id =
       fileIdOf(stats) ??
       `path:${folderKey(await fs.promises.realpath(from).catch(() => path.resolve(from)), platform)}`;
     if (seen.has(id)) {
-      return;
+      skipped.count += 1;
+      return false;
     }
     seen.add(id);
     try {
@@ -70,6 +74,7 @@ async function linkedTree(
           platform,
           isLinkFolder,
           seen,
+          skipped,
           entry.isSymbolicLink(),
         );
       }
@@ -77,10 +82,11 @@ async function linkedTree(
     } finally {
       seen.delete(id);
     }
-    return;
+    return true;
   }
   if (!stats.isFile()) {
-    return;
+    skipped.count += 1;
+    return false;
   }
   try {
     await fs.promises.link(from, to);
@@ -88,6 +94,7 @@ async function linkedTree(
     await fs.promises.copyFile(from, to, fs.constants.COPYFILE_EXCL);
     await fs.promises.utimes(to, stats.atime, stats.mtime);
   }
+  return true;
 }
 
 async function temporariesOf(
@@ -358,19 +365,40 @@ export class ArchiveChanges {
         await fs.promises.mkdir(into, { recursive: true });
         const isLinkFolder = linkFolderTest(this.access.platform);
         const seen = new Set<string>();
+        const skipped = { count: 0 };
+        const stagedItems: string[] = [];
         for (const item of items) {
-          await linkedTree(
-            path.join(folder, item),
-            path.join(into, path.basename(item)),
-            this.access.platform,
-            isLinkFolder,
-            seen,
-          );
+          if (
+            await linkedTree(
+              path.join(folder, item),
+              path.join(into, path.basename(item)),
+              this.access.platform,
+              isLinkFolder,
+              seen,
+              skipped,
+            )
+          ) {
+            stagedItems.push([...inner, path.basename(item)].join('/'));
+          }
         }
-        return await adding(
-          staged,
-          items.map((item) => [...inner, path.basename(item)].join('/')),
-        );
+        if (stagedItems.length === 0 && skipped.count > 0) {
+          return {
+            kind: 'refused',
+            reason: strings.commander.skippedInArchive(skipped.count),
+          };
+        }
+        const added = await adding(staged, stagedItems);
+        if (added.kind === 'refused' || skipped.count === 0) {
+          return added;
+        }
+        const warning = strings.commander.skippedInArchive(skipped.count);
+        return {
+          kind: 'packed',
+          warning:
+            added.warning === undefined
+              ? warning
+              : sentencesOf([warning, added.warning]),
+        };
       } finally {
         await removed(staged);
       }

@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test, vi } from 'vitest';
+import { sentencesOf } from '../../../../../lib/shared/sentences';
 import { strings } from '../../../../../lib/shared/strings';
 import { waitFor } from '../../../../helpers/fixtures';
 import { item, notPacked, readerOf } from './archivesFixtures';
@@ -540,9 +541,140 @@ suite('Archives', () => {
     const result = await archives.addItems(opened.archive, ['sub'], source, [
       'dir',
     ]);
-    assert.deepStrictEqual(result, { kind: 'packed' });
+    assert.deepStrictEqual(result, {
+      kind: 'packed',
+      warning: strings.commander.skippedInArchive(1),
+    });
     assert.ok(stagedEntries.includes('file.txt'));
     assert.strictEqual(stagedEntries.includes('loop'), false);
+  });
+
+  test('refuses staging into an archive subfolder when every selected item is a skipped link', async () => {
+    const zip = path.join(folder, 'only-link.zip');
+    const source = path.join(folder, 'src');
+    const target = path.join(folder, 'target');
+    fs.writeFileSync(zip, 'zip');
+    fs.mkdirSync(source, { recursive: true });
+    fs.mkdirSync(target, { recursive: true });
+    fs.symlinkSync(target, path.join(source, 'link'), 'junction');
+    let called = false;
+    const reader: ArchiveReader = {
+      pack: notPacked,
+      test: notPacked,
+      remove: notPacked,
+      rename: notPacked,
+      list: () => Promise.resolve({ kind: 'listed', items: [] }),
+      extract: () => Promise.resolve(undefined),
+      add: () => {
+        called = true;
+        return Promise.resolve({ kind: 'packed' });
+      },
+    };
+    const archives = new Archives(reader, process.platform, workFolder);
+    const opened = await archives.open(zip);
+    assert.ok(opened.kind === 'opened');
+
+    const result = await archives.addItems(opened.archive, ['sub'], source, [
+      'link',
+    ]);
+
+    assert.deepStrictEqual(result, {
+      kind: 'refused',
+      reason: strings.commander.skippedInArchive(1),
+    });
+    assert.strictEqual(called, false);
+  });
+
+  test('combines skipped-link warning with a warning from 7-Zip when staging into a subfolder', async () => {
+    const zip = path.join(folder, 'warn.zip');
+    const source = path.join(folder, 'src');
+    const dir = path.join(source, 'dir');
+    fs.writeFileSync(zip, 'zip');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'file.txt'), 'ok');
+    fs.symlinkSync(dir, path.join(dir, 'a'), 'junction');
+    fs.symlinkSync(dir, path.join(dir, 'b'), 'junction');
+    const reader: ArchiveReader = {
+      pack: notPacked,
+      test: notPacked,
+      remove: notPacked,
+      rename: notPacked,
+      list: () => Promise.resolve({ kind: 'listed', items: [] }),
+      extract: () => Promise.resolve(undefined),
+      add: () => Promise.resolve({ kind: 'packed', warning: 'Locked file.' }),
+    };
+    const archives = new Archives(reader, process.platform, workFolder);
+    const opened = await archives.open(zip);
+    assert.ok(opened.kind === 'opened');
+
+    const result = await archives.addItems(opened.archive, ['sub'], source, [
+      'dir',
+    ]);
+
+    assert.deepStrictEqual(result, {
+      kind: 'packed',
+      warning: sentencesOf([
+        strings.commander.skippedInArchive(2),
+        'Locked file.',
+      ]),
+    });
+  });
+
+  test('omits skipped top-level links from staged items while packing regular siblings and preserves reader refusals', async () => {
+    const zip = path.join(folder, 'mixed.zip');
+    const source = path.join(folder, 'src');
+    const target = path.join(folder, 'target');
+    fs.writeFileSync(zip, 'zip');
+    fs.mkdirSync(source, { recursive: true });
+    fs.mkdirSync(target, { recursive: true });
+    fs.writeFileSync(path.join(source, 'file.txt'), 'ok');
+    fs.symlinkSync(target, path.join(source, 'link'), 'junction');
+    const added: (readonly string[])[] = [];
+    let refuse = false;
+    const reader: ArchiveReader = {
+      pack: notPacked,
+      test: notPacked,
+      remove: notPacked,
+      rename: notPacked,
+      list: () => Promise.resolve({ kind: 'listed', items: [] }),
+      extract: () => Promise.resolve(undefined),
+      add: (_file, _staged, items) => {
+        added.push(items);
+        return Promise.resolve(
+          refuse
+            ? {
+                kind: 'refused',
+                reason: strings.commander.noPasswordGiven,
+                needsPassword: true,
+              }
+            : { kind: 'packed' },
+        );
+      },
+    };
+    const archives = new Archives(reader, process.platform, workFolder);
+    const opened = await archives.open(zip);
+    assert.ok(opened.kind === 'opened');
+
+    const packed = await archives.addItems(opened.archive, ['sub'], source, [
+      'file.txt',
+      'link',
+    ]);
+    assert.deepStrictEqual(packed, {
+      kind: 'packed',
+      warning: strings.commander.skippedInArchive(1),
+    });
+    assert.deepStrictEqual(added, [['sub/file.txt']]);
+
+    refuse = true;
+    const refused = await archives.addItems(opened.archive, ['sub'], source, [
+      'file.txt',
+      'link',
+    ]);
+    assert.deepStrictEqual(refused, {
+      kind: 'refused',
+      reason: strings.commander.noPasswordGiven,
+      needsPassword: true,
+    });
   });
 
   test('retries EBUSY when restoring a temporary archive and cleaning leftover temps after abort', async () => {

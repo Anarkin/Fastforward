@@ -13,7 +13,7 @@ interface Original {
   readonly item: string;
   readonly folder: boolean;
   readonly stats: BigIntStats;
-  readonly mounted?: true;
+  readonly kept?: true;
 }
 
 const lstatOf = (item: string): Promise<BigIntStats | undefined> =>
@@ -32,7 +32,7 @@ async function originalsOf(
   const folder = stats.isDirectory();
   if (folder) {
     if (await linkFolder(item, listedAsLink)) {
-      found.push({ item, folder: true, stats, mounted: true });
+      found.push({ item, folder: true, stats, kept: true });
       return;
     }
     const entries = await fs.promises
@@ -46,6 +46,9 @@ async function originalsOf(
         entry.isSymbolicLink(),
       );
     }
+  } else if (!stats.isFile() && !stats.isSymbolicLink()) {
+    found.push({ item, folder: false, stats, kept: true });
+    return;
   }
   found.push({ item, folder, stats });
 }
@@ -60,9 +63,9 @@ async function removedOriginal({
   item,
   folder,
   stats,
-  mounted,
+  kept,
 }: Original): Promise<boolean> {
-  if (mounted === true) {
+  if (kept === true) {
     return false;
   }
   if (folder) {

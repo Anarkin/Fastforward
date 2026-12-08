@@ -1077,6 +1077,10 @@ export const strings = {
     movedWithout: (item: string, reason: Sentence) =>
       sentence`Not every file could be moved into ${namedItem(item)}: ${reason}`,
     originalsKept: 'Every file moved is kept where it was.',
+    skippedInArchive: (count: number) =>
+      count === 1
+        ? 'A link or special file was skipped and not added to the archive.'
+        : `${count.toLocaleString()} links or special files were skipped and not added to the archive.`,
     takenMeanwhile: (names: readonly string[]) =>
       sentence`Nothing was changed, as ${namesBetween(names, ', ')} came into the archive while the change waited for another to end.`,
     changedWhilePacked: (names: readonly string[]) =>

@@ -1,7 +1,8 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterEach, beforeEach, suite, test } from 'vitest';
+import { afterEach, beforeEach, suite, test, vi } from 'vitest';
+import { fs as appFs } from '../../../../../lib/main/files';
 import { stockOf } from '../../../../../tools/commander/main/originals';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
@@ -86,5 +87,34 @@ suite('Originals of a move into an archive', () => {
       fs.readFileSync(at('moved', 'mounted', 'on-volume.txt'), 'utf8'),
       'kept',
     );
+  });
+
+  test('does not delete a non-regular file when removing originals', async () => {
+    write(at('moved', 'pipe'), '');
+    const pipePath = at('moved', 'pipe');
+    const realLstat = appFs.promises.lstat.bind(appFs.promises);
+    const spy = vi
+      .spyOn(appFs.promises, 'lstat')
+      .mockImplementation(async (target, options) => {
+        const stats =
+          options?.bigint === true
+            ? await realLstat(target, { bigint: true })
+            : await realLstat(target);
+        if (String(target) === pipePath) {
+          return Object.assign(stats, {
+            isDirectory: () => false,
+            isFile: () => false,
+            isSymbolicLink: () => false,
+          });
+        }
+        return stats;
+      });
+    try {
+      const stock = await stockOf(at('moved'));
+      assert.deepStrictEqual(await stock.remove(), [pipePath, at('moved')]);
+      assert.ok(fs.existsSync(pipePath));
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
