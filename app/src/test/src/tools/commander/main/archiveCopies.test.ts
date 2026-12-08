@@ -152,10 +152,7 @@ suite('Commander tool in archives', () => {
       assert.deepStrictEqual(
         JSON.parse(
           fs.readFileSync(
-            path.join(
-              path.dirname(path.dirname(copy)),
-              `.${brand.slug}-copy.json`,
-            ),
+            `${path.dirname(path.dirname(copy))}.${brand.slug}-copy.json`,
             'utf8',
           ),
         ).name,
@@ -216,7 +213,7 @@ suite('Commander tool in archives', () => {
 
       const markOfCopy = () =>
         fs.readFileSync(
-          path.join(path.dirname(holding), `.${brand.slug}-copy.json`),
+          `${path.dirname(holding)}.${brand.slug}-copy.json`,
           'utf8',
         );
       const putBackMark = markOfCopy();
@@ -655,6 +652,40 @@ suite('Commander tool in archives', () => {
       assert.deepStrictEqual(
         fs.existsSync(viewedDir) ? fs.readdirSync(viewedDir) : [],
         [],
+      );
+    });
+
+    test('opens an archive file named after the copy mark without overwriting its extracted contents', async () => {
+      const markFileName = `.${brand.slug}-copy.json`;
+      const made = commander({ [root]: [file('a.zip')] });
+      made.archived.set(at('a.zip'), [archiveItem(markFileName)]);
+      made.copies.folder = copiesFolder;
+      const { tool, page, send, opened } = made;
+      await tool.show(page, tab);
+      await send({
+        type: 'enterArchive',
+        tab: '1',
+        side: 'right',
+        name: 'a.zip',
+      });
+      await send({
+        type: 'open',
+        tab: '1',
+        side: 'right',
+        name: markFileName,
+      });
+
+      const [copy] = opened;
+      assert.ok(copy !== undefined);
+      assert.strictEqual(path.basename(copy), markFileName);
+      assert.strictEqual(
+        fs.readFileSync(copy, 'utf8'),
+        `the ${markFileName} of the archive`,
+      );
+      const siblingMark = `${path.dirname(copy)}.${brand.slug}-copy.json`;
+      assert.deepStrictEqual(
+        JSON.parse(fs.readFileSync(siblingMark, 'utf8')).name,
+        markFileName,
       );
     });
   });

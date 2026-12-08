@@ -2,6 +2,8 @@ import { brand } from '../../../lib/shared/brand';
 import { hasCode } from '../../../lib/shared/errors';
 import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
+import { folderKey } from '../shared/paths';
+import { isInside } from './archiveFiles';
 import { unlinked } from './deletion';
 import { linkFolderTest, type LinkFolder } from './linkFolders';
 
@@ -56,7 +58,7 @@ function running(pid: number): boolean {
 
 const runName = /^\d+$/;
 
-const markName = `.${brand.slug}-copy.json`;
+const markSuffix = `.${brand.slug}-copy.json`;
 
 export interface KeptCopy {
   readonly copy: string;
@@ -69,11 +71,82 @@ interface Mark extends KeptCopy {
   readonly told?: true;
 }
 
-const stampOf = (copy: string): Promise<string | undefined> =>
-  fs.promises.stat(copy).then(
-    (stats) => `${stats.size}:${stats.mtimeMs}`,
-    () => undefined,
+function markPathOf(work: string): string | undefined {
+  const resolved = path.resolve(work);
+  const name = path.basename(resolved);
+  return name === ''
+    ? undefined
+    : path.join(path.dirname(resolved), `${name}${markSuffix}`);
+}
+
+function isContainedCopy(work: string, copy: string): boolean {
+  if (copy.includes('\0') || !path.isAbsolute(copy)) {
+    return false;
+  }
+  return isInside(path.resolve(work), path.resolve(copy));
+}
+
+async function isRealDirectory(
+  folder: string,
+  linkFolder: LinkFolder,
+): Promise<boolean> {
+  const stats = await fs.promises.lstat(folder).catch(() => undefined);
+  return (
+    stats !== undefined &&
+    !stats.isSymbolicLink() &&
+    stats.isDirectory() &&
+    !(await linkFolder(folder))
   );
+}
+
+async function stampIn(
+  work: string,
+  copy: string,
+  linkFolder: LinkFolder = linkFolderTest(),
+): Promise<string | undefined> {
+  if (!isContainedCopy(work, copy)) {
+    return undefined;
+  }
+  const resolvedWork = path.resolve(work);
+  const resolvedCopy = path.resolve(copy);
+  if (!(await isRealDirectory(resolvedWork, linkFolder))) {
+    return undefined;
+  }
+  const realWork = await fs.promises
+    .realpath(resolvedWork)
+    .catch(() => undefined);
+  if (realWork === undefined) {
+    return undefined;
+  }
+  const segments = path.relative(resolvedWork, resolvedCopy).split(path.sep);
+  let at = resolvedWork;
+  for (let index = 0; index < segments.length; index++) {
+    const segment = segments[index];
+    if (segment === '' || segment === '.' || segment === '..') {
+      return undefined;
+    }
+    at = path.join(at, segment);
+    const stats = await fs.promises.lstat(at).catch(() => undefined);
+    if (stats === undefined || stats.isSymbolicLink()) {
+      return undefined;
+    }
+    if (index + 1 < segments.length) {
+      if (!stats.isDirectory() || (await linkFolder(at))) {
+        return undefined;
+      }
+    } else if (!stats.isFile()) {
+      return undefined;
+    }
+    const realAt = await fs.promises.realpath(at).catch(() => undefined);
+    if (realAt === undefined || !isInside(realWork, realAt)) {
+      return undefined;
+    }
+    if (index + 1 === segments.length) {
+      return `${stats.size}:${stats.mtimeMs}`;
+    }
+  }
+  return undefined;
+}
 
 function isMark(value: unknown): value is Mark {
   return (
@@ -84,23 +157,72 @@ function isMark(value: unknown): value is Mark {
     'archive' in value &&
     typeof value.archive === 'string' &&
     'name' in value &&
-    typeof value.name === 'string'
+    typeof value.name === 'string' &&
+    (!('stamp' in value) ||
+      value.stamp === undefined ||
+      typeof value.stamp === 'string') &&
+    (!('told' in value) || value.told === undefined || value.told === true)
   );
 }
 
-async function markOf(work: string): Promise<Mark | undefined> {
+async function markOf(
+  work: string,
+  linkFolder: LinkFolder = linkFolderTest(),
+): Promise<Mark | undefined> {
+  const markFile = markPathOf(work);
+  if (markFile === undefined) {
+    return undefined;
+  }
+  const markStats = await fs.promises.lstat(markFile).catch(() => undefined);
+  if (
+    markStats === undefined ||
+    markStats.isSymbolicLink() ||
+    !markStats.isFile()
+  ) {
+    return undefined;
+  }
+  const resolvedWork = path.resolve(work);
+  if (!(await isRealDirectory(resolvedWork, linkFolder))) {
+    return undefined;
+  }
   try {
     const read: unknown = JSON.parse(
-      await fs.promises.readFile(path.join(work, markName), 'utf8'),
+      await fs.promises.readFile(markFile, 'utf8'),
     );
-    return isMark(read) ? read : undefined;
+    return isMark(read) && isContainedCopy(resolvedWork, read.copy)
+      ? read
+      : undefined;
   } catch {
     return undefined;
   }
 }
 
+async function removeMark(
+  work: string,
+  linkFolder: LinkFolder = linkFolderTest(),
+): Promise<void> {
+  const markFile = markPathOf(work);
+  if (markFile !== undefined) {
+    await removed(markFile, linkFolder);
+  }
+}
+
 async function writeMark(work: string, mark: Mark): Promise<void> {
-  await fs.promises.writeFile(path.join(work, markName), JSON.stringify(mark));
+  const markFile = markPathOf(work);
+  if (markFile === undefined) {
+    return;
+  }
+  const existing = await fs.promises.lstat(markFile).catch(() => undefined);
+  if (existing !== undefined && existing.isSymbolicLink()) {
+    try {
+      await unlinked(markFile);
+    } catch (error) {
+      if (!hasCode(error, 'ENOENT')) {
+        return;
+      }
+    }
+  }
+  await fs.promises.writeFile(markFile, JSON.stringify(mark));
 }
 
 export async function markCopy(
@@ -109,30 +231,74 @@ export async function markCopy(
   archive: string,
   name: string,
 ): Promise<void> {
+  if (!isContainedCopy(work, copy)) {
+    return;
+  }
   await writeMark(work, {
-    copy,
+    copy: path.resolve(copy),
     archive,
     name,
-    stamp: await stampOf(copy),
+    stamp: await stampIn(work, copy),
   });
 }
 
 async function keptWhenChanged(work: string): Promise<KeptCopy | undefined> {
   const mark = await markOf(work);
-  if (mark === undefined || (await stampOf(mark.copy)) === mark.stamp) {
+  const now = mark === undefined ? undefined : await stampIn(work, mark.copy);
+  if (mark === undefined || now === undefined || now === mark.stamp) {
     await removed(work);
+    await removeMark(work);
     return undefined;
   }
   if (mark.told === true) {
     return undefined;
   }
-  await writeMark(work, { ...mark, told: true });
-  return { copy: mark.copy, archive: mark.archive, name: mark.name };
+  const copy = path.resolve(mark.copy);
+  await writeMark(work, { ...mark, copy, told: true });
+  return { copy, archive: mark.archive, name: mark.name };
 }
 
-async function worksIn(run: string): Promise<string[]> {
+const workKey = (name: string): string => folderKey(name, process.platform);
+const markSuffixKey = workKey(markSuffix);
+
+async function runItems(run: string): Promise<{
+  readonly works: readonly string[];
+  readonly orphanMarks: readonly string[];
+}> {
   const names = await fs.promises.readdir(run).catch(() => []);
-  return names.map((name) => path.join(run, name));
+  const workEntries = names.filter(
+    (name) => !workKey(name).endsWith(markSuffixKey),
+  );
+  const workKeys = new Set(workEntries.map(workKey));
+  return {
+    works: workEntries.map((name) => path.join(run, name)),
+    orphanMarks: names
+      .filter(
+        (name) =>
+          workKey(name).endsWith(markSuffixKey) &&
+          !workKeys.has(workKey(name.slice(0, -markSuffix.length))),
+      )
+      .map((name) => path.join(run, name)),
+  };
+}
+
+async function isTraversableRun(
+  run: string,
+  linkFolder: LinkFolder = linkFolderTest(),
+): Promise<boolean> {
+  const stats = await fs.promises.lstat(run).catch(() => undefined);
+  if (stats === undefined) {
+    return false;
+  }
+  if (
+    stats.isSymbolicLink() ||
+    !stats.isDirectory() ||
+    (await linkFolder(run))
+  ) {
+    await removed(run, linkFolder);
+    return false;
+  }
+  return true;
 }
 
 export function workFolders(
@@ -151,9 +317,17 @@ export function workFolders(
       return fs.promises.mkdtemp(path.join(root, 'work-'));
     },
     clear: async () => {
-      for (const work of await worksIn(root)) {
+      if (!(await isTraversableRun(root))) {
+        return;
+      }
+      const { works, orphanMarks } = await runItems(root);
+      for (const orphan of orphanMarks) {
+        await removed(orphan);
+      }
+      for (const work of works) {
         if ((await markOf(work)) === undefined) {
           await removed(work);
+          await removeMark(work);
         }
       }
       await fs.promises.rmdir(root).catch(() => undefined);
@@ -170,7 +344,14 @@ export function workFolders(
           continue;
         }
         const run = path.join(base, name);
-        for (const work of await worksIn(run)) {
+        if (!(await isTraversableRun(run))) {
+          continue;
+        }
+        const { works, orphanMarks } = await runItems(run);
+        for (const orphan of orphanMarks) {
+          await removed(orphan);
+        }
+        for (const work of works) {
           const changed = await keptWhenChanged(work);
           if (changed !== undefined) {
             kept.push(changed);
