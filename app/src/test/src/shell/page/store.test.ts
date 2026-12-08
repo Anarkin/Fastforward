@@ -558,6 +558,7 @@ suite('Shell store', () => {
     actions.checkForUpdates();
     actions.installUpdate();
     actions.installTerminalCommand();
+    actions.quit();
     actions.openIn();
     actions.openIn('/code');
     assert.deepStrictEqual(posted, [
@@ -571,6 +572,7 @@ suite('Shell store', () => {
       { type: 'checkForUpdates' },
       { type: 'installUpdate' },
       { type: 'installTerminalCommand' },
+      { type: 'quitApp' },
       { type: 'openIn' },
       { type: 'openIn', path: '/code' },
     ]);

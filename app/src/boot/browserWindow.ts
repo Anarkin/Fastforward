@@ -23,6 +23,7 @@ export function createWindow(
   shown: boolean,
   dist: string,
   development: boolean,
+  onPlaceChanged?: () => void,
 ): {
   readonly window: BrowserWindow;
   readonly place: () => Place;
@@ -83,17 +84,39 @@ export function createWindow(
     }
   };
   window.once('ready-to-show', showFirst);
+  const reportsUserMoves = process.platform !== 'linux';
+  const placeChanged = () => {
+    if (window.isVisible() && !window.isMinimized()) {
+      onPlaceChanged?.();
+    }
+  };
   const restores = restoresMaximized(window, maximized);
-  window.on('maximize', restores);
-  window.on('unmaximize', restores);
-  window.on('resize', restores);
+  window.on('maximize', () => {
+    restores();
+    placeChanged();
+  });
+  window.on('unmaximize', () => {
+    restores();
+    placeChanged();
+  });
+  window.on('resize', () => {
+    restores();
+    if (!reportsUserMoves) {
+      placeChanged();
+    }
+  });
   const kept = keptBounds(
     window,
     bounds ?? { ...window.getNormalBounds(), ...size },
   );
-  window.on('resized', kept.resized);
-  window.on('move', kept.moved);
-  const reportsUserMoves = process.platform !== 'linux';
+  window.on('resized', () => {
+    kept.resized();
+    placeChanged();
+  });
+  window.on('move', () => {
+    kept.moved();
+    placeChanged();
+  });
   window.webContents.setWindowOpenHandler(({ url }) => {
     const external = externalUrl(url);
     if (external !== undefined) {

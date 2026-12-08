@@ -336,6 +336,7 @@ const shellMessages: Readonly<Record<ToHost['type'], true>> = {
   checkForUpdates: true,
   installUpdate: true,
   quit: true,
+  quitApp: true,
   installTerminalCommand: true,
   gpu: true,
   log: true,

@@ -92,6 +92,7 @@ export function shellHostOf({
         () => updates.install(),
       ),
     quit: () => quitGuard.confirmed(),
+    quitApp: () => app.quit(),
     quitWithoutGpu: () => {
       dialog.showErrorBox(brand.name, strings.common.noGpu);
       app.exit(1);

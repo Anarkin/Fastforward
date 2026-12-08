@@ -106,6 +106,10 @@ export class FakeHost implements ShellHost, GitHost {
     this.opened.push('quit');
   }
 
+  quitApp(): void {
+    this.opened.push('quit app');
+  }
+
   quitWithoutGpu(): void {
     this.opened.push('no GPU');
   }

@@ -3,11 +3,19 @@ import { suite, test } from 'vitest';
 import { QuitGuard } from '../../../boot/quitGuard';
 import { fakeTimer } from '../../helpers/fakeTimer';
 
-function guarded(asks = true, timer = fakeTimer().timer, onHeld?: () => void) {
+function guarded(
+  asks = true,
+  timer = fakeTimer().timer,
+  onHeld?: () => void,
+  askedWindow = '1',
+) {
   const done: string[] = [];
   const shell = {
     asksBeforeQuit: () => asks,
-    askToQuit: () => done.push('asked'),
+    askToQuit: () => {
+      done.push('asked');
+      return askedWindow;
+    },
   };
   const guard = new QuitGuard(() => shell, timer, onHeld);
   return { guard, done };
@@ -20,8 +28,10 @@ suite('Quit guard', () => {
       guard.holds(() => done.push('quit')),
       true,
     );
+    assert.strictEqual(guard.askedWindow, '1');
     assert.deepStrictEqual(done, ['asked']);
     guard.confirmed();
+    assert.strictEqual(guard.askedWindow, undefined);
     assert.deepStrictEqual(done, ['asked', 'quit']);
     assert.strictEqual(
       guard.holds(() => done.push('again')),
@@ -41,10 +51,12 @@ suite('Quit guard', () => {
       guard.closing(false, () => done.push('quit')),
       'held',
     );
+    assert.strictEqual(guard.askedWindow, '1');
     assert.strictEqual(
       guard.closing(false, () => done.push('quit')),
       'held',
     );
+    assert.strictEqual(guard.askedWindow, '1');
     assert.deepStrictEqual(done, ['asked']);
     await fire();
     assert.strictEqual(
@@ -186,6 +198,35 @@ suite('Quit guard', () => {
       guard.holds(() => undefined),
       true,
     );
+  });
+
+  test('preserves every window while the system shuts down or logs off instead of dropping non-last windows as closed alone, while still letting a confirmed single-window close drop that window and resetting once the shutdown window passes', async () => {
+    const { timer, fire } = fakeTimer();
+    const { guard, done } = guarded(true, timer);
+    guard.systemEnding();
+    assert.strictEqual(
+      guard.closing(false, () => done.push('quit')),
+      'quits',
+    );
+    assert.strictEqual(
+      guard.closing(false, () => done.push('quit'), true),
+      'alone',
+    );
+    assert.strictEqual(
+      guard.closing(true, () => done.push('quit'), true),
+      'quits',
+    );
+    assert.strictEqual(done.length, 0);
+    await fire();
+    assert.strictEqual(
+      guard.closing(false, () => done.push('quit')),
+      'alone',
+    );
+    assert.strictEqual(
+      guard.closing(true, () => done.push('quit')),
+      'held',
+    );
+    assert.deepStrictEqual(done, ['asked']);
   });
 
   test('notifies onHeld when a quit is held or reset so quit watching stops', () => {

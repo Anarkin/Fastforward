@@ -516,4 +516,91 @@ suite('Window', () => {
       Object.assign(globalThis, saved);
     }
   });
+
+  test('asks the host to quit the app on Ctrl+Q and Ctrl+Shift+Q, but not while a modal dialog is open', async () => {
+    const dom = new JSDOM('<!doctype html><main></main>', {
+      pretendToBeVisual: true,
+    });
+    withStillMediaQueries(dom.window);
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      Element: dom.window.Element,
+      HTMLElement: dom.window.HTMLElement,
+      getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+      MutationObserver: dom.window.MutationObserver,
+      requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+      cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+      ResizeObserver: class {
+        observe() {}
+        disconnect() {}
+      },
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const { document } = dom.window;
+      const main = document.querySelector('main');
+      assert.ok(main);
+      const root = createRoot(main);
+      const posted: ToHost[] = [];
+      let send: (message: ToWebview) => void = noop;
+      await act(async () => {
+        root.render(
+          <App
+            name="Sample"
+            post={(message) => posted.push(message)}
+            listen={(handler) => {
+              send = handler;
+              return noop;
+            }}
+          />,
+        );
+      });
+      const press = (
+        key: string,
+        held: { ctrlKey?: boolean; shiftKey?: boolean } = {},
+      ) =>
+        act(async () => {
+          (document.activeElement ?? document.body).dispatchEvent(
+            new dom.window.KeyboardEvent('keydown', {
+              key,
+              ...held,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        });
+      await press('q', { ctrlKey: true });
+      await press('Q', { ctrlKey: true, shiftKey: true });
+      assert.deepStrictEqual(
+        posted.filter((message) => message.type === 'quitApp'),
+        [{ type: 'quitApp' }, { type: 'quitApp' }],
+      );
+      posted.length = 0;
+      await act(async () => {
+        send({ type: 'confirmQuit' });
+      });
+      assert.strictEqual(
+        document.querySelectorAll('[role="dialog"]').length,
+        1,
+      );
+      await press('q', { ctrlKey: true });
+      await press('Q', { ctrlKey: true, shiftKey: true });
+      assert.deepStrictEqual(
+        posted.filter((message) => message.type === 'quitApp'),
+        [],
+      );
+      await act(async () => {
+        root.unmount();
+      });
+    } finally {
+      dom.window.close();
+      Object.assign(globalThis, saved);
+    }
+  });
 });

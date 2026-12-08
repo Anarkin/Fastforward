@@ -279,6 +279,7 @@ export const strings = {
     restartToUpdate: (version: string) => `Restart to Update to ${version}`,
     download: (version: string) => `Download ${version}`,
     installCommand: `Install the ${brand.command} Command`,
+    quit: 'Quit',
   },
   actions: {
     newTab: 'Open a new tab',
@@ -344,6 +345,7 @@ export const strings = {
     shortcuts: 'Show or hide these shortcuts',
     dismissNotice: 'Close the newest notice',
     about: 'Show About',
+    quit: 'Quit the app',
     devTools: 'Developer tools',
     close: 'Close a menu or popup',
     dialogFocus: 'Move between the controls of a popup',

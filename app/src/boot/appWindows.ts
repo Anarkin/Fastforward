@@ -27,12 +27,14 @@ import { WindowDrag } from './windowDrag';
 import { prepareWindowPixels, windowPixels } from './windowPixels';
 import { reportFailedLoad } from './pageLoads';
 import { createWindow } from './browserWindow';
+import { isObject } from '../lib/main/json';
 import {
   boundsKey,
   maximizedKey,
   placesKey,
+  PlaceSaver,
   savedPlace,
-  withPlace,
+  withPlaces,
   type Place,
   type SavedPlace,
 } from './places';
@@ -86,12 +88,14 @@ export class AppWindows {
   private readonly pixelsReady: Promise<void>;
   private readonly stepsReady: Promise<void>;
   private readonly taskbar: TaskbarIds;
+  private readonly placeSaver: PlaceSaver;
   readonly everyWindow;
 
   constructor(private readonly deps: AppWindowsDeps) {
     this.pixelsReady = prepareWindowPixels(process.platform);
     this.stepsReady = prepareCellSteps(process.platform);
     this.taskbar = new TaskbarIds(taskbarBase(deps.development));
+    this.placeSaver = new PlaceSaver((ids) => this.savePlaces(ids));
     this.spareId = spareWindowIds(deps.storage.layout);
     this.windowDrag = new WindowDrag({
       frontToBack: () => this.frontToBack,
@@ -130,6 +134,12 @@ export class AppWindows {
         ? undefined
         : this.opened.get(this.focused)) ?? [...this.opened.values()].at(-1)
     )?.window;
+  }
+
+  syncFocus(asking: Pick<Shell, 'focus'>): void {
+    if (this.focused !== undefined) {
+      asking.focus(this.focused);
+    }
   }
 
   listen(): void {
@@ -218,6 +228,7 @@ export class AppWindows {
             screen.getDisplayMatching(from.getNormalBounds()).workArea,
           );
     this.open(id, { bounds, maximized: false });
+    this.placeSaver.changed(id);
   }
 
   close(id: string): void {
@@ -288,12 +299,28 @@ export class AppWindows {
     return this.deps.storage.layout.map((window) => window.id);
   }
 
-  private savePlace(id: string, entry: OpenedWindow): void {
+  private savePlace(id: string): void {
+    this.placeSaver.forget(id);
+    this.savePlaces([id]);
+  }
+
+  private savePlaces(ids: readonly string[]): void {
     const { state } = this.deps;
-    void state.update(
-      placesKey,
-      withPlace(state.get(placesKey), id, entry.place(), this.windowIds()),
-    );
+    const saved = state.get(placesKey);
+    const existing = isObject(saved) ? saved : {};
+    const updates = new Map<string, Place>();
+    for (const [id, entry] of this.opened) {
+      if (
+        !entry.window.isDestroyed() &&
+        (ids.includes(id) || !(id in existing))
+      ) {
+        updates.set(id, entry.place());
+      }
+    }
+    if (updates.size === 0) {
+      return;
+    }
+    void state.update(placesKey, withPlaces(saved, updates, this.windowIds()));
     for (const key of [boundsKey, maximizedKey]) {
       if (state.get(key) !== undefined) {
         void state.update(key, undefined);
@@ -309,6 +336,11 @@ export class AppWindows {
       !kept,
       this.deps.dist,
       this.deps.development,
+      () => {
+        if (this.opened.get(id) === entry) {
+          this.placeSaver.changed(id);
+        }
+      },
     );
     const entry: OpenedWindow = {
       window,
@@ -345,14 +377,18 @@ export class AppWindows {
       if (closing === 'held') {
         entry.closing = false;
         event.preventDefault();
-        shownToAsk(window);
+        const asked = quitGuard.askedWindow;
+        shownToAsk(
+          (asked === undefined ? undefined : this.opened.get(asked)?.window) ??
+            window,
+        );
         return;
       }
       if (closing === 'quits') {
         if (entry.closing) {
           this.deps.asking()?.discardWindow(id);
         }
-        this.savePlace(id, entry);
+        this.savePlace(id);
         return;
       }
       const asking = this.deps.asking();
@@ -399,7 +435,7 @@ export class AppWindows {
         return;
       }
       asking?.closeWindow(id);
-      this.savePlace(id, entry);
+      this.savePlace(id);
     });
     window.on('query-session-end', () => quitGuard.systemEnding());
     window.on('unresponsive', () => {
@@ -437,6 +473,7 @@ export class AppWindows {
     window.on('closed', () => {
       this.deps.log.info(strings.log.windowClosed(id));
       quitGuard.forget(id);
+      this.placeSaver.forget(id);
       this.taskbar.forget(id);
       disconnect();
       this.windowDrag.forget(id);

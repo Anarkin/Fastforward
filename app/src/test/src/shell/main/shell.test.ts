@@ -177,7 +177,12 @@ suite('Shell with no tab open', () => {
         });
         await view.connection.receive({ type: 'checkForUpdates' });
         await view.connection.receive({ type: 'installUpdate' });
-        assert.deepStrictEqual(host.opened, ['update check', 'update install']);
+        await view.connection.receive({ type: 'quitApp' });
+        assert.deepStrictEqual(host.opened, [
+          'update check',
+          'update install',
+          'quit app',
+        ]);
       },
       true,
       host,

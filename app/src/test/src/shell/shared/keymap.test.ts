@@ -100,6 +100,37 @@ suite('Keymap of the shell', () => {
     );
   });
 
+  test('quits the app on Ctrl+Q and Ctrl+Shift+Q, or Cmd on macOS, even in a field, as a terminal leaves Ctrl+Q to its shell', () => {
+    assert.strictEqual(
+      pressed(shellKeymap.quit, keyPress('q', { ctrlKey: true }), true),
+      true,
+    );
+    assert.strictEqual(
+      pressed(shellKeymap.quit, { ...shifted('Q'), ctrlKey: true }, true),
+      true,
+    );
+    assert.strictEqual(
+      withMacKeys(() =>
+        pressed(shellKeymap.quit, keyPress('q', { metaKey: true }), true),
+      ),
+      true,
+    );
+    assert.strictEqual(
+      withMacKeys(() =>
+        pressed(shellKeymap.quit, { ...shifted('Q'), metaKey: true }, true),
+      ),
+      true,
+    );
+    assert.strictEqual(
+      pressed(shellKeymap.quit, keyPress('q'), false),
+      undefined,
+    );
+    assert.strictEqual(
+      pressed(shellKeymap.quit, shifted('Q'), false),
+      undefined,
+    );
+  });
+
   test('opens the folder of the tab in another tool on Ctrl+Shift+O, or Cmd+Shift+O on macOS, but not on Ctrl+O, which a shell takes', () => {
     assert.strictEqual(
       pressed(shellKeymap.openIn, { ...shifted('O'), ctrlKey: true }, false),

@@ -236,6 +236,7 @@ const keysAlone: readonly string[] = [
   'shellKeymap.moveTab',
   'shellKeymap.newTab',
   'shellKeymap.openIn',
+  'shellKeymap.quit',
   'shellKeymap.shortcutsGroup',
   'shellKeymap.shortcutsPage',
   'shellKeymap.shortcutsTool',

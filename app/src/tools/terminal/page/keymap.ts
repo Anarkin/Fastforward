@@ -43,6 +43,7 @@ export const terminalKeymap = {
       'Mod+Shift+N': true,
       'Mod+Shift+W': true,
       'Mod+Shift+O': true,
+      'Mod+Shift+Q': true,
     },
     { repeats: true },
   ),

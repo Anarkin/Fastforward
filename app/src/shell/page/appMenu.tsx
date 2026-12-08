@@ -21,6 +21,7 @@ export function AppMenu() {
     installUpdate: onInstallUpdate,
     installTerminalCommand,
     newWindow: onNewWindow,
+    quit: onQuit,
   } = useShellActions();
   const onShowShortcuts = () => showPopup('shortcuts', true);
   const onShowAbout = () => showPopup('about', true);
@@ -67,6 +68,11 @@ export function AppMenu() {
         {
           label: strings.tabs.about,
           onClick: onShowAbout,
+        },
+        { separator: true },
+        {
+          label: strings.tabs.quit,
+          onClick: onQuit,
         },
       ]}
     />

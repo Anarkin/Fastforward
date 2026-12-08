@@ -4,7 +4,8 @@ import * as path from 'node:path';
 import type { ElectronApplication, Page } from 'playwright-core';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
-import { closeOrKill, launchApp } from './appLaunch';
+import { closeOrKill, expectExit, launchApp } from './appLaunch';
+import { inFront } from './systemInput';
 import { waitFor } from '../helpers/fixtures';
 import { untilSettled } from './waits';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
@@ -198,12 +199,9 @@ suite('App with several windows', () => {
       () => visibleBounds(launched()),
       'the window moved',
     );
-    await closeOrKill(launched());
-    app = undefined;
-    const places = saved().windowPlaces;
-    assert.ok(typeof places === 'object' && places !== null);
-    assert.deepStrictEqual(Object.keys(places).toSorted(), ['1', '2']);
-    assert.ok(
+    const hasMovedPlace = (places: unknown) =>
+      typeof places === 'object' &&
+      places !== null &&
       Object.values(places).some(
         (place: unknown) =>
           typeof place === 'object' &&
@@ -215,9 +213,17 @@ suite('App with several windows', () => {
           'y' in place.bounds &&
           Math.abs(Number(place.bounds.x) - movedTo.x) <= 2 &&
           Math.abs(Number(place.bounds.y) - movedTo.y) <= 2,
-      ),
-      JSON.stringify({ places, movedTo }),
+      );
+    await waitFor(
+      () => hasMovedPlace(saved().windowPlaces),
+      'the moved window place to be saved before quitting',
     );
+    await closeOrKill(launched());
+    app = undefined;
+    const places = saved().windowPlaces;
+    assert.ok(typeof places === 'object' && places !== null);
+    assert.deepStrictEqual(Object.keys(places).toSorted(), ['1', '2']);
+    assert.ok(hasMovedPlace(places), JSON.stringify({ places, movedTo }));
 
     app = await launchApp(profile);
     await windowsShown(2);
@@ -254,6 +260,106 @@ suite('App with several windows', () => {
       .catch(() => undefined);
     await windowsShown(1);
     assert.strictEqual(await tabsIn(empty), 1);
+  });
+});
+
+suite('Quitting with several windows', () => {
+  test('quits the whole app from the app menu or on Mod+Shift+Q and Mod+Q, prompting once for terminals and restoring every window on the next start', async () => {
+    const folder = tempFolder('quit-windows');
+    const profile = path.join(folder, 'profile');
+    fs.mkdirSync(profile, { recursive: true });
+    fs.writeFileSync(
+      path.join(profile, 'state.json'),
+      JSON.stringify({
+        tabs: [
+          { id: '1', tool: 'commander' },
+          { id: '2', tool: 'commander' },
+          { id: '3', tool: 'terminal' },
+        ],
+        windows: [
+          { id: '1', tabs: ['1'], active: '1' },
+          { id: '2', tabs: ['2', '3'], active: '2' },
+        ],
+      }),
+    );
+    let current: ElectronApplication | undefined;
+    try {
+      current = await launchApp(profile);
+      const pages = await shownWindows(current, 2);
+      const counts = await Promise.all(pages.map(tabsIn));
+      const first = pages[counts.indexOf(1)];
+      assert.ok(first);
+      await inFront(current, first);
+
+      await first
+        .locator(`nav button[aria-label="${strings.tabs.settings}"]`)
+        .click();
+      await first
+        .getByRole('menuitem', { name: strings.tabs.quit, exact: true })
+        .click();
+      const asked = first.locator('.confirm-popup', {
+        hasText: strings.confirm.quitTitle,
+      });
+      await asked.waitFor();
+      await asked
+        .getByRole('button', { name: strings.confirm.cancel, exact: true })
+        .click();
+      await asked.waitFor({ state: 'detached' });
+      assert.strictEqual((await visiblePages(current)).length, 2);
+
+      await first.keyboard.press('ControlOrMeta+Shift+Q');
+      await asked.waitFor();
+      const firstExit = expectExit(current);
+      await asked
+        .getByRole('button', { name: strings.confirm.quit, exact: true })
+        .click()
+        .catch(() => undefined);
+      await firstExit;
+      current = undefined;
+
+      current = await launchApp(profile);
+      const restored = await shownWindows(current, 2);
+      const restoredCounts = await Promise.all(restored.map(tabsIn));
+      assert.deepStrictEqual(
+        restoredCounts.toSorted((a, b) => a - b),
+        [1, 2],
+      );
+      const withTerminal = restored[restoredCounts.indexOf(2)];
+      const other = restored[restoredCounts.indexOf(1)];
+      assert.ok(withTerminal && other);
+      await withTerminal.locator('.tabs [role="tab"]').nth(1).click({
+        button: 'middle',
+      });
+      const closeTabConfirm = withTerminal.locator('.confirm-popup', {
+        hasText: strings.confirm.closeTitle,
+      });
+      await closeTabConfirm.waitFor();
+      await closeTabConfirm.locator('.confirm-button.default').click();
+      await closeTabConfirm.waitFor({ state: 'detached' });
+      await waitFor(
+        async () => (await tabsIn(withTerminal)) === 1,
+        'the terminal tab to close',
+      );
+
+      await inFront(current, other);
+      const secondExit = expectExit(current);
+      await other.keyboard.press('ControlOrMeta+q').catch(() => undefined);
+      await secondExit;
+      current = undefined;
+
+      current = await launchApp(profile);
+      const again = await shownWindows(current, 2);
+      assert.deepStrictEqual(await Promise.all(again.map(tabsIn)), [1, 1]);
+    } finally {
+      if (
+        current !== undefined &&
+        current.process().exitCode === null &&
+        current.process().signalCode === null
+      ) {
+        await closeOrKill(current);
+      }
+      removeFolder(folder);
+    }
   });
 });
 

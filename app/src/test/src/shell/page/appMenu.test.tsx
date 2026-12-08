@@ -26,6 +26,7 @@ function menuOf(
         installUpdate: 'install',
         installTerminalCommand: 'command',
         newWindow: 'window',
+        quitApp: 'quit',
       };
       const name = named[message.type];
       if (name !== undefined) {
@@ -51,7 +52,7 @@ function menuOf(
 }
 
 suite('App menu', () => {
-  test('offers a new window, then opening the settings files, then checking for updates, then the shortcuts and the About, each in a group of its own', () => {
+  test('offers a new window, then opening the settings files, then checking for updates, then the shortcuts and the About, then Quit, each in a group of its own', () => {
     const picked: string[] = [];
     const { items } = menuOf({ kind: 'idle' }, picked);
     assert.deepStrictEqual(
@@ -66,6 +67,8 @@ suite('App menu', () => {
         '-',
         'Shortcuts',
         'About',
+        '-',
+        'Quit',
       ],
     );
     for (const item of items) {
@@ -80,6 +83,7 @@ suite('App menu', () => {
       'check',
       'shortcuts',
       'about',
+      'quit',
     ]);
   });
 
@@ -87,8 +91,15 @@ suite('App menu', () => {
     const picked: string[] = [];
     const { items: all } = menuOf({ kind: 'idle' }, picked, true);
     assert.deepStrictEqual(
-      all.map((item) => ('separator' in item ? '-' : item.label)).slice(-4),
-      ['-', `Install the ${brand.command} Command`, 'Shortcuts', 'About'],
+      all.map((item) => ('separator' in item ? '-' : item.label)).slice(-6),
+      [
+        '-',
+        `Install the ${brand.command} Command`,
+        'Shortcuts',
+        'About',
+        '-',
+        'Quit',
+      ],
     );
     const items = all.flatMap((item) => ('separator' in item ? [] : [item]));
     items

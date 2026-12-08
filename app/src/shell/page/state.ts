@@ -121,6 +121,7 @@ export interface ShellActions {
   readonly checkForUpdates: () => void;
   readonly installUpdate: () => void;
   readonly installTerminalCommand: () => void;
+  readonly quit: () => void;
   readonly openIn: (path?: string) => void;
 }
 

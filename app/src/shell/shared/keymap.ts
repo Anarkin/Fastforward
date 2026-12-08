@@ -41,6 +41,10 @@ export const shellKeymap = {
     { 'Shift+F1': true },
     { dialogs: true },
   ),
+  quit: bind('App', strings.actions.quit, {
+    'Mod+Q': true,
+    'Mod+Shift+Q': true,
+  }),
   devTools: bind(undefined, strings.actions.devTools, { 'Mod+Shift+I': true }),
   shortcutsTool: bind(
     undefined,

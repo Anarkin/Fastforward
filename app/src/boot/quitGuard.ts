@@ -6,11 +6,12 @@ export type Closing = 'held' | 'quits' | 'alone';
 
 interface AskingShell {
   asksBeforeQuit(): boolean;
-  askToQuit(): void;
+  askToQuit(): string | undefined;
 }
 
 export class QuitGuard {
   private pending: (() => void) | undefined;
+  private asked: string | undefined;
   private allowed = false;
   private ending = false;
   private readonly hung = new Set<string>();
@@ -37,8 +38,12 @@ export class QuitGuard {
     }
     this.pending = then;
     this.onHeld?.();
-    shell.askToQuit();
+    this.asked = shell.askToQuit();
     return true;
+  }
+
+  get askedWindow(): string | undefined {
+    return this.asked;
   }
 
   get quits(): boolean {
@@ -50,10 +55,10 @@ export class QuitGuard {
   }
 
   closing(last: boolean, then: () => void, confirmed = false): Closing {
-    if (!this.quitting && !last) {
+    if (!this.quitting && (!this.ending || confirmed) && !last) {
       return 'alone';
     }
-    if (confirmed && !this.quitting) {
+    if (confirmed && !this.quitting && !this.ending) {
       this.allowed = true;
       return 'quits';
     }
@@ -79,6 +84,7 @@ export class QuitGuard {
       return;
     }
     this.pending = undefined;
+    this.asked = undefined;
     this.allowed = true;
     then();
   }
@@ -89,6 +95,7 @@ export class QuitGuard {
 
   reset(): void {
     this.allowed = false;
+    this.asked = undefined;
     this.onHeld?.();
   }
 

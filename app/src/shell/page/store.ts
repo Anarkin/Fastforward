@@ -242,6 +242,7 @@ export function createShellStore(
       checkForUpdates: () => post({ type: 'checkForUpdates' }),
       installUpdate: () => post({ type: 'installUpdate' }),
       installTerminalCommand: () => post({ type: 'installTerminalCommand' }),
+      quit: () => post({ type: 'quitApp' }),
       openIn: (path?: string) =>
         post(
           path === undefined ? { type: 'openIn' } : { type: 'openIn', path },

@@ -140,6 +140,7 @@ export function App({ name, post, listen, dropFiles }: Props) {
     ready,
     openIn,
     newWindow,
+    quit,
     openPathMenu,
     followPath,
     measureZoom,
@@ -157,6 +158,7 @@ export function App({ name, post, listen, dropFiles }: Props) {
   useBinding(shellKeymap.about, () => togglePopup('about'));
   useBinding(shellKeymap.openIn, () => openIn());
   useBinding(shellKeymap.newWindow, newWindow);
+  useBinding(shellKeymap.quit, quit);
   useBinding(shellKeymap.closeTab, () => {
     const { active } = store.getState();
     if (active !== undefined) {

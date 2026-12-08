@@ -27,14 +27,19 @@ export class Closing {
     );
   }
 
-  askToQuit(): void {
+  askToQuit(): string | undefined {
+    const page = this.pages.shown();
+    if (page === undefined) {
+      return undefined;
+    }
     const note = quitNoteOf(this.tools);
     const unsaved = this.namesOf(this.unsavedOf(this.storage.savedTabs));
-    this.pages.shown()?.post({
+    page.post({
       type: 'confirmQuit',
       ...(note !== undefined && { note }),
       ...(unsaved.length > 0 && { unsaved }),
     });
+    return this.pages.windowOf(page).id;
   }
 
   asksBeforeClosing(window: string): boolean {

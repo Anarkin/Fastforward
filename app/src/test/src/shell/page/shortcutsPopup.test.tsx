@@ -398,6 +398,7 @@ suite('Shortcuts popup', () => {
           'Close the newest notice',
           'Show or hide these shortcuts',
           'Show About',
+          'Quit the app',
         ],
       ],
       [

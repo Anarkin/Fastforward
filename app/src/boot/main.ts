@@ -554,6 +554,7 @@ async function start(asked: readonly string[]): Promise<void> {
     diff: built.diff,
   });
   handles.asking = built.shell;
+  windows.syncFocus(built.shell);
   startWatchers({
     log,
     userSettingsFile: profileStorage.userSettingsFile,

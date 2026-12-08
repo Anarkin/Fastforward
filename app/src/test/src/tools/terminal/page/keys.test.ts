@@ -72,6 +72,11 @@ suite('Terminal keys', () => {
     assert.strictEqual(terminalKey(keyPress('o', ctrl), false), 'shell');
   });
 
+  test('leaves quitting the app on Ctrl+Shift+Q to the app, but Ctrl+Q to the shell', () => {
+    assert.strictEqual(terminalKey(keyPress('Q', ctrlShift), false), 'app');
+    assert.strictEqual(terminalKey(keyPress('q', ctrl), false), 'shell');
+  });
+
   test('opens the search of the terminal on Ctrl+Shift+F, or Cmd+Shift+F on macOS, but leaves Ctrl+F to the shell, which moves its cursor on it', () => {
     assert.strictEqual(terminalKey(keyPress('F', ctrlShift), false), 'find');
     assert.strictEqual(

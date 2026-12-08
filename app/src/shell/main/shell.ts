@@ -350,8 +350,8 @@ export class Shell {
     return this.closing.asksBeforeQuit();
   }
 
-  askToQuit(): void {
-    this.closing.askToQuit();
+  askToQuit(): string | undefined {
+    return this.closing.askToQuit();
   }
 
   notify(notice: Notice): void {
@@ -494,6 +494,15 @@ export class Shell {
         await this.quitWaits();
         host.quit();
         return;
+      case 'quitApp': {
+        const window = this.pages.windowOf(page);
+        if (!this.pages.laidOut(window.id)) {
+          return;
+        }
+        this.pages.focus(window.id);
+        host.quitApp();
+        return;
+      }
       case 'closeWindow': {
         const window = this.pages.windowOf(page);
         if (

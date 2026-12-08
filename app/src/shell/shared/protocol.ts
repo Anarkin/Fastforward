@@ -173,6 +173,7 @@ export const shellToHostDecoder = tagged(
     save: optional(literal(true)),
     discard: optional(literal(true)),
   }),
+  typed('quitApp', {}),
   typed('installTerminalCommand', {}),
   typed('gpu', { drawing: flag() }),
   typed('log', { level: oneOf(logLevels), message: text() }),

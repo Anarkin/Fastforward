@@ -354,10 +354,29 @@ suite('Quitting and closing windows', () => {
     first.shell.focus('2');
     first.shell.closeWindow('2');
     second.connection.dispose();
-    first.shell.askToQuit();
+    assert.strictEqual(first.shell.askToQuit(), '1');
     assert.deepStrictEqual(first.page.last('confirmQuit'), {
       type: 'confirmQuit',
     });
+  });
+
+  test('focuses the requesting window when quitApp arrives so confirmation goes to it, and ignores quitApp from a non-laid-out spare window', async () => {
+    const host = new FakeHost();
+    const { first, second } = await twoWindows(log, noGit, host);
+    first.shell.focus('2');
+    const spare = attach(first.view, 's1');
+    await spare.connection.receive({ type: 'ready' });
+    await spare.connection.receive({ type: 'quitApp' });
+    assert.deepStrictEqual(host.opened, []);
+    spare.connection.dispose();
+
+    await first.connection.receive({ type: 'quitApp' });
+    assert.deepStrictEqual(host.opened, ['quit app']);
+    assert.strictEqual(first.shell.askToQuit(), '1');
+    assert.deepStrictEqual(first.page.last('confirmQuit'), {
+      type: 'confirmQuit',
+    });
+    assert.strictEqual(second.page.last('confirmQuit'), undefined);
   });
 
   test('marks unshown recovered Editor and Canvas tabs as unsaved, prompts before closing them, saves them on close or disconnected window save, and drops their recovery copies on quit discard', async () => {

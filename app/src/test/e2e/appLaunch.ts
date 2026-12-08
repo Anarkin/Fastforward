@@ -78,6 +78,22 @@ const launchedOf = new WeakMap<
   { readonly child: ChildProcess; exitedAt?: number }
 >();
 
+export function expectExit(app: ElectronApplication): Promise<void> {
+  closedByTests.add(app);
+  hangForgotten(app);
+  const child = app.process();
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return Promise.resolve();
+  }
+  return within(
+    new Promise<void>((resolve) => {
+      child.once('exit', () => resolve());
+    }),
+    'the app to exit',
+    appQuitsWithin,
+  );
+}
+
 export async function closeOrKill(app: ElectronApplication): Promise<void> {
   closedByTests.add(app);
   hangForgotten(app);
