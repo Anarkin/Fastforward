@@ -210,6 +210,11 @@
   cursor: pointer;
 }
 
+.markdown a[href] code,
+.markdown a[data-link] code {
+  color: inherit;
+}
+
 .markdown a[data-link] {
   text-decoration: underline;
 }

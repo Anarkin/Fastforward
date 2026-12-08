@@ -412,6 +412,47 @@ suite('Style', () => {
     );
   });
 
+  test('colors inline code inside a link of a Markdown preview as the link itself rather than as a string, so its text matches its underline while keeping the monospace font, and leaves inline code outside links and inside plain anchors in the string color', () => {
+    const preview = rendered(
+      <div className="markdown">
+        <p>
+          <a href="https://example.com">
+            <code>external</code>
+          </a>
+          <a data-link="prompt.txt">
+            <code>relative</code>
+          </a>
+          <a data-link="prompt.txt">
+            <strong>
+              <code>bold</code>
+            </strong>
+          </a>
+          <a>
+            <code>plain</code>
+          </a>
+          <code>outside</code>
+        </p>
+      </div>,
+    );
+    const codes = tagged(preview, 'code');
+    assert.deepStrictEqual(
+      codes.map((code) => cascaded(code, 'color')),
+      [
+        'inherit',
+        'inherit',
+        'inherit',
+        'var(--color-syntax-string)',
+        'var(--color-syntax-string)',
+      ],
+    );
+    for (const code of codes) {
+      assert.strictEqual(
+        cascaded(code, 'font-family'),
+        'var(--monospace-font-family)',
+      );
+    }
+  });
+
   test('draws an item of a loose task list in a Markdown preview without a bullet, its box out where the bullet was, as an item of a tight one, as the box of a loose item stands at the start of its paragraph rather than in the item itself', () => {
     const preview = rendered(
       <div className="markdown">

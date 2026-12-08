@@ -50,7 +50,7 @@ suite('App Markdown links', () => {
       [
         '# Guide',
         '',
-        '[the end](#the-end) [other](other.md#second-part) [sub](sub/) [gone](gone.md)',
+        '[the end](#the-end) [other](other.md#second-part) [sub](sub/) [gone](gone.md) [`prompt.txt`](sub/a.txt) [`site`](https://example.com)',
         '',
         filler,
         '',
@@ -84,20 +84,23 @@ suite('App Markdown links', () => {
     await closeOrKill(app);
   });
 
-  test('scrolls to the heading a link of the document names, as GitHub anchors it, colored as a link', async () => {
+  test('scrolls to the heading a link of the document names, as GitHub anchors it, colored as a link, inline code inside links included', async () => {
     const link = page.locator('.markdown a', { hasText: 'the end' });
-    const [color, linkColor] = await link.evaluate((shown) => {
+    const [colors, linkColor] = await page.evaluate(() => {
       const probe = document.createElement('span');
       probe.style.color = 'var(--color-link)';
       document.body.append(probe);
-      const colors = [
-        getComputedStyle(shown).color,
-        getComputedStyle(probe).color,
-      ];
+      const expected = getComputedStyle(probe).color;
       probe.remove();
-      return colors;
+      const shown = [
+        [...document.querySelectorAll('.markdown a')].find(
+          (each) => each.textContent === 'the end',
+        ),
+        ...document.querySelectorAll('.markdown a code'),
+      ].map((each) => (each ? getComputedStyle(each).color : undefined));
+      return [shown, expected] as const;
     });
-    assert.strictEqual(color, linkColor);
+    assert.deepStrictEqual(colors, [linkColor, linkColor, linkColor]);
     await link.click();
     await waitFor(
       async () => ((await headingAtTop('The end')) ?? Infinity) < 1,
