@@ -10,6 +10,7 @@ import type {
 import {
   ellipsis,
   fitted,
+  opaqueTile,
   putRun,
   type RowPaint,
 } from '../../../components/cells/page/runText';
@@ -200,19 +201,32 @@ export function tileRowRecordOf({
       const size = Math.round((left + box.left + box.width) * scale) - x;
       const y = Math.round(box.top * scale);
       const ring = Math.max(1, Math.round(looks.hairline * scale));
-      tileAt(
-        x - ring,
-        size + 2 * ring,
-        `tile-check|${size}|${y}|${ring}|${checkKey(check)}`,
-        (context) => drawCheck(context, check, size, y, ring, scale),
+      const edge = Math.max(1, Math.floor(scale + 1e-6));
+      const checkSize = size + 2 * ring;
+      const tile = runs.painted(
+        `tile-check|${size}|${ring}|${edge}|${checkKey(check)}`,
+        checkSize,
+        groundCss,
+        (context) => drawCheck(context, check, size, ring, edge),
       );
+      if (tile !== undefined) {
+        paint.tiles.push(
+          x - ring,
+          topPixels + y - ring,
+          tile.u,
+          tile.v,
+          tile.width,
+          Math.min(checkSize, runs.tileHeight),
+          packedOf(ground),
+          opaqueTile,
+        );
+      }
     }
     const runLook = {
       ink: inks.ink,
       ground,
       markInk: looks.markInk,
       markGround: looks.markGround,
-      markTop: looks.markTop,
       markHeight: looks.markHeight,
     };
     const found: string[] = [];
@@ -231,15 +245,22 @@ export function tileRowRecordOf({
       }
       const marks = shownRanges(ranges, text);
       found.push(...marks.map((range) => text.slice(range.start, range.end)));
-      putRun(paint, runs, scale, top, runLook, {
-        text,
-        font,
-        x: (laidOut(x * scale) + view.shiftX) / scale,
-        baseline: lineTop + tileLooks.baseline,
-        inks: [{ start: 0, end: text.length, ink }],
-        marks,
-        spacing,
-      });
+      putRun(
+        paint,
+        runs,
+        scale,
+        top,
+        { ...runLook, markTop: lineTop + looks.markTop },
+        {
+          text,
+          font,
+          x: (laidOut(x * scale) + view.shiftX) / scale,
+          baseline: lineTop + tileLooks.baseline,
+          inks: [{ start: 0, end: text.length, ink }],
+          marks,
+          spacing,
+        },
+      );
     };
     const extensionWidth = measured(look.extension);
     const cut = measured(look.base) + extensionWidth > room;
@@ -326,19 +347,17 @@ function drawCheck(
   context: OffscreenCanvasRenderingContext2D,
   check: TileCheck,
   size: number,
-  top: number,
   ring: number,
-  scale: number,
+  edge: number,
 ): void {
   context.fillStyle = cssOf(check.ring);
-  context.fillRect(0, top - ring, size + 2 * ring, size + 2 * ring);
-  const edge = Math.max(1, Math.floor(scale + 1e-6));
+  context.fillRect(0, 0, size + 2 * ring, size + 2 * ring);
   context.fillStyle = cssOf(check.edge);
-  context.fillRect(ring, top, size, size);
+  context.fillRect(ring, ring, size, size);
   context.fillStyle = cssOf(check.fill);
-  context.fillRect(ring + edge, top + edge, size - 2 * edge, size - 2 * edge);
+  context.fillRect(ring + edge, ring + edge, size - 2 * edge, size - 2 * edge);
   if (check.tick === undefined) {
     return;
   }
-  strokeTick(context, { left: ring, top, size }, check.tick);
+  strokeTick(context, { left: ring, top: ring, size }, check.tick);
 }

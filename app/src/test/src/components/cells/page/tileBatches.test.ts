@@ -4,7 +4,10 @@ import {
   CellFrame,
   tileBytes,
 } from '../../../../../components/cells/page/cellFrame';
-import { TileBatches } from '../../../../../components/cells/page/tileBatches';
+import {
+  opaqueTile,
+  TileBatches,
+} from '../../../../../components/cells/page/tileBatches';
 
 suite('Tile batching by ink', () => {
   test('returns no batches for zero tiles and returns the original buffer without copying when all tiles share one ink', () => {
@@ -32,15 +35,27 @@ suite('Tile batching by ink', () => {
     const multi = batches.plan(frame.tiles, frame.tileCount);
     assert.strictEqual(multi.data, frame.tiles);
     assert.deepStrictEqual(multi.batches, [{ ink: 0, first: 0, count: 2 }]);
+
+    frame.reset();
+    frame.tile(0, 0, 1, 2, 10, 20, 0xff111111, opaqueTile);
+    frame.tile(8, 0, 3, 4, 10, 20, 0xff111111, opaqueTile);
+
+    const opaque = batches.plan(frame.tiles, frame.tileCount);
+    assert.strictEqual(opaque.data, frame.tiles);
+    assert.deepStrictEqual(opaque.batches, [
+      { ink: opaqueTile, first: 0, count: 2 },
+    ]);
   });
 
-  test('groups interleaved monochrome inks in first-seen order and places multi-color tiles last while preserving every field of each tile record', () => {
+  test('groups interleaved monochrome inks in first-seen order and places multi-color tiles then opaque tiles last while preserving every field of each tile record', () => {
     const frame = new CellFrame();
     frame.tile(0, 1, 10, 20, 11, 21, 0xff111111, 0);
+    frame.tile(40, 6, 110, 120, 16, 26, 0xff555555, opaqueTile);
     frame.tile(8, 2, 30, 40, 12, 22, 0xff111111, 0xffaa0000);
     frame.tile(16, 3, 50, 60, 13, 23, 0xff222222, 0xff00bb00);
     frame.tile(24, 4, 70, 80, 14, 24, 0xff333333, 0xffaa0000);
     frame.tile(32, 5, 90, 100, 15, 25, 0xff444444, 0);
+    frame.tile(48, 7, 130, 140, 17, 27, 0xff666666, opaqueTile);
     const batches = new TileBatches();
 
     const plan = batches.plan(frame.tiles, frame.tileCount);
@@ -50,6 +65,7 @@ suite('Tile batching by ink', () => {
       { ink: 0xffaa0000, first: 0, count: 2 },
       { ink: 0xff00bb00, first: 2, count: 1 },
       { ink: 0, first: 3, count: 2 },
+      { ink: opaqueTile, first: 5, count: 2 },
     ]);
     const shorts = new Int16Array(plan.data);
     const words = new Uint32Array(plan.data);
@@ -65,7 +81,7 @@ suite('Tile batching by ink', () => {
       ground: words[at * strideW + 3],
       ink: words[at * strideW + 4],
     });
-    assert.deepStrictEqual([0, 1, 2, 3, 4].map(read), [
+    assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6].map(read), [
       {
         x: 8,
         y: 2,
@@ -115,6 +131,26 @@ suite('Tile batching by ink', () => {
         height: 25,
         ground: 0xff444444,
         ink: 0,
+      },
+      {
+        x: 40,
+        y: 6,
+        u: 110,
+        v: 120,
+        width: 16,
+        height: 26,
+        ground: 0xff555555,
+        ink: opaqueTile,
+      },
+      {
+        x: 48,
+        y: 7,
+        u: 130,
+        v: 140,
+        width: 17,
+        height: 27,
+        ground: 0xff666666,
+        ink: opaqueTile,
       },
     ]);
   });

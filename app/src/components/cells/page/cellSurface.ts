@@ -5,7 +5,7 @@ import { GlyphTiles, type CellMetrics } from './glyphTiles';
 import { bufferUsage, isGpuContext, shaderStage } from './gpuDevice';
 import { ShapeLayer, type Shape } from './shapeLayer';
 import { scissorOf } from './scissor';
-import { TileBatches } from './tileBatches';
+import { opaqueTile, TileBatches } from './tileBatches';
 
 const placed = `
   var out: Placed;
@@ -86,6 +86,11 @@ struct Placed {
 @fragment fn changed(tile: Placed) -> @location(0) vec4f {
   let drawn = textureLoad(tiles, vec2<i32>(tile.texel), 0).rgb;
   return vec4f(max((drawn - tile.under) * lighter, vec3f(0.0)), 0.0);
+}
+
+@fragment fn copied(tile: Placed) -> @location(0) vec4f {
+  let drawn = textureLoad(tiles, vec2<i32>(tile.texel), 0).rgb;
+  return vec4f(drawn, 1.0);
 }`;
 
 const overShader = `
@@ -185,6 +190,7 @@ class CellDrawing {
   readonly over: GPURenderPipeline;
   readonly lighter: GPURenderPipeline;
   readonly darker: GPURenderPipeline;
+  readonly copied: GPURenderPipeline;
   readonly rectGroups: GPUBindGroupLayout;
   readonly tileGroups: GPUBindGroupLayout;
   readonly recordGroups: GPUBindGroupLayout;
@@ -240,15 +246,25 @@ class CellDrawing {
     ): GPURenderPipeline =>
       device.createRenderPipeline({
         layout: tiled,
-        vertex: { module: tileModule },
+        vertex: { module: tileModule, entryPoint: 'placedTile' },
         fragment: {
           module: tileModule,
+          entryPoint: 'changed',
           constants: { lighter },
           targets: [{ format, blend: { color, alpha: kept } }],
         },
       });
     this.lighter = blended(addedTo, 1);
     this.darker = blended(takenFrom, -1);
+    this.copied = device.createRenderPipeline({
+      layout: tiled,
+      vertex: { module: tileModule, entryPoint: 'placedTile' },
+      fragment: {
+        module: tileModule,
+        entryPoint: 'copied',
+        targets: [{ format }],
+      },
+    });
   }
 
   taken(key: string, metrics: CellMetrics): Glyphs {
@@ -480,7 +496,11 @@ export class CellSurface {
     for (const batch of plan.batches) {
       const vertices = batch.count * cornersOfEach;
       const first = batch.first * cornersOfEach;
-      if (batch.ink !== 0) {
+      if (batch.ink === opaqueTile) {
+        overBound = false;
+        pass.setPipeline(drawing.copied);
+        pass.draw(vertices, 1, first, 0);
+      } else if (batch.ink !== 0) {
         if (!overBound) {
           pass.setPipeline(drawing.over);
           overBound = true;

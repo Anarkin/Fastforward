@@ -3,6 +3,7 @@ import { metricsIn } from '../../../lib/page/textWidths';
 import { cssOf, packedInkOf, packedOf, type Rgba } from './cellColors';
 import { hasColorGlyph } from './glyphTiles';
 import { offsetOf, runPadding, type RunAtlas } from './runAtlas';
+export { opaqueTile } from './tileBatches';
 
 export const tileInkOf = (text: string, ink: string, ground: Rgba): number =>
   hasColorGlyph(text) ? 0 : packedInkOf(ink, ground);

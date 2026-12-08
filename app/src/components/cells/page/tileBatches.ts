@@ -4,6 +4,8 @@ const tileWords = tileBytes / 4;
 
 const inkOffset = 4;
 
+export const opaqueTile = 1;
+
 interface TileBatch {
   readonly ink: number;
   readonly first: number;
@@ -39,10 +41,13 @@ export class TileBatches {
     }
     const counts = new Map<number, number>();
     let multicolor = 0;
+    let opaque = 0;
     for (let tile = 0; tile < count; tile++) {
       const ink = words[tile * tileWords + inkOffset] ?? 0;
       if (ink === 0) {
         multicolor++;
+      } else if (ink === opaqueTile) {
+        opaque++;
       } else {
         counts.set(ink, (counts.get(ink) ?? 0) + 1);
       }
@@ -58,6 +63,11 @@ export class TileBatches {
     if (multicolor > 0) {
       batches.push({ ink: 0, first: offset, count: multicolor });
       cursors.set(0, offset);
+      offset += multicolor;
+    }
+    if (opaque > 0) {
+      batches.push({ ink: opaqueTile, first: offset, count: opaque });
+      cursors.set(opaqueTile, offset);
     }
     const needed = count * tileWords;
     if (this.scratch.length < needed) {

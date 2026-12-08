@@ -3,6 +3,7 @@ import { JSDOM } from 'jsdom';
 import { suite, test, vi } from 'vitest';
 import { CellSurface } from '../../../../../components/cells/page/cellSurface';
 import { ShapeLayer } from '../../../../../components/cells/page/shapeLayer';
+import { opaqueTile } from '../../../../../components/cells/page/tileBatches';
 
 function fakeWebGpu(limits: {
   readonly maxTextureDimension2D: number;
@@ -41,15 +42,18 @@ function fakeWebGpu(limits: {
     }) => {
       const target = descriptor.fragment?.targets?.[0];
       const blend = target?.blend;
+      const entryPoint = descriptor.fragment?.entryPoint;
       const lighter = descriptor.fragment?.constants?.lighter;
       const name =
-        blend === undefined
-          ? 'rects'
-          : lighter === 1
-            ? 'lighter'
-            : lighter === -1
-              ? 'darker'
-              : 'over';
+        entryPoint === 'copied'
+          ? 'copied'
+          : blend === undefined
+            ? 'rects'
+            : lighter === 1
+              ? 'lighter'
+              : lighter === -1
+                ? 'darker'
+                : 'over';
       pipelines.push({ name, blend });
       return { name };
     },
@@ -238,7 +242,7 @@ suite('WebGPU cell surface limits and device-loss cleanup', () => {
     }
   });
 
-  test('batches monochrome tiles by ink using constant-factor over blending and routes multi-color tiles to lighter/darker delta passes', () => {
+  test('batches monochrome tiles by ink using constant-factor over blending and routes multi-color tiles to lighter/darker delta passes and opaque tiles to the copied pass', () => {
     vi.stubGlobal('navigator', {
       gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' },
     });
@@ -295,12 +299,22 @@ suite('WebGPU cell surface limits and device-loss cleanup', () => {
         },
       });
 
+      const copiedPipeline = gpu.pipelines.find(
+        (each) => each.name === 'copied',
+      );
+      assert.ok(
+        copiedPipeline !== undefined,
+        'copied pipeline must be created',
+      );
+      assert.strictEqual(copiedPipeline.blend, undefined);
+
       const inkA = 0xffcc9955;
       const inkB = 0xffdddddd;
       surface.frame.tile(0, 0, 0, 0, 12, 24, 0xff111111, inkA);
       surface.frame.tile(8, 0, 12, 0, 12, 24, 0xff111111, inkB);
       surface.frame.tile(16, 0, 0, 0, 12, 24, 0xff111111, inkA);
       surface.frame.tile(24, 0, 24, 0, 12, 24, 0xff111111, 0);
+      surface.frame.tile(32, 0, 36, 0, 14, 14, 0xff111111, opaqueTile);
       surface.under.tile(0, 0, 0, 0, 12, 24, 0xff111111, inkB);
       gpu.resetDraws();
       surface.draw();
@@ -328,6 +342,12 @@ suite('WebGPU cell surface limits and device-loss cleanup', () => {
           pipeline: 'darker',
           vertices: 6,
           first: 18,
+          blendConstant: { r: 221 / 255, g: 221 / 255, b: 221 / 255, a: 1 },
+        },
+        {
+          pipeline: 'copied',
+          vertices: 6,
+          first: 24,
           blendConstant: { r: 221 / 255, g: 221 / 255, b: 221 / 255, a: 1 },
         },
         {
