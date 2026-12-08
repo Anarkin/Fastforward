@@ -3,6 +3,7 @@ import { viewerKeymap, type ViewMode } from './keymap';
 
 export type ViewerAct =
   | { readonly kind: 'find' }
+  | { readonly kind: 'findNext' }
   | { readonly kind: 'edit' }
   | { readonly kind: 'viewAs'; readonly mode: ViewMode }
   | { readonly kind: 'encoding' }
@@ -24,8 +25,9 @@ export function viewerKey(
   event: Parameters<typeof keyPressed>[1],
   { mode, readsText, showsImage, showsCode = false }: ViewerKeys,
 ): ViewerAct | undefined {
-  if (keyPressed(viewerKeymap.find, event) !== undefined) {
-    return { kind: 'find' };
+  const find = keyPressed(viewerKeymap.find, event);
+  if (find !== undefined) {
+    return { kind: find === 'next' ? 'findNext' : 'find' };
   }
   if (keyPressed(viewerKeymap.edit, event) !== undefined) {
     return { kind: 'edit' };

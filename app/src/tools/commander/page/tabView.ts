@@ -14,8 +14,10 @@ import { focusSchema, typedSchema } from '../../../lib/page/viewFocus';
 import {
   maxViewText,
   searchOptionsSchema,
+  searchSchema,
 } from '../../../lib/shared/searchOptions';
 import { packFormats, packLevels, zipCiphers } from '../shared/packing';
+import { searchKinds } from '../shared/search';
 import { sides } from '../shared/sides';
 import { layouts } from './layouts';
 
@@ -40,6 +42,17 @@ const formSchema = record({
   splitting: optional(flag()),
   testing: optional(flag()),
   volume: text({ max: 256 }),
+});
+
+const searchFormSchema = record({
+  folder: pathText,
+  names: searchSchema,
+  findContents: flag(),
+  contents: searchSchema,
+  kind: oneOf(searchKinds),
+  subfolders: flag(),
+  includeHidden: flag(),
+  includeOnline: flag(),
 });
 
 const dialogsSchema = record({
@@ -69,7 +82,14 @@ const dialogsSchema = record({
     record({ ...prompted, name: pathText, target: pathText }),
   ),
   markingPattern: optional(
-    record({ ...prompted, mark: flag(), initial: text({ max: maxViewText }) }),
+    record({ ...placed, mark: flag(), search: searchSchema }),
+  ),
+  searching: optional(
+    record({
+      ...placed,
+      archive: optional(pathText),
+      form: searchFormSchema,
+    }),
   ),
   packing: optional(
     record({ ...placed, names, target: pathText, form: optional(formSchema) }),

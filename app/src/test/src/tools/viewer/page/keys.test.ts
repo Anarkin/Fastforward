@@ -21,10 +21,15 @@ const document: ViewerKeys = {
 };
 
 suite('Viewer keys', () => {
-  test('finds in the file on Mod+F and shows it as hex, text or a preview on 1, 2 and 3, whatever it shows', () => {
+  test('finds in the file on Mod+F and F3 and shows it as hex, text or a preview on 1, 2 and 3, whatever it shows', () => {
     assert.deepStrictEqual(viewerKey(keyPress('f', { ctrlKey: true }), hex), {
       kind: 'find',
     });
+    for (const shown of [text, hex, image]) {
+      assert.deepStrictEqual(viewerKey(keyPress('F3'), shown), {
+        kind: 'findNext',
+      });
+    }
     assert.deepStrictEqual(viewerKey(keyPress('3'), text), {
       kind: 'viewAs',
       mode: 'preview',

@@ -581,6 +581,7 @@ suite('Architecture', () => {
         'lib/page/promptPopup.tsx',
         'lib/page/searchBar.tsx',
         'tools/commander/page/packPopup.tsx',
+        'tools/commander/page/searchPopup.tsx',
         'tools/commander/page/transferPopup.tsx',
         'tools/editor/page/findBar.tsx',
         'tools/git/page/clonePopup.tsx',
@@ -605,8 +606,8 @@ suite('Architecture', () => {
         'lib/shared/filter.ts',
         'lib/shared/searchOptions.ts',
         'lib/shared/textMatches.ts',
+        'components/encodings/main/textFind.ts',
         'tools/editor/page/find.ts',
-        'tools/viewer/main/textFind.ts',
         'tools/viewer/page/pdfDocument.ts',
       ],
     );

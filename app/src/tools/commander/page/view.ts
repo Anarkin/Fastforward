@@ -3,6 +3,7 @@ import {
   type DriveSpace,
   type FlatProgress,
 } from '../shared/protocol';
+import type { SearchProgress } from '../shared/search';
 import { sides, type Side } from '../shared/sides';
 import { defaultLayouts, type Layout, type Layouts } from './layouts';
 import { type ColumnWidths } from '../shared/columnWidths';
@@ -15,7 +16,13 @@ import {
   sameGrouping,
   type FileColors,
 } from '../../../lib/page/fileColors';
-import { flatListed, folderOfSelected, withFlatRows } from './flatPane';
+import {
+  flatListed,
+  folderOfSelected,
+  searchListed,
+  withFlatRows,
+  withSearchRows,
+} from './flatPane';
 import {
   duplicatesOf,
   noMarks,
@@ -157,6 +164,22 @@ export type ViewAction =
       readonly walk: number;
       readonly progress: FlatProgress;
     }
+  | {
+      readonly type: 'searchRows';
+      readonly tab: string;
+      readonly side: Side;
+      readonly walk: number;
+      readonly rows: readonly Row[];
+      readonly shown: FlatShown | undefined;
+      readonly complete: boolean;
+    }
+  | {
+      readonly type: 'searchProgress';
+      readonly tab: string;
+      readonly side: Side;
+      readonly walk: number;
+      readonly progress: SearchProgress;
+    }
   | { readonly type: 'select'; readonly side: Side; readonly key: string }
   | {
       readonly type: 'mark';
@@ -217,7 +240,7 @@ function settledPanes(
     if (pane === undefined) {
       return undefined;
     }
-    if (pane.flat !== undefined) {
+    if (pane.flat !== undefined || pane.search !== undefined) {
       return { ...pane, sort: view.sorts[side], restored: true as const };
     }
     return {
@@ -323,7 +346,7 @@ export function reduceView(
           ? withPane(
               next,
               side,
-              pane.flat === undefined
+              pane.flat === undefined && pane.search === undefined
                 ? relisted(
                     pane,
                     sort,
@@ -343,32 +366,38 @@ export function reduceView(
         return view;
       }
       const sort = pane?.sort ?? view.sorts[action.side];
-      const { flat } = action;
+      const { flat, search } = action;
       const awaited = view.awaiting[action.side];
       const restoring =
         pane === undefined &&
         flat === undefined &&
+        search === undefined &&
         awaited?.folder === action.folder
           ? awaited
           : undefined;
       const leftFlat =
-        pane?.flat !== undefined && pane.folder === action.folder
+        (pane?.flat !== undefined || pane?.search !== undefined) &&
+        pane.folder === action.folder
           ? folderOfSelected(pane)
           : undefined;
       const listed =
-        flat === undefined
-          ? relisted(
-              pane,
-              sort,
-              action,
-              view.showHidden,
-              view.fileColors,
-              action.selected ?? leftFlat ?? restoring?.selected,
-              pane?.folder === action.folder && pane.flat === undefined
-                ? pane
-                : undefined,
-            )
-          : flatListed(pane, sort, { ...action, flat });
+        search !== undefined
+          ? searchListed(pane, sort, { ...action, search })
+          : flat === undefined
+            ? relisted(
+                pane,
+                sort,
+                action,
+                view.showHidden,
+                view.fileColors,
+                action.selected ?? leftFlat ?? restoring?.selected,
+                pane?.folder === action.folder &&
+                  pane.flat === undefined &&
+                  pane.search === undefined
+                  ? pane
+                  : undefined,
+              )
+            : flatListed(pane, sort, { ...action, flat });
       const duplicates = duplicatesOf(
         pane?.folder === action.folder ? pane.duplicates : undefined,
         action.duplicates,
@@ -439,6 +468,29 @@ export function reduceView(
           })
         : view;
     }
+    case 'searchRows': {
+      const pane = view.panes[action.side];
+      return action.tab === view.tab &&
+        pane?.search !== undefined &&
+        pane.search.walk === action.walk
+        ? withPane(
+            view,
+            action.side,
+            withSearchRows(pane, action.rows, action.shown, action.complete),
+          )
+        : view;
+    }
+    case 'searchProgress': {
+      const pane = view.panes[action.side];
+      return action.tab === view.tab &&
+        pane?.search !== undefined &&
+        pane.search.walk === action.walk
+        ? withPane(view, action.side, {
+            ...pane,
+            search: { ...pane.search, progress: action.progress },
+          })
+        : view;
+    }
     case 'repositories': {
       const pane =
         action.tab === view.tab
@@ -478,7 +530,7 @@ export function reduceView(
       if (pane === undefined) {
         return view;
       }
-      if (pane.flat !== undefined) {
+      if (pane.flat !== undefined || pane.search !== undefined) {
         return withPane(view, action.side, { ...pane, sort: action.sort });
       }
       return withPane(view, action.side, {

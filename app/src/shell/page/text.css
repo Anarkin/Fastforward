@@ -288,6 +288,7 @@ mark.match,
   flex: none;
 }
 
+.path-search,
 .path-duplicates {
   flex: none;
   margin-left: var(--text-advance);

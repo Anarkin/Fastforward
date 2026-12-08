@@ -62,3 +62,59 @@ export async function itemsAt(
   }
   return items;
 }
+
+export async function itemsNamed(
+  folder: string,
+  relativePaths: readonly (readonly string[])[],
+): Promise<string[]> {
+  const resolvedRoot = path.resolve(folder);
+  const realRoot = await fs.promises
+    .realpath(resolvedRoot)
+    .catch(() => undefined);
+  if (realRoot === undefined) {
+    return [];
+  }
+  const items: string[] = [];
+  for (const parts of relativePaths) {
+    if (
+      parts.length === 0 ||
+      parts.some(
+        (part) => part === '.' || part === '..' || unsafeSegment.test(part),
+      )
+    ) {
+      continue;
+    }
+    let at = resolvedRoot;
+    let valid = true;
+    for (let index = 0; index < parts.length; index++) {
+      const next = path.resolve(at, parts[index]);
+      if (!isInside(resolvedRoot, next)) {
+        valid = false;
+        break;
+      }
+      const stats = await fs.promises.lstat(next).catch(() => undefined);
+      if (stats === undefined) {
+        valid = false;
+        break;
+      }
+      if (index + 1 < parts.length) {
+        if (stats.isSymbolicLink() || !stats.isDirectory()) {
+          valid = false;
+          break;
+        }
+        const realNext = await fs.promises
+          .realpath(next)
+          .catch(() => undefined);
+        if (realNext === undefined || !isInside(realRoot, realNext)) {
+          valid = false;
+          break;
+        }
+      }
+      at = next;
+    }
+    if (valid) {
+      items.push(at);
+    }
+  }
+  return items;
+}

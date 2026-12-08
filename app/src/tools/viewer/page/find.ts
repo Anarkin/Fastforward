@@ -136,6 +136,7 @@ export function useViewerFind(
     },
     search: (next: string) => searchFor({ query: next, options }),
     choose: (next: SearchOptions) => searchFor({ query, options: next }),
+    searchFor,
     step: (by: 1 | -1) => goTo(stepMatch(shown, matches.length, by)),
   };
 }
@@ -146,5 +147,6 @@ export interface ViewerSearch {
   readonly found: MatchesFound;
   readonly search: (query: string) => void;
   readonly choose: (options: SearchOptions) => void;
+  readonly searchFor: (search: Search) => void;
   readonly step: (by: 1 | -1) => void;
 }

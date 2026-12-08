@@ -51,7 +51,7 @@ export function archiveThere(
   }
   const named = lastPart(archive, platform);
   const name = key(volumes ? firstVolumeOf(named) : named);
-  return pane.flat === undefined
+  return pane.flat === undefined && pane.search === undefined
     ? pane.entries.some((entry) => key(entry.name) === name)
     : pane.rows.some(
         (row) =>

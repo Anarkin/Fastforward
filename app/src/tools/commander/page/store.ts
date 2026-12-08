@@ -164,6 +164,8 @@ export function createCommanderStore(
       receive: (message) => {
         if (message.type === 'flatFiles') {
           flat.heard(message);
+        } else if (message.type === 'searchFiles') {
+          flat.heardSearch(message);
         }
         const leaving = get().view.tab;
         if (message.type === 'show') {

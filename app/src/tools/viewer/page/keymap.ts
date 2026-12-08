@@ -52,9 +52,9 @@ export const viewerKeymap = {
   } as const),
   find: bind(
     'Searching',
-    strings.actions.findInFile,
-    { 'Mod+F': true },
-    { fields: true },
+    strings.actions.findInViewer,
+    { 'Mod+F': 'open', F3: 'next' } as const,
+    { fields: true, repeats: true },
   ),
   match: findBindings.match,
   stopFinding: findBindings.stopFinding,

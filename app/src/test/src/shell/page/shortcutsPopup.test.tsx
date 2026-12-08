@@ -172,8 +172,9 @@ suite('Shortcuts popup', () => {
           'Show only the files of the side that have a copy of the same content, grouped, or every file again',
           'Show or hide the hidden files',
           'List the files of every folder in the folder of the side, or the folder alone again',
+          'Search for files and folders by name or file contents and show the matches in the side',
           'Count the sizes of the folders of the side',
-          'Stop reading the folders of the side listed flat, or counting the sizes of its folders',
+          'Stop reading the folders of the side listed flat, searching them, or counting the sizes of its folders',
           'Read the folder of the side again',
         ],
       ],
@@ -274,7 +275,11 @@ suite('Shortcuts popup', () => {
       ],
       [
         'Searching',
-        ['Search the file', 'Next or previous match', 'Close the search'],
+        [
+          'Search the file, or with F3 go to the next match',
+          'Next or previous match',
+          'Close the search',
+        ],
       ],
     ]);
   });

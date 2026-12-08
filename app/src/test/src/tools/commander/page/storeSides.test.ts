@@ -151,24 +151,33 @@ suite('Commander store', () => {
     const marked = () => [...(store.getState().view.panes.left?.marked ?? [])];
     const actions = () => store.getState();
 
-    actions().askMarkPattern('left', true, '*.png');
+    actions().askMarkPattern('left', true, '.png');
     const asked = actions().markingPattern;
-    actions().markPattern('*.jpg');
+    actions().markPattern({ query: '.jpg', options: plainSearch });
     const afterMark = marked();
-    actions().askMarkPattern('left', false, '*.png');
-    const fromLast = actions().markingPattern?.initial;
-    actions().markPattern('a*');
+    actions().askMarkPattern('left', false, '.png');
+    const fromLast = actions().markingPattern?.search;
+    actions().markPattern({
+      query: '^a',
+      options: { ...plainSearch, regex: true },
+    });
     const afterUnmark = marked();
-    actions().askMarkPattern('left', true, '*');
+    actions().askMarkPattern('left', true, '');
     filterSide('left', 'b');
-    actions().markPattern('*');
+    actions().markPattern({
+      query: '.',
+      options: { ...plainSearch, regex: true },
+    });
     const filtered = marked();
     filterSide('left', undefined);
-    actions().askMarkPattern('left', true, '*');
+    actions().askMarkPattern('left', true, '');
     actions().cancelMarkPattern();
-    actions().markPattern('*');
+    actions().markPattern({
+      query: '.',
+      options: { ...plainSearch, regex: true },
+    });
     const afterCancel = marked();
-    actions().askMarkPattern('left', true, '*');
+    actions().askMarkPattern('left', true, '');
     receive(withFiles(`${left.folder}/sub`, 'd.jpg'));
 
     assert.deepStrictEqual(asked, {
@@ -176,10 +185,11 @@ suite('Commander store', () => {
       side: 'left',
       folder: left.folder,
       mark: true,
-      initial: '*.png',
+      search: { query: '.png', options: plainSearch },
+      fresh: true,
     });
     assert.deepStrictEqual(afterMark, ['a.jpg', 'c.jpg']);
-    assert.strictEqual(fromLast, '*.jpg');
+    assert.deepStrictEqual(fromLast, { query: '.jpg', options: plainSearch });
     assert.deepStrictEqual(afterUnmark, ['c.jpg']);
     assert.deepStrictEqual(filtered.toSorted(), ['b.png', 'c.jpg']);
     assert.deepStrictEqual(afterCancel.toSorted(), ['b.png', 'c.jpg']);

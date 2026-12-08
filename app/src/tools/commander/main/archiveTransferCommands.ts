@@ -40,6 +40,18 @@ export interface TransferCommandsHost {
     selecting?: string,
   ) => Promise<void>;
   readonly releaseArchives: (candidates: readonly string[]) => void;
+  readonly removeSearched?: (
+    tab: string,
+    side: Side,
+    pane: Pane,
+    names: readonly string[],
+  ) => void;
+  readonly refreshSearch?: (
+    page: Page,
+    tab: string,
+    side: Side,
+    pane: Pane,
+  ) => void;
 }
 
 export interface ArchiveTransferCommandsAccess {
@@ -288,9 +300,21 @@ export class ArchiveTransferCommands {
     if (kept.length === 0 || found === undefined) {
       return;
     }
-    const { archive, inner, paths, withoutFolders, files, bytes, encrypted } =
-      found;
-    const alike = withoutFolders ? nameShared(kept, platform) : undefined;
+    const {
+      archive,
+      inner,
+      names: chosen,
+      paths,
+      withoutFolders,
+      extractedPaths,
+      files,
+      bytes,
+      encrypted,
+    } = found;
+    const alike =
+      withoutFolders || extractedPaths !== undefined
+        ? nameShared(chosen, platform)
+        : undefined;
     if (alike !== undefined) {
       this.host.refuse(page, strings.commander.namesAlike(alike));
       return;
@@ -338,16 +362,17 @@ export class ArchiveTransferCommands {
             paths,
             depth: inner.length,
             withoutFolders,
+            ...(extractedPaths !== undefined && { extractedPaths }),
             files,
             bytes,
-            roots: branchesNamed(archive, inner, kept),
+            roots: branchesNamed(archive, inner, chosen),
             platform,
           },
           into,
           move,
           {
             ...options,
-            free: kept
+            free: chosen
               .filter((name) => !clashing.includes(name))
               .map((name) => path.basename(name)),
           },
@@ -374,14 +399,16 @@ export class ArchiveTransferCommands {
       archives,
       archive,
       inner,
+      names: chosen,
       paths,
       withoutFolders,
+      extractedPaths,
       files,
       bytes,
       encrypted,
     } = found;
     if (
-      await landsOnArchive(names, target, archive.file, this.access.platform)
+      await landsOnArchive(chosen, target, archive.file, this.access.platform)
     ) {
       this.host.refuse(page, strings.commander.overItsArchive(archive.file));
       return;
@@ -410,11 +437,12 @@ export class ArchiveTransferCommands {
           paths,
           depth: inner.length,
           withoutFolders,
+          ...(extractedPaths !== undefined && { extractedPaths }),
           files,
           bytes,
           ...(move && {
             moving: {
-              roots: branchesNamed(archive, inner, names),
+              roots: branchesNamed(archive, inner, chosen),
               platform: this.access.platform,
             },
           }),

@@ -226,6 +226,7 @@ suite('Release build', { timeout: 30_000 }, () => {
       'dist/gitSpawner.js',
       'dist/commitReader.js',
       'dist/sizeWorker.js',
+      'dist/searchWorker.js',
       'dist/hashWorker.js',
       'dist/patternWorker.js',
       'dist/shellMenuWorker.js',

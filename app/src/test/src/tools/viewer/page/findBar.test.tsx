@@ -12,6 +12,7 @@ const searched = (asked: unknown[], matches = 9): ViewerSearch => ({
   found: { current: 3, matches, searching: false },
   search: (query) => asked.push({ query }),
   choose: (options) => asked.push({ options }),
+  searchFor: (search) => asked.push({ search }),
   step: (by) => asked.push({ step: by }),
 });
 

@@ -1,5 +1,6 @@
 import type { Page } from '../../../shell/main/toolContract';
 import { type Entry, type FlatProgress } from '../shared/protocol';
+import type { FileSearch, SearchProgress } from '../shared/search';
 import { isSide, sides, type Side } from '../shared/sides';
 import type { FlatTree } from './flatTree';
 import type { Duplicates } from './duplicates';
@@ -21,6 +22,19 @@ export interface Flat {
   flushed: number;
 }
 
+export interface ActiveSearch {
+  readonly walk: number;
+  readonly query: FileSearch;
+  readonly items: Map<string, Entry>;
+  readonly byFolder: Map<string, Entry[]>;
+  readonly dirty: Set<string>;
+  readonly controller: AbortController;
+  progress: SearchProgress;
+  told: SearchProgress | undefined;
+  flushing: NodeJS.Timeout | undefined;
+  flushed: number;
+}
+
 export interface Sizing {
   readonly sizes: FolderSizes;
   flushing: NodeJS.Timeout | undefined;
@@ -30,6 +44,7 @@ export interface Sizing {
 export interface Pane {
   folder: string;
   flat?: Flat | undefined;
+  search?: ActiveSearch | undefined;
   sizing?: Sizing | undefined;
   duplicates?: Duplicating | undefined;
   hidden?: readonly boolean[] | undefined;

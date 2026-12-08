@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import type { Koffi } from '../../../../../lib/main/koffiDefinitions';
 import { comIn } from '../../../../../tools/commander/main/windowsComIn';
-import { cloudFilesIn } from '../../../../../tools/commander/main/windowsCloudFiles';
+import { cloudFilesIn } from '../../../../../tools/commander/main/windowsCloudFilesIn';
 import { shellMenus } from '../../../../../tools/commander/main/windowsShellMenu';
 
 function runCloudFiles(config: {

@@ -49,6 +49,7 @@ export class SideSizes {
     if (
       shown === undefined ||
       shown.pane.flat !== undefined ||
+      shown.pane.search !== undefined ||
       !Array.isArray(names) ||
       names.length === 0 ||
       !names.every(

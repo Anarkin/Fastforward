@@ -1,3 +1,4 @@
+import { noSearch, plainSearch } from '../../../lib/shared/searchOptions';
 import { folderKey } from '../shared/paths';
 import { type CommanderToHost } from '../shared/protocol';
 import { otherSide, type Side } from '../shared/sides';
@@ -35,9 +36,14 @@ export type DialogActions = Pick<
   | 'askMarkPattern'
   | 'markPattern'
   | 'cancelMarkPattern'
+  | 'keepMarkSearch'
   | 'askPack'
   | 'pack'
   | 'cancelPack'
+  | 'askSearch'
+  | 'searchFiles'
+  | 'cancelSearch'
+  | 'keepSearchForm'
   | 'answerClash'
   | 'stopTransfer'
   | 'hideTransfer'
@@ -217,24 +223,36 @@ export function dialogActions({
             side,
             folder,
             mark,
-            initial: get().lastPattern ?? suggested,
+            search: get().lastPattern ?? {
+              query: suggested,
+              options: plainSearch,
+            },
+            fresh: true,
           },
         }),
       ),
-    markPattern: (pattern) => {
-      const { markingPattern, view } = get();
+    markPattern: (search) => {
+      const { markingPattern } = get();
       if (markingPattern === undefined) {
         return;
       }
-      set({ markingPattern: undefined, lastPattern: pattern });
+      set({ markingPattern: undefined, lastPattern: search });
       const { rows } = shownRowsOf(get(), markingPattern.side);
       get().mark(
         markingPattern.side,
-        keysMatching(rows, pattern, view.platform),
+        keysMatching(rows, search),
         markingPattern.mark,
       );
     },
     cancelMarkPattern: () => set({ markingPattern: undefined }),
+    keepMarkSearch: (search) =>
+      set((state) => {
+        if (state.markingPattern === undefined) {
+          return state;
+        }
+        const { fresh: _fresh, ...markingPattern } = state.markingPattern;
+        return { markingPattern: { ...markingPattern, search } };
+      }),
     askPack: (side, names) =>
       onDisk(side, (tab, folder) => {
         const other = get().view.panes[otherSide(side)];
@@ -323,6 +341,53 @@ export function dialogActions({
       });
     },
     cancelPack: () => set({ packing: undefined }),
+    askSearch: (side) =>
+      onPane(side, (tab, folder) => {
+        const { view, lastSearch } = get();
+        const pane = view.panes[side];
+        const archive = pane?.archive;
+        set({
+          searching: {
+            tab,
+            side,
+            folder,
+            ...(archive !== undefined && { archive }),
+            fresh: true,
+            form: {
+              folder,
+              names: lastSearch?.names ?? noSearch,
+              findContents:
+                archive === undefined && lastSearch?.findContents === true,
+              contents: lastSearch?.contents ?? noSearch,
+              kind: lastSearch?.kind ?? 'all',
+              subfolders: lastSearch?.subfolders ?? true,
+              includeHidden: lastSearch?.includeHidden ?? view.showHidden,
+              includeOnline: lastSearch?.includeOnline ?? false,
+            },
+          },
+        });
+      }),
+    searchFiles: (targetFolder, search) => {
+      const { searching } = get();
+      if (searching === undefined) {
+        return;
+      }
+      const { tab, side, form } = searching;
+      const { folder: _wasFolder, ...kept } = form;
+      set({ searching: undefined, lastSearch: kept });
+      post({ type: 'search', tab, side, folder: targetFolder, search });
+    },
+    cancelSearch: () => set({ searching: undefined }),
+    keepSearchForm: (change) =>
+      set((state) => {
+        if (state.searching === undefined) {
+          return state;
+        }
+        const { fresh: _fresh, ...searching } = state.searching;
+        return {
+          searching: { ...searching, form: { ...searching.form, ...change } },
+        };
+      }),
     answerClash: (answer, all) => {
       const { transfer } = get();
       if (transfer?.clash !== undefined) {
@@ -379,10 +444,6 @@ export function dialogActions({
             return state.goingTo === undefined
               ? state
               : { goingTo: { ...state.goingTo, typed } };
-          case 'markingPattern':
-            return state.markingPattern === undefined
-              ? state
-              : { markingPattern: { ...state.markingPattern, typed } };
           default:
             return dialog satisfies never;
         }

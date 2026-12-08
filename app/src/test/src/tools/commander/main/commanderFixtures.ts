@@ -10,6 +10,8 @@ import type {
 import type { Side } from '../../../../../tools/commander/shared/sides';
 import type { ElevatedFileSystem } from '../../../../../tools/commander/main/elevated';
 import type { SizeWalker } from '../../../../../tools/commander/main/sizeWalk';
+import type { SearchWalker } from '../../../../../tools/commander/main/searchWalk';
+import type { Search } from '../../../../../lib/shared/searchOptions';
 import { FakeStore } from '../../../../helpers/fakeStore';
 import { fakeArchives } from './fakeArchives';
 import { fakeShell } from './fakeShell';
@@ -154,6 +156,8 @@ export function commander(
     archiveTests,
   } = fakeArchives();
   const counting: { walker: SizeWalker | undefined } = { walker: undefined };
+  const searching: { walker: SearchWalker | undefined } = { walker: undefined };
+  const viewedFound: { readonly file: string; readonly search: Search }[] = [];
   const tool = new CommanderTool({
     fileSystem: () => Promise.resolve(fileSystem),
     settings: () => settings,
@@ -319,6 +323,13 @@ export function commander(
     get sizeWalker() {
       return counting.walker;
     },
+    get searchWalker() {
+      return searching.walker;
+    },
+    viewFound: (_page, file, search) => {
+      viewedFound.push({ file, search });
+      return Promise.resolve();
+    },
     root,
     home: at('work'),
     variable: (name) => (name === 'WORK' ? at('work') : undefined),
@@ -475,6 +486,8 @@ export function commander(
     releasedArchives,
     archiveTests,
     counting,
+    searching,
+    viewedFound,
   };
 }
 

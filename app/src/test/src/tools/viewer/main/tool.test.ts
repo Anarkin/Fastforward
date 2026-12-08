@@ -9,6 +9,7 @@ import { pathParts } from '../../../../../lib/shared/pathParts';
 import { strings } from '../../../../../lib/shared/strings';
 import { viewedFileUrl } from '../../../../../tools/viewer/shared/files';
 import { webImageUrl } from '../../../../../tools/viewer/shared/webImages';
+import { plainSearch } from '../../../../../lib/shared/searchOptions';
 
 const hash = '0123456789abcdef0123456789abcdef01234567';
 const otherHash = 'fedcba9876543210fedcba9876543210fedcba98';
@@ -431,5 +432,36 @@ suite('Viewer tool', () => {
       assert.strictEqual(allowed.status, 200, address);
     }
     assert.deepStrictEqual(fetched, [badge, spaced, utf16Badge, versionBadge]);
+  });
+
+  test('sends a search from Alt+F7 to the viewer once when opening the file via viewFound', async () => {
+    const notes = path.join(opened, 'notes.txt');
+    fs.writeFileSync(notes, 'hello world');
+    const { tool, page } = viewer();
+    const search = {
+      query: 'world',
+      options: { ...plainSearch, caseSensitive: true },
+    };
+
+    await tool.viewFound(page, notes, search);
+    await tool.show(page, { id: '3', tool: 'viewer', root: notes });
+    await tool.show(page, { id: '3', tool: 'viewer', root: notes });
+
+    assert.deepStrictEqual(page.of('show'), [
+      { type: 'show', tab: '3', file: notes, search },
+      { type: 'show', tab: '3', file: notes },
+    ]);
+
+    if (process.platform === 'win32') {
+      const upper = notes.toUpperCase();
+      await tool.viewFound(page, upper, search);
+      await tool.show(page, { id: '3', tool: 'viewer', root: notes });
+      assert.deepStrictEqual(page.of('show').at(-1), {
+        type: 'show',
+        tab: '3',
+        file: notes,
+        search,
+      });
+    }
   });
 });

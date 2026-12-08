@@ -1,7 +1,8 @@
-import type { SearchOptions } from '../../../lib/shared/searchOptions';
+import type { Search, SearchOptions } from '../../../lib/shared/searchOptions';
 import type { IconSource } from '../shared/icons';
 import type { PackFormat, PackLevel, ZipCipher } from '../shared/packing';
 import type { CommanderToWebview } from '../shared/protocol';
+import type { FileSearch, SearchKind } from '../shared/search';
 import type { FolderCommand } from '../../../lib/shared/folderCommands';
 import type { Side } from '../shared/sides';
 import type { ColumnWidths, SizedColumn } from '../shared/columnWidths';
@@ -95,18 +96,39 @@ interface MakingFolder {
 }
 
 type TypedDialog =
-  | 'makingFolder'
-  | 'makingFile'
-  | 'renaming'
-  | 'copyingAs'
-  | 'goingTo'
-  | 'markingPattern';
+  'makingFolder' | 'makingFile' | 'renaming' | 'copyingAs' | 'goingTo';
 
 type GoingTo = MakingFolder;
 
-interface MarkingPattern extends MakingFolder {
+interface MarkingPattern {
+  readonly tab: string;
+  readonly side: Side;
+  readonly folder: string;
   readonly mark: boolean;
-  readonly initial: string;
+  readonly search: Search;
+  readonly fresh?: true;
+}
+
+interface SearchForm {
+  readonly folder: string;
+  readonly names: Search;
+  readonly findContents: boolean;
+  readonly contents: Search;
+  readonly kind: SearchKind;
+  readonly subfolders: boolean;
+  readonly includeHidden: boolean;
+  readonly includeOnline: boolean;
+}
+
+type LastSearch = Omit<SearchForm, 'folder'>;
+
+interface Searching {
+  readonly tab: string;
+  readonly side: Side;
+  readonly folder: string;
+  readonly archive?: string;
+  readonly form: SearchForm;
+  readonly fresh?: true;
 }
 
 interface NoAccess {
@@ -140,7 +162,9 @@ export interface CommanderSource {
   readonly copyingAs: CopyingAs | undefined;
   readonly goingTo: GoingTo | undefined;
   readonly markingPattern: MarkingPattern | undefined;
-  readonly lastPattern: string | undefined;
+  readonly lastPattern: Search | undefined;
+  readonly searching: Searching | undefined;
+  readonly lastSearch: LastSearch | undefined;
   readonly packing: Packing | undefined;
   readonly parked: ReadonlyMap<string, ParkedDialogs>;
   readonly clashAll:
@@ -173,6 +197,7 @@ type DialogKeys =
   | 'copyingAs'
   | 'goingTo'
   | 'markingPattern'
+  | 'searching'
   | 'packing';
 
 export type ParkedDialogs = {
@@ -260,13 +285,18 @@ export interface CommanderActions {
     mark: boolean,
     suggested: string,
   ) => void;
-  readonly markPattern: (pattern: string) => void;
+  readonly markPattern: (search: Search) => void;
   readonly cancelMarkPattern: () => void;
+  readonly keepMarkSearch: (search: Search) => void;
   readonly goTo: (to: string) => void;
   readonly cancelGoTo: () => void;
   readonly askPack: (side: Side, names: readonly string[]) => void;
   readonly pack: (answer: PackAnswer) => void;
   readonly cancelPack: () => void;
+  readonly askSearch: (side: Side) => void;
+  readonly searchFiles: (folder: string, search: FileSearch) => void;
+  readonly cancelSearch: () => void;
+  readonly keepSearchForm: (change: Partial<SearchForm>) => void;
   readonly keepTyped: (dialog: TypedDialog, typed: KeptTyped) => void;
   readonly keepPasswordTyped: (typed: KeptTyped) => void;
   readonly keepPackForm: (change: Partial<PackForm>) => void;
@@ -323,6 +353,8 @@ export const commanderDefaults: CommanderSource = {
   goingTo: undefined,
   markingPattern: undefined,
   lastPattern: undefined,
+  searching: undefined,
+  lastSearch: undefined,
   packing: undefined,
   parked: new Map(),
   clashAll: undefined,

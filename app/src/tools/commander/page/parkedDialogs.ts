@@ -11,6 +11,7 @@ export const dialogSlots = [
   'copyingAs',
   'goingTo',
   'markingPattern',
+  'searching',
   'packing',
 ] as const;
 
@@ -113,6 +114,9 @@ export function settledDialogs(
         parking.markingPattern = dialog;
       },
     ),
+    searching: settle(state.searching, back.searching, (parking, dialog) => {
+      parking.searching = dialog;
+    }),
     packing: settle(state.packing, back.packing, (parking, dialog) => {
       parking.packing = dialog;
     }),

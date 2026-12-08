@@ -1,4 +1,5 @@
 import { inThread, type PatternSearch } from '../../../lib/main/patternSearch';
+import type { Search } from '../../../lib/shared/searchOptions';
 import type { FileTabSize } from '../../../lib/shared/tabSize';
 import {
   viewerToHostDecoder,
@@ -30,6 +31,7 @@ import { strings } from '../../../lib/shared/strings';
 import { shortHash } from '../../../lib/shared/hashes';
 import type { FileVersion } from '../../../shell/main/savedTabs';
 import { fs } from '../../../lib/main/files';
+import { sameRoot } from '../../../lib/main/paths';
 import { reasonOf } from '../../../lib/main/reasons';
 import type { Reach } from '../../../lib/main/webReach';
 import { MarkdownWebImages, webImage } from './webImages';
@@ -79,6 +81,7 @@ export class ViewerTool implements Tool {
     string,
     { readonly byte: number; readonly encoding?: TextEncoding }
   >();
+  private readonly searches = new Map<string, Search>();
 
   constructor(private readonly access: ViewerAccess) {
     this.pdfPlaces = new ViewedPdfPlaces(access, this.pages);
@@ -134,6 +137,8 @@ export class ViewerTool implements Tool {
     }
     const start =
       tab.version === undefined ? this.starts.get(tab.root) : undefined;
+    const search =
+      tab.version === undefined ? this.takeSearch(tab.root) : undefined;
     if (tab.version === undefined) {
       this.starts.delete(tab.root);
     }
@@ -144,6 +149,7 @@ export class ViewerTool implements Tool {
       ...(tab.version !== undefined && { version: tab.version.rev }),
       ...(start !== undefined && { at: start.byte }),
       ...(start?.encoding !== undefined && { encoding: start.encoding }),
+      ...(search !== undefined && { search }),
     });
     const read =
       tab.version === undefined
@@ -167,6 +173,22 @@ export class ViewerTool implements Tool {
       this.starts.set(file, start);
     }
     await this.shell.open(page, 'viewer', [file], true);
+  }
+
+  async viewFound(page: Page, file: string, search: Search): Promise<void> {
+    this.takeSearch(file);
+    this.searches.set(file, search);
+    await this.shell.open(page, 'viewer', [file], true);
+  }
+
+  private takeSearch(file: string): Search | undefined {
+    for (const [key, search] of this.searches) {
+      if (sameRoot(key, file)) {
+        this.searches.delete(key);
+        return search;
+      }
+    }
+    return undefined;
   }
 
   private async listVersions(

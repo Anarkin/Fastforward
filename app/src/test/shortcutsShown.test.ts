@@ -143,6 +143,7 @@ const keysAlone: readonly string[] = [
   'commanderKeymap.paste',
   'commanderKeymap.renameItem',
   'commanderKeymap.reread',
+  'commanderKeymap.searchFiles',
   'commanderKeymap.selectItem',
   'commanderKeymap.showHidden',
   'commanderKeymap.side',

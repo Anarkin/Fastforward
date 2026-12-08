@@ -1,12 +1,14 @@
 import * as path from 'node:path';
+import { fs } from '../../../lib/main/files';
+import { isMissing } from '../../../lib/main/missing';
 import { isUnknownArray } from '../../../lib/shared/objects';
 import { strings } from '../../../lib/shared/strings';
 import type { Page } from '../../../shell/main/toolContract';
 import { parentFolder, isDrop, type CommanderToHost } from '../shared/protocol';
-import { otherSide, sides as bothSides } from '../shared/sides';
+import { otherSide, sides as bothSides, type Side } from '../shared/sides';
 import { folderKey } from '../shared/paths';
 import type { ConnectTransfer, TransferAsk, Transfers } from './transfers';
-import { type Sides } from './sides';
+import { type ActiveSearch, type Pane, type Sides } from './sides';
 import { listedIn } from './listedEntries';
 import { parentOf } from './folderPaths';
 import type { ArchiveAccess } from './archives';
@@ -285,7 +287,7 @@ export class TransferCommands {
       ) {
         continue;
       }
-      if (pane.flat === undefined) {
+      if (pane.flat === undefined && pane.search === undefined) {
         void this.host
           .shell()
           .track(
@@ -299,8 +301,10 @@ export class TransferCommands {
               key(pane.folder) === key(folder) ? archive.select : undefined,
             ),
           );
-      } else {
+      } else if (pane.flat !== undefined) {
         pane.flat.tree.changedAll();
+      } else if (pane.search !== undefined) {
+        this.host.refreshSearch?.(page, tab, side, pane);
       }
     }
     const changes = (each: string) =>
@@ -308,11 +312,11 @@ export class TransferCommands {
       key(each) === key(plan.target);
     for (const side of bothSides) {
       const pane = panes[side];
-      const { flat } = pane;
+      const { flat, search } = pane;
       if (!changes(pane.folder)) {
         continue;
       }
-      if (flat === undefined) {
+      if (flat === undefined && search === undefined) {
         const copied =
           plan.as !== undefined && key(pane.folder) === key(plan.target)
             ? plan.as
@@ -332,16 +336,60 @@ export class TransferCommands {
           );
         continue;
       }
-      if (plan.move && key(pane.folder) === key(folder)) {
-        for (const name of names) {
-          flat.tree.changed(name);
+      if (search !== undefined) {
+        if (pane.archive !== undefined) {
+          if (
+            archive === undefined ||
+            key(pane.archive) !== key(archive.file)
+          ) {
+            this.host.refreshSearch?.(page, tab, side, pane);
+          }
+        } else if (plan.move && key(pane.folder) === key(folder)) {
+          void this.host
+            .shell()
+            .track(
+              this.removeGoneSearched(tab, side, pane, search, folder, names),
+            );
+        }
+        continue;
+      }
+      if (flat !== undefined) {
+        if (plan.move && key(pane.folder) === key(folder)) {
+          for (const name of names) {
+            flat.tree.changed(name);
+          }
+        }
+        if (key(pane.folder) === key(plan.target)) {
+          for (const source of plan.sources) {
+            flat.tree.changed(plan.as ?? path.basename(source));
+          }
         }
       }
-      if (key(pane.folder) === key(plan.target)) {
-        for (const source of plan.sources) {
-          flat.tree.changed(plan.as ?? path.basename(source));
+    }
+  }
+
+  private async removeGoneSearched(
+    tab: string,
+    side: Side,
+    pane: Pane,
+    search: ActiveSearch,
+    folder: string,
+    names: readonly string[],
+  ): Promise<void> {
+    const gone: string[] = [];
+    await Promise.all(
+      names.map(async (name) => {
+        try {
+          await fs.promises.lstat(path.join(folder, name));
+        } catch (error) {
+          if (isMissing(error)) {
+            gone.push(name);
+          }
         }
-      }
+      }),
+    );
+    if (pane.search === search && gone.length > 0) {
+      this.host.removeSearched?.(tab, side, pane, gone);
     }
   }
 }

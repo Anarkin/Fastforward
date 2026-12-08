@@ -113,7 +113,8 @@ export class ArchiveCommands {
           job,
           file: archive.file,
           ...(select !== undefined &&
-            shown.pane.flat === undefined && { select }),
+            shown.pane.flat === undefined &&
+            shown.pane.search === undefined && { select }),
         },
       },
       archiveJob(path.basename(archive.file), async (options) => {

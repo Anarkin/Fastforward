@@ -59,6 +59,16 @@ export function received(
       });
       return view === state.view ? state : { view };
     }
+    case 'searchFiles': {
+      const view = reduceView(state.view, {
+        type: 'searchProgress',
+        tab: message.tab,
+        side: message.side,
+        walk: message.walk,
+        progress: message.progress,
+      });
+      return view === state.view ? state : { view };
+    }
     case 'show':
     case 'hide': {
       const view = reduceView(state.view, message);

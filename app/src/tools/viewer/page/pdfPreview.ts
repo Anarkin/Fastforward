@@ -137,6 +137,7 @@ export function usePdfPreview(tab: string | undefined) {
       found: pdfFound(found),
       search: (next: string) => searchFor({ query: next, options }),
       choose: (next: SearchOptions) => searchFor({ query, options: next }),
+      searchFor,
       step: (by: 1 | -1) => shown.current?.find(query, options, by),
     },
   };

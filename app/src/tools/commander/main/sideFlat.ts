@@ -44,6 +44,7 @@ export interface SideFlatHost {
     how: Listing,
   ) => Promise<void>;
   readonly endSizing: (pane: Pane) => void;
+  readonly endSearch?: (pane: Pane) => void;
   readonly flatRead: (pane: Pane) => void;
 }
 
@@ -62,7 +63,7 @@ function sameProgress(
   );
 }
 
-function inParts(folders: readonly FlatFolder[]): FlatFolder[][] {
+export function inParts(folders: readonly FlatFolder[]): FlatFolder[][] {
   const parts: FlatFolder[][] = [];
   let part: FlatFolder[] = [];
   let entries = 0;
@@ -114,6 +115,7 @@ export class SideFlat {
 
   startFlat(page: Page, { tab, side, pane }: ShownPane): void {
     this.endFlat(pane);
+    this.host.endSearch?.(pane);
     this.host.endSizing(pane);
     const watching = this.sides.shown.get(page)?.watching;
     watching?.get(side)?.stop();

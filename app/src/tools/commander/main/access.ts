@@ -1,4 +1,7 @@
 import type { DriveSpace } from '../shared/protocol';
+import type { Page } from '../../../shell/main/toolContract';
+import type { PatternSearch } from '../../../lib/main/patternSearch';
+import type { Search } from '../../../lib/shared/searchOptions';
 import type { Store } from '../../../lib/main/stateStore';
 import type { Sentence } from '../../../lib/shared/sentences';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
@@ -13,6 +16,7 @@ import type { ArchiveAccess } from './archives';
 import type { ElevatedFileSystem } from './elevated';
 import type { ConnectTransfer } from './transfers';
 import type { SizeWalker } from './sizeWalk';
+import type { SearchWalker } from './searchWalk';
 import type { Thumbnails } from './thumbnailServing';
 import type { Stock } from './originals';
 
@@ -67,6 +71,14 @@ export interface CommanderAccess {
   readonly viewedCopies?: string | undefined;
   readonly sizeWalker?:
     (SizeWalker & { readonly close?: () => void }) | undefined;
+  readonly searchWalker?:
+    (SearchWalker & { readonly close?: () => void }) | undefined;
+  readonly patterns?: PatternSearch;
+  readonly viewFound?: (
+    page: Page,
+    file: string,
+    search: Search,
+  ) => Promise<void>;
   readonly root: string;
   readonly home?: string;
   readonly variable?: (name: string) => string | undefined;

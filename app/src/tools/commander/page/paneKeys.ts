@@ -288,8 +288,8 @@ export function paneKey(
         mark: byPattern,
         suggested:
           row?.entry !== undefined && row.extension !== ''
-            ? `*.${row.extension}`
-            : '*',
+            ? `.${row.extension}`
+            : '',
       },
     };
   }

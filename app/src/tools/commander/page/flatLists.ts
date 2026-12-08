@@ -295,6 +295,10 @@ export class FlatLists {
   }
 }
 
+export function searchListKey(tab: string, side: Side): string {
+  return `search ${filterKey(tab, side)}`;
+}
+
 export function flatPanesOf({ tab, panes, kept }: CommanderView): Set<string> {
   const flat = new Set<string>();
   const add = (
@@ -302,8 +306,14 @@ export function flatPanesOf({ tab, panes, kept }: CommanderView): Set<string> {
     sidesOf: Readonly<Record<Side, PaneView | undefined>>,
   ) => {
     for (const side of sides) {
-      if (each !== undefined && sidesOf[side]?.flat !== undefined) {
+      if (each === undefined) {
+        continue;
+      }
+      if (sidesOf[side]?.flat !== undefined) {
         flat.add(filterKey(each, side));
+      }
+      if (sidesOf[side]?.search !== undefined) {
+        flat.add(searchListKey(each, side));
       }
     }
   };

@@ -2,12 +2,9 @@ import {
   markBytesOf,
   startsWithMark,
   markCharacter,
-} from '../../../components/encodings/shared/byteOrderMarks';
-import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
-import {
-  codingOf,
-  type TextCoding,
-} from '../../../components/encodings/main/textCodings';
+} from '../shared/byteOrderMarks';
+import type { TextEncoding } from '../shared/textEncodings';
+import { codingOf, type TextCoding } from './textCodings';
 import type { ReadBytes } from '../../../lib/main/fileBlocks';
 import {
   maxMatches,

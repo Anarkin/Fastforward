@@ -14,12 +14,14 @@ export function PathTitle({
   file = false,
   looks,
   flat = false,
+  search = false,
   duplicates = false,
 }: {
   readonly path: string;
   readonly file?: boolean;
   readonly looks?: PartLooks;
   readonly flat?: boolean;
+  readonly search?: boolean;
   readonly duplicates?: boolean;
 }) {
   const parts = usePathParts(path, { file, ...(looks && { looks }) });
@@ -47,6 +49,9 @@ export function PathTitle({
             </PathPart>
           )}
           {flat && <span className="path-flat">{flatSuffixOf(path)}</span>}
+          {search && (
+            <span className="path-search">{strings.commander.searchTag}</span>
+          )}
           {duplicates && (
             <span className="path-duplicates">
               {strings.commander.duplicatesTag}

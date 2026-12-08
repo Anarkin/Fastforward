@@ -23,6 +23,7 @@ export type FileCommandsAccess = Pick<
   | 'cloneInto'
   | 'initRepository'
   | 'editRefusal'
+  | 'viewFound'
 >;
 
 export interface FileCommandsHost {
@@ -36,6 +37,7 @@ export interface FileCommandsHost {
     fallback?: string,
     selecting?: string,
   ) => Promise<void>;
+  readonly endSearch?: (pane: Pane) => void;
 }
 
 export class FileCommands {
@@ -56,6 +58,11 @@ export class FileCommands {
     }
     const { folder } = shown.pane;
     if (name === parentFolder) {
+      if (shown.pane.search !== undefined) {
+        this.host.endSearch?.(shown.pane);
+        await this.host.list(page, shown.tab, shown.side, folder, 'show');
+        return;
+      }
       const parent = parentOf(folder);
       if (parent !== undefined) {
         await this.host.list(page, shown.tab, shown.side, parent, 'visit');
@@ -124,9 +131,13 @@ export class FileCommands {
       return;
     }
     if (shown.pane.archive === undefined) {
-      await this.host
-        .shell()
-        .openView(page, path.join(shown.pane.folder, name));
+      const file = path.join(shown.pane.folder, name);
+      const contents = shown.pane.search?.query.contents;
+      if (contents !== undefined && this.access.viewFound !== undefined) {
+        await this.access.viewFound(page, file, contents);
+        return;
+      }
+      await this.host.shell().openView(page, file);
       return;
     }
     await this.copies.viewInArchive(page, shown, name);

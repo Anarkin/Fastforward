@@ -3,7 +3,11 @@ import { labelled, labelTip, tip } from './tips';
 import type { InputHTMLAttributes, KeyboardEvent, RefObject } from 'react';
 import type { SearchOptions } from '../shared/searchOptions';
 import { strings } from '../shared/strings';
-import { matchCount, type MatchesFound } from '../shared/textMatches';
+import {
+  matchCount,
+  validSearch,
+  type MatchesFound,
+} from '../shared/textMatches';
 import { CloseIcon, NextIcon, PreviousIcon } from './icons';
 import { focusNameAttribute } from './viewFocus';
 import { Toolbar } from './toolbar';
@@ -39,11 +43,13 @@ type ComboboxProps = Pick<
 function SearchToggles({
   options,
   compact,
+  disabled,
   noRegex,
   onOptions,
 }: {
   options: SearchOptions;
   compact: boolean;
+  disabled: boolean;
   noRegex: string | undefined;
   onOptions: (options: SearchOptions) => void;
 }) {
@@ -55,10 +61,11 @@ function SearchToggles({
         return (
           <button
             key={option}
+            type="button"
             className={`search-toggle${pressed ? ' active' : ''}`}
             {...labelTip(off ? noRegex : title)}
             aria-pressed={pressed}
-            disabled={off}
+            disabled={disabled || off}
             tabIndex={compact ? -1 : undefined}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() =>
@@ -74,6 +81,7 @@ function SearchToggles({
 }
 
 export function SearchBar({
+  id,
   query,
   font,
   options,
@@ -83,6 +91,7 @@ export function SearchBar({
   input,
   focusName = 'find',
   compact = false,
+  disabled = false,
   noRegex,
   combobox,
   onQuery,
@@ -91,15 +100,17 @@ export function SearchBar({
   onClose,
   onKeyDown,
 }: {
+  id?: string | undefined;
   query: string;
   font: 'monospace' | 'proportional';
   options: SearchOptions;
-  found: MatchesFound;
+  found?: MatchesFound | undefined;
   countTitle?: string | undefined;
   placeholder?: string;
   input?: RefObject<HTMLInputElement | null> | undefined;
   focusName?: string;
   compact?: boolean;
+  disabled?: boolean;
   noRegex?: string | undefined;
   combobox?: ComboboxProps;
   onQuery: (query: string) => void;
@@ -109,11 +120,17 @@ export function SearchBar({
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   const shown = noRegex === undefined ? options : { ...options, regex: false };
-  const count = matchCount(query, shown, found);
+  const count =
+    found !== undefined
+      ? matchCount(query, shown, found)
+      : !disabled && query !== '' && !validSearch(query, shown)
+        ? strings.find.badPattern
+        : '';
   const toggled = (
     <SearchToggles
       options={options}
       compact={compact}
+      disabled={disabled}
       noRegex={noRegex}
       onOptions={onOptions}
     />
@@ -122,13 +139,17 @@ export function SearchBar({
     <Toolbar
       className={`search-bar${font === 'monospace' ? ' monospace' : ''}${compact ? ' compact' : ''}`}
     >
-      <div className={`search-box${query ? ' active' : ''}`}>
+      <div
+        className={`search-box${query ? ' active' : ''}${disabled ? ' disabled' : ''}`}
+      >
         <input
+          id={id}
           ref={input}
           className="search-box-input"
           placeholder={placeholder}
           aria-label={placeholder}
           spellCheck={false}
+          disabled={disabled}
           value={query}
           {...{ [focusNameAttribute]: focusName }}
           {...combobox}
@@ -145,17 +166,19 @@ export function SearchBar({
       {!compact && onStep !== undefined && (
         <Toolbar className="search-steps">
           <button
+            type="button"
             className="nav-button"
             {...labelled(strings.find.previous)}
-            disabled={found.matches === 0}
+            disabled={disabled || (found?.matches ?? 0) === 0}
             onClick={() => onStep(-1)}
           >
             <PreviousIcon />
           </button>
           <button
+            type="button"
             className="nav-button"
             {...labelled(strings.find.next)}
-            disabled={found.matches === 0}
+            disabled={disabled || (found?.matches ?? 0) === 0}
             onClick={() => onStep(1)}
           >
             <NextIcon />
@@ -163,7 +186,12 @@ export function SearchBar({
         </Toolbar>
       )}
       {!compact && onClose !== undefined && (
-        <button className="nav-button" {...closeLabel} onClick={onClose}>
+        <button
+          type="button"
+          className="nav-button"
+          {...closeLabel}
+          onClick={onClose}
+        >
           <CloseIcon />
         </button>
       )}

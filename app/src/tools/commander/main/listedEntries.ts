@@ -31,6 +31,9 @@ export function listedIn(
   pane: Pane | undefined,
   name: unknown,
 ): Entry | undefined {
+  if (pane?.search !== undefined) {
+    return typeof name === 'string' ? pane.search.items.get(name) : undefined;
+  }
   if (pane?.flat === undefined) {
     return entryNamed(pane?.entries, name);
   }

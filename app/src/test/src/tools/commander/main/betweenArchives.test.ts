@@ -361,4 +361,47 @@ suite('Copying from one archive into another', () => {
     assert.deepStrictEqual(calls.at(-1), ['password', source.file]);
     assert.deepStrictEqual(usedPasswords, [undefined, undefined]);
   });
+
+  test('passes per-parent free lists when copying multi-parent archive search results so earlier groups do not trip takenMeanwhile on later groups', async () => {
+    const freeSeen: (readonly string[] | undefined)[] = [];
+    const addedGroups: (readonly string[])[] = [];
+    const base = archivesWith({
+      staged: ['a/sub/inside.txt', 'b/hello.txt'],
+    });
+    const archives: ArchiveAccess = {
+      ...base,
+      addItems: (_archive, _inner, _from, items, options) => {
+        addedGroups.push(items);
+        freeSeen.push(options?.free);
+        return Promise.resolve({ kind: 'packed' });
+      },
+    };
+    const result = await copiedBetween(
+      archives,
+      {
+        archive: source,
+        paths: ['a/sub', 'b/hello.txt'],
+        depth: 0,
+        withoutFolders: false,
+        extractedPaths: [
+          ['a', 'sub'],
+          ['b', 'hello.txt'],
+        ],
+        files: 2,
+        bytes: 20,
+        roots: rootsOf(
+          ['a/sub/inside.txt', 'b/hello.txt'],
+          ['a/sub', 'b/hello.txt'],
+          'linux',
+        ),
+        platform: 'linux',
+      },
+      { archive: target, inner: [] },
+      false,
+      { free: ['sub', 'hello.txt'] },
+    );
+    assert.strictEqual(result.kind, 'packed');
+    assert.deepStrictEqual(addedGroups, [['sub'], ['hello.txt']]);
+    assert.deepStrictEqual(freeSeen, [['sub'], ['hello.txt']]);
+  });
 });

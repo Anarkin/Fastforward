@@ -23,7 +23,7 @@ async function statsOf(
   }
 }
 
-const anyoneRuns = 0o111;
+export const anyoneRuns = 0o111;
 
 async function entryOf(folder: string, found: Dirent): Promise<Entry> {
   const link = found.isSymbolicLink();

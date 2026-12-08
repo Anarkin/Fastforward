@@ -24,7 +24,11 @@ import { watchTree } from '../tools/commander/main/watchTree';
 import { elevatedFileSystem } from '../tools/commander/main/elevated';
 import { transferProcess } from '../tools/commander/main/transferProcess';
 import { sizeWorkers } from '../tools/commander/main/sizeWorkers';
+import { searchWorkers } from '../tools/commander/main/searchWorkers';
 import { hashWorkers } from '../tools/commander/main/hashWorkers';
+import type { PatternSearch } from '../lib/main/patternSearch';
+import type { Search } from '../lib/shared/searchOptions';
+import type { Page } from '../shell/main/toolContract';
 import { sevenZipProgram } from '../tools/commander/main/sevenZip';
 import { sevenZipReaderAt } from '../tools/commander/main/sevenZipReader';
 import {
@@ -58,6 +62,12 @@ export interface CommanderHostDeps {
     file: string,
     named?: string,
   ) => Promise<Sentence | undefined>;
+  readonly patterns?: PatternSearch;
+  readonly viewFound?: (
+    page: Page,
+    file: string,
+    search: Search,
+  ) => Promise<void>;
 }
 
 export function commanderToolOf({
@@ -72,12 +82,13 @@ export function commanderToolOf({
   archiveWork,
   viewedFiles,
   editRefusal,
+  patterns,
+  viewFound,
 }: CommanderHostDeps): CommanderTool {
   const contentReader = hashWorkers(dist);
-  const sizeWalker = sizeWorkers(
-    dist,
-    process.platform === 'win32' ? unpackedKoffi() : undefined,
-  );
+  const koffi = process.platform === 'win32' ? unpackedKoffi() : undefined;
+  const sizeWalker = sizeWorkers(dist, koffi);
+  const searchWalker = searchWorkers(dist, koffi);
   return new CommanderTool({
     fileSystem: () => fileSystemFor(process.platform),
     codePage: () => systemCodePage(process.platform),
@@ -197,6 +208,9 @@ export function commanderToolOf({
     connectTransfer: transferProcess(path.join(dist, 'transferHost.js'), log),
     ...(contentReader !== undefined && { contentReader }),
     ...(sizeWalker !== undefined && { sizeWalker }),
+    ...(searchWalker !== undefined && { searchWalker }),
+    ...(patterns !== undefined && { patterns }),
+    ...(viewFound !== undefined && { viewFound }),
     root: rootFolder(process.platform, process.env),
     home: os.homedir(),
     variable: pathVariable(process.env, process.platform),

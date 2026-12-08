@@ -1,7 +1,10 @@
 import type { FileTabSize } from '../../../lib/shared/tabSize';
 import type { ListedVersions } from '../../../components/versions/shared/versions';
 import type { Sentence } from '../../../lib/shared/sentences';
-import { strictSearchOptionsSchema } from '../../../lib/shared/searchOptions';
+import {
+  strictSearchOptionsSchema,
+  type Search,
+} from '../../../lib/shared/searchOptions';
 import {
   textEncodings,
   type TextEncoding,
@@ -136,6 +139,7 @@ export type ViewerToWebview =
       readonly version?: string;
       readonly at?: number;
       readonly encoding?: TextEncoding;
+      readonly search?: Search;
     }
   | ({
       readonly type: 'versions';

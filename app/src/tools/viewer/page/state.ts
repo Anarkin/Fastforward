@@ -1,5 +1,5 @@
 import type { FileTabSize } from '../../../lib/shared/tabSize';
-import type { SearchOptions } from '../../../lib/shared/searchOptions';
+import type { Search, SearchOptions } from '../../../lib/shared/searchOptions';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import type { EncodingChoice } from '../../../components/encodings/page/encodings';
 import type { ByteRange, CopiedAs, ViewerToWebview } from '../shared/protocol';
@@ -27,6 +27,7 @@ export interface ViewerTab {
   readonly cache?: Partial<KeptViewer>;
   readonly pdfZoom?: PdfZoom;
   readonly imageZoom?: ImageZoom;
+  readonly suggestedSearch?: Search;
 }
 
 export interface ViewerSource {
@@ -85,6 +86,7 @@ export interface ViewerActions {
   readonly keepPlace: (tab: string, byte: number) => void;
   readonly keptViewer: (tab: string) => KeptViewer;
   readonly keepViewer: (tab: string, change: Partial<KeptViewer>) => void;
+  readonly consumeSuggestedSearch: (tab: string) => Search | undefined;
   readonly keepTabs: () => void;
   readonly releaseTab: (tab: string) => string | undefined;
   readonly aimAt: (document: string, anchor: string) => void;

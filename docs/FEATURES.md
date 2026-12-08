@@ -257,7 +257,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ✅ Duplicate files — Not inside an archive
 - ✅ Platforms — The drives, the menu of Windows and reading as administrator on Windows only
-- 🟡 Search files — By name alone, through flat view and its filter; not by content, size or date
+- ✅ Search files — By name and text content; not by size or date, and not by content inside an archive
 - 🟡 Cloud files — No thumbnail made of them; not marked
 - 🟡 Command line — Opens the folder in the terminal of the app; no command line of its own
 - ❌ Compare folders

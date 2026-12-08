@@ -7,9 +7,11 @@ import type { LocalFileSystem } from './nodeFileSystem';
 import {
   backupSemantics,
   closeHandleSignature,
+  cloudAttributes,
   createFileSignature,
   directoryAttribute,
   eachOnPage,
+  fileTimeTicksPerMilli,
   fullDirectoryInformation,
   hiddenAttribute,
   invalidHandle,
@@ -23,14 +25,11 @@ import {
   queryDirectorySignature,
   record,
   shareAll,
+  unixEpochInFileTime,
 } from './windowsDirectory';
 import { called } from '../../../lib/main/nativeCalls';
 
 const invalidAttributes = 0xffff_ffff;
-const cloudAttributes = 0x1000 | 0x4_0000 | 0x40_0000;
-
-const unixEpochInFileTime = 116_444_736_000_000_000n;
-const fileTimeTicksPerMilli = 10_000n;
 
 interface Found {
   readonly name: string;

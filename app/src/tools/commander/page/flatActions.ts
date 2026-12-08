@@ -6,6 +6,7 @@ import type { StoreParts } from './dialogActions';
 import {
   FlatLists,
   flatPanesOf,
+  searchListKey,
   type FlatTiming,
   type FlatWorker,
 } from './flatLists';
@@ -42,6 +43,7 @@ export function flatActions(
 ): {
   readonly actions: FlatActions;
   readonly heard: (message: CommanderToWebviewOf<'flatFiles'>) => void;
+  readonly heardSearch: (message: CommanderToWebviewOf<'searchFiles'>) => void;
   readonly reconcile: () => void;
 } {
   const flats = new FlatLists(
@@ -71,32 +73,61 @@ export function flatActions(
       const updates: ViewAction[] = [];
       for (const side of sides) {
         const pane = panes[side];
-        const flat = pane?.flat;
-        if (pane === undefined || flat === undefined) {
+        if (pane === undefined) {
           continue;
         }
-        const key = filterKey(tab, side);
-        flats.ensure(key, flat.walk, pane.parent, {
-          sort: pane.sort,
-          showHidden: view.showHidden,
-          fileColors: view.fileColors,
-          query: filterOf(state, side)?.query ?? '',
-          options: filterOf(state, side)?.options ?? plainSearch,
-        });
-        const built = flats.built(key, flat.walk);
-        if (
-          built !== undefined &&
-          (built.rows !== pane.rows || built.shown !== flat.shown)
-        ) {
-          updates.push({
-            type: 'flatRows',
-            tab,
-            side,
-            walk: flat.walk,
-            rows: built.rows,
-            shown: built.shown,
-            complete: built.complete,
+        const flat = pane.flat;
+        if (flat !== undefined) {
+          const key = filterKey(tab, side);
+          flats.ensure(key, flat.walk, pane.parent, {
+            sort: pane.sort,
+            showHidden: view.showHidden,
+            fileColors: view.fileColors,
+            query: filterOf(state, side)?.query ?? '',
+            options: filterOf(state, side)?.options ?? plainSearch,
           });
+          const built = flats.built(key, flat.walk);
+          if (
+            built !== undefined &&
+            (built.rows !== pane.rows || built.shown !== flat.shown)
+          ) {
+            updates.push({
+              type: 'flatRows',
+              tab,
+              side,
+              walk: flat.walk,
+              rows: built.rows,
+              shown: built.shown,
+              complete: built.complete,
+            });
+          }
+          continue;
+        }
+        const search = pane.search;
+        if (search !== undefined) {
+          const key = searchListKey(tab, side);
+          flats.ensure(key, search.walk, pane.parent, {
+            sort: pane.sort,
+            showHidden: true,
+            fileColors: view.fileColors,
+            query: filterOf(state, side)?.query ?? '',
+            options: filterOf(state, side)?.options ?? plainSearch,
+          });
+          const built = flats.built(key, search.walk);
+          if (
+            built !== undefined &&
+            (built.rows !== pane.rows || built.shown !== search.shown)
+          ) {
+            updates.push({
+              type: 'searchRows',
+              tab,
+              side,
+              walk: search.walk,
+              rows: built.rows,
+              shown: built.shown,
+              complete: built.complete,
+            });
+          }
         }
       }
       if (updates.length > 0) {
@@ -123,6 +154,21 @@ export function flatActions(
       ) {
         flats.files(
           filterKey(message.tab, message.side),
+          message.walk,
+          message.folders,
+        );
+      }
+    },
+    heardSearch: (message) => {
+      const { tab, panes } = get().view;
+      const pane = panes[message.side];
+      if (
+        tab === message.tab &&
+        pane?.search?.walk === message.walk &&
+        pane.folder === message.folder
+      ) {
+        flats.files(
+          searchListKey(message.tab, message.side),
           message.walk,
           message.folders,
         );

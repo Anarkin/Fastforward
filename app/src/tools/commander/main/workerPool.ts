@@ -159,6 +159,21 @@ export function workerPool<Ask, Answer>(
         running.task = undefined;
         if (cooperative) {
           running.draining = true;
+          clearTimeout(running.closeTimer);
+          running.closeTimer = setTimeout(() => {
+            if (!running.draining) {
+              return;
+            }
+            running.draining = false;
+            running.closeTimer = undefined;
+            const at = threads.indexOf(running);
+            if (at !== -1) {
+              threads.splice(at, 1);
+            }
+            void running.worker.terminate();
+            next();
+          }, cooperativeCloseMillis);
+          running.closeTimer.unref();
           task.unanswered('aborted');
           next();
           return;

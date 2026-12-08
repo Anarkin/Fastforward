@@ -1,5 +1,6 @@
 import { folderCommands } from '../../../lib/shared/folderCommands';
 import { packFormats, packLevels, smallestVolume, zipCiphers } from './packing';
+import { fileSearchSchema, type SearchProgress } from './search';
 import { maxColumnWidth, type ColumnWidths } from './columnWidths';
 import type { FileColor } from '../../../lib/shared/fileColors';
 import { sortColumns, type Sorts } from './sorts';
@@ -187,6 +188,7 @@ export const commanderToHostDecoder = tagged(
   typed('hideTransfer', { transfer: integerSchema }),
   typed('reread', paneFields),
   typed('flat', { ...paneFields, flat: flag() }),
+  typed('search', { ...paneFields, folder: text(), search: fileSearchSchema }),
   typed('stopReading', paneFields),
   typed('countSizes', {
     ...paneFields,
@@ -303,6 +305,7 @@ export type CommanderToWebview =
       readonly archive?: string;
       readonly selected: string | undefined;
       readonly flat?: number;
+      readonly search?: number;
       readonly duplicates?: number;
     }
   | {
@@ -336,6 +339,15 @@ export type CommanderToWebview =
       readonly walk: number;
       readonly folders: readonly FlatFolder[];
       readonly progress: FlatProgress;
+    }
+  | {
+      readonly type: 'searchFiles';
+      readonly tab: string;
+      readonly side: Side;
+      readonly folder: string;
+      readonly walk: number;
+      readonly folders: readonly FlatFolder[];
+      readonly progress: SearchProgress;
     }
   | {
       readonly type: 'askPassword';

@@ -4,6 +4,7 @@ import type {
   Entry,
   FlatProgress,
 } from '../shared/protocol';
+import type { SearchProgress } from '../shared/search';
 import type { Sort } from '../shared/sorts';
 import { rowsOf, type Row } from './listing';
 import { selectionAfter, type Selection } from './rowSelection';
@@ -30,6 +31,12 @@ export interface FlatShown {
 interface FlatView {
   readonly walk: number;
   readonly progress: FlatProgress;
+  readonly shown: FlatShown | undefined;
+}
+
+interface SearchView {
+  readonly walk: number;
+  readonly progress: SearchProgress;
   readonly shown: FlatShown | undefined;
 }
 
@@ -63,6 +70,7 @@ export interface PaneView extends Listed {
   readonly repositories: ReadonlySet<string>;
   readonly inRepository?: boolean;
   readonly flat?: FlatView;
+  readonly search?: SearchView;
   readonly duplicates?: DuplicatesView;
   readonly counting: number;
   readonly restored?: true;
@@ -183,7 +191,8 @@ export function withRepositories(
   if (
     pane === undefined ||
     pane.folder !== action.folder ||
-    pane.flat !== undefined
+    pane.flat !== undefined ||
+    pane.search !== undefined
   ) {
     return undefined;
   }
@@ -217,7 +226,8 @@ export function withFolderSizes(
   if (
     pane === undefined ||
     pane.folder !== action.folder ||
-    pane.flat !== undefined
+    pane.flat !== undefined ||
+    pane.search !== undefined
   ) {
     return undefined;
   }

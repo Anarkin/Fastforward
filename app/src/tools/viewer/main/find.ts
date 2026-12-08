@@ -3,7 +3,7 @@ import { postTool, type Page } from '../../../shell/main/toolContract';
 import { maxFindLength, type ViewerToHost } from '../shared/protocol';
 import { isTextEncoding } from '../../../components/encodings/shared/textEncodings';
 import { readingFile } from '../../../lib/main/fileBlocks';
-import { findInFile } from './textFind';
+import { findInFile } from '../../../components/encodings/main/textFind';
 import { isSearchOptions } from '../../../lib/shared/searchOptions';
 import { reasonOf } from '../../../lib/main/reasons';
 import type { ViewerPages } from './pages';

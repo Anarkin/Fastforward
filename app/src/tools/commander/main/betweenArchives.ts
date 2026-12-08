@@ -1,9 +1,10 @@
 import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
-import { sentencesOf } from '../../../lib/shared/sentences';
+import { sentencesOf, type Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
+import { folderKey } from '../shared/paths';
 import { movedOut, presentIn, type Present } from './movedOut';
-import { itemsAt } from './archiveFiles';
+import { itemsAt, itemsNamed } from './archiveFiles';
 import { reasonOf } from '../../../lib/main/reasons';
 import type { ArchiveAccess, OpenedArchive } from './archives';
 import type { Packing } from './archiveReader';
@@ -15,6 +16,7 @@ export interface ItemsOfArchive {
   readonly paths: readonly string[];
   readonly depth: number;
   readonly withoutFolders: boolean;
+  readonly extractedPaths?: readonly (readonly string[])[];
   readonly files: number;
   readonly bytes: number;
   readonly roots: readonly ArchiveBranch[];
@@ -45,12 +47,11 @@ export async function copiedBetween(
     };
   }
   try {
-    const items = await itemsAt(
-      extracted.folder,
-      from.withoutFolders ? 0 : from.depth,
-    );
-    const [first] = items;
-    if (first === undefined) {
+    const items =
+      from.extractedPaths !== undefined
+        ? await itemsNamed(extracted.folder, from.extractedPaths)
+        : await itemsAt(extracted.folder, from.withoutFolders ? 0 : from.depth);
+    if (items.length === 0) {
       return {
         kind: 'refused',
         reason: strings.commander.couldNotExtract(
@@ -58,17 +59,48 @@ export async function copiedBetween(
         ),
       };
     }
-    const added = await archives.addItems(
-      into.archive,
-      into.inner,
-      path.dirname(first),
-      items.map((item) => path.basename(item)),
-      options,
-    );
-    if (added.kind === 'refused' && added.needsPassword === true) {
-      archives.usePassword(into.archive.file, undefined);
+    const groups = new Map<string, string[]>();
+    for (const item of items) {
+      const parent = path.dirname(item);
+      const names = groups.get(parent) ?? [];
+      names.push(path.basename(item));
+      groups.set(parent, names);
     }
-    if (!move || added.kind === 'refused') {
+    const free = options.free;
+    let added: Packing = { kind: 'packed' };
+    const warnings: Sentence[] = [];
+    for (const [parent, names] of groups) {
+      const groupKeys =
+        free === undefined
+          ? undefined
+          : new Set(names.map((name) => folderKey(name, from.platform)));
+      const groupFree =
+        free === undefined || groupKeys === undefined
+          ? undefined
+          : free.filter((name) =>
+              groupKeys.has(folderKey(name, from.platform)),
+            );
+      added = await archives.addItems(
+        into.archive,
+        into.inner,
+        parent,
+        names,
+        groupFree === undefined ? options : { ...options, free: groupFree },
+      );
+      if (added.kind === 'refused') {
+        if (added.needsPassword === true) {
+          archives.usePassword(into.archive.file, undefined);
+        }
+        return added;
+      }
+      if (added.warning !== undefined) {
+        warnings.push(added.warning);
+      }
+    }
+    if (warnings.length > 0) {
+      added = { kind: 'packed', warning: sentencesOf(warnings) };
+    }
+    if (!move) {
       return added;
     }
     if (added.warning !== undefined) {

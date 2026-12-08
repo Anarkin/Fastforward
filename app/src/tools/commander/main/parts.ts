@@ -12,6 +12,7 @@ import { Icons } from './icons';
 import { Transfers } from './transfers';
 import { Sides } from './sides';
 import { SideFlat } from './sideFlat';
+import { SideSearch } from './sideSearch';
 import { SideSizes } from './sideSizes';
 import { SideDuplicates } from './sideDuplicates';
 import { Serving } from './serving';
@@ -36,6 +37,7 @@ import { CommanderMessages } from './messages';
 export interface CommanderParts {
   readonly sides: Sides;
   readonly flat: SideFlat;
+  readonly search: SideSearch;
   readonly sizes: SideSizes;
   readonly duplicates: SideDuplicates;
   readonly serving: Serving;
@@ -74,7 +76,20 @@ export function buildParts(
     list: (page, tab, side, folder, how) =>
       listings.list(page, tab, side, folder, how),
     endSizing: (pane) => sizes.endSizing(pane),
+    endSearch: (pane) => search.endSearch(pane),
     flatRead: (pane) => duplicates.feedDuplicates(pane),
+  });
+  const search = new SideSearch(access, sides, {
+    listed: (folder) => listings.listed(folder),
+    postListing: (page, tab, side, pane, selected) =>
+      listings.postListing(page, tab, side, pane, selected),
+    list: (page, tab, side, folder, how) =>
+      listings.list(page, tab, side, folder, how),
+    endFlat: (pane) => flat.endFlat(pane),
+    endSizing: (pane) => sizes.endSizing(pane),
+    endDuplicates: (pane) => duplicates.endDuplicates(pane),
+    searchRead: (pane) => duplicates.feedDuplicates(pane),
+    refuse: (page, message) => refuse(page, message),
   });
   const sizes = new SideSizes(access, sides, {
     listed: (folder) => listings.listed(folder),
@@ -142,6 +157,13 @@ export function buildParts(
       list: (page, tab, side, folder, how, fallback, selecting) =>
         listings.list(page, tab, side, folder, how, fallback, selecting),
       releaseArchives,
+      removeSearched: (tab, side, pane, names) =>
+        search.removeItems(tab, side, pane, names),
+      refreshSearch: (page, tab, side, pane) => {
+        if (pane.search !== undefined) {
+          search.startSearch(page, { tab, side, pane }, pane.search.query);
+        }
+      },
     },
   );
   const packCommands = new PackCommands(access, sides, passwords, transfers, {
@@ -151,6 +173,7 @@ export function buildParts(
   const fileCommands = new FileCommands(access, sides, copies, {
     shell,
     list: (...listed) => listings.list(...listed),
+    endSearch: (pane) => search.endSearch(pane),
   });
   const itemChanges = new ItemChanges(
     access,
@@ -160,6 +183,8 @@ export function buildParts(
     {
       shell,
       list: (...listed) => listings.list(...listed),
+      renameSearched: (tab, side, pane, from, to) =>
+        search.renameItem(tab, side, pane, from, to),
     },
   );
   const systemCommands = new SystemCommands(access, sides, copies, {
@@ -177,6 +202,7 @@ export function buildParts(
     {
       archiveListing,
       flat,
+      search,
       sizes,
       duplicates,
       copies,
@@ -211,6 +237,7 @@ export function buildParts(
     transfers,
     listings,
     flat,
+    search,
     sizes,
     archiveListing,
     passwords,
@@ -225,6 +252,7 @@ export function buildParts(
   return {
     sides,
     flat,
+    search,
     sizes,
     duplicates,
     serving,

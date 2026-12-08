@@ -281,4 +281,44 @@ suite('Search bar', () => {
       'Filter…',
     );
   });
+
+  test('can be disabled inside a form, disabling its input and toggles without making toggle clicks submit the form, and validates regex even when no match count is shown', () => {
+    const disabledDoc = page({
+      disabled: true,
+      found: undefined,
+      id: 'content-field',
+    });
+    const input = disabledDoc.querySelector('input');
+    assert.strictEqual(input?.id, 'content-field');
+    assert.strictEqual(input?.hasAttribute('disabled'), true);
+    assert.match(
+      disabledDoc.querySelector('.search-box')?.className ?? '',
+      /\bdisabled\b/,
+    );
+    assert.deepStrictEqual(
+      Array.from(disabledDoc.querySelectorAll('.search-toggle'), (button) => [
+        button.getAttribute('type'),
+        button.hasAttribute('disabled'),
+      ]),
+      [
+        ['button', true],
+        ['button', true],
+        ['button', true],
+      ],
+    );
+    assert.strictEqual(disabledDoc.querySelector('.search-count'), null);
+
+    const idleValid = page({ found: undefined, query: 'hello' });
+    assert.strictEqual(idleValid.querySelector('.search-count'), null);
+
+    const idleBad = page({
+      found: undefined,
+      query: '(',
+      options: { ...plainSearch, regex: true },
+    });
+    assert.strictEqual(
+      idleBad.querySelector('.search-count')?.textContent,
+      'Not a valid pattern',
+    );
+  });
 });

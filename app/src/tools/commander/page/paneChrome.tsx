@@ -17,6 +17,7 @@ export function PanePathBar({
   hidden,
   archive,
   flatShown,
+  searchShown,
   duplicatesShown,
   elevated,
   onContextMenu,
@@ -26,6 +27,7 @@ export function PanePathBar({
   readonly hidden: readonly boolean[] | undefined;
   readonly archive: string | undefined;
   readonly flatShown: boolean;
+  readonly searchShown: boolean;
   readonly duplicatesShown: boolean;
   readonly elevated: boolean;
   readonly onContextMenu: (event: React.MouseEvent) => void;
@@ -45,6 +47,7 @@ export function PanePathBar({
         path={paneFolder ?? ''}
         looks={folderLooks(hidden ?? [], archive)}
         flat={flatShown}
+        search={searchShown}
         duplicates={duplicatesShown}
       />
       {elevated && (

@@ -117,6 +117,30 @@ input[type='checkbox']:focus-visible {
   border-color: var(--color-focus);
 }
 
+.search-box.disabled {
+  opacity: var(--muted-opacity);
+}
+
+.search-box.disabled:hover {
+  background: var(--color-border);
+  border-color: var(--color-border);
+}
+
+.confirm-body .search-box,
+.confirm-body .search-box:hover,
+.confirm-body .search-box.active,
+.confirm-body .search-box.disabled:hover {
+  --search-height: 28px;
+  padding: 0 3px 0 8px;
+  background: var(--color-background);
+  border-color: var(--color-border);
+}
+
+.confirm-body .search-box:focus-within {
+  background: var(--color-background);
+  border-color: var(--color-focus);
+}
+
 .search-box-input {
   flex: 1;
   width: 0;

@@ -285,9 +285,10 @@ export class ArchiveListing {
     if (source === undefined || !isSide(side) || typeof name !== 'string') {
       return Promise.resolve();
     }
-    const { folder, flat } = source.pane;
+    const { folder, flat, search } = source.pane;
+    const nested = flat !== undefined || search !== undefined;
     const entry = listedIn(source.pane, name);
-    if (flat === undefined && entry?.folder === false) {
+    if (!nested && entry?.folder === false) {
       const file = path.join(folder, name);
       const { pane } = source;
       const opening = await this.openFor(
@@ -317,7 +318,7 @@ export class ArchiveListing {
         return undefined;
       }
     }
-    if (flat !== undefined && entry !== undefined) {
+    if (nested && entry !== undefined) {
       return this.host.list(
         page,
         source.tab,

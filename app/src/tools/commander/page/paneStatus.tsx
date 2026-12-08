@@ -25,6 +25,9 @@ export function PaneStatus({
   );
   const reading = useShownAfter(going) || told;
   const space = useCommander((state) => state.view.spaces[side]);
+  const skippedOnline = useCommander(
+    (state) => state.view.panes[side]?.search?.progress.skippedOnline ?? 0,
+  );
   const first =
     space === undefined
       ? []
@@ -36,7 +39,13 @@ export function PaneStatus({
       </StatusLine>
     );
   }
-  const chips = path === undefined ? first : [...first, [namedFile(path)]];
+  const chips = [
+    ...first,
+    ...(skippedOnline > 0
+      ? [strings.commander.searchSkippedOnline(skippedOnline)]
+      : []),
+    ...(path === undefined ? [] : [[namedFile(path)]]),
+  ];
   return chips.length === 0 ? null : (
     <StatusLine>
       <Chips chips={chips} />

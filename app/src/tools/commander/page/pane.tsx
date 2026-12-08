@@ -107,6 +107,9 @@ export function Pane({
   const flatShown = useCommander(
     (state) => state.view.panes[side]?.flat !== undefined,
   );
+  const searchShown = useCommander(
+    (state) => state.view.panes[side]?.search !== undefined,
+  );
   const duplicatesShown = useCommander(
     (state) => state.view.panes[side]?.duplicates !== undefined,
   );
@@ -465,6 +468,7 @@ export function Pane({
         hidden={hidden}
         archive={archive}
         flatShown={flatShown}
+        searchShown={searchShown}
         duplicatesShown={duplicatesShown}
         elevated={elevated}
         onContextMenu={openFolderMenu}

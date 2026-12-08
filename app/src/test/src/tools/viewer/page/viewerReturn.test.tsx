@@ -1,4 +1,5 @@
 import { ViewerTool } from '../../../../../tools/viewer/page/tool';
+import { plainSearch } from '../../../../../lib/shared/searchOptions';
 import * as assert from 'node:assert';
 import { suite, test, vi } from 'vitest';
 import {
@@ -106,5 +107,89 @@ suite('A viewer tab shown again', () => {
       await viewed(tool);
 
       assertFindAsLeft(tool);
+    }));
+
+  test('opens find on F3 prefilled once with the search passed from Alt+F7, without opening find until asked', () =>
+    inViewerTool(ViewerTool, async (tool) => {
+      const suggested = {
+        query: 'adam',
+        options: { ...plainSearch, caseSensitive: true },
+      };
+      await tool.send({
+        type: 'show',
+        tab: 'V',
+        file: 'C:\\work\\.env',
+        search: suggested,
+      });
+      await tool.send(viewing('V'));
+      await tool.answerRows(envFile);
+
+      assert.strictEqual(findBox(tool), null, 'find stays closed on open');
+
+      await tool.press('F3');
+      await tool.answerFinds(envFile);
+      await tool.answerRows(envFile);
+
+      const box = findBox(tool);
+      assert.ok(box, 'F3 opens find');
+      assert.strictEqual(box.value, 'adam');
+      assert.strictEqual(
+        tool.document
+          .querySelector('.viewer .search-toggle')
+          ?.getAttribute('aria-pressed'),
+        'true',
+      );
+      assert.strictEqual(countShown(tool), '1 of 10');
+      assert.strictEqual(currentRow(tool), 'ADAM_3=adam');
+
+      await tool.press('F3');
+      await tool.answerRows(envFile);
+      assert.strictEqual(countShown(tool), '2 of 10');
+      assert.strictEqual(currentRow(tool), 'ADAM_9=adam');
+
+      await tool.press('Escape');
+      assert.strictEqual(findBox(tool), null);
+
+      await tool.press('F3');
+      assert.strictEqual(findBox(tool)?.value, '');
+    }));
+
+  test('prefills Markdown preview find even if F3 is pressed before viewing arrives, and clears stale suggested search when editing or closing an already-open find bar', () =>
+    inViewerTool(ViewerTool, async (tool) => {
+      const suggested = {
+        query: 'heading',
+        options: plainSearch,
+      };
+      await tool.send({
+        type: 'show',
+        tab: 'M',
+        file: 'C:\\work\\notes.md',
+        search: suggested,
+      });
+      tool.document.querySelector<HTMLElement>('.viewer button')?.focus();
+      await tool.press('F3');
+      assert.strictEqual(findBox(tool)?.value, 'heading');
+
+      await tool.send({
+        type: 'show',
+        tab: 'M',
+        file: 'C:\\work\\notes.md',
+        search: { query: 'stale', options: plainSearch },
+      });
+      await tool.type('edited');
+      await tool.press('F3');
+      assert.strictEqual(findBox(tool)?.value, 'edited');
+
+      await tool.send({
+        type: 'show',
+        tab: 'M',
+        file: 'C:\\work\\notes.md',
+        search: { query: 'dismissed', options: plainSearch },
+      });
+      await tool.press('Escape');
+      assert.strictEqual(findBox(tool), null);
+      tool.document.querySelector<HTMLElement>('.viewer button')?.focus();
+      await tool.press('F3');
+      assert.strictEqual(findBox(tool)?.value, '');
     }));
 });

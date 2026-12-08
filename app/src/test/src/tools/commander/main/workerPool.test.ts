@@ -242,4 +242,50 @@ parentPort.on('message', (ask) => {
       pool.close();
     }
   });
+
+  test('terminates an unresponsive draining cooperative worker after timeout so later tasks still run', async () => {
+    const pool = workerPool<
+      { id: number; latch?: SharedArrayBuffer },
+      { id: number }
+    >(folder, 'echoWorker.js', undefined, { cooperative: true });
+    assert.ok(pool !== undefined);
+    try {
+      const stuck: { id: number; latch: SharedArrayBuffer }[] = [];
+      const tasks = [];
+      for (let index = 0; index < 4; index++) {
+        const latch = new SharedArrayBuffer(16);
+        const asked = { id: index, latch };
+        stuck.push(asked);
+        const task = {
+          asked,
+          signal: new AbortController().signal,
+          answered: () => {},
+          unanswered: () => {},
+        };
+        tasks.push(task);
+        pool.run(task);
+      }
+      await waitFor(
+        () =>
+          stuck.every(
+            ({ latch }) => Atomics.load(new Int32Array(latch), startedAt) === 1,
+          ),
+        'all workers to block',
+      );
+      for (const task of tasks) {
+        pool.stop(task);
+      }
+      const next = await new Promise<{ id: number }>((resolve, reject) => {
+        pool.run({
+          asked: { id: 42 },
+          signal: new AbortController().signal,
+          answered: resolve,
+          unanswered: (why) => reject(new Error(why)),
+        });
+      });
+      assert.deepStrictEqual(next, { id: 42 });
+    } finally {
+      pool.close();
+    }
+  });
 });

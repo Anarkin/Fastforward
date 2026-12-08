@@ -146,9 +146,9 @@ export function shownRowsOf(state: CommanderSource, side: Side): ShownRows {
     return nothingShown;
   }
   const search = filterOf(state, side) ?? noSearch;
-  const answered = pane.flat?.shown;
+  const answered = pane.flat?.shown ?? pane.search?.shown;
   const all =
-    pane.flat === undefined ||
+    (pane.flat === undefined && pane.search === undefined) ||
     (narrows(searchFilter(search.query, search.options)) &&
       (answered === undefined ||
         answered.query !== search.query ||

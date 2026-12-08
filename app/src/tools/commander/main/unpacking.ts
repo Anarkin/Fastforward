@@ -5,7 +5,7 @@ import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
 import type { TransferEvent } from './transferProtocol';
 import type { ConnectTransfer } from './transfers';
-import { itemsAt } from './archiveFiles';
+import { itemsAt, itemsNamed } from './archiveFiles';
 import type { ArchiveAccess, OpenedArchive } from './archives';
 import type { ArchiveBranch } from './archiveTree';
 import { movedOut, presentIn, type Present } from './movedOut';
@@ -21,6 +21,7 @@ export interface Unpacking {
   readonly paths: readonly string[];
   readonly depth: number;
   readonly withoutFolders: boolean;
+  readonly extractedPaths?: readonly (readonly string[])[];
   readonly files: number;
   readonly bytes: number;
   readonly moving?: Moving;
@@ -35,6 +36,7 @@ export function unpackingFirst(
     paths,
     depth,
     withoutFolders,
+    extractedPaths,
     files,
     bytes,
     moving,
@@ -187,7 +189,10 @@ export function unpackingFirst(
         moving === undefined
           ? undefined
           : await presentIn(folder, moving.platform);
-      const sources = await itemsAt(folder, withoutFolders ? 0 : depth);
+      const sources =
+        extractedPaths !== undefined
+          ? await itemsNamed(folder, extractedPaths)
+          : await itemsAt(folder, withoutFolders ? 0 : depth);
       if (aborting.signal.aborted) {
         end({ type: 'done', stopped: true });
         return;

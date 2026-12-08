@@ -16,7 +16,7 @@ import type { Transfers } from './transfers';
 import { type Pane, type ShownPane, type Sides } from './sides';
 import { listedIn } from './listedEntries';
 import { archiveItems } from './archiveItems';
-import { itemsAt } from './archiveFiles';
+import { itemsAt, itemsNamed } from './archiveFiles';
 import type { ArchiveAccess, OpenedArchive } from './archives';
 import type { ArchivePasswords } from './archivePasswords';
 
@@ -126,8 +126,15 @@ export class ArchiveCopies {
     if (found === undefined) {
       return undefined;
     }
-    const { archives, archive, inner, paths, withoutFolders, encrypted } =
-      found;
+    const {
+      archives,
+      archive,
+      inner,
+      paths,
+      withoutFolders,
+      extractedPaths,
+      encrypted,
+    } = found;
     if (
       encrypted &&
       !archives.hasPassword(archive.file) &&
@@ -141,10 +148,13 @@ export class ArchiveCopies {
         withoutFolders,
       });
       if (extracted.kind === 'extracted') {
-        const items = await itemsAt(
-          extracted.folder,
-          withoutFolders ? 0 : inner.length,
-        );
+        const items =
+          extractedPaths !== undefined
+            ? await itemsNamed(extracted.folder, extractedPaths)
+            : await itemsAt(
+                extracted.folder,
+                withoutFolders ? 0 : inner.length,
+              );
         for (const item of items) {
           this.workFolderOf.set(item, extracted.folder);
         }

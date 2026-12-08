@@ -1,4 +1,5 @@
 import type { FlatProgress } from '../shared/protocol';
+import type { SearchProgress } from '../shared/search';
 import type { Sort } from '../shared/sorts';
 import { parentRow, type Row } from './listing';
 import { filteredSelection, selectionAfter } from './rowSelection';
@@ -18,6 +19,15 @@ const startedReading: FlatProgress = {
   stopped: false,
   folders: 0,
   failed: 0,
+};
+
+const startedSearch: SearchProgress = {
+  reading: true,
+  stopped: false,
+  folders: 0,
+  failed: 0,
+  matched: 0,
+  skippedOnline: 0,
 };
 
 export function flatListed(
@@ -81,6 +91,60 @@ export function flatListed(
   };
 }
 
+export function searchListed(
+  pane: PaneView | undefined,
+  sort: Sort,
+  {
+    folder,
+    hidden,
+    parent,
+    back,
+    forward,
+    elevated,
+    binOff,
+    archive,
+    selected,
+    search,
+  }: Listed & {
+    readonly selected: string | undefined;
+    readonly search: number;
+  },
+): PaneView {
+  const listed = {
+    folder,
+    hidden,
+    entries: [],
+    parent,
+    back,
+    forward,
+    elevated,
+    ...(binOff && { binOff }),
+    ...(archive !== undefined && { archive }),
+  };
+  if (pane?.search?.walk === search && pane.folder === folder) {
+    return {
+      ...pane,
+      ...listed,
+      selected:
+        selected !== undefined && pane.rows.some((row) => row.key === selected)
+          ? selected
+          : pane.selected,
+    };
+  }
+  const rows = parent ? [parentRow] : [];
+  return {
+    ...listed,
+    sort,
+    rows,
+    selected: rows.at(0)?.key,
+    marked: noMarks,
+    repositories: noRepositories,
+    inRepository: inRepositoryKept(pane, folder),
+    search: { walk: search, progress: startedSearch, shown: undefined },
+    counting: 0,
+  };
+}
+
 function flatSelection(
   pane: PaneView,
   rows: readonly Row[],
@@ -98,9 +162,10 @@ function flatSelection(
   if (before === undefined || before.index !== -1) {
     return selectionAfter(before, pane.folder, rows, undefined);
   }
-  return pane.flat?.progress.reading === true || !complete
-    ? selected
-    : rows.at(0)?.key;
+  const stillReading =
+    pane.flat?.progress.reading === true ||
+    pane.search?.progress.reading === true;
+  return stillReading || !complete ? selected : rows.at(0)?.key;
 }
 
 export function folderOfSelected(pane: PaneView): string | undefined {
@@ -122,5 +187,21 @@ export function withFlatRows(
     selected: flatSelection(pane, rows, shown, complete),
     marked: marksKept(pane, pane.folder, rows),
     ...(pane.flat !== undefined && { flat: { ...pane.flat, shown } }),
+  };
+}
+
+export function withSearchRows(
+  pane: PaneView,
+  rows: readonly Row[],
+  shown: FlatShown | undefined,
+  complete: boolean,
+): PaneView {
+  const { search: _was, ...rest } = pane;
+  return {
+    ...rest,
+    rows,
+    selected: flatSelection(pane, rows, shown, complete),
+    marked: marksKept(pane, pane.folder, rows),
+    ...(pane.search !== undefined && { search: { ...pane.search, shown } }),
   };
 }

@@ -15,10 +15,10 @@ import { deleteQuestion } from './deleting';
 import { transferQuestion } from './transferring';
 import { TransferPopup } from './transferPopup';
 import { PackPopup } from './packPopup';
+import { MarkPopup } from './markPopup';
+import { SearchPopup } from './searchPopup';
 import { strings } from '../../../lib/shared/strings';
-import { shownRowsOf } from './shownRows';
 import { useCommander, useCommanderActions } from './store';
-import { keysMatching } from './markPattern';
 import { noAccessShown } from './received';
 
 export function CommanderPopups() {
@@ -60,12 +60,6 @@ export function CommanderPopups() {
         ) === true,
   );
   const goingTo = useCommander((state) => state.goingTo);
-  const markingPattern = useCommander((state) => state.markingPattern);
-  const patternRows = useCommander((state) =>
-    state.markingPattern === undefined
-      ? undefined
-      : shownRowsOf(state, state.markingPattern.side).rows,
-  );
   const askingPassword = useCommander((state) => state.askingPassword);
   const askingUpdate = useCommander((state) => state.askingUpdate);
   const {
@@ -87,8 +81,6 @@ export function CommanderPopups() {
     cancelCopyAs,
     goTo,
     cancelGoTo,
-    markPattern,
-    cancelMarkPattern,
     keepTyped,
     keepPasswordTyped,
   } = useCommanderActions();
@@ -107,6 +99,8 @@ export function CommanderPopups() {
     <>
       <TransferPopup />
       <PackPopup />
+      <MarkPopup />
+      <SearchPopup />
       {askingUpdate !== undefined && (
         <ConfirmPopup
           key={askingUpdate.ask}
@@ -206,35 +200,6 @@ export function CommanderPopups() {
           onTyped={(typed) => keepTyped('copyingAs', typed)}
           onConfirm={copyAs}
           onCancel={cancelCopyAs}
-        />
-      )}
-      {markingPattern !== undefined && (
-        <PromptPopup
-          title={
-            markingPattern.mark
-              ? strings.commander.markTitle
-              : strings.commander.unmarkTitle
-          }
-          label={strings.commander.patternField}
-          confirm={
-            markingPattern.mark
-              ? strings.commander.markConfirm
-              : strings.commander.unmarkConfirm
-          }
-          initial={markingPattern.initial}
-          selectedUpTo={markingPattern.initial.length}
-          problemOf={(pattern) =>
-            pattern === '' ? strings.commander.noPattern : undefined
-          }
-          noteOf={(pattern) =>
-            strings.commander.patternMatches(
-              keysMatching(patternRows ?? [], pattern, platform).length,
-            )
-          }
-          typed={markingPattern.typed}
-          onTyped={(typed) => keepTyped('markingPattern', typed)}
-          onConfirm={markPattern}
-          onCancel={cancelMarkPattern}
         />
       )}
       {goingTo !== undefined && (

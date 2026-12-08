@@ -103,6 +103,7 @@ export function Viewer() {
     editViewed,
     keptViewer,
     keepViewer,
+    consumeSuggestedSearch,
     compareVersions,
   } = useViewerActions();
   const place = useCallback(
@@ -146,8 +147,8 @@ export function Viewer() {
     viewing,
     mode === 'hex' || shown === 'bytes' ? 'windows-1252' : shown,
   );
-  const pdf = usePdfPreview(viewing?.tab);
-  const markdown = useMarkdownFind(viewing?.tab);
+  const pdf = usePdfPreview(tab);
+  const markdown = useMarkdownFind(tab);
   const inPdf = mode === 'preview' && preview === 'pdf';
   const inMarkdown = mode === 'preview' && preview === 'markdown';
   const searched = inPdf ? pdf.find : inMarkdown ? markdown.find : finder;
@@ -162,7 +163,24 @@ export function Viewer() {
   };
   const [focusAsks, setFocusAsks] = useState(0);
   const findInput = useRef<HTMLInputElement>(null);
-  const openFind = () => {
+  const openFind = (stepIfOpen = false) => {
+    const suggested =
+      tab === undefined ? undefined : consumeSuggestedSearch(tab);
+    if (suggested !== undefined) {
+      const target =
+        mode === 'preview' && preview === 'image' ? finder : searched;
+      if (mode === 'preview' && preview === 'image') {
+        setChosen('text');
+      }
+      target.searchFor(suggested);
+      setFinding(true);
+      setFocusAsks((count) => count + 1);
+      return;
+    }
+    if (stepIfOpen && finding && searched.query !== '') {
+      searched.step(1);
+      return;
+    }
     if (mode === 'preview' && preview === 'image') {
       setChosen('text');
     }
@@ -188,12 +206,33 @@ export function Viewer() {
     { key: tab },
   );
   const focusBody = () => columnFocusOf(viewer.current)?.focus();
+  const clearSuggested = () => {
+    if (tab !== undefined) {
+      consumeSuggestedSearch(tab);
+    }
+  };
   const closeFind = () => {
+    clearSuggested();
     columnFocusOf(findInput.current)?.focus();
     setFinding(false);
     finder.search('');
     pdf.find.search('');
     markdown.find.search('');
+  };
+  const findBarSearched = {
+    ...searched,
+    search: (query: string) => {
+      clearSuggested();
+      searched.search(query);
+    },
+    choose: (options: typeof searched.options) => {
+      clearSuggested();
+      searched.choose(options);
+    },
+    step: (by: 1 | -1) => {
+      clearSuggested();
+      searched.step(by);
+    },
   };
   useEffect(() => {
     if (focusAsks > 0) {
@@ -220,6 +259,9 @@ export function Viewer() {
         switch (pressed.kind) {
           case 'find':
             openFind();
+            return;
+          case 'findNext':
+            openFind(true);
             return;
           case 'edit':
             if (tab !== undefined) {
@@ -372,7 +414,7 @@ export function Viewer() {
       </div>
       {finding && (
         <ViewerFindBar
-          searched={searched}
+          searched={findBarSearched}
           inPdf={inPdf}
           proportional={inPdf || inMarkdown}
           input={findInput}

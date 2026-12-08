@@ -69,20 +69,25 @@ export class SideDuplicates {
       flushed: 0,
     };
     pane.duplicates = duplicating;
-    if (pane.flat === undefined || !pane.flat.tree.progress.reading) {
+    if (
+      (pane.flat === undefined || !pane.flat.tree.progress.reading) &&
+      (pane.search === undefined || !pane.search.progress.reading)
+    ) {
       this.feedDuplicates(pane);
     }
   }
 
   feedDuplicates(pane: Pane): void {
-    const { duplicates, flat, folder } = pane;
+    const { duplicates, flat, search, folder } = pane;
     if (duplicates === undefined) {
       return;
     }
     const files: Iterable<readonly [string, Entry]> =
-      flat === undefined
-        ? (pane.entries ?? []).map((entry) => [entry.name, entry] as const)
-        : flat.tree.filesRead;
+      search !== undefined
+        ? search.items
+        : flat === undefined
+          ? (pane.entries ?? []).map((entry) => [entry.name, entry] as const)
+          : flat.tree.filesRead;
     const compared: Compared[] = [];
     for (const [key, entry] of files) {
       if (

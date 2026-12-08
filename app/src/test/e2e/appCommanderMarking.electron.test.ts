@@ -136,13 +136,13 @@ suite('App commander', () => {
     for (const name of ['a.jpg', 'b.jpg', 'c.png', 'd.png']) {
       fs.writeFileSync(path.join(marking, name), name);
     }
-    const field = page.locator('.prompt-input');
+    const field = page.locator('.confirm-popup .search-box-input');
     try {
       await openFolder('marking', marking);
 
       await page.keyboard.press('NumpadAdd');
       await field.waitFor();
-      await field.fill('*.jpg');
+      await field.fill('.jpg');
       await waitFor(
         async () =>
           (await page.locator('.prompt-note').textContent()) ===
@@ -164,8 +164,8 @@ suite('App commander', () => {
 
       await page.keyboard.press('NumpadSubtract');
       await field.waitFor();
-      assert.strictEqual(await field.inputValue(), '*.jpg');
-      await field.fill('*.png');
+      assert.strictEqual(await field.inputValue(), '.jpg');
+      await field.fill('.png');
       await page.keyboard.press('Enter');
       await field.waitFor({ state: 'detached' });
       await waitFor(

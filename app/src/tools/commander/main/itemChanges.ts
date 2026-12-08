@@ -6,7 +6,7 @@ import type { CommanderToHost } from '../shared/protocol';
 import type { Side } from '../shared/sides';
 import { reasonOf } from '../../../lib/main/reasons';
 import { nameProblem } from '../shared/names';
-import { type Sides, type Listing } from './sides';
+import { type Pane, type Sides, type Listing } from './sides';
 import { listedIn } from './listedEntries';
 import type { ArchiveCommands } from './archiveCommands';
 import type { CommanderAccess } from './access';
@@ -29,6 +29,13 @@ export interface ItemChangesHost {
     fallback?: string,
     selecting?: string,
   ) => Promise<void>;
+  readonly renameSearched?: (
+    tab: string,
+    side: Side,
+    pane: Pane,
+    from: string,
+    to: string,
+  ) => void;
 }
 
 export class ItemChanges {
@@ -223,6 +230,8 @@ export class ItemChanges {
     }
     if (pane.flat !== undefined) {
       pane.flat.tree.changed(name);
+    } else if (pane.search !== undefined && pane.folder === renamed) {
+      this.host.renameSearched?.(shown.tab, shown.side, pane, name, to);
     } else if (pane.folder === renamed) {
       await this.host.list(
         page,

@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { findInFile } from '../../../../../tools/viewer/main/textFind';
+import { findInFile } from '../../../../../components/encodings/main/textFind';
 import { plainSearch } from '../../../../../lib/shared/searchOptions';
 import type { ReadBytes } from '../../../../../lib/main/fileBlocks';
 import type { PatternSearch } from '../../../../../lib/main/patternSearch';

@@ -83,12 +83,22 @@ export class FlatOrder {
     const { choices } = this;
     const group = fileGroupOf(choices.sort, choices.fileColors);
     const shows = (row: SlotRow) => choices.showHidden || !row.entry.hidden;
+    const byKind = (rows: readonly SlotRow[]) => {
+      const folders = rows.filter((row) => row.entry.folder);
+      if (folders.length === 0) {
+        return sortedRows(rows, choices.sort, group);
+      }
+      return [
+        ...sortedRows(folders, choices.sort, () => 0),
+        ...sortedRows(
+          rows.filter((row) => !row.entry.folder),
+          choices.sort,
+          group,
+        ),
+      ];
+    };
     if (this.sortedFor === undefined || !sortsAlike(this.sortedFor, choices)) {
-      this.ordered = sortedRows(
-        [...this.bySlot.values()].filter(shows),
-        choices.sort,
-        group,
-      );
+      this.ordered = byKind([...this.bySlot.values()].filter(shows));
     } else {
       const kept =
         this.removed.size === 0
@@ -97,7 +107,25 @@ export class FlatOrder {
       const added = this.added.filter(
         (row) => shows(row) && !this.removed.has(row),
       );
-      this.ordered = mergedRows(kept, added, choices.sort, group);
+      const hasFolders =
+        kept.some((row) => row.entry.folder) ||
+        added.some((row) => row.entry.folder);
+      this.ordered = hasFolders
+        ? [
+            ...mergedRows(
+              kept.filter((row) => row.entry.folder),
+              added.filter((row) => row.entry.folder),
+              choices.sort,
+              () => 0,
+            ),
+            ...mergedRows(
+              kept.filter((row) => !row.entry.folder),
+              added.filter((row) => !row.entry.folder),
+              choices.sort,
+              group,
+            ),
+          ]
+        : mergedRows(kept, added, choices.sort, group);
     }
     this.added = [];
     this.removed.clear();

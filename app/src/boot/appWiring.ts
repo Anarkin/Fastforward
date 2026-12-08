@@ -122,7 +122,9 @@ export function buildAppTools({
     windows,
     archiveWork,
     viewedFiles,
+    patterns,
     editRefusal: (file, named) => editorTool.refusal(file, named),
+    viewFound: (page, file, search) => viewerTool.viewFound(page, file, search),
   });
   const editorTool = editorToolOf({
     userSettings,

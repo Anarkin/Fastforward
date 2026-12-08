@@ -171,7 +171,7 @@ suite('Shortcuts popup', () => {
       ['terminal', 0],
       ['commander', 2],
       ['git', 1],
-      ['viewer', 1],
+      ['viewer', 2],
       ['diff', 0],
       ['editor', 2],
       ['canvas', 0],
@@ -355,7 +355,7 @@ suite('Shortcuts popup', () => {
     );
     assert.strictEqual(
       steppedGroup(f3, 'diff', view(undefined, whole), -1),
-      'viewer/Showing the file',
+      'viewer/Searching',
     );
     assert.strictEqual(
       steppedGroup(f3, 'diff', view(undefined, whole), 1),
@@ -396,7 +396,7 @@ suite('Shortcuts popup', () => {
           [
             ...document.querySelectorAll('.shortcuts-tool .shortcuts-count'),
           ].map((count) => count.textContent),
-          ['0', '0', '2', '1', '1', '0', '2', '0', '0'],
+          ['0', '0', '2', '1', '2', '0', '2', '0', '0'],
         );
         assert.strictEqual(
           document.querySelectorAll('.shortcuts-tool.empty').length,
@@ -498,7 +498,7 @@ suite('Shortcuts popup', () => {
           null,
         );
         await type('f3');
-        assert.match(count() ?? '', /^\d+ of 4$/);
+        assert.match(count() ?? '', /^\d+ of 5$/);
         const [, next] = document.querySelectorAll(
           '.shortcuts-filter .search-steps button',
         );

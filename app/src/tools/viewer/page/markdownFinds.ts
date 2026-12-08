@@ -62,6 +62,7 @@ export function useMarkdownFind(tab: string | undefined): {
       },
       search: (next) => searchFor({ query: next, options }),
       choose: (next) => searchFor({ query, options: next }),
+      searchFor,
       step: (by) => {
         if (matches > 0) {
           keep({ query, options }, stepMatch(current, matches, by));

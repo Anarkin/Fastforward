@@ -19,6 +19,7 @@ import { type Pane, Sides, type Listing } from './sides';
 import { folderKey } from '../shared/paths';
 import { childToward, parentOf } from './folderPaths';
 import type { SideFlat } from './sideFlat';
+import type { SideSearch } from './sideSearch';
 import { sizedEntry, type SideSizes } from './sideSizes';
 import type { SideDuplicates } from './sideDuplicates';
 import { ArchiveCopies } from './archiveCopies';
@@ -66,6 +67,7 @@ function entriesShown({ entries = [], sizing }: Pane): readonly Entry[] {
 export interface ListingParts {
   readonly archiveListing: ArchiveListing;
   readonly flat: SideFlat;
+  readonly search: SideSearch;
   readonly sizes: SideSizes;
   readonly duplicates: SideDuplicates;
   readonly copies: ArchiveCopies;
@@ -161,6 +163,19 @@ export class Listings {
     ) {
       this.postListing(page, tab, side, pane, undefined);
       this.parts.flat.flushFlat(tab, side, pane.flat);
+      this.parts.duplicates.flushDuplicates(tab, side, pane.duplicates);
+      return;
+    }
+    if (
+      pane.search !== undefined &&
+      pane.folder === folder &&
+      (how === 'show' || how === 'refresh')
+    ) {
+      if (how === 'show') {
+        this.parts.search.resend(pane);
+      }
+      this.postListing(page, tab, side, pane, undefined);
+      this.parts.search.flushSearch(tab, side, pane.search);
       this.parts.duplicates.flushDuplicates(tab, side, pane.duplicates);
       return;
     }
@@ -285,8 +300,14 @@ export class Listings {
     if (pane.folder !== folder) {
       pane.repositories = new Set();
       this.parts.flat.endFlat(pane);
+      this.parts.search.endSearch(pane);
       this.parts.sizes.endSizing(pane);
       this.parts.duplicates.endDuplicates(pane);
+    } else if (
+      pane.search !== undefined &&
+      (how === 'visit' || typeof how === 'object')
+    ) {
+      this.parts.search.endSearch(pane);
     }
     if (how === 'visit' || typeof how === 'object' || pane.denied === folder) {
       pane.denied = undefined;
@@ -352,6 +373,10 @@ export class Listings {
       this.parts.flat.startFlat(page, shown);
       return undefined;
     }
+    if (shown?.pane.search !== undefined) {
+      this.parts.search.startSearch(page, shown, shown.pane.search.query);
+      return undefined;
+    }
     return shown === undefined
       ? undefined
       : this.list(page, shown.tab, shown.side, shown.pane.folder, 'show');
@@ -365,6 +390,7 @@ export class Listings {
     if (shown !== undefined) {
       shown.pane.opening?.abort();
       this.parts.flat.stopFlat(shown.pane);
+      this.parts.search.stopSearch(shown.pane);
       this.parts.sizes.stopSizing(shown.pane);
       this.parts.duplicates.stopDuplicates(shown.pane);
     }
@@ -458,8 +484,12 @@ export class Listings {
         side,
         folder: pane.folder,
         hidden: pane.hidden ?? [],
-        entries: pane.flat === undefined ? entriesShown(pane) : [],
-        parent: parentOf(pane.folder) !== undefined,
+        entries:
+          pane.flat === undefined && pane.search === undefined
+            ? entriesShown(pane)
+            : [],
+        parent:
+          pane.search !== undefined || parentOf(pane.folder) !== undefined,
         elevated: pane.elevated === true,
         ...(pane.binOff === true && { binOff: true }),
         ...(pane.archive !== undefined && { archive: pane.archive }),
@@ -467,6 +497,7 @@ export class Listings {
         forward: pane.at < pane.history.length - 1,
         selected,
         ...(pane.flat !== undefined && { flat: pane.flat.walk }),
+        ...(pane.search !== undefined && { search: pane.search.walk }),
         ...(pane.duplicates !== undefined && {
           duplicates: pane.duplicates.look,
         }),

@@ -63,6 +63,9 @@ export const commanderKeymap = {
     'Ctrl+H': true,
   }),
   flatView: bind('Listing', strings.actions.flatView, { 'Ctrl+B': true }),
+  searchFiles: bind('Listing', strings.actions.searchFiles, {
+    'Alt+F7': true,
+  }),
   countSizes: bind('Listing', strings.actions.countSizes, {
     'Alt+Shift+Enter': true,
   }),

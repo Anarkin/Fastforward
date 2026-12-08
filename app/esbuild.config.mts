@@ -19,6 +19,7 @@ export function mainOptions(production: boolean): BuildOptions {
       gitSpawner: 'src/tools/git/main/gitSpawnerWorker.ts',
       commitReader: 'src/tools/git/main/commitReaderWorker.ts',
       sizeWorker: 'src/tools/commander/main/sizeWorker.ts',
+      searchWorker: 'src/tools/commander/main/searchWorker.ts',
       hashWorker: 'src/tools/commander/main/hashWorker.ts',
       shellMenuWorker: 'src/tools/commander/main/shellMenuWorker.ts',
       patternWorker: 'src/lib/main/patternWorker.ts',

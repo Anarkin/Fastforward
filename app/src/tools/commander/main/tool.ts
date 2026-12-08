@@ -19,6 +19,7 @@ import type { Icons } from './icons';
 import type { Transfers } from './transfers';
 import { newPane, type Panes, type Sides } from './sides';
 import type { SideFlat } from './sideFlat';
+import type { SideSearch } from './sideSearch';
 import type { SideSizes } from './sideSizes';
 import type { SideDuplicates } from './sideDuplicates';
 import type { Serving } from './serving';
@@ -38,6 +39,7 @@ export class CommanderTool implements Tool {
   private shell: ShellAccess = unattachedShell;
   private readonly sides: Sides;
   private readonly flat: SideFlat;
+  private readonly search: SideSearch;
   private readonly sizes: SideSizes;
   private readonly duplicates: SideDuplicates;
   private readonly serving: Serving;
@@ -66,6 +68,7 @@ export class CommanderTool implements Tool {
     );
     this.sides = parts.sides;
     this.flat = parts.flat;
+    this.search = parts.search;
     this.sizes = parts.sizes;
     this.duplicates = parts.duplicates;
     this.serving = parts.serving;
@@ -100,6 +103,9 @@ export class CommanderTool implements Tool {
       if (pane.flat !== undefined) {
         pane.flat.tree.resend();
         pane.flat.told = undefined;
+      }
+      if (pane.search !== undefined) {
+        this.search.resend(pane);
       }
     }
     this.settings.post(page);
@@ -189,6 +195,7 @@ export class CommanderTool implements Tool {
     if (panes !== undefined) {
       for (const side of sides) {
         this.flat.endFlat(panes[side]);
+        this.search.endSearch(panes[side]);
         this.sizes.endSizing(panes[side]);
         this.duplicates.endDuplicates(panes[side]);
       }
@@ -295,6 +302,7 @@ export class CommanderTool implements Tool {
     this.copies.copiesWatched.clear();
     for (const pane of this.sides.allPanes()) {
       this.flat.endFlat(pane);
+      this.search.endSearch(pane);
       this.sizes.endSizing(pane);
       this.duplicates.endDuplicates(pane);
     }
@@ -302,6 +310,7 @@ export class CommanderTool implements Tool {
       this.sides.stopShowing(page);
     }
     this.access.sizeWalker?.close?.();
+    this.access.searchWalker?.close?.();
     this.access.contentReader?.close?.();
     this.elevation.close();
   }

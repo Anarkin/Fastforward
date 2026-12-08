@@ -47,6 +47,10 @@ export interface Search {
 
 export const noSearch: Search = { query: '', options: plainSearch };
 
+export function usesPattern({ query, options }: Search): boolean {
+  return options.regex && query !== '';
+}
+
 export const searchOptionsSchema: Schema<SearchOptions> = record({
   caseSensitive: flag(),
   wholeWord: flag(),
@@ -68,3 +72,12 @@ export const searchSchema: Schema<Search> = record({
   query: text({ max: maxViewText }),
   options: searchOptionsSchema,
 });
+
+export const strictSearchSchema = (maxQuery: number): Schema<Search> =>
+  record(
+    {
+      query: text({ max: maxQuery }),
+      options: strictSearchOptionsSchema,
+    },
+    { strict: true },
+  );

@@ -132,10 +132,10 @@ suite('Commander keys', () => {
     const plus = pressed('+', { code: 'NumpadAdd' });
     const minus = pressed('-', { code: 'NumpadSubtract' });
     assert.deepStrictEqual(paneKey(plus, at('a.txt')), {
-      act: { kind: 'markPattern', mark: true, suggested: '*.txt' },
+      act: { kind: 'markPattern', mark: true, suggested: '.txt' },
     });
     assert.deepStrictEqual(paneKey(minus, at('docs')), {
-      act: { kind: 'markPattern', mark: false, suggested: '*' },
+      act: { kind: 'markPattern', mark: false, suggested: '' },
     });
     assert.deepStrictEqual(
       paneKey(

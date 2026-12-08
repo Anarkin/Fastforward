@@ -11,6 +11,9 @@ export const pageSize = 64 * 1024;
 
 export const hiddenAttribute = 0x2;
 export const directoryAttribute = 0x10;
+export const cloudAttributes = 0x1000 | 0x4_0000 | 0x40_0000;
+export const unixEpochInFileTime = 116_444_736_000_000_000n;
+export const fileTimeTicksPerMilli = 10_000n;
 const reparsePointAttribute = 0x400;
 const linkTags: ReadonlySet<number> = new Set([
   0xa000_000c, 0xa000_0003, 0xa000_001d,

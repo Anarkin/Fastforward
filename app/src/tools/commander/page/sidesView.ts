@@ -199,6 +199,9 @@ function dialogsFrom(tab: string, kept: KeptDialogs | undefined): Dialogs {
   if (kept.markingPattern !== undefined) {
     dialogs.markingPattern = { ...kept.markingPattern, tab };
   }
+  if (kept.searching !== undefined) {
+    dialogs.searching = { ...kept.searching, tab };
+  }
   if (packing !== undefined) {
     const { form, ...rest } = packing;
     dialogs.packing = {

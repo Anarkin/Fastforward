@@ -468,6 +468,7 @@ export const strings = {
     selectText: 'Select text, or reach from where the selection began',
     chooseLanguage: 'Choose the language the text is colored in',
     findInFile: 'Search the file',
+    findInViewer: 'Search the file, or with F3 go to the next match',
     findOnCanvas: 'Search the canvas',
     findInTerminal: 'Search the output of the terminal',
     viewDiffFile: 'View the file shown in a tab of its own',
@@ -493,8 +494,10 @@ export const strings = {
       'Open the selected folder, or the one you are in, on the left or right side',
     flatView:
       'List the files of every folder in the folder of the side, or the folder alone again',
+    searchFiles:
+      'Search for files and folders by name or file contents and show the matches in the side',
     stopReading:
-      'Stop reading the folders of the side listed flat, or counting the sizes of its folders',
+      'Stop reading the folders of the side listed flat, searching them, or counting the sizes of its folders',
     countSizes: 'Count the sizes of the folders of the side',
   },
   shortcuts: {
@@ -938,12 +941,34 @@ export const strings = {
     goToField: 'Path',
     goToConfirm: 'Go',
     duplicatesTag: 'duplicates',
+    searchTag: 'search',
+    searchTitle: 'Search',
+    searchIn: 'Search in',
+    searchName: 'Name',
+    searchNamePlaceholder: 'File or folder name…',
+    searchContents: 'Text',
+    searchContentsPlaceholder: 'Text in files…',
+    searchLookFor: 'Look for',
+    searchKinds: {
+      all: 'Files and folders',
+      files: 'Files',
+      folders: 'Folders',
+    },
+    searchSubfolders: 'Search subfolders',
+    searchHidden: 'Include hidden',
+    searchOnline: 'Include online-only files',
+    searchSkippedOnline: (count: number) =>
+      count === 1
+        ? '1 online-only file skipped'
+        : `${count.toLocaleString()} online-only files skipped`,
+    searchConfirm: 'Search',
+    searchContentsInArchive:
+      'Searching inside file contents is not available in an archive.',
+    searchFailed: (reason: string) => `The search stopped: ${reason}.`,
     markTitle: 'Mark',
     unmarkTitle: 'Unmark',
-    patternField: 'Pattern',
     markConfirm: 'Mark',
     unmarkConfirm: 'Unmark',
-    noPattern: 'Type a pattern, as *.jpg.',
     patternMatches: (count: number) =>
       count === 0
         ? 'Matches nothing here'
@@ -1693,6 +1718,8 @@ export const strings = {
     commitReaderStopped: 'the thread that reads the history stopped',
     sizeWorkerStopped: 'the thread that counts the sizes of folders stopped',
     sizeWorkersClosed: 'the threads that count the sizes of folders are closed',
+    searchWorkerStopped: 'the thread that searches folders stopped',
+    searchWorkersClosed: 'the threads that search folders are closed',
     pushStalled: (seconds: number) =>
       `git push printed nothing for ${seconds} seconds, so it was stopped`,
     fetchStalled: (seconds: number) =>

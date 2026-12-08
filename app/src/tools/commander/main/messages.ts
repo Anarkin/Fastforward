@@ -11,6 +11,7 @@ import type { PackCommands } from './packCommands';
 import type { Transfers } from './transfers';
 import type { Listings } from './listings';
 import type { SideFlat } from './sideFlat';
+import type { SideSearch } from './sideSearch';
 import type { SideSizes } from './sideSizes';
 import type { ArchiveListing } from './archiveListing';
 import type { ArchivePasswords } from './archivePasswords';
@@ -32,6 +33,7 @@ export interface CommanderMessageDeps {
   readonly transfers: Transfers;
   readonly listings: Listings;
   readonly flat: SideFlat;
+  readonly search: SideSearch;
   readonly sizes: SideSizes;
   readonly archiveListing: ArchiveListing;
   readonly passwords: ArchivePasswords;
@@ -59,6 +61,7 @@ export class CommanderMessages {
       transfers,
       listings,
       flat,
+      search,
       sizes,
       archiveListing,
       passwords,
@@ -146,6 +149,8 @@ export class CommanderMessages {
         return listings.reread(page, message);
       case 'flat':
         return flat.turnFlat(page, message);
+      case 'search':
+        return search.search(page, message);
       case 'stopReading':
         listings.stopReading(page, message);
         return undefined;

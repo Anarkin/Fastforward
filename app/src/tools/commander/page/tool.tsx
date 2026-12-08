@@ -52,6 +52,7 @@ export function CommanderTool({
     reread,
     toggleHidden,
     flat,
+    askSearch,
     askGoTo,
     duplicates,
     dispatch,
@@ -156,6 +157,11 @@ export function CommanderTool({
   useBinding(commanderKeymap.goTo, () => askGoTo(activeSide), panesShown);
   useBinding(commanderKeymap.showHidden, toggleHidden, panesShown);
   useBinding(commanderKeymap.flatView, () => flat(activeSide), panesShown);
+  useBinding(
+    commanderKeymap.searchFiles,
+    () => askSearch(activeSide),
+    panesShown,
+  );
   useBinding(
     commanderKeymap.duplicates,
     () => duplicates(activeSide),

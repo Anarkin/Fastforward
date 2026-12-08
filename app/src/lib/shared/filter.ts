@@ -21,6 +21,29 @@ export function narrows(filter: Filter): boolean {
   return filter.words.length > 0;
 }
 
+export function hasPathSeparator(
+  query: string,
+  options: SearchOptions,
+): boolean {
+  if (!options.regex) {
+    return query.includes('/') || query.includes('\\');
+  }
+  for (let index = 0; index < query.length; index++) {
+    const char = query[index];
+    if (char === '/') {
+      return true;
+    }
+    if (char === '\\') {
+      const next = query[index + 1];
+      if (next === '\\' || next === '/') {
+        return true;
+      }
+      index++;
+    }
+  }
+  return false;
+}
+
 export function matchesFilter(
   { words, options }: Filter,
   ...texts: readonly (string | undefined)[]

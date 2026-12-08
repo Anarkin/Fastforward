@@ -167,10 +167,22 @@ export function createViewerStore(
             set((state) => {
               const existing = state.tabs.get(message.tab) ?? {};
               let nextTabs = state.tabs;
-              if (existing.cache === undefined || evicted.length > 0) {
+              const searchChanged = existing.suggestedSearch !== message.search;
+              if (
+                existing.cache === undefined ||
+                evicted.length > 0 ||
+                searchChanged
+              ) {
                 const updated = new Map(state.tabs);
-                if (existing.cache === undefined) {
-                  updated.set(message.tab, { ...existing, cache: {} });
+                if (existing.cache === undefined || searchChanged) {
+                  const { suggestedSearch: _was, ...kept } = existing;
+                  updated.set(message.tab, {
+                    ...kept,
+                    ...(existing.cache === undefined && { cache: {} }),
+                    ...(message.search !== undefined && {
+                      suggestedSearch: message.search,
+                    }),
+                  });
                 }
                 for (const oldest of evicted) {
                   const held = updated.get(oldest);
@@ -386,6 +398,21 @@ export function createViewerStore(
         if (hasView) {
           changed(tab);
         }
+      },
+      consumeSuggestedSearch: (tab) => {
+        const suggested = get().tabs.get(tab)?.suggestedSearch;
+        if (suggested !== undefined) {
+          set((state) => ({
+            tabs: updateTab(state.tabs, tab, (existing) => {
+              if (existing.suggestedSearch === undefined) {
+                return existing;
+              }
+              const { suggestedSearch: _was, ...rest } = existing;
+              return rest;
+            }),
+          }));
+        }
+        return suggested;
       },
       keepTabs: () => tabs.flush(),
       releaseTab: (tab) => tabs.release(tab, get().tab),
