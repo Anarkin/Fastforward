@@ -33,7 +33,7 @@ const skippedFolders: Readonly<Record<string, readonly string[]>> = {
     'perf-results',
     'perf-build',
   ],
-  'app/build': ['7zip', 'icons'],
+  'app/build': ['7zip', 'icons', 'launcher'],
 };
 
 const skippedFiles = ['app/test-durations.json', '.git'];
@@ -116,22 +116,12 @@ const variable = (name: string): string => `${brand.envPrefix}${name}`;
 const appImage = `${brand.identifier}_appimage`;
 const program = `${brand.name}.exe`;
 const posixCommand = `app/build/bin/${brand.command}`;
-const windowsCommand = `app/build/bin/${brand.command}.cmd`;
 
 const namesAllowed: Readonly<Record<string, readonly string[]>> = {
   '.github/workflows/ci.yml': [variable('TEST_SCALE')],
   '.github/workflows/scales.yml': [variable('TEST_SCALE')],
   '.github/workflows/stress.yml': [variable('TEST_SCALE')],
   [posixCommand]: [appImage, program, appImage, brand.name, brand.slug],
-  [windowsCommand]: [
-    variable('EXE'),
-    program,
-    variable('ARGS'),
-    variable('CWD'),
-    variable('EXE'),
-    variable('ARGS'),
-    variable('CWD'),
-  ],
   'app/package-lock.json': [brand.slug, brand.slug],
   'app/package.json': [
     brand.slug,
@@ -148,7 +138,6 @@ const namesAllowed: Readonly<Record<string, readonly string[]>> = {
 
 const commandsAllowed: Readonly<Record<string, number>> = {
   [posixCommand]: 1,
-  [windowsCommand]: 1,
   'app/package.json': 8,
   'README.md': 2,
 };

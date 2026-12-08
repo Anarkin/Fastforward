@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import * as esbuild from 'esbuild';
 import { quitApp } from './devApp.mts';
 import { ensureSevenZip } from './sevenZip.mts';
+import { ensureWindowsLauncher } from './windowsLauncher.mts';
 import { mainOptions, webviewOptions } from '../esbuild.config.mts';
 
 const production = process.argv.includes('--production');
@@ -77,6 +78,11 @@ if (sevenZip === 'fetched') {
   console.log(
     `No 7-Zip is pinned for ${target}, so the commander opens no archives.`,
   );
+}
+
+const launcher = ensureWindowsLauncher(`build/launcher/${brand.command}.exe`);
+if (launcher === 'built') {
+  console.log(`Built Windows launcher build/launcher/${brand.command}.exe.`);
 }
 
 fs.mkdirSync(outdir, { recursive: true });

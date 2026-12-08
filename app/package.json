@@ -183,8 +183,14 @@
           "from": "build/bin",
           "to": "bin",
           "filter": [
-            "ff",
-            "ff.cmd"
+            "ff"
+          ]
+        },
+        {
+          "from": "build/launcher",
+          "to": "bin",
+          "filter": [
+            "ff.exe"
           ]
         }
       ]

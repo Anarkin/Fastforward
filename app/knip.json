@@ -12,5 +12,12 @@
     "src/test/**/*.{ts,tsx}",
     "scripts/**/*.mts"
   ],
-  "ignoreBinaries": ["reg.exe", "icacls", "mountvol", "mkfifo", "msiexec"]
+  "ignoreBinaries": [
+    "reg.exe",
+    "icacls",
+    "mountvol",
+    "mkfifo",
+    "msiexec",
+    "pwsh"
+  ]
 }

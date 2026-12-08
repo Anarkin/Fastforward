@@ -1,6 +1,7 @@
 node_modules/
 dist/
 app/build/7zip/
+app/build/launcher/
 coverage/
 release/
 .claude/settings.local.json

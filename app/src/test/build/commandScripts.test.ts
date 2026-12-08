@@ -5,6 +5,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import { scriptForAppImage } from '../../boot/terminalCommand';
+import {
+  ensureWindowsLauncher,
+  windowsLauncherSource,
+} from '../../../scripts/windowsLauncher.mts';
 import { waitFor } from '../helpers/fixtures';
 import { installedGit } from '../helpers/repositories';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
@@ -13,7 +17,12 @@ const appFolder = path.join(__dirname, '..', '..', '..');
 const command = brand.command;
 const program = `${brand.name}.exe`;
 const posixScript = path.join(appFolder, 'build', 'bin', command);
-const windowsScript = path.join(appFolder, 'build', 'bin', `${command}.cmd`);
+const windowsLauncher = path.join(
+  appFolder,
+  'build',
+  'launcher',
+  `${command}.exe`,
+);
 
 const shellRecorder = [
   '#!/bin/sh',
@@ -220,6 +229,10 @@ suite('The command of the terminal', () => {
         path.join(bin, command),
         fs.readFileSync(posixScript, 'utf8'),
       );
+      if (process.platform === 'win32') {
+        ensureWindowsLauncher(windowsLauncher);
+        fs.copyFileSync(windowsLauncher, path.join(bin, `${command}.exe`));
+      }
       const app = path.join(folder, 'windows', program);
       if (process.platform === 'win32') {
         placeWindowsRecorder(app);
@@ -250,12 +263,13 @@ suite('The command of the terminal', () => {
     },
   );
 
-  test('ships beside the program of the app on Windows, with its .cmd, among the resources on macOS and Linux, for the app to link or copy, and in /usr/bin in the .deb', () => {
+  test('ships beside the program of the app on Windows, with its .exe launcher, among the resources on macOS and Linux, for the app to link or copy, and in /usr/bin in the .deb', () => {
     const { build } = JSON.parse(
       fs.readFileSync(path.join(appFolder, 'package.json'), 'utf8'),
     );
     assert.deepStrictEqual(build.win.extraFiles, [
-      { from: 'build/bin', to: 'bin', filter: [command, `${command}.cmd`] },
+      { from: 'build/bin', to: 'bin', filter: [command] },
+      { from: 'build/launcher', to: 'bin', filter: [`${command}.exe`] },
     ]);
     for (const platform of ['mac', 'linux']) {
       assert.deepStrictEqual(
@@ -273,16 +287,14 @@ suite('The command of the terminal', () => {
     assert.strictEqual(build.nsis.include, 'build/installer.nsh');
   });
 
-  test('names every variable its .cmd hands PowerShell after the app, as the app keeps only those out of the shells it starts', () => {
-    const handed = Array.from(
-      fs.readFileSync(windowsScript, 'utf8').matchAll(/\$env:(\w+)/g),
-      ([, name = '']) => name,
+  test('launches the Windows app directly via CreateProcessW with no batch shim in build/bin', () => {
+    assert.strictEqual(
+      fs.existsSync(path.join(appFolder, 'build', 'bin', `${command}.cmd`)),
+      false,
     );
-    assert.strictEqual(handed.length, 3);
-    assert.deepStrictEqual(
-      handed.filter((name) => !name.startsWith(brand.envPrefix)),
-      [],
-    );
+    const source = windowsLauncherSource(program);
+    assert.ok(source.includes('CreateProcessW'));
+    assert.ok(source.includes(`"${program}"`));
   });
 
   test('is kept runnable in git, as the macOS and Linux builds take its mode from the checkout', async () => {
@@ -447,15 +459,16 @@ suite('The command of the terminal', () => {
   });
 
   suite.skipIf(process.platform !== 'win32')(
-    `${command}.cmd`,
+    `${command}.exe`,
     { timeout: 30_000 },
     () => {
       let bin: string;
 
       beforeAll(() => {
+        ensureWindowsLauncher(windowsLauncher);
         bin = path.join(folder, 'cmd', 'bin');
         fs.mkdirSync(bin, { recursive: true });
-        fs.copyFileSync(windowsScript, path.join(bin, `${command}.cmd`));
+        fs.copyFileSync(windowsLauncher, path.join(bin, `${command}.exe`));
         placeWindowsRecorder(path.join(folder, 'cmd', program));
       });
 
@@ -488,13 +501,90 @@ suite('The command of the terminal', () => {
           await runCmd(`${command} "a b" --flag "C:\\Program Files (x86)\\x"`),
           [work, '--', 'a b', '--flag', 'C:\\Program Files (x86)\\x'],
         );
+        const unicodeApp = path.join(folder, 'my app Café');
+        const unicodeBin = path.join(unicodeApp, 'bin');
+        const unicodeWork = path.join(folder, 'work über');
+        fs.mkdirSync(unicodeBin, { recursive: true });
+        fs.mkdirSync(unicodeWork, { recursive: true });
+        const unicodeExe = path.join(unicodeBin, `${command}.exe`);
+        fs.copyFileSync(windowsLauncher, unicodeExe);
+        placeWindowsRecorder(path.join(unicodeApp, program));
+        const recording = nextRecording();
+        try {
+          const ran = spawnSync(
+            'cmd.exe',
+            ['/d', '/c', `""${unicodeExe}" "über dir" sub"`],
+            {
+              cwd: unicodeWork,
+              env: {
+                ...process.env,
+                RECORDED_TO: recording,
+              },
+              windowsVerbatimArguments: true,
+              timeout: 10_000,
+            },
+          );
+          assert.strictEqual(ran.status, 0, String(ran.stderr));
+          assert.deepStrictEqual(await recorded(recording), [
+            unicodeWork,
+            '--',
+            'über dir',
+            'sub',
+          ]);
+        } finally {
+          fs.writeFileSync(`${recording}.release`, '');
+        }
+        const missingDir = path.join(folder, 'missing-target', 'bin');
+        fs.mkdirSync(missingDir, { recursive: true });
+        const orphan = path.join(missingDir, `${command}.exe`);
+        fs.copyFileSync(windowsLauncher, orphan);
+        const failed = spawnSync(orphan, [], {
+          cwd: work,
+          encoding: 'utf8',
+          timeout: 10_000,
+        });
+        assert.strictEqual(failed.status, 1);
+        assert.match(failed.stderr, /Could not start/);
       });
 
       test('passes the folders as given though they hold what cmd reads as its own, such as & ^ |, as cmd would run what follows an & as a command', async () => {
+        const marker = path.join(folder, 'cmd-injected.txt');
+        const trap = path.join(folder, 'trap');
+        fs.mkdirSync(trap, { recursive: true });
+        fs.writeFileSync(
+          path.join(trap, 'injected.cmd'),
+          `@echo yes>"${marker}"\r\n`,
+        );
         assert.deepStrictEqual(
           await runCmd(`${command} "R & echo D" "Q&A" "a^b" "x|y"`),
           [work, '--', 'R & echo D', 'Q&A', 'a^b', 'x|y'],
         );
+        const recording = nextRecording();
+        try {
+          const ran = spawnSync(
+            'cmd.exe',
+            ['/d', '/c', `${command} R^&injected`],
+            {
+              cwd: work,
+              env: {
+                ...process.env,
+                PATH: [bin, trap, process.env.PATH].join(path.delimiter),
+                RECORDED_TO: recording,
+              },
+              windowsVerbatimArguments: true,
+              timeout: 10_000,
+            },
+          );
+          assert.strictEqual(ran.status, 0, String(ran.stderr));
+          assert.strictEqual(fs.existsSync(marker), false);
+          assert.deepStrictEqual(await recorded(recording), [
+            work,
+            '--',
+            'R&injected',
+          ]);
+        } finally {
+          fs.writeFileSync(`${recording}.release`, '');
+        }
       });
 
       test('passes a quoted folder ending in a backslash as that folder, as the app would read the backslash before the quote as a quote', async () => {
@@ -521,10 +611,62 @@ suite('The command of the terminal', () => {
         ]);
       });
 
-      test('keeps its lines ending in CRLF, as cmd misreads some batch files without', () => {
-        const text = fs.readFileSync(windowsScript, 'utf8');
-        assert.ok(text.length > 0);
-        assert.doesNotMatch(text, /(?<!\r)\n/);
+      test('runs safely from Windows PowerShell and PowerShell 7 without command injection on metacharacters', async () => {
+        const trap = path.join(folder, 'ps-trap');
+        fs.mkdirSync(trap, { recursive: true });
+        const shells = ['powershell.exe'];
+        if (spawnSync('pwsh', ['-Version'], { timeout: 5_000 }).status === 0) {
+          shells.push('pwsh');
+        }
+        for (const shell of shells) {
+          const marker = path.join(folder, `${shell}-injected.txt`);
+          fs.writeFileSync(
+            path.join(trap, 'injected.cmd'),
+            `@echo yes>"${marker}"\r\n`,
+          );
+          const recording = nextRecording();
+          try {
+            const ran = spawnSync(
+              shell,
+              [
+                '-NoProfile',
+                '-NonInteractive',
+                '-Command',
+                `& ${command} 'R&injected' '.\\R&D' 'a|b' 'a^b' 'C:\\My Repo\\'`,
+              ],
+              {
+                cwd: work,
+                env: {
+                  ...process.env,
+                  PATH: [bin, trap, process.env.PATH].join(path.delimiter),
+                  RECORDED_TO: recording,
+                },
+                timeout: 15_000,
+              },
+            );
+            assert.strictEqual(
+              ran.status,
+              0,
+              `${shell}: ${String(ran.stderr)}`,
+            );
+            assert.strictEqual(fs.existsSync(marker), false, shell);
+            const [cwd, terminator, ...args] = await recorded(recording);
+            assert.strictEqual(cwd, work, shell);
+            assert.strictEqual(terminator, '--', shell);
+            assert.deepStrictEqual(
+              args.slice(0, 4),
+              ['R&injected', '.\\R&D', 'a|b', 'a^b'],
+              shell,
+            );
+            assert.strictEqual(
+              path.win32.resolve(args[4] ?? ''),
+              path.win32.resolve('C:\\My Repo\\'),
+              shell,
+            );
+          } finally {
+            fs.writeFileSync(`${recording}.release`, '');
+          }
+        }
       });
     },
   );
