@@ -259,4 +259,23 @@ suite('Canvas store keeping its tabs', () => {
     assert.deepStrictEqual(store.getState().selectedOf('7'), []);
     assert.strictEqual(store.getState().typingOf('7'), undefined);
   });
+
+  test('hides the grid by default, follows settings from the host and posts showGrid when toggled', () => {
+    const { store, posted } = keepingViews();
+    assert.strictEqual(store.getState().showGrid, false);
+
+    store.getState().toggleGrid();
+    assert.strictEqual(store.getState().showGrid, true);
+    assert.deepStrictEqual(posted.at(-1), { type: 'showGrid', shown: true });
+
+    store.getState().receive({ type: 'settings', showGrid: false });
+    assert.strictEqual(store.getState().showGrid, false);
+
+    store.getState().receive({ type: 'settings', showGrid: true });
+    assert.strictEqual(store.getState().showGrid, true);
+
+    store.getState().toggleGrid();
+    assert.strictEqual(store.getState().showGrid, false);
+    assert.deepStrictEqual(posted.at(-1), { type: 'showGrid', shown: false });
+  });
 });

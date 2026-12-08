@@ -25,15 +25,18 @@ suite('Settings', () => {
       tools: {
         viewer: { realSize: true },
         diff: { ignoreWhitespace: false },
+        canvas: { showGrid: true },
         git: { columnWidths: [300, 200] },
       },
     });
+    assert.strictEqual(defaults.tools.canvas.showGrid, false);
     assert.deepStrictEqual(settings, {
       ...defaults,
       tools: {
         ...defaults.tools,
         viewer: { ...defaults.tools.viewer, realSize: true },
         diff: { ...defaults.tools.diff, ignoreWhitespace: false },
+        canvas: { ...defaults.tools.canvas, showGrid: true },
         git: { ...defaults.tools.git, columnWidths: [300, 200] },
       },
     });

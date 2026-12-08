@@ -96,6 +96,7 @@ const keysAlone: readonly string[] = [
   'canvasKeymap.selectAll',
   'canvasKeymap.selectAllText',
   'canvasKeymap.selectArea',
+  'canvasKeymap.showGrid',
   'canvasKeymap.stopTyping',
   'canvasKeymap.typeIn',
   'canvasKeymap.undo',

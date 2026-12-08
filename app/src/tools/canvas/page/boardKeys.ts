@@ -21,6 +21,7 @@ export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
     startTyping,
     stopTyping,
     panHome,
+    toggleGrid,
   } = useCanvasActions();
   const { closeTab } = useShellActions();
   const shownTab = tab !== undefined && board !== undefined;
@@ -126,4 +127,5 @@ export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
   useBinding(canvasKeymap.undo, () => settled(undo), shownTab);
   useBinding(canvasKeymap.redo, () => settled(redo), shownTab);
   useBinding(canvasKeymap.save, () => tab !== undefined && save(tab), shownTab);
+  useBinding(canvasKeymap.showGrid, toggleGrid, shownTab);
 }

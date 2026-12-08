@@ -335,6 +335,7 @@ export const strings = {
     placeCaret: 'Place the cursor, or select from it',
     wrap: 'Turn line wrapping on or off',
     showWhitespace: 'Show or hide whitespace',
+    showGrid: 'Show or hide the grid',
     find: "Search the column you're in",
     toFiles: 'Go from the file filter to the files',
     match: 'Next or previous match',
@@ -1398,6 +1399,8 @@ export const strings = {
     newFile: 'New file, made once saved',
   },
   canvas: {
+    gridFace: 'Grid',
+    showGrid: 'Show Grid',
     nodesCounted: (count: number) =>
       count === 1 ? '1 node' : `${count.toLocaleString('en-US')} nodes`,
     edgesCounted: (count: number) =>

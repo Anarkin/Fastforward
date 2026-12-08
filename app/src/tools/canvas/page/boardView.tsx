@@ -6,7 +6,9 @@ import { useCellTable } from '../../../lib/page/cellTable';
 import { watchDevicePixels } from '../../../lib/page/devicePixels';
 import { Words } from '../../../lib/page/name';
 import { PathTitle } from '../../../lib/page/pathTitle';
+import { labelTip } from '../../../lib/page/tips';
 import { wheeled } from '../../../lib/shared/keymap';
+import { strings } from '../../../lib/shared/strings';
 import { useShell } from '../../../shell/page/store';
 import type { Board } from '../shared/board';
 import type { Point } from '../../../lib/shared/geometry';
@@ -56,12 +58,13 @@ export function BoardView() {
   const titles = useCanvas((state) => state.titles);
   const files = useCanvas(filesShown);
   const scrolls = useCanvas(scrollsShown);
+  const showGrid = useCanvas((state) => state.showGrid);
   const zoom = useTabZoom(tab);
   const { fontSize } = zoom;
   const scrolling = useShell((state) => state.scrolling);
   const whitespace = useShell((state) => state.textView.showWhitespace);
   const occurrences = useShell((state) => state.textView.highlightOccurrences);
-  const { pan, originOf, typed } = useCanvasActions();
+  const { pan, originOf, typed, toggleGrid } = useCanvasActions();
   const table = useCellTable();
   const body = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -139,6 +142,7 @@ export function BoardView() {
         typing,
         hover: hoverFrom(placing, typing, live.pressing, live.lastAt),
         whitespace,
+        showGrid,
         colors: colors.current,
         titles,
         files,
@@ -238,6 +242,7 @@ export function BoardView() {
         typing,
         hover: hoverFrom(placing, typing, live.pressing, live.lastAt),
         whitespace,
+        showGrid,
         colors: colors.current,
         titles,
         files,
@@ -275,6 +280,7 @@ export function BoardView() {
     placing,
     typing,
     whitespace,
+    showGrid,
     titles,
     files,
     scrolls,
@@ -384,6 +390,17 @@ export function BoardView() {
         )}
       </div>
       <header className="column-title">
+        <Toolbar className="column-start">
+          <button
+            className={`nav-button toggle worded ${showGrid ? 'active' : ''}`}
+            {...labelTip(strings.canvas.showGrid)}
+            aria-pressed={showGrid}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={toggleGrid}
+          >
+            {strings.canvas.gridFace}
+          </button>
+        </Toolbar>
         <ColumnStatus loading={board === undefined && error === undefined}>
           {boardStatus(board)}
         </ColumnStatus>

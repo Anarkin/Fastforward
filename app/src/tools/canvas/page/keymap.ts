@@ -180,6 +180,12 @@ export const canvasKeymap = {
   }),
   panHeld: bind('Moving', strings.actions.panCanvasHeld, { Space: true }),
   panHeldDrag: bind(undefined, strings.actions.panCanvasHeld, { Drag: true }),
+  showGrid: bind(
+    'Moving',
+    strings.actions.showGrid,
+    { 'Ctrl+G': true },
+    { fields: true },
+  ),
   find: bind(
     'Searching',
     strings.actions.findOnCanvas,

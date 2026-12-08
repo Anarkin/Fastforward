@@ -172,7 +172,7 @@ export function buildAppTools({
     git: gitTool,
     viewer: viewerTool,
     editor: editorTool,
-    canvas: canvasToolOf(recovery),
+    canvas: canvasToolOf(recovery, userSettings),
     diff: diffTool,
   });
   return {

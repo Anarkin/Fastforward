@@ -29,6 +29,7 @@ interface Painted {
   readonly typing: Typing | undefined;
   readonly hover: Cell | undefined;
   readonly whitespace: boolean;
+  readonly showGrid: boolean;
   readonly colors?: NodeColors | undefined;
   readonly titles?: ReadonlyMap<string, string> | undefined;
   readonly files?: Readonly<Record<string, NodeFile>> | undefined;
@@ -53,6 +54,7 @@ export function paint(
     typing,
     hover,
     whitespace,
+    showGrid,
     colors,
     titles,
     files,
@@ -83,6 +85,7 @@ export function paint(
     marquee: preview?.area,
     typing,
     whitespace,
+    grid: showGrid,
     marks: mark === undefined ? [] : [mark.cell],
     colorsOf:
       colors === undefined

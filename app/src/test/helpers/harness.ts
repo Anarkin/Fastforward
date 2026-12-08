@@ -264,6 +264,8 @@ export function newView(
         sizeOf: async (file) => (await fs.promises.stat(file)).size,
         readFile: (file) => fs.promises.readFile(file),
         saveFile: (file, bytes) => fs.promises.writeFile(file, bytes),
+        showsGrid: () => settings.settings.tools.canvas.showGrid,
+        saveShowGrid: (shown) => settings.setIn('canvas', 'showGrid', shown),
         recovery: recovered.recovery,
       }),
     }),

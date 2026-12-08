@@ -285,6 +285,9 @@ export function createCanvasStore(
               titles: keptTitles(state.titles, message.titles),
             }));
             break;
+          case 'settings':
+            set({ showGrid: message.showGrid });
+            break;
           case 'closed': {
             if (get().tab === message.tab) {
               set(hidden);
@@ -497,6 +500,11 @@ export function createCanvasStore(
       undo: (tab) => post({ type: 'undo', tab }),
       redo: (tab) => post({ type: 'redo', tab }),
       save: (tab) => post({ type: 'save', tab }),
+      toggleGrid: () => {
+        const shown = !get().showGrid;
+        set({ showGrid: shown });
+        post({ type: 'showGrid', shown });
+      },
       dropFiles: (tab, files, box) => dropped(files, { tab, box }),
       pasteOnBoard: (tab, text, at, unit) => {
         const url = pastedLink(text);

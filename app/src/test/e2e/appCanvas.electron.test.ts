@@ -4,12 +4,12 @@ import * as path from 'node:path';
 import type { ElectronApplication, Page } from 'playwright-core';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
-import { writeWhenFree } from '../helpers/fixtures';
+import { waitFor, writeWhenFree } from '../helpers/fixtures';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 import { closeOrKill, launchApp } from './appLaunch';
 import { edgesSaved, nodesSaved, placeSaved, textSaved } from './canvasSaved';
 import { showTab } from './tabReturns';
-import { onceDrawn, untilSettled, waitForFocus } from './waits';
+import { onceTwoFramesDrawn, untilSettled, waitForFocus } from './waits';
 
 async function pixelsOf(
   page: Page,
@@ -94,7 +94,7 @@ suite('App canvas', () => {
     removeFolder(folder);
   });
 
-  test('draws the nodes of a canvas as boxes of box-drawing characters on the cells of the monospace font over a grid of a pixel in each corner of every empty cell, up to the border of a node, an edge leaving one from a joint and pointing at the top of the other, every line and dot one stroke of whole device pixels', async () => {
+  test('draws the nodes of a canvas as boxes of box-drawing characters on the cells of the monospace font, hides the grid by default and shows it as a pixel in each corner of every empty cell up to the border of a node when turned on by its Grid button or Ctrl+G, every line and dot one stroke of whole device pixels', async () => {
     await page.locator('.commander-pane').first().waitFor();
     const unit = await cellOfFont(page);
     const at = (
@@ -128,6 +128,9 @@ suite('App canvas', () => {
     );
     await showTab(page, 1);
     const host = page.locator('.board-host');
+    const gridButton = page.locator(
+      `.board .column-title .column-start button[data-tip="${strings.canvas.showGrid}"]`,
+    );
     const seen = await untilSettled(
       () => host.evaluate((element: HTMLElement) => element.seenBoard?.()),
       'the canvas drawn',
@@ -148,7 +151,7 @@ suite('App canvas', () => {
       '            └────────┘',
       '',
     ]);
-    await onceDrawn(page);
+    assert.strictEqual(await gridButton.getAttribute('aria-pressed'), 'false');
     const placed = await host.evaluate((element: HTMLElement) => {
       const box = element.getBoundingClientRect();
       return { left: box.left, top: box.top, ratio: devicePixelRatio };
@@ -158,18 +161,7 @@ suite('App canvas', () => {
     const top = Math.round(placed.top * placed.ratio);
     const x = left + 2 * advance + Math.floor((advance - stroke) / 2);
     const y = top + rowHeight + Math.floor((rowHeight - stroke) / 2);
-    const [
-      corner,
-      above,
-      along,
-      below,
-      inside,
-      dot,
-      beside,
-      overLeft,
-      overRight,
-      onBorder,
-    ] = await pixelsOf(page, await page.screenshot(), [
+    const points = [
       [x, y],
       [x, y - 1],
       [x + 5 * advance, y + stroke - 1],
@@ -180,20 +172,39 @@ suite('App canvas', () => {
       [left + 3 * advance, top + rowHeight - stroke],
       [left + 4 * advance - stroke, top + rowHeight - stroke],
       [left + 3 * advance, top + rowHeight],
-    ]);
-    assert.deepStrictEqual(
-      [overLeft === inside, overRight === inside, onBorder === inside],
-      [false, false, false],
-      'the corners of the cell right above a node drawn up to its border, as each cell marks its own corners',
-    );
+    ] as const;
+    const sample = async () => {
+      await onceTwoFramesDrawn(page);
+      return pixelsOf(page, await page.screenshot(), points);
+    };
+    const [corner, above, along, below, inside, dotOff] = await sample();
     assert.notStrictEqual(corner, inside, 'the corner drawn');
     assert.deepStrictEqual(
       [above, along, below],
       [inside, corner, inside],
       'the top border one stroke tall, from the corner on',
     );
-    assert.notStrictEqual(dot, inside, 'a dot of the grid where cells meet');
-    assert.strictEqual(beside, inside, 'the grid a dot of one stroke');
+    assert.strictEqual(dotOff, inside, 'the grid hidden by default');
+    const waitGrid = (shown: 'true' | 'false') =>
+      waitFor(
+        async () => (await gridButton.getAttribute('aria-pressed')) === shown,
+        `grid ${shown}`,
+      );
+    await gridButton.click();
+    await waitGrid('true');
+    const [, , , , insideOn, dot, beside, overLeft, overRight, onBorder] =
+      await sample();
+    assert.deepStrictEqual(
+      [overLeft === insideOn, overRight === insideOn, onBorder === insideOn],
+      [false, false, false],
+      'the corners of the cell right above a node drawn up to its border, as each cell marks its own corners',
+    );
+    assert.notStrictEqual(dot, insideOn, 'a dot of the grid where cells meet');
+    assert.strictEqual(beside, insideOn, 'the grid a dot of one stroke');
+    await page.keyboard.press('Control+g');
+    await waitGrid('false');
+    const [, , , , insideAgain, dotAgain] = await sample();
+    assert.strictEqual(dotAgain, insideAgain, 'the grid hidden by Ctrl+G');
   });
 
   test('draws a canvas inside the frame of its column, so the line of the frame covers none of the cells at its edges, as it covered the left of the first letter of a canvas moved to its edge', async () => {

@@ -3,6 +3,7 @@ import {
   count,
   decoderSchema,
   filtered,
+  flag,
   kinded,
   list,
   oneOf,
@@ -180,6 +181,7 @@ export const canvasToHostDecoder = tagged(
   typed('undo', { tab: text() }),
   typed('redo', { tab: text() }),
   typed('save', { tab: text() }),
+  typed('showGrid', { shown: flag() }),
 );
 
 export type CanvasToHost = Decoded<typeof canvasToHostDecoder>;
@@ -216,4 +218,5 @@ export type CanvasToWebview =
   | {
       readonly type: 'titles';
       readonly titles: Readonly<Record<string, string>>;
-    };
+    }
+  | { readonly type: 'settings'; readonly showGrid: boolean };

@@ -117,6 +117,7 @@ export interface Shown {
   readonly typing?: TypedNode | undefined;
   readonly marks?: readonly Cell[];
   readonly whitespace?: boolean;
+  readonly grid?: boolean;
   readonly colorsOf?: ColorsOf | undefined;
   readonly titles?: ReadonlyMap<string, string> | undefined;
   readonly files?: Readonly<Record<string, NodeFile>> | undefined;
@@ -310,13 +311,15 @@ export class BoardSurface {
       ...drawing,
       palette: paletteOf({ ...look, kinds, ground: chosen }),
     };
-    drawDots(cells, screen, shift, {
-      advance,
-      rowHeight,
-      ratio,
-      kinds,
-      ground,
-    });
+    if (shown.grid === true) {
+      drawDots(cells, screen, shift, {
+        advance,
+        rowHeight,
+        ratio,
+        kinds,
+        ground,
+      });
+    }
     drawChosen(cells, screen, shift, { advance, rowHeight }, packedOf(chosen));
     drawText(drawing, chosenDrawing, screen, rowHeight, shift.y);
     drawTexts(screen, drawing, chosenDrawing, rowHeight, shift.y);

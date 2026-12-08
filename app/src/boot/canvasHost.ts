@@ -1,4 +1,5 @@
 import type { RecoveryCopies } from '../lib/main/recoveryCopies';
+import type { UserSettings } from '../shell/main/userSettings';
 import { systemCodePage } from '../components/encodings/main/codePages';
 import { readingFile } from '../lib/main/fileBlocks';
 import { fs } from '../lib/main/files';
@@ -12,7 +13,10 @@ import {
 } from '../lib/main/fileSaving';
 import { watchFolder } from '../lib/main/watch';
 
-export function canvasToolOf(recovery: RecoveryCopies): CanvasTool {
+export function canvasToolOf(
+  recovery: RecoveryCopies,
+  userSettings: UserSettings,
+): CanvasTool {
   let replaceFile: Promise<ReplaceFile> | undefined;
   const replaceOnWindows = (): Promise<ReplaceFile> => {
     replaceFile ??= import('./windowsReplaceFile')
@@ -25,6 +29,8 @@ export function canvasToolOf(recovery: RecoveryCopies): CanvasTool {
   };
   return new CanvasTool({
     recovery,
+    showsGrid: () => userSettings.settings.tools.canvas.showGrid,
+    saveShowGrid: (shown) => userSettings.setIn('canvas', 'showGrid', shown),
     sizeOf: async (file) => (await fs.promises.stat(file)).size,
     readFile: (file) => fs.promises.readFile(file),
     saveFile: async (file, bytes) =>

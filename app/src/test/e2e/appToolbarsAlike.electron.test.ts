@@ -9,7 +9,14 @@ import { closeOrKill, launchApp } from './appLaunch';
 import { untilSettled } from './waits';
 import { commitRow } from './commitRows';
 
-const tools = ['commander', 'viewer', 'editor', 'git', 'diff'] as const;
+const tools = [
+  'commander',
+  'viewer',
+  'editor',
+  'canvas',
+  'git',
+  'diff',
+] as const;
 
 type Tool = (typeof tools)[number];
 
@@ -118,6 +125,9 @@ for (const scale of ['1', '1.25', '1.5']) {
 
     const show = async (tool: Tool) => {
       await page.locator('.tabs .tab').nth(tools.indexOf(tool)).click();
+      if (tool === 'canvas') {
+        await page.locator('.board-host canvas').first().waitFor();
+      }
       if (tool === 'git') {
         await commitRow(page, 'files').waitFor();
         await page.locator('.virtual-rows.list').first().focus();
@@ -136,8 +146,25 @@ for (const scale of ['1', '1.25', '1.5']) {
       fs.mkdirSync(opened);
       const one = path.join(opened, 'one.ts');
       const two = path.join(opened, 'two.ts');
+      const board = path.join(opened, 'plan.canvas');
       fs.writeFileSync(one, 'const one = 1;\n');
       fs.writeFileSync(two, 'const two = 2;\n');
+      fs.writeFileSync(
+        board,
+        JSON.stringify({
+          nodes: [
+            {
+              id: 'a',
+              type: 'text',
+              text: 'Idea',
+              x: 0,
+              y: 0,
+              width: 140,
+              height: 54,
+            },
+          ],
+        }),
+      );
       const repository = await tempRepository(path.join(folder, 'repo'));
       fs.writeFileSync(path.join(repository.root, 'a.ts'), 'const a = 1;\n');
       await repository.git('add', '.');
@@ -149,8 +176,9 @@ for (const scale of ['1', '1.25', '1.5']) {
             { id: '1', tool: 'commander', root: opened },
             { id: '2', tool: 'viewer', root: one },
             { id: '3', tool: 'editor', root: one },
-            { id: '4', tool: 'git', root: repository.root },
-            { id: '5', tool: 'diff', compare: { old: one, new: two } },
+            { id: '4', tool: 'canvas', root: board },
+            { id: '5', tool: 'git', root: repository.root },
+            { id: '6', tool: 'diff', compare: { old: one, new: two } },
           ],
           activeTab: '1',
         }),

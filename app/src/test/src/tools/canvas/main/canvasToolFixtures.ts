@@ -39,6 +39,8 @@ export interface Gates {
   readNodeFile?: ((file: string) => Promise<void> | undefined) | undefined;
   saves: number;
   refused?: boolean;
+  showGrid?: boolean;
+  saveShowGrid?: ((shown: boolean) => Promise<void>) | undefined;
 }
 
 export function gate(): {
@@ -99,6 +101,14 @@ export function canvas(
       const text = new TextDecoder().decode(bytes);
       saved.push([name, text]);
       files[name] = text;
+    },
+    showsGrid: () => gates.showGrid ?? false,
+    saveShowGrid: (shown) => {
+      if (gates.saveShowGrid !== undefined) {
+        return gates.saveShowGrid(shown);
+      }
+      gates.showGrid = shown;
+      return Promise.resolve();
     },
     readOnly: (error) => error instanceof ReadOnly,
     newId: () => (++made === 1 ? 'made' : `made${made}`),

@@ -192,10 +192,17 @@ suite('Default settings schema', () => {
         },
       ],
       [
-        'non-empty canvas settings',
+        'wrong canvas showGrid type',
         {
           ...base,
-          tools: { ...base.tools, canvas: { grid: true } },
+          tools: { ...base.tools, canvas: { showGrid: 'yes' } },
+        },
+      ],
+      [
+        'unknown canvas setting',
+        {
+          ...base,
+          tools: { ...base.tools, canvas: { showGrid: true, grid: true } },
         },
       ],
       [

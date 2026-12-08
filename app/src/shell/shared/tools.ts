@@ -1,5 +1,4 @@
 import type { Sentence } from '../../lib/shared/sentences';
-import { isRecord } from '../../lib/shared/objects';
 import {
   count,
   dictionary,
@@ -53,6 +52,7 @@ import type {
   CanvasToHost,
   CanvasToWebview,
 } from '../../tools/canvas/shared/protocol';
+import type { CanvasSettings } from '../../tools/canvas/shared/settings';
 import type {
   ViewerToHost,
   ViewerToWebview,
@@ -191,7 +191,7 @@ export interface ToolSettings {
   readonly viewer: ImageView;
   readonly diff: DiffSettings;
   readonly editor: EditorSettings;
-  readonly canvas: Readonly<Record<string, never>>;
+  readonly canvas: CanvasSettings;
   readonly git: GitSettings & Themed;
   readonly terminal: TerminalSettings & Themed;
 }
@@ -265,12 +265,6 @@ const fileColorExtensionsSchema: Schema<readonly string[] | GroupStandIn> = {
     typeof value === 'string'
       ? groupStandInSchema.encode(value)
       : stringList.encode(value),
-};
-
-const emptyRecordSchema: Schema<Readonly<Record<string, never>>> = {
-  decode: (value) =>
-    isRecord(value) && Object.keys(value).length === 0 ? {} : undefined,
-  encode: () => ({}),
 };
 
 const gitColumnWidthsSchema: Schema<readonly number[]> = {
@@ -397,7 +391,7 @@ export function toolSettingsSchema(
         },
         { strict: true },
       ),
-      canvas: emptyRecordSchema,
+      canvas: record({ showGrid: flag() }, { strict: true }),
     },
     { strict: true },
   );

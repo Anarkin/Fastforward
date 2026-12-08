@@ -158,6 +158,18 @@ suite('Canvas protocol helpers and decoders', () => {
       canvasToHostDecoder.decode({ type: 'save', tab: 't1' }),
       { type: 'save', tab: 't1' },
     );
+    assert.deepStrictEqual(
+      canvasToHostDecoder.decode({ type: 'showGrid', shown: false }),
+      { type: 'showGrid', shown: false },
+    );
+    assert.deepStrictEqual(
+      canvasToHostDecoder.decode({ type: 'showGrid', shown: true }),
+      { type: 'showGrid', shown: true },
+    );
+    assert.strictEqual(
+      canvasToHostDecoder.decode({ type: 'showGrid', shown: 'no' }),
+      undefined,
+    );
     assert.strictEqual(
       canvasToHostDecoder.decode({
         type: 'placeFiles',

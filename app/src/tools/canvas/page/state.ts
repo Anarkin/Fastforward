@@ -60,6 +60,7 @@ export interface CanvasSource {
   readonly tab: string | undefined;
   readonly file: string | undefined;
   readonly placing: Placing | undefined;
+  readonly showGrid: boolean;
   readonly tabs: ReadonlyMap<string, CanvasTab>;
   readonly titles: ReadonlyMap<string, string>;
 }
@@ -87,6 +88,7 @@ export interface CanvasActions {
   readonly undo: (tab: string) => void;
   readonly redo: (tab: string) => void;
   readonly save: (tab: string) => void;
+  readonly toggleGrid: () => void;
   readonly askColor: (
     tab: string,
     ids: Pick<Coloring, 'nodes' | 'edges'>,
@@ -118,6 +120,7 @@ export const canvasDefaults: CanvasSource = {
   tab: undefined,
   file: undefined,
   placing: undefined,
+  showGrid: false,
   tabs: new Map(),
   titles: new Map(),
 };

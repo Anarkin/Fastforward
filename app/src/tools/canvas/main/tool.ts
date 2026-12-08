@@ -34,6 +34,8 @@ export interface CanvasAccess {
   readonly sizeOf: (file: string) => Promise<number>;
   readonly readFile: (file: string) => Promise<Buffer>;
   readonly saveFile: (file: string, bytes: Uint8Array) => Promise<unknown>;
+  readonly showsGrid?: () => boolean;
+  readonly saveShowGrid?: (shown: boolean) => Promise<void>;
   readonly readOnly?: (error: unknown) => boolean;
   readonly newId?: () => string;
   readonly watch?: (file: string, onChange: () => void) => () => void;
@@ -92,6 +94,7 @@ export class CanvasTool implements Tool {
   private readonly loadingRecovery = new Map<string, object>();
   private readonly filesReads = new Map<string, number>();
   private readonly postedFiles = new Set<string>();
+  private gridChange = 0;
   private readonly watching = new Map<
     string,
     { readonly file: string; readonly stop: () => void }
@@ -106,7 +109,9 @@ export class CanvasTool implements Tool {
     this.shell = shell;
   }
 
-  ready(): void {}
+  ready(page: Page): void {
+    this.postSettings(page);
+  }
 
   async show(page: Page, tab: Tab): Promise<void> {
     for (const [other, shown] of this.shown) {
@@ -440,7 +445,29 @@ export class CanvasTool implements Tool {
 
   async receive(page: Page, raw: unknown): Promise<void> {
     const message = canvasToHostDecoder.decode(raw);
-    if (message === undefined || !this.shell.holds(page, message.tab)) {
+    if (message === undefined) {
+      return;
+    }
+    if (message.type === 'showGrid') {
+      const change = ++this.gridChange;
+      const saving = this.access.saveShowGrid?.(message.shown);
+      const posted = this.showsGrid();
+      for (const each of this.shell.pages()) {
+        if (each !== page || posted !== message.shown) {
+          this.postSettings(each, posted);
+        }
+      }
+      try {
+        await saving;
+      } finally {
+        const current = this.showsGrid();
+        if (this.gridChange === change && current !== posted) {
+          this.postSettingsToAll(current);
+        }
+      }
+      return;
+    }
+    if (!this.shell.holds(page, message.tab)) {
       return;
     }
     const { tab } = message;
@@ -713,7 +740,27 @@ export class CanvasTool implements Tool {
     return Promise.resolve();
   }
 
-  reloadSettings(): void {}
+  reloadSettings(): void {
+    this.gridChange += 1;
+    this.postSettingsToAll(this.showsGrid());
+  }
+
+  private showsGrid(): boolean {
+    return this.access.showsGrid?.() ?? false;
+  }
+
+  private postSettings(page: Page, showGrid = this.showsGrid()): void {
+    postTool.canvas(page, {
+      type: 'settings',
+      showGrid,
+    });
+  }
+
+  private postSettingsToAll(showGrid: boolean): void {
+    for (const page of this.shell.pages()) {
+      this.postSettings(page, showGrid);
+    }
+  }
 
   quit(): void {
     this.shown.clear();

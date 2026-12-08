@@ -3,10 +3,12 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { ElectronApplication, Page } from 'playwright-core';
 import { afterAll, beforeAll, suite, test } from 'vitest';
+import { strings } from '../../lib/shared/strings';
 import { waitFor } from '../helpers/fixtures';
 import { tempFolder } from '../helpers/tempFolders';
 import { closeOrKill, launchApp } from './appLaunch';
-import { untilSettled } from './waits';
+import { writeSettings } from './settingsWritten';
+import { untilSettled, waitForFocus } from './waits';
 
 const lines = Array.from(
   { length: 30 },
@@ -14,6 +16,7 @@ const lines = Array.from(
 );
 
 suite('App canvas typing', () => {
+  let profile: string;
   let app: ElectronApplication;
   let page: Page;
 
@@ -32,7 +35,7 @@ suite('App canvas typing', () => {
 
   beforeAll(async () => {
     const folder = tempFolder('canvas-typing');
-    const profile = path.join(folder, 'profile');
+    profile = path.join(folder, 'profile');
     const canvas = path.join(folder, 'opened', 'notes.canvas');
     fs.mkdirSync(path.dirname(canvas), { recursive: true });
     fs.mkdirSync(profile, { recursive: true });
@@ -202,6 +205,82 @@ suite('App canvas typing', () => {
     assert.strictEqual(await firstShown(), 'line 03');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
+  });
+
+  test('toggles the grid from the Grid button, Ctrl+G while typing and user settings without stealing focus or typing into the node', async () => {
+    const box = await page.locator('.board-host').first().boundingBox();
+    assert.ok(box);
+    const gridButton = page.locator(
+      `.board .column-title .column-start button[data-tip="${strings.canvas.showGrid}"]`,
+    );
+    const settingsFile = path.join(profile, 'settings.user.json');
+    const savedGrid = () => {
+      try {
+        const parsed: unknown = JSON.parse(
+          fs.readFileSync(settingsFile, 'utf8'),
+        );
+        const tools = Reflect.get(Object(parsed), 'tools');
+        const canvas = Reflect.get(Object(tools), 'canvas');
+        return Reflect.get(Object(canvas), 'showGrid');
+      } catch {
+        return undefined;
+      }
+    };
+    const pressed = () => gridButton.getAttribute('aria-pressed');
+
+    assert.strictEqual(await gridButton.textContent(), strings.canvas.gridFace);
+    assert.strictEqual(await pressed(), 'false');
+    await page.locator('.board-body').focus();
+    await waitForFocus(page.locator('.board-body'), 'the canvas');
+    await gridButton.click();
+    await waitFor(async () => (await pressed()) === 'true', 'grid turned on');
+    assert.strictEqual(
+      await page.evaluate(() =>
+        document.activeElement?.classList.contains('board-body'),
+      ),
+      true,
+      'clicking Grid keeps focus on the canvas',
+    );
+    await waitFor(() => savedGrid() === true, 'showGrid true saved');
+
+    await page.mouse.dblclick(box.x + 40, box.y + 40);
+    await page.locator('.board-cursor').waitFor();
+    const beforeRows = await shownLines();
+    await page.keyboard.press('Control+g');
+    await waitFor(
+      async () => (await pressed()) === 'false',
+      'grid turned off while typing',
+    );
+    await waitFor(() => savedGrid() === undefined, 'default showGrid cleared');
+    assert.strictEqual(await page.locator('.board-cursor').count(), 1);
+    assert.deepStrictEqual(await shownLines(), beforeRows);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+
+    await writeSettings(page, profile, {
+      scrolling: { smooth: false, wheelRows: 3 },
+      tools: { canvas: { showGrid: true } },
+    });
+    await waitFor(
+      async () => (await shownLines()).length > 0,
+      'the box drawn after reload',
+    );
+    await waitFor(
+      async () => (await pressed()) === 'true',
+      'grid turned on from settings',
+    );
+
+    await writeSettings(page, profile, {
+      scrolling: { smooth: false, wheelRows: 3 },
+    });
+    await waitFor(
+      async () => (await shownLines()).length > 0,
+      'the box drawn after restore',
+    );
+    await waitFor(
+      async () => (await pressed()) === 'false',
+      'grid restored to default off',
+    );
   });
 
   test('closes the canvas on Escape once it has nothing typed in or selected left, each Escape before taking one of them away, as Escape closes the viewer, the editor and the diff', async () => {
