@@ -8,7 +8,10 @@ import type {
   TextShown,
 } from '../shared/protocol';
 import type { SavingRules } from '../shared/savingRules';
-import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
+import {
+  isTextEncoding,
+  type TextEncoding,
+} from '../../../components/encodings/shared/textEncodings';
 import { KeptBeside, NoRoomToSave } from '../../../lib/main/fileSaving';
 import { EditedText } from './editedText';
 import type { EditingAccess } from './editingAccess';
@@ -183,6 +186,37 @@ export function unencodableMessage(
     ...new Set(unencodable.map(({ character }) => character)),
   ].slice(0, maxUnencodableNamed);
   return strings.editor.unencodable(file, encoding, characters);
+}
+
+export function applySaveIn(
+  file: string,
+  text: EditedText,
+  encoding: unknown,
+  bom: unknown,
+):
+  | { readonly kind: 'invalid' | 'applied' }
+  | { readonly kind: 'refused'; readonly message: Sentence } {
+  if (
+    (encoding !== 'auto' && !isTextEncoding(encoding)) ||
+    typeof bom !== 'boolean'
+  ) {
+    return { kind: 'invalid' };
+  }
+  const wanted = encoding === 'auto' ? text.onDisk() : { encoding, bom };
+  const tried = text.saveIn(wanted.encoding, wanted.bom);
+  if ('keptIn' in tried) {
+    return {
+      kind: 'refused',
+      message: strings.editor.keptUnsaved(file, wanted.encoding, tried.keptIn),
+    };
+  }
+  if (!('bytes' in tried)) {
+    return {
+      kind: 'refused',
+      message: unencodableMessage(file, wanted.encoding, tried.unencodable),
+    };
+  }
+  return { kind: 'applied' };
 }
 
 export function saveErrorMessage(file: string, error: unknown): Sentence {

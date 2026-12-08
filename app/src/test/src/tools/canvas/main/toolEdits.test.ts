@@ -1,10 +1,12 @@
 import * as assert from 'node:assert';
 import * as path from 'node:path';
-import { suite, test } from 'vitest';
+import { suite, test, vi } from 'vitest';
 import { EditedBoard } from '../../../../../tools/canvas/main/edited';
+import { fakeRecovery } from '../../../../helpers/fakeRecovery';
 import {
   board,
   canvas,
+  CanvasPage,
   file,
   gate,
   type Gates,
@@ -277,5 +279,242 @@ suite('Canvas tool reloads and rejected placement edits', () => {
     assert.ok(typeof clearedEdge === 'object' && clearedEdge !== null);
     assert.strictEqual('label' in clearedGroup, false);
     assert.strictEqual('label' in clearedEdge, false);
+  });
+
+  test('does not resurrect recovery copies or post notices/boards when a canvas tab closes during saveFile', async () => {
+    const { recovery, copies } = fakeRecovery();
+    const gates: Gates = { saves: 0 };
+    const files = { [file]: JSON.stringify({ nodes: [node], edges: [] }) };
+    const { tool, page, notices, tabsPosted } = canvas(
+      files,
+      {},
+      [],
+      gates,
+      recovery,
+    );
+    await tool.show(page, tab);
+    await tool.receive(page, {
+      type: 'edit',
+      tab: '7',
+      edit: { kind: 'place', boxes: [{ ...node, y: 18 }] },
+    });
+    const savingGate = gate();
+    gates.saving = savingGate.closed;
+    const saving = tool.unsaved.save(page, tab);
+    await tick();
+    await tool.receive(page, {
+      type: 'edit',
+      tab: '7',
+      edit: { kind: 'place', boxes: [{ ...node, y: 36 }] },
+    });
+    const postsBeforeClose = tabsPosted.length;
+    tool.closed(page, tab);
+    const messagesAfterClose = page.messages.length;
+    assert.deepStrictEqual(copies(), {});
+    savingGate.open();
+    assert.strictEqual(await saving, false);
+    assert.deepStrictEqual(copies(), {});
+    assert.strictEqual(tabsPosted.length, postsBeforeClose);
+    assert.strictEqual(page.messages.length, messagesAfterClose);
+    assert.deepStrictEqual(notices, []);
+
+    const failGates: Gates = { saves: 0 };
+    const failCase = canvas(
+      { [file]: JSON.stringify({ nodes: [node], edges: [] }) },
+      {},
+      [file],
+      failGates,
+    );
+    await failCase.tool.show(failCase.page, tab);
+    await failCase.tool.receive(failCase.page, {
+      type: 'edit',
+      tab: '7',
+      edit: { kind: 'place', boxes: [{ ...node, y: 18 }] },
+    });
+    const failGate = gate();
+    failGates.saving = failGate.closed;
+    const failSaving = failCase.tool.unsaved.save(failCase.page, tab);
+    await tick();
+    failCase.tool.closed(failCase.page, tab);
+    const failMessagesAfterClose = failCase.page.messages.length;
+    failGate.open();
+    assert.strictEqual(await failSaving, false);
+    assert.strictEqual(failCase.page.messages.length, failMessagesAfterClose);
+    assert.deepStrictEqual(failCase.notices, []);
+  });
+
+  test('detaches tabs on discard and discardAll so mid-save, mid-drop, and recovery reads cannot resurrect recovery or post messages', async () => {
+    const { recovery, copies } = fakeRecovery();
+    const gates: Gates = { saves: 0 };
+    const made = canvas(
+      { [file]: JSON.stringify({ nodes: [node], edges: [] }) },
+      {},
+      [],
+      gates,
+      recovery,
+    );
+    await made.tool.show(made.page, tab);
+    await made.tool.receive(made.page, {
+      type: 'edit',
+      tab: '7',
+      edit: { kind: 'place', boxes: [{ ...node, y: 18 }] },
+    });
+    const savingGate = gate();
+    gates.saving = savingGate.closed;
+    const saving = made.tool.unsaved.save(made.page, tab);
+    await tick();
+    await made.tool.receive(made.page, {
+      type: 'edit',
+      tab: '7',
+      edit: { kind: 'place', boxes: [{ ...node, y: 36 }] },
+    });
+    made.tool.unsaved.discard(tab);
+    assert.strictEqual(made.tool.unsaved.has(tab), false);
+    assert.deepStrictEqual(copies(), {});
+    const messagesAfterDiscard = made.page.messages.length;
+    savingGate.open();
+    assert.strictEqual(await saving, false);
+    assert.deepStrictEqual(copies(), {});
+    assert.strictEqual(made.page.messages.length, messagesAfterDiscard);
+
+    const allRecovery = fakeRecovery({
+      'canvas 7': {
+        file,
+        text: JSON.stringify({ nodes: [{ ...node, y: 99 }], edges: [] }),
+      },
+    });
+    const readGate = gate();
+    const allGates: Gates = { saves: 0, reading: readGate.closed };
+    const allCase = canvas(
+      { [file]: JSON.stringify({ nodes: [node], edges: [] }) },
+      {},
+      [],
+      allGates,
+      allRecovery.recovery,
+    );
+    allCase.tabs.push(tab);
+    const loadingSave = allCase.tool.unsaved.save(allCase.page, tab);
+    await tick();
+    allCase.tool.unsaved.discardAll();
+    assert.strictEqual(allCase.tool.unsaved.has(tab), false);
+    readGate.open();
+    assert.strictEqual(await loadingSave, false);
+    assert.deepStrictEqual(allRecovery.copies(), {});
+    assert.deepStrictEqual(allCase.notices, []);
+  });
+
+  test('drops pending and in-flight placeFiles drops when a canvas tab closes', async () => {
+    const { recovery, copies } = fakeRecovery();
+    const vaultGate = gate();
+    const files = { [file]: JSON.stringify({ nodes: [node], edges: [] }) };
+    const made = canvas(files, {}, [], { saves: 0 }, recovery);
+    const isFolderSpy = vi.fn(() => vaultGate.closed.then(() => false));
+    const access = Reflect.get(made.tool, 'access');
+    assert.ok(typeof access === 'object' && access !== null);
+    Reflect.set(access.files, 'isFolder', isFolderSpy);
+    await made.tool.show(made.page, tab);
+    const outside = path.resolve('/outside/escape.md');
+    const inside = path.resolve('/boards/note.md');
+    const dropping = made.tool.receive(made.page, {
+      type: 'placeFiles',
+      tab: '7',
+      files: [outside, inside],
+      box: { x: 10, y: 10, width: 70, height: 36 },
+    });
+    await tick();
+    made.tool.closed(made.page, tab);
+    vaultGate.open();
+    await dropping;
+    assert.deepStrictEqual(made.notices, []);
+    assert.deepStrictEqual(copies(), {});
+
+    const saveGate = gate();
+    const queuedGates: Gates = { saves: 0, saving: saveGate.closed };
+    const queued = canvas(
+      { [file]: JSON.stringify({ nodes: [node], edges: [] }) },
+      {},
+      [],
+      queuedGates,
+    );
+    const queuedIsFolder = vi.fn(() => Promise.resolve(false));
+    const queuedAccess = Reflect.get(queued.tool, 'access');
+    assert.ok(typeof queuedAccess === 'object' && queuedAccess !== null);
+    Reflect.set(queuedAccess.files, 'isFolder', queuedIsFolder);
+    await queued.tool.show(queued.page, tab);
+    await queued.tool.receive(queued.page, {
+      type: 'edit',
+      tab: '7',
+      edit: { kind: 'place', boxes: [{ ...node, y: 18 }] },
+    });
+    const pendingSave = queued.tool.unsaved.save(queued.page, tab);
+    await tick();
+    const queuedDrop = queued.tool.receive(queued.page, {
+      type: 'placeFiles',
+      tab: '7',
+      files: [inside],
+      box: { x: 10, y: 10, width: 70, height: 36 },
+    });
+    queued.tool.closed(queued.page, tab);
+    saveGate.open();
+    await Promise.all([pendingSave, queuedDrop]);
+    assert.strictEqual(queuedIsFolder.mock.calls.length, 0);
+  });
+
+  test('resolves target pages after reading disk in changedOutside when a tab moves windows or hides mid-read', async () => {
+    const readGate = gate();
+    const gates: Gates = { saves: 0 };
+    const files = { [file]: JSON.stringify({ nodes: [node], edges: [] }) };
+    const made = canvas(files, {}, [], gates);
+    const otherPage = new CanvasPage();
+    await made.tool.show(made.page, tab);
+    const initialBoards = made.page.messages.filter(
+      (each) => each.type === 'board',
+    ).length;
+
+    files[file] = JSON.stringify({
+      nodes: [{ ...node, text: 'Updated on disk' }],
+      edges: [],
+    });
+    gates.reading = readGate.closed;
+    const reloading = made.changed(file);
+    await tick();
+    const showing = made.tool.show(otherPage, tab);
+    gates.reading = undefined;
+    readGate.open();
+    await Promise.all([reloading, showing]);
+
+    assert.strictEqual(
+      made.page.messages.filter((each) => each.type === 'board').length,
+      initialBoards,
+    );
+    const otherBoard = otherPage.messages.find(
+      (each) => each.type === 'board' && 'reloaded' in each && each.reloaded,
+    );
+    assert.ok(otherBoard?.type === 'board' && 'board' in otherBoard);
+    assert.deepStrictEqual(otherBoard.board?.nodes[0], {
+      ...node,
+      text: 'Updated on disk',
+    });
+
+    await made.tool.receive(otherPage, {
+      type: 'edit',
+      tab: '7',
+      edit: { kind: 'place', boxes: [{ ...node, y: 54 }] },
+    });
+    files[file] = JSON.stringify({
+      nodes: [{ ...node, text: 'Changed while dirty' }],
+      edges: [],
+    });
+    const dirtyGate = gate();
+    gates.reading = dirtyGate.closed;
+    const dirtyReload = made.changed(file);
+    await tick();
+    made.tool.hide(otherPage);
+    gates.reading = undefined;
+    dirtyGate.open();
+    await dirtyReload;
+    assert.deepStrictEqual(made.notices, []);
+    await made.tool.show(otherPage, tab);
+    assert.strictEqual(made.notices.length, 1);
   });
 });

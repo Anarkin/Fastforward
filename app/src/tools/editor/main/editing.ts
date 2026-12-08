@@ -24,6 +24,7 @@ import {
 import { NotPutBack, ReadOnlyFile } from '../../../lib/main/fileSaving';
 import { bytesVersion } from '../../../lib/main/fileVersions';
 import {
+  applySaveIn,
   editingMessageOf,
   hasSource,
   loadEditedFile,
@@ -97,6 +98,11 @@ export class Editing {
       return;
     }
     this.postEditing(page, tab, opened);
+    this.tellOpened(page, opened);
+    void this.findSources(tab, opened);
+  }
+
+  private tellOpened(page: Page, opened: Opened): void {
     if (opened.untold) {
       this.tellChanged(page, opened);
     }
@@ -111,7 +117,6 @@ export class Editing {
       opened.droppedRecovery = false;
       this.shell.namesChanged(page);
     }
-    void this.findSources(tab, opened);
   }
 
   private async findSources(tab: string, opened: Opened): Promise<void> {
@@ -255,20 +260,7 @@ export class Editing {
     const pages = this.shell.pagesShowing(tab);
     for (const page of pages) {
       this.postEditing(page, tab, opened);
-      if (opened.untold) {
-        this.tellChanged(page, opened);
-      }
-      if (opened.recovered === true) {
-        opened.recovered = false;
-        this.shell.namesChanged(page);
-        this.shell.notice(page, {
-          level: 'info',
-          message: strings.editor.recovered(opened.file),
-        });
-      } else if (opened.droppedRecovery === true) {
-        opened.droppedRecovery = false;
-        this.shell.namesChanged(page);
-      }
+      this.tellOpened(page, opened);
     }
     if (pages.length > 0) {
       void this.findSources(tab, opened);
@@ -300,6 +292,7 @@ export class Editing {
     choice: TextEncoding | 'auto' = opened.chosen ?? 'auto',
     keepsEdits = false,
     origin?: Page,
+    askOnEdit = false,
   ): Promise<void> {
     const chosen = choice === 'auto' ? undefined : choice;
     const read = await loadEditedFile(this.access, opened.file, 0, chosen);
@@ -308,6 +301,16 @@ export class Editing {
     }
     if (keepsEdits && opened.changed) {
       this.changedOutside(tab, opened);
+      return;
+    }
+    if (askOnEdit && opened.changed) {
+      if (origin !== undefined) {
+        this.ask(origin, tab, opened.file, {
+          type: 'askReopen',
+          tab,
+          encoding: choice,
+        });
+      }
       return;
     }
     if (read.text !== undefined) {
@@ -440,22 +443,41 @@ export class Editing {
         });
         return;
       case 'saveIn':
-        this.saveIn(page, message.tab, opened, text, message);
+        await this.inTurn(message.tab, () => {
+          if (
+            this.opened.get(message.tab) === opened &&
+            opened.read.text === text
+          ) {
+            this.saveIn(page, message.tab, opened, text, message);
+          }
+          return Promise.resolve();
+        });
         return;
       case 'reopenIn':
         if (message.encoding === 'auto' || isTextEncoding(message.encoding)) {
           const { encoding } = message;
-          if (opened.changed && message.discard !== true) {
-            this.ask(page, message.tab, opened.file, {
-              type: 'askReopen',
-              tab: message.tab,
+          const discard = message.discard === true;
+          await this.inTurn(message.tab, () => {
+            if (this.opened.get(message.tab) !== opened) {
+              return Promise.resolve();
+            }
+            if (!discard && opened.changed) {
+              this.ask(page, message.tab, opened.file, {
+                type: 'askReopen',
+                tab: message.tab,
+                encoding,
+              });
+              return Promise.resolve();
+            }
+            return this.readAgain(
+              message.tab,
+              opened,
               encoding,
-            });
-            return;
-          }
-          await this.inTurn(message.tab, () =>
-            this.readAgain(message.tab, opened, encoding, false, page),
-          );
+              false,
+              page,
+              !discard,
+            );
+          });
         }
         return;
       case 'editSource':
@@ -475,34 +497,12 @@ export class Editing {
     text: EditedText,
     { encoding, bom }: { readonly encoding: unknown; readonly bom: unknown },
   ): void {
-    if (
-      (encoding !== 'auto' && !isTextEncoding(encoding)) ||
-      typeof bom !== 'boolean'
-    ) {
+    const result = applySaveIn(opened.file, text, encoding, bom);
+    if (result.kind === 'invalid') {
       return;
     }
-    const wanted = encoding === 'auto' ? text.onDisk() : { encoding, bom };
-    const tried = text.saveIn(wanted.encoding, wanted.bom);
-    if ('keptIn' in tried) {
-      this.shell.notice(page, {
-        level: 'error',
-        message: strings.editor.keptUnsaved(
-          opened.file,
-          wanted.encoding,
-          tried.keptIn,
-        ),
-      });
-      return;
-    }
-    if (!('bytes' in tried)) {
-      this.shell.notice(page, {
-        level: 'error',
-        message: unencodableMessage(
-          opened.file,
-          wanted.encoding,
-          tried.unencodable,
-        ),
-      });
+    if (result.kind === 'refused') {
+      this.shell.notice(page, { level: 'error', message: result.message });
       return;
     }
     for (const shownIn of this.shell.pagesShowing(tab)) {
@@ -643,6 +643,9 @@ export class Editing {
       return false;
     }
     const onDisk = await this.access.stampOf(file);
+    if (this.opened.get(tab) !== opened) {
+      return false;
+    }
     if (overwriting.changed === true) {
       opened.savingOver = { stamp: onDisk };
     }
@@ -668,16 +671,13 @@ export class Editing {
       }
     }
     const savedVersion = text.version;
+    const savedEncoding = text.target().encoding;
     const checkpoint = text.checkpoint();
     const written = text.encoded();
     if (!('bytes' in written)) {
       this.shell.notice(page, {
         level: 'error',
-        message: unencodableMessage(
-          file,
-          text.shown().encoding,
-          written.unencodable,
-        ),
+        message: unencodableMessage(file, savedEncoding, written.unencodable),
       });
       return false;
     }
@@ -690,6 +690,9 @@ export class Editing {
       );
     } catch (error) {
       opened.saving = false;
+      if (this.opened.get(tab) !== opened) {
+        return false;
+      }
       if (error instanceof ReadOnlyFile) {
         this.ask(page, tab, file, { type: 'askOverwrite', tab });
       } else if (error instanceof NotPutBack) {
@@ -710,14 +713,21 @@ export class Editing {
     }
     text.saved(checkpoint);
     opened.savingOver = undefined;
+    if (this.opened.get(tab) !== opened) {
+      opened.saving = false;
+      return false;
+    }
     try {
       const updated = await savedReadOf(
         this.access,
         opened.read,
         written.bytes,
-        text.target().encoding,
+        savedEncoding,
         opened.chosen,
       );
+      if (this.opened.get(tab) !== opened) {
+        return false;
+      }
       opened.chosen = updated.chosen;
       opened.read = updated.read;
     } finally {
@@ -767,13 +777,17 @@ export class Editing {
   }
 
   discardUnsaved(tabs: readonly string[] = []): void {
-    for (const tab of new Set([...this.opened.keys(), ...tabs])) {
-      this.access.recovery?.drop(recoveryKey(tab));
+    for (const tab of new Set([
+      ...this.opened.keys(),
+      ...this.opening.keys(),
+      ...tabs,
+    ])) {
+      this.closed(tab);
     }
   }
 
   discardTab(tab: string): void {
-    this.access.recovery?.drop(recoveryKey(tab));
+    this.closed(tab);
   }
 
   closed(tab: string): void {

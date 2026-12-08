@@ -354,9 +354,6 @@ export class CanvasTool implements Tool {
     if (held?.file !== file) {
       return;
     }
-    const pages = [...this.shown]
-      .filter(([, shown]) => shown === tab)
-      .map(([page]) => page);
     const read = await this.read(file);
     const onDisk = 'error' in read ? undefined : read.held.board.text();
     if (
@@ -369,8 +366,11 @@ export class CanvasTool implements Tool {
     if (this.held.get(tab) !== held) {
       return;
     }
+    const pages = [...this.shown]
+      .filter(([, shown]) => shown === tab)
+      .map(([page]) => page);
     if (held.board.changed()) {
-      if (held.toldChange === onDisk) {
+      if (held.toldChange === onDisk || pages.length === 0) {
         return;
       }
       held.toldChange = onDisk;
@@ -409,20 +409,24 @@ export class CanvasTool implements Tool {
 
   closed(page: Page, tab: Tab): void {
     postTool.canvas(page, { type: 'closed', tab: tab.id });
+    this.forget(tab.id);
+  }
+
+  private forget(tab: string): void {
     for (const [shownIn, shown] of this.shown) {
-      if (shown === tab.id) {
+      if (shown === tab) {
         this.shown.delete(shownIn);
       }
     }
-    this.toldSkipped.delete(tab.id);
-    this.loadingRecovery.delete(tab.id);
-    this.filesReads.delete(tab.id);
-    this.postedFiles.delete(tab.id);
-    this.held.delete(tab.id);
-    this.typedNodes.get(tab.id)?.();
-    this.typedNodes.delete(tab.id);
-    this.access.recovery?.drop(recoveryKey(tab.id));
-    this.unwatchHidden(tab.id);
+    this.toldSkipped.delete(tab);
+    this.loadingRecovery.delete(tab);
+    this.filesReads.delete(tab);
+    this.postedFiles.delete(tab);
+    this.held.delete(tab);
+    this.typedNodes.get(tab)?.();
+    this.typedNodes.delete(tab);
+    this.access.recovery?.drop(recoveryKey(tab));
+    this.unwatchHidden(tab);
   }
 
   private hasRecovered(tab: string, file: string): boolean {
@@ -552,7 +556,13 @@ export class CanvasTool implements Tool {
     held: Held,
     access: FileAccess,
   ): Promise<void> {
+    if (this.held.get(drop.tab) !== held) {
+      return;
+    }
     const root = await vaultOf(held.file, access.isFolder);
+    if (this.held.get(drop.tab) !== held) {
+      return;
+    }
     const inside = drop.files.flatMap((file) => fileIn(root, file) ?? []);
     const outside = drop.files.filter(
       (file) => fileIn(root, file) === undefined,
@@ -563,7 +573,7 @@ export class CanvasTool implements Tool {
         message: strings.canvas.outsideVault(outside, root),
       });
     }
-    if (inside.length === 0 || this.held.get(drop.tab) !== held) {
+    if (inside.length === 0) {
       return;
     }
     const wasChanged = held.board.changed();
@@ -661,6 +671,9 @@ export class CanvasTool implements Tool {
         new TextEncoder().encode(checkpoint.text),
       );
     } catch (error) {
+      if (this.held.get(tab) !== held) {
+        return false;
+      }
       this.shell.notice(page, {
         level: 'error',
         message:
@@ -668,6 +681,9 @@ export class CanvasTool implements Tool {
             ? strings.canvas.readOnly(held.file)
             : strings.canvas.couldNotSave(held.file, reasonOf(error)),
       });
+      return false;
+    }
+    if (this.held.get(tab) !== held) {
       return false;
     }
     held.written = checkpoint.text;
@@ -714,12 +730,16 @@ export class CanvasTool implements Tool {
         .tabs()
         .filter((tab) => tab.tool === 'canvas')
         .map((tab) => tab.id);
-      for (const tab of new Set([...this.held.keys(), ...tabs])) {
-        this.access.recovery?.drop(recoveryKey(tab));
+      for (const tab of new Set([
+        ...this.held.keys(),
+        ...this.loadingRecovery.keys(),
+        ...tabs,
+      ])) {
+        this.forget(tab);
       }
     },
     discard: (tab) => {
-      this.access.recovery?.drop(recoveryKey(tab.id));
+      this.forget(tab.id);
     },
   };
 
