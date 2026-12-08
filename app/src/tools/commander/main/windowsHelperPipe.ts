@@ -57,14 +57,14 @@ interface PipeOwnership {
 
 function loadPipeApi() {
   const koffi = loadKoffi(unpackedKoffi());
-  const overlappedType = koffi.struct('HelperOverlapped', {
+  const overlappedType = koffi.struct({
     Internal: 'uintptr_t',
     InternalHigh: 'uintptr_t',
     Offset: 'uint32_t',
     OffsetHigh: 'uint32_t',
     hEvent: 'void *',
   });
-  const securityAttributesType = koffi.struct('HelperSecurityAttributes', {
+  const securityAttributesType = koffi.struct({
     nLength: 'uint32_t',
     lpSecurityDescriptor: 'void *',
     bInheritHandle: 'int',
@@ -106,9 +106,16 @@ function loadPipeApi() {
     },
     securityAttributesSize: koffi.sizeof(securityAttributesType),
     createFile: kernel32.func(createFileSignature) as NativeFn,
-    createNamedPipe: kernel32.func(
-      'void *CreateNamedPipeW(const char16_t *name, uint32_t openMode, uint32_t pipeMode, uint32_t maxInstances, uint32_t outBuf, uint32_t inBuf, uint32_t timeout, HelperSecurityAttributes *security)',
-    ) as NativeFn,
+    createNamedPipe: kernel32.func('CreateNamedPipeW', 'void *', [
+      'const char16_t *',
+      'uint32_t',
+      'uint32_t',
+      'uint32_t',
+      'uint32_t',
+      'uint32_t',
+      'uint32_t',
+      koffi.pointer(securityAttributesType),
+    ]) as NativeFn,
     connectNamedPipe: kernel32.func(
       'int ConnectNamedPipe(void *pipe, void *overlapped)',
     ) as NativeFn,
