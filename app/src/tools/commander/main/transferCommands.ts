@@ -10,7 +10,7 @@ import { otherSide, sides as bothSides, type Side } from '../shared/sides';
 import { folderKey } from '../shared/paths';
 import type { ConnectTransfer, TransferAsk, Transfers } from './transfers';
 import { type ActiveSearch, type Pane, type Sides } from './sides';
-import { listedIn } from './listedEntries';
+import { listedIn, withoutDescendants } from './listedEntries';
 import { parentOf } from './folderPaths';
 import type { ArchiveAccess } from './archives';
 import type {
@@ -112,13 +112,18 @@ export class TransferCommands {
       this.host.refuse(page, strings.commander.transferAsAdministrator);
       return;
     }
+    const selected = withoutDescendants(
+      shown.pane,
+      names,
+      this.access.platform,
+    );
     if (other.archive !== undefined) {
       if (shown.pane.archive === undefined) {
         await this.archiveTransferCommands.transferIn(
           page,
           shown,
           other,
-          names,
+          selected,
           move,
           existing,
         );
@@ -130,7 +135,7 @@ export class TransferCommands {
               page,
               shown,
               other,
-              names,
+              selected,
               move,
               existing,
             ),
@@ -146,7 +151,7 @@ export class TransferCommands {
             page,
             shown.pane,
             target,
-            names,
+            selected,
             move,
           ),
         );
@@ -154,12 +159,12 @@ export class TransferCommands {
     }
     await this.startTransfer(page, {
       plan: {
-        sources: names.map((name) => path.join(shown.pane.folder, name)),
+        sources: selected.map((name) => path.join(shown.pane.folder, name)),
         target,
         move,
       },
       folder: shown.pane.folder,
-      names,
+      names: selected,
     });
   }
 

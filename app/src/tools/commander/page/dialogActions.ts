@@ -1,9 +1,10 @@
 import { noSearch, plainSearch } from '../../../lib/shared/searchOptions';
-import { folderKey } from '../shared/paths';
+import { folderKey, pruneDescendants } from '../shared/paths';
 import { type CommanderToHost } from '../shared/protocol';
 import { otherSide, type Side } from '../shared/sides';
 import type { StoreApi } from 'zustand';
 import type { CommanderActions, CommanderState } from './state';
+import type { PaneView } from './paneView';
 import { keysMatching } from './markPattern';
 import { baseNameOf } from './naming';
 import { shownRowsOf } from './shownRows';
@@ -70,6 +71,28 @@ export interface StoreParts {
   ) => void;
 }
 
+function prunedFor(
+  pane: PaneView | undefined,
+  names: readonly string[],
+  platform: string | undefined,
+): readonly string[] {
+  if (pane?.search === undefined || names.length <= 1) {
+    return names;
+  }
+  const folders = new Set<string>();
+  for (const row of pane.rows) {
+    if (row.entry?.folder === true && !row.entry.link) {
+      folders.add(row.key);
+    }
+  }
+  return pruneDescendants(
+    names,
+    (name) => folders.has(name),
+    platform,
+    pane.archive !== undefined,
+  );
+}
+
 export function dialogActions({
   set,
   get,
@@ -80,7 +103,9 @@ export function dialogActions({
   return {
     askDelete: (side, names, permanently) =>
       onPane(side, (tab, folder) => {
-        const pane = get().view.panes[side];
+        const { view } = get();
+        const pane = view.panes[side];
+        const selected = prunedFor(pane, names, view.platform);
         const archive = pane?.archive;
         const binOff = !permanently && pane?.binOff === true;
         set({
@@ -88,7 +113,7 @@ export function dialogActions({
             tab,
             side,
             folder,
-            names,
+            names: selected,
             permanently: permanently || binOff || archive !== undefined,
             ...(binOff && { binOff }),
             ...(archive !== undefined && { archive }),
@@ -111,16 +136,24 @@ export function dialogActions({
         if (other === undefined) {
           return;
         }
+        const selected = prunedFor(view.panes[side], names, view.platform);
         const target = other.folder;
         if (other.archive === undefined) {
           set({
-            transferring: { tab, side, folder, names, target, move },
+            transferring: {
+              tab,
+              side,
+              folder,
+              names: selected,
+              target,
+              move,
+            },
           });
           return;
         }
         const key = (name: string) => folderKey(name, view.platform);
         const there = new Set(other.entries.map((entry) => key(entry.name)));
-        const existing = names.filter((name) =>
+        const existing = selected.filter((name) =>
           there.has(key(baseNameOf(name, view.platform))),
         );
         set({
@@ -128,7 +161,7 @@ export function dialogActions({
             tab,
             side,
             folder,
-            names,
+            names: selected,
             target,
             move,
             ...(existing.length > 0 && { existing }),
@@ -261,23 +294,25 @@ export function dialogActions({
             ? other.folder
             : folder;
         const { packChoices: choices, view } = get();
+        const pane = view.panes[side];
+        const selected = prunedFor(pane, names, view.platform);
         const onlyIsFolder =
-          names.length === 1 &&
-          view.panes[side]?.rows.some(
-            (row) => row.key === names[0] && row.entry?.folder === true,
+          selected.length === 1 &&
+          pane?.rows.some(
+            (row) => row.key === selected[0] && row.entry?.folder === true,
           ) === true;
         set({
           packing: {
             tab,
             side,
             folder,
-            names,
+            names: selected,
             target,
             fresh: true,
             form: {
               format: choices.format,
               archive: archiveFor(
-                names,
+                selected,
                 folder,
                 target,
                 choices.format,

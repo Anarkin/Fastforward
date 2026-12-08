@@ -8,7 +8,7 @@ import type { ArchiveJob } from '../shared/transfers';
 import type { Transfers } from './transfers';
 import { nameProblem } from '../shared/names';
 import { type ShownPane } from './sides';
-import { listedIn } from './listedEntries';
+import { listedIn, withoutDescendants } from './listedEntries';
 import { archiveItems } from './archiveItems';
 import type { ArchivePasswords } from './archivePasswords';
 import type { OpenedArchive } from './archives';
@@ -38,17 +38,24 @@ export class ArchiveCommands {
     if (
       !Array.isArray(names) ||
       names.length === 0 ||
-      !names.every((name: unknown) => listedIn(pane, name) !== undefined)
+      !names.every(
+        (name: unknown): name is string =>
+          typeof name === 'string' && listedIn(pane, name) !== undefined,
+      )
     ) {
       return;
     }
-    const found = archiveItems(this.access.archives, pane, names);
+    const found = archiveItems(
+      this.access.archives,
+      pane,
+      withoutDescendants(pane, names, this.access.platform),
+    );
     if (found === undefined) {
       return;
     }
-    const { archives, archive, paths } = found;
+    const { archives, archive, names: selected, paths } = found;
     if (this.changeable(page, archive)) {
-      this.archiveChange(page, shown, archive, names, 'delete', (options) =>
+      this.archiveChange(page, shown, archive, selected, 'delete', (options) =>
         archives.remove(archive, paths, options),
       );
     }

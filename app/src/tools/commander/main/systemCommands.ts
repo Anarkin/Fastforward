@@ -3,13 +3,13 @@ import { strings } from '../../../lib/shared/strings';
 import type { Page, ShellAccess } from '../../../shell/main/toolContract';
 import type { CommanderToHost } from '../shared/protocol';
 import { type Sides } from './sides';
-import { listedIn } from './listedEntries';
+import { listedIn, withoutDescendants } from './listedEntries';
 import type { ArchiveCopies } from './archiveCopies';
 import type { CommanderAccess } from './access';
 
 export type SystemCommandsAccess = Pick<
   CommanderAccess,
-  'clipboardFiles' | 'startDrag' | 'shellMenu'
+  'clipboardFiles' | 'startDrag' | 'shellMenu' | 'platform'
 >;
 
 export interface SystemCommandsHost {
@@ -36,11 +36,19 @@ export class SystemCommands {
       shown === undefined ||
       !Array.isArray(names) ||
       names.length === 0 ||
-      !names.every((name: unknown) => listedIn(shown.pane, name) !== undefined)
+      !names.every(
+        (name: unknown): name is string =>
+          typeof name === 'string' && listedIn(shown.pane, name) !== undefined,
+      )
     ) {
       return undefined;
     }
-    return names.map((name: string) => path.join(shown.pane.folder, name));
+    const selected = withoutDescendants(
+      shown.pane,
+      names,
+      this.access.platform,
+    );
+    return selected.map((name) => path.join(shown.pane.folder, name));
   }
 
   async copyToClipboard(
@@ -57,9 +65,16 @@ export class SystemCommands {
       shown?.pane.archive !== undefined &&
       Array.isArray(names) &&
       names.length > 0 &&
-      names.every((name: unknown) => listedIn(shown.pane, name) !== undefined)
+      names.every(
+        (name: unknown): name is string =>
+          typeof name === 'string' && listedIn(shown.pane, name) !== undefined,
+      )
     ) {
-      const copies = await this.copies.copiesIn(page, shown.pane, names);
+      const copies = await this.copies.copiesIn(
+        page,
+        shown.pane,
+        withoutDescendants(shown.pane, names, this.access.platform),
+      );
       if (copies !== undefined) {
         await this.access.clipboardFiles?.write(copies);
       }

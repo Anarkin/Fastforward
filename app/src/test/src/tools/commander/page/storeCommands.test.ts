@@ -589,4 +589,148 @@ suite('Commander store', () => {
       asAdministrator: true,
     });
   });
+
+  test('prunes search descendants in delete, transfer, and pack confirmation dialogs without false archive clashes', () => {
+    const posted: CommanderToHost[] = [];
+    const photosEntry = {
+      name: 'photos',
+      folder: true,
+      link: false,
+      hidden: false,
+      size: 0,
+      modified: 0,
+    };
+    const linkedEntry = {
+      name: 'Linked',
+      folder: true,
+      link: true,
+      hidden: false,
+      size: 0,
+      modified: 0,
+    };
+    const dogEntry = {
+      name: 'dog.jpg',
+      folder: false,
+      link: false,
+      hidden: false,
+      size: 10,
+      modified: 0,
+    };
+    const keepEntry = {
+      name: 'keep.jpg',
+      folder: false,
+      link: false,
+      hidden: false,
+      size: 10,
+      modified: 0,
+    };
+    const store = createCommanderStore((message) => posted.push(message), {
+      view: {
+        ...emptyView,
+        platform: 'win32',
+        tab: '1',
+        panes: {
+          left: {
+            ...left,
+            folder: 'C:\\Downloads',
+            search: {
+              walk: 1,
+              shown: undefined,
+              progress: {
+                reading: false,
+                stopped: false,
+                folders: 2,
+                failed: 0,
+                matched: 4,
+                skippedOnline: 0,
+              },
+            },
+            rows: [
+              {
+                key: 'photos',
+                entry: photosEntry,
+                base: 'photos',
+                extension: '',
+                repository: false,
+              },
+              {
+                key: 'photos\\2024\\dog.jpg',
+                entry: dogEntry,
+                base: 'dog',
+                extension: 'jpg',
+                repository: false,
+              },
+              {
+                key: 'Linked',
+                entry: linkedEntry,
+                base: 'Linked',
+                extension: '',
+                repository: false,
+              },
+              {
+                key: 'linked\\keep.jpg',
+                entry: keepEntry,
+                base: 'keep',
+                extension: 'jpg',
+                repository: false,
+              },
+            ],
+          },
+          right: {
+            ...left,
+            folder: 'C:\\dest.zip',
+            archive: 'C:\\dest.zip',
+            entries: [dogEntry],
+          },
+        },
+      },
+    });
+
+    const selected = ['photos\\2024\\dog.jpg', 'photos'];
+    store.getState().askTransfer('left', selected, false);
+    assert.deepStrictEqual(store.getState().transferring, {
+      tab: '1',
+      side: 'left',
+      folder: 'C:\\Downloads',
+      names: ['photos'],
+      target: 'C:\\dest.zip',
+      move: false,
+    });
+    store.getState().confirmTransfer();
+    assert.deepStrictEqual(posted.at(-1), {
+      type: 'transfer',
+      tab: '1',
+      side: 'left',
+      folder: 'C:\\Downloads',
+      names: ['photos'],
+      target: 'C:\\dest.zip',
+      move: false,
+    });
+
+    store
+      .getState()
+      .askDelete('left', [...selected, 'Linked', 'linked\\keep.jpg'], false);
+    assert.deepStrictEqual(store.getState().deleting?.names, [
+      'photos',
+      'Linked',
+      'linked\\keep.jpg',
+    ]);
+    store.getState().cancelDelete();
+
+    store.setState((state) => ({
+      view: {
+        ...state.view,
+        panes: {
+          ...state.view.panes,
+          right: { ...left, folder: 'D:\\out' },
+        },
+      },
+    }));
+    store.getState().askPack('left', selected);
+    assert.deepStrictEqual(store.getState().packing?.names, ['photos']);
+    assert.strictEqual(
+      store.getState().packing?.form?.archive,
+      'D:\\out\\photos.zip',
+    );
+  });
 });

@@ -23,7 +23,7 @@ import type { PackPlan } from './archiveReader';
 import type { Transfers } from './transfers';
 import { nameProblem } from '../shared/names';
 import { type Sides } from './sides';
-import { listedIn } from './listedEntries';
+import { listedIn, withoutDescendants } from './listedEntries';
 import type { ArchivePasswords } from './archivePasswords';
 import type { TransferCommandsHost } from './archiveTransferCommands';
 import type { TransferCommandsAccess } from './transferCommands';
@@ -156,10 +156,11 @@ export class PackCommands {
       });
       return;
     }
+    const selected = withoutDescendants(shown.pane, names, platform);
     const first = volumeBytes === undefined ? archive : firstVolumeOf(archive);
     const into = await itemHoldingArchive(
       shown.pane.folder,
-      names,
+      selected,
       volumeBytes === undefined ? [archive] : [archive, first],
       platform,
       volumeBytes === undefined ? undefined : archive,
@@ -188,7 +189,7 @@ export class PackCommands {
     }
     const plan: PackPlan = {
       folder: shown.pane.folder,
-      items: names,
+      items: selected,
       archive,
       format,
       level,
@@ -206,7 +207,7 @@ export class PackCommands {
           move: false,
         },
         folder: shown.pane.folder,
-        names,
+        names: selected,
         archive: { job: 'pack', file: archive },
       },
       archiveJob(path.basename(archive), (options) =>

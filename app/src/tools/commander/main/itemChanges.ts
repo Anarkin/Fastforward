@@ -7,7 +7,7 @@ import type { Side } from '../shared/sides';
 import { reasonOf } from '../../../lib/main/reasons';
 import { nameProblem } from '../shared/names';
 import { type Pane, type Sides, type Listing } from './sides';
-import { listedIn } from './listedEntries';
+import { listedIn, withoutDescendants } from './listedEntries';
 import type { ArchiveCommands } from './archiveCommands';
 import type { CommanderAccess } from './access';
 import type { Transfers } from './transfers';
@@ -82,17 +82,22 @@ export class ItemChanges {
       return;
     }
     const { folder } = shown.pane;
-    const sources = names.map((name: string) => path.join(folder, name));
+    const selected = withoutDescendants(
+      shown.pane,
+      names,
+      this.access.platform,
+    );
+    const sources = selected.map((name) => path.join(folder, name));
     if (permanently) {
       this.transfers.start({
         plan: { sources, target: folder, move: true, deletes: true },
         folder,
-        names,
+        names: selected,
         deleting: 'permanently',
       });
       return;
     }
-    const trimmed = sources.find((source: string) =>
+    const trimmed = sources.find((source) =>
       binTrims(source, this.access.platform),
     );
     if (trimmed !== undefined) {
@@ -108,7 +113,7 @@ export class ItemChanges {
         {
           plan: { sources, target: folder, move: true },
           folder,
-          names,
+          names: selected,
           deleting: 'trash',
         },
         trashJob(trash),
