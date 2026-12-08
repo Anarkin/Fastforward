@@ -15,7 +15,7 @@ import type {
 } from '../../../components/cells/page/cellPainting';
 import { seenRows, type SeenRow } from '../../../components/cells/page/seen';
 import { attachSeenProbe } from '../../../lib/page/seenProbes';
-import { CellView } from '../../../components/cells/page/cellView';
+import { CellView, viewKey } from '../../../components/cells/page/cellView';
 import {
   cellWindow,
   holds,
@@ -97,6 +97,7 @@ export class CodeCells {
   private readonly rows: readonly ScreenRow[];
   private readonly columns: number;
   private view: CellView | undefined;
+  private viewGeneration = 0;
   private drawn: CellWindow | undefined;
   private segmentsOf: SegmentsOf | undefined;
   private copiesIn = occurrencesOf(undefined);
@@ -244,6 +245,14 @@ export class CodeCells {
       right: Math.min(within.right, pre.right),
       bottom: Math.min(within.bottom, pre.bottom),
     };
+    const key = viewKey(
+      { font: this.look.font, dotLook: this.look.dotLook },
+      devicePixelRatio,
+      generation,
+    );
+    if (this.view !== undefined && this.view.key !== key) {
+      this.left();
+    }
     if (
       !anew &&
       this.view !== undefined &&
@@ -263,28 +272,31 @@ export class CodeCells {
     style.top = `calc(${drawn.row} * var(--viewer-row-height))`;
     style.width = `calc(${drawn.columns} * var(--text-advance))`;
     style.height = `calc(${drawn.rows} * var(--viewer-row-height))`;
-    this.view ??= new CellView(
-      device,
-      generation,
-      this.host,
-      this.code,
-      { font: this.look.font, dotLook: this.look.dotLook },
-      rowLooks,
-      {
-        origin: () => {
-          const at = this.host.getBoundingClientRect();
-          const scroller = this.on.scroller();
-          return {
-            left:
-              at.left +
-              (this.code.parentElement?.scrollLeft ?? 0) +
-              (scroller?.scrollLeft ?? 0),
-            top: at.top + (scroller?.scrollTop ?? 0),
-          };
+    if (this.view === undefined) {
+      this.viewGeneration = generation;
+      this.view = new CellView(
+        device,
+        generation,
+        this.host,
+        this.code,
+        { font: this.look.font, dotLook: this.look.dotLook },
+        rowLooks,
+        {
+          origin: () => {
+            const at = this.host.getBoundingClientRect();
+            const scroller = this.on.scroller();
+            return {
+              left:
+                at.left +
+                (this.code.parentElement?.scrollLeft ?? 0) +
+                (scroller?.scrollLeft ?? 0),
+              top: at.top + (scroller?.scrollTop ?? 0),
+            };
+          },
+          area: () => this.on.scroller()?.getBoundingClientRect(),
         },
-        area: () => this.on.scroller()?.getBoundingClientRect(),
-      },
-    );
+      );
+    }
     this.show();
   }
 
@@ -294,15 +306,19 @@ export class CodeCells {
   }
 
   looked(look: CodeLook): void {
-    const refont =
-      look.font.char !== this.look.font.char ||
-      look.font.family !== this.look.font.family ||
-      look.font.spacing !== this.look.font.spacing;
+    const stale =
+      this.view !== undefined &&
+      this.view.key !==
+        viewKey(
+          { font: look.font, dotLook: look.dotLook },
+          devicePixelRatio,
+          this.viewGeneration,
+        );
     this.look = look;
     if (!look.marking) {
       this.copiesIn = occurrencesOf(undefined);
     }
-    if (refont) {
+    if (stale) {
       this.left();
     } else {
       this.show();

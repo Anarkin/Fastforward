@@ -6,6 +6,7 @@ import {
   gpuGeneration,
   watchGpu,
 } from '../../../components/cells/page/gpuDevice';
+import { watchDevicePixels } from '../../../lib/page/devicePixels';
 
 export class CodeBlocks {
   private readonly cells = new Map<Element, CodeCells>();
@@ -13,6 +14,7 @@ export class CodeBlocks {
   private readonly scroller: Element | null;
   private readonly resized: ResizeObserver;
   private readonly unwatched: () => void;
+  private readonly unwatchedPixels: () => void;
   private look: CodeLook | undefined;
   private generation = gpuGeneration();
   private frame = 0;
@@ -34,6 +36,11 @@ export class CodeBlocks {
     }
     this.resized.observe(pane);
     this.unwatched = watchGpu(this.later);
+    const display = pane.ownerDocument.defaultView;
+    this.unwatchedPixels =
+      display !== null && typeof display.matchMedia === 'function'
+        ? watchDevicePixels(this.later, display)
+        : () => undefined;
     pane.ownerDocument.addEventListener('selectionchange', this.selected);
     pane.addEventListener('pointerdown', this.pressed);
   }
@@ -178,6 +185,7 @@ export class CodeBlocks {
     });
     this.resized.disconnect();
     this.unwatched();
+    this.unwatchedPixels();
     this.pane.removeEventListener('pointerdown', this.pressed);
     this.pane.ownerDocument.removeEventListener(
       'selectionchange',

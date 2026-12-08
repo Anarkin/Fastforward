@@ -20,6 +20,7 @@ import { elementWidths, fontOf, spacingOf } from '../../../lib/page/textWidths';
 import { useCellTable, type CellTable } from '../../../lib/page/cellTable';
 import { useRezoomed } from '../../../lib/page/zoomKeys';
 import { fontDotLook } from '../../../lib/page/dotLook';
+import { watchDevicePixels } from '../../../lib/page/devicePixels';
 import { useShell } from '../../../shell/page/store';
 import { CodeBlocks } from './codeBlocks';
 import { MarkdownOccurrences } from './markdownOccurrences';
@@ -402,6 +403,21 @@ export function MarkdownPane({
       relook(code.current, content.current, table, showWhitespace, marking);
     }
   });
+  useEffect(() => {
+    const shown = content.current;
+    const display = shown?.ownerDocument.defaultView;
+    if (
+      shown === null ||
+      display === null ||
+      display === undefined ||
+      typeof display.matchMedia !== 'function'
+    ) {
+      return undefined;
+    }
+    return watchDevicePixels(() => {
+      relook(code.current, shown, table, showWhitespace, marking);
+    }, display);
+  }, [table, showWhitespace, marking]);
   useLayoutEffect(
     () =>
       searchAgain({

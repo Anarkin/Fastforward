@@ -1,8 +1,10 @@
 import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
 import { act } from 'react';
-import { suite, test } from 'vitest';
+import { suite, test, vi } from 'vitest';
 import { ShellStore, createShellStore } from '../../../../../shell/page/store';
+import { CodeBlocks } from '../../../../../tools/viewer/page/codeBlocks';
+import type { CodeLook } from '../../../../../tools/viewer/page/codeCells';
 import { documentImagePath } from '../../../../../tools/viewer/page/documentImages';
 import {
   MarkdownPane,
@@ -21,22 +23,41 @@ async function previewing(
     readonly preview: Element;
     readonly show: (text: string, links?: MarkdownLinks) => Promise<void>;
     readonly turnDark: () => Promise<void>;
+    readonly changeRatio: (ratio: number) => Promise<void>;
+    readonly resolutionListeners: () => number;
   }) => Promise<void>,
 ): Promise<void> {
   const dom = new JSDOM('<!doctype html><main></main>');
   let dark = false;
   const schemeChanged = new Set<() => void>();
+  const resolutionChanged = new Set<() => void>();
   const reported: unknown[] = [];
+  const matchMedia = (query: string) => ({
+    matches: query.includes('prefers-color-scheme') ? dark : false,
+    addEventListener: (_type: string, listener: () => void) => {
+      if (query.startsWith('(resolution:')) {
+        resolutionChanged.add(listener);
+      } else {
+        schemeChanged.add(listener);
+      }
+    },
+    removeEventListener: (_type: string, listener: () => void) => {
+      if (query.startsWith('(resolution:')) {
+        resolutionChanged.delete(listener);
+      } else {
+        schemeChanged.delete(listener);
+      }
+    },
+  });
+  Reflect.set(dom.window, 'matchMedia', matchMedia);
+  Reflect.set(dom.window, 'devicePixelRatio', 1);
   const globals = {
     window: dom.window,
     document: dom.window.document,
-    matchMedia: () => ({
-      matches: dark,
-      addEventListener: (_type: string, listener: () => void) =>
-        schemeChanged.add(listener),
-      removeEventListener: (_type: string, listener: () => void) =>
-        schemeChanged.delete(listener),
-    }),
+    Node: dom.window.Node,
+    getComputedStyle: (element: Element) =>
+      dom.window.getComputedStyle(element),
+    matchMedia,
     reportError: (error: unknown) => reported.push(error),
     requestAnimationFrame: (frame: () => void) => setTimeout(frame),
     cancelAnimationFrame: (frame: ReturnType<typeof setTimeout>) =>
@@ -76,14 +97,24 @@ async function previewing(
       turnDark: () =>
         act(async () => {
           dark = true;
-          for (const changed of schemeChanged) {
+          for (const changed of Array.from(schemeChanged)) {
             changed();
           }
         }),
+      changeRatio: (ratio) =>
+        act(async () => {
+          Reflect.set(dom.window, 'devicePixelRatio', ratio);
+          Reflect.set(globalThis, 'devicePixelRatio', ratio);
+          for (const changed of Array.from(resolutionChanged)) {
+            changed();
+          }
+        }),
+      resolutionListeners: () => resolutionChanged.size,
     });
     await act(async () => {
       root.unmount();
     });
+    assert.strictEqual(resolutionChanged.size, 0);
     assert.deepStrictEqual(reported, []);
   } finally {
     Object.assign(globalThis, saved);
@@ -175,5 +206,54 @@ suite('Markdown preview', () => {
         'top',
       );
     });
+  });
+
+  test('recomputes code block look and dotLook when devicePixelRatio changes and unsubscribes on unmount', async () => {
+    class FakeOffscreen {
+      getContext() {
+        return {
+          font: '',
+          measureText: () => ({ width: 7.2 }),
+        };
+      }
+    }
+    const seenLooks: (CodeLook | undefined)[] = [];
+    const relookedSpy = vi
+      .spyOn(CodeBlocks.prototype, 'relooked')
+      .mockImplementation(function (
+        this: CodeBlocks,
+        look: CodeLook | undefined,
+      ) {
+        seenLooks.push(look);
+      });
+    vi.stubGlobal('OffscreenCanvas', FakeOffscreen);
+    try {
+      await previewing(
+        async ({ preview, show, changeRatio, resolutionListeners }) => {
+          const style = preview.ownerDocument.createElement('style');
+          style.textContent = 'code { font: 12px monospace; }';
+          preview.ownerDocument.head.append(style);
+          await show('```\nconst a = 1;\n```\n');
+          await waitFor(
+            () => seenLooks.some((look) => look !== undefined),
+            'initial code block look',
+          );
+          const initial = seenLooks.findLast((look) => look !== undefined);
+          assert.ok(initial?.dotLook !== undefined);
+          assert.strictEqual(initial.dotLook.pixel, 1);
+          assert.ok(resolutionListeners() >= 2);
+
+          seenLooks.length = 0;
+          await changeRatio(1.25);
+          const updated = seenLooks.findLast((look) => look !== undefined);
+          assert.ok(updated?.dotLook !== undefined);
+          assert.strictEqual(updated.dotLook.pixel, 0.8);
+          assert.notDeepStrictEqual(updated.dotLook, initial.dotLook);
+        },
+      );
+    } finally {
+      relookedSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });
