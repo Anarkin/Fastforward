@@ -406,4 +406,123 @@ suite('Syntax', () => {
       [5000, 5000, 5000, 5000, 1, 1],
     );
   });
+
+  test('pairs twin lines near the end of multi-million-line files without materializing per-line gap maps', () => {
+    const files = parsePatch(
+      [
+        'diff --git a/huge.ts b/huge.ts',
+        '--- a/huge.ts',
+        '+++ b/huge.ts',
+        '@@ -20000001,3 +20000001,4 @@',
+        ' before();',
+        '-oldLine();',
+        '+newOne();',
+        '+newTwo();',
+        ' after();',
+        '@@ -25000001,2 +25000002,1 @@',
+        '-gone();',
+        ' tail();',
+        '',
+      ].join('\n'),
+    );
+    assert.deepStrictEqual(
+      syntaxSources(files, undefined).map(({ twin }) => twin),
+      [undefined, { source: 0, lines: [0, undefined, undefined, 2, 4] }],
+    );
+
+    const pureChanges = parsePatch(
+      [
+        'diff --git a/pure.ts b/pure.ts',
+        'index 1111111111111111111111111111111111111111..2222222222222222222222222222222222222222 100644',
+        '--- a/pure.ts',
+        '+++ b/pure.ts',
+        '@@ -3,0 +4,2 @@',
+        '+ins1();',
+        '+ins2();',
+        '@@ -6,2 +7,0 @@',
+        '-del1();',
+        '-del2();',
+        '@@ -10,1 +10,1 @@',
+        ' end();',
+        '',
+      ].join('\n'),
+    );
+    const pureTexts = loadedTexts([
+      [
+        'old:pure.ts',
+        'l1;\nl2;\nl3;\nl4;\nl5;\ndel1();\ndel2();\nl8;\nl9;\nend();\n',
+      ],
+      [
+        'new:pure.ts',
+        'l1;\nl2;\nl3;\nins1();\nins2();\nl4;\nl5;\nl8;\nl9;\nend();\n',
+      ],
+    ]);
+    assert.deepStrictEqual(
+      syntaxSources(pureChanges, undefined, pureTexts).map(({ twin }) => twin),
+      [
+        undefined,
+        {
+          source: 0,
+          lines: [0, 1, 2, undefined, undefined, 3, 4, 7, 8, 9],
+        },
+      ],
+    );
+  });
+
+  test('pairs twin lines across empty runs, leading/trailing edits, and overlapping non-monotonic hunks with last-write-wins semantics', () => {
+    const emptyRuns = parsePatch(
+      [
+        'diff --git a/one.ts b/one.ts',
+        '--- a/one.ts',
+        '+++ b/one.ts',
+        '@@ -1,1 +1,1 @@',
+        '-old();',
+        '+new();',
+        '',
+      ].join('\n'),
+    );
+    assert.deepStrictEqual(
+      syntaxSources(emptyRuns, undefined).map(({ twin }) => twin),
+      [undefined, { source: 0, lines: [undefined] }],
+    );
+
+    const bounded = parsePatch(
+      [
+        'diff --git a/edge.ts b/edge.ts',
+        '--- a/edge.ts',
+        '+++ b/edge.ts',
+        '@@ -1,2 +1,3 @@',
+        '-old();',
+        '+first();',
+        ' mid();',
+        '+last();',
+        '',
+      ].join('\n'),
+    );
+    assert.deepStrictEqual(
+      syntaxSources(bounded, undefined).map(({ twin }) => twin),
+      [undefined, { source: 0, lines: [undefined, 1, undefined] }],
+    );
+
+    const overlapping = parsePatch(
+      [
+        'diff --git a/overlap.ts b/overlap.ts',
+        '--- a/overlap.ts',
+        '+++ b/overlap.ts',
+        '@@ -1,3 +1,3 @@',
+        ' a();',
+        ' b();',
+        '-c();',
+        '+c2();',
+        '@@ -4,1 +2,2 @@',
+        ' b();',
+        '+d();',
+        '',
+      ].join('\n'),
+    );
+    assert.deepStrictEqual(
+      syntaxSources(overlapping, undefined).map(({ twin }) => twin),
+      [undefined, { source: 0, lines: [0, 3, undefined, 3, undefined] }],
+    );
+  });
 });
