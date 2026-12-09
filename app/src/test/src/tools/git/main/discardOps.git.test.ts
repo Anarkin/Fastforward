@@ -549,4 +549,96 @@ describe('discardOps', () => {
     );
     assert.deepStrictEqual(dirGuardTrash.trashed, []);
   });
+
+  test('discards unstaged path lists exceeding the Windows 32 KB command-line limit without touching unselected siblings', async () => {
+    const repo = await tempRepository(path.join(folder, 'many-discard'));
+    await repo.git('config', 'core.autocrlf', 'false');
+    const dir =
+      'many-discard-alpha-0123456789/beta-0123456789/gamma-0123456789/delta-0123456789/epsilon-0123456789';
+    fs.mkdirSync(path.join(repo.root, dir), { recursive: true });
+    const overlapDir = 'overlap-dir';
+    fs.mkdirSync(path.join(repo.root, overlapDir), { recursive: true });
+    const overlapTracked = `${overlapDir}/tracked.txt`;
+    const overlapUntracked = `${overlapDir}/untracked.txt`;
+    fs.writeFileSync(path.join(repo.root, overlapTracked), 'ov-base\n');
+    const tracked: string[] = [];
+    for (let i = 0; i < 150; i++) {
+      const rel = `${dir}/tracked-pad-${String(i).padStart(4, '0')}.txt`;
+      tracked.push(rel);
+      fs.writeFileSync(path.join(repo.root, rel), `base-${i}\n`);
+    }
+    const keepTracked = `${dir}/keep-tracked.txt`;
+    fs.writeFileSync(path.join(repo.root, keepTracked), 'orig\n');
+    await repo.git('add', '-A');
+    await repo.git('commit', '-m', 'many-base');
+
+    fs.writeFileSync(path.join(repo.root, overlapTracked), 'ov-dirty\n');
+    fs.writeFileSync(path.join(repo.root, overlapUntracked), 'ov-new\n');
+    for (let i = 0; i < tracked.length; i++) {
+      fs.writeFileSync(path.join(repo.root, tracked[i]), `dirty-${i}\n`);
+    }
+    fs.writeFileSync(path.join(repo.root, keepTracked), 'keep-dirty\n');
+
+    const untracked: string[] = [];
+    for (let i = 0; i < 150; i++) {
+      const rel = `${dir}/untracked-pad-${String(i).padStart(4, '0')}.txt`;
+      untracked.push(rel);
+      fs.writeFileSync(path.join(repo.root, rel), `new-${i}\n`);
+    }
+    const keepUntracked = `${dir}/keep-untracked.txt`;
+    fs.writeFileSync(path.join(repo.root, keepUntracked), 'keep-new\n');
+
+    const scoped = [
+      overlapDir,
+      ...tracked,
+      ...untracked,
+      overlapTracked,
+      overlapUntracked,
+    ];
+    assert.ok(scoped.join(' ').length > 34_000);
+    const recorder = trashRecorder();
+    await discardUnstagedPaths(
+      repo.gitPath,
+      repo.root,
+      scoped,
+      recorder.trashItem,
+    );
+
+    assert.strictEqual(recorder.trashed.length, untracked.length + 1);
+    assert.strictEqual(
+      fs.readFileSync(path.join(repo.root, overlapTracked), 'utf8'),
+      'ov-base\n',
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(repo.root, overlapUntracked)),
+      false,
+    );
+    assert.strictEqual(
+      fs.readFileSync(path.join(repo.root, tracked[0]), 'utf8'),
+      'base-0\n',
+    );
+    assert.strictEqual(
+      fs.readFileSync(
+        path.join(repo.root, tracked[tracked.length - 1]),
+        'utf8',
+      ),
+      'base-149\n',
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(repo.root, untracked[0])),
+      false,
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(repo.root, untracked[untracked.length - 1])),
+      false,
+    );
+    assert.strictEqual(
+      fs.readFileSync(path.join(repo.root, keepTracked), 'utf8'),
+      'keep-dirty\n',
+    );
+    assert.strictEqual(
+      fs.readFileSync(path.join(repo.root, keepUntracked), 'utf8'),
+      'keep-new\n',
+    );
+  }, 20_000);
 });

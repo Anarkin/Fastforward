@@ -10,6 +10,63 @@ import { splitNul } from './splitNul';
 
 const literalPathspecs: NodeJS.ProcessEnv = { GIT_LITERAL_PATHSPECS: '1' };
 const sectionSplit = Buffer.from('\ndiff --git ');
+const defaultScopeArgBudget = 16_000;
+
+function windowsArgLength(arg: string): number {
+  let extra = 3;
+  for (let i = 0; i < arg.length; i++) {
+    const ch = arg[i];
+    if (ch === '"' || ch === '\\') {
+      extra++;
+    }
+  }
+  return arg.length + extra;
+}
+
+function chunkPathArgs(paths: readonly string[], budget: number): string[][] {
+  if (paths.length === 0) {
+    return [];
+  }
+  const chunks: string[][] = [];
+  let current: string[] = [];
+  let size = 0;
+  for (const entry of paths) {
+    const cost = windowsArgLength(entry);
+    if (current.length > 0 && size + cost > budget) {
+      chunks.push(current);
+      current = [entry];
+      size = cost;
+    } else {
+      current.push(entry);
+      size += cost;
+    }
+  }
+  if (current.length > 0) {
+    chunks.push(current);
+  }
+  return chunks;
+}
+
+export async function runScopedGit(
+  gitPath: string,
+  root: string,
+  baseArgs: readonly string[],
+  scope: readonly string[] | undefined,
+  budget = defaultScopeArgBudget,
+): Promise<string[]> {
+  if (scope === undefined) {
+    return [await runGit(gitPath, root, baseArgs, { env: literalPathspecs })];
+  }
+  const outputs: string[] = [];
+  for (const chunk of chunkPathArgs(scope, budget)) {
+    outputs.push(
+      await runGit(gitPath, root, [...baseArgs, '--', ...chunk], {
+        env: literalPathspecs,
+      }),
+    );
+  }
+  return outputs;
+}
 
 export function checkedPaths(cwd: string, paths: readonly string[]): string[] {
   const checked: string[] = [];
@@ -46,11 +103,17 @@ export async function stagePaths(
   if (checked.length === 0) {
     return;
   }
-  await runGit(gitPath, root, ['add', '-A', '--', ...checked], {
-    runsUserCode: true,
-    writes: true,
-    env: literalPathspecs,
-  });
+  await runGit(
+    gitPath,
+    root,
+    ['add', '-A', '--pathspec-from-file=-', '--pathspec-file-nul'],
+    {
+      input: nulPathspecInput(checked),
+      runsUserCode: true,
+      writes: true,
+      env: literalPathspecs,
+    },
+  );
 }
 
 export function nulPathspecInput(paths: readonly string[]): Buffer {
@@ -62,16 +125,19 @@ export async function unmergedSet(
   root: string,
   scope?: readonly string[],
 ): Promise<Set<string>> {
-  const args =
-    scope === undefined
-      ? ['ls-files', '-u', '-z']
-      : ['ls-files', '-u', '-z', '--', ...scope];
-  const output = await runGit(gitPath, root, args, { env: literalPathspecs });
+  const outputs = await runScopedGit(
+    gitPath,
+    root,
+    ['ls-files', '-u', '-z'],
+    scope,
+  );
   const unmerged = new Set<string>();
-  for (const entry of splitNul(output)) {
-    const tab = entry.indexOf('\t');
-    if (tab !== -1) {
-      unmerged.add(entry.slice(tab + 1));
+  for (const output of outputs) {
+    for (const entry of splitNul(output)) {
+      const tab = entry.indexOf('\t');
+      if (tab !== -1) {
+        unmerged.add(entry.slice(tab + 1));
+      }
     }
   }
   return unmerged;
@@ -82,7 +148,6 @@ async function unstageScope(
   root: string,
   scope: readonly string[] | undefined,
 ): Promise<void> {
-  const tail = scope === undefined ? [] : ['--', ...scope];
   const [unmerged, head] = await Promise.all([
     unmergedSet(gitPath, root, scope),
     headCommit(gitPath, root),
@@ -92,17 +157,19 @@ async function unstageScope(
       await runGit(gitPath, root, ['read-tree', '--empty'], { writes: true });
       return;
     }
-    const indexedRaw = await runGit(
+    const indexedOutputs = await runScopedGit(
       gitPath,
       root,
-      ['ls-files', '-z', ...tail],
-      {
-        env: literalPathspecs,
-      },
+      ['ls-files', '-z'],
+      scope,
     );
-    const toRemove = splitNul(indexedRaw).filter(
-      (entry) => entry !== '' && !unmerged.has(entry),
-    );
+    const toRemove = [
+      ...new Set(
+        indexedOutputs
+          .flatMap(splitNul)
+          .filter((entry) => entry !== '' && !unmerged.has(entry)),
+      ),
+    ];
     if (toRemove.length === 0) {
       return;
     }
@@ -126,15 +193,19 @@ async function unstageScope(
     );
     return;
   }
-  const stagedRaw = await runGit(
+  const stagedOutputs = await runScopedGit(
     gitPath,
     root,
-    ['diff', '--cached', '--no-renames', '--name-only', '-z', ...tail],
-    { env: literalPathspecs },
+    ['diff', '--cached', '--no-renames', '--name-only', '-z'],
+    scope,
   );
-  const toRestore = splitNul(stagedRaw).filter(
-    (entry) => entry !== '' && !unmerged.has(entry),
-  );
+  const toRestore = [
+    ...new Set(
+      stagedOutputs
+        .flatMap(splitNul)
+        .filter((entry) => entry !== '' && !unmerged.has(entry)),
+    ),
+  ];
   if (toRestore.length === 0) {
     return;
   }

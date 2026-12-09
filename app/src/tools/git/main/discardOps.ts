@@ -6,6 +6,7 @@ import {
   checkedPaths,
   nulPathspecInput,
   rawFilePatch,
+  runScopedGit,
   unmergedSet,
   type ApplyLinesResult,
 } from './indexOps';
@@ -133,45 +134,52 @@ async function discardUnstagedScope(
   scope: readonly string[] | undefined,
   trashItem: (file: string) => Promise<void>,
 ): Promise<void> {
-  const tail = scope === undefined ? [] : ['--', ...scope];
-  const [unmerged, modifiedRaw, untrackedRaw] = await Promise.all([
+  const [unmerged, modifiedOutputs, untrackedOutputs] = await Promise.all([
     unmergedSet(gitPath, root, scope),
-    runGit(
+    runScopedGit(
       gitPath,
       root,
-      ['diff', '--ours', '--no-renames', '--raw', '-z', ...tail],
-      {
-        env: literalPathspecs,
-      },
+      ['diff', '--ours', '--no-renames', '--raw', '-z'],
+      scope,
     ),
-    runGit(
+    runScopedGit(
       gitPath,
       root,
-      ['ls-files', '--others', '--exclude-standard', '-z', ...tail],
-      { env: literalPathspecs },
+      ['ls-files', '--others', '--exclude-standard', '-z'],
+      scope,
     ),
   ]);
-  const modifiedEntries = parseRawDiffZ(modifiedRaw);
+  const modifiedEntries = modifiedOutputs.flatMap(parseRawDiffZ);
   const submodules = new Set(
     modifiedEntries
       .filter((entry) => entry.submodule)
       .map((entry) => entry.path),
   );
-  const toRestore = modifiedEntries
-    .filter(
-      (entry) =>
-        !entry.submodule &&
-        !submodules.has(entry.path) &&
-        !unmerged.has(entry.path),
-    )
-    .map((entry) => entry.path);
-  const toTrash = splitNul(untrackedRaw).filter(
-    (entry) =>
-      entry !== '' &&
-      !entry.endsWith('/') &&
-      !unmerged.has(entry) &&
-      !submodules.has(entry),
-  );
+  const toRestore = [
+    ...new Set(
+      modifiedEntries
+        .filter(
+          (entry) =>
+            !entry.submodule &&
+            !submodules.has(entry.path) &&
+            !unmerged.has(entry.path),
+        )
+        .map((entry) => entry.path),
+    ),
+  ];
+  const toTrash = [
+    ...new Set(
+      untrackedOutputs
+        .flatMap(splitNul)
+        .filter(
+          (entry) =>
+            entry !== '' &&
+            !entry.endsWith('/') &&
+            !unmerged.has(entry) &&
+            !submodules.has(entry),
+        ),
+    ),
+  ];
   const targets = await trashTargets(root, toTrash);
   for (const full of targets) {
     await trashItem(full);

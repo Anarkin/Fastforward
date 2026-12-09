@@ -483,4 +483,62 @@ suite('Git staging and unstaging operations', () => {
     assert.ok(fs.existsSync(path.join(repo.root, '.git', 'MERGE_HEAD')));
     assert.notStrictEqual((await repo.git('ls-files', '-u')).trim(), '');
   });
+
+  test('stages and unstages path lists exceeding the Windows 32 KB command-line limit on unborn and committed branches', async () => {
+    const dir =
+      'many-paths-alpha-0123456789/beta-0123456789/gamma-0123456789/delta-0123456789/epsilon-0123456789';
+    fs.mkdirSync(path.join(repo.root, dir), { recursive: true });
+    const overlapDir = 'overlap-dir';
+    const overlapFile = `${overlapDir}/shared.txt`;
+    write(overlapFile, 'overlap-v1\n');
+    const paths: string[] = [];
+    for (let i = 0; i < 290; i++) {
+      const rel = `${dir}/entry-padding-${String(i).padStart(4, '0')}.txt`;
+      paths.push(rel);
+      fs.writeFileSync(path.join(repo.root, rel), `v1-${i}\n`);
+    }
+    const untouched = `${dir}/untouched.txt`;
+    fs.writeFileSync(path.join(repo.root, untouched), 'stay\n');
+    const scoped = [overlapDir, ...paths, overlapFile];
+    assert.ok(scoped.join(' ').length > 34_000);
+
+    await stagePaths(repo.gitPath, repo.root, scoped);
+    const stagedUnborn = (await repo.git('diff', '--cached', '--name-only'))
+      .split('\n')
+      .filter(Boolean);
+    assert.strictEqual(stagedUnborn.length, paths.length + 1);
+    assert.strictEqual(stagedUnborn.includes(untouched), false);
+
+    await unstagePaths(repo.gitPath, repo.root, scoped);
+    assert.strictEqual(
+      (await repo.git('diff', '--cached', '--name-only')).trim(),
+      '',
+    );
+
+    await stagePaths(repo.gitPath, repo.root, scoped);
+    await repo.git('commit', '-m', 'base-many');
+    write(overlapFile, 'overlap-v2\n');
+    for (let i = 0; i < paths.length; i++) {
+      fs.writeFileSync(path.join(repo.root, paths[i]), `v2-${i}\n`);
+    }
+
+    await stagePaths(repo.gitPath, repo.root, scoped);
+    assert.strictEqual(
+      (await repo.git('diff', '--cached', '--name-only'))
+        .split('\n')
+        .filter(Boolean).length,
+      paths.length + 1,
+    );
+
+    await unstagePaths(repo.gitPath, repo.root, scoped);
+    assert.strictEqual(
+      (await repo.git('diff', '--cached', '--name-only')).trim(),
+      '',
+    );
+    assert.strictEqual(
+      (await repo.git('diff', '--name-only')).split('\n').filter(Boolean)
+        .length,
+      paths.length + 1,
+    );
+  }, 20_000);
 });
