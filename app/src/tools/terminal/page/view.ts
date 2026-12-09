@@ -46,6 +46,8 @@ import { lineAt, scrolledBack } from './scrolledBack';
 import { stepped, type Heading } from './lineSteps';
 
 const resizeDelay = 50;
+const webglRecoveryDelays: readonly number[] = [100, 300, 1000, 3000];
+const webglStableDelay = 10_000;
 
 export interface Xterm {
   readonly Terminal: typeof Terminal;
@@ -142,6 +144,11 @@ export class TerminalView {
   private readonly stopWatching: () => void;
   private margin = '';
   private resizing: ReturnType<typeof setTimeout> | undefined;
+  private disposed = false;
+  private webgl: WebglAddon | undefined;
+  private webglRetry: ReturnType<typeof setTimeout> | undefined;
+  private webglStable: ReturnType<typeof setTimeout> | undefined;
+  private webglRetries = 0;
   private size: string;
   private exited = false;
   private heading: Heading | undefined;
@@ -209,7 +216,7 @@ export class TerminalView {
     this.terminal.onResize(this.showBar);
     this.terminal.buffer.onBufferChange(this.showBar);
     this.showBar();
-    this.loadWebgl();
+    this.loadWebgl(true);
     this.layOut();
     attachSeenProbe(element, 'seenScreen', () => seenScreen(this.terminal));
     this.size = this.sizeKey();
@@ -319,7 +326,13 @@ export class TerminalView {
   }
 
   dispose(): void {
+    this.disposed = true;
     clearTimeout(this.resizing);
+    clearTimeout(this.webglRetry);
+    this.webglRetry = undefined;
+    clearTimeout(this.webglStable);
+    this.webglStable = undefined;
+    this.webgl = undefined;
     cancelAnimationFrame(this.refinding);
     this.observer.disconnect();
     this.scheme.removeEventListener('change', this.followScheme);
@@ -338,17 +351,74 @@ export class TerminalView {
     this.probe.remove();
   }
 
-  private loadWebgl(): void {
-    const webgl = new this.xterm.WebglAddon();
+  private loadWebgl(initial: boolean): void {
+    if (this.disposed) {
+      return;
+    }
+    let webgl: WebglAddon;
+    try {
+      webgl = new this.xterm.WebglAddon();
+    } catch {
+      if (initial) {
+        this.options.post({ type: 'noGpu' });
+      } else {
+        this.retryWebgl();
+      }
+      return;
+    }
+    this.webgl = webgl;
     webgl.onContextLoss(() => {
-      webgl.dispose();
-      this.loadWebgl();
+      if (this.disposed || this.webgl !== webgl) {
+        return;
+      }
+      this.webgl = undefined;
+      clearTimeout(this.webglStable);
+      this.webglStable = undefined;
+      try {
+        webgl.dispose();
+      } catch {}
+      this.retryWebgl();
     });
     try {
       this.terminal.loadAddon(webgl);
     } catch {
-      this.options.post({ type: 'noGpu' });
+      if (this.disposed || this.webgl !== webgl) {
+        return;
+      }
+      this.webgl = undefined;
+      try {
+        webgl.dispose();
+      } catch {}
+      if (initial) {
+        this.options.post({ type: 'noGpu' });
+      } else {
+        this.retryWebgl();
+      }
+      return;
     }
+    if (!initial && this.webgl === webgl) {
+      clearTimeout(this.webglStable);
+      this.webglStable = setTimeout(() => {
+        this.webglStable = undefined;
+        this.webglRetries = 0;
+      }, webglStableDelay);
+    }
+  }
+
+  private retryWebgl(): void {
+    if (this.disposed || this.webglRetry !== undefined) {
+      return;
+    }
+    const delay = webglRecoveryDelays[this.webglRetries];
+    if (delay === undefined) {
+      this.options.post({ type: 'noGpu' });
+      return;
+    }
+    this.webglRetries += 1;
+    this.webglRetry = setTimeout(() => {
+      this.webglRetry = undefined;
+      this.loadWebgl(false);
+    }, delay);
   }
 
   private key(event: KeyboardEvent): boolean {

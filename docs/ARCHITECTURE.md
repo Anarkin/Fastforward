@@ -74,4 +74,4 @@
 
 ### Terminal
 
-- `xterm.js` with its WebGL renderer (reloaded on context loss; no supported DOM fallback, since the app requires a GPU — if WebGL fails, a notice sits over the unstyled DOM renderer `xterm.js` opens with) and `node-pty` for shells.
+- `xterm.js` with its WebGL renderer (reloaded on context loss with bounded backoff; no supported DOM fallback, since the app requires a GPU — if WebGL fails, a notice sits over the unstyled DOM renderer `xterm.js` opens with) and `node-pty` for shells.

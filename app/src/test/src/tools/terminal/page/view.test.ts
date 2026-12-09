@@ -108,121 +108,307 @@ function withPage(
 }
 
 suite('Terminal view', () => {
-  test('loads WebGL anew once its context is lost and not given back, as the views drawn with WebGPU ask for a new device, so the terminal is drawn again by the one renderer it has', () => {
-    withPage((screen) => {
-      const done: string[] = [];
-      const losing: (() => void)[] = [];
-      const posted: unknown[] = [];
-      class LosingWebgl {
-        onContextLoss(listener: () => void) {
-          losing.push(listener);
-        }
-        dispose() {
-          done.push('disposed');
-        }
-      }
-      const xterm = posingAsXterm({
-        Terminal: class extends QuietTerminal {
-          readonly cols = 80;
-          readonly rows = 24;
-          readonly options = {};
-          loadAddon(addon: object) {
-            if (addon instanceof LosingWebgl) {
-              done.push('loaded');
-            }
+  test('loads WebGL anew with backoff once its context is lost and resets backoff after a stable period', () => {
+    vi.useFakeTimers();
+    try {
+      withPage((screen) => {
+        const done: string[] = [];
+        const losing: (() => void)[] = [];
+        const posted: unknown[] = [];
+        class LosingWebgl {
+          onContextLoss(listener: () => void) {
+            losing.push(listener);
           }
-          attachCustomKeyEventHandler() {}
-          onData() {}
-          onResize() {}
-          open() {}
-          focus() {}
-          dispose() {}
-        },
-        WebglAddon: LosingWebgl,
-        UnicodeGraphemesAddon: QuietAddon,
+          dispose() {
+            done.push('disposed');
+          }
+        }
+        const xterm = posingAsXterm({
+          Terminal: class extends QuietTerminal {
+            readonly cols = 80;
+            readonly rows = 24;
+            readonly options = {};
+            loadAddon(addon: object) {
+              if (addon instanceof LosingWebgl) {
+                done.push('loaded');
+              }
+            }
+            attachCustomKeyEventHandler() {}
+            onData() {}
+            onResize() {}
+            open() {}
+            focus() {}
+            dispose() {}
+          },
+          WebglAddon: LosingWebgl,
+          UnicodeGraphemesAddon: QuietAddon,
+        });
+        const view = new TerminalView(xterm, screen, {
+          tab: '1',
+          scrollback: 1000,
+          minimumContrastRatio: 4.5,
+          windowsPty: undefined,
+          post: (message) => posted.push(message),
+          onCopy: noop,
+          scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
+          zoomed: () => false,
+          cursor: defaultCursorLook,
+          onFind: noop,
+          onFound: noop,
+        });
+        losing[0]?.();
+        losing[0]?.();
+        assert.deepStrictEqual(done, ['loaded', 'disposed']);
+
+        vi.advanceTimersByTime(99);
+        assert.deepStrictEqual(done, ['loaded', 'disposed']);
+        vi.advanceTimersByTime(1);
+        assert.deepStrictEqual(done, ['loaded', 'disposed', 'loaded']);
+
+        losing[1]?.();
+        assert.deepStrictEqual(done, [
+          'loaded',
+          'disposed',
+          'loaded',
+          'disposed',
+        ]);
+        vi.advanceTimersByTime(299);
+        assert.strictEqual(done.length, 4);
+        vi.advanceTimersByTime(1);
+        assert.deepStrictEqual(done, [
+          'loaded',
+          'disposed',
+          'loaded',
+          'disposed',
+          'loaded',
+        ]);
+
+        vi.advanceTimersByTime(10_000);
+        losing[2]?.();
+        vi.advanceTimersByTime(100);
+        assert.deepStrictEqual(done, [
+          'loaded',
+          'disposed',
+          'loaded',
+          'disposed',
+          'loaded',
+          'disposed',
+          'loaded',
+        ]);
+        assert.deepStrictEqual(posted, [
+          { type: 'open', tab: '1', columns: 80, rows: 24 },
+        ]);
+        view.dispose();
       });
-      const view = new TerminalView(xterm, screen, {
-        tab: '1',
-        scrollback: 1000,
-        minimumContrastRatio: 4.5,
-        windowsPty: undefined,
-        post: (message) => posted.push(message),
-        onCopy: noop,
-        scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
-        zoomed: () => false,
-        cursor: defaultCursorLook,
-        onFind: noop,
-        onFound: noop,
-      });
-      losing[0]?.();
-      losing[1]?.();
-      assert.deepStrictEqual(done, [
-        'loaded',
-        'disposed',
-        'loaded',
-        'disposed',
-        'loaded',
-      ]);
-      assert.deepStrictEqual(posted, [
-        { type: 'open', tab: '1', columns: 80, rows: 24 },
-      ]);
-      view.dispose();
-    });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  test('tells that it cannot draw where WebGL does not load, at first or once its context is lost, and goes on running its shell', () => {
-    withPage((screen) => {
-      const posted: unknown[] = [];
-      let lose = noop;
-      let loads = true;
-      class LosingWebgl {
-        onContextLoss(listener: () => void) {
-          lose = listener;
-        }
-        dispose() {}
-      }
-      const xterm = posingAsXterm({
-        Terminal: class extends QuietTerminal {
-          readonly cols = 80;
-          readonly rows = 24;
-          readonly options = {};
-          loadAddon(addon: object) {
-            if (addon instanceof LosingWebgl && !loads) {
-              throw new Error('WebGL2 not supported');
+  test('tells that it cannot draw where WebGL does not load at startup or after recovery retries are exhausted, and recovers from transient load failures', () => {
+    vi.useFakeTimers();
+    try {
+      withPage((screen) => {
+        const posted: unknown[] = [];
+        let lose = noop;
+        let failRemaining = 0;
+        let constructFailRemaining = 0;
+        let loaded = 0;
+        let disposedAddons = 0;
+        class LosingWebgl {
+          constructor() {
+            if (constructFailRemaining > 0) {
+              constructFailRemaining -= 1;
+              throw new Error('WebGL2 constructor failed');
             }
           }
-          attachCustomKeyEventHandler() {}
-          onData() {}
-          onResize() {}
-          open() {}
-          focus() {}
-          dispose() {}
-        },
-        WebglAddon: LosingWebgl,
-        UnicodeGraphemesAddon: QuietAddon,
+          onContextLoss(listener: () => void) {
+            lose = listener;
+          }
+          dispose() {
+            disposedAddons += 1;
+          }
+        }
+        const xterm = posingAsXterm({
+          Terminal: class extends QuietTerminal {
+            readonly cols = 80;
+            readonly rows = 24;
+            readonly options = {};
+            loadAddon(addon: object) {
+              if (addon instanceof LosingWebgl) {
+                if (failRemaining > 0) {
+                  failRemaining -= 1;
+                  throw new Error('WebGL2 not supported');
+                }
+                loaded += 1;
+              }
+            }
+            attachCustomKeyEventHandler() {}
+            onData() {}
+            onResize() {}
+            open() {}
+            focus() {}
+            dispose() {}
+          },
+          WebglAddon: LosingWebgl,
+          UnicodeGraphemesAddon: QuietAddon,
+        });
+        const options = {
+          tab: '1',
+          scrollback: 1000,
+          minimumContrastRatio: 4.5,
+          windowsPty: undefined,
+          post: (message: unknown) => posted.push(message),
+          onCopy: noop,
+          scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
+          zoomed: () => false,
+          cursor: defaultCursorLook,
+          onFind: noop,
+          onFound: noop,
+        };
+        const opened = { type: 'open', tab: '1', columns: 80, rows: 24 };
+        const view = new TerminalView(xterm, screen, options);
+        assert.strictEqual(loaded, 1);
+
+        failRemaining = 1;
+        constructFailRemaining = 1;
+        lose();
+        vi.advanceTimersByTime(100);
+        assert.deepStrictEqual(posted, [opened]);
+        assert.strictEqual(loaded, 1);
+        vi.advanceTimersByTime(300);
+        assert.strictEqual(loaded, 1);
+        assert.strictEqual(disposedAddons, 2);
+        vi.advanceTimersByTime(1000);
+        assert.strictEqual(loaded, 2);
+        assert.deepStrictEqual(posted, [opened]);
+
+        vi.advanceTimersByTime(10_000);
+        disposedAddons = 0;
+        failRemaining = 100;
+        lose();
+        vi.advanceTimersByTime(100 + 300 + 1000 + 2999);
+        assert.deepStrictEqual(posted, [opened]);
+        vi.advanceTimersByTime(1);
+        assert.strictEqual(disposedAddons, 5);
+        assert.deepStrictEqual(posted.splice(0), [opened, { type: 'noGpu' }]);
+        view.dispose();
+
+        disposedAddons = 0;
+        new TerminalView(xterm, screen, options).dispose();
+        assert.strictEqual(disposedAddons, 1);
+        assert.deepStrictEqual(posted.splice(0), [{ type: 'noGpu' }, opened]);
+
+        constructFailRemaining = 1;
+        new TerminalView(xterm, screen, options).dispose();
+        assert.deepStrictEqual(posted, [{ type: 'noGpu' }, opened]);
       });
-      const options = {
-        tab: '1',
-        scrollback: 1000,
-        minimumContrastRatio: 4.5,
-        windowsPty: undefined,
-        post: (message: unknown) => posted.push(message),
-        onCopy: noop,
-        scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
-        zoomed: () => false,
-        cursor: defaultCursorLook,
-        onFind: noop,
-        onFound: noop,
-      };
-      const opened = { type: 'open', tab: '1', columns: 80, rows: 24 };
-      const lost = new TerminalView(xterm, screen, options);
-      loads = false;
-      lose();
-      assert.deepStrictEqual(posted.splice(0), [opened, { type: 'noGpu' }]);
-      lost.dispose();
-      new TerminalView(xterm, screen, options).dispose();
-      assert.deepStrictEqual(posted, [{ type: 'noGpu' }, opened]);
-    });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('caps repeated WebGL context-loss reloads and cancels pending recovery on dispose', () => {
+    vi.useFakeTimers();
+    try {
+      withPage((screen) => {
+        const posted: unknown[] = [];
+        let loads = 0;
+        let disposedAddons = 0;
+        let throwOnDispose = true;
+        let synchronousLoss = true;
+        let latestLose = noop;
+        class LoopingWebgl {
+          private onLost = noop;
+          onContextLoss(listener: () => void) {
+            this.onLost = listener;
+            latestLose = listener;
+          }
+          lose() {
+            this.onLost();
+          }
+          dispose() {
+            disposedAddons += 1;
+            if (throwOnDispose) {
+              throwOnDispose = false;
+              throw new Error('dispose failed');
+            }
+          }
+        }
+        const xterm = posingAsXterm({
+          Terminal: class extends QuietTerminal {
+            readonly cols = 80;
+            readonly rows = 24;
+            readonly options = {};
+            loadAddon(addon: object) {
+              if (addon instanceof LoopingWebgl) {
+                loads += 1;
+                if (synchronousLoss) {
+                  addon.lose();
+                }
+              }
+            }
+            attachCustomKeyEventHandler() {}
+            onData() {}
+            onResize() {}
+            open() {}
+            focus() {}
+            dispose() {}
+          },
+          WebglAddon: LoopingWebgl,
+          UnicodeGraphemesAddon: QuietAddon,
+        });
+        const options = {
+          tab: '1',
+          scrollback: 1000,
+          minimumContrastRatio: 4.5,
+          windowsPty: undefined,
+          post: (message: unknown) => posted.push(message),
+          onCopy: noop,
+          scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
+          zoomed: () => false,
+          cursor: defaultCursorLook,
+          onFind: noop,
+          onFound: noop,
+        };
+        const looping = new TerminalView(xterm, screen, options);
+        assert.strictEqual(loads, 1);
+        vi.advanceTimersByTime(100 + 300 + 1000 + 3000 + 10_000);
+        assert.strictEqual(loads, 5);
+        assert.deepStrictEqual(posted, [
+          { type: 'open', tab: '1', columns: 80, rows: 24 },
+          { type: 'noGpu' },
+        ]);
+        looping.dispose();
+
+        posted.length = 0;
+        loads = 0;
+        synchronousLoss = false;
+        const disposed = new TerminalView(xterm, screen, options);
+        assert.strictEqual(loads, 1);
+        latestLose();
+        disposed.dispose();
+        vi.advanceTimersByTime(10_000);
+        assert.strictEqual(loads, 1);
+        assert.deepStrictEqual(posted.splice(0), [
+          { type: 'open', tab: '1', columns: 80, rows: 24 },
+        ]);
+
+        loads = 0;
+        const live = new TerminalView(xterm, screen, options);
+        live.dispose();
+        disposedAddons = 0;
+        latestLose();
+        vi.advanceTimersByTime(10_000);
+        assert.strictEqual(disposedAddons, 0);
+        assert.strictEqual(loads, 1);
+        assert.deepStrictEqual(posted, [
+          { type: 'open', tab: '1', columns: 80, rows: 24 },
+        ]);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('fits the terminal to at most 1000 columns and rows, as the shell runs at no more of them, and its lines would wrap apart from those shown', () => {
