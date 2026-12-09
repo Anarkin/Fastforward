@@ -8,6 +8,7 @@ import {
 } from '../../../lib/shared/textMatches';
 import {
   noSearch,
+  sameSearchOptions,
   type Search,
   type SearchOptions,
 } from '../../../lib/shared/searchOptions';
@@ -38,8 +39,9 @@ function foundFor(
   version: string | undefined,
 ): found is ViewerFound {
   return (
-    found?.query === query &&
-    found.options === options &&
+    found !== undefined &&
+    found.query === query &&
+    sameSearchOptions(found.options, options) &&
     found.encoding === encoding &&
     found.version === version
   );
@@ -63,14 +65,39 @@ export function useViewerFind(
     tab === undefined ? undefined : state.tabs.get(tab)?.cache?.found,
   );
   const [jump, setJump] = useState(0);
-  const awaitingFirst = useRef(false);
+  const awaitingFirst = useRef<string | undefined>(undefined);
   const version = viewing?.version;
-  const foundAlready = useEffectEvent(
-    () => foundFor(found, { query, options }, encoding, version) && found.done,
+  const cachedFound = useEffectEvent(() =>
+    foundFor(found, { query, options }, encoding, version) && found.done
+      ? found
+      : undefined,
   );
 
   useEffect(() => {
-    if (viewing?.size === undefined || query === '' || foundAlready()) {
+    if (query === '') {
+      if (tab !== undefined && awaitingFirst.current === tab) {
+        awaitingFirst.current = undefined;
+      }
+      return undefined;
+    }
+    if (viewing?.size === undefined || viewing.tab !== tab) {
+      return undefined;
+    }
+    const cached = cachedFound();
+    if (cached !== undefined) {
+      if (awaitingFirst.current === viewing.tab) {
+        awaitingFirst.current = undefined;
+        if (cached.matches.length > 0) {
+          const top = placeOf(viewing.tab);
+          keepViewer(viewing.tab, {
+            current: firstNotBefore(
+              cached.matches,
+              (match) => match.start < top,
+            ),
+          });
+          setJump((count) => count + 1);
+        }
+      }
       return undefined;
     }
     const searched = viewing.version;
@@ -90,21 +117,24 @@ export function useViewerFind(
             done,
           },
         });
-        const top = placeOf(viewing.tab);
-        if (
-          awaitingFirst.current &&
-          matches.length > 0 &&
-          (done || matches.some((match) => match.start >= top))
-        ) {
-          awaitingFirst.current = false;
-          keepViewer(viewing.tab, {
-            current: firstNotBefore(matches, (match) => match.start < top),
-          });
-          setJump((count) => count + 1);
+        if (awaitingFirst.current === viewing.tab) {
+          const top = placeOf(viewing.tab);
+          if (
+            matches.length > 0 &&
+            (done || matches.some((match) => match.start >= top))
+          ) {
+            awaitingFirst.current = undefined;
+            keepViewer(viewing.tab, {
+              current: firstNotBefore(matches, (match) => match.start < top),
+            });
+            setJump((count) => count + 1);
+          } else if (done) {
+            awaitingFirst.current = undefined;
+          }
         }
       },
     );
-  }, [viewing, encoding, query, options, findText, keepViewer, placeOf]);
+  }, [tab, viewing, encoding, query, options, findText, keepViewer, placeOf]);
 
   const ours = foundFor(found, { query, options }, encoding, version);
   const matches = ours ? found.matches : [];
@@ -116,10 +146,35 @@ export function useViewerFind(
     setJump((count) => count + 1);
   };
   const searchFor = (next: Search) => {
-    if (tab !== undefined) {
-      keepViewer(tab, { search: next, current: 0 });
+    if (tab === undefined) {
+      return;
     }
-    awaitingFirst.current = true;
+    if (next.query === '') {
+      awaitingFirst.current = undefined;
+      keepViewer(tab, { search: next, current: 0 });
+      return;
+    }
+    if (
+      viewing?.tab === tab &&
+      viewing.size !== undefined &&
+      foundFor(found, next, encoding, version) &&
+      found.done
+    ) {
+      awaitingFirst.current = undefined;
+      if (found.matches.length > 0) {
+        const top = placeOf(tab);
+        keepViewer(tab, {
+          search: next,
+          current: firstNotBefore(found.matches, (match) => match.start < top),
+        });
+        setJump((count) => count + 1);
+      } else {
+        keepViewer(tab, { search: next, current: 0 });
+      }
+      return;
+    }
+    keepViewer(tab, { search: next, current: 0 });
+    awaitingFirst.current = tab;
   };
 
   return {
