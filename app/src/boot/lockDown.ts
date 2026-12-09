@@ -39,12 +39,18 @@ interface LockedSession {
   ): unknown;
 }
 
+const lockedSessions = new WeakSet<LockedSession>();
+
 export function lockDown(session: LockedSession): void {
+  if (lockedSessions.has(session)) {
+    return;
+  }
   session.setPermissionRequestHandler((_contents, _permission, answer) =>
     answer(false),
   );
   session.setPermissionCheckHandler(() => false);
   session.on('will-download', (event) => event.preventDefault());
+  lockedSessions.add(session);
 }
 
 interface Navigation {

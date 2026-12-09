@@ -33,6 +33,57 @@ suite('Locking the window down', () => {
       [answers, checked?.(), prevented],
       [[false], false, 1],
     );
+
+    let requestCalls = 0;
+    let checkCalls = 0;
+    let downloadListeners = 0;
+    const sharedSession = {
+      setPermissionRequestHandler: () => {
+        requestCalls++;
+      },
+      setPermissionCheckHandler: () => {
+        checkCalls++;
+      },
+      on: () => {
+        downloadListeners++;
+      },
+    };
+    lockDown(sharedSession);
+    lockDown(sharedSession);
+    lockDown(sharedSession);
+    assert.deepStrictEqual(
+      [requestCalls, checkCalls, downloadListeners],
+      [1, 1, 1],
+    );
+
+    let secondDownloads = 0;
+    const otherSession = {
+      setPermissionRequestHandler: () => undefined,
+      setPermissionCheckHandler: () => undefined,
+      on: () => {
+        secondDownloads++;
+      },
+    };
+    lockDown(otherSession);
+    assert.strictEqual(secondDownloads, 1);
+
+    let failOnce = true;
+    let recoveredDownloads = 0;
+    const flakySession = {
+      setPermissionRequestHandler: () => undefined,
+      setPermissionCheckHandler: () => undefined,
+      on: () => {
+        if (failOnce) {
+          failOnce = false;
+          throw new Error('boom');
+        }
+        recoveredDownloads++;
+      },
+    };
+    assert.throws(() => lockDown(flakySession), /boom/);
+    lockDown(flakySession);
+    lockDown(flakySession);
+    assert.strictEqual(recoveredDownloads, 1);
   });
 
   test('opens only https and mail links outside the app', () => {
