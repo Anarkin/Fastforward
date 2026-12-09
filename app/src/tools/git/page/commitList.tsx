@@ -219,7 +219,6 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
   const pushing = useGit((state) => state.tab.pushing);
   const pullingBranch = useGit((state) => state.tab.pullingBranch);
   const pushingBranch = useGit((state) => state.tab.pushingBranch);
-  const pushingTag = useGit((state) => state.tab.pushingTag);
   const bubbleProbe = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
   const capped = totalSize > scrollCap;
@@ -507,7 +506,6 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
     pushing,
     pullingBranch,
     pushingBranch,
-    pushingTag,
   ];
   const keptLooks = useRef<KeptLooks>(undefined);
   const looksKept = keptIn(keptLooks, lookParts);
@@ -536,7 +534,6 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
         pushing,
         pullingBranch,
         pushingBranch,
-        pushingTag,
       }),
     );
   };
@@ -617,7 +614,6 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
         aria-label={strings.commits.list}
         onKeyDown={onKeyDown}
         onClick={pointer.onClick}
-        onPointerDown={pointer.onPointerDown}
         onContextMenu={(event) => {
           if (!menuFromKeyboard(event)) {
             if (!pointer.onContextMenu(event)) {

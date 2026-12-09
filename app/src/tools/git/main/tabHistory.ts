@@ -4,8 +4,13 @@ import type { Commits } from './commits';
 import { keepsTiedOrder, ranksOf } from './extend';
 import { headsOf } from './heads';
 import { bubblesOnCommits, fingerprint } from './refs';
-import type { RefInfo } from '../shared/protocol';
+import type { InProgressKind, RefInfo } from '../shared/protocol';
 import type { TabState } from './tabState';
+
+export interface RepositoryMeta {
+  readonly remotes?: readonly string[];
+  readonly inProgress?: InProgressKind | undefined;
+}
 
 export function loadHistory(
   tab: TabState,
@@ -15,11 +20,12 @@ export function loadHistory(
   stashes: readonly Stash[] = [],
   dates: ReadonlyMap<string, number> = new Map(),
   partial = false,
+  meta?: RepositoryMeta,
 ): void {
   tab.fullHistory = fullHistory;
   tab.partial = partial;
   tab.heads = headsOf(fullHistory);
-  takeRefs(tab, head, refs, stashes, dates);
+  takeRefs(tab, head, refs, stashes, dates, meta);
   if (partial) {
     forgetHistory(tab);
   }
@@ -31,11 +37,18 @@ export function takeRefs(
   refs: readonly RefInfo[],
   stashes: readonly Stash[] = [],
   dates: ReadonlyMap<string, number> = new Map(),
+  meta?: RepositoryMeta,
 ): void {
   tab.headCommit = head?.commit;
   tab.stashes = new Map(stashes.map((stash) => [stash.commit, stash]));
   tab.ranks = ranksOf(tipsInGitOrder(head, refs, false, stashes, dates));
-  tab.fingerprint = fingerprint(head, refs, stashes);
+  tab.fingerprint = fingerprint(
+    head,
+    refs,
+    stashes,
+    meta?.remotes,
+    meta?.inProgress,
+  );
   tab.bubbles = bubblesOnCommits(refs, head, stashes);
 }
 

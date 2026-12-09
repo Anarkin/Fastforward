@@ -220,6 +220,10 @@ export async function listRemoteTags(
   return tags;
 }
 
+export type PushForce =
+  | { readonly kind: 'lease'; readonly ref: string; readonly expected: string }
+  | { readonly kind: 'force' };
+
 export async function pushRef(
   gitPath: string,
   root: string,
@@ -228,11 +232,23 @@ export async function pushRef(
   remoteRef: string,
   {
     publish = false,
+    force,
     timeout = remoteTimeout,
     stop = new AbortController().signal,
+  }: {
+    readonly publish?: boolean;
+    readonly force?: PushForce;
+    readonly timeout?: number;
+    readonly stop?: AbortSignal;
   } = {},
 ): Promise<void> {
   const quiet = quietFor(timeout);
+  const forceArgs =
+    force === undefined
+      ? []
+      : force.kind === 'lease'
+        ? [`--force-with-lease=${force.ref}:${force.expected}`]
+        : ['--force'];
   try {
     await runGit(
       gitPath,
@@ -241,6 +257,7 @@ export async function pushRef(
         'push',
         '--progress',
         ...(publish ? ['--set-upstream'] : []),
+        ...forceArgs,
         '--end-of-options',
         remote,
         `${localRef}:${remoteRef}`,

@@ -4,12 +4,20 @@ import { fetchRemote } from './transfers';
 import { listWorktrees } from './repositoryLocation';
 import { checkout } from './checkout';
 import type { Fetches } from './fetches';
-import { foundUpstream } from './operations';
-import { canPull, fastForwardToUpstream } from './pull';
-import { pushToUpstream, type Pushed } from './push';
+import { finishOperation } from './inProgressOps';
+import { foundUpstream, reportFailure, say } from './operations';
+import { canPull, pullFromUpstream, type PullResult } from './pull';
+import { pushToUpstream, type Pushed, type PushOptions } from './push';
 import { isFullHash } from '../../../lib/shared/hashes';
 import { hasRef } from '../shared/refNames';
-import type { CheckoutTarget, TabMessage } from '../shared/protocol';
+import {
+  workingTreeHash,
+  type CheckoutTarget,
+  type InProgressKind,
+  type OperationStep,
+  type PullMode,
+  type TabMessage,
+} from '../shared/protocol';
 import { strings } from '../../../lib/shared/strings';
 import { sameRoot } from '../../../lib/main/paths';
 import {
@@ -21,6 +29,7 @@ import {
 } from './tabContext';
 import type { RemoteTags } from './remoteTags';
 import type { RemoteAccess } from './remoteWork';
+import { uncommittedCount } from './workingTree';
 
 export type RemoteMessage = Extract<
   TabMessage,
@@ -32,7 +41,8 @@ export type RemoteMessage = Extract<
       | 'push'
       | 'pushTag'
       | 'pullBranch'
-      | 'pushBranch';
+      | 'pushBranch'
+      | 'finishOperation';
   }
 >;
 
@@ -56,19 +66,30 @@ export class Remotes {
         await this.fetches.fetch(context);
         return;
       case 'pull':
-        await this.pull(context, picked);
+        await this.pull(context, picked, message.mode);
         return;
       case 'push':
-        await this.push(context);
+        await this.push(context, {
+          mode: message.mode,
+          expectedCommit: message.expectedCommit,
+          remote: message.remote,
+        });
         return;
       case 'pushTag':
         await this.remoteTags.pushTag(context, message.name);
         return;
       case 'pullBranch':
-        await this.pullBranch(context, message.name, picked);
+        await this.pullBranch(context, message.name, picked, message.mode);
         return;
       case 'pushBranch':
-        await this.pushBranch(context, message.name);
+        await this.pushBranch(context, message.name, {
+          mode: message.mode,
+          expectedCommit: message.expectedCommit,
+          remote: message.remote,
+        });
+        return;
+      case 'finishOperation':
+        await this.finish(context, message.kind, message.step, picked);
         return;
       default:
         return message satisfies never;
@@ -128,29 +149,54 @@ export class Remotes {
     return false;
   }
 
-  pull(context: Context, picked: number | undefined): Promise<void> {
-    return this.queueHeadMove(context, () => this.pullNow(context, picked));
+  pull(
+    context: Context,
+    picked: number | undefined,
+    mode: PullMode = 'fast-forward',
+  ): Promise<void> {
+    return this.queueHeadMove(context, () =>
+      this.pullNow(context, picked, mode),
+    );
   }
 
   private async pullNow(
     context: Context,
     picked: number | undefined,
+    mode: PullMode,
   ): Promise<void> {
     const notify = this.access.core.notify(context);
     let fetched: Fetched | undefined;
-    let pulled = false;
-    await whileRunning(context, 'pulling', async () => {
-      if (await canPull(this.access.log, notify, context)) {
-        fetched = await this.fetches.fetchShown(context);
-        pulled =
-          (await this.fetchedForPull(context, fetched)) &&
-          (await fastForwardToUpstream(this.access.log, notify, context));
-      }
-    });
-    if (pulled) {
+    const outcome = await whileRunning<PullResult>(
+      context,
+      'pulling',
+      async () => {
+        if (await canPull(this.access.log, notify, context, undefined, mode)) {
+          fetched = await this.fetches.fetchShown(context);
+          return (await this.fetchedForPull(context, fetched))
+            ? pullFromUpstream(
+                this.access.log,
+                notify,
+                context,
+                undefined,
+                mode,
+              )
+            : 'unchanged';
+        }
+        return 'unchanged';
+      },
+    );
+    if (outcome === 'pulled') {
       await this.access.refreshes.refresh(context);
       await context.tab.loadingHistory;
       await this.access.commitNavigation.showHead(context, picked);
+    } else if (outcome === 'conflicts') {
+      await this.access.refreshes.refresh(context);
+      await context.tab.loadingHistory;
+      await this.access.commitNavigation.showCommit(
+        context,
+        workingTreeHash,
+        picked,
+      );
     } else if (fetched) {
       await this.fetches.refreshFetched(context, fetched);
     }
@@ -187,13 +233,13 @@ export class Remotes {
     );
   }
 
-  async push(context: Context): Promise<void> {
+  async push(context: Context, options: PushOptions = {}): Promise<void> {
     await this.access.worktreeQueue.wait(context.tab);
     const head = await readHead(context.gitPath, context.root).catch(
       () => undefined,
     );
     const pushed = await whileRunning(context, 'pushing', () =>
-      this.pushAfterRemoteWork(context, head),
+      this.pushAfterRemoteWork(context, head, options),
     );
     if (pushed === 'pushed') {
       await this.access.refreshes.refresh(context, undefined, refsAlone);
@@ -205,6 +251,7 @@ export class Remotes {
   private async pushAfterRemoteWork(
     context: Context,
     head: Head | undefined,
+    options: PushOptions,
   ): Promise<Pushed> {
     if (head !== undefined && head.name === undefined) {
       foundUpstream(this.access.core.notify(context), { kind: 'detached' });
@@ -216,7 +263,7 @@ export class Remotes {
         this.access.core.notify(context),
         context,
         this.access.quitting.signal,
-        head?.name,
+        { ...options, branchNamed: head?.name },
       ),
     );
   }
@@ -225,6 +272,7 @@ export class Remotes {
     context: Context,
     name: string,
     picked: number | undefined,
+    mode: PullMode = 'fast-forward',
   ): Promise<void> {
     const notify = this.access.core.notify(context);
     let fetched: Fetched | undefined;
@@ -239,7 +287,7 @@ export class Remotes {
           return;
         }
         if (head?.name === name) {
-          await this.pull(context, picked);
+          await this.pull(context, picked, mode);
           return;
         }
         const worktrees = await listWorktrees(context.gitPath, context.root);
@@ -253,12 +301,12 @@ export class Remotes {
           notify('info', strings.messages.checkedOutElsewhere(name));
           return;
         }
-        if (await canPull(this.access.log, notify, context, name)) {
+        if (await canPull(this.access.log, notify, context, name, mode)) {
           fetched = await this.fetches.fetchShown(context);
           moved =
             (await this.fetchedForPull(context, fetched, name)) &&
             (await this.queueHeadMove(context, () =>
-              this.moveToUpstream(context, name, picked),
+              this.moveToUpstream(context, name, picked, mode),
             ));
         }
       },
@@ -272,23 +320,32 @@ export class Remotes {
     context: Context,
     name: string,
     picked: number | undefined,
+    mode: PullMode,
   ): Promise<boolean> {
     const { head } = await readRefs(context.gitPath, context.root);
     const checkedOut = head?.name === name;
-    if (
-      !(await fastForwardToUpstream(
-        this.access.log,
-        this.access.core.notify(context),
-        context,
-        checkedOut ? undefined : name,
-      ))
-    ) {
+    const outcome = await pullFromUpstream(
+      this.access.log,
+      this.access.core.notify(context),
+      context,
+      checkedOut ? undefined : name,
+      mode,
+    );
+    if (outcome === 'unchanged') {
       return false;
     }
     if (checkedOut) {
       await this.access.refreshes.refresh(context);
       await context.tab.loadingHistory;
-      await this.access.commitNavigation.showHead(context, picked);
+      if (outcome === 'conflicts') {
+        await this.access.commitNavigation.showCommit(
+          context,
+          workingTreeHash,
+          picked,
+        );
+      } else {
+        await this.access.commitNavigation.showHead(context, picked);
+      }
     } else {
       await this.access.refreshes.refresh(context, undefined, refsAlone);
     }
@@ -302,30 +359,110 @@ export class Remotes {
     return this.access.worktreeQueue.run(context.tab, work);
   }
 
-  async pushBranch(context: Context, name: string): Promise<void> {
-    const { refs } = await this.access.core.refsOf(context);
+  async pushBranch(
+    context: Context,
+    name: string,
+    options: PushOptions = {},
+  ): Promise<void> {
+    await this.access.worktreeQueue.wait(context.tab);
+    const { refs, head } = await this.access.core.refsOf(context);
     if (!refs.some((ref) => ref.kind === 'branch' && ref.name === name)) {
       return;
     }
-    const pushed = await this.access.remoteWork.runningOn(
-      context,
-      'pushingBranch',
-      name,
-      () =>
-        this.access.remoteWork.afterRemoteWork(context.repository, () =>
-          pushToUpstream(
-            this.access.log,
-            this.access.core.notify(context),
-            context,
-            this.access.quitting.signal,
-            name,
-          ),
+    const run = () =>
+      this.access.remoteWork.afterRemoteWork(context.repository, () =>
+        pushToUpstream(
+          this.access.log,
+          this.access.core.notify(context),
+          context,
+          this.access.quitting.signal,
+          { ...options, branchNamed: name },
         ),
-    );
+      );
+    const pushed =
+      head?.name === name
+        ? await whileRunning(context, 'pushing', run)
+        : await this.access.remoteWork.runningOn(
+            context,
+            'pushingBranch',
+            name,
+            run,
+          );
     if (pushed === 'pushed') {
       await this.access.refreshes.refresh(context, undefined, refsAlone);
     } else if (pushed === 'rejected') {
       await this.fetches.fetch(context);
     }
+  }
+
+  private finish(
+    context: Context,
+    kind: InProgressKind,
+    step: OperationStep,
+    picked: number | undefined,
+  ): Promise<void> {
+    return this.queueHeadMove(context, () =>
+      whileRunning(context, 'operating', async () => {
+        const notify = this.access.core.notify(context);
+        let outcome: Awaited<ReturnType<typeof finishOperation>>;
+        try {
+          outcome = await finishOperation(
+            context.gitPath,
+            context.root,
+            kind,
+            step,
+          );
+        } catch (error) {
+          reportFailure(
+            this.access.log,
+            notify,
+            strings.log.operationFailed(kind, step),
+            (reason) =>
+              strings.messages.couldNotFinishOperation(kind, step, reason),
+            error,
+          );
+          await this.access.refreshes.refresh(context);
+          return;
+        }
+        if (outcome === 'hasConflicts') {
+          say(
+            this.access.log,
+            notify,
+            strings.messages.cannotContinueWithConflicts,
+          );
+          return;
+        }
+        if (outcome === 'inactive') {
+          await this.access.refreshes.refresh(context);
+          return;
+        }
+        if (outcome === 'conflicts') {
+          say(this.access.log, notify, strings.messages.rebaseNextConflicts);
+        } else if (outcome === 'autostashConflicts') {
+          say(
+            this.access.log,
+            notify,
+            strings.messages.rebaseAutostashConflicts,
+          );
+        }
+        await this.access.refreshes.refresh(context);
+        if (context.tab.loadingHistory) {
+          await context.tab.loadingHistory;
+        }
+        if (
+          outcome === 'done' &&
+          context.tab.scanned !== undefined &&
+          uncommittedCount(context.tab.scanned) === 0
+        ) {
+          await this.access.commitNavigation.showHead(context, picked);
+        } else {
+          await this.access.commitNavigation.showCommit(
+            context,
+            workingTreeHash,
+            picked,
+          );
+        }
+      }),
+    );
   }
 }

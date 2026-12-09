@@ -244,9 +244,15 @@ suite('Commit list rows', () => {
     assert.match(bubblesOf(hash, shown), /^<div class="bubble-line">/);
   });
 
-  test("offers pull and push on the checked-out branch's bubble in a commit's row while each has something to do", () => {
-    assert.match(offered(0, 2), /class="bubble-action[^"]*" aria-label="Pull:/);
-    assert.match(offered(3, 0), /class="bubble-action[^"]*" aria-label="Push:/);
+  test("shows pull and push counts on the checked-out branch's bubble in a commit's row", () => {
+    assert.match(
+      offered(0, 2),
+      /<span class="bubble-stat pull "><svg.*?<\/svg><span class="bubble-count">2<\/span><\/span>/,
+    );
+    assert.match(
+      offered(3, 0),
+      /<span class="bubble-stat push "><svg.*?<\/svg><span class="bubble-count">3<\/span><\/span>/,
+    );
   });
 
   test("puts each remote's tag right after the local tag of its name, and the tags only on a remote after the rest", () => {
@@ -284,7 +290,7 @@ suite('Commit list rows', () => {
     );
   });
 
-  test('offers pull and push on the bubble of a branch that is not checked out, with the counts of that branch', () => {
+  test('shows ahead and behind counts on the bubble of a branch that is not checked out', () => {
     const html = bubblesOf('a'.repeat(40), {
       head: 'main',
       refs: [
@@ -298,7 +304,7 @@ suite('Commit list rows', () => {
     });
     assert.match(
       html,
-      /data-tip="Push:[^"]*"[^>]*><svg.*?<\/svg><span class="bubble-count">3<\/span>/,
+      /<span class="bubble-stat push "><svg.*?<\/svg><span class="bubble-count">3<\/span><\/span>/,
     );
   });
 

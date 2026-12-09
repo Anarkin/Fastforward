@@ -1,20 +1,15 @@
 import type { Box } from '../../../lib/shared/geometry';
-import type { ActionKey, BubbleLook } from './bubbleLooks';
+import type { BubbleLook, CountKey } from './bubbleLooks';
 
 export interface ShownBubble {
   readonly look: BubbleLook;
   readonly checkedOut: boolean;
-  readonly running: readonly ActionKey[];
-}
-
-interface ActionHit extends Box {
-  readonly key: ActionKey;
+  readonly running: readonly CountKey[];
 }
 
 export interface BubbleHit extends Box {
   readonly bubble: ShownBubble;
   readonly cut: boolean;
-  readonly actions: readonly ActionHit[];
 }
 
 export interface RowHit {
@@ -34,12 +29,6 @@ export type Hit =
       readonly kind: 'bubble';
       readonly row: RowHit;
       readonly bubble: BubbleHit;
-    }
-  | {
-      readonly kind: 'action';
-      readonly row: RowHit;
-      readonly bubble: BubbleHit;
-      readonly action: ActionHit;
     };
 
 function inside(box: Box, x: number, y: number): boolean {
@@ -69,31 +58,23 @@ export function hitAt(
   }
   for (const bubble of row.bubbles) {
     if (inside(bubble, x, y)) {
-      const action = bubble.actions.find((each) => inside(each, x, y));
-      return action === undefined
-        ? { kind: 'bubble', row, bubble }
-        : { kind: 'action', row, bubble, action };
+      return { kind: 'bubble', row, bubble };
     }
   }
   return { kind: 'row', row };
 }
 
-export type Clicked =
-  | { readonly kind: 'select' | 'compare' | 'merge'; readonly hash: string }
-  | { readonly kind: 'action'; readonly hit: Extract<Hit, { kind: 'action' }> };
+export interface Clicked {
+  readonly kind: 'select' | 'compare' | 'merge';
+  readonly hash: string;
+}
 
 export function clickOf(
   hit: Hit | undefined,
   hash: string | undefined,
   compare: boolean,
 ): Clicked | undefined {
-  if (hit === undefined) {
-    return undefined;
-  }
-  if (hit.kind === 'action') {
-    return { kind: 'action', hit };
-  }
-  if (hash === undefined) {
+  if (hit === undefined || hash === undefined) {
     return undefined;
   }
   return {
@@ -109,10 +90,7 @@ export function hitKey(hit: Hit | undefined): string | undefined {
   if (hit.kind === 'merge') {
     return `${hit.row.index}:merge`;
   }
-  const at = hit.row.bubbles.indexOf(hit.bubble);
-  return hit.kind === 'action'
-    ? `${hit.row.index}:${at}:${hit.action.key}`
-    : `${hit.row.index}:${at}`;
+  return `${hit.row.index}:${hit.row.bubbles.indexOf(hit.bubble)}`;
 }
 
 export interface SeenCommit {
@@ -139,12 +117,5 @@ export interface SeenCommit {
     readonly top: number;
     readonly width: number;
     readonly height: number;
-    readonly actions: readonly {
-      readonly key: string;
-      readonly left: number;
-      readonly top: number;
-      readonly width: number;
-      readonly height: number;
-    }[];
   }[];
 }

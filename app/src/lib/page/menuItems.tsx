@@ -165,7 +165,7 @@ const MenuEntry = memo(function MenuEntry({
     <div
       className="menu-entry"
       onMouseEnter={() => {
-        opened.hover(item.submenu ? index : undefined);
+        opened.hover(item.submenu && !item.disabled ? index : undefined);
       }}
     >
       <button
@@ -190,7 +190,7 @@ const MenuEntry = memo(function MenuEntry({
         aria-keyshortcuts={item.accessKey}
         {...tip(item.title)}
         aria-haspopup={item.submenu ? 'menu' : undefined}
-        aria-expanded={item.submenu ? open : undefined}
+        aria-expanded={item.submenu ? open && !item.disabled : undefined}
         disabled={item.disabled}
         onKeyDown={(event) => {
           if (item.onRemove && keyPressed(keymap.removeItem, event)) {
@@ -268,7 +268,7 @@ const MenuEntry = memo(function MenuEntry({
           <CloseIcon />
         </button>
       )}
-      {item.submenu && open && (
+      {item.submenu && !item.disabled && open && (
         <Submenu
           items={item.submenu}
           filtered={item.filtered === true}

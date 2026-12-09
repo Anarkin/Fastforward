@@ -1,6 +1,5 @@
-import { shortHash } from '../../../lib/shared/hashes';
-import type { RefInfo, Bookmark, BookmarkRef } from '../shared/protocol';
-import { hasRef, refOf, sameRef, withoutRemote } from '../shared/refNames';
+import type { Bookmark, BookmarkRef } from '../shared/protocol';
+import { hasRef, sameRef, withoutRemote } from '../shared/refNames';
 
 const kindOrder: Record<BookmarkRef['kind'], number> = {
   branch: 0,
@@ -31,28 +30,6 @@ export function compareBookmarks(a: SortedBookmark, b: SortedBookmark): number {
     kindOrder[a.kind] - kindOrder[b.kind] ||
     a.name.localeCompare(b.name, undefined, options)
   );
-}
-
-export interface BookmarkOption {
-  readonly label: string;
-  readonly bookmark: Bookmark;
-}
-
-export function bookmarkOptions(
-  hash: string,
-  refs: readonly RefInfo[],
-): BookmarkOption[] {
-  return [
-    ...refs
-      .filter((ref) => ref.commit === hash)
-      .toSorted(compareBookmarks)
-      .map(refOf)
-      .map((bookmark) => ({ label: bookmark.name, bookmark })),
-    {
-      label: shortHash(hash),
-      bookmark: { kind: 'commit', name: hash },
-    },
-  ];
 }
 
 export function toggleBookmark(

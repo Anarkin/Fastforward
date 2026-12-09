@@ -3,11 +3,10 @@ import type { Box } from '../../../lib/shared/geometry';
 import { type TipProps } from '../../../lib/page/tips';
 import { type GraphRow } from '../shared/protocol';
 import { isCompareClick } from './commitListItems';
-import { clickOf, hitAt, hitKey, type Hit, type RowHit } from './commitHits';
+import { clickOf, hitAt, hitKey, type RowHit } from './commitHits';
 import { useOpenMenu } from './menus';
-import { useGit, useGitActions } from './store';
+import { useGitActions } from './store';
 import { boxOf, menuOf, tipOf } from './commitTips';
-import { bubbleAct } from './bubbleActs';
 
 export interface Tipped {
   readonly key: string;
@@ -31,17 +30,7 @@ export function useCommitPointer({
   stashes: ReadonlySet<string>;
 }) {
   const openMenu = useOpenMenu();
-  const tagRemote = useGit((state) => state.tab.repository?.tagRemote);
-  const {
-    selectCommit,
-    compareCommit,
-    toggleMerge,
-    pull,
-    push,
-    pullBranch,
-    pushBranch,
-    pushTag,
-  } = useGitActions();
+  const { selectCommit, compareCommit, toggleMerge } = useGitActions();
   const [tipped, setTipped] = useState<Tipped>();
 
   const hitOf = (event: { clientX: number; clientY: number }) => {
@@ -62,12 +51,7 @@ export function useCommitPointer({
           : {
               key,
               box: boxOf(hit),
-              said: tipOf(
-                hit,
-                hashOf(hit.row.index),
-                graphOf(hit.row.index),
-                tagRemote,
-              ),
+              said: tipOf(hit, hashOf(hit.row.index), graphOf(hit.row.index)),
             },
     );
   });
@@ -88,28 +72,6 @@ export function useCommitPointer({
     };
   }, [list]);
 
-  const act = (hit: Extract<Hit, { kind: 'action' }>) => {
-    const done = bubbleAct(hit);
-    switch (done?.kind) {
-      case 'pull':
-        pull();
-        return;
-      case 'push':
-        push();
-        return;
-      case 'pushTag':
-        pushTag(done.name);
-        return;
-      case 'pullBranch':
-        pullBranch(done.name);
-        return;
-      case 'pushBranch':
-        pushBranch(done.name);
-        return;
-      default:
-    }
-  };
-
   const onClick = (event: React.MouseEvent) => {
     const hit = hitOf(event);
     const clicked = clickOf(
@@ -117,20 +79,12 @@ export function useCommitPointer({
       hit && hashOf(hit.row.index),
       isCompareClick(event),
     );
-    if (clicked?.kind === 'action') {
-      act(clicked.hit);
-    } else if (clicked?.kind === 'merge') {
+    if (clicked?.kind === 'merge') {
       toggleMerge(clicked.hash);
     } else if (clicked?.kind === 'compare') {
       compareCommit(clicked.hash);
     } else if (clicked?.kind === 'select') {
       selectCommit(clicked.hash);
-    }
-  };
-
-  const onPointerDown = (event: React.PointerEvent) => {
-    if (hitOf(event)?.kind === 'action') {
-      event.preventDefault();
     }
   };
 
@@ -145,7 +99,6 @@ export function useCommitPointer({
 
   return {
     onClick,
-    onPointerDown,
     onContextMenu,
     tipped,
   };

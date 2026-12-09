@@ -21,9 +21,6 @@ export function useCommitSurroundings(): CommitSurroundings {
   const bookmarked = useGit((state) => state.bookmarked);
   const detached = useGit(detachedHead);
   const head = useGit((state) => state.tab.repository?.head);
-  const elsewhere = useGit((state) => state.elsewhere);
-  const tagRemote = useGit((state) => state.tab.repository?.tagRemote);
-  const tagsOnRemote = useGit((state) => state.tagsOnRemote);
   return useMemo(
     () => ({
       refsByCommit,
@@ -31,20 +28,8 @@ export function useCommitSurroundings(): CommitSurroundings {
       bookmarked,
       detached,
       head,
-      elsewhere,
-      tagRemote,
-      tagsOnRemote,
     }),
-    [
-      refsByCommit,
-      stashCommits,
-      bookmarked,
-      detached,
-      head,
-      elsewhere,
-      tagRemote,
-      tagsOnRemote,
-    ],
+    [refsByCommit, stashCommits, bookmarked, detached, head],
   );
 }
 

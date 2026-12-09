@@ -4,7 +4,7 @@ import {
   type Line,
 } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
-import type { DiscardScope, FileChange } from '../shared/protocol';
+import type { DiscardScope, FileChange, TabMessage } from '../shared/protocol';
 
 export type DiscardAsk =
   | {
@@ -193,6 +193,27 @@ export function discardConfirmContent(
               : strings.discard.hunk,
         lines: [namedFile(ask.path)],
         confirm: strings.discard.confirm,
+      };
+    default:
+      return ask satisfies never;
+  }
+}
+
+export function discardAskMessage(ask: DiscardAsk): TabMessage {
+  switch (ask.kind) {
+    case 'file':
+    case 'folder':
+      return { type: 'discard', paths: [ask.path] };
+    case 'all':
+      return { type: 'discard', scope: ask.scope };
+    case 'lines':
+      return {
+        type: 'discardLines',
+        path: ask.path,
+        removed: ask.removed,
+        added: ask.added,
+        ...(ask.oldBlob === undefined ? {} : { oldBlob: ask.oldBlob }),
+        ...(ask.newBlob === undefined ? {} : { newBlob: ask.newBlob }),
       };
     default:
       return ask satisfies never;

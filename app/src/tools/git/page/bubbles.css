@@ -78,11 +78,10 @@
   );
 }
 
-.bubble-line .badge.with-actions,
-.bubble-lab-line .badge.with-actions {
+.bubble-line .badge.with-counts,
+.bubble-lab-line .badge.with-counts {
   display: inline-flex;
   align-items: center;
-  padding: 0 0 0 var(--bubble-inset);
 }
 
 .bubble-name {
@@ -91,64 +90,36 @@
   text-overflow: ellipsis;
 }
 
-.bubble-actions {
+.bubble-counts {
   display: flex;
   flex: none;
-  align-self: stretch;
+  align-items: center;
+  gap: 4px;
   margin-left: var(--bubble-inset);
+  opacity: var(--muted-opacity);
 }
 
-.bubble-action {
+.bubble-stat {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  padding: 0;
-  color: inherit;
-  background: none;
-  border: none;
-}
-
-.bubble-action:last-child {
-  border-radius: 0 var(--radius) var(--radius) 0;
-}
-
-.bubble-action:has(.bubble-count) {
-  width: auto;
   gap: 1px;
-  padding: 0 4px 0 3px;
 }
 
 .bubble-count {
   font-variant-numeric: tabular-nums;
 }
 
-.bubble-line .badge.tag.with-actions,
-.bubble-lab-line .badge.tag.with-actions {
-  padding-right: 14px;
-}
-
-.badge.tag .bubble-action:last-child {
-  border-radius: 0;
-}
-
-.bubble-action:hover:not(:disabled) {
-  background: color-mix(in srgb, currentColor 22%, transparent);
-}
-
-.bubble-action .icon {
+.bubble-stat .icon {
   width: 12px;
   height: 12px;
   stroke-width: 1.6;
 }
 
-.bubble-action.running .icon {
+.bubble-stat.running .icon {
   animation: bob 0.5s ease-in-out infinite alternate;
 }
 
-.bubble-action.push.running .icon {
+.bubble-stat.push.running .icon {
   animation-direction: alternate-reverse;
 }
 

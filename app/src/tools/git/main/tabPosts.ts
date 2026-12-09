@@ -31,7 +31,14 @@ export class TabPosts {
     context: Context,
     refs: Promise<ReadRefs>,
   ): Promise<void> {
-    const { head, refs: listed, remotes, stashes, read } = await refs;
+    const {
+      head,
+      refs: listed,
+      remotes,
+      inProgress,
+      stashes,
+      read,
+    } = await refs;
     const tagRemote = await tagRemoteOf(
       context.gitPath,
       context.root,
@@ -47,6 +54,8 @@ export class TabPosts {
       head: head?.name,
       headCommit: head?.commit,
       refs: listed,
+      remotes,
+      ...(inProgress !== undefined && { inProgress }),
       ...(tagRemote !== undefined &&
         this.storage.remoteTags
           .remoteTagsOf(context.repository)

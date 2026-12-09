@@ -1,23 +1,22 @@
-import { named, type Sentence } from '../../../lib/shared/sentences';
-import { labelTip, tip } from '../../../lib/page/tips';
+import { named } from '../../../lib/shared/sentences';
+import { tip } from '../../../lib/page/tips';
 import { shortHash } from '../../../lib/shared/hashes';
 import type { BookmarkRef, Tracking } from '../shared/protocol';
 import { strings } from '../../../lib/shared/strings';
-import { commitBookmarkTarget, refMenuTarget, useContextMenu } from './menus';
-import { useGit, useGitActions } from './store';
+import { commitMenuTarget, refMenuTarget, useContextMenu } from './menus';
+import { useGit } from './store';
 import { PullIcon, PushIcon } from '../../../lib/page/icons';
 import { memo } from 'react';
 import {
   isCheckedOut,
   lookKey,
-  refActions,
-  type ActionKey,
-  type ActionLook,
+  trackingCounts,
   type BubbleLook,
+  type CountKey,
 } from './bubbleLooks';
 
 export function HeadBubble({ hash }: { hash: string }) {
-  const menu = useContextMenu(commitBookmarkTarget(hash));
+  const menu = useContextMenu(commitMenuTarget(hash));
   return (
     <span
       className="badge head checked-out"
@@ -30,7 +29,7 @@ export function HeadBubble({ hash }: { hash: string }) {
 }
 
 export function CommitBubble({ hash }: { hash: string }) {
-  const menu = useContextMenu(commitBookmarkTarget(hash));
+  const menu = useContextMenu(commitMenuTarget(hash));
   return (
     <span
       className="badge hash"
@@ -45,12 +44,12 @@ export function CommitBubble({ hash }: { hash: string }) {
 export function RefBubble({
   info,
   missing = false,
-  actions = false,
+  counts = false,
   tracking,
 }: {
   info: BookmarkRef;
   missing?: boolean;
-  actions?: boolean;
+  counts?: boolean;
   tracking?: Tracking | undefined;
 }) {
   const { kind, name } = info;
@@ -63,38 +62,11 @@ export function RefBubble({
   const pushing = useGit((state) =>
     checkedOut ? state.tab.pushing : state.tab.pushingBranch.includes(name),
   );
-  const elsewhere = useGit((state) => state.elsewhere);
-  const tagRemote = useGit((state) => state.tab.repository?.tagRemote);
-  const tagsOnRemote = useGit((state) => state.tagsOnRemote);
-  const { pull, push, pullBranch, pushBranch } = useGitActions();
-  const shown = actions
-    ? refActions(info, tracking, {
-        head,
-        elsewhere,
-        tagRemote,
-        tagsOnRemote,
-      })
-    : [];
-  const branchItems = kind === 'tag' ? [] : shown.map(actionOf);
-  const tagAction = kind === 'tag' ? shown[0] : undefined;
-  const withActions = shown.length > 0;
-  function actionOf(action: ActionLook): Action {
-    const pulls = action.key === 'pull';
-    return {
-      ...action,
-      title: pulls ? strings.navigation.pull : strings.navigation.push,
-      running: pulls ? pulling : pushing,
-      act: checkedOut
-        ? pulls
-          ? pull
-          : push
-        : () => (pulls ? pullBranch : pushBranch)(name),
-      icon: actionIcon(action.key),
-    };
-  }
+  const shown = counts ? trackingCounts(info, tracking) : [];
+  const withCounts = shown.length > 0;
   return (
     <span
-      className={`badge ${kind} ${checkedOut ? 'checked-out' : ''} ${missing ? 'missing' : ''} ${withActions ? 'with-actions' : ''}`}
+      className={`badge ${kind} ${checkedOut ? 'checked-out' : ''} ${missing ? 'missing' : ''} ${withCounts ? 'with-counts' : ''}`}
       {...tip(
         missing
           ? strings.commits.gone(name)
@@ -105,44 +77,45 @@ export function RefBubble({
       )}
       {...menu}
     >
-      {withActions ? <span className="bubble-name">{name}</span> : name}
-      {branchItems.length > 0 && (
-        <span className="bubble-actions">{branchItems.map(actionButton)}</span>
+      {withCounts ? <span className="bubble-name">{name}</span> : name}
+      {withCounts && (
+        <span className="bubble-counts">
+          {shown.map(({ key, count }) => (
+            <span
+              key={key}
+              className={`bubble-stat ${key} ${(key === 'pull' ? pulling : pushing) ? 'running' : ''}`}
+            >
+              {countIcon(key)}
+              <span className="bubble-count">{count}</span>
+            </span>
+          ))}
+        </span>
       )}
-      {tagAction && <TagPushAction tag={name} />}
     </span>
   );
 }
 
-function actionIcon(key: ActionKey): React.ReactNode {
+function countIcon(key: CountKey): React.ReactNode {
   return key === 'pull' ? <PullIcon /> : <PushIcon />;
 }
 
 export const BubbleReplica = memo(
   function BubbleReplica({ look }: { look: BubbleLook }) {
-    const withActions = look.actions.length > 0;
+    const withCounts = look.counts.length > 0;
     return (
-      <span
-        className={`badge ${look.kind} ${withActions ? 'with-actions' : ''}`}
-      >
-        {withActions ? (
+      <span className={`badge ${look.kind} ${withCounts ? 'with-counts' : ''}`}>
+        {withCounts ? (
           <span className="bubble-name">{look.text}</span>
         ) : (
           look.text
         )}
-        {withActions && (
-          <span className="bubble-actions">
-            {look.actions.map((action) => (
-              <button
-                key={action.key}
-                className={`bubble-action ${action.key}`}
-                tabIndex={-1}
-              >
-                {actionIcon(action.key)}
-                {action.count > 0 && (
-                  <span className="bubble-count">{action.count}</span>
-                )}
-              </button>
+        {withCounts && (
+          <span className="bubble-counts">
+            {look.counts.map((entry) => (
+              <span key={entry.key} className={`bubble-stat ${entry.key}`}>
+                {countIcon(entry.key)}
+                <span className="bubble-count">{entry.count}</span>
+              </span>
             ))}
           </span>
         )}
@@ -152,52 +125,6 @@ export const BubbleReplica = memo(
   (before, after) =>
     before.look === after.look || lookKey(before.look) === lookKey(after.look),
 );
-
-interface Action {
-  readonly key: string;
-  readonly title: Sentence;
-  readonly running: boolean;
-  readonly act: () => void;
-  readonly icon: React.ReactNode;
-  readonly count?: number;
-}
-
-function actionButton({ key, title, running, act, icon, count = 0 }: Action) {
-  return (
-    <button
-      key={key}
-      className={`bubble-action ${key} ${running ? 'running' : ''}`}
-      {...labelTip(title)}
-      tabIndex={-1}
-      disabled={running}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={(event) => {
-        event.stopPropagation();
-        act();
-      }}
-    >
-      {icon}
-      {count > 0 && <span className="bubble-count">{count}</span>}
-    </button>
-  );
-}
-
-export function TagPushAction({ tag }: { tag: string }) {
-  const remote = useGit((state) => state.tab.repository?.tagRemote);
-  const running = useGit((state) => state.tab.pushingTag.includes(tag));
-  const { pushTag: onPush } = useGitActions();
-  return (
-    <span className="bubble-actions">
-      {actionButton({
-        key: 'push',
-        title: strings.commits.pushTag(tag, remote),
-        running,
-        act: () => onPush(tag),
-        icon: <PushIcon />,
-      })}
-    </span>
-  );
-}
 
 export function StashBubble() {
   return <span className="badge stash">{strings.commits.stash}</span>;

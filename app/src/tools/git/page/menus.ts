@@ -6,19 +6,11 @@ import { useGitActions } from './store';
 
 export type { MenuTarget };
 
-export const refMenuTarget = (ref: BookmarkRef): MenuTarget => ({
-  kind: 'ref',
-  ref: refOf(ref),
-});
+export const refMenuTarget = (ref: BookmarkRef): MenuTarget => refOf(ref);
 
 export const commitMenuTarget = (hash: string): MenuTarget => ({
   kind: 'commit',
-  hash,
-});
-
-export const commitBookmarkTarget = (hash: string): MenuTarget => ({
-  kind: 'ref',
-  ref: { kind: 'commit', name: hash },
+  name: hash,
 });
 
 export type MenuEvent = Pick<

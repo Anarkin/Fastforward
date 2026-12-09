@@ -16,6 +16,7 @@ import type {
   Bookmark,
   DiffLayout,
   GitToHost,
+  InProgressKind,
   LastFetch,
   RefInfo,
   StashInfo,
@@ -32,6 +33,8 @@ export interface ShownGit {
   readonly lastFetch?: LastFetch;
   readonly worktrees?: readonly WorktreeInfo[];
   readonly refs?: readonly RefInfo[];
+  readonly remotes?: readonly string[];
+  readonly inProgress?: InProgressKind;
   readonly stashes?: readonly StashInfo[];
   readonly tagRemote?: string;
   readonly bookmarks?: readonly Bookmark[];
@@ -48,6 +51,8 @@ export function gitStore(
     lastFetch = {},
     worktrees,
     refs = [],
+    remotes,
+    inProgress,
     stashes = [],
     tagRemote,
     bookmarks = [],
@@ -63,6 +68,8 @@ export function gitStore(
         head,
         headCommit,
         refs,
+        ...(remotes === undefined ? {} : { remotes }),
+        ...(inProgress === undefined ? {} : { inProgress }),
         stashes,
         ...(tagRemote === undefined ? {} : { tagRemote }),
       },

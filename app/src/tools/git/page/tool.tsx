@@ -15,6 +15,7 @@ import { ConfirmPopup } from '../../../lib/page/confirmPopup';
 import { ClonePopup } from './clonePopup';
 import { CommitPopup } from './commitPopup';
 import { discardConfirmContent } from './discardAsk';
+import { remoteConfirmContent } from './remoteAsk';
 import { RepositoryColumns } from './repositoryColumns';
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';
 
@@ -28,21 +29,34 @@ export interface GitToolProps {
 function GitPopups() {
   const initAsked = useGit((state) => state.initAsked);
   const discardAsked = useGit((state) => state.discardAsked);
+  const remoteAsked = useGit((state) => state.remoteAsked);
   const cloneShown = useGit((state) => state.clone.view !== undefined);
   const commitOpen = useGit((state) => state.commitOpen);
   const platform =
     typeof document === 'undefined'
       ? undefined
       : document.documentElement.dataset.platform;
-  const { answerInit, answerDiscard } = useGitActions();
+  const { answerInit, answerDiscard, answerRemote } = useGitActions();
   const discardConfirm =
     discardAsked === undefined
       ? undefined
       : discardConfirmContent(discardAsked, platform);
+  const remoteConfirm =
+    remoteAsked === undefined ? undefined : remoteConfirmContent(remoteAsked);
   return (
     <>
       {cloneShown && <ClonePopup />}
       {commitOpen && <CommitPopup />}
+      {remoteConfirm && (
+        <ConfirmPopup
+          title={remoteConfirm.title}
+          message={remoteConfirm.message}
+          lines={remoteConfirm.lines}
+          confirm={remoteConfirm.confirm}
+          onConfirm={() => answerRemote(true)}
+          onCancel={() => answerRemote(false)}
+        />
+      )}
       {discardConfirm && (
         <ConfirmPopup
           title={discardConfirm.title}

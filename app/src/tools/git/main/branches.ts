@@ -136,6 +136,55 @@ export async function fastForward(
   );
 }
 
+export async function mergeUpstream(
+  gitPath: string,
+  cwd: string,
+  ref: string,
+): Promise<void> {
+  await runGit(
+    gitPath,
+    cwd,
+    [
+      'merge',
+      '--no-ff',
+      '--no-edit',
+      '--no-overwrite-ignore',
+      '--end-of-options',
+      ref,
+    ],
+    {
+      runsUserCode: true,
+      writes: true,
+      writesRefs: true,
+    },
+  );
+}
+
+export async function rebaseUpstream(
+  gitPath: string,
+  cwd: string,
+  ref: string,
+  autostash: boolean,
+): Promise<void> {
+  await runGit(
+    gitPath,
+    cwd,
+    [
+      'rebase',
+      autostash ? '--autostash' : '--no-autostash',
+      '--end-of-options',
+      ref,
+    ],
+    {
+      env: { GIT_EDITOR: ':' },
+      runsUserCode: true,
+      writes: true,
+      writesRefs: true,
+      includeStdoutOnError: true,
+    },
+  );
+}
+
 export type MovedBranch = 'moved' | 'inUse' | 'movedOn';
 
 const branchInUse = /^fatal: refusing to fetch into branch /m;

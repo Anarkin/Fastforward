@@ -69,7 +69,10 @@ export class HistoryPages {
         return;
       }
       loading.abort();
-      loadHistory(tab, fullHistory, head, listed, stashes, read.dates);
+      loadHistory(tab, fullHistory, head, listed, stashes, read.dates, false, {
+        remotes: read.remotes,
+        inProgress: read.inProgress,
+      });
       tab.shallow = read.shallow;
       if (this.storage.soloOf(context.root) !== solo) {
         forgetHistory(tab);

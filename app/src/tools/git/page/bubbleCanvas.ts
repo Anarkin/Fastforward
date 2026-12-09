@@ -1,5 +1,5 @@
 import { fadedOf } from '../../../components/cells/page/listLooks';
-import type { ActionKey, BubbleLook } from './bubbleLooks';
+import type { BubbleLook, CountKey } from './bubbleLooks';
 
 interface IconPlace {
   readonly left: number;
@@ -7,13 +7,6 @@ interface IconPlace {
   readonly size: number;
   readonly paths: readonly string[];
   readonly strokeWidth: number;
-}
-
-interface ButtonPlace {
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
 }
 
 interface CountPlace {
@@ -27,8 +20,8 @@ interface BubbleGeometry {
   readonly textLeft: number;
   readonly tag: boolean;
   readonly icons: readonly IconPlace[];
-  readonly actionBoxes: readonly ButtonPlace[];
   readonly counts: readonly CountPlace[];
+  readonly countOpacity: number;
   readonly font: string;
   readonly spacing: number;
   readonly size: number;
@@ -71,6 +64,11 @@ function geometryOf(badge: HTMLElement): BubbleGeometry {
   const box = badge.getBoundingClientRect();
   const style = getComputedStyle(badge);
   const name = badge.querySelector('.bubble-name');
+  const countsBox = badge.querySelector('.bubble-counts');
+  const countOpacity =
+    countsBox === null
+      ? Number.NaN
+      : parseFloat(getComputedStyle(countsBox).opacity);
   const textLeft =
     name === null
       ? parseFloat(style.paddingLeft) || 0
@@ -97,22 +95,11 @@ function geometryOf(badge: HTMLElement): BubbleGeometry {
         strokeWidth: parseFloat(getComputedStyle(icon).strokeWidth) || 1,
       };
     }),
-    actionBoxes: Array.from(
-      badge.querySelectorAll('.bubble-action'),
-      (button) => {
-        const place = button.getBoundingClientRect();
-        return {
-          left: place.left - box.left,
-          top: place.top - box.top,
-          width: place.width,
-          height: place.height,
-        };
-      },
-    ),
     counts: Array.from(badge.querySelectorAll('.bubble-count'), (count) => {
       const place = count.getBoundingClientRect();
       return { left: place.left - box.left, top: place.top - box.top };
     }),
+    countOpacity: Number.isFinite(countOpacity) ? countOpacity : 1,
   };
 }
 
@@ -149,8 +136,7 @@ export interface PaintedBubble {
   readonly textWidth: number;
   readonly width: number;
   readonly geometry: BubbleGeometry;
-  readonly hovered: ActionKey | undefined;
-  readonly running: readonly ActionKey[];
+  readonly running: readonly CountKey[];
   readonly bob: number;
 }
 
@@ -298,7 +284,7 @@ function paintIcons(
   context.lineCap = 'round';
   context.lineJoin = 'round';
   geometry.icons.forEach((icon, at) => {
-    const key = bubble.look.actions[at]?.key;
+    const key = bubble.look.counts[at]?.key;
     const running = key !== undefined && bubble.running.includes(key);
     const lift = running ? (key === 'push' ? -bubble.bob : bubble.bob) : 0;
     const left =
@@ -318,39 +304,6 @@ function paintIcons(
     context.restore();
   });
 }
-
-function paintHover(
-  context: OffscreenCanvasRenderingContext2D,
-  bubble: PaintedBubble,
-  inks: BubbleInks,
-  place: BubblePlace,
-): void {
-  const { scale, tileLeft, tileTop } = place;
-  const { geometry, hovered } = bubble;
-  if (hovered === undefined || bubble.running.includes(hovered)) {
-    return;
-  }
-  const at = bubble.look.actions.findIndex((action) => action.key === hovered);
-  const button = geometry.actionBoxes[at];
-  if (button === undefined) {
-    return;
-  }
-  const shift = bubble.width - geometry.width;
-  const x0 = Math.round((place.left + button.left + shift) * scale) - tileLeft;
-  const x1 =
-    Math.round((place.left + button.left + shift + button.width) * scale) -
-    tileLeft;
-  const y0 = Math.round((place.top + button.top) * scale) - tileTop;
-  const y1 =
-    Math.min(
-      Math.round((place.top + button.top + button.height) * scale),
-      Math.round((place.top + geometry.height) * scale),
-    ) - tileTop;
-  context.fillStyle = fadedOf(inks.ink, hoverShare);
-  context.fillRect(x0, y0, x1 - x0, y1 - y0);
-}
-
-const hoverShare = 0.22;
 
 function written(
   context: OffscreenCanvasRenderingContext2D,
@@ -388,11 +341,13 @@ export function paintBubble(
   const width = Math.max(1, Math.ceil(box.x1));
   const height = Math.max(1, Math.ceil(box.y1));
   paintGround(context, bubble, inks, place, box);
-  paintHover(context, bubble, inks, place);
   if (geometry.icons.length > 0) {
     const icons = scratchOf(width, height);
     paintIcons(icons, bubble, inks, place, box);
+    context.save();
+    context.globalAlpha = geometry.countOpacity;
     context.drawImage(icons.canvas, 0, 0, width, height, 0, 0, width, height);
+    context.restore();
   }
   context.save();
   context.beginPath();
@@ -409,20 +364,21 @@ export function paintBubble(
     box.y0 + Math.round(looks.baseline * scale),
     place.textScale,
   );
-  const shift = bubble.width - geometry.width;
-  bubble.look.actions
-    .filter((action) => action.count > 0)
-    .forEach((action, at) => {
+  if (bubble.look.counts.length > 0) {
+    const shift = bubble.width - geometry.width;
+    context.globalAlpha = geometry.countOpacity;
+    bubble.look.counts.forEach((entry, at) => {
       const count = geometry.counts[at];
       if (count !== undefined) {
         written(
           context,
-          String(action.count),
+          String(entry.count),
           (place.left + count.left + shift) * scale - tileLeft,
           box.y0 + Math.round((count.top + looks.baseline) * scale),
           place.textScale,
         );
       }
     });
+  }
   context.restore();
 }

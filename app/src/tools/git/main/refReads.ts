@@ -1,6 +1,7 @@
 import { fsPromises as fs } from '../../../lib/main/files';
 import * as path from 'node:path';
-import type { RefInfo, Tracking } from '../shared/protocol';
+import type { InProgressKind, RefInfo, Tracking } from '../shared/protocol';
+import { inProgressFromStates, operationStatePaths } from './inProgressOps';
 import { runGit } from './run';
 import { splitNul } from './splitNul';
 import { listStashes, type Stash } from './stashes';
@@ -14,6 +15,7 @@ export interface Refs {
   readonly head: Head | undefined;
   readonly refs: readonly RefInfo[];
   readonly remotes: readonly string[];
+  readonly inProgress: InProgressKind | undefined;
   readonly stashes: readonly Stash[];
   readonly dates: ReadonlyMap<string, number>;
   readonly shallow: string;
@@ -21,17 +23,22 @@ export interface Refs {
 }
 
 export async function readRefs(gitPath: string, root: string): Promise<Refs> {
-  const [{ head, shallow, commitGraph }, { refs, dates }, remotes, stashes] =
-    await Promise.all([
-      readHeadAndShallow(gitPath, root),
-      listRefs(gitPath, root),
-      listRemotes(gitPath, root),
-      listStashes(gitPath, root),
-    ]);
+  const [
+    { head, shallow, commitGraph, inProgress },
+    { refs, dates },
+    remotes,
+    stashes,
+  ] = await Promise.all([
+    readHeadAndShallow(gitPath, root),
+    listRefs(gitPath, root),
+    listRemotes(gitPath, root),
+    listStashes(gitPath, root),
+  ]);
   return {
     head,
     refs: refs.map((ref) => withRemote(ref, remotes)),
     remotes,
+    inProgress,
     stashes,
     dates,
     shallow,
@@ -49,21 +56,35 @@ export async function readHead(
 async function readHeadAndShallow(
   gitPath: string,
   root: string,
-): Promise<{ head: Head | undefined; shallow: string; commitGraph: boolean }> {
-  const { head, shallowFile, commitGraphFiles } = await headAndGitPaths(
-    gitPath,
-    root,
-  );
-  const [shallow, ...graphs] = await Promise.all([
+): Promise<{
+  head: Head | undefined;
+  shallow: string;
+  commitGraph: boolean;
+  inProgress: InProgressKind | undefined;
+}> {
+  const { head, shallowFile, commitGraphFiles, operationFiles } =
+    await headAndGitPaths(gitPath, root);
+  const [shallow, graphs, states] = await Promise.all([
     fs.readFile(path.resolve(root, shallowFile), 'utf8').catch(() => ''),
-    ...commitGraphFiles.map((file) =>
-      fs.access(path.resolve(root, file)).then(
-        () => true,
-        () => false,
+    Promise.all(
+      commitGraphFiles.map((file) =>
+        fs.access(path.resolve(root, file)).then(
+          () => true,
+          () => false,
+        ),
+      ),
+    ),
+    Promise.all(
+      operationFiles.map((file) =>
+        fs.access(path.resolve(root, file)).then(
+          () => true,
+          () => false,
+        ),
       ),
     ),
   ]);
-  return { head, shallow, commitGraph: graphs.includes(true) };
+  const inProgress = inProgressFromStates(states);
+  return { head, shallow, commitGraph: graphs.includes(true), inProgress };
 }
 
 const commitGraphFiles = [
@@ -78,6 +99,7 @@ async function headAndGitPaths(
   head: Head | undefined;
   shallowFile: string;
   commitGraphFiles: string[];
+  operationFiles: string[];
 }> {
   const [branch, pathsAndHash] = await Promise.all([
     runGit(gitPath, root, ['symbolic-ref', '-q', 'HEAD'], {
@@ -88,10 +110,9 @@ async function headAndGitPaths(
       root,
       [
         'rev-parse',
-        ...['shallow', ...commitGraphFiles].flatMap((file) => [
-          '--git-path',
-          file,
-        ]),
+        ...['shallow', ...commitGraphFiles, ...operationStatePaths].flatMap(
+          (file) => ['--git-path', file],
+        ),
         '--verify',
         '--quiet',
         'HEAD',
@@ -101,7 +122,11 @@ async function headAndGitPaths(
   ]);
   const [shallowFile, ...rest] = pathsAndHash.trim().split('\n');
   const graphs = rest.slice(0, commitGraphFiles.length);
-  const hash = rest[commitGraphFiles.length];
+  const operations = rest.slice(
+    commitGraphFiles.length,
+    commitGraphFiles.length + operationStatePaths.length,
+  );
+  const hash = rest[commitGraphFiles.length + operationStatePaths.length];
   const ref = branch.trim();
   const name = ref.startsWith('refs/heads/')
     ? ref.slice('refs/heads/'.length)
@@ -116,6 +141,7 @@ async function headAndGitPaths(
         : undefined,
     shallowFile,
     commitGraphFiles: graphs,
+    operationFiles: operations,
   };
 }
 

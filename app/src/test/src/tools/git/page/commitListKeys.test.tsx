@@ -281,13 +281,13 @@ suite('Commit list menu from the keyboard', () => {
     const stashes = new Set(['s']);
     assert.deepStrictEqual(keyboardMenuTarget('a', stashes), {
       kind: 'commit',
-      hash: 'a',
+      name: 'a',
     });
     assert.deepStrictEqual(
       keyboardMenuTarget(comparisonOf('a', 'b'), stashes),
       {
         kind: 'commit',
-        hash: 'b',
+        name: 'b',
       },
     );
     assert.strictEqual(keyboardMenuTarget(workingTreeHash, stashes), undefined);

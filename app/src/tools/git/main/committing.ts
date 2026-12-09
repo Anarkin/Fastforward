@@ -4,6 +4,7 @@ import { strings } from '../../../lib/shared/strings';
 import { workingTreeHash, type TabMessage } from '../shared/protocol';
 import type { CommitNavigation } from './commitNavigation';
 import { createCommit, readCommitDetails } from './commitOps';
+import { readInProgress } from './inProgressOps';
 import type { Refreshes } from './refreshes';
 import { whileRunning, type Context, type GitCore } from './tabContext';
 import { uncommittedCount } from './workingTree';
@@ -67,6 +68,15 @@ export class Committing {
     picked: number | undefined,
   ): Promise<void> {
     try {
+      if ((await readInProgress(context.gitPath, context.root)) === 'rebase') {
+        context.post({
+          type: 'commitResult',
+          root: context.root,
+          ok: false,
+          error: strings.commit.rebasingPreventCommit,
+        });
+        return;
+      }
       await createCommit(context.gitPath, context.root, {
         message: message.message,
         amend: message.amend,

@@ -13,7 +13,12 @@ import type { Changed } from './watch';
 import type { Watcher } from './watchFolders';
 
 export type Running =
-  'fetching' | 'pulling' | 'pushing' | 'applyingSolo' | 'committing';
+  | 'fetching'
+  | 'pulling'
+  | 'pushing'
+  | 'applyingSolo'
+  | 'committing'
+  | 'operating';
 
 export type RunningOn = 'pushingTag' | 'pullingBranch' | 'pushingBranch';
 

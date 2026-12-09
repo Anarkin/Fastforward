@@ -64,7 +64,7 @@ function bubbleElement(bubble: Bubble, hash: string): React.ReactElement {
         key={`${bubble.ref.kind}:${bubble.ref.name}`}
         info={bubble.ref}
         tracking={bubble.ref.tracking}
-        actions
+        counts
       />
     );
   }

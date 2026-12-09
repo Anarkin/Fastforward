@@ -3,7 +3,6 @@ import { suite, test } from 'vitest';
 import type { RefInfo } from '../../../../../tools/git/shared/protocol';
 import {
   checkoutCommit,
-  checkoutOptions,
   checkoutRef,
 } from '../../../../../tools/git/page/checkout';
 
@@ -23,28 +22,23 @@ const refs: RefInfo[] = [
 
 const remote = (name: string) => ({ kind: 'remote' as const, name });
 
-const labels = (options: ReturnType<typeof checkoutOptions>) =>
-  options.map((option) => [option.label, option.disabled]);
-
 suite('Checkout options', () => {
-  test('lists branches, remotes, tags and the commit', () => {
+  test('checks out a ref by its kind and name alone, disabling the checked-out branch and its matching remote', () => {
     assert.deepStrictEqual(
-      labels(checkoutOptions('aaaaaaaa', refs, 'main', undefined)),
       [
-        ['main', true],
-        ['origin/feature', false],
-        ['origin/fix', false],
-        ['origin/main', true],
-        ['v1', false],
-        ['aaaaaaa', false],
+        checkoutRef({ kind: 'branch', name: 'main' }, refs, 'main', undefined),
+        checkoutRef(remote('origin/feature'), refs, 'main', undefined),
+        checkoutRef(remote('origin/fix'), refs, 'main', undefined),
+        checkoutRef(remote('origin/main'), refs, 'main', undefined),
+        checkoutRef({ kind: 'tag', name: 'v1' }, refs, 'main', undefined),
+      ].map((option) => [option.target, option.disabled]),
+      [
+        [{ kind: 'branch', name: 'main' }, true],
+        [remote('origin/feature'), false],
+        [remote('origin/fix'), false],
+        [remote('origin/main'), true],
+        [{ kind: 'tag', name: 'v1' }, false],
       ],
-    );
-  });
-
-  test('offers just the commit when no refs point at it', () => {
-    assert.deepStrictEqual(
-      labels(checkoutOptions('cccccccc', refs, 'main', 'cccccccc')),
-      [['ccccccc', true]],
     );
   });
 
@@ -80,32 +74,15 @@ suite('Checkout options', () => {
     );
   });
 
-  test('checks out a ref by its kind and name alone', () => {
-    assert.deepStrictEqual(
-      checkoutOptions('aaaaaaaa', refs, 'main', undefined).map(
-        (option) => option.target,
-      ),
-      [
-        { kind: 'branch', name: 'main' },
-        remote('origin/feature'),
-        remote('origin/fix'),
-        remote('origin/main'),
-        { kind: 'tag', name: 'v1' },
-        { kind: 'commit', hash: 'aaaaaaaa' },
-      ],
-    );
-  });
-
   test('checks out a commit unless it is the detached HEAD', () => {
     assert.deepStrictEqual(checkoutCommit('cccccccc', undefined), {
-      label: 'ccccccc',
       target: { kind: 'commit', hash: 'cccccccc' },
       disabled: false,
     });
     assert.strictEqual(checkoutCommit('cccccccc', 'cccccccc').disabled, true);
   });
 
-  test("checks out a remote's tag as its commit, as git keeps no ref for it, offering it only from its own bubble", () => {
+  test("checks out a remote's tag as its commit, as git keeps no ref for it", () => {
     const withRemoteTag: RefInfo[] = [
       ...refs,
       {
@@ -117,7 +94,6 @@ suite('Checkout options', () => {
     ];
     const ref = { kind: 'remote-tag' as const, name: 'origin/v1' };
     assert.deepStrictEqual(checkoutRef(ref, withRemoteTag, 'main', undefined), {
-      label: 'origin/v1',
       target: { kind: 'commit', hash: 'aaaaaaaa' },
       disabled: false,
     });
@@ -125,27 +101,18 @@ suite('Checkout options', () => {
       checkoutRef(ref, withRemoteTag, undefined, 'aaaaaaaa').disabled,
       true,
     );
-    assert.deepStrictEqual(
-      labels(checkoutOptions('aaaaaaaa', withRemoteTag, 'main', undefined)),
-      labels(checkoutOptions('aaaaaaaa', refs, 'main', undefined)),
-    );
   });
 
   test('greys out a tag on the detached HEAD, as checking it out changes nothing', () => {
-    assert.deepStrictEqual(
-      labels(checkoutOptions('aaaaaaaa', refs, undefined, 'aaaaaaaa')).filter(
-        ([label]) => label === 'v1' || label === 'aaaaaaa',
-      ),
-      [
-        ['v1', true],
-        ['aaaaaaa', true],
-      ],
+    assert.strictEqual(
+      checkoutRef({ kind: 'tag', name: 'v1' }, refs, undefined, 'aaaaaaaa')
+        .disabled,
+      true,
     );
-    assert.deepStrictEqual(
-      labels(checkoutOptions('aaaaaaaa', refs, undefined, 'bbbbbbbb')).filter(
-        ([label]) => label === 'v1',
-      ),
-      [['v1', false]],
+    assert.strictEqual(
+      checkoutRef({ kind: 'tag', name: 'v1' }, refs, undefined, 'bbbbbbbb')
+        .disabled,
+      false,
     );
   });
 

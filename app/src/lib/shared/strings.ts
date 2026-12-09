@@ -590,8 +590,6 @@ export const strings = {
       sinceFetched === undefined
         ? `Fetch every remote, dropping branches deleted there\n${couldNotFetchAgo(elapsed)}`
         : `Fetch every remote, dropping branches deleted there\n${couldNotFetchAgo(elapsed)}\n${lastFetchedAgo(sinceFetched)}`,
-    pull: 'Pull: fetch every remote, then fast-forward to the upstream',
-    push: 'Push: send the new commits to the upstream, or publish to the only remote when there is none',
     fetchEvery: (minutes: number) =>
       minutes === 0
         ? 'Fetch Every Few Minutes'
@@ -617,10 +615,6 @@ export const strings = {
     collapseMergesFace: 'Collapse',
     counted: (count: number) =>
       count === 1 ? '1 commit' : `${count.toLocaleString()} commits`,
-    pushTag: (tag: string, remote: string | undefined) =>
-      remote === undefined
-        ? sentence`Push ${named(tag)}`
-        : sentence`Push ${named(tag)} to ${named(remote)}`,
     uncommitted: 'Uncommitted changes',
     uncommittedSide: 'uncommitted',
     uncommittedChanges: (count: number) =>
@@ -641,13 +635,13 @@ export const strings = {
         ? '1 commit merged, click to expand'
         : `${count} commits merged, click to expand`,
     head: (hash: string) => `HEAD ${hash}`,
+    headSaid: (hash: string) => sentence`HEAD ${hashed(hash)}`,
     detachedAt: (hash: string) => sentence`HEAD is detached at ${hashed(hash)}`,
     commit: (hash: string) => sentence`Commit ${hashed(hash)}`,
     checkedOut: (name: string) => sentence`${named(name)}, checked out`,
     gone: (name: string) => sentence`${named(name)} doesn't exist anymore`,
     checkout: 'Checkout',
     stash: 'stash',
-    bookmark: 'Bookmark',
     addBookmark: 'Add bookmark',
     removeBookmark: 'Remove bookmark',
     notInHistory: (hash: string) =>
@@ -849,6 +843,59 @@ export const strings = {
     amendNeedsHead: 'There is no commit yet to amend',
     amendDuringMerge: 'Cannot amend during a merge',
     conflictsPreventCommit: 'Resolve conflicts before committing',
+    rebasingPreventCommit: 'Finish or abort the rebase instead of committing',
+  },
+  remoteMenu: {
+    pull: 'Pull',
+    push: 'Push',
+    pullFastForward: 'Pull (fast-forward)',
+    pullMerge: 'Pull (merge)',
+    pullRebase: 'Pull (rebase)',
+    pullRebaseAutostash: 'Pull (rebase, autostash)',
+    pushNormal: 'Push',
+    forcePush: 'Force Push (with lease)...',
+    forcePushNoLease: 'Force Push (without lease)...',
+    publishTo: (remote: string) => `Publish to ${remote}`,
+    noRemote: 'No remote configured',
+  },
+  remoteConfirm: {
+    forcePushTitle: 'Force Push',
+    forcePushNoLeaseTitle: 'Force Push (Without Lease)',
+    forcePushMessage: (behind: number) =>
+      behind > 0
+        ? `Force push this branch? This will replace ${behind === 1 ? '1 commit' : `${behind.toLocaleString()} commits`} on the remote if nothing new was pushed there.`
+        : 'Force push this branch? This will overwrite the remote branch if nothing new was pushed there.',
+    forcePushNoLeaseMessage: (behind: number) =>
+      behind > 0
+        ? `Force push this branch without checking for new remote commits? This will replace ${behind === 1 ? '1 commit' : `${behind.toLocaleString()} commits`} and any unfetched work on the remote.`
+        : 'Force push this branch without checking for new remote commits? Any unfetched work on the remote will be overwritten.',
+    forcePushLines: (branch: string, upstream: string): Line[] => [
+      labeled('Branch', named(branch)),
+      labeled('Remote', named(upstream)),
+    ],
+    forcePushConfirm: 'Force Push',
+    abortMergeTitle: 'Abort Merge',
+    abortMergeMessage:
+      'Abort this merge and return to the state before it started? Conflict edits in the working tree will be lost.',
+    abortMergeConfirm: 'Abort Merge',
+    skipRebaseTitle: 'Skip Rebase Commit',
+    skipRebaseMessage:
+      "Skip the current commit and continue rebasing? Its changes won't be included.",
+    skipRebaseConfirm: 'Skip Commit',
+    abortRebaseTitle: 'Abort Rebase',
+    abortRebaseMessage:
+      'Abort this rebase and return the branch to where it started?',
+    abortRebaseConfirm: 'Abort Rebase',
+  },
+  operation: {
+    continueFace: 'Continue',
+    skipFace: 'Skip',
+    abortFace: 'Abort',
+    continueRebase: 'Continue the rebase with the resolved files',
+    continueBlocked: 'Resolve all conflicts before continuing the rebase',
+    skipRebase: 'Skip this commit and continue the rebase',
+    abortRebase: 'Abort the rebase and restore the branch',
+    abortMerge: 'Abort the merge and restore the working tree',
   },
   clone: {
     title: 'Clone a Repository',
@@ -1897,6 +1944,45 @@ export const strings = {
       sentence`${named(local)} is ahead of ${named(upstream)}, with nothing to pull`,
     cannotFastForward: (local: string, upstream: string) =>
       sentence`${named(local)} has diverged from ${named(upstream)}, so it can't be fast-forwarded`,
+    pullConflicts: (local: string, upstream: string) =>
+      sentence`Merging ${named(upstream)} into ${named(local)} stopped with conflicts. Resolve them and commit, or abort the merge.`,
+    pullRebaseConflicts: (local: string, upstream: string) =>
+      sentence`Rebasing ${named(local)} onto ${named(upstream)} stopped with conflicts. Resolve them and continue, or abort the rebase.`,
+    pullAutostashConflicts: (local: string, upstream: string) =>
+      sentence`Rebased ${named(local)} onto ${named(upstream)}, but reapplying your stashed changes hit conflicts`,
+    rebaseAutostashConflicts:
+      'Rebase finished, but reapplying your stashed changes hit conflicts',
+    rebaseNextConflicts:
+      'Rebase stopped with conflicts on the next commit. Resolve them and continue, or abort the rebase.',
+    operationInProgress: (kind: 'merge' | 'rebase') =>
+      kind === 'merge'
+        ? 'Finish or abort the merge in progress first'
+        : 'Finish or abort the rebase in progress first',
+    resolveConflictsBeforePull:
+      'Resolve conflicts in the working tree before pulling',
+    pullNeedsCheckout: (branch: string) =>
+      sentence`Check out ${named(branch)} to merge or rebase it`,
+    cannotContinueWithConflicts:
+      'Resolve all conflicts before continuing the rebase',
+    couldNotFinishOperation: (
+      kind: 'merge' | 'rebase',
+      step: 'continue' | 'skip' | 'abort',
+      reason: string,
+    ) => {
+      if (kind === 'merge') {
+        return `Couldn't abort the merge. ${reason}`;
+      }
+      switch (step) {
+        case 'continue':
+          return `Couldn't continue the rebase. ${reason}`;
+        case 'skip':
+          return `Couldn't skip the rebase commit. ${reason}`;
+        case 'abort':
+          return `Couldn't abort the rebase. ${reason}`;
+        default:
+          return step satisfies never;
+      }
+    },
     couldNotPull: (reason: string) => `Couldn't pull. ${reason}`,
     checkedOutElsewhere: (branch: string) =>
       sentence`${named(branch)} is checked out in another worktree, so pull it there`,
@@ -1904,8 +1990,14 @@ export const strings = {
       sentence`${named(branch)} is checked out, or being rebased or bisected, in a worktree, so it wasn't pulled`,
     pushed: (local: string, upstream: string) =>
       sentence`Pushed ${named(local)} to ${named(upstream)}`,
+    forcePushed: (local: string, upstream: string) =>
+      sentence`Force-pushed ${named(local)} to ${named(upstream)}`,
     published: (local: string, upstream: string) =>
       sentence`Published ${named(local)} as ${named(upstream)}`,
+    noMatchingRemote: (remote: string) =>
+      sentence`There is no remote named ${named(remote)}`,
+    noExpectedCommit: (local: string, upstream: string) =>
+      sentence`Fetch ${named(upstream)} first before force-pushing ${named(local)} with lease`,
     behind: (local: string, upstream: string) =>
       sentence`${named(local)} is behind ${named(upstream)}, with nothing to push`,
     cannotPushDiverged: (local: string, upstream: string) =>
@@ -2233,6 +2325,14 @@ export const strings = {
       `${local} is no longer checked out, not fast-forwarding`,
     fastForwarded: (local: string, remote: string) =>
       `Fast-forwarded ${local} to ${remote}`,
+    mergedUpstream: (local: string, remote: string) =>
+      `Merged ${remote} into ${local}`,
+    rebasedUpstream: (local: string, remote: string) =>
+      `Rebased ${local} onto ${remote}`,
+    operationFailed: (
+      kind: 'merge' | 'rebase',
+      step: 'continue' | 'skip' | 'abort',
+    ) => `Running git ${kind} --${step} failed`,
     fastForwardFailed: (local: string, remote: string) =>
       `Fast-forwarding ${local} to ${remote} failed`,
     fetched: 'Fetched every remote',

@@ -71,7 +71,6 @@ export function CommitCanvas({
     looks: BubbleLooks | undefined;
   }>(undefined);
   const hovered = useRef<number | undefined>(undefined);
-  const hoveredAction = useRef<string | undefined>(undefined);
   const animation = useRef<number | undefined>(undefined);
   const scrolled = useRef<() => void>(() => {});
   const redraw = useRef<() => void>(() => {});
@@ -94,10 +93,9 @@ export function CommitCanvas({
     if (element === null) {
       return undefined;
     }
-    const hover = (index: number | undefined, action: string | undefined) => {
-      if (hovered.current !== index || hoveredAction.current !== action) {
+    const hover = (index: number | undefined) => {
+      if (hovered.current !== index) {
         hovered.current = index;
-        hoveredAction.current = action;
         redraw.current();
       }
     };
@@ -109,12 +107,7 @@ export function CommitCanvas({
         spacer === undefined || at === undefined
           ? undefined
           : hitAt(hits.current, at.x - spacer.left, at.y - spacer.top);
-      hover(
-        hit?.row.index,
-        hit?.kind === 'action'
-          ? `${hit.row.bubbles.indexOf(hit.bubble)}:${hit.action.key}`
-          : undefined,
-      );
+      hover(hit?.row.index);
     });
     return () => {
       element.removeEventListener('scroll', onScroll);
@@ -131,7 +124,6 @@ export function CommitCanvas({
       indentOf(index),
       graphOf(index)?.merge === undefined,
       index === hovered.current,
-      index === hovered.current ? hoveredAction.current : undefined,
     ];
   };
 
@@ -223,7 +215,6 @@ export function CommitCanvas({
             indent: indentOf(index),
             graphRow: shownGraph,
             hovered: index === hovered.current,
-            hoveredAction: hoveredAction.current,
           });
           row = record;
           if (row.animated) {

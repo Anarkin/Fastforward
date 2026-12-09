@@ -44,6 +44,7 @@ export class Contexts {
           pushing: 0,
           applyingSolo: 0,
           committing: 0,
+          operating: 0,
         },
         runningOn: {
           pushingTag: new Map(),

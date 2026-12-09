@@ -130,7 +130,7 @@ suite('App', () => {
   test('works a menu with the keys, giving the keyboard back when it closes', async () => {
     await commitRow(page, 'first').click({ button: 'right' });
     const first = await page
-      .locator('.context-menu .menu-item')
+      .locator('.context-menu .menu-item:not(:disabled)')
       .first()
       .textContent();
     await page.waitForFunction(

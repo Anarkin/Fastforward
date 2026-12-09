@@ -166,9 +166,11 @@ export function CommitPopup() {
               type="submit"
               className="confirm-button default"
               disabled={!ready}
-              {...(summary.hasConflicts
-                ? tip(strings.commit.conflictsPreventCommit)
-                : {})}
+              {...(summary.rebasing
+                ? tip(strings.commit.rebasingPreventCommit)
+                : summary.hasConflicts
+                  ? tip(strings.commit.conflictsPreventCommit)
+                  : {})}
             >
               {submitLabel}
             </button>

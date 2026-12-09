@@ -18,13 +18,12 @@ const bubble: BubbleHit = {
     look: {
       kind: 'branch',
       text: 'main',
-      actions: [{ key: 'push', count: 0 }],
+      counts: [{ key: 'push', count: 2 }],
     },
     checkedOut: true,
     running: [],
   },
   cut: false,
-  actions: [{ key: 'push', left: 62, top: 37, width: 18, height: 16 }],
 };
 
 const rows: readonly RowHit[] = [
@@ -57,19 +56,17 @@ suite('Commit hits', () => {
     assert.strictEqual(hitAt(rows, 100, 72), undefined);
   });
 
-  test('finds the dot of a merge, a bubble and a button of a bubble before the row they are in', () => {
+  test('finds the dot of a merge and a bubble before the row they are in', () => {
     assert.strictEqual(hitAt(rows, 8, 26)?.kind, 'merge');
     assert.strictEqual(hitAt(rows, 30, 45)?.kind, 'bubble');
-    const action = hitAt(rows, 70, 45);
-    assert.strictEqual(action?.kind, 'action');
-    assert.strictEqual(action.kind === 'action' && action.action.key, 'push');
+    assert.strictEqual(hitAt(rows, 70, 45)?.kind, 'bubble');
   });
 
   test('names each target of a tooltip apart, and none for a row itself, which has no tooltip', () => {
     assert.strictEqual(hitKey(hitAt(rows, 100, 30)), undefined);
     assert.strictEqual(hitKey(hitAt(rows, 8, 26)), '1:merge');
     assert.strictEqual(hitKey(hitAt(rows, 30, 45)), '1:0');
-    assert.strictEqual(hitKey(hitAt(rows, 70, 45)), '1:0:push');
+    assert.strictEqual(hitKey(hitAt(rows, 70, 45)), '1:0');
   });
 
   test('selects the row clicked, the working tree too, and compares with it on a click with Ctrl, or Cmd on macOS', () => {
@@ -91,17 +88,17 @@ suite('Commit hits', () => {
       kind: 'select',
       hash: 'a',
     });
+    assert.deepStrictEqual(clickOf(hitAt(rows, 70, 45), 'a', false), {
+      kind: 'select',
+      hash: 'a',
+    });
   });
 
-  test('expands or collapses a merge clicked on its dot, acts on a button of a bubble rather than selecting its commit, and does nothing on a commit not loaded yet', () => {
+  test('expands or collapses a merge clicked on its dot, and does nothing on a commit not loaded yet', () => {
     assert.deepStrictEqual(clickOf(hitAt(rows, 8, 26), 'm', false), {
       kind: 'merge',
       hash: 'm',
     });
-    assert.strictEqual(
-      clickOf(hitAt(rows, 70, 45), 'a', false)?.kind,
-      'action',
-    );
     assert.strictEqual(
       clickOf(hitAt(rows, 100, 30), undefined, false),
       undefined,

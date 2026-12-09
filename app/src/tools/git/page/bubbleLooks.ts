@@ -3,31 +3,21 @@ import { shortHash } from '../../../lib/shared/hashes';
 import { strings } from '../../../lib/shared/strings';
 import { inPairs } from './bubbleOrder';
 
-export type ActionKey = 'pull' | 'push';
+export type CountKey = 'pull' | 'push';
 
-export interface ActionLook {
-  readonly key: ActionKey;
+export interface CountLook {
+  readonly key: CountKey;
   readonly count: number;
-}
-
-interface ActionWorth extends ActionLook {
-  readonly idle: boolean;
 }
 
 export interface BubbleLook {
   readonly kind: string;
   readonly text: string;
-  readonly actions: readonly ActionLook[];
+  readonly counts: readonly CountLook[];
 }
 
-export interface RefSurroundings {
+export interface CommitSurroundings {
   readonly head: string | undefined;
-  readonly elsewhere: ReadonlySet<string>;
-  readonly tagRemote: string | undefined;
-  readonly tagsOnRemote: ReadonlySet<string>;
-}
-
-export interface CommitSurroundings extends RefSurroundings {
   readonly refsByCommit: ReadonlyMap<string, readonly RefInfo[]>;
   readonly stashCommits: ReadonlySet<string>;
   readonly bookmarked: ReadonlySet<string>;
@@ -49,47 +39,21 @@ export function isCheckedOut(
   return ref.kind === 'branch' && ref.name === head;
 }
 
-function trackedActions(
-  tracking: Tracking | undefined,
-): [ActionWorth, ActionWorth] {
-  const counted = tracking !== undefined && !('gone' in tracking);
-  const behind = counted ? tracking.behind : 0;
-  const ahead = counted ? tracking.ahead : 0;
-  const diverged = ahead > 0 && behind > 0;
-  return [
-    { key: 'pull', count: behind, idle: behind === 0 || diverged },
-    {
-      key: 'push',
-      count: ahead,
-      idle: (tracking !== undefined && ahead === 0) || diverged,
-    },
-  ];
-}
-
-export function refActions(
+export function trackingCounts(
   ref: BookmarkRef,
   tracking: Tracking | undefined,
-  around: RefSurroundings,
-): ActionLook[] {
-  const [pull, push] = trackedActions(tracking);
-  const all: ActionWorth[] = isCheckedOut(ref, around.head)
-    ? [pull, push]
-    : ref.kind === 'branch'
-      ? [{ ...pull, idle: pull.idle || around.elsewhere.has(ref.name) }, push]
-      : ref.kind === 'tag'
-        ? [
-            {
-              key: 'push',
-              count: 0,
-              idle:
-                around.tagRemote === undefined ||
-                around.tagsOnRemote.has(ref.name),
-            },
-          ]
-        : [];
-  return all
-    .filter((action) => !action.idle)
-    .map(({ key, count }) => ({ key, count }));
+): CountLook[] {
+  if (ref.kind !== 'branch' || tracking === undefined || 'gone' in tracking) {
+    return [];
+  }
+  return [
+    ...(tracking.behind > 0
+      ? [{ key: 'pull' as const, count: tracking.behind }]
+      : []),
+    ...(tracking.ahead > 0
+      ? [{ key: 'push' as const, count: tracking.ahead }]
+      : []),
+  ];
 }
 
 export function bubblesOn(
@@ -112,45 +76,38 @@ export function bubblesOn(
   ];
 }
 
-export function lookOf(
-  bubble: Bubble,
-  hash: string,
-  around: RefSurroundings,
-): BubbleLook {
+export function lookOf(bubble: Bubble, hash: string): BubbleLook {
   if (bubble.type === 'head') {
     return {
       kind: 'head',
       text: strings.commits.head(shortHash(hash)),
-      actions: [],
+      counts: [],
     };
   }
   if (bubble.type === 'ref') {
     return {
       kind: bubble.ref.kind,
       text: bubble.ref.name,
-      actions: refActions(bubble.ref, bubble.ref.tracking, around),
+      counts: trackingCounts(bubble.ref, bubble.ref.tracking),
     };
   }
   return bubble.type === 'bookmark'
-    ? { kind: 'hash', text: shortHash(hash), actions: [] }
-    : { kind: 'stash', text: strings.commits.stash, actions: [] };
+    ? { kind: 'hash', text: shortHash(hash), counts: [] }
+    : { kind: 'stash', text: strings.commits.stash, counts: [] };
 }
 
 export function lookKey(look: BubbleLook): string {
   return [
     look.kind,
     look.text,
-    ...look.actions.map((action) => `${action.key}${action.count}`),
+    ...look.counts.map((entry) => `${entry.key}${entry.count}`),
   ].join('\n');
 }
 
 export function shapeKey(look: BubbleLook): string {
   return [
     look.kind,
-    ...look.actions.map(
-      (action) =>
-        `${action.key}${action.count > 0 ? String(action.count).length : 0}`,
-    ),
+    ...look.counts.map((entry) => `${entry.key}${String(entry.count).length}`),
   ].join('\n');
 }
 
@@ -158,5 +115,5 @@ export function looksOn(
   hash: string,
   around: CommitSurroundings,
 ): BubbleLook[] {
-  return bubblesOn(hash, around).map((bubble) => lookOf(bubble, hash, around));
+  return bubblesOn(hash, around).map((bubble) => lookOf(bubble, hash));
 }

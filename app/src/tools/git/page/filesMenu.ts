@@ -68,6 +68,7 @@ function headerItems(
       disabled: unstagedCount === 0,
       onClick: () => stage(),
     },
+    { separator: true },
     {
       label: strings.files.discardAll,
       disabled:
@@ -96,33 +97,32 @@ function rowActions(
         label: strings.files.stage,
         onClick: () => stage([look.path]),
       },
+      { separator: true },
     ];
     if (look.kind === 'file') {
-      if (
+      const canDiscard =
         look.change !== undefined &&
         look.change.conflict !== true &&
         look.change.submodule !== true &&
-        !look.path.endsWith('/')
-      ) {
-        actions.push({
-          label: strings.files.discard,
-          onClick: () =>
-            askDiscard({
-              kind: 'file',
-              path: look.path,
-              untracked: look.change?.status === 'U',
-            }),
-        });
-      }
+        !look.path.endsWith('/');
+      actions.push({
+        label: strings.files.discard,
+        disabled: !canDiscard,
+        onClick: () =>
+          askDiscard({
+            kind: 'file',
+            path: look.path,
+            untracked: look.change?.status === 'U',
+          }),
+      });
     } else {
       const counts = discardFolderCounts(files, look.path);
-      if (counts.trackedCount + counts.untrackedCount > 0) {
-        actions.push({
-          label: strings.files.discard,
-          onClick: () =>
-            askDiscard({ kind: 'folder', path: look.path, ...counts }),
-        });
-      }
+      actions.push({
+        label: strings.files.discard,
+        disabled: counts.trackedCount + counts.untrackedCount === 0,
+        onClick: () =>
+          askDiscard({ kind: 'folder', path: look.path, ...counts }),
+      });
     }
     return actions;
   }

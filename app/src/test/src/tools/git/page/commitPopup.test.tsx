@@ -446,6 +446,34 @@ describe('CommitPopup', () => {
         assert.strictEqual(submit?.disabled, true);
       },
     );
+
+    await withCommitPopup(
+      {
+        info: {
+          ...baseInfo,
+          rebasing: true,
+        },
+      },
+      async ({ store, posted, main }) => {
+        await act(async () => {
+          store.getState().setCommitMessage('should not commit during rebase');
+          store.getState().submitCommit();
+        });
+        const amend = main.querySelector<HTMLInputElement>(
+          'input[type="checkbox"]',
+        );
+        const submit = main.querySelector<HTMLButtonElement>(
+          'button[type="submit"]',
+        );
+        assert.strictEqual(amend?.disabled, true);
+        assert.strictEqual(submit?.disabled, true);
+        assert.strictEqual(
+          submit?.dataset.tip,
+          strings.commit.rebasingPreventCommit,
+        );
+        assert.deepStrictEqual(posted, []);
+      },
+    );
   });
 
   test('preserves draft when closing with Cancel or switching worktrees', async () => {

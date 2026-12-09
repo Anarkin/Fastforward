@@ -534,4 +534,48 @@ suite('Menu items', () => {
       /role="menuitem"[^>]*disabled=""[^>]*><span class="menu-check"><\/span>Checkout/,
     );
   });
+
+  test('keeps the chevron on a disabled submenu item without opening it on hover', async () => {
+    const dom = new JSDOM('<!doctype html><main></main>');
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      HTMLElement: dom.window.HTMLElement,
+      Element: dom.window.Element,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const main = dom.window.document.querySelector('main');
+      assert.ok(main);
+      const root = createRoot(main);
+      await act(async () => {
+        root.render(
+          <div className="menu">
+            <MenuItems
+              scrolling={defaultScrolling}
+              items={[{ label: 'Pull', disabled: true, submenu: [] }]}
+              onClose={noop}
+            />
+          </div>,
+        );
+      });
+      const entry = main.querySelector('.menu-entry');
+      assert.ok(entry);
+      assert.ok(entry.querySelector('.submenu-arrow'));
+      await act(async () => {
+        entry.dispatchEvent(
+          new dom.window.MouseEvent('mouseover', { bubbles: true }),
+        );
+      });
+      assert.strictEqual(main.querySelector('.submenu'), null);
+      await act(async () => root.unmount());
+    } finally {
+      Object.assign(globalThis, saved);
+    }
+  });
 });

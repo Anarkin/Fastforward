@@ -1,14 +1,23 @@
 import type { Head } from './refReads';
 import type { Positions } from './merges';
-import type { CrowdedCommit, RefInfo, StashInfo } from '../shared/protocol';
+import type {
+  CrowdedCommit,
+  InProgressKind,
+  RefInfo,
+  StashInfo,
+} from '../shared/protocol';
 
 export function fingerprint(
   head: Head | undefined,
   refs: readonly RefInfo[],
   stashes: readonly StashInfo[] = [],
+  remotes: readonly string[] = [],
+  inProgress?: InProgressKind,
 ): string {
   return [
     `HEAD ${head?.name ?? ''} ${head?.commit ?? ''}`,
+    ...(inProgress === undefined ? [] : [`state ${inProgress}`]),
+    ...remotes.map((remote) => `remote ${remote}`).toSorted(),
     ...refs
       .map(
         (ref) =>

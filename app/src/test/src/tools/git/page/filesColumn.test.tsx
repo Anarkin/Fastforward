@@ -13,6 +13,7 @@ import {
   type ChangeArea,
   type FileChange,
   type GitToHost,
+  type InProgressKind,
 } from '../../../../../tools/git/shared/protocol';
 import { CommitHistory } from '../../../../../tools/git/page/commitHistory';
 import { Files } from '../../../../../tools/git/page/filesColumn';
@@ -45,6 +46,7 @@ interface Shown {
   readonly showAll?: boolean;
   readonly files?: readonly FileChange[];
   readonly staged?: readonly FileChange[];
+  readonly all?: readonly FileChange[];
   readonly loading?: boolean;
   readonly tree?: readonly string[] | undefined;
   readonly closedFolders?: ReadonlySet<string>;
@@ -53,6 +55,8 @@ interface Shown {
   readonly area?: ChangeArea;
   readonly filter?: string;
   readonly filterOptions?: SearchOptions;
+  readonly inProgress?: InProgressKind;
+  readonly operating?: boolean;
 }
 
 type Store = ReturnType<typeof createGitStore>;
@@ -62,10 +66,22 @@ function filesState(shown: Shown) {
   const tab: TabView = {
     ...emptyTabView,
     root: '/repo',
+    repository:
+      shown.inProgress === undefined
+        ? undefined
+        : {
+            head: 'main',
+            headCommit: commit,
+            refs: [],
+            stashes: [],
+            inProgress: shown.inProgress,
+          },
+    operating: shown.operating ?? false,
     history: new CommitHistory(0),
     hash,
     files: shown.files ?? [],
     staged: shown.staged,
+    all: shown.all,
     filesLoading: shown.loading ?? false,
     tree:
       hash === undefined || shown.tree === undefined
@@ -175,6 +191,23 @@ function listOf(column: React.ReactNode) {
 
 function changesRows(shown: Shown, post?: (message: GitToHost) => void) {
   return listOf(filesOf(filesStore(shown, post)));
+}
+
+function startButtonsOf(column: React.ReactNode) {
+  assert.ok(
+    isValidElement<{
+      start?: React.ReactElement<{
+        children: React.ReactElement<{
+          disabled?: boolean;
+          onClick: () => void;
+        }>[];
+      }>;
+    }>(column),
+  );
+  return {
+    start: column.props.start,
+    buttons: column.props.start?.props.children ?? [],
+  };
 }
 
 function startButton(column: React.ReactNode, title: string) {
@@ -332,6 +365,70 @@ suite('Files column', () => {
     assert.match(renderToStaticMarkup(workingColumn.props.start), />Commit</);
     workingColumn.props.start.props.onClick();
     assert.strictEqual(store.getState().commitOpen, true);
+  });
+
+  test('shows Abort beside Commit during a merge and Continue, Skip, Abort during a rebase on Working Tree', () => {
+    const mergeStore = filesStore({
+      hash: workingTreeHash,
+      inProgress: 'merge',
+    });
+    const merge = startButtonsOf(filesOf(mergeStore));
+    const mergeHtml = renderToStaticMarkup(merge.start);
+    assert.match(mergeHtml, />Commit</);
+    assert.match(mergeHtml, />Abort</);
+    merge.buttons[1].props.onClick();
+    assert.deepStrictEqual(mergeStore.getState().remoteAsked, {
+      kind: 'abortMerge',
+    });
+
+    const posted: GitToHost[] = [];
+    const conflictedRebase = filesStore(
+      {
+        hash: workingTreeHash,
+        inProgress: 'rebase',
+        files: [{ ...change('a.ts'), conflict: true }],
+        all: [],
+      },
+      (message) => posted.push(message),
+    );
+    const rebaseButtons = startButtonsOf(filesOf(conflictedRebase)).buttons;
+    assert.strictEqual(rebaseButtons.length, 3);
+    assert.strictEqual(rebaseButtons[0].props.disabled, true);
+    rebaseButtons[1].props.onClick();
+    assert.deepStrictEqual(conflictedRebase.getState().remoteAsked, {
+      kind: 'skipRebase',
+    });
+    rebaseButtons[2].props.onClick();
+    assert.deepStrictEqual(conflictedRebase.getState().remoteAsked, {
+      kind: 'abortRebase',
+    });
+
+    const resolvedRebase = filesStore(
+      { hash: workingTreeHash, inProgress: 'rebase', staged: [change('a.ts')] },
+      (message) => posted.push(message),
+    );
+    const continueButton = startButtonsOf(filesOf(resolvedRebase)).buttons[0];
+    assert.strictEqual(continueButton?.props.disabled, false);
+    continueButton?.props.onClick();
+    assert.deepStrictEqual(posted, [
+      {
+        type: 'finishOperation',
+        kind: 'rebase',
+        step: 'continue',
+        root: '/repo',
+      },
+    ]);
+
+    const busyButtons = startButtonsOf(
+      filesOf(
+        filesStore({
+          hash: workingTreeHash,
+          inProgress: 'rebase',
+          operating: true,
+        }),
+      ),
+    ).buttons;
+    assert.ok(busyButtons.every((button) => button.props.disabled === true));
   });
 
   test('shows that nothing changed only once loaded, while it lists no file', () => {

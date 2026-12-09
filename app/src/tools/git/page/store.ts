@@ -45,6 +45,9 @@ import { diffSlice } from '../../../components/diff/page/slice';
 import { withRecent } from '../../../lib/page/recentPlaces';
 import { collected } from './collections';
 import { menuItemsOf } from './commitMenuItems';
+import { discardAskMessage } from './discardAsk';
+import { pushFields, remoteAskMessage } from './remoteAsk';
+import { remoteContextOf } from './remoteMenus';
 import { checking, received, withTab } from './receivedMessages';
 import {
   changedScopes,
@@ -514,11 +517,20 @@ export function createGitStore(
         set((state) => ({
           filesScrolls: withRecent(state.filesScrolls, view, offset),
         })),
-      pull: () => postTab({ type: 'pull' }),
-      push: () => postTab({ type: 'push' }),
-      pullBranch: (name) => postTab({ type: 'pullBranch', name }),
-      pushBranch: (name) => postTab({ type: 'pushBranch', name }),
+      pull: (mode) =>
+        postTab({ type: 'pull', ...(mode !== undefined && { mode }) }),
+      push: (ask) => postTab({ type: 'push', ...pushFields(ask) }),
+      pullBranch: (name, mode) =>
+        postTab({
+          type: 'pullBranch',
+          name,
+          ...(mode !== undefined && { mode }),
+        }),
+      pushBranch: (name, ask) =>
+        postTab({ type: 'pushBranch', name, ...pushFields(ask) }),
       pushTag: (name) => postTab({ type: 'pushTag', name }),
+      finishOperation: (kind, operationStep) =>
+        postTab({ type: 'finishOperation', kind, step: operationStep }),
       changeShowAllFiles: (show) => {
         apply((state) => ({ ...state, showAllFiles: show }));
         post({ type: 'setShowAllFiles', show });
@@ -562,34 +574,16 @@ export function createGitStore(
       answerDiscard: (confirmed) => {
         const { discardAsked } = get();
         set({ discardAsked: undefined });
-        if (!confirmed || discardAsked === undefined) {
-          return;
+        if (confirmed && discardAsked !== undefined) {
+          postTab(discardAskMessage(discardAsked));
         }
-        switch (discardAsked.kind) {
-          case 'file':
-          case 'folder':
-            postTab({ type: 'discard', paths: [discardAsked.path] });
-            return;
-          case 'all':
-            postTab({ type: 'discard', scope: discardAsked.scope });
-            return;
-          case 'lines':
-            postTab({
-              type: 'discardLines',
-              path: discardAsked.path,
-              removed: discardAsked.removed,
-              added: discardAsked.added,
-              ...(discardAsked.oldBlob === undefined
-                ? {}
-                : { oldBlob: discardAsked.oldBlob }),
-              ...(discardAsked.newBlob === undefined
-                ? {}
-                : { newBlob: discardAsked.newBlob }),
-            });
-            return;
-          default: {
-            discardAsked satisfies never;
-          }
+      },
+      askRemote: (ask) => set({ remoteAsked: ask }),
+      answerRemote: (confirmed) => {
+        const { remoteAsked } = get();
+        set({ remoteAsked: undefined });
+        if (confirmed && remoteAsked !== undefined) {
+          postTab(remoteAskMessage(remoteAsked));
         }
       },
       closeClone: () => {
@@ -760,6 +754,7 @@ export function createGitStore(
           state.bookmarks,
           state.checkout,
           state.toggleBookmark,
+          remoteContextOf(state),
         );
       },
       keptFocusOf: (scope) => get().focuses.get(scope),

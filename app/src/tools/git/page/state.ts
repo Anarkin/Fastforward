@@ -8,7 +8,10 @@ import type {
   Direction,
   GitToWebview,
   GitToWebviewOf,
+  InProgressKind,
   LastFetch,
+  OperationStep,
+  PullMode,
   RefInfo,
   RepositoryInfo,
   TextRequest,
@@ -22,6 +25,7 @@ import type { FilterFolds, Folders, ViewFolders } from './viewFolders';
 import type { MovedCursor } from './filesCursor';
 import type { CommitDraft } from './commitDraft';
 import type { DiscardAsk } from './discardAsk';
+import type { PushAsk, RemoteAsk } from './remoteAsk';
 import { emptyTabView, type TabAction, type TabView } from './shownTab';
 import {
   diffDefaults,
@@ -30,9 +34,7 @@ import {
 } from '../../../components/diff/page/slice';
 import type { KeptFocus } from '../../../lib/page/viewFocus';
 
-export type MenuTarget =
-  | { readonly kind: 'ref'; readonly ref: Bookmark }
-  | { readonly kind: 'commit'; readonly hash: string };
+export type MenuTarget = Bookmark;
 
 type FoundCommits = Pick<TabView, 'commitSearch' | 'hashLookup'>;
 
@@ -75,6 +77,7 @@ export interface GitSource extends DiffSource {
   readonly recent: readonly RepositoryInfo[];
   readonly initAsked: GitToWebviewOf<'confirmInit'> | undefined;
   readonly discardAsked: DiscardAsk | undefined;
+  readonly remoteAsked: RemoteAsk | undefined;
   readonly clone: Cloning;
   readonly commitOpen: boolean;
   readonly lastFetch: LastFetch;
@@ -98,11 +101,12 @@ export interface GitActions extends DiffActions {
   readonly releaseTab: (tab: string) => string | undefined;
   readonly dispatch: (action: TabAction) => void;
   readonly changeBookmarks: (bookmarks: readonly Bookmark[]) => void;
-  readonly pull: () => void;
-  readonly push: () => void;
-  readonly pullBranch: (name: string) => void;
-  readonly pushBranch: (name: string) => void;
+  readonly pull: (mode?: PullMode) => void;
+  readonly push: (ask?: PushAsk) => void;
+  readonly pullBranch: (name: string, mode?: PullMode) => void;
+  readonly pushBranch: (name: string, ask?: PushAsk) => void;
   readonly pushTag: (name: string) => void;
+  readonly finishOperation: (kind: InProgressKind, step: OperationStep) => void;
   readonly changeShowAllFiles: (show: boolean) => void;
   readonly changeCollapseMerges: (collapse: boolean) => void;
   readonly changeAutoFetch: (on: boolean) => void;
@@ -113,6 +117,8 @@ export interface GitActions extends DiffActions {
   readonly answerInit: (confirmed: boolean) => void;
   readonly askDiscard: (ask: DiscardAsk) => void;
   readonly answerDiscard: (confirmed: boolean) => void;
+  readonly askRemote: (ask: RemoteAsk) => void;
+  readonly answerRemote: (confirmed: boolean) => void;
   readonly closeClone: () => void;
   readonly selectCommit: (
     next: string | undefined,
@@ -215,6 +221,7 @@ export const gitDefaults: GitSource = {
   recent: [],
   initAsked: undefined,
   discardAsked: undefined,
+  remoteAsked: undefined,
   clone: { view: undefined, form: 0, folder: undefined, target: undefined },
   commitOpen: false,
   lastFetch: {},

@@ -21,8 +21,6 @@ import { emptyTabView } from '../../../../../tools/git/page/shownTab';
 import { CommitHistory } from '../../../../../tools/git/page/commitHistory';
 import { workingTreeHash } from '../../../../../lib/shared/changes';
 import { fileChange } from '../../../../helpers/gitValues';
-import { checkoutOptions } from '../../../../../tools/git/page/checkout';
-import { bookmarkOptions } from '../../../../../tools/git/page/bookmarks';
 import { strings } from '../../../../../lib/shared/strings';
 
 const detachedAt = (head: string | undefined) =>
@@ -413,54 +411,214 @@ suite('Git store', () => {
         repository: { head: 'main', headCommit: at, refs, stashes: [] },
       },
     });
-    const [checkout, separator, bookmark] = store
-      .getState()
-      .menuItems({ kind: 'commit', hash: at });
-    assert.ok('separator' in separator);
-    assert.ok(!('separator' in checkout) && !('separator' in bookmark));
-    assert.strictEqual(checkout.label, strings.commits.checkout);
-    const options = checkoutOptions(at, refs, 'main', undefined);
-    assert.deepStrictEqual(
-      labelled(checkout.submenu),
-      options.map((option) => option.label),
+    const commitMenu = store.getState().menuItems({ kind: 'commit', name: at });
+    assert.deepStrictEqual(labelled(commitMenu), [
+      at.slice(0, 7),
+      '-',
+      strings.commits.checkout,
+      '-',
+      strings.remoteMenu.pull,
+      strings.remoteMenu.push,
+      '-',
+      strings.commits.addBookmark,
+    ]);
+    assert.ok(
+      !('separator' in commitMenu[0]) &&
+        commitMenu[0].disabled === true &&
+        commitMenu[0].hash === true &&
+        !('separator' in commitMenu[2]) &&
+        commitMenu[2].disabled === false &&
+        !('separator' in commitMenu[4]) &&
+        commitMenu[4].disabled === true &&
+        !('separator' in commitMenu[5]) &&
+        commitMenu[5].disabled === true &&
+        !('separator' in commitMenu[7]),
     );
-    const side = checkout.submenu?.[1];
-    assert.ok(side !== undefined && !('separator' in side));
-    side.onClick?.();
-    const marks = bookmarkOptions(at, refs);
-    assert.deepStrictEqual(
-      labelled(bookmark.submenu),
-      marks.map((option) => option.label),
-    );
-    const first = bookmark.submenu?.[0];
-    assert.ok(first !== undefined && !('separator' in first));
-    first.onClick?.();
-    assert.deepStrictEqual(store.getState().bookmarks, [marks[0].bookmark]);
+    commitMenu[2].onClick?.();
+    commitMenu[7].onClick?.();
+    assert.deepStrictEqual(store.getState().bookmarks, [
+      { kind: 'commit', name: at },
+    ]);
     assert.deepStrictEqual(posted, [
-      { type: 'checkout', target: options[1].target, root: '/repo' },
+      { type: 'checkout', target: { kind: 'commit', hash: at }, root: '/repo' },
       {
         type: 'setBookmarks',
-        bookmarks: [marks[0].bookmark],
+        bookmarks: [{ kind: 'commit', name: at }],
         root: '/repo',
       },
     ]);
     const onRef = () =>
-      labelled(
-        store
-          .getState()
-          .menuItems({ kind: 'ref', ref: { kind: 'branch', name: 'side' } }),
-      );
+      labelled(store.getState().menuItems({ kind: 'branch', name: 'side' }));
     assert.deepStrictEqual(onRef(), [
+      'side',
+      '-',
       strings.commits.checkout,
+      '-',
+      strings.remoteMenu.pull,
+      strings.remoteMenu.push,
       '-',
       strings.commits.addBookmark,
     ]);
+    const sideMenu = store
+      .getState()
+      .menuItems({ kind: 'branch', name: 'side' });
+    assert.ok(!('separator' in sideMenu[2]));
+    sideMenu[2].onClick?.();
+    assert.deepStrictEqual(posted.at(-1), {
+      type: 'checkout',
+      target: { kind: 'branch', name: 'side' },
+      root: '/repo',
+    });
     store.getState().toggleBookmark({ kind: 'branch', name: 'side' });
     assert.deepStrictEqual(onRef(), [
+      'side',
+      '-',
       strings.commits.checkout,
+      '-',
+      strings.remoteMenu.pull,
+      strings.remoteMenu.push,
       '-',
       strings.commits.removeBookmark,
     ]);
+    const deletedMenu = store
+      .getState()
+      .menuItems({ kind: 'branch', name: 'gone' });
+    assert.deepStrictEqual(labelled(deletedMenu), [
+      'gone',
+      '-',
+      strings.commits.checkout,
+      '-',
+      strings.remoteMenu.pull,
+      strings.remoteMenu.push,
+      '-',
+      strings.commits.addBookmark,
+    ]);
+    assert.ok(
+      !('separator' in deletedMenu[0]) &&
+        deletedMenu[0].disabled === true &&
+        !('separator' in deletedMenu[4]) &&
+        deletedMenu[4].disabled === true &&
+        !('separator' in deletedMenu[5]) &&
+        deletedMenu[5].disabled === true,
+    );
+    store.getState().receive({
+      type: 'repository',
+      head: 'main',
+      headCommit: at,
+      remotes: ['origin'],
+      tagRemote: 'origin',
+      refs: [
+        {
+          kind: 'branch',
+          name: 'main',
+          commit: at,
+          tracking: { upstream: 'origin/main', ahead: 0, behind: 1 },
+        },
+        { kind: 'remote', name: 'origin/main', commit: at, remote: 'origin' },
+        { kind: 'tag', name: 'v1', commit: at },
+      ],
+      stashes: [],
+    });
+    const trackedMenu = store
+      .getState()
+      .menuItems({ kind: 'branch', name: 'main' });
+    assert.deepStrictEqual(labelled(trackedMenu), [
+      'main',
+      '-',
+      strings.commits.checkout,
+      '-',
+      strings.remoteMenu.pull,
+      strings.remoteMenu.push,
+      '-',
+      strings.commits.addBookmark,
+    ]);
+    assert.ok(
+      !('separator' in trackedMenu[4]) &&
+        trackedMenu[4].submenu !== undefined &&
+        !('separator' in trackedMenu[4].submenu[0]),
+    );
+    trackedMenu[4].submenu[0].onClick?.();
+    assert.deepStrictEqual(posted.at(-1), {
+      type: 'pull',
+      mode: 'fast-forward',
+      root: '/repo',
+    });
+    const tagMenu = store.getState().menuItems({ kind: 'tag', name: 'v1' });
+    assert.ok(
+      !('separator' in tagMenu[0]) &&
+        tagMenu[0].label === 'v1' &&
+        tagMenu[0].disabled === true,
+    );
+    assert.ok(!('separator' in tagMenu[4]) && tagMenu[4].disabled === true);
+    assert.ok(!('separator' in tagMenu[5]) && tagMenu[5].disabled === false);
+    if (!('separator' in tagMenu[5])) {
+      tagMenu[5].onClick?.();
+    }
+    assert.deepStrictEqual(posted.at(-1), {
+      type: 'pushTag',
+      name: 'v1',
+      root: '/repo',
+    });
+    store.getState().receive({ type: 'pushingTag', names: ['v1'] });
+    const pushingTagMenu = store
+      .getState()
+      .menuItems({ kind: 'tag', name: 'v1' });
+    assert.ok(
+      !('separator' in pushingTagMenu[5]) &&
+        pushingTagMenu[5].disabled === true,
+    );
+    store.getState().receive({ type: 'pushingTag', names: [] });
+    store.getState().receive({
+      type: 'repository',
+      head: 'main',
+      headCommit: at,
+      remotes: ['origin'],
+      tagRemote: 'origin',
+      refs: [
+        { kind: 'tag', name: 'v1', commit: at },
+        { kind: 'remote-tag', name: 'origin/v1', commit: at, remote: 'origin' },
+      ],
+      stashes: [],
+    });
+    const syncedTagMenu = store
+      .getState()
+      .menuItems({ kind: 'tag', name: 'v1' });
+    assert.ok(
+      !('separator' in syncedTagMenu[5]) && syncedTagMenu[5].disabled === true,
+    );
+    store.getState().receive({
+      type: 'repository',
+      head: 'main',
+      headCommit: at,
+      remotes: [],
+      refs: [{ kind: 'tag', name: 'v1', commit: at }],
+      stashes: [],
+    });
+    const noRemoteTagMenu = store
+      .getState()
+      .menuItems({ kind: 'tag', name: 'v1' });
+    assert.ok(
+      !('separator' in noRemoteTagMenu[5]) &&
+        noRemoteTagMenu[5].disabled === true,
+    );
+    store.getState().receive({
+      type: 'repository',
+      head: undefined,
+      headCommit: at,
+      refs: [],
+      stashes: [],
+    });
+    const detachedMenu = store
+      .getState()
+      .menuItems({ kind: 'commit', name: at });
+    assert.ok(
+      !('separator' in detachedMenu[0]) &&
+        detachedMenu[0].label === `HEAD ${at.slice(0, 7)}` &&
+        detachedMenu[0].sentence !== undefined &&
+        detachedMenu[0].disabled === true &&
+        !('separator' in detachedMenu[2]) &&
+        detachedMenu[2].disabled === true,
+    );
   });
 
   test('asks the main process for the worktree shown to navigate, jump, search, fetch and load the commits, telling where the list of the worktree it was scrolled in stopped', () => {

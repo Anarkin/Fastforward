@@ -7,7 +7,6 @@ import type {
 } from '../../../../../tools/git/shared/protocol';
 import {
   compareBookmarks,
-  bookmarkOptions,
   toggleBookmark,
 } from '../../../../../tools/git/page/bookmarks';
 
@@ -102,58 +101,5 @@ suite('Bookmark toggling', () => {
     const removed = toggleBookmark([branch, tag], tag);
     assert.deepStrictEqual(removed, [branch]);
     assert.deepStrictEqual(toggleBookmark(removed, tag), [branch, tag]);
-  });
-});
-
-suite('Bookmark options', () => {
-  test("lists a commit's refs in bookmark order, then the commit", () => {
-    const refs: RefInfo[] = [
-      { kind: 'tag', name: 'v2', commit: 'abcdef123' },
-      { kind: 'remote', name: 'origin/feature', commit: 'abcdef123' },
-      { kind: 'branch', name: 'other', commit: 'fedcba' },
-      { kind: 'branch', name: 'feature', commit: 'abcdef123' },
-    ];
-    assert.deepStrictEqual(
-      bookmarkOptions('abcdef123', refs).map((option) => option.label),
-      ['feature', 'origin/feature', 'v2', 'abcdef1'],
-    );
-  });
-
-  test("offers a commit's tag before the same tag on a remote, then the commit", () => {
-    const refs: RefInfo[] = [
-      {
-        kind: 'remote-tag',
-        name: 'origin/v20.0.0',
-        remote: 'origin',
-        commit: 'abcdef123',
-      },
-      { kind: 'tag', name: 'v20.0.0', commit: 'abcdef123' },
-    ];
-    assert.deepStrictEqual(
-      bookmarkOptions('abcdef123', refs).map((option) => option.label),
-      ['v20.0.0', 'origin/v20.0.0', 'abcdef1'],
-    );
-  });
-
-  test("knows the remote of a commit's remote branches, also one with a slash in its name", () => {
-    const refs: RefInfo[] = [
-      {
-        kind: 'remote',
-        name: 'team/fork/main',
-        remote: 'team/fork',
-        commit: 'a',
-      },
-      { kind: 'branch', name: 'hotfix', commit: 'a' },
-      { kind: 'branch', name: 'main', commit: 'a' },
-    ];
-    assert.deepStrictEqual(
-      bookmarkOptions('a', refs).map((option) => option.bookmark),
-      [
-        { kind: 'branch', name: 'hotfix' },
-        { kind: 'branch', name: 'main' },
-        { kind: 'remote', name: 'team/fork/main' },
-        { kind: 'commit', name: 'a' },
-      ],
-    );
   });
 });

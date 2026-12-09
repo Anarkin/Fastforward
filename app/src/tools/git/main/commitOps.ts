@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import { fsPromises } from '../../../lib/main/files';
 import type { CommitDetails } from '../shared/protocol';
 import { headCommit } from './commitLookup';
+import { readInProgressInDir } from './inProgressOps';
 import { runGit } from './run';
 import { splitNul } from './splitNul';
 
@@ -62,19 +63,27 @@ export async function readCommitDetails(
   const branch = branchRaw.trim() || undefined;
   const templatePath = templateRaw.trim();
 
-  const [merging, cherryPicking, reverting, squashRaw, templateText, headRaw] =
-    await Promise.all([
-      hasFile(path.join(gitDir, 'MERGE_HEAD')),
-      hasFile(path.join(gitDir, 'CHERRY_PICK_HEAD')),
-      hasFile(path.join(gitDir, 'REVERT_HEAD')),
-      readOptional(path.join(gitDir, 'SQUASH_MSG')),
-      templatePath === ''
-        ? Promise.resolve(undefined)
-        : readOptional(path.resolve(root, templatePath)),
-      head === undefined
-        ? Promise.resolve(undefined)
-        : runGit(gitPath, root, ['log', '-1', '--format=%B', 'HEAD']),
-    ]);
+  const [
+    merging,
+    inProgress,
+    cherryPicking,
+    reverting,
+    squashRaw,
+    templateText,
+    headRaw,
+  ] = await Promise.all([
+    hasFile(path.join(gitDir, 'MERGE_HEAD')),
+    readInProgressInDir(gitDir),
+    hasFile(path.join(gitDir, 'CHERRY_PICK_HEAD')),
+    hasFile(path.join(gitDir, 'REVERT_HEAD')),
+    readOptional(path.join(gitDir, 'SQUASH_MSG')),
+    templatePath === ''
+      ? Promise.resolve(undefined)
+      : readOptional(path.resolve(root, templatePath)),
+    head === undefined
+      ? Promise.resolve(undefined)
+      : runGit(gitPath, root, ['log', '-1', '--format=%B', 'HEAD']),
+  ]);
 
   const mergeRaw =
     merging || cherryPicking || reverting
@@ -96,6 +105,7 @@ export async function readCommitDetails(
     headMessage,
     prefillMessage,
     merging,
+    ...(inProgress === 'rebase' && { rebasing: true }),
     stagedCount: splitNul(stagedOutput).filter(Boolean).length,
     hasConflicts: unmergedOutput !== '',
   };

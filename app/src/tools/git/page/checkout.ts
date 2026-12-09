@@ -1,10 +1,7 @@
-import { shortHash } from '../../../lib/shared/hashes';
 import type { CheckoutTarget, RefInfo, BookmarkRef } from '../shared/protocol';
 import { findRef, localBranchOf } from '../shared/refNames';
-import { byName } from './byName';
 
 export interface CheckoutOption {
-  readonly label: string;
   readonly target: CheckoutTarget;
   readonly disabled: boolean;
 }
@@ -18,13 +15,11 @@ export function checkoutRef(
   if (ref.kind === 'remote-tag') {
     const commit = findRef(refs, ref)?.commit;
     return {
-      label: ref.name,
       target: { kind: 'commit', hash: commit ?? '' },
       disabled: commit === undefined || commit === detachedHead,
     };
   }
   return {
-    label: ref.name,
     target: { kind: ref.kind, name: ref.name },
     disabled: cannotCheckOut(ref, refs, head, detachedHead),
   };
@@ -56,26 +51,7 @@ export function checkoutCommit(
   detachedHead: string | undefined,
 ): CheckoutOption {
   return {
-    label: shortHash(hash),
     target: { kind: 'commit', hash },
     disabled: detachedHead === hash,
   };
-}
-
-export function checkoutOptions(
-  hash: string,
-  refs: readonly RefInfo[],
-  head: string | undefined,
-  detachedHead: string | undefined,
-): CheckoutOption[] {
-  const here = refs.filter((ref) => ref.commit === hash);
-  return [
-    ...(['branch', 'remote', 'tag'] as const).flatMap((kind) =>
-      here
-        .filter((ref) => ref.kind === kind)
-        .toSorted(byName)
-        .map((ref) => checkoutRef(ref, refs, head, detachedHead)),
-    ),
-    checkoutCommit(hash, detachedHead),
-  ];
 }

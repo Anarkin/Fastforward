@@ -8,7 +8,7 @@ import { closeOrKill, launchApp, savedTabs } from './appLaunch';
 import { waitFor } from '../helpers/fixtures';
 import { tempRepository, type TempRepository } from '../helpers/repositories';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
-import { commitBubble, commitRow, commitsSeen } from './commitRows';
+import { commitBubble, commitRow } from './commitRows';
 
 const head = async (of: TempRepository, ref = 'HEAD') =>
   (await of.git('rev-parse', ref)).trim();
@@ -21,21 +21,22 @@ suite('App git against a remote', () => {
   let remote: TempRepository;
   let elsewhere: TempRepository;
 
-  const pressAction = async (bubble: string, key: string) => {
-    let found:
-      { left: number; top: number; width: number; height: number } | undefined;
-    await waitFor(async () => {
-      found = (await commitsSeen(page))
-        .flatMap((row) => row.bubbles)
-        .find((each) => each.text === bubble)
-        ?.actions.find((action) => action.key === key);
-      return found !== undefined;
-    }, `the ${key} button of ${bubble}`);
-    assert.ok(found);
-    await page.mouse.click(
-      found.left + found.width / 2,
-      found.top + found.height / 2,
-    );
+  const chooseBranchAction = async (
+    branch: string,
+    submenu: string,
+    item: string | RegExp,
+  ) => {
+    await commitBubble(page, branch, { kind: 'branch' }).click({
+      button: 'right',
+    });
+    const menu = page.locator('.context-menu');
+    await menu.waitFor();
+    await menu
+      .locator(':scope > .menu-entry > .menu-item', {
+        hasText: new RegExp(`^${submenu}$`),
+      })
+      .hover();
+    await menu.locator('.submenu .menu-item', { hasText: item }).click();
   };
 
   beforeAll(async () => {
@@ -67,7 +68,11 @@ suite('App git against a remote', () => {
   test('pushes a commit made here from the Push of its branch, pulls one pushed from elsewhere once fetched, and checks a branch of the remote out as a branch tracking it', async () => {
     await repository.commit('mine', { 'b.txt': 'b\n' });
     await commitRow(page, 'mine').waitFor();
-    await pressAction('main', 'push');
+    await chooseBranchAction(
+      'main',
+      strings.remoteMenu.push,
+      new RegExp(`^${strings.remoteMenu.pushNormal}$`),
+    );
     await waitFor(
       async () => (await head(remote, 'main')) === (await head(repository)),
       'the commit to be pushed',
@@ -82,7 +87,11 @@ suite('App git against a remote', () => {
 
     await page.locator('.pin-pair > .nav-button').first().click();
     await commitBubble(page, 'origin/feature', { kind: 'remote' }).waitFor();
-    await pressAction('main', 'pull');
+    await chooseBranchAction(
+      'main',
+      strings.remoteMenu.pull,
+      strings.remoteMenu.pullFastForward,
+    );
     await waitFor(
       async () => (await head(repository)) === (await head(remote, 'main')),
       'the commit to be pulled',

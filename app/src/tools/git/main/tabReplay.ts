@@ -31,6 +31,9 @@ export function keep(shown: Shown, message: GitToWebview): void {
     case 'committing':
       shown.committing = message;
       break;
+    case 'operating':
+      shown.operating = message;
+      break;
     case 'navigation':
       shown.navigation = message;
       break;
@@ -90,6 +93,7 @@ export function replayOf(tab: TabState): GitToWebview[] {
     shown.pushingBranch,
     shown.applyingSolo,
     shown.committing,
+    shown.operating,
     shown.navigation,
     replayedCommits,
     shown.workingTree,

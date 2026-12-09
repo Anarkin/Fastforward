@@ -59,7 +59,6 @@ export interface CommitRowInput {
   readonly indent: number;
   readonly graphRow: GraphRow | undefined;
   readonly hovered: boolean;
-  readonly hoveredAction: string | undefined;
 }
 
 const noMarks: readonly FindRange[] = [];
@@ -198,7 +197,6 @@ function drawBubbles(
   indent: number,
   room: number,
   ground: Rgba,
-  hoveredHere: string | undefined,
 ): void {
   const {
     runs,
@@ -214,7 +212,6 @@ function drawBubbles(
   if (bubbleLooks === undefined) {
     return;
   }
-  let counted = 0;
   const most = room + bubbleInset;
   const clipRight = Math.round((indent + room) * scale);
   const lines = look.lines ?? [look.bubbles.length];
@@ -224,7 +221,6 @@ function drawBubbles(
     const tileTop = Math.round(lineTop * scale);
     let left = indent - bubbleInset;
     for (const { look: bubble, checkedOut, running } of onLine) {
-      const at = counted++;
       const geometry = bubbleLooks.geometries.get(shapeKey(bubble));
       if (geometry === undefined) {
         continue;
@@ -259,9 +255,6 @@ function drawBubbles(
         textWidth,
         width: bubbleWidth,
         geometry,
-        hovered: bubble.actions.find(
-          (action) => hoveredHere === `${at}:${action.key}`,
-        )?.key,
         running,
         bob: running.length > 0 ? bobAt(now, false) : 0,
       };
@@ -271,7 +264,6 @@ function drawBubbles(
           'bubble',
           bubble,
           checkedOut,
-          painted.hovered,
           running,
           painted.bob,
           shownText,
@@ -307,7 +299,6 @@ function drawBubbles(
         );
         record.texts.push({ text: shownText, x: left, y: lineTop });
       }
-      const shift = bubbleWidth - geometry.width;
       record.bubbles.push({
         left,
         top,
@@ -315,20 +306,6 @@ function drawBubbles(
         height: geometry.height,
         bubble: { look: bubble, checkedOut, running },
         cut: shownText !== bubble.text,
-        actions: bubble.actions.flatMap((action, place) => {
-          const button = geometry.actionBoxes[place];
-          return button === undefined
-            ? []
-            : [
-                {
-                  key: action.key,
-                  left: left + button.left + shift,
-                  top: top + button.top,
-                  width: button.width,
-                  height: Math.min(button.height, geometry.height),
-                },
-              ];
-        }),
       });
       left += bubbleWidth + bubbleGap;
     }
@@ -350,8 +327,7 @@ export function recordCommitRow(
     scale,
     fontScale,
   } = context;
-  const { index, place, look, indent, graphRow, hovered, hoveredAction } =
-    input;
+  const { index, place, look, indent, graphRow, hovered } = input;
   const top = Math.round(place.top * scale);
   const height = Math.round(place.height * scale);
   const chosen =
@@ -473,16 +449,7 @@ export function recordCommitRow(
     dateSpacing,
   );
   if (bubbleLooks !== undefined && look.bubbles.length > 0) {
-    drawBubbles(
-      context,
-      record,
-      look,
-      place.top,
-      indent,
-      room,
-      ground,
-      hovered ? hoveredAction : undefined,
-    );
+    drawBubbles(context, record, look, place.top, indent, room, ground);
   }
 }
 
@@ -528,13 +495,6 @@ export function seenCommitsOf(
         top: top + bubble.top,
         width: bubble.width,
         height: bubble.height,
-        actions: bubble.actions.map((action) => ({
-          key: action.key,
-          left: left + action.left,
-          top: top + action.top,
-          width: action.width,
-          height: action.height,
-        })),
       })),
     };
   });

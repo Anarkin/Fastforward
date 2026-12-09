@@ -90,6 +90,8 @@ export function Files() {
   const filter = useGit(fileFilterOf);
   const filtersHere = useGit((state) => activeColumnOf(state) === 'files');
   const committing = useGit((state) => state.tab.committing);
+  const operating = useGit((state) => state.tab.operating);
+  const inProgress = useGit((state) => state.tab.repository?.inProgress);
   const {
     changeShowAllFiles: onShowAll,
     toggleFolder,
@@ -102,6 +104,8 @@ export function Files() {
     stage,
     unstage,
     askDiscard,
+    askRemote,
+    finishOperation,
     openCommit,
   } = useGitActions();
   const { showMenu } = useShellActions();
@@ -344,22 +348,73 @@ export function Files() {
   const keptScroll = treeAwaited ? undefined : filesScrollOf(view);
   const nothingFound =
     filtering && !loading && !rows.some((row) => row.kind === 'tree');
+  const hasConflicts = files.some((file) => file.conflict === true);
+  const start =
+    hash !== workingTreeHash ? undefined : inProgress === 'rebase' ? (
+      <>
+        <button
+          className="nav-button worded"
+          {...labelTip(
+            hasConflicts
+              ? strings.operation.continueBlocked
+              : strings.operation.continueRebase,
+          )}
+          disabled={hasConflicts || operating}
+          onClick={() => finishOperation('rebase', 'continue')}
+        >
+          {strings.operation.continueFace}
+        </button>
+        <button
+          className="nav-button worded"
+          {...labelTip(strings.operation.skipRebase)}
+          disabled={operating}
+          onClick={() => askRemote({ kind: 'skipRebase' })}
+        >
+          {strings.operation.skipFace}
+        </button>
+        <button
+          className="nav-button worded"
+          {...labelTip(strings.operation.abortRebase)}
+          disabled={operating}
+          onClick={() => askRemote({ kind: 'abortRebase' })}
+        >
+          {strings.operation.abortFace}
+        </button>
+      </>
+    ) : inProgress === 'merge' ? (
+      <>
+        <button
+          className="nav-button worded"
+          {...labelTip(strings.commit.open)}
+          disabled={committing || operating}
+          onClick={openCommit}
+        >
+          {strings.commit.commit}
+        </button>
+        <button
+          className="nav-button worded"
+          {...labelTip(strings.operation.abortMerge)}
+          disabled={committing || operating}
+          onClick={() => askRemote({ kind: 'abortMerge' })}
+        >
+          {strings.operation.abortFace}
+        </button>
+      </>
+    ) : (
+      <button
+        className="nav-button worded"
+        {...labelTip(strings.commit.open)}
+        disabled={committing}
+        onClick={openCommit}
+      >
+        {strings.commit.commit}
+      </button>
+    );
   return (
     <Column
       focusName="files"
       resizer={<ColumnResizer index={1} />}
-      start={
-        hash === workingTreeHash ? (
-          <button
-            className="nav-button worded"
-            {...labelTip(strings.commit.open)}
-            disabled={committing}
-            onClick={openCommit}
-          >
-            {strings.commit.commit}
-          </button>
-        ) : undefined
-      }
+      start={start}
       actions={actions}
       status={
         <ColumnStatus loading={loading}>

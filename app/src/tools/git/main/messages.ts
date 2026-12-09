@@ -250,6 +250,7 @@ export class GitMessages {
       case 'pushTag':
       case 'pullBranch':
       case 'pushBranch':
+      case 'finishOperation':
         await remotes.receive(context, message, picked);
         break;
       case 'jump':

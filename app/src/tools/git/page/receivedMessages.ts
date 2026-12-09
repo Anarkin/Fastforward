@@ -72,6 +72,7 @@ export function received(state: GitState, message: GitToWebview): GitState {
         ...(next.tab.root !== state.tab.root && {
           commitOpen: false,
           discardAsked: undefined,
+          remoteAsked: undefined,
         }),
       };
     }

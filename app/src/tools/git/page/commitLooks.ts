@@ -6,9 +6,9 @@ import { workingTreeHash } from '../shared/protocol';
 import {
   looksOn,
   shapeKey,
-  type ActionKey,
   type BubbleLook,
   type CommitSurroundings,
+  type CountKey,
 } from './bubbleLooks';
 import type { CommitHistory } from './commitHistory';
 import type { ShownBubble } from './commitHits';
@@ -124,7 +124,6 @@ export interface RowLookContext {
   readonly pushing: boolean;
   readonly pullingBranch: readonly string[];
   readonly pushingBranch: readonly string[];
-  readonly pushingTag: readonly string[];
 }
 
 export function freshRowLook(
@@ -144,7 +143,6 @@ export function freshRowLook(
     pushing,
     pullingBranch,
     pushingBranch,
-    pushingTag,
   }: RowLookContext,
 ): RowLook | undefined {
   if (hasWorkingTree && index === 0) {
@@ -168,21 +166,20 @@ export function freshRowLook(
       const checkedOut =
         bubble.kind === 'head' ||
         (bubble.kind === 'branch' && bubble.text === around.head);
-      const running: ActionKey[] =
-        bubble.kind === 'tag'
-          ? pushingTag.includes(bubble.text)
-            ? ['push']
-            : []
-          : bubble.kind === 'branch'
-            ? [
-                ...((checkedOut ? pulling : pullingBranch.includes(bubble.text))
-                  ? (['pull'] as const)
-                  : []),
-                ...((checkedOut ? pushing : pushingBranch.includes(bubble.text))
-                  ? (['push'] as const)
-                  : []),
-              ]
-            : [];
+      const running: CountKey[] =
+        bubble.kind === 'branch'
+          ? bubble.counts
+              .map((entry) => entry.key)
+              .filter((key) =>
+                key === 'pull'
+                  ? checkedOut
+                    ? pulling
+                    : pullingBranch.includes(bubble.text)
+                  : checkedOut
+                    ? pushing
+                    : pushingBranch.includes(bubble.text),
+              )
+          : [];
       return { look: bubble, checkedOut, running };
     }),
     lines: bubbleRows.get(index - offset),

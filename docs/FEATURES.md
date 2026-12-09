@@ -551,22 +551,23 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Fetch in the background — Of repositories fetched by hand once or cloned here, never an ext remote
 - ✅ Fetch status
 - ✅ Pull by fast-forward — Says why when ahead or diverged
+- ✅ Pull by merging — Checked-out branch; stops on conflicts to resolve and commit or abort
+- ✅ Pull by rebasing — Checked-out branch, with optional autostash; continue, skip, or abort
 - ✅ Push — Not by `remote.<name>.push`
-- ✅ Publish — With a single remote only
+- ✅ Force push — With pinned lease or without lease, both confirmed
+- ✅ Publish — Choose any remote, including re-publishing a gone upstream
 - ✅ Push another branch
+- 🟡 Choose the remote — Picks the remote when publishing a branch; tags use the upstream remote
 - 🟡 Remotes — Remote branches grouped by remote; no URLs
 - 🟡 Progress — A clone only; a fetch or push shows no progress and can't be stopped
 - 🟡 Authentication — Through git's credential helpers and SSH, never a terminal prompt
 - ❌ Manage remotes
 - ❌ Fetch one remote
-- ❌ Pull by merging
-- ❌ Pull by rebasing
-- ❌ Choose the remote — Says it's unclear with several remotes
-- ❌ Force push — Refuses to push a diverged branch
 - ❌ Sync
 
 ### Merging and rewriting
 
+- 🟡 Operation in progress — Abort a merge or continue, skip, and abort a rebase from Working Tree
 - ❌ Merge
 - ❌ Squash merge
 - ❌ Rebase
@@ -575,7 +576,6 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ❌ Revert
 - ❌ Reset
 - ❌ Reword
-- ❌ Operation in progress
 - ❌ Undo
 
 ### Conflicts

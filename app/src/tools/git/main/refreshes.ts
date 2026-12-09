@@ -232,22 +232,34 @@ export class Refreshes {
   private async refreshHistory(context: Context): Promise<void> {
     const refs = await this.host.refsOf(context);
     const { tab } = context;
-    const { head, refs: listed, stashes, dates, shallow } = refs;
+    const {
+      head,
+      refs: listed,
+      remotes,
+      inProgress,
+      stashes,
+      dates,
+      shallow,
+    } = refs;
     if (shallow !== tab.shallow) {
       forgetHistory(tab);
     }
-    if (fingerprint(head, listed, stashes) === tab.fingerprint) {
+    if (
+      fingerprint(head, listed, stashes, remotes, inProgress) ===
+      tab.fingerprint
+    ) {
       if (tab.shownStale) {
         await this.historyPages.sendShownHistory(context, { keepPlace: true });
       }
       return;
     }
     const known = Promise.resolve(refs);
+    const meta = { remotes, inProgress };
     const solo = this.storage.soloOf(context.root);
     if (refsKeepHistory(tab, head, listed, solo, stashes, dates)) {
       this.log.info(strings.log.refsKept);
       const layOut = tab.shownStale || tab.headCommit !== head?.commit;
-      takeRefs(tab, head, listed, stashes, dates);
+      takeRefs(tab, head, listed, stashes, dates, meta);
       await Promise.all([
         this.host.sendRepository(context, known),
         this.historyPages.sendShownHistory(context, {
@@ -264,7 +276,7 @@ export class Refreshes {
       this.log.info(
         strings.log.refsExtended(extended.length - tab.fullHistory.length),
       );
-      loadHistory(tab, extended, head, listed, stashes, dates);
+      loadHistory(tab, extended, head, listed, stashes, dates, false, meta);
       await Promise.all([
         this.host.sendRepository(context, known),
         this.historyPages.sendShownHistory(context, { keepPlace: true }),

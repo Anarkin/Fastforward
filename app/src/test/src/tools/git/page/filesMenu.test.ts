@@ -126,10 +126,11 @@ suite('Files column context menu', () => {
       ),
       [
         [strings.files.stageAll, false],
+        '---',
         [strings.files.discardAll, false],
       ],
     );
-    const unstagedDiscard = menus[2].items[1];
+    const unstagedDiscard = menus[2].items[2];
     if (unstagedDiscard !== undefined && !('separator' in unstagedDiscard)) {
       unstagedDiscard.onClick?.();
     }
@@ -179,10 +180,7 @@ suite('Files column context menu', () => {
       empty.menus[1].items.map((item) =>
         'separator' in item ? '---' : [item.label, item.disabled === true],
       ),
-      [
-        [strings.files.stageAll, true],
-        [strings.files.discardAll, true],
-      ],
+      [[strings.files.stageAll, true], '---', [strings.files.discardAll, true]],
     );
   });
 
@@ -253,6 +251,7 @@ suite('Files column context menu', () => {
       folderMenu.map((item) => ('separator' in item ? '---' : item.label)),
       [
         strings.files.stage,
+        '---',
         strings.files.discard,
         '---',
         strings.files.pathMenu,
@@ -261,8 +260,8 @@ suite('Files column context menu', () => {
     if (!('separator' in folderMenu[0])) {
       folderMenu[0].onClick?.();
     }
-    if (!('separator' in folderMenu[1])) {
-      folderMenu[1].onClick?.();
+    if (!('separator' in folderMenu[2])) {
+      folderMenu[2].onClick?.();
     }
     assert.deepStrictEqual(staged, [['app/src/test/src/tools/commander/main']]);
     assert.deepStrictEqual(discards[0], {
@@ -289,13 +288,14 @@ suite('Files column context menu', () => {
       untrackedMenu.map((item) => ('separator' in item ? '---' : item.label)),
       [
         strings.files.stage,
+        '---',
         strings.files.discard,
         '---',
         strings.files.pathMenu,
       ],
     );
-    if (!('separator' in untrackedMenu[1])) {
-      untrackedMenu[1].onClick?.();
+    if (!('separator' in untrackedMenu[2])) {
+      untrackedMenu[2].onClick?.();
     }
     assert.deepStrictEqual(discards[1], {
       kind: 'file',
@@ -305,8 +305,18 @@ suite('Files column context menu', () => {
 
     const conflictMenu = pathAsks[3].within?.(dummyPathItems) ?? [];
     assert.deepStrictEqual(
-      conflictMenu.map((item) => ('separator' in item ? '---' : item.label)),
-      [strings.files.stage, '---', strings.files.pathMenu],
+      conflictMenu.map((item) =>
+        'separator' in item
+          ? '---'
+          : `${item.label}${item.disabled ? ':disabled' : ''}`,
+      ),
+      [
+        strings.files.stage,
+        '---',
+        `${strings.files.discard}:disabled`,
+        '---',
+        strings.files.pathMenu,
+      ],
     );
 
     const nestedRepoLook: FileRowLook = {
@@ -335,15 +345,31 @@ suite('Files column context menu', () => {
     openFilesRowMenu(submoduleLook, { x: 15, y: 16 }, context);
     assert.deepStrictEqual(
       (pathAsks[4].within?.(dummyPathItems) ?? []).map((item) =>
-        'separator' in item ? '---' : item.label,
+        'separator' in item
+          ? '---'
+          : `${item.label}${item.disabled ? ':disabled' : ''}`,
       ),
-      [strings.files.stage, '---', strings.files.pathMenu],
+      [
+        strings.files.stage,
+        '---',
+        `${strings.files.discard}:disabled`,
+        '---',
+        strings.files.pathMenu,
+      ],
     );
     assert.deepStrictEqual(
       (pathAsks[5].within?.(dummyPathItems) ?? []).map((item) =>
-        'separator' in item ? '---' : item.label,
+        'separator' in item
+          ? '---'
+          : `${item.label}${item.disabled ? ':disabled' : ''}`,
       ),
-      [strings.files.stage, '---', strings.files.pathMenu],
+      [
+        strings.files.stage,
+        '---',
+        `${strings.files.discard}:disabled`,
+        '---',
+        strings.files.pathMenu,
+      ],
     );
   });
 

@@ -100,24 +100,7 @@ suite('Style', () => {
     }
   });
 
-  test("keeps a tag's hole and point clear of the push button on it, which squares off, as the tag goes on past it", () => {
-    const tag = withClass(
-      rendered(
-        <GitStore value={gitStore({ tagRemote: 'origin' })}>
-          <div className="bubble-line">
-            <RefBubble info={{ kind: 'tag', name: 'v1' }} actions />
-          </div>
-        </GitStore>,
-      ),
-      'badge',
-    );
-    assert.ok(
-      parseFloat(cascaded(tag, 'padding-right') ?? '') >= tagHoleReach(tag),
-    );
-    looks(withClass(tag, 'bubble-action'), { 'border-radius': '0' });
-  });
-
-  test('keeps a bubble with buttons within its line, cutting off its long name with an ellipsis and never its buttons', () => {
+  test('keeps a bubble with counts within its line, cutting off its long name with an ellipsis and never its counts', () => {
     const line = rendered(
       <GitStore
         value={gitStore({ head: 'docs/a-branch-name-longer-than-its-line' })}
@@ -128,12 +111,13 @@ suite('Style', () => {
               kind: 'branch',
               name: 'docs/a-branch-name-longer-than-its-line',
             }}
-            actions
+            tracking={{ upstream: 'origin/docs', ahead: 2, behind: 0 }}
+            counts
           />
         </div>
       </GitStore>,
     );
-    looks(withClass(line, 'badge', 'with-actions'), {
+    looks(withClass(line, 'badge', 'with-counts'), {
       'max-width': 'calc(100% + var(--bubble-inset))',
     });
     looks(withClass(line, 'bubble-name'), {
@@ -141,20 +125,23 @@ suite('Style', () => {
       'text-overflow': 'ellipsis',
       'min-width': '0',
     });
-    looks(withClass(line, 'bubble-actions'), { flex: 'none' });
+    looks(withClass(line, 'bubble-counts'), {
+      flex: 'none',
+      opacity: 'var(--muted-opacity)',
+    });
   });
 
   test('counts on the arrows of the blue bubble in figures of one width, so the bubble keeps its size as the counts change', () => {
-    const actions = rendered(
+    const shown = rendered(
       <GitStore value={gitStore({ head: 'main' })}>
         <RefBubble
           info={{ kind: 'branch', name: 'main' }}
           tracking={{ upstream: 'origin/main', ahead: 0, behind: 12 }}
-          actions
+          counts
         />
       </GitStore>,
     );
-    looks(withClass(actions, 'bubble-count'), {
+    looks(withClass(shown, 'bubble-count'), {
       'font-variant-numeric': 'tabular-nums',
     });
   });

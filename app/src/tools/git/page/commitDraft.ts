@@ -76,7 +76,10 @@ export function withCommitInfo(
   info: CommitDetails,
 ): CommitDraft {
   let next = draft;
-  if (next.amend && (info.headCommit === undefined || info.merging)) {
+  if (
+    next.amend &&
+    (info.headCommit === undefined || info.merging || info.rebasing)
+  ) {
     next = {
       ...next,
       amend: false,
@@ -107,6 +110,7 @@ export interface CommitSummary {
   readonly stagedCount: number;
   readonly hasConflicts: boolean;
   readonly merging: boolean;
+  readonly rebasing: boolean;
   readonly canAmend: boolean;
   readonly amendDisabledReason: string | undefined;
 }
@@ -124,12 +128,15 @@ export function commitTargetSummary(
   const stagedCount = info ? info.stagedCount : fallback.stagedCount;
   const hasConflicts = info?.hasConflicts ?? false;
   const merging = info?.merging ?? false;
-  const canAmend = headCommit !== undefined && !merging;
+  const rebasing = info?.rebasing ?? false;
+  const canAmend = headCommit !== undefined && !merging && !rebasing;
   const amendDisabledReason = merging
     ? strings.commit.amendDuringMerge
-    : headCommit === undefined
-      ? strings.commit.amendNeedsHead
-      : undefined;
+    : rebasing
+      ? strings.commit.rebasingPreventCommit
+      : headCommit === undefined
+        ? strings.commit.amendNeedsHead
+        : undefined;
   const target =
     branch !== undefined
       ? ({ kind: 'branch', name: branch } as const)
@@ -141,6 +148,7 @@ export function commitTargetSummary(
     stagedCount,
     hasConflicts,
     merging,
+    rebasing,
     canAmend,
     amendDisabledReason,
   };
@@ -156,6 +164,7 @@ export function canSubmitCommit(
     !committing &&
     info !== undefined &&
     !summary.hasConflicts &&
+    !summary.rebasing &&
     draft.text.trim() !== '' &&
     draft.text.length <= maxCommitMessage &&
     (draft.amend || summary.stagedCount > 0 || summary.merging)

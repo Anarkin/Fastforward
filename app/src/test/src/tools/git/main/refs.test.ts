@@ -79,6 +79,24 @@ suite('Fingerprint', () => {
       before,
     );
   });
+
+  test('changes when remotes or an in-progress merge or rebase changes, ignoring remote order', () => {
+    const head = { name: 'main', commit: 'a' };
+    const before = fingerprint(head, refs, [], ['origin', 'upstream']);
+    assert.strictEqual(
+      fingerprint(head, refs, [], ['upstream', 'origin']),
+      before,
+    );
+    assert.notStrictEqual(fingerprint(head, refs, [], ['origin']), before);
+    assert.notStrictEqual(
+      fingerprint(head, refs, [], ['origin', 'upstream'], 'merge'),
+      before,
+    );
+    assert.notStrictEqual(
+      fingerprint(head, refs, [], ['origin', 'upstream'], 'rebase'),
+      fingerprint(head, refs, [], ['origin', 'upstream'], 'merge'),
+    );
+  });
 });
 
 suite('Decorated commits', () => {

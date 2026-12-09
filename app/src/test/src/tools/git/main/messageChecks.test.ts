@@ -85,4 +85,67 @@ suite('Git message checks', () => {
       [true, false, true, false, false],
     );
   });
+
+  test('accepts only valid pull modes, push modes/options, and finishOperation payloads', () => {
+    const hash = 'a'.repeat(40);
+    assert.deepStrictEqual(
+      [
+        { type: 'pull', root: '/repo', mode: 'fast-forward' },
+        { type: 'pull', root: '/repo', mode: 'rebase-autostash' },
+        { type: 'pull', root: '/repo', mode: 'invalid' },
+        { type: 'pullBranch', root: '/repo', name: 'side', mode: 'merge' },
+        { type: 'pullBranch', root: '/repo', name: 'side', mode: 123 },
+        {
+          type: 'push',
+          root: '/repo',
+          mode: 'force-with-lease',
+          expectedCommit: hash,
+        },
+        { type: 'push', root: '/repo', mode: 'hard' },
+        { type: 'push', root: '/repo', expectedCommit: 'x'.repeat(65) },
+        { type: 'push', root: '/repo', remote: 'origin' },
+        { type: 'push', root: '/repo', remote: 'r'.repeat(257) },
+        {
+          type: 'pushBranch',
+          root: '/repo',
+          name: 'side',
+          mode: 'force',
+        },
+        {
+          type: 'finishOperation',
+          root: '/repo',
+          kind: 'rebase',
+          step: 'continue',
+        },
+        {
+          type: 'finishOperation',
+          root: '/repo',
+          kind: 'cherry-pick',
+          step: 'abort',
+        },
+        {
+          type: 'finishOperation',
+          root: '/repo',
+          kind: 'merge',
+          step: 'retry',
+        },
+      ].map(wellFormed),
+      [
+        true,
+        true,
+        false,
+        true,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false,
+        true,
+        true,
+        false,
+        false,
+      ],
+    );
+  });
 });

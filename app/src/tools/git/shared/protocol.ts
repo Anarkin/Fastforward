@@ -194,6 +194,8 @@ export interface RepositoryState {
   readonly head: string | undefined;
   readonly headCommit: string | undefined;
   readonly refs: readonly RefInfo[];
+  readonly remotes?: readonly string[];
+  readonly inProgress?: InProgressKind;
   readonly stashes: readonly StashInfo[];
   readonly tagRemote?: string;
 }
@@ -209,6 +211,7 @@ export interface CommitDetails {
   readonly headMessage: string | undefined;
   readonly prefillMessage: string | undefined;
   readonly merging: boolean;
+  readonly rebasing?: boolean;
   readonly stagedCount: number;
   readonly hasConflicts: boolean;
 }
@@ -226,6 +229,27 @@ export interface ScrollTarget {
 const discardScopes = ['unstaged', 'all'] as const;
 
 export type DiscardScope = (typeof discardScopes)[number];
+
+const pullModes = [
+  'fast-forward',
+  'merge',
+  'rebase',
+  'rebase-autostash',
+] as const;
+
+export type PullMode = (typeof pullModes)[number];
+
+const pushModes = ['normal', 'force-with-lease', 'force'] as const;
+
+export type PushMode = (typeof pushModes)[number];
+
+const inProgressKinds = ['merge', 'rebase'] as const;
+
+export type InProgressKind = (typeof inProgressKinds)[number];
+
+const operationSteps = ['continue', 'skip', 'abort'] as const;
+
+export type OperationStep = (typeof operationSteps)[number];
 
 const maxBookmarks = 1000;
 const maxBookmarkName = 4096;
@@ -314,11 +338,31 @@ const gitTabDecoder = tagged(
   }),
   typed('fetch', { root: text() }),
   typed('refresh', { root: text() }),
-  typed('pull', { root: text() }),
-  typed('push', { root: text() }),
+  typed('pull', { root: text(), mode: optional(oneOf(pullModes)) }),
+  typed('push', {
+    root: text(),
+    mode: optional(oneOf(pushModes)),
+    expectedCommit: optional(text({ max: 64 })),
+    remote: optional(text({ max: 256 })),
+  }),
   typed('pushTag', { root: text(), name: text() }),
-  typed('pullBranch', { root: text(), name: text() }),
-  typed('pushBranch', { root: text(), name: text() }),
+  typed('pullBranch', {
+    root: text(),
+    name: text(),
+    mode: optional(oneOf(pullModes)),
+  }),
+  typed('pushBranch', {
+    root: text(),
+    name: text(),
+    mode: optional(oneOf(pushModes)),
+    expectedCommit: optional(text({ max: 64 })),
+    remote: optional(text({ max: 256 })),
+  }),
+  typed('finishOperation', {
+    root: text(),
+    kind: oneOf(inProgressKinds),
+    step: oneOf(operationSteps),
+  }),
   typed('lookupHash', { root: text(), query: text() }),
   typed('searchCommits', {
     root: text(),
@@ -446,6 +490,7 @@ export type GitToWebview =
   | ({ readonly type: 'lastFetch' } & LastFetch)
   | { readonly type: 'applyingSolo'; readonly running: boolean }
   | { readonly type: 'committing'; readonly running: boolean }
+  | { readonly type: 'operating'; readonly running: boolean }
   | { readonly type: 'commitInfo'; readonly info: CommitDetails }
   | {
       readonly type: 'commitResult';

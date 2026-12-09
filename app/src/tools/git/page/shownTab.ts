@@ -60,6 +60,7 @@ export interface TabView {
   readonly pushingBranch: readonly string[];
   readonly applyingSolo: boolean;
   readonly committing: boolean;
+  readonly operating: boolean;
   readonly commitInfo: CommitDetails | undefined;
   readonly commitError: Sentence | undefined;
   readonly back: readonly NavigationEntry[];
@@ -121,6 +122,7 @@ export const emptyTabView: TabView = {
   pushingBranch: [],
   applyingSolo: false,
   committing: false,
+  operating: false,
   commitInfo: undefined,
   commitError: undefined,
   back: [],
@@ -439,6 +441,8 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
       return { ...state, applyingSolo: action.running };
     case 'committing':
       return { ...state, committing: action.running };
+    case 'operating':
+      return { ...state, operating: action.running };
     case 'commitInfo':
       return { ...state, commitInfo: action.info };
     case 'commitResult':
