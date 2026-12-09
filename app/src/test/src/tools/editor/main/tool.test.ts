@@ -195,4 +195,18 @@ suite('Editor tool', () => {
       ['2'],
     );
   });
+
+  test('stops watching before notifying access.closed when closing a rooted editor tab, and skips rootless tabs', async () => {
+    const notes = path.join(opened, 'notes.txt');
+    fs.writeFileSync(notes, 'hello\n');
+    const { tool, page, tabs, closed, events } = editor();
+    const rooted: Tab = { id: '1', tool: 'editor', root: notes };
+    const rootless: Tab = { id: '2', tool: 'editor' };
+    tabs.push(rooted, rootless);
+    await tool.show(page, rooted);
+    tool.closed(page, rooted);
+    tool.closed(page, rootless);
+    assert.deepStrictEqual(closed, [notes]);
+    assert.deepStrictEqual(events, [`unwatch:${notes}`, `closed:${notes}`]);
+  });
 });

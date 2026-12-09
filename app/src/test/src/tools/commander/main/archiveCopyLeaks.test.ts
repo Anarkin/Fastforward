@@ -520,4 +520,211 @@ suite('Commander archive copy cleanup and leak prevention', () => {
     assert.strictEqual(made.tabs[0]?.root, firstCopy);
     assert.strictEqual(made.viewed.length, 2);
   });
+
+  test('defers removing an edited archive copy until an in-flight putBack finishes, then deletes the work folder and releases the archive pin', async () => {
+    const made = commander({ [root]: [file('a.zip')] });
+    made.archived.set(at('a.zip'), [...zipped]);
+    made.copies.folder = copiesFolder;
+    await made.tool.show(made.page, tab);
+    await made.send({
+      type: 'enterArchive',
+      tab: '1',
+      side: 'right',
+      name: 'a.zip',
+    });
+    await made.send({
+      type: 'editFile',
+      tab: '1',
+      side: 'right',
+      name: 'top.txt',
+    });
+    const [editCopy] = made.edited;
+    assert.ok(editCopy !== undefined && fs.existsSync(editCopy));
+    await made.send({ type: 'open', tab: '1', side: 'right', name: '..' });
+
+    const packStarted = Promise.withResolvers<void>();
+    const packFinish = Promise.withResolvers<void>();
+    let copyExistedDuringPack = false;
+    const realAdd = made.archives.addItems.bind(made.archives);
+    made.archives.addItems = async (archive, inner, folder, names, options) => {
+      packStarted.resolve();
+      await packFinish.promise;
+      copyExistedDuringPack = fs.existsSync(editCopy);
+      return realAdd(archive, inner, folder, names, options);
+    };
+
+    made.releasedArchives.length = 0;
+    const saving = made.tool.copySaved(editCopy);
+    await packStarted.promise;
+
+    made.tool.viewClosed(editCopy);
+    await made.settled();
+    assert.ok(fs.existsSync(editCopy));
+    assert.strictEqual(made.releasedArchives.length, 0);
+
+    packFinish.resolve();
+    assert.strictEqual(await saving, true);
+    await made.settled();
+    assert.strictEqual(copyExistedDuringPack, true);
+    assert.deepStrictEqual(viewedEntries(), []);
+    assert.ok(
+      made.releasedArchives.some(
+        (each) =>
+          each.candidates.includes(at('a.zip')) &&
+          !each.kept.includes(at('a.zip')),
+      ),
+    );
+
+    await made.send({
+      type: 'enterArchive',
+      tab: '1',
+      side: 'right',
+      name: 'a.zip',
+    });
+    await made.send({
+      type: 'editFile',
+      tab: '1',
+      side: 'right',
+      name: 'top.txt',
+    });
+    const failedCopy = made.edited.at(-1);
+    assert.ok(failedCopy !== undefined && fs.existsSync(failedCopy));
+    await made.send({ type: 'open', tab: '1', side: 'right', name: '..' });
+    const failStart = Promise.withResolvers<void>();
+    const failRelease = Promise.withResolvers<void>();
+    made.archives.addItems = async () => {
+      failStart.resolve();
+      await failRelease.promise;
+      throw new Error('pack boom');
+    };
+    made.releasedArchives.length = 0;
+    const failingSave = made.tool.copySaved(failedCopy);
+    await failStart.promise;
+    made.tool.viewClosed(failedCopy);
+    await made.settled();
+    assert.ok(fs.existsSync(failedCopy));
+    assert.strictEqual(made.releasedArchives.length, 0);
+    failRelease.resolve();
+    assert.strictEqual(await failingSave, false);
+    await made.settled();
+    assert.deepStrictEqual(viewedEntries(), []);
+    assert.ok(
+      made.releasedArchives.some(
+        (each) =>
+          each.candidates.includes(at('a.zip')) &&
+          !each.kept.includes(at('a.zip')),
+      ),
+    );
+  });
+
+  test('releases editedCopies and archive pin when editor closes while a viewer still holds the copy, both immediately and after an in-flight putBack', async () => {
+    const made = commander({ [root]: [file('a.zip')] });
+    made.archived.set(at('a.zip'), [...zipped]);
+    made.copies.folder = copiesFolder;
+    await made.tool.show(made.page, tab);
+    await made.send({
+      type: 'enterArchive',
+      tab: '1',
+      side: 'right',
+      name: 'a.zip',
+    });
+    await made.send({
+      type: 'editFile',
+      tab: '1',
+      side: 'right',
+      name: 'top.txt',
+    });
+    const [editCopy] = made.edited;
+    assert.ok(editCopy !== undefined && fs.existsSync(editCopy));
+    await made.send({ type: 'open', tab: '1', side: 'right', name: '..' });
+
+    const editorTab = { id: 'e1', tool: 'editor' as const, root: editCopy };
+    const viewerTab = { id: 'v1', tool: 'viewer' as const, root: editCopy };
+    made.tabs.push(editorTab, viewerTab);
+
+    made.tabs.splice(made.tabs.indexOf(viewerTab), 1);
+    made.releasedArchives.length = 0;
+    made.tool.viewClosed(editCopy);
+    await made.settled();
+    assert.strictEqual(made.tool.readOnlyCopy(editCopy), false);
+    assert.ok(fs.existsSync(editCopy));
+
+    made.tabs.push(viewerTab);
+    made.tabs.splice(made.tabs.indexOf(editorTab), 1);
+    made.releasedArchives.length = 0;
+    made.tool.viewClosed(editCopy);
+    await made.settled();
+    assert.strictEqual(made.tool.readOnlyCopy(editCopy), true);
+    assert.ok(fs.existsSync(editCopy));
+    assert.ok(
+      made.releasedArchives.some(
+        (each) =>
+          each.candidates.includes(at('a.zip')) &&
+          !each.kept.includes(at('a.zip')),
+      ),
+    );
+
+    made.tabs.splice(made.tabs.indexOf(viewerTab), 1);
+    made.tool.viewClosed(editCopy);
+    await made.settled();
+    assert.deepStrictEqual(viewedEntries(), []);
+
+    await made.send({
+      type: 'enterArchive',
+      tab: '1',
+      side: 'right',
+      name: 'a.zip',
+    });
+    await made.send({
+      type: 'editFile',
+      tab: '1',
+      side: 'right',
+      name: 'top.txt',
+    });
+    const secondCopy = made.edited.at(-1);
+    assert.ok(secondCopy !== undefined && fs.existsSync(secondCopy));
+    await made.send({ type: 'open', tab: '1', side: 'right', name: '..' });
+
+    const packStart = Promise.withResolvers<void>();
+    const packEnd = Promise.withResolvers<void>();
+    const realAdd = made.archives.addItems.bind(made.archives);
+    made.archives.addItems = async (archive, inner, folder, names, options) => {
+      packStart.resolve();
+      await packEnd.promise;
+      return realAdd(archive, inner, folder, names, options);
+    };
+
+    const secondViewer = {
+      id: 'v2',
+      tool: 'viewer' as const,
+      root: secondCopy,
+    };
+    made.tabs.push(secondViewer);
+    made.releasedArchives.length = 0;
+    const saving = made.tool.copySaved(secondCopy);
+    await packStart.promise;
+
+    made.tool.viewClosed(secondCopy);
+    await made.settled();
+    assert.strictEqual(made.tool.readOnlyCopy(secondCopy), false);
+    assert.ok(fs.existsSync(secondCopy));
+
+    packEnd.resolve();
+    assert.strictEqual(await saving, true);
+    await made.settled();
+    assert.strictEqual(made.tool.readOnlyCopy(secondCopy), true);
+    assert.ok(fs.existsSync(secondCopy));
+    assert.ok(
+      made.releasedArchives.some(
+        (each) =>
+          each.candidates.includes(at('a.zip')) &&
+          !each.kept.includes(at('a.zip')),
+      ),
+    );
+
+    made.tabs.splice(made.tabs.indexOf(secondViewer), 1);
+    made.tool.viewClosed(secondCopy);
+    await made.settled();
+    assert.deepStrictEqual(viewedEntries(), []);
+  });
 });

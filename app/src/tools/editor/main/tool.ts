@@ -22,6 +22,7 @@ import { editingFiles, type EditingFilesAccess } from './editingFiles';
 export interface EditorAccess extends EditingFilesAccess {
   readonly closesBrackets: () => boolean;
   readonly viewedCopy: (file: string) => boolean;
+  readonly closed?: (file: string) => void;
   readonly viewEdited: (
     page: Page,
     file: string,
@@ -97,6 +98,9 @@ export class EditorTool implements Tool {
       }
     }
     this.editing.closed(tab.id);
+    if (tab.root !== undefined) {
+      this.access.closed?.(tab.root);
+    }
   }
 
   receive(page: Page, raw: unknown): Promise<void> {

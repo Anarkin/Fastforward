@@ -61,6 +61,8 @@ export class ArchiveCopies {
     }
   >();
   private readonly takenEntries = new Map<string, string>();
+  private readonly puttingBack = new Map<string, number>();
+  private readonly pendingRemovals = new Set<string>();
   private updateAskedIn: Page | undefined;
 
   constructor(
@@ -101,20 +103,43 @@ export class ArchiveCopies {
       );
   }
 
+  private isHeldByEditor(copy: string): boolean {
+    const inside = (file: string | undefined) =>
+      file !== undefined &&
+      (file === copy || file.startsWith(`${copy}${path.sep}`));
+    return this.host
+      .shell()
+      .tabs()
+      .some((open) => open.tool === 'editor' && inside(open.root));
+  }
+
   removeCopy(viewed: string): void {
     const copy = this.copyOf(viewed);
-    if (copy === undefined || this.isHeld(copy)) {
+    if (copy === undefined) {
       return;
     }
-    this.takenEntries.delete(viewed);
-    const edited = this.editedCopies.get(viewed);
-    this.editedCopies.delete(viewed);
-    if (edited !== undefined) {
-      this.host.releaseArchives?.([edited.archive.file]);
+    const held = this.isHeld(copy);
+    const heldByEditor = this.isHeldByEditor(copy);
+    if (held && (heldByEditor || !this.editedCopies.has(viewed))) {
+      return;
     }
-    this.host.saveQuietly(
-      fs.promises.rm(copy, { recursive: true, force: true, maxRetries: 3 }),
-    );
+    if ((this.puttingBack.get(viewed) ?? 0) > 0) {
+      this.pendingRemovals.add(viewed);
+      return;
+    }
+    if (!heldByEditor) {
+      const edited = this.editedCopies.get(viewed);
+      this.editedCopies.delete(viewed);
+      if (edited !== undefined) {
+        this.host.releaseArchives?.([edited.archive.file]);
+      }
+    }
+    if (!held) {
+      this.takenEntries.delete(viewed);
+      this.host.saveQuietly(
+        fs.promises.rm(copy, { recursive: true, force: true, maxRetries: 3 }),
+      );
+    }
   }
 
   async discardCopy(copy: string, folder: string): Promise<void> {
@@ -645,38 +670,63 @@ export class ArchiveCopies {
     whenPut: () => Promise<void> = () => Promise.resolve(),
   ): Promise<boolean> {
     const { promise, resolve } = Promise.withResolvers<boolean>();
-    this.transfers.start(
-      {
-        plan: {
-          sources: [archive.file],
-          target: path.dirname(archive.file),
-          move: false,
+    this.puttingBack.set(copy, (this.puttingBack.get(copy) ?? 0) + 1);
+    let finished = false;
+    const finishPutBack = () => {
+      if (finished) {
+        return;
+      }
+      finished = true;
+      const left = (this.puttingBack.get(copy) ?? 1) - 1;
+      if (left <= 0) {
+        this.puttingBack.delete(copy);
+        if (this.pendingRemovals.delete(copy)) {
+          this.removeCopy(copy);
+        }
+      } else {
+        this.puttingBack.set(copy, left);
+      }
+    };
+    try {
+      this.transfers.start(
+        {
+          plan: {
+            sources: [archive.file],
+            target: path.dirname(archive.file),
+            move: false,
+          },
+          folder: path.join(archive.file, ...inner),
+          names: [path.basename(copy)],
+          archive: { job: 'update', file: archive.file },
         },
-        folder: path.join(archive.file, ...inner),
-        names: [path.basename(copy)],
-        archive: { job: 'update', file: archive.file },
-      },
-      archiveJob(path.basename(archive.file), async (options) => {
-        const packed = await archives
-          .addItems(
-            archive,
-            inner,
-            path.dirname(copy),
-            [path.basename(copy)],
-            options,
-          )
-          .catch((error: unknown) => {
+        archiveJob(path.basename(archive.file), async (options) => {
+          try {
+            const packed = await archives.addItems(
+              archive,
+              inner,
+              path.dirname(copy),
+              [path.basename(copy)],
+              options,
+            );
+            const put =
+              packed.kind === 'packed' && packed.warning === undefined;
+            if (put) {
+              await whenPut();
+            }
+            finishPutBack();
+            resolve(put);
+            return packed;
+          } catch (error) {
+            finishPutBack();
             resolve(false);
             throw error;
-          });
-        const put = packed.kind === 'packed' && packed.warning === undefined;
-        if (put) {
-          await whenPut();
-        }
-        resolve(put);
-        return packed;
-      }),
-    );
+          }
+        }),
+      );
+    } catch (error) {
+      finishPutBack();
+      throw error;
+    }
     return promise;
   }
 }

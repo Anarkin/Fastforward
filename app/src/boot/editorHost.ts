@@ -18,9 +18,12 @@ import { EditorTool, type EditorAccess } from '../tools/editor/main/tool';
 
 export interface EditorHostDeps {
   readonly userSettings: UserSettings;
-  readonly git: GitLocator;
+  readonly git: Pick<GitLocator, 'path'>;
   readonly defaultSettingsCopy: string;
-  readonly commanderTool: CommanderTool;
+  readonly commanderTool: Pick<
+    CommanderTool,
+    'viewedCopy' | 'readOnlyCopy' | 'copySaved' | 'viewClosed'
+  >;
   readonly viewEdited: EditorAccess['viewEdited'];
   readonly compareHistory: EditorAccess['compareHistory'];
   readonly recovery: RecoveryCopies;
@@ -73,6 +76,7 @@ export function editorToolOf({
     viewedCopy: (file) => commanderTool.viewedCopy(file),
     readOnlyCopy: (file) => commanderTool.readOnlyCopy(file),
     copySaved: (file) => commanderTool.copySaved(file),
+    closed: (file) => commanderTool.viewClosed(file),
     viewEdited,
     compareHistory,
     recovery,

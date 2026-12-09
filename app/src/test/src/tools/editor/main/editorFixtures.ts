@@ -9,8 +9,12 @@ export function editor({
   const saved: string[] = [];
   const viewed: [string, unknown][] = [];
   const compared: string[] = [];
+  const closed: string[] = [];
+  const events: string[] = [];
   const tool = new EditorTool({
-    watch: () => () => {},
+    watch: (file) => () => {
+      events.push(`unwatch:${file}`);
+    },
     codePage: () => Promise.resolve('windows-1252'),
     closesBrackets: () => closing.now,
     viewedCopy: (file) => viewedCopies.includes(file),
@@ -27,6 +31,10 @@ export function editor({
       compared.push(file);
       return Promise.resolve();
     },
+    closed: (file) => {
+      closed.push(file);
+      events.push(`closed:${file}`);
+    },
   });
   const page = new EditorPage();
   const { shell, tabs, notices, edited } = fakeShell(page);
@@ -41,5 +49,7 @@ export function editor({
     saved,
     viewed,
     compared,
+    closed,
+    events,
   };
 }
