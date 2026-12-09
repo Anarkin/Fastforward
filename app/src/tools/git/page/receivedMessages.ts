@@ -78,6 +78,8 @@ export function received(state: GitState, message: GitToWebview): GitState {
           refModal: undefined,
           refBusy: false,
           refError: undefined,
+          worktreeFolder: undefined,
+          worktreeTarget: undefined,
         }),
       };
     }
@@ -171,8 +173,32 @@ export function received(state: GitState, message: GitToWebview): GitState {
         return state;
       }
       return message.ok
-        ? { ...state, refModal: undefined, refBusy: false, refError: undefined }
+        ? {
+            ...state,
+            refModal: undefined,
+            refBusy: false,
+            refError: undefined,
+            worktreeFolder: undefined,
+            worktreeTarget: undefined,
+          }
         : { ...state, refBusy: false, refError: message.error };
+    case 'worktreeFolder':
+      return { ...state, worktreeFolder: { folder: message.folder } };
+    case 'worktreeTarget':
+      return isTarget(state.worktreeTarget, message)
+        ? { ...state, worktreeTarget: message }
+        : state;
+    case 'confirmForceRemoveWorktree':
+      return message.root === state.tab.root
+        ? {
+            ...state,
+            refAsk: {
+              kind: 'forceRemoveWorktree',
+              targetRoot: message.targetRoot,
+              name: message.name,
+            },
+          }
+        : state;
     case 'confirmForceDeleteBranch':
       return message.root === state.tab.root
         ? {

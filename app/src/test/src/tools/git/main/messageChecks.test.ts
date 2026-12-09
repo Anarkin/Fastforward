@@ -481,4 +481,104 @@ suite('Git message checks', () => {
       ],
     );
   });
+
+  test('accepts only valid worktree management messages', () => {
+    const hash = 'a'.repeat(40);
+    assert.deepStrictEqual(
+      [
+        { type: 'chooseWorktreeFolder', root: '/repo', folder: '/code' },
+        { type: 'chooseWorktreeFolder', root: '/repo' },
+        { type: 'chooseWorktreeFolder', root: '/repo', folder: 42 },
+        {
+          type: 'checkWorktreeTarget',
+          root: '/repo',
+          folder: '/code',
+          name: 'repo-feat',
+        },
+        {
+          type: 'checkWorktreeTarget',
+          root: '/repo',
+          folder: '/code',
+          name: null,
+        },
+        {
+          type: 'addWorktree',
+          root: '/repo',
+          folder: '/code',
+          name: 'repo-feat',
+          mode: 'new',
+          commit: hash,
+          branch: 'feat',
+          switchTo: true,
+          request: 1,
+        },
+        {
+          type: 'addWorktree',
+          root: '/repo',
+          folder: '/code',
+          name: 'repo-feat',
+          mode: 'existing',
+          branch: 'feat',
+          switchTo: false,
+        },
+        {
+          type: 'addWorktree',
+          root: '/repo',
+          folder: '/code',
+          name: 'repo-feat',
+          mode: 'detach',
+          commit: hash,
+          switchTo: true,
+        },
+        {
+          type: 'addWorktree',
+          root: '/repo',
+          folder: '/code',
+          name: 'repo-feat',
+          mode: 'orphan',
+          switchTo: true,
+        },
+        {
+          type: 'addWorktree',
+          root: '/repo',
+          folder: '/code',
+          name: 'repo-feat',
+          mode: 'new',
+          switchTo: 'yes',
+        },
+        {
+          type: 'removeWorktree',
+          root: '/repo',
+          targetRoot: '/code/repo-feat',
+        },
+        {
+          type: 'removeWorktree',
+          root: '/repo',
+          targetRoot: '/code/repo-feat',
+          force: true,
+        },
+        {
+          type: 'removeWorktree',
+          root: '/repo',
+          targetRoot: '/code/repo-feat',
+          force: 'yes',
+        },
+      ].map(wellFormed),
+      [
+        true,
+        true,
+        false,
+        true,
+        false,
+        true,
+        true,
+        true,
+        false,
+        false,
+        true,
+        true,
+        false,
+      ],
+    );
+  });
 });

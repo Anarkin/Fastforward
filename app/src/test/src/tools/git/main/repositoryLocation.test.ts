@@ -83,4 +83,39 @@ suite('Worktrees', () => {
     );
     assert.strictEqual(worktree.path, path.resolve('/a b/c\nd'));
   });
+
+  test('reads locked worktrees with and without a lock reason', () => {
+    const output = [
+      'worktree /repo/plain-lock',
+      `HEAD ${head}`,
+      'branch refs/heads/locked-a',
+      'locked',
+      '',
+      'worktree /repo/reason-lock',
+      `HEAD ${head}`,
+      'branch refs/heads/locked-b',
+      'locked on removable disk',
+      '',
+      '',
+    ].join('\0');
+    assert.deepStrictEqual(parseWorktrees(output), [
+      {
+        path: path.resolve('/repo/plain-lock'),
+        head,
+        branch: 'locked-a',
+        bare: false,
+        missing: false,
+        locked: true,
+      },
+      {
+        path: path.resolve('/repo/reason-lock'),
+        head,
+        branch: 'locked-b',
+        bare: false,
+        missing: false,
+        locked: true,
+        lockReason: 'on removable disk',
+      },
+    ]);
+  });
 });

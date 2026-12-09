@@ -244,5 +244,54 @@ suite('Ref confirmation helpers', () => {
       refAskMessage({ kind: 'reset', commit: hash, mode: 'hard', current }),
       { type: 'reset', commit: hash, mode: 'hard' },
     );
+
+    const removeWt = refConfirmContent({
+      kind: 'removeWorktree',
+      targetRoot: '/code/repo-feat',
+      name: 'feat',
+      missing: false,
+    });
+    assert.strictEqual(removeWt.title, strings.worktree.removeTitle);
+    assert.strictEqual(removeWt.message, strings.worktree.removeMessage);
+    assert.strictEqual(removeWt.confirm, strings.worktree.removeConfirm);
+    assert.deepStrictEqual(
+      refAskMessage({
+        kind: 'removeWorktree',
+        targetRoot: '/code/repo-feat',
+        name: 'feat',
+        missing: false,
+      }),
+      { type: 'removeWorktree', targetRoot: '/code/repo-feat' },
+    );
+
+    const removeMissing = refConfirmContent({
+      kind: 'removeWorktree',
+      targetRoot: '/code/repo-gone',
+      name: 'gone',
+      missing: true,
+    });
+    assert.strictEqual(
+      removeMissing.message,
+      strings.worktree.removeMissingMessage,
+    );
+
+    const forceRemoveWt = refConfirmContent({
+      kind: 'forceRemoveWorktree',
+      targetRoot: '/code/repo-feat',
+      name: 'feat',
+    });
+    assert.strictEqual(forceRemoveWt.title, strings.worktree.forceRemoveTitle);
+    assert.strictEqual(
+      forceRemoveWt.confirm,
+      strings.worktree.forceRemoveConfirm,
+    );
+    assert.deepStrictEqual(
+      refAskMessage({
+        kind: 'forceRemoveWorktree',
+        targetRoot: '/code/repo-feat',
+        name: 'feat',
+      }),
+      { type: 'removeWorktree', targetRoot: '/code/repo-feat', force: true },
+    );
   });
 });

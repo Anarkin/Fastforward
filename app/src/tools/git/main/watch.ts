@@ -70,11 +70,19 @@ export async function watchRepository(
   }: WatchOptions,
 ): Promise<Watcher> {
   const [gitDir, commonDir] = (
-    await runGit(gitPath, root, ['rev-parse', '--git-dir', '--git-common-dir'])
+    await runGit(
+      gitPath,
+      root,
+      ['rev-parse', '--git-dir', '--git-common-dir'],
+      {
+        signal,
+      },
+    )
   )
     .trim()
     .split('\n')
     .map((dir) => path.resolve(root, dir.trim()));
+  signal?.throwIfAborted();
   const gitDirs = [...new Set([gitDir, commonDir])];
 
   let disposed = false;
@@ -236,6 +244,7 @@ export async function watchRepository(
   let watchers: Watcher[];
   let rootTree: TreeWatcher | undefined;
   if (recursive) {
+    signal?.throwIfAborted();
     watchers = watchEach([root, ...gitDirs], (folder) => {
       const watcher = startWatchingTree(folder, (event, file) => {
         const gone = file !== null && path.isAbsolute(file);

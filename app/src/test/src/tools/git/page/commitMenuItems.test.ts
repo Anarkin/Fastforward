@@ -47,6 +47,7 @@ function refContext(overrides: Partial<RefMenuContext> = {}): RefMenuContext {
     operating: false,
     openCreateBranch: noop,
     openCreateTag: noop,
+    openAddWorktree: noop,
     openRenameBranch: noop,
     askRef: noop,
     ...overrides,
@@ -228,6 +229,7 @@ suite('Commit menu items', () => {
         events.push(['createBranch', commit, fromRef]),
       openCreateTag: (commit, fromRef) =>
         events.push(['createTag', commit, fromRef]),
+      openAddWorktree: (source) => events.push(['addWorktree', source]),
       openRenameBranch: (name) => events.push(['renameBranch', name]),
       askRef: (ask: RefAsk) => events.push(['askRef', ask]),
     });
@@ -249,6 +251,11 @@ suite('Commit menu items', () => {
     assert.strictEqual(onHeadBranch.createDisabled, false);
     assert.strictEqual(onHeadBranch.renameDisabled, false);
     assert.strictEqual(onHeadBranch.deleteDisabled, true);
+    assert.ok(
+      onHeadBranch.create.submenu !== undefined &&
+        !('separator' in onHeadBranch.create.submenu[2]),
+    );
+    onHeadBranch.create.submenu[2].onClick?.();
 
     const onTopic = refStates(
       menuItemsOf(
@@ -269,10 +276,12 @@ suite('Commit menu items', () => {
     assert.ok(
       onTopic.create.submenu !== undefined &&
         !('separator' in onTopic.create.submenu[0]) &&
-        !('separator' in onTopic.create.submenu[1]),
+        !('separator' in onTopic.create.submenu[1]) &&
+        !('separator' in onTopic.create.submenu[2]),
     );
     onTopic.create.submenu[0].onClick?.();
     onTopic.create.submenu[1].onClick?.();
+    onTopic.create.submenu[2].onClick?.();
     onTopic.rename.onClick?.();
     onTopic.remove.onClick?.();
 
@@ -291,6 +300,11 @@ suite('Commit menu items', () => {
     );
     assert.strictEqual(onWorktreeBranch.renameDisabled, false);
     assert.strictEqual(onWorktreeBranch.deleteDisabled, true);
+    assert.ok(
+      onWorktreeBranch.create.submenu !== undefined &&
+        !('separator' in onWorktreeBranch.create.submenu[2]),
+    );
+    onWorktreeBranch.create.submenu[2].onClick?.();
 
     const onRemote = refStates(
       menuItemsOf(
@@ -306,6 +320,11 @@ suite('Commit menu items', () => {
       ),
     );
     assert.strictEqual(onRemote.createDisabled, false);
+    assert.ok(
+      onRemote.create.submenu !== undefined &&
+        !('separator' in onRemote.create.submenu[2]),
+    );
+    onRemote.create.submenu[2].onClick?.();
     assert.strictEqual(onRemote.renameDisabled, true);
     assert.strictEqual(onRemote.deleteDisabled, false);
     onRemote.remove.onClick?.();
@@ -358,6 +377,11 @@ suite('Commit menu items', () => {
     assert.strictEqual(onTag.createDisabled, false);
     assert.strictEqual(onTag.renameDisabled, true);
     assert.strictEqual(onTag.deleteDisabled, false);
+    assert.ok(
+      onTag.create.submenu !== undefined &&
+        !('separator' in onTag.create.submenu[2]),
+    );
+    onTag.create.submenu[2].onClick?.();
     onTag.remove.onClick?.();
 
     const onRemoteTag = refStates(
@@ -373,6 +397,11 @@ suite('Commit menu items', () => {
         ops,
       ),
     );
+    assert.ok(
+      onRemoteTag.create.submenu !== undefined &&
+        !('separator' in onRemoteTag.create.submenu[2]),
+    );
+    onRemoteTag.create.submenu[2].onClick?.();
     assert.strictEqual(onRemoteTag.createDisabled, false);
     assert.strictEqual(onRemoteTag.renameDisabled, true);
     assert.strictEqual(onRemoteTag.deleteDisabled, false);
@@ -413,9 +442,15 @@ suite('Commit menu items', () => {
     assert.strictEqual(onCommit.deleteDisabled, true);
     assert.ok(
       onCommit.create.submenu !== undefined &&
-        !('separator' in onCommit.create.submenu[0]),
+        !('separator' in onCommit.create.submenu[0]) &&
+        !('separator' in onCommit.create.submenu[2]),
+    );
+    assert.strictEqual(
+      onCommit.create.submenu[2].label,
+      strings.refMenu.createWorktree,
     );
     onCommit.create.submenu[0].onClick?.();
+    onCommit.create.submenu[2].onClick?.();
 
     const onDeletedBookmark = refStates(
       menuItemsOf(
@@ -436,20 +471,72 @@ suite('Commit menu items', () => {
     assert.strictEqual(onDeletedBookmark.deleteDisabled, true);
 
     assert.deepStrictEqual(events, [
+      [
+        'addWorktree',
+        {
+          commit: hash,
+          fromRef: 'main',
+          refKind: 'branch',
+          branchInUse: true,
+        },
+      ],
       ['createBranch', remoteHash, 'topic'],
       ['createTag', remoteHash, 'topic'],
+      [
+        'addWorktree',
+        {
+          commit: remoteHash,
+          fromRef: 'topic',
+          refKind: 'branch',
+          branchInUse: false,
+        },
+      ],
       ['renameBranch', 'topic'],
       ['askRef', { kind: 'deleteBranch', name: 'topic' }],
+      [
+        'addWorktree',
+        {
+          commit: remoteHash,
+          fromRef: 'work',
+          refKind: 'branch',
+          branchInUse: true,
+        },
+      ],
+      [
+        'addWorktree',
+        {
+          commit: remoteHash,
+          fromRef: 'team/fork/feature',
+          refKind: 'remote',
+          remote: 'team/fork',
+        },
+      ],
       [
         'askRef',
         { kind: 'deleteRemoteBranch', remote: 'team/fork', name: 'feature' },
       ],
+      [
+        'addWorktree',
+        {
+          commit: hash,
+          fromRef: 'v1.0',
+          refKind: 'tag',
+        },
+      ],
       ['askRef', { kind: 'deleteTag', name: 'v1.0' }],
+      [
+        'addWorktree',
+        {
+          commit: hash,
+          fromRef: 'team/fork/v1.0',
+        },
+      ],
       [
         'askRef',
         { kind: 'deleteRemoteTag', remote: 'team/fork', name: 'v1.0' },
       ],
       ['createBranch', hash, undefined],
+      ['addWorktree', { commit: hash }],
     ]);
   });
 });

@@ -150,6 +150,27 @@ export function menuItemsOf(
               label: strings.refMenu.createTag,
               onClick: () => refOps.openCreateTag(createCommit, createFrom),
             },
+            {
+              label: strings.refMenu.createWorktree,
+              onClick: () =>
+                refOps.openAddWorktree({
+                  commit: createCommit,
+                  ...(foundRef !== undefined && {
+                    fromRef: foundRef.name,
+                    ...(foundRef.kind !== 'remote-tag' && {
+                      refKind: foundRef.kind,
+                    }),
+                    ...(foundRef.kind === 'remote' && {
+                      remote: foundRef.remote,
+                    }),
+                    ...(foundRef.kind === 'branch' && {
+                      branchInUse:
+                        foundRef.name === head ||
+                        remote.elsewhere.has(foundRef.name),
+                    }),
+                  }),
+                }),
+            },
           ],
         };
   const renameItem: ContextMenuItem =

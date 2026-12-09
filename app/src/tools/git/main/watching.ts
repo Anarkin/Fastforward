@@ -1,4 +1,5 @@
 import type { Log } from '../../../lib/main/log';
+import { sameRoot } from '../../../lib/main/paths';
 import type { ShellAccess } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';
 import type { TabWork, Session, Context, GitCore } from './tabContext';
@@ -17,6 +18,8 @@ export interface WatchingHost {
 
 export class Watching {
   private readonly sessions = new Set<Session>();
+  private readonly roots = new WeakMap<Session, string>();
+  private readonly starting = new WeakMap<Session, Promise<void>>();
 
   constructor(
     private readonly log: Log,
@@ -39,8 +42,11 @@ export class Watching {
       return;
     }
     const watching = new AbortController();
+    const startDone = Promise.withResolvers<void>();
     session.watching = watching;
     this.sessions.add(session);
+    this.roots.set(session, context.root);
+    this.starting.set(session, startDone.promise);
     const signal = AbortSignal.any([watching.signal, this.quitting]);
     const started = performance.now();
     let watcher: Watcher;
@@ -50,8 +56,20 @@ export class Watching {
       if (session.watching === watching) {
         session.watching = undefined;
         this.sessions.delete(session);
+        this.roots.delete(session);
       }
+      if (this.starting.get(session) === startDone.promise) {
+        this.starting.delete(session);
+      }
+      startDone.resolve();
       if (!isWatchFailure(error)) {
+        if (
+          signal.aborted &&
+          (error === signal.reason ||
+            (error instanceof Error && error.name === 'AbortError'))
+        ) {
+          return;
+        }
         throw error;
       }
       if (!this.quitting.aborted) {
@@ -71,11 +89,21 @@ export class Watching {
     ) {
       if (session.watching === undefined && session.watcher === undefined) {
         this.sessions.delete(session);
+        this.roots.delete(session);
       }
-      void this.shell().track(watcher.dispose());
+      const disposing = watcher.dispose();
+      void this.shell().track(disposing);
+      if (this.starting.get(session) === startDone.promise) {
+        this.starting.delete(session);
+      }
+      startDone.resolve(disposing.catch(() => undefined));
       return;
     }
     session.watcher = watcher;
+    if (this.starting.get(session) === startDone.promise) {
+      this.starting.delete(session);
+    }
+    startDone.resolve();
     const slow = performance.now() - started > this.delays.delay;
     if (slow) {
       void this.shell().track(
@@ -133,14 +161,36 @@ export class Watching {
   }
 
   stopWatching(session: Session): void {
+    void this.disposeWatching(session);
+  }
+
+  private async disposeWatching(session: Session): Promise<void> {
     this.sessions.delete(session);
+    this.roots.delete(session);
+    const pendingStart = this.starting.get(session);
     session.watching?.abort();
     session.watching = undefined;
     const { watcher } = session;
     session.watcher = undefined;
     if (watcher) {
-      void this.shell().track(watcher.dispose());
+      const disposing = watcher.dispose();
+      void this.shell().track(disposing);
+      await disposing;
     }
+    if (pendingStart !== undefined) {
+      await pendingStart;
+    }
+  }
+
+  async stopWatchingRoot(root: string): Promise<void> {
+    const stopping: Promise<void>[] = [];
+    for (const session of this.sessions) {
+      const watched = this.roots.get(session);
+      if (watched !== undefined && sameRoot(watched, root)) {
+        stopping.push(this.disposeWatching(session));
+      }
+    }
+    await Promise.all(stopping);
   }
 
   stopAll(): void {

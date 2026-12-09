@@ -277,7 +277,10 @@ export class GitTool implements Tool {
       async () => {
         const context = await this.contexts.context(session);
         if (context) {
-          await this.refreshes.refresh(context);
+          await allSettled([
+            this.refreshes.refresh(context),
+            this.worktrees.loadWorktrees(session, context.repository),
+          ]);
         }
       },
       this.sessions.activeWorktreeIn(session),

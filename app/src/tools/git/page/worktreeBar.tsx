@@ -1,19 +1,26 @@
+import { useEffect, useMemo, useState } from 'react';
 import { namedFolder } from '../../../lib/shared/sentences';
 import { tip } from '../../../lib/page/tips';
-import { useEffect, useMemo, useState } from 'react';
+import { useShellActions } from '../../../shell/page/store';
 import { gitKeymap } from './keymap';
 import { strings } from '../../../lib/shared/strings';
 import { useBinding } from '../../../lib/page/shortcuts';
 import { useGit, useGitActions } from './store';
 import { Cycle } from '../../../lib/page/tabCycle';
 import { preloadDelay, resting } from '../../../lib/page/resting';
+import { worktreeMenuItems } from './worktreeMenu';
 import { adjacentWorktree } from './worktreeSteps';
 
 export function WorktreeBar() {
   const worktrees = useGit((state) => state.worktrees);
   const active = useGit((state) => state.tab.root);
-  const { selectWorktree: onSelect, preloadWorktree: onPreload } =
-    useGitActions();
+  const operating = useGit((state) => state.tab.operating);
+  const {
+    selectWorktree: onSelect,
+    preloadWorktree: onPreload,
+    askRef,
+  } = useGitActions();
+  const { openPathMenu, showMenu } = useShellActions();
   const rest = useMemo(() => resting(preloadDelay), []);
   useEffect(() => rest.cancel, [rest]);
 
@@ -49,8 +56,43 @@ export function WorktreeBar() {
             {...tip(
               worktree.missing
                 ? strings.common.folderGone(worktree.root)
-                : [namedFolder(worktree.root)],
+                : worktree.locked === true
+                  ? strings.worktree.lockedTip(
+                      worktree.root,
+                      worktree.lockReason,
+                    )
+                  : [namedFolder(worktree.root)],
             )}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              const options = {
+                operating,
+                askRemove: (chosen: typeof worktree) =>
+                  askRef({
+                    kind: 'removeWorktree',
+                    targetRoot: chosen.root,
+                    name: chosen.name,
+                    missing: chosen.missing,
+                  }),
+              };
+              const at = { x: event.clientX, y: event.clientY };
+              if (worktree.missing) {
+                showMenu({
+                  x: at.x,
+                  y: at.y,
+                  items: worktreeMenuItems(worktree, [], options),
+                });
+                return;
+              }
+              openPathMenu({
+                path: worktree.root,
+                file: false,
+                at,
+                within: (pathItems) =>
+                  worktreeMenuItems(worktree, pathItems, options),
+              });
+            }}
             onClick={
               worktree.missing
                 ? undefined

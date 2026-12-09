@@ -132,6 +132,7 @@ export const strings = {
     initRepository: 'Init a Repository',
     init: 'Init',
     cloneInto: 'Clone Into',
+    worktreeFolder: 'Worktree Folder',
     choose: 'Choose',
     openInTerminal: 'Open in Terminal',
     open: 'Open',
@@ -885,6 +886,7 @@ export const strings = {
     create: 'Create',
     createBranch: 'Branch...',
     createTag: 'Tag...',
+    createWorktree: 'Worktree...',
     rename: 'Rename...',
     delete: 'Delete...',
   },
@@ -1130,6 +1132,42 @@ export const strings = {
       labeled('Current', current),
       labeled('To', to),
     ],
+  },
+  worktreeMenu: {
+    remove: 'Remove Worktree...',
+  },
+  worktree: {
+    addTitle: 'Add Worktree',
+    existingBranch: 'Existing branch',
+    newBranch: 'New branch',
+    detachHead: 'Detached HEAD',
+    branchPlaceholder: 'New branch name',
+    branchInUse: 'This branch is already checked out in a worktree',
+    folder: 'Folder',
+    chooseFolder: 'Choose the parent folder for the worktree',
+    name: 'Name',
+    target: 'Target',
+    switchTo: 'Switch to new worktree',
+    create: 'Create',
+    creating: 'Creating...',
+    lockedTip: (folder: string, reason?: string): Sentence =>
+      reason !== undefined && reason !== ''
+        ? sentence`${namedFolder(folder)}\nLocked: ${reason}`
+        : sentence`${namedFolder(folder)}\nLocked`,
+    removeTitle: 'Remove Worktree',
+    removeMessage:
+      'Remove this worktree and delete its folder from disk? Its branch will be kept.',
+    removeMissingMessage:
+      'Remove this missing worktree entry from the repository?',
+    removeLines: (name: string, folder: string): Line[] => [
+      labeled('Worktree', named(name)),
+      labeled('Folder', namedFolder(folder)),
+    ],
+    removeConfirm: 'Remove',
+    forceRemoveTitle: 'Force Remove Worktree',
+    forceRemoveMessage:
+      "This worktree has modified or untracked files. Force remove it and delete its folder? Discarded changes can't be undone, and its branch will be kept.",
+    forceRemoveConfirm: 'Force Remove',
   },
   remoteConfirm: {
     forcePushTitle: 'Force Push',
@@ -2459,6 +2497,22 @@ export const strings = {
       sentence`Couldn't resolve conflict in ${namedFile(file)}. ${reason}`,
     cannotResolveSubmodule: (file: string) =>
       sentence`${namedFile(file)} is a submodule, so ours and theirs can't be applied automatically`,
+    worktreeMissing: 'This worktree no longer exists',
+    cannotRemoveMainWorktree: "The main worktree can't be removed",
+    cannotRemoveLastWorktree:
+      "The last worktree of a bare repository can't be removed",
+    worktreeDirtyNotRemoved: (name: string) =>
+      sentence`${named(name)} has modified or untracked files, so it wasn't removed`,
+    worktreeBranchInUse: (name: string) =>
+      sentence`${named(name)} is already checked out in another worktree`,
+    worktreeLocked: (name: string, reason?: string) =>
+      reason !== undefined && reason !== ''
+        ? sentence`${named(name)} is locked: ${reason}`
+        : sentence`${named(name)} is locked, so it wasn't removed`,
+    couldNotAddWorktree: (folder: string, reason: Sentence) =>
+      sentence`Couldn't add worktree in ${namedFolder(folder)}. ${reason}`,
+    couldNotRemoveWorktree: (name: string, reason: Sentence) =>
+      sentence`Couldn't remove worktree ${named(name)}. ${reason}`,
     upToDate: (version: string) => `${brand.name} ${version} is up to date`,
     downloadingUpdate: (version: string) =>
       `Downloading ${brand.name} ${version}`,
@@ -2816,6 +2870,12 @@ export const strings = {
     resetFailed: (commit: string) => `Resetting to ${commit} failed`,
     resolveConflictFailed: (path: string) =>
       `Resolving conflict in ${path} failed`,
+    addedWorktree: (folder: string) => `Added worktree at ${folder}`,
+    addWorktreeFailed: (folder: string) =>
+      `Adding worktree at ${folder} failed`,
+    removedWorktree: (folder: string) => `Removed worktree at ${folder}`,
+    removeWorktreeFailed: (folder: string) =>
+      `Removing worktree at ${folder} failed`,
     terminalHostStopped: (code: number) =>
       `The terminal process stopped with exit code ${code}`,
     terminalHost: (line: string) => `Terminal process: ${line}`,

@@ -40,6 +40,7 @@ import { Committing } from './committing';
 import { RefManagement } from './refManagement';
 import { StashManagement } from './stashManagement';
 import { HistoryManagement } from './historyManagement';
+import { WorktreeManagement } from './worktreeManagement';
 import { WorktreeQueue } from './worktreeQueue';
 import type { GitLocator } from './gitLocator';
 
@@ -261,6 +262,16 @@ export function buildParts(
         worktrees.loadWorktrees(session, repository),
     },
   );
+  const worktreeManagement = new WorktreeManagement(remote, {
+    host,
+    watching,
+    worktrees,
+    repositoryOpening,
+    tabStates,
+    tabState: (root) => contexts.tabState(root),
+    knownRoot: (root) => sessions.knownRoot(root),
+    sendTabs: (session) => posts.sendTabs(session),
+  });
   const fileViews = new FileViews(gitPath, host.viewedFiles, shell, sessions);
   const diffImages = new DiffImages(log, gitPath, shell, tabStates);
   const inits = new Inits(log, gitPath, repositoryOpening);
@@ -330,6 +341,8 @@ export function buildParts(
     refManagement,
     stashManagement,
     historyManagement,
+    worktrees,
+    worktreeManagement,
     save,
   });
   return {

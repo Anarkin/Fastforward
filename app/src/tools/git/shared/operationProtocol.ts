@@ -48,6 +48,10 @@ const dirtyCheckoutActions = ['stash', 'stash-and-pop'] as const;
 
 export type DirtyCheckoutAction = (typeof dirtyCheckoutActions)[number];
 
+const worktreeAddModes = ['existing', 'new', 'detach'] as const;
+
+export type WorktreeAddMode = (typeof worktreeAddModes)[number];
+
 const carryCheckoutTargetDecoder = tagged(
   'kind',
   kinded('branch', { name: text({ max: maxRefName }) }),
@@ -178,5 +182,30 @@ export const operationTabVariants = [
     root: text(),
     path: pathAskedSchema,
     side: oneOf(conflictSides),
+  }),
+  typed('chooseWorktreeFolder', {
+    root: text(),
+    folder: optional(text()),
+  }),
+  typed('checkWorktreeTarget', {
+    root: text(),
+    folder: text(),
+    name: text(),
+  }),
+  typed('addWorktree', {
+    root: text(),
+    folder: text(),
+    name: text(),
+    mode: oneOf(worktreeAddModes),
+    commit: optional(text({ max: 64 })),
+    branch: optional(text({ max: maxRefName })),
+    trackRemote: optional(text({ max: maxRefName })),
+    switchTo: flag(),
+    request: optional(count({ min: 1, integer: true })),
+  }),
+  typed('removeWorktree', {
+    root: text(),
+    targetRoot: text(),
+    force: optional(flag()),
   }),
 ] as const;

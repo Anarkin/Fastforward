@@ -37,6 +37,14 @@ function worktreeInfos(worktrees: readonly Worktree[]): WorktreeInfo[] {
       folder: path.basename(worktree.path),
       main: main && index === 0,
       missing: worktree.missing,
+      ...(worktree.locked === true
+        ? {
+            locked: true,
+            ...(worktree.lockReason !== undefined
+              ? { lockReason: worktree.lockReason }
+              : {}),
+          }
+        : {}),
     }));
 }
 
@@ -132,16 +140,21 @@ export class Worktrees {
     this.commitSearch.commitSearches.get(root)?.abort();
   }
 
-  private async listedWorktrees(
-    repository: string,
-  ): Promise<Worktree[] | undefined> {
-    const known = [
+  knownPaths(repository: string, extra: readonly string[] = []): string[] {
+    return [
       repository,
       this.storage.worktreeOf(repository),
       ...(this.worktreeLists.get(repository) ?? []).map(
         (worktree) => worktree.root,
       ),
+      ...extra,
     ];
+  }
+
+  private async listedWorktrees(
+    repository: string,
+  ): Promise<Worktree[] | undefined> {
+    const known = this.knownPaths(repository);
     const listed = await this.worktreesOf(repository, known).then(
       (worktrees) => ({ worktrees }),
       (error: unknown) => ({ error }),

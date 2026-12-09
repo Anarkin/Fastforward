@@ -602,8 +602,8 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Worktrees
 - ✅ Switch worktrees
 - ✅ Branches in other worktrees
-- ❌ Add
-- ❌ Remove
+- ✅ Add — From any commit or ref as an existing branch, new branch, or detached HEAD
+- ✅ Remove — Safe remove first, then prompts to force remove if dirty; cleans up missing entries
 - ❌ Lock and move
 
 ### Submodules and large files

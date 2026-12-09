@@ -35,6 +35,10 @@ export function needsNoWholeHistory(
     case 'revert':
     case 'reset':
     case 'resolveConflict':
+    case 'chooseWorktreeFolder':
+    case 'checkWorktreeTarget':
+    case 'addWorktree':
+    case 'removeWorktree':
     case 'prefetchDiff':
     case 'prefetchTexts':
     case 'stage':

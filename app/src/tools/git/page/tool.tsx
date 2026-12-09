@@ -14,6 +14,7 @@ import { repositoryMenuItems } from './repositoryMenu';
 import { ConfirmPopup } from '../../../lib/page/confirmPopup';
 import { PromptPopup } from '../../../lib/page/promptPopup';
 import { ignoresRefCase, renameBranchProblem } from '../shared/refValidation';
+import { AddWorktreePopup } from './addWorktreePopup';
 import { ClonePopup } from './clonePopup';
 import { CommitPopup } from './commitPopup';
 import { CreateBranchPopup } from './createBranchPopup';
@@ -88,6 +89,13 @@ function GitPopups() {
       )}
       {refModal?.kind === 'createTag' && (
         <CreateTagPopup
+          key={`${refModal.commit}:${refModal.fromRef ?? ''}`}
+          modal={refModal}
+          platform={platform}
+        />
+      )}
+      {refModal?.kind === 'addWorktree' && (
+        <AddWorktreePopup
           key={`${refModal.commit}:${refModal.fromRef ?? ''}`}
           modal={refModal}
           platform={platform}

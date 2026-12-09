@@ -51,10 +51,15 @@ export function gitToolOf({
                 title: strings.app.initRepository,
                 buttonLabel: strings.app.init,
               }
-            : {
-                title: strings.app.cloneInto,
-                buttonLabel: strings.app.choose,
-              }),
+            : purpose === 'worktree'
+              ? {
+                  title: strings.app.worktreeFolder,
+                  buttonLabel: strings.app.choose,
+                }
+              : {
+                  title: strings.app.cloneInto,
+                  buttonLabel: strings.app.choose,
+                }),
           ...(from !== undefined && { defaultPath: from }),
           properties: ['openDirectory', 'createDirectory'],
         });

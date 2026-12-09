@@ -54,6 +54,7 @@ import {
   type RebaseMode,
   type ResetMode,
   type StashMode,
+  type WorktreeAddMode,
 } from './operationProtocol';
 import { isColumnWidths } from './settings';
 
@@ -71,6 +72,7 @@ export {
   type RebaseMode,
   type ResetMode,
   type StashMode,
+  type WorktreeAddMode,
 };
 
 export const viewVersion = 1;
@@ -220,6 +222,8 @@ export interface WorktreeInfo {
   readonly folder: string;
   readonly main: boolean;
   readonly missing: boolean;
+  readonly locked?: boolean;
+  readonly lockReason?: string;
 }
 
 export interface RepositoryState {
@@ -524,6 +528,19 @@ export type GitToWebview =
       readonly type: 'confirmDirtyCheckout';
       readonly root: string;
       readonly target: CarryCheckoutTarget;
+    }
+  | {
+      readonly type: 'confirmForceRemoveWorktree';
+      readonly root: string;
+      readonly targetRoot: string;
+      readonly name: string;
+    }
+  | { readonly type: 'worktreeFolder'; readonly folder: string }
+  | {
+      readonly type: 'worktreeTarget';
+      readonly folder: string;
+      readonly name: string;
+      readonly problem?: Sentence;
     }
   | ({ readonly type: 'lastFetch' } & LastFetch)
   | { readonly type: 'applyingSolo'; readonly running: boolean }

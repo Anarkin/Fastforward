@@ -5,13 +5,19 @@ import type {
   GitToWebviewOf,
   StashMode,
   TabMessage,
+  WorktreeAddMode,
 } from '../shared/protocol';
+import type { ChosenFolder, CloneTarget } from './cloneForm';
 import {
   refAskMessage,
   refConfirmContent,
+  type AddWorktreeSource,
   type RefAsk,
   type RefModal,
 } from './refAsk';
+import { startAfter } from './startAfter';
+
+const worktreeCheckDelay = 120;
 
 export interface RefSource {
   readonly refAsk: RefAsk | undefined;
@@ -19,6 +25,8 @@ export interface RefSource {
   readonly refBusy: boolean;
   readonly refRequest: number;
   readonly refError: Sentence | undefined;
+  readonly worktreeFolder: ChosenFolder | undefined;
+  readonly worktreeTarget: CloneTarget | undefined;
 }
 
 export const refDefaults: RefSource = {
@@ -27,6 +35,8 @@ export const refDefaults: RefSource = {
   refBusy: false,
   refRequest: 0,
   refError: undefined,
+  worktreeFolder: undefined,
+  worktreeTarget: undefined,
 };
 
 interface CreateStashInput {
@@ -36,15 +46,29 @@ interface CreateStashInput {
   readonly keepIndex: boolean;
 }
 
+interface AddWorktreeInput {
+  readonly folder: string;
+  readonly name: string;
+  readonly mode: WorktreeAddMode;
+  readonly commit?: string | undefined;
+  readonly branch?: string | undefined;
+  readonly trackRemote?: string | undefined;
+  readonly switchTo: boolean;
+}
+
 export interface RefActions {
   readonly openCreateBranch: (commit: string, fromRef?: string) => void;
   readonly openCreateTag: (commit: string, fromRef?: string) => void;
+  readonly openAddWorktree: (source: AddWorktreeSource) => void;
   readonly openRenameBranch: (name: string) => void;
   readonly openCreateStash: () => void;
   readonly openStashBranch: (stashName: string, stashCommit: string) => void;
   readonly setRenameTyped: (typed: KeptTyped) => void;
   readonly closeRefModal: () => void;
   readonly clearRefError: () => void;
+  readonly chooseWorktreeFolder: (folder: string) => void;
+  readonly checkWorktreeTarget: (folder: string, name: string) => () => void;
+  readonly addWorktree: (ask: AddWorktreeInput) => void;
   readonly createBranch: (
     name: string,
     commit: string,
@@ -71,6 +95,7 @@ export interface RefMenuContext {
   readonly operating: boolean;
   readonly openCreateBranch: (commit: string, fromRef?: string) => void;
   readonly openCreateTag: (commit: string, fromRef?: string) => void;
+  readonly openAddWorktree: (source: AddWorktreeSource) => void;
   readonly openRenameBranch: (name: string) => void;
   readonly askRef: (ask: RefAsk) => void;
 }
@@ -122,6 +147,7 @@ export function refMenuContextOf(state: RefSliceState): RefMenuContext {
     operating: state.tab.operating,
     openCreateBranch: state.openCreateBranch,
     openCreateTag: state.openCreateTag,
+    openAddWorktree: state.openAddWorktree,
     openRenameBranch: state.openRenameBranch,
     askRef: state.askRef,
   };
@@ -160,6 +186,18 @@ export function refSlice<S extends RefSliceState>(
         refModal: { kind: 'createTag', commit, fromRef },
         refBusy: false,
         refError: undefined,
+      }));
+    },
+    openAddWorktree: (source) => {
+      if (get().tab.root === undefined) {
+        return;
+      }
+      set(() => ({
+        refModal: { kind: 'addWorktree', ...source },
+        refBusy: false,
+        refError: undefined,
+        worktreeFolder: undefined,
+        worktreeTarget: undefined,
       }));
     },
     openRenameBranch: (name) => {
@@ -203,11 +241,54 @@ export function refSlice<S extends RefSliceState>(
         refModal: undefined,
         refBusy: false,
         refError: undefined,
+        worktreeFolder: undefined,
+        worktreeTarget: undefined,
       })),
     clearRefError: () =>
       set((state) =>
         state.refError === undefined ? state : { refError: undefined },
       ),
+    chooseWorktreeFolder: (folder) =>
+      postTab({ type: 'chooseWorktreeFolder', folder }),
+    checkWorktreeTarget: (folder, name) => {
+      set((state) =>
+        state.worktreeTarget?.folder === folder &&
+        state.worktreeTarget.name === name
+          ? state
+          : { worktreeTarget: { folder, name } },
+      );
+      return startAfter(worktreeCheckDelay, () => {
+        postTab({ type: 'checkWorktreeTarget', folder, name });
+        return () => undefined;
+      });
+    },
+    addWorktree: ({
+      folder,
+      name,
+      mode,
+      commit,
+      branch,
+      trackRemote,
+      switchTo,
+    }) => {
+      const state = get();
+      if (state.tab.root === undefined || state.refBusy) {
+        return;
+      }
+      const request = state.refRequest + 1;
+      set(() => ({ refBusy: true, refRequest: request, refError: undefined }));
+      postTab({
+        type: 'addWorktree',
+        folder,
+        name,
+        mode,
+        ...(commit !== undefined && commit !== '' && { commit }),
+        ...(branch !== undefined && branch !== '' && { branch }),
+        ...(trackRemote !== undefined && trackRemote !== '' && { trackRemote }),
+        switchTo,
+        request,
+      });
+    },
     createBranch: (name, commit, checkout) => {
       const state = get();
       if (state.tab.root === undefined || state.refBusy) {

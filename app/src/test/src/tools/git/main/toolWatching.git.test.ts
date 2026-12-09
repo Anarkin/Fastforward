@@ -285,4 +285,78 @@ suite('Git tool watching the folder of a tab', () => {
     await ready;
     await idleOnlyOnceOpened(opened.view, held);
   });
+
+  test('ignores AbortError when watching startup is aborted', async () => {
+    const firstStarted = gate();
+    let calls = 0;
+    const opened = await openView(log, [repository.root], {
+      ready: false,
+      watched: true,
+    });
+    stubMethod(
+      opened.view,
+      'startWatching',
+      async (_original, _context, _session, rawSignal) => {
+        calls += 1;
+        if (calls === 1) {
+          await firstStarted.opened;
+          assert.ok(rawSignal instanceof AbortSignal);
+          rawSignal.throwIfAborted();
+        }
+        return { dispose: () => Promise.resolve() };
+      },
+    );
+    try {
+      const firstReady = opened.connection.receive({ type: 'ready' });
+      await waitFor(() => calls === 1, 'first watch start');
+      await opened.connection.receive({ type: 'ready' });
+      firstStarted.open();
+      await firstReady;
+      await opened.view.idle();
+      assert.strictEqual(calls, 2);
+    } finally {
+      opened.connection.dispose();
+    }
+  });
+
+  test('disposes a late watcher without displacing a newer watcher on the same session', async () => {
+    const firstStarted = gate();
+    let firstDisposed = false;
+    let secondDisposed = false;
+    let calls = 0;
+    const opened = await openView(log, [repository.root], {
+      ready: false,
+      watched: true,
+    });
+    stubMethod(opened.view, 'startWatching', async () => {
+      calls += 1;
+      if (calls === 1) {
+        await firstStarted.opened;
+        return {
+          dispose: () => {
+            firstDisposed = true;
+            return Promise.resolve();
+          },
+        };
+      }
+      return {
+        dispose: () => {
+          secondDisposed = true;
+          return Promise.resolve();
+        },
+      };
+    });
+    try {
+      const firstReady = opened.connection.receive({ type: 'ready' });
+      await waitFor(() => calls === 1, 'first watch start');
+      await opened.connection.receive({ type: 'ready' });
+      firstStarted.open();
+      await firstReady;
+      await opened.view.idle();
+      assert.strictEqual(firstDisposed, true);
+      assert.strictEqual(secondDisposed, false);
+    } finally {
+      opened.connection.dispose();
+    }
+  });
 });

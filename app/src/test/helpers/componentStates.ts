@@ -205,6 +205,16 @@ export const componentStates: Readonly<Record<string, string>> = {
     'made once: a timer made once to show the lines of bubbles of the commits off the view once the room of a line has rested',
   'tools/git/page/commitPointer.ts tipped':
     'a moment: the target of a tooltip under the pointer, the one element the commit list holds, found anew as the pointer moves',
+  'tools/git/page/addWorktreePopup.tsx branch':
+    'a moment: typed in the modal Add Worktree dialog, reset whenever the dialog opens anew',
+  'tools/git/page/addWorktreePopup.tsx folder':
+    'a moment: typed in the modal Add Worktree dialog, reset whenever the dialog opens anew',
+  'tools/git/page/addWorktreePopup.tsx mode':
+    'a moment: whether the modal Add Worktree dialog checks out an existing branch, creates a new branch, or detaches HEAD, reset whenever the dialog opens anew',
+  'tools/git/page/addWorktreePopup.tsx name':
+    'a moment: typed in the modal Add Worktree dialog, reset whenever the dialog opens anew',
+  'tools/git/page/addWorktreePopup.tsx switchTo':
+    'a moment: whether the modal Add Worktree dialog switches to the new worktree, reset whenever the dialog opens anew',
   'tools/git/page/createBranchPopup.tsx checkout':
     'a moment: whether the modal Create Branch dialog checks out the new branch, reset whenever the dialog opens anew',
   'tools/git/page/createBranchPopup.tsx name':

@@ -25,6 +25,8 @@ import type { Committing } from './committing';
 import type { RefManagement } from './refManagement';
 import type { StashManagement } from './stashManagement';
 import type { HistoryManagement } from './historyManagement';
+import type { Worktrees } from './worktrees';
+import type { WorktreeManagement } from './worktreeManagement';
 
 export interface GitMessageDeps {
   readonly storage: GitStorage;
@@ -51,6 +53,8 @@ export interface GitMessageDeps {
   readonly refManagement: RefManagement;
   readonly stashManagement: StashManagement;
   readonly historyManagement: HistoryManagement;
+  readonly worktrees: Worktrees;
+  readonly worktreeManagement: WorktreeManagement;
   readonly save: (saving: Promise<void>) => void;
 }
 
@@ -187,6 +191,20 @@ export class GitMessages {
           .get(sessions.knownRoot(message.root))
           ?.abort();
         return;
+      case 'removeWorktree': {
+        const repository = sessions.activeRepositoryIn(session);
+        if (
+          repository !== undefined &&
+          sessions.isActiveIn(session, message.root)
+        ) {
+          await this.deps.worktreeManagement.removeFromSession(
+            session,
+            repository,
+            message,
+          );
+        }
+        return;
+      }
       default:
         if (sessions.isActiveIn(session, message.root)) {
           await this.handleTab(message, session);
@@ -203,7 +221,8 @@ export class GitMessages {
           | 'setSolo'
           | 'scrolled'
           | 'searchCommits'
-          | 'stopCommitSearch';
+          | 'stopCommitSearch'
+          | 'removeWorktree';
       }
     >,
     session: Session,
@@ -222,6 +241,8 @@ export class GitMessages {
       refManagement,
       stashManagement,
       historyManagement,
+      worktrees,
+      worktreeManagement,
     } = this.deps;
     const context = await contexts.context(session);
     if (!context) {
@@ -250,7 +271,10 @@ export class GitMessages {
         }
         break;
       case 'refresh':
-        await refreshes.refresh(context);
+        await Promise.all([
+          refreshes.refresh(context),
+          worktrees.loadWorktrees(session, context.repository),
+        ]);
         break;
       case 'checkout':
       case 'fetch':
@@ -316,6 +340,11 @@ export class GitMessages {
       case 'revert':
       case 'reset':
         await historyManagement.receive(context, message, picked);
+        break;
+      case 'chooseWorktreeFolder':
+      case 'checkWorktreeTarget':
+      case 'addWorktree':
+        await worktreeManagement.receive(context, message);
         break;
       case 'viewFile':
         await fileViews.viewFile(

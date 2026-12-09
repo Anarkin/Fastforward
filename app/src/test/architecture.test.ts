@@ -588,6 +588,7 @@ suite('Architecture', () => {
         'tools/commander/page/searchPopup.tsx',
         'tools/commander/page/transferPopup.tsx',
         'tools/editor/page/findBar.tsx',
+        'tools/git/page/addWorktreePopup.tsx',
         'tools/git/page/clonePopup.tsx',
         'tools/git/page/commitPopup.tsx',
         'tools/git/page/createBranchPopup.tsx',

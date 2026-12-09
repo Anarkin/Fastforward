@@ -1,3 +1,4 @@
+import { sameRoot } from '../../../lib/main/paths';
 import { strings } from '../../../lib/shared/strings';
 import { stopGitByInput } from './gitProcesses';
 import { GitOutput } from './gitOutput';
@@ -9,6 +10,7 @@ const runningGitTimeout = 30_000;
 export class RunningGit {
   private queue: Promise<unknown> = Promise.resolve();
   private readonly output: GitOutput;
+  private readonly closed: Promise<void>;
   private alive = true;
   private pending = 0;
   private lastAnswered = Date.now();
@@ -19,11 +21,14 @@ export class RunningGit {
     private readonly folder = '',
   ) {
     this.output = new GitOutput(child.stdout);
+    const done = Promise.withResolvers<void>();
+    this.closed = done.promise;
     child.stderr.resume();
     child.stdin.on('error', () => undefined);
     const ended = () => {
       this.alive = false;
       this.output.end(new Error(strings.errors.runningGitEnded));
+      done.resolve();
     };
     child.on('close', ended);
     child.on('error', ended);
@@ -110,17 +115,20 @@ export class RunningGit {
   }
 
   stop(): void {
+    void this.stopAndWait();
+  }
+
+  stopAndWait(): Promise<void> {
     if (!this.alive) {
-      return;
+      return this.closed;
     }
     this.alive = false;
     this.output.end(new Error(strings.errors.runningGitEnded));
     if (!this.answering) {
-      void stopGitByInput(this.child);
-      return;
+      return stopGitByInput(this.child).then(() => this.closed);
     }
     this.child.stdin.end();
-    void this.child.stop();
+    return this.child.stop().then(() => this.closed);
   }
 }
 
@@ -253,24 +261,33 @@ export class RunningGits {
   }
 
   stopIn(cwd: string): void {
+    void this.stopInAndWait(cwd);
+  }
+
+  stopInAndWait(cwd: string): Promise<void> {
+    const stopping: Promise<void>[] = [];
     for (const [key, kept] of this.kept) {
-      if (kept.cwd === cwd) {
-        this.forget(key);
+      if (sameRoot(kept.cwd, cwd)) {
+        stopping.push(this.forgetAndWait(key));
       }
     }
+    return Promise.all(stopping).then(() => undefined);
   }
 
   private forget(key: string): void {
+    void this.forgetAndWait(key);
+  }
+
+  private forgetAndWait(key: string): Promise<void> {
     const kept = this.kept.get(key);
     if (kept === undefined) {
-      return;
+      return Promise.resolve();
     }
     this.kept.delete(key);
     clearTimeout(kept.idle);
     if (kept.started !== undefined) {
-      kept.started.stop();
-      return;
+      return kept.started.stopAndWait();
     }
-    void kept.git.then((git) => git?.stop());
+    return kept.git.then((git) => git?.stopAndWait());
   }
 }

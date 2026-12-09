@@ -68,7 +68,7 @@ export type Fetched =
   | { readonly failed: false; readonly changed: boolean }
   | { readonly failed: true; readonly error: unknown };
 
-export type FolderPurpose = 'init' | 'clone';
+export type FolderPurpose = 'init' | 'clone' | 'worktree';
 
 export interface GitHost {
   readonly viewedFiles: string;

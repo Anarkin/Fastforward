@@ -13,6 +13,8 @@ export interface Worktree {
   readonly branch: string | undefined;
   readonly bare: boolean;
   readonly missing: boolean;
+  readonly locked?: boolean;
+  readonly lockReason?: string;
 }
 
 export interface Location {
@@ -221,6 +223,8 @@ export function parseWorktrees(output: string): Worktree[] {
       return [];
     }
     const head = fields.get('HEAD');
+    const locked = fields.has('locked');
+    const lockReason = fields.get('locked');
     return [
       {
         path: path.resolve(folder),
@@ -228,6 +232,14 @@ export function parseWorktrees(output: string): Worktree[] {
         branch: fields.get('branch')?.replace(/^refs\/heads\//, ''),
         bare: fields.has('bare'),
         missing: fields.has('prunable'),
+        ...(locked
+          ? {
+              locked: true,
+              ...(lockReason !== undefined && lockReason !== ''
+                ? { lockReason }
+                : {}),
+            }
+          : {}),
       },
     ];
   });

@@ -67,7 +67,26 @@ export type RefAsk =
       readonly commit: string;
       readonly mode: ResetMode;
       readonly current: Value;
+    }
+  | {
+      readonly kind: 'removeWorktree';
+      readonly targetRoot: string;
+      readonly name: string;
+      readonly missing: boolean;
+    }
+  | {
+      readonly kind: 'forceRemoveWorktree';
+      readonly targetRoot: string;
+      readonly name: string;
     };
+
+export interface AddWorktreeSource {
+  readonly commit: string;
+  readonly fromRef?: string | undefined;
+  readonly refKind?: 'branch' | 'remote' | 'tag' | undefined;
+  readonly remote?: string | undefined;
+  readonly branchInUse?: boolean | undefined;
+}
 
 export type RefModal =
   | {
@@ -80,6 +99,7 @@ export type RefModal =
       readonly commit: string;
       readonly fromRef?: string | undefined;
     }
+  | ({ readonly kind: 'addWorktree' } & AddWorktreeSource)
   | {
       readonly kind: 'renameBranch';
       readonly name: string;
@@ -253,6 +273,22 @@ export function refConfirmContent(ask: RefAsk): RefConfirm {
             ? strings.historyConfirm.resetHardConfirm
             : strings.historyConfirm.resetConfirm,
       };
+    case 'removeWorktree':
+      return {
+        title: strings.worktree.removeTitle,
+        message: ask.missing
+          ? strings.worktree.removeMissingMessage
+          : strings.worktree.removeMessage,
+        lines: strings.worktree.removeLines(ask.name, ask.targetRoot),
+        confirm: strings.worktree.removeConfirm,
+      };
+    case 'forceRemoveWorktree':
+      return {
+        title: strings.worktree.forceRemoveTitle,
+        message: strings.worktree.forceRemoveMessage,
+        lines: strings.worktree.removeLines(ask.name, ask.targetRoot),
+        confirm: strings.worktree.forceRemoveConfirm,
+      };
     default:
       return ask satisfies never;
   }
@@ -288,6 +324,14 @@ export function refAskMessage(ask: RefAsk): TabMessage {
       return { type: 'revert', commit: ask.commit };
     case 'reset':
       return { type: 'reset', commit: ask.commit, mode: ask.mode };
+    case 'removeWorktree':
+      return { type: 'removeWorktree', targetRoot: ask.targetRoot };
+    case 'forceRemoveWorktree':
+      return {
+        type: 'removeWorktree',
+        targetRoot: ask.targetRoot,
+        force: true,
+      };
     default:
       return ask satisfies never;
   }
