@@ -16,6 +16,57 @@ import { splitNul } from './splitNul';
 const literalPathspecs: NodeJS.ProcessEnv = { GIT_LITERAL_PATHSPECS: '1' };
 const trimmedByWindows = /[. ]$/;
 const newFileModeMarker = Buffer.from('\nnew file mode ');
+const gitlinkMode = '160000';
+
+interface RawDiffEntry {
+  readonly path: string;
+  readonly status: string;
+  readonly submodule: boolean;
+}
+
+function parseRawDiffZ(output: string): RawDiffEntry[] {
+  const parts = splitNul(output);
+  const entries: RawDiffEntry[] = [];
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const header = parts[i];
+    const file = parts[i + 1];
+    if (!header.startsWith(':') || file === '') {
+      continue;
+    }
+    const [oldMode, newMode, , , status = ''] = header.slice(1).split(' ');
+    entries.push({
+      path: file,
+      status,
+      submodule: oldMode === gitlinkMode || newMode === gitlinkMode,
+    });
+  }
+  return entries;
+}
+
+function parseStagedZ(output: string): {
+  readonly files: string[];
+  readonly submodules: Set<string>;
+} {
+  const files = new Set<string>();
+  const submodules = new Set<string>();
+  for (const entry of splitNul(output)) {
+    const tab = entry.indexOf('\t');
+    if (tab === -1) {
+      continue;
+    }
+    const file = entry.slice(tab + 1);
+    if (file === '') {
+      continue;
+    }
+    const mode = entry.slice(0, entry.indexOf(' '));
+    if (mode === gitlinkMode) {
+      submodules.add(file);
+    } else {
+      files.add(file);
+    }
+  }
+  return { files: [...files], submodules };
+}
 
 export interface DiscardLinesAsk {
   readonly path: string;
@@ -54,7 +105,7 @@ async function trashTargets(
     const exists = await lstatFollowingNoLink(root, full).catch(
       () => undefined,
     );
-    if (exists === undefined) {
+    if (exists === undefined || exists.isDirectory()) {
       continue;
     }
     if (binTrims(full, process.platform)) {
@@ -85,9 +136,14 @@ async function discardUnstagedScope(
   const tail = scope === undefined ? [] : ['--', ...scope];
   const [unmerged, modifiedRaw, untrackedRaw] = await Promise.all([
     unmergedSet(gitPath, root, scope),
-    runGit(gitPath, root, ['diff', '--ours', '--name-only', '-z', ...tail], {
-      env: literalPathspecs,
-    }),
+    runGit(
+      gitPath,
+      root,
+      ['diff', '--ours', '--no-renames', '--raw', '-z', ...tail],
+      {
+        env: literalPathspecs,
+      },
+    ),
     runGit(
       gitPath,
       root,
@@ -95,11 +151,26 @@ async function discardUnstagedScope(
       { env: literalPathspecs },
     ),
   ]);
-  const toRestore = splitNul(modifiedRaw).filter(
-    (entry) => entry !== '' && !unmerged.has(entry),
+  const modifiedEntries = parseRawDiffZ(modifiedRaw);
+  const submodules = new Set(
+    modifiedEntries
+      .filter((entry) => entry.submodule)
+      .map((entry) => entry.path),
   );
+  const toRestore = modifiedEntries
+    .filter(
+      (entry) =>
+        !entry.submodule &&
+        !submodules.has(entry.path) &&
+        !unmerged.has(entry.path),
+    )
+    .map((entry) => entry.path);
   const toTrash = splitNul(untrackedRaw).filter(
-    (entry) => entry !== '' && !entry.endsWith('/') && !unmerged.has(entry),
+    (entry) =>
+      entry !== '' &&
+      !entry.endsWith('/') &&
+      !unmerged.has(entry) &&
+      !submodules.has(entry),
   );
   const targets = await trashTargets(root, toTrash);
   for (const full of targets) {
@@ -160,12 +231,20 @@ export async function discardAllChanges(
     (entry) => entry !== '' && !entry.endsWith('/') && !unmerged.has(entry),
   );
   if (head === undefined) {
-    const indexedRaw = await runGit(gitPath, root, ['ls-files', '-z']);
-    const indexed = splitNul(indexedRaw).filter(
-      (entry) => entry !== '' && !unmerged.has(entry),
+    const stagedRaw = await runGit(gitPath, root, [
+      'ls-files',
+      '--stage',
+      '-z',
+    ]);
+    const staged = parseStagedZ(stagedRaw);
+    const indexed = staged.files.filter(
+      (entry) => !unmerged.has(entry) && !staged.submodules.has(entry),
     );
-    const targets = await trashTargets(root, [...indexed, ...untracked]);
-    if (unmerged.size === 0) {
+    const safeUntracked = untracked.filter(
+      (entry) => !staged.submodules.has(entry),
+    );
+    const targets = await trashTargets(root, [...indexed, ...safeUntracked]);
+    if (unmerged.size === 0 && staged.submodules.size === 0) {
       await runGit(gitPath, root, ['read-tree', '--empty'], { writes: true });
     } else if (indexed.length > 0) {
       await runGit(
@@ -193,49 +272,43 @@ export async function discardAllChanges(
     return;
   }
 
-  const [addedRaw, addedHeadRaw, cachedRaw, worktreeRaw] = await Promise.all([
-    runGit(gitPath, root, [
-      'diff',
-      '--cached',
-      '--no-renames',
-      '--diff-filter=A',
-      '--name-only',
-      '-z',
-    ]),
-    runGit(gitPath, root, [
-      'diff',
-      '--no-renames',
-      '--diff-filter=A',
-      '--name-only',
-      '-z',
-      'HEAD',
-    ]),
-    runGit(gitPath, root, [
-      'diff',
-      '--cached',
-      '--no-renames',
-      '--name-only',
-      '-z',
-    ]),
-    runGit(gitPath, root, [
-      'diff',
-      '--no-renames',
-      '--name-only',
-      '-z',
-      'HEAD',
-    ]),
+  const [cachedRaw, worktreeRaw] = await Promise.all([
+    runGit(gitPath, root, ['diff', '--cached', '--no-renames', '--raw', '-z']),
+    runGit(gitPath, root, ['diff', '--no-renames', '--raw', '-z', 'HEAD']),
   ]);
+  const diffEntries = [
+    ...parseRawDiffZ(cachedRaw),
+    ...parseRawDiffZ(worktreeRaw),
+  ];
+  const submodules = new Set(
+    diffEntries.filter((entry) => entry.submodule).map((entry) => entry.path),
+  );
   const addedInIndex = new Set(
-    [...splitNul(addedRaw), ...splitNul(addedHeadRaw)].filter(
-      (entry) => entry !== '' && !unmerged.has(entry),
-    ),
+    diffEntries
+      .filter(
+        (entry) =>
+          entry.status === 'A' &&
+          !entry.submodule &&
+          !submodules.has(entry.path) &&
+          !unmerged.has(entry.path),
+      )
+      .map((entry) => entry.path),
   );
   const inHeadChanged = [
-    ...new Set([...splitNul(cachedRaw), ...splitNul(worktreeRaw)]),
-  ].filter(
-    (entry) => entry !== '' && !unmerged.has(entry) && !addedInIndex.has(entry),
-  );
-  const targets = await trashTargets(root, [...addedInIndex, ...untracked]);
+    ...new Set(
+      diffEntries
+        .filter(
+          (entry) =>
+            !entry.submodule &&
+            !submodules.has(entry.path) &&
+            !unmerged.has(entry.path) &&
+            !addedInIndex.has(entry.path),
+        )
+        .map((entry) => entry.path),
+    ),
+  ];
+  const safeUntracked = untracked.filter((entry) => !submodules.has(entry));
+  const targets = await trashTargets(root, [...addedInIndex, ...safeUntracked]);
   if (addedInIndex.size > 0) {
     await runGit(
       gitPath,

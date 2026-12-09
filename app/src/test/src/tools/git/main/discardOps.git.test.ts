@@ -21,6 +21,13 @@ function trashRecorder() {
   return { trashed, trashItem };
 }
 
+async function makeNestedRepo(at: string) {
+  const nested = await tempRepository(at);
+  await nested.git('config', 'core.autocrlf', 'false');
+  await nested.commit('sub1', { 'lib.txt': 'v1\n' });
+  return nested;
+}
+
 describe('discardOps', () => {
   let folder: string;
 
@@ -388,5 +395,158 @@ describe('discardOps', () => {
     assert.strictEqual(binTrims('C:\\repo\\space \\a.txt', 'win32'), true);
     assert.strictEqual(binTrims('C:\\repo\\normal.txt', 'win32'), false);
     assert.strictEqual(binTrims('/repo/trailing.', 'linux'), false);
+  });
+
+  test('leaves staged new submodules and existing submodule updates untouched during discardAllChanges and discardAllUnstaged', async () => {
+    const unborn = await tempRepository(path.join(folder, 'sub-unborn'));
+    await unborn.git('config', 'core.autocrlf', 'false');
+    await makeNestedRepo(path.join(unborn.root, 'vendor', 'lib'));
+    await unborn.git('add', 'vendor/lib');
+    fs.writeFileSync(path.join(unborn.root, 'staged.txt'), 's\n');
+    await unborn.git('add', 'staged.txt');
+    fs.writeFileSync(path.join(unborn.root, 'untracked.txt'), 'u\n');
+
+    const unbornTrash = trashRecorder();
+    await discardAllChanges(unborn.gitPath, unborn.root, unbornTrash.trashItem);
+    assert.strictEqual(
+      fs.readFileSync(
+        path.join(unborn.root, 'vendor', 'lib', 'lib.txt'),
+        'utf8',
+      ),
+      'v1\n',
+    );
+    assert.ok(
+      (await unborn.git('ls-files', '--stage', '--', 'vendor/lib')).startsWith(
+        '160000 ',
+      ),
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(unborn.root, 'staged.txt')),
+      false,
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(unborn.root, 'untracked.txt')),
+      false,
+    );
+    assert.deepStrictEqual(
+      unbornTrash.trashed.toSorted(),
+      [
+        path.join(unborn.root, 'staged.txt'),
+        path.join(unborn.root, 'untracked.txt'),
+      ].toSorted(),
+    );
+
+    const repo = await tempRepository(path.join(folder, 'sub-normal'));
+    await repo.git('config', 'core.autocrlf', 'false');
+    await repo.commit('base', { '.gitignore': '*.log\n', 'app.txt': 'base\n' });
+
+    const existingSub = await makeNestedRepo(
+      path.join(repo.root, 'deps', 'existing'),
+    );
+    await repo.git('add', 'deps/existing');
+    await repo.git('commit', '-m', 'add existing submodule');
+
+    await existingSub.commit('sub2', { 'lib.txt': 'v2\n' });
+    const subV2 = (await existingSub.git('rev-parse', 'HEAD')).trim();
+    await repo.git('add', 'deps/existing');
+    await existingSub.commit('sub3', { 'lib.txt': 'v3\n' });
+
+    await makeNestedRepo(path.join(repo.root, 'vendor', 'fresh'));
+    await repo.git('add', 'vendor/fresh');
+
+    fs.writeFileSync(path.join(repo.root, 'app.txt'), 'dirty\n');
+    fs.writeFileSync(path.join(repo.root, 'extra.txt'), 'extra\n');
+
+    const unstagedTrash = trashRecorder();
+    await discardAllUnstaged(repo.gitPath, repo.root, unstagedTrash.trashItem);
+    assert.strictEqual(
+      fs.readFileSync(path.join(repo.root, 'app.txt'), 'utf8'),
+      'base\n',
+    );
+    assert.strictEqual(fs.existsSync(path.join(repo.root, 'extra.txt')), false);
+    assert.strictEqual(
+      fs.readFileSync(
+        path.join(repo.root, 'deps', 'existing', 'lib.txt'),
+        'utf8',
+      ),
+      'v3\n',
+    );
+    assert.ok(
+      (await repo.git('ls-files', '--stage', '--', 'deps/existing')).includes(
+        subV2,
+      ),
+    );
+
+    fs.writeFileSync(path.join(repo.root, 'app.txt'), 'staged-dirty\n');
+    await repo.git('add', 'app.txt');
+    const allTrash = trashRecorder();
+    await discardAllChanges(repo.gitPath, repo.root, allTrash.trashItem);
+    assert.strictEqual(
+      fs.readFileSync(path.join(repo.root, 'app.txt'), 'utf8'),
+      'base\n',
+    );
+    assert.strictEqual(
+      fs.readFileSync(
+        path.join(repo.root, 'vendor', 'fresh', 'lib.txt'),
+        'utf8',
+      ),
+      'v1\n',
+    );
+    assert.ok(
+      (await repo.git('ls-files', '--stage', '--', 'vendor/fresh')).startsWith(
+        '160000 ',
+      ),
+    );
+    assert.ok(
+      (await repo.git('ls-files', '--stage', '--', 'deps/existing')).includes(
+        subV2,
+      ),
+    );
+    assert.deepStrictEqual(allTrash.trashed, []);
+
+    const pathTrash = trashRecorder();
+    await discardUnstagedPaths(
+      repo.gitPath,
+      repo.root,
+      ['deps/existing'],
+      pathTrash.trashItem,
+    );
+    assert.strictEqual(
+      fs.readFileSync(
+        path.join(repo.root, 'deps', 'existing', 'lib.txt'),
+        'utf8',
+      ),
+      'v3\n',
+    );
+    assert.deepStrictEqual(pathTrash.trashed, []);
+
+    await repo.git('rm', '-f', '--cached', 'deps/existing');
+    const deletedSubTrash = trashRecorder();
+    await discardAllChanges(repo.gitPath, repo.root, deletedSubTrash.trashItem);
+    assert.strictEqual(
+      (await repo.git('ls-files', '--stage', '--', 'deps/existing')).trim(),
+      '',
+    );
+    assert.strictEqual(
+      fs.readFileSync(
+        path.join(repo.root, 'deps', 'existing', 'lib.txt'),
+        'utf8',
+      ),
+      'v3\n',
+    );
+    assert.deepStrictEqual(deletedSubTrash.trashed, []);
+
+    fs.writeFileSync(path.join(repo.root, 'staged-dir'), 'file\n');
+    await repo.git('add', 'staged-dir');
+    fs.unlinkSync(path.join(repo.root, 'staged-dir'));
+    fs.mkdirSync(path.join(repo.root, 'staged-dir'));
+    fs.writeFileSync(path.join(repo.root, 'staged-dir', 'keep.log'), 'keep\n');
+    const dirGuardTrash = trashRecorder();
+    await discardAllChanges(repo.gitPath, repo.root, dirGuardTrash.trashItem);
+    assert.strictEqual(
+      fs.readFileSync(path.join(repo.root, 'staged-dir', 'keep.log'), 'utf8'),
+      'keep\n',
+    );
+    assert.deepStrictEqual(dirGuardTrash.trashed, []);
   });
 });
