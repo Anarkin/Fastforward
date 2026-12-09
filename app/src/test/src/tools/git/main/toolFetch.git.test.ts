@@ -571,7 +571,8 @@ suite('Git tool fetching', () => {
         for (const answer of waiting) {
           answer();
         }
-        await waitFor(() => rounds.length === 1, 'the round to end');
+        await opened.view.idle();
+        assert.deepStrictEqual(rounds, []);
         assert.deepStrictEqual(messages, []);
       });
       assert.strictEqual(gitState(opened.store).get(lastFetchesKey), undefined);
