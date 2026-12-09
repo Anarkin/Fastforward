@@ -187,6 +187,41 @@ export async function inspectChangeFile(
   };
 }
 
+export function mediaFilePaths(
+  folder: string,
+  items: readonly ChangeFileInfo[],
+  skipRelatives?: ReadonlySet<string>,
+): string[] {
+  return items
+    .filter(
+      (item) =>
+        !item.folder &&
+        isMediaFile(item.name) &&
+        skipRelatives?.has(item.relative) !== true,
+    )
+    .map((item) => path.join(folder, item.relative));
+}
+
+export function applyMediaRead(
+  folder: string,
+  items: readonly ChangeFileInfo[],
+  read: ReadonlyMap<string, NonNullable<ChangeFileInfo['media']>>,
+): {
+  readonly items: ChangeFileInfo[];
+  readonly byRelative: Record<string, NonNullable<ChangeFileInfo['media']>>;
+} {
+  const byRelative: Record<string, NonNullable<ChangeFileInfo['media']>> = {};
+  const nextItems = items.map((item) => {
+    const info = read.get(path.join(folder, item.relative));
+    if (info === undefined) {
+      return item;
+    }
+    byRelative[item.relative] = info;
+    return { ...item, media: info };
+  });
+  return { items: nextItems, byRelative };
+}
+
 export async function refreshInspectedItems(
   folder: string,
   items: readonly ChangeFileInfo[],
@@ -194,7 +229,11 @@ export async function refreshInspectedItems(
   reloadMedia: boolean,
   platform: NodeJS.Platform,
   mediaMetadata: MediaMetadataAccess | undefined,
-): Promise<ChangeFileInfo[]> {
+  signal?: AbortSignal,
+): Promise<{
+  readonly items: ChangeFileInfo[];
+  readonly reloaded: ReadonlySet<string>;
+}> {
   const touchedSet = new Set(touched);
   const refreshed = await Promise.all(
     items.map(async (item) => {
@@ -204,32 +243,37 @@ export async function refreshInspectedItems(
       const fresh = await inspectChangeFile(folder, item.relative, platform);
       return {
         ...fresh,
-        ...(item.media !== undefined && !reloadMedia && { media: item.media }),
+        ...(!fresh.folder && item.media !== undefined && { media: item.media }),
       };
     }),
   );
   if (!reloadMedia || mediaMetadata === undefined) {
-    return refreshed;
+    return { items: refreshed, reloaded: new Set() };
   }
-  const mediaPaths = touched
-    .map((relative) => ({
-      relative,
-      full: path.join(folder, relative),
-    }))
-    .filter(({ relative }) => isMediaFile(relativeBaseOf(relative, platform)));
-  if (mediaPaths.length === 0) {
-    return refreshed;
+  const mediaItems = refreshed.filter(
+    (item) =>
+      touchedSet.has(item.relative) && !item.folder && isMediaFile(item.name),
+  );
+  if (mediaItems.length === 0) {
+    return { items: refreshed, reloaded: new Set() };
   }
+  const mediaPaths = mediaItems.map((item) => path.join(folder, item.relative));
   const read = await mediaMetadata
-    .read(mediaPaths.map((entry) => entry.full))
+    .read(mediaPaths, signal)
     .catch(() => undefined);
   if (read === undefined) {
-    return refreshed;
+    return { items: refreshed, reloaded: new Set() };
   }
-  return refreshed.map((item) => {
+  const reloaded = new Set<string>();
+  const nextItems = refreshed.map((item) => {
     const info = read.get(path.join(folder, item.relative));
-    return info === undefined ? item : { ...item, media: info };
+    if (info === undefined) {
+      return item;
+    }
+    reloaded.add(item.relative);
+    return { ...item, media: info };
   });
+  return { items: nextItems, reloaded };
 }
 
 export function refreshRenamedPanes(

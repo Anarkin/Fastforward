@@ -12,7 +12,6 @@ import {
   type RenamePair,
 } from '../shared/changeFiles';
 import { timestampOfDateParts } from '../shared/dateParts';
-import { isMediaFile, type MediaInfo } from '../shared/mediaTypes';
 import { parentFolder, type CommanderToHost } from '../shared/protocol';
 import { isSafeRelative, relativeBaseOf } from '../shared/renamePlan';
 import type { Side } from '../shared/sides';
@@ -23,9 +22,11 @@ import {
   invertedPairs,
 } from './batchRename';
 import {
+  applyMediaRead,
   decodeRecent,
   inspectChangeFile,
   isAbortError,
+  mediaFilePaths,
   nextRecentRenames,
   orderedSessionItems,
   recentStoreKey,
@@ -49,6 +50,7 @@ interface ChangeSession {
   page: Page;
   items: ChangeFileInfo[];
   readonly undoStack: (readonly RenamePair[])[];
+  mediaPending: boolean;
   mediaAbort: AbortController | undefined;
   workAbort: AbortController | undefined;
   workPromise: Promise<void> | undefined;
@@ -112,7 +114,7 @@ export class ChangeCommands {
       items: session.items,
       recent,
       canUndo: session.undoStack.length > 0,
-      mediaLoading: session.mediaAbort !== undefined,
+      mediaLoading: session.mediaPending,
       ...(session.progress !== undefined && { progress: session.progress }),
       restore: true,
     });
@@ -176,12 +178,7 @@ export class ChangeCommands {
       return;
     }
     const recent = decodeRecent(this.access.store.get(recentStoreKey));
-    const mediaPaths = items
-      .filter((item) => !item.folder && isMediaFile(item.name))
-      .map((item) => ({
-        relative: item.relative,
-        full: path.join(folder, item.relative),
-      }));
+    const mediaPaths = mediaFilePaths(folder, items);
     const mediaLoading =
       mediaPaths.length > 0 && this.access.mediaMetadata !== undefined;
 
@@ -193,7 +190,8 @@ export class ChangeCommands {
       page,
       items,
       undoStack: [],
-      mediaAbort: mediaLoading ? new AbortController() : undefined,
+      mediaPending: mediaLoading,
+      mediaAbort: undefined,
       workAbort: undefined,
       workPromise: undefined,
       progress: undefined,
@@ -212,51 +210,8 @@ export class ChangeCommands {
       mediaLoading,
     });
 
-    if (mediaLoading && this.access.mediaMetadata !== undefined) {
-      const controller = session.mediaAbort;
-      void this.host.shell().track(
-        this.access.mediaMetadata
-          .read(
-            mediaPaths.map((entry) => entry.full),
-            controller?.signal,
-          )
-          .then((read) => {
-            if (this.sessions.get(message.tab) !== session) {
-              return;
-            }
-            const byRelative: Record<string, MediaInfo> = {};
-            const nextItems = session.items.map((item) => {
-              const full = path.join(folder, item.relative);
-              const info = read.get(full);
-              if (info === undefined) {
-                return item;
-              }
-              byRelative[item.relative] = info;
-              return { ...item, media: info };
-            });
-            session.items = nextItems;
-            session.mediaAbort = undefined;
-            if (!session.page.disposed) {
-              postTool.commander(session.page, {
-                type: 'changeFilesMedia',
-                tab: message.tab,
-                media: byRelative,
-              });
-            }
-          })
-          .catch(() => {
-            if (this.sessions.get(message.tab) === session) {
-              session.mediaAbort = undefined;
-              if (!session.page.disposed) {
-                postTool.commander(session.page, {
-                  type: 'changeFilesMedia',
-                  tab: message.tab,
-                  media: {},
-                });
-              }
-            }
-          }),
-      );
+    if (mediaLoading) {
+      this.startMediaLoad(session, mediaPaths);
     }
   }
 
@@ -327,37 +282,16 @@ export class ChangeCommands {
       return;
     }
 
-    const controller = new AbortController();
-    session.workAbort = controller;
-    const running = (async () => {
-      const result = await executeBatchRename(session.folder, validPairs, {
-        platform,
-        order: 'deepestFirst',
-        ...(this.access.renameItem !== undefined && {
-          rename: this.access.renameItem,
-        }),
-      });
-      if (this.sessions.get(session.tab) !== session) {
-        return;
-      }
-
-      if (result.completed.length > 0) {
-        session.undoStack.push(result.completed);
+    await this.runRename(
+      session,
+      'rename',
+      validPairs,
+      'deepestFirst',
+      (completed) => {
+        session.undoStack.push(completed);
         this.recordRecent(message.config);
-      }
-      this.finishRename(session, 'rename', result);
-    })();
-    session.workPromise = running;
-    try {
-      await running;
-    } finally {
-      if (session.workAbort === controller) {
-        session.workAbort = undefined;
-      }
-      if (session.workPromise === running) {
-        session.workPromise = undefined;
-      }
-    }
+      },
+    );
   }
 
   async undoRename(page: Page, tab: string): Promise<void> {
@@ -377,14 +311,31 @@ export class ChangeCommands {
     if (last === undefined) {
       return;
     }
-    const platform = this.access.platform;
+    await this.runRename(
+      session,
+      'undo',
+      invertedPairs(last),
+      'shallowestFirst',
+      () => {
+        session.undoStack.pop();
+      },
+    );
+  }
+
+  private async runRename(
+    session: ChangeSession,
+    kind: 'rename' | 'undo',
+    pairs: readonly RenamePair[],
+    order: 'deepestFirst' | 'shallowestFirst',
+    onCompleted: (completed: readonly RenamePair[]) => void,
+  ): Promise<void> {
+    const hadMediaLoad = this.stopMediaLoad(session, false);
     const controller = new AbortController();
     session.workAbort = controller;
     const running = (async () => {
-      const inverse = invertedPairs(last);
-      const result = await executeBatchRename(session.folder, inverse, {
-        platform,
-        order: 'shallowestFirst',
+      const result = await executeBatchRename(session.folder, pairs, {
+        platform: this.access.platform,
+        order,
         ...(this.access.renameItem !== undefined && {
           rename: this.access.renameItem,
         }),
@@ -393,9 +344,9 @@ export class ChangeCommands {
         return;
       }
       if (result.completed.length > 0) {
-        session.undoStack.pop();
+        onCompleted(result.completed);
       }
-      this.finishRename(session, 'undo', result);
+      this.finishRename(session, kind, result);
     })();
     session.workPromise = running;
     try {
@@ -406,6 +357,9 @@ export class ChangeCommands {
       }
       if (session.workPromise === running) {
         session.workPromise = undefined;
+      }
+      if (hadMediaLoad) {
+        this.resumeMediaLoad(session);
       }
     }
   }
@@ -434,12 +388,16 @@ export class ChangeCommands {
       return;
     }
 
+    const hadMediaLoad = this.stopMediaLoad(session, false);
     const controller = new AbortController();
+    let refreshController = controller;
+    let reloadedMedia: ReadonlySet<string> | undefined;
     session.workAbort = controller;
     const running = (async () => {
       let succeeded = 0;
       let failed = 0;
       let stopped = false;
+      let mediaWritten = false;
       const touched: string[] = [];
 
       try {
@@ -450,20 +408,12 @@ export class ChangeCommands {
           }
           const item = actionable[i];
           const full = path.join(session.folder, item.relative);
-          const progress: ChangeProgress = {
+          this.postProgress(session, {
             kind: 'dates',
             done: i,
             total: actionable.length,
             current: relativeBaseOf(item.relative, this.access.platform),
-          };
-          session.progress = progress;
-          if (!session.page.disposed) {
-            postTool.commander(session.page, {
-              type: 'changeFilesProgress',
-              tab: session.tab,
-              progress,
-            });
-          }
+          });
           let wrote = false;
           try {
             const targetDate = item.newDate;
@@ -481,6 +431,7 @@ export class ChangeCommands {
                   controller.signal,
                 );
                 wrote = true;
+                mediaWritten = true;
               }
               if (item.writeModified || item.writeCreated) {
                 const ms = timestampOfDateParts(targetDate);
@@ -506,16 +457,22 @@ export class ChangeCommands {
         }
 
         if (touched.length > 0 && this.sessions.get(session.tab) === session) {
-          const nextItems = await refreshInspectedItems(
+          if (controller.signal.aborted) {
+            refreshController = new AbortController();
+            session.workAbort = refreshController;
+          }
+          const refreshed = await refreshInspectedItems(
             session.folder,
             session.items,
             touched,
-            true,
+            mediaWritten,
             this.access.platform,
             this.access.mediaMetadata,
+            refreshController.signal,
           );
+          reloadedMedia = refreshed.reloaded;
           if (this.sessions.get(session.tab) === session) {
-            session.items = nextItems;
+            session.items = refreshed.items;
             refreshTouchedPanes(
               this.sides,
               this.host,
@@ -526,34 +483,15 @@ export class ChangeCommands {
           }
         }
 
-        if (
-          !session.page.disposed &&
-          this.sessions.get(session.tab) === session
-        ) {
-          const recent = decodeRecent(this.access.store.get(recentStoreKey));
-          postTool.commander(session.page, {
-            type: 'changeFilesUpdated',
-            tab: session.tab,
-            items: session.items,
-            recent,
-            canUndo: session.undoStack.length > 0,
-          });
-        }
+        this.postUpdated(session);
       } finally {
-        session.progress = undefined;
-        if (session.workAbort === controller) {
+        if (
+          session.workAbort === controller ||
+          session.workAbort === refreshController
+        ) {
           session.workAbort = undefined;
         }
-        if (
-          this.sessions.get(session.tab) === session &&
-          !session.page.disposed
-        ) {
-          postTool.commander(session.page, {
-            type: 'changeFilesProgress',
-            tab: session.tab,
-            progress: undefined,
-          });
-        }
+        this.postProgress(session, undefined);
       }
 
       if (stopped) {
@@ -580,6 +518,9 @@ export class ChangeCommands {
       if (session.workPromise === running) {
         session.workPromise = undefined;
       }
+      if (hadMediaLoad) {
+        this.resumeMediaLoad(session, reloadedMedia);
+      }
     }
   }
 
@@ -599,6 +540,7 @@ export class ChangeCommands {
     if (ordered.length === 0) {
       return;
     }
+    const hadMediaLoad = this.stopMediaLoad(session, false);
     const controller = new AbortController();
     session.workAbort = controller;
     const running = (async () => {
@@ -613,20 +555,12 @@ export class ChangeCommands {
           }
           const item = ordered[i];
           const full = path.join(session.folder, item.relative);
-          const progress: ChangeProgress = {
+          this.postProgress(session, {
             kind: 'attributes',
             done: i,
             total: ordered.length,
             current: item.name,
-          };
-          session.progress = progress;
-          if (!session.page.disposed) {
-            postTool.commander(session.page, {
-              type: 'changeFilesProgress',
-              tab: session.tab,
-              progress,
-            });
-          }
+          });
           try {
             await writeFileFlags(full, message.changes, this.access.platform);
             succeeded++;
@@ -637,7 +571,7 @@ export class ChangeCommands {
         }
 
         if (touched.length > 0 && this.sessions.get(session.tab) === session) {
-          const nextItems = await refreshInspectedItems(
+          const refreshed = await refreshInspectedItems(
             session.folder,
             session.items,
             touched,
@@ -646,7 +580,7 @@ export class ChangeCommands {
             this.access.mediaMetadata,
           );
           if (this.sessions.get(session.tab) === session) {
-            session.items = nextItems;
+            session.items = refreshed.items;
             refreshTouchedPanes(
               this.sides,
               this.host,
@@ -657,34 +591,12 @@ export class ChangeCommands {
           }
         }
 
-        if (
-          !session.page.disposed &&
-          this.sessions.get(session.tab) === session
-        ) {
-          const recent = decodeRecent(this.access.store.get(recentStoreKey));
-          postTool.commander(session.page, {
-            type: 'changeFilesUpdated',
-            tab: session.tab,
-            items: session.items,
-            recent,
-            canUndo: session.undoStack.length > 0,
-          });
-        }
+        this.postUpdated(session);
       } finally {
-        session.progress = undefined;
         if (session.workAbort === controller) {
           session.workAbort = undefined;
         }
-        if (
-          this.sessions.get(session.tab) === session &&
-          !session.page.disposed
-        ) {
-          postTool.commander(session.page, {
-            type: 'changeFilesProgress',
-            tab: session.tab,
-            progress: undefined,
-          });
-        }
+        this.postProgress(session, undefined);
       }
 
       if (failed > 0) {
@@ -706,6 +618,9 @@ export class ChangeCommands {
       if (session.workPromise === running) {
         session.workPromise = undefined;
       }
+      if (hadMediaLoad) {
+        this.resumeMediaLoad(session);
+      }
     }
   }
 
@@ -726,17 +641,7 @@ export class ChangeCommands {
       );
     }
     const targetPage = session.page;
-    if (!targetPage.disposed) {
-      const recent = decodeRecent(this.access.store.get(recentStoreKey));
-      postTool.commander(targetPage, {
-        type: 'changeFilesUpdated',
-        tab: session.tab,
-        items: session.items,
-        recent,
-        canUndo: session.undoStack.length > 0,
-        ...(result.moved.length > 0 && { renamed: result.moved }),
-      });
-    }
+    this.postUpdated(session, result.moved);
     if (result.failed.length > 0) {
       this.host.shell().notice(targetPage, {
         level: 'error',
@@ -765,12 +670,128 @@ export class ChangeCommands {
       );
   }
 
+  private stopMediaLoad(
+    session: ChangeSession,
+    clearPending: boolean,
+  ): boolean {
+    const wasPending = session.mediaPending;
+    if (clearPending) {
+      session.mediaPending = false;
+    }
+    const controller = session.mediaAbort;
+    if (controller !== undefined) {
+      session.mediaAbort = undefined;
+      controller.abort();
+    }
+    return wasPending;
+  }
+
+  private finishMediaLoad(
+    session: ChangeSession,
+    media: Record<string, NonNullable<ChangeFileInfo['media']>>,
+  ): void {
+    session.mediaAbort = undefined;
+    session.mediaPending = false;
+    if (!session.page.disposed) {
+      postTool.commander(session.page, {
+        type: 'changeFilesMedia',
+        tab: session.tab,
+        media,
+      });
+    }
+  }
+
+  private postUpdated(
+    session: ChangeSession,
+    renamed?: readonly RenamePair[],
+  ): void {
+    if (session.page.disposed || this.sessions.get(session.tab) !== session) {
+      return;
+    }
+    postTool.commander(session.page, {
+      type: 'changeFilesUpdated',
+      tab: session.tab,
+      items: session.items,
+      recent: decodeRecent(this.access.store.get(recentStoreKey)),
+      canUndo: session.undoStack.length > 0,
+      ...(renamed !== undefined && renamed.length > 0 && { renamed }),
+    });
+  }
+
+  private postProgress(
+    session: ChangeSession,
+    progress: ChangeProgress | undefined,
+  ): void {
+    session.progress = progress;
+    if (this.sessions.get(session.tab) === session && !session.page.disposed) {
+      postTool.commander(session.page, {
+        type: 'changeFilesProgress',
+        tab: session.tab,
+        progress,
+      });
+    }
+  }
+
+  private startMediaLoad(
+    session: ChangeSession,
+    mediaPaths: readonly string[],
+  ): void {
+    const mediaMetadata = this.access.mediaMetadata;
+    if (mediaMetadata === undefined || mediaPaths.length === 0) {
+      return;
+    }
+    const controller = new AbortController();
+    session.mediaAbort = controller;
+    void this.host.shell().track(
+      mediaMetadata
+        .read(mediaPaths, controller.signal)
+        .then((read) => {
+          if (
+            this.sessions.get(session.tab) !== session ||
+            session.mediaAbort !== controller
+          ) {
+            return;
+          }
+          const applied = applyMediaRead(session.folder, session.items, read);
+          session.items = applied.items;
+          this.finishMediaLoad(session, applied.byRelative);
+        })
+        .catch(() => {
+          if (
+            this.sessions.get(session.tab) === session &&
+            session.mediaAbort === controller
+          ) {
+            this.finishMediaLoad(session, {});
+          }
+        }),
+    );
+  }
+
+  private resumeMediaLoad(
+    session: ChangeSession,
+    skipRelatives?: ReadonlySet<string>,
+  ): void {
+    if (this.sessions.get(session.tab) !== session || !session.mediaPending) {
+      return;
+    }
+    const mediaPaths = mediaFilePaths(
+      session.folder,
+      session.items,
+      skipRelatives,
+    );
+    if (mediaPaths.length > 0 && this.access.mediaMetadata !== undefined) {
+      this.startMediaLoad(session, mediaPaths);
+    } else {
+      this.finishMediaLoad(session, {});
+    }
+  }
+
   private closeSession(tab: string): void {
     const existing = this.sessions.get(tab);
     if (existing === undefined) {
       return;
     }
-    existing.mediaAbort?.abort();
+    this.stopMediaLoad(existing, true);
     existing.workAbort?.abort();
     this.sessions.delete(tab);
   }
