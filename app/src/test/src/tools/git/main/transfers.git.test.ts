@@ -502,6 +502,45 @@ suite('Git repository', () => {
         }
       });
 
+      test('fetches and prunes remotes whose names contain equals signs without failing or pruning local tags', async () => {
+        const folder = tempFolder('prune-equals');
+        try {
+          const upstream = await tempRepository(path.join(folder, 'upstream'));
+          await upstream.commit('one');
+          await upstream.git('branch', 'gone');
+          const local = await tempRepository(path.join(folder, 'local'));
+          await local.git('remote', 'add', 'origin', upstream.root);
+          await local.git('remote', 'add', '=lead', upstream.root);
+          await local.git('remote', 'add', 'Mid=Eq', upstream.root);
+          await local.git('config', 'fetch.pruneTags', 'true');
+          await local.git('config', 'remote.Mid=Eq.pruneTags', 'true');
+
+          await fetchRemote(gitPath, local.root, 'origin');
+          await fetchAllRemotes(gitPath, local.root);
+          await local.git('tag', 'mine', 'refs/remotes/origin/main');
+          await upstream.git('branch', '-D', 'gone');
+          await fetchAllRemotes(gitPath, local.root);
+
+          assert.deepStrictEqual(
+            (
+              await local.git(
+                'for-each-ref',
+                '--format=%(refname)',
+                'refs/remotes/origin/gone',
+                'refs/remotes/=lead/gone',
+                'refs/remotes/Mid=Eq/gone',
+                'refs/tags',
+              )
+            )
+              .trim()
+              .split('\n'),
+            ['refs/tags/mine'],
+          );
+        } finally {
+          removeFolder(folder);
+        }
+      });
+
       test('prunes the remote branches of a remote but keeps a tag of the user, though they set tags to be pruned for every remote or for one, as git prunes tags only once told to prune', async () => {
         const folder = tempFolder('prune-tags');
         try {

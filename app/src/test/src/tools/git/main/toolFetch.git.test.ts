@@ -41,18 +41,12 @@ suite('Git tool fetching', () => {
   failOnErrorsLogged(logged);
   let restoreEnv: () => void;
 
-  function takeFetchFailures(reason: RegExp, remotes = ['origin']): void {
-    const pruning = remotes
-      .map(
-        (name) =>
-          `-c remote\\.${name}\\.prune=true -c remote\\.${name}\\.pruneTags=false `,
-      )
-      .join('');
+  function takeFetchFailures(reason: RegExp): void {
     takeErrorsLogged(
       logged,
       /^Fetching every remote failed$/,
       new RegExp(
-        `^git ${pruning}fetch --progress --no-auto-maintenance (?:--no-write-fetch-head )?--all --porcelain failed: fatal: ${reason.source}`,
+        `^git fetch --progress --no-auto-maintenance (?:--no-write-fetch-head )?--all --porcelain failed: fatal: ${reason.source}`,
       ),
     );
   }
@@ -609,10 +603,7 @@ suite('Git tool fetching', () => {
             ?.refs.some((ref) => ref.name === 'origin/answered'),
         );
       });
-      takeFetchFailures(/'.*' does not appear to be a git repository/, [
-        'origin',
-        'broken',
-      ]);
+      takeFetchFailures(/'.*' does not appear to be a git repository/);
     } finally {
       await remote.git('branch', '-D', 'answered');
       await repository.git('remote', 'remove', 'broken');

@@ -97,6 +97,22 @@ export function fetchRemote(
   );
 }
 
+function pruneConfigEnv(remotes: readonly string[]): NodeJS.ProcessEnv {
+  if (remotes.length === 0) {
+    return {};
+  }
+  const env: NodeJS.ProcessEnv = {
+    GIT_CONFIG_COUNT: String(remotes.length * 2),
+  };
+  remotes.forEach((remote, index) => {
+    env[`GIT_CONFIG_KEY_${index * 2}`] = `remote.${remote}.prune`;
+    env[`GIT_CONFIG_VALUE_${index * 2}`] = 'true';
+    env[`GIT_CONFIG_KEY_${index * 2 + 1}`] = `remote.${remote}.pruneTags`;
+    env[`GIT_CONFIG_VALUE_${index * 2 + 1}`] = 'false';
+  });
+  return env;
+}
+
 async function fetchWith(
   gitPath: string,
   root: string,
@@ -110,19 +126,13 @@ async function fetchWith(
   const quiet = quietFor(timeout);
   const signal = AbortSignal.any([quiet.stalled, stop]);
   try {
-    const pruning = (await remotesSafeToPrune(gitPath, root, signal)).flatMap(
-      (remote) => [
-        '-c',
-        `remote.${remote}.prune=true`,
-        '-c',
-        `remote.${remote}.pruneTags=false`,
-      ],
+    const pruning = pruneConfigEnv(
+      await remotesSafeToPrune(gitPath, root, signal),
     );
     const output = await runGit(
       gitPath,
       root,
       [
-        ...pruning,
         'fetch',
         '--progress',
         '--no-auto-maintenance',
@@ -131,9 +141,12 @@ async function fetchWith(
       ],
       {
         signal,
-        env: interactive
-          ? messagesInEnglish
-          : { ...neverAsk, ...messagesInEnglish },
+        env: {
+          ...(interactive
+            ? messagesInEnglish
+            : { ...neverAsk, ...messagesInEnglish }),
+          ...pruning,
+        },
         runsUserCode: true,
         writesRefs: true,
         onActivity: quiet.heard,
