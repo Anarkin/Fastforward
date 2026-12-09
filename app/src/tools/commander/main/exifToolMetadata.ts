@@ -344,7 +344,10 @@ export function exifToolMetadata(
     },
     async writeDate(file, date, fallbackOffsetMinutes, signal) {
       const args = exifToolWriteArgs(file, date, fallbackOffsetMinutes);
-      const { output, errors } = await client.run(args, { signal });
+      const { output, errors } = await client.run(args, {
+        signal,
+        uninterruptible: true,
+      });
       if (
         /\b0 image files updated\b/i.test(output) ||
         /\bError:/i.test(errors)

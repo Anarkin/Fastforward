@@ -1,7 +1,7 @@
 import { codeOf, messageOf } from '../../../lib/shared/errors';
 import { type ChildProcess, spawn } from 'node:child_process';
-import type { ProcessHolder } from './processHold';
-import { stopTree } from './processTree';
+import type { ProcessHolder } from '../../../lib/main/processHold';
+import { stopTree } from '../../../lib/main/processTree';
 
 export type OutputStream = 'stdout' | 'stderr';
 

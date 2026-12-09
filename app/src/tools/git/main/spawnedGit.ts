@@ -3,7 +3,6 @@ import { appFs } from '../../../lib/main/appFiles';
 import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { Worker } from 'node:worker_threads';
-import { unpackedKoffi } from '../../../lib/main/unpacked';
 import { strings } from '../../../lib/shared/strings';
 import {
   serveGitSpawns,
@@ -11,8 +10,8 @@ import {
   type OutputStream,
   type ToSpawner,
 } from './gitSpawner';
-import { processHolderAt } from './processHold';
-import { stopTree } from './processTree';
+import { koffiOnWindows, processHolderAt } from '../../../lib/main/processHold';
+import { stopTree } from '../../../lib/main/processTree';
 import { commandOf, timedGit } from './slowGit';
 
 export interface SpawnOptions {
@@ -260,10 +259,6 @@ interface Thread {
   readonly connection: Connection;
   readonly children: Map<number, GitChild>;
   readonly starting: Set<number>;
-}
-
-export function koffiOnWindows(): string | undefined {
-  return process.platform === 'win32' ? unpackedKoffi() : undefined;
 }
 
 export function gitStarter(

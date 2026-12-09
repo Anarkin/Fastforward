@@ -171,5 +171,32 @@ suite('ExifTool metadata integration', () => {
     const firstOutput = await first;
     assert.match(firstOutput.output.trim(), /^\d+\.\d+/);
     await secondRejected;
+
+    const clean = path.join(folder, 'after-error.jpg');
+    fs.writeFileSync(clean, sampleJpeg());
+    const badOption = await client.run(['-9']);
+    assert.match(badOption.errors, /Unknown option/i);
+    await client.run([path.join(folder, 'does-not-exist.jpg')]);
+    await metadata.writeDate(clean, target, 60);
+    const verified = await metadata.read([clean]);
+    assert.strictEqual(verified.get(clean)?.date?.year, 2026);
+
+    const abortDuringWrite = path.join(folder, 'abort-write.jpg');
+    fs.writeFileSync(abortDuringWrite, sampleJpeg());
+    const writeAbort = new AbortController();
+    const writing = metadata.writeDate(
+      abortDuringWrite,
+      { ...target, year: 2027 },
+      60,
+      writeAbort.signal,
+    );
+    writeAbort.abort();
+    await writing;
+    const readAfterAbort = await metadata.read([abortDuringWrite]);
+    assert.strictEqual(readAfterAbort.get(abortDuringWrite)?.date?.year, 2027);
+    assert.deepStrictEqual(
+      fs.readdirSync(folder).filter((name) => name.includes('_exiftool_tmp')),
+      [],
+    );
   });
 });

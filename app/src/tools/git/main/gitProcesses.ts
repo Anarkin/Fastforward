@@ -2,9 +2,9 @@ import type { ChildProcess } from 'node:child_process';
 import { fsPromises } from '../../../lib/main/files';
 import { join } from 'node:path';
 import { commonDirOf, gitDirOf } from './gitDir';
-import { processHolderAt } from './processHold';
-import { stopTree } from './processTree';
-import { GitChild, koffiOnWindows } from './spawnedGit';
+import { koffiOnWindows, processHolderAt } from '../../../lib/main/processHold';
+import { stopTree } from '../../../lib/main/processTree';
+import { GitChild } from './spawnedGit';
 
 interface Write {
   readonly cwd: string;

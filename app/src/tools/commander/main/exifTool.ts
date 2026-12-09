@@ -1,6 +1,29 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import * as path from 'node:path';
+import type { Readable, Writable } from 'node:stream';
+import {
+  koffiOnWindows,
+  processHolderAt,
+  type ProcessHolder,
+} from '../../../lib/main/processHold';
+import { stopTree } from '../../../lib/main/processTree';
 import { messageOf } from '../../../lib/shared/errors';
+
+interface ExifToolProcess {
+  readonly pid?: number | undefined;
+  readonly exitCode: number | null;
+  readonly signalCode: NodeJS.Signals | null;
+  readonly stdin: Writable;
+  readonly stdout: Readable;
+  readonly stderr: Readable;
+  kill(signal?: NodeJS.Signals | number): boolean;
+  once(event: 'error', listener: (error: Error) => void): unknown;
+  once(
+    event: 'close',
+    listener: (code: number | null, signal: NodeJS.Signals | null) => void,
+  ): unknown;
+  once(event: 'exit', listener: () => void): unknown;
+}
 
 interface ExifToolRun {
   readonly output: string;
@@ -9,6 +32,24 @@ interface ExifToolRun {
 
 interface ExifToolOptions {
   readonly signal?: AbortSignal | undefined;
+  readonly uninterruptible?: boolean | undefined;
+}
+
+interface ExifToolClientOptions {
+  readonly idleMilliseconds?: number | undefined;
+  readonly disposeGraceMilliseconds?: number | undefined;
+  readonly stopGraceMilliseconds?: number | undefined;
+  readonly platform?: NodeJS.Platform | undefined;
+  readonly spawnProcess?: (
+    command: string,
+    args: readonly string[],
+    options: {
+      readonly stdio: readonly ['pipe', 'pipe', 'pipe'];
+      readonly windowsHide: boolean;
+      readonly detached: boolean;
+    },
+  ) => ExifToolProcess;
+  readonly stopProcessTree?: (child: ExifToolProcess) => Promise<void>;
 }
 
 export interface ExifToolClient {
@@ -44,6 +85,7 @@ interface PendingJob {
   readonly id: number;
   readonly args: readonly string[];
   readonly signal: AbortSignal | undefined;
+  readonly uninterruptible: boolean;
   settled: boolean;
   onAbort: (() => void) | undefined;
   readonly resolve: (result: ExifToolRun) => void;
@@ -51,6 +93,15 @@ interface PendingJob {
 }
 
 const idleShutdownMilliseconds = 15_000;
+const defaultDisposeGraceMilliseconds = 5000;
+const defaultStopGraceMilliseconds = 1500;
+
+let defaultHolder: ProcessHolder | undefined;
+
+function processHolder(): ProcessHolder {
+  defaultHolder ??= processHolderAt(koffiOnWindows());
+  return defaultHolder;
+}
 
 function abortedError(): Error {
   return Object.assign(new Error('ExifTool operation aborted.'), {
@@ -59,15 +110,31 @@ function abortedError(): Error {
 }
 
 function invalidArgument(arg: string): boolean {
-  return arg === '--' || /[\r\n\0]/.test(arg) || /^[ \t#]/.test(arg);
+  return (
+    /^[-\u2212][-\u2212]$/.test(arg) ||
+    /[\r\n\0]/.test(arg) ||
+    /^[ \t#]/.test(arg)
+  );
 }
 
-function killQuietly(child: ChildProcessWithoutNullStreams): void {
-  if (child.exitCode === null && child.signalCode === null) {
-    try {
-      child.kill();
-    } catch {}
+function splitAtReady(
+  buffer: string,
+  id: number,
+): { readonly before: string; readonly after: string } | undefined {
+  const pattern = new RegExp(`(?:^|\\r?\\n)\\{ready${id}\\}\\r?\\n`);
+  const match = pattern.exec(buffer);
+  if (match === null) {
+    return undefined;
   }
+  const lead = match[0].startsWith('{')
+    ? 0
+    : match[0].startsWith('\r\n')
+      ? 2
+      : 1;
+  return {
+    before: buffer.slice(0, match.index + lead),
+    after: buffer.slice(match.index + match[0].length),
+  };
 }
 
 function finishJob(
@@ -91,19 +158,51 @@ function finishJob(
 }
 
 class PersistentExifTool implements ExifToolClient {
-  private child: ChildProcessWithoutNullStreams | undefined;
+  private child: ExifToolProcess | undefined;
   private readonly queue: PendingJob[] = [];
   private active: PendingJob | undefined;
+  private readonly activeWaiters: (() => void)[] = [];
+  private readonly stopping = new Set<Promise<void>>();
   private nextId = 1;
   private stdoutBuffer = '';
   private stderrBuffer = '';
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
+  private disposePromise: Promise<void> | undefined;
+  private readonly idleMilliseconds: number;
+  private readonly disposeGraceMilliseconds: number;
+  private readonly stopGraceMilliseconds: number;
+  private readonly platform: NodeJS.Platform;
+  private readonly spawnProcess: NonNullable<
+    ExifToolClientOptions['spawnProcess']
+  >;
+  private readonly stopProcessTree: NonNullable<
+    ExifToolClientOptions['stopProcessTree']
+  >;
 
   constructor(
     private readonly program: string,
-    private readonly idleMilliseconds = idleShutdownMilliseconds,
-  ) {}
+    options?: ExifToolClientOptions,
+  ) {
+    this.idleMilliseconds =
+      options?.idleMilliseconds ?? idleShutdownMilliseconds;
+    this.disposeGraceMilliseconds =
+      options?.disposeGraceMilliseconds ?? defaultDisposeGraceMilliseconds;
+    this.stopGraceMilliseconds =
+      options?.stopGraceMilliseconds ?? defaultStopGraceMilliseconds;
+    this.platform = options?.platform ?? process.platform;
+    this.spawnProcess =
+      options?.spawnProcess ??
+      ((command, args, spawnOptions) =>
+        spawn(command, args, {
+          stdio: ['pipe', 'pipe', 'pipe'],
+          windowsHide: spawnOptions.windowsHide,
+          detached: spawnOptions.detached,
+        }));
+    this.stopProcessTree =
+      options?.stopProcessTree ??
+      ((child) => stopTree(child, this.platform, processHolder()));
+  }
 
   run(
     args: readonly string[],
@@ -125,6 +224,7 @@ class PersistentExifTool implements ExifToolClient {
         id: this.nextId++,
         args,
         signal: options?.signal,
+        uninterruptible: options?.uninterruptible === true,
         settled: false,
         onAbort: undefined,
         resolve,
@@ -140,29 +240,105 @@ class PersistentExifTool implements ExifToolClient {
     });
   }
 
-  async dispose(): Promise<void> {
+  dispose(): Promise<void> {
+    this.disposePromise ??= this.disposeOnce();
+    return this.disposePromise;
+  }
+
+  private async disposeOnce(): Promise<void> {
     this.disposed = true;
     this.clearIdle();
     const error = new Error('ExifTool has been disposed.');
-    this.failAll(error);
+    this.failQueued(error);
+    let forceKill = false;
+    if (this.active !== undefined) {
+      if (this.active.uninterruptible) {
+        await this.waitForActive(this.disposeGraceMilliseconds);
+        if (this.active !== undefined) {
+          this.failActive(error);
+          forceKill = true;
+        }
+      } else {
+        this.failActive(error);
+        forceKill = true;
+      }
+    }
     const running = this.child;
     this.child = undefined;
-    if (running === undefined) {
-      return;
+    this.stdoutBuffer = '';
+    this.stderrBuffer = '';
+    if (running !== undefined) {
+      await this.shutdownChild(running, forceKill);
     }
-    await new Promise<void>((resolve) => {
-      const done = () => resolve();
-      running.once('close', done);
-      try {
-        running.stdin.end('-stay_open\nFalse\n');
-      } catch {
-        killQuietly(running);
-      }
-      setTimeout(() => {
-        killQuietly(running);
-        resolve();
-      }, 1500).unref();
+    while (this.stopping.size > 0) {
+      await Promise.allSettled(this.stopping);
+    }
+  }
+
+  private trackStopping(work: Promise<void>): Promise<void> {
+    this.stopping.add(work);
+    return work.finally(() => {
+      this.stopping.delete(work);
     });
+  }
+
+  private shutdownChild(
+    running: ExifToolProcess,
+    forceKill: boolean,
+  ): Promise<void> {
+    if (running.exitCode !== null || running.signalCode !== null) {
+      return Promise.resolve();
+    }
+    if (forceKill) {
+      return this.killProcess(running);
+    }
+    return this.trackStopping(
+      new Promise<void>((resolve) => {
+        let settled = false;
+        let escalating: Promise<void> | undefined;
+        const finish = () => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          clearTimeout(timer);
+          if (escalating !== undefined) {
+            void escalating.finally(resolve);
+            return;
+          }
+          resolve();
+        };
+        const escalate = () => {
+          escalating ??= this.killProcess(running);
+          void escalating.finally(finish);
+        };
+        const timer = setTimeout(escalate, this.stopGraceMilliseconds);
+        timer.unref();
+        running.once('close', finish);
+        try {
+          running.stdin.end('-stay_open\nFalse\n');
+        } catch {
+          clearTimeout(timer);
+          escalate();
+        }
+      }),
+    );
+  }
+
+  private killProcess(child: ExifToolProcess): Promise<void> {
+    try {
+      child.stdin.destroy();
+    } catch {}
+    if (child.exitCode !== null || child.signalCode !== null) {
+      return Promise.resolve();
+    }
+    return this.trackStopping(
+      this.stopProcessTree(child).catch(() => {
+        try {
+          child.kill();
+        } catch {}
+      }),
+    );
   }
 
   private abortJob(job: PendingJob): void {
@@ -175,7 +351,7 @@ class PersistentExifTool implements ExifToolClient {
       finishJob(job, { ok: false, error: abortedError() });
       return;
     }
-    if (this.active !== job) {
+    if (this.active !== job || job.uninterruptible) {
       return;
     }
     const running = this.child;
@@ -184,10 +360,40 @@ class PersistentExifTool implements ExifToolClient {
     this.stdoutBuffer = '';
     this.stderrBuffer = '';
     if (running !== undefined) {
-      killQuietly(running);
+      void this.killProcess(running);
     }
     finishJob(job, { ok: false, error: abortedError() });
+    this.notifyActiveSettled();
     this.pump();
+  }
+
+  private notifyActiveSettled(): void {
+    if (this.active !== undefined || this.activeWaiters.length === 0) {
+      return;
+    }
+    const waiters = this.activeWaiters.splice(0);
+    for (const notify of waiters) {
+      notify();
+    }
+  }
+
+  private waitForActive(limitMilliseconds: number): Promise<void> {
+    if (this.active === undefined) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        const index = this.activeWaiters.indexOf(done);
+        if (index !== -1) {
+          this.activeWaiters.splice(index, 1);
+        }
+        resolve();
+      };
+      const timer = setTimeout(done, limitMilliseconds);
+      timer.unref();
+      this.activeWaiters.push(done);
+    });
   }
 
   private clearIdle(): void {
@@ -223,19 +429,14 @@ class PersistentExifTool implements ExifToolClient {
     if (running === undefined) {
       return;
     }
-    try {
-      running.stdin.end('-stay_open\nFalse\n');
-    } catch {
-      killQuietly(running);
-    }
-    setTimeout(() => killQuietly(running), 1500).unref();
+    void this.shutdownChild(running, false);
   }
 
-  private ensureChild(): ChildProcessWithoutNullStreams {
+  private ensureChild(): ExifToolProcess {
     if (this.child !== undefined) {
       return this.child;
     }
-    const child = spawn(
+    const child = this.spawnProcess(
       this.program,
       [
         '-stay_open',
@@ -251,6 +452,7 @@ class PersistentExifTool implements ExifToolClient {
       {
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
+        detached: this.platform !== 'win32',
       },
     );
     this.child = child;
@@ -271,6 +473,7 @@ class PersistentExifTool implements ExifToolClient {
         return;
       }
       this.stderrBuffer += chunk;
+      this.tryFinish();
     });
     child.once('error', (error) => {
       if (this.child !== child) {
@@ -317,7 +520,7 @@ class PersistentExifTool implements ExifToolClient {
       this.active = next;
       this.stdoutBuffer = '';
       this.stderrBuffer = '';
-      let child: ChildProcessWithoutNullStreams;
+      let child: ExifToolProcess;
       try {
         child = this.ensureChild();
       } catch (error) {
@@ -326,7 +529,12 @@ class PersistentExifTool implements ExifToolClient {
         );
         continue;
       }
-      const payload = `${[...next.args, `-execute${next.id}`].join('\n')}\n`;
+      const payload = `${[
+        '-echo4',
+        `{ready${next.id}}`,
+        ...next.args,
+        `-execute${next.id}`,
+      ].join('\n')}\n`;
       child.stdin.write(payload, 'utf8');
       return;
     }
@@ -338,23 +546,19 @@ class PersistentExifTool implements ExifToolClient {
     if (job === undefined) {
       return;
     }
-    const pattern = new RegExp(`(?:^|\\r?\\n)\\{ready${job.id}\\}\\r?\\n`);
-    const match = pattern.exec(this.stdoutBuffer);
-    if (match === null) {
+    const out = splitAtReady(this.stdoutBuffer, job.id);
+    const err = splitAtReady(this.stderrBuffer, job.id);
+    if (out === undefined || err === undefined) {
       return;
     }
-    const lead = match[0].startsWith('{')
-      ? 0
-      : match[0].startsWith('\r\n')
-        ? 2
-        : 1;
-    const output = this.stdoutBuffer.slice(0, match.index + lead);
-    const errors = this.stderrBuffer;
-    const remainder = this.stdoutBuffer.slice(match.index + match[0].length);
-    this.stdoutBuffer = remainder;
-    this.stderrBuffer = '';
+    this.stdoutBuffer = out.after;
+    this.stderrBuffer = err.after;
     this.active = undefined;
-    finishJob(job, { ok: true, result: { output, errors } });
+    finishJob(job, {
+      ok: true,
+      result: { output: out.before, errors: err.before },
+    });
+    this.notifyActiveSettled();
     this.pump();
   }
 
@@ -366,10 +570,10 @@ class PersistentExifTool implements ExifToolClient {
     if (job !== undefined) {
       finishJob(job, { ok: false, error });
     }
+    this.notifyActiveSettled();
   }
 
-  private failAll(error: Error): void {
-    this.failActive(error);
+  private failQueued(error: Error): void {
     while (this.queue.length > 0) {
       const queued = this.queue.shift();
       if (queued !== undefined) {
@@ -379,6 +583,9 @@ class PersistentExifTool implements ExifToolClient {
   }
 }
 
-export function exifToolAt(program: string): ExifToolClient {
-  return new PersistentExifTool(program);
+export function exifToolAt(
+  program: string,
+  options?: ExifToolClientOptions,
+): ExifToolClient {
+  return new PersistentExifTool(program, options);
 }

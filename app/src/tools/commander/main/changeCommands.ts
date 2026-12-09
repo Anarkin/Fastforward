@@ -284,6 +284,9 @@ export class ChangeCommands {
   }
 
   quit(): void {
+    if (this.disposing !== undefined) {
+      return;
+    }
     const activeWork: Promise<void>[] = [];
     for (const [tab, session] of this.sessions) {
       if (session.workPromise !== undefined) {
@@ -342,47 +345,7 @@ export class ChangeCommands {
         session.undoStack.push(result.completed);
         this.recordRecent(message.config);
       }
-      if (result.moved.length > 0) {
-        session.items = remapSessionItems(
-          session.items,
-          result.moved,
-          platform,
-        );
-        refreshRenamedPanes(
-          this.sides,
-          this.host,
-          platform,
-          session.folder,
-          result.moved,
-        );
-      }
-
-      const targetPage = session.page;
-      if (!targetPage.disposed) {
-        const recent = decodeRecent(this.access.store.get(recentStoreKey));
-        postTool.commander(targetPage, {
-          type: 'changeFilesUpdated',
-          tab: session.tab,
-          items: session.items,
-          recent,
-          canUndo: session.undoStack.length > 0,
-          ...(result.moved.length > 0 && { renamed: result.moved }),
-        });
-      }
-
-      if (result.failed.length > 0) {
-        this.host.shell().notice(targetPage, {
-          level: 'error',
-          message: batchRenameFailureNotice('rename', result),
-        });
-      } else if (result.completed.length > 0) {
-        this.host.shell().notice(targetPage, {
-          level: 'info',
-          message: strings.commander.changeRenamedCount(
-            result.completed.length,
-          ),
-        });
-      }
+      this.finishRename(session, 'rename', result);
     })();
     session.workPromise = running;
     try {
@@ -432,43 +395,7 @@ export class ChangeCommands {
       if (result.completed.length > 0) {
         session.undoStack.pop();
       }
-      if (result.moved.length > 0) {
-        session.items = remapSessionItems(
-          session.items,
-          result.moved,
-          platform,
-        );
-        refreshRenamedPanes(
-          this.sides,
-          this.host,
-          platform,
-          session.folder,
-          result.moved,
-        );
-      }
-      const targetPage = session.page;
-      if (!targetPage.disposed) {
-        const recent = decodeRecent(this.access.store.get(recentStoreKey));
-        postTool.commander(targetPage, {
-          type: 'changeFilesUpdated',
-          tab: session.tab,
-          items: session.items,
-          recent,
-          canUndo: session.undoStack.length > 0,
-          ...(result.moved.length > 0 && { renamed: result.moved }),
-        });
-      }
-      if (result.failed.length > 0) {
-        this.host.shell().notice(targetPage, {
-          level: 'error',
-          message: batchRenameFailureNotice('undo', result),
-        });
-      } else if (result.completed.length > 0) {
-        this.host.shell().notice(targetPage, {
-          level: 'info',
-          message: strings.commander.changeUndoneCount(result.completed.length),
-        });
-      }
+      this.finishRename(session, 'undo', result);
     })();
     session.workPromise = running;
     try {
@@ -537,6 +464,7 @@ export class ChangeCommands {
               progress,
             });
           }
+          let wrote = false;
           try {
             const targetDate = item.newDate;
             if (targetDate !== undefined) {
@@ -552,6 +480,7 @@ export class ChangeCommands {
                   offset,
                   controller.signal,
                 );
+                wrote = true;
               }
               if (item.writeModified || item.writeCreated) {
                 const ms = timestampOfDateParts(targetDate);
@@ -559,16 +488,20 @@ export class ChangeCommands {
                   ...(item.writeModified && { modified: ms }),
                   ...(item.writeCreated && { created: ms }),
                 });
+                wrote = true;
               }
             }
             succeeded++;
-            touched.push(item.relative);
           } catch (error) {
             if (isAbortError(error) || controller.signal.aborted) {
               stopped = true;
               break;
             }
             failed++;
+          } finally {
+            if (wrote) {
+              touched.push(item.relative);
+            }
           }
         }
 
@@ -773,6 +706,50 @@ export class ChangeCommands {
       if (session.workPromise === running) {
         session.workPromise = undefined;
       }
+    }
+  }
+
+  private finishRename(
+    session: ChangeSession,
+    kind: 'rename' | 'undo',
+    result: Awaited<ReturnType<typeof executeBatchRename>>,
+  ): void {
+    const platform = this.access.platform;
+    if (result.moved.length > 0) {
+      session.items = remapSessionItems(session.items, result.moved, platform);
+      refreshRenamedPanes(
+        this.sides,
+        this.host,
+        platform,
+        session.folder,
+        result.moved,
+      );
+    }
+    const targetPage = session.page;
+    if (!targetPage.disposed) {
+      const recent = decodeRecent(this.access.store.get(recentStoreKey));
+      postTool.commander(targetPage, {
+        type: 'changeFilesUpdated',
+        tab: session.tab,
+        items: session.items,
+        recent,
+        canUndo: session.undoStack.length > 0,
+        ...(result.moved.length > 0 && { renamed: result.moved }),
+      });
+    }
+    if (result.failed.length > 0) {
+      this.host.shell().notice(targetPage, {
+        level: 'error',
+        message: batchRenameFailureNotice(kind, result),
+      });
+    } else if (result.completed.length > 0) {
+      this.host.shell().notice(targetPage, {
+        level: 'info',
+        message:
+          kind === 'rename'
+            ? strings.commander.changeRenamedCount(result.completed.length)
+            : strings.commander.changeUndoneCount(result.completed.length),
+      });
     }
   }
 

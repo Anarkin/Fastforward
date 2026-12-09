@@ -2,10 +2,7 @@ import * as assert from 'node:assert';
 import { EventEmitter } from 'node:events';
 import * as path from 'node:path';
 import { suite, test, vi } from 'vitest';
-import {
-  stopTree,
-  treeStopWait,
-} from '../../../../../tools/git/main/processTree';
+import { stopTree, treeStopWait } from '../../../../lib/main/processTree';
 
 const taskkill = path.join(
   process.env.SystemRoot ?? 'C:\\Windows',

@@ -1,7 +1,11 @@
 import type { load } from 'koffi';
-import { loadKoffi } from '../../../lib/main/unpacked';
+import { loadKoffi, unpackedKoffi } from './unpacked';
 
 export type ProcessHolder = (pid: number) => (() => void) | undefined;
+
+export function koffiOnWindows(): string | undefined {
+  return process.platform === 'win32' ? unpackedKoffi() : undefined;
+}
 
 const synchronize = 0x0010_0000;
 const notInherited = 0;

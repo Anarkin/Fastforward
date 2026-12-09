@@ -325,7 +325,7 @@ suite('Lessons from past mistakes', () => {
         ...filesWith('shell', /taskkill/i),
         ...filesWith('components', /taskkill/i),
       ],
-      ['tools/git/main/processTree.ts'],
+      ['lib/main/processTree.ts'],
     );
   });
 

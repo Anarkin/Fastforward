@@ -2,8 +2,8 @@ import * as assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { suite, test } from 'vitest';
-import { unpackedKoffi } from '../../../../../lib/main/unpacked';
-import { processHolderAt } from '../../../../../tools/git/main/processHold';
+import { unpackedKoffi } from '../../../../lib/main/unpacked';
+import { processHolderAt } from '../../../../lib/main/processHold';
 
 const idOfNoProcess = 0;
 
