@@ -242,4 +242,54 @@ suite('Text being edited', () => {
       Buffer.from('a\ufffdb\n', 'utf16le'),
     );
   });
+
+  test('prepares and commits saving fixes without mutating before commit, and preserves concurrent edits or encoding changes', () => {
+    const edited = read('one\n');
+    assert.ok(edited.edit(change(edited, { from: 4, insert: 'two  ' })));
+    const prepared = edited.prepareSave({
+      trimTrailingWhitespace: true,
+      insertFinalNewline: true,
+    });
+    assert.strictEqual(prepared.hasFixes, true);
+    assert.ok('bytes' in prepared.encoded);
+    assert.strictEqual(
+      Buffer.from(prepared.encoded.bytes).toString('utf8'),
+      'one\ntwo\n',
+    );
+    assert.strictEqual(edited.shown().text, 'one\ntwo  ');
+    assert.strictEqual(edited.version, 1);
+
+    assert.deepStrictEqual(edited.commitSave(prepared), {
+      appliedFixes: true,
+      savedVersion: 2,
+    });
+    assert.strictEqual(edited.shown().text, 'one\ntwo\n');
+    assert.strictEqual(edited.changed(), false);
+
+    assert.ok(edited.edit(change(edited, { from: 8, insert: 'three  ' })));
+    const concurrentPrepared = edited.prepareSave({
+      trimTrailingWhitespace: true,
+      insertFinalNewline: false,
+    });
+    assert.ok(edited.edit(change(edited, { from: 0, insert: 'X' })));
+    assert.deepStrictEqual(edited.commitSave(concurrentPrepared), {
+      appliedFixes: false,
+      savedVersion: undefined,
+    });
+    assert.strictEqual(edited.shown().text, 'Xone\ntwo\nthree  ');
+    assert.strictEqual(edited.changed(), true);
+
+    const switched = read('plain\n');
+    assert.ok(switched.edit(change(switched, { from: 0, insert: 'A' })));
+    const beforeSwitch = switched.prepareSave({
+      trimTrailingWhitespace: false,
+      insertFinalNewline: false,
+    });
+    assert.ok('bytes' in switched.saveIn('utf-16le', true));
+    assert.deepStrictEqual(switched.commitSave(beforeSwitch), {
+      appliedFixes: false,
+      savedVersion: undefined,
+    });
+    assert.strictEqual(switched.changed(), true);
+  });
 });

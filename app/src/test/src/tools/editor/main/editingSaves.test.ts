@@ -1,6 +1,9 @@
 import * as assert from 'node:assert';
 import { ChangeSet } from '@codemirror/state';
 import { suite, test } from 'vitest';
+import { NotPutBack } from '../../../../../lib/main/fileSaving';
+import { bytesVersion } from '../../../../../lib/main/fileVersions';
+import { ownPropertyOf } from '../../../../../lib/shared/objects';
 import { plainOf } from '../../../../../lib/shared/sentences';
 import { strings } from '../../../../../lib/shared/strings';
 import { fakeRecovery } from '../../../../helpers/fakeRecovery';
@@ -397,48 +400,331 @@ suite('Saving a file edited', () => {
     ]);
   });
 
-  test('keeps changed state, recovery copy, and editing version in sync when applySavingFixes runs before a failed save', async () => {
-    const firstRecovery = fakeRecovery();
-    const first = editing(
+  test('does not apply saving fixes or broadcast reloaded when encoding or saving fails, and preserves concurrent edits made during an in-flight save', async () => {
+    const unencodable = editing({ 'a.txt': 'caf\xe9\n' }, trimRules);
+    const unencodablePage = new EditorPage();
+    unencodable.showing.push(unencodablePage);
+    await unencodable.edits.show(unencodablePage, '1', 'a.txt');
+    await unencodable.edits.receive(unencodablePage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    await unencodable.edits.receive(
+      unencodablePage,
+      editFrom(unencodablePage, '1', { from: 5, insert: '中  ' }),
+    );
+    const reloadedBeforeUnencodable = unencodablePage.messages.filter(
+      (each) => each.type === 'editedText' && each.reloaded === true,
+    ).length;
+    assert.strictEqual(
+      await unencodable.edits.save(unencodablePage, '1'),
+      false,
+    );
+    assert.strictEqual(unencodable.edits.unsaved('1'), true);
+    assert.strictEqual(
+      unencodablePage.messages.filter(
+        (each) => each.type === 'editedText' && each.reloaded === true,
+      ).length,
+      reloadedBeforeUnencodable,
+    );
+    await unencodable.edits.receive(unencodablePage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    assert.strictEqual(
+      unencodablePage.last('editedText')?.shown.text,
+      'café\n中  ',
+    );
+    assert.strictEqual(unencodablePage.last('editedText')?.shown.version, 1);
+
+    const readOnlyRecovery = fakeRecovery();
+    const readOnlyCase = editing(
       { 'read-only.txt': 'one\n' },
       trimRules,
       undefined,
-      firstRecovery.recovery,
+      readOnlyRecovery.recovery,
     );
-    const page1 = new EditorPage();
-    first.showing.push(page1);
-    await first.edits.show(page1, '1', 'read-only.txt');
-    await first.edits.receive(page1, { type: 'readEdited', tab: '1' });
-    await first.edits.receive(
-      page1,
-      editFrom(page1, '1', { from: 4, insert: '  ' }),
+    const readOnlyPage = new EditorPage();
+    readOnlyCase.showing.push(readOnlyPage);
+    await readOnlyCase.edits.show(readOnlyPage, '1', 'read-only.txt');
+    await readOnlyCase.edits.receive(readOnlyPage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    await readOnlyCase.edits.receive(
+      readOnlyPage,
+      editFrom(readOnlyPage, '1', { from: 4, insert: '  ' }),
     );
-    assert.strictEqual(first.edits.unsaved('1'), true);
-    assert.ok('editor 1' in firstRecovery.copies());
-    assert.strictEqual(await first.edits.save(page1, '1'), false);
-    assert.strictEqual(first.edits.unsaved('1'), false);
-    assert.deepStrictEqual(firstRecovery.copies(), {});
-    assert.strictEqual(page1.last('editing')?.version, 2);
+    assert.strictEqual(readOnlyCase.edits.unsaved('1'), true);
+    assert.ok('editor 1' in readOnlyRecovery.copies());
+    const reloadedBeforeReadOnly = readOnlyPage.messages.filter(
+      (each) => each.type === 'editedText' && each.reloaded === true,
+    ).length;
+    assert.strictEqual(await readOnlyCase.edits.save(readOnlyPage, '1'), false);
+    assert.strictEqual(readOnlyPage.last('askOverwrite')?.tab, '1');
+    assert.strictEqual(readOnlyCase.edits.unsaved('1'), true);
+    assert.ok('editor 1' in readOnlyRecovery.copies());
+    assert.strictEqual(
+      readOnlyPage.messages.filter(
+        (each) => each.type === 'editedText' && each.reloaded === true,
+      ).length,
+      reloadedBeforeReadOnly,
+    );
+    await readOnlyCase.edits.receive(readOnlyPage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    assert.strictEqual(readOnlyPage.last('editedText')?.shown.text, 'one\n  ');
+    assert.strictEqual(readOnlyPage.last('editedText')?.shown.version, 1);
+    assert.strictEqual(
+      await readOnlyCase.edits.save(readOnlyPage, '1', { readOnly: true }),
+      true,
+    );
+    assert.strictEqual(readOnlyCase.edits.unsaved('1'), false);
+    assert.deepStrictEqual(readOnlyRecovery.copies(), {});
+    assert.strictEqual(readOnlyPage.last('editedText')?.shown.text, 'one\n');
+    assert.strictEqual(readOnlyPage.last('editedText')?.reloaded, true);
+    assert.strictEqual(readOnlyPage.last('editing')?.version, 2);
 
-    const secondRecovery = fakeRecovery();
-    const second = editing(
+    const keptBeside = editing({ 'kept-beside.txt': 'one\n' }, trimRules);
+    const keptBesidePage = new EditorPage();
+    keptBeside.showing.push(keptBesidePage);
+    await keptBeside.edits.show(keptBesidePage, '1', 'kept-beside.txt');
+    await keptBeside.edits.receive(keptBesidePage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    await keptBeside.edits.receive(
+      keptBesidePage,
+      editFrom(keptBesidePage, '1', { from: 4, insert: 'X  ' }),
+    );
+    const reloadedBeforeKept = keptBesidePage.messages.filter(
+      (each) => each.type === 'editedText' && each.reloaded === true,
+    ).length;
+    assert.strictEqual(await keptBeside.edits.save(keptBesidePage, '1'), false);
+    assert.strictEqual(keptBeside.edits.unsaved('1'), true);
+    assert.strictEqual(
+      keptBesidePage.messages.filter(
+        (each) => each.type === 'editedText' && each.reloaded === true,
+      ).length,
+      reloadedBeforeKept,
+    );
+    await keptBeside.edits.receive(keptBesidePage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    assert.strictEqual(
+      keptBesidePage.last('editedText')?.shown.text,
+      'one\nX  ',
+    );
+    assert.strictEqual(keptBesidePage.last('editedText')?.shown.version, 1);
+
+    const concurrentRecovery = fakeRecovery();
+    const concurrent = editing(
+      { 'a.txt': 'one\n' },
+      trimRules,
+      undefined,
+      concurrentRecovery.recovery,
+    );
+    const concurrentPage = new EditorPage();
+    concurrent.showing.push(concurrentPage);
+    await concurrent.edits.show(concurrentPage, '1', 'a.txt');
+    await concurrent.edits.receive(concurrentPage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    await concurrent.edits.receive(
+      concurrentPage,
+      editFrom(concurrentPage, '1', { from: 4, insert: 'A  ' }),
+    );
+    const gate = Promise.withResolvers<void>();
+    concurrent.saving.until = gate.promise;
+    const reloadedBeforeConcurrent = concurrentPage.messages.filter(
+      (each) => each.type === 'editedText' && each.reloaded === true,
+    ).length;
+    const savedBeforeConcurrent = concurrentPage.messages.filter(
+      (each) => each.type === 'textSaved',
+    ).length;
+    const firstSave = concurrent.edits.save(concurrentPage, '1');
+    await settled();
+    await concurrent.edits.receive(concurrentPage, typed(1, 'B', 7));
+    gate.resolve();
+    assert.strictEqual(await firstSave, true);
+    assert.strictEqual(concurrent.saved[0]?.bytes, 'one\nA');
+    assert.strictEqual(concurrent.edits.unsaved('1'), true);
+    assert.strictEqual(
+      concurrentPage.messages.filter((each) => each.type === 'textSaved')
+        .length,
+      savedBeforeConcurrent,
+    );
+    assert.strictEqual(
+      ownPropertyOf(concurrentRecovery.copies()['editor 1'], 'stamp'),
+      bytesVersion(Buffer.from('one\nA')),
+    );
+    assert.strictEqual(
+      concurrentPage.messages.filter(
+        (each) => each.type === 'editedText' && each.reloaded === true,
+      ).length,
+      reloadedBeforeConcurrent,
+    );
+    concurrent.saving.until = undefined;
+    assert.strictEqual(await concurrent.edits.save(concurrentPage, '1'), true);
+    assert.strictEqual(concurrent.saved[1]?.bytes, 'Bone\nA');
+    assert.strictEqual(concurrent.edits.unsaved('1'), false);
+
+    const cleanReadOnlyRecovery = fakeRecovery();
+    const cleanReadOnly = editing(
       { 'read-only.txt': 'one  \n' },
       trimRules,
       undefined,
-      secondRecovery.recovery,
+      cleanReadOnlyRecovery.recovery,
     );
-    const page2 = new EditorPage();
-    second.showing.push(page2);
-    await second.edits.show(page2, '1', 'read-only.txt');
-    await second.edits.receive(page2, { type: 'readEdited', tab: '1' });
-    await second.edits.receive(
-      page2,
-      editFrom(page2, '1', { from: 2, to: 3, insert: 'e' }),
+    const cleanReadOnlyPage = new EditorPage();
+    cleanReadOnly.showing.push(cleanReadOnlyPage);
+    await cleanReadOnly.edits.show(cleanReadOnlyPage, '1', 'read-only.txt');
+    await cleanReadOnly.edits.receive(cleanReadOnlyPage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    await cleanReadOnly.edits.receive(
+      cleanReadOnlyPage,
+      editFrom(cleanReadOnlyPage, '1', { from: 2, to: 3, insert: 'e' }),
     );
-    assert.strictEqual(second.edits.unsaved('1'), false);
-    assert.strictEqual(await second.edits.save(page2, '1'), false);
-    assert.strictEqual(second.edits.unsaved('1'), true);
-    assert.ok('editor 1' in secondRecovery.copies());
-    assert.strictEqual(page2.last('editing')?.version, 2);
+    assert.strictEqual(cleanReadOnly.edits.unsaved('1'), false);
+    assert.strictEqual(
+      await cleanReadOnly.edits.save(cleanReadOnlyPage, '1'),
+      false,
+    );
+    assert.strictEqual(cleanReadOnly.edits.unsaved('1'), false);
+    assert.deepStrictEqual(cleanReadOnlyRecovery.copies(), {});
+    assert.strictEqual(
+      await cleanReadOnly.edits.save(cleanReadOnlyPage, '1', {
+        readOnly: true,
+      }),
+      true,
+    );
+    assert.strictEqual(cleanReadOnly.saved[0]?.bytes, 'one\n');
+    assert.strictEqual(
+      cleanReadOnlyPage.last('editedText')?.shown.text,
+      'one\n',
+    );
+  });
+
+  test('bumps generation when saving fixes reload the document and keeps state consistent on NotPutBack and savedReadOf failures', async () => {
+    const genCase = editing({ 'a.txt': 'one' }, () =>
+      Promise.resolve({
+        ending: 'lf' as const,
+        encoding: 'utf-8' as const,
+        bom: false,
+        fallbackIndent: '    ',
+        charsets: [],
+        insertFinalNewline: true as const,
+      }),
+    );
+    const genPage = new EditorPage();
+    genCase.showing.push(genPage);
+    await genCase.edits.show(genPage, '1', 'a.txt');
+    await genCase.edits.receive(genPage, { type: 'readEdited', tab: '1' });
+    const initialGen = genPage.last('editedText')?.shown.generation ?? 0;
+    await genCase.edits.receive(
+      genPage,
+      editFrom(genPage, '1', { from: 0, insert: 'a' }),
+    );
+    assert.strictEqual(await genCase.edits.save(genPage, '1'), true);
+    const reloaded = genPage.last('editedText');
+    assert.strictEqual(reloaded?.reloaded, true);
+    assert.strictEqual(reloaded?.shown.text, 'aone\n');
+    assert.strictEqual(reloaded?.shown.version, 2);
+    assert.notStrictEqual(reloaded?.shown.generation ?? 0, initialGen);
+    await genCase.edits.receive(genPage, {
+      type: 'editText',
+      tab: '1',
+      update: {
+        version: 2,
+        generation: initialGen,
+        changes: ChangeSet.of({ from: 0, insert: 'c' }, 5).toJSON(),
+      },
+    });
+    assert.strictEqual(genCase.edits.unsaved('1'), false);
+    assert.strictEqual(genPage.last('editedText')?.shown.text, 'aone\n');
+    await genCase.edits.receive(genPage, {
+      type: 'editState',
+      tab: '1',
+      version: 2,
+      generation: initialGen,
+      state: '{"stale":true}',
+    });
+    await genCase.edits.receive(genPage, { type: 'readEdited', tab: '1' });
+    assert.strictEqual(genPage.last('editedText')?.state, undefined);
+
+    const notPutBack = editing({ 'a.txt': 'one\n' }, trimRules);
+    const notPutBackPage = new EditorPage();
+    notPutBack.showing.push(notPutBackPage);
+    await notPutBack.edits.show(notPutBackPage, '1', 'a.txt');
+    await notPutBack.edits.receive(notPutBackPage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    await notPutBack.edits.receive(
+      notPutBackPage,
+      editFrom(notPutBackPage, '1', { from: 4, insert: 'A  ' }),
+    );
+    Object.assign(notPutBack.access, {
+      saveFile: () => Promise.reject(new NotPutBack()),
+    });
+    const reloadedBeforeNotPutBack = notPutBackPage.messages.filter(
+      (each) => each.type === 'editedText' && each.reloaded === true,
+    ).length;
+    assert.strictEqual(await notPutBack.edits.save(notPutBackPage, '1'), false);
+    assert.strictEqual(notPutBack.edits.unsaved('1'), true);
+    assert.strictEqual(
+      notPutBackPage.messages.filter(
+        (each) => each.type === 'editedText' && each.reloaded === true,
+      ).length,
+      reloadedBeforeNotPutBack,
+    );
+
+    const failedReadRecovery = fakeRecovery();
+    const failedRead = editing(
+      { 'a.txt': 'one\n' },
+      trimRules,
+      undefined,
+      failedReadRecovery.recovery,
+    );
+    const failedReadPage = new EditorPage();
+    failedRead.showing.push(failedReadPage);
+    await failedRead.edits.show(failedReadPage, '1', 'a.txt');
+    await failedRead.edits.receive(failedReadPage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    await failedRead.edits.receive(
+      failedReadPage,
+      editFrom(failedReadPage, '1', { from: 4, insert: 'A  ' }),
+    );
+    Object.assign(failedRead.access, {
+      codePage: () => Promise.reject(new Error('code page failed')),
+    });
+    const reloadedBeforeFailedRead = failedReadPage.messages.filter(
+      (each) => each.type === 'editedText' && each.reloaded === true,
+    ).length;
+    await assert.rejects(failedRead.edits.save(failedReadPage, '1'));
+    assert.strictEqual(failedRead.edits.unsaved('1'), true);
+    assert.ok('editor 1' in failedReadRecovery.copies());
+    assert.strictEqual(
+      failedReadPage.messages.filter(
+        (each) => each.type === 'editedText' && each.reloaded === true,
+      ).length,
+      reloadedBeforeFailedRead,
+    );
+    await failedRead.edits.receive(failedReadPage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    assert.strictEqual(
+      failedReadPage.last('editedText')?.shown.text,
+      'one\nA  ',
+    );
+    assert.strictEqual(failedReadPage.last('editedText')?.shown.version, 1);
   });
 });

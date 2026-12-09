@@ -147,6 +147,14 @@ interface Saved {
   readonly version: number;
 }
 
+interface PreparedSave {
+  readonly encoding: TextEncoding;
+  readonly encoded: EncodedText;
+  readonly baseVersion: number;
+  readonly hasFixes: boolean;
+  readonly checkpoint: Saved;
+}
+
 export class EditedText {
   private doc: Text;
   private encoding: TextEncoding;
@@ -291,18 +299,71 @@ export class EditedText {
     );
   }
 
-  applySavingFixes(rules: SavingRules): boolean {
+  prepareSave(rules: SavingRules): PreparedSave {
     const specs = savingFixChanges(this.doc, this.sinceSaved, rules);
-    if (specs.length === 0) {
-      return false;
+    const hasFixes = specs.length > 0;
+    let doc = this.doc;
+    let strays = this.strays;
+    let kept = this.kept;
+    if (hasFixes) {
+      const changes = ChangeSet.of(specs, this.doc.length);
+      doc = changes.apply(this.doc);
+      strays = movedMarks(this.strays, changes);
+      kept = movedMarks(this.kept, changes);
     }
-    const changes = ChangeSet.of(specs, this.doc.length);
-    this.doc = changes.apply(this.doc);
-    this.strays = movedMarks(this.strays, changes);
-    this.kept = movedMarks(this.kept, changes);
-    this.sinceSaved = this.sinceSaved.compose(changes);
-    this.version += 1;
-    return true;
+    const checkpoint: Saved = {
+      doc,
+      encoding: this.encoding,
+      bom: this.bom,
+      ending: this.ending,
+      strays,
+      kept,
+      version: hasFixes ? this.version + 1 : this.version,
+    };
+    const shown = this.shownFrom(checkpoint);
+    const encoded = encodedText(
+      this.encoding === this.read.encoding
+        ? shown
+        : { ...shown, keptBytes: [] },
+    );
+    return {
+      encoding: this.encoding,
+      encoded,
+      baseVersion: this.version,
+      hasFixes,
+      checkpoint,
+    };
+  }
+
+  commitSave(prepared: PreparedSave): {
+    readonly appliedFixes: boolean;
+    readonly savedVersion: number | undefined;
+  } {
+    const unchangedDuringSave =
+      this.version === prepared.baseVersion &&
+      this.encoding === prepared.checkpoint.encoding &&
+      this.bom === prepared.checkpoint.bom &&
+      this.ending === prepared.checkpoint.ending;
+    if (prepared.hasFixes && unchangedDuringSave) {
+      this.doc = prepared.checkpoint.doc;
+      this.strays = prepared.checkpoint.strays;
+      this.kept = prepared.checkpoint.kept;
+      this.version += 1;
+      this.last = { ...prepared.checkpoint, version: this.version };
+      this.sinceSaved = ChangeSet.empty(this.doc.length);
+      return { appliedFixes: true, savedVersion: this.version };
+    }
+    this.last = {
+      ...prepared.checkpoint,
+      version: unchangedDuringSave ? this.version : -1,
+    };
+    if (unchangedDuringSave) {
+      this.sinceSaved = ChangeSet.empty(this.doc.length);
+    }
+    return {
+      appliedFixes: false,
+      savedVersion: unchangedDuringSave ? this.version : undefined,
+    };
   }
 
   saved(checkpoint: object = this.current()): void {
@@ -314,20 +375,24 @@ export class EditedText {
     }
   }
 
-  shown(): TextShown {
+  private shownFrom(snapshot: Saved): TextShown {
     return {
-      text: this.doc.toString(),
-      version: this.version,
+      text: snapshot.doc.toString(),
+      version: snapshot.version,
       ...(this.generation > 0 && { generation: this.generation }),
-      encoding: this.encoding,
-      bom: this.bom,
-      ending: this.ending,
-      strayEndings: marksListed(this.strays, (at, { ending }) => ({
+      encoding: snapshot.encoding,
+      bom: snapshot.bom,
+      ending: snapshot.ending,
+      strayEndings: marksListed(snapshot.strays, (at, { ending }) => ({
         at,
         ending,
       })),
-      keptBytes: marksListed(this.kept, (at, { bytes }) => ({ at, bytes })),
+      keptBytes: marksListed(snapshot.kept, (at, { bytes }) => ({ at, bytes })),
     };
+  }
+
+  shown(): TextShown {
+    return this.shownFrom(this.current());
   }
 
   encoded(): EncodedText {

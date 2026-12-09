@@ -657,37 +657,19 @@ export class Editing {
       this.ask(page, tab, file, { type: 'askChangedOnDisk', tab });
       return false;
     }
-    if (text.applySavingFixes(savingRulesFor(opened.read.rules))) {
-      opened.kept = undefined;
-      this.changedTo(page, tab, opened, text.changed());
-      for (const shownIn of this.shell.pagesShowing(tab)) {
-        this.postEditing(shownIn, tab, opened);
-        this.shell.post(shownIn, {
-          type: 'editedText',
-          tab,
-          shown: shownOf(opened.read, text),
-          reloaded: true,
-        });
-      }
-    }
-    const savedVersion = text.version;
-    const savedEncoding = text.target().encoding;
-    const checkpoint = text.checkpoint();
-    const written = text.encoded();
-    if (!('bytes' in written)) {
+    const prepared = text.prepareSave(savingRulesFor(opened.read.rules));
+    if (!('bytes' in prepared.encoded)) {
+      const { unencodable } = prepared.encoded;
       this.shell.notice(page, {
         level: 'error',
-        message: unencodableMessage(file, savedEncoding, written.unencodable),
+        message: unencodableMessage(file, prepared.encoding, unencodable),
       });
       return false;
     }
+    const { bytes } = prepared.encoded;
     opened.saving = true;
     try {
-      await this.access.saveFile(
-        file,
-        written.bytes,
-        overwriting.readOnly === true,
-      );
+      await this.access.saveFile(file, bytes, overwriting.readOnly === true);
     } catch (error) {
       opened.saving = false;
       if (this.opened.get(tab) !== opened) {
@@ -700,8 +682,8 @@ export class Editing {
         opened.read = {
           ...opened.read,
           made: false,
-          size: written.bytes.length,
-          stamp: bytesVersion(written.bytes),
+          size: bytes.length,
+          stamp: bytesVersion(bytes),
         };
       } else {
         this.shell.notice(page, {
@@ -711,18 +693,17 @@ export class Editing {
       }
       return false;
     }
-    text.saved(checkpoint);
-    opened.savingOver = undefined;
     if (this.opened.get(tab) !== opened) {
       opened.saving = false;
       return false;
     }
+    opened.savingOver = undefined;
     try {
       const updated = await savedReadOf(
         this.access,
         opened.read,
-        written.bytes,
-        savedEncoding,
+        bytes,
+        prepared.encoding,
         opened.chosen,
       );
       if (this.opened.get(tab) !== opened) {
@@ -733,14 +714,29 @@ export class Editing {
     } finally {
       opened.saving = false;
     }
+    const committed = text.commitSave(prepared);
+    if (committed.appliedFixes) {
+      text.generation = this.nextGeneration(tab);
+      opened.kept = undefined;
+    }
     opened.outside = false;
     this.changedTo(page, tab, opened, text.changed());
     for (const shownIn of this.shell.pagesShowing(tab)) {
-      this.shell.post(shownIn, {
-        type: 'textSaved',
-        tab,
-        version: savedVersion,
-      });
+      if (committed.appliedFixes) {
+        this.shell.post(shownIn, {
+          type: 'editedText',
+          tab,
+          shown: shownOf(opened.read, text),
+          reloaded: true,
+        });
+      }
+      if (committed.savedVersion !== undefined) {
+        this.shell.post(shownIn, {
+          type: 'textSaved',
+          tab,
+          version: committed.savedVersion,
+        });
+      }
       this.postEditing(shownIn, tab, opened);
     }
     await this.changedOnDisk(tab, opened);
@@ -748,10 +744,10 @@ export class Editing {
   }
 
   unsaved(tab: string, file?: string): boolean {
-    if (this.opened.get(tab)?.changed === true) {
-      return true;
-    }
-    return file !== undefined && this.hasRecovered(tab, file);
+    return (
+      this.opened.get(tab)?.changed === true ||
+      (file !== undefined && this.hasRecovered(tab, file))
+    );
   }
 
   viewedStart(
