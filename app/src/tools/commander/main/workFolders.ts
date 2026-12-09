@@ -10,6 +10,8 @@ import { linkFolderTest, type LinkFolder } from './linkFolders';
 async function removeTree(
   item: string,
   linkFolder: LinkFolder,
+  rootReal?: string,
+  parentDev?: number,
   listedAsLink?: boolean,
 ): Promise<void> {
   const stats = await fs.promises.lstat(item).catch(() => undefined);
@@ -17,22 +19,36 @@ async function removeTree(
     return;
   }
   if (stats.isDirectory()) {
-    if (!(await linkFolder(item, listedAsLink))) {
-      if (process.platform !== 'win32' && (stats.mode & 0o700) !== 0o700) {
-        await fs.promises
-          .chmod(item, (stats.mode & 0o7777) | 0o700)
-          .catch(() => undefined);
-      }
-      const entries = await fs.promises
-        .readdir(item, { withFileTypes: true })
-        .catch(() => []);
-      for (const entry of entries) {
-        await removeTree(
-          path.join(item, entry.name),
-          linkFolder,
-          entry.isSymbolicLink(),
-        );
-      }
+    if (parentDev !== undefined && stats.dev !== parentDev) {
+      return;
+    }
+    if (await linkFolder(item, listedAsLink)) {
+      await fs.promises.rmdir(item).catch(() => undefined);
+      return;
+    }
+    const itemReal = await fs.promises.realpath(item).catch(() => undefined);
+    if (
+      itemReal === undefined ||
+      (rootReal !== undefined && !isInside(rootReal, itemReal))
+    ) {
+      return;
+    }
+    if (process.platform !== 'win32' && (stats.mode & 0o700) !== 0o700) {
+      await fs.promises
+        .chmod(item, (stats.mode & 0o7777) | 0o700)
+        .catch(() => undefined);
+    }
+    const entries = await fs.promises
+      .readdir(item, { withFileTypes: true })
+      .catch(() => []);
+    for (const entry of entries) {
+      await removeTree(
+        path.join(item, entry.name),
+        linkFolder,
+        rootReal ?? itemReal,
+        parentDev ?? stats.dev,
+        entry.isSymbolicLink(),
+      );
     }
     await fs.promises.rmdir(item).catch(() => undefined);
     return;

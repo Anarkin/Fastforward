@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { ElectronApplication } from 'playwright-core';
+import type { ElectronApplication, Locator, Page } from 'playwright-core';
 import { suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
 import { waitFor } from '../helpers/fixtures';
@@ -22,7 +22,7 @@ import {
   onClipboard,
 } from './commanderAppFixtures';
 import { rounded } from './rounding';
-import { clickLine, untilLines } from './commanderRows';
+import { clickLine, untilLines, type LineMatch } from './commanderRows';
 import { closeOrKill, launchApp, within } from './appLaunch';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 import { windowsMenus } from './windowsMenus';
@@ -68,15 +68,24 @@ const closeLanguageMenu = async (file: string) => {
   );
 };
 
+const openWindowsMenu = async (win: Page, pane: Locator, row: LineMatch) => {
+  await clickLine(win, pane, row, { button: 'right' });
+  const menu = win.locator('.context-menu');
+  await menu.waitFor();
+  await menu
+    .getByRole('menuitem', {
+      name: strings.commander.showMoreOptions,
+      exact: true,
+    })
+    .click();
+};
+
 const withWindowsMenu = async (
   row: RegExp,
   inspect: (menu: unknown) => Promise<void>,
 ) => {
   const { shown, post } = await windowsMenus();
-  const clicking = clickLine(page, right(), row, {
-    button: 'right',
-    modifiers: ['Shift'],
-  }).catch(() => undefined);
+  const clicking = openWindowsMenu(page, right(), row).catch(() => undefined);
   try {
     await waitFor(() => shown() !== null, 'the menu of Windows');
     await inspect(shown());
@@ -125,10 +134,9 @@ const withMenuOpen = async (
     const window = await quitting.firstWindow();
     const pane = window.locator('.commander-pane').nth(1);
     await untilLines(pane);
-    const clicking = clickLine(window, pane, /^one\s*txt/, {
-      button: 'right',
-      modifiers: ['Shift'],
-    }).catch(() => undefined);
+    const clicking = openWindowsMenu(window, pane, /^one\s*txt/).catch(
+      () => undefined,
+    );
     await waitFor(() => shown() !== null, 'the menu of Windows');
     await end(quitting);
     await clicking;
@@ -466,6 +474,7 @@ suite('App commander', () => {
         await page.keyboard.press('Escape');
         await appMenu.waitFor({ state: 'detached' });
 
+        await select(menuRow);
         await page.keyboard.press('Shift+F10');
         await appMenu.waitFor();
         assert.deepStrictEqual(await appMenuItems(), [
@@ -535,10 +544,7 @@ suite('App commander', () => {
       const before = sizeOf(window);
       let clicking: Promise<void> | undefined;
       try {
-        clicking = clickLine(page, right(), /^thrown\s*txt/, {
-          button: 'right',
-          modifiers: ['Shift'],
-        });
+        clicking = openWindowsMenu(page, right(), /^thrown\s*txt/);
         await waitFor(() => shown() !== null, 'the menu of Windows');
         setWindowPos(
           window,
@@ -679,20 +685,13 @@ suite('App commander', () => {
       const clicks: Promise<unknown>[] = [];
       try {
         clicks.push(
-          clickLine(page, right(), /^first\s*txt/, {
-            button: 'right',
-            modifiers: ['Shift'],
-          }).catch(() => undefined),
+          openWindowsMenu(page, right(), /^first\s*txt/).catch(() => undefined),
         );
         await waitFor(() => shown() !== null, 'the first menu of Windows');
         const first = shown();
-        clicks.push(
-          clickLine(page, right(), /^second\s*txt/, {
-            button: 'right',
-            modifiers: ['Shift'],
-          }).catch(() => undefined),
-        );
-        await clicks[1];
+        const secondAsk = openWindowsMenu(page, right(), /^second\s*txt/);
+        clicks.push(secondAsk.catch(() => undefined));
+        await secondAsk;
         post(first, 0x100, 0x1b);
         await waitFor(
           () => shown() !== null && shown() !== first,

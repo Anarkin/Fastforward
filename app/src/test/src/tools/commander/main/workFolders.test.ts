@@ -374,7 +374,7 @@ suite('The work folders of archives', () => {
       fs.existsSync(`${linkedWork}.${brand.slug}-copy.json`),
       false,
     );
-    assert.strictEqual(fs.existsSync(mountedWork), false);
+    assert.strictEqual(fs.readFileSync(mountedFile, 'utf8'), 'volume file');
     assert.strictEqual(
       fs.existsSync(`${mountedWork}.${brand.slug}-copy.json`),
       false,
@@ -400,7 +400,9 @@ suite('The work folders of archives', () => {
     }
     assert.strictEqual(fs.existsSync(symlinkedRun), false);
     assert.strictEqual(fs.existsSync(orphanMark), false);
-    assert.strictEqual(fs.existsSync(path.join(root, '200')), false);
+    assert.deepStrictEqual(fs.readdirSync(path.join(root, '200')), [
+      path.basename(mountedWork),
+    ]);
     assert.strictEqual(fs.readFileSync(outside, 'utf8'), 'secret');
     assert.strictEqual(
       JSON.parse(fs.readFileSync(symlinkedMarkTarget, 'utf8')).told,
@@ -460,6 +462,7 @@ suite('The work folders of archives', () => {
       probeTarget,
       path.join(linkedDir, 'outside.txt'),
       mountedMarkTarget,
+      mountedFile,
       path.join(symlinkedWork, 'outside.txt'),
     ]);
     assert.deepStrictEqual(
@@ -468,5 +471,54 @@ suite('The work folders of archives', () => {
       ),
       [],
     );
+  });
+
+  test('refuses to traverse cross-device mounts or unreadable realpath roots in removed(), while unlinking child link folders cleanly', async () => {
+    const crossRoot = path.join(folder, 'cross-root');
+    const crossMount = path.join(crossRoot, 'mount');
+    const crossFile = path.join(crossMount, 'keep.txt');
+    fs.mkdirSync(crossMount, { recursive: true });
+    fs.writeFileSync(crossFile, 'keep');
+
+    const unresolvableRoot = path.join(folder, 'unresolvable');
+    const unresolvableFile = path.join(unresolvableRoot, 'stay.txt');
+    fs.mkdirSync(unresolvableRoot, { recursive: true });
+    fs.writeFileSync(unresolvableFile, 'stay');
+
+    const linkRoot = path.join(folder, 'link-root');
+    const emptyLink = path.join(linkRoot, 'vol-link');
+    fs.mkdirSync(emptyLink, { recursive: true });
+
+    const realLstat = fs.promises.lstat.bind(fs.promises);
+    const lstatSpy = vi
+      .spyOn(fs.promises, 'lstat')
+      .mockImplementation(async (item) => {
+        const stats = await realLstat(item);
+        if (String(item) === crossMount) {
+          Object.defineProperty(stats, 'dev', { value: stats.dev + 1 });
+        }
+        return stats;
+      });
+
+    const realRealpath = fs.promises.realpath.bind(fs.promises);
+    vi.spyOn(fs.promises, 'realpath').mockImplementation(async (item) => {
+      if (String(item) === unresolvableRoot) {
+        throw new Error('EACCES');
+      }
+      return realRealpath(item);
+    });
+
+    await removed(crossRoot, () => Promise.resolve(false));
+    assert.strictEqual(fs.readFileSync(crossFile, 'utf8'), 'keep');
+    assert.deepStrictEqual(
+      lstatSpy.mock.calls.filter(([file]) => String(file) === crossFile),
+      [],
+    );
+
+    await removed(unresolvableRoot, () => Promise.resolve(false));
+    assert.strictEqual(fs.readFileSync(unresolvableFile, 'utf8'), 'stay');
+
+    await removed(linkRoot, (item) => Promise.resolve(item === emptyLink));
+    assert.strictEqual(fs.existsSync(linkRoot), false);
   });
 });
