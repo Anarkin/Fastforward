@@ -14,7 +14,7 @@ import type { GitToHost, TabMessage } from '../shared/protocol';
 import { hasRef } from '../shared/refNames';
 import { createBranchProblem } from '../shared/refValidation';
 import { cloneTargetProblem } from './clone';
-import { isFolder } from './folders';
+import { isFolder, realPathReached } from './folders';
 import { commitExists, repositoryIgnoresCase } from './refOps';
 import { readRefs } from './refReads';
 import type { RemoteAccess } from './remoteWork';
@@ -176,6 +176,21 @@ export class WorktreeManagement {
     return listWorktrees(gitPath, cwd, known);
   }
 
+  private async findWorktreeIndex(
+    listed: readonly Worktree[],
+    target: string,
+  ): Promise<number> {
+    const direct = listed.findIndex((wt) => sameRoot(wt.path, target));
+    if (direct !== -1) {
+      return direct;
+    }
+    const [targetReal, ...listedReals] = await Promise.all([
+      realPathReached(target),
+      ...listed.map((wt) => realPathReached(wt.path)),
+    ]);
+    return listedReals.findIndex((real) => sameRoot(real, targetReal));
+  }
+
   private async chooseFolder(
     context: Context,
     candidate: string | undefined,
@@ -217,7 +232,7 @@ export class WorktreeManagement {
       context.root,
       context.repository,
     ).catch(() => []);
-    return listed.some((wt) => sameRoot(wt.path, target))
+    return (await this.findWorktreeIndex(listed, target)) !== -1
       ? strings.clone.taken(target)
       : undefined;
   }
@@ -294,12 +309,12 @@ export class WorktreeManagement {
             context.repository,
             [target],
           ).catch(() => undefined);
-          const addedPath =
+          const taken =
             fresh !== undefined
-              ? (this.deps.worktrees
-                  .takeWorktrees(context.repository, fresh)
-                  .find((wt) => sameRoot(wt.path, target))?.path ?? target)
-              : target;
+              ? this.deps.worktrees.takeWorktrees(context.repository, fresh)
+              : [];
+          const addedIndex = await this.findWorktreeIndex(taken, target);
+          const addedPath = addedIndex !== -1 ? taken[addedIndex].path : target;
           this.finishRefModal(context, message.request);
           const showing = this.access.core.sessionShowingRepository(
             context.repository,
@@ -448,8 +463,9 @@ export class WorktreeManagement {
           activeRoot,
           repository,
         );
-        const matchIndex = listed.findIndex((wt) =>
-          sameRoot(wt.path, message.targetRoot),
+        const matchIndex = await this.findWorktreeIndex(
+          listed,
+          message.targetRoot,
         );
         if (matchIndex === -1) {
           notify('error', strings.messages.worktreeMissing);
@@ -466,7 +482,7 @@ export class WorktreeManagement {
           return;
         }
         const otherUsable = listed.find(
-          (wt) => !wt.bare && !wt.missing && !sameRoot(wt.path, worktree.path),
+          (wt, index) => !wt.bare && !wt.missing && index !== matchIndex,
         );
         if (isBareRepo && !worktree.missing && otherUsable === undefined) {
           notify('error', strings.messages.cannotRemoveLastWorktree);
@@ -480,38 +496,58 @@ export class WorktreeManagement {
           );
           return;
         }
-        const targetEntry = [...this.deps.tabStates].find(([key]) =>
-          sameRoot(key, worktree.path),
+        const worktreeReal = await realPathReached(worktree.path);
+        const matchesWorktree = async (candidate: string): Promise<boolean> =>
+          sameRoot(candidate, worktree.path) ||
+          sameRoot(await realPathReached(candidate), worktreeReal);
+        const tabEntries = [...this.deps.tabStates];
+        const tabMatches = await Promise.all(
+          tabEntries.map(([key]) => matchesWorktree(key)),
         );
-        const runRemoval = async () => {
-          if (targetEntry !== undefined) {
-            abortLoading(targetEntry[1]);
+        const targetEntries = tabEntries.filter(
+          (_, index) => tabMatches[index],
+        );
+        const activeIsTarget = await matchesWorktree(activeRoot);
+        const rootsToStop: string[] = [];
+        for (const root of [
+          worktree.path,
+          ...targetEntries.map(([key]) => key),
+          ...(activeIsTarget ? [activeRoot] : []),
+        ]) {
+          if (!rootsToStop.some((existing) => sameRoot(existing, root))) {
+            rootsToStop.push(root);
           }
-          await this.deps.watching.stopWatchingRoot(worktree.path);
-          await runningGits.stopInAndWait(worktree.path);
+        }
+        const runRemoval = async () => {
+          for (const [, tab] of targetEntries) {
+            abortLoading(tab);
+          }
+          for (const root of rootsToStop) {
+            await this.deps.watching.stopWatchingRoot(root);
+            await runningGits.stopInAndWait(root);
+          }
           const resumeWatch = async () => {
-            const watchingSession = this.access.core.sessionShowing(
-              worktree.path,
-            );
-            if (watchingSession === undefined || watchingSession.disposed) {
-              return;
-            }
-            const freshContext = await this.access.core.context(
-              watchingSession,
-              worktree.path,
-            );
-            if (freshContext !== undefined) {
-              void this.access.core.run(
-                strings.log.watchingFailed(worktree.path),
+            for (const root of rootsToStop) {
+              const watchingSession = this.access.core.sessionShowing(root);
+              if (watchingSession === undefined || watchingSession.disposed) {
+                continue;
+              }
+              const freshContext = await this.access.core.context(
                 watchingSession,
-                () => this.deps.watching.watch(freshContext, watchingSession),
-                worktree.path,
+                root,
               );
+              if (freshContext !== undefined) {
+                void this.access.core.run(
+                  strings.log.watchingFailed(root),
+                  watchingSession,
+                  () => this.deps.watching.watch(freshContext, watchingSession),
+                  root,
+                );
+                return;
+              }
             }
           };
-          const activeExists =
-            !sameRoot(activeRoot, worktree.path) &&
-            (await isFolder(activeRoot));
+          const activeExists = !activeIsTarget && (await isFolder(activeRoot));
           const runCwd = activeExists
             ? activeRoot
             : (otherUsable?.path ?? repository);
@@ -565,11 +601,15 @@ export class WorktreeManagement {
             return;
           }
           this.access.log.info(strings.log.removedWorktree(worktree.path));
-          if (targetEntry !== undefined) {
-            this.deps.worktrees.forgetTab(targetEntry[0], targetEntry[1]);
+          for (const [key, tab] of targetEntries) {
+            this.deps.worktrees.forgetTab(key, tab);
           }
-          for (const key of this.access.repositories.keys()) {
-            if (sameRoot(key, worktree.path)) {
+          const repoKeys = [...this.access.repositories.keys()];
+          const repoMatches = await Promise.all(
+            repoKeys.map((key) => matchesWorktree(key)),
+          );
+          for (const [index, key] of repoKeys.entries()) {
+            if (repoMatches[index]) {
               this.access.repositories.delete(key);
             }
           }
@@ -587,7 +627,7 @@ export class WorktreeManagement {
             repository;
           const storedNow = this.access.storage.worktreeOf(repository);
           const showing = this.access.core.sessionShowingRepository(repository);
-          if (sameRoot(storedNow, worktree.path)) {
+          if (await matchesWorktree(storedNow)) {
             this.access.core.save(
               this.access.storage.setWorktree(repository, fallback),
             );
@@ -607,11 +647,13 @@ export class WorktreeManagement {
             }
           }
         };
-        if (targetEntry !== undefined) {
-          await this.access.worktreeQueue.run(targetEntry[1], runRemoval);
-        } else {
-          await runRemoval();
-        }
+        const runSerialized = targetEntries.reduceRight<() => Promise<void>>(
+          (next, [, tab]) =>
+            () =>
+              this.access.worktreeQueue.run(tab, next),
+          runRemoval,
+        );
+        await runSerialized();
       }),
     );
   }

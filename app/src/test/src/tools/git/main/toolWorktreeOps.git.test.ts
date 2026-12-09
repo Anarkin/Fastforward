@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterAll, afterEach, beforeAll, suite, test } from 'vitest';
 import { sameRoot } from '../../../../../lib/main/paths';
+import { realPathReached } from '../../../../../tools/git/main/folders';
 import { plainOf } from '../../../../../lib/shared/sentences';
 import { strings } from '../../../../../lib/shared/strings';
 import type { GitTool } from '../../../../../tools/git/main/tool';
@@ -69,11 +70,9 @@ suite('Git tool worktree add and remove', () => {
     await view.idle();
     const listed = (await repository.git('worktree', 'list', '--porcelain'))
       .split('\n\n')
+      .slice(1)
       .map((block) => block.split('\n')[0]?.replace(/^worktree /, ''))
-      .filter(
-        (wt): wt is string =>
-          wt !== undefined && wt !== '' && !sameRoot(wt, repository.root),
-      );
+      .filter((wt): wt is string => wt !== undefined && wt !== '');
     for (const wt of listed) {
       await repository
         .git('worktree', 'unlock', '--', wt)
@@ -157,7 +156,7 @@ suite('Git tool worktree add and remove', () => {
     await view.idle();
     assert.strictEqual(page.last('refResult')?.ok, true);
     assert.strictEqual(
-      sameRoot(page.last('worktrees')?.worktree ?? '', existingDir),
+      await sameWorktree(page.last('worktrees')?.worktree, existingDir),
       true,
     );
 
@@ -276,16 +275,22 @@ suite('Git tool worktree add and remove', () => {
     await connection.refresh();
     await view.idle();
 
+    const wtCleanRoot = await listedRoot(page, wtClean);
+    const wtActiveRoot = await listedRoot(page, wtActive);
+    const wtDirtyRoot = await listedRoot(page, wtDirty);
+    const wtMissingRoot = await listedRoot(page, wtMissing);
+    const wtLockedRoot = await listedRoot(page, wtLocked);
+
     const lockedInfo = page
       .last('worktrees')
-      ?.worktrees?.find((wt) => sameRoot(wt.root, wtLocked));
+      ?.worktrees?.find((wt) => sameRoot(wt.root, wtLockedRoot));
     assert.strictEqual(lockedInfo?.locked, true);
     assert.strictEqual(lockedInfo?.lockReason, 'on external drive');
 
     await connection.receive({
       type: 'removeWorktree',
       root: repository.root,
-      targetRoot: wtClean,
+      targetRoot: wtCleanRoot,
     });
     assert.strictEqual(fs.existsSync(wtClean), false);
     assert.strictEqual(
@@ -297,11 +302,11 @@ suite('Git tool worktree add and remove', () => {
 
     await connection.receive({
       type: 'selectWorktree',
-      root: wtActive,
+      root: wtActiveRoot,
     });
     await view.idle();
-    const activeNow = page.last('worktrees')?.worktree ?? wtActive;
-    assert.strictEqual(sameRoot(activeNow, wtActive), true);
+    const activeNow = page.last('worktrees')?.worktree ?? wtActiveRoot;
+    assert.strictEqual(await sameWorktree(activeNow, wtActive), true);
     await connection.receive({
       type: 'removeWorktree',
       root: activeNow,
@@ -310,18 +315,18 @@ suite('Git tool worktree add and remove', () => {
     await view.idle();
     assert.strictEqual(fs.existsSync(wtActive), false);
     assert.strictEqual(
-      sameRoot(page.last('worktrees')?.worktree ?? '', repository.root),
+      await sameWorktree(page.last('worktrees')?.worktree, repository.root),
       true,
     );
 
     await connection.receive({
       type: 'removeWorktree',
       root: repository.root,
-      targetRoot: wtDirty,
+      targetRoot: wtDirtyRoot,
     });
     const forceAsk = page.last('confirmForceRemoveWorktree');
     assert.ok(forceAsk !== undefined);
-    assert.strictEqual(sameRoot(forceAsk.targetRoot, wtDirty), true);
+    assert.strictEqual(await sameWorktree(forceAsk.targetRoot, wtDirty), true);
     assert.strictEqual(fs.existsSync(wtDirty), true);
 
     await connection.receive({
@@ -341,12 +346,12 @@ suite('Git tool worktree add and remove', () => {
     await connection.receive({
       type: 'removeWorktree',
       root: repository.root,
-      targetRoot: wtMissing,
+      targetRoot: wtMissingRoot,
     });
     assert.strictEqual(
       page
         .last('worktrees')
-        ?.worktrees?.some((wt) => sameRoot(wt.root, wtMissing)),
+        ?.worktrees?.some((wt) => sameRoot(wt.root, wtMissingRoot)),
       false,
     );
 
@@ -366,7 +371,7 @@ suite('Git tool worktree add and remove', () => {
       await connection.receive({
         type: 'removeWorktree',
         root: repository.root,
-        targetRoot: wtLocked,
+        targetRoot: wtLockedRoot,
       });
       assert.strictEqual(
         messages[0],
@@ -394,13 +399,14 @@ suite('Git tool worktree add and remove', () => {
     await repository.git('worktree', 'add', '-b', 'b-watched', '--', wtWatched);
     const opened = await openView(log, [repository.root], { watched: true });
     await opened.view.idle();
+    const wtWatchedRoot = await listedRoot(opened.page, wtWatched);
     await opened.connection.receive({
       type: 'selectWorktree',
-      root: wtWatched,
+      root: wtWatchedRoot,
     });
     await opened.view.idle();
-    const activeNow = opened.page.last('worktrees')?.worktree ?? wtWatched;
-    assert.strictEqual(sameRoot(activeNow, wtWatched), true);
+    const activeNow = opened.page.last('worktrees')?.worktree ?? wtWatchedRoot;
+    assert.strictEqual(await sameWorktree(activeNow, wtWatched), true);
 
     await opened.connection.receive({
       type: 'removeWorktree',
@@ -410,7 +416,10 @@ suite('Git tool worktree add and remove', () => {
     await opened.view.idle();
     assert.strictEqual(fs.existsSync(wtWatched), false);
     assert.strictEqual(
-      sameRoot(opened.page.last('worktrees')?.worktree ?? '', repository.root),
+      await sameWorktree(
+        opened.page.last('worktrees')?.worktree,
+        repository.root,
+      ),
       true,
     );
     opened.connection.dispose();
@@ -445,7 +454,7 @@ suite('Git tool worktree add and remove', () => {
     await opened.connection.receive({ type: 'browseRepositories' });
     await opened.view.idle();
     const activeWt = opened.page.last('worktrees')?.worktree ?? '';
-    assert.strictEqual(sameRoot(activeWt, wtMain), true);
+    assert.strictEqual(await sameWorktree(activeWt, wtMain), true);
 
     await opened.connection.receive({
       type: 'addWorktree',
@@ -462,7 +471,7 @@ suite('Git tool worktree add and remove', () => {
     assert.strictEqual(opened.page.last('refResult')?.ok, true);
     const secondRoot = opened.page.last('worktrees')?.worktree ?? '';
     assert.strictEqual(
-      sameRoot(secondRoot, path.join(bareFolder, 'wt-second')),
+      await sameWorktree(secondRoot, path.join(bareFolder, 'wt-second')),
       true,
     );
 
@@ -477,15 +486,16 @@ suite('Git tool worktree add and remove', () => {
       false,
     );
     assert.strictEqual(
-      sameRoot(opened.page.last('worktrees')?.worktree ?? '', wtMain),
+      await sameWorktree(opened.page.last('worktrees')?.worktree, wtMain),
       true,
     );
 
     await withNotices(opened.page, 'error', async (messages) => {
+      const mainNow = opened.page.last('worktrees')?.worktree ?? activeWt;
       await opened.connection.receive({
         type: 'removeWorktree',
-        root: opened.page.last('worktrees')?.worktree ?? wtMain,
-        targetRoot: wtMain,
+        root: mainNow,
+        targetRoot: mainNow,
       });
       assert.strictEqual(
         messages[0],
@@ -502,13 +512,14 @@ suite('Git tool worktree add and remove', () => {
     const wtGone = path.join(wtFolder, 'wt-gone');
     await repository.git('worktree', 'add', '-b', 'b-gone', '--', wtGone);
     await connection.refresh();
+    const wtGoneRoot = await listedRoot(page, wtGone);
     await connection.receive({
       type: 'selectWorktree',
-      root: wtGone,
+      root: wtGoneRoot,
     });
     await view.idle();
-    const activeGone = page.last('worktrees')?.worktree ?? wtGone;
-    assert.strictEqual(sameRoot(activeGone, wtGone), true);
+    const activeGone = page.last('worktrees')?.worktree ?? wtGoneRoot;
+    assert.strictEqual(await sameWorktree(activeGone, wtGone), true);
 
     fs.rmSync(wtGone, { recursive: true, force: true });
     await connection.refresh();
@@ -520,13 +531,13 @@ suite('Git tool worktree add and remove', () => {
     });
     await view.idle();
     assert.strictEqual(
-      sameRoot(page.last('worktrees')?.worktree ?? '', repository.root),
+      await sameWorktree(page.last('worktrees')?.worktree, repository.root),
       true,
     );
     assert.strictEqual(
       page
         .last('worktrees')
-        ?.worktrees?.some((wt) => sameRoot(wt.root, wtGone)),
+        ?.worktrees?.some((wt) => sameRoot(wt.root, wtGoneRoot)),
       false,
     );
 
@@ -566,4 +577,137 @@ suite('Git tool worktree add and remove', () => {
     });
     assert.strictEqual(page.last('refResult')?.ok, false);
   });
+
+  test('matches worktrees reached through symlinked or alternate paths for target checks and removal', async () => {
+    const wtFolder = path.join(folder, 'symlink-real');
+    fs.mkdirSync(wtFolder, { recursive: true });
+    const wtLink = path.join(folder, 'symlink-alias');
+    const repoLink = path.join(folder, 'repo-alias');
+    fs.symlinkSync(wtFolder, wtLink, 'junction');
+    fs.symlinkSync(repository.root, repoLink, 'junction');
+
+    const wtMissing = path.join(wtFolder, 'wt-sym-missing');
+    const wtLinked = path.join(wtFolder, 'wt-sym-remove');
+    await repository.git(
+      'worktree',
+      'add',
+      '-b',
+      'b-sym-missing',
+      '--',
+      wtMissing,
+    );
+    await repository.git(
+      'worktree',
+      'add',
+      '-b',
+      'b-sym-remove',
+      '--',
+      wtLinked,
+    );
+    fs.rmSync(wtMissing, { recursive: true, force: true });
+    await connection.refresh();
+
+    await connection.receive({
+      type: 'checkWorktreeTarget',
+      root: repository.root,
+      folder: wtLink,
+      name: 'wt-sym-missing',
+    });
+    assert.deepStrictEqual(
+      page.last('worktreeTarget')?.problem,
+      strings.clone.taken(path.join(wtLink, 'wt-sym-missing')),
+    );
+
+    await withNotices(page, 'error', async (messages) => {
+      await connection.receive({
+        type: 'removeWorktree',
+        root: repository.root,
+        targetRoot: repoLink,
+      });
+      assert.strictEqual(
+        messages[0],
+        strings.messages.cannotRemoveMainWorktree,
+      );
+    });
+
+    await connection.receive({
+      type: 'removeWorktree',
+      root: repository.root,
+      targetRoot: path.join(wtLink, 'wt-sym-remove'),
+    });
+    await view.idle();
+    assert.strictEqual(fs.existsSync(wtLinked), false);
+
+    await connection.receive({
+      type: 'addWorktree',
+      root: repository.root,
+      folder: wtLink,
+      name: 'wt-sym-active',
+      mode: 'new',
+      commit: baseHash,
+      branch: 'b-sym-active',
+      switchTo: true,
+      request: 20,
+    });
+    await view.idle();
+    assert.strictEqual(page.last('refResult')?.ok, true);
+    const activeSym = page.last('worktrees')?.worktree ?? '';
+    assert.strictEqual(
+      sameRoot(activeSym, path.join(wtLink, 'wt-sym-active')),
+      true,
+    );
+
+    fs.rmSync(path.join(wtFolder, 'wt-sym-active'), {
+      recursive: true,
+      force: true,
+    });
+    await connection.refresh();
+    page.clear();
+
+    await connection.receive({
+      type: 'removeWorktree',
+      root: activeSym,
+      targetRoot: activeSym,
+    });
+    await view.idle();
+    assert.strictEqual(
+      await sameWorktree(page.last('worktrees')?.worktree, repository.root),
+      true,
+    );
+    assert.strictEqual(page.last('error'), undefined);
+    assert.strictEqual(
+      page
+        .last('worktrees')
+        ?.worktrees?.some((wt) =>
+          sameRoot(wt.root, path.join(wtLink, 'wt-sym-active')),
+        ),
+      false,
+    );
+  });
 });
+
+async function sameWorktree(
+  a: string | undefined,
+  b: string,
+): Promise<boolean> {
+  if (a === undefined) {
+    return false;
+  }
+  if (sameRoot(a, b)) {
+    return true;
+  }
+  return sameRoot(await realPathReached(a), await realPathReached(b));
+}
+
+async function listedRoot(
+  targetPage: FakePage,
+  expected: string,
+): Promise<string> {
+  const listed = targetPage.last('worktrees')?.worktrees ?? [];
+  for (const wt of listed) {
+    if (await sameWorktree(wt.root, expected)) {
+      return wt.root;
+    }
+  }
+  throw new Error(`worktree not listed: ${expected}`);
+}

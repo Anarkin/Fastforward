@@ -44,7 +44,7 @@ suite('Git tool preloading tabs', () => {
   let other: string;
   let otherHead: string;
 
-  const { log, error: logged } = recordingLog();
+  const { log, info, error: logged } = recordingLog();
   failOnErrorsLogged(logged);
 
   beforeAll(async () => {
@@ -147,10 +147,11 @@ suite('Git tool preloading tabs', () => {
         /is not a git repository/,
       );
     });
-    takeErrorsLogged(
-      logged,
-      /^Listing the worktrees of .*plain failed$/,
-      /^git worktree list .* failed: fatal: not a git repository/,
+    assert.ok(
+      info.some((line) =>
+        /^Listing the worktrees of .*plain failed$/.test(line),
+      ),
+      JSON.stringify(info.slice(-6)),
     );
   });
 

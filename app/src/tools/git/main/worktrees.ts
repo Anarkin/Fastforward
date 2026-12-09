@@ -1,4 +1,6 @@
+import { gitErrorText } from '../../../lib/main/errorText';
 import { isFolder } from './folders';
+import { hasGitFolder } from './repository';
 import * as path from 'node:path';
 import { runningGits } from './run';
 import {
@@ -182,7 +184,11 @@ export class Worktrees {
     repository: string,
     error: unknown,
   ): Promise<undefined> {
-    if (await isFolder(repository)) {
+    if (
+      (await isFolder(repository)) &&
+      ((await hasGitFolder(repository)) ||
+        !/not a git repository/.test(gitErrorText(error)))
+    ) {
       this.log.error(strings.log.listingWorktreesFailed(repository));
       this.log.error(error);
     } else {
