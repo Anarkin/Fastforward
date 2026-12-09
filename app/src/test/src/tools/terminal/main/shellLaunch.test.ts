@@ -112,6 +112,101 @@ suite('Shell launch', () => {
     );
   });
 
+  test('resolves quoted Windows PATH entries case-insensitively and ignores relative, root-relative, device, and malformed UNC entries', async () => {
+    const probed: string[] = [];
+    const { file } = await launched({
+      platform: 'win32',
+      env: {
+        PATH: undefined,
+        path: [
+          '.',
+          'relative\\bin',
+          'C:drive-relative',
+          '\\root-relative',
+          '/root-relative',
+          '\\\\server',
+          '\\\\server\\',
+          '\\\\..\\share',
+          '\\\\server\\..',
+          '\\\\?\\C:\\PowerShell',
+          '\\\\.\\pipe\\pwsh',
+          'C:\\Bad\0Dir',
+          '"C:\\Program Files\\PowerShell\\7"',
+          '"C:\\Apps;v1\\PowerShell"',
+        ].join(';'),
+      },
+      isProgram: (candidate) => {
+        probed.push(candidate);
+        return Promise.resolve(
+          candidate === 'C:\\Program Files\\PowerShell\\7\\pwsh.exe',
+        );
+      },
+    });
+    assert.strictEqual(file, 'C:\\Program Files\\PowerShell\\7\\pwsh.exe');
+    assert.deepStrictEqual(probed, [
+      'C:\\Program Files\\PowerShell\\7\\pwsh.exe',
+    ]);
+
+    const probedValid: string[] = [];
+    const valid = await launched({
+      platform: 'win32',
+      env: {
+        Path: 'C:\\Ignored',
+        PATH: '"C:\\Apps;v1\\PowerShell";C:/Tools/PowerShell;\\\\server\\share\\PowerShell;//server/share/PowerShell2',
+      },
+      isProgram: (candidate) => {
+        probedValid.push(candidate);
+        return Promise.resolve(
+          candidate === '\\\\server\\share\\PowerShell2\\pwsh.exe',
+        );
+      },
+    });
+    assert.strictEqual(valid.file, '\\\\server\\share\\PowerShell2\\pwsh.exe');
+    assert.deepStrictEqual(probedValid, [
+      'C:\\Apps;v1\\PowerShell\\pwsh.exe',
+      'C:\\Tools\\PowerShell\\pwsh.exe',
+      '\\\\server\\share\\PowerShell\\pwsh.exe',
+      '\\\\server\\share\\PowerShell2\\pwsh.exe',
+    ]);
+
+    const fallback = await launched({
+      platform: 'win32',
+      env: {
+        PATH: '.;bin;C:rel;\\root',
+        SystemRoot: undefined,
+        SYSTEMROOT: 'D:\\Win',
+      },
+      isProgram: () => Promise.resolve(true),
+    });
+    assert.strictEqual(
+      fallback.file,
+      'D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+    );
+
+    for (const invalidRoot of [
+      '',
+      'Windows',
+      'C:Windows',
+      '\\Windows',
+      '/Windows',
+      '\\\\attacker\\share',
+      '//attacker/share',
+      '\\\\?\\C:\\Windows',
+      'C:\\Win\0dows',
+    ]) {
+      const invalidFallback = await launched({
+        platform: 'win32',
+        env: { PATH: '', SystemRoot: invalidRoot },
+        isProgram: () => Promise.resolve(false),
+      });
+      assert.strictEqual(
+        invalidFallback.file,
+        'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+        `SystemRoot=${JSON.stringify(invalidRoot)}`,
+      );
+    }
+  });
+
   test('starts the shell of the user, as a login shell on macOS as its Terminal does, or a fallback when it is not known', async () => {
     assert.deepStrictEqual(
       await command('darwin', { SHELL: '/opt/homebrew/bin/nu' }),
