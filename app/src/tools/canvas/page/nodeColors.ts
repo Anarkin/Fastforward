@@ -240,6 +240,7 @@ export class NodeColors {
   private readonly asked = new Map<string, Map<string, number>>();
   private readonly last = new Map<string, Colored>();
   private readonly active = new Map<string, ActiveLanguage>();
+  private readonly stopping = new AbortController();
   private requests = 0;
 
   constructor(
@@ -247,10 +248,25 @@ export class NodeColors {
     private readonly color: (
       language: string,
       text: string,
+      signal?: AbortSignal,
     ) => Promise<LineRanges | undefined> = colorCode,
   ) {}
 
+  dispose(): void {
+    if (this.stopping.signal.aborted) {
+      return;
+    }
+    this.stopping.abort();
+    this.asked.clear();
+    this.active.clear();
+    this.last.clear();
+    this.colored.clear();
+  }
+
   of(id: string, text: string, language: string): LineRanges | undefined {
+    if (this.stopping.signal.aborted) {
+      return undefined;
+    }
     const version = ++this.requests;
     const previous = this.active.get(id);
     if (previous !== undefined && previous.language !== language) {
@@ -287,10 +303,10 @@ export class NodeColors {
     }
     const waiters = new Map([[id, version]]);
     this.asked.set(key, waiters);
-    void this.color(language, text).then(
+    void this.color(language, text, this.stopping.signal).then(
       (lines) => {
         this.asked.delete(key);
-        if (lines === undefined) {
+        if (this.stopping.signal.aborted || lines === undefined) {
           return;
         }
         this.remember(key, lines);

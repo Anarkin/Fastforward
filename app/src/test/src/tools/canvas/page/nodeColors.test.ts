@@ -1,5 +1,13 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
+import {
+  colorerOf,
+  type SyntaxPort,
+} from '../../../../../components/syntax/page/colorer';
+import type {
+  FromSyntax,
+  ToSyntax,
+} from '../../../../../components/syntax/page/serving';
 import type { LineRanges } from '../../../../../components/syntax/page/engine';
 import { screenOf } from '../../../../../tools/canvas/page/boardScreen';
 import { NodeColors } from '../../../../../tools/canvas/page/nodeColors';
@@ -401,5 +409,63 @@ suite('Colors of the text of a canvas', () => {
         [{ text: '**ok', kind: 'string' }, { text: '**' }],
       ],
     );
+  });
+
+  test('aborts in-flight color requests, stops worker jobs, ignores late arrivals, and refuses new work after dispose', async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const pending: {
+      readonly resolve: (lines: LineRanges | undefined) => void;
+    }[] = [];
+    let arrivals = 0;
+    const colors = new NodeColors(
+      () => {
+        arrivals += 1;
+      },
+      (_language, _text, signal) => {
+        signals.push(signal);
+        return new Promise((resolve) => {
+          pending.push({ resolve });
+        });
+      },
+    );
+
+    assert.strictEqual(colors.of('a', '# Pending', 'markdown'), undefined);
+    assert.strictEqual(signals.length, 1);
+    assert.strictEqual(signals[0]?.aborted, false);
+
+    colors.dispose();
+    colors.dispose();
+    assert.strictEqual(signals[0]?.aborted, true);
+
+    pending[0]?.resolve(heading);
+    await Promise.resolve();
+    assert.strictEqual(arrivals, 0);
+
+    assert.strictEqual(colors.of('a', '# Pending', 'markdown'), undefined);
+    assert.strictEqual(colors.of('b', '# After', 'markdown'), undefined);
+    assert.strictEqual(signals.length, 1);
+
+    const posted: ToSyntax[] = [];
+    const port: SyntaxPort = {
+      post: (message) => posted.push(message),
+      listen: (_received: (message: FromSyntax) => void) => {},
+    };
+    const colorer = colorerOf(port);
+    let workerArrivals = 0;
+    const wired = new NodeColors(
+      () => {
+        workerArrivals += 1;
+      },
+      (language, text, signal) => colorer.code(language, text, signal),
+    );
+    wired.of('w', 'const x = 1;', 'typescript');
+    assert.strictEqual(posted.length, 1);
+    assert.strictEqual(posted[0]?.type, 'code');
+
+    wired.dispose();
+    await Promise.resolve();
+    assert.strictEqual(workerArrivals, 0);
+    assert.strictEqual(posted.length, 2);
+    assert.deepStrictEqual(posted[1], { type: 'stop', job: 1 });
   });
 });

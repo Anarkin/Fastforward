@@ -179,6 +179,22 @@ export function PreviewBody({
     }
   });
   const keeping = useRef(0);
+  const showsPdf =
+    preview === 'pdf' &&
+    viewing.error === undefined &&
+    viewing.size !== undefined;
+  useLayoutEffect(() => {
+    if (showsPdf && keeping.current !== 0) {
+      cancelAnimationFrame(keeping.current);
+      keeping.current = 0;
+    }
+    return () => {
+      if ((preview !== 'pdf' || !showsPdf) && keeping.current !== 0) {
+        cancelAnimationFrame(keeping.current);
+        keeping.current = 0;
+      }
+    };
+  }, [preview, showsPdf]);
   useLayoutEffect(() => {
     if (preview === 'image' && !realSize && imageScale === undefined) {
       back.current = undefined;
@@ -225,11 +241,7 @@ export function PreviewBody({
       () => scroller.toggleAttribute('data-panning', false),
     );
   };
-  if (
-    preview === 'pdf' &&
-    viewing.error === undefined &&
-    viewing.size !== undefined
-  ) {
+  if (showsPdf) {
     return (
       <div className="column-body viewer-body viewer-pdf">
         <PdfPane
@@ -261,8 +273,14 @@ export function PreviewBody({
         if (keeping.current !== 0) {
           return;
         }
-        keeping.current = requestAnimationFrame(() => {
+        const frame = requestAnimationFrame(() => {
+          if (keeping.current !== frame) {
+            return;
+          }
           keeping.current = 0;
+          if (!scroller.isConnected || body.current !== scroller) {
+            return;
+          }
           const held = heldAt.current;
           if (
             back.current === undefined &&
@@ -279,6 +297,7 @@ export function PreviewBody({
             });
           }
         });
+        keeping.current = frame;
       }}
       onKeyDown={(event) => {
         const scroller = body.current;

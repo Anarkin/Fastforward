@@ -202,11 +202,21 @@ export function BoardView() {
     const made = new BoardSurface(hosting, element, measuring, unitMeasuring);
     surface.current = made;
     let frame = 0;
+    let disposed = false;
     const draw = () => {
+      if (disposed) {
+        return;
+      }
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(redraw);
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!disposed) {
+          redraw();
+        }
+      });
     };
-    colors.current = new NodeColors(draw);
+    const nodeColors = new NodeColors(draw);
+    colors.current = nodeColors;
     const observer = new ResizeObserver(draw);
     observer.observe(element);
     const scheme = matchMedia('(prefers-color-scheme: dark)');
@@ -214,7 +224,11 @@ export function BoardView() {
     const unwatchGpu = watchGpu(draw);
     const unwatchPixels = watchDevicePixels(draw);
     return () => {
+      disposed = true;
       cancelAnimationFrame(frame);
+      frame = 0;
+      nodeColors.dispose();
+      colors.current = undefined;
       observer.disconnect();
       scheme.removeEventListener('change', draw);
       unwatchGpu();
