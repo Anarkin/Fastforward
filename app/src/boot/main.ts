@@ -46,6 +46,10 @@ import { keepCommandPointed, keepExplorerMenu } from './installs';
 import { archivesFolder, profileFolder, viewedFilesFolder } from './profile';
 import { QuitGuard } from './quitGuard';
 import { exitOnFailure, flushBeforeQuit } from './quit';
+import {
+  listenSecondInstance,
+  type SecondInstanceQueue,
+} from './secondInstance';
 import { watchQuit } from './quitWatch';
 import { whileWindowOpen } from './whileWindowOpen';
 import { reloadOnRebuild } from './rebuild';
@@ -117,7 +121,8 @@ function startApp(): void {
   const askedFolders = pathsOf(process.argv, process.defaultApp, process.cwd());
 
   if (app.requestSingleInstanceLock(handOff(askedFolders))) {
-    void exitOnFailure(app, start(askedFolders), (error) =>
+    const secondInstances = listenSecondInstance(app);
+    void exitOnFailure(app, start(askedFolders, secondInstances), (error) =>
       dialog.showErrorBox(
         brand.name,
         strings.app.couldNotStart(errorLine(error)),
@@ -182,6 +187,7 @@ function attachAppLifecycle({
   archiveWork,
   profileStorage,
   handles,
+  secondInstances,
 }: {
   readonly log: Log;
   readonly windows: AppWindows;
@@ -189,6 +195,7 @@ function attachAppLifecycle({
   readonly archiveWork: ReturnType<typeof workFolders>;
   readonly profileStorage: ProfileStorage;
   readonly handles: QuitHandles;
+  readonly secondInstances: SecondInstanceQueue;
 }): () => void {
   const { state, userSettings, pdfPlaces, recovery } = profileStorage;
   const quitting = flushBeforeQuit(
@@ -218,33 +225,26 @@ function attachAppLifecycle({
     undefined,
     (error) => log.error(error),
   );
-  app.on(
-    'second-instance',
-    (_event, _argv, _workingDirectory, additionalData) => {
-      if (
-        quitting.startedAgainAfter(
-          startedAgainWith(
-            process.argv,
-            process.defaultApp,
-            foldersHandedOff(additionalData),
-          ),
-        )
-      ) {
-        return;
-      }
-      const window = windows.focusedWindow();
-      if (window !== undefined) {
-        showAgain(window);
-      }
-      if (process.platform === 'darwin') {
-        app.focus({ steal: true });
-      }
-      const folders = foldersHandedOff(additionalData);
-      if (folders.length > 0) {
-        void views.then(({ shell: view }) => view.openPaths(folders));
-      }
-    },
-  );
+  secondInstances.attach((additionalData) => {
+    const folders = foldersHandedOff(additionalData);
+    if (
+      quitting.startedAgainAfter(folders, (merged) =>
+        startedAgainWith(process.argv, process.defaultApp, merged),
+      )
+    ) {
+      return;
+    }
+    const window = windows.focusedWindow();
+    if (window !== undefined) {
+      showAgain(window);
+    }
+    if (process.platform === 'darwin') {
+      app.focus({ steal: true });
+    }
+    if (folders.length > 0) {
+      void views.then(({ shell: view }) => view.openPaths(folders));
+    }
+  });
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => log.info(strings.log.quitting));
   if (process.platform === 'darwin') {
@@ -386,7 +386,10 @@ function startWatchers({
   keepExplorerMenu(log);
 }
 
-async function start(asked: readonly string[]): Promise<void> {
+async function start(
+  asked: readonly string[],
+  secondInstances: SecondInstanceQueue,
+): Promise<void> {
   setKeyPlatform(process.platform);
   const locating = gitLocator();
   await app.whenReady();
@@ -456,6 +459,7 @@ async function start(asked: readonly string[]): Promise<void> {
     archiveWork,
     profileStorage,
     handles,
+    secondInstances,
   });
 
   const chooseFolders = async (

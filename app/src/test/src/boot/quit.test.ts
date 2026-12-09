@@ -4,6 +4,7 @@ import { exitOnFailure, flushBeforeQuit } from '../../../boot/quit';
 import { strings } from '../../../lib/shared/strings';
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
+const buildArgs = (folders: readonly string[]) => ['--', ...folders];
 
 suite('Quitting', () => {
   test('waits for what is being saved before it quits, however it was asked to, as Cmd+Q and app.quit() skip window-all-closed', async () => {
@@ -125,7 +126,71 @@ suite('Quitting', () => {
     assert.deepStrictEqual(steps, ['tools quit', 'saved', 'quit']);
   });
 
-  test('starts the app again once it has quit for a start asked for while it quits, with what that start asked for, once however often it is asked, as such a start handed itself to the app quitting and opened nothing; and leaves a start asked for before quitting to the app running', async () => {
+  test('starts the app again once it has quit for starts asked for while it quits, merging all handed-off folders into one relaunch, and leaves a start asked for before quitting to the app running', async () => {
+    let quitting: ((event: { preventDefault(): void }) => void) | undefined;
+    const steps: string[] = [];
+    const relaunched: (readonly string[])[] = [];
+    const app = {
+      on: (_event: 'will-quit', listener: typeof quitting) => {
+        quitting = listener;
+      },
+      quit: () => steps.push('quit'),
+      releaseSingleInstanceLock: () => steps.push('released'),
+      relaunch: ({ args }: { readonly args: string[] }) => {
+        steps.push('relaunch');
+        relaunched.push(args);
+      },
+    };
+    const waited = Promise.withResolvers<void>();
+    const quit = flushBeforeQuit(app, {
+      waited: { tools: () => waited.promise },
+      ending: () => {},
+      saved: { state: () => Promise.resolve() },
+      stopped: { git: () => Promise.resolve() },
+    });
+    assert.strictEqual(quit.startedAgainAfter(['first'], buildArgs), false);
+    quitting?.({ preventDefault: () => {} });
+    assert.strictEqual(quit.startedAgainAfter([], buildArgs), true);
+    assert.strictEqual(quit.startedAgainAfter(['asked'], buildArgs), true);
+    assert.strictEqual(
+      quit.startedAgainAfter(['asked', 'again'], buildArgs),
+      true,
+    );
+    assert.deepStrictEqual(relaunched, []);
+    waited.resolve();
+    await settle();
+    assert.deepStrictEqual(steps, ['released', 'relaunch', 'quit']);
+    assert.deepStrictEqual(relaunched, [['--', 'asked', 'again']]);
+    assert.strictEqual(quit.startedAgainAfter(['after'], buildArgs), true);
+    assert.deepStrictEqual(relaunched, [['--', 'asked', 'again']]);
+
+    let emptyQuitting:
+      ((event: { preventDefault(): void }) => void) | undefined;
+    const emptyRelaunched: (readonly string[])[] = [];
+    const emptyQuit = flushBeforeQuit(
+      {
+        on: (_event, listener) => {
+          emptyQuitting = listener;
+        },
+        quit: () => {},
+        releaseSingleInstanceLock: () => {},
+        relaunch: ({ args }) => {
+          emptyRelaunched.push(args);
+        },
+      },
+      {
+        ending: () => {},
+        saved: { state: () => Promise.resolve() },
+        stopped: { git: () => Promise.resolve() },
+      },
+    );
+    emptyQuitting?.({ preventDefault: () => {} });
+    assert.strictEqual(emptyQuit.startedAgainAfter([], buildArgs), true);
+    await settle();
+    assert.deepStrictEqual(emptyRelaunched, [['--']]);
+  });
+
+  test('relaunches once if asked after flush completes, deduplicates folders, and still quits if relaunch throws', async () => {
     let quitting: ((event: { preventDefault(): void }) => void) | undefined;
     const relaunched: (readonly string[])[] = [];
     const app = {
@@ -138,20 +203,88 @@ suite('Quitting', () => {
         relaunched.push(args);
       },
     };
-    const waited = Promise.withResolvers<void>();
     const quit = flushBeforeQuit(app, {
-      waited: { tools: () => waited.promise },
       ending: () => {},
       saved: { state: () => Promise.resolve() },
       stopped: { git: () => Promise.resolve() },
     });
-    assert.strictEqual(quit.startedAgainAfter(['--', 'first']), false);
     quitting?.({ preventDefault: () => {} });
-    assert.strictEqual(quit.startedAgainAfter(['--', 'asked']), true);
-    assert.strictEqual(quit.startedAgainAfter(['--', 'again']), true);
+    await settle();
+    assert.strictEqual(
+      quit.startedAgainAfter(['late', 'late'], buildArgs),
+      true,
+    );
+    assert.strictEqual(quit.startedAgainAfter(['later'], buildArgs), true);
+    assert.deepStrictEqual(relaunched, [['--', 'late']]);
+
+    let failingQuitting:
+      ((event: { preventDefault(): void }) => void) | undefined;
+    let quits = 0;
+    let relaunchAttempts = 0;
+    const errors: unknown[] = [];
+    const failingApp = {
+      on: (_event: 'will-quit', listener: typeof failingQuitting) => {
+        failingQuitting = listener;
+      },
+      quit: () => {
+        quits += 1;
+      },
+      releaseSingleInstanceLock: () => {},
+      relaunch: () => {
+        relaunchAttempts += 1;
+        throw new Error('relaunch failed');
+      },
+    };
+    const waited = Promise.withResolvers<void>();
+    const failingQuit = flushBeforeQuit(
+      failingApp,
+      {
+        waited: { tools: () => waited.promise },
+        ending: () => {},
+        saved: { state: () => Promise.resolve() },
+        stopped: { git: () => Promise.resolve() },
+      },
+      () => undefined,
+      () => 0,
+      (error) => errors.push(error),
+    );
+    failingQuitting?.({ preventDefault: () => {} });
+    assert.strictEqual(failingQuit.startedAgainAfter(['a'], buildArgs), true);
     waited.resolve();
     await settle();
-    assert.deepStrictEqual(relaunched, [['--', 'asked']]);
+    assert.strictEqual(quits, 1);
+    assert.strictEqual(relaunchAttempts, 1);
+    assert.strictEqual(errors.length, 1);
+    assert.strictEqual(failingQuit.startedAgainAfter(['b'], buildArgs), true);
+    assert.strictEqual(relaunchAttempts, 1);
+
+    let lateFailQuitting:
+      ((event: { preventDefault(): void }) => void) | undefined;
+    const lateErrors: unknown[] = [];
+    const lateFailQuit = flushBeforeQuit(
+      {
+        on: (_event, listener) => {
+          lateFailQuitting = listener;
+        },
+        quit: () => {},
+        releaseSingleInstanceLock: () => {},
+        relaunch: () => {
+          throw new Error('late relaunch failed');
+        },
+      },
+      {
+        ending: () => {},
+        saved: { state: () => Promise.resolve() },
+        stopped: { git: () => Promise.resolve() },
+      },
+      () => undefined,
+      () => 0,
+      (error) => lateErrors.push(error),
+    );
+    lateFailQuitting?.({ preventDefault: () => {} });
+    await settle();
+    assert.strictEqual(lateFailQuit.startedAgainAfter(['c'], buildArgs), true);
+    assert.strictEqual(lateErrors.length, 1);
   });
 
   test('logs how long the flush and each of its steps took once it took a second or more, and nothing for a quicker one, so a quit that outlasts the wait for it, as one on a disk that stalled, says which step held it', async () => {

@@ -11,7 +11,10 @@ interface QuittingApp {
 }
 
 export interface Quitting {
-  readonly startedAgainAfter: (args: string[]) => boolean;
+  readonly startedAgainAfter: (
+    folders: readonly string[],
+    argsOf: (folders: readonly string[]) => string[],
+  ) => boolean;
 }
 
 export async function exitOnFailure(
@@ -67,7 +70,23 @@ export function flushBeforeQuit(
     );
   let flushed = false;
   let started = false;
-  let relaunching = false;
+  let relaunched = false;
+  let relaunchArgs: ((folders: readonly string[]) => string[]) | undefined;
+  const relaunchFolders: string[] = [];
+  const launchOnce = (
+    folders: readonly string[],
+    argsOf: (merged: readonly string[]) => string[],
+  ) => {
+    if (relaunched) {
+      return;
+    }
+    relaunched = true;
+    try {
+      app.relaunch({ args: argsOf(folders) });
+    } catch (error) {
+      onError(error);
+    }
+  };
   app.on('will-quit', (event) => {
     if (flushed) {
       return;
@@ -95,18 +114,29 @@ export function flushBeforeQuit(
         if (milliseconds >= slowFlush) {
           told(strings.log.slowQuitFlush(milliseconds, took));
         }
+        if (relaunchArgs !== undefined) {
+          launchOnce(relaunchFolders, relaunchArgs);
+        }
         flushed = true;
         app.quit();
       });
   });
   return {
-    startedAgainAfter: (args) => {
+    startedAgainAfter: (folders, argsOf) => {
       if (!started) {
         return false;
       }
-      if (!relaunching) {
-        relaunching = true;
-        app.relaunch({ args });
+      if (relaunched) {
+        return true;
+      }
+      relaunchArgs = argsOf;
+      for (const folder of folders) {
+        if (!relaunchFolders.includes(folder)) {
+          relaunchFolders.push(folder);
+        }
+      }
+      if (flushed) {
+        launchOnce(relaunchFolders, argsOf);
       }
       return true;
     },
