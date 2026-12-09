@@ -322,8 +322,19 @@ function paintNode(
       painted === undefined
         ? undefined
         : thumbOf(area.rows, painted.total, painted.scroll);
-    for (let at = 0; at < (thumb?.rows ?? 0); at++) {
-      painter.thicken(right, area.row + (thumb?.top ?? 0) + at);
+    if (
+      thumb !== undefined &&
+      right >= screen.column &&
+      right < screen.column + screen.columns
+    ) {
+      const thumbStart = Math.max(area.row + thumb.top, screen.row);
+      const thumbEnd = Math.min(
+        area.row + thumb.top + thumb.rows,
+        screen.row + screen.rows,
+      );
+      for (let row = thumbStart; row < thumbEnd; row++) {
+        painter.thicken(right, row);
+      }
     }
     return;
   }
@@ -349,11 +360,13 @@ function paintNode(
     });
     return;
   }
-  for (let column = box.column; column <= right; column++) {
-    const bits =
-      (column > box.column ? wayBits.left : 0) |
-      (column < right ? wayBits.right : 0);
-    painter.line(column, divider, bits, kind);
+  if (divider >= screen.row && divider < screen.row + screen.rows) {
+    for (let column = left; column <= end; column++) {
+      const bits =
+        (column > box.column ? wayBits.left : 0) |
+        (column < right ? wayBits.right : 0);
+      painter.line(column, divider, bits, kind);
+    }
   }
   paintText(painter, {
     owner,
@@ -568,14 +581,18 @@ function paintLabel(
     typed,
     marksOf: findMarks?.(edge.id),
   });
-  for (
-    let column = area.column - 1;
-    column <= area.column + area.room;
-    column++
-  ) {
-    painter.edge(column, area.row, edge.id);
-    if (selected) {
-      painter.choose(column, area.row, true);
+  const { screen } = painter;
+  if (area.row >= screen.row && area.row < screen.row + screen.rows) {
+    const start = Math.max(area.column - 1, screen.column);
+    const stop = Math.min(
+      area.column + area.room,
+      screen.column + screen.columns - 1,
+    );
+    for (let column = start; column <= stop; column++) {
+      painter.edge(column, area.row, edge.id);
+      if (selected) {
+        painter.choose(column, area.row, true);
+      }
     }
   }
 }

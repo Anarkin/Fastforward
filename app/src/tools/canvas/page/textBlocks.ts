@@ -245,10 +245,15 @@ export function paintLine(
       ? undefined
       : placeOf(rows, typed.head, widths, typed.assoc);
   const first = sidewaysOf(place, room, whole);
+  const { screen } = painter;
   const owner = painter.nextOwner();
-  for (let at = column - 1; at <= column + width; at++) {
-    painter.clear(at, row);
-    painter.claim(at, row, owner);
+  if (row >= screen.row && row < screen.row + screen.rows) {
+    const start = Math.max(column - 1, screen.column);
+    const stop = Math.min(column + width, screen.column + screen.columns - 1);
+    for (let at = start; at <= stop; at++) {
+      painter.clear(at, row);
+      painter.claim(at, row, owner);
+    }
   }
   painter.text({
     owner,
@@ -306,7 +311,16 @@ function seeCell(
 
 export function seeTexts(screen: Screen, widths: TextWidths): void {
   for (const block of screen.texts) {
-    for (const [index, row] of block.rows.entries()) {
+    const rowStart = Math.max(0, screen.row - block.row);
+    const rowEnd = Math.min(
+      block.rows.length,
+      screen.row + screen.rows - block.row,
+    );
+    for (let index = rowStart; index < rowEnd; index++) {
+      const row = block.rows[index];
+      if (row === undefined) {
+        continue;
+      }
       const at = block.row + index;
       const cells = seenCells(widths, row.row.text, row);
       for (const [place, { column, text }] of cells.entries()) {
