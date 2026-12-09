@@ -109,7 +109,7 @@ suite('File versions', () => {
     );
     const oversized = await fileStampOf(small, 1);
     assert.match(oversized ?? '', /^size:2:\d+$/);
-    const unreadable = await fileStampOf(folder, 1024);
+    const unreadable = await fileStampOf(folder, 1024 * 1024);
     assert.match(unreadable ?? '', /^unreadable:/);
   });
 });
