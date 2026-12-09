@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { codeOf } from '../shared/errors';
 import { fs } from './files';
 
 const sampledBytes = 64 * 1024;
@@ -18,7 +19,7 @@ export function bytesVersion(bytes: Uint8Array): string {
   return `${bytes.length}:${createHash('sha256').update(bytes).digest('base64url')}`;
 }
 
-export async function fileBytesVersion(
+async function fileBytesVersion(
   file: string,
   maxBytes: number,
 ): Promise<string | undefined> {
@@ -42,6 +43,26 @@ export async function fileBytesVersion(
     await handle.close();
   }
   return `${total}:${hash.digest('base64url')}`;
+}
+
+export async function fileStampOf(
+  file: string,
+  maxBytes: number,
+): Promise<string | undefined> {
+  try {
+    const { size, mtimeNs } = await fs.promises.stat(file, {
+      bigint: true,
+    });
+    if (size > BigInt(maxBytes)) {
+      return `size:${size}:${mtimeNs}`;
+    }
+    const version = await fileBytesVersion(file, maxBytes);
+    return version ?? `size:${size}:${mtimeNs}`;
+  } catch (error) {
+    return codeOf(error) === 'ENOENT'
+      ? undefined
+      : `unreadable:${randomUUID()}`;
+  }
 }
 
 export async function sampledVersion(

@@ -1,0 +1,247 @@
+import { randomUUID } from 'node:crypto';
+import { bytesVersion } from '../../../lib/main/fileVersions';
+import { isObject } from '../../../lib/main/json';
+import { reasonOf } from '../../../lib/main/reasons';
+import type { RecoveryCopies } from '../../../lib/main/recoveryCopies';
+import { hasCode } from '../../../lib/shared/errors';
+import { ownPropertyOf } from '../../../lib/shared/objects';
+import type { Sentence } from '../../../lib/shared/sentences';
+import { strings } from '../../../lib/shared/strings';
+import { EditedBoard, type Checkpoint } from './edited';
+import { boardOf } from './reading';
+
+export const recoveryKey = (tab: string) => `canvas ${tab}`;
+
+const newBoard = '{}';
+
+export interface HeldBoard {
+  readonly file: string;
+  readonly board: EditedBoard;
+  made: boolean;
+  stamp: string | undefined;
+  outside: boolean;
+  recovered?: boolean | undefined;
+  untoldOutside?: boolean | undefined;
+  savingOver?: { readonly stamp: string | undefined } | undefined;
+  toldChange?: string | undefined;
+}
+
+export type BoardFileRead =
+  | { readonly held: HeldBoard; readonly skipped: number }
+  | { readonly error: Sentence };
+
+interface BoardFileAccess {
+  readonly sizeOf: (file: string) => Promise<number>;
+  readonly readFile: (file: string) => Promise<Buffer>;
+  readonly stampOf?: (file: string) => Promise<string | undefined>;
+}
+
+interface RecoveredBoard {
+  readonly text: string;
+  readonly hasStamp: boolean;
+  readonly stamp: string | undefined;
+}
+
+function recoveredBoard(
+  copy: unknown,
+  file: string,
+): RecoveredBoard | undefined {
+  if (!isObject(copy) || copy.file !== file || typeof copy.text !== 'string') {
+    return undefined;
+  }
+  const stamp = ownPropertyOf(copy, 'stamp');
+  if (stamp === null) {
+    return { text: copy.text, hasStamp: true, stamp: undefined };
+  }
+  if (typeof stamp === 'string') {
+    return { text: copy.text, hasStamp: true, stamp };
+  }
+  return { text: copy.text, hasStamp: false, stamp: undefined };
+}
+
+function outsideChangeKey(stamp: string | undefined): string {
+  if (stamp === undefined) {
+    return 'missing';
+  }
+  return stamp.startsWith('unreadable:') ? 'unreadable' : stamp;
+}
+
+export function hasRecoveredBoard(
+  recovery: RecoveryCopies | undefined,
+  tab: string,
+  file: string,
+): boolean {
+  return recoveredBoard(recovery?.peek(recoveryKey(tab)), file) !== undefined;
+}
+
+export function applyRecoveredBoard(
+  recovery: RecoveryCopies | undefined,
+  tab: string,
+  file: string,
+  held: HeldBoard,
+): boolean {
+  const recovered = recoveredBoard(recovery?.take(recoveryKey(tab)), file);
+  if (recovered === undefined || !held.board.recover(recovered.text)) {
+    return false;
+  }
+  held.recovered = true;
+  if (recovered.hasStamp) {
+    const diskStamp = held.stamp;
+    held.stamp = recovered.stamp;
+    held.outside = recovered.stamp !== diskStamp;
+    if (held.outside) {
+      held.untoldOutside = true;
+      held.toldChange = outsideChangeKey(diskStamp);
+    }
+  }
+  return true;
+}
+
+export function keepBoardCopy(
+  recovery: RecoveryCopies | undefined,
+  tab: string,
+  held: HeldBoard,
+): void {
+  if (held.board.changed()) {
+    recovery?.keep(recoveryKey(tab), () => ({
+      file: held.file,
+      text: held.board.text(),
+      stamp: held.stamp ?? null,
+    }));
+  } else {
+    recovery?.drop(recoveryKey(tab));
+  }
+}
+
+export async function readBoardFile(
+  access: BoardFileAccess,
+  file: string,
+  maxBytes: number,
+): Promise<BoardFileRead> {
+  try {
+    const size = await access.sizeOf(file).catch((error: unknown) => {
+      if (hasCode(error, 'ENOENT')) {
+        return undefined;
+      }
+      throw error;
+    });
+    if (size === undefined) {
+      return {
+        held: {
+          file,
+          board: new EditedBoard(newBoard),
+          made: true,
+          stamp: undefined,
+          outside: false,
+        },
+        skipped: 0,
+      };
+    }
+    if (size > maxBytes) {
+      return { error: strings.canvas.tooLarge(file) };
+    }
+    const bytes = await access.readFile(file);
+    const text = bytes.toString();
+    const read = boardOf(text);
+    switch (read.kind) {
+      case 'board': {
+        const board = new EditedBoard(text);
+        return {
+          held: {
+            file,
+            board,
+            made: false,
+            stamp: bytesVersion(bytes),
+            outside: false,
+          },
+          skipped: read.skipped,
+        };
+      }
+      case 'notJson':
+        return { error: strings.canvas.notJson(file) };
+      case 'notBoard':
+        return { error: strings.canvas.notBoard(file) };
+      default:
+        return read satisfies never;
+    }
+  } catch (error) {
+    return { error: strings.textFile.couldNotRead(file, reasonOf(error)) };
+  }
+}
+
+export async function boardStampOf(
+  access: BoardFileAccess,
+  file: string,
+  maxBytes: number,
+): Promise<string | undefined> {
+  if (access.stampOf !== undefined) {
+    return access.stampOf(file);
+  }
+  try {
+    const size = await access.sizeOf(file);
+    if (size > maxBytes) {
+      return `size:${size}`;
+    }
+    return bytesVersion(await access.readFile(file));
+  } catch (error) {
+    return hasCode(error, 'ENOENT') ? undefined : `unreadable:${randomUUID()}`;
+  }
+}
+
+export function needsOverwriteApproval(
+  held: HeldBoard,
+  onDisk: string | undefined,
+  overwriteChanged: boolean,
+): boolean {
+  if (overwriteChanged) {
+    held.savingOver = { stamp: onDisk };
+  }
+  if (
+    (held.savingOver === undefined || held.savingOver.stamp !== onDisk) &&
+    (held.outside || onDisk !== held.stamp)
+  ) {
+    held.savingOver = undefined;
+    held.outside = true;
+    return true;
+  }
+  return false;
+}
+
+export function markBoardSaved(
+  held: HeldBoard,
+  checkpoint: Checkpoint,
+  bytes: Uint8Array,
+): void {
+  held.stamp = bytesVersion(bytes);
+  held.outside = false;
+  held.untoldOutside = false;
+  held.savingOver = undefined;
+  held.toldChange = undefined;
+  held.board.saved(checkpoint);
+  held.made = false;
+}
+
+export function markBoardOutside(
+  held: HeldBoard,
+  stamp: string | undefined,
+  hasShownPages: boolean,
+): boolean {
+  const changeKey = outsideChangeKey(stamp);
+  held.outside = true;
+  if (held.toldChange === changeKey || !hasShownPages) {
+    return false;
+  }
+  held.toldChange = changeKey;
+  held.untoldOutside = false;
+  return true;
+}
+
+export function saveFailureMessage(
+  file: string,
+  error: unknown,
+  readOnly?: (error: unknown) => boolean,
+): Sentence {
+  return readOnly?.(error) === true
+    ? strings.canvas.readOnly(file)
+    : strings.canvas.couldNotSave(file, reasonOf(error));
+}

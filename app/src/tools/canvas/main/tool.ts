@@ -1,11 +1,7 @@
 import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { isObject } from '../../../lib/main/json';
 import type { RecoveryCopies } from '../../../lib/main/recoveryCopies';
 import { realTimer, type Timer } from '../../../lib/main/timer';
-import { hasCode } from '../../../lib/shared/errors';
-import { reasonOf } from '../../../lib/main/reasons';
-import type { Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import {
   postTool,
@@ -24,16 +20,29 @@ import {
   type CanvasDrop,
   type NodeFile,
 } from '../shared/protocol';
-import { EditedBoard } from './edited';
-import { dropOf } from './edits';
+import { dropOf, pointsElsewhere } from './edits';
 import { fileIn, nodeFilesOf, vaultOf, type FileAccess } from './nodeFiles';
-import { boardOf } from './reading';
+import {
+  applyRecoveredBoard,
+  boardStampOf,
+  hasRecoveredBoard,
+  keepBoardCopy,
+  markBoardOutside,
+  markBoardSaved,
+  needsOverwriteApproval,
+  readBoardFile,
+  recoveryKey,
+  saveFailureMessage,
+  type BoardFileRead,
+  type HeldBoard,
+} from './recovery';
 import { TitleCache } from './titleCache';
 
 export interface CanvasAccess {
   readonly sizeOf: (file: string) => Promise<number>;
   readonly readFile: (file: string) => Promise<Buffer>;
   readonly saveFile: (file: string, bytes: Uint8Array) => Promise<unknown>;
+  readonly stampOf?: (file: string) => Promise<string | undefined>;
   readonly showsGrid?: () => boolean;
   readonly saveShowGrid?: (shown: boolean) => Promise<void>;
   readonly readOnly?: (error: unknown) => boolean;
@@ -47,38 +56,7 @@ export interface CanvasAccess {
 
 const typedNodesWait = 500;
 
-const recoveryKey = (tab: string) => `canvas ${tab}`;
-
-function recoveredText(copy: unknown, file: string): string | undefined {
-  return isObject(copy) && copy.file === file && typeof copy.text === 'string'
-    ? copy.text
-    : undefined;
-}
-
 export const maxBoardBytes = 50 * 1024 * 1024;
-
-function pointsElsewhere(held: Held, id: string): boolean {
-  const read = held.board.read();
-  const node =
-    read.kind === 'board'
-      ? read.board.nodes.find((each) => each.id === id)
-      : undefined;
-  return node?.type === 'file' || node?.type === 'link';
-}
-
-interface Held {
-  readonly file: string;
-  readonly board: EditedBoard;
-  made: boolean;
-  written?: string | undefined;
-  toldChange?: string | undefined;
-}
-
-const newBoard = '{}';
-
-type Read =
-  | { readonly held: Held; readonly skipped: number }
-  | { readonly error: Sentence };
 
 const hexId = () => randomBytes(8).toString('hex');
 
@@ -87,7 +65,7 @@ export class CanvasTool implements Tool {
   private shell: ShellAccess = unattachedShell;
   private readonly shown = new Map<Page, string>();
   private readonly toldSkipped = new Set<string>();
-  private readonly held = new Map<string, Held>();
+  private readonly held = new Map<string, HeldBoard>();
   private readonly typedNodes = new Map<string, () => void>();
   private readonly titles: TitleCache | undefined;
   private readonly turns = new Map<string, Promise<unknown>>();
@@ -135,6 +113,7 @@ export class CanvasTool implements Tool {
     if (kept?.file === file && kept.board.changed()) {
       this.postBoard(page, tab.id);
       this.postNodes(page, tab.id);
+      this.tellOpenedNotices(page, kept);
       await this.inTurn(tab.id, () => this.changedOutside(tab.id, file));
       return;
     }
@@ -142,7 +121,7 @@ export class CanvasTool implements Tool {
       if (this.shown.get(page) !== tab.id) {
         return;
       }
-      const read = await this.read(file);
+      const read = await readBoardFile(this.access, file, maxBoardBytes);
       if (this.shown.get(page) !== tab.id) {
         return;
       }
@@ -150,7 +129,9 @@ export class CanvasTool implements Tool {
       if (
         current?.file === file &&
         (current.board.changed() ||
-          ('held' in read && read.held.board.text() === current.board.text()))
+          ('held' in read &&
+            read.held.stamp === current.stamp &&
+            read.held.board.text() === current.board.text()))
       ) {
         this.postBoard(page, tab.id);
         this.postNodes(page, tab.id);
@@ -168,23 +149,24 @@ export class CanvasTool implements Tool {
         });
         return;
       }
-      const hadRecovered = this.hasRecovered(tab.id, file);
-      const recovered = recoveredText(
-        this.access.recovery?.take(recoveryKey(tab.id)),
+      const hadRecovered = hasRecoveredBoard(
+        this.access.recovery,
+        tab.id,
         file,
       );
-      const brought =
-        recovered !== undefined && read.held.board.recover(recovered);
+      const brought = applyRecoveredBoard(
+        this.access.recovery,
+        tab.id,
+        file,
+        read.held,
+      );
       this.held.set(tab.id, read.held);
-      this.remember(tab.id, read.held);
+      keepBoardCopy(this.access.recovery, tab.id, read.held);
       this.postBoard(page, tab.id);
       this.postNodes(page, tab.id);
       if (brought) {
         this.shell.postTabs(page);
-        this.shell.notice(page, {
-          level: 'info',
-          message: strings.editor.recovered(file),
-        });
+        this.tellOpenedNotices(page, read.held);
       } else if (hadRecovered) {
         this.shell.postTabs(page);
       }
@@ -196,45 +178,6 @@ export class CanvasTool implements Tool {
         });
       }
     });
-  }
-
-  private async read(file: string): Promise<Read> {
-    try {
-      const size = await this.access.sizeOf(file).catch((error: unknown) => {
-        if (hasCode(error, 'ENOENT')) {
-          return undefined;
-        }
-        throw error;
-      });
-      if (size === undefined) {
-        return {
-          held: { file, board: new EditedBoard(newBoard), made: true },
-          skipped: 0,
-        };
-      }
-      if (size > maxBoardBytes) {
-        return { error: strings.canvas.tooLarge(file) };
-      }
-      const text = (await this.access.readFile(file)).toString();
-      const read = boardOf(text);
-      switch (read.kind) {
-        case 'board': {
-          const board = new EditedBoard(text);
-          return {
-            held: { file, board, made: false, written: board.text() },
-            skipped: read.skipped,
-          };
-        }
-        case 'notJson':
-          return { error: strings.canvas.notJson(file) };
-        case 'notBoard':
-          return { error: strings.canvas.notBoard(file) };
-        default:
-          return read satisfies never;
-      }
-    } catch (error) {
-      return { error: strings.textFile.couldNotRead(file, reasonOf(error)) };
-    }
   }
 
   private postBoard(
@@ -349,36 +292,67 @@ export class CanvasTool implements Tool {
     }
   }
 
+  private pagesShowing(tab: string): Page[] {
+    return [...this.shown]
+      .filter(([, shown]) => shown === tab)
+      .map(([page]) => page);
+  }
+
+  private tellChangedOutside(pages: readonly Page[], file: string): void {
+    for (const page of pages) {
+      this.shell.notice(page, {
+        level: 'info',
+        message: strings.editor.changedOutside(file),
+      });
+    }
+  }
+
+  private tellOpenedNotices(page: Page, held: HeldBoard): void {
+    if (held.recovered === true) {
+      held.recovered = false;
+      this.shell.notice(page, {
+        level: 'info',
+        message: strings.editor.recovered(held.file),
+      });
+    }
+    if (held.untoldOutside === true) {
+      held.untoldOutside = false;
+      this.shell.notice(page, {
+        level: 'info',
+        message: strings.editor.changedOutside(held.file),
+      });
+    }
+  }
+
   private async changedOutside(tab: string, file: string): Promise<void> {
     const held = this.held.get(tab);
     if (held?.file !== file) {
       return;
     }
-    const read = await this.read(file);
-    const onDisk = 'error' in read ? undefined : read.held.board.text();
-    if (
-      'error' in read ||
-      onDisk === held.board.text() ||
-      onDisk === held.written
-    ) {
-      return;
-    }
+    const read = await readBoardFile(this.access, file, maxBoardBytes);
     if (this.held.get(tab) !== held) {
       return;
     }
-    const pages = [...this.shown]
-      .filter(([, shown]) => shown === tab)
-      .map(([page]) => page);
-    if (held.board.changed()) {
-      if (held.toldChange === onDisk || pages.length === 0) {
+    const pages = this.pagesShowing(tab);
+    if ('error' in read) {
+      if (!held.board.changed()) {
         return;
       }
-      held.toldChange = onDisk;
-      for (const page of pages) {
-        this.shell.notice(page, {
-          level: 'info',
-          message: strings.editor.changedOutside(file),
-        });
+      const currentStamp = await boardStampOf(this.access, file, maxBoardBytes);
+      if (this.held.get(tab) !== held || currentStamp === held.stamp) {
+        return;
+      }
+      if (markBoardOutside(held, currentStamp, pages.length > 0)) {
+        this.tellChangedOutside(pages, file);
+      }
+      return;
+    }
+    if (read.held.stamp === held.stamp) {
+      return;
+    }
+    if (held.board.changed()) {
+      if (markBoardOutside(held, read.held.stamp, pages.length > 0)) {
+        this.tellChangedOutside(pages, file);
       }
       return;
     }
@@ -429,22 +403,8 @@ export class CanvasTool implements Tool {
     this.unwatchHidden(tab);
   }
 
-  private hasRecovered(tab: string, file: string): boolean {
-    return (
-      recoveredText(this.access.recovery?.peek(recoveryKey(tab)), file) !==
-      undefined
-    );
-  }
-
-  private remember(tab: string, held: Held): void {
-    if (held.board.changed()) {
-      this.access.recovery?.keep(recoveryKey(tab), () => ({
-        file: held.file,
-        text: held.board.text(),
-      }));
-    } else {
-      this.access.recovery?.drop(recoveryKey(tab));
-    }
+  private remember(tab: string, held: HeldBoard): void {
+    keepBoardCopy(this.access.recovery, tab, held);
   }
 
   async receive(page: Page, raw: unknown): Promise<void> {
@@ -500,7 +460,7 @@ export class CanvasTool implements Tool {
         } else if (
           done !== undefined &&
           edit.kind === 'text' &&
-          pointsElsewhere(held, edit.id)
+          pointsElsewhere(held.board, edit.id)
         ) {
           this.postNodesOnceTyped(page, tab);
         }
@@ -519,7 +479,12 @@ export class CanvasTool implements Tool {
         }
         break;
       case 'save':
-        await this.save(page, tab);
+        await this.save(page, tab, {
+          overwriteChanged: message.overwriteChanged === true,
+        });
+        return;
+      case 'reload':
+        await this.reload(page, tab);
         return;
       case 'placeFiles':
         await this.dropped(page, message.files, { tab, box: message.box });
@@ -553,7 +518,7 @@ export class CanvasTool implements Tool {
   private async droppedNow(
     page: Page,
     drop: CanvasDrop & { readonly files: readonly string[] },
-    held: Held,
+    held: HeldBoard,
     access: FileAccess,
   ): Promise<void> {
     if (this.held.get(drop.tab) !== held) {
@@ -612,26 +577,64 @@ export class CanvasTool implements Tool {
     return next;
   }
 
-  private save(page: Page, tab: string, file?: string): Promise<boolean> {
-    return this.inTurn(tab, () => this.saveNow(page, tab, file));
+  private reload(page: Page, tab: string): Promise<void> {
+    return this.inTurn(tab, async () => {
+      const held = this.held.get(tab);
+      if (held === undefined) {
+        return;
+      }
+      const read = await readBoardFile(this.access, held.file, maxBoardBytes);
+      if (this.held.get(tab) !== held) {
+        return;
+      }
+      if ('error' in read) {
+        this.shell.notice(page, { level: 'error', message: read.error });
+        return;
+      }
+      this.held.set(tab, read.held);
+      this.remember(tab, read.held);
+      for (const shownPage of this.pagesShowing(tab)) {
+        this.postBoard(shownPage, tab, { reloaded: true });
+        this.postNodes(shownPage, tab);
+      }
+      this.shell.postTabs(page);
+    });
+  }
+
+  private save(
+    page: Page,
+    tab: string,
+    options: {
+      readonly file?: string | undefined;
+      readonly overwriteChanged?: boolean;
+    } = {},
+  ): Promise<boolean> {
+    return this.inTurn(tab, () => this.saveNow(page, tab, options));
   }
 
   private async saveNow(
     page: Page,
     tab: string,
-    file?: string,
+    options: {
+      readonly file?: string | undefined;
+      readonly overwriteChanged?: boolean;
+    } = {},
   ): Promise<boolean> {
     let held = this.held.get(tab);
     if (held === undefined) {
-      if (file === undefined || !this.hasRecovered(tab, file)) {
+      const { file } = options;
+      if (
+        file === undefined ||
+        !hasRecoveredBoard(this.access.recovery, tab, file)
+      ) {
         return false;
       }
       const loading = {};
       this.loadingRecovery.set(tab, loading);
-      let read: Read;
+      let read: BoardFileRead;
       let cancelled = false;
       try {
-        read = await this.read(file);
+        read = await readBoardFile(this.access, file, maxBoardBytes);
       } finally {
         cancelled = this.loadingRecovery.get(tab) !== loading;
         if (!cancelled) {
@@ -647,11 +650,7 @@ export class CanvasTool implements Tool {
       }
       held = this.held.get(tab);
       if (held === undefined) {
-        const recovered = recoveredText(
-          this.access.recovery?.take(recoveryKey(tab)),
-          file,
-        );
-        if (recovered === undefined || !read.held.board.recover(recovered)) {
+        if (!applyRecoveredBoard(this.access.recovery, tab, file, read.held)) {
           this.access.recovery?.drop(recoveryKey(tab));
           this.shell.postTabs(page);
           return true;
@@ -664,31 +663,41 @@ export class CanvasTool implements Tool {
     if (!held.board.changed() && !held.made) {
       return true;
     }
+    const onDisk = await boardStampOf(this.access, held.file, maxBoardBytes);
+    if (this.held.get(tab) !== held) {
+      return false;
+    }
+    if (
+      needsOverwriteApproval(held, onDisk, options.overwriteChanged === true)
+    ) {
+      if (this.shown.get(page) === tab) {
+        postTool.canvas(page, { type: 'askChangedOnDisk', tab });
+      } else {
+        this.shell.notice(page, {
+          level: 'error',
+          message: strings.editor.askedInTab(held.file),
+        });
+      }
+      return false;
+    }
     const checkpoint = held.board.checkpoint();
+    const bytes = new TextEncoder().encode(checkpoint.text);
     try {
-      await this.access.saveFile(
-        held.file,
-        new TextEncoder().encode(checkpoint.text),
-      );
+      await this.access.saveFile(held.file, bytes);
     } catch (error) {
       if (this.held.get(tab) !== held) {
         return false;
       }
       this.shell.notice(page, {
         level: 'error',
-        message:
-          this.access.readOnly?.(error) === true
-            ? strings.canvas.readOnly(held.file)
-            : strings.canvas.couldNotSave(held.file, reasonOf(error)),
+        message: saveFailureMessage(held.file, error, this.access.readOnly),
       });
       return false;
     }
     if (this.held.get(tab) !== held) {
       return false;
     }
-    held.written = checkpoint.text;
-    held.board.saved(checkpoint);
-    held.made = false;
+    markBoardSaved(held, checkpoint, bytes);
     this.remember(tab, held);
     this.postBoard(page, tab);
     this.shell.postTabs(page);
@@ -700,21 +709,17 @@ export class CanvasTool implements Tool {
   }
 
   names(tabs: readonly Tab[]): ReadonlyMap<string, TabName> {
-    return new Map(
-      tabs.flatMap((tab): [string, TabName][] =>
-        tab.root === undefined
-          ? []
-          : [
-              [
-                tab.id,
-                {
-                  name: path.basename(tab.root),
-                  ...(this.unsaved.has(tab) && { unsaved: true }),
-                },
-              ],
-            ],
-      ),
-    );
+    const shown = new Map<string, TabName>();
+    for (const tab of tabs) {
+      if (tab.root !== undefined) {
+        const name = path.basename(tab.root);
+        shown.set(
+          tab.id,
+          this.unsaved.has(tab) ? { name, unsaved: true } : { name },
+        );
+      }
+    }
+    return shown;
   }
 
   readonly unsaved: ToolUnsaved = {
@@ -722,9 +727,12 @@ export class CanvasTool implements Tool {
       if (this.held.get(tab.id)?.board.changed() === true) {
         return true;
       }
-      return tab.root !== undefined && this.hasRecovered(tab.id, tab.root);
+      return (
+        tab.root !== undefined &&
+        hasRecoveredBoard(this.access.recovery, tab.id, tab.root)
+      );
     },
-    save: (page, tab) => this.save(page, tab.id, tab.root),
+    save: (page, tab) => this.save(page, tab.id, { file: tab.root }),
     discardAll: () => {
       const tabs = this.shell
         .tabs()
@@ -770,10 +778,7 @@ export class CanvasTool implements Tool {
   }
 
   private postSettings(page: Page, showGrid = this.showsGrid()): void {
-    postTool.canvas(page, {
-      type: 'settings',
-      showGrid,
-    });
+    postTool.canvas(page, { type: 'settings', showGrid });
   }
 
   private postSettingsToAll(showGrid: boolean): void {

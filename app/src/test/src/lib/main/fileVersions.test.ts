@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test } from 'vitest';
 import {
   bytesVersion,
+  fileStampOf,
   sampledVersion,
 } from '../../../../lib/main/fileVersions';
 import { removeFolder, tempFolder } from '../../../helpers/tempFolders';
@@ -96,5 +97,19 @@ suite('File versions', () => {
       await sampledVersion(short, stats(3)),
       await sampledVersion(other, stats(3)),
     );
+  });
+
+  test('computes content stamps for existing files, undefined for missing files, and size fallback for oversized files', async () => {
+    const missing = path.join(folder, 'missing.canvas');
+    assert.strictEqual(await fileStampOf(missing, 1024), undefined);
+    const small = written('small.canvas', Buffer.from('{}'));
+    assert.strictEqual(
+      await fileStampOf(small, 1024),
+      bytesVersion(Buffer.from('{}')),
+    );
+    const oversized = await fileStampOf(small, 1);
+    assert.match(oversized ?? '', /^size:2:\d+$/);
+    const unreadable = await fileStampOf(folder, 1024);
+    assert.match(unreadable ?? '', /^unreadable:/);
   });
 });

@@ -288,6 +288,14 @@ export function createCanvasStore(
           case 'settings':
             set({ showGrid: message.showGrid });
             break;
+          case 'askChangedOnDisk':
+            set((state) => ({
+              tabs: updateTab(state.tabs, message.tab, (existing) => ({
+                ...existing,
+                askingChanged: true,
+              })),
+            }));
+            break;
           case 'closed': {
             if (get().tab === message.tab) {
               set(hidden);
@@ -318,12 +326,22 @@ export function createCanvasStore(
             const typing = typingAfter(tab, board, made, reloaded);
             set((state) => ({
               tabs: updateTab(state.tabs, tab, (existing) => {
-                const { typing: _was, ...rest } = existing;
+                const {
+                  typing: _was,
+                  askingChanged: _wasAsking,
+                  ...rest
+                } = existing;
+                const keepAsking =
+                  existing.askingChanged === true &&
+                  reloaded !== true &&
+                  'board' in message &&
+                  message.changed === true;
                 return {
                   ...rest,
                   board: shown,
                   selection: made === undefined ? still : [made],
                   ...(typing !== undefined && { typing }),
+                  ...(keepAsking && { askingChanged: true as const }),
                 };
               }),
             }));
@@ -499,7 +517,23 @@ export function createCanvasStore(
       edit: (tab, edit) => post({ type: 'edit', tab, edit }),
       undo: (tab) => post({ type: 'undo', tab }),
       redo: (tab) => post({ type: 'redo', tab }),
-      save: (tab) => post({ type: 'save', tab }),
+      save: (tab, options) =>
+        post({
+          type: 'save',
+          tab,
+          ...(options?.overwriteChanged === true && { overwriteChanged: true }),
+        }),
+      reload: (tab) => post({ type: 'reload', tab }),
+      answerChanged: (tab) =>
+        set((state) => ({
+          tabs: updateTab(state.tabs, tab, (existing) => {
+            if (existing.askingChanged !== true) {
+              return existing;
+            }
+            const { askingChanged: _was, ...rest } = existing;
+            return rest;
+          }),
+        })),
       toggleGrid: () => {
         const shown = !get().showGrid;
         set({ showGrid: shown });

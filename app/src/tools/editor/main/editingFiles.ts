@@ -1,12 +1,11 @@
 import type { RecoveryCopies } from '../../../lib/main/recoveryCopies';
 import { codeOf } from '../../../lib/shared/errors';
-import { randomUUID } from 'node:crypto';
 import { fs } from '../../../lib/main/files';
 import { firstBytes } from '../../../components/encodings/main/encodingDetection';
 import type { EditingAccess } from './editingAccess';
 import { maxEditedBytes } from './editingLoad';
 import { NotPutBack, saveFile } from '../../../lib/main/fileSaving';
-import { fileBytesVersion } from '../../../lib/main/fileVersions';
+import { fileStampOf } from '../../../lib/main/fileVersions';
 import type { Saved } from '../../../lib/main/fileSaving';
 import type { TextDefaults } from './textDefaults';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
@@ -46,22 +45,7 @@ export function editingFiles(access: EditingFilesAccess): EditingAccess {
         throw error;
       }
     },
-    stampOf: async (file) => {
-      try {
-        const { size, mtimeNs } = await fs.promises.stat(file, {
-          bigint: true,
-        });
-        if (size > BigInt(maxEditedBytes)) {
-          return `size:${size}:${mtimeNs}`;
-        }
-        const version = await fileBytesVersion(file, maxEditedBytes);
-        return version ?? `size:${size}:${mtimeNs}`;
-      } catch (error) {
-        return codeOf(error) === 'ENOENT'
-          ? undefined
-          : `unreadable:${randomUUID()}`;
-      }
-    },
+    stampOf: (file) => fileStampOf(file, maxEditedBytes),
     watch: (file, onChange) => access.watch(file, onChange),
     saveFile: async (file, bytes, overwriteReadOnly) => {
       const saved = await (

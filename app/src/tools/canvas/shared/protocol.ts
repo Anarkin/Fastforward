@@ -180,7 +180,8 @@ export const canvasToHostDecoder = tagged(
   typed('edit', { tab: text(), edit: decoderSchema(boardEditDecoder) }),
   typed('undo', { tab: text() }),
   typed('redo', { tab: text() }),
-  typed('save', { tab: text() }),
+  typed('save', { tab: text(), overwriteChanged: optional(flag()) }),
+  typed('reload', { tab: text() }),
   typed('showGrid', { shown: flag() }),
 );
 
@@ -219,4 +220,5 @@ export type CanvasToWebview =
       readonly type: 'titles';
       readonly titles: Readonly<Record<string, string>>;
     }
+  | { readonly type: 'askChangedOnDisk'; readonly tab: string }
   | { readonly type: 'settings'; readonly showGrid: boolean };

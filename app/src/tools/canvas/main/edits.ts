@@ -8,6 +8,16 @@ import {
   type BoardEdit,
   type CanvasDrop,
 } from '../shared/protocol';
+import type { EditedBoard } from './edited';
+
+export function pointsElsewhere(board: EditedBoard, id: string): boolean {
+  const read = board.read();
+  const node =
+    read.kind === 'board'
+      ? read.board.nodes.find((each) => each.id === id)
+      : undefined;
+  return node?.type === 'file' || node?.type === 'link';
+}
 
 export function dropOf(
   files: unknown,

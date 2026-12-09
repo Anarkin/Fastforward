@@ -8,6 +8,7 @@ import type {
   CanvasToWebview,
 } from '../shared/protocol';
 import { BoardView } from './boardView';
+import { ChangedPrompt } from './changedPrompt';
 import { ColorPrompt } from './colorPrompt';
 import { CanvasStore, createCanvasStore } from './store';
 
@@ -51,6 +52,7 @@ export function CanvasTool({
           )}
         </div>
         <ColorPrompt />
+        <ChangedPrompt />
       </div>
     </CanvasStore>
   );

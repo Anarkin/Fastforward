@@ -52,6 +52,7 @@ export interface CanvasTab {
   readonly selection?: readonly string[];
   readonly typing?: Typing;
   readonly coloring?: Coloring;
+  readonly askingChanged?: true;
   readonly find?: CanvasFind;
   readonly files?: Readonly<Record<string, NodeFile>>;
 }
@@ -87,7 +88,12 @@ export interface CanvasActions {
   readonly edit: (tab: string, edit: BoardEdit) => void;
   readonly undo: (tab: string) => void;
   readonly redo: (tab: string) => void;
-  readonly save: (tab: string) => void;
+  readonly save: (
+    tab: string,
+    options?: { readonly overwriteChanged?: boolean },
+  ) => void;
+  readonly reload: (tab: string) => void;
+  readonly answerChanged: (tab: string) => void;
   readonly toggleGrid: () => void;
   readonly askColor: (
     tab: string,
@@ -139,6 +145,9 @@ export const findShown = (state: CanvasSource): CanvasFind =>
 
 export const coloringShown = (state: CanvasSource): Coloring | undefined =>
   tabShown(state)?.coloring;
+
+export const askingChangedShown = (state: CanvasSource): boolean =>
+  tabShown(state)?.askingChanged === true;
 
 export const originShown = (state: CanvasSource): Origin | undefined =>
   tabShown(state)?.origin;

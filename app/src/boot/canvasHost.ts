@@ -3,9 +3,10 @@ import type { UserSettings } from '../shell/main/userSettings';
 import { systemCodePage } from '../components/encodings/main/codePages';
 import { readingFile } from '../lib/main/fileBlocks';
 import { fs } from '../lib/main/files';
+import { fileStampOf } from '../lib/main/fileVersions';
 import { readTitle } from '../tools/canvas/main/pageTitles';
 import { webReach } from './webRequests';
-import { CanvasTool } from '../tools/canvas/main/tool';
+import { CanvasTool, maxBoardBytes } from '../tools/canvas/main/tool';
 import {
   ReadOnlyFile,
   saveFile,
@@ -33,6 +34,7 @@ export function canvasToolOf(
     saveShowGrid: (shown) => userSettings.setIn('canvas', 'showGrid', shown),
     sizeOf: async (file) => (await fs.promises.stat(file)).size,
     readFile: (file) => fs.promises.readFile(file),
+    stampOf: (file) => fileStampOf(file, maxBoardBytes),
     saveFile: async (file, bytes) =>
       saveFile(
         file,
