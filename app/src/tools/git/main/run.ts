@@ -3,7 +3,12 @@ import { strings } from '../../../lib/shared/strings';
 import { withoutCredentials } from './credentials';
 import { monitorArgs } from './fsMonitor';
 import { gitProcessOptions, userCodeEnv } from './gitCommand';
-import { gitCommand, gitEnv, gitGuards } from '../../../lib/main/gitCommand';
+import {
+  gitCommand,
+  gitEnv,
+  gitGuards,
+  withEnvOverrides,
+} from '../../../lib/main/gitCommand';
 import {
   keptRunning,
   stopEveryGit,
@@ -129,7 +134,9 @@ export async function startGit(
       [...gitGuards, ...gitConfigArgs, ...monitor, ...args],
       {
         cwd,
-        env: { ...gitEnv(), ...started.env, GIT_FLUSH: '1' },
+        env: withEnvOverrides(withEnvOverrides(gitEnv(), started.env), {
+          GIT_FLUSH: '1',
+        }),
         detached: gitProcessOptions().detached,
       },
     ),
@@ -202,11 +209,13 @@ function runGitOnce(
         ],
         {
           cwd,
-          env: {
-            ...(runsUserCode ? userCodeEnv() : gitEnv(pathspecMagic)),
-            ...started.env,
-            ...env,
-          },
+          env: withEnvOverrides(
+            withEnvOverrides(
+              runsUserCode ? userCodeEnv() : gitEnv(pathspecMagic),
+              started.env,
+            ),
+            env ?? {},
+          ),
           detached: gitProcessOptions().detached,
         },
       ),

@@ -1,5 +1,10 @@
 import { gitProcessOptions } from './gitCommand';
-import { gitCommand, gitEnv, gitGuards } from '../../../lib/main/gitCommand';
+import {
+  gitCommand,
+  gitEnv,
+  gitGuards,
+  withEnvOverrides,
+} from '../../../lib/main/gitCommand';
 import { spawnGit, type GitChild } from './spawnedGit';
 import { stopGit } from './gitProcesses';
 import { timedGit } from './slowGit';
@@ -27,7 +32,7 @@ export function monitorArgs(
         [...gitGuards, 'config', '--type=bool', '--get', 'core.fsmonitor'],
         {
           cwd,
-          env: { ...gitEnv(), ...env },
+          env: withEnvOverrides(gitEnv(), env),
           detached: gitProcessOptions().detached,
         },
       ),

@@ -1,5 +1,6 @@
 import { win32 } from 'node:path';
 import { fs } from './files';
+import { windowsEnvValue } from './paths';
 
 export const gitGuards = [
   '-c',
@@ -28,16 +29,57 @@ const ofTheLauncher =
 
 const askpassOfVsCode = /^VSCODE_GIT_(?:ASKPASS_|IPC_)/;
 
-export function inheritedEnv(): NodeJS.ProcessEnv {
-  const env = { ...process.env };
+function envKey(name: string, platform: NodeJS.Platform): string {
+  return platform === 'win32' ? name.toUpperCase() : name;
+}
+
+export function withEnvOverrides(
+  base: NodeJS.ProcessEnv,
+  overrides: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform,
+): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(base)) {
+    if (value !== undefined) {
+      env[key] = value;
+    }
+  }
+  for (const [key, value] of Object.entries(overrides)) {
+    if (platform === 'win32') {
+      const upper = key.toUpperCase();
+      for (const existing of Object.keys(env)) {
+        if (existing.toUpperCase() === upper) {
+          delete env[existing];
+        }
+      }
+    }
+    if (value === undefined) {
+      delete env[key];
+    } else {
+      env[key] = value;
+    }
+  }
+  return env;
+}
+
+export function inheritedEnv(
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): NodeJS.ProcessEnv {
+  const env = { ...sourceEnv };
   const names = Object.keys(env);
-  const askedByVsCode = names.some((name) => askpassOfVsCode.test(name));
+  const askedByVsCode = names.some(
+    (name) =>
+      env[name] !== undefined && askpassOfVsCode.test(envKey(name, platform)),
+  );
   for (const name of names) {
+    const normalized = envKey(name, platform);
     if (
-      elsewhere.includes(name) ||
-      ofTheLauncher.test(name) ||
-      askpassOfVsCode.test(name) ||
-      (askedByVsCode && name === 'GIT_ASKPASS')
+      env[name] === undefined ||
+      elsewhere.includes(normalized) ||
+      ofTheLauncher.test(normalized) ||
+      askpassOfVsCode.test(normalized) ||
+      (askedByVsCode && normalized === 'GIT_ASKPASS')
     ) {
       delete env[name];
     }
@@ -45,17 +87,24 @@ export function inheritedEnv(): NodeJS.ProcessEnv {
   return env;
 }
 
-export function gitEnv(pathspecMagic = false): NodeJS.ProcessEnv {
-  return {
-    ...inheritedEnv(),
-    GIT_OPTIONAL_LOCKS: '0',
-    LC_ALL: 'C',
-    GIT_FLUSH: '0',
-    GIT_TERMINAL_PROMPT: '0',
-    GIT_ADVICE: '0',
-    GIT_NO_LAZY_FETCH: '1',
-    GIT_LITERAL_PATHSPECS: pathspecMagic ? '0' : '1',
-  };
+export function gitEnv(
+  pathspecMagic = false,
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): NodeJS.ProcessEnv {
+  return withEnvOverrides(
+    inheritedEnv(sourceEnv, platform),
+    {
+      GIT_OPTIONAL_LOCKS: '0',
+      LC_ALL: 'C',
+      GIT_FLUSH: '0',
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_ADVICE: '0',
+      GIT_NO_LAZY_FETCH: '1',
+      GIT_LITERAL_PATHSPECS: pathspecMagic ? '0' : '1',
+    },
+    platform,
+  );
 }
 
 export interface GitCommand {
@@ -86,14 +135,22 @@ export function realGit(
     return undefined;
   }
   const pathKey =
-    Object.keys(env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH';
+    Object.keys(env).findLast(
+      (key) => key.toUpperCase() === 'PATH' && env[key] !== undefined,
+    ) ??
+    Object.keys(env).find((key) => key.toUpperCase() === 'PATH') ??
+    'PATH';
+  const homeDrive = windowsEnvValue(env, 'HOMEDRIVE');
+  const homePath = windowsEnvValue(env, 'HOMEPATH');
   const drive =
-    env.HOMEDRIVE === undefined || env.HOMEPATH === undefined
+    homeDrive === undefined || homePath === undefined
       ? undefined
-      : env.HOMEDRIVE + env.HOMEPATH;
+      : homeDrive + homePath;
   const home =
-    env.HOME ??
-    (drive !== undefined && exists(drive) ? drive : env.USERPROFILE);
+    windowsEnvValue(env, 'HOME') ??
+    (drive !== undefined && exists(drive)
+      ? drive
+      : windowsEnvValue(env, 'USERPROFILE'));
   return {
     command: win32.join(root, msystem, 'bin', 'git.exe'),
     env: {

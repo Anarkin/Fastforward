@@ -1,7 +1,14 @@
-import { inheritedEnv } from '../../../lib/main/gitCommand';
+import { inheritedEnv, withEnvOverrides } from '../../../lib/main/gitCommand';
 
-export function userCodeEnv(): NodeJS.ProcessEnv {
-  return { ...inheritedEnv(), GIT_TERMINAL_PROMPT: '0', GIT_ADVICE: '0' };
+export function userCodeEnv(
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): NodeJS.ProcessEnv {
+  return withEnvOverrides(
+    inheritedEnv(sourceEnv, platform),
+    { GIT_TERMINAL_PROMPT: '0', GIT_ADVICE: '0' },
+    platform,
+  );
 }
 
 export function gitProcessOptions(platform = process.platform): {

@@ -1,7 +1,12 @@
 import { execFile } from 'node:child_process';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
-import { gitCommand, gitEnv, gitGuards } from '../../../lib/main/gitCommand';
+import {
+  gitCommand,
+  gitEnv,
+  gitGuards,
+  withEnvOverrides,
+} from '../../../lib/main/gitCommand';
 import type { LineEnding } from '../shared/textMarks';
 
 const run = promisify(execFile);
@@ -15,7 +20,7 @@ async function output(
     const started = gitCommand(git);
     const { stdout } = await run(started.command, [...gitGuards, ...args], {
       cwd: folder,
-      env: { ...gitEnv(), ...started.env },
+      env: withEnvOverrides(gitEnv(), started.env),
       windowsHide: true,
     });
     return stdout;

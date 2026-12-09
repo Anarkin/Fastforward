@@ -1,6 +1,12 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { gitEnv, gitGuards, realGit } from '../../../../lib/main/gitCommand';
+import {
+  gitEnv,
+  gitGuards,
+  inheritedEnv,
+  realGit,
+  withEnvOverrides,
+} from '../../../../lib/main/gitCommand';
 import { withEnv } from '../../../helpers/env';
 
 suite('Running git', () => {
@@ -178,5 +184,200 @@ suite('Running git', () => {
       '-c',
       'protocol.ext.allow=never',
     ]);
+  });
+
+  test('filters and overrides git and VS Code environment variables case-insensitively on Windows while staying case-sensitive on POSIX', () => {
+    const mixed: NodeJS.ProcessEnv = {
+      git_dir: 'elsewhere',
+      Git_Work_Tree: 'elsewhere',
+      git_config_parameters: "'core.fsmonitor'='true'",
+      Git_Config_Key_0: 'core.hooksPath',
+      vscode_git_askpass_node: 'node',
+      git_askpass: 'vscode-askpass.sh',
+      lc_all: 'fr_FR.UTF-8',
+      git_terminal_prompt: '1',
+      Git_Optional_Locks: '1',
+      git_flush: '1',
+      git_advice: '1',
+      git_no_lazy_fetch: '0',
+      git_literal_pathspecs: '0',
+      KEEP_ME: 'yes',
+    };
+
+    const winInherited = inheritedEnv(mixed, 'win32');
+    for (const removed of [
+      'git_dir',
+      'Git_Work_Tree',
+      'git_config_parameters',
+      'Git_Config_Key_0',
+      'vscode_git_askpass_node',
+      'git_askpass',
+    ]) {
+      assert.strictEqual(removed in winInherited, false, removed);
+    }
+    assert.strictEqual(winInherited.KEEP_ME, 'yes');
+
+    const winUserAskpass = inheritedEnv(
+      { git_askpass: 'user-askpass.sh' },
+      'win32',
+    );
+    assert.strictEqual(winUserAskpass.git_askpass, 'user-askpass.sh');
+
+    const undefinedVsCodeWin = inheritedEnv(
+      {
+        vscode_git_ipc_handle: undefined,
+        GIT_ASKPASS: 'user-askpass.sh',
+        Path: 'C:\\Windows',
+        PATH: undefined,
+      },
+      'win32',
+    );
+    assert.deepStrictEqual(undefinedVsCodeWin, {
+      GIT_ASKPASS: 'user-askpass.sh',
+      Path: 'C:\\Windows',
+    });
+    assert.strictEqual('PATH' in undefinedVsCodeWin, false);
+    assert.strictEqual('vscode_git_ipc_handle' in undefinedVsCodeWin, false);
+
+    const undefinedVsCodePosix = inheritedEnv(
+      {
+        VSCODE_GIT_ASKPASS_NODE: undefined,
+        GIT_ASKPASS: 'user-askpass.sh',
+      },
+      'linux',
+    );
+    assert.deepStrictEqual(undefinedVsCodePosix, {
+      GIT_ASKPASS: 'user-askpass.sh',
+    });
+
+    const winGit = gitEnv(false, mixed, 'win32');
+    for (const shadow of [
+      'lc_all',
+      'git_terminal_prompt',
+      'Git_Optional_Locks',
+      'git_flush',
+      'git_advice',
+      'git_no_lazy_fetch',
+      'git_literal_pathspecs',
+    ]) {
+      assert.strictEqual(shadow in winGit, false, shadow);
+    }
+    assert.strictEqual(winGit.LC_ALL, 'C');
+    assert.strictEqual(winGit.GIT_TERMINAL_PROMPT, '0');
+    assert.strictEqual(winGit.GIT_OPTIONAL_LOCKS, '0');
+    assert.strictEqual(winGit.GIT_FLUSH, '0');
+    assert.strictEqual(winGit.GIT_ADVICE, '0');
+    assert.strictEqual(winGit.GIT_NO_LAZY_FETCH, '1');
+    assert.strictEqual(winGit.GIT_LITERAL_PATHSPECS, '1');
+
+    const posixGit = gitEnv(false, mixed, 'linux');
+    assert.strictEqual(posixGit.git_dir, 'elsewhere');
+    assert.strictEqual(posixGit.vscode_git_askpass_node, 'node');
+    assert.strictEqual(posixGit.git_askpass, 'vscode-askpass.sh');
+    assert.strictEqual(posixGit.lc_all, 'fr_FR.UTF-8');
+    assert.strictEqual(posixGit.LC_ALL, 'C');
+
+    const overriddenWin = withEnvOverrides(
+      { msystem: 'MINGW32', Path: 'C:\\Old', KEEP: '1', UNSET: undefined },
+      { MSYSTEM: 'UCRT64', PATH: 'C:\\First', path: 'C:\\Second' },
+      'win32',
+    );
+    assert.deepStrictEqual(overriddenWin, {
+      KEEP: '1',
+      MSYSTEM: 'UCRT64',
+      path: 'C:\\Second',
+    });
+    assert.strictEqual('UNSET' in overriddenWin, false);
+
+    const clearedWin = withEnvOverrides(
+      { Path: 'C:\\Old', KEEP: '1' },
+      { PATH: undefined },
+      'win32',
+    );
+    assert.deepStrictEqual(clearedWin, { KEEP: '1' });
+    assert.strictEqual('PATH' in clearedWin, false);
+
+    const redefinedWin = withEnvOverrides(
+      {},
+      { PATH: undefined, Path: 'C:\\New' },
+      'win32',
+    );
+    assert.deepStrictEqual(redefinedWin, { Path: 'C:\\New' });
+    assert.strictEqual('PATH' in redefinedWin, false);
+
+    const overriddenPosix = withEnvOverrides(
+      { msystem: 'MINGW32', PATH: '/old', KEEP: '1' },
+      { MSYSTEM: 'UCRT64', PATH: undefined },
+      'linux',
+    );
+    assert.deepStrictEqual(overriddenPosix, {
+      msystem: 'MINGW32',
+      KEEP: '1',
+      MSYSTEM: 'UCRT64',
+    });
+    assert.strictEqual('PATH' in overriddenPosix, false);
+
+    const layeredWin = withEnvOverrides(
+      withEnvOverrides(
+        gitEnv(false, { msystem: 'MINGW32', Path: 'C:\\Base' }, 'win32'),
+        { MSYSTEM: 'UCRT64', Path: 'C:\\Git;C:\\Base' },
+        'win32',
+      ),
+      { PATH: 'C:\\Caller', git_flush: '1' },
+      'win32',
+    );
+    assert.strictEqual(layeredWin.MSYSTEM, 'UCRT64');
+    assert.strictEqual('msystem' in layeredWin, false);
+    assert.strictEqual(layeredWin.PATH, 'C:\\Caller');
+    assert.strictEqual('Path' in layeredWin, false);
+    assert.strictEqual(layeredWin.git_flush, '1');
+    assert.strictEqual('GIT_FLUSH' in layeredWin, false);
+
+    const root = 'C:\\Program Files\\Git';
+    const present = new Set([
+      `${root}\\usr\\bin\\sh.exe`,
+      `${root}\\ucrt64\\bin\\git.exe`,
+      'H:\\home',
+    ]);
+    const exists = (file: string) => present.has(file);
+    assert.strictEqual(
+      realGit(
+        `${root}\\cmd\\git.exe`,
+        { path: 'C:\\Windows', userprofile: 'C:\\Users\\lower' },
+        'win32',
+        exists,
+      )?.env.path,
+      `${root}\\ucrt64\\bin;${root}\\usr\\bin;C:\\Users\\lower\\bin;C:\\Windows`,
+    );
+    assert.strictEqual(
+      realGit(
+        `${root}\\cmd\\git.exe`,
+        {
+          Path: 'C:\\Windows',
+          PATH: undefined,
+          homedrive: 'H:',
+          homepath: '\\home',
+          userprofile: 'C:\\Users\\lower',
+        },
+        'win32',
+        exists,
+      )?.env.Path,
+      `${root}\\ucrt64\\bin;${root}\\usr\\bin;H:\\home\\bin;C:\\Windows`,
+    );
+    assert.strictEqual(
+      realGit(
+        `${root}\\cmd\\git.exe`,
+        {
+          path: 'C:\\First',
+          Path: 'C:\\Second',
+          home: 'D:\\lower-home',
+          homedrive: 'H:',
+          homepath: '\\home',
+        },
+        'win32',
+        exists,
+      )?.env.Path,
+      `${root}\\ucrt64\\bin;${root}\\usr\\bin;D:\\lower-home\\bin;C:\\Second`,
+    );
   });
 });
