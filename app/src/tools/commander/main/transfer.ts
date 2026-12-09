@@ -121,6 +121,50 @@ function partOf(target: string): string {
   );
 }
 
+async function freePartOf(target: string): Promise<string> {
+  for (;;) {
+    const candidate = partOf(target);
+    if ((await targetStatsOf(candidate)) === undefined) {
+      return candidate;
+    }
+  }
+}
+
+async function replaceTarget(
+  from: string,
+  target: string,
+  rename: (from: string, to: string) => Promise<void>,
+): Promise<void> {
+  try {
+    await rename(from, target);
+    return;
+  } catch (error) {
+    if (
+      process.platform !== 'win32' ||
+      !hasCode(error, 'EPERM', 'EACCES', 'EISDIR')
+    ) {
+      throw error;
+    }
+    const existing = await statsOf(target);
+    if (existing?.isSymbolicLink() !== true) {
+      throw error;
+    }
+    const backup = await freePartOf(target);
+    try {
+      await renameUnlessTaken(target, backup);
+    } catch {
+      throw error;
+    }
+    try {
+      await rename(from, target);
+    } catch (replaceError) {
+      await renameUnlessTaken(backup, target).catch(ignored);
+      throw replaceError;
+    }
+    await unlinked(backup).catch(ignored);
+  }
+}
+
 const ownerWrites = 0o200;
 
 function sideOf(stats: BigIntStats): ClashSide {
@@ -445,7 +489,9 @@ class Transfer {
     const name = this.nameOf(target);
     if (this.plan.move && renaming) {
       try {
-        await (overwrite ? this.rename : this.renameFree)(source, into);
+        await (overwrite
+          ? replaceTarget(source, into, this.rename)
+          : this.renameFree(source, into));
         this.passed(this.countOf(source, from));
         return;
       } catch (error) {
@@ -551,7 +597,7 @@ class Transfer {
           return fs.promises.symlink(pointed, into, 'junction');
         });
       if (into !== target) {
-        await fs.promises.rename(into, target);
+        await replaceTarget(into, target, fs.promises.rename);
       }
       if (this.plan.move) {
         await unlinked(source);
@@ -597,7 +643,7 @@ class Transfer {
         await fs.promises.chmod(into, mode).catch(ignored);
       }
       await (overwrite
-        ? fs.promises.rename(into, target)
+        ? replaceTarget(into, target, fs.promises.rename)
         : renameUnlessTaken(into, target));
     } catch (error) {
       await unlinked(into).catch(ignored);

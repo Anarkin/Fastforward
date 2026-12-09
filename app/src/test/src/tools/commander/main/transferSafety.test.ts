@@ -192,4 +192,190 @@ suite('Transfer safety', () => {
       }
     },
   );
+
+  test.runIf(process.platform === 'win32')(
+    'overwrites Windows NTFS junctions cleanly without touching link targets and restores on failure',
+    async () => {
+      const keepDir = path.join(folder, 'keep-dir');
+      fs.mkdirSync(keepDir);
+      write(path.join(keepDir, 'inside.txt'), 'safe');
+      const otherDir = path.join(folder, 'other-dir');
+      fs.mkdirSync(otherDir);
+      write(path.join(otherDir, 'other.txt'), 'target2');
+
+      const copySrc = write(path.join(source, 'replace-copy.txt'), 'copied');
+      const copyDest = path.join(target, 'replace-copy.txt');
+      fs.symlinkSync(keepDir, copyDest, 'junction');
+      const copyRes = await run(
+        { sources: [copySrc], target, move: false },
+        { answers: [{ answer: 'overwrite', all: false }] },
+      );
+      assert.deepStrictEqual(copyRes.failures, []);
+      assert.strictEqual(fs.lstatSync(copyDest).isSymbolicLink(), false);
+      assert.strictEqual(fs.readFileSync(copyDest, 'utf8'), 'copied');
+      assert.strictEqual(
+        fs.readFileSync(path.join(keepDir, 'inside.txt'), 'utf8'),
+        'safe',
+      );
+
+      const moveSrc = write(path.join(source, 'replace-move.txt'), 'moved');
+      const moveDest = path.join(target, 'replace-move.txt');
+      fs.symlinkSync(keepDir, moveDest, 'junction');
+      const moveRes = await run(
+        { sources: [moveSrc], target, move: true },
+        { answers: [{ answer: 'overwrite', all: false }] },
+      );
+      assert.deepStrictEqual(moveRes.failures, []);
+      assert.strictEqual(fs.existsSync(moveSrc), false);
+      assert.strictEqual(fs.lstatSync(moveDest).isSymbolicLink(), false);
+      assert.strictEqual(fs.readFileSync(moveDest, 'utf8'), 'moved');
+      assert.strictEqual(
+        fs.readFileSync(path.join(keepDir, 'inside.txt'), 'utf8'),
+        'safe',
+      );
+
+      const juncSrc = path.join(source, 'replace-link');
+      fs.symlinkSync(otherDir, juncSrc, 'junction');
+      const juncDest = path.join(target, 'replace-link');
+      fs.symlinkSync(keepDir, juncDest, 'junction');
+      const juncCopy = await run(
+        { sources: [juncSrc], target, move: false },
+        { answers: [{ answer: 'overwrite', all: false }] },
+      );
+      assert.deepStrictEqual(juncCopy.failures, []);
+      assert.strictEqual(fs.lstatSync(juncDest).isSymbolicLink(), true);
+      assert.strictEqual(
+        fs.realpathSync.native(juncDest),
+        fs.realpathSync.native(otherDir),
+      );
+      assert.strictEqual(
+        fs.readFileSync(path.join(keepDir, 'inside.txt'), 'utf8'),
+        'safe',
+      );
+
+      const juncMoveSrc = path.join(source, 'replace-link-move');
+      fs.symlinkSync(otherDir, juncMoveSrc, 'junction');
+      const juncMoveDest = path.join(target, 'replace-link-move');
+      fs.symlinkSync(keepDir, juncMoveDest, 'junction');
+      const juncMove = await run(
+        { sources: [juncMoveSrc], target, move: true },
+        { answers: [{ answer: 'overwrite', all: false }] },
+      );
+      assert.deepStrictEqual(juncMove.failures, []);
+      assert.strictEqual(fs.existsSync(juncMoveSrc), false);
+      assert.strictEqual(fs.lstatSync(juncMoveDest).isSymbolicLink(), true);
+      assert.strictEqual(
+        fs.realpathSync.native(juncMoveDest),
+        fs.realpathSync.native(otherDir),
+      );
+      assert.strictEqual(
+        fs.readFileSync(path.join(keepDir, 'inside.txt'), 'utf8'),
+        'safe',
+      );
+
+      const goneDir = path.join(folder, 'gone-for-overwrite');
+      fs.mkdirSync(goneDir);
+      const brokenDest = path.join(target, 'broken-dest.txt');
+      fs.symlinkSync(goneDir, brokenDest, 'junction');
+      fs.rmdirSync(goneDir);
+      const brokenSrc = write(
+        path.join(source, 'broken-dest.txt'),
+        'over-broken',
+      );
+      const brokenRes = await run(
+        { sources: [brokenSrc], target, move: false },
+        { answers: [{ answer: 'overwrite', all: false }] },
+      );
+      assert.deepStrictEqual(brokenRes.failures, []);
+      assert.strictEqual(fs.readFileSync(brokenDest, 'utf8'), 'over-broken');
+
+      const rollbackSrc = write(path.join(source, 'rollback.txt'), 'keep-src');
+      const rollbackDest = path.join(target, 'rollback.txt');
+      fs.symlinkSync(keepDir, rollbackDest, 'junction');
+      let rollbackAttempts = 0;
+      let backedUpDuringRetry = false;
+      const rollbackRes = await run(
+        { sources: [rollbackSrc], target, move: true },
+        {
+          answers: [{ answer: 'overwrite', all: false }],
+          rename: () => {
+            rollbackAttempts++;
+            if (rollbackAttempts === 2) {
+              backedUpDuringRetry =
+                !fs.existsSync(rollbackDest) &&
+                fs.readdirSync(target).some((entry) => entry.endsWith('.part'));
+            }
+            const code = rollbackAttempts === 1 ? 'EPERM' : 'EBUSY';
+            return Promise.reject(Object.assign(new Error(code), { code }));
+          },
+        },
+      );
+      assert.strictEqual(rollbackAttempts, 2);
+      assert.strictEqual(backedUpDuringRetry, true);
+      assert.strictEqual(rollbackRes.failures.length, 1);
+      assert.match(rollbackRes.failures[0] ?? '', /EBUSY/);
+      assert.strictEqual(fs.lstatSync(rollbackDest).isSymbolicLink(), true);
+      assert.strictEqual(
+        fs.realpathSync.native(rollbackDest),
+        fs.realpathSync.native(keepDir),
+      );
+      assert.strictEqual(fs.readFileSync(rollbackSrc, 'utf8'), 'keep-src');
+      assert.strictEqual(
+        fs.readdirSync(target).some((entry) => entry.endsWith('.part')),
+        false,
+      );
+
+      const nonLinkSrc = write(path.join(source, 'plain.txt'), 'new-plain');
+      const nonLinkDest = write(path.join(target, 'plain.txt'), 'old-plain');
+      let nonLinkAttempts = 0;
+      const nonLinkRes = await run(
+        { sources: [nonLinkSrc], target, move: true },
+        {
+          answers: [{ answer: 'overwrite', all: false }],
+          rename: () => {
+            nonLinkAttempts++;
+            return Promise.reject(
+              Object.assign(new Error('EPERM'), { code: 'EPERM' }),
+            );
+          },
+        },
+      );
+      assert.strictEqual(nonLinkAttempts, 1);
+      assert.strictEqual(nonLinkRes.failures.length, 1);
+      assert.strictEqual(fs.readFileSync(nonLinkDest, 'utf8'), 'old-plain');
+      assert.strictEqual(
+        fs.readdirSync(target).some((entry) => entry.endsWith('.part')),
+        false,
+      );
+
+      const exdevSrc = write(path.join(source, 'exdev.txt'), 'cross-vol');
+      const exdevDest = path.join(target, 'exdev.txt');
+      fs.symlinkSync(keepDir, exdevDest, 'junction');
+      let exdevAttempts = 0;
+      const exdevRes = await run(
+        { sources: [exdevSrc], target, move: true },
+        {
+          answers: [{ answer: 'overwrite', all: false }],
+          rename: () => {
+            exdevAttempts++;
+            const code = exdevAttempts === 1 ? 'EPERM' : 'EXDEV';
+            return Promise.reject(Object.assign(new Error(code), { code }));
+          },
+        },
+      );
+      assert.strictEqual(exdevAttempts, 2);
+      assert.deepStrictEqual(exdevRes.failures, []);
+      assert.strictEqual(fs.existsSync(exdevSrc), false);
+      assert.strictEqual(fs.lstatSync(exdevDest).isSymbolicLink(), false);
+      assert.strictEqual(fs.readFileSync(exdevDest, 'utf8'), 'cross-vol');
+      assert.strictEqual(
+        fs.readFileSync(path.join(keepDir, 'inside.txt'), 'utf8'),
+        'safe',
+      );
+      assert.strictEqual(
+        fs.readdirSync(target).some((entry) => entry.endsWith('.part')),
+        false,
+      );
+    },
+  );
 });
