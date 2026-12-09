@@ -16,6 +16,13 @@ export function needsNoWholeHistory(
     case 'pullBranch':
     case 'pushBranch':
     case 'finishOperation':
+    case 'createBranch':
+    case 'renameBranch':
+    case 'deleteBranch':
+    case 'deleteRemoteBranch':
+    case 'createTag':
+    case 'deleteTag':
+    case 'deleteRemoteTag':
     case 'prefetchDiff':
     case 'prefetchTexts':
     case 'stage':

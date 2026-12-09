@@ -12,9 +12,15 @@ import { WorktreeBar } from './worktreeBar';
 import { treeToLoad } from './shownTab';
 import { repositoryMenuItems } from './repositoryMenu';
 import { ConfirmPopup } from '../../../lib/page/confirmPopup';
+import { PromptPopup } from '../../../lib/page/promptPopup';
+import { ignoresRefCase, renameBranchProblem } from '../shared/refValidation';
 import { ClonePopup } from './clonePopup';
 import { CommitPopup } from './commitPopup';
+import { CreateBranchPopup } from './createBranchPopup';
+import { CreateTagPopup } from './createTagPopup';
 import { discardConfirmContent } from './discardAsk';
+import { refConfirmContent } from './refAsk';
+import { orphanedRefFailure } from './refSlice';
 import { remoteConfirmContent } from './remoteAsk';
 import { RepositoryColumns } from './repositoryColumns';
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';
@@ -30,23 +36,94 @@ function GitPopups() {
   const initAsked = useGit((state) => state.initAsked);
   const discardAsked = useGit((state) => state.discardAsked);
   const remoteAsked = useGit((state) => state.remoteAsked);
+  const refAsk = useGit((state) => state.refAsk);
+  const refModal = useGit((state) => state.refModal);
+  const refs = useGit((state) =>
+    state.refModal?.kind === 'renameBranch'
+      ? state.tab.repository?.refs
+      : undefined,
+  );
   const cloneShown = useGit((state) => state.clone.view !== undefined);
   const commitOpen = useGit((state) => state.commitOpen);
   const platform =
     typeof document === 'undefined'
       ? undefined
       : document.documentElement.dataset.platform;
-  const { answerInit, answerDiscard, answerRemote } = useGitActions();
+  const {
+    answerInit,
+    answerDiscard,
+    answerRemote,
+    answerRef,
+    setRenameTyped,
+    renameBranch,
+    closeRefModal,
+  } = useGitActions();
   const discardConfirm =
     discardAsked === undefined
       ? undefined
       : discardConfirmContent(discardAsked, platform);
   const remoteConfirm =
     remoteAsked === undefined ? undefined : remoteConfirmContent(remoteAsked);
+  const refConfirm =
+    refAsk === undefined ? undefined : refConfirmContent(refAsk);
+  const existingBranches =
+    refModal?.kind === 'renameBranch'
+      ? (refs ?? [])
+          .filter((ref) => ref.kind === 'branch')
+          .map((ref) => ref.name)
+      : [];
   return (
     <>
       {cloneShown && <ClonePopup />}
       {commitOpen && <CommitPopup />}
+      {refModal?.kind === 'createBranch' && (
+        <CreateBranchPopup
+          key={`${refModal.commit}:${refModal.fromRef ?? ''}`}
+          modal={refModal}
+          platform={platform}
+        />
+      )}
+      {refModal?.kind === 'createTag' && (
+        <CreateTagPopup
+          key={`${refModal.commit}:${refModal.fromRef ?? ''}`}
+          modal={refModal}
+          platform={platform}
+        />
+      )}
+      {refModal?.kind === 'renameBranch' && (
+        <PromptPopup
+          key={refModal.name}
+          title={strings.refForm.renameBranchTitle}
+          lines={strings.refForm.branchLines(refModal.name)}
+          label={strings.refForm.newName}
+          confirm={strings.refForm.rename}
+          initial={refModal.name}
+          selectedUpTo={refModal.name.length}
+          problemOf={(to) =>
+            renameBranchProblem(
+              to,
+              refModal.name,
+              existingBranches,
+              ignoresRefCase(platform),
+            )
+          }
+          canConfirm={(to) => to !== refModal.name}
+          typed={refModal.typed}
+          onTyped={setRenameTyped}
+          onConfirm={(to) => renameBranch(refModal.name, to)}
+          onCancel={closeRefModal}
+        />
+      )}
+      {refConfirm && (
+        <ConfirmPopup
+          title={refConfirm.title}
+          message={refConfirm.message}
+          lines={refConfirm.lines}
+          confirm={refConfirm.confirm}
+          onConfirm={() => answerRef(true)}
+          onCancel={() => answerRef(false)}
+        />
+      )}
       {remoteConfirm && (
         <ConfirmPopup
           title={remoteConfirm.title}
@@ -143,11 +220,22 @@ export function GitTool({
   listen,
   views = noViews,
 }: GitToolProps) {
-  const { toggleTextView } = useShellActions();
+  const { receive: receiveShell, toggleTextView } = useShellActions();
   const [store] = useState(() => createGitStore(postToHost, {}, views));
   const { navigate, jump, showUpstream, showParent, toggleCommits, refresh } =
     store.getState();
-  useEffect(() => listen(store.getState().receive), [listen, store]);
+  useEffect(
+    () =>
+      listen((message) => {
+        const current = store.getState();
+        const orphaned = orphanedRefFailure(current, message);
+        current.receive(message);
+        if (orphaned !== undefined) {
+          receiveShell({ type: 'notice', level: 'error', message: orphaned });
+        }
+      }),
+    [listen, store, receiveShell],
+  );
   useEffect(() => views.onRelease(store.getState().releaseTab), [views, store]);
   useEffect(() => {
     const { flushKept } = store.getState();

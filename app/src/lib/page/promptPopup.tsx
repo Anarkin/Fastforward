@@ -31,6 +31,7 @@ export function PromptPopup({
   fieldLabel,
   confirm,
   problemOf,
+  canConfirm,
   noteOf,
   secret = false,
   initial = '',
@@ -47,6 +48,7 @@ export function PromptPopup({
   fieldLabel?: string;
   confirm: string;
   problemOf: (value: string) => Sentence | undefined;
+  canConfirm?: (value: string) => boolean;
   noteOf?: (value: string) => string | undefined;
   secret?: boolean;
   initial?: string;
@@ -73,6 +75,7 @@ export function PromptPopup({
   useLayoutEffect(() => placeCaret(), []);
   const typed = secret ? value : value.trim();
   const problem = problemOf(typed);
+  const ready = problem === undefined && (canConfirm?.(typed) ?? true);
   const note = noteOf?.(typed);
   const input = (
     <input
@@ -111,7 +114,7 @@ export function PromptPopup({
           className="confirm-body"
           onSubmit={(event) => {
             event.preventDefault();
-            if (problem === undefined) {
+            if (ready) {
               onConfirm(typed);
             }
           }}
@@ -150,7 +153,7 @@ export function PromptPopup({
             <button
               type="submit"
               className="confirm-button default"
-              disabled={problem !== undefined}
+              disabled={!ready}
             >
               {confirm}
             </button>

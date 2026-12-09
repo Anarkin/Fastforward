@@ -25,6 +25,9 @@ export function keep(shown: Shown, message: GitToWebview): void {
     case 'pushingBranch':
       shown.pushingBranch = message;
       break;
+    case 'deletingRemote':
+      shown.deletingRemote = message;
+      break;
     case 'applyingSolo':
       shown.applyingSolo = message;
       break;
@@ -91,6 +94,7 @@ export function replayOf(tab: TabState): GitToWebview[] {
     shown.pushingTag,
     shown.pullingBranch,
     shown.pushingBranch,
+    shown.deletingRemote,
     shown.applyingSolo,
     shown.committing,
     shown.operating,

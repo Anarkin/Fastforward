@@ -858,6 +858,94 @@ export const strings = {
     publishTo: (remote: string) => `Publish to ${remote}`,
     noRemote: 'No remote configured',
   },
+  refMenu: {
+    create: 'Create',
+    createBranch: 'Branch...',
+    createTag: 'Tag...',
+    rename: 'Rename...',
+    delete: 'Delete...',
+  },
+  refForm: {
+    createBranchTitle: 'Create Branch',
+    createTagTitle: 'Create Tag',
+    renameBranchTitle: 'Rename Branch',
+    fromLines: (commit: string, ref?: string): Line[] =>
+      ref === undefined
+        ? [labeled('From', hashed(commit))]
+        : [labeled('From', named(ref)), labeled('Commit', hashed(commit))],
+    onLines: (commit: string, ref?: string): Line[] =>
+      ref === undefined
+        ? [labeled('On', hashed(commit))]
+        : [labeled('On', named(ref)), labeled('Commit', hashed(commit))],
+    branchLines: (name: string): Line[] => [labeled('Branch', named(name))],
+    name: 'Name',
+    newName: 'New name',
+    message: 'Message',
+    messagePlaceholder: 'Optional tag message',
+    checkout: 'Check out',
+    checkoutBlockedByOperation: (kind: 'merge' | 'rebase') =>
+      kind === 'merge'
+        ? 'Finish or abort the merge before checking out'
+        : 'Finish or abort the rebase before checking out',
+    create: 'Create',
+    creating: 'Creating...',
+    rename: 'Rename',
+    noName: 'Type a name.',
+    nameTooLong: (max: number) =>
+      `A name can't be longer than ${max} characters.`,
+    startsWithDash: "A name can't start with -.",
+    badSlashes: "A name can't start or end with /, or hold //.",
+    dotStart: 'No part of a name can start with a dot.',
+    lockEnd: 'No part of a name can end with .lock.',
+    doubleDot: "A name can't hold ..",
+    reflogSyntax: "A name can't hold @{.",
+    trailingDot: "A name can't end with a dot.",
+    badCharacters:
+      "A name can't hold spaces, control characters, or ~ ^ : ? * [ \\.",
+    reservedAt: "A name can't be @.",
+    reservedHead: "A branch can't be named HEAD.",
+    branchExists: (name: string) =>
+      sentence`A branch named ${named(name)} already exists.`,
+    branchAlikeButCase: (name: string) =>
+      sentence`A branch named ${named(name)} differs only by case.`,
+    branchConflictsWith: (name: string) =>
+      sentence`This name conflicts with the branch ${named(name)}.`,
+    tagExists: (name: string) =>
+      sentence`A tag named ${named(name)} already exists.`,
+    tagAlikeButCase: (name: string) =>
+      sentence`A tag named ${named(name)} differs only by case.`,
+    tagConflictsWith: (name: string) =>
+      sentence`This name conflicts with the tag ${named(name)}.`,
+  },
+  refConfirm: {
+    deleteBranchTitle: 'Delete Branch',
+    deleteBranchMessage: 'Delete this local branch?',
+    deleteBranchLines: (name: string): Line[] => [
+      labeled('Branch', named(name)),
+    ],
+    deleteConfirm: 'Delete',
+    forceDeleteBranchTitle: 'Force Delete Branch',
+    forceDeleteBranchMessage:
+      'This branch has unmerged commits. Force delete it anyway?',
+    forceDeleteConfirm: 'Force Delete',
+    deleteRemoteBranchTitle: 'Delete Remote Branch',
+    deleteRemoteBranchMessage:
+      "Delete this branch on the remote? This can't be undone from here.",
+    deleteRemoteBranchLines: (remote: string, name: string): Line[] => [
+      labeled('Remote', named(remote)),
+      labeled('Branch', named(name)),
+    ],
+    deleteTagTitle: 'Delete Tag',
+    deleteTagMessage: 'Delete this local tag?',
+    deleteTagLines: (name: string): Line[] => [labeled('Tag', named(name))],
+    deleteRemoteTagTitle: 'Delete Remote Tag',
+    deleteRemoteTagMessage:
+      "Delete this tag on the remote? This can't be undone from here.",
+    deleteRemoteTagLines: (remote: string, name: string): Line[] => [
+      labeled('Remote', named(remote)),
+      labeled('Tag', named(name)),
+    ],
+  },
   remoteConfirm: {
     forcePushTitle: 'Force Push',
     forcePushNoLeaseTitle: 'Force Push (Without Lease)',
@@ -2037,6 +2125,36 @@ export const strings = {
       branch === undefined
         ? sentence`With several remotes, and no branch checked out, it's unclear where to push ${named(tag)}`
         : sentence`With several remotes, and ${named(branch)} tracking none of them, it's unclear where to push ${named(tag)}`,
+    couldNotCreateBranch: (name: string, reason: Sentence) =>
+      sentence`Couldn't create branch ${named(name)}. ${reason}`,
+    couldNotRenameBranch: (name: string, reason: Sentence) =>
+      sentence`Couldn't rename branch ${named(name)}. ${reason}`,
+    couldNotDeleteBranch: (name: string, reason: Sentence) =>
+      sentence`Couldn't delete branch ${named(name)}. ${reason}`,
+    couldNotDeleteRemoteBranch: (
+      name: string,
+      remote: string,
+      reason: Sentence,
+    ) =>
+      sentence`Couldn't delete ${named(name)} on ${named(remote)}. ${reason}`,
+    couldNotCreateTag: (name: string, reason: Sentence) =>
+      sentence`Couldn't create tag ${named(name)}. ${reason}`,
+    couldNotDeleteTag: (name: string, reason: Sentence) =>
+      sentence`Couldn't delete tag ${named(name)}. ${reason}`,
+    couldNotDeleteRemoteTag: (name: string, remote: string, reason: Sentence) =>
+      sentence`Couldn't delete tag ${named(name)} on ${named(remote)}. ${reason}`,
+    branchMissing: (name: string) =>
+      sentence`Branch ${named(name)} doesn't exist anymore`,
+    cannotDeleteCheckedOut: (name: string) =>
+      sentence`${named(name)} is checked out, so it can't be deleted`,
+    cannotDeleteInWorktree: (name: string) =>
+      sentence`${named(name)} is checked out in another worktree, so it can't be deleted`,
+    branchNotMerged: (name: string) =>
+      sentence`${named(name)} has unmerged commits, so it wasn't deleted`,
+    deletedRemoteBranch: (name: string, remote: string) =>
+      sentence`Deleted branch ${named(name)} from ${named(remote)}`,
+    deletedRemoteTag: (name: string, remote: string) =>
+      sentence`Deleted tag ${named(name)} from ${named(remote)}`,
     upToDate: (version: string) => `${brand.name} ${version} is up to date`,
     downloadingUpdate: (version: string) =>
       `Downloading ${brand.name} ${version}`,
@@ -2347,6 +2465,25 @@ export const strings = {
     discardLinesFailed: (path: string) => `Discarding lines of ${path} failed`,
     commitFailed: 'Committing failed',
     commitInfoFailed: 'Reading commit details failed',
+    createdBranch: (name: string, commit: string) =>
+      `Created branch ${name} at ${commit}`,
+    createdAndCheckedOutBranch: (name: string, commit: string) =>
+      `Created and checked out branch ${name} at ${commit}`,
+    createBranchFailed: (name: string) => `Creating branch ${name} failed`,
+    renamedBranch: (name: string, to: string) =>
+      `Renamed branch ${name} to ${to}`,
+    renameBranchFailed: (name: string) => `Renaming branch ${name} failed`,
+    deletedBranch: (name: string) => `Deleted branch ${name}`,
+    deleteBranchFailed: (name: string) => `Deleting branch ${name} failed`,
+    deleteRemoteBranchFailed: (name: string, remote: string) =>
+      `Deleting branch ${name} on ${remote} failed`,
+    createdTag: (name: string, commit: string) =>
+      `Created tag ${name} at ${commit}`,
+    createTagFailed: (name: string) => `Creating tag ${name} failed`,
+    deletedTag: (name: string) => `Deleted tag ${name}`,
+    deleteTagFailed: (name: string) => `Deleting tag ${name} failed`,
+    deleteRemoteTagFailed: (name: string, remote: string) =>
+      `Deleting tag ${name} on ${remote} failed`,
     terminalHostStopped: (code: number) =>
       `The terminal process stopped with exit code ${code}`,
     terminalHost: (line: string) => `Terminal process: ${line}`,

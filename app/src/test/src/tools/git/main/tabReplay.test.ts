@@ -70,6 +70,10 @@ suite('Tab replay', () => {
   test('replays whether it is fetching, pulling and pushing, a tag too, so a tab shown again keeps saying so', () => {
     const tab = newTabState();
     keep(tab.shown, { type: 'operating', running: true });
+    keep(tab.shown, {
+      type: 'deletingRemote',
+      names: ['remote:origin/side'],
+    });
     keep(tab.shown, { type: 'pushingBranch', names: ['side'] });
     keep(tab.shown, { type: 'pullingBranch', names: ['side'] });
     keep(tab.shown, { type: 'pushingTag', names: ['v1'] });
@@ -85,6 +89,7 @@ suite('Tab replay', () => {
         'pushingTag',
         'pullingBranch',
         'pushingBranch',
+        'deletingRemote',
         'operating',
       ],
     );

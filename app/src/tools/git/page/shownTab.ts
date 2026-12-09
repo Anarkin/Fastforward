@@ -58,6 +58,7 @@ export interface TabView {
   readonly pushingTag: readonly string[];
   readonly pullingBranch: readonly string[];
   readonly pushingBranch: readonly string[];
+  readonly deletingRemote: readonly string[];
   readonly applyingSolo: boolean;
   readonly committing: boolean;
   readonly operating: boolean;
@@ -120,6 +121,7 @@ export const emptyTabView: TabView = {
   pushingTag: [],
   pullingBranch: [],
   pushingBranch: [],
+  deletingRemote: [],
   applyingSolo: false,
   committing: false,
   operating: false,
@@ -437,6 +439,8 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
       return { ...state, pullingBranch: action.names };
     case 'pushingBranch':
       return { ...state, pushingBranch: action.names };
+    case 'deletingRemote':
+      return { ...state, deletingRemote: action.names };
     case 'applyingSolo':
       return { ...state, applyingSolo: action.running };
     case 'committing':

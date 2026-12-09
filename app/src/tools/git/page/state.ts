@@ -26,6 +26,7 @@ import type { MovedCursor } from './filesCursor';
 import type { CommitDraft } from './commitDraft';
 import type { DiscardAsk } from './discardAsk';
 import type { PushAsk, RemoteAsk } from './remoteAsk';
+import { refDefaults, type RefActions, type RefSource } from './refSlice';
 import { emptyTabView, type TabAction, type TabView } from './shownTab';
 import {
   diffDefaults,
@@ -63,7 +64,7 @@ export interface WorktreeState {
   readonly commitDraft?: CommitDraft;
 }
 
-export interface GitSource extends DiffSource {
+export interface GitSource extends DiffSource, RefSource {
   readonly tab: TabView;
   readonly worktrees: readonly WorktreeInfo[] | undefined;
   readonly bookmarks: readonly Bookmark[];
@@ -95,7 +96,7 @@ export interface GitCollections {
   readonly refIndex: readonly RefGroup[];
 }
 
-export interface GitActions extends DiffActions {
+export interface GitActions extends DiffActions, RefActions {
   readonly receive: (message: GitToWebview) => void;
   readonly flushKept: () => void;
   readonly releaseTab: (tab: string) => string | undefined;
@@ -208,6 +209,7 @@ export interface GitActions extends DiffActions {
 
 export const gitDefaults: GitSource = {
   ...diffDefaults,
+  ...refDefaults,
   tab: emptyTabView,
   worktrees: undefined,
   bookmarks: [],

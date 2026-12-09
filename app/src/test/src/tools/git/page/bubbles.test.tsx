@@ -242,6 +242,11 @@ suite('Bubbles', () => {
         `${strings.remoteMenu.pull}:disabled`,
         `${strings.remoteMenu.push}:disabled`,
         '-',
+        strings.refMenu.create,
+        `${strings.refMenu.rename}:disabled`,
+        '-',
+        `${strings.refMenu.delete}:disabled`,
+        '-',
         strings.commits.addBookmark,
       ],
     );

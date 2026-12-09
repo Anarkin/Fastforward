@@ -558,6 +558,7 @@ suite('Architecture', () => {
         'tools/git/page/clone.css',
         'tools/git/page/commit.css',
         'tools/git/page/messagePeek.css',
+        'tools/git/page/refPopups.css',
         'tools/viewer/page/markdown.css',
         'tools/viewer/page/pdf.css',
         'tools/viewer/page/viewer.css',
@@ -589,6 +590,8 @@ suite('Architecture', () => {
         'tools/editor/page/findBar.tsx',
         'tools/git/page/clonePopup.tsx',
         'tools/git/page/commitPopup.tsx',
+        'tools/git/page/createBranchPopup.tsx',
+        'tools/git/page/createTagPopup.tsx',
       ],
     );
     const editorFindBar = read('tools/editor/page/findBar.tsx');

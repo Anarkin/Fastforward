@@ -22,6 +22,7 @@ import type { FileViews } from './fileViews';
 import type { Refreshes } from './refreshes';
 import type { Staging } from './staging';
 import type { Committing } from './committing';
+import type { RefManagement } from './refManagement';
 
 export interface GitMessageDeps {
   readonly storage: GitStorage;
@@ -45,6 +46,7 @@ export interface GitMessageDeps {
   readonly refreshes: Refreshes;
   readonly staging: Staging;
   readonly committing: Committing;
+  readonly refManagement: RefManagement;
   readonly save: (saving: Promise<void>) => void;
 }
 
@@ -213,6 +215,7 @@ export class GitMessages {
       fileViews,
       staging,
       committing,
+      refManagement,
     } = this.deps;
     const context = await contexts.context(session);
     if (!context) {
@@ -282,6 +285,15 @@ export class GitMessages {
       case 'loadCommitInfo':
       case 'commit':
         await committing.receive(context, message, picked);
+        break;
+      case 'createBranch':
+      case 'renameBranch':
+      case 'deleteBranch':
+      case 'deleteRemoteBranch':
+      case 'createTag':
+      case 'deleteTag':
+      case 'deleteRemoteTag':
+        await refManagement.receive(context, message, picked);
         break;
       case 'viewFile':
         await fileViews.viewFile(

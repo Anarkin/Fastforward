@@ -523,12 +523,12 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Ahead and behind — Since the last fetch
 - ✅ Fast-forward another branch
 - ✅ Find a branch
+- ✅ Create — From any commit or ref, with optional checkout and no automatic tracking
+- ✅ Rename — Preserves upstream tracking and updates bookmarks
+- ✅ Delete — Safe delete first, then prompts to force delete if unmerged
+- ✅ Delete a remote branch — Confirmed before pushing deletion to the remote
 - 🟡 Upstream — Set by checking out a remote branch or publishing; never changed or unset
 - ❌ Carry changes — Says why git refused
-- ❌ Create
-- ❌ Rename
-- ❌ Delete
-- ❌ Delete a remote branch
 - ❌ Merged branches
 
 ### Tags
@@ -536,13 +536,13 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Tags
 - ✅ Remote tags — Listed after each fetch and kept by the app, not as refs
 - ✅ Push a tag — Refused when the remote has it on another commit
+- ✅ Create — Lightweight or annotated with an optional message
+- ✅ Delete — Local tag with confirmation
+- ✅ Delete a remote tag — Confirmed; updates remote tags immediately
+- 🟡 Tag message — Written when creating an annotated tag; not shown in the history
 - ❌ Push all tags
-- ❌ Create
 - ❌ Signed tags
-- ❌ Delete
-- ❌ Delete a remote tag
 - ❌ Prune tags — The remote tags are listed afresh after each fetch
-- ❌ Tag message
 
 ### Remotes
 

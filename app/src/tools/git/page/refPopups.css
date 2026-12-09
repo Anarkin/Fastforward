@@ -1,0 +1,44 @@
+.ref-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ref-option.disabled {
+  opacity: var(--muted-opacity);
+}
+
+.ref-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prompt-input.tag-message {
+  height: 6lh;
+  max-height: 30vh;
+  padding: 6px 8px;
+  overflow-y: auto;
+  font-family: var(--monospace-font-family);
+  font-size: var(--monospace-font-size);
+  letter-spacing: calc(var(--text-advance) - 1ch);
+  line-height: var(--text-row-height);
+  resize: none;
+  --scrollbar-background: color-mix(
+    in srgb,
+    var(--color-foreground) 14%,
+    var(--color-background)
+  );
+  --scrollbar-track-background: color-mix(
+    in srgb,
+    var(--color-panel-background) 45%,
+    var(--color-background)
+  );
+}
+
+.ref-problem {
+  overflow-y: auto;
+  max-height: 10lh;
+  white-space: pre-wrap;
+  user-select: text;
+}

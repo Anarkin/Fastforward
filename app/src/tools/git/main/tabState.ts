@@ -26,6 +26,7 @@ export interface Shown {
   pushingTag?: GitToWebviewOf<'pushingTag'> | undefined;
   pullingBranch?: GitToWebviewOf<'pullingBranch'> | undefined;
   pushingBranch?: GitToWebviewOf<'pushingBranch'> | undefined;
+  deletingRemote?: GitToWebviewOf<'deletingRemote'> | undefined;
   applyingSolo?: GitToWebviewOf<'applyingSolo'> | undefined;
   committing?: GitToWebviewOf<'committing'> | undefined;
   operating?: GitToWebviewOf<'operating'> | undefined;

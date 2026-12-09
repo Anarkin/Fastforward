@@ -148,4 +148,109 @@ suite('Git message checks', () => {
       ],
     );
   });
+
+  test('accepts only valid branch and tag management messages', () => {
+    const hash = 'a'.repeat(40);
+    assert.deepStrictEqual(
+      [
+        {
+          type: 'createBranch',
+          root: '/repo',
+          name: 'feature',
+          commit: hash,
+          checkout: true,
+          request: 1,
+        },
+        {
+          type: 'createBranch',
+          root: '/repo',
+          name: 'feature',
+          commit: hash,
+          checkout: true,
+          request: 0,
+        },
+        {
+          type: 'createBranch',
+          root: '/repo',
+          name: 'x'.repeat(513),
+          commit: hash,
+          checkout: true,
+        },
+        {
+          type: 'createBranch',
+          root: '/repo',
+          name: 'feature',
+          commit: 'x'.repeat(65),
+          checkout: true,
+        },
+        {
+          type: 'createBranch',
+          root: '/repo',
+          name: 'feature',
+          commit: hash,
+          checkout: 'yes',
+        },
+        { type: 'renameBranch', root: '/repo', name: 'old', to: 'new' },
+        { type: 'renameBranch', root: '/repo', name: 'old', to: 42 },
+        { type: 'deleteBranch', root: '/repo', name: 'side' },
+        { type: 'deleteBranch', root: '/repo', name: 'side', force: true },
+        { type: 'deleteBranch', root: '/repo', name: 'side', force: 'yes' },
+        {
+          type: 'deleteRemoteBranch',
+          root: '/repo',
+          remote: 'origin',
+          name: 'side',
+        },
+        { type: 'deleteRemoteBranch', root: '/repo', remote: 1, name: 'side' },
+        { type: 'createTag', root: '/repo', name: 'v1', commit: hash },
+        {
+          type: 'createTag',
+          root: '/repo',
+          name: 'v1',
+          commit: hash,
+          message: 'Release notes',
+        },
+        {
+          type: 'createTag',
+          root: '/repo',
+          name: 'v1',
+          commit: hash,
+          message: 'm'.repeat(65_537),
+        },
+        { type: 'deleteTag', root: '/repo', name: 'v1' },
+        {
+          type: 'deleteRemoteTag',
+          root: '/repo',
+          remote: 'origin',
+          name: 'v1',
+        },
+        {
+          type: 'deleteRemoteTag',
+          root: '/repo',
+          remote: 'origin',
+          name: null,
+        },
+      ].map(wellFormed),
+      [
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        true,
+        true,
+        false,
+        true,
+        false,
+        true,
+        true,
+        false,
+        true,
+        true,
+        false,
+      ],
+    );
+  });
 });

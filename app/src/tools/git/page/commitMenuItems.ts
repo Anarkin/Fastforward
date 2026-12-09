@@ -2,13 +2,82 @@ import { shortHash } from '../../../lib/shared/hashes';
 import { strings } from '../../../lib/shared/strings';
 import type { ContextMenuItem } from '../../../lib/page/contextMenuItem';
 import type { Bookmark, CheckoutTarget, RefInfo } from '../shared/protocol';
-import { hasRef } from '../shared/refNames';
+import {
+  findRef,
+  hasRef,
+  remoteDeleteKey,
+  withoutRemote,
+} from '../shared/refNames';
 import { checkoutCommit, checkoutRef } from './checkout';
+import type { RefMenuContext } from './refSlice';
 import { branchRemoteMenuItems, type BranchRemoteContext } from './remoteMenus';
 import type { MenuTarget } from './state';
 
 const hasEnabled = (items: readonly ContextMenuItem[]) =>
   items.some((item) => !('separator' in item) && !item.disabled);
+
+function deleteItemOf(
+  target: MenuTarget,
+  ref: RefInfo | undefined,
+  head: string | undefined,
+  elsewhere: ReadonlySet<string>,
+  refOps: RefMenuContext,
+): ContextMenuItem {
+  if (ref === undefined || target.kind === 'commit') {
+    return { label: strings.refMenu.delete, disabled: true };
+  }
+  switch (ref.kind) {
+    case 'branch':
+      return {
+        label: strings.refMenu.delete,
+        disabled: ref.name === head || elsewhere.has(ref.name),
+        onClick: () => refOps.askRef({ kind: 'deleteBranch', name: ref.name }),
+      };
+    case 'remote': {
+      const { remote } = ref;
+      return {
+        label: strings.refMenu.delete,
+        disabled:
+          remote === undefined ||
+          refOps.deletingRemote.includes(remoteDeleteKey('remote', ref.name)),
+        ...(remote !== undefined && {
+          onClick: () =>
+            refOps.askRef({
+              kind: 'deleteRemoteBranch',
+              remote,
+              name: withoutRemote(ref.name, remote),
+            }),
+        }),
+      };
+    }
+    case 'tag':
+      return {
+        label: strings.refMenu.delete,
+        onClick: () => refOps.askRef({ kind: 'deleteTag', name: ref.name }),
+      };
+    case 'remote-tag': {
+      const { remote } = ref;
+      return {
+        label: strings.refMenu.delete,
+        disabled:
+          remote === undefined ||
+          refOps.deletingRemote.includes(
+            remoteDeleteKey('remote-tag', ref.name),
+          ),
+        ...(remote !== undefined && {
+          onClick: () =>
+            refOps.askRef({
+              kind: 'deleteRemoteTag',
+              remote,
+              name: withoutRemote(ref.name, remote),
+            }),
+        }),
+      };
+    }
+    default:
+      return ref.kind satisfies never;
+  }
+}
 
 export function menuItemsOf(
   target: MenuTarget,
@@ -19,19 +88,15 @@ export function menuItemsOf(
   checkout: (target: CheckoutTarget) => void,
   toggleBookmark: (bookmark: Bookmark) => void,
   remote: BranchRemoteContext,
+  refOps: RefMenuContext,
 ): ContextMenuItem[] {
   const option =
     target.kind === 'commit'
       ? checkoutCommit(target.name, detached)
       : checkoutRef(target, refs, head, detached);
-  const branchRef =
-    target.kind === 'branch'
-      ? refs.find((each) => each.kind === 'branch' && each.name === target.name)
-      : undefined;
-  const tagRef =
-    target.kind === 'tag'
-      ? refs.find((each) => each.kind === 'tag' && each.name === target.name)
-      : undefined;
+  const foundRef = target.kind === 'commit' ? undefined : findRef(refs, target);
+  const branchRef = foundRef?.kind === 'branch' ? foundRef : undefined;
+  const tagRef = foundRef?.kind === 'tag' ? foundRef : undefined;
   const pullSubmenu =
     branchRef === undefined
       ? []
@@ -68,6 +133,39 @@ export function menuItemsOf(
             submenu: [],
           },
   ];
+  const createCommit =
+    target.kind === 'commit' ? target.name : foundRef?.commit;
+  const createFrom = target.kind === 'commit' ? undefined : foundRef?.name;
+  const createItem: ContextMenuItem =
+    createCommit === undefined
+      ? { label: strings.refMenu.create, disabled: true, submenu: [] }
+      : {
+          label: strings.refMenu.create,
+          submenu: [
+            {
+              label: strings.refMenu.createBranch,
+              onClick: () => refOps.openCreateBranch(createCommit, createFrom),
+            },
+            {
+              label: strings.refMenu.createTag,
+              onClick: () => refOps.openCreateTag(createCommit, createFrom),
+            },
+          ],
+        };
+  const renameItem: ContextMenuItem =
+    branchRef === undefined
+      ? { label: strings.refMenu.rename, disabled: true }
+      : {
+          label: strings.refMenu.rename,
+          onClick: () => refOps.openRenameBranch(branchRef.name),
+        };
+  const deleteItem = deleteItemOf(
+    target,
+    foundRef,
+    head,
+    remote.elsewhere,
+    refOps,
+  );
   const scope: ContextMenuItem =
     target.kind === 'commit'
       ? target.name === detached
@@ -87,6 +185,11 @@ export function menuItemsOf(
       onClick: () => checkout(option.target),
     },
     ...remoteItems,
+    { separator: true },
+    createItem,
+    renameItem,
+    { separator: true },
+    deleteItem,
     { separator: true },
     {
       label: hasRef(bookmarks, target)

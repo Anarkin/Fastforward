@@ -116,6 +116,27 @@ export class RemoteTags {
     await this.access.refreshes.refresh(context, undefined, refsAlone);
   }
 
+  async forgetRemoteTag(
+    repository: string,
+    remote: string,
+    name: string,
+  ): Promise<void> {
+    this.pushed.record(repository, remote);
+    const known = this.access.storage.remoteTags
+      .remoteTagsOf(repository)
+      .get(remote);
+    if (known === undefined || !known.has(name)) {
+      return;
+    }
+    const next = new Map(known);
+    next.delete(name);
+    await this.access.storage.remoteTags.setRemoteTags(
+      repository,
+      remote,
+      next,
+    );
+  }
+
   async listTagsOfRemotes(
     { gitPath, root, repository }: Fetchable,
     interactive: boolean,

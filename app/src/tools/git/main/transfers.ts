@@ -282,3 +282,16 @@ export async function pushRef(
     quiet.end();
   }
 }
+
+export function deleteRemoteRef(
+  gitPath: string,
+  root: string,
+  remote: string,
+  remoteRef: string,
+  options: {
+    readonly timeout?: number;
+    readonly stop?: AbortSignal;
+  } = {},
+): Promise<void> {
+  return pushRef(gitPath, root, remote, '', remoteRef, options);
+}

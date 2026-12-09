@@ -42,3 +42,10 @@ export function bookmarkedCommits(bookmarks: readonly Bookmark[]): Set<string> {
       .map((bookmark) => bookmark.name),
   );
 }
+
+export function remoteDeleteKey(
+  kind: 'remote' | 'remote-tag',
+  name: string,
+): string {
+  return `${kind}:${name}`;
+}

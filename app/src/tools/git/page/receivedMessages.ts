@@ -3,6 +3,7 @@ import type { GitToWebview } from '../shared/protocol';
 import type { CloneTarget } from './cloneForm';
 import { widthsToLoad } from './columns';
 import { emptyCommitDraft, withCommitInfo } from './commitDraft';
+import { matchesRefResult } from './refSlice';
 import { reduceTabView, type TabAction, type TabView } from './shownTab';
 import { updateWorktreeState, type Cloning, type GitState } from './state';
 
@@ -73,6 +74,10 @@ export function received(state: GitState, message: GitToWebview): GitState {
           commitOpen: false,
           discardAsked: undefined,
           remoteAsked: undefined,
+          refAsk: undefined,
+          refModal: undefined,
+          refBusy: false,
+          refError: undefined,
         }),
       };
     }
@@ -160,6 +165,24 @@ export function received(state: GitState, message: GitToWebview): GitState {
           },
         ),
       };
+    }
+    case 'refResult':
+      if (!matchesRefResult(state, message)) {
+        return state;
+      }
+      return message.ok
+        ? { ...state, refModal: undefined, refBusy: false, refError: undefined }
+        : { ...state, refBusy: false, refError: message.error };
+    case 'confirmForceDeleteBranch':
+      return message.root === state.tab.root
+        ? {
+            ...state,
+            refAsk: { kind: 'forceDeleteBranch', name: message.name },
+          }
+        : state;
+    case 'error': {
+      const next = withTab(state, message);
+      return next.refBusy ? { ...next, refBusy: false } : next;
     }
     default:
       return withTab(state, message);

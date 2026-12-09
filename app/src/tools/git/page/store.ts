@@ -48,6 +48,7 @@ import { menuItemsOf } from './commitMenuItems';
 import { discardAskMessage } from './discardAsk';
 import { pushFields, remoteAskMessage } from './remoteAsk';
 import { remoteContextOf } from './remoteMenus';
+import { refMenuContextOf, refSlice } from './refSlice';
 import { checking, received, withTab } from './receivedMessages';
 import {
   changedScopes,
@@ -252,6 +253,7 @@ export function createGitStore(
     return {
       ...collected({ ...gitDefaults, ...initial }),
       ...diffSlice(set, get, post),
+      ...refSlice(set, get, postTab),
       receive: (message) => {
         shown(message);
         apply((state) => received(state, message));
@@ -755,6 +757,7 @@ export function createGitStore(
           state.checkout,
           state.toggleBookmark,
           remoteContextOf(state),
+          refMenuContextOf(state),
         );
       },
       keptFocusOf: (scope) => get().focuses.get(scope),

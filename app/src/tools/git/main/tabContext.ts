@@ -20,7 +20,8 @@ export type Running =
   | 'committing'
   | 'operating';
 
-export type RunningOn = 'pushingTag' | 'pullingBranch' | 'pushingBranch';
+export type RunningOn =
+  'pushingTag' | 'pullingBranch' | 'pushingBranch' | 'deletingRemote';
 
 export interface TabWork extends TabState {
   preloading: Promise<void> | undefined;

@@ -50,6 +50,7 @@ export class Contexts {
           pushingTag: new Map(),
           pullingBranch: new Map(),
           pushingBranch: new Map(),
+          deletingRemote: new Map(),
         },
         filesOwed: false,
         diffOwed: false,

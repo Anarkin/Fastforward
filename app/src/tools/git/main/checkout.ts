@@ -126,7 +126,7 @@ async function branchAlikeBut(
 
 const namedLeftBehind = 5;
 
-async function sayLeftBehind(
+export async function sayLeftBehind(
   log: Log,
   notify: Notify,
   { gitPath, root }: RepositoryAt,

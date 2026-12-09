@@ -205,6 +205,14 @@ export const componentStates: Readonly<Record<string, string>> = {
     'made once: a timer made once to show the lines of bubbles of the commits off the view once the room of a line has rested',
   'tools/git/page/commitPointer.ts tipped':
     'a moment: the target of a tooltip under the pointer, the one element the commit list holds, found anew as the pointer moves',
+  'tools/git/page/createBranchPopup.tsx checkout':
+    'a moment: whether the modal Create Branch dialog checks out the new branch, reset whenever the dialog opens anew',
+  'tools/git/page/createBranchPopup.tsx name':
+    'a moment: typed in the modal Create Branch dialog, reset whenever the dialog opens anew',
+  'tools/git/page/createTagPopup.tsx message':
+    'a moment: typed in the modal Create Tag dialog, reset whenever the dialog opens anew',
+  'tools/git/page/createTagPopup.tsx name':
+    'a moment: typed in the modal Create Tag dialog, reset whenever the dialog opens anew',
   'tools/git/page/commitList.tsx relaidOut':
     'a trigger: counts the redraws as the lines of bubbles of commits change',
   'tools/git/page/commitList.tsx places':

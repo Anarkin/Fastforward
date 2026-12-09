@@ -258,6 +258,8 @@ const maxCommitsAsked = commitPagesAsked * commitPageSize;
 const maxStagedPaths = 10_000;
 const maxLinePicks = 200_000;
 export const maxCommitMessage = 65_536;
+export const maxRefName = 512;
+export const maxTagMessage = 65_536;
 
 const bookmarkDecoder = anyOf(
   record({ kind: oneOf(refKinds), name: text({ max: maxBookmarkName }) }),
@@ -362,6 +364,44 @@ const gitTabDecoder = tagged(
     root: text(),
     kind: oneOf(inProgressKinds),
     step: oneOf(operationSteps),
+  }),
+  typed('createBranch', {
+    root: text(),
+    name: text({ max: maxRefName }),
+    commit: text({ max: 64 }),
+    checkout: flag(),
+    request: optional(count({ min: 1, integer: true })),
+  }),
+  typed('renameBranch', {
+    root: text(),
+    name: text({ max: maxRefName }),
+    to: text({ max: maxRefName }),
+  }),
+  typed('deleteBranch', {
+    root: text(),
+    name: text({ max: maxRefName }),
+    force: optional(flag()),
+  }),
+  typed('deleteRemoteBranch', {
+    root: text(),
+    remote: text({ max: maxRefName }),
+    name: text({ max: maxRefName }),
+  }),
+  typed('createTag', {
+    root: text(),
+    name: text({ max: maxRefName }),
+    commit: text({ max: 64 }),
+    message: optional(text({ max: maxTagMessage })),
+    request: optional(count({ min: 1, integer: true })),
+  }),
+  typed('deleteTag', {
+    root: text(),
+    name: text({ max: maxRefName }),
+  }),
+  typed('deleteRemoteTag', {
+    root: text(),
+    remote: text({ max: maxRefName }),
+    name: text({ max: maxRefName }),
   }),
   typed('lookupHash', { root: text(), query: text() }),
   typed('searchCommits', {
@@ -487,6 +527,19 @@ export type GitToWebview =
   | { readonly type: 'pushingTag'; readonly names: readonly string[] }
   | { readonly type: 'pullingBranch'; readonly names: readonly string[] }
   | { readonly type: 'pushingBranch'; readonly names: readonly string[] }
+  | { readonly type: 'deletingRemote'; readonly names: readonly string[] }
+  | {
+      readonly type: 'refResult';
+      readonly root: string;
+      readonly request?: number;
+      readonly ok: boolean;
+      readonly error?: Sentence;
+    }
+  | {
+      readonly type: 'confirmForceDeleteBranch';
+      readonly root: string;
+      readonly name: string;
+    }
   | ({ readonly type: 'lastFetch' } & LastFetch)
   | { readonly type: 'applyingSolo'; readonly running: boolean }
   | { readonly type: 'committing'; readonly running: boolean }

@@ -23,6 +23,22 @@ import { workingTreeHash } from '../../../../../lib/shared/changes';
 import { fileChange } from '../../../../helpers/gitValues';
 import { strings } from '../../../../../lib/shared/strings';
 
+const menuOf = (scope: string, bookmark = strings.commits.addBookmark) => [
+  scope,
+  '-',
+  strings.commits.checkout,
+  '-',
+  strings.remoteMenu.pull,
+  strings.remoteMenu.push,
+  '-',
+  strings.refMenu.create,
+  strings.refMenu.rename,
+  '-',
+  strings.refMenu.delete,
+  '-',
+  bookmark,
+];
+
 const detachedAt = (head: string | undefined) =>
   detachedHead(
     createGitStore(noop, {
@@ -412,16 +428,7 @@ suite('Git store', () => {
       },
     });
     const commitMenu = store.getState().menuItems({ kind: 'commit', name: at });
-    assert.deepStrictEqual(labelled(commitMenu), [
-      at.slice(0, 7),
-      '-',
-      strings.commits.checkout,
-      '-',
-      strings.remoteMenu.pull,
-      strings.remoteMenu.push,
-      '-',
-      strings.commits.addBookmark,
-    ]);
+    assert.deepStrictEqual(labelled(commitMenu), menuOf(at.slice(0, 7)));
     assert.ok(
       !('separator' in commitMenu[0]) &&
         commitMenu[0].disabled === true &&
@@ -432,10 +439,10 @@ suite('Git store', () => {
         commitMenu[4].disabled === true &&
         !('separator' in commitMenu[5]) &&
         commitMenu[5].disabled === true &&
-        !('separator' in commitMenu[7]),
+        !('separator' in commitMenu[12]),
     );
     commitMenu[2].onClick?.();
-    commitMenu[7].onClick?.();
+    commitMenu[12].onClick?.();
     assert.deepStrictEqual(store.getState().bookmarks, [
       { kind: 'commit', name: at },
     ]);
@@ -449,16 +456,7 @@ suite('Git store', () => {
     ]);
     const onRef = () =>
       labelled(store.getState().menuItems({ kind: 'branch', name: 'side' }));
-    assert.deepStrictEqual(onRef(), [
-      'side',
-      '-',
-      strings.commits.checkout,
-      '-',
-      strings.remoteMenu.pull,
-      strings.remoteMenu.push,
-      '-',
-      strings.commits.addBookmark,
-    ]);
+    assert.deepStrictEqual(onRef(), menuOf('side'));
     const sideMenu = store
       .getState()
       .menuItems({ kind: 'branch', name: 'side' });
@@ -470,29 +468,14 @@ suite('Git store', () => {
       root: '/repo',
     });
     store.getState().toggleBookmark({ kind: 'branch', name: 'side' });
-    assert.deepStrictEqual(onRef(), [
-      'side',
-      '-',
-      strings.commits.checkout,
-      '-',
-      strings.remoteMenu.pull,
-      strings.remoteMenu.push,
-      '-',
-      strings.commits.removeBookmark,
-    ]);
+    assert.deepStrictEqual(
+      onRef(),
+      menuOf('side', strings.commits.removeBookmark),
+    );
     const deletedMenu = store
       .getState()
       .menuItems({ kind: 'branch', name: 'gone' });
-    assert.deepStrictEqual(labelled(deletedMenu), [
-      'gone',
-      '-',
-      strings.commits.checkout,
-      '-',
-      strings.remoteMenu.pull,
-      strings.remoteMenu.push,
-      '-',
-      strings.commits.addBookmark,
-    ]);
+    assert.deepStrictEqual(labelled(deletedMenu), menuOf('gone'));
     assert.ok(
       !('separator' in deletedMenu[0]) &&
         deletedMenu[0].disabled === true &&
@@ -522,16 +505,7 @@ suite('Git store', () => {
     const trackedMenu = store
       .getState()
       .menuItems({ kind: 'branch', name: 'main' });
-    assert.deepStrictEqual(labelled(trackedMenu), [
-      'main',
-      '-',
-      strings.commits.checkout,
-      '-',
-      strings.remoteMenu.pull,
-      strings.remoteMenu.push,
-      '-',
-      strings.commits.addBookmark,
-    ]);
+    assert.deepStrictEqual(labelled(trackedMenu), menuOf('main'));
     assert.ok(
       !('separator' in trackedMenu[4]) &&
         trackedMenu[4].submenu !== undefined &&
