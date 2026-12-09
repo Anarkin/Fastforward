@@ -7,6 +7,7 @@ import {
   type Folders,
 } from './viewFolders';
 import type { MovedCursor } from './filesCursor';
+import { emptyCommitDraft, type CommitDraft } from './commitDraft';
 import { treeOf, type TabView } from './shownTab';
 import { listsNothing } from './filesSides';
 import type { GitData, GitSource, GitState } from './state';
@@ -104,6 +105,14 @@ export function fileFilterOf({
   return tab.root === undefined
     ? undefined
     : worktreeStates.get(tab.root)?.fileFilter;
+}
+
+export function commitDraftOf({ tab, worktreeStates }: GitSource): CommitDraft {
+  return (
+    (tab.root === undefined
+      ? undefined
+      : worktreeStates.get(tab.root)?.commitDraft) ?? emptyCommitDraft
+  );
 }
 
 export function tabScopeOf(root: string | undefined): string {

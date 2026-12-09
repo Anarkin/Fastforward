@@ -58,6 +58,7 @@ const componentDoors: Readonly<Record<string, readonly string[]>> = {
     'components/diff/main/args.ts',
     'components/diff/main/imageReads.ts',
     'components/diff/main/textRequests.ts',
+    'components/diff/page/contextHit.ts',
     'components/diff/page/diff.ts',
     'components/diff/page/keymap.ts',
     'components/diff/page/place.ts',

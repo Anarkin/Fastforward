@@ -29,7 +29,7 @@ import { useShell, useShellActions } from '../../../shell/page/store';
 import { useFileDrop } from './dropping';
 import { VirtualRows, type RowsDrawn } from '../../../lib/page/virtualRows';
 import { strings } from '../../../lib/shared/strings';
-import { menuOfClick, paneKey, type PaneAct } from './paneKeys';
+import { paneKey, type PaneAct } from './paneKeys';
 import { actOnPane } from './paneActs';
 import { useTiles } from './paneTiles';
 import { iconSourceOf, type PaneItemProps, type PaneLook } from './paneItem';
@@ -123,11 +123,8 @@ export function Pane({
   const onSelect = (key: string) => actions.select(side, key);
   const onOpen = (name: string) => actions.open(side, name);
   const onActivate = () => actions.activate(side);
-  const onShellMenu = (
-    names: readonly string[],
-    at: Point,
-    extended: boolean,
-  ) => actions.shellMenu(side, names, at, extended);
+  const onShellMenu = (names: readonly string[], at: Point) =>
+    actions.shellMenu(side, names, at);
   const filter = useCommander((state) => filterOf(state, side));
   const { rows, starts } = useCommander((state) => shownRowsOf(state, side));
   const fileColors = useCommander((state) => state.view.fileColors);
@@ -227,12 +224,7 @@ export function Pane({
   };
   const openFolderMenu = (event: React.MouseEvent) => {
     event.preventDefault();
-    const at = { x: event.clientX, y: event.clientY };
-    if (menuOfClick(event) === 'system') {
-      onShellMenu([], at, true);
-    } else {
-      openMenu(undefined, at);
-    }
+    openMenu(undefined, { x: event.clientX, y: event.clientY });
   };
 
   const scrollKey = `${tab ?? ''} ${side} ${paneFolder ?? ''} ${layout}`;

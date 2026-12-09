@@ -1,5 +1,4 @@
 import { clicked } from '../../../lib/shared/keymap';
-import { keymap } from '../../../lib/page/keymap';
 import { viewerKeymap } from './keymap';
 import { signedRegion } from '../../../lib/page/signedCopy';
 import {
@@ -522,7 +521,6 @@ export function MarkdownPane({
       path: link.path,
       file: true,
       at: { x: event.clientX, y: event.clientY },
-      extended: clicked(keymap.systemMenu, event) !== undefined,
     });
   };
   return (

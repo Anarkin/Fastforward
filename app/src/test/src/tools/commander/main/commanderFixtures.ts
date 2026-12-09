@@ -81,7 +81,6 @@ export function commander(
   const menus: {
     readonly files: readonly string[];
     readonly at: { readonly x: number; readonly y: number };
-    readonly extended: boolean;
   }[] = [];
   const settings = {
     showHidden: true,
@@ -187,8 +186,8 @@ export function commander(
     platform,
     codePage: () => Promise.resolve('windows-1250'),
     ...(elevate !== undefined && { elevate }),
-    shellMenu: (files, point, extended) => {
-      menus.push({ files, at: point, extended });
+    shellMenu: (files, point) => {
+      menus.push({ files, at: point });
       return Promise.resolve();
     },
     trash: async (trashing) => {

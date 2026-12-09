@@ -154,10 +154,7 @@ export function createShellStore(
         post({ type: 'openWith' });
       },
       openWithItems: ({ path, facts }, at) =>
-        pathMenus.itemsOf(
-          { path, file: facts.kind === 'file', at, extended: false },
-          facts,
-        ),
+        pathMenus.itemsOf({ path, file: facts.kind === 'file', at }, facts),
       moveTab: (id, index) => {
         set((state) => ({
           tabs: state.tabs && movedTab(state.tabs, id, index),

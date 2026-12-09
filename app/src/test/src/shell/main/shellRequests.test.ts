@@ -293,11 +293,10 @@ suite('Shell with no tab open', () => {
         await run('C:\\a.zip', 'cloneHere');
         await run('C:\\a.zip', 'initHere');
         await run('C:\\Code', 'enterArchive');
-        await run('C:\\a.zip', 'systemMenu', { x: '1', y: 2, extended: false });
-        await run('C:\\gone', 'systemMenu', { x: 1, y: 2, extended: false });
-        await run('C:\\Code', 'systemMenu', { x: 1, y: 2, extended: 'yes' });
-        await run('C:\\Code', 'systemMenu', { x: null, y: 2, extended: true });
-        await run('C:\\Code', 'systemMenu', { y: 2, extended: true });
+        await run('C:\\a.zip', 'systemMenu', { x: '1', y: 2 });
+        await run('C:\\gone', 'systemMenu', { x: 1, y: 2 });
+        await run('C:\\Code', 'systemMenu', { x: null, y: 2 });
+        await run('C:\\Code', 'systemMenu', { y: 2 });
         assert.deepStrictEqual(view.page.tabs?.tabs ?? [], []);
         assert.deepStrictEqual(
           [host.cloned, host.inited, host.shellMenus],
@@ -309,7 +308,7 @@ suite('Shell with no tab open', () => {
         await run('C:\\Code', 'cloneHere');
         await run('C:\\Code', 'initHere');
         await run('C:\\a.zip', 'enterArchive');
-        await run('C:\\a.zip', 'systemMenu', { x: 1, y: 2, extended: true });
+        await run('C:\\a.zip', 'systemMenu', { x: 1, y: 2 });
         assert.deepStrictEqual(
           view.page.tabs?.tabs.map((tab) => [tab.tool, tab.root]),
           [
@@ -320,7 +319,7 @@ suite('Shell with no tab open', () => {
         );
         assert.deepStrictEqual(
           [host.cloned, host.inited, host.shellMenus],
-          [['C:\\Code'], ['C:\\Code'], [[['C:\\a.zip'], { x: 1, y: 2 }, true]]],
+          [['C:\\Code'], ['C:\\Code'], [[['C:\\a.zip'], { x: 1, y: 2 }]]],
         );
       },
       true,

@@ -29,9 +29,8 @@ export function shellMenuIn(
 ): (
   files: readonly string[],
   at: { readonly x: number; readonly y: number },
-  extended: boolean,
 ) => Promise<void> {
-  return async (files, at, extended) => {
+  return async (files, at) => {
     const thread = await threadIn(dist);
     const window = windows.focusedWindow();
     if (thread === undefined || window === undefined || window.isDestroyed()) {
@@ -46,7 +45,6 @@ export function shellMenuIn(
         x: content.x + at.x * zoom,
         y: content.y + at.y * zoom,
       }),
-      extended,
     );
   };
 }

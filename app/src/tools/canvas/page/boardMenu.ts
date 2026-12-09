@@ -175,7 +175,6 @@ export function showBoardMenu(
       path,
       file: true,
       at,
-      extended: false,
       within: (fileItems) =>
         headed({ label: strings.canvas.fileMenu, submenu: fileItems }, items),
     });

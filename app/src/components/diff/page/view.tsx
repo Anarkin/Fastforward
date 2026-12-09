@@ -70,6 +70,8 @@ import { useCodeSnap, useDiffText } from './text';
 import { useDiffFollow } from './follow';
 import { diffKeyDown } from './keys';
 import { useDiffCells } from './cellsShown';
+import { menuFromKeyboard } from '../../../lib/shared/keymap';
+import { diffContextHitAt, type DiffContextHit } from './contextHit';
 import { SpacerRows } from './spacerRows';
 import {
   headerNotesOf,
@@ -101,6 +103,7 @@ export function DiffView({
   placeNow,
   topLine,
   onPlace,
+  onContextMenu,
   tabSizeOfPath,
   zoom = noZoom,
 }: {
@@ -110,6 +113,7 @@ export function DiffView({
   placeNow: () => DiffPlace | undefined;
   topLine?: RefObject<(() => LinePlace | undefined) | undefined>;
   onPlace: (change: PlaceChange) => void;
+  onContextMenu?: ((hit: DiffContextHit) => boolean) | undefined;
   error: React.ReactNode;
   files: readonly DiffFile[];
   whole: WholeFile | undefined;
@@ -376,7 +380,7 @@ export function DiffView({
   const font = measures.text?.font ?? '';
   const spacing = measures.text?.spacing ?? 0;
   const placed = virtualizer.measurementsCache;
-  const { spacer, host, selectAll } = useDiffCells(list, shown, {
+  const { spacer, host, selectAll, selection } = useDiffCells(list, shown, {
     rows,
     keys,
     wrapping,
@@ -538,6 +542,37 @@ export function DiffView({
             selectAll,
           })
         }
+        onContextMenu={(event) => {
+          if (onContextMenu === undefined) {
+            return;
+          }
+          if (
+            event.target instanceof Element &&
+            event.target.closest('.file-header, .diff-stuck-header') !== null
+          ) {
+            return;
+          }
+          const container = spacer.current;
+          const scroller = list.current;
+          if (container === null || scroller === null) {
+            return;
+          }
+          const hit = diffContextHitAt({
+            byKeyboard: menuFromKeyboard(event.nativeEvent),
+            clientX: event.clientX,
+            clientY: event.clientY,
+            listBox: scroller.getBoundingClientRect(),
+            spacerTop: container.getBoundingClientRect().top,
+            rows,
+            files,
+            measurements: virtualizer.measurementsCache,
+            selection: selection(),
+          });
+          if (hit !== undefined && onContextMenu(hit)) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
       >
         {stuck && (
           <div className="diff-stuck-header">{header(stuck, true)}</div>

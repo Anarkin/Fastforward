@@ -65,8 +65,11 @@ export const keymap = {
     { repeats: true, fields: true },
   ),
   go: bind(undefined, strings.actions.go, { Enter: true }, { fields: true }),
+  submit: bind(
+    undefined,
+    strings.actions.submit,
+    { 'Mod+Enter': true },
+    { fields: true },
+  ),
   drag: bind(undefined, strings.actions.drag, { Click: true }),
-  systemMenu: bind(undefined, strings.actions.systemMenu, {
-    'Shift+RightClick': true,
-  }),
 };

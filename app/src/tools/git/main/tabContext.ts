@@ -12,7 +12,8 @@ import type { TabState } from './tabState';
 import type { Changed } from './watch';
 import type { Watcher } from './watchFolders';
 
-export type Running = 'fetching' | 'pulling' | 'pushing' | 'applyingSolo';
+export type Running =
+  'fetching' | 'pulling' | 'pushing' | 'applyingSolo' | 'committing';
 
 export type RunningOn = 'pushingTag' | 'pullingBranch' | 'pushingBranch';
 
@@ -71,6 +72,7 @@ export interface GitHost {
     from?: string,
   ): Promise<string | undefined>;
   clipboardText(): Promise<string>;
+  trashItem(file: string): Promise<void>;
   readonly patterns?: PatternSearch;
 }
 

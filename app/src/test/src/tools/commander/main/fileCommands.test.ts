@@ -86,7 +86,6 @@ suite('Commander tool', () => {
       names: ['same.txt'],
       x: 1,
       y: 2,
-      extended: false,
     });
     await send({
       type: 'openOnSide',

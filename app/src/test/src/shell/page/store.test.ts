@@ -20,7 +20,6 @@ const ask = (path: string) => ({
   path,
   file: false,
   at: { x: 4, y: 8 },
-  extended: false,
 });
 
 suite('Shell store', () => {
@@ -618,7 +617,7 @@ suite('Shell store', () => {
     assert.strictEqual(store.getState().pathMenu, undefined);
   });
 
-  test('shows the menu of a file shown as a version other than the one on disk at once, asking the main process nothing, Shift too', () => {
+  test('shows the menu of a file shown as a version other than the one on disk at once, asking the main process nothing', () => {
     const posted: ToHost[] = [];
     const viewed: string[] = [];
     const store = createShellStore(
@@ -627,50 +626,40 @@ suite('Shell store', () => {
       noop,
       () => 'win32',
     );
-    for (const extended of [false, true]) {
-      store.getState().openPathMenu({
-        ...ask('/repo/a.ts'),
-        file: true,
-        extended,
-        version: { view: () => viewed.push('a.ts') },
-      });
-      const items = store.getState().pathMenu?.menu.items ?? [];
-      const viewer = items.find(
-        (item) =>
-          !('separator' in item) &&
-          item.label === strings.commander.openWithViewer,
-      );
-      assert.ok(viewer !== undefined && !('separator' in viewer));
-      viewer.onClick?.();
-    }
-    assert.deepStrictEqual(posted, []);
-    assert.deepStrictEqual(viewed, ['a.ts', 'a.ts']);
-  });
-
-  test('opens the menu of Windows of a path at once on a right click with Shift on Windows, as the commander does', () => {
-    const posted: ToHost[] = [];
-    const store = createShellStore(
-      (message) => posted.push(message),
-      {},
-      noop,
-      () => 'win32',
-    );
     store.getState().openPathMenu({
-      path: 'C:\\Code',
-      file: false,
-      at: { x: 4, y: 8 },
-      extended: true,
+      ...ask('/repo/a.ts'),
+      file: true,
+      version: { view: () => viewed.push('a.ts') },
     });
-    assert.deepStrictEqual(posted, [
-      {
-        type: 'pathCommand',
-        path: 'C:\\Code',
-        command: 'systemMenu',
-        x: 4,
-        y: 8,
-        extended: true,
-      },
-    ]);
+    const items = store.getState().pathMenu?.menu.items ?? [];
+    const viewer = items.find(
+      (item) =>
+        !('separator' in item) &&
+        item.label === strings.commander.openWithViewer,
+    );
+    assert.ok(viewer !== undefined && !('separator' in viewer));
+    viewer.onClick?.();
+    assert.deepStrictEqual(posted, []);
+    assert.deepStrictEqual(viewed, ['a.ts']);
+
+    store.getState().openPathMenu({
+      ...ask('/repo/a.ts'),
+      file: true,
+      version: { view: () => viewed.push('wrapped') },
+      within: (pathItems) => [
+        { label: 'Unstage', onClick: noop },
+        { separator: true },
+        { label: 'Path Menu', submenu: pathItems },
+      ],
+    });
+    const wrapped = store.getState().pathMenu?.menu.items ?? [];
+    assert.deepStrictEqual(
+      wrapped.map((item) => ('separator' in item ? '---' : item.label)),
+      ['Unstage', '---', 'Path Menu'],
+    );
+    const submenu = wrapped[2];
+    assert.ok(submenu !== undefined && !('separator' in submenu));
+    assert.ok((submenu.submenu?.length ?? 0) > 0);
   });
 
   test('cancels pending and open path menus when the active tab changes or the path menu closes', () => {

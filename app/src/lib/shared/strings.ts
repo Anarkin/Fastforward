@@ -364,6 +364,7 @@ export const strings = {
     submenu: 'Open a submenu, or go back from it',
     result: 'Move in the search results',
     go: 'Go to the search result',
+    submit: 'Submit the form',
     drag: 'Drag a scrollbar',
     copySelection: 'Copy the selection',
     paste: 'Paste',
@@ -445,8 +446,6 @@ export const strings = {
       'Move the marked items, or the selected one, to the Recycle Bin, or with Shift delete them permanently',
     contextMenu:
       'Show the menu of the marked items, the one clicked or selected, or the folder of the side',
-    systemMenu:
-      'Show the extended menu of Windows for the marked items, the one clicked, or the folder of the side',
     compareFiles:
       'Compare the marked files, or the selected file of each side, in a git tab',
     editViewed: 'Edit the file being viewed in this tab',
@@ -674,6 +673,13 @@ export const strings = {
     allChanges: 'All Changes',
     staged: 'Staged',
     unstaged: 'Unstaged',
+    stage: 'Stage',
+    unstage: 'Unstage',
+    stageAll: 'Stage All',
+    unstageAll: 'Unstage All',
+    discard: 'Discard...',
+    discardAll: 'Discard All...',
+    pathMenu: 'Path Menu',
     noMatches: 'No files match',
     statuses: {
       A: 'Added',
@@ -752,6 +758,97 @@ export const strings = {
       lines === 1
         ? 'Not loaded: 1 changed line'
         : `Not loaded: ${lines.toLocaleString()} changed lines`,
+    stageSelection: 'Stage Selection',
+    unstageSelection: 'Unstage Selection',
+    stageLine: 'Stage Line',
+    unstageLine: 'Unstage Line',
+    stageHunk: 'Stage Hunk',
+    unstageHunk: 'Unstage Hunk',
+    discardSelection: 'Discard Selection...',
+    discardLine: 'Discard Line...',
+    discardHunk: 'Discard Hunk...',
+  },
+  discard: {
+    title: 'Discard Changes',
+    titleUntracked: 'Discard Untracked File',
+    titleAllUnstaged: 'Discard All Unstaged Changes',
+    titleAll: 'Discard All Changes',
+    titleLine: 'Discard Line',
+    titleSelection: 'Discard Selection',
+    titleHunk: 'Discard Hunk',
+    confirm: 'Discard',
+    confirmAll: 'Discard All',
+    file: "Discard uncommitted changes to this file? This can't be undone.",
+    untrackedFile: (bin: string) => `Move this untracked file to ${bin}?`,
+    trackedCount: (count: number) =>
+      count === 1
+        ? "Discard uncommitted changes in 1 file? This can't be undone."
+        : `Discard uncommitted changes in ${count.toLocaleString()} files? This can't be undone.`,
+    untrackedCount: (count: number, bin: string) =>
+      count === 1
+        ? `Move 1 untracked file to ${bin}?`
+        : `Move ${count.toLocaleString()} untracked files to ${bin}?`,
+    mixedCount: (tracked: number, untracked: number, bin: string) =>
+      `Discard changes in ${tracked === 1 ? '1 file' : `${tracked.toLocaleString()} files`} and move ${untracked === 1 ? '1 untracked file' : `${untracked.toLocaleString()} untracked files`} to ${bin}? Tracked changes can't be undone.`,
+    allChanges: (tracked: number, untracked: number, bin: string) =>
+      untracked === 0
+        ? tracked === 1
+          ? "Reset staged and unstaged changes in 1 file back to HEAD? This can't be undone."
+          : `Reset staged and unstaged changes in ${tracked.toLocaleString()} files back to HEAD? This can't be undone.`
+        : tracked === 0
+          ? untracked === 1
+            ? `Move 1 untracked file to ${bin}?`
+            : `Move ${untracked.toLocaleString()} untracked files to ${bin}?`
+          : `Reset ${tracked === 1 ? '1 file' : `${tracked.toLocaleString()} files`} back to HEAD and move ${untracked === 1 ? '1 untracked file' : `${untracked.toLocaleString()} untracked files`} to ${bin}? Tracked changes can't be undone.`,
+    line: "Discard the selected line in this file? This can't be undone.",
+    selection:
+      "Discard the selected changes in this file? This can't be undone.",
+    hunk: "Discard this hunk in this file? This can't be undone.",
+    binTrimsPath: (file: string) =>
+      `${file} cannot be moved to the Recycle Bin because a name in its path ends in a dot or space.`,
+  },
+  commit: {
+    title: 'Commit',
+    open: 'Commit staged changes',
+    commit: 'Commit',
+    committing: 'Committing...',
+    amend: 'Amend',
+    amending: 'Amending...',
+    withoutHooks: 'Without hooks',
+    messageLabel: 'Commit message',
+    placeholder: 'Commit message',
+    summary: (
+      target:
+        | { readonly kind: 'branch'; readonly name: string }
+        | { readonly kind: 'detached'; readonly hash: string }
+        | { readonly kind: 'unborn' },
+      merging: boolean,
+      stagedCount: number,
+      hasConflicts: boolean,
+    ): Sentence => {
+      const status = hasConflicts
+        ? 'Unresolved conflicts'
+        : stagedCount === 0
+          ? 'Nothing staged'
+          : stagedCount === 1
+            ? '1 staged file'
+            : `${stagedCount.toLocaleString()} staged files`;
+      const suffix = merging ? ' (merging)' : '';
+      switch (target.kind) {
+        case 'branch':
+          return sentence`${named(target.name)}${suffix} · ${status}`;
+        case 'detached':
+          return sentence`Detached HEAD (${hashed(target.hash)})${suffix} · ${status}`;
+        case 'unborn':
+          return `Uncommitted changes${suffix} · ${status}`;
+        default:
+          return target satisfies never;
+      }
+    },
+    firstLineCount: (count: number, limit: number) => `${count} / ${limit}`,
+    amendNeedsHead: 'There is no commit yet to amend',
+    amendDuringMerge: 'Cannot amend during a merge',
+    conflictsPreventCommit: 'Resolve conflicts before committing',
   },
   clone: {
     title: 'Clone a Repository',
@@ -1810,6 +1907,18 @@ export const strings = {
     pushesNothing: (local: string) =>
       sentence`With your push settings, ${named('git push')} wouldn't push ${named(local)}, so it wasn't pushed either`,
     couldNotPush: (reason: string) => `Couldn't push. ${reason}`,
+    couldNotStage: (reason: string) => `Couldn't stage. ${reason}`,
+    couldNotUnstage: (reason: string) => `Couldn't unstage. ${reason}`,
+    couldNotDiscard: (reason: string) => `Couldn't discard. ${reason}`,
+    couldNotCommit: (reason: string) => `Couldn't commit. ${reason}`,
+    fileChangedBeforeStaging: (path: string) =>
+      sentence`${namedFile(path)} changed before those lines were staged`,
+    fileChangedBeforeUnstaging: (path: string) =>
+      sentence`${namedFile(path)} changed before those lines were unstaged`,
+    fileChangedBeforeDiscarding: (path: string) =>
+      sentence`${namedFile(path)} changed before those lines were discarded`,
+    linesChangedWithWhitespace: (path: string) =>
+      sentence`Show whitespace changes to match those lines in ${namedFile(path)}`,
     tagAlreadyOnRemote: (tag: string, remote: string) =>
       sentence`${named(tag)} is already on ${named(remote)}`,
     pushedTag: (tag: string, remote: string) =>
@@ -2109,6 +2218,14 @@ export const strings = {
     fetchFailed: 'Fetching every remote failed',
     pullFailed: 'Pulling failed',
     pushFailed: 'Pushing failed',
+    stageFailed: 'Staging failed',
+    unstageFailed: 'Unstaging failed',
+    discardFailed: 'Discarding failed',
+    stageLinesFailed: (path: string) => `Staging lines of ${path} failed`,
+    unstageLinesFailed: (path: string) => `Unstaging lines of ${path} failed`,
+    discardLinesFailed: (path: string) => `Discarding lines of ${path} failed`,
+    commitFailed: 'Committing failed',
+    commitInfoFailed: 'Reading commit details failed',
     terminalHostStopped: (code: number) =>
       `The terminal process stopped with exit code ${code}`,
     terminalHost: (line: string) => `Terminal process: ${line}`,

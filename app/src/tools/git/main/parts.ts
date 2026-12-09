@@ -35,6 +35,9 @@ import { ViewSettings } from './viewSettings';
 import { TabLoads } from './tabLoads';
 import { Runs } from './runs';
 import { GitMessages } from './messages';
+import { Staging } from './staging';
+import { Committing } from './committing';
+import { WorktreeQueue } from './worktreeQueue';
 import type { GitLocator } from './gitLocator';
 
 export interface GitParts {
@@ -87,6 +90,7 @@ export function buildParts(
   const quitting = new AbortController();
   const treePaths = new TreePaths();
   const remoteWork = new RemoteWork();
+  const worktreeQueue = new WorktreeQueue();
   const sessions = new GitSessions(shell, storage, tabStates, repositories);
   const runs = new Runs(log, shell, sessions, tabStates);
   const contexts = new Contexts(gitPath, storage, tabStates, sessions);
@@ -187,7 +191,18 @@ export function buildParts(
     quitting,
     repositories,
     remoteWork,
+    worktreeQueue,
   };
+  const staging = new Staging(log, refreshes, core, worktreeQueue, (file) =>
+    host.trashItem(file),
+  );
+  const committing = new Committing(
+    log,
+    refreshes,
+    commitNavigation,
+    core,
+    worktreeQueue,
+  );
   const remoteTags = new RemoteTags(remote);
   const fetches = new Fetches(remote, remoteTags);
   const remotes = new Remotes(remote, fetches, remoteTags);
@@ -303,6 +318,8 @@ export function buildParts(
     selections,
     fileViews,
     refreshes,
+    staging,
+    committing,
     save,
   });
   return {

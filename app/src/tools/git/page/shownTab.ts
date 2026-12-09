@@ -2,6 +2,7 @@ import { plainOf, type Sentence } from '../../../lib/shared/sentences';
 import { shownSide, workingTreeSide } from '../../../lib/shared/comparisons';
 import type {
   ChangeArea,
+  CommitDetails,
   FileChange,
   LeftOut,
   NavigationEntry,
@@ -58,6 +59,9 @@ export interface TabView {
   readonly pullingBranch: readonly string[];
   readonly pushingBranch: readonly string[];
   readonly applyingSolo: boolean;
+  readonly committing: boolean;
+  readonly commitInfo: CommitDetails | undefined;
+  readonly commitError: Sentence | undefined;
   readonly back: readonly NavigationEntry[];
   readonly forward: readonly NavigationEntry[];
   readonly hashLookup: GitToWebviewOf<'hashLookup'> | undefined;
@@ -116,6 +120,9 @@ export const emptyTabView: TabView = {
   pullingBranch: [],
   pushingBranch: [],
   applyingSolo: false,
+  committing: false,
+  commitInfo: undefined,
+  commitError: undefined,
   back: [],
   forward: [],
   hashLookup: undefined,
@@ -288,6 +295,21 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
       return action.files === state.workingTree
         ? state
         : { ...state, workingTree: action.files };
+    case 'fileSelected':
+      if (action.hash !== state.hash) {
+        return state;
+      }
+      return {
+        ...state,
+        path: action.path,
+        area: action.area,
+        selectionKnown: true,
+        fileContent: undefined,
+        largeFiles: new Map(),
+        largeFileDiffs: new Map(),
+        texts: new Map(),
+        error: undefined,
+      };
     case 'files':
       if (isLate(state, action.hash, state.path, state.area)) {
         return state;
@@ -415,6 +437,23 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
       return { ...state, pushingBranch: action.names };
     case 'applyingSolo':
       return { ...state, applyingSolo: action.running };
+    case 'committing':
+      return { ...state, committing: action.running };
+    case 'commitInfo':
+      return { ...state, commitInfo: action.info };
+    case 'commitResult':
+      return action.ok
+        ? {
+            ...state,
+            committing: false,
+            commitInfo: undefined,
+            commitError: undefined,
+          }
+        : {
+            ...state,
+            committing: false,
+            commitError: action.error,
+          };
     case 'navigation':
       return { ...state, back: action.back, forward: action.forward };
     case 'hashLookup':
@@ -425,6 +464,7 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
       return {
         ...state,
         error: action.message,
+        committing: false,
         filesLoading: false,
         patchLoading: false,
       };

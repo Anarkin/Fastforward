@@ -64,6 +64,7 @@ interface RunOptions {
   readonly onErrorOutput?: (chunk: Buffer) => void;
   readonly onActivity?: () => void;
   readonly progress?: boolean;
+  readonly includeStdoutOnError?: boolean;
   readonly unbounded?: boolean;
   readonly maxOutput?: number;
 }
@@ -178,6 +179,7 @@ function runGitOnce(
     onErrorOutput,
     onActivity,
     progress = false,
+    includeStdoutOnError = false,
     unbounded = false,
     maxOutput = maxGitOutput,
   }: RunOptions,
@@ -316,8 +318,15 @@ function runGitOnce(
         resolve(ranNothing);
         return;
       }
+      const printedStdout = includeStdoutOnError
+        ? Buffer.concat(stdout).toString('utf8').trim()
+        : '';
+      const combined =
+        printedErrors && printedStdout
+          ? `${printedErrors}\n${printedStdout}`
+          : printedErrors || printedStdout;
       const said = withoutCredentials(
-        progress ? withoutProgress(printedErrors) : printedErrors,
+        progress ? withoutProgress(combined) : combined,
       );
       const stopped = tooLarge || stoppedBy !== null;
       const command = withoutCredentials(args.join(' '));

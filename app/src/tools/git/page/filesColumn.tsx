@@ -1,6 +1,7 @@
 import { labelTip } from '../../../lib/page/tips';
-import { useMemo, useRef, useState } from 'react';
-import { type ChangeArea } from '../shared/protocol';
+import { useContext, useMemo, useRef, useState } from 'react';
+import { PathMenuContext } from '../../../lib/page/pathMenu';
+import { workingTreeHash, type ChangeArea } from '../shared/protocol';
 import {
   areaKey,
   changesTree,
@@ -24,6 +25,7 @@ import { FilesCanvas } from './filesCanvas';
 import { fileRowLook } from './fileRowLooks';
 import type { FileHit } from './fileHits';
 import { FilesPointer } from './filesPointer';
+import { openFilesRowMenu, type FilesMenuPart } from './filesMenu';
 import { RowRuler } from './rowRuler';
 import { Column } from '../../../lib/page/column';
 import { ColumnResizer } from './columnResizer';
@@ -38,7 +40,7 @@ import { listMoveOf, type VisibleRows } from '../../../lib/page/listMoves';
 import { keyPressed, useBinding } from '../../../lib/page/shortcuts';
 import { fileRowKey } from './treeLayout';
 import { VirtualRows } from '../../../lib/page/virtualRows';
-import { useShell } from '../../../shell/page/store';
+import { useShell, useShellActions } from '../../../shell/page/store';
 import {
   activeColumnOf,
   fileCursorOf,
@@ -87,6 +89,7 @@ export function Files() {
   const root = useGit((state) => state.tab.root);
   const filter = useGit(fileFilterOf);
   const filtersHere = useGit((state) => activeColumnOf(state) === 'files');
+  const committing = useGit((state) => state.tab.committing);
   const {
     changeShowAllFiles: onShowAll,
     toggleFolder,
@@ -96,7 +99,13 @@ export function Files() {
     moveFilesCursor,
     filesScrollOf,
     keepFilesScroll,
+    stage,
+    unstage,
+    askDiscard,
+    openCommit,
   } = useGitActions();
+  const { showMenu } = useShellActions();
+  const openPathMenu = useContext(PathMenuContext);
   const [filterAsked, setFilterAsked] = useState(0);
   useBinding(
     gitKeymap.find,
@@ -239,7 +248,7 @@ export function Files() {
       setMoved({ key: action.key, from: selectedKey, view });
     }
   };
-  const start = (
+  const actions = (
     <Toolbar className="all-files">
       <button
         className={`nav-button toggle worded ${showAll ? 'active' : ''}`}
@@ -287,6 +296,30 @@ export function Files() {
     const row = rows[index];
     return row && fileRowLook(row, { cursor, showsAll: showAll, root });
   };
+  const onMenu = (
+    index: number | undefined,
+    at: { readonly x: number; readonly y: number },
+    part?: FilesMenuPart,
+  ) => {
+    const chosen =
+      index ?? (cursor === undefined ? -1 : listed.indexOf(cursor));
+    return openFilesRowMenu(
+      chosen === -1 ? undefined : lookOf(chosen),
+      at,
+      {
+        hash,
+        root,
+        files,
+        staged,
+        stage,
+        unstage,
+        askDiscard,
+        showMenu,
+        openPathMenu,
+      },
+      part,
+    );
+  };
   const onRow = (index: number) => {
     const row = rows[index];
     const treeRow = treeRowOf(row);
@@ -315,7 +348,19 @@ export function Files() {
     <Column
       focusName="files"
       resizer={<ColumnResizer index={1} />}
-      start={start}
+      start={
+        hash === workingTreeHash ? (
+          <button
+            className="nav-button worded"
+            {...labelTip(strings.commit.open)}
+            disabled={committing}
+            onClick={openCommit}
+          >
+            {strings.commit.commit}
+          </button>
+        ) : undefined
+      }
+      actions={actions}
       status={
         <ColumnStatus loading={loading}>
           {filesStatus(hash, counted)}
@@ -370,6 +415,7 @@ tree`
               hits={hits}
               lookOf={lookOf}
               onRow={onRow}
+              onMenu={onMenu}
             />
             <FilesCanvas
               list={list}

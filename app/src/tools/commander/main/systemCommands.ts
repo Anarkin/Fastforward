@@ -105,7 +105,6 @@ export class SystemCommands {
       names,
       x,
       y,
-      extended,
     }: Extract<CommanderToHost, { type: 'shellMenu' }>,
   ): Promise<void> {
     const shown = this.sides.diskPane(page, tab, side, folder);
@@ -116,8 +115,7 @@ export class SystemCommands {
         (name: unknown) => listedIn(shown.pane, name) !== undefined,
       ) ||
       !Number.isFinite(x) ||
-      !Number.isFinite(y) ||
-      typeof extended !== 'boolean'
+      !Number.isFinite(y)
     ) {
       return;
     }
@@ -133,7 +131,6 @@ export class SystemCommands {
         ? [shown.pane.folder]
         : names.map((name: string) => path.join(shown.pane.folder, name)),
       { x, y },
-      extended,
     );
   }
 }

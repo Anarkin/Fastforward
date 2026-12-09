@@ -40,7 +40,6 @@ export function pathMenuAsks(
           ...(command === 'systemMenu' && {
             x: ask.at.x,
             y: ask.at.y,
-            extended: false,
           }),
         }),
       copy,
@@ -49,26 +48,15 @@ export function pathMenuAsks(
     open: (ask) => {
       if (ask.version !== undefined) {
         waiting = undefined;
+        const items = versionMenuItems(ask, { copy });
         return {
           id: ++asks,
           menu: {
             x: ask.at.x,
             y: ask.at.y,
-            items: versionMenuItems(ask, { copy }),
+            items: ask.within?.(items) ?? items,
           },
         };
-      }
-      if (ask.extended && platform() === 'win32') {
-        waiting = undefined;
-        post({
-          type: 'pathCommand',
-          path: ask.path,
-          command: 'systemMenu',
-          x: ask.at.x,
-          y: ask.at.y,
-          extended: true,
-        });
-        return undefined;
       }
       waiting = { id: ++asks, ask, tab: activeTab() };
       post({ type: 'pathFacts', ask: waiting.id, path: ask.path });

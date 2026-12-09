@@ -203,6 +203,16 @@ export interface LastFetch {
   readonly failed?: number;
 }
 
+export interface CommitDetails {
+  readonly branch: string | undefined;
+  readonly headCommit: string | undefined;
+  readonly headMessage: string | undefined;
+  readonly prefillMessage: string | undefined;
+  readonly merging: boolean;
+  readonly stagedCount: number;
+  readonly hasConflicts: boolean;
+}
+
 const directions = ['back', 'forward'] as const;
 
 export type Direction = (typeof directions)[number];
@@ -213,10 +223,17 @@ export interface ScrollTarget {
   readonly report?: number;
 }
 
+const discardScopes = ['unstaged', 'all'] as const;
+
+export type DiscardScope = (typeof discardScopes)[number];
+
 const maxBookmarks = 1000;
 const maxBookmarkName = 4096;
 const mostFound = 10_000;
 const maxCommitsAsked = commitPagesAsked * commitPageSize;
+const maxStagedPaths = 10_000;
+const maxLinePicks = 200_000;
+export const maxCommitMessage = 65_536;
 
 const bookmarkDecoder = anyOf(
   record({ kind: oneOf(refKinds), name: text({ max: maxBookmarkName }) }),
@@ -340,6 +357,61 @@ const gitTabDecoder = tagged(
     path: maybe(pathAskedSchema),
     area: optional(oneOf(changeAreas)),
   }),
+  typed('stage', {
+    root: text(),
+    paths: optional(
+      list(pathAskedSchema, { max: maxStagedPaths, whole: true }),
+    ),
+  }),
+  typed('unstage', {
+    root: text(),
+    paths: optional(
+      list(pathAskedSchema, { max: maxStagedPaths, whole: true }),
+    ),
+  }),
+  typed('stageLines', {
+    root: text(),
+    path: pathAskedSchema,
+    area: oneOf(changeAreas),
+    removed: list(count({ min: 1, integer: true }), {
+      max: maxLinePicks,
+      whole: true,
+    }),
+    added: list(count({ min: 1, integer: true }), {
+      max: maxLinePicks,
+      whole: true,
+    }),
+    oldBlob: optional(text({ max: 64 })),
+    newBlob: optional(text({ max: 64 })),
+  }),
+  typed('discard', {
+    root: text(),
+    scope: optional(oneOf(discardScopes)),
+    paths: optional(
+      list(pathAskedSchema, { max: maxStagedPaths, whole: true }),
+    ),
+  }),
+  typed('discardLines', {
+    root: text(),
+    path: pathAskedSchema,
+    removed: list(count({ min: 1, integer: true }), {
+      max: maxLinePicks,
+      whole: true,
+    }),
+    added: list(count({ min: 1, integer: true }), {
+      max: maxLinePicks,
+      whole: true,
+    }),
+    oldBlob: optional(text({ max: 64 })),
+    newBlob: optional(text({ max: 64 })),
+  }),
+  typed('loadCommitInfo', { root: text() }),
+  typed('commit', {
+    root: text(),
+    message: text({ max: maxCommitMessage }),
+    amend: flag(),
+    noVerify: flag(),
+  }),
 );
 
 export const gitToHostDecoder = anyOf(gitWindowDecoder, gitTabDecoder);
@@ -373,6 +445,14 @@ export type GitToWebview =
   | { readonly type: 'pushingBranch'; readonly names: readonly string[] }
   | ({ readonly type: 'lastFetch' } & LastFetch)
   | { readonly type: 'applyingSolo'; readonly running: boolean }
+  | { readonly type: 'committing'; readonly running: boolean }
+  | { readonly type: 'commitInfo'; readonly info: CommitDetails }
+  | {
+      readonly type: 'commitResult';
+      readonly root: string;
+      readonly ok: boolean;
+      readonly error?: Sentence;
+    }
   | {
       readonly type: 'hashLookup';
       readonly query: string;
@@ -451,6 +531,12 @@ export type GitToWebview =
     }
   | { readonly type: 'unselect'; readonly selection?: number }
   | { readonly type: 'workingTree'; readonly files: number }
+  | {
+      readonly type: 'fileSelected';
+      readonly hash: string;
+      readonly path: string | undefined;
+      readonly area?: ChangeArea;
+    }
   | {
       readonly type: 'files';
       readonly hash: string;

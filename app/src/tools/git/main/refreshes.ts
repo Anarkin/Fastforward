@@ -200,9 +200,22 @@ export class Refreshes {
     ]);
   }
 
-  private async refreshWorkingTree(context: Context): Promise<void> {
+  refreshWorkingTreeWith(
+    context: Context,
+    beforeDiff?: (workingTree: WorkingTree) => void,
+  ): Promise<void> {
+    return this.refresh(context, () =>
+      this.refreshWorkingTree(context, beforeDiff),
+    );
+  }
+
+  private async refreshWorkingTree(
+    context: Context,
+    beforeDiff?: (workingTree: WorkingTree) => void,
+  ): Promise<void> {
     const measured = context.tab.hash === workingTreeHash;
     const workingTree = await this.sendWorkingTree(context, measured);
+    beforeDiff?.(workingTree);
     const { hash } = context.tab;
     const unmeasured = hash === workingTreeHash && !measured;
     if (hash !== undefined && workingTreeSide(hash) && !unmeasured) {

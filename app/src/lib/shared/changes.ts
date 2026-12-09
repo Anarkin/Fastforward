@@ -6,6 +6,8 @@ export type ChangeArea = (typeof changeAreas)[number];
 
 export const linkMode = '120000';
 
+export const submoduleMode = '160000';
+
 export interface FileChange {
   readonly path: string;
   readonly oldPath: string | undefined;
@@ -16,5 +18,6 @@ export interface FileChange {
   readonly uncounted?: boolean;
   readonly id?: string;
   readonly link?: true;
+  readonly submodule?: true;
   readonly conflict?: true;
 }

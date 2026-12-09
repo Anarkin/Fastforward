@@ -92,7 +92,7 @@ suite('Open With popup', () => {
         /C:\\Code\\work/,
       );
       const menu = pathMenuItems(
-        { path: folder.path, file: false, at: { x: 0, y: 0 }, extended: false },
+        { path: folder.path, file: false, at: { x: 0, y: 0 } },
         folder.facts,
         undefined,
         { command: noop, copy: noop },

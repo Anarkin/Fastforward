@@ -15,6 +15,7 @@ import { diffPlaceSchema } from '../../../components/diff/page/place';
 import { diffViewFields } from '../../../components/diff/page/slice';
 import { columnOrder } from './activeColumn';
 import { mostWorktrees } from './tabWorktrees';
+import { maxCommitMessage } from '../shared/protocol';
 
 export const mostPlaces = 20;
 
@@ -48,6 +49,15 @@ export const worktreeViewSchema = record({
   focus: optional(focusSchema),
   places: optional(keyed(keyText, diffPlaceSchema, { max: mostPlaces })),
   language: optional(record({ key: keyText, language: text({ max: 256 }) })),
+  commitDraft: optional(
+    record({
+      text: text({ max: maxCommitMessage }),
+      savedDraft: optional(text({ max: maxCommitMessage })),
+      amend: flag(),
+      noVerify: flag(),
+      userEdited: flag(),
+    }),
+  ),
 });
 
 export type WorktreeView = Infer<typeof worktreeViewSchema>;

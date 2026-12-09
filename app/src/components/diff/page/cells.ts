@@ -34,6 +34,7 @@ import type { TextWidths } from '../../../lib/page/textWidths';
 import { clicked } from '../../../lib/shared/keymap';
 import type { FindRange } from './find';
 import { diffKeymap } from './keymap';
+import { rowSelectionOf, type DiffRowSelection } from './contextHit';
 import { paneLine, paneOf } from './paneLines';
 import { type WrapColumns } from './rowMeasures';
 import { sizeLater, type RowSized } from './rowSizes';
@@ -274,6 +275,19 @@ export class DiffCells {
 
   moved(): void {
     this.anew();
+  }
+
+  selection(): DiffRowSelection | undefined {
+    for (const [pane, view] of this.views.entries()) {
+      const selected = view?.selection;
+      if (selected !== undefined) {
+        const range = rowSelectionOf(pane, selected);
+        if (range !== undefined) {
+          return range;
+        }
+      }
+    }
+    return undefined;
   }
 
   selectAll(): void {

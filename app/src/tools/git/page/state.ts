@@ -20,6 +20,8 @@ import type { ViewedSource } from '../../../components/diff/page/viewedSource';
 import type { RefGroup } from './refIndex';
 import type { FilterFolds, Folders, ViewFolders } from './viewFolders';
 import type { MovedCursor } from './filesCursor';
+import type { CommitDraft } from './commitDraft';
+import type { DiscardAsk } from './discardAsk';
 import { emptyTabView, type TabAction, type TabView } from './shownTab';
 import {
   diffDefaults,
@@ -56,6 +58,7 @@ export interface WorktreeState {
   readonly fileFolds?: FilterFolds;
   readonly fileCursor?: MovedCursor;
   readonly pinnedMessage?: KeptPin;
+  readonly commitDraft?: CommitDraft;
 }
 
 export interface GitSource extends DiffSource {
@@ -71,7 +74,9 @@ export interface GitSource extends DiffSource {
   readonly solo: boolean;
   readonly recent: readonly RepositoryInfo[];
   readonly initAsked: GitToWebviewOf<'confirmInit'> | undefined;
+  readonly discardAsked: DiscardAsk | undefined;
   readonly clone: Cloning;
+  readonly commitOpen: boolean;
   readonly lastFetch: LastFetch;
   readonly worktreeStates: ReadonlyMap<string, WorktreeState>;
   readonly focuses: ReadonlyMap<string, KeptFocus>;
@@ -106,6 +111,8 @@ export interface GitActions extends DiffActions {
   readonly resetColumn: (index: number) => void;
   readonly forgetRecent: (root: string) => void;
   readonly answerInit: (confirmed: boolean) => void;
+  readonly askDiscard: (ask: DiscardAsk) => void;
+  readonly answerDiscard: (confirmed: boolean) => void;
   readonly closeClone: () => void;
   readonly selectCommit: (
     next: string | undefined,
@@ -171,6 +178,22 @@ export interface GitActions extends DiffActions {
   readonly keepFilesScroll: (view: string, offset: number) => void;
   readonly toggleCommits: () => void;
   readonly checkout: (target: CheckoutTarget) => void;
+  readonly stage: (paths?: readonly string[]) => void;
+  readonly unstage: (paths?: readonly string[]) => void;
+  readonly stageLines: (ask: {
+    readonly path: string;
+    readonly area: ChangeArea;
+    readonly removed: readonly number[];
+    readonly added: readonly number[];
+    readonly oldBlob?: string | undefined;
+    readonly newBlob?: string | undefined;
+  }) => void;
+  readonly openCommit: () => void;
+  readonly closeCommit: () => void;
+  readonly setCommitMessage: (message: string) => void;
+  readonly setCommitAmend: (amend: boolean) => void;
+  readonly setCommitNoVerify: (noVerify: boolean) => void;
+  readonly submitCommit: () => void;
   readonly toggleBookmark: (bookmark: Bookmark) => void;
   readonly menuItems: (target: MenuTarget) => ContextMenuItem[];
   readonly keptFocusOf: (scope: string) => KeptFocus | undefined;
@@ -191,7 +214,9 @@ export const gitDefaults: GitSource = {
   solo: false,
   recent: [],
   initAsked: undefined,
+  discardAsked: undefined,
   clone: { view: undefined, form: 0, folder: undefined, target: undefined },
+  commitOpen: false,
   lastFetch: {},
   worktreeStates: new Map(),
   focuses: new Map(),

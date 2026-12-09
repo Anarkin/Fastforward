@@ -83,6 +83,15 @@ function linkOf({ oldMode, newMode }: Pick<RawChange, 'oldMode' | 'newMode'>) {
     : {};
 }
 
+function submoduleOf({
+  oldMode,
+  newMode,
+}: Pick<RawChange, 'oldMode' | 'newMode'>) {
+  return (newMode === noMode ? oldMode : newMode) === gitlinkMode
+    ? { submodule: true as const }
+    : {};
+}
+
 export function parseChanges(output: string): FileChange[] {
   return parseRawChanges(output).map(({ file }) => file);
 }
@@ -109,6 +118,7 @@ export function parseRawChanges(output: string): RawChange[] {
             deletions: 0,
             ...(oldId === newId && !isNullId(newId) ? { id: newId } : {}),
             ...linkOf(sides),
+            ...submoduleOf(sides),
           },
         });
         i += 2;
@@ -122,6 +132,7 @@ export function parseRawChanges(output: string): RawChange[] {
             insertions: 0,
             deletions: 0,
             ...linkOf(sides),
+            ...submoduleOf(sides),
           },
         });
         i += 1;

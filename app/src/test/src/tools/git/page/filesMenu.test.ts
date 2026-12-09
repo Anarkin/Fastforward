@@ -1,0 +1,412 @@
+import * as assert from 'node:assert';
+import { suite, test } from 'vitest';
+import type {
+  ContextMenuItem,
+  OpenMenu,
+} from '../../../../../lib/page/contextMenuItem';
+import type { PathMenuAsk } from '../../../../../lib/page/pathMenu';
+import { strings } from '../../../../../lib/shared/strings';
+import { workingTreeHash } from '../../../../../tools/git/shared/protocol';
+import type { DiscardAsk } from '../../../../../tools/git/page/discardAsk';
+import type { FileRowLook } from '../../../../../tools/git/page/fileRowLooks';
+import {
+  openFilesRowMenu,
+  type FilesMenuContext,
+} from '../../../../../tools/git/page/filesMenu';
+import { fileChange } from '../../../../helpers/gitValues';
+
+function harness(overrides: Partial<FilesMenuContext> = {}) {
+  const menus: OpenMenu[] = [];
+  const pathAsks: PathMenuAsk[] = [];
+  const staged: (readonly string[] | undefined)[] = [];
+  const unstaged: (readonly string[] | undefined)[] = [];
+  const discards: DiscardAsk[] = [];
+  const context: FilesMenuContext = {
+    hash: workingTreeHash,
+    root: '/repo',
+    files: [
+      fileChange('app/src/test/src/tools/commander/main/one.ts'),
+      fileChange('app/src/test/src/tools/commander/main/new.ts', {
+        status: 'U',
+      }),
+    ],
+    staged: [fileChange('src/a.ts')],
+    stage: (paths) => staged.push(paths),
+    unstage: (paths) => unstaged.push(paths),
+    askDiscard: (ask) => discards.push(ask),
+    showMenu: (menu) => menus.push(menu),
+    openPathMenu: (ask) => pathAsks.push(ask),
+    ...overrides,
+  };
+  return { context, menus, pathAsks, staged, unstaged, discards };
+}
+
+const dummyPathItems: readonly ContextMenuItem[] = [
+  { label: strings.commander.copyPath },
+];
+
+suite('Files column context menu', () => {
+  test('shows Stage All, Unstage All, and Discard All on working tree headers without a Path Menu submenu', () => {
+    const { context, menus, pathAsks, staged, unstaged, discards } = harness({
+      staged: [],
+      files: [fileChange('a.ts'), fileChange('u.ts', { status: 'U' })],
+    });
+
+    assert.strictEqual(
+      openFilesRowMenu(
+        {
+          kind: 'header',
+          key: 'changes',
+          area: undefined,
+          selected: true,
+          text: strings.files.allChanges,
+        },
+        { x: 10, y: 20 },
+        context,
+      ),
+      true,
+    );
+    assert.strictEqual(pathAsks.length, 0);
+    assert.strictEqual(menus.length, 1);
+    const allItems = menus[0].items;
+    assert.deepStrictEqual(
+      allItems.map((item) =>
+        'separator' in item ? '---' : [item.label, item.disabled === true],
+      ),
+      [
+        [strings.files.stageAll, false],
+        [strings.files.unstageAll, true],
+        '---',
+        [strings.files.discardAll, false],
+      ],
+    );
+    if (!('separator' in allItems[0])) {
+      allItems[0].onClick?.();
+    }
+    if (!('separator' in allItems[3])) {
+      allItems[3].onClick?.();
+    }
+    assert.deepStrictEqual(staged, [undefined]);
+    assert.deepStrictEqual(discards, [
+      { kind: 'all', scope: 'all', trackedCount: 1, untrackedCount: 1 },
+    ]);
+
+    openFilesRowMenu(
+      {
+        kind: 'header',
+        key: 'staged:changes',
+        area: 'staged',
+        selected: false,
+        text: strings.files.staged,
+      },
+      { x: 10, y: 30 },
+      context,
+    );
+    assert.deepStrictEqual(
+      menus[1].items.map((item) =>
+        'separator' in item ? '---' : [item.label, item.disabled === true],
+      ),
+      [[strings.files.unstageAll, true]],
+    );
+
+    openFilesRowMenu(
+      {
+        kind: 'header',
+        key: 'unstaged:changes',
+        area: 'unstaged',
+        selected: false,
+        text: strings.files.unstaged,
+      },
+      { x: 10, y: 40 },
+      context,
+    );
+    assert.deepStrictEqual(
+      menus[2].items.map((item) =>
+        'separator' in item ? '---' : [item.label, item.disabled === true],
+      ),
+      [
+        [strings.files.stageAll, false],
+        [strings.files.discardAll, false],
+      ],
+    );
+    const unstagedDiscard = menus[2].items[1];
+    if (unstagedDiscard !== undefined && !('separator' in unstagedDiscard)) {
+      unstagedDiscard.onClick?.();
+    }
+    assert.deepStrictEqual(discards[1], {
+      kind: 'all',
+      scope: 'unstaged',
+      trackedCount: 1,
+      untrackedCount: 1,
+    });
+    assert.deepStrictEqual(unstaged, []);
+
+    const empty = harness({ files: [], staged: [] });
+    openFilesRowMenu(
+      {
+        kind: 'header',
+        key: 'changes',
+        area: undefined,
+        selected: true,
+        text: strings.files.allChanges,
+      },
+      { x: 0, y: 0 },
+      empty.context,
+    );
+    openFilesRowMenu(
+      {
+        kind: 'header',
+        key: 'unstaged:changes',
+        area: 'unstaged',
+        selected: false,
+        text: strings.files.unstaged,
+      },
+      { x: 0, y: 0 },
+      empty.context,
+    );
+    assert.deepStrictEqual(
+      empty.menus[0].items.map((item) =>
+        'separator' in item ? '---' : [item.label, item.disabled === true],
+      ),
+      [
+        [strings.files.stageAll, true],
+        [strings.files.unstageAll, true],
+        '---',
+        [strings.files.discardAll, true],
+      ],
+    );
+    assert.deepStrictEqual(
+      empty.menus[1].items.map((item) =>
+        'separator' in item ? '---' : [item.label, item.disabled === true],
+      ),
+      [
+        [strings.files.stageAll, true],
+        [strings.files.discardAll, true],
+      ],
+    );
+  });
+
+  test('wraps the path menu under Path Menu for changed files and compacted folders, showing Discard only on unstaged non-conflicted items', () => {
+    const { context, pathAsks, staged, unstaged, discards } = harness();
+    const folderLook: FileRowLook = {
+      kind: 'folder',
+      key: 'unstaged:folder:app/src/test/src/tools/commander/main',
+      area: 'unstaged',
+      selected: false,
+      name: 'test/src/tools/commander/main',
+      path: 'app/src/test/src/tools/commander/main',
+      root: '/repo/app/src',
+      depth: 1,
+      open: true,
+      changed: true,
+      dimmed: false,
+    };
+    const fileLook: FileRowLook = {
+      kind: 'file',
+      key: 'staged:file:src/a.ts',
+      area: 'staged',
+      selected: false,
+      name: 'a.ts',
+      path: 'src/a.ts',
+      root: '/repo/src',
+      depth: 1,
+      change: fileChange('src/a.ts'),
+    };
+    const untrackedFileLook: FileRowLook = {
+      kind: 'file',
+      key: 'unstaged:file:app/src/test/src/tools/commander/main/new.ts',
+      area: 'unstaged',
+      selected: false,
+      name: 'new.ts',
+      path: 'app/src/test/src/tools/commander/main/new.ts',
+      root: '/repo/app/src/test/src/tools/commander/main',
+      depth: 2,
+      change: fileChange('app/src/test/src/tools/commander/main/new.ts', {
+        status: 'U',
+      }),
+    };
+    const conflictFileLook: FileRowLook = {
+      kind: 'file',
+      key: 'unstaged:file:conflict.ts',
+      area: 'unstaged',
+      selected: false,
+      name: 'conflict.ts',
+      path: 'conflict.ts',
+      root: '/repo',
+      depth: 0,
+      change: fileChange('conflict.ts', { conflict: true }),
+    };
+
+    openFilesRowMenu(folderLook, { x: 5, y: 6 }, context);
+    openFilesRowMenu(fileLook, { x: 7, y: 8 }, context);
+    openFilesRowMenu(untrackedFileLook, { x: 9, y: 10 }, context);
+    openFilesRowMenu(conflictFileLook, { x: 11, y: 12 }, context);
+
+    assert.strictEqual(pathAsks.length, 4);
+    assert.strictEqual(
+      pathAsks[0].path,
+      '/repo/app/src/test/src/tools/commander/main',
+    );
+    assert.strictEqual(pathAsks[0].file, false);
+    const folderMenu = pathAsks[0].within?.(dummyPathItems) ?? [];
+    assert.deepStrictEqual(
+      folderMenu.map((item) => ('separator' in item ? '---' : item.label)),
+      [
+        strings.files.stage,
+        strings.files.discard,
+        '---',
+        strings.files.pathMenu,
+      ],
+    );
+    if (!('separator' in folderMenu[0])) {
+      folderMenu[0].onClick?.();
+    }
+    if (!('separator' in folderMenu[1])) {
+      folderMenu[1].onClick?.();
+    }
+    assert.deepStrictEqual(staged, [['app/src/test/src/tools/commander/main']]);
+    assert.deepStrictEqual(discards[0], {
+      kind: 'folder',
+      path: 'app/src/test/src/tools/commander/main',
+      trackedCount: 1,
+      untrackedCount: 1,
+    });
+
+    assert.strictEqual(pathAsks[1].path, '/repo/src/a.ts');
+    assert.strictEqual(pathAsks[1].file, true);
+    const fileMenu = pathAsks[1].within?.(dummyPathItems) ?? [];
+    assert.deepStrictEqual(
+      fileMenu.map((item) => ('separator' in item ? '---' : item.label)),
+      [strings.files.unstage, '---', strings.files.pathMenu],
+    );
+    if (!('separator' in fileMenu[0])) {
+      fileMenu[0].onClick?.();
+    }
+    assert.deepStrictEqual(unstaged, [['src/a.ts']]);
+
+    const untrackedMenu = pathAsks[2].within?.(dummyPathItems) ?? [];
+    assert.deepStrictEqual(
+      untrackedMenu.map((item) => ('separator' in item ? '---' : item.label)),
+      [
+        strings.files.stage,
+        strings.files.discard,
+        '---',
+        strings.files.pathMenu,
+      ],
+    );
+    if (!('separator' in untrackedMenu[1])) {
+      untrackedMenu[1].onClick?.();
+    }
+    assert.deepStrictEqual(discards[1], {
+      kind: 'file',
+      path: 'app/src/test/src/tools/commander/main/new.ts',
+      untracked: true,
+    });
+
+    const conflictMenu = pathAsks[3].within?.(dummyPathItems) ?? [];
+    assert.deepStrictEqual(
+      conflictMenu.map((item) => ('separator' in item ? '---' : item.label)),
+      [strings.files.stage, '---', strings.files.pathMenu],
+    );
+
+    const nestedRepoLook: FileRowLook = {
+      kind: 'file',
+      key: 'unstaged:file:subrepo/',
+      area: 'unstaged',
+      selected: false,
+      name: 'subrepo/',
+      path: 'subrepo/',
+      root: '/repo',
+      depth: 0,
+      change: fileChange('subrepo/', { status: 'U' }),
+    };
+    const submoduleLook: FileRowLook = {
+      kind: 'file',
+      key: 'unstaged:file:libs/sub',
+      area: 'unstaged',
+      selected: false,
+      name: 'sub',
+      path: 'libs/sub',
+      root: '/repo/libs',
+      depth: 1,
+      change: fileChange('libs/sub', { submodule: true }),
+    };
+    openFilesRowMenu(nestedRepoLook, { x: 13, y: 14 }, context);
+    openFilesRowMenu(submoduleLook, { x: 15, y: 16 }, context);
+    assert.deepStrictEqual(
+      (pathAsks[4].within?.(dummyPathItems) ?? []).map((item) =>
+        'separator' in item ? '---' : item.label,
+      ),
+      [strings.files.stage, '---', strings.files.pathMenu],
+    );
+    assert.deepStrictEqual(
+      (pathAsks[5].within?.(dummyPathItems) ?? []).map((item) =>
+        'separator' in item ? '---' : item.label,
+      ),
+      [strings.files.stage, '---', strings.files.pathMenu],
+    );
+  });
+
+  test('opens the path menu directly on commits and unchanged files, targeting clicked compacted folder segments, and opens no menu on commit headers', () => {
+    const commitHash = '0123456789abcdef0123456789abcdef01234567';
+    const { context, pathAsks } = harness({ hash: commitHash });
+
+    assert.strictEqual(
+      openFilesRowMenu(
+        {
+          kind: 'header',
+          key: 'changes',
+          area: undefined,
+          selected: true,
+          text: strings.files.allChanges,
+        },
+        { x: 0, y: 0 },
+        context,
+      ),
+      false,
+    );
+
+    assert.strictEqual(
+      openFilesRowMenu(
+        {
+          kind: 'folder',
+          key: 'folder:app/src/tools',
+          area: undefined,
+          selected: false,
+          name: 'app/src/tools',
+          path: 'app/src/tools',
+          root: '/repo',
+          depth: 0,
+          open: true,
+          changed: true,
+          dimmed: false,
+        },
+        { x: 1, y: 2 },
+        context,
+        { whole: '/repo/app/src', file: false },
+      ),
+      true,
+    );
+    assert.strictEqual(pathAsks[0]?.path, '/repo/app/src');
+    assert.strictEqual(pathAsks[0]?.file, false);
+    assert.strictEqual(pathAsks[0]?.within, undefined);
+
+    const wt = harness();
+    openFilesRowMenu(
+      {
+        kind: 'file',
+        key: 'unstaged:file:clean.ts',
+        area: 'unstaged',
+        selected: false,
+        name: 'clean.ts',
+        path: 'clean.ts',
+        root: '/repo',
+        depth: 0,
+        change: undefined,
+      },
+      { x: 1, y: 2 },
+      wt.context,
+    );
+    assert.strictEqual(wt.pathAsks[0]?.within, undefined);
+  });
+});

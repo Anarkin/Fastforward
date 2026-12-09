@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from 'react';
 import { DiffCells, type CellsShown, type PaneBox } from './cells';
+import type { DiffRowSelection } from './contextHit';
 import type { SidewaysShown } from './sidewaysShown';
 
 function paneBoxes(list: Element): PaneBox[] {
@@ -25,6 +26,7 @@ export function useDiffCells(
   readonly spacer: RefObject<HTMLDivElement | null>;
   readonly host: (pane: number) => RefCallback<HTMLDivElement>;
   readonly selectAll: () => void;
+  readonly selection: () => DiffRowSelection | undefined;
 } {
   const spacer = useRef<HTMLDivElement>(null);
   const hosts = useRef<HTMLDivElement[]>([]);
@@ -75,5 +77,6 @@ export function useDiffCells(
     [],
   );
   const selectAll = useCallback(() => cells.current?.selectAll(), []);
-  return { spacer, host, selectAll };
+  const selection = useCallback(() => cells.current?.selection(), []);
+  return { spacer, host, selectAll, selection };
 }

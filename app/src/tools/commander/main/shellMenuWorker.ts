@@ -40,7 +40,7 @@ function showAsked(
       continue;
     }
     try {
-      menus.show(Buffer.from(ask.owner), ask.files, ask.at, ask.extended);
+      menus.show(Buffer.from(ask.owner), ask.files, ask.at);
       answer(port, { shown: ask.id });
     } catch (error) {
       answer(port, { shown: ask.id, failed: messageOf(error) });

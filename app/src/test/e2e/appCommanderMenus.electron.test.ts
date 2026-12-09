@@ -387,7 +387,7 @@ suite('App commander', () => {
   });
 
   test.skipIf(process.platform !== 'win32')(
-    'shows the menu of the app for a file right-clicked, selecting it, for the folder shown on .., and for the file selected on Shift+F10, the menu of Windows from its last item or straight away on Shift and a right click, with the commands Explorer shows, and goes on once that menu is closed',
+    'shows the menu of the app for a file right-clicked, selecting it, for the folder shown on .., and for the file selected on Shift+F10, the menu of Windows from its last item, with the commands Explorer shows, and goes on once that menu is closed',
     async () => {
       const file = path.join(opened, 'menu.txt');
       fs.writeFileSync(file, 'menu\n');
@@ -465,18 +465,6 @@ suite('App commander', () => {
         );
         await page.keyboard.press('Escape');
         await appMenu.waitFor({ state: 'detached' });
-
-        const clicking = clickLine(page, right(), menuRow, {
-          button: 'right',
-          modifiers: ['Shift'],
-        });
-        await waitFor(
-          () => shown() !== null,
-          'the menu of Windows on Shift and a right click',
-        );
-        await closeWindowsMenu('the menu to close again');
-        await clicking;
-        assert.strictEqual(await appMenu.count(), 0);
 
         await page.keyboard.press('Shift+F10');
         await appMenu.waitFor();

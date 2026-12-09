@@ -14,12 +14,7 @@ import {
 } from './shellMenuAsks';
 
 export interface ShellMenuThread {
-  show(
-    owner: Buffer,
-    files: readonly string[],
-    at: Point,
-    extended: boolean,
-  ): Promise<void>;
+  show(owner: Buffer, files: readonly string[], at: Point): Promise<void>;
   close(): void;
 }
 
@@ -122,9 +117,9 @@ export function shellMenuThread(
   };
 
   return {
-    show: async (owner, files, at, extended) => {
+    show: async (owner, files, at) => {
       const id = (asked += 1);
-      const ask: ShellMenuAsk = { id, owner: [...owner], files, at, extended };
+      const ask: ShellMenuAsk = { id, owner: [...owner], files, at };
       const first = await serve(ask);
       const served =
         'ended' in first && first.untaken ? await serve(ask) : first;

@@ -50,13 +50,11 @@ suite('The parts of a path', () => {
         path: 'C:\\repo\\src',
         file: false,
         at: { x: 10, y: 20 },
-        extended: false,
       },
       {
         path: 'C:\\repo\\src\\a.ts',
         file: true,
         at: { x: 0, y: 0 },
-        extended: true,
       },
     ]);
     assert.strictEqual(held, 0);

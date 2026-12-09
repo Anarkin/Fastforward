@@ -376,7 +376,6 @@ suite('Commander tool in flat view', () => {
         names,
         x: 1,
         y: 2,
-        extended: false,
       });
 
     await menu([`${under('photos')}cat.jpg`]);

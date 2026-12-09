@@ -148,7 +148,6 @@ export const commanderToHostDecoder = tagged(
     names: namesSchema,
     x: count(),
     y: count(),
-    extended: flag(),
   }),
   typed('delete', {
     ...paneFields,

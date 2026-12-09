@@ -9,7 +9,6 @@ export interface PathMenuAsk {
   readonly path: string;
   readonly file: boolean;
   readonly at: { readonly x: number; readonly y: number };
-  readonly extended: boolean;
   readonly version?: PathVersion;
   readonly within?: (
     items: readonly ContextMenuItem[],

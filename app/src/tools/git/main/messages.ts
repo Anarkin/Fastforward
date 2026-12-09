@@ -20,6 +20,8 @@ import type { CommitNavigation } from './commitNavigation';
 import type { Selections } from './selections';
 import type { FileViews } from './fileViews';
 import type { Refreshes } from './refreshes';
+import type { Staging } from './staging';
+import type { Committing } from './committing';
 
 export interface GitMessageDeps {
   readonly storage: GitStorage;
@@ -41,6 +43,8 @@ export interface GitMessageDeps {
   readonly selections: Selections;
   readonly fileViews: FileViews;
   readonly refreshes: Refreshes;
+  readonly staging: Staging;
+  readonly committing: Committing;
   readonly save: (saving: Promise<void>) => void;
 }
 
@@ -207,6 +211,8 @@ export class GitMessages {
       commitSearch,
       selections,
       fileViews,
+      staging,
+      committing,
     } = this.deps;
     const context = await contexts.context(session);
     if (!context) {
@@ -264,6 +270,17 @@ export class GitMessages {
       case 'prefetchTexts':
       case 'loadFileDiff':
         await selections.receive(context, message);
+        break;
+      case 'stage':
+      case 'unstage':
+      case 'stageLines':
+      case 'discard':
+      case 'discardLines':
+        await staging.receive(context, message);
+        break;
+      case 'loadCommitInfo':
+      case 'commit':
+        await committing.receive(context, message, picked);
         break;
       case 'viewFile':
         await fileViews.viewFile(

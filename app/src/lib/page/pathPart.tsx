@@ -1,8 +1,6 @@
 import { useContext, type ReactNode } from 'react';
 import type { ShownPart } from './pathLooks';
 import { PathMenuContext } from './pathMenu';
-import { keymap } from './keymap';
-import { clicked } from '../shared/keymap';
 
 export function PathPart({
   part,
@@ -33,7 +31,6 @@ export function PathPart({
                 path: part.whole,
                 file: part.file,
                 at: { x: event.clientX, y: event.clientY },
-                extended: clicked(keymap.systemMenu, event) !== undefined,
               });
             }
           : undefined

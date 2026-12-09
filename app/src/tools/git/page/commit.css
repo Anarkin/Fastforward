@@ -1,0 +1,72 @@
+.commit-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted-foreground);
+}
+
+.commit-target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commit-target.conflict {
+  color: var(--color-error-foreground);
+}
+
+.commit-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.commit-count.over {
+  color: var(--color-error-foreground);
+}
+
+.prompt-input.commit-message {
+  height: 16lh;
+  max-height: 60vh;
+  padding: 6px 8px;
+  overflow-y: auto;
+  font-family: var(--monospace-font-family);
+  font-size: var(--monospace-font-size);
+  letter-spacing: calc(var(--text-advance) - 1ch);
+  line-height: var(--text-row-height);
+  resize: none;
+  --scrollbar-background: color-mix(
+    in srgb,
+    var(--color-foreground) 14%,
+    var(--color-background)
+  );
+  --scrollbar-track-background: color-mix(
+    in srgb,
+    var(--color-panel-background) 45%,
+    var(--color-background)
+  );
+}
+
+.commit-options {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.commit-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.commit-option.disabled {
+  opacity: var(--muted-opacity);
+}
+
+.commit-problem {
+  overflow-y: auto;
+  max-height: 10lh;
+  white-space: pre-wrap;
+  user-select: text;
+}

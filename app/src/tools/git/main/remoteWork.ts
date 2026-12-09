@@ -4,6 +4,7 @@ import type { CommitNavigation } from './commitNavigation';
 import type { Refreshes } from './refreshes';
 import type { GitStorage } from './storage';
 import type { Context, Fetching, GitCore, RunningOn } from './tabContext';
+import type { WorktreeQueue } from './worktreeQueue';
 
 export interface RemoteAccess {
   readonly log: Log;
@@ -16,6 +17,7 @@ export interface RemoteAccess {
   readonly quitting: AbortController;
   readonly repositories: Map<string, string>;
   readonly remoteWork: RemoteWork;
+  readonly worktreeQueue: WorktreeQueue;
 }
 
 export class RemoteWork {

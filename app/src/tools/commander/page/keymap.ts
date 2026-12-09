@@ -178,9 +178,6 @@ export const commanderKeymap = {
     'Shift+F10': true,
     ContextMenu: true,
   }),
-  systemMenu: bind('Operations', strings.actions.systemMenu, {
-    'Shift+RightClick': true,
-  }),
   view: bind('Viewing', strings.actions.viewFile, { F3: true }),
   edit: bind('Viewing', strings.actions.editFile, { F4: true }),
   compare: bind('Viewing', strings.actions.compareFiles, {

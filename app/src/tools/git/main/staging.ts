@@ -1,0 +1,313 @@
+import type { Log } from '../../../lib/main/log';
+import { strings } from '../../../lib/shared/strings';
+import {
+  workingTreeHash,
+  type ChangeArea,
+  type TabMessage,
+} from '../shared/protocol';
+import {
+  applyLineSelection,
+  stageAll,
+  stagePaths,
+  unstageAll,
+  unstagePaths,
+} from './indexOps';
+import {
+  discardAllChanges,
+  discardAllUnstaged,
+  discardLineSelection,
+  discardUnstagedPaths,
+} from './discardOps';
+import { reportFailure } from './operations';
+import type { Refreshes } from './refreshes';
+import { nextFileAfterStaging } from './stagingSelection';
+import type { Context, GitCore } from './tabContext';
+import type { WorkingTree } from './workingTree';
+import type { WorktreeQueue } from './worktreeQueue';
+
+export type StagingMessage = Extract<
+  TabMessage,
+  {
+    readonly type:
+      'stage' | 'unstage' | 'stageLines' | 'discard' | 'discardLines';
+  }
+>;
+
+interface KeptSelection {
+  readonly area: ChangeArea;
+  readonly path: string;
+  readonly before: readonly string[];
+}
+
+function areaPaths(
+  workingTree: WorkingTree,
+  area: ChangeArea,
+): readonly string[] {
+  const list =
+    area === 'staged' ? (workingTree.staged ?? []) : workingTree.files;
+  return list.map((file) => file.path);
+}
+
+function unstageTargets(context: Context, paths: readonly string[]): string[] {
+  const expanded = new Set<string>();
+  for (const raw of paths) {
+    const target = raw.replace(/\/+$/, '');
+    if (target === '') {
+      continue;
+    }
+    expanded.add(target);
+    const prefix = `${target}/`;
+    for (const file of context.tab.stagedFiles.values()) {
+      if (
+        file.oldPath !== undefined &&
+        (file.path === target || file.path.startsWith(prefix))
+      ) {
+        expanded.add(file.oldPath);
+      }
+    }
+  }
+  return [...expanded];
+}
+
+export class Staging {
+  constructor(
+    private readonly log: Log,
+    private readonly refreshes: Refreshes,
+    private readonly core: GitCore,
+    private readonly queue: WorktreeQueue,
+    private readonly trashItem: (file: string) => Promise<void>,
+  ) {}
+
+  receive(context: Context, message: StagingMessage): Promise<void> {
+    return this.queue.run(context.tab, () => this.handle(context, message));
+  }
+
+  private keptSelection(context: Context): KeptSelection | undefined {
+    const { hash, area, path } = context.tab;
+    if (hash !== workingTreeHash || area === undefined || path === undefined) {
+      return undefined;
+    }
+    const map =
+      area === 'staged' ? context.tab.stagedFiles : context.tab.changedFiles;
+    if (!map.has(path)) {
+      return undefined;
+    }
+    return { area, path, before: [...map.keys()] };
+  }
+
+  private async refreshAfter(
+    context: Context,
+    kept: KeptSelection | undefined,
+  ): Promise<void> {
+    await this.refreshes.refreshWorkingTreeWith(context, (workingTree) => {
+      if (
+        kept === undefined ||
+        context.tab.hash !== workingTreeHash ||
+        context.tab.area !== kept.area ||
+        context.tab.path !== kept.path
+      ) {
+        return;
+      }
+      const nextPath = nextFileAfterStaging(
+        kept.before,
+        areaPaths(workingTree, kept.area),
+        kept.path,
+      );
+      if (nextPath !== kept.path) {
+        context.tab.path = nextPath;
+        this.core.rememberSelection(context);
+        context.post({
+          type: 'fileSelected',
+          hash: workingTreeHash,
+          path: nextPath,
+          area: kept.area,
+        });
+      }
+    });
+  }
+
+  private async handle(
+    context: Context,
+    message: StagingMessage,
+  ): Promise<void> {
+    const notify = this.core.notify(context);
+    const kept = this.keptSelection(context);
+    switch (message.type) {
+      case 'stage': {
+        try {
+          if (message.paths === undefined) {
+            await stageAll(context.gitPath, context.root);
+          } else {
+            await stagePaths(context.gitPath, context.root, message.paths);
+          }
+        } catch (error) {
+          reportFailure(
+            this.log,
+            notify,
+            strings.log.stageFailed,
+            strings.messages.couldNotStage,
+            error,
+          );
+          return;
+        }
+        await this.refreshAfter(context, kept);
+        return;
+      }
+      case 'unstage': {
+        try {
+          if (message.paths === undefined) {
+            await unstageAll(context.gitPath, context.root);
+          } else {
+            await unstagePaths(
+              context.gitPath,
+              context.root,
+              unstageTargets(context, message.paths),
+            );
+          }
+        } catch (error) {
+          reportFailure(
+            this.log,
+            notify,
+            strings.log.unstageFailed,
+            strings.messages.couldNotUnstage,
+            error,
+          );
+          return;
+        }
+        await this.refreshAfter(context, kept);
+        return;
+      }
+      case 'stageLines': {
+        const unstaging = message.area === 'staged';
+        const oldPath = unstaging
+          ? context.tab.stagedFiles.get(message.path)?.oldPath
+          : undefined;
+        try {
+          const result = await applyLineSelection(
+            context.gitPath,
+            context.root,
+            {
+              path: message.path,
+              oldPath,
+              area: message.area,
+              selection: {
+                removed: new Set(message.removed),
+                added: new Set(message.added),
+              },
+              ...(message.oldBlob !== undefined || message.newBlob !== undefined
+                ? { blobs: { old: message.oldBlob, new: message.newBlob } }
+                : {}),
+            },
+          );
+          if (result === 'stale') {
+            notify(
+              'info',
+              unstaging
+                ? strings.messages.fileChangedBeforeUnstaging(message.path)
+                : strings.messages.fileChangedBeforeStaging(message.path),
+            );
+          } else if (result === 'empty') {
+            notify(
+              'info',
+              strings.messages.linesChangedWithWhitespace(message.path),
+            );
+          }
+        } catch (error) {
+          reportFailure(
+            this.log,
+            notify,
+            unstaging
+              ? strings.log.unstageLinesFailed(message.path)
+              : strings.log.stageLinesFailed(message.path),
+            unstaging
+              ? strings.messages.couldNotUnstage
+              : strings.messages.couldNotStage,
+            error,
+          );
+          return;
+        }
+        await this.refreshAfter(context, kept);
+        return;
+      }
+      case 'discard': {
+        try {
+          if (message.paths !== undefined) {
+            await discardUnstagedPaths(
+              context.gitPath,
+              context.root,
+              message.paths,
+              this.trashItem,
+            );
+          } else if (message.scope === 'all') {
+            await discardAllChanges(
+              context.gitPath,
+              context.root,
+              this.trashItem,
+            );
+          } else {
+            await discardAllUnstaged(
+              context.gitPath,
+              context.root,
+              this.trashItem,
+            );
+          }
+        } catch (error) {
+          reportFailure(
+            this.log,
+            notify,
+            strings.log.discardFailed,
+            strings.messages.couldNotDiscard,
+            error,
+          );
+          await this.refreshAfter(context, kept);
+          return;
+        }
+        await this.refreshAfter(context, kept);
+        return;
+      }
+      case 'discardLines': {
+        try {
+          const result = await discardLineSelection(
+            context.gitPath,
+            context.root,
+            {
+              path: message.path,
+              selection: {
+                removed: new Set(message.removed),
+                added: new Set(message.added),
+              },
+              ...(message.oldBlob !== undefined || message.newBlob !== undefined
+                ? { blobs: { old: message.oldBlob, new: message.newBlob } }
+                : {}),
+            },
+            this.trashItem,
+          );
+          if (result === 'stale') {
+            notify(
+              'info',
+              strings.messages.fileChangedBeforeDiscarding(message.path),
+            );
+          } else if (result === 'empty') {
+            notify(
+              'info',
+              strings.messages.linesChangedWithWhitespace(message.path),
+            );
+          }
+        } catch (error) {
+          reportFailure(
+            this.log,
+            notify,
+            strings.log.discardLinesFailed(message.path),
+            strings.messages.couldNotDiscard,
+            error,
+          );
+          return;
+        }
+        await this.refreshAfter(context, kept);
+        return;
+      }
+      default:
+        return message satisfies never;
+    }
+  }
+}

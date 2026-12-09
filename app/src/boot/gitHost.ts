@@ -1,4 +1,4 @@
-import { clipboard } from 'electron';
+import { clipboard, shell } from 'electron';
 import type { Log } from '../lib/main/log';
 import { strings } from '../lib/shared/strings';
 import type { UserSettings } from '../shell/main/userSettings';
@@ -61,6 +61,7 @@ export function gitToolOf({
         return chosen.canceled ? undefined : chosen.filePaths[0];
       },
       clipboardText: () => clipboard.readText(),
+      trashItem: (file) => shell.trashItem(file),
       patterns,
     },
   );

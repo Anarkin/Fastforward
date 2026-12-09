@@ -15,7 +15,6 @@ import { sameRoot } from '../../../lib/main/paths';
 import {
   type Context,
   type Fetched,
-  type TabWork,
   notInHistory,
   refsAlone,
   whileRunning,
@@ -38,8 +37,6 @@ export type RemoteMessage = Extract<
 >;
 
 export class Remotes {
-  private readonly movingHead = new WeakMap<TabWork, Promise<void>>();
-
   constructor(
     private readonly access: RemoteAccess,
     private readonly fetches: Fetches,
@@ -191,7 +188,7 @@ export class Remotes {
   }
 
   async push(context: Context): Promise<void> {
-    await (this.movingHead.get(context.tab) ?? Promise.resolve());
+    await this.access.worktreeQueue.wait(context.tab);
     const head = await readHead(context.gitPath, context.root).catch(
       () => undefined,
     );
@@ -302,17 +299,7 @@ export class Remotes {
     context: Context,
     work: () => Promise<T>,
   ): Promise<T> {
-    const { tab } = context;
-    const current = this.movingHead.get(tab) ?? Promise.resolve();
-    const moving = current.then(work);
-    this.movingHead.set(
-      tab,
-      moving.then(
-        () => undefined,
-        () => undefined,
-      ),
-    );
-    return moving;
+    return this.access.worktreeQueue.run(context.tab, work);
   }
 
   async pushBranch(context: Context, name: string): Promise<void> {

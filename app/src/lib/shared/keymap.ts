@@ -304,8 +304,18 @@ export function composes(event: object): boolean {
 
 const rightButton = 2;
 
-export function menuFromKeyboard(event: { readonly button: number }): boolean {
-  return event.button !== rightButton;
+export function menuFromKeyboard(event: {
+  readonly button: number;
+  readonly ctrlKey?: boolean;
+  readonly pointerType?: string;
+}): boolean {
+  if (event.button === rightButton) {
+    return false;
+  }
+  if (event.pointerType !== undefined && event.pointerType !== '') {
+    return false;
+  }
+  return event.ctrlKey !== true;
 }
 
 export function pressedAlone(press: Modifiers): boolean {

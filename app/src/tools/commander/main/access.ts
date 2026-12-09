@@ -70,7 +70,6 @@ export interface CommanderAccess {
   readonly shellMenu?: (
     files: readonly string[],
     at: { readonly x: number; readonly y: number },
-    extended: boolean,
   ) => Promise<void>;
   readonly connectTransfer: ConnectTransfer;
   readonly archives?: ArchiveAccess;

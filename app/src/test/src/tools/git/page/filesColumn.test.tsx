@@ -9,6 +9,7 @@ import {
   type SearchOptions,
 } from '../../../../../lib/shared/searchOptions';
 import {
+  workingTreeHash,
   type ChangeArea,
   type FileChange,
   type GitToHost,
@@ -179,7 +180,7 @@ function changesRows(shown: Shown, post?: (message: GitToHost) => void) {
 function startButton(column: React.ReactNode, title: string) {
   assert.ok(
     isValidElement<{
-      start: React.ReactElement<{
+      actions: React.ReactElement<{
         children: React.ReactElement<{
           'data-tip': string;
           disabled?: boolean;
@@ -188,7 +189,7 @@ function startButton(column: React.ReactNode, title: string) {
       }>;
     }>(column),
   );
-  const found = column.props.start.props.children.find(
+  const found = column.props.actions.props.children.find(
     (each) => each.props['data-tip'] === title,
   );
   assert.ok(found, title);
@@ -294,10 +295,10 @@ suite('Files column', () => {
       const store = filesStore({ hash: undefined, showAll });
       const column = filesOf(store);
       assert.ok(
-        isValidElement<{ title?: string; start: React.ReactElement }>(column),
+        isValidElement<{ title?: string; actions: React.ReactElement }>(column),
       );
       assert.strictEqual(column.props.title, undefined);
-      const html = renderToStaticMarkup(column.props.start);
+      const html = renderToStaticMarkup(column.props.actions);
       const toggle = tagWith(
         html,
         'data-tip="Show All Files"',
@@ -308,11 +309,29 @@ suite('Files column', () => {
       assert.ok(
         isValidElement<{
           children: React.ReactElement<{ onClick: () => void }>[];
-        }>(column.props.start),
+        }>(column.props.actions),
       );
-      column.props.start.props.children[0].props.onClick();
+      column.props.actions.props.children[0].props.onClick();
       assert.strictEqual(store.getState().showAllFiles, !showAll);
     }
+  });
+
+  test('shows the Commit button in its bar only when the working tree is selected, opening the commit dialog on click', () => {
+    const commitColumn = filesOf(filesStore({ hash: 'abc1234' }));
+    assert.ok(isValidElement<{ start?: React.ReactElement }>(commitColumn));
+    assert.strictEqual(commitColumn.props.start, undefined);
+
+    const store = filesStore({ hash: workingTreeHash });
+    const workingColumn = filesOf(store);
+    assert.ok(
+      isValidElement<{
+        start?: React.ReactElement<{ onClick: () => void }>;
+      }>(workingColumn),
+    );
+    assert.ok(workingColumn.props.start !== undefined);
+    assert.match(renderToStaticMarkup(workingColumn.props.start), />Commit</);
+    workingColumn.props.start.props.onClick();
+    assert.strictEqual(store.getState().commitOpen, true);
   });
 
   test('shows that nothing changed only once loaded, while it lists no file', () => {

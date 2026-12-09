@@ -436,11 +436,11 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Status
 - ✅ Staged and unstaged apart
 - ✅ Symbolic links
+- ✅ Stage and unstage files — Files, folders, and all staged or unstaged changes
+- ✅ Stage hunks or lines — Line, selection, or hunk in the staged and unstaged diff views
+- ✅ Discard changes — Unstaged files, folders, lines, hunks, or all changes, with confirmation
+- ✅ Remove untracked files — Moves untracked files to the OS Recycle Bin or Trash when discarded
 - ❌ Ignored files
-- ❌ Stage and unstage files — The staged and unstaged views are read-only
-- ❌ Stage hunks or lines
-- ❌ Discard changes
-- ❌ Remove untracked files
 - ❌ Ignore a file
 - ❌ Stop tracking a file
 - ❌ Hide local edits
@@ -448,15 +448,15 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 ### Committing
 
-- ❌ Commit
-- ❌ Message editor
-- ❌ Amend
+- ✅ Commit
+- ✅ Message editor — Multiline editor with first-line count and draft kept per worktree
+- ✅ Amend
+- ✅ Commit hooks — Runs git hooks by default, with an option to bypass them
+- ✅ Commit templates — Pre-fills from commit.template, MERGE_MSG, or SQUASH_MSG
 - ❌ Sign commits
 - ❌ Verify signatures
 - ❌ Trailers
 - ❌ Fixup and squash commits
-- ❌ Commit hooks — The hooks git runs on checkout, pull and push do run
-- ❌ Commit templates
 
 ### History and graph
 

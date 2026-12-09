@@ -459,9 +459,12 @@ suite('Keymap', () => {
     }
   });
 
-  test('tells a menu opened from the keyboard from one opened by the right button', () => {
+  test('tells a menu opened from the keyboard from one opened by the right button or macOS Control+Click', () => {
     assert.ok(menuFromKeyboard({ button: 0 }));
+    assert.ok(menuFromKeyboard({ button: 0, ctrlKey: false, pointerType: '' }));
     assert.ok(!menuFromKeyboard({ button: 2 }));
+    assert.ok(!menuFromKeyboard({ button: 0, ctrlKey: true }));
+    assert.ok(!menuFromKeyboard({ button: 0, pointerType: 'mouse' }));
   });
 
   test('tells a key pressed alone, or with Shift, from one pressed with Ctrl, Cmd or Alt', () => {

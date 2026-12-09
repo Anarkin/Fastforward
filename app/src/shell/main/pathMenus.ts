@@ -25,7 +25,6 @@ export interface PathMenuHost {
   shellMenu?(
     files: readonly string[],
     at: { readonly x: number; readonly y: number },
-    extended: boolean,
   ): Promise<void>;
 }
 
@@ -68,7 +67,7 @@ async function followLink(
 
 export async function runPathCommand(
   page: Page,
-  { path, command, x, y, extended }: Extract<ToHost, { type: 'pathCommand' }>,
+  { path, command, x, y }: Extract<ToHost, { type: 'pathCommand' }>,
   host: PathMenuHost,
   tools: Pick<Tools, 'terminal' | 'git' | 'commander' | 'diff' | 'canvas'>,
   opening: PathOpening,
@@ -142,10 +141,9 @@ export async function runPathCommand(
     (facts.kind === 'folder' || facts.kind === 'file') &&
     Number.isFinite(x) &&
     Number.isFinite(y) &&
-    typeof extended === 'boolean' &&
     x !== undefined &&
     y !== undefined
   ) {
-    await host.shellMenu?.([path], { x, y }, extended);
+    await host.shellMenu?.([path], { x, y });
   }
 }

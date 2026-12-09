@@ -198,7 +198,6 @@ suite('Commander menu on a side', () => {
           names: [],
           x: 10,
           y: 20,
-          extended: false,
         },
       ]);
     });
@@ -308,23 +307,6 @@ suite('Commander menu on a side', () => {
       assert.deepStrictEqual(shownGit(), [false, [], []]);
       receive(settings(false));
       assert.deepStrictEqual(shownGit(), withGit);
-    });
-  });
-
-  test('shows the extended menu of Windows straight away on Shift and a right click, of the folder shown on the empty space', async () => {
-    await inPane(async ({ main, rightClick, menu, posted }) => {
-      rightClick(rowNamed(main, 'notes'), true);
-      rightClick(main.querySelector('.column-body'), true);
-
-      assert.deepStrictEqual(menu(), []);
-      assert.deepStrictEqual(
-        posted.map((message) =>
-          message.type === 'shellMenu'
-            ? `${message.names.join()} ${message.extended}`
-            : message.type,
-        ),
-        ['notes.txt true', ' true'],
-      );
     });
   });
 });

@@ -27,7 +27,20 @@ import {
   type GitSource,
   type GitState,
 } from './state';
-import { commitsShownOf, detachedHead, folderViewOf } from './selectors';
+import {
+  canSubmitCommit,
+  commitTargetSummary,
+  emptyCommitDraft,
+  withCommitAmend,
+  withCommitMessage,
+  withCommitNoVerify,
+} from './commitDraft';
+import {
+  commitDraftOf,
+  commitsShownOf,
+  detachedHead,
+  folderViewOf,
+} from './selectors';
 import { diffSlice } from '../../../components/diff/page/slice';
 import { withRecent } from '../../../lib/page/recentPlaces';
 import { collected } from './collections';
@@ -545,6 +558,40 @@ export function createGitStore(
           post({ type: 'initInside', folder: initAsked.folder });
         }
       },
+      askDiscard: (ask) => set({ discardAsked: ask }),
+      answerDiscard: (confirmed) => {
+        const { discardAsked } = get();
+        set({ discardAsked: undefined });
+        if (!confirmed || discardAsked === undefined) {
+          return;
+        }
+        switch (discardAsked.kind) {
+          case 'file':
+          case 'folder':
+            postTab({ type: 'discard', paths: [discardAsked.path] });
+            return;
+          case 'all':
+            postTab({ type: 'discard', scope: discardAsked.scope });
+            return;
+          case 'lines':
+            postTab({
+              type: 'discardLines',
+              path: discardAsked.path,
+              removed: discardAsked.removed,
+              added: discardAsked.added,
+              ...(discardAsked.oldBlob === undefined
+                ? {}
+                : { oldBlob: discardAsked.oldBlob }),
+              ...(discardAsked.newBlob === undefined
+                ? {}
+                : { newBlob: discardAsked.newBlob }),
+            });
+            return;
+          default: {
+            discardAsked satisfies never;
+          }
+        }
+      },
       closeClone: () => {
         set((state) => ({ clone: { ...state.clone, view: undefined } }));
         post({ type: 'closeClone' });
@@ -567,6 +614,139 @@ export function createGitStore(
           ),
         })),
       checkout: (target) => postTab({ type: 'checkout', target }),
+      stage: (paths) =>
+        postTab({
+          type: 'stage',
+          ...(paths === undefined ? {} : { paths }),
+        }),
+      unstage: (paths) =>
+        postTab({
+          type: 'unstage',
+          ...(paths === undefined ? {} : { paths }),
+        }),
+      stageLines: ({ path, area, removed, added, oldBlob, newBlob }) =>
+        postTab({
+          type: 'stageLines',
+          path,
+          area,
+          removed,
+          added,
+          ...(oldBlob === undefined ? {} : { oldBlob }),
+          ...(newBlob === undefined ? {} : { newBlob }),
+        }),
+      openCommit: () => {
+        if (get().tab.root === undefined) {
+          return;
+        }
+        set((state) => ({
+          commitOpen: true,
+          tab: {
+            ...state.tab,
+            commitInfo: undefined,
+            commitError: undefined,
+          },
+        }));
+        postTab({ type: 'loadCommitInfo' });
+      },
+      closeCommit: () =>
+        set((state) => ({
+          commitOpen: false,
+          tab:
+            state.tab.commitError === undefined
+              ? state.tab
+              : { ...state.tab, commitError: undefined },
+        })),
+      setCommitMessage: (message) =>
+        set((state) => ({
+          tab:
+            state.tab.commitError === undefined
+              ? state.tab
+              : { ...state.tab, commitError: undefined },
+          worktreeStates: updateWorktreeState(
+            state.worktreeStates,
+            state.tab.root,
+            (existing) => ({
+              ...existing,
+              commitDraft: withCommitMessage(
+                existing.commitDraft ?? emptyCommitDraft,
+                message,
+              ),
+            }),
+          ),
+        })),
+      setCommitAmend: (amend) =>
+        set((state) => ({
+          tab:
+            state.tab.commitError === undefined
+              ? state.tab
+              : { ...state.tab, commitError: undefined },
+          worktreeStates: updateWorktreeState(
+            state.worktreeStates,
+            state.tab.root,
+            (existing) => ({
+              ...existing,
+              commitDraft: withCommitAmend(
+                existing.commitDraft ?? emptyCommitDraft,
+                amend,
+                state.tab.commitInfo?.headMessage,
+                state.tab.commitInfo?.prefillMessage,
+              ),
+            }),
+          ),
+        })),
+      setCommitNoVerify: (noVerify) =>
+        set((state) => ({
+          tab:
+            state.tab.commitError === undefined
+              ? state.tab
+              : { ...state.tab, commitError: undefined },
+          worktreeStates: updateWorktreeState(
+            state.worktreeStates,
+            state.tab.root,
+            (existing) => ({
+              ...existing,
+              commitDraft: withCommitNoVerify(
+                existing.commitDraft ?? emptyCommitDraft,
+                noVerify,
+              ),
+            }),
+          ),
+        })),
+      submitCommit: () => {
+        const state = get();
+        if (state.tab.root === undefined) {
+          return;
+        }
+        const draft = commitDraftOf(state);
+        const summary = commitTargetSummary(state.tab.commitInfo, {
+          branch: state.tab.repository?.head,
+          headCommit: state.tab.repository?.headCommit,
+          stagedCount: state.tab.staged?.length ?? 0,
+        });
+        if (
+          !canSubmitCommit(
+            draft,
+            state.tab.commitInfo,
+            summary,
+            state.tab.committing,
+          )
+        ) {
+          return;
+        }
+        set((current) => ({
+          tab: {
+            ...current.tab,
+            committing: true,
+            commitError: undefined,
+          },
+        }));
+        postTab({
+          type: 'commit',
+          message: draft.text,
+          amend: draft.amend,
+          noVerify: draft.noVerify,
+        });
+      },
       toggleBookmark: (bookmark) =>
         get().changeBookmarks(toggleBookmark(get().bookmarks, bookmark)),
       menuItems: (target) => {

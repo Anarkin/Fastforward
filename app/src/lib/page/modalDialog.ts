@@ -3,7 +3,7 @@ import { keymap } from './keymap';
 import { keyPressed } from './shortcuts';
 
 const tabStops =
-  'button:not(:disabled), a[href], input:not(:disabled), [tabindex]:not([tabindex="-1"])';
+  'button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 function trapFocus(event: React.KeyboardEvent<HTMLElement>): void {
   const step = keyPressed(keymap.dialogFocus, event);

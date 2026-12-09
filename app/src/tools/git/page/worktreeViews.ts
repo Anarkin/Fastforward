@@ -3,6 +3,7 @@ import {
   diffPlaceScopeOf,
 } from '../../../components/diff/page/place';
 import type { GitSource, WorktreeState } from './state';
+import { hasCommitDraft } from './commitDraft';
 import { tabScopeOf } from './selectors';
 import { withoutWhere, withRecent } from '../../../lib/page/recentPlaces';
 import { withEntry } from '../../../lib/page/tabKeyed';
@@ -77,6 +78,9 @@ function worktreeViewOf(source: GitSource, root: string): WorktreeView {
   const commitFilter = kept?.commitFilter;
   const cursor = kept?.fileCursor;
   const pin = kept?.pinnedMessage;
+  const commitDraft = hasCommitDraft(kept?.commitDraft)
+    ? kept?.commitDraft
+    : undefined;
   const filesScrolls = lastOf(
     [...source.filesScrolls].filter(([view]) => rootOfView(view) === root),
   );
@@ -122,6 +126,17 @@ function worktreeViewOf(source: GitSource, root: string): WorktreeView {
     ...(focus !== undefined && { focus }),
     ...(places !== undefined && { places }),
     ...(language !== undefined && { language }),
+    ...(commitDraft !== undefined && {
+      commitDraft: {
+        text: commitDraft.text,
+        ...(commitDraft.savedDraft !== undefined && {
+          savedDraft: commitDraft.savedDraft,
+        }),
+        amend: commitDraft.amend,
+        noVerify: commitDraft.noVerify,
+        userEdited: commitDraft.userEdited,
+      },
+    }),
   };
 }
 
@@ -225,6 +240,17 @@ export function restoredWorktree(
       fileCursor: { ...view.cursor, from: view.cursor.from },
     }),
     ...(view.pin !== undefined && { pinnedMessage: view.pin }),
+    ...(view.commitDraft !== undefined && {
+      commitDraft: {
+        text: view.commitDraft.text,
+        ...(view.commitDraft.savedDraft !== undefined && {
+          savedDraft: view.commitDraft.savedDraft,
+        }),
+        amend: view.commitDraft.amend,
+        noVerify: view.commitDraft.noVerify,
+        userEdited: view.commitDraft.userEdited,
+      },
+    }),
   };
   return {
     worktreeStates: withEntry(
@@ -257,6 +283,7 @@ const keptWorktreeFields = [
   'fileFolds',
   'fileCursor',
   'pinnedMessage',
+  'commitDraft',
 ] as const satisfies readonly (keyof WorktreeState)[];
 
 function changedWorktreeRoots(

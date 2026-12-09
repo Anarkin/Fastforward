@@ -37,7 +37,7 @@ const show = (folder: string) => {
   assert.ok(thread !== undefined);
   return {
     thread,
-    shown: thread.show(Buffer.alloc(8), ['a.txt'], { x: 1, y: 2 }, false),
+    shown: thread.show(Buffer.alloc(8), ['a.txt'], { x: 1, y: 2 }),
   };
 };
 
@@ -89,21 +89,11 @@ suite('Thread of the menu of Windows', () => {
     );
     const thread = shellMenuThread(folder, folder);
     assert.ok(thread !== undefined);
-    const first = thread.show(
-      Buffer.alloc(8),
-      ['a.txt'],
-      { x: 1, y: 2 },
-      false,
-    );
+    const first = thread.show(Buffer.alloc(8), ['a.txt'], { x: 1, y: 2 });
     const refused = assert.rejects(first, /exit 0/);
     await new Promise((resolve) => setTimeout(resolve, 40));
     thread.close();
-    const second = thread.show(
-      Buffer.alloc(8),
-      ['b.txt'],
-      { x: 1, y: 2 },
-      false,
-    );
+    const second = thread.show(Buffer.alloc(8), ['b.txt'], { x: 1, y: 2 });
     await refused;
     await second;
     thread.close();
@@ -122,21 +112,11 @@ suite('Thread of the menu of Windows', () => {
     );
     const thread = shellMenuThread(folder, folder);
     assert.ok(thread !== undefined);
-    const first = thread.show(
-      Buffer.alloc(8),
-      ['a.txt'],
-      { x: 1, y: 2 },
-      false,
-    );
+    const first = thread.show(Buffer.alloc(8), ['a.txt'], { x: 1, y: 2 });
     const refusedFirst = assert.rejects(first, /exit 0/);
     await new Promise((resolve) => setTimeout(resolve, 40));
     thread.close();
-    const second = thread.show(
-      Buffer.alloc(8),
-      ['b.txt'],
-      { x: 1, y: 2 },
-      false,
-    );
+    const second = thread.show(Buffer.alloc(8), ['b.txt'], { x: 1, y: 2 });
     const refusedSecond = assert.rejects(second);
     thread.close();
     await refusedFirst;

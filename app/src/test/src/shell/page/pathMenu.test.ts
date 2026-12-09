@@ -22,7 +22,7 @@ function menuOf(
 ) {
   const done: string[] = [];
   const items = pathMenuItems(
-    { file: false, at: { x: 0, y: 0 }, extended: false, ...asked },
+    { file: false, at: { x: 0, y: 0 }, ...asked },
     found,
     platform,
     {
@@ -179,7 +179,6 @@ suite('The menu of a part of a path', () => {
           path: '/repo/src/a.ts',
           file: true,
           at: { x: 0, y: 0 },
-          extended: false,
           version: view === undefined ? {} : { view },
         },
         { copy: (text) => done.push(`copy ${text}`) },

@@ -1,6 +1,5 @@
 import { commanderKeymap } from './keymap';
 import { clicked, type Click } from '../../../lib/shared/keymap';
-import { parentFolder } from '../shared/protocol';
 import { type Side } from '../shared/sides';
 import { type IconSource } from '../shared/icons';
 import { type Row } from './listing';
@@ -10,7 +9,6 @@ import type { FileColors } from '../../../lib/page/fileColors';
 import { shownRowsOf } from './shownRows';
 import { useCommanderActions, useCommanderNow } from './store';
 import type { CommanderActions, CommanderState } from './state';
-import { menuOfClick } from './paneKeys';
 
 export interface PaneLook {
   readonly tab: string | undefined;
@@ -109,19 +107,8 @@ export function paneItemOf(
     onContextMenu: (event: Pressed) => {
       event.preventDefault();
       event.stopPropagation();
-      const at = { x: event.clientX, y: event.clientY };
       onSelect(row.key);
-      if (menuOfClick(event) === 'system') {
-        const { rows, marked: marks } = shown();
-        actions.shellMenu(
-          side,
-          row.key === parentFolder ? [] : pointedKeys(rows, row.key, marks),
-          at,
-          true,
-        );
-      } else {
-        onMenu(row.key, at);
-      }
+      onMenu(row.key, { x: event.clientX, y: event.clientY });
     },
   };
   const toggleMark = () => onMark([row.key], !shown().marked?.has(row.key));

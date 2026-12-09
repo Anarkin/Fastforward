@@ -250,7 +250,6 @@ export interface CommanderActions {
     side: Side,
     names: readonly string[],
     at: { readonly x: number; readonly y: number },
-    extended: boolean,
   ) => void;
   readonly askDelete: (
     side: Side,

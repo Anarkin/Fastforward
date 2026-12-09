@@ -2,7 +2,7 @@ import {
   isTextEncoding,
   type TextEncoding,
 } from '../../encodings/shared/textEncodings';
-import { linkMode } from '../../../lib/shared/changes';
+import { linkMode, submoduleMode } from '../../../lib/shared/changes';
 import { brokenLines } from '../../../lib/page/textLines';
 
 type LineKind = 'context' | 'added' | 'removed';
@@ -37,6 +37,7 @@ export interface DiffFile {
   readonly copied?: true;
   readonly similarity?: number;
   readonly link?: LinkTargets;
+  readonly submodule?: true;
   readonly encodings?: Encodings;
 }
 
@@ -300,6 +301,11 @@ export function parsePatch(patch: string): DiffFile[] {
       lacksNewline,
     } = parsed;
     const link = linkOf(parsed);
+    const submodule =
+      parsed.sideModes.old === submoduleMode ||
+      parsed.sideModes.new === submoduleMode ||
+      modes.old === submoduleMode ||
+      modes.new === submoduleMode;
     return {
       path,
       ...(oldPath === undefined ? {} : { oldPath }),
@@ -315,6 +321,7 @@ export function parsePatch(patch: string): DiffFile[] {
         ? {}
         : { noNewlineAtEnd: lacksNewline.old ? 'old' : 'new' }),
       ...(link ? { link } : {}),
+      ...(submodule ? { submodule: true as const } : {}),
       ...(encodings === undefined ? {} : { encodings }),
     };
   });

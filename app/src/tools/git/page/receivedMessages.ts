@@ -2,6 +2,7 @@ import type { CloneView } from '../shared/clone';
 import type { GitToWebview } from '../shared/protocol';
 import type { CloneTarget } from './cloneForm';
 import { widthsToLoad } from './columns';
+import { emptyCommitDraft, withCommitInfo } from './commitDraft';
 import { reduceTabView, type TabAction, type TabView } from './shownTab';
 import { updateWorktreeState, type Cloning, type GitState } from './state';
 
@@ -63,11 +64,17 @@ function cloned(clone: Cloning, view: CloneView | undefined): Cloning {
 
 export function received(state: GitState, message: GitToWebview): GitState {
   switch (message.type) {
-    case 'worktrees':
+    case 'worktrees': {
+      const next = withFoundCommits(withTab(state, message), state.tab);
       return {
-        ...withFoundCommits(withTab(state, message), state.tab),
+        ...next,
         worktrees: message.worktrees,
+        ...(next.tab.root !== state.tab.root && {
+          commitOpen: false,
+          discardAsked: undefined,
+        }),
       };
+    }
     case 'bookmarks':
       return { ...state, bookmarks: message.bookmarks };
     case 'layout':
@@ -105,6 +112,54 @@ export function received(state: GitState, message: GitToWebview): GitState {
         : state;
     case 'lastFetch':
       return { ...state, lastFetch: message };
+    case 'commitInfo': {
+      const next = withTab(state, message);
+      const root = next.tab.root;
+      if (root === undefined) {
+        return next;
+      }
+      const existing = next.worktreeStates.get(root)?.commitDraft;
+      const updated = withCommitInfo(
+        existing ?? emptyCommitDraft,
+        message.info,
+      );
+      if (
+        existing === updated ||
+        (existing === undefined && updated === emptyCommitDraft)
+      ) {
+        return next;
+      }
+      return {
+        ...next,
+        worktreeStates: updateWorktreeState(
+          next.worktreeStates,
+          root,
+          (entry) => ({ ...entry, commitDraft: updated }),
+        ),
+      };
+    }
+    case 'commitResult': {
+      const sameRoot = message.root === state.tab.root;
+      const next = sameRoot ? withTab(state, message) : state;
+      if (!message.ok) {
+        return sameRoot ? { ...next, commitOpen: true } : next;
+      }
+      return {
+        ...next,
+        ...(sameRoot ? { commitOpen: false } : {}),
+        worktreeStates: updateWorktreeState(
+          next.worktreeStates,
+          message.root,
+          (entry) => {
+            if (entry.commitDraft === undefined) {
+              return entry;
+            }
+            const { commitDraft: _was, ...rest } = entry;
+            return rest;
+          },
+        ),
+      };
+    }
     default:
       return withTab(state, message);
   }

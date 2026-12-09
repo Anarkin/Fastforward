@@ -45,6 +45,7 @@ export class FakeHost implements ShellHost, GitHost {
     onPath: true,
   };
   readonly opened: string[] = [];
+  readonly trashed: string[] = [];
   canInstallCommand(): boolean {
     return this.commandPlace;
   }
@@ -74,6 +75,11 @@ export class FakeHost implements ShellHost, GitHost {
 
   clipboardText(): Promise<string> {
     return Promise.resolve(this.clipboard);
+  }
+
+  async trashItem(file: string): Promise<void> {
+    this.trashed.push(file);
+    await fs.promises.rm(file, { recursive: true, force: true });
   }
 
   userSettingsFile(): Promise<string> {
@@ -179,7 +185,6 @@ export class FakeHost implements ShellHost, GitHost {
   readonly shellMenus: [
     readonly string[],
     { readonly x: number; readonly y: number },
-    boolean,
   ][] = [];
 
   readonly openedWithSystem: string[] = [];
@@ -204,9 +209,8 @@ export class FakeHost implements ShellHost, GitHost {
   shellMenu(
     files: readonly string[],
     at: { readonly x: number; readonly y: number },
-    extended: boolean,
   ): Promise<void> {
-    this.shellMenus.push([files, at, extended]);
+    this.shellMenus.push([files, at]);
     return Promise.resolve();
   }
 

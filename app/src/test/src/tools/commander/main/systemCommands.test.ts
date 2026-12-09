@@ -34,12 +34,12 @@ suite('Commander tool', () => {
 
     assert.deepStrictEqual(dragged, [[at('dir'), at('a.txt')]]);
   });
-  test('shows the menu of the system for the files and folders a side lists, or for the folder it shows when the page names none, where the page says, the extended one with Shift, and none for ..  or a name it doesn’t list', async () => {
+  test('shows the menu of the system for the files and folders a side lists, or for the folder it shows when the page names none, where the page says, and none for ..  or a name it doesn’t list', async () => {
     const { tool, page, send, menus } = commander({
       [root]: [folder('Users'), file('notes.txt'), file('other.txt')],
     });
     await tool.show(page, tab);
-    const menu = (names: unknown, extended: unknown = false) =>
+    const menu = (names: unknown) =>
       send(
         forged(
           JSON.stringify({
@@ -49,13 +49,12 @@ suite('Commander tool', () => {
             names,
             x: 10,
             y: 20,
-            extended,
           }),
         ),
       );
 
     await menu(['notes.txt', 'Users']);
-    await menu(['other.txt'], true);
+    await menu(['other.txt']);
     await menu([]);
     for (const names of [
       ['..'],
@@ -66,7 +65,6 @@ suite('Commander tool', () => {
     ]) {
       await menu(names);
     }
-    await menu(['notes.txt'], 'yes');
     await send({
       type: 'shellMenu',
       tab: '2',
@@ -74,7 +72,6 @@ suite('Commander tool', () => {
       names: ['notes.txt'],
       x: 10,
       y: 20,
-      extended: false,
     });
     await send({
       type: 'shellMenu',
@@ -83,17 +80,15 @@ suite('Commander tool', () => {
       names: ['notes.txt'],
       x: Number.NaN,
       y: 20,
-      extended: false,
     });
 
     assert.deepStrictEqual(menus, [
       {
         files: [at('notes.txt'), at('Users')],
         at: { x: 10, y: 20 },
-        extended: false,
       },
-      { files: [at('other.txt')], at: { x: 10, y: 20 }, extended: true },
-      { files: [root], at: { x: 10, y: 20 }, extended: false },
+      { files: [at('other.txt')], at: { x: 10, y: 20 } },
+      { files: [root], at: { x: 10, y: 20 } },
     ]);
   });
 });

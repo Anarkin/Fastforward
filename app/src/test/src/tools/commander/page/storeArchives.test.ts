@@ -180,7 +180,7 @@ suite('The commander store in archives', () => {
     actions.openRepository('left', 'docs');
     actions.folderCommand('left', 'docs', 'newTerminal');
     actions.addBookmark('left');
-    actions.shellMenu('left', ['a.txt'], { x: 1, y: 1 }, false);
+    actions.shellMenu('left', ['a.txt'], { x: 1, y: 1 });
     actions.open('left', 'docs');
     actions.enterArchive('left', 'inner.zip');
     actions.viewFile('left', 'a.txt');

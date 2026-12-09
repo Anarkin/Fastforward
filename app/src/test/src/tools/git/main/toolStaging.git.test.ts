@@ -9,6 +9,8 @@ import {
 } from '../../../../helpers/repositories';
 import { recordingLog, failOnErrorsLogged } from '../../../../helpers/stub';
 import { closeViews, withView } from '../../../../helpers/harness';
+import { FakeHost } from '../../../../helpers/fakeHost';
+import { withNotices } from '../../../../helpers/fakePage';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
 suite('Git tool staged and unstaged changes', () => {
@@ -128,5 +130,265 @@ suite('Git tool staged and unstaged changes', () => {
       assert.strictEqual(diff.area, undefined);
       assert.match(diff.patch, /^\+three$/m);
     });
+  });
+
+  test('stages and unstages files, folders, renames, and all changes, advancing selection in the same area', async () => {
+    const dir = tempFolder('staging-ops');
+    try {
+      const repo = await tempRepository(path.join(dir, 'repo'));
+      await repo.commit('initial', {
+        'a.txt': 'a1\n',
+        'b.txt': 'b1\n',
+        'old.txt': 'line1\nline2\nline3\nline4\n',
+      });
+      fs.writeFileSync(path.join(repo.root, 'a.txt'), 'a2\n');
+      fs.writeFileSync(path.join(repo.root, 'b.txt'), 'b2\n');
+      fs.rmSync(path.join(repo.root, 'old.txt'));
+      fs.writeFileSync(
+        path.join(repo.root, 'new.txt'),
+        'line1\nline2\nline3\nline4\n',
+      );
+      await repo.git('add', '-A', 'old.txt', 'new.txt');
+
+      await withView(log, [repo.root], async (view) => {
+        await view.connection.receive({
+          type: 'selectCommit',
+          root: repo.root,
+          hash: workingTreeHash,
+        });
+        await view.connection.receive({
+          type: 'selectFile',
+          root: repo.root,
+          hash: workingTreeHash,
+          path: 'a.txt',
+          area: 'unstaged',
+        });
+
+        await view.connection.receive({
+          type: 'stage',
+          root: repo.root,
+          paths: ['a.txt'],
+        });
+        assert.deepStrictEqual(view.page.last('fileSelected'), {
+          type: 'fileSelected',
+          hash: workingTreeHash,
+          path: 'b.txt',
+          area: 'unstaged',
+        });
+        assert.strictEqual(view.page.last('diff')?.path, 'b.txt');
+        assert.deepStrictEqual(
+          view.page.last('files')?.files.map((file) => file.path),
+          ['b.txt'],
+        );
+
+        await view.connection.receive({
+          type: 'stage',
+          root: repo.root,
+          paths: ['b.txt'],
+        });
+        assert.deepStrictEqual(view.page.last('fileSelected'), {
+          type: 'fileSelected',
+          hash: workingTreeHash,
+          path: undefined,
+          area: 'unstaged',
+        });
+        assert.deepStrictEqual(view.page.last('files')?.files, []);
+
+        await view.connection.receive({
+          type: 'unstage',
+          root: repo.root,
+          paths: ['new.txt'],
+        });
+        assert.deepStrictEqual(
+          view.page.last('files')?.staged?.map((file) => file.path),
+          ['a.txt', 'b.txt'],
+        );
+
+        await view.connection.receive({
+          type: 'unstage',
+          root: repo.root,
+        });
+        assert.deepStrictEqual(view.page.last('files')?.staged, []);
+      });
+    } finally {
+      removeFolder(dir);
+    }
+  });
+
+  test('stages and unstages selected lines, keeping selection while changes remain and refusing stale blobs', async () => {
+    const dir = tempFolder('staging-lines');
+    try {
+      const repo = await tempRepository(path.join(dir, 'repo'));
+      await repo.commit('initial', { 'lines.txt': 'one\ntwo\nthree\nfour\n' });
+      fs.writeFileSync(
+        path.join(repo.root, 'lines.txt'),
+        'one\nTWO\nTHREE\nfour\n',
+      );
+
+      await withView(log, [repo.root], async (view) => {
+        await view.connection.receive({
+          type: 'selectCommit',
+          root: repo.root,
+          hash: workingTreeHash,
+        });
+        await view.connection.receive({
+          type: 'selectFile',
+          root: repo.root,
+          hash: workingTreeHash,
+          path: 'lines.txt',
+          area: 'unstaged',
+        });
+        const initialPatch = view.page.last('diff')?.patch ?? '';
+        const blobs = /^index ([0-9a-f]+)\.\.([0-9a-f]+)/m.exec(initialPatch);
+        assert.ok(blobs);
+
+        await view.connection.receive({
+          type: 'stageLines',
+          root: repo.root,
+          path: 'lines.txt',
+          area: 'unstaged',
+          removed: [2],
+          added: [2],
+          oldBlob: blobs[1],
+          newBlob: blobs[2],
+        });
+        assert.strictEqual(view.page.last('fileSelected'), undefined);
+        assert.strictEqual(view.page.last('diff')?.path, 'lines.txt');
+        assert.match(view.page.last('diff')?.patch ?? '', /^-three$/m);
+        assert.doesNotMatch(view.page.last('diff')?.patch ?? '', /^-two$/m);
+
+        await withNotices(view.page, 'info', async (notices) => {
+          await view.connection.receive({
+            type: 'stageLines',
+            root: repo.root,
+            path: 'lines.txt',
+            area: 'unstaged',
+            removed: [3],
+            added: [3],
+            oldBlob: blobs[1],
+            newBlob: blobs[2],
+          });
+          assert.strictEqual(notices.length, 1);
+        });
+
+        await withNotices(view.page, 'info', async (notices) => {
+          await view.connection.receive({
+            type: 'stageLines',
+            root: repo.root,
+            path: 'lines.txt',
+            area: 'unstaged',
+            removed: [1],
+            added: [],
+          });
+          assert.strictEqual(notices.length, 1);
+        });
+      });
+    } finally {
+      removeFolder(dir);
+    }
+  });
+
+  test('discards files, folders, lines, unstaged, and all changes via GitTool, trashing untracked files and advancing selection', async () => {
+    const dir = tempFolder('staging-discard');
+    try {
+      const repo = await tempRepository(path.join(dir, 'repo'));
+      await repo.git('config', 'core.autocrlf', 'false');
+      await repo.commit('initial', {
+        'a.txt': 'one\ntwo\nthree\n',
+        'b.txt': 'b1\n',
+        's.txt': 's1\n',
+      });
+      fs.writeFileSync(path.join(repo.root, 'a.txt'), 'one\nTWO\nTHREE\n');
+      fs.writeFileSync(path.join(repo.root, 'b.txt'), 'b2\n');
+      fs.writeFileSync(path.join(repo.root, 's.txt'), 's2\n');
+      await repo.git('add', 's.txt');
+      fs.writeFileSync(path.join(repo.root, 'u.txt'), 'untracked\n');
+
+      const host = new FakeHost();
+      await withView(
+        log,
+        [repo.root],
+        async (view) => {
+          await view.connection.receive({
+            type: 'selectCommit',
+            root: repo.root,
+            hash: workingTreeHash,
+          });
+          await view.connection.receive({
+            type: 'selectFile',
+            root: repo.root,
+            hash: workingTreeHash,
+            path: 'a.txt',
+            area: 'unstaged',
+          });
+          const initialPatch = view.page.last('diff')?.patch ?? '';
+          const blobs = /^index ([0-9a-f]+)\.\.([0-9a-f]+)/m.exec(initialPatch);
+          assert.ok(blobs);
+
+          await view.connection.receive({
+            type: 'discardLines',
+            root: repo.root,
+            path: 'a.txt',
+            removed: [2],
+            added: [2],
+            oldBlob: blobs[1],
+            newBlob: blobs[2],
+          });
+          assert.strictEqual(
+            fs.readFileSync(path.join(repo.root, 'a.txt'), 'utf8'),
+            'one\ntwo\nTHREE\n',
+          );
+
+          await withNotices(view.page, 'info', async (notices) => {
+            await view.connection.receive({
+              type: 'discardLines',
+              root: repo.root,
+              path: 'a.txt',
+              removed: [3],
+              added: [3],
+              oldBlob: blobs[1],
+              newBlob: blobs[2],
+            });
+            assert.strictEqual(notices.length, 1);
+          });
+
+          await view.connection.receive({
+            type: 'discard',
+            root: repo.root,
+            paths: ['a.txt'],
+          });
+          assert.deepStrictEqual(view.page.last('fileSelected'), {
+            type: 'fileSelected',
+            hash: workingTreeHash,
+            path: 'b.txt',
+            area: 'unstaged',
+          });
+
+          await view.connection.receive({
+            type: 'discard',
+            root: repo.root,
+            scope: 'unstaged',
+          });
+          assert.deepStrictEqual(view.page.last('files')?.files, []);
+          assert.deepStrictEqual(
+            view.page.last('files')?.staged?.map((file) => file.path),
+            ['s.txt'],
+          );
+          assert.deepStrictEqual(host.trashed, [path.join(repo.root, 'u.txt')]);
+
+          await view.connection.receive({
+            type: 'discard',
+            root: repo.root,
+            scope: 'all',
+          });
+          assert.deepStrictEqual(view.page.last('files')?.staged, []);
+          assert.strictEqual(view.page.last('workingTree')?.files, 0);
+        },
+        {},
+        host,
+      );
+    } finally {
+      removeFolder(dir);
+    }
   });
 });

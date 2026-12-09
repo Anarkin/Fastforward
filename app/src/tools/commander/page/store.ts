@@ -317,7 +317,7 @@ export function createCommanderStore(
           });
           post({ type: 'compare', tab, files: files ?? [] });
         }),
-      shellMenu: (side, names, at, extended) =>
+      shellMenu: (side, names, at) =>
         onDisk(side, (tab, folder) =>
           post({
             type: 'shellMenu',
@@ -327,7 +327,6 @@ export function createCommanderStore(
             names,
             x: at.x,
             y: at.y,
-            extended,
           }),
         ),
       ...dialogActions(parts),

@@ -17,6 +17,7 @@ import type { Sentence } from '../../../lib/shared/sentences';
 import { Words } from '../../../lib/page/name';
 import type { WholeFile } from './rows';
 import { DiffView } from './view';
+import type { DiffContextHit } from './contextHit';
 import { shownFiles, filteredDiffFiles } from './files';
 import { useDiffFind, type DiffTab, type LinePlace } from './finding';
 import { DiffFindBar } from './findBar';
@@ -63,6 +64,7 @@ export interface DiffProps {
   readonly sizes?: FileSizes | undefined;
   readonly pathRow?: React.ReactNode;
   readonly pathMenu?: React.ReactNode;
+  readonly onContextMenu?: ((hit: DiffContextHit) => boolean) | undefined;
   readonly zoom?: TextZoom;
 }
 
@@ -99,6 +101,7 @@ export function Diff({
   sizes,
   pathRow,
   pathMenu,
+  onContextMenu,
   zoom = noZoom,
 }: DiffProps) {
   useZoomKeys(zoom);
@@ -216,6 +219,7 @@ export function Diff({
         placeNow={tab.placeNow}
         topLine={topLine}
         onPlace={tab.keepPlace}
+        onContextMenu={onContextMenu}
         error={errorRow}
         files={diffFiles}
         whole={fileContent}

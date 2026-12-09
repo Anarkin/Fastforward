@@ -17,6 +17,13 @@ export function needsNoWholeHistory(
     case 'pushBranch':
     case 'prefetchDiff':
     case 'prefetchTexts':
+    case 'stage':
+    case 'unstage':
+    case 'stageLines':
+    case 'discard':
+    case 'discardLines':
+    case 'loadCommitInfo':
+    case 'commit':
       return true;
     case 'checkout':
       return (

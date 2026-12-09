@@ -11,7 +11,6 @@ export interface ShellMenuAsk {
   readonly owner: readonly number[];
   readonly files: readonly string[];
   readonly at: { readonly x: number; readonly y: number };
-  readonly extended: boolean;
 }
 
 export type ShellMenuAnswer =
@@ -29,7 +28,6 @@ export function shellMenuAskOf(value: unknown): ShellMenuAsk | undefined {
   const owner = ownPropertyOf(value, 'owner');
   const files = ownPropertyOf(value, 'files');
   const at = ownPropertyOf(value, 'at');
-  const extended = ownPropertyOf(value, 'extended');
   const x = ownPropertyOf(at, 'x');
   const y = ownPropertyOf(at, 'y');
   return isNumber(id) &&
@@ -38,8 +36,7 @@ export function shellMenuAskOf(value: unknown): ShellMenuAsk | undefined {
     Array.isArray(files) &&
     files.every((file) => typeof file === 'string') &&
     isNumber(x) &&
-    isNumber(y) &&
-    typeof extended === 'boolean'
-    ? { id, owner, files, at: { x, y }, extended }
+    isNumber(y)
+    ? { id, owner, files, at: { x, y } }
     : undefined;
 }

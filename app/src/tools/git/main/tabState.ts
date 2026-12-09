@@ -27,6 +27,7 @@ export interface Shown {
   pullingBranch?: GitToWebviewOf<'pullingBranch'> | undefined;
   pushingBranch?: GitToWebviewOf<'pushingBranch'> | undefined;
   applyingSolo?: GitToWebviewOf<'applyingSolo'> | undefined;
+  committing?: GitToWebviewOf<'committing'> | undefined;
   navigation?: GitToWebviewOf<'navigation'> | undefined;
   commits?: GitToWebviewOf<'commits'> | undefined;
   workingTree?: GitToWebviewOf<'workingTree'> | undefined;

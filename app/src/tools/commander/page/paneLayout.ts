@@ -115,11 +115,7 @@ export function paneMenuItems({
   readonly copyItems: (copied: Copied, names: readonly string[]) => void;
   readonly platform: string | undefined;
   readonly gitMissing: boolean;
-  readonly onShellMenu: (
-    names: readonly string[],
-    at: Point,
-    extended: boolean,
-  ) => void;
+  readonly onShellMenu: (names: readonly string[], at: Point) => void;
   readonly at: Point;
 }): ContextMenuItem[] {
   const target = menuTargetOf(rows, key, marked, inRepository);
@@ -143,7 +139,7 @@ export function paneMenuItems({
           : actions.folderCommand(side, name, 'openWithSystem'),
       onSystemMenu:
         platform === 'win32' && !inArchive
-          ? (names) => onShellMenu(names, at, false)
+          ? (names) => onShellMenu(names, at)
           : undefined,
     },
     { inArchive, gitMissing },

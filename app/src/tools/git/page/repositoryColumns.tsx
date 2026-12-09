@@ -1,9 +1,11 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useShell } from '../../../shell/page/store';
+import { useShell, useShellActions } from '../../../shell/page/store';
 import { useBinding } from '../../../lib/page/shortcuts';
 import { columnFocusAttribute } from '../../../lib/page/columnFocus';
 import { gitKeymap } from './keymap';
 import { diffSelection } from './diffSelection';
+import { diffStagingItems } from './diffStaging';
+import type { DiffContextHit } from '../../../components/diff/page/contextHit';
 import { SlicedDiff } from '../../../components/diff/page/slicedDiff';
 import { useTextViewSettings } from '../../../shell/page/textViewSettings';
 import { Commits } from './commitList';
@@ -88,8 +90,28 @@ const RepositoryDiff = memo(function RepositoryDiff() {
   const prefetchedPatch = useGit((state) => state.tab.prefetched?.patch);
   const prefetchedTexts = useGit((state) => state.tab.prefetched?.texts);
   const highlightSyntax = useShell((state) => state.textView.highlightSyntax);
+  const { showMenu } = useShellActions();
   usePrefetchedColors(prefetchedPatch, prefetchedTexts, highlightSyntax);
-  const { loadFileDiff, loadTexts, viewFile } = useGitActions();
+  const { loadFileDiff, loadTexts, viewFile, stageLines, askDiscard } =
+    useGitActions();
+  const handleContextMenu = useCallback(
+    (hit: DiffContextHit) => {
+      const items = diffStagingItems(hit, {
+        hash,
+        area,
+        entire,
+        files,
+        stageLines,
+        askDiscard,
+      });
+      if (items === undefined) {
+        return false;
+      }
+      showMenu({ x: hit.x, y: hit.y, items });
+      return true;
+    },
+    [hash, area, entire, files, stageLines, askDiscard, showMenu],
+  );
   const [findAsked, setFindAsked] = useState(0);
   const [viewAsked, setViewAsked] = useState(0);
   useBinding(
@@ -142,6 +164,7 @@ const RepositoryDiff = memo(function RepositoryDiff() {
       languageKey={languageKey}
       entire={entire}
       tabSizeOfPath={tabSizeOfPath}
+      onContextMenu={handleContextMenu}
     />
   );
 });

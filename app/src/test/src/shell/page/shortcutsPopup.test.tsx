@@ -213,7 +213,6 @@ suite('Shortcuts popup', () => {
           'Copy the paths of the marked items, or of the selected one, as text, or the path of the folder of the side on ..',
           'Copy the names of the marked items, or of the selected one, as text, or the name of the folder of the side on ..',
           'Show the menu of the marked items, the one clicked or selected, or the folder of the side',
-          'Show the extended menu of Windows for the marked items, the one clicked, or the folder of the side',
         ],
       ],
       [

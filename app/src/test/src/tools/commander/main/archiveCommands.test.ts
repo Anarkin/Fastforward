@@ -45,7 +45,6 @@ suite('Commander tool in archives', () => {
       names: ['top.txt'],
       x: 1,
       y: 1,
-      extended: false,
     });
     await send({
       ...inside,

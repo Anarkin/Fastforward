@@ -13,6 +13,8 @@ import { treeToLoad } from './shownTab';
 import { repositoryMenuItems } from './repositoryMenu';
 import { ConfirmPopup } from '../../../lib/page/confirmPopup';
 import { ClonePopup } from './clonePopup';
+import { CommitPopup } from './commitPopup';
+import { discardConfirmContent } from './discardAsk';
 import { RepositoryColumns } from './repositoryColumns';
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';
 
@@ -25,11 +27,32 @@ export interface GitToolProps {
 
 function GitPopups() {
   const initAsked = useGit((state) => state.initAsked);
+  const discardAsked = useGit((state) => state.discardAsked);
   const cloneShown = useGit((state) => state.clone.view !== undefined);
-  const { answerInit } = useGitActions();
+  const commitOpen = useGit((state) => state.commitOpen);
+  const platform =
+    typeof document === 'undefined'
+      ? undefined
+      : document.documentElement.dataset.platform;
+  const { answerInit, answerDiscard } = useGitActions();
+  const discardConfirm =
+    discardAsked === undefined
+      ? undefined
+      : discardConfirmContent(discardAsked, platform);
   return (
     <>
       {cloneShown && <ClonePopup />}
+      {commitOpen && <CommitPopup />}
+      {discardConfirm && (
+        <ConfirmPopup
+          title={discardConfirm.title}
+          message={discardConfirm.message}
+          lines={discardConfirm.lines}
+          confirm={discardConfirm.confirm}
+          onConfirm={() => answerDiscard(true)}
+          onCancel={() => answerDiscard(false)}
+        />
+      )}
       {initAsked && (
         <ConfirmPopup
           title={strings.confirm.initTitle}

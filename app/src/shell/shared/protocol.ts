@@ -163,7 +163,6 @@ export const shellToHostDecoder = tagged(
     command: oneOf(pathCommands),
     x: optional(count()),
     y: optional(count()),
-    extended: optional(flag()),
   }),
   typed('openSettings', {}),
   typed('openDefaultSettings', {}),

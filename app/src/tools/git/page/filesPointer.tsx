@@ -1,10 +1,9 @@
-import { useContext, useEffect, useEffectEvent, useState } from 'react';
-import { keymap } from '../../../lib/page/keymap';
-import { PathMenuContext } from '../../../lib/page/pathMenu';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { changeMeaning } from '../../../lib/page/fileStatus';
 import { tip, type TipProps } from '../../../lib/page/tips';
-import { clicked } from '../../../lib/shared/keymap';
+import { menuFromKeyboard } from '../../../lib/shared/keymap';
 import { fileHitAt, type FileHit } from './fileHits';
+import type { FilesMenuPart } from './filesMenu';
 import type { FileRowLook } from './fileRowLooks';
 
 interface FileTipped {
@@ -21,13 +20,18 @@ function useFilesPointer({
   hits,
   lookOf,
   onRow,
+  onMenu,
 }: {
   list: React.RefObject<HTMLElement | null>;
   hits: { current: readonly FileHit[] };
   lookOf: (index: number) => FileRowLook | undefined;
   onRow: (index: number) => void;
+  onMenu: (
+    index: number | undefined,
+    at: { readonly x: number; readonly y: number },
+    part?: FilesMenuPart,
+  ) => boolean;
 }) {
-  const openMenu = useContext(PathMenuContext);
   const [tipped, setTipped] = useState<FileTipped>();
 
   const hitOf = (event: { clientX: number; clientY: number }) => {
@@ -98,18 +102,39 @@ function useFilesPointer({
   });
 
   const onContextMenu = useEffectEvent((event: MouseEvent) => {
-    const hit = hitOf(event);
-    if (hit?.kind !== 'part') {
+    if (menuFromKeyboard(event)) {
+      const element = list.current;
+      const box = element?.getBoundingClientRect();
+      const selected = hits.current.find(
+        (row) => lookOf(row.index)?.selected === true,
+      );
+      const at =
+        selected !== undefined && box !== undefined && element !== null
+          ? {
+              x: box.left + element.clientLeft + selected.nameLeft,
+              y: box.top + element.clientTop + selected.top + selected.height,
+            }
+          : { x: box?.left ?? 0, y: box?.bottom ?? 0 };
+      if (onMenu(selected?.index, at)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
       return;
     }
-    event.preventDefault();
-    event.stopPropagation();
-    openMenu({
-      path: hit.part.whole,
-      file: hit.part.file,
-      at: { x: event.clientX, y: event.clientY },
-      extended: clicked(keymap.systemMenu, event) !== undefined,
-    });
+    const hit = hitOf(event);
+    if (hit === undefined) {
+      return;
+    }
+    if (
+      onMenu(
+        hit.row.index,
+        { x: event.clientX, y: event.clientY },
+        hit.kind === 'part' ? hit.part : undefined,
+      )
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   });
 
   useEffect(() => {
@@ -135,13 +160,19 @@ export function FilesPointer({
   hits,
   lookOf,
   onRow,
+  onMenu,
 }: {
   list: React.RefObject<HTMLElement | null>;
   hits: { current: readonly FileHit[] };
   lookOf: (index: number) => FileRowLook | undefined;
   onRow: (index: number) => void;
+  onMenu: (
+    index: number | undefined,
+    at: { readonly x: number; readonly y: number },
+    part?: FilesMenuPart,
+  ) => boolean;
 }) {
-  const tipped = useFilesPointer({ list, hits, lookOf, onRow });
+  const tipped = useFilesPointer({ list, hits, lookOf, onRow, onMenu });
   return (
     tipped && (
       <span

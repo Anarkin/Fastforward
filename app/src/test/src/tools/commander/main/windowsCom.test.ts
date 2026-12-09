@@ -228,13 +228,13 @@ suite('Windows COM and shell menu safety', () => {
 
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const menus = shellMenus(fakeKoffi as unknown as Koffi);
-    menus.show(Buffer.alloc(8), ['C:\\a.txt'], { x: 1, y: 2 }, false);
+    menus.show(Buffer.alloc(8), ['C:\\a.txt'], { x: 1, y: 2 });
     assert.strictEqual(queryMenuCalls, 0);
 
     createMenuResult = { hmenu: true };
     queryInterfaceResult = 0x80004002 | 0;
     releaseCalls = 0;
-    menus.show(Buffer.alloc(8), ['C:\\a.txt'], { x: 1, y: 2 }, false);
+    menus.show(Buffer.alloc(8), ['C:\\a.txt'], { x: 1, y: 2 });
     assert.strictEqual(queryMenuCalls, 1);
     assert.strictEqual(releaseCalls, 2);
 
@@ -246,7 +246,7 @@ suite('Windows COM and shell menu safety', () => {
       assert.ok(capturedWndProc !== undefined);
       assert.strictEqual(capturedWndProc({}, 0x117, 0, 0), 42);
     };
-    menus.show(Buffer.alloc(8), ['C:\\a.txt'], { x: 1, y: 2 }, false);
+    menus.show(Buffer.alloc(8), ['C:\\a.txt'], { x: 1, y: 2 });
     assert.strictEqual(handleMessageCalls, 1);
     assert.strictEqual(defaultProcCalls, 1);
     menus.close();

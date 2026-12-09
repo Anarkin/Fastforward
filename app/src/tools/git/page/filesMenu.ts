@@ -1,0 +1,187 @@
+import type {
+  ContextMenuItem,
+  OpenMenu,
+} from '../../../lib/page/contextMenuItem';
+import { wholePath } from '../../../lib/page/pathLooks';
+import type { PathMenuAsk } from '../../../lib/page/pathMenu';
+import { strings } from '../../../lib/shared/strings';
+import { workingTreeHash, type FileChange } from '../shared/protocol';
+import {
+  discardAllCounts,
+  discardFolderCounts,
+  type DiscardAsk,
+} from './discardAsk';
+import type { FileRowLook } from './fileRowLooks';
+
+export interface FilesMenuContext {
+  readonly hash: string | undefined;
+  readonly root: string | undefined;
+  readonly files: readonly FileChange[];
+  readonly staged: readonly FileChange[] | undefined;
+  readonly stage: (paths?: readonly string[]) => void;
+  readonly unstage: (paths?: readonly string[]) => void;
+  readonly askDiscard: (ask: DiscardAsk) => void;
+  readonly showMenu: (menu: OpenMenu) => void;
+  readonly openPathMenu: (ask: PathMenuAsk) => void;
+}
+
+function headerItems(
+  look: Extract<FileRowLook, { readonly kind: 'header' }>,
+  { files, staged, stage, unstage, askDiscard }: FilesMenuContext,
+): ContextMenuItem[] {
+  const stagedCount = staged?.length ?? 0;
+  const unstagedCount = files.length;
+  if (look.area === undefined) {
+    const allCounts = discardAllCounts(files, staged, 'all');
+    return [
+      {
+        label: strings.files.stageAll,
+        disabled: unstagedCount === 0,
+        onClick: () => stage(),
+      },
+      {
+        label: strings.files.unstageAll,
+        disabled: stagedCount === 0,
+        onClick: () => unstage(),
+      },
+      { separator: true },
+      {
+        label: strings.files.discardAll,
+        disabled: allCounts.trackedCount + allCounts.untrackedCount === 0,
+        onClick: () => askDiscard({ kind: 'all', scope: 'all', ...allCounts }),
+      },
+    ];
+  }
+  if (look.area === 'staged') {
+    return [
+      {
+        label: strings.files.unstageAll,
+        disabled: stagedCount === 0,
+        onClick: () => unstage(),
+      },
+    ];
+  }
+  const unstagedCounts = discardAllCounts(files, staged, 'unstaged');
+  return [
+    {
+      label: strings.files.stageAll,
+      disabled: unstagedCount === 0,
+      onClick: () => stage(),
+    },
+    {
+      label: strings.files.discardAll,
+      disabled:
+        unstagedCounts.trackedCount + unstagedCounts.untrackedCount === 0,
+      onClick: () =>
+        askDiscard({ kind: 'all', scope: 'unstaged', ...unstagedCounts }),
+    },
+  ];
+}
+
+function rowActions(
+  look: Exclude<FileRowLook, { readonly kind: 'header' }>,
+  { hash, files, stage, unstage, askDiscard }: FilesMenuContext,
+): ContextMenuItem[] {
+  if (hash !== workingTreeHash) {
+    return [];
+  }
+  const changed =
+    look.kind === 'file' ? look.change !== undefined : look.changed;
+  if (!changed) {
+    return [];
+  }
+  if (look.area === 'unstaged') {
+    const actions: ContextMenuItem[] = [
+      {
+        label: strings.files.stage,
+        onClick: () => stage([look.path]),
+      },
+    ];
+    if (look.kind === 'file') {
+      if (
+        look.change !== undefined &&
+        look.change.conflict !== true &&
+        look.change.submodule !== true &&
+        !look.path.endsWith('/')
+      ) {
+        actions.push({
+          label: strings.files.discard,
+          onClick: () =>
+            askDiscard({
+              kind: 'file',
+              path: look.path,
+              untracked: look.change?.status === 'U',
+            }),
+        });
+      }
+    } else {
+      const counts = discardFolderCounts(files, look.path);
+      if (counts.trackedCount + counts.untrackedCount > 0) {
+        actions.push({
+          label: strings.files.discard,
+          onClick: () =>
+            askDiscard({ kind: 'folder', path: look.path, ...counts }),
+        });
+      }
+    }
+    return actions;
+  }
+  if (look.area === 'staged') {
+    return [
+      {
+        label: strings.files.unstage,
+        onClick: () => unstage([look.path]),
+      },
+    ];
+  }
+  return [];
+}
+
+export interface FilesMenuPart {
+  readonly whole: string;
+  readonly file: boolean;
+}
+
+export function openFilesRowMenu(
+  look: FileRowLook | undefined,
+  at: { readonly x: number; readonly y: number },
+  context: FilesMenuContext,
+  part?: FilesMenuPart,
+): boolean {
+  if (look === undefined) {
+    return false;
+  }
+  if (look.kind === 'header') {
+    if (context.hash !== workingTreeHash) {
+      return false;
+    }
+    context.showMenu({
+      x: at.x,
+      y: at.y,
+      items: headerItems(look, context),
+    });
+    return true;
+  }
+  const fullPath =
+    context.root === undefined ? look.path : wholePath(context.root, look.path);
+  const actions = rowActions(look, context);
+  const targetPath =
+    actions.length === 0 && part !== undefined ? part.whole : fullPath;
+  const targetIsFile =
+    actions.length === 0 && part !== undefined
+      ? part.file
+      : look.kind === 'file';
+  context.openPathMenu({
+    path: targetPath,
+    file: targetIsFile,
+    at,
+    ...(actions.length > 0 && {
+      within: (pathItems) => [
+        ...actions,
+        { separator: true },
+        { label: strings.files.pathMenu, submenu: pathItems },
+      ],
+    }),
+  });
+  return true;
+}

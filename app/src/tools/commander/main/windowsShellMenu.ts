@@ -9,14 +9,12 @@ import {
 } from './windowsComIn';
 import { registeredClass, type WindowClass } from './windowClasses';
 
-const extendedVerbs = 0x100;
 const firstCommand = 1;
 const lastCommand = 0x7fff;
 const returnCommand = 0x100;
 const rightButton = 0x2;
 const unicodeMask = 0x4000;
 const pointMask = 0x20000000;
-const shiftMask = 0x10000000;
 const showNormal = 1;
 const nullMessage = 0;
 const popupStyle = 0x80000000;
@@ -100,12 +98,7 @@ interface ShellMenu {
 }
 
 export interface ShellMenus {
-  readonly show: (
-    owner: Buffer,
-    files: readonly string[],
-    at: Point,
-    extended: boolean,
-  ) => void;
+  readonly show: (owner: Buffer, files: readonly string[], at: Point) => void;
   readonly close: () => void;
 }
 
@@ -122,7 +115,6 @@ export function shellMenus(koffi: Koffi): ShellMenus {
   function withShellMenu<T>(
     files: readonly string[],
     window: Pointer,
-    extended: boolean,
     apply: (menu: ShellMenu) => T,
   ): T | undefined {
     const api = native();
@@ -181,7 +173,7 @@ export function shellMenus(koffi: Koffi): ShellMenus {
               0,
               firstCommand,
               lastCommand,
-              extended ? extendedVerbs : 0,
+              0,
             ),
           )
         ) {
@@ -238,12 +230,11 @@ export function shellMenus(koffi: Koffi): ShellMenus {
     owner: Buffer,
     files: readonly string[],
     at: Point,
-    extended: boolean,
   ): void {
     const api = native();
     const parent: unknown = koffi.decode(owner, 'void *');
     const owning = windowClassOf(api);
-    withShellMenu(files, parent, extended, ({ handle, commands }) => {
+    withShellMenu(files, parent, ({ handle, commands }) => {
       const answering: Pointer[] = [null];
       const menu3: Pointer = succeeded(
         comMethod(commands, 0, api.queryInterface)(contextMenu3Id, answering),
@@ -289,7 +280,7 @@ export function shellMenus(koffi: Koffi): ShellMenus {
             api.invoke,
           )({
             cbSize: koffi.sizeof(api.invokeInfo),
-            fMask: unicodeMask | pointMask | (extended ? shiftMask : 0),
+            fMask: unicodeMask | pointMask,
             hwnd: parent,
             lpVerb: command - firstCommand,
             lpParameters: null,
