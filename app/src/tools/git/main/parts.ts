@@ -217,6 +217,7 @@ export function buildParts(
       loadWorktrees: (session, repository) =>
         worktrees.loadWorktrees(session, repository),
     },
+    quitting.signal,
   );
   const worktrees = new Worktrees(
     log,

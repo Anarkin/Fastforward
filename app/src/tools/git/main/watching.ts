@@ -16,6 +16,8 @@ export interface WatchingHost {
 }
 
 export class Watching {
+  private readonly sessions = new Set<Session>();
+
   constructor(
     private readonly log: Log,
     private readonly delays: {
@@ -28,33 +30,48 @@ export class Watching {
     private readonly core: GitCore,
     private readonly tabStates: ReadonlyMap<string, TabWork>,
     private readonly host: WatchingHost,
+    private readonly quitting: AbortSignal,
   ) {}
 
   async watch(context: Context, session: Session): Promise<void> {
     this.stopWatching(session);
+    if (this.quitting.aborted) {
+      return;
+    }
     const watching = new AbortController();
     session.watching = watching;
+    this.sessions.add(session);
+    const signal = AbortSignal.any([watching.signal, this.quitting]);
     const started = performance.now();
     let watcher: Watcher;
     try {
-      watcher = await this.startWatching(context, session, watching.signal);
+      watcher = await this.startWatching(context, session, signal);
     } catch (error) {
+      if (session.watching === watching) {
+        session.watching = undefined;
+        this.sessions.delete(session);
+      }
       if (!isWatchFailure(error)) {
         throw error;
       }
-      this.couldNotWatch(context, error);
+      if (!this.quitting.aborted) {
+        this.couldNotWatch(context, error);
+      }
       return;
     }
     if (session.watching === watching) {
       session.watching = undefined;
     }
     if (
-      watching.signal.aborted ||
+      signal.aborted ||
       session.disposed ||
       session.watcher !== undefined ||
       !this.core.isActiveIn(session, context.root) ||
       this.tabStates.get(context.root) !== context.tab
     ) {
+      if (session.watching === undefined && session.watcher === undefined) {
+        this.sessions.delete(session);
+      }
       void this.shell().track(watcher.dispose());
       return;
     }
@@ -116,12 +133,19 @@ export class Watching {
   }
 
   stopWatching(session: Session): void {
+    this.sessions.delete(session);
     session.watching?.abort();
     session.watching = undefined;
     const { watcher } = session;
     session.watcher = undefined;
     if (watcher) {
       void this.shell().track(watcher.dispose());
+    }
+  }
+
+  stopAll(): void {
+    for (const session of this.sessions) {
+      this.stopWatching(session);
     }
   }
 }

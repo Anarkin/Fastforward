@@ -7,6 +7,7 @@ import { strings } from '../../../../../lib/shared/strings';
 import { plainOf } from '../../../../../lib/shared/sentences';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 import { replaceBuiltin } from '../../../../helpers/builtins';
+import { fakeRecovery } from '../../../../helpers/fakeRecovery';
 import { editFrom, settled } from './editingFixtures';
 import { editor } from './editorFixtures';
 
@@ -208,5 +209,58 @@ suite('Editor tool', () => {
     tool.closed(page, rootless);
     assert.deepStrictEqual(closed, [notes]);
     assert.deepStrictEqual(events, [`unwatch:${notes}`, `closed:${notes}`]);
+  });
+
+  test('stops open and in-flight watchers on quit without dropping recovery copies', async () => {
+    const first = path.join(opened, 'open.txt');
+    const second = path.join(opened, 'inflight.txt');
+    fs.writeFileSync(first, 'initial\n');
+    fs.writeFileSync(second, 'pending\n');
+    const { recovery, copies } = fakeRecovery();
+    const { tool, page, tabs, events, watched } = editor({ recovery });
+    const tab1: Tab = { id: '1', tool: 'editor', root: first };
+    const tab2: Tab = { id: '2', tool: 'editor', root: second };
+    tabs.push(tab1, tab2);
+
+    await tool.show(page, tab1);
+    await tool.receive(page, { type: 'readEdited', tab: '1' });
+    await settled();
+    await tool.receive(
+      page,
+      editFrom(page, '1', { from: 0, insert: 'dirty ' }),
+    );
+    await settled();
+    assert.strictEqual(Object.keys(copies()).length, 1);
+
+    const readGate = Promise.withResolvers<void>();
+    const enteredRead = Promise.withResolvers<void>();
+    const realRead = fs.promises.readFile;
+    let blocked = false;
+    replaceBuiltin(
+      fs.promises,
+      'readFile',
+      async (...args: Parameters<typeof realRead>) => {
+        if (!blocked && args[0] === second) {
+          blocked = true;
+          enteredRead.resolve();
+          await readGate.promise;
+        }
+        return realRead(...args);
+      },
+    );
+    try {
+      const openingSecond = tool.show(page, tab2);
+      await enteredRead.promise;
+      tool.quit();
+      readGate.resolve();
+      await openingSecond;
+      await settled();
+    } finally {
+      replaceBuiltin(fs.promises, 'readFile', realRead);
+    }
+
+    assert.deepStrictEqual(events, [`unwatch:${first}`]);
+    assert.deepStrictEqual(watched, [first]);
+    assert.strictEqual(Object.keys(copies()).length, 1);
   });
 });

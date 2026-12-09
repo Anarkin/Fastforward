@@ -151,6 +151,8 @@ export class GitTool implements Tool {
 
   quit(): void {
     this.quitting.abort();
+    this.autoFetch.stop();
+    this.watching.stopAll();
     this.save(this.storage.fetches.saveFetches());
   }
 

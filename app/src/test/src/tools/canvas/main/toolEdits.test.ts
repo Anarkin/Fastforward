@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { suite, test, vi } from 'vitest';
 import { EditedBoard } from '../../../../../tools/canvas/main/edited';
 import { fakeRecovery } from '../../../../helpers/fakeRecovery';
+import { fakeTimer } from '../../../../helpers/fakeTimer';
 import {
   board,
   canvas,
@@ -516,5 +517,41 @@ suite('Canvas tool reloads and rejected placement edits', () => {
     assert.deepStrictEqual(made.notices, []);
     await made.tool.show(otherPage, tab);
     assert.strictEqual(made.notices.length, 1);
+  });
+
+  test('cancels pending typedNodes debounce timers on quit', async () => {
+    const { timer, waiting } = fakeTimer();
+    const files = {
+      [file]: JSON.stringify({
+        nodes: [
+          {
+            id: 'a',
+            type: 'link',
+            url: 'https://example.com',
+            x: 0,
+            y: 0,
+            width: 70,
+            height: 36,
+          },
+        ],
+        edges: [],
+      }),
+    };
+    const { tool, page } = canvas(files, {}, [], undefined, undefined, timer);
+    await tool.show(page, tab);
+    await tool.receive(page, {
+      type: 'edit',
+      tab: '7',
+      edit: {
+        kind: 'text',
+        id: 'a',
+        text: 'https://example.com/updated',
+        session: 1,
+      },
+    });
+    assert.strictEqual(waiting().length, 1);
+
+    tool.quit();
+    assert.strictEqual(waiting().length, 0);
   });
 });

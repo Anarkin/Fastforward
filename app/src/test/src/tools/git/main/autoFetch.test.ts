@@ -207,6 +207,62 @@ suite('Auto fetch', () => {
     assert.deepStrictEqual(fetched, ['a', 'b']);
     assert.strictEqual(waiting().length, 1);
   });
+
+  test('cancels scheduled and active deadline timers on stop and refuses later updates', async () => {
+    const preFire = fakeTimer();
+    let preFireFetches = 0;
+    const scheduledOnly = new AutoFetch(
+      () => 1,
+      () => ['a'],
+      () => {
+        preFireFetches += 1;
+        return Promise.resolve();
+      },
+      preFire.timer,
+    );
+    scheduledOnly.update();
+    assert.strictEqual(preFire.waiting().length, 1);
+    scheduledOnly.stop();
+    assert.strictEqual(preFire.waiting().length, 0);
+    scheduledOnly.update(true);
+    assert.strictEqual(preFire.waiting().length, 0);
+    assert.strictEqual(preFireFetches, 0);
+
+    const { timer, waiting, fire } = fakeTimer();
+    const fetched: string[] = [];
+    const active = Promise.withResolvers<void>();
+    const auto = new AutoFetch(
+      () => 1,
+      () => ['first', 'second'],
+      async (root) => {
+        fetched.push(root);
+        if (root === 'first') {
+          await active.promise;
+        }
+      },
+      timer,
+      () => 0,
+      timer,
+    );
+    auto.update();
+    assert.strictEqual(waiting().length, 1);
+    await fire();
+    assert.deepStrictEqual(fetched, ['first']);
+    assert.strictEqual(waiting().length, 1);
+
+    auto.stop();
+    assert.strictEqual(waiting().length, 0);
+    active.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepStrictEqual(fetched, ['first']);
+    assert.strictEqual(waiting().length, 0);
+
+    auto.update(true);
+    auto.update();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepStrictEqual(fetched, ['first']);
+    assert.strictEqual(waiting().length, 0);
+  });
 });
 
 suite('Fetch order', () => {

@@ -12,7 +12,9 @@ export function fetchOrder(
 export class AutoFetch {
   private cancel: (() => void) | undefined;
   private running = false;
+  private stopped = false;
   private readonly fetching = new Set<string>();
+  private readonly stopDeadlines = new Set<() => void>();
 
   constructor(
     private readonly minutes: () => number,
@@ -23,7 +25,20 @@ export class AutoFetch {
     private readonly deadline: Timer = realTimer,
   ) {}
 
+  stop(): void {
+    this.stopped = true;
+    this.cancel?.();
+    this.cancel = undefined;
+    for (const stop of this.stopDeadlines) {
+      stop();
+    }
+    this.stopDeadlines.clear();
+  }
+
   update(now = false): void {
+    if (this.stopped) {
+      return;
+    }
     this.cancel?.();
     this.cancel = undefined;
     if (now) {
@@ -34,6 +49,9 @@ export class AutoFetch {
   }
 
   private schedule(roundStarted?: number): void {
+    if (this.stopped) {
+      return;
+    }
     const minutes = this.minutes();
     if (minutes > 0 && !this.running) {
       const since = roundStarted === undefined ? 0 : this.now() - roundStarted;
@@ -45,7 +63,7 @@ export class AutoFetch {
   }
 
   private async round(): Promise<void> {
-    if (this.running || this.minutes() <= 0) {
+    if (this.stopped || this.running || this.minutes() <= 0) {
       return;
     }
     this.running = true;
@@ -53,7 +71,7 @@ export class AutoFetch {
     try {
       for (const root of this.roots()) {
         const minutes = this.minutes();
-        if (minutes <= 0) {
+        if (this.stopped || minutes <= 0) {
           break;
         }
         if (!this.fetching.has(root)) {
@@ -72,11 +90,19 @@ export class AutoFetch {
       .catch(() => undefined)
       .finally(() => this.fetching.delete(root));
     return new Promise((resolve) => {
-      const cancel = this.deadline(resolve, ms);
-      void fetched.then(() => {
+      let done = false;
+      const finish = () => {
+        if (done) {
+          return;
+        }
+        done = true;
+        this.stopDeadlines.delete(finish);
         cancel();
         resolve();
-      });
+      };
+      const cancel = this.deadline(finish, ms);
+      this.stopDeadlines.add(finish);
+      void fetched.then(finish);
     });
   }
 }

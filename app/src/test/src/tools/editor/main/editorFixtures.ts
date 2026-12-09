@@ -1,19 +1,28 @@
+import type { RecoveryCopies } from '../../../../../lib/main/recoveryCopies';
 import { EditorTool } from '../../../../../tools/editor/main/tool';
 import { fakeShell } from '../../commander/main/fakeShell';
 import { EditorPage } from './editingFixtures';
 
 export function editor({
   viewedCopies = [],
-}: { readonly viewedCopies?: readonly string[] } = {}) {
+  recovery,
+}: {
+  readonly viewedCopies?: readonly string[];
+  readonly recovery?: RecoveryCopies;
+} = {}) {
   const closing = { now: false };
   const saved: string[] = [];
   const viewed: [string, unknown][] = [];
   const compared: string[] = [];
   const closed: string[] = [];
   const events: string[] = [];
+  const watched: string[] = [];
   const tool = new EditorTool({
-    watch: (file) => () => {
-      events.push(`unwatch:${file}`);
+    watch: (file) => {
+      watched.push(file);
+      return () => {
+        events.push(`unwatch:${file}`);
+      };
     },
     codePage: () => Promise.resolve('windows-1252'),
     closesBrackets: () => closing.now,
@@ -35,6 +44,7 @@ export function editor({
       closed.push(file);
       events.push(`closed:${file}`);
     },
+    ...(recovery !== undefined && { recovery }),
   });
   const page = new EditorPage();
   const { shell, tabs, notices, edited } = fakeShell(page);
@@ -51,5 +61,6 @@ export function editor({
     compared,
     closed,
     events,
+    watched,
   };
 }

@@ -1,5 +1,9 @@
 import type { Notice, Page } from '../../../shell/main/toolContract';
-import type { EditorToWebview, EndingSource } from '../shared/protocol';
+import type {
+  EditorToHost,
+  EditorToWebview,
+  EndingSource,
+} from '../shared/protocol';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import type { RecoveryCopies } from '../../../lib/main/recoveryCopies';
 import type { Saved } from '../../../lib/main/fileSaving';
@@ -27,6 +31,31 @@ export interface EditingAccess {
   readonly endingSources?: (file: string) => Promise<readonly EndingSource[]>;
   readonly recovery?: RecoveryCopies;
 }
+
+export interface Overwriting {
+  readonly readOnly?: boolean;
+  readonly changed?: boolean;
+}
+
+export interface ViewedStart {
+  readonly byte: number;
+  readonly encoding?: TextEncoding;
+}
+
+export type EditingMessage = Extract<
+  EditorToHost,
+  {
+    readonly type:
+      | 'readEdited'
+      | 'editText'
+      | 'editState'
+      | 'saveText'
+      | 'reloadEdited'
+      | 'saveIn'
+      | 'reopenIn'
+      | 'editSource';
+  }
+>;
 
 export interface EditingShell {
   post(page: Page, message: EditorToWebview): void;

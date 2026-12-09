@@ -465,6 +465,7 @@ export class Diffs {
   async prefetchDiff(context: Context, hash: string): Promise<void> {
     const { tab } = context;
     if (
+      tab.closed.signal.aborted ||
       tab.path !== undefined ||
       !isFullHash(hash) ||
       workingTreeSide(hash) ||
@@ -477,7 +478,10 @@ export class Diffs {
     tab.prefetching?.controller.abort();
     const prefetching = { hash, controller: new AbortController() };
     tab.prefetching = prefetching;
-    const { signal } = prefetching.controller;
+    const signal = AbortSignal.any([
+      prefetching.controller.signal,
+      tab.closed.signal,
+    ]);
     let patch: string;
     try {
       const read = await this.budgetedPatch(context, hash, signal);

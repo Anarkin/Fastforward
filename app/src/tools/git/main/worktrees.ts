@@ -127,6 +127,8 @@ export class Worktrees {
     tab.loadingFiles.abort();
     tab.loadingDiff.abort();
     tab.loadingSelection.abort();
+    tab.prefetching?.controller.abort();
+    tab.prefetching = undefined;
     this.commitSearch.commitSearches.get(root)?.abort();
   }
 

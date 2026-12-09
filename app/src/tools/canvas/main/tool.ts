@@ -746,9 +746,7 @@ export class CanvasTool implements Tool {
         this.forget(tab);
       }
     },
-    discard: (tab) => {
-      this.forget(tab.id);
-    },
+    discard: (tab) => this.forget(tab.id),
   };
 
   pathOf(tab: Tab): string | undefined {
@@ -789,9 +787,9 @@ export class CanvasTool implements Tool {
 
   quit(): void {
     this.shown.clear();
-    for (const { stop } of this.watching.values()) {
-      stop();
-    }
+    this.typedNodes.forEach((cancel) => cancel());
+    this.typedNodes.clear();
+    this.watching.forEach(({ stop }) => stop());
     this.watching.clear();
   }
 }

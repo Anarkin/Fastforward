@@ -16,7 +16,8 @@ import {
   type Tool,
   type ToolUnsaved,
 } from '../../../shell/main/toolContract';
-import { Editing, type ViewedStart } from './editing';
+import { Editing } from './editing';
+import type { ViewedStart } from './editingAccess';
 import { editingFiles, type EditingFilesAccess } from './editingFiles';
 
 export interface EditorAccess extends EditingFilesAccess {
@@ -204,6 +205,7 @@ export class EditorTool implements Tool {
 
   quit(): void {
     this.shown.clear();
+    this.editing.quit();
   }
 
   refusal(file: string, named = file): Promise<Sentence | undefined> {

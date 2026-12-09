@@ -4,7 +4,6 @@ import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
 import {
   maxKeptState,
-  type EditorToHost,
   type EditorToWebview,
   type EndingSource,
 } from '../shared/protocol';
@@ -13,7 +12,13 @@ import {
   type TextEncoding,
 } from '../../../components/encodings/shared/textEncodings';
 import type { EditedText } from './editedText';
-import type { EditingAccess, EditingShell } from './editingAccess';
+import type {
+  EditingAccess,
+  EditingMessage,
+  EditingShell,
+  Overwriting,
+  ViewedStart,
+} from './editingAccess';
 import {
   hasRecoveredCopy,
   keepCopy,
@@ -36,30 +41,7 @@ import {
   unencodableMessage,
 } from './editingLoad';
 
-export type EditingMessage = Extract<
-  EditorToHost,
-  {
-    readonly type:
-      | 'readEdited'
-      | 'editText'
-      | 'editState'
-      | 'saveText'
-      | 'reloadEdited'
-      | 'saveIn'
-      | 'reopenIn'
-      | 'editSource';
-  }
->;
-
-export interface Overwriting {
-  readonly readOnly?: boolean;
-  readonly changed?: boolean;
-}
-
-export interface ViewedStart {
-  readonly byte: number;
-  readonly encoding?: TextEncoding;
-}
+export type { EditingMessage };
 
 export class Editing {
   private readonly opened = new Map<string, Opened>();
@@ -792,5 +774,15 @@ export class Editing {
     this.opened.delete(tab);
     this.opening.delete(tab);
     this.generations.delete(tab);
+  }
+
+  quit(): void {
+    for (const opened of this.opened.values()) {
+      opened.stop();
+    }
+    this.opened.clear();
+    this.opening.clear();
+    this.generations.clear();
+    this.starts.clear();
   }
 }
