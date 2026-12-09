@@ -1,12 +1,18 @@
 import * as assert from 'node:assert';
 import { EditorSelection, EditorState } from '@codemirror/state';
-import { suite, test } from 'vitest';
+import { JSDOM } from 'jsdom';
+import { afterEach, beforeEach, suite, test, vi } from 'vitest';
+import { plainCells } from '../../../../../lib/page/cellTable';
+import { reachEvery } from '../../../../../lib/page/dragReach';
 import type { TextWidths } from '../../../../../lib/page/textWidths';
 import { bracketPairs } from '../../../../../tools/editor/page/brackets';
 import {
   blockBetween,
   edgesReached,
+  editorPointing,
 } from '../../../../../tools/editor/page/pointing';
+import { pointerHeld } from '../../../../../tools/editor/page/occurrences';
+import { EditorSurface } from '../../../../../tools/editor/page/surface';
 
 const wide: TextWidths = {
   char: 1,
@@ -81,5 +87,319 @@ suite('Pointing at the text edited', () => {
       [reached(526.5), reached(527.1), reached(560), reached(70)],
       [0, 1, 2, -1],
     );
+  });
+});
+
+function mountedEditor() {
+  const { window } = new JSDOM('<!doctype html><main></main>');
+  Reflect.set(
+    globalThis,
+    'getComputedStyle',
+    window.getComputedStyle.bind(window),
+  );
+  const main = window.document.querySelector('main');
+  assert.ok(main);
+  const heldChanges: boolean[] = [];
+  let charWidth = 10;
+  let rowHeight = 20;
+  const view = new EditorSurface(
+    main,
+    EditorState.create({
+      doc: Array.from(
+        { length: 20 },
+        (_, i) => `line ${i} abcdefghijklmnopqrstuvwxyz0123456789`,
+      ).join('\n'),
+      extensions: [
+        EditorState.allowMultipleSelections.of(true),
+        editorPointing,
+        EditorState.transactionExtender.of((tr) => {
+          for (const effect of tr.effects) {
+            if (effect.is(pointerHeld)) {
+              heldChanges.push(effect.value);
+            }
+          }
+          return null;
+        }),
+      ],
+    }),
+    plainCells,
+  );
+  const setMetrics = (width: number, height: number) => {
+    charWidth = width;
+    rowHeight = height;
+    view.contentDOM.style.lineHeight = `${height}px`;
+  };
+  setMetrics(10, 20);
+  view.contentDOM.style.paddingLeft = '0px';
+  view.contentDOM.style.marginLeft = '0px';
+  Object.defineProperty(view, 'defaultCharacterWidth', {
+    configurable: true,
+    get: () => charWidth,
+  });
+  Object.defineProperty(view, 'defaultLineHeight', {
+    configurable: true,
+    get: () => rowHeight,
+  });
+  const rect = {
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+    width: 200,
+    height: 100,
+    right: 200,
+    bottom: 100,
+    toJSON: () => ({}),
+  };
+  view.contentDOM.getBoundingClientRect = () => rect;
+  view.scrollDOM.getBoundingClientRect = () => rect;
+  Object.defineProperty(view.scrollDOM, 'clientWidth', {
+    configurable: true,
+    value: 200,
+  });
+  const scrolled: [number, number][] = [];
+  view.scrollDOM.scrollBy = (x?: number | ScrollToOptions, y?: number) => {
+    if (typeof x === 'number' && typeof y === 'number') {
+      scrolled.push([x, y]);
+    }
+  };
+  const mouse = (type: string, init: MouseEventInit) =>
+    new window.MouseEvent(type, { bubbles: true, cancelable: true, ...init });
+  return { view, window, mouse, scrolled, heldChanges, setMetrics };
+}
+
+function restoreGlobal(
+  key: string,
+  descriptor: PropertyDescriptor | undefined,
+): void {
+  if (descriptor === undefined) {
+    Reflect.deleteProperty(globalThis, key);
+  } else {
+    Object.defineProperty(globalThis, key, descriptor);
+  }
+}
+
+suite('Pointing drag lifecycle and auto-scroll', () => {
+  let savedRatio: PropertyDescriptor | undefined;
+  let savedComputedStyle: PropertyDescriptor | undefined;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    savedRatio = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'devicePixelRatio',
+    );
+    savedComputedStyle = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'getComputedStyle',
+    );
+    Reflect.set(globalThis, 'devicePixelRatio', 1);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    restoreGlobal('devicePixelRatio', savedRatio);
+    restoreGlobal('getComputedStyle', savedComputedStyle);
+  });
+
+  test('ends an active drag and stops auto-scroll on window blur or when mousemove reports buttons === 0', () => {
+    const { view, window, mouse, scrolled, heldChanges } = mountedEditor();
+    try {
+      view.contentDOM.dispatchEvent(
+        mouse('mousedown', { button: 0, buttons: 1, clientX: 10, clientY: 10 }),
+      );
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 50, clientY: 130 }),
+      );
+      vi.advanceTimersByTime(reachEvery);
+      assert.strictEqual(scrolled.length, 1);
+      const afterDrag = view.state.selection.main;
+      assert.deepStrictEqual(heldChanges, [true]);
+
+      window.dispatchEvent(new window.Event('blur'));
+      window.document.dispatchEvent(mouse('mouseup', { button: 0 }));
+      assert.deepStrictEqual(heldChanges, [true, false]);
+      vi.advanceTimersByTime(reachEvery * 3);
+      assert.strictEqual(scrolled.length, 1);
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 10, clientY: 10 }),
+      );
+      assert.strictEqual(view.state.selection.main.head, afterDrag.head);
+
+      view.contentDOM.dispatchEvent(
+        mouse('mousedown', { button: 0, buttons: 1, clientX: 10, clientY: 10 }),
+      );
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 60, clientY: 130 }),
+      );
+      vi.advanceTimersByTime(reachEvery);
+      assert.strictEqual(scrolled.length, 2);
+      const beforeRelease = view.state.selection.main;
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 0, clientX: 10, clientY: 10 }),
+      );
+      window.dispatchEvent(new window.Event('blur'));
+      assert.deepStrictEqual(heldChanges, [true, false, true, false]);
+      assert.strictEqual(view.state.selection.main.head, beforeRelease.head);
+      vi.advanceTimersByTime(reachEvery * 3);
+      assert.strictEqual(scrolled.length, 2);
+    } finally {
+      view.destroy();
+    }
+  });
+
+  test('keeps auto-scrolling vertically and horizontally during continuous mousemove without timer starvation and uses updated grid metrics', () => {
+    const { view, window, mouse, scrolled, setMetrics } = mountedEditor();
+    try {
+      view.contentDOM.dispatchEvent(
+        mouse('mousedown', { button: 0, buttons: 1, clientX: 10, clientY: 10 }),
+      );
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 205, clientY: 110 }),
+      );
+      vi.advanceTimersByTime(reachEvery / 2);
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 206, clientY: 112 }),
+      );
+      vi.advanceTimersByTime(reachEvery / 2);
+      assert.deepStrictEqual(scrolled, [[10, 20]]);
+
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 250, clientY: 150 }),
+      );
+      setMetrics(12, 24);
+      vi.advanceTimersByTime(reachEvery);
+      assert.strictEqual(scrolled.length, 2);
+      assert.ok((scrolled[1]?.[0] ?? 0) > (scrolled[0]?.[0] ?? 0));
+      assert.ok((scrolled[1]?.[1] ?? 0) > (scrolled[0]?.[1] ?? 0));
+      assert.strictEqual((scrolled[1]?.[0] ?? 0) % 12, 0);
+      assert.strictEqual((scrolled[1]?.[1] ?? 0) % 24, 0);
+
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 55, clientY: 50 }),
+      );
+      vi.advanceTimersByTime(reachEvery * 3);
+      assert.strictEqual(scrolled.length, 2);
+      window.document.dispatchEvent(mouse('mouseup', { button: 0 }));
+    } finally {
+      view.destroy();
+    }
+  });
+
+  test('clears active auto-scroll on restarted mousedown, addCursor toggle-off, and view destroy without dispatching during teardown', () => {
+    const { view, window, mouse, scrolled, heldChanges } = mountedEditor();
+    try {
+      view.contentDOM.dispatchEvent(
+        mouse('mousedown', { button: 0, buttons: 1, clientX: 10, clientY: 10 }),
+      );
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 50, clientY: 130 }),
+      );
+      vi.advanceTimersByTime(reachEvery);
+      assert.strictEqual(scrolled.length, 1);
+
+      view.contentDOM.dispatchEvent(
+        mouse('mousedown', { button: 0, buttons: 1, clientX: 20, clientY: 10 }),
+      );
+      assert.deepStrictEqual(heldChanges, [true]);
+      vi.advanceTimersByTime(reachEvery * 3);
+      assert.strictEqual(scrolled.length, 1);
+
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 50, clientY: 130 }),
+      );
+      vi.advanceTimersByTime(reachEvery);
+      assert.strictEqual(scrolled.length, 2);
+      window.document.dispatchEvent(mouse('mouseup', { button: 0 }));
+      assert.deepStrictEqual(heldChanges, [true, false]);
+
+      view.contentDOM.dispatchEvent(
+        mouse('mousedown', { button: 0, buttons: 1, clientX: 10, clientY: 10 }),
+      );
+      window.document.dispatchEvent(mouse('mouseup', { button: 0 }));
+
+      view.contentDOM.dispatchEvent(
+        mouse('mousedown', {
+          button: 0,
+          buttons: 1,
+          altKey: true,
+          clientX: 40,
+          clientY: 10,
+        }),
+      );
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 50, clientY: 130 }),
+      );
+      vi.advanceTimersByTime(reachEvery);
+      assert.strictEqual(scrolled.length, 3);
+      assert.strictEqual(view.state.selection.ranges.length, 2);
+
+      view.contentDOM.dispatchEvent(
+        mouse('mousedown', {
+          button: 0,
+          buttons: 1,
+          altKey: true,
+          clientX: 40,
+          clientY: 10,
+        }),
+      );
+      assert.strictEqual(view.state.selection.ranges.length, 1);
+      assert.deepStrictEqual(heldChanges, [
+        true,
+        false,
+        true,
+        false,
+        true,
+        false,
+      ]);
+      const afterToggle = view.state.selection.main;
+      vi.advanceTimersByTime(reachEvery * 3);
+      assert.strictEqual(scrolled.length, 3);
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 10, clientY: 10 }),
+      );
+      assert.strictEqual(view.state.selection.main.head, afterToggle.head);
+
+      view.contentDOM.dispatchEvent(
+        mouse('mousedown', { button: 0, buttons: 1, clientX: 10, clientY: 10 }),
+      );
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 50, clientY: 130 }),
+      );
+      vi.advanceTimersByTime(reachEvery);
+      assert.strictEqual(scrolled.length, 4);
+      const heldBeforeDestroy = [...heldChanges];
+      view.destroy();
+      assert.deepStrictEqual(heldChanges, heldBeforeDestroy);
+      vi.advanceTimersByTime(reachEvery * 3);
+      assert.strictEqual(scrolled.length, 4);
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 10, clientY: 10 }),
+      );
+      window.dispatchEvent(new window.Event('blur'));
+      assert.deepStrictEqual(heldChanges, heldBeforeDestroy);
+    } finally {
+      view.destroy();
+    }
+  });
+
+  test('allows synthetic drag events that omit buttons on mousedown and mousemove until mouseup', () => {
+    const { view, window, mouse, heldChanges } = mountedEditor();
+    try {
+      view.contentDOM.dispatchEvent(
+        mouse('mousedown', { button: 0, buttons: 0, clientX: 10, clientY: 10 }),
+      );
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 0, clientX: 70, clientY: 10 }),
+      );
+      assert.strictEqual(heldChanges.at(-1), true);
+      assert.ok(
+        view.state.selection.main.head > view.state.selection.main.anchor,
+      );
+      window.document.dispatchEvent(mouse('mouseup', { button: 0 }));
+      assert.strictEqual(heldChanges.at(-1), false);
+    } finally {
+      view.destroy();
+    }
   });
 });

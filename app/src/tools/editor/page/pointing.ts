@@ -17,7 +17,7 @@ import {
   type SurfacePart,
 } from './surface';
 import { charAtColumn, columnAt } from '../../../lib/page/columns';
-import { clicked } from '../../../lib/shared/keymap';
+import { clicked, released } from '../../../lib/shared/keymap';
 import { editorKeymap } from './keymap';
 import { pointerHeld } from './occurrences';
 import { gridOf, type Grid } from './grid';
@@ -146,8 +146,11 @@ function lineRange(state: EditorState, pos: number): SelectionRange {
 class Pointing implements SurfacePart {
   private grip: Grip | undefined;
   private holding = false;
+  private heldButton = false;
   private pointer = { x: 0, y: 0 };
   private reaching: ReturnType<typeof setInterval> | undefined;
+  private reachRows = 0;
+  private reachColumns = 0;
 
   constructor(private readonly view: EditorSurface) {}
 
@@ -186,8 +189,15 @@ class Pointing implements SurfacePart {
     }
     press.preventDefault();
     this.view.focus();
-    this.holding = true;
-    this.view.dispatch({ effects: pointerHeld.of(true) });
+    clearInterval(this.reaching);
+    this.reaching = undefined;
+    this.reachRows = 0;
+    this.reachColumns = 0;
+    this.heldButton = !released(press);
+    if (!this.holding) {
+      this.holding = true;
+      this.view.dispatch({ effects: pointerHeld.of(true) });
+    }
     const { state } = this.view;
     const { selection } = state;
     if (clicked(editorKeymap.columnSelection, press) !== undefined) {
@@ -216,10 +226,8 @@ class Pointing implements SurfacePart {
         (range) => !(range.from <= under.pos && under.pos <= range.to),
       );
       if (others.length < selection.ranges.length && others.length > 0) {
-        this.grip = undefined;
         this.select(others);
-        this.holding = false;
-        this.view.dispatch({ effects: pointerHeld.of(false) });
+        this.up();
         return true;
       }
       this.grip = { kind: 'range', anchor: under.pos, others };
@@ -231,6 +239,7 @@ class Pointing implements SurfacePart {
     const page = this.view.dom.ownerDocument;
     page.addEventListener('mousemove', this.moved);
     page.addEventListener('mouseup', this.up);
+    page.defaultView?.addEventListener('blur', this.up);
     return true;
   }
 
@@ -266,6 +275,13 @@ class Pointing implements SurfacePart {
   }
 
   private readonly moved = (pointer: MouseEvent) => {
+    if (!this.holding) {
+      return;
+    }
+    if (this.heldButton && released(pointer)) {
+      this.up();
+      return;
+    }
     this.pointer = { x: pointer.clientX, y: pointer.clientY };
     this.dragged();
     const { view } = this;
@@ -279,11 +295,22 @@ class Pointing implements SurfacePart {
       parseFloat(getComputedStyle(view.contentDOM).marginLeft) || 0,
       { row, column: view.lineWrapping ? undefined : column },
     );
-    clearInterval(this.reaching);
-    this.reaching = undefined;
-    if (rows !== 0 || columns !== 0) {
-      this.reaching = setInterval(() => {
-        scroller.scrollBy(columns * column, rows * row);
+    if (rows === 0 && columns === 0) {
+      clearInterval(this.reaching);
+      this.reaching = undefined;
+      this.reachRows = 0;
+      this.reachColumns = 0;
+    } else {
+      this.reachRows = rows;
+      this.reachColumns = columns;
+      this.reaching ??= setInterval(() => {
+        const currentGrid = gridOf(this.view);
+        const rowHeight = currentGrid?.rowHeight ?? 0;
+        const columnWidth = currentGrid?.advance ?? 0;
+        this.view.scrollDOM.scrollBy(
+          this.reachColumns * columnWidth,
+          this.reachRows * rowHeight,
+        );
         this.dragged();
       }, reachEvery);
     }
@@ -291,11 +318,15 @@ class Pointing implements SurfacePart {
 
   private readonly up = () => {
     this.grip = undefined;
+    this.heldButton = false;
     clearInterval(this.reaching);
     this.reaching = undefined;
+    this.reachRows = 0;
+    this.reachColumns = 0;
     const page = this.view.dom.ownerDocument;
     page.removeEventListener('mousemove', this.moved);
     page.removeEventListener('mouseup', this.up);
+    page.defaultView?.removeEventListener('blur', this.up);
     if (this.holding) {
       this.holding = false;
       this.view.dispatch({ effects: pointerHeld.of(false) });
