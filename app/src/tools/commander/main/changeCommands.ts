@@ -4,6 +4,7 @@ import { postTool, type Page } from '../../../shell/main/toolContract';
 import {
   isActionableDatePlanItem,
   planDateChanges,
+  writeFallbackOffsetOf,
   type ChangeFileInfo,
   type ChangeProgress,
   type ChangeTab,
@@ -535,27 +536,28 @@ export class ChangeCommands {
             });
           }
           try {
-            if (
-              item.writeMedia &&
-              item.newDate !== undefined &&
-              this.access.mediaMetadata !== undefined
-            ) {
-              await this.access.mediaMetadata.writeDate(
-                full,
-                item.newDate,
-                message.offsetMinutes,
-                controller.signal,
-              );
-            }
-            if (
-              (item.writeModified || item.writeCreated) &&
-              item.newDate !== undefined
-            ) {
-              const ms = timestampOfDateParts(item.newDate);
-              await setFileTimes(full, {
-                ...(item.writeModified && { modified: ms }),
-                ...(item.writeCreated && { created: ms }),
-              });
+            const targetDate = item.newDate;
+            if (targetDate !== undefined) {
+              if (item.writeMedia && this.access.mediaMetadata !== undefined) {
+                const offset = writeFallbackOffsetOf(
+                  message.action,
+                  message.offsetMinutes,
+                  targetDate,
+                );
+                await this.access.mediaMetadata.writeDate(
+                  full,
+                  targetDate,
+                  offset,
+                  controller.signal,
+                );
+              }
+              if (item.writeModified || item.writeCreated) {
+                const ms = timestampOfDateParts(targetDate);
+                await setFileTimes(full, {
+                  ...(item.writeModified && { modified: ms }),
+                  ...(item.writeCreated && { created: ms }),
+                });
+              }
             }
             succeeded++;
             touched.push(item.relative);

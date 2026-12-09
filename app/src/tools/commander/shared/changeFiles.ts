@@ -19,8 +19,11 @@ import {
   addSecondsToDateParts,
   datePartsOfTimestamp,
   extractFilenameDate,
+  localOffsetOfDateParts,
   sameDateParts,
+  sameEpochSecond,
   shiftDateParts,
+  timestampOfDateParts,
   validDateParts,
   type DateParts,
 } from './dateParts';
@@ -301,6 +304,14 @@ function primaryCurrentDateOf(
   return undefined;
 }
 
+export function writeFallbackOffsetOf(
+  action: DateAction,
+  offsetMinutes: number,
+  date: DateParts,
+): number {
+  return action.kind === 'set' ? offsetMinutes : localOffsetOfDateParts(date);
+}
+
 export function isActionableDatePlanItem(item: DatePlanItem): boolean {
   return (
     item.status !== 'unchanged' &&
@@ -329,6 +340,9 @@ export function planDateChanges(
         status: 'unchanged',
       };
     }
+    const writeKind = file.media?.writeKind ?? 'none';
+    const mediaWritable =
+      !file.folder && (writeKind === 'image' || writeKind === 'video');
     let computed: DateParts | undefined;
     let shiftAllowsMedia = true;
     if (action.kind === 'set') {
@@ -359,10 +373,25 @@ export function planDateChanges(
           status: 'missingSource',
         };
       }
-      if (targets.media && file.media?.date === undefined) {
-        shiftAllowsMedia = false;
+      if (targets.media && mediaWritable && file.media?.date !== undefined) {
+        computed = shiftDateParts(file.media.date, action);
+      } else {
+        if (targets.media) {
+          shiftAllowsMedia = false;
+        }
+        const baseTimestamp =
+          targets.modified && file.modified !== undefined
+            ? file.modified
+            : targets.created && file.created !== undefined
+              ? file.created
+              : timestampOfDateParts(currentDate);
+        const deltaSeconds =
+          Math.trunc(action.days) * 86_400 +
+          Math.trunc(action.hours) * 3600 +
+          Math.trunc(action.minutes) * 60 +
+          Math.trunc(action.seconds);
+        computed = datePartsOfTimestamp(baseTimestamp + deltaSeconds * 1000);
       }
-      computed = shiftDateParts(currentDate, action);
     } else if (action.kind === 'fromFilename') {
       const parsed = extractFilenameDate(file.name);
       if (parsed === undefined) {
@@ -376,7 +405,7 @@ export function planDateChanges(
           status: 'missingSource',
         };
       }
-      computed = { ...parsed, offsetMinutes };
+      computed = { ...parsed, offsetMinutes: localOffsetOfDateParts(parsed) };
     } else {
       const source = sourceDateOf(file, action.source);
       if (source === undefined) {
@@ -392,31 +421,36 @@ export function planDateChanges(
       }
       computed =
         source.offsetMinutes === undefined
-          ? { ...source, offsetMinutes }
+          ? { ...source, offsetMinutes: localOffsetOfDateParts(source) }
           : source;
     }
 
-    const writeKind = file.media?.writeKind ?? 'none';
-    const mediaWritable =
-      !file.folder && (writeKind === 'image' || writeKind === 'video');
-    const writeMedia = targets.media && mediaWritable && shiftAllowsMedia;
+    if (computed === undefined || !validDateParts(computed)) {
+      return {
+        relative: file.relative,
+        currentDate,
+        newDate: undefined,
+        writeMedia: false,
+        writeModified: false,
+        writeCreated: false,
+        status: 'invalidDate',
+      };
+    }
+
+    const writeMedia =
+      targets.media &&
+      mediaWritable &&
+      shiftAllowsMedia &&
+      !(action.kind === 'sync' && action.source === 'media');
     const writeModified = targets.modified;
     const writeCreated = targets.created;
 
-    const modifiedParts =
-      file.modified === undefined
-        ? undefined
-        : datePartsOfTimestamp(file.modified);
-    const createdParts =
-      file.created === undefined
-        ? undefined
-        : datePartsOfTimestamp(file.created);
     const mediaChanges =
       writeMedia && !sameDateParts(file.media?.date, computed);
     const modifiedChanges =
-      writeModified && !sameDateParts(modifiedParts, computed);
+      writeModified && !sameEpochSecond(file.modified, computed);
     const createdChanges =
-      writeCreated && !sameDateParts(createdParts, computed);
+      writeCreated && !sameEpochSecond(file.created, computed);
 
     if (targets.media && !mediaWritable) {
       const status: DatePlanStatus =

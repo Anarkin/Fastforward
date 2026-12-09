@@ -7,6 +7,7 @@ import {
   defaultRenameConfig,
   type RenamePreset,
 } from '../../../../../tools/commander/shared/changeFiles';
+import { localOffsetOfDateParts } from '../../../../../tools/commander/shared/dateParts';
 import { keepAllFlags } from '../../../../../tools/commander/shared/mediaTypes';
 import { ChangeCommands } from '../../../../../tools/commander/main/changeCommands';
 import type { MediaMetadataAccess } from '../../../../../tools/commander/main/mediaMetadata';
@@ -43,7 +44,11 @@ suite('ChangeCommands', () => {
     fs.writeFileSync(a, 'photo');
     fs.writeFileSync(b, 'video');
 
-    const writtenDates: { readonly file: string; readonly year: number }[] = [];
+    const writtenDates: {
+      readonly file: string;
+      readonly year: number;
+      readonly fallbackOffset: number;
+    }[] = [];
     const mediaMetadata: MediaMetadataAccess = {
       read: (files) => {
         const map = new Map();
@@ -62,8 +67,8 @@ suite('ChangeCommands', () => {
         }
         return Promise.resolve(map);
       },
-      writeDate: (file, date) => {
-        writtenDates.push({ file, year: date.year });
+      writeDate: (file, date, fallbackOffset) => {
+        writtenDates.push({ file, year: date.year, fallbackOffset });
         return Promise.resolve();
       },
     };
@@ -162,6 +167,29 @@ suite('ChangeCommands', () => {
     });
     assert.strictEqual(writtenDates.length, 2);
     assert.strictEqual(writtenDates[0].year, 2025);
+    assert.strictEqual(writtenDates[0].fallbackOffset, 60);
+
+    writtenDates.length = 0;
+    await commands.applyDates(page, {
+      type: 'applyChangeDates',
+      tab: 't1',
+      relatives: ['IMG_1.jpg'],
+      targets: { media: true, modified: false, created: false },
+      action: { kind: 'shift', days: 0, hours: 1, minutes: 0, seconds: 0 },
+      offsetMinutes: 540,
+    });
+    assert.strictEqual(writtenDates.length, 1);
+    assert.strictEqual(
+      writtenDates[0].fallbackOffset,
+      localOffsetOfDateParts({
+        year: 2026,
+        month: 10,
+        day: 23,
+        hour: 8,
+        minute: 2,
+        second: 45,
+      }),
+    );
 
     await commands.applyAttributes(page, {
       type: 'applyChangeAttributes',

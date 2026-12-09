@@ -21,7 +21,7 @@ import {
 import {
   datePartsOfTimestamp,
   dateTextOf,
-  localOffsetMinutes,
+  localOffsetOfDateParts,
   parseDateInput,
   timeTextOf,
   timestampOfDateParts,
@@ -139,7 +139,7 @@ export function initialDatesForm(
     dateText: dateTextOf(now),
     timeText: timeTextOf(now, ':'),
     stepSecondsText: '1',
-    offsetMinutes: now.offsetMinutes ?? localOffsetMinutes(),
+    offsetMinutes: now.offsetMinutes ?? localOffsetOfDateParts(now),
     shiftDaysText: '0',
     shiftHoursText: '0',
     shiftMinutesText: '0',

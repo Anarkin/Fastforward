@@ -15,7 +15,20 @@ const pad4 = (value: number): string =>
   String(Math.trunc(value)).padStart(4, '0');
 
 export function localOffsetMinutes(at: Date = new Date()): number {
-  return -at.getTimezoneOffset();
+  return -at.getTimezoneOffset() || 0;
+}
+
+export function localOffsetOfDateParts(parts: DateParts): number {
+  return localOffsetMinutes(
+    new Date(
+      parts.year,
+      parts.month - 1,
+      parts.day,
+      parts.hour,
+      parts.minute,
+      parts.second,
+    ),
+  );
 }
 
 export function datePartsOfTimestamp(timestamp: number): DateParts | undefined {
@@ -308,5 +321,18 @@ export function sameDateParts(
     one.minute === other.minute &&
     one.second === other.second &&
     one.offsetMinutes === other.offsetMinutes
+  );
+}
+
+export function sameEpochSecond(
+  timestamp: number | undefined,
+  parts: DateParts,
+): boolean {
+  if (timestamp === undefined || !Number.isFinite(timestamp)) {
+    return false;
+  }
+  return (
+    Math.floor(Math.trunc(timestamp) / 1000) ===
+    Math.floor(Math.trunc(timestampOfDateParts(parts)) / 1000)
   );
 }

@@ -2,13 +2,17 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
   addSecondsToDateParts,
+  datePartsOfTimestamp,
   dateTextOf,
   exifDateTextOf,
   exifDateWithOffsetOf,
   extractFilenameDate,
   formatDatePattern,
+  localOffsetMinutes,
+  localOffsetOfDateParts,
   parseDateInput,
   parseMediaDate,
+  sameEpochSecond,
   shiftDateParts,
   timeTextOf,
 } from '../../../../../tools/commander/shared/dateParts';
@@ -111,5 +115,49 @@ suite('dateParts', () => {
       formatDatePattern(parsed, 'YYYY-MM-DD--HH-mm-ss'),
       '2026-12-08--19-10-18',
     );
+  });
+
+  test('normalizes zero offsets and compares epoch seconds consistently with datePartsOfTimestamp across sub-second and negative timestamps', () => {
+    const sample = {
+      year: 2026,
+      month: 8,
+      day: 14,
+      hour: 12,
+      minute: 0,
+      second: 0,
+    };
+    assert.strictEqual(Object.is(localOffsetMinutes(new Date(0)), -0), false);
+    assert.strictEqual(Object.is(localOffsetOfDateParts(sample), -0), false);
+
+    const positiveUtc = Date.UTC(2026, 7, 14, 16, 0, 0);
+    assert.strictEqual(
+      sameEpochSecond(positiveUtc + 750, {
+        year: 2026,
+        month: 8,
+        day: 14,
+        hour: 18,
+        minute: 0,
+        second: 0,
+        offsetMinutes: 120,
+      }),
+      true,
+    );
+    assert.strictEqual(
+      sameEpochSecond(-500, {
+        year: 1969,
+        month: 12,
+        day: 31,
+        hour: 23,
+        minute: 59,
+        second: 59,
+        offsetMinutes: 0,
+      }),
+      true,
+    );
+    const fractionalPreEpoch = datePartsOfTimestamp(-1000.5);
+    assert.ok(fractionalPreEpoch !== undefined);
+    assert.strictEqual(sameEpochSecond(-1000.5, fractionalPreEpoch), true);
+    assert.strictEqual(sameEpochSecond(undefined, fractionalPreEpoch), false);
+    assert.strictEqual(sameEpochSecond(Number.NaN, fractionalPreEpoch), false);
   });
 });

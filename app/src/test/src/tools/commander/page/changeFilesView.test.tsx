@@ -3,6 +3,8 @@ import { act } from 'react';
 import { suite, test } from 'vitest';
 import { strings } from '../../../../../lib/shared/strings';
 import { defaultRenameConfig } from '../../../../../tools/commander/shared/changeFiles';
+import { localOffsetOfDateParts } from '../../../../../tools/commander/shared/dateParts';
+import { initialDatesForm } from '../../../../../tools/commander/page/changeFilesState';
 import { CommanderTool } from '../../../../../tools/commander/page/tool';
 import {
   commanderSettings,
@@ -542,6 +544,47 @@ suite('ChangeFilesView', () => {
           '[name][.ext]',
         );
       },
+    );
+  });
+
+  test('seeds initialDatesForm offsetMinutes from the local offset of an offset-less media date', () => {
+    const winterDate = {
+      year: 2026,
+      month: 1,
+      day: 15,
+      hour: 12,
+      minute: 0,
+      second: 0,
+    };
+    const summerDate = {
+      year: 2026,
+      month: 8,
+      day: 15,
+      hour: 12,
+      minute: 0,
+      second: 0,
+    };
+    assert.strictEqual(
+      initialDatesForm([
+        {
+          relative: 'winter.jpg',
+          name: 'winter.jpg',
+          folder: false,
+          media: { writeKind: 'image', date: winterDate },
+        },
+      ]).offsetMinutes,
+      localOffsetOfDateParts(winterDate),
+    );
+    assert.strictEqual(
+      initialDatesForm([
+        {
+          relative: 'summer.jpg',
+          name: 'summer.jpg',
+          folder: false,
+          media: { writeKind: 'image', date: summerDate },
+        },
+      ]).offsetMinutes,
+      localOffsetOfDateParts(summerDate),
     );
   });
 });
