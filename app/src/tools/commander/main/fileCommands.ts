@@ -74,18 +74,27 @@ export class FileCommands {
       return;
     }
     if (!entry.folder && shown.pane.archive !== undefined) {
-      const [copy] =
-        (await this.copies.copiesIn(page, shown.pane, [name])) ?? [];
-      if (copy === undefined) {
+      const openedCopy = await this.copies.openCopyIn(page, shown.pane, name);
+      if (openedCopy === undefined) {
         return;
       }
-      const putBack = this.copies.putBackOf(folder, name, copy);
-      if (putBack === undefined) {
-        await fs.promises.chmod(copy, 0o444);
-      } else {
-        await this.copies.watchCopy(putBack, copy);
+      const { copy, workFolder } = openedCopy;
+      let undoWatch: (() => Promise<void>) | undefined;
+      let opened = false;
+      try {
+        const putBack = this.copies.putBackOf(folder, name, copy);
+        if (putBack === undefined) {
+          await fs.promises.chmod(copy, 0o444);
+        } else {
+          undoWatch = await this.copies.watchCopy(putBack, copy, workFolder);
+        }
+        opened = await this.openFileNamed(page, copy);
+      } finally {
+        if (!opened) {
+          await undoWatch?.();
+          await this.copies.discardCopy(copy, workFolder);
+        }
       }
-      await this.openFileNamed(page, copy);
       return;
     }
     const opened = path.join(folder, name);
@@ -106,14 +115,16 @@ export class FileCommands {
     );
   }
 
-  private async openFileNamed(page: Page, file: string): Promise<void> {
+  private async openFileNamed(page: Page, file: string): Promise<boolean> {
     const failure = await this.access.openFile?.(file);
     if (failure) {
       this.host.shell().notice(page, {
         level: 'error',
         message: strings.commander.openFailed(file, failure),
       });
+      return false;
     }
+    return true;
   }
 
   async view(
@@ -250,7 +261,9 @@ export class FileCommands {
       open: (tool, at) => this.host.shell().openFolders(page, tool, [at]),
       cloneInto: async (at) => this.access.cloneInto?.(at),
       initRepository: async (at) => this.access.initRepository?.(at),
-      openWithSystem: (at) => this.openFileNamed(page, at),
+      openWithSystem: async (at) => {
+        await this.openFileNamed(page, at);
+      },
     });
   }
 
@@ -330,39 +343,53 @@ export class FileCommands {
     named: readonly { readonly pane: Pane; readonly name: string }[],
   ): Promise<void> {
     const paths: string[] = [];
-    for (const { pane, name } of named) {
-      const file =
-        pane.archive === undefined
-          ? path.join(pane.folder, name)
-          : await this.copies.comparedCopy(page, pane, name);
-      if (file === undefined) {
+    const extracted: { readonly copy: string; readonly folder: string }[] = [];
+    let handed = false;
+    try {
+      for (const { pane, name } of named) {
+        if (pane.archive === undefined) {
+          paths.push(path.join(pane.folder, name));
+        } else {
+          const compared = await this.copies.comparedCopy(page, pane, name);
+          if (compared === undefined) {
+            return;
+          }
+          extracted.push(compared);
+          paths.push(compared.copy);
+        }
+      }
+      const [old, changed] = paths;
+      if (old === undefined || changed === undefined) {
         return;
       }
-      paths.push(file);
+      const shell = this.host.shell();
+      const comparing = shell
+        .tabs()
+        .find(
+          (open) =>
+            open.tool === 'diff' &&
+            open.compare !== undefined &&
+            open.compare.oldVersion === undefined &&
+            open.compare.newVersion === undefined &&
+            (open.compare.old !== old || open.compare.new !== changed) &&
+            this.copies.sameEntry(open.compare.old, old) &&
+            this.copies.sameEntry(open.compare.new, changed),
+        );
+      if (comparing?.compare !== undefined) {
+        const before = comparing.compare;
+        shell.setCompare(comparing.id, { old, new: changed });
+        handed = true;
+        this.copies.replaced(before.old, old);
+        this.copies.replaced(before.new, changed);
+      }
+      await shell.openCompare(page, { old, new: changed });
+      handed = true;
+    } finally {
+      if (!handed) {
+        for (const each of extracted) {
+          await this.copies.discardCopy(each.copy, each.folder);
+        }
+      }
     }
-    const [old, changed] = paths;
-    if (old === undefined || changed === undefined) {
-      return;
-    }
-    const shell = this.host.shell();
-    const comparing = shell
-      .tabs()
-      .find(
-        (open) =>
-          open.tool === 'diff' &&
-          open.compare !== undefined &&
-          open.compare.oldVersion === undefined &&
-          open.compare.newVersion === undefined &&
-          (open.compare.old !== old || open.compare.new !== changed) &&
-          this.copies.sameEntry(open.compare.old, old) &&
-          this.copies.sameEntry(open.compare.new, changed),
-      );
-    if (comparing?.compare !== undefined) {
-      const before = comparing.compare;
-      shell.setCompare(comparing.id, { old, new: changed });
-      this.copies.replaced(before.old, old);
-      this.copies.replaced(before.new, changed);
-    }
-    await shell.openCompare(page, { old, new: changed });
   }
 }

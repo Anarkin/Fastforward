@@ -19,6 +19,7 @@ import { fakeShell } from './fakeShell';
 import { CommanderPage } from './fakePage';
 import { at, root } from './entryFixtures';
 import { defaultColumns, defaultSorts } from './defaultSettings';
+import type { Sentence } from '../../../../../lib/shared/sentences';
 import type { TransferCommand } from '../../../../../tools/commander/main/transferProtocol';
 import type { TransferListener } from '../../../../../tools/commander/main/transfers';
 import type { RenamePreset } from '../../../../../tools/commander/shared/changeFiles';
@@ -164,6 +165,11 @@ export function commander(
   } = fakeArchives();
   const counting: { walker: SizeWalker | undefined } = { walker: undefined };
   const searching: { walker: SearchWalker | undefined } = { walker: undefined };
+  const editRefusal: {
+    check:
+      | ((file: string, named?: string) => Promise<Sentence | undefined>)
+      | undefined;
+  } = { check: undefined };
   const viewedFound: { readonly file: string; readonly search: Search }[] = [];
   const tool = new CommanderTool({
     fileSystem: () => Promise.resolve(fileSystem),
@@ -335,6 +341,8 @@ export function commander(
         ? undefined
         : path.join(copies.folder, 'viewed');
     },
+    editRefusal: (file, named) =>
+      editRefusal.check?.(file, named) ?? Promise.resolve(undefined),
     get sizeWalker() {
       return counting.walker;
     },
@@ -438,6 +446,7 @@ export function commander(
   };
   return {
     tool,
+    shell,
     tabsOpened,
     tabsPosted,
     page,
@@ -506,6 +515,7 @@ export function commander(
     archiveTests,
     counting,
     searching,
+    editRefusal,
     viewedFound,
   };
 }

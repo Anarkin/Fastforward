@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
-import { markCopy, removed } from './workFolders';
+import { markCopy, removed, removeMark } from './workFolders';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
 import {
@@ -38,7 +38,6 @@ export interface ArchiveCopiesHost {
 }
 
 export class ArchiveCopies {
-  private readonly workFolderOf = new Map<string, string>();
   private updateAsks = 0;
   readonly updatesAsked = new Map<
     number,
@@ -87,15 +86,11 @@ export class ArchiveCopies {
       : path.join(viewedCopies, entry);
   }
 
-  removeCopy(viewed: string): void {
-    const copy = this.copyOf(viewed);
-    if (copy === undefined) {
-      return;
-    }
+  private isHeld(copy: string): boolean {
     const inside = (file: string | undefined) =>
       file !== undefined &&
       (file === copy || file.startsWith(`${copy}${path.sep}`));
-    const stillHeld = this.host
+    return this.host
       .shell()
       .tabs()
       .some(
@@ -104,24 +99,46 @@ export class ArchiveCopies {
           inside(open.compare?.old) ||
           inside(open.compare?.new),
       );
-    if (!stillHeld) {
-      const edited = this.editedCopies.get(viewed);
-      this.editedCopies.delete(viewed);
-      if (edited !== undefined) {
-        this.host.releaseArchives?.([edited.archive.file]);
-      }
-      this.host.saveQuietly(
-        fs.promises.rm(copy, { recursive: true, force: true, maxRetries: 3 }),
-      );
-    }
   }
 
-  async copiesIn(
+  removeCopy(viewed: string): void {
+    const copy = this.copyOf(viewed);
+    if (copy === undefined || this.isHeld(copy)) {
+      return;
+    }
+    this.takenEntries.delete(viewed);
+    const edited = this.editedCopies.get(viewed);
+    this.editedCopies.delete(viewed);
+    if (edited !== undefined) {
+      this.host.releaseArchives?.([edited.archive.file]);
+    }
+    this.host.saveQuietly(
+      fs.promises.rm(copy, { recursive: true, force: true, maxRetries: 3 }),
+    );
+  }
+
+  async discardCopy(copy: string, folder: string): Promise<void> {
+    const heldRoot = this.copyOf(copy) ?? folder;
+    if (this.isHeld(heldRoot)) {
+      return;
+    }
+    this.takenEntries.delete(copy);
+    const edited = this.editedCopies.get(copy);
+    this.editedCopies.delete(copy);
+    if (edited !== undefined) {
+      this.host.releaseArchives?.([edited.archive.file]);
+    }
+    await removed(folder);
+  }
+
+  private async extractedIn(
     page: Page,
     pane: Pane,
     names: readonly string[],
     into?: string,
-  ): Promise<string[] | undefined> {
+  ): Promise<
+    { readonly items: string[]; readonly folder: string } | undefined
+  > {
     const found = archiveItems(this.access.archives, pane, names);
     if (found === undefined) {
       return undefined;
@@ -143,18 +160,32 @@ export class ArchiveCopies {
       return undefined;
     }
     for (;;) {
-      const extracted = await archives.extract(archive, paths, {
-        ...(into !== undefined && { into }),
-        withoutFolders,
-      });
+      let extracted;
+      try {
+        extracted = await archives.extract(archive, paths, {
+          ...(into !== undefined && { into }),
+          withoutFolders,
+        });
+      } catch (error) {
+        if (into !== undefined) {
+          await removed(into);
+        }
+        throw error;
+      }
       if (extracted.kind === 'extracted') {
-        const items =
-          extractedPaths !== undefined
-            ? await itemsNamed(extracted.folder, extractedPaths)
-            : await itemsAt(
-                extracted.folder,
-                withoutFolders ? 0 : inner.length,
-              );
+        let items: string[];
+        try {
+          items =
+            extractedPaths !== undefined
+              ? await itemsNamed(extracted.folder, extractedPaths)
+              : await itemsAt(
+                  extracted.folder,
+                  withoutFolders ? 0 : inner.length,
+                );
+        } catch (error) {
+          await removed(extracted.folder);
+          throw error;
+        }
         if (items.length === 0) {
           await removed(extracted.folder);
           this.host.refuse(
@@ -165,10 +196,10 @@ export class ArchiveCopies {
           );
           return undefined;
         }
-        for (const item of items) {
-          this.workFolderOf.set(item, extracted.folder);
-        }
-        return items;
+        return { items, folder: extracted.folder };
+      }
+      if (into !== undefined) {
+        await removed(into);
       }
       if (extracted.needsPassword !== true) {
         this.host.refuse(
@@ -176,9 +207,6 @@ export class ArchiveCopies {
           strings.commander.couldNotExtract(extracted.reason),
         );
         return undefined;
-      }
-      if (into !== undefined) {
-        await removed(into);
       }
       if (
         !(await this.passwords.passwordGiven(
@@ -190,6 +218,29 @@ export class ArchiveCopies {
         return undefined;
       }
     }
+  }
+
+  async copiesIn(
+    page: Page,
+    pane: Pane,
+    names: readonly string[],
+    into?: string,
+  ): Promise<string[] | undefined> {
+    return (await this.extractedIn(page, pane, names, into))?.items;
+  }
+
+  async openCopyIn(
+    page: Page,
+    pane: Pane,
+    name: string,
+  ): Promise<
+    { readonly copy: string; readonly workFolder: string } | undefined
+  > {
+    const extracted = await this.extractedIn(page, pane, [name]);
+    const [copy] = extracted?.items ?? [];
+    return extracted === undefined || copy === undefined
+      ? undefined
+      : { copy, workFolder: extracted.folder };
   }
 
   private entryOf(folder: string, name: string): string | undefined {
@@ -224,21 +275,23 @@ export class ArchiveCopies {
     page: Page,
     pane: Pane,
     name: string,
-  ): Promise<string | undefined> {
+  ): Promise<{ readonly copy: string; readonly folder: string } | undefined> {
     const { viewedCopies } = this.access;
-    const [copy] =
-      (await this.copiesIn(
-        page,
-        pane,
-        [name],
-        viewedCopies === undefined
-          ? undefined
-          : path.join(viewedCopies, randomUUID()),
-      )) ?? [];
-    if (copy !== undefined) {
-      this.taken(copy, pane.folder, name);
+    const sourceFolder = pane.folder;
+    const extracted = await this.extractedIn(
+      page,
+      pane,
+      [name],
+      viewedCopies === undefined
+        ? undefined
+        : path.join(viewedCopies, randomUUID()),
+    );
+    const [copy] = extracted?.items ?? [];
+    if (extracted === undefined || copy === undefined) {
+      return undefined;
     }
-    return copy;
+    this.taken(copy, sourceFolder, name);
+    return { copy, folder: extracted.folder };
   }
 
   async viewInArchive(
@@ -247,36 +300,46 @@ export class ArchiveCopies {
     name: string,
   ): Promise<void> {
     const { viewedCopies } = this.access;
-    const [copy] =
-      (await this.copiesIn(
-        page,
-        shown.pane,
-        [name],
-        viewedCopies === undefined
-          ? undefined
-          : path.join(viewedCopies, randomUUID()),
-      )) ?? [];
-    if (copy === undefined) {
+    const sourceFolder = shown.pane.folder;
+    const extracted = await this.extractedIn(
+      page,
+      shown.pane,
+      [name],
+      viewedCopies === undefined
+        ? undefined
+        : path.join(viewedCopies, randomUUID()),
+    );
+    const [copy] = extracted?.items ?? [];
+    if (extracted === undefined || copy === undefined) {
       return;
     }
-    this.taken(copy, shown.pane.folder, name);
+    this.taken(copy, sourceFolder, name);
     const shell = this.host.shell();
-    const viewing = shell
-      .tabs()
-      .find(
-        (open) =>
-          open.tool === 'viewer' &&
-          open.version === undefined &&
-          open.root !== undefined &&
-          open.root !== copy &&
-          this.sameEntry(open.root, copy),
-      );
-    if (viewing?.root !== undefined) {
-      const before = viewing.root;
-      shell.setRoot(viewing.id, copy);
-      this.replaced(before, copy);
+    let handed = false;
+    try {
+      const viewing = shell
+        .tabs()
+        .find(
+          (open) =>
+            open.tool === 'viewer' &&
+            open.version === undefined &&
+            open.root !== undefined &&
+            open.root !== copy &&
+            this.sameEntry(open.root, copy),
+        );
+      if (viewing?.root !== undefined) {
+        const before = viewing.root;
+        shell.setRoot(viewing.id, copy);
+        handed = true;
+        this.replaced(before, copy);
+      }
+      await shell.openView(page, copy);
+      handed = true;
+    } finally {
+      if (!handed) {
+        await this.discardCopy(copy, extracted.folder);
+      }
     }
-    await shell.openView(page, copy);
   }
 
   private editedCopyOf(folder: string, name: string): string | undefined {
@@ -308,37 +371,46 @@ export class ArchiveCopies {
     shown: ShownPane,
     name: string,
   ): Promise<void> {
-    const editedCopy = this.editedCopyOf(shown.pane.folder, name);
+    const sourceFolder = shown.pane.folder;
+    const editedCopy = this.editedCopyOf(sourceFolder, name);
     if (editedCopy !== undefined) {
       await this.host.shell().openEdit(page, editedCopy);
       return;
     }
     const { viewedCopies } = this.access;
-    const [copy] =
-      (await this.copiesIn(
-        page,
-        shown.pane,
-        [name],
-        viewedCopies === undefined
-          ? undefined
-          : path.join(viewedCopies, randomUUID()),
-      )) ?? [];
-    if (copy === undefined) {
-      return;
-    }
-    const refusal = await this.access.editRefusal?.(
-      copy,
-      path.join(shown.pane.folder, name),
+    const extracted = await this.extractedIn(
+      page,
+      shown.pane,
+      [name],
+      viewedCopies === undefined
+        ? undefined
+        : path.join(viewedCopies, randomUUID()),
     );
-    if (refusal !== undefined) {
-      this.host.shell().notice(page, { level: 'error', message: refusal });
+    const [copy] = extracted?.items ?? [];
+    if (extracted === undefined || copy === undefined) {
       return;
     }
-    const putBack = this.putBackOf(shown.pane.folder, name, copy);
-    if (putBack !== undefined) {
-      this.editedCopies.set(copy, putBack);
+    let opened = false;
+    try {
+      const refusal = await this.access.editRefusal?.(
+        copy,
+        path.join(sourceFolder, name),
+      );
+      if (refusal !== undefined) {
+        this.host.shell().notice(page, { level: 'error', message: refusal });
+        return;
+      }
+      const putBack = this.putBackOf(sourceFolder, name, copy);
+      if (putBack !== undefined) {
+        this.editedCopies.set(copy, putBack);
+      }
+      await this.host.shell().openEdit(page, copy);
+      opened = true;
+    } finally {
+      if (!opened) {
+        await this.discardCopy(copy, extracted.folder);
+      }
     }
-    await this.host.shell().openEdit(page, copy);
   }
 
   async newFileInArchive(
@@ -377,7 +449,12 @@ export class ArchiveCopies {
       archive: inside.archive,
       inner: inside.inner,
     });
-    await this.host.shell().openEdit(page, copy);
+    try {
+      await this.host.shell().openEdit(page, copy);
+    } catch (error) {
+      await this.discardCopy(copy, folder);
+      throw error;
+    }
   }
 
   editedCopySaved(copy: string): Promise<boolean> {
@@ -423,7 +500,8 @@ export class ArchiveCopies {
       readonly inner: readonly string[];
     },
     copy: string,
-  ): Promise<void> {
+    workFolder: string,
+  ): Promise<() => Promise<void>> {
     const stampNow = () =>
       fs.promises.stat(copy).then(
         (stats) => `${stats.size}:${stats.mtimeMs}`,
@@ -432,13 +510,12 @@ export class ArchiveCopies {
     const name = [...inner, path.basename(copy)].join(path.sep);
     const marked = () =>
       markCopy(
-        this.workFolderOf.get(copy) ?? path.dirname(copy),
+        workFolder,
         copy,
         archive.file,
         [...inner, path.basename(copy)].join('/'),
       );
-    await marked();
-    let stamp = await stampNow();
+    let stamp: string | undefined;
     let busy = false;
     let again = false;
     const changed = async () => {
@@ -466,14 +543,31 @@ export class ArchiveCopies {
         busy = false;
       }
     };
-    this.copiesWatched.add({
+    let stop: () => void;
+    try {
+      await marked();
+      stamp = await stampNow();
+      stop = this.access.watch(path.dirname(copy), () => {
+        void this.host.shell().track(changed());
+      });
+    } catch (error) {
+      await removeMark(workFolder);
+      throw error;
+    }
+    const watched = {
       archive: archive.file,
       copy,
-      stop: this.access.watch(path.dirname(copy), () => {
-        void this.host.shell().track(changed());
-      }),
-    });
+      stop,
+    };
+    this.copiesWatched.add(watched);
     this.letGoOfCopies();
+    return async () => {
+      if (this.copiesWatched.delete(watched)) {
+        stop();
+      }
+      this.host.releaseArchives?.([archive.file]);
+      await removeMark(workFolder);
+    };
   }
 
   letGoOfCopies(): void {

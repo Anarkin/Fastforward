@@ -197,7 +197,7 @@ async function markOf(
   }
 }
 
-async function removeMark(
+export async function removeMark(
   work: string,
   linkFolder: LinkFolder = linkFolderTest(),
 ): Promise<void> {
