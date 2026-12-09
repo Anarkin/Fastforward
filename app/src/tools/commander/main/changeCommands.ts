@@ -17,7 +17,11 @@ import { parentFolder, type CommanderToHost } from '../shared/protocol';
 import { isSafeRelative, relativeBaseOf } from '../shared/renamePlan';
 import type { Side } from '../shared/sides';
 import type { CommanderAccess } from './access';
-import { executeBatchRename, invertedPairs } from './batchRename';
+import {
+  batchRenameFailureNotice,
+  executeBatchRename,
+  invertedPairs,
+} from './batchRename';
 import {
   decodeRecent,
   inspectChangeFile,
@@ -336,18 +340,20 @@ export class ChangeCommands {
 
       if (result.completed.length > 0) {
         session.undoStack.push(result.completed);
+        this.recordRecent(message.config);
+      }
+      if (result.moved.length > 0) {
         session.items = remapSessionItems(
           session.items,
-          result.completed,
+          result.moved,
           platform,
         );
-        this.recordRecent(message.config);
         refreshRenamedPanes(
           this.sides,
           this.host,
           platform,
           session.folder,
-          result.completed,
+          result.moved,
         );
       }
 
@@ -360,17 +366,14 @@ export class ChangeCommands {
           items: session.items,
           recent,
           canUndo: session.undoStack.length > 0,
-          ...(result.completed.length > 0 && { renamed: result.completed }),
+          ...(result.moved.length > 0 && { renamed: result.moved }),
         });
       }
 
       if (result.failed.length > 0) {
         this.host.shell().notice(targetPage, {
           level: 'error',
-          message: strings.commander.changeRenamePartial(
-            result.completed.length,
-            result.failed.length,
-          ),
+          message: batchRenameFailureNotice('rename', result),
         });
       } else if (result.completed.length > 0) {
         this.host.shell().notice(targetPage, {
@@ -428,9 +431,11 @@ export class ChangeCommands {
       }
       if (result.completed.length > 0) {
         session.undoStack.pop();
+      }
+      if (result.moved.length > 0) {
         session.items = remapSessionItems(
           session.items,
-          result.completed,
+          result.moved,
           platform,
         );
         refreshRenamedPanes(
@@ -438,7 +443,7 @@ export class ChangeCommands {
           this.host,
           platform,
           session.folder,
-          result.completed,
+          result.moved,
         );
       }
       const targetPage = session.page;
@@ -450,16 +455,13 @@ export class ChangeCommands {
           items: session.items,
           recent,
           canUndo: session.undoStack.length > 0,
-          ...(result.completed.length > 0 && { renamed: result.completed }),
+          ...(result.moved.length > 0 && { renamed: result.moved }),
         });
       }
       if (result.failed.length > 0) {
         this.host.shell().notice(targetPage, {
           level: 'error',
-          message: strings.commander.changeUndoPartial(
-            result.completed.length,
-            result.failed.length,
-          ),
+          message: batchRenameFailureNotice('undo', result),
         });
       } else if (result.completed.length > 0) {
         this.host.shell().notice(targetPage, {

@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test } from 'vitest';
 import { noSearch } from '../../../../../lib/shared/searchOptions';
+import { plainOf } from '../../../../../lib/shared/sentences';
 import {
   defaultRenameConfig,
   type RenamePreset,
@@ -10,6 +11,7 @@ import {
 import { localOffsetOfDateParts } from '../../../../../tools/commander/shared/dateParts';
 import { keepAllFlags } from '../../../../../tools/commander/shared/mediaTypes';
 import { ChangeCommands } from '../../../../../tools/commander/main/changeCommands';
+import { renameUnlessTaken } from '../../../../../tools/commander/main/renaming';
 import type { MediaMetadataAccess } from '../../../../../tools/commander/main/mediaMetadata';
 import { newPane, Sides } from '../../../../../tools/commander/main/sides';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
@@ -632,5 +634,117 @@ suite('ChangeCommands', () => {
       page.of('changeFilesUpdated').at(-1)?.items[0]?.media?.date?.year,
       2026,
     );
+  });
+
+  test('remaps session items, refreshes panes, preserves undoStack, and surfaces stranded recovery paths on blocked applyRename and undoRename', async () => {
+    const a = path.join(folder, 'a.txt');
+    const b = path.join(folder, 'b.txt');
+    fs.writeFileSync(a, 'alpha');
+    fs.writeFileSync(b, 'beta');
+
+    let blockTarget: string | undefined = 'b.txt';
+    const listed: (string | undefined)[] = [];
+    const sides = new Sides();
+    const page = new CommanderPage();
+    const { shell, notices, settled } = fakeShell(page);
+    const left = newPane(folder);
+    const right = newPane(folder);
+    left.entries = [
+      {
+        name: 'a.txt',
+        folder: false,
+        link: false,
+        hidden: false,
+        size: 5,
+        modified: 1000,
+      },
+      {
+        name: 'b.txt',
+        folder: false,
+        link: false,
+        hidden: false,
+        size: 4,
+        modified: 1000,
+      },
+    ];
+    sides.panes.set('t1', { left, right, active: 'left' });
+    sides.shown.set(page, { tab: 't1', watching: new Map() });
+
+    const commands = new ChangeCommands(
+      {
+        platform: process.platform,
+        store: fakeStore(),
+        renameItem: async (from, to) => {
+          if (blockTarget !== undefined && path.basename(to) === blockTarget) {
+            throw new Error(`EACCES: ${blockTarget} locked`);
+          }
+          await renameUnlessTaken(from, to, process.platform);
+        },
+      },
+      sides,
+      {
+        shell: () => shell,
+        list: (_page, _tab, _side, _folder, _kind, _focus, select) => {
+          listed.push(select);
+          return Promise.resolve();
+        },
+        renameSearched: () => undefined,
+      },
+    );
+
+    await commands.open(page, {
+      type: 'openChangeFiles',
+      tab: 't1',
+      side: 'left',
+      folder,
+      names: ['a.txt', 'b.txt'],
+      initialTab: 'rename',
+    });
+    await settled();
+
+    await commands.applyRename(page, {
+      type: 'applyChangeRename',
+      tab: 't1',
+      pairs: [
+        { from: 'a.txt', to: 'b.txt' },
+        { from: 'b.txt', to: 'a.txt' },
+      ],
+      config: defaultRenameConfig,
+    });
+    const afterApply = page.of('changeFilesUpdated').at(-1);
+    assert.ok(afterApply !== undefined);
+    assert.strictEqual(afterApply.canUndo, false);
+    const recoveredApply = afterApply.renamed?.find(
+      (pair) => pair.from === 'b.txt',
+    )?.to;
+    assert.ok(recoveredApply !== undefined);
+    assert.ok(
+      afterApply.items.some((item) => item.relative === recoveredApply),
+    );
+    assert.ok(listed.includes(recoveredApply));
+    assert.ok(plainOf(notices.at(-1)?.message ?? '').includes(recoveredApply));
+
+    blockTarget = undefined;
+    await commands.applyRename(page, {
+      type: 'applyChangeRename',
+      tab: 't1',
+      pairs: [
+        { from: 'a.txt', to: recoveredApply },
+        { from: recoveredApply, to: 'a.txt' },
+      ],
+      config: defaultRenameConfig,
+    });
+    assert.strictEqual(page.of('changeFilesUpdated').at(-1)?.canUndo, true);
+
+    blockTarget = recoveredApply;
+    await commands.undoRename(page, 't1');
+    const afterUndo = page.of('changeFilesUpdated').at(-1);
+    assert.ok(afterUndo !== undefined);
+    assert.strictEqual(afterUndo.canUndo, true);
+    const recoveredUndo = afterUndo.renamed?.find(
+      (pair) => pair.from === recoveredApply,
+    )?.to;
+    assert.ok(recoveredUndo !== undefined);
+    assert.ok(plainOf(notices.at(-1)?.message ?? '').includes(recoveredUndo));
   });
 });

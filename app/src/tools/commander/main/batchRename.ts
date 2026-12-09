@@ -1,18 +1,137 @@
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
-import { messageOf } from '../../../lib/shared/errors';
+import { longestName } from '../../../lib/main/fileSaving';
+import { hasCode, messageOf } from '../../../lib/shared/errors';
+import type { Sentence } from '../../../lib/shared/sentences';
+import { strings } from '../../../lib/shared/strings';
 import type { RenamePair } from '../shared/changeFiles';
+import { remapRelative } from '../shared/renamePaths';
 import { renameUnlessTaken } from './renaming';
 
 interface BatchRenameFailure {
   readonly from: string;
   readonly to: string;
   readonly message: string;
+  readonly stranded?: string | undefined;
 }
 
 export interface BatchRenameResult {
   readonly completed: readonly RenamePair[];
+  readonly moved: readonly RenamePair[];
   readonly failed: readonly BatchRenameFailure[];
+}
+
+function fitsComponentLimit(name: string): boolean {
+  return (
+    Buffer.byteLength(name, 'utf8') <= longestName && name.length <= longestName
+  );
+}
+
+async function stageMove(
+  sourceFull: string,
+  targetDirFull: string,
+  preferredName: string,
+  move: (from: string, to: string) => Promise<void>,
+): Promise<string> {
+  const tag = `.rename-stage-${randomUUID().slice(0, 8)}`;
+  const named = `${tag}-${preferredName}`;
+  const candidate = path.join(
+    targetDirFull,
+    fitsComponentLimit(named) ? named : tag,
+  );
+  try {
+    await move(sourceFull, candidate);
+    return candidate;
+  } catch (error) {
+    if (hasCode(error, 'ENAMETOOLONG') && path.basename(candidate) !== tag) {
+      const short = path.join(targetDirFull, tag);
+      await move(sourceFull, short);
+      return short;
+    }
+    throw error;
+  }
+}
+
+function recoveryPathsOf(originalFull: string): readonly string[] {
+  const dir = path.dirname(originalFull);
+  const base = path.basename(originalFull);
+  const id = randomUUID().slice(0, 8);
+  const dot = base.lastIndexOf('.');
+  const hasExt = dot > 0 && dot < base.length - 1;
+  const rawStem = hasExt ? base.slice(0, dot) : base;
+  const stem = rawStem.replace(/^\.+/, '') || 'file';
+  const ext = hasExt ? base.slice(dot) : '';
+  const candidates: string[] = [];
+  const named = `${stem}-recovered-${id}${ext}`;
+  if (fitsComponentLimit(named)) {
+    candidates.push(path.join(dir, named));
+  }
+  const withExt = `recovered-${id}${ext}`;
+  if (fitsComponentLimit(withExt)) {
+    candidates.push(path.join(dir, withExt));
+  }
+  const bare = `recovered-${id}`;
+  if (!candidates.includes(path.join(dir, bare))) {
+    candidates.push(path.join(dir, bare));
+  }
+  return candidates;
+}
+
+async function restoreOrRecover(
+  tempFull: string,
+  originalFull: string,
+  rootFolder: string,
+  move: (from: string, to: string) => Promise<void>,
+): Promise<string | undefined> {
+  const restored = await move(tempFull, originalFull).then(
+    () => true,
+    () => false,
+  );
+  if (restored) {
+    return undefined;
+  }
+  for (const recovered of recoveryPathsOf(originalFull)) {
+    try {
+      await move(tempFull, recovered);
+      return path.relative(rootFolder, recovered);
+    } catch (error) {
+      if (!hasCode(error, 'ENAMETOOLONG')) {
+        break;
+      }
+    }
+  }
+  return path.relative(rootFolder, tempFull);
+}
+
+export function batchRenameFailureNotice(
+  kind: 'rename' | 'undo',
+  result: BatchRenameResult,
+): Sentence {
+  const stranded = result.failed.flatMap((item) =>
+    item.stranded === undefined ? [] : [item.stranded],
+  );
+  if (stranded.length > 0) {
+    return kind === 'rename'
+      ? strings.commander.changeRenameStranded(
+          result.completed.length,
+          result.failed.length,
+          stranded,
+        )
+      : strings.commander.changeUndoStranded(
+          result.completed.length,
+          result.failed.length,
+          stranded,
+        );
+  }
+  return kind === 'rename'
+    ? strings.commander.changeRenamePartial(
+        result.completed.length,
+        result.failed.length,
+      )
+    : strings.commander.changeUndoPartial(
+        result.completed.length,
+        result.failed.length,
+      );
 }
 
 function pathKey(file: string, platform: NodeJS.Platform): string {
@@ -75,7 +194,7 @@ export async function executeBatchRename(
   const order = options.order ?? 'deepestFirst';
   const active = pairs.filter((pair) => pair.from !== pair.to);
   if (active.length === 0) {
-    return { completed: [], failed: [] };
+    return { completed: [], moved: [], failed: [] };
   }
 
   const byDepth = new Map<number, RenamePair[]>();
@@ -93,6 +212,7 @@ export async function executeBatchRename(
   );
 
   const completed: RenamePair[] = [];
+  const moved: RenamePair[] = [];
   const failed: BatchRenameFailure[] = [];
 
   for (const depth of depths) {
@@ -106,6 +226,9 @@ export async function executeBatchRename(
 
     const staged = new Map<string, string>();
     const failedSources = new Set<string>();
+    const depthCompleted: RenamePair[] = [];
+    const depthStranded: RenamePair[] = [];
+    const depthFailed: BatchRenameFailure[] = [];
 
     for (const pair of group) {
       const fromFull = path.join(rootFolder, pair.from);
@@ -115,14 +238,17 @@ export async function executeBatchRename(
       if (!targetKeys.has(fromKey) && !sourceKeys.has(toKey)) {
         continue;
       }
-      const tempName = `.rename-stage-${randomUUID().slice(0, 8)}-${path.basename(fromFull)}`;
-      const tempFull = path.join(path.dirname(fromFull), tempName);
       try {
-        await move(fromFull, tempFull);
+        const tempFull = await stageMove(
+          fromFull,
+          path.dirname(fromFull),
+          path.basename(fromFull),
+          move,
+        );
         staged.set(pair.from, tempFull);
       } catch (error) {
         failedSources.add(pair.from);
-        failed.push({
+        depthFailed.push({
           from: pair.from,
           to: pair.to,
           message: messageOf(error),
@@ -143,23 +269,25 @@ export async function executeBatchRename(
       try {
         await move(actualFrom, toFull);
         staged.delete(pair.from);
-        completed.push(pair);
+        depthCompleted.push(pair);
         committedByToKey.set(pathKey(toFull, platform), pair);
       } catch (error) {
+        let selfStranded: string | undefined;
         if (staged.has(pair.from)) {
           const fromKey = pathKey(fromFull, platform);
-          const restored = committedByToKey.has(fromKey)
-            ? false
-            : await move(actualFrom, fromFull).then(
-                () => true,
-                () => false,
-              );
-          if (!restored) {
+          if (!committedByToKey.has(fromKey)) {
+            selfStranded = await restoreOrRecover(
+              actualFrom,
+              fromFull,
+              rootFolder,
+              move,
+            );
+          } else {
             const chain: {
               readonly pair: RenamePair;
               readonly temp: string;
             }[] = [];
-            let blockedKey = pathKey(fromFull, platform);
+            let blockedKey = fromKey;
             const seenKeys = new Set<string>();
             while (!seenKeys.has(blockedKey)) {
               seenKeys.add(blockedKey);
@@ -168,15 +296,13 @@ export async function executeBatchRename(
                 break;
               }
               const occupantTo = path.join(rootFolder, occupant.to);
-              const undoTemp = path.join(
+              const undoTemp = await stageMove(
+                occupantTo,
                 path.dirname(occupantTo),
-                `.rename-stage-${randomUUID().slice(0, 8)}-${path.basename(occupantTo)}`,
-              );
-              const movedAway = await move(occupantTo, undoTemp).then(
-                () => true,
-                () => false,
-              );
-              if (!movedAway) {
+                path.basename(occupant.from),
+                move,
+              ).catch(() => undefined);
+              if (undoTemp === undefined) {
                 break;
               }
               committedByToKey.delete(blockedKey);
@@ -186,35 +312,73 @@ export async function executeBatchRename(
                 platform,
               );
             }
-            await move(actualFrom, fromFull).catch(() => undefined);
+            selfStranded = await restoreOrRecover(
+              actualFrom,
+              fromFull,
+              rootFolder,
+              move,
+            );
             for (const item of chain.toReversed()) {
-              await move(
+              const itemStranded = await restoreOrRecover(
                 item.temp,
                 path.join(rootFolder, item.pair.from),
-              ).catch(() => undefined);
-              const at = completed.indexOf(item.pair);
+                rootFolder,
+                move,
+              );
+              const at = depthCompleted.indexOf(item.pair);
               if (at !== -1) {
-                completed.splice(at, 1);
+                depthCompleted.splice(at, 1);
               }
-              failed.push({
+              if (itemStranded !== undefined) {
+                depthStranded.push({
+                  from: item.pair.from,
+                  to: itemStranded,
+                });
+              }
+              depthFailed.push({
                 from: item.pair.from,
                 to: item.pair.to,
                 message: messageOf(error),
+                ...(itemStranded !== undefined && { stranded: itemStranded }),
               });
             }
           }
           staged.delete(pair.from);
         }
-        failed.push({
+        if (selfStranded !== undefined) {
+          depthStranded.push({ from: pair.from, to: selfStranded });
+        }
+        depthFailed.push({
           from: pair.from,
           to: pair.to,
           message: messageOf(error),
+          ...(selfStranded !== undefined && { stranded: selfStranded }),
         });
       }
     }
+
+    const depthMoved = [...depthCompleted, ...depthStranded];
+    if (depthMoved.length > 0) {
+      for (let i = 0; i < failed.length; i++) {
+        const prior = failed[i];
+        if (prior.stranded !== undefined) {
+          const nextStranded = remapRelative(
+            prior.stranded,
+            depthMoved,
+            platform,
+          );
+          if (nextStranded !== prior.stranded) {
+            failed[i] = { ...prior, stranded: nextStranded };
+          }
+        }
+      }
+    }
+    completed.push(...depthCompleted);
+    moved.push(...depthMoved);
+    failed.push(...depthFailed);
   }
 
-  return { completed, failed };
+  return { completed, moved, failed };
 }
 
 export function invertedPairs(

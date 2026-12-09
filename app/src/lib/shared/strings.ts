@@ -1485,12 +1485,28 @@ export const strings = {
       count === 1 ? 'Renamed 1 item.' : `Renamed ${count} items.`,
     changeRenamePartial: (done: number, failed: number) =>
       `Renamed ${done} items; ${failed} failed.`,
+    changeRenameStranded: (
+      done: number,
+      failed: number,
+      kept: readonly string[],
+    ) =>
+      kept.length === 1
+        ? sentence`Renamed ${String(done)} items; ${String(failed)} failed. Kept as ${namedItem(kept[0])}.`
+        : sentence`Renamed ${String(done)} items; ${String(failed)} failed. Kept ${String(kept.length)} items, including ${namedItem(kept[0])}.`,
     changeUndoneCount: (count: number) =>
       count === 1
         ? 'Undid rename of 1 item.'
         : `Undid rename of ${count} items.`,
     changeUndoPartial: (done: number, failed: number) =>
       `Undid ${done} renames; ${failed} failed.`,
+    changeUndoStranded: (
+      done: number,
+      failed: number,
+      kept: readonly string[],
+    ) =>
+      kept.length === 1
+        ? sentence`Undid ${String(done)} renames; ${String(failed)} failed. Kept as ${namedItem(kept[0])}.`
+        : sentence`Undid ${String(done)} renames; ${String(failed)} failed. Kept ${String(kept.length)} items, including ${namedItem(kept[0])}.`,
     changeDatesCount: (count: number) =>
       count === 1
         ? 'Updated dates on 1 item.'

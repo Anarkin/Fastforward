@@ -116,7 +116,7 @@ async function writeAll(handle: FileHandle, bytes: Uint8Array) {
   }
 }
 
-const longestName = 255;
+export const longestName = 255;
 
 function savingName(target: string, short = false): string {
   const tag = `.saving-${randomBytes(6).toString('hex')}`;
