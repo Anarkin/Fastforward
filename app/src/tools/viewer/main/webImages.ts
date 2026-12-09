@@ -24,7 +24,7 @@ const allowedImageTypes: ReadonlySet<string> = new Set([
   'image/svg+xml',
 ]);
 
-const markdownFile = /\.(?:md|markdown)$/i;
+export const markdownFile = /\.(?:md|markdown)$/i;
 
 const maxCachedDocuments = 16;
 

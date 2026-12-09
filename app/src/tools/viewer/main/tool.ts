@@ -19,7 +19,7 @@ import {
 } from '../../../shell/main/toolContract';
 import type { FileHistoryListed } from '../../../components/versions/shared/versions';
 import type { WatchFolder } from '../../../lib/main/watch';
-import { ViewerPages } from './pages';
+import { ViewerPages, type Showing } from './pages';
 import { Viewers } from './viewers';
 import { ViewerFind } from './find';
 import { ViewedPdfPlaces } from './viewedPdfPlaces';
@@ -75,7 +75,10 @@ export class ViewerTool implements Tool {
   private readonly messages: ViewerMessages;
   private readonly serving: Serving;
   private readonly webImages = new MarkdownWebImages();
-  private readonly copies = new Map<string, string>();
+  private readonly copies = new Map<
+    string,
+    { readonly root: string; readonly rev: string; readonly file: string }
+  >();
   private readonly listed = new Map<string, FileHistoryListed>();
   private readonly starts = new Map<
     string,
@@ -109,7 +112,7 @@ export class ViewerTool implements Tool {
     });
     this.serving = new Serving(
       () => this.shell.tabs(),
-      (tab) => this.copies.get(tab.id),
+      (tab) => this.copyFileOf(tab),
     );
   }
 
@@ -130,9 +133,9 @@ export class ViewerTool implements Tool {
     if (tab.root === undefined) {
       return;
     }
-    const showing = { tab: tab.id, viewingsAsked: 0 };
+    const showing: Showing = { tab: tab.id, viewingsAsked: 0 };
     this.pages.shown.set(page, showing);
-    if (tab.version === undefined) {
+    if (tab.version === undefined || this.copyFileOf(tab) === undefined) {
       this.copies.delete(tab.id);
     }
     const start =
@@ -154,14 +157,26 @@ export class ViewerTool implements Tool {
     const read =
       tab.version === undefined
         ? tab.root
-        : await this.copyOf(page, tab.id, tab.root, tab.version);
+        : await this.copyOf(page, showing, tab.root, tab.version);
     if (this.pages.shown.get(page) !== showing) {
       return;
     }
     if (read !== undefined) {
+      if (tab.version !== undefined) {
+        this.copies.set(tab.id, {
+          root: tab.root,
+          rev: tab.version.rev,
+          file: read,
+        });
+      }
       await this.viewers.startViewing(page, tab.id, tab.root, read);
+      if (this.pages.shown.get(page) !== showing) {
+        return;
+      }
+    } else if (tab.version !== undefined) {
+      this.copies.delete(tab.id);
     }
-    await this.listVersions(page, tab.id, tab.version?.file ?? tab.root);
+    await this.listVersions(page, showing, tab.version?.file ?? tab.root);
   }
 
   async viewEdited(
@@ -193,7 +208,7 @@ export class ViewerTool implements Tool {
 
   private async listVersions(
     page: Page,
-    tab: string,
+    showing: Showing,
     file: string,
   ): Promise<void> {
     const [history, onDisk] = await Promise.all([
@@ -203,21 +218,22 @@ export class ViewerTool implements Tool {
         () => false,
       ),
     ]);
-    if (history === undefined || history.versions.length === 0) {
-      this.listed.delete(tab);
+    if (this.pages.shown.get(page) !== showing) {
       return;
     }
-    this.listed.set(tab, history);
-    if (this.pages.shown.get(page)?.tab === tab) {
-      postTool.viewer(page, {
-        type: 'versions',
-        tab,
-        versions: history.versions,
-        staged: history.staged,
-        changed: history.changed,
-        onDisk,
-      });
+    if (history === undefined || history.versions.length === 0) {
+      this.listed.delete(showing.tab);
+      return;
     }
+    this.listed.set(showing.tab, history);
+    postTool.viewer(page, {
+      type: 'versions',
+      tab: showing.tab,
+      versions: history.versions,
+      staged: history.staged,
+      changed: history.changed,
+      onDisk,
+    });
   }
 
   private compareVersions(page: Page, id: string): Promise<void> {
@@ -267,28 +283,28 @@ export class ViewerTool implements Tool {
 
   private async copyOf(
     page: Page,
-    tab: string,
+    showing: Showing,
     file: string,
     version: FileVersion,
   ): Promise<string | undefined> {
     const copy = await this.access
       .versionCopy(file, version.rev)
       .catch((): VersionCopy => ({ kind: 'missing' }));
+    if (this.pages.shown.get(page) !== showing) {
+      return undefined;
+    }
     if (copy.kind === 'file') {
-      this.copies.set(tab, copy.file);
       return copy.file;
     }
-    if (this.pages.shown.get(page)?.tab === tab) {
-      postTool.viewer(page, {
-        type: 'viewing',
-        tab,
-        size: undefined,
-        error:
-          copy.kind === 'tooLarge'
-            ? strings.diff.viewTooLarge(file)
-            : strings.diff.viewMissing(file),
-      });
-    }
+    postTool.viewer(page, {
+      type: 'viewing',
+      tab: showing.tab,
+      size: undefined,
+      error:
+        copy.kind === 'tooLarge'
+          ? strings.diff.viewTooLarge(file)
+          : strings.diff.viewMissing(file),
+    });
     return undefined;
   }
 
@@ -377,11 +393,25 @@ export class ViewerTool implements Tool {
     for (const page of this.pages.shown.keys()) {
       this.pages.stopShowing(page);
     }
+    this.copies.clear();
+    this.listed.clear();
     this.pdfPlaces.clear();
   }
 
   file(url: URL, range: string | null): Promise<Response> {
     return this.serving.file(url, range);
+  }
+
+  private copyFileOf(tab: Tab): string | undefined {
+    if (tab.root === undefined || tab.version === undefined) {
+      return undefined;
+    }
+    const entry = this.copies.get(tab.id);
+    return entry !== undefined &&
+      entry.root === tab.root &&
+      entry.rev === tab.version.rev
+      ? entry.file
+      : undefined;
   }
 
   webImage(url: URL): Promise<Response> {
@@ -395,11 +425,14 @@ export class ViewerTool implements Tool {
           if (viewer?.root === undefined) {
             return false;
           }
-          return this.webImages.references(
-            viewer.root,
-            this.copies.get(viewer.id) ?? viewer.root,
-            address,
-          );
+          const read =
+            viewer.version === undefined
+              ? viewer.root
+              : this.copyFileOf(viewer);
+          if (read === undefined) {
+            return false;
+          }
+          return this.webImages.references(viewer.root, read, address);
         });
   }
 

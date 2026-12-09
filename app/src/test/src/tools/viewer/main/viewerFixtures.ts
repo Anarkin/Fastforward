@@ -57,6 +57,13 @@ export function viewer({
   const comparedHistories: (readonly [string, string | undefined])[] = [];
   const clipboard: string[] = [];
   const copying: { until: Promise<void> | undefined } = { until: undefined };
+  const historyLoading: {
+    until: Promise<void> | undefined;
+    asked: (() => void) | undefined;
+  } = {
+    until: undefined,
+    asked: undefined,
+  };
   const tool = new ViewerTool({
     copy: (text) => {
       clipboard.push(text);
@@ -95,7 +102,13 @@ export function viewer({
     closed: (file) => {
       closed.push(file);
     },
-    fileHistory: (file) => Promise.resolve(histories.get(file)),
+    fileHistory: async (file) => {
+      const snapshot = histories.get(file);
+      const { until, asked } = historyLoading;
+      asked?.();
+      await until;
+      return snapshot;
+    },
     compareHistory: (_page, file, rev) => {
       comparedHistories.push([file, rev]);
       return Promise.resolve();
@@ -142,6 +155,7 @@ export function viewer({
     tabsOpened,
     clipboard,
     copying,
+    historyLoading,
   };
 }
 

@@ -11,7 +11,7 @@ interface Viewing {
   readonly refresh: () => void;
 }
 
-interface Showing {
+export interface Showing {
   readonly tab: string;
   viewing?: Viewing | undefined;
   viewingsAsked: number;

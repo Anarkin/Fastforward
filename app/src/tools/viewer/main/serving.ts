@@ -6,6 +6,7 @@ import { fileResponse } from '../../../lib/main/fileRanges';
 import { viewedFileOf } from '../shared/files';
 import { isPdf, pdfType } from '../shared/pdf';
 import { onSameVolume } from '../../../lib/main/volumes';
+import { markdownFile } from './webImages';
 
 const notFound = () => new Response(null, { status: 404 });
 
@@ -59,10 +60,13 @@ export class Serving {
     if (asked === undefined || viewer?.root === undefined) {
       return notFound();
     }
+    const versionCopy =
+      viewer.version === undefined ? undefined : this.copyOf(viewer);
+    if (viewer.version !== undefined && versionCopy === undefined) {
+      return notFound();
+    }
     const source =
-      asked.file === viewer.root
-        ? (this.copyOf(viewer) ?? asked.file)
-        : asked.file;
+      asked.file === viewer.root ? (versionCopy ?? asked.file) : asked.file;
     if (isPdf(asked.file)) {
       return viewer.root === asked.file
         ? fileResponse(source, pdfType, range).catch(notFound)
@@ -73,7 +77,9 @@ export class Serving {
       !type ||
       !path.isAbsolute(asked.file) ||
       !onSameVolume(asked.file, viewer.root) ||
-      (asked.file !== viewer.root && !(await shownBy(viewer.root, asked.file)))
+      (asked.file !== viewer.root &&
+        (!markdownFile.test(viewer.root) ||
+          !(await shownBy(viewer.root, asked.file))))
     ) {
       return notFound();
     }
