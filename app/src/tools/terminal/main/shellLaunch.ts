@@ -1,5 +1,9 @@
 import { fs } from '../../../lib/main/files';
-import { isAllowedPath } from '../../../lib/main/paths';
+import {
+  isAllowedPath,
+  splitWindowsPath,
+  windowsEnvValue,
+} from '../../../lib/main/paths';
 import * as path from 'node:path';
 import type { ShellLaunch } from './hostProtocol';
 import { integrated, type IntegrationSystem } from './shellIntegration';
@@ -54,7 +58,7 @@ async function shellCommand(
   }
   switch (platform) {
     case 'win32': {
-      const systemRoot = envValue(env, 'SystemRoot');
+      const systemRoot = windowsEnvValue(env, 'SystemRoot');
       return {
         file:
           (await onPath('pwsh.exe', env, found)) ??
@@ -80,38 +84,12 @@ async function shellCommand(
   }
 }
 
-function envValue(env: NodeJS.ProcessEnv, name: string): string | undefined {
-  const upper = name.toUpperCase();
-  const key = Object.keys(env).findLast(
-    (each) => each.toUpperCase() === upper && env[each] !== undefined,
-  );
-  return key === undefined ? undefined : env[key];
-}
-
-function splitWindowsPath(value: string): string[] {
-  const entries: string[] = [];
-  let current = '';
-  let quoted = false;
-  for (const char of value) {
-    if (char === '"') {
-      quoted = !quoted;
-    } else if (char === path.win32.delimiter && !quoted) {
-      entries.push(current);
-      current = '';
-    } else {
-      current += char;
-    }
-  }
-  entries.push(current);
-  return entries;
-}
-
 async function onPath(
   name: string,
   env: NodeJS.ProcessEnv,
   isFile: (file: string) => Promise<boolean>,
 ): Promise<string | undefined> {
-  const files = splitWindowsPath(envValue(env, 'PATH') ?? '')
+  const files = splitWindowsPath(windowsEnvValue(env, 'PATH') ?? '')
     .filter((folder) => isAllowedPath(folder, () => true, 'win32'))
     .map((folder) => path.win32.join(folder, name));
   for (const file of files) {

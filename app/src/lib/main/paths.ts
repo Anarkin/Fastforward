@@ -55,3 +55,32 @@ export function isAllowedPath(
   }
   return driveAbsolute.test(value);
 }
+
+export function windowsEnvValue(
+  env: NodeJS.ProcessEnv,
+  name: string,
+): string | undefined {
+  const upper = name.toUpperCase();
+  const key = Object.keys(env).findLast(
+    (each) => each.toUpperCase() === upper && env[each] !== undefined,
+  );
+  return key === undefined ? undefined : env[key];
+}
+
+export function splitWindowsPath(value: string): string[] {
+  const entries: string[] = [];
+  let current = '';
+  let quoted = false;
+  for (const char of value) {
+    if (char === '"') {
+      quoted = !quoted;
+    } else if (char === path.win32.delimiter && !quoted) {
+      entries.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  entries.push(current);
+  return entries;
+}

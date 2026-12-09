@@ -43,20 +43,88 @@ suite('Finding git', () => {
     );
   });
 
-  test('finds a command by its Windows extensions, whatever the case of Path', () => {
-    const found = executable('git.exe');
+  test('finds a command by its Windows extensions, whatever the case of Path or PathExt', () => {
+    const probed: string[] = [];
     assert.strictEqual(
-      onPath('git', { Path: `${folder};`, PATHEXT: '.COM;.EXE' }, 'win32'),
-      found,
+      onPath(
+        'git',
+        {
+          Path: 'C:\\Git\\cmd;',
+          PATH: undefined,
+          pathext: '.COM;.EXE',
+          PATHEXT: undefined,
+        },
+        'win32',
+        (candidate) => {
+          probed.push(candidate);
+          return candidate === 'C:\\Git\\cmd\\git.exe';
+        },
+      ),
+      'C:\\Git\\cmd\\git.exe',
     );
+    assert.deepStrictEqual(probed, [
+      'C:\\Git\\cmd\\git.com',
+      'C:\\Git\\cmd\\git.exe',
+    ]);
   });
 
-  test('finds a command in a quoted folder of the Windows Path, as Windows itself does', () => {
-    const found = executable('git.exe');
-    assert.strictEqual(
-      onPath('git', { Path: `C:\\missing;"${folder}"` }, 'win32'),
-      found,
+  test('finds a command in a quoted folder of the Windows Path, including semicolons, and rejects UNC, drive-relative, root-relative, device, and NUL entries', () => {
+    const probed: string[] = [];
+    const found = onPath(
+      'git',
+      {
+        Path: [
+          '.',
+          'relative\\bin',
+          'C:drive-relative',
+          '\\root-relative',
+          '/root-relative',
+          '\\\\attacker\\share\\git',
+          '//attacker/share/git',
+          '\\\\?\\C:\\Git\\cmd',
+          '\\\\.\\pipe\\git',
+          'C:\\Bad\0Dir',
+          '"C:\\Apps;v1\\Git\\cmd"',
+        ].join(';'),
+      },
+      'win32',
+      (candidate) => {
+        probed.push(candidate);
+        return candidate === 'C:\\Apps;v1\\Git\\cmd\\git.exe';
+      },
     );
+    assert.strictEqual(found, 'C:\\Apps;v1\\Git\\cmd\\git.exe');
+    assert.deepStrictEqual(probed, ['C:\\Apps;v1\\Git\\cmd\\git.exe']);
+
+    const posixProbed: string[] = [];
+    assert.strictEqual(
+      onPath(
+        'git',
+        {
+          PATH: ['relative/bin', '//host/share', '/bad\0dir', '/usr/bin'].join(
+            ':',
+          ),
+          path: '/ignored/lowercase',
+        },
+        'linux',
+        (candidate) => {
+          posixProbed.push(candidate);
+          return candidate === '/usr/bin/git';
+        },
+      ),
+      '/usr/bin/git',
+    );
+    assert.deepStrictEqual(posixProbed, ['/usr/bin/git']);
+
+    const lowercaseOnlyProbed: string[] = [];
+    assert.strictEqual(
+      onPath('git', { path: '/ignored/lowercase' }, 'linux', (candidate) => {
+        lowercaseOnlyProbed.push(candidate);
+        return true;
+      }),
+      undefined,
+    );
+    assert.deepStrictEqual(lowercaseOnlyProbed, []);
   });
 
   test('skips a relative folder of the PATH, which each git would resolve inside the repository it runs in', () => {
@@ -97,20 +165,22 @@ suite('Finding git', () => {
   });
 
   test('skips a .cmd or .bat wrapper on Windows, which it cannot run without a shell', () => {
-    const wrappers = path.join(folder, 'wrappers');
-    const installed = path.join(folder, 'installed');
-    fs.mkdirSync(wrappers);
-    fs.mkdirSync(installed);
-    fs.writeFileSync(path.join(wrappers, 'git.cmd'), '');
-    fs.writeFileSync(path.join(wrappers, 'git.bat'), '');
-    fs.writeFileSync(path.join(installed, 'git.exe'), '');
+    const existing = new Set([
+      'C:\\wrappers\\git.cmd',
+      'C:\\wrappers\\git.bat',
+      'C:\\installed\\git.exe',
+    ]);
     assert.strictEqual(
       onPath(
         'git',
-        { PATH: `${wrappers};${installed}`, PATHEXT: '.COM;.EXE;.BAT;.CMD' },
+        {
+          PATH: 'C:\\wrappers;C:\\installed',
+          PATHEXT: '.COM;.EXE;.BAT;.CMD',
+        },
         'win32',
+        (candidate) => existing.has(candidate),
       ),
-      path.join(installed, 'git.exe'),
+      'C:\\installed\\git.exe',
     );
   });
 

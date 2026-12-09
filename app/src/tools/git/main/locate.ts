@@ -1,5 +1,10 @@
 import { execFile } from 'node:child_process';
 import { fs } from '../../../lib/main/files';
+import {
+  isAllowedPath,
+  splitWindowsPath,
+  windowsEnvValue,
+} from '../../../lib/main/paths';
 import * as path from 'node:path';
 
 export const minimumGitVersion = [2, 52] as const;
@@ -36,23 +41,27 @@ export function onPath(
   command: string,
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
+  isFile: (file: string, windows: boolean) => boolean = isExecutable,
 ): string | undefined {
   const windows = platform === 'win32';
-  const pathKey =
-    Object.keys(env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH';
-  const folders = (env[pathKey] ?? '')
-    .split(windows ? ';' : ':')
-    .map((folder) => (windows ? folder.replaceAll('"', '') : folder))
-    .filter((folder) => (windows ? path.win32 : path.posix).isAbsolute(folder));
+  const rawPath = windows
+    ? (windowsEnvValue(env, 'PATH') ?? '')
+    : (env.PATH ?? '');
+  const folders = (
+    windows ? splitWindowsPath(rawPath) : rawPath.split(':')
+  ).filter((folder) => isAllowedPath(folder, () => false, platform));
   const extensions = windows
-    ? (env.PATHEXT ?? '.EXE;.COM')
+    ? (windowsEnvValue(env, 'PATHEXT') ?? '.EXE;.COM')
         .split(';')
         .filter((extension) => /^\.(?:exe|com)$/i.test(extension))
     : [''];
   for (const folder of folders) {
     for (const extension of extensions) {
-      const file = path.join(folder, command + extension.toLowerCase());
-      if (isExecutable(file, windows)) {
+      const name = command + extension.toLowerCase();
+      const file = windows
+        ? path.win32.join(folder, name)
+        : path.posix.join(folder, name);
+      if (isFile(file, windows)) {
         return file;
       }
     }
