@@ -13,12 +13,16 @@ import {
 import { indentUnit } from '@codemirror/language';
 import {
   EditorSelection,
-  EditorState,
+  type EditorState,
   type StateCommand,
   type Transaction,
 } from '@codemirror/state';
 import { keyPressed, type KeyEvent } from '../../../lib/page/shortcuts';
-import { keptOf } from '../../../components/editing/page/plainText';
+import {
+  editedPlainly,
+  offsetIn,
+  plainStateOf,
+} from '../../../components/editing/page/plainText';
 import {
   characterDeleted,
   groupDeleted,
@@ -50,55 +54,22 @@ const forwardOf = (way: string) =>
 
 const selectsOf = (way: string) => way.startsWith('select');
 
-const lineFeedsOnly = EditorState.lineSeparator.of('\n');
+const indentFor = (text: string) =>
+  indentUnit.of(/^\t/m.test(text) ? '\t' : '    ');
 
-function stateOf(caret: Caret): EditorState {
-  return EditorState.create({
-    doc: caret.text,
-    selection: EditorSelection.create([
-      EditorSelection.range(
-        caret.anchor,
-        caret.head,
-        caret.goalColumn,
-        undefined,
-        caret.assoc,
-      ),
-    ]),
-    extensions: [
-      lineFeedsOnly,
-      indentUnit.of(/^\t/m.test(caret.text) ? '\t' : '    '),
-    ],
-  });
-}
-
-function caretOf(state: EditorState): Caret {
-  const { main } = state.selection;
-  return {
-    text: state.doc.toString(),
-    anchor: main.anchor,
-    head: main.head,
-    ...keptOf(main),
-  };
-}
-
-type Step = (state: EditorState) => EditorState | undefined;
-
-const selected =
-  (move: (state: EditorState) => EditorSelection): Step =>
-  (state) =>
-    state.update({ selection: move(state) }).state;
+type Step = (state: EditorState) => Transaction | EditorSelection | undefined;
 
 const commanded =
   (command: StateCommand): Step =>
   (state) => {
-    let next: EditorState | undefined;
+    let next: Transaction | undefined;
     command({
       state,
       dispatch: (transaction: Transaction) => {
-        next = transaction.state;
+        next = transaction;
       },
     });
-    return next ?? state;
+    return next ?? state.update({});
   };
 
 const indentOrInsert: Step = (state) => {
@@ -117,13 +88,14 @@ const indentOrInsert: Step = (state) => {
         range: EditorSelection.cursor(range.head + inserted.length),
       };
     }),
-  ).state;
+  );
 };
 
 const deletedBy =
   (forward: boolean, word: boolean): Step =>
   (state) =>
-    (word ? groupDeleted : characterDeleted)(state, forward)?.state ?? state;
+    (word ? groupDeleted : characterDeleted)(state, forward) ??
+    state.update({});
 
 function paged(
   wrapping: Wrapping,
@@ -133,20 +105,18 @@ function paged(
 ): Step {
   return (state) => {
     const { selection } = state;
-    return state.update({
-      selection: EditorSelection.create(
-        selection.ranges.map((range) => {
-          const reached = movedRows(
-            state.doc,
-            wrapping,
-            range,
-            forward ? rows : -rows,
-          );
-          return selects ? extended(range, reached) : reached;
-        }),
-        selection.mainIndex,
-      ),
-    }).state;
+    return EditorSelection.create(
+      selection.ranges.map((range) => {
+        const reached = movedRows(
+          state.doc,
+          wrapping,
+          range,
+          forward ? rows : -rows,
+        );
+        return selects ? extended(range, reached) : reached;
+      }),
+      selection.mainIndex,
+    );
   };
 }
 
@@ -180,21 +150,19 @@ function editing(event: KeyEvent): Step | undefined {
 function sideways(event: KeyEvent): Step | undefined {
   const character = keyPressed(canvasKeymap.cursorCharacter, event);
   if (character !== undefined) {
-    return selected((state) =>
+    return (state) =>
       movedSideways(
         state,
         'character',
         forwardOf(character),
         selectsOf(character),
-      ),
-    );
+      );
   }
   const word = keyPressed(canvasKeymap.cursorWord, event);
   return word === undefined
     ? undefined
-    : selected((state) =>
-        movedSideways(state, 'group', forwardOf(word), selectsOf(word)),
-      );
+    : (state) =>
+        movedSideways(state, 'group', forwardOf(word), selectsOf(word));
 }
 
 const toTextEnd = {
@@ -218,31 +186,17 @@ function upAndDown(
   const wrapping = { columns: layout.area.wrapAt, widths: layout.widths };
   const row = keyPressed(canvasKeymap.cursorRow, event);
   if (row !== undefined) {
-    return selected((state) =>
-      rowMoved(state, wrapping, forwardOf(row), selectsOf(row)),
-    );
+    return (state) => rowMoved(state, wrapping, forwardOf(row), selectsOf(row));
   }
   const start = keyPressed(canvasKeymap.rowStart, event);
   if (start !== undefined) {
-    return selected((state) =>
-      rowEdgeMoved(state, wrapping, false, start === 'select'),
-    );
+    return (state) => rowEdgeMoved(state, wrapping, false, start === 'select');
   }
   const last = keyPressed(canvasKeymap.rowEnd, event);
   return last === undefined
     ? undefined
-    : selected((state) =>
-        rowEdgeMoved(state, wrapping, true, last === 'select'),
-      );
+    : (state) => rowEdgeMoved(state, wrapping, true, last === 'select');
 }
-
-const collapsed: Step = (state) =>
-  state.update({
-    selection: EditorSelection.cursor(
-      state.selection.main.head,
-      state.selection.main.assoc,
-    ),
-  }).state;
 
 export function typingKeyed(
   event: KeyEvent,
@@ -250,11 +204,22 @@ export function typingKeyed(
   layout: TypedLayout | undefined,
   oneLine = false,
 ): Keyed | undefined {
-  const state = stateOf(caret);
   if (keyPressed(canvasKeymap.stopTyping, event) !== undefined) {
-    return state.selection.main.empty
-      ? { kind: 'stop' }
-      : { kind: 'caret', caret: caretOf(collapsed(state) ?? state) };
+    const { state, starts } = plainStateOf(caret);
+    const { main } = state.selection;
+    if (main.empty) {
+      return { kind: 'stop' };
+    }
+    const at = offsetIn(state, starts, main.head);
+    return {
+      kind: 'caret',
+      caret: {
+        text: caret.text,
+        anchor: at,
+        head: at,
+        ...(main.assoc !== 0 && { assoc: main.assoc }),
+      },
+    };
   }
   if (oneLine && keyPressed(canvasKeymap.newLine, event) !== undefined) {
     return { kind: 'stop' };
@@ -266,21 +231,26 @@ export function typingKeyed(
   ) {
     return undefined;
   }
+  const indent = indentFor(caret.text);
   const page = keyPressed(canvasKeymap.cursorPage, event);
   if (page !== undefined && layout !== undefined) {
     const rows = pageRowsOf(layout.area.rows);
     const forward = forwardOf(page);
-    const next = paged(
-      { columns: layout.area.wrapAt, widths: layout.widths },
-      rows,
-      forward,
-      selectsOf(page),
-    )(state);
+    const next = editedPlainly(
+      caret,
+      paged(
+        { columns: layout.area.wrapAt, widths: layout.widths },
+        rows,
+        forward,
+        selectsOf(page),
+      ),
+      indent,
+    );
     const most = Math.max(0, layout.rows.length - layout.area.rows);
     return {
       kind: 'caret',
       caret: {
-        ...caretOf(next ?? state),
+        ...next,
         scroll: Math.max(
           0,
           Math.min(most, layout.scroll + (forward ? rows : -rows)),
@@ -289,8 +259,20 @@ export function typingKeyed(
     };
   }
   const step = editing(event) ?? sideways(event) ?? upAndDown(event, layout);
-  const next = step?.(state);
-  return next === undefined
-    ? undefined
-    : { kind: 'caret', caret: caretOf(next) };
+  if (step === undefined) {
+    return undefined;
+  }
+  let handled = false;
+  const next = editedPlainly(
+    caret,
+    (state) => {
+      const done = step(state);
+      if (done !== undefined) {
+        handled = true;
+      }
+      return done;
+    },
+    indent,
+  );
+  return handled ? { kind: 'caret', caret: next } : undefined;
 }

@@ -8,7 +8,7 @@ import {
 import {
   ChangeSet,
   EditorSelection,
-  EditorState,
+  type EditorState,
   Transaction,
   type TransactionSpec,
 } from '@codemirror/state';
@@ -16,7 +16,14 @@ import {
   InputSession,
   type InputUpdate,
 } from '../../../components/editing/page/inputSession';
-import { keptOf } from '../../../components/editing/page/plainText';
+import {
+  lineStartsOf,
+  offsetIn,
+  plainApplied,
+  plainCaretOf,
+  plainStateOf,
+  positionIn,
+} from '../../../components/editing/page/plainText';
 import type { Box } from '../../../lib/shared/geometry';
 import type { Board } from '../shared/board';
 import type { Unit } from './grid';
@@ -60,36 +67,6 @@ function typedCellOf(board: Board, drawn: Placed, typing: Typing): CellOf {
 const rectOf = ({ left, top, width, height }: Box) =>
   new DOMRect(left, top, width, height);
 
-const lineFeedsOnly = EditorState.lineSeparator.of('\n');
-
-const selectionOf = (caret: Caret) =>
-  EditorSelection.create([
-    EditorSelection.range(
-      caret.anchor,
-      caret.head,
-      caret.goalColumn,
-      undefined,
-      caret.assoc,
-    ),
-  ]);
-
-const stateOf = (caret: Caret) =>
-  EditorState.create({
-    doc: caret.text,
-    selection: selectionOf(caret),
-    extensions: lineFeedsOnly,
-  });
-
-function caretOf(state: EditorState): Caret {
-  const { main } = state.selection;
-  return {
-    text: state.doc.toString(),
-    anchor: main.anchor,
-    head: main.head,
-    ...keptOf(main),
-  };
-}
-
 const sameCaret = (one: Caret, other: Caret) =>
   one.text === other.text &&
   one.anchor === other.anchor &&
@@ -122,7 +99,11 @@ const placedAnew = (state: EditorState): InputUpdate => ({
 
 interface Session {
   readonly input: InputSession;
-  readonly kept: { state: EditorState };
+  readonly kept: {
+    state: EditorState;
+    text: string;
+    starts: readonly number[];
+  };
 }
 
 export function useTypingSession(
@@ -147,13 +128,17 @@ export function useTypingSession(
     if (host === null || id === undefined || start === undefined) {
       return undefined;
     }
-    const kept = { state: stateOf(start) };
+    const { state, starts } = plainStateOf(start);
+    const kept = { state, text: start.text, starts };
     const dispatch = (change: Transaction | TransactionSpec) => {
       const transaction =
         change instanceof Transaction ? change : kept.state.update(change);
+      const nextCaret = plainApplied(kept.text, kept.starts, transaction);
       kept.state = transaction.state;
+      kept.text = nextCaret.text;
+      kept.starts = lineStartsOf(nextCaret.text);
       input.update(updateOf(transaction));
-      onTyped(caretOf(transaction.state));
+      onTyped(nextCaret);
     };
     const input: InputSession = new InputSession({
       get state() {
@@ -162,7 +147,10 @@ export function useTypingSession(
       element: host,
       dispatch,
       cellOf: (at, assoc) => {
-        const box = boxes.current?.cellOf(at, assoc);
+        const box = boxes.current?.cellOf(
+          offsetIn(kept.state, kept.starts, at),
+          assoc,
+        );
         return box === undefined ? undefined : rectOf(box);
       },
       control: () =>
@@ -180,15 +168,44 @@ export function useTypingSession(
     if (current === undefined || typing === undefined) {
       return;
     }
-    const { state } = current.kept;
-    if (sameCaret(caretOf(state), typing)) {
+    const { state, text, starts } = current.kept;
+    if (sameCaret(plainCaretOf(text, starts, state), typing)) {
+      return;
+    }
+    const nextStarts = lineStartsOf(typing.text);
+    const nextDoc = typing.text.replaceAll(/\r\n?/g, '\n');
+    const docChanged = state.doc.toString() !== nextDoc;
+    const targetState = docChanged
+      ? state.update({
+          changes: { from: 0, to: state.doc.length, insert: nextDoc },
+        }).state
+      : state;
+    const nextSelection = EditorSelection.create([
+      EditorSelection.range(
+        positionIn(targetState, nextStarts, typing.anchor),
+        positionIn(targetState, nextStarts, typing.head),
+        typing.goalColumn,
+        undefined,
+        typing.assoc,
+      ),
+    ]);
+    const currentMain = targetState.selection.main;
+    const nextMain = nextSelection.main;
+    const selectionChanged =
+      currentMain.anchor !== nextMain.anchor ||
+      currentMain.head !== nextMain.head ||
+      currentMain.goalColumn !== nextMain.goalColumn ||
+      currentMain.assoc !== nextMain.assoc;
+    current.kept.text = typing.text;
+    current.kept.starts = nextStarts;
+    if (!docChanged && !selectionChanged) {
       return;
     }
     const transaction = state.update({
-      ...(state.doc.toString() !== typing.text && {
-        changes: { from: 0, to: state.doc.length, insert: typing.text },
+      ...(docChanged && {
+        changes: { from: 0, to: state.doc.length, insert: nextDoc },
       }),
-      selection: selectionOf(typing),
+      selection: nextSelection,
     });
     current.kept.state = transaction.state;
     current.input.update(updateOf(transaction, true));

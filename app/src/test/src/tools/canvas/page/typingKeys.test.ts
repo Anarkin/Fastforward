@@ -1,5 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
+import { placeOf, rowsOf } from '../../../../../tools/canvas/page/nodeText';
 import { typedLayout } from '../../../../../tools/canvas/page/typedLayout';
 import { typingKeyed } from '../../../../../tools/canvas/page/typingKeys';
 import type { Caret } from '../../../../../tools/canvas/page/typing';
@@ -124,5 +125,119 @@ suite('Canvas typing keys', () => {
     assert.deepStrictEqual(moved('Home', at(7)), [6, 6]);
     assert.deepStrictEqual(moved('End', at(1), { ctrlKey: true }), [8, 8]);
     assert.deepStrictEqual(moved('a', at(3), { ctrlKey: true }), [0, 8]);
+  });
+
+  test('treats CRLF and CR breaks as single line breaks so carets never land inside CRLF and edits never leave bare CR', () => {
+    const crlf = 'ab\r\ncd\r\nef';
+    const crlfBoard: Board = {
+      nodes: [
+        {
+          id: 'note',
+          type: 'text',
+          text: crlf,
+          x: 0,
+          y: 0,
+          width: 12 * unit.width,
+          height: 6 * unit.height,
+        },
+      ],
+      edges: [],
+    };
+    const widths = { char: 1, of: () => 1 };
+    const step = (
+      key: string,
+      caret: Caret,
+      modifiers: {
+        ctrlKey?: boolean;
+        shiftKey?: boolean;
+        altKey?: boolean;
+      } = {},
+    ) => {
+      const done = typingKeyed(
+        keyPress(key, { target, ...modifiers }),
+        caret,
+        typedLayout(crlfBoard, unit, widths, { id: 'note', ...caret }),
+      );
+      assert.ok(done?.kind === 'caret');
+      const rows = rowsOf(done.caret.text, undefined, widths);
+      assert.ok(placeOf(rows, done.caret.head, widths) !== undefined);
+      assert.ok(placeOf(rows, done.caret.anchor, widths) !== undefined);
+      return {
+        text: done.caret.text,
+        anchor: done.caret.anchor,
+        head: done.caret.head,
+      };
+    };
+
+    assert.deepStrictEqual(
+      step('ArrowRight', { text: crlf, anchor: 2, head: 2 }),
+      {
+        text: crlf,
+        anchor: 4,
+        head: 4,
+      },
+    );
+    assert.deepStrictEqual(
+      step('ArrowLeft', { text: crlf, anchor: 4, head: 4 }),
+      {
+        text: crlf,
+        anchor: 2,
+        head: 2,
+      },
+    );
+    assert.deepStrictEqual(step('End', { text: crlf, anchor: 0, head: 0 }), {
+      text: crlf,
+      anchor: 2,
+      head: 2,
+    });
+    assert.deepStrictEqual(
+      step('ArrowDown', { text: crlf, anchor: 1, head: 1 }),
+      {
+        text: crlf,
+        anchor: 5,
+        head: 5,
+      },
+    );
+    assert.deepStrictEqual(
+      step('ArrowUp', { text: crlf, anchor: 5, head: 5 }),
+      {
+        text: crlf,
+        anchor: 1,
+        head: 1,
+      },
+    );
+    assert.deepStrictEqual(
+      step('Backspace', { text: crlf, anchor: 4, head: 4 }),
+      {
+        text: 'abcd\r\nef',
+        anchor: 2,
+        head: 2,
+      },
+    );
+    assert.deepStrictEqual(step('Delete', { text: crlf, anchor: 2, head: 2 }), {
+      text: 'abcd\r\nef',
+      anchor: 2,
+      head: 2,
+    });
+    const movedDown = step(
+      'ArrowDown',
+      { text: crlf, anchor: 0, head: 0 },
+      { altKey: true },
+    );
+    assert.strictEqual(movedDown.text, 'cd\nab\r\nef');
+    assert.deepStrictEqual([movedDown.anchor, movedDown.head], [3, 3]);
+
+    assert.deepStrictEqual(
+      step('Backspace', { text: 'ab\rcd', anchor: 3, head: 3 }),
+      { text: 'abcd', anchor: 2, head: 2 },
+    );
+    assert.deepStrictEqual(
+      step('Enter', { text: 'a\rb', anchor: 2, head: 2 }),
+      { text: 'a\n\nb', anchor: 3, head: 3 },
+    );
+    assert.deepStrictEqual(
+      step('Backspace', { text: 'a\rx\nb', anchor: 3, head: 3 }),
+      { text: 'a\n\nb', anchor: 2, head: 2 },
+    );
   });
 });

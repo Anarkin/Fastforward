@@ -7,6 +7,12 @@ import {
 import { suite, test } from 'vitest';
 import {
   editedPlainly,
+  lineStartsOf,
+  plainApplied,
+  plainNormalized,
+  plainStateOf,
+  positionIn,
+  safePlainOffset,
   type PlainCaret,
 } from '../../../../../components/editing/page/plainText';
 import {
@@ -102,5 +108,55 @@ suite('A plain text edited as the editor edits', () => {
       shown(editedPlainly({ text, anchor: 2, head: 2 }, edits.wordForward)),
       { text: `abcd${carriageReturn}${lineFeed}ef`, anchor: 2, head: 2 },
     );
+  });
+
+  test('never fuses a bare CR with an adjacent LF on edits and exposes safe offset, position, and LF normalization helpers', () => {
+    const bareInsert = editedPlainly(
+      { text: 'a\rb', anchor: 2, head: 2 },
+      (state) =>
+        state.update({
+          changes: { from: 2, insert: '\n' },
+          selection: EditorSelection.cursor(3),
+        }),
+    );
+    assert.deepStrictEqual(shown(bareInsert), {
+      text: 'a\n\nb',
+      anchor: 3,
+      head: 3,
+    });
+
+    const bareDelete = editedPlainly(
+      { text: 'a\rx\nb', anchor: 3, head: 3 },
+      edits.backward,
+    );
+    assert.deepStrictEqual(shown(bareDelete), {
+      text: 'a\n\nb',
+      anchor: 2,
+      head: 2,
+    });
+
+    assert.strictEqual(safePlainOffset('ab\r\ncd', 3), 2);
+    assert.strictEqual(safePlainOffset('ab\r\ncd', -5), 0);
+    assert.strictEqual(safePlainOffset('ab\r\ncd', 99), 6);
+
+    assert.deepStrictEqual(
+      shown(plainNormalized({ text: 'ab\r\nc\rd', anchor: 3, head: 7 })),
+      { text: 'ab\nc\nd', anchor: 2, head: 6 },
+    );
+
+    const { state, starts } = plainStateOf({
+      text: 'ab\r\ncd',
+      anchor: 4,
+      head: 4,
+    });
+    assert.deepStrictEqual(starts, lineStartsOf('ab\r\ncd'));
+    assert.strictEqual(positionIn(state, starts, 3), 2);
+    assert.strictEqual(positionIn(state, starts, 4), 3);
+    const noop = state.update({ selection: EditorSelection.cursor(2) });
+    assert.deepStrictEqual(shown(plainApplied('ab\r\ncd', starts, noop)), {
+      text: 'ab\r\ncd',
+      anchor: 2,
+      head: 2,
+    });
   });
 });

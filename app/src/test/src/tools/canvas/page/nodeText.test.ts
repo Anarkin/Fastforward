@@ -5,6 +5,8 @@ import {
   offsetAt,
   placeOf,
   rowsOf,
+  spanAt,
+  textPlaceOf,
 } from '../../../../../tools/canvas/page/nodeText';
 
 const wide = /[一-鿿]|\p{Extended_Pictographic}/u;
@@ -79,5 +81,17 @@ suite('Canvas node text', () => {
       [0, 1, 2, 2, 3],
     );
     assert.strictEqual(offsetAt(rows, { row: 7, column: 1 }, widths), 5);
+  });
+
+  test('clamps an interior CRLF offset to the end of its line instead of returning undefined', () => {
+    const rows = rowsOf('ab\r\ncd', undefined, widths);
+    assert.deepStrictEqual(placeOf(rows, 3, widths), {
+      row: 0,
+      column: 2,
+      cells: 1,
+      under: '',
+    });
+    assert.deepStrictEqual(textPlaceOf(rows, 3), { start: 0, char: 2 });
+    assert.deepStrictEqual(spanAt(rows, 3, 'line'), { anchor: 0, head: 2 });
   });
 });

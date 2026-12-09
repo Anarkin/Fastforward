@@ -258,4 +258,63 @@ suite('Canvas store typing', () => {
     store.getState().receive(shown('7', 'Plan'));
     assert.strictEqual(store.getState().typingOf('7')?.text, 'Plan');
   });
+
+  test('snaps interior CRLF carets cleanly and keeps typing open when editing a CRLF node whose echoed board is normalized to LF', () => {
+    const { store, posted } = opened();
+    store.getState().receive(shown('7', 'first\r\nsecond'));
+    store.getState().startTyping('7', 'note', { anchor: 6, head: 6 });
+    const started = store.getState().typingOf('7');
+    assert.deepStrictEqual(
+      started && {
+        text: started.text,
+        anchor: started.anchor,
+        head: started.head,
+      },
+      { text: 'first\r\nsecond', anchor: 5, head: 5 },
+    );
+
+    store.getState().typed('7', {
+      text: 'first\r\nsecond!',
+      anchor: 14,
+      head: 14,
+    });
+    const afterType = store.getState().typingOf('7');
+    assert.deepStrictEqual(
+      afterType && {
+        text: afterType.text,
+        anchor: afterType.anchor,
+        head: afterType.head,
+      },
+      { text: 'first\nsecond!', anchor: 13, head: 13 },
+    );
+    assert.deepStrictEqual(posted.at(-1), {
+      type: 'edit',
+      tab: '7',
+      edit: {
+        kind: 'text',
+        id: 'note',
+        text: 'first\nsecond!',
+        session: started?.session,
+      },
+    });
+
+    store.getState().receive(shown('7', 'first\nsecond!'));
+    assert.strictEqual(store.getState().typingOf('7')?.text, 'first\nsecond!');
+
+    const postedBeforeStaleMove = posted.length;
+    store.getState().typed('7', {
+      text: 'first\r\nsecond!',
+      anchor: 7,
+      head: 7,
+    });
+    assert.strictEqual(posted.length, postedBeforeStaleMove);
+    assert.deepStrictEqual(
+      store.getState().typingOf('7') && {
+        text: store.getState().typingOf('7')?.text,
+        anchor: store.getState().typingOf('7')?.anchor,
+        head: store.getState().typingOf('7')?.head,
+      },
+      { text: 'first\nsecond!', anchor: 6, head: 6 },
+    );
+  });
 });

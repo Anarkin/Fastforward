@@ -58,7 +58,11 @@ export function rowsOf(
 }
 
 const holds = (line: TextLine, offset: number) =>
-  offset >= line.start && offset <= line.start + line.text.length;
+  offset >= line.start &&
+  (offset <= line.start + line.text.length || offset < line.end);
+
+const charInLine = (line: TextLine, offset: number) =>
+  Math.min(offset - line.start, line.text.length);
 
 export function textPlaceOf(
   rows: readonly ScreenRow[],
@@ -67,7 +71,7 @@ export function textPlaceOf(
   const line = rows.find(({ row }) => holds(row, offset))?.row;
   return line === undefined
     ? undefined
-    : { start: line.start, char: offset - line.start };
+    : { start: line.start, char: charInLine(line, offset) };
 }
 
 export function placeOf(
@@ -82,7 +86,7 @@ export function placeOf(
     return undefined;
   }
   const lineRows = rows.filter(({ row }) => row === line);
-  const char = offset - line.start;
+  const char = charInLine(line, offset);
   const local = rowHolding(lineRows, char, assoc);
   const held = lineRows[local];
   if (held === undefined) {
@@ -123,6 +127,6 @@ export function spanAt(
     return undefined;
   }
   const { anchor, focus } =
-    whole === 'word' ? wordAt(line, offset - line.start) : lineAt(line);
+    whole === 'word' ? wordAt(line, charInLine(line, offset)) : lineAt(line);
   return { anchor: line.start + anchor.char, head: line.start + focus.char };
 }

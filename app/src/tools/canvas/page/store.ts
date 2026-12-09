@@ -1,6 +1,10 @@
 import { pastedLink, pastedPaths } from './links';
 import { droppedSize, fileBox, ghostId, placedSizes } from './placing';
 import { typedTextOf } from './typedTexts';
+import {
+  plainNormalized,
+  safePlainOffset,
+} from '../../../components/editing/page/plainText';
 import { createContext, useContext } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 import { strings } from '../../../lib/shared/strings';
@@ -33,12 +37,11 @@ function typingIn(
   { id, anchor, head, scroll }: Kept,
   session: number,
 ): Typing {
-  const within = (at: number) => Math.max(0, Math.min(text.length, at));
   return {
     id,
     text,
-    anchor: within(anchor),
-    head: within(head),
+    anchor: safePlainOffset(text, anchor),
+    head: safePlainOffset(text, head),
     session,
     ...(scroll !== undefined && { scroll, scrollFree: true as const }),
   };
@@ -426,6 +429,14 @@ export function createCanvasStore(
         if (typing === undefined) {
           return;
         }
+        const changed = caret.text !== typing.text;
+        const next = changed
+          ? plainNormalized(caret)
+          : {
+              ...caret,
+              anchor: safePlainOffset(caret.text, caret.anchor),
+              head: safePlainOffset(caret.text, caret.head),
+            };
         set((state) => ({
           tabs: updateTab(state.tabs, tab, (existing) => ({
             ...existing,
@@ -433,16 +444,16 @@ export function createCanvasStore(
               id: typing.id,
               session: typing.session,
               ...(typing.scroll !== undefined && { scroll: typing.scroll }),
-              ...caret,
+              ...next,
             },
           })),
         }));
-        if (caret.text !== typing.text) {
+        if (next.text !== typing.text) {
           const queued = pendingTexts.get(tab);
           if (queued === undefined) {
-            pendingTexts.set(tab, [caret.text]);
+            pendingTexts.set(tab, [next.text]);
           } else {
-            queued.push(caret.text);
+            queued.push(next.text);
           }
           post({
             type: 'edit',
@@ -450,7 +461,7 @@ export function createCanvasStore(
             edit: {
               kind: 'text',
               id: typing.id,
-              text: caret.text,
+              text: next.text,
               session: typing.session,
             },
           });
