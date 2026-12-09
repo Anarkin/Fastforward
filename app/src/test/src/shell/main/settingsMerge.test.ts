@@ -9,8 +9,8 @@ import { defaultSettings } from '../../../helpers/fixtures';
 const defaults = defaultSettings();
 
 suite('Settings', () => {
-  test('opens the list of commits of git 475 pixels wide and its files 275, as the font of the app sets a subject in less room than the monospace font did', () => {
-    assert.deepStrictEqual(defaults.tools.git.columnWidths, [475, 275]);
+  test('opens the list of commits of git 475 pixels wide and its files 300, giving the working-tree actions and file names comfortable room', () => {
+    assert.deepStrictEqual(defaults.tools.git.columnWidths, [475, 300]);
   });
 
   test('draws the text of the app in Inter where it is installed, before the fonts of each system', () => {

@@ -139,6 +139,7 @@ suite('Git tool branches and tags', () => {
     await repository.git('checkout', 'main');
     await connection.refresh();
     fs.writeFileSync(path.join(repository.root, 'shared'), 'dirty\n');
+    page.clear();
     await connection.receive({
       type: 'createBranch',
       root: repository.root,
@@ -146,16 +147,58 @@ suite('Git tool branches and tags', () => {
       commit: base,
       checkout: true,
     });
+    assert.strictEqual(page.last('refResult')?.ok, true);
+    assert.deepStrictEqual(page.last('confirmDirtyCheckout')?.target, {
+      kind: 'newBranch',
+      name: 'blocked-dirty',
+      commit: base,
+    });
+    assert.strictEqual(
+      (await repository.git('symbolic-ref', '--short', 'HEAD')).trim(),
+      'main',
+    );
+    const listed = await repository.git('branch', '--list', 'blocked-dirty');
+    assert.strictEqual(listed.trim(), '');
+
+    await repository.git('checkout', '--', 'shared');
+    fs.writeFileSync(path.join(repository.root, '.gitignore'), 'ignored.txt\n');
+    fs.writeFileSync(path.join(repository.root, 'ignored.txt'), 'local\n');
+    await repository.git('branch', 'with-ignored', base);
+    await repository.git('checkout', 'with-ignored');
+    fs.writeFileSync(path.join(repository.root, 'ignored.txt'), 'tracked\n');
+    await repository.git('add', '-f', 'ignored.txt');
+    await repository.git('commit', '-m', 'track ignored');
+    const [withIgnored] = await repository.resolve('HEAD');
+    await repository.git('checkout', 'main');
+    fs.writeFileSync(path.join(repository.root, '.gitignore'), 'ignored.txt\n');
+    fs.writeFileSync(path.join(repository.root, 'ignored.txt'), 'local\n');
+    await connection.refresh();
+    page.clear();
+    await connection.receive({
+      type: 'createBranch',
+      root: repository.root,
+      name: 'blocked-ignored',
+      commit: withIgnored,
+      checkout: true,
+    });
     takeErrorsLogged(
       logged,
-      /Creating branch blocked-dirty failed/,
+      /Creating branch blocked-ignored failed/,
       /would be overwritten/,
     );
     assert.strictEqual(page.last('refResult')?.ok, false);
-    assert.strictEqual(headName(), 'main');
-    assert.strictEqual(hasLocalBranch('blocked-dirty'), false);
-    const listed = await repository.git('branch', '--list', 'blocked-dirty');
-    assert.strictEqual(listed.trim(), '');
+    assert.strictEqual(page.last('confirmDirtyCheckout'), undefined);
+    assert.strictEqual(
+      (await repository.git('symbolic-ref', '--short', 'HEAD')).trim(),
+      'main',
+    );
+    assert.strictEqual(
+      (await repository.git('branch', '--list', 'blocked-ignored')).trim(),
+      '',
+    );
+    fs.unlinkSync(path.join(repository.root, '.gitignore'));
+    fs.unlinkSync(path.join(repository.root, 'ignored.txt'));
+    await repository.git('branch', '-D', 'with-ignored');
   });
 
   test('warns about left-behind commits when creating and checking out away from an unreferenced detached HEAD, but not when rescuing it', async () => {

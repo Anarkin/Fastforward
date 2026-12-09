@@ -4,7 +4,12 @@ import { strings } from '../../../lib/shared/strings';
 import { workingTreeHash, type GraphRow } from '../shared/protocol';
 import type { Box } from '../../../lib/shared/geometry';
 import type { Hit } from './commitHits';
-import { commitMenuTarget, refMenuTarget, type MenuTarget } from './menus';
+import {
+  commitMenuTarget,
+  refMenuTarget,
+  stashMenuTarget,
+  type MenuTarget,
+} from './menus';
 
 function mergeTitle(row: GraphRow): string {
   if (row.merge === 'expanded') {
@@ -74,7 +79,9 @@ export function menuOf(
       ? refMenuTarget({ kind: look.kind, name: look.text })
       : look.kind === 'head' || look.kind === 'hash'
         ? commitMenuTarget(hash)
-        : undefined;
+        : look.kind === 'stash'
+          ? stashMenuTarget(hash)
+          : undefined;
   }
-  return stashes.has(hash) ? undefined : commitMenuTarget(hash);
+  return stashes.has(hash) ? stashMenuTarget(hash) : commitMenuTarget(hash);
 }

@@ -92,6 +92,7 @@ export function Files() {
   const committing = useGit((state) => state.tab.committing);
   const operating = useGit((state) => state.tab.operating);
   const inProgress = useGit((state) => state.tab.repository?.inProgress);
+  const headCommit = useGit((state) => state.tab.repository?.headCommit);
   const {
     changeShowAllFiles: onShowAll,
     toggleFolder,
@@ -107,6 +108,7 @@ export function Files() {
     askRemote,
     finishOperation,
     openCommit,
+    openCreateStash,
   } = useGitActions();
   const { showMenu } = useShellActions();
   const openPathMenu = useContext(PathMenuContext);
@@ -349,6 +351,21 @@ export function Files() {
   const nothingFound =
     filtering && !loading && !rows.some((row) => row.kind === 'tree');
   const hasConflicts = files.some((file) => file.conflict === true);
+  const hasChanges = files.length > 0 || (staged?.length ?? 0) > 0;
+  const stashDisabled =
+    committing ||
+    operating ||
+    headCommit === undefined ||
+    hasConflicts ||
+    !hasChanges;
+  const stashTip =
+    headCommit === undefined
+      ? strings.stash.unbornHead
+      : hasConflicts
+        ? strings.stash.conflictsPreventStash
+        : !hasChanges
+          ? strings.stash.noChanges
+          : strings.stash.open;
   const start =
     hash !== workingTreeHash ? undefined : inProgress === 'rebase' ? (
       <>
@@ -401,14 +418,24 @@ export function Files() {
         </button>
       </>
     ) : (
-      <button
-        className="nav-button worded"
-        {...labelTip(strings.commit.open)}
-        disabled={committing}
-        onClick={openCommit}
-      >
-        {strings.commit.commit}
-      </button>
+      <>
+        <button
+          className="nav-button worded"
+          {...labelTip(strings.commit.open)}
+          disabled={committing}
+          onClick={openCommit}
+        >
+          {strings.commit.commit}
+        </button>
+        <button
+          className="nav-button worded"
+          {...labelTip(stashTip)}
+          disabled={stashDisabled}
+          onClick={openCreateStash}
+        >
+          {strings.stash.button}
+        </button>
+      </>
     );
   return (
     <Column

@@ -23,6 +23,12 @@ export function needsNoWholeHistory(
     case 'createTag':
     case 'deleteTag':
     case 'deleteRemoteTag':
+    case 'createStash':
+    case 'applyStash':
+    case 'popStash':
+    case 'dropStash':
+    case 'stashBranch':
+    case 'carryCheckout':
     case 'prefetchDiff':
     case 'prefetchTexts':
     case 'stage':

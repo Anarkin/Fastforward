@@ -253,4 +253,131 @@ suite('Git message checks', () => {
       ],
     );
   });
+
+  test('accepts only valid stash and carry-checkout messages', () => {
+    const hash = 'a'.repeat(40);
+    assert.deepStrictEqual(
+      [
+        {
+          type: 'createStash',
+          root: '/repo',
+          mode: 'all',
+          includeUntracked: true,
+          keepIndex: false,
+          message: 'wip',
+          request: 1,
+        },
+        {
+          type: 'createStash',
+          root: '/repo',
+          mode: 'staged',
+          includeUntracked: false,
+          keepIndex: false,
+        },
+        {
+          type: 'createStash',
+          root: '/repo',
+          mode: 'partial',
+          includeUntracked: true,
+          keepIndex: false,
+        },
+        {
+          type: 'createStash',
+          root: '/repo',
+          mode: 'all',
+          includeUntracked: 'yes',
+          keepIndex: false,
+        },
+        {
+          type: 'createStash',
+          root: '/repo',
+          mode: 'all',
+          includeUntracked: true,
+          keepIndex: false,
+          message: 'm'.repeat(1025),
+        },
+        {
+          type: 'applyStash',
+          root: '/repo',
+          name: 'stash@{0}',
+          commit: hash,
+        },
+        {
+          type: 'applyStash',
+          root: '/repo',
+          name: 'stash@{0}',
+          commit: 'x'.repeat(65),
+        },
+        {
+          type: 'popStash',
+          root: '/repo',
+          name: 'stash@{0}',
+          commit: hash,
+        },
+        {
+          type: 'dropStash',
+          root: '/repo',
+          name: 'stash@{0}',
+          commit: hash,
+        },
+        {
+          type: 'stashBranch',
+          root: '/repo',
+          name: 'from-stash',
+          stashName: 'stash@{0}',
+          stashCommit: hash,
+          request: 2,
+        },
+        {
+          type: 'stashBranch',
+          root: '/repo',
+          name: 'from-stash',
+          stashName: 'stash@{0}',
+          stashCommit: hash,
+          request: 0,
+        },
+        {
+          type: 'carryCheckout',
+          root: '/repo',
+          target: { kind: 'branch', name: 'feature' },
+          action: 'stash',
+        },
+        {
+          type: 'carryCheckout',
+          root: '/repo',
+          target: { kind: 'newBranch', name: 'topic', commit: hash },
+          action: 'stash-and-pop',
+        },
+        {
+          type: 'carryCheckout',
+          root: '/repo',
+          target: { kind: 'newBranch', name: 'topic', commit: 'x'.repeat(65) },
+          action: 'stash',
+        },
+        {
+          type: 'carryCheckout',
+          root: '/repo',
+          target: { kind: 'commit', hash },
+          action: 'discard',
+        },
+      ].map(wellFormed),
+      [
+        true,
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        false,
+        false,
+      ],
+    );
+  });
 });

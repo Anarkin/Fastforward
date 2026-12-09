@@ -43,6 +43,7 @@ const otherCommit = 'fedcba9876543210fedcba9876543210fedcba98';
 
 interface Shown {
   readonly hash?: string | undefined;
+  readonly headCommit?: string | undefined;
   readonly showAll?: boolean;
   readonly files?: readonly FileChange[];
   readonly staged?: readonly FileChange[];
@@ -67,14 +68,16 @@ function filesState(shown: Shown) {
     ...emptyTabView,
     root: '/repo',
     repository:
-      shown.inProgress === undefined
+      shown.inProgress === undefined && shown.headCommit === undefined
         ? undefined
         : {
             head: 'main',
-            headCommit: commit,
+            headCommit: shown.headCommit ?? commit,
             refs: [],
             stashes: [],
-            inProgress: shown.inProgress,
+            ...(shown.inProgress !== undefined && {
+              inProgress: shown.inProgress,
+            }),
           },
     operating: shown.operating ?? false,
     history: new CommitHistory(0),
@@ -349,22 +352,22 @@ suite('Files column', () => {
     }
   });
 
-  test('shows the Commit button in its bar only when the working tree is selected, opening the commit dialog on click', () => {
+  test('shows Commit and Stash buttons in its bar only when the working tree is selected, opening their dialogs on click', () => {
     const commitColumn = filesOf(filesStore({ hash: 'abc1234' }));
     assert.ok(isValidElement<{ start?: React.ReactElement }>(commitColumn));
     assert.strictEqual(commitColumn.props.start, undefined);
 
-    const store = filesStore({ hash: workingTreeHash });
-    const workingColumn = filesOf(store);
-    assert.ok(
-      isValidElement<{
-        start?: React.ReactElement<{ onClick: () => void }>;
-      }>(workingColumn),
-    );
-    assert.ok(workingColumn.props.start !== undefined);
-    assert.match(renderToStaticMarkup(workingColumn.props.start), />Commit</);
-    workingColumn.props.start.props.onClick();
+    const store = filesStore({
+      hash: workingTreeHash,
+      headCommit: commit,
+      files: [change('a.ts')],
+    });
+    const { start, buttons } = startButtonsOf(filesOf(store));
+    assert.match(renderToStaticMarkup(start), />Commit<.*>Stash</);
+    buttons[0]?.props.onClick();
     assert.strictEqual(store.getState().commitOpen, true);
+    buttons[1]?.props.onClick();
+    assert.deepStrictEqual(store.getState().refModal, { kind: 'createStash' });
   });
 
   test('shows Abort beside Commit during a merge and Continue, Skip, Abort during a rebase on Working Tree', () => {

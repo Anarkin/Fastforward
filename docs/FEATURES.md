@@ -527,8 +527,8 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Rename — Preserves upstream tracking and updates bookmarks
 - ✅ Delete — Safe delete first, then prompts to force delete if unmerged
 - ✅ Delete a remote branch — Confirmed before pushing deletion to the remote
+- ✅ Carry changes — Offers Stash & Switch or Stash, Switch & Pop when local edits block checkout
 - 🟡 Upstream — Set by checking out a remote branch or publishing; never changed or unset
-- ❌ Carry changes — Says why git refused
 - ❌ Merged branches
 
 ### Tags
@@ -591,11 +591,11 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ✅ Stashes
 - ✅ A stash's changes
-- ❌ Stash
+- ✅ Stash — All or staged changes, optional message, include untracked, and keep staged
+- ✅ Apply or pop — Plain apply or pop from a stash's menu, jumping to Working Tree
+- ✅ Drop — Confirmed before dropping a stash
+- ✅ Branch from a stash — Creates and checks out a branch at the stash's base commit
 - ❌ Stash some files
-- ❌ Apply or pop
-- ❌ Drop
-- ❌ Branch from a stash
 
 ### Worktrees
 

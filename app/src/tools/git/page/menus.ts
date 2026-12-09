@@ -13,6 +13,11 @@ export const commitMenuTarget = (hash: string): MenuTarget => ({
   name: hash,
 });
 
+export const stashMenuTarget = (commit: string): MenuTarget => ({
+  kind: 'stash',
+  commit,
+});
+
 export type MenuEvent = Pick<
   React.MouseEvent,
   'stopPropagation' | 'preventDefault' | 'clientX' | 'clientY'

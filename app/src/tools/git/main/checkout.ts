@@ -14,61 +14,84 @@ import {
 } from './operations';
 import { detachedHead } from './refs';
 import { runGit } from './run';
+import { isStashableDirtyCheckout } from './stashOps';
 import type { RefInfo } from '../shared/protocol';
+import type { Sentence } from '../../../lib/shared/sentences';
+
+export type CheckoutOutcome = 'checkedOut' | 'dirty' | 'failed';
+
+export type RemoteCheckoutPlan =
+  | { readonly kind: 'switch'; readonly local: string }
+  | { readonly kind: 'create'; readonly local: string }
+  | { readonly kind: 'blocked'; readonly message: Sentence };
+
+export async function planRemoteCheckout(
+  gitPath: string,
+  root: string,
+  refs: readonly RefInfo[],
+  remoteName: string,
+): Promise<RemoteCheckoutPlan> {
+  const local = localBranchOf(refs, remoteName);
+  if (hasRef(refs, { kind: 'branch', name: local })) {
+    const upstream = await readUpstream(gitPath, root, local);
+    if (
+      upstream.kind !== 'found' ||
+      upstream.remote === '.' ||
+      upstream.ref !== `refs/remotes/${remoteName}`
+    ) {
+      return {
+        kind: 'blocked',
+        message: strings.messages.branchTracksAnother(
+          local,
+          remoteName,
+          upstream.kind === 'found' || upstream.kind === 'gone'
+            ? upstream.name
+            : undefined,
+        ),
+      };
+    }
+    return { kind: 'switch', local };
+  }
+  const alike = await branchAlikeBut(gitPath, root, refs, local);
+  if (alike !== undefined) {
+    return {
+      kind: 'blocked',
+      message: strings.messages.branchAlikeButCase(local, remoteName, alike),
+    };
+  }
+  return { kind: 'create', local };
+}
 
 export async function checkout(
   log: Log,
   notify: Notify,
   at: RepositoryAt,
   target: CheckoutTarget,
-): Promise<boolean> {
+  options: { readonly offerDirty?: () => boolean } = {},
+): Promise<CheckoutOutcome> {
   const { gitPath, root } = at;
   const label = target.kind === 'commit' ? target.hash : target.name;
   try {
     const before = await readHead(gitPath, root);
     if (target.kind === 'remote') {
       const { refs } = await readRefs(gitPath, root);
-      const local = localBranchOf(refs, target.name);
-      if (hasRef(refs, { kind: 'branch', name: local })) {
-        const upstream = await readUpstream(gitPath, root, local);
-        if (
-          upstream.kind !== 'found' ||
-          upstream.remote === '.' ||
-          upstream.ref !== `refs/remotes/${target.name}`
-        ) {
-          say(
-            log,
-            notify,
-            strings.messages.branchTracksAnother(
-              local,
-              target.name,
-              upstream.kind === 'found' || upstream.kind === 'gone'
-                ? upstream.name
-                : undefined,
-            ),
-          );
-          return false;
-        }
-        await switchToBranch(gitPath, root, local);
-        log.info(strings.log.checkedOut.branch(local));
-        await catchUp(log, notify, at, local, target.name);
+      const plan = await planRemoteCheckout(gitPath, root, refs, target.name);
+      if (plan.kind === 'blocked') {
+        say(log, notify, plan.message);
+        return 'failed';
+      }
+      if (plan.kind === 'switch') {
+        await switchToBranch(gitPath, root, plan.local);
+        log.info(strings.log.checkedOut.branch(plan.local));
+        await catchUp(log, notify, at, plan.local, target.name);
       } else {
-        const alike = await branchAlikeBut(gitPath, root, refs, local);
-        if (alike !== undefined) {
-          say(
-            log,
-            notify,
-            strings.messages.branchAlikeButCase(local, target.name, alike),
-          );
-          return false;
-        }
         await checkoutNewBranch(
           gitPath,
           root,
-          local,
+          plan.local,
           `refs/remotes/${target.name}`,
         );
-        log.info(strings.log.checkedOutNewBranch(local, target.name));
+        log.info(strings.log.checkedOutNewBranch(plan.local, target.name));
       }
     } else if (target.kind === 'branch') {
       await switchToBranch(gitPath, root, target.name);
@@ -85,8 +108,15 @@ export async function checkout(
     if (detached) {
       await sayLeftBehind(log, notify, at, detached);
     }
-    return true;
+    return 'checkedOut';
   } catch (error) {
+    if (
+      options.offerDirty !== undefined &&
+      (await isStashableDirtyCheckout(gitPath, root, error)) &&
+      options.offerDirty()
+    ) {
+      return 'dirty';
+    }
     reportFailure(
       log,
       notify,
@@ -98,7 +128,7 @@ export async function checkout(
         ),
       error,
     );
-    return false;
+    return 'failed';
   }
 }
 

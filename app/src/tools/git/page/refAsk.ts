@@ -1,7 +1,8 @@
 import type { KeptTyped } from '../../../lib/page/viewFocus';
+import { shortHash } from '../../../lib/shared/hashes';
 import type { Line } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
-import type { TabMessage } from '../shared/protocol';
+import type { CarryCheckoutTarget, TabMessage } from '../shared/protocol';
 
 export type RefAsk =
   | { readonly kind: 'deleteBranch'; readonly name: string }
@@ -16,6 +17,16 @@ export type RefAsk =
       readonly kind: 'deleteRemoteTag';
       readonly remote: string;
       readonly name: string;
+    }
+  | {
+      readonly kind: 'dropStash';
+      readonly name: string;
+      readonly commit: string;
+      readonly message: string;
+    }
+  | {
+      readonly kind: 'dirtyCheckout';
+      readonly target: CarryCheckoutTarget;
     };
 
 export type RefModal =
@@ -33,6 +44,12 @@ export type RefModal =
       readonly kind: 'renameBranch';
       readonly name: string;
       readonly typed?: KeptTyped | undefined;
+    }
+  | { readonly kind: 'createStash' }
+  | {
+      readonly kind: 'stashBranch';
+      readonly stashName: string;
+      readonly stashCommit: string;
     };
 
 export interface RefConfirm {
@@ -40,6 +57,8 @@ export interface RefConfirm {
   readonly message: string;
   readonly lines: readonly Line[];
   readonly confirm: string;
+  readonly extra?:
+    { readonly label: string; readonly message: TabMessage } | undefined;
 }
 
 export function refConfirmContent(ask: RefAsk): RefConfirm {
@@ -79,6 +98,33 @@ export function refConfirmContent(ask: RefAsk): RefConfirm {
         lines: strings.refConfirm.deleteRemoteTagLines(ask.remote, ask.name),
         confirm: strings.refConfirm.deleteConfirm,
       };
+    case 'dropStash':
+      return {
+        title: strings.stashConfirm.dropTitle,
+        message: strings.stashConfirm.dropMessage,
+        lines: strings.stashConfirm.dropLines(ask.name, ask.message),
+        confirm: strings.stashConfirm.dropConfirm,
+      };
+    case 'dirtyCheckout':
+      return {
+        title: strings.stashConfirm.dirtyCheckoutTitle,
+        message: strings.stashConfirm.dirtyCheckoutMessage,
+        lines:
+          ask.target.kind === 'commit'
+            ? strings.stashConfirm.dirtyCheckoutHashLines(
+                shortHash(ask.target.hash),
+              )
+            : strings.stashConfirm.dirtyCheckoutLines(ask.target.name),
+        confirm: strings.stashConfirm.stashAndSwitch,
+        extra: {
+          label: strings.stashConfirm.stashSwitchAndPop,
+          message: {
+            type: 'carryCheckout',
+            target: ask.target,
+            action: 'stash-and-pop',
+          },
+        },
+      };
     default:
       return ask satisfies never;
   }
@@ -100,6 +146,10 @@ export function refAskMessage(ask: RefAsk): TabMessage {
       return { type: 'deleteTag', name: ask.name };
     case 'deleteRemoteTag':
       return { type: 'deleteRemoteTag', remote: ask.remote, name: ask.name };
+    case 'dropStash':
+      return { type: 'dropStash', name: ask.name, commit: ask.commit };
+    case 'dirtyCheckout':
+      return { type: 'carryCheckout', target: ask.target, action: 'stash' };
     default:
       return ask satisfies never;
   }

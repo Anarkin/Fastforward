@@ -11,13 +11,12 @@ import {
 import { checkoutCommit, checkoutRef } from './checkout';
 import type { RefMenuContext } from './refSlice';
 import { branchRemoteMenuItems, type BranchRemoteContext } from './remoteMenus';
-import type { MenuTarget } from './state';
 
 const hasEnabled = (items: readonly ContextMenuItem[]) =>
   items.some((item) => !('separator' in item) && !item.disabled);
 
 function deleteItemOf(
-  target: MenuTarget,
+  target: Bookmark,
   ref: RefInfo | undefined,
   head: string | undefined,
   elsewhere: ReadonlySet<string>,
@@ -80,7 +79,7 @@ function deleteItemOf(
 }
 
 export function menuItemsOf(
-  target: MenuTarget,
+  target: Bookmark,
   refs: readonly RefInfo[],
   head: string | undefined,
   detached: string | undefined,

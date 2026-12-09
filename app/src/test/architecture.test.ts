@@ -592,6 +592,8 @@ suite('Architecture', () => {
         'tools/git/page/commitPopup.tsx',
         'tools/git/page/createBranchPopup.tsx',
         'tools/git/page/createTagPopup.tsx',
+        'tools/git/page/stashBranchPopup.tsx',
+        'tools/git/page/stashPopup.tsx',
       ],
     );
     const editorFindBar = read('tools/editor/page/findBar.tsx');

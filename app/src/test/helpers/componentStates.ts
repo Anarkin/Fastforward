@@ -213,6 +213,16 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a moment: typed in the modal Create Tag dialog, reset whenever the dialog opens anew',
   'tools/git/page/createTagPopup.tsx name':
     'a moment: typed in the modal Create Tag dialog, reset whenever the dialog opens anew',
+  'tools/git/page/stashBranchPopup.tsx name':
+    'a moment: typed in the modal Create Branch from Stash dialog, reset whenever the dialog opens anew',
+  'tools/git/page/stashPopup.tsx includeUntracked':
+    'a moment: whether the modal Stash Changes dialog includes untracked files, reset whenever the dialog opens anew',
+  'tools/git/page/stashPopup.tsx keepIndex':
+    'a moment: whether the modal Stash Changes dialog keeps staged changes in the working tree, reset whenever the dialog opens anew',
+  'tools/git/page/stashPopup.tsx message':
+    'a moment: typed in the modal Stash Changes dialog, reset whenever the dialog opens anew',
+  'tools/git/page/stashPopup.tsx mode':
+    'a moment: whether the modal Stash Changes dialog stashes all or staged changes, reset whenever the dialog opens anew',
   'tools/git/page/commitList.tsx relaidOut':
     'a trigger: counts the redraws as the lines of bubbles of commits change',
   'tools/git/page/commitList.tsx places':

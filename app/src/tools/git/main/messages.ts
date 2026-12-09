@@ -23,6 +23,7 @@ import type { Refreshes } from './refreshes';
 import type { Staging } from './staging';
 import type { Committing } from './committing';
 import type { RefManagement } from './refManagement';
+import type { StashManagement } from './stashManagement';
 
 export interface GitMessageDeps {
   readonly storage: GitStorage;
@@ -47,6 +48,7 @@ export interface GitMessageDeps {
   readonly staging: Staging;
   readonly committing: Committing;
   readonly refManagement: RefManagement;
+  readonly stashManagement: StashManagement;
   readonly save: (saving: Promise<void>) => void;
 }
 
@@ -216,6 +218,7 @@ export class GitMessages {
       staging,
       committing,
       refManagement,
+      stashManagement,
     } = this.deps;
     const context = await contexts.context(session);
     if (!context) {
@@ -294,6 +297,14 @@ export class GitMessages {
       case 'deleteTag':
       case 'deleteRemoteTag':
         await refManagement.receive(context, message, picked);
+        break;
+      case 'createStash':
+      case 'applyStash':
+      case 'popStash':
+      case 'dropStash':
+      case 'stashBranch':
+      case 'carryCheckout':
+        await stashManagement.receive(context, message, picked);
         break;
       case 'viewFile':
         await fileViews.viewFile(

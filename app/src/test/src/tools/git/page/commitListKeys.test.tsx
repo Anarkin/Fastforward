@@ -277,7 +277,7 @@ suite('Commit list keys', () => {
 });
 
 suite('Commit list menu from the keyboard', () => {
-  test('opens the menu of the selected commit on the menu key, as rows open theirs on a right click, but none for the working tree or a stash', () => {
+  test('opens the menu of the selected commit or stash on the menu key, as rows open theirs on a right click, and none for the working tree', () => {
     const stashes = new Set(['s']);
     assert.deepStrictEqual(keyboardMenuTarget('a', stashes), {
       kind: 'commit',
@@ -291,7 +291,10 @@ suite('Commit list menu from the keyboard', () => {
       },
     );
     assert.strictEqual(keyboardMenuTarget(workingTreeHash, stashes), undefined);
-    assert.strictEqual(keyboardMenuTarget('s', stashes), undefined);
+    assert.deepStrictEqual(keyboardMenuTarget('s', stashes), {
+      kind: 'stash',
+      commit: 's',
+    });
     assert.strictEqual(keyboardMenuTarget(undefined, stashes), undefined);
   });
 });

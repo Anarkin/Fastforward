@@ -51,7 +51,12 @@ export async function createBranchAt(
         '--end-of-options',
         commit,
       ],
-      { runsUserCode: true, writes: true, writesRefs: true },
+      {
+        runsUserCode: true,
+        writes: true,
+        writesRefs: true,
+        env: { LANGUAGE: 'C' },
+      },
     );
     return;
   }

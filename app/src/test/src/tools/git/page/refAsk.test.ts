@@ -81,4 +81,78 @@ suite('Ref confirmation helpers', () => {
       { type: 'deleteRemoteTag', remote: 'origin', name: 'v1.0' },
     );
   });
+
+  test('maps drop stash and dirty-checkout carry prompts including the Stash, Switch & Pop extra action', () => {
+    const hash = 'a'.repeat(40);
+    const drop = refConfirmContent({
+      kind: 'dropStash',
+      name: 'stash@{0}',
+      commit: hash,
+      message: 'WIP on main',
+    });
+    assert.strictEqual(drop.title, strings.stashConfirm.dropTitle);
+    assert.strictEqual(drop.confirm, strings.stashConfirm.dropConfirm);
+    assert.strictEqual(drop.lines.length, 2);
+    assert.strictEqual(drop.extra, undefined);
+    assert.deepStrictEqual(
+      refAskMessage({
+        kind: 'dropStash',
+        name: 'stash@{0}',
+        commit: hash,
+        message: 'WIP on main',
+      }),
+      { type: 'dropStash', name: 'stash@{0}', commit: hash },
+    );
+
+    const dropBlank = refConfirmContent({
+      kind: 'dropStash',
+      name: 'stash@{1}',
+      commit: hash,
+      message: '',
+    });
+    assert.strictEqual(dropBlank.lines.length, 1);
+
+    const dirtyBranch = refConfirmContent({
+      kind: 'dirtyCheckout',
+      target: { kind: 'branch', name: 'feature' },
+    });
+    assert.strictEqual(
+      dirtyBranch.title,
+      strings.stashConfirm.dirtyCheckoutTitle,
+    );
+    assert.strictEqual(
+      dirtyBranch.confirm,
+      strings.stashConfirm.stashAndSwitch,
+    );
+    assert.deepStrictEqual(dirtyBranch.extra, {
+      label: strings.stashConfirm.stashSwitchAndPop,
+      message: {
+        type: 'carryCheckout',
+        target: { kind: 'branch', name: 'feature' },
+        action: 'stash-and-pop',
+      },
+    });
+    assert.deepStrictEqual(
+      refAskMessage({
+        kind: 'dirtyCheckout',
+        target: { kind: 'branch', name: 'feature' },
+      }),
+      {
+        type: 'carryCheckout',
+        target: { kind: 'branch', name: 'feature' },
+        action: 'stash',
+      },
+    );
+
+    const dirtyCommit = refConfirmContent({
+      kind: 'dirtyCheckout',
+      target: { kind: 'commit', hash },
+    });
+    assert.strictEqual(dirtyCommit.lines.length, 1);
+    assert.deepStrictEqual(dirtyCommit.extra?.message, {
+      type: 'carryCheckout',
+      target: { kind: 'commit', hash },
+      action: 'stash-and-pop',
+    });
+  });
 });

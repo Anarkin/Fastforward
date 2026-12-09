@@ -463,7 +463,7 @@
       "autoFetch": true,
       "autoFetchMinutes": 1,
       "keepGitRunning": true,
-      "columnWidths": [475, 275],
+      "columnWidths": [475, 300],
       "colors": {
         "light": {
           "icon": "#c63d1d",

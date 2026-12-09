@@ -1,4 +1,5 @@
 input[type='checkbox'],
+input[type='radio'],
 .check-box {
   appearance: none;
   position: relative;
@@ -13,6 +14,10 @@ input[type='checkbox'],
   border-radius: var(--radius);
 }
 
+input[type='radio'] {
+  border-radius: 50%;
+}
+
 .check-box {
   display: block;
 }
@@ -25,7 +30,15 @@ input[type='checkbox']::after,
   mask: var(--check-mark) center / 100% no-repeat;
 }
 
-input[type='checkbox']:hover:not(:disabled, :checked) {
+input[type='radio']::after {
+  position: absolute;
+  inset: 3px;
+  background: var(--color-foreground);
+  border-radius: 50%;
+}
+
+input[type='checkbox']:hover:not(:disabled, :checked),
+input[type='radio']:hover:not(:disabled, :checked) {
   border-color: var(--color-foreground);
 }
 
@@ -34,11 +47,17 @@ input[type='checkbox']:checked {
   border-color: var(--color-foreground);
 }
 
-input[type='checkbox']:checked::after {
+input[type='radio']:checked {
+  border-color: var(--color-foreground);
+}
+
+input[type='checkbox']:checked::after,
+input[type='radio']:checked::after {
   content: '';
 }
 
-input[type='checkbox']:focus-visible {
+input[type='checkbox']:focus-visible,
+input[type='radio']:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }

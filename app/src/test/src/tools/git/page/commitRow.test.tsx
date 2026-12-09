@@ -135,7 +135,7 @@ suite('Commit row', () => {
     assert.match(html, />main<.*<div class="added"><\/div><\/div>$/s);
   });
 
-  test('marks a stash with a bubble, not its place among the stashes, which changes as they come and go, and offers no menu, as a stash can be neither checked out nor bookmarked', () => {
+  test('marks a stash with a bubble, not its place among the stashes, which changes as they come and go, and offers a context menu on the row', () => {
     const props = {
       commit: commitInfo('s', { subject: 'On main: kept' }),
       selected: undefined,
@@ -154,7 +154,7 @@ suite('Commit row', () => {
     assert.doesNotMatch(html, /@\{/);
     const row = renderedBy(CommitRow, props, { git: stashed });
     assert.ok(isValidElement<{ onContextMenu?: unknown }>(row));
-    assert.strictEqual(row.props.onContextMenu, undefined);
+    assert.strictEqual(typeof row.props.onContextMenu, 'function');
     const commitRow = renderedBy(CommitRow, props);
     assert.ok(isValidElement<{ onContextMenu?: unknown }>(commitRow));
     assert.strictEqual(typeof commitRow.props.onContextMenu, 'function');

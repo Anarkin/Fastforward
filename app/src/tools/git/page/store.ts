@@ -35,20 +35,14 @@ import {
   withCommitMessage,
   withCommitNoVerify,
 } from './commitDraft';
-import {
-  commitDraftOf,
-  commitsShownOf,
-  detachedHead,
-  folderViewOf,
-} from './selectors';
+import { commitDraftOf, commitsShownOf, folderViewOf } from './selectors';
 import { diffSlice } from '../../../components/diff/page/slice';
 import { withRecent } from '../../../lib/page/recentPlaces';
 import { collected } from './collections';
-import { menuItemsOf } from './commitMenuItems';
+import { contextMenuItemsOf } from './commitMenus';
 import { discardAskMessage } from './discardAsk';
 import { pushFields, remoteAskMessage } from './remoteAsk';
-import { remoteContextOf } from './remoteMenus';
-import { refMenuContextOf, refSlice } from './refSlice';
+import { refSlice } from './refSlice';
 import { checking, received, withTab } from './receivedMessages';
 import {
   changedScopes,
@@ -745,21 +739,7 @@ export function createGitStore(
       },
       toggleBookmark: (bookmark) =>
         get().changeBookmarks(toggleBookmark(get().bookmarks, bookmark)),
-      menuItems: (target) => {
-        const state = get();
-        const { repository } = state.tab;
-        return menuItemsOf(
-          target,
-          repository?.refs ?? [],
-          repository?.head,
-          detachedHead(state),
-          state.bookmarks,
-          state.checkout,
-          state.toggleBookmark,
-          remoteContextOf(state),
-          refMenuContextOf(state),
-        );
-      },
+      menuItems: (target) => contextMenuItemsOf(get(), target),
       keptFocusOf: (scope) => get().focuses.get(scope),
       keepFocus: (scope, focus) =>
         set((state) => ({ focuses: withRecent(state.focuses, scope, focus) })),

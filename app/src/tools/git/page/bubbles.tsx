@@ -3,7 +3,13 @@ import { tip } from '../../../lib/page/tips';
 import { shortHash } from '../../../lib/shared/hashes';
 import type { BookmarkRef, Tracking } from '../shared/protocol';
 import { strings } from '../../../lib/shared/strings';
-import { commitMenuTarget, refMenuTarget, useContextMenu } from './menus';
+import {
+  commitMenuTarget,
+  refMenuTarget,
+  stashMenuTarget,
+  useContextMenu,
+  useOpenMenu,
+} from './menus';
 import { useGit } from './store';
 import { PullIcon, PushIcon } from '../../../lib/page/icons';
 import { memo } from 'react';
@@ -126,6 +132,17 @@ export const BubbleReplica = memo(
     before.look === after.look || lookKey(before.look) === lookKey(after.look),
 );
 
-export function StashBubble() {
-  return <span className="badge stash">{strings.commits.stash}</span>;
+export function StashBubble({ hash }: { hash?: string }) {
+  const open = useOpenMenu();
+  return (
+    <span
+      className="badge stash"
+      {...(hash !== undefined && {
+        onContextMenu: (event: React.MouseEvent) =>
+          open(event, stashMenuTarget(hash)),
+      })}
+    >
+      {strings.commits.stash}
+    </span>
+  );
 }

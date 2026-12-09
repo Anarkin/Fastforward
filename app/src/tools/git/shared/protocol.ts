@@ -260,6 +260,29 @@ const maxLinePicks = 200_000;
 export const maxCommitMessage = 65_536;
 export const maxRefName = 512;
 export const maxTagMessage = 65_536;
+export const maxStashMessage = 1024;
+
+const stashModes = ['all', 'staged'] as const;
+
+export type StashMode = (typeof stashModes)[number];
+
+const dirtyCheckoutActions = ['stash', 'stash-and-pop'] as const;
+
+export type DirtyCheckoutAction = (typeof dirtyCheckoutActions)[number];
+
+const carryCheckoutTargetDecoder = tagged(
+  'kind',
+  kinded('branch', { name: text({ max: maxRefName }) }),
+  kinded('remote', { name: text({ max: maxRefName }) }),
+  kinded('tag', { name: text({ max: maxRefName }) }),
+  kinded('commit', { hash: text({ max: 64 }) }),
+  kinded('newBranch', {
+    name: text({ max: maxRefName }),
+    commit: text({ max: 64 }),
+  }),
+);
+
+export type CarryCheckoutTarget = Decoded<typeof carryCheckoutTargetDecoder>;
 
 const bookmarkDecoder = anyOf(
   record({ kind: oneOf(refKinds), name: text({ max: maxBookmarkName }) }),
@@ -403,6 +426,41 @@ const gitTabDecoder = tagged(
     remote: text({ max: maxRefName }),
     name: text({ max: maxRefName }),
   }),
+  typed('createStash', {
+    root: text(),
+    mode: oneOf(stashModes),
+    message: optional(text({ max: maxStashMessage })),
+    includeUntracked: flag(),
+    keepIndex: flag(),
+    request: optional(count({ min: 1, integer: true })),
+  }),
+  typed('applyStash', {
+    root: text(),
+    name: text({ max: 64 }),
+    commit: text({ max: 64 }),
+  }),
+  typed('popStash', {
+    root: text(),
+    name: text({ max: 64 }),
+    commit: text({ max: 64 }),
+  }),
+  typed('dropStash', {
+    root: text(),
+    name: text({ max: 64 }),
+    commit: text({ max: 64 }),
+  }),
+  typed('stashBranch', {
+    root: text(),
+    name: text({ max: maxRefName }),
+    stashName: text({ max: 64 }),
+    stashCommit: text({ max: 64 }),
+    request: optional(count({ min: 1, integer: true })),
+  }),
+  typed('carryCheckout', {
+    root: text(),
+    target: decoderSchema(carryCheckoutTargetDecoder),
+    action: oneOf(dirtyCheckoutActions),
+  }),
   typed('lookupHash', { root: text(), query: text() }),
   typed('searchCommits', {
     root: text(),
@@ -539,6 +597,11 @@ export type GitToWebview =
       readonly type: 'confirmForceDeleteBranch';
       readonly root: string;
       readonly name: string;
+    }
+  | {
+      readonly type: 'confirmDirtyCheckout';
+      readonly root: string;
+      readonly target: CarryCheckoutTarget;
     }
   | ({ readonly type: 'lastFetch' } & LastFetch)
   | { readonly type: 'applyingSolo'; readonly running: boolean }

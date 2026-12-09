@@ -3,9 +3,15 @@ import type { Sentence } from '../../../lib/shared/sentences';
 import type {
   GitToWebview,
   GitToWebviewOf,
+  StashMode,
   TabMessage,
 } from '../shared/protocol';
-import { refAskMessage, type RefAsk, type RefModal } from './refAsk';
+import {
+  refAskMessage,
+  refConfirmContent,
+  type RefAsk,
+  type RefModal,
+} from './refAsk';
 
 export interface RefSource {
   readonly refAsk: RefAsk | undefined;
@@ -23,10 +29,19 @@ export const refDefaults: RefSource = {
   refError: undefined,
 };
 
+interface CreateStashInput {
+  readonly mode: StashMode;
+  readonly message?: string | undefined;
+  readonly includeUntracked: boolean;
+  readonly keepIndex: boolean;
+}
+
 export interface RefActions {
   readonly openCreateBranch: (commit: string, fromRef?: string) => void;
   readonly openCreateTag: (commit: string, fromRef?: string) => void;
   readonly openRenameBranch: (name: string) => void;
+  readonly openCreateStash: () => void;
+  readonly openStashBranch: (stashName: string, stashCommit: string) => void;
   readonly setRenameTyped: (typed: KeptTyped) => void;
   readonly closeRefModal: () => void;
   readonly clearRefError: () => void;
@@ -37,8 +52,17 @@ export interface RefActions {
   ) => void;
   readonly createTag: (name: string, commit: string, message?: string) => void;
   readonly renameBranch: (name: string, to: string) => void;
+  readonly createStash: (ask: CreateStashInput) => void;
+  readonly applyStash: (name: string, commit: string) => void;
+  readonly popStash: (name: string, commit: string) => void;
+  readonly stashBranch: (
+    name: string,
+    stashName: string,
+    stashCommit: string,
+  ) => void;
   readonly askRef: (ask: RefAsk) => void;
   readonly answerRef: (confirmed: boolean) => void;
+  readonly answerRefExtra: () => void;
 }
 
 export interface RefMenuContext {
@@ -46,6 +70,13 @@ export interface RefMenuContext {
   readonly openCreateBranch: (commit: string, fromRef?: string) => void;
   readonly openCreateTag: (commit: string, fromRef?: string) => void;
   readonly openRenameBranch: (name: string) => void;
+  readonly askRef: (ask: RefAsk) => void;
+}
+
+export interface StashMenuContext {
+  readonly applyStash: (name: string, commit: string) => void;
+  readonly popStash: (name: string, commit: string) => void;
+  readonly openStashBranch: (stashName: string, stashCommit: string) => void;
   readonly askRef: (ask: RefAsk) => void;
 }
 
@@ -89,6 +120,15 @@ export function refMenuContextOf(state: RefSliceState): RefMenuContext {
   };
 }
 
+export function stashMenuContextOf(state: RefSliceState): StashMenuContext {
+  return {
+    applyStash: state.applyStash,
+    popStash: state.popStash,
+    openStashBranch: state.openStashBranch,
+    askRef: state.askRef,
+  };
+}
+
 export function refSlice<S extends RefSliceState>(
   set: (change: (state: S) => Partial<RefSource> | S) => void,
   get: () => S,
@@ -121,6 +161,26 @@ export function refSlice<S extends RefSliceState>(
       }
       set(() => ({
         refModal: { kind: 'renameBranch', name },
+        refBusy: false,
+        refError: undefined,
+      }));
+    },
+    openCreateStash: () => {
+      if (get().tab.root === undefined) {
+        return;
+      }
+      set(() => ({
+        refModal: { kind: 'createStash' },
+        refBusy: false,
+        refError: undefined,
+      }));
+    },
+    openStashBranch: (stashName, stashCommit) => {
+      if (get().tab.root === undefined) {
+        return;
+      }
+      set(() => ({
+        refModal: { kind: 'stashBranch', stashName, stashCommit },
         refBusy: false,
         refError: undefined,
       }));
@@ -175,12 +235,54 @@ export function refSlice<S extends RefSliceState>(
         postTab({ type: 'renameBranch', name, to });
       }
     },
+    createStash: ({ mode, message, includeUntracked, keepIndex }) => {
+      const state = get();
+      if (state.tab.root === undefined || state.refBusy) {
+        return;
+      }
+      const request = state.refRequest + 1;
+      set(() => ({ refBusy: true, refRequest: request, refError: undefined }));
+      postTab({
+        type: 'createStash',
+        mode,
+        ...(message !== undefined && message !== '' && { message }),
+        includeUntracked,
+        keepIndex,
+        request,
+      });
+    },
+    applyStash: (name, commit) => postTab({ type: 'applyStash', name, commit }),
+    popStash: (name, commit) => postTab({ type: 'popStash', name, commit }),
+    stashBranch: (name, stashName, stashCommit) => {
+      const state = get();
+      if (state.tab.root === undefined || state.refBusy) {
+        return;
+      }
+      const request = state.refRequest + 1;
+      set(() => ({ refBusy: true, refRequest: request, refError: undefined }));
+      postTab({
+        type: 'stashBranch',
+        name,
+        stashName,
+        stashCommit,
+        request,
+      });
+    },
     askRef: (ask) => set(() => ({ refAsk: ask })),
     answerRef: (confirmed) => {
       const { refAsk } = get();
       set(() => ({ refAsk: undefined }));
       if (confirmed && refAsk !== undefined) {
         postTab(refAskMessage(refAsk));
+      }
+    },
+    answerRefExtra: () => {
+      const { refAsk } = get();
+      set(() => ({ refAsk: undefined }));
+      const extra =
+        refAsk === undefined ? undefined : refConfirmContent(refAsk).extra;
+      if (extra !== undefined) {
+        postTab(extra.message);
       }
     },
   };

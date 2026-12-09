@@ -106,20 +106,38 @@ export class Remotes {
     );
   }
 
+  private isShown(context: Context): boolean {
+    return (
+      (context.session !== undefined &&
+        this.access.core.isActiveIn(context.session, context.root)) ||
+      this.access.core.sessionShowing(context.root) !== undefined
+    );
+  }
+
   private async checkoutNow(
     context: Context,
     target: CheckoutTarget,
     picked: number | undefined,
   ): Promise<void> {
-    if (
-      !(await this.checkable(context, target)) ||
-      !(await checkout(
-        this.access.log,
-        this.access.core.notify(context),
-        context,
+    if (!(await this.checkable(context, target))) {
+      return;
+    }
+    const outcome = await checkout(
+      this.access.log,
+      this.access.core.notify(context),
+      context,
+      target,
+      { offerDirty: () => this.isShown(context) },
+    );
+    if (outcome === 'dirty') {
+      context.post({
+        type: 'confirmDirtyCheckout',
+        root: context.root,
         target,
-      ))
-    ) {
+      });
+      return;
+    }
+    if (outcome !== 'checkedOut') {
       return;
     }
     await this.access.refreshes.refresh(context);

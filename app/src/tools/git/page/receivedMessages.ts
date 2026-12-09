@@ -180,6 +180,13 @@ export function received(state: GitState, message: GitToWebview): GitState {
             refAsk: { kind: 'forceDeleteBranch', name: message.name },
           }
         : state;
+    case 'confirmDirtyCheckout':
+      return message.root === state.tab.root
+        ? {
+            ...state,
+            refAsk: { kind: 'dirtyCheckout', target: message.target },
+          }
+        : state;
     case 'error': {
       const next = withTab(state, message);
       return next.refBusy ? { ...next, refBusy: false } : next;

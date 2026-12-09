@@ -946,6 +946,95 @@ export const strings = {
       labeled('Tag', named(name)),
     ],
   },
+  stash: {
+    open: 'Stash uncommitted changes',
+    button: 'Stash',
+    title: 'Stash Changes',
+    message: 'Message',
+    placeholder: 'Optional stash message',
+    allChanges: 'All changes',
+    stagedOnly: 'Staged changes only',
+    includeUntracked: 'Include untracked files',
+    keepStaged: 'Keep staged changes in working tree',
+    stash: 'Stash',
+    stashing: 'Stashing...',
+    nothingToStash: 'There are no matching changes to stash.',
+    unbornHead: 'Make an initial commit before stashing.',
+    conflictsPreventStash: 'Resolve conflicts before stashing.',
+    operationPreventsStash: (kind: 'merge' | 'rebase') =>
+      kind === 'merge'
+        ? 'Finish or abort the merge before stashing.'
+        : 'Finish or abort the rebase before stashing.',
+    noChanges: 'There are no uncommitted changes to stash',
+    noStagedChanges: 'There are no staged changes to stash',
+    summary: (
+      target:
+        | { readonly kind: 'branch'; readonly name: string }
+        | { readonly kind: 'detached'; readonly hash: string }
+        | { readonly kind: 'unborn' },
+      changedCount: number,
+      untrackedCount: number,
+    ): Sentence => {
+      const filesText =
+        changedCount === 0
+          ? 'No changes'
+          : changedCount === 1
+            ? '1 changed file'
+            : `${changedCount.toLocaleString()} changed files`;
+      const extra =
+        untrackedCount > 0
+          ? ` (${untrackedCount.toLocaleString()} untracked)`
+          : '';
+      const status = `${filesText}${extra}`;
+      switch (target.kind) {
+        case 'branch':
+          return sentence`${named(target.name)} · ${status}`;
+        case 'detached':
+          return sentence`Detached HEAD (${hashed(target.hash)}) · ${status}`;
+        case 'unborn':
+          return `Uncommitted changes · ${status}`;
+        default:
+          return target satisfies never;
+      }
+    },
+    autoMessage: (target: string) => `Before switching to ${target}`,
+  },
+  stashMenu: {
+    apply: 'Apply',
+    pop: 'Pop',
+    createBranch: 'Create Branch...',
+    drop: 'Drop...',
+  },
+  stashForm: {
+    branchTitle: 'Create Branch from Stash',
+    stashLines: (name: string, commit: string): Line[] => [
+      labeled('Stash', named(name)),
+      labeled('Commit', hashed(commit)),
+    ],
+  },
+  stashConfirm: {
+    dropTitle: 'Drop Stash',
+    dropMessage: "Drop this stash? This can't be undone.",
+    dropLines: (name: string, message: string): Line[] =>
+      message === ''
+        ? [labeled('Stash', named(name))]
+        : [
+            labeled('Stash', named(name)),
+            labeled('Message', { text: message }),
+          ],
+    dropConfirm: 'Drop',
+    dirtyCheckoutTitle: 'Uncommitted Changes',
+    dirtyCheckoutMessage:
+      'Local changes would be overwritten by switching. Stash them first?',
+    dirtyCheckoutLines: (ref: string): Line[] => [
+      labeled('Target', named(ref)),
+    ],
+    dirtyCheckoutHashLines: (hash: string): Line[] => [
+      labeled('Target', hashed(hash)),
+    ],
+    stashAndSwitch: 'Stash & Switch',
+    stashSwitchAndPop: 'Stash, Switch & Pop',
+  },
   remoteConfirm: {
     forcePushTitle: 'Force Push',
     forcePushNoLeaseTitle: 'Force Push (Without Lease)',
@@ -2155,6 +2244,32 @@ export const strings = {
       sentence`Deleted branch ${named(name)} from ${named(remote)}`,
     deletedRemoteTag: (name: string, remote: string) =>
       sentence`Deleted tag ${named(name)} from ${named(remote)}`,
+    couldNotStash: (reason: Sentence) =>
+      sentence`Couldn't stash changes. ${reason}`,
+    couldNotApplyStash: (name: string, reason: Sentence) =>
+      sentence`Couldn't apply ${named(name)}. ${reason}`,
+    couldNotPopStash: (name: string, reason: Sentence) =>
+      sentence`Couldn't pop ${named(name)}. ${reason}`,
+    couldNotDropStash: (name: string, reason: Sentence) =>
+      sentence`Couldn't drop ${named(name)}. ${reason}`,
+    couldNotBranchFromStash: (name: string, reason: Sentence) =>
+      sentence`Couldn't create branch ${named(name)} from stash. ${reason}`,
+    stashMissing: (name: string) =>
+      sentence`${named(name)} doesn't exist anymore`,
+    resolveConflictsBeforeStash:
+      'Resolve conflicts in the working tree before applying a stash',
+    stashApplyConflicts: (name: string) =>
+      sentence`Applying ${named(name)} stopped with conflicts.`,
+    stashPopConflicts: (name: string) =>
+      sentence`Applying ${named(name)} stopped with conflicts. The stash was kept.`,
+    stashedAndSwitched: (ref: Value, stash: string) =>
+      sentence`Stashed changes in ${named(stash)} and switched to ${ref}`,
+    stashCarryConflicts: (ref: Value, stash: string) =>
+      sentence`Switched to ${ref}, but reapplying ${named(stash)} hit conflicts. The stash was kept.`,
+    stashCarryKept: (ref: Value, stash: string, reason: Sentence) =>
+      sentence`Switched to ${ref}, but couldn't reapply ${named(stash)}, so it was kept. ${reason}`,
+    stashRollbackKept: (stash: string) =>
+      sentence`Your stashed changes were kept in ${named(stash)}`,
     upToDate: (version: string) => `${brand.name} ${version} is up to date`,
     downloadingUpdate: (version: string) =>
       `Downloading ${brand.name} ${version}`,
@@ -2484,6 +2599,20 @@ export const strings = {
     deleteTagFailed: (name: string) => `Deleting tag ${name} failed`,
     deleteRemoteTagFailed: (name: string, remote: string) =>
       `Deleting tag ${name} on ${remote} failed`,
+    createdStash: 'Stashed working tree changes',
+    createStashFailed: 'Stashing working tree changes failed',
+    appliedStash: (name: string) => `Applied ${name}`,
+    poppedStash: (name: string) => `Popped ${name}`,
+    applyStashFailed: (name: string) => `Applying ${name} failed`,
+    popStashFailed: (name: string) => `Popping ${name} failed`,
+    droppedStash: (name: string) => `Dropped ${name}`,
+    dropStashFailed: (name: string) => `Dropping ${name} failed`,
+    createdBranchFromStash: (branch: string, stash: string) =>
+      `Created branch ${branch} from ${stash}`,
+    stashBranchFailed: (branch: string, stash: string) =>
+      `Creating branch ${branch} from ${stash} failed`,
+    rollbackStashFailed: (stash: string) =>
+      `Restoring ${stash} after checkout failed`,
     terminalHostStopped: (code: number) =>
       `The terminal process stopped with exit code ${code}`,
     terminalHost: (line: string) => `Terminal process: ${line}`,

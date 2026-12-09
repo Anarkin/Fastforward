@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { type CommitInfo } from '../shared/protocol';
 import { CommitBubble, HeadBubble, RefBubble, StashBubble } from './bubbles';
-import { commitMenuTarget, useOpenMenu } from './menus';
+import { commitMenuTarget, stashMenuTarget, useOpenMenu } from './menus';
 import { detachedHead } from './selectors';
 import { useGit } from './store';
 import { formatDate } from '../../../lib/page/dates';
@@ -71,7 +71,7 @@ function bubbleElement(bubble: Bubble, hash: string): React.ReactElement {
   return bubble.type === 'bookmark' ? (
     <CommitBubble key="bookmark" hash={hash} />
   ) : (
-    <StashBubble key="stash" />
+    <StashBubble key="stash" hash={hash} />
   );
 }
 
@@ -112,10 +112,11 @@ export function CommitRow({
           ? onCompare(commit.hash)
           : onSelect(commit.hash)
       }
-      onContextMenu={
-        stash
-          ? undefined
-          : (event) => openMenu(event, commitMenuTarget(commit.hash))
+      onContextMenu={(event) =>
+        openMenu(
+          event,
+          stash ? stashMenuTarget(commit.hash) : commitMenuTarget(commit.hash),
+        )
       }
     >
       <div className="commit-line">

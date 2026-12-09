@@ -65,14 +65,14 @@ async function checkOut(
 ): Promise<CheckedOut> {
   const recording = recordingLog();
   const notices: Notices = [];
-  const checkedOut = await checkout(
+  const outcome = await checkout(
     recording.log,
     (level, message) => notices.push([level, plainOf(message)]),
     { gitPath: repository.gitPath, root: repository.root },
     target,
   );
   return {
-    checkedOut,
+    checkedOut: outcome === 'checkedOut',
     notices,
     errors: recording.error.map((entry) =>
       entry instanceof Error ? entry.message : String(entry),

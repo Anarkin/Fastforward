@@ -18,6 +18,8 @@ import { ClonePopup } from './clonePopup';
 import { CommitPopup } from './commitPopup';
 import { CreateBranchPopup } from './createBranchPopup';
 import { CreateTagPopup } from './createTagPopup';
+import { StashBranchPopup } from './stashBranchPopup';
+import { StashPopup } from './stashPopup';
 import { discardConfirmContent } from './discardAsk';
 import { refConfirmContent } from './refAsk';
 import { orphanedRefFailure } from './refSlice';
@@ -54,6 +56,7 @@ function GitPopups() {
     answerDiscard,
     answerRemote,
     answerRef,
+    answerRefExtra,
     setRenameTyped,
     renameBranch,
     closeRefModal,
@@ -114,12 +117,25 @@ function GitPopups() {
           onCancel={closeRefModal}
         />
       )}
+      {refModal?.kind === 'createStash' && <StashPopup />}
+      {refModal?.kind === 'stashBranch' && (
+        <StashBranchPopup
+          key={refModal.stashCommit}
+          modal={refModal}
+          platform={platform}
+        />
+      )}
       {refConfirm && (
         <ConfirmPopup
           title={refConfirm.title}
           message={refConfirm.message}
           lines={refConfirm.lines}
           confirm={refConfirm.confirm}
+          extra={
+            refConfirm.extra === undefined
+              ? undefined
+              : { label: refConfirm.extra.label, onClick: answerRefExtra }
+          }
           onConfirm={() => answerRef(true)}
           onCancel={() => answerRef(false)}
         />

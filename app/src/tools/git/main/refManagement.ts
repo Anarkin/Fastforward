@@ -28,6 +28,7 @@ import { detachedHead } from './refs';
 import type { RemoteTags } from './remoteTags';
 import type { RemoteAccess } from './remoteWork';
 import { listWorktrees } from './repositoryLocation';
+import { isStashableDirtyCheckout } from './stashOps';
 import { refsAlone, type Context } from './tabContext';
 import { deleteRemoteRef } from './transfers';
 
@@ -228,6 +229,23 @@ export class RefManagement {
           checkout,
         );
       } catch (error) {
+        if (
+          checkout &&
+          (await isStashableDirtyCheckout(
+            context.gitPath,
+            context.root,
+            error,
+          )) &&
+          this.isShown(context)
+        ) {
+          this.finishRefModal(context, request);
+          context.post({
+            type: 'confirmDirtyCheckout',
+            root: context.root,
+            target: { kind: 'newBranch', name, commit },
+          });
+          return;
+        }
         this.access.log.error(strings.log.createBranchFailed(name));
         this.access.log.error(error);
         this.finishRefModal(

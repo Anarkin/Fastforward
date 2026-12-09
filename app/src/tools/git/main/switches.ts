@@ -16,7 +16,7 @@ export async function switchToBranch(
       '--end-of-options',
       branch,
     ],
-    { runsUserCode: true, writes: true },
+    { runsUserCode: true, writes: true, env: { LANGUAGE: 'C' } },
   );
 }
 
@@ -36,7 +36,7 @@ export async function switchToCommit(
       '--end-of-options',
       commit,
     ],
-    { runsUserCode: true, writes: true },
+    { runsUserCode: true, writes: true, env: { LANGUAGE: 'C' } },
   );
 }
 
@@ -59,6 +59,6 @@ export async function checkoutNewBranch(
       '--end-of-options',
       upstream,
     ],
-    { runsUserCode: true, writes: true },
+    { runsUserCode: true, writes: true, env: { LANGUAGE: 'C' } },
   );
 }

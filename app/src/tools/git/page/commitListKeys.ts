@@ -1,7 +1,7 @@
 import { shownSide } from '../../../lib/shared/comparisons';
 import { workingTreeHash, workingTreeIndex } from '../shared/protocol';
 import { CommitHistory } from './commitHistory';
-import { commitMenuTarget, type MenuTarget } from './menus';
+import { commitMenuTarget, stashMenuTarget, type MenuTarget } from './menus';
 import {
   listMoveOf,
   moveInList,
@@ -48,9 +48,10 @@ export function keyboardMenuTarget(
   stashes: ReadonlySet<string>,
 ): MenuTarget | undefined {
   const hash = shownSide(selected);
-  return hash === undefined || hash === workingTreeHash || stashes.has(hash)
-    ? undefined
-    : commitMenuTarget(hash);
+  if (hash === undefined || hash === workingTreeHash) {
+    return undefined;
+  }
+  return stashes.has(hash) ? stashMenuTarget(hash) : commitMenuTarget(hash);
 }
 
 export interface PendingKey {

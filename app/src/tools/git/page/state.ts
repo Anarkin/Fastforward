@@ -35,7 +35,8 @@ import {
 } from '../../../components/diff/page/slice';
 import type { KeptFocus } from '../../../lib/page/viewFocus';
 
-export type MenuTarget = Bookmark;
+export type MenuTarget =
+  Bookmark | { readonly kind: 'stash'; readonly commit: string };
 
 type FoundCommits = Pick<TabView, 'commitSearch' | 'hashLookup'>;
 

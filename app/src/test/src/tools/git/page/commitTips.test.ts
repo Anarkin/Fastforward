@@ -103,7 +103,7 @@ suite('Commit tips', () => {
     );
   });
 
-  test('opens the menu of a ref on its bubble, of the commit on a bookmarked hash or detached HEAD, of the commit on the rest of its row, and none on a stash, the working tree or a commit not loaded', () => {
+  test('opens the menu of a ref on its bubble, of the commit on a bookmarked hash or detached HEAD, of a stash on its bubble or row, of the commit on the rest of its row, and none on the working tree or a commit not loaded', () => {
     assert.deepStrictEqual(
       menuOf(onBubble(bubbleOf('branch', 'main')), 'a', new Set()),
       { kind: 'branch', name: 'main' },
@@ -116,13 +116,13 @@ suite('Commit tips', () => {
       kind: 'commit',
       name: 'a',
     });
-    assert.strictEqual(
-      menuOf({ kind: 'row', row }, 's', new Set(['s'])),
-      undefined,
-    );
-    assert.strictEqual(
+    assert.deepStrictEqual(menuOf({ kind: 'row', row }, 's', new Set(['s'])), {
+      kind: 'stash',
+      commit: 's',
+    });
+    assert.deepStrictEqual(
       menuOf(onBubble(bubbleOf('stash', 'stash')), 's', new Set()),
-      undefined,
+      { kind: 'stash', commit: 's' },
     );
     assert.strictEqual(
       menuOf({ kind: 'row', row }, workingTreeHash, new Set()),
