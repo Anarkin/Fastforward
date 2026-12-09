@@ -2018,6 +2018,11 @@ export const strings = {
       sentence`${named(name)} should be ${namesBetween(choices, ' or ')}`,
     shouldBeBetween: (name: string, min: number, max: number) =>
       sentence`${named(name)} should be between ${String(min)} and ${String(max)}`,
+    shouldBeAtLeast: (name: string, min: number) =>
+      sentence`${named(name)} should be at least ${String(min)}`,
+    shouldBeWholeNumber: (name: string) =>
+      sentence`${named(name)} should be a whole number`,
+    notValid: (name: string) => sentence`${named(name)} is not valid`,
     fileColorTwice: (extension: string, first: number, again: number) =>
       sentence`${named(`tools.commander.fileColors[${again}]`)} lists ${named(extension)}, which ${named(`tools.commander.fileColors[${first}]`)} lists already, so the earlier one colors it`,
     fileColorLanguagesTwice: (first: number, again: number) =>

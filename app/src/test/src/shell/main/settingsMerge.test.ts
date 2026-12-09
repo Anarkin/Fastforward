@@ -382,4 +382,140 @@ suite('Settings', () => {
     );
     assert.strictEqual(nanRun.problems.length, 1);
   });
+
+  test('validates and normalizes commander rename presets, rejecting malformed lists and entries', () => {
+    const partial = mergeSettings(defaults, {
+      tools: {
+        commander: {
+          renamePresets: [{ name: '  Photos  ', template: '[date]_[name]' }],
+        },
+      },
+    });
+    assert.deepStrictEqual(partial.problems, []);
+    assert.deepStrictEqual(partial.settings.tools.commander.renamePresets, [
+      {
+        name: 'Photos',
+        template: '[date]_[name]',
+        find: '',
+        findOptions: { caseSensitive: false, wholeWord: false, regex: false },
+        replace: '',
+        firstOnly: false,
+        counterStart: 1,
+        counterStep: 1,
+        counterDigits: 2,
+        perFolder: false,
+        autoNumberDuplicates: false,
+        caseMode: 'unchanged',
+      },
+    ]);
+
+    const badKind = mergeSettings(defaults, {
+      tools: { commander: { renamePresets: 'not-a-list' } },
+    });
+    assert.deepStrictEqual(badKind.settings, defaults);
+    assert.deepStrictEqual(badKind.problems.map(plainOf), [
+      '"tools.commander.renamePresets" should be a list of objects',
+    ]);
+
+    const badItems = mergeSettings(defaults, {
+      tools: {
+        commander: {
+          renamePresets: [
+            null,
+            {},
+            { name: '   ', template: '[name]' },
+            { name: 'Bad case', template: '[name]', caseMode: 'shout' },
+            { name: 'Bad step', template: '[name]', counterStep: 0 },
+            { name: 'Extra key', template: '[name]', unexpected: true },
+            {
+              name: 'Extra find option',
+              template: '[name]',
+              findOptions: {
+                caseSensitive: false,
+                wholeWord: false,
+                regex: false,
+                extra: true,
+              },
+            },
+          ],
+        },
+      },
+    });
+    assert.deepStrictEqual(badItems.settings, defaults);
+    assert.deepStrictEqual(badItems.problems.map(plainOf), [
+      '"tools.commander.renamePresets[0]" should be an object',
+      '"tools.commander.renamePresets[1]" is not valid',
+      '"tools.commander.renamePresets[2]" is not valid',
+      '"tools.commander.renamePresets[3]" is not valid',
+      '"tools.commander.renamePresets[4]" is not valid',
+      '"tools.commander.renamePresets[5]" is not valid',
+      '"tools.commander.renamePresets[6]" is not valid',
+    ]);
+  });
+
+  test('enforces commander column bounds and integers, thumbnail minimums, git column width counts and range, and editor file rule line endings', () => {
+    const rejected = mergeSettings(defaults, {
+      tools: {
+        commander: {
+          columns: { extension: 0, size: 101, date: 10.5 },
+          thumbnailSize: 0,
+          thumbnailCacheMegabytes: -1,
+        },
+        git: { columnWidths: [400] },
+        editor: {
+          files: [{ extensions: ['ts'], endOfLine: 'bogus' }],
+        },
+      },
+    });
+    assert.deepStrictEqual(rejected.settings, defaults);
+    assert.deepStrictEqual(rejected.problems.map(plainOf), [
+      '"tools.commander.columns.extension" should be between 1 and 100',
+      '"tools.commander.columns.size" should be between 1 and 100',
+      '"tools.commander.columns.date" should be a whole number',
+      '"tools.commander.thumbnailSize" should be at least 1',
+      '"tools.commander.thumbnailCacheMegabytes" should be at least 0',
+      '"tools.git.columnWidths" is not valid',
+      '"tools.editor.files[0].endOfLine" should be "lf" or "crlf" or "cr"',
+    ]);
+
+    const outOfRangeGitWidths = mergeSettings(defaults, {
+      tools: { git: { columnWidths: [-1, 100_001] } },
+    });
+    assert.deepStrictEqual(outOfRangeGitWidths.settings, defaults);
+    assert.deepStrictEqual(outOfRangeGitWidths.problems.map(plainOf), [
+      '"tools.git.columnWidths" is not valid',
+    ]);
+
+    const accepted = mergeSettings(defaults, {
+      tools: {
+        commander: {
+          columns: { extension: 1, size: 100, date: 20 },
+          thumbnailSize: 1,
+          thumbnailCacheMegabytes: 0,
+        },
+        git: { columnWidths: [0, 100_000] },
+        editor: {
+          files: [{ extensions: ['ts'], endOfLine: 'lf' }],
+        },
+      },
+    });
+    assert.deepStrictEqual(accepted.problems, []);
+    assert.deepStrictEqual(accepted.settings.tools.commander.columns, {
+      extension: 1,
+      size: 100,
+      date: 20,
+    });
+    assert.strictEqual(accepted.settings.tools.commander.thumbnailSize, 1);
+    assert.strictEqual(
+      accepted.settings.tools.commander.thumbnailCacheMegabytes,
+      0,
+    );
+    assert.deepStrictEqual(
+      accepted.settings.tools.git.columnWidths,
+      [0, 100_000],
+    );
+    assert.deepStrictEqual(accepted.settings.tools.editor.files, [
+      { extensions: ['ts'], endOfLine: 'lf' },
+    ]);
+  });
 });

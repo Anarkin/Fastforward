@@ -4,11 +4,15 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test } from 'vitest';
 import { readDefaults } from '../../../../shell/main/settings';
 import {
+  mergeSettings,
   settingBounds,
   settingChoices,
 } from '../../../../shell/main/settingsMerge';
 import {
+  toolSettingIntegers,
   toolSettingListKinds,
+  toolSettingMinimums,
+  toolSettingParsers,
   toolSettingStandIns,
 } from '../../../../shell/shared/tools';
 import { isRecord } from '../../../../lib/shared/objects';
@@ -233,6 +237,44 @@ suite('Default settings schema', () => {
           },
         },
       ],
+      [
+        'null commander renamePreset',
+        {
+          ...base,
+          tools: {
+            ...base.tools,
+            commander: { ...base.tools.commander, renamePresets: [null] },
+          },
+        },
+      ],
+      [
+        'blank commander renamePreset name',
+        {
+          ...base,
+          tools: {
+            ...base.tools,
+            commander: {
+              ...base.tools.commander,
+              renamePresets: [{ name: '   ', template: '[name]' }],
+            },
+          },
+        },
+      ],
+      [
+        'unknown commander renamePreset field',
+        {
+          ...base,
+          tools: {
+            ...base.tools,
+            commander: {
+              ...base.tools.commander,
+              renamePresets: [
+                { name: 'Photos', template: '[name]', unexpected: true },
+              ],
+            },
+          },
+        },
+      ],
     ];
 
     for (const [label, candidate] of cases) {
@@ -264,12 +306,43 @@ suite('Default settings schema', () => {
 
     for (const [dotted, allowed] of settingChoices) {
       const found = valuesAtPath(defaults, dotted);
+      if (dotted.includes('[]')) {
+        assert.ok(found.length > 0, dotted);
+      } else {
+        assert.strictEqual(found.length, 1, dotted);
+      }
+      for (const value of found) {
+        assert.ok(
+          typeof value === 'string' && allowed.includes(value),
+          `${dotted} = ${String(value)} not in ${allowed.join(', ')}`,
+        );
+      }
+    }
+
+    for (const [dotted, min] of toolSettingMinimums) {
+      const found = valuesAtPath(defaults, dotted);
       assert.strictEqual(found.length, 1, dotted);
       const [value] = found;
       assert.ok(
-        typeof value === 'string' && allowed.includes(value),
-        `${dotted} = ${String(value)} not in ${allowed.join(', ')}`,
+        typeof value === 'number' && value >= min,
+        `${dotted} = ${String(value)} below ${min}`,
       );
+    }
+
+    for (const dotted of toolSettingIntegers) {
+      const found = valuesAtPath(defaults, dotted);
+      assert.strictEqual(found.length, 1, dotted);
+      const [value] = found;
+      assert.ok(
+        typeof value === 'number' && Number.isSafeInteger(value),
+        `${dotted} = ${String(value)} is not an integer`,
+      );
+    }
+
+    for (const [dotted, parser] of toolSettingParsers) {
+      const found = valuesAtPath(defaults, dotted);
+      assert.strictEqual(found.length, 1, dotted);
+      assert.strictEqual(parser.parse(found[0], dotted).ok, true, dotted);
     }
 
     for (const [dotted] of toolSettingListKinds) {
@@ -288,6 +361,41 @@ suite('Default settings schema', () => {
           `${dotted} has unexpected value ${String(value)}`,
         );
       }
+    }
+  });
+
+  test('keeps merged user settings valid under the full settings schema', () => {
+    const defaults = readDefaults(defaultsPath);
+    const overrides: readonly unknown[] = [
+      {
+        tools: {
+          commander: {
+            renamePresets: [null, { name: '   ', template: '[name]' }],
+            columns: { extension: 0, size: 10.5, date: 999 },
+            thumbnailSize: -1,
+            thumbnailCacheMegabytes: -1,
+          },
+          git: { columnWidths: [400] },
+          editor: { files: [{ extensions: ['ts'], endOfLine: 'bogus' }] },
+        },
+      },
+      {
+        tools: {
+          commander: {
+            renamePresets: [{ name: '  Photos  ', template: '[date]_[name]' }],
+            columns: { extension: 1, size: 100, date: 20 },
+            thumbnailSize: 64,
+            thumbnailCacheMegabytes: 0,
+          },
+          git: { columnWidths: [300, 200] },
+          editor: { files: [{ extensions: ['ts'], endOfLine: 'lf' }] },
+        },
+      },
+    ];
+    for (const [index, override] of overrides.entries()) {
+      const { settings } = mergeSettings(defaults, override);
+      const file = writeFile(`merged-${index}.json`, settings);
+      assert.deepStrictEqual(readDefaults(file), settings);
     }
   });
 });

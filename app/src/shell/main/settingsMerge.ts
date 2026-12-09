@@ -1,7 +1,10 @@
 import {
   toolSettingBounds,
   toolSettingChoices,
+  toolSettingIntegers,
   toolSettingListKinds,
+  toolSettingMinimums,
+  toolSettingParsers,
   toolSettingStandIns,
   type SettingPath,
 } from '../shared/tools';
@@ -131,9 +134,8 @@ function itemProblems(
       return [strings.settings.missing(inner)];
     }
     const value = item[key];
-    const standIns = toolSettingStandIns.get(
-      inner.replaceAll(/\[\d+\]/g, '[]'),
-    );
+    const pattern = inner.replaceAll(/\[\d+\]/g, '[]');
+    const standIns = toolSettingStandIns.get(pattern);
     if (standIns?.some((standIn) => standIn === value)) {
       return [];
     }
@@ -143,6 +145,10 @@ function itemProblems(
           ? wrongKind(inner, fallback)
           : strings.settings.shouldBeListOrOneOf(inner, standIns),
       ];
+    }
+    const allowed = settingChoices.get(pattern);
+    if (allowed && !allowed.some((choice) => choice === value)) {
+      return [strings.settings.shouldBeOneOf(inner, allowed)];
     }
     if (
       typeof value === 'string' &&
@@ -184,9 +190,18 @@ export function merge<T extends object>(
       continue;
     }
     const fallback = fallbacks[key];
+    const parser = toolSettingParsers.get(name);
     const allowed = settingChoices.get(name);
+    const minimum = toolSettingMinimums.get(name);
     const template: unknown = Array.isArray(fallback) ? fallback[0] : undefined;
-    if (isObject(template)) {
+    if (parser !== undefined) {
+      const parsed = parser.parse(value, name);
+      if (parsed.ok) {
+        accepted[key] = parsed.value;
+      } else {
+        problems.push(...parsed.problems);
+      }
+    } else if (isObject(template)) {
       const issues = listProblems(template, value, name, fallback);
       if (issues.length > 0) {
         problems.push(...issues);
@@ -205,6 +220,18 @@ export function merge<T extends object>(
     ) {
       const [min, max] = settingBounds.get(name) ?? [0, 0];
       problems.push(strings.settings.shouldBeBetween(name, min, max));
+    } else if (
+      typeof value === 'number' &&
+      minimum !== undefined &&
+      value < minimum
+    ) {
+      problems.push(strings.settings.shouldBeAtLeast(name, minimum));
+    } else if (
+      typeof value === 'number' &&
+      toolSettingIntegers.has(name) &&
+      !Number.isSafeInteger(value)
+    ) {
+      problems.push(strings.settings.shouldBeWholeNumber(name));
     } else if (
       typeof value === 'string' &&
       themed.test(name) &&

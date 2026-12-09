@@ -1,4 +1,6 @@
 import type { Sentence } from '../../lib/shared/sentences';
+import { isRecord, isUnknownArray } from '../../lib/shared/objects';
+import { strings } from '../../lib/shared/strings';
 import {
   count,
   dictionary,
@@ -34,6 +36,7 @@ import { maxColumnWidth } from '../../tools/commander/shared/columnWidths';
 import {
   normalizePreset,
   renamePresetListSchema,
+  storedPresetSchema,
   type RenamePreset,
 } from '../../tools/commander/shared/changeFiles';
 import { type CommanderSettings } from '../../tools/commander/shared/settings';
@@ -229,6 +232,7 @@ export const toolSettingChoices: ReadonlyMap<string, readonly string[]> =
   new Map<string, readonly string[]>([
     ['tools.diff.diffLayout', diffLayouts],
     ['tools.editor.endOfLine', editorEndings],
+    ['tools.editor.files[].endOfLine', editorEndings],
     ['tools.editor.charset', editorCharsets],
     ['tools.editor.indentStyle', indentStyles],
     ['tools.commander.sort.left.column', sortColumns],
@@ -245,8 +249,13 @@ export const toolSettingStandIns: ReadonlyMap<string, readonly string[]> =
     ['tools.commander.fileColors[].extensions', groupStandIns],
   ] satisfies readonly (readonly [ToolSettingPath, readonly string[]])[]);
 
+const columnWidthBounds = [1, maxColumnWidth] as const;
+
 export const toolSettingBounds: ReadonlyMap<string, readonly [number, number]> =
   new Map<string, readonly [number, number]>([
+    ['tools.commander.columns.extension', columnWidthBounds],
+    ['tools.commander.columns.size', columnWidthBounds],
+    ['tools.commander.columns.date', columnWidthBounds],
     ['tools.editor.indentSize', indentSizeBounds],
     ['tools.terminal.scrollback', scrollbackBounds],
     ['tools.terminal.minimumContrastRatio', contrastRatioBounds],
@@ -255,6 +264,83 @@ export const toolSettingBounds: ReadonlyMap<string, readonly [number, number]> =
     ToolSettingPath,
     readonly [number, number],
   ])[]);
+
+export const toolSettingMinimums: ReadonlyMap<string, number> = new Map<
+  string,
+  number
+>([
+  ['tools.commander.thumbnailSize', 1],
+  ['tools.commander.thumbnailCacheMegabytes', 0],
+] satisfies readonly (readonly [ToolSettingPath, number])[]);
+
+export const toolSettingIntegers: ReadonlySet<string> = new Set<string>([
+  'tools.commander.columns.extension',
+  'tools.commander.columns.size',
+  'tools.commander.columns.date',
+] satisfies readonly ToolSettingPath[]);
+
+type ToolSettingParseResult =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly problems: readonly Sentence[] };
+
+interface ToolSettingParser {
+  readonly parse: (value: unknown, name: string) => ToolSettingParseResult;
+}
+
+function parseRenamePresets(
+  value: unknown,
+  name: string,
+): ToolSettingParseResult {
+  if (!Array.isArray(value)) {
+    return {
+      ok: false,
+      problems: [strings.settings.shouldBeListOf.object(name)],
+    };
+  }
+  const normalized: RenamePreset[] = [];
+  const problems: Sentence[] = [];
+  for (const [index, item] of value.entries()) {
+    const itemName = `${name}[${index}]`;
+    if (!isRecord(item)) {
+      problems.push(strings.settings.shouldBe.object(itemName));
+      continue;
+    }
+    const decoded = storedPresetSchema.decode(item);
+    if (decoded === undefined) {
+      problems.push(strings.settings.notValid(itemName));
+    } else {
+      normalized.push(normalizePreset(decoded));
+    }
+  }
+  return problems.length > 0
+    ? { ok: false, problems }
+    : { ok: true, value: normalized };
+}
+
+function parseGitColumnWidths(
+  value: unknown,
+  name: string,
+): ToolSettingParseResult {
+  if (
+    !isUnknownArray(value) ||
+    !value.every((item) => typeof item === 'number' && Number.isFinite(item))
+  ) {
+    return {
+      ok: false,
+      problems: [strings.settings.shouldBeListOf.number(name)],
+    };
+  }
+  if (!isGitColumnWidths(value)) {
+    return { ok: false, problems: [strings.settings.notValid(name)] };
+  }
+  return { ok: true, value: [...value] };
+}
+
+export const toolSettingParsers: ReadonlyMap<string, ToolSettingParser> =
+  new Map<string, ToolSettingParser>([
+    ['tools.commander.renamePresets', { parse: parseRenamePresets }],
+    ['tools.git.columnWidths', { parse: parseGitColumnWidths }],
+  ] satisfies readonly (readonly [ToolSettingPath, ToolSettingParser])[]);
 
 const bounded = ([min, max]: readonly [number, number]): Schema<number> =>
   count({ min, max });

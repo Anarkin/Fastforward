@@ -1,5 +1,6 @@
 import {
   count,
+  filtered,
   flag,
   list,
   literal,
@@ -13,6 +14,7 @@ import {
 import {
   plainSearch,
   searchOptionsSchema,
+  strictSearchOptionsSchema,
 } from '../../../lib/shared/searchOptions';
 import { strings } from '../../../lib/shared/strings';
 import {
@@ -597,20 +599,28 @@ export const maxRecentRenameConfigs = 10;
 
 export const changeTabSchema = oneOf(changeTabs);
 
-export const storedPresetSchema = record({
-  name: text({ max: 120 }),
-  template: text({ max: 1024 }),
-  find: optional(text({ max: 1024 })),
-  findOptions: optional(searchOptionsSchema),
-  replace: optional(text({ max: 1024 })),
-  firstOnly: optional(flag()),
-  counterStart: optional(count({ integer: true, min: 0, max: 1_000_000 })),
-  counterStep: optional(count({ integer: true, min: 1, max: 100_000 })),
-  counterDigits: optional(count({ integer: true, min: 1, max: 8 })),
-  perFolder: optional(flag()),
-  autoNumberDuplicates: optional(flag()),
-  caseMode: optional(oneOf(renameCases)),
-});
+const nonBlankPresetName = filtered(
+  text({ max: 120 }),
+  (value) => value.trim().length > 0,
+);
+
+export const storedPresetSchema = record(
+  {
+    name: nonBlankPresetName,
+    template: text({ max: 1024 }),
+    find: optional(text({ max: 1024 })),
+    findOptions: optional(strictSearchOptionsSchema),
+    replace: optional(text({ max: 1024 })),
+    firstOnly: optional(flag()),
+    counterStart: optional(count({ integer: true, min: 0, max: 1_000_000 })),
+    counterStep: optional(count({ integer: true, min: 1, max: 100_000 })),
+    counterDigits: optional(count({ integer: true, min: 1, max: 8 })),
+    perFolder: optional(flag()),
+    autoNumberDuplicates: optional(flag()),
+    caseMode: optional(oneOf(renameCases)),
+  },
+  { strict: true },
+);
 
 export function normalizePreset(
   raw: Infer<typeof storedPresetSchema>,
