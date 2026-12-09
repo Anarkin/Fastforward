@@ -111,18 +111,19 @@ export async function writeFileFlags(
       `Cannot change permissions on symbolic link ${path.basename(file)}.`,
     );
   }
-  let mode = stat.mode & 0o777;
+  const currentMode = stat.mode & 0o7777;
+  let mode = currentMode;
   if (changes.readOnly === 'set') {
     mode &= ~0o222;
   } else if (changes.readOnly === 'clear') {
     mode |= 0o200;
   }
   if (changes.executable === 'set') {
-    mode |= 0o111;
+    mode |= (mode & 0o444) >> 2 || 0o100;
   } else if (changes.executable === 'clear') {
     mode &= ~0o111;
   }
-  if (mode !== (stat.mode & 0o777)) {
+  if (mode !== currentMode) {
     await fs.promises.chmod(file, mode);
   }
 }

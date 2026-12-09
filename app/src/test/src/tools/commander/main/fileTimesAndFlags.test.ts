@@ -1,13 +1,14 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { afterEach, beforeEach, suite, test } from 'vitest';
+import { afterEach, beforeEach, suite, test, vi } from 'vitest';
 import {
   readFileFlags,
   writeFileFlags,
 } from '../../../../../tools/commander/main/fileFlags';
 import { setFileTimes } from '../../../../../tools/commander/main/fileTimes';
 import { keepAllFlags } from '../../../../../tools/commander/shared/mediaTypes';
+import { fs as appFs } from '../../../../../lib/main/files';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
 suite('fileTimes and fileFlags', () => {
@@ -18,6 +19,7 @@ suite('fileTimes and fileFlags', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     removeFolder(folder);
   });
 
@@ -94,5 +96,113 @@ suite('fileTimes and fileFlags', () => {
       writeFileFlags(link, { ...keepAllFlags, readOnly: 'set' }, 'linux'),
       /symbolic link/i,
     );
+  });
+
+  test('preserves POSIX special mode bits and mirrors read bits when setting executable', async () => {
+    const file = path.join(folder, 'script.sh');
+    fs.writeFileSync(file, '#!/bin/sh\n');
+
+    const cases: readonly {
+      readonly initial: number;
+      readonly changes: typeof keepAllFlags;
+      readonly expected: number | undefined;
+    }[] = [
+      {
+        initial: 0o100600,
+        changes: { ...keepAllFlags, executable: 'set' },
+        expected: 0o0700,
+      },
+      {
+        initial: 0o100640,
+        changes: { ...keepAllFlags, executable: 'set' },
+        expected: 0o0750,
+      },
+      {
+        initial: 0o100644,
+        changes: { ...keepAllFlags, executable: 'set' },
+        expected: 0o0755,
+      },
+      {
+        initial: 0o100000,
+        changes: { ...keepAllFlags, executable: 'set' },
+        expected: 0o0100,
+      },
+      {
+        initial: 0o100200,
+        changes: { ...keepAllFlags, executable: 'set' },
+        expected: 0o0300,
+      },
+      {
+        initial: 0o102640,
+        changes: { ...keepAllFlags, executable: 'set' },
+        expected: 0o2750,
+      },
+      {
+        initial: 0o104755,
+        changes: { ...keepAllFlags, readOnly: 'set' },
+        expected: 0o4555,
+      },
+      {
+        initial: 0o041755,
+        changes: { ...keepAllFlags, readOnly: 'set' },
+        expected: 0o1555,
+      },
+      {
+        initial: 0o102755,
+        changes: { ...keepAllFlags, executable: 'clear' },
+        expected: 0o2644,
+      },
+      {
+        initial: 0o100700,
+        changes: { ...keepAllFlags, executable: 'set' },
+        expected: undefined,
+      },
+      {
+        initial: 0o104755,
+        changes: keepAllFlags,
+        expected: undefined,
+      },
+    ];
+
+    for (const each of cases) {
+      let written: number | undefined;
+      vi.restoreAllMocks();
+      const fakeStat = fs.lstatSync(file);
+      fakeStat.mode = each.initial;
+      vi.spyOn(appFs.promises, 'lstat').mockResolvedValue(fakeStat);
+      vi.spyOn(appFs.promises, 'chmod').mockImplementation(
+        async (_target, mode) => {
+          written = Number(mode);
+        },
+      );
+
+      await writeFileFlags(file, each.changes, 'linux');
+      assert.strictEqual(
+        written,
+        each.expected,
+        `initial ${each.initial.toString(8)}`,
+      );
+    }
+
+    vi.restoreAllMocks();
+    if (process.platform !== 'win32') {
+      const privateScript = path.join(folder, 'private.sh');
+      fs.writeFileSync(privateScript, '#!/bin/sh\n', { mode: 0o600 });
+      await writeFileFlags(privateScript, {
+        ...keepAllFlags,
+        executable: 'set',
+      });
+      assert.strictEqual(fs.lstatSync(privateScript).mode & 0o7777, 0o700);
+
+      const stickyDir = path.join(folder, 'sticky');
+      fs.mkdirSync(stickyDir, { mode: 0o755 });
+      fs.chmodSync(stickyDir, 0o1755);
+      await writeFileFlags(stickyDir, { ...keepAllFlags, readOnly: 'set' });
+      try {
+        assert.strictEqual(fs.lstatSync(stickyDir).mode & 0o7777, 0o1555);
+      } finally {
+        fs.chmodSync(stickyDir, 0o755);
+      }
+    }
   });
 });
