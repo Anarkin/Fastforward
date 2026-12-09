@@ -167,6 +167,9 @@ suite('Canvas menu', () => {
         strings.canvas.color,
       ],
     );
+    const missingFile = shown[0]?.items[0];
+    assert.ok(missingFile !== undefined && !('separator' in missingFile));
+    assert.deepStrictEqual(missingFile.submenu, []);
     const link = shown[1]?.items[0];
     assert.ok(link !== undefined && !('separator' in link));
     assert.deepStrictEqual(labelsOf(link.submenu ?? []), [

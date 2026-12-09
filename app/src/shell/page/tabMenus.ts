@@ -21,17 +21,14 @@ export function tabMenuItems(
       disabled: alone,
       onClick: () => move(tab),
     },
-    ...(windows.length === 0
-      ? []
-      : [
-          {
-            label: strings.tabs.moveToWindow,
-            submenu: windows.map((window) => ({
-              label: window.name,
-              onClick: () => move(tab, window.id),
-            })),
-          },
-        ]),
+    {
+      label: strings.tabs.moveToWindow,
+      disabled: windows.length === 0,
+      submenu: windows.map((window) => ({
+        label: window.name,
+        onClick: () => move(tab, window.id),
+      })),
+    },
   ];
 }
 

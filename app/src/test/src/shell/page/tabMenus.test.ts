@@ -76,9 +76,9 @@ suite('Menu of a tab', () => {
     ]);
   });
 
-  test('offers unpinning first for a pinned tab, no other window while there is none, and no new window for the only tab of a window', () => {
+  test('offers unpinning first for a pinned tab, disables Move to Window while there is no other window, and disables Move to New Window for the only tab of a window', () => {
     const pinned: (readonly [string, boolean])[] = [];
-    const [unpin, only, ...rest] = tabMenuItems(
+    const [unpin, only, other, ...rest] = tabMenuItems(
       '1',
       true,
       true,
@@ -92,6 +92,10 @@ suite('Menu of a tab', () => {
     assert.deepStrictEqual(pinned, [['1', false]]);
     assert.ok(only && !('separator' in only));
     assert.strictEqual(only.disabled, true);
+    assert.ok(other && !('separator' in other));
+    assert.strictEqual(other.label, strings.tabs.moveToWindow);
+    assert.strictEqual(other.disabled, true);
+    assert.deepStrictEqual(other.submenu, []);
     assert.deepStrictEqual(rest, []);
   });
 });

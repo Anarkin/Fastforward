@@ -165,7 +165,7 @@ export function showBoardMenu(
       show({
         ...at,
         items: headed(
-          { label: strings.canvas.fileMenu, disabled: true },
+          { label: strings.canvas.fileMenu, disabled: true, submenu: [] },
           items,
         ),
       });
