@@ -457,4 +457,110 @@ suite('Watching a folder of the commander', () => {
       true,
     );
   });
+
+  test('normalizes parent watcher filenames per platform for NFD/case matching and handles null filenames', async () => {
+    let scenario = 0;
+    const runScenario = async (
+      folderName: string,
+      platform: NodeJS.Platform,
+      cases: readonly {
+        readonly name: string | null;
+        readonly expected: boolean;
+      }[],
+      checkSuperseded = false,
+    ): Promise<void> => {
+      const sub = path.join(folder, `norm-${scenario++}`);
+      const watched = path.join(sub, folderName);
+      fs.mkdirSync(watched, { recursive: true });
+      const parent = path.dirname(watched);
+      const parentListeners: ((event: string, name: string | null) => void)[] =
+        [];
+      const ownWatchers: fs.FSWatcher[] = [];
+      const start = (
+        target: string,
+        listener: (event: string, name: string | null) => void,
+      ): fs.FSWatcher => {
+        const real = fs.watch(sub, { persistent: false }, () => {});
+        if (target === parent) {
+          parentListeners.push(listener);
+        } else if (target === watched) {
+          ownWatchers.push(real);
+        }
+        return real;
+      };
+      let changes = 0;
+      const stop = watchFolder(watched, () => changes++, undefined, {
+        delay: 10,
+        settle: 20,
+        start,
+        platform,
+      });
+      stops.push(stop);
+      await waitFor(
+        () => parentListeners.length === 1,
+        `parent watcher on ${platform}`,
+      );
+      for (const entry of cases) {
+        const before = changes;
+        parentListeners[0]?.('rename', entry.name);
+        if (entry.expected) {
+          await waitFor(
+            () => changes === before + 1,
+            `parent event ${String(entry.name)} on ${platform}`,
+          );
+        } else {
+          await new Promise((resolve) => setTimeout(resolve, 40));
+          assert.strictEqual(changes, before);
+        }
+      }
+      if (checkSuperseded) {
+        const oldParent = parentListeners[0];
+        ownWatchers[0]?.emit('error', new Error('EPERM'));
+        await waitFor(
+          () => parentListeners.length === 2,
+          'superseded parent watcher replaced',
+        );
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        const afterRestart = changes;
+        oldParent?.('rename', null);
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        assert.strictEqual(changes, afterRestart);
+      }
+      stop();
+    };
+
+    await runScenario(
+      'Cafe\u0301',
+      'darwin',
+      [
+        { name: 'other', expected: false },
+        { name: 'caf\u00e9', expected: true },
+        { name: 'CAF\u00c9', expected: true },
+        { name: 'cafe\u0301', expected: true },
+        { name: null, expected: true },
+      ],
+      true,
+    );
+    await runScenario('J\u030c', 'darwin', [
+      { name: '\u01f0', expected: true },
+      { name: 'j\u030c', expected: true },
+    ]);
+    await runScenario('Cafe\u0301', 'win32', [
+      { name: 'other', expected: false },
+      { name: 'caf\u00e9', expected: true },
+      { name: 'CAF\u00c9', expected: true },
+      { name: null, expected: true },
+    ]);
+    await runScenario('J\u030c', 'win32', [
+      { name: '\u01f0', expected: true },
+      { name: 'j\u030c', expected: true },
+    ]);
+    await runScenario('Cafe\u0301', 'linux', [
+      { name: 'other', expected: false },
+      { name: 'caf\u00e9', expected: false },
+      { name: 'cafe\u0301', expected: false },
+      { name: 'Cafe\u0301', expected: true },
+      { name: null, expected: true },
+    ]);
+  });
 });

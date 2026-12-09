@@ -47,6 +47,12 @@ function stampOf(stats: BigIntStats): string {
   return `${stats.ino}:${stats.mtimeNs}`;
 }
 
+function normalizeWatchName(name: string, platform: NodeJS.Platform): string {
+  return platform === 'win32' || platform === 'darwin'
+    ? name.toLowerCase().normalize('NFC')
+    : name;
+}
+
 export function folderStamp(folder: string): Promise<string | undefined> {
   return statFolder(folder).then(stampOf, () => undefined);
 }
@@ -60,11 +66,13 @@ export function watchFolder(
     settle = settleDelay,
     start = startWatching,
     stat = statFolder,
+    platform = process.platform,
   }: {
     readonly delay?: number;
     readonly settle?: number;
     readonly start?: StartWatching;
     readonly stat?: Stat;
+    readonly platform?: NodeJS.Platform;
   } = {},
 ): () => void {
   let pending: NodeJS.Timeout | undefined;
@@ -147,12 +155,16 @@ export function watchFolder(
       watchAgain();
     });
     const parent = path.dirname(folder);
-    const name = path.basename(folder);
+    const name = normalizeWatchName(path.basename(folder), platform);
     const around =
       parent === folder
         ? undefined
         : watched(start, parent, (_event, changedName) => {
-            if (active && changedName === name) {
+            if (
+              active &&
+              (changedName === null ||
+                normalizeWatchName(changedName, platform) === name)
+            ) {
               changed();
             }
           });
