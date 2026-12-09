@@ -210,6 +210,20 @@ suite('Default settings schema', () => {
         },
       ],
       [
+        'wrong awake enabled type',
+        {
+          ...base,
+          tools: { ...base.tools, awake: { enabled: 'yes' } },
+        },
+      ],
+      [
+        'unknown awake setting',
+        {
+          ...base,
+          tools: { ...base.tools, awake: { enabled: false, period: 30 } },
+        },
+      ],
+      [
         'out-of-bounds terminal scrollback',
         {
           ...base,
@@ -389,6 +403,7 @@ suite('Default settings schema', () => {
           },
           git: { columnWidths: [300, 200] },
           editor: { files: [{ extensions: ['ts'], endOfLine: 'lf' }] },
+          awake: { enabled: true },
         },
       },
     ];
@@ -397,5 +412,11 @@ suite('Default settings schema', () => {
       const file = writeFile(`merged-${index}.json`, settings);
       assert.deepStrictEqual(readDefaults(file), settings);
     }
+    const mergedAwake = mergeSettings(defaults, {
+      tools: { awake: { enabled: true } },
+    });
+    assert.deepStrictEqual(mergedAwake.problems, []);
+    assert.strictEqual(mergedAwake.settings.tools.awake.enabled, true);
+    assert.strictEqual(defaults.tools.awake.enabled, false);
   });
 });

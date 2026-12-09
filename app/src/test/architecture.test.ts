@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
-import { toolSections, tools } from '../shell/shared/tools';
+import { backgroundTools, toolSections, tools } from '../shell/shared/tools';
 import { isRecord, ownPropertyOf } from '../lib/shared/objects';
 import { shortcutEntries } from '../shell/page/toolShortcuts';
 import { defaultSettings } from './helpers/fixtures';
@@ -125,21 +125,30 @@ suite('Architecture', () => {
     );
   });
 
-  test('gives each tool two doors, main/tool.ts, which boot builds, and page/tool.tsx, which the registry of the page shows', () => {
+  test('gives each tab tool two doors, main/tool.ts, which boot builds, and page/tool.tsx, which the registry of the page shows, and each background tool main/tool.ts alone', () => {
     assert.deepStrictEqual(
       Object.fromEntries(tools.map((tool) => [tool, doorsOf(tool)])),
       Object.fromEntries(tools.map((tool) => [tool, [true, true]])),
     );
-  });
-
-  test('gives each tool a folder of its own, and no folder to anything else', () => {
     assert.deepStrictEqual(
-      fs.readdirSync(path.join(source, 'tools')).toSorted(),
-      [...tools].toSorted(),
+      Object.fromEntries(backgroundTools.map((tool) => [tool, doorsOf(tool)])),
+      Object.fromEntries(backgroundTools.map((tool) => [tool, [true, false]])),
     );
   });
 
-  test('gives the library, the shell and each tool a main, a page and a shared folder, and nothing else', () => {
+  test('gives each tool a folder of its own, and no folder to anything else', () => {
+    const tabToolNames = new Set<string>(tools);
+    assert.deepStrictEqual(
+      backgroundTools.filter((tool) => tabToolNames.has(tool)),
+      [],
+    );
+    assert.deepStrictEqual(
+      fs.readdirSync(path.join(source, 'tools')).toSorted(),
+      [...tools, ...backgroundTools].toSorted(),
+    );
+  });
+
+  test('gives the library, the shell and each tab tool a main, a page and a shared folder, and nothing else', () => {
     const parts = ['lib', 'shell', ...tools.map((tool) => `tools/${tool}`)];
     assert.deepStrictEqual(
       Object.fromEntries(
@@ -151,6 +160,23 @@ suite('Architecture', () => {
       Object.fromEntries(
         parts.map((part) => [part, ['main', 'page', 'shared']]),
       ),
+    );
+  });
+
+  test('gives each background tool a main folder, and a page or a shared one only where it runs there, and nothing else', () => {
+    assert.deepStrictEqual(
+      backgroundTools.flatMap((tool) =>
+        fs
+          .readdirSync(path.join(source, 'tools', tool))
+          .filter((folder) => !['main', 'page', 'shared'].includes(folder))
+          .map((folder) => `tools/${tool}/${folder}`)
+          .concat(
+            fs.existsSync(path.join(source, 'tools', tool, 'main'))
+              ? []
+              : [`tools/${tool} has no main`],
+          ),
+      ),
+      [],
     );
   });
 
@@ -282,6 +308,9 @@ suite('Architecture', () => {
     const sheets = [
       'shell/page',
       ...tools.map((tool) => `tools/${tool}/page`),
+      ...backgroundTools
+        .map((tool) => `tools/${tool}/page`)
+        .filter((folder) => sourceFiles.includes(`${folder}/style.css`)),
       ...components
         .map((component) => `components/${component}/page`)
         .filter((folder) => sourceFiles.includes(`${folder}/style.css`)),
@@ -469,20 +498,21 @@ suite('Architecture', () => {
     );
   });
 
-  test('keeps the settings of each tool under tools, by its id, in the order the shortcuts list the tools, the viewer, the diff and the editor among them, as people know them', () => {
+  test('keeps the settings of each tool under tools, by its id, in the order the shortcuts list the tab tools followed by background tools', () => {
+    const allSections = [...toolSections, ...backgroundTools];
     const raw: unknown = JSON.parse(read('shell/main/settings.json'));
     const rawTools = ownPropertyOf(raw, 'tools');
     assert.ok(isRecord(rawTools));
-    assert.deepStrictEqual(Object.keys(rawTools), [...toolSections]);
+    assert.deepStrictEqual(Object.keys(rawTools), allSections);
     const settings = defaultSettings();
-    assert.deepStrictEqual(Object.keys(settings.tools), [...toolSections]);
+    assert.deepStrictEqual(Object.keys(settings.tools), allSections);
     assert.deepStrictEqual(
       shortcutEntries.map((entry) => entry.id),
       ['everywhere', ...toolSections, 'paint'],
     );
     assert.ok(tools.every((tool) => toolSections.includes(tool)));
     assert.deepStrictEqual(
-      toolSections.filter((tool) => Object.hasOwn(settings, tool)),
+      allSections.filter((tool) => Object.hasOwn(settings, tool)),
       [],
     );
   });

@@ -523,6 +523,9 @@
     },
     "canvas": {
       "showGrid": false
+    },
+    "awake": {
+      "enabled": false
     }
   },
   "colors": {

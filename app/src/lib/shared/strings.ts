@@ -2884,5 +2884,9 @@ export const strings = {
       `Listing the remotes to read their tags failed: ${reason}`,
     listingTagsOfRemoteFailed: (remote: string, reason: string) =>
       `Listing the tags of ${remote} failed: ${reason}`,
+    awakeNudgeFailed: 'Keeping the computer awake failed to post mouse input',
+  },
+  awake: {
+    needsAccessibility: `${brand.name} needs Accessibility permission in System Settings to keep the computer awake. After an update, remove and add it again if it is already checked.`,
   },
 };

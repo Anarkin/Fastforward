@@ -1,5 +1,5 @@
 import * as assert from 'node:assert';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { suite, test } from 'vitest';
 import { themeCss } from '../../../../shell/main/theme';
@@ -15,9 +15,11 @@ const source = join(__dirname, '../../../..');
 const pageFolders = [
   'shell/page',
   'lib/page',
-  ...['tools', 'components'].flatMap((kind) =>
-    readdirSync(join(source, kind)).map((part) => `${kind}/${part}/page`),
-  ),
+  ...['tools', 'components']
+    .flatMap((kind) =>
+      readdirSync(join(source, kind)).map((part) => `${kind}/${part}/page`),
+    )
+    .filter((folder) => existsSync(join(source, folder))),
 ];
 
 function pageFiles(): { name: string; text: string }[] {

@@ -3,6 +3,15 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, suite, test } from 'vitest';
 import { strings } from '../../../../lib/shared/strings';
+import type {
+  BackgroundShellAccess,
+  BackgroundTool,
+} from '../../../../shell/main/toolContract';
+import { Shell } from '../../../../shell/main/shell';
+import { Storage } from '../../../../shell/main/storage';
+import { UserSettings } from '../../../../shell/main/userSettings';
+import { FakePage } from '../../../helpers/fakePage';
+import { FakeStore } from '../../../helpers/fakeStore';
 import {
   recordingLog,
   failOnErrorsLogged,
@@ -322,5 +331,99 @@ suite('Shell with no tab open', () => {
       undefined,
       noGit,
     );
+  });
+
+  test('attaches, starts, reloads settings, quits, and delivers notices for background tools', async () => {
+    const events: string[] = [];
+    let backgroundShell: BackgroundShellAccess | undefined;
+    const awake: BackgroundTool = {
+      attach: (shell) => {
+        backgroundShell = shell;
+        events.push('attach');
+      },
+      start: () => {
+        events.push('start');
+        backgroundShell?.notice({
+          level: 'error',
+          message: strings.awake.needsAccessibility,
+        });
+      },
+      reloadSettings: () => {
+        events.push('reloadSettings');
+        backgroundShell?.notice({
+          level: 'error',
+          message: strings.awake.needsAccessibility,
+        });
+      },
+      quit: () => {
+        events.push('quit');
+      },
+    };
+    const stubTool = {
+      viewVersion: 1,
+      attach: () => {},
+      ready: () => {},
+      show: () => Promise.resolve(),
+      shows: () => false,
+      hide: () => {},
+      preload: () => Promise.resolve(),
+      closed: () => {},
+      receive: () => Promise.resolve(),
+      refreshShown: () => Promise.resolve(),
+      names: () => new Map(),
+      pathOf: () => undefined,
+      visited: () => {},
+      open: () => Promise.resolve(),
+      newTab: () => Promise.resolve(),
+      reloadSettings: () => {},
+      quit: () => {},
+    };
+    const shell = new Shell(
+      log,
+      new Storage(new UserSettings(defaultSettings()), new FakeStore()),
+      new FakeHost(),
+      {
+        terminal: stubTool,
+        commander: stubTool,
+        git: stubTool,
+        viewer: stubTool,
+        editor: stubTool,
+        canvas: stubTool,
+        diff: stubTool,
+      },
+      { awake },
+    );
+    shell.start();
+    const firstPage = new FakePage();
+    const firstConnection = shell.connect('1', (message) =>
+      firstPage.receive(message),
+    );
+    await firstConnection.receive({ type: 'ready' });
+    assert.deepStrictEqual(noticesOf(firstPage), [
+      ['error', strings.awake.needsAccessibility],
+    ]);
+
+    firstPage.clear();
+    shell.reloadSettings();
+    assert.deepStrictEqual(noticesOf(firstPage), []);
+
+    firstConnection.dispose();
+    const reloadedPage = new FakePage();
+    const reloadedConnection = shell.connect('1', (message) =>
+      reloadedPage.receive(message),
+    );
+    await reloadedConnection.receive({ type: 'ready' });
+    assert.deepStrictEqual(noticesOf(reloadedPage), [
+      ['error', strings.awake.needsAccessibility],
+    ]);
+
+    shell.quit();
+    reloadedConnection.dispose();
+    assert.deepStrictEqual(events, [
+      'attach',
+      'start',
+      'reloadSettings',
+      'quit',
+    ]);
   });
 });

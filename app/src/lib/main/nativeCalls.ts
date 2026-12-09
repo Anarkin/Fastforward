@@ -2,7 +2,10 @@ import type { LibraryHandle } from 'koffi';
 
 export type Native = ReturnType<LibraryHandle['func']>;
 
-export function called(native: Native, ...args: unknown[]): Promise<unknown> {
+export function called(
+  native: Pick<Native, 'async'>,
+  ...args: unknown[]
+): Promise<unknown> {
   return new Promise((resolve, reject) => {
     native.async(...args, (error: unknown, result: unknown) => {
       if (error) {

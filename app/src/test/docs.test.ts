@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
-import { tools } from '../shell/shared/tools';
+import { backgroundTools, tools } from '../shell/shared/tools';
 import { appFolder } from './helpers/sourceGraph';
 
 const root = path.join(appFolder, '..');
@@ -325,7 +325,7 @@ suite('Feature list', () => {
     assert.deepStrictEqual(errors, []);
     assert.deepStrictEqual(
       sections.map((name) => name.toLowerCase()).toSorted(),
-      ['app', 'text', ...tools].toSorted(),
+      ['app', 'text', ...tools, ...backgroundTools].toSorted(),
     );
   });
 

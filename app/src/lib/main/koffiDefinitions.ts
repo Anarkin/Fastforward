@@ -2,6 +2,23 @@ import type { TypeObject } from 'koffi';
 
 export type Koffi = typeof import('koffi').default;
 
+export interface StructRegistry {
+  readonly type: (name: string) => unknown;
+  readonly struct: (name: string, fields: Record<string, string>) => unknown;
+}
+
+export function defineStructOnce(
+  native: StructRegistry,
+  name: string,
+  fields: Record<string, string>,
+): void {
+  try {
+    native.type(name);
+  } catch {
+    native.struct(name, fields);
+  }
+}
+
 export function definitionsIn(koffi: Koffi): {
   readonly protoOnce: (definition: string) => TypeObject;
   readonly structOnce: (

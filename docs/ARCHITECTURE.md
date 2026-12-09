@@ -75,3 +75,7 @@
 ### Terminal
 
 - `xterm.js` with its WebGL renderer (reloaded on context loss with bounded backoff; no supported DOM fallback, since the app requires a GPU — if WebGL fails, a notice sits over the unstyled DOM renderer `xterm.js` opens with) and `node-pty` for shells.
+
+### Awake
+
+- Runs as a headless background tool injecting zero-move synthetic mouse input via `koffi` (`SendInput` off the main thread on Windows, `CGEventPost` on macOS) only after 30 s of system idle time, rather than `powerSaveBlocker` (which does not reset OS input-idle counters read by presence apps like Teams); Linux is excluded because Wayland blocks synthetic input injection.

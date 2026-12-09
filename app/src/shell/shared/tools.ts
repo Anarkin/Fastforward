@@ -61,6 +61,7 @@ import type {
   CanvasToWebview,
 } from '../../tools/canvas/shared/protocol';
 import type { CanvasSettings } from '../../tools/canvas/shared/settings';
+import type { AwakeSettings } from '../../tools/awake/shared/settings';
 import type {
   ViewerToHost,
   ViewerToWebview,
@@ -86,6 +87,10 @@ export const tools = [
 ] as const;
 
 export type ToolId = (typeof tools)[number];
+
+export const backgroundTools = ['awake'] as const;
+
+export type BackgroundToolId = (typeof backgroundTools)[number];
 
 export const folderTools = [
   'terminal',
@@ -202,6 +207,7 @@ export interface ToolSettings {
   readonly canvas: CanvasSettings;
   readonly git: GitSettings & Themed;
   readonly terminal: TerminalSettings & Themed;
+  readonly awake: AwakeSettings;
 }
 
 export type SettingPath<T> = T extends readonly (infer Item)[]
@@ -489,6 +495,7 @@ export function toolSettingsSchema(
         { strict: true },
       ),
       canvas: record({ showGrid: flag() }, { strict: true }),
+      awake: record({ enabled: flag() }, { strict: true }),
     },
     { strict: true },
   );

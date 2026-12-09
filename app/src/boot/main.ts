@@ -10,6 +10,7 @@ import {
   powerMonitor,
   protocol,
   shell,
+  systemPreferences,
   webContents,
 } from 'electron';
 import { autoUpdater } from 'electron-updater';
@@ -534,6 +535,29 @@ async function start(
     updates,
     quitGuard,
     system,
+    awakeSystem: {
+      idleSeconds: () => powerMonitor.getSystemIdleTime(),
+      power: {
+        onSuspend: (listener) => {
+          powerMonitor.on('suspend', listener);
+          return () => powerMonitor.off('suspend', listener);
+        },
+        onResume: (listener) => {
+          powerMonitor.on('resume', listener);
+          return () => powerMonitor.off('resume', listener);
+        },
+        onLock: (listener) => {
+          powerMonitor.on('lock-screen', listener);
+          return () => powerMonitor.off('lock-screen', listener);
+        },
+        onUnlock: (listener) => {
+          powerMonitor.on('unlock-screen', listener);
+          return () => powerMonitor.off('unlock-screen', listener);
+        },
+      },
+      isTrustedAccessibilityClient: (prompt) =>
+        systemPreferences.isTrustedAccessibilityClient(prompt),
+    },
     elevated: await runsElevated(process.platform),
     commandPlace,
   });
@@ -558,6 +582,7 @@ async function start(
     diff: built.diff,
   });
   handles.asking = built.shell;
+  built.shell.start();
   windows.syncFocus(built.shell);
   startWatchers({
     log,

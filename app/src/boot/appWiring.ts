@@ -15,6 +15,7 @@ import type { TerminalTool } from '../tools/terminal/main/tool';
 import type { PdfPlaces } from '../tools/viewer/main/pdfPlaces';
 import type { ViewerTool } from '../tools/viewer/main/tool';
 import type { AppWindows } from './appWindows';
+import { awakeToolOf, type AwakeSystem } from './awakeHost';
 import { canvasToolOf } from './canvasHost';
 import { commanderToolOf } from './commanderHost';
 import { diffToolOf } from './diffHost';
@@ -65,6 +66,7 @@ export function buildAppTools({
   updates,
   quitGuard,
   system,
+  awakeSystem,
   elevated,
   commandPlace,
 }: {
@@ -91,6 +93,7 @@ export function buildAppTools({
   readonly updates: Updates;
   readonly quitGuard: QuitGuard;
   readonly system: string;
+  readonly awakeSystem: AwakeSystem;
   readonly elevated: Elevation | undefined;
   readonly commandPlace: CommandPlace | undefined;
 }): BuiltTools {
@@ -168,15 +171,26 @@ export function buildAppTools({
     diffTool,
     patterns,
   });
-  const view = new Shell(log, storage, shellHost, {
-    terminal: terminalTool,
-    commander: commanderTool,
-    git: gitTool,
-    viewer: viewerTool,
-    editor: editorTool,
-    canvas: canvasToolOf(recovery, userSettings),
-    diff: diffTool,
+  const awakeTool = awakeToolOf({
+    log,
+    userSettings,
+    system: awakeSystem,
   });
+  const view = new Shell(
+    log,
+    storage,
+    shellHost,
+    {
+      terminal: terminalTool,
+      commander: commanderTool,
+      git: gitTool,
+      viewer: viewerTool,
+      editor: editorTool,
+      canvas: canvasToolOf(recovery, userSettings),
+      diff: diffTool,
+    },
+    { awake: awakeTool },
+  );
   return {
     shell: view,
     git: gitTool,

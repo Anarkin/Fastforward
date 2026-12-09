@@ -176,6 +176,13 @@ export class Pages {
     });
   }
 
+  queueNotice(notice: Notice): void {
+    this.unsentNotices = addNotice(this.unsentNotices, {
+      type: 'notice',
+      ...notice,
+    });
+  }
+
   notice(page: Page | undefined, notice: Notice): void {
     const avoid =
       page === undefined ? undefined : this.avoidedWindows.get(page);

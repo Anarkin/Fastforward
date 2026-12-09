@@ -1,5 +1,9 @@
 import type { ToWebview, ToWebviewOf } from '../shared/protocol';
-import type { ToolId, ToWebviewOfTool } from '../shared/tools';
+import type {
+  BackgroundToolId,
+  ToolId,
+  ToWebviewOfTool,
+} from '../shared/tools';
 import type { Compared, FileVersion, SavedTab } from './savedTabs';
 
 export interface Page {
@@ -98,6 +102,25 @@ export interface Tool {
 }
 
 export type Tools = Readonly<Record<ToolId, Tool>>;
+
+export interface BackgroundShellAccess {
+  notice(notice: Notice): void;
+}
+
+export interface BackgroundTool {
+  attach(shell: BackgroundShellAccess): void;
+  start(): void;
+  reloadSettings(): void;
+  quit(): void;
+}
+
+export type BackgroundTools = Readonly<
+  Record<BackgroundToolId, BackgroundTool>
+>;
+
+export const unattachedBackgroundShell: BackgroundShellAccess = {
+  notice: () => undefined,
+};
 
 type ToolPoster = {
   readonly [K in ToolId]: (page: Page, message: ToWebviewOfTool<K>) => void;

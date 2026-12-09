@@ -5,7 +5,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - States: ✅ = Yes, 🟡 = Partial, ❌ = No
 - Format: one bullet per feature under each subgroup, grouped in ✅, 🟡, ❌ order, with an optional limit, gap, or workaround after an em dash (at most 100 characters; tests describe full behavior)
 
-[App](#app) · [Text](#text) · [Canvas](#canvas) · [Commander](#commander) · [Diff](#diff) · [Editor](#editor) · [Git](#git) · [Terminal](#terminal) · [Viewer](#viewer)
+[App](#app) · [Text](#text) · [Awake](#awake) · [Canvas](#canvas) · [Commander](#commander) · [Diff](#diff) · [Editor](#editor) · [Git](#git) · [Terminal](#terminal) · [Viewer](#viewer)
 
 ## App
 
@@ -100,6 +100,13 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 ### App
 
 - ❌ Screen readers — The text is drawn as cells and is in no element of the page
+
+## Awake
+
+### Activity
+
+- ✅ Keep awake — Injects a zero-move mouse event after 30 s idle; enabled in settings, Windows and macOS only
+- ✅ Idle-only — Sends nothing while active, and pauses while asleep or locked
 
 ## Canvas
 

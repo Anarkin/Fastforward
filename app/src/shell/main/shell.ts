@@ -12,7 +12,12 @@ import {
   type ToWebview,
 } from '../shared/protocol';
 import { strings } from '../../lib/shared/strings';
-import { isTool, tools as toolIds, type ToolId } from '../shared/tools';
+import {
+  backgroundTools as backgroundToolIds,
+  isTool,
+  tools as toolIds,
+  type ToolId,
+} from '../shared/tools';
 import type { Storage } from './storage';
 import { TabHistory } from './tabHistory';
 import { activeTabOf } from './windows';
@@ -30,7 +35,14 @@ import {
   viewsToSave,
   type ViewVersions,
 } from './savedViews';
-import type { Notice, Page, ShellAccess, Tools } from './toolContract';
+import type {
+  BackgroundShellAccess,
+  BackgroundTools,
+  Notice,
+  Page,
+  ShellAccess,
+  Tools,
+} from './toolContract';
 import { taskbarBadgeOf } from './taskbarBadge';
 
 export type { ShellHost };
@@ -57,6 +69,7 @@ export class Shell {
   private readonly tabs: Tabs;
   private readonly views: TabViews;
   private readonly viewSaver: ViewSaver;
+  private reloadingSettings = false;
   private readonly gpu = gpuAnswers({
     none: () => this.host.quitWithoutGpu(),
     lost: () =>
@@ -71,6 +84,7 @@ export class Shell {
     private readonly storage: Storage,
     private readonly host: ShellHost,
     private readonly tools: Tools,
+    private readonly backgroundTools?: BackgroundTools,
   ) {
     this.pages = new Pages(storage, tools);
     this.viewSaver = new ViewSaver(() => {
@@ -166,6 +180,18 @@ export class Shell {
     };
     for (const tool of toolIds) {
       this.tools[tool].attach(access);
+    }
+    const backgroundAccess: BackgroundShellAccess = {
+      notice: (notice) => {
+        if (this.reloadingSettings) {
+          this.pages.queueNotice(notice);
+        } else {
+          this.pages.notice(undefined, notice);
+        }
+      },
+    };
+    for (const tool of backgroundToolIds) {
+      this.backgroundTools?.[tool].attach(backgroundAccess);
     }
   }
 
@@ -280,9 +306,23 @@ export class Shell {
     );
   }
 
+  start(): void {
+    for (const tool of backgroundToolIds) {
+      this.backgroundTools?.[tool].start();
+    }
+  }
+
   reloadSettings(): void {
     for (const tool of toolIds) {
       this.tools[tool].reloadSettings();
+    }
+    this.reloadingSettings = true;
+    try {
+      for (const tool of backgroundToolIds) {
+        this.backgroundTools?.[tool].reloadSettings();
+      }
+    } finally {
+      this.reloadingSettings = false;
     }
   }
 
@@ -298,6 +338,9 @@ export class Shell {
     this.viewSaver.flush();
     for (const tool of toolIds) {
       this.tools[tool].quit();
+    }
+    for (const tool of backgroundToolIds) {
+      this.backgroundTools?.[tool].quit();
     }
   }
 
