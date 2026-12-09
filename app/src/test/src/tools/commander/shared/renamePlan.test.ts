@@ -6,6 +6,7 @@ import {
   type ChangeFileInfo,
   type RenameConfig,
 } from '../../../../../tools/commander/shared/changeFiles';
+import { parentNameOf } from '../../../../../tools/commander/shared/renamePaths';
 import {
   isSafeRelative,
   planRenames,
@@ -423,6 +424,207 @@ suite('renamePlan', () => {
         'win32',
       ),
       'sub\\img.jpg',
+    );
+  });
+
+  test('pre-reserves unchanged, invalid, and planned targets before auto-numbering duplicates', () => {
+    const unchangedCollision = planRenames(
+      [file('a.jpg'), file('b.jpg'), file('photo (2).jpg')],
+      'C:\\Photos',
+      {
+        ...defaultRenameConfig,
+        find: '^[ab]\\.jpg$',
+        findOptions: regexSearch,
+        replace: 'photo.jpg',
+        autoNumberDuplicates: true,
+      },
+      'win32',
+    );
+    assert.strictEqual(unchangedCollision.errorCount, 0);
+    assert.strictEqual(unchangedCollision.renameCount, 2);
+    assert.deepStrictEqual(
+      unchangedCollision.items.map((item) => [item.newName, item.status]),
+      [
+        ['photo.jpg', 'rename'],
+        ['photo (3).jpg', 'rename'],
+        ['photo (2).jpg', 'unchanged'],
+      ],
+    );
+
+    const unchangedTarget = planRenames(
+      [file('a.jpg'), file('photo.jpg')],
+      'C:\\Photos',
+      {
+        ...defaultRenameConfig,
+        find: '^a\\.jpg$',
+        findOptions: regexSearch,
+        replace: 'photo.jpg',
+        autoNumberDuplicates: true,
+      },
+      'win32',
+    );
+    assert.strictEqual(unchangedTarget.errorCount, 0);
+    assert.strictEqual(unchangedTarget.renameCount, 1);
+    assert.deepStrictEqual(
+      unchangedTarget.items.map((item) => [item.newName, item.status]),
+      [
+        ['photo (2).jpg', 'rename'],
+        ['photo.jpg', 'unchanged'],
+      ],
+    );
+
+    const unchangedDuplicate = planRenames(
+      [file('a.jpg'), file('photo.jpg')],
+      'C:\\Photos',
+      {
+        ...defaultRenameConfig,
+        find: '^a\\.jpg$',
+        findOptions: regexSearch,
+        replace: 'photo.jpg',
+        autoNumberDuplicates: false,
+      },
+      'win32',
+    );
+    assert.strictEqual(unchangedDuplicate.errorCount, 2);
+    assert.deepStrictEqual(
+      unchangedDuplicate.items.map((item) => item.status),
+      ['duplicate', 'duplicate'],
+    );
+
+    const explicitSecond = planRenames(
+      [
+        file('a.jpg', { media: { writeKind: 'image', camera: 'photo' } }),
+        file('b.jpg', { media: { writeKind: 'image', camera: 'photo' } }),
+        file('c.jpg', { media: { writeKind: 'image', camera: 'photo (2)' } }),
+      ],
+      'C:\\Photos',
+      {
+        ...defaultRenameConfig,
+        template: '[media.camera][.ext]',
+        autoNumberDuplicates: true,
+      },
+      'win32',
+    );
+    assert.strictEqual(explicitSecond.errorCount, 0);
+    assert.deepStrictEqual(
+      explicitSecond.items.map((item) => item.newName),
+      ['photo.jpg', 'photo (3).jpg', 'photo (2).jpg'],
+    );
+
+    const invalidSkipsCurrent = planRenames(
+      [
+        file('a.jpg', { media: { writeKind: 'image', camera: 'photo' } }),
+        file('b.jpg', { media: { writeKind: 'image', camera: 'photo' } }),
+        file('photo (2).jpg', { media: { writeKind: 'image', camera: 'CON' } }),
+      ],
+      'C:\\Photos',
+      {
+        ...defaultRenameConfig,
+        template: '[media.camera][.ext]',
+        autoNumberDuplicates: true,
+      },
+      'win32',
+    );
+    assert.strictEqual(invalidSkipsCurrent.errorCount, 1);
+    assert.deepStrictEqual(
+      invalidSkipsCurrent.items.map((item) => [item.newName, item.status]),
+      [
+        ['photo.jpg', 'rename'],
+        ['photo (3).jpg', 'rename'],
+        ['CON.jpg', 'invalid'],
+      ],
+    );
+
+    const invalidTargetCollision = planRenames(
+      [
+        file('a.jpg', { media: { writeKind: 'image', camera: 'taken' } }),
+        file('taken.jpg', { media: { writeKind: 'image', camera: 'CON' } }),
+      ],
+      'C:\\Photos',
+      {
+        ...defaultRenameConfig,
+        template: '[media.camera][.ext]',
+        autoNumberDuplicates: false,
+      },
+      'win32',
+    );
+    assert.strictEqual(invalidTargetCollision.errorCount, 2);
+    assert.deepStrictEqual(
+      invalidTargetCollision.items.map((item) => item.status),
+      ['duplicate', 'invalid'],
+    );
+  });
+
+  test('preserves literal backslashes in POSIX rootFolder and strips Windows drive or UNC roots in parent tokens', () => {
+    const posixBackslash = planRenames(
+      [file('shot.jpg')],
+      '/home/user/a\\b',
+      {
+        ...defaultRenameConfig,
+        template: '[parent]_[name][.ext]',
+      },
+      'linux',
+    );
+    assert.strictEqual(posixBackslash.items[0].newName, 'a\\b_shot.jpg');
+
+    const winDriveRoot = planRenames(
+      [file('shot.jpg')],
+      'C:\\',
+      {
+        ...defaultRenameConfig,
+        template: '[parent][name][.ext]',
+      },
+      'win32',
+    );
+    assert.strictEqual(winDriveRoot.errorCount, 0);
+    assert.strictEqual(winDriveRoot.items[0].newName, 'shot.jpg');
+
+    const winDepthTwo = planRenames(
+      [file('shot.jpg')],
+      'C:\\Photos',
+      {
+        ...defaultRenameConfig,
+        template: '[parent:2][parent]_[name][.ext]',
+      },
+      'win32',
+    );
+    assert.strictEqual(winDepthTwo.errorCount, 0);
+    assert.strictEqual(winDepthTwo.items[0].newName, 'Photos_shot.jpg');
+
+    for (const root of [
+      '\\\\?\\C:\\Photos',
+      '//./C:/Photos',
+      '\\\\server\\share\\Photos',
+      '\\\\?\\UNC\\server\\share\\Photos',
+      '//?/UNC/server/share/Photos',
+      '//./UNC/server/share/Photos',
+    ]) {
+      const plan = planRenames(
+        [file('shot.jpg')],
+        root,
+        {
+          ...defaultRenameConfig,
+          template: '[parent:3][parent:2][parent]_[name][.ext]',
+        },
+        'win32',
+      );
+      assert.strictEqual(plan.errorCount, 0);
+      assert.strictEqual(plan.items[0].newName, 'Photos_shot.jpg');
+    }
+
+    assert.strictEqual(
+      parentNameOf('\\\\?\\UNC\\server\\share', 'shot.jpg', 1, 'win32'),
+      '',
+    );
+    assert.strictEqual(parentNameOf('C:\\Photos', 'shot.jpg', 0, 'win32'), '');
+    assert.strictEqual(parentNameOf('C:\\Photos', 'shot.jpg', -1, 'win32'), '');
+    assert.strictEqual(
+      parentNameOf('C:\\Photos', 'shot.jpg', 1.5, 'win32'),
+      '',
+    );
+    assert.strictEqual(
+      parentNameOf('C:\\Photos', 'shot.jpg', Number.NaN, 'win32'),
+      '',
     );
   });
 });

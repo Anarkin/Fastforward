@@ -477,6 +477,8 @@ export function planRenames(
   const finalNames: string[] = draft.map((entry) => entry.produced);
   const seenPerFolder = new Map<string, number[]>();
   const reservedKeys = new Set<string>();
+  const plannedKeys = new Set<string>();
+  const fixedIndexes = new Set<number>();
   const recordSeen = (key: string, index: number): void => {
     const list = seenPerFolder.get(key);
     if (list === undefined) {
@@ -488,35 +490,44 @@ export function planRenames(
 
   for (let i = 0; i < draft.length; i++) {
     const entry = draft[i];
-    if (entry.loadingMedia || entry.missingMedia || entry.missingDate) {
-      const skippedKey = `${entry.dirKey}\0${keyForPlatform(entry.file.name, platform)}`;
-      reservedKeys.add(skippedKey);
-      recordSeen(skippedKey, i);
+    const candidate = finalNames[i];
+    const staysOnDisk =
+      entry.loadingMedia ||
+      entry.missingMedia ||
+      entry.missingDate ||
+      nameProblem(candidate, platform) !== undefined ||
+      candidate === entry.file.name;
+    if (staysOnDisk) {
+      const currentKey = `${entry.dirKey}\0${keyForPlatform(entry.file.name, platform)}`;
+      fixedIndexes.add(i);
+      reservedKeys.add(currentKey);
+      recordSeen(currentKey, i);
+    } else {
+      plannedKeys.add(
+        `${entry.dirKey}\0${keyForPlatform(candidate, platform)}`,
+      );
     }
   }
 
   for (let i = 0; i < draft.length; i++) {
+    if (fixedIndexes.has(i)) {
+      continue;
+    }
     const entry = draft[i];
-    if (entry.loadingMedia || entry.missingMedia || entry.missingDate) {
-      continue;
-    }
     const candidate = finalNames[i];
-    if (nameProblem(candidate, platform) !== undefined) {
-      continue;
-    }
     const folderAndName = `${entry.dirKey}\0${keyForPlatform(candidate, platform)}`;
     if (config.autoNumberDuplicates && reservedKeys.has(folderAndName)) {
       const { stem, dotExt } = splitStemAndExt(candidate, entry.file.folder);
       let suffix = 2;
       let unique = `${stem} (${suffix})${dotExt}`;
-      while (
-        reservedKeys.has(`${entry.dirKey}\0${keyForPlatform(unique, platform)}`)
-      ) {
+      let uniqueKey = `${entry.dirKey}\0${keyForPlatform(unique, platform)}`;
+      while (reservedKeys.has(uniqueKey) || plannedKeys.has(uniqueKey)) {
         suffix++;
         unique = `${stem} (${suffix})${dotExt}`;
+        uniqueKey = `${entry.dirKey}\0${keyForPlatform(unique, platform)}`;
       }
       finalNames[i] = unique;
-      reservedKeys.add(`${entry.dirKey}\0${keyForPlatform(unique, platform)}`);
+      reservedKeys.add(uniqueKey);
       continue;
     }
     reservedKeys.add(folderAndName);

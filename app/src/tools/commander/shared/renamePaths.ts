@@ -175,14 +175,47 @@ export function remapRelative(
   return current;
 }
 
+function rootSegmentsOf(
+  rootFolder: string,
+  platform: string | undefined,
+): string[] {
+  const splitPattern = platform === 'win32' ? /[\\/]+/ : /\/+/;
+  if (platform !== 'win32') {
+    return rootFolder.split(splitPattern).filter(Boolean);
+  }
+  let rest = rootFolder;
+  const extendedUnc = /^[\\/]{2}[?.][\\/]UNC[\\/]+[^\\/]+[\\/]+[^\\/]+/i.exec(
+    rest,
+  );
+  if (extendedUnc !== null) {
+    rest = rest.slice(extendedUnc[0].length);
+  } else {
+    const extendedDrive = /^[\\/]{2}[?.][\\/][A-Za-z]:/.exec(rest);
+    if (extendedDrive !== null) {
+      rest = rest.slice(extendedDrive[0].length);
+    } else {
+      const uncRoot = /^[\\/]{2}[^\\/]+[\\/]+[^\\/]+/.exec(rest);
+      if (uncRoot !== null) {
+        rest = rest.slice(uncRoot[0].length);
+      } else {
+        rest = rest.replace(/^[A-Za-z]:/, '');
+      }
+    }
+  }
+  return rest.split(splitPattern).filter(Boolean);
+}
+
 export function parentNameOf(
   rootFolder: string,
   relative: string,
   depth = 1,
   platform?: string,
 ): string {
+  if (!Number.isInteger(depth) || depth < 1) {
+    return '';
+  }
   const splitPattern = platform === 'win32' ? /[\\/]+/ : /\/+/;
-  const rootParts = rootFolder.split(/[\\/]+/).filter(Boolean);
+  const rootParts = rootSegmentsOf(rootFolder, platform);
   const relDir = relativeDirOf(relative, platform);
   const relParts =
     relDir === '' ? [] : relDir.split(splitPattern).filter(Boolean);
