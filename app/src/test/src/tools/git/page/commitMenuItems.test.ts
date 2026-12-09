@@ -43,6 +43,8 @@ function remoteContext(
 function refContext(overrides: Partial<RefMenuContext> = {}): RefMenuContext {
   return {
     deletingRemote: [],
+    headCommit: hash,
+    operating: false,
     openCreateBranch: noop,
     openCreateTag: noop,
     openRenameBranch: noop,
@@ -65,10 +67,10 @@ function remoteStates(items: readonly ContextMenuItem[]) {
 }
 
 function refStates(items: readonly ContextMenuItem[]) {
-  const create = items[7];
-  const rename = items[8];
-  const separatorBeforeDelete = items[9];
-  const remove = items[10];
+  const create = items[13];
+  const rename = items[14];
+  const separatorBeforeDelete = items[15];
+  const remove = items[16];
   assert.ok(create !== undefined && !('separator' in create));
   assert.ok(rename !== undefined && !('separator' in rename));
   assert.ok(

@@ -7,6 +7,8 @@ export const operationStatePaths = [
   'MERGE_HEAD',
   'rebase-merge',
   'rebase-apply/rebasing',
+  'CHERRY_PICK_HEAD',
+  'REVERT_HEAD',
 ] as const;
 
 export type FinishOperationResult =
@@ -22,11 +24,18 @@ function exists(file: string): Promise<boolean> {
 export function inProgressFromStates(
   states: readonly boolean[],
 ): InProgressKind | undefined {
-  const [hasMerge, hasRebaseMerge, hasRebaseApply] = states;
+  const [hasMerge, hasRebaseMerge, hasRebaseApply, hasCherryPick, hasRevert] =
+    states;
   if (hasRebaseMerge || hasRebaseApply) {
     return 'rebase';
   }
-  return hasMerge ? 'merge' : undefined;
+  if (hasMerge) {
+    return 'merge';
+  }
+  if (hasCherryPick) {
+    return 'cherry-pick';
+  }
+  return hasRevert ? 'revert' : undefined;
 }
 
 export async function readInProgressInDir(
@@ -89,14 +98,16 @@ export async function finishOperation(
       runsUserCode: true,
       writes: true,
       writesRefs: true,
+      env: { LANGUAGE: 'C' },
     });
     return 'done';
   }
   if (step === 'abort') {
-    await runGit(gitPath, root, ['rebase', '--abort'], {
+    await runGit(gitPath, root, [kind, '--abort'], {
       runsUserCode: true,
       writes: true,
       writesRefs: true,
+      env: { LANGUAGE: 'C' },
     });
     return 'done';
   }
@@ -105,22 +116,23 @@ export async function finishOperation(
   }
   const flag = step === 'continue' ? '--continue' : '--skip';
   try {
-    await runGit(gitPath, root, ['rebase', flag], {
-      env: { GIT_EDITOR: ':' },
+    await runGit(gitPath, root, [kind, flag], {
+      env: { GIT_EDITOR: ':', LANGUAGE: 'C' },
       runsUserCode: true,
       writes: true,
       writesRefs: true,
       includeStdoutOnError: true,
     });
-    return (await hasUnmergedEntries(gitPath, root))
-      ? 'autostashConflicts'
-      : 'done';
+    if (kind === 'rebase' && (await hasUnmergedEntries(gitPath, root))) {
+      return 'autostashConflicts';
+    }
+    return 'done';
   } catch (error) {
     const unmerged = await hasUnmergedEntries(gitPath, root);
-    if (unmerged && (await readInProgress(gitPath, root)) === 'rebase') {
+    if (unmerged && (await readInProgress(gitPath, root)) === kind) {
       return 'conflicts';
     }
-    if (unmerged) {
+    if (kind === 'rebase' && unmerged) {
       return 'autostashConflicts';
     }
     throw error;

@@ -13,6 +13,24 @@ import {
 } from './sentences';
 import { brand } from './brand';
 
+type OperationName = 'merge' | 'rebase' | 'cherry-pick' | 'revert';
+
+type StepOperationName = Exclude<OperationName, 'merge'>;
+
+function byOperation<T>(
+  kind: OperationName,
+  choices: Readonly<Record<OperationName, T>>,
+): T {
+  return choices[kind];
+}
+
+function byStepOperation<T>(
+  kind: StepOperationName,
+  choices: Readonly<Record<StepOperationName, T>>,
+): T {
+  return choices[kind];
+}
+
 interface ElapsedSentences {
   readonly now: string;
   readonly minutes: (count: number) => string;
@@ -671,6 +689,11 @@ export const strings = {
     unstage: 'Unstage',
     stageAll: 'Stage All',
     unstageAll: 'Unstage All',
+    markResolved: 'Mark Resolved',
+    useOurs: 'Use Ours (current)',
+    useTheirs: 'Use Theirs (incoming)',
+    useOursRebase: 'Use Ours (target)',
+    useTheirsRebase: 'Use Theirs (replayed)',
     discard: 'Discard...',
     discardAll: 'Discard All...',
     pathMenu: 'Path Menu',
@@ -883,10 +906,13 @@ export const strings = {
     message: 'Message',
     messagePlaceholder: 'Optional tag message',
     checkout: 'Check out',
-    checkoutBlockedByOperation: (kind: 'merge' | 'rebase') =>
-      kind === 'merge'
-        ? 'Finish or abort the merge before checking out'
-        : 'Finish or abort the rebase before checking out',
+    checkoutBlockedByOperation: (kind: OperationName) =>
+      byOperation(kind, {
+        merge: 'Finish or abort the merge before checking out',
+        rebase: 'Finish or abort the rebase before checking out',
+        'cherry-pick': 'Finish or abort the cherry-pick before checking out',
+        revert: 'Finish or abort the revert before checking out',
+      }),
     create: 'Create',
     creating: 'Creating...',
     rename: 'Rename',
@@ -961,10 +987,13 @@ export const strings = {
     nothingToStash: 'There are no matching changes to stash.',
     unbornHead: 'Make an initial commit before stashing.',
     conflictsPreventStash: 'Resolve conflicts before stashing.',
-    operationPreventsStash: (kind: 'merge' | 'rebase') =>
-      kind === 'merge'
-        ? 'Finish or abort the merge before stashing.'
-        : 'Finish or abort the rebase before stashing.',
+    operationPreventsStash: (kind: OperationName) =>
+      byOperation(kind, {
+        merge: 'Finish or abort the merge before stashing.',
+        rebase: 'Finish or abort the rebase before stashing.',
+        'cherry-pick': 'Finish or abort the cherry-pick before stashing.',
+        revert: 'Finish or abort the revert before stashing.',
+      }),
     noChanges: 'There are no uncommitted changes to stash',
     noStagedChanges: 'There are no staged changes to stash',
     summary: (
@@ -1035,6 +1064,73 @@ export const strings = {
     stashAndSwitch: 'Stash & Switch',
     stashSwitchAndPop: 'Stash, Switch & Pop',
   },
+  historyMenu: {
+    merge: 'Merge',
+    mergeDefault: 'Merge...',
+    mergeNoFf: 'Merge (no fast-forward)...',
+    mergeSquash: 'Squash...',
+    rebase: 'Rebase',
+    rebaseDefault: 'Rebase...',
+    rebaseAutostash: 'Rebase (autostash)...',
+    cherryPick: 'Cherry-pick...',
+    revert: 'Revert...',
+    reset: 'Reset',
+    resetSoft: 'Reset (soft)...',
+    resetMixed: 'Reset (mixed)...',
+    resetHard: 'Reset (hard)...',
+  },
+  historyConfirm: {
+    mergeTitle: 'Merge',
+    mergeNoFfTitle: 'Merge Without Fast-Forward',
+    mergeSquashTitle: 'Squash Merge',
+    mergeMessage: 'Merge these changes into the current branch?',
+    mergeNoFfMessage:
+      'Merge these changes into the current branch with a merge commit?',
+    mergeSquashMessage:
+      'Squash these changes into staged edits in the working tree without committing?',
+    mergeConfirm: 'Merge',
+    mergeSquashConfirm: 'Squash',
+    mergeLines: (current: Value, source: Value): Line[] => [
+      labeled('Into', current),
+      labeled('From', source),
+    ],
+    rebaseTitle: 'Rebase',
+    rebaseAutostashTitle: 'Rebase (Autostash)',
+    rebaseMessage: 'Rebase the current branch onto this commit?',
+    rebaseAutostashMessage:
+      'Stash local changes, rebase the current branch onto this commit, and reapply them?',
+    rebaseConfirm: 'Rebase',
+    rebaseLines: (current: Value, onto: Value): Line[] => [
+      labeled('Branch', current),
+      labeled('Onto', onto),
+    ],
+    cherryPickTitle: 'Cherry-Pick',
+    cherryPickMessage: 'Apply this commit onto the current branch?',
+    cherryPickConfirm: 'Cherry-Pick',
+    revertTitle: 'Revert',
+    revertMessage:
+      'Create a new commit that undoes the changes of this commit?',
+    revertConfirm: 'Revert',
+    commitLines: (current: Value, commit: Value): Line[] => [
+      labeled('Onto', current),
+      labeled('Commit', commit),
+    ],
+    resetSoftTitle: 'Reset (Soft)',
+    resetMixedTitle: 'Reset (Mixed)',
+    resetHardTitle: 'Reset (Hard)',
+    resetSoftMessage:
+      'Move HEAD to this commit? Differences from the current commit will stay staged.',
+    resetMixedMessage:
+      'Move HEAD to this commit? Differences from the current commit will be kept as unstaged changes.',
+    resetHardMessage:
+      "Move HEAD to this commit and discard all uncommitted tracked changes? Untracked files are kept, and discarded changes can't be undone.",
+    resetConfirm: 'Reset',
+    resetHardConfirm: 'Reset Hard',
+    resetLines: (current: Value, to: Value): Line[] => [
+      labeled('Current', current),
+      labeled('To', to),
+    ],
+  },
   remoteConfirm: {
     forcePushTitle: 'Force Push',
     forcePushNoLeaseTitle: 'Force Push (Without Lease)',
@@ -1063,16 +1159,53 @@ export const strings = {
     abortRebaseMessage:
       'Abort this rebase and return the branch to where it started?',
     abortRebaseConfirm: 'Abort Rebase',
+    skipCherryPickTitle: 'Skip Cherry-Pick',
+    skipCherryPickMessage:
+      "Skip the current commit and end this cherry-pick? Its changes won't be included.",
+    skipCherryPickConfirm: 'Skip Commit',
+    abortCherryPickTitle: 'Abort Cherry-Pick',
+    abortCherryPickMessage:
+      'Abort this cherry-pick and return the working tree to where it started?',
+    abortCherryPickConfirm: 'Abort Cherry-Pick',
+    skipRevertTitle: 'Skip Revert',
+    skipRevertMessage:
+      "Skip the current commit and end this revert? Its changes won't be undone.",
+    skipRevertConfirm: 'Skip Commit',
+    abortRevertTitle: 'Abort Revert',
+    abortRevertMessage:
+      'Abort this revert and return the working tree to where it started?',
+    abortRevertConfirm: 'Abort Revert',
   },
   operation: {
     continueFace: 'Continue',
     skipFace: 'Skip',
     abortFace: 'Abort',
-    continueRebase: 'Continue the rebase with the resolved files',
-    continueBlocked: 'Resolve all conflicts before continuing the rebase',
-    skipRebase: 'Skip this commit and continue the rebase',
-    abortRebase: 'Abort the rebase and restore the branch',
-    abortMerge: 'Abort the merge and restore the working tree',
+    continueOperation: (kind: StepOperationName) =>
+      byStepOperation(kind, {
+        rebase: 'Continue the rebase with the resolved files',
+        'cherry-pick': 'Continue the cherry-pick with the resolved files',
+        revert: 'Continue the revert with the resolved files',
+      }),
+    continueBlocked: (kind: StepOperationName) =>
+      byStepOperation(kind, {
+        rebase: 'Resolve all conflicts before continuing the rebase',
+        'cherry-pick':
+          'Resolve all conflicts before continuing the cherry-pick',
+        revert: 'Resolve all conflicts before continuing the revert',
+      }),
+    skipOperation: (kind: StepOperationName) =>
+      byStepOperation(kind, {
+        rebase: 'Skip this commit and continue the rebase',
+        'cherry-pick': 'Skip this commit and end the cherry-pick',
+        revert: 'Skip this commit and end the revert',
+      }),
+    abortOperation: (kind: OperationName) =>
+      byOperation(kind, {
+        merge: 'Abort the merge and restore the working tree',
+        rebase: 'Abort the rebase and restore the branch',
+        'cherry-pick': 'Abort the cherry-pick and restore the working tree',
+        revert: 'Abort the revert and restore the working tree',
+      }),
   },
   clone: {
     title: 'Clone a Repository',
@@ -2129,37 +2262,60 @@ export const strings = {
       sentence`Rebased ${named(local)} onto ${named(upstream)}, but reapplying your stashed changes hit conflicts`,
     rebaseAutostashConflicts:
       'Rebase finished, but reapplying your stashed changes hit conflicts',
-    rebaseNextConflicts:
-      'Rebase stopped with conflicts on the next commit. Resolve them and continue, or abort the rebase.',
-    operationInProgress: (kind: 'merge' | 'rebase') =>
-      kind === 'merge'
-        ? 'Finish or abort the merge in progress first'
-        : 'Finish or abort the rebase in progress first',
+    operationNextConflicts: (kind: StepOperationName) =>
+      byStepOperation(kind, {
+        rebase:
+          'Rebase stopped with conflicts on the next commit. Resolve them and continue, or abort the rebase.',
+        'cherry-pick':
+          'Cherry-pick stopped with conflicts on the next commit. Resolve them and continue, or abort.',
+        revert:
+          'Revert stopped with conflicts on the next commit. Resolve them and continue, or abort.',
+      }),
+    operationInProgress: (kind: OperationName) =>
+      byOperation(kind, {
+        merge: 'Finish or abort the merge in progress first',
+        rebase: 'Finish or abort the rebase in progress first',
+        'cherry-pick': 'Finish or abort the cherry-pick in progress first',
+        revert: 'Finish or abort the revert in progress first',
+      }),
     resolveConflictsBeforePull:
       'Resolve conflicts in the working tree before pulling',
     pullNeedsCheckout: (branch: string) =>
       sentence`Check out ${named(branch)} to merge or rebase it`,
-    cannotContinueWithConflicts:
-      'Resolve all conflicts before continuing the rebase',
+    cannotContinueWithConflicts: (kind: StepOperationName) =>
+      byStepOperation(kind, {
+        rebase: 'Resolve all conflicts before continuing the rebase',
+        'cherry-pick':
+          'Resolve all conflicts before continuing the cherry-pick',
+        revert: 'Resolve all conflicts before continuing the revert',
+      }),
     couldNotFinishOperation: (
-      kind: 'merge' | 'rebase',
+      kind: OperationName,
       step: 'continue' | 'skip' | 'abort',
       reason: string,
-    ) => {
-      if (kind === 'merge') {
-        return `Couldn't abort the merge. ${reason}`;
-      }
-      switch (step) {
-        case 'continue':
-          return `Couldn't continue the rebase. ${reason}`;
-        case 'skip':
-          return `Couldn't skip the rebase commit. ${reason}`;
-        case 'abort':
-          return `Couldn't abort the rebase. ${reason}`;
-        default:
-          return step satisfies never;
-      }
-    },
+    ) =>
+      byOperation(kind, {
+        merge: {
+          continue: `Couldn't continue the merge. ${reason}`,
+          skip: `Couldn't skip the merge commit. ${reason}`,
+          abort: `Couldn't abort the merge. ${reason}`,
+        },
+        rebase: {
+          continue: `Couldn't continue the rebase. ${reason}`,
+          skip: `Couldn't skip the rebase commit. ${reason}`,
+          abort: `Couldn't abort the rebase. ${reason}`,
+        },
+        'cherry-pick': {
+          continue: `Couldn't continue the cherry-pick. ${reason}`,
+          skip: `Couldn't skip the cherry-pick commit. ${reason}`,
+          abort: `Couldn't abort the cherry-pick. ${reason}`,
+        },
+        revert: {
+          continue: `Couldn't continue the revert. ${reason}`,
+          skip: `Couldn't skip the revert commit. ${reason}`,
+          abort: `Couldn't abort the revert. ${reason}`,
+        },
+      })[step],
     couldNotPull: (reason: string) => `Couldn't pull. ${reason}`,
     checkedOutElsewhere: (branch: string) =>
       sentence`${named(branch)} is checked out in another worktree, so pull it there`,
@@ -2270,6 +2426,39 @@ export const strings = {
       sentence`Switched to ${ref}, but couldn't reapply ${named(stash)}, so it was kept. ${reason}`,
     stashRollbackKept: (stash: string) =>
       sentence`Your stashed changes were kept in ${named(stash)}`,
+    noHeadCommit: 'Make an initial commit first',
+    resolveConflictsFirst: 'Resolve conflicts in the working tree first',
+    noRefForOperation: (name: string) =>
+      sentence`${named(name)} doesn't exist anymore`,
+    alreadyUpToDate: (ref: Value) => sentence`Already up to date with ${ref}`,
+    squashedChanges: (ref: Value) =>
+      sentence`Squashed ${ref} into staged changes. Commit when ready.`,
+    mergeConflicts: (ref: Value) =>
+      sentence`Merging ${ref} stopped with conflicts. Resolve them and commit, or abort the merge.`,
+    squashConflicts: (ref: Value) =>
+      sentence`Squashing ${ref} stopped with conflicts. Resolve them and commit.`,
+    couldNotMerge: (ref: Value, reason: Sentence) =>
+      sentence`Couldn't merge ${ref}. ${reason}`,
+    rebaseConflicts: (ref: Value) =>
+      sentence`Rebasing onto ${ref} stopped with conflicts. Resolve them and continue, or abort the rebase.`,
+    rebaseOntoAutostashConflicts: (ref: Value) =>
+      sentence`Rebased onto ${ref}, but reapplying your stashed changes hit conflicts`,
+    couldNotRebase: (ref: Value, reason: Sentence) =>
+      sentence`Couldn't rebase onto ${ref}. ${reason}`,
+    cherryPickConflicts: (ref: Value) =>
+      sentence`Cherry-picking ${ref} stopped with conflicts. Resolve them and continue, or abort.`,
+    couldNotCherryPick: (ref: Value, reason: Sentence) =>
+      sentence`Couldn't cherry-pick ${ref}. ${reason}`,
+    revertConflicts: (ref: Value) =>
+      sentence`Reverting ${ref} stopped with conflicts. Resolve them and continue, or abort.`,
+    couldNotRevert: (ref: Value, reason: Sentence) =>
+      sentence`Couldn't revert ${ref}. ${reason}`,
+    couldNotReset: (ref: Value, reason: Sentence) =>
+      sentence`Couldn't reset to ${ref}. ${reason}`,
+    couldNotResolveConflict: (file: string, reason: Sentence) =>
+      sentence`Couldn't resolve conflict in ${namedFile(file)}. ${reason}`,
+    cannotResolveSubmodule: (file: string) =>
+      sentence`${namedFile(file)} is a submodule, so ours and theirs can't be applied automatically`,
     upToDate: (version: string) => `${brand.name} ${version} is up to date`,
     downloadingUpdate: (version: string) =>
       `Downloading ${brand.name} ${version}`,
@@ -2563,7 +2752,7 @@ export const strings = {
     rebasedUpstream: (local: string, remote: string) =>
       `Rebased ${local} onto ${remote}`,
     operationFailed: (
-      kind: 'merge' | 'rebase',
+      kind: OperationName,
       step: 'continue' | 'skip' | 'abort',
     ) => `Running git ${kind} --${step} failed`,
     fastForwardFailed: (local: string, remote: string) =>
@@ -2613,6 +2802,20 @@ export const strings = {
       `Creating branch ${branch} from ${stash} failed`,
     rollbackStashFailed: (stash: string) =>
       `Restoring ${stash} after checkout failed`,
+    mergedTarget: (ref: string) => `Merged ${ref}`,
+    squashedTarget: (ref: string) => `Squashed ${ref}`,
+    mergeFailed: (ref: string) => `Merging ${ref} failed`,
+    rebasedOnto: (ref: string) => `Rebased onto ${ref}`,
+    rebaseFailed: (ref: string) => `Rebasing onto ${ref} failed`,
+    cherryPicked: (commit: string) => `Cherry-picked ${commit}`,
+    cherryPickFailed: (commit: string) => `Cherry-picking ${commit} failed`,
+    revertedCommit: (commit: string) => `Reverted ${commit}`,
+    revertFailed: (commit: string) => `Reverting ${commit} failed`,
+    resetToCommit: (mode: 'soft' | 'mixed' | 'hard', commit: string) =>
+      `Reset (${mode}) to ${commit}`,
+    resetFailed: (commit: string) => `Resetting to ${commit} failed`,
+    resolveConflictFailed: (path: string) =>
+      `Resolving conflict in ${path} failed`,
     terminalHostStopped: (code: number) =>
       `The terminal process stopped with exit code ${code}`,
     terminalHost: (line: string) => `Terminal process: ${line}`,

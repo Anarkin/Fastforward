@@ -614,6 +614,8 @@ export function createGitStore(
           type: 'unstage',
           ...(paths === undefined ? {} : { paths }),
         }),
+      resolveConflict: (path, side) =>
+        postTab({ type: 'resolveConflict', path, side }),
       stageLines: ({ path, area, removed, added, oldBlob, newBlob }) =>
         postTab({
           type: 'stageLines',

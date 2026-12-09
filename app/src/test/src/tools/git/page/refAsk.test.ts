@@ -1,5 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
+import { named } from '../../../../../lib/shared/sentences';
 import { strings } from '../../../../../lib/shared/strings';
 import {
   refAskMessage,
@@ -154,5 +155,94 @@ suite('Ref confirmation helpers', () => {
       target: { kind: 'commit', hash },
       action: 'stash-and-pop',
     });
+  });
+
+  test('maps merge, rebase, cherry-pick, revert, and reset confirmations to dialog content and host messages', () => {
+    const hash = 'b'.repeat(40);
+    const current = named('main');
+
+    const squash = refConfirmContent({
+      kind: 'merge',
+      target: { kind: 'branch', name: 'feature' },
+      mode: 'squash',
+      current,
+    });
+    assert.strictEqual(squash.title, strings.historyConfirm.mergeSquashTitle);
+    assert.strictEqual(
+      squash.confirm,
+      strings.historyConfirm.mergeSquashConfirm,
+    );
+    assert.strictEqual(squash.lines.length, 2);
+    assert.deepStrictEqual(
+      refAskMessage({
+        kind: 'merge',
+        target: { kind: 'branch', name: 'feature' },
+        mode: 'squash',
+        current,
+      }),
+      {
+        type: 'merge',
+        target: { kind: 'branch', name: 'feature' },
+        mode: 'squash',
+      },
+    );
+
+    const rebase = refConfirmContent({
+      kind: 'rebase',
+      target: { kind: 'remote', name: 'origin/main' },
+      mode: 'autostash',
+      current,
+    });
+    assert.strictEqual(
+      rebase.title,
+      strings.historyConfirm.rebaseAutostashTitle,
+    );
+    assert.deepStrictEqual(
+      refAskMessage({
+        kind: 'rebase',
+        target: { kind: 'remote', name: 'origin/main' },
+        mode: 'autostash',
+        current,
+      }),
+      {
+        type: 'rebase',
+        target: { kind: 'remote', name: 'origin/main' },
+        mode: 'autostash',
+      },
+    );
+
+    const pick = refConfirmContent({
+      kind: 'cherryPick',
+      commit: hash,
+      current,
+    });
+    assert.strictEqual(pick.title, strings.historyConfirm.cherryPickTitle);
+    assert.deepStrictEqual(
+      refAskMessage({ kind: 'cherryPick', commit: hash, current }),
+      { type: 'cherryPick', commit: hash },
+    );
+
+    const revert = refConfirmContent({ kind: 'revert', commit: hash, current });
+    assert.strictEqual(revert.title, strings.historyConfirm.revertTitle);
+    assert.deepStrictEqual(
+      refAskMessage({ kind: 'revert', commit: hash, current }),
+      { type: 'revert', commit: hash },
+    );
+
+    const resetHard = refConfirmContent({
+      kind: 'reset',
+      commit: hash,
+      mode: 'hard',
+      current,
+    });
+    assert.strictEqual(resetHard.title, strings.historyConfirm.resetHardTitle);
+    assert.strictEqual(
+      resetHard.confirm,
+      strings.historyConfirm.resetHardConfirm,
+    );
+    assert.deepStrictEqual(
+      refAskMessage({ kind: 'reset', commit: hash, mode: 'hard', current }),
+      { type: 'reset', commit: hash, mode: 'hard' },
+    );
   });
 });

@@ -5,6 +5,7 @@ import type {
   Bookmark,
   ChangeArea,
   CheckoutTarget,
+  ConflictSide,
   Direction,
   GitToWebview,
   GitToWebviewOf,
@@ -188,6 +189,7 @@ export interface GitActions extends DiffActions, RefActions {
   readonly checkout: (target: CheckoutTarget) => void;
   readonly stage: (paths?: readonly string[]) => void;
   readonly unstage: (paths?: readonly string[]) => void;
+  readonly resolveConflict: (path: string, side: ConflictSide) => void;
   readonly stageLines: (ask: {
     readonly path: string;
     readonly area: ChangeArea;

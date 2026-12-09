@@ -39,6 +39,7 @@ import { Staging } from './staging';
 import { Committing } from './committing';
 import { RefManagement } from './refManagement';
 import { StashManagement } from './stashManagement';
+import { HistoryManagement } from './historyManagement';
 import { WorktreeQueue } from './worktreeQueue';
 import type { GitLocator } from './gitLocator';
 
@@ -210,6 +211,7 @@ export function buildParts(
   const remotes = new Remotes(remote, fetches, remoteTags);
   const refManagement = new RefManagement(remote, remoteTags);
   const stashManagement = new StashManagement(remote);
+  const historyManagement = new HistoryManagement(remote);
   const watching = new Watching(
     log,
     delays,
@@ -327,6 +329,7 @@ export function buildParts(
     committing,
     refManagement,
     stashManagement,
+    historyManagement,
     save,
   });
   return {

@@ -77,6 +77,22 @@ suite('Remote confirmations', () => {
       remoteConfirmContent({ kind: 'abortRebase' }).title,
       strings.remoteConfirm.abortRebaseTitle,
     );
+    assert.strictEqual(
+      remoteConfirmContent({ kind: 'skipCherryPick' }).title,
+      strings.remoteConfirm.skipCherryPickTitle,
+    );
+    assert.strictEqual(
+      remoteConfirmContent({ kind: 'abortCherryPick' }).title,
+      strings.remoteConfirm.abortCherryPickTitle,
+    );
+    assert.strictEqual(
+      remoteConfirmContent({ kind: 'skipRevert' }).title,
+      strings.remoteConfirm.skipRevertTitle,
+    );
+    assert.strictEqual(
+      remoteConfirmContent({ kind: 'abortRevert' }).title,
+      strings.remoteConfirm.abortRevertTitle,
+    );
   });
 
   test('always names the confirmed branch on force push messages and routes operation steps accurately', () => {
@@ -107,6 +123,26 @@ suite('Remote confirmations', () => {
     assert.deepStrictEqual(remoteAskMessage({ kind: 'abortRebase' }), {
       type: 'finishOperation',
       kind: 'rebase',
+      step: 'abort',
+    });
+    assert.deepStrictEqual(remoteAskMessage({ kind: 'skipCherryPick' }), {
+      type: 'finishOperation',
+      kind: 'cherry-pick',
+      step: 'skip',
+    });
+    assert.deepStrictEqual(remoteAskMessage({ kind: 'abortCherryPick' }), {
+      type: 'finishOperation',
+      kind: 'cherry-pick',
+      step: 'abort',
+    });
+    assert.deepStrictEqual(remoteAskMessage({ kind: 'skipRevert' }), {
+      type: 'finishOperation',
+      kind: 'revert',
+      step: 'skip',
+    });
+    assert.deepStrictEqual(remoteAskMessage({ kind: 'abortRevert' }), {
+      type: 'finishOperation',
+      kind: 'revert',
       step: 'abort',
     });
   });

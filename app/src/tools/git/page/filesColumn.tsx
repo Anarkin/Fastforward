@@ -104,6 +104,7 @@ export function Files() {
     keepFilesScroll,
     stage,
     unstage,
+    resolveConflict,
     askDiscard,
     askRemote,
     finishOperation,
@@ -317,8 +318,10 @@ export function Files() {
         root,
         files,
         staged,
+        inProgress,
         stage,
         unstage,
+        resolveConflict,
         askDiscard,
         showMenu,
         openPathMenu,
@@ -367,33 +370,53 @@ export function Files() {
           ? strings.stash.noChanges
           : strings.stash.open;
   const start =
-    hash !== workingTreeHash ? undefined : inProgress === 'rebase' ? (
+    hash !== workingTreeHash ? undefined : inProgress === 'rebase' ||
+      inProgress === 'cherry-pick' ||
+      inProgress === 'revert' ? (
       <>
         <button
           className="nav-button worded"
           {...labelTip(
             hasConflicts
-              ? strings.operation.continueBlocked
-              : strings.operation.continueRebase,
+              ? strings.operation.continueBlocked(inProgress)
+              : strings.operation.continueOperation(inProgress),
           )}
           disabled={hasConflicts || operating}
-          onClick={() => finishOperation('rebase', 'continue')}
+          onClick={() => finishOperation(inProgress, 'continue')}
         >
           {strings.operation.continueFace}
         </button>
         <button
           className="nav-button worded"
-          {...labelTip(strings.operation.skipRebase)}
+          {...labelTip(strings.operation.skipOperation(inProgress))}
           disabled={operating}
-          onClick={() => askRemote({ kind: 'skipRebase' })}
+          onClick={() =>
+            askRemote({
+              kind:
+                inProgress === 'rebase'
+                  ? 'skipRebase'
+                  : inProgress === 'cherry-pick'
+                    ? 'skipCherryPick'
+                    : 'skipRevert',
+            })
+          }
         >
           {strings.operation.skipFace}
         </button>
         <button
           className="nav-button worded"
-          {...labelTip(strings.operation.abortRebase)}
+          {...labelTip(strings.operation.abortOperation(inProgress))}
           disabled={operating}
-          onClick={() => askRemote({ kind: 'abortRebase' })}
+          onClick={() =>
+            askRemote({
+              kind:
+                inProgress === 'rebase'
+                  ? 'abortRebase'
+                  : inProgress === 'cherry-pick'
+                    ? 'abortCherryPick'
+                    : 'abortRevert',
+            })
+          }
         >
           {strings.operation.abortFace}
         </button>
@@ -410,7 +433,7 @@ export function Files() {
         </button>
         <button
           className="nav-button worded"
-          {...labelTip(strings.operation.abortMerge)}
+          {...labelTip(strings.operation.abortOperation('merge'))}
           disabled={committing || operating}
           onClick={() => askRemote({ kind: 'abortMerge' })}
         >

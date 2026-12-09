@@ -24,6 +24,7 @@ import type { Staging } from './staging';
 import type { Committing } from './committing';
 import type { RefManagement } from './refManagement';
 import type { StashManagement } from './stashManagement';
+import type { HistoryManagement } from './historyManagement';
 
 export interface GitMessageDeps {
   readonly storage: GitStorage;
@@ -49,6 +50,7 @@ export interface GitMessageDeps {
   readonly committing: Committing;
   readonly refManagement: RefManagement;
   readonly stashManagement: StashManagement;
+  readonly historyManagement: HistoryManagement;
   readonly save: (saving: Promise<void>) => void;
 }
 
@@ -219,6 +221,7 @@ export class GitMessages {
       committing,
       refManagement,
       stashManagement,
+      historyManagement,
     } = this.deps;
     const context = await contexts.context(session);
     if (!context) {
@@ -283,6 +286,7 @@ export class GitMessages {
       case 'stageLines':
       case 'discard':
       case 'discardLines':
+      case 'resolveConflict':
         await staging.receive(context, message);
         break;
       case 'loadCommitInfo':
@@ -305,6 +309,13 @@ export class GitMessages {
       case 'stashBranch':
       case 'carryCheckout':
         await stashManagement.receive(context, message, picked);
+        break;
+      case 'merge':
+      case 'rebase':
+      case 'cherryPick':
+      case 'revert':
+      case 'reset':
+        await historyManagement.receive(context, message, picked);
         break;
       case 'viewFile':
         await fileViews.viewFile(

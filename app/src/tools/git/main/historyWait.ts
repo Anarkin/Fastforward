@@ -29,6 +29,12 @@ export function needsNoWholeHistory(
     case 'dropStash':
     case 'stashBranch':
     case 'carryCheckout':
+    case 'merge':
+    case 'rebase':
+    case 'cherryPick':
+    case 'revert':
+    case 'reset':
+    case 'resolveConflict':
     case 'prefetchDiff':
     case 'prefetchTexts':
     case 'stage':

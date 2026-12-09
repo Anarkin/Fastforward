@@ -56,14 +56,20 @@ export async function workingTreeFiles(
       ? sinceHead(gitPath, cwd, listing, signal)
       : undefined,
   ]);
-  const addedInConflict =
-    base === undefined && trackedChanges.some((file) => file.status === '?')
-      ? await withoutOurSide(gitPath, cwd, signal)
-      : new Set<string>();
+  const unmerged =
+    base === undefined && trackedChanges.some((file) => file.conflict === true)
+      ? await unmergedInfo(gitPath, cwd, signal)
+      : { addedInConflict: new Set<string>(), submodules: new Set<string>() };
+  const { addedInConflict, submodules: unmergedSubmodules } = unmerged;
   const changes = await Promise.all(
-    trackedChanges.map(async (file) =>
-      addedInConflict.has(file.path) ? addedOnDisk(file, cwd, measured) : file,
-    ),
+    trackedChanges.map(async (file) => {
+      const next = addedInConflict.has(file.path)
+        ? await addedOnDisk(file, cwd, measured)
+        : file;
+      return unmergedSubmodules.has(next.path)
+        ? { ...next, submodule: true as const }
+        : next;
+    }),
   );
   const tracked = new Set(trackedChanges.map((file) => file.path));
   const untracked = listedUntracked.filter((path) => !tracked.has(path));
@@ -109,7 +115,15 @@ export async function workingTreeFiles(
     all: all && {
       ...all,
       files: all.files.map((file) =>
-        conflicted.has(file.path) ? { ...file, conflict: true as const } : file,
+        conflicted.has(file.path) || unmergedSubmodules.has(file.path)
+          ? {
+              ...file,
+              ...(conflicted.has(file.path) ? { conflict: true as const } : {}),
+              ...(unmergedSubmodules.has(file.path)
+                ? { submodule: true as const }
+                : {}),
+            }
+          : file,
       ),
     },
   };
@@ -170,25 +184,39 @@ async function sinceHead(
   );
 }
 
-async function withoutOurSide(
+const gitlinkMode = '160000';
+
+async function unmergedInfo(
   gitPath: string,
   cwd: string,
   signal?: AbortSignal,
-): Promise<Set<string>> {
+): Promise<{
+  readonly addedInConflict: Set<string>;
+  readonly submodules: Set<string>;
+}> {
   const stages = new Map<string, Set<string>>();
+  const submodules = new Set<string>();
   for (const entry of splitNul(
     await runGit(gitPath, cwd, ['ls-files', '-u', '-z'], { signal }),
   )) {
     const tab = entry.indexOf('\t');
     if (tab !== -1) {
       const path = entry.slice(tab + 1);
-      const [, , stage = ''] = entry.slice(0, tab).split(' ');
+      const [mode = '', , stage = ''] = entry.slice(0, tab).split(' ');
+      if (mode === gitlinkMode) {
+        submodules.add(path);
+      }
       stages.set(path, (stages.get(path) ?? new Set()).add(stage));
     }
   }
-  return new Set(
-    [...stages].filter(([, staged]) => !staged.has('2')).map(([path]) => path),
-  );
+  return {
+    addedInConflict: new Set(
+      [...stages]
+        .filter(([path, staged]) => !staged.has('2') && !submodules.has(path))
+        .map(([path]) => path),
+    ),
+    submodules,
+  };
 }
 
 async function addedOnDisk(

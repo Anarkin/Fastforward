@@ -5,7 +5,12 @@ import type {
 import { wholePath } from '../../../lib/page/pathLooks';
 import type { PathMenuAsk } from '../../../lib/page/pathMenu';
 import { strings } from '../../../lib/shared/strings';
-import { workingTreeHash, type FileChange } from '../shared/protocol';
+import {
+  workingTreeHash,
+  type ConflictSide,
+  type FileChange,
+  type InProgressKind,
+} from '../shared/protocol';
 import {
   discardAllCounts,
   discardFolderCounts,
@@ -18,8 +23,10 @@ export interface FilesMenuContext {
   readonly root: string | undefined;
   readonly files: readonly FileChange[];
   readonly staged: readonly FileChange[] | undefined;
+  readonly inProgress: InProgressKind | undefined;
   readonly stage: (paths?: readonly string[]) => void;
   readonly unstage: (paths?: readonly string[]) => void;
+  readonly resolveConflict: (path: string, side: ConflictSide) => void;
   readonly askDiscard: (ask: DiscardAsk) => void;
   readonly showMenu: (menu: OpenMenu) => void;
   readonly openPathMenu: (ask: PathMenuAsk) => void;
@@ -81,7 +88,15 @@ function headerItems(
 
 function rowActions(
   look: Exclude<FileRowLook, { readonly kind: 'header' }>,
-  { hash, files, stage, unstage, askDiscard }: FilesMenuContext,
+  {
+    hash,
+    files,
+    inProgress,
+    stage,
+    unstage,
+    resolveConflict,
+    askDiscard,
+  }: FilesMenuContext,
 ): ContextMenuItem[] {
   if (hash !== workingTreeHash) {
     return [];
@@ -92,6 +107,42 @@ function rowActions(
     return [];
   }
   if (look.area === 'unstaged') {
+    if (look.kind === 'file' && look.change?.conflict === true) {
+      const canTakeSide =
+        look.change.submodule !== true && !look.path.endsWith('/');
+      return [
+        {
+          label: strings.files.markResolved,
+          onClick: () => stage([look.path]),
+        },
+        { separator: true },
+        {
+          label:
+            inProgress === 'rebase'
+              ? strings.files.useOursRebase
+              : strings.files.useOurs,
+          disabled: !canTakeSide,
+          ...(canTakeSide && {
+            onClick: () => resolveConflict(look.path, 'ours'),
+          }),
+        },
+        {
+          label:
+            inProgress === 'rebase'
+              ? strings.files.useTheirsRebase
+              : strings.files.useTheirs,
+          disabled: !canTakeSide,
+          ...(canTakeSide && {
+            onClick: () => resolveConflict(look.path, 'theirs'),
+          }),
+        },
+        { separator: true },
+        {
+          label: strings.files.discard,
+          disabled: true,
+        },
+      ];
+    }
     const actions: ContextMenuItem[] = [
       {
         label: strings.files.stage,
@@ -102,7 +153,6 @@ function rowActions(
     if (look.kind === 'file') {
       const canDiscard =
         look.change !== undefined &&
-        look.change.conflict !== true &&
         look.change.submodule !== true &&
         !look.path.endsWith('/');
       actions.push({

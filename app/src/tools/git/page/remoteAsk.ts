@@ -33,7 +33,11 @@ export type RemoteAsk =
     }
   | { readonly kind: 'abortMerge' }
   | { readonly kind: 'skipRebase' }
-  | { readonly kind: 'abortRebase' };
+  | { readonly kind: 'abortRebase' }
+  | { readonly kind: 'skipCherryPick' }
+  | { readonly kind: 'abortCherryPick' }
+  | { readonly kind: 'skipRevert' }
+  | { readonly kind: 'abortRevert' };
 
 export interface RemoteConfirm {
   readonly title: string;
@@ -78,6 +82,34 @@ export function remoteConfirmContent(ask: RemoteAsk): RemoteConfirm {
         lines: [],
         confirm: strings.remoteConfirm.abortRebaseConfirm,
       };
+    case 'skipCherryPick':
+      return {
+        title: strings.remoteConfirm.skipCherryPickTitle,
+        message: strings.remoteConfirm.skipCherryPickMessage,
+        lines: [],
+        confirm: strings.remoteConfirm.skipCherryPickConfirm,
+      };
+    case 'abortCherryPick':
+      return {
+        title: strings.remoteConfirm.abortCherryPickTitle,
+        message: strings.remoteConfirm.abortCherryPickMessage,
+        lines: [],
+        confirm: strings.remoteConfirm.abortCherryPickConfirm,
+      };
+    case 'skipRevert':
+      return {
+        title: strings.remoteConfirm.skipRevertTitle,
+        message: strings.remoteConfirm.skipRevertMessage,
+        lines: [],
+        confirm: strings.remoteConfirm.skipRevertConfirm,
+      };
+    case 'abortRevert':
+      return {
+        title: strings.remoteConfirm.abortRevertTitle,
+        message: strings.remoteConfirm.abortRevertMessage,
+        lines: [],
+        confirm: strings.remoteConfirm.abortRevertConfirm,
+      };
     default:
       return ask satisfies never;
   }
@@ -100,6 +132,14 @@ export function remoteAskMessage(ask: RemoteAsk): TabMessage {
       return { type: 'finishOperation', kind: 'rebase', step: 'skip' };
     case 'abortRebase':
       return { type: 'finishOperation', kind: 'rebase', step: 'abort' };
+    case 'skipCherryPick':
+      return { type: 'finishOperation', kind: 'cherry-pick', step: 'skip' };
+    case 'abortCherryPick':
+      return { type: 'finishOperation', kind: 'cherry-pick', step: 'abort' };
+    case 'skipRevert':
+      return { type: 'finishOperation', kind: 'revert', step: 'skip' };
+    case 'abortRevert':
+      return { type: 'finishOperation', kind: 'revert', step: 'abort' };
     default:
       return ask satisfies never;
   }

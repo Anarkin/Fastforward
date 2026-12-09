@@ -126,6 +126,18 @@ suite('Git message checks', () => {
         {
           type: 'finishOperation',
           root: '/repo',
+          kind: 'revert',
+          step: 'continue',
+        },
+        {
+          type: 'finishOperation',
+          root: '/repo',
+          kind: 'bisect',
+          step: 'abort',
+        },
+        {
+          type: 'finishOperation',
+          root: '/repo',
           kind: 'merge',
           step: 'retry',
         },
@@ -141,6 +153,8 @@ suite('Git message checks', () => {
         false,
         true,
         false,
+        true,
+        true,
         true,
         true,
         false,
@@ -376,6 +390,93 @@ suite('Git message checks', () => {
         true,
         true,
         false,
+        false,
+      ],
+    );
+  });
+
+  test('accepts only valid history operation and conflict resolution messages', () => {
+    const hash = 'a'.repeat(40);
+    assert.deepStrictEqual(
+      [
+        {
+          type: 'merge',
+          root: '/repo',
+          target: { kind: 'branch', name: 'feature' },
+          mode: 'default',
+        },
+        {
+          type: 'merge',
+          root: '/repo',
+          target: { kind: 'remote', name: 'origin/main' },
+          mode: 'squash',
+        },
+        {
+          type: 'merge',
+          root: '/repo',
+          target: { kind: 'remote-tag', name: 'origin/v1' },
+          mode: 'default',
+        },
+        {
+          type: 'merge',
+          root: '/repo',
+          target: { kind: 'branch', name: 'feature' },
+          mode: 'ff-only',
+        },
+        {
+          type: 'rebase',
+          root: '/repo',
+          target: { kind: 'commit', hash },
+          mode: 'autostash',
+        },
+        {
+          type: 'rebase',
+          root: '/repo',
+          target: { kind: 'tag', name: 'v1' },
+          mode: 'interactive',
+        },
+        { type: 'cherryPick', root: '/repo', commit: hash },
+        { type: 'cherryPick', root: '/repo', commit: 'x'.repeat(65) },
+        { type: 'revert', root: '/repo', commit: hash },
+        { type: 'revert', root: '/repo', commit: 42 },
+        { type: 'reset', root: '/repo', commit: hash, mode: 'soft' },
+        { type: 'reset', root: '/repo', commit: hash, mode: 'hard' },
+        { type: 'reset', root: '/repo', commit: hash, mode: 'keep' },
+        {
+          type: 'resolveConflict',
+          root: '/repo',
+          path: 'src/a.ts',
+          side: 'ours',
+        },
+        {
+          type: 'resolveConflict',
+          root: '/repo',
+          path: 'src/a.ts',
+          side: 'theirs',
+        },
+        {
+          type: 'resolveConflict',
+          root: '/repo',
+          path: 'src/a.ts',
+          side: 'both',
+        },
+      ].map(wellFormed),
+      [
+        true,
+        true,
+        false,
+        false,
+        true,
+        false,
+        true,
+        false,
+        true,
+        false,
+        true,
+        true,
+        false,
+        true,
+        true,
         false,
       ],
     );

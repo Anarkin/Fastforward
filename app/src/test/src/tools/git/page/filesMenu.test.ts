@@ -6,7 +6,10 @@ import type {
 } from '../../../../../lib/page/contextMenuItem';
 import type { PathMenuAsk } from '../../../../../lib/page/pathMenu';
 import { strings } from '../../../../../lib/shared/strings';
-import { workingTreeHash } from '../../../../../tools/git/shared/protocol';
+import {
+  workingTreeHash,
+  type ConflictSide,
+} from '../../../../../tools/git/shared/protocol';
 import type { DiscardAsk } from '../../../../../tools/git/page/discardAsk';
 import type { FileRowLook } from '../../../../../tools/git/page/fileRowLooks';
 import {
@@ -20,6 +23,7 @@ function harness(overrides: Partial<FilesMenuContext> = {}) {
   const pathAsks: PathMenuAsk[] = [];
   const staged: (readonly string[] | undefined)[] = [];
   const unstaged: (readonly string[] | undefined)[] = [];
+  const resolved: (readonly [string, ConflictSide])[] = [];
   const discards: DiscardAsk[] = [];
   const context: FilesMenuContext = {
     hash: workingTreeHash,
@@ -31,14 +35,16 @@ function harness(overrides: Partial<FilesMenuContext> = {}) {
       }),
     ],
     staged: [fileChange('src/a.ts')],
+    inProgress: undefined,
     stage: (paths) => staged.push(paths),
     unstage: (paths) => unstaged.push(paths),
+    resolveConflict: (path, side) => resolved.push([path, side]),
     askDiscard: (ask) => discards.push(ask),
     showMenu: (menu) => menus.push(menu),
     openPathMenu: (ask) => pathAsks.push(ask),
     ...overrides,
   };
-  return { context, menus, pathAsks, staged, unstaged, discards };
+  return { context, menus, pathAsks, staged, unstaged, resolved, discards };
 }
 
 const dummyPathItems: readonly ContextMenuItem[] = [
@@ -185,7 +191,8 @@ suite('Files column context menu', () => {
   });
 
   test('wraps the path menu under Path Menu for changed files and compacted folders, showing Discard only on unstaged non-conflicted items', () => {
-    const { context, pathAsks, staged, unstaged, discards } = harness();
+    const { context, pathAsks, staged, unstaged, resolved, discards } =
+      harness();
     const folderLook: FileRowLook = {
       kind: 'folder',
       key: 'unstaged:folder:app/src/test/src/tools/commander/main',
@@ -311,7 +318,80 @@ suite('Files column context menu', () => {
           : `${item.label}${item.disabled ? ':disabled' : ''}`,
       ),
       [
-        strings.files.stage,
+        strings.files.markResolved,
+        '---',
+        strings.files.useOurs,
+        strings.files.useTheirs,
+        '---',
+        `${strings.files.discard}:disabled`,
+        '---',
+        strings.files.pathMenu,
+      ],
+    );
+    if (!('separator' in conflictMenu[2])) {
+      conflictMenu[2].onClick?.();
+    }
+    if (!('separator' in conflictMenu[3])) {
+      conflictMenu[3].onClick?.();
+    }
+    assert.deepStrictEqual(resolved, [
+      ['conflict.ts', 'ours'],
+      ['conflict.ts', 'theirs'],
+    ]);
+
+    const rebaseConflict = harness({ inProgress: 'rebase' });
+    openFilesRowMenu(conflictFileLook, { x: 1, y: 2 }, rebaseConflict.context);
+    const rebaseItems =
+      rebaseConflict.pathAsks[0]?.within?.(dummyPathItems) ?? [];
+    assert.deepStrictEqual(
+      rebaseItems.map((item) =>
+        'separator' in item
+          ? '---'
+          : `${item.label}${item.disabled ? ':disabled' : ''}`,
+      ),
+      [
+        strings.files.markResolved,
+        '---',
+        strings.files.useOursRebase,
+        strings.files.useTheirsRebase,
+        '---',
+        `${strings.files.discard}:disabled`,
+        '---',
+        strings.files.pathMenu,
+      ],
+    );
+
+    const conflictSubmoduleLook: FileRowLook = {
+      kind: 'file',
+      key: 'unstaged:file:libs/conflict-sub',
+      area: 'unstaged',
+      selected: false,
+      name: 'conflict-sub',
+      path: 'libs/conflict-sub',
+      root: '/repo/libs',
+      depth: 1,
+      change: fileChange('libs/conflict-sub', {
+        conflict: true,
+        submodule: true,
+      }),
+    };
+    const subConflict = harness();
+    openFilesRowMenu(
+      conflictSubmoduleLook,
+      { x: 1, y: 2 },
+      subConflict.context,
+    );
+    assert.deepStrictEqual(
+      (subConflict.pathAsks[0]?.within?.(dummyPathItems) ?? []).map((item) =>
+        'separator' in item
+          ? '---'
+          : `${item.label}${item.disabled ? ':disabled' : ''}`,
+      ),
+      [
+        strings.files.markResolved,
+        '---',
+        `${strings.files.useOurs}:disabled`,
+        `${strings.files.useTheirs}:disabled`,
         '---',
         `${strings.files.discard}:disabled`,
         '---',

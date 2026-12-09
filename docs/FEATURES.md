@@ -567,24 +567,24 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 ### Merging and rewriting
 
-- 🟡 Operation in progress — Abort a merge or continue, skip, and abort a rebase from Working Tree
-- ❌ Merge
-- ❌ Squash merge
-- ❌ Rebase
+- ✅ Operation in progress — Abort a merge; continue, skip, or abort rebase, cherry-pick, and revert
+- ✅ Merge — Fast-forward or no-fast-forward merge from any commit or ref, with confirmation
+- ✅ Squash merge — Squashes changes into staged edits in Working Tree without committing
+- ✅ Rebase — Rebase onto any commit or ref, with optional autostash and confirmation
+- ✅ Cherry-pick — Applies a commit onto HEAD, supporting mainline parent 1 on merge commits
+- ✅ Revert — Creates a revert commit, supporting mainline parent 1 on merge commits
+- ✅ Reset — Soft, mixed, or hard reset to any commit or ref, with confirmation
 - ❌ Interactive rebase
-- ❌ Cherry-pick
-- ❌ Revert
-- ❌ Reset
 - ❌ Reword
 - ❌ Undo
 
 ### Conflicts
 
-- 🟡 Conflicted files — Marked and diffed; not resolved in the app
-- ❌ Ours or theirs
+- ✅ Ours or theirs — Resolve conflicted files by taking ours or theirs, including delete conflicts
+- ✅ Mark resolved — Stage conflicted files from Working Tree to mark them resolved
+- 🟡 Conflicted files — Marked, diffed, and resolved via ours, theirs, or staging; no merge editor
 - ❌ Merge editor
 - ❌ External merge tool
-- ❌ Mark resolved
 - ❌ Reuse resolutions
 
 ### Stashes

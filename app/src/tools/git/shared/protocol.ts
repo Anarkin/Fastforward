@@ -39,7 +39,39 @@ import {
   type Schema,
 } from '../../../lib/shared/schema';
 import { isFileRev } from './fileRevs';
+import {
+  maxRefName,
+  maxStashMessage,
+  maxTagMessage,
+  operationTabVariants,
+  type CarryCheckoutTarget,
+  type ConflictSide,
+  type DirtyCheckoutAction,
+  type HistoryTarget,
+  type InProgressKind,
+  type MergeMode,
+  type OperationStep,
+  type RebaseMode,
+  type ResetMode,
+  type StashMode,
+} from './operationProtocol';
 import { isColumnWidths } from './settings';
+
+export {
+  maxRefName,
+  maxStashMessage,
+  maxTagMessage,
+  type CarryCheckoutTarget,
+  type ConflictSide,
+  type DirtyCheckoutAction,
+  type HistoryTarget,
+  type InProgressKind,
+  type MergeMode,
+  type OperationStep,
+  type RebaseMode,
+  type ResetMode,
+  type StashMode,
+};
 
 export const viewVersion = 1;
 
@@ -243,14 +275,6 @@ const pushModes = ['normal', 'force-with-lease', 'force'] as const;
 
 export type PushMode = (typeof pushModes)[number];
 
-const inProgressKinds = ['merge', 'rebase'] as const;
-
-export type InProgressKind = (typeof inProgressKinds)[number];
-
-const operationSteps = ['continue', 'skip', 'abort'] as const;
-
-export type OperationStep = (typeof operationSteps)[number];
-
 const maxBookmarks = 1000;
 const maxBookmarkName = 4096;
 const mostFound = 10_000;
@@ -258,31 +282,6 @@ const maxCommitsAsked = commitPagesAsked * commitPageSize;
 const maxStagedPaths = 10_000;
 const maxLinePicks = 200_000;
 export const maxCommitMessage = 65_536;
-export const maxRefName = 512;
-export const maxTagMessage = 65_536;
-export const maxStashMessage = 1024;
-
-const stashModes = ['all', 'staged'] as const;
-
-export type StashMode = (typeof stashModes)[number];
-
-const dirtyCheckoutActions = ['stash', 'stash-and-pop'] as const;
-
-export type DirtyCheckoutAction = (typeof dirtyCheckoutActions)[number];
-
-const carryCheckoutTargetDecoder = tagged(
-  'kind',
-  kinded('branch', { name: text({ max: maxRefName }) }),
-  kinded('remote', { name: text({ max: maxRefName }) }),
-  kinded('tag', { name: text({ max: maxRefName }) }),
-  kinded('commit', { hash: text({ max: 64 }) }),
-  kinded('newBranch', {
-    name: text({ max: maxRefName }),
-    commit: text({ max: 64 }),
-  }),
-);
-
-export type CarryCheckoutTarget = Decoded<typeof carryCheckoutTargetDecoder>;
 
 const bookmarkDecoder = anyOf(
   record({ kind: oneOf(refKinds), name: text({ max: maxBookmarkName }) }),
@@ -383,84 +382,7 @@ const gitTabDecoder = tagged(
     expectedCommit: optional(text({ max: 64 })),
     remote: optional(text({ max: 256 })),
   }),
-  typed('finishOperation', {
-    root: text(),
-    kind: oneOf(inProgressKinds),
-    step: oneOf(operationSteps),
-  }),
-  typed('createBranch', {
-    root: text(),
-    name: text({ max: maxRefName }),
-    commit: text({ max: 64 }),
-    checkout: flag(),
-    request: optional(count({ min: 1, integer: true })),
-  }),
-  typed('renameBranch', {
-    root: text(),
-    name: text({ max: maxRefName }),
-    to: text({ max: maxRefName }),
-  }),
-  typed('deleteBranch', {
-    root: text(),
-    name: text({ max: maxRefName }),
-    force: optional(flag()),
-  }),
-  typed('deleteRemoteBranch', {
-    root: text(),
-    remote: text({ max: maxRefName }),
-    name: text({ max: maxRefName }),
-  }),
-  typed('createTag', {
-    root: text(),
-    name: text({ max: maxRefName }),
-    commit: text({ max: 64 }),
-    message: optional(text({ max: maxTagMessage })),
-    request: optional(count({ min: 1, integer: true })),
-  }),
-  typed('deleteTag', {
-    root: text(),
-    name: text({ max: maxRefName }),
-  }),
-  typed('deleteRemoteTag', {
-    root: text(),
-    remote: text({ max: maxRefName }),
-    name: text({ max: maxRefName }),
-  }),
-  typed('createStash', {
-    root: text(),
-    mode: oneOf(stashModes),
-    message: optional(text({ max: maxStashMessage })),
-    includeUntracked: flag(),
-    keepIndex: flag(),
-    request: optional(count({ min: 1, integer: true })),
-  }),
-  typed('applyStash', {
-    root: text(),
-    name: text({ max: 64 }),
-    commit: text({ max: 64 }),
-  }),
-  typed('popStash', {
-    root: text(),
-    name: text({ max: 64 }),
-    commit: text({ max: 64 }),
-  }),
-  typed('dropStash', {
-    root: text(),
-    name: text({ max: 64 }),
-    commit: text({ max: 64 }),
-  }),
-  typed('stashBranch', {
-    root: text(),
-    name: text({ max: maxRefName }),
-    stashName: text({ max: 64 }),
-    stashCommit: text({ max: 64 }),
-    request: optional(count({ min: 1, integer: true })),
-  }),
-  typed('carryCheckout', {
-    root: text(),
-    target: decoderSchema(carryCheckoutTargetDecoder),
-    action: oneOf(dirtyCheckoutActions),
-  }),
+  ...operationTabVariants,
   typed('lookupHash', { root: text(), query: text() }),
   typed('searchCommits', {
     root: text(),

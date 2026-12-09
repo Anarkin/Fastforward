@@ -442,11 +442,11 @@ export class Remotes {
           await this.access.refreshes.refresh(context);
           return;
         }
-        if (outcome === 'hasConflicts') {
+        if (outcome === 'hasConflicts' && kind !== 'merge') {
           say(
             this.access.log,
             notify,
-            strings.messages.cannotContinueWithConflicts,
+            strings.messages.cannotContinueWithConflicts(kind),
           );
           return;
         }
@@ -454,8 +454,12 @@ export class Remotes {
           await this.access.refreshes.refresh(context);
           return;
         }
-        if (outcome === 'conflicts') {
-          say(this.access.log, notify, strings.messages.rebaseNextConflicts);
+        if (outcome === 'conflicts' && kind !== 'merge') {
+          say(
+            this.access.log,
+            notify,
+            strings.messages.operationNextConflicts(kind),
+          );
         } else if (outcome === 'autostashConflicts') {
           say(
             this.access.log,

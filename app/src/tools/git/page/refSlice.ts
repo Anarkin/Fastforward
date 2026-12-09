@@ -67,6 +67,8 @@ export interface RefActions {
 
 export interface RefMenuContext {
   readonly deletingRemote: readonly string[];
+  readonly headCommit: string | undefined;
+  readonly operating: boolean;
   readonly openCreateBranch: (commit: string, fromRef?: string) => void;
   readonly openCreateTag: (commit: string, fromRef?: string) => void;
   readonly openRenameBranch: (name: string) => void;
@@ -84,6 +86,9 @@ interface RefSliceState extends RefSource, RefActions {
   readonly tab: {
     readonly root: string | undefined;
     readonly deletingRemote: readonly string[];
+    readonly operating: boolean;
+    readonly repository:
+      { readonly headCommit?: string | undefined } | undefined;
   };
 }
 
@@ -113,6 +118,8 @@ export function orphanedRefFailure(
 export function refMenuContextOf(state: RefSliceState): RefMenuContext {
   return {
     deletingRemote: state.tab.deletingRemote,
+    headCommit: state.tab.repository?.headCommit,
+    operating: state.tab.operating,
     openCreateBranch: state.openCreateBranch,
     openCreateTag: state.openCreateTag,
     openRenameBranch: state.openRenameBranch,

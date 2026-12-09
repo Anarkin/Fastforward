@@ -31,6 +31,12 @@ const menuOf = (scope: string, bookmark = strings.commits.addBookmark) => [
   strings.remoteMenu.pull,
   strings.remoteMenu.push,
   '-',
+  strings.historyMenu.merge,
+  strings.historyMenu.rebase,
+  strings.historyMenu.cherryPick,
+  strings.historyMenu.revert,
+  strings.historyMenu.reset,
+  '-',
   strings.refMenu.create,
   strings.refMenu.rename,
   '-',
@@ -439,10 +445,10 @@ suite('Git store', () => {
         commitMenu[4].disabled === true &&
         !('separator' in commitMenu[5]) &&
         commitMenu[5].disabled === true &&
-        !('separator' in commitMenu[12]),
+        !('separator' in commitMenu[18]),
     );
     commitMenu[2].onClick?.();
-    commitMenu[12].onClick?.();
+    commitMenu[18].onClick?.();
     assert.deepStrictEqual(store.getState().bookmarks, [
       { kind: 'commit', name: at },
     ]);

@@ -9,6 +9,7 @@ import {
   withoutRemote,
 } from '../shared/refNames';
 import { checkoutCommit, checkoutRef } from './checkout';
+import { historyMenuItemsOf } from './historyMenus';
 import type { RefMenuContext } from './refSlice';
 import { branchRemoteMenuItems, type BranchRemoteContext } from './remoteMenus';
 
@@ -175,6 +176,15 @@ export function menuItemsOf(
           }
         : { label: shortHash(target.name), hash: true, disabled: true }
       : { label: target.name, name: true, disabled: true };
+  const historyItems = historyMenuItemsOf({
+    target,
+    foundRef,
+    head,
+    headCommit: refOps.headCommit,
+    inProgress: remote.inProgress,
+    operating: refOps.operating,
+    askRef: refOps.askRef,
+  });
   return [
     scope,
     { separator: true },
@@ -184,6 +194,7 @@ export function menuItemsOf(
       onClick: () => checkout(option.target),
     },
     ...remoteItems,
+    ...historyItems,
     { separator: true },
     createItem,
     renameItem,

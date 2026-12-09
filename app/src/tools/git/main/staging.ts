@@ -18,6 +18,7 @@ import {
   discardLineSelection,
   discardUnstagedPaths,
 } from './discardOps';
+import { resolveConflictedFile } from './conflictOps';
 import { reportFailure } from './operations';
 import type { Refreshes } from './refreshes';
 import { nextFileAfterStaging } from './stagingSelection';
@@ -29,7 +30,12 @@ export type StagingMessage = Extract<
   TabMessage,
   {
     readonly type:
-      'stage' | 'unstage' | 'stageLines' | 'discard' | 'discardLines';
+      | 'stage'
+      | 'unstage'
+      | 'stageLines'
+      | 'discard'
+      | 'discardLines'
+      | 'resolveConflict';
   }
 >;
 
@@ -301,6 +307,35 @@ export class Staging {
             strings.messages.couldNotDiscard,
             error,
           );
+          return;
+        }
+        await this.refreshAfter(context, kept);
+        return;
+      }
+      case 'resolveConflict': {
+        try {
+          const outcome = await resolveConflictedFile(
+            context.gitPath,
+            context.root,
+            message.path,
+            message.side,
+          );
+          if (outcome === 'submodule') {
+            notify(
+              'error',
+              strings.messages.cannotResolveSubmodule(message.path),
+            );
+          }
+        } catch (error) {
+          reportFailure(
+            this.log,
+            notify,
+            strings.log.resolveConflictFailed(message.path),
+            (reason) =>
+              strings.messages.couldNotResolveConflict(message.path, reason),
+            error,
+          );
+          await this.refreshAfter(context, kept);
           return;
         }
         await this.refreshAfter(context, kept);
