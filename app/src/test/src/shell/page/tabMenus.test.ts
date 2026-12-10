@@ -12,7 +12,12 @@ suite('Menu of the + button', () => {
     const items = newTabItems({ git: recent }, (tool) => opened.push(tool));
     assert.deepStrictEqual(
       items.map((item) => ('label' in item ? item.label : undefined)),
-      [strings.tools.terminal, strings.tools.commander, strings.tools.git],
+      [
+        strings.tools.terminal,
+        strings.tools.commander,
+        strings.tools.git,
+        strings.tools.http,
+      ],
     );
     const [, files, git] = items;
     assert.ok(git && 'label' in git && files && 'label' in files);

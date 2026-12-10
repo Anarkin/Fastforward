@@ -29,6 +29,7 @@ const extensionLanguages: Record<string, string> = {
   pm: 'perl',
   ml: 'ocaml',
   mli: 'ocaml',
+  rest: 'http',
 };
 
 const nameLanguages: Record<string, string> = {

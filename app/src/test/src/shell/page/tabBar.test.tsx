@@ -112,7 +112,7 @@ suite('Tab bar', () => {
     );
   });
 
-  test('shows no tooltip on a tab, whatever it shows, as its name and the path above its view say what it is, but on a pinned tab, whose name is hidden, its star of changes not saved kept', () => {
+  test('shows the full title in a tooltip on an unpinned tab only when its text is cut short, and always on a pinned tab whose name is hidden, keeping its star of unsaved changes', () => {
     const document = new JSDOM(
       renderToStaticMarkup(
         <ShellStore
@@ -172,10 +172,10 @@ suite('Tab bar', () => {
         tab.querySelector('.tab-close') !== null,
       ]),
       [
-        [false, null, false, null, 'AGENTS.md', null, null, true],
-        [false, null, false, null, 'src · /', null, null, true],
+        [false, 'AGENTS.md', true, null, 'AGENTS.md', null, null, true],
+        [false, 'src · /', true, null, 'src · /', null, null, true],
         [true, 'a.md (docs)', false, 'a.md (docs)', null, '*', null, false],
-        [false, null, false, null, 'repo', null, 'code', true],
+        [false, 'repo (code)', true, null, 'repo', null, 'code', true],
       ],
     );
   });

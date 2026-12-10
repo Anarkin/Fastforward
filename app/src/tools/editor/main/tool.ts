@@ -30,6 +30,12 @@ export interface EditorAccess extends EditingFilesAccess {
     start: ViewedStart,
   ) => Promise<void>;
   readonly compareHistory: (page: Page, file: string) => Promise<void>;
+  readonly openHttp?: (
+    page: Page,
+    file: string,
+    text: string,
+    at: number,
+  ) => Promise<void>;
 }
 
 export class EditorTool implements Tool {
@@ -114,6 +120,8 @@ export class EditorTool implements Tool {
         return this.viewEdited(page, message);
       case 'compareVersions':
         return this.compareVersions(page, message.tab);
+      case 'openHttp':
+        return this.openHttp(page, message);
       default:
         return this.editing.receive(page, message);
     }
@@ -143,6 +151,20 @@ export class EditorTool implements Tool {
       return;
     }
     await this.access.viewEdited(page, file, viewing.start);
+  }
+
+  private async openHttp(
+    page: Page,
+    { tab, at }: Extract<EditorToHost, { readonly type: 'openHttp' }>,
+  ): Promise<void> {
+    if (!this.shell.holds(page, tab) || !Number.isSafeInteger(at) || at < 0) {
+      return;
+    }
+    const content = this.editing.editedContent(tab);
+    if (content === undefined) {
+      return;
+    }
+    await this.access.openHttp?.(page, content.file, content.text, at);
   }
 
   refreshShown(page: Page): Promise<void> {

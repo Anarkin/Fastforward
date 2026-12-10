@@ -1,6 +1,6 @@
 import type { EditorStateConfig, Extension } from '@codemirror/state';
 import type { CellTable } from '../../lib/page/cellTable';
-import type { EditorSurface } from '../../tools/editor/page/surface';
+import type { EditorSurface } from '../../components/editing/page/surface';
 
 export interface ViewInPage {
   readonly findFromDOM: (dom: Element) => EditorSurface | null;
@@ -14,7 +14,7 @@ export interface ViewInPage {
 
 export const viewInPage = [
   "import { EditorState } from '@codemirror/state';",
-  "import { EditorSurface, linesWrapped } from '../../tools/editor/page/surface';",
+  "import { EditorSurface, linesWrapped } from '../../components/editing/page/surface';",
   'const surfaces = new WeakMap();',
   'export const EditorView = {',
   '  findFromDOM: (dom) => surfaces.get(dom) ?? null,',

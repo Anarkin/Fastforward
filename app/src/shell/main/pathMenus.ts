@@ -1,6 +1,7 @@
 import { posix, win32 } from 'node:path';
 import { strings } from '../../lib/shared/strings';
 import { isCanvasFile } from '../../lib/shared/canvasFiles';
+import { isHttpFile } from '../../lib/shared/httpFiles';
 import { isFolderCommand } from '../../lib/shared/folderCommands';
 import { runFolderCommand } from '../../lib/main/folderCommands';
 import { isAllowedPath } from '../../lib/main/paths';
@@ -69,7 +70,10 @@ export async function runPathCommand(
   page: Page,
   { path, command, x, y }: Extract<ToHost, { type: 'pathCommand' }>,
   host: PathMenuHost,
-  tools: Pick<Tools, 'terminal' | 'git' | 'commander' | 'diff' | 'canvas'>,
+  tools: Pick<
+    Tools,
+    'terminal' | 'git' | 'commander' | 'diff' | 'canvas' | 'http'
+  >,
   opening: PathOpening,
   allowedShare: (server: string) => boolean = () => false,
 ): Promise<void> {
@@ -124,6 +128,11 @@ export async function runPathCommand(
   if (command === 'canvas') {
     return facts.kind === 'file' && isCanvasFile(path)
       ? tools.canvas.open(page, [path])
+      : Promise.resolve();
+  }
+  if (command === 'http') {
+    return facts.kind === 'file' && isHttpFile(path)
+      ? tools.http.open(page, [path])
       : Promise.resolve();
   }
   if (command === 'compare') {

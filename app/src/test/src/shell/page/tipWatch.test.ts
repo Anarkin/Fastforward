@@ -250,12 +250,26 @@ suite('The tooltips of the page', () => {
     }
   });
 
-  test('show the tooltip of text that may be cut short only while it is cut, the element or a part of it wider than its room', () => {
+  test('show the tooltip of text that may be cut short only while it is cut, the element or a part of it wider than its room, ignoring unclipped decorations outside an overflow:visible box', () => {
     const { over, after, said, by, close } = page();
     try {
       over('cut');
       after(500);
       assert.strictEqual(said(), undefined);
+
+      const cutEl = by('cut');
+      cutEl.setAttribute('style', 'overflow-x: visible');
+      Object.defineProperties(cutEl, {
+        scrollWidth: { get: () => 204 },
+        clientWidth: { get: () => 200 },
+      });
+      over('plain');
+      after(5000);
+      over('cut');
+      after(500);
+      assert.strictEqual(said(), undefined);
+
+      by('inner').setAttribute('style', 'overflow-x: hidden');
       Object.defineProperties(by('inner'), {
         scrollWidth: { get: () => 300 },
         clientWidth: { get: () => 120 },
@@ -265,6 +279,21 @@ suite('The tooltips of the page', () => {
       over('inner');
       after(500);
       assert.strictEqual(said(), 'a/long/path.ts');
+
+      cutEl.classList.add('tab');
+      const closeBtn = cutEl.ownerDocument.createElement('button');
+      closeBtn.className = 'tab-close';
+      closeBtn.id = 'cutClose';
+      Object.defineProperties(closeBtn, {
+        scrollWidth: { get: () => 40 },
+        clientWidth: { get: () => 16 },
+      });
+      cutEl.append(closeBtn);
+      over('plain');
+      after(5000);
+      over('cutClose');
+      after(500);
+      assert.strictEqual(said(), undefined);
     } finally {
       close();
     }

@@ -34,11 +34,16 @@ export function tabMenuItems(
 
 export const newTabTrigger = '.tab-add';
 
+const newTabTools = [
+  ...folderTools,
+  'http',
+] as const satisfies readonly ToolId[];
+
 export function newTabItems(
   items: Partial<Record<ToolId, readonly ContextMenuItem[]>>,
   onNewTab: (tool: ToolId) => void,
 ): ContextMenuItem[] {
-  return folderTools.map((tool) => {
+  return newTabTools.map((tool) => {
     const label = strings.tools[tool];
     const icon = tool;
     const submenu = items[tool];

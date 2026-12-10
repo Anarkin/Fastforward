@@ -1,0 +1,25 @@
+.editor-body {
+  position: relative;
+  overflow: hidden;
+}
+
+.editor-body > .editor-surface {
+  height: 100%;
+}
+
+.nav-button-room {
+  flex: none;
+  width: var(--button-size);
+}
+
+.editor-surface .editor-cells {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.editor-surface .editor-scroller::-webkit-scrollbar:horizontal {
+  height: 0;
+}

@@ -12,8 +12,8 @@ import { type CursorBox } from '../../lib/page/cursor';
 import type { Box } from '../../lib/shared/geometry';
 import { pixelBox } from '../../lib/page/pixelBoxes';
 import type * as cursorModule from '../../lib/page/cursor';
-import type * as editorSelectionModule from '../../tools/editor/page/selection';
-import type * as editorTextModule from '../../tools/editor/page/text';
+import type * as editorSelectionModule from '../../components/editing/page/selection';
+import type * as editorTextModule from '../../components/editing/page/text';
 import type * as cellTableModule from '../../lib/page/cellTable';
 import { closeOrKill, launchApp, within } from './appLaunch';
 import { waitFor, writeWhole } from '../helpers/fixtures';
@@ -81,8 +81,8 @@ const partsBundled = async (): Promise<string> => {
       contents: [
         ...viewInPage,
         "export { EditorSelection } from '@codemirror/state';",
-        "export { appTextLook } from '../../tools/editor/page/text';",
-        "export { appSelection } from '../../tools/editor/page/selection';",
+        "export { appTextLook } from '../../components/editing/page/text';",
+        "export { appSelection } from '../../components/editing/page/selection';",
         "export { editorKeymap } from '../../tools/editor/page/keymap';",
         "export { terminalCells } from './cellTable';",
         "export { pageCursorLook } from './cursor';",

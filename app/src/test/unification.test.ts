@@ -83,7 +83,7 @@ suite('Unification', () => {
     assert.deepStrictEqual(doing(/symbols\.carriageReturn/), [
       'components/cells/page/blankSigns.ts',
       'components/cells/page/textPlaces.ts',
-      'tools/viewer/page/hex.ts',
+      'components/viewer/page/hex.ts',
     ]);
     assert.deepStrictEqual(doing(/crlf: ['`]\\r/), [
       'tools/editor/shared/textMarks.ts',
@@ -189,7 +189,7 @@ suite('Unification', () => {
       'lib/page/findKeys.ts',
     ]);
     assert.deepStrictEqual(doing(/keyPressed\(\w+Keymap\.match, event\)/), [
-      'tools/editor/page/findBar.tsx',
+      'components/editing/page/findBar.tsx',
     ]);
   });
 
@@ -209,8 +209,8 @@ suite('Unification', () => {
     ]);
     assert.deepStrictEqual(doing(/\bgrippedReach\(/), [
       'components/cells/page/cellSelecting.ts',
+      'components/editing/page/pointing.ts',
       'tools/canvas/page/boardPointers.ts',
-      'tools/editor/page/pointing.ts',
     ]);
   });
 
@@ -233,9 +233,9 @@ suite('Unification', () => {
     ]);
     assert.deepStrictEqual(doing(/\bfirstNotBefore\(/), [
       'components/diff/page/finding.ts',
-      'tools/editor/page/find.ts',
+      'components/editing/page/find.ts',
+      'components/viewer/page/pagedFind.ts',
       'tools/terminal/page/screenFind.ts',
-      'tools/viewer/page/find.ts',
     ]);
   });
 

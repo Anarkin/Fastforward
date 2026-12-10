@@ -22,7 +22,7 @@ import { viewerKeymap } from './keymap';
 import { previewEncoding, useWholeText } from './wholeText';
 import { keyPressed } from '../../../lib/page/shortcuts';
 import { previewUrl, type Preview } from './previews';
-import { imageScrolled } from './imageScroll';
+import { imageScrolled } from '../../../components/viewer/page/imageScroll';
 import { followDrag } from '../../../lib/page/followDrag';
 import { clicked } from '../../../lib/shared/keymap';
 import type { PdfControls } from './pdfPreview';

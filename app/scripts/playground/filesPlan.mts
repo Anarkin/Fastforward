@@ -11,6 +11,7 @@ import { planOperations } from './planOperations.mts';
 import { planFolders } from './planFolders.mts';
 import { planThumbnails } from './planThumbnails.mts';
 import { planCanvases } from './planCanvases.mts';
+import { planHttp } from './planHttp.mts';
 import { planChangeFiles } from './planChangeFiles.mts';
 
 export { limits } from './appFacts.mts';
@@ -160,6 +161,7 @@ export function plan({
   planViewing(builder);
   planInvisibles(builder);
   planCanvases(builder);
+  planHttp(builder);
   planNames(builder, options);
   planArchives(builder, options);
   planThumbnails(builder, options);
@@ -175,7 +177,7 @@ export function plan({
 export function readme(made: Plan, skipped: readonly string[]): string {
   return `# Playground of files
 
-Made by \`npm run playground:files\` to try the commander, the viewer and the canvas of **${brand.name}** by hand, anew each time it runs. \`--large\` adds the huge files, and \`--churn\` keeps changing the churn folder.
+Made by \`npm run playground:files\` to try the commander, the viewer, the canvas and HTTP of **${brand.name}** by hand, anew each time it runs. \`--large\` adds the huge files, and \`--churn\` keeps changing the churn folder.
 
 | Folder | What it is for |
 |---|---|

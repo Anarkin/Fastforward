@@ -107,6 +107,12 @@ export class CommanderMessages {
           sides.namingPane(page, message.tab, message.side, message.folder),
           message.name,
         );
+      case 'openHttp':
+        return fileCommands.openHttp(
+          page,
+          sides.namingPane(page, message.tab, message.side, message.folder),
+          message.name,
+        );
       case 'shellMenu':
         return systemCommands.shellMenu(page, message);
       case 'delete':

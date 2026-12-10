@@ -2,10 +2,13 @@ import type { KeptFocus } from '../../../lib/page/viewFocus';
 import { noSearch, type Search } from '../../../lib/shared/searchOptions';
 import type { ByteRange, TextRow } from '../shared/protocol';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
-import type { ColoredText, WholeText } from './textColors';
+import type {
+  ColoredText,
+  WholeText,
+} from '../../../components/viewer/page/textColors';
 import type { KeptViewerSelection } from './tabView';
 
-export interface ViewerFound extends Search {
+interface ViewerFound extends Search {
   readonly encoding: TextEncoding;
   readonly version: string | undefined;
   readonly matches: readonly ByteRange[];
@@ -32,7 +35,7 @@ interface KeptColors {
   readonly done: boolean;
 }
 
-export interface KeptBytes {
+interface KeptBytes {
   readonly version: string | undefined;
   readonly start: number;
   readonly data: readonly number[];

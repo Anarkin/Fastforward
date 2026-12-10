@@ -8,12 +8,12 @@ suite('Searching', () => {
     const finds = [
       ...matchers,
       'components/diff/page/find.ts',
+      'components/editing/page/find.ts',
       'components/encodings/main/textFind.ts',
+      'components/viewer/page/markPieces.ts',
       'lib/main/patternSearch.ts',
       'tools/canvas/page/finds.ts',
-      'tools/editor/page/find.ts',
       'tools/viewer/page/markdownFind.ts',
-      'tools/viewer/page/markPieces.ts',
       'tools/terminal/page/screenFind.ts',
     ];
     const code = sourceFiles.filter((file) => /\.tsx?$/.test(file));

@@ -1,6 +1,6 @@
 import { labelTip } from '../../../lib/page/tips';
 import type { ReactNode, RefObject } from 'react';
-import type { EditorSurface } from './surface';
+import type { EditorSurface } from '../../../components/editing/page/surface';
 import { strings } from '../../../lib/shared/strings';
 import { ConfirmPopup } from '../../../lib/page/confirmPopup';
 import { useShell, useShellActions } from '../../../shell/page/store';
@@ -25,7 +25,7 @@ import { editedShown } from './state';
 import { Toolbar } from '../../../lib/page/toolbar';
 import { drawnSize, tabSizeItems } from '../../../lib/page/tabSizeMenu';
 import { tabSizeOf } from '../../../lib/page/tabStops';
-import type { IndentShown } from './indent';
+import type { IndentShown } from '../../../components/editing/page/indent';
 import { indentItems, indentLabel } from './indentation';
 
 export function EditorToolbar({

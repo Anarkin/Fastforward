@@ -72,6 +72,7 @@ export function toolChannels(
     viewer: new Set(),
     editor: new Set(),
     canvas: new Set(),
+    http: new Set(),
     diff: new Set(),
   };
   const views = pageViews(post);
@@ -106,6 +107,11 @@ export function toolChannels(
       post: (message) => post({ type: 'tool', tool: 'canvas', message }),
       dropFiles: (files, message) => dropFiles(files, 'canvas', message),
       listen: (handler) => listening(listeners.canvas, handler),
+      views: views.views,
+    },
+    http: {
+      post: (message) => post({ type: 'tool', tool: 'http', message }),
+      listen: (handler) => listening(listeners.http, handler),
       views: views.views,
     },
     diff: {

@@ -389,6 +389,7 @@ suite('Shell with no tab open', () => {
         viewer: stubTool,
         editor: stubTool,
         canvas: stubTool,
+        http: stubTool,
         diff: stubTool,
       },
       { awake },

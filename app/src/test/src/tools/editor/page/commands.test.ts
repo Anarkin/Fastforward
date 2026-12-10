@@ -1,12 +1,12 @@
 import * as assert from 'node:assert';
 import { EditorSelection } from '@codemirror/state';
 import { suite, test } from 'vitest';
-import { escapeCloses } from '../../../../../tools/editor/page/commands';
+import { escapeCloses } from '../../../../../components/editing/page/commands';
 import {
   cursorShown,
   pageOf,
   pageRows,
-} from '../../../../../tools/editor/page/cursorKeys';
+} from '../../../../../components/editing/page/cursorKeys';
 import { editorKeymap } from '../../../../../tools/editor/page/keymap';
 
 const scrollerOf = (height: number) => ({

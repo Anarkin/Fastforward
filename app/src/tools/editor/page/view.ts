@@ -1,5 +1,8 @@
 import type { ChipTexts } from '../../../lib/page/chipTexts';
-import { indentShownOf, type IndentShown } from './indent';
+import {
+  indentShownOf,
+  type IndentShown,
+} from '../../../components/editing/page/indent';
 import {
   useCallback,
   useEffect,
@@ -14,9 +17,9 @@ import {
   Prec,
   StateEffect,
 } from '@codemirror/state';
-import type { EditorSurface } from './surface';
+import type { EditorSurface } from '../../../components/editing/page/surface';
 import { useShell } from '../../../shell/page/store';
-import { blanksShown } from './text';
+import { blanksShown } from '../../../components/editing/page/text';
 import { useCellTable } from '../../../lib/page/cellTable';
 import {
   countOf,
@@ -24,7 +27,7 @@ import {
   keptCount,
   type FindAsk,
   type FindCount,
-} from './find';
+} from '../../../components/editing/page/find';
 import { markedSaved, savingFixes } from './saving';
 import { endingsChanged, endingsField, endingsSent } from './endings';
 import { keptRestored, keptSent } from './undecodedBytes';
@@ -38,7 +41,7 @@ import {
   refitAtPlace,
   type EditorPlace,
   type ZoomPlace,
-} from './place';
+} from '../../../components/editing/page/place';
 import { useEditor, useEditorActions } from './store';
 import { editedShown } from './state';
 import { useShellActions } from '../../../shell/page/store';
@@ -75,6 +78,7 @@ function keptIndent(
 export function useEditorView(
   language: string | undefined,
   fontSize: number | undefined,
+  canOpenHttp = language === 'http',
 ) {
   const tab = useEditor((state) => state.tab);
   const edited = useEditor(editedShown);
@@ -100,6 +104,7 @@ export function useEditorView(
     keepEditing,
     compareVersions,
     viewEdited,
+    openHttp,
   } = useEditorActions();
   const { closeTab } = useShellActions();
   const [endingsShown, setEndingsShown] = useState<EndingsShown | undefined>();
@@ -142,6 +147,7 @@ export function useEditorView(
   const closesFirst = useEffectEvent(() => closesBrackets);
   const marksFirst = useEffectEvent(() => marksOccurrences);
   const colorsFirst = useEffectEvent(() => colorsOf(language, highlightSyntax));
+  const canOpenHttpNow = useEffectEvent(() => canOpenHttp);
 
   useEffect(() => {
     if (tab === undefined || !loaded || table === undefined) {
@@ -249,6 +255,13 @@ export function useEditorView(
         close: () => closeTab(tab),
         view: () => viewEdited(tab, placeOf(shown).from),
         compare: () => compareVersions(tab),
+        openHttp: () => {
+          if (!canOpenHttpNow()) {
+            return false;
+          }
+          openHttp(tab, shown.state.selection.main.from);
+          return true;
+        },
       },
       scrolling: scrollingNow,
       onUpdate: (update) => {
@@ -475,6 +488,7 @@ export function useEditorView(
     closeTab,
     viewEdited,
     compareVersions,
+    openHttp,
     setGoingToLine,
   ]);
 

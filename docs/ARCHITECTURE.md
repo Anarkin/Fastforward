@@ -14,7 +14,7 @@
 
 ### Processes, windows, and native calls
 
-- Treat the page as untrusted because it displays external content: the main process validates every IPC message before acting on it, and proxies external web fetches over HTTPS to public addresses only so a compromised page has no direct network path.
+- Treat the page as untrusted because it displays external content: the main process validates every IPC message before acting on it, proxies ambient preview web fetches (Markdown images and Canvas link titles) over HTTPS to public addresses only, and runs explicit user-initiated HTTP tool requests solely in the main process (`boot/httpRequests.ts`) so a compromised page has no direct network path.
 - Each window is its own `BrowserWindow` with its own page (not `window.open`), so windows close independently and page code assumes one document.
 - Live tab document/session state that must survive settings reloads or cross-window tab moves lives in the main process (editor `Text` plus serialized selection/history/place, canvas JSON, terminal screens), separate from per-tool `tabView` UI snapshots, because saving settings reloads pages and tabs move between windows by ID.
 - Cross-window tab drag is driven by the main process (not HTML drag-and-drop) so a window follows the pointer and previews in target tab strips; when a window's sole tab hovers another window's tab strip, that source window stays transparent (`opacity: 0`) instead of hidden or closed until drop, because hiding or closing it cancels pointer capture and Electron exposes no native move loop.
@@ -71,6 +71,10 @@
 
 - Canvas files follow JSON Canvas 1.0; the main process validates/applies edits and writes back preserving untouched JSON so canvases edited in other apps stay intact.
 - One canvas cell equals one monospace font cell at 100% zoom (rounded to whole pixels), so canvas layout matches rendered text and intentionally adapts when font or size changes.
+
+### HTTP
+
+- One tab holds one ephemeral request session in the main process (surviving settings reloads and cross-window tab moves, omitted from `state.json` across restarts), embedding `components/editing` for raw bodies and `components/viewer` over in-memory response buffers, with network requests isolated in `boot/httpRequests.ts`.
 
 ### Terminal
 

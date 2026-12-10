@@ -6,10 +6,9 @@ import { readingFile } from '../../../lib/main/fileBlocks';
 import { findInFile } from '../../../components/encodings/main/textFind';
 import { isSearchOptions } from '../../../lib/shared/searchOptions';
 import { reasonOf } from '../../../lib/main/reasons';
+import { findProgressEvery } from '../../../components/viewer/main/pagedReader';
 import type { ViewerPages } from './pages';
 import type { PatternSearch } from '../../../lib/main/patternSearch';
-
-const findProgressEvery = 150;
 
 export class ViewerFind {
   constructor(

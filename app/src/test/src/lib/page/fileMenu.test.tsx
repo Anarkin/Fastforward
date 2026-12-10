@@ -23,6 +23,7 @@ type Chosen =
   | { readonly compare: true }
   | { readonly edit: string }
   | { readonly canvas: string }
+  | { readonly http: string }
   | { readonly system: readonly string[] }
   | { readonly outside: string | undefined };
 
@@ -33,6 +34,7 @@ function menuOf(
   gitMissing = false,
   compares = true,
   draws = true,
+  sendsHttp = true,
 ) {
   const chosen: Chosen[] = [];
   const items = fileMenuItems(
@@ -45,6 +47,7 @@ function menuOf(
       ...(compares && { onCompare: () => chosen.push({ compare: true }) }),
       onEdit: (name) => chosen.push({ edit: name }),
       ...(draws && { onCanvas: (name) => chosen.push({ canvas: name }) }),
+      ...(sendsHttp && { onHttp: (name) => chosen.push({ http: name }) }),
       onSystemMenu: windows
         ? (names) => chosen.push({ system: names })
         : undefined,
@@ -110,6 +113,7 @@ suite('File menu', () => {
     commander.openWithDiff,
     commander.openWithEditor,
     commander.openWithCanvas,
+    commander.openWithHttp,
     commander.openWithPaint,
     '-',
     commander.copyPath,
@@ -290,6 +294,44 @@ suite('File menu', () => {
         menuInArchive(board).items,
         menuOf(board, false, false, false, true, false).items,
       ].map(canvasOffered),
+      [false, false, false, false, false],
+    );
+  });
+
+  test('offers a file named .http or .rest, in any case, to open with HTTP right after Canvas, but no other file, none inside an archive and none where nothing opens HTTP', () => {
+    const httpReq = { kind: 'file', name: 'api.HTTP', image: false } as const;
+    const restReq = {
+      kind: 'file',
+      name: 'legacy.Rest',
+      image: false,
+    } as const;
+    const menu = menuOf(httpReq, false);
+    assert.deepStrictEqual(offered(menu.items), [
+      commander.openWithSystem,
+      commander.openWithSevenZip,
+      commander.openWithViewer,
+      commander.openWithDiff,
+      commander.openWithEditor,
+      commander.openWithHttp,
+      ...copyOne,
+    ]);
+    menu.choose(commander.openWithHttp);
+    const restMenu = menuOf(restReq, false);
+    restMenu.choose(commander.openWithHttp);
+    assert.deepStrictEqual(
+      [...menu.chosen, ...restMenu.chosen],
+      [{ http: 'api.HTTP' }, { http: 'legacy.Rest' }],
+    );
+    const httpOffered = (items: readonly ContextMenuItem[]) =>
+      offered(items).includes(commander.openWithHttp);
+    assert.deepStrictEqual(
+      [
+        menuOf(text).items,
+        menuOf(marked).items,
+        menuOf(docs(false)).items,
+        menuInArchive(httpReq).items,
+        menuOf(httpReq, false, false, false, true, true, false).items,
+      ].map(httpOffered),
       [false, false, false, false, false],
     );
   });

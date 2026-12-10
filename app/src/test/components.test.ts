@@ -12,9 +12,25 @@ import {
 
 const componentDoors: Readonly<Record<string, readonly string[]>> = {
   editing: [
+    'components/editing/page/clipboard.ts',
+    'components/editing/page/colors.ts',
+    'components/editing/page/commands.ts',
+    'components/editing/page/comments.ts',
+    'components/editing/page/find.ts',
+    'components/editing/page/findBar.tsx',
+    'components/editing/page/findTicks.ts',
+    'components/editing/page/indent.ts',
     'components/editing/page/inputSession.ts',
+    'components/editing/page/keymap.ts',
+    'components/editing/page/occurrences.ts',
+    'components/editing/page/place.ts',
     'components/editing/page/plainText.ts',
     'components/editing/page/rowSteps.ts',
+    'components/editing/page/scroll.ts',
+    'components/editing/page/selection.ts',
+    'components/editing/page/surface.ts',
+    'components/editing/page/text.ts',
+    'components/editing/page/textInput.ts',
     'components/editing/page/textSteps.ts',
     'components/editing/page/typed.ts',
   ],
@@ -87,6 +103,23 @@ const componentDoors: Readonly<Record<string, readonly string[]>> = {
   versions: [
     'components/versions/page/versionButton.tsx',
     'components/versions/shared/versions.ts',
+  ],
+  viewer: [
+    'components/viewer/main/pagedReader.ts',
+    'components/viewer/main/textRows.ts',
+    'components/viewer/main/wholeCopies.ts',
+    'components/viewer/page/findBar.tsx',
+    'components/viewer/page/imageScroll.ts',
+    'components/viewer/page/imageZoom.ts',
+    'components/viewer/page/keymap.ts',
+    'components/viewer/page/pagedFind.ts',
+    'components/viewer/page/pagedHexBody.tsx',
+    'components/viewer/page/pagedText.ts',
+    'components/viewer/page/pagedTextBody.tsx',
+    'components/viewer/page/pagedTypes.ts',
+    'components/viewer/page/rowLooks.ts',
+    'components/viewer/page/textColors.ts',
+    'components/viewer/shared/protocol.ts',
   ],
 };
 
@@ -169,9 +202,15 @@ suite('Components', () => {
       [],
     );
     const entered = new Set(
-      sourceFiles
-        .filter((file) => !file.startsWith('components/'))
-        .flatMap((file) => importsOf(file).flatMap(sourceFilesOf)),
+      sourceFiles.flatMap((file) =>
+        importsOf(file)
+          .flatMap(sourceFilesOf)
+          .filter(
+            (target) =>
+              componentOf(target) !== undefined &&
+              componentOf(target) !== componentOf(file),
+          ),
+      ),
     );
     assert.deepStrictEqual(
       Object.entries(componentDoors).flatMap(([component, doors]) =>

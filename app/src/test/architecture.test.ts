@@ -299,6 +299,7 @@ suite('Architecture', () => {
         'tools/diff/page/store.ts',
         'tools/editor/page/store.ts',
         'tools/git/page/store.ts',
+        'tools/http/page/store.ts',
         'tools/viewer/page/store.ts',
       ],
     );
@@ -563,10 +564,10 @@ suite('Architecture', () => {
     const styles = sourceFiles.filter((file) => file.endsWith('.css'));
     assert.deepStrictEqual(
       styles.filter((file) => read(file).includes('::-webkit-scrollbar')),
-      ['shell/page/window.css', 'tools/editor/page/editor.css'],
+      ['shell/page/window.css', 'components/editing/page/style.css'],
     );
     assert.deepStrictEqual(
-      read('tools/editor/page/editor.css')
+      read('components/editing/page/style.css')
         .split('}')
         .filter((rule) => rule.includes('::-webkit-scrollbar'))
         .map((rule) => rule.replace(/\s+/g, ' ').trim()),
@@ -585,13 +586,14 @@ suite('Architecture', () => {
         'shell/page/rows.css',
         'shell/page/shortcuts.css',
         'shell/page/text.css',
+        'components/viewer/page/style.css',
         'tools/git/page/clone.css',
         'tools/git/page/commit.css',
         'tools/git/page/messagePeek.css',
         'tools/git/page/refPopups.css',
+        'tools/http/page/style.css',
         'tools/viewer/page/markdown.css',
         'tools/viewer/page/pdf.css',
-        'tools/viewer/page/viewer.css',
       ],
     );
   });
@@ -612,12 +614,12 @@ suite('Architecture', () => {
       [
         'lib/page/promptPopup.tsx',
         'lib/page/searchBar.tsx',
+        'components/editing/page/findBar.tsx',
         'tools/commander/page/changeDatesControls.tsx',
         'tools/commander/page/changeRenameControls.tsx',
         'tools/commander/page/packPopup.tsx',
         'tools/commander/page/searchPopup.tsx',
         'tools/commander/page/transferPopup.tsx',
-        'tools/editor/page/findBar.tsx',
         'tools/git/page/addWorktreePopup.tsx',
         'tools/git/page/clonePopup.tsx',
         'tools/git/page/commitPopup.tsx',
@@ -625,9 +627,13 @@ suite('Architecture', () => {
         'tools/git/page/createTagPopup.tsx',
         'tools/git/page/stashBranchPopup.tsx',
         'tools/git/page/stashPopup.tsx',
+        'tools/http/page/authPanel.tsx',
+        'tools/http/page/keyValueTable.tsx',
+        'tools/http/page/multipartTable.tsx',
+        'tools/http/page/requestBar.tsx',
       ],
     );
-    const editorFindBar = read('tools/editor/page/findBar.tsx');
+    const editorFindBar = read('components/editing/page/findBar.tsx');
     assert.strictEqual(editorFindBar.match(/<input\b/g)?.length, 1);
     assert.match(editorFindBar, /<input\s+className="editor-replace-input\b/);
   });
@@ -646,8 +652,8 @@ suite('Architecture', () => {
         'lib/shared/filter.ts',
         'lib/shared/searchOptions.ts',
         'lib/shared/textMatches.ts',
+        'components/editing/page/find.ts',
         'components/encodings/main/textFind.ts',
-        'tools/editor/page/find.ts',
         'tools/viewer/page/pdfDocument.ts',
       ],
     );

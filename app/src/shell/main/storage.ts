@@ -55,7 +55,45 @@ const textViewKeys = [
   'highlightOccurrences',
 ] as const;
 
+const isPersistedTab = (tab: SavedTab): boolean => tab.tool !== 'http';
+
+function persistedLayoutOf(layout: Layout): Layout {
+  const filtered = layout.flatMap((window) => {
+    const own = window.tabs.filter(isPersistedTab);
+    if (window.tabs.length > 0 && own.length === 0) {
+      return [];
+    }
+    const active =
+      window.active === undefined
+        ? undefined
+        : own.some((tab) => tab.id === window.active)
+          ? window.active
+          : own[0]?.id;
+    return [
+      {
+        id: window.id,
+        tabs: own,
+        ...(active !== undefined && { active }),
+      },
+    ];
+  });
+  return filtered.length > 0
+    ? filtered
+    : [{ id: layout[0]?.id ?? '1', tabs: [] }];
+}
+
 export class Storage {
+  private writes = 0;
+  private live:
+    | {
+        readonly layout: Layout;
+        readonly tabs: readonly SavedTab[];
+        readonly pending: boolean;
+        readonly saved?: unknown;
+        readonly windows?: unknown;
+        readonly active?: unknown;
+      }
+    | undefined;
   private read:
     | {
         readonly saved: unknown;
@@ -76,11 +114,29 @@ export class Storage {
   }
 
   get layout(): Layout {
-    return this.current().layout;
+    return this.activeState().layout;
   }
 
   get savedTabs(): readonly SavedTab[] {
-    return this.current().tabs;
+    return this.activeState().tabs;
+  }
+
+  private activeState(): {
+    readonly layout: Layout;
+    readonly tabs: readonly SavedTab[];
+  } {
+    const { live } = this;
+    if (
+      live !== undefined &&
+      (live.pending ||
+        (live.saved === this.state.get(tabsKey) &&
+          live.windows === this.state.get(windowsKey) &&
+          live.active === this.state.get(activeTabKey)))
+    ) {
+      return live;
+    }
+    this.live = undefined;
+    return this.current();
   }
 
   private current(): NonNullable<Storage['read']> {
@@ -101,7 +157,10 @@ export class Storage {
       (Array.isArray(saved)
         ? saved.flatMap((each) => savedTabOf(each) ?? [])
         : []
-      ).filter((tab) => !ids.has(tab.id) && Boolean(ids.add(tab.id))),
+      ).filter(
+        (tab) =>
+          isPersistedTab(tab) && !ids.has(tab.id) && Boolean(ids.add(tab.id)),
+      ),
       windows,
       active,
     );
@@ -116,56 +175,77 @@ export class Storage {
   }
 
   async setLayout(layout: Layout): Promise<void> {
-    const tabs = layout.flatMap((window) => window.tabs);
-    const saved = this.savedTabs;
+    const write = ++this.writes;
+    const savedBefore = this.current().tabs;
+    const liveTabs = layout.flatMap((window) => window.tabs);
+    this.live = {
+      layout,
+      tabs: liveTabs,
+      pending: true,
+    };
+    const persisted = persistedLayoutOf(layout);
+    const tabs = persisted.flatMap((window) => window.tabs);
     const tabsChanged =
-      tabs.length !== saved.length ||
-      tabs.some((tab, index) => !sameTab(tab, saved[index]));
-    const windows = layout.map(({ id, tabs: own, active }) => ({
+      tabs.length !== savedBefore.length ||
+      tabs.some((tab, index) => !sameTab(tab, savedBefore[index]));
+    const windows = persisted.map(({ id, tabs: own, active }) => ({
       id,
       tabs: own.map((tab) => tab.id),
       ...(active !== undefined && { active }),
     }));
-    await Promise.all([
-      tabsChanged
-        ? this.state.update(
-            tabsKey,
-            tabs.map(({ id, tool, root, compare, version, pinned }) => ({
-              id,
-              tool,
-              ...(root !== undefined && { root }),
-              ...(compare !== undefined && {
-                compare: {
-                  old: compare.old,
-                  new: compare.new,
-                  ...(compare.oldVersion !== undefined && {
-                    oldVersion: {
-                      rev: compare.oldVersion.rev,
-                      file: compare.oldVersion.file,
-                    },
-                  }),
-                  ...(compare.newVersion !== undefined && {
-                    newVersion: {
-                      rev: compare.newVersion.rev,
-                      file: compare.newVersion.file,
-                    },
-                  }),
-                },
-              }),
-              ...(version !== undefined && {
-                version: { rev: version.rev, file: version.file },
-              }),
-              ...(pinned === true && { pinned }),
-            })),
-          )
-        : undefined,
-      JSON.stringify(windows) === JSON.stringify(this.state.get(windowsKey))
-        ? undefined
-        : this.state.update(windowsKey, windows),
-      this.state.get(activeTabKey) === undefined
-        ? undefined
-        : this.state.update(activeTabKey, undefined),
-    ]);
+    try {
+      await Promise.all([
+        tabsChanged
+          ? this.state.update(
+              tabsKey,
+              tabs.map(({ id, tool, root, compare, version, pinned }) => ({
+                id,
+                tool,
+                ...(root !== undefined && { root }),
+                ...(compare !== undefined && {
+                  compare: {
+                    old: compare.old,
+                    new: compare.new,
+                    ...(compare.oldVersion !== undefined && {
+                      oldVersion: {
+                        rev: compare.oldVersion.rev,
+                        file: compare.oldVersion.file,
+                      },
+                    }),
+                    ...(compare.newVersion !== undefined && {
+                      newVersion: {
+                        rev: compare.newVersion.rev,
+                        file: compare.newVersion.file,
+                      },
+                    }),
+                  },
+                }),
+                ...(version !== undefined && {
+                  version: { rev: version.rev, file: version.file },
+                }),
+                ...(pinned === true && { pinned }),
+              })),
+            )
+          : undefined,
+        JSON.stringify(windows) === JSON.stringify(this.state.get(windowsKey))
+          ? undefined
+          : this.state.update(windowsKey, windows),
+        this.state.get(activeTabKey) === undefined
+          ? undefined
+          : this.state.update(activeTabKey, undefined),
+      ]);
+    } finally {
+      if (this.writes === write) {
+        this.live = {
+          layout,
+          tabs: liveTabs,
+          pending: false,
+          saved: this.state.get(tabsKey),
+          windows: this.state.get(windowsKey),
+          active: this.state.get(activeTabKey),
+        };
+      }
+    }
   }
 
   get savedViews(): unknown {
@@ -173,6 +253,21 @@ export class Storage {
   }
 
   async setSavedViews(views: unknown): Promise<void> {
+    if (isObject(views)) {
+      const ephemeralIds = new Set(
+        this.activeState()
+          .tabs.filter((tab) => tab.tool === 'http')
+          .map((tab) => tab.id),
+      );
+      const entries = Object.entries(views);
+      if (entries.some(([key]) => ephemeralIds.has(key))) {
+        const persisted = Object.fromEntries(
+          entries.filter(([key]) => !ephemeralIds.has(key)),
+        );
+        await this.state.update(viewsKey, persisted);
+        return;
+      }
+    }
     await this.state.update(viewsKey, views);
   }
 

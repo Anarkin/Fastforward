@@ -73,6 +73,14 @@ const toolSigns = {
       <path d="M4.5 6.5v6h4" />
     </>
   ),
+  http: (
+    <>
+      <path d="M2.5 5.5h11" />
+      <path d="M10.5 2.5l3 3-3 3" />
+      <path d="M13.5 10.5h-11" />
+      <path d="M5.5 7.5l-3 3 3 3" />
+    </>
+  ),
 };
 
 export function ShieldIcon() {

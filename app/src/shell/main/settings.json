@@ -524,6 +524,11 @@
     "canvas": {
       "showGrid": false
     },
+    "http": {
+      "followRedirects": true,
+      "verifyTls": true,
+      "timeoutSeconds": 30
+    },
     "awake": {
       "enabled": false
     }
@@ -581,7 +586,8 @@
       "viewer-icon": "#26a269",
       "diff-icon": "#e5a50a",
       "editor-icon": "#9141ac",
-      "canvas-icon": "#986a44"
+      "canvas-icon": "#986a44",
+      "http-icon": "#0c8599"
     },
     "dark": {
       "foreground": "#ddd",
@@ -635,7 +641,8 @@
       "viewer-icon": "#57e389",
       "diff-icon": "#f8e45c",
       "editor-icon": "#c061cb",
-      "canvas-icon": "#b5835a"
+      "canvas-icon": "#b5835a",
+      "http-icon": "#3bc9db"
     }
   }
 }

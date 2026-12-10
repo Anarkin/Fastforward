@@ -18,7 +18,7 @@ import {
   coloredText,
   segmentsFrom,
   withPart,
-} from '../../../../../tools/viewer/page/textColors';
+} from '../../../../../components/viewer/page/textColors';
 import { fakePainter, look, tilesWith, widths } from './cellFixtures';
 
 function rowOf(text: string, start: number, more: Partial<ScreenRow> = {}) {

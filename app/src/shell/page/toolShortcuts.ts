@@ -12,6 +12,7 @@ import {
 import { viewerGroups, viewerKeymap } from '../../tools/viewer/page/keymap';
 import { editorGroups, editorKeymap } from '../../tools/editor/page/keymap';
 import { canvasGroups, canvasKeymap } from '../../tools/canvas/page/keymap';
+import { httpGroups, httpKeymap } from '../../tools/http/page/keymap';
 import {
   terminalGroups,
   terminalKeymap,
@@ -88,6 +89,11 @@ export const shortcutEntries: readonly ShortcutEntry[] = [
     id: 'canvas',
     title: strings.shortcuts.canvas,
     groups: shortcutGroupsOf(canvasGroups, titles, canvasKeymap),
+  },
+  {
+    id: 'http',
+    title: strings.shortcuts.http,
+    groups: shortcutGroupsOf(httpGroups, titles, httpKeymap),
   },
   {
     id: 'paint',

@@ -9,8 +9,11 @@ import {
 import { revealedIn, rowRoom } from '../../../../lib/page/listRows';
 import { furthestScroll } from '../../../../lib/page/scrollbarParts';
 import { diffScrollTop } from '../../../../components/diff/page/scrolling';
-import { movedInto, shownSpan } from '../../../../tools/editor/page/reveal';
-import { scrolledThrough } from '../../../../tools/editor/page/scroll';
+import {
+  movedInto,
+  shownSpan,
+} from '../../../../components/editing/page/reveal';
+import { scrolledThrough } from '../../../../components/editing/page/scroll';
 
 const ratios = [1, 1.25, 1.5, 1.75, 2, 2.34];
 const rowPixels = [20, 32];

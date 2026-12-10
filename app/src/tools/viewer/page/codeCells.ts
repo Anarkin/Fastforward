@@ -21,7 +21,7 @@ import {
   holds,
   type CellWindow,
 } from '../../../components/cells/page/cellWindow';
-import { rowLooks } from './rowLooks';
+import { rowLooks } from '../../../components/viewer/page/rowLooks';
 import { codeSegments } from '../../../components/syntax/page/codeSegments';
 import { columnsOf, shownWithin } from '../../../lib/page/columns';
 

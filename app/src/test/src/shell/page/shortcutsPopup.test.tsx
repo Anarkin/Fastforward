@@ -8,6 +8,7 @@ import { compareKeymap } from '../../../../tools/diff/page/keymap';
 import { commanderKeymap } from '../../../../tools/commander/page/keymap';
 import { viewerKeymap } from '../../../../tools/viewer/page/keymap';
 import { editorKeymap } from '../../../../tools/editor/page/keymap';
+import { httpKeymap } from '../../../../tools/http/page/keymap';
 import { terminalKeymap } from '../../../../tools/terminal/page/keymap';
 import { shortcutEntries } from '../../../../shell/page/toolShortcuts';
 import { entry, contents } from './shortcutsFixtures';
@@ -25,6 +26,7 @@ suite('Shortcuts popup', () => {
         ['diff', 'Diff', 3],
         ['editor', 'Editor', 5],
         ['canvas', 'Canvas', 6],
+        ['http', 'HTTP', 3],
         ['paint', 'Paint', 0],
       ],
     );
@@ -81,6 +83,7 @@ suite('Shortcuts popup', () => {
             'Searching',
           ],
         ],
+        ['HTTP', ['Requests', 'Zoom', 'Searching']],
         ['Paint', []],
       ],
     );
@@ -110,6 +113,7 @@ suite('Shortcuts popup', () => {
         ),
       ],
       ['diff', compareKeymap],
+      ['http', httpKeymap],
       ['terminal', terminalKeymap],
     ];
     for (const [id, bindings] of keymaps) {

@@ -6,7 +6,7 @@ import {
   scrolledToPoint,
   steppedImage,
   type ImagePoint,
-} from './imageZoom';
+} from '../../../components/viewer/page/imageZoom';
 import { useViewer, useViewerActions } from './store';
 
 function imageIn(viewer: Element | null) {

@@ -56,6 +56,7 @@ function MenuIconOf({ icon }: { icon: MenuIcon }) {
     case 'diff':
     case 'editor':
     case 'canvas':
+    case 'http':
       return <ToolIcon tool={icon} />;
     default:
       return icon satisfies never;

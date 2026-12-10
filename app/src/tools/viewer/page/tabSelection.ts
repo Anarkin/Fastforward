@@ -3,7 +3,7 @@ import type { KeptText } from '../../../components/cells/page/cellView';
 import { useViewer, useViewerActions } from './store';
 import { mostKeptText, type KeptViewerSelection } from './tabView';
 
-function keptSelectionOf(
+export function keptSelectionOf(
   kept: KeptViewerSelection | undefined,
   body: string,
   version: string | undefined,
@@ -16,7 +16,7 @@ function keptSelectionOf(
       };
 }
 
-function selectionKept(
+export function selectionKept(
   kept: KeptText | undefined,
   body: string,
   version: string | undefined,

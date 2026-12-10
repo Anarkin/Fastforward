@@ -22,7 +22,7 @@ import {
   rowsBefore,
   rowsFrom,
   rowStartAt,
-} from './textRows';
+} from '../../../components/viewer/main/textRows';
 import { codingOf } from '../../../components/encodings/main/textCodings';
 import {
   firstBytes,

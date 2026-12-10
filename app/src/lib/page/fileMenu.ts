@@ -1,6 +1,7 @@
 import { imageType, vectorType } from '../shared/images';
 import { strings } from '../shared/strings';
 import { isCanvasFile } from '../shared/canvasFiles';
+import { isHttpFile } from '../shared/httpFiles';
 import type { FolderCommand } from '../shared/folderCommands';
 import type { ContextMenuItem } from './contextMenuItem';
 
@@ -22,6 +23,7 @@ export interface FileMenuActions {
   readonly onCompare?: () => void;
   readonly onEdit: (name: string) => void;
   readonly onCanvas?: (name: string) => void;
+  readonly onHttp?: (name: string) => void;
   readonly onCopy: (copied: Copied, names: readonly string[]) => void;
   readonly onSystemMenu: ((names: readonly string[]) => void) | undefined;
   readonly onOpenWithSystem?: (name: string | undefined) => void;
@@ -74,6 +76,7 @@ function toolItems(
     onCompare,
     onEdit,
     onCanvas,
+    onHttp,
     onOpenWithSystem,
   }: FileMenuActions,
   {
@@ -153,6 +156,14 @@ function toolItems(
       {
         icon: 'canvas',
         ...(onCanvas !== undefined && { onClick: () => onCanvas(name) }),
+      },
+    ),
+    offered(
+      strings.commander.openWithHttp,
+      opens && !inArchive && isHttpFile(name) && onHttp !== undefined,
+      {
+        icon: 'http',
+        ...(onHttp !== undefined && { onClick: () => onHttp(name) }),
       },
     ),
     offered(

@@ -5,6 +5,7 @@ import { ViewerTool } from '../../tools/viewer/page/tool';
 import { EditorTool } from '../../tools/editor/page/tool';
 import { DiffTool } from '../../tools/diff/page/tool';
 import { CanvasTool } from '../../tools/canvas/page/tool';
+import { HttpTool } from '../../tools/http/page/tool';
 import { activeTabOf } from './selectors';
 import { useShell, useShellActions } from './store';
 
@@ -49,6 +50,12 @@ export function ToolViews() {
         listen={channels.canvas.listen}
         dropFiles={channels.canvas.dropFiles}
         views={channels.canvas.views}
+      />
+      <HttpTool
+        active={active === 'http'}
+        post={channels.http.post}
+        listen={channels.http.listen}
+        views={channels.http.views}
       />
       <DiffTool
         active={active === 'diff'}

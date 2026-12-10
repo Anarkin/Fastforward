@@ -34,6 +34,7 @@ const pathCommands = [
   'view',
   'edit',
   'canvas',
+  'http',
   'compare',
   'enterArchive',
   'systemMenu',

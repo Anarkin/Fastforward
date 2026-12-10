@@ -11,6 +11,7 @@ import { commanderKeymap } from '../tools/commander/page/keymap';
 import { compareKeymap } from '../tools/diff/page/keymap';
 import { editorKeymap } from '../tools/editor/page/keymap';
 import { gitKeymap } from '../tools/git/page/keymap';
+import { httpKeymap } from '../tools/http/page/keymap';
 import { terminalKeymap } from '../tools/terminal/page/keymap';
 import { viewerKeymap } from '../tools/viewer/page/keymap';
 
@@ -46,6 +47,7 @@ const keymaps: Readonly<
   commanderKeymap,
   terminalKeymap,
   canvasKeymap,
+  httpKeymap,
 };
 
 const named = Object.entries(keymaps).flatMap(([map, bindings]) =>
@@ -188,6 +190,7 @@ const keysAlone: readonly string[] = [
   'editorKeymap.moveLines',
   'editorKeymap.newLine',
   'editorKeymap.nextOccurrence',
+  'editorKeymap.openHttp',
   'editorKeymap.redo',
   'editorKeymap.replace',
   'editorKeymap.rowEnd',
@@ -217,6 +220,12 @@ const keysAlone: readonly string[] = [
   'gitKeymap.upstream',
   'gitKeymap.viewFile',
   'gitKeymap.worktree',
+  'httpKeymap.cancel',
+  'httpKeymap.chooseFileField',
+  'httpKeymap.find',
+  'httpKeymap.focusUrl',
+  'httpKeymap.send',
+  'httpKeymap.sendUrl',
   'keymap.close',
   'keymap.dialogButton',
   'keymap.dialogFocus',

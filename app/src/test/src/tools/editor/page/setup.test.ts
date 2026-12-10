@@ -7,7 +7,7 @@ import {
   type Transaction,
 } from '@codemirror/state';
 import { suite, test } from 'vitest';
-import { linesWrapped } from '../../../../../tools/editor/page/surface';
+import { linesWrapped } from '../../../../../components/editing/page/surface';
 import {
   bracketsClosed,
   occurrencesMarked,
@@ -18,7 +18,7 @@ import {
   settingsKept,
   stateOf,
 } from '../../../../../tools/editor/page/setup';
-import { blanksShown } from '../../../../../tools/editor/page/text';
+import { blanksShown } from '../../../../../components/editing/page/text';
 import {
   convertedTo,
   endingsChanged,
@@ -28,7 +28,7 @@ import {
 import {
   drawnTabSize,
   indentShownOf,
-} from '../../../../../tools/editor/page/indent';
+} from '../../../../../components/editing/page/indent';
 import {
   keptRestored,
   keptSent,

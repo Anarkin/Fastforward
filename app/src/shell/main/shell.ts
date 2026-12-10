@@ -379,7 +379,9 @@ export class Shell {
       viewsToSave(
         this.views.entries().flatMap(([tab, view]) => {
           const tool = tools.get(tab);
-          return tool === undefined ? [] : [[tab, { tool, view }] as const];
+          return tool === undefined || tool === 'http'
+            ? []
+            : [[tab, { tool, view }] as const];
         }),
         this.viewVersions,
       ),

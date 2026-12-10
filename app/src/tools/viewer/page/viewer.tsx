@@ -9,7 +9,7 @@ import { columnFocusOf } from '../../../lib/page/columnFocus';
 import { focusBack, useFocusKeeper } from '../../../lib/page/viewFocus';
 import { useRestore } from '../../../lib/page/restore';
 import { useViewerFind } from './find';
-import { ViewerFindBar } from './findBar';
+import { ViewerFindBar } from '../../../components/viewer/page/findBar';
 import { useMarkdownFind } from './markdownFinds';
 import { usePdfPreview } from './pdfPreview';
 import { useImageZoom } from './imageZooming';

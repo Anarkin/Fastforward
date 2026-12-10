@@ -41,10 +41,21 @@ const pageClock: TipClock = {
   },
 };
 
-const isCut = (element: Element) =>
-  [element, ...element.querySelectorAll('*')].some(
-    (part) => part.scrollWidth > part.clientWidth,
+const cutsOverflow = (part: Element) => {
+  if (part.classList.contains('tab-close')) {
+    return false;
+  }
+  const overflow =
+    part.ownerDocument.defaultView?.getComputedStyle(part).overflowX ?? '';
+  return overflow !== 'visible';
+};
+
+export const cutElement = (element: Element): Element | undefined =>
+  [element, ...element.querySelectorAll('*')].find(
+    (part) => part.scrollWidth > part.clientWidth && cutsOverflow(part),
   );
+
+const isCut = (element: Element) => cutElement(element) !== undefined;
 
 interface TipUnder {
   readonly source: Element;
@@ -114,6 +125,15 @@ export function watchTips(
   };
   const onOver = (event: Event) => {
     if (tipUnderOf(event.target) !== undefined) {
+      return;
+    }
+    if (
+      isElement(event.target) &&
+      event.target.closest('.tab-close') !== null &&
+      event.target.closest('.tab-close')?.closest(tipped) ===
+        event.target.closest('.tab')
+    ) {
+      over(undefined);
       return;
     }
     over(

@@ -9,10 +9,12 @@ import {
   type TransactionSpec,
 } from '@codemirror/state';
 import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
+import { lineBreaks } from '../../../components/editing/page/clipboard';
 import { strings } from '../../../lib/shared/strings';
 import {
   droppedMapped,
   EndingMark,
+  endingTexts,
   isLineEnding,
   marksAdded,
   marksDropped,
@@ -67,12 +69,16 @@ export const endingsField = StateField.define<Endings>({
     }
     return next;
   },
+  provide: (field) =>
+    lineBreaks.of({
+      after: (state, lineEnd) =>
+        endingTexts[endingAfter(state.field(field), lineEnd)],
+      main: (state) => endingTexts[state.field(field).ending],
+      stampOf: (state) => state.field(field),
+    }),
 });
 
-export function endingAfter(
-  { ending, strays }: Endings,
-  lineEnd: number,
-): LineEnding {
+function endingAfter({ ending, strays }: Endings, lineEnd: number): LineEnding {
   let ended = ending;
   strays.between(lineEnd, lineEnd + 1, (_from, _to, mark) => {
     ended = mark.ending;

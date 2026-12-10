@@ -95,6 +95,7 @@ export const editorToHostDecoder = tagged(
   typed('reloadEdited', { tab: text() }),
   typed('compareVersions', { tab: text() }),
   typed('viewEdited', { tab: text(), at: count({ min: 0, integer: true }) }),
+  typed('openHttp', { tab: text(), at: count({ min: 0, integer: true }) }),
   typed('saveIn', {
     tab: text(),
     encoding: encodingChoiceSchema,

@@ -3,7 +3,7 @@ import { strings } from '../../../lib/shared/strings';
 import { hinted, type ChipTexts } from '../../../lib/page/chipTexts';
 import { cellWidthsOf, withTabSize } from '../../../lib/page/textWidths';
 import { graphemes } from '../../../lib/page/graphemes';
-import { drawnTabSize } from './indent';
+import { drawnTabSize } from '../../../components/editing/page/indent';
 import { columnsAlong } from '../../../lib/page/columns';
 import { type CellTable } from '../../../lib/page/cellTable';
 

@@ -9,7 +9,8 @@ export type MenuIcon =
   | 'viewer'
   | 'diff'
   | 'editor'
-  | 'canvas';
+  | 'canvas'
+  | 'http';
 
 export type MenuDetail = string | { readonly hash: string };
 

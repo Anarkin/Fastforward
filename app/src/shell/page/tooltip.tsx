@@ -5,7 +5,12 @@ import { Card } from './card';
 import type { ShellState } from './state';
 import { useShellStore } from './store';
 import { placedTip, type TipBox } from './tipPlace';
-import { watchTips, type ShownTip, type TipWatch } from './tipWatch';
+import {
+  cutElement,
+  watchTips,
+  type ShownTip,
+  type TipWatch,
+} from './tipWatch';
 
 function tipsIn(store: StoreApi<ShellState>) {
   let watch: TipWatch | undefined;
@@ -35,10 +40,7 @@ function tipsIn(store: StoreApi<ShellState>) {
 const shownNowhere = () => undefined;
 
 function cutBox(anchor: Element): TipBox {
-  const cut =
-    [anchor, ...anchor.querySelectorAll('*')].find(
-      (part) => part.scrollWidth > part.clientWidth,
-    ) ?? anchor;
+  const cut = cutElement(anchor) ?? anchor;
   const box = cut.getBoundingClientRect();
   const start = parseFloat(getComputedStyle(cut).paddingLeft) || 0;
   return {

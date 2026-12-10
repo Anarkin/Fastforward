@@ -23,7 +23,7 @@ import {
   coloredText,
   segmentsFrom,
   withPart,
-} from '../../../../../tools/viewer/page/textColors';
+} from '../../../../../components/viewer/page/textColors';
 import { packedPart } from '../../../../../components/syntax/page/parts';
 import {
   fakePainter,

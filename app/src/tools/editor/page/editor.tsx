@@ -19,7 +19,7 @@ import { useEditor, useEditorActions } from './store';
 import { useEditorView } from './view';
 import { editedShown, languageShown } from './state';
 import { useEditorFinding } from './finding';
-import { EditorFindBar } from './findBar';
+import { EditorFindBar } from '../../../components/editing/page/findBar';
 import { EditorToolbar } from './toolbar';
 import { EditorAsks } from './asks';
 import { Toolbar } from '../../../lib/page/toolbar';
@@ -51,6 +51,7 @@ export function Editor() {
   );
   const detectedLanguage = languageOf(file);
   const language = shownLanguage(languageChoice, detectedLanguage);
+  const canOpenHttp = (chosenLanguage ?? detectedLanguage) === 'http';
   const tab = useEditor((state) => state.tab);
   const zoom = useTabZoom(tab);
   const {
@@ -65,7 +66,7 @@ export function Editor() {
     setGoingToLine,
     lineCount,
     states,
-  } = useEditorView(language, zoom.fontSize);
+  } = useEditorView(language, zoom.fontSize, canOpenHttp);
   const finder = useEditorFinding(view, findAsk, tab, states);
   const { keepEditing } = useEditorActions();
   const section = useRef<HTMLElement>(null);

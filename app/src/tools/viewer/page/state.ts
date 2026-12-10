@@ -7,7 +7,7 @@ import type { PdfPlace } from '../shared/pdf';
 import type { ListedVersions } from '../../../components/versions/shared/versions';
 import type { ViewMode } from './keymap';
 import type { KeptViewer, ViewerTabView } from './tabParts';
-import type { ImageZoom } from './imageZoom';
+import type { ImageZoom } from '../../../components/viewer/page/imageZoom';
 import type { PdfZoom } from './pdfZoom';
 import type { ToViewer, ViewerRequest, Viewing } from './viewing';
 

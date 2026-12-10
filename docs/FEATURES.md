@@ -1,11 +1,11 @@
 # FEATURES
 
-Feature checklist and backlog across the app and its tools: App (shared across all tools), Text (shared cell engine used by Viewer, Editor, Diff, and Markdown code blocks), and each tool in its own section.
+Feature checklist and backlog across the app and its tools: App (shared across all tools), Text (shared cell engine used by Viewer, Editor, Diff, HTTP, and Markdown code blocks), and each tool in its own section.
 
 - States: ✅ = Yes, 🟡 = Partial, ❌ = No
 - Format: one bullet per feature under each subgroup, grouped in ✅, 🟡, ❌ order, with an optional limit, gap, or workaround after an em dash (at most 100 characters; tests describe full behavior)
 
-[App](#app) · [Text](#text) · [Awake](#awake) · [Canvas](#canvas) · [Commander](#commander) · [Diff](#diff) · [Editor](#editor) · [Git](#git) · [Terminal](#terminal) · [Viewer](#viewer)
+[App](#app) · [Text](#text) · [Awake](#awake) · [Canvas](#canvas) · [Commander](#commander) · [Diff](#diff) · [Editor](#editor) · [Git](#git) · [HTTP](#http) · [Terminal](#terminal) · [Viewer](#viewer)
 
 ## App
 
@@ -340,6 +340,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ From the viewer
 - ✅ To the viewer
 - ✅ Compare versions
+- ✅ Open an HTTP request — Alt+Enter in an .http or .rest file opens the request at the cursor
 - 🟡 Save all — Only as a window closes or the app quits
 - 🟡 Large files — Up to 50 MB; F3 views a larger one
 - ❌ Recent files
@@ -637,6 +638,47 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 ### App
 
 - ❌ Identities
+
+## HTTP
+
+### Tabs and .http files
+
+- ✅ New request tab — From the + menu
+- ✅ Open an .http file — Open with HTTP in the menu of an .http or .rest file opens its first request
+- ✅ Open from the editor — Alt+Enter inside a ### block of an .http or .rest file
+- ✅ Inline cURL — Opens curl blocks inside .http and .rest files
+- ✅ Survive a reload — Kept in memory across settings reloads and tab moves between windows
+- ❌ Restore after a restart — Tabs are for the running session alone
+- ❌ Save back to an .http file
+- ❌ Collections
+
+### Requests
+
+- ✅ Methods and URL
+- ✅ Query parameters — Synced both ways with the URL while keeping {{variables}} and unchecked rows
+- ✅ Headers — Duplicate header names kept
+- ✅ Raw body — Edited in the code editor as JSON, XML, GraphQL, HTML or plain text
+- ✅ Form and multipart bodies — URL-encoded fields, multipart text fields and file attachments
+- ✅ Authentication — Bearer token, Basic auth and API key in a header or query parameter
+- ✅ Variables — Pre-filled from @name = value lines, with built-in dynamic tokens at send time
+- ✅ Redirects, TLS and timeout — Per-request toggles and timeout menu, pre-filled from # @no-redirect and # @timeout
+- ✅ Cancel a request
+- 🟡 External body files — Sends < ./file and <@ ./file paths relative to the .http file; not watched
+- ❌ Pre-request and test scripts — Stripped when opening a request from an .http file
+- ❌ Cookie jar — Explicit Cookie headers and Set-Cookie responses only
+- ❌ Client certificates and proxies
+
+### Responses
+
+- ✅ Status, time and size
+- ✅ Pretty and raw text — Paged viewer with syntax highlighting, encodings, word wrap, whitespace and find
+- ✅ Hex — Byte offsets, hex pairs and characters for binary responses
+- ✅ Image preview — Raster and SVG responses with zoom and pan; HTML shown as source alone
+- ✅ Decompression — gzip, Brotli and deflate
+- ✅ Response headers and redirects
+- 🟡 Large responses — Capped at 32 MB per request
+- ❌ Save response to a file
+- ❌ Request history
 
 ## Terminal
 

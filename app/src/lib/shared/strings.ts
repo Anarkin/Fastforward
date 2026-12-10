@@ -237,6 +237,7 @@ export const strings = {
     editor: 'Editor',
     diff: 'Diff',
     canvas: 'Canvas',
+    http: 'HTTP',
   },
   openWith: {
     title: 'Path Menu',
@@ -433,6 +434,10 @@ export const strings = {
     closeEditor: 'Close the file being edited, once nothing is selected',
     viewEdited: 'View the file being edited in this tab',
     compareEditedVersions: 'Compare the file as saved with its versions in git',
+    openHttpRequest: 'Open the HTTP request at the cursor in a new HTTP tab',
+    sendHttpRequest: 'Send the HTTP request',
+    cancelHttpRequest: 'Cancel the HTTP request in flight',
+    focusHttpUrl: 'Focus the request URL',
     replaceInFile: 'Replace in the file',
     dialogButton: 'Move between the buttons of a dialog',
     newFolder: 'Make a folder in the folder of the side',
@@ -535,6 +540,7 @@ export const strings = {
     diff: 'Diff',
     editor: 'Editor',
     canvas: 'Canvas',
+    http: 'HTTP',
     paint: 'Paint',
     everywhere: 'General',
     groups: {
@@ -563,6 +569,7 @@ export const strings = {
       Cursors: 'Cursors and selections',
       Typing: 'Typing in a node',
       Creating: 'Creating',
+      Requests: 'Requests',
     },
   },
   keys: {
@@ -1679,6 +1686,7 @@ export const strings = {
     openWithDiff: 'Open with Diff',
     openWithEditor: 'Open with Editor',
     openWithCanvas: 'Open with Canvas',
+    openWithHttp: 'Open with HTTP',
     openWithPaint: 'Open with Paint',
     showMoreOptions: '...',
     helperFailed:
@@ -2888,5 +2896,165 @@ export const strings = {
   },
   awake: {
     needsAccessibility: `${brand.name} needs Accessibility permission in System Settings to keep the computer awake. After an update, remove and add it again if it is already checked.`,
+  },
+  http: {
+    newRequest: 'New Request',
+    urlPlaceholder: 'https://example.com/api',
+    urlLabel: 'Request URL',
+    methodLabel: 'HTTP Method',
+    send: 'Send',
+    cancel: 'Cancel',
+    sending: 'Sending…',
+    tabs: {
+      params: 'Params',
+      paramsCount: (count: number) => `Params (${count})`,
+      body: 'Body',
+      bodyRaw: {
+        json: 'Body · JSON',
+        xml: 'Body · XML',
+        graphql: 'Body · GraphQL',
+        html: 'Body · HTML',
+        text: 'Body · Text',
+      },
+      bodyForm: 'Body · Form',
+      bodyMultipart: 'Body · Multipart',
+      headers: 'Headers',
+      headersCount: (count: number) => `Headers (${count})`,
+      auth: 'Auth',
+      authBearer: 'Auth · Bearer',
+      authBasic: 'Auth · Basic',
+      authApiKey: 'Auth · API Key',
+      vars: 'Vars',
+      varsCount: (count: number) => `Vars (${count})`,
+      response: 'Response',
+    },
+    table: {
+      enabled: 'Include row',
+      name: 'Name',
+      value: 'Value',
+      kind: 'Kind',
+      contentType: 'Content-Type',
+      remove: 'Remove row',
+      chooseFile: 'File…',
+      filePlaceholder: 'Choose a file…',
+      fileRenamed: (localName: string, uploadName: string) =>
+        `${localName} (${uploadName})`,
+      noHeaders: 'No response headers.',
+      partKinds: {
+        text: 'Text',
+        file: 'File',
+      },
+    },
+    bodyKinds: {
+      none: 'None',
+      raw: 'Raw',
+      urlencoded: 'URL-Encoded',
+      multipart: 'Multipart',
+    },
+    rawFormats: {
+      json: 'JSON',
+      xml: 'XML',
+      graphql: 'GraphQL',
+      html: 'HTML',
+      text: 'Text',
+    },
+    formatJson: 'Format',
+    formatJsonTip: 'Format JSON body',
+    invalidJson: 'The body is not valid JSON.',
+    noBody: 'This request sends no body.',
+    externalFile: (file: string, variables: boolean) =>
+      variables
+        ? sentence`Sends ${namedFile(file)} with variables expanded unless you type a body below.`
+        : sentence`Sends ${namedFile(file)} unless you type a body below.`,
+    externalFileOverridden: (file: string) =>
+      sentence`Text below overrides ${namedFile(file)} until cleared.`,
+    clearExternalFile: 'Detach File',
+    authKinds: {
+      none: 'None',
+      bearer: 'Bearer Token',
+      basic: 'Basic Auth',
+      apiKey: 'API Key',
+    },
+    auth: {
+      noAuth: 'This request adds no authentication header or parameter.',
+      token: 'Token',
+      tokenPlaceholder: 'Bearer token or {{variable}}',
+      username: 'Username',
+      password: 'Password',
+      showPassword: 'Show',
+      showPasswordTip: 'Show password',
+      apiKeyIn: 'Add to',
+      apiKeyLocations: {
+        header: 'Header',
+        query: 'Params',
+      },
+      apiKeyName: 'Key',
+      apiKeyValue: 'Value',
+    },
+    options: {
+      redirectsFace: 'Redirects',
+      followRedirects: 'Follow HTTP redirects automatically',
+      tlsFace: 'Verify TLS',
+      verifyTls: 'Verify HTTPS server certificates',
+      timeoutLabel: 'Request timeout',
+      timeouts: {
+        s10: '10 s',
+        s30: '30 s',
+        s60: '60 s',
+        none: 'No timeout',
+        custom: (ms: number) =>
+          ms % 1000 === 0 ? `${ms / 1000} s` : `${ms} ms`,
+      },
+    },
+    response: {
+      empty: 'Send a request to inspect its response.',
+      emptyBody: 'Empty response body.',
+      prettyFace: 'Pretty',
+      prettyTip: 'Format response body',
+      modes: {
+        text: 'Text',
+        hex: 'Hex',
+        preview: 'Preview',
+      },
+      statusChip: (code: number, text: string) =>
+        text === '' ? String(code) : `${code} ${text}`,
+      statusTip: 'HTTP response status',
+      durationChip: (ms: number) =>
+        ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`,
+      durationTip: 'Total request time',
+      sizeChip: (bytes: number) => fileSize(bytes),
+      sizeBytesTip: (bytes: number) =>
+        bytes === 1 ? '1 byte' : `${bytes.toLocaleString('en-US')} bytes`,
+      redirectBadge: (count: number) =>
+        count === 1 ? '1 redirect' : `${count} redirects`,
+      redirectBadgeTip: 'Show redirect chain in Headers',
+      truncated: 'Response stopped at the 32 MB limit.',
+      redirectsHeading: 'Redirects followed',
+      redirectStep: (
+        index: number,
+        method: string,
+        status: number,
+        url: string,
+      ) => `${index}. ${method} ${status} → ${url}`,
+    },
+    errors: {
+      noRequestAtCursor:
+        'Place the cursor inside an HTTP request block to open it.',
+      draftTooLarge: 'The request is too large to keep.',
+      emptyUrl: 'Type a request URL before sending.',
+      invalidUrl: (url: string) => `Not a valid HTTP or HTTPS URL: ${url}`,
+      noFileSelected: 'Request failed: Choose a file to upload.',
+      fileNotAllowed: 'Request failed: File path is not allowed.',
+      notRegularFile: 'Request failed: Upload path is not a regular file.',
+      fileTooLarge: 'Request failed: File exceeds the 64 MB upload limit.',
+      payloadTooLarge:
+        'Request failed: Request payload exceeds the 64 MB upload limit.',
+      connectionClosedEarly: 'Request failed: Connection closed early.',
+      tooManyRedirects: 'Request failed: Too many redirects.',
+      cancelled: 'Request cancelled.',
+      timedOut: (ms: number) =>
+        `Request timed out after ${ms % 1000 === 0 ? `${ms / 1000} s` : `${ms} ms`}.`,
+      failed: (reason: string) => `Request failed: ${reason}`,
+    },
   },
 };

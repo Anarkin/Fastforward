@@ -10,6 +10,7 @@ import { nameProblem } from '../shared/names';
 import { type Pane, type ShownPane, type Sides, type Listing } from './sides';
 import { listedIn } from './listedEntries';
 import { isCanvasFile } from '../../../lib/shared/canvasFiles';
+import { isHttpFile } from '../../../lib/shared/httpFiles';
 import { parentOf } from './folderPaths';
 import type { ArchiveCopies } from './archiveCopies';
 import type { CommanderAccess } from './access';
@@ -173,6 +174,27 @@ export class FileCommands {
     await this.host
       .shell()
       .open(page, 'canvas', [path.join(shown.pane.folder, name)], true);
+  }
+
+  async openHttp(
+    page: Page,
+    shown: ShownPane | undefined,
+    name: unknown,
+  ): Promise<void> {
+    const entry = listedIn(shown?.pane, name);
+    if (
+      shown === undefined ||
+      typeof name !== 'string' ||
+      entry === undefined ||
+      entry.folder ||
+      shown.pane.archive !== undefined ||
+      !isHttpFile(name)
+    ) {
+      return;
+    }
+    await this.host
+      .shell()
+      .open(page, 'http', [path.join(shown.pane.folder, name)], false);
   }
 
   async editFile(

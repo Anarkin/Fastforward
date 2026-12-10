@@ -489,4 +489,64 @@ suite('Storage', () => {
       { id: '1', tool: 'git', root: path.resolve('a') },
     ]);
   });
+
+  test('keeps HTTP tabs alive in memory for the running session while omitting them and any HTTP-only secondary windows from state.json across restarts', async () => {
+    const store = new FakeStore();
+    const storage = storageOf(store);
+    const gitTab = {
+      id: '1',
+      tool: 'git',
+      root: path.resolve('repo'),
+    } as const;
+    const httpTab1 = { id: '2', tool: 'http' } as const;
+    const httpTab2 = { id: '3', tool: 'http' } as const;
+
+    await storage.setLayout([
+      { id: '1', tabs: [gitTab, httpTab1], active: '2' },
+      { id: '2', tabs: [httpTab2], active: '3' },
+    ]);
+    await storage.setSavedViews({
+      '1': { version: 1, view: '{"solo":true}' },
+      '2': { version: 1, view: '{"leftSection":"body"}' },
+      '3': { version: 1, view: '{"leftSection":"auth"}' },
+    });
+
+    assert.deepStrictEqual(storage.savedTabs, [gitTab, httpTab1, httpTab2]);
+    assert.strictEqual(storage.layout.length, 2);
+
+    assert.deepStrictEqual(store.get(tabsKey), [gitTab]);
+    assert.deepStrictEqual(store.get(windowsKey), [
+      { id: '1', tabs: ['1'], active: '1' },
+    ]);
+    assert.deepStrictEqual(storage.savedViews, {
+      '1': { version: 1, view: '{"solo":true}' },
+    });
+
+    const restarted = storageOf(store);
+    assert.deepStrictEqual(restarted.savedTabs, [gitTab]);
+    assert.deepStrictEqual(restarted.layout, [
+      { id: '1', tabs: [gitTab], active: '1' },
+    ]);
+  });
+
+  test('clears pending layout writes even when store.update rejects', async () => {
+    const store = new FakeStore();
+    let fail = true;
+    const origUpdate = store.update.bind(store);
+    store.update = (key, value) => {
+      if (fail) {
+        return Promise.reject(new Error('disk full'));
+      }
+      return origUpdate(key, value);
+    };
+    const storage = storageOf(store);
+    await assert.rejects(
+      storage.setLayout([{ id: '1', tabs: [terminalTab('1')], active: '1' }]),
+      /disk full/,
+    );
+    fail = false;
+    await store.update(tabsKey, [terminalTab('9')]);
+    await store.update(windowsKey, [{ id: '1', tabs: ['9'], active: '9' }]);
+    assert.deepStrictEqual(storage.savedTabs, [terminalTab('9')]);
+  });
 });

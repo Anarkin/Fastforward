@@ -5,7 +5,9 @@ import { dirname, join } from 'node:path';
 const stylesheets = [
   'shell/page',
   'components/diff/page',
+  'components/editing/page',
   'components/versions/page',
+  'components/viewer/page',
   'tools/commander/page',
   'tools/terminal/page',
   'tools/git/page',
@@ -13,6 +15,7 @@ const stylesheets = [
   'tools/editor/page',
   'tools/diff/page',
   'tools/canvas/page',
+  'tools/http/page',
 ].map((folder) => `${folder}/style.css`);
 
 export function stylesheetsRead(): readonly string[] {

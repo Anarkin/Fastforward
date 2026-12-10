@@ -39,6 +39,7 @@ const respond = appRoutes(
       webImage: () => servedDrawing(),
     },
     diff: { image: () => servedDrawing() },
+    http: { responsePreview: () => servedDrawing() },
   }),
   () =>
     Promise.resolve(

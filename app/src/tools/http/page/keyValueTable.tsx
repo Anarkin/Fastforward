@@ -1,0 +1,129 @@
+import { useState } from 'react';
+import { CloseIcon } from '../../../lib/page/icons';
+import { labelTip } from '../../../lib/page/tips';
+import { strings } from '../../../lib/shared/strings';
+import type { KeyValueRow } from '../shared/model';
+import { nextRowId } from '../shared/querySync';
+
+export interface KeyValueTableProps {
+  readonly rows: readonly KeyValueRow[];
+  readonly onChange: (rows: readonly KeyValueRow[]) => void;
+  readonly namePlaceholder?: string;
+  readonly valuePlaceholder?: string;
+}
+
+export function KeyValueTable({
+  rows,
+  onChange,
+  namePlaceholder = strings.http.table.name,
+  valuePlaceholder = strings.http.table.value,
+}: KeyValueTableProps) {
+  const [ghostId, setGhostId] = useState(() => nextRowId('ghost'));
+
+  const updateRow = (index: number, patch: Partial<KeyValueRow>) => {
+    const next = rows.map((row, i) =>
+      i === index ? { ...row, ...patch } : row,
+    );
+    onChange(next);
+  };
+
+  const removeRow = (index: number) => {
+    onChange(rows.filter((_, i) => i !== index));
+  };
+
+  const materializeGhost = (patch: { name?: string; value?: string }) => {
+    const created: KeyValueRow = {
+      id: ghostId,
+      enabled: true,
+      name: patch.name ?? '',
+      value: patch.value ?? '',
+    };
+    setGhostId(nextRowId('ghost'));
+    onChange([...rows, created]);
+  };
+
+  const displayed: readonly KeyValueRow[] = [
+    ...rows,
+    { id: ghostId, enabled: true, name: '', value: '' },
+  ];
+
+  return (
+    <div className="http-scroll-pane">
+      <div className="http-table-head http-kv-grid">
+        <span className="http-check-cell" />
+        <span>{strings.http.table.name}</span>
+        <span>{strings.http.table.value}</span>
+        <span className="http-del-cell" />
+      </div>
+      <div className="http-table-rows">
+        {displayed.map((row, index) => {
+          const isGhost = index === rows.length;
+          return (
+            <div
+              key={row.id}
+              className={
+                !isGhost && !row.enabled
+                  ? 'http-kv-grid http-table-disabled'
+                  : 'http-kv-grid'
+              }
+            >
+              <span className="http-check-cell">
+                <input
+                  type="checkbox"
+                  aria-label={strings.http.table.enabled}
+                  checked={!isGhost && row.enabled}
+                  disabled={isGhost}
+                  onChange={(event) => {
+                    if (!isGhost) {
+                      updateRow(index, { enabled: event.target.checked });
+                    }
+                  }}
+                />
+              </span>
+              <input
+                className="prompt-input"
+                type="text"
+                aria-label={strings.http.table.name}
+                placeholder={namePlaceholder}
+                value={row.name}
+                spellCheck={false}
+                autoComplete="off"
+                onChange={(event) =>
+                  isGhost
+                    ? materializeGhost({ name: event.target.value })
+                    : updateRow(index, { name: event.target.value })
+                }
+              />
+              <input
+                className="prompt-input"
+                type="text"
+                aria-label={strings.http.table.value}
+                placeholder={valuePlaceholder}
+                value={row.value}
+                spellCheck={false}
+                autoComplete="off"
+                onChange={(event) =>
+                  isGhost
+                    ? materializeGhost({ value: event.target.value })
+                    : updateRow(index, { value: event.target.value })
+                }
+              />
+              <span className="http-del-cell">
+                {!isGhost && (
+                  <button
+                    type="button"
+                    className="tab-close"
+                    {...labelTip(strings.http.table.remove)}
+                    onClick={() => removeRow(index)}
+                  >
+                    <CloseIcon />
+                  </button>
+                )}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

@@ -132,6 +132,7 @@ export function paneMenuItems({
       onCompare: actions.compare,
       onEdit: (name) => actions.editFile(side, name),
       onCanvas: (name) => actions.drawCanvas(side, name),
+      onHttp: (name) => actions.openHttp(side, name),
       onCopy: copyItems,
       onOpenWithSystem: (name) =>
         target.kind === 'file' && name !== undefined

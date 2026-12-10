@@ -26,6 +26,7 @@ export interface EditorHostDeps {
   >;
   readonly viewEdited: EditorAccess['viewEdited'];
   readonly compareHistory: EditorAccess['compareHistory'];
+  readonly openHttp?: EditorAccess['openHttp'];
   readonly recovery: RecoveryCopies;
 }
 
@@ -36,6 +37,7 @@ export function editorToolOf({
   commanderTool,
   viewEdited,
   compareHistory,
+  openHttp,
   recovery,
 }: EditorHostDeps): EditorTool {
   const sources = (): TextDefaultSources => ({
@@ -79,6 +81,7 @@ export function editorToolOf({
     closed: (file) => commanderTool.viewClosed(file),
     viewEdited,
     compareHistory,
+    ...(openHttp !== undefined && { openHttp }),
     recovery,
   });
 }

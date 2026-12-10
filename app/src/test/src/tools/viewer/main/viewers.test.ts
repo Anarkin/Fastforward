@@ -11,7 +11,7 @@ import {
 } from '../../../../../tools/viewer/shared/protocol';
 import { maxColoredBytes } from '../../../../../components/syntax/shared/colorLimit';
 import { plainOf } from '../../../../../lib/shared/sentences';
-import { readBudgetBytes } from '../../../../../tools/viewer/main/textRows';
+import { readBudgetBytes } from '../../../../../components/viewer/main/textRows';
 import { sampledVersion } from '../../../../../lib/main/fileVersions';
 import { pathParts } from '../../../../../lib/shared/pathParts';
 import { waitFor } from '../../../../helpers/fixtures';

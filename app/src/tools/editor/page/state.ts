@@ -2,7 +2,7 @@ import type { EditorState } from '@codemirror/state';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import type { EditorToWebview } from '../shared/protocol';
 import type { EditorAsk, KeptEditing } from './editing';
-import type { EditorPlace } from './place';
+import type { EditorPlace } from '../../../components/editing/page/place';
 import type { EditedTab, ToEditor } from './setup';
 
 export interface KeptEditor {
@@ -40,6 +40,7 @@ export interface EditorActions {
   readonly reloadEdited: (tab: string) => void;
   readonly compareVersions: (tab: string) => void;
   readonly viewEdited: (tab: string, at: number) => void;
+  readonly openHttp: (tab: string, at: number) => void;
   readonly editSource: (tab: string, file: string) => void;
   readonly saveIn: (
     tab: string,

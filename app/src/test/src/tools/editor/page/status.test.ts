@@ -3,7 +3,7 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { suite, test } from 'vitest';
 import { sizedStatus, statusOf } from '../../../../../tools/editor/page/status';
 import { plainCells } from '../../../../../lib/page/cellTable';
-import { indentionOf } from '../../../../../tools/editor/page/indent';
+import { indentionOf } from '../../../../../components/editing/page/indent';
 import { Text } from '@codemirror/state';
 
 const stateOf = (doc: string, selection: EditorSelection) =>

@@ -11,6 +11,7 @@ import type { workFolders } from '../tools/commander/main/workFolders';
 import type { DiffTool } from '../tools/diff/main/tool';
 import type { EditorTool } from '../tools/editor/main/tool';
 import type { GitTool } from '../tools/git/main/tool';
+import type { HttpTool } from '../tools/http/main/tool';
 import type { TerminalTool } from '../tools/terminal/main/tool';
 import type { PdfPlaces } from '../tools/viewer/main/pdfPlaces';
 import type { ViewerTool } from '../tools/viewer/main/tool';
@@ -22,6 +23,7 @@ import { diffToolOf } from './diffHost';
 import { editorToolOf } from './editorHost';
 import type { Elevation } from '../shell/shared/protocol';
 import { gitToolOf } from './gitHost';
+import { httpToolOf } from './httpHost';
 import type { GitLocator } from '../tools/git/main/gitLocator';
 import type { QuitGuard } from './quitGuard';
 import { shellHostOf } from './shellHost';
@@ -37,6 +39,7 @@ export interface AppViews {
   readonly viewer: ViewerTool;
   readonly editor: EditorTool;
   readonly diff: DiffTool;
+  readonly http: HttpTool;
 }
 
 export interface BuiltTools extends AppViews {
@@ -129,6 +132,11 @@ export function buildAppTools({
     editRefusal: (file, named) => editorTool.refusal(file, named),
     viewFound: (page, file, search) => viewerTool.viewFound(page, file, search),
   });
+  const httpTool = httpToolOf({
+    userSettings,
+    patterns,
+    chooseFolders,
+  });
   const editorTool = editorToolOf({
     userSettings,
     git,
@@ -136,6 +144,8 @@ export function buildAppTools({
     commanderTool,
     viewEdited: (page, file, at) => viewerTool.viewEdited(page, file, at),
     compareHistory: (page, file) => diffTool.open(page, [file]),
+    openHttp: (page, file, text, at) =>
+      httpTool.openFromEditor(page, file, text, at),
     recovery,
   });
   const shellHost = shellHostOf({
@@ -187,6 +197,7 @@ export function buildAppTools({
       viewer: viewerTool,
       editor: editorTool,
       canvas: canvasToolOf(recovery, userSettings),
+      http: httpTool,
       diff: diffTool,
     },
     { awake: awakeTool },
@@ -198,6 +209,7 @@ export function buildAppTools({
     viewer: viewerTool,
     editor: editorTool,
     diff: diffTool,
+    http: httpTool,
     terminal: terminalTool,
     shellHost,
   };

@@ -95,13 +95,13 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a measure: the lines of the text, counted as the go-to-line prompt opens',
   'tools/editor/page/view.ts states':
     'a trigger: counts the states of the text the view takes, mounted or read again, only to apply the find to each',
-  'tools/viewer/page/hexBody.tsx copy':
+  'components/viewer/page/pagedHexBody.tsx copy':
     'a moment: the text selected whose copies are marked, told by the cells once the selection is done; the selection goes with a tab change, and the copies with it',
-  'tools/viewer/page/hexBody.tsx taken':
+  'components/viewer/page/pagedHexBody.tsx taken':
     'a measure: the bytes a selection of the bytes of a file covers, taken from the bytes read as it is selected so its copies are sought far from it too, taken anew from the bytes read around the selection the tab keeps once shown again',
-  'tools/viewer/page/hexBody.tsx columns':
+  'components/viewer/page/pagedHexBody.tsx columns':
     'a measure: the bytes that fit in a row, measured anew from the body once mounted',
-  'tools/viewer/page/hexBody.tsx screen':
+  'components/viewer/page/pagedHexBody.tsx screen':
     'a measure: the rows that fit, measured anew from the body once mounted',
   'tools/viewer/page/markdownView.tsx marks':
     'a measure: the marks of the matches of the find on the track of the scrollbar of a Markdown preview, measured anew from the document as it is searched and as it or its scroller changes size',
@@ -137,27 +137,27 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a measure: the tiles that fit across, measured anew by a resize observer once mounted',
   'tools/viewer/page/pdfView.tsx failure':
     'a measure: why a pdf could not be shown, found again as it opens anew',
-  'tools/viewer/page/scrollBody.tsx leadFrom':
+  'components/viewer/page/scrollBody.tsx leadFrom':
     'a moment: the row the rows are counted from while they glide, set anew once they rest',
-  'tools/viewer/page/scrollBody.tsx screen':
+  'components/viewer/page/scrollBody.tsx screen':
     'a measure: the rows that fit, measured anew by a resize observer once mounted',
   'components/cells/page/cellFont.ts font':
     'a measure: the font of the text, measured anew from a probe row once mounted',
-  'tools/viewer/page/scrollBody.tsx track':
+  'components/viewer/page/scrollBody.tsx track':
     'a measure: the height of the scrollbar track, measured anew once mounted',
-  'tools/viewer/page/textBody.tsx copy':
+  'components/viewer/page/pagedTextBody.tsx copy':
     'a moment: the text selected whose copies are marked, told by the cells once the selection is done; the selection goes with a tab change, and the copies with it',
-  'tools/viewer/page/textBody.tsx columns':
+  'components/viewer/page/pagedTextBody.tsx columns':
     'a measure: the columns that fit, measured anew from the body once mounted',
-  'tools/viewer/page/textBody.tsx measured':
+  'components/viewer/page/pagedTextBody.tsx measured':
     'a measure: the rows that fit, measured anew from the body once mounted',
-  'tools/viewer/page/textRows.ts estimate':
+  'components/viewer/page/pagedRows.ts estimate':
     'a measure: the bytes per row estimated from the rows shown, taken anew as they are read',
-  'tools/viewer/page/textRows.ts lastScreen':
+  'components/viewer/page/pagedRows.ts lastScreen':
     'a measure: the rows of the last screen, asked anew of the main process once mounted',
-  'tools/viewer/page/textRows.ts lineStarts':
+  'components/viewer/page/pagedRows.ts lineStarts':
     'a measure: where every line of the file starts, asked anew of the main process once mounted',
-  'tools/viewer/page/textSideways.ts wide':
+  'components/viewer/page/textSideways.ts wide':
     'a measure: the widest line seen, grown anew from the rows and the whole text kept once mounted',
   'tools/commander/page/tool.tsx store':
     'made once: the commander store, made once for the page; it keeps what each commander tab shows through tab changes',
@@ -173,7 +173,7 @@ export const componentStates: Readonly<Record<string, string>> = {
     'made once: the viewer store, made once for the page; it keeps what each viewer tab shows through tab changes',
   'tools/viewer/page/viewer.tsx focusAsks':
     'a trigger: counts the asks to focus the find box; the focus of the tab is kept apart in tabViews',
-  'tools/viewer/page/find.ts jump':
+  'components/viewer/page/pagedFind.ts jump':
     'a trigger: counts the jumps to a match; a viewer shown again keeps its place rather than jumping',
   'tools/git/page/cappedVirtualizer.ts placed':
     'made once: a function made once to tell the capped scroll where the list was moved to',
@@ -314,6 +314,14 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a measure: the colors drawn, read as mounted from the colors kept per blob (blobColors.ts) and colored anew by the worker',
   'tools/git/page/tool.tsx store':
     'made once: the git store, made once for the page; it keeps what each git tab shows through tab changes',
+  'tools/http/page/authPanel.tsx showPassword':
+    'a moment: whether the Basic auth password input is revealed as plain text; defaults to masked when switching tabs',
+  'tools/http/page/keyValueTable.tsx ghostId':
+    'a moment: the key held ready for the trailing blank row so typing promotes it without remounting the input; a fresh blank row gets a new key when mounted again',
+  'tools/http/page/multipartTable.tsx ghostId':
+    'a moment: the key held ready for the trailing blank multipart row so typing promotes it without remounting the input; a fresh blank row gets a new key when mounted again',
+  'tools/http/page/tool.tsx store':
+    'made once: the http store, made once for the page; it keeps what each http tab shows through tab changes',
   'tools/git/page/worktreeBar.tsx cycle':
     'made once: the worktrees stepped to ahead of the one shown while the key repeats, made once for the bar',
   'tools/terminal/page/tool.tsx store':

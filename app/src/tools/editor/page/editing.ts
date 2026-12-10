@@ -1,7 +1,7 @@
 import type { KeptFocus, KeptTyped } from '../../../lib/page/viewFocus';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import { plainSearch } from '../../../lib/shared/searchOptions';
-import type { FindQuery } from './find';
+import type { FindQuery } from '../../../components/editing/page/find';
 
 export type EditorAsk = 'overwrite' | 'changed';
 

@@ -2,8 +2,8 @@ import * as path from 'node:path';
 import * as esbuild from 'esbuild';
 import type { JSHandle } from 'playwright-core';
 import type * as editorKeymapModule from '../../tools/editor/page/keymap';
-import type * as editorSelectionModule from '../../tools/editor/page/selection';
-import type * as editorTextModule from '../../tools/editor/page/text';
+import type * as editorSelectionModule from '../../components/editing/page/selection';
+import type * as editorTextModule from '../../components/editing/page/text';
 import type * as cellTableModule from '../../lib/page/cellTable';
 import { page } from './appFixtures';
 import { viewInPage, type ViewInPage } from './surfaceInPage';
@@ -21,8 +21,8 @@ export async function editorInPage(): Promise<JSHandle<PageEditor>> {
     stdin: {
       contents: [
         ...viewInPage,
-        "export { appTextLook, blanksShown } from '../../tools/editor/page/text';",
-        "export { appSelection } from '../../tools/editor/page/selection';",
+        "export { appTextLook, blanksShown } from '../../components/editing/page/text';",
+        "export { appSelection } from '../../components/editing/page/selection';",
         "export { editorKeymap } from '../../tools/editor/page/keymap';",
         "export { terminalCells } from './cellTable';",
       ].join('\n'),

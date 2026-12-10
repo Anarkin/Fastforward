@@ -107,6 +107,7 @@ export const languages = {
   'sample.diff':
     '--- a/world\n+++ b/world\n@@ -1 +1 @@\n-Hello\n+Hello, world!\n',
   'sample.graphql': 'query Greeting {\n  world { hello }\n}\n',
+  'sample.http': 'GET https://httpbun.com/get\nAccept: application/json\n',
   'Sample.vue':
     '<template>\n  <p>Hello, {{ world }}!</p>\n</template>\n\n<script setup>\nconst world = "world";\n</script>\n',
   'Sample.svelte':

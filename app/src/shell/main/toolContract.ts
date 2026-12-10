@@ -138,6 +138,7 @@ export const postTool: ToolPoster = {
     page.post({ type: 'tool', tool: 'editor', message }),
   canvas: (page, message) =>
     page.post({ type: 'tool', tool: 'canvas', message }),
+  http: (page, message) => page.post({ type: 'tool', tool: 'http', message }),
   diff: (page, message) => page.post({ type: 'tool', tool: 'diff', message }),
 };
 

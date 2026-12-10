@@ -61,6 +61,14 @@ import type {
   CanvasToWebview,
 } from '../../tools/canvas/shared/protocol';
 import type { CanvasSettings } from '../../tools/canvas/shared/settings';
+import type {
+  HttpToHost,
+  HttpToWebview,
+} from '../../tools/http/shared/protocol';
+import {
+  timeoutSecondsBounds,
+  type HttpSettings,
+} from '../../tools/http/shared/settings';
 import type { AwakeSettings } from '../../tools/awake/shared/settings';
 import type {
   ViewerToHost,
@@ -83,6 +91,7 @@ export const tools = [
   'viewer',
   'editor',
   'canvas',
+  'http',
   'diff',
 ] as const;
 
@@ -106,6 +115,7 @@ export const toolSections = [
   'diff',
   'editor',
   'canvas',
+  'http',
 ] as const;
 
 export type ToolSection = (typeof toolSections)[number];
@@ -117,6 +127,7 @@ export const confirmsClose: Readonly<Record<ToolId, boolean>> = {
   viewer: false,
   editor: false,
   canvas: false,
+  http: false,
   diff: false,
 };
 
@@ -148,6 +159,10 @@ interface ToolMessages {
   readonly canvas: {
     readonly toHost: CanvasToHost;
     readonly toWebview: CanvasToWebview;
+  };
+  readonly http: {
+    readonly toHost: HttpToHost;
+    readonly toWebview: HttpToWebview;
   };
   readonly diff: {
     readonly toHost: DiffToHost;
@@ -205,6 +220,7 @@ export interface ToolSettings {
   readonly diff: DiffSettings;
   readonly editor: EditorSettings;
   readonly canvas: CanvasSettings;
+  readonly http: HttpSettings;
   readonly git: GitSettings & Themed;
   readonly terminal: TerminalSettings & Themed;
   readonly awake: AwakeSettings;
@@ -266,6 +282,7 @@ export const toolSettingBounds: ReadonlyMap<string, readonly [number, number]> =
     ['tools.terminal.scrollback', scrollbackBounds],
     ['tools.terminal.minimumContrastRatio', contrastRatioBounds],
     ['tools.git.autoFetchMinutes', autoFetchMinutesBounds],
+    ['tools.http.timeoutSeconds', timeoutSecondsBounds],
   ] satisfies readonly (readonly [
     ToolSettingPath,
     readonly [number, number],
@@ -283,6 +300,7 @@ export const toolSettingIntegers: ReadonlySet<string> = new Set<string>([
   'tools.commander.columns.extension',
   'tools.commander.columns.size',
   'tools.commander.columns.date',
+  'tools.http.timeoutSeconds',
 ] satisfies readonly ToolSettingPath[]);
 
 type ToolSettingParseResult =
@@ -495,6 +513,18 @@ export function toolSettingsSchema(
         { strict: true },
       ),
       canvas: record({ showGrid: flag() }, { strict: true }),
+      http: record(
+        {
+          followRedirects: flag(),
+          verifyTls: flag(),
+          timeoutSeconds: count({
+            min: timeoutSecondsBounds[0],
+            max: timeoutSecondsBounds[1],
+            integer: true,
+          }),
+        },
+        { strict: true },
+      ),
       awake: record({ enabled: flag() }, { strict: true }),
     },
     { strict: true },

@@ -142,6 +142,7 @@ export const commanderToHostDecoder = tagged(
   typed('compare', { tab: text(), files: comparedFilesSchema }),
   typed('view', paneFileFields),
   typed('drawCanvas', paneFileFields),
+  typed('openHttp', paneFileFields),
   typed('shellMenu', {
     ...paneFields,
     folder: text(),

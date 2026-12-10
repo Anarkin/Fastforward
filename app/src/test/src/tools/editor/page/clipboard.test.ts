@@ -5,7 +5,7 @@ import {
   copied,
   cut,
   pasted,
-} from '../../../../../tools/editor/page/clipboard';
+} from '../../../../../components/editing/page/clipboard';
 import { endingsFrom } from '../../../../../tools/editor/page/endings';
 import type { LineEnding } from '../../../../../tools/editor/shared/textMarks';
 

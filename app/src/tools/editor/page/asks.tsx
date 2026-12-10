@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import type { EditorSurface } from './surface';
+import type { EditorSurface } from '../../../components/editing/page/surface';
 import { strings } from '../../../lib/shared/strings';
 import { ConfirmPopup } from '../../../lib/page/confirmPopup';
 import { PromptPopup } from '../../../lib/page/promptPopup';

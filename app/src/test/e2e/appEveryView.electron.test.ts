@@ -14,7 +14,7 @@ import { screenshotPixels } from './screenshotPixels';
 import { diffTexts } from './diffSeen';
 import { untilSettled } from './waits';
 import { strings } from '../../lib/shared/strings';
-import { byteText, hexPairs } from '../../tools/viewer/shared/byteText';
+import { byteText, hexPairs } from '../../components/viewer/shared/byteText';
 import { commitRow } from './commitRows';
 
 const escape = String.fromCharCode(0x1b);

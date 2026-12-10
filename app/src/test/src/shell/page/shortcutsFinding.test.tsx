@@ -83,6 +83,7 @@ suite('Shortcuts popup', () => {
       'Diff',
       'Editor',
       'Canvas',
+      'HTTP',
       'Paint',
     ]);
     const appIcon = withoutIds(
@@ -175,6 +176,7 @@ suite('Shortcuts popup', () => {
       ['diff', 0],
       ['editor', 2],
       ['canvas', 0],
+      ['http', 0],
       ['paint', 0],
     ]);
     assert.deepStrictEqual(counts('ARCHIVE')[2], ['commander', 2]);
@@ -305,6 +307,15 @@ suite('Shortcuts popup', () => {
         view('canvas/Moving around', { atStart: true, atEnd: true }),
         1,
       ),
+      'http/Requests',
+    );
+    assert.strictEqual(
+      steppedGroup(
+        all,
+        'http',
+        view('http/Searching', { atStart: true, atEnd: true }),
+        1,
+      ),
       undefined,
     );
     assert.strictEqual(
@@ -396,11 +407,11 @@ suite('Shortcuts popup', () => {
           [
             ...document.querySelectorAll('.shortcuts-tool .shortcuts-count'),
           ].map((count) => count.textContent),
-          ['0', '0', '2', '1', '2', '0', '2', '0', '0'],
+          ['0', '0', '2', '1', '2', '0', '2', '0', '0', '0'],
         );
         assert.strictEqual(
           document.querySelectorAll('.shortcuts-tool.empty').length,
-          5,
+          6,
         );
         assert.deepStrictEqual(headingsOf(document), ['Viewing and comparing']);
         await press('ArrowDown');

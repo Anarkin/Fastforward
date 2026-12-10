@@ -56,6 +56,7 @@ export function pathMenuItems(
       onView: () => acts.command('view'),
       onEdit: () => acts.command('edit'),
       onCanvas: () => acts.command('canvas'),
+      onHttp: () => acts.command('http'),
       ...(facts.kind === 'file' &&
         facts.inRepository &&
         !facts.gitMissing && { onCompare: () => acts.command('compare') }),

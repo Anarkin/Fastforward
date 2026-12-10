@@ -167,19 +167,54 @@ suite('App tooltips', () => {
     await away();
   });
 
-  test('shows no tooltip over a tab, whose name and the path above its view say what it shows', async () => {
+  test('shows no tooltip over a tab whose title fits, and shows the full title when a tab cuts its title off', async () => {
     await away();
     const tab = page.locator('.tabs .tab').nth(1);
     await tab.hover();
-    const box = await tab.boundingBox();
-    assert.ok(box);
+    await onceDrawn(page);
+    await onceDrawn(page);
+    assert.strictEqual(await tooltip().count(), 0);
+
+    const longName = 'a-long-file-name-whose-title-is-cut-off-in-its-tab.txt';
+    await page.locator('.tabs .tab').nth(0).click();
+    await page.locator('.commander-pane').first().waitFor();
+    const win = await app.browserWindow(page);
+    await win.evaluate((window, name) => {
+      window.webContents.send('message', {
+        type: 'tabs',
+        tabs: [
+          { id: '1', tool: 'commander', name: 'opened' },
+          { id: '2', tool: 'viewer', name: 'viewed.txt' },
+          { id: '3', tool: 'editor', name: 'viewed.txt' },
+          { id: '99', tool: 'viewer', name },
+        ],
+        active: '1',
+      });
+    }, longName);
+    const cutTab = page.locator('.tabs .tab').nth(3);
+    await cutTab.waitFor();
+    await away();
+    await cutTab.hover();
+    await tooltip().waitFor();
     assert.strictEqual(
-      await page.evaluate(
-        ({ x, y }) =>
-          document.elementFromPoint(x, y)?.closest('[data-tip]') ?? null,
-        { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-      ),
-      null,
+      await tooltip().locator('.card-message').textContent(),
+      longName,
+    );
+    await away();
+    await win.evaluate((window) => {
+      window.webContents.send('message', {
+        type: 'tabs',
+        tabs: [
+          { id: '1', tool: 'commander', name: 'opened' },
+          { id: '2', tool: 'viewer', name: 'viewed.txt' },
+          { id: '3', tool: 'editor', name: 'viewed.txt' },
+        ],
+        active: '1',
+      });
+    });
+    await waitFor(
+      async () => (await page.locator('.tabs .tab').count()) === 3,
+      'three tabs restored',
     );
   });
 

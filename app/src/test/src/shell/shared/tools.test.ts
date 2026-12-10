@@ -14,6 +14,7 @@ suite('Tools', () => {
       'viewer',
       'editor',
       'canvas',
+      'http',
       'diff',
     ]);
   });
@@ -26,6 +27,7 @@ suite('Tools', () => {
       viewer: false,
       editor: false,
       canvas: false,
+      http: false,
       diff: false,
     });
   });

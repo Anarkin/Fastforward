@@ -580,6 +580,7 @@ async function start(
     viewer: built.viewer,
     editor: built.editor,
     diff: built.diff,
+    http: built.http,
   });
   handles.asking = built.shell;
   built.shell.start();

@@ -754,6 +754,17 @@ export class Editing {
     };
   }
 
+  editedContent(
+    tab: string,
+  ): { readonly file: string; readonly text: string } | undefined {
+    const opened = this.opened.get(tab);
+    const text = opened?.read.text;
+    if (opened === undefined || text === undefined) {
+      return undefined;
+    }
+    return { file: opened.file, text: text.shown().text };
+  }
+
   discardUnsaved(tabs: readonly string[] = []): void {
     for (const tab of new Set([
       ...this.opened.keys(),

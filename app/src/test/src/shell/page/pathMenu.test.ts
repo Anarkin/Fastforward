@@ -134,6 +134,23 @@ suite('The menu of a part of a path', () => {
     assert.ok(menu.chooseAll().includes('canvas'));
   });
 
+  test('offers an .http or .rest file on disk to open with HTTP, by its whole path', () => {
+    const menu = menuOf(
+      { path: 'C:\\Requests\\sample.http', file: true },
+      facts('file'),
+    );
+    assert.deepStrictEqual(menu.offered, [
+      commander.openWithSystem,
+      commander.openWithSevenZip,
+      commander.openWithViewer,
+      commander.openWithEditor,
+      commander.openWithHttp,
+      commander.copyPath,
+      commander.showMoreOptions,
+    ]);
+    assert.ok(menu.chooseAll().includes('http'));
+  });
+
   test('offers a file in a repository to open with the diff, which shows the history of its versions, while git is there', () => {
     const file = { path: 'C:\\Code\\repo\\a.txt', file: true };
     const menu = menuOf(file, facts('file', true));

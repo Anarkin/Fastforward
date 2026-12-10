@@ -25,7 +25,7 @@ import { ViewerFind } from './find';
 import { ViewedPdfPlaces } from './viewedPdfPlaces';
 import type { PdfPlaceStore } from './pdfPlaces';
 import { ViewerMessages } from './messages';
-import { wholeCopy } from './wholeCopies';
+import { wholeCopy } from '../../../components/viewer/main/wholeCopies';
 import { Serving } from './serving';
 import { strings } from '../../../lib/shared/strings';
 import { shortHash } from '../../../lib/shared/hashes';

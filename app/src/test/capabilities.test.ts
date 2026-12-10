@@ -72,10 +72,10 @@ suite('Capabilities', () => {
       'tools/terminal/page/view.ts',
     ]);
     heldBy(/\bgliderOf\(/, [
+      'components/viewer/page/rowGlide.ts',
       'lib/page/columnScroll.ts',
       'lib/page/rowScroll.ts',
       'tools/canvas/page/panner.ts',
-      'tools/viewer/page/rowGlide.ts',
     ]);
   });
 
@@ -127,9 +127,12 @@ suite('Capabilities', () => {
     ]);
   });
 
-  test('reaches the web from the main process only for the titles of the link nodes of a canvas and the images of a Markdown preview, each read through the one reach of the library over https alone to addresses of the web, a move at a time, a part of it at most and within a time, beside the files of the app it serves its pages, rather than by a fetch of each part', () => {
+  test('reaches the web from the main process only for ambient previews (the titles of the link nodes of a canvas and the images of a Markdown preview, each read through the one reach of the library over https alone to addresses of the web, a move at a time, a part of it at most and within a time) and explicit HTTP tool requests sent by boot/httpRequests.ts, beside the files of the app it serves its pages, rather than by a fetch of each part', () => {
     heldBy(/\bnet\.fetch\(/, ['boot/appProtocol.ts']);
-    heldBy(/\b(?:net|https?)\.(?:request|get)\(/, ['boot/webRequests.ts']);
+    heldBy(/\b(?:net|https?)\.(?:request|get)\(/, [
+      'boot/httpRequests.ts',
+      'boot/webRequests.ts',
+    ]);
     heldBy(/\breachedOnTheWeb\(/, [
       'lib/main/webReach.ts',
       'tools/canvas/main/pageTitles.ts',

@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import type { EditorSurface } from './surface';
-import { find, findNearest, type FindAsk } from './find';
+import type { EditorSurface } from '../../../components/editing/page/surface';
+import {
+  find,
+  findNearest,
+  type FindAsk,
+} from '../../../components/editing/page/find';
 import { lineBreak } from './setup';
 import { noKeptEditing, type KeptEditing } from './editing';
 import { useEditor, useEditorActions } from './store';
@@ -86,5 +90,3 @@ export function useEditorFinding(
     findInput,
   };
 }
-
-export type EditorFinding = ReturnType<typeof useEditorFinding>;

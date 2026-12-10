@@ -20,6 +20,7 @@ type StreamActions = Pick<
   | 'reopenIn'
   | 'compareVersions'
   | 'viewEdited'
+  | 'openHttp'
 >;
 
 const askOf = {
@@ -145,6 +146,7 @@ export function editorActions(
         }),
       compareVersions: (tab) => post({ type: 'compareVersions', tab }),
       viewEdited: (tab, at) => post({ type: 'viewEdited', tab, at }),
+      openHttp: (tab, at) => post({ type: 'openHttp', tab, at }),
     },
   };
 }

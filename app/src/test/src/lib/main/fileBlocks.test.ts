@@ -6,7 +6,7 @@ import {
   rowStartAt,
   rowsBefore,
   rowsFrom,
-} from '../../../../tools/viewer/main/textRows';
+} from '../../../../components/viewer/main/textRows';
 import {
   blockCache,
   readingFile,

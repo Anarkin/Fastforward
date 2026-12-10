@@ -305,6 +305,10 @@
   color: var(--color-canvas-icon);
 }
 
+.tool-http {
+  color: var(--color-http-icon);
+}
+
 .tabs .tab-unsaved {
   flex: none;
   margin-left: -4px;

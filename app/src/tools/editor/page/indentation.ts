@@ -6,7 +6,7 @@ import {
   type Row,
 } from '../../../lib/page/sourceRows';
 import { strings } from '../../../lib/shared/strings';
-import type { IndentShown } from './indent';
+import type { IndentShown } from '../../../components/editing/page/indent';
 import type { SourceOpening } from './sources';
 
 const { indentation } = strings;

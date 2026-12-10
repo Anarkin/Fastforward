@@ -9,8 +9,8 @@ import type { EditorToHost } from '../../../../../tools/editor/shared/protocol';
 import { convertedTo } from '../../../../../tools/editor/page/endings';
 import { sinceSavedField } from '../../../../../tools/editor/page/saving';
 import { stateKeepDelay } from '../../../../../tools/editor/page/setup';
-import { linesWrapped } from '../../../../../tools/editor/page/surface';
-import { blanksShown } from '../../../../../tools/editor/page/text';
+import { linesWrapped } from '../../../../../components/editing/page/surface';
+import { blanksShown } from '../../../../../components/editing/page/text';
 import {
   createEditorStore,
   EditorStore,

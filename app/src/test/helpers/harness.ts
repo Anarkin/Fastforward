@@ -18,6 +18,7 @@ import { CommanderTool } from '../../tools/commander/main/tool';
 import { ViewerTool } from '../../tools/viewer/main/tool';
 import { EditorTool } from '../../tools/editor/main/tool';
 import { CanvasTool } from '../../tools/canvas/main/tool';
+import { HttpTool } from '../../tools/http/main/tool';
 import { fakeRecovery } from './fakeRecovery';
 import { diffToolOf } from '../../boot/diffHost';
 import type { DiffTool } from '../../tools/diff/main/tool';
@@ -267,6 +268,10 @@ export function newView(
         showsGrid: () => settings.settings.tools.canvas.showGrid,
         saveShowGrid: (shown) => settings.setIn('canvas', 'showGrid', shown),
         recovery: recovered.recovery,
+      }),
+      http: new HttpTool({
+        send: () => Promise.reject(new Error('unused')),
+        copy: () => undefined,
       }),
     }),
   );

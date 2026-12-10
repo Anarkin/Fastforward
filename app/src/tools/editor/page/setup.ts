@@ -6,28 +6,36 @@ import {
   Text,
   type Extension,
 } from '@codemirror/state';
-import { linesWrapped, surfaceUpdated, type SurfaceUpdate } from './surface';
-import { textInput } from './textInput';
+import {
+  linesWrapped,
+  surfaceUpdated,
+  type SurfaceUpdate,
+} from '../../../components/editing/page/surface';
+import { textInput } from '../../../components/editing/page/textInput';
 import { bracketsClose } from '../../../components/editing/page/typed';
 import type { Sentence } from '../../../lib/shared/sentences';
-import { syntaxColors } from './colors';
-import { appSelection } from './selection';
-import { appTextLook, blanksShown } from './text';
-import { rowScrolling } from './scroll';
+import { syntaxColors } from '../../../components/editing/page/colors';
+import { appSelection } from '../../../components/editing/page/selection';
+import {
+  appTextLook,
+  blanksShown,
+} from '../../../components/editing/page/text';
+import { rowScrolling } from '../../../components/editing/page/scroll';
 import type { ScrollSettings } from '../../../lib/page/scrollSettings';
 import { colorer } from '../../../components/syntax/page/colorer';
 import { type CellTable } from '../../../lib/page/cellTable';
-import { editorFind } from './find';
-import { findTicks } from './findTicks';
-import { editorOccurrences } from './occurrences';
-import { commentsOf } from './comments';
-import { editorKeys, type EditorKeyActions } from './commands';
+import { editorFind } from '../../../components/editing/page/find';
+import { findTicks } from '../../../components/editing/page/findTicks';
+import { editorOccurrences } from '../../../components/editing/page/occurrences';
+import { commentsOf } from '../../../components/editing/page/comments';
+import { keyPressed } from '../../../lib/page/shortcuts';
+import { editorKeys } from '../../../components/editing/page/commands';
 import {
   indentField,
   indentRulesField,
   indentionOf,
   linesIndentField,
-} from './indent';
+} from '../../../components/editing/page/indent';
 import { savingRulesField, savingRulesOf, sinceSavedField } from './saving';
 import { editorKeymap } from './keymap';
 import {
@@ -42,7 +50,7 @@ import { endingsField, endingsFrom, endingsUndone } from './endings';
 import { keptField, keptFrom, keptUndone } from './undecodedBytes';
 import { historyEffectsToJson, restoreHistoryEffects } from './historyEffects';
 import { type Encoded } from './encodings';
-import { type EditorPlace } from './place';
+import { type EditorPlace } from '../../../components/editing/page/place';
 import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
 import type { CursorLook } from '../../../lib/shared/cursorSettings';
 
@@ -79,6 +87,17 @@ export const bracketsClosed: Extension = [
 
 export const wrappedLines = (wrapped: boolean): Extension =>
   wrapped ? linesWrapped.of(true) : [];
+
+interface EditorKeyActions {
+  readonly save: () => void;
+  readonly find: () => void;
+  readonly replace: () => void;
+  readonly goToLine: () => void;
+  readonly close: () => void;
+  readonly view: () => void;
+  readonly compare: () => void;
+  readonly openHttp?: () => boolean;
+}
 
 export interface EditorParts {
   readonly table: CellTable;
@@ -131,7 +150,34 @@ export function extensionsOf({
     blanking.of(blanksShown.of(showWhitespace)),
     closing.of(closesBrackets ? bracketsClosed : []),
     EditorState.readOnly.of(readOnly),
-    editorKeys(keys),
+    editorKeys({
+      find: keys.find,
+      replace: keys.replace,
+      close: keys.close,
+      onKeyDown: (event) => {
+        if (
+          keyPressed(editorKeymap.openHttp, event) !== undefined &&
+          keys.openHttp?.() === true
+        ) {
+          return true;
+        }
+        const action =
+          keyPressed(editorKeymap.save, event) !== undefined
+            ? keys.save
+            : keyPressed(editorKeymap.goToLine, event) !== undefined
+              ? keys.goToLine
+              : keyPressed(editorKeymap.viewEdited, event) !== undefined
+                ? keys.view
+                : keyPressed(editorKeymap.compareVersions, event) !== undefined
+                  ? keys.compare
+                  : undefined;
+        if (action === undefined) {
+          return false;
+        }
+        action();
+        return true;
+      },
+    }),
     rowScrolling(scrolling),
     textInput,
     surfaceUpdated.of(onUpdate),

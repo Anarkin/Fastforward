@@ -11,6 +11,8 @@ import type { GitTool } from '../tools/git/main/tool';
 import { gitImageRoute } from '../tools/git/shared/images';
 import { comparedImageRoute } from '../tools/diff/shared/images';
 import type { DiffTool } from '../tools/diff/main/tool';
+import type { HttpTool } from '../tools/http/main/tool';
+import { responsePreviewRoute } from '../tools/http/shared/responses';
 import { appFile } from './files';
 
 export interface RoutedTools {
@@ -18,6 +20,7 @@ export interface RoutedTools {
   readonly commander: Pick<CommanderTool, 'icon' | 'thumbnail'>;
   readonly viewer: Pick<ViewerTool, 'file' | 'webImage'>;
   readonly diff: Pick<DiffTool, 'image'>;
+  readonly http: Pick<HttpTool, 'responsePreview'>;
 }
 
 const fileHeaders = {
@@ -74,6 +77,11 @@ export function appRoutes(
     }
     if (url.pathname === webImageRoute) {
       return tools.then(({ viewer }) => viewer.webImage(url)).then(servedFile);
+    }
+    if (url.pathname === responsePreviewRoute) {
+      return tools
+        .then(({ http }) => http.responsePreview(url))
+        .then(servedFile);
     }
     const file = appFile(dist, request.url);
     return file
