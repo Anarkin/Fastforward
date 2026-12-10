@@ -1,10 +1,12 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { MenuButton } from '../../../lib/page/menu';
 import { labelTip } from '../../../lib/page/tips';
 import { Toolbar } from '../../../lib/page/toolbar';
+import { focusNameAttribute } from '../../../lib/page/viewFocus';
 import { strings } from '../../../lib/shared/strings';
 import { useShell } from '../../../shell/page/store';
 import type { AuthConfig } from '../shared/model';
+import { usePaneScroll } from './paneScroll';
 import { shownDraft } from './state';
 import { useHttp, useHttpActions } from './store';
 
@@ -20,6 +22,12 @@ export function AuthPanel() {
   const [showPassword, setShowPassword] = useState(false);
   const auth = useHttp((state) => shownDraft(state)?.auth);
   const scrolling = useShell((state) => state.scrolling);
+  const paneRef = useRef<HTMLDivElement>(null);
+  const onPaneScroll = usePaneScroll(
+    paneRef,
+    'leftScroll',
+    `auth:${auth?.kind ?? 'none'}`,
+  );
   const { setAuth, chooseAuthKind } = useHttpActions();
   if (auth === undefined) {
     return null;
@@ -52,7 +60,11 @@ export function AuthPanel() {
           <div className="row empty">{strings.http.auth.noAuth}</div>
         )}
         {auth.kind !== 'none' && (
-          <div className="http-scroll-pane">
+          <div
+            ref={paneRef}
+            className="http-scroll-pane"
+            onScroll={onPaneScroll}
+          >
             {auth.kind === 'bearer' && (
               <div className="http-fields">
                 <label htmlFor={`${ids}token`}>{strings.http.auth.token}</label>
@@ -60,6 +72,7 @@ export function AuthPanel() {
                   id={`${ids}token`}
                   className="prompt-input"
                   type="text"
+                  {...{ [focusNameAttribute]: 'auth-bearer-token' }}
                   aria-label={strings.http.auth.token}
                   placeholder={strings.http.auth.tokenPlaceholder}
                   value={auth.token}
@@ -80,6 +93,7 @@ export function AuthPanel() {
                   id={`${ids}user`}
                   className="prompt-input"
                   type="text"
+                  {...{ [focusNameAttribute]: 'auth-basic-username' }}
                   aria-label={strings.http.auth.username}
                   placeholder={strings.http.auth.username}
                   value={auth.username}
@@ -97,6 +111,7 @@ export function AuthPanel() {
                     id={`${ids}pass`}
                     className="prompt-input"
                     type={showPassword ? 'text' : 'password'}
+                    {...{ [focusNameAttribute]: 'auth-basic-password' }}
                     aria-label={strings.http.auth.password}
                     placeholder={strings.http.auth.password}
                     value={auth.password}
@@ -145,6 +160,7 @@ export function AuthPanel() {
                   id={`${ids}key`}
                   className="prompt-input"
                   type="text"
+                  {...{ [focusNameAttribute]: 'auth-apikey-key' }}
                   aria-label={strings.http.auth.apiKeyName}
                   placeholder={strings.http.auth.apiKeyName}
                   value={auth.key}
@@ -161,6 +177,7 @@ export function AuthPanel() {
                   id={`${ids}val`}
                   className="prompt-input"
                   type="text"
+                  {...{ [focusNameAttribute]: 'auth-apikey-value' }}
                   aria-label={strings.http.auth.apiKeyValue}
                   placeholder={strings.http.auth.apiKeyValue}
                   value={auth.value}

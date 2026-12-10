@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CloseIcon } from '../../../lib/page/icons';
 import { labelTip } from '../../../lib/page/tips';
+import { focusNameAttribute } from '../../../lib/page/viewFocus';
 import { strings } from '../../../lib/shared/strings';
 import type { KeyValueRow } from '../shared/model';
 import { nextRowId } from '../shared/querySync';
+import { usePaneScroll } from './paneScroll';
 
 export interface KeyValueTableProps {
   readonly rows: readonly KeyValueRow[];
   readonly onChange: (rows: readonly KeyValueRow[]) => void;
+  readonly tableName?: string;
   readonly namePlaceholder?: string;
   readonly valuePlaceholder?: string;
 }
@@ -15,10 +18,13 @@ export interface KeyValueTableProps {
 export function KeyValueTable({
   rows,
   onChange,
+  tableName = 'kv',
   namePlaceholder = strings.http.table.name,
   valuePlaceholder = strings.http.table.value,
 }: KeyValueTableProps) {
   const [ghostId, setGhostId] = useState(() => nextRowId('ghost'));
+  const paneRef = useRef<HTMLDivElement>(null);
+  const onPaneScroll = usePaneScroll(paneRef, 'leftScroll');
 
   const updateRow = (index: number, patch: Partial<KeyValueRow>) => {
     const next = rows.map((row, i) =>
@@ -48,7 +54,7 @@ export function KeyValueTable({
   ];
 
   return (
-    <div className="http-scroll-pane">
+    <div ref={paneRef} className="http-scroll-pane" onScroll={onPaneScroll}>
       <div className="http-table-head http-kv-grid">
         <span className="http-check-cell" />
         <span>{strings.http.table.name}</span>
@@ -58,6 +64,9 @@ export function KeyValueTable({
       <div className="http-table-rows">
         {displayed.map((row, index) => {
           const isGhost = index === rows.length;
+          const rowPrefix = isGhost
+            ? `${tableName}-ghost`
+            : `${tableName}-${index}`;
           return (
             <div
               key={row.id}
@@ -70,6 +79,9 @@ export function KeyValueTable({
               <span className="http-check-cell">
                 <input
                   type="checkbox"
+                  {...(!isGhost && {
+                    [focusNameAttribute]: `${rowPrefix}-enabled`,
+                  })}
                   aria-label={strings.http.table.enabled}
                   checked={!isGhost && row.enabled}
                   disabled={isGhost}
@@ -83,6 +95,7 @@ export function KeyValueTable({
               <input
                 className="prompt-input"
                 type="text"
+                {...{ [focusNameAttribute]: `${rowPrefix}-name` }}
                 aria-label={strings.http.table.name}
                 placeholder={namePlaceholder}
                 value={row.name}
@@ -97,6 +110,7 @@ export function KeyValueTable({
               <input
                 className="prompt-input"
                 type="text"
+                {...{ [focusNameAttribute]: `${rowPrefix}-value` }}
                 aria-label={strings.http.table.value}
                 placeholder={valuePlaceholder}
                 value={row.value}

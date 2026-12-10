@@ -32,9 +32,12 @@ import { useZoomKeys, useZoomWheel } from '../../../lib/page/zoomKeys';
 import { strings } from '../../../lib/shared/strings';
 import { useShell, useShellActions } from '../../../shell/page/store';
 import { useTabZoom } from '../../../shell/page/tabZoom';
+import type { ResponseSummary } from '../shared/protocol';
 import { responsePreviewUrl } from '../shared/responses';
+import { usePaneScroll } from './paneScroll';
 import { ResponseImagePreview } from './responseImagePreview';
 import { useResponseView } from './responseView';
+import { shownUiView } from './state';
 import { useHttp, useHttpActions } from './store';
 
 const responseModes: readonly ViewMode[] = ['hex', 'text', 'preview'];
@@ -53,6 +56,61 @@ function statusToneClass(status: number): string {
     return 'http-status-server';
   }
   return '';
+}
+
+function ResponseHeadersPane({
+  response,
+}: {
+  readonly response: ResponseSummary;
+}) {
+  const headersPaneRef = useRef<HTMLDivElement>(null);
+  const onHeadersScroll = usePaneScroll(headersPaneRef, 'headersScroll');
+  return (
+    <div className="column-body http-pane-body">
+      <div
+        ref={headersPaneRef}
+        className="http-scroll-pane"
+        onScroll={onHeadersScroll}
+      >
+        {response.redirects.length > 0 && (
+          <div className="http-redirects">
+            <div className="http-redirects-title">
+              {strings.http.response.redirectsHeading}
+            </div>
+            {response.redirects.map((hop, idx) => (
+              <div key={`${idx}-${hop.url}`} className="http-redirect-row">
+                {strings.http.response.redirectStep(
+                  idx + 1,
+                  hop.method,
+                  hop.status,
+                  hop.url,
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="http-table-head http-resp-head">
+          <span>{strings.http.table.name}</span>
+          <span>{strings.http.table.value}</span>
+        </div>
+        {response.headers.length === 0 ? (
+          <div className="row empty">{strings.http.table.noHeaders}</div>
+        ) : (
+          <div className="http-resp-headers">
+            {response.headers.map((header, idx) => (
+              <div
+                key={`${idx}-${header.name}`}
+                className="http-resp-header-row"
+              >
+                <span className="http-resp-cell">{header.name}</span>
+                <span className="http-resp-cell">{header.value}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export function ResponseColumn() {
@@ -86,18 +144,15 @@ export function ResponseColumn() {
 
   const textSidewaysBody = `text ${encoding}`;
   const sidewaysAcross = useHttp((state) => {
-    const stored =
-      state.tab === undefined ? undefined : state.sideways.get(state.tab);
+    const stored = shownUiView(state).responseSideways;
     return stored?.body === textSidewaysBody ? steppedColumn(stored.column) : 0;
   });
   const textKeptLeft = useHttp((state) => {
-    const stored =
-      state.tab === undefined ? undefined : state.sideways.get(state.tab);
+    const stored = shownUiView(state).responseSideways;
     return stored?.body === textSidewaysBody ? stored.left : undefined;
   });
   const hexKeptLeft = useHttp((state) => {
-    const stored =
-      state.tab === undefined ? undefined : state.sideways.get(state.tab);
+    const stored = shownUiView(state).responseSideways;
     return stored?.body === 'hex' ? stored.left : undefined;
   });
   const cacheRows = useHttp((state) =>
@@ -445,6 +500,7 @@ export function ResponseColumn() {
                 {...labelTip(strings.viewer.realSize)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
+                  updateUi({ imageScroll: undefined });
                   imageControls?.resetZoom();
                   changeImageView({ realSize: !realSize });
                 }}
@@ -548,6 +604,7 @@ export function ResponseColumn() {
             inPdf={false}
             proportional={false}
             input={findInput}
+            focusName="response-find"
             onClose={closeFind}
           />
         )}
@@ -599,6 +656,7 @@ export function ResponseColumn() {
               zoom={tabZoom}
               scrolling={scrolling}
               autoFocus={false}
+              focusName="response-body"
               showWhitespace={showWhitespace}
               highlightOccurrences={highlightOccurrences}
               allAsked={allAsked}
@@ -627,6 +685,7 @@ export function ResponseColumn() {
               zoom={tabZoom}
               scrolling={scrolling}
               autoFocus={false}
+              focusName="response-body"
               wordWrap={wordWrap}
               showWhitespace={showWhitespace}
               highlightOccurrences={highlightOccurrences}
@@ -654,46 +713,7 @@ export function ResponseColumn() {
       )}
 
       {response !== undefined && rightSection === 'headers' && (
-        <div className="column-body http-pane-body">
-          <div className="http-scroll-pane">
-            {response.redirects.length > 0 && (
-              <div className="http-redirects">
-                <div className="http-redirects-title">
-                  {strings.http.response.redirectsHeading}
-                </div>
-                {response.redirects.map((hop, idx) => (
-                  <div key={`${idx}-${hop.url}`} className="http-redirect-row">
-                    {strings.http.response.redirectStep(
-                      idx + 1,
-                      hop.method,
-                      hop.status,
-                      hop.url,
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="http-table-head http-resp-head">
-              <span>{strings.http.table.name}</span>
-              <span>{strings.http.table.value}</span>
-            </div>
-            {response.headers.length === 0 ? (
-              <div className="row empty">{strings.http.table.noHeaders}</div>
-            ) : (
-              <div className="http-resp-headers">
-                {response.headers.map((header, idx) => (
-                  <div
-                    key={`${idx}-${header.name}`}
-                    className="http-resp-header-row"
-                  >
-                    <span className="http-resp-cell">{header.name}</span>
-                    <span className="http-resp-cell">{header.value}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+        <ResponseHeadersPane response={response} />
       )}
     </section>
   );

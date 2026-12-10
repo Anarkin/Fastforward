@@ -62,7 +62,7 @@ function ParamsPane() {
   }
   return (
     <div className="column-body http-pane-body">
-      <KeyValueTable rows={params} onChange={setParams} />
+      <KeyValueTable tableName="params" rows={params} onChange={setParams} />
     </div>
   );
 }
@@ -75,7 +75,7 @@ function HeadersPane() {
   }
   return (
     <div className="column-body http-pane-body">
-      <KeyValueTable rows={headers} onChange={setHeaders} />
+      <KeyValueTable tableName="headers" rows={headers} onChange={setHeaders} />
     </div>
   );
 }
@@ -88,7 +88,11 @@ function VarsPane() {
   }
   return (
     <div className="column-body http-pane-body">
-      <KeyValueTable rows={variables} onChange={setVariables} />
+      <KeyValueTable
+        tableName="vars"
+        rows={variables}
+        onChange={setVariables}
+      />
     </div>
   );
 }

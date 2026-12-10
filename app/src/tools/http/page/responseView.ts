@@ -58,8 +58,23 @@ export function useResponseView(container: RefObject<HTMLElement | null>) {
   const cacheFound = useHttp((state) =>
     state.tab === undefined ? undefined : state.caches.get(state.tab)?.found,
   );
-  const imageZoom = useHttp((state) =>
-    state.tab === undefined ? undefined : state.imageZooms.get(state.tab),
+  const persistedImageScale = useHttp((state) => shownUiView(state).imageScale);
+  const shownImageScale = useHttp((state) =>
+    state.tab === undefined
+      ? undefined
+      : state.imageZooms.get(state.tab)?.shown,
+  );
+  const imageZoom = useMemo(
+    () =>
+      persistedImageScale === undefined && shownImageScale === undefined
+        ? undefined
+        : {
+            ...(persistedImageScale !== undefined && {
+              scale: persistedImageScale,
+            }),
+            ...(shownImageScale !== undefined && { shown: shownImageScale }),
+          },
+    [persistedImageScale, shownImageScale],
   );
   const findAsks = useHttp((state) =>
     state.tab !== undefined && state.responseFindAsks?.tab === state.tab
@@ -67,6 +82,7 @@ export function useResponseView(container: RefObject<HTMLElement | null>) {
       : 0,
   );
   const findInput = useRef<HTMLInputElement>(null);
+  const handledFindAsks = useRef(findAsks);
   const heldPoint = useRef<ImagePoint>(undefined);
 
   const {
@@ -142,7 +158,11 @@ export function useResponseView(container: RefObject<HTMLElement | null>) {
   });
 
   useEffect(() => {
-    if (findAsks > 0 && responseFinding) {
+    if (findAsks === handledFindAsks.current) {
+      return;
+    }
+    handledFindAsks.current = findAsks;
+    if (responseFinding) {
       findInput.current?.focus();
       findInput.current?.select();
     }
@@ -181,6 +201,14 @@ export function useResponseView(container: RefObject<HTMLElement | null>) {
       const by = scrolledToPoint(shown.image.getBoundingClientRect(), point);
       shown.view.scrollLeft += by.left;
       shown.view.scrollTop += by.top;
+      if (scale !== undefined) {
+        updateUi({
+          imageScroll: {
+            top: shown.view.scrollTop,
+            left: shown.view.scrollLeft,
+          },
+        });
+      }
     }
   });
 

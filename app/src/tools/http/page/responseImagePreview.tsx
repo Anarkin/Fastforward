@@ -1,12 +1,16 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { imageScrolled } from '../../../components/viewer/page/imageScroll';
 import { viewedKeymap } from '../../../components/viewer/page/keymap';
+import { columnFocusAttribute } from '../../../lib/page/columnFocus';
 import { followDrag } from '../../../lib/page/followDrag';
 import { ImagePane } from '../../../lib/page/images';
 import { keyPressed } from '../../../lib/page/shortcuts';
+import { focusNameAttribute } from '../../../lib/page/viewFocus';
 import { useZoomWheel } from '../../../lib/page/zoomKeys';
 import { clicked } from '../../../lib/shared/keymap';
 import { useShell, useShellActions } from '../../../shell/page/store';
+import { shownUiView } from './state';
+import { useHttp, useHttpActions } from './store';
 
 export interface ResponseImagePreviewProps {
   readonly url: string;
@@ -33,13 +37,29 @@ export function ResponseImagePreview({
 }: ResponseImagePreviewProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const realSize = useShell((state) => state.imageView.realSize);
+  const back = useRef(useHttp((state) => shownUiView(state).imageScroll));
+  const prevUrl = useRef(url);
+  const { updateUi } = useHttpActions();
   const { changeImageView } = useShellActions();
+
+  useLayoutEffect(() => {
+    if (prevUrl.current !== url) {
+      prevUrl.current = url;
+      back.current = undefined;
+    } else if (!realSize && scale === undefined) {
+      back.current = undefined;
+    }
+  }, [url, realSize, scale]);
 
   useZoomWheel(scroller, (steps, event) => onWheelZoom(steps, event));
 
   const centerImage = useCallback(() => {
     const el = scroller.current;
-    if (el !== null) {
+    const left = back.current;
+    back.current = undefined;
+    if (el !== null && left !== undefined) {
+      el.scrollTo({ top: left.top, left: left.left });
+    } else if (el !== null) {
       el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
       el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
     }
@@ -96,8 +116,24 @@ export function ResponseImagePreview({
       ref={scroller}
       className="http-image-scroller viewer-preview"
       tabIndex={0}
+      {...{
+        [columnFocusAttribute]: '',
+        [focusNameAttribute]: 'response-image',
+      }}
+      onScroll={(event) => {
+        if (back.current !== undefined) {
+          return;
+        }
+        const el = event.currentTarget;
+        if (realSize || scale !== undefined) {
+          updateUi({
+            imageScroll: { top: el.scrollTop, left: el.scrollLeft },
+          });
+        }
+      }}
       onPointerDown={onPointerDown}
       onDoubleClick={() => {
+        updateUi({ imageScroll: undefined });
         onResetScale();
         changeImageView({ realSize: !realSize });
       }}

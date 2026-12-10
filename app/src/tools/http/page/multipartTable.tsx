@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CloseIcon } from '../../../lib/page/icons';
 import { MenuButton } from '../../../lib/page/menu';
 import { keyPressed } from '../../../lib/page/shortcuts';
 import { labelTip, tip } from '../../../lib/page/tips';
+import { focusNameAttribute } from '../../../lib/page/viewFocus';
 import { strings } from '../../../lib/shared/strings';
 import { useShell } from '../../../shell/page/store';
 import type { MultipartKind, MultipartRow } from '../shared/model';
 import { nextRowId } from '../shared/querySync';
 import { httpKeymap } from './keymap';
+import { usePaneScroll } from './paneScroll';
 
 export interface MultipartTableProps {
   readonly rows: readonly MultipartRow[];
@@ -60,6 +62,8 @@ export function MultipartTable({
 }: MultipartTableProps) {
   const [ghostId, setGhostId] = useState(() => nextRowId('mp-ghost'));
   const scrolling = useShell((state) => state.scrolling);
+  const paneRef = useRef<HTMLDivElement>(null);
+  const onPaneScroll = usePaneScroll(paneRef, 'leftScroll');
   const updateRow = (index: number, patch: Partial<MultipartRow>) => {
     onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   };
@@ -108,7 +112,7 @@ export function MultipartTable({
   ];
 
   return (
-    <div className="http-scroll-pane">
+    <div ref={paneRef} className="http-scroll-pane" onScroll={onPaneScroll}>
       <div className="http-table-head http-mp-grid">
         <span className="http-check-cell" />
         <span>{strings.http.table.name}</span>
@@ -120,6 +124,7 @@ export function MultipartTable({
       <div className="http-table-rows">
         {displayed.map((row, index) => {
           const isGhost = index === rows.length;
+          const rowPrefix = isGhost ? 'multipart-ghost' : `multipart-${index}`;
           return (
             <div
               key={row.id}
@@ -132,6 +137,9 @@ export function MultipartTable({
               <span className="http-check-cell">
                 <input
                   type="checkbox"
+                  {...(!isGhost && {
+                    [focusNameAttribute]: `${rowPrefix}-enabled`,
+                  })}
                   aria-label={strings.http.table.enabled}
                   checked={!isGhost && row.enabled}
                   disabled={isGhost}
@@ -145,6 +153,7 @@ export function MultipartTable({
               <input
                 className="prompt-input"
                 type="text"
+                {...{ [focusNameAttribute]: `${rowPrefix}-name` }}
                 aria-label={strings.http.table.name}
                 placeholder={strings.http.table.name}
                 value={row.name}
@@ -183,6 +192,7 @@ export function MultipartTable({
                       className="prompt-input"
                       type="text"
                       readOnly
+                      {...{ [focusNameAttribute]: `${rowPrefix}-value` }}
                       aria-label={strings.http.table.value}
                       placeholder={strings.http.table.filePlaceholder}
                       value={displayedFileValue(row)}
@@ -210,6 +220,7 @@ export function MultipartTable({
                   <input
                     className="prompt-input"
                     type="text"
+                    {...{ [focusNameAttribute]: `${rowPrefix}-value` }}
                     aria-label={strings.http.table.value}
                     placeholder={strings.http.table.value}
                     value={row.value}
@@ -226,6 +237,7 @@ export function MultipartTable({
               <input
                 className="prompt-input"
                 type="text"
+                {...{ [focusNameAttribute]: `${rowPrefix}-type` }}
                 aria-label={strings.http.table.contentType}
                 placeholder={strings.http.table.contentType}
                 value={row.contentType}

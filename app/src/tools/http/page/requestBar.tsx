@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { MenuButton } from '../../../lib/page/menu';
 import { keyPressed } from '../../../lib/page/shortcuts';
 import { Toolbar } from '../../../lib/page/toolbar';
+import { focusNameAttribute } from '../../../lib/page/viewFocus';
 import { useZoomWheel } from '../../../lib/page/zoomKeys';
 import { strings } from '../../../lib/shared/strings';
 import { useShell } from '../../../shell/page/store';
@@ -49,6 +50,7 @@ export function RequestBar() {
       <input
         className="prompt-input http-url-input"
         type="text"
+        {...{ [focusNameAttribute]: 'url' }}
         aria-label={strings.http.urlLabel}
         placeholder={strings.http.urlPlaceholder}
         value={url}

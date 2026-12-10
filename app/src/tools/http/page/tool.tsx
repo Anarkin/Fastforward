@@ -1,7 +1,13 @@
 import './style.css';
 import { useEffect, useRef, useState } from 'react';
 import { startColorer } from '../../../components/syntax/page/colorer';
+import { useRestore } from '../../../lib/page/restore';
 import { modalOpen, useBinding } from '../../../lib/page/shortcuts';
+import {
+  focusBack,
+  focusNameAttribute,
+  useFocusKeeper,
+} from '../../../lib/page/viewFocus';
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';
 import type { HttpToHost, HttpToWebview } from '../shared/protocol';
 import { httpKeymap } from './keymap';
@@ -15,6 +21,29 @@ import {
   shownUiView,
 } from './state';
 import { createHttpStore, HttpStore, useHttp, useHttpActions } from './store';
+
+function focusDefault(
+  el: HTMLElement | null,
+  ready: boolean,
+  tab: string | undefined,
+  initialEmptyUrl: boolean,
+): void {
+  if (!ready || tab === undefined || el === null || modalOpen()) {
+    return;
+  }
+  const active = document.activeElement;
+  if (active instanceof Element && el.contains(active)) {
+    return;
+  }
+  if (initialEmptyUrl) {
+    const urlInput = el.querySelector<HTMLInputElement>('.http-url-input');
+    if (urlInput !== null) {
+      urlInput.focus({ preventScroll: true });
+      return;
+    }
+  }
+  el.focus({ preventScroll: true });
+}
 
 function HttpWorkbench() {
   useEffect(startColorer, []);
@@ -47,28 +76,43 @@ function HttpWorkbench() {
   });
   const { sendRequest, cancelRequest, askBodyFind, askResponseFind, updateUi } =
     useHttpActions();
+  const keptFocus = useHttp((state) => shownUiView(state).focus);
 
   const ready = tab !== undefined && hasSession;
   const share = ready ? leftShare : 0.5;
 
-  useEffect(() => {
-    const el = root.current;
-    if (!ready || tab === undefined || el === null || modalOpen()) {
-      return;
-    }
-    const active = document.activeElement;
-    if (active instanceof Element && el.contains(active)) {
-      return;
-    }
-    if (initialEmptyUrl) {
-      const urlInput = el.querySelector<HTMLInputElement>('.http-url-input');
-      if (urlInput !== null) {
-        urlInput.focus({ preventScroll: true });
-        return;
+  const restoringFocus = useRestore(
+    keptFocus,
+    () => ready && root.current !== null,
+    (focus) => {
+      const el = root.current;
+      if (el === null) {
+        return false;
       }
+      if (focus.name === 'workbench') {
+        el.focus({ preventScroll: true });
+        return el.ownerDocument.activeElement === el;
+      }
+      return focusBack(el, focus);
+    },
+    {
+      key: tab,
+      watch: root,
+      late: () => focusDefault(root.current, ready, tab, initialEmptyUrl),
+    },
+  );
+
+  useFocusKeeper(root, (focus) => {
+    if (ready && restoringFocus.current === undefined) {
+      updateUi({ focus });
     }
-    el.focus({ preventScroll: true });
-  }, [ready, tab, initialEmptyUrl]);
+  });
+
+  useEffect(() => {
+    if (keptFocus === undefined && restoringFocus.current === undefined) {
+      focusDefault(root.current, ready, tab, initialEmptyUrl);
+    }
+  }, [ready, tab, initialEmptyUrl, keptFocus, restoringFocus]);
 
   useBinding(
     httpKeymap.send,
@@ -146,11 +190,19 @@ function HttpWorkbench() {
       }
       if (
         active instanceof Element &&
-        active.closest('.http-left-column') !== null
+        active.closest('.http-right-column') !== null
       ) {
+        if (canFindResponse) {
+          askResponseFind();
+          return;
+        }
         if (leftSection === 'body' && isRawBody) {
           askBodyFind(false);
         }
+        return;
+      }
+      if (leftSection === 'body' && isRawBody) {
+        askBodyFind(false);
         return;
       }
       if (canFindResponse) {
@@ -161,7 +213,12 @@ function HttpWorkbench() {
   );
 
   return (
-    <div ref={root} tabIndex={-1} className="repository http http-workbench">
+    <div
+      ref={root}
+      tabIndex={-1}
+      {...{ [focusNameAttribute]: 'workbench' }}
+      className="repository http http-workbench"
+    >
       {ready && <RequestBar />}
       <div
         className="columns bars-below http-columns"

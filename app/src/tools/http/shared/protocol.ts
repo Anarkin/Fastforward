@@ -49,6 +49,7 @@ export type ResponseSummary = {
 export type RawEditorState = {
   readonly stateJson?: string;
   readonly scrollTop?: number;
+  readonly scrollOffset?: number;
   readonly scrollLeft?: number;
 };
 
@@ -135,12 +136,21 @@ function decodeRawEditorState(value: unknown): RawEditorState | undefined {
     return undefined;
   }
   const scrollTop = ownPropertyOf(value, 'scrollTop');
+  const scrollOffset = ownPropertyOf(value, 'scrollOffset');
   const scrollLeft = ownPropertyOf(value, 'scrollLeft');
   if (
     scrollTop !== undefined &&
     (typeof scrollTop !== 'number' ||
       !Number.isFinite(scrollTop) ||
       scrollTop < 0)
+  ) {
+    return undefined;
+  }
+  if (
+    scrollOffset !== undefined &&
+    (typeof scrollOffset !== 'number' ||
+      !Number.isFinite(scrollOffset) ||
+      scrollOffset < 0)
   ) {
     return undefined;
   }
@@ -163,6 +173,7 @@ function decodeRawEditorState(value: unknown): RawEditorState | undefined {
   return {
     ...(stateJson !== undefined && { stateJson }),
     ...(scrollTop !== undefined && { scrollTop }),
+    ...(scrollOffset !== undefined && { scrollOffset }),
     ...(scrollLeft !== undefined && { scrollLeft }),
   };
 }

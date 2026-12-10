@@ -11,6 +11,7 @@ import {
 } from 'react';
 import type { ByteRange } from '../shared/protocol';
 import { keyPressed } from '../../../lib/page/shortcuts';
+import { focusNameAttribute } from '../../../lib/page/viewFocus';
 import { wheeled } from '../../../lib/shared/keymap';
 import { viewedKeymap } from './keymap';
 import {
@@ -73,6 +74,7 @@ export function ScrollBody({
   zoom = noZoom,
   scrolling = defaultScrolling,
   autoFocus = true,
+  focusName,
   children,
 }: {
   thumb: Thumb | undefined;
@@ -99,6 +101,7 @@ export function ScrollBody({
   zoom?: ZoomedFont;
   scrolling?: ScrollSettings;
   autoFocus?: boolean | undefined;
+  focusName?: string | undefined;
   children: React.ReactNode;
 }) {
   const { fontSize } = zoom;
@@ -377,6 +380,7 @@ export function ScrollBody({
       {...fontZoomed(zoom)}
       tabIndex={0}
       data-column-focus=""
+      {...(focusName !== undefined && { [focusNameAttribute]: focusName })}
       onWheel={(event) => turned(event.nativeEvent)}
       onKeyDown={(event) => {
         const sidestep = keyPressed(viewedKeymap.scrollSideways, event);

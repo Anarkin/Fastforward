@@ -54,6 +54,7 @@ export interface PagedTextBodyProps {
   readonly tabSize?: number | undefined;
   readonly allAsked: number;
   readonly autoFocus?: boolean;
+  readonly focusName?: string;
   readonly sidewaysAcross: number;
   readonly keptLeft: number | undefined;
   readonly onSidewaysChange: (
@@ -89,6 +90,7 @@ export function PagedTextBody({
   tabSize,
   allAsked,
   autoFocus,
+  focusName,
   sidewaysAcross,
   keptLeft,
   onSidewaysChange,
@@ -236,6 +238,7 @@ export function PagedTextBody({
       zoom={zoom}
       scrolling={scrolling}
       autoFocus={autoFocus}
+      focusName={focusName}
       numbered
       matches={find?.matches}
       currentMatch={find?.current}

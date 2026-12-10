@@ -69,6 +69,7 @@ export interface PagedByteBodyProps {
   readonly highlightOccurrences: boolean;
   readonly allAsked: number;
   readonly autoFocus?: boolean;
+  readonly focusName?: string;
   readonly topByte: number;
   readonly placeOf: () => number;
   readonly setTopByte: (byte: number) => void;
@@ -97,6 +98,7 @@ export function PagedByteBody({
   highlightOccurrences,
   allAsked,
   autoFocus,
+  focusName,
   topByte,
   placeOf,
   setTopByte,
@@ -370,6 +372,7 @@ export function PagedByteBody({
       zoom={zoom}
       scrolling={scrolling}
       autoFocus={autoFocus}
+      focusName={focusName}
       numbered={layout === 'text'}
       matches={find?.matches}
       currentMatch={find?.current}

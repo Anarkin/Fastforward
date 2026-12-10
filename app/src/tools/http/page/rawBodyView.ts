@@ -28,6 +28,7 @@ import { editingKeymap } from '../../../components/editing/page/keymap';
 import { editorOccurrences } from '../../../components/editing/page/occurrences';
 import {
   editorAt,
+  placeMapped,
   placeOf,
   refitAtPlace,
   type EditorPlace,
@@ -51,8 +52,10 @@ import { maxColoredBytes } from '../../../components/syntax/shared/colorLimit';
 import { useCellTable } from '../../../lib/page/cellTable';
 import { pageCursorLook } from '../../../lib/page/cursor';
 import { keyPressed } from '../../../lib/page/shortcuts';
+import { focusNameAttribute } from '../../../lib/page/viewFocus';
 import { useRezoomed } from '../../../lib/page/zoomKeys';
 import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
+import { sameSearchOptions } from '../../../lib/shared/searchOptions';
 import { strings } from '../../../lib/shared/strings';
 import { useShell, useShellActions } from '../../../shell/page/store';
 import { formatJsonLossless } from '../shared/jsonFormat';
@@ -124,6 +127,7 @@ function serializeRawEditor(
     ...(stateJson !== undefined && { stateJson }),
     ...(place !== undefined && {
       scrollTop: place.from,
+      ...(place.offset > 0 && { scrollOffset: place.offset }),
       ...(place.left !== undefined && { scrollLeft: place.left }),
     }),
   };
@@ -176,6 +180,7 @@ export function useRawBodyEditor(fontSize: number | undefined) {
   const surfaceRef = useRef<EditorSurface | undefined>(undefined);
   const findInput = useRef<HTMLInputElement>(null);
   const zoomHeld = useRef<ZoomPlace | undefined>(undefined);
+  const handledFindAsks = useRef(findAsks);
   const handledFormat = useRef(formatAsks);
   const lastSyncedText = useRef<string | undefined>(undefined);
   const appliedFind = useRef<{
@@ -236,6 +241,30 @@ export function useRawBodyEditor(fontSize: number | undefined) {
       marksOccurrences: startOccurrences,
     };
     const docText = normalizeLf(initialText());
+    const held = heldBodyEditor(tab);
+    const saved = rawEditorOf(tab);
+    const restoredPlace: EditorPlace | undefined =
+      held?.place ??
+      (saved?.scrollTop !== undefined
+        ? {
+            from: saved.scrollTop,
+            offset: saved.scrollOffset ?? 0,
+            ...(saved.scrollLeft !== undefined && { left: saved.scrollLeft }),
+          }
+        : undefined);
+    let place: EditorPlace | undefined = restoredPlace;
+    let settling = restoredPlace !== undefined;
+
+    const syncLater = () => {
+      dirty = true;
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        dirty = false;
+        const synced = surface.state.doc.toString();
+        lastSyncedText.current = synced;
+        updateRawBody(tab, synced, serializeRawEditor(surface.state, place));
+      }, 120);
+    };
 
     const extensions: Extension = [
       coloring.current.of(colorsExtension(startFormat, startSyntax)),
@@ -282,23 +311,25 @@ export function useRawBodyEditor(fontSize: number | undefined) {
         const nextCount = countOf(update.state);
         lastCount = keptCount(lastCount, nextCount);
         setBodyFindCount(lastCount);
+        if (update.docChanged && place !== undefined) {
+          place = placeMapped(place, update.changes);
+        }
         if (update.docChanged || update.selectionSet) {
-          const place = placeOf(surface);
-          holdBodyEditor(tab, { state: update.state, place });
-          dirty = true;
-          clearTimeout(syncTimer);
-          syncTimer = setTimeout(() => {
-            dirty = false;
-            const synced = update.state.doc.toString();
-            lastSyncedText.current = synced;
-            updateRawBody(tab, synced, serializeRawEditor(update.state, place));
-          }, 120);
+          if (
+            !settling &&
+            surface.scrollDOM.getBoundingClientRect().height > 0
+          ) {
+            place = placeOf(surface);
+          }
+          holdBodyEditor(tab, {
+            state: update.state,
+            ...(place !== undefined && { place }),
+          });
+          syncLater();
         }
       }),
     ];
 
-    const held = heldBodyEditor(tab);
-    const saved = rawEditorOf(tab);
     lastSyncedText.current = docText;
     let startState: EditorState;
     if (held !== undefined && held.state.doc.toString() === docText) {
@@ -337,23 +368,22 @@ export function useRawBodyEditor(fontSize: number | undefined) {
       }
     }
 
-    const restoredPlace: EditorPlace | undefined =
-      held?.place ??
-      (saved?.scrollTop !== undefined
-        ? {
-            from: saved.scrollTop,
-            offset: 0,
-            ...(saved.scrollLeft !== undefined && { left: saved.scrollLeft }),
-          }
-        : undefined);
-    const made = editorAt(
-      element,
-      startState,
-      table,
-      restoredPlace,
-      () => undefined,
-    );
+    const made = editorAt(element, startState, table, restoredPlace, () => {
+      settling = false;
+    });
     const surface = made.view;
+    surface.contentDOM.setAttribute(focusNameAttribute, 'raw-body');
+    const onScroll = () => {
+      if (!settling && surface.scrollDOM.getBoundingClientRect().height > 0) {
+        place = placeOf(surface);
+        holdBodyEditor(tab, {
+          state: surface.state,
+          ...(place !== undefined && { place }),
+        });
+        syncLater();
+      }
+    };
+    surface.scrollDOM.addEventListener('scroll', onScroll, { passive: true });
     surfaceRef.current = surface;
     const query = initialFindQuery();
     const finding = currentFinding();
@@ -373,15 +403,16 @@ export function useRawBodyEditor(fontSize: number | undefined) {
       }
       clearTimeout(syncTimer);
       dirty = false;
-      const currentPlace = placeOf(surface);
-      holdBodyEditor(tab, { state: surface.state, place: currentPlace });
+      if (!settling && surface.scrollDOM.getBoundingClientRect().height > 0) {
+        place = placeOf(surface);
+      }
+      holdBodyEditor(tab, {
+        state: surface.state,
+        ...(place !== undefined && { place }),
+      });
       const synced = surface.state.doc.toString();
       lastSyncedText.current = synced;
-      updateRawBody(
-        tab,
-        synced,
-        serializeRawEditor(surface.state, currentPlace),
-      );
+      updateRawBody(tab, synced, serializeRawEditor(surface.state, place));
     };
 
     const unregisterFlush = registerBodyFlush(tab, flushNow);
@@ -390,17 +421,19 @@ export function useRawBodyEditor(fontSize: number | undefined) {
       clearTimeout(syncTimer);
       unregisterFlush();
       made.stop();
-      const currentPlace = placeOf(surface);
-      holdBodyEditor(tab, { state: surface.state, place: currentPlace });
+      surface.scrollDOM.removeEventListener('scroll', onScroll);
+      if (!settling && surface.scrollDOM.getBoundingClientRect().height > 0) {
+        place = placeOf(surface);
+      }
+      holdBodyEditor(tab, {
+        state: surface.state,
+        ...(place !== undefined && { place }),
+      });
       if (dirty) {
         dirty = false;
         const synced = surface.state.doc.toString();
         lastSyncedText.current = synced;
-        updateRawBody(
-          tab,
-          synced,
-          serializeRawEditor(surface.state, currentPlace),
-        );
+        updateRawBody(tab, synced, serializeRawEditor(surface.state, place));
       }
       surfaceRef.current = undefined;
       surface.destroy();
@@ -506,7 +539,7 @@ export function useRawBodyEditor(fontSize: number | undefined) {
     const changed =
       prev.finding !== bodyFinding ||
       prev.query !== bodyQuery ||
-      prev.options !== bodyOptions;
+      !sameSearchOptions(prev.options, bodyOptions);
     appliedFind.current = {
       finding: bodyFinding,
       query: bodyQuery,
@@ -524,7 +557,11 @@ export function useRawBodyEditor(fontSize: number | undefined) {
   }, [bodyFinding, bodyQuery, bodyOptions]);
 
   useEffect(() => {
-    if (findAsks > 0 && bodyFinding) {
+    if (findAsks === handledFindAsks.current) {
+      return;
+    }
+    handledFindAsks.current = findAsks;
+    if (bodyFinding) {
       findInput.current?.focus();
       findInput.current?.select();
     }

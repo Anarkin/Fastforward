@@ -58,7 +58,6 @@ export interface HttpStoreSource {
   readonly session: HttpSessionView | undefined;
   readonly uiViews: ReadonlyMap<string, HttpUiView>;
   readonly caches: ReadonlyMap<string, PagedCache>;
-  readonly sideways: ReadonlyMap<string, PagedSideways>;
   readonly selections: ReadonlyMap<string, PagedSelection>;
   readonly imageZooms: ReadonlyMap<string, ImageZoom | undefined>;
   readonly bodyFindCount: FindCount | undefined;
@@ -173,7 +172,6 @@ export const httpStoreDefaults: HttpStoreSource = {
   session: undefined,
   uiViews: new Map(),
   caches: new Map(),
-  sideways: new Map(),
   selections: new Map(),
   imageZooms: new Map(),
   bodyFindCount: undefined,

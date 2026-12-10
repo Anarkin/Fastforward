@@ -29,6 +29,19 @@ import {
 import { defaultUiView, httpViewSchema, type HttpUiView } from './tabView';
 
 function mergeUiView(base: HttpUiView, change: HttpUiViewPatch): HttpUiView {
+  const focus = 'focus' in change ? change.focus : base.focus;
+  const leftScroll =
+    'leftScroll' in change ? change.leftScroll : base.leftScroll;
+  const headersScroll =
+    'headersScroll' in change ? change.headersScroll : base.headersScroll;
+  const imageScroll =
+    'imageScroll' in change ? change.imageScroll : base.imageScroll;
+  const imageScale =
+    'imageScale' in change ? change.imageScale : base.imageScale;
+  const responseSideways =
+    'responseSideways' in change
+      ? change.responseSideways
+      : base.responseSideways;
   const responseMode =
     'responseMode' in change ? change.responseMode : base.responseMode;
   const responseEncoding =
@@ -43,6 +56,12 @@ function mergeUiView(base: HttpUiView, change: HttpUiViewPatch): HttpUiView {
     leftSection: change.leftSection ?? base.leftSection,
     rightSection: change.rightSection ?? base.rightSection,
     leftShare: change.leftShare ?? base.leftShare,
+    ...(focus !== undefined && { focus }),
+    ...(leftScroll !== undefined && { leftScroll }),
+    ...(headersScroll !== undefined && { headersScroll }),
+    ...(imageScroll !== undefined && { imageScroll }),
+    ...(imageScale !== undefined && { imageScale }),
+    ...(responseSideways !== undefined && { responseSideways }),
     ...(responseMode !== undefined && { responseMode }),
     ...(responseEncoding !== undefined && { responseEncoding }),
     ...(responseLanguage !== undefined && { responseLanguage }),
@@ -184,7 +203,6 @@ export function createHttpStore(
           set((state) => ({
             uiViews: withoutKey(state.uiViews, tab),
             caches: withoutKey(state.caches, tab),
-            sideways: withoutKey(state.sideways, tab),
             selections: withoutKey(state.selections, tab),
             imageZooms: withoutKey(state.imageZooms, tab),
           }));
@@ -320,10 +338,17 @@ export function createHttpStore(
                 get().session?.tab === message.tab &&
                 get().session?.response !== undefined;
               if (isPrettyToggle) {
-                setUiFor(message.tab, { responsePlace: 0 });
+                setUiFor(message.tab, {
+                  responsePlace: 0,
+                  responseSideways: undefined,
+                });
               } else {
                 setUiFor(message.tab, {
                   ...(hadResponse ? {} : { rightSection: 'body' }),
+                  headersScroll: undefined,
+                  imageScroll: undefined,
+                  imageScale: undefined,
+                  responseSideways: undefined,
                   responsePlace: 0,
                   responseMode:
                     currentUi.responseMode === 'hex' ? 'hex' : undefined,
@@ -344,7 +369,6 @@ export function createHttpStore(
               }
               return {
                 caches: withoutKey(state.caches, message.tab),
-                sideways: withoutKey(state.sideways, message.tab),
                 selections: withoutKey(state.selections, message.tab),
                 ...(isPrettyToggle
                   ? {}
@@ -415,7 +439,13 @@ export function createHttpStore(
           setUiFor(tab, change);
         }
       },
-      setLeftSection: (leftSection) => get().updateUi({ leftSection }),
+      setLeftSection: (leftSection) => {
+        const { tab } = get();
+        if (tab === undefined || get().uiOf(tab).leftSection === leftSection) {
+          return;
+        }
+        setUiFor(tab, { leftSection, leftScroll: undefined });
+      },
       setRightSection: (rightSection) => get().updateUi({ rightSection }),
       setLeftShare: (share) =>
         get().updateUi({
@@ -444,7 +474,10 @@ export function createHttpStore(
         }
         mutateDraft((draft) => ({ ...draft, auth }));
       },
-      chooseAuthKind: (kind) =>
+      chooseAuthKind: (kind) => {
+        if (get().session?.draft.auth.kind !== kind) {
+          get().updateUi({ leftScroll: undefined });
+        }
         mutateDraft((draft) => {
           if (draft.auth.kind === kind) {
             return draft;
@@ -456,8 +489,12 @@ export function createHttpStore(
           const restored =
             tab === undefined ? undefined : keptAuths.get(tab)?.[kind];
           return { ...draft, auth: restored ?? defaultAuthFor(kind) };
-        }),
-      setBodyKind: (kind) =>
+        });
+      },
+      setBodyKind: (kind) => {
+        if (get().session?.draft.body.kind !== kind) {
+          get().updateUi({ leftScroll: undefined });
+        }
         mutateDraft((draft) => ({
           ...draft,
           headers:
@@ -470,7 +507,8 @@ export function createHttpStore(
                 ? syncContentTypeHeader(draft.headers, draft.body.rawFormat)
                 : draft.headers,
           body: { ...draft.body, kind },
-        })),
+        }));
+      },
       setRawFormat: (rawFormat) =>
         mutateDraft((draft) => ({
           ...draft,
@@ -692,13 +730,12 @@ export function createHttpStore(
           const { bytes: _old, ...rest } = prev;
           return bytes === undefined ? rest : { ...rest, bytes };
         }),
-      keepSideways: (tab, sw) =>
-        set((state) => ({
-          sideways: new Map(state.sideways).set(
-            tab,
-            typeof sw === 'function' ? sw(state.sideways.get(tab)) : sw,
-          ),
-        })),
+      keepSideways: (tab, sw) => {
+        const current = get().uiOf(tab).responseSideways;
+        setUiFor(tab, {
+          responseSideways: typeof sw === 'function' ? sw(current) : sw,
+        });
+      },
       keepSelection: (tab, body, version, kept) => {
         const next = pagedSelectionKept(kept, body, version);
         set((state) => ({
@@ -708,14 +745,18 @@ export function createHttpStore(
               : new Map(state.selections).set(tab, next),
         }));
       },
-      setImageZoom: (tab, zoom) =>
+      setImageZoom: (tab, zoom) => {
+        if (get().uiOf(tab).imageScale !== zoom?.scale) {
+          setUiFor(tab, { imageScale: zoom?.scale });
+        }
         set((state) => {
           const prev = state.imageZooms.get(tab);
           if (prev?.scale === zoom?.scale && prev?.shown === zoom?.shown) {
             return state;
           }
           return { imageZooms: new Map(state.imageZooms).set(tab, zoom) };
-        }),
+        });
+      },
       setImageShown: (tab, shown) =>
         set((state) => {
           const prev = state.imageZooms.get(tab);

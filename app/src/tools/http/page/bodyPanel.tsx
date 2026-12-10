@@ -138,7 +138,11 @@ export function BodyPanel() {
 
       {body.kind === 'urlencoded' && (
         <div className="column-body http-pane-body">
-          <KeyValueTable rows={body.urlencoded} onChange={setUrlencodedRows} />
+          <KeyValueTable
+            tableName="urlencoded"
+            rows={body.urlencoded}
+            onChange={setUrlencodedRows}
+          />
         </div>
       )}
 

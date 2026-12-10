@@ -58,6 +58,10 @@ export const shownTabs = (opened: string, repository: string) =>
       },
     },
     {
+      kind: 'http',
+      tab: { tool: 'http', root: path.join(opened, 'adam.http') },
+    },
+    {
       kind: 'canvas',
       tab: { tool: 'canvas', root: path.join(opened, 'board.canvas') },
     },
@@ -113,6 +117,11 @@ export function sharedEveryToolApp(): void {
       path.join(opened, 'readme.md'),
       lines(200, (index) => `Paragraph ${index}, adam.\n`),
     );
+    const httpFile = path.join(opened, 'adam.http');
+    fs.writeFileSync(
+      httpFile,
+      `### Searchable Request\nPOST https://example.com/items\nContent-Type: text/plain\n\n${longText}\n`,
+    );
     const repository = await tempRepository(path.join(folder, 'repo'));
     await repository.commit('first', { 'long.txt': longText });
     await repository.commit('second', {
@@ -123,13 +132,27 @@ export function sharedEveryToolApp(): void {
       settingsFile,
       JSON.stringify({ text: { wordWrap: false } }),
     );
+    const allTabs = shownTabs(opened, repository.root);
+    const httpIndex = allTabs.findIndex(({ tab }) => tab.tool === 'http');
+    const persistedTabs = allTabs
+      .filter(({ tab }) => tab.tool !== 'http')
+      .map(({ tab }, index) => ({
+        id: String(index + 1),
+        ...tab,
+      }));
+    const seededTabs = [
+      ...persistedTabs.slice(0, httpIndex),
+      {
+        id: String(persistedTabs.length + 1),
+        tool: 'editor',
+        root: httpFile,
+      },
+      ...persistedTabs.slice(httpIndex),
+    ];
     fs.writeFileSync(
       path.join(profile, 'state.json'),
       JSON.stringify({
-        tabs: shownTabs(opened, repository.root).map(({ tab }, index) => ({
-          id: String(index + 1),
-          ...tab,
-        })),
+        tabs: seededTabs,
         activeTab: '1',
       }),
     );
@@ -137,9 +160,23 @@ export function sharedEveryToolApp(): void {
     page = await app.firstWindow();
     await sizedWindow(app);
     await waitFor(
+      async () => (await tabs(page).count()) === seededTabs.length,
+      'seeded tabs',
+    );
+    await showTab(page, httpIndex);
+    await settledLooks(page);
+    await page.keyboard.press('Alt+Enter');
+    await waitFor(
+      async () => (await tabs(page).count()) === kinds.length + 1,
+      'http tab opened',
+    );
+    await settledLooks(page);
+    await tabs(page).nth(httpIndex).locator('.tab-close').click();
+    await waitFor(
       async () => (await tabs(page).count()) === kinds.length,
       'every tab',
     );
+    await showTab(page, 0);
     const left = page.locator('.commander-pane').first();
     await clickLine(page, left, /^/);
     await page.keyboard.press('Control+Shift+F6');

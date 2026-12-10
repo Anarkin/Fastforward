@@ -161,22 +161,25 @@ suite('HTTP page store and workbench components', () => {
       textView: defaultSettings().text,
       scrolling: { wheelRows: 10, smooth: true, smoothSnap: true },
     });
+    const httpStore = createHttpStore(() => undefined);
 
     function Harness() {
       const [kvRows, setKvRows] = useState<readonly KeyValueRow[]>([]);
       const [mpRows, setMpRows] = useState<readonly MultipartRow[]>([]);
       return (
         <ShellStore.Provider value={shellStore}>
-          <div id="kv">
-            <KeyValueTable rows={kvRows} onChange={setKvRows} />
-          </div>
-          <div id="mp">
-            <MultipartTable
-              rows={mpRows}
-              onChange={setMpRows}
-              onChooseFile={() => undefined}
-            />
-          </div>
+          <HttpStore.Provider value={httpStore}>
+            <div id="kv">
+              <KeyValueTable rows={kvRows} onChange={setKvRows} />
+            </div>
+            <div id="mp">
+              <MultipartTable
+                rows={mpRows}
+                onChange={setMpRows}
+                onChooseFile={() => undefined}
+              />
+            </div>
+          </HttpStore.Provider>
         </ShellStore.Provider>
       );
     }
@@ -507,16 +510,18 @@ suite('HTTP page store and workbench components', () => {
         httpStore.getState().setImageShown('http-1', shown);
       return (
         <ShellStore.Provider value={shellStore}>
-          <ResponseImagePreview
-            url="app://local/http-response?tab=http-1&rev=1"
-            vector={false}
-            scale={scale}
-            onShown={onShown}
-            onResetScale={() =>
-              httpStore.getState().setImageZoom('http-1', undefined)
-            }
-            onWheelZoom={() => undefined}
-          />
+          <HttpStore.Provider value={httpStore}>
+            <ResponseImagePreview
+              url="app://local/http-response?tab=http-1&rev=1"
+              vector={false}
+              scale={scale}
+              onShown={onShown}
+              onResetScale={() =>
+                httpStore.getState().setImageZoom('http-1', undefined)
+              }
+              onWheelZoom={() => undefined}
+            />
+          </HttpStore.Provider>
         </ShellStore.Provider>
       );
     }

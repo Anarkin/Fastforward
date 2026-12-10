@@ -11,12 +11,14 @@ export function ViewerFindBar({
   inPdf,
   proportional,
   input,
+  focusName,
   onClose,
 }: {
   searched: ViewerSearch;
   inPdf: boolean;
   proportional: boolean;
   input: RefObject<HTMLInputElement | null>;
+  focusName?: string;
   onClose: () => void;
 }) {
   return (
@@ -27,6 +29,7 @@ export function ViewerFindBar({
         options={searched.options}
         found={searched.found}
         input={input}
+        {...(focusName !== undefined && { focusName })}
         noRegex={inPdf ? strings.find.noRegexInPdf : undefined}
         onQuery={searched.search}
         onOptions={searched.choose}
