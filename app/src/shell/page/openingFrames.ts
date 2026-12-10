@@ -1,6 +1,7 @@
 import {
-  appIconColors,
+  type AppIconGradient,
   appIconDrawing,
+  appIconGradients,
   folderBackOutline,
 } from './appIconDrawing';
 import type {
@@ -11,6 +12,7 @@ import type {
 } from './openingMessages';
 import {
   openingPose,
+  openingTimes,
   type OpeningLanding,
   type OpeningPose,
 } from './openingMotion';
@@ -22,10 +24,22 @@ export interface OpeningScene {
   readonly post: (message: FromOpeningWorker) => void;
 }
 
+function gradientFill(
+  context: OpeningContext,
+  gradient: AppIconGradient,
+): CanvasGradient {
+  const fill = context.createLinearGradient(0, gradient.from, 0, gradient.to);
+  for (const stop of gradient.stops) {
+    fill.addColorStop(stop.offset, stop.color);
+  }
+  return fill;
+}
+
 function paint(
   context: OpeningContext,
   pose: OpeningPose,
   ratio: number,
+  rising: boolean,
   outline: (path: string) => object,
 ): void {
   const { width, height } = context.canvas;
@@ -38,18 +52,27 @@ function paint(
   const half = size / 2;
   const corner = (middle: number) =>
     pose.settled ? Math.round(middle * ratio - half) : middle * ratio - half;
+  const left = corner(pose.x);
+  const top = corner(pose.y);
   const drawing = appIconDrawing(size);
+  const gradients = appIconGradients(drawing);
   context.save();
   context.globalAlpha = pose.opacity;
-  context.translate(corner(pose.x), corner(pose.y));
-  context.beginPath();
-  context.arc(half, half, half, 0, 2 * Math.PI);
-  context.clip();
-  context.fillStyle = appIconColors.sky;
-  context.fillRect(0, 0, size, size);
-  context.fillStyle = appIconColors.back;
+  context.translate(left, top);
+  context.fillStyle = gradientFill(context, gradients.sky);
+  if (rising) {
+    const skyTop = Math.min(0, -top);
+    context.fillRect(0, skyTop, size, size - skyTop);
+  } else {
+    context.beginPath();
+    context.arc(half, half, half, 0, 2 * Math.PI);
+    context.fill();
+    context.globalCompositeOperation = 'source-atop';
+    context.globalAlpha = 1;
+  }
+  context.fillStyle = gradientFill(context, gradients.back);
   context.fill(outline(folderBackOutline(drawing)));
-  context.fillStyle = appIconColors.front;
+  context.fillStyle = gradientFill(context, gradients.front);
   context.fillRect(0, drawing.frontTop, size, size - drawing.frontTop);
   context.restore();
 }
@@ -106,13 +129,16 @@ export class OpeningFrames {
     if (context === undefined || pixels === undefined || this.done) {
       return;
     }
-    const pose = openingPose(
-      this.scene.now() - this.startedAt,
-      pixels,
-      this.landing,
-    );
+    const elapsed = this.scene.now() - this.startedAt;
+    const pose = openingPose(elapsed, pixels, this.landing);
     const ratio = pixels.width > 0 ? pixels.pixelWidth / pixels.width : 1;
-    paint(context, pose, ratio, this.scene.outline);
+    paint(
+      context,
+      pose,
+      ratio,
+      elapsed < openingTimes.risen,
+      this.scene.outline,
+    );
     if (pose.settled) {
       this.end();
       return;

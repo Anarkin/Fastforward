@@ -114,7 +114,16 @@ suite('Theme', () => {
         'rgba(${red}, ${green}, ${blue}, ${share})',
       ],
       'shell/page/appIcon.tsx': ['#FFFFFF'],
-      'shell/page/appIconDrawing.ts': ['#1A73E8', '#D88B00', '#FBBC04'],
+      'shell/page/appIconDrawing.ts': [
+        '#1F70E1',
+        '#0B3E9E',
+        '#E68E08',
+        '#DA7D06',
+        '#B76205',
+        '#FFE67D',
+        '#FFD533',
+        '#F1B927',
+      ],
       'shell/page/windowButtons.ts': [
         'rgba(${data[0]}, ${data[1]}, ${data[2]}, ${data[3] / 255})',
       ],

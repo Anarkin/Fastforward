@@ -1,8 +1,9 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
-  appIconColors,
+  type AppIconGradient,
   appIconDrawing,
+  appIconGradients,
   folderBackOutline,
 } from '../../../../shell/page/appIconDrawing';
 import { OpeningFrames } from '../../../../shell/page/openingFrames';
@@ -11,38 +12,74 @@ import type {
   OpeningContext,
   OpeningPixels,
 } from '../../../../shell/page/openingMessages';
-import { openingTimes } from '../../../../shell/page/openingMotion';
+import {
+  openingPose,
+  openingTimes,
+} from '../../../../shell/page/openingMotion';
 
 interface Drawn {
   readonly call: string;
   readonly args: readonly unknown[];
   readonly fill: unknown;
   readonly alpha: number;
+  readonly composite: GlobalCompositeOperation;
+}
+
+interface FakeGradient {
+  readonly from: readonly [number, number];
+  readonly to: readonly [number, number];
+  readonly stops: { readonly offset: number; readonly color: string }[];
+}
+
+function expectedGradient(gradient: AppIconGradient): FakeGradient {
+  return {
+    from: [0, gradient.from],
+    to: [0, gradient.to],
+    stops: [...gradient.stops],
+  };
 }
 
 function fakeContext(): { context: OpeningContext; drawn: Drawn[] } {
   const drawn: Drawn[] = [];
+  const gradients = new Map<unknown, FakeGradient>();
   const context: OpeningContext = {
     canvas: { width: 300, height: 150 },
     globalAlpha: 1,
+    globalCompositeOperation: 'source-over',
     fillStyle: '#000000',
+    createLinearGradient: (x0, y0, x1, y1) => {
+      const stops: { readonly offset: number; readonly color: string }[] = [];
+      const data: FakeGradient = { from: [x0, y0], to: [x1, y1], stops };
+      const gradient: CanvasGradient = {
+        addColorStop: (offset, color) => {
+          stops.push({ offset, color });
+        },
+      };
+      gradients.set(gradient, data);
+      return gradient;
+    },
     setTransform: (...args) => record('setTransform', args),
     clearRect: (...args) => record('clearRect', args),
     save: () => record('save', []),
-    restore: () => record('restore', []),
+    restore: () => {
+      context.globalAlpha = 1;
+      context.globalCompositeOperation = 'source-over';
+      record('restore', []);
+    },
     translate: (...args) => record('translate', args),
     beginPath: () => record('beginPath', []),
     arc: (...args) => record('arc', args),
-    clip: () => record('clip', []),
     fillRect: (...args) => record('fillRect', args),
-    fill: (path) => record('fill', [path]),
+    fill: (path) => record('fill', path === undefined ? [] : [path]),
   };
   function record(call: string, args: readonly unknown[]): void {
+    const fill = gradients.get(context.fillStyle) ?? context.fillStyle;
     drawn.push({
       call,
       args,
-      fill: context.fillStyle,
+      fill,
       alpha: context.globalAlpha,
+      composite: context.globalCompositeOperation,
     });
   }
   return { context, drawn };
@@ -96,7 +133,7 @@ suite('Opening frames', () => {
     assert.deepStrictEqual(context.canvas, { width: 1500, height: 900 });
   });
 
-  test('draws the disc of the icon, its sky, the back of its folder and its front, each frame on a canvas cleared first', () => {
+  test('draws the disc of the icon once as sky, then composites the overlapping back and front of its folder with source-atop so neither rim bleed nor horizontal seams appear', () => {
     const { context, drawn } = fakeContext();
     const { at } = started(context);
     at(openingTimes.pulledBack);
@@ -109,8 +146,7 @@ suite('Opening frames', () => {
         'translate',
         'beginPath',
         'arc',
-        'clip',
-        'fillRect',
+        'fill',
         'fill',
         'fillRect',
         'restore',
@@ -119,6 +155,7 @@ suite('Opening frames', () => {
     assert.deepStrictEqual(drawn[1]?.args, [0, 0, 1000, 625]);
     const size = Math.round((500 / 4) * 1.25);
     const drawing = appIconDrawing(size);
+    const gradients = appIconGradients(drawing);
     assert.deepStrictEqual(drawn[3]?.args, [500 - size / 2, 312.5 - size / 2]);
     assert.deepStrictEqual(drawn[5]?.args, [
       size / 2,
@@ -130,16 +167,58 @@ suite('Opening frames', () => {
     assert.deepStrictEqual(
       drawn
         .filter(({ call }) => call === 'fillRect' || call === 'fill')
-        .map(({ fill, args }) => [fill, args]),
+        .map(({ fill, args, composite, alpha }) => [
+          fill,
+          args,
+          composite,
+          alpha,
+        ]),
       [
-        [appIconColors.sky, [0, 0, size, size]],
-        [appIconColors.back, [{ path: folderBackOutline(drawing) }]],
+        [expectedGradient(gradients.sky), [], 'source-over', 1],
         [
-          appIconColors.front,
+          expectedGradient(gradients.back),
+          [{ path: folderBackOutline(drawing) }],
+          'source-atop',
+          1,
+        ],
+        [
+          expectedGradient(gradients.front),
           [0, drawing.frontTop, size, size - drawing.frontTop],
+          'source-atop',
+          1,
         ],
       ],
     );
+  });
+
+  test('fills the rising sky without a circular clip all the way to the top of the canvas, so no curved gradient seam crosses the corners before the folder fills the window', () => {
+    for (const elapsed of [0, 200]) {
+      const { context, drawn } = fakeContext();
+      const { at } = started(context);
+      at(elapsed);
+      assert.deepStrictEqual(
+        drawn.map(({ call }) => call),
+        [
+          'setTransform',
+          'clearRect',
+          'save',
+          'translate',
+          'fillRect',
+          'fill',
+          'fillRect',
+          'restore',
+        ],
+      );
+      const pose = openingPose(elapsed, pixels, undefined);
+      const ratio = pixels.pixelWidth / pixels.width;
+      const size = Math.round(2 * pose.radius * ratio);
+      const top = pose.y * ratio - size / 2;
+      const skyTop = Math.min(0, -top);
+      assert.deepStrictEqual(drawn[4]?.args, [0, skyTop, size, size - skyTop]);
+      if (elapsed === 0) {
+        assert.ok(skyTop < 0);
+      }
+    }
   });
 
   test('asks for frame after frame until the opening has ended, then says it is done once, asking for none more', () => {
@@ -168,9 +247,10 @@ suite('Opening frames', () => {
       drawn.find(({ call }) => call === 'translate')?.args,
       [Math.round(24.3 * 1.25 - size / 2), Math.round(19.1 * 1.25 - size / 2)],
     );
-    assert.deepStrictEqual(drawn.find(({ call }) => call === 'fill')?.args, [
-      { path: folderBackOutline(drawing) },
-    ]);
+    assert.deepStrictEqual(
+      drawn.filter(({ call }) => call === 'fill').map(({ args }) => args),
+      [[], [{ path: folderBackOutline(drawing) }]],
+    );
   });
 
   test('clears the canvas and draws nothing once the logo has faded away, having had nowhere to land', () => {
@@ -183,12 +263,22 @@ suite('Opening frames', () => {
     );
   });
 
-  test('draws the logo at its opacity as it fades', () => {
+  test('draws the logo at its opacity as it fades, applying it once to the disc and keeping the bands opaque over it', () => {
     const { context, drawn } = fakeContext();
     const { at } = started(context);
     at((openingTimes.leaving + openingTimes.ended) / 2);
-    const alpha = drawn.find(({ call }) => call === 'fillRect')?.alpha ?? 1;
+    const paints = drawn.filter(
+      ({ call }) => call === 'fill' || call === 'fillRect',
+    );
+    const alpha = paints[0]?.alpha ?? 1;
     assert.ok(alpha > 0 && alpha < 1, String(alpha));
+    assert.deepStrictEqual(
+      paints.slice(1).map((item) => [item.composite, item.alpha]),
+      [
+        ['source-atop', 1],
+        ['source-atop', 1],
+      ],
+    );
   });
 
   test('says it is done at once when the canvas gives it nothing to draw with, so the page ends the opening rather than wait for it', () => {

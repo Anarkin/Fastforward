@@ -1,18 +1,11 @@
 import {
   type AppIconDrawing,
-  appIconColors,
   appIconDrawing,
+  appIconGradients,
+  appIconGradientSampler,
 } from '../../src/shell/page/appIconDrawing.ts';
 import type { Picture, Rgb } from './raster.mts';
 
-function rgbOf(hex: string): Rgb {
-  const value = Number.parseInt(hex.slice(1), 16);
-  return [(value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff];
-}
-
-const sky = rgbOf(appIconColors.sky);
-const back = rgbOf(appIconColors.back);
-const front = rgbOf(appIconColors.front);
 const plateColor: Rgb = [255, 255, 255];
 
 const plateMargin = 100 / 1024;
@@ -48,6 +41,10 @@ function folderTopAt(drawing: AppIconDrawing, x: number): number {
 
 export function discPicture(size: number, left = 0, top = 0): Picture {
   const drawing = appIconDrawing(size);
+  const gradients = appIconGradients(drawing);
+  const sky = appIconGradientSampler(gradients.sky);
+  const back = appIconGradientSampler(gradients.back);
+  const front = appIconGradientSampler(gradients.front);
   const radius = size / 2;
   return (x, y) => {
     const across = x - left;
@@ -56,9 +53,9 @@ export function discPicture(size: number, left = 0, top = 0): Picture {
       return undefined;
     }
     if (down >= drawing.frontTop) {
-      return front;
+      return front(down);
     }
-    return down >= folderTopAt(drawing, across) ? back : sky;
+    return down >= folderTopAt(drawing, across) ? back(down) : sky(down);
   };
 }
 

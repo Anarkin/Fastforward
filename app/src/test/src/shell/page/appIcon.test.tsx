@@ -6,19 +6,52 @@ import { suite, test } from 'vitest';
 import { AppIcon } from '../../../../shell/page/appIcon';
 import { stylesheet } from '../../../helpers/pageSources';
 
+function attributesOf(raw: string): Record<string, string> {
+  return Object.fromEntries(
+    [...raw.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [
+      name ?? '',
+      value ?? '',
+    ]),
+  );
+}
+
+function gradientsOf(svg: string) {
+  return Object.fromEntries(
+    [
+      ...svg.matchAll(
+        /<linearGradient\b([^>]*?)>([\s\S]*?)<\/linearGradient>/g,
+      ),
+    ].map(([, rawAttrs, body]) => {
+      const { id, ...rest } = attributesOf(rawAttrs ?? '');
+      const stops = [...(body ?? '').matchAll(/<stop\b([^>]*?)\/?>/g)].map(
+        ([, stopAttrs]) => attributesOf(stopAttrs ?? ''),
+      );
+      return [id ?? '', { ...rest, stops }];
+    }),
+  );
+}
+
 function drawingOf(svg: string) {
+  const gradients = gradientsOf(svg);
   return {
     viewBox: /viewBox="([^"]*)"/.exec(svg)?.[1],
     shapes: [
       ...svg.matchAll(/<(rect|line|circle|path|polyline)\b([^>]*?)\/?>/g),
-    ].map(([, tag, attributes]) => ({
-      tag,
-      attributes: Object.fromEntries(
-        [...(attributes ?? '').matchAll(/([\w-]+)="([^"]*)"/g)].map(
-          ([, name, value]) => [name, value],
-        ),
-      ),
-    })),
+    ].map(([, tag, attributes]) => {
+      const parsed = attributesOf(attributes ?? '');
+      const reference = /^url\(#([^)]+)\)$/.exec(parsed['fill'] ?? '')?.[1];
+      if (reference === undefined) {
+        return { tag, attributes: parsed };
+      }
+      const { fill: _, ...rest } = parsed;
+      const fillGradient = gradients[reference];
+      assert.ok(fillGradient !== undefined, `missing gradient ${reference}`);
+      return {
+        tag,
+        attributes: rest,
+        fillGradient,
+      };
+    }),
   };
 }
 

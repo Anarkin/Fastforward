@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { ElectronApplication, Page } from 'playwright-core';
 import { afterAll, beforeAll, suite, test } from 'vitest';
+import { mismatchedAppIconRows } from './appIconRows';
 import { strings } from '../../lib/shared/strings';
 import { baseSettings, launchApp } from './appLaunch';
 import { barOf, barParts, type Axis } from './scrollbarsShown';
@@ -428,20 +429,18 @@ suite('App at a scale of 125%', () => {
     const size = Math.round(box.width * scale);
     const column = Math.round(box.x * scale) + Math.floor(size * 0.3);
     const top = Math.round(box.y * scale);
+    const startRow = Math.ceil(size * 0.15);
+    const rows = Array.from(
+      { length: Math.floor(size * 0.7) - startRow },
+      (_, index) => startRow + index,
+    );
     const pixels = await pixelsOf(
       page,
       await page.screenshot(),
-      Array.from(
-        { length: Math.floor(size * 0.7) - Math.ceil(size * 0.15) },
-        (_, index): [number, number] => [
-          column,
-          top + Math.ceil(size * 0.15) + index,
-        ],
-      ),
+      rows.map((row): [number, number] => [column, top + row]),
     );
-    const bands = ['26,115,232,255', '216,139,0,255', '251,188,4,255'];
     assert.deepStrictEqual(
-      pixels.filter((pixel) => !bands.includes(pixel)),
+      mismatchedAppIconRows(size, rows, pixels),
       [],
       JSON.stringify(pixels),
     );

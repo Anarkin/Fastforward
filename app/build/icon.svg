@@ -3,10 +3,25 @@
 <mask id="disc">
 <circle cx="240" cy="240" r="240" fill="#FFFFFF"/>
 </mask>
+<linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="190">
+<stop offset="0" stop-color="#1F70E1"/>
+<stop offset="0.27" stop-color="#1F70E1"/>
+<stop offset="1" stop-color="#0B3E9E"/>
+</linearGradient>
+<linearGradient id="back" gradientUnits="userSpaceOnUse" x1="0" y1="134" x2="0" y2="254">
+<stop offset="0" stop-color="#E68E08"/>
+<stop offset="0.72" stop-color="#DA7D06"/>
+<stop offset="1" stop-color="#B76205"/>
+</linearGradient>
+<linearGradient id="front" gradientUnits="userSpaceOnUse" x1="0" y1="254" x2="0" y2="480">
+<stop offset="0" stop-color="#FFE67D"/>
+<stop offset="0.08" stop-color="#FFD533"/>
+<stop offset="1" stop-color="#F1B927"/>
+</linearGradient>
 </defs>
 <g mask="url(#disc)">
-<rect width="480" height="480" fill="#1A73E8"/>
-<path d="M0 134 H198 Q212 134 221 146 L254 190 H480 V480 H0 Z" fill="#D88B00"/>
-<rect y="254" width="480" height="226" fill="#FBBC04"/>
+<rect width="480" height="480" fill="url(#sky)"/>
+<path d="M0 134 H198 Q212 134 221 146 L254 190 H480 V480 H0 Z" fill="url(#back)"/>
+<rect y="254" width="480" height="226" fill="url(#front)"/>
 </g>
 </svg>

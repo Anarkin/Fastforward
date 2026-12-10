@@ -8,7 +8,14 @@ export interface OpeningPixels extends OpeningViewport {
 export interface OpeningContext {
   readonly canvas: { width: number; height: number };
   globalAlpha: number;
+  globalCompositeOperation: GlobalCompositeOperation;
   fillStyle: string | CanvasGradient | CanvasPattern;
+  createLinearGradient(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+  ): CanvasGradient;
   setTransform(
     a: number,
     b: number,
@@ -29,9 +36,8 @@ export interface OpeningContext {
     startAngle: number,
     endAngle: number,
   ): void;
-  clip(): void;
   fillRect(x: number, y: number, width: number, height: number): void;
-  fill(path: object): void;
+  fill(path?: object): void;
 }
 
 interface OpeningCanvas {

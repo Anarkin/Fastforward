@@ -1,12 +1,34 @@
 import { useId } from 'react';
 import { usePixelRatio } from '../../lib/page/imageSizes';
 import {
-  appIconColors,
+  type AppIconGradient,
   appIconDrawing,
+  appIconGradients,
   folderBackOutline,
 } from './appIconDrawing';
 
 const titleBarIconSize = 20;
+
+function iconGradient(id: string, gradient: AppIconGradient) {
+  return (
+    <linearGradient
+      id={id}
+      gradientUnits="userSpaceOnUse"
+      x1={0}
+      y1={gradient.from}
+      x2={0}
+      y2={gradient.to}
+    >
+      {gradient.stops.map((stop) => (
+        <stop
+          key={`${stop.offset}-${stop.color}`}
+          offset={stop.offset}
+          stopColor={stop.color}
+        />
+      ))}
+    </linearGradient>
+  );
+}
 
 export function AppIcon({
   className = 'title-bar-icon',
@@ -15,9 +37,14 @@ export function AppIcon({
   className?: string;
   size?: number;
 }) {
-  const disc = useId();
+  const id = useId();
+  const disc = `${id}-disc`;
+  const sky = `${id}-sky`;
+  const back = `${id}-back`;
+  const front = `${id}-front`;
   const ratio = usePixelRatio();
   const drawing = appIconDrawing(Math.round(size * ratio));
+  const gradients = appIconGradients(drawing);
   const half = drawing.size / 2;
   return (
     <svg
@@ -31,19 +58,22 @@ export function AppIcon({
         <mask id={disc}>
           <circle cx={half} cy={half} r={half} fill="#FFFFFF" />
         </mask>
+        {iconGradient(sky, gradients.sky)}
+        {iconGradient(back, gradients.back)}
+        {iconGradient(front, gradients.front)}
       </defs>
       <g mask={`url(#${disc})`}>
         <rect
           width={drawing.size}
           height={drawing.size}
-          fill={appIconColors.sky}
+          fill={`url(#${sky})`}
         />
-        <path d={folderBackOutline(drawing)} fill={appIconColors.back} />
+        <path d={folderBackOutline(drawing)} fill={`url(#${back})`} />
         <rect
           y={drawing.frontTop}
           width={drawing.size}
           height={drawing.size - drawing.frontTop}
-          fill={appIconColors.front}
+          fill={`url(#${front})`}
         />
       </g>
     </svg>
