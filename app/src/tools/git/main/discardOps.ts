@@ -4,6 +4,7 @@ import { repositoryFile } from './files';
 import { lstatFollowingNoLink } from './fileStats';
 import {
   checkedPaths,
+  hasUnsafeLineEncoding,
   nulPathspecInput,
   rawFilePatch,
   runScopedGit,
@@ -388,6 +389,9 @@ export async function discardLineSelection(
     ) {
       return 'stale';
     }
+  }
+  if (await hasUnsafeLineEncoding(gitPath, root, raw, 'unstaged', ask.path)) {
+    return 'empty';
   }
   const sliced = slicePatch(raw, ask.selection, true);
   if (sliced === undefined) {

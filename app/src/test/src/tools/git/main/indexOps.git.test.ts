@@ -541,4 +541,22 @@ suite('Git staging and unstaging operations', () => {
       paths.length + 1,
     );
   }, 20_000);
+
+  test('refuses partial line staging when old and new file encodings differ so raw bytes are never spliced across encodings', async () => {
+    await repo.commit('base', { 'mixed.txt': 'café\nline2\n' });
+    fs.writeFileSync(
+      path.join(repo.root, 'mixed.txt'),
+      Buffer.from([
+        0x63, 0x61, 0x66, 0xe9, 0x0a, 0x6c, 0x69, 0x6e, 0x65, 0x32, 0x20, 0x78,
+        0x0a,
+      ]),
+    );
+    const result = await applyLineSelection(repo.gitPath, repo.root, {
+      path: 'mixed.txt',
+      area: 'unstaged',
+      selection: { removed: new Set(), added: new Set([2]) },
+    });
+    assert.strictEqual(result, 'empty');
+    assert.strictEqual(await indexBlob('mixed.txt'), 'café\nline2\n');
+  });
 });

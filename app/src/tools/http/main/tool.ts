@@ -540,11 +540,13 @@ export class HttpTool implements Tool {
           ...liveSession.draft,
           body: {
             ...liveSession.draft.body,
-            multipart: liveSession.draft.body.multipart.map((row) =>
-              row.id === message.rowId
-                ? { ...row, kind: 'file', value: chosen, fileName }
-                : row,
-            ),
+            multipart: liveSession.draft.body.multipart.map((row) => {
+              if (row.id !== message.rowId) {
+                return row;
+              }
+              const { inferFileName: _dropInfer, ...rest } = row;
+              return { ...rest, kind: 'file', value: chosen, fileName };
+            }),
           },
         };
         for (const targetPage of this.pagesShowing(message.tab)) {

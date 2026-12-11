@@ -1,3 +1,4 @@
+import { unquotePath } from '../../../components/diff/shared/unquotePath';
 import { gitErrorText } from '../../../lib/main/errorText';
 import type { StashMode } from '../shared/protocol';
 import { headCommit } from './commitLookup';
@@ -32,7 +33,7 @@ function collidingPaths(said: string): string[] {
     for (let next = index + 1; next < lines.length; next++) {
       const line = lines[next];
       if (line.startsWith('\t')) {
-        const file = line.slice(1);
+        const file = unquotePath(line.slice(1));
         if (file !== '') {
           paths.push(file);
           collected = true;

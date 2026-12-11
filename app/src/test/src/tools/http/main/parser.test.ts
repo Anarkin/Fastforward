@@ -506,4 +506,98 @@ suite('HTTP .http file parser at cursor', () => {
     assert.strictEqual(getCurl.body.kind, 'none');
     assert.strictEqual(getCurl.params[0]?.value, 'hello\nworld');
   });
+
+  test('percent-encodes inline cURL --data-urlencode values without splitting on embedded &, =, or + while preserving templates', () => {
+    const getText =
+      'curl -G https://api.example/search --data-urlencode "filter=a=1&b={{v}}" --data-urlencode "phone=+15551234"\n';
+    const getDraft = parseHttpAtCursor(getText, 0);
+    assert.ok(getDraft);
+    assert.strictEqual(getDraft.method, 'GET');
+    assert.deepStrictEqual(
+      getDraft.params.map(({ name, value }) => ({ name, value })),
+      [
+        { name: 'filter', value: 'a=1&b={{v}}' },
+        { name: 'phone', value: '+15551234' },
+      ],
+    );
+
+    const postText =
+      'curl https://api.example/search --data-urlencode "filter=a=1&b=2" --data-urlencode "phone=+15551234"\n';
+    const postDraft = parseHttpAtCursor(postText, 0);
+    assert.ok(postDraft);
+    assert.strictEqual(postDraft.body.kind, 'urlencoded');
+    assert.deepStrictEqual(
+      postDraft.body.urlencoded.map(({ name, value }) => ({ name, value })),
+      [
+        { name: 'filter', value: 'a=1&b=2' },
+        { name: 'phone', value: '+15551234' },
+      ],
+    );
+  });
+
+  test('leaves fileName undefined for .http multipart < ./file parts when Content-Disposition omits filename', () => {
+    const text = [
+      'POST https://api.example/upload',
+      'Content-Type: multipart/form-data; boundary=----B',
+      '',
+      '------B',
+      'Content-Disposition: form-data; name="meta"',
+      'Content-Type: application/json',
+      '',
+      '< ./meta.json',
+      '------B--',
+    ].join('\n');
+    const draft = parseHttpAtCursor(text, 0, '/workspace');
+    assert.ok(draft);
+    assert.strictEqual(draft.body.kind, 'multipart');
+    assert.strictEqual(draft.body.multipart[0]?.kind, 'file');
+    assert.strictEqual(draft.body.multipart[0]?.fileName, undefined);
+  });
+
+  test('keeps value-only inline cURL --data-urlencode payloads raw with form content type instead of appending a trailing equals sign', () => {
+    for (const [snippet, expectedBody] of [
+      [
+        'curl https://api.example/submit --data-urlencode "=hello world"\n',
+        'hello%20world',
+      ],
+      [
+        'curl https://api.example/submit --data-urlencode "=a&b=c"\n',
+        'a%26b%3Dc',
+      ],
+      [
+        'curl https://api.example/submit -H "Content-Type: application/x-www-form-urlencoded" --data-urlencode "=hello world"\n',
+        'hello%20world',
+      ],
+    ] as const) {
+      const draft = parseHttpAtCursor(snippet, 0);
+      assert.ok(draft);
+      assert.strictEqual(draft.body.kind, 'raw');
+      assert.strictEqual(draft.rawText, expectedBody);
+      assert.strictEqual(
+        draft.headers.filter((h) => h.name.toLowerCase() === 'content-type')
+          .length,
+        1,
+      );
+      assert.strictEqual(
+        draft.headers.find((h) => h.name.toLowerCase() === 'content-type')
+          ?.value,
+        'application/x-www-form-urlencoded',
+      );
+    }
+  });
+
+  test('marks templated inline cURL @ file uploads to infer filename after variable expansion while leaving < file parts without a filename', () => {
+    const text = [
+      '@avatarPath = ./fixtures/photo.png',
+      '@metaPath = ./fixtures/meta.json',
+      'curl -F "avatar=@{{avatarPath}}" -F "meta=<{{metaPath}}" https://api.example/upload',
+    ].join('\n');
+    const draft = parseHttpAtCursor(text, offsetOf(text, 'curl'), '/workspace');
+    assert.ok(draft);
+    assert.strictEqual(draft.body.kind, 'multipart');
+    assert.strictEqual(draft.body.multipart[0]?.fileName, undefined);
+    assert.strictEqual(draft.body.multipart[0]?.inferFileName, true);
+    assert.strictEqual(draft.body.multipart[1]?.fileName, undefined);
+    assert.strictEqual(draft.body.multipart[1]?.inferFileName, undefined);
+  });
 });

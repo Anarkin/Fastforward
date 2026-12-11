@@ -127,7 +127,7 @@ function decodeQueryToken(raw: string): string {
   return mapOutsideTemplates(raw, safeDecodePlain);
 }
 
-function encodeQueryToken(raw: string): string {
+export function encodeQueryToken(raw: string): string {
   return mapOutsideTemplates(raw, encodeURIComponent);
 }
 

@@ -392,6 +392,36 @@ suite('HTTP main-process request runner', () => {
     assert.ok(!mpEcho.body.includes('\r\nX-Injected:'));
     assert.ok(!mpEcho.body.includes('\r\nEvil:'));
 
+    const noFileNameRes = await sendHttpRequest({
+      request: {
+        method: 'POST',
+        url: `http://127.0.0.1:${portA}/echo`,
+        headers: [],
+        body: {
+          kind: 'multipart',
+          parts: [
+            {
+              name: 'meta',
+              kind: 'file',
+              value: allowedFile,
+              contentType: 'text/plain',
+            },
+          ],
+        },
+        options: defaultOptions,
+      },
+      signal: new AbortController().signal,
+      uploadPolicy: { approvedFiles: new Set([allowedFile]) },
+    });
+    const noFileNameEcho = parseRecord(noFileNameRes.body);
+    assert.ok(typeof noFileNameEcho.body === 'string');
+    assert.ok(
+      noFileNameEcho.body.includes(
+        'Content-Disposition: form-data; name="meta"\r\n',
+      ),
+    );
+    assert.ok(!noFileNameEcho.body.includes('filename='));
+
     const dotsRes = await sendHttpRequest({
       request: {
         method: 'POST',

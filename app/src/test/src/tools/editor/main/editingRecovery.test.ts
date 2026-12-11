@@ -274,4 +274,36 @@ suite('Recovering the text edited', () => {
     await opening;
     assert.strictEqual(slow.edits.unsaved('1', 'slow.txt'), false);
   });
+
+  test('applies trimTrailingWhitespace and insertFinalNewline to edited lines when saving a crash-recovered file', async () => {
+    const { recovery } = fakeRecovery({
+      'editor 1': copyOf('a.txt', 'untouched  \nedited   '),
+    });
+    const files: Record<string, string | Uint8Array> = {
+      'a.txt': 'untouched  \noriginal',
+    };
+    const { edits } = editing(
+      files,
+      () =>
+        Promise.resolve({
+          ending: 'lf',
+          encoding: 'utf-8',
+          bom: false,
+          fallbackIndent: '  ',
+          charsets: [],
+          trimTrailingWhitespace: true,
+          insertFinalNewline: true,
+        }),
+      undefined,
+      recovery,
+    );
+    const page = new EditorPage();
+    await edits.show(page, '1', 'a.txt');
+
+    assert.strictEqual(await edits.save(page, '1'), true);
+    assert.strictEqual(
+      Buffer.from(files['a.txt']).toString('utf8'),
+      'untouched  \nedited\n',
+    );
+  });
 });

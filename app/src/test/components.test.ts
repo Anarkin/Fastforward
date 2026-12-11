@@ -90,6 +90,7 @@ const componentDoors: Readonly<Record<string, readonly string[]>> = {
     'components/diff/shared/settings.ts',
     'components/diff/shared/imageSources.ts',
     'components/diff/shared/patchBudget.ts',
+    'components/diff/shared/unquotePath.ts',
   ],
   syntax: [
     'components/syntax/page/codeSegments.ts',

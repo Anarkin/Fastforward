@@ -232,8 +232,9 @@ export function sanitizeIncomingDraft(
         pendingPartFiles?.delete(row.id);
       } else {
         reassertedRows.push(row.id);
+        const { inferFileName: _dropInfer, ...withoutInfer } = row;
         return {
-          ...row,
+          ...withoutInfer,
           value: pending.file,
           fileName: pending.fileName,
         };
@@ -252,13 +253,25 @@ export function sanitizeIncomingDraft(
       previous.kind === 'file' &&
       (previous.value === '' || approvedFileValues.has(previous.value))
     ) {
+      const {
+        fileName: _dropFileName,
+        inferFileName: _dropInfer,
+        ...rest
+      } = row;
       return {
-        ...row,
+        ...rest,
         value: previous.value,
         ...(previous.fileName !== undefined && { fileName: previous.fileName }),
+        ...(previous.inferFileName === true && {
+          inferFileName: true as const,
+        }),
       };
     }
-    const { fileName: _drop, ...withoutFileName } = row;
+    const {
+      fileName: _drop,
+      inferFileName: _dropInfer,
+      ...withoutFileName
+    } = row;
     return { ...withoutFileName, value: '' };
   });
 

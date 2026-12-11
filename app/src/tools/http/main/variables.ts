@@ -548,19 +548,27 @@ export function resolveRequest(
   } else if (draft.body.kind === 'multipart') {
     const parts: ResolvedMultipartPart[] = draft.body.multipart
       .filter((row) => row.enabled && row.name.trim() !== '')
-      .map((row) => ({
-        name: resolve(row.name.trim()),
-        kind: row.kind,
-        value:
-          row.kind === 'file' ? resolveFilePath(row.value) : resolve(row.value),
-        contentType: resolve(row.contentType.trim()),
-        ...(row.fileName !== undefined && {
-          fileName:
-            row.kind === 'file' && literalFiles?.has(row.value) === true
+      .map((row) => {
+        const resolvedValue =
+          row.kind === 'file' ? resolveFilePath(row.value) : resolve(row.value);
+        const resolvedFileName =
+          row.fileName !== undefined
+            ? row.kind === 'file' && literalFiles?.has(row.value) === true
               ? row.fileName
-              : resolve(row.fileName),
-        }),
-      }));
+              : resolve(row.fileName)
+            : row.kind === 'file' &&
+                row.inferFileName === true &&
+                resolvedValue !== ''
+              ? path.basename(resolvedValue)
+              : undefined;
+        return {
+          name: resolve(row.name.trim()),
+          kind: row.kind,
+          value: resolvedValue,
+          contentType: resolve(row.contentType.trim()),
+          ...(resolvedFileName !== undefined && { fileName: resolvedFileName }),
+        };
+      });
     stripHeader(headers, 'content-type');
     stripHeader(headers, 'content-length');
     body = { kind: 'multipart', parts };

@@ -151,6 +151,47 @@ suite('Matches marked in a file viewed', () => {
     );
   });
 
+  test('derives marks on cut rows solely from authoritative match byte ranges so split words and row-start anchors are not falsely highlighted', () => {
+    const row = {
+      start: 4096,
+      end: 4110,
+      text: 'bar xxx bar y\n',
+      cut: true as const,
+    };
+    const realMatch = { start: 4104, end: 4107 };
+    assert.deepStrictEqual(
+      textMarks(
+        row,
+        'bar',
+        { caseSensitive: false, wholeWord: true, regex: false },
+        [realMatch],
+        realMatch,
+        'utf-8',
+      ),
+      [{ start: 8, end: 11, current: true }],
+    );
+    assert.deepStrictEqual(
+      textMarks(
+        row,
+        '^bar',
+        { caseSensitive: false, wholeWord: false, regex: true },
+        [],
+        undefined,
+        'utf-8',
+      ),
+      [],
+    );
+  });
+
+  test('keeps UTF-8 match columns aligned when invalid raw bytes decode as replacement characters before a match', () => {
+    const row = { start: 0, end: 8, text: '\ufffd error' };
+    const match = { start: 2, end: 7 };
+    assert.deepStrictEqual(
+      textMarks(row, 'error', plainSearch, [match], match, 'utf-8'),
+      [{ start: 2, end: 7, current: true }],
+    );
+  });
+
   test('marks the bytes of a row that matches take, cut to the row, and the current one', () => {
     const matches = [
       { start: 2, end: 5 },

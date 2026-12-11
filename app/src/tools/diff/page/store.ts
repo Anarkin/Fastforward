@@ -134,6 +134,9 @@ export function createDiffStore(
               }),
             }));
             break;
+          case 'settings':
+            set(message.settings);
+            break;
           case 'hide':
             set(hidden);
             break;

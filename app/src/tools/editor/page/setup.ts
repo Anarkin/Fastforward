@@ -207,10 +207,15 @@ export function stateOf(
   ];
   if (typeof kept === 'object' && kept !== null) {
     try {
+      const hasSinceSaved =
+        isRecord(kept) && ownPropertyOf(kept, 'sinceSaved') !== undefined;
       const restored = EditorState.fromJSON(
         { ...kept, doc: shown.text },
         { extensions: all },
-        { history: historyField },
+        {
+          history: historyField,
+          ...(hasSinceSaved && { sinceSaved: sinceSavedField }),
+        },
       );
       restoreHistoryEffects(restored, kept);
       return restored;
@@ -239,14 +244,19 @@ export function keptJson(
   state: EditorState,
   place: EditorPlace | undefined,
 ): unknown {
-  const json: unknown = state.toJSON({ history: historyField });
+  const json: unknown = state.toJSON({
+    history: historyField,
+    sinceSaved: sinceSavedField,
+  });
   if (!isRecord(json)) {
     return undefined;
   }
+  const sinceSaved = ownPropertyOf(json, 'sinceSaved');
   const historyEffects = historyEffectsToJson(state);
   return {
     selection: ownPropertyOf(json, 'selection'),
     history: ownPropertyOf(json, 'history'),
+    ...(sinceSaved !== undefined && { sinceSaved }),
     ...(historyEffects !== undefined && { historyEffects }),
     ...(place !== undefined && { place }),
   };

@@ -177,20 +177,35 @@ export class DiffTool implements Tool {
         return;
       case 'setShowEntireFile':
         this.save(this.setting('showEntireFile', message.show));
-        await this.comparisons.send(page);
+        await this.broadcastSettings(true);
         return;
       case 'setIgnoreWhitespace':
         this.save(this.setting('ignoreWhitespace', message.ignore));
-        await this.comparisons.send(page);
+        await this.broadcastSettings(true);
         return;
       case 'setDiffLayout':
         this.save(this.setting('diffLayout', message.layout));
+        await this.broadcastSettings(false);
         return;
       case 'chooseVersion':
         await this.chooseVersion(page, message.side, message.rev);
         return;
       default:
         message satisfies never;
+    }
+  }
+
+  private async broadcastSettings(refresh: boolean): Promise<void> {
+    const settings = this.settings;
+    for (const open of this.shell.pages()) {
+      postTool.diff(open, { type: 'settings', settings });
+    }
+    if (refresh) {
+      await Promise.all(
+        [...this.comparisons.shown.keys()].map((shownPage) =>
+          this.comparisons.send(shownPage),
+        ),
+      );
     }
   }
 
@@ -256,9 +271,7 @@ export class DiffTool implements Tool {
   }
 
   reloadSettings(): void {
-    for (const page of this.comparisons.shown.keys()) {
-      void this.comparisons.send(page);
-    }
+    void this.broadcastSettings(true);
   }
 
   quit(): void {

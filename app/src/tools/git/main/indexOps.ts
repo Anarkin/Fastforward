@@ -1,6 +1,10 @@
 import { diffArgs } from '../../../components/diff/main/args';
+import { systemCodePage } from '../../../components/encodings/main/codePages';
+import { decodedText } from '../../../components/encodings/main/encodingDetection';
+import { fsPromises } from '../../../lib/main/files';
 import type { ChangeArea } from '../shared/protocol';
 import { headCommit } from './commitLookup';
+import { mayNeedDecoding } from './decodedPatch';
 import { repositoryFile } from './files';
 import { lstatFollowingNoLink } from './fileStats';
 import { patchBlobs, slicePatch, type LineSelection } from './patchSlice';
@@ -375,6 +379,62 @@ export async function rawFilePatch(
   return asked === path ? diffed : namedDashHeader(diffed, asked, path);
 }
 
+const zeroBlob = /^0+$/u;
+
+export async function hasUnsafeLineEncoding(
+  gitPath: string,
+  root: string,
+  raw: Buffer,
+  area: ChangeArea,
+  filePath: string,
+): Promise<boolean> {
+  if (!mayNeedDecoding(raw.toString('utf8'))) {
+    return false;
+  }
+  const blobs = patchBlobs(raw);
+  if (blobs === undefined) {
+    return false;
+  }
+  const readBlob = (id: string | undefined) =>
+    id === undefined || zeroBlob.test(id)
+      ? Promise.resolve(undefined)
+      : runGitBytes(gitPath, root, ['cat-file', 'blob', id]).catch(
+          () => undefined,
+        );
+  const [oldBytes, newBytes, codePage] = await Promise.all([
+    readBlob(blobs.old),
+    area === 'unstaged'
+      ? fsPromises
+          .readFile(repositoryFile(root, filePath))
+          .catch(() => undefined)
+      : readBlob(blobs.new),
+    systemCodePage(process.platform),
+  ]);
+  const oldDecoded =
+    oldBytes === undefined ? undefined : decodedText(oldBytes, codePage);
+  const newDecoded =
+    newBytes === undefined ? undefined : decodedText(newBytes, codePage);
+  if (
+    (oldBytes !== undefined && oldDecoded === undefined) ||
+    (newBytes !== undefined && newDecoded === undefined)
+  ) {
+    return true;
+  }
+  if (
+    oldDecoded?.encoding === 'utf-16le' ||
+    oldDecoded?.encoding === 'utf-16be' ||
+    newDecoded?.encoding === 'utf-16le' ||
+    newDecoded?.encoding === 'utf-16be'
+  ) {
+    return true;
+  }
+  return (
+    oldDecoded !== undefined &&
+    newDecoded !== undefined &&
+    oldDecoded.encoding !== newDecoded.encoding
+  );
+}
+
 export async function applyLineSelection(
   gitPath: string,
   root: string,
@@ -403,6 +463,9 @@ export async function applyLineSelection(
     ) {
       return 'stale';
     }
+  }
+  if (await hasUnsafeLineEncoding(gitPath, root, raw, ask.area, ask.path)) {
+    return 'empty';
   }
   const reverse = ask.area === 'staged';
   const sliced = slicePatch(raw, ask.selection, reverse);

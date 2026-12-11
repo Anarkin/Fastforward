@@ -1,8 +1,4 @@
-import {
-  markBytesOf,
-  startsWithMark,
-  markCharacter,
-} from '../shared/byteOrderMarks';
+import { markBytesOf, startsWithMark } from '../shared/byteOrderMarks';
 import type { TextEncoding } from '../shared/textEncodings';
 import { codingOf, type TextCoding } from './textCodings';
 import type { ReadBytes } from '../../../lib/main/fileBlocks';
@@ -57,21 +53,18 @@ function utf8Offsets(
   text: string,
   bytes: Uint8Array,
 ): (index: number) => number {
-  const marked =
-    !text.startsWith(markCharacter) && startsWithMark(bytes, 'utf-8');
-  const skipped = marked ? (markBytesOf('utf-8')?.length ?? 0) : 0;
   let lastIndex = 0;
-  let lastByte = skipped;
+  let lastByte = 0;
   return (index) => {
     if (index < lastIndex) {
       lastIndex = 0;
-      lastByte = skipped;
+      lastByte = 0;
     }
     while (lastIndex < index) {
       lastByte += sequenceLength(bytes, lastByte);
       lastIndex += (text.codePointAt(lastIndex) ?? 0) > 0xffff ? 2 : 1;
     }
-    return lastByte - skipped;
+    return lastByte;
   };
 }
 
@@ -81,11 +74,7 @@ function byteOffsets(
   encoding: TextEncoding,
 ): (index: number) => number {
   if (encoding === 'utf-16le' || encoding === 'utf-16be') {
-    const skipped =
-      !text.startsWith(markCharacter) && startsWithMark(bytes, encoding)
-        ? 2
-        : 0;
-    return (index) => skipped + index * 2;
+    return (index) => index * 2;
   }
   if (encoding !== 'utf-8') {
     return (index) => index;
@@ -187,7 +176,17 @@ export async function findInFile(
   const overlap = options.regex
     ? lineReach
     : query.length * widestCharacter + widestCharacter;
+  const mark = markBytesOf(encoding);
   let position = 0;
+  if (mark !== undefined && size >= mark.length) {
+    const head = await read(0, mark.length);
+    if (signal?.aborted) {
+      return undefined;
+    }
+    if (startsWithMark(head, encoding)) {
+      position = mark.length;
+    }
+  }
   let lead = 0;
   while (position < size && matches.length < limit) {
     const from = position - lead;

@@ -58,6 +58,7 @@ export type MultipartRow = {
   readonly value: string;
   readonly contentType: string;
   readonly fileName?: string;
+  readonly inferFileName?: true;
 };
 
 export type AuthConfig =
@@ -293,7 +294,8 @@ function decodeMultipartRow(
     name === undefined ||
     val === undefined ||
     contentType === undefined ||
-    (value.fileName !== undefined && fileName === undefined)
+    (value.fileName !== undefined && fileName === undefined) ||
+    (value.inferFileName !== undefined && value.inferFileName !== true)
   ) {
     return undefined;
   }
@@ -305,6 +307,7 @@ function decodeMultipartRow(
     value: val,
     contentType,
     ...(fileName !== undefined && { fileName }),
+    ...(value.inferFileName === true && { inferFileName: true as const }),
   };
 }
 

@@ -347,4 +347,54 @@ suite('HTTP variable and dynamic token resolution', () => {
       'https://example.com/docs?page=1&key={{missingToken}}#intro',
     );
   });
+
+  test('infers multipart filename from the expanded file path only when inferFileName is set', () => {
+    const resolved = resolveRequest({
+      ...emptyRequestDraft(),
+      method: 'POST',
+      url: 'https://api.example/upload',
+      baseFolder: '/workspace',
+      body: {
+        kind: 'multipart',
+        rawFormat: 'json',
+        urlencoded: [],
+        multipart: [
+          {
+            id: 'm1',
+            enabled: true,
+            name: 'avatar',
+            kind: 'file',
+            value: '{{avatarPath}}',
+            contentType: '',
+            inferFileName: true,
+          },
+          {
+            id: 'm2',
+            enabled: true,
+            name: 'meta',
+            kind: 'file',
+            value: '{{metaPath}}',
+            contentType: 'application/json',
+          },
+        ],
+      },
+      variables: [
+        {
+          id: 'v1',
+          enabled: true,
+          name: 'avatarPath',
+          value: './fixtures/photo.png',
+        },
+        {
+          id: 'v2',
+          enabled: true,
+          name: 'metaPath',
+          value: './fixtures/meta.json',
+        },
+      ],
+    });
+    assert.strictEqual(resolved.body.kind, 'multipart');
+    assert.strictEqual(resolved.body.parts[0]?.fileName, 'photo.png');
+    assert.strictEqual(resolved.body.parts[1]?.fileName, undefined);
+  });
 });

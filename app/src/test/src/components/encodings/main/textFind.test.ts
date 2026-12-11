@@ -250,6 +250,55 @@ suite('Finding text in a file viewed', () => {
     }
   });
 
+  test('skips a leading UTF-8 or UTF-16 BOM so regex anchors match line 1 and wildcards never match the invisible BOM', async () => {
+    const utf8Bytes = Buffer.concat([
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      Buffer.from('hello\nworld', 'utf8'),
+    ]);
+    const utf8Mem = inMemory(utf8Bytes);
+    assert.deepStrictEqual(
+      (
+        await findInFile(
+          utf8Mem.read,
+          utf8Mem.size,
+          '^hello',
+          regexSearch,
+          'utf-8',
+        )
+      )?.matches,
+      [{ start: 3, end: 8 }],
+    );
+    assert.deepStrictEqual(
+      (await findInFile(utf8Mem.read, utf8Mem.size, '^.', regexSearch, 'utf-8'))
+        ?.matches,
+      [
+        { start: 3, end: 4 },
+        { start: 9, end: 10 },
+      ],
+    );
+
+    for (const encoding of ['utf-16le', 'utf-16be'] as const) {
+      const little = Buffer.from('\ufeffhello\nworld', 'utf16le');
+      const bytes = encoding === 'utf-16le' ? little : little.swap16();
+      const mem = inMemory(bytes);
+      assert.deepStrictEqual(
+        (await findInFile(mem.read, mem.size, '^hello', regexSearch, encoding))
+          ?.matches,
+        [{ start: 2, end: 12 }],
+        encoding,
+      );
+      assert.deepStrictEqual(
+        (await findInFile(mem.read, mem.size, '^.', regexSearch, encoding))
+          ?.matches,
+        [
+          { start: 2, end: 4 },
+          { start: 14, end: 16 },
+        ],
+        encoding,
+      );
+    }
+  });
+
   test('stops at the most matches the diff finds, saying it stopped', async () => {
     const { read, size } = inMemory(Buffer.from('a'.repeat(30)));
 

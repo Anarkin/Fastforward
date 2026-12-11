@@ -38,6 +38,20 @@ export const sinceSavedField = StateField.define<ChangeSet>({
       : transaction.docChanged
         ? since.compose(transaction.changes)
         : since,
+  toJSON: (since): unknown => {
+    const json: unknown = since.toJSON();
+    return json;
+  },
+  fromJSON: (json, state) => {
+    try {
+      const restored = ChangeSet.fromJSON(json);
+      return restored.newLength === state.doc.length
+        ? restored
+        : ChangeSet.empty(state.doc.length);
+    } catch {
+      return ChangeSet.empty(state.doc.length);
+    }
+  },
 });
 
 export function savingFixes(state: EditorState): TransactionSpec | undefined {

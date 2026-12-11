@@ -74,7 +74,11 @@ export function MultipartTable({
         if (i !== index || row.kind === kind) {
           return row;
         }
-        const { fileName: _dropped, ...withoutFileName } = row;
+        const {
+          fileName: _dropped,
+          inferFileName: _droppedInfer,
+          ...withoutFileName
+        } = row;
         return { ...withoutFileName, kind, value: '' };
       }),
     );

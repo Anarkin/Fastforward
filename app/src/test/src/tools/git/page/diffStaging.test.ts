@@ -403,6 +403,22 @@ describe('diffStagingItems', () => {
     });
     assert.strictEqual(diffStagingItems(utf16Hit, base), undefined);
 
+    const mismatchedPatch = [
+      'diff --git a/mixed.txt b/mixed.txt',
+      'encoding utf-8 windows-1252',
+      'index 1111111..2222222 100644',
+      '--- a/mixed.txt',
+      '+++ b/mixed.txt',
+      '@@ -1 +1 @@',
+      '-café',
+      '+café!',
+      '',
+    ].join('\n');
+    const mismatchedHit = buildHit(mismatchedPatch, {
+      findRow: (row) => row.kind === 'line',
+    });
+    assert.strictEqual(diffStagingItems(mismatchedHit, base), undefined);
+
     const bareCrPatch = [
       'diff --git a/cr.txt b/cr.txt',
       'index 1111111..2222222 100644',

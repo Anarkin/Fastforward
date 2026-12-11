@@ -34,6 +34,7 @@ import {
   keptSent,
 } from '../../../../../tools/editor/page/undecodedBytes';
 import { keptPlaceholder } from '../../../../../tools/editor/shared/textMarks';
+import { savingFixes } from '../../../../../tools/editor/page/saving';
 import type { TextShown } from '../../../../../tools/editor/shared/protocol';
 import { plainCells } from '../../../../../lib/page/cellTable';
 import { defaultScrolling } from '../../../../../lib/page/scrollSettings';
@@ -389,5 +390,34 @@ suite('The state of the editor', () => {
         'hello!',
       );
     }
+  });
+
+  test('preserves sinceSavedField across keptJson and stateOf so save fixes run locally after reloads without dropping undo history', () => {
+    const initial = stateOf(
+      shown('untouched  \nline2', 0, {
+        trimTrailingWhitespace: true,
+        insertFinalNewline: true,
+      }),
+      undefined,
+      makeExtensions(),
+    );
+    const edited = initial.update({
+      changes: { from: initial.doc.length, insert: '   ' },
+    }).state;
+    const serialized = roundTripped(edited);
+
+    const restored = stateOf(
+      shown(edited.doc.toString(), 1, {
+        trimTrailingWhitespace: true,
+        insertFinalNewline: true,
+      }),
+      serialized,
+      makeExtensions(),
+    );
+
+    const fixes = savingFixes(restored);
+    assert.notStrictEqual(fixes, undefined);
+    const fixed = restored.update(fixes ?? {}).state;
+    assert.strictEqual(fixed.doc.toString(), 'untouched  \nline2\n');
   });
 });

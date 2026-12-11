@@ -375,6 +375,38 @@ export class EditedText {
     }
   }
 
+  seedSinceSaved(fromText: string): void {
+    const toText = this.doc.toString();
+    if (fromText === toText) {
+      this.sinceSaved = ChangeSet.empty(this.doc.length);
+      return;
+    }
+    let prefix = 0;
+    const limit = Math.min(fromText.length, toText.length);
+    while (
+      prefix < limit &&
+      fromText.charCodeAt(prefix) === toText.charCodeAt(prefix)
+    ) {
+      prefix++;
+    }
+    let suffix = 0;
+    while (
+      suffix < limit - prefix &&
+      fromText.charCodeAt(fromText.length - 1 - suffix) ===
+        toText.charCodeAt(toText.length - 1 - suffix)
+    ) {
+      suffix++;
+    }
+    this.sinceSaved = ChangeSet.of(
+      {
+        from: prefix,
+        to: fromText.length - suffix,
+        insert: toText.slice(prefix, toText.length - suffix),
+      },
+      fromText.length,
+    );
+  }
+
   private shownFrom(snapshot: Saved): TextShown {
     return {
       text: snapshot.doc.toString(),

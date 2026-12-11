@@ -393,8 +393,9 @@ export function createHttpStore(
                 if (fillName) {
                   autoNamed = true;
                 }
+                const { inferFileName: _dropInfer, ...rest } = row;
                 return {
-                  ...row,
+                  ...rest,
                   ...(fillName && {
                     name: defaultPartNameFromFile(message.fileName),
                   }),

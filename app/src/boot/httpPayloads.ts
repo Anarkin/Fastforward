@@ -268,17 +268,16 @@ async function buildMultipartPayload(
         failureReason,
         policy,
       );
-      const fileName = escapeQuotedHeader(
-        part.fileName && part.fileName !== ''
-          ? part.fileName
-          : path.basename(part.value),
-      );
+      const fileAttr =
+        part.fileName !== undefined && part.fileName !== ''
+          ? `; filename="${escapeQuotedHeader(part.fileName)}"`
+          : '';
       const mime = stripHeaderBreaks(
         part.contentType !== '' ? part.contentType : inferPartMime(part.value),
       );
       pushChunk(
         Buffer.from(
-          `--${boundary}\r\nContent-Disposition: form-data; name="${safeName}"; filename="${fileName}"\r\nContent-Type: ${mime}\r\n\r\n`,
+          `--${boundary}\r\nContent-Disposition: form-data; name="${safeName}"${fileAttr}\r\nContent-Type: ${mime}\r\n\r\n`,
           'utf8',
         ),
       );

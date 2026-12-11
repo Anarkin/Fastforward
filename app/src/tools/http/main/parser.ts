@@ -274,9 +274,6 @@ function parseMultipartBody(
     const fileInclude = /^<(@[A-Za-z0-9_-]*)?\s+(.+)$/.exec(contentText.trim());
     if (fileInclude !== null && fileInclude[2] !== undefined) {
       const resolved = resolveFileInclude(fileInclude[2], baseFolder);
-      const effectiveFileName =
-        fileName ??
-        (resolved.includes('{{') ? undefined : path.basename(resolved));
       rows.push({
         id: nextRowId('part'),
         enabled: true,
@@ -284,7 +281,7 @@ function parseMultipartBody(
         kind: 'file',
         value: resolved,
         contentType,
-        ...(effectiveFileName !== undefined && { fileName: effectiveFileName }),
+        ...(fileName !== undefined && { fileName }),
       });
     } else {
       rows.push({

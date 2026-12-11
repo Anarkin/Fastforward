@@ -77,7 +77,9 @@ function canStageFile(file: DiffFile, files: readonly FileChange[]): boolean {
   }
   if (
     file.encodings !== undefined &&
-    (isUtf16(file.encodings.old) || isUtf16(file.encodings.new))
+    (isUtf16(file.encodings.old) ||
+      isUtf16(file.encodings.new) ||
+      file.encodings.old !== file.encodings.new)
   ) {
     return false;
   }

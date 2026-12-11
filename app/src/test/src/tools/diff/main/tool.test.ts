@@ -466,4 +466,64 @@ suite('Diff tool', () => {
       removeFolder(dir);
     }
   });
+
+  test('broadcasts diff setting changes and refreshes comparisons across all open windows', async () => {
+    const dir = tempFolder('diff-broadcast');
+    try {
+      const a = path.join(dir, 'a.txt');
+      const b = path.join(dir, 'b.txt');
+      fs.writeFileSync(a, 'a\n');
+      fs.writeFileSync(b, 'b\n');
+      const first = testPage();
+      const second = testPage();
+      const tool = new DiffTool({
+        log: recordingLog().log,
+        userSettings: new UserSettings(defaultSettings()),
+        run: () => Promise.resolve(''),
+        missingGit: () => Promise.resolve(undefined),
+        versionCopy: () => Promise.reject(new Error('No version')),
+        fileHistory: () => Promise.resolve(undefined),
+        decodedCopies: dir,
+        codePage: () => Promise.resolve('utf-8'),
+      });
+      tool.attach({
+        ...unattachedShell,
+        pages: () => [first.page, second.page],
+      });
+      await tool.show(first.page, {
+        id: '1',
+        tool: 'diff',
+        compare: { old: a, new: b },
+      });
+      await tool.show(second.page, {
+        id: '2',
+        tool: 'diff',
+        compare: { old: a, new: b },
+      });
+      second.messages.length = 0;
+
+      await tool.receive(first.page, {
+        type: 'setIgnoreWhitespace',
+        ignore: true,
+      });
+      assert.strictEqual(second.hasMessageType('settings'), true);
+      assert.strictEqual(second.hasMessageType('compare'), true);
+
+      second.messages.length = 0;
+      await tool.receive(first.page, {
+        type: 'setDiffLayout',
+        layout: 'inline',
+      });
+      assert.strictEqual(second.hasMessageType('settings'), true);
+
+      first.messages.length = 0;
+      second.messages.length = 0;
+      tool.reloadSettings();
+      assert.strictEqual(first.hasMessageType('settings'), true);
+      assert.strictEqual(second.hasMessageType('settings'), true);
+      tool.quit();
+    } finally {
+      removeFolder(dir);
+    }
+  });
 });

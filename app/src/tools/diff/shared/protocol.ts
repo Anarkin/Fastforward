@@ -64,6 +64,7 @@ export type DiffToWebview =
       readonly tab: string;
       readonly settings: DiffSettings;
     }
+  | { readonly type: 'settings'; readonly settings: DiffSettings }
   | { readonly type: 'hide' }
   | { readonly type: 'closed'; readonly tab: string }
   | { readonly type: 'compare'; readonly compare: CompareView }

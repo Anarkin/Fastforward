@@ -12,10 +12,12 @@ import {
   type RequestDraft,
 } from '../shared/model';
 import {
+  encodeQueryToken,
   firstOutsideTemplates,
   nextRowId,
   paramsFromUrl,
   parsePairString,
+  splitOutsideTemplates,
   splitUrlParts,
   templateEndAt,
 } from '../shared/querySync';
@@ -361,11 +363,14 @@ function parseCurlFormPart(
       baseFolder === undefined || rawFile.includes('{{')
         ? rawFile
         : path.resolve(baseFolder, rawFile);
+    const isAtFile = mainValue.startsWith('@');
     const effectiveFileName =
       fileName ??
-      (mainValue.startsWith('@') && !resolved.includes('{{')
+      (isAtFile && !resolved.includes('{{')
         ? path.basename(resolved)
         : undefined);
+    const inferFileName =
+      fileName === undefined && isAtFile && resolved.includes('{{');
     return {
       id: nextRowId('part'),
       enabled: true,
@@ -374,6 +379,7 @@ function parseCurlFormPart(
       value: resolved,
       contentType,
       ...(effectiveFileName !== undefined && { fileName: effectiveFileName }),
+      ...(inferFileName && { inferFileName: true as const }),
     };
   }
   return {
@@ -385,6 +391,17 @@ function parseCurlFormPart(
     contentType,
     ...(fileName !== undefined && { fileName }),
   };
+}
+
+function encodeCurlDataUrlencode(raw: string): string {
+  if (raw.startsWith('=')) {
+    return encodeQueryToken(raw.slice(1));
+  }
+  const eq = firstOutsideTemplates(raw, '=');
+  if (eq > 0) {
+    return `${raw.slice(0, eq)}=${encodeQueryToken(raw.slice(eq + 1))}`;
+  }
+  return encodeQueryToken(raw);
 }
 
 export function parseCurlBlock(
@@ -402,6 +419,7 @@ export function parseCurlBlock(
   let url = '';
   const rawHeaders: { name: string; value: string }[] = [];
   const dataParts: string[] = [];
+  let hasUrlencodedData = false;
   const formParts: MultipartRow[] = [];
   let auth: AuthConfig = { kind: 'none' };
   let followRedirects = options.followRedirects;
@@ -437,10 +455,12 @@ export function parseCurlBlock(
       flag === '-d' ||
       flag === '--data' ||
       flag === '--data-raw' ||
-      flag === '--data-binary' ||
-      flag === '--data-urlencode'
+      flag === '--data-binary'
     ) {
       dataParts.push(next());
+    } else if (flag === '--data-urlencode') {
+      hasUrlencodedData = true;
+      dataParts.push(encodeCurlDataUrlencode(next()));
     } else if (flag === '-F' || flag === '--form' || flag === '--form-string') {
       const parsedPart = parseCurlFormPart(
         next(),
@@ -531,12 +551,31 @@ export function parseCurlBlock(
   const isExplicitUrlencoded =
     contentType !== undefined &&
     /^application\/x-www-form-urlencoded\b/i.test(contentType.trim());
+  const allKeyValuePairs = splitOutsideTemplates(rawText, '&').every(
+    (segment) => segment !== '' && firstOutsideTemplates(segment, '=') !== -1,
+  );
   const looksUrlencoded =
     dataParts.length > 0 &&
-    (isExplicitUrlencoded ||
+    ((isExplicitUrlencoded && (!hasUrlencodedData || allKeyValuePairs)) ||
       (contentType === undefined &&
-        guessedFormat === 'text' &&
-        rawText.includes('=')));
+        ((hasUrlencodedData && allKeyValuePairs) ||
+          (!hasUrlencodedData &&
+            guessedFormat === 'text' &&
+            rawText.includes('=')))));
+  if (
+    formParts.length === 0 &&
+    dataParts.length > 0 &&
+    !looksUrlencoded &&
+    hasUrlencodedData &&
+    contentType === undefined
+  ) {
+    headers.push({
+      id: nextRowId('header'),
+      enabled: true,
+      name: 'Content-Type',
+      value: 'application/x-www-form-urlencoded',
+    });
+  }
   const body: BodyConfig =
     formParts.length > 0
       ? {

@@ -8,6 +8,7 @@ import {
   stashFiles,
   stashPatch,
 } from '../../../../../tools/git/main/stashes';
+import { isStashableDirtyCheckout } from '../../../../../tools/git/main/stashOps';
 import { entriesOf } from './historyFixtures';
 import {
   tempRepository,
@@ -94,5 +95,22 @@ suite('Git stashes', () => {
     });
     assert.match(one, /^\+new$/m);
     assert.doesNotMatch(one, /tracked\.txt/);
+  });
+
+  test('unquotes C-quoted non-ASCII colliding paths so ignored non-ASCII files are not misclassified as stashable', async () => {
+    const repo = await tempRepository(path.join(folder, 'quoted-ignored'));
+    await repo.commit('base', { '.gitignore': '*.log\n', 'a.txt': 'v1\n' });
+    fs.writeFileSync(path.join(repo.root, 'árvíz.log'), 'ignored\n');
+    const error = new Error(
+      [
+        'error: The following untracked working tree files would be overwritten by checkout:',
+        '\t"\\303\\241rv\\303\\255z.log"',
+        'Please move or remove them before you switch branches.',
+      ].join('\n'),
+    );
+    assert.strictEqual(
+      await isStashableDirtyCheckout(repo.gitPath, repo.root, error),
+      false,
+    );
   });
 });

@@ -145,7 +145,11 @@ function changedFrom(
     onDisk.generation,
   );
   recovered.saved(onDisk.checkpoint());
-  return recovered.changed() ? recovered : undefined;
+  if (!recovered.changed()) {
+    return undefined;
+  }
+  recovered.seedSinceSaved(onDisk.shown().text);
+  return recovered;
 }
 
 export function keepCopy(
