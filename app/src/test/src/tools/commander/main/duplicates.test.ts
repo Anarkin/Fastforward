@@ -397,4 +397,22 @@ suite('Duplicate files', () => {
     await duplicates.idle();
     assert.ok(fake.reads.length > 0, 'oldest entries should have been evicted');
   });
+
+  test('ignores a hashed result whose open-handle file size differs from the listed size so a file that grew before hashing is not reported as a duplicate', async () => {
+    const reader: ContentReader = {
+      hash: (file) =>
+        Promise.resolve({
+          hash: 'same-prefix-digest',
+          id: file,
+          size: file === 'grew.bin' ? 200 : 10,
+        }),
+    };
+    const duplicates = new Duplicates(reader, () => {}, { head: 10 });
+    duplicates.look([
+      { key: 'a', file: 'small.bin', size: 10, modified: 1 },
+      { key: 'b', file: 'grew.bin', size: 10, modified: 1 },
+    ]);
+    await duplicates.idle();
+    assert.deepStrictEqual(duplicates.groups, []);
+  });
 });

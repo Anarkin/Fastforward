@@ -338,6 +338,101 @@ suite('Commander tool in archives', () => {
       assert.strictEqual(editTab('8', fromInner), true);
     });
 
+    test('asks for the password before creating a new file in an encrypted archive and refuses to open if cancelled', async () => {
+      const made = commander({ [root]: [file('secret.zip')] });
+      made.archived.set(at('secret.zip'), [
+        { ...archiveItem('locked.txt'), encrypted: true },
+      ]);
+      made.copies.folder = copiesFolder;
+      const { tool, page, send, edited } = made;
+      await tool.show(page, tab);
+      await send({
+        type: 'enterArchive',
+        tab: '1',
+        side: 'right',
+        name: 'secret.zip',
+      });
+
+      const creating = send({
+        type: 'newFile',
+        tab: '1',
+        side: 'right',
+        name: 'secret-new.txt',
+      });
+      await waitFor(
+        () => page.of('askPassword').length === 1,
+        'password prompt for new file in encrypted archive',
+      );
+      const ask = page.of('askPassword')[0].ask;
+      await send({ type: 'password', ask });
+      await creating;
+      assert.deepStrictEqual(edited, []);
+
+      const retry = send({
+        type: 'newFile',
+        tab: '1',
+        side: 'right',
+        name: 'secret-new.txt',
+      });
+      await waitFor(
+        () => page.of('askPassword').length === 2,
+        'second password prompt for new file',
+      );
+      await send({
+        type: 'password',
+        ask: page.of('askPassword')[1].ask,
+        password: 'pw',
+      });
+      await retry;
+      assert.strictEqual(edited.length, 1);
+      assert.strictEqual(path.basename(edited[0]), 'secret-new.txt');
+
+      const copy = edited[0];
+      fs.writeFileSync(copy, 'top secret');
+      made.archives.usePassword(at('secret.zip'), undefined);
+      const saving = tool.copySaved(copy);
+      await waitFor(
+        () => page.of('askPassword').length === 3,
+        'password prompt on save after password cleared',
+      );
+      tool.viewClosed(copy);
+      assert.strictEqual(fs.existsSync(copy), true);
+      await send({ type: 'password', ask: page.of('askPassword')[2].ask });
+      assert.strictEqual(await saving, false);
+      await waitFor(
+        () => !fs.existsSync(copy),
+        'deferred removal of edited copy once putBack finishes',
+      );
+      assert.deepStrictEqual(made.changedInArchives, []);
+
+      await tool.show(page, tab);
+      const second = send({
+        type: 'newFile',
+        tab: '1',
+        side: 'right',
+        name: 'hidden-save.txt',
+      });
+      await waitFor(
+        () => page.of('askPassword').length === 4,
+        'password prompt for second new file',
+      );
+      await send({
+        type: 'password',
+        ask: page.of('askPassword')[3].ask,
+        password: 'pw',
+      });
+      await second;
+      const hiddenCopy = edited[1];
+      fs.writeFileSync(hiddenCopy, 'secret while commander hidden');
+      tool.hide(page);
+      made.archives.usePassword(at('secret.zip'), undefined);
+      made.copies.addRefused = strings.commander.noPasswordGiven;
+      const hiddenSave = tool.copySaved(hiddenCopy);
+      await made.settled();
+      assert.strictEqual(await hiddenSave, false);
+      assert.strictEqual(page.of('askPassword').length, 4);
+    });
+
     test('goes back to the tab editing a file of an archive on F4 again, rather than editing a second copy whose save would undo the edits saved from the first, and takes a copy again once that tab is closed', async () => {
       const made = commander({ [root]: [file('a.zip')] });
       made.archived.set(at('a.zip'), zipped);

@@ -185,6 +185,15 @@ const dotsRefused = (archive: OpenedArchive): Packing => ({
   reason: strings.commander.dotEntries(archive.file),
 });
 
+export function archiveEncrypted(archive: OpenedArchive): boolean {
+  return archive.tree.totals(
+    (archive.tree.entries([]) ?? []).map((entry) => ({
+      inner: [],
+      name: entry.name,
+    })),
+  ).encrypted;
+}
+
 export class ArchiveChanges {
   private readonly changing = new Map<string, Promise<unknown>>();
   private placing: Promise<void> = Promise.resolve();
@@ -335,6 +344,13 @@ export class ArchiveChanges {
     { free = [], ...options }: AddOptions = {},
   ): Promise<Packing> {
     return this.updating(archive, async (reader, password) => {
+      if (archiveEncrypted(archive) && password.password === undefined) {
+        return {
+          kind: 'refused',
+          reason: strings.commander.noPasswordGiven,
+          needsPassword: true,
+        };
+      }
       const taken =
         free.length === 0
           ? []

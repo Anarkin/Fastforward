@@ -506,7 +506,7 @@ export class EditedBoard {
     return this.at !== this.savedAt;
   }
 
-  recover(text: string): boolean {
+  recover(text: string, keepSaved = true): boolean {
     let parsed: unknown;
     try {
       parsed = JSON.parse(withoutMark(text));
@@ -524,6 +524,9 @@ export class EditedBoard {
     this.redone.length = 0;
     this.raw = parsed;
     this.typing = undefined;
+    if (!keepSaved) {
+      this.savedAt = undefined;
+    }
     this.at++;
     this.revision++;
     return true;

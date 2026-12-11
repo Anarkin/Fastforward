@@ -140,7 +140,9 @@ export async function packInto(
       await leftovers();
       return packed;
     }
-    if (packed.warning !== undefined && (await isThere(plan.archive))) {
+    const target =
+      plan.volumeBytes === undefined ? plan.archive : partName(plan.archive, 1);
+    if (packed.warning !== undefined && (await isThere(target))) {
       await leftovers();
       return {
         kind: 'refused',

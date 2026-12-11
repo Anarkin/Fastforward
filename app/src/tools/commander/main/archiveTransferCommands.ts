@@ -18,6 +18,7 @@ import type { Listing, Pane, ShownPane } from './sides';
 import { archiveItems } from './archiveItems';
 import type { ArchivePasswords } from './archivePasswords';
 import type { ArchiveCommands } from './archiveCommands';
+import { archiveEncrypted } from './archiveChanges';
 import type { ArchiveAccess, OpenedArchive } from './archives';
 import type { ArchiveBranch } from './archiveTree';
 import {
@@ -75,15 +76,6 @@ function branchesNamed(
       ) ?? []
     );
   });
-}
-
-function archiveEncrypted(archive: OpenedArchive): boolean {
-  return archive.tree.totals(
-    (archive.tree.entries([]) ?? []).map((entry) => ({
-      inner: [],
-      name: entry.name,
-    })),
-  ).encrypted;
 }
 
 const realKey = async (

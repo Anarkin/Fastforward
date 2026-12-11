@@ -157,4 +157,38 @@ suite('Canvas recovery of unshown tabs', () => {
     assert.deepStrictEqual(board(page).board?.nodes, [node]);
     assert.strictEqual(tool.unsaved.has(tab), false);
   });
+
+  test('keeps a recovered canvas unsaved after undo when the file was deleted or modified externally on disk', async () => {
+    const deletedSeed = fakeRecovery({
+      'canvas 7': { file, text: recoveredBoard, stamp: 'old-stamp' },
+    });
+    const deletedRun = canvas({}, {}, [], { saves: 0 }, deletedSeed.recovery);
+    await deletedRun.tool.show(deletedRun.page, tab);
+    assert.strictEqual(deletedRun.tool.unsaved.has(tab), true);
+    await deletedRun.tool.receive(deletedRun.page, { type: 'undo', tab: '7' });
+    assert.strictEqual(deletedRun.tool.unsaved.has(tab), true);
+    assert.ok(!deletedSeed.dropped.includes('canvas 7'));
+
+    const modifiedDisk = JSON.stringify({
+      nodes: [{ ...node, y: 99 }],
+      edges: [],
+    });
+    const modifiedSeed = fakeRecovery({
+      'canvas 7': { file, text: recoveredBoard, stamp: 'old-stamp' },
+    });
+    const modifiedRun = canvas(
+      { [file]: modifiedDisk },
+      {},
+      [],
+      { saves: 0 },
+      modifiedSeed.recovery,
+    );
+    await modifiedRun.tool.show(modifiedRun.page, tab);
+    await modifiedRun.tool.receive(modifiedRun.page, {
+      type: 'undo',
+      tab: '7',
+    });
+    assert.strictEqual(modifiedRun.tool.unsaved.has(tab), true);
+    assert.ok(!modifiedSeed.dropped.includes('canvas 7'));
+  });
 });

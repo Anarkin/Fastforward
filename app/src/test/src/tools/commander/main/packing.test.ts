@@ -94,6 +94,25 @@ suite('packInto', () => {
     assert.deepStrictEqual(listed(), ['photos.zip new']);
   });
 
+  test('keeps existing split-volume archives intact when 7-Zip reports a warning instead of overwriting them', async () => {
+    fs.writeFileSync(at('photos.zip.001'), 'old1');
+    fs.writeFileSync(at('photos.zip.002'), 'old2');
+    const warning = sentence`locked.txt was skipped`;
+    const warned = writing(['.001', '.002'], () =>
+      Promise.resolve({ kind: 'packed', warning }),
+    );
+
+    const kept = await packInto(warned, plan(1000));
+    assert.deepStrictEqual(kept, {
+      kind: 'refused',
+      reason: strings.commander.packWarnedKept(at('photos.zip'), warning),
+    });
+    assert.deepStrictEqual(listed(), [
+      'photos.zip.001 old1',
+      'photos.zip.002 old2',
+    ]);
+  });
+
   test('puts each volume in place, removing the volumes left of a longer set of the same name', async () => {
     for (const part of ['.001', '.002', '.003']) {
       fs.writeFileSync(at(`photos.zip${part}`), 'old');

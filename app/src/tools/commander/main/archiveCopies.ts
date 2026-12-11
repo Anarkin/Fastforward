@@ -17,6 +17,7 @@ import { type Pane, type ShownPane, type Sides } from './sides';
 import { listedIn } from './listedEntries';
 import { archiveItems } from './archiveItems';
 import { itemsAt, itemsNamed } from './archiveFiles';
+import { archiveEncrypted } from './archiveChanges';
 import type { ArchiveAccess, OpenedArchive } from './archives';
 import type { ArchivePasswords } from './archivePasswords';
 
@@ -426,6 +427,14 @@ export class ArchiveCopies {
         return;
       }
       const putBack = this.putBackOf(sourceFolder, name, copy);
+      if (
+        putBack !== undefined &&
+        archiveEncrypted(putBack.archive) &&
+        !putBack.archives.hasPassword(putBack.archive.file) &&
+        !(await this.passwords.passwordGiven(page, putBack.archive.file, false))
+      ) {
+        return;
+      }
       if (putBack !== undefined) {
         this.editedCopies.set(copy, putBack);
       }
@@ -464,6 +473,13 @@ export class ArchiveCopies {
     const refusal = archives.unchangeable(inside.archive);
     if (refusal !== undefined) {
       this.host.refuse(page, refusal);
+      return;
+    }
+    if (
+      archiveEncrypted(inside.archive) &&
+      !archives.hasPassword(inside.archive.file) &&
+      !(await this.passwords.passwordGiven(page, inside.archive.file, false))
+    ) {
       return;
     }
     const folder = path.join(viewedCopies, randomUUID());
@@ -662,7 +678,7 @@ export class ArchiveCopies {
     this.askNextUpdate();
   }
 
-  private putBack(
+  private async putBack(
     archives: ArchiveAccess,
     archive: OpenedArchive,
     inner: readonly string[],
@@ -688,6 +704,16 @@ export class ArchiveCopies {
       }
     };
     try {
+      if (archiveEncrypted(archive) && !archives.hasPassword(archive.file)) {
+        const page = this.pageToAsk();
+        if (
+          page !== undefined &&
+          !(await this.passwords.passwordGiven(page, archive.file, false))
+        ) {
+          finishPutBack();
+          return false;
+        }
+      }
       this.transfers.start(
         {
           plan: {
@@ -708,6 +734,9 @@ export class ArchiveCopies {
               [path.basename(copy)],
               options,
             );
+            if (packed.kind === 'refused' && packed.needsPassword === true) {
+              archives.usePassword(archive.file, undefined);
+            }
             const put =
               packed.kind === 'packed' && packed.warning === undefined;
             if (put) {

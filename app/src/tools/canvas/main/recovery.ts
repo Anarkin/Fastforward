@@ -81,14 +81,18 @@ export function applyRecoveredBoard(
   held: HeldBoard,
 ): boolean {
   const recovered = recoveredBoard(recovery?.take(recoveryKey(tab)), file);
-  if (recovered === undefined || !held.board.recover(recovered.text)) {
+  if (recovered === undefined) {
+    return false;
+  }
+  const diskStamp = held.stamp;
+  const outside = recovered.hasStamp && recovered.stamp !== diskStamp;
+  if (!held.board.recover(recovered.text, !held.made && !outside)) {
     return false;
   }
   held.recovered = true;
   if (recovered.hasStamp) {
-    const diskStamp = held.stamp;
     held.stamp = recovered.stamp;
-    held.outside = recovered.stamp !== diskStamp;
+    held.outside = outside;
     if (held.outside) {
       held.untoldOutside = true;
       held.toldChange = outsideChangeKey(diskStamp);

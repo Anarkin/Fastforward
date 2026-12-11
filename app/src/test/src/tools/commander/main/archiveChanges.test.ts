@@ -677,6 +677,45 @@ suite('Archives', () => {
     });
   });
 
+  test('refuses to add items into an encrypted archive when no password is cached instead of writing plaintext entries', async () => {
+    const zip = path.join(folder, 'secret.zip');
+    fs.writeFileSync(zip, 'zip');
+    fs.writeFileSync(path.join(folder, 'new.txt'), 'secret');
+    let addCalls = 0;
+    const reader: ArchiveReader = {
+      ...readerOf({}).reader,
+      list: () =>
+        Promise.resolve({
+          kind: 'listed',
+          items: [{ ...item('locked.txt'), encrypted: true }],
+        }),
+      add: () => {
+        addCalls++;
+        return Promise.resolve({ kind: 'packed' });
+      },
+    };
+    const archives = new Archives(reader, 'linux', workFolder);
+    const opened = await archives.open(zip);
+    assert.ok(opened.kind === 'opened');
+
+    const refused = await archives.addItems(opened.archive, [], folder, [
+      'new.txt',
+    ]);
+    assert.deepStrictEqual(refused, {
+      kind: 'refused',
+      reason: strings.commander.noPasswordGiven,
+      needsPassword: true,
+    });
+    assert.strictEqual(addCalls, 0);
+
+    archives.usePassword(zip, 'pass');
+    const packed = await archives.addItems(opened.archive, [], folder, [
+      'new.txt',
+    ]);
+    assert.deepStrictEqual(packed, { kind: 'packed' });
+    assert.strictEqual(addCalls, 1);
+  });
+
   test('retries EBUSY when restoring a temporary archive and cleaning leftover temps after abort', async () => {
     const zip = path.join(folder, 'a.zip');
     fs.writeFileSync(zip, 'old');

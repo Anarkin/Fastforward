@@ -352,9 +352,10 @@ export class Duplicates {
         return undefined;
       }
       try {
-        return await this.reader
+        const hashed = await this.reader
           .hash(file, part === 'start' ? this.head : undefined, signal)
           .catch(() => undefined);
+        return hashed?.size === size ? hashed : undefined;
       } finally {
         this.releaseHash();
       }
