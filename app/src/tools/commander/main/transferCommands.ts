@@ -242,7 +242,21 @@ export class TransferCommands {
       this.host.refuse(page, strings.commander.transferAsAdministrator);
       return;
     }
-    const sources = await clipboardFiles.read();
+    const sources = (await clipboardFiles.read()).filter((source) => {
+      if (
+        !isAllowedPath(
+          source,
+          (server) => this.sides.allowsShare(server),
+          process.platform,
+        )
+      ) {
+        return false;
+      }
+      const name = path.basename(source);
+      return (
+        name !== '' && nameProblem(name, this.access.platform) === undefined
+      );
+    });
     const [first] = sources;
     if (first === undefined) {
       this.host.shell().notice(page, {

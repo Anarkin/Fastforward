@@ -1,5 +1,6 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import {
@@ -59,6 +60,32 @@ suite('Comparing two files outside any repository', () => {
         ['context', 'three'],
       ],
     );
+  });
+
+  test('runs git diff --no-index in a private empty directory instead of the shared temp folder, with GIT_CEILING_DIRECTORIES at its parent realpath', async () => {
+    fs.writeFileSync(at('left', 'iso.txt'), 'a\n');
+    fs.writeFileSync(at('right side', 'iso.txt'), 'b\n');
+    let seenCwd = '';
+    let seenReal = '';
+    let seenCeiling: string | undefined;
+    let seenEntries: string[] = [];
+    const recordingRun: GitRun = (cwd, args, options) => {
+      seenCwd = cwd;
+      seenReal = fs.realpathSync(cwd);
+      seenCeiling = options?.env?.GIT_CEILING_DIRECTORIES;
+      seenEntries = fs.readdirSync(cwd);
+      return run(cwd, args, options);
+    };
+
+    await comparedFilesPatch(recordingRun, {
+      old: at('left', 'iso.txt'),
+      new: at('right side', 'iso.txt'),
+    });
+
+    assert.notStrictEqual(seenReal, fs.realpathSync(os.tmpdir()));
+    assert.strictEqual(seenCeiling, path.dirname(seenReal));
+    assert.deepStrictEqual(seenEntries, []);
+    assert.strictEqual(fs.existsSync(seenCwd), false);
   });
 
   test('shows the line ends that differ, whatever core.autocrlf says', async () => {

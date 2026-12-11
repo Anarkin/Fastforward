@@ -79,9 +79,15 @@ function parsed(content: string): Parsed {
   return { root, sections };
 }
 
+export const maxEditorConfigWidth = 64;
+
 const positive = (value: string | undefined) => {
   const number = Number(value);
-  return Number.isInteger(number) && number > 0 ? number : undefined;
+  return Number.isInteger(number) &&
+    number > 0 &&
+    number <= maxEditorConfigWidth
+    ? number
+    : undefined;
 };
 
 const boolean = (value: string | undefined) =>

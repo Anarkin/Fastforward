@@ -9,6 +9,9 @@ import {
 } from './cellSteps';
 import { gridAround } from '../shell/shared/cellGrid';
 import { fitsWhenMoved } from './cellsChanged';
+import { onWayland } from './wayland';
+
+export { onWayland };
 
 const hintsType = 'CellStepsSizeHints';
 const aspectType = 'CellStepsAspect';
@@ -22,15 +25,6 @@ export const xidIn = (handle: Buffer): number =>
     : handle.readUInt32LE(0);
 
 const xidOf = (window: BrowserWindow) => xidIn(window.getNativeWindowHandle());
-
-export const onWayland = (
-  environment: NodeJS.ProcessEnv,
-  platformSwitch: string,
-): boolean =>
-  platformSwitch !== 'x11' &&
-  (platformSwitch === 'wayland' ||
-    (environment.WAYLAND_DISPLAY ?? '') !== '' ||
-    environment.XDG_SESSION_TYPE === 'wayland');
 
 export function x11CellSteps(): CellSteps | undefined {
   if (

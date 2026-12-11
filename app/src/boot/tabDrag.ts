@@ -2,6 +2,7 @@ import type { Bounds } from './windowPlacement';
 import type { Point } from '../lib/shared/geometry';
 import type { DragStart, Strip, Visit } from '../shell/main/dragEvents';
 import { tabMagnetism } from '../shell/shared/tabDrag';
+import { onWayland } from './wayland';
 
 export interface DragWindow {
   readonly id: string;
@@ -319,6 +320,7 @@ export class TabDrag {
 export function tearsOffTabs(
   platform: NodeJS.Platform,
   env: NodeJS.ProcessEnv,
+  platformSwitch = '',
 ): boolean {
-  return platform !== 'linux' || env.XDG_SESSION_TYPE !== 'wayland';
+  return platform !== 'linux' || !onWayland(env, platformSwitch);
 }

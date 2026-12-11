@@ -334,6 +334,41 @@ suite('Commander tool', () => {
     ]);
   });
 
+  test('drops disallowed clipboard paths when pasting, including unopened network shares, device paths, filesystem roots and invalid names', async () => {
+    const { tool, page, send, clipboard, transfers, notices } = commander(
+      {
+        [root]: [file('a.txt')],
+      },
+      [],
+      undefined,
+      undefined,
+      process.platform,
+    );
+    await tool.show(page, tab);
+    const fsRoot = path.parse(root).root;
+    clipboard.files = [
+      fsRoot,
+      '\\\\evil.invalid\\share\\secret.txt',
+      '\\\\?\\C:\\Windows\\win.ini',
+      '//evil.invalid/share/secret.txt',
+      path.join(root, 'nul'),
+      'relative/path.txt',
+    ];
+
+    await send({ type: 'paste', tab: '1', side: 'right' });
+
+    if (process.platform === 'win32') {
+      assert.deepStrictEqual(plansOf(transfers), []);
+      assert.deepStrictEqual(notices, [
+        { level: 'info', message: strings.commander.nothingToPaste },
+      ]);
+    } else {
+      assert.deepStrictEqual(plansOf(transfers), [
+        { sources: [path.join(root, 'nul')], target: root, move: false },
+      ]);
+    }
+  });
+
   test('ends every copy and move on quitting', async () => {
     const { tool, page, send, transfers } = commander({
       [root]: [file('a.txt'), folder('target')],

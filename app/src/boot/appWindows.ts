@@ -107,6 +107,7 @@ export class AppWindows {
       close: (id) => this.close(id),
       moveContent: (window, x, y) => windowPixels().moveContent(window, x, y),
       asking: () => deps.asking(),
+      platformSwitch: () => app.commandLine.getSwitchValue('ozone-platform'),
     });
     this.everyWindow = {
       isDestroyed: () => this.opened.size === 0,

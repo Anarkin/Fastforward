@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { fsPromises } from '../../../lib/main/files';
-import { tmpdir } from 'node:os';
 import { basename, dirname } from 'node:path';
 import type { Compared } from '../../../shell/main/savedTabs';
 import { maxImageSize } from '../../../components/diff/shared/imageSources';
@@ -10,6 +9,7 @@ import {
   diffOptionArgs,
   type PatchScope,
 } from '../../../components/diff/main/args';
+import { withOutsideGit } from '../../../components/diff/main/outside';
 import type { ImageRead } from '../../../components/diff/main/imageReads';
 
 interface GitRunOptions {
@@ -185,32 +185,33 @@ export async function comparedFilesPatch(
 ): Promise<string> {
   const [old, changed] = await regularFiles(read);
   const errors: Buffer[] = [];
-  const outside = tmpdir();
-  const patch = await run(
-    outside,
-    [
-      '-c',
-      'core.autocrlf=false',
-      '-c',
-      'core.attributesFile=',
-      'diff',
-      '--no-index',
-      ...diffArgs,
-      ...diffOptionArgs(scope),
-      '--',
-      old,
-      changed,
-    ],
-    {
-      okExitCodes: [0, 1],
-      readsNoRepository: true,
-      env: {
-        GIT_CEILING_DIRECTORIES: dirname(outside),
-        GIT_ATTR_NOSYSTEM: '1',
+  const patch = await withOutsideGit((outside) =>
+    run(
+      outside.cwd,
+      [
+        '-c',
+        'core.autocrlf=false',
+        '-c',
+        'core.attributesFile=',
+        'diff',
+        '--no-index',
+        ...diffArgs,
+        ...diffOptionArgs(scope),
+        '--',
+        old,
+        changed,
+      ],
+      {
+        okExitCodes: [0, 1],
+        readsNoRepository: true,
+        env: {
+          GIT_CEILING_DIRECTORIES: outside.ceiling,
+          GIT_ATTR_NOSYSTEM: '1',
+        },
+        signal,
+        onErrorOutput: (chunk) => errors.push(chunk),
       },
-      signal,
-      onErrorOutput: (chunk) => errors.push(chunk),
-    },
+    ),
   );
   const [oldName, newName] = comparedNames(compared);
   return namedPatch(

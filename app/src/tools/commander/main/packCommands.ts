@@ -1,9 +1,5 @@
 import { fs } from '../../../lib/main/files';
-import {
-  isAllowedPath,
-  isLocalShare,
-  shareServerOf,
-} from '../../../lib/main/paths';
+import { isAllowedPath } from '../../../lib/main/paths';
 import * as path from 'node:path';
 import { isUnknownArray } from '../../../lib/shared/objects';
 import { strings } from '../../../lib/shared/strings';
@@ -131,7 +127,7 @@ export class PackCommands {
       typeof archive !== 'string' ||
       !isAllowedPath(
         archive,
-        (server) => this.allowsShare(server),
+        (server) => this.sides.allowsShare(server),
         process.platform,
       ) ||
       nameProblem(path.basename(archive), platform) !== undefined ||
@@ -214,20 +210,5 @@ export class PackCommands {
         archives.pack(plan, options),
       ),
     );
-  }
-
-  private allowsShare(server: string): boolean {
-    if (isLocalShare(server)) {
-      return true;
-    }
-    for (const pane of this.sides.allPanes()) {
-      if (
-        shareServerOf(pane.folder) === server ||
-        (pane.archive !== undefined && shareServerOf(pane.archive) === server)
-      ) {
-        return true;
-      }
-    }
-    return false;
   }
 }

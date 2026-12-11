@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import { replaceBuiltin } from '../../../../helpers/builtins';
 import { runGit } from '../../../../../tools/git/main/run';
+import { stopEveryGit } from '../../../../../tools/git/main/gitProcesses';
 import { monitorArgs } from '../../../../../tools/git/main/fsMonitor';
 import { workingTreeFiles } from '../../../../../tools/git/main/workingTree';
 import { workingTreePatch } from '../../../../../tools/git/main/workingTreePatch';
@@ -137,6 +138,43 @@ suite('A file system monitor the repository sets', () => {
         ['-c', 'core.fsmonitor=true'],
       );
       assert.strictEqual(hung, 1);
+    } finally {
+      replaceBuiltin(childProcess, 'spawn', spawn);
+      removeFolder(repository.root);
+    }
+  });
+
+  test('tracks the fsmonitor probe child so stopEveryGit stops it immediately on quit', async () => {
+    const repository = await tempRepository(tempFolder('daemon-quit'));
+    const childProcess = process.getBuiltinModule('node:child_process');
+    const { spawn } = childProcess;
+    const started = Promise.withResolvers<void>();
+    replaceBuiltin(
+      childProcess,
+      'spawn',
+      (command: string, args: readonly string[], options: object) => {
+        if (args.includes('core.fsmonitor')) {
+          started.resolve();
+          return spawn(
+            command,
+            ['-c', 'alias.hang=!sleep 60', 'hang'],
+            options,
+          );
+        }
+        return spawn(command, args, options);
+      },
+    );
+    try {
+      const pending = monitorArgs(repository.gitPath, repository.root, 30_000);
+      await started.promise;
+      await stopEveryGit(1_000);
+      const late = new Promise<'late'>((resolve) =>
+        setTimeout(() => resolve('late'), 2_000).unref(),
+      );
+      assert.deepStrictEqual(await Promise.race([pending, late]), [
+        '-c',
+        'core.fsmonitor=false',
+      ]);
     } finally {
       replaceBuiltin(childProcess, 'spawn', spawn);
       removeFolder(repository.root);

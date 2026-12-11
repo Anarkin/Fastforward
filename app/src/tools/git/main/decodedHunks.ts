@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import {
   diffArgs,
   diffOptionArgs,
   type PatchScope,
 } from '../../../components/diff/main/args';
+import { withOutsideGit } from '../../../components/diff/main/outside';
 import { placeWholeCopy } from '../../../components/encodings/main/wholeCopy';
 import { runGit } from './run';
 
@@ -26,30 +26,31 @@ export async function decodedHunks(
     placeWholeCopy(oldFile, old),
     placeWholeCopy(newFile, changed),
   ]);
-  const outside = tmpdir();
-  return runGit(
-    gitPath,
-    outside,
-    [
-      '-c',
-      'core.autocrlf=false',
-      '-c',
-      'core.attributesFile=',
-      'diff',
-      '--no-index',
-      ...diffArgs,
-      ...diffOptionArgs(scope),
-      '--',
-      oldFile,
-      newFile,
-    ],
-    {
-      okExitCodes: [0, 1],
-      readsNoRepository: true,
-      env: {
-        GIT_CEILING_DIRECTORIES: dirname(outside),
-        GIT_ATTR_NOSYSTEM: '1',
+  return withOutsideGit((outside) =>
+    runGit(
+      gitPath,
+      outside.cwd,
+      [
+        '-c',
+        'core.autocrlf=false',
+        '-c',
+        'core.attributesFile=',
+        'diff',
+        '--no-index',
+        ...diffArgs,
+        ...diffOptionArgs(scope),
+        '--',
+        oldFile,
+        newFile,
+      ],
+      {
+        okExitCodes: [0, 1],
+        readsNoRepository: true,
+        env: {
+          GIT_CEILING_DIRECTORIES: outside.ceiling,
+          GIT_ATTR_NOSYSTEM: '1',
+        },
       },
-    },
+    ),
   );
 }

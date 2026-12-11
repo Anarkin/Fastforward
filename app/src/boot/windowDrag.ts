@@ -37,6 +37,7 @@ export interface WindowDragHost<Window extends DraggedWindow> {
   close(id: string): void;
   moveContent(window: Window, x: number, y: number): Promise<void>;
   asking(): Pick<Shell, 'tearOff' | 'visit' | 'moveTab'> | undefined;
+  readonly platformSwitch?: () => string;
 }
 
 export class WindowDrag<Window extends DraggedWindow = BrowserWindow> {
@@ -92,7 +93,11 @@ export class WindowDrag<Window extends DraggedWindow = BrowserWindow> {
         if (
           this.drag === undefined &&
           source !== undefined &&
-          tearsOffTabs(process.platform, process.env) &&
+          tearsOffTabs(
+            process.platform,
+            process.env,
+            this.host.platformSwitch?.() ?? '',
+          ) &&
           (!event.alone || this.host.windowCount() > 1)
         ) {
           this.drag = TabDrag.start(this.dragHost, source, event);

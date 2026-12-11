@@ -9,6 +9,7 @@ import { indentSizeOf, type EditorSettings } from '../shared/settings';
 import { isLineEnding, type LineEnding } from '../shared/textMarks';
 import {
   fileTabSizeOf,
+  maxEditorConfigWidth,
   type EditorCharset,
   type EditorConfig,
 } from '../../../lib/main/editorConfig';
@@ -58,9 +59,14 @@ function indentOf(config: EditorConfig): string | undefined {
   if (config.indentStyle === 'tab') {
     return '\t';
   }
-  return config.indentStyle === 'space' || config.indentSize !== undefined
-    ? ' '.repeat(config.indentSize ?? config.tabWidth ?? 4)
-    : undefined;
+  if (config.indentStyle !== 'space' && config.indentSize === undefined) {
+    return undefined;
+  }
+  const raw = config.indentSize ?? config.tabWidth ?? 4;
+  const width = Number.isFinite(raw)
+    ? Math.min(maxEditorConfigWidth, Math.max(1, Math.round(raw)))
+    : 4;
+  return ' '.repeat(width);
 }
 
 const charsetOf = (charset: EditorCharset) => {

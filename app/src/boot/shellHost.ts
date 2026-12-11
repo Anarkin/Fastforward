@@ -127,7 +127,12 @@ export function shellHostOf({
     openWindow: (id, near) => windows.openNear(id, near),
     closeWindow: (id) => windows.close(id),
     showWindow: (id) => windows.show(id),
-    tearsOff: () => tearsOffTabs(process.platform, process.env),
+    tearsOff: () =>
+      tearsOffTabs(
+        process.platform,
+        process.env,
+        app.commandLine.getSwitchValue('ozone-platform'),
+      ),
     drag: (window, event) => windows.dragged(window, event),
     pathFacts: (file) =>
       pathFactsOf(

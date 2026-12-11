@@ -87,6 +87,17 @@ suite('What a file edited gets', () => {
     );
   });
 
+  test('clamps excessive indentSize and tabWidth values in indentOf without throwing', async () => {
+    assert.strictEqual(
+      (await indentOf({ indentSize: 999_999_999 }))?.length,
+      64,
+    );
+    assert.strictEqual(
+      (await indentOf({ indentStyle: 'space', tabWidth: 999_999_999 }))?.length,
+      64,
+    );
+  });
+
   test('asks git nothing for a file there already, as its own line endings decide', async () => {
     const asked = sources({}, { ending: 'crlf', by: 'core.eol' });
     await textDefaultsOf('a.txt', false, asked.sources);

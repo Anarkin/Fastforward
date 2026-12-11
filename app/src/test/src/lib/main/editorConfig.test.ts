@@ -134,4 +134,18 @@ suite('EditorConfig', () => {
       { size: 4, key: 'indent_size', file: at('.editorconfig') },
     );
   });
+
+  test('ignores out-of-range indent_size and tab_width values so a hostile .editorconfig cannot exhaust memory', async () => {
+    const config = await editorConfigOf(
+      at('a.ts'),
+      reading({
+        [at('.editorconfig')]:
+          '[*]\nindent_style = space\nindent_size = 999999999\ntab_width = 999999999\n',
+      }),
+    );
+    assert.strictEqual(config.indentSize, undefined);
+    assert.strictEqual(config.tabWidth, undefined);
+    assert.strictEqual(config.setIn.indentSize, undefined);
+    assert.strictEqual(config.setIn.tabWidth, undefined);
+  });
 });

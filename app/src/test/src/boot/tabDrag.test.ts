@@ -628,5 +628,14 @@ suite('Tearing tabs off', () => {
       tearsOffTabs('linux', { XDG_SESSION_TYPE: 'wayland' }),
       false,
     );
+    assert.strictEqual(
+      tearsOffTabs('linux', { WAYLAND_DISPLAY: 'wayland-0' }),
+      false,
+    );
+    assert.strictEqual(tearsOffTabs('linux', {}, 'wayland'), false);
+    assert.strictEqual(
+      tearsOffTabs('linux', { WAYLAND_DISPLAY: 'wayland-0' }, 'x11'),
+      true,
+    );
   });
 });

@@ -22,6 +22,7 @@ async function output(
       cwd: folder,
       env: withEnvOverrides(gitEnv(), started.env),
       windowsHide: true,
+      timeout: 5_000,
     });
     return stdout;
   } catch {

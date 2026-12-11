@@ -1,3 +1,4 @@
+import { isLocalShare, shareServerOf } from '../../../lib/main/paths';
 import type { Page } from '../../../shell/main/toolContract';
 import { type Entry, type FlatProgress } from '../shared/protocol';
 import type { FileSearch, SearchProgress } from '../shared/search';
@@ -151,6 +152,21 @@ export class Sides {
     return [...this.panes.values()].flatMap((panes) =>
       sides.map((side) => panes[side]),
     );
+  }
+
+  allowsShare(server: string): boolean {
+    if (isLocalShare(server)) {
+      return true;
+    }
+    for (const pane of this.allPanes()) {
+      if (
+        shareServerOf(pane.folder) === server ||
+        (pane.archive !== undefined && shareServerOf(pane.archive) === server)
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   stopShowing(page: Page): void {

@@ -6,7 +6,7 @@ import {
   withEnvOverrides,
 } from '../../../lib/main/gitCommand';
 import { spawnGit, type GitChild } from './spawnedGit';
-import { stopGit } from './gitProcesses';
+import { keptRunning, stopGit } from './gitProcesses';
 import { timedGit } from './slowGit';
 import { strings } from '../../../lib/shared/strings';
 
@@ -27,14 +27,16 @@ export function monitorArgs(
   const { command, env } = gitCommand(gitPath);
   const read = timedGit(
     answerOf(
-      spawnGit(
-        command,
-        [...gitGuards, 'config', '--type=bool', '--get', 'core.fsmonitor'],
-        {
-          cwd,
-          env: withEnvOverrides(gitEnv(), env),
-          detached: gitProcessOptions().detached,
-        },
+      keptRunning(
+        spawnGit(
+          command,
+          [...gitGuards, 'config', '--type=bool', '--get', 'core.fsmonitor'],
+          {
+            cwd,
+            env: withEnvOverrides(gitEnv(), env),
+            detached: gitProcessOptions().detached,
+          },
+        ),
       ),
       wait,
     ),
