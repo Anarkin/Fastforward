@@ -529,6 +529,20 @@ suite(
       );
 
       const canvas = paintRoot.locator('.paint-canvas');
+      const waitForSavedPaint = (name: string, width: number) =>
+        waitFor(
+          async () =>
+            (await paintRoot.locator('.editor-mark.unsaved').count()) === 0 &&
+            (await paintRoot.locator('.path-name').textContent()) === name &&
+            (await canvas
+              .evaluate(
+                (el: HTMLCanvasElement, expected: number) =>
+                  el.width === expected,
+                width,
+              )
+              .catch(() => false)),
+          `saved ${name} loaded cleanly`,
+        );
       const box = await canvas.boundingBox();
       assert.ok(box !== null);
 
@@ -613,11 +627,7 @@ suite(
         savedPngName = files[0] ?? '';
         return /^\d{4}-\d{2}-\d{2}--\d{2}-\d{2}-\d{2}\.png$/.test(savedPngName);
       }, 'composited PNG saved into saveFolder');
-      await waitFor(
-        async () =>
-          (await paintRoot.locator('.editor-mark.unsaved').count()) === 0,
-        'unsaved mark cleared after Mod+Shift+S',
-      );
+      await waitForSavedPaint(savedPngName, 40);
 
       const savedPngPath = path.join(saveDir, savedPngName);
       const savedDecoded = await decodePixelsOnDisk(
@@ -744,6 +754,7 @@ suite(
         return /^\d{4}-\d{2}-\d{2}--\d{2}-\d{2}-\d{2}\.bmp$/.test(savedBmpName);
       }, 'BMP copied into saveFolder');
 
+      await waitForSavedPaint(savedBmpName, 6);
       const bmpBox = await canvas.boundingBox();
       assert.ok(bmpBox !== null);
       await page.keyboard.press('p');
