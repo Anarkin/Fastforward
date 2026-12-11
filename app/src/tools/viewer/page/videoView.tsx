@@ -47,12 +47,14 @@ export function VideoPane({
     ) {
       return undefined;
     }
-    const observer = new Observer(() => {
+    const reportShown = () => {
       const { width } = element.getBoundingClientRect();
       if (width > 0) {
         onShown(width / wholeWidth);
       }
-    });
+    };
+    reportShown();
+    const observer = new Observer(reportShown);
     observer.observe(element);
     if (element.parentElement !== null) {
       observer.observe(element.parentElement);

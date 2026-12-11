@@ -54,11 +54,20 @@ export function Surface() {
   const section = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const keeping = useRef(0);
+  const focused = useRef(false);
   const back = useRef(tab === undefined ? undefined : keptView(tab).scroll);
   const image = useSurfaceZoom(section, tab);
 
   useEffect(() => {
-    body.current?.focus();
+    if (painting !== undefined && !focused.current) {
+      focused.current = true;
+      if (tab === undefined || keptView(tab).focus === undefined) {
+        body.current?.focus();
+      }
+    }
+  }, [painting, tab, keptView]);
+
+  useEffect(() => {
     return () => {
       if (keeping.current !== 0) {
         cancelAnimationFrame(keeping.current);

@@ -60,7 +60,7 @@ export interface CaptureAccess {
   readonly focusApp: () => Promise<void>;
   readonly openInPaint: (bytes: Uint8Array) => Promise<void>;
   readonly copyToClipboard?: (bytes: Uint8Array) => Promise<void> | void;
-  readonly log: Pick<Log, 'warn'>;
+  readonly log: Pick<Log, 'info' | 'warn'>;
   readonly now?: () => Date;
   readonly stopTimeoutMs?: number;
   readonly maxRecordingBytes?: number;
@@ -441,7 +441,7 @@ export class CaptureTool implements BackgroundTool {
           this.boundKey = '';
           if (this.warnedShortcut !== trimmed) {
             this.warnedShortcut = trimmed;
-            this.access.log.warn(strings.log.captureShortcutFailed(trimmed));
+            this.access.log.info(strings.log.captureShortcutFailed(trimmed));
           }
         }
       } finally {

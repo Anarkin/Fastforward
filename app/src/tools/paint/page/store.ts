@@ -199,16 +199,28 @@ export function createPaintStore(
           ),
         })),
       keepImageZoom: (tab, change) => {
+        let scaleChanged = false;
         set((state) => ({
-          tabs: updateTab(state.tabs, tab, (existing) => ({
-            ...existing,
-            imageZoom: { ...existing.imageZoom, ...change },
-            ...('scale' in change && {
-              tabView: { ...existing.tabView, scale: change.scale },
-            }),
-          })),
+          tabs: updateTab(state.tabs, tab, (existing) => {
+            const next = { ...existing.imageZoom, ...change };
+            if (
+              existing.imageZoom?.scale === next.scale &&
+              existing.imageZoom?.shown === next.shown &&
+              (!('scale' in change) || existing.tabView?.scale === change.scale)
+            ) {
+              return existing;
+            }
+            scaleChanged = 'scale' in change;
+            return {
+              ...existing,
+              imageZoom: next,
+              ...('scale' in change && {
+                tabView: { ...existing.tabView, scale: change.scale },
+              }),
+            };
+          }),
         }));
-        if ('scale' in change) {
+        if (scaleChanged) {
           tabs.changed(tab);
         }
       },

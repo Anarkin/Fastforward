@@ -56,6 +56,11 @@ suite('Paint page store and surface', () => {
     });
     assert.strictEqual(store.getState().unsaved, false);
     assert.strictEqual(store.getState().tabs.get('p1')?.dimensions, undefined);
+
+    store.getState().keepImageZoom('p1', { shown: 1 });
+    const afterShown = store.getState().tabs;
+    store.getState().keepImageZoom('p1', { shown: 1 });
+    assert.strictEqual(store.getState().tabs, afterShown);
   });
 
   test('renders byte size, pixel dimensions, 1:1 toggle, zoom control, path menu button, and unsaved mark', () => {

@@ -28,6 +28,7 @@ function createHarness(
   const copiedImages: Uint8Array[] = [];
   const openedViews: string[] = [];
   const notices: Notice[] = [];
+  const infos: string[] = [];
   const warnings: string[] = [];
   const savedFiles = new Map<string, Uint8Array>();
   const saveFolder = path.resolve('/downloads');
@@ -104,6 +105,9 @@ function createHarness(
       copiedImages.push(bytes);
     },
     log: {
+      info: (line) => {
+        infos.push(line);
+      },
       warn: (line) => {
         warnings.push(line);
       },
@@ -142,6 +146,7 @@ function createHarness(
     copiedImages,
     openedViews,
     notices,
+    infos,
     warnings,
     savedFiles,
   };
@@ -219,7 +224,7 @@ suite('CaptureTool', () => {
     assert.deepStrictEqual(h.openedViews, [expectedFile]);
   });
 
-  test('cancels selection when pressed again, reloads shortcut settings dynamically, warns once on registration failure, and cleans up on quit', async () => {
+  test('cancels selection when pressed again, reloads shortcut settings dynamically, logs registration failure once at info without warning, and cleans up on quit', async () => {
     const h = createHarness();
     h.tool.start();
     await Promise.resolve();
@@ -239,7 +244,10 @@ suite('CaptureTool', () => {
     h.setSettings({ enabled: true, shortcut: 'Ctrl+F12' });
     h.tool.reloadSettings();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.strictEqual(h.warnings.length, 1);
+    assert.deepStrictEqual(h.infos, [
+      strings.log.captureShortcutFailed('Ctrl+F12'),
+    ]);
+    assert.deepStrictEqual(h.warnings, []);
 
     h.tool.quit();
     assert.strictEqual(h.hotkeyClosed(), true);
@@ -298,7 +306,10 @@ suite('CaptureTool', () => {
       focusApp: () => Promise.resolve(),
       openInPaint: () => Promise.resolve(),
       copyToClipboard: () => Promise.reject(new Error('Clipboard busy')),
-      log: { warn: (line) => warnings.push(line) },
+      log: {
+        info: () => undefined,
+        warn: (line) => warnings.push(line),
+      },
     });
     tool.attach({
       notice: (notice) => notices.push(notice),
@@ -390,7 +401,10 @@ suite('CaptureTool', () => {
       focusApp: () => Promise.resolve(),
       openInPaint: () => Promise.resolve(),
       copyToClipboard: () => Promise.resolve(),
-      log: { warn: (line) => warnings.push(line) },
+      log: {
+        info: () => undefined,
+        warn: (line) => warnings.push(line),
+      },
       now: () => new Date(2026, 0, 12, 19, 57, 52),
       stopTimeoutMs: 25,
       maxRecordingBytes: 6,

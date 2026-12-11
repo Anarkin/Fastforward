@@ -198,7 +198,7 @@ suite('App zoom', () => {
       }
       const body = page
         .locator(
-          '.viewer-body, .editor-scroller, .diff-view, .board-body, .terminal-screen',
+          '.viewer-body, .viewer-preview, .editor-scroller, .diff-view, .board-body, .terminal-screen',
         )
         .first();
       const box = await body.boundingBox();

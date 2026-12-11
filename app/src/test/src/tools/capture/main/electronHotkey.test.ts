@@ -3,11 +3,13 @@ import { suite, test } from 'vitest';
 import { electronHotkey } from '../../../../../tools/capture/main/electronHotkey';
 
 suite('electronHotkey', () => {
-  test('registers valid accelerators, unregisters previous bindings, and degrades cleanly without throwing on unsupported non-ASCII shortcuts', async () => {
+  test('registers valid accelerators, unregisters previous bindings, and skips Electron registration for unsupported non-ASCII shortcuts', async () => {
     const registered = new Map<string, () => void>();
+    const attempted: string[] = [];
     const handle = electronHotkey(
       {
         register: (accelerator, callback) => {
+          attempted.push(accelerator);
           if (/[^\x20-\x7e]/.test(accelerator)) {
             throw new TypeError('Invalid accelerator');
           }
@@ -22,6 +24,7 @@ suite('electronHotkey', () => {
     );
 
     assert.strictEqual(await handle.bind('Ctrl+Í', () => undefined), false);
+    assert.deepStrictEqual(attempted, []);
     assert.strictEqual(registered.size, 0);
 
     let fired = 0;

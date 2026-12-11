@@ -720,5 +720,7 @@ suite('Keymap', () => {
       electronAcceleratorOf('Ctrl+IntlBackslash', 'linux'),
       undefined,
     );
+    assert.strictEqual(electronAcceleratorOf('Ctrl+Í', 'darwin'), undefined);
+    assert.strictEqual(electronAcceleratorOf('Ctrl+Í', 'linux'), undefined);
   });
 });

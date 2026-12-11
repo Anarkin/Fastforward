@@ -1,4 +1,7 @@
 import * as assert from 'node:assert';
+import { JSDOM } from 'jsdom';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test } from 'vitest';
 import { VideoPane } from '../../../../../tools/viewer/page/videoView';
@@ -25,5 +28,85 @@ suite('VideoPane', () => {
       />,
     );
     assert.match(real, /class="viewer-video-player real-size"/);
+  });
+
+  test('reports initial shown scale during layout once metadata loads without waiting for a deferred ResizeObserver tick', async () => {
+    const dom = new JSDOM('<!doctype html><main></main>');
+    class IdleResizeObserver {
+      observe(): void {}
+      disconnect(): void {}
+    }
+    Object.defineProperty(dom.window, 'ResizeObserver', {
+      value: IdleResizeObserver,
+      configurable: true,
+    });
+    Object.defineProperty(dom.window, 'matchMedia', {
+      value: () => ({
+        matches: false,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+      configurable: true,
+    });
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    const host = dom.window.document.querySelector('main');
+    assert.ok(host !== null);
+    const root = createRoot(host);
+    const shown: number[] = [];
+    const loadedSizes: { width: number; height: number }[] = [];
+    try {
+      await act(async () => {
+        root.render(
+          <VideoPane
+            url="/viewer-file?tab=1&file=clip.mp4&version=v1"
+            sizing={{
+              vector: false,
+              realSize: false,
+              onRealSize: () => undefined,
+              onShown: (scale) => {
+                shown.push(scale);
+              },
+              onLoadedSize: (size) => {
+                loadedSizes.push(size);
+              },
+            }}
+          />,
+        );
+      });
+      const video = host.querySelector('video');
+      assert.ok(video !== null);
+      Object.defineProperty(video, 'videoWidth', { value: 16 });
+      Object.defineProperty(video, 'videoHeight', { value: 16 });
+      video.getBoundingClientRect = () => ({
+        width: 16,
+        height: 16,
+        top: 0,
+        left: 0,
+        right: 16,
+        bottom: 16,
+        x: 0,
+        y: 0,
+        toJSON: () => undefined,
+      });
+      await act(async () => {
+        video.dispatchEvent(new dom.window.Event('loadedmetadata'));
+      });
+      assert.deepStrictEqual(loadedSizes, [{ width: 16, height: 16 }]);
+      assert.deepStrictEqual(shown, [1]);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      Object.assign(globalThis, saved);
+      dom.window.close();
+    }
   });
 });

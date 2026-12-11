@@ -14,6 +14,7 @@ import {
   tabs,
 } from './tabReturns';
 import { clickLine, linesCount } from './commanderRows';
+import { grayPng } from './images';
 
 const lines = (count: number, line: (index: number) => string) =>
   Array.from({ length: count }, (_, index) => line(index)).join(
@@ -60,6 +61,10 @@ export const shownTabs = (opened: string, repository: string) =>
     {
       kind: 'http',
       tab: { tool: 'http', root: path.join(opened, 'adam.http') },
+    },
+    {
+      kind: 'paint',
+      tab: { tool: 'paint', root: path.join(opened, 'picture.png') },
     },
     {
       kind: 'canvas',
@@ -122,6 +127,7 @@ export function sharedEveryToolApp(): void {
       httpFile,
       `### Searchable Request\nPOST https://example.com/items\nContent-Type: text/plain\n\n${longText}\n`,
     );
+    fs.writeFileSync(path.join(opened, 'picture.png'), grayPng(120, 80));
     const repository = await tempRepository(path.join(folder, 'repo'));
     await repository.commit('first', { 'long.txt': longText });
     await repository.commit('second', {
@@ -226,7 +232,7 @@ export async function searchEveryTab(
     undefined,
 ): Promise<void> {
   for (const [index, kind] of kinds.entries()) {
-    if (kind === 'terminal' || kind === 'canvas') {
+    if (kind === 'terminal' || kind === 'canvas' || kind === 'paint') {
       continue;
     }
     await showTab(page, index);

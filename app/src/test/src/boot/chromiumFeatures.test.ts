@@ -19,15 +19,22 @@ suite('Features of Chromium', () => {
     turnOffUnusedFeatures(commandLine);
     assert.strictEqual(
       commandLine.switches.get('disable-features'),
-      'DIPS,DirectCompositionVideoOverlays',
+      'DirectCompositionVideoOverlays,DIPS',
     );
   });
 
-  test('keeps the features turned off on the command line, as the last switch of a name is the one Chromium reads', () => {
-    const commandLine = commandLineWith('CalculateNativeWinOcclusion,DIPS');
-    turnOffUnusedFeatures(commandLine);
+  test('keeps the features turned off on the command line, as the last switch of a name is the one Chromium reads, leaving DIPS last when it was not already earlier in the list', () => {
+    const fromPlaywright = commandLineWith('CalculateNativeWinOcclusion');
+    turnOffUnusedFeatures(fromPlaywright);
     assert.strictEqual(
-      commandLine.switches.get('disable-features'),
+      fromPlaywright.switches.get('disable-features'),
+      'CalculateNativeWinOcclusion,DirectCompositionVideoOverlays,DIPS',
+    );
+
+    const alreadyHasDips = commandLineWith('CalculateNativeWinOcclusion,DIPS');
+    turnOffUnusedFeatures(alreadyHasDips);
+    assert.strictEqual(
+      alreadyHasDips.switches.get('disable-features'),
       'CalculateNativeWinOcclusion,DIPS,DirectCompositionVideoOverlays',
     );
   });

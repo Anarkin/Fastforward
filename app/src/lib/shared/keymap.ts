@@ -582,7 +582,8 @@ export function electronAcceleratorOf(
     return undefined;
   }
   const combo = comboOf(canonical);
-  if (combo.key === 'Oem102') {
+  const key = electronKeyNames[combo.key] ?? combo.key;
+  if (combo.key === 'Oem102' || !/^[\x20-\x7e]+$/.test(key)) {
     return undefined;
   }
   return [
@@ -591,6 +592,6 @@ export function electronAcceleratorOf(
     ...(combo.meta ? [platform === 'darwin' ? 'Command' : 'Super'] : []),
     ...(combo.alt ? ['Alt'] : []),
     ...(combo.shift ? ['Shift'] : []),
-    electronKeyNames[combo.key] ?? combo.key,
+    key,
   ].join('+');
 }

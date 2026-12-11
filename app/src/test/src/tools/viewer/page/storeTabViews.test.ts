@@ -341,4 +341,17 @@ suite('Viewer store keeping its tabs', () => {
       0,
     );
   });
+
+  test('skips redundant imageZoom updates when shown and scale are unchanged', () => {
+    const store = createViewerStore(noop);
+    store.getState().keepImageZoom('1', { shown: 1 });
+    const afterFirst = store.getState().tabs;
+    store.getState().keepImageZoom('1', { shown: 1 });
+    assert.strictEqual(store.getState().tabs, afterFirst);
+    store.getState().keepImageZoom('1', { scale: 1.5 });
+    const afterScale = store.getState().tabs;
+    assert.notStrictEqual(afterScale, afterFirst);
+    store.getState().keepImageZoom('1', { scale: 1.5 });
+    assert.strictEqual(store.getState().tabs, afterScale);
+  });
 });

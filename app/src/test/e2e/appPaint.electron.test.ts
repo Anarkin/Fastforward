@@ -203,10 +203,14 @@ suite(
         'false',
       );
 
+      const paintZoomIn = paintRoot.locator(
+        `button[data-tip="${strings.common.zoomIn}"]`,
+      );
       await waitFor(
         async () =>
+          !(await paintZoomIn.isDisabled()) &&
           (await paintRoot.locator('.zoom-percent').textContent()) === '100%',
-        'Paint initial zoom at 100%',
+        'Paint initial zoom at 100% and zoom controls enabled',
       );
       await page.keyboard.press('ControlOrMeta+Equal');
       await waitFor(
@@ -371,11 +375,15 @@ suite(
           .isDisabled(),
         false,
       );
+      const zoomIn = page.locator(
+        `.viewer button[data-tip="${strings.common.zoomIn}"]`,
+      );
       await waitFor(
         async () =>
+          !(await zoomIn.isDisabled()) &&
           (await page.locator('.viewer .zoom-percent').textContent()) ===
-          '100%',
-        'Viewer video initial zoom at 100%',
+            '100%',
+        'Viewer video initial zoom at 100% and zoom controls enabled',
       );
       try {
         await page.keyboard.press('ControlOrMeta+Equal');

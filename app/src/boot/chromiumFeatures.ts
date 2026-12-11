@@ -17,8 +17,8 @@ export function turnOffUnusedFeatures(commandLine: CommandLine): void {
     [
       ...new Set([
         ...turnedOff,
-        bounceTrackingMitigations,
         directCompositionVideoOverlays,
+        bounceTrackingMitigations,
       ]),
     ].join(','),
   );

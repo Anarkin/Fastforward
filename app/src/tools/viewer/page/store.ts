@@ -373,10 +373,13 @@ export function createViewerStore(
         })),
       keepImageZoom: (tab, change) =>
         set((state) => ({
-          tabs: updateTab(state.tabs, tab, (existing) => ({
-            ...existing,
-            imageZoom: { ...existing.imageZoom, ...change },
-          })),
+          tabs: updateTab(state.tabs, tab, (existing) => {
+            const next = { ...existing.imageZoom, ...change };
+            return existing.imageZoom?.scale === next.scale &&
+              existing.imageZoom?.shown === next.shown
+              ? existing
+              : { ...existing, imageZoom: next };
+          }),
         })),
       keepImageDimensions: (tab, size) =>
         set((state) => ({
