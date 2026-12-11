@@ -213,4 +213,90 @@ suite('The surface of the text edited', () => {
       ),
     );
   });
+
+  test('notifies parts with geometryChanged and updates viewport on unwrapped horizontal resize and purely vertical resize', () => {
+    const { window } = new JSDOM('<!doctype html><main></main>');
+    const main = window.document.querySelector('main');
+    assert.ok(main);
+    let resizeCallback: (() => void) | undefined;
+    Reflect.set(
+      window,
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resizeCallback = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const savedGetComputedStyle = globalThis.getComputedStyle;
+    const savedOffscreen = Reflect.get(globalThis, 'OffscreenCanvas');
+    globalThis.getComputedStyle = window.getComputedStyle.bind(window);
+    Reflect.set(
+      globalThis,
+      'OffscreenCanvas',
+      class {
+        getContext() {
+          return {
+            font: '',
+            measureText: () => ({ width: 8 }),
+          };
+        }
+      },
+    );
+    const doc = Array.from({ length: 100 }, (_, i) => `line ${i}`).join('\n');
+    let clientWidth = 400;
+    let clientHeight = 200;
+    const updates: {
+      readonly geometryChanged: boolean;
+      readonly viewport: { readonly from: number; readonly to: number };
+    }[] = [];
+    try {
+      const view = new EditorSurface(
+        main,
+        EditorState.create({
+          doc,
+          extensions: [
+            surfaceUpdated.of((update) => {
+              updates.push({
+                geometryChanged: update.geometryChanged,
+                viewport: update.view.viewport,
+              });
+            }),
+          ],
+        }),
+        plainCells,
+      );
+      view.contentDOM.style.lineHeight = '20px';
+      view.contentDOM.style.fontSize = '12px';
+      Object.defineProperty(view.scrollDOM, 'clientWidth', {
+        configurable: true,
+        get: () => clientWidth,
+      });
+      Object.defineProperty(view.scrollDOM, 'clientHeight', {
+        configurable: true,
+        get: () => clientHeight,
+      });
+      view.refit();
+      const initialViewport = view.viewport;
+      updates.length = 0;
+
+      clientWidth = 700;
+      resizeCallback?.();
+      assert.strictEqual(updates.length, 1);
+      assert.strictEqual(updates[0]?.geometryChanged, true);
+
+      updates.length = 0;
+      clientHeight = 600;
+      resizeCallback?.();
+      assert.strictEqual(updates.length, 1);
+      assert.strictEqual(updates[0]?.geometryChanged, true);
+      assert.ok(updates[0].viewport.to > initialViewport.to);
+      view.destroy();
+    } finally {
+      globalThis.getComputedStyle = savedGetComputedStyle;
+      Reflect.set(globalThis, 'OffscreenCanvas', savedOffscreen);
+    }
+  });
 });

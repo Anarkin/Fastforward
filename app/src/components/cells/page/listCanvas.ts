@@ -82,6 +82,7 @@ export class ListCanvas<Row extends RowRecord> {
         readonly rows: readonly Row[];
       }
     | undefined;
+  private resetGeneration = -1;
 
   constructor(className: string) {
     this.held = new HeldSurface(className);
@@ -107,6 +108,7 @@ export class ListCanvas<Row extends RowRecord> {
       this.atlas = undefined;
       this.kept = undefined;
       this.last = undefined;
+      this.resetGeneration = -1;
     } else if (reattached) {
       this.last = undefined;
     }
@@ -116,6 +118,7 @@ export class ListCanvas<Row extends RowRecord> {
       this.atlas = new RunAtlas(surface.device, tileHeight);
       this.kept = undefined;
       this.last = undefined;
+      this.resetGeneration = -1;
     }
     const spacer = (host.parentElement ?? list).getBoundingClientRect();
     const across = laidOut(spacer.left * scale);
@@ -186,11 +189,23 @@ export class ListCanvas<Row extends RowRecord> {
     }
     finish(cells);
     if (runs.full) {
+      if (runs.generation === this.resetGeneration) {
+        runs.flush();
+        cells.shaped(shapes, shapesOrigin);
+        cells.draw();
+        runs.reset();
+        this.kept = undefined;
+        this.last = undefined;
+        this.resetGeneration = -1;
+        return 'drawn';
+      }
       runs.reset();
       this.kept = undefined;
       this.last = undefined;
+      this.resetGeneration = runs.generation;
       return 'full';
     }
+    this.resetGeneration = -1;
     runs.flush();
     cells.shaped(shapes, shapesOrigin);
     cells.draw();
@@ -205,5 +220,6 @@ export class ListCanvas<Row extends RowRecord> {
     this.atlas = undefined;
     this.kept = undefined;
     this.last = undefined;
+    this.resetGeneration = -1;
   }
 }

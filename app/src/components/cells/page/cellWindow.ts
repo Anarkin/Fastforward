@@ -36,11 +36,33 @@ function inSight(
   return last > first ? { first, last } : undefined;
 }
 
+function boundedSpan(
+  first: number,
+  last: number,
+  total: number,
+  margin: number,
+  limit: number | undefined,
+): { readonly start: number; readonly count: number } {
+  const visible = last - first;
+  const clampedMargin =
+    limit === undefined
+      ? margin
+      : Math.max(0, Math.min(margin, Math.floor((limit - visible) / 2)));
+  const start = Math.max(0, first - clampedMargin);
+  const end = Math.min(total, last + clampedMargin);
+  const count = end - start;
+  return {
+    start,
+    count: limit === undefined ? count : Math.min(count, Math.max(1, limit)),
+  };
+}
+
 export function cellWindow(
   block: Block,
   { advance, rowHeight }: Cell,
   shown: Shown,
   margin: { readonly rows: number; readonly columns: number },
+  limit?: { readonly rows: number; readonly columns: number },
 ): CellWindow | undefined {
   const down = inSight(
     block.top,
@@ -59,13 +81,25 @@ export function cellWindow(
   if (down === undefined || across === undefined) {
     return undefined;
   }
-  const row = Math.max(0, down.first - margin.rows);
-  const column = Math.max(0, across.first - margin.columns);
+  const rows = boundedSpan(
+    down.first,
+    down.last,
+    block.rows,
+    margin.rows,
+    limit?.rows,
+  );
+  const columns = boundedSpan(
+    across.first,
+    across.last,
+    block.columns,
+    margin.columns,
+    limit?.columns,
+  );
   return {
-    row,
-    rows: Math.min(block.rows, down.last + margin.rows) - row,
-    column,
-    columns: Math.min(block.columns, across.last + margin.columns) - column,
+    row: rows.start,
+    rows: rows.count,
+    column: columns.start,
+    columns: columns.count,
   };
 }
 

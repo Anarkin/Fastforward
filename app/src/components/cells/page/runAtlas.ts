@@ -16,6 +16,13 @@ export interface RunTile {
   readonly u: number;
   readonly v: number;
   readonly width: number;
+  readonly height: number;
+}
+
+interface Shelf {
+  readonly y: number;
+  readonly height: number;
+  x: number;
 }
 
 const mostMeasured = 20_000;
@@ -32,14 +39,17 @@ export class RunAtlas {
   generation = 0;
   full = false;
   textScale = 1;
+  private readonly maxTileHeight: number;
   private readonly shelf: OffscreenCanvas;
   private readonly stage: OffscreenCanvasRenderingContext2D;
   private readonly measuring: OffscreenCanvasRenderingContext2D;
   private readonly tiles = new Map<string, RunTile>();
   private readonly widths = new Map<string, number>();
-  private shelfX = 0;
-  private shelfY = 0;
-  private waiting = false;
+  private readonly shelves: Shelf[] = [];
+  private nextY = 0;
+  private activeShelf: Shelf | undefined;
+  private dirtyFrom = 0;
+  private dirtyTo = 0;
   private font = '';
   private spacing = 0;
   private measuredFont = '';
@@ -50,7 +60,8 @@ export class RunAtlas {
     readonly tileHeight: number,
   ) {
     this.size = Math.min(mostTextureSize, device.limits.maxTextureDimension2D);
-    this.shelf = new OffscreenCanvas(this.size, tileHeight);
+    this.maxTileHeight = Math.min(Math.max(1, tileHeight), this.size);
+    this.shelf = new OffscreenCanvas(this.size, this.maxTileHeight);
     const stage = this.shelf.getContext('2d', { alpha: false });
     const measuring = new OffscreenCanvas(1, 1).getContext('2d');
     if (stage === null || measuring === null) {
@@ -91,36 +102,88 @@ export class RunAtlas {
     return width * this.textScale;
   }
 
-  tile(text: string, style: RunStyle, offset: number): RunTile | undefined {
-    const key = `${style.key}\u0000${this.textScale}\u0000${offset}\u0000${text}`;
+  private allocate(
+    width: number,
+    height: number,
+  ): { readonly shelf: Shelf; readonly x: number } | undefined {
+    if (
+      this.full ||
+      width <= 0 ||
+      height <= 0 ||
+      width > this.size ||
+      height > this.maxTileHeight
+    ) {
+      return undefined;
+    }
+    const maxFit = Math.max(height * 2, height + 16);
+    let chosen: Shelf | undefined;
+    for (const shelf of this.shelves) {
+      if (
+        shelf.height >= height &&
+        shelf.height <= maxFit &&
+        shelf.x + width <= this.size &&
+        (chosen === undefined || shelf.height < chosen.height)
+      ) {
+        chosen = shelf;
+      }
+    }
+    if (chosen === undefined) {
+      if (this.nextY + height <= this.size) {
+        chosen = { y: this.nextY, height, x: 0 };
+        this.nextY += height;
+        this.shelves.push(chosen);
+      } else {
+        for (const shelf of this.shelves) {
+          if (
+            shelf.height >= height &&
+            shelf.x + width <= this.size &&
+            (chosen === undefined || shelf.height < chosen.height)
+          ) {
+            chosen = shelf;
+          }
+        }
+        if (chosen === undefined) {
+          this.full = true;
+          return undefined;
+        }
+      }
+    }
+    if (this.activeShelf !== chosen) {
+      this.flush();
+      this.activeShelf = chosen;
+      this.dirtyFrom = chosen.x;
+      this.dirtyTo = chosen.x;
+    }
+    const x = chosen.x;
+    chosen.x += width;
+    this.dirtyTo = chosen.x;
+    return { shelf: chosen, x };
+  }
+
+  tile(
+    text: string,
+    style: RunStyle,
+    offset: number,
+    height = this.maxTileHeight,
+  ): RunTile | undefined {
+    const tileH = Math.round(height);
+    const key = `${style.key}\u0000${this.textScale}\u0000${offset}\u0000${tileH}\u0000${text}`;
     const known = this.tiles.get(key);
     if (known !== undefined) {
       return known;
-    }
-    if (this.full) {
-      return undefined;
     }
     const spacing = style.spacing ?? 0;
     const width =
       Math.ceil(this.measure(text, style.font, spacing) + offset) +
       2 * runPadding;
-    if (width > this.size) {
+    const placed = this.allocate(width, tileH);
+    if (placed === undefined) {
       return undefined;
     }
-    if (this.shelfX + width > this.size) {
-      this.flush();
-      this.shelfX = 0;
-      this.shelfY += this.tileHeight;
-    }
-    if (this.shelfY + this.tileHeight > this.size) {
-      this.full = true;
-      return undefined;
-    }
-    const x = this.shelfX;
-    this.shelfX += width;
+    const { shelf, x } = placed;
     const { stage } = this;
     stage.fillStyle = style.ground;
-    stage.fillRect(x, 0, width, this.tileHeight);
+    stage.fillRect(x, 0, width, tileH);
     if (this.font !== style.font) {
       stage.font = style.font;
       this.font = style.font;
@@ -132,7 +195,7 @@ export class RunAtlas {
     stage.fillStyle = style.ink;
     stage.save();
     stage.beginPath();
-    stage.rect(x, 0, width, this.tileHeight);
+    stage.rect(x, 0, width, tileH);
     stage.clip();
     if (this.textScale === 1) {
       stage.fillText(text, x + runPadding + offset, style.baseline);
@@ -145,7 +208,7 @@ export class RunAtlas {
     if (style.strike !== undefined) {
       stage.save();
       stage.beginPath();
-      stage.rect(x, 0, width, this.tileHeight);
+      stage.rect(x, 0, width, tileH);
       stage.clip();
       const left = x + runPadding + Math.round(offset);
       stage.fillRect(
@@ -159,8 +222,7 @@ export class RunAtlas {
       );
       stage.restore();
     }
-    this.waiting = true;
-    const tile = { u: x, v: this.shelfY, width };
+    const tile = { u: x, v: shelf.y, width, height: tileH };
     this.tiles.set(key, tile);
     return tile;
   }
@@ -170,60 +232,56 @@ export class RunAtlas {
     width: number,
     ground: string,
     paint: (context: OffscreenCanvasRenderingContext2D) => void,
+    height = this.maxTileHeight,
   ): RunTile | undefined {
     const known = this.tiles.get(key);
     if (known !== undefined) {
       return known;
     }
-    if (this.full || width > this.size || width <= 0) {
+    const tileW = Math.round(width);
+    const tileH = Math.round(height);
+    const placed = this.allocate(tileW, tileH);
+    if (placed === undefined) {
       return undefined;
     }
-    if (this.shelfX + width > this.size) {
-      this.flush();
-      this.shelfX = 0;
-      this.shelfY += this.tileHeight;
-    }
-    if (this.shelfY + this.tileHeight > this.size) {
-      this.full = true;
-      return undefined;
-    }
-    const x = this.shelfX;
-    this.shelfX += width;
+    const { shelf, x } = placed;
     const { stage } = this;
     stage.fillStyle = ground;
-    stage.fillRect(x, 0, width, this.tileHeight);
+    stage.fillRect(x, 0, tileW, tileH);
     stage.save();
     stage.beginPath();
-    stage.rect(x, 0, width, this.tileHeight);
+    stage.rect(x, 0, tileW, tileH);
     stage.clip();
     stage.translate(x, 0);
     paint(stage);
     stage.restore();
     this.font = '';
     this.spacing = Number.NaN;
-    this.waiting = true;
-    const tile = { u: x, v: this.shelfY, width };
+    const tile = { u: x, v: shelf.y, width: tileW, height: tileH };
     this.tiles.set(key, tile);
     return tile;
   }
 
   flush(): void {
-    if (this.waiting) {
+    const shelf = this.activeShelf;
+    if (shelf !== undefined && this.dirtyTo > this.dirtyFrom) {
       this.device.queue.copyExternalImageToTexture(
-        { source: this.shelf },
-        { texture: this.texture, origin: [0, this.shelfY] },
-        [this.size, this.tileHeight],
+        { source: this.shelf, origin: [this.dirtyFrom, 0] },
+        { texture: this.texture, origin: [this.dirtyFrom, shelf.y] },
+        [this.dirtyTo - this.dirtyFrom, shelf.height],
       );
-      this.waiting = false;
+      this.dirtyFrom = this.dirtyTo;
     }
   }
 
   reset(): void {
     this.tiles.clear();
-    this.shelfX = 0;
-    this.shelfY = 0;
+    this.shelves.length = 0;
+    this.nextY = 0;
+    this.activeShelf = undefined;
+    this.dirtyFrom = 0;
+    this.dirtyTo = 0;
     this.full = false;
-    this.waiting = false;
     this.generation++;
   }
 

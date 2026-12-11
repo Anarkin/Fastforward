@@ -49,6 +49,7 @@ export interface Run {
   readonly marks?: readonly Range[];
   readonly strike?: Strike;
   readonly spacing?: number;
+  readonly height?: number;
 }
 
 const noMarks: readonly Range[] = [];
@@ -72,7 +73,17 @@ export function putRun(
   scale: number,
   top: number,
   look: RunLook,
-  { text, font, x, baseline, inks, marks = noMarks, strike, spacing = 0 }: Run,
+  {
+    text,
+    font,
+    x,
+    baseline,
+    inks,
+    marks = noMarks,
+    strike,
+    spacing = 0,
+    height,
+  }: Run,
 ): void {
   const cuts = boundariesOf(text.length, inks, marks);
   const topPixels = Math.round(top * scale);
@@ -123,6 +134,7 @@ export function putRun(
         }),
       },
       offsetOf(from),
+      height,
     );
     if (tile !== undefined) {
       paint.tiles.push(
@@ -131,7 +143,7 @@ export function putRun(
         tile.u,
         tile.v,
         tile.width,
-        runs.tileHeight,
+        tile.height,
         packedOf(ground),
         tileInkOf(piece, ink, ground),
       );

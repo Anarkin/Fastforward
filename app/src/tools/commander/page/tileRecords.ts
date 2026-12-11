@@ -153,26 +153,6 @@ export function tileRowRecordOf({
       },
       scale,
     );
-    const tileAt = (
-      x: number,
-      width: number,
-      key: string,
-      draw: (context: OffscreenCanvasRenderingContext2D) => void,
-    ) => {
-      const tile = runs.painted(`${key}|${groundCss}`, width, groundCss, draw);
-      if (tile !== undefined) {
-        paint.tiles.push(
-          x,
-          topPixels,
-          tile.u,
-          tile.v,
-          tile.width,
-          runs.tileHeight,
-          packedOf(ground),
-          0,
-        );
-      }
-    };
     if (picture !== undefined) {
       const box = tileLooks.thumbnail;
       const across = Math.min(picture.width, box.width);
@@ -183,16 +163,29 @@ export function tileRowRecordOf({
       const widthOf = Math.round((x + across) * scale) - xPixels;
       const yPixels = Math.round(y * scale);
       const heightOf = Math.round((y + down) * scale) - yPixels;
-      tileAt(
-        xPixels,
+      const tile = runs.painted(
+        `picture|${picture.key}|${widthOf}|${heightOf}|${inks.thumbnailOpacity}|${groundCss}`,
         widthOf,
-        `picture|${picture.key}|${widthOf}|${heightOf}|${yPixels}|${inks.thumbnailOpacity}`,
+        groundCss,
         (context) => {
           context.globalAlpha = inks.thumbnailOpacity;
           context.imageSmoothingQuality = 'high';
-          context.drawImage(picture.image, 0, yPixels, widthOf, heightOf);
+          context.drawImage(picture.image, 0, 0, widthOf, heightOf);
         },
+        Math.min(heightOf, runs.tileHeight),
       );
+      if (tile !== undefined) {
+        paint.tiles.push(
+          xPixels,
+          topPixels + yPixels,
+          tile.u,
+          tile.v,
+          tile.width,
+          tile.height,
+          packedOf(ground),
+          0,
+        );
+      }
     }
     const { check } = inks;
     if (check !== undefined && !look.up) {
@@ -203,11 +196,13 @@ export function tileRowRecordOf({
       const ring = Math.max(1, Math.round(looks.hairline * scale));
       const edge = Math.max(1, Math.floor(scale + 1e-6));
       const checkSize = size + 2 * ring;
+      const checkHeight = Math.min(checkSize, runs.tileHeight);
       const tile = runs.painted(
         `tile-check|${size}|${ring}|${edge}|${checkKey(check)}`,
         checkSize,
         groundCss,
         (context) => drawCheck(context, check, size, ring, edge),
+        checkHeight,
       );
       if (tile !== undefined) {
         paint.tiles.push(
@@ -216,7 +211,7 @@ export function tileRowRecordOf({
           tile.u,
           tile.v,
           tile.width,
-          Math.min(checkSize, runs.tileHeight),
+          tile.height,
           packedOf(ground),
           opaqueTile,
         );
@@ -227,8 +222,13 @@ export function tileRowRecordOf({
       ground,
       markInk: looks.markInk,
       markGround: looks.markGround,
+      markTop: looks.markTop,
       markHeight: looks.markHeight,
     };
+    const textHeight = Math.min(
+      Math.ceil(looks.height * scale) + 1,
+      runs.tileHeight,
+    );
     const found: string[] = [];
     const room = tileLooks.width - 2 * tileLooks.padding;
     const measured = (text: string) =>
@@ -245,22 +245,16 @@ export function tileRowRecordOf({
       }
       const marks = shownRanges(ranges, text);
       found.push(...marks.map((range) => text.slice(range.start, range.end)));
-      putRun(
-        paint,
-        runs,
-        scale,
-        top,
-        { ...runLook, markTop: lineTop + looks.markTop },
-        {
-          text,
-          font,
-          x: (laidOut(x * scale) + view.shiftX) / scale,
-          baseline: lineTop + tileLooks.baseline,
-          inks: [{ start: 0, end: text.length, ink }],
-          marks,
-          spacing,
-        },
-      );
+      putRun(paint, runs, scale, top + lineTop, runLook, {
+        text,
+        font,
+        x: (laidOut(x * scale) + view.shiftX) / scale,
+        baseline: tileLooks.baseline,
+        inks: [{ start: 0, end: text.length, ink }],
+        marks,
+        spacing,
+        height: textHeight,
+      });
     };
     const extensionWidth = measured(look.extension);
     const cut = measured(look.base) + extensionWidth > room;

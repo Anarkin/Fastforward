@@ -14,6 +14,7 @@ import {
 interface PaintedCall {
   readonly key: string;
   readonly width: number;
+  readonly height: number | undefined;
   readonly fillRects: readonly (readonly [number, number, number, number])[];
   readonly translates: readonly (readonly [number, number])[];
   readonly scales: readonly (readonly [number, number])[];
@@ -22,21 +23,29 @@ interface PaintedCall {
 
 function fakeRuns(tileHeight: number) {
   const paintedCalls: PaintedCall[] = [];
+  const tileHeights: (number | undefined)[] = [];
   let nextU = 0;
   const runs = {
     tileHeight,
     measure: (text: string) => text.length * 8,
-    tile: (text: string) => {
+    tile: (
+      text: string,
+      _style?: unknown,
+      _offset?: number,
+      height?: number,
+    ) => {
+      tileHeights.push(height);
       const u = nextU;
       const width = text.length * 8 + 4;
       nextU += width;
-      return { u, v: 0, width };
+      return { u, v: 0, width, height: height ?? tileHeight };
     },
     painted: (
       key: string,
       width: number,
       _ground: string,
       paint: (context: OffscreenCanvasRenderingContext2D) => void,
+      height?: number,
     ) => {
       const fillRects: [number, number, number, number][] = [];
       const translates: [number, number][] = [];
@@ -68,16 +77,25 @@ function fakeRuns(tileHeight: number) {
       };
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       paint(context as unknown as OffscreenCanvasRenderingContext2D);
-      paintedCalls.push({ key, width, fillRects, translates, scales, strokes });
+      paintedCalls.push({
+        key,
+        width,
+        height,
+        fillRects,
+        translates,
+        scales,
+        strokes,
+      });
       const u = nextU;
       nextU += width;
-      return { u, v: 0, width };
+      return { u, v: 0, width, height: height ?? tileHeight };
     },
   };
   return {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     runs: runs as unknown as RunAtlas,
     paintedCalls,
+    tileHeights,
   };
 }
 
@@ -281,7 +299,7 @@ suite('Commander tile row records', () => {
       const looks = fakeLooks();
       const scale = 2;
       const tileHeight = Math.round(tileLooks.height * scale);
-      const { runs, paintedCalls } = fakeRuns(tileHeight);
+      const { runs, paintedCalls, tileHeights } = fakeRuns(tileHeight);
       const top = 30;
       const view = fakeView(runs, scale);
       const picture = {
@@ -326,7 +344,19 @@ suite('Commander tile row records', () => {
       const checkPaint = paintedCalls.find((call) =>
         call.key.startsWith('tile-check|'),
       );
+      const picturePaint = paintedCalls.find((call) =>
+        call.key.startsWith('picture|'),
+      );
       assert.ok(checkPaint !== undefined);
+      assert.ok(picturePaint !== undefined);
+      assert.strictEqual(picturePaint.height, 200);
+      assert.strictEqual(checkPaint.height, 28);
+      assert.ok(
+        tileHeights.length > 0 &&
+          tileHeights.every(
+            (height) => height !== undefined && height < tileHeight,
+          ),
+      );
       const ring = Math.max(1, Math.round(looks.hairline * scale));
       const size = Math.round(tileLooks.check.width * scale);
       const edge = Math.max(1, Math.floor(scale + 1e-6));

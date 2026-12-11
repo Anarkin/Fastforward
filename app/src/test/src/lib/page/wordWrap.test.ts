@@ -132,6 +132,18 @@ suite('Word wrap', () => {
     assert.deepStrictEqual(wrapStarts('a😀😀', 2), [0, 1, 3]);
   });
 
+  test('splits extending invisible format characters across wrapped rows so long runs of invisibles do not overflow off-canvas', () => {
+    const measured = drawnAs({});
+    assert.deepStrictEqual(
+      wrapStarts(`a${'\u200C'.repeat(9)}`, 4, 0, measured),
+      [0, 4, 8],
+    );
+    assert.deepStrictEqual(
+      wrapStarts(`a${'\u{E0100}'.repeat(6)}`, 3, 0, measured),
+      [0, 5, 11],
+    );
+  });
+
   test('draws a tab to the next stop of four columns', () => {
     assert.strictEqual(wrappedLines('\tab', 6), 1);
     assert.strictEqual(wrappedLines('a\tbcd', 6), 2);

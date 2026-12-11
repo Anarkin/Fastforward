@@ -14,6 +14,7 @@ import {
   lineScaleOf,
   rowsOfLine,
 } from '../../../../../components/viewer/page/lineScale';
+import { pagedCellSpan } from '../../../../../components/viewer/page/textSideways';
 
 function unevenLines(): { readonly starts: number[]; readonly size: number } {
   const starts: number[] = [];
@@ -291,5 +292,29 @@ suite('Commander viewer', () => {
       refill: false,
     });
     assert.strictEqual(scrolled({ rows: [], top: 0 }, 1, 10, 0), undefined);
+  });
+
+  test('clamps unwrapped horizontal overscan to stay within the 8192 px canvas limit at high zoom and DPI while covering the sideways step window', () => {
+    const span = pagedCellSpan({
+      whole: true,
+      across: 64,
+      shownColumns: 140,
+      width: 500,
+      char: 23.5,
+      ratio: 2,
+    });
+    assert.ok(span.columns * Math.round(23.5 * 2) <= 8192);
+    assert.ok(span.first <= 64);
+    assert.ok(span.first + span.columns >= 64 + 140 + 31);
+
+    const normal = pagedCellSpan({
+      whole: true,
+      across: 100,
+      shownColumns: 80,
+      width: 500,
+      char: 7,
+      ratio: 1,
+    });
+    assert.deepStrictEqual(normal, { first: 36, columns: 208 });
   });
 });

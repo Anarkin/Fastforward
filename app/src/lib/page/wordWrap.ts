@@ -1,4 +1,5 @@
 import { tabCode } from '../shared/characterCodes';
+import { invisibleParts } from './invisibles';
 import {
   asciiBreakAt,
   clusterBoundaries,
@@ -132,14 +133,32 @@ function clustersOf(text: string, widths: TextWidths): Cluster[] {
       const stretch = text.slice(start, at);
       const boundaries = clusterBoundaries(stretch);
       for (let index = 1; index < boundaries.length; index++) {
+        const segmentStart = start + boundaries[index - 1];
         const segment = stretch.slice(boundaries[index - 1], boundaries[index]);
-        clusters.push({
-          start: start + boundaries[index - 1],
-          text: segment,
-          columns: nonAscii.test(segment)
-            ? widths.of(segment) / widths.char
-            : segment.length,
-        });
+        const parts = nonAscii.test(segment)
+          ? invisibleParts(segment)
+          : undefined;
+        if (parts === undefined) {
+          clusters.push({
+            start: segmentStart,
+            text: segment,
+            columns: nonAscii.test(segment)
+              ? widths.of(segment) / widths.char
+              : segment.length,
+          });
+        } else {
+          let offset = segmentStart;
+          for (const part of parts) {
+            clusters.push({
+              start: offset,
+              text: part.text,
+              columns: nonAscii.test(part.text)
+                ? widths.of(part.text) / widths.char
+                : part.text.length,
+            });
+            offset += part.text.length;
+          }
+        }
       }
     }
     start = at;

@@ -45,7 +45,7 @@ import type { TextLook } from '../../../components/cells/page/textCells';
 import { fontDotLook } from '../../../lib/page/dotLook';
 import { lineHeightOf } from '../../../lib/page/lineHeight';
 import {
-  elementWidths,
+  textWidths,
   withTabSize,
   fontOf,
   spacingOf,
@@ -111,7 +111,15 @@ class EditorCells implements SurfacePart {
   private cells: CellView | undefined;
   private drawn: Windowed | undefined;
   private painted: Painted | undefined;
-  private widths: TextWidths | undefined;
+  private widths:
+    | {
+        readonly char: number;
+        readonly family: string;
+        readonly spacing: number;
+        readonly tabSize: number | undefined;
+        readonly value: TextWidths;
+      }
+    | undefined;
   private marked:
     | { readonly stamp: readonly unknown[]; readonly lines: LinesMarked }
     | undefined;
@@ -251,22 +259,28 @@ class EditorCells implements SurfacePart {
     }
     this.drawn = drawn;
     const tabSize = drawnTabSize(view.state);
+    const family = fontOf(view.contentDOM);
+    const spacing = spacingOf(view.contentDOM);
     if (
       this.widths === undefined ||
       this.widths.char !== char ||
+      this.widths.family !== family ||
+      this.widths.spacing !== spacing ||
       this.widths.tabSize !== tabSize
     ) {
-      const measured = elementWidths(view.contentDOM, this.table);
-      this.widths =
-        measured === undefined ? undefined : withTabSize(measured, tabSize);
+      this.widths = {
+        char,
+        family,
+        spacing,
+        tabSize,
+        value: withTabSize(
+          textWidths(char, family, spacing, this.table),
+          tabSize,
+        ),
+      };
     }
-    const { widths } = this;
-    if (widths === undefined) {
-      this.left();
-      return;
-    }
-    const family = fontOf(view.contentDOM);
-    const font = { char, family, spacing: spacingOf(view.contentDOM) };
+    const widths = this.widths.value;
+    const font = { char, family, spacing };
     const dotLook = fontDotLook(family, char, 1 / ratio);
     const generation = gpuGeneration();
     const key = viewKey({ font, dotLook }, ratio, generation);

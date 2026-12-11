@@ -15,7 +15,11 @@ import type {
 } from '../../../components/cells/page/cellPainting';
 import { seenRows, type SeenRow } from '../../../components/cells/page/seen';
 import { attachSeenProbe } from '../../../lib/page/seenProbes';
-import { CellView, viewKey } from '../../../components/cells/page/cellView';
+import {
+  CellView,
+  mostCanvas,
+  viewKey,
+} from '../../../components/cells/page/cellView';
 import {
   cellWindow,
   holds,
@@ -261,7 +265,18 @@ export class CodeCells {
       this.view.refocusDrag();
       return;
     }
-    const drawn = cellWindow(block, cell, sight, margin);
+    const ratio = devicePixelRatio;
+    const limit = {
+      rows: Math.max(
+        1,
+        Math.floor(mostCanvas / Math.max(1, Math.ceil(cell.rowHeight * ratio))),
+      ),
+      columns: Math.max(
+        1,
+        Math.floor(mostCanvas / Math.max(1, Math.ceil(cell.advance * ratio))),
+      ),
+    };
+    const drawn = cellWindow(block, cell, sight, margin, limit);
     if (drawn === undefined) {
       this.left();
       return;

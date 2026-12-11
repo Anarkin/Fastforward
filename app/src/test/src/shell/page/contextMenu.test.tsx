@@ -186,4 +186,20 @@ suite('Context menu', () => {
       300,
     );
   });
+
+  test('enables whole-row scrolling on context menus with submenus, adding scrolls only when not filtered so filtered-menu keeps its own max-height', async () => {
+    await opened({ x: 0, y: 0, items: places }, async (main) => {
+      const menu = main.querySelector<HTMLElement>('.context-menu');
+      assert.ok(menu?.classList.contains('scrolls'));
+      assert.ok(!menu?.classList.contains('filtered-menu'));
+    });
+    await opened(
+      { x: 0, y: 0, items: places, filtered: true },
+      async (main) => {
+        const menu = main.querySelector<HTMLElement>('.context-menu');
+        assert.ok(menu?.classList.contains('filtered-menu'));
+        assert.ok(!menu?.classList.contains('scrolls'));
+      },
+    );
+  });
 });

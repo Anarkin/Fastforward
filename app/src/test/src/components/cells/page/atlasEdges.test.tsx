@@ -402,4 +402,81 @@ suite('WebGPU atlas, surface, font, and run-text edge cases', () => {
       });
     }
   });
+
+  test('packs compact text, check, and picture tiles onto height-matched shelves in RunAtlas without overflowing on dense thumbnail grids and uploads dirty horizontal subrects', () => {
+    const recorded = recordedOffscreen((text) => text.length * 8);
+    vi.stubGlobal('OffscreenCanvas', recorded.Offscreen);
+    const uploads: {
+      readonly sourceOrigin: readonly number[] | undefined;
+      readonly destOrigin: readonly number[];
+      readonly size: readonly number[];
+    }[] = [];
+    const device = fakeGpuDevice(4096);
+    Reflect.set(
+      device.queue,
+      'copyExternalImageToTexture',
+      (
+        source: GPUCopyExternalImageSourceInfo,
+        dest: GPUCopyExternalImageDestInfo,
+        copySize: GPUExtent3D | Iterable<number>,
+      ) => {
+        uploads.push({
+          sourceOrigin: Array.isArray(source.origin)
+            ? source.origin
+            : undefined,
+          destOrigin: Array.isArray(dest.origin) ? dest.origin : [0, 0],
+          size: Array.isArray(copySize) ? copySize : [0, 0],
+        });
+      },
+    );
+
+    const atlas = new RunAtlas(device, 428);
+    for (let card = 0; card < 60; card += 1) {
+      const pic = atlas.painted(
+        `pic-${card}`,
+        288,
+        'rgb(0 0 0)',
+        () => {},
+        200,
+      );
+      assert.ok(pic !== undefined, `picture ${card} should fit`);
+      assert.strictEqual(pic.height, 200);
+      const check = atlas.painted(
+        `check-${card % 4}`,
+        28,
+        'rgb(0 0 0)',
+        () => {},
+        28,
+      );
+      assert.ok(check !== undefined, `check ${card} should fit`);
+      assert.strictEqual(check.height, 28);
+      for (const label of [
+        `photo_${card}`,
+        '.png',
+        `${card + 1} KB`,
+        `2026-01-${String((card % 28) + 1).padStart(2, '0')}`,
+      ]) {
+        const textTile = atlas.tile(
+          label,
+          {
+            key: 'text',
+            font: '24px sans-serif',
+            ink: 'rgb(255 255 255)',
+            ground: 'rgb(0 0 0)',
+            baseline: 28,
+          },
+          0,
+          40,
+        );
+        assert.ok(textTile !== undefined, `text ${label} should fit`);
+        assert.strictEqual(textTile.height, 40);
+      }
+    }
+    atlas.flush();
+    assert.strictEqual(atlas.full, false);
+    assert.ok(
+      uploads.some((u) => (u.sourceOrigin?.[0] ?? 0) > 0 && u.size[0] < 4096),
+      'switching back to a partially filled shelf must upload only the newly painted horizontal span',
+    );
+  });
 });

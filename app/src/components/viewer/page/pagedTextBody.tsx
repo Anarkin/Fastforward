@@ -25,7 +25,7 @@ import { textMarks } from './markPieces';
 import { textEnds, textThumb } from './textScroll';
 import { CellRows } from './cellRows';
 import { usePagedTextRows } from './pagedRows';
-import { steppedColumn, useSideways } from './textSideways';
+import { pagedCellSpan, steppedColumn, useSideways } from './textSideways';
 export { steppedColumn };
 import { segmentsFrom } from './textColors';
 import {
@@ -35,7 +35,6 @@ import {
 } from './pagedText';
 import { wholeFile } from './wholeFile';
 
-const cellMargin = 64;
 const aheadScreens = 3;
 const noCopy = () => undefined;
 
@@ -225,13 +224,14 @@ export function PagedTextBody({
         );
   const shownColumns =
     columns !== undefined && Number.isFinite(columns) ? columns : 0;
-  const firstCell = whole ? Math.max(0, across - cellMargin) : 0;
-  const lastCell = whole
-    ? Math.min(
-        across + shownColumns + cellMargin,
-        Math.max(width ?? 0, shownColumns),
-      )
-    : shownColumns + 2;
+  const { first: firstCell, columns: cellColumns } = pagedCellSpan({
+    whole,
+    across,
+    shownColumns,
+    width,
+    char: font.char,
+    ratio: devicePixelRatio,
+  });
 
   return (
     <ScrollBody
@@ -296,7 +296,7 @@ export function PagedTextBody({
           onKept={onKeptSelection}
           move={move}
           first={firstCell}
-          columns={Math.max(1, lastCell - firstCell)}
+          columns={cellColumns}
           allAsked={allAsked}
           all={all}
           onCopiedAll={() => copyWhole('text', encoding)}

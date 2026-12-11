@@ -70,4 +70,27 @@ suite('Cells of a block in sight', () => {
       false,
     );
   });
+
+  test('clamps overscan margins against a maximum row and column limit so zoomed HiDPI blocks never exceed GPU texture limits', () => {
+    const largeCell = { advance: 23.5, rowHeight: 57 };
+    const viewport = { left: 0, top: 0, right: 1128, bottom: 1425 };
+    const bounded = cellWindow(
+      { left: -2350, top: -2850, rows: 200, columns: 400 },
+      largeCell,
+      viewport,
+      { rows: 24, columns: 48 },
+      { rows: 71, columns: 174 },
+    );
+    assert.ok(bounded !== undefined);
+    assert.ok(bounded.rows <= 71, String(bounded.rows));
+    assert.ok(bounded.columns <= 174, String(bounded.columns));
+    assert.ok(
+      holds(
+        bounded,
+        { left: -2350, top: -2850, rows: 200, columns: 400 },
+        largeCell,
+        viewport,
+      ),
+    );
+  });
 });

@@ -128,6 +128,8 @@ interface Metrics {
   readonly rowHeight: number;
   readonly columns: number | undefined;
   readonly ratio: number;
+  readonly clientWidth: number;
+  readonly clientHeight: number;
 }
 
 const surfaceClass = 'editor-surface';
@@ -391,7 +393,9 @@ export class EditorSurface {
       before?.char !== now?.char ||
       before?.rowHeight !== now?.rowHeight ||
       before?.columns !== now?.columns ||
-      before?.ratio !== now?.ratio;
+      before?.ratio !== now?.ratio ||
+      before?.clientWidth !== now?.clientWidth ||
+      before?.clientHeight !== now?.clientHeight;
     if (before?.columns !== now?.columns || widths !== this.measured) {
       this.index = new RowIndex(
         now?.columns === undefined
@@ -437,6 +441,8 @@ export class EditorSurface {
           )
         : undefined,
       ratio,
+      clientWidth: this.scrollDOM.clientWidth,
+      clientHeight: this.scrollDOM.clientHeight,
     };
   }
 

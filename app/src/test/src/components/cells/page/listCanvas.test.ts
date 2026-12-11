@@ -187,4 +187,39 @@ suite('List canvas', () => {
       [0, 20, 40, 0, 16, 18, 0xff111111, 0],
     ]);
   });
+
+  test('flushes and draws what fit when a fresh-atlas retry still overflows instead of leaving the canvas blank', () => {
+    const events: string[] = [];
+    const list = new ListCanvas<RowRecord>('list-canvas');
+    const runs = {
+      generation: 0,
+      full: true,
+      flush: () => events.push('flush'),
+      reset: () => {
+        events.push('reset');
+        runs.generation += 1;
+        runs.full = false;
+      },
+    };
+    const frame = { reset: () => {}, rect: () => {}, tile: () => {} };
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const view = {
+      cells: {
+        frame,
+        under: frame,
+        shaped: () => {},
+        draw: () => events.push('draw'),
+      },
+      runs,
+      originPixels: 0,
+    } as unknown as ListView;
+    const row = rowOf('dense');
+
+    assert.strictEqual(list.present(view, shown(row), 'k'), 'full');
+    assert.deepStrictEqual(events, ['reset']);
+
+    runs.full = true;
+    assert.strictEqual(list.present(view, shown(row), 'k'), 'drawn');
+    assert.deepStrictEqual(events, ['reset', 'flush', 'draw', 'reset']);
+  });
 });

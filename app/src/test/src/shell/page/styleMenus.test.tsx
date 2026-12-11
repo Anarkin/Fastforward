@@ -304,7 +304,7 @@ suite('Style', () => {
     );
   });
 
-  test('keeps a context menu within the window, scrolling one taller than it, as the repositories may be, unless it opens submenus, which scrolling would cut off', () => {
+  test('keeps every context menu within the window, scrolling one taller than it even when it opens fixed submenus, and keeps a filtered context menu capped at its filter height', () => {
     looks(withClass(rendered(<ContextMenuShown />), 'context-menu'), {
       'box-sizing': 'border-box',
       'max-height': '100vh',
@@ -324,7 +324,32 @@ suite('Style', () => {
         ),
         'context-menu',
       ),
-      { 'max-height': undefined, 'overflow-y': undefined },
+      {
+        'box-sizing': 'border-box',
+        'max-height': '100vh',
+        'overflow-y': 'auto',
+      },
+    );
+    looks(
+      withClass(
+        rendered(
+          <ContextMenu
+            menu={{
+              x: 0,
+              y: 0,
+              filtered: true,
+              items: [{ label: 'Bookmark', submenu: [{ label: 'main' }] }],
+            }}
+            onClose={noop}
+          />,
+        ),
+        'context-menu',
+      ),
+      {
+        'box-sizing': 'border-box',
+        'max-height': 'min(480px, 70vh)',
+        'overflow-y': 'auto',
+      },
     );
   });
 

@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { MenuItems } from '../../lib/page/menuItems';
 import {
   menuRows,
-  menuScrolls,
   onMenuKeyDown,
   useMenuFocus,
 } from '../../lib/page/menuControls';
@@ -30,7 +29,6 @@ export function ContextMenu({
   const scrolling = useShell((state) => state.scrolling);
   const filtered = menu.filtered === true;
   const search = useMenuSearch(menu.items);
-  const scrolled = menuScrolls(menu.items);
   const [position, setPosition] = useState<Position>({
     left: menu.x,
     top: menu.y,
@@ -56,12 +54,12 @@ export function ContextMenu({
 
   useDismiss(element, onClose, { onScroll: true, ignore: menu.trigger });
   useMenuFocus(element, true, filtered ? search.input : undefined);
-  useWholeRows(element, scrolled ? menuRows : undefined, scrolling, 'children');
+  useWholeRows(element, menuRows, scrolling, 'children');
 
   return (
     <div
       ref={element}
-      className={`menu context-menu${scrolled ? ' scrolls' : ''}${filtered ? ' filtered-menu' : ''}${className === undefined ? '' : ` ${className}`}`}
+      className={`menu context-menu${filtered ? ' filtered-menu' : ' scrolls'}${className === undefined ? '' : ` ${className}`}`}
       role="menu"
       style={position}
       onContextMenu={(event) => event.preventDefault()}
