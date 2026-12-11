@@ -1,20 +1,25 @@
 import * as assert from 'node:assert';
-import createDOMPurify from 'dompurify';
 import { JSDOM } from 'jsdom';
 import markdownIt from 'markdown-it';
-import { afterAll, suite, test } from 'vitest';
+import { afterAll, beforeAll, suite, test } from 'vitest';
 import { strings } from '../../../../../lib/shared/strings';
 import { markdownRenderer } from '../../../../../tools/viewer/page/markdownRender';
 import { characterTipText } from '../../../../../components/cells/page/characterNames';
 
 const { window } = new JSDOM('');
-const render = markdownRenderer(createDOMPurify(window), markdownIt);
+let createDOMPurify: (typeof import('dompurify'))['default'];
+let render: ReturnType<typeof markdownRenderer>;
 const noImages = () => undefined;
 
 const sign = (real: string) =>
   `<span class="control-character" data-real="${real}" data-tip="${characterTipText(real)}" data-tip-character="">${strings.symbols.invisible}</span>`;
 
 suite('Markdown', () => {
+  beforeAll(async () => {
+    ({ default: createDOMPurify } = await import('dompurify'));
+    render = markdownRenderer(createDOMPurify(window), markdownIt);
+  });
+
   afterAll(() => window.close());
 
   test('renders what GitHub renders: tables, strikethrough, links and task lists', () => {

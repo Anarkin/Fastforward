@@ -1,8 +1,7 @@
 import * as assert from 'node:assert';
-import createDOMPurify from 'dompurify';
 import { JSDOM } from 'jsdom';
 import markdownIt from 'markdown-it';
-import { afterAll, suite, test } from 'vitest';
+import { afterAll, beforeAll, suite, test } from 'vitest';
 import { documentImagePath } from '../../../../../tools/viewer/page/documentImages';
 import {
   showBlocks,
@@ -11,7 +10,7 @@ import {
 import { markdownRenderer } from '../../../../../tools/viewer/page/markdownRender';
 
 const { window } = new JSDOM('');
-const render = markdownRenderer(createDOMPurify(window), markdownIt);
+let render: ReturnType<typeof markdownRenderer>;
 const noImages = () => undefined;
 
 const diagramAround = (paragraph: string) =>
@@ -21,6 +20,11 @@ const diagramAround = (paragraph: string) =>
   );
 
 suite('Markdown blocks', () => {
+  beforeAll(async () => {
+    const { default: createDOMPurify } = await import('dompurify');
+    render = markdownRenderer(createDOMPurify(window), markdownIt);
+  });
+
   afterAll(() => window.close());
 
   test('loads the images of a document again in place for each version of the working tree, its text left as it is, so an image stays shown until it loads again', () => {

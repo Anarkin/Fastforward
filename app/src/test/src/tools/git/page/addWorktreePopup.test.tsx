@@ -1,7 +1,6 @@
 import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import { describe, test } from 'vitest';
 import { strings } from '../../../../../lib/shared/strings';
 import { AddWorktreePopup } from '../../../../../tools/git/page/addWorktreePopup';
@@ -15,7 +14,13 @@ import type {
 
 const hash = 'abcdef1234567890abcdef1234567890abcdef12';
 
-function withDom(run: (dom: JSDOM, main: HTMLElement) => void): void {
+async function withDom(
+  run: (
+    dom: JSDOM,
+    main: HTMLElement,
+    createRoot: (typeof import('react-dom/client'))['createRoot'],
+  ) => void,
+): Promise<void> {
   const dom = new JSDOM('<!doctype html><main></main>');
   const globals = {
     window: dom.window,
@@ -30,11 +35,13 @@ function withDom(run: (dom: JSDOM, main: HTMLElement) => void): void {
   );
   Object.assign(globalThis, globals);
   try {
+    const { createRoot } = await import('react-dom/client');
     const main = dom.window.document.querySelector('main');
     assert.ok(main);
-    run(dom, main);
+    run(dom, main, createRoot);
   } finally {
     Object.assign(globalThis, saved);
+    dom.window.close();
   }
 }
 
@@ -68,7 +75,7 @@ function makeStore(posted: GitToHost[], refs: readonly RefInfo[]) {
 }
 
 describe('AddWorktreePopup', () => {
-  test('defaults to Existing branch for an unused local branch and submits existing mode', () => {
+  test('defaults to Existing branch for an unused local branch and submits existing mode', async () => {
     const posted: GitToHost[] = [];
     const store = makeStore(posted, [
       { kind: 'branch', name: 'main', commit: hash },
@@ -80,7 +87,7 @@ describe('AddWorktreePopup', () => {
       refKind: 'branch',
       branchInUse: false,
     };
-    withDom((dom, main) => {
+    await withDom((dom, main, createRoot) => {
       const root = createRoot(main);
       act(() => {
         root.render(
@@ -118,13 +125,13 @@ describe('AddWorktreePopup', () => {
     });
   });
 
-  test('disables Existing branch when in use and tracks remote branches in New branch mode', () => {
+  test('disables Existing branch when in use and tracks remote branches in New branch mode', async () => {
     const posted: GitToHost[] = [];
     const store = makeStore(posted, [
       { kind: 'branch', name: 'main', commit: hash },
       { kind: 'remote', name: 'origin/pr-42', commit: hash, remote: 'origin' },
     ]);
-    withDom((dom, main) => {
+    await withDom((dom, main, createRoot) => {
       const root = createRoot(main);
       act(() => {
         root.render(
@@ -209,12 +216,12 @@ describe('AddWorktreePopup', () => {
     });
   });
 
-  test('supports Detached HEAD mode and updates folder on worktreeFolder message', () => {
+  test('supports Detached HEAD mode and updates folder on worktreeFolder message', async () => {
     const posted: GitToHost[] = [];
     const store = makeStore(posted, [
       { kind: 'branch', name: 'main', commit: hash },
     ]);
-    withDom((dom, main) => {
+    await withDom((dom, main, createRoot) => {
       const root = createRoot(main);
       act(() => {
         root.render(

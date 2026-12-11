@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test } from 'vitest';
 import { VideoPane } from '../../../../../tools/viewer/page/videoView';
@@ -57,14 +57,17 @@ suite('VideoPane', () => {
       Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
     );
     Object.assign(globalThis, globals);
-    const host = dom.window.document.querySelector('main');
-    assert.ok(host !== null);
-    const root = createRoot(host);
-    const shown: number[] = [];
-    const loadedSizes: { width: number; height: number }[] = [];
+    let root: Root | undefined;
     try {
+      const { createRoot } = await import('react-dom/client');
+      const host = dom.window.document.querySelector('main');
+      assert.ok(host !== null);
+      const mountedRoot = createRoot(host);
+      root = mountedRoot;
+      const shown: number[] = [];
+      const loadedSizes: { width: number; height: number }[] = [];
       await act(async () => {
-        root.render(
+        mountedRoot.render(
           <VideoPane
             url="/viewer-file?tab=1&file=clip.mp4&version=v1"
             sizing={{
@@ -102,11 +105,17 @@ suite('VideoPane', () => {
       assert.deepStrictEqual(loadedSizes, [{ width: 16, height: 16 }]);
       assert.deepStrictEqual(shown, [1]);
     } finally {
-      await act(async () => {
-        root.unmount();
-      });
-      Object.assign(globalThis, saved);
-      dom.window.close();
+      try {
+        if (root !== undefined) {
+          const mountedRoot = root;
+          await act(async () => {
+            mountedRoot.unmount();
+          });
+        }
+      } finally {
+        Object.assign(globalThis, saved);
+        dom.window.close();
+      }
     }
   });
 });

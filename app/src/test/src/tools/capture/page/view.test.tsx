@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test } from 'vitest';
 import { setKeyPlatform, usesMacKeys } from '../../../../../lib/shared/keymap';
@@ -431,23 +431,26 @@ suite('Capture overlay store, recorder format selection, and view', () => {
       Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
     );
     Object.assign(globalThis, globals);
-    const host = dom.window.document.querySelector('main');
-    assert.ok(host !== null);
-    const root = createRoot(host);
-    const mountedStore = createOverlayStore();
-    mountedStore.setState({
-      phase: 'dragging',
-      init: {
-        ...sampleInit,
-        scaleFactor: 1.25,
-        physicalWidth: 2400,
-        physicalHeight: 1350,
-      },
-      rect: { left: 1905, top: 150, width: 11, height: 5 },
-    });
+    let root: Root | undefined;
     try {
+      const { createRoot } = await import('react-dom/client');
+      const host = dom.window.document.querySelector('main');
+      assert.ok(host !== null);
+      const mountedRoot = createRoot(host);
+      root = mountedRoot;
+      const mountedStore = createOverlayStore();
+      mountedStore.setState({
+        phase: 'dragging',
+        init: {
+          ...sampleInit,
+          scaleFactor: 1.25,
+          physicalWidth: 2400,
+          physicalHeight: 1350,
+        },
+        rect: { left: 1905, top: 150, width: 11, height: 5 },
+      });
       await act(async () => {
-        root.render(
+        mountedRoot.render(
           <OverlayView
             store={mountedStore}
             bridge={{
@@ -490,7 +493,7 @@ suite('Capture overlay store, recorder format selection, and view', () => {
       setKeyPlatform('win32');
       try {
         await act(async () => {
-          root.render(
+          mountedRoot.render(
             <OverlayView
               store={hotkeyStore}
               bridge={{
@@ -637,9 +640,12 @@ suite('Capture overlay store, recorder format selection, and view', () => {
       }
     } finally {
       try {
-        await act(async () => {
-          root.unmount();
-        });
+        if (root !== undefined) {
+          const mountedRoot = root;
+          await act(async () => {
+            mountedRoot.unmount();
+          });
+        }
       } finally {
         Object.assign(globalThis, saved);
         dom.window.close();
