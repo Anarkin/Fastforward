@@ -47,7 +47,7 @@ import { windowPixels } from './windowPixels';
 import { windowsScreenCapture } from './windowsScreenCrop';
 
 const ipcChannel = 'captureMessage';
-const shutterFinishMs = 260;
+const shutterFinishMs = 530;
 
 function defaultHotkeyFor(
   platform: NodeJS.Platform,
@@ -70,6 +70,7 @@ interface ShutteringOverlay {
   readonly excludedFromCapture: boolean;
   readonly canReuse: boolean;
   readonly timer: ReturnType<typeof setTimeout>;
+  readonly done: () => void;
 }
 
 export function captureToolOf({
@@ -320,8 +321,10 @@ export function captureToolOf({
         idleOverlay = undefined;
       }
       if (shutteringOverlay?.window === overlay) {
-        clearTimeout(shutteringOverlay.timer);
+        const existing = shutteringOverlay;
         shutteringOverlay = undefined;
+        clearTimeout(existing.timer);
+        existing.done();
       }
       if (activeOverlay?.window === overlay) {
         const closedHandlers = activeOverlay.handlers;
@@ -341,6 +344,7 @@ export function captureToolOf({
     shutteringOverlay = undefined;
     if (existing !== undefined) {
       clearTimeout(existing.timer);
+      existing.done();
       if (destroyWindow && !existing.window.isDestroyed()) {
         existing.window.destroy();
       }
@@ -352,6 +356,7 @@ export function captureToolOf({
       const existing = shutteringOverlay;
       shutteringOverlay = undefined;
       clearTimeout(existing.timer);
+      existing.done();
       if (!existing.window.isDestroyed()) {
         if (existing.canReuse) {
           existing.window.hide();
@@ -580,18 +585,18 @@ export function captureToolOf({
         },
         playShutter: () => {
           if (finished) {
-            return;
+            return Promise.resolve();
           }
           finished = true;
           if (activeOverlay?.window === overlay) {
             activeOverlay = undefined;
           }
           if (overlay.isDestroyed()) {
-            return;
+            return Promise.resolve();
           }
           if (shuttingDown || quitGuard.quits) {
             overlay.destroy();
-            return;
+            return Promise.resolve();
           }
           clearShutteringOverlay(true);
           overlay.setIgnoreMouseEvents(true);
@@ -600,12 +605,14 @@ export function captureToolOf({
           if (!overlay.isVisible()) {
             overlay.showInactive();
           }
+          const doneGate = Promise.withResolvers<void>();
           const canReuse = !active.recording && !active.mediaGranted;
           const timer = setTimeout(() => {
             if (shutteringOverlay?.window === overlay) {
               shutteringOverlay = undefined;
             }
             recycleOrDestroy(canReuse);
+            doneGate.resolve();
           }, shutterFinishMs);
           timer.unref?.();
           shutteringOverlay = {
@@ -613,7 +620,9 @@ export function captureToolOf({
             excludedFromCapture: entry.excludedFromCapture,
             canReuse,
             timer,
+            done: doneGate.resolve,
           };
+          return doneGate.promise;
         },
         startRecording: () => {
           active.recording = true;
@@ -717,7 +726,12 @@ export function captureToolOf({
         app.focus({ steal: true });
       }
     },
-    openInPaint: (bytes) => paintTool.openCapture(bytes),
+    openInPaint: (bytes) => {
+      if (shuttingDown || quitGuard.quits) {
+        return Promise.resolve();
+      }
+      return paintTool.openCapture(bytes);
+    },
     copyToClipboard: (bytes) =>
       writeClipboardImage(bytes, { trustedPng: true }),
     log,

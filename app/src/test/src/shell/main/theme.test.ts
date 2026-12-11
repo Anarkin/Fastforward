@@ -107,6 +107,7 @@ suite('Theme', () => {
         'rgba(0, 0, 0, 0.22)',
         'rgba(0, 0, 0, 0.16)',
         'rgba(0, 0, 0, 0.2)',
+        'rgba(0, 0, 0, 0.65)',
       ],
       'components/cells/page/cellColors.ts': ['rgb(${red} ${green} ${blue})'],
       'components/syntax/page/engine.ts': ['#000000', '#ffffff'],

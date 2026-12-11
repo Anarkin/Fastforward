@@ -39,21 +39,47 @@ html.capture-overlay body {
   pointer-events: none;
 }
 
-.capture-selection.recording {
-  box-shadow: 0 0 0 var(--popup-edge) var(--color-focus);
+.capture-selection.choosing,
+.capture-selection.recording,
+.capture-selection.capturing,
+.capture-selection.shutter {
+  box-shadow:
+    0 0 0 var(--popup-edge) var(--color-focus),
+    0 0 0 9999px var(--backdrop-strong);
+}
+
+.capture-selection.choosing {
+  transition: box-shadow 120ms ease-out;
 }
 
 .capture-selection.capturing {
-  box-shadow: 0 0 0 var(--popup-edge) var(--color-focus);
   animation: capture-waiting 600ms ease-in-out 80ms infinite alternate;
 }
 
 .capture-selection.shutter {
-  background: color-mix(in srgb, var(--color-foreground) 32%, transparent);
-  box-shadow:
-    0 0 0 var(--popup-edge) var(--color-focus),
-    inset 0 0 0 1px color-mix(in srgb, var(--color-foreground) 72%, transparent);
-  animation: capture-shutter 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  overflow: hidden;
+  animation: capture-shutter-frame 500ms linear forwards;
+  will-change: opacity;
+}
+
+.capture-curtain {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--backdrop-strong);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.capture-curtain.top {
+  top: 0;
+  transform: translate3d(0, -100%, 0);
+  animation: capture-curtain-top 500ms linear forwards;
+}
+
+.capture-curtain.bottom {
+  transform: translate3d(0, 100%, 0);
+  animation: capture-curtain-bottom 500ms linear forwards;
 }
 
 @keyframes capture-waiting {
@@ -65,31 +91,62 @@ html.capture-overlay body {
   }
 }
 
-@keyframes capture-shutter {
-  0% {
+@keyframes capture-shutter-frame {
+  0%,
+  80% {
     opacity: 1;
-    transform: scale(0.994);
-    background: color-mix(in srgb, var(--color-foreground) 36%, transparent);
-  }
-  28% {
-    opacity: 1;
-    transform: scale(1);
-    background: color-mix(in srgb, var(--color-focus) 20%, transparent);
   }
   100% {
     opacity: 0;
-    transform: scale(1);
-    background: transparent;
+  }
+}
+
+@keyframes capture-curtain-top {
+  0% {
+    transform: translate3d(0, -100%, 0);
+    animation-timing-function: cubic-bezier(0.32, 0, 0.72, 1);
+  }
+  40%,
+  54% {
+    transform: translate3d(0, 0, 0);
+    animation-timing-function: cubic-bezier(0.2, 0.85, 0.3, 1);
+  }
+  100% {
+    transform: translate3d(0, -100%, 0);
+  }
+}
+
+@keyframes capture-curtain-bottom {
+  0% {
+    transform: translate3d(0, 100%, 0);
+    animation-timing-function: cubic-bezier(0.32, 0, 0.72, 1);
+  }
+  40%,
+  54% {
+    transform: translate3d(0, 0, 0);
+    animation-timing-function: cubic-bezier(0.2, 0.85, 0.3, 1);
+  }
+  100% {
+    transform: translate3d(0, 100%, 0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .capture-selection.choosing {
+    transition: none;
+  }
+
   .capture-selection.capturing {
     animation: none;
   }
 
   .capture-selection.shutter {
+    background: var(--backdrop-strong);
     animation-name: capture-shutter-reduced;
+  }
+
+  .capture-curtain {
+    display: none;
   }
 
   @keyframes capture-shutter-reduced {

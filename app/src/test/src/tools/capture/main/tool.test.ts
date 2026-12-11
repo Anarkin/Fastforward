@@ -482,10 +482,12 @@ suite('CaptureTool', () => {
     assert.strictEqual(quitCalled, 1);
   });
 
-  test('switches overlay to capturing immediately, uses fast captureToClipboard, plays shutter on success, and closes without shutter on failure', async () => {
+  test('switches overlay to capturing immediately, uses fast captureToClipboard, waits for shutter before opening Paint without blocking clipboard re-entry, and closes without shutter on failure', async () => {
     const events: string[] = [];
     let shouldFail = false;
     let activeHandlers: OverlayHandlers | undefined;
+    const currentHandlers = (): OverlayHandlers | undefined => activeHandlers;
+    let finishShutter: (() => void) | undefined;
     const tool = new CaptureTool({
       settings: () => ({ enabled: true, shortcut: 'Ctrl+Í' }),
       hotkey: undefined,
@@ -499,6 +501,13 @@ suite('CaptureTool', () => {
             playShutter: () => {
               events.push('playShutter');
               activeHandlers = undefined;
+              return new Promise<void>((resolve) => {
+                finishShutter = () => {
+                  finishShutter = undefined;
+                  events.push('shutterDone');
+                  resolve();
+                };
+              });
             },
             startRecording: () => undefined,
             requestStop: () => undefined,
@@ -552,10 +561,15 @@ suite('CaptureTool', () => {
       'captureToClipboard',
       'playShutter',
     ]);
+    assert.ok(finishShutter !== undefined);
 
     events.length = 0;
     await tool.trigger();
-    activeHandlers?.onChooseImage(
+    assert.ok(activeHandlers !== undefined);
+    finishShutter();
+    events.length = 0;
+
+    activeHandlers.onChooseImage(
       'paint',
       { left: 10, top: 20, width: 100, height: 80 },
       { width: 1920, height: 1080 },
@@ -565,6 +579,16 @@ suite('CaptureTool', () => {
       'beginCapturing',
       'captureImage',
       'playShutter',
+    ]);
+    await tool.trigger();
+    assert.strictEqual(currentHandlers(), undefined);
+    finishShutter?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepStrictEqual(events, [
+      'beginCapturing',
+      'captureImage',
+      'playShutter',
+      'shutterDone',
       'focusApp',
       'openInPaint',
     ]);
@@ -572,7 +596,7 @@ suite('CaptureTool', () => {
     events.length = 0;
     shouldFail = true;
     await tool.trigger();
-    activeHandlers?.onChooseImage(
+    currentHandlers()?.onChooseImage(
       'clipboard',
       { left: 10, top: 20, width: 100, height: 80 },
       { width: 1920, height: 1080 },
@@ -587,6 +611,7 @@ suite('CaptureTool', () => {
     events.length = 0;
     shouldFail = false;
     let finishPendingCapture: ((bytes: Uint8Array) => void) | undefined;
+    let finishQuitShutter: (() => void) | undefined;
     const quitTool = new CaptureTool({
       settings: () => ({ enabled: true, shortcut: 'Ctrl+Í' }),
       hotkey: undefined,
@@ -599,11 +624,15 @@ suite('CaptureTool', () => {
             },
             playShutter: () => {
               events.push('playShutter');
+              return new Promise<void>((resolve) => {
+                finishQuitShutter = resolve;
+              });
             },
             startRecording: () => undefined,
             requestStop: () => undefined,
             close: () => {
               events.push('close');
+              finishQuitShutter?.();
             },
           },
           captureImage: () =>
@@ -625,7 +654,7 @@ suite('CaptureTool', () => {
       log: { info: () => undefined, warn: () => undefined },
     });
     await quitTool.trigger();
-    activeHandlers?.onChooseImage(
+    currentHandlers()?.onChooseImage(
       'paint',
       { left: 0, top: 0, width: 10, height: 10 },
       { width: 100, height: 100 },
@@ -634,6 +663,72 @@ suite('CaptureTool', () => {
     finishPendingCapture?.(new Uint8Array([1, 2, 3]));
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.ok(!events.includes('playShutter'));
+    assert.ok(!events.includes('focusApp'));
+    assert.ok(!events.includes('openInPaint'));
+
+    events.length = 0;
+    const quitDuringShutterTool = new CaptureTool({
+      settings: () => ({ enabled: true, shortcut: 'Ctrl+Í' }),
+      hotkey: undefined,
+      openOverlay: (handlers) => {
+        activeHandlers = handlers;
+        return Promise.resolve({
+          overlay: {
+            beginCapturing: () => {
+              events.push('beginCapturing');
+            },
+            playShutter: () => {
+              events.push('playShutter');
+              return new Promise<void>((resolve) => {
+                finishQuitShutter = resolve;
+              });
+            },
+            startRecording: () => undefined,
+            requestStop: () => undefined,
+            close: () => {
+              events.push('close');
+              finishQuitShutter?.();
+            },
+          },
+          captureImage: () => Promise.resolve(new Uint8Array([4, 5, 6])),
+        });
+      },
+      saveFolder: () => path.resolve('/downloads'),
+      saveFile: () => Promise.resolve(),
+      focusApp: () => {
+        events.push('focusApp');
+        return Promise.resolve();
+      },
+      openInPaint: () => {
+        events.push('openInPaint');
+        return Promise.resolve();
+      },
+      log: { info: () => undefined, warn: () => undefined },
+    });
+    await quitDuringShutterTool.trigger();
+    currentHandlers()?.onChooseImage(
+      'paint',
+      { left: 0, top: 0, width: 10, height: 10 },
+      { width: 100, height: 100 },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepStrictEqual(events, ['beginCapturing', 'playShutter']);
+    quitDuringShutterTool.closeActive();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.ok(!events.includes('focusApp'));
+    assert.ok(!events.includes('openInPaint'));
+
+    events.length = 0;
+    await quitDuringShutterTool.trigger();
+    currentHandlers()?.onChooseImage(
+      'paint',
+      { left: 0, top: 0, width: 10, height: 10 },
+      { width: 100, height: 100 },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepStrictEqual(events, ['beginCapturing', 'playShutter']);
+    quitDuringShutterTool.quit();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.ok(!events.includes('focusApp'));
     assert.ok(!events.includes('openInPaint'));
   });

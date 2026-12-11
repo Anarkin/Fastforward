@@ -437,7 +437,15 @@ suite('Shortcuts popup', () => {
     );
     assert.deepStrictEqual(
       custom?.groups[0]?.bindings.map((binding) => Object.keys(binding.keys)),
-      [['Ctrl+Shift+C'], ['Drag'], ['Click'], ['Escape', 'RightClick']],
+      [
+        ['Ctrl+Shift+C'],
+        ['Drag'],
+        ['Click'],
+        ['Mod+C', 'C'],
+        ['E'],
+        ['V'],
+        ['Escape', 'RightClick'],
+      ],
     );
 
     const disabled = shortcutEntriesFor('').find(
@@ -445,7 +453,14 @@ suite('Shortcuts popup', () => {
     );
     assert.deepStrictEqual(
       disabled?.groups[0]?.bindings.map((binding) => Object.keys(binding.keys)),
-      [['Drag'], ['Click'], ['Escape', 'RightClick']],
+      [
+        ['Drag'],
+        ['Click'],
+        ['Mod+C', 'C'],
+        ['E'],
+        ['V'],
+        ['Escape', 'RightClick'],
+      ],
     );
   });
 });

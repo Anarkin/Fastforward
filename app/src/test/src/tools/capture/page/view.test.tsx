@@ -6,6 +6,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test } from 'vitest';
+import { setKeyPlatform, usesMacKeys } from '../../../../../lib/shared/keymap';
 import type {
   HostToOverlay,
   OverlayToHost,
@@ -17,7 +18,7 @@ import {
 import { createOverlayStore } from '../../../../../tools/capture/page/store';
 import { OverlayView } from '../../../../../tools/capture/page/view';
 import { cascaded } from '../../../../helpers/cascade';
-import { rendered, withClass } from '../../../../helpers/markup';
+import { allWithClass, rendered, withClass } from '../../../../helpers/markup';
 
 const sampleInit = {
   width: 1920,
@@ -128,9 +129,81 @@ suite('Capture overlay store, recorder format selection, and view', () => {
     );
     const shutterBox = withClass(shutterTree, 'capture-selection');
     assert.ok(shutterBox.classes.includes('shutter'));
+    assert.strictEqual(cascaded(shutterBox, 'overflow'), 'hidden');
+    assert.strictEqual(
+      cascaded(shutterBox, 'box-shadow'),
+      '0 0 0 var(--popup-edge) var(--color-focus), 0 0 0 9999px var(--backdrop-strong)',
+    );
+    assert.strictEqual(cascaded(shutterBox, 'will-change'), 'opacity');
+    const curtains = allWithClass(shutterBox, 'capture-curtain');
+    assert.strictEqual(curtains.length, 2);
+    assert.ok(curtains[0]?.classes.includes('top'));
+    assert.ok(curtains[1]?.classes.includes('bottom'));
+    assert.strictEqual(
+      cascaded(curtains[0], 'background'),
+      'var(--backdrop-strong)',
+    );
+    assert.strictEqual(
+      cascaded(curtains[1], 'background'),
+      'var(--backdrop-strong)',
+    );
+    assert.strictEqual(cascaded(curtains[0], 'will-change'), 'transform');
+    assert.strictEqual(cascaded(curtains[1], 'will-change'), 'transform');
+    assert.match(
+      cascaded(curtains[0], 'animation') ?? '',
+      /^capture-curtain-top 500ms /,
+    );
+    assert.match(
+      cascaded(curtains[1], 'animation') ?? '',
+      /^capture-curtain-bottom 500ms /,
+    );
+    assert.strictEqual(curtains[0]?.attributes.get('style'), 'height:540px');
+    assert.strictEqual(
+      curtains[1]?.attributes.get('style'),
+      'top:540px;height:540px',
+    );
     assert.strictEqual(
       cascaded(withClass(shutterTree, 'capture-surface'), 'pointer-events'),
       'none',
+    );
+
+    const fractionalShutterStore = createOverlayStore();
+    fractionalShutterStore.setState({
+      phase: 'shutter',
+      init: {
+        ...sampleInit,
+        scaleFactor: 1.25,
+        physicalWidth: 2400,
+        physicalHeight: 1350,
+      },
+      rect: { left: 100, top: 150.3, width: 400, height: 300 },
+    });
+    const fractionalShutterTree = rendered(
+      <OverlayView
+        store={{
+          ...fractionalShutterStore,
+          getInitialState: () => fractionalShutterStore.getState(),
+        }}
+        bridge={{
+          platform: 'win32',
+          post: () => undefined,
+          listen: () => () => undefined,
+        }}
+      />,
+    );
+    const fractionalBox = withClass(fractionalShutterTree, 'capture-selection');
+    assert.strictEqual(
+      fractionalBox.attributes.get('style'),
+      'left:100px;top:150.4px;width:400px;height:300px',
+    );
+    const fractionalCurtains = allWithClass(fractionalBox, 'capture-curtain');
+    assert.strictEqual(
+      fractionalCurtains[0]?.attributes.get('style'),
+      'height:150.4px',
+    );
+    assert.strictEqual(
+      fractionalCurtains[1]?.attributes.get('style'),
+      'top:150.4px;height:149.6px',
     );
 
     store.getState().receive({ type: 'init', ...sampleInit }, () => {
@@ -170,7 +243,7 @@ suite('Capture overlay store, recorder format selection, and view', () => {
     assert.strictEqual(stopped, 1);
   });
 
-  test('renders selection dimensions and Capture Image / Capture Video popup while choosing, and leaves only the selection outline while recording', () => {
+  test('renders selection dimensions and Capture Image / Capture Video popup while choosing, and hides the popup and dimension tooltip while recording', () => {
     const bridge = {
       platform: 'win32',
       post: () => undefined,
@@ -247,6 +320,58 @@ suite('Capture overlay store, recorder format selection, and view', () => {
     assert.match(offsetHtml, /400 × 300/);
   });
 
+  test('dims the area outside the selection much more once the selection finishes and keeps that dim through recording, capture, and the shutter animation', () => {
+    const bridge = {
+      platform: 'win32',
+      post: () => undefined,
+      listen: (_handler: (msg: HostToOverlay) => void) => () => undefined,
+    };
+    const renderSelection = (
+      phase: 'dragging' | 'choosing' | 'capturing' | 'shutter' | 'recording',
+    ) => {
+      const store = createOverlayStore();
+      store.setState({
+        phase,
+        init: sampleInit,
+        rect: { left: 100, top: 150, width: 400, height: 300 },
+      });
+      const tree = rendered(
+        <OverlayView
+          store={{
+            ...store,
+            getInitialState: () => store.getState(),
+          }}
+          bridge={bridge}
+        />,
+      );
+      return withClass(tree, 'capture-selection');
+    };
+
+    const dragging = renderSelection('dragging');
+    assert.ok(!dragging.classes.includes('choosing'));
+    assert.strictEqual(
+      cascaded(dragging, 'box-shadow'),
+      '0 0 0 var(--popup-edge) var(--color-focus), 0 0 0 9999px var(--backdrop)',
+    );
+
+    const choosing = renderSelection('choosing');
+    assert.ok(choosing.classes.includes('choosing'));
+    assert.strictEqual(
+      cascaded(choosing, 'box-shadow'),
+      '0 0 0 var(--popup-edge) var(--color-focus), 0 0 0 9999px var(--backdrop-strong)',
+    );
+
+    for (const activePhase of ['recording', 'capturing', 'shutter'] as const) {
+      const active = renderSelection(activePhase);
+      assert.ok(!active.classes.includes('choosing'));
+      assert.strictEqual(
+        cascaded(active, 'box-shadow'),
+        '0 0 0 var(--popup-edge) var(--color-focus), 0 0 0 9999px var(--backdrop-strong)',
+      );
+      assert.strictEqual(cascaded(active, 'transition'), undefined);
+    }
+  });
+
   test('keeps the dimension tooltip on one unbroken line outside narrow selections, layered below the action menu, and snaps its measured position in layout', async () => {
     const store = createOverlayStore();
     store.setState({
@@ -298,6 +423,7 @@ suite('Capture overlay store, recorder format selection, and view', () => {
     const globals = {
       window: dom.window,
       document: dom.window.document,
+      Element: dom.window.Element,
       HTMLElement: dom.window.HTMLElement,
       IS_REACT_ACT_ENVIRONMENT: true,
     };
@@ -352,6 +478,163 @@ suite('Capture overlay store, recorder format selection, and view', () => {
       });
       assert.strictEqual(tipElement.style.left, '1848px');
       assert.strictEqual(tipElement.style.top, '119.2px');
+
+      const posted: OverlayToHost[] = [];
+      const hotkeyStore = createOverlayStore();
+      hotkeyStore.setState({
+        phase: 'dragging',
+        init: sampleInit,
+        rect: { left: 100, top: 150, width: 400, height: 300 },
+      });
+      const wasMac = usesMacKeys();
+      setKeyPlatform('win32');
+      try {
+        await act(async () => {
+          root.render(
+            <OverlayView
+              store={hotkeyStore}
+              bridge={{
+                platform: 'win32',
+                post: (msg) => posted.push(msg),
+                listen: () => () => undefined,
+              }}
+            />,
+          );
+        });
+        const sampleRect = { left: 100, top: 150, width: 400, height: 300 };
+        const keyEventOf = (init: KeyboardEventInit) =>
+          new dom.window.KeyboardEvent('keydown', {
+            bubbles: true,
+            cancelable: true,
+            ...init,
+          });
+        const surface = host.querySelector('.capture-surface');
+        assert.ok(surface instanceof dom.window.HTMLElement);
+        posted.length = 0;
+        await act(async () => {
+          for (const init of [
+            { key: 'c', code: 'KeyC', ctrlKey: true },
+            { key: 'e', code: 'KeyE' },
+            { key: 'v', code: 'KeyV' },
+          ]) {
+            surface.dispatchEvent(keyEventOf(init));
+          }
+        });
+        assert.deepStrictEqual(posted, []);
+        assert.strictEqual(hotkeyStore.getState().phase, 'dragging');
+
+        await act(async () => {
+          hotkeyStore.setState({ phase: 'choosing' });
+        });
+        const menuItemForReject: Element | null =
+          host.querySelector('.menu-item');
+        assert.ok(menuItemForReject instanceof dom.window.HTMLElement);
+        for (const ignored of [
+          { key: 'C', code: 'KeyC', shiftKey: true },
+          { key: 'E', code: 'KeyE', shiftKey: true },
+          { key: 'V', code: 'KeyV', shiftKey: true },
+          { key: 'C', code: 'KeyC', ctrlKey: true, shiftKey: true },
+          { key: 'c', code: 'KeyC', altKey: true },
+        ]) {
+          const event = keyEventOf(ignored);
+          await act(async () => {
+            menuItemForReject.dispatchEvent(event);
+          });
+          assert.strictEqual(event.defaultPrevented, false);
+          assert.strictEqual(hotkeyStore.getState().phase, 'choosing');
+        }
+        assert.deepStrictEqual(posted, []);
+
+        const imageMsg = (target: 'clipboard' | 'paint'): OverlayToHost => ({
+          type: 'chooseImage',
+          target,
+          rect: sampleRect,
+          viewport: { width: 1920, height: 1080 },
+        });
+        const videoMsg: OverlayToHost = {
+          type: 'startVideo',
+          rect: sampleRect,
+        };
+        const cases: readonly (readonly [
+          'win32' | 'darwin',
+          KeyboardEventInit,
+          'capturing' | 'recording',
+          OverlayToHost,
+        ])[] = [
+          [
+            'win32',
+            { key: 'c', code: 'KeyC', ctrlKey: true },
+            'capturing',
+            imageMsg('clipboard'),
+          ],
+          [
+            'darwin',
+            { key: 'c', code: 'KeyC', metaKey: true },
+            'capturing',
+            imageMsg('clipboard'),
+          ],
+          [
+            'win32',
+            { key: 'c', code: 'KeyC' },
+            'capturing',
+            imageMsg('clipboard'),
+          ],
+          [
+            'win32',
+            { key: 'с', code: 'KeyC' },
+            'capturing',
+            imageMsg('clipboard'),
+          ],
+          ['win32', { key: 'e', code: 'KeyE' }, 'capturing', imageMsg('paint')],
+          ['win32', { key: 'у', code: 'KeyE' }, 'capturing', imageMsg('paint')],
+          ['win32', { key: 'v', code: 'KeyV' }, 'recording', videoMsg],
+          ['win32', { key: 'м', code: 'KeyV' }, 'recording', videoMsg],
+        ];
+
+        for (const [platform, init, expectedPhase, expectedMessage] of cases) {
+          setKeyPlatform(platform);
+          posted.length = 0;
+          await act(async () => {
+            hotkeyStore.setState({
+              phase: 'choosing',
+              init: sampleInit,
+              rect: sampleRect,
+            });
+          });
+          const firstMenuItem: Element | null =
+            host.querySelector('.menu-item');
+          assert.ok(firstMenuItem instanceof dom.window.HTMLElement);
+          assert.strictEqual(dom.window.document.activeElement, firstMenuItem);
+          const keyEvent = keyEventOf(init);
+          await act(async () => {
+            firstMenuItem.dispatchEvent(keyEvent);
+          });
+          assert.strictEqual(keyEvent.defaultPrevented, true);
+          assert.strictEqual(hotkeyStore.getState().phase, expectedPhase);
+          assert.deepStrictEqual(posted[0], expectedMessage);
+          if (expectedPhase === 'capturing') {
+            assert.strictEqual(posted.length, 1);
+          }
+        }
+
+        posted.length = 0;
+        await act(async () => {
+          hotkeyStore.setState({
+            phase: 'choosing',
+            init: sampleInit,
+            rect: sampleRect,
+          });
+        });
+        const surfaceEvent = keyEventOf({ key: 'e', code: 'KeyE' });
+        await act(async () => {
+          surface.dispatchEvent(surfaceEvent);
+        });
+        assert.strictEqual(surfaceEvent.defaultPrevented, true);
+        assert.strictEqual(hotkeyStore.getState().phase, 'capturing');
+        assert.deepStrictEqual(posted, [imageMsg('paint')]);
+      } finally {
+        setKeyPlatform(wasMac ? 'darwin' : 'linux');
+      }
     } finally {
       try {
         await act(async () => {

@@ -24,7 +24,7 @@ const defaultStopTimeoutMs = 5_000;
 
 interface OverlayController {
   beginCapturing?(): void;
-  playShutter?(): void;
+  playShutter?(): Promise<void> | void;
   startRecording(rect: Box): void;
   requestStop(): void;
   close(): void;
@@ -264,12 +264,12 @@ export class CaptureTool implements BackgroundTool {
         this.active = undefined;
       }
     };
-    const finishOverlay = () => {
+    const finishOverlay = (): Promise<void> => {
       if (current.overlay.playShutter !== undefined) {
-        current.overlay.playShutter();
-      } else {
-        current.overlay.close();
+        return Promise.resolve(current.overlay.playShutter());
       }
+      current.overlay.close();
+      return Promise.resolve();
     };
     if (target === 'clipboard') {
       try {
@@ -295,7 +295,7 @@ export class CaptureTool implements BackgroundTool {
         current.overlay.close();
         return;
       }
-      finishOverlay();
+      void finishOverlay();
       return;
     }
     let pngBytes: Uint8Array;
@@ -312,12 +312,21 @@ export class CaptureTool implements BackgroundTool {
       });
       return;
     }
-    release();
     if (this.stopped) {
+      release();
       current.overlay.close();
       return;
     }
-    finishOverlay();
+    let stillActive = false;
+    try {
+      await finishOverlay();
+      stillActive = this.active?.id === id;
+    } finally {
+      release();
+    }
+    if (this.stopped || !stillActive) {
+      return;
+    }
     await this.access.focusApp();
     if (this.stopped) {
       return;

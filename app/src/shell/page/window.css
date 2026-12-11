@@ -185,6 +185,7 @@ body {
   --popup-shadow:
     inset 0 0 0 var(--popup-edge) var(--popup-edge-color), var(--popup-drop);
   --backdrop: rgba(0, 0, 0, 0.2);
+  --backdrop-strong: rgba(0, 0, 0, 0.65);
   color: var(--color-foreground);
   background: var(--color-panel-background);
   font-family: var(--font-family);

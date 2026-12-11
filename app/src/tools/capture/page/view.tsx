@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import type { StoreApi } from 'zustand';
 import './style.css';
 import { Card } from '../../../lib/page/card';
-import { snapOffset } from '../../../lib/page/devicePixels';
+import { onDevicePixels, snapOffset } from '../../../lib/page/devicePixels';
 import { onMenuKeyDown, useMenuFocus } from '../../../lib/page/menuControls';
 import { MenuItems } from '../../../lib/page/menuItems';
 import { defaultScrolling } from '../../../lib/page/scrollSettings';
@@ -106,6 +106,7 @@ export function OverlayView({
     }
   }, [phase]);
 
+  const choosing = phase === 'choosing';
   const recording = phase === 'recording';
   const capturing = phase === 'capturing';
   const shutter = phase === 'shutter';
@@ -152,7 +153,77 @@ export function OverlayView({
     ? sizeTipPlacement(rect, estimatedTipSize, viewport)
     : undefined;
 
+  const liveRatio =
+    typeof window !== 'undefined' && window.devicePixelRatio > 0
+      ? window.devicePixelRatio
+      : (init?.scaleFactor ?? 1);
+  const shutterBounds =
+    shutter && rect !== undefined
+      ? (() => {
+          const top = onDevicePixels(rect.top, liveRatio);
+          const bottom = onDevicePixels(rect.top + rect.height, liveRatio);
+          const height = Math.max(1 / liveRatio, bottom - top);
+          const topHeight = onDevicePixels(height / 2, liveRatio);
+          return {
+            top,
+            height,
+            topHeight,
+            bottomHeight: Math.max(0, height - topHeight),
+          };
+        })()
+      : undefined;
+
+  const copyToClipboard = () =>
+    store.getState().chooseImage('clipboard', bridge.post, currentViewport());
+  const openInPaint = () =>
+    store.getState().chooseImage('paint', bridge.post, currentViewport());
+  const startVideo = () => {
+    const chosenViewport = currentViewport();
+    const targetRect = store.getState().beginRecording(bridge.post);
+    if (targetRect !== undefined && init !== undefined) {
+      const slot = (recorder.current ??= createRecorderSlot());
+      slot.start((signal) =>
+        startDesktopRecording(
+          init,
+          targetRect,
+          chosenViewport,
+          bridge.post,
+          signal,
+        ),
+      );
+    }
+  };
+
   useMenuFocus(menu, popupShown);
+
+  const onOverlayKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (passive) {
+      return;
+    }
+    if (keyPressed(captureKeymap.cancel, event) !== undefined) {
+      event.preventDefault();
+      store.getState().cancel(bridge.post);
+      return;
+    }
+    if (!choosing) {
+      return;
+    }
+    if (keyPressed(captureKeymap.copyImage, event) !== undefined) {
+      event.preventDefault();
+      copyToClipboard();
+    } else if (keyPressed(captureKeymap.openInPaint, event) !== undefined) {
+      event.preventDefault();
+      openInPaint();
+    } else if (keyPressed(captureKeymap.recordVideo, event) !== undefined) {
+      event.preventDefault();
+      startVideo();
+    }
+  });
+
+  useEffect(() => {
+    window.addEventListener('keydown', onOverlayKeyDown);
+    return () => window.removeEventListener('keydown', onOverlayKeyDown);
+  }, []);
 
   useLayoutEffect(() => {
     if (sizeTipShown && rect !== undefined && sizeTip.current !== null) {
@@ -179,47 +250,20 @@ export function OverlayView({
   const menuItems = [
     {
       label: strings.capture.captureToClipboard,
-      onClick: () =>
-        store
-          .getState()
-          .chooseImage('clipboard', bridge.post, currentViewport()),
+      onClick: copyToClipboard,
     },
     {
       label: strings.capture.captureToPaint,
-      onClick: () =>
-        store.getState().chooseImage('paint', bridge.post, currentViewport()),
+      onClick: openInPaint,
     },
     {
       label: strings.capture.captureVideo,
-      onClick: () => {
-        const chosenViewport = currentViewport();
-        const targetRect = store.getState().beginRecording(bridge.post);
-        if (targetRect !== undefined && init !== undefined) {
-          const slot = (recorder.current ??= createRecorderSlot());
-          slot.start((signal) =>
-            startDesktopRecording(
-              init,
-              targetRect,
-              chosenViewport,
-              bridge.post,
-              signal,
-            ),
-          );
-        }
-      },
+      onClick: startVideo,
     },
   ];
 
   return (
-    <div
-      onContextMenu={(event) => event.preventDefault()}
-      onKeyDown={(event) => {
-        if (!passive && keyPressed(captureKeymap.cancel, event) !== undefined) {
-          event.preventDefault();
-          store.getState().cancel(bridge.post);
-        }
-      }}
-    >
+    <div onContextMenu={(event) => event.preventDefault()}>
       <div
         ref={root}
         tabIndex={0}
@@ -266,14 +310,32 @@ export function OverlayView({
         )}
         {rect !== undefined && (
           <div
-            className={`capture-selection${recording ? ' recording' : capturing ? ' capturing' : shutter ? ' shutter' : ''}`}
+            className={`capture-selection${choosing ? ' choosing' : recording ? ' recording' : capturing ? ' capturing' : shutter ? ' shutter' : ''}`}
             style={{
               left: rect.left - frameInset,
-              top: rect.top - frameInset,
+              top: shutterBounds?.top ?? rect.top - frameInset,
               width: rect.width + frameInset * 2,
-              height: rect.height + frameInset * 2,
+              height: shutterBounds?.height ?? rect.height + frameInset * 2,
             }}
-          />
+          >
+            {shutterBounds !== undefined && (
+              <>
+                <div
+                  className="capture-curtain top"
+                  aria-hidden="true"
+                  style={{ height: shutterBounds.topHeight }}
+                />
+                <div
+                  className="capture-curtain bottom"
+                  aria-hidden="true"
+                  style={{
+                    top: shutterBounds.topHeight,
+                    height: shutterBounds.bottomHeight,
+                  }}
+                />
+              </>
+            )}
+          </div>
         )}
         {sizeTipAt !== undefined && physicalDimensions !== undefined && (
           <Card

@@ -160,8 +160,8 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ✅ Global shortcut — Configurable in settings (`Ctrl+Í` by default); native layout lookup on Windows
 - ✅ Select area or screen — Drag for a rectangle, click for the whole screen, Esc or right-click cancels
-- ✅ Capture image — Copies the screenshot to the clipboard or opens it as an unsaved PNG tab in Paint
-- ✅ Capture video — Records MP4 (WebM fallback) into `saveFolder` until the shortcut is pressed again
+- ✅ Capture image — Copies to clipboard (`C`/`Ctrl+C`) or opens in Paint (`E`) as an unsaved PNG
+- ✅ Capture video — Records MP4 (WebM fallback) into `saveFolder` (`V`) until shortcut pressed again
 - ❌ Audio — Silent screen video only
 
 ## Commander
