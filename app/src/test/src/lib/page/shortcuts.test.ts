@@ -99,9 +99,13 @@ suite('Keyboard shortcuts', () => {
   });
 
   test('blocks non-dialog shortcuts while a modal is open even when focus fell to document.body', () => {
-    const previousDocument = Reflect.get(globalThis, 'document');
+    const previousDocument = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'document',
+    );
     Object.defineProperty(globalThis, 'document', {
       configurable: true,
+      writable: true,
       value: {
         querySelector: (selector: string) =>
           selector === "[aria-modal='true']" ? element('DIV') : null,
@@ -120,10 +124,11 @@ suite('Keyboard shortcuts', () => {
         true,
       );
     } finally {
-      Object.defineProperty(globalThis, 'document', {
-        configurable: true,
-        value: previousDocument,
-      });
+      if (previousDocument === undefined) {
+        Reflect.deleteProperty(globalThis, 'document');
+      } else {
+        Object.defineProperty(globalThis, 'document', previousDocument);
+      }
     }
   });
 });
