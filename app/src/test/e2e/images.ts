@@ -26,6 +26,37 @@ export const grayPng = (width: number, height: number) => {
   ]);
 };
 
+export const solidRgbPng = (
+  width: number,
+  height: number,
+  r: number,
+  g: number,
+  b: number,
+) => {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  const stride = 1 + width * 3;
+  const rows = Buffer.alloc(stride * height);
+  for (let row = 0; row < height; row++) {
+    const start = row * stride;
+    rows[start] = 0;
+    for (let col = 0; col < width; col++) {
+      rows[start + 1 + col * 3] = r;
+      rows[start + 2 + col * 3] = g;
+      rows[start + 3 + col * 3] = b;
+    }
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(rows)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+};
+
 export const withOrientation = (jpeg: Buffer, orientation: number) => {
   const tiff = Buffer.alloc(26);
   tiff.write('MM', 0, 'latin1');

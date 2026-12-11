@@ -86,7 +86,8 @@
 
 ### Paint
 
-- Holds unsaved screenshot PNG buffers in the main process keyed by tab ID (surviving settings reloads and cross-window tab moves, omitted from `state.json` until saved) and transitions the tab in place to a disk-backed root when saved into `saveFolder`.
+- Holds unsaved screenshot PNG buffers and per-tab live annotation sessions (objects, pasted image assets with per-tab count and byte caps, revisions, and original untouched base image bytes cached before first in-place save so repeated `Ctrl+S` writes never double-bake objects) in the main process keyed by tab ID, surviving settings reloads and cross-window tab moves while staying omitted from `state.json` until saved.
+- Renders base images and annotations (`pencil` strokes, unified `box` rectangles/text, and pasted `image` objects) through a single shared Canvas 2D renderer at natural image-pixel coordinates for both the live zoomed stage and PNG/JPEG/WebP/BMP export (with a pure uncompressed 32-bit BMP encoder), requesting on-demand renders from the page when closing or quitting with dirty background tabs.
 
 ### Capture
 

@@ -1,11 +1,15 @@
 import { app } from 'electron';
-import { saveFile, type ReplaceFile } from '../lib/main/fileSaving';
+import {
+  heldRetries,
+  saveFile,
+  type ReplaceFile,
+} from '../lib/main/fileSaving';
 import { resolvedSaveFolder } from '../lib/main/saveFolder';
 import { watchFolder } from '../lib/main/watch';
 import type { UserSettings } from '../shell/main/userSettings';
 import type { CommanderTool } from '../tools/commander/main/tool';
 import { PaintTool } from '../tools/paint/main/tool';
-import { writeClipboardImage } from './clipboardImage';
+import { readClipboardImage, writeClipboardImage } from './clipboardImage';
 
 export function paintToolOf({
   userSettings,
@@ -37,11 +41,12 @@ export function paintToolOf({
         file,
         bytes,
         process.platform === 'win32'
-          ? { replaceFile: await replaceOnWindows() }
+          ? { replaceFile: await replaceOnWindows(), heldRetries }
           : {},
       ),
     watch: (file, onChange) => watchFolder(file, onChange),
     hiddenParts: (file) => commanderTool.hiddenParts(file),
     copyImage: (bytes, options) => writeClipboardImage(bytes, options),
+    readClipboardImage: () => readClipboardImage(),
   });
 }

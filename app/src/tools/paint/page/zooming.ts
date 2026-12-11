@@ -11,7 +11,9 @@ import { usePaint, usePaintActions } from './store';
 
 function imageIn(root: Element | null) {
   const view = root?.querySelector('.viewer-preview');
-  const image = view?.querySelector('.viewer-image img');
+  const image = view?.querySelector(
+    '.viewer-image .paint-canvas, .viewer-image img',
+  );
   return view && image ? { view, image } : undefined;
 }
 

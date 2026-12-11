@@ -7,8 +7,93 @@ import { strings } from '../../lib/shared/strings';
 import { waitFor, writeWhole } from '../helpers/fixtures';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 import { closeOrKill, launchApp } from './appLaunch';
-import { grayPng } from './images';
+import { grayPng, solidRgbPng } from './images';
 import { pathMenuItem } from './pathMenuItems';
+
+async function decodePixelsOnDisk(
+  targetPage: Page,
+  filePath: string,
+  mimeType: string,
+): Promise<{
+  readonly width: number;
+  readonly height: number;
+  readonly rgba: number[];
+}> {
+  const raw = [...fs.readFileSync(filePath)];
+  return targetPage.evaluate(
+    async ({ bytes, type }) => {
+      const blob = new Blob([new Uint8Array(bytes)], { type });
+      const bitmap = await createImageBitmap(blob);
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext('2d');
+      ctx?.drawImage(bitmap, 0, 0);
+      const rgba =
+        ctx === null
+          ? []
+          : [...ctx.getImageData(0, 0, canvas.width, canvas.height).data];
+      bitmap.close();
+      return { width: canvas.width, height: canvas.height, rgba };
+    },
+    { bytes: raw, type: mimeType },
+  );
+}
+
+async function clipboardPngSize(
+  runningApp: ElectronApplication,
+): Promise<{ readonly width: number; readonly height: number }> {
+  return runningApp.evaluate(async ({ clipboard }) => {
+    for (const item of await clipboard.read()) {
+      if (item.types.includes('image/png')) {
+        const blob = await item.getType('image/png');
+        const view = new DataView(await blob.arrayBuffer());
+        if (view.byteLength >= 24 && view.getUint32(0) === 0x89504e47) {
+          return { width: view.getUint32(16), height: view.getUint32(20) };
+        }
+      }
+    }
+    return { width: 0, height: 0 };
+  });
+}
+
+async function openActiveInPaint(
+  targetPage: Page,
+  expectedWidth: number,
+): Promise<void> {
+  await targetPage.keyboard.press('ControlOrMeta+Shift+O');
+  const item = pathMenuItem(
+    targetPage.locator('.backdrop'),
+    strings.commander.openWithPaint,
+  );
+  await item.waitFor();
+  assert.strictEqual(await item.isDisabled(), false);
+  await item.click();
+  await targetPage.locator('.paint-columns').waitFor();
+  await waitFor(
+    () =>
+      targetPage
+        .locator('.paint-columns .viewer-image canvas')
+        .evaluate(
+          (el: HTMLCanvasElement, width: number) => el.width === width,
+          expectedWidth,
+        )
+        .catch(() => false),
+    `Paint loaded image with width ${expectedWidth}`,
+  );
+}
+
+function hasRgbMatch(
+  rgba: readonly number[],
+  match: (r: number, g: number, b: number) => boolean,
+): boolean {
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (match(rgba[i], rgba[i + 1], rgba[i + 2])) {
+      return true;
+    }
+  }
+  return false;
+}
 
 suite(
   'App Paint, Viewer image dimensions, video preview, and Capture shortcuts',
@@ -108,7 +193,27 @@ suite(
         has: page.locator('.tool-paint'),
       });
       while ((await paintTabs.count()) > 0) {
+        const before = await paintTabs.count();
         await paintTabs.first().locator('.tab-close').click();
+        await waitFor(
+          async () =>
+            (await paintTabs.count()) < before ||
+            (await page.getByRole('dialog').count()) > 0,
+          'Paint tab closed or unsaved dialog appeared',
+        );
+        const dialog = page.getByRole('dialog');
+        if ((await dialog.count()) > 0) {
+          await dialog
+            .getByRole('button', {
+              name: strings.confirm.dontSave,
+              exact: true,
+            })
+            .click();
+          await waitFor(
+            async () => (await paintTabs.count()) < before,
+            'dirty Paint tab discarded in beforeEach',
+          );
+        }
       }
       await page.locator('.tabs [role="tab"]').first().click();
       await waitFor(
@@ -168,28 +273,13 @@ suite(
             .catch(() => false),
         'sample.png active again',
       );
-      await page.keyboard.press('ControlOrMeta+Shift+O');
-      const pngPaintItem = pathMenuItem(
-        page.locator('.backdrop'),
-        strings.commander.openWithPaint,
-      );
-      await pngPaintItem.waitFor();
-      assert.strictEqual(await pngPaintItem.isDisabled(), false);
-      await pngPaintItem.click();
-
+      await openActiveInPaint(page, 40);
       const paintRoot = page.locator('.paint-columns');
-      await paintRoot.waitFor();
       await page.locator('.tabs .tab.active .tool-icon.tool-paint').waitFor();
-      await waitFor(
-        () =>
-          paintRoot
-            .locator('.viewer-image img')
-            .evaluate((img: HTMLImageElement) => img.naturalWidth === 40)
-            .catch(() => false),
-        'sample.png loaded in Paint',
-      );
       assert.strictEqual(
-        await paintRoot.locator('.viewer-image img').getAttribute('data-tip'),
+        await paintRoot
+          .locator('.viewer-image canvas')
+          .getAttribute('data-tip'),
         null,
       );
       assert.deepStrictEqual(
@@ -224,21 +314,7 @@ suite(
       await runningApp.evaluate(({ clipboard }) => clipboard.clear());
       await page.keyboard.press('ControlOrMeta+c');
       await waitFor(async () => {
-        const size = await runningApp.evaluate(async ({ clipboard }) => {
-          for (const item of await clipboard.read()) {
-            if (item.types.includes('image/png')) {
-              const blob = await item.getType('image/png');
-              const view = new DataView(await blob.arrayBuffer());
-              if (view.byteLength >= 24 && view.getUint32(0) === 0x89504e47) {
-                return {
-                  width: view.getUint32(16),
-                  height: view.getUint32(20),
-                };
-              }
-            }
-          }
-          return { width: 0, height: 0 };
-        });
+        const size = await clipboardPngSize(runningApp);
         return size.width === 40 && size.height === 30;
       }, 'Ctrl+C in Paint copied whole image to clipboard');
 
@@ -269,40 +345,11 @@ suite(
             .catch(() => false),
         'sample.bmp loaded in Viewer',
       );
-      await page.keyboard.press('ControlOrMeta+Shift+O');
-      const bmpPaintItem = pathMenuItem(
-        page.locator('.backdrop'),
-        strings.commander.openWithPaint,
-      );
-      await bmpPaintItem.waitFor();
-      assert.strictEqual(await bmpPaintItem.isDisabled(), false);
-      await bmpPaintItem.click();
-      await waitFor(
-        () =>
-          paintRoot
-            .locator('.viewer-image img')
-            .evaluate((img: HTMLImageElement) => img.naturalWidth === 6)
-            .catch(() => false),
-        'sample.bmp loaded in Paint',
-      );
+      await openActiveInPaint(page, 6);
       await runningApp.evaluate(({ clipboard }) => clipboard.clear());
       await page.keyboard.press('ControlOrMeta+c');
       await waitFor(async () => {
-        const size = await runningApp.evaluate(async ({ clipboard }) => {
-          for (const item of await clipboard.read()) {
-            if (item.types.includes('image/png')) {
-              const blob = await item.getType('image/png');
-              const view = new DataView(await blob.arrayBuffer());
-              if (view.byteLength >= 24 && view.getUint32(0) === 0x89504e47) {
-                return {
-                  width: view.getUint32(16),
-                  height: view.getUint32(20),
-                };
-              }
-            }
-          }
-          return { width: 0, height: 0 };
-        });
+        const size = await clipboardPngSize(runningApp);
         return size.width === 6 && size.height === 2;
       }, 'Ctrl+C in Paint transcoded BMP image to PNG on clipboard');
     });
@@ -424,6 +471,317 @@ suite(
       assert.ok(keyCaps.includes('Í'), JSON.stringify(keyCaps));
       await page.keyboard.press('Escape');
       await shortcuts.waitFor({ state: 'detached' });
+    });
+
+    test('keeps the Paint sidebar width fixed across tools, renders and saves pencil, rectangle, text, and pasted images accurately without double-baking, saves BMPs, and saves dirty background tabs on close', async () => {
+      assert.ok(app !== undefined);
+      const runningApp = app;
+
+      const writeClipboardPng = async (buf: Buffer) => {
+        await runningApp.evaluate(
+          async ({ clipboard, ClipboardItem }, raw: number[]) => {
+            await clipboard.write([
+              new ClipboardItem({
+                'image/png': new Blob([new Uint8Array(raw)], {
+                  type: 'image/png',
+                }),
+              }),
+            ]);
+          },
+          [...buf],
+        );
+      };
+
+      await page.locator('.tabs [role="tab"]').first().click();
+      await openActiveInPaint(page, 40);
+      const paintRoot = page.locator('.paint-columns');
+
+      const sidebar = paintRoot.locator('.paint-sidebar');
+      const selectWidth = (await sidebar.boundingBox())?.width ?? 0;
+      assert.ok(selectWidth > 60);
+      for (const toolName of [
+        strings.paint.tools.pencil,
+        strings.paint.tools.text,
+        strings.paint.tools.rectangle,
+        strings.paint.tools.select,
+      ]) {
+        await sidebar.getByRole('button', { name: toolName }).click();
+        const currentWidth = (await sidebar.boundingBox())?.width ?? 0;
+        assert.strictEqual(currentWidth, selectWidth);
+      }
+      await sidebar
+        .getByRole('button', { name: strings.paint.tools.pencil })
+        .click();
+      assert.strictEqual(
+        await sidebar
+          .getByRole('button', { name: '12px', exact: true })
+          .count(),
+        1,
+      );
+      await sidebar
+        .getByRole('button', { name: strings.paint.tools.text })
+        .click();
+      assert.strictEqual(
+        await sidebar
+          .getByRole('button', { name: '15em', exact: true })
+          .count(),
+        1,
+      );
+
+      const canvas = paintRoot.locator('.paint-canvas');
+      const box = await canvas.boundingBox();
+      assert.ok(box !== null);
+
+      await page.keyboard.press('p');
+      await sidebar
+        .locator(`button[data-tip="${strings.paint.colorTips.red}"]`)
+        .click();
+      await sidebar.getByRole('button', { name: '2px', exact: true }).click();
+      await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.85);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.85);
+      await page.mouse.up();
+
+      await page.keyboard.press('r');
+      await sidebar
+        .locator(`button[data-tip="${strings.paint.colorTips.blue}"]`)
+        .click();
+      await sidebar.getByRole('button', { name: '2px', exact: true }).click();
+      await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.1);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.45);
+      await page.mouse.up();
+      await paintRoot.locator('.paint-selection').waitFor();
+
+      await page.keyboard.press('s');
+      await page.mouse.dblclick(
+        box.x + box.width * 0.72,
+        box.y + box.height * 0.27,
+      );
+      const textInput = paintRoot.locator('.paint-text-input');
+      await textInput.waitFor();
+      await textInput.fill('B');
+      await page.keyboard.press('Escape');
+      await textInput.waitFor({ state: 'detached' });
+
+      await page.keyboard.press('t');
+      await sidebar
+        .locator(`button[data-tip="${strings.paint.colorTips.green}"]`)
+        .click();
+      await sidebar.getByRole('button', { name: '1em', exact: true }).click();
+      await page.mouse.click(
+        box.x + box.width * 0.55,
+        box.y + box.height * 0.55,
+      );
+      await textInput.waitFor();
+      await textInput.fill('X');
+      await page.keyboard.press('Escape');
+      await textInput.waitFor({ state: 'detached' });
+
+      await writeClipboardPng(solidRgbPng(8, 8, 255, 0, 255));
+      await page.keyboard.press('ControlOrMeta+v');
+      await waitFor(
+        async () => (await paintRoot.locator('.paint-handle').count()) === 8,
+        'pasted Magenta image selected with 8 resize handles',
+      );
+      await waitFor(
+        () =>
+          canvas.evaluate((el: HTMLCanvasElement) => {
+            const ctx = el.getContext('2d');
+            if (ctx === null) {
+              return false;
+            }
+            const d = ctx.getImageData(0, 0, 8, 8).data;
+            return d[0] > 200 && d[1] < 40 && d[2] > 200;
+          }),
+        'pasted Magenta image rendered onto live Paint canvas',
+      );
+
+      const livePixels = await canvas.evaluate((el: HTMLCanvasElement) => {
+        const ctx = el.getContext('2d');
+        return ctx === null
+          ? []
+          : [...ctx.getImageData(0, 0, el.width, el.height).data];
+      });
+
+      await page.keyboard.press('ControlOrMeta+Shift+S');
+      let savedPngName = '';
+      await waitFor(() => {
+        const files = fs
+          .readdirSync(saveDir)
+          .filter((name) => name.endsWith('.png'));
+        savedPngName = files[0] ?? '';
+        return /^\d{4}-\d{2}-\d{2}--\d{2}-\d{2}-\d{2}\.png$/.test(savedPngName);
+      }, 'composited PNG saved into saveFolder');
+      await waitFor(
+        async () =>
+          (await paintRoot.locator('.editor-mark.unsaved').count()) === 0,
+        'unsaved mark cleared after Mod+Shift+S',
+      );
+
+      const savedPngPath = path.join(saveDir, savedPngName);
+      const savedDecoded = await decodePixelsOnDisk(
+        page,
+        savedPngPath,
+        'image/png',
+      );
+      assert.strictEqual(savedDecoded.width, 40);
+      assert.strictEqual(savedDecoded.height, 30);
+      assert.deepStrictEqual(savedDecoded.rgba, livePixels);
+      assert.strictEqual(
+        hasRgbMatch(
+          savedDecoded.rgba,
+          (r, g, b) => r > 200 && g < 40 && b < 40,
+        ),
+        true,
+        'saved PNG contains Red pencil stroke',
+      );
+      assert.strictEqual(
+        hasRgbMatch(
+          savedDecoded.rgba,
+          (r, g, b) => r < 40 && g < 40 && b > 200,
+        ),
+        true,
+        'saved PNG contains Blue rectangle',
+      );
+      assert.strictEqual(
+        hasRgbMatch(savedDecoded.rgba, (r, g, b) => r < 40 && g > 80 && b < 40),
+        true,
+        'saved PNG contains Green text',
+      );
+      assert.strictEqual(
+        hasRgbMatch(
+          savedDecoded.rgba,
+          (r, g, b) => r > 200 && g < 40 && b > 200,
+        ),
+        true,
+        'saved PNG contains Magenta pasted image',
+      );
+
+      await page.keyboard.press('Shift+ArrowRight');
+      await waitFor(
+        async () =>
+          (await paintRoot.locator('.editor-mark.unsaved').count()) === 1,
+        'nudging pasted image marks tab dirty',
+      );
+      await page.keyboard.press('ControlOrMeta+s');
+      await waitFor(
+        async () =>
+          (await paintRoot.locator('.editor-mark.unsaved').count()) === 0,
+        'in-place Mod+S saves moved object',
+      );
+      const movedDecoded = await decodePixelsOnDisk(
+        page,
+        savedPngPath,
+        'image/png',
+      );
+      const oldOrigin = movedDecoded.rgba.slice(0, 3);
+      assert.deepStrictEqual(
+        oldOrigin,
+        [128, 128, 128],
+        'previous pasted image position restored to original base pixel (no double-baking)',
+      );
+      const shiftedIdx = (2 * 40 + 12) * 4;
+      assert.ok(
+        movedDecoded.rgba[shiftedIdx] > 200 &&
+          movedDecoded.rgba[shiftedIdx + 1] < 40 &&
+          movedDecoded.rgba[shiftedIdx + 2] > 200,
+        'shifted pasted image appears at new x=10..17 position on disk',
+      );
+
+      await writeClipboardPng(solidRgbPng(6, 6, 0, 255, 0));
+      await page.keyboard.press('ControlOrMeta+v');
+      await waitFor(
+        async () =>
+          (await paintRoot.locator('.editor-mark.unsaved').count()) === 1,
+        'pasting Lime image marks Paint tab dirty before backgrounding',
+      );
+
+      await page.locator('.tabs [role="tab"]').first().click();
+      const paintTab = page.locator('.tabs [role="tab"]', {
+        has: page.locator('.tool-paint'),
+      });
+      await paintTab.locator('.tab-close').click();
+      const saveDialog = page.getByRole('dialog');
+      await saveDialog.waitFor();
+      await saveDialog
+        .getByRole('button', { name: strings.confirm.save, exact: true })
+        .click();
+      await waitFor(
+        async () => (await paintTab.count()) === 0,
+        'dirty background Paint tab saved and closed',
+      );
+      const bgDecoded = await decodePixelsOnDisk(
+        page,
+        savedPngPath,
+        'image/png',
+      );
+      assert.strictEqual(
+        hasRgbMatch(bgDecoded.rgba, (r, g, b) => r < 40 && g > 200 && b < 40),
+        true,
+        'background Paint tab Save rendered and wrote Lime pasted image to disk',
+      );
+
+      await page
+        .locator('.tabs [role="tab"]', { hasText: 'sample.bmp' })
+        .click();
+      await waitFor(
+        () =>
+          page
+            .locator('.viewer-image img')
+            .evaluate((img: HTMLImageElement) => img.naturalWidth === 6)
+            .catch(() => false),
+        'sample.bmp active in Viewer',
+      );
+      await openActiveInPaint(page, 6);
+      await page.keyboard.press('ControlOrMeta+Shift+S');
+      let savedBmpName = '';
+      await waitFor(() => {
+        const files = fs
+          .readdirSync(saveDir)
+          .filter((name) => name.endsWith('.bmp'));
+        savedBmpName = files[0] ?? '';
+        return /^\d{4}-\d{2}-\d{2}--\d{2}-\d{2}-\d{2}\.bmp$/.test(savedBmpName);
+      }, 'BMP copied into saveFolder');
+
+      const bmpBox = await canvas.boundingBox();
+      assert.ok(bmpBox !== null);
+      await page.keyboard.press('p');
+      await sidebar
+        .locator(`button[data-tip="${strings.paint.colorTips.red}"]`)
+        .click();
+      await sidebar.getByRole('button', { name: '2px', exact: true }).click();
+      await page.mouse.click(
+        bmpBox.x + bmpBox.width / 2,
+        bmpBox.y + bmpBox.height / 2,
+      );
+      await waitFor(
+        async () =>
+          (await paintRoot.locator('.editor-mark.unsaved').count()) === 1,
+        'BMP Paint tab dirty after pencil dot',
+      );
+      await page.keyboard.press('ControlOrMeta+s');
+      await waitFor(
+        async () =>
+          (await paintRoot.locator('.editor-mark.unsaved').count()) === 0,
+        'BMP saved in place cleanly',
+      );
+      const savedBmpPath = path.join(saveDir, savedBmpName);
+      const rawBmp = fs.readFileSync(savedBmpPath);
+      assert.strictEqual(rawBmp[0], 0x42);
+      assert.strictEqual(rawBmp[1], 0x4d);
+      const bmpDecoded = await decodePixelsOnDisk(
+        page,
+        savedBmpPath,
+        'image/bmp',
+      );
+      assert.strictEqual(bmpDecoded.width, 6);
+      assert.strictEqual(bmpDecoded.height, 2);
+      assert.strictEqual(
+        hasRgbMatch(bmpDecoded.rgba, (r, g, b) => r > 200 && g < 40 && b < 40),
+        true,
+        'saved BMP contains Red pencil dot',
+      );
     });
   },
 );

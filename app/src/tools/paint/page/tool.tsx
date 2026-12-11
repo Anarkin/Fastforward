@@ -2,13 +2,58 @@ import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import './style.css';
 import { useBinding } from '../../../lib/page/shortcuts';
+import { paintImageType } from '../../../lib/shared/paintFiles';
 import { useShellActions } from '../../../shell/page/store';
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';
 import type { PaintToHost, PaintToWebview } from '../shared/protocol';
 import { paintKeymap } from './keymap';
-import { encodeShownImageToPng, needsPngTranscode } from './pngCopy';
-import { createPaintStore, PaintStore } from './store';
+import { needsPngTranscode } from './render';
+import {
+  createPaintStore,
+  currentTabObjects,
+  currentTabRevision,
+  isCurrentTabDirty,
+  PaintStore,
+} from './store';
 import { Surface } from './surface';
+
+function visibleOriginOf(): { readonly x: number; readonly y: number } {
+  if (typeof document === 'undefined') {
+    return { x: 0, y: 0 };
+  }
+  const view = document.querySelector<HTMLElement>(
+    '.paint-columns .viewer-preview',
+  );
+  const canvas = view?.querySelector<HTMLCanvasElement>('.paint-canvas');
+  if (view === null || canvas === null || canvas === undefined) {
+    return { x: 0, y: 0 };
+  }
+  const viewRect = view.getBoundingClientRect();
+  const canvasRect = canvas.getBoundingClientRect();
+  if (canvasRect.width <= 0 || canvasRect.height <= 0) {
+    return { x: 0, y: 0 };
+  }
+  const x = Math.max(
+    0,
+    Math.round(
+      ((viewRect.left - canvasRect.left) / canvasRect.width) * canvas.width,
+    ),
+  );
+  const y = Math.max(
+    0,
+    Math.round(
+      ((viewRect.top - canvasRect.top) / canvasRect.height) * canvas.height,
+    ),
+  );
+  return { x, y };
+}
+
+function targetMimeType(file: string | undefined, unsaved: boolean): string {
+  if (unsaved || file === undefined) {
+    return 'image/png';
+  }
+  return paintImageType(file) ?? 'image/png';
+}
 
 export function PaintTool({
   active,
@@ -23,46 +68,186 @@ export function PaintTool({
 }) {
   const [store] = useState(() => createPaintStore(post, {}, views));
   const tab = useStore(store, (state) => state.tab);
+  const tool = useStore(store, (state) => state.tool);
+  const hasImage = useStore(
+    store,
+    (state) =>
+      state.tab !== undefined &&
+      state.painting !== undefined &&
+      state.painting.tab === state.tab &&
+      state.painting.error === undefined &&
+      state.painting.version !== undefined,
+  );
+  const selectedId = useStore(store, (state) =>
+    state.tab === undefined ? undefined : state.tabs.get(state.tab)?.selectedId,
+  );
+  const editingTextId = useStore(store, (state) =>
+    state.tab === undefined
+      ? undefined
+      : state.tabs.get(state.tab)?.editingTextId,
+  );
   const { closeTab } = useShellActions();
 
   useEffect(() => listen(store.getState().receive), [listen, store]);
   useEffect(() => views.onRelease(store.getState().releaseTab), [views, store]);
   useEffect(() => {
-    const flush = () => store.getState().keepTabs();
+    const flush = () => {
+      store.getState().endEditText();
+      store.getState().keepTabs();
+    };
     window.addEventListener('pagehide', flush);
     return () => window.removeEventListener('pagehide', flush);
   }, [store]);
 
   const shown = active && tab !== undefined;
+  const editable = shown && hasImage;
+  const hasSelected =
+    editable && selectedId !== undefined && editingTextId === undefined;
+  const canLeave =
+    shown &&
+    editingTextId === undefined &&
+    (selectedId !== undefined || tool !== 'select');
+
+  useBinding(
+    paintKeymap.selectTool,
+    () => store.getState().setTool('select'),
+    editable,
+  );
+  useBinding(
+    paintKeymap.pencilTool,
+    () => store.getState().setTool('pencil'),
+    editable,
+  );
+  useBinding(
+    paintKeymap.textTool,
+    () => store.getState().setTool('text'),
+    editable,
+  );
+  useBinding(
+    paintKeymap.rectangleTool,
+    () => store.getState().setTool('rectangle'),
+    editable,
+  );
+  useBinding(
+    paintKeymap.save,
+    () => {
+      store.getState().endEditText();
+      const state = store.getState();
+      const targetTab = state.tab;
+      if (targetTab === undefined || !isCurrentTabDirty(state)) {
+        return;
+      }
+      const objects = currentTabObjects(state);
+      const revision = currentTabRevision(state);
+      if (objects.length === 0) {
+        state.save(undefined, revision, targetTab);
+        return;
+      }
+      const mimeType = targetMimeType(state.file, state.unsaved);
+      void state.renderActive(mimeType).then((bytes) => {
+        store.getState().save(bytes, revision, targetTab);
+      });
+    },
+    editable,
+  );
   useBinding(
     paintKeymap.saveToFolder,
-    () => store.getState().saveToFolder(),
-    shown,
+    () => {
+      store.getState().endEditText();
+      const state = store.getState();
+      const targetTab = state.tab;
+      if (targetTab === undefined) {
+        return;
+      }
+      const objects = currentTabObjects(state);
+      const revision = currentTabRevision(state);
+      if (objects.length === 0) {
+        state.saveToFolder(undefined, revision, targetTab);
+        return;
+      }
+      const mimeType = targetMimeType(state.file, state.unsaved);
+      void state.renderActive(mimeType).then((bytes) => {
+        store.getState().saveToFolder(bytes, revision, targetTab);
+      });
+    },
+    editable,
+  );
+  useBinding(
+    paintKeymap.undo,
+    () => {
+      store.getState().undo();
+    },
+    editable,
+  );
+  useBinding(
+    paintKeymap.redo,
+    () => {
+      store.getState().redo();
+    },
+    editable,
   );
   useBinding(
     paintKeymap.copyImage,
     () => {
       const state = store.getState();
-      const targetTab = state.tab;
-      if (
-        targetTab === undefined ||
-        state.painting === undefined ||
-        state.painting.error !== undefined ||
-        state.painting.version === undefined
-      ) {
+      if (state.copySelectedObject()) {
         return;
       }
-      if (!needsPngTranscode(state.file, state.unsaved)) {
+      const targetTab = state.tab;
+      if (targetTab === undefined) {
+        return;
+      }
+      const objects = currentTabObjects(state);
+      if (
+        objects.length === 0 &&
+        !needsPngTranscode(state.file, state.unsaved)
+      ) {
         state.copyImage(undefined, targetTab);
         return;
       }
-      void encodeShownImageToPng().then((png) => {
+      void state.renderActive('image/png').then((png) => {
         store.getState().copyImage(png, targetTab);
       });
     },
-    shown,
+    editable,
+  );
+  useBinding(
+    paintKeymap.pasteObject,
+    () => {
+      const { x, y } = visibleOriginOf();
+      store.getState().requestPaste(x, y);
+    },
+    editable,
+  );
+  useBinding(
+    paintKeymap.deleteObject,
+    () => store.getState().deleteSelected(),
+    hasSelected,
+  );
+  useBinding(
+    paintKeymap.nudgeObject,
+    ([dx, dy]) => {
+      store.getState().nudgeSelected(dx, dy);
+    },
+    hasSelected,
   );
   useBinding(paintKeymap.refresh, () => store.getState().refresh(), shown);
+  useBinding(
+    paintKeymap.leavePaint,
+    () => {
+      const state = store.getState();
+      const currentTab = state.tab;
+      if (
+        currentTab !== undefined &&
+        state.tabs.get(currentTab)?.selectedId !== undefined
+      ) {
+        state.selectObject(undefined);
+        return;
+      }
+      state.setTool('select');
+    },
+    canLeave,
+  );
   useBinding(
     paintKeymap.closePaint,
     () => {
@@ -70,7 +255,7 @@ export function PaintTool({
         closeTab(tab);
       }
     },
-    shown,
+    shown && !canLeave && editingTextId === undefined,
   );
 
   if (!active) {

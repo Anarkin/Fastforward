@@ -326,6 +326,22 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a moment: the key held ready for the trailing blank multipart row so typing promotes it without remounting the input; a fresh blank row gets a new key when mounted again',
   'tools/http/page/tool.tsx store':
     'made once: the http store, made once for the page; it keeps what each http tab shows through tab changes',
+  'tools/paint/page/stage.tsx broken':
+    'a measure: true once the base image failed to decode, found anew when mounted',
+  'tools/paint/page/stage.tsx draft':
+    'a moment: the in-progress stroke or rectangle being dragged, dropped once the drag ends or the tab unmounts',
+  'tools/paint/page/stage.tsx frameSize':
+    'a measure: the visible viewport dimensions for fitting the canvas, measured anew by a resize observer once mounted',
+  'tools/paint/page/stage.tsx hover':
+    'a moment: the pointer cursor over handles or objects while hovering or dragging, found anew as the pointer moves',
+  'tools/paint/page/stage.tsx loaded':
+    'a measure: the decoded base HTMLImageElement and pixel size, decoded anew from the image cache once mounted',
+  'tools/paint/page/stage.tsx textDraftRect':
+    'a moment: the dashed outline while dragging a fixed-width text box, dropped once the drag ends or the tab unmounts',
+  'tools/paint/page/stageAssets.ts loaded':
+    'a measure: decoded HTMLImageElements for pasted image objects in the tab, decoded anew from ImageCache once mounted',
+  'tools/paint/page/stageAssets.ts shown':
+    'a measure: the cached blob lookup result for the current image URL, read anew from ImageCache once mounted',
   'tools/paint/page/tool.tsx store':
     'made once: the paint store, made once for the page; it keeps what each paint tab shows through tab changes',
   'tools/git/page/worktreeBar.tsx cycle':

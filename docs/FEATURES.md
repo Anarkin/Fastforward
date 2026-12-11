@@ -696,16 +696,20 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ✅ Open an image — PNG, JPEG, WebP and BMP on disk, up to 192 MB; not inside an archive
 - ✅ Screen captures — Unsaved PNG tabs from Capture, with confirmation before closing
+- ✅ Save — `Ctrl+S` saves in place (or into `saveFolder` for captures), preserving the file format
 - ✅ Save to folder — `Ctrl+Shift+S` writes a timestamped copy into `saveFolder` (Downloads by default)
-- ✅ Restore after a restart — Saved files on disk; unsaved captures are for the running session
+- ✅ Unsaved changes — Prompts to save edited files and unsaved captures on close or quit
+- ✅ Restore after a restart — Saved files on disk; unsaved captures and objects are for the running session
 - ✅ Follow changes
 
 ### Viewing and editing
 
 - ✅ Status — Size in bytes and pixel dimensions
 - ✅ Zoom and pan — `1:1` real size, 10% to 1600% zoom around the pointer, drag and keyboard pan
-- ✅ Copy to clipboard — `Ctrl+C` copies the whole image
-- ❌ Drawing and cropping — Viewing and saving only for now
+- ✅ Tools and objects — Select, Pencil, Text, Rectangle and pasted images with 16 colors, 1–12px strokes and 1–15em text
+- ✅ Edit objects — Move by drag or arrows, resize boxes and images, double-click to type, recolor, duplicate, undo
+- ✅ Copy to clipboard — `Ctrl+C` copies the selected object, or the composited image when none is selected
+- ❌ Cropping and filters — Object annotations only for now
 
 ## Terminal
 

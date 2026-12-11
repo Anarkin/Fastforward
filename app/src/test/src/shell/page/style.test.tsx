@@ -692,7 +692,7 @@ suite('Style', () => {
     }
   });
 
-  test('keeps the arrow cursor of a desktop app but for resizing, the links of a Markdown preview, which show the hand of a link as a page shows it, over the text drawn as cells, which the browser takes for no text and shows no text cursor over by itself, the fields and the text of elements showing the text cursor of their own, and the board of a canvas, which shows a hand while panned, a copy while a node is placed, the side or corner it would resize, the text of a node and a crosshair over the mark that draws an edge, an image larger than the viewer, which shows a hand, as it is dragged around, and the screen capture overlay, which shows a crosshair while selecting an area', () => {
+  test('keeps the arrow cursor of a desktop app but for resizing, the links of a Markdown preview, which show the hand of a link as a page shows it, over the text drawn as cells, which the browser takes for no text and shows no text cursor over by itself, the fields and the text of elements showing the text cursor of their own, and the board of a canvas, which shows a hand while panned, a copy while a node is placed, the side or corner it would resize, the text of a node and a crosshair over the mark that draws an edge, an image larger than the viewer, which shows a hand, as it is dragged around, Paint, which shows a crosshair while drawing, a text cursor for text boxes, a hand while moving objects and resize arrows on handles, and the screen capture overlay, which shows a crosshair while selecting an area', () => {
     assert.deepStrictEqual(
       [
         ...new Set(
@@ -722,7 +722,7 @@ suite('Style', () => {
         .map((match) => match[1].trim())
         .filter(
           (selector) =>
-            !/^\.(?:board-body|viewer-preview\[data-pan|capture-surface\b)/.test(
+            !/^\.(?:board-body|viewer-preview\[data-pan|capture-surface\b|paint-stage\b)/.test(
               selector,
             ),
         ),
@@ -732,7 +732,11 @@ suite('Style', () => {
       [...css.matchAll(/([^{}]+)\{[^{}]*cursor: text;/g)].map((match) =>
         match[1].trim(),
       ),
-      ['.cell-canvas', ".board-body[data-cursor='text']"],
+      [
+        '.cell-canvas',
+        ".board-body[data-cursor='text']",
+        ".paint-stage[data-cursor='text']",
+      ],
     );
     assert.deepStrictEqual(
       [...css.matchAll(/([^{}]+)\{[^{}]*cursor: pointer;/g)].map((match) =>

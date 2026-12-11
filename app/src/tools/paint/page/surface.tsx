@@ -9,7 +9,6 @@ import { imageScrolled } from '../../../components/viewer/page/imageScroll';
 import { hinted } from '../../../lib/page/chipTexts';
 import { ColumnStatus } from '../../../lib/page/columnStatusLine';
 import { followDrag } from '../../../lib/page/followDrag';
-import { ImagePane } from '../../../lib/page/images';
 import { Words } from '../../../lib/page/name';
 import { PathTitle } from '../../../lib/page/pathTitle';
 import { useRestore } from '../../../lib/page/restore';
@@ -26,7 +25,9 @@ import { PathMenuButton } from '../../../shell/page/pathMenuButton';
 import { paintedImageUrl } from '../shared/images';
 import { fileLooks } from './fileLooks';
 import { paintKeymap } from './keymap';
-import { usePaint, usePaintActions } from './store';
+import { PaintSidebar } from './sidebar';
+import { PaintStage } from './stage';
+import { isCurrentTabDirty, usePaint, usePaintActions } from './store';
 import { useSurfaceZoom } from './zooming';
 
 const overflows = (scroller: Element) =>
@@ -36,7 +37,7 @@ const overflows = (scroller: Element) =>
 export function Surface() {
   const tab = usePaint((state) => state.tab);
   const file = usePaint((state) => state.file) ?? '';
-  const unsaved = usePaint((state) => state.unsaved);
+  const dirty = usePaint(isCurrentTabDirty);
   const realSize = usePaint((state) => state.realSize);
   const painting = usePaint((state) =>
     state.painting?.tab === state.tab ? state.painting : undefined,
@@ -48,6 +49,9 @@ export function Surface() {
     state.tab === undefined
       ? undefined
       : state.tabs.get(state.tab)?.imageZoom?.scale,
+  );
+  const selectedId = usePaint((state) =>
+    state.tab === undefined ? undefined : state.tabs.get(state.tab)?.selectedId,
   );
   const { setRealSize, keepDimensions, keepImageZoom, keptView, keepView } =
     usePaintActions();
@@ -92,6 +96,10 @@ export function Surface() {
       scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2;
       scroller.scrollTop = (scroller.scrollHeight - scroller.clientHeight) / 2;
     }
+  }, []);
+
+  const focusSurface = useCallback(() => {
+    body.current?.focus({ preventScroll: true });
   }, []);
 
   const hasImage =
@@ -150,6 +158,7 @@ export function Surface() {
       clicked(paintKeymap.panImage, event) === undefined ||
       !(event.target instanceof Element) ||
       event.target.closest('.viewer-image') === null ||
+      event.target.closest('.paint-text-input') !== null ||
       !overflows(scroller)
     ) {
       return;
@@ -205,6 +214,12 @@ export function Surface() {
       className="column"
       ref={section}
       onKeyDown={(event) => {
+        if (
+          event.target instanceof HTMLTextAreaElement ||
+          event.target instanceof HTMLInputElement
+        ) {
+          return;
+        }
         if (hasImage && keyPressed(paintKeymap.realSize, event) !== undefined) {
           event.preventDefault();
           toggleRealSize();
@@ -232,7 +247,7 @@ export function Surface() {
       </header>
       <div className="path-row editor-path">
         <PathTitle path={file} file looks={fileLooks(painting?.hidden ?? [])} />
-        {unsaved && (
+        {dirty && (
           <span
             className="editor-mark unsaved"
             {...tip(strings.editor.unsaved)}
@@ -241,70 +256,91 @@ export function Surface() {
           </span>
         )}
       </div>
-      {painting === undefined ? (
-        <div className="column-body" />
-      ) : (
-        <div
-          className="column-body viewer-preview"
-          ref={body}
-          tabIndex={0}
-          data-column-focus=""
-          onPointerDown={pan}
-          onScroll={(event) => {
-            const scroller = event.currentTarget;
-            if (tab === undefined || keeping.current !== 0) {
-              return;
-            }
-            const frame = requestAnimationFrame(() => {
-              if (keeping.current !== frame) {
+      <div className="paint-workspace">
+        <PaintSidebar hasImage={hasImage} />
+        {painting === undefined ? (
+          <div className="column-body" />
+        ) : (
+          <div
+            className="column-body viewer-preview"
+            ref={body}
+            tabIndex={0}
+            data-column-focus=""
+            onPointerDown={pan}
+            onScroll={(event) => {
+              const scroller = event.currentTarget;
+              if (tab === undefined || keeping.current !== 0) {
                 return;
               }
-              keeping.current = 0;
-              if (!scroller.isConnected || body.current !== scroller) {
+              const frame = requestAnimationFrame(() => {
+                if (keeping.current !== frame) {
+                  return;
+                }
+                keeping.current = 0;
+                if (!scroller.isConnected || body.current !== scroller) {
+                  return;
+                }
+                if (back.current === undefined) {
+                  keepView(tab, {
+                    scroll: {
+                      top: scroller.scrollTop,
+                      left: scroller.scrollLeft,
+                    },
+                  });
+                }
+              });
+              keeping.current = frame;
+            }}
+            onKeyDown={(event) => {
+              const scroller = body.current;
+              if (
+                !hasImage ||
+                scroller === null ||
+                event.target instanceof HTMLTextAreaElement ||
+                event.target instanceof HTMLInputElement
+              ) {
                 return;
               }
-              if (back.current === undefined) {
-                keepView(tab, {
-                  scroll: {
-                    top: scroller.scrollTop,
-                    left: scroller.scrollLeft,
-                  },
-                });
+              if (
+                selectedId !== undefined &&
+                keyPressed(paintKeymap.nudgeObject, event) !== undefined
+              ) {
+                return;
               }
-            });
-            keeping.current = frame;
-          }}
-          onKeyDown={(event) => {
-            const scroller = body.current;
-            if (!hasImage || scroller === null) {
-              return;
-            }
-            const step =
-              keyPressed(paintKeymap.scroll, event) ??
-              keyPressed(paintKeymap.scrollSideways, event);
-            if (step === undefined) {
-              return;
-            }
-            event.preventDefault();
-            const { top, left } = imageScrolled(scroller, step);
-            scroller.scrollTo({ top, left });
-          }}
-        >
-          {painting.error !== undefined ? (
-            <div className="viewer-error">
-              <Words>{painting.error}</Words>
-            </div>
-          ) : (
-            imageUrl !== undefined && (
-              <div
-                className={`viewer-image${realSize || imageScale !== undefined ? ' real-size' : ''}`}
-              >
-                <ImagePane key={imageUrl} url={imageUrl} sizing={sizing} />
+              const step =
+                keyPressed(paintKeymap.scroll, event) ??
+                keyPressed(paintKeymap.scrollSideways, event);
+              if (step === undefined) {
+                return;
+              }
+              event.preventDefault();
+              const { top, left } = imageScrolled(scroller, step);
+              scroller.scrollTo({ top, left });
+            }}
+          >
+            {painting.error !== undefined ? (
+              <div className="viewer-error">
+                <Words>{painting.error}</Words>
               </div>
-            )
-          )}
-        </div>
-      )}
+            ) : (
+              tab !== undefined &&
+              imageUrl !== undefined && (
+                <div
+                  className={`viewer-image${realSize || imageScale !== undefined ? ' real-size' : ''}`}
+                >
+                  <PaintStage
+                    key={imageUrl}
+                    tab={tab}
+                    url={imageUrl}
+                    sizing={sizing}
+                    onFocusSurface={focusSurface}
+                  />
+                </div>
+              )
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

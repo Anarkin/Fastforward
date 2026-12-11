@@ -45,19 +45,21 @@ suite('Capabilities', () => {
     ]);
   });
 
-  test('draws a glyph only into the atlases of the cells, so text drawn by the GPU is drawn alike everywhere, the icons of a bubble alone drawn by a canvas of the CPU, as the page fills a path a quarter of a row at a time where a canvas of the GPU covers it exactly', () => {
+  test('draws a glyph only into the atlases of the cells, so text drawn by the GPU is drawn alike everywhere, the icons of a bubble alone drawn by a canvas of the CPU and Paint rasterizing text annotations into edited images', () => {
     heldBy(/\.fillText\(/, [
       'components/cells/page/glyphAtlas.ts',
       'components/cells/page/runAtlas.ts',
       'tools/git/page/bubbleCanvas.ts',
+      'tools/paint/page/render.ts',
     ]);
   });
 
-  test('measures text only by the widths of the library and the atlases of the cells, the room of a bubble, the scale of a list and the ascent of a run by one measurer of the library, so every part agrees on how wide a text is, the terminal alone measuring the cell xterm.js lays its grid on', () => {
+  test('measures text only by the widths of the library and the atlases of the cells, the room of a bubble, the scale of a list and the ascent of a run by one measurer of the library, so every part agrees on how wide a text is, the terminal alone measuring the cell xterm.js lays its grid on and Paint wrapping text annotations on its 2D image canvas', () => {
     heldBy(/\.measureText\(/, [
       'components/cells/page/glyphAtlas.ts',
       'components/cells/page/runAtlas.ts',
       'lib/page/textWidths.ts',
+      'tools/paint/page/render.ts',
       'tools/terminal/page/cells.ts',
     ]);
   });

@@ -593,6 +593,7 @@ suite('Architecture', () => {
         'tools/git/page/messagePeek.css',
         'tools/git/page/refPopups.css',
         'tools/http/page/style.css',
+        'tools/paint/page/style.css',
         'tools/viewer/page/markdown.css',
         'tools/viewer/page/pdf.css',
       ],

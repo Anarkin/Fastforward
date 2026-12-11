@@ -27,6 +27,13 @@ function harness({
   const copied: Uint8Array[] = [];
   const saved = new Map<string, Uint8Array>();
   const disk = new Map<string, Uint8Array>();
+  let clipboardImage:
+    | {
+        readonly bytes: Uint8Array;
+        readonly width: number;
+        readonly height: number;
+      }
+    | undefined;
   let tabs: Tab[] = [];
   let realSize = false;
   let nextId = 1;
@@ -56,6 +63,7 @@ function harness({
     copyImage: (bytes) => {
       copied.push(new Uint8Array(bytes));
     },
+    readClipboardImage: () => Promise.resolve(clipboardImage),
     ensureFolder: () => Promise.resolve(),
     readFile: (target) => {
       const found = disk.get(target);
@@ -128,6 +136,9 @@ function harness({
     copied,
     saved,
     disk,
+    setClipboardImage: (next: typeof clipboardImage) => {
+      clipboardImage = next;
+    },
     tabs: () => tabs,
     realSize: () => realSize,
   };
@@ -395,5 +406,287 @@ suite('PaintTool', () => {
     releaseFirstSave?.();
     await Promise.all([firstSave, closeSave]);
     assert.strictEqual(saved.size, 1);
+  });
+
+  test('syncs object edits, tracks dirty state, saves in place preserving baseBytes, handles requestRender on unsaved.save, and sanitizes edited PNG copies', async () => {
+    const saveFolder = path.resolve('/downloads');
+    const source = path.resolve('/photos/edit.png');
+    const h = harness({ saveFolder });
+    const originalBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1]);
+    const editedBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 9, 9]);
+    const reEditedBytes = new Uint8Array([
+      137, 80, 78, 71, 13, 10, 26, 10, 7, 7, 7,
+    ]);
+    h.disk.set(source, originalBytes);
+
+    await h.tool.open(h.page, [source]);
+    const tab = h.tabs()[0];
+    assert.ok(tab !== undefined);
+    assert.strictEqual(h.tool.unsaved.has(tab), false);
+
+    const rect = {
+      id: 'b1',
+      type: 'box' as const,
+      color: '#ff0000',
+      borderWidth: 3,
+      x: 5,
+      y: 5,
+      width: 20,
+      height: 15,
+      text: 'Hi',
+      font: 'sans' as const,
+      fontSizeEm: 2,
+    };
+    await h.tool.receive(h.page, {
+      type: 'syncObjects',
+      tab: tab.id,
+      objects: [rect],
+      revision: 1,
+    });
+    assert.strictEqual(h.tool.unsaved.has(tab), true);
+    assert.deepStrictEqual(h.tool.names(h.tabs()).get(tab.id), {
+      name: 'edit.png',
+      unsaved: true,
+    });
+
+    await h.tool.receive(h.page, {
+      type: 'copyImage',
+      tab: tab.id,
+      png: editedBytes,
+    });
+    assert.deepStrictEqual(h.copied.at(-1), editedBytes);
+
+    await h.tool.receive(h.page, {
+      type: 'save',
+      tab: tab.id,
+      bytes: editedBytes,
+      revision: 1,
+    });
+    assert.deepStrictEqual(h.disk.get(source), editedBytes);
+    assert.strictEqual(h.tool.unsaved.has(tab), false);
+    assert.deepStrictEqual(h.sent.at(-1), {
+      type: 'saved',
+      tab: tab.id,
+      savedRevision: 1,
+      size: editedBytes.byteLength,
+    });
+
+    const servedBase = await h.tool.image(
+      new URL(`app://app${paintedImageRoute}?tab=${tab.id}&v=1`),
+    );
+    assert.deepStrictEqual(
+      new Uint8Array(await servedBase.arrayBuffer()),
+      originalBytes,
+    );
+
+    await h.tool.receive(h.page, {
+      type: 'syncObjects',
+      tab: tab.id,
+      objects: [{ ...rect, x: 8 }],
+      revision: 2,
+    });
+    assert.strictEqual(h.tool.unsaved.has(tab), true);
+
+    const pendingSave = h.tool.unsaved.save(h.page, tab);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const renderRequest = h.sent.findLast(
+      (each) => each.type === 'requestRender',
+    );
+    assert.ok(
+      renderRequest !== undefined && renderRequest.type === 'requestRender',
+    );
+    assert.strictEqual(renderRequest.mimeType, 'image/png');
+    await h.tool.receive(h.page, {
+      type: 'rendered',
+      tab: tab.id,
+      requestId: renderRequest.requestId,
+      bytes: reEditedBytes,
+    });
+    assert.strictEqual(await pendingSave, true);
+    assert.deepStrictEqual(h.disk.get(source), reEditedBytes);
+    assert.strictEqual(h.tool.unsaved.has(tab), false);
+
+    await h.tool.receive(h.page, {
+      type: 'syncObjects',
+      tab: tab.id,
+      objects: [],
+      revision: 3,
+    });
+    assert.strictEqual(h.tool.unsaved.has(tab), true);
+    assert.strictEqual(await h.tool.unsaved.save(h.page, tab), true);
+    assert.deepStrictEqual(h.disk.get(source), originalBytes);
+    assert.strictEqual(h.tool.unsaved.has(tab), false);
+  });
+
+  test('pastes OS clipboard images as served per-tab assets and prefers internal object duplicates until OS clipboard image changes', async () => {
+    const source = path.resolve('/photos/canvas.png');
+    const h = harness();
+    h.disk.set(source, pngBytes);
+    await h.tool.open(h.page, [source]);
+    const tab = h.tabs()[0];
+    assert.ok(tab !== undefined);
+
+    const clipA = new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4]);
+    const clipB = new Uint8Array([137, 80, 78, 71, 9, 8, 7, 6]);
+    h.setClipboardImage({ bytes: clipA, width: 32, height: 18 });
+
+    await h.tool.receive(h.page, {
+      type: 'paste',
+      tab: tab.id,
+      hasObject: false,
+      x: 10,
+      y: 20,
+    });
+    const firstPaste = h.sent.at(-1);
+    assert.ok(firstPaste?.type === 'pastedImage');
+    assert.strictEqual(firstPaste.width, 32);
+    assert.strictEqual(firstPaste.height, 18);
+    assert.strictEqual(firstPaste.x, 10);
+    assert.strictEqual(firstPaste.y, 20);
+
+    const servedAsset = await h.tool.image(
+      new URL(
+        `app://app${paintedImageRoute}?tab=${tab.id}&asset=${firstPaste.assetId}`,
+      ),
+    );
+    assert.strictEqual(servedAsset.status, 200);
+    assert.deepStrictEqual(
+      new Uint8Array(await servedAsset.arrayBuffer()),
+      clipA,
+    );
+
+    await h.tool.receive(h.page, {
+      type: 'paste',
+      tab: tab.id,
+      hasObject: true,
+      x: 10,
+      y: 20,
+    });
+    assert.deepStrictEqual(h.sent.at(-1), {
+      type: 'pasteObject',
+      tab: tab.id,
+    });
+
+    h.setClipboardImage({ bytes: clipB, width: 12, height: 14 });
+    await h.tool.receive(h.page, {
+      type: 'paste',
+      tab: tab.id,
+      hasObject: true,
+      x: 5,
+      y: 6,
+    });
+    const secondPaste = h.sent.at(-1);
+    assert.ok(secondPaste?.type === 'pastedImage');
+    assert.strictEqual(secondPaste.width, 12);
+    assert.strictEqual(secondPaste.height, 14);
+  });
+
+  test('validates rendered save format headers, shares image assets before cross-tab paste, preserves dirty refresh history, and protects served baseBytes on external disk edits', async () => {
+    const fileA = path.resolve('/photos/a.png');
+    const fileB = path.resolve('/photos/b.png');
+    const originalA = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 1]);
+    const externalA = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 9, 9]);
+    const editedA = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 5, 5]);
+    const h = harness();
+    h.disk.set(fileA, originalA);
+    h.disk.set(fileB, pngBytes);
+
+    await h.tool.open(h.page, [fileA]);
+    const tabA = h.tabs()[0];
+    assert.ok(tabA !== undefined);
+    const initialServed = await h.tool.image(
+      new URL(`app://app${paintedImageRoute}?tab=${tabA.id}&v=0`),
+    );
+    assert.strictEqual(initialServed.status, 200);
+
+    const clipBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 4, 4]);
+    h.setClipboardImage({ bytes: clipBytes, width: 10, height: 10 });
+    await h.tool.receive(h.page, {
+      type: 'paste',
+      tab: tabA.id,
+      hasObject: false,
+      x: 0,
+      y: 0,
+    });
+    const pasted = h.sent.at(-1);
+    assert.ok(pasted?.type === 'pastedImage');
+
+    await h.tool.receive(h.page, {
+      type: 'syncObjects',
+      tab: tabA.id,
+      objects: [
+        {
+          id: 'i1',
+          type: 'image',
+          assetId: pasted.assetId,
+          x: 0,
+          y: 0,
+          width: 10,
+          height: 10,
+        },
+      ],
+      revision: 1,
+    });
+
+    const beforeInvalidSave = h.notices.length;
+    await h.tool.receive(h.page, {
+      type: 'save',
+      tab: tabA.id,
+      bytes: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]),
+      revision: 1,
+    });
+    assert.strictEqual(h.notices.length, beforeInvalidSave + 1);
+    assert.strictEqual(h.notices.at(-1)?.level, 'error');
+    assert.deepStrictEqual(h.disk.get(fileA), originalA);
+
+    h.disk.set(fileA, externalA);
+    await h.tool.receive(h.page, {
+      type: 'save',
+      tab: tabA.id,
+      bytes: editedA,
+      revision: 1,
+    });
+    assert.deepStrictEqual(h.disk.get(fileA), editedA);
+    const keptBase = await h.tool.image(
+      new URL(`app://app${paintedImageRoute}?tab=${tabA.id}&v=1`),
+    );
+    assert.deepStrictEqual(
+      new Uint8Array(await keptBase.arrayBuffer()),
+      originalA,
+    );
+
+    const beforeCopyErr = h.notices.length;
+    await h.tool.receive(h.page, {
+      type: 'copyImage',
+      tab: tabA.id,
+    });
+    assert.strictEqual(h.notices.length, beforeCopyErr + 1);
+    assert.strictEqual(h.notices.at(-1)?.level, 'error');
+
+    await h.tool.open(h.page, [fileB]);
+    const tabB = h.tabs()[1];
+    assert.ok(tabB !== undefined);
+    await h.tool.receive(h.page, {
+      type: 'paste',
+      tab: tabB.id,
+      hasObject: true,
+      assetId: pasted.assetId,
+      x: 2,
+      y: 3,
+    });
+    assert.deepStrictEqual(h.sent.at(-1), {
+      type: 'pasteObject',
+      tab: tabB.id,
+    });
+    const sharedAsset = await h.tool.image(
+      new URL(
+        `app://app${paintedImageRoute}?tab=${tabB.id}&asset=${pasted.assetId}`,
+      ),
+    );
+    assert.strictEqual(sharedAsset.status, 200);
+    assert.deepStrictEqual(
+      new Uint8Array(await sharedAsset.arrayBuffer()),
+      clipBytes,
+    );
   });
 });

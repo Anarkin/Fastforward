@@ -4,3 +4,175 @@
 .paint-columns {
   grid-template-columns: minmax(0, 1fr);
 }
+
+.paint-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.paint-sidebar {
+  --button-size: var(--row-line-height);
+  flex: none;
+  box-sizing: border-box;
+  width: round(
+    up,
+    calc(
+      11ch + 6 * var(--bar-space) + var(--bar-edge) + var(--scrollbar-across) +
+        var(--column-line, 0px)
+    ),
+    var(--device-pixel, 1px)
+  );
+  scrollbar-gutter: stable;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bar-space);
+  padding: var(--bar-space) var(--bar-space) var(--bar-space) var(--bar-edge);
+  background: var(--color-panel-background);
+  border-right: var(--column-line, 0px) solid var(--color-border);
+  overflow-y: auto;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+.paint-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bar-space);
+}
+
+.nav-button.worded.paint-tool-button {
+  width: 100%;
+  justify-content: center;
+}
+
+.paint-divider {
+  flex: none;
+  height: var(--hairline);
+  background: var(--color-border);
+}
+
+.paint-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bar-space);
+}
+
+.nav-button.paint-swatch {
+  width: 100%;
+  height: var(--button-size);
+  padding: 2px;
+}
+
+.nav-button.toggle.paint-swatch.active {
+  background: var(--color-focus);
+}
+
+.paint-swatch-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 var(--hairline)
+    color-mix(in srgb, var(--color-foreground) 25%, transparent);
+}
+
+.nav-button.worded.paint-option-button {
+  width: 100%;
+  justify-content: center;
+  padding: 0 var(--bar-space);
+}
+
+.paint-workspace > .column-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0;
+  --line-below: 0px;
+  --corner-round: 0px;
+}
+
+.paint-stage {
+  position: relative;
+  flex: none;
+  user-select: none;
+}
+
+.paint-stage[data-cursor='crosshair'] {
+  cursor: crosshair;
+}
+
+.paint-stage[data-cursor='text'] {
+  cursor: text;
+}
+
+.paint-stage[data-cursor='grab'] {
+  cursor: grab;
+}
+
+.paint-stage[data-cursor='grabbing'] {
+  cursor: grabbing;
+}
+
+.paint-stage[data-cursor='ew'] {
+  cursor: ew-resize;
+}
+
+.paint-stage[data-cursor='ns'] {
+  cursor: ns-resize;
+}
+
+.paint-stage[data-cursor='nwse'] {
+  cursor: nwse-resize;
+}
+
+.paint-stage[data-cursor='nesw'] {
+  cursor: nesw-resize;
+}
+
+.paint-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: repeating-conic-gradient(
+      color-mix(in srgb, var(--muted-foreground) 22%, transparent) 0 25%,
+      transparent 0 50%
+    )
+    0 0 / 16px 16px;
+}
+
+.paint-canvas.device-pixels {
+  image-rendering: pixelated;
+}
+
+.paint-selection {
+  position: absolute;
+  box-sizing: border-box;
+  border: var(--hairline) dashed var(--color-focus);
+  pointer-events: none;
+}
+
+.paint-handle {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  background: var(--color-panel-background);
+  border: 1.5px solid var(--color-focus);
+  pointer-events: none;
+}
+
+.paint-text-input {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  box-sizing: border-box;
+  user-select: text;
+}
