@@ -83,7 +83,12 @@ turnOffUnusedFeatures(app.commandLine);
 protocol.registerSchemesAsPrivileged([
   {
     scheme: appScheme,
-    privileges: { standard: true, secure: true, supportFetchAPI: true },
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      stream: true,
+    },
   },
 ]);
 
@@ -532,6 +537,7 @@ async function start(
     git,
     chooseFolders,
     windows,
+    views: views.promise,
     updates,
     quitGuard,
     system,
@@ -581,6 +587,7 @@ async function start(
     editor: built.editor,
     diff: built.diff,
     http: built.http,
+    paint: built.paint,
   });
   handles.asking = built.shell;
   built.shell.start();

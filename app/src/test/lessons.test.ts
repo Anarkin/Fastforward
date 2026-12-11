@@ -440,6 +440,7 @@ suite('Lessons from past mistakes', () => {
         'tools/diff/page/tool.tsx',
         'tools/editor/page/tool.tsx',
         'tools/http/page/tool.tsx',
+        'tools/paint/page/tool.tsx',
         'tools/terminal/page/tool.tsx',
         'tools/viewer/page/tool.tsx',
       ],
@@ -640,6 +641,7 @@ suite('Lessons from past mistakes', () => {
     const named = [
       ...folders.flatMap((folder) => filesIn(folder)).map(textOf),
       textOf('shell/page/index.html'),
+      textOf('tools/capture/page/overlay.html'),
     ].join('\n');
     const said = (name: string) =>
       new RegExp(String.raw`(?<![\w-])${name}(?![\w-])`).test(named) ||

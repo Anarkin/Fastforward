@@ -3,8 +3,10 @@ import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import {
   appFile,
+  captureOverlayPage,
   isAppPage,
   isAppUrl,
+  isCaptureOverlayPage,
   startsAppPage,
   windowPage,
 } from '../../../boot/files';
@@ -98,5 +100,20 @@ suite('App files', () => {
     assert.strictEqual(windowPage(false), 'app://app/index.html');
     assert.ok(isAppPage(windowPage(true)));
     assert.ok(start(windowPage(true)));
+  });
+
+  test('recognizes only the capture overlay page URL and never confuses it with the main app page', () => {
+    assert.strictEqual(captureOverlayPage, 'app://app/captureOverlay.html');
+    assert.ok(isCaptureOverlayPage(captureOverlayPage));
+    assert.ok(!isAppPage(captureOverlayPage));
+    for (const url of [
+      'app://app/index.html',
+      'app://app/captureOverlay.html?x=1',
+      'app://app.evil/captureOverlay.html',
+      'https://app/captureOverlay.html',
+      '',
+    ]) {
+      assert.ok(!isCaptureOverlayPage(url), url);
+    }
   });
 });

@@ -8,9 +8,11 @@ import {
 } from '../../../../../tools/viewer/page/previews';
 
 suite('Previews of a file viewed', () => {
-  test('previews images, SVG among them, and Markdown, by the name of the file', () => {
+  test('previews images, SVG among them, videos, and Markdown, by the name of the file', () => {
     assert.strictEqual(previewOf('C:\\pictures\\cat.PNG'), 'image');
     assert.strictEqual(previewOf('/icons/logo.svg'), 'image');
+    assert.strictEqual(previewOf('C:\\captures\\clip.MP4'), 'video');
+    assert.strictEqual(previewOf('/captures/clip.webm'), 'video');
     assert.strictEqual(previewOf('/docs/README.md'), 'markdown');
     assert.strictEqual(previewOf('/docs/notes.markdown'), 'markdown');
     assert.strictEqual(previewOf('/docs/notes.txt'), undefined);
@@ -26,8 +28,14 @@ suite('Previews of a file viewed', () => {
         name: 'Images',
         values: '.png .jpg .jpeg .gif .webp .avif .bmp .ico .svg',
       },
+      { name: 'Videos', values: '.mp4 .webm' },
     ]);
-    const previewed = { Markdown: 'markdown', PDF: 'pdf', Images: 'image' };
+    const previewed = {
+      Markdown: 'markdown',
+      PDF: 'pdf',
+      Images: 'image',
+      Videos: 'video',
+    };
     for (const { name, values } of kinds) {
       for (const extension of values.split(' ')) {
         assert.strictEqual(

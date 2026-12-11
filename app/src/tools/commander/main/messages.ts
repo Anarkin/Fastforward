@@ -113,6 +113,12 @@ export class CommanderMessages {
           sides.namingPane(page, message.tab, message.side, message.folder),
           message.name,
         );
+      case 'openPaint':
+        return fileCommands.openPaint(
+          page,
+          sides.namingPane(page, message.tab, message.side, message.folder),
+          message.name,
+        );
       case 'shellMenu':
         return systemCommands.shellMenu(page, message);
       case 'delete':

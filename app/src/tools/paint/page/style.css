@@ -1,0 +1,6 @@
+@import '../../editor/page/editor.css';
+@import '../../../components/viewer/page/style.css';
+
+.paint-columns {
+  grid-template-columns: minmax(0, 1fr);
+}

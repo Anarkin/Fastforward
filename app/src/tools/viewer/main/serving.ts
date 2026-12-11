@@ -5,6 +5,7 @@ import { imageType, maxImageSize } from '../../../lib/shared/images';
 import { fileResponse } from '../../../lib/main/fileRanges';
 import { viewedFileOf } from '../shared/files';
 import { isPdf, pdfType } from '../shared/pdf';
+import { videoType } from '../shared/videos';
 import { onSameVolume } from '../../../lib/main/volumes';
 import { markdownFile } from './webImages';
 
@@ -70,6 +71,12 @@ export class Serving {
     if (isPdf(asked.file)) {
       return viewer.root === asked.file
         ? fileResponse(source, pdfType, range).catch(notFound)
+        : notFound();
+    }
+    const video = videoType(asked.file);
+    if (video !== undefined) {
+      return viewer.root === asked.file
+        ? fileResponse(source, video, range).catch(notFound)
         : notFound();
     }
     const type = imageType(asked.file);

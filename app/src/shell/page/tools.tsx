@@ -6,6 +6,7 @@ import { EditorTool } from '../../tools/editor/page/tool';
 import { DiffTool } from '../../tools/diff/page/tool';
 import { CanvasTool } from '../../tools/canvas/page/tool';
 import { HttpTool } from '../../tools/http/page/tool';
+import { PaintTool } from '../../tools/paint/page/tool';
 import { activeTabOf } from './selectors';
 import { useShell, useShellActions } from './store';
 
@@ -56,6 +57,12 @@ export function ToolViews() {
         post={channels.http.post}
         listen={channels.http.listen}
         views={channels.http.views}
+      />
+      <PaintTool
+        active={active === 'paint'}
+        post={channels.paint.post}
+        listen={channels.paint.listen}
+        views={channels.paint.views}
       />
       <DiffTool
         active={active === 'diff'}

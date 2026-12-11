@@ -130,7 +130,12 @@ export function Viewer() {
   const detectedLanguage = languageOf(file);
   const language = shownLanguage(languageChoice, detectedLanguage);
   const showsImage = mode === 'preview' && preview === 'image';
+  const showsVideo = mode === 'preview' && preview === 'video';
+  const showsVisual = showsImage || showsVideo;
   const showsCode = mode === 'preview' && preview === 'markdown';
+  const imageDimensions = useViewer((state) =>
+    tab === undefined ? undefined : state.tabs.get(tab)?.imageDimensions,
+  );
   const viewer = useRef<HTMLElement>(null);
   const image = useImageZoom(viewer, tab);
   const toggleRealSize = () => {
@@ -167,9 +172,9 @@ export function Viewer() {
     const suggested =
       tab === undefined ? undefined : consumeSuggestedSearch(tab);
     if (suggested !== undefined) {
-      const target =
-        mode === 'preview' && preview === 'image' ? finder : searched;
-      if (mode === 'preview' && preview === 'image') {
+      const switchesToText = showsVisual;
+      const target = switchesToText ? finder : searched;
+      if (switchesToText) {
         setChosen('text');
       }
       target.searchFor(suggested);
@@ -181,17 +186,17 @@ export function Viewer() {
       searched.step(1);
       return;
     }
-    if (mode === 'preview' && preview === 'image') {
+    if (showsVisual) {
       setChosen('text');
     }
     setFinding(true);
     setFocusAsks((count) => count + 1);
   };
   const textZoom = useTabZoom(tab);
-  const zoom = showsImage ? image : inPdf ? pdf.zoom : textZoom;
+  const zoom = showsVisual ? image : inPdf ? pdf.zoom : textZoom;
   useZoomKeys(zoom);
   useZoomWheel(viewer, (steps, event) =>
-    showsImage ? image.zoomBy(steps, event) : zoom.zoomBy(steps),
+    showsVisual ? image.zoomBy(steps, event) : zoom.zoomBy(steps),
   );
   useFocusKeeper(viewer, (focus) => {
     if (tab !== undefined) {
@@ -249,7 +254,7 @@ export function Viewer() {
         const pressed = viewerKey(event, {
           mode,
           readsText,
-          showsImage,
+          showsImage: showsVisual,
           showsCode,
         });
         if (pressed === undefined) {
@@ -386,7 +391,7 @@ export function Viewer() {
               className={`nav-button toggle worded ${realSize ? 'active' : ''}`}
               {...labelTip(strings.viewer.realSize)}
               aria-pressed={realSize}
-              disabled={!showsImage}
+              disabled={!showsVisual}
               onMouseDown={(event) => event.preventDefault()}
               onClick={toggleRealSize}
             >
@@ -402,6 +407,19 @@ export function Viewer() {
                   strings.common.fileSize(viewing.size),
                   strings.common.sizeHint,
                 ),
+                ...(showsVisual &&
+                viewing.error === undefined &&
+                imageDimensions !== undefined
+                  ? [
+                      hinted(
+                        strings.common.dimensions(
+                          imageDimensions.width,
+                          imageDimensions.height,
+                        ),
+                        strings.common.dimensionsHint,
+                      ),
+                    ]
+                  : []),
               ]}
         </ColumnStatus>
         <Toolbar className="column-actions">

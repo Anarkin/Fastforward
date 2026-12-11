@@ -99,6 +99,7 @@ suite('Default settings schema', () => {
           },
         },
       ],
+      ['wrong saveFolder type', { ...base, saveFolder: 123 }],
       ['invalid theme choice', { ...base, theme: 'sepia' }],
       [
         'invalid editor file rule endOfLine',

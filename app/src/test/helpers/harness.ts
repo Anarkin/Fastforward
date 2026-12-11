@@ -19,6 +19,7 @@ import { ViewerTool } from '../../tools/viewer/main/tool';
 import { EditorTool } from '../../tools/editor/main/tool';
 import { CanvasTool } from '../../tools/canvas/main/tool';
 import { HttpTool } from '../../tools/http/main/tool';
+import { PaintTool } from '../../tools/paint/main/tool';
 import { fakeRecovery } from './fakeRecovery';
 import { diffToolOf } from '../../boot/diffHost';
 import type { DiffTool } from '../../tools/diff/main/tool';
@@ -272,6 +273,13 @@ export function newView(
       http: new HttpTool({
         send: () => Promise.reject(new Error('unused')),
         copy: () => undefined,
+      }),
+      paint: new PaintTool({
+        realSize: () => settings.settings.tools.paint.realSize,
+        saveRealSize: (realSize) =>
+          settings.setIn('paint', 'realSize', realSize),
+        saveFolder: () => settings.settings.saveFolder || os.tmpdir(),
+        saveFile: (file, bytes) => fs.promises.writeFile(file, bytes),
       }),
     }),
   );

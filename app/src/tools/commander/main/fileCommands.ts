@@ -11,6 +11,7 @@ import { type Pane, type ShownPane, type Sides, type Listing } from './sides';
 import { listedIn } from './listedEntries';
 import { isCanvasFile } from '../../../lib/shared/canvasFiles';
 import { isHttpFile } from '../../../lib/shared/httpFiles';
+import { isPaintFile } from '../../../lib/shared/paintFiles';
 import { parentOf } from './folderPaths';
 import type { ArchiveCopies } from './archiveCopies';
 import type { CommanderAccess } from './access';
@@ -195,6 +196,27 @@ export class FileCommands {
     await this.host
       .shell()
       .open(page, 'http', [path.join(shown.pane.folder, name)], false);
+  }
+
+  async openPaint(
+    page: Page,
+    shown: ShownPane | undefined,
+    name: unknown,
+  ): Promise<void> {
+    const entry = listedIn(shown?.pane, name);
+    if (
+      shown === undefined ||
+      typeof name !== 'string' ||
+      entry === undefined ||
+      entry.folder ||
+      shown.pane.archive !== undefined ||
+      !isPaintFile(name)
+    ) {
+      return;
+    }
+    await this.host
+      .shell()
+      .open(page, 'paint', [path.join(shown.pane.folder, name)], true);
   }
 
   async editFile(

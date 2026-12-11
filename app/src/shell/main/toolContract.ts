@@ -35,6 +35,7 @@ export interface ShownTab {
 
 export interface ShellAccess {
   page(): Page | undefined;
+  openingPage?(): Page;
   pages(): readonly Page[];
   current(page: Page): Page | undefined;
   tabs(): readonly Tab[];
@@ -105,6 +106,7 @@ export type Tools = Readonly<Record<ToolId, Tool>>;
 
 export interface BackgroundShellAccess {
   notice(notice: Notice): void;
+  openView?(file: string): Promise<void>;
 }
 
 export interface BackgroundTool {
@@ -139,6 +141,7 @@ export const postTool: ToolPoster = {
   canvas: (page, message) =>
     page.post({ type: 'tool', tool: 'canvas', message }),
   http: (page, message) => page.post({ type: 'tool', tool: 'http', message }),
+  paint: (page, message) => page.post({ type: 'tool', tool: 'paint', message }),
   diff: (page, message) => page.post({ type: 'tool', tool: 'diff', message }),
 };
 

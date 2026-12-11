@@ -8,13 +8,18 @@ import { compareKeymap } from '../../../../tools/diff/page/keymap';
 import { commanderKeymap } from '../../../../tools/commander/page/keymap';
 import { viewerKeymap } from '../../../../tools/viewer/page/keymap';
 import { editorKeymap } from '../../../../tools/editor/page/keymap';
+import { captureKeymap } from '../../../../tools/capture/page/keymap';
 import { httpKeymap } from '../../../../tools/http/page/keymap';
+import { paintKeymap } from '../../../../tools/paint/page/keymap';
 import { terminalKeymap } from '../../../../tools/terminal/page/keymap';
-import { shortcutEntries } from '../../../../shell/page/toolShortcuts';
+import {
+  shortcutEntries,
+  shortcutEntriesFor,
+} from '../../../../shell/page/toolShortcuts';
 import { entry, contents } from './shortcutsFixtures';
 
 suite('Shortcuts popup', () => {
-  test('lists the shortcuts of every tab first, as General, then the tools, the viewer, the diff, the editor and the canvas apart from the commander and git they open in, and Paint, still to come, with none', () => {
+  test('lists the shortcuts of every tab first, as General, then the tools, the viewer, the diff, the editor, the canvas, HTTP and Paint apart from the commander and git they open in', () => {
     assert.deepStrictEqual(
       shortcutEntries.map((each) => [each.id, each.title, each.groups.length]),
       [
@@ -27,7 +32,8 @@ suite('Shortcuts popup', () => {
         ['editor', 'Editor', 5],
         ['canvas', 'Canvas', 6],
         ['http', 'HTTP', 3],
-        ['paint', 'Paint', 0],
+        ['paint', 'Paint', 4],
+        ['capture', 'Capture', 1],
       ],
     );
   });
@@ -84,7 +90,8 @@ suite('Shortcuts popup', () => {
           ],
         ],
         ['HTTP', ['Requests', 'Zoom', 'Searching']],
-        ['Paint', []],
+        ['Paint', ['Editing', 'Scrolling', 'Showing the file', 'Zoom']],
+        ['Capture', ['Capturing']],
       ],
     );
   });
@@ -114,6 +121,8 @@ suite('Shortcuts popup', () => {
       ],
       ['diff', compareKeymap],
       ['http', httpKeymap],
+      ['paint', paintKeymap],
+      ['capture', captureKeymap],
       ['terminal', terminalKeymap],
     ];
     for (const [id, bindings] of keymaps) {
@@ -420,5 +429,23 @@ suite('Shortcuts popup', () => {
         ],
       ],
     ]);
+  });
+
+  test('substitutes the live configured Capture shortcut in F1 and omits the trigger row when Capture is disabled', () => {
+    const custom = shortcutEntriesFor('Ctrl+Shift+C').find(
+      (each) => each.id === 'capture',
+    );
+    assert.deepStrictEqual(
+      custom?.groups[0]?.bindings.map((binding) => Object.keys(binding.keys)),
+      [['Ctrl+Shift+C'], ['Drag'], ['Click'], ['Escape', 'RightClick']],
+    );
+
+    const disabled = shortcutEntriesFor('').find(
+      (each) => each.id === 'capture',
+    );
+    assert.deepStrictEqual(
+      disabled?.groups[0]?.bindings.map((binding) => Object.keys(binding.keys)),
+      [['Drag'], ['Click'], ['Escape', 'RightClick']],
+    );
   });
 });

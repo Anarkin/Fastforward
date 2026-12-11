@@ -8,6 +8,7 @@
   },
   "theme": "auto",
   "dateFormat": "YYYY-MM-DD HH:mm",
+  "saveFolder": "",
   "scrolling": {
     "wheelRows": 10,
     "smooth": true,
@@ -529,8 +530,15 @@
       "verifyTls": true,
       "timeoutSeconds": 30
     },
+    "paint": {
+      "realSize": false
+    },
     "awake": {
       "enabled": false
+    },
+    "capture": {
+      "enabled": true,
+      "shortcut": "Ctrl+Í"
     }
   },
   "colors": {
@@ -587,7 +595,9 @@
       "diff-icon": "#e5a50a",
       "editor-icon": "#9141ac",
       "canvas-icon": "#986a44",
-      "http-icon": "#0c8599"
+      "http-icon": "#0c8599",
+      "paint-icon": "#d65d0e",
+      "capture-icon": "#e03131"
     },
     "dark": {
       "foreground": "#ddd",
@@ -642,7 +652,9 @@
       "diff-icon": "#f8e45c",
       "editor-icon": "#c061cb",
       "canvas-icon": "#b5835a",
-      "http-icon": "#3bc9db"
+      "http-icon": "#3bc9db",
+      "paint-icon": "#ff922b",
+      "capture-icon": "#ff6b6b"
     }
   }
 }

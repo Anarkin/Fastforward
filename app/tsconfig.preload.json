@@ -4,5 +4,5 @@
     "lib": ["ES2024", "DOM"],
     "types": ["node"]
   },
-  "include": ["src/boot/preload.ts"]
+  "include": ["src/boot/preload.ts", "src/boot/capturePreload.ts"]
 }

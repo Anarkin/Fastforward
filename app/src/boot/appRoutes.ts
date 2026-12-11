@@ -13,6 +13,8 @@ import { comparedImageRoute } from '../tools/diff/shared/images';
 import type { DiffTool } from '../tools/diff/main/tool';
 import type { HttpTool } from '../tools/http/main/tool';
 import { responsePreviewRoute } from '../tools/http/shared/responses';
+import type { PaintTool } from '../tools/paint/main/tool';
+import { paintedImageRoute } from '../tools/paint/shared/images';
 import { appFile } from './files';
 
 export interface RoutedTools {
@@ -21,6 +23,7 @@ export interface RoutedTools {
   readonly viewer: Pick<ViewerTool, 'file' | 'webImage'>;
   readonly diff: Pick<DiffTool, 'image'>;
   readonly http: Pick<HttpTool, 'responsePreview'>;
+  readonly paint: Pick<PaintTool, 'image'>;
 }
 
 const fileHeaders = {
@@ -82,6 +85,9 @@ export function appRoutes(
       return tools
         .then(({ http }) => http.responsePreview(url))
         .then(servedFile);
+    }
+    if (url.pathname === paintedImageRoute) {
+      return tools.then(({ paint }) => paint.image(url)).then(servedFile);
     }
     const file = appFile(dist, request.url);
     return file

@@ -69,7 +69,13 @@ import {
   timeoutSecondsBounds,
   type HttpSettings,
 } from '../../tools/http/shared/settings';
+import type {
+  PaintToHost,
+  PaintToWebview,
+} from '../../tools/paint/shared/protocol';
+import type { PaintSettings } from '../../tools/paint/shared/settings';
 import type { AwakeSettings } from '../../tools/awake/shared/settings';
+import type { CaptureSettings } from '../../tools/capture/shared/settings';
 import type {
   ViewerToHost,
   ViewerToWebview,
@@ -92,12 +98,13 @@ export const tools = [
   'editor',
   'canvas',
   'http',
+  'paint',
   'diff',
 ] as const;
 
 export type ToolId = (typeof tools)[number];
 
-export const backgroundTools = ['awake'] as const;
+export const backgroundTools = ['awake', 'capture'] as const;
 
 export type BackgroundToolId = (typeof backgroundTools)[number];
 
@@ -116,6 +123,7 @@ export const toolSections = [
   'editor',
   'canvas',
   'http',
+  'paint',
 ] as const;
 
 export type ToolSection = (typeof toolSections)[number];
@@ -128,6 +136,7 @@ export const confirmsClose: Readonly<Record<ToolId, boolean>> = {
   editor: false,
   canvas: false,
   http: false,
+  paint: false,
   diff: false,
 };
 
@@ -163,6 +172,10 @@ interface ToolMessages {
   readonly http: {
     readonly toHost: HttpToHost;
     readonly toWebview: HttpToWebview;
+  };
+  readonly paint: {
+    readonly toHost: PaintToHost;
+    readonly toWebview: PaintToWebview;
   };
   readonly diff: {
     readonly toHost: DiffToHost;
@@ -221,9 +234,11 @@ export interface ToolSettings {
   readonly editor: EditorSettings;
   readonly canvas: CanvasSettings;
   readonly http: HttpSettings;
+  readonly paint: PaintSettings;
   readonly git: GitSettings & Themed;
   readonly terminal: TerminalSettings & Themed;
   readonly awake: AwakeSettings;
+  readonly capture: CaptureSettings;
 }
 
 export type SettingPath<T> = T extends readonly (infer Item)[]
@@ -525,7 +540,9 @@ export function toolSettingsSchema(
         },
         { strict: true },
       ),
+      paint: record({ realSize: flag() }, { strict: true }),
       awake: record({ enabled: flag() }, { strict: true }),
+      capture: record({ enabled: flag(), shortcut: text() }, { strict: true }),
     },
     { strict: true },
   );

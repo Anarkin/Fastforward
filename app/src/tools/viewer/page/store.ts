@@ -167,17 +167,43 @@ export function createViewerStore(
             set((state) => {
               const existing = state.tabs.get(message.tab) ?? {};
               let nextTabs = state.tabs;
+              const targetChanged =
+                existing.keptFile !== undefined &&
+                (existing.keptFile !== message.file ||
+                  existing.keptVersion !== message.version);
+              const targetRecorded =
+                existing.keptFile === message.file &&
+                existing.keptVersion === message.version;
               const searchChanged = existing.suggestedSearch !== message.search;
               if (
                 existing.cache === undefined ||
                 evicted.length > 0 ||
-                searchChanged
+                searchChanged ||
+                !targetRecorded
               ) {
                 const updated = new Map(state.tabs);
-                if (existing.cache === undefined || searchChanged) {
-                  const { suggestedSearch: _was, ...kept } = existing;
+                if (
+                  existing.cache === undefined ||
+                  searchChanged ||
+                  !targetRecorded
+                ) {
+                  const {
+                    suggestedSearch: _wasSearch,
+                    keptViewed: _wasViewed,
+                    imageDimensions: _wasDimensions,
+                    imageZoom: _wasZoom,
+                    ...kept
+                  } = existing;
+                  const base = targetChanged
+                    ? kept
+                    : (() => {
+                        const { suggestedSearch: _was, ...rest } = existing;
+                        return rest;
+                      })();
                   updated.set(message.tab, {
-                    ...kept,
+                    ...base,
+                    keptFile: message.file,
+                    keptVersion: message.version,
                     ...(existing.cache === undefined && { cache: {} }),
                     ...(message.search !== undefined && {
                       suggestedSearch: message.search,
@@ -200,7 +226,7 @@ export function createViewerStore(
                 tabs: nextTabs,
                 viewed:
                   state.tab !== message.tab
-                    ? state.tabs.get(message.tab)?.keptViewed
+                    ? nextTabs.get(message.tab)?.keptViewed
                     : state.file === message.file &&
                         state.version === message.version
                       ? state.viewed
@@ -269,10 +295,16 @@ export function createViewerStore(
             if (!sameViewing(get().viewed, viewed)) {
               set((state) => ({
                 viewed,
-                tabs: updateTab(state.tabs, viewed.tab, (existing) => ({
-                  ...existing,
-                  keptViewed: viewed,
-                })),
+                tabs: updateTab(state.tabs, viewed.tab, (existing) => {
+                  const clearDimensions =
+                    existing.keptViewed?.version !== viewed.version ||
+                    viewed.error !== undefined;
+                  const { imageDimensions: _was, ...rest } = existing;
+                  return {
+                    ...(clearDimensions ? rest : existing),
+                    keptViewed: viewed,
+                  };
+                }),
               }));
             }
             viewer.viewingCame(message.tab);
@@ -345,6 +377,15 @@ export function createViewerStore(
             ...existing,
             imageZoom: { ...existing.imageZoom, ...change },
           })),
+        })),
+      keepImageDimensions: (tab, size) =>
+        set((state) => ({
+          tabs: updateTab(state.tabs, tab, (existing) =>
+            existing.imageDimensions?.width === size.width &&
+            existing.imageDimensions.height === size.height
+              ? existing
+              : { ...existing, imageDimensions: size },
+          ),
         })),
       placeOf: (tab) => get().tabs.get(tab)?.place ?? 0,
       keepPlace: (tab, byte) => {

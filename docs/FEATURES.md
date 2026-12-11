@@ -5,7 +5,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - States: ✅ = Yes, 🟡 = Partial, ❌ = No
 - Format: one bullet per feature under each subgroup, grouped in ✅, 🟡, ❌ order, with an optional limit, gap, or workaround after an em dash (at most 100 characters; tests describe full behavior)
 
-[App](#app) · [Text](#text) · [Awake](#awake) · [Canvas](#canvas) · [Commander](#commander) · [Diff](#diff) · [Editor](#editor) · [Git](#git) · [HTTP](#http) · [Terminal](#terminal) · [Viewer](#viewer)
+[App](#app) · [Text](#text) · [Awake](#awake) · [Canvas](#canvas) · [Capture](#capture) · [Commander](#commander) · [Diff](#diff) · [Editor](#editor) · [Git](#git) · [HTTP](#http) · [Paint](#paint) · [Terminal](#terminal) · [Viewer](#viewer)
 
 ## App
 
@@ -27,7 +27,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 ### Keyboard, menus and lists
 
 - ✅ Keyboard
-- ✅ Paths — Open with Paint does nothing yet; the menu of Windows on Windows only
+- ✅ Paths — The menu of Windows on Windows only
 - ✅ Menus
 - ✅ Lists
 - ✅ Filters
@@ -153,6 +153,16 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - 🟡 Links — The title of its page, over https alone; not the page itself
 - ❌ Group backgrounds — Read and kept, not drawn
 - ❌ Images — A file node of an image shows its path alone
+
+## Capture
+
+### Screen capture
+
+- ✅ Global shortcut — Configurable in settings (`Ctrl+Í` by default); native layout lookup on Windows
+- ✅ Select area or screen — Drag for a rectangle, click for the whole screen, Esc or right-click cancels
+- ✅ Capture image — Copies the screenshot to the clipboard or opens it as an unsaved PNG tab in Paint
+- ✅ Capture video — Records MP4 (WebM fallback) into `saveFolder` until the shortcut is pressed again
+- ❌ Audio — Silent screen video only
 
 ## Commander
 
@@ -680,6 +690,23 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ❌ Save response to a file
 - ❌ Request history
 
+## Paint
+
+### Files
+
+- ✅ Open an image — PNG, JPEG, WebP and BMP on disk, up to 192 MB; not inside an archive
+- ✅ Screen captures — Unsaved PNG tabs from Capture, with confirmation before closing
+- ✅ Save to folder — `Ctrl+Shift+S` writes a timestamped copy into `saveFolder` (Downloads by default)
+- ✅ Restore after a restart — Saved files on disk; unsaved captures are for the running session
+- ✅ Follow changes
+
+### Viewing and editing
+
+- ✅ Status — Size in bytes and pixel dimensions
+- ✅ Zoom and pan — `1:1` real size, 10% to 1600% zoom around the pointer, drag and keyboard pan
+- ✅ Copy to clipboard — `Ctrl+C` copies the whole image
+- ❌ Drawing and cropping — Viewing and saving only for now
+
 ## Terminal
 
 ### Shells
@@ -813,5 +840,6 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Image zoom — From 10% to 1600% of its real size, around the pointer by the wheel; not in the diff
 - ✅ Markdown — None over 1 MB; invisible characters not drawn in its prose; web images over https alone
 - ✅ PDF — None locked with a password; its zoom forgotten once its tab closes
+- ✅ Videos — MP4 and WebM, with `1:1` real size and 10% to 1600% zoom around the pointer
 - ❌ Rotate images
 - ❌ Copy an image

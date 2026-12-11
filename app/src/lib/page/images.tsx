@@ -1,4 +1,3 @@
-import { tip } from './tips';
 import {
   type CSSProperties,
   useEffect,
@@ -142,21 +141,15 @@ export function ImagePane({
                     ? fittedWithin(real)
                     : scaledSize(real, scale, pixelRatio)
               }
-              {...tip(
-                size &&
-                  strings.diff.imageDetails(
-                    size.width,
-                    size.height,
-                    image.bytes,
-                  ),
-              )}
               draggable={false}
-              onLoad={(event) =>
-                setSize({
+              onLoad={(event) => {
+                const loaded = {
                   width: event.currentTarget.naturalWidth,
                   height: event.currentTarget.naturalHeight,
-                })
-              }
+                };
+                setSize(loaded);
+                sizing?.onLoadedSize?.(loaded);
+              }}
               onError={() => setBroken(true)}
             />
           </div>

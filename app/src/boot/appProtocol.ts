@@ -8,8 +8,9 @@ export function serveApp(
   dist: string,
   settings: () => Settings,
   tools: Promise<RoutedTools>,
+  target: Pick<typeof protocol, 'handle'> = protocol,
 ): void {
-  protocol.handle(
+  target.handle(
     appScheme,
     appRoutes(dist, settings, tools, (file) =>
       net.fetch(pathToFileURL(file).toString()),

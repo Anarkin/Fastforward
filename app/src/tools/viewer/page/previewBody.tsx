@@ -9,12 +9,14 @@ import {
 } from 'react';
 import { maxPreviewBytes } from '../shared/protocol';
 import { strings } from '../../../lib/shared/strings';
+import type { Size } from '../../../lib/shared/geometry';
 import { Words } from '../../../lib/page/name';
 import { previewImages } from './documentImages';
 import { ImagePane } from '../../../lib/page/images';
 import { imageType, vectorType } from '../../../lib/shared/images';
 import { MarkdownPane } from './markdownView';
 import { PdfPane } from './pdfView';
+import { VideoPane } from './videoView';
 import { fontZoomed } from '../../../lib/page/zoom';
 import { useRezoomed } from '../../../lib/page/zoomKeys';
 import { useTabZoom } from '../../../shell/page/tabZoom';
@@ -114,7 +116,8 @@ export function PreviewBody({
   useEffect(() => body.current?.focus(), []);
   const { tab } = viewing;
   const zoom = useTabZoom(tab);
-  const { keptViewer, keepViewer, keepImageZoom } = useViewerActions();
+  const { keptViewer, keepViewer, keepImageZoom, keepImageDimensions } =
+    useViewerActions();
   const imageScale = useViewer(
     (state) => state.tabs.get(tab)?.imageZoom?.scale,
   );
@@ -196,8 +199,15 @@ export function PreviewBody({
     };
   }, [preview, showsPdf]);
   useLayoutEffect(() => {
-    if (preview === 'image' && !realSize && imageScale === undefined) {
+    if (
+      (preview === 'image' || preview === 'video') &&
+      !realSize &&
+      imageScale === undefined
+    ) {
       back.current = undefined;
+    }
+    if (preview !== 'image') {
+      body.current?.removeAttribute('data-pans');
     }
   }, [preview, realSize, imageScale]);
   const vector = imageType(file) === vectorType;
@@ -210,10 +220,23 @@ export function PreviewBody({
       onShown: (shown: number) => {
         const scroller = body.current;
         keepImageZoom(tab, { shown });
-        scroller?.toggleAttribute('data-pans', overflows(scroller));
+        scroller?.toggleAttribute(
+          'data-pans',
+          preview === 'image' && overflows(scroller),
+        );
       },
+      onLoadedSize: (loaded: Size) => keepImageDimensions(tab, loaded),
     }),
-    [vector, realSize, centerImage, imageScale, keepImageZoom, tab],
+    [
+      preview,
+      vector,
+      realSize,
+      centerImage,
+      imageScale,
+      keepImageZoom,
+      keepImageDimensions,
+      tab,
+    ],
   );
   const pan = (event: React.PointerEvent<HTMLDivElement>) => {
     const scroller = event.currentTarget;
@@ -301,7 +324,12 @@ export function PreviewBody({
       }}
       onKeyDown={(event) => {
         const scroller = body.current;
-        if (preview !== 'image' || scroller === null) {
+        if (
+          (preview !== 'image' && preview !== 'video') ||
+          scroller === null ||
+          (preview === 'video' &&
+            (event.target instanceof HTMLMediaElement || !overflows(scroller)))
+        ) {
           return;
         }
         const step =
@@ -324,6 +352,12 @@ export function PreviewBody({
           className={`viewer-image${realSize || imageScale !== undefined ? ' real-size' : ''}`}
         >
           <ImagePane key={imageUrl} url={imageUrl} sizing={sizing} />
+        </div>
+      ) : preview === 'video' ? (
+        <div
+          className={`viewer-image${realSize || imageScale !== undefined ? ' real-size' : ''}`}
+        >
+          <VideoPane key={imageUrl} url={imageUrl} sizing={sizing} />
         </div>
       ) : (
         <MarkdownPreview file={file} viewing={viewing} find={markdown} />

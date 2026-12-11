@@ -8,6 +8,7 @@ import { iconRoute } from '../../../tools/commander/shared/icons';
 import { thumbnailRoute } from '../../../tools/commander/shared/thumbnails';
 import { gitImageRoute } from '../../../tools/git/shared/images';
 import { comparedImageRoute } from '../../../tools/diff/shared/images';
+import { paintedImageRoute } from '../../../tools/paint/shared/images';
 import { defaultSettings } from '../../helpers/fixtures';
 
 const drawing = '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>';
@@ -40,6 +41,7 @@ const respond = appRoutes(
     },
     diff: { image: () => servedDrawing() },
     http: { responsePreview: () => servedDrawing() },
+    paint: { image: () => servedDrawing() },
   }),
   () =>
     Promise.resolve(
@@ -63,6 +65,7 @@ suite('The routes of the app', () => {
       viewedFileRoute,
       comparedImageRoute,
       webImageRoute,
+      paintedImageRoute,
     ]) {
       const response = await respond(
         new Request(`app://app${route}?file=drawing.svg`),

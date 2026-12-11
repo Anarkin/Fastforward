@@ -83,3 +83,12 @@
 ### Awake
 
 - Runs as a headless background tool injecting zero-move synthetic mouse input via `koffi` (`SendInput` off the main thread on Windows, `CGEventPost` on macOS) only after 30 s of system idle time, rather than `powerSaveBlocker` (which does not reset OS input-idle counters read by presence apps like Teams); Linux is excluded because Wayland blocks synthetic input injection.
+
+### Paint
+
+- Holds unsaved screenshot PNG buffers in the main process keyed by tab ID (surviving settings reloads and cross-window tab moves, omitted from `state.json` until saved) and transitions the tab in place to a disk-backed root when saved into `saveFolder`.
+
+### Capture
+
+- Registers the global capture shortcut on Windows in a dedicated `koffi` worker thread pumping `GetMessageW` (`RegisterHotKey` + `ToUnicodeEx` / `VkKeyScanExW` across `GetKeyboardLayoutList` so non-ASCII layout keys like Hungarian `Ctrl+Í` resolve to their physical key such as `VK_OEM_102` even when `VkKeyScanExW` reports an `AltGr` chord first or another layout is active, without main-thread `koffi` message dispatch), falling back to Electron's `globalShortcut` on macOS and Linux.
+- Opens its frameless live-transparent selection and recording overlay across the full physical monitor (`GetMonitorInfoW` / `SetWindowPos`, mapping viewport selection coordinates through `ClientToScreen` and `GetClientRect` without pre-capturing a static screenshot) in an isolated partition session (`session.fromPartition('capture', { cache: false })`) so `display-capture` permission and `setDisplayMediaRequestHandler` are granted solely to the active overlay while main app windows remain locked down.

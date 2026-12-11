@@ -54,6 +54,7 @@ export interface ShellSource {
   readonly noticeTimes: NoticeTimes;
   readonly textView: TextView;
   readonly imageView: ImageView;
+  readonly captureShortcut: string;
   readonly zoomBase: ZoomBase | undefined;
   readonly zooms: ReadonlyMap<string, number>;
   readonly choosing: ToWebviewOf<'openWith'> | undefined;
@@ -146,6 +147,7 @@ export const shellDefaults: ShellSource = {
   noticeTimes: defaultNoticeTimes,
   textView: defaultTextView,
   imageView: defaultImageView,
+  captureShortcut: 'Ctrl+Í',
   zoomBase: undefined,
   zooms: new Map(),
   choosing: undefined,

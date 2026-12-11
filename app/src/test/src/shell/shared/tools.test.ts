@@ -15,6 +15,7 @@ suite('Tools', () => {
       'editor',
       'canvas',
       'http',
+      'paint',
       'diff',
     ]);
   });
@@ -28,6 +29,7 @@ suite('Tools', () => {
       editor: false,
       canvas: false,
       http: false,
+      paint: false,
       diff: false,
     });
   });

@@ -43,4 +43,5 @@ export interface ImageSizing {
   readonly onRealSize: () => void;
   readonly scale?: number | undefined;
   readonly onShown?: (scale: number) => void;
+  readonly onLoadedSize?: (size: Size) => void;
 }

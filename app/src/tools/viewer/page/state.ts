@@ -1,4 +1,5 @@
 import type { FileTabSize } from '../../../lib/shared/tabSize';
+import type { Size } from '../../../lib/shared/geometry';
 import type { Search, SearchOptions } from '../../../lib/shared/searchOptions';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import type { EncodingChoice } from '../../../components/encodings/page/encodings';
@@ -18,6 +19,8 @@ export interface ViewerChoices {
 }
 
 export interface ViewerTab {
+  readonly keptFile?: string;
+  readonly keptVersion?: string | undefined;
   readonly versions?: ListedVersions;
   readonly keptViewed?: Viewing;
   readonly fileTabSize?: FileTabSize | undefined;
@@ -27,6 +30,7 @@ export interface ViewerTab {
   readonly cache?: Partial<KeptViewer>;
   readonly pdfZoom?: PdfZoom;
   readonly imageZoom?: ImageZoom;
+  readonly imageDimensions?: Size;
   readonly suggestedSearch?: Search;
 }
 
@@ -71,6 +75,7 @@ export interface ViewerActions {
   readonly flushPdfPlace: () => void;
   readonly keepPdfZoom: (tab: string, zoom: PdfZoom) => void;
   readonly keepImageZoom: (tab: string, change: ImageZoom) => void;
+  readonly keepImageDimensions: (tab: string, size: Size) => void;
   readonly choose: (choices: Partial<ViewerChoices>) => void;
   readonly chooseVersion: (rev: string | undefined) => void;
   readonly editTabSizeSource: () => void;

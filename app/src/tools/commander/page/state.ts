@@ -229,6 +229,7 @@ export interface CommanderActions {
   readonly editFile: (side: Side, name: string) => void;
   readonly drawCanvas: (side: Side, name: string) => void;
   readonly openHttp: (side: Side, name: string) => void;
+  readonly openPaint: (side: Side, name: string) => void;
   readonly openRepository: (side: Side, name: string) => void;
   readonly folderCommand: (
     side: Side,

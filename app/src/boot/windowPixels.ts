@@ -1,11 +1,13 @@
-import { screen, type BrowserWindow } from 'electron';
-import type { Size } from '../lib/shared/geometry';
+import { screen, type BrowserWindow, type Display } from 'electron';
+import type { Box, Size } from '../lib/shared/geometry';
 
 export interface WindowPixels {
   moveContent(window: BrowserWindow, x: number, y: number): Promise<void>;
   sizeLike(window: BrowserWindow, source: BrowserWindow): Promise<void>;
   sizeTo(window: BrowserWindow, size: Size): Promise<void>;
   sizeClientTo(window: BrowserWindow, pixels: Size): Promise<void>;
+  coverDisplay(window: BrowserWindow, display: Display): Promise<Box>;
+  clientScreenBox(window: BrowserWindow): Box | undefined;
 }
 
 export function copiesPixels(source: {
@@ -57,6 +59,35 @@ const byElectron: WindowPixels = {
       Math.round(pixels.height / scaleFactor),
     );
     return Promise.resolve();
+  },
+  coverDisplay: (window, display) => {
+    const { bounds, scaleFactor } = display;
+    if (!window.isDestroyed()) {
+      window.setResizable(true);
+      window.setMinimumSize(1, 1);
+      window.setMaximumSize(100_000, 100_000);
+      window.setBounds(bounds);
+      window.setResizable(false);
+    }
+    return Promise.resolve({
+      left: Math.round(bounds.x * scaleFactor),
+      top: Math.round(bounds.y * scaleFactor),
+      width: Math.max(1, Math.round(bounds.width * scaleFactor)),
+      height: Math.max(1, Math.round(bounds.height * scaleFactor)),
+    });
+  },
+  clientScreenBox: (window) => {
+    if (window.isDestroyed()) {
+      return undefined;
+    }
+    const content = window.getContentBounds();
+    const { scaleFactor } = screen.getDisplayMatching(content);
+    return {
+      left: Math.round(content.x * scaleFactor),
+      top: Math.round(content.y * scaleFactor),
+      width: Math.max(1, Math.round(content.width * scaleFactor)),
+      height: Math.max(1, Math.round(content.height * scaleFactor)),
+    };
   },
 };
 

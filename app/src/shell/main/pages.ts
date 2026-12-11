@@ -55,6 +55,20 @@ export class Pages {
     return this.shown();
   }
 
+  opening(): Page {
+    const live = this.focused();
+    if (live !== undefined) {
+      return live;
+    }
+    const id =
+      (this.focusedWindow !== undefined && this.laidOut(this.focusedWindow)
+        ? this.focusedWindow
+        : this.storage.layout[0]?.id) ?? '1';
+    const detached: Page = { post: () => {}, disposed: true };
+    this.windowsOfPages.set(detached, id);
+    return detached;
+  }
+
   shown(avoidWindow?: string): Page | undefined {
     const focused =
       this.focusedWindow === avoidWindow

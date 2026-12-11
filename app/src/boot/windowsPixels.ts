@@ -1,5 +1,6 @@
 import koffi from 'koffi';
 import { type BrowserWindow, screen } from 'electron';
+import type { Box } from '../lib/shared/geometry';
 import { copiesPixels, pixelsToSize, type WindowPixels } from './windowPixels';
 import { structOnce } from '../lib/main/koffiTypes';
 import { called } from '../lib/main/nativeCalls';
@@ -8,6 +9,7 @@ const keepSize = 0x0001;
 const keepPlace = 0x0002;
 const keepOrder = 0x0004;
 const keepActivation = 0x0010;
+const monitorDefaultToNearest = 2;
 
 const sizingTries = 4;
 
@@ -30,13 +32,23 @@ function handleOf(window: BrowserWindow): unknown {
 
 export function windowsPixels(byElectron: WindowPixels): WindowPixels {
   const user32 = koffi.load('user32.dll');
-  structOnce('WindowsPixelsRect', {
+  const rectStruct = structOnce('WindowsPixelsRect', {
     left: 'int32_t',
     top: 'int32_t',
     right: 'int32_t',
     bottom: 'int32_t',
   });
-  structOnce('WindowsPixelsPoint', { x: 'int32_t', y: 'int32_t' });
+  const pointStruct = structOnce('WindowsPixelsPoint', {
+    x: 'int32_t',
+    y: 'int32_t',
+  });
+  const monitorInfoStruct = structOnce('WindowsPixelsMonitorInfo', {
+    cbSize: 'uint32_t',
+    rcMonitor: rectStruct,
+    rcWork: rectStruct,
+    dwFlags: 'uint32_t',
+  });
+  const monitorInfoSize = koffi.sizeof(monitorInfoStruct);
   const windowRect = user32.func(
     'int GetWindowRect(void *window, _Out_ WindowsPixelsRect *rect)',
   );
@@ -45,6 +57,12 @@ export function windowsPixels(byElectron: WindowPixels): WindowPixels {
   );
   const clientToScreen = user32.func(
     'int ClientToScreen(void *window, _Inout_ WindowsPixelsPoint *point)',
+  );
+  const monitorFromPoint = user32.func(
+    `void *MonitorFromPoint(${pointStruct.name} point, uint32_t flags)`,
+  );
+  const getMonitorInfo = user32.func(
+    `int GetMonitorInfoW(void *monitor, _Inout_ ${monitorInfoStruct.name} *info)`,
   );
   const setWindowPos = user32.func(
     'int SetWindowPos(void *window, void *after, int x, int y, int width, int height, uint32_t flags)',
@@ -202,5 +220,80 @@ export function windowsPixels(byElectron: WindowPixels): WindowPixels {
           );
         }
       }),
+    coverDisplay: async (window, display) => {
+      if (!window.isDestroyed()) {
+        window.setMinimumSize(1, 1);
+        window.setMaximumSize(100_000, 100_000);
+      }
+      const center = screen.dipToScreenPoint({
+        x: display.bounds.x + Math.floor(display.bounds.width / 2),
+        y: display.bounds.y + Math.floor(display.bounds.height / 2),
+      });
+      const monitor: unknown = monitorFromPoint(
+        center,
+        monitorDefaultToNearest,
+      );
+      const info = {
+        cbSize: monitorInfoSize,
+        rcMonitor: { left: 0, top: 0, right: 0, bottom: 0 },
+        rcWork: { left: 0, top: 0, right: 0, bottom: 0 },
+        dwFlags: 0,
+      };
+      if (monitor === null || Number(getMonitorInfo(monitor, info)) === 0) {
+        return byElectron.coverDisplay(window, display);
+      }
+      const box: Box = {
+        left: info.rcMonitor.left,
+        top: info.rcMonitor.top,
+        width: Math.max(1, info.rcMonitor.right - info.rcMonitor.left),
+        height: Math.max(1, info.rcMonitor.bottom - info.rcMonitor.top),
+      };
+      await inTurn(window, async (handle) => {
+        for (let tried = 0; tried < sizingTries; tried++) {
+          if (window.isDestroyed()) {
+            return;
+          }
+          await placed(
+            handle,
+            box.left,
+            box.top,
+            box.width,
+            box.height,
+            keepOrder | keepActivation,
+          );
+          const outer = rectOf(handle);
+          if (
+            outer !== undefined &&
+            outer.left === box.left &&
+            outer.top === box.top &&
+            outer.right - outer.left === box.width &&
+            outer.bottom - outer.top === box.height
+          ) {
+            return;
+          }
+        }
+      });
+      return box;
+    },
+    clientScreenBox: (window) => {
+      if (window.isDestroyed()) {
+        return undefined;
+      }
+      const handle = handleOf(window);
+      const client = { left: 0, top: 0, right: 0, bottom: 0 };
+      const origin = { x: 0, y: 0 };
+      if (
+        Number(clientRect(handle, client)) === 0 ||
+        Number(clientToScreen(handle, origin)) === 0
+      ) {
+        return byElectron.clientScreenBox(window);
+      }
+      return {
+        left: origin.x,
+        top: origin.y,
+        width: Math.max(1, client.right - client.left),
+        height: Math.max(1, client.bottom - client.top),
+      };
+    },
   };
 }

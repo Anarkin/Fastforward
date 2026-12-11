@@ -1,7 +1,7 @@
 import { characterTip } from '../../lib/page/tips';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { StoreApi } from 'zustand';
-import { Card } from './card';
+import { Card } from '../../lib/page/card';
 import type { ShellState } from './state';
 import { useShellStore } from './store';
 import { placedTip, type TipBox } from './tipPlace';

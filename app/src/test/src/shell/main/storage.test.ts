@@ -529,6 +529,40 @@ suite('Storage', () => {
     ]);
   });
 
+  test('omits unsaved Paint capture tabs without a root from state.json and savedViews while persisting saved Paint file tabs across restarts', async () => {
+    const store = new FakeStore();
+    const storage = storageOf(store);
+    const savedPaintTab = {
+      id: '1',
+      tool: 'paint',
+      root: path.resolve('photo.png'),
+    } as const;
+    const unsavedPaintTab = { id: '2', tool: 'paint' } as const;
+
+    await storage.setLayout([
+      { id: '1', tabs: [savedPaintTab, unsavedPaintTab], active: '2' },
+    ]);
+    await storage.setSavedViews({
+      '1': { version: 1, view: '{"scale":2}' },
+      '2': { version: 1, view: '{"scale":1.5}' },
+    });
+
+    assert.deepStrictEqual(storage.savedTabs, [savedPaintTab, unsavedPaintTab]);
+    assert.deepStrictEqual(store.get(tabsKey), [savedPaintTab]);
+    assert.deepStrictEqual(store.get(windowsKey), [
+      { id: '1', tabs: ['1'], active: '1' },
+    ]);
+    assert.deepStrictEqual(storage.savedViews, {
+      '1': { version: 1, view: '{"scale":2}' },
+    });
+
+    const restarted = storageOf(store);
+    assert.deepStrictEqual(restarted.savedTabs, [savedPaintTab]);
+    assert.deepStrictEqual(restarted.layout, [
+      { id: '1', tabs: [savedPaintTab], active: '1' },
+    ]);
+  });
+
   test('clears pending layout writes even when store.update rejects', async () => {
     const store = new FakeStore();
     let fail = true;

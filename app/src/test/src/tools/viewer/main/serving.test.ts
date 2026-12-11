@@ -185,4 +185,36 @@ suite('Viewer tool serving the files of a tab', () => {
     assert.strictEqual(await part.text(), '%PDF');
     assert.strictEqual((await served(other)).status, 404);
   });
+
+  test('serves MP4 and WebM videos only to the tab viewing them, supporting byte range requests', async () => {
+    const { tool, tabs } = viewer();
+    const clip = path.join(opened, 'capture.mp4');
+    const webm = path.join(opened, 'capture.webm');
+    const other = path.join(opened, 'other.mp4');
+    fs.writeFileSync(clip, '0000ftypisom-mp4-video');
+    fs.writeFileSync(webm, '1a45dfa3-webm');
+    fs.writeFileSync(other, 'other-video');
+    tabs.push(
+      { id: '3', tool: 'viewer', root: clip },
+      { id: '4', tool: 'viewer', root: webm },
+    );
+    const served = (tab: string, video: string, range?: string) =>
+      tool.file(
+        new URL(`app://app${viewedFileUrl(tab, video)}`),
+        range ?? null,
+      );
+
+    const whole = await served('3', clip);
+    assert.strictEqual(whole.status, 200);
+    assert.strictEqual(whole.headers.get('content-type'), 'video/mp4');
+    assert.strictEqual(whole.headers.get('accept-ranges'), 'bytes');
+    assert.strictEqual(await whole.text(), '0000ftypisom-mp4-video');
+    const slice = await served('3', clip, 'bytes=4-11');
+    assert.strictEqual(slice.status, 206);
+    assert.strictEqual(await slice.text(), 'ftypisom');
+    assert.strictEqual((await served('3', other)).status, 404);
+    const webmWhole = await served('4', webm);
+    assert.strictEqual(webmWhole.status, 200);
+    assert.strictEqual(webmWhole.headers.get('content-type'), 'video/webm');
+  });
 });

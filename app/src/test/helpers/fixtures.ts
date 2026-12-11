@@ -66,7 +66,10 @@ export function writeOver(file: string, content: string): void {
   writeFileSync(file, bytes, { flag: 'r+' });
 }
 
-export async function writeWhole(file: string, content: string): Promise<void> {
+export async function writeWhole(
+  file: string,
+  content: string | Uint8Array,
+): Promise<void> {
   const beside = `${file}.written`;
   writeFileSync(beside, content);
   try {

@@ -390,9 +390,18 @@ suite('Shell with no tab open', () => {
         editor: stubTool,
         canvas: stubTool,
         http: stubTool,
+        paint: stubTool,
         diff: stubTool,
       },
-      { awake },
+      {
+        awake,
+        capture: {
+          attach: () => {},
+          start: () => {},
+          reloadSettings: () => {},
+          quit: () => {},
+        },
+      },
     );
     shell.start();
     const firstPage = new FakePage();

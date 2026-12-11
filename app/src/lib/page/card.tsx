@@ -1,15 +1,16 @@
 import { Fragment } from 'react';
-import { CloseIcon, ErrorIcon } from '../../lib/page/icons';
-import { Words } from '../../lib/page/name';
-import { labelled, type TipRow } from '../../lib/page/tips';
-import type { Sentence } from '../../lib/shared/sentences';
-import { strings } from '../../lib/shared/strings';
+import { CloseIcon, ErrorIcon } from './icons';
+import { Words } from './name';
+import { labelled, type TipRow } from './tips';
+import type { Sentence } from '../shared/sentences';
+import { strings } from '../shared/strings';
 
 export function Card({
   kind,
   said,
   error = false,
   rows,
+  className,
   onClose,
   ...rest
 }: {
@@ -17,13 +18,14 @@ export function Card({
   readonly said: Sentence;
   readonly error?: boolean;
   readonly rows?: readonly TipRow[] | undefined;
+  readonly className?: string;
   readonly onClose?: () => void;
 } & Omit<React.ComponentProps<'div'>, 'className' | 'children'>) {
   const detailed = rows !== undefined && rows.length > 0;
   return (
     <div
       {...rest}
-      className={`card ${kind} ${error ? 'error' : 'info'}${detailed ? ' detailed' : ''}`}
+      className={`card ${kind} ${error ? 'error' : 'info'}${detailed ? ' detailed' : ''}${className === undefined ? '' : ` ${className}`}`}
     >
       {error && <ErrorIcon />}
       <span className="card-message">

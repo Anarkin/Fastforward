@@ -5,5 +5,10 @@
     "types": ["node"]
   },
   "include": ["src"],
-  "exclude": ["src/**/page", "src/boot/preload.ts", "src/test"]
+  "exclude": [
+    "src/**/page",
+    "src/boot/preload.ts",
+    "src/boot/capturePreload.ts",
+    "src/test"
+  ]
 }

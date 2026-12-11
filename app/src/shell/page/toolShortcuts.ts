@@ -12,7 +12,9 @@ import {
 import { viewerGroups, viewerKeymap } from '../../tools/viewer/page/keymap';
 import { editorGroups, editorKeymap } from '../../tools/editor/page/keymap';
 import { canvasGroups, canvasKeymap } from '../../tools/canvas/page/keymap';
+import { captureGroups, captureKeymap } from '../../tools/capture/page/keymap';
 import { httpGroups, httpKeymap } from '../../tools/http/page/keymap';
+import { paintGroups, paintKeymap } from '../../tools/paint/page/keymap';
 import {
   terminalGroups,
   terminalKeymap,
@@ -36,7 +38,7 @@ function shortcutGroupsOf<const Group extends string>(
   }));
 }
 
-export type ShortcutEntryId = ToolSection | 'paint' | 'everywhere';
+export type ShortcutEntryId = ToolSection | 'capture' | 'everywhere';
 
 export interface ShortcutEntry {
   readonly id: ShortcutEntryId;
@@ -98,6 +100,36 @@ export const shortcutEntries: readonly ShortcutEntry[] = [
   {
     id: 'paint',
     title: strings.shortcuts.paint,
-    groups: [],
+    groups: shortcutGroupsOf(paintGroups, titles, paintKeymap),
+  },
+  {
+    id: 'capture',
+    title: strings.shortcuts.capture,
+    groups: shortcutGroupsOf(captureGroups, titles, captureKeymap),
   },
 ];
+
+export function shortcutEntriesFor(
+  captureShortcut: string,
+): readonly ShortcutEntry[] {
+  if (captureShortcut in captureKeymap.startOrStop.keys) {
+    return shortcutEntries;
+  }
+  return shortcutEntries.map((entry) =>
+    entry.id !== 'capture'
+      ? entry
+      : {
+          ...entry,
+          groups: entry.groups.map((group) => ({
+            ...group,
+            bindings: group.bindings.flatMap((binding) =>
+              binding !== captureKeymap.startOrStop
+                ? [binding]
+                : captureShortcut === ''
+                  ? []
+                  : [{ ...binding, keys: { [captureShortcut]: true } }],
+            ),
+          })),
+        },
+  );
+}

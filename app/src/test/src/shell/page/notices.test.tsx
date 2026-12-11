@@ -8,7 +8,7 @@ import {
   type Notice,
 } from '../../../../shell/page/noticeFading';
 import { Notices } from '../../../../shell/page/notices';
-import { Card } from '../../../../shell/page/card';
+import { Card } from '../../../../lib/page/card';
 import { noop } from '../../../helpers/fixtures';
 import { createShellStore } from '../../../../shell/page/store';
 import { withStores, renderedBy } from '../../../helpers/componentFixtures';

@@ -7,11 +7,13 @@ import { keymap } from '../lib/page/keymap';
 import type { Binding } from '../lib/shared/keymap';
 import { shellKeymap } from '../shell/shared/keymap';
 import { canvasKeymap } from '../tools/canvas/page/keymap';
+import { captureKeymap } from '../tools/capture/page/keymap';
 import { commanderKeymap } from '../tools/commander/page/keymap';
 import { compareKeymap } from '../tools/diff/page/keymap';
 import { editorKeymap } from '../tools/editor/page/keymap';
 import { gitKeymap } from '../tools/git/page/keymap';
 import { httpKeymap } from '../tools/http/page/keymap';
+import { paintKeymap } from '../tools/paint/page/keymap';
 import { terminalKeymap } from '../tools/terminal/page/keymap';
 import { viewerKeymap } from '../tools/viewer/page/keymap';
 
@@ -47,7 +49,9 @@ const keymaps: Readonly<
   commanderKeymap,
   terminalKeymap,
   canvasKeymap,
+  captureKeymap,
   httpKeymap,
+  paintKeymap,
 };
 
 const named = Object.entries(keymaps).flatMap(([map, bindings]) =>
@@ -102,6 +106,10 @@ const keysAlone: readonly string[] = [
   'canvasKeymap.stopTyping',
   'canvasKeymap.typeIn',
   'canvasKeymap.undo',
+  'captureKeymap.cancel',
+  'captureKeymap.selectArea',
+  'captureKeymap.selectScreen',
+  'captureKeymap.startOrStop',
   'commanderKeymap.compare',
   'commanderKeymap.copyPaths',
   'commanderKeymap.edit',
@@ -226,6 +234,10 @@ const keysAlone: readonly string[] = [
   'httpKeymap.focusUrl',
   'httpKeymap.send',
   'httpKeymap.sendUrl',
+  'paintKeymap.closePaint',
+  'paintKeymap.copyImage',
+  'paintKeymap.refresh',
+  'paintKeymap.saveToFolder',
   'keymap.close',
   'keymap.dialogButton',
   'keymap.dialogFocus',

@@ -14,6 +14,7 @@ export function mainOptions(production: boolean): BuildOptions {
     entryPoints: {
       main: 'src/boot/main.ts',
       preload: 'src/boot/preload.ts',
+      capturePreload: 'src/boot/capturePreload.ts',
       ptyHost: 'src/tools/terminal/main/ptyHost.ts',
       transferHost: 'src/tools/commander/main/transferHost.ts',
       gitSpawner: 'src/tools/git/main/gitSpawnerWorker.ts',
@@ -23,6 +24,7 @@ export function mainOptions(production: boolean): BuildOptions {
       hashWorker: 'src/tools/commander/main/hashWorker.ts',
       shellMenuWorker: 'src/tools/commander/main/shellMenuWorker.ts',
       windowsComWorker: 'src/tools/commander/main/windowsComWorker.ts',
+      hotkeyWorker: 'src/tools/capture/main/hotkeyWorker.ts',
       patternWorker: 'src/lib/main/patternWorker.ts',
     },
     format: 'cjs',
@@ -37,6 +39,7 @@ export function webviewOptions(production: boolean): BuildOptions {
     ...sharedOptions(production),
     entryPoints: {
       webview: 'src/shell/page/main.tsx',
+      captureOverlay: 'src/tools/capture/page/entry.tsx',
       opening: 'src/shell/page/opening.ts',
       openingWorker: 'src/shell/page/openingWorker.ts',
       syntaxWorker: 'src/components/syntax/page/worker.ts',

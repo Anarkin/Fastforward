@@ -1,7 +1,7 @@
-import { imageType, vectorType } from '../shared/images';
 import { strings } from '../shared/strings';
 import { isCanvasFile } from '../shared/canvasFiles';
 import { isHttpFile } from '../shared/httpFiles';
+import { isPaintFile } from '../shared/paintFiles';
 import type { FolderCommand } from '../shared/folderCommands';
 import type { ContextMenuItem } from './contextMenuItem';
 
@@ -24,14 +24,14 @@ export interface FileMenuActions {
   readonly onEdit: (name: string) => void;
   readonly onCanvas?: (name: string) => void;
   readonly onHttp?: (name: string) => void;
+  readonly onPaint?: (name: string) => void;
   readonly onCopy: (copied: Copied, names: readonly string[]) => void;
   readonly onSystemMenu: ((names: readonly string[]) => void) | undefined;
   readonly onOpenWithSystem?: (name: string | undefined) => void;
 }
 
 export function editsImage(name: string): boolean {
-  const type = imageType(name);
-  return type !== undefined && type !== vectorType;
+  return isPaintFile(name);
 }
 
 function namesOf(target: MenuTarget): readonly string[] {
@@ -77,6 +77,7 @@ function toolItems(
     onEdit,
     onCanvas,
     onHttp,
+    onPaint,
     onOpenWithSystem,
   }: FileMenuActions,
   {
@@ -168,8 +169,11 @@ function toolItems(
     ),
     offered(
       strings.commander.openWithPaint,
-      file?.image === true && onDisk && !inArchive,
-      { icon: 'image' },
+      opens && !inArchive && file.image && onPaint !== undefined,
+      {
+        icon: 'paint',
+        ...(onPaint !== undefined && { onClick: () => onPaint(name) }),
+      },
     ),
   ];
 }

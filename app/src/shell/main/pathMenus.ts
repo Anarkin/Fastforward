@@ -2,6 +2,7 @@ import { posix, win32 } from 'node:path';
 import { strings } from '../../lib/shared/strings';
 import { isCanvasFile } from '../../lib/shared/canvasFiles';
 import { isHttpFile } from '../../lib/shared/httpFiles';
+import { isPaintFile } from '../../lib/shared/paintFiles';
 import { isFolderCommand } from '../../lib/shared/folderCommands';
 import { runFolderCommand } from '../../lib/main/folderCommands';
 import { isAllowedPath } from '../../lib/main/paths';
@@ -72,7 +73,7 @@ export async function runPathCommand(
   host: PathMenuHost,
   tools: Pick<
     Tools,
-    'terminal' | 'git' | 'commander' | 'diff' | 'canvas' | 'http'
+    'terminal' | 'git' | 'commander' | 'diff' | 'canvas' | 'http' | 'paint'
   >,
   opening: PathOpening,
   allowedShare: (server: string) => boolean = () => false,
@@ -133,6 +134,11 @@ export async function runPathCommand(
   if (command === 'http') {
     return facts.kind === 'file' && isHttpFile(path)
       ? tools.http.open(page, [path])
+      : Promise.resolve();
+  }
+  if (command === 'paint') {
+    return facts.kind === 'file' && isPaintFile(path)
+      ? tools.paint.open(page, [path])
       : Promise.resolve();
   }
   if (command === 'compare') {

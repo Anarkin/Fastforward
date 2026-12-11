@@ -1,10 +1,12 @@
 import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
 import { act } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test, vi } from 'vitest';
 import { createShellStore, ShellStore } from '../../../../../shell/page/store';
 import { maxPreviewBytes } from '../../../../../tools/viewer/shared/protocol';
 import { PreviewBody } from '../../../../../tools/viewer/page/previewBody';
+import { Viewer } from '../../../../../tools/viewer/page/viewer';
 import {
   createViewerStore,
   ViewerStore,
@@ -296,4 +298,131 @@ suite('PreviewBody scroll frame lifecycle', () => {
         });
       },
     ));
+
+  test('renders pixel dimensions in the Viewer statusbar for image and video previews, clears stale dimensions on file switch, and omits them for non-media previews', () => {
+    const shell = createShellStore(() => undefined);
+    const viewer = createViewerStore(() => undefined);
+    viewer.getState().receive({
+      type: 'show',
+      tab: 'img-1',
+      file: 'C:\\Photos\\cat.jpg',
+    });
+    viewer.getState().receive({
+      type: 'viewing',
+      tab: 'img-1',
+      size: 478_525,
+      version: 'v1',
+    });
+    viewer.getState().keepImageDimensions('img-1', {
+      width: 1920,
+      height: 1080,
+    });
+
+    const previewSnapshot = createViewerStore(
+      () => undefined,
+      viewer.getState(),
+    );
+    const previewHtml = renderToStaticMarkup(
+      <ShellStore value={shell}>
+        <ViewerStore value={previewSnapshot}>
+          <Viewer />
+        </ViewerStore>
+      </ShellStore>,
+    );
+    assert.match(previewHtml, /478,525/);
+    assert.match(previewHtml, /1920 × 1080/);
+
+    viewer.getState().receive({
+      type: 'show',
+      tab: 'img-1',
+      file: 'C:\\Photos\\clip.mp4',
+    });
+    viewer.getState().receive({
+      type: 'viewing',
+      tab: 'img-1',
+      size: 478_525,
+      version: 'v1',
+    });
+    const videoPendingSnapshot = createViewerStore(
+      () => undefined,
+      viewer.getState(),
+    );
+    const videoPendingHtml = renderToStaticMarkup(
+      <ShellStore value={shell}>
+        <ViewerStore value={videoPendingSnapshot}>
+          <Viewer />
+        </ViewerStore>
+      </ShellStore>,
+    );
+    assert.match(videoPendingHtml, /478,525/);
+    assert.doesNotMatch(videoPendingHtml, /1920 × 1080/);
+
+    viewer.getState().keepImageDimensions('img-1', {
+      width: 1280,
+      height: 720,
+    });
+    const videoLoadedSnapshot = createViewerStore(
+      () => undefined,
+      viewer.getState(),
+    );
+    const videoLoadedHtml = renderToStaticMarkup(
+      <ShellStore value={shell}>
+        <ViewerStore value={videoLoadedSnapshot}>
+          <Viewer />
+        </ViewerStore>
+      </ShellStore>,
+    );
+    assert.match(videoLoadedHtml, /478,525/);
+    assert.match(videoLoadedHtml, /1280 × 720/);
+
+    viewer.getState().receive({
+      type: 'show',
+      tab: 'img-1',
+      file: 'C:\\Photos\\readme.md',
+    });
+    viewer.getState().receive({
+      type: 'viewing',
+      tab: 'img-1',
+      size: 478_525,
+      version: 'v1',
+    });
+    const markdownSnapshot = createViewerStore(
+      () => undefined,
+      viewer.getState(),
+    );
+    const markdownHtml = renderToStaticMarkup(
+      <ShellStore value={shell}>
+        <ViewerStore value={markdownSnapshot}>
+          <Viewer />
+        </ViewerStore>
+      </ShellStore>,
+    );
+    assert.match(markdownHtml, /478,525/);
+    assert.doesNotMatch(markdownHtml, /1280 × 720/);
+
+    viewer.getState().receive({
+      type: 'show',
+      tab: 'img-1',
+      file: 'C:\\Photos\\cat.jpg',
+      version: 'HEAD~1',
+    });
+    viewer.getState().receive({
+      type: 'viewing',
+      tab: 'img-1',
+      size: 1000,
+      version: 'v1',
+    });
+    viewer.getState().keepImageDimensions('img-1', { width: 800, height: 600 });
+    viewer.getState().keepImageZoom('img-1', { scale: 2, shown: 2 });
+    viewer.getState().receive({
+      type: 'show',
+      tab: 'img-1',
+      file: 'C:\\Photos\\cat.jpg',
+      version: 'HEAD',
+    });
+    const revTab = viewer.getState().tabs.get('img-1');
+    assert.strictEqual(revTab?.keptViewed, undefined);
+    assert.strictEqual(revTab?.imageDimensions, undefined);
+    assert.strictEqual(revTab?.imageZoom, undefined);
+  });
 });

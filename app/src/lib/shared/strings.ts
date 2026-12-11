@@ -147,6 +147,8 @@ export const strings = {
     zoomed: (percent: number) => `${percent}%`,
     sizeHint: 'Size in bytes',
     sizesHint: 'Size in bytes, before and after',
+    dimensionsHint: 'Dimensions in pixels',
+    dimensions: (width: number, height: number) => `${width} × ${height}`,
     whitespaceFace: 'WS',
     wrapFace: 'Wrap',
     goToFace: 'Go to',
@@ -238,6 +240,7 @@ export const strings = {
     diff: 'Diff',
     canvas: 'Canvas',
     http: 'HTTP',
+    paint: 'Paint',
   },
   openWith: {
     title: 'Path Menu',
@@ -476,6 +479,14 @@ export const strings = {
     chooseVersion: 'Choose the version of the file to show, as git keeps them',
     compareVersions: 'Compare the version shown with the one before it',
     closeViewer: 'Close the file being viewed',
+    closePaint: 'Close the image',
+    saveToSaveFolder: 'Save in the save folder',
+    copyImage: 'Copy the image to the clipboard',
+    startOrStopCapture:
+      'Select an area of the screen to capture, or stop recording a video',
+    selectCaptureArea: 'Select a rectangle of the screen',
+    selectWholeScreen: 'Select the whole screen',
+    cancelCapture: 'Stop selecting an area',
     closeCanvas: 'Close the canvas, once nothing is selected or typed in',
     followLink: 'Follow a link of a Markdown preview',
     closeCompare: 'Close the files being compared',
@@ -542,6 +553,7 @@ export const strings = {
     canvas: 'Canvas',
     http: 'HTTP',
     paint: 'Paint',
+    capture: 'Capture',
     everywhere: 'General',
     groups: {
       Tabs: 'Tabs',
@@ -570,11 +582,13 @@ export const strings = {
       Typing: 'Typing in a node',
       Creating: 'Creating',
       Requests: 'Requests',
+      Capturing: 'Capturing',
     },
   },
   keys: {
     Command: '⌘',
     Option: '⌥',
+    Win: 'Win',
     Ctrl: 'Ctrl',
     Alt: 'Alt',
     Shift: 'Shift',
@@ -770,8 +784,6 @@ export const strings = {
       `Mode changed from ${from} to ${to}`,
     symbolicLink: (target: string) =>
       sentence`Symbolic link to ${namedFolder(target)}`,
-    imageDetails: (width: number, height: number, bytes: number) =>
-      `${width} × ${height} · ${fileSize(bytes)}`,
     imageTooLarge: (megabytes: number) =>
       `Images over ${megabytes} MB are not previewed`,
     imageFailed: "Couldn't show this image",
@@ -1944,6 +1956,8 @@ export const strings = {
     markdownFiles: 'Markdown',
     pdfFiles: 'PDF',
     imageFiles: 'Images',
+    videoFiles: 'Videos',
+    videoFailed: "Couldn't show this video",
     realSize: 'Real Size',
     realSizeFace: '1:1',
     previewTooLarge: (megabytes: number) =>
@@ -2893,6 +2907,41 @@ export const strings = {
     listingTagsOfRemoteFailed: (remote: string, reason: string) =>
       `Listing the tags of ${remote} failed: ${reason}`,
     awakeNudgeFailed: 'Keeping the computer awake failed to post mouse input',
+    captureShortcutFailed: (shortcut: string) =>
+      `Registering the capture shortcut ${shortcut} failed`,
+    captureFailed: (reason: string) => `Capturing the screen failed: ${reason}`,
+  },
+  paint: {
+    savedTo: (file: string) => sentence`Saved ${namedFile(file)}`,
+    couldNotRead: (file: string, reason: Sentence) =>
+      sentence`Couldn't read ${namedFile(file)}. ${reason}`,
+    couldNotSave: (file: string, reason: Sentence) =>
+      sentence`Couldn't save ${namedFile(file)}. ${reason}`,
+    couldNotCopy: (file: string, reason: Sentence) =>
+      sentence`Couldn't copy ${namedFile(file)}. ${reason}`,
+    tooLarge: (file: string, megabytes: number) =>
+      sentence`${namedFile(file)} is over ${String(megabytes)} MB, too large to open in Paint.`,
+    unsupportedFormat: (file: string) =>
+      sentence`${namedFile(file)} is not in a format Paint opens.`,
+    clipboardDecodeFailed: 'Could not decode image for the clipboard.',
+    clipboardEncodeFailed: 'Could not encode PNG image for the clipboard.',
+  },
+  capture: {
+    captureToClipboard: 'Capture Image into Clipboard',
+    captureToPaint: 'Capture Image into Paint',
+    captureVideo: 'Capture Video',
+    couldNotCapture: (reason: string) =>
+      `Couldn't capture the screen. ${reason}`,
+    couldNotSaveVideo: (file: string, reason: Sentence) =>
+      sentence`Couldn't save ${namedFile(file)}. ${reason}`,
+    noVideoFrames: 'No video frames were recorded.',
+    noVideoEncoder: 'No supported video encoder is available.',
+    noVideoCanvas: 'Could not initialize video frame canvas.',
+    videoEncodingFailed: 'Video encoding failed.',
+    videoStopTimedOut: 'Stopping the video recording timed out.',
+    videoTooLarge: 'The recording exceeded the maximum size limit.',
+    overlayClosed: 'Capture overlay closed before opening.',
+    noScreenSource: 'No screen source is available.',
   },
   awake: {
     needsAccessibility: `${brand.name} needs Accessibility permission in System Settings to keep the computer awake. After an update, remove and add it again if it is already checked.`,

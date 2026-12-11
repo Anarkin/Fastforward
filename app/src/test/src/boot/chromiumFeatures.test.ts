@@ -14,10 +14,13 @@ const commandLineWith = (disabled: string) => {
 };
 
 suite('Features of Chromium', () => {
-  test('turns off bounce tracking mitigations, whose database Chromium makes at background priority on macOS, which quitting waits on, for seconds while another program writes to the disk', () => {
+  test('turns off bounce tracking mitigations, whose database Chromium makes at background priority on macOS, which quitting waits on, for seconds while another program writes to the disk, and DirectComposition hardware video overlays, which prevent screenshot tools from reading video frames', () => {
     const commandLine = commandLineWith('');
     turnOffUnusedFeatures(commandLine);
-    assert.strictEqual(commandLine.switches.get('disable-features'), 'DIPS');
+    assert.strictEqual(
+      commandLine.switches.get('disable-features'),
+      'DIPS,DirectCompositionVideoOverlays',
+    );
   });
 
   test('keeps the features turned off on the command line, as the last switch of a name is the one Chromium reads', () => {
@@ -25,7 +28,7 @@ suite('Features of Chromium', () => {
     turnOffUnusedFeatures(commandLine);
     assert.strictEqual(
       commandLine.switches.get('disable-features'),
-      'CalculateNativeWinOcclusion,DIPS',
+      'CalculateNativeWinOcclusion,DIPS,DirectCompositionVideoOverlays',
     );
   });
 });

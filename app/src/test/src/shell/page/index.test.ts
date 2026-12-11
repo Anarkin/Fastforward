@@ -17,6 +17,7 @@ suite('The page', () => {
       'script-src': ["'self'", "'wasm-unsafe-eval'"],
       'style-src': ["'self'", "'unsafe-inline'"],
       'img-src': ["'self'", 'data:', 'blob:'],
+      'media-src': ["'self'"],
       'connect-src': ["'self'", 'data:'],
       'font-src': ["'self'"],
       'base-uri': ["'none'"],

@@ -309,6 +309,14 @@
   color: var(--color-http-icon);
 }
 
+.tool-paint {
+  color: var(--color-paint-icon);
+}
+
+.tool-capture {
+  color: var(--color-capture-icon);
+}
+
 .tabs .tab-unsaved {
   flex: none;
   margin-left: -4px;

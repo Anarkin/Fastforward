@@ -112,6 +112,7 @@ suite('The menu of a part of a path', () => {
       'enterArchive',
       'view',
       'edit',
+      'paint',
       'copy C:\\Photos\\a.png',
       'systemMenu',
     ]);

@@ -69,6 +69,8 @@ export function received(
       return { textView: message.view };
     case 'imageView':
       return { imageView: message.view };
+    case 'captureShortcut':
+      return { captureShortcut: message.shortcut };
     case 'notice':
       return {
         notices: addNotice(state.notices, {

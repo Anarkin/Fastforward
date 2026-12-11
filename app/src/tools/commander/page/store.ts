@@ -256,6 +256,10 @@ export function createCommanderStore(
         onPane(side, (tab, folder) =>
           post({ type: 'openHttp', tab, side, folder, name }),
         ),
+      openPaint: (side, name) =>
+        onPane(side, (tab, folder) =>
+          post({ type: 'openPaint', tab, side, folder, name }),
+        ),
       openRepository: (side, name) =>
         onDisk(side, (tab, folder) =>
           post({ type: 'openRepository', tab, side, folder, name }),

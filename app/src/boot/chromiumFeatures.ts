@@ -5,6 +5,7 @@ interface CommandLine {
 
 const disableFeatures = 'disable-features';
 const bounceTrackingMitigations = 'DIPS';
+const directCompositionVideoOverlays = 'DirectCompositionVideoOverlays';
 
 export function turnOffUnusedFeatures(commandLine: CommandLine): void {
   const turnedOff = commandLine
@@ -13,6 +14,12 @@ export function turnOffUnusedFeatures(commandLine: CommandLine): void {
     .filter((feature) => feature !== '');
   commandLine.appendSwitch(
     disableFeatures,
-    [...new Set([...turnedOff, bounceTrackingMitigations])].join(','),
+    [
+      ...new Set([
+        ...turnedOff,
+        bounceTrackingMitigations,
+        directCompositionVideoOverlays,
+      ]),
+    ].join(','),
   );
 }

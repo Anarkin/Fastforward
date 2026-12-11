@@ -5,13 +5,13 @@ import { KeyCombo } from './keyCombo';
 import { HighlightWords } from '../../lib/page/highlight';
 import { activeTabOf } from './selectors';
 import { useShell, useShellActions } from './store';
-import { shortcutEntries, type ShortcutEntryId } from './toolShortcuts';
+import { shortcutEntriesFor, type ShortcutEntryId } from './toolShortcuts';
 import { strings } from '../../lib/shared/strings';
 import { narrows, searchFilter } from '../../lib/shared/filter';
 import { noSearch, type Search } from '../../lib/shared/searchOptions';
 import { SearchBar } from '../../lib/page/searchBar';
 import { useDismiss } from '../../lib/page/dismiss';
-import { CloseIcon, ImageIcon, ToolIcon } from '../../lib/page/icons';
+import { CloseIcon, ToolIcon } from '../../lib/page/icons';
 import { AppIcon } from './appIcon';
 import { useModalDialog } from '../../lib/page/modalDialog';
 import { useDialogDrag } from '../../lib/page/dialogDrag';
@@ -65,8 +65,6 @@ function EntryIcon({ id }: { id: ShortcutEntryId }) {
   switch (id) {
     case 'everywhere':
       return <AppIcon className="icon" size={16} />;
-    case 'paint':
-      return <ImageIcon />;
     default:
       return <ToolIcon tool={id} />;
   }
@@ -233,6 +231,7 @@ export function ShortcutsPopup() {
   const pane = useRef<HTMLDivElement>(null);
   const pending = useRef<string>(undefined);
   const scrolling = useShell((state) => state.scrolling);
+  const captureShortcut = useShell((state) => state.captureShortcut);
   useWholeRows(pane, paneRows, scrolling);
   useDismiss(popup, onClose, { byKeyOnly: true });
   const dialog = useModalDialog(popup);
@@ -242,8 +241,8 @@ export function ShortcutsPopup() {
   }, []);
   const filter = useMemo(() => searchFilter(query, options), [query, options]);
   const entries = useMemo(
-    () => shownEntries(shortcutEntries, filter),
-    [filter],
+    () => shownEntries(shortcutEntriesFor(captureShortcut), filter),
+    [captureShortcut, filter],
   );
   const entry = entries.find((each) => each.id === open);
   const firstKey = entry?.groups.find((group) => group.rows.length > 0)?.key;

@@ -79,6 +79,7 @@ function shownToAsk(window: BrowserWindow): void {
 
 export class AppWindows {
   private readonly opened = new Map<string, OpenedWindow>();
+  private readonly allClosedListeners: (() => void)[] = [];
   private focused: string | undefined;
   private frontToBack: string[] = [];
   private spare:
@@ -268,6 +269,10 @@ export class AppWindows {
       return;
     }
     window.setOverlayIcon(image, badge.description);
+  }
+
+  onAllClosed(listener: () => void): void {
+    this.allClosedListeners.push(listener);
   }
 
   regroup(): void {
@@ -490,6 +495,9 @@ export class AppWindows {
       this.windowDrag.forget(id);
       if (this.opened.size === 0) {
         this.spare?.entry.window.destroy();
+        for (const listener of this.allClosedListeners) {
+          listener();
+        }
       }
     });
     entry.loading = window.loadURL(

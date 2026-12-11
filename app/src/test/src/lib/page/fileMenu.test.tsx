@@ -24,6 +24,7 @@ type Chosen =
   | { readonly edit: string }
   | { readonly canvas: string }
   | { readonly http: string }
+  | { readonly paint: string }
   | { readonly system: readonly string[] }
   | { readonly outside: string | undefined };
 
@@ -35,6 +36,7 @@ function menuOf(
   compares = true,
   draws = true,
   sendsHttp = true,
+  paints = true,
 ) {
   const chosen: Chosen[] = [];
   const items = fileMenuItems(
@@ -48,6 +50,7 @@ function menuOf(
       onEdit: (name) => chosen.push({ edit: name }),
       ...(draws && { onCanvas: (name) => chosen.push({ canvas: name }) }),
       ...(sendsHttp && { onHttp: (name) => chosen.push({ http: name }) }),
+      ...(paints && { onPaint: (name) => chosen.push({ paint: name }) }),
       onSystemMenu: windows
         ? (names) => chosen.push({ system: names })
         : undefined,
@@ -224,7 +227,7 @@ suite('File menu', () => {
     );
   });
 
-  test('offers a file to open with the viewer, the diff, the editor and 7-Zip, by its name, and an image with Paint too, which does nothing yet, as Paint is still to come, and no SVG, and marked items with the diff', () => {
+  test('offers a file to open with the viewer, the diff, the editor and 7-Zip, by its name, and a raster image Paint supports with Paint too, leaving out SVG, ICO, GIF and AVIF, and marked items with the diff', () => {
     const menu = menuOf(image);
     assert.deepStrictEqual(offered(menu.items), [
       commander.openWithSystem,
@@ -236,22 +239,23 @@ suite('File menu', () => {
       ...copyOne,
       commander.showMoreOptions,
     ]);
-    const paint = menu.items.find(
-      (item) =>
-        !('separator' in item) && item.label === commander.openWithPaint,
-    );
-    assert.ok(paint !== undefined && !('separator' in paint));
-    assert.strictEqual(paint.onClick, undefined);
     menu.choose(commander.openWithViewer);
     menu.choose(commander.openWithDiff);
     menu.choose(commander.openWithEditor);
     menu.choose(commander.openWithSevenZip);
+    menu.choose(commander.openWithPaint);
     assert.deepStrictEqual(menu.chosen, [
       { view: 'photo.png' },
       { compare: true },
       { edit: 'photo.png' },
       { archive: 'photo.png' },
+      { paint: 'photo.png' },
     ]);
+    assert.ok(
+      !offered(
+        menuOf(image, false, false, false, true, true, true, false).items,
+      ).includes(commander.openWithPaint),
+    );
     assert.deepStrictEqual(offered(menuOf(text, false).items), [
       commander.openWithSystem,
       commander.openWithSevenZip,
@@ -265,8 +269,19 @@ suite('File menu', () => {
       ...copyMany,
     ]);
     assert.deepStrictEqual(
-      ['photo.png', 'logo.svg', 'notes.txt'].map(editsImage),
-      [true, false, false],
+      [
+        'photo.png',
+        'photo.jpg',
+        'photo.jpeg',
+        'photo.webp',
+        'photo.bmp',
+        'clip.gif',
+        'modern.avif',
+        'favicon.ico',
+        'logo.svg',
+        'notes.txt',
+      ].map(editsImage),
+      [true, true, true, true, true, false, false, false, false, false],
     );
   });
 

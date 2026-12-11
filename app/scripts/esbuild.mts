@@ -109,6 +109,10 @@ for (const entry of fs.readdirSync(outdir)) {
   fs.rmSync(`${outdir}/${entry}`, { recursive: true, force: true });
 }
 fs.copyFileSync('src/shell/page/index.html', `${outdir}/index.html`);
+fs.copyFileSync(
+  'src/tools/capture/page/overlay.html',
+  `${outdir}/captureOverlay.html`,
+);
 fs.copyFileSync('build/icon.ico', `${outdir}/icon.ico`);
 fs.copyFileSync('build/icons/256x256.png', `${outdir}/icon.png`);
 fs.copyFileSync('src/shell/main/settings.json', `${outdir}/settings.json`);
@@ -138,14 +142,14 @@ const contexts = await Promise.all([
 if (dev) {
   await Promise.all(contexts.map((ctx) => ctx.watch()));
   const copied = new Map<string, NodeJS.Timeout>();
-  const copyOnChange = (folder: string, name: string) =>
+  const copyOnChange = (folder: string, name: string, outName = name) =>
     fs.watch(folder, (_event, file) => {
       if (file === name) {
-        clearTimeout(copied.get(name));
+        clearTimeout(copied.get(outName));
         copied.set(
-          name,
+          outName,
           setTimeout(
-            () => fs.copyFileSync(`${folder}/${name}`, `${outdir}/${name}`),
+            () => fs.copyFileSync(`${folder}/${name}`, `${outdir}/${outName}`),
             100,
           ),
         );
@@ -153,6 +157,7 @@ if (dev) {
     });
   copyOnChange('src/shell/main', 'settings.json');
   copyOnChange('src/shell/page', 'index.html');
+  copyOnChange('src/tools/capture/page', 'overlay.html', 'captureOverlay.html');
 } else {
   await Promise.all(contexts.map((ctx) => ctx.rebuild()));
   await Promise.all(contexts.map((ctx) => ctx.dispose()));

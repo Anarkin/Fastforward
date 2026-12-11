@@ -300,6 +300,7 @@ suite('Architecture', () => {
         'tools/editor/page/store.ts',
         'tools/git/page/store.ts',
         'tools/http/page/store.ts',
+        'tools/paint/page/store.ts',
         'tools/viewer/page/store.ts',
       ],
     );
@@ -509,7 +510,7 @@ suite('Architecture', () => {
     assert.deepStrictEqual(Object.keys(settings.tools), allSections);
     assert.deepStrictEqual(
       shortcutEntries.map((entry) => entry.id),
-      ['everywhere', ...toolSections, 'paint'],
+      ['everywhere', ...toolSections, 'capture'],
     );
     assert.ok(tools.every((tool) => toolSections.includes(tool)));
     assert.deepStrictEqual(

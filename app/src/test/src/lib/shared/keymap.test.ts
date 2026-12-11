@@ -17,6 +17,12 @@ import {
   shortcutOf,
   wheeled,
   wheeledAlone,
+  winModAlt,
+  winModControl,
+  winModShift,
+  windowsHotkeyOf,
+  electronAcceleratorOf,
+  normalizedShortcut,
   type KeyPress,
 } from '../../../../lib/shared/keymap';
 import { keyLabels } from '../../../../shell/page/keyLabels';
@@ -621,6 +627,98 @@ suite('Keymap', () => {
         undefined,
         'BackButton ForwardButton Alt+ArrowLeft Alt+ArrowRight',
       ],
+    );
+  });
+
+  test('normalizes configured global shortcuts and converts them to Windows hotkeys and Electron accelerators', () => {
+    assert.strictEqual(normalizedShortcut('  ctrl + í  '), 'Ctrl+Í');
+    assert.strictEqual(normalizedShortcut('Ctrl+Í'), 'Ctrl+Í');
+    assert.strictEqual(
+      normalizedShortcut('CommandOrControl+Shift+s'),
+      'Mod+Shift+S',
+    );
+    assert.strictEqual(normalizedShortcut('Ctrl++'), 'Ctrl+Plus');
+    assert.strictEqual(normalizedShortcut(''), undefined);
+    assert.strictEqual(normalizedShortcut('Ctrl+'), undefined);
+    assert.strictEqual(normalizedShortcut('Ctrl+Shift'), undefined);
+    assert.strictEqual(normalizedShortcut('UnknownMod+A'), undefined);
+
+    assert.deepStrictEqual(windowsHotkeyOf('Ctrl+Í'), {
+      modifiers: winModControl,
+      character: 'í'.charCodeAt(0),
+    });
+    assert.strictEqual(normalizedShortcut('Ctrl+ß'), 'Ctrl+ß');
+    assert.deepStrictEqual(windowsHotkeyOf('Ctrl+ß'), {
+      modifiers: winModControl,
+      character: 'ß'.charCodeAt(0),
+    });
+    assert.deepStrictEqual(windowsHotkeyOf('Ctrl+-'), {
+      modifiers: winModControl,
+      character: '-'.charCodeAt(0),
+      fallbackVk: 0xbd,
+    });
+    assert.deepStrictEqual(windowsHotkeyOf('Ctrl++'), {
+      modifiers: winModControl,
+      character: '+'.charCodeAt(0),
+      fallbackVk: 0xbb,
+    });
+    assert.strictEqual(normalizedShortcut('Ctrl + Oem102'), 'Ctrl+Oem102');
+    assert.deepStrictEqual(windowsHotkeyOf('Ctrl+Oem102'), {
+      modifiers: winModControl,
+      vk: 0xe2,
+    });
+    assert.deepStrictEqual(windowsHotkeyOf('Ctrl+IntlBackslash'), {
+      modifiers: winModControl,
+      vk: 0xe2,
+    });
+    assert.deepStrictEqual(windowsHotkeyOf('Mod+Alt+Shift+F12'), {
+      modifiers: winModControl | winModAlt | winModShift,
+      vk: 0x7b,
+    });
+
+    const metaBinding = bind(undefined, 'meta', {
+      'Meta+Shift+S': 'snap',
+    } as const);
+    assert.strictEqual(
+      pressed(metaBinding, keyPress('S', { shiftKey: true }), false),
+      undefined,
+    );
+    assert.strictEqual(
+      pressed(
+        metaBinding,
+        keyPress('S', { ctrlKey: true, shiftKey: true }),
+        false,
+      ),
+      undefined,
+    );
+    assert.strictEqual(
+      pressed(
+        metaBinding,
+        keyPress('S', { metaKey: true, shiftKey: true }),
+        false,
+      ),
+      'snap',
+    );
+    assert.strictEqual(
+      pressed(
+        metaBinding,
+        keyPress('S', { metaKey: true, shiftKey: true }),
+        true,
+      ),
+      'snap',
+    );
+
+    assert.strictEqual(
+      electronAcceleratorOf('Mod+Shift+5', 'darwin'),
+      'CommandOrControl+Shift+5',
+    );
+    assert.strictEqual(
+      electronAcceleratorOf('Ctrl+ArrowUp', 'linux'),
+      'Control+Up',
+    );
+    assert.strictEqual(
+      electronAcceleratorOf('Ctrl+IntlBackslash', 'linux'),
+      undefined,
     );
   });
 });

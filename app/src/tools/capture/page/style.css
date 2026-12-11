@@ -1,0 +1,57 @@
+html.capture-overlay,
+html.capture-overlay body {
+  background: transparent;
+}
+
+.capture-surface {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  outline: none;
+  font-family: var(--font-family);
+  font-size: var(--font-size);
+  color: var(--color-foreground);
+}
+
+.capture-surface:not(.recording) {
+  cursor: crosshair;
+}
+
+.capture-surface.recording {
+  pointer-events: none;
+}
+
+.capture-veil {
+  position: fixed;
+  inset: 0;
+  background: var(--backdrop);
+  pointer-events: none;
+}
+
+.capture-selection {
+  position: fixed;
+  box-shadow:
+    0 0 0 var(--popup-edge) var(--color-focus),
+    0 0 0 9999px var(--backdrop);
+  pointer-events: none;
+}
+
+.capture-selection.recording {
+  box-shadow: 0 0 0 var(--popup-edge) var(--color-focus);
+}
+
+.card.tip.capture-size {
+  position: absolute;
+  top: auto;
+  bottom: calc(100% + var(--popup-edge) + 4px);
+  left: calc(-1 * var(--popup-edge));
+  visibility: visible;
+  white-space: nowrap;
+}
+
+.card.tip.capture-size.inside {
+  top: 4px;
+  bottom: auto;
+  left: 4px;
+}

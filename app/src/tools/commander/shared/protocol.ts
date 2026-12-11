@@ -143,6 +143,7 @@ export const commanderToHostDecoder = tagged(
   typed('view', paneFileFields),
   typed('drawCanvas', paneFileFields),
   typed('openHttp', paneFileFields),
+  typed('openPaint', paneFileFields),
   typed('shellMenu', {
     ...paneFields,
     folder: text(),

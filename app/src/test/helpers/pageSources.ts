@@ -15,7 +15,9 @@ const stylesheets = [
   'tools/editor/page',
   'tools/diff/page',
   'tools/canvas/page',
+  'tools/capture/page',
   'tools/http/page',
+  'tools/paint/page',
 ].map((folder) => `${folder}/style.css`);
 
 export function stylesheetsRead(): readonly string[] {

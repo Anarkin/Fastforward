@@ -7,6 +7,7 @@ export function keyLabels(keys: string, mac = usesMacKeys()): string[] {
   return [
     ...(combo.mod ? [mac ? strings.keys.Command : strings.keys.Ctrl] : []),
     ...(combo.ctrl ? [strings.keys.Ctrl] : []),
+    ...(combo.meta ? [mac ? strings.keys.Command : strings.keys.Win] : []),
     ...(combo.alt ? [mac ? strings.keys.Option : strings.keys.Alt] : []),
     ...(combo.shift ? [strings.keys.Shift] : []),
     names[mac && combo.key === 'Alt' ? 'Option' : combo.key] ?? combo.key,

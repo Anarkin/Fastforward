@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Card } from './card';
+import { Card } from '../../lib/page/card';
 import { useShell, useShellActions } from './store';
 import { fading } from './noticeFading';
 

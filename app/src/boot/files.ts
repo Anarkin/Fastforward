@@ -4,7 +4,20 @@ import { openingId } from '../shell/shared/opening';
 export const appScheme = 'app';
 const appOrigin = `${appScheme}://app`;
 const appPagePath = '/index.html';
+const capturePagePath = '/captureOverlay.html';
 const appPage = `${appOrigin}${appPagePath}`;
+export const captureOverlayPage = `${appOrigin}${capturePagePath}`;
+
+export function isCaptureOverlayPage(url: string): boolean {
+  const parsed = URL.parse(url);
+  return (
+    parsed !== null &&
+    fromApp(parsed) &&
+    parsed.pathname === capturePagePath &&
+    parsed.search === '' &&
+    parsed.hash === ''
+  );
+}
 
 export function windowPage(opening: boolean): string {
   return opening ? `${appPage}#${openingId}` : appPage;

@@ -63,7 +63,7 @@ suite('Shortcuts popup', () => {
   test('lists the shortcuts of every tab first, then those of every tool of the app once, under its name, in the order of the sections of the settings', () => {
     assert.deepStrictEqual(
       shortcutEntries.map((each) => each.id),
-      ['everywhere', ...toolSections, 'paint'],
+      ['everywhere', ...toolSections, 'capture'],
     );
     assert.deepStrictEqual([...toolSections].toSorted(), [...tools].toSorted());
     assert.deepStrictEqual(
@@ -85,6 +85,7 @@ suite('Shortcuts popup', () => {
       'Canvas',
       'HTTP',
       'Paint',
+      'Capture',
     ]);
     const appIcon = withoutIds(
       renderToStaticMarkup(<AppIcon className="icon" size={16} />),
@@ -178,6 +179,7 @@ suite('Shortcuts popup', () => {
       ['canvas', 0],
       ['http', 0],
       ['paint', 0],
+      ['capture', 0],
     ]);
     assert.deepStrictEqual(counts('ARCHIVE')[2], ['commander', 2]);
     const shiftF6 = shown('shift f6')
@@ -316,6 +318,24 @@ suite('Shortcuts popup', () => {
         view('http/Searching', { atStart: true, atEnd: true }),
         1,
       ),
+      'paint/Editing',
+    );
+    assert.strictEqual(
+      steppedGroup(
+        all,
+        'paint',
+        view('paint/Zoom', { atStart: true, atEnd: true }),
+        1,
+      ),
+      'capture/Capturing',
+    );
+    assert.strictEqual(
+      steppedGroup(
+        all,
+        'capture',
+        view('capture/Capturing', { atStart: true, atEnd: true }),
+        1,
+      ),
       undefined,
     );
     assert.strictEqual(
@@ -407,11 +427,11 @@ suite('Shortcuts popup', () => {
           [
             ...document.querySelectorAll('.shortcuts-tool .shortcuts-count'),
           ].map((count) => count.textContent),
-          ['0', '0', '2', '1', '2', '0', '2', '0', '0', '0'],
+          ['0', '0', '2', '1', '2', '0', '2', '0', '0', '0', '0'],
         );
         assert.strictEqual(
           document.querySelectorAll('.shortcuts-tool.empty').length,
-          6,
+          7,
         );
         assert.deepStrictEqual(headingsOf(document), ['Viewing and comparing']);
         await press('ArrowDown');
@@ -448,7 +468,8 @@ suite('Shortcuts popup', () => {
     assert.strictEqual(steppedEntry('terminal', 1), 'commander');
     assert.strictEqual(steppedEntry('everywhere', 1), 'terminal');
     assert.strictEqual(steppedEntry('terminal', -1), 'everywhere');
-    assert.strictEqual(steppedEntry('paint', 1), 'everywhere');
+    assert.strictEqual(steppedEntry('paint', 1), 'capture');
+    assert.strictEqual(steppedEntry('capture', 1), 'everywhere');
   });
 
   test('takes its title from the menu entry that opens it, so both name it alike', () => {

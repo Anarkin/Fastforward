@@ -137,6 +137,10 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a measure: the tiles that fit across, measured anew by a resize observer once mounted',
   'tools/viewer/page/pdfView.tsx failure':
     'a measure: why a pdf could not be shown, found again as it opens anew',
+  'tools/viewer/page/videoView.tsx broken':
+    'a measure: true once a video failed to play, found again as it loads anew',
+  'tools/viewer/page/videoView.tsx size':
+    'a measure: the video pixel dimensions, measured anew from metadata once mounted',
   'components/viewer/page/scrollBody.tsx leadFrom':
     'a moment: the row the rows are counted from while they glide, set anew once they rest',
   'components/viewer/page/scrollBody.tsx screen':
@@ -322,6 +326,8 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a moment: the key held ready for the trailing blank multipart row so typing promotes it without remounting the input; a fresh blank row gets a new key when mounted again',
   'tools/http/page/tool.tsx store':
     'made once: the http store, made once for the page; it keeps what each http tab shows through tab changes',
+  'tools/paint/page/tool.tsx store':
+    'made once: the paint store, made once for the page; it keeps what each paint tab shows through tab changes',
   'tools/git/page/worktreeBar.tsx cycle':
     'made once: the worktrees stepped to ahead of the one shown while the key repeats, made once for the bar',
   'tools/terminal/page/tool.tsx store':

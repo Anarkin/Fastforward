@@ -1,5 +1,6 @@
 import { isObject } from '../../lib/main/json';
 import type { FileColor } from '../../lib/shared/fileColors';
+import { normalizedShortcut } from '../../lib/shared/keymap';
 import {
   noticeSecondsBounds,
   recentFoldersBounds,
@@ -55,7 +56,8 @@ const textViewKeys = [
   'highlightOccurrences',
 ] as const;
 
-const isPersistedTab = (tab: SavedTab): boolean => tab.tool !== 'http';
+export const isPersistedTab = (tab: SavedTab): boolean =>
+  tab.tool !== 'http' && (tab.tool !== 'paint' || tab.root !== undefined);
 
 function persistedLayoutOf(layout: Layout): Layout {
   const filtered = layout.flatMap((window) => {
@@ -256,7 +258,7 @@ export class Storage {
     if (isObject(views)) {
       const ephemeralIds = new Set(
         this.activeState()
-          .tabs.filter((tab) => tab.tool === 'http')
+          .tabs.filter((tab) => !isPersistedTab(tab))
           .map((tab) => tab.id),
       );
       const entries = Object.entries(views);
@@ -354,6 +356,11 @@ export class Storage {
 
   get imageView(): ImageView {
     return this.settings.tools.viewer;
+  }
+
+  get captureShortcut(): string {
+    const { enabled, shortcut } = this.settings.tools.capture;
+    return enabled ? (normalizedShortcut(shortcut) ?? '') : '';
   }
 
   async setImageView(view: ImageView): Promise<void> {

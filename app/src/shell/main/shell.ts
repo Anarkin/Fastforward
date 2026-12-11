@@ -18,7 +18,7 @@ import {
   tools as toolIds,
   type ToolId,
 } from '../shared/tools';
-import type { Storage } from './storage';
+import { isPersistedTab, type Storage } from './storage';
 import { TabHistory } from './tabHistory';
 import { activeTabOf } from './windows';
 import { OpenWithQueue } from './openWithQueue';
@@ -132,6 +132,7 @@ export class Shell {
     });
     const access: ShellAccess = {
       page: () => this.pages.focused(),
+      openingPage: () => this.pages.opening(),
       pages: () => this.pages.all(),
       current: (page) => this.pages.current(page),
       tabs: () => this.storage.savedTabs,
@@ -189,6 +190,8 @@ export class Shell {
           this.pages.notice(undefined, notice);
         }
       },
+      openView: (file) =>
+        this.tabs.open(this.pages.opening(), 'viewer', [file], true),
     };
     for (const tool of backgroundToolIds) {
       this.backgroundTools?.[tool].attach(backgroundAccess);
@@ -313,6 +316,10 @@ export class Shell {
   }
 
   reloadSettings(): void {
+    this.pages.postToAll({
+      type: 'captureShortcut',
+      shortcut: this.storage.captureShortcut,
+    });
     for (const tool of toolIds) {
       this.tools[tool].reloadSettings();
     }
@@ -373,15 +380,15 @@ export class Shell {
 
   private saveViews(): Promise<void> {
     const tools = new Map(
-      this.storage.savedTabs.map((tab) => [tab.id, tab.tool]),
+      this.storage.savedTabs
+        .filter(isPersistedTab)
+        .map((tab) => [tab.id, tab.tool]),
     );
     return this.storage.setSavedViews(
       viewsToSave(
         this.views.entries().flatMap(([tab, view]) => {
           const tool = tools.get(tab);
-          return tool === undefined || tool === 'http'
-            ? []
-            : [[tab, { tool, view }] as const];
+          return tool === undefined ? [] : [[tab, { tool, view }] as const];
         }),
         this.viewVersions,
       ),
@@ -707,6 +714,7 @@ export class Shell {
     });
     page.post({ type: 'textView', view: storage.textView });
     page.post({ type: 'imageView', view: storage.imageView });
+    page.post({ type: 'captureShortcut', shortcut: storage.captureShortcut });
     page.post({ type: 'update', status: host.updateStatus() });
     page.post({ type: 'about', ...host.about() });
     page.post({ type: 'tearsOff', allowed: host.tearsOff() });

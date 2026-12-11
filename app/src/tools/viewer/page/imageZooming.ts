@@ -11,7 +11,7 @@ import { useViewer, useViewerActions } from './store';
 
 function imageIn(viewer: Element | null) {
   const view = viewer?.querySelector('.viewer-preview');
-  const image = view?.querySelector('.viewer-image img');
+  const image = view?.querySelector('.viewer-image :is(img, video)');
   return view && image ? { view, image } : undefined;
 }
 

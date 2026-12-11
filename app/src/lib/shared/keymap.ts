@@ -40,17 +40,21 @@ interface Combo {
   readonly key: string;
   readonly mod: boolean;
   readonly ctrl: boolean;
+  readonly meta: boolean;
   readonly alt: boolean;
   readonly shift: boolean;
 }
 
 export function comboOf(keys: string): Combo {
-  const parts = keys.split('+');
+  const parts = keys.endsWith('++')
+    ? [...keys.slice(0, -2).split('+'), 'Plus']
+    : keys.split('+');
   const key = parts.pop() ?? '';
   return {
     key,
     mod: parts.includes('Mod'),
     ctrl: parts.includes('Ctrl'),
+    meta: parts.includes('Meta'),
     alt: parts.includes('Alt'),
     shift: parts.includes('Shift'),
   };
@@ -118,15 +122,11 @@ export function usesMacKeys(): boolean {
 }
 
 function modifiersMatch(combo: Combo, held: Modifiers): boolean {
-  const ctrl = combo.mod
-    ? macKeys
-      ? held.metaKey && !held.ctrlKey
-      : held.ctrlKey && !held.metaKey
-    : combo.ctrl
-      ? held.ctrlKey && !held.metaKey
-      : !held.ctrlKey && !held.metaKey;
+  const wantCtrl = combo.ctrl || (combo.mod && !macKeys);
+  const wantMeta = combo.meta || (combo.mod && macKeys);
   return (
-    ctrl &&
+    held.ctrlKey === wantCtrl &&
+    held.metaKey === wantMeta &&
     held.altKey === combo.alt &&
     (combo.shift ? held.shiftKey : !shiftMatters(combo.key) || !held.shiftKey)
   );
@@ -173,9 +173,10 @@ function keyMatches(combo: Combo, press: KeyPress): boolean {
 
 const fieldShortcuts = new Set(['A', 'C', 'X', 'V', 'Z', 'Y']);
 
-const fieldShortcut = ({ key, mod, ctrl, alt, shift }: Combo) =>
+const fieldShortcut = ({ key, mod, ctrl, meta, alt, shift }: Combo) =>
   mod &&
   !ctrl &&
+  !meta &&
   !alt &&
   fieldShortcuts.has(key.toUpperCase()) &&
   (!shift || key.toUpperCase() === 'Z');
@@ -186,6 +187,7 @@ function editsField(combo: Combo): boolean {
   }
   return (
     !combo.ctrl &&
+    !combo.meta &&
     (caretKeys.has(combo.key) ||
       (!combo.mod &&
         (isLetter(combo.key) ||
@@ -365,4 +367,230 @@ export function pressOfInput(input: {
     repeat: input.isAutoRepeat,
     ...(input.isComposing !== undefined && { isComposing: input.isComposing }),
   };
+}
+
+export const winModAlt = 0x0001;
+export const winModControl = 0x0002;
+export const winModShift = 0x0004;
+const winModWin = 0x0008;
+
+export interface WindowsHotkey {
+  readonly modifiers: number;
+  readonly vk?: number;
+  readonly character?: number;
+  readonly fallbackVk?: number;
+}
+
+const modifierAliases: Readonly<
+  Record<string, 'Mod' | 'Ctrl' | 'Meta' | 'Alt' | 'Shift'>
+> = {
+  mod: 'Mod',
+  cmdorctrl: 'Mod',
+  commandorcontrol: 'Mod',
+  ctrl: 'Ctrl',
+  control: 'Ctrl',
+  meta: 'Meta',
+  cmd: 'Meta',
+  command: 'Meta',
+  super: 'Meta',
+  win: 'Meta',
+  alt: 'Alt',
+  option: 'Alt',
+  shift: 'Shift',
+};
+
+const keyAliases: Readonly<Record<string, string>> = {
+  esc: 'Escape',
+  escape: 'Escape',
+  enter: 'Enter',
+  return: 'Enter',
+  tab: 'Tab',
+  space: 'Space',
+  backspace: 'Backspace',
+  del: 'Delete',
+  delete: 'Delete',
+  ins: 'Insert',
+  insert: 'Insert',
+  home: 'Home',
+  end: 'End',
+  pgup: 'PageUp',
+  pageup: 'PageUp',
+  pgdn: 'PageDown',
+  pagedown: 'PageDown',
+  up: 'ArrowUp',
+  arrowup: 'ArrowUp',
+  down: 'ArrowDown',
+  arrowdown: 'ArrowDown',
+  left: 'ArrowLeft',
+  arrowleft: 'ArrowLeft',
+  right: 'ArrowRight',
+  arrowright: 'ArrowRight',
+  prtsc: 'PrintScreen',
+  printscreen: 'PrintScreen',
+  intlbackslash: 'Oem102',
+  oem102: 'Oem102',
+  oem_102: 'Oem102',
+  plus: 'Plus',
+  '+': 'Plus',
+  minus: 'Minus',
+  '-': 'Minus',
+  asterisk: 'Asterisk',
+  '*': 'Asterisk',
+};
+
+function normalizeKeyToken(raw: string): string | undefined {
+  const token = raw.trim();
+  if (token === '' || token.toLowerCase() in modifierAliases) {
+    return undefined;
+  }
+  const alias = keyAliases[token.toLowerCase()];
+  if (alias !== undefined) {
+    return alias;
+  }
+  const fnMatch = /^f([1-9]|1\d|2[0-4])$/i.exec(token);
+  if (fnMatch !== null) {
+    return `F${fnMatch[1]}`;
+  }
+  if (token.length === 1) {
+    const upper = token.toUpperCase();
+    return upper.length === 1 ? upper : token;
+  }
+  return undefined;
+}
+
+export function normalizedShortcut(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (trimmed === '') {
+    return undefined;
+  }
+  const tokens = /\+\s*\+$/.test(trimmed)
+    ? [...trimmed.replace(/\+\s*\+$/, '').split('+'), '+']
+    : trimmed.split('+');
+  const key = normalizeKeyToken(tokens.pop() ?? '');
+  if (key === undefined) {
+    return undefined;
+  }
+  const seen = new Set<'Mod' | 'Ctrl' | 'Meta' | 'Alt' | 'Shift'>();
+  for (const part of tokens) {
+    const mapped = modifierAliases[part.trim().toLowerCase()];
+    if (mapped === undefined) {
+      return undefined;
+    }
+    seen.add(mapped);
+  }
+  return [
+    ...(seen.has('Mod') ? ['Mod'] : []),
+    ...(seen.has('Ctrl') ? ['Ctrl'] : []),
+    ...(seen.has('Meta') ? ['Meta'] : []),
+    ...(seen.has('Alt') ? ['Alt'] : []),
+    ...(seen.has('Shift') ? ['Shift'] : []),
+    key,
+  ].join('+');
+}
+
+const windowsNamedVks: Readonly<Record<string, number>> = {
+  Backspace: 0x08,
+  Tab: 0x09,
+  Enter: 0x0d,
+  Escape: 0x1b,
+  Space: 0x20,
+  PageUp: 0x21,
+  PageDown: 0x22,
+  End: 0x23,
+  Home: 0x24,
+  ArrowLeft: 0x25,
+  ArrowUp: 0x26,
+  ArrowRight: 0x27,
+  ArrowDown: 0x28,
+  PrintScreen: 0x2c,
+  Insert: 0x2d,
+  Delete: 0x2e,
+  Oem102: 0xe2,
+};
+
+const windowsPunctuationFallbacks: Readonly<
+  Record<string, { readonly character: number; readonly fallbackVk: number }>
+> = {
+  Plus: { character: '+'.charCodeAt(0), fallbackVk: 0xbb },
+  '=': { character: '='.charCodeAt(0), fallbackVk: 0xbb },
+  ',': { character: ','.charCodeAt(0), fallbackVk: 0xbc },
+  Minus: { character: '-'.charCodeAt(0), fallbackVk: 0xbd },
+  '.': { character: '.'.charCodeAt(0), fallbackVk: 0xbe },
+  '/': { character: '/'.charCodeAt(0), fallbackVk: 0xbf },
+  '`': { character: '`'.charCodeAt(0), fallbackVk: 0xc0 },
+  '[': { character: '['.charCodeAt(0), fallbackVk: 0xdb },
+  '\\': { character: '\\'.charCodeAt(0), fallbackVk: 0xdc },
+  ']': { character: ']'.charCodeAt(0), fallbackVk: 0xdd },
+  "'": { character: "'".charCodeAt(0), fallbackVk: 0xde },
+  ';': { character: ';'.charCodeAt(0), fallbackVk: 0xba },
+  Asterisk: { character: '*'.charCodeAt(0), fallbackVk: 0x6a },
+};
+
+export function windowsHotkeyOf(raw: string): WindowsHotkey | undefined {
+  const canonical = normalizedShortcut(raw);
+  if (canonical === undefined) {
+    return undefined;
+  }
+  const combo = comboOf(canonical);
+  const modifiers =
+    (combo.mod || combo.ctrl ? winModControl : 0) |
+    (combo.alt ? winModAlt : 0) |
+    (combo.shift ? winModShift : 0) |
+    (combo.meta ? winModWin : 0);
+  const namedVk = windowsNamedVks[combo.key];
+  if (namedVk !== undefined) {
+    return { modifiers, vk: namedVk };
+  }
+  const punctuation = windowsPunctuationFallbacks[combo.key];
+  if (punctuation !== undefined) {
+    return {
+      modifiers,
+      character: punctuation.character,
+      fallbackVk: punctuation.fallbackVk,
+    };
+  }
+  if (/^[A-Z0-9]$/.test(combo.key)) {
+    return { modifiers, vk: combo.key.charCodeAt(0) };
+  }
+  const fnMatch = /^F([1-9]|1\d|2[0-4])$/.exec(combo.key);
+  if (fnMatch !== null) {
+    return { modifiers, vk: 0x70 + Number(fnMatch[1]) - 1 };
+  }
+  if (combo.key.length === 1) {
+    return { modifiers, character: combo.key.toLowerCase().charCodeAt(0) };
+  }
+  return undefined;
+}
+
+const electronKeyNames: Readonly<Record<string, string>> = {
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+  Plus: 'Plus',
+  Minus: '-',
+  Asterisk: 'nummult',
+  Space: 'Space',
+};
+
+export function electronAcceleratorOf(
+  raw: string,
+  platform: string,
+): string | undefined {
+  const canonical = normalizedShortcut(raw);
+  if (canonical === undefined) {
+    return undefined;
+  }
+  const combo = comboOf(canonical);
+  if (combo.key === 'Oem102') {
+    return undefined;
+  }
+  return [
+    ...(combo.mod ? ['CommandOrControl'] : []),
+    ...(combo.ctrl ? ['Control'] : []),
+    ...(combo.meta ? [platform === 'darwin' ? 'Command' : 'Super'] : []),
+    ...(combo.alt ? ['Alt'] : []),
+    ...(combo.shift ? ['Shift'] : []),
+    electronKeyNames[combo.key] ?? combo.key,
+  ].join('+');
 }

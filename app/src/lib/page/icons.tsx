@@ -81,6 +81,19 @@ const toolSigns = {
       <path d="M5.5 7.5l-3 3 3 3" />
     </>
   ),
+  paint: (
+    <>
+      <rect x="2.5" y="3.5" width="11" height="9" rx="1.5" />
+      <circle cx="5.75" cy="6.25" r="1.1" />
+      <path d="M2.5 11.5 6 8.5l2.5 2 2-1.5 3 2.5" />
+    </>
+  ),
+  capture: (
+    <>
+      <path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3" />
+      <circle cx="8" cy="8" r="2" />
+    </>
+  ),
 };
 
 export function ShieldIcon() {
@@ -107,16 +120,6 @@ export function SevenZipIcon() {
       <rect x="1.5" y="1.5" width="13" height="13" rx="1.5" />
       <path d="M4 4.5h4.25L5.75 11.5" strokeWidth="1.7" />
       <path d="M8.75 7.5h2.75l-2.75 4h2.75" />
-    </Icon>
-  );
-}
-
-export function ImageIcon() {
-  return (
-    <Icon>
-      <rect x="2.5" y="3.5" width="11" height="9" rx="1.5" />
-      <circle cx="5.75" cy="6.25" r="1.1" />
-      <path d="M2.5 11.5 6 8.5l2.5 2 2-1.5 3 2.5" />
     </Icon>
   );
 }

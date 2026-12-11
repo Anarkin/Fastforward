@@ -12,18 +12,21 @@ import type { DiffTool } from '../tools/diff/main/tool';
 import type { EditorTool } from '../tools/editor/main/tool';
 import type { GitTool } from '../tools/git/main/tool';
 import type { HttpTool } from '../tools/http/main/tool';
+import type { PaintTool } from '../tools/paint/main/tool';
 import type { TerminalTool } from '../tools/terminal/main/tool';
 import type { PdfPlaces } from '../tools/viewer/main/pdfPlaces';
 import type { ViewerTool } from '../tools/viewer/main/tool';
 import type { AppWindows } from './appWindows';
 import { awakeToolOf, type AwakeSystem } from './awakeHost';
 import { canvasToolOf } from './canvasHost';
+import { captureToolOf } from './captureHost';
 import { commanderToolOf } from './commanderHost';
 import { diffToolOf } from './diffHost';
 import { editorToolOf } from './editorHost';
 import type { Elevation } from '../shell/shared/protocol';
 import { gitToolOf } from './gitHost';
 import { httpToolOf } from './httpHost';
+import { paintToolOf } from './paintHost';
 import type { GitLocator } from '../tools/git/main/gitLocator';
 import type { QuitGuard } from './quitGuard';
 import { shellHostOf } from './shellHost';
@@ -40,6 +43,7 @@ export interface AppViews {
   readonly editor: EditorTool;
   readonly diff: DiffTool;
   readonly http: HttpTool;
+  readonly paint: PaintTool;
 }
 
 export interface BuiltTools extends AppViews {
@@ -66,6 +70,7 @@ export function buildAppTools({
   git,
   chooseFolders,
   windows,
+  views,
   updates,
   quitGuard,
   system,
@@ -93,6 +98,7 @@ export function buildAppTools({
     options: Electron.OpenDialogOptions,
   ) => Promise<Electron.OpenDialogReturnValue>;
   readonly windows: AppWindows;
+  readonly views: Promise<AppViews>;
   readonly updates: Updates;
   readonly quitGuard: QuitGuard;
   readonly system: string;
@@ -136,6 +142,10 @@ export function buildAppTools({
     userSettings,
     patterns,
     chooseFolders,
+  });
+  const paintTool = paintToolOf({
+    userSettings,
+    commanderTool,
   });
   const editorTool = editorToolOf({
     userSettings,
@@ -186,6 +196,15 @@ export function buildAppTools({
     userSettings,
     system: awakeSystem,
   });
+  const captureTool = captureToolOf({
+    log,
+    dist,
+    userSettings,
+    windows,
+    views,
+    paintTool,
+    quitGuard,
+  });
   const view = new Shell(
     log,
     storage,
@@ -198,9 +217,10 @@ export function buildAppTools({
       editor: editorTool,
       canvas: canvasToolOf(recovery, userSettings),
       http: httpTool,
+      paint: paintTool,
       diff: diffTool,
     },
-    { awake: awakeTool },
+    { awake: awakeTool, capture: captureTool },
   );
   return {
     shell: view,
@@ -210,6 +230,7 @@ export function buildAppTools({
     editor: editorTool,
     diff: diffTool,
     http: httpTool,
+    paint: paintTool,
     terminal: terminalTool,
     shellHost,
   };

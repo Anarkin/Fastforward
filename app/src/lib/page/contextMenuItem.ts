@@ -2,7 +2,6 @@ import type { Sentence } from '../shared/sentences';
 
 export type MenuIcon =
   | 'sevenZip'
-  | 'image'
   | 'terminal'
   | 'commander'
   | 'git'
@@ -10,7 +9,8 @@ export type MenuIcon =
   | 'diff'
   | 'editor'
   | 'canvas'
-  | 'http';
+  | 'http'
+  | 'paint';
 
 export type MenuDetail = string | { readonly hash: string };
 

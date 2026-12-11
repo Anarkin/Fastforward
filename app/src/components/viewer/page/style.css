@@ -158,7 +158,7 @@
   min-height: 100%;
 }
 
-.viewer-image .image-frame img.real-size {
+.viewer-image .image-frame :is(img, video).real-size {
   flex: none;
   max-width: none;
   max-height: none;

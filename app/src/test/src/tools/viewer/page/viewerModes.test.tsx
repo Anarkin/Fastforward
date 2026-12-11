@@ -62,6 +62,7 @@ const kinds = [
   { name: 'Markdown', values: '.md .markdown' },
   { name: 'PDF', values: '.pdf' },
   { name: 'Images', values: '.png .jpg .jpeg .gif .webp .avif .bmp .ico .svg' },
+  { name: 'Videos', values: '.mp4 .webm' },
 ];
 
 suite('The buttons a file viewed is viewed as', () => {

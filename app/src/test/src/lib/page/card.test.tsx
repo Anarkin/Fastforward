@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test } from 'vitest';
-import { Card } from '../../../../shell/page/card';
+import { Card } from '../../../../lib/page/card';
 import { defaultSettings, noop } from '../../../helpers/fixtures';
 import { namedFile, sentence } from '../../../../lib/shared/sentences';
 import { cascaded } from '../../../helpers/cascade';
@@ -12,7 +12,7 @@ import {
 } from '../../../helpers/styleFixtures';
 import { popupOf } from '../../../helpers/styleMarkup';
 import { rendered, withClass } from '../../../helpers/markup';
-import { layer, looks } from './stylesheetFixtures';
+import { layer, looks } from '../../shell/page/stylesheetFixtures';
 
 const tip = (
   <Card

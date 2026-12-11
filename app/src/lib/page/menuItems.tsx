@@ -7,13 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  CloseIcon,
-  ImageIcon,
-  SevenZipIcon,
-  SubmenuIcon,
-  ToolIcon,
-} from './icons';
+import { CloseIcon, SevenZipIcon, SubmenuIcon, ToolIcon } from './icons';
 import { NamedPath, Words } from './name';
 import { hashed, named } from '../shared/sentences';
 import { HighlightWords } from './highlight';
@@ -47,8 +41,6 @@ function MenuIconOf({ icon }: { icon: MenuIcon }) {
   switch (icon) {
     case 'sevenZip':
       return <SevenZipIcon />;
-    case 'image':
-      return <ImageIcon />;
     case 'terminal':
     case 'commander':
     case 'git':
@@ -57,6 +49,7 @@ function MenuIconOf({ icon }: { icon: MenuIcon }) {
     case 'editor':
     case 'canvas':
     case 'http':
+    case 'paint':
       return <ToolIcon tool={icon} />;
     default:
       return icon satisfies never;

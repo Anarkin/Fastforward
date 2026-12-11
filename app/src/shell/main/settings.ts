@@ -79,6 +79,7 @@ export interface Settings {
   };
   readonly theme: Theme;
   readonly dateFormat: string;
+  readonly saveFolder: string;
   readonly scrolling: {
     readonly wheelRows: number;
     readonly smooth: boolean;
@@ -140,6 +141,7 @@ const settingsSchema: Schema<Settings> = record(
     ),
     theme: oneOf(themes),
     dateFormat: text(),
+    saveFolder: text(),
     scrolling: record(
       {
         wheelRows: bounded(wheelRowsBounds),
