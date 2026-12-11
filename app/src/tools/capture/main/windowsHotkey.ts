@@ -54,6 +54,24 @@ export function windowsHotkey(
     }
   };
 
+  const close = (): void => {
+    process.off('exit', close);
+    generation += 1;
+    listener = undefined;
+    if (running !== undefined) {
+      const closing = running;
+      const done = closing.exited.finally(() => {
+        if (exiting === done) {
+          exiting = undefined;
+        }
+      });
+      exiting = done;
+      running = undefined;
+      Atomics.store(new Int32Array(closing.shared), hotkeyCloseAskedAt, 1);
+      postCode(closing.shared, hotkeyCloseCode);
+    }
+  };
+
   const start = (): RunningHotkey => {
     const shared = new SharedArrayBuffer(hotkeySharedBytes);
     const worker = new Worker(appFs.readFileSync(file, 'utf8'), {
@@ -61,6 +79,8 @@ export function windowsHotkey(
       workerData: { koffi: koffiFile, shared },
     });
     worker.unref();
+    process.off('exit', close);
+    process.once('exit', close);
     const waiting = new Map<number, (ok: boolean) => void>();
     const exitDone = Promise.withResolvers<void>();
     const ready = new Promise<boolean>((resolve) => {
@@ -68,6 +88,7 @@ export function windowsHotkey(
         resolve(false);
         if (running?.worker === worker) {
           running = undefined;
+          process.off('exit', close);
         }
         for (const done of waiting.values()) {
           done(false);
@@ -148,21 +169,6 @@ export function windowsHotkey(
         await sendAsk({ type: 'unbind', id: ++nextId });
       }
     },
-    close: () => {
-      generation += 1;
-      listener = undefined;
-      if (running !== undefined) {
-        const closing = running;
-        const done = closing.exited.finally(() => {
-          if (exiting === done) {
-            exiting = undefined;
-          }
-        });
-        exiting = done;
-        running = undefined;
-        Atomics.store(new Int32Array(closing.shared), hotkeyCloseAskedAt, 1);
-        postCode(closing.shared, hotkeyCloseCode);
-      }
-    },
+    close,
   };
 }
