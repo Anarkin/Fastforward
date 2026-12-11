@@ -10,7 +10,11 @@ import { keyPressed } from '../../../lib/page/shortcuts';
 import type { Size } from '../../../lib/shared/geometry';
 import { clicked } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
-import { mappedPhysicalCrop, popupPlacement } from '../shared/geometry';
+import {
+  mappedPhysicalCrop,
+  popupPlacement,
+  sizeTipPlacement,
+} from '../shared/geometry';
 import type { OverlayBridge } from './bridge';
 import { captureKeymap } from './keymap';
 import {
@@ -21,8 +25,8 @@ import {
 import { useOverlayState, type OverlayState } from './store';
 
 const estimatedPopupSize = { width: 224, height: 96 };
+const estimatedTipSize = { width: 80, height: 24 };
 const recordingFrameGapPx = 4;
-const insideTipThresholdPx = 36;
 
 function currentViewport(fallback?: Size): Size {
   if (
@@ -38,6 +42,27 @@ function currentViewport(fallback?: Size): Size {
   return fallback ?? { width: 1, height: 1 };
 }
 
+function placeFloating(
+  element: HTMLElement | null,
+  place: (size: Size) => { readonly x: number; readonly y: number },
+  fallbackRatio: number,
+): void {
+  if (element === null) {
+    return;
+  }
+  const measured = element.getBoundingClientRect();
+  if (measured.width <= 0 || measured.height <= 0) {
+    return;
+  }
+  const placed = place({ width: measured.width, height: measured.height });
+  const ratio =
+    typeof window !== 'undefined' && window.devicePixelRatio > 0
+      ? window.devicePixelRatio
+      : fallbackRatio;
+  element.style.left = `${placed.x + snapOffset(placed.x, ratio)}px`;
+  element.style.top = `${placed.y + snapOffset(placed.y, ratio)}px`;
+}
+
 export function OverlayView({
   store,
   bridge,
@@ -51,18 +76,19 @@ export function OverlayView({
   const rect = useOverlayState(store, (state) => state.rect);
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const sizeTip = useRef<HTMLDivElement>(null);
   const recorder = useRef<RecorderSlot | undefined>(undefined);
-  recorder.current ??= createRecorderSlot();
 
   useEffect(() => {
+    const slot = (recorder.current ??= createRecorderSlot());
     const stop = bridge.listen((message) => {
       store.getState().receive(
         message,
         () => {
-          recorder.current?.stop();
+          slot.stop();
         },
         () => {
-          recorder.current?.cancel();
+          slot.cancel();
         },
       );
     });
@@ -70,7 +96,7 @@ export function OverlayView({
     root.current?.focus();
     return () => {
       stop();
-      recorder.current?.cancel();
+      slot.cancel();
     };
   }, [bridge, store]);
 
@@ -114,31 +140,37 @@ export function OverlayView({
   const popupAt = popupShown
     ? popupPlacement(rect, estimatedPopupSize, viewport, menuAt)
     : undefined;
+  const sizeTipShown =
+    !recording &&
+    viewport !== undefined &&
+    rect !== undefined &&
+    physicalDimensions !== undefined;
+  const sizeTipAt = sizeTipShown
+    ? sizeTipPlacement(rect, estimatedTipSize, viewport)
+    : undefined;
 
   useMenuFocus(menu, popupShown);
 
   useLayoutEffect(() => {
-    const element = menu.current;
-    if (!popupShown || element === null || rect === undefined) {
-      return;
+    if (sizeTipShown && rect !== undefined && sizeTip.current !== null) {
+      const liveViewport = currentViewport(viewport);
+      placeFloating(
+        sizeTip.current,
+        (measured) => sizeTipPlacement(rect, measured, liveViewport),
+        init?.scaleFactor ?? 1,
+      );
     }
-    const measured = element.getBoundingClientRect();
-    if (measured.width <= 0 || measured.height <= 0) {
-      return;
+  }, [sizeTip, sizeTipShown, rect, viewport, init]);
+
+  useLayoutEffect(() => {
+    if (popupShown && rect !== undefined && menu.current !== null) {
+      const liveViewport = currentViewport(viewport);
+      placeFloating(
+        menu.current,
+        (measured) => popupPlacement(rect, measured, liveViewport, menuAt),
+        init?.scaleFactor ?? 1,
+      );
     }
-    const liveViewport = currentViewport(viewport);
-    const placed = popupPlacement(
-      rect,
-      { width: measured.width, height: measured.height },
-      liveViewport,
-      menuAt,
-    );
-    const ratio =
-      typeof window !== 'undefined' && window.devicePixelRatio > 0
-        ? window.devicePixelRatio
-        : (init?.scaleFactor ?? 1);
-    element.style.left = `${placed.x + snapOffset(placed.x, ratio)}px`;
-    element.style.top = `${placed.y + snapOffset(placed.y, ratio)}px`;
   }, [popupShown, rect, menuAt, viewport, init]);
 
   const menuItems = [
@@ -160,7 +192,8 @@ export function OverlayView({
         const chosenViewport = currentViewport();
         const targetRect = store.getState().beginRecording(bridge.post);
         if (targetRect !== undefined && init !== undefined) {
-          recorder.current?.start((signal) =>
+          const slot = (recorder.current ??= createRecorderSlot());
+          slot.start((signal) =>
             startDesktopRecording(
               init,
               targetRect,
@@ -240,18 +273,19 @@ export function OverlayView({
               width: rect.width + frameInset * 2,
               height: rect.height + frameInset * 2,
             }}
-          >
-            {!recording && physicalDimensions !== undefined && (
-              <Card
-                kind="tip"
-                className={`capture-size${rect.top < insideTipThresholdPx ? ' inside' : ''}`}
-                said={strings.common.dimensions(
-                  physicalDimensions.width,
-                  physicalDimensions.height,
-                )}
-              />
+          />
+        )}
+        {sizeTipAt !== undefined && physicalDimensions !== undefined && (
+          <Card
+            ref={sizeTip}
+            kind="tip"
+            className="capture-size"
+            style={{ left: sizeTipAt.x, top: sizeTipAt.y }}
+            said={strings.common.dimensions(
+              physicalDimensions.width,
+              physicalDimensions.height,
             )}
-          </div>
+          />
         )}
       </div>
       {popupAt !== undefined && (

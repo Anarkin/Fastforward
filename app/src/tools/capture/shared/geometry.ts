@@ -175,3 +175,39 @@ export function popupPlacement(
   );
   return { x: left, y: maxTop };
 }
+
+export function sizeTipPlacement(
+  selection: Box,
+  tip: Size,
+  viewport: Size,
+): Point {
+  const maxLeft = Math.max(
+    popupEdgeMargin,
+    viewport.width - tip.width - popupEdgeMargin,
+  );
+  const maxTop = Math.max(
+    popupEdgeMargin,
+    viewport.height - tip.height - popupEdgeMargin,
+  );
+  const above = selection.top - tip.height - popupGap;
+  if (above >= popupEdgeMargin) {
+    return {
+      x: clamp(selection.left, popupEdgeMargin, maxLeft),
+      y: above,
+    };
+  }
+  const below = selection.top + selection.height + popupGap;
+  if (
+    selection.height < tip.height + popupEdgeMargin * 3 &&
+    below + tip.height + popupEdgeMargin <= viewport.height
+  ) {
+    return {
+      x: clamp(selection.left, popupEdgeMargin, maxLeft),
+      y: below,
+    };
+  }
+  return {
+    x: clamp(selection.left + popupEdgeMargin, popupEdgeMargin, maxLeft),
+    y: clamp(selection.top + popupEdgeMargin, popupEdgeMargin, maxTop),
+  };
+}

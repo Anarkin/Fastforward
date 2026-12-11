@@ -6,6 +6,7 @@ import {
   mappedPhysicalCrop,
   popupPlacement,
   selectionFromPointer,
+  sizeTipPlacement,
 } from '../../../../../tools/capture/shared/geometry';
 
 suite('Capture selection geometry', () => {
@@ -164,6 +165,82 @@ suite('Capture selection geometry', () => {
         { x: 1850, y: 1060 },
       ),
       { x: 1590, y: 1020 },
+    );
+  });
+
+  test('places the dimension tooltip above a selection, clamps it inside the right edge, moves it below a tiny top-edge selection, and puts it inside tall top-edge selections', () => {
+    const viewport = { width: 1920, height: 1080 };
+    const tip = { width: 70, height: 24 };
+
+    assert.deepStrictEqual(
+      sizeTipPlacement(
+        { left: 100, top: 150, width: 11, height: 5 },
+        tip,
+        viewport,
+      ),
+      { x: 100, y: 120 },
+    );
+
+    assert.deepStrictEqual(
+      sizeTipPlacement(
+        { left: 0, top: 150, width: 11, height: 5 },
+        tip,
+        viewport,
+      ),
+      { x: 4, y: 120 },
+    );
+
+    assert.deepStrictEqual(
+      sizeTipPlacement(
+        { left: 1905, top: 150, width: 11, height: 5 },
+        tip,
+        viewport,
+      ),
+      { x: 1846, y: 120 },
+    );
+
+    assert.deepStrictEqual(
+      sizeTipPlacement(
+        { left: 0, top: 10, width: 11, height: 5 },
+        tip,
+        viewport,
+      ),
+      { x: 4, y: 21 },
+    );
+
+    assert.deepStrictEqual(
+      sizeTipPlacement(
+        { left: 10, top: 10, width: 11, height: 5 },
+        tip,
+        viewport,
+      ),
+      { x: 10, y: 21 },
+    );
+
+    assert.deepStrictEqual(
+      sizeTipPlacement(
+        { left: 100, top: 1070, width: 11, height: 5 },
+        tip,
+        viewport,
+      ),
+      { x: 100, y: 1040 },
+    );
+
+    assert.deepStrictEqual(
+      sizeTipPlacement(
+        { left: 0, top: 0, width: 1920, height: 1080 },
+        tip,
+        viewport,
+      ),
+      { x: 4, y: 4 },
+    );
+
+    assert.deepStrictEqual(
+      sizeTipPlacement({ left: 10, top: 10, width: 11, height: 5 }, tip, {
+        width: 120,
+        height: 40,
+      }),
+      { x: 14, y: 12 },
     );
   });
 });

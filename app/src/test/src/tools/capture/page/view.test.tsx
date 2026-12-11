@@ -1,6 +1,9 @@
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { JSDOM } from 'jsdom';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { suite, test } from 'vitest';
 import type {
@@ -13,6 +16,8 @@ import {
 } from '../../../../../tools/capture/page/recorder';
 import { createOverlayStore } from '../../../../../tools/capture/page/store';
 import { OverlayView } from '../../../../../tools/capture/page/view';
+import { cascaded } from '../../../../helpers/cascade';
+import { rendered, withClass } from '../../../../helpers/markup';
 
 const sampleInit = {
   width: 1920,
@@ -203,6 +208,123 @@ suite('Capture overlay store, recorder format selection, and view', () => {
       />,
     );
     assert.match(offsetHtml, /400 × 300/);
+  });
+
+  test('keeps the dimension tooltip on one unbroken line outside narrow selections, layered below the action menu, and snaps its measured position in layout', async () => {
+    const store = createOverlayStore();
+    store.setState({
+      phase: 'choosing',
+      init: sampleInit,
+      rect: { left: 100, top: 150, width: 11, height: 5 },
+    });
+    const tree = rendered(
+      <OverlayView
+        store={{
+          ...store,
+          getInitialState: () => store.getState(),
+        }}
+        bridge={{
+          platform: 'win32',
+          post: () => undefined,
+          listen: () => () => undefined,
+        }}
+      />,
+    );
+    const selection = withClass(tree, 'capture-selection');
+    const tip = withClass(tree, 'capture-size');
+    const menu = withClass(tree, 'context-menu');
+    const message = withClass(tip, 'card-message');
+    assert.notStrictEqual(tip.parent, selection);
+    assert.strictEqual(cascaded(tip, 'position'), 'fixed');
+    assert.strictEqual(cascaded(tip, 'width'), 'max-content');
+    assert.strictEqual(cascaded(tip, 'visibility'), 'visible');
+    assert.ok(
+      Number(cascaded(tip, 'z-index')) < Number(cascaded(menu, 'z-index')),
+    );
+    assert.strictEqual(cascaded(message, 'flex'), 'none');
+    assert.strictEqual(cascaded(message, 'white-space'), 'nowrap');
+    assert.strictEqual(cascaded(message, 'overflow-wrap'), 'normal');
+
+    const dom = new JSDOM('<!doctype html><main></main>');
+    Object.defineProperty(dom.window, 'innerWidth', {
+      value: 1920,
+      configurable: true,
+    });
+    Object.defineProperty(dom.window, 'innerHeight', {
+      value: 1080,
+      configurable: true,
+    });
+    Object.defineProperty(dom.window, 'devicePixelRatio', {
+      value: 1.25,
+      configurable: true,
+    });
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      HTMLElement: dom.window.HTMLElement,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    const host = dom.window.document.querySelector('main');
+    assert.ok(host !== null);
+    const root = createRoot(host);
+    const mountedStore = createOverlayStore();
+    mountedStore.setState({
+      phase: 'dragging',
+      init: {
+        ...sampleInit,
+        scaleFactor: 1.25,
+        physicalWidth: 2400,
+        physicalHeight: 1350,
+      },
+      rect: { left: 1905, top: 150, width: 11, height: 5 },
+    });
+    try {
+      await act(async () => {
+        root.render(
+          <OverlayView
+            store={mountedStore}
+            bridge={{
+              platform: 'win32',
+              post: () => undefined,
+              listen: () => () => undefined,
+            }}
+          />,
+        );
+      });
+      const tipElement = host.querySelector('.card.tip.capture-size');
+      assert.ok(tipElement instanceof dom.window.HTMLElement);
+      tipElement.getBoundingClientRect = () => ({
+        width: 68,
+        height: 25,
+        top: 0,
+        left: 0,
+        right: 68,
+        bottom: 25,
+        x: 0,
+        y: 0,
+        toJSON: () => undefined,
+      });
+      await act(async () => {
+        mountedStore.setState({
+          rect: { left: 1906, top: 150, width: 11, height: 5 },
+        });
+      });
+      assert.strictEqual(tipElement.style.left, '1848px');
+      assert.strictEqual(tipElement.style.top, '119.2px');
+    } finally {
+      try {
+        await act(async () => {
+          root.unmount();
+        });
+      } finally {
+        Object.assign(globalThis, saved);
+        dom.window.close();
+      }
+    }
   });
 
   test('stops or cancels an in-flight recorder startup without dropping early stopVideo or leaking active sessions', async () => {

@@ -42,16 +42,13 @@ html.capture-overlay body {
 }
 
 .card.tip.capture-size {
-  position: absolute;
-  top: auto;
-  bottom: calc(100% + var(--popup-edge) + 4px);
-  left: calc(-1 * var(--popup-edge));
+  z-index: 20;
+  width: max-content;
   visibility: visible;
-  white-space: nowrap;
 }
 
-.card.tip.capture-size.inside {
-  top: 4px;
-  bottom: auto;
-  left: 4px;
+.card.tip.capture-size .card-message {
+  flex: none;
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
