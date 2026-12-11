@@ -141,8 +141,11 @@ export function received(
         next.set(message.tab, {
           ...existing,
           items: merged,
+          existingRelatives:
+            message.existingRelatives ?? existing.existingRelatives,
           selectedRelative,
           recent: message.recent,
+          recentImages: message.recentImages ?? existing.recentImages,
           canUndo: message.canUndo,
           mediaLoading: message.mediaLoading,
           progress: message.progress,
@@ -160,7 +163,10 @@ export function received(
           folder: message.folder,
           activeTab: message.initialTab,
           items: message.items,
+          existingRelatives: message.existingRelatives,
           recent: message.recent,
+          recentImages: message.recentImages,
+          lastImageConfig: message.lastImageConfig,
           canUndo: message.canUndo,
           mediaLoading: message.mediaLoading,
           progress: message.progress,
@@ -227,17 +233,22 @@ export function received(
       next.set(message.tab, {
         ...current,
         items: nextItems,
+        existingRelatives:
+          message.existingRelatives ?? current.existingRelatives,
         selectedRelative: nextItems.some(
           (item) => item.relative === selectedRelative,
         )
           ? selectedRelative
           : nextItems[0]?.relative,
         recent: message.recent,
+        recentImages: message.recentImages ?? current.recentImages,
         canUndo: message.canUndo,
         fresh: false,
       });
       return { changeFiles: next };
     }
+    case 'changeImageRenderRequest':
+      return {};
     case 'changeFilesProgress': {
       const current = state.changeFiles.get(message.tab);
       if (current === undefined) {

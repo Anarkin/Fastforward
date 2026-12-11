@@ -90,6 +90,8 @@ export interface MediaInfo {
   readonly camera?: string | undefined;
   readonly width?: number | undefined;
   readonly height?: number | undefined;
+  readonly orientation?: number | undefined;
+  readonly animated?: boolean | undefined;
 }
 
 export interface FileFlags {

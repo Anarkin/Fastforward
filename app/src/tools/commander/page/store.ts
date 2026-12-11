@@ -2,7 +2,11 @@ import { createContext, useContext } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 import { strings } from '../../../lib/shared/strings';
 import { maxDroppedIcons } from '../shared/icons';
-import { type CommanderDrop, type CommanderToHost } from '../shared/protocol';
+import {
+  maxImageRenderErrorLength,
+  type CommanderDrop,
+  type CommanderToHost,
+} from '../shared/protocol';
 import { sides, type Side } from '../shared/sides';
 import type { ColumnWidths } from '../shared/columnWidths';
 import { narrows, searchFilter } from '../../../lib/shared/filter';
@@ -26,20 +30,8 @@ import { withoutWhere, withRecent } from '../../../lib/page/recentPlaces';
 import { dialogSlots, settledDialogs, withoutParked } from './parkedDialogs';
 import { keptTabActions } from './tabViewActions';
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';
-import {
-  defaultRenameConfig,
-  planAttributeChanges,
-} from '../shared/changeFiles';
-import { planRenames } from '../shared/renamePlan';
-import {
-  clampedInteger,
-  dateActionOfForm,
-  renameNumberBounds,
-  renameTextOf,
-  reorderItems,
-  sortChangeItemsBy,
-  type ChangeFilesSession,
-} from './changeFilesState';
+import { changeFilesActions } from './changeFilesActions';
+import { imageResizeWorkers } from './imageResizeWorkers';
 
 const maxCameIcons = 5000;
 
@@ -172,27 +164,51 @@ export function createCommanderStore(
       dispatch({ type: 'sort', side, sort });
       post({ type: 'sort', side, sort });
     };
-    const updateChangeSession = (
-      change: (session: ChangeFilesSession) => ChangeFilesSession,
-    ) => {
-      const { tab } = get().view;
-      if (tab === undefined) {
-        return;
-      }
-      set((state) => {
-        const current = state.changeFiles.get(tab);
-        if (current === undefined) {
-          return state;
-        }
-        const next = new Map(state.changeFiles);
-        next.set(tab, change(current));
-        return { changeFiles: next };
-      });
-    };
     return {
       ...commanderDefaults,
       ...initial,
       receive: (message) => {
+        if (message.type === 'changeImageRenderRequest') {
+          void imageResizeWorkers
+            .resize({
+              url: message.url,
+              expectedSourceWidth: message.expectedSourceWidth,
+              expectedSourceHeight: message.expectedSourceHeight,
+              ...(message.sourceOrientation !== undefined && {
+                sourceOrientation: message.sourceOrientation,
+              }),
+              targetWidth: message.targetWidth,
+              targetHeight: message.targetHeight,
+              mimeType: message.mimeType,
+              ...(message.quality !== undefined && {
+                quality: message.quality,
+              }),
+            })
+            .then(
+              (result) =>
+                post({
+                  type: 'changeImageRendered',
+                  tab: message.tab,
+                  requestId: message.requestId,
+                  ok: result.ok,
+                  ...(result.bytes !== undefined && { bytes: result.bytes }),
+                  ...(result.width !== undefined && { width: result.width }),
+                  ...(result.height !== undefined && { height: result.height }),
+                  ...(result.error !== undefined && {
+                    error: result.error.slice(0, maxImageRenderErrorLength),
+                  }),
+                }),
+              () =>
+                post({
+                  type: 'changeImageRendered',
+                  tab: message.tab,
+                  requestId: message.requestId,
+                  ok: false,
+                  error: 'Could not resize image.',
+                }),
+            );
+          return;
+        }
         if (message.type === 'flatFiles') {
           flat.heard(message);
         } else if (message.type === 'searchFiles') {
@@ -480,238 +496,7 @@ export function createCommanderStore(
           bytes,
         });
       },
-      openChangeFiles: (side, names, initialTab = 'rename') => {
-        if (names.length === 0) {
-          return;
-        }
-        onPane(side, (tab, folder) =>
-          post({
-            type: 'openChangeFiles',
-            tab,
-            side,
-            folder,
-            names,
-            initialTab,
-          }),
-        );
-      },
-      closeChangeFiles: () =>
-        onTab((tab) => post({ type: 'closeChangeFiles', tab })),
-      setChangeTab: (activeTab) =>
-        updateChangeSession((session) => ({
-          ...session,
-          activeTab,
-          fresh: false,
-        })),
-      updateChangeRename: (change) =>
-        updateChangeSession((session) => {
-          const rename = { ...session.rename, ...change };
-          return {
-            ...session,
-            rename,
-            renameText: {
-              counterStart:
-                change.counterStart === undefined
-                  ? session.renameText.counterStart
-                  : String(rename.counterStart),
-              counterStep:
-                change.counterStep === undefined
-                  ? session.renameText.counterStep
-                  : String(rename.counterStep),
-              counterDigits:
-                change.counterDigits === undefined
-                  ? session.renameText.counterDigits
-                  : String(rename.counterDigits),
-            },
-            fresh: false,
-          };
-        }),
-      updateChangeRenameText: (change) =>
-        updateChangeSession((session) => {
-          const renameText = { ...session.renameText, ...change };
-          return {
-            ...session,
-            renameText,
-            rename: {
-              ...session.rename,
-              counterStart: clampedInteger(
-                renameText.counterStart,
-                session.rename.counterStart,
-                ...renameNumberBounds.counterStart,
-              ),
-              counterStep: clampedInteger(
-                renameText.counterStep,
-                session.rename.counterStep,
-                ...renameNumberBounds.counterStep,
-              ),
-              counterDigits: clampedInteger(
-                renameText.counterDigits,
-                session.rename.counterDigits,
-                ...renameNumberBounds.counterDigits,
-              ),
-            },
-            fresh: false,
-          };
-        }),
-      resetChangeRename: () =>
-        updateChangeSession((session) => ({
-          ...session,
-          rename: defaultRenameConfig,
-          renameText: renameTextOf(defaultRenameConfig),
-          fresh: false,
-        })),
-      applyChangeRename: () => {
-        const { tab, platform } = get().view;
-        const session =
-          tab === undefined ? undefined : get().changeFiles.get(tab);
-        if (session === undefined || session.progress !== undefined) {
-          return;
-        }
-        const plan = planRenames(
-          session.items,
-          session.folder,
-          session.rename,
-          platform,
-          !session.mediaLoading,
-        );
-        if (plan.errorCount > 0 || plan.renameCount === 0) {
-          return;
-        }
-        const pairs = plan.items
-          .filter((item) => item.status === 'rename')
-          .map((item) => ({ from: item.relative, to: item.newRelative }));
-        post({
-          type: 'applyChangeRename',
-          tab: session.tab,
-          pairs,
-          config: session.rename,
-        });
-      },
-      undoChangeRename: () =>
-        onTab((tab) => post({ type: 'undoChangeRename', tab })),
-      askSaveRenamePreset: () =>
-        updateChangeSession((session) => ({
-          ...session,
-          askingPreset: {},
-        })),
-      keepPresetTyped: (typed) =>
-        updateChangeSession((session) =>
-          session.askingPreset === undefined
-            ? session
-            : { ...session, askingPreset: { typed } },
-        ),
-      saveRenamePreset: (name) => {
-        const { tab } = get().view;
-        const session =
-          tab === undefined ? undefined : get().changeFiles.get(tab);
-        if (session === undefined) {
-          return;
-        }
-        const trimmed = name.trim();
-        if (trimmed === '') {
-          return;
-        }
-        post({
-          type: 'saveRenamePreset',
-          preset: { name: trimmed, ...session.rename },
-        });
-        updateChangeSession((current) => ({
-          ...current,
-          askingPreset: undefined,
-        }));
-      },
-      cancelSaveRenamePreset: () =>
-        updateChangeSession((session) => ({
-          ...session,
-          askingPreset: undefined,
-        })),
-      removeRenamePreset: (name) => post({ type: 'removeRenamePreset', name }),
-      updateChangeDates: (change) =>
-        updateChangeSession((session) => ({
-          ...session,
-          datesTouched: true,
-          dates: { ...session.dates, ...change },
-        })),
-      applyChangeDates: () => {
-        const { tab } = get().view;
-        const session =
-          tab === undefined ? undefined : get().changeFiles.get(tab);
-        if (session === undefined || session.progress !== undefined) {
-          return;
-        }
-        post({
-          type: 'applyChangeDates',
-          tab: session.tab,
-          relatives: session.items.map((item) => item.relative),
-          targets: session.dates.targets,
-          action: dateActionOfForm(session.dates),
-          offsetMinutes: session.dates.offsetMinutes,
-        });
-      },
-      updateChangeAttributes: (change) =>
-        updateChangeSession((session) => ({
-          ...session,
-          attributes: { ...session.attributes, ...change },
-        })),
-      applyChangeAttributes: () => {
-        const { tab, platform } = get().view;
-        const session =
-          tab === undefined ? undefined : get().changeFiles.get(tab);
-        if (session === undefined || session.progress !== undefined) {
-          return;
-        }
-        const plan = planAttributeChanges(
-          session.items,
-          session.attributes,
-          platform,
-        );
-        const relatives = plan
-          .filter((item) => item.changed)
-          .map((item) => item.relative);
-        if (relatives.length === 0) {
-          return;
-        }
-        post({
-          type: 'applyChangeAttributes',
-          tab: session.tab,
-          relatives,
-          changes: session.attributes,
-        });
-      },
-      stopChangeFiles: () =>
-        onTab((tab) => post({ type: 'stopChangeFiles', tab })),
-      reorderChangeItem: (from, to) =>
-        updateChangeSession((session) => ({
-          ...session,
-          items: reorderItems(session.items, from, to),
-          sortBy: 'none',
-        })),
-      sortChangeItems: (by) =>
-        updateChangeSession((session) => {
-          const descending =
-            session.sortBy === by ? !session.sortDescending : false;
-          return {
-            ...session,
-            items: sortChangeItemsBy(
-              session.items,
-              by,
-              descending,
-              get().view.platform,
-            ),
-            sortBy: by,
-            sortDescending: descending,
-          };
-        }),
-      selectChangeItem: (relative) =>
-        updateChangeSession((session) => ({
-          ...session,
-          selectedRelative: relative,
-        })),
-      setChangeShare: (share) =>
-        updateChangeSession((session) => ({
-          ...session,
-          share,
-        })),
+      ...changeFilesActions(parts),
     };
   });
 }

@@ -230,6 +230,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Copy names and paths
 - ✅ Multi-rename — Change Files window (`Ctrl+M`, on disk) with tokens, regex replace, media dates, presets and Undo
 - ✅ Attributes — Change Files window (on disk) for media EXIF/QuickTime dates, OS timestamps and file flags
+- ✅ Batch resize images — Change Files Images tab (`Ctrl+M`): Fit/Percent, JPEG/WebP/PNG/BMP, metadata, dates and presets
 - 🟡 Open with — Through the menu of Windows alone
 - 🟡 Clipboard — No cut; files cut in another app are pasted as copies
 - 🟡 Properties — From the menu of Windows

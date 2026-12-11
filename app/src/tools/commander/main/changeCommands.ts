@@ -1,20 +1,13 @@
-import * as path from 'node:path';
+import type { Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import { postTool, type Page } from '../../../shell/main/toolContract';
-import {
-  isActionableDatePlanItem,
-  planDateChanges,
-  writeFallbackOffsetOf,
-  type ChangeFileInfo,
-  type ChangeProgress,
-  type ChangeTab,
-  type RenameConfig,
-  type RenamePair,
+import type {
+  ChangeFileInfo,
+  ChangeProgress,
+  RenamePair,
 } from '../shared/changeFiles';
-import { timestampOfDateParts } from '../shared/dateParts';
-import { parentFolder, type CommanderToHost } from '../shared/protocol';
-import { isSafeRelative, relativeBaseOf } from '../shared/renamePlan';
-import type { Side } from '../shared/sides';
+import type { CommanderToHost } from '../shared/protocol';
+import { remapRelative } from '../shared/renamePaths';
 import type { CommanderAccess } from './access';
 import {
   applyUndoCompletion,
@@ -23,39 +16,37 @@ import {
   invertedPairs,
 } from './batchRename';
 import {
+  actionableDatePlan,
+  changeAttributesNotice,
+  changeDatesNotice,
+  runChangeAttributes,
+  runChangeDates,
+} from './changeDatesAttributes';
+import { ChangeImageBroker } from './changeImageBroker';
+import { changeImagesNotice, runChangeImages } from './changeImages';
+import {
   applyMediaRead,
-  decodeRecent,
-  inspectChangeFile,
-  isAbortError,
+  createChangeSession,
+  inspectOpenItems,
+  listExistingRelatives,
   mediaFilePaths,
-  nextRecentRenames,
+  openChangeTargets,
   orderedSessionItems,
-  recentStoreKey,
-  refreshInspectedItems,
+  readChangeHistory,
+  refreshChangeSession,
   refreshRenamedPanes,
-  refreshTouchedPanes,
   remapSessionItems,
+  saveImageConfigHistory,
+  saveRecentRename,
   validateRenamePairs,
   type ChangePaneRefresher,
+  type ChangeSession,
 } from './changeInspection';
-import { writeFileFlags } from './fileFlags';
-import { setFileTimes } from './fileTimes';
-import { listedIn } from './listedEntries';
 import type { Sides } from './sides';
 
-interface ChangeSession {
-  readonly tab: string;
-  readonly side: Side;
-  readonly folder: string;
-  readonly initialTab: ChangeTab;
-  page: Page;
-  items: ChangeFileInfo[];
-  readonly undoStack: (readonly RenamePair[])[];
-  mediaPending: boolean;
-  mediaAbort: AbortController | undefined;
-  workAbort: AbortController | undefined;
-  workPromise: Promise<void> | undefined;
-  progress: ChangeProgress | undefined;
+interface ChangeNotice {
+  readonly level: 'info' | 'error';
+  readonly message: string | Sentence;
 }
 
 type ChangeCommandsHost = ChangePaneRefresher;
@@ -63,26 +54,56 @@ type ChangeCommandsHost = ChangePaneRefresher;
 export class ChangeCommands {
   private readonly sessions = new Map<string, ChangeSession>();
   private readonly openSequence = new Map<string, number>();
+  private readonly runningWork = new Set<Promise<void>>();
+  private readonly tabWork = new Map<string, Promise<void>>();
+  private readonly images = new ChangeImageBroker();
   private disposing: Promise<void> | undefined;
 
   constructor(
     private readonly access: Pick<
       CommanderAccess,
-      'platform' | 'store' | 'renameItem' | 'mediaMetadata'
+      'platform' | 'store' | 'renameItem' | 'saveFile' | 'mediaMetadata'
     >,
     private readonly sides: Sides,
     private readonly host: ChangeCommandsHost,
   ) {}
+
+  serveImage(url: URL): Promise<Response> {
+    return this.images.serve(url);
+  }
+
+  handleImageRendered(
+    page: Page,
+    message: Extract<CommanderToHost, { type: 'changeImageRendered' }>,
+  ): void {
+    this.images.handleRendered(page, message);
+  }
+
+  cancelPage(page: Page): void {
+    const affected = this.images.cancelPage(page);
+    for (const [tab, session] of this.sessions) {
+      if (affected.has(tab) || (page.disposed && session.page === page)) {
+        session.workAbort?.abort();
+      }
+    }
+  }
 
   private ownsTab(page: Page, tab: string): boolean {
     return this.sides.shown.get(page)?.tab === tab;
   }
 
   private isSessionBusy(session: ChangeSession): boolean {
-    return session.workAbort !== undefined || session.workPromise !== undefined;
+    return (
+      session.workAbort !== undefined ||
+      session.workPromise !== undefined ||
+      this.tabWork.has(session.tab)
+    );
   }
 
   busy(): boolean {
+    if (this.runningWork.size > 0) {
+      return true;
+    }
     for (const session of this.sessions.values()) {
       if (this.isSessionBusy(session)) {
         return true;
@@ -99,32 +120,59 @@ export class ChangeCommands {
     this.show(page, showing.tab);
   }
 
-  show(page: Page, tab: string): void {
+  private readySession(
+    page: Page,
+    tab: string,
+    requireMediaLoaded = false,
+  ): ChangeSession | undefined {
+    if (!this.ownsTab(page, tab)) {
+      return undefined;
+    }
     const session = this.sessions.get(tab);
-    if (session === undefined || page.disposed) {
-      return;
+    if (
+      session === undefined ||
+      this.isSessionBusy(session) ||
+      (requireMediaLoaded && session.mediaPending)
+    ) {
+      return undefined;
     }
     session.page = page;
-    const recent = decodeRecent(this.access.store.get(recentStoreKey));
-    postTool.commander(page, {
+    return session;
+  }
+
+  private postOpened(session: ChangeSession, restore: boolean): void {
+    postTool.commander(session.page, {
       type: 'changeFilesOpened',
       tab: session.tab,
       side: session.side,
       folder: session.folder,
       initialTab: session.initialTab,
       items: session.items,
-      recent,
+      existingRelatives: session.existingRelatives,
+      ...readChangeHistory(this.access.store),
       canUndo: session.undoStack.length > 0,
       mediaLoading: session.mediaPending,
       ...(session.progress !== undefined && { progress: session.progress }),
-      restore: true,
+      ...(restore && { restore: true }),
     });
+  }
+
+  show(page: Page, tab: string): void {
+    const session = this.sessions.get(tab);
+    if (session === undefined || page.disposed) {
+      return;
+    }
+    session.page = page;
+    this.postOpened(session, true);
   }
 
   async open(
     page: Page,
     message: Extract<CommanderToHost, { type: 'openChangeFiles' }>,
   ): Promise<void> {
+    if (this.disposing !== undefined) {
+      return;
+    }
     const shown = this.sides.namingPane(
       page,
       message.tab,
@@ -134,31 +182,15 @@ export class ChangeCommands {
     if (shown === undefined) {
       return;
     }
-    if (shown.pane.archive !== undefined) {
-      this.host.shell().notice(page, {
-        level: 'error',
-        message: strings.commander.changeFilesInArchive,
-      });
-      return;
-    }
-    if (shown.pane.elevated === true) {
-      this.host.shell().notice(page, {
-        level: 'error',
-        message: strings.commander.changeFilesAsAdministrator,
-      });
-      return;
-    }
-    const validNames = [
-      ...new Set(
-        message.names.filter(
-          (name) =>
-            name !== parentFolder &&
-            isSafeRelative(name, this.access.platform) &&
-            listedIn(shown.pane, name) !== undefined,
-        ),
-      ),
-    ];
-    if (validNames.length === 0) {
+    const targets = openChangeTargets(
+      shown.pane,
+      message.names,
+      this.access.platform,
+    );
+    if (!targets.ok) {
+      if (targets.error !== undefined) {
+        this.postNotice(page, { level: 'error', message: targets.error });
+      }
       return;
     }
     const seq = (this.openSequence.get(message.tab) ?? 0) + 1;
@@ -166,10 +198,10 @@ export class ChangeCommands {
     this.closeSession(message.tab);
 
     const folder = shown.pane.folder;
-    const items = await Promise.all(
-      validNames.map((relative) =>
-        inspectChangeFile(folder, relative, this.access.platform),
-      ),
+    const { items, existingRelatives } = await inspectOpenItems(
+      folder,
+      targets.names,
+      this.access.platform,
     );
     if (
       page.disposed ||
@@ -178,38 +210,22 @@ export class ChangeCommands {
     ) {
       return;
     }
-    const recent = decodeRecent(this.access.store.get(recentStoreKey));
     const mediaPaths = mediaFilePaths(folder, items);
     const mediaLoading =
       mediaPaths.length > 0 && this.access.mediaMetadata !== undefined;
 
-    const session: ChangeSession = {
+    const session = createChangeSession({
       tab: message.tab,
       side: message.side,
       folder,
       initialTab: message.initialTab,
       page,
       items,
-      undoStack: [],
+      existingRelatives,
       mediaPending: mediaLoading,
-      mediaAbort: undefined,
-      workAbort: undefined,
-      workPromise: undefined,
-      progress: undefined,
-    };
-    this.sessions.set(message.tab, session);
-
-    postTool.commander(page, {
-      type: 'changeFilesOpened',
-      tab: message.tab,
-      side: message.side,
-      folder,
-      initialTab: message.initialTab,
-      items,
-      recent,
-      canUndo: false,
-      mediaLoading,
     });
+    this.sessions.set(message.tab, session);
+    this.postOpened(session, false);
 
     if (mediaLoading) {
       this.startMediaLoad(session, mediaPaths);
@@ -228,7 +244,7 @@ export class ChangeCommands {
   }
 
   closeTab(tab: string): void {
-    this.openSequence.set(tab, (this.openSequence.get(tab) ?? 0) + 1);
+    this.openSequence.delete(tab);
     this.closeSession(tab);
   }
 
@@ -243,13 +259,14 @@ export class ChangeCommands {
     if (this.disposing !== undefined) {
       return;
     }
-    const activeWork: Promise<void>[] = [];
+    const activeWork: Promise<void>[] = [...this.runningWork];
     for (const [tab, session] of this.sessions) {
       if (session.workPromise !== undefined) {
         activeWork.push(session.workPromise);
       }
       this.closeSession(tab);
     }
+    this.openSequence.clear();
     const dispose = this.access.mediaMetadata?.dispose?.();
     this.disposing = Promise.allSettled([
       ...activeWork,
@@ -265,24 +282,18 @@ export class ChangeCommands {
     page: Page,
     message: Extract<CommanderToHost, { type: 'applyChangeRename' }>,
   ): Promise<void> {
-    if (!this.ownsTab(page, message.tab)) {
+    const session = this.readySession(page, message.tab);
+    if (session === undefined) {
       return;
     }
-    const session = this.sessions.get(message.tab);
-    if (session === undefined || this.isSessionBusy(session)) {
-      return;
-    }
-    session.page = page;
-    const platform = this.access.platform;
     const validPairs = validateRenamePairs(
       session.items,
       message.pairs,
-      platform,
+      this.access.platform,
     );
     if (validPairs === undefined || validPairs.length === 0) {
       return;
     }
-
     await this.runRename(
       session,
       'rename',
@@ -290,26 +301,17 @@ export class ChangeCommands {
       'deepestFirst',
       (completed) => {
         session.undoStack.push(completed);
-        this.recordRecent(message.config);
+        void this.host
+          .shell()
+          .track(saveRecentRename(this.access.store, message.config));
       },
     );
   }
 
   async undoRename(page: Page, tab: string): Promise<void> {
-    if (!this.ownsTab(page, tab)) {
-      return;
-    }
-    const session = this.sessions.get(tab);
-    if (
-      session === undefined ||
-      this.isSessionBusy(session) ||
-      session.undoStack.length === 0
-    ) {
-      return;
-    }
-    session.page = page;
-    const last = session.undoStack.at(-1);
-    if (last === undefined) {
+    const session = this.readySession(page, tab);
+    const last = session?.undoStack.at(-1);
+    if (session === undefined || last === undefined) {
       return;
     }
     await this.runRename(
@@ -319,6 +321,28 @@ export class ChangeCommands {
       'shallowestFirst',
       (done) => applyUndoCompletion(session.undoStack, done),
     );
+  }
+
+  private async trackWork(
+    session: ChangeSession,
+    running: Promise<void>,
+    onDone: () => void,
+  ): Promise<void> {
+    session.workPromise = running;
+    this.runningWork.add(running);
+    this.tabWork.set(session.tab, running);
+    try {
+      await running;
+    } finally {
+      this.runningWork.delete(running);
+      if (this.tabWork.get(session.tab) === running) {
+        this.tabWork.delete(session.tab);
+      }
+      if (session.workPromise === running) {
+        session.workPromise = undefined;
+      }
+      onDone();
+    }
   }
 
   private async runRename(
@@ -347,142 +371,76 @@ export class ChangeCommands {
       }
       this.finishRename(session, kind, result);
     })();
-    session.workPromise = running;
-    try {
-      await running;
-    } finally {
+    await this.trackWork(session, running, () => {
       if (session.workAbort === controller) {
         session.workAbort = undefined;
-      }
-      if (session.workPromise === running) {
-        session.workPromise = undefined;
       }
       if (hadMediaLoad) {
         this.resumeMediaLoad(session);
       }
-    }
+    });
   }
 
-  async applyDates(
-    page: Page,
-    message: Extract<CommanderToHost, { type: 'applyChangeDates' }>,
+  private async runSessionWork(
+    session: ChangeSession,
+    options: {
+      readonly pauseMedia: boolean;
+      readonly refreshExisting?: boolean;
+      readonly run: (signal: AbortSignal) => Promise<{
+        readonly touched: readonly string[];
+        readonly moved?: readonly RenamePair[];
+        readonly reloadMedia: boolean;
+        readonly notice?: ChangeNotice;
+      }>;
+    },
   ): Promise<void> {
-    if (!this.ownsTab(page, message.tab)) {
-      return;
-    }
-    const session = this.sessions.get(message.tab);
-    if (session === undefined || this.isSessionBusy(session)) {
-      return;
-    }
-    session.page = page;
-    const ordered = orderedSessionItems(session.items, message.relatives);
-    const plan = planDateChanges(
-      ordered,
-      message.targets,
-      message.action,
-      message.offsetMinutes,
-    );
-    const actionable = plan.filter(isActionableDatePlanItem);
-    if (actionable.length === 0) {
-      return;
-    }
-
-    const hadMediaLoad = this.stopMediaLoad(session, false);
+    const hadMediaLoad = options.pauseMedia
+      ? this.stopMediaLoad(session, false)
+      : false;
     const controller = new AbortController();
     let refreshController = controller;
     let reloadedMedia: ReadonlySet<string> | undefined;
     session.workAbort = controller;
     const running = (async () => {
-      let succeeded = 0;
-      let failed = 0;
-      let stopped = false;
-      let mediaWritten = false;
-      const touched: string[] = [];
-
+      let notice: ChangeNotice | undefined;
       try {
-        for (let i = 0; i < actionable.length; i++) {
-          if (controller.signal.aborted) {
-            stopped = true;
-            break;
-          }
-          const item = actionable[i];
-          const full = path.join(session.folder, item.relative);
-          this.postProgress(session, {
-            kind: 'dates',
-            done: i,
-            total: actionable.length,
-            current: relativeBaseOf(item.relative, this.access.platform),
-          });
-          let wrote = false;
-          try {
-            const targetDate = item.newDate;
-            if (targetDate !== undefined) {
-              if (item.writeMedia && this.access.mediaMetadata !== undefined) {
-                const offset = writeFallbackOffsetOf(
-                  message.action,
-                  message.offsetMinutes,
-                  targetDate,
-                );
-                await this.access.mediaMetadata.writeDate(
-                  full,
-                  targetDate,
-                  offset,
-                  controller.signal,
-                );
-                wrote = true;
-                mediaWritten = true;
-              }
-              if (item.writeModified || item.writeCreated) {
-                const ms = timestampOfDateParts(targetDate);
-                await setFileTimes(full, {
-                  ...(item.writeModified && { modified: ms }),
-                  ...(item.writeCreated && { created: ms }),
-                });
-                wrote = true;
-              }
-            }
-            succeeded++;
-          } catch (error) {
-            if (isAbortError(error) || controller.signal.aborted) {
-              stopped = true;
-              break;
-            }
-            failed++;
-          } finally {
-            if (wrote) {
-              touched.push(item.relative);
-            }
-          }
-        }
-
-        if (touched.length > 0 && this.sessions.get(session.tab) === session) {
+        const result = await options.run(controller.signal);
+        notice = result.notice;
+        const moved = result.moved ?? [];
+        if (
+          this.disposing === undefined &&
+          (result.touched.length > 0 || moved.length > 0)
+        ) {
           if (controller.signal.aborted) {
             refreshController = new AbortController();
             session.workAbort = refreshController;
           }
-          const refreshed = await refreshInspectedItems(
-            session.folder,
-            session.items,
-            touched,
-            mediaWritten,
-            this.access.platform,
-            this.access.mediaMetadata,
-            refreshController.signal,
-          );
+          const refreshed = await refreshChangeSession({
+            sides: this.sides,
+            host: this.host,
+            platform: this.access.platform,
+            folder: session.folder,
+            items: session.items,
+            touched: result.touched,
+            moved,
+            reloadMedia: result.reloadMedia,
+            refreshExisting: options.refreshExisting === true,
+            mediaMetadata: this.access.mediaMetadata,
+            signal: refreshController.signal,
+            stillActive: () => this.disposing === undefined,
+          });
           reloadedMedia = refreshed.reloaded;
           if (this.sessions.get(session.tab) === session) {
             session.items = refreshed.items;
-            refreshTouchedPanes(
-              this.sides,
-              this.host,
-              this.access.platform,
-              session.folder,
-              touched,
-            );
+            if (moved.length > 0) {
+              session.undoStack.length = 0;
+            }
+            if (refreshed.existingRelatives !== undefined) {
+              session.existingRelatives = refreshed.existingRelatives;
+            }
           }
         }
-
-        this.postUpdated(session);
+        this.postUpdated(session, moved);
       } finally {
         if (
           session.workAbort === controller ||
@@ -492,134 +450,160 @@ export class ChangeCommands {
         }
         this.postProgress(session, undefined);
       }
-
-      if (stopped) {
-        this.host.shell().notice(session.page, {
-          level: 'info',
-          message: strings.commander.changeDatesStopped(succeeded),
-        });
-      } else if (failed > 0) {
-        this.host.shell().notice(session.page, {
-          level: 'error',
-          message: strings.commander.changeDatesPartial(succeeded, failed),
-        });
-      } else if (succeeded > 0) {
-        this.host.shell().notice(session.page, {
-          level: 'info',
-          message: strings.commander.changeDatesCount(succeeded),
-        });
-      }
+      this.postNotice(session.page, notice);
     })();
-    session.workPromise = running;
-    try {
-      await running;
-    } finally {
-      if (session.workPromise === running) {
-        session.workPromise = undefined;
-      }
+    await this.trackWork(session, running, () => {
       if (hadMediaLoad) {
         this.resumeMediaLoad(session, reloadedMedia);
       }
+    });
+  }
+
+  async applyDates(
+    page: Page,
+    message: Extract<CommanderToHost, { type: 'applyChangeDates' }>,
+  ): Promise<void> {
+    const session = this.readySession(page, message.tab);
+    if (session === undefined) {
+      return;
     }
+    const ordered = orderedSessionItems(session.items, message.relatives);
+    const actionable = actionableDatePlan(
+      ordered,
+      message.targets,
+      message.action,
+      message.offsetMinutes,
+    );
+    if (actionable.length === 0) {
+      return;
+    }
+    await this.runSessionWork(session, {
+      pauseMedia: true,
+      run: async (signal) => {
+        const result = await runChangeDates({
+          folder: session.folder,
+          actionable,
+          action: message.action,
+          offsetMinutes: message.offsetMinutes,
+          platform: this.access.platform,
+          mediaMetadata: this.access.mediaMetadata,
+          signal,
+          onProgress: (progress) => this.postProgress(session, progress),
+        });
+        const notice = changeDatesNotice(result);
+        return {
+          touched: result.touched,
+          reloadMedia: result.mediaWritten,
+          ...(notice !== undefined && { notice }),
+        };
+      },
+    });
   }
 
   async applyAttributes(
     page: Page,
     message: Extract<CommanderToHost, { type: 'applyChangeAttributes' }>,
   ): Promise<void> {
-    if (!this.ownsTab(page, message.tab)) {
+    const session = this.readySession(page, message.tab);
+    if (session === undefined) {
       return;
     }
-    const session = this.sessions.get(message.tab);
-    if (session === undefined || this.isSessionBusy(session)) {
-      return;
-    }
-    session.page = page;
     const ordered = orderedSessionItems(session.items, message.relatives);
     if (ordered.length === 0) {
       return;
     }
-    const hadMediaLoad = this.stopMediaLoad(session, false);
-    const controller = new AbortController();
-    session.workAbort = controller;
-    const running = (async () => {
-      let succeeded = 0;
-      let failed = 0;
-      const touched: string[] = [];
-
-      try {
-        for (let i = 0; i < ordered.length; i++) {
-          if (controller.signal.aborted) {
-            break;
-          }
-          const item = ordered[i];
-          const full = path.join(session.folder, item.relative);
-          this.postProgress(session, {
-            kind: 'attributes',
-            done: i,
-            total: ordered.length,
-            current: item.name,
-          });
-          try {
-            await writeFileFlags(full, message.changes, this.access.platform);
-            succeeded++;
-            touched.push(item.relative);
-          } catch {
-            failed++;
-          }
-        }
-
-        if (touched.length > 0 && this.sessions.get(session.tab) === session) {
-          const refreshed = await refreshInspectedItems(
-            session.folder,
-            session.items,
-            touched,
-            false,
-            this.access.platform,
-            this.access.mediaMetadata,
-          );
-          if (this.sessions.get(session.tab) === session) {
-            session.items = refreshed.items;
-            refreshTouchedPanes(
-              this.sides,
-              this.host,
-              this.access.platform,
-              session.folder,
-              touched,
-            );
-          }
-        }
-
-        this.postUpdated(session);
-      } finally {
-        if (session.workAbort === controller) {
-          session.workAbort = undefined;
-        }
-        this.postProgress(session, undefined);
-      }
-
-      if (failed > 0) {
-        this.host.shell().notice(session.page, {
-          level: 'error',
-          message: strings.commander.changeAttributesPartial(succeeded, failed),
+    await this.runSessionWork(session, {
+      pauseMedia: true,
+      run: async (signal) => {
+        const result = await runChangeAttributes({
+          folder: session.folder,
+          items: ordered,
+          changes: message.changes,
+          platform: this.access.platform,
+          signal,
+          onProgress: (progress) => this.postProgress(session, progress),
         });
-      } else if (succeeded > 0) {
-        this.host.shell().notice(session.page, {
-          level: 'info',
-          message: strings.commander.changeAttributesCount(succeeded),
+        const notice = changeAttributesNotice(result);
+        return {
+          touched: result.touched,
+          reloadMedia: false,
+          ...(notice !== undefined && { notice }),
+        };
+      },
+    });
+  }
+
+  async applyImages(
+    page: Page,
+    message: Extract<CommanderToHost, { type: 'applyChangeImages' }>,
+  ): Promise<void> {
+    const session = this.readySession(page, message.tab, true);
+    if (session === undefined) {
+      return;
+    }
+    await this.runSessionWork(session, {
+      pauseMedia: false,
+      refreshExisting: true,
+      run: async (signal) => {
+        const ordered = orderedSessionItems(session.items, message.relatives);
+        if (ordered.length === 0) {
+          return { touched: [], reloadMedia: false };
+        }
+        const existingRelatives = await listExistingRelatives(
+          session.folder,
+          session.items,
+          this.access.platform,
+        );
+        if (signal.aborted || this.sessions.get(session.tab) !== session) {
+          return { touched: [], reloadMedia: false };
+        }
+        session.existingRelatives = existingRelatives;
+        const outcome = await runChangeImages({
+          folder: session.folder,
+          tab: session.tab,
+          page: () => session.page,
+          items: ordered,
+          existingRelatives,
+          config: message.config,
+          platform: this.access.platform,
+          broker: this.images,
+          mediaMetadata: this.access.mediaMetadata,
+          ...(this.access.saveFile !== undefined && {
+            saveFile: this.access.saveFile,
+          }),
+          ...(this.access.renameItem !== undefined && {
+            renameFile: this.access.renameItem,
+          }),
+          signal,
+          onProgress: (done, total, current) => {
+            this.postProgress(session, {
+              kind: 'images',
+              done,
+              total,
+              current,
+            });
+          },
         });
-      }
-    })();
-    session.workPromise = running;
-    try {
-      await running;
-    } finally {
-      if (session.workPromise === running) {
-        session.workPromise = undefined;
-      }
-      if (hadMediaLoad) {
-        this.resumeMediaLoad(session);
-      }
+        if (outcome.succeeded > 0) {
+          await saveImageConfigHistory(this.access.store, message.config);
+        }
+        const notice = changeImagesNotice(
+          outcome,
+          message.config.outputMode === 'copy',
+        );
+        return {
+          touched: outcome.touched,
+          moved: outcome.moved,
+          reloadMedia: true,
+          ...(notice !== undefined && { notice }),
+        };
+      },
+    });
+  }
+
+  private postNotice(page: Page, notice: ChangeNotice | undefined): void {
+    if (notice !== undefined && !page.disposed) {
+      this.host.shell().notice(page, notice);
     }
   }
 
@@ -631,6 +615,9 @@ export class ChangeCommands {
     const platform = this.access.platform;
     if (result.moved.length > 0) {
       session.items = remapSessionItems(session.items, result.moved, platform);
+      session.existingRelatives = session.existingRelatives.map((each) =>
+        remapRelative(each, result.moved, platform),
+      );
       refreshRenamedPanes(
         this.sides,
         this.host,
@@ -642,12 +629,12 @@ export class ChangeCommands {
     const targetPage = session.page;
     this.postUpdated(session, result.moved);
     if (result.failed.length > 0) {
-      this.host.shell().notice(targetPage, {
+      this.postNotice(targetPage, {
         level: 'error',
         message: batchRenameFailureNotice(kind, result),
       });
     } else if (result.completed.length > 0) {
-      this.host.shell().notice(targetPage, {
+      this.postNotice(targetPage, {
         level: 'info',
         message:
           kind === 'rename'
@@ -655,18 +642,6 @@ export class ChangeCommands {
             : strings.commander.changeUndoneCount(result.completed.length),
       });
     }
-  }
-
-  private recordRecent(config: RenameConfig): void {
-    const next = nextRecentRenames(
-      this.access.store.get(recentStoreKey),
-      config,
-    );
-    void this.host
-      .shell()
-      .track(
-        this.access.store.update(recentStoreKey, next).catch(() => undefined),
-      );
   }
 
   private stopMediaLoad(
@@ -711,7 +686,8 @@ export class ChangeCommands {
       type: 'changeFilesUpdated',
       tab: session.tab,
       items: session.items,
-      recent: decodeRecent(this.access.store.get(recentStoreKey)),
+      existingRelatives: session.existingRelatives,
+      ...readChangeHistory(this.access.store),
       canUndo: session.undoStack.length > 0,
       ...(renamed !== undefined && renamed.length > 0 && { renamed }),
     });
@@ -791,6 +767,7 @@ export class ChangeCommands {
       return;
     }
     this.stopMediaLoad(existing, true);
+    this.images.cancelTab(tab);
     existing.workAbort?.abort();
     this.sessions.delete(tab);
   }

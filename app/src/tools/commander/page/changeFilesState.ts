@@ -26,6 +26,17 @@ import {
   timeTextOf,
   timestampOfDateParts,
 } from '../shared/dateParts';
+import {
+  configOfImagePreset,
+  defaultImageConfig,
+  imageDimensionBounds,
+  imagePercentBounds,
+  imageQualityBounds,
+  sameImageConfig,
+  visualDimensionsOf,
+  type ImageConfig,
+  type ImagePreset,
+} from '../shared/imagePlan';
 import type { FlagChanges } from '../shared/mediaTypes';
 import { renameTokenItems, sampleForToken } from '../shared/renamePlan';
 import type { Side } from '../shared/sides';
@@ -34,6 +45,13 @@ export interface ChangeRenameNumberText {
   readonly counterStart: string;
   readonly counterStep: string;
   readonly counterDigits: string;
+}
+
+export interface ChangeImageNumberText {
+  readonly width: string;
+  readonly height: string;
+  readonly percent: string;
+  readonly quality: string;
 }
 
 export interface ChangeDatesForm {
@@ -50,7 +68,8 @@ export interface ChangeDatesForm {
   readonly syncSource: DateSource;
 }
 
-export type ChangeSortBy = 'none' | 'name' | 'date' | 'flags';
+export type ChangeSortBy =
+  'none' | 'name' | 'date' | 'flags' | 'size' | 'dimensions';
 
 export interface ChangeFilesSession {
   readonly tab: string;
@@ -58,7 +77,9 @@ export interface ChangeFilesSession {
   readonly folder: string;
   readonly activeTab: ChangeTab;
   readonly items: readonly ChangeFileInfo[];
+  readonly existingRelatives: readonly string[];
   readonly recent: readonly RenameConfig[];
+  readonly recentImages: readonly ImageConfig[];
   readonly canUndo: boolean;
   readonly mediaLoading: boolean;
   readonly progress: ChangeProgress | undefined;
@@ -68,10 +89,14 @@ export interface ChangeFilesSession {
   readonly dates: ChangeDatesForm;
   readonly datesTouched: boolean;
   readonly attributes: FlagChanges;
+  readonly images: ImageConfig;
+  readonly imagesText: ChangeImageNumberText;
   readonly share: number;
   readonly sortBy: ChangeSortBy;
   readonly sortDescending: boolean;
-  readonly askingPreset: { readonly typed?: KeptTyped } | undefined;
+  readonly askingPreset:
+    | { readonly kind: 'rename' | 'images'; readonly typed?: KeptTyped }
+    | undefined;
   readonly fresh: boolean;
 }
 
@@ -90,6 +115,79 @@ export function clampedInteger(
     return fallback;
   }
   return Math.max(min, Math.min(max, parsed));
+}
+
+export function strictInteger(
+  raw: string,
+  min: number,
+  max: number,
+): number | undefined {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return undefined;
+  }
+  const parsed = Number.parseInt(trimmed, 10);
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+    return undefined;
+  }
+  return parsed;
+}
+
+export interface ImageInputValidation {
+  readonly width: boolean;
+  readonly height: boolean;
+  readonly percent: boolean;
+  readonly quality: boolean;
+  readonly any: boolean;
+}
+
+export function imageInputErrors(
+  text: ChangeImageNumberText,
+  config: ImageConfig,
+): ImageInputValidation {
+  const fitWidth =
+    config.mode === 'fit' &&
+    text.width.trim() !== '' &&
+    strictInteger(text.width, ...imageNumberBounds.width) === undefined;
+  const fitHeight =
+    config.mode === 'fit' &&
+    text.height.trim() !== '' &&
+    strictInteger(text.height, ...imageNumberBounds.height) === undefined;
+  const fitBothEmpty =
+    config.mode === 'fit' &&
+    text.width.trim() === '' &&
+    text.height.trim() === '';
+  const width = fitWidth || fitBothEmpty;
+  const height = fitHeight || fitBothEmpty;
+  const percent =
+    config.mode === 'percent' &&
+    strictInteger(text.percent, ...imageNumberBounds.percent) === undefined;
+  const quality =
+    config.format !== 'png' &&
+    strictInteger(text.quality, ...imageNumberBounds.quality) === undefined;
+  return {
+    width,
+    height,
+    percent,
+    quality,
+    any: width || height || percent || quality,
+  };
+}
+
+export const imageNumberBounds = {
+  width: imageDimensionBounds,
+  height: imageDimensionBounds,
+  percent: imagePercentBounds,
+  quality: imageQualityBounds,
+};
+
+export function imagesTextOf(config: ImageConfig): ChangeImageNumberText {
+  return {
+    width: config.width === undefined ? '' : String(config.width),
+    height: config.height === undefined ? '' : String(config.height),
+    percent: String(config.percent),
+    quality: String(config.quality),
+  };
 }
 
 export const renameNumberBounds = {
@@ -154,18 +252,25 @@ export function createChangeFilesSession(options: {
   readonly folder: string;
   readonly activeTab: ChangeTab;
   readonly items: readonly ChangeFileInfo[];
+  readonly existingRelatives?: readonly string[] | undefined;
   readonly recent: readonly RenameConfig[];
+  readonly recentImages?: readonly ImageConfig[] | undefined;
+  readonly lastImageConfig?: ImageConfig | undefined;
   readonly canUndo: boolean;
   readonly mediaLoading: boolean;
   readonly progress?: ChangeProgress | undefined;
 }): ChangeFilesSession {
+  const images = options.lastImageConfig ?? defaultImageConfig;
   return {
     tab: options.tab,
     side: options.side,
     folder: options.folder,
     activeTab: options.activeTab,
     items: options.items,
+    existingRelatives:
+      options.existingRelatives ?? options.items.map((item) => item.relative),
     recent: options.recent,
+    recentImages: options.recentImages ?? [],
     canUndo: options.canUndo,
     mediaLoading: options.mediaLoading,
     progress: options.progress,
@@ -175,6 +280,8 @@ export function createChangeFilesSession(options: {
     dates: initialDatesForm(options.items),
     datesTouched: false,
     attributes: defaultFlagChanges,
+    images,
+    imagesText: imagesTextOf(images),
     share: 0.5,
     sortBy: 'none',
     sortDescending: false,
@@ -273,6 +380,11 @@ function itemTimestampOf(item: ChangeFileInfo): number {
   return item.modified ?? item.created ?? 0;
 }
 
+function itemPixelCountOf(item: ChangeFileInfo): number {
+  const dims = visualDimensionsOf(item.media);
+  return dims === undefined ? -1 : dims.width * dims.height;
+}
+
 export function sortChangeItemsBy(
   items: readonly ChangeFileInfo[],
   by: Exclude<ChangeSortBy, 'none'>,
@@ -286,10 +398,14 @@ export function sortChangeItemsBy(
         ? collator.compare(a.relative, b.relative)
         : by === 'date'
           ? itemTimestampOf(a) - itemTimestampOf(b)
-          : collator.compare(
-              formatFlagsSummary(a.flags, platform),
-              formatFlagsSummary(b.flags, platform),
-            );
+          : by === 'size'
+            ? (a.size ?? -1) - (b.size ?? -1)
+            : by === 'dimensions'
+              ? itemPixelCountOf(a) - itemPixelCountOf(b)
+              : collator.compare(
+                  formatFlagsSummary(a.flags, platform),
+                  formatFlagsSummary(b.flags, platform),
+                );
     return (primary || collator.compare(a.relative, b.relative)) * dir;
   });
 }
@@ -381,6 +497,62 @@ export function presetMenuItems(options: {
       items.push({
         label: recentConfigSummary(entry),
         checked: sameRenameConfig(options.current, entry),
+        onClick: () => options.onLoad(entry),
+      });
+    }
+  }
+  return items;
+}
+
+function imagePresetSummary(config: ImageConfig): string {
+  return strings.commander.changeImagePresetDetail(
+    config.mode,
+    config.width,
+    config.height,
+    config.percent,
+    config.format,
+    config.quality,
+    config.outputMode,
+  );
+}
+
+export function imagePresetMenuItems(options: {
+  readonly presets: readonly ImagePreset[];
+  readonly recent: readonly ImageConfig[];
+  readonly current: ImageConfig;
+  readonly onSave: () => void;
+  readonly onReset: () => void;
+  readonly onLoad: (config: ImageConfig) => void;
+  readonly onRemove: (name: string) => void;
+}): ContextMenuItem[] {
+  const { commander } = strings;
+  const items: ContextMenuItem[] = [
+    { label: commander.changeSavePreset, onClick: options.onSave },
+    { label: commander.changeResetForm, onClick: options.onReset },
+  ];
+  if (options.presets.length > 0) {
+    items.push({ separator: true });
+    items.push({ label: commander.changeSavedPresets, disabled: true });
+    options.presets.forEach((preset, index) => {
+      const config = configOfImagePreset(preset);
+      items.push({
+        label: preset.name,
+        accessKey: accessKeys.charAt(index) || undefined,
+        checked: sameImageConfig(options.current, config),
+        details: [imagePresetSummary(config)],
+        onClick: () => options.onLoad(config),
+        onRemove: () => options.onRemove(preset.name),
+        removeTitle: commander.changeRemovePresetOf(preset.name),
+      });
+    });
+  }
+  if (options.recent.length > 0) {
+    items.push({ separator: true });
+    items.push({ label: commander.changeRecentPresets, disabled: true });
+    for (const entry of options.recent) {
+      items.push({
+        label: imagePresetSummary(entry),
+        checked: sameImageConfig(options.current, entry),
         onClick: () => options.onLoad(entry),
       });
     }

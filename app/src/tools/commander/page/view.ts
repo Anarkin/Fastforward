@@ -1,4 +1,5 @@
 import type { RenamePreset } from '../shared/changeFiles';
+import type { ImagePreset } from '../shared/imagePlan';
 import {
   type CommanderToWebviewOf,
   type DriveSpace,
@@ -50,6 +51,7 @@ export interface CommanderView {
   readonly fileColors: FileColors;
   readonly bookmarks: readonly string[];
   readonly renamePresets: readonly RenamePreset[];
+  readonly imagePresets: readonly ImagePreset[];
   readonly active: Side;
   readonly share: number;
   readonly focus: KeptFocus | undefined;
@@ -116,6 +118,7 @@ export const emptyView: CommanderView = {
   fileColors: noFileColors,
   bookmarks: [],
   renamePresets: [],
+  imagePresets: [],
   active: 'right',
   share: 0.5,
   focus: undefined,
@@ -338,6 +341,7 @@ export function reduceView(
           ? view.bookmarks
           : action.bookmarks,
         renamePresets: action.renamePresets,
+        imagePresets: action.imagePresets,
       };
       const regrouped = !sameGrouping(view.fileColors, settled.fileColors);
       return sides.reduce((next, side) => {

@@ -1,4 +1,4 @@
-import type { PixelSize } from './imageSize';
+import type { PixelSize } from '../shared/imageHeader';
 
 export function targetSide(
   longest: number,

@@ -3,7 +3,7 @@ import {
   filledThumbnailUrl,
   madeThumbnailHeader,
 } from '../shared/thumbnails';
-import { jpegSize, storedSizeOf, type PixelSize } from './imageSize';
+import { jpegSize, storedSizeOf, type PixelSize } from '../shared/imageHeader';
 import type {
   FillOutcome,
   FromThumbnailWorker,

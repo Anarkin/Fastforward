@@ -418,4 +418,75 @@ suite('Saving a file', () => {
     assert.strictEqual(linkChecked, true);
     assert.strictEqual(fs.readFileSync(file, 'utf8'), 'original');
   });
+
+  test('re-runs beforeCommit and keeps the staged file beside on write failure when replaceFile falls back to in-place save', async () => {
+    fs.writeFileSync(file, 'original');
+    let checks = 0;
+    const conflict = new Error('changed during replace retries');
+    await assert.rejects(
+      saveFile(file, bytes('new'), {
+        replaceFile: () => Promise.resolve(false),
+        beforeCommit: () => {
+          checks++;
+          return checks === 2 ? Promise.reject(conflict) : Promise.resolve();
+        },
+      }),
+      (error: unknown) => error === conflict,
+    );
+    assert.strictEqual(checks, 2);
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), 'original');
+    assert.deepStrictEqual(fs.readdirSync(folder), ['notes.txt']);
+
+    const open = fs.promises.open.bind(fs.promises);
+    const busyError = Object.assign(new Error('locked'), { code: 'EBUSY' });
+    fs.chmodSync(file, 0o444);
+    const lockSpy = vi
+      .spyOn(fs.promises, 'open')
+      .mockImplementation((target, flags, mode) => {
+        if (flags === 'r+') {
+          return Promise.reject(busyError);
+        }
+        return open(target, flags, mode);
+      });
+    try {
+      await assert.rejects(
+        saveFile(file, bytes('locked-out'), {
+          overwriteReadOnly: true,
+          replaceFile: () => Promise.resolve(false),
+        }),
+        (error: unknown) =>
+          error === busyError && !(error instanceof KeptBeside),
+      );
+      assert.strictEqual(fs.readFileSync(file, 'utf8'), 'original');
+      assert.strictEqual(fs.statSync(file).mode & 0o222, 0);
+      assert.deepStrictEqual(fs.readdirSync(folder), ['notes.txt']);
+    } finally {
+      lockSpy.mockRestore();
+      fs.chmodSync(file, 0o644);
+    }
+
+    const openSpy = vi
+      .spyOn(fs.promises, 'open')
+      .mockImplementation(async (target, flags, mode) => {
+        const handle = await open(target, flags, mode);
+        if (flags === 'r+') {
+          vi.spyOn(handle, 'write').mockRejectedValue(
+            Object.assign(new Error('disk error'), { code: 'EIO' }),
+          );
+        }
+        return handle;
+      });
+    try {
+      await assert.rejects(
+        saveFile(file, bytes('recovered'), {
+          replaceFile: () => Promise.resolve(false),
+        }),
+        (error: unknown) =>
+          error instanceof KeptBeside &&
+          fs.readFileSync(error.beside, 'utf8') === 'recovered',
+      );
+    } finally {
+      openSpy.mockRestore();
+    }
+  });
 });

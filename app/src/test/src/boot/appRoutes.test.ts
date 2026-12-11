@@ -5,6 +5,7 @@ import { appRoutes } from '../../../boot/appRoutes';
 import { viewedFileRoute } from '../../../tools/viewer/shared/files';
 import { webImageRoute } from '../../../tools/viewer/shared/webImages';
 import { iconRoute } from '../../../tools/commander/shared/icons';
+import { changeImageRoute } from '../../../tools/commander/shared/imagePlan';
 import { thumbnailRoute } from '../../../tools/commander/shared/thumbnails';
 import { gitImageRoute } from '../../../tools/git/shared/images';
 import { comparedImageRoute } from '../../../tools/diff/shared/images';
@@ -34,6 +35,7 @@ const respond = appRoutes(
     commander: {
       icon: () => servedDrawing(),
       thumbnail: () => servedDrawing(),
+      changeImage: () => servedDrawing(),
     },
     viewer: {
       file: (_url, range) => servedDrawing(range),
@@ -62,6 +64,7 @@ suite('The routes of the app', () => {
       gitImageRoute,
       iconRoute,
       thumbnailRoute,
+      changeImageRoute,
       viewedFileRoute,
       comparedImageRoute,
       webImageRoute,

@@ -290,6 +290,42 @@ suite('Default settings schema', () => {
           },
         },
       ],
+      [
+        'null commander imagePreset',
+        {
+          ...base,
+          tools: {
+            ...base.tools,
+            commander: { ...base.tools.commander, imagePresets: [null] },
+          },
+        },
+      ],
+      [
+        'blank commander imagePreset name',
+        {
+          ...base,
+          tools: {
+            ...base.tools,
+            commander: {
+              ...base.tools.commander,
+              imagePresets: [{ name: '   ', mode: 'fit' }],
+            },
+          },
+        },
+      ],
+      [
+        'unknown commander imagePreset field',
+        {
+          ...base,
+          tools: {
+            ...base.tools,
+            commander: {
+              ...base.tools.commander,
+              imagePresets: [{ name: 'Photos', mode: 'fit', unexpected: true }],
+            },
+          },
+        },
+      ],
     ];
 
     for (const [label, candidate] of cases) {

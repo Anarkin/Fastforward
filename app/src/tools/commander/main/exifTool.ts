@@ -251,15 +251,16 @@ class PersistentExifTool implements ExifToolClient {
     const error = new Error('ExifTool has been disposed.');
     this.failQueued(error);
     let forceKill = false;
+    let pendingAbort = false;
     if (this.active !== undefined) {
       if (this.active.uninterruptible) {
         await this.waitForActive(this.disposeGraceMilliseconds);
         if (this.active !== undefined) {
-          this.failActive(error);
+          pendingAbort = true;
           forceKill = true;
         }
       } else {
-        this.failActive(error);
+        pendingAbort = true;
         forceKill = true;
       }
     }
@@ -269,6 +270,9 @@ class PersistentExifTool implements ExifToolClient {
     this.stderrBuffer = '';
     if (running !== undefined) {
       await this.shutdownChild(running, forceKill);
+    }
+    if (pendingAbort) {
+      this.failActive(error);
     }
     while (this.stopping.size > 0) {
       await Promise.allSettled(this.stopping);

@@ -14,6 +14,7 @@ import { heldBox } from '../shared/thumbnails';
 import type { Sides } from './sides';
 import type { CommanderAccess } from './access';
 import type { RenamePreset } from '../shared/changeFiles';
+import type { ImagePreset } from '../shared/imagePlan';
 
 export type SettingsCommandsAccess = Pick<
   CommanderAccess,
@@ -23,6 +24,7 @@ export type SettingsCommandsAccess = Pick<
   | 'saveShowHidden'
   | 'saveBookmarks'
   | 'saveRenamePresets'
+  | 'saveImagePresets'
   | 'defaultColumns'
   | 'elevate'
   | 'platform'
@@ -132,6 +134,39 @@ export class SettingsCommands {
     }
   }
 
+  async saveImagePreset(page: Page, preset: ImagePreset): Promise<void> {
+    if (this.access.saveImagePresets === undefined) {
+      return;
+    }
+    const name = preset.name.trim();
+    if (name === '') {
+      return;
+    }
+    const normalized: ImagePreset = { ...preset, name };
+    const stored = this.access.settings().imagePresets;
+    const key = name.toLowerCase();
+    const index = stored.findIndex((each) => each.name.toLowerCase() === key);
+    const next =
+      index === -1
+        ? [...stored, normalized]
+        : stored.map((each, at) => (at === index ? normalized : each));
+    await this.access.saveImagePresets(next);
+    this.post(page);
+  }
+
+  async removeImagePreset(page: Page, name: string): Promise<void> {
+    if (this.access.saveImagePresets === undefined) {
+      return;
+    }
+    const stored = this.access.settings().imagePresets;
+    const key = name.trim().toLowerCase();
+    const next = stored.filter((each) => each.name.toLowerCase() !== key);
+    if (next.length !== stored.length) {
+      await this.access.saveImagePresets(next);
+      this.post(page);
+    }
+  }
+
   post(page: Page): void {
     const {
       showHidden,
@@ -141,6 +176,7 @@ export class SettingsCommands {
       fileColors,
       bookmarks,
       renamePresets,
+      imagePresets,
     } = this.access.settings();
     postTool.commander(page, {
       type: 'settings',
@@ -154,6 +190,7 @@ export class SettingsCommands {
       fileColors,
       bookmarks: shownBookmarks(bookmarks, this.bookmarkSystem),
       renamePresets,
+      imagePresets,
       ...(this.access.gitMissing?.() === true && { gitMissing: true }),
     });
   }

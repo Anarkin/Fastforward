@@ -453,6 +453,68 @@ suite('Settings', () => {
     ]);
   });
 
+  test('validates and normalizes commander image presets, rejecting malformed lists and entries', () => {
+    const partial = mergeSettings(defaults, {
+      tools: {
+        commander: {
+          imagePresets: [
+            { name: '  iPhone 4K  ', width: 4032, height: 4032, quality: 66 },
+          ],
+        },
+      },
+    });
+    assert.deepStrictEqual(partial.problems, []);
+    assert.deepStrictEqual(partial.settings.tools.commander.imagePresets, [
+      {
+        name: 'iPhone 4K',
+        mode: 'fit',
+        width: 4032,
+        height: 4032,
+        percent: 50,
+        dontEnlarge: true,
+        ignoreOrientation: true,
+        format: 'keep',
+        quality: 66,
+        outputMode: 'overwrite',
+        suffix: '-resized',
+        keepMetadata: true,
+        keepDates: true,
+      },
+    ]);
+
+    const badKind = mergeSettings(defaults, {
+      tools: { commander: { imagePresets: 'not-a-list' } },
+    });
+    assert.deepStrictEqual(badKind.settings, defaults);
+    assert.deepStrictEqual(badKind.problems.map(plainOf), [
+      '"tools.commander.imagePresets" should be a list of objects',
+    ]);
+
+    const badItems = mergeSettings(defaults, {
+      tools: {
+        commander: {
+          imagePresets: [
+            null,
+            {},
+            { name: '   ' },
+            { name: 'Bad mode', mode: 'crop' },
+            { name: 'Bad quality', quality: 0 },
+            { name: 'Extra key', unexpected: true },
+          ],
+        },
+      },
+    });
+    assert.deepStrictEqual(badItems.settings, defaults);
+    assert.deepStrictEqual(badItems.problems.map(plainOf), [
+      '"tools.commander.imagePresets[0]" should be an object',
+      '"tools.commander.imagePresets[1]" is not valid',
+      '"tools.commander.imagePresets[2]" is not valid',
+      '"tools.commander.imagePresets[3]" is not valid',
+      '"tools.commander.imagePresets[4]" is not valid',
+      '"tools.commander.imagePresets[5]" is not valid',
+    ]);
+  });
+
   test('enforces commander column bounds and integers, thumbnail minimums, git column width counts and range, and editor file rule line endings', () => {
     const rejected = mergeSettings(defaults, {
       tools: {

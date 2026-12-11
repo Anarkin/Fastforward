@@ -6,6 +6,7 @@ import { useDismiss } from '../../../lib/page/dismiss';
 import { CloseIcon } from '../../../lib/page/icons';
 import { useModalDialog } from '../../../lib/page/modalDialog';
 import { PromptPopup } from '../../../lib/page/promptPopup';
+import { keyPressed } from '../../../lib/page/shortcuts';
 import { strings } from '../../../lib/shared/strings';
 import {
   changeTabs,
@@ -13,13 +14,17 @@ import {
   planAttributeChanges,
   planDateChanges,
   type ChangeFileInfo,
+  type ChangeTab,
 } from '../shared/changeFiles';
+import { planImageChanges } from '../shared/imagePlan';
 import { planRenames } from '../shared/renamePlan';
 import { ChangeAttributesControls } from './changeAttributesControls';
 import { ChangeDatesControls } from './changeDatesControls';
 import { ChangeFilesList } from './changeFilesList';
-import { dateActionOfForm } from './changeFilesState';
+import { dateActionOfForm, imageInputErrors } from './changeFilesState';
+import { ChangeImagesControls } from './changeImagesControls';
 import { ChangeRenameControls } from './changeRenameControls';
+import { commanderKeymap } from './keymap';
 import { useCommander, useCommanderActions } from './store';
 
 const noItems: readonly ChangeFileInfo[] = [];
@@ -37,14 +42,18 @@ function ChangeFilesDialog() {
     undoChangeRename,
     applyChangeDates,
     applyChangeAttributes,
+    applyChangeImages,
     stopChangeFiles,
     keepPresetTyped,
     saveRenamePreset,
+    saveImagePreset,
     cancelSaveRenamePreset,
   } = useCommanderActions();
 
   const popup = useRef<HTMLDivElement>(null);
   const stopButton = useRef<HTMLButtonElement>(null);
+  const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const focusTabOnSwitch = useRef<ChangeTab | undefined>(undefined);
   const busy = session?.progress !== undefined;
   const askingPresetOpen = session?.askingPreset !== undefined;
   const onDismiss = useCallback(() => {
@@ -59,8 +68,9 @@ function ChangeFilesDialog() {
   const dialog = useModalDialog(popup);
   const drag = useDialogDrag(popup);
 
+  const activeTab = session?.activeTab;
   useEffect(() => {
-    if (askingPresetOpen) {
+    if (askingPresetOpen || activeTab === undefined) {
       return;
     }
     const element = popup.current;
@@ -71,44 +81,70 @@ function ChangeFilesDialog() {
       stopButton.current?.focus();
       return;
     }
+    if (focusTabOnSwitch.current === activeTab) {
+      focusTabOnSwitch.current = undefined;
+      const tabButton = tabButtons.current[changeTabs.indexOf(activeTab)];
+      if (tabButton !== null && tabButton !== undefined) {
+        tabButton.focus();
+        return;
+      }
+    }
     const active = element.ownerDocument.activeElement;
     if (active === null || !element.contains(active)) {
       element.focus();
     }
-  }, [askingPresetOpen, busy]);
+  }, [activeTab, askingPresetOpen, busy]);
 
   const items = session?.items ?? noItems;
   const folder = session?.folder ?? '';
   const renameConfig = session?.rename;
+  const datesForm = session?.dates;
+  const attributesConfig = session?.attributes;
+  const imagesConfig = session?.images;
+  const existingRelatives = session?.existingRelatives;
   const mediaLoading = session?.mediaLoading === true;
 
   const renamePlan = useMemo(
     () =>
-      renameConfig === undefined
+      activeTab !== 'rename' || renameConfig === undefined
         ? undefined
         : planRenames(items, folder, renameConfig, platform, !mediaLoading),
-    [folder, items, mediaLoading, platform, renameConfig],
+    [activeTab, folder, items, mediaLoading, platform, renameConfig],
   );
 
   const datePlan = useMemo(
     () =>
-      session === undefined
+      activeTab !== 'dates' || datesForm === undefined
         ? []
         : planDateChanges(
             items,
-            session.dates.targets,
-            dateActionOfForm(session.dates),
-            session.dates.offsetMinutes,
+            datesForm.targets,
+            dateActionOfForm(datesForm),
+            datesForm.offsetMinutes,
           ),
-    [items, session],
+    [activeTab, datesForm, items],
   );
 
   const attributePlan = useMemo(
     () =>
-      session === undefined
+      activeTab !== 'attributes' || attributesConfig === undefined
         ? []
-        : planAttributeChanges(items, session.attributes, platform),
-    [items, platform, session],
+        : planAttributeChanges(items, attributesConfig, platform),
+    [activeTab, attributesConfig, items, platform],
+  );
+
+  const imagePlan = useMemo(
+    () =>
+      activeTab !== 'images' || imagesConfig === undefined
+        ? undefined
+        : planImageChanges(
+            items,
+            imagesConfig,
+            platform,
+            mediaLoading,
+            new Set(existingRelatives),
+          ),
+    [activeTab, existingRelatives, imagesConfig, items, mediaLoading, platform],
   );
 
   if (session === undefined) {
@@ -129,6 +165,36 @@ function ChangeFilesDialog() {
   ).length;
   const attributesCanApply = !busy && attributesChangedCount > 0;
 
+  const imageErrors = imageInputErrors(session.imagesText, session.images);
+  const imagesApplyCount = imagePlan?.processCount ?? 0;
+  const imagesErrorCount =
+    (imagePlan?.errorCount ?? 0) + (imageErrors.any ? 1 : 0);
+  const imagesCanApply =
+    !busy &&
+    !mediaLoading &&
+    !imageErrors.any &&
+    (imagePlan?.loadingCount ?? 0) === 0 &&
+    (imagePlan?.errorCount ?? 0) === 0 &&
+    imagesApplyCount > 0;
+
+  const onDialogKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!busy && !askingPresetOpen) {
+      const step = keyPressed(commanderKeymap.changeFilesTab, event);
+      if (step !== undefined) {
+        event.preventDefault();
+        const at = changeTabs.indexOf(session.activeTab);
+        const next =
+          changeTabs[(at + step + changeTabs.length) % changeTabs.length];
+        if (next !== undefined) {
+          focusTabOnSwitch.current = next;
+          setChangeTab(next);
+        }
+        return;
+      }
+    }
+    dialog.onKeyDown(event);
+  };
+
   const onSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (session.activeTab === 'rename' && renameCanApply) {
@@ -137,6 +203,8 @@ function ChangeFilesDialog() {
       applyChangeDates();
     } else if (session.activeTab === 'attributes' && attributesCanApply) {
       applyChangeAttributes();
+    } else if (session.activeTab === 'images' && imagesCanApply) {
+      applyChangeImages();
     }
   };
 
@@ -159,6 +227,7 @@ function ChangeFilesDialog() {
           className="shortcuts-popup confirm-popup change-popup"
           ref={popup}
           {...dialog}
+          onKeyDown={onDialogKeyDown}
           style={drag.style}
           aria-label={commander.changeFiles}
         >
@@ -185,9 +254,12 @@ function ChangeFilesDialog() {
               role="tablist"
               aria-label={commander.changeFiles}
             >
-              {changeTabs.map((each) => (
+              {changeTabs.map((each, index) => (
                 <button
                   key={each}
+                  ref={(el) => {
+                    tabButtons.current[index] = el;
+                  }}
                   type="button"
                   role="tab"
                   className="confirm-button change-tab"
@@ -209,6 +281,9 @@ function ChangeFilesDialog() {
             {session.activeTab === 'attributes' && (
               <ChangeAttributesControls disabled={busy} />
             )}
+            {session.activeTab === 'images' && (
+              <ChangeImagesControls disabled={busy} />
+            )}
 
             <ChangeFilesList
               activeTab={session.activeTab}
@@ -216,7 +291,9 @@ function ChangeFilesDialog() {
               renameItems={renamePlan?.items ?? []}
               dateItems={datePlan}
               attributeItems={attributePlan}
+              imageItems={imagePlan?.items ?? []}
               mediaLoading={mediaLoading}
+              disabled={busy}
             />
 
             <div className="change-footer">
@@ -278,6 +355,20 @@ function ChangeFilesDialog() {
                         items.length,
                         attributesChangedCount,
                       )}
+                    {session.activeTab === 'images' &&
+                      (imageErrors.quality
+                        ? commander.changeImageInvalidQuality
+                        : imageErrors.width ||
+                            imageErrors.height ||
+                            imageErrors.percent
+                          ? commander.changeImageInvalidSize
+                          : commander.changeImageSummary(
+                              items.length,
+                              imagesApplyCount,
+                              imagePlan?.skippedCount ?? 0,
+                              imagesErrorCount,
+                              imagePlan?.loadingCount ?? 0,
+                            ))}
                   </span>
                   <div
                     className="confirm-buttons"
@@ -329,6 +420,19 @@ function ChangeFilesDialog() {
                         )}
                       </button>
                     )}
+                    {session.activeTab === 'images' && (
+                      <button
+                        type="submit"
+                        className="confirm-button default"
+                        disabled={!imagesCanApply}
+                      >
+                        {commander.changeApplyImages(
+                          imagesApplyCount,
+                          session.images.outputMode === 'copy',
+                          session.images.mode === 'keepSize',
+                        )}
+                      </button>
+                    )}
                   </div>
                 </>
               )}
@@ -346,7 +450,11 @@ function ChangeFilesDialog() {
           problemOf={(value) => (value === '' ? commander.noName : undefined)}
           typed={session.askingPreset.typed}
           onTyped={keepPresetTyped}
-          onConfirm={saveRenamePreset}
+          onConfirm={
+            session.askingPreset.kind === 'images'
+              ? saveImagePreset
+              : saveRenamePreset
+          }
           onCancel={cancelSaveRenamePreset}
         />
       )}

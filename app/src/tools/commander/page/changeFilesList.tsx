@@ -4,6 +4,7 @@ import { keymap } from '../../../lib/page/keymap';
 import { Words } from '../../../lib/page/name';
 import { tip } from '../../../lib/page/tips';
 import { VirtualRows } from '../../../lib/page/virtualRows';
+import { maxImageSize } from '../../../lib/shared/images';
 import { clicked } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 import { useShell } from '../../../shell/page/store';
@@ -15,6 +16,7 @@ import {
   type DatePlanItem,
 } from '../shared/changeFiles';
 import { displayDateTextOf } from '../shared/dateParts';
+import type { ImagePlanItem } from '../shared/imagePlan';
 import { relativeDirOf, type RenamePlanItem } from '../shared/renamePlan';
 import { shareOf } from './sideShare';
 import { useCommander, useCommanderActions } from './store';
@@ -201,20 +203,143 @@ function AttributeTargetCell({
   return <span className="change-cell-changed">{summary}</span>;
 }
 
+function ImageTargetCell({
+  item,
+  platform,
+}: {
+  readonly item: ImagePlanItem;
+  readonly platform: string | undefined;
+}) {
+  const { commander } = strings;
+  if (item.status === 'loading') {
+    return (
+      <span className="change-cell-unchanged">
+        {commander.changeLoadingMedia}
+      </span>
+    );
+  }
+  if (item.status === 'folder') {
+    return (
+      <span className="change-cell-unchanged">
+        {commander.changeImageFolder}
+      </span>
+    );
+  }
+  if (item.status === 'symlink') {
+    return (
+      <span className="change-status-warning">
+        {commander.changeImageSymlink}
+      </span>
+    );
+  }
+  if (item.status === 'unsupported') {
+    return (
+      <span className="change-status-warning">
+        {commander.changeImageUnsupported}
+      </span>
+    );
+  }
+  if (item.status === 'animated') {
+    return (
+      <span className="change-status-warning">
+        {commander.changeImageAnimated}
+      </span>
+    );
+  }
+  if (item.status === 'tooLarge') {
+    return (
+      <span className="change-status-warning">
+        {commander.changeImageTooLarge(maxImageSize / 1024 / 1024)}
+      </span>
+    );
+  }
+  if (item.status === 'invalidSize') {
+    return (
+      <span className="change-status-error">
+        {commander.changeImageInvalidSize}
+      </span>
+    );
+  }
+  if (item.status === 'invalidSuffix') {
+    return (
+      <span className="change-status-error">
+        {item.problem !== undefined ? (
+          <Words>{item.problem}</Words>
+        ) : (
+          commander.changeImageInvalidSuffix
+        )}
+      </span>
+    );
+  }
+  if (item.status === 'duplicate' || item.status === 'exists') {
+    return (
+      <span className="change-status-error">
+        <RelativeName
+          relative={item.targetRelative}
+          name={item.targetName}
+          platform={platform}
+        />
+        <span className="change-badge">
+          {item.status === 'duplicate'
+            ? commander.changeImageDuplicate
+            : commander.changeImageExists}
+        </span>
+      </span>
+    );
+  }
+  if (item.status === 'unchanged' && item.targetSize !== undefined) {
+    return (
+      <span className="change-cell-unchanged">
+        {commander.changeImageUnchanged(
+          item.targetSize.width,
+          item.targetSize.height,
+        )}
+      </span>
+    );
+  }
+  if (item.targetSize === undefined || item.targetMime === undefined) {
+    return null;
+  }
+  const detail = commander.changeImageTargetDetail(
+    item.targetSize.width,
+    item.targetSize.height,
+    commander.changeImageMimeNames[item.targetMime],
+    item.quality,
+  );
+  return (
+    <span className="change-cell-changed">
+      {!item.samePath && (
+        <RelativeName
+          relative={item.targetRelative}
+          name={item.targetName}
+          platform={platform}
+        />
+      )}
+      <span className={!item.samePath ? 'change-badge' : undefined}>
+        {detail}
+      </span>
+    </span>
+  );
+}
+
 export function ChangeFilesList({
   activeTab,
   items,
   renameItems,
   dateItems,
   attributeItems,
+  imageItems,
   mediaLoading,
+  disabled,
 }: {
   readonly activeTab: ChangeTab;
   readonly items: readonly ChangeFileInfo[];
   readonly renameItems: readonly RenamePlanItem[];
   readonly dateItems: readonly DatePlanItem[];
   readonly attributeItems: readonly AttributePlanItem[];
+  readonly imageItems: readonly ImagePlanItem[];
   readonly mediaLoading: boolean;
+  readonly disabled: boolean;
 }) {
   const tab = useCommander((state) => state.view.tab);
   const platform = useCommander((state) => state.view.platform);
@@ -290,15 +415,19 @@ export function ChangeFilesList({
           <button
             type="button"
             className="change-sort-button"
+            disabled={disabled}
             onClick={() => sortChangeItems('name')}
           >
-            {commander.changeCurrentName}
+            {activeTab === 'rename'
+              ? commander.changeCurrentName
+              : commander.changeName}
             {sortBy === 'name' ? sortGlyph : ''}
           </button>
-          {activeTab !== 'rename' && (
+          {(activeTab === 'dates' || activeTab === 'attributes') && (
             <button
               type="button"
               className="change-sort-button change-header-meta"
+              disabled={disabled}
               onClick={() =>
                 sortChangeItems(activeTab === 'dates' ? 'date' : 'flags')
               }
@@ -312,6 +441,28 @@ export function ChangeFilesList({
                 : ''}
             </button>
           )}
+          {activeTab === 'images' && (
+            <span className="change-header-meta change-image-meta-group">
+              <button
+                type="button"
+                className="change-sort-button change-image-size-col"
+                disabled={disabled}
+                onClick={() => sortChangeItems('size')}
+              >
+                {commander.changeCurrentImage}
+                {sortBy === 'size' ? sortGlyph : ''}
+              </button>
+              <button
+                type="button"
+                className="change-sort-button change-image-dims-col"
+                disabled={disabled}
+                onClick={() => sortChangeItems('dimensions')}
+              >
+                {commander.changeCurrentDimensions}
+                {sortBy === 'dimensions' ? sortGlyph : ''}
+              </button>
+            </span>
+          )}
         </div>
         <div className="change-header-cell">
           <span>
@@ -319,7 +470,9 @@ export function ChangeFilesList({
               ? commander.changeTargetName
               : activeTab === 'dates'
                 ? commander.changeNewDate
-                : commander.changeNewFlags}
+                : activeTab === 'attributes'
+                  ? commander.changeNewFlags
+                  : commander.changeImageResult}
           </span>
           {mediaLoading && (
             <span className="change-loading-badge">
@@ -354,6 +507,7 @@ export function ChangeFilesList({
             const renameItem = renameItems[index];
             const dateItem = dateItems[index];
             const attrItem = attributeItems[index];
+            const imageItem = imageItems[index];
             return (
               <div
                 className={`change-row${selected ? ' selected' : ''}`}
@@ -365,7 +519,7 @@ export function ChangeFilesList({
                     <button
                       type="button"
                       className="change-order-button"
-                      disabled={index === 0}
+                      disabled={disabled || index === 0}
                       aria-label={commander.changeMoveUp}
                       {...tip(commander.changeMoveUp)}
                       onClick={(event) => {
@@ -378,7 +532,7 @@ export function ChangeFilesList({
                     <button
                       type="button"
                       className="change-order-button"
-                      disabled={index === items.length - 1}
+                      disabled={disabled || index === items.length - 1}
                       aria-label={commander.changeMoveDown}
                       {...tip(commander.changeMoveDown)}
                       onClick={(event) => {
@@ -407,6 +561,19 @@ export function ChangeFilesList({
                         strings.symbols.dash}
                     </span>
                   )}
+                  {activeTab === 'images' && (
+                    <span className="change-cell-meta change-image-meta-group">
+                      <span className="change-image-size-col">
+                        {commander.changeImageBytes(file.size)}
+                      </span>
+                      <span className="change-image-dims-col">
+                        {commander.changeImageDimensions(
+                          imageItem?.sourceSize?.width,
+                          imageItem?.sourceSize?.height,
+                        )}
+                      </span>
+                    </span>
+                  )}
                 </div>
                 <div className="change-cell">
                   {activeTab === 'rename' && renameItem !== undefined && (
@@ -417,6 +584,9 @@ export function ChangeFilesList({
                   )}
                   {activeTab === 'attributes' && attrItem !== undefined && (
                     <AttributeTargetCell item={attrItem} platform={platform} />
+                  )}
+                  {activeTab === 'images' && imageItem !== undefined && (
+                    <ImageTargetCell item={imageItem} platform={platform} />
                   )}
                 </div>
               </div>

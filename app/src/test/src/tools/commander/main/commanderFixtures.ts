@@ -23,6 +23,7 @@ import type { Sentence } from '../../../../../lib/shared/sentences';
 import type { TransferCommand } from '../../../../../tools/commander/main/transferProtocol';
 import type { TransferListener } from '../../../../../tools/commander/main/transfers';
 import type { RenamePreset } from '../../../../../tools/commander/shared/changeFiles';
+import type { ImagePreset } from '../../../../../tools/commander/shared/imagePlan';
 import type { TransferPlan } from '../../../../../tools/commander/main/transfer';
 
 export type Listed = readonly Entry[] | Error | Promise<readonly Entry[]>;
@@ -91,6 +92,7 @@ export function commander(
     fileColors: [],
     bookmarks: [] as readonly string[],
     renamePresets: [] as readonly RenamePreset[],
+    imagePresets: [] as readonly ImagePreset[],
   };
   const thumbnails = new Map<string, Uint8Array>();
   const streamed = new Set<string>();
@@ -251,6 +253,11 @@ export function commander(
     saveRenamePresets: (presets) => {
       saved.push(presets);
       settings.renamePresets = presets;
+      return Promise.resolve();
+    },
+    saveImagePresets: (presets) => {
+      saved.push(presets);
+      settings.imagePresets = presets;
       return Promise.resolve();
     },
     store: state,

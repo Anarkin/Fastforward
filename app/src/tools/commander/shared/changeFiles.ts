@@ -38,7 +38,7 @@ import {
   type MediaInfo,
 } from './mediaTypes';
 
-export const changeTabs = ['rename', 'dates', 'attributes'] as const;
+export const changeTabs = ['rename', 'dates', 'attributes', 'images'] as const;
 
 export type ChangeTab = (typeof changeTabs)[number];
 
@@ -241,6 +241,7 @@ export interface ChangeFileInfo {
   readonly relative: string;
   readonly name: string;
   readonly folder: boolean;
+  readonly symlink?: boolean | undefined;
   readonly size?: number | undefined;
   readonly modified?: number | undefined;
   readonly created?: number | undefined;
@@ -344,7 +345,9 @@ export function planDateChanges(
     }
     const writeKind = file.media?.writeKind ?? 'none';
     const mediaWritable =
-      !file.folder && (writeKind === 'image' || writeKind === 'video');
+      !file.folder &&
+      file.symlink !== true &&
+      (writeKind === 'image' || writeKind === 'video');
     let computed: DateParts | undefined;
     let shiftAllowsMedia = true;
     if (action.kind === 'set') {

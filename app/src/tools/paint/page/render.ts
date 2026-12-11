@@ -1,5 +1,5 @@
 import { maxImageSize } from '../../../lib/shared/images';
-import { encodeBmp } from './bmp';
+import { encodeBmp } from '../../../lib/page/bmp';
 import { paintedAssetUrl } from '../shared/images';
 import {
   boxTextPadding,

@@ -11,6 +11,7 @@
     "src/shell/page/openingWorker.ts",
     "src/components/syntax/page/worker.ts",
     "src/tools/commander/page/thumbnailWorker.ts",
-    "src/tools/commander/page/flatWorker.ts"
+    "src/tools/commander/page/flatWorker.ts",
+    "src/tools/commander/page/imageResizeWorker.ts"
   ]
 }

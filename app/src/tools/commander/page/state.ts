@@ -11,10 +11,12 @@ import type { SortColumn } from '../shared/sorts';
 import type { ClashAnswer, TransferView } from '../shared/transfers';
 import type { KeptTyped } from '../../../lib/page/viewFocus';
 import type { ChangeTab, RenameConfig } from '../shared/changeFiles';
+import type { ImageConfig } from '../shared/imagePlan';
 import type { FlagChanges } from '../shared/mediaTypes';
 import type {
   ChangeDatesForm,
   ChangeFilesSession,
+  ChangeImageNumberText,
   ChangeRenameNumberText,
   ChangeSortBy,
 } from './changeFilesState';
@@ -366,6 +368,15 @@ export interface CommanderActions {
   readonly applyChangeDates: () => void;
   readonly updateChangeAttributes: (change: Partial<FlagChanges>) => void;
   readonly applyChangeAttributes: () => void;
+  readonly updateChangeImages: (change: Partial<ImageConfig>) => void;
+  readonly updateChangeImagesText: (
+    change: Partial<ChangeImageNumberText>,
+  ) => void;
+  readonly resetChangeImages: () => void;
+  readonly applyChangeImages: () => void;
+  readonly askSaveImagePreset: () => void;
+  readonly saveImagePreset: (name: string) => void;
+  readonly removeImagePreset: (name: string) => void;
   readonly stopChangeFiles: () => void;
   readonly reorderChangeItem: (from: number, to: number) => void;
   readonly sortChangeItems: (by: Exclude<ChangeSortBy, 'none'>) => void;

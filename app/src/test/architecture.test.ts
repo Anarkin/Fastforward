@@ -618,6 +618,7 @@ suite('Architecture', () => {
         'lib/page/searchBar.tsx',
         'components/editing/page/findBar.tsx',
         'tools/commander/page/changeDatesControls.tsx',
+        'tools/commander/page/changeImagesControls.tsx',
         'tools/commander/page/changeRenameControls.tsx',
         'tools/commander/page/packPopup.tsx',
         'tools/commander/page/searchPopup.tsx',

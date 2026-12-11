@@ -73,6 +73,7 @@ export const sortedBy = (
   fileColors,
   bookmarks,
   renamePresets: [],
+  imagePresets: [],
 });
 
 export const folderEntry = (name: string) => entry(name, { folder: true });

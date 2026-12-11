@@ -553,7 +553,8 @@ export const strings = {
       'Stop reading the folders of the side listed flat, searching them, or counting the sizes of its folders',
     countSizes: 'Count the sizes of the folders of the side',
     changeFiles:
-      'Open Change files to batch-rename or edit dates and attributes of marked items',
+      'Open Change files to batch-rename, edit dates and attributes, or resize marked images',
+    changeFilesTab: 'Switch between tabs in Change files',
   },
   shortcuts: {
     title: 'Shortcuts',
@@ -1758,6 +1759,7 @@ export const strings = {
       rename: 'Rename',
       dates: 'Dates',
       attributes: 'Attributes',
+      images: 'Images',
     },
     changeNewName: 'New name',
     changeFindPlaceholder: 'Find text or regex…',
@@ -1816,6 +1818,7 @@ export const strings = {
       first: 'First letter',
       title: 'Title Case',
     },
+    changeName: 'Name',
     changeCurrentName: 'Current name',
     changeTargetName: 'New name',
     changeCurrentDate: 'Current date',
@@ -1909,7 +1912,7 @@ export const strings = {
     changeFlagSummaryUnchanged: (summary: string) => `${summary} (unchanged)`,
     changeStop: 'Stop',
     changeProgressText: (done: number, total: number, current: string) =>
-      `Updating ${done + 1} of ${total}: ${current}`,
+      `Updating ${Math.min(done + 1, Math.max(1, total))} of ${total}: ${current}`,
     changeRenamedCount: (count: number) =>
       count === 1 ? 'Renamed 1 item.' : `Renamed ${count} items.`,
     changeRenamePartial: (done: number, failed: number) =>
@@ -1950,6 +1953,200 @@ export const strings = {
         : `Updated attributes on ${count} items.`,
     changeAttributesPartial: (done: number, failed: number) =>
       `Updated attributes on ${done} items; ${failed} failed.`,
+    changeImageSize: 'Size',
+    changeImageModes: {
+      fit: 'Fit',
+      percent: 'Percent',
+      keepSize: 'Keep size',
+    },
+    changeImageWidthLabel: 'Maximum width in pixels',
+    changeImageHeightLabel: 'Maximum height in pixels',
+    changeImagePercentLabel: 'Scale percentage',
+    changeImagePixelsUnit: 'px',
+    changeImagePercentUnit: '%',
+    changeImageFormat: 'Format',
+    changeImageFormats: {
+      keep: 'Keep',
+      jpeg: 'JPEG',
+      webp: 'WebP',
+      png: 'PNG',
+    },
+    changeImageQuality: 'Quality',
+    changeImageOutput: 'Output',
+    changeImageOutputs: {
+      overwrite: 'Overwrite',
+      copy: 'Save copy',
+    },
+    changeImageSuffix: 'Suffix',
+    changeImageOptions: 'Options',
+    changeImageDontEnlarge: "Don't enlarge",
+    changeImageDontEnlargeTip:
+      'Keep original dimensions when an image already fits inside the target size',
+    changeImageIgnoreOrientation: 'Ignore orientation',
+    changeImageIgnoreOrientationTip:
+      'Swap target width and height to match portrait or landscape photos',
+    changeImageKeepMetadata: 'Keep metadata',
+    changeImageKeepMetadataTip:
+      'Preserve EXIF, XMP, and IPTC metadata such as date taken, camera, and GPS',
+    changeImageKeepDates: 'Keep dates',
+    changeImageKeepDatesTip:
+      'Preserve the original file modified date and Windows created date',
+    changeCurrentImage: 'Size',
+    changeCurrentDimensions: 'Dimensions',
+    changeImageResult: 'Result',
+    changeImageBytes: (bytes: number | undefined) =>
+      bytes === undefined ? '' : fileSize(bytes),
+    changeImageDimensions: (
+      width: number | undefined,
+      height: number | undefined,
+    ) =>
+      width !== undefined && height !== undefined ? `${width} × ${height}` : '',
+    changeImageMimeNames: {
+      'image/jpeg': 'JPEG',
+      'image/webp': 'WebP',
+      'image/png': 'PNG',
+      'image/bmp': 'BMP',
+    },
+    changeImageTargetDetail: (
+      width: number,
+      height: number,
+      formatLabel: string,
+      quality: number | undefined,
+    ) => {
+      const format =
+        quality === undefined ? formatLabel : `${formatLabel} ${quality}%`;
+      return `${width} × ${height} · ${format}`;
+    },
+    changeImageUnchanged: (width: number, height: number) =>
+      `${width} × ${height} (unchanged)`,
+    changeImageFolder: 'Folder (skipped)',
+    changeImageSymlink: 'Symbolic link (skipped)',
+    changeImageUnsupported: 'Not a supported image (skipped)',
+    changeImageAnimated: 'Animated image (skipped)',
+    changeImageTooLarge: (megabytes: number) =>
+      `Over ${megabytes} MB (skipped)`,
+    changeImageInvalidSize: 'Invalid target size',
+    changeImageInvalidSuffix: 'Invalid copy suffix',
+    changeImageExists: 'Target file already exists',
+    changeImageDuplicate: 'Duplicate target name',
+    changeImageAutoPlaceholder: 'auto',
+    changeImageInvalidQuality: 'Invalid quality (1–100)',
+    changeImageSummary: (
+      total: number,
+      processCount: number,
+      skippedCount: number,
+      errorCount: number,
+      loadingCount = 0,
+    ) => {
+      const parts = [total === 1 ? '1 item' : `${total} items`];
+      if (loadingCount > 0) {
+        parts.push('reading metadata…');
+      } else {
+        parts.push(`${processCount} to process`);
+      }
+      if (skippedCount > 0) {
+        parts.push(`${skippedCount} skipped`);
+      }
+      if (errorCount > 0) {
+        parts.push(errorCount === 1 ? '1 error' : `${errorCount} errors`);
+      }
+      return parts.join(' · ');
+    },
+    changeApplyImages: (count: number, copy: boolean, keepSize = false) =>
+      copy
+        ? count === 1
+          ? 'Save 1 copy'
+          : `Save ${count} copies`
+        : keepSize
+          ? count === 1
+            ? 'Process 1 image'
+            : `Process ${count} images`
+          : count === 1
+            ? 'Resize 1 image'
+            : `Resize ${count} images`,
+    changeImagesCount: (
+      count: number,
+      beforeBytes: number,
+      afterBytes: number,
+      copy = false,
+    ) => {
+      if (copy) {
+        return count === 1
+          ? `Saved 1 copy (${fileSize(afterBytes)}).`
+          : `Saved ${count} copies (${fileSize(afterBytes)}).`;
+      }
+      const head = count === 1 ? 'Resized 1 image' : `Resized ${count} images`;
+      const saved = beforeBytes - afterBytes;
+      if (saved > 0) {
+        return `${head} (${fileSize(beforeBytes)} → ${fileSize(afterBytes)}, saved ${fileSize(saved)}).`;
+      }
+      return `${head} (${fileSize(beforeBytes)} → ${fileSize(afterBytes)}).`;
+    },
+    changeImagesDateWarning: (
+      count: number,
+      dateFailures: number,
+      copy = false,
+    ) => {
+      const head = copy
+        ? count === 1
+          ? 'Saved 1 copy'
+          : `Saved ${count} copies`
+        : count === 1
+          ? 'Resized 1 image'
+          : `Resized ${count} images`;
+      return `${head}; could not restore dates on ${dateFailures}.`;
+    },
+    changeImagesPartial: (done: number, failed: number, copy = false) =>
+      copy
+        ? `Saved ${done} ${done === 1 ? 'copy' : 'copies'}; ${failed} failed.`
+        : `Resized ${done} ${done === 1 ? 'image' : 'images'}; ${failed} failed.`,
+    changeImagesStranded: (
+      done: number,
+      failed: number,
+      kept: readonly string[],
+    ) =>
+      kept.length === 1
+        ? sentence`Resized ${String(done)} ${done === 1 ? 'image' : 'images'}; ${String(failed)} failed. Kept as ${namedItem(kept[0])}.`
+        : sentence`Resized ${String(done)} ${done === 1 ? 'image' : 'images'}; ${String(failed)} failed. Kept ${String(kept.length)} files, including ${namedItem(kept[0])}.`,
+    changeImagesStopped: (done: number, failed = 0, copy = false) => {
+      const action = copy
+        ? done === 1
+          ? 'saving 1 copy'
+          : `saving ${done} copies`
+        : done === 1
+          ? 'resizing 1 image'
+          : `resizing ${done} images`;
+      return failed > 0
+        ? `Stopped after ${action}; ${failed} failed.`
+        : `Stopped after ${action}.`;
+    },
+    changeImagePresetDetail: (
+      mode: 'fit' | 'percent' | 'keepSize',
+      width: number | undefined,
+      height: number | undefined,
+      percent: number,
+      format: 'keep' | 'jpeg' | 'webp' | 'png',
+      quality: number,
+      outputMode: 'overwrite' | 'copy' = 'overwrite',
+    ) => {
+      const size =
+        mode === 'fit'
+          ? `${width ?? 'auto'}×${height ?? 'auto'}`
+          : mode === 'percent'
+            ? `${percent}%`
+            : 'Keep size';
+      const fmtLabel =
+        format === 'keep'
+          ? 'Keep'
+          : format === 'jpeg'
+            ? 'JPEG'
+            : format === 'webp'
+              ? 'WebP'
+              : 'PNG';
+      const fmt = format === 'png' ? fmtLabel : `${fmtLabel} ${quality}%`;
+      const out = outputMode === 'copy' ? ', Save copy' : ', Overwrite';
+      return `${size}, ${fmt}${out}`;
+    },
     changeMoveUp: 'Move up',
     changeMoveDown: 'Move down',
     changeClose: 'Close',

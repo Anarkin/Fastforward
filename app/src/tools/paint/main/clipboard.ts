@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { matchesImageFormat } from '../../../lib/main/imageFormat';
 import { reasonOf } from '../../../lib/main/reasons';
 import { maxImageSize } from '../../../lib/shared/images';
 import { isPaintFile } from '../../../lib/shared/paintFiles';
@@ -10,7 +11,6 @@ import {
   type Tab,
 } from '../../../shell/main/toolContract';
 import {
-  matchesImageFormat,
   readBoundedImageFile,
   type HeldCapture,
   type PaintAccess,

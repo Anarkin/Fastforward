@@ -203,6 +203,7 @@ async function writtenInPlace(
   stat: Stats,
   bytes: Uint8Array,
   saving: Saving,
+  beside?: string,
 ): Promise<Saved> {
   const more = bytes.length - stat.size;
   if (
@@ -212,12 +213,20 @@ async function writtenInPlace(
     throw new NoRoomToSave(target);
   }
   const handle = await fs.promises.open(target, 'r+');
+  let failed = false;
   try {
     await writeAll(handle, bytes);
     await handle.truncate(bytes.length);
     await handle.sync();
+  } catch (error) {
+    failed = true;
+    throw beside === undefined ? error : new KeptBeside(beside, error);
   } finally {
-    await handle.close();
+    if (failed) {
+      await handle.close().catch(() => undefined);
+    } else {
+      await handle.close();
+    }
   }
   return 'inPlace';
 }
@@ -271,8 +280,20 @@ async function replaced(
       if (!(await stillThere(target))) {
         return await inPlaceOfMoved(target, beside, saving);
       }
-      await fs.promises.rm(beside, { force: true });
-      return await writtenInPlace(target, stat, bytes, saving);
+      await saving.beforeCommit?.(target);
+      const current = await statOf(target);
+      if (current === undefined) {
+        return await inPlaceOfMoved(target, beside, saving);
+      }
+      const saved = await writtenInPlace(
+        target,
+        current,
+        bytes,
+        saving,
+        beside,
+      );
+      await fs.promises.rm(beside, { force: true }).catch(() => undefined);
+      return saved;
     }
     await renamed(beside, target, saving);
     return 'replaced';

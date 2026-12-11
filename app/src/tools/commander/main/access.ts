@@ -1,3 +1,4 @@
+import type { Saving } from '../../../lib/main/fileSaving';
 import type { DriveSpace } from '../shared/protocol';
 import type { Page } from '../../../shell/main/toolContract';
 import type { PatternSearch } from '../../../lib/main/patternSearch';
@@ -20,6 +21,7 @@ import type { SearchWalker } from './searchWalk';
 import type { Thumbnails } from './thumbnailServing';
 import type { Stock } from './originals';
 import type { RenamePreset } from '../shared/changeFiles';
+import type { ImagePreset } from '../shared/imagePlan';
 import type { MediaMetadataAccess } from './mediaMetadata';
 
 export interface CommanderAccess {
@@ -33,6 +35,14 @@ export interface CommanderAccess {
   readonly saveRenamePresets?: (
     presets: readonly RenamePreset[],
   ) => Promise<void>;
+  readonly saveImagePresets?: (
+    presets: readonly ImagePreset[],
+  ) => Promise<void>;
+  readonly saveFile?: (
+    file: string,
+    bytes: Uint8Array,
+    saving?: Saving,
+  ) => Promise<unknown>;
   readonly mediaMetadata?: MediaMetadataAccess;
   readonly store: Store;
   readonly thumbnails: Thumbnails;

@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import type { Sorts } from '../../../../../tools/commander/shared/sorts';
 import { defaultRenameConfig } from '../../../../../tools/commander/shared/changeFiles';
+import { defaultImageConfig } from '../../../../../tools/commander/shared/imagePlan';
 import { commanderToHostDecoder } from '../../../../../tools/commander/shared/protocol';
 import { commander, tab, forged } from './commanderFixtures';
 import { CommanderPage } from './fakePage';
@@ -156,6 +157,7 @@ suite('Commander tool', () => {
       fileColors: [],
       bookmarks: [],
       renamePresets: [],
+      imagePresets: [],
     });
   });
 
@@ -239,6 +241,71 @@ suite('Commander tool', () => {
     assert.deepStrictEqual(page.of('settings').at(-1)?.renamePresets, []);
     tool.reloadSettings();
     assert.deepStrictEqual(other.of('settings').at(-1)?.renamePresets, []);
+  });
+
+  test('saves, updates, and removes Change Files image presets and validates image IPC payloads', async () => {
+    const { tool, page, pages, send, saved } = commander({});
+    const other = new CommanderPage();
+    pages.push(other);
+    tool.ready(page);
+    tool.ready(other);
+
+    const photoPreset = {
+      name: 'iPhone 4K',
+      ...defaultImageConfig,
+      quality: 66,
+    };
+    await send({ type: 'saveImagePreset', preset: photoPreset });
+    assert.strictEqual(saved.length, 1);
+    assert.deepStrictEqual(page.of('settings').at(-1)?.imagePresets, [
+      photoPreset,
+    ]);
+    tool.reloadSettings();
+    assert.deepStrictEqual(other.of('settings').at(-1)?.imagePresets, [
+      photoPreset,
+    ]);
+
+    const updatedPreset = {
+      ...photoPreset,
+      name: '  iphone 4k  ',
+      quality: 75,
+    };
+    await send({ type: 'saveImagePreset', preset: updatedPreset });
+    assert.deepStrictEqual(page.of('settings').at(-1)?.imagePresets, [
+      { ...updatedPreset, name: 'iphone 4k' },
+    ]);
+
+    await send({ type: 'removeImagePreset', name: 'iPhone 4K' });
+    assert.deepStrictEqual(page.of('settings').at(-1)?.imagePresets, []);
+
+    assert.strictEqual(
+      commanderToHostDecoder.decode({
+        type: 'applyChangeImages',
+        tab: 't1',
+        relatives: ['a.jpg'],
+        config: { ...defaultImageConfig, quality: 101 },
+      }),
+      undefined,
+    );
+    assert.strictEqual(
+      commanderToHostDecoder.decode({
+        type: 'changeImageRendered',
+        tab: 't1',
+        requestId: 'r1',
+        ok: false,
+        error: 'x'.repeat(1025),
+      }),
+      undefined,
+    );
+    assert.ok(
+      commanderToHostDecoder.decode({
+        type: 'changeImageRendered',
+        tab: 't1',
+        requestId: 'r1',
+        ok: false,
+        error: 'x'.repeat(1024),
+      }) !== undefined,
+    );
   });
 
   test('tells every window the settings once they change', () => {

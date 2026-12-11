@@ -38,6 +38,13 @@ import {
   type RenamePair,
   type RenamePreset,
 } from './changeFiles';
+import {
+  imageConfigSchema,
+  imagePresetSchema,
+  type ImageConfig,
+  type ImageOutputMime,
+  type ImagePreset,
+} from './imagePlan';
 import type { MediaInfo } from './mediaTypes';
 
 export const viewVersion = 1;
@@ -132,6 +139,8 @@ export interface FlatProgress {
 }
 
 export const parentFolder = '..';
+
+export const maxImageRenderErrorLength = 1024;
 
 export const commanderToHostDecoder = tagged(
   'type',
@@ -276,9 +285,25 @@ export const commanderToHostDecoder = tagged(
     relatives: namesSchema,
     changes: flagChangesSchema,
   }),
+  typed('applyChangeImages', {
+    tab: text(),
+    relatives: namesSchema,
+    config: imageConfigSchema,
+  }),
+  typed('changeImageRendered', {
+    tab: text(),
+    requestId: text({ max: 120 }),
+    ok: flag(),
+    bytes: optional(bytes()),
+    width: optional(count({ integer: true, min: 1 })),
+    height: optional(count({ integer: true, min: 1 })),
+    error: optional(text({ max: maxImageRenderErrorLength })),
+  }),
   typed('stopChangeFiles', { tab: text() }),
   typed('saveRenamePreset', { preset: renamePresetSchema }),
   typed('removeRenamePreset', { name: text({ max: 120 }) }),
+  typed('saveImagePreset', { preset: imagePresetSchema }),
+  typed('removeImagePreset', { name: text({ max: 120 }) }),
 );
 
 export type CommanderToHost = Decoded<typeof commanderToHostDecoder>;
@@ -319,6 +344,7 @@ export type CommanderToWebview =
       readonly fileColors: readonly FileColor[];
       readonly bookmarks: readonly string[];
       readonly renamePresets: readonly RenamePreset[];
+      readonly imagePresets: readonly ImagePreset[];
       readonly gitMissing?: true;
     }
   | { readonly type: 'drives'; readonly drives: readonly string[] }
@@ -442,7 +468,10 @@ export type CommanderToWebview =
       readonly folder: string;
       readonly initialTab: ChangeTab;
       readonly items: readonly ChangeFileInfo[];
+      readonly existingRelatives?: readonly string[];
       readonly recent: readonly RenameConfig[];
+      readonly recentImages?: readonly ImageConfig[];
+      readonly lastImageConfig?: ImageConfig | undefined;
       readonly canUndo: boolean;
       readonly mediaLoading: boolean;
       readonly progress?: ChangeProgress | undefined;
@@ -457,7 +486,10 @@ export type CommanderToWebview =
       readonly type: 'changeFilesUpdated';
       readonly tab: string;
       readonly items: readonly ChangeFileInfo[];
+      readonly existingRelatives?: readonly string[];
       readonly recent: readonly RenameConfig[];
+      readonly recentImages?: readonly ImageConfig[];
+      readonly lastImageConfig?: ImageConfig | undefined;
       readonly canUndo: boolean;
       readonly renamed?: readonly RenamePair[];
     }
@@ -465,6 +497,19 @@ export type CommanderToWebview =
       readonly type: 'changeFilesProgress';
       readonly tab: string;
       readonly progress: ChangeProgress | undefined;
+    }
+  | {
+      readonly type: 'changeImageRenderRequest';
+      readonly tab: string;
+      readonly requestId: string;
+      readonly url: string;
+      readonly expectedSourceWidth: number;
+      readonly expectedSourceHeight: number;
+      readonly sourceOrientation?: number | undefined;
+      readonly targetWidth: number;
+      readonly targetHeight: number;
+      readonly mimeType: ImageOutputMime;
+      readonly quality?: number | undefined;
     }
   | {
       readonly type: 'changeFilesClosed';

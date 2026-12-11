@@ -12,5 +12,11 @@ export interface MediaMetadataAccess {
     fallbackOffsetMinutes: number,
     signal?: AbortSignal,
   ) => Promise<void>;
+  readonly copyMetadata?: (
+    source: string,
+    target: string,
+    size: { readonly width: number; readonly height: number },
+    signal?: AbortSignal,
+  ) => Promise<void>;
   readonly dispose?: () => Promise<void>;
 }

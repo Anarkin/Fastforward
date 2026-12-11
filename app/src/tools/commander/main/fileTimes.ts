@@ -1,4 +1,5 @@
 import * as path from 'node:path';
+import { heldRetries } from '../../../lib/main/fileSaving';
 import { fs } from '../../../lib/main/files';
 import { loadKoffi, unpackedKoffi } from '../../../lib/main/unpacked';
 import {
@@ -102,15 +103,25 @@ export async function setFileTimes(
   if (process.platform === 'win32') {
     const api = windowsTimeApi();
     if (api !== undefined) {
-      const handle = api.createFile(
-        path.toNamespacedPath(file),
-        fileWriteAttributes,
-        shareAll,
-        null,
-        openExisting,
-        backupSemantics | openReparsePointFlag,
-        null,
-      );
+      const openHandle = () =>
+        api.createFile(
+          path.toNamespacedPath(file),
+          fileWriteAttributes,
+          shareAll,
+          null,
+          openExisting,
+          backupSemantics | openReparsePointFlag,
+          null,
+        );
+      let handle = openHandle();
+      for (
+        let i = 0;
+        isInvalidHandle(handle, api) && i < heldRetries.length;
+        i++
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, heldRetries[i]));
+        handle = openHandle();
+      }
       if (isInvalidHandle(handle, api)) {
         throw new Error(
           `Could not open ${path.basename(file)} to set file times.`,

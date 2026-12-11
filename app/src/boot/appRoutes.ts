@@ -5,6 +5,7 @@ import { viewedFileRoute } from '../tools/viewer/shared/files';
 import { webImageRoute } from '../tools/viewer/shared/webImages';
 import type { ViewerTool } from '../tools/viewer/main/tool';
 import { iconRoute } from '../tools/commander/shared/icons';
+import { changeImageRoute } from '../tools/commander/shared/imagePlan';
 import { thumbnailRoute } from '../tools/commander/shared/thumbnails';
 import type { CommanderTool } from '../tools/commander/main/tool';
 import type { GitTool } from '../tools/git/main/tool';
@@ -19,7 +20,7 @@ import { appFile } from './files';
 
 export interface RoutedTools {
   readonly git: Pick<GitTool, 'image'>;
-  readonly commander: Pick<CommanderTool, 'icon' | 'thumbnail'>;
+  readonly commander: Pick<CommanderTool, 'icon' | 'thumbnail' | 'changeImage'>;
   readonly viewer: Pick<ViewerTool, 'file' | 'webImage'>;
   readonly diff: Pick<DiffTool, 'image'>;
   readonly http: Pick<HttpTool, 'responsePreview'>;
@@ -71,6 +72,11 @@ export function appRoutes(
     if (url.pathname === thumbnailRoute) {
       return tools
         .then(({ commander }) => commander.thumbnail(url))
+        .then(servedFile);
+    }
+    if (url.pathname === changeImageRoute) {
+      return tools
+        .then(({ commander }) => commander.changeImage(url))
         .then(servedFile);
     }
     if (url.pathname === viewedFileRoute) {

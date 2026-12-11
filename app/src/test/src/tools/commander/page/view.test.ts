@@ -198,6 +198,7 @@ suite('Commander view', () => {
         fileColors: [],
         bookmarks: [],
         renamePresets: [],
+        imagePresets: [],
       },
     );
 

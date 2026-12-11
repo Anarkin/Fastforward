@@ -154,6 +154,12 @@ export const commanderKeymap = {
   changeFiles: bind('Operations', strings.actions.changeFiles, {
     'Ctrl+M': true,
   }),
+  changeFilesTab: bind(
+    undefined,
+    strings.actions.changeFilesTab,
+    { 'Ctrl+Tab': 1, 'Ctrl+Shift+Tab': -1 } as const,
+    { repeats: true, fields: true },
+  ),
   copyAs: bind('Operations', strings.actions.copyAs, { 'Shift+F5': true }),
   newFolder: bind('Operations', strings.actions.newFolder, { F7: true }),
   newFile: bind('Operations', strings.actions.newFile, { 'Shift+F4': true }),

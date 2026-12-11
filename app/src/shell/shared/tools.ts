@@ -39,6 +39,12 @@ import {
   storedPresetSchema,
   type RenamePreset,
 } from '../../tools/commander/shared/changeFiles';
+import {
+  imagePresetListSchema,
+  normalizeImagePreset,
+  storedImagePresetSchema,
+  type ImagePreset,
+} from '../../tools/commander/shared/imagePlan';
 import { type CommanderSettings } from '../../tools/commander/shared/settings';
 import { fileColorProblems } from '../../tools/commander/shared/fileColors';
 import {
@@ -356,6 +362,36 @@ function parseRenamePresets(
     : { ok: true, value: normalized };
 }
 
+function parseImagePresets(
+  value: unknown,
+  name: string,
+): ToolSettingParseResult {
+  if (!Array.isArray(value)) {
+    return {
+      ok: false,
+      problems: [strings.settings.shouldBeListOf.object(name)],
+    };
+  }
+  const normalized: ImagePreset[] = [];
+  const problems: Sentence[] = [];
+  for (const [index, item] of value.entries()) {
+    const itemName = `${name}[${index}]`;
+    if (!isRecord(item)) {
+      problems.push(strings.settings.shouldBe.object(itemName));
+      continue;
+    }
+    const decoded = storedImagePresetSchema.decode(item);
+    if (decoded === undefined) {
+      problems.push(strings.settings.notValid(itemName));
+    } else {
+      normalized.push(normalizeImagePreset(decoded));
+    }
+  }
+  return problems.length > 0
+    ? { ok: false, problems }
+    : { ok: true, value: normalized };
+}
+
 function parseGitColumnWidths(
   value: unknown,
   name: string,
@@ -378,6 +414,7 @@ function parseGitColumnWidths(
 export const toolSettingParsers: ReadonlyMap<string, ToolSettingParser> =
   new Map<string, ToolSettingParser>([
     ['tools.commander.renamePresets', { parse: parseRenamePresets }],
+    ['tools.commander.imagePresets', { parse: parseImagePresets }],
     ['tools.git.columnWidths', { parse: parseGitColumnWidths }],
   ] satisfies readonly (readonly [ToolSettingPath, ToolSettingParser])[]);
 
@@ -438,6 +475,19 @@ const renamePresetsSettingSchema: Schema<readonly RenamePreset[]> = {
   encode: (value) => renamePresetListSchema.encode(value),
 };
 
+const imagePresetsSettingSchema: Schema<readonly ImagePreset[]> = {
+  decode: (value) =>
+    imagePresetListSchema.decode(value)?.map(normalizeImagePreset),
+  encode: (value) =>
+    imagePresetListSchema.encode(
+      value.map(({ width, height, ...rest }) => ({
+        ...rest,
+        ...(width !== undefined && { width }),
+        ...(height !== undefined && { height }),
+      })),
+    ),
+};
+
 export function toolSettingsSchema(
   cssValue: Schema<string>,
 ): Schema<ToolSettings> {
@@ -481,6 +531,7 @@ export function toolSettingsSchema(
           fileColors: list(fileColorSchema, { whole: true }),
           bookmarks: stringList,
           renamePresets: renamePresetsSettingSchema,
+          imagePresets: imagePresetsSettingSchema,
           colors,
         },
         { strict: true },

@@ -5,7 +5,7 @@ import type {
   ImageObject,
   PencilObject,
 } from '../../../../../tools/paint/shared/objects';
-import { encodeBmp } from '../../../../../tools/paint/page/bmp';
+import { encodeBmp } from '../../../../../lib/page/bmp';
 import {
   fitBoxSize,
   needsPngTranscode,

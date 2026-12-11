@@ -1,4 +1,7 @@
+import { randomBytes } from 'node:crypto';
+import * as os from 'node:os';
 import * as path from 'node:path';
+import { fs } from '../../../lib/main/files';
 import { isRecord } from '../../../lib/shared/objects';
 import {
   datePartsOfTimestamp,
@@ -43,6 +46,14 @@ const readTags = [
   '-ImageHeight',
   '-ExifImageWidth',
   '-ExifImageHeight',
+  '-IFD0:Orientation#',
+  '-QuickTime:Rotation#',
+  '-GIF:FrameCount',
+  '-PNG:AnimationFrames',
+  '-RIFF:WebP_Flags#',
+  '-RIFF:AnimationLoopCount',
+  '-QuickTime:MajorBrand#',
+  '-QuickTime:CompatibleBrands#',
 ] as const;
 
 const batchLimit = 200;
@@ -78,7 +89,10 @@ function dimensionOf(
     }
   }
   for (const [key, value] of Object.entries(record)) {
-    if (suffixes.some((suffix) => key.endsWith(suffix))) {
+    if (
+      !key.startsWith('IFD1:') &&
+      suffixes.some((suffix) => key.endsWith(suffix))
+    ) {
       const found = numberOf(value);
       if (found !== undefined) {
         return found;
@@ -86,6 +100,72 @@ function dimensionOf(
     }
   }
   return undefined;
+}
+
+const avifIrotToExif: Readonly<Record<number, number>> = {
+  0: 1,
+  1: 8,
+  2: 3,
+  3: 6,
+};
+
+function orientationOf(
+  record: Readonly<Record<string, unknown>>,
+  file: string,
+): number | undefined {
+  if (/\.avif$/i.test(file)) {
+    const raw = record['QuickTime:Rotation'];
+    if (typeof raw === 'number' && Number.isInteger(raw)) {
+      return avifIrotToExif[raw];
+    }
+    return undefined;
+  }
+  const direct = numberOf(record['IFD0:Orientation']);
+  return direct !== undefined && direct >= 1 && direct <= 8
+    ? direct
+    : undefined;
+}
+
+function hasAvisBrand(value: unknown): boolean {
+  if (typeof value === 'string') {
+    return value.trim().toLowerCase() === 'avis';
+  }
+  if (Array.isArray(value)) {
+    return value.some(
+      (entry) =>
+        typeof entry === 'string' && entry.trim().toLowerCase() === 'avis',
+    );
+  }
+  return false;
+}
+
+function animatedOf(record: Readonly<Record<string, unknown>>): boolean {
+  const gifFrames = numberOf(record['GIF:FrameCount']);
+  if (gifFrames !== undefined && gifFrames > 1) {
+    return true;
+  }
+  const pngFrames = numberOf(record['PNG:AnimationFrames']);
+  if (pngFrames !== undefined && pngFrames > 1) {
+    return true;
+  }
+  const webpFlags = record['RIFF:WebP_Flags'];
+  if (
+    typeof webpFlags === 'number' &&
+    Number.isFinite(webpFlags) &&
+    (Math.trunc(webpFlags) & 2) !== 0
+  ) {
+    return true;
+  }
+  if (record['RIFF:AnimationLoopCount'] !== undefined) {
+    return true;
+  }
+  if (
+    hasAvisBrand(record['QuickTime:MajorBrand']) ||
+    hasAvisBrand(record['QuickTime:CompatibleBrands'])
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function stringOf(value: unknown): string | undefined {
@@ -162,7 +242,7 @@ function dateOfRecord(
 function resolvedKey(file: string, platform: NodeJS.Platform): string {
   const resolved = path.resolve(file);
   return platform === 'win32' || platform === 'darwin'
-    ? resolved.toLowerCase()
+    ? resolved.normalize('NFC').toLowerCase()
     : resolved;
 }
 
@@ -171,11 +251,11 @@ const widthKeys = [
   'RIFF:ImageWidth',
   'PNG:ImageWidth',
   'GIF:ImageWidth',
-  'IFD0:ImageWidth',
-  'ExifIFD:ExifImageWidth',
   'QuickTime:ImageWidth',
   'Track1:ImageWidth',
   'Matroska:ImageWidth',
+  'IFD0:ImageWidth',
+  'ExifIFD:ExifImageWidth',
 ] as const;
 
 const heightKeys = [
@@ -183,11 +263,11 @@ const heightKeys = [
   'RIFF:ImageHeight',
   'PNG:ImageHeight',
   'GIF:ImageHeight',
-  'IFD0:ImageHeight',
-  'ExifIFD:ExifImageHeight',
   'QuickTime:ImageHeight',
   'Track1:ImageHeight',
   'Matroska:ImageHeight',
+  'IFD0:ImageHeight',
+  'ExifIFD:ExifImageHeight',
 ] as const;
 
 function parseExifToolRecords(
@@ -237,12 +317,16 @@ function parseExifToolRecords(
       ':ImageHeight',
       ':ExifImageHeight',
     ]);
+    const orientation = orientationOf(entry, matched);
+    const animated = animatedOf(entry);
     result.set(matched, {
       writeKind,
       ...(date !== undefined && { date }),
       ...(camera !== undefined && { camera }),
       ...(width !== undefined && { width }),
       ...(height !== undefined && { height }),
+      ...(orientation !== undefined && { orientation }),
+      ...(animated && { animated: true }),
     });
   }
   return result;
@@ -306,6 +390,77 @@ function exifToolWriteArgs(
   throw new Error(`Media dates cannot be written to ${path.basename(file)}.`);
 }
 
+function exifToolCopyMetadataArgs(
+  source: string,
+  target: string,
+  size: { readonly width: number; readonly height: number },
+): readonly string[] {
+  const safeSource = safeExifToolPath(source);
+  if (safeSource === undefined) {
+    throw new Error(
+      `Filename contains characters ExifTool cannot read: ${path.basename(source)}.`,
+    );
+  }
+  const safeTarget = safeExifToolPath(target);
+  if (safeTarget === undefined) {
+    throw new Error(
+      `Filename contains characters ExifTool cannot read: ${path.basename(target)}.`,
+    );
+  }
+  return [
+    '-m',
+    '-overwrite_original',
+    '-TagsFromFile',
+    safeSource,
+    '-all:all',
+    '--Orientation',
+    '--IFD0:Orientation',
+    '--EXIF:Orientation',
+    '--IFD1:all',
+    '--ThumbnailImage',
+    '--PreviewImage',
+    '--JpgFromRaw',
+    '--OtherImage',
+    '--XMP:Thumbnails',
+    '--ICC_Profile',
+    '--ColorSpace',
+    '--InteropIndex',
+    '--ICCProfileName',
+    '--PNG:Gamma',
+    '--PNG:ProfileName',
+    '--PNG:SRGBRendering',
+    '--ImageWidth',
+    '--ImageHeight',
+    '--ExifImageWidth',
+    '--ExifImageHeight',
+    '-EXIF:Orientation#=1',
+    `-EXIF:ExifImageWidth=${Math.trunc(size.width)}`,
+    `-EXIF:ExifImageHeight=${Math.trunc(size.height)}`,
+    '-EXIF:ColorSpace#=1',
+    '-ICC_Profile=',
+    safeTarget,
+  ];
+}
+
+const exifToolFormatToken = /%[-+]?\d*[.:]?\d*[lu]?[dDfFeEtgso]/;
+
+async function stagePercentFreeSource(source: string): Promise<string> {
+  const tmpDir = os.tmpdir();
+  if (exifToolFormatToken.test(tmpDir)) {
+    throw new Error(
+      'Temporary directory path contains ExifTool format tokens.',
+    );
+  }
+  const rawExt = path.extname(source);
+  const safeExt = /^\.[a-z0-9]{1,8}$/i.test(rawExt) ? rawExt : '';
+  const staged = path.join(
+    tmpDir,
+    `exif-src-${randomBytes(8).toString('hex')}${safeExt}`,
+  );
+  await fs.promises.copyFile(source, staged);
+  return staged;
+}
+
 export function exifToolMetadata(
   client: ExifToolClient,
   platform: NodeJS.Platform = process.platform,
@@ -355,6 +510,34 @@ export function exifToolMetadata(
         const detail =
           errors.trim() || output.trim() || 'Could not update media date.';
         throw new Error(detail);
+      }
+    },
+    async copyMetadata(source, target, size, signal) {
+      const resolvedSource = path.resolve(source);
+      let stagedSource: string | undefined;
+      try {
+        const effectiveSource = exifToolFormatToken.test(resolvedSource)
+          ? (stagedSource = await stagePercentFreeSource(resolvedSource))
+          : resolvedSource;
+        const args = exifToolCopyMetadataArgs(effectiveSource, target, size);
+        const { output, errors } = await client.run(args, {
+          signal,
+          uninterruptible: true,
+        });
+        if (
+          /\b0 image files updated\b/i.test(output) ||
+          /\bError:/i.test(errors)
+        ) {
+          const detail =
+            errors.trim() || output.trim() || 'Could not copy image metadata.';
+          throw new Error(detail);
+        }
+      } finally {
+        if (stagedSource !== undefined) {
+          await fs.promises
+            .rm(stagedSource, { force: true, maxRetries: 5, retryDelay: 100 })
+            .catch(() => undefined);
+        }
       }
     },
     dispose: () => client.dispose(),

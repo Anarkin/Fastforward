@@ -237,6 +237,11 @@ export class CommanderMessages {
         return changeCommands.applyDates(page, message);
       case 'applyChangeAttributes':
         return changeCommands.applyAttributes(page, message);
+      case 'applyChangeImages':
+        return changeCommands.applyImages(page, message);
+      case 'changeImageRendered':
+        changeCommands.handleImageRendered(page, message);
+        return undefined;
       case 'stopChangeFiles':
         changeCommands.stop(page, message.tab);
         return undefined;
@@ -244,6 +249,10 @@ export class CommanderMessages {
         return settings.saveRenamePreset(page, message.preset);
       case 'removeRenamePreset':
         return settings.removeRenamePreset(page, message.name);
+      case 'saveImagePreset':
+        return settings.saveImagePreset(page, message.preset);
+      case 'removeImagePreset':
+        return settings.removeImagePreset(page, message.name);
       default:
         return message satisfies never;
     }

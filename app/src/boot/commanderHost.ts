@@ -1,3 +1,9 @@
+import {
+  heldRetries,
+  saveFile,
+  type ReplaceFile,
+  type Saving,
+} from '../lib/main/fileSaving';
 import { freeSpaceOf } from '../tools/commander/main/freeSpace';
 import type { Sentence } from '../lib/shared/sentences';
 import { fs } from '../lib/main/files';
@@ -94,6 +100,16 @@ export function commanderToolOf({
   const searchWalker = searchWorkers(dist, koffi);
   const windowsCom =
     koffi === undefined ? undefined : windowsComThread(dist, koffi);
+  let replaceFile: Promise<ReplaceFile> | undefined;
+  const replaceOnWindows = (): Promise<ReplaceFile> => {
+    replaceFile ??= import('./windowsReplaceFile')
+      .then(({ windowsReplaceFile }) => windowsReplaceFile())
+      .catch((error: unknown) => {
+        replaceFile = undefined;
+        throw error;
+      });
+    return replaceFile;
+  };
   if (windowsCom !== undefined) {
     app.once('will-quit', () => windowsCom.close());
     process.once('exit', () => windowsCom.close());
@@ -112,6 +128,20 @@ export function commanderToolOf({
       userSettings.setIn('commander', 'bookmarks', bookmarks),
     saveRenamePresets: (presets) =>
       userSettings.setIn('commander', 'renamePresets', presets),
+    saveImagePresets: (presets) =>
+      userSettings.setIn('commander', 'imagePresets', presets),
+    saveFile: async (file, bytes, saving?: Saving) =>
+      saveFile(
+        file,
+        bytes,
+        process.platform === 'win32'
+          ? {
+              ...saving,
+              replaceFile: await replaceOnWindows(),
+              heldRetries,
+            }
+          : saving,
+      ),
     mediaMetadata: exifToolMetadata(
       exifToolAt(
         exifToolProgram({

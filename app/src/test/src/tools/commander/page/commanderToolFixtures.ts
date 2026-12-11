@@ -20,6 +20,7 @@ export const commanderSettings: CommanderToWebview = {
   fileColors: [],
   bookmarks: [],
   renamePresets: [],
+  imagePresets: [],
 };
 
 export function listingOf(

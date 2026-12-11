@@ -101,6 +101,7 @@ export class CommanderTool implements Tool {
 
   ready(page: Page): void {
     this.passwords.cancelPasswords(page);
+    this.changeCommands.cancelPage(page);
     this.icons.forgetDropped();
     for (const pane of this.sides.allPanes()) {
       if (pane.flat !== undefined) {
@@ -181,6 +182,7 @@ export class CommanderTool implements Tool {
   hide(page: Page): void {
     if (page.disposed) {
       this.passwords.cancelPasswords(page);
+      this.changeCommands.cancelPage(page);
     }
     const shown = this.sides.shown.get(page);
     if (shown !== undefined) {
@@ -397,6 +399,10 @@ export class CommanderTool implements Tool {
 
   thumbnail(url: URL): Promise<Response> {
     return this.thumbnailServing.thumbnail(url);
+  }
+
+  changeImage(url: URL): Promise<Response> {
+    return this.changeCommands.serveImage(url);
   }
 
   private async start(tab: Tab, archive: string | undefined): Promise<Panes> {

@@ -44,6 +44,7 @@ export function webviewOptions(production: boolean): BuildOptions {
       openingWorker: 'src/shell/page/openingWorker.ts',
       syntaxWorker: 'src/components/syntax/page/worker.ts',
       thumbnailWorker: 'src/tools/commander/page/thumbnailWorker.ts',
+      imageResizeWorker: 'src/tools/commander/page/imageResizeWorker.ts',
       flatWorker: 'src/tools/commander/page/flatWorker.ts',
       pdfWorker: 'node_modules/pdfjs-dist/build/pdf.worker.mjs',
       pdfViewer: 'node_modules/pdfjs-dist/web/pdf_viewer.css',
