@@ -23,6 +23,7 @@ export interface WorkerPool<Ask, Answer> {
 
 export interface WorkerPoolOptions {
   readonly cooperative?: boolean;
+  readonly cooperativeShutdown?: boolean;
 }
 
 interface Thread<Ask, Answer> {
@@ -43,11 +44,33 @@ export function workerPool<Ask, Answer>(
     return undefined;
   }
   const cooperative = options.cooperative === true;
+  const cooperativeShutdown = options.cooperativeShutdown === true;
   let code: string | undefined;
   const threads: Thread<Ask, Answer>[] = [];
   const queue = new Set<PooledTask<Ask, Answer>>();
   let resting: NodeJS.Timeout | undefined;
   let closed = false;
+
+  const endThread = (thread: Thread<Ask, Answer>) => {
+    clearTimeout(thread.closeTimer);
+    thread.closeTimer = undefined;
+    if (!cooperativeShutdown) {
+      void thread.worker.terminate();
+      return;
+    }
+    thread.closeTimer = setTimeout(() => {
+      thread.closeTimer = undefined;
+      void thread.worker.terminate();
+    }, cooperativeCloseMillis);
+    thread.closeTimer.unref();
+    try {
+      thread.worker.postMessage(null);
+    } catch {
+      clearTimeout(thread.closeTimer);
+      thread.closeTimer = undefined;
+      void thread.worker.terminate();
+    }
+  };
 
   const rest = () => {
     clearTimeout(resting);
@@ -60,7 +83,7 @@ export function workerPool<Ask, Answer>(
     }
     resting = setTimeout(() => {
       for (const thread of threads.splice(0)) {
-        void thread.worker.terminate();
+        endThread(thread);
       }
     }, idleMillis);
     resting.unref();
@@ -85,7 +108,7 @@ export function workerPool<Ask, Answer>(
         clearTimeout(thread.closeTimer);
         thread.closeTimer = undefined;
         if (closed) {
-          void thread.worker.terminate();
+          endThread(thread);
           return;
         }
         next();
@@ -204,7 +227,7 @@ export function workerPool<Ask, Answer>(
           }, cooperativeCloseMillis);
           thread.closeTimer.unref();
         } else {
-          void thread.worker.terminate();
+          endThread(thread);
         }
       }
     },

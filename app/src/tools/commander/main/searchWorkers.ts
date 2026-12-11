@@ -25,7 +25,7 @@ export function searchWorkers(
     folder,
     'searchWorker.js',
     { koffi, closing },
-    { cooperative: true },
+    { cooperative: true, cooperativeShutdown: true },
   );
   if (pool === undefined) {
     return undefined;

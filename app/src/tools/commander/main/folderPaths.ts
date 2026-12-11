@@ -3,7 +3,8 @@ import * as path from 'node:path';
 export function childToward(folder: string, from: string): string | undefined {
   const relative = path.relative(folder, from);
   return relative === '' ||
-    relative.startsWith('..') ||
+    relative === '..' ||
+    relative.startsWith(`..${path.sep}`) ||
     path.isAbsolute(relative)
     ? undefined
     : relative.split(path.sep)[0];

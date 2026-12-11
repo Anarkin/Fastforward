@@ -7,7 +7,11 @@ import { watchFolder } from '../lib/main/watch';
 import { systemCodePage } from '../components/encodings/main/codePages';
 import type { CommanderTool } from '../tools/commander/main/tool';
 import { editorConfigOf } from '../lib/main/editorConfig';
-import { saveFile, type ReplaceFile } from '../lib/main/fileSaving';
+import {
+  heldRetries,
+  saveFile,
+  type ReplaceFile,
+} from '../lib/main/fileSaving';
 import { gitEndingOf } from '../tools/editor/main/gitEnding';
 import {
   endingSourcesOf,
@@ -69,6 +73,7 @@ export function editorToolOf({
         overwriteReadOnly,
         ...(process.platform === 'win32' && {
           replaceFile: await replaceOnWindows(),
+          heldRetries,
         }),
       }),
     readOnlyFile: (file) => path.relative(file, defaultSettingsCopy) === '',

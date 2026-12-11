@@ -237,7 +237,10 @@ suite('App commander', () => {
     await page.keyboard.press('Enter');
     await field.waitFor({ state: 'detached' });
     await waitFor(
-      () => fs.statSync(path.join(making, 'new folder')).isDirectory(),
+      () =>
+        fs
+          .statSync(path.join(making, 'new folder'), { throwIfNoEntry: false })
+          ?.isDirectory() === true,
       'the folder to be made',
     );
     await waitFor(

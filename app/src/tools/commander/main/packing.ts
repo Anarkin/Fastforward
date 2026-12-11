@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { heldRetries, isHeld } from '../../../lib/main/fileSaving';
 import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
 import type {
@@ -39,18 +40,33 @@ async function removed(files: readonly string[]): Promise<void> {
   );
 }
 
+async function renameWithoutHold(from: string, to: string): Promise<void> {
+  for (const delay of heldRetries) {
+    try {
+      await fs.promises.rename(from, to);
+      return;
+    } catch (error) {
+      if (!isHeld(error)) {
+        throw error;
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  await fs.promises.rename(from, to);
+}
+
 async function renamedAll(
   moves: readonly (readonly [string, string])[],
 ): Promise<void> {
   const done: (readonly [string, string])[] = [];
   try {
     for (const [from, to] of moves) {
-      await fs.promises.rename(from, to);
+      await renameWithoutHold(from, to);
       done.push([from, to]);
     }
   } catch (error) {
     for (const [from, to] of done.toReversed()) {
-      await fs.promises.rename(to, from).catch(() => undefined);
+      await renameWithoutHold(to, from).catch(() => undefined);
     }
     throw error;
   }
@@ -58,7 +74,7 @@ async function renamedAll(
 
 async function placed(temporary: string, plan: PackPlan): Promise<void> {
   if (plan.volumeBytes === undefined) {
-    await fs.promises.rename(temporary, plan.archive);
+    await renameWithoutHold(temporary, plan.archive);
     return;
   }
   const made = await partsOf(temporary);

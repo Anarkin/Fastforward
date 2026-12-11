@@ -37,6 +37,7 @@ export interface OverlayState {
   readonly beginPointer: (at: Point) => void;
   readonly movePointer: (at: Point, viewport?: Size) => void;
   readonly endPointer: (at: Point, viewport?: Size) => void;
+  readonly cancelPointer: () => void;
   readonly cancel: (post: (message: OverlayToHost) => void) => void;
   readonly chooseImage: (
     target: ImageCaptureTarget,
@@ -144,6 +145,19 @@ export function createOverlayStore(): StoreApi<OverlayState> {
         current: at,
         menuAt: clickedWhole ? at : undefined,
         rect,
+      });
+    },
+    cancelPointer: () => {
+      if (get().phase !== 'dragging') {
+        return;
+      }
+      set({
+        phase: 'idle',
+        anchor: undefined,
+        current: undefined,
+        dragged: false,
+        menuAt: undefined,
+        rect: undefined,
       });
     },
     cancel: (post) => {

@@ -64,7 +64,7 @@ export async function createBranchAt(
     gitPath,
     root,
     ['branch', '--no-track', '--end-of-options', name, commit],
-    { writesRefs: true },
+    { writes: true, writesRefs: true },
   );
 }
 
@@ -80,6 +80,7 @@ export async function renameLocalBranch(
     root,
     ['branch', caseOnly ? '-M' : '-m', '--end-of-options', from, to],
     {
+      writes: true,
       writesRefs: true,
     },
   );
@@ -96,7 +97,7 @@ export async function deleteLocalBranch(
       gitPath,
       root,
       ['branch', force ? '-D' : '-d', '--end-of-options', name],
-      { writesRefs: true, env: { LANGUAGE: 'C' } },
+      { writes: true, writesRefs: true, env: { LANGUAGE: 'C' } },
     );
     return 'deleted';
   } catch (error) {
@@ -133,6 +134,7 @@ export async function createLocalTag(
         input: message,
         env: { GIT_EDITOR: ':' },
         runsUserCode: true,
+        writes: true,
         writesRefs: true,
         includeStdoutOnError: true,
       },
@@ -143,7 +145,7 @@ export async function createLocalTag(
     gitPath,
     root,
     ['tag', '--no-sign', '--end-of-options', name, commit],
-    { writesRefs: true },
+    { writes: true, writesRefs: true },
   );
 }
 
@@ -153,6 +155,7 @@ export async function deleteLocalTag(
   name: string,
 ): Promise<void> {
   await runGit(gitPath, root, ['tag', '-d', '--end-of-options', name], {
+    writes: true,
     writesRefs: true,
   });
 }

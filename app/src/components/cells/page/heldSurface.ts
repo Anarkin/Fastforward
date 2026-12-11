@@ -9,6 +9,7 @@ export class HeldSurface {
   in(host: HTMLElement): CellSurface | undefined {
     const device = gpuDevice();
     if (device === undefined) {
+      this.dispose();
       return undefined;
     }
     if (this.surface?.device !== device) {

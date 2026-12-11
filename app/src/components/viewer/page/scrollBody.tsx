@@ -205,13 +205,16 @@ export function ScrollBody({
   });
   useLayoutEffect(() => {
     clearTimeout(resting.current);
+    if (failed) {
+      return;
+    }
     if (led !== since) {
       setLeadFrom(lead - leadRoom);
     } else if (partNow.current === 0 && since !== leadRoom) {
       resting.current = setTimeout(restLead, leadRest);
     }
     placeRows();
-  }, [lead, led, since]);
+  }, [failed, lead, led, since]);
   useEffect(() => () => clearTimeout(resting.current), []);
   useEffect(() => {
     if (jumps > 0) {
@@ -308,11 +311,11 @@ export function ScrollBody({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    if (sideways.current !== null) {
+    if (!failed && sideways.current !== null) {
       observer.observe(sideways.current);
     }
     return () => observer.disconnect();
-  }, [onScreen, onColumns, onFont, wrapped, fontSize]);
+  }, [failed, onScreen, onColumns, onFont, wrapped, fontSize]);
 
   const moved = (by: number) => {
     if (gliding && glider.current) {

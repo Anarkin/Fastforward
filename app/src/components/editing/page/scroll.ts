@@ -131,7 +131,7 @@ class RowScrolling implements SurfacePart {
   }
 
   update(update: SurfaceUpdate): void {
-    if (update.geometryChanged) {
+    if (update.geometryChanged || update.docChanged || update.heightChanged) {
       update.view.requestMeasure(this.sizes);
       update.view.requestMeasure(this.acrossShown);
     }

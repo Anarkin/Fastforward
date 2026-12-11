@@ -35,7 +35,10 @@ export function appFile(root: string, url: string): string | undefined {
   const relative = decoded.replace(/^\/+/, '');
   const file = path.resolve(root, relative || 'index.html');
   const inside = path.relative(root, file);
-  return inside && !inside.startsWith('..') && !path.isAbsolute(inside)
+  return inside &&
+    inside !== '..' &&
+    !inside.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(inside)
     ? file
     : undefined;
 }

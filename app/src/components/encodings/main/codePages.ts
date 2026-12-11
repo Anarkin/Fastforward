@@ -63,6 +63,9 @@ async function lookedUp(platform: NodeJS.Platform): Promise<TextEncoding> {
 export function systemCodePage(
   platform: NodeJS.Platform,
 ): Promise<TextEncoding> {
-  known ??= lookedUp(platform);
+  known ??= lookedUp(platform).catch((error: unknown) => {
+    known = undefined;
+    throw error;
+  });
   return known;
 }

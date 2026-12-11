@@ -518,4 +518,37 @@ suite('executeBatchRename', () => {
       'xray',
     );
   });
+
+  test('skips descendant undo renames in shallowestFirst mode when a parent folder undo fails so unrelated files in a colliding target folder are untouched', async () => {
+    const undoDir = path.join(folder, 'undo-parent-fail');
+    const blockingA = path.join(undoDir, 'dirA');
+    const renamedB = path.join(undoDir, 'dirB');
+    fs.mkdirSync(blockingA, { recursive: true });
+    fs.mkdirSync(renamedB, { recursive: true });
+    fs.writeFileSync(path.join(blockingA, 'renamed.txt'), 'unrelated');
+    fs.writeFileSync(path.join(renamedB, 'renamed.txt'), 'ours');
+
+    const result = await executeBatchRename(
+      undoDir,
+      [
+        { from: 'dirB', to: 'dirA' },
+        {
+          from: path.join('dirA', 'renamed.txt'),
+          to: path.join('dirA', 'original.txt'),
+        },
+      ],
+      { order: 'shallowestFirst' },
+    );
+
+    assert.strictEqual(result.completed.length, 0);
+    assert.strictEqual(result.failed.length, 2);
+    assert.strictEqual(
+      fs.readFileSync(path.join(blockingA, 'renamed.txt'), 'utf8'),
+      'unrelated',
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(blockingA, 'original.txt')),
+      false,
+    );
+  });
 });

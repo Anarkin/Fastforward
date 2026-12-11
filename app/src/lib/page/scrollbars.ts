@@ -594,25 +594,29 @@ export function installScrollbars(): void {
     },
     { passive: true },
   );
-  let scrolled: EventTarget | null = null;
+  const scrolled = new Set<EventTarget>();
   const scrolling = inNextFrame(() => {
+    const dirty = new Set(scrolled);
+    scrolled.clear();
     const places = covers.map((cover) =>
-      cover.shown && cover.scroller === scrolled
-        ? cover.placeFor(cover.scroller)
+      cover.shown && cover.scroller !== null && dirty.has(cover.scroller)
+        ? { cover, place: cover.placeFor(cover.scroller) }
         : undefined,
     );
-    covers.forEach((cover, index) => {
-      const place = places[index];
-      if (place) {
-        cover.put(place);
+    for (const entry of places) {
+      if (entry !== undefined) {
+        entry.cover.put(entry.place);
       }
-    });
+    }
   });
   document.addEventListener(
     'scroll',
     ({ target }) => {
-      if (covers.some((cover) => cover.shown && cover.scroller === target)) {
-        scrolled = target;
+      if (
+        target !== null &&
+        covers.some((cover) => cover.shown && cover.scroller === target)
+      ) {
+        scrolled.add(target);
         scrolling.ask();
       }
     },

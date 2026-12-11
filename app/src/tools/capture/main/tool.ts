@@ -417,14 +417,22 @@ export class CaptureTool implements BackgroundTool {
       const bytes = Buffer.concat(current.chunks, current.totalBytes);
       await this.access.saveFile(target, bytes);
     } catch (error) {
-      this.shell.notice({
-        level: 'error',
-        message: strings.capture.couldNotSaveVideo(target, reasonOf(error)),
-      });
+      if (!this.stopped) {
+        this.shell.notice({
+          level: 'error',
+          message: strings.capture.couldNotSaveVideo(target, reasonOf(error)),
+        });
+      }
       return;
     }
 
+    if (this.stopped) {
+      return;
+    }
     await this.access.focusApp();
+    if (this.stopped) {
+      return;
+    }
     await this.shell.openView?.(target);
   }
 

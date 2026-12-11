@@ -89,7 +89,10 @@ export class HttpTool implements Tool {
   private shell: ShellAccess = unattachedShell;
   private readonly shown = new Map<Page, string>();
   private readonly sessions = new Map<string, TabSession>();
-  private readonly loadingSessions = new Map<string, Promise<TabSession>>();
+  private readonly loadingSessions = new Map<
+    string,
+    Promise<TabSession | undefined>
+  >();
   private readonly pendingOpenDrafts: PendingOpen[] = [];
 
   constructor(private readonly access: HttpAccess) {}
@@ -141,7 +144,7 @@ export class HttpTool implements Tool {
     return created;
   }
 
-  private ensureSession(page: Page, tab: Tab): Promise<TabSession> {
+  private ensureSession(page: Page, tab: Tab): Promise<TabSession | undefined> {
     const existing = this.sessions.get(tab.id);
     if (existing !== undefined) {
       return Promise.resolve(existing);
@@ -164,7 +167,8 @@ export class HttpTool implements Tool {
       );
     }
     const readFile = this.access.readFile;
-    const loading = (async () => {
+    let loading: Promise<TabSession | undefined> | undefined;
+    loading = (async (): Promise<TabSession | undefined> => {
       const seeded = await loadDraftFromRootFile(
         page,
         rootFile,
@@ -174,6 +178,9 @@ export class HttpTool implements Tool {
         this.access.defaultOptions?.(),
         this.shell,
       );
+      if (this.loadingSessions.get(tab.id) !== loading) {
+        return undefined;
+      }
       const latest = this.sessions.get(tab.id);
       if (latest !== undefined) {
         return latest;
@@ -182,13 +189,14 @@ export class HttpTool implements Tool {
       this.refreshTabNames();
       return created;
     })();
-    this.loadingSessions.set(tab.id, loading);
-    void loading.finally(() => {
-      if (this.loadingSessions.get(tab.id) === loading) {
+    const activeLoading = loading;
+    this.loadingSessions.set(tab.id, activeLoading);
+    void activeLoading.finally(() => {
+      if (this.loadingSessions.get(tab.id) === activeLoading) {
         this.loadingSessions.delete(tab.id);
       }
     });
-    return loading;
+    return activeLoading;
   }
 
   private viewOf(tab: string, session: TabSession): HttpSessionView {
@@ -297,6 +305,7 @@ export class HttpTool implements Tool {
     this.shown.set(page, tab.id);
     const session = await this.ensureSession(page, tab);
     if (
+      session === undefined ||
       this.shown.get(page) !== tab.id ||
       this.sessions.get(tab.id) !== session
     ) {

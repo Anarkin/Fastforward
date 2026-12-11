@@ -234,9 +234,13 @@ async function stillThere(file: string): Promise<boolean> {
   }
 }
 
-async function inPlaceOfMoved(target: string, beside: string): Promise<Saved> {
+async function inPlaceOfMoved(
+  target: string,
+  beside: string,
+  saving: Saving,
+): Promise<Saved> {
   try {
-    await fs.promises.rename(beside, target);
+    await renamed(beside, target, saving);
   } catch (error) {
     throw new KeptBeside(beside, error);
   }
@@ -265,7 +269,7 @@ async function replaced(
         return 'replaced';
       }
       if (!(await stillThere(target))) {
-        return await inPlaceOfMoved(target, beside);
+        return await inPlaceOfMoved(target, beside, saving);
       }
       await fs.promises.rm(beside, { force: true });
       return await writtenInPlace(target, stat, bytes, saving);

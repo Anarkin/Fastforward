@@ -274,33 +274,39 @@ export async function startDesktopRecording(
       });
     });
 
+    const stopRecording = () => {
+      if (stopped) {
+        return;
+      }
+      stopped = true;
+      if (recorder.state !== 'inactive') {
+        try {
+          drawFrame();
+          recorder.stop();
+        } catch (error) {
+          cleanupMedia();
+          if (!cancelled) {
+            post({ type: 'videoFailed', reason: messageOf(error) });
+          }
+        }
+      } else {
+        cleanupMedia();
+        void pendingChunks.then(() => {
+          if (!cancelled) {
+            post({ type: 'videoDone', extension: chosen.extension });
+          }
+        });
+      }
+    };
+
+    for (const track of rawStream.getVideoTracks()) {
+      track.addEventListener('ended', stopRecording, { once: true });
+    }
+
     recorder.start(chunkTimesliceMs);
 
     return {
-      stop: () => {
-        if (stopped) {
-          return;
-        }
-        stopped = true;
-        if (recorder.state !== 'inactive') {
-          try {
-            drawFrame();
-            recorder.stop();
-          } catch (error) {
-            cleanupMedia();
-            if (!cancelled) {
-              post({ type: 'videoFailed', reason: messageOf(error) });
-            }
-          }
-        } else {
-          cleanupMedia();
-          void pendingChunks.then(() => {
-            if (!cancelled) {
-              post({ type: 'videoDone', extension: chosen.extension });
-            }
-          });
-        }
-      },
+      stop: stopRecording,
       cancel: () => {
         if (stopped) {
           return;

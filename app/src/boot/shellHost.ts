@@ -151,7 +151,10 @@ export function shellHostOf({
       shellMenu: shellMenuIn(windows, dist),
     }),
     partLooks: async (paths) => {
-      looking ??= fileSystemFor(process.platform);
+      looking ??= fileSystemFor(process.platform).catch((error: unknown) => {
+        looking = undefined;
+        throw error;
+      });
       const files = await looking;
       return partLooksOf(
         paths,

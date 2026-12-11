@@ -7,7 +7,7 @@ const defaultCaseInsensitive =
   process.platform === 'win32' || process.platform === 'darwin';
 
 const fold = (value: string, caseInsensitive: boolean): string =>
-  caseInsensitive ? value.toLowerCase() : value;
+  caseInsensitive ? value.normalize('NFC').toLowerCase() : value;
 
 export function watchFiles(
   files: readonly string[],

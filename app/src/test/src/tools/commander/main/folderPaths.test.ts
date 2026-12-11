@@ -13,6 +13,10 @@ suite('The folder to select', () => {
     assert.strictEqual(childToward(at('Users'), at('Users')), undefined);
     assert.strictEqual(childToward(at('Users', 'me'), at('Users')), undefined);
     assert.strictEqual(childToward(at('Users'), at('Windows')), undefined);
+    assert.strictEqual(
+      childToward(at('Users'), at('Users', '..env', 'child')),
+      '..env',
+    );
   });
 });
 

@@ -47,7 +47,7 @@ export class HostLink {
       return;
     }
     if ('id' in command && this.queued.has(command.id)) {
-      this.sendWhen(command.id, Promise.resolve(), () => command);
+      this.sendWhen(command.id, Promise.resolve(), () => command, starting);
     } else if (starting) {
       this.connected().send(command);
     } else {
@@ -59,12 +59,17 @@ export class HostLink {
     tab: string,
     ready: Promise<T>,
     command: (value: T) => HostCommand | undefined,
+    starting = true,
   ): void {
     const queued = Promise.all([this.queued.get(tab), ready])
       .then(([, value]) => {
         const sent = command(value);
         if (sent !== undefined && !this.quitting) {
-          this.connected().send(sent);
+          if (starting) {
+            this.connected().send(sent);
+          } else {
+            this.host?.send(sent);
+          }
         }
       })
       .catch((error: unknown) => {

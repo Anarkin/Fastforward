@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import type { Page } from 'playwright-core';
 import { suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
-import { closeOrKill, launchApp } from './appLaunch';
+import { closeOrKill, expectExit, launchApp } from './appLaunch';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 
 const typeIn = async (page: Page, name: string, typed: string) => {
@@ -67,7 +67,7 @@ suite('App quitting with unsaved files', () => {
         ['first.txt\n', 'second.txt\n'],
       );
 
-      const exited = new Promise((resolve) => child.once('exit', resolve));
+      const exited = expectExit(app);
       void app.evaluate(({ app: running }) => running.quit());
       await asked.waitFor();
       await asked

@@ -449,7 +449,9 @@ export function useEditorView(
       setFindCount(countOf(shown.state));
       setLineCount(shown.state.doc.lines);
       setStates((count) => count + 1);
-      focusFirst();
+      if (message.reloaded !== true) {
+        focusFirst();
+      }
     });
     if (reused) {
       focusFirst();

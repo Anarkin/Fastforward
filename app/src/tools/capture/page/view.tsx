@@ -8,7 +8,7 @@ import { MenuItems } from '../../../lib/page/menuItems';
 import { defaultScrolling } from '../../../lib/page/scrollSettings';
 import { keyPressed } from '../../../lib/page/shortcuts';
 import type { Size } from '../../../lib/shared/geometry';
-import { clicked } from '../../../lib/shared/keymap';
+import { clicked, released } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 import {
   mappedPhysicalCrop,
@@ -286,6 +286,10 @@ export function OverlayView({
         }}
         onPointerMove={(event) => {
           if (store.getState().phase === 'dragging') {
+            if (released(event)) {
+              store.getState().cancelPointer();
+              return;
+            }
             store
               .getState()
               .movePointer(
@@ -302,6 +306,16 @@ export function OverlayView({
                 { x: event.clientX, y: event.clientY },
                 currentViewport(),
               );
+          }
+        }}
+        onPointerCancel={() => {
+          if (store.getState().phase === 'dragging') {
+            store.getState().cancelPointer();
+          }
+        }}
+        onLostPointerCapture={() => {
+          if (store.getState().phase === 'dragging') {
+            store.getState().cancelPointer();
           }
         }}
       >

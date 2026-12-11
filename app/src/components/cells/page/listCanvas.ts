@@ -100,6 +100,12 @@ export class ListCanvas<Row extends RowRecord> {
         this.surface.canvas.parentElement !== host);
     const surface = this.held.in(host);
     if (surface === undefined) {
+      this.surface = undefined;
+      this.atlas?.dispose();
+      this.atlas = undefined;
+      this.kept = undefined;
+      this.last = undefined;
+      this.resetGeneration = -1;
       return undefined;
     }
     if (this.surface !== surface) {

@@ -106,12 +106,18 @@ async function removeIndexLock({ cwd, since }: Write): Promise<void> {
 }
 
 const refsLockedIn = [
+  join('refs', 'heads'),
   join('refs', 'remotes'),
   join('refs', 'tags'),
   'reftable',
 ];
 
-const lockedBesideRefs = ['packed-refs.lock', 'shallow.lock', 'config.lock'];
+const lockedBesideRefs = [
+  'packed-refs.lock',
+  'shallow.lock',
+  'config.lock',
+  join('refs', 'stash.lock'),
+];
 
 async function removeRefLocks({ cwd, since }: Write): Promise<void> {
   const gitDir = await gitDirOf(cwd);
@@ -132,6 +138,7 @@ async function removeRefLocks({ cwd, since }: Write): Promise<void> {
   );
   await Promise.all(
     [
+      join(gitDir, 'HEAD.lock'),
       ...lockedBesideRefs.map((lock) => join(common, lock)),
       ...inFolders.flat(),
     ].map((lock) => removeLockSince(lock, since)),

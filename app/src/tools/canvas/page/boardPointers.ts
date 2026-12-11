@@ -406,6 +406,26 @@ export function useBoardPointers({
     }
   };
 
+  const cancel = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (endPan(event) || letGoThumb(event)) {
+      return;
+    }
+    let changed = false;
+    if (choosing.current === event.pointerId) {
+      choosing.current = undefined;
+      gripped.current = undefined;
+      changed = true;
+    }
+    if (pressing.current?.pointer === event.pointerId) {
+      pressing.current = undefined;
+      preview.current = undefined;
+      changed = true;
+    }
+    if (changed) {
+      redraw();
+    }
+  };
+
   const chosenWhole = (
     event: React.MouseEvent<HTMLDivElement>,
     whole: 'word' | 'line',
@@ -474,6 +494,7 @@ export function useBoardPointers({
     press,
     move,
     letGo,
+    cancel,
     left,
     dropped,
     openMenu,

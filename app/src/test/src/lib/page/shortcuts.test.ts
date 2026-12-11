@@ -97,4 +97,33 @@ suite('Keyboard shortcuts', () => {
       true,
     );
   });
+
+  test('blocks non-dialog shortcuts while a modal is open even when focus fell to document.body', () => {
+    const previousDocument = Reflect.get(globalThis, 'document');
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: {
+        querySelector: (selector: string) =>
+          selector === "[aria-modal='true']" ? element('DIV') : null,
+      },
+    });
+    const body = Object.assign(element('BODY'), {
+      closest: () => null,
+    });
+    try {
+      assert.strictEqual(
+        appKeyPressed(gitKeymap.commits, keyPress('c', { target: body })),
+        undefined,
+      );
+      assert.strictEqual(
+        appKeyPressed(shellKeymap.shortcuts, keyPress('F1', { target: body })),
+        true,
+      );
+    } finally {
+      Object.defineProperty(globalThis, 'document', {
+        configurable: true,
+        value: previousDocument,
+      });
+    }
+  });
 });

@@ -214,23 +214,68 @@ export async function executeBatchRename(
   const completed: RenamePair[] = [];
   const moved: RenamePair[] = [];
   const failed: BatchRenameFailure[] = [];
+  const failedTargetMessages = new Map<string, string>();
+
+  const failedAncestorMessage = (relativeFrom: string): string | undefined => {
+    if (order !== 'shallowestFirst' || failedTargetMessages.size === 0) {
+      return undefined;
+    }
+    let parent = path.dirname(relativeFrom);
+    while (parent !== '.' && parent !== '') {
+      const message = failedTargetMessages.get(
+        pathKey(path.join(rootFolder, parent), platform),
+      );
+      if (message !== undefined) {
+        return message;
+      }
+      const nextParent = path.dirname(parent);
+      if (nextParent === parent) {
+        break;
+      }
+      parent = nextParent;
+    }
+    return undefined;
+  };
+
+  const recordFailedTarget = (pair: RenamePair, message: string) => {
+    if (order === 'shallowestFirst') {
+      failedTargetMessages.set(
+        pathKey(path.join(rootFolder, pair.to), platform),
+        message,
+      );
+    }
+  };
 
   for (const depth of depths) {
     const group = byDepth.get(depth) ?? [];
     const sourceKeys = new Set<string>();
     const targetKeys = new Set<string>();
+    const failedSources = new Set<string>();
+    const depthCompleted: RenamePair[] = [];
+    const depthStranded: RenamePair[] = [];
+    const depthFailed: BatchRenameFailure[] = [];
+    const runnable: RenamePair[] = [];
+
     for (const pair of group) {
+      const ancestorError = failedAncestorMessage(pair.from);
+      if (ancestorError !== undefined) {
+        failedSources.add(pair.from);
+        recordFailedTarget(pair, ancestorError);
+        depthFailed.push({
+          from: pair.from,
+          to: pair.to,
+          message: ancestorError,
+        });
+        continue;
+      }
+      runnable.push(pair);
       sourceKeys.add(pathKey(path.join(rootFolder, pair.from), platform));
       targetKeys.add(pathKey(path.join(rootFolder, pair.to), platform));
     }
 
     const staged = new Map<string, string>();
-    const failedSources = new Set<string>();
-    const depthCompleted: RenamePair[] = [];
-    const depthStranded: RenamePair[] = [];
-    const depthFailed: BatchRenameFailure[] = [];
 
-    for (const pair of group) {
+    for (const pair of runnable) {
       const fromFull = path.join(rootFolder, pair.from);
       const toFull = path.join(rootFolder, pair.to);
       const fromKey = pathKey(fromFull, platform);
@@ -247,16 +292,18 @@ export async function executeBatchRename(
         );
         staged.set(pair.from, tempFull);
       } catch (error) {
+        const message = messageOf(error);
         failedSources.add(pair.from);
+        recordFailedTarget(pair, message);
         depthFailed.push({
           from: pair.from,
           to: pair.to,
-          message: messageOf(error),
+          message,
         });
       }
     }
 
-    const commitOrder = orderGroupForCommit(group, rootFolder, platform);
+    const commitOrder = orderGroupForCommit(runnable, rootFolder, platform);
     const committedByToKey = new Map<string, RenamePair>();
 
     for (const pair of commitOrder) {
@@ -335,10 +382,12 @@ export async function executeBatchRename(
                   to: itemStranded,
                 });
               }
+              const errMessage = messageOf(error);
+              recordFailedTarget(item.pair, errMessage);
               depthFailed.push({
                 from: item.pair.from,
                 to: item.pair.to,
-                message: messageOf(error),
+                message: errMessage,
                 ...(itemStranded !== undefined && { stranded: itemStranded }),
               });
             }
@@ -348,10 +397,12 @@ export async function executeBatchRename(
         if (selfStranded !== undefined) {
           depthStranded.push({ from: pair.from, to: selfStranded });
         }
+        const failMessage = messageOf(error);
+        recordFailedTarget(pair, failMessage);
         depthFailed.push({
           from: pair.from,
           to: pair.to,
-          message: messageOf(error),
+          message: failMessage,
           ...(selfStranded !== undefined && { stranded: selfStranded }),
         });
       }
@@ -385,4 +436,23 @@ export function invertedPairs(
   pairs: readonly RenamePair[],
 ): readonly RenamePair[] {
   return pairs.toReversed().map((pair) => ({ from: pair.to, to: pair.from }));
+}
+
+export function applyUndoCompletion(
+  undoStack: (readonly RenamePair[])[],
+  undone: readonly RenamePair[],
+): void {
+  const last = undoStack.at(-1);
+  if (last === undefined) {
+    return;
+  }
+  const completed = new Set(undone.map((pair) => `${pair.to}\0${pair.from}`));
+  const remaining = last.filter(
+    (pair) => !completed.has(`${pair.from}\0${pair.to}`),
+  );
+  if (remaining.length === 0) {
+    undoStack.pop();
+  } else {
+    undoStack[undoStack.length - 1] = remaining;
+  }
 }

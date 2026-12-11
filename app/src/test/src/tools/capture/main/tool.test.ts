@@ -731,5 +731,53 @@ suite('CaptureTool', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.ok(!events.includes('focusApp'));
     assert.ok(!events.includes('openInPaint'));
+
+    let finishVideoSave: (() => void) | undefined;
+    let openedAfterQuit = 0;
+    let videoHandlers: OverlayHandlers | undefined;
+    const quitDuringVideoTool = new CaptureTool({
+      settings: () => ({ enabled: true, shortcut: 'Ctrl+Í' }),
+      hotkey: undefined,
+      openOverlay: (handlers) => {
+        videoHandlers = handlers;
+        return Promise.resolve({
+          overlay: {
+            startRecording: () => undefined,
+            requestStop: () => undefined,
+            close: () => undefined,
+          },
+          captureImage: () => Promise.resolve(new Uint8Array([1])),
+        });
+      },
+      saveFolder: () => path.resolve('/downloads'),
+      ensureFolder: () => Promise.resolve(),
+      exists: () => Promise.resolve(false),
+      saveFile: () =>
+        new Promise<void>((resolve) => {
+          finishVideoSave = resolve;
+        }),
+      focusApp: () => {
+        openedAfterQuit += 1;
+        return Promise.resolve();
+      },
+      openInPaint: () => Promise.resolve(),
+      log: { info: () => undefined, warn: () => undefined },
+    });
+    quitDuringVideoTool.attach({
+      notice: () => undefined,
+      openView: () => {
+        openedAfterQuit += 1;
+        return Promise.resolve();
+      },
+    });
+    await quitDuringVideoTool.trigger();
+    videoHandlers?.onStartVideo({ left: 0, top: 0, width: 10, height: 10 });
+    videoHandlers?.onVideoChunk(new Uint8Array([1, 2, 3, 4]));
+    videoHandlers?.onVideoDone('mp4');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    quitDuringVideoTool.quit();
+    finishVideoSave?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(openedAfterQuit, 0);
   });
 });

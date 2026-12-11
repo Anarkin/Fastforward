@@ -132,6 +132,8 @@ export async function fastForward(
     {
       runsUserCode: true,
       writes: true,
+      writesRefs: true,
+      includeStdoutOnError: true,
     },
   );
 }
@@ -156,6 +158,7 @@ export async function mergeUpstream(
       runsUserCode: true,
       writes: true,
       writesRefs: true,
+      includeStdoutOnError: true,
     },
   );
 }
@@ -212,7 +215,7 @@ export async function moveBranch(
         '.',
         `${to}:refs/heads/${branch}`,
       ],
-      { writes: true },
+      { writes: true, writesRefs: true },
     );
     return 'moved';
   } catch (error) {

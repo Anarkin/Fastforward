@@ -1,7 +1,7 @@
 import type { RefObject, UIEvent } from 'react';
 import { useRestore } from '../../../lib/page/restore';
 import { shownUiView } from './state';
-import { useHttp, useHttpActions } from './store';
+import { useHttp, useHttpActions, useHttpStore } from './store';
 
 export type PaneScrollKey = 'leftScroll' | 'headersScroll';
 
@@ -10,8 +10,9 @@ export function usePaneScroll(
   which: PaneScrollKey,
   scope: string = which,
 ): (event: UIEvent<HTMLDivElement>) => void {
+  const store = useHttpStore();
   const tab = useHttp((state) => state.tab);
-  const saved = useHttp((state) => shownUiView(state)[which]);
+  const saved = shownUiView(store.getState())[which];
   const { updateUi } = useHttpActions();
   const restoring = useRestore(
     saved,

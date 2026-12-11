@@ -87,13 +87,19 @@ function useWindowKeyDown(
 }
 
 export function modalOpen(): boolean {
-  return document.querySelector("[aria-modal='true']") !== null;
+  return (
+    typeof document !== 'undefined' &&
+    document.querySelector("[aria-modal='true']") !== null
+  );
 }
 
 export function appKeyPressed<Value>(
   binding: Binding<Value>,
   event: KeyEvent,
 ): Value | undefined {
+  if (!binding.dialogs && modalOpen()) {
+    return undefined;
+  }
   return isElement(event.target) &&
     ((!binding.dialogs &&
       event.target.closest("[aria-modal='true']") !== null) ||

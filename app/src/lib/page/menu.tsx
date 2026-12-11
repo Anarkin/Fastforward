@@ -77,6 +77,10 @@ export function MenuButton({
   onContextMenu?: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
   const [open, setOpen] = useState(false);
+  if (disabled && open) {
+    setOpen(false);
+  }
+  const shownOpen = open && !disabled;
   const container = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   const shown = onChosen === undefined ? items : thenChosen(items, onChosen);
@@ -99,16 +103,16 @@ export function MenuButton({
       <button
         type="button"
         ref={trigger}
-        className={`nav-button menu-button-trigger${label === undefined ? '' : ' labelled'}${arrow ? ' arrowed' : ''}${open ? ' open' : ''}`}
+        className={`nav-button menu-button-trigger${label === undefined ? '' : ' labelled'}${arrow ? ' arrowed' : ''}${shownOpen ? ' open' : ''}`}
         {...(label === undefined
           ? tipped
             ? labelTip(title)
             : labelled(title)
           : tip(title))}
         aria-haspopup="menu"
-        aria-expanded={open}
+        aria-expanded={shownOpen}
         disabled={disabled}
-        onClick={() => setOpen(!open)}
+        onClick={() => setOpen(!shownOpen)}
         onContextMenu={onContextMenu}
       >
         {label === undefined ? (
@@ -121,8 +125,7 @@ export function MenuButton({
         {(label !== undefined || arrow) && <DropdownIcon />}
         {marked && <span className="menu-mark" />}
       </button>
-      {open &&
-        !disabled &&
+      {shownOpen &&
         (filter === undefined ? (
           <Dropdown
             container={container}

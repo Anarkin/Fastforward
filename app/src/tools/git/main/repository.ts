@@ -50,7 +50,8 @@ export async function fileInRepository(
   const inside = root === undefined ? '' : path.relative(root, file);
   return root === undefined ||
     inside === '' ||
-    inside.startsWith('..') ||
+    inside === '..' ||
+    inside.startsWith(`..${path.sep}`) ||
     path.isAbsolute(inside)
     ? undefined
     : { root, path: inside.split(path.sep).join('/') };

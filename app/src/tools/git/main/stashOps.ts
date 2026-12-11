@@ -193,6 +193,7 @@ export async function dropStashEntry(
   stashRef: string,
 ): Promise<void> {
   await runGit(gitPath, root, ['stash', 'drop', '--end-of-options', stashRef], {
+    writes: true,
     writesRefs: true,
     env: { LANGUAGE: 'C' },
   });

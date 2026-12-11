@@ -782,7 +782,7 @@ export const HttpStore = createContext<StoreApi<HttpStoreState> | undefined>(
   undefined,
 );
 
-function useHttpStore(): StoreApi<HttpStoreState> {
+export function useHttpStore(): StoreApi<HttpStoreState> {
   const store = useContext(HttpStore);
   if (store === undefined) {
     throw new Error(strings.errors.storeOutsideProvider('http'));

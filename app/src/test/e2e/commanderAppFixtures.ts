@@ -33,9 +33,14 @@ export const savedSetting = (
   ...keys: readonly string[]
 ): unknown => {
   const file = path.join(profileFolder, 'settings.user.json');
-  let saved: unknown = fs.existsSync(file)
-    ? JSON.parse(fs.readFileSync(file, 'utf8'))
-    : {};
+  let saved: unknown;
+  try {
+    saved = fs.existsSync(file)
+      ? JSON.parse(fs.readFileSync(file, 'utf8'))
+      : {};
+  } catch {
+    return undefined;
+  }
   for (const key of keys) {
     saved =
       typeof saved === 'object' && saved !== null
@@ -290,11 +295,16 @@ export const pathPlaces = () =>
   });
 export const savedBookmarks = () => {
   const file = path.join(profile, 'settings.user.json');
-  return fs.existsSync(file)
-    ? JSON.stringify(
-        JSON.parse(fs.readFileSync(file, 'utf8'))?.tools?.commander?.bookmarks,
-      )
-    : undefined;
+  try {
+    return fs.existsSync(file)
+      ? JSON.stringify(
+          JSON.parse(fs.readFileSync(file, 'utf8'))?.tools?.commander
+            ?.bookmarks,
+        )
+      : undefined;
+  } catch {
+    return undefined;
+  }
 };
 
 export function sharedCommanderApp(): void {

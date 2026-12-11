@@ -8,6 +8,7 @@ import { readTitle } from '../tools/canvas/main/pageTitles';
 import { webReach } from './webRequests';
 import { CanvasTool, maxBoardBytes } from '../tools/canvas/main/tool';
 import {
+  heldRetries,
   ReadOnlyFile,
   saveFile,
   type ReplaceFile,
@@ -40,7 +41,7 @@ export function canvasToolOf(
         file,
         bytes,
         process.platform === 'win32'
-          ? { replaceFile: await replaceOnWindows() }
+          ? { replaceFile: await replaceOnWindows(), heldRetries }
           : {},
       ),
     readOnly: (error) => error instanceof ReadOnlyFile,

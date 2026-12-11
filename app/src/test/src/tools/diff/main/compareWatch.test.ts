@@ -124,5 +124,20 @@ suite('Watching the files compared', () => {
     assert.strictEqual(sensitiveChanges, 0);
     started[0]?.listener('change', 'One.txt');
     await waitFor(() => sensitiveChanges === 1, 'exact-case match');
+
+    let unicodeChanges = 0;
+    stops.push(
+      watchFiles(
+        [path.join(folder, 'Sub', 'caf\u00e9.txt')],
+        () => {
+          unicodeChanges += 1;
+        },
+        noFailure,
+        5,
+        { caseInsensitive: true, start: fakeWatch },
+      ),
+    );
+    started.at(-1)?.listener('change', 'cafe\u0301.txt');
+    await waitFor(() => unicodeChanges === 1, 'NFD matches NFC filename');
   });
 });

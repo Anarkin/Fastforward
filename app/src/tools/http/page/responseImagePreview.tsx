@@ -10,7 +10,7 @@ import { useZoomWheel } from '../../../lib/page/zoomKeys';
 import { clicked } from '../../../lib/shared/keymap';
 import { useShell, useShellActions } from '../../../shell/page/store';
 import { shownUiView } from './state';
-import { useHttp, useHttpActions } from './store';
+import { useHttpActions, useHttpStore } from './store';
 
 export interface ResponseImagePreviewProps {
   readonly url: string;
@@ -37,7 +37,8 @@ export function ResponseImagePreview({
 }: ResponseImagePreviewProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const realSize = useShell((state) => state.imageView.realSize);
-  const back = useRef(useHttp((state) => shownUiView(state).imageScroll));
+  const store = useHttpStore();
+  const back = useRef(shownUiView(store.getState()).imageScroll);
   const prevUrl = useRef(url);
   const { updateUi } = useHttpActions();
   const { changeImageView } = useShellActions();

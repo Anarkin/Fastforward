@@ -152,7 +152,8 @@ async function readUploadFile(
   if (targetReal === undefined) {
     throw new SendFailure('fileNotAllowed', 'File path is not allowed');
   }
-  const handle = await fs.promises.open(targetReal, 'r');
+  const openFlags = fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0);
+  const handle = await fs.promises.open(targetReal, openFlags);
   try {
     const stat = await handle.stat();
     if (!stat.isFile()) {

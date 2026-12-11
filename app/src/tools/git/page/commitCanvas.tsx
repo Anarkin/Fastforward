@@ -168,6 +168,7 @@ export function CommitCanvas({
       const bubbleLooks = readBubbles.current.looks;
       const cache = canvas.rowsFor([shapesKey, width].join(' '), undefined);
       if (shown.length === 0) {
+        hits.current = [];
         element.style.display = 'none';
         return undefined;
       }

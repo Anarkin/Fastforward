@@ -372,8 +372,8 @@ export function BoardView() {
         onPointerDown={pointers.press}
         onPointerMove={pointers.move}
         onPointerUp={pointers.letGo}
-        onPointerCancel={pointers.letGo}
-        onLostPointerCapture={pointers.letGo}
+        onPointerCancel={pointers.cancel}
+        onLostPointerCapture={pointers.cancel}
         onPointerLeave={pointers.left}
         onMouseDown={(event) => {
           event.preventDefault();

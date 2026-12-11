@@ -17,6 +17,7 @@ import { isSafeRelative, relativeBaseOf } from '../shared/renamePlan';
 import type { Side } from '../shared/sides';
 import type { CommanderAccess } from './access';
 import {
+  applyUndoCompletion,
   batchRenameFailureNotice,
   executeBatchRename,
   invertedPairs,
@@ -316,9 +317,7 @@ export class ChangeCommands {
       'undo',
       invertedPairs(last),
       'shallowestFirst',
-      () => {
-        session.undoStack.pop();
-      },
+      (done) => applyUndoCompletion(session.undoStack, done),
     );
   }
 

@@ -1,3 +1,4 @@
+import { heldRetries, isHeld } from '../../../lib/main/fileSaving';
 import { fs } from '../../../lib/main/files';
 import { isMissing } from '../../../lib/main/missing';
 import { writeAtomically } from '../../../lib/main/textFiles';
@@ -82,9 +83,22 @@ export class PdfPlaces {
     });
   }
 
+  private async readText(): Promise<string> {
+    for (const delay of heldRetries) {
+      try {
+        return await fs.promises.readFile(this.file, 'utf8');
+      } catch (error) {
+        if (!isHeld(error)) {
+          throw error;
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+    return fs.promises.readFile(this.file, 'utf8');
+  }
+
   private loaded(): Promise<Map<string, Kept>> {
-    this.places ??= fs.promises
-      .readFile(this.file, 'utf8')
+    this.places ??= this.readText()
       .then(
         async (text) => {
           let parsed: unknown;

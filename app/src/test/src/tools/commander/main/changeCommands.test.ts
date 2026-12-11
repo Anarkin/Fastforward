@@ -746,5 +746,24 @@ suite('ChangeCommands', () => {
     )?.to;
     assert.ok(recoveredUndo !== undefined);
     assert.ok(plainOf(notices.at(-1)?.message ?? '').includes(recoveredUndo));
+
+    blockTarget = undefined;
+    await commands.applyRename(page, {
+      type: 'applyChangeRename',
+      tab: 't1',
+      pairs: [
+        { from: 'a.txt', to: 'one.txt' },
+        { from: recoveredUndo, to: 'two.txt' },
+      ],
+      config: defaultRenameConfig,
+    });
+    blockTarget = recoveredUndo;
+    await commands.undoRename(page, 't1');
+    assert.strictEqual(fs.existsSync(path.join(folder, 'a.txt')), true);
+    assert.strictEqual(fs.existsSync(path.join(folder, 'two.txt')), true);
+    assert.strictEqual(page.of('changeFilesUpdated').at(-1)?.canUndo, true);
+    blockTarget = undefined;
+    await commands.undoRename(page, 't1');
+    assert.strictEqual(fs.existsSync(path.join(folder, recoveredUndo)), true);
   });
 });

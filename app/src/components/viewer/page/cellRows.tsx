@@ -150,6 +150,8 @@ export function CellRows({
       !(font.char > 0) ||
       widths === undefined
     ) {
+      view.current?.dispose();
+      view.current = undefined;
       return;
     }
     if (view.current?.key !== viewKey({ font, dotLook }, ratio, generation)) {

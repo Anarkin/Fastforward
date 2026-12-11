@@ -225,7 +225,10 @@ export function followRows(
       );
     }
   };
-  const onScroll = () => {
+  const onScroll = (event: Event) => {
+    if (event.target !== element) {
+      return;
+    }
     if (held) {
       seen = element.scrollTop;
       return;

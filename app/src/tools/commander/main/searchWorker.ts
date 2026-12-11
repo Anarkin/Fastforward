@@ -43,8 +43,17 @@ if (parentPort !== null) {
     cloud ??= cloudFilesIn(native);
     return cloud.check(file);
   };
-  process.once('exit', () => cloud?.close());
-  port.on('message', (ask: SearchWorkerAsk) => {
+  process.once('exit', () => {
+    cloud?.close();
+    cloud = undefined;
+  });
+  port.on('message', (ask: SearchWorkerAsk | null) => {
+    if (ask === null) {
+      cloud?.close();
+      cloud = undefined;
+      port.close();
+      return;
+    }
     const taskStop =
       ask.stop instanceof SharedArrayBuffer
         ? new Int32Array(ask.stop)

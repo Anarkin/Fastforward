@@ -114,9 +114,7 @@ export function savedSetting(tool: string, name: string): unknown {
 }
 
 function savedText(name: string): unknown {
-  const settings: unknown = JSON.parse(
-    fs.readFileSync(path.join(profile, 'settings.user.json'), 'utf8'),
-  );
+  const settings: unknown = userSettings();
   const text: unknown =
     typeof settings === 'object' && settings !== null
       ? Reflect.get(settings, 'text')
