@@ -11,9 +11,13 @@ interface Write {
   readonly since: number;
 }
 
+interface RefWrite extends Write {
+  readonly localRefs: boolean;
+}
+
 const running = new Map<GitChild, Promise<void>>();
 const writing = new Map<GitChild, Write>();
-export const writingRefs = new Map<GitChild, Write>();
+export const writingRefs = new Map<GitChild, RefWrite>();
 const writeTime = 30_000;
 let writesDeadline: number | undefined;
 
@@ -105,28 +109,40 @@ async function removeIndexLock({ cwd, since }: Write): Promise<void> {
   }
 }
 
-const refsLockedIn = [
-  join('refs', 'heads'),
+const remoteRefsLockedIn = [
   join('refs', 'remotes'),
   join('refs', 'tags'),
   'reftable',
 ];
 
-const lockedBesideRefs = [
+const localRefsLockedIn = [join('refs', 'heads')];
+
+const lockedBesideRemoteRefs = [
   'packed-refs.lock',
   'shallow.lock',
   'config.lock',
-  join('refs', 'stash.lock'),
 ];
 
-async function removeRefLocks({ cwd, since }: Write): Promise<void> {
+const lockedBesideLocalRefs = [join('refs', 'stash.lock')];
+
+async function removeRefLocks({
+  cwd,
+  since,
+  localRefs,
+}: RefWrite): Promise<void> {
   const gitDir = await gitDirOf(cwd);
   if (gitDir === undefined) {
     return;
   }
   const common = await commonDirOf(gitDir);
+  const folders = localRefs
+    ? [...remoteRefsLockedIn, ...localRefsLockedIn]
+    : remoteRefsLockedIn;
+  const beside = localRefs
+    ? [...lockedBesideRemoteRefs, ...lockedBesideLocalRefs]
+    : lockedBesideRemoteRefs;
   const inFolders = await Promise.all(
-    refsLockedIn.map(async (folder) =>
+    folders.map(async (folder) =>
       (
         await fsPromises
           .readdir(join(common, folder), { recursive: true })
@@ -138,8 +154,8 @@ async function removeRefLocks({ cwd, since }: Write): Promise<void> {
   );
   await Promise.all(
     [
-      join(gitDir, 'HEAD.lock'),
-      ...lockedBesideRefs.map((lock) => join(common, lock)),
+      ...(localRefs ? [join(gitDir, 'HEAD.lock')] : []),
+      ...beside.map((lock) => join(common, lock)),
       ...inFolders.flat(),
     ].map((lock) => removeLockSince(lock, since)),
   );

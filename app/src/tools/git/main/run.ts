@@ -222,7 +222,7 @@ function runGitOnce(
       writes ? { cwd, since: Date.now() } : undefined,
     );
     if (writesRefs) {
-      writingRefs.set(child, { cwd, since: Date.now() });
+      writingRefs.set(child, { cwd, since: Date.now(), localRefs: writes });
     }
     const outputControl: OutputControl = {
       pause: () => child.pauseOutput('stdout'),

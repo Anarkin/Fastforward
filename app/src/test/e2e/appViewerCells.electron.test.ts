@@ -358,20 +358,40 @@ suite('App viewer drawn as cells', () => {
   test('draws its cells again with the device the GPU gives it once the one it had is lost, as nothing else draws the text', async () => {
     await drawn(false);
     const before = await settled(viewedFrom, 'the viewer drawn as cells');
-    const lost = await page.evaluate(() => {
-      const canvas = document.querySelector('.cell-canvas');
-      const context: unknown =
-        canvas instanceof HTMLCanvasElement
-          ? canvas.getContext('webgpu')
-          : null;
-      const device =
-        context instanceof GPUCanvasContext
-          ? context.getConfiguration()?.device
-          : undefined;
-      device?.destroy();
-      return device !== undefined;
-    });
-    assert.ok(lost, 'the canvas of the cells has no device to lose');
+    const oldCanvas = await page
+      .locator(
+        '.viewer-rows .cell-rows[data-rows][data-colored] canvas.cell-canvas',
+      )
+      .first()
+      .elementHandle();
+    assert.ok(oldCanvas, 'the viewer has no canvas to lose');
+    try {
+      const lost = await oldCanvas.evaluate((canvas) => {
+        const context: unknown =
+          canvas instanceof HTMLCanvasElement
+            ? canvas.getContext('webgpu')
+            : null;
+        const device =
+          context instanceof GPUCanvasContext
+            ? context.getConfiguration()?.device
+            : undefined;
+        device?.destroy();
+        return device !== undefined;
+      });
+      assert.ok(lost, 'the canvas of the cells has no device to lose');
+      await page.waitForFunction(
+        (previous) => {
+          const current = document.querySelector(
+            '.viewer-rows .cell-rows[data-rows][data-colored] canvas.cell-canvas',
+          );
+          return current !== null && current !== previous;
+        },
+        oldCanvas,
+        { timeout: 30_000 },
+      );
+    } finally {
+      await oldCanvas.dispose();
+    }
     const after = await settled(
       viewedFrom,
       'the cells drawn again',

@@ -671,9 +671,11 @@ suite('Git repository', () => {
             fetchAllRemotes(gitPath, local.root, { stop: stop.signal }),
           );
           await waitFor(() => fs.existsSync(started), 'the refs to be locked');
-          const others = ['HEAD.lock', 'refs/heads/main.lock'].map((lock) =>
-            path.join(local.root, '.git', lock),
-          );
+          const others = [
+            'HEAD.lock',
+            'refs/heads/main.lock',
+            'refs/stash.lock',
+          ].map((lock) => path.join(local.root, '.git', lock));
           for (const lock of others) {
             fs.writeFileSync(lock, '');
           }

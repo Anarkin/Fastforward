@@ -4,10 +4,13 @@ import * as path from 'node:path';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import { replaceBuiltin } from '../../../../helpers/builtins';
 import { fastForward } from '../../../../../tools/git/main/branches';
+import { createBranchAt } from '../../../../../tools/git/main/refOps';
+import { pushStash } from '../../../../../tools/git/main/stashOps';
 import { switchToBranch } from '../../../../../tools/git/main/switches';
 import {
   writesEnded,
   writesRunning,
+  writingRefs,
 } from '../../../../../tools/git/main/gitProcesses';
 import { runGit, stopRunningGit } from '../../../../../tools/git/main/run';
 import { waitFor } from '../../../../helpers/fixtures';
@@ -134,6 +137,81 @@ suite('Running git in a repository', () => {
       (root) => fastForward(gitPath, root, 'slow'),
       stoppedAtOnce,
     );
+  });
+
+  test('leaves local branch, HEAD, and stash refs unlocked when a local ref write is stopped midway on Windows', async () => {
+    const folder = tempFolder('local-refs-stopped');
+    const started = path.join(folder, 'started').replaceAll('\\', '/');
+    try {
+      const local = await tempRepository(path.join(folder, 'local'));
+      await local.commit('first', { 'a.txt': 'a\n' });
+      await local.git('branch', 'other');
+      const hook = path.join(
+        local.root,
+        '.git',
+        'hooks',
+        'reference-transaction',
+      );
+      fs.mkdirSync(path.dirname(hook), { recursive: true });
+      fs.writeFileSync(
+        hook,
+        `#!/bin/sh\nif [ "$1" = prepared ]; then echo > '${started}'; sleep 15; fi\n`,
+        { mode: 0o755 },
+      );
+      const runs: readonly [string, () => Promise<unknown>][] = [
+        [
+          'branch',
+          () => createBranchAt(gitPath, local.root, 'created', 'main', false),
+        ],
+        ['switch', () => switchToBranch(gitPath, local.root, 'other')],
+        [
+          'stash',
+          () => {
+            fs.writeFileSync(path.join(local.root, 'a.txt'), 'changed\n');
+            return pushStash(gitPath, local.root, {
+              mode: 'all',
+              includeUntracked: false,
+              keepIndex: false,
+            });
+          },
+        ],
+      ];
+      for (const [label, run] of runs) {
+        fs.rmSync(started, { force: true });
+        const failed = assert.rejects(run());
+        await waitFor(
+          () => fs.existsSync(started),
+          `${label} to lock its local ref`,
+        );
+        assert.strictEqual(
+          [...writingRefs.values()].some(
+            (entry) => entry.cwd === local.root && entry.localRefs,
+          ),
+          true,
+          label,
+        );
+        await stopRunningGit(0);
+        await failed;
+        const locks = fs
+          .readdirSync(path.join(local.root, '.git'), { recursive: true })
+          .map(String)
+          .filter((entry) => entry.endsWith('.lock'));
+        assert.deepStrictEqual(locks, [], label);
+      }
+      fs.rmSync(hook);
+      await createBranchAt(gitPath, local.root, 'created', 'main', false);
+      assert.strictEqual(
+        await pushStash(gitPath, local.root, {
+          mode: 'all',
+          includeUntracked: false,
+          keepIndex: false,
+        }),
+        'saved',
+      );
+      await switchToBranch(gitPath, local.root, 'other');
+    } finally {
+      removeFolder(folder);
+    }
   });
 
   test('waits at most 30 seconds in all for a checkout or fast-forward, as stopping one midway can leave the working tree half switched', async () => {
