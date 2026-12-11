@@ -12,7 +12,14 @@ import type {
   OverlayToHost,
 } from '../shared/protocol';
 
-type OverlayPhase = 'loading' | 'idle' | 'dragging' | 'choosing' | 'recording';
+type OverlayPhase =
+  | 'loading'
+  | 'idle'
+  | 'dragging'
+  | 'choosing'
+  | 'capturing'
+  | 'shutter'
+  | 'recording';
 
 export interface OverlayState {
   readonly phase: OverlayPhase;
@@ -84,6 +91,12 @@ export function createOverlayStore(): StoreApi<OverlayState> {
         });
         return;
       }
+      if (message.type === 'shutter') {
+        if (get().rect !== undefined) {
+          set({ phase: 'shutter', menuAt: undefined });
+        }
+        return;
+      }
       if (get().phase === 'recording') {
         onStopVideo();
       }
@@ -135,7 +148,11 @@ export function createOverlayStore(): StoreApi<OverlayState> {
     },
     cancel: (post) => {
       const { phase } = get();
-      if (phase === 'recording') {
+      if (
+        phase === 'recording' ||
+        phase === 'capturing' ||
+        phase === 'shutter'
+      ) {
         return;
       }
       post({ type: 'cancel' });
@@ -145,6 +162,7 @@ export function createOverlayStore(): StoreApi<OverlayState> {
       if (phase !== 'choosing' || rect === undefined || init === undefined) {
         return;
       }
+      set({ phase: 'capturing', menuAt: undefined });
       post({
         type: 'chooseImage',
         target,

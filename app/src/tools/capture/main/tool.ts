@@ -23,6 +23,8 @@ const maxRecordingBytes = 512 * 1024 * 1024;
 const defaultStopTimeoutMs = 5_000;
 
 interface OverlayController {
+  beginCapturing?(): void;
+  playShutter?(): void;
   startRecording(rect: Box): void;
   requestStop(): void;
   close(): void;
@@ -31,6 +33,7 @@ interface OverlayController {
 export interface OpenedOverlay {
   readonly overlay: OverlayController;
   readonly captureImage: (rect: Box, viewport: Size) => Promise<Uint8Array>;
+  readonly captureToClipboard?: (rect: Box, viewport: Size) => Promise<void>;
 }
 
 export interface OverlayHandlers {
@@ -72,6 +75,8 @@ type ActiveCapture =
       readonly id: number;
       readonly overlay: OverlayController;
       readonly captureImage: (rect: Box, viewport: Size) => Promise<Uint8Array>;
+      readonly captureToClipboard?:
+        ((rect: Box, viewport: Size) => Promise<void>) | undefined;
     }
   | {
       readonly kind: 'recording';
@@ -200,6 +205,9 @@ export class CaptureTool implements BackgroundTool {
         id,
         overlay: opened.overlay,
         captureImage: opened.captureImage,
+        ...(opened.captureToClipboard !== undefined && {
+          captureToClipboard: opened.captureToClipboard,
+        }),
       };
     } catch (error) {
       const reason = messageOf(error);
@@ -250,11 +258,46 @@ export class CaptureTool implements BackgroundTool {
       return;
     }
     this.active = { kind: 'finalizing', id, overlay: current.overlay };
+    current.overlay.beginCapturing?.();
     const release = () => {
       if (this.active?.id === id) {
         this.active = undefined;
       }
     };
+    const finishOverlay = () => {
+      if (current.overlay.playShutter !== undefined) {
+        current.overlay.playShutter();
+      } else {
+        current.overlay.close();
+      }
+    };
+    if (target === 'clipboard') {
+      try {
+        if (current.captureToClipboard !== undefined) {
+          await current.captureToClipboard(rect, viewport);
+        } else {
+          const pngBytes = await current.captureImage(rect, viewport);
+          await this.access.copyToClipboard?.(pngBytes);
+        }
+      } catch (error) {
+        release();
+        current.overlay.close();
+        const reason = messageOf(error);
+        this.access.log.warn(strings.log.captureFailed(reason));
+        this.shell.notice({
+          level: 'error',
+          message: strings.capture.couldNotCapture(reason),
+        });
+        return;
+      }
+      release();
+      if (this.stopped) {
+        current.overlay.close();
+        return;
+      }
+      finishOverlay();
+      return;
+    }
     let pngBytes: Uint8Array;
     try {
       pngBytes = await current.captureImage(rect, viewport);
@@ -269,26 +312,15 @@ export class CaptureTool implements BackgroundTool {
       });
       return;
     }
-    if (target === 'clipboard') {
+    release();
+    if (this.stopped) {
       current.overlay.close();
-      release();
-      try {
-        await this.access.copyToClipboard?.(pngBytes);
-      } catch (error) {
-        const reason = messageOf(error);
-        this.access.log.warn(strings.log.captureFailed(reason));
-        this.shell.notice({
-          level: 'error',
-          message: strings.capture.couldNotCapture(reason),
-        });
-      }
       return;
     }
-    try {
-      await this.access.focusApp();
-    } finally {
-      current.overlay.close();
-      release();
+    finishOverlay();
+    await this.access.focusApp();
+    if (this.stopped) {
+      return;
     }
     await this.access.openInPaint(pngBytes);
   }

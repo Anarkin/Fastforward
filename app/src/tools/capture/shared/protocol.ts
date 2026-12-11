@@ -82,4 +82,5 @@ export interface OverlayInit {
 export type HostToOverlay =
   | ({ readonly type: 'init' } & OverlayInit)
   | { readonly type: 'reset' }
+  | { readonly type: 'shutter' }
   | { readonly type: 'stopVideo' };

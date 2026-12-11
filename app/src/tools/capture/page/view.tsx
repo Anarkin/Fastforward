@@ -107,6 +107,9 @@ export function OverlayView({
   }, [phase]);
 
   const recording = phase === 'recording';
+  const capturing = phase === 'capturing';
+  const shutter = phase === 'shutter';
+  const passive = recording || capturing || shutter;
   const frameInset = recording ? recordingFrameGapPx : 0;
   const viewport =
     init === undefined
@@ -141,7 +144,7 @@ export function OverlayView({
     ? popupPlacement(rect, estimatedPopupSize, viewport, menuAt)
     : undefined;
   const sizeTipShown =
-    !recording &&
+    !passive &&
     viewport !== undefined &&
     rect !== undefined &&
     physicalDimensions !== undefined;
@@ -211,10 +214,7 @@ export function OverlayView({
     <div
       onContextMenu={(event) => event.preventDefault()}
       onKeyDown={(event) => {
-        if (
-          !recording &&
-          keyPressed(captureKeymap.cancel, event) !== undefined
-        ) {
+        if (!passive && keyPressed(captureKeymap.cancel, event) !== undefined) {
           event.preventDefault();
           store.getState().cancel(bridge.post);
         }
@@ -223,9 +223,9 @@ export function OverlayView({
       <div
         ref={root}
         tabIndex={0}
-        className={`capture-surface${recording ? ' recording' : ''}`}
+        className={`capture-surface${recording ? ' recording' : capturing ? ' capturing' : shutter ? ' shutter' : ''}`}
         onPointerDown={(event) => {
-          if (recording || phase === 'loading') {
+          if (passive || phase === 'loading') {
             return;
           }
           if (clicked(captureKeymap.cancel, event) !== undefined) {
@@ -261,12 +261,12 @@ export function OverlayView({
           }
         }}
       >
-        {!recording && phase !== 'loading' && rect === undefined && (
+        {!passive && phase !== 'loading' && rect === undefined && (
           <div className="capture-veil" />
         )}
         {rect !== undefined && (
           <div
-            className={`capture-selection${recording ? ' recording' : ''}`}
+            className={`capture-selection${recording ? ' recording' : capturing ? ' capturing' : shutter ? ' shutter' : ''}`}
             style={{
               left: rect.left - frameInset,
               top: rect.top - frameInset,

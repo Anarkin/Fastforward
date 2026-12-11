@@ -5,6 +5,7 @@ import {
   desktopCapturer,
   globalShortcut,
   ipcMain,
+  nativeImage,
   screen,
   session,
   type Display,
@@ -43,8 +44,10 @@ import { writeClipboardImage } from './clipboardImage';
 import type { QuitGuard } from './quitGuard';
 import { showAgain } from './showAgain';
 import { windowPixels } from './windowPixels';
+import { windowsScreenCapture } from './windowsScreenCrop';
 
 const ipcChannel = 'captureMessage';
+const shutterFinishMs = 260;
 
 function defaultHotkeyFor(
   platform: NodeJS.Platform,
@@ -58,7 +61,15 @@ function defaultHotkeyFor(
 
 interface ReusableOverlay {
   readonly window: BrowserWindow;
+  readonly excludedFromCapture: boolean;
   readonly ready: Promise<void>;
+}
+
+interface ShutteringOverlay {
+  readonly window: BrowserWindow;
+  readonly excludedFromCapture: boolean;
+  readonly canReuse: boolean;
+  readonly timer: ReturnType<typeof setTimeout>;
 }
 
 export function captureToolOf({
@@ -98,6 +109,7 @@ export function captureToolOf({
 
   let overlaySession: Session | undefined;
   let idleOverlay: ReusableOverlay | undefined;
+  let shutteringOverlay: ShutteringOverlay | undefined;
   let shuttingDown = false;
   const overlays = new Set<BrowserWindow>();
   let activeOverlay:
@@ -253,6 +265,7 @@ export function captureToolOf({
       alwaysOnTop: true,
       enableLargerThanScreen: true,
       backgroundColor: '#00000000',
+      ...(platform === 'win32' && { opacity: 254 / 255 }),
       webPreferences: {
         session: partition,
         preload: path.join(dist, 'capturePreload.js'),
@@ -279,6 +292,10 @@ export function captureToolOf({
         }
       }
     });
+    const excludedFromCapture =
+      platform === 'win32'
+        ? windowsScreenCapture().excludeWindow(overlay)
+        : false;
     overlay.setAlwaysOnTop(true, 'screen-saver');
     overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     overlay.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -302,6 +319,10 @@ export function captureToolOf({
       if (idleOverlay?.window === overlay) {
         idleOverlay = undefined;
       }
+      if (shutteringOverlay?.window === overlay) {
+        clearTimeout(shutteringOverlay.timer);
+        shutteringOverlay = undefined;
+      }
       if (activeOverlay?.window === overlay) {
         const closedHandlers = activeOverlay.handlers;
         activeOverlay = undefined;
@@ -312,10 +333,38 @@ export function captureToolOf({
     const loaded = overlay
       .loadURL(captureOverlayPage)
       .then(() => readyGate.promise);
-    return { window: overlay, ready: loaded };
+    return { window: overlay, excludedFromCapture, ready: loaded };
+  };
+
+  const clearShutteringOverlay = (destroyWindow: boolean): void => {
+    const existing = shutteringOverlay;
+    shutteringOverlay = undefined;
+    if (existing !== undefined) {
+      clearTimeout(existing.timer);
+      if (destroyWindow && !existing.window.isDestroyed()) {
+        existing.window.destroy();
+      }
+    }
   };
 
   const takeOverlayWindow = (display: Display): ReusableOverlay => {
+    if (shutteringOverlay !== undefined) {
+      const existing = shutteringOverlay;
+      shutteringOverlay = undefined;
+      clearTimeout(existing.timer);
+      if (!existing.window.isDestroyed()) {
+        if (existing.canReuse) {
+          existing.window.hide();
+          existing.window.webContents.send(ipcChannel, { type: 'reset' });
+          return {
+            window: existing.window,
+            excludedFromCapture: existing.excludedFromCapture,
+            ready: Promise.resolve(),
+          };
+        }
+        existing.window.destroy();
+      }
+    }
     if (idleOverlay !== undefined && !idleOverlay.window.isDestroyed()) {
       const taken = idleOverlay;
       idleOverlay = undefined;
@@ -326,6 +375,7 @@ export function captureToolOf({
   };
 
   const destroyIdleOverlay = (): void => {
+    clearShutteringOverlay(true);
     const existing = idleOverlay;
     idleOverlay = undefined;
     if (existing !== undefined && !existing.window.isDestroyed()) {
@@ -381,6 +431,9 @@ export function captureToolOf({
       }
     };
 
+    overlay.setIgnoreMouseEvents(false);
+    overlay.setFocusable(true);
+    overlay.setSkipTaskbar(true);
     overlay.setAlwaysOnTop(true, 'screen-saver');
     overlay.show();
     overlay.focus();
@@ -407,8 +460,161 @@ export function captureToolOf({
       monitorScreen,
     });
 
+    const recycleOrDestroy = (canReuse: boolean): void => {
+      if (overlay.isDestroyed()) {
+        return;
+      }
+      if (
+        canReuse &&
+        !shuttingDown &&
+        !quitGuard.quits &&
+        idleOverlay === undefined
+      ) {
+        overlay.hide();
+        overlay.setIgnoreMouseEvents(false);
+        overlay.setFocusable(true);
+        overlay.setSkipTaskbar(true);
+        sendToOverlay({ type: 'reset' });
+        idleOverlay = {
+          window: overlay,
+          excludedFromCapture: entry.excludedFromCapture,
+          ready: Promise.resolve(),
+        };
+      } else {
+        overlay.destroy();
+      }
+    };
+
+    const captureCroppedPng = async (
+      rect: Box,
+      viewport: { readonly width: number; readonly height: number },
+    ): Promise<{
+      readonly png: Uint8Array;
+      readonly width: number;
+      readonly height: number;
+      readonly method: 'gdi' | 'desktopCapturer';
+      readonly captureMs: number;
+      readonly startedAt: number;
+    }> => {
+      const startedAt = performance.now();
+      const liveClient =
+        windowPixels().clientScreenBox(overlay) ?? clientScreen;
+      if (!entry.excludedFromCapture && !overlay.isDestroyed()) {
+        overlay.hide();
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 20);
+        });
+      }
+      if (platform === 'win32') {
+        const physicalCrop = mappedPhysicalCrop(
+          rect,
+          viewport,
+          liveClient,
+          monitorScreen,
+          { width: monitorScreen.width, height: monitorScreen.height },
+        );
+        const cropped = windowsScreenCapture().cropScreen({
+          left: monitorScreen.left + physicalCrop.x,
+          top: monitorScreen.top + physicalCrop.y,
+          width: physicalCrop.width,
+          height: physicalCrop.height,
+        });
+        if (cropped !== undefined) {
+          const image = nativeImage.createFromBitmap(cropped.bitmap, {
+            width: cropped.width,
+            height: cropped.height,
+          });
+          if (!image.isEmpty()) {
+            const captureMs = Math.round(performance.now() - startedAt);
+            return {
+              png: image.toPNG(),
+              width: cropped.width,
+              height: cropped.height,
+              method: 'gdi',
+              captureMs,
+              startedAt,
+            };
+          }
+        }
+      }
+      const sources = await desktopCapturer.getSources({
+        types: ['screen'],
+        thumbnailSize: {
+          width: monitorScreen.width,
+          height: monitorScreen.height,
+        },
+      });
+      const matched =
+        sources.find((each) => each.display_id === String(display.id)) ??
+        sources[0];
+      if (matched === undefined || matched.thumbnail.isEmpty()) {
+        throw new Error(strings.capture.noScreenSource);
+      }
+      const snapshot = matched.thumbnail;
+      const crop = mappedPhysicalCrop(
+        rect,
+        viewport,
+        liveClient,
+        monitorScreen,
+        snapshot.getSize(),
+      );
+      const cropped = snapshot.crop(crop);
+      const captureMs = Math.round(performance.now() - startedAt);
+      return {
+        png: cropped.toPNG(),
+        width: crop.width,
+        height: crop.height,
+        method: 'desktopCapturer',
+        captureMs,
+        startedAt,
+      };
+    };
+
     return {
       overlay: {
+        beginCapturing: () => {
+          if (!overlay.isDestroyed()) {
+            overlay.setIgnoreMouseEvents(true);
+            overlay.setFocusable(false);
+          }
+        },
+        playShutter: () => {
+          if (finished) {
+            return;
+          }
+          finished = true;
+          if (activeOverlay?.window === overlay) {
+            activeOverlay = undefined;
+          }
+          if (overlay.isDestroyed()) {
+            return;
+          }
+          if (shuttingDown || quitGuard.quits) {
+            overlay.destroy();
+            return;
+          }
+          clearShutteringOverlay(true);
+          overlay.setIgnoreMouseEvents(true);
+          overlay.setFocusable(false);
+          sendToOverlay({ type: 'shutter' });
+          if (!overlay.isVisible()) {
+            overlay.showInactive();
+          }
+          const canReuse = !active.recording && !active.mediaGranted;
+          const timer = setTimeout(() => {
+            if (shutteringOverlay?.window === overlay) {
+              shutteringOverlay = undefined;
+            }
+            recycleOrDestroy(canReuse);
+          }, shutterFinishMs);
+          timer.unref?.();
+          shutteringOverlay = {
+            window: overlay,
+            excludedFromCapture: entry.excludedFromCapture,
+            canReuse,
+            timer,
+          };
+        },
         startRecording: () => {
           active.recording = true;
           if (!overlay.isDestroyed()) {
@@ -427,55 +633,34 @@ export function captureToolOf({
           if (activeOverlay?.window === overlay) {
             activeOverlay = undefined;
           }
-          if (overlay.isDestroyed()) {
-            return;
-          }
-          if (
-            !active.recording &&
-            !active.mediaGranted &&
-            !shuttingDown &&
-            !quitGuard.quits &&
-            idleOverlay === undefined
-          ) {
-            overlay.hide();
-            sendToOverlay({ type: 'reset' });
-            idleOverlay = { window: overlay, ready: Promise.resolve() };
-          } else {
-            overlay.destroy();
-          }
+          recycleOrDestroy(!active.recording && !active.mediaGranted);
         },
       },
       captureImage: async (rect, viewport) => {
-        const liveClient =
-          windowPixels().clientScreenBox(overlay) ?? clientScreen;
-        if (!overlay.isDestroyed()) {
-          overlay.hide();
-          await new Promise<void>((resolve) => {
-            setTimeout(resolve, 20);
-          });
-        }
-        const sources = await desktopCapturer.getSources({
-          types: ['screen'],
-          thumbnailSize: {
-            width: monitorScreen.width,
-            height: monitorScreen.height,
-          },
-        });
-        const matched =
-          sources.find((each) => each.display_id === String(display.id)) ??
-          sources[0];
-        if (matched === undefined || matched.thumbnail.isEmpty()) {
-          throw new Error(strings.capture.noScreenSource);
-        }
-        const snapshot = matched.thumbnail;
-        const crop = mappedPhysicalCrop(
-          rect,
-          viewport,
-          liveClient,
-          monitorScreen,
-          snapshot.getSize(),
+        const result = await captureCroppedPng(rect, viewport);
+        log.info(
+          strings.log.capturedImage(
+            result.width,
+            result.height,
+            result.method,
+            result.captureMs,
+            Math.round(performance.now() - result.startedAt),
+          ),
         );
-        return snapshot.crop(crop).toPNG();
+        return result.png;
+      },
+      captureToClipboard: async (rect, viewport) => {
+        const result = await captureCroppedPng(rect, viewport);
+        await writeClipboardImage(result.png, { trustedPng: true });
+        log.info(
+          strings.log.capturedImage(
+            result.width,
+            result.height,
+            result.method,
+            result.captureMs,
+            Math.round(performance.now() - result.startedAt),
+          ),
+        );
       },
     };
   };
@@ -517,6 +702,9 @@ export function captureToolOf({
         platform === 'win32' ? { replaceFile: await replaceOnWindows() } : {},
       ),
     focusApp: async () => {
+      if (shuttingDown || quitGuard.quits) {
+        return;
+      }
       let win = windows.focusedWindow();
       if (win === undefined) {
         await windows.openLaidOut();
@@ -530,7 +718,8 @@ export function captureToolOf({
       }
     },
     openInPaint: (bytes) => paintTool.openCapture(bytes),
-    copyToClipboard: (bytes) => writeClipboardImage(bytes),
+    copyToClipboard: (bytes) =>
+      writeClipboardImage(bytes, { trustedPng: true }),
     log,
   });
 

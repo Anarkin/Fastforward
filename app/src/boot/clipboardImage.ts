@@ -10,10 +10,29 @@ function isPngBytes(bytes: Uint8Array): boolean {
   );
 }
 
+function blobPartOf(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  if (bytes.buffer instanceof ArrayBuffer) {
+    return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  }
+  return new Uint8Array(bytes);
+}
+
 export async function writeClipboardImage(
   bytes: Uint8Array,
-  options?: { readonly sanitize?: boolean },
+  options?: { readonly sanitize?: boolean; readonly trustedPng?: boolean },
 ): Promise<void> {
+  if (
+    options?.trustedPng === true &&
+    options.sanitize !== true &&
+    isPngBytes(bytes)
+  ) {
+    await clipboard.write([
+      new ClipboardItem({
+        'image/png': new Blob([blobPartOf(bytes)], { type: 'image/png' }),
+      }),
+    ]);
+    return;
+  }
   const decoded = nativeImage.createFromBuffer(Buffer.from(bytes));
   if (decoded.isEmpty()) {
     throw new Error(strings.paint.clipboardDecodeFailed);
@@ -25,7 +44,7 @@ export async function writeClipboardImage(
   }
   await clipboard.write([
     new ClipboardItem({
-      'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }),
+      'image/png': new Blob([blobPartOf(png)], { type: 'image/png' }),
     }),
   ]);
 }

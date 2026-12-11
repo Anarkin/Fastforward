@@ -83,6 +83,7 @@ suite('Capture overlay store, recorder format selection, and view', () => {
     );
 
     store.getState().chooseImage('clipboard', (msg) => sent.push(msg));
+    assert.strictEqual(store.getState().phase, 'capturing');
     store.getState().chooseImage('paint', (msg) => sent.push(msg));
     assert.deepStrictEqual(sent, [
       {
@@ -91,14 +92,50 @@ suite('Capture overlay store, recorder format selection, and view', () => {
         rect: { left: 0, top: 0, width: 1920, height: 1080 },
         viewport: { width: 1920, height: 1080 },
       },
-      {
-        type: 'chooseImage',
-        target: 'paint',
-        rect: { left: 0, top: 0, width: 1920, height: 1080 },
-        viewport: { width: 1920, height: 1080 },
-      },
     ]);
 
+    const capturingHtml = renderToStaticMarkup(
+      <OverlayView
+        store={{
+          ...store,
+          getInitialState: () => store.getState(),
+        }}
+        bridge={{
+          platform: 'win32',
+          post: () => undefined,
+          listen: () => () => undefined,
+        }}
+      />,
+    );
+    assert.match(capturingHtml, /capture-selection capturing/);
+    assert.doesNotMatch(capturingHtml, /class="menu context-menu"/);
+    assert.doesNotMatch(capturingHtml, /capture-size/);
+
+    store.getState().receive({ type: 'shutter' }, () => undefined);
+    assert.strictEqual(store.getState().phase, 'shutter');
+    const shutterTree = rendered(
+      <OverlayView
+        store={{
+          ...store,
+          getInitialState: () => store.getState(),
+        }}
+        bridge={{
+          platform: 'win32',
+          post: () => undefined,
+          listen: () => () => undefined,
+        }}
+      />,
+    );
+    const shutterBox = withClass(shutterTree, 'capture-selection');
+    assert.ok(shutterBox.classes.includes('shutter'));
+    assert.strictEqual(
+      cascaded(withClass(shutterTree, 'capture-surface'), 'pointer-events'),
+      'none',
+    );
+
+    store.getState().receive({ type: 'init', ...sampleInit }, () => {
+      stopped += 1;
+    });
     sent.length = 0;
     store.getState().beginPointer({ x: 100, y: 150 });
     store.getState().movePointer({ x: 500, y: 450 });

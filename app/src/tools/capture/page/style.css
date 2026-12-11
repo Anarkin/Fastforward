@@ -14,11 +14,13 @@ html.capture-overlay body {
   color: var(--color-foreground);
 }
 
-.capture-surface:not(.recording) {
+.capture-surface:not(.recording, .capturing, .shutter) {
   cursor: crosshair;
 }
 
-.capture-surface.recording {
+.capture-surface.recording,
+.capture-surface.capturing,
+.capture-surface.shutter {
   pointer-events: none;
 }
 
@@ -39,6 +41,65 @@ html.capture-overlay body {
 
 .capture-selection.recording {
   box-shadow: 0 0 0 var(--popup-edge) var(--color-focus);
+}
+
+.capture-selection.capturing {
+  box-shadow: 0 0 0 var(--popup-edge) var(--color-focus);
+  animation: capture-waiting 600ms ease-in-out 80ms infinite alternate;
+}
+
+.capture-selection.shutter {
+  background: color-mix(in srgb, var(--color-foreground) 32%, transparent);
+  box-shadow:
+    0 0 0 var(--popup-edge) var(--color-focus),
+    inset 0 0 0 1px color-mix(in srgb, var(--color-foreground) 72%, transparent);
+  animation: capture-shutter 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes capture-waiting {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: var(--muted-opacity);
+  }
+}
+
+@keyframes capture-shutter {
+  0% {
+    opacity: 1;
+    transform: scale(0.994);
+    background: color-mix(in srgb, var(--color-foreground) 36%, transparent);
+  }
+  28% {
+    opacity: 1;
+    transform: scale(1);
+    background: color-mix(in srgb, var(--color-focus) 20%, transparent);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capture-selection.capturing {
+    animation: none;
+  }
+
+  .capture-selection.shutter {
+    animation-name: capture-shutter-reduced;
+  }
+
+  @keyframes capture-shutter-reduced {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
 }
 
 .card.tip.capture-size {

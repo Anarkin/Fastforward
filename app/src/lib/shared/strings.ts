@@ -2910,6 +2910,14 @@ export const strings = {
     captureShortcutFailed: (shortcut: string) =>
       `Registering the capture shortcut ${shortcut} failed`,
     captureFailed: (reason: string) => `Capturing the screen failed: ${reason}`,
+    capturedImage: (
+      width: number,
+      height: number,
+      method: string,
+      captureMs: number,
+      totalMs: number,
+    ) =>
+      `Captured ${String(width)}×${String(height)} via ${method} in ${String(captureMs)} ms (${String(totalMs)} ms total)`,
   },
   paint: {
     savedTo: (file: string) => sentence`Saved ${namedFile(file)}`,
