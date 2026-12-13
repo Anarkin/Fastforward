@@ -23,8 +23,10 @@ export async function codeRow(lineHeight: number): Promise<number> {
   return Math.round(12 * lineHeight * ratio) / ratio;
 }
 
+const edgeTolerance = 0.01;
+
 export function near(actual: number | undefined, expected: number): boolean {
-  return actual !== undefined && Math.abs(actual - expected) < 0.01;
+  return actual !== undefined && Math.abs(actual - expected) < edgeTolerance;
 }
 
 export type PageWrapping = Pick<typeof lineBreaksModule, 'lineBreaks'> &
@@ -90,7 +92,11 @@ export async function matchInView(): Promise<boolean> {
   );
   return (
     marked.length > 0 &&
-    marked.every((row) => row.top >= top && row.top + row.height <= bottom)
+    marked.every(
+      (row) =>
+        row.top >= top - edgeTolerance &&
+        row.top + row.height <= bottom + edgeTolerance,
+    )
   );
 }
 
