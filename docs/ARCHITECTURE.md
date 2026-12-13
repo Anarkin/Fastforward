@@ -28,7 +28,7 @@
   - The component creating a store subscribes to as little of it as possible; selectors return the narrowest primitive or stable reference, with derived collections built in the reducer.
   - Pass as props only what varies per instance or comes from a parent's own state; read the rest from the store, and compose with JSX elements rather than prop-drilling through more than one unused layer.
   - Add `useMemo`/`useCallback` only for real work (list passes, parsing) or a required reference identity.
-- Focused text-input cursors are rendered beside the input with CSS anchor positioning so they follow the input wherever it moves, with the native caret hidden because Chromium paints a block caret under the glyph in the glyph's color and has no configurable bar width.
+- Focused text-input cursors are rendered beside the input with CSS anchor positioning so they follow the input wherever it moves, measured in a hidden mirror (one that wraps like the field where it holds several lines), with the native caret hidden because Chromium paints a block caret under the glyph in the glyph's color and has no configurable bar width.
 - App scrollbars are native browser scrollbars (except overflowing text nodes inside Canvas, which draw cell-canvas thumbs), using stand-in scrollers for self-scrolling views (viewer, terminal, sideways-scrolled text) so layout and look stay uniform; the page intercepts scrollbar pointer presses to snap and glide by rows instead of pixels.
 
 ### GPU rendering

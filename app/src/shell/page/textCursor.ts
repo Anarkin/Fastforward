@@ -3,9 +3,11 @@ import { watchDevicePixels } from '../../lib/page/devicePixels';
 import {
   CursorMark,
   clipAcross,
+  clipInside,
   drawnCursor,
   type DrawnCursor,
   pageCursorLook,
+  thicknessPixels,
 } from '../../lib/page/cursor';
 import type { Box } from '../../lib/shared/geometry';
 import { pixelBox, placedBox } from '../../lib/page/pixelBoxes';
@@ -15,6 +17,14 @@ import {
   type FieldMetrics,
 } from './fieldSelection';
 import { scratchRange } from '../../lib/page/scratchRange';
+import {
+  areaBoxOf,
+  caretCell,
+  keptAcross,
+  wrapLikeArea,
+  wrapNoMore,
+  type Mirror,
+} from './areaCaret';
 
 const textCursorClass = 'text-cursor';
 
@@ -22,14 +32,20 @@ const selectingAttribute = 'data-text-cursor';
 
 const textTypes = new Set(['text', 'search', 'url', 'tel', 'password']);
 
+const terminalKeysClass = 'xterm-helper-textarea';
+
 const anchorName = '--text-cursor-field';
 
-export function isTextField(
-  element: Element | null,
-): element is HTMLInputElement {
+type TextField = HTMLInputElement | HTMLTextAreaElement;
+
+const isArea = (field: TextField): field is HTMLTextAreaElement =>
+  field instanceof HTMLTextAreaElement;
+
+export function isTextField(element: Element | null): element is TextField {
   return (
-    element instanceof HTMLInputElement &&
-    textTypes.has(element.type) &&
+    ((element instanceof HTMLTextAreaElement &&
+      !element.classList.contains(terminalKeysClass)) ||
+      (element instanceof HTMLInputElement && textTypes.has(element.type))) &&
     !element.readOnly &&
     !element.disabled
   );
@@ -112,6 +128,12 @@ const textStylesOf = (
     ['direction', style.direction],
   ]);
 
+interface Drawing {
+  readonly drawn: DrawnCursor;
+  readonly clip: string;
+  readonly selection: readonly Box[];
+}
+
 interface Measured {
   readonly key: string;
   readonly drawn: DrawnCursor;
@@ -123,9 +145,14 @@ class TextCursor {
   private readonly measure = document.createElement('span');
   private readonly textNode = document.createTextNode('');
   private readonly digit = document.createElement('span');
+  private readonly mirror: Mirror = {
+    element: this.measure,
+    text: this.textNode,
+    end: this.digit,
+  };
   private readonly watched = new ResizeObserver(() => this.schedule());
   private readonly moved = new MutationObserver(() => this.schedule());
-  private field: HTMLInputElement | undefined;
+  private field: TextField | undefined;
   private last: Measured | undefined;
   private font = '';
   private frame: number | undefined;
@@ -146,12 +173,19 @@ class TextCursor {
     this.measure.append(this.textNode, this.digit);
   }
 
-  follow(field: HTMLInputElement): void {
+  follow(field: TextField): void {
     if (this.field !== field) {
       this.leave();
       this.field = field;
       field.style.setProperty('anchor-name', anchorName);
-      field.setAttribute(selectingAttribute, '');
+      if (isArea(field)) {
+        this.moved.observe(field, {
+          attributes: true,
+          attributeFilter: ['style'],
+        });
+      } else {
+        field.setAttribute(selectingAttribute, '');
+      }
       this.watched.observe(field);
       if (field.parentElement !== null) {
         this.moved.observe(field.parentElement, { childList: true });
@@ -215,6 +249,7 @@ class TextCursor {
       look,
       devicePixelRatio,
       field.scrollLeft,
+      field.scrollTop,
       style.font,
       exactLineHeight,
       rect.left,
@@ -223,22 +258,22 @@ class TextCursor {
       rect.height,
     ]);
     if (this.last?.key !== key) {
-      const { drawn, selection } = this.drawing(
-        field,
-        style,
-        exactLineHeight,
-        rect,
-        text,
-        head,
-        look,
-      );
+      const { drawn, selection, clip } = isArea(field)
+        ? this.areaDrawing(
+            field,
+            style,
+            exactLineHeight,
+            rect,
+            text,
+            head,
+            look,
+          )
+        : this.drawing(field, style, exactLineHeight, rect, text, head, look);
       this.mark.paint(drawn, anchorName);
-      this.element.style.clipPath = clipAcross(
-        drawn.box,
-        pixels(style.borderLeftWidth) + pixels(style.paddingLeft),
-        rect.width - pixels(style.borderRightWidth),
-      );
-      paintSelection(field, selection);
+      this.element.style.clipPath = clip;
+      if (!isArea(field)) {
+        paintSelection(field, selection);
+      }
       this.last = { key, drawn };
     }
     this.mark.blinkAt(JSON.stringify([field.value, head]), look.blink);
@@ -252,9 +287,10 @@ class TextCursor {
     text: string,
     head: number,
     look: ReturnType<typeof pageCursorLook>,
-  ): { readonly drawn: DrawnCursor; readonly selection: readonly Box[] } {
+  ): Drawing {
     const end = head < text.length ? clusterBreak(text, head) : head;
     this.prepare(style, text);
+    wrapNoMore(this.mirror);
     const origin = this.measure.getBoundingClientRect().left;
     const at = (from: number, to: number) => {
       const range = scratchRange();
@@ -343,9 +379,86 @@ class TextCursor {
           };
     return {
       drawn,
+      clip: clipAcross(
+        drawn.box,
+        pixels(style.borderLeftWidth) + pixels(style.paddingLeft),
+        rect.width - pixels(style.borderRightWidth),
+      ),
       selection: selected.map((box) =>
         placedBox(pixelBox(box, ratio), ratio, padding),
       ),
+    };
+  }
+
+  private areaDrawing(
+    area: HTMLTextAreaElement,
+    style: CSSStyleDeclaration,
+    exactLineHeight: number | undefined,
+    rect: DOMRect,
+    text: string,
+    head: number,
+    look: ReturnType<typeof pageCursorLook>,
+  ): Drawing {
+    this.prepare(style, text);
+    const lineHeight = exactLineHeight ?? this.lineHeightOf(style);
+    const box = areaBoxOf(area, style, rect);
+    wrapLikeArea(this.mirror, style, box.width, lineHeight);
+    const end = head < text.length ? clusterBreak(text, head) : head;
+    const origin = { left: rect.left, top: rect.top };
+    const scrolls = style.overflowY !== 'hidden';
+    const cell = caretCell(this.mirror, head, end, lineHeight, box, {
+      left: area.scrollLeft,
+      top: area.scrollTop,
+    });
+    const across =
+      look.style === 'bar'
+        ? thicknessPixels(look.width, devicePixelRatio) / devicePixelRatio
+        : cell.width;
+    const made = drawnCursor({
+      cell: scrolls ? keptAcross(cell, box.content, across) : cell,
+      text: text.slice(head, end).trim(),
+      shape: look.style,
+      thickness: look.width,
+      ratio: devicePixelRatio,
+      origin,
+      font: style.font,
+    });
+    const shown = {
+      ...box.content,
+      left: box.content.left - origin.left,
+      top: box.content.top - origin.top,
+    };
+    const drawn: DrawnCursor =
+      made.glyph === undefined
+        ? made
+        : {
+            ...made,
+            glyph: {
+              ...made.glyph,
+              boxCopy: {
+                value: text,
+                left: shown.left - made.box.left,
+                top: shown.top - made.box.top,
+                width: box.width,
+                height: box.height,
+                scrolled: area.scrollLeft,
+                lineHeight: `${lineHeight}px`,
+                styles: {
+                  ...textStylesOf(style),
+                  whiteSpace: style.whiteSpace,
+                  overflowWrap: style.overflowWrap,
+                  wordBreak: style.wordBreak,
+                  tabSize: style.tabSize,
+                  textAlign: style.textAlign,
+                },
+                area: { scrolled: area.scrollTop, scale: box.scale },
+              },
+            },
+          };
+    return {
+      drawn,
+      clip: scrolls ? clipInside(drawn.box, shown) : '',
+      selection: [],
     };
   }
 

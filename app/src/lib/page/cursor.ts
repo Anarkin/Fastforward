@@ -92,6 +92,7 @@ export interface TextBoxCopy {
   readonly scrolled: number;
   readonly lineHeight: string;
   readonly styles: Readonly<Record<string, string>>;
+  readonly area?: { readonly scrolled: number; readonly scale: number };
 }
 
 export interface Glyph {
@@ -231,9 +232,12 @@ function paintBoxCopy(
     scrolled,
     lineHeight,
     styles,
+    area,
   }: TextBoxCopy,
 ): void {
-  const copy = element.ownerDocument.createElement('input');
+  const copy = element.ownerDocument.createElement(
+    area === undefined ? 'input' : 'textarea',
+  );
   copy.readOnly = true;
   copy.tabIndex = -1;
   copy.value = value;
@@ -255,12 +259,21 @@ function paintBoxCopy(
     color: cursorTextColor,
     caretColor: 'transparent',
     pointerEvents: 'none',
+    ...(area !== undefined && {
+      overflow: 'hidden',
+      resize: 'none',
+      transform: `scale(${area.scale})`,
+      transformOrigin: '0 0',
+    }),
   });
   element.replaceChildren();
   const shade = shades.get(element) ?? element.attachShadow({ mode: 'closed' });
   shades.set(element, shade);
   shade.replaceChildren(copy);
   copy.scrollLeft = scrolled;
+  if (area !== undefined) {
+    copy.scrollTop = area.scrolled;
+  }
 }
 
 const farAway = 1e8;
@@ -272,6 +285,17 @@ export function clipAcross(
 ): string {
   const past = to === undefined ? -farAway : left + width - to;
   return `inset(${[-farAway, past, -farAway, from - left].map(px).join(' ')})`;
+}
+
+export function clipInside(cursor: Box, shown: Box): string {
+  return `inset(${[
+    shown.top - cursor.top,
+    cursor.left + cursor.width - shown.left - shown.width,
+    cursor.top + cursor.height - shown.top - shown.height,
+    shown.left - cursor.left,
+  ]
+    .map(px)
+    .join(' ')})`;
 }
 
 export class CursorMark {

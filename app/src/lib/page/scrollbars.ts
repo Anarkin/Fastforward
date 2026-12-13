@@ -42,6 +42,19 @@ function pixels(value: string): number {
   return parseFloat(value) || 0;
 }
 
+export function barsIn(
+  scroller: Element,
+  inside: { readonly width: number; readonly height: number },
+): { readonly down: number; readonly across: number } {
+  const down = inside.width - scroller.clientWidth;
+  const across = inside.height - scroller.clientHeight;
+  const bar = getComputedStyle(scroller, '::-webkit-scrollbar');
+  return {
+    down: down < 1 ? 0 : pixels(bar.width) || down,
+    across: across < 1 ? 0 : pixels(bar.height) || across,
+  };
+}
+
 function roomsOf(scroller: Element, style: CSSStyleDeclaration) {
   const { left, top, width, height } = scroller.getBoundingClientRect();
   const edges = {
@@ -64,14 +77,13 @@ function roomsOf(scroller: Element, style: CSSStyleDeclaration) {
 function barBox(axis: Axis, scroller: Element): Box | undefined {
   const rooms = roomsOf(scroller, getComputedStyle(scroller));
   const { left, top, width, height, edges } = rooms;
-  const roomDown = rooms.down;
-  const roomAcross = rooms.across;
-  if ((axis === 'vertical' ? roomDown : roomAcross) < 1) {
+  if ((axis === 'vertical' ? rooms.down : rooms.across) < 1) {
     return undefined;
   }
-  const bar = getComputedStyle(scroller, '::-webkit-scrollbar');
-  const down = roomDown < 1 ? 0 : pixels(bar.width) || roomDown;
-  const across = roomAcross < 1 ? 0 : pixels(bar.height) || roomAcross;
+  const { down, across } = barsIn(scroller, {
+    width: width - edges.left - edges.right,
+    height: height - edges.top - edges.bottom,
+  });
   return axis === 'vertical'
     ? {
         left: left + width - edges.right - down,

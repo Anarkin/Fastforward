@@ -119,7 +119,8 @@
   padding-right: calc(2 * var(--text-advance) + var(--wrap-gap));
 }
 
-input {
+input,
+textarea {
   caret-color: transparent;
 }
 

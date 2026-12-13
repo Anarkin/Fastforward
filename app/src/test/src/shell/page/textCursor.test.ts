@@ -61,6 +61,7 @@ async function controlled(
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     devicePixelRatio: 1,
     HTMLInputElement: window.HTMLInputElement,
+    HTMLTextAreaElement: window.HTMLTextAreaElement,
     MutationObserver: window.MutationObserver,
     ResizeObserver: class {
       observe() {}
@@ -95,17 +96,21 @@ async function controlled(
 
 function withPage(run: (document: Document) => void): void {
   const dom = new JSDOM('<!doctype html><main></main>');
-  const saved = Reflect.get(globalThis, 'HTMLInputElement');
-  Object.assign(globalThis, { HTMLInputElement: dom.window.HTMLInputElement });
+  const { HTMLInputElement, HTMLTextAreaElement } = dom.window;
+  const classes = { HTMLInputElement, HTMLTextAreaElement };
+  const saved = Object.fromEntries(
+    Object.keys(classes).map((name) => [name, Reflect.get(globalThis, name)]),
+  );
+  Object.assign(globalThis, classes);
   try {
     run(dom.window.document);
   } finally {
-    Object.assign(globalThis, { HTMLInputElement: saved });
+    Object.assign(globalThis, saved);
   }
 }
 
 suite('Text cursor', () => {
-  test('draws the cursor of a box one types text in, a password too, but not of a box one cannot type in, an email box, which keeps no selection to place it by, a checkbox or what is no box', () => {
+  test('draws the cursor of a box one types text in, a password and one of several lines too, but not of a box one cannot type in, the hidden one that takes the keys of the terminal, an email box, which keeps no selection to place it by, a checkbox or what is no box', () => {
     withPage((document) => {
       const field = (attributes: string) => {
         const holder = document.createElement('div');
@@ -131,7 +136,13 @@ suite('Text cursor', () => {
       ]) {
         assert.ok(!isTextField(field(untyped)), untyped);
       }
-      assert.ok(!isTextField(document.createElement('textarea')));
+      const area = document.createElement('textarea');
+      assert.ok(isTextField(area));
+      area.readOnly = true;
+      assert.ok(!isTextField(area));
+      const keys = document.createElement('textarea');
+      keys.className = 'xterm-helper-textarea';
+      assert.ok(!isTextField(keys));
       assert.ok(!isTextField(null));
     });
   });
