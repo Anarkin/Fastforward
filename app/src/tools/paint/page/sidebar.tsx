@@ -1,5 +1,4 @@
 import { labelTip, tip } from '../../../lib/page/tips';
-import { clicked } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 import type { PaintFont, PaintToolKind } from '../shared/objects';
 import {
@@ -7,14 +6,15 @@ import {
   paintPalette,
   paintStrokeWidths,
 } from '../shared/palette';
-import { paintKeymap } from './keymap';
+import { PaintPanel } from './panel';
 import { currentTabObjects, usePaint, usePaintActions } from './store';
 
 const paintTools: readonly PaintToolKind[] = [
   'select',
-  'pencil',
   'text',
+  'pencil',
   'rectangle',
+  'fill',
 ];
 
 const paintFonts: readonly PaintFont[] = ['sans', 'mono'];
@@ -33,6 +33,9 @@ export function PaintSidebar({
   const pencil = usePaint((state) => state.pencil);
   const text = usePaint((state) => state.text);
   const rectangle = usePaint((state) => state.rectangle);
+  const toolColor = usePaint((state) =>
+    state.tool === 'select' ? undefined : state[state.tool].color,
+  );
   const objects = usePaint(currentTabObjects);
   const selectedId = usePaint((state) =>
     state.tab === undefined ? undefined : state.tabs.get(state.tab)?.selectedId,
@@ -42,29 +45,14 @@ export function PaintSidebar({
       ? undefined
       : state.tabs.get(state.tab)?.editingTextId,
   );
-  const {
-    setTool,
-    setColor,
-    setStrokeWidth,
-    setFont,
-    setFontSizeEm,
-    endEditText,
-    selectObject,
-  } = usePaintActions();
+  const { setTool, setColor, setStrokeWidth, setFont, setFontSizeEm } =
+    usePaintActions();
 
   const selectedObject =
     selectedId === undefined
       ? undefined
       : objects.find((each) => each.id === selectedId);
 
-  const toolColor =
-    tool === 'pencil'
-      ? pencil.color
-      : tool === 'text'
-        ? text.color
-        : tool === 'rectangle'
-          ? rectangle.color
-          : undefined;
   const activeColor =
     selectedObject !== undefined && selectedObject.type !== 'image'
       ? selectedObject.color
@@ -97,31 +85,11 @@ export function PaintSidebar({
         editingTextId === selectedObject.id));
 
   return (
-    <aside
+    <PaintPanel
       className="paint-sidebar"
-      aria-label={strings.paint.toolsLabel}
-      onPointerDown={(event) => {
-        if (
-          !hasImage ||
-          clicked(paintKeymap.act, event) === undefined ||
-          (event.target instanceof Element &&
-            event.target.closest('button') !== null)
-        ) {
-          return;
-        }
-        const sidebar = event.currentTarget;
-        const rect = sidebar.getBoundingClientRect();
-        if (
-          event.clientX - rect.left >= sidebar.clientWidth ||
-          event.clientY - rect.top >= sidebar.clientHeight
-        ) {
-          return;
-        }
-        event.preventDefault();
-        endEditText();
-        selectObject(undefined);
-        onFocusSurface?.();
-      }}
+      label={strings.paint.toolsLabel}
+      hasImage={hasImage}
+      onFocusSurface={onFocusSurface}
     >
       <div
         className="paint-tools"
@@ -252,6 +220,6 @@ export function PaintSidebar({
           </div>
         </>
       )}
-    </aside>
+    </PaintPanel>
   );
 }

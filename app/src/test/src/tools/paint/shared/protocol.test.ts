@@ -1,7 +1,10 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { maxImageSize } from '../../../../../lib/shared/images';
-import type { BoxObject } from '../../../../../tools/paint/shared/objects';
+import type {
+  BoxObject,
+  FillObject,
+} from '../../../../../tools/paint/shared/objects';
 import { paintToHostDecoder } from '../../../../../tools/paint/shared/protocol';
 
 const box: BoxObject = {
@@ -90,6 +93,7 @@ suite('Paint IPC protocol decoder', () => {
       pencil: { color: '#ff0000', strokeWidth: 3 },
       text: { color: '#00ff00', font: 'mono' as const, fontSizeEm: 4 },
       rectangle: { color: '#0000ff', strokeWidth: 6 },
+      fill: { color: '#00ffff' },
     };
     assert.deepStrictEqual(
       paintToHostDecoder.decode({ type: 'setPrefs', prefs: validPrefs }),
@@ -99,6 +103,63 @@ suite('Paint IPC protocol decoder', () => {
       paintToHostDecoder.decode({
         type: 'setPrefs',
         prefs: { ...validPrefs, pencil: { color: '#123456', strokeWidth: 3 } },
+      }),
+      undefined,
+    );
+  });
+
+  test('takes the size of a new image in whole pixels, no larger than a canvas may be resized to', () => {
+    const message = { type: 'sizeBlank', tab: 't1', width: 801, height: 8192 };
+    assert.deepStrictEqual(paintToHostDecoder.decode(message), message);
+    for (const wrong of [{ width: 0 }, { width: 80.5 }, { height: 8193 }]) {
+      assert.strictEqual(
+        paintToHostDecoder.decode({ ...message, ...wrong }),
+        undefined,
+      );
+    }
+  });
+
+  test('takes the area a canvas was resized to and the runs of a fill with the objects, and refuses an area of no whole size or of a background that is no plain color', () => {
+    const canvas = {
+      x: -4,
+      y: 12,
+      width: 300,
+      height: 200,
+      background: '#111111',
+    };
+    const fill: FillObject = {
+      id: 'f1',
+      type: 'fill',
+      color: '#ffff00',
+      x: 2,
+      y: 3,
+      width: 4,
+      height: 5,
+      runs: new Uint8Array([20, 255]),
+    };
+    const sync = {
+      type: 'syncObjects',
+      tab: 't1',
+      objects: [fill],
+      canvas,
+      revision: 3,
+    };
+    assert.deepStrictEqual(paintToHostDecoder.decode(sync), sync);
+    for (const wrong of [
+      { ...canvas, width: 0 },
+      { ...canvas, height: 10.5 },
+      { ...canvas, width: 1_000_000 },
+      { ...canvas, background: 'url(https://example.com)' },
+    ]) {
+      assert.strictEqual(
+        paintToHostDecoder.decode({ ...sync, canvas: wrong }),
+        undefined,
+      );
+    }
+    assert.strictEqual(
+      paintToHostDecoder.decode({
+        ...sync,
+        objects: [{ ...fill, runs: [20, 255] }],
       }),
       undefined,
     );

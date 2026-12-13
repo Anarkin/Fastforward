@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { snapOffset } from '../../../lib/page/devicePixels';
 import {
   realSizeOf,
   scaledSize,
@@ -15,10 +16,18 @@ import type { Box, Size } from '../../../lib/shared/geometry';
 import { maxImageSize } from '../../../lib/shared/images';
 import { strings } from '../../../lib/shared/strings';
 import type { BoxObject, PaintObject } from '../shared/objects';
-import { renderObjects, renderSceneToBytes } from './render';
-import { useCachedBlob, useLoadedAssets } from './stageAssets';
+import { CanvasFrame } from './canvasFrame';
+import { canvasFrameRoom, fittedSize, framedArea, viewSize } from './fitting';
+import {
+  drawBase,
+  drawnPixels,
+  renderObjects,
+  renderSceneToBytes,
+} from './render';
+import type { BaseImage } from './stageAssets';
 import { PaintStageOverlay } from './stageOverlay';
 import {
+  handleObjectResizeDown,
   handleStageDoubleClick,
   handleStagePointerDown,
   handleStagePointerMove,
@@ -29,22 +38,31 @@ import { currentTabObjects, usePaint, usePaintActions } from './store';
 
 export function PaintStage({
   tab,
-  url,
+  base,
+  assets,
   sizing,
+  resizing,
+  onResizing,
   onFocusSurface,
 }: {
   readonly tab: string;
-  readonly url: string;
+  readonly base: BaseImage | undefined;
+  readonly assets: ReadonlyMap<string, HTMLImageElement>;
   readonly sizing: ImageSizing;
+  readonly resizing: Box | undefined;
+  readonly onResizing: (area: Box | undefined) => void;
   readonly onFocusSurface: () => void;
 }) {
-  const cached = useCachedBlob(url);
   const pixelRatio = usePixelRatio();
   const tool = usePaint((state) => state.tool);
-  const pencil = usePaint((state) => state.pencil);
   const text = usePaint((state) => state.text);
+  const pencil = usePaint((state) => state.pencil);
   const rectangle = usePaint((state) => state.rectangle);
+  const fill = usePaint((state) => state.fill);
   const objects = usePaint(currentTabObjects);
+  const area = usePaint(
+    (state) => state.tabs.get(tab)?.history?.present.canvas,
+  );
   const selectedId = usePaint((state) => state.tabs.get(tab)?.selectedId);
   const editingTextId = usePaint((state) => state.tabs.get(tab)?.editingTextId);
   const {
@@ -52,18 +70,12 @@ export function PaintStage({
     beginEditText,
     endEditText,
     addObject,
-    updateObjectLive,
+    dragObject,
     commitFromBase,
     updateEditingText,
     registerRenderer,
   } = usePaintActions();
 
-  const [loaded, setLoaded] = useState<{
-    readonly src: string;
-    readonly img: HTMLImageElement;
-    readonly size: Size;
-  }>();
-  const [broken, setBroken] = useState(false);
   const [frameSize, setFrameSize] = useState<Size>();
   const [draft, setDraft] = useState<PaintObject>();
   const [textDraftRect, setTextDraftRect] = useState<Box>();
@@ -76,30 +88,19 @@ export function PaintStage({
   const setHoverCursor = (cursor: StageCursor) =>
     setHover({ cursor, key: hoverKey });
 
-  const assetKey = [
-    ...new Set(
-      objects
-        .filter((each) => each.type === 'image')
-        .map((each) => each.assetId),
-    ),
-  ]
-    .toSorted()
-    .join('\n');
-  const loadedAssets = useLoadedAssets(tab, assetKey);
-
   const frameRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const objectsRef = useRef(objects);
-  const assetsRef = useRef(loadedAssets);
+  const assetsRef = useRef(assets);
 
   useLayoutEffect(() => {
     objectsRef.current = objects;
   }, [objects]);
 
   useLayoutEffect(() => {
-    assetsRef.current = loadedAssets;
-  }, [loadedAssets]);
+    assetsRef.current = assets;
+  }, [assets]);
 
   const wasEditingRef = useRef(editingTextId !== undefined);
   useEffect(() => {
@@ -114,67 +115,27 @@ export function PaintStage({
     wasEditingRef.current = isEditing;
   }, [editingTextId, onFocusSurface]);
 
-  const objectUrl = cached?.kind === 'loaded' ? cached.url : undefined;
-  const activeLoaded =
-    loaded !== undefined && loaded.src === objectUrl ? loaded : undefined;
-  const size = activeLoaded?.size;
-
-  const onLoadedSize = sizing.onLoadedSize;
-  useEffect(() => {
-    if (objectUrl === undefined) {
-      return undefined;
-    }
-    let live = true;
-    setBroken(false);
-    const img = new Image();
-    img.addEventListener(
-      'load',
-      () => {
-        if (!live) {
-          return;
-        }
-        const nextSize = { width: img.naturalWidth, height: img.naturalHeight };
-        setLoaded({ src: objectUrl, img, size: nextSize });
-        onLoadedSize?.(nextSize);
-      },
-      { once: true },
-    );
-    img.addEventListener(
-      'error',
-      () => {
-        if (live) {
-          setBroken(true);
-        }
-      },
-      { once: true },
-    );
-    img.src = objectUrl;
-    return () => {
-      live = false;
-    };
-  }, [objectUrl, onLoadedSize]);
+  const image = base?.kind === 'loaded' ? base.img : undefined;
+  const imageSize = base?.kind === 'loaded' ? base.size : undefined;
+  const size: Size | undefined =
+    imageSize === undefined ? undefined : (area ?? imageSize);
 
   useEffect(() => {
-    if (activeLoaded === undefined) {
+    if (image === undefined) {
       return undefined;
     }
-    return registerRenderer(tab, (mimeType, overrideObjects) =>
-      renderSceneToBytes(
-        activeLoaded.img,
-        overrideObjects ?? objectsRef.current,
-        mimeType,
-        {
-          tab,
-          imageAsset: (assetId) => assetsRef.current.get(assetId),
-        },
-      ),
+    return registerRenderer(tab, (mimeType, scene) =>
+      renderSceneToBytes(image, scene, mimeType, {
+        tab,
+        imageAsset: (assetId) => assetsRef.current.get(assetId),
+      }),
     );
-  }, [tab, activeLoaded, registerRenderer]);
+  }, [tab, image, registerRenderer]);
 
   const note =
-    cached?.kind === 'tooLarge'
+    base?.kind === 'tooLarge'
       ? strings.diff.imageTooLarge(maxImageSize / 1024 / 1024)
-      : cached?.kind === 'failed' || broken
+      : base?.kind === 'failed'
         ? strings.diff.imageFailed
         : undefined;
   const hasFrame = note === undefined;
@@ -186,15 +147,10 @@ export function PaintStage({
     }
     const host = frame.closest('.viewer-preview') ?? frame;
     const measure = () => {
-      const rect = host.getBoundingClientRect();
-      const width =
-        rect.width > 0
-          ? Math.floor(rect.width * pixelRatio) / pixelRatio
-          : host.clientWidth;
-      const height =
-        rect.height > 0
-          ? Math.floor(rect.height * pixelRatio) / pixelRatio
-          : host.clientHeight;
+      const { width, height } = viewSize(
+        host.getBoundingClientRect(),
+        pixelRatio,
+      );
       if (width > 0 && height > 0) {
         setFrameSize((prev) =>
           prev?.width === width && prev.height === height
@@ -234,21 +190,14 @@ export function PaintStage({
       frameSize.width > 0 &&
       frameSize.height > 0
     ) {
-      const fit = Math.min(
-        1,
-        frameSize.width / real.width,
-        frameSize.height / real.height,
-      );
-      return {
-        width: Math.max(1, real.width * fit),
-        height: Math.max(1, real.height * fit),
-      };
+      return scaledSize(fittedSize(real, frameSize), 1, pixelRatio);
     }
     return real;
   })();
 
   const onShown = sizing.onShown;
   const shownWidth = displaySize?.width;
+  const shownHeight = displaySize?.height;
   const realWidth = real?.width;
   const frameWidth = frameSize?.width;
   const frameHeight = frameSize?.height;
@@ -256,6 +205,7 @@ export function PaintStage({
     if (
       onShown !== undefined &&
       shownWidth !== undefined &&
+      shownHeight !== undefined &&
       realWidth !== undefined &&
       realWidth > 0 &&
       (frameWidth === undefined || frameWidth > 0) &&
@@ -263,11 +213,11 @@ export function PaintStage({
     ) {
       onShown(shownWidth / realWidth);
     }
-  }, [onShown, shownWidth, realWidth, frameWidth, frameHeight]);
+  }, [onShown, shownWidth, shownHeight, realWidth, frameWidth, frameHeight]);
 
   const onRealSize = sizing.onRealSize;
-  const scaledWidth = scale === undefined ? undefined : real?.width;
-  const scaledHeight = scale === undefined ? undefined : real?.height;
+  const scaledWidth = scale === undefined ? undefined : imageSize?.width;
+  const scaledHeight = scale === undefined ? undefined : imageSize?.height;
   useLayoutEffect(() => {
     if (scaledWidth !== undefined && scaledHeight !== undefined) {
       onRealSize();
@@ -276,7 +226,7 @@ export function PaintStage({
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
-    if (canvas === null || activeLoaded === undefined) {
+    if (canvas === null || image === undefined) {
       return;
     }
     const ctx = canvas.getContext('2d');
@@ -284,13 +234,13 @@ export function PaintStage({
       return;
     }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(activeLoaded.img, 0, 0);
+    drawBase<HTMLImageElement>(ctx, image, area);
     const drawnObjects = draft === undefined ? objects : [...objects, draft];
     renderObjects<HTMLImageElement>(ctx, drawnObjects, {
       ...(editingTextId !== undefined && { hiddenTextId: editingTextId }),
-      imageAsset: (assetId) => loadedAssets.get(assetId),
+      imageAsset: (assetId) => assets.get(assetId),
     });
-  }, [activeLoaded, objects, draft, editingTextId, loadedAssets]);
+  }, [image, area, objects, draft, editingTextId, assets]);
 
   const cssScale =
     size !== undefined &&
@@ -299,6 +249,47 @@ export function PaintStage({
     displaySize.width > 0
       ? displaySize.width / size.width
       : 1;
+
+  const framed = (of: Box): Box =>
+    size === undefined || displaySize === undefined
+      ? of
+      : framedArea(of, size, displaySize, pixelRatio);
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (
+      stage === null ||
+      shownWidth === undefined ||
+      shownHeight === undefined ||
+      frameWidth === undefined ||
+      frameHeight === undefined
+    ) {
+      return;
+    }
+    stage.style.left = '0px';
+    stage.style.top = '0px';
+    const { left, top } = stage.getBoundingClientRect();
+    stage.style.left = `${snapOffset(left, pixelRatio)}px`;
+    stage.style.top = `${snapOffset(top, pixelRatio)}px`;
+  }, [shownWidth, shownHeight, frameWidth, frameHeight, pixelRatio]);
+
+  const originX = (area?.x ?? 0) * cssScale;
+  const originY = (area?.y ?? 0) * cssScale;
+  const originScale = size === undefined ? undefined : scale;
+  const shownOriginRef = useRef({ originX, originY, originScale });
+  useLayoutEffect(() => {
+    const before = shownOriginRef.current;
+    shownOriginRef.current = { originX, originY, originScale };
+    const scroller = stageRef.current?.closest('.viewer-preview');
+    if (
+      scroller &&
+      originScale !== undefined &&
+      before.originScale === originScale
+    ) {
+      scroller.scrollLeft += originX - before.originX;
+      scroller.scrollTop += originY - before.originY;
+    }
+  }, [originX, originY, originScale]);
 
   const selectedObject =
     selectedId === undefined
@@ -312,32 +303,35 @@ export function PaintStage({
             each.type === 'box' && each.id === editingTextId,
         );
 
-  const activeCursor: StageCursor = (() => {
-    if (hoverCursor !== '') {
-      return hoverCursor;
-    }
-    if (tool === 'pencil' || tool === 'rectangle') {
-      return 'crosshair';
-    }
-    if (tool === 'text') {
-      return 'text';
-    }
-    return '';
-  })();
-
   const pointerContext = (): StagePointerContext => ({
     tab,
     size,
     tool,
-    pencil,
     text,
+    pencil,
     rectangle,
+    fill,
     objects,
     currentObjects: () => objectsRef.current,
     selectedObject,
     editingTextId,
     stageElement: () => stageRef.current,
     canvasElement: () => canvasRef.current,
+    drawnScene: () =>
+      image === undefined || size === undefined
+        ? undefined
+        : drawnPixels({ left: 0, top: 0, ...size }, (ctx) => {
+            drawBase<HTMLImageElement>(ctx, image, area);
+            renderObjects<HTMLImageElement>(ctx, objectsRef.current, {
+              imageAsset: (assetId) => assets.get(assetId),
+            });
+          }),
+    drawnApart: (of, box) =>
+      drawnPixels(box, (ctx) =>
+        renderObjects<HTMLImageElement>(ctx, of, {
+          imageAsset: (assetId) => assets.get(assetId),
+        }),
+      ),
     setHoverCursor,
     setDraft,
     setTextDraftRect,
@@ -345,7 +339,7 @@ export function PaintStage({
     beginEditText,
     endEditText,
     addObject,
-    updateObjectLive,
+    dragObject,
     commitFromBase,
     onFocusSurface,
   });
@@ -356,6 +350,7 @@ export function PaintStage({
       : {
           width: `${displaySize.width}px`,
           height: `${displaySize.height}px`,
+          margin: `${canvasFrameRoom}px`,
         };
 
   return (
@@ -364,12 +359,12 @@ export function PaintStage({
         <div className="image-note">{note}</div>
       ) : (
         <div className="image-frame" ref={frameRef}>
-          {activeLoaded !== undefined && size !== undefined && (
+          {image !== undefined && size !== undefined && (
             <div
               className={`paint-stage${scale !== undefined ? ' real-size' : ''}`}
               ref={stageRef}
               style={stageStyle}
-              data-cursor={activeCursor || undefined}
+              data-cursor={hoverCursor || undefined}
               onPointerMove={(event) =>
                 handleStagePointerMove(event, pointerContext())
               }
@@ -393,11 +388,28 @@ export function PaintStage({
                       : 'paint-canvas real-size device-pixels'
                 }
               />
+              <CanvasFrame
+                tab={tab}
+                size={size}
+                imageSize={imageSize}
+                canvasElement={() => canvasRef.current}
+                framed={framed}
+                active={
+                  selectedObject === undefined && editingBox === undefined
+                }
+                resizing={resizing}
+                onResizing={onResizing}
+                onFocusSurface={onFocusSurface}
+              />
               <PaintStageOverlay
                 cssScale={cssScale}
+                framed={framed}
                 textDraftRect={textDraftRect}
                 selectedObject={selectedObject}
                 editingBox={editingBox}
+                onHandleDown={(event, handle) =>
+                  handleObjectResizeDown(event, handle, pointerContext())
+                }
                 onChangeText={updateEditingText}
                 onEndEdit={() => {
                   endEditText();

@@ -9,10 +9,11 @@ import {
 } from '../../../../../tools/paint/shared/prefs';
 
 const customPrefs: PaintPrefs = {
-  tool: 'rectangle',
-  pencil: { color: '#00ff00', strokeWidth: 5 },
+  tool: 'fill',
   text: { color: '#0000ff', font: 'mono', fontSizeEm: 4 },
+  pencil: { color: '#00ff00', strokeWidth: 5 },
   rectangle: { color: '#ffff00', strokeWidth: 9 },
+  fill: { color: '#00ffff' },
 };
 
 suite('Paint tool preferences schema', () => {
@@ -20,6 +21,13 @@ suite('Paint tool preferences schema', () => {
     assert.deepStrictEqual(paintPrefsSchema.decode(customPrefs), customPrefs);
     assert.strictEqual(samePaintPrefs(customPrefs, { ...customPrefs }), true);
     assert.strictEqual(samePaintPrefs(customPrefs, defaultPaintPrefs), false);
+    assert.strictEqual(
+      samePaintPrefs(customPrefs, {
+        ...customPrefs,
+        fill: { color: '#ff0000' },
+      }),
+      false,
+    );
 
     assert.deepStrictEqual(readPaintPrefs(undefined), defaultPaintPrefs);
     assert.deepStrictEqual(readPaintPrefs('invalid'), defaultPaintPrefs);
@@ -42,6 +50,15 @@ suite('Paint tool preferences schema', () => {
         fontSizeEm: 6,
       },
       rectangle: defaultPaintPrefs.rectangle,
+      fill: defaultPaintPrefs.fill,
+    });
+  });
+
+  test('keeps the preferences saved before the Fill tool was there, adding the default color of a fill', () => {
+    const { fill: _fill, ...saved } = customPrefs;
+    assert.deepStrictEqual(readPaintPrefs(saved), {
+      ...customPrefs,
+      fill: defaultPaintPrefs.fill,
     });
   });
 });

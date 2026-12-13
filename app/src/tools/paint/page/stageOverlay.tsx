@@ -4,29 +4,36 @@ import type { Box } from '../../../lib/shared/geometry';
 import { strings } from '../../../lib/shared/strings';
 import {
   boxTextPadding,
-  handlePosition,
   isResizableObject,
   objectBounds,
-  resizeHandles,
   type BoxObject,
   type PaintObject,
+  type ResizeHandle,
 } from '../shared/objects';
 import { paintKeymap } from './keymap';
 import { resolveFontSpec } from './render';
+import { ResizeFrame } from './resizeFrame';
 
 export function PaintStageOverlay({
   cssScale,
+  framed,
   textDraftRect,
   selectedObject,
   editingBox,
+  onHandleDown,
   onChangeText,
   onEndEdit,
   onCommitBlur,
 }: {
   readonly cssScale: number;
+  readonly framed: (area: Box) => Box;
   readonly textDraftRect: Box | undefined;
   readonly selectedObject: PaintObject | undefined;
   readonly editingBox: BoxObject | undefined;
+  readonly onHandleDown: (
+    event: React.PointerEvent<HTMLDivElement>,
+    handle: ResizeHandle,
+  ) => void;
   readonly onChangeText: (id: string, text: string) => void;
   readonly onEndEdit: () => void;
   readonly onCommitBlur: () => void;
@@ -44,18 +51,6 @@ export function PaintStageOverlay({
     input.setSelectionRange(end, end);
   }, [editingId]);
 
-  const selectionRect: Box | undefined =
-    selectedObject === undefined
-      ? undefined
-      : isResizableObject(selectedObject)
-        ? {
-            left: selectedObject.x,
-            top: selectedObject.y,
-            width: selectedObject.width,
-            height: selectedObject.height,
-          }
-        : objectBounds(selectedObject);
-
   const editSpec =
     editingBox === undefined
       ? undefined
@@ -66,43 +61,20 @@ export function PaintStageOverlay({
   return (
     <>
       {textDraftRect !== undefined && (
-        <div
+        <ResizeFrame className="paint-selection" area={framed(textDraftRect)} />
+      )}
+      {selectedObject !== undefined && (
+        <ResizeFrame
           className="paint-selection"
-          style={{
-            left: `${textDraftRect.left * cssScale}px`,
-            top: `${textDraftRect.top * cssScale}px`,
-            width: `${Math.max(1, textDraftRect.width * cssScale)}px`,
-            height: `${Math.max(1, textDraftRect.height * cssScale)}px`,
-          }}
+          area={framed(objectBounds(selectedObject))}
+          onHandleDown={
+            isResizableObject(selectedObject) &&
+            editingBox?.id !== selectedObject.id
+              ? onHandleDown
+              : undefined
+          }
         />
       )}
-      {selectionRect !== undefined && (
-        <div
-          className="paint-selection"
-          style={{
-            left: `${selectionRect.left * cssScale}px`,
-            top: `${selectionRect.top * cssScale}px`,
-            width: `${Math.max(1, selectionRect.width * cssScale)}px`,
-            height: `${Math.max(1, selectionRect.height * cssScale)}px`,
-          }}
-        />
-      )}
-      {isResizableObject(selectedObject) &&
-        editingBox?.id !== selectedObject.id &&
-        resizeHandles.map((handle) => {
-          const pos = handlePosition(selectedObject, handle);
-          return (
-            <div
-              key={handle}
-              className="paint-handle"
-              data-handle={handle}
-              style={{
-                left: `${pos.x * cssScale}px`,
-                top: `${pos.y * cssScale}px`,
-              }}
-            />
-          );
-        })}
       {editingBox !== undefined && editSpec !== undefined && (
         <textarea
           ref={textareaRef}

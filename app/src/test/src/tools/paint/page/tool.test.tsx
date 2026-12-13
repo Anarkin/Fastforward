@@ -8,6 +8,7 @@ import {
   PaintStore,
 } from '../../../../../tools/paint/page/store';
 import { Surface } from '../../../../../tools/paint/page/surface';
+import { strings } from '../../../../../lib/shared/strings';
 import { defaultSettings } from '../../../../helpers/fixtures';
 
 suite('Paint page store and surface', () => {
@@ -105,5 +106,18 @@ suite('Paint page store and surface', () => {
     assert.match(html, /28%/);
     assert.match(html, /2026-01-12--19-57-52\.png/);
     assert.match(html, /editor-mark unsaved/);
+    assert.deepStrictEqual(
+      Array.from(
+        html.matchAll(/paint-tool-button[^>]*>([^<]+)</g),
+        ([, name]) => name,
+      ),
+      [
+        strings.paint.tools.select,
+        strings.paint.tools.text,
+        strings.paint.tools.pencil,
+        strings.paint.tools.rectangle,
+        strings.paint.tools.fill,
+      ],
+    );
   });
 });

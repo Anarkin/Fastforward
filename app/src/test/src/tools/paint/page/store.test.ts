@@ -7,7 +7,9 @@ import type {
 import type { PaintToHost } from '../../../../../tools/paint/shared/protocol';
 import {
   createPaintStore,
+  currentTabCanvasSize,
   currentTabObjects,
+  currentTabScene,
   isCurrentTabDirty,
 } from '../../../../../tools/paint/page/store';
 
@@ -191,13 +193,160 @@ suite('Paint page store editing and undo/redo', () => {
     assert.strictEqual(isCurrentTabDirty(store.getState()), false);
   });
 
+  test('resizes the canvas as a step of its own, moving the objects with the top left, telling the main process, and measuring pastes by the new size', () => {
+    const posted: PaintToHost[] = [];
+    const store = openTab((msg) => posted.push(msg));
+    store.getState().addObject(sampleRect);
+    store.getState().selectObject(undefined);
+    assert.deepStrictEqual(currentTabCanvasSize(store.getState()), {
+      width: 200,
+      height: 150,
+    });
+
+    const before = posted.length;
+    store
+      .getState()
+      .resizeCanvas(
+        't1',
+        { left: 0, top: 0, width: 200, height: 150 },
+        '#ffffff',
+      );
+    assert.strictEqual(posted.length, before);
+
+    store
+      .getState()
+      .resizeCanvas(
+        't1',
+        { left: -20, top: 5, width: 220, height: 145 },
+        '#111111',
+      );
+    const canvas = {
+      x: 20,
+      y: -5,
+      width: 220,
+      height: 145,
+      background: '#111111',
+    };
+    const moved = { ...sampleRect, x: 30, y: 15 };
+    assert.deepStrictEqual(currentTabScene(store.getState()), {
+      objects: [moved],
+      canvas,
+    });
+    assert.deepStrictEqual(posted.at(-1), {
+      type: 'syncObjects',
+      tab: 't1',
+      objects: [moved],
+      canvas,
+      revision: 2,
+    });
+    assert.strictEqual(
+      currentTabCanvasSize(store.getState())?.width,
+      canvas.width,
+    );
+
+    store.getState().receive({
+      type: 'pastedImage',
+      tab: 't1',
+      assetId: 'a1',
+      width: 10,
+      height: 10,
+      x: 500,
+      y: 500,
+    });
+    const pasted = currentTabObjects(store.getState()).at(-1);
+    assert.strictEqual(pasted?.x, 210);
+    assert.strictEqual(pasted?.y, 135);
+    assert.deepStrictEqual(currentTabScene(store.getState()).canvas, canvas);
+
+    store.getState().undo();
+    store.getState().undo();
+    assert.deepStrictEqual(currentTabScene(store.getState()), {
+      objects: [sampleRect],
+    });
+    assert.deepStrictEqual(posted.at(-1), {
+      type: 'syncObjects',
+      tab: 't1',
+      objects: [sampleRect],
+      revision: 1,
+    });
+    store.getState().redo();
+    assert.deepStrictEqual(currentTabScene(store.getState()).canvas, canvas);
+  });
+
+  test('asks for a new image of the size of the view only until it is painted', () => {
+    const posted: PaintToHost[] = [];
+    const store = createPaintStore((msg) => posted.push(msg));
+    const shown = {
+      type: 'show',
+      tab: 't1',
+      file: '/saves/new.png',
+      unsaved: true,
+    } as const;
+    store.getState().receive({ ...shown, unsized: true });
+    assert.strictEqual(store.getState().unsized, true);
+    store.getState().sizeBlank({ width: 640, height: 480 });
+    assert.deepStrictEqual(posted, [
+      { type: 'sizeBlank', tab: 't1', width: 640, height: 480 },
+    ]);
+    store.getState().receive({
+      type: 'painting',
+      tab: 't1',
+      file: '/saves/new.png',
+      unsaved: true,
+      version: 'capture:0:11',
+    });
+    assert.strictEqual(store.getState().unsized, false);
+    store.getState().receive(shown);
+    assert.strictEqual(store.getState().unsized, false);
+  });
+
+  test('shows the area a tab was resized to when the main process hands it back, and keeps it while the text of a box is typed', () => {
+    const posted: PaintToHost[] = [];
+    const store = createPaintStore((msg) => posted.push(msg));
+    const canvas = { x: 0, y: 0, width: 80, height: 70, background: '#ffffff' };
+    store
+      .getState()
+      .receive({ type: 'show', tab: 't1', file: '/photos/a.png' });
+    store.getState().receive({
+      type: 'painting',
+      tab: 't1',
+      file: '/photos/a.png',
+      size: 100,
+      version: 'v1:0',
+      objects: [],
+      canvas,
+      revision: 4,
+      savedRevision: 0,
+    });
+    assert.deepStrictEqual(currentTabScene(store.getState()), {
+      objects: [],
+      canvas,
+    });
+    assert.strictEqual(currentTabCanvasSize(store.getState())?.height, 70);
+
+    store
+      .getState()
+      .addObject({ ...sampleRect, borderWidth: 0 }, { editText: true });
+    store.getState().updateEditingText('b1', 'Hi');
+    const draft = posted.at(-1);
+    assert.ok(draft?.type === 'syncObjects');
+    assert.deepStrictEqual(draft.canvas, canvas);
+    store.getState().endEditText();
+    assert.deepStrictEqual(currentTabScene(store.getState()).canvas, canvas);
+  });
+
   test('answers requestRender using the registered live renderer', async () => {
     const posted: PaintToHost[] = [];
     const store = openTab((msg) => posted.push(msg));
     const renderedBytes = new Uint8Array([1, 2, 3, 4]);
+    const scenes: unknown[] = [];
     const unregister = store
       .getState()
-      .registerRenderer('t1', () => Promise.resolve(renderedBytes));
+      .registerRenderer('t1', (_mimeType, scene) => {
+        scenes.push(scene);
+        return Promise.resolve(renderedBytes);
+      });
+    const canvas = { x: 1, y: 2, width: 30, height: 40, background: '#ffffff' };
 
     store.getState().receive({
       type: 'requestRender',
@@ -206,7 +355,9 @@ suite('Paint page store editing and undo/redo', () => {
       mimeType: 'image/png',
       version: 'v1:0',
       objects: [samplePencil],
+      canvas,
     });
+    assert.deepStrictEqual(scenes, [{ objects: [samplePencil], canvas }]);
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.deepStrictEqual(posted.at(-1), {
       type: 'rendered',
@@ -315,8 +466,39 @@ suite('Paint page store editing and undo/redo', () => {
         pencil: { color: '#00ff00', strokeWidth: 8 },
         text: { color: '#0000ff', font: 'mono', fontSizeEm: 5 },
         rectangle: { color: '#ffff00', strokeWidth: 4 },
+        fill: { color: '#ff0000' },
       },
     });
+
+    store.getState().setTool('fill');
+    store.getState().setColor('#00ffff');
+    store.getState().setStrokeWidth(9);
+    assert.deepStrictEqual(store.getState().fill, { color: '#00ffff' });
+    store.getState().addObject({
+      id: 'f1',
+      type: 'fill',
+      color: '#00ffff',
+      x: 1,
+      y: 2,
+      width: 3,
+      height: 1,
+      runs: new Uint8Array([3, 255]),
+    });
+    store.getState().setTool('select');
+    store.getState().selectObject('f1');
+    store.getState().setColor('#ff00ff');
+    store.getState().nudgeSelected(4, 5);
+    const picked = currentTabObjects(store.getState()).at(-1);
+    assert.ok(picked?.type === 'fill');
+    assert.deepStrictEqual(
+      [picked.color, picked.x, picked.y],
+      ['#ff00ff', 5, 7],
+    );
+    assert.strictEqual(store.getState().fill.color, '#ff00ff');
+    store.getState().deleteSelected();
+    assert.strictEqual(store.getState().rectangle.color, '#ffff00');
+    assert.strictEqual(store.getState().rectangle.strokeWidth, 4);
+    store.getState().setTool('rectangle');
 
     store.getState().addObject({
       ...sampleRect,
@@ -338,8 +520,10 @@ suite('Paint page store editing and undo/redo', () => {
         pencil: { color: '#ff0000', strokeWidth: 2 },
         text: { color: '#00ff00', font: 'sans', fontSizeEm: 3 },
         rectangle: { color: '#0000ff', strokeWidth: 6 },
+        fill: { color: '#008000' },
       },
     });
+    assert.strictEqual(store.getState().fill.color, '#008000');
     assert.strictEqual(posted.length, countBeforeHostPrefs);
     assert.strictEqual(store.getState().tool, 'pencil');
     assert.strictEqual(store.getState().pencil.strokeWidth, 2);

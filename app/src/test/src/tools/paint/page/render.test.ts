@@ -7,6 +7,7 @@ import type {
 } from '../../../../../tools/paint/shared/objects';
 import { encodeBmp } from '../../../../../lib/page/bmp';
 import {
+  drawBase,
   fitBoxSize,
   needsPngTranscode,
   renderObjects,
@@ -107,9 +108,13 @@ suite('Paint Canvas 2D renderer helpers', () => {
 
   test('renders pencil dots, strokes, rectangles, pasted images, and clipped text while skipping hiddenTextId', () => {
     const calls: string[] = [];
-    const ctx: PaintRenderContext<{ readonly naturalWidth: number }> = {
+    const ctx: PaintRenderContext<{
+      readonly naturalWidth: number;
+      readonly naturalHeight: number;
+    }> = {
       strokeStyle: '',
       fillStyle: '',
+      globalAlpha: 1,
       lineWidth: 1,
       lineCap: 'butt',
       lineJoin: 'miter',
@@ -141,6 +146,13 @@ suite('Paint Canvas 2D renderer helpers', () => {
       },
       strokeRect: (x, y, w, h) => {
         calls.push(`strokeRect:${x},${y},${w},${h}`);
+      },
+      fillRect: (x, y, w, h) => {
+        const color = typeof ctx.fillStyle === 'string' ? ctx.fillStyle : '';
+        calls.push(`fillRect:${x},${y},${w},${h}:${color}`);
+      },
+      clearRect: (x, y, w, h) => {
+        calls.push(`clearRect:${x},${y},${w},${h}`);
       },
       rect: () => {
         calls.push('rect');
@@ -196,7 +208,7 @@ suite('Paint Canvas 2D renderer helpers', () => {
       width: 24,
       height: 16,
     };
-    const fakeImg = { naturalWidth: 24 };
+    const fakeImg = { naturalWidth: 24, naturalHeight: 16 };
 
     renderObjects(ctx, [dot, stroke, box, pasted], {
       resolveFont: fixedResolver,
@@ -215,6 +227,41 @@ suite('Paint Canvas 2D renderer helpers', () => {
     });
     assert.ok(calls.includes('strokeRect:10.5,12.5,100,50'));
     assert.ok(!calls.some((each) => each.startsWith('fillText:')));
+
+    calls.length = 0;
+    renderObjects(ctx, [
+      {
+        id: 'f1',
+        type: 'fill',
+        color: '#00ffff',
+        x: 5,
+        y: 6,
+        width: 4,
+        height: 2,
+        runs: new Uint8Array([1, 0, 6, 255]),
+      },
+    ]);
+    assert.deepStrictEqual(
+      calls.filter((each) => each.startsWith('fillRect:')),
+      ['fillRect:6,6,3,1:#00ffff', 'fillRect:5,7,3,1:#00ffff'],
+    );
+
+    calls.length = 0;
+    drawBase(ctx, fakeImg, undefined);
+    assert.deepStrictEqual(calls, ['drawImage:0,0,24,16']);
+    calls.length = 0;
+    drawBase(ctx, fakeImg, {
+      x: -3,
+      y: 7,
+      width: 50,
+      height: 60,
+      background: '#111111',
+    });
+    assert.deepStrictEqual(calls, [
+      'fillRect:0,0,50,60:#111111',
+      'clearRect:-3,7,24,16',
+      'drawImage:-3,7,24,16',
+    ]);
 
     assert.strictEqual(needsPngTranscode('/a/b.webp', false), true);
     assert.strictEqual(needsPngTranscode('/a/b.bmp', false), true);
@@ -254,6 +301,7 @@ suite('Paint Canvas 2D renderer helpers', () => {
     const ctx: PaintRenderContext<{ readonly naturalWidth: number }> = {
       strokeStyle: '',
       fillStyle: '',
+      globalAlpha: 1,
       lineWidth: 1,
       lineCap: 'butt',
       lineJoin: 'miter',
@@ -273,6 +321,8 @@ suite('Paint Canvas 2D renderer helpers', () => {
       fill: () => undefined,
       stroke: () => undefined,
       strokeRect: () => undefined,
+      fillRect: () => undefined,
+      clearRect: () => undefined,
       rect: () => undefined,
       clip: () => undefined,
       measureText: (s) => ({

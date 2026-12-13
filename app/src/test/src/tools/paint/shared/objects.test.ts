@@ -3,8 +3,6 @@ import { suite, test } from 'vitest';
 import {
   boxTextPadding,
   duplicateObject,
-  handlePosition,
-  hitTestHandle,
   hitTestObject,
   moveObject,
   normalizeRect,
@@ -12,9 +10,11 @@ import {
   paintObjectsSchema,
   resizeBox,
   type BoxObject,
+  type FillObject,
   type ImageObject,
   type PencilObject,
 } from '../../../../../tools/paint/shared/objects';
+import { encodeRuns } from '../../../../../tools/paint/shared/fillRuns';
 import {
   defaultPaintColor,
   isPaintColor,
@@ -49,6 +49,27 @@ const samplePencil: PencilObject = {
     { x: 40, y: 0 },
   ],
 };
+
+function fillOf(rows: readonly string[]): FillObject {
+  const width = rows[0].length;
+  const height = rows.length;
+  return {
+    id: 'f1',
+    type: 'fill',
+    color: '#00ff00',
+    x: 0,
+    y: 0,
+    width,
+    height,
+    runs: encodeRuns(
+      Uint8Array.from(
+        Array.from(rows.join(''), (sign) => (sign === '@' ? 255 : 0)),
+      ),
+      width,
+      { left: 0, top: 0, width, height },
+    ),
+  };
+}
 
 suite('Paint shared palette and objects', () => {
   test('exposes the 16 VGA colors, stroke widths 1..12, and font sizes 1..15em', () => {
@@ -131,6 +152,12 @@ suite('Paint shared palette and objects', () => {
       width: 104,
       height: 64,
     });
+    assert.deepStrictEqual(objectBounds({ ...sampleRect, borderWidth: 3 }), {
+      left: 19,
+      top: 29,
+      width: 103,
+      height: 63,
+    });
     assert.deepStrictEqual(objectBounds(samplePencil), {
       left: 8.5,
       top: 8.5,
@@ -181,22 +208,6 @@ suite('Paint shared palette and objects', () => {
     assert.strictEqual(resizedImg.height, 40);
     assert.strictEqual(hitTestObject([imgObj], { x: 25, y: 18 }, 2)?.id, 'i1');
 
-    const nw = handlePosition(sampleRect, 'nw');
-    assert.deepStrictEqual(nw, { x: 20, y: 30 });
-    assert.strictEqual(hitTestHandle(sampleRect, { x: 22, y: 31 }, 5), 'nw');
-    assert.strictEqual(
-      hitTestHandle(sampleRect, { x: 70, y: 60 }, 5),
-      undefined,
-    );
-    const tinyBox: BoxObject = {
-      ...sampleRect,
-      x: 10,
-      y: 10,
-      width: 10,
-      height: 10,
-    };
-    assert.strictEqual(hitTestHandle(tinyBox, { x: 20, y: 20 }, 12), 'se');
-
     const dup = duplicateObject(sampleRect, 'b2', 16, {
       width: 125,
       height: 95,
@@ -218,6 +229,85 @@ suite('Paint shared palette and objects', () => {
     });
     assert.strictEqual(Number.isInteger(oddDup.x), true);
     assert.strictEqual(Number.isInteger(oddDup.y), true);
+  });
+
+  test('measures and moves a fill as any object, refusing one of nothing', () => {
+    const fill = fillOf(['@@', '@.']);
+    assert.deepStrictEqual(paintObjectsSchema.decode([fill]), [fill]);
+    assert.strictEqual(
+      paintObjectsSchema.decode([{ ...fill, runs: new Uint8Array(0) }]),
+      undefined,
+    );
+    assert.deepStrictEqual(objectBounds(fill), {
+      left: 0,
+      top: 0,
+      width: 2,
+      height: 2,
+    });
+    assert.deepStrictEqual(moveObject(fill, -10, 5), { ...fill, x: -10, y: 5 });
+  });
+
+  test('picks a fill by the pixels it fills alone, the topmost first, not by the box around them', () => {
+    const ring = { ...fillOf(['@@@@', '@..@', '@@@@']), x: 10, y: 20 };
+    const hit = (x: number, y: number) =>
+      hitTestObject([ring], { x, y }, 7)?.id;
+    assert.strictEqual(hit(10, 20), 'f1');
+    assert.strictEqual(hit(13.9, 22.9), 'f1');
+    assert.strictEqual(hit(13.5, 21.5), 'f1');
+    assert.strictEqual(hit(11.5, 21.5), undefined);
+    assert.strictEqual(hit(9.9, 20.5), undefined);
+    assert.strictEqual(hit(14, 20.5), undefined);
+    assert.strictEqual(hit(10.5, 23), undefined);
+    const faint = { ...ring, runs: new Uint8Array([6, 127, 6, 128]) };
+    assert.strictEqual(
+      hitTestObject([faint], { x: 10.5, y: 20.5 }, 7),
+      undefined,
+    );
+    assert.strictEqual(
+      hitTestObject([faint], { x: 13.5, y: 22.5 }, 7)?.id,
+      'f1',
+    );
+    assert.strictEqual(
+      hitTestObject([ring, { ...ring, id: 'f2' }], { x: 10.5, y: 20.5 }, 7)?.id,
+      'f2',
+    );
+  });
+
+  test('picks what lies on top alone, so neither a line nor a text hidden under a fill is moved in its place, and a line above a fill first as ever', () => {
+    const area: FillObject = {
+      ...fillOf(['@']),
+      width: 200,
+      height: 200,
+      runs: new Uint8Array([0xc0, 0xb8, 0x02, 255]),
+    };
+    const label = { ...sampleRect, borderWidth: 0, text: 'Hi' };
+    for (const hidden of [sampleRect, samplePencil, label]) {
+      for (const includeHollowInterior of [false, true]) {
+        for (const point of [
+          { x: 30, y: 12 },
+          { x: 23, y: 60 },
+          { x: 70, y: 60 },
+        ]) {
+          assert.strictEqual(
+            hitTestObject([hidden, area], point, 7, { includeHollowInterior })
+              ?.id,
+            'f1',
+          );
+        }
+      }
+    }
+    assert.strictEqual(
+      hitTestObject([area, sampleRect], { x: 25, y: 60 }, 7)?.id,
+      'b1',
+    );
+    assert.strictEqual(
+      hitTestObject([area, label], { x: 70, y: 60 }, 7)?.id,
+      'b1',
+    );
+    assert.strictEqual(
+      hitTestObject([area, sampleRect], { x: 70, y: 60 }, 7)?.id,
+      'f1',
+    );
   });
 
   test('hit-tests hollow rectangles on borders only, text boxes across their interior, and top-most objects first', () => {

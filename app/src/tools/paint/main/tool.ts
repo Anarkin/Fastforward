@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import { timestampFileName, timestampStem } from '../../../lib/main/saveFolder';
+import type { Size } from '../../../lib/shared/geometry';
 import { isPaintFile } from '../../../lib/shared/paintFiles';
 import { strings } from '../../../lib/shared/strings';
 import {
@@ -12,6 +13,7 @@ import {
   type Tool,
   type ToolUnsaved,
 } from '../../../shell/main/toolContract';
+import { hasEdits } from '../shared/canvas';
 import {
   paintPrefsSchema,
   readPaintPrefs,
@@ -129,23 +131,47 @@ export class PaintTool implements Tool {
     if (page === undefined) {
       return;
     }
-    await this.openHeld(page, this.held(bytes));
+    await this.openHeld(page, { bytes, ...this.stamped() });
   }
 
   async newTab(page: Page): Promise<void> {
-    const bytes = this.access.blankImage?.();
-    if (bytes !== undefined) {
-      await this.openHeld(page, this.held(bytes));
+    const { blankImage } = this.access;
+    if (blankImage === undefined) {
+      return;
     }
+    let made: Uint8Array | undefined;
+    await this.openHeld(page, {
+      ...this.stamped(),
+      unsized: true,
+      get bytes() {
+        made ??= blankImage();
+        return made;
+      },
+    });
   }
 
-  private held(bytes: Uint8Array): HeldCapture {
-    const at = (this.access.now ?? (() => new Date()))();
-    return {
+  private async sizeBlank(
+    page: Page,
+    tabId: string,
+    size: Size,
+  ): Promise<void> {
+    const capture = this.captures.get(tabId);
+    const bytes =
+      capture?.unsized === true ? this.access.blankImage?.(size) : undefined;
+    if (capture === undefined || bytes === undefined) {
+      return;
+    }
+    this.captures.set(tabId, {
       bytes,
-      stem: timestampStem(at),
-      name: timestampFileName('png', at),
-    };
+      stem: capture.stem,
+      name: capture.name,
+    });
+    await this.postPainting(page, tabId);
+  }
+
+  private stamped(): Pick<HeldCapture, 'stem' | 'name'> {
+    const at = (this.access.now ?? (() => new Date()))();
+    return { stem: timestampStem(at), name: timestampFileName('png', at) };
   }
 
   private async openHeld(page: Page, entry: HeldCapture): Promise<void> {
@@ -224,6 +250,7 @@ export class PaintTool implements Tool {
       tab: tab.id,
       file,
       ...(capture !== undefined && { unsaved: true }),
+      ...(capture?.unsized === true && { unsized: true }),
     });
     await this.postPainting(page, tab.id);
   }
@@ -370,7 +397,7 @@ export class PaintTool implements Tool {
         const dirtyBefore = this.sessions.isDirty(message.tab);
         const session = this.sessions.ensure(message.tab);
         if (
-          message.objects.length > 0 &&
+          hasEdits(message) &&
           session.baseBytes === undefined &&
           !this.captures.has(message.tab)
         ) {
@@ -387,11 +414,9 @@ export class PaintTool implements Tool {
           this.heldPaintTabs(page),
         );
         session.objects = message.objects;
+        session.canvas = message.canvas;
         session.revision = message.revision;
-        if (
-          message.objects.length === 0 &&
-          !this.sessions.isDirty(message.tab)
-        ) {
+        if (!hasEdits(message) && !this.sessions.isDirty(message.tab)) {
           session.baseBytes = undefined;
           session.baseType = undefined;
           session.baseVersion = undefined;
@@ -402,6 +427,14 @@ export class PaintTool implements Tool {
         }
         return;
       }
+      case 'sizeBlank':
+        await this.inTurn(message.tab, () =>
+          this.sizeBlank(page, message.tab, {
+            width: message.width,
+            height: message.height,
+          }),
+        );
+        return;
       case 'rendered':
         this.sessions.resolveRender(
           message.tab,
@@ -604,6 +637,7 @@ export class PaintTool implements Tool {
           tab: tabId,
           file: this.captureDisplayPath(capture),
           unsaved: true,
+          ...(capture.unsized === true && { unsized: true }),
         });
         void this.postPainting(page, tabId);
       }

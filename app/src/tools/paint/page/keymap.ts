@@ -14,9 +14,10 @@ export type PaintNudge = readonly [dx: number, dy: number];
 
 export const paintKeymap = {
   selectTool: bind('Editing', strings.actions.paintSelect, { S: true }),
-  pencilTool: bind('Editing', strings.actions.paintPencil, { P: true }),
   textTool: bind('Editing', strings.actions.paintText, { T: true }),
+  pencilTool: bind('Editing', strings.actions.paintPencil, { P: true }),
   rectangleTool: bind('Editing', strings.actions.paintRectangle, { R: true }),
+  fillTool: bind('Editing', strings.actions.paintFill, { B: true }),
   save: bind(
     'Editing',
     strings.actions.savePaint,

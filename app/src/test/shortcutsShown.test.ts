@@ -242,6 +242,7 @@ const keysAlone: readonly string[] = [
   'paintKeymap.closePaint',
   'paintKeymap.copyImage',
   'paintKeymap.deleteObject',
+  'paintKeymap.fillTool',
   'paintKeymap.leavePaint',
   'paintKeymap.nudgeObject',
   'paintKeymap.pasteObject',

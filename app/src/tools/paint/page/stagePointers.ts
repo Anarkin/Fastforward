@@ -2,58 +2,36 @@ import { followDrag } from '../../../lib/page/followDrag';
 import type { Box, Point, Size } from '../../../lib/shared/geometry';
 import { clicked, released } from '../../../lib/shared/keymap';
 import {
-  hitTestHandle,
   hitTestObject,
   isResizableObject,
   moveObject,
   normalizeRect,
   resizeBox,
+  withinObjectLimits,
   type BoxObject,
   type PaintObject,
   type PaintToolKind,
   type PencilObject,
   type ResizeHandle,
 } from '../shared/objects';
-import type { PaintStrokePrefs, PaintTextPrefs } from '../shared/prefs';
+import type {
+  PaintFillPrefs,
+  PaintStrokePrefs,
+  PaintTextPrefs,
+} from '../shared/prefs';
+import { placedFill, type DrawnApart } from './fillPlacing';
+import { floodFill } from './floodFill';
 import { paintKeymap } from './keymap';
 import { fitBoxSize, resolveFontSpec } from './render';
+import type { ObjectDrag } from './state';
 import { createPaintObjectId } from './store';
 
-const handleHitCssPx = 7;
 const objectHitCssPx = 7;
 const textDragThresholdCssPx = 4;
 const minTextDragWidthPx = 20;
 const minAutoTextWidthPx = 24;
 
-export type StageCursor =
-  | ''
-  | 'crosshair'
-  | 'text'
-  | 'grab'
-  | 'grabbing'
-  | 'ew'
-  | 'ns'
-  | 'nwse'
-  | 'nesw';
-
-function cursorForHandle(handle: ResizeHandle): StageCursor {
-  switch (handle) {
-    case 'nw':
-    case 'se':
-      return 'nwse';
-    case 'ne':
-    case 'sw':
-      return 'nesw';
-    case 'n':
-    case 's':
-      return 'ns';
-    case 'e':
-    case 'w':
-      return 'ew';
-    default:
-      return handle satisfies never;
-  }
-}
+export type StageCursor = '' | 'grab' | 'grabbing';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -63,15 +41,18 @@ export interface StagePointerContext {
   readonly tab: string;
   readonly size: Size | undefined;
   readonly tool: PaintToolKind;
-  readonly pencil: PaintStrokePrefs;
   readonly text: PaintTextPrefs;
+  readonly pencil: PaintStrokePrefs;
   readonly rectangle: PaintStrokePrefs;
+  readonly fill: PaintFillPrefs;
   readonly objects: readonly PaintObject[];
   readonly currentObjects: () => readonly PaintObject[];
   readonly selectedObject: PaintObject | undefined;
   readonly editingTextId: string | undefined;
   readonly stageElement: () => HTMLDivElement | null;
   readonly canvasElement: () => HTMLCanvasElement | null;
+  readonly drawnScene: () => Uint8ClampedArray | undefined;
+  readonly drawnApart: DrawnApart;
   readonly setHoverCursor: (cursor: StageCursor) => void;
   readonly setDraft: (draft: PaintObject | undefined) => void;
   readonly setTextDraftRect: (rect: Box | undefined) => void;
@@ -82,11 +63,7 @@ export interface StagePointerContext {
     object: PaintObject,
     options?: { readonly editText?: boolean; readonly tab?: string },
   ) => void;
-  readonly updateObjectLive: (
-    id: string,
-    update: (object: PaintObject) => PaintObject,
-    targetTab?: string,
-  ) => void;
+  readonly dragObject: (tab: string, id: string) => ObjectDrag;
   readonly commitFromBase: (
     baseObjects: readonly PaintObject[],
     nextObjects: readonly PaintObject[],
@@ -99,7 +76,7 @@ export interface StagePointerContext {
   readonly onFocusSurface: () => void;
 }
 
-function toImagePoint(
+export function toImagePoint(
   canvas: HTMLCanvasElement | null,
   size: Size | undefined,
   clientX: number,
@@ -148,17 +125,6 @@ export function handleStagePointerMove(
   if (point === undefined) {
     ctx.setHoverCursor('');
     return;
-  }
-  if (isResizableObject(ctx.selectedObject)) {
-    const handle = hitTestHandle(
-      ctx.selectedObject,
-      point,
-      imageTolerance(ctx.canvasElement(), ctx.size, handleHitCssPx),
-    );
-    if (handle !== undefined) {
-      ctx.setHoverCursor(cursorForHandle(handle));
-      return;
-    }
   }
   if (ctx.tool === 'select') {
     const hit = hitTestObject(
@@ -210,6 +176,94 @@ export function handleStageDoubleClick(
   }
 }
 
+function fillAt(ctx: StagePointerContext, size: Size, point: Point): void {
+  const data = ctx.drawnScene();
+  const flood =
+    data === undefined
+      ? undefined
+      : floodFill(
+          { ...size, data },
+          {
+            x: Math.min(size.width - 1, Math.floor(point.x)),
+            y: Math.min(size.height - 1, Math.floor(point.y)),
+          },
+          ctx.fill.color,
+        );
+  if (flood === undefined) {
+    return;
+  }
+  const before = ctx.currentObjects();
+  const { index, area } = placedFill(flood, before, ctx.drawnApart);
+  const filled: PaintObject = {
+    id: createPaintObjectId(),
+    type: 'fill',
+    color: ctx.fill.color,
+    ...area,
+  };
+  const after = before.toSpliced(index, 0, filled);
+  if (withinObjectLimits(after)) {
+    ctx.commitFromBase(before, after, { selectedId: filled.id, tab: ctx.tab });
+  }
+}
+
+export function handleObjectResizeDown(
+  event: React.PointerEvent<HTMLDivElement>,
+  handle: ResizeHandle,
+  ctx: StagePointerContext,
+): void {
+  const pointAt = (clientX: number, clientY: number) =>
+    toImagePoint(ctx.canvasElement(), ctx.size, clientX, clientY);
+  const start = pointAt(event.clientX, event.clientY);
+  const startObject = ctx.selectedObject;
+  if (
+    clicked(paintKeymap.act, event) === undefined ||
+    start === undefined ||
+    !isResizableObject(startObject)
+  ) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  ctx.onFocusSurface();
+  const grip = event.currentTarget;
+  grip.setPointerCapture(event.pointerId);
+  const drag = ctx.dragObject(ctx.tab, startObject.id);
+  const vertical = handle.includes('n') || handle.includes('s');
+  const isNorth = handle.includes('n');
+  const preserveAspect = startObject.type === 'image';
+  followDrag<PointerEvent>(
+    grip,
+    (move) => {
+      const current = pointAt(move.clientX, move.clientY);
+      if (current === undefined) {
+        return;
+      }
+      const dx = Math.round(current.x - start.x);
+      const dy = Math.round(current.y - start.y);
+      let next = resizeBox(startObject, handle, dx, dy, { preserveAspect });
+      if (
+        next.type === 'box' &&
+        next.borderWidth === 0 &&
+        next.text.length > 0
+      ) {
+        const fitted = fitBoxSize(next);
+        const nextHeight = vertical
+          ? Math.max(next.height, fitted.height)
+          : fitted.height;
+        next = {
+          ...next,
+          height: nextHeight,
+          ...(isNorth && {
+            y: startObject.y + startObject.height - nextHeight,
+          }),
+        };
+      }
+      drag.move(next);
+    },
+    drag.end,
+  );
+}
+
 export function handleStagePointerDown(
   event: React.PointerEvent<HTMLDivElement>,
   ctx: StagePointerContext,
@@ -243,70 +297,6 @@ export function handleStagePointerDown(
   }
   const dragTab = ctx.tab;
 
-  if (isResizableObject(ctx.selectedObject)) {
-    const handle = hitTestHandle(
-      ctx.selectedObject,
-      rawStart,
-      tolerance(handleHitCssPx),
-    );
-    if (handle !== undefined) {
-      event.preventDefault();
-      event.stopPropagation();
-      ctx.onFocusSurface();
-      stage.setPointerCapture(event.pointerId);
-      const startObject = ctx.selectedObject;
-      const baseObjects = ctx.currentObjects();
-      let latestObjects = baseObjects;
-      ctx.setHoverCursor(cursorForHandle(handle));
-      const vertical = handle.includes('n') || handle.includes('s');
-      const isNorth = handle.includes('n');
-      const preserveAspect = startObject.type === 'image';
-      followDrag<PointerEvent>(
-        stage,
-        (move) => {
-          const current = pointAt(move.clientX, move.clientY);
-          if (current === undefined) {
-            return;
-          }
-          const dx = Math.round(current.x - rawStart.x);
-          const dy = Math.round(current.y - rawStart.y);
-          let next = resizeBox(startObject, handle, dx, dy, {
-            preserveAspect,
-          });
-          if (
-            next.type === 'box' &&
-            next.borderWidth === 0 &&
-            next.text.length > 0
-          ) {
-            const fitted = fitBoxSize(next);
-            const nextHeight = vertical
-              ? Math.max(next.height, fitted.height)
-              : fitted.height;
-            next = {
-              ...next,
-              height: nextHeight,
-              ...(isNorth && {
-                y: startObject.y + startObject.height - nextHeight,
-              }),
-            };
-          }
-          latestObjects = baseObjects.map((each) =>
-            each.id === startObject.id ? next : each,
-          );
-          ctx.updateObjectLive(startObject.id, () => next, dragTab);
-        },
-        () => {
-          ctx.setHoverCursor('');
-          ctx.commitFromBase(baseObjects, latestObjects, {
-            selectedId: startObject.id,
-            tab: dragTab,
-          });
-        },
-      );
-      return;
-    }
-  }
-
   if (ctx.tool === 'select') {
     const hit = hitTestObject(ctx.objects, rawStart, tolerance(objectHitCssPx));
     if (hit === undefined) {
@@ -318,9 +308,7 @@ export function handleStagePointerDown(
     ctx.onFocusSurface();
     ctx.selectObject(hit.id);
     stage.setPointerCapture(event.pointerId);
-    const startObject = hit;
-    const baseObjects = ctx.currentObjects();
-    let latestObjects = baseObjects;
+    const drag = ctx.dragObject(dragTab, hit.id);
     let moved = false;
     ctx.setHoverCursor('grabbing');
     followDrag<PointerEvent>(
@@ -334,27 +322,12 @@ export function handleStagePointerDown(
         const dy = Math.round(current.y - rawStart.y);
         if (dx !== 0 || dy !== 0 || moved) {
           moved = true;
-          const movedObject =
-            dx === 0 && dy === 0
-              ? startObject
-              : moveObject(startObject, dx, dy);
-          latestObjects =
-            dx === 0 && dy === 0
-              ? baseObjects
-              : baseObjects.map((each) =>
-                  each.id === startObject.id ? movedObject : each,
-                );
-          ctx.updateObjectLive(startObject.id, () => movedObject, dragTab);
+          drag.move(dx === 0 && dy === 0 ? hit : moveObject(hit, dx, dy));
         }
       },
       () => {
         ctx.setHoverCursor('');
-        if (moved) {
-          ctx.commitFromBase(baseObjects, latestObjects, {
-            selectedId: startObject.id,
-            tab: dragTab,
-          });
-        }
+        drag.end();
       },
     );
     return;
@@ -363,6 +336,12 @@ export function handleStagePointerDown(
   event.preventDefault();
   event.stopPropagation();
   ctx.onFocusSurface();
+
+  if (ctx.tool === 'fill') {
+    fillAt(ctx, ctx.size, start);
+    return;
+  }
+
   stage.setPointerCapture(event.pointerId);
 
   if (ctx.tool === 'pencil') {

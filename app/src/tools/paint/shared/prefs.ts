@@ -22,35 +22,44 @@ export interface PaintTextPrefs {
   readonly fontSizeEm: number;
 }
 
+export interface PaintFillPrefs {
+  readonly color: string;
+}
+
 export interface PaintPrefs {
   readonly tool: PaintToolKind;
-  readonly pencil: PaintStrokePrefs;
   readonly text: PaintTextPrefs;
+  readonly pencil: PaintStrokePrefs;
   readonly rectangle: PaintStrokePrefs;
+  readonly fill: PaintFillPrefs;
 }
 
 export const defaultPaintPrefs: PaintPrefs = {
   tool: 'select',
-  pencil: {
-    color: defaultPaintColor,
-    strokeWidth: defaultStrokeWidth,
-  },
   text: {
     color: defaultPaintColor,
     font: defaultPaintFont,
     fontSizeEm: defaultFontSizeEm,
   },
+  pencil: {
+    color: defaultPaintColor,
+    strokeWidth: defaultStrokeWidth,
+  },
   rectangle: {
     color: defaultPaintColor,
     strokeWidth: defaultStrokeWidth,
+  },
+  fill: {
+    color: defaultPaintColor,
   },
 };
 
 const toolSchema: Schema<PaintToolKind> = oneOf([
   'select',
-  'pencil',
   'text',
+  'pencil',
   'rectangle',
+  'fill',
 ] as const);
 
 const colorSchema: Schema<string> = {
@@ -76,11 +85,16 @@ const textPrefsSchema: Schema<PaintTextPrefs> = record({
   fontSizeEm: fontSizeEmSchema,
 });
 
+const fillPrefsSchema: Schema<PaintFillPrefs> = record({
+  color: colorSchema,
+});
+
 export const paintPrefsSchema: Schema<PaintPrefs> = record({
   tool: toolSchema,
-  pencil: strokePrefsSchema,
   text: textPrefsSchema,
+  pencil: strokePrefsSchema,
   rectangle: strokePrefsSchema,
+  fill: fillPrefsSchema,
 });
 
 function readStrokePrefs(
@@ -118,9 +132,10 @@ export function readPaintPrefs(raw: unknown): PaintPrefs {
   }
   return {
     tool: toolSchema.decode(raw.tool) ?? defaultPaintPrefs.tool,
-    pencil: readStrokePrefs(raw.pencil, defaultPaintPrefs.pencil),
     text: readTextPrefs(raw.text, defaultPaintPrefs.text),
+    pencil: readStrokePrefs(raw.pencil, defaultPaintPrefs.pencil),
     rectangle: readStrokePrefs(raw.rectangle, defaultPaintPrefs.rectangle),
+    fill: fillPrefsSchema.decode(raw.fill) ?? defaultPaintPrefs.fill,
   };
 }
 
@@ -133,6 +148,7 @@ export function samePaintPrefs(a: PaintPrefs, b: PaintPrefs): boolean {
     a.text.font === b.text.font &&
     a.text.fontSizeEm === b.text.fontSizeEm &&
     a.rectangle.color === b.rectangle.color &&
-    a.rectangle.strokeWidth === b.rectangle.strokeWidth
+    a.rectangle.strokeWidth === b.rectangle.strokeWidth &&
+    a.fill.color === b.fill.color
   );
 }

@@ -1,28 +1,61 @@
 import { useEffect, useRef, useState } from 'react';
-import { ImageCache, type LoadedImage } from '../../../lib/page/imageCache';
+import { ImageCache } from '../../../lib/page/imageCache';
+import type { Size } from '../../../lib/shared/geometry';
 import { paintedAssetUrl } from '../shared/images';
 
 const paintImages = new ImageCache();
 
-export function useCachedBlob(url: string): LoadedImage | undefined {
-  const [shown, setShown] = useState(() => ({
-    url,
-    image: paintImages.peek(url),
-  }));
+export type BaseImage =
+  | {
+      readonly kind: 'loaded';
+      readonly img: HTMLImageElement;
+      readonly size: Size;
+    }
+  | { readonly kind: 'tooLarge' | 'failed' };
+
+export function useBaseImage(url: string | undefined): BaseImage | undefined {
+  const [shown, setShown] = useState<{
+    readonly url: string;
+    readonly image: BaseImage;
+  }>();
   useEffect(() => {
+    if (url === undefined) {
+      return undefined;
+    }
     let live = true;
-    const held = paintImages.hold(url);
-    void held.loading.then((image) => {
+    const show = (image: BaseImage) => {
       if (live) {
         setShown({ url, image });
       }
+    };
+    const held = paintImages.hold(url);
+    void held.loading.then((entry) => {
+      if (entry.kind !== 'loaded') {
+        show({ kind: entry.kind });
+        return;
+      }
+      const img = new Image();
+      img.addEventListener(
+        'load',
+        () =>
+          show({
+            kind: 'loaded',
+            img,
+            size: { width: img.naturalWidth, height: img.naturalHeight },
+          }),
+        { once: true },
+      );
+      img.addEventListener('error', () => show({ kind: 'failed' }), {
+        once: true,
+      });
+      img.src = entry.url;
     });
     return () => {
       live = false;
       held.release();
     };
   }, [url]);
-  return shown.url === url ? shown.image : undefined;
+  return shown?.url === url ? shown?.image : undefined;
 }
 
 export function useLoadedAssets(

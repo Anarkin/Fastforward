@@ -23,6 +23,11 @@ export function stateForColor(
       ? state
       : { pencil: { ...state.pencil, color } };
   }
+  if (active?.type === 'fill') {
+    return state.fill.color === color
+      ? state
+      : { fill: { ...state.fill, color } };
+  }
   if (active?.type === 'box') {
     if (active.borderWidth === 0) {
       return state.text.color === color
@@ -47,6 +52,11 @@ export function stateForColor(
     return state.rectangle.color === color
       ? state
       : { rectangle: { ...state.rectangle, color } };
+  }
+  if (state.tool === 'fill') {
+    return state.fill.color === color
+      ? state
+      : { fill: { ...state.fill, color } };
   }
   return state;
 }

@@ -10,6 +10,7 @@ import {
   type Decoded,
   type Schema,
 } from '../../../lib/shared/schema';
+import { canvasSizeLimit, paintCanvasSchema, type PaintCanvas } from './canvas';
 import { paintObjectsSchema, type PaintObject } from './objects';
 import { paintPrefsSchema, type PaintPrefs } from './prefs';
 
@@ -37,13 +38,20 @@ const bytesSchema: Schema<Uint8Array> = {
 };
 
 const revisionSchema = count({ min: 0, integer: true });
+const blankSideSchema = count({ min: 1, max: canvasSizeLimit, integer: true });
 
 export const paintToHostDecoder = tagged(
   'type',
   typed('refresh', { tab: text() }),
+  typed('sizeBlank', {
+    tab: text(),
+    width: blankSideSchema,
+    height: blankSideSchema,
+  }),
   typed('syncObjects', {
     tab: text(),
     objects: paintObjectsSchema,
+    canvas: optional(paintCanvasSchema),
     revision: revisionSchema,
   }),
   typed('save', {
@@ -85,6 +93,7 @@ export interface PaintedView {
   readonly hidden?: readonly boolean[];
   readonly error?: Sentence;
   readonly objects?: readonly PaintObject[];
+  readonly canvas?: PaintCanvas;
   readonly revision?: number;
   readonly savedRevision?: number;
 }
@@ -97,6 +106,7 @@ export type PaintToWebview =
       readonly tab: string;
       readonly file: string;
       readonly unsaved?: true;
+      readonly unsized?: true;
     }
   | ({ readonly type: 'painting' } & PaintedView)
   | {
@@ -112,6 +122,7 @@ export type PaintToWebview =
       readonly mimeType: string;
       readonly version: string;
       readonly objects: readonly PaintObject[];
+      readonly canvas?: PaintCanvas;
     }
   | {
       readonly type: 'pastedImage';

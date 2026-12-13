@@ -11,20 +11,14 @@ import {
 } from '../shared/prefs';
 import {
   commitHistory,
-  createHistory,
   redoHistory,
   replacePresent,
   undoHistory,
   type HistoryState,
 } from './history';
 import { fitBoxSize } from './render';
-import {
-  prefsOf,
-  type Actions,
-  type Source,
-  type State,
-  type TabEntry,
-} from './state';
+import { prefsOf, type Actions, type State, type TabEntry } from './state';
+import { canvasSizeOf, historyOf } from './storeSelectors';
 import {
   stateForColor,
   stateForFont,
@@ -32,7 +26,6 @@ import {
   stateForStrokeWidth,
 } from './storePrefs';
 
-export const emptyObjects: readonly PaintObject[] = [];
 const pasteOffsetPx = 16;
 
 let nextObjectCounter = 1;
@@ -42,40 +35,6 @@ export function createPaintObjectId(): string {
     return `obj-${globalThis.crypto.randomUUID()}`;
   }
   return `obj-${nextObjectCounter++}`;
-}
-
-export function historyOf(entry: TabEntry | undefined): HistoryState {
-  return entry?.history ?? createHistory(emptyObjects, 0);
-}
-
-export function currentTabObjects(state: Source): readonly PaintObject[] {
-  if (state.tab === undefined) {
-    return emptyObjects;
-  }
-  return state.tabs.get(state.tab)?.history?.present.objects ?? emptyObjects;
-}
-
-export function currentTabRevision(state: Source): number {
-  if (state.tab === undefined) {
-    return 0;
-  }
-  return state.tabs.get(state.tab)?.history?.present.revision ?? 0;
-}
-
-export function isCurrentTabDirty(state: Source): boolean {
-  if (state.unsaved) {
-    return true;
-  }
-  if (state.tab === undefined) {
-    return false;
-  }
-  const entry = state.tabs.get(state.tab);
-  if (entry?.draftDirty === true) {
-    return true;
-  }
-  const revision = entry?.history?.present.revision ?? 0;
-  const savedRevision = entry?.savedRevision ?? 0;
-  return revision !== savedRevision;
 }
 
 function resizeBoxForText(box: BoxObject): BoxObject {
@@ -208,6 +167,7 @@ export function createPaintEditingActions({
   onObjectCopied,
   onPrefsChanged,
   editBases,
+  endDrag,
 }: {
   readonly set: (
     partial: Partial<State> | ((state: State) => Partial<State> | State),
@@ -228,8 +188,17 @@ export function createPaintEditingActions({
   readonly onObjectCopied: (tab: string) => void;
   readonly onPrefsChanged: (prefs: PaintPrefs) => void;
   readonly editBases: Map<string, readonly PaintObject[]>;
+  readonly endDrag: (tab: string) => void;
 }): {
   readonly finishEditing: (tab: string) => void;
+  readonly commitMutation: (
+    tab: string,
+    mutate: (objects: readonly PaintObject[]) => readonly PaintObject[],
+    selection?: {
+      readonly selectedId?: string | undefined;
+      readonly editingTextId?: string | undefined;
+    },
+  ) => boolean;
   readonly addPastedImage: (
     tab: string,
     assetId: string,
@@ -283,6 +252,7 @@ export function createPaintEditingActions({
   };
 
   const finishEditing = (tab: string) => {
+    endDrag(tab);
     const base = editBases.get(tab);
     editBases.delete(tab);
     let hadDraft = false;
@@ -310,6 +280,7 @@ export function createPaintEditingActions({
       readonly editingTextId?: string | undefined;
     },
   ): boolean => {
+    endDrag(tab);
     let changed = false;
     set((state) => {
       const existing = state.tabs.get(tab) ?? {};
@@ -688,7 +659,7 @@ export function createPaintEditingActions({
         clipboardObject,
         createPaintObjectId(),
         pasteOffsetPx,
-        entry?.dimensions,
+        canvasSizeOf(entry),
       );
       commitMutation(tab, (objects) => [...objects, cloned], {
         selectedId: cloned.id,
@@ -727,21 +698,9 @@ export function createPaintEditingActions({
     y = 0,
   ) => {
     finishEditing(tab);
-    const entry = get().tabs.get(tab);
-    const maxX =
-      entry?.dimensions === undefined
-        ? x
-        : Math.max(
-            0,
-            entry.dimensions.width - Math.min(width, entry.dimensions.width),
-          );
-    const maxY =
-      entry?.dimensions === undefined
-        ? y
-        : Math.max(
-            0,
-            entry.dimensions.height - Math.min(height, entry.dimensions.height),
-          );
+    const size = canvasSizeOf(get().tabs.get(tab));
+    const maxX = size === undefined ? x : Math.max(0, size.width - width);
+    const maxY = size === undefined ? y : Math.max(0, size.height - height);
     const imageObject: PaintObject = {
       id: createPaintObjectId(),
       type: 'image',
@@ -758,5 +717,5 @@ export function createPaintEditingActions({
     set({ clipboardObject: imageObject });
   };
 
-  return { finishEditing, addPastedImage, actions };
+  return { finishEditing, commitMutation, addPastedImage, actions };
 }

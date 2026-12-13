@@ -1,9 +1,11 @@
 import { maxImageSize } from '../../../lib/shared/images';
 import type { Page } from '../../../shell/main/toolContract';
+import { hasEdits, type PaintCanvas } from '../shared/canvas';
 import type { PaintObject } from '../shared/objects';
 
 export interface PaintSession {
   objects: readonly PaintObject[];
+  canvas?: PaintCanvas | undefined;
   revision: number;
   savedRevision: number;
   baseBytes?: Uint8Array | undefined;
@@ -77,9 +79,9 @@ export class PaintSessions {
     return session !== undefined && session.revision !== session.savedRevision;
   }
 
-  hasObjects(tabId: string): boolean {
+  hasEdits(tabId: string): boolean {
     const session = this.items.get(tabId);
-    return session !== undefined && session.objects.length > 0;
+    return session !== undefined && hasEdits(session);
   }
 
   addAsset(

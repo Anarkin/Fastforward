@@ -1,12 +1,16 @@
 import { maxImageSize } from '../../../lib/shared/images';
 import { encodeBmp } from '../../../lib/page/bmp';
+import type { Box } from '../../../lib/shared/geometry';
+import type { PaintCanvas, PaintScene } from '../shared/canvas';
 import { paintedAssetUrl } from '../shared/images';
 import {
   boxTextPadding,
+  strokeOffset,
   type BoxObject,
   type PaintFont,
   type PaintObject,
 } from '../shared/objects';
+import { drawFill } from './fillDrawing';
 
 export interface ResolvedFontSpec {
   readonly family: string;
@@ -24,6 +28,7 @@ export interface PaintRenderContext<
 > {
   strokeStyle: string | CanvasGradient | CanvasPattern;
   fillStyle: string | CanvasGradient | CanvasPattern;
+  globalAlpha: number;
   lineWidth: number;
   lineCap: CanvasLineCap;
   lineJoin: CanvasLineJoin;
@@ -38,6 +43,8 @@ export interface PaintRenderContext<
   fill(): void;
   stroke(): void;
   strokeRect(x: number, y: number, w: number, h: number): void;
+  fillRect(x: number, y: number, w: number, h: number): void;
+  clearRect(x: number, y: number, w: number, h: number): void;
   rect(x: number, y: number, w: number, h: number): void;
   clip(): void;
   measureText(text: string): {
@@ -46,7 +53,13 @@ export interface PaintRenderContext<
     readonly fontBoundingBoxDescent?: number;
   };
   fillText(text: string, x: number, y: number): void;
-  drawImage(image: Img, dx: number, dy: number, dw: number, dh: number): void;
+  drawImage(
+    image: Img | HTMLCanvasElement,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+  ): void;
 }
 
 const defaultBaseSizePx = 13;
@@ -213,6 +226,23 @@ export function fitBoxSize(
   };
 }
 
+export function drawBase<
+  Img extends { readonly naturalWidth: number; readonly naturalHeight: number },
+>(
+  ctx: PaintRenderContext<Img>,
+  image: Img,
+  canvas: PaintCanvas | undefined,
+): void {
+  const { naturalWidth, naturalHeight } = image;
+  const { x, y } = canvas ?? { x: 0, y: 0 };
+  if (canvas !== undefined) {
+    ctx.fillStyle = canvas.background;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(x, y, naturalWidth, naturalHeight);
+  }
+  ctx.drawImage(image, x, y, naturalWidth, naturalHeight);
+}
+
 export function renderObjects<Img extends { readonly naturalWidth: number }>(
   ctx: PaintRenderContext<Img>,
   objects: readonly PaintObject[],
@@ -229,6 +259,13 @@ export function renderObjects<Img extends { readonly naturalWidth: number }>(
       if (asset !== undefined && asset.naturalWidth > 0) {
         ctx.drawImage(asset, object.x, object.y, object.width, object.height);
       }
+      continue;
+    }
+
+    if (object.type === 'fill') {
+      ctx.save();
+      drawFill(ctx, object);
+      ctx.restore();
       continue;
     }
 
@@ -272,7 +309,7 @@ export function renderObjects<Img extends { readonly naturalWidth: number }>(
       ctx.strokeStyle = object.color;
       ctx.lineWidth = object.borderWidth;
       ctx.lineJoin = 'miter';
-      const offset = object.borderWidth % 2 === 1 ? 0.5 : 0;
+      const offset = strokeOffset(object.borderWidth);
       ctx.strokeRect(
         Math.round(object.x) + offset,
         Math.round(object.y) + offset,
@@ -322,6 +359,22 @@ export function renderObjects<Img extends { readonly naturalWidth: number }>(
       ctx.restore();
     }
   }
+}
+
+export function drawnPixels(
+  { left, top, width, height }: Box,
+  draw: (ctx: CanvasRenderingContext2D) => void,
+): Uint8ClampedArray | undefined {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (ctx === null) {
+    return undefined;
+  }
+  ctx.translate(-left, -top);
+  draw(ctx);
+  return ctx.getImageData(0, 0, width, height).data;
 }
 
 export async function loadImageElement(
@@ -411,7 +464,7 @@ export async function resolveRenderAssets<
 
 export async function renderSceneToBytes(
   image: HTMLImageElement,
-  objects: readonly PaintObject[],
+  { objects, canvas: area }: PaintScene,
   mimeType: string,
   options: {
     readonly tab?: string;
@@ -435,13 +488,13 @@ export async function renderSceneToBytes(
     return undefined;
   }
   const canvas = document.createElement('canvas');
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
+  canvas.width = area?.width ?? image.naturalWidth;
+  canvas.height = area?.height ?? image.naturalHeight;
   const ctx = canvas.getContext('2d');
   if (ctx === null) {
     return undefined;
   }
-  ctx.drawImage(image, 0, 0);
+  drawBase<HTMLImageElement>(ctx, image, area);
   renderObjects<HTMLImageElement>(ctx, objects, {
     ...(options.resolveFont !== undefined && {
       resolveFont: options.resolveFont,

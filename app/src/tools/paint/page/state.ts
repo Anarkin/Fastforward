@@ -1,8 +1,10 @@
 import type { ImageZoom } from '../../../components/viewer/page/imageZoom';
-import type { Size } from '../../../lib/shared/geometry';
+import type { Box, Size } from '../../../lib/shared/geometry';
+import type { PaintScene } from '../shared/canvas';
 import type { PaintFont, PaintObject, PaintToolKind } from '../shared/objects';
 import {
   defaultPaintPrefs,
+  type PaintFillPrefs,
   type PaintPrefs,
   type PaintStrokePrefs,
   type PaintTextPrefs,
@@ -13,7 +15,7 @@ import type { TabView } from './tabView';
 
 export type TabRenderer = (
   mimeType: string,
-  objects?: readonly PaintObject[],
+  scene: PaintScene,
 ) => Promise<Uint8Array | undefined>;
 
 export interface TabEntry {
@@ -33,13 +35,20 @@ export interface Source {
   readonly tab: string | undefined;
   readonly file: string | undefined;
   readonly unsaved: boolean;
+  readonly unsized: boolean;
   readonly painting: PaintedView | undefined;
   readonly tabs: ReadonlyMap<string, TabEntry>;
   readonly tool: PaintToolKind;
-  readonly pencil: PaintStrokePrefs;
   readonly text: PaintTextPrefs;
+  readonly pencil: PaintStrokePrefs;
   readonly rectangle: PaintStrokePrefs;
+  readonly fill: PaintFillPrefs;
   readonly clipboardObject: PaintObject | undefined;
+}
+
+export interface ObjectDrag {
+  readonly move: (next: PaintObject) => void;
+  readonly end: () => void;
 }
 
 export interface Actions {
@@ -81,6 +90,10 @@ export interface Actions {
   readonly pasteObject: () => boolean;
   readonly requestPaste: (x?: number, y?: number) => void;
   readonly nudgeSelected: (dx: number, dy: number) => boolean;
+  readonly dragObject: (tab: string, id: string) => ObjectDrag;
+  readonly placeObject: (id: string, index: number) => void;
+  readonly deleteObject: (id: string) => void;
+  readonly resizeCanvas: (tab: string, area: Box, background: string) => void;
   readonly undo: () => boolean;
   readonly redo: () => boolean;
   readonly registerRenderer: (tab: string, renderer: TabRenderer) => () => void;
@@ -97,6 +110,7 @@ export interface Actions {
   ) => void;
   readonly copyImage: (png?: Uint8Array, targetTab?: string) => void;
   readonly refresh: () => void;
+  readonly sizeBlank: (size: Size) => void;
   readonly keepDimensions: (tab: string, size: Size) => void;
   readonly keepImageZoom: (tab: string, change: ImageZoom) => void;
   readonly keptView: (tab: string) => TabView;
@@ -112,20 +126,23 @@ export const defaults: Source = {
   tab: undefined,
   file: undefined,
   unsaved: false,
+  unsized: false,
   painting: undefined,
   tabs: new Map(),
   tool: defaultPaintPrefs.tool,
-  pencil: defaultPaintPrefs.pencil,
   text: defaultPaintPrefs.text,
+  pencil: defaultPaintPrefs.pencil,
   rectangle: defaultPaintPrefs.rectangle,
+  fill: defaultPaintPrefs.fill,
   clipboardObject: undefined,
 };
 
 export function prefsOf(state: Source): PaintPrefs {
   return {
     tool: state.tool,
-    pencil: state.pencil,
     text: state.text,
+    pencil: state.pencil,
     rectangle: state.rectangle,
+    fill: state.fill,
   };
 }

@@ -5,6 +5,7 @@ import { reasonOf } from '../../../lib/main/reasons';
 import { nextSavePath, timestampFileName } from '../../../lib/main/saveFolder';
 import type { Store } from '../../../lib/main/stateStore';
 import type { WatchFolder } from '../../../lib/main/watch';
+import type { Size } from '../../../lib/shared/geometry';
 import { maxImageSize } from '../../../lib/shared/images';
 import { isPaintFile, paintImageType } from '../../../lib/shared/paintFiles';
 import { strings } from '../../../lib/shared/strings';
@@ -14,13 +15,14 @@ import {
   type ShellAccess,
   type Tab,
 } from '../../../shell/main/toolContract';
-import type { PaintObject } from '../shared/objects';
+import { hasEdits, type PaintScene } from '../shared/canvas';
 import type { PaintSessions } from './sessions';
 
 export interface HeldCapture {
   readonly bytes: Uint8Array;
   readonly stem: string;
   readonly name: string;
+  readonly unsized?: true;
 }
 
 export interface PaintAccess {
@@ -51,7 +53,7 @@ export interface PaintAccess {
   readonly exists?: (file: string) => Promise<boolean>;
   readonly watch?: WatchFolder;
   readonly hiddenParts?: (file: string) => Promise<readonly boolean[]>;
-  readonly blankImage?: () => Uint8Array;
+  readonly blankImage?: (size?: Size) => Uint8Array;
   readonly now?: () => Date;
 }
 
@@ -144,7 +146,7 @@ export async function saveInPlace(
     return false;
   }
   const session = host.sessions.ensure(tabId);
-  const hasObjects = session.objects.length > 0;
+  const edited = hasEdits(session);
   const targetRevision = revision ?? session.revision;
   let baseBytes = session.baseBytes;
   let baseType = session.baseType;
@@ -180,10 +182,10 @@ export async function saveInPlace(
     baseType = targetMime;
   }
 
-  const toWrite = hasObjects ? renderedBytes : baseBytes;
+  const toWrite = edited ? renderedBytes : baseBytes;
   if (
     toWrite === undefined ||
-    (hasObjects &&
+    (edited &&
       (toWrite.byteLength > maxImageSize ||
         !matchesImageFormat(toWrite, targetMime)))
   ) {
@@ -207,10 +209,7 @@ export async function saveInPlace(
   }
   session.lastSavedVersion = await statVersion(host.access, source);
   session.savedRevision = targetRevision;
-  if (
-    session.objects.length === 0 &&
-    session.revision === session.savedRevision
-  ) {
+  if (!hasEdits(session) && session.revision === session.savedRevision) {
     session.baseBytes = undefined;
     session.baseType = undefined;
     session.baseVersion = undefined;
@@ -252,16 +251,16 @@ export async function saveToFolder(
       await fs.promises.mkdir(folder, { recursive: true });
     });
   const session = host.sessions.get(tabId);
-  const hasObjects = session !== undefined && session.objects.length > 0;
+  const edited = host.sessions.hasEdits(tabId);
   const targetRevision = revision ?? session?.revision ?? 0;
   const capture = host.captures.get(tabId);
   if (capture !== undefined) {
     const folder = host.access.saveFolder();
     let target = path.join(folder, capture.name);
-    const toWrite = hasObjects ? renderedBytes : capture.bytes;
+    const toWrite = edited ? renderedBytes : capture.bytes;
     if (
       toWrite === undefined ||
-      (hasObjects &&
+      (edited &&
         (toWrite.byteLength > maxImageSize ||
           !matchesImageFormat(toWrite, 'image/png')))
     ) {
@@ -294,7 +293,7 @@ export async function saveToFolder(
       latestSession.lastSavedVersion = await statVersion(host.access, target);
       latestSession.savedRevision = targetRevision;
       if (
-        latestSession.objects.length === 0 &&
+        !hasEdits(latestSession) &&
         latestSession.revision === latestSession.savedRevision
       ) {
         latestSession.baseBytes = undefined;
@@ -364,10 +363,10 @@ export async function saveToFolder(
   const folder = host.access.saveFolder();
   const at = (host.access.now ?? (() => new Date()))();
   let target = path.join(folder, timestampFileName(extension, at));
-  const toWrite = hasObjects ? renderedBytes : sourceBytes;
+  const toWrite = edited ? renderedBytes : sourceBytes;
   if (
     toWrite === undefined ||
-    (hasObjects &&
+    (edited &&
       (toWrite.byteLength > maxImageSize ||
         !matchesImageFormat(toWrite, targetMime)))
   ) {
@@ -399,7 +398,7 @@ export async function saveToFolder(
     latestSession.lastSavedVersion = await statVersion(host.access, target);
     latestSession.savedRevision = targetRevision;
     if (
-      latestSession.objects.length === 0 &&
+      !hasEdits(latestSession) &&
       latestSession.revision === latestSession.savedRevision
     ) {
       latestSession.baseBytes = undefined;
@@ -435,7 +434,7 @@ async function requestRenderedBytes(
   page: Page,
   tabId: string,
   mimeType: string,
-  objects: readonly PaintObject[],
+  { objects, canvas }: PaintScene,
 ): Promise<Uint8Array | undefined> {
   const shell = host.shell();
   const hostPage =
@@ -465,6 +464,7 @@ async function requestRenderedBytes(
     mimeType,
     version,
     objects,
+    ...(canvas !== undefined && { canvas }),
   });
   return promise;
 }
@@ -477,19 +477,19 @@ export async function saveUnsavedNow(
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const capture = host.captures.get(tabId);
     const session = host.sessions.get(tabId);
-    const hasObjects = session !== undefined && session.objects.length > 0;
+    const edited = session !== undefined && hasEdits(session);
     if (capture !== undefined) {
-      if (!hasObjects) {
+      if (!edited) {
         return saveToFolder(host, page, tabId);
       }
       const targetRevision = session.revision;
-      const snapshotObjects = session.objects;
+      const { objects, canvas } = session;
       const rendered = await requestRenderedBytes(
         host,
         page,
         tabId,
         'image/png',
-        snapshotObjects,
+        { objects, canvas },
       );
       const latest = host.sessions.get(tabId);
       if (latest !== undefined && latest.revision !== targetRevision) {
@@ -504,19 +504,16 @@ export async function saveUnsavedNow(
     if (source === undefined) {
       return true;
     }
-    if (!hasObjects) {
+    if (!edited) {
       return saveInPlace(host, page, tabId, undefined, session?.revision);
     }
     const targetRevision = session.revision;
-    const snapshotObjects = session.objects;
+    const { objects, canvas } = session;
     const mimeType = paintImageType(source) ?? 'image/png';
-    const rendered = await requestRenderedBytes(
-      host,
-      page,
-      tabId,
-      mimeType,
-      snapshotObjects,
-    );
+    const rendered = await requestRenderedBytes(host, page, tabId, mimeType, {
+      objects,
+      canvas,
+    });
     const latest = host.sessions.get(tabId);
     if (latest !== undefined && latest.revision !== targetRevision) {
       continue;

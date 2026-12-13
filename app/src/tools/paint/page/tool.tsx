@@ -5,13 +5,14 @@ import { useBinding } from '../../../lib/page/shortcuts';
 import { paintImageType } from '../../../lib/shared/paintFiles';
 import { useShellActions } from '../../../shell/page/store';
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';
+import { hasEdits } from '../shared/canvas';
 import type { PaintToHost, PaintToWebview } from '../shared/protocol';
 import { paintKeymap } from './keymap';
 import { needsPngTranscode } from './render';
 import {
   createPaintStore,
-  currentTabObjects,
   currentTabRevision,
+  currentTabScene,
   isCurrentTabDirty,
   PaintStore,
 } from './store';
@@ -114,18 +115,23 @@ export function PaintTool({
     editable,
   );
   useBinding(
-    paintKeymap.pencilTool,
-    () => store.getState().setTool('pencil'),
-    editable,
-  );
-  useBinding(
     paintKeymap.textTool,
     () => store.getState().setTool('text'),
     editable,
   );
   useBinding(
+    paintKeymap.pencilTool,
+    () => store.getState().setTool('pencil'),
+    editable,
+  );
+  useBinding(
     paintKeymap.rectangleTool,
     () => store.getState().setTool('rectangle'),
+    editable,
+  );
+  useBinding(
+    paintKeymap.fillTool,
+    () => store.getState().setTool('fill'),
     editable,
   );
   useBinding(
@@ -137,9 +143,8 @@ export function PaintTool({
       if (targetTab === undefined || !isCurrentTabDirty(state)) {
         return;
       }
-      const objects = currentTabObjects(state);
       const revision = currentTabRevision(state);
-      if (objects.length === 0) {
+      if (!hasEdits(currentTabScene(state))) {
         state.save(undefined, revision, targetTab);
         return;
       }
@@ -159,9 +164,8 @@ export function PaintTool({
       if (targetTab === undefined) {
         return;
       }
-      const objects = currentTabObjects(state);
       const revision = currentTabRevision(state);
-      if (objects.length === 0) {
+      if (!hasEdits(currentTabScene(state))) {
         state.saveToFolder(undefined, revision, targetTab);
         return;
       }
@@ -197,9 +201,8 @@ export function PaintTool({
       if (targetTab === undefined) {
         return;
       }
-      const objects = currentTabObjects(state);
       if (
-        objects.length === 0 &&
+        !hasEdits(currentTabScene(state)) &&
         !needsPngTranscode(state.file, state.unsaved)
       ) {
         state.copyImage(undefined, targetTab);

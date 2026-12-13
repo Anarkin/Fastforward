@@ -26,21 +26,21 @@ const shown = (zoom: Parameters<typeof imageZoomShown>[0]) => {
 };
 
 suite('Image zoom', () => {
-  test('steps an image through the percents of its real size, whole multiples of it from 200%, so its pixels stay even', () => {
+  test('steps an image through the percents of its real size, only whole multiples of it above 100%, so its pixels stay even and sharp, as 150% smoothed them', () => {
     assert.deepStrictEqual(
       percents(0.1, 1),
-      [25, 33, 50, 67, 75, 100, 150, 200, 300, 400, 600, 800, 1200, 1600],
+      [25, 33, 50, 67, 75, 100, 200, 300, 400, 600, 800, 1200, 1600],
     );
     assert.deepStrictEqual(
       percents(16, -1),
-      [1200, 800, 600, 400, 300, 200, 150, 100, 75, 67, 50, 33, 25, 10],
+      [1200, 800, 600, 400, 300, 200, 100, 75, 67, 50, 33, 25, 10],
     );
   });
 
   test('steps an image fitted to the viewer to the step next to the size it is drawn at, and one a rounding off a step on to the next', () => {
     assert.strictEqual(steppedImage(0.37, 1), 0.5);
     assert.strictEqual(steppedImage(0.37, -1), 1 / 3);
-    assert.strictEqual(steppedImage(0.9999, 1), 1.5);
+    assert.strictEqual(steppedImage(0.9999, 1), 2);
     assert.strictEqual(steppedImage(1.0001, -1), 0.75);
     assert.strictEqual(steppedImage(0.37, 3), 0.75);
     assert.strictEqual(steppedImage(0.04, 1), 0.1);

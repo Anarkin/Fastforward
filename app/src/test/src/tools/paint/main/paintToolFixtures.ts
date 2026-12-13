@@ -1,4 +1,5 @@
 import * as path from 'node:path';
+import type { Size } from '../../../../../lib/shared/geometry';
 import {
   unattachedShell,
   type Notice,
@@ -13,6 +14,8 @@ export const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 export const blankBytes = new Uint8Array([
   137, 80, 78, 71, 13, 10, 26, 10, 255,
 ]);
+export const blankOf = ({ width, height }: Size) =>
+  new Uint8Array([...blankBytes, width % 256, height % 256]);
 export function harness({
   saveFolder = path.resolve('/downloads'),
   now = new Date(2026, 0, 12, 19, 57, 52),
@@ -87,7 +90,7 @@ export function harness({
     },
     exists: (target) => Promise.resolve(disk.has(target)),
     hiddenParts: () => Promise.resolve([false, false]),
-    blankImage: () => blankBytes,
+    blankImage: (size) => (size === undefined ? blankBytes : blankOf(size)),
     now: () => now,
   });
 

@@ -174,7 +174,7 @@ export async function copyTabImage({
   const source = tab.root;
   const label = source ?? capturePath ?? tab.id;
   try {
-    if (sessions.hasObjects(tab.id)) {
+    if (sessions.hasEdits(tab.id)) {
       if (
         pngOverride === undefined ||
         pngOverride.byteLength === 0 ||

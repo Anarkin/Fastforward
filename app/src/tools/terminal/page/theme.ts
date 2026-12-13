@@ -3,6 +3,7 @@ import {
   parsedColor,
   type Rgba,
 } from '../../../components/cells/page/cellColors';
+import { hexOf } from '../../../lib/shared/cssColor';
 import type { ITheme } from '@xterm/xterm';
 
 const themeColors = {
@@ -49,8 +50,5 @@ export function opaqueHexOf(color: string, under: Rgba): string | undefined {
   if (!colorFunction.test(color)) {
     return undefined;
   }
-  return `#${filled(under, parsedColor(color))
-    .slice(0, 3)
-    .map((channel) => channel.toString(16).padStart(2, '0'))
-    .join('')}`;
+  return hexOf(filled(under, parsedColor(color)));
 }

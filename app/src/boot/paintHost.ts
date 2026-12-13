@@ -1,3 +1,4 @@
+import { nativeTheme } from 'electron';
 import {
   heldRetries,
   saveFile,
@@ -8,8 +9,9 @@ import type { JsonFileStore } from '../shell/main/stateFile';
 import { toolState } from '../shell/main/storage';
 import type { UserSettings } from '../shell/main/userSettings';
 import type { CommanderTool } from '../tools/commander/main/tool';
+import { blankColorOf } from '../tools/paint/main/blankColor';
 import { PaintTool } from '../tools/paint/main/tool';
-import { blankScreenImage } from './blankImage';
+import { blankImage } from './blankImage';
 import { readClipboardImage, writeClipboardImage } from './clipboardImage';
 import { userSaveFolder } from './userSaveFolder';
 
@@ -50,6 +52,13 @@ export function paintToolOf({
     hiddenParts: (file) => commanderTool.hiddenParts(file),
     copyImage: (bytes, options) => writeClipboardImage(bytes, options),
     readClipboardImage: () => readClipboardImage(),
-    blankImage: () => blankScreenImage(),
+    blankImage: (size) =>
+      blankImage(
+        blankColorOf(
+          userSettings.settings.colors,
+          nativeTheme.shouldUseDarkColors,
+        ),
+        size,
+      ),
   });
 }

@@ -209,6 +209,7 @@ function keepDirtyPainting({
     version,
     hidden,
     objects: existing.objects,
+    ...(existing.canvas !== undefined && { canvas: existing.canvas }),
     revision: existing.revision,
     savedRevision: existing.savedRevision,
   });
@@ -248,6 +249,9 @@ export async function postTabPainting({
 }): Promise<void> {
   const capture = captures.get(tabId);
   if (capture !== undefined) {
+    if (capture.unsized === true) {
+      return;
+    }
     const file = captureDisplayPath(capture);
     const revision = revisions.get(tabId) ?? 0;
     if (shown.get(page) !== tabId) {
@@ -265,6 +269,7 @@ export async function postTabPainting({
       size: capture.bytes.byteLength,
       version,
       objects: session?.objects ?? [],
+      ...(session?.canvas !== undefined && { canvas: session.canvas }),
       revision: session?.revision ?? 0,
       savedRevision: session?.savedRevision ?? 0,
     });
@@ -384,6 +389,7 @@ export async function postTabPainting({
       version,
       hidden,
       objects: session?.objects ?? [],
+      ...(session?.canvas !== undefined && { canvas: session.canvas }),
       revision: session?.revision ?? 0,
       savedRevision: session?.savedRevision ?? 0,
     });

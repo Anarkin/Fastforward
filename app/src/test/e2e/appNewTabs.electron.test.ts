@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import type { ElectronApplication, Page } from 'playwright-core';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
-import { waitFor } from '../helpers/fixtures';
+import { waitFor, writeWhole } from '../helpers/fixtures';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 import { closeOrKill, launchApp } from './appLaunch';
 import { starredAfter } from './starredAfter';
@@ -15,6 +15,7 @@ const stamped = (extension: string) =>
 suite('App new tabs of tools that start without a file', () => {
   let folder: string;
   let saveDir: string;
+  let settingsFile: string;
   let app: ElectronApplication | undefined;
   let page: Page;
 
@@ -25,10 +26,8 @@ suite('App new tabs of tools that start without a file', () => {
     const notes = path.join(folder, 'notes.txt');
     fs.mkdirSync(profile, { recursive: true });
     fs.writeFileSync(notes, 'notes\n');
-    fs.writeFileSync(
-      path.join(profile, 'settings.user.json'),
-      JSON.stringify({ saveFolder: saveDir }),
-    );
+    settingsFile = path.join(profile, 'settings.user.json');
+    fs.writeFileSync(settingsFile, JSON.stringify({ saveFolder: saveDir }));
     fs.writeFileSync(
       path.join(profile, 'state.json'),
       JSON.stringify({
@@ -131,31 +130,67 @@ suite('App new tabs of tools that start without a file', () => {
     await closeActive();
   });
 
-  test('opens a Paint tab on a white image the size of the main screen, named by the date and time, and saves it into saveFolder on Ctrl+S though nothing is drawn on it', async () => {
-    assert.ok(app !== undefined);
-    const screen = await app.evaluate(({ screen: displays }) => {
-      const { size, scaleFactor } = displays.getPrimaryDisplay();
-      return {
-        width: Math.round(size.width * scaleFactor),
-        height: Math.round(size.height * scaleFactor),
-      };
-    });
+  test('opens a Paint tab on a blank image that fills the view to the pixel at 100%, its handles around it and nothing to scroll, named by the date and time, and saves it into saveFolder on Ctrl+S though nothing is drawn on it', async () => {
     await newTabOf(strings.tools.paint);
-    await page.locator('.paint-columns').waitFor();
+    await page.locator('.paint-canvas').waitFor();
     assert.match((await activeName()) ?? '', stamped('png'));
     await starredAlike();
-    await waitFor(
-      () =>
-        page
-          .locator('.paint-columns .viewer-image canvas')
-          .evaluate(
-            (canvas: HTMLCanvasElement, width: number) =>
-              canvas.width === width,
-            screen.width,
-          )
-          .catch(() => false),
-      'the blank image drawn as wide as the screen',
+
+    const laidOut = () =>
+      page.evaluate(() => {
+        const ratio = window.devicePixelRatio;
+        const view = document.querySelector('.paint-columns .viewer-preview');
+        const canvas = document.querySelector<HTMLCanvasElement>(
+          '.paint-columns .paint-canvas',
+        );
+        if (view === null || canvas === null) {
+          throw new Error('no Paint view');
+        }
+        const around = view.getBoundingClientRect();
+        const drawn = canvas.getBoundingClientRect();
+        return {
+          image: [canvas.width, canvas.height],
+          drawn: [drawn.width * ratio, drawn.height * ratio],
+          room: [
+            drawn.left - around.left,
+            drawn.top - around.top,
+            around.right - drawn.right,
+            around.bottom - drawn.bottom,
+          ].map((css) => css * ratio),
+          expected: 12 * ratio,
+          scrolls: [
+            view.scrollWidth - view.clientWidth,
+            view.scrollHeight - view.clientHeight,
+          ],
+        };
+      });
+    const fills = async (when: string) => {
+      const { image, drawn, room, expected, scrolls } = await laidOut();
+      const said = `${when}: ${JSON.stringify({ image, drawn, room, expected })}`;
+      for (const [at, pixels] of image.entries()) {
+        assert.ok(Math.abs(drawn[at] - pixels) < 0.05, said);
+      }
+      for (const side of room) {
+        assert.ok(Math.abs(side - expected) < 0.05, said);
+      }
+      assert.deepStrictEqual(scrolls, [0, 0], said);
+      assert.strictEqual(
+        await page.locator('.paint-columns .zoom-percent').textContent(),
+        '100%',
+      );
+      return image;
+    };
+    const image = await fills('fitted');
+    const realSize = page.locator(
+      `.paint-columns button[data-tip="${strings.viewer.realSize}"]`,
     );
+    await realSize.click();
+    try {
+      await page.locator('.paint-columns .viewer-image.real-size').waitFor();
+      await fills('at its real size');
+    } finally {
+      await realSize.click();
+    }
 
     await page.keyboard.press('ControlOrMeta+S');
     let saved = '';
@@ -166,8 +201,41 @@ suite('App new tabs of tools that start without a file', () => {
     }, 'the blank image saved into saveFolder');
     const header = fs.readFileSync(path.join(saveDir, saved));
     assert.deepStrictEqual(
-      { width: header.readUInt32BE(16), height: header.readUInt32BE(20) },
-      screen,
+      [header.readUInt32BE(16), header.readUInt32BE(20)],
+      image,
     );
+  });
+
+  test('opens a Paint tab on the ground of the theme the app is in, dark in the dark one and white in the light one', async () => {
+    for (const [theme, ground] of [
+      ['dark', [17, 17, 17, 255]],
+      ['light', [255, 255, 255, 255]],
+    ] as const) {
+      const reloaded = page.waitForEvent('domcontentloaded');
+      await writeWhole(
+        settingsFile,
+        JSON.stringify({ saveFolder: saveDir, theme }),
+      );
+      await reloaded;
+      await page.locator('.tabs .tab-add').waitFor();
+      await newTabOf(strings.tools.paint);
+      const corners = () =>
+        page
+          .locator('.paint-columns .paint-canvas')
+          .evaluate((canvas: HTMLCanvasElement) => {
+            const ctx = canvas.getContext('2d');
+            return [
+              [0, 0],
+              [canvas.width - 1, canvas.height - 1],
+            ].map(([x, y]) => [...(ctx?.getImageData(x, y, 1, 1).data ?? [])]);
+          })
+          .catch(() => []);
+      await waitFor(
+        async () =>
+          JSON.stringify(await corners()) === JSON.stringify([ground, ground]),
+        `a blank image in the ground of the ${theme} theme`,
+      );
+      await closeActive();
+    }
   });
 });

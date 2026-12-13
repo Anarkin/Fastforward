@@ -834,7 +834,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ✅ Open an image — PNG, JPEG, WebP and BMP on disk, up to 192 MB; not inside an archive
 - ✅ Screen captures — Unsaved PNG tabs from Capture, with confirmation before closing
-- ✅ New image — From the + menu, a white PNG the size of the main screen, unsaved until saved
+- ✅ New image — From the + menu, fills the window at 100%, in the background of the theme
 - ✅ Save — `Ctrl+S` saves in place keeping its format, or into `saveFolder` when never saved
 - ✅ Save to folder — `Ctrl+Shift+S` writes a timestamped copy into `saveFolder` (Downloads by default)
 - ✅ Unsaved changes — Prompts to save edited files, captures and new images on close or quit
@@ -845,8 +845,12 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ✅ Status — Size in bytes and pixel dimensions
 - ✅ Zoom and pan — `1:1` real size, 10% to 1600% zoom around the pointer, drag and keyboard pan
-- ✅ Tools and objects — Select, Pencil, Text, Rectangle and pasted images with 16 colors, 1–12px strokes and 1–15em text
+- ✅ Resize the canvas — By the handles outside of it; extends or cuts the area, never stretches it
+- ✅ Tools and objects — Select, Text, Pencil, Rectangle and pasted images; 16 colors, 1–12px strokes, 1–15em text
+- ✅ Fill — Floods joined pixels of exactly one color, with a smooth edge under the strokes around it
 - ✅ Tool options — Remembers the active tool and per-tool color, stroke width, font and text size across restarts
-- ✅ Edit objects — Move by drag or arrows, resize boxes and images, double-click to type, recolor, duplicate, undo
+- ✅ Layers — Tiles of the objects over the image; click to select, drag to reorder, cross to delete
+- ✅ Edit objects — Move, recolor, duplicate, undo; resize boxes and images; double-click to type
 - ✅ Copy to clipboard — `Ctrl+C` copies the selected object, or the composited image when none is selected
-- ❌ Cropping and filters — Object annotations only for now
+- 🟡 Cropping — By the handles of the canvas; not to a selection
+- ❌ Filters

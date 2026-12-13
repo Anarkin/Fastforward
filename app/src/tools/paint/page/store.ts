@@ -3,34 +3,44 @@ import { createStore, useStore, type StoreApi } from 'zustand';
 import { TabLife } from '../../../lib/page/tabLife';
 import { strings } from '../../../lib/shared/strings';
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';
+import { resizeScene } from '../shared/canvas';
 import { paintedImageUrl } from '../shared/images';
 import type { PaintObject } from '../shared/objects';
 import type { PaintedView, PaintToHost } from '../shared/protocol';
-import { createHistory } from './history';
+import { commitScene, createHistory } from './history';
+import { reordered } from './layerOrder';
 import { loadImageElement, renderSceneToBytes } from './render';
 import {
   defaults,
   type Actions,
+  type ObjectDrag,
   type Source,
   type State,
   type TabEntry,
   type TabRenderer,
 } from './state';
+import { createPaintEditingActions, createPaintObjectId } from './storeEditing';
 import {
-  createPaintEditingActions,
-  createPaintObjectId,
+  currentTabArea,
+  currentTabAssetKey,
+  currentTabCanvasSize,
   currentTabObjects,
   currentTabRevision,
+  currentTabScene,
   emptyObjects,
   historyOf,
   isCurrentTabDirty,
-} from './storeEditing';
+} from './storeSelectors';
 import { viewSchema, type TabView } from './tabView';
 
 export {
   createPaintObjectId,
+  currentTabArea,
+  currentTabAssetKey,
+  currentTabCanvasSize,
   currentTabObjects,
   currentTabRevision,
+  currentTabScene,
   isCurrentTabDirty,
 };
 
@@ -72,6 +82,7 @@ export function createPaintStore(
 ): StoreApi<State> {
   const renderers = new Map<string, TabRenderer>();
   const editBases = new Map<string, readonly PaintObject[]>();
+  const drags = new Map<string, ObjectDrag>();
 
   return createStore<State>()((set, get) => {
     const syncTab = (
@@ -81,12 +92,15 @@ export function createPaintStore(
         readonly revision: number;
       },
     ) => {
-      const history = historyOf(get().tabs.get(tab));
+      const { objects, canvas, revision } = historyOf(
+        get().tabs.get(tab),
+      ).present;
       post({
         type: 'syncObjects',
         tab,
-        objects: override?.objects ?? history.present.objects,
-        revision: override?.revision ?? history.present.revision,
+        objects: override?.objects ?? objects,
+        ...(canvas !== undefined && { canvas }),
+        revision: override?.revision ?? revision,
       });
     };
 
@@ -98,6 +112,7 @@ export function createPaintStore(
       onObjectCopied: (tab) => post({ type: 'objectCopied', tab }),
       onPrefsChanged: (prefs) => post({ type: 'setPrefs', prefs }),
       editBases,
+      endDrag: (tab) => drags.get(tab)?.end(),
     });
 
     const tabs = new TabLife(
@@ -131,6 +146,7 @@ export function createPaintStore(
         },
         forget: (tab) => {
           editBases.delete(tab);
+          drags.delete(tab);
           renderers.delete(tab);
           set((state) => ({ tabs: without(state.tabs, tab) }));
         },
@@ -149,9 +165,10 @@ export function createPaintStore(
           case 'prefs':
             set({
               tool: message.prefs.tool,
-              pencil: message.prefs.pencil,
               text: message.prefs.text,
+              pencil: message.prefs.pencil,
               rectangle: message.prefs.rectangle,
+              fill: message.prefs.fill,
             });
             break;
           case 'show':
@@ -171,6 +188,7 @@ export function createPaintStore(
                 tab: message.tab,
                 file: message.file,
                 unsaved: message.unsaved === true,
+                unsized: message.unsized === true,
                 painting:
                   state.tab === message.tab &&
                   state.file === message.file &&
@@ -198,6 +216,7 @@ export function createPaintStore(
                 existing.history.present.revision === incomingRevision;
               if (!keepLocalHistory && painting.error === undefined) {
                 editBases.delete(painting.tab);
+                drags.delete(painting.tab);
               }
               const nextHistory =
                 painting.error !== undefined
@@ -208,12 +227,14 @@ export function createPaintStore(
                         incomingObjects,
                         incomingRevision,
                         incomingSavedRevision,
+                        painting.canvas,
                       );
               return {
                 ...(state.tab === painting.tab && {
                   painting,
                   file: painting.file,
                   unsaved: painting.unsaved === true,
+                  unsized: false,
                 }),
                 tabs: updateTab(state.tabs, painting.tab, (entry) => {
                   const { dimensions: _was, ...rest } = entry;
@@ -260,17 +281,19 @@ export function createPaintStore(
             break;
           }
           case 'requestRender': {
-            const { tab, requestId, mimeType, version, objects } = message;
+            const { tab, requestId, mimeType, version, objects, canvas } =
+              message;
+            const scene = { objects, ...(canvas !== undefined && { canvas }) };
             const liveRenderer = renderers.get(tab);
             const run = async (): Promise<Uint8Array | undefined> => {
               if (liveRenderer !== undefined) {
-                return liveRenderer(mimeType, objects);
+                return liveRenderer(mimeType, scene);
               }
               const img = await loadImageElement(paintedImageUrl(tab, version));
               if (img === undefined) {
                 return undefined;
               }
-              return renderSceneToBytes(img, objects, mimeType, { tab });
+              return renderSceneToBytes(img, scene, mimeType, { tab });
             };
             void run().then(
               (bytes) => {
@@ -315,6 +338,7 @@ export function createPaintStore(
             break;
           case 'closed':
             editBases.delete(message.tab);
+            drags.delete(message.tab);
             renderers.delete(message.tab);
             if (get().tab === message.tab) {
               set({
@@ -349,10 +373,10 @@ export function createPaintStore(
           return undefined;
         }
         editing.finishEditing(tab);
-        const objects = currentTabObjects(get());
+        const scene = currentTabScene(get());
         const live = renderers.get(tab);
         if (live !== undefined) {
-          return live(mimeType, objects);
+          return live(mimeType, scene);
         }
         if (painting?.version === undefined) {
           return undefined;
@@ -362,7 +386,81 @@ export function createPaintStore(
         );
         return img === undefined
           ? undefined
-          : renderSceneToBytes(img, objects, mimeType, { tab });
+          : renderSceneToBytes(img, scene, mimeType, { tab });
+      },
+      dragObject: (tab, id) => {
+        editing.finishEditing(tab);
+        const base = historyOf(get().tabs.get(tab)).present.objects;
+        let latest: readonly PaintObject[] | undefined;
+        const drag: ObjectDrag = {
+          move: (next) => {
+            if (drags.get(tab) === drag) {
+              latest = base.map((each) => (each.id === id ? next : each));
+              get().updateObjectLive(id, () => next, tab);
+            }
+          },
+          end: () => {
+            if (drags.get(tab) === drag) {
+              drags.delete(tab);
+              if (latest !== undefined) {
+                get().commitFromBase(base, latest, { selectedId: id, tab });
+              }
+            }
+          },
+        };
+        drags.set(tab, drag);
+        return drag;
+      },
+      placeObject: (id, index) => {
+        const { tab } = get();
+        if (tab !== undefined) {
+          editing.finishEditing(tab);
+          editing.commitMutation(
+            tab,
+            (objects) => reordered(objects, id, index),
+            { selectedId: id },
+          );
+        }
+      },
+      deleteObject: (id) => {
+        const { tab } = get();
+        if (tab === undefined) {
+          return;
+        }
+        editing.finishEditing(tab);
+        const selectedId = get().tabs.get(tab)?.selectedId;
+        editing.commitMutation(
+          tab,
+          (objects) => {
+            const kept = objects.filter((each) => each.id !== id);
+            return kept.length === objects.length ? objects : kept;
+          },
+          { selectedId: selectedId === id ? undefined : selectedId },
+        );
+      },
+      resizeCanvas: (tab, area, background) => {
+        editing.finishEditing(tab);
+        const entry = get().tabs.get(tab);
+        if (entry?.dimensions === undefined) {
+          return;
+        }
+        const history = historyOf(entry);
+        const scene = resizeScene(
+          history.present,
+          entry.dimensions,
+          area,
+          background,
+        );
+        if (scene === history.present) {
+          return;
+        }
+        set((state) => ({
+          tabs: updateTab(state.tabs, tab, (existing) => ({
+            ...existing,
+            history: commitScene(history, scene, existing.selectedId),
+          })),
+        }));
+        syncTab(tab);
       },
       save: (bytes, revision, targetTab) => {
         const tab = targetTab ?? get().tab;
@@ -416,6 +514,12 @@ export function createPaintStore(
         const { tab } = get();
         if (tab !== undefined) {
           post({ type: 'refresh', tab });
+        }
+      },
+      sizeBlank: ({ width, height }) => {
+        const { tab, unsized } = get();
+        if (tab !== undefined && unsized) {
+          post({ type: 'sizeBlank', tab, width, height });
         }
       },
       keepDimensions: (tab, size) =>

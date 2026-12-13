@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import { imageScrolled } from '../../../components/viewer/page/imageScroll';
 import { hinted } from '../../../lib/page/chipTexts';
@@ -18,16 +19,25 @@ import { Toolbar } from '../../../lib/page/toolbar';
 import { focusBack, useFocusKeeper } from '../../../lib/page/viewFocus';
 import { ZoomControl } from '../../../lib/page/zoomControl';
 import { useZoomKeys, useZoomWheel } from '../../../lib/page/zoomKeys';
-import type { Size } from '../../../lib/shared/geometry';
+import type { Box } from '../../../lib/shared/geometry';
 import { clicked } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 import { PathMenuButton } from '../../../shell/page/pathMenuButton';
 import { paintedImageUrl } from '../shared/images';
+import { BlankView } from './blankView';
 import { fileLooks } from './fileLooks';
 import { paintKeymap } from './keymap';
+import { PaintLayers } from './layers';
 import { PaintSidebar } from './sidebar';
 import { PaintStage } from './stage';
-import { isCurrentTabDirty, usePaint, usePaintActions } from './store';
+import { useBaseImage, useLoadedAssets } from './stageAssets';
+import {
+  currentTabAssetKey,
+  currentTabCanvasSize,
+  isCurrentTabDirty,
+  usePaint,
+  usePaintActions,
+} from './store';
 import { useSurfaceZoom } from './zooming';
 
 const overflows = (scroller: Element) =>
@@ -42,9 +52,9 @@ export function Surface() {
   const painting = usePaint((state) =>
     state.painting?.tab === state.tab ? state.painting : undefined,
   );
-  const dimensions = usePaint((state) =>
-    state.tab === undefined ? undefined : state.tabs.get(state.tab)?.dimensions,
-  );
+  const canvasSize = usePaint(currentTabCanvasSize);
+  const [resizing, setResizing] = useState<Box>();
+  const dimensions = resizing ?? canvasSize;
   const imageScale = usePaint((state) =>
     state.tab === undefined
       ? undefined
@@ -114,6 +124,19 @@ export function Surface() {
     painting.error === undefined &&
     painting.version !== undefined;
 
+  const imageUrl =
+    tab !== undefined && painting?.version !== undefined
+      ? paintedImageUrl(tab, painting.version)
+      : undefined;
+
+  const base = useBaseImage(hasImage ? imageUrl : undefined);
+  const assets = useLoadedAssets(tab ?? '', usePaint(currentTabAssetKey));
+  useEffect(() => {
+    if (tab !== undefined && base?.kind === 'loaded') {
+      keepDimensions(tab, base.size);
+    }
+  }, [tab, base, keepDimensions]);
+
   const toggleRealSize = () => {
     if (!hasImage) {
       return;
@@ -149,13 +172,8 @@ export function Surface() {
           scroller?.toggleAttribute('data-pans', overflows(scroller));
         }
       },
-      onLoadedSize: (loaded: Size) => {
-        if (tab !== undefined) {
-          keepDimensions(tab, loaded);
-        }
-      },
     }),
-    [realSize, centerImage, imageScale, tab, keepImageZoom, keepDimensions],
+    [realSize, centerImage, imageScale, tab, keepImageZoom],
   );
 
   const pan = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -235,11 +253,6 @@ export function Surface() {
               ]),
         ];
 
-  const imageUrl =
-    tab !== undefined && painting?.version !== undefined
-      ? paintedImageUrl(tab, painting.version)
-      : undefined;
-
   return (
     <section
       className="column"
@@ -290,7 +303,7 @@ export function Surface() {
       <div className="paint-workspace">
         <PaintSidebar hasImage={hasImage} onFocusSurface={focusSurface} />
         {painting === undefined ? (
-          <div className="column-body" />
+          <BlankView />
         ) : (
           <div
             className="column-body viewer-preview"
@@ -362,8 +375,11 @@ export function Surface() {
                   <PaintStage
                     key={imageUrl}
                     tab={tab}
-                    url={imageUrl}
+                    base={base}
+                    assets={assets}
                     sizing={sizing}
+                    resizing={resizing}
+                    onResizing={setResizing}
                     onFocusSurface={focusSurface}
                   />
                 </div>
@@ -371,6 +387,12 @@ export function Surface() {
             )}
           </div>
         )}
+        <PaintLayers
+          hasImage={hasImage}
+          base={base}
+          assets={assets}
+          onFocusSurface={focusSurface}
+        />
       </div>
     </section>
   );

@@ -1,7 +1,7 @@
+import type { PaintCanvas, PaintScene } from '../shared/canvas';
 import type { PaintObject } from '../shared/objects';
 
-interface HistorySnapshot {
-  readonly objects: readonly PaintObject[];
+interface HistorySnapshot extends PaintScene {
   readonly revision: number;
   readonly selectedId?: string | undefined;
 }
@@ -19,18 +19,19 @@ export function createHistory(
   objects: readonly PaintObject[] = [],
   revision = 0,
   savedRevision = 0,
+  canvas?: PaintCanvas,
 ): HistoryState {
   return {
     past: [],
-    present: { objects, revision },
+    present: { objects, canvas, revision },
     future: [],
     nextRevision: Math.max(revision, savedRevision) + 1,
   };
 }
 
-export function commitHistory(
+export function commitScene(
   history: HistoryState,
-  objects: readonly PaintObject[],
+  { objects, canvas }: PaintScene,
   selectedId?: string,
 ): HistoryState {
   const past =
@@ -42,10 +43,22 @@ export function commitHistory(
       : [...history.past, history.present];
   return {
     past,
-    present: { objects, revision: history.nextRevision, selectedId },
+    present: { objects, canvas, revision: history.nextRevision, selectedId },
     future: [],
     nextRevision: history.nextRevision + 1,
   };
+}
+
+export function commitHistory(
+  history: HistoryState,
+  objects: readonly PaintObject[],
+  selectedId?: string,
+): HistoryState {
+  return commitScene(
+    history,
+    { objects, canvas: history.present.canvas },
+    selectedId,
+  );
 }
 
 export function replacePresent(

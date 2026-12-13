@@ -11,7 +11,7 @@ import {
 import { PaintTool } from '../../../../../tools/paint/main/tool';
 import { paintedImageRoute } from '../../../../../tools/paint/shared/images';
 import type { PaintToWebview } from '../../../../../tools/paint/shared/protocol';
-import { blankBytes, harness, pngBytes } from './paintToolFixtures';
+import { harness, pngBytes } from './paintToolFixtures';
 
 suite('PaintTool', () => {
   test('opens supported raster files on disk, serves their image bytes, refuses unsupported formats, and saves copies into saveFolder on saveToFolder', async () => {
@@ -96,42 +96,6 @@ suite('PaintTool', () => {
     assert.deepStrictEqual(h.tool.names(h.tabs()).get(updated.id), {
       name: '2026-01-12--19-57-52-2.png',
     });
-  });
-
-  test('opens a new tab on a blank image named by the date and time, marked unsaved as a capture is until saved into saveFolder', async () => {
-    const saveFolder = path.resolve('/downloads');
-    const h = harness({ saveFolder });
-
-    await h.tool.newTab(h.page);
-    const tab = h.tabs()[0];
-    assert.ok(tab !== undefined);
-    assert.strictEqual(tab.root, undefined);
-    assert.strictEqual(h.tool.unsaved.has(tab), true);
-    assert.deepStrictEqual(h.tool.names(h.tabs()).get(tab.id), {
-      name: '2026-01-12--19-57-52.png',
-      unsaved: true,
-    });
-    assert.strictEqual(h.tool.pathOf(tab), saveFolder);
-    const file = path.join(saveFolder, '2026-01-12--19-57-52.png');
-    assert.deepStrictEqual(
-      h.sent.find((each) => each.type === 'show'),
-      { type: 'show', tab: tab.id, file, unsaved: true },
-    );
-    const painting = h.sent.find((each) => each.type === 'painting');
-    assert.ok(painting?.type === 'painting');
-    assert.strictEqual(painting.unsaved, true);
-    const served = await h.tool.image(
-      new URL(`app://app${paintedImageRoute}?tab=${tab.id}&v=0`),
-    );
-    assert.deepStrictEqual(
-      new Uint8Array(await served.arrayBuffer()),
-      blankBytes,
-    );
-
-    await h.tool.receive(h.page, { type: 'save', tab: tab.id, revision: 0 });
-    assert.deepStrictEqual(h.saved.get(file), blankBytes);
-    assert.strictEqual(h.tabs()[0]?.root, file);
-    assert.strictEqual(h.tool.unsaved.has(tab), false);
   });
 
   test('discards an unsaved capture cleanly and updates realSize across pages', async () => {
@@ -423,6 +387,76 @@ suite('PaintTool', () => {
     assert.strictEqual(h.tool.unsaved.has(tab), false);
   });
 
+  test('takes a resized canvas with nothing drawn on it for an edit: marks the tab unsaved, hands the area back with the painting, and saves, copies and closes only with the image rendered anew', async () => {
+    const source = path.resolve('/photos/resized.png');
+    const h = harness();
+    const originalBytes = new Uint8Array([...pngBytes, 1]);
+    const resizedBytes = new Uint8Array([...pngBytes, 2, 2]);
+    h.disk.set(source, originalBytes);
+    await h.tool.open(h.page, [source]);
+    const tab = h.tabs()[0];
+    assert.ok(tab !== undefined);
+    await h.tool.image(
+      new URL(`app://app${paintedImageRoute}?tab=${tab.id}&v=0`),
+    );
+
+    const canvas = {
+      x: 0,
+      y: 0,
+      width: 300,
+      height: 200,
+      background: '#ffffff',
+    };
+    await h.tool.receive(h.page, {
+      type: 'syncObjects',
+      tab: tab.id,
+      objects: [],
+      canvas,
+      revision: 1,
+    });
+    assert.strictEqual(h.tool.unsaved.has(tab), true);
+
+    h.tool.hide(h.page);
+    await h.tool.show(h.page, tab);
+    const shown = h.sent.at(-1);
+    assert.ok(shown?.type === 'painting');
+    assert.deepStrictEqual(shown.canvas, canvas);
+    assert.strictEqual(shown.revision, 1);
+
+    await h.tool.receive(h.page, { type: 'copyImage', tab: tab.id });
+    assert.deepStrictEqual(h.copied, []);
+    assert.strictEqual(h.notices.at(-1)?.level, 'error');
+
+    await h.tool.receive(h.page, { type: 'save', tab: tab.id, revision: 1 });
+    assert.deepStrictEqual(h.disk.get(source), originalBytes);
+    assert.strictEqual(h.tool.unsaved.has(tab), true);
+
+    const closing = h.tool.unsaved.save(h.page, tab);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const request = h.sent.at(-1);
+    assert.ok(request?.type === 'requestRender');
+    assert.deepStrictEqual(request.canvas, canvas);
+    assert.deepStrictEqual(request.objects, []);
+    await h.tool.receive(h.page, {
+      type: 'rendered',
+      tab: tab.id,
+      requestId: request.requestId,
+      bytes: resizedBytes,
+    });
+    assert.strictEqual(await closing, true);
+    assert.deepStrictEqual(h.disk.get(source), resizedBytes);
+    assert.strictEqual(h.tool.unsaved.has(tab), false);
+
+    await h.tool.receive(h.page, {
+      type: 'syncObjects',
+      tab: tab.id,
+      objects: [],
+      revision: 2,
+    });
+    await h.tool.receive(h.page, { type: 'save', tab: tab.id, revision: 2 });
+    assert.deepStrictEqual(h.disk.get(source), originalBytes);
+  });
+
   test('pastes OS clipboard images as served per-tab assets and prefers internal object duplicates until OS clipboard image changes', async () => {
     const source = path.resolve('/photos/canvas.png');
     const h = harness();
@@ -604,6 +638,7 @@ suite('PaintTool', () => {
           pencil: { color: '#00ff00', strokeWidth: 5 },
           text: { color: '#0000ff', font: 'mono', fontSizeEm: 4 },
           rectangle: { color: '#ffff00', strokeWidth: 7 },
+          fill: { color: '#00ffff' },
         },
       ],
     ]);
@@ -662,6 +697,7 @@ suite('PaintTool', () => {
       pencil: { color: '#00ff00', strokeWidth: 5 },
       text: { color: '#0000ff', font: 'mono' as const, fontSizeEm: 4 },
       rectangle: { color: '#ff0000', strokeWidth: 10 },
+      fill: { color: '#008000' },
     };
     const countABefore = sentA.length;
     await tool.receive(pageA, { type: 'setPrefs', prefs: updated });

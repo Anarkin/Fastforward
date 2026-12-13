@@ -1,5 +1,6 @@
 import type { Box, Point, Size } from '../../../lib/shared/geometry';
 import {
+  bytes,
   count,
   decoderSchema,
   filtered,
@@ -12,9 +13,10 @@ import {
   text,
   typed,
 } from '../../../lib/shared/schema';
+import { fills, type FilledArea } from './fillRuns';
 import { isPaintColor } from './palette';
 
-export type PaintToolKind = 'select' | 'pencil' | 'text' | 'rectangle';
+export type PaintToolKind = 'select' | 'text' | 'pencil' | 'rectangle' | 'fill';
 
 export type PaintFont = 'sans' | 'mono';
 
@@ -66,9 +68,15 @@ export interface ImageObject {
   readonly height: number;
 }
 
+export interface FillObject extends FilledArea {
+  readonly id: string;
+  readonly type: 'fill';
+  readonly color: string;
+}
+
 export type ResizableObject = BoxObject | ImageObject;
 
-export type PaintObject = PencilObject | BoxObject | ImageObject;
+export type PaintObject = PencilObject | BoxObject | ImageObject | FillObject;
 
 const maxCoord = 100_000;
 const maxObjects = 2_000;
@@ -76,6 +84,7 @@ const maxPencilPoints = 50_000;
 const maxTotalPencilPoints = 100_000;
 const maxTextLength = 32_768;
 const maxTotalTextLength = 262_144;
+const maxTotalRunBytes = 64 * 1024 * 1024;
 const minBoxSize = 4;
 
 const coordSchema = count({ min: -maxCoord, max: maxCoord });
@@ -115,11 +124,21 @@ const paintObjectDecoder = tagged(
     width: count({ min: 1, max: maxCoord }),
     height: count({ min: 1, max: maxCoord }),
   }),
+  typed('fill', {
+    id: text({ max: 64 }),
+    color: colorSchema,
+    x: coordSchema,
+    y: coordSchema,
+    width: count({ min: 1, max: maxCoord, integer: true }),
+    height: count({ min: 1, max: maxCoord, integer: true }),
+    runs: filtered(bytes(), (runs) => runs.byteLength > 0),
+  }),
 );
 
-function withinObjectLimits(objects: readonly PaintObject[]): boolean {
+export function withinObjectLimits(objects: readonly PaintObject[]): boolean {
   let totalPoints = 0;
   let totalText = 0;
+  let totalRunBytes = 0;
   for (const object of objects) {
     if (object.type === 'pencil') {
       totalPoints += object.points.length;
@@ -129,6 +148,11 @@ function withinObjectLimits(objects: readonly PaintObject[]): boolean {
     } else if (object.type === 'box') {
       totalText += object.text.length;
       if (totalText > maxTotalTextLength) {
+        return false;
+      }
+    } else if (object.type === 'fill') {
+      totalRunBytes += object.runs.byteLength;
+      if (totalRunBytes > maxTotalRunBytes) {
         return false;
       }
     }
@@ -154,17 +178,22 @@ export function boxTextPadding(borderWidth: number): number {
   return borderWidth > 0 ? Math.ceil(borderWidth / 2) + 6 : 0;
 }
 
+export function strokeOffset(width: number): number {
+  return width % 2 === 1 ? 0.5 : 0;
+}
+
 export function objectBounds(object: PaintObject): Box {
   if (object.type === 'box') {
-    const pad = object.borderWidth > 0 ? object.borderWidth / 2 : 0;
+    const pad = object.borderWidth / 2;
+    const offset = strokeOffset(object.borderWidth);
     return {
-      left: object.x - pad,
-      top: object.y - pad,
+      left: object.x + offset - pad,
+      top: object.y + offset - pad,
       width: Math.max(1, object.width + pad * 2),
       height: Math.max(1, object.height + pad * 2),
     };
   }
-  if (object.type === 'image') {
+  if (object.type === 'image' || object.type === 'fill') {
     return {
       left: object.x,
       top: object.y,
@@ -306,45 +335,6 @@ export function resizeBox<T extends ResizableObject>(
   };
 }
 
-export function handlePosition(
-  box: ResizableObject,
-  handle: ResizeHandle,
-): Point {
-  const x = handle.includes('w')
-    ? box.x
-    : handle.includes('e')
-      ? box.x + box.width
-      : box.x + box.width / 2;
-  const y = handle.includes('n')
-    ? box.y
-    : handle.includes('s')
-      ? box.y + box.height
-      : box.y + box.height / 2;
-  return { x, y };
-}
-
-export function hitTestHandle(
-  box: ResizableObject,
-  point: Point,
-  radius: number,
-): ResizeHandle | undefined {
-  let best: ResizeHandle | undefined;
-  let bestDistSq = Infinity;
-  for (const handle of resizeHandles) {
-    const pos = handlePosition(box, handle);
-    const dx = point.x - pos.x;
-    const dy = point.y - pos.y;
-    if (Math.abs(dx) <= radius && Math.abs(dy) <= radius) {
-      const distSq = dx * dx + dy * dy;
-      if (distSq < bestDistSq) {
-        bestDistSq = distSq;
-        best = handle;
-      }
-    }
-  }
-  return best;
-}
-
 function pointToSegmentDistance(
   point: Point,
   start: Point,
@@ -409,6 +399,24 @@ function hitsImage(
   );
 }
 
+function withinBox(object: BoxObject, point: Point, margin: number): boolean {
+  return (
+    point.x >= object.x - margin &&
+    point.x <= object.x + object.width + margin &&
+    point.y >= object.y - margin &&
+    point.y <= object.y + object.height + margin
+  );
+}
+
+function hitsBorder(object: BoxObject, point: Point, limit: number): boolean {
+  const insideHole =
+    point.x > object.x + limit &&
+    point.x < object.x + object.width - limit &&
+    point.y > object.y + limit &&
+    point.y < object.y + object.height - limit;
+  return withinBox(object, point, limit) && !insideHole;
+}
+
 function hitsBox(
   object: BoxObject,
   point: Point,
@@ -419,27 +427,33 @@ function hitsBox(
     tolerance,
     object.borderWidth / 2 + tolerance * 0.5,
   );
-  const withinOuter =
-    point.x >= object.x - edgeLimit &&
-    point.x <= object.x + object.width + edgeLimit &&
-    point.y >= object.y - edgeLimit &&
-    point.y <= object.y + object.height + edgeLimit;
-  if (!withinOuter) {
-    return false;
-  }
-  if (
+  const solid =
     includeHollowInterior ||
     object.borderWidth === 0 ||
-    object.text.trim().length > 0
-  ) {
-    return true;
+    object.text.trim().length > 0;
+  return solid
+    ? withinBox(object, point, edgeLimit)
+    : hitsBorder(object, point, edgeLimit);
+}
+
+function hitsObject(
+  object: PaintObject,
+  point: Point,
+  tolerance: number,
+  includeHollowInterior: boolean,
+): boolean {
+  switch (object.type) {
+    case 'pencil':
+      return hitsPencil(object, point, tolerance);
+    case 'image':
+      return hitsImage(object, point, tolerance);
+    case 'box':
+      return hitsBox(object, point, tolerance, includeHollowInterior);
+    case 'fill':
+      return fills(object, point);
+    default:
+      return object satisfies never;
   }
-  const insideHole =
-    point.x > object.x + edgeLimit &&
-    point.x < object.x + object.width - edgeLimit &&
-    point.y > object.y + edgeLimit &&
-    point.y < object.y + object.height - edgeLimit;
-  return !insideHole;
 }
 
 export function hitTestObject(
@@ -451,13 +465,7 @@ export function hitTestObject(
   const includeHollowInterior = options?.includeHollowInterior === true;
   for (let i = objects.length - 1; i >= 0; i -= 1) {
     const candidate = objects[i];
-    const hit =
-      candidate.type === 'pencil'
-        ? hitsPencil(candidate, point, tolerance)
-        : candidate.type === 'image'
-          ? hitsImage(candidate, point, tolerance)
-          : hitsBox(candidate, point, tolerance, includeHollowInterior);
-    if (hit) {
+    if (hitsObject(candidate, point, tolerance, includeHollowInterior)) {
       return candidate;
     }
   }
