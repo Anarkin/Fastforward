@@ -68,6 +68,7 @@ import {
   type RecoveryCopies,
 } from '../lib/main/recoveryCopies';
 import { patternWorker, type PatternSearch } from '../lib/main/patternSearch';
+import { powerEventsOf } from './awakeHost';
 import { runsElevated } from './elevated';
 import { turnOffUnusedFeatures } from './chromiumFeatures';
 import { raiseThreadsOnQuit } from './quitThreads';
@@ -184,7 +185,8 @@ interface QuitHandles {
   asking: Shell | undefined;
   patterns: PatternSearch | undefined;
   activeTerminal: { quitEnded(): Promise<void> } | undefined;
-  activeCommander: { quitEnded(): Promise<void> } | undefined;
+  activeCommander:
+    { quitEnded(): Promise<void>; changingFiles(): boolean } | undefined;
 }
 
 function attachAppLifecycle({
@@ -325,6 +327,7 @@ function startWatchers({
   updates,
   loading,
   commandPlace,
+  appliedSettings,
 }: {
   readonly log: Log;
   readonly userSettingsFile: string;
@@ -335,6 +338,7 @@ function startWatchers({
   readonly updates: Updates;
   readonly loading: Promise<void>;
   readonly commandPlace: CommandPlace | undefined;
+  readonly appliedSettings: AppliedSettings;
 }): void {
   const applySettings = () => {
     log.info(strings.log.settingsChanged);
@@ -344,7 +348,7 @@ function startWatchers({
     applyTheme(userSettings.settings.theme);
     view.reloadSettings(true);
     windows.regroup();
-    windows.everyWindow.webContents.reloadIgnoringCache();
+    appliedSettings.reload();
   };
   tryWatching(log, strings.log.watchingSettingsFailed, () =>
     whileWindowOpen(windows.everyWindow, (ifOpen) =>
@@ -526,22 +530,26 @@ async function start(
   keepGitRunningWhile(() => userSettings.settings.tools.git.keepGitRunning);
   const patterns = patternWorker(dist);
   handles.patterns = patterns;
+  const appliedSettings = new AppliedSettings({
+    tell: ({ theme }, reloading) => {
+      applyTheme(theme);
+      void views.promise.then(({ shell: view }) =>
+        view.reloadSettings(reloading),
+      );
+      windows.regroup();
+    },
+    reload: () => windows.everyWindow.webContents.reloadIgnoringCache(),
+    held: () =>
+      handles.activeCommander?.changingFiles() === true ||
+      built.settings.asking(),
+  });
   const built = buildAppTools({
     log,
     dist,
     development,
     profile,
     ...profileStorage,
-    appliedSettings: new AppliedSettings({
-      tell: ({ theme }, reloading) => {
-        applyTheme(theme);
-        void views.promise.then(({ shell: view }) =>
-          view.reloadSettings(reloading),
-        );
-        windows.regroup();
-      },
-      reload: () => windows.everyWindow.webContents.reloadIgnoringCache(),
-    }),
+    appliedSettings,
     archiveWork,
     viewedFiles,
     patterns,
@@ -554,24 +562,7 @@ async function start(
     system,
     awakeSystem: {
       idleSeconds: () => powerMonitor.getSystemIdleTime(),
-      power: {
-        onSuspend: (listener) => {
-          powerMonitor.on('suspend', listener);
-          return () => powerMonitor.off('suspend', listener);
-        },
-        onResume: (listener) => {
-          powerMonitor.on('resume', listener);
-          return () => powerMonitor.off('resume', listener);
-        },
-        onLock: (listener) => {
-          powerMonitor.on('lock-screen', listener);
-          return () => powerMonitor.off('lock-screen', listener);
-        },
-        onUnlock: (listener) => {
-          powerMonitor.on('unlock-screen', listener);
-          return () => powerMonitor.off('unlock-screen', listener);
-        },
-      },
+      power: powerEventsOf(powerMonitor),
       isTrustedAccessibilityClient: (prompt) =>
         systemPreferences.isTrustedAccessibilityClient(prompt),
     },
@@ -613,6 +604,7 @@ async function start(
     updates,
     loading,
     commandPlace,
+    appliedSettings,
   });
 }
 

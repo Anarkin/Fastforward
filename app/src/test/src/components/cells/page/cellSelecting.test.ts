@@ -55,6 +55,7 @@ function selectingIn(
     readonly onMove?: (rows: number) => void;
     readonly onHeld?: () => void;
     readonly onChanged?: () => void;
+    readonly unread?: () => boolean;
   } = {},
 ) {
   const { window } = new JSDOM('<!doctype html><main></main>');
@@ -77,6 +78,7 @@ function selectingIn(
       return held;
     },
     partial: () => partial,
+    ...(options.unread !== undefined && { unread: options.unread }),
     cell: () => metrics,
     area: options.area ?? (() => undefined),
     pressedAs: (press) => (press.shiftKey ? 'extend' : 'start'),
@@ -443,5 +445,61 @@ suite('Text selected in cells', () => {
     vi.advanceTimersByTime(200);
     assert.strictEqual(restartedMoved.length, beforeRestart);
     restarted.release();
+  });
+
+  test('keeps what is selected in a view that reads parts of its text while the rows it falls on hold the same text, and drops it once they hold another, as a log written to kept a selection over other words', () => {
+    const part = selectingIn(true);
+    part.press(1, 8, { detail: 2 });
+    part.release();
+    vi.advanceTimersByTime(250);
+    const selected = part.selecting.selection;
+    part.hold(all);
+    assert.deepStrictEqual(part.selecting.selection, selected);
+    part.hold(all.slice(3));
+    assert.deepStrictEqual(part.selecting.selection, selected);
+
+    let start = 0;
+    part.hold(
+      ['first word', 'other text', 'third'].map((text) => {
+        const row = rowOf(text, start);
+        start = row.end;
+        return row;
+      }),
+    );
+    assert.strictEqual(part.selecting.selection, undefined);
+    assert.strictEqual(part.copied(), undefined);
+  });
+
+  test('keeps what is selected while the rows it falls on are not read yet, comparing it only with their own text', () => {
+    let unread = false;
+    const part = selectingIn(true, { unread: () => unread });
+    part.press(1, 8, { detail: 2 });
+    part.release();
+    vi.advanceTimersByTime(250);
+    const selected = part.selecting.selection;
+    const blank = all.map((row) => ({ ...row, row: { ...row.row, text: '' } }));
+    unread = true;
+    part.hold(blank);
+    assert.deepStrictEqual(part.selecting.selection, selected);
+    unread = false;
+    part.hold(all);
+    assert.deepStrictEqual(part.selecting.selection, selected);
+    part.hold(blank);
+    assert.strictEqual(part.selecting.selection, undefined);
+  });
+
+  test('keeps what is selected while none of its rows is read yet, as of a file of one row that grew', () => {
+    let unread = false;
+    const part = selectingIn(true, { unread: () => unread });
+    part.press(1, 8, { detail: 2 });
+    part.release();
+    vi.advanceTimersByTime(250);
+    const selected = part.selecting.selection;
+    unread = true;
+    part.hold([]);
+    assert.deepStrictEqual(part.selecting.selection, selected);
+    unread = false;
+    part.hold(all);
+    assert.deepStrictEqual(part.selecting.selection, selected);
   });
 });

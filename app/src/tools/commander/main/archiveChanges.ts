@@ -197,6 +197,7 @@ export function archiveEncrypted(archive: OpenedArchive): boolean {
 export class ArchiveChanges {
   private readonly changing = new Map<string, Promise<unknown>>();
   private placing: Promise<void> = Promise.resolve();
+  private readonly rightPasswords = new Map<string, string>();
 
   constructor(
     private readonly access: ArchiveChangesAccess,
@@ -306,6 +307,34 @@ export class ArchiveChanges {
     });
   }
 
+  private async wrongPassword(
+    reader: ArchiveReader,
+    archive: OpenedArchive,
+    password: string | undefined,
+    signal: AbortSignal | undefined,
+  ): Promise<Packing | undefined> {
+    const only = archive.tree.smallestEncrypted();
+    if (
+      only === undefined ||
+      password === undefined ||
+      this.rightPasswords.get(archive.file) === password
+    ) {
+      return undefined;
+    }
+    const tested = await this.listedIn((listIn) =>
+      reader.test(archive.file, {
+        password,
+        only: { path: only, listIn },
+        ...(signal !== undefined && { signal }),
+      }),
+    );
+    if (tested.kind === 'refused' && tested.needsPassword === true) {
+      return tested;
+    }
+    this.rightPasswords.set(archive.file, password);
+    return undefined;
+  }
+
   private async takenSince(
     reader: ArchiveReader,
     archive: OpenedArchive,
@@ -350,6 +379,15 @@ export class ArchiveChanges {
           reason: strings.commander.noPasswordGiven,
           needsPassword: true,
         };
+      }
+      const wrong = await this.wrongPassword(
+        reader,
+        archive,
+        password.password,
+        options.signal,
+      );
+      if (wrong !== undefined) {
+        return wrong;
       }
       const taken =
         free.length === 0

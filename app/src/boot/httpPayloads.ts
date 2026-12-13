@@ -245,6 +245,7 @@ async function buildMultipartPayload(
   parts: readonly ResolvedMultipartPart[],
   signal: AbortSignal,
   failureReason: () => 'cancelled' | 'timedOut',
+  interpolateFile: ((text: string) => string) | undefined,
   policy: UploadPolicy | undefined,
 ): Promise<{ readonly boundary: string; readonly bytes: Buffer }> {
   const boundary = `----${brand.name}Boundary${randomBytes(12).toString('hex')}`;
@@ -282,7 +283,11 @@ async function buildMultipartPayload(
           'utf8',
         ),
       );
-      pushChunk(fileBytes);
+      pushChunk(
+        part.interpolate === true && interpolateFile !== undefined
+          ? Buffer.from(interpolateFile(fileBytes.toString('utf8')), 'utf8')
+          : fileBytes,
+      );
       pushChunk(Buffer.from('\r\n', 'utf8'));
     } else {
       const fileAttr =
@@ -351,6 +356,7 @@ export async function materializeBody(
     body.parts,
     signal,
     failureReason,
+    interpolateFile,
     policy,
   );
   nextHeaders.push({

@@ -5,6 +5,8 @@ import {
   editorToHostDecoder,
   maxKeptState,
 } from '../../../../../tools/editor/shared/protocol';
+import { plainOf } from '../../../../../lib/shared/sentences';
+import { strings } from '../../../../../lib/shared/strings';
 import { fakeRecovery } from '../../../../helpers/fakeRecovery';
 import { EditorPage, settled, editing, editFrom } from './editingFixtures';
 
@@ -272,6 +274,156 @@ suite('Editing a file in a tab', () => {
     assert.deepStrictEqual(
       editorToHostDecoder.decode({ type: 'viewEdited', tab: '1', at: 0 }),
       { type: 'viewEdited', tab: '1', at: 0 },
+    );
+  });
+
+  test('keeps the text of a file deleted or moved outside, saying so once, with a copy for the next start, rather than emptying the tab that may hold the last of it', async () => {
+    for (const shown of [true, false]) {
+      const { recovery, copies } = fakeRecovery();
+      const { edits, showing, notices, saved, deleteOnDisk, touched } = editing(
+        { 'notes.txt': 'one\ntwo\n' },
+        undefined,
+        undefined,
+        recovery,
+      );
+      const page = new EditorPage();
+      await edits.show(page, '1', 'notes.txt');
+      if (shown) {
+        showing.push(page);
+      }
+      await deleteOnDisk('notes.txt');
+      await touched('notes.txt');
+      if (!shown) {
+        assert.deepStrictEqual(notices, []);
+        showing.push(page);
+        await edits.show(page, '1', 'notes.txt');
+      }
+      assert.deepStrictEqual(notices, [
+        plainOf(strings.editor.goneOutside('notes.txt')),
+      ]);
+      assert.strictEqual(page.last('editing')?.made, true);
+      assert.strictEqual(edits.unsaved('1'), true);
+      assert.deepStrictEqual(Object.keys(copies()), ['editor 1']);
+      await edits.receive(page, { type: 'reloadEdited', tab: '1' });
+      await edits.receive(page, {
+        type: 'reopenIn',
+        tab: '1',
+        encoding: 'windows-1252',
+        discard: true,
+      });
+      await edits.receive(page, { type: 'readEdited', tab: '1' });
+      assert.strictEqual(page.last('editedText')?.shown.text, 'one\ntwo\n');
+      assert.strictEqual(await edits.save(page, '1'), true);
+      assert.deepStrictEqual(
+        saved.map(({ bytes }) => bytes),
+        ['one\ntwo\n'],
+      );
+      assert.strictEqual(edits.unsaved('1'), false);
+      assert.deepStrictEqual(copies(), {});
+    }
+  });
+
+  test('goes on with a file deleted and then made again as it was without reading it again, and reads it again once it is another', async () => {
+    const { recovery, copies } = fakeRecovery();
+    const { edits, showing, deleteOnDisk, changeOnDisk } = editing(
+      { 'notes.txt': 'one\n' },
+      undefined,
+      undefined,
+      recovery,
+    );
+    const page = new EditorPage();
+    showing.push(page);
+    await edits.show(page, '1', 'notes.txt');
+    await deleteOnDisk('notes.txt');
+    await changeOnDisk('notes.txt', 'one\n');
+    assert.strictEqual(page.last('editedText'), undefined);
+    assert.strictEqual(page.last('editing')?.made, undefined);
+    assert.strictEqual(edits.unsaved('1'), false);
+    assert.deepStrictEqual(copies(), {});
+    await deleteOnDisk('notes.txt');
+    await changeOnDisk('notes.txt', 'other\n');
+    assert.strictEqual(page.last('editedText')?.shown.text, 'other\n');
+    assert.strictEqual(edits.unsaved('1'), false);
+  });
+
+  test('gives a tab already open the indentation of the settings once they change, as it went on with the one it was opened with', async () => {
+    let fallbackIndent = '    ';
+    const { edits } = editing({ 'notes.txt': 'one\n' }, () =>
+      Promise.resolve({
+        ending: 'lf',
+        encoding: 'utf-8',
+        bom: false,
+        fallbackIndent,
+        charsets: [],
+      }),
+    );
+    const page = new EditorPage();
+    await edits.show(page, '1', 'notes.txt');
+    fallbackIndent = '  ';
+    await edits.settingsChanged();
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    assert.strictEqual(page.last('editedText')?.shown.fallbackIndent, '  ');
+  });
+
+  test('says nothing of a file that went and came back as it was while its tab was hidden, as going to another branch and back told an unedited tab it was changed', async () => {
+    const { edits, showing, notices, deleteOnDisk, changeOnDisk } = editing({
+      'notes.txt': 'one\n',
+    });
+    const page = new EditorPage();
+    showing.push(page);
+    await edits.show(page, '1', 'notes.txt');
+    showing.pop();
+    await deleteOnDisk('notes.txt');
+    await changeOnDisk('notes.txt', 'one\n');
+    showing.push(page);
+    await edits.show(page, '1', 'notes.txt');
+    assert.deepStrictEqual(notices, []);
+    assert.strictEqual(edits.unsaved('1'), false);
+  });
+
+  test('takes another file for one on disk where an edited one had gone, so it can be viewed, and keeps the text once that one goes too', async () => {
+    const { edits, showing, deleteOnDisk, changeOnDisk } = editing({
+      'notes.txt': 'one\n',
+    });
+    const page = new EditorPage();
+    showing.push(page);
+    await edits.show(page, '1', 'notes.txt');
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    await deleteOnDisk('notes.txt');
+    await edits.receive(
+      page,
+      editFrom(page, '1', { from: 0, insert: 'mine ' }),
+    );
+    await changeOnDisk('notes.txt', 'other\n');
+    assert.strictEqual(page.last('editing')?.made, undefined);
+    const viewed = edits.viewedStart('1', 0);
+    assert.ok(viewed !== undefined && 'start' in viewed);
+    await deleteOnDisk('notes.txt');
+    await edits.receive(page, { type: 'reloadEdited', tab: '1' });
+    assert.strictEqual(edits.editedContent('1')?.text, 'mine one\n');
+  });
+
+  test('keeps how a tab already open is saved as the settings change, as its page goes on with it until the file is read again', async () => {
+    let trims = false;
+    const { edits } = editing({ 'notes.txt': 'one\n' }, () =>
+      Promise.resolve({
+        ending: 'lf',
+        encoding: 'utf-8',
+        bom: false,
+        fallbackIndent: trims ? '  ' : '    ',
+        charsets: [],
+        ...(trims && { trimTrailingWhitespace: true as const }),
+      }),
+    );
+    const page = new EditorPage();
+    await edits.show(page, '1', 'notes.txt');
+    trims = true;
+    await edits.settingsChanged();
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    const shown = page.last('editedText')?.shown;
+    assert.deepStrictEqual(
+      [shown?.fallbackIndent, shown?.trimTrailingWhitespace],
+      ['  ', undefined],
     );
   });
 });

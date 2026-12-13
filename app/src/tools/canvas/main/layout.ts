@@ -10,6 +10,8 @@ export interface Layout {
   readonly kept: ReadonlyMap<string, string>;
 }
 
+const emptyObject = /^\{\s*\}$/;
+
 const objectStartingALine = /^[ \t]*\{"/m;
 
 const keyWithoutSpace = /^[ \t]+"(?:[^"\\]|\\.)*":[^ ]/m;
@@ -62,12 +64,11 @@ export function layoutOf(text: string): Layout {
   const ending = json.includes('\r\n') ? '\r\n' : '\n';
   const body = json.trimEnd();
   const indent = firstIndent.exec(body)?.[1] ?? '\t';
+  const empty = body === '' || emptyObject.test(body);
   const style =
-    body !== '' && !body.includes('\n')
+    !empty && !body.includes('\n')
       ? 'oneLine'
-      : body === '' ||
-          objectStartingALine.test(body) ||
-          keyWithoutSpace.test(body)
+      : empty || objectStartingALine.test(body) || keyWithoutSpace.test(body)
         ? 'objectsALine'
         : 'indented';
   return {

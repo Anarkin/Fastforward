@@ -381,4 +381,47 @@ suite('Comparing two files outside any repository', () => {
       CompareTooLarge,
     );
   });
+
+  test('marks only the lines changed between a version git keeps and the file on disk checked out with CRLF, as every line showed as changed', async () => {
+    const version = { rev: 'abc', file: at('right side', 'checkout.txt') };
+    fs.writeFileSync(at('left', 'checkout.txt'), 'one\ntwo\nthree\n');
+    fs.writeFileSync(
+      at('right side', 'checkout.txt'),
+      'one\r\nTWO\r\nthree\r\n',
+    );
+    const files = {
+      old: at('left', 'checkout.txt'),
+      new: at('right side', 'checkout.txt'),
+    };
+    const changedIn = async (sides: object) =>
+      parsePatch(await comparedFilesPatch(run, { ...files, ...sides }))
+        .flatMap((file) => file.hunks)
+        .flatMap((hunk) => hunk.lines)
+        .filter((line) => line.kind !== 'context').length;
+    assert.strictEqual(await changedIn({ oldVersion: version }), 2);
+    assert.strictEqual(
+      await changedIn({ oldVersion: version, newVersion: version }),
+      6,
+    );
+    assert.strictEqual(await changedIn({}), 6);
+  });
+
+  test.runIf(process.platform === 'win32')(
+    'compares files of paths over 260 characters on Windows without core.longpaths in the settings of the user',
+    async () => {
+      const deep = at('deep', 'a'.repeat(120), 'b'.repeat(120));
+      fs.mkdirSync(deep, { recursive: true });
+      const files = {
+        old: path.join(deep, 'old-name-of-the-file.txt'),
+        new: path.join(deep, 'new-name-of-the-file.txt'),
+      };
+      fs.writeFileSync(files.old, 'one\n');
+      fs.writeFileSync(files.new, 'two\n');
+      const config = at('empty.gitconfig');
+      fs.writeFileSync(config, '');
+      await withEnv({ GIT_CONFIG_GLOBAL: config }, async () => {
+        assert.ok((await comparedFilesPatch(run, files)).includes('+two'));
+      });
+    },
+  );
 });

@@ -1,13 +1,26 @@
-import { confirmsClose, tools as toolIds, type ToolId } from '../shared/tools';
+import {
+  backgroundTools as backgroundToolIds,
+  confirmsClose,
+  tools as toolIds,
+  type ToolId,
+} from '../shared/tools';
 import type { Pages } from './pages';
-import type { Page, Tab, Tool, Tools } from './toolContract';
+import type { BackgroundTools, Page, Tab, Tool, Tools } from './toolContract';
 import type { Storage } from './storage';
 import { windowOf } from './windows';
 
+const mostSaves = 5;
+
 export function quitNoteOf(
   tools: Readonly<Record<ToolId, Pick<Tool, 'quitNote'>>>,
+  background?: BackgroundTools,
 ): string | undefined {
-  const notes = toolIds.flatMap((tool) => tools[tool].quitNote?.() ?? []);
+  const notes = [
+    ...toolIds.flatMap((tool) => tools[tool].quitNote?.() ?? []),
+    ...backgroundToolIds.flatMap(
+      (tool) => background?.[tool].quitNote?.() ?? [],
+    ),
+  ];
   return notes.length === 0 ? undefined : notes.join(' ');
 }
 
@@ -16,6 +29,7 @@ export class Closing {
     private readonly storage: Storage,
     private readonly tools: Tools,
     private readonly pages: Pages,
+    private readonly background?: BackgroundTools,
   ) {}
 
   asksBeforeQuit(): boolean {
@@ -23,7 +37,7 @@ export class Closing {
       this.pages.shown() !== undefined &&
       (this.storage.savedTabs.some((tab) => confirmsClose[tab.tool]) ||
         this.unsavedOf(this.storage.savedTabs).length > 0 ||
-        quitNoteOf(this.tools) !== undefined)
+        quitNoteOf(this.tools, this.background) !== undefined)
     );
   }
 
@@ -32,7 +46,7 @@ export class Closing {
     if (page === undefined) {
       return undefined;
     }
-    const note = quitNoteOf(this.tools);
+    const note = quitNoteOf(this.tools, this.background);
     const unsaved = this.namesOf(this.unsavedOf(this.storage.savedTabs));
     page.post({
       type: 'confirmQuit',
@@ -69,18 +83,23 @@ export class Closing {
     tabs: readonly Tab[],
     useHolder = true,
   ): Promise<boolean> {
-    for (const tab of this.unsavedOf(tabs)) {
-      const holder = windowOf(this.storage.layout, tab.id);
-      if (holder === undefined) {
-        continue;
+    for (let round = 0; round < mostSaves; round++) {
+      const unsaved = this.unsavedOf(tabs).flatMap((tab) => {
+        const holder = windowOf(this.storage.layout, tab.id);
+        return holder === undefined ? [] : [{ tab, holder }];
+      });
+      if (unsaved.length === 0) {
+        return true;
       }
-      const shownIn =
-        (useHolder ? this.pages.live(holder.id) : undefined) ?? page;
-      if ((await this.tools[tab.tool].unsaved?.save(shownIn, tab)) !== true) {
-        return false;
+      for (const { tab, holder } of unsaved) {
+        const shownIn =
+          (useHolder ? this.pages.live(holder.id) : undefined) ?? page;
+        if ((await this.tools[tab.tool].unsaved?.save(shownIn, tab)) !== true) {
+          return false;
+        }
       }
     }
-    return true;
+    return this.unsavedOf(tabs).length === 0;
   }
 
   private unsavedOf(tabs: readonly Tab[]): Tab[] {

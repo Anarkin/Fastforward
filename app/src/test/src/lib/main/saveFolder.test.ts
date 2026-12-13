@@ -5,6 +5,7 @@ import { afterEach, beforeEach, suite, test } from 'vitest';
 import { reasonOf } from '../../../../lib/main/reasons';
 import {
   freshSaveFile,
+  isFullFolder,
   nextSavePath,
   resolvedSaveFolder,
   timestampFileName,
@@ -38,6 +39,37 @@ suite('Save folder and timestamped filenames', () => {
     );
   });
 
+  test('reads ~ as the home folder and saves nowhere a relative path happens to lead, as ~/Pictures became a folder named ~', () => {
+    const home = path.resolve('/home/me');
+    const folderOf = (configured: string) =>
+      resolvedSaveFolder(
+        configured,
+        () => 'downloads',
+        () => home,
+      );
+    assert.strictEqual(folderOf('~'), home);
+    assert.strictEqual(folderOf('~/Pictures'), path.join(home, 'Pictures'));
+    assert.strictEqual(folderOf('Pictures'), 'downloads');
+    assert.strictEqual(folderOf('./captures'), 'downloads');
+    assert.deepStrictEqual(
+      ['', ' ', '~', '~/a', path.resolve('/a'), 'a', './a', '~me'].map(
+        isFullFolder,
+      ),
+      [true, true, true, true, true, false, false, false],
+    );
+  });
+
+  test.runIf(process.platform === 'win32')(
+    'takes a drive alone as its root rather than as no whole path',
+    () => {
+      assert.ok(isFullFolder('D:'));
+      assert.strictEqual(
+        resolvedSaveFolder(' D: ', () => 'downloads'),
+        'D:\\',
+      );
+    },
+  );
+
   test('picks the next unused numbered filename when a timestamp already exists', async () => {
     const at = new Date(2026, 11, 10, 23, 36, 0);
     const taken = new Set([
@@ -58,6 +90,20 @@ suite('Save folder and timestamped filenames', () => {
 });
 
 suite('Fresh files in the save folder', () => {
+  test.runIf(process.platform === 'win32')(
+    'are named in a drive alone, whose root Windows refuses to make though it is there',
+    async () => {
+      const drive = path.parse(process.cwd()).root;
+      const fresh = await freshSaveFile(
+        { saveFolder: () => drive },
+        'txt',
+        () => false,
+      );
+      assert.ok('file' in fresh, JSON.stringify(fresh));
+      assert.strictEqual(path.dirname(fresh.file), drive);
+    },
+  );
+
   let root: string;
 
   beforeEach(() => {

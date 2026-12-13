@@ -1,13 +1,9 @@
 import { defaultTabSize } from '../../lib/shared/tabSize';
-import {
-  cursorWidthBounds,
-  lineHeightBounds,
-  tabSizeBounds,
-  type Settings,
-} from './settings';
+import { lineHeightBounds, tabSizeBounds, type Settings } from './settings';
 import { toolOrder } from '../shared/tools';
 import {
   cursorVariables,
+  cursorWidthBounds,
   defaultCursorLook,
 } from '../../lib/shared/cursorSettings';
 import {

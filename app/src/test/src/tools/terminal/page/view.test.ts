@@ -1,5 +1,4 @@
 import * as assert from 'node:assert';
-import { JSDOM } from 'jsdom';
 import { suite, test, vi } from 'vitest';
 import {
   screenMargin,
@@ -7,17 +6,16 @@ import {
   TerminalView,
   wheelLines,
   wheelZooms,
-  type Xterm,
 } from '../../../../../tools/terminal/page/view';
 import { noop } from '../../../../helpers/fixtures';
+import {
+  posingAsXterm,
+  QuietAddon,
+  QuietTerminal,
+  scrolls,
+  withPage,
+} from './viewFixtures';
 import { defaultCursorLook } from '../../../../../lib/shared/cursorSettings';
-
-function posingAsXterm(fake: object): Xterm {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return fake as unknown as Xterm;
-}
-
-const quiet = () => ({ dispose: noop });
 
 const held = (shiftKey: boolean) => ({
   ctrlKey: true,
@@ -26,86 +24,7 @@ const held = (shiftKey: boolean) => ({
   shiftKey,
 });
 
-const scrolls: (() => void)[] = [];
-
-class QuietTerminal {
-  readonly parser = {
-    registerCsiHandler: quiet,
-    registerEscHandler: quiet,
-  };
-  readonly active = {
-    cursorX: 0,
-    cursorY: 0,
-    baseY: 0,
-    viewportY: 0,
-    getLine: noop,
-  };
-  readonly buffer = { active: this.active, onBufferChange: quiet };
-  onWriteParsed = quiet;
-  onRender = quiet;
-  onCursorMove = quiet;
-  onScroll = (scrolled: () => void) => {
-    scrolls.push(scrolled);
-    return quiet();
-  };
-  onSelectionChange = quiet;
-  refresh = quiet;
-}
-
-class QuietAddon {
-  onContextLoss() {}
-  dispose() {}
-}
-
-function withPage(
-  run: (screen: HTMLElement, painted: () => void) => void,
-): void {
-  const dom = new JSDOM('<!doctype html><main><div></div></main>');
-  dom.window.matchMedia = () =>
-    Object.assign(new dom.window.EventTarget(), {
-      matches: false,
-      media: '',
-      onchange: null,
-      addListener: noop,
-      removeListener: noop,
-    });
-  const frames: (() => void)[] = [];
-  const globals = {
-    requestAnimationFrame: (frame: () => void) => frames.push(frame),
-    cancelAnimationFrame: noop,
-    window: dom.window,
-    document: dom.window.document,
-    getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
-    matchMedia: dom.window.matchMedia,
-    addEventListener: dom.window.addEventListener.bind(dom.window),
-    removeEventListener: dom.window.removeEventListener.bind(dom.window),
-    devicePixelRatio: 1,
-    OffscreenCanvas: class {
-      getContext() {
-        return null;
-      }
-    },
-    ResizeObserver: class {
-      observe() {}
-      disconnect() {}
-    },
-  };
-  const saved = Object.fromEntries(
-    Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
-  );
-  Object.assign(globalThis, globals);
-  try {
-    const screen = dom.window.document.querySelector('div');
-    assert.ok(screen);
-    run(screen, () => {
-      for (const frame of frames.splice(0)) {
-        frame();
-      }
-    });
-  } finally {
-    Object.assign(globalThis, saved);
-  }
-}
+const printed = () => scrolls.forEach((scrolled) => scrolled());
 
 suite('Terminal view', () => {
   test('loads WebGL anew with backoff once its context is lost and resets backoff after a stable period', () => {
@@ -520,7 +439,6 @@ suite('Terminal view', () => {
       const lengths = new Set<string>();
       const [terminal] = terminals;
       assert.ok(terminal);
-      const printed = () => scrolls.forEach((scrolled) => scrolled());
       for (let line = 0; line < 100; line++) {
         terminal.active.baseY += 1;
         terminal.active.viewportY += 1;

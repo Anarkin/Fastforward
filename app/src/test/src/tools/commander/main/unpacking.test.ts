@@ -297,7 +297,7 @@ suite('Unpacking before a transfer', () => {
     assert.strictEqual(inner[0]?.disposed, true);
   });
 
-  test('fails with nothingTakenOut and removes staging when every extracted item is rejected as unsafe', async () => {
+  test('fails naming what was left out and removes staging when every extracted item is rejected as unsafe', async () => {
     const outside = path.join(folder, 'outside');
     const work = path.join(folder, 'unsafe-work');
     fs.mkdirSync(outside, { recursive: true });
@@ -325,11 +325,41 @@ suite('Unpacking before a transfer', () => {
       {
         type: 'failed',
         name: 'a.zip',
-        reason: strings.commander.nothingTakenOut,
+        reason: strings.commander.unsafeLeftOut(['escape']),
       },
       { type: 'done', stopped: false },
     ]);
     assert.deepStrictEqual(inner, []);
+    await waitFor(() => !fs.existsSync(work), 'staging removed');
+  });
+
+  test('tells which of the items it left out as unsafe while it takes out the others, as the copy ended without a word of them', async () => {
+    const outside = path.join(folder, 'outside');
+    const work = path.join(folder, 'partly-unsafe-work');
+    fs.mkdirSync(outside, { recursive: true });
+    fs.mkdirSync(path.join(work, 'bad'), { recursive: true });
+    fs.writeFileSync(path.join(work, 'fine.txt'), 'fine');
+    fs.symlinkSync(outside, path.join(work, 'bad', 'escape'), 'junction');
+    const connection = unpackingFirst(
+      {
+        archives: archivesExtracting(() =>
+          Promise.resolve({ kind: 'extracted', folder: work }),
+        ),
+        archive,
+        paths: ['bad', 'fine.txt'],
+        depth: 0,
+        withoutFolders: false,
+        files: 2,
+        bytes: 0,
+      },
+      connect,
+    )(listener);
+    connection.send({ type: 'start', plan });
+    await waitFor(() => events.length > 0, 'the unsafe folder told of');
+    assert.deepStrictEqual(events, [
+      { type: 'warned', reason: strings.commander.unsafeLeftOut(['bad']) },
+    ]);
+    connection.dispose();
     await waitFor(() => !fs.existsSync(work), 'staging removed');
   });
 });

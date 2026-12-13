@@ -284,8 +284,11 @@ export class NodeColors {
       this.last.set(id, { language, text, lines: found, version });
       return found;
     }
-    this.ask(id, language, text, key, version);
     const before = this.last.get(id);
+    if (before?.language === language && before.text === text) {
+      return before.lines;
+    }
+    this.ask(id, language, text, key, version);
     return before?.language === language ? keptLines(before, text) : undefined;
   }
 

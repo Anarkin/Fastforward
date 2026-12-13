@@ -2,7 +2,7 @@ import { withoutMark } from '../../../components/encodings/shared/byteOrderMarks
 import { fs } from '../../../lib/main/files';
 import { codingOf } from '../../../components/encodings/main/textCodings';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
-import { byteText, hexPairs } from '../shared/byteText';
+import { hexPairs, wholeByteText } from './wholeBytes';
 import {
   maxBytesCopied,
   maxTextCopied,
@@ -48,7 +48,7 @@ export function wholeCopyBytes(
     return { kind: 'copied', text: hexPairs(bytes) };
   }
   if (as === 'bytes') {
-    return { kind: 'copied', text: byteText(bytes) };
+    return { kind: 'copied', text: wholeByteText(bytes) };
   }
   return {
     kind: 'copied',

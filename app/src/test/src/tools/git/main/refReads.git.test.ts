@@ -11,6 +11,15 @@ import {
 } from '../../../../helpers/repositories';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
+const pushes = async (gitPath: string, cwd: string) => {
+  const { refs } = await readRefs(gitPath, cwd);
+  return Object.fromEntries(
+    refs
+      .filter((ref) => ref.kind === 'branch')
+      .map((ref) => [ref.name, ref.push]),
+  );
+};
+
 suite('Git refs', () => {
   let gitPath: string;
   let temp: TempRepository;
@@ -118,6 +127,40 @@ suite('Git refs', () => {
         'orphaned',
       );
       await temp.git('remote', 'remove', 'origin');
+    }
+  });
+
+  test('reads where a push of a branch goes and how far it is apart from there, when that is not its upstream', async () => {
+    const [base] = await temp.resolve('HEAD~1');
+    await temp.git('remote', 'add', 'origin', 'https://example.com/x.git');
+    await temp.git('remote', 'add', 'fork', 'https://example.com/y.git');
+    await temp.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    await temp.git('update-ref', 'refs/remotes/origin/topic', base);
+    try {
+      await temp.git('branch', '--set-upstream-to=origin/main', 'main');
+      await temp.git('branch', 'topic', 'HEAD');
+      await temp.git('branch', '--set-upstream-to=origin/main', 'topic');
+      assert.deepStrictEqual(await pushes(gitPath, cwd), {
+        main: undefined,
+        topic: undefined,
+      });
+      await temp.git('config', 'push.default', 'current');
+      assert.deepStrictEqual(await pushes(gitPath, cwd), {
+        main: undefined,
+        topic: { upstream: 'origin/topic', ahead: 1, behind: 0 },
+      });
+      await temp.git('config', 'remote.pushDefault', 'fork');
+      assert.deepStrictEqual(await pushes(gitPath, cwd), {
+        main: { upstream: 'fork/main', gone: true },
+        topic: { upstream: 'fork/topic', gone: true },
+      });
+    } finally {
+      await temp.git('config', '--unset', 'push.default');
+      await temp.git('config', '--unset', 'remote.pushDefault');
+      await temp.git('branch', '--unset-upstream', 'main');
+      await temp.git('branch', '-D', 'topic');
+      await temp.git('remote', 'remove', 'origin');
+      await temp.git('remote', 'remove', 'fork');
     }
   });
 

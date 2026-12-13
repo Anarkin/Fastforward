@@ -1,10 +1,12 @@
 import type { KeyValueRow } from './model';
 
+const idsOfThisLoad = Math.random().toString(36).slice(2, 10);
+
 let generatedIds = 0;
 
 export function nextRowId(prefix = 'row'): string {
   generatedIds += 1;
-  return `${prefix}-${generatedIds}`;
+  return `${prefix}-${idsOfThisLoad}-${generatedIds}`;
 }
 
 export function templateEndAt(input: string, index: number): number {

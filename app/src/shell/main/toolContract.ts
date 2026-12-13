@@ -113,6 +113,8 @@ export interface BackgroundTool {
   attach(shell: BackgroundShellAccess): void;
   start(): void;
   reloadSettings(): void;
+  quitNote?(): string | undefined;
+  quitWaits?(): Promise<void>;
   quit(): void;
 }
 

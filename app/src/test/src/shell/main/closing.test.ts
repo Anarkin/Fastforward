@@ -299,6 +299,115 @@ suite('Quitting and closing windows', () => {
     }
   });
 
+  test('saves what is typed while a closing tab is being saved too, as the tab closed without it and dropped its copy', async () => {
+    const host = new FakeHost();
+    const folder = tempFolder('unsaved');
+    const file = path.join(folder, 'notes.txt');
+    fs.writeFileSync(file, 'one\n');
+    host.userSettingsFile = () => Promise.resolve(file);
+    try {
+      await withView(
+        log,
+        [],
+        async (view) => {
+          await view.connection.receive({ type: 'openSettings' });
+          const tab =
+            view.page.tabs?.tabs.find((each) => each.root === file)?.id ?? '';
+          const edit = (version: number, insert: string) =>
+            view.connection.receive({
+              type: 'tool',
+              tool: 'editor',
+              message: {
+                type: 'editText',
+                tab,
+                update: {
+                  version,
+                  changes: ChangeSet.of(
+                    { from: 0, insert },
+                    4 + version,
+                  ).toJSON(),
+                },
+              },
+            });
+          await edit(0, 'x');
+          const tools: unknown = Reflect.get(shellOf(view.view), 'tools');
+          const unsaved: unknown = Reflect.get(
+            Object(Reflect.get(Object(tools), 'editor')),
+            'unsaved',
+          );
+          const save: unknown = Reflect.get(Object(unsaved), 'save');
+          assert.ok(typeof save === 'function');
+          let saves = 0;
+          Reflect.set(Object(unsaved), 'save', async (...args: unknown[]) => {
+            const saved: unknown = await Reflect.apply(save, unsaved, args);
+            saves += 1;
+            if (saves === 1) {
+              await edit(1, 'y');
+            }
+            return saved;
+          });
+          await view.connection.receive({ type: 'closeTab', tab, save: true });
+          assert.strictEqual(fs.readFileSync(file, 'utf8'), 'yxone\n');
+          assert.strictEqual(saves, 2);
+          assert.strictEqual(
+            view.page.tabs?.tabs.find((each) => each.id === tab),
+            undefined,
+          );
+        },
+        true,
+        host,
+        noGit,
+      );
+    } finally {
+      removeFolder(folder);
+    }
+  });
+
+  test('asks before quitting and waits while a tool in the background has work to end, but not as one window of several closes', async () => {
+    const host = new FakeHost();
+    await withView(
+      log,
+      [],
+      async (view) => {
+        const shell = shellOf(view.view);
+        let waits = 0;
+        const background = {
+          attach: () => undefined,
+          start: () => undefined,
+          reloadSettings: () => undefined,
+          quit: () => undefined,
+        };
+        const tools = {
+          awake: background,
+          capture: {
+            ...background,
+            quitNote: () => 'A recording runs.',
+            quitWaits: () => {
+              waits += 1;
+              return Promise.resolve();
+            },
+          },
+        };
+        Reflect.set(shell, 'backgroundTools', tools);
+        const closing: unknown = Reflect.get(shell, 'closing');
+        Reflect.set(Object(closing), 'background', tools);
+        assert.strictEqual(shell.asksBeforeQuit(), true);
+        shell.askToQuit();
+        assert.deepStrictEqual(view.page.last('confirmQuit'), {
+          type: 'confirmQuit',
+          note: 'A recording runs.',
+        });
+        await shell.quitWaits(false);
+        assert.strictEqual(waits, 0);
+        await view.connection.receive({ type: 'quit' });
+        assert.strictEqual(waits, 1);
+      },
+      true,
+      host,
+      noGit,
+    );
+  });
+
   test('saves and closes no tab of another window a page asks to close, as the page is not trusted', async () => {
     const host = new FakeHost();
     const folder = tempFolder('unsaved');

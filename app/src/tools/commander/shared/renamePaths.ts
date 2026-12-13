@@ -135,44 +135,49 @@ function sliceAfterSegments(
   return '';
 }
 
+interface RenamesAtDepth {
+  readonly depth: number;
+  readonly byFrom: ReadonlyMap<string, RenamePair>;
+}
+
+export function remapperOf(
+  completed: readonly RenamePair[],
+  platform: string | undefined,
+): (relative: string) => string {
+  const groups: {
+    readonly depth: number;
+    readonly byFrom: Map<string, RenamePair>;
+  }[] = [];
+  for (const pair of completed) {
+    const depth = depthOfRelative(pair.from, platform);
+    let group = groups.at(-1);
+    if (group?.depth !== depth) {
+      group = { depth, byFrom: new Map() };
+      groups.push(group);
+    }
+    const key = normalizedPrefixKey(pair.from, platform);
+    if (!group.byFrom.has(key)) {
+      group.byFrom.set(key, pair);
+    }
+  }
+  return (relative) => groups.reduce(movedBy(platform), relative);
+}
+
+const movedBy =
+  (platform: string | undefined) =>
+  (current: string, { depth, byFrom }: RenamesAtDepth): string => {
+    const rest = sliceAfterSegments(current, depth, platform);
+    const start = current.slice(0, current.length - rest.length);
+    const pair = byFrom.get(normalizedPrefixKey(start, platform));
+    return pair === undefined ? current : `${pair.to}${rest}`;
+  };
+
 export function remapRelative(
   relative: string,
   completed: readonly RenamePair[],
   platform: string | undefined,
 ): string {
-  const groups: RenamePair[][] = [];
-  let currentDepth: number | undefined;
-  for (const pair of completed) {
-    const depth = depthOfRelative(pair.from, platform);
-    if (depth !== currentDepth) {
-      groups.push([pair]);
-      currentDepth = depth;
-    } else {
-      groups.at(-1)?.push(pair);
-    }
-  }
-  let current = relative;
-  for (const group of groups) {
-    const currentKey = normalizedPrefixKey(current, platform);
-    for (const pair of group) {
-      const fromKey = normalizedPrefixKey(pair.from, platform);
-      if (currentKey === fromKey) {
-        current = pair.to;
-        break;
-      }
-      const prefix = `${fromKey}/`;
-      if (currentKey.startsWith(prefix)) {
-        const rest = sliceAfterSegments(
-          current,
-          depthOfRelative(pair.from, platform),
-          platform,
-        );
-        current = `${pair.to}${rest}`;
-        break;
-      }
-    }
-  }
-  return current;
+  return remapperOf(completed, platform)(relative);
 }
 
 function rootSegmentsOf(

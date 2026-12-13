@@ -87,7 +87,7 @@ suite('Settings tool', () => {
     const [refused] = page.messages.splice(0);
     assert.ok(refused?.type === 'refused');
     assert.deepStrictEqual(refused.problems.map(plainOf), [
-      '"cursor.width" should be between 1 and 16',
+      '"cursor.width" should be between 1 and 10',
     ]);
     for (const forged of [
       { type: 'change', path: 'cursor', value: { width: 6 } },
@@ -197,6 +197,24 @@ suite('Settings tool', () => {
       assert.strictEqual(applied.length, 2);
     } finally {
       removeFolder(folder);
+    }
+  });
+
+  test('tells that a question is open until it is answered or its page goes, as a reload closed it', async () => {
+    const { tool } = settingsTool();
+    const page = new SettingsPage();
+    await tool.receive(page, { type: 'asking', open: true });
+    assert.strictEqual(tool.asking(), false);
+    await tool.show(page, tab);
+    for (const close of [
+      () => tool.receive(page, { type: 'asking', open: false }),
+      () => Promise.resolve(tool.hide(page)),
+    ]) {
+      await tool.show(page, tab);
+      await tool.receive(page, { type: 'asking', open: true });
+      assert.strictEqual(tool.asking(), true);
+      await close();
+      assert.strictEqual(tool.asking(), false);
     }
   });
 });

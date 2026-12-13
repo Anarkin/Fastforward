@@ -198,8 +198,9 @@ function hasCompleteStructure(
     );
   }
   return (
-    bytes.byteLength >= 54 + expectedSize.width * expectedSize.height * 4 &&
-    view.getUint32(14, true) >= 40
+    view.getUint32(14, true) >= 40 &&
+    bytes.byteLength >=
+      view.getUint32(10, true) + expectedSize.width * expectedSize.height * 4
   );
 }
 

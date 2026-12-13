@@ -7,7 +7,7 @@ import type {
   ExtractOptions,
   Packing,
   ListedOptions,
-  UpdateOptions,
+  TestOptions,
 } from './archiveReader';
 import {
   hasLineBreak,
@@ -216,10 +216,18 @@ async function addedTo(
 async function tested(
   sevenZip: SevenZip,
   file: string,
-  { password, signal, onProgress }: UpdateOptions,
+  { password, signal, onProgress, only }: TestOptions,
 ): Promise<Packing> {
   if (password !== undefined && hasLineBreak(password)) {
     return { kind: 'refused', reason: strings.commander.passwordLineBreak };
+  }
+  const names = only && listOf([only.path]);
+  if (only !== undefined && names === undefined) {
+    return { kind: 'refused', reason: strings.commander.lineBreakInName };
+  }
+  const list = only && path.join(only.listIn, 'tested.paths');
+  if (list !== undefined && names !== undefined) {
+    await fs.promises.writeFile(list, names);
   }
   const { switches, input } = passwordGiven(password);
   const run = await sevenZip(
@@ -229,6 +237,7 @@ async function tested(
       '-spd',
       ...switches,
       '-sccUTF-8',
+      ...(list === undefined ? [] : ['-scsUTF-8', '-ssc', `-i@${list}`]),
       ...(onProgress === undefined ? [] : ['-bsp1']),
       '--',
       file,

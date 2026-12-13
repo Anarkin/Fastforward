@@ -73,7 +73,9 @@ async function showingBytes(
     assert.ok(main);
     const root = createRoot(main);
     const posted: ViewerToHost[] = [];
-    const store = createViewerStore((message) => posted.push(message));
+    const store = createViewerStore((message) => posted.push(message), {
+      tabs: new Map([['3', { cache: {} }]]),
+    });
     const show = (version: string) =>
       act(async () => {
         renderIn(
@@ -168,6 +170,35 @@ suite('Bytes of a viewed file', () => {
       });
 
       assert.strictEqual(readsOf(posted).length, 1);
+    });
+  });
+
+  test('goes on drawing the bytes it has once the file changes until those of the new version are read, as what was selected was dropped with them', async () => {
+    await showingBytes(64, async ({ show, posted, store }) => {
+      const answer = (asked: ReturnType<typeof readsOf>[number], of: number) =>
+        act(async () => {
+          store.getState().receive({
+            type: 'bytes',
+            tab: '3',
+            request: asked.request,
+            start: asked.start,
+            data: Array.from({ length: 64 }, () => of),
+          });
+        });
+      const held = () => store.getState().tabs.get('3')?.cache?.bytes;
+      await show('1');
+      const first = readsOf(posted).at(-1);
+      assert.ok(first !== undefined);
+      await answer(first, 1);
+      assert.strictEqual(held()?.version, '1');
+
+      await show('2');
+      assert.strictEqual(held()?.data[0], 1);
+      const second = readsOf(posted).at(-1);
+      assert.ok(second !== undefined && second.request !== first.request);
+      await answer(second, 2);
+      assert.deepStrictEqual([held()?.version, held()?.data[0]], ['2', 2]);
+      assert.strictEqual(readsOf(posted).length, 2);
     });
   });
 });

@@ -12,6 +12,7 @@ import {
   planRenames,
   relativeBaseOf,
   relativeDirOf,
+  remapperOf,
   remapRelative,
   sampleForToken,
   splitStemAndExt,
@@ -626,5 +627,37 @@ suite('renamePlan', () => {
       parentNameOf('C:\\Photos', 'shot.jpg', Number.NaN, 'win32'),
       '',
     );
+  });
+
+  test('moves thousands of paths along with as many renames in a moment, as each was looked for among all of them and the app stood still for half a minute', () => {
+    const renames = Array.from({ length: 10_000 }, (_, at) => ({
+      from: `Folder/${at}.TXT`,
+      to: `Folder/new ${at}.txt`,
+    }));
+    const paths = [
+      ...renames.map(({ from }) => from.toLowerCase()),
+      'folder/other.txt',
+      'top.txt',
+    ];
+    const started = performance.now();
+    const remapped = paths.map(remapperOf(renames, 'win32'));
+    assert.ok(performance.now() - started < 1000);
+    assert.strictEqual(remapped[9_999], 'Folder/new 9999.txt');
+    assert.deepStrictEqual(remapped.slice(-2), ['folder/other.txt', 'top.txt']);
+  });
+
+  test('follows a folder renamed after the files in it were', () => {
+    const remap = remapperOf(
+      [
+        { from: 'a/b/one.txt', to: 'a/b/1.txt' },
+        { from: 'a/b', to: 'a/c' },
+        { from: 'a', to: 'z' },
+      ],
+      'linux',
+    );
+    assert.strictEqual(remap('a/b/one.txt'), 'z/c/1.txt');
+    assert.strictEqual(remap('a/b/two/deep.txt'), 'z/c/two/deep.txt');
+    assert.strictEqual(remap('ab/one.txt'), 'ab/one.txt');
+    assert.strictEqual(remap('a'), 'z');
   });
 });

@@ -29,6 +29,7 @@ import { httpToolOf } from './httpHost';
 import { paintToolOf } from './paintHost';
 import type { GitLocator } from '../tools/git/main/gitLocator';
 import type { QuitGuard } from './quitGuard';
+import type { SettingsTool } from '../tools/settings/main/tool';
 import type { AppliedSettings } from './settingsApplied';
 import { settingsToolOf } from './settingsHost';
 import { shellHostOf } from './shellHost';
@@ -50,6 +51,7 @@ export interface AppViews {
 
 export interface BuiltTools extends AppViews {
   readonly terminal: TerminalTool;
+  readonly settings: SettingsTool;
   readonly shellHost: ReturnType<typeof shellHostOf>;
 }
 
@@ -210,6 +212,7 @@ export function buildAppTools({
     paintTool,
     quitGuard,
   });
+  const settingsTool = settingsToolOf({ userSettings, appliedSettings });
   const view = new Shell(
     log,
     storage,
@@ -224,7 +227,7 @@ export function buildAppTools({
       http: httpTool,
       paint: paintTool,
       diff: diffTool,
-      settings: settingsToolOf({ userSettings, appliedSettings }),
+      settings: settingsTool,
     },
     { awake: awakeTool, capture: captureTool },
   );
@@ -238,6 +241,7 @@ export function buildAppTools({
     http: httpTool,
     paint: paintTool,
     terminal: terminalTool,
+    settings: settingsTool,
     shellHost,
   };
 }

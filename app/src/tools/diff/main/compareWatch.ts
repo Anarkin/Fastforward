@@ -1,26 +1,50 @@
-import { startWatching, type StartWatching } from '../../../lib/main/watch';
 import * as path from 'node:path';
+import {
+  changeDelay,
+  folderIdentity,
+  watchFolder,
+  type WatchFolder,
+} from '../../../lib/main/watch';
 
-const changeDelay = 100;
-
-const defaultCaseInsensitive =
-  process.platform === 'win32' || process.platform === 'darwin';
-
-const fold = (value: string, caseInsensitive: boolean): string =>
-  caseInsensitive ? value.normalize('NFC').toLowerCase() : value;
+function watchInFolder(
+  folder: string,
+  files: readonly string[],
+  onChange: () => void,
+  watch: WatchFolder,
+): () => void {
+  let stopped = false;
+  const begin = () => files.map((file) => watch(file, onChange));
+  let stops = begin();
+  const identitiesNow = async () =>
+    (await Promise.all([folder, ...files].map(folderIdentity))).join();
+  let identities = identitiesNow();
+  const stopFolder = watch(folder, () => {
+    const before = identities;
+    identities = identitiesNow();
+    void Promise.all([before, identities]).then(([was, is]) => {
+      if (!stopped && was !== is) {
+        for (const stop of stops) {
+          stop();
+        }
+        stops = begin();
+        onChange();
+      }
+    });
+  });
+  return () => {
+    stopped = true;
+    for (const stop of [...stops, stopFolder]) {
+      stop();
+    }
+  };
+}
 
 export function watchFiles(
   files: readonly string[],
   onChange: () => void,
-  onFailed: (error: unknown) => void,
   delay = changeDelay,
-  options: {
-    readonly caseInsensitive?: boolean;
-    readonly start?: StartWatching;
-  } = {},
+  watch: WatchFolder = watchFolder,
 ): () => void {
-  const caseInsensitive = options.caseInsensitive ?? defaultCaseInsensitive;
-  const start = options.start ?? startWatching;
   let pending: NodeJS.Timeout | undefined;
   let stopped = false;
   const changed = () => {
@@ -31,39 +55,14 @@ export function watchFiles(
       }, delay);
     }
   };
-  const folders = Map.groupBy(files, (file) =>
-    fold(path.dirname(file), caseInsensitive),
-  );
-  const watchers = [...folders.values()].flatMap((inside) => {
-    const first = inside[0];
-    if (first === undefined) {
-      return [];
-    }
-    const folder = path.dirname(first);
-    const names = new Set(
-      inside.map((file) => fold(path.basename(file), caseInsensitive)),
-    );
-    try {
-      const watcher = start(folder, (_event, name) => {
-        if (name === null || names.has(fold(name, caseInsensitive))) {
-          changed();
-        }
-      });
-      watcher.on('error', (error) => {
-        onFailed(error);
-        changed();
-      });
-      return [watcher];
-    } catch (error) {
-      onFailed(error);
-      return [];
-    }
-  });
+  const stops = [
+    ...Map.groupBy(new Set(files), (file) => path.dirname(file)),
+  ].map(([folder, inside]) => watchInFolder(folder, inside, changed, watch));
   return () => {
     stopped = true;
     clearTimeout(pending);
-    for (const watcher of watchers) {
-      watcher.close();
+    for (const stop of stops) {
+      stop();
     }
   };
 }

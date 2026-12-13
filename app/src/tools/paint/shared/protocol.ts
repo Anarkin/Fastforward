@@ -58,7 +58,10 @@ export const paintToHostDecoder = tagged(
     tab: text(),
     bytes: optional(bytesSchema),
     revision: optional(revisionSchema),
+    overwrite: optional(flag()),
   }),
+  typed('readAgain', { tab: text() }),
+  typed('limitReached', { tab: text() }),
   typed('saveToFolder', {
     tab: text(),
     bytes: optional(bytesSchema),
@@ -134,5 +137,6 @@ export type PaintToWebview =
       readonly y?: number;
     }
   | { readonly type: 'pasteObject'; readonly tab: string }
+  | { readonly type: 'askChangedOnDisk'; readonly tab: string }
   | { readonly type: 'hide' }
   | { readonly type: 'closed'; readonly tab: string };

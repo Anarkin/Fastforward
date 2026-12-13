@@ -21,7 +21,9 @@ import {
   type KeptBytes,
 } from '../shared/textMarks';
 
-const restoredKept = StateEffect.define<readonly DroppedMark<KeptMark>[]>({
+export const restoredKept = StateEffect.define<
+  readonly DroppedMark<KeptMark>[]
+>({
   map: droppedMapped,
 });
 

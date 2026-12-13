@@ -15,7 +15,11 @@ const trailingSpace = /[ \t]+$/;
 function editedLines(doc: Text, since: ChangeSet): Set<number> {
   const lines = new Set<number>();
   since.iterChangedRanges((_fromA, _toA, fromB, toB) => {
-    const last = doc.lineAt(toB).number;
+    const ended = doc.lineAt(toB);
+    const last =
+      ended.from === toB && fromB < toB && doc.lineAt(fromB).from === fromB
+        ? ended.number - 1
+        : ended.number;
     for (let line = doc.lineAt(fromB).number; line <= last; line++) {
       lines.add(line);
     }

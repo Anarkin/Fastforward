@@ -7,7 +7,7 @@ import type {
   RenamePair,
 } from '../shared/changeFiles';
 import type { CommanderToHost } from '../shared/protocol';
-import { remapRelative } from '../shared/renamePaths';
+import { remapperOf } from '../shared/renamePaths';
 import type { CommanderAccess } from './access';
 import {
   applyUndoCompletion,
@@ -615,8 +615,8 @@ export class ChangeCommands {
     const platform = this.access.platform;
     if (result.moved.length > 0) {
       session.items = remapSessionItems(session.items, result.moved, platform);
-      session.existingRelatives = session.existingRelatives.map((each) =>
-        remapRelative(each, result.moved, platform),
+      session.existingRelatives = session.existingRelatives.map(
+        remapperOf(result.moved, platform),
       );
       refreshRenamedPanes(
         this.sides,

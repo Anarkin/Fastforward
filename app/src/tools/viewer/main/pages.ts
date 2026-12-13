@@ -7,6 +7,9 @@ interface Viewing {
   size: number;
   binary: boolean;
   readonly blocks: BlockCache;
+}
+
+interface Following {
   readonly stop: () => void;
   readonly refresh: () => void;
 }
@@ -14,7 +17,7 @@ interface Viewing {
 export interface Showing {
   readonly tab: string;
   viewing?: Viewing | undefined;
-  viewingsAsked: number;
+  following?: Following;
   finding?: AbortController | undefined;
   findingRequest?: number | undefined;
 }
@@ -37,7 +40,7 @@ export class ViewerPages {
       return;
     }
     this.shown.delete(page);
-    showing.viewing?.stop();
+    showing.following?.stop();
     showing.viewing = undefined;
     showing.finding?.abort();
     showing.finding = undefined;

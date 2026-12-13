@@ -27,7 +27,10 @@ function windowsArgLength(arg: string): number {
   return arg.length + extra;
 }
 
-function chunkPathArgs(paths: readonly string[], budget: number): string[][] {
+export function chunkPathArgs(
+  paths: readonly string[],
+  budget = defaultScopeArgBudget,
+): string[][] {
   if (paths.length === 0) {
     return [];
   }

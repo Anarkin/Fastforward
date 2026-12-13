@@ -32,7 +32,12 @@ import {
 } from '../../../components/encodings/main/encodingDetection';
 import { blockCache, readingFile } from '../../../lib/main/fileBlocks';
 import { reasonOf } from '../../../lib/main/reasons';
+import { PacedReads } from './pacedReads';
 import type { ViewerPages } from './pages';
+
+const longestRest = 1000;
+
+const bytesPerMillisecondOfRest = 50_000;
 
 export interface ViewersAccess {
   readonly codePage: () => Promise<TextEncoding>;
@@ -80,101 +85,72 @@ export class Viewers {
     read = file,
   ): Promise<void> {
     const showing = this.pages.shown.get(page);
-    if (showing === undefined) {
+    if (showing?.tab !== tab) {
       return;
     }
-    const asked = ++showing.viewingsAsked;
-    const current = () =>
-      this.pages.shown.get(page) === showing &&
-      showing.viewingsAsked === asked &&
-      showing.tab === tab;
-    let initial: Awaited<ReturnType<Viewers['inspect']>>;
-    try {
-      initial = await this.inspect(file, read);
-    } catch (error) {
-      if (current()) {
-        postTool.viewer(page, {
-          type: 'viewing',
-          tab,
-          size: undefined,
-          error: strings.textFile.couldNotRead(file, reasonOf(error)),
-        });
+    const current = () => this.pages.shown.get(page) === showing;
+    let refreshes = 0;
+    let refreshed = false;
+    const reads = new PacedReads(async () => {
+      const forced = refreshed;
+      refreshed = false;
+      let next: Awaited<ReturnType<Viewers['inspect']>>;
+      try {
+        next = await this.inspect(file, read);
+      } catch (error) {
+        if (current()) {
+          postTool.viewer(page, {
+            type: 'viewing',
+            tab,
+            size: undefined,
+            error: strings.textFile.couldNotRead(file, reasonOf(error)),
+          });
+        }
+        return 0;
       }
-      return;
-    }
+      if (!current()) {
+        return 0;
+      }
+      if (showing.viewing === undefined) {
+        showing.viewing = {
+          tab,
+          file: read,
+          size: next.size,
+          binary: next.binary,
+          blocks: blockCache(),
+        };
+        this.viewed(tab, file);
+      } else {
+        showing.viewing.blocks.forget();
+        showing.viewing.size = next.size;
+        showing.viewing.binary = next.binary;
+      }
+      postTool.viewer(page, {
+        type: 'viewing',
+        tab,
+        size: next.size,
+        version: forced ? `${next.version} ${++refreshes}` : next.version,
+        binary: next.binary,
+        hidden: next.hidden,
+        ...(next.detected !== undefined && { detected: next.detected }),
+      });
+      return Math.min(longestRest, next.size / bytesPerMillisecondOfRest);
+    });
+    const stopWatching = this.access.watch(read, () => reads.changed());
+    showing.following = {
+      stop: () => {
+        stopWatching();
+        reads.stop();
+      },
+      refresh: () => {
+        refreshed = true;
+        void reads.now();
+      },
+    };
+    await reads.now();
     if (!current()) {
       return;
     }
-    let refreshes = 0;
-    let reads = 0;
-    let forceVersion = false;
-    const readAgain = (refreshed: boolean) => {
-      const readNumber = ++reads;
-      if (refreshed) {
-        forceVersion = true;
-      }
-      void this.inspect(file, read).then(
-        (next) => {
-          if (
-            readNumber === reads &&
-            showing.viewing === viewing &&
-            this.pages.shown.get(page) === showing
-          ) {
-            const forced = forceVersion;
-            forceVersion = false;
-            viewing.blocks.forget();
-            viewing.size = next.size;
-            viewing.binary = next.binary;
-            postTool.viewer(page, {
-              type: 'viewing',
-              tab,
-              size: next.size,
-              version: forced ? `${next.version} ${++refreshes}` : next.version,
-              binary: next.binary,
-              hidden: next.hidden,
-              ...(next.detected !== undefined && { detected: next.detected }),
-            });
-          }
-        },
-        (error: unknown) => {
-          if (
-            readNumber === reads &&
-            showing.viewing === viewing &&
-            this.pages.shown.get(page) === showing
-          ) {
-            forceVersion = false;
-            postTool.viewer(page, {
-              type: 'viewing',
-              tab,
-              size: undefined,
-              error: strings.textFile.couldNotRead(file, reasonOf(error)),
-            });
-          }
-        },
-      );
-    };
-    const viewing = {
-      tab,
-      file: read,
-      size: initial.size,
-      binary: initial.binary,
-      blocks: blockCache(),
-      stop: this.access.watch(read, () => readAgain(false)),
-      refresh: () => readAgain(true),
-    };
-    showing.finding?.abort();
-    showing.finding = undefined;
-    showing.viewing = viewing;
-    this.viewed(tab, file);
-    postTool.viewer(page, {
-      type: 'viewing',
-      tab,
-      size: initial.size,
-      version: initial.version,
-      binary: initial.binary,
-      hidden: initial.hidden,
-      ...(initial.detected !== undefined && { detected: initial.detected }),
-    });
     const tabSize = await this.access.fileTabSize(file);
     if (current()) {
       postTool.viewer(page, {

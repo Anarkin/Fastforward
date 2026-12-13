@@ -580,4 +580,102 @@ suite('Settings', () => {
       { extensions: ['ts'], endOfLine: 'lf' },
     ]);
   });
+
+  test('refuses a size without its unit, a color there is none of and a percentage that is none, as a font size of 14 broke the layout of every window', () => {
+    const problemsOf = (path: string, value: unknown) =>
+      mergeSettings(
+        defaults,
+        path
+          .split('.')
+          .reduceRight<unknown>((inner, key) => ({ [key]: inner }), value),
+      ).problems.map(plainOf);
+    const { settings } = strings;
+    for (const [path, refused, taken, problem] of [
+      [
+        'fonts.size',
+        ['14', '-3px', 'px', 'big'],
+        ['14px', '0.9rem', 'calc(1px * 12)', ' 13px '],
+        settings.shouldBeSize,
+      ],
+      ['scrolling.scrollbarSize', ['18'], ['18px'], settings.shouldBeSize],
+      [
+        'colors.dark.focus',
+        ['notacolor', '#12', '12px', 'red blue'],
+        ['#123', '#12345678', 'RebeccaPurple', 'oklch(0.7 0.1 20)', 'var(--x)'],
+        settings.shouldBeColor,
+      ],
+      [
+        'tools.git.colors.light.bubble',
+        ['bluish'],
+        ['blue'],
+        settings.shouldBeColor,
+      ],
+      [
+        'colors.dark.hidden-file',
+        ['50', 'red'],
+        ['50%'],
+        settings.shouldBePercentage,
+      ],
+      ['fonts.family', ['', '  '], ['Inter'], settings.notCssValue],
+      [
+        'tools.capture.shortcut',
+        ['Ctrl+Shft+S', 'other'],
+        ['', 'Ctrl+Shift+S', 'Ctrl+Í'],
+        settings.shouldBeShortcut,
+      ],
+    ] as const) {
+      for (const value of refused) {
+        assert.deepStrictEqual(
+          problemsOf(path, value),
+          [plainOf(problem(path))],
+          `${path} ${value}`,
+        );
+      }
+      for (const value of taken) {
+        assert.deepStrictEqual(problemsOf(path, value), [], `${path} ${value}`);
+      }
+    }
+    assert.deepStrictEqual(mergeSettings(defaults, defaults).problems, []);
+  });
+
+  test('takes as the save folder only a whole path or one from the home folder, and says why, as any other led to wherever the app was started from', () => {
+    const { settings, problems } = mergeSettings(
+      { saveFolder: '' },
+      { saveFolder: 'Pictures/captures' },
+    );
+    assert.deepStrictEqual(settings, { saveFolder: '' });
+    assert.deepStrictEqual(problems, [
+      strings.settings.shouldBeFullFolder('saveFolder'),
+    ]);
+    for (const saveFolder of ['~/Pictures', '/captures', '']) {
+      assert.deepStrictEqual(
+        mergeSettings({ saveFolder: '' }, { saveFolder }),
+        {
+          settings: { saveFolder },
+          problems: [],
+        },
+      );
+    }
+  });
+
+  test('takes the colors of the system by their names, as Highlight, in a color and in a list of them', () => {
+    for (const color of [
+      'Highlight',
+      'AccentColor',
+      'CanvasText',
+      'graytext',
+    ]) {
+      const { problems } = mergeSettings(defaults, {
+        colors: { light: { focus: color } },
+        tools: {
+          commander: {
+            fileColors: [
+              { extensions: ['a'], colors: { light: color, dark: color } },
+            ],
+          },
+        },
+      });
+      assert.deepStrictEqual(problems, [], color);
+    }
+  });
 });

@@ -91,4 +91,23 @@ suite('Commander tool', () => {
       { files: [root], at: { x: 10, y: 20 } },
     ]);
   });
+
+  test('opens no menu of Windows for a name that ends in a dot or a space, as it was the menu of the item named without it, whose Delete deleted that', async () => {
+    const { tool, page, send, menus, notices } = commander(
+      { [root]: [file('notes.txt'), file('notes.txt.'), file('other ')] },
+      [],
+      undefined,
+      undefined,
+      'win32',
+    );
+    await tool.show(page, tab);
+    const menu = (names: readonly string[]) =>
+      send({ type: 'shellMenu', tab: '1', side: 'left', names, x: 1, y: 2 });
+    await menu(['notes.txt', 'notes.txt.']);
+    await menu(['other ']);
+    assert.deepStrictEqual(menus, []);
+    assert.strictEqual(notices.length, 2);
+    await menu(['notes.txt']);
+    assert.strictEqual(menus.length, 1);
+  });
 });

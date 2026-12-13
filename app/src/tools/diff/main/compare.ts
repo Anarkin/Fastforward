@@ -176,6 +176,9 @@ function namedPatch(patch: string, old: string, changed: string): string {
   return lines.join('\n') + patch.slice(header.length);
 }
 
+const oneIsVersion = ({ oldVersion, newVersion }: Compared): boolean =>
+  (oldVersion === undefined) !== (newVersion === undefined);
+
 export async function comparedFilesPatch(
   run: GitRun,
   compared: Compared,
@@ -193,10 +196,13 @@ export async function comparedFilesPatch(
         'core.autocrlf=false',
         '-c',
         'core.attributesFile=',
+        '-c',
+        'core.longpaths=true',
         'diff',
         '--no-index',
         ...diffArgs,
         ...diffOptionArgs(scope),
+        ...(oneIsVersion(compared) ? ['--ignore-cr-at-eol'] : []),
         '--',
         old,
         changed,

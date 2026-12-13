@@ -23,6 +23,8 @@ export const cursorVariables = {
 const thinnest = 1;
 const thickest = 10;
 
+export const cursorWidthBounds = [thinnest, thickest] as const;
+
 function isCursorStyle(value: string): value is CursorStyle {
   return cursorStyles.some((style) => style === value);
 }

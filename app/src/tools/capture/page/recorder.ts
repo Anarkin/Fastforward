@@ -12,10 +12,7 @@ const targetFps = 30;
 const chunkTimesliceMs = 250;
 const targetVideoBitsPerSecond = 8_000_000;
 
-const mimeCandidates: readonly {
-  readonly mimeType: string;
-  readonly extension: VideoExtension;
-}[] = [
+const mimeCandidates: readonly RecorderFormat[] = [
   { mimeType: 'video/mp4;codecs=avc1.42E01E', extension: 'mp4' },
   { mimeType: 'video/mp4;codecs=avc1', extension: 'mp4' },
   { mimeType: 'video/mp4', extension: 'mp4' },
@@ -23,14 +20,17 @@ const mimeCandidates: readonly {
   { mimeType: 'video/webm', extension: 'webm' },
 ];
 
-export function selectRecorderFormat(
+export interface RecorderFormat {
+  readonly mimeType: string;
+  readonly extension: VideoExtension;
+}
+
+export function recorderFormats(
   isSupported: (mimeType: string) => boolean = (mimeType) =>
     typeof MediaRecorder !== 'undefined' &&
     MediaRecorder.isTypeSupported(mimeType),
-):
-  | { readonly mimeType: string; readonly extension: VideoExtension }
-  | undefined {
-  return mimeCandidates.find((candidate) => isSupported(candidate.mimeType));
+): readonly RecorderFormat[] {
+  return mimeCandidates.filter((candidate) => isSupported(candidate.mimeType));
 }
 
 export interface VideoRecorderSession {
@@ -113,6 +113,123 @@ export function createRecorderSlot(): RecorderSlot {
   };
 }
 
+export function recordedIn(
+  formats: readonly RecorderFormat[],
+  recorderOf: (format: RecorderFormat) => MediaRecorder,
+  {
+    post,
+    beforeStop,
+    ended,
+  }: {
+    readonly post: (message: OverlayToHost) => void;
+    readonly beforeStop: () => void;
+    readonly ended: () => void;
+  },
+): Required<VideoRecorderSession> {
+  let current: MediaRecorder | undefined;
+  let pendingChunks = Promise.resolve();
+  let stopped = false;
+  let cancelled = false;
+  let received = false;
+
+  const fail = (reason: string): void => {
+    stopped = true;
+    current = undefined;
+    ended();
+    void pendingChunks.then(() => {
+      if (!cancelled) {
+        post({ type: 'videoFailed', reason });
+      }
+    });
+  };
+
+  const start = (at: number): void => {
+    const format = formats[at];
+    if (format === undefined) {
+      fail(strings.capture.videoEncodingFailed);
+      return;
+    }
+    let recorder: MediaRecorder;
+    try {
+      recorder = recorderOf(format);
+    } catch {
+      start(at + 1);
+      return;
+    }
+    current = recorder;
+    recorder.addEventListener('dataavailable', (event: BlobEvent) => {
+      if (cancelled || current !== recorder || event.data.size === 0) {
+        return;
+      }
+      received = true;
+      pendingChunks = pendingChunks.then(async () => {
+        const buffer = await event.data.arrayBuffer();
+        if (!cancelled && buffer.byteLength > 0) {
+          post({ type: 'videoChunk', bytes: new Uint8Array(buffer) });
+        }
+      });
+    });
+    recorder.addEventListener('error', () => {
+      if (current !== recorder) {
+        return;
+      }
+      if (received || stopped) {
+        fail(strings.capture.videoEncodingFailed);
+      } else {
+        start(at + 1);
+      }
+    });
+    recorder.addEventListener('stop', () => {
+      if (current !== recorder) {
+        return;
+      }
+      stopped = true;
+      current = undefined;
+      ended();
+      void pendingChunks.then(() => {
+        if (!cancelled) {
+          post({ type: 'videoDone', extension: format.extension });
+        }
+      });
+    });
+    try {
+      recorder.start(chunkTimesliceMs);
+    } catch {
+      start(at + 1);
+    }
+  };
+
+  start(0);
+
+  return {
+    stop: () => {
+      if (stopped) {
+        return;
+      }
+      stopped = true;
+      try {
+        beforeStop();
+        current?.stop();
+      } catch (error) {
+        fail(messageOf(error));
+      }
+    },
+    cancel: () => {
+      if (stopped) {
+        return;
+      }
+      stopped = true;
+      cancelled = true;
+      const recorder = current;
+      current = undefined;
+      try {
+        recorder?.stop();
+      } catch {}
+      ended();
+    },
+  };
+}
+
 export async function startDesktopRecording(
   init: OverlayInit,
   rect: Box,
@@ -124,8 +241,8 @@ export async function startDesktopRecording(
   if (isAborted()) {
     return undefined;
   }
-  const chosen = selectRecorderFormat();
-  if (chosen === undefined) {
+  const formats = recorderFormats();
+  if (formats.length === 0) {
     post({
       type: 'videoFailed',
       reason: strings.capture.noVideoEncoder,
@@ -137,9 +254,6 @@ export async function startDesktopRecording(
   let canvasStream: MediaStream | undefined;
   let drawTimer: ReturnType<typeof setInterval> | undefined;
   let videoElement: HTMLVideoElement | undefined;
-  let pendingChunks = Promise.resolve();
-  let stopped = false;
-  let cancelled = false;
 
   const cleanupMedia = (): void => {
     if (drawTimer !== undefined) {
@@ -226,105 +340,27 @@ export async function startDesktopRecording(
 
     drawFrame();
     drawTimer = setInterval(drawFrame, Math.round(1000 / targetFps));
-    canvasStream = canvas.captureStream(targetFps);
+    const recorded = canvas.captureStream(targetFps);
+    canvasStream = recorded;
 
-    const recorder = new MediaRecorder(canvasStream, {
-      mimeType: chosen.mimeType,
-      videoBitsPerSecond: targetVideoBitsPerSecond,
-    });
-
-    recorder.addEventListener('dataavailable', (event: BlobEvent) => {
-      if (cancelled || event.data.size === 0) {
-        return;
-      }
-      pendingChunks = pendingChunks.then(async () => {
-        if (cancelled) {
-          return;
-        }
-        const buffer = await event.data.arrayBuffer();
-        if (!cancelled && buffer.byteLength > 0) {
-          post({ type: 'videoChunk', bytes: new Uint8Array(buffer) });
-        }
-      });
-    });
-
-    recorder.addEventListener('error', () => {
-      if (stopped) {
-        return;
-      }
-      stopped = true;
-      cleanupMedia();
-      if (!cancelled) {
-        post({
-          type: 'videoFailed',
-          reason: strings.capture.videoEncodingFailed,
-        });
-      }
-    });
-
-    recorder.addEventListener('stop', () => {
-      cleanupMedia();
-      if (cancelled) {
-        return;
-      }
-      void pendingChunks.then(() => {
-        if (!cancelled) {
-          post({ type: 'videoDone', extension: chosen.extension });
-        }
-      });
-    });
-
-    const stopRecording = () => {
-      if (stopped) {
-        return;
-      }
-      stopped = true;
-      if (recorder.state !== 'inactive') {
-        try {
-          drawFrame();
-          recorder.stop();
-        } catch (error) {
-          cleanupMedia();
-          if (!cancelled) {
-            post({ type: 'videoFailed', reason: messageOf(error) });
-          }
-        }
-      } else {
-        cleanupMedia();
-        void pendingChunks.then(() => {
-          if (!cancelled) {
-            post({ type: 'videoDone', extension: chosen.extension });
-          }
-        });
-      }
-    };
+    const recording = recordedIn(
+      formats,
+      ({ mimeType }) =>
+        new MediaRecorder(recorded, {
+          mimeType,
+          videoBitsPerSecond: targetVideoBitsPerSecond,
+        }),
+      { post, beforeStop: drawFrame, ended: cleanupMedia },
+    );
 
     for (const track of rawStream.getVideoTracks()) {
-      track.addEventListener('ended', stopRecording, { once: true });
+      track.addEventListener('ended', () => recording.stop(), { once: true });
     }
 
-    recorder.start(chunkTimesliceMs);
-
-    return {
-      stop: stopRecording,
-      cancel: () => {
-        if (stopped) {
-          return;
-        }
-        stopped = true;
-        cancelled = true;
-        if (recorder.state !== 'inactive') {
-          try {
-            recorder.stop();
-          } catch {}
-        }
-        cleanupMedia();
-      },
-    };
+    return recording;
   } catch (error) {
-    stopped = true;
     cleanupMedia();
-    if (!cancelled && !isAborted()) {
+    if (!isAborted()) {
       post({ type: 'videoFailed', reason: messageOf(error) });
     }
     return undefined;

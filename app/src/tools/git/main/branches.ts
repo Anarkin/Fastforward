@@ -1,5 +1,6 @@
 import { gitErrorText } from '../../../lib/main/errorText';
 import { upstreamName } from './refReads';
+import { keepIgnoredFiles, shortNameOf } from './overwrites';
 import { runGit } from './run';
 import { splitNul } from './splitNul';
 
@@ -143,6 +144,7 @@ export async function mergeUpstream(
   cwd: string,
   ref: string,
 ): Promise<void> {
+  await keepIgnoredFiles(gitPath, cwd, { kind: 'merge', target: ref });
   await runGit(
     gitPath,
     cwd,
@@ -152,7 +154,7 @@ export async function mergeUpstream(
       '--no-edit',
       '--no-overwrite-ignore',
       '--end-of-options',
-      ref,
+      await shortNameOf(gitPath, cwd, ref),
     ],
     {
       runsUserCode: true,
@@ -169,6 +171,7 @@ export async function rebaseUpstream(
   ref: string,
   autostash: boolean,
 ): Promise<void> {
+  await keepIgnoredFiles(gitPath, cwd, { kind: 'rebase', target: ref });
   await runGit(
     gitPath,
     cwd,

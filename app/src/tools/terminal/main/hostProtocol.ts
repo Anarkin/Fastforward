@@ -25,6 +25,7 @@ export type HostCommand =
     }
   | { readonly type: 'detach'; readonly id: string }
   | { readonly type: 'input'; readonly id: string; readonly data: string }
+  | { readonly type: 'inputBytes'; readonly id: string; readonly data: string }
   | {
       readonly type: 'resize';
       readonly id: string;

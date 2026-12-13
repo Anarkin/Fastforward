@@ -85,6 +85,12 @@ function offsetOf(text: string, needle: string): number {
   return index;
 }
 
+const bodyOf = (type: string, ...body: readonly string[]) =>
+  parseHttpAtCursor(
+    ['POST https://a.test', `Content-Type: ${type}`, '', ...body].join('\n'),
+    0,
+  )?.rawText;
+
 suite('HTTP .http file parser at cursor', () => {
   test('returns undefined when cursor sits in preamble variables above the first request', () => {
     assert.strictEqual(
@@ -599,5 +605,178 @@ suite('HTTP .http file parser at cursor', () => {
     assert.strictEqual(draft.body.multipart[0]?.inferFileName, true);
     assert.strictEqual(draft.body.multipart[1]?.fileName, undefined);
     assert.strictEqual(draft.body.multipart[1]?.inferFileName, undefined);
+  });
+
+  const curl = (...lines: readonly string[]) => {
+    const parsed = parseHttpAtCursor(
+      ['### curl', ...lines].join('\n'),
+      12,
+      folder,
+    );
+    assert.ok(parsed, lines.join(' '));
+    return parsed;
+  };
+  const folder = path.resolve('/work');
+
+  test('sends the file inline cURL names after -d, as the text of its name was sent, but the text --data-raw gives as it is', () => {
+    for (const flag of ['-d', '--data', '--data-ascii', '--data-binary']) {
+      const { body, method, headers, rawText } = curl(
+        `curl https://a.test -H 'Content-Type: application/json' ${flag} @body.json`,
+      );
+      assert.strictEqual(method, 'POST');
+      assert.strictEqual(body.kind, 'raw');
+      assert.strictEqual(body.rawFile, path.join(folder, 'body.json'));
+      assert.strictEqual(rawText, '');
+      assert.deepStrictEqual(
+        headers.map(({ name, value }) => [name, value]),
+        [['Content-Type', 'application/json']],
+      );
+    }
+    assert.deepStrictEqual(
+      curl('curl https://a.test -d @form.txt').headers.map(
+        ({ value }) => value,
+      ),
+      ['application/x-www-form-urlencoded'],
+    );
+    const raw = curl("curl https://a.test --data-raw '@body.json'");
+    assert.strictEqual(raw.body.rawFile, undefined);
+    assert.strictEqual(raw.rawText, '@body.json');
+  });
+
+  test('takes --json of inline cURL for a JSON body with its headers', () => {
+    const { method, body, rawText, headers } = curl(
+      `curl --json '{"a":1}' https://a.test -H 'Accept: text/plain'`,
+    );
+    assert.deepStrictEqual(
+      [method, body.kind, body.rawFormat, rawText],
+      ['POST', 'raw', 'json', '{"a":1}'],
+    );
+    assert.deepStrictEqual(
+      headers.map(({ name, value }) => [name, value]),
+      [
+        ['Accept', 'text/plain'],
+        ['Content-Type', 'application/json'],
+      ],
+    );
+  });
+
+  test('takes no value of an option of inline cURL for its URL, and flags written together with one that takes a value', () => {
+    for (const options of [
+      '--retry 3',
+      '--max-redirs 5',
+      '--ciphers TLS_AES_128_GCM_SHA256',
+      '--connect-to a:1:b:2',
+      '-C 5',
+      '-w "%{http_code}"',
+    ]) {
+      const { url, method } = curl(`curl ${options} https://a.test`);
+      assert.deepStrictEqual([url, method], ['https://a.test', 'GET'], options);
+    }
+    const together = curl(`curl -skXPUT https://a.test -d 'x'`);
+    assert.deepStrictEqual(
+      [together.url, together.method, together.options.verifyTls],
+      ['https://a.test', 'PUT', false],
+    );
+    assert.strictEqual(curl(`curl -sd'a b' https://a.test`).rawText, 'a b');
+    assert.deepStrictEqual(
+      curl('curl --oauth2-bearer tok https://a.test').auth,
+      { kind: 'bearer', token: 'tok' },
+    );
+    assert.strictEqual(
+      curl('curl -r 0-99 https://a.test').headers[0]?.value,
+      'bytes=0-99',
+    );
+  });
+
+  test('strips scripts JetBrains names by their file and responses it refers to, as they were sent in the body', () => {
+    const text = [
+      '### Scripted',
+      '< ./pre.js',
+      'POST https://a.test',
+      'Content-Type: application/json',
+      '',
+      '{"a":1}',
+      '',
+      '> ./check.js',
+      '',
+      '<> 2024-01-01T000000.200.json',
+      '',
+      '### File',
+      'POST https://a.test',
+      '',
+      '< ./body.json',
+      '',
+      '> ./check.js',
+      '',
+      '### Get',
+      'GET https://a.test',
+      '',
+      '> ./check.js',
+    ].join('\n');
+    const at = (title: string) =>
+      parseHttpAtCursor(text, text.indexOf(`### ${title}`) + 5, folder);
+    const scripted = at('Scripted');
+    assert.strictEqual(scripted?.method, 'POST');
+    assert.strictEqual(scripted.rawText, '{"a":1}');
+    assert.strictEqual(
+      at('File')?.body.rawFile,
+      path.join(folder, 'body.json'),
+    );
+    assert.strictEqual(at('Get')?.body.kind, 'none');
+  });
+
+  test('marks a file of a multipart part whose variables are to be filled in', () => {
+    const parsed = parseHttpAtCursor(
+      [
+        'POST https://a.test',
+        'Content-Type: multipart/form-data; boundary=b',
+        '',
+        '--b',
+        'Content-Disposition: form-data; name="v"',
+        '',
+        '<@ ./a.json',
+        '--b',
+        'Content-Disposition: form-data; name="w"',
+        '',
+        '< ./a.json',
+        '--b--',
+      ].join('\n'),
+      1,
+      folder,
+    );
+    assert.deepStrictEqual(
+      parsed?.body.multipart.map(({ fileVariables }) => fileVariables),
+      [true, undefined],
+    );
+  });
+
+  test('leaves the lines of a body that only look like a script or a response in it, a quote of a Markdown text and a comparison of SQL, as they were dropped from what was sent', () => {
+    const markdown = ['Notes', '', '> first edit app.js', '', '> app.js'];
+    assert.strictEqual(
+      bodyOf('text/markdown', ...markdown),
+      markdown.join('\n'),
+    );
+    const sql = ['select * from t where a', "<> 'b'", 'and c', '<> t.id'];
+    assert.strictEqual(bodyOf('text/plain', ...sql), sql.join('\n'));
+    assert.strictEqual(bodyOf('text/plain', 'a', '', '> ./check.js'), 'a');
+  });
+
+  test('finds a script to run before the request right under a comment or a variable too, and keeps a line like a variable in a Markdown body that starts with a quote', () => {
+    for (const above of ['# @name foo', '// @no-redirect', '@a = 1']) {
+      const found = parseHttpAtCursor(
+        [above, '< ./pre.js', 'POST https://a.test', '', 'body'].join('\n'),
+        0,
+      );
+      assert.deepStrictEqual(
+        [found?.method, found?.rawText],
+        ['POST', 'body'],
+        above,
+      );
+    }
+    const markdown = ['> app.ts', '@x = 1'];
+    assert.strictEqual(
+      bodyOf('text/markdown', ...markdown),
+      markdown.join('\n'),
+    );
   });
 });

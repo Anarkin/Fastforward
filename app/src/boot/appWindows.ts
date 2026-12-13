@@ -117,10 +117,7 @@ export class AppWindows {
         app.once('will-quit', listener),
       webContents: {
         reloadIgnoringCache: () => {
-          for (const { window } of [
-            ...this.opened.values(),
-            ...(this.spare === undefined ? [] : [this.spare.entry]),
-          ]) {
+          for (const { window } of this.loaded()) {
             if (!window.isDestroyed()) {
               window.webContents.reloadIgnoringCache();
             }
@@ -213,7 +210,7 @@ export class AppWindows {
   }
 
   sendToEvery(channel: string, message: unknown): void {
-    for (const { window } of this.opened.values()) {
+    for (const { window } of this.loaded()) {
       if (!window.isDestroyed()) {
         window.webContents.send(channel, message);
       }
@@ -441,7 +438,14 @@ export class AppWindows {
         event.preventDefault();
         return;
       }
-      asking?.closeWindow(id);
+      if (asking === undefined) {
+        void views.then(
+          ({ shell: started }) => started.closeWindow(id),
+          () => undefined,
+        );
+      } else {
+        asking.closeWindow(id);
+      }
       this.savePlace(id);
     });
     window.on('query-session-end', () => quitGuard.systemEnding());
@@ -524,11 +528,15 @@ export class AppWindows {
     return entry;
   }
 
-  private openedBy(sender: Electron.WebContents): OpenedWindow | undefined {
+  private loaded(): OpenedWindow[] {
     return [
       ...this.opened.values(),
       ...(this.spare === undefined ? [] : [this.spare.entry]),
-    ].find(
+    ];
+  }
+
+  private openedBy(sender: Electron.WebContents): OpenedWindow | undefined {
+    return this.loaded().find(
       ({ window }) => !window.isDestroyed() && window.webContents === sender,
     );
   }

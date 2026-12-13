@@ -61,8 +61,12 @@ export interface PackOptions {
   readonly onTesting?: () => void;
 }
 
-export interface UpdateOptions extends PackOptions {
+interface UpdateOptions extends PackOptions {
   readonly password?: string;
+}
+
+export interface TestOptions extends UpdateOptions {
+  readonly only?: { readonly path: string; readonly listIn: string };
 }
 
 export interface ListedOptions extends UpdateOptions {
@@ -103,5 +107,5 @@ export interface ArchiveReader {
     items: readonly string[],
     options: ListedOptions,
   ): Promise<Packing>;
-  test(file: string, options: UpdateOptions): Promise<Packing>;
+  test(file: string, options: TestOptions): Promise<Packing>;
 }

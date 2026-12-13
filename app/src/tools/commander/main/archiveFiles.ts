@@ -148,10 +148,16 @@ async function resolveSafeSymlink(
   }
 }
 
+interface LinkReach {
+  readonly boundary: string;
+  readonly allowed: (candidate: string) => boolean;
+}
+
 async function isSafeDirectory(
   folder: string,
   realBoundary: string,
   seen: Set<string>,
+  reach: LinkReach = { boundary: realBoundary, allowed: () => true },
 ): Promise<boolean> {
   const entries = await fs.promises.readdir(folder).catch(() => undefined);
   if (entries === undefined) {
@@ -170,7 +176,12 @@ async function isSafeDirectory(
       return false;
     }
     if (stats.isSymbolicLink()) {
-      const target = await resolveSafeSymlink(child, realBoundary, false);
+      const target = await resolveSafeSymlink(
+        child,
+        reach.boundary,
+        false,
+        reach.allowed,
+      );
       if (target === undefined) {
         return false;
       }
@@ -186,7 +197,7 @@ async function isSafeDirectory(
       }
       seen.add(realChild);
       try {
-        if (!(await isSafeDirectory(child, realBoundary, seen))) {
+        if (!(await isSafeDirectory(child, realBoundary, seen, reach))) {
           return false;
         }
       } finally {
@@ -197,9 +208,37 @@ async function isSafeDirectory(
   return true;
 }
 
+interface FoundItem {
+  readonly item: string;
+  readonly real: string;
+  readonly folder: boolean;
+}
+
+async function withoutEscaping(
+  found: readonly FoundItem[],
+  boundary: string,
+): Promise<readonly FoundItem[]> {
+  const allowed = (candidate: string) =>
+    found.some(({ real }) => isInsideOrSame(real, candidate));
+  const safe: FoundItem[] = [];
+  for (const each of found) {
+    if (
+      !each.folder ||
+      (await isSafeDirectory(each.item, each.real, new Set([each.real]), {
+        boundary,
+        allowed,
+      }))
+    ) {
+      safe.push(each);
+    }
+  }
+  return safe.length === found.length ? safe : withoutEscaping(safe, boundary);
+}
+
 export async function itemsAt(
   folder: string,
   depth: number,
+  onLeftOut: (name: string) => void = () => undefined,
 ): Promise<string[]> {
   const resolvedRoot = path.resolve(folder);
   const realRoot = await fs.promises
@@ -233,42 +272,40 @@ export async function itemsAt(
     return [];
   }
   const found = await fs.promises.readdir(at).catch(() => []);
-  const items: string[] = [];
-  const safeRoots: string[] = [];
+  const roots: FoundItem[] = [];
   const links: string[] = [];
   for (const name of found) {
-    if (isUnsafeSegment(name)) {
-      continue;
-    }
     const item = path.resolve(at, name);
-    if (!isInside(at, item)) {
-      continue;
-    }
-    const stats = await fs.promises.lstat(item).catch(() => undefined);
-    if (stats === undefined) {
-      continue;
-    }
-    if (stats.isSymbolicLink()) {
+    const stats =
+      isUnsafeSegment(name) || !isInside(at, item)
+        ? undefined
+        : await fs.promises.lstat(item).catch(() => undefined);
+    if (stats?.isSymbolicLink() === true) {
       links.push(item);
       continue;
     }
-    const realItem = await fs.promises.realpath(item).catch(() => undefined);
-    if (realItem === undefined || !isInside(realAt, realItem)) {
+    const real =
+      stats && (await fs.promises.realpath(item).catch(() => undefined));
+    if (stats === undefined || real === undefined || !isInside(realAt, real)) {
+      onLeftOut(name);
       continue;
     }
-    if (stats.isDirectory()) {
-      if (!(await isSafeDirectory(item, realItem, new Set([realItem])))) {
-        continue;
-      }
-    }
-    items.push(item);
-    safeRoots.push(realItem);
+    roots.push({ item, real, folder: stats.isDirectory() });
   }
+  const safe = await withoutEscaping(roots, realAt);
+  for (const root of roots) {
+    if (!safe.includes(root)) {
+      onLeftOut(path.basename(root.item));
+    }
+  }
+  const items = safe.map(({ item }) => item);
   const allowedTop = (candidate: string) =>
-    safeRoots.some((root) => isInsideOrSame(root, candidate));
+    safe.some(({ real }) => isInsideOrSame(real, candidate));
   for (const link of links) {
     const target = await resolveSafeSymlink(link, realAt, true, allowedTop);
-    if (target !== undefined) {
+    if (target === undefined) {
+      onLeftOut(path.basename(link));
+    } else {
       items.push(link);
     }
   }
@@ -278,6 +315,7 @@ export async function itemsAt(
 export async function itemsNamed(
   folder: string,
   relativePaths: readonly (readonly string[])[],
+  onLeftOut: (name: string) => void = () => undefined,
 ): Promise<string[]> {
   const resolvedRoot = path.resolve(folder);
   const realRoot = await fs.promises
@@ -289,6 +327,7 @@ export async function itemsNamed(
   const items: string[] = [];
   for (const parts of relativePaths) {
     if (parts.length === 0 || parts.some(isUnsafeSegment)) {
+      onLeftOut(parts.join('/'));
       continue;
     }
     let at = resolvedRoot;
@@ -325,6 +364,8 @@ export async function itemsNamed(
     }
     if (valid) {
       items.push(at);
+    } else {
+      onLeftOut(parts.join('/'));
     }
   }
   return items;

@@ -91,6 +91,8 @@ function collectBlocks(text: string): readonly BlockSlice[] {
   let pastHeaders = false;
   let sawRequestLine = false;
   let sawBodyContent = false;
+  let afterBlank = true;
+  let markdown = false;
   let trailingVars: {
     readonly lineIndex: number;
     readonly name: string;
@@ -128,20 +130,37 @@ function collectBlocks(text: string): readonly BlockSlice[] {
       pastHeaders = false;
       sawRequestLine = false;
       sawBodyContent = false;
+      afterBlank = true;
+      markdown = false;
       trailingVars = [];
       continue;
     }
 
     const trimmed = line.raw.trim();
+    const isAfterBlank: boolean = afterBlank;
+    afterBlank = trimmed === '';
     if (!inScript && /^[<>]\s*\{%/.test(trimmed)) {
+      afterBlank = isAfterBlank;
       if (!trimmed.includes('%}')) {
         inScript = true;
       }
     } else if (inScript) {
+      afterBlank = isAfterBlank;
       if (trimmed.includes('%}')) {
         inScript = false;
       }
+    } else if (
+      refersToScript(trimmed, {
+        beforeRequest: !sawRequestLine,
+        afterBlank: isAfterBlank,
+        markdown,
+      })
+    ) {
+      afterBlank = isAfterBlank;
+      currentLines.push(line.raw);
+      continue;
     } else if (!pastHeaders) {
+      markdown ||= markdownHeader.test(trimmed);
       const varMatch = variableLinePattern.exec(line.raw);
       if (varMatch !== null && varMatch[1] !== undefined) {
         varEntries.set(varMatch[1], varMatch[2] ?? '');
@@ -181,9 +200,39 @@ function collectBlocks(text: string): readonly BlockSlice[] {
   return blocks;
 }
 
+const scriptHandling = /^>\s+[^\s"'`]+\.(?:js|mjs|cjs|ts)$/i;
+const scriptBefore = /^<\s+\S.*\.(?:js|mjs|cjs|ts)$/i;
+const responseKept = /^<>\s+[^\s"'`]+\.\w+$/;
+const markdownHeader = /^content-type\s*:\s*text\/markdown\b/i;
+
+interface LinePlace {
+  readonly beforeRequest: boolean;
+  readonly afterBlank: boolean;
+  readonly markdown: boolean;
+}
+
+function refersToScript(
+  trimmed: string,
+  { beforeRequest, afterBlank, markdown }: LinePlace,
+): boolean {
+  const refers = scriptHandling.test(trimmed) || responseKept.test(trimmed);
+  return beforeRequest
+    ? refers || scriptBefore.test(trimmed)
+    : refers && afterBlank && !markdown;
+}
+
+const isRequestContent = (trimmed: string): boolean =>
+  trimmed !== '' &&
+  !trimmed.startsWith('#') &&
+  !trimmed.startsWith('//') &&
+  !variableLinePattern.test(trimmed);
+
 function stripScriptsAndRedirects(lines: readonly string[]): string[] {
   const cleaned: string[] = [];
+  const markdown = lines.some((line) => markdownHeader.test(line.trim()));
   let inScript = false;
+  let beforeRequest = true;
+  let afterBlank = true;
   for (const line of lines) {
     const trimmed = line.trim();
     if (!inScript && /^[<>]\s*\{%/.test(trimmed)) {
@@ -198,8 +247,15 @@ function stripScriptsAndRedirects(lines: readonly string[]): string[] {
       }
       continue;
     }
-    if (/^>>!?\s+\S/.test(trimmed)) {
+    if (
+      /^>>!?\s+\S/.test(trimmed) ||
+      refersToScript(trimmed, { beforeRequest, afterBlank, markdown })
+    ) {
       continue;
+    }
+    afterBlank = trimmed === '';
+    if (isRequestContent(trimmed)) {
+      beforeRequest = false;
     }
     cleaned.push(line);
   }
@@ -282,6 +338,7 @@ function parseMultipartBody(
         value: resolved,
         contentType,
         ...(fileName !== undefined && { fileName }),
+        ...(fileInclude[1] !== undefined && { fileVariables: true as const }),
       });
     } else {
       rows.push({

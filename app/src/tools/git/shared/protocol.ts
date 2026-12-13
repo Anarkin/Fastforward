@@ -132,6 +132,7 @@ export interface RefInfo {
   readonly commit: string;
   readonly remote?: string;
   readonly tracking?: Tracking;
+  readonly push?: Tracking;
 }
 
 export interface StashInfo {
@@ -478,6 +479,7 @@ const gitTabDecoder = tagged(
     root: text(),
     message: text({ max: maxCommitMessage }),
     amend: flag(),
+    amends: optional(text({ max: 64 })),
     noVerify: flag(),
   }),
 );

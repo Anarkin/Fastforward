@@ -19,6 +19,7 @@ import {
   discardUnstagedPaths,
 } from './discardOps';
 import { resolveConflictedFile } from './conflictOps';
+import { readInProgress } from './inProgressOps';
 import { reportFailure } from './operations';
 import type { Refreshes } from './refreshes';
 import { nextFileAfterStaging } from './stagingSelection';
@@ -245,6 +246,14 @@ export class Staging {
               this.trashItem,
             );
           } else if (message.scope === 'all') {
+            const inProgress = await readInProgress(
+              context.gitPath,
+              context.root,
+            );
+            if (inProgress !== undefined) {
+              notify('info', strings.messages.operationInProgress(inProgress));
+              return;
+            }
             await discardAllChanges(
               context.gitPath,
               context.root,

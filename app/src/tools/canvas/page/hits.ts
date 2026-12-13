@@ -1,4 +1,4 @@
-import type { Board, NodeSide, WhichEnd } from '../shared/board';
+import type { Board, BoardNode, NodeSide, WhichEnd } from '../shared/board';
 import { boxOf, type GridBox, type Unit } from './grid';
 import type { Cell } from './routes';
 
@@ -40,13 +40,18 @@ const onBorder = (sides: Sides): boolean =>
 const onTopAlone = (sides: Sides): boolean =>
   sides.top && !sides.left && !sides.right;
 
+export const paintedOf = (nodes: readonly BoardNode[]): BoardNode[] => [
+  ...nodes.filter((node) => node.type === 'group'),
+  ...nodes.filter((node) => node.type !== 'group'),
+];
+
 export function hitOf(
   board: Board,
   unit: Unit,
   at: Cell,
   selected: ReadonlySet<string>,
 ): Hit {
-  const topmost = board.nodes.toReversed();
+  const topmost = paintedOf(board.nodes).toReversed();
   for (const node of topmost) {
     const box = boxOf(node, unit);
     const sides = sidesAt(box, at);

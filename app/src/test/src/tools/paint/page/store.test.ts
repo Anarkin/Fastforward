@@ -4,7 +4,10 @@ import type {
   BoxObject,
   PencilObject,
 } from '../../../../../tools/paint/shared/objects';
-import type { PaintToHost } from '../../../../../tools/paint/shared/protocol';
+import {
+  paintToHostDecoder,
+  type PaintToHost,
+} from '../../../../../tools/paint/shared/protocol';
 import {
   createPaintStore,
   currentTabCanvasSize,
@@ -539,5 +542,96 @@ suite('Paint page store editing and undo/redo', () => {
       color: '#ffff00',
       strokeWidth: 8,
     });
+  });
+
+  test('refuses an edit past what the main process keeps and says so, as every later edit was lost without a word and the file saved without them', () => {
+    const posted: PaintToHost[] = [];
+    const store = openTab((message) => posted.push(message));
+    const limits = () =>
+      posted.filter((message) => message.type === 'limitReached').length;
+    const strokes = Array.from({ length: 2_000 }, (_, at) => ({
+      ...samplePencil,
+      id: `p${at}`,
+    }));
+    store.getState().commitFromBase([], strokes);
+    assert.strictEqual(currentTabObjects(store.getState()).length, 2_000);
+    assert.strictEqual(limits(), 0);
+
+    store.getState().addObject({ ...samplePencil, id: 'one more' });
+    store.getState().addObject(sampleRect, { editText: true });
+    store
+      .getState()
+      .commitFromBase(strokes, [...strokes, { ...samplePencil, id: 'x' }]);
+    store.getState().selectObject('p0');
+    store.getState().copySelectedObject();
+    store.getState().pasteObject();
+    assert.strictEqual(currentTabObjects(store.getState()).length, 2_000);
+    assert.strictEqual(limits(), 4);
+    for (const message of posted) {
+      assert.notStrictEqual(paintToHostDecoder.decode(message), undefined);
+    }
+
+    store.getState().deleteSelected();
+    store.getState().addObject({ ...samplePencil, id: 'one more' });
+    assert.strictEqual(currentTabObjects(store.getState()).length, 2_000);
+    assert.strictEqual(limits(), 4);
+  });
+
+  test('keeps the text a box had where more of it would not be kept', () => {
+    const posted: PaintToHost[] = [];
+    const store = openTab((message) => posted.push(message));
+    store.getState().addObject(sampleRect, { editText: true });
+    store.getState().updateEditingText('b1', 'kept');
+    store.getState().updateEditingText('b1', 'x'.repeat(40_000));
+    store.getState().endEditText();
+    const [box] = currentTabObjects(store.getState());
+    assert.ok(box?.type === 'box');
+    assert.strictEqual(box.text, 'kept');
+    assert.deepStrictEqual(
+      posted.filter((message) => message.type === 'limitReached'),
+      [{ type: 'limitReached', tab: 't1' }],
+    );
+  });
+
+  test('takes a whole run of nudges of an object back in one step, as a key held for a few seconds pushed every stroke out of the history', () => {
+    const store = openTab(() => undefined);
+    store.getState().addObject(samplePencil);
+    store.getState().addObject(sampleRect);
+    for (let step = 0; step < 150; step++) {
+      store.getState().nudgeSelected(1, 0);
+    }
+    const xOf = (id: string) =>
+      currentTabObjects(store.getState()).find((each) => each.id === id)?.x;
+    assert.strictEqual(xOf('b1'), sampleRect.x + 150);
+    store.getState().undo();
+    assert.strictEqual(xOf('b1'), sampleRect.x);
+    store.getState().redo();
+    assert.strictEqual(xOf('b1'), sampleRect.x + 150);
+    store.getState().selectObject('p1');
+    store.getState().nudgeSelected(0, 5);
+    store.getState().undo();
+    assert.strictEqual(xOf('b1'), sampleRect.x + 150);
+    store.getState().undo();
+    store.getState().undo();
+    assert.deepStrictEqual(
+      currentTabObjects(store.getState()).map(({ id }) => id),
+      ['p1'],
+    );
+  });
+
+  test('asks what to do with a file changed on disk until it is answered', () => {
+    const posted: PaintToHost[] = [];
+    const store = openTab((message) => posted.push(message));
+    const asking = () => store.getState().tabs.get('t1')?.askingChanged;
+    store.getState().receive({ type: 'askChangedOnDisk', tab: 't1' });
+    assert.strictEqual(asking(), true);
+    store.getState().answerChanged('t1');
+    assert.strictEqual(asking(), false);
+    store.getState().readAgain('t1');
+    store.getState().save(undefined, 3, 't1', true);
+    assert.deepStrictEqual(posted, [
+      { type: 'readAgain', tab: 't1' },
+      { type: 'save', tab: 't1', revision: 3, overwrite: true },
+    ]);
   });
 });

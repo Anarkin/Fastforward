@@ -51,6 +51,7 @@ interface Read {
 const noRead: Read = { rows: [], top: { index: 0, from: 0 } };
 
 interface Shown {
+  readonly version: string | undefined;
   readonly read: readonly TextRow[];
   readonly rows: readonly ScreenRow[];
   readonly top: number;
@@ -71,6 +72,8 @@ interface Placing {
   readonly ask: Ask;
   by: number;
 }
+
+const rowsAsked = (rows: number): number => Math.min(maxRowsAsked, rows);
 
 const placeOf = (row: ScreenRow | undefined): Place => ({
   index: row?.index ?? 0,
@@ -109,24 +112,32 @@ export function usePagedTextRows({
   readonly keepRows: (tab: string, rows: PagedRowsCache) => void;
 }) {
   const { tab, size, version } = viewing;
-  const read: Read =
-    keptRows?.encoding === encoding && keptRows.version === version
+  const held =
+    keptRows?.encoding === encoding &&
+    (keptRows.version === version || size !== undefined)
       ? keptRows
-      : noRead;
+      : undefined;
+  const read: Read = held ?? noRead;
   const setRead = useCallback(
-    (next: Read) => keepRows(tab, { encoding, version, ...next }),
+    (next: Read, of = version) =>
+      keepRows(tab, { encoding, version: of, ...next }),
     [keepRows, tab, encoding, version],
   );
   const rows = useMemo(
     () => screenRows(read.rows, wrapAt, encoding, counting),
     [read.rows, wrapAt, encoding, counting],
   );
-  const held = rowWithChar(rows, firstOf(rows, read.top.index), read.top.from);
+  const heldTop = rowWithChar(
+    rows,
+    firstOf(rows, read.top.index),
+    read.top.from,
+  );
   const loaded: Shown = {
+    version: held?.version,
     read: read.rows,
     rows,
-    top: topShown(rows, held, screen, size ?? 0),
-    held,
+    top: topShown(rows, heldTop, screen, size ?? 0),
+    held: heldTop,
   };
   const current = useRef(loaded);
   useLayoutEffect(() => {
@@ -232,9 +243,9 @@ export function usePagedTextRows({
           request,
           anchor: size ?? 0,
           exact: true,
-          before: screen,
+          before: rowsAsked(screen),
           after: 0,
-          least,
+          least: rowsAsked(least),
         }),
       ),
     [post, tab, encoding, size, screen, least],
@@ -296,9 +307,9 @@ export function usePagedTextRows({
           request,
           anchor: wanted.anchor,
           exact: wanted.exact,
-          before: wanted.before,
-          after: wanted.after,
-          least,
+          before: rowsAsked(wanted.before),
+          after: rowsAsked(wanted.after),
+          least: rowsAsked(least),
         }),
       ),
     [post, tab, encoding, least],
@@ -320,8 +331,8 @@ export function usePagedTextRows({
     ) => {
       current.current = { ...shown, top: within.top, held: within.top };
       const top = shown.rows[within.top];
-      setRead({ rows: shown.read, top: placeOf(top) });
-      if (within.refill && top !== undefined) {
+      setRead({ rows: shown.read, top: placeOf(top) }, shown.version);
+      if (within.refill && top !== undefined && shown.version === version) {
         requests.ask({
           anchor: top.row.start,
           exact: true,
@@ -338,7 +349,7 @@ export function usePagedTextRows({
         });
       }
     },
-    [requests, screen, setRead],
+    [requests, screen, setRead, version],
   );
 
   const move = useCallback(
@@ -359,9 +370,9 @@ export function usePagedTextRows({
         const step = Math.max(-reach, Math.min(reach, by));
         askPlace({
           anchor: from.row.start,
-          exact: true,
-          before: Math.min(maxRowsAsked, Math.max(0, -step) + screen * 2),
-          after: Math.min(maxRowsAsked, Math.max(0, step) + screen * 3),
+          exact: shown.version === version,
+          before: Math.max(0, -step) + screen * 2,
+          after: Math.max(0, step) + screen * 3,
           topOf: (first, arrived) =>
             topWithin(
               rowWithChar(arrived, first, from.from) + step,
@@ -376,7 +387,7 @@ export function usePagedTextRows({
       }
       placeWithin(shown, within);
     },
-    [askPlace, screen, size, placeWithin],
+    [askPlace, screen, size, placeWithin, version],
   );
 
   useEffect(
@@ -406,6 +417,7 @@ export function usePagedTextRows({
         if (placed?.ask === pending) {
           placing.current = undefined;
           current.current = {
+            version,
             read: message.rows,
             rows: arrived,
             top,
@@ -414,7 +426,7 @@ export function usePagedTextRows({
           move(placed.by);
         }
       }),
-    [listen, tab, requests, wrapAt, encoding, counting, move, setRead],
+    [listen, tab, requests, wrapAt, encoding, counting, move, setRead, version],
   );
 
   const jump = useCallback(
@@ -471,7 +483,8 @@ export function usePagedTextRows({
     if (viewing.size === undefined || measured === undefined) {
       return;
     }
-    const from = current.current.rows[current.current.held];
+    const shown = current.current;
+    const from = shown.version === version ? shown.rows[shown.held] : undefined;
     const placed = place();
     requests.restart();
     placing.current = undefined;
@@ -490,7 +503,7 @@ export function usePagedTextRows({
           screen,
         ),
     });
-  }, [requests, viewing, screen, measured, place]);
+  }, [requests, viewing, version, screen, measured, place]);
 
   const goToMatch = useEffectEvent(() => {
     const target = find?.current;

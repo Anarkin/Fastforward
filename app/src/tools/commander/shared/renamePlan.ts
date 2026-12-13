@@ -21,6 +21,7 @@ import {
   parentNameOf,
   relativeBaseOf,
   relativeDirOf,
+  remapperOf,
   remapRelative,
   separatorOf,
   splitStemAndExt,
@@ -30,6 +31,7 @@ export {
   isSafeRelative,
   relativeBaseOf,
   relativeDirOf,
+  remapperOf,
   remapRelative,
   splitStemAndExt,
 };

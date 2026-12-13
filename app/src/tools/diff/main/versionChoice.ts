@@ -56,10 +56,20 @@ function before(
   return commitAt(listed, at + 1);
 }
 
-function anchorOf(compared: Compared, side: ComparedSide): string {
+export function anchorOf(compared: Compared, side: ComparedSide): string {
   return side === 'old'
     ? (compared.oldVersion?.file ?? compared.old)
     : (compared.newVersion?.file ?? compared.new);
+}
+
+export function stillListed(
+  listed: Partial<Record<ComparedSide, SideListed>>,
+  compared: Compared,
+): Partial<Record<ComparedSide, SideListed>> {
+  return {
+    ...(listed.old?.file === anchorOf(compared, 'old') && { old: listed.old }),
+    ...(listed.new?.file === anchorOf(compared, 'new') && { new: listed.new }),
+  };
 }
 
 function withSide(

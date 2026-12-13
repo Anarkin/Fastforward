@@ -34,7 +34,7 @@ import {
   joinRelative,
   relativeBaseOf,
   relativeDirOf,
-  remapRelative,
+  remapperOf,
   separatorOf,
 } from '../shared/renamePaths';
 import { sides as bothSides, type Side } from '../shared/sides';
@@ -208,8 +208,9 @@ export function remapSessionItems(
   completed: readonly RenamePair[],
   platform: NodeJS.Platform,
 ): ChangeFileInfo[] {
+  const remapped = remapperOf(completed, platform);
   return items.map((item) => {
-    const next = remapRelative(item.relative, completed, platform);
+    const next = remapped(item.relative);
     return next === item.relative
       ? item
       : {

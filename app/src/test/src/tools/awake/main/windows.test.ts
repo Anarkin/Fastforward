@@ -107,12 +107,41 @@ suite('Awake on Windows', () => {
   });
 
   test.runIf(process.platform === 'win32')(
-    'loads user32 SendInput with the 40-byte Win32 x64 INPUT layout',
+    'loads user32 SendInput with the 40-byte Win32 x64 INPUT layout without moving the mouse',
     async () => {
-      const ok = await windowsNudge()();
+      const asked: unknown[][] = [];
+      const ok = await windowsNudge({
+        type: (name) => koffi.type(name),
+        struct: (name, fields) => koffi.struct(name, fields),
+        sizeof: (type) => koffi.sizeof(type),
+        load: (library) => {
+          const handle = koffi.load(library);
+          return {
+            func: (signature) => {
+              assert.strictEqual(
+                typeof handle.func(signature).async,
+                'function',
+              );
+              return {
+                async: (...args: unknown[]) => {
+                  const done = args.at(-1);
+                  asked.push(args.slice(0, -1));
+                  if (typeof done === 'function') {
+                    done(null, 1);
+                  }
+                },
+              };
+            },
+          };
+        },
+      })();
       const mouseInput = koffi.type('AwakeMouseInput');
       const input = koffi.type('AwakeInput');
-      assert.strictEqual(typeof ok, 'boolean');
+      assert.strictEqual(ok, true);
+      assert.deepStrictEqual(
+        asked.map(([count, , size]) => [count, size]),
+        [[1, 40]],
+      );
       assert.strictEqual(mouseInput.size, 32);
       assert.ok(mouseInput.members !== undefined);
       assert.deepStrictEqual(

@@ -28,8 +28,8 @@ async function decodedSide(
   copies: string,
   codePage: () => Promise<TextEncoding>,
 ): Promise<DecodedSide> {
-  const size = (await fsPromises.stat(file).catch(() => undefined))?.size;
-  if (size === undefined || size > compareMaxBytes) {
+  const stats = await fsPromises.stat(file).catch(() => undefined);
+  if (stats?.isFile() !== true || stats.size > compareMaxBytes) {
     return { file };
   }
   const bytes = await fsPromises.readFile(file);

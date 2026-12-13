@@ -66,6 +66,7 @@ export class PaintTool implements Tool {
   private readonly sessions = new PaintSessions();
   private readonly revisions = new Map<string, number>();
   private readonly lastVersions = new Map<string, string>();
+  private readonly onDisk = new Map<string, string>();
   private readonly servedBases = new ServedBaseCache();
   private readonly turns = new Map<string, Promise<unknown>>();
   private readonly watching = new Map<
@@ -116,6 +117,7 @@ export class PaintTool implements Tool {
       revisions: this.revisions,
       paintTabOf: (tabId) => this.paintTabOf(tabId),
       lastVersion: (tabId) => this.lastVersions.get(tabId),
+      onDisk: this.onDisk,
       clearServedBase: (tabId) => {
         this.servedBases.delete(tabId);
       },
@@ -270,6 +272,7 @@ export class PaintTool implements Tool {
       servedBases: this.servedBases,
       revisions: this.revisions,
       lastVersions: this.lastVersions,
+      onDisk: this.onDisk,
       paintTabOf: (id) => this.paintTabOf(id),
       captureDisplayPath: (capture) => this.captureDisplayPath(capture),
       page,
@@ -342,6 +345,7 @@ export class PaintTool implements Tool {
     this.servedBases.delete(tab.id);
     this.revisions.delete(tab.id);
     this.lastVersions.delete(tab.id);
+    this.onDisk.delete(tab.id);
     this.unwatchHidden(tab.id);
   }
 
@@ -488,8 +492,23 @@ export class PaintTool implements Tool {
                 message.tab,
                 message.bytes,
                 message.revision,
+                message.overwrite === true,
               ),
         );
+        return;
+      case 'readAgain':
+        await this.inTurn(message.tab, async () => {
+          this.sessions.delete(message.tab);
+          this.servedBases.delete(message.tab);
+          this.postTabsToAll();
+          await this.postPainting(page, message.tab, true);
+        });
+        return;
+      case 'limitReached':
+        this.shell.notice(page, {
+          level: 'error',
+          message: strings.paint.limitReached,
+        });
         return;
       case 'saveToFolder':
         await this.inTurn(message.tab, () =>
@@ -662,6 +681,7 @@ export class PaintTool implements Tool {
     this.servedBases.clear();
     this.revisions.clear();
     this.lastVersions.clear();
+    this.onDisk.clear();
     this.turns.clear();
     this.watching.forEach(({ stop }) => stop());
     this.watching.clear();

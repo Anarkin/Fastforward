@@ -14,7 +14,8 @@ import {
 } from '../../../components/encodings/shared/textEncodings';
 import { KeptBeside, NoRoomToSave } from '../../../lib/main/fileSaving';
 import { EditedText } from './editedText';
-import type { EditingAccess } from './editingAccess';
+import { basename } from 'node:path';
+import type { EditingAccess, ViewedStart } from './editingAccess';
 import { reasonOf } from '../../../lib/main/reasons';
 import { rulesOf, type TextRules } from './textDefaults';
 import { decodedText } from './textCodec';
@@ -147,6 +148,47 @@ export async function loadEditedFile(
       ),
     }),
   };
+}
+
+export async function takeSettingsRules(
+  access: EditingAccess,
+  opened: { readonly file: string; read: Read },
+): Promise<void> {
+  const { rules }: Pick<Read, 'rules'> = await Promise.resolve(
+    access.textDefaults?.(opened.file, false),
+  ).then(rulesOf, () => ({}));
+  if (rules === undefined) {
+    return;
+  }
+  const { trimTrailingWhitespace, insertFinalNewline } =
+    opened.read.rules ?? {};
+  const {
+    trimTrailingWhitespace: _trims,
+    insertFinalNewline: _inserts,
+    ...shown
+  } = rules;
+  opened.read = {
+    ...opened.read,
+    rules: {
+      ...shown,
+      ...(trimTrailingWhitespace && { trimTrailingWhitespace }),
+      ...(insertFinalNewline && { insertFinalNewline }),
+    },
+  };
+}
+
+export function viewedStartOf(
+  file: string,
+  { text, made }: Read,
+  at: number,
+):
+  { readonly start: ViewedStart } | { readonly refusal: Sentence } | undefined {
+  if (text === undefined) {
+    return undefined;
+  }
+  return made
+    ? { refusal: strings.editor.notSavedToView(basename(file)) }
+    : { start: { byte: text.byteAt(at), encoding: text.onDisk().encoding } };
 }
 
 export async function savedReadOf(

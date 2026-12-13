@@ -111,6 +111,7 @@ export function createPaintStore(
       syncTab,
       onObjectCopied: (tab) => post({ type: 'objectCopied', tab }),
       onPrefsChanged: (prefs) => post({ type: 'setPrefs', prefs }),
+      onLimitReached: (tab) => post({ type: 'limitReached', tab }),
       editBases,
       endDrag: (tab) => drags.get(tab)?.end(),
     });
@@ -320,6 +321,14 @@ export function createPaintStore(
               message.y,
             );
             break;
+          case 'askChangedOnDisk':
+            set((state) => ({
+              tabs: updateTab(state.tabs, message.tab, (entry) => ({
+                ...entry,
+                askingChanged: true,
+              })),
+            }));
+            break;
           case 'pasteObject':
             if (get().tab === message.tab) {
               get().pasteObject();
@@ -462,7 +471,7 @@ export function createPaintStore(
         }));
         syncTab(tab);
       },
-      save: (bytes, revision, targetTab) => {
+      save: (bytes, revision, targetTab, overwrite) => {
         const tab = targetTab ?? get().tab;
         if (tab !== undefined) {
           post({
@@ -470,9 +479,18 @@ export function createPaintStore(
             tab,
             ...(bytes !== undefined && { bytes }),
             ...(revision !== undefined && { revision }),
+            ...(overwrite === true && { overwrite }),
           });
         }
       },
+      answerChanged: (tab) =>
+        set((state) => ({
+          tabs: updateTab(state.tabs, tab, (entry) => ({
+            ...entry,
+            askingChanged: false,
+          })),
+        })),
+      readAgain: (tab) => post({ type: 'readAgain', tab }),
       saveToFolder: (bytes, revision, targetTab) => {
         const tab = targetTab ?? get().tab;
         if (tab !== undefined) {

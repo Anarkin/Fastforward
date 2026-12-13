@@ -10,11 +10,14 @@ import {
 } from '../shared/tools';
 import { strings } from '../../lib/shared/strings';
 import type { Sentence } from '../../lib/shared/sentences';
-import { cursorStyles } from '../../lib/shared/cursorSettings';
-import { isObject, type JsonObject } from '../../lib/main/json';
 import {
+  cursorStyles,
   cursorWidthBounds,
-  isCssValue,
+} from '../../lib/shared/cursorSettings';
+import { isObject, type JsonObject } from '../../lib/main/json';
+import { isFullFolder } from '../../lib/main/saveFolder';
+import { cssProblem } from './cssKinds';
+import {
   lineHeightBounds,
   noticeSecondsBounds,
   recentFoldersBounds,
@@ -150,12 +153,12 @@ function itemProblems(
     if (allowed && !allowed.some((choice) => choice === value)) {
       return [strings.settings.shouldBeOneOf(inner, allowed)];
     }
-    if (
-      typeof value === 'string' &&
-      themedItem.test(inner) &&
-      !isCssValue(value)
-    ) {
-      return [strings.settings.notCssValue(inner)];
+    const unfit =
+      typeof value === 'string' && themedItem.test(inner)
+        ? cssProblem(inner, value, fallback)
+        : undefined;
+    if (unfit !== undefined) {
+      return [unfit];
     }
     return isObject(fallback) ? itemProblems(fallback, value, inner) : [];
   });
@@ -194,6 +197,14 @@ function merge<T extends object>(
     const allowed = settingChoices.get(name);
     const minimum = toolSettingMinimums.get(name);
     const template: unknown = Array.isArray(fallback) ? fallback[0] : undefined;
+    const unfit =
+      typeof value !== 'string'
+        ? undefined
+        : name === 'saveFolder' && !isFullFolder(value)
+          ? strings.settings.shouldBeFullFolder(name)
+          : themed.test(name)
+            ? cssProblem(name, value, fallback)
+            : undefined;
     if (parser !== undefined) {
       const parsed = parser.parse(value, name);
       if (parsed.ok) {
@@ -232,12 +243,8 @@ function merge<T extends object>(
       !Number.isSafeInteger(value)
     ) {
       problems.push(strings.settings.shouldBeWholeNumber(name));
-    } else if (
-      typeof value === 'string' &&
-      themed.test(name) &&
-      !isCssValue(value)
-    ) {
-      problems.push(strings.settings.notCssValue(name));
+    } else if (unfit !== undefined) {
+      problems.push(unfit);
     } else if (isObject(fallback) && isObject(value)) {
       accepted[key] = merge(fallback, value, `${name}.`, problems);
     } else {

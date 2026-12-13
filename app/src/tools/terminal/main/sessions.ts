@@ -16,7 +16,7 @@ interface Disposable {
 export interface Pty {
   onData(listener: (data: string) => void): Disposable;
   onExit(listener: (exit: { readonly exitCode: number }) => void): Disposable;
-  write(data: string): void;
+  write(data: string | Buffer): void;
   resize(columns: number, rows: number): void;
   pause(): void;
   resume(): void;
@@ -33,8 +33,20 @@ function line(text: string): string {
   return `\r\n${text}\r\n`;
 }
 
+const programModes = [
+  1, 9, 1000, 1002, 1003, 1004, 1005, 1006, 1015, 1016, 2004, 2026,
+];
+
+const withoutProgram = [
+  '\x1b[?1049l',
+  '\x1b[!p',
+  `\x1b[?${programModes.join(';')}l`,
+  '\x1b>',
+  ...[104, 110, 111, 112].map((color) => `\x1b]${color}\x1b\\`),
+].join('');
+
 function cleanScreen(rows: number): string {
-  return `\x1b[${rows};1H${'\r\n'.repeat(rows)}\x1b[H`;
+  return `${withoutProgram}\x1b[${rows};1H${'\r\n'.repeat(rows)}\x1b[H`;
 }
 
 function attempt(act: () => void): void {
@@ -141,7 +153,7 @@ class Session {
     ];
   }
 
-  write(data: string): void {
+  write(data: string | Buffer): void {
     this.pty?.write(data);
   }
 
@@ -371,6 +383,11 @@ export class PtyHost {
         return;
       case 'input':
         this.sessions.get(command.id)?.write(command.data);
+        return;
+      case 'inputBytes':
+        this.sessions
+          .get(command.id)
+          ?.write(Buffer.from(command.data, 'latin1'));
         return;
       case 'resize':
         this.sessions.get(command.id)?.resize(command.columns, command.rows);

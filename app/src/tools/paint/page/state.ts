@@ -26,6 +26,7 @@ export interface TabEntry {
   readonly history?: HistoryState;
   readonly savedRevision?: number;
   readonly draftDirty?: boolean;
+  readonly askingChanged?: boolean;
   readonly selectedId?: string | undefined;
   readonly editingTextId?: string | undefined;
 }
@@ -102,7 +103,10 @@ export interface Actions {
     bytes?: Uint8Array,
     revision?: number,
     targetTab?: string,
+    overwrite?: boolean,
   ) => void;
+  readonly answerChanged: (tab: string) => void;
+  readonly readAgain: (tab: string) => void;
   readonly saveToFolder: (
     bytes?: Uint8Array,
     revision?: number,

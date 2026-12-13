@@ -18,6 +18,11 @@ import { recordingLog } from '../../helpers/stub';
 
 const defaults = defaultSettings();
 
+const otherTexts = new Map([
+  ['saveFolder', '~/other'],
+  ['tools.capture.shortcut', 'Ctrl+K'],
+]);
+
 const changed = (path: string, value: unknown): Settings => {
   const user = new UserSettings(defaults);
   const { problems } = user.change([{ keys: path.split('.'), value }]);
@@ -56,7 +61,7 @@ suite('Applying changed settings', () => {
               ? [shape.min ?? 1, shape.max ?? 2]
               : shape.kind === 'list'
                 ? [shape.length === undefined ? [] : blankOf(shape)]
-                : ['other'];
+                : [otherTexts.get(path) ?? 'other'];
       for (const value of others) {
         const after = changed(path, value);
         assert.strictEqual(themeCss(after), themeCss(defaults), path);
@@ -184,5 +189,29 @@ suite('Applying changed settings', () => {
       undefined,
       noGit,
     );
+  });
+
+  test('holds the reload while files are being changed or a question is open, as it cut a running batch short, and reloads once that ends', () => {
+    let held = true;
+    let reloads = 0;
+    const applied = new AppliedSettings({
+      tell: () => undefined,
+      reload: () => {
+        reloads += 1;
+      },
+      held: () => held,
+    });
+    applied.applied(defaults, changed('fonts.size', '14px'));
+    vi.advanceTimersByTime(5_000);
+    applied.reload();
+    vi.advanceTimersByTime(5_000);
+    assert.strictEqual(reloads, 0);
+    held = false;
+    vi.advanceTimersByTime(500);
+    assert.strictEqual(reloads, 1);
+    vi.advanceTimersByTime(5_000);
+    assert.strictEqual(reloads, 1);
+    applied.reload();
+    assert.strictEqual(reloads, 2);
   });
 });

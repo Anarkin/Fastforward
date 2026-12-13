@@ -297,6 +297,16 @@ suite('Terminal tool', () => {
     assert.deepStrictEqual(ptys.spawned.at(0)?.written, []);
   });
 
+  test('passes on the bytes of a mouse report while the shell runs', async () => {
+    const { ptys, clock, send, open } = terminal();
+    await open(work);
+    await send({ type: 'inputBytes', tab: '1', data: '\x1b[M !!' });
+    ptys.last().exit(0);
+    await clock.fire();
+    await send({ type: 'inputBytes', tab: '1', data: 'ignored' });
+    assert.deepStrictEqual(ptys.last().written, ['\x1b[M !!']);
+  });
+
   test('kills the shell of a tab once it is closed', async () => {
     const { tool, ptys, page, open } = terminal();
     await open(work);

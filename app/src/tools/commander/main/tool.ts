@@ -1,3 +1,4 @@
+import { withMetadataOf } from './imageMetadata';
 import type { TabNames } from './tabName';
 import { commanderToHostDecoder, viewVersion } from '../shared/protocol';
 import * as path from 'node:path';
@@ -300,6 +301,10 @@ export class CommanderTool implements Tool {
     }
   }
 
+  changingFiles(): boolean {
+    return this.changeCommands.busy();
+  }
+
   quitNote(): string | undefined {
     const notes = [
       ...(this.transfers.busy() ? [strings.commander.quitStopsTransfers] : []),
@@ -368,6 +373,17 @@ export class CommanderTool implements Tool {
     this.access.contentReader?.close?.();
     this.changeCommands.quit();
     this.elevation.close();
+  }
+
+  imageWithMetadataOf(
+    original: Uint8Array,
+    rendered: Uint8Array,
+    extension: string,
+  ): Promise<Uint8Array> {
+    const copyMetadata = this.access.mediaMetadata?.copyMetadata;
+    return copyMetadata === undefined
+      ? Promise.resolve(rendered)
+      : withMetadataOf(original, rendered, extension, copyMetadata);
   }
 
   hiddenParts(file: string): Promise<readonly boolean[]> {

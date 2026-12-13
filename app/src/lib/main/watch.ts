@@ -8,7 +8,7 @@ export type WatchFolder = (
   listed?: string,
 ) => () => void;
 
-const changeDelay = 50;
+export const changeDelay = 50;
 const settleDelay = 250;
 const longestRetry = 60_000;
 
@@ -51,6 +51,10 @@ function normalizeWatchName(name: string, platform: NodeJS.Platform): string {
   return platform === 'win32' || platform === 'darwin'
     ? name.toLowerCase().normalize('NFC')
     : name;
+}
+
+export function folderIdentity(folder: string): Promise<string | undefined> {
+  return statFolder(folder).then(identityOf, () => undefined);
 }
 
 export function folderStamp(folder: string): Promise<string | undefined> {

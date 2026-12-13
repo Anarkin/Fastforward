@@ -252,6 +252,23 @@ suite('Shell launch', () => {
     });
   });
 
+  test('leaves out what a tmux or screen the app was started in tells its own shells, as tmux refused to start in every terminal', async () => {
+    const outer = {
+      TMUX: '/tmp/tmux-1000/default,1,0',
+      TMUX_PANE: '%0',
+      STY: '1.pts-0',
+      WINDOW: '0',
+      WINDOWID: '7',
+      TERMCAP: 'SC|screen',
+    };
+    const { env } = await launched({ env: { PATH: '/usr/bin', ...outer } });
+    assert.deepStrictEqual(
+      Object.keys(outer).filter((name) => name in env),
+      [],
+    );
+    assert.strictEqual(env.PATH, '/usr/bin');
+  });
+
   test('leaves out what the AppImage it runs from adds to the environment, as zsh runs every program under the ARGV0 of the AppImage and programs loaded the libraries inside it', async () => {
     const mounted = '/tmp/.mount_SampleAbc';
     const { env } = await launched({

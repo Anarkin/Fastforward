@@ -5,6 +5,24 @@ import { macNudge } from '../tools/awake/main/mac';
 import { AwakeTool, type PowerEvents } from '../tools/awake/main/tool';
 import { windowsNudge } from '../tools/awake/main/windows';
 
+interface PowerMonitor {
+  on(event: string, listener: () => void): unknown;
+  off(event: string, listener: () => void): unknown;
+}
+
+export function powerEventsOf(monitor: PowerMonitor): PowerEvents {
+  const heard = (event: string) => (listener: () => void) => {
+    monitor.on(event, listener);
+    return () => void monitor.off(event, listener);
+  };
+  return {
+    onSuspend: heard('suspend'),
+    onResume: heard('resume'),
+    onLock: heard('lock-screen'),
+    onUnlock: heard('unlock-screen'),
+  };
+}
+
 export interface AwakeSystem {
   readonly idleSeconds: () => number;
   readonly power: PowerEvents;

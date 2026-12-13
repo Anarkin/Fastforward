@@ -13,7 +13,7 @@ import type {
 } from '../../../../../tools/capture/shared/protocol';
 import {
   createRecorderSlot,
-  selectRecorderFormat,
+  recorderFormats,
 } from '../../../../../tools/capture/page/recorder';
 import { createOverlayStore } from '../../../../../tools/capture/page/store';
 import { OverlayView } from '../../../../../tools/capture/page/view';
@@ -31,16 +31,21 @@ const sampleInit = {
 suite('Capture overlay store, recorder format selection, and view', () => {
   test('prefers MP4 H.264 recording and falls back to WebM when MP4 is unavailable', () => {
     assert.deepStrictEqual(
-      selectRecorderFormat((mime) => mime === 'video/mp4;codecs=avc1'),
-      { mimeType: 'video/mp4;codecs=avc1', extension: 'mp4' },
+      recorderFormats((mime) => !mime.endsWith('avc1.42E01E')),
+      [
+        { mimeType: 'video/mp4;codecs=avc1', extension: 'mp4' },
+        { mimeType: 'video/mp4', extension: 'mp4' },
+        { mimeType: 'video/webm;codecs=vp9', extension: 'webm' },
+        { mimeType: 'video/webm', extension: 'webm' },
+      ],
     );
     assert.deepStrictEqual(
-      selectRecorderFormat((mime) => mime === 'video/webm;codecs=vp9'),
-      { mimeType: 'video/webm;codecs=vp9', extension: 'webm' },
+      recorderFormats((mime) => mime === 'video/webm;codecs=vp9'),
+      [{ mimeType: 'video/webm;codecs=vp9', extension: 'webm' }],
     );
-    assert.strictEqual(
-      selectRecorderFormat(() => false),
-      undefined,
+    assert.deepStrictEqual(
+      recorderFormats(() => false),
+      [],
     );
   });
 

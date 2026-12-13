@@ -24,6 +24,8 @@ export interface HeldBoard {
   untoldOutside?: boolean | undefined;
   savingOver?: { readonly stamp: string | undefined } | undefined;
   toldChange?: string | undefined;
+  gone?: boolean;
+  untoldGone?: boolean;
 }
 
 export type BoardFileRead =
@@ -106,7 +108,7 @@ export function keepBoardCopy(
   tab: string,
   held: HeldBoard,
 ): void {
-  if (held.board.changed()) {
+  if (held.board.changed() || held.gone === true) {
     recovery?.keep(recoveryKey(tab), () => ({
       file: held.file,
       text: held.board.text(),
@@ -114,6 +116,16 @@ export function keepBoardCopy(
     }));
   } else {
     recovery?.drop(recoveryKey(tab));
+  }
+}
+
+const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
+function utf8TextOf(bytes: Uint8Array): string | undefined {
+  try {
+    return utf8.decode(bytes);
+  } catch {
+    return undefined;
   }
 }
 
@@ -145,7 +157,10 @@ export async function readBoardFile(
       return { error: strings.canvas.tooLarge(file) };
     }
     const bytes = await access.readFile(file);
-    const text = bytes.toString();
+    const text = utf8TextOf(bytes);
+    if (text === undefined) {
+      return { error: strings.canvas.notUtf8(file) };
+    }
     const read = boardOf(text);
     switch (read.kind) {
       case 'board': {
@@ -227,6 +242,20 @@ export function markBoardSaved(
   markBoardAsOnDisk(held);
   held.board.saved(checkpoint);
   held.made = false;
+  held.gone = false;
+  held.untoldGone = false;
+}
+
+export function markBoardGone(held: HeldBoard): boolean {
+  if (held.made) {
+    return false;
+  }
+  held.made = true;
+  held.gone = true;
+  held.stamp = undefined;
+  held.savingOver = undefined;
+  markBoardAsOnDisk(held);
+  return true;
 }
 
 export function markBoardOutside(

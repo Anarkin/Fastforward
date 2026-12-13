@@ -468,4 +468,27 @@ suite('Colors of the text of a canvas', () => {
     assert.strictEqual(posted.length, 2);
     assert.deepStrictEqual(posted[1], { type: 'stop', job: 1 });
   });
+
+  test('keeps the colors of more texts than it remembers without asking for them over and over, as each draw dropped what the next one asked for', async () => {
+    let asked = 0;
+    const colors = new NodeColors(
+      () => undefined,
+      () => {
+        asked += 1;
+        return Promise.resolve(heading);
+      },
+    );
+    const draw = () =>
+      Array.from({ length: 600 }, (_, at) =>
+        colors.of(`node ${at}`, `# Text ${at}`, 'markdown'),
+      );
+    draw();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (let time = 0; time < 3; time++) {
+      assert.ok(draw().every((lines) => lines === heading));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    assert.strictEqual(asked, 600);
+    colors.dispose();
+  });
 });

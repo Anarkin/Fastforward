@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test, vi } from 'vitest';
-import { run, write } from './transferFixtures';
+import { crossingDrives, run, write } from './transferFixtures';
 import { strings } from '../../../../../lib/shared/strings';
 import { unpackedKoffi } from '../../../../../lib/main/unpacked';
 import { isDirectoryLinkOnWindows } from '../../../../../tools/commander/main/windowsFileMetadata';
@@ -378,4 +378,52 @@ suite('Transfer safety', () => {
       );
     },
   );
+
+  test.runIf(process.platform === 'win32')(
+    'keeps a folder hidden as it is copied or moved to another drive, as the .git of a repository copied came out visible',
+    async () => {
+      for (const move of [false, true]) {
+        const hidden = path.join(source, 'repository', '.git');
+        fs.mkdirSync(hidden, { recursive: true });
+        write(path.join(hidden, 'HEAD'), 'ref');
+        markHidden(hidden);
+        await run(
+          { sources: [path.join(source, 'repository')], target, move },
+          {
+            rename: crossingDrives,
+          },
+        );
+        const copied = path.join(target, 'repository');
+        assert.strictEqual(isHidden(path.join(copied, '.git')), true);
+        assert.strictEqual(isHidden(copied), false);
+        assert.strictEqual(
+          fs.readFileSync(path.join(copied, '.git', 'HEAD'), 'utf8'),
+          'ref',
+        );
+        assert.strictEqual(fs.existsSync(hidden), !move);
+        fs.rmSync(copied, { recursive: true, force: true });
+      }
+    },
+  );
+
+  test('asks nothing of a file already there once it was told to stop, as its question could not be closed anymore', async () => {
+    const from = write(path.join(source, 'a.txt'), 'new');
+    write(path.join(target, 'a.txt'), 'old');
+    let looked = 0;
+    const { end, clashes } = await run(
+      { sources: [from], target, move: false },
+      {
+        stopped: () => {
+          looked += 1;
+          return looked > 1;
+        },
+      },
+    );
+    assert.strictEqual(end, 'stopped');
+    assert.deepStrictEqual(clashes, []);
+    assert.strictEqual(
+      fs.readFileSync(path.join(target, 'a.txt'), 'utf8'),
+      'old',
+    );
+  });
 });

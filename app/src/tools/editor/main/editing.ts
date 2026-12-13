@@ -1,4 +1,3 @@
-import { basename } from 'node:path';
 import type { Page } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
@@ -21,7 +20,12 @@ import type {
 } from './editingAccess';
 import {
   hasRecoveredCopy,
+  isGone,
+  keepOrDrop,
   keepCopy,
+  markBack,
+  markOther,
+  markGone,
   openedFromRead,
   recoveryKey,
   type Opened,
@@ -37,10 +41,13 @@ import {
   savedReadOf,
   saveErrorMessage,
   savingRulesFor,
+  takeSettingsRules,
   shownOf,
   unencodableMessage,
+  viewedStartOf,
 } from './editingLoad';
 import { inTurnOf } from './editingTurns';
+import { tellOpened, tellOutside } from './editingNotices';
 
 export type { EditingMessage };
 
@@ -85,25 +92,8 @@ export class Editing {
       return;
     }
     this.postEditing(page, tab, opened);
-    this.tellOpened(page, opened);
+    tellOpened(this.shell, page, opened);
     void this.findSources(tab, opened);
-  }
-
-  private tellOpened(page: Page, opened: Opened): void {
-    if (opened.untold) {
-      this.tellChanged(page, opened);
-    }
-    if (opened.recovered === true) {
-      opened.recovered = false;
-      this.shell.namesChanged(page);
-      this.shell.notice(page, {
-        level: 'info',
-        message: strings.editor.recovered(opened.file),
-      });
-    } else if (opened.droppedRecovery === true) {
-      opened.droppedRecovery = false;
-      this.shell.namesChanged(page);
-    }
   }
 
   private async findSources(tab: string, opened: Opened): Promise<void> {
@@ -225,6 +215,11 @@ export class Editing {
     ) {
       return;
     }
+    if (opened.gone !== undefined && opened.gone.stamp === stamp) {
+      markBack(opened, opened.gone);
+      this.diskStateTold(tab, opened);
+      return;
+    }
     if (!opened.changed) {
       if (
         opened.read.text === undefined &&
@@ -247,30 +242,39 @@ export class Editing {
     const pages = this.shell.pagesShowing(tab);
     for (const page of pages) {
       this.postEditing(page, tab, opened);
-      this.tellOpened(page, opened);
+      tellOpened(this.shell, page, opened);
     }
     if (pages.length > 0) {
       void this.findSources(tab, opened);
     }
   }
 
-  private changedOutside(tab: string, opened: Opened): void {
-    if (!opened.outside) {
-      opened.outside = true;
-      const pages = this.shell.pagesShowing(tab);
-      opened.untold = pages.length === 0;
-      for (const page of pages) {
-        this.tellChanged(page, opened);
-      }
+  private gone(tab: string, opened: Opened): void {
+    if (opened.gone === undefined) {
+      markGone(opened);
+      this.diskStateTold(tab, opened);
+      tellOutside(this.shell, tab, opened);
     }
   }
 
-  private tellChanged(page: Page, opened: Opened): void {
-    opened.untold = false;
-    this.shell.notice(page, {
-      level: 'info',
-      message: strings.editor.changedOutside(opened.file),
-    });
+  private diskStateTold(tab: string, opened: Opened): void {
+    keepOrDrop(this.access.recovery, tab, opened);
+    for (const page of this.shell.pagesShowing(tab)) {
+      this.postEditing(page, tab, opened);
+    }
+    for (const page of this.shell.pagesHolding(tab)) {
+      this.shell.namesChanged(page);
+    }
+  }
+
+  private changedOutside(tab: string, opened: Opened): void {
+    if (markOther(opened)) {
+      this.diskStateTold(tab, opened);
+    }
+    if (!opened.outside) {
+      opened.outside = true;
+      tellOutside(this.shell, tab, opened);
+    }
   }
 
   private async readAgain(
@@ -300,6 +304,11 @@ export class Editing {
       }
       return;
     }
+    if (isGone(opened, read)) {
+      this.gone(tab, opened);
+      return;
+    }
+    opened.gone = undefined;
     if (read.text !== undefined) {
       read.text.version = (opened.read.text?.version ?? 0) + 1;
       read.text.generation = this.nextGeneration(tab);
@@ -535,16 +544,12 @@ export class Editing {
     opened: Opened,
     changed: boolean,
   ): void {
-    const { text } = opened.read;
-    if (changed && text !== undefined) {
-      keepCopy(this.access.recovery, tab, opened.file, text, opened.read.stamp);
-    } else {
-      this.access.recovery?.drop(recoveryKey(tab));
-    }
-    if (opened.changed === changed) {
+    const wasChanged = opened.changed;
+    opened.changed = changed;
+    keepOrDrop(this.access.recovery, tab, opened);
+    if (wasChanged === changed) {
       return;
     }
-    opened.changed = changed;
     this.shell.post(page, { type: 'textChanged', tab, changed });
     this.shell.namesChanged(page);
   }
@@ -686,6 +691,7 @@ export class Editing {
       }
       opened.chosen = updated.chosen;
       opened.read = updated.read;
+      opened.gone = undefined;
     } finally {
       opened.saving = false;
     }
@@ -740,18 +746,15 @@ export class Editing {
     | { readonly refusal: Sentence }
     | undefined {
     const opened = this.opened.get(tab);
-    const text = opened?.read.text;
-    if (opened === undefined || text === undefined) {
-      return undefined;
-    }
-    if (opened.read.made) {
-      return {
-        refusal: strings.editor.notSavedToView(basename(opened.file)),
-      };
-    }
-    return {
-      start: { byte: text.byteAt(at), encoding: text.onDisk().encoding },
-    };
+    return opened && viewedStartOf(opened.file, opened.read, at);
+  }
+
+  async settingsChanged(): Promise<void> {
+    await Promise.all(
+      [...this.opened.values()].map((opened) =>
+        takeSettingsRules(this.access, opened),
+      ),
+    );
   }
 
   editedContent(

@@ -2,6 +2,7 @@ import { gitErrorText } from '../../../lib/main/errorText';
 import type { Log } from '../../../lib/main/log';
 import { strings } from '../../../lib/shared/strings';
 import { workingTreeHash, type TabMessage } from '../shared/protocol';
+import { headCommit } from './commitLookup';
 import type { CommitNavigation } from './commitNavigation';
 import { createCommit, readCommitDetails } from './commitOps';
 import { readInProgress } from './inProgressOps';
@@ -75,6 +76,20 @@ export class Committing {
           ok: false,
           error: strings.commit.rebasingPreventCommit,
         });
+        return;
+      }
+      if (
+        message.amend &&
+        message.amends !== undefined &&
+        message.amends !== (await headCommit(context.gitPath, context.root))
+      ) {
+        context.post({
+          type: 'commitResult',
+          root: context.root,
+          ok: false,
+          error: strings.commit.amendedMovedOn,
+        });
+        await this.sendInfo(context);
         return;
       }
       await createCommit(context.gitPath, context.root, {

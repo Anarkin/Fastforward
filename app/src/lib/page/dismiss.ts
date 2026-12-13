@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { keymap } from './keymap';
 import { scrollbarCovered } from './scrollbarLinks';
 import { scrollbarCoverClass } from './scrollbars';
@@ -85,13 +85,14 @@ export function useDismiss(
   onClose: () => void,
   { onScroll = false, ignore, byKeyOnly = false }: DismissOptions = {},
 ): void {
+  const close = useEffectEvent(onClose);
   useEffect(
     () =>
-      listenForDismiss(window, element, onClose, {
+      listenForDismiss(window, element, () => close(), {
         onScroll,
         ignore,
         byKeyOnly,
       }),
-    [element, onClose, onScroll, ignore, byKeyOnly],
+    [element, onScroll, ignore, byKeyOnly],
   );
 }

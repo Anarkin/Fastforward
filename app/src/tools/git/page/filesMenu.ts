@@ -34,7 +34,7 @@ export interface FilesMenuContext {
 
 function headerItems(
   look: Extract<FileRowLook, { readonly kind: 'header' }>,
-  { files, staged, stage, unstage, askDiscard }: FilesMenuContext,
+  { files, staged, inProgress, stage, unstage, askDiscard }: FilesMenuContext,
 ): ContextMenuItem[] {
   const stagedCount = staged?.length ?? 0;
   const unstagedCount = files.length;
@@ -54,7 +54,9 @@ function headerItems(
       { separator: true },
       {
         label: strings.files.discardAll,
-        disabled: allCounts.trackedCount + allCounts.untrackedCount === 0,
+        disabled:
+          inProgress !== undefined ||
+          allCounts.trackedCount + allCounts.untrackedCount === 0,
         onClick: () => askDiscard({ kind: 'all', scope: 'all', ...allCounts }),
       },
     ];

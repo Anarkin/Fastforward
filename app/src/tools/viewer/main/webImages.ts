@@ -1,3 +1,4 @@
+import { domainToUnicode } from 'node:url';
 import { byteOrderMarkOf } from '../../../components/encodings/shared/byteOrderMarks';
 import { utf16Order } from '../../../components/encodings/main/encodingDetection';
 import { fs } from '../../../lib/main/files';
@@ -44,12 +45,23 @@ function decodedText(bytes: Buffer): string {
   return new TextDecoder(encoding).decode(bytes);
 }
 
-function decodedAddress(address: string): string | undefined {
-  try {
-    return decodeURI(address);
-  } catch {
-    return undefined;
-  }
+const encodedBytes = /(?:%[0-9a-f]{2})+/gi;
+
+const markdownEscape = /\\([!-/:-@[-`{-~])/g;
+
+function withUnicodeHost(address: string): string {
+  const host = URL.parse(address)?.hostname ?? '';
+  return host === '' ? address : address.replace(host, domainToUnicode(host));
+}
+
+function plainlyWritten(text: string): string {
+  return text.replace(encodedBytes, (encoded) => {
+    try {
+      return decodeURIComponent(encoded);
+    } catch {
+      return encoded;
+    }
+  });
 }
 
 function containsUrl(text: string, target: string): boolean {
@@ -92,8 +104,10 @@ export class MarkdownWebImages {
     if (containsUrl(text, address)) {
       return true;
     }
-    const decoded = decodedAddress(address);
-    return decoded !== undefined && containsUrl(text, decoded);
+    const plain = [address, withUnicodeHost(address)].map(plainlyWritten);
+    return [text, text.replace(markdownEscape, '$1')]
+      .map(plainlyWritten)
+      .some((written) => plain.some((each) => containsUrl(written, each)));
   }
 
   private async textOf(source: string): Promise<string | undefined> {

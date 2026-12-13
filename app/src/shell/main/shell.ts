@@ -108,7 +108,7 @@ export class Shell {
       closeWindow: (window) => host.closeWindow(window),
       save: (saving) => this.save(saving),
     });
-    this.closing = new Closing(storage, tools, this.pages);
+    this.closing = new Closing(storage, tools, this.pages, backgroundTools);
     this.moves = new TabMoves(storage, host, this.pages, this.history, {
       show: (page, tab) => this.tabs.show(page, tab),
       release: (page, tab) => this.views.release(page, tab),
@@ -332,12 +332,13 @@ export class Shell {
     }
   }
 
-  async quitWaits(): Promise<void> {
-    await Promise.all(
-      toolIds.map(
-        (tool) => this.tools[tool].quitWaits?.() ?? Promise.resolve(),
+  async quitWaits(ends = true): Promise<void> {
+    await Promise.all([
+      ...toolIds.map((tool) => this.tools[tool].quitWaits?.()),
+      ...(ends ? backgroundToolIds : []).map((tool) =>
+        this.backgroundTools?.[tool].quitWaits?.(),
       ),
-    );
+    ]);
   }
 
   quit(): void {
@@ -566,7 +567,7 @@ export class Shell {
         ) {
           return;
         }
-        await this.quitWaits();
+        await this.quitWaits(this.storage.layout.length === 1);
         host.closeWindow(window.id);
         return;
       }

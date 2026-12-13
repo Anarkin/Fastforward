@@ -11,7 +11,6 @@ export interface PaintSession {
   baseBytes?: Uint8Array | undefined;
   baseType?: string | undefined;
   baseVersion?: string | undefined;
-  lastSavedVersion?: string | undefined;
   warnedExternalVersion?: string | undefined;
   savedSize?: number | undefined;
   readonly assets: Map<string, Uint8Array>;

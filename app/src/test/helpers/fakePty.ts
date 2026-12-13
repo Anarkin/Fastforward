@@ -39,8 +39,10 @@ export class FakePty implements Pty {
     }
   }
 
-  write(data: string): void {
-    this.written.push(data);
+  write(data: string | Buffer): void {
+    this.written.push(
+      typeof data === 'string' ? data : data.toString('latin1'),
+    );
   }
 
   resize(columns: number, rows: number): void {

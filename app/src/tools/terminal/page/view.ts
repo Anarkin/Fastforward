@@ -27,6 +27,7 @@ import { seenScreen } from './seen';
 import { attachSeenProbe } from '../../../lib/page/seenProbes';
 import { type TerminalToWebview } from '../shared/protocol';
 import { inputChunks } from './inputChunks';
+import { limitCounts } from '../shared/limitedCounts';
 import { resizeKeepingCursor } from '../shared/resizing';
 import { sizeWithin } from '../shared/size';
 import type { WindowsPty } from '../shared/protocol';
@@ -125,6 +126,10 @@ export interface TerminalViewOptions {
 
 const highlightLimit = 1000;
 
+const briefScan = 8;
+
+const restsPerScan = 4;
+
 export class TerminalView {
   private readonly terminal: Terminal;
   private finding:
@@ -133,6 +138,9 @@ export class TerminalView {
   private currentMatch = 0;
   private highlights: (IMarker | IDecoration)[] = [];
   private refinding = 0;
+  private refindingLater: ReturnType<typeof setTimeout> | undefined;
+  private refindFrom = 0;
+  private currentMarker: IMarker | undefined;
   private readonly cursor: PageCursor;
   private readonly place: PlaceReports;
   private readonly probe = document.createElement('span');
@@ -172,11 +180,13 @@ export class TerminalView {
       ...windowsPtyOptions(options.windowsPty),
     });
     this.terminal.loadAddon(new xterm.UnicodeGraphemesAddon());
+    limitCounts(this.terminal);
     this.terminal.onWriteParsed(this.findAgain);
     this.terminal.onResize(this.findAgain);
     this.terminal.buffer.onBufferChange(this.findAgain);
     this.terminal.attachCustomKeyEventHandler((event) => this.key(event));
     this.terminal.onData((data) => this.typed(data));
+    this.terminal.onBinary((data) => this.reported(data));
     this.terminal.onResize(() => this.resized());
     this.terminal.open(element);
     this.cursor = new PageCursor(this.terminal, options.cursor, this.restyle);
@@ -334,6 +344,7 @@ export class TerminalView {
     this.webglStable = undefined;
     this.webgl = undefined;
     cancelAnimationFrame(this.refinding);
+    clearTimeout(this.refindingLater);
     this.observer.disconnect();
     this.scheme.removeEventListener('change', this.followScheme);
     this.element.removeEventListener('wheel', this.wheel, { capture: true });
@@ -454,6 +465,15 @@ export class TerminalView {
     }
   }
 
+  private reported(data: string): void {
+    const { tab, post } = this.options;
+    if (!this.exited) {
+      for (const chunk of inputChunks(data)) {
+        post({ type: 'inputBytes', tab, data: chunk });
+      }
+    }
+  }
+
   private resized(): void {
     clearTimeout(this.resizing);
     this.resizing = setTimeout(() => {
@@ -502,7 +522,7 @@ export class TerminalView {
       resizeKeepingCursor(this.terminal, within.columns, within.rows);
     }
     this.cursor.draw();
-    if (this.matches.length > 0 && this.refinding === 0) {
+    if (this.matches.length > 0 && !this.refindAsked()) {
       this.showMarks();
     }
   }
@@ -557,26 +577,47 @@ export class TerminalView {
   }
 
   private readonly findAgain = () => {
-    if (this.finding === undefined || this.refinding !== 0) {
+    if (this.finding === undefined || this.refindAsked()) {
       return;
     }
+    const wait = this.refindFrom - performance.now();
+    if (wait <= 0) {
+      this.refindInFrame();
+      return;
+    }
+    this.refindingLater = setTimeout(() => {
+      this.refindingLater = undefined;
+      this.refindInFrame();
+    }, wait);
+  };
+
+  private refindAsked(): boolean {
+    return this.refinding !== 0 || this.refindingLater !== undefined;
+  }
+
+  private refindInFrame(): void {
     this.refinding = requestAnimationFrame(() => {
       this.refinding = 0;
       const { finding } = this;
       if (finding === undefined) {
         return;
       }
+      const started = performance.now();
       const shown = this.matches[this.currentMatch]?.[0];
+      const row = this.currentMarker?.line ?? shown?.row;
       const buffer = this.terminal.buffer.active;
       this.matches = screenMatches(buffer, finding.query, finding.options);
       this.currentMatch = firstFrom(
         this.matches,
-        shown?.row ?? buffer.viewportY,
-        shown?.column ?? 0,
+        row ?? buffer.viewportY,
+        row === -1 ? 0 : (shown?.column ?? 0),
       );
       this.highlight();
+      const ended = performance.now();
+      const took = ended - started;
+      this.refindFrom = took < briefScan ? 0 : ended + took * restsPerScan;
     });
-  };
+  }
 
   private reveal(): void {
     const row = this.matches[this.currentMatch]?.[0]?.row;
@@ -596,6 +637,7 @@ export class TerminalView {
       highlight.dispose();
     }
     this.highlights = [];
+    this.markCurrent();
     const count = this.matches.length;
     this.options.onFound({
       current: this.currentMatch,
@@ -633,6 +675,16 @@ export class TerminalView {
         }
       }
     });
+  }
+
+  private markCurrent(): void {
+    this.currentMarker?.dispose();
+    const row = this.matches[this.currentMatch]?.[0]?.row;
+    const { baseY, cursorY } = this.terminal.buffer.active;
+    this.currentMarker =
+      row === undefined
+        ? undefined
+        : this.terminal.registerMarker(row - baseY - cursorY);
   }
 
   private showMarks(): void {

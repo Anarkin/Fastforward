@@ -1,3 +1,4 @@
+import { normalizedShortcut } from '../../lib/shared/keymap';
 import type { Sentence } from '../../lib/shared/sentences';
 import { isRecord, isUnknownArray } from '../../lib/shared/objects';
 import { strings } from '../../lib/shared/strings';
@@ -397,6 +398,18 @@ function parseImagePresets(
     : { ok: true, value: normalized };
 }
 
+function parseCaptureShortcut(
+  value: unknown,
+  name: string,
+): ToolSettingParseResult {
+  if (typeof value !== 'string') {
+    return { ok: false, problems: [strings.settings.shouldBe.string(name)] };
+  }
+  return value.trim() === '' || normalizedShortcut(value) !== undefined
+    ? { ok: true, value }
+    : { ok: false, problems: [strings.settings.shouldBeShortcut(name)] };
+}
+
 function parseGitColumnWidths(
   value: unknown,
   name: string,
@@ -421,6 +434,7 @@ export const toolSettingParsers: ReadonlyMap<string, ToolSettingParser> =
     ['tools.commander.renamePresets', { parse: parseRenamePresets }],
     ['tools.commander.imagePresets', { parse: parseImagePresets }],
     ['tools.git.columnWidths', { parse: parseGitColumnWidths }],
+    ['tools.capture.shortcut', { parse: parseCaptureShortcut }],
   ] satisfies readonly (readonly [ToolSettingPath, ToolSettingParser])[]);
 
 const bounded = ([min, max]: readonly [number, number]): Schema<number> =>

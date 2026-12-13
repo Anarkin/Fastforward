@@ -4,6 +4,7 @@ import type { PaintObject } from '../shared/objects';
 interface HistorySnapshot extends PaintScene {
   readonly revision: number;
   readonly selectedId?: string | undefined;
+  readonly merges?: string | undefined;
 }
 
 export interface HistoryState {
@@ -33,9 +34,12 @@ export function commitScene(
   history: HistoryState,
   { objects, canvas }: PaintScene,
   selectedId?: string,
+  merges?: string,
 ): HistoryState {
-  const past =
-    history.past.length >= maxPaintHistory
+  const merged = merges !== undefined && history.present.merges === merges;
+  const past = merged
+    ? history.past
+    : history.past.length >= maxPaintHistory
       ? [
           ...history.past.slice(history.past.length - maxPaintHistory + 1),
           history.present,
@@ -43,7 +47,13 @@ export function commitScene(
       : [...history.past, history.present];
   return {
     past,
-    present: { objects, canvas, revision: history.nextRevision, selectedId },
+    present: {
+      objects,
+      canvas,
+      revision: history.nextRevision,
+      selectedId,
+      ...(merges !== undefined && { merges }),
+    },
     future: [],
     nextRevision: history.nextRevision + 1,
   };
@@ -53,11 +63,13 @@ export function commitHistory(
   history: HistoryState,
   objects: readonly PaintObject[],
   selectedId?: string,
+  merges?: string,
 ): HistoryState {
   return commitScene(
     history,
     { objects, canvas: history.present.canvas },
     selectedId,
+    merges,
   );
 }
 

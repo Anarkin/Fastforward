@@ -663,7 +663,7 @@ suite('Viewer tool viewing a file', () => {
     assert.strictEqual(page.of('viewing').at(-1)?.detected, 'utf-16le');
   });
 
-  test('ignores stale overlapping readAgain results when a newer disk change completes first', async () => {
+  test('reads a file that changed while it was read once more, ending with what it holds last', async () => {
     const raced = path.join(opened, 'raced.txt');
     fs.writeFileSync(raced, 'initial\n');
     const firstGate = Promise.withResolvers<void>();
@@ -683,16 +683,76 @@ suite('Viewer tool viewing a file', () => {
     await firstEntered.promise;
     fs.writeFileSync(raced, 'newer-content-here\n');
     await change(raced);
-    await waitFor(
-      () => page.of('viewing').at(-1)?.size === 19,
-      'newer readAgain to post',
-    );
+    assert.strictEqual(page.of('viewing').length, 1);
     firstGate.resolve();
     await first;
-    await Promise.resolve();
-    await Promise.resolve();
-    assert.strictEqual(page.of('viewing').at(-1)?.size, 19);
+    await waitFor(
+      () => page.of('viewing').at(-1)?.size === 19,
+      'the newer text to be told',
+    );
     assert.strictEqual(page.of('viewing').at(-1)?.detected, undefined);
-    assert.strictEqual(page.of('viewing').length, 2);
+    assert.strictEqual(page.of('viewing').length, 3);
+  });
+
+  test('follows a file that could not be read when its tab opened, showing it once it is there or on F2, as its error stood until the tab was shown again', async () => {
+    const late = path.join(opened, 'late.txt');
+    const { tool, page, send, change, watched } = viewer();
+    await tool.show(page, { id: '3', tool: 'viewer', root: late });
+    assert.ok(page.of('viewing').at(-1)?.error);
+    assert.deepStrictEqual(watched(), [late]);
+
+    fs.writeFileSync(late, 'here\n');
+    await change(late);
+    await waitFor(
+      () => page.of('viewing').at(-1)?.size === 5,
+      'the file once it is there',
+    );
+    await send({
+      type: 'readRows',
+      tab: '3',
+      encoding: 'utf-8',
+      request: 1,
+      anchor: 0,
+      exact: true,
+      before: 0,
+      after: 1,
+      least: 0,
+    });
+    assert.strictEqual(page.of('rows').at(-1)?.rows[0]?.text, 'here');
+
+    const asked = path.join(opened, 'asked.txt');
+    await tool.show(page, { id: '4', tool: 'viewer', root: asked });
+    fs.writeFileSync(asked, 'there\n');
+    await send({ type: 'refresh', tab: '4' });
+    await waitFor(
+      () => page.of('viewing').at(-1)?.size === 6,
+      'the file read again on F2',
+    );
+    tool.hide(page);
+    assert.deepStrictEqual(watched(), []);
+  });
+
+  test('tells a change made while a file was first read', async () => {
+    const grown = path.join(opened, 'grown.log');
+    fs.writeFileSync(grown, 'one\n');
+    const reading = Promise.withResolvers<void>();
+    const hold = Promise.withResolvers<void>();
+    const { tool, page, change } = viewer({
+      hiddenParts: async () => {
+        reading.resolve();
+        await hold.promise;
+        return [];
+      },
+    });
+    const showing = tool.show(page, { id: '3', tool: 'viewer', root: grown });
+    await reading.promise;
+    fs.appendFileSync(grown, 'two\n');
+    await change(grown);
+    hold.resolve();
+    await showing;
+    await waitFor(
+      () => page.of('viewing').at(-1)?.size === 8,
+      'the change made meanwhile',
+    );
   });
 });

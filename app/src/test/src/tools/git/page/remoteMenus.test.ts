@@ -377,4 +377,59 @@ suite('Remote menus', () => {
     });
     assert.ok(sideBusy.every((item) => 'separator' in item || item.disabled));
   });
+
+  test('measures a push against the branch it goes to rather than the one it tracks, as Push was off and a force push with lease was always refused for a branch tracking the main one', () => {
+    const asked: RemoteAsk[] = [];
+    const topicHash = 'c'.repeat(40);
+    const build = (push: Tracking) =>
+      pushMenuItems({
+        branch: 'topic',
+        tracking: { upstream: 'origin/main', ahead: 1, behind: 4 },
+        push,
+        refs: [
+          ...refs,
+          {
+            kind: 'remote',
+            name: 'origin/topic',
+            commit: topicHash,
+            remote: 'origin',
+          },
+        ],
+        remotes: ['origin'],
+        running: false,
+        onPush: () => undefined,
+        onAskForce: (ask) => asked.push(ask),
+      });
+    const ahead = build({ upstream: 'origin/topic', ahead: 1, behind: 0 });
+    assert.deepStrictEqual(summarize(ahead)[0], {
+      label: strings.remoteMenu.pushNormal,
+      disabled: false,
+    });
+    const [, , lease] = build({
+      upstream: 'origin/topic',
+      ahead: 2,
+      behind: 1,
+    });
+    assert.ok(!('separator' in lease));
+    lease.onClick?.();
+    assert.deepStrictEqual(asked, [
+      {
+        kind: 'forcePush',
+        branch: 'topic',
+        upstream: 'origin/topic',
+        behind: 1,
+        mode: 'force-with-lease',
+        expectedCommit: topicHash,
+      },
+    ]);
+    assert.deepStrictEqual(
+      summarize(build({ upstream: 'origin/topic', gone: true })),
+      [
+        { label: strings.remoteMenu.pushNormal, disabled: false },
+        '-',
+        { label: strings.remoteMenu.forcePush, disabled: true },
+        { label: strings.remoteMenu.forcePushNoLease, disabled: true },
+      ],
+    );
+  });
 });

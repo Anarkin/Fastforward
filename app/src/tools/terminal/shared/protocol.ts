@@ -34,6 +34,7 @@ export const terminalToHostDecoder = tagged(
   'type',
   typed('open', { tab: text(), columns: positiveInt, rows: positiveInt }),
   typed('input', { tab: text(), data: text({ max: maxInputLength }) }),
+  typed('inputBytes', { tab: text(), data: text({ max: maxInputLength }) }),
   typed('resize', { tab: text(), columns: positiveInt, rows: positiveInt }),
   typed('ack', { tab: text(), chars: positiveInt }),
   typed('restart', { tab: text() }),

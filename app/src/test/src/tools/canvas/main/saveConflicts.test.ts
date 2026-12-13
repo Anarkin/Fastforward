@@ -2,7 +2,10 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { strings } from '../../../../../lib/shared/strings';
 import { fakeRecovery } from '../../../../helpers/fakeRecovery';
-import { board, canvas, file, node, tab } from './canvasToolFixtures';
+import { board, canvas, file, node, tab, tick } from './canvasToolFixtures';
+
+const nodesOf = (page: Parameters<typeof board>[0]) =>
+  board(page).board.nodes.map((each) => [each.id, each.y]);
 
 suite('Canvas save conflict and stale recovery protection', () => {
   test('asks before overwriting when a file changes externally while hidden or shown, and supports save-over and reload', async () => {
@@ -362,5 +365,114 @@ suite('Canvas save conflict and stale recovery protection', () => {
         strings.editor.changedOutside(file),
       ],
     );
+  });
+
+  test('follows the file again once the last change made here is undone, as the old canvas stayed and passed for saved', async () => {
+    const files = { [file]: JSON.stringify({ nodes: [node], edges: [] }) };
+    const { tool, page, changed } = canvas(files);
+    await tool.show(page, tab);
+    await tool.receive(page, {
+      type: 'edit',
+      tab: '7',
+      edit: { kind: 'place', boxes: [{ ...node, y: 42 }] },
+    });
+    files[file] = JSON.stringify({
+      nodes: [{ ...node, x: 700, text: 'Theirs' }],
+      edges: [],
+    });
+    await changed(file);
+    await tool.receive(page, { type: 'undo', tab: '7' });
+    await tick();
+    await tick();
+    const shown = page.messages.findLast((each) => each.type === 'board');
+    assert.ok(shown !== undefined && 'board' in shown);
+    assert.deepStrictEqual(
+      shown.board.nodes.map((each) => each.type === 'text' && each.text),
+      ['Theirs'],
+    );
+    assert.strictEqual(tool.unsaved.has(tab), false);
+  });
+
+  test('opens no canvas that is not in UTF-8, as saving it wrote its accented letters over in every node', async () => {
+    const text = JSON.stringify({
+      nodes: [{ ...node, text: 'café' }],
+      edges: [],
+    });
+    const made = canvas({ [file]: text });
+    const access: unknown = Reflect.get(made.tool, 'access');
+    Reflect.set(Object(access), 'readFile', () =>
+      Promise.resolve(Buffer.from(text, 'latin1')),
+    );
+    await made.tool.show(made.page, tab);
+    const shown = made.page.messages.findLast((each) => each.type === 'board');
+    assert.ok(shown !== undefined && 'error' in shown);
+    assert.deepStrictEqual(shown.error, strings.canvas.notUtf8(file));
+  });
+
+  test('keeps a canvas whose file was deleted, shown or hidden, edited before or not, so undo blanked none of it for good and redo still works', async () => {
+    const text = JSON.stringify({ nodes: [node], edges: [] });
+    const move = {
+      type: 'edit',
+      tab: '7',
+      edit: { kind: 'place', boxes: [{ ...node, y: 42 }] },
+    } as const;
+
+    const undoneFiles: Record<string, string> = { [file]: text };
+    const undone = canvas(undoneFiles);
+    await undone.tool.show(undone.page, tab);
+    await undone.tool.receive(undone.page, move);
+    delete undoneFiles[file];
+    await undone.changed(file);
+    await undone.tool.receive(undone.page, { type: 'undo', tab: '7' });
+    await tick();
+    await tick();
+    assert.deepStrictEqual(nodesOf(undone.page), [['a', 0]]);
+    assert.strictEqual(undone.tool.unsaved.has(tab), true);
+    await undone.tool.receive(undone.page, { type: 'redo', tab: '7' });
+    assert.deepStrictEqual(nodesOf(undone.page), [['a', 42]]);
+
+    for (const hidden of [false, true]) {
+      const files: Record<string, string> = { [file]: text };
+      const recovery = fakeRecovery();
+      const clean = canvas(files, {}, [], { saves: 0 }, recovery.recovery);
+      await clean.tool.show(clean.page, tab);
+      if (hidden) {
+        clean.tool.hide(clean.page);
+        delete files[file];
+        await clean.changed(file);
+        assert.deepStrictEqual(clean.notices, []);
+        await clean.tool.show(clean.page, tab);
+      } else {
+        delete files[file];
+        await clean.changed(file);
+      }
+      assert.deepStrictEqual(nodesOf(clean.page), [['a', 0]]);
+      assert.strictEqual(clean.tool.unsaved.has(tab), true);
+      assert.strictEqual(Object.keys(recovery.copies()).length, 1);
+      assert.deepStrictEqual(
+        clean.notices.map((each) => each.message),
+        [strings.canvas.goneOutside(file)],
+      );
+      await clean.tool.receive(clean.page, { type: 'save', tab: '7' });
+      assert.deepStrictEqual(JSON.parse(files[file] ?? '').nodes, [node]);
+      assert.strictEqual(clean.tool.unsaved.has(tab), false);
+    }
+  });
+
+  test('keeps no copy of a canvas whose file was deleted once it is there again, as the next start brought the old one back as unsaved edits', async () => {
+    const files: Record<string, string> = {
+      [file]: JSON.stringify({ nodes: [node], edges: [] }),
+    };
+    const { recovery, copies } = fakeRecovery();
+    const made = canvas(files, {}, [], { saves: 0 }, recovery);
+    await made.tool.show(made.page, tab);
+    delete files[file];
+    await made.changed(file);
+    assert.strictEqual(Object.keys(copies()).length, 1);
+    files[file] = JSON.stringify({ nodes: [{ ...node, y: 99 }], edges: [] });
+    await made.changed(file);
+    assert.deepStrictEqual(nodesOf(made.page), [['a', 99]]);
+    assert.strictEqual(made.tool.unsaved.has(tab), false);
+    assert.deepStrictEqual(copies(), {});
   });
 });

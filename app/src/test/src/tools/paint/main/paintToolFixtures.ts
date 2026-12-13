@@ -28,6 +28,7 @@ export function harness({
   const copied: Uint8Array[] = [];
   const saved = new Map<string, Uint8Array>();
   const disk = new Map<string, Uint8Array>();
+  const watchers = new Map<string, () => void>();
   let clipboardImage:
     | {
         readonly bytes: Uint8Array;
@@ -89,6 +90,10 @@ export function harness({
       });
     },
     exists: (target) => Promise.resolve(disk.has(target)),
+    watch: (target, onChange) => {
+      watchers.set(target, onChange);
+      return () => watchers.delete(target);
+    },
     hiddenParts: () => Promise.resolve([false, false]),
     blankImage: (size) => (size === undefined ? blankBytes : blankOf(size)),
     now: () => now,
@@ -131,6 +136,7 @@ export function harness({
   });
 
   return {
+    touched: (target: string) => watchers.get(target)?.(),
     tool,
     page,
     sent,

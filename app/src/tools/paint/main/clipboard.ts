@@ -203,7 +203,7 @@ export async function copyTabImage({
     if (
       pngOverride !== undefined &&
       pngOverride.byteLength > 0 &&
-      /\.(?:webp|bmp)$/i.test(source)
+      /\.(?:webp|bmp|jpe?g)$/i.test(source)
     ) {
       await access.copyImage(pngOverride, { sanitize: true });
       return true;

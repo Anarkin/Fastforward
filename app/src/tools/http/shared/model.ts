@@ -59,6 +59,7 @@ export type MultipartRow = {
   readonly contentType: string;
   readonly fileName?: string;
   readonly inferFileName?: true;
+  readonly fileVariables?: true;
 };
 
 export type AuthConfig =
@@ -114,6 +115,18 @@ const maxTableRows = 1000;
 
 interface DraftCharBudget {
   chars: number;
+}
+
+export function withoutFile({
+  fileName: _name,
+  inferFileName: _infers,
+  fileVariables: _variables,
+  ...row
+}: MultipartRow): Omit<
+  MultipartRow,
+  'fileName' | 'inferFileName' | 'fileVariables'
+> {
+  return row;
 }
 
 export function emptyRequestDraft(): RequestDraft {
@@ -257,13 +270,14 @@ function boundedString(
 function decodeKeyValueRow(
   value: unknown,
   budget: DraftCharBudget,
+  maxValueLength = maxFieldLength,
 ): KeyValueRow | undefined {
   if (!isRecord(value) || typeof value.enabled !== 'boolean') {
     return undefined;
   }
   const id = boundedString(value.id, 256, budget);
   const name = boundedString(value.name, maxFieldLength, budget);
-  const val = boundedString(value.value, maxFieldLength, budget);
+  const val = boundedString(value.value, maxValueLength, budget);
   if (id === undefined || name === undefined || val === undefined) {
     return undefined;
   }
@@ -295,7 +309,8 @@ function decodeMultipartRow(
     val === undefined ||
     contentType === undefined ||
     (value.fileName !== undefined && fileName === undefined) ||
-    (value.inferFileName !== undefined && value.inferFileName !== true)
+    (value.inferFileName !== undefined && value.inferFileName !== true) ||
+    (value.fileVariables !== undefined && value.fileVariables !== true)
   ) {
     return undefined;
   }
@@ -308,6 +323,7 @@ function decodeMultipartRow(
     contentType,
     ...(fileName !== undefined && { fileName }),
     ...(value.inferFileName === true && { inferFileName: true as const }),
+    ...(value.fileVariables === true && { fileVariables: true as const }),
   };
 }
 
@@ -377,7 +393,7 @@ function decodeBodyConfig(
   }
   const urlencoded: KeyValueRow[] = [];
   for (const row of value.urlencoded) {
-    const decoded = decodeKeyValueRow(row, budget);
+    const decoded = decodeKeyValueRow(row, budget, maxDraftTextLength);
     if (decoded === undefined) {
       return undefined;
     }

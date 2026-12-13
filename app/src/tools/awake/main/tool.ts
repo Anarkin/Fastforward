@@ -35,6 +35,7 @@ export class AwakeTool implements BackgroundTool {
   private stopped = false;
   private active = false;
   private suspended = false;
+  private idleOnWaking: number | undefined;
   private locked = false;
   private inFlight = false;
   private failing = false;
@@ -64,6 +65,7 @@ export class AwakeTool implements BackgroundTool {
         }),
         power.onResume(() => {
           this.suspended = false;
+          this.idleOnWaking = this.access.idleSeconds();
           this.updateTimer();
         }),
         power.onLock(() => {
@@ -139,6 +141,10 @@ export class AwakeTool implements BackgroundTool {
     return false;
   }
 
+  private wokeUnattended(): boolean {
+    return (this.idleOnWaking ?? 0) >= idleThresholdSeconds;
+  }
+
   private clearTimer(): void {
     this.cancel?.();
     this.cancel = undefined;
@@ -181,7 +187,11 @@ export class AwakeTool implements BackgroundTool {
       this.updateTimer();
       return;
     }
-    if (!(this.access.idleSeconds() >= idleThresholdSeconds)) {
+    const idle = this.access.idleSeconds();
+    if (this.idleOnWaking !== undefined && idle < this.idleOnWaking) {
+      this.idleOnWaking = undefined;
+    }
+    if (!(idle >= idleThresholdSeconds) || this.wokeUnattended()) {
       this.failing = false;
       this.updateTimer();
       return;

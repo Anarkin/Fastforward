@@ -1,3 +1,4 @@
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { hasCode } from '../shared/errors';
 import type { Sentence } from '../shared/sentences';
@@ -26,12 +27,37 @@ export function timestampFileName(
   return `${timestampStem(at)}.${extension}`;
 }
 
+const homePrefix = /^~(?=$|[\\/])/;
+
+const driveAlone = /^[a-z]:$/i;
+
+const isDrive = (folder: string) =>
+  process.platform === 'win32' && driveAlone.test(folder);
+
+export function isFullFolder(configured: string): boolean {
+  const trimmed = configured.trim();
+  return (
+    trimmed === '' ||
+    homePrefix.test(trimmed) ||
+    path.isAbsolute(trimmed) ||
+    isDrive(trimmed)
+  );
+}
+
 export function resolvedSaveFolder(
   configured: string,
   defaultDownloads: () => string,
+  home: () => string = os.homedir,
 ): string {
   const trimmed = configured.trim();
-  return trimmed === '' ? defaultDownloads() : path.resolve(trimmed);
+  if (trimmed === '' || !isFullFolder(trimmed)) {
+    return defaultDownloads();
+  }
+  return path.resolve(
+    isDrive(trimmed)
+      ? `${trimmed}\\`
+      : trimmed.replace(homePrefix, () => home()),
+  );
 }
 
 async function defaultExists(candidate: string): Promise<boolean> {
@@ -74,8 +100,15 @@ export interface SaveFolderAccess {
   readonly now?: () => Date;
 }
 
-async function defaultEnsureFolder(folder: string): Promise<void> {
-  await fs.promises.mkdir(folder, { recursive: true });
+export async function madeFolder(folder: string): Promise<void> {
+  try {
+    await fs.promises.mkdir(folder, { recursive: true });
+  } catch (error) {
+    const there = await fs.promises.stat(folder).catch(() => undefined);
+    if (there?.isDirectory() !== true) {
+      throw error;
+    }
+  }
 }
 
 export async function freshSaveFile(
@@ -86,7 +119,7 @@ export async function freshSaveFile(
   const folder = access.saveFolder();
   const exists = access.exists ?? defaultExists;
   try {
-    await (access.ensureFolder ?? defaultEnsureFolder)(folder);
+    await (access.ensureFolder ?? madeFolder)(folder);
     const file = await nextSavePath(folder, extension, {
       ...(access.now !== undefined && { at: access.now() }),
       exists: async (candidate) =>

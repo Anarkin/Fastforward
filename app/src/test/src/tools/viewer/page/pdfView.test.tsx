@@ -71,7 +71,7 @@ async function paned(
     readonly main: Element;
     readonly outside: HTMLInputElement;
     readonly founds: PdfFound[];
-    readonly show: (size: number, query?: string) => void;
+    readonly show: (size: number, query?: string, file?: string) => void;
     readonly leave: () => void;
   }) => Promise<void>,
 ): Promise<void> {
@@ -101,11 +101,12 @@ async function paned(
       main,
       outside,
       founds,
-      show: (size, query = '') =>
+      show: (size, query = '', file = 'book.pdf') =>
         act(() => {
           root.render(
             <PdfPane
-              url="viewed?file=book.pdf"
+              file={file}
+              url={`viewed?file=${file}`}
               size={size}
               query={query}
               options={{ ...plainSearch, wholeWord: true }}
@@ -272,5 +273,22 @@ suite('PDF pane', () => {
       styleLoad.error = undefined;
       process.off('unhandledRejection', onUnhandled);
     }
+  });
+
+  test('opens a PDF written anew where the one before it was left, as one exported again carries another fingerprint and opened at its top, but another PDF at its own place', async () => {
+    const place = { page: 30, left: 0, top: 400 };
+    await paned(async ({ show }) => {
+      show(1);
+      await waitFor(() => openings.length === 1, 'the first opening');
+      const first = openings[0]?.events;
+      assert.strictEqual(await first?.placeOf('one'), undefined);
+      first?.onPlace('one', place);
+      show(2);
+      await waitFor(() => openings.length === 2, 'the PDF written anew');
+      assert.deepStrictEqual(await openings[1]?.events.placeOf('two'), place);
+      show(2, '', 'other.pdf');
+      await waitFor(() => openings.length === 3, 'the other PDF');
+      assert.strictEqual(await openings[2]?.events.placeOf('three'), undefined);
+    });
   });
 });

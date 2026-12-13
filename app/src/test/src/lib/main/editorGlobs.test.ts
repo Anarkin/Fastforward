@@ -61,4 +61,17 @@ suite('EditorConfig globs', () => {
     assert.ok(matches('{{a,b}}.b', '{a}.b'));
     assert.ok(!matches('{{a,b}}.b', 'a.b'));
   });
+
+  test('lets two stars between slashes or at the start match no folder at all too, as EditorConfig does, so the README beside the .editorconfig was trimmed against its rule', () => {
+    assert.ok(matches('**/*.md', 'README.md'));
+    assert.ok(matches('**/*.md', 'docs/deep/a.md'));
+    assert.ok(matches('/**/*.md', 'README.md'));
+    assert.ok(matches('src/**/*.ts', 'src/a.ts'));
+    assert.ok(matches('src/**/*.ts', 'src/deep/er/a.ts'));
+    assert.ok(matches('{src,test}/**/*.ts', 'test/a.ts'));
+    assert.ok(matches('**/src/**/a.ts', 'src/a.ts'));
+    assert.ok(!matches('src/**/*.ts', 'srca.ts'));
+    assert.ok(!matches('src/**/*.ts', 'other/a.ts'));
+    assert.ok(!matches('src**/a.ts', 'srca.ts'));
+  });
 });

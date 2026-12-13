@@ -1,6 +1,11 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { awakeToolOf, type AwakeSystem } from '../../../boot/awakeHost';
+import { EventEmitter } from 'node:events';
+import {
+  awakeToolOf,
+  powerEventsOf,
+  type AwakeSystem,
+} from '../../../boot/awakeHost';
 import { UserSettings } from '../../../shell/main/userSettings';
 import { idleThresholdSeconds } from '../../../tools/awake/main/tool';
 import { defaultSettings } from '../../helpers/fixtures';
@@ -106,5 +111,29 @@ suite('Awake host wiring', () => {
     macTool.start();
     assert.deepStrictEqual(macSystem.promptCalls, [false, true]);
     macTool.quit();
+  });
+
+  test('hears each power event of the system as itself, and no more once stopped', () => {
+    const monitor = new EventEmitter();
+    const events = powerEventsOf(monitor);
+    const heard: string[] = [];
+    const stops = [
+      events.onSuspend(() => heard.push('suspend')),
+      events.onResume(() => heard.push('resume')),
+      events.onLock(() => heard.push('lock-screen')),
+      events.onUnlock(() => heard.push('unlock-screen')),
+    ];
+    const names = ['suspend', 'resume', 'lock-screen', 'unlock-screen'];
+    for (const name of names) {
+      monitor.emit(name);
+    }
+    assert.deepStrictEqual(heard, names);
+    for (const stop of stops) {
+      stop();
+    }
+    for (const name of names) {
+      monitor.emit(name);
+    }
+    assert.deepStrictEqual(heard, names);
   });
 });

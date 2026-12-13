@@ -1,5 +1,11 @@
 import * as assert from 'node:assert';
-import { redo, toggleComment, undo } from '@codemirror/commands';
+import {
+  moveLineDown,
+  moveLineUp,
+  redo,
+  toggleComment,
+  undo,
+} from '@codemirror/commands';
 import {
   Compartment,
   EditorState,
@@ -115,6 +121,12 @@ function commented(state: EditorState): string {
   });
   return done.doc.toString();
 }
+
+const marksOf = (state: EditorState) => ({
+  text: state.doc.toString(),
+  kept: keptSent(state),
+  strays: endingsSent(state.field(endingsField)).strayEndings,
+});
 
 suite('The state of the editor', () => {
   test('keeps the wrapping, the whitespace, the closing of brackets, the marking of occurrences and the language chosen since the editor was made once the main process sends new text, as reopening in another encoding, reading again and a change on disk do', () => {
@@ -419,5 +431,53 @@ suite('The state of the editor', () => {
     assert.notStrictEqual(fixes, undefined);
     const fixed = restored.update(fixes ?? {}).state;
     assert.strictEqual(fixed.doc.toString(), 'untouched  \nline2\n');
+  });
+
+  test('keeps the bytes it could not decode and the line endings apart from the rest as lines move past each other, and once that is undone and done again, as the line nobody edited was saved with other bytes', () => {
+    const text = `one\ncaf${keptPlaceholder}\nthree\nfour`;
+    const kept = [{ at: 7, bytes: [0xe9] }];
+    const strays = [{ at: 8, ending: 'crlf' as const }];
+    const initial = stateOf(
+      shown(text, 0, { keptBytes: kept, strayEndings: strays }),
+      undefined,
+      makeExtensions(),
+    );
+    const down = runCommand(moveLineDown, initial);
+    assert.deepStrictEqual(marksOf(down.state), {
+      text: `caf${keptPlaceholder}\none\nthree\nfour`,
+      kept: [{ at: 3, bytes: [0xe9] }],
+      strays: [{ at: 8, ending: 'crlf' }],
+    });
+    assert.ok(keptRestored(down.transactions));
+    const undone = runCommand(undo, down.state);
+    assert.deepStrictEqual(marksOf(undone.state), { text, kept, strays });
+    assert.deepStrictEqual(
+      marksOf(runCommand(redo, undone.state).state),
+      marksOf(down.state),
+    );
+
+    const onThird = initial.update({ selection: { anchor: 10 } }).state;
+    const up = runCommand(moveLineUp, onThird);
+    assert.deepStrictEqual(marksOf(up.state), {
+      text: `one\nthree\ncaf${keptPlaceholder}\nfour`,
+      kept: [{ at: 13, bytes: [0xe9] }],
+      strays: [{ at: 9, ending: 'crlf' }],
+    });
+
+    const toLast = runCommand(
+      moveLineDown,
+      stateOf(
+        shown(`one\n${keptPlaceholder}`, 0, {
+          keptBytes: [{ at: 4, bytes: [0x80] }],
+        }),
+        undefined,
+        makeExtensions(),
+      ),
+    );
+    assert.deepStrictEqual(marksOf(toLast.state), {
+      text: `${keptPlaceholder}\none`,
+      kept: [{ at: 0, bytes: [0x80] }],
+      strays: [],
+    });
   });
 });

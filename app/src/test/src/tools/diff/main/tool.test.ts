@@ -526,4 +526,72 @@ suite('Diff tool', () => {
       removeFolder(dir);
     }
   });
+
+  test('applies a version chosen while the history of the side is listed again, and numbers each comparison anew, as both were dropped', async () => {
+    const dir = tempFolder('diff-tool-choices');
+    try {
+      const file = path.join(dir, 'a.txt');
+      const copy = path.join(dir, 'copy.txt');
+      fs.writeFileSync(file, 'now\n');
+      fs.writeFileSync(copy, 'before\n');
+      const versions = ['c', 'b', 'a'].map((rev) => ({
+        rev,
+        path: file,
+        date: 0,
+        subject: rev,
+        gone: false,
+      }));
+      let listing: Promise<void> = Promise.resolve();
+      const tool = new DiffTool({
+        log: recordingLog().log,
+        userSettings: new UserSettings(defaultSettings()),
+        run: () => Promise.resolve(''),
+        missingGit: () => Promise.resolve(undefined),
+        versionCopy: () => Promise.resolve({ kind: 'file', file: copy }),
+        fileHistory: async () => {
+          await listing;
+          return { versions, staged: false, changed: true };
+        },
+        decodedCopies: dir,
+        codePage: () => Promise.resolve('utf-8'),
+      });
+      const chosen: (string | undefined)[] = [];
+      tool.attach({
+        ...unattachedShell,
+        holds: () => true,
+        setCompare: (_tab, compared) => chosen.push(compared.oldVersion?.rev),
+      });
+      const { page, messages } = testPage();
+      await tool.show(page, {
+        id: '1',
+        tool: 'diff',
+        compare: { old: file, new: file, oldVersion: { rev: 'c', file } },
+      });
+      const gate = Promise.withResolvers<void>();
+      listing = gate.promise;
+      const choosing = [
+        tool.receive(page, { type: 'chooseVersion', side: 'old', rev: 'b' }),
+      ];
+      await waitFor(() => chosen.length === 1, 'the first choice');
+      choosing.push(
+        tool.receive(page, { type: 'chooseVersion', side: 'old', rev: 'a' }),
+      );
+      await waitFor(() => chosen.length === 2, 'the second choice');
+      gate.resolve();
+      await Promise.all(choosing);
+      assert.deepStrictEqual(chosen, ['b', 'a']);
+
+      const numbers = messages.flatMap((envelope) => {
+        const message: unknown = Reflect.get(Object(envelope), 'message');
+        const compare: unknown = Reflect.get(Object(message), 'compare');
+        return compare === undefined
+          ? []
+          : [Number(Reflect.get(Object(compare), 'version'))];
+      });
+      assert.ok(numbers.length >= 2);
+      assert.strictEqual(new Set(numbers).size, numbers.length);
+    } finally {
+      removeFolder(dir);
+    }
+  });
 });

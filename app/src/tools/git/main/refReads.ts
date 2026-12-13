@@ -159,6 +159,8 @@ function withRemote(ref: RefInfo, remotes: readonly string[]): RefInfo {
   return remote === undefined ? ref : { ...ref, remote };
 }
 
+const pushesAsked = 100;
+
 export function upstreamName(full: string, short: string): string {
   return full.startsWith('refs/remotes/')
     ? full.slice('refs/remotes/'.length)
@@ -171,12 +173,13 @@ async function listRefs(
 ): Promise<{ refs: RefInfo[]; dates: Map<string, number> }> {
   const output = await runGit(gitPath, root, [
     'for-each-ref',
-    '--format=%(refname)%00%(objectname)%00%(objecttype)%00%(*objectname)%00%(*objecttype)%00%(committerdate:unix)%00%(*committerdate:unix)%00%(symref)%00%(upstream)%00%(upstream:short)%00%(upstream:track,nobracket)',
+    '--format=%(refname)%00%(objectname)%00%(objecttype)%00%(*objectname)%00%(*objecttype)%00%(committerdate:unix)%00%(*committerdate:unix)%00%(symref)%00%(upstream)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(push)',
     'refs/heads',
     'refs/remotes',
     'refs/tags',
   ]);
   const dates = new Map<string, number>();
+  const pushed = new Map<string, string>();
   const refs = output.split('\n').flatMap((line): RefInfo[] => {
     const [
       refname,
@@ -190,6 +193,7 @@ async function listRefs(
       upstreamRef,
       upstreamShort,
       track,
+      pushRef,
     ] = splitNul(line);
     if (!refname || !object || (peeled ? peeledType : type) !== 'commit') {
       return [];
@@ -202,6 +206,9 @@ async function listRefs(
         upstreamRef || upstreamShort
           ? upstreamName(upstreamRef ?? '', upstreamShort ?? '')
           : '';
+      if (pushRef && upstreamRef && pushRef !== upstreamRef) {
+        pushed.set(refname, pushRef);
+      }
       return [
         upstream
           ? {
@@ -219,7 +226,43 @@ async function listRefs(
     }
     return [{ kind: 'tag', name: refname.slice('refs/tags/'.length), commit }];
   });
-  return { refs, dates };
+  const pushes = await pushesApart(gitPath, root, pushed);
+  return {
+    refs: refs.map((ref) => {
+      const push = ref.kind === 'branch' ? pushes.get(ref.name) : undefined;
+      return push === undefined ? ref : { ...ref, push };
+    }),
+    dates,
+  };
+}
+
+async function pushesApart(
+  gitPath: string,
+  root: string,
+  pushed: ReadonlyMap<string, string>,
+): Promise<ReadonlyMap<string, Tracking>> {
+  if (pushed.size === 0) {
+    return new Map();
+  }
+  const output = await runGit(gitPath, root, [
+    'for-each-ref',
+    '--format=%(refname)%00%(push:track,nobracket)',
+    ...(pushed.size > pushesAsked ? ['refs/heads'] : pushed.keys()),
+  ]);
+  return new Map(
+    output.split('\n').flatMap((line) => {
+      const [refname = '', track = ''] = splitNul(line);
+      const ref = pushed.get(refname);
+      return ref === undefined
+        ? []
+        : [
+            [
+              refname.slice('refs/heads/'.length),
+              trackingOf(upstreamName(ref, ref), track),
+            ] as const,
+          ];
+    }),
+  );
 }
 
 function trackingOf(upstream: string, track = ''): Tracking {

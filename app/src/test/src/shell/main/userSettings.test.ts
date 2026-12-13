@@ -12,6 +12,11 @@ import { symlinkOrSkip } from '../../../helpers/links';
 
 const defaults = defaultSettings();
 
+const group = (extension: string) => ({
+  extensions: [extension],
+  colors: { light: '#111111', dark: '#eeeeee' },
+});
+
 suite('User settings file', () => {
   let folder: string;
   let file: string;
@@ -525,6 +530,58 @@ suite('User settings file', () => {
     );
     assert.strictEqual(user.reload(), true);
     assert.strictEqual(user.settings.tools.viewer.realSize, true);
+  });
+
+  test('drops no list that has a wrong item as one of it is changed, saying so, until the list is set back to its default, as the defaults shown in its place were saved over all of it', async () => {
+    const wrong = {
+      tools: {
+        commander: {
+          fileColors: [
+            group('a'),
+            { extensions: ['b'], colors: { light: '#111111' } },
+          ],
+          renamePresets: [{ name: 'Mine', wrong: true }],
+        },
+      },
+    };
+    fs.writeFileSync(file, JSON.stringify(wrong));
+    const user = new UserSettings(defaults, file);
+    const keys = ['tools', 'commander', 'fileColors'];
+    const { problems, saving } = user.change([{ keys, value: [group('c')] }]);
+    await saving;
+    assert.deepStrictEqual(problems.map(plainOf), [
+      plainOf(strings.settings.wrongListKept(keys.join('.'))),
+    ]);
+    await assert.rejects(
+      user.setIn('commander', 'renamePresets', []).then(() =>
+        user.setIn('commander', 'bookmarks', ['/a']).then(() => {
+          fs.writeFileSync(
+            file,
+            JSON.stringify({ tools: { commander: { bookmarks: [1] } } }),
+          );
+          user.reload();
+          return user.setIn('commander', 'bookmarks', ['/b']);
+        }),
+      ),
+      /bookmarks/,
+    );
+    assert.deepStrictEqual(written(), {
+      tools: { commander: { bookmarks: [1] } },
+    });
+  });
+
+  test('sets a list with a wrong item back to its default, and then takes another', async () => {
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ tools: { commander: { bookmarks: ['/a', 1] } } }),
+    );
+    const user = new UserSettings(defaults, file);
+    await user.setIn('commander', 'bookmarks', []);
+    assert.deepStrictEqual(written(), {});
+    await user.setIn('commander', 'bookmarks', ['/b']);
+    assert.deepStrictEqual(written(), {
+      tools: { commander: { bookmarks: ['/b'] } },
+    });
   });
 });
 

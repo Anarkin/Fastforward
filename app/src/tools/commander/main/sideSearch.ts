@@ -12,7 +12,7 @@ import {
   type SearchProgress,
 } from '../shared/search';
 import type { RenamePair } from '../shared/changeFiles';
-import { remapRelative } from '../shared/renamePlan';
+import { remapperOf } from '../shared/renamePlan';
 import type { Side } from '../shared/sides';
 import type { CommanderAccess } from './access';
 import { fileContainsText } from './contentSearch';
@@ -339,8 +339,9 @@ export class SideSearch {
       readonly nextKey: string;
       readonly entry: Entry;
     }[] = [];
+    const remap = remapperOf(pairs, platform);
     for (const [key, entry] of search.items) {
-      const nextKey = remapRelative(key, pairs, platform);
+      const nextKey = remap(key);
       if (nextKey !== key) {
         remapped.push({ oldKey: key, nextKey, entry });
       }

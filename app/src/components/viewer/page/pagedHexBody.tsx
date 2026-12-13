@@ -122,8 +122,11 @@ export function PagedByteBody({
     (left: number) => onSidewaysChange({ body, left, column: 0 }),
     [onSidewaysChange, body],
   );
-  const bytes = keptBytes?.version === version ? keptBytes : undefined;
-  const currentBytesVersion = useEffectEvent(() => keptBytes?.version);
+  const bytes =
+    keptBytes?.version === version || viewing.size !== undefined
+      ? keptBytes
+      : undefined;
+  const fresh = bytes?.version === version ? bytes : undefined;
   const rowBytes =
     layout === 'hex' ? hexRowBytes : Math.max(minTextColumns, columns);
   const selectionBody = `${layout} ${rowBytes}`;
@@ -168,27 +171,24 @@ export function PagedByteBody({
   useEffect(() => {
     if (viewing.size !== undefined) {
       requests.restart();
-      if (currentBytesVersion() !== viewing.version) {
-        setBytes(undefined);
-      }
     }
-  }, [requests, viewing, setBytes]);
+  }, [requests, viewing]);
 
   useEffect(() => {
     const wanted = bytesToAsk(
       top,
       screen,
       viewing.size ?? 0,
-      bytes && {
-        start: bytes.start,
-        length: Math.max(bytes.data.length, bytes.asked),
+      fresh && {
+        start: fresh.start,
+        length: Math.max(fresh.data.length, fresh.asked),
       },
       rowBytes,
     );
     if (wanted !== undefined) {
       requests.ask({ ...wanted, version: viewing.version });
     }
-  }, [requests, top, screen, viewing, bytes, rowBytes]);
+  }, [requests, top, screen, viewing, fresh, rowBytes]);
 
   const move = useCallback(
     (by: number) =>
@@ -298,14 +298,17 @@ export function PagedByteBody({
   const { font, onFont, table, widths, dotLook } = useCellFont();
   const marks = new Map<number, readonly FindMark[]>();
   const copies = new Map<number, readonly FindMark[]>();
+  const isRead = (offset: number): boolean =>
+    bytes !== undefined &&
+    offset >= bytes.start &&
+    offset < size &&
+    offset + Math.min(rowBytes, size - offset) <=
+      bytes.start + bytes.data.length;
   const rowAt = (offset: number): ScreenRow => {
-    const from = bytes === undefined ? -1 : offset - bytes.start;
-    const data =
-      bytes !== undefined &&
-      from >= 0 &&
-      from + Math.min(rowBytes, size - offset) <= bytes.data.length
-        ? bytes.data.slice(from, from + rowBytes)
-        : undefined;
+    const from = offset - (bytes?.start ?? 0);
+    const data = isRead(offset)
+      ? bytes?.data.slice(from, from + rowBytes)
+      : undefined;
     const found = data === undefined ? [] : marksOf(offset, data.length);
     const copied =
       data === undefined
@@ -361,11 +364,13 @@ export function PagedByteBody({
       ? rows
       : Array.from(
           { length: Math.ceil(bytes.data.length / rowBytes) },
-          (_, index) => {
-            const offset = bytes.start + index * rowBytes;
-            return rows.find((row) => row.start === offset) ?? rowAt(offset);
-          },
-        );
+          (_, index) => bytes.start + index * rowBytes,
+        )
+          .filter(isRead)
+          .map(
+            (offset) =>
+              rows.find((row) => row.start === offset) ?? rowAt(offset),
+          );
 
   return (
     <ScrollBody
@@ -395,7 +400,7 @@ export function PagedByteBody({
       jumps={jumps}
       error={viewing.error}
       keptLeft={keptLeft}
-      settled={bytes !== undefined}
+      settled={fresh !== undefined}
       onLeft={onLeft}
     >
       {table !== undefined && (
@@ -417,6 +422,10 @@ export function PagedByteBody({
           dotLook={dotLook}
           ahead={noRowsAhead}
           held={held}
+          unread={
+            viewing.size !== undefined &&
+            (bytes === undefined || (held.length === 0 && fresh === undefined))
+          }
           text={undefined}
           onSelected={highlightOccurrences && !finding ? setCopy : noCopy}
           kept={keptSelection}

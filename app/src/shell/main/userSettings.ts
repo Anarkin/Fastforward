@@ -3,7 +3,7 @@ import { hasCode, messageOf } from '../../lib/shared/errors';
 import { ownPropertyOf } from '../../lib/shared/objects';
 import { toolSettingProblems } from '../shared/tools';
 import { strings } from '../../lib/shared/strings';
-import type { Sentence } from '../../lib/shared/sentences';
+import { plainOf, type Sentence } from '../../lib/shared/sentences';
 import type { Shape } from '../../lib/shared/shapes';
 import type { TextView } from '../shared/views';
 import { isObject, type JsonObject } from '../../lib/main/json';
@@ -28,6 +28,7 @@ export interface KnownSetting extends SettingValue {
 
 export interface SettingsChange {
   readonly problems: readonly Sentence[];
+  readonly kept?: Sentence;
   readonly saving: Promise<void>;
 }
 
@@ -183,7 +184,20 @@ export class UserSettings {
   }
 
   private update(keys: readonly string[], value: unknown): Promise<void> {
-    return this.change([{ keys, value }]).saving;
+    const { kept, saving } = this.change([{ keys, value }]);
+    return kept === undefined
+      ? saving
+      : Promise.reject(new Error(plainOf(kept)));
+  }
+
+  private wrongListAt({ keys, value }: SettingValue): Sentence | undefined {
+    const written = valueAt(this.written, keys);
+    return Array.isArray(written) &&
+      written.length > 0 &&
+      !same(value, valueAt(this.base, keys)) &&
+      this.problemsAt(keys).length > 0
+      ? strings.settings.wrongListKept(keys.join('.'))
+      : undefined;
   }
 
   change(changes: readonly SettingValue[]): SettingsChange {
@@ -200,6 +214,12 @@ export class UserSettings {
     }
     if (changes.length === 0 || problems.length > 0) {
       return { problems, saving: Promise.resolve() };
+    }
+    const kept = changes
+      .map((each) => this.wrongListAt(each))
+      .find((each) => each !== undefined);
+    if (kept !== undefined) {
+      return { problems: [kept], kept, saving: Promise.resolve() };
     }
     const { broken, issues } = this;
     this.take(this.withSettings(this.written, changes));

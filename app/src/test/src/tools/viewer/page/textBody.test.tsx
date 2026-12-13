@@ -71,6 +71,7 @@ async function viewing(
     readonly lead: () => string | undefined;
     readonly rest: () => Promise<void>;
     readonly error: () => string | undefined;
+    readonly rows: () => string | null | undefined;
   }) => Promise<void>,
   from = 0,
 ): Promise<void> {
@@ -190,6 +191,7 @@ async function viewing(
           await new Promise((resolve) => setTimeout(resolve, 400));
         }),
       error: () => main.querySelector('.viewer-error')?.textContent,
+      rows: () => main.querySelector('[data-rows]')?.getAttribute('data-rows'),
     });
     await act(async () => root.unmount());
   } finally {
@@ -384,6 +386,40 @@ suite('Text of a viewed file', () => {
       await answerAll(evenLines);
 
       assert.strictEqual(place(), page * 4 * 10);
+    });
+  });
+
+  test('goes on showing the rows it has once the file changes until the new ones are read, as each line added to a log blinked the text away and dropped what was selected', async () => {
+    await viewing(async ({ show, asked, answerAll, press, place, rows }) => {
+      await show('1');
+      await answerAll(evenLines);
+      const drawn = rows();
+      assert.ok(drawn);
+
+      await show('2');
+      assert.ok(asked().length > 0);
+      assert.strictEqual(rows(), drawn);
+
+      await press('PageDown');
+      assert.strictEqual(place(), page * 10);
+      await answerAll(evenLines);
+      assert.strictEqual(place(), page * 10);
+      assert.strictEqual(rows(), drawn);
+    });
+  });
+
+  test('asks for no more rows than it may on a screen of more than 333 rows, as it got none and stayed empty', async () => {
+    await viewing(async ({ show, asked, resize, answerAll, rows }) => {
+      await resize(600);
+      await show('1');
+      for (const ask of asked()) {
+        assert.ok(
+          Math.max(ask.before, ask.after, ask.least) <= maxRowsAsked,
+          JSON.stringify(ask),
+        );
+      }
+      await answerAll(evenLines);
+      assert.ok(rows());
     });
   });
 });

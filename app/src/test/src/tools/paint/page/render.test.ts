@@ -265,13 +265,15 @@ suite('Paint Canvas 2D renderer helpers', () => {
 
     assert.strictEqual(needsPngTranscode('/a/b.webp', false), true);
     assert.strictEqual(needsPngTranscode('/a/b.bmp', false), true);
+    assert.strictEqual(needsPngTranscode('/a/b.JPG', false), true);
+    assert.strictEqual(needsPngTranscode('/a/b.jpeg', false), true);
     assert.strictEqual(needsPngTranscode('/a/b.png', false), false);
     assert.strictEqual(needsPngTranscode('/a/b.bmp', true), false);
   });
 
   test('encodes uncompressed bottom-up 32-bit BGRA BMP files and rejects invalid sizes', () => {
     const rgba = new Uint8Array([
-      255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 255, 10, 20, 30, 40,
+      255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 10, 20, 30, 255,
     ]);
     const bmp = encodeBmp(2, 2, rgba);
     assert.strictEqual(bmp.byteLength, 54 + 16);
@@ -285,11 +287,11 @@ suite('Paint Canvas 2D renderer helpers', () => {
     assert.strictEqual(view.getUint16(28, true), 32);
     assert.deepStrictEqual(
       [...bmp.subarray(54, 62)],
-      [255, 0, 0, 255, 30, 20, 10, 40],
+      [255, 0, 0, 255, 30, 20, 10, 255],
     );
     assert.deepStrictEqual(
       [...bmp.subarray(62, 70)],
-      [0, 0, 255, 255, 0, 255, 0, 128],
+      [0, 0, 255, 255, 0, 255, 0, 255],
     );
     assert.throws(() => encodeBmp(0, 2, rgba));
     assert.throws(() => encodeBmp(2, 2, new Uint8Array(4)));

@@ -225,6 +225,7 @@ export async function postTabPainting({
   servedBases,
   revisions,
   lastVersions,
+  onDisk,
   paintTabOf,
   captureDisplayPath,
   page,
@@ -240,6 +241,7 @@ export async function postTabPainting({
   readonly servedBases: ServedBaseCache;
   readonly revisions: Map<string, number>;
   readonly lastVersions: Map<string, string>;
+  readonly onDisk: Map<string, string>;
   readonly paintTabOf: (tabId: string) => Tab | undefined;
   readonly captureDisplayPath: (capture: HeldCapture) => string;
   readonly page: Page;
@@ -347,28 +349,28 @@ export async function postTabPainting({
       return;
     }
     const existing = sessions.get(tabId);
-    if (fromWatch && existing !== undefined) {
-      if (
-        existing.lastSavedVersion !== undefined &&
-        stats.version === existing.lastSavedVersion
-      ) {
+    const known = onDisk.get(tabId);
+    if (fromWatch && existing !== undefined && known === stats.version) {
+      return;
+    }
+    const changed = known !== undefined && known !== stats.version;
+    if (existing !== undefined && sessions.isDirty(tabId)) {
+      if (changed && existing.warnedExternalVersion !== stats.version) {
+        existing.warnedExternalVersion = stats.version;
+        shell.notice(page, {
+          level: 'info',
+          message: strings.editor.changedOutside(file),
+        });
+      }
+      if (fromWatch) {
         return;
       }
-      if (sessions.isDirty(tabId)) {
-        if (existing.warnedExternalVersion !== stats.version) {
-          existing.warnedExternalVersion = stats.version;
-          shell.notice(page, {
-            level: 'info',
-            message: strings.editor.changedOutside(file),
-          });
-        }
-        return;
+    } else {
+      if ((fromWatch && known !== stats.version) || changed || refresh) {
+        servedBases.delete(tabId);
+        sessions.delete(tabId);
       }
-      servedBases.delete(tabId);
-      sessions.delete(tabId);
-    } else if (refresh && !sessions.isDirty(tabId)) {
-      servedBases.delete(tabId);
-      sessions.delete(tabId);
+      onDisk.set(tabId, stats.version);
     }
     const session = sessions.get(tabId);
     const version =
@@ -399,6 +401,7 @@ export async function postTabPainting({
       if (keepDirty(hidden, 'unreadable')) {
         return;
       }
+      onDisk.delete(tabId);
       postTool.paint(page, {
         type: 'painting',
         tab: tabId,

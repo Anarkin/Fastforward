@@ -128,6 +128,33 @@ async function copyStream(from: string, to: string): Promise<void> {
   }
 }
 
+export function attributesIn(file: string): number | undefined {
+  const attributes = Number(
+    windowsApi()?.getFileAttributes(path.toNamespacedPath(file)) ??
+      invalidAttributes,
+  );
+  return attributes === invalidAttributes
+    ? undefined
+    : attributes & preservedAttributes;
+}
+
+export function keepAttributes(
+  target: string,
+  attributes: number | undefined,
+): void {
+  const api = windowsApi();
+  const now = Number(
+    api?.getFileAttributes(path.toNamespacedPath(target)) ?? invalidAttributes,
+  );
+  if (attributes === undefined || now === invalidAttributes) {
+    return;
+  }
+  const next = (now & ~preservedAttributes) | attributes;
+  if (next !== now) {
+    api?.setFileAttributes(path.toNamespacedPath(target), next);
+  }
+}
+
 export async function copyWindowsMetadata(
   source: string,
   target: string,
@@ -148,21 +175,5 @@ export async function copyWindowsMetadata(
       await copyStream(`${source}${stream}`, `${target}${stream}`);
     }
   }
-  const sourceAttributes = Number(
-    api.getFileAttributes(path.toNamespacedPath(source)),
-  );
-  const targetAttributes = Number(
-    api.getFileAttributes(path.toNamespacedPath(target)),
-  );
-  if (
-    sourceAttributes !== invalidAttributes &&
-    targetAttributes !== invalidAttributes
-  ) {
-    const nextAttributes =
-      (targetAttributes & ~preservedAttributes) |
-      (sourceAttributes & preservedAttributes);
-    if (nextAttributes !== targetAttributes) {
-      api.setFileAttributes(path.toNamespacedPath(target), nextAttributes);
-    }
-  }
+  keepAttributes(target, attributesIn(source));
 }

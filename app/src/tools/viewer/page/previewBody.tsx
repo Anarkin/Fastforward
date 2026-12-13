@@ -268,6 +268,7 @@ export function PreviewBody({
     return (
       <div className="column-body viewer-body viewer-pdf">
         <PdfPane
+          file={`${viewing.tab} ${file}`}
           url={previewUrl(viewing, file)}
           size={viewing.size}
           query={pdf.query}

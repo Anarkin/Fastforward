@@ -113,4 +113,15 @@ suite('What the editor fixes as it saves', () => {
     assert.strictEqual(state.doc.toString(), 'xone\ntwo');
     assert.strictEqual(state.field(sinceSavedField).empty, false);
   });
+
+  test('leaves the line after whole lines put before it as it was read, as it lost the spaces that break a line of Markdown', () => {
+    const { apply, save, at } = editing('top\nhard break  \nend\n', {
+      trimTrailingWhitespace: true,
+    });
+    apply({ changes: { from: at('hard'), insert: 'pasted  \nmore\t\n' } });
+    assert.strictEqual(save(), 'top\npasted\nmore\nhard break  \nend\n');
+    const split = editing('some words  \n', { trimTrailingWhitespace: true });
+    split.apply({ changes: { from: split.at('words'), insert: '\n' } });
+    assert.strictEqual(split.save(), 'some\nwords\n');
+  });
 });

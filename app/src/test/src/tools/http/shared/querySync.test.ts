@@ -1,5 +1,5 @@
 import * as assert from 'node:assert';
-import { suite, test } from 'vitest';
+import { suite, test, vi } from 'vitest';
 import type { KeyValueRow } from '../../../../../tools/http/shared/model';
 import {
   paramsFromUrl,
@@ -88,5 +88,16 @@ suite('HTTP URL and query parameter sync', () => {
         { name: 'ok', value: '1' },
       ],
     );
+  });
+
+  test('gives rows ids no other load of a page gives, as the rows outlive the page and a file chosen for a new one took the place of another too', async () => {
+    const { nextRowId: here } =
+      await import('../../../../../tools/http/shared/querySync');
+    vi.resetModules();
+    const { nextRowId: reloaded } =
+      await import('../../../../../tools/http/shared/querySync');
+    const before = new Set(Array.from({ length: 50 }, () => here('row')));
+    const after = Array.from({ length: 50 }, () => reloaded('row'));
+    assert.strictEqual(new Set([...before, ...after]).size, 100);
   });
 });

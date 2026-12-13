@@ -156,7 +156,7 @@ suite('App settings tool', () => {
     await row('cursor.width').locator('.prompt-problem').waitFor();
     assert.match(
       (await row('cursor.width').locator('.setting-value').textContent()) ?? '',
-      /between 1 and 16.*Not saved/,
+      /between 1 and 10.*Not saved/,
     );
     assert.deepStrictEqual(saved(), {});
     await row('cursor.width').locator('.setting-reset button').click();
@@ -267,5 +267,24 @@ suite('App settings tool', () => {
     await writeWhole(settingsFile, '{}');
     await page.getByText(words.broken).waitFor({ state: 'detached' });
     assert.ok(await field('text.wordWrap').isEnabled());
+  });
+
+  test('marks a section that has a changed setting right after its name, rather than at the far side of the menu', async () => {
+    await writeWhole(settingsFile, '{ "cursor": { "width": 3 } }');
+    const section = page.locator('.settings-section', {
+      has: page.locator('.setting-mark.changed'),
+    });
+    await section.waitFor();
+    const [name, mark] = await Promise.all(
+      ['.settings-section-name', '.setting-mark'].map((part) =>
+        section.locator(part).boundingBox(),
+      ),
+    );
+    assert.strictEqual(
+      await section.locator('.settings-section-name').textContent(),
+      'cursor',
+    );
+    assert.ok(name && mark);
+    assert.ok(Math.abs(mark.x - (name.x + name.width) - 4) < 1);
   });
 });

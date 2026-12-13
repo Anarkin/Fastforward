@@ -5,7 +5,6 @@ import { ConfirmPopup } from '../../../lib/page/confirmPopup';
 import { useRestore } from '../../../lib/page/restore';
 import { SearchBar } from '../../../lib/page/searchBar';
 import { keyPressed, modalOpen, useBinding } from '../../../lib/page/shortcuts';
-import { StatusLine } from '../../../lib/page/statusLine';
 import { labelTip } from '../../../lib/page/tips';
 import { Toolbar } from '../../../lib/page/toolbar';
 import { focusBack, useFocusKeeper } from '../../../lib/page/viewFocus';
@@ -19,6 +18,7 @@ import { ListView } from './listView';
 import { SectionNav } from './sectionNav';
 import { isChanged, sectionsOf } from './sections';
 import { shownView } from './state';
+import { SettingsStatus } from './status';
 import {
   createSettingsStore,
   SettingsStore,
@@ -173,17 +173,7 @@ function SettingsPage() {
             onOpen={(section) => want({ section })}
           />
         </section>
-        <Column
-          status={
-            <StatusLine>
-              {listed !== undefined &&
-                words.changedCount(
-                  listed.settings.filter(isChanged).length,
-                  listed.settings.length,
-                )}
-            </StatusLine>
-          }
-        >
+        <Column status={<SettingsStatus />}>
           <ListView sections={sections} filter={filter} />
         </Column>
       </div>

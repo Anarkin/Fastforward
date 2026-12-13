@@ -1,9 +1,6 @@
 import * as path from 'node:path';
-import { randomBytes } from 'node:crypto';
-import type { RecoveryCopies } from '../../../lib/main/recoveryCopies';
-import type { SaveFolderAccess } from '../../../lib/main/saveFolder';
 import { openFreshFile } from '../../../shell/main/freshFiles';
-import { realTimer, type Timer } from '../../../lib/main/timer';
+import { realTimer } from '../../../lib/main/timer';
 import { strings } from '../../../lib/shared/strings';
 import {
   postTool,
@@ -23,6 +20,13 @@ import {
   type NodeFile,
 } from '../shared/protocol';
 import { dropOf, pointsElsewhere } from './edits';
+import { hexId, typedNodesWait, type CanvasAccess } from './access';
+import {
+  tellChangedOutside,
+  tellGone,
+  tellOpenedNotices,
+  tellSkipped,
+} from './boardNotices';
 import { fileIn, nodeFilesOf, vaultOf, type FileAccess } from './nodeFiles';
 import {
   applyRecoveredBoard,
@@ -30,6 +34,7 @@ import {
   hasRecoveredBoard,
   keepBoardCopy,
   markBoardAsOnDisk,
+  markBoardGone,
   markBoardOutside,
   markBoardSaved,
   needsOverwriteApproval,
@@ -41,27 +46,7 @@ import {
 } from './recovery';
 import { TitleCache } from './titleCache';
 
-export interface CanvasAccess extends SaveFolderAccess {
-  readonly sizeOf: (file: string) => Promise<number>;
-  readonly readFile: (file: string) => Promise<Buffer>;
-  readonly saveFile: (file: string, bytes: Uint8Array) => Promise<unknown>;
-  readonly stampOf?: (file: string) => Promise<string | undefined>;
-  readonly showsGrid?: () => boolean;
-  readonly saveShowGrid?: (shown: boolean) => Promise<void>;
-  readonly readOnly?: (error: unknown) => boolean;
-  readonly newId?: () => string;
-  readonly watch?: (file: string, onChange: () => void) => () => void;
-  readonly titleOf?: (url: string) => Promise<string | undefined>;
-  readonly files?: FileAccess;
-  readonly recovery?: RecoveryCopies;
-  readonly timer?: Timer;
-}
-
-const typedNodesWait = 500;
-
 export const maxBoardBytes = 50 * 1024 * 1024;
-
-const hexId = () => randomBytes(8).toString('hex');
 
 export class CanvasTool implements Tool {
   readonly viewVersion = viewVersion;
@@ -112,7 +97,7 @@ export class CanvasTool implements Tool {
     if (kept?.file === file && kept.board.changed()) {
       this.postBoard(page, tab.id);
       this.postNodes(page, tab.id);
-      this.tellOpenedNotices(page, kept);
+      tellOpenedNotices(this.shell, page, kept);
       await this.inTurn(tab.id, () => this.changedOutside(tab.id, file));
       return;
     }
@@ -125,13 +110,19 @@ export class CanvasTool implements Tool {
         return;
       }
       const current = this.held.get(tab.id);
+      const isGone = 'held' in read && read.held.made;
       if (
         current?.file === file &&
         (current.board.changed() ||
+          isGone ||
           ('held' in read &&
             read.held.stamp === current.stamp &&
             read.held.board.text() === current.board.text()))
       ) {
+        if (isGone && !current.board.changed()) {
+          this.gone(tab.id, current);
+        }
+        tellOpenedNotices(this.shell, page, current);
         this.postBoard(page, tab.id);
         this.postNodes(page, tab.id);
         if ('held' in read && !current.board.changed()) {
@@ -169,7 +160,7 @@ export class CanvasTool implements Tool {
         this.shell.postTabs(page);
       }
       if (brought) {
-        this.tellOpenedNotices(page, read.held);
+        tellOpenedNotices(this.shell, page, read.held);
       }
       this.tellSkipped(page, tab.id, read.skipped);
     });
@@ -179,10 +170,7 @@ export class CanvasTool implements Tool {
     const file = this.held.get(tab)?.file;
     if (file !== undefined && skipped > 0 && !this.toldSkipped.has(tab)) {
       this.toldSkipped.add(tab);
-      this.shell.notice(page, {
-        level: 'info',
-        message: strings.canvas.skipped(file, skipped),
-      });
+      tellSkipped(this.shell, page, file, skipped);
     }
   }
 
@@ -298,26 +286,30 @@ export class CanvasTool implements Tool {
       .map(([page]) => page);
   }
 
-  private tellChangedOutside(pages: readonly Page[], file: string): void {
-    for (const page of pages) {
-      this.shell.notice(page, {
-        level: 'info',
-        message: strings.editor.changedOutside(file),
-      });
+  private followAgain(tab: string, held: HeldBoard): void {
+    if (held.outside && !held.board.changed()) {
+      void this.inTurn(tab, () => this.changedOutside(tab, held.file));
     }
   }
 
-  private tellOpenedNotices(page: Page, held: HeldBoard): void {
-    if (held.recovered === true) {
-      held.recovered = false;
-      this.shell.notice(page, {
-        level: 'info',
-        message: strings.editor.recovered(held.file),
-      });
+  private gone(tab: string, held: HeldBoard): void {
+    if (!markBoardGone(held)) {
+      return;
     }
-    if (held.untoldOutside === true) {
-      held.untoldOutside = false;
-      this.tellChangedOutside([page], held.file);
+    const pages = this.pagesShowing(tab);
+    this.remember(tab, held);
+    for (const page of pages) {
+      this.postBoard(page, tab);
+    }
+    tellGone(this.shell, pages, held);
+    this.postTabsOf(tab);
+  }
+
+  private postTabsOf(tab: string): void {
+    for (const page of this.shell.pages()) {
+      if (this.shell.holds(page, tab)) {
+        this.shell.postTabs(page);
+      }
     }
   }
 
@@ -340,8 +332,12 @@ export class CanvasTool implements Tool {
         return;
       }
       if (markBoardOutside(held, currentStamp, pages.length > 0)) {
-        this.tellChangedOutside(pages, file);
+        tellChangedOutside(this.shell, pages, file);
       }
+      return;
+    }
+    if (read.held.made && !held.board.changed()) {
+      this.gone(tab, held);
       return;
     }
     if (read.held.stamp === held.stamp) {
@@ -350,22 +346,19 @@ export class CanvasTool implements Tool {
     }
     if (held.board.changed()) {
       if (markBoardOutside(held, read.held.stamp, pages.length > 0)) {
-        this.tellChangedOutside(pages, file);
+        tellChangedOutside(this.shell, pages, file);
       }
       return;
     }
     this.held.set(tab, read.held);
+    this.remember(tab, read.held);
     for (const page of pages) {
       this.postBoard(page, tab, { reloaded: true });
       this.postNodes(page, tab);
       this.tellSkipped(page, tab, read.skipped);
     }
     if (read.held.made !== held.made) {
-      for (const page of this.shell.pages()) {
-        if (this.shell.holds(page, tab)) {
-          this.shell.postTabs(page);
-        }
-      }
+      this.postTabsOf(tab);
     }
   }
 
@@ -473,12 +466,14 @@ export class CanvasTool implements Tool {
         if (held.board.undo()) {
           this.postBoard(page, tab);
           this.postNodes(page, tab);
+          this.followAgain(tab, held);
         }
         break;
       case 'redo':
         if (held.board.redo()) {
           this.postBoard(page, tab);
           this.postNodes(page, tab);
+          this.followAgain(tab, held);
         }
         break;
       case 'save':
@@ -594,6 +589,10 @@ export class CanvasTool implements Tool {
         this.shell.notice(page, { level: 'error', message: read.error });
         return;
       }
+      if (read.held.made) {
+        this.gone(tab, held);
+        return;
+      }
       this.held.set(tab, read.held);
       this.remember(tab, read.held);
       for (const shownPage of this.pagesShowing(tab)) {
@@ -702,8 +701,10 @@ export class CanvasTool implements Tool {
     }
     markBoardSaved(held, checkpoint, bytes);
     this.remember(tab, held);
-    this.postBoard(page, tab);
-    this.shell.postTabs(page);
+    for (const shown of this.pagesShowing(tab)) {
+      this.postBoard(shown, tab);
+    }
+    this.postTabsOf(tab);
     return true;
   }
 
@@ -712,17 +713,13 @@ export class CanvasTool implements Tool {
   }
 
   names(tabs: readonly Tab[]): ReadonlyMap<string, TabName> {
-    const shown = new Map<string, TabName>();
-    for (const tab of tabs) {
-      if (tab.root !== undefined) {
-        const name = path.basename(tab.root);
-        shown.set(
-          tab.id,
-          this.unsaved.has(tab) ? { name, unsaved: true } : { name },
-        );
-      }
-    }
-    return shown;
+    return new Map(
+      tabs.flatMap(({ id, root }, at): [string, TabName][] => {
+        const name = root && path.basename(root);
+        const unsaved = this.unsaved.has(tabs[at]);
+        return name ? [[id, unsaved ? { name, unsaved } : { name }]] : [];
+      }),
+    );
   }
 
   readonly unsaved: ToolUnsaved = {

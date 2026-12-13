@@ -10,6 +10,12 @@ import {
 import { folderKey } from '../shared/paths';
 import type { Side } from '../shared/sides';
 import { archiveJob } from './archiveJobs';
+import {
+  arrivingBranch,
+  arrivingFromDisk,
+  otherKindIn,
+  type OtherKind,
+} from './archiveKinds';
 import { copiedBetween } from './betweenArchives';
 import { unpackingFirst } from './unpacking';
 import { reasonOf } from '../../../lib/main/reasons';
@@ -142,6 +148,22 @@ export class ArchiveTransferCommands {
     );
     if (clashing.length > 0 && existing !== 'replace' && existing !== 'skip') {
       this.askExisting(page, shown, other, names, move, clashing);
+      return;
+    }
+    if (
+      existing === 'replace' &&
+      this.refusesKind(
+        page,
+        await otherKindIn(
+          archive.tree,
+          inner,
+          await arrivingFromDisk(
+            clashing.map((name) => path.join(shown.pane.folder, name)),
+          ),
+          platform,
+        ),
+      )
+    ) {
       return;
     }
     const kept =
@@ -282,6 +304,20 @@ export class ArchiveTransferCommands {
     );
     if (clashing.length > 0 && existing !== 'replace' && existing !== 'skip') {
       this.askExisting(page, shown, other, names, move, clashing);
+      return;
+    }
+    if (
+      existing === 'replace' &&
+      this.refusesKind(
+        page,
+        await otherKindIn(
+          into.archive.tree,
+          into.inner,
+          branchesNamed(from.archive, from.inner, clashing).map(arrivingBranch),
+          platform,
+        ),
+      )
+    ) {
       return;
     }
     const kept =
@@ -442,6 +478,17 @@ export class ArchiveTransferCommands {
         this.access.connectTransfer,
       ),
     );
+  }
+
+  private refusesKind(page: Page, other: OtherKind | undefined): boolean {
+    if (other === undefined) {
+      return false;
+    }
+    this.host.refuse(
+      page,
+      strings.commander.otherKindInArchive(other.item, other.folderThere),
+    );
+    return true;
   }
 
   private askExisting(

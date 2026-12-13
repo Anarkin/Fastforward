@@ -329,7 +329,7 @@ suite('Git tool history edge cases, config overrides, and submodules', () => {
       takeErrorsLogged(
         logged,
         /Merging ff-side failed/,
-        /overwritten by merge/,
+        /which git ignores here/,
       );
     }
   });

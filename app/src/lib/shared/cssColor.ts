@@ -1,3 +1,5 @@
+import { parsedLab } from './labColor';
+
 export type Rgba = readonly [number, number, number, number];
 
 const transparent: Rgba = [0, 0, 0, 0];
@@ -180,7 +182,7 @@ export function tryParsedColor(css: string): Rgba | undefined {
   if (space !== null) {
     return parsedSpace(space[1]);
   }
-  return undefined;
+  return parsedLab(text);
 }
 
 export function parsedColor(css: string): Rgba {

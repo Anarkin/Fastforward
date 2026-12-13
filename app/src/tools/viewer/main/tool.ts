@@ -108,6 +108,7 @@ export class ViewerTool implements Tool {
       editTabSizeSource: (page, tab) => this.editTabSizeSource(page, tab),
       chooseVersion: (page, tab, rev) => this.chooseVersion(page, tab, rev),
       compareVersions: (page, tab) => this.compareVersions(page, tab),
+      refresh: (page, tab) => this.refresh(page, tab),
       copyWhole: (page, as, encoding) => this.copyWhole(page, as, encoding),
     });
     this.serving = new Serving(
@@ -133,7 +134,7 @@ export class ViewerTool implements Tool {
     if (tab.root === undefined) {
       return;
     }
-    const showing: Showing = { tab: tab.id, viewingsAsked: 0 };
+    const showing: Showing = { tab: tab.id };
     this.pages.shown.set(page, showing);
     if (tab.version === undefined || this.copyFileOf(tab) === undefined) {
       this.copies.delete(tab.id);
@@ -234,6 +235,19 @@ export class ViewerTool implements Tool {
       changed: history.changed,
       onDisk,
     });
+  }
+
+  private async refresh(page: Page, id: string): Promise<void> {
+    const showing = this.pages.shown.get(page);
+    if (showing?.tab !== id) {
+      return;
+    }
+    const tab = this.shell.tabs().find((each) => each.id === id);
+    if (tab?.version === undefined) {
+      showing.following?.refresh();
+    } else {
+      await this.show(page, tab);
+    }
   }
 
   private compareVersions(page: Page, id: string): Promise<void> {

@@ -10,6 +10,7 @@ import type { PackPlan } from '../../../../../tools/commander/main/archiveReader
 import { copiedBetween } from '../../../../../tools/commander/main/betweenArchives';
 import type { PackFormat } from '../../../../../tools/commander/shared/packing';
 import { plainOf } from '../../../../../lib/shared/sentences';
+import { strings } from '../../../../../lib/shared/strings';
 import {
   reader,
   madeTree,
@@ -244,6 +245,43 @@ suite('Archives packed, changed and taken out again', () => {
             ]),
           ),
         ),
+      );
+    });
+
+    test('refuses to move a folder onto its own parent of the same name within one archive, as what was added there was deleted with it, but copies it there', async () => {
+      const wrapped = at('wrapped');
+      const inner = path.join(wrapped, 'site', 'site', 'site');
+      fs.mkdirSync(inner, { recursive: true });
+      fs.writeFileSync(path.join(inner, 'settings.py'), 'settings');
+      fs.writeFileSync(path.join(inner, '..', 'manage.py'), 'manage');
+      await packedFine(
+        plan('wrapped.zip', 'zip', { folder: wrapped, items: ['site'] }),
+      );
+      const file = at('wrapped.zip');
+      const before = fs.readFileSync(file);
+      const moved = await between(file, ['site'], file, [], {
+        fromInner: ['site'],
+        move: true,
+      });
+      assert.deepStrictEqual(moved, {
+        kind: 'refused',
+        reason: strings.commander.movedOntoItself,
+      });
+      assert.ok(before.equals(fs.readFileSync(file)));
+      assert.deepStrictEqual(
+        await between(file, ['site'], file, [], { fromInner: ['site'] }),
+        { kind: 'packed' },
+      );
+      assert.deepStrictEqual(
+        [...(await takenOut(file)).keys()].filter((each) =>
+          each.endsWith('.py'),
+        ),
+        [
+          'site/manage.py',
+          'site/site/manage.py',
+          'site/site/settings.py',
+          'site/site/site/settings.py',
+        ],
       );
     });
   });

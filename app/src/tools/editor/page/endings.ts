@@ -38,7 +38,9 @@ interface SentEndings {
 
 const setEndings = StateEffect.define<SentEndings>();
 
-const restoredStrays = StateEffect.define<readonly DroppedMark<EndingMark>[]>({
+export const restoredStrays = StateEffect.define<
+  readonly DroppedMark<EndingMark>[]
+>({
   map: droppedMapped,
 });
 

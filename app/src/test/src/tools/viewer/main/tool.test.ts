@@ -366,12 +366,29 @@ suite('Viewer tool', () => {
     const notes = path.join(opened, 'notes.txt');
     const badge = 'https://example.com/badge.png?a=1&b=2';
     const spaced = 'https://example.com/my%20logo.png';
+    const mixed = [
+      'https://example.com/badge/python-3.9%20%7C%203.10-blue',
+      'https://example.com/badge/build-%E2%9C%93%20passing',
+      'https://example.com/a_b.png',
+      'https://xn--bcher-kva.example/x.png',
+      'https://example.com/100%25.png',
+    ];
     const utf16Badge = 'https://example.com/utf16.png';
     const versionBadge = 'https://example.com/old.png';
     const other = 'https://example.com/other.png';
     fs.writeFileSync(
       readme,
-      `# Demo\n<img src="https://example.com/badge.png?a=1&amp;b=2">\n![logo](<https://example.com/my logo.png>)\n`,
+      [
+        '# Demo',
+        '<img src="https://example.com/badge.png?a=1&amp;b=2">',
+        '![logo](<https://example.com/my logo.png>)',
+        '![a](https://example.com/badge/python-3.9%20|%203.10-blue)',
+        '![b](https://example.com/badge/build-✓%20passing)',
+        '![c](https://example.com/a\\_b.png)',
+        '![d](https://bücher.example/x.png)',
+        '![e](https://example.com/100%.png)',
+        '',
+      ].join('\n'),
     );
     fs.writeFileSync(
       utf16,
@@ -423,6 +440,7 @@ suite('Viewer tool', () => {
     for (const [tabId, address] of [
       ['1', badge],
       ['1', spaced],
+      ...mixed.map((each) => ['1', each] as const),
       ['3', utf16Badge],
       ['4', versionBadge],
     ] as const) {
@@ -431,7 +449,13 @@ suite('Viewer tool', () => {
       );
       assert.strictEqual(allowed.status, 200, address);
     }
-    assert.deepStrictEqual(fetched, [badge, spaced, utf16Badge, versionBadge]);
+    assert.deepStrictEqual(fetched, [
+      badge,
+      spaced,
+      ...mixed,
+      utf16Badge,
+      versionBadge,
+    ]);
   });
 
   test('sends a search from Alt+F7 to the viewer once when opening the file via viewFound', async () => {
@@ -463,5 +487,28 @@ suite('Viewer tool', () => {
         search,
       });
     }
+  });
+
+  test('asks git anew for the version shown on F2, as the staged one went on showing what was staged before', async () => {
+    const notes = path.join(opened, 'notes.txt');
+    const before = path.join(opened, 'before.txt');
+    const after = path.join(opened, 'after.txt');
+    fs.writeFileSync(notes, 'on disk');
+    fs.writeFileSync(before, 'staged');
+    fs.writeFileSync(after, 'staged again');
+    const { tool, page, send, tabs, versions } = viewer();
+    const staged: Tab = {
+      id: '3',
+      tool: 'viewer',
+      root: notes,
+      version: { rev: 'index', file: notes },
+    };
+    tabs.push(staged);
+    versions.set(`index ${notes}`, before);
+    await tool.show(page, staged);
+    assert.strictEqual(page.of('viewing').at(-1)?.size, 6);
+    versions.set(`index ${notes}`, after);
+    await send({ type: 'refresh', tab: '3' });
+    assert.strictEqual(page.of('viewing').at(-1)?.size, 12);
   });
 });

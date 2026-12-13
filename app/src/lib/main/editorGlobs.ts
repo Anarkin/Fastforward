@@ -36,6 +36,14 @@ const literal = (character: string): Node => ({
   test: (each) => each === character,
 });
 
+const anyFolders: Node = {
+  kind: 'alt',
+  options: [
+    { kind: 'seq', items: [] },
+    { kind: 'seq', items: [{ kind: 'star', slash: true }, literal('/')] },
+  ],
+};
+
 const notSlash = (character: string): boolean => character !== '/';
 
 function classEnd(chars: readonly string[], from: number, to: number) {
@@ -141,6 +149,12 @@ function parsed(chars: readonly string[], from: number, to: number): Node {
       items.push(literal(chars[at] ?? ''));
     } else if (character === '*') {
       const both = at + 1 < to && chars[at + 1] === '*';
+      const startsFolder = at === 0 || chars[at - 1] === '/';
+      if (both && startsFolder && at + 2 < to && chars[at + 2] === '/') {
+        items.push(anyFolders);
+        at += 2;
+        continue;
+      }
       items.push({ kind: 'star', slash: both });
       at += both ? 1 : 0;
     } else if (character === '?') {
@@ -230,19 +244,7 @@ function matcherOf(glob: string): Matcher {
       ? body
       : {
           kind: 'seq',
-          items: [
-            {
-              kind: 'alt',
-              options: [
-                { kind: 'seq', items: [] },
-                {
-                  kind: 'seq',
-                  items: [{ kind: 'star', slash: true }, literal('/')],
-                },
-              ],
-            },
-            body,
-          ],
+          items: [anyFolders, body],
         };
   const states: State[] = [{ kind: 'end' }];
   return { states, start: compiled(node, 0, states) };

@@ -131,4 +131,33 @@ suite('Canvas layout', () => {
       '{\n\t"nodes":[\n\t\t{"id":"abc","type":"text","text":"","x":0,"y":0,"width":140,"height":54}\n\t],\n\t"edges":[]\n}',
     );
   });
+
+  test('writes a new canvas as Obsidian does, as the first one saved stood on one line for good', () => {
+    for (const empty of ['{}', '', '{ }\n']) {
+      const board = new EditedBoard(empty);
+      const add = (id: string, x: number) =>
+        board.apply(
+          {
+            kind: 'add',
+            node: { type: 'text', x, y: 0, width: 70, height: 36 },
+          },
+          () => id,
+        );
+      add('a', 0);
+      add('b', 100);
+      assert.strictEqual(
+        board.text().trimEnd(),
+        [
+          '{',
+          '\t"nodes":[',
+          '\t\t{"id":"a","type":"text","text":"","x":0,"y":0,"width":70,"height":36},',
+          '\t\t{"id":"b","type":"text","text":"","x":100,"y":0,"width":70,"height":36}',
+          '\t],',
+          '\t"edges":[]',
+          '}',
+        ].join('\n'),
+        JSON.stringify(empty),
+      );
+    }
+  });
 });

@@ -108,4 +108,18 @@ suite('Sides of a diff read in their encodings', () => {
       { read: { old: large, new: plain }, encodings: {} },
     );
   });
+
+  test('reads nothing that is not a regular file, as a named pipe blocked the reading for good', async () => {
+    const folder = tempFolder('decoded-sides-folder');
+    const inside = path.join(folder, 'inside');
+    fs.mkdirSync(inside);
+    assert.deepStrictEqual(
+      await decodedSides(
+        { old: inside, new: inside },
+        path.join(folder, 'copies'),
+        codePage,
+      ),
+      { read: { old: inside, new: inside }, encodings: {} },
+    );
+  });
 });

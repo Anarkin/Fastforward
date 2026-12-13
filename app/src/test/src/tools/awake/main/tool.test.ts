@@ -296,10 +296,11 @@ suite('Awake tool', () => {
     const timers = fakeTimers();
     const power = fakePower();
     const { log, warn, error } = recordingLog();
+    let idle = idleThresholdSeconds;
 
     const tool = new AwakeTool({
       enabled: () => enabled,
-      idleSeconds: () => idleThresholdSeconds,
+      idleSeconds: () => idle,
       nudge: () => currentNudge.promise,
       power: power.power,
       log,
@@ -326,7 +327,9 @@ suite('Awake tool', () => {
     assert.deepStrictEqual(error, []);
 
     currentNudge = Promise.withResolvers<boolean>();
+    idle = 0;
     power.emit('resume');
+    idle = idleThresholdSeconds;
     await timers.fireNext();
     enabled = false;
     tool.reloadSettings();
@@ -412,6 +415,50 @@ suite('Awake tool', () => {
     assert.strictEqual(prompts, 2);
     assert.strictEqual(notices.length, 3);
 
+    tool.quit();
+  });
+
+  test('leaves a computer that woke with nobody there to fall asleep again, until someone uses it', async () => {
+    let idle = 0;
+    let nudges = 0;
+    const timers = fakeTimers();
+    const power = fakePower();
+    const { log } = recordingLog();
+    const tool = new AwakeTool({
+      enabled: () => true,
+      idleSeconds: () => idle,
+      nudge: () => {
+        nudges += 1;
+        return Promise.resolve(true);
+      },
+      power: power.power,
+      log,
+      timer: timers.timer,
+    });
+    tool.start();
+
+    power.emit('suspend');
+    idle = 10_800;
+    power.emit('resume');
+    for (let tick = 0; tick < 20; tick++) {
+      idle += 5;
+      await timers.fireNext();
+    }
+    assert.strictEqual(nudges, 0);
+
+    idle = 2;
+    await timers.fireNext();
+    assert.strictEqual(nudges, 0);
+    idle = idleThresholdSeconds;
+    await timers.fireNext();
+    assert.strictEqual(nudges, 1);
+
+    power.emit('suspend');
+    idle = 1;
+    power.emit('resume');
+    idle = idleThresholdSeconds + 1;
+    await timers.fireNext();
+    assert.strictEqual(nudges, 2);
     tool.quit();
   });
 });

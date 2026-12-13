@@ -244,4 +244,25 @@ suite('Terminal screen copy', () => {
     );
     assert.strictEqual((await kept()).back, prompt.slice(0, 12));
   });
+
+  test('takes a count no screen is large enough for as one that fills it, as xterm.js goes once around for each, and one short sequence froze the window or every shell for half an hour', async () => {
+    for (const final of ['S', 'T', 'L', 'M', 'b', 'Z', 'I']) {
+      const mirror = createMirror({ columns: 20, rows: 4, scrollback: 10 });
+      const started = performance.now();
+      await written(mirror, `a\x1b[2147483647${final}\x1b[H\x1b[2Jafter`);
+      const took = performance.now() - started;
+      assert.ok(took < 1000, `${final} took ${took} ms`);
+      assert.strictEqual(rowsOf(mirror.terminal)[0], 'after', final);
+      mirror.dispose();
+    }
+  });
+
+  test('scrolls, inserts and repeats by a count that fits the screen as it is asked for', async () => {
+    const mirror = createMirror({ columns: 20, rows: 4, scrollback: 10 });
+    await written(mirror, 'a\r\nb\r\nc\r\nd\x1b[2S');
+    assert.deepStrictEqual(rowsOf(mirror.terminal), ['c', 'd', '', '']);
+    await written(mirror, '\x1b[Hx\x1b[3b\x1b[L');
+    assert.deepStrictEqual(rowsOf(mirror.terminal), ['', 'xxxx', 'd', '']);
+    mirror.dispose();
+  });
 });

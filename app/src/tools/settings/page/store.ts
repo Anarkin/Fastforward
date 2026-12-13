@@ -229,8 +229,12 @@ export function createSettingsStore(
         changeView((view) => ({ ...view, drafts: {}, typed: undefined }));
         set({ confirming: false });
         post({ type: 'resetAll' });
+        post({ type: 'asking', open: false });
       },
-      confirm: (confirming) => set({ confirming }),
+      confirm: (confirming) => {
+        set({ confirming });
+        post({ type: 'asking', open: confirming });
+      },
       type: (field, text) => {
         const from = json().decode(plain(settingOf(settingIn(field))?.value));
         changeView((view) => ({

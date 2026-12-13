@@ -26,6 +26,7 @@ export interface Selecting {
   readonly shown: () => ShownRows | undefined;
   readonly held: () => readonly ScreenRow[];
   readonly partial: () => boolean;
+  readonly unread?: () => boolean;
   readonly cell: () => { readonly advance: number; readonly rowHeight: number };
   readonly area: () => DOMRect | undefined;
   readonly pressedAs: (press: MouseEvent) => 'start' | 'extend' | undefined;
@@ -350,12 +351,13 @@ export class CellSelecting {
       return;
     }
     const held = this.on.held();
+    const unread = this.on.unread?.() === true;
     const whole = !this.on.partial();
     if (
-      held.length === 0 ||
+      (held.length === 0 && !unread) ||
       (whole && !stillHeld(selection, held)) ||
-      (whole &&
-        !this.dragging &&
+      (!this.dragging &&
+        !unread &&
         this.kept !== undefined &&
         this.textOf(selection) !== this.kept.text)
     ) {

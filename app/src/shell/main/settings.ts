@@ -7,7 +7,11 @@ import {
 } from '../shared/tools';
 import { strings } from '../../lib/shared/strings';
 import type { TextView } from '../shared/views';
-import { cursorStyles, type CursorLook } from '../../lib/shared/cursorSettings';
+import {
+  cursorStyles,
+  cursorWidthBounds,
+  type CursorLook,
+} from '../../lib/shared/cursorSettings';
 import { isRecord } from '../../lib/shared/objects';
 import { leavesOf, type Leaf } from '../../lib/shared/shapes';
 import {
@@ -24,8 +28,6 @@ export const themes = ['auto', 'light', 'dark'] as const;
 export type Theme = (typeof themes)[number];
 
 export const lineHeightBounds = [0.5, 10] as const;
-
-export const cursorWidthBounds = [1, 16] as const;
 
 export const tabSizeBounds = [1, 16] as const;
 

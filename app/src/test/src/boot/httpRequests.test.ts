@@ -439,4 +439,69 @@ suite('HTTP main-process request runner', () => {
     });
     assert.strictEqual(parseRecord(dotsRes.body).body, 'double-dot-name');
   });
+
+  test('follows a redirect to a name a server sends as plain UTF-8, as each byte of it was taken for a character', async () => {
+    const asked: string[] = [];
+    const server = http.createServer((req, res) => {
+      asked.push(decodeURI(req.url ?? ''));
+      if (req.url === '/start') {
+        res.writeHead(302, {
+          Location: Buffer.from('/é/ő?q=ű', 'utf8').toString('latin1'),
+        });
+      }
+      res.end('done');
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const address = server.address();
+    assert.ok(typeof address === 'object' && address !== null);
+    try {
+      await sendHttpRequest({
+        request: {
+          method: 'GET',
+          url: `http://127.0.0.1:${address.port}/start`,
+          headers: [],
+          body: { kind: 'none' },
+          options: defaultOptions,
+        },
+        signal: new AbortController().signal,
+      });
+      assert.deepStrictEqual(asked, ['/start', '/é/ő?q=ű']);
+    } finally {
+      server.close();
+    }
+  });
+
+  test('fills the variables in the file of a multipart part in where its <@ asks for it, as in that of a whole body', async () => {
+    const file = path.join(folder, 'allowed', 'variables.txt');
+    fs.writeFileSync(file, '{{who}}');
+    const part = {
+      name: 'v',
+      kind: 'file' as const,
+      value: file,
+      contentType: 'text/plain',
+    };
+    const response = await sendHttpRequest({
+      request: {
+        method: 'POST',
+        url: `http://127.0.0.1:${portA}/echo`,
+        headers: [],
+        body: {
+          kind: 'multipart',
+          parts: [
+            { ...part, interpolate: true },
+            { ...part, name: 'w' },
+          ],
+        },
+        options: defaultOptions,
+      },
+      signal: new AbortController().signal,
+      interpolateFile: (text) => text.replace('{{who}}', 'me'),
+      uploadPolicy: { approvedFiles: new Set([file]) },
+    });
+    const { body } = parseRecord(response.body);
+    assert.ok(typeof body === 'string');
+    assert.match(body, /name="v"[^]*\r\n\r\nme\r\n[^]*name="w"[^]*\{\{who\}\}/);
+  });
 });

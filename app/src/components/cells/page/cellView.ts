@@ -106,6 +106,7 @@ export interface CellViewShown {
   readonly ahead: readonly RowAhead[];
   readonly held: readonly ScreenRow[] | (() => readonly ScreenRow[]);
   readonly partial?: boolean;
+  readonly unread?: boolean;
   readonly kept?: KeptText | undefined;
   readonly warming?: Warming | undefined;
   readonly events: CellViewEvents;
@@ -198,6 +199,7 @@ export class CellView {
   private readonly selecting: CellSelecting;
   private held: CellViewShown['held'] = noRows;
   private partial = false;
+  private unread = false;
   private restored = false;
   private events: CellViewEvents | undefined;
   private shown: ShownRows | undefined;
@@ -263,6 +265,7 @@ export class CellView {
       shown: () => this.shown,
       held: () => this.heldRows(),
       partial: () => this.partial,
+      unread: () => this.unread,
       cell: () => this.tiles.metrics,
       area: this.place.area,
       pressedAs: this.looks.pressedAs,
@@ -390,6 +393,7 @@ export class CellView {
     ahead,
     held,
     partial = false,
+    unread = false,
     kept,
     warming,
     events,
@@ -403,6 +407,7 @@ export class CellView {
     this.size = size;
     this.held = held;
     this.partial = partial;
+    this.unread = unread;
     this.events = events;
     this.selecting.rowsChanged();
     if (!this.restored) {

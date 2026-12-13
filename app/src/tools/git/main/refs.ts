@@ -21,7 +21,7 @@ export function fingerprint(
     ...refs
       .map(
         (ref) =>
-          `${ref.kind} ${ref.name} ${ref.commit}${trackingKey(ref.tracking)}`,
+          `${ref.kind} ${ref.name} ${ref.commit}${trackingKey(ref.tracking)}${trackingKey(ref.push)}`,
       )
       .toSorted(),
     ...stashes.map((stash) => `stash ${stash.name} ${stash.commit}`),

@@ -214,4 +214,27 @@ suite('Canvas placing', () => {
     });
     assert.deepStrictEqual(board.nodes[1], text('a', 2, 2));
   });
+
+  test('takes the card drawn over the border of a group for what is pointed at, whichever the file lists first', () => {
+    const group: BoardNode = {
+      id: 'late',
+      type: 'group',
+      ...placed(5, 0, 20, 10),
+    };
+    const card = text('card', 0, 2, 10, 4);
+    for (const nodes of [
+      [card, group],
+      [group, card],
+    ]) {
+      const over = { nodes, edges: [] };
+      assert.deepStrictEqual(
+        hitOf(over, unit, { column: 5, row: 3 }, new Set()),
+        { kind: 'node', id: 'card' },
+      );
+      assert.deepStrictEqual(
+        hitOf(over, unit, { column: 5, row: 8 }, new Set()),
+        { kind: 'node', id: 'late' },
+      );
+    }
+  });
 });

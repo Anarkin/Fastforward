@@ -626,4 +626,57 @@ suite('Terminal sessions', () => {
       [true, true],
     );
   });
+
+  test('starts a new shell on the normal screen with none of the modes the last program left on, as one that died inside vim left no scrollback and reported the mouse to the prompt', async () => {
+    const { ptys, clock, start, attach } = host();
+    start(20, 4);
+    await attach(20, 4);
+    ptys
+      .last()
+      .print(
+        '\x1b[?1049h\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x1b[?1h\x1b[?25l\x1b[2;3r\x1b]11;#ff0000\x1b\\',
+      );
+    ptys.last().exit(1);
+    await clock.fire();
+    start(20, 4);
+    ptys
+      .last()
+      .print(Array.from({ length: 9 }, (_, row) => `row ${row}`).join('\r\n'));
+    await clock.fire();
+    const screen = await attach(20, 4);
+    assert.ok(screen?.type === 'screen');
+    const shown = new Terminal({
+      cols: 20,
+      rows: 4,
+      scrollback: 1000,
+      allowProposedApi: true,
+    });
+    await new Promise<void>((resolve) => shown.write(screen.data, resolve));
+    assert.strictEqual(shown.buffer.active.type, 'normal');
+    assert.ok(shown.buffer.active.baseY > 4);
+    assert.deepStrictEqual(
+      [
+        shown.modes.mouseTrackingMode,
+        shown.modes.bracketedPasteMode,
+        shown.modes.sendFocusMode,
+        shown.modes.applicationCursorKeysMode,
+      ],
+      ['none', false, false, false],
+    );
+    for (const left of ['\x1b[?25l', '\x1b[?1006h', '#ff0000', '\x1b[2;3r']) {
+      assert.ok(!screen.data.includes(left), JSON.stringify(left));
+    }
+    shown.dispose();
+  });
+
+  test('writes the bytes a mouse report is made of as they are, as one past column 95 is no text', () => {
+    const { ptyHost, ptys, start } = host();
+    const written: unknown[] = [];
+    start();
+    ptys.last().write = (data) => written.push(data);
+    ptyHost.receive({ type: 'inputBytes', id: '1', data: '\x1b[M \xff!' });
+    assert.deepStrictEqual(written, [
+      Buffer.from([0x1b, 0x5b, 0x4d, 0x20, 0xff, 0x21]),
+    ]);
+  });
 });

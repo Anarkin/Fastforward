@@ -189,17 +189,26 @@ export function unpackingFirst(
         moving === undefined
           ? undefined
           : await presentIn(folder, moving.platform);
+      const leftOut: string[] = [];
+      const leave = (item: string) => leftOut.push(item);
       const sources =
         extractedPaths !== undefined
-          ? await itemsNamed(folder, extractedPaths)
-          : await itemsAt(folder, withoutFolders ? 0 : depth);
+          ? await itemsNamed(folder, extractedPaths, leave)
+          : await itemsAt(folder, withoutFolders ? 0 : depth, leave);
       if (aborting.signal.aborted) {
         end({ type: 'done', stopped: true });
         return;
       }
       if (sources.length === 0) {
-        fail(strings.commander.nothingTakenOut);
+        fail(
+          leftOut.length > 0
+            ? strings.commander.unsafeLeftOut(leftOut)
+            : strings.commander.nothingTakenOut,
+        );
         return;
+      }
+      if (leftOut.length > 0) {
+        warn(strings.commander.unsafeLeftOut(leftOut));
       }
       inner = connect({
         event: (event) =>

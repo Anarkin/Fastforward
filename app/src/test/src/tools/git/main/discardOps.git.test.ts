@@ -9,17 +9,10 @@ import {
   discardLineSelection,
   discardUnstagedPaths,
 } from '../../../../../tools/git/main/discardOps';
+import { strings } from '../../../../../lib/shared/strings';
 import { tempRepository } from '../../../../helpers/repositories';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
-
-function trashRecorder() {
-  const trashed: string[] = [];
-  const trashItem = async (file: string) => {
-    trashed.push(file);
-    await fs.promises.rm(file, { recursive: true, force: true });
-  };
-  return { trashed, trashItem };
-}
+import { trashRecorder } from './trashRecorder';
 
 async function makeNestedRepo(at: string) {
   const nested = await tempRepository(at);
@@ -641,4 +634,98 @@ describe('discardOps', () => {
       'keep-new\n',
     );
   }, 20_000);
+
+  test('moves a file only added by intent to the trash, whole or by all of its lines, as it was left empty or deleted with no copy', async () => {
+    const repo = await tempRepository(path.join(folder, 'intent'));
+    await repo.git('config', 'core.autocrlf', 'false');
+    await repo.commit('base', { 'base.txt': 'base\n' });
+    const file = path.join(repo.root, 'new.txt');
+    for (const discard of [
+      (trashItem: (item: string) => Promise<void>) =>
+        discardUnstagedPaths(repo.gitPath, repo.root, ['new.txt'], trashItem),
+      (trashItem: (item: string) => Promise<void>) =>
+        discardAllUnstaged(repo.gitPath, repo.root, trashItem),
+      (trashItem: (item: string) => Promise<void>) =>
+        discardLineSelection(
+          repo.gitPath,
+          repo.root,
+          {
+            path: 'new.txt',
+            selection: { removed: new Set(), added: new Set([1, 2]) },
+          },
+          trashItem,
+        ),
+    ]) {
+      fs.writeFileSync(file, 'one\ntwo\n');
+      await repo.git('add', '-N', 'new.txt');
+      const { trashed, trashItem } = trashRecorder();
+      await discard(trashItem);
+      assert.deepStrictEqual(trashed, [file]);
+      assert.strictEqual(await repo.git('status', '--porcelain'), '');
+    }
+  });
+
+  test('brings back no deleted file over what stands in its place that git has no copy of, naming it', async () => {
+    const repo = await tempRepository(path.join(folder, 'obstacles'));
+    await repo.git('config', 'core.autocrlf', 'false');
+    await repo.commit('base', {
+      '.gitignore': '*.log\n',
+      'dir/a.txt': 'a\n',
+      foo: 'foo\n',
+    });
+    const at = (name: string) => path.join(repo.root, name);
+    fs.rmSync(at('dir'), { recursive: true });
+    fs.writeFileSync(at('dir'), 'my notes\n');
+    fs.rmSync(at('foo'));
+    fs.mkdirSync(at('foo'));
+    fs.writeFileSync(at('foo/kept.log'), 'log\n');
+    const { trashed, trashItem } = trashRecorder();
+    for (const [file, obstacle] of [
+      ['dir/a.txt', 'dir'],
+      ['foo', 'foo/kept.log'],
+    ]) {
+      await assert.rejects(
+        discardUnstagedPaths(repo.gitPath, repo.root, [file], trashItem),
+        { message: strings.discard.inTheWay(file, obstacle) },
+      );
+    }
+    assert.deepStrictEqual(trashed, []);
+    assert.strictEqual(fs.readFileSync(at('dir'), 'utf8'), 'my notes\n');
+    assert.strictEqual(fs.readFileSync(at('foo/kept.log'), 'utf8'), 'log\n');
+    fs.rmSync(at('foo'), { recursive: true });
+    await discardAllUnstaged(repo.gitPath, repo.root, trashItem);
+    assert.deepStrictEqual(trashed, [at('dir')]);
+    assert.strictEqual(fs.readFileSync(at('dir/a.txt'), 'utf8'), 'a\n');
+  });
+
+  test('keeps the line endings of a file as one of its lines is discarded, as git wrote every line anew with those of its settings', async () => {
+    const repo = await tempRepository(path.join(folder, 'endings'));
+    await repo.git('config', 'core.autocrlf', 'false');
+    await repo.commit('base', { 'a.txt': 'one\ntwo\nthree\n' });
+    const file = path.join(repo.root, 'a.txt');
+    for (const [autocrlf, ending] of [
+      ['true', '\n'],
+      ['input', '\r\n'],
+    ]) {
+      await repo.git('config', 'core.autocrlf', autocrlf);
+      fs.writeFileSync(file, ['ONE', 'two', 'THREE', ''].join(ending));
+      assert.strictEqual(
+        await discardLineSelection(
+          repo.gitPath,
+          repo.root,
+          {
+            path: 'a.txt',
+            selection: { removed: new Set([1]), added: new Set([1]) },
+          },
+          trashRecorder().trashItem,
+        ),
+        'applied',
+      );
+      assert.strictEqual(
+        fs.readFileSync(file, 'utf8'),
+        ['one', 'two', 'THREE', ''].join(ending),
+        autocrlf,
+      );
+    }
+  });
 });

@@ -1,6 +1,7 @@
 import {
   duplicateObject,
   moveObject,
+  withinObjectLimits,
   type BoxObject,
   type PaintObject,
 } from '../shared/objects';
@@ -166,6 +167,7 @@ export function createPaintEditingActions({
   syncTab,
   onObjectCopied,
   onPrefsChanged,
+  onLimitReached,
   editBases,
   endDrag,
 }: {
@@ -187,6 +189,7 @@ export function createPaintEditingActions({
   ) => void;
   readonly onObjectCopied: (tab: string) => void;
   readonly onPrefsChanged: (prefs: PaintPrefs) => void;
+  readonly onLimitReached: (tab: string) => void;
   readonly editBases: Map<string, readonly PaintObject[]>;
   readonly endDrag: (tab: string) => void;
 }): {
@@ -198,6 +201,7 @@ export function createPaintEditingActions({
       readonly selectedId?: string | undefined;
       readonly editingTextId?: string | undefined;
     },
+    merges?: string,
   ) => boolean;
   readonly addPastedImage: (
     tab: string,
@@ -279,14 +283,20 @@ export function createPaintEditingActions({
       readonly selectedId?: string | undefined;
       readonly editingTextId?: string | undefined;
     },
+    merges?: string,
   ): boolean => {
     endDrag(tab);
     let changed = false;
+    let refused = false;
     set((state) => {
       const existing = state.tabs.get(tab) ?? {};
       const history = historyOf(existing);
       const nextObjects = mutate(history.present.objects);
       if (nextObjects === history.present.objects) {
+        return state;
+      }
+      if (!withinObjectLimits(nextObjects)) {
+        refused = true;
         return state;
       }
       changed = true;
@@ -295,7 +305,7 @@ export function createPaintEditingActions({
       return {
         tabs: new Map(state.tabs).set(tab, {
           ...existing,
-          history: commitHistory(history, nextObjects, nextSelected),
+          history: commitHistory(history, nextObjects, nextSelected, merges),
           ...(selection !== undefined && {
             selectedId: selection.selectedId,
             editingTextId: selection.editingTextId,
@@ -305,6 +315,9 @@ export function createPaintEditingActions({
     });
     if (changed) {
       syncTab(tab);
+    }
+    if (refused) {
+      onLimitReached(tab);
     }
     return changed;
   };
@@ -498,6 +511,14 @@ export function createPaintEditingActions({
         return;
       }
       finishEditing(tab);
+      const withObject = [
+        ...historyOf(get().tabs.get(tab)).present.objects,
+        object,
+      ];
+      if (!withinObjectLimits(withObject)) {
+        onLimitReached(tab);
+        return;
+      }
       if (options?.editText === true && object.type === 'box') {
         const history = historyOf(get().tabs.get(tab));
         editBases.set(tab, history.present.objects);
@@ -525,6 +546,7 @@ export function createPaintEditingActions({
       if (tab === undefined) {
         return;
       }
+      let refused = false;
       set((state) => {
         if (targetTab !== undefined && !state.tabs.has(tab)) {
           return state;
@@ -537,12 +559,16 @@ export function createPaintEditingActions({
               id,
               update,
             );
-            return nextObjects === history.present.objects
+            refused = !withinObjectLimits(nextObjects);
+            return refused || nextObjects === history.present.objects
               ? entry
               : { ...entry, history: replacePresent(history, nextObjects) };
           }),
         };
       });
+      if (refused) {
+        onLimitReached(tab);
+      }
     },
     commitFromBase: (baseObjects, nextObjects, options) => {
       const tab = options?.tab ?? get().tab;
@@ -552,9 +578,11 @@ export function createPaintEditingActions({
       if (options?.tab !== undefined && !get().tabs.has(tab)) {
         return;
       }
+      const refused = !withinObjectLimits(nextObjects);
       const same =
-        baseObjects.length === nextObjects.length &&
-        baseObjects.every((each, index) => each === nextObjects[index]);
+        refused ||
+        (baseObjects.length === nextObjects.length &&
+          baseObjects.every((each, index) => each === nextObjects[index]));
       set((state) => ({
         tabs: updateTab(state.tabs, tab, (entry) => {
           const history = historyOf(entry);
@@ -579,6 +607,9 @@ export function createPaintEditingActions({
       }));
       if (!same) {
         syncTab(tab);
+      }
+      if (refused) {
+        onLimitReached(tab);
       }
     },
     commitObjectChange: (id, update) => {
@@ -681,8 +712,12 @@ export function createPaintEditingActions({
         return false;
       }
       const targetId = entry.selectedId;
-      return commitMutation(tab, (objects) =>
-        mapObjectById(objects, targetId, (each) => moveObject(each, dx, dy)),
+      return commitMutation(
+        tab,
+        (objects) =>
+          mapObjectById(objects, targetId, (each) => moveObject(each, dx, dy)),
+        undefined,
+        `nudge ${targetId}`,
       );
     },
     undo: () => stepHistory(undoHistory),

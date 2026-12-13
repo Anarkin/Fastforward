@@ -186,18 +186,26 @@ export class InputSession {
         drifted: false,
       };
     }
+    const { ranges } = view.state.selection;
     const deletes = to - from > event.text.length;
     if (from === this.from && main.anchor < this.from) {
       from = main.anchor;
     } else if (to === this.to && main.anchor > this.to) {
       to = main.anchor;
     }
-    const differs = differing(
-      view.state.sliceDoc(from, to),
-      event.text,
-      (deletes ? main.from : main.to) - from,
-      deletes,
-    );
+    const differs =
+      ranges.length > 1 &&
+      !this.composing &&
+      !main.empty &&
+      from === main.from &&
+      to === main.to
+        ? { from: 0, toA: to - from, toB: event.text.length }
+        : differing(
+            view.state.sliceDoc(from, to),
+            event.text,
+            (deletes ? main.from : main.to) - from,
+            deletes,
+          );
     if (differs === undefined) {
       const selection = EditorSelection.single(
         this.inEditor(event.selectionStart),

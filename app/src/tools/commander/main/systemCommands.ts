@@ -3,6 +3,7 @@ import { strings } from '../../../lib/shared/strings';
 import type { Page, ShellAccess } from '../../../shell/main/toolContract';
 import type { CommanderToHost } from '../shared/protocol';
 import { type Sides } from './sides';
+import { binTrims } from './trashJob';
 import { listedIn, withoutDescendants } from './listedEntries';
 import type { ArchiveCopies } from './archiveCopies';
 import type { CommanderAccess } from './access';
@@ -126,11 +127,18 @@ export class SystemCommands {
       });
       return;
     }
-    await this.access.shellMenu?.(
+    const files: string[] =
       names.length === 0
         ? [shown.pane.folder]
-        : names.map((name: string) => path.join(shown.pane.folder, name)),
-      { x, y },
-    );
+        : names.map((name: string) => path.join(shown.pane.folder, name));
+    const trimmed = files.find((file) => binTrims(file, this.access.platform));
+    if (trimmed !== undefined) {
+      this.host.shell().notice(page, {
+        level: 'error',
+        message: strings.commander.menuTrims(trimmed),
+      });
+      return;
+    }
+    await this.access.shellMenu?.(files, { x, y });
   }
 }

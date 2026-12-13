@@ -52,6 +52,13 @@ function byElapsed(elapsed: number, sentences: ElapsedSentences): string {
     : sentences.days(Math.floor(hours / 24));
 }
 
+const fewest = 5;
+
+const firstFew = (paths: readonly string[]): string =>
+  paths.length > fewest
+    ? `${paths.slice(0, fewest).join(', ')}, …`
+    : paths.join(', ');
+
 const fetchedAgo = (elapsed: number) =>
   byElapsed(elapsed, {
     now: 'Fetched just now',
@@ -863,6 +870,10 @@ export const strings = {
     selection:
       "Discard the selected changes in this file? This can't be undone.",
     hunk: "Discard this hunk in this file? This can't be undone.",
+    inTheWay: (file: string, obstacle: string) =>
+      file.startsWith(`${obstacle}/`)
+        ? `${obstacle} is now a file where the folder of ${file} was, and bringing that back would delete it. Move it away first.`
+        : `${obstacle} is now where ${file} was, and bringing that back would delete it. Move it away first.`,
     binTrimsPath: (file: string) =>
       `${file} cannot be moved to the Recycle Bin because a name in its path ends in a dot or space.`,
   },
@@ -874,6 +885,8 @@ export const strings = {
     amend: 'Amend',
     amending: 'Amending...',
     withoutHooks: 'Without hooks',
+    amendedMovedOn:
+      'Another commit was made since Amend was ticked, so nothing was amended. Tick it again to amend the latest one.',
     messageLabel: 'Commit message',
     placeholder: 'Commit message',
     summary: (
@@ -1210,6 +1223,16 @@ export const strings = {
       "This worktree has modified or untracked files. Force remove it and delete its folder? Discarded changes can't be undone, and its branch will be kept.",
     forceRemoveConfirm: 'Force Remove',
   },
+  overwrites: {
+    ignored: (paths: readonly string[]) =>
+      paths.length === 1
+        ? `It would write over ${paths[0]}, which git ignores here and keeps no copy of. Move it away first.`
+        : `It would write over files git ignores here and keeps no copy of. Move them away first: ${firstFew(paths)}`,
+    untracked: (paths: readonly string[]) =>
+      paths.length === 1
+        ? `It would write over ${paths[0]}, which git doesn't track here and keeps no copy of. Move it away first.`
+        : `It would write over files git doesn't track here and keeps no copy of. Move them away first: ${firstFew(paths)}`,
+  },
   remoteConfirm: {
     forcePushTitle: 'Force Push',
     forcePushNoLeaseTitle: 'Force Push (Without Lease)',
@@ -1358,6 +1381,12 @@ export const strings = {
     zipPasswordAscii:
       "A zip's password can hold only the letters, digits and signs of English, as 7-Zip writes no other into a zip.",
     nothingTakenOut: '7-Zip took nothing out.',
+    unsafeLeftOut: (items: readonly string[]) =>
+      items.length > fewest
+        ? sentence`Left out ${items.length.toLocaleString()} items, as a link there leads outside of what is taken out: ${namesBetween(items.slice(0, fewest), ', ')}, …`
+        : sentence`Left out ${namesBetween(items, ', ')}, as a link there leads outside of what is taken out.`,
+    movedOntoItself:
+      'What is moved holds a folder of its own name, so it would land on what is then deleted. Rename one of the two first.',
     quitStopsTransfers:
       'A copy, a move or a change of an archive is still running, and quitting stops it unfinished.',
     quitStopsChangeFiles:
@@ -1386,6 +1415,8 @@ export const strings = {
       platform === 'win32' ? 'the Recycle Bin' : 'the Trash',
     moveToBin: (bin: string) => `Move to ${bin}`,
     binOff: 'The Recycle Bin of this drive is turned off.',
+    menuTrims: (item: string) =>
+      sentence`The menu of Windows can't be opened for ${namedItem(item)}, as a name in its path ends in a dot or a space, which Windows trims, taking another item.`,
     binTrims: (item: string) =>
       sentence`${namedItem(item)} can't be moved to the Recycle Bin, as a name in its path ends in a dot or a space, which the Recycle Bin trims, taking another item. Shift+Delete deletes it permanently.`,
     itemLines: (item: string): Line[] => [namedItem(item)],
@@ -1731,6 +1762,10 @@ export const strings = {
     helperNotConnected:
       "The helper that reads folders as administrator didn't connect.",
     gone: "It doesn't exist anymore.",
+    otherKindInArchive: (item: string, folderThere: boolean) =>
+      folderThere
+        ? sentence`The archive has a folder named ${namedItem(item, 'folder')} there, so a file can't take its place.`
+        : sentence`The archive has a file named ${namedItem(item)} there, so a folder can't take its place.`,
     folderThere: 'A folder of that name is there.',
     fileThere: 'A file of that name is there.',
     itselfThere: 'The item there is this one, reached by another path.',
@@ -2277,6 +2312,8 @@ export const strings = {
       sentence`${namedFile(file)} is open read-only, so it isn't saved.`,
     changedOutside: (file: string) =>
       sentence`${namedFile(file)} changed on disk while edited here. Saving it writes over those changes.`,
+    goneOutside: (file: string) =>
+      sentence`${namedFile(file)} isn't on disk anymore. Its text is kept here until it is saved, its tab is closed or another file takes its place.`,
     changedTitle: 'Changed on Disk',
     saveOver: 'Save Over It',
     readAgain: 'Read Again',
@@ -2388,6 +2425,10 @@ export const strings = {
       sentence`${namedFile(file)} is over 50 MB, too large to draw.`,
     notJson: (file: string) =>
       sentence`${namedFile(file)} isn't JSON, so it can't be drawn as a canvas.`,
+    goneOutside: (file: string) =>
+      sentence`${namedFile(file)} isn't on disk anymore. Its canvas is kept here until it is saved, its tab is closed or another file takes its place.`,
+    notUtf8: (file: string) =>
+      sentence`${namedFile(file)} isn't in UTF-8, as a canvas is, so saving it would lose some of its characters. Save it in UTF-8 in the editor first.`,
     notBoard: (file: string) =>
       sentence`${namedFile(file)} isn't JSON Canvas, as it holds no object with lists of nodes and edges.`,
     outsideVault: (files: readonly string[], folder: string) =>
@@ -2456,6 +2497,8 @@ export const strings = {
   },
   messages: {
     dismiss: 'Dismiss',
+    quitEndsRecording:
+      'The screen is being recorded, and quitting ends the recording and saves it.',
     quitWaitsForGit:
       'Git is still switching to a branch or moving one, and quitting waits for it to finish.',
     inTab: (tab: string, message: Sentence) => sentence`${tab}: ${message}`,
@@ -2481,8 +2524,6 @@ export const strings = {
     compareTab: (old: string, changed: string) => `${old} → ${changed}`,
     compareTooLarge: (megabytes: number) =>
       `Files over ${megabytes} MB together are not compared.`,
-    couldNotWatchCompared: (old: string, changed: string) =>
-      sentence`Couldn't watch ${namedFile(old)} and ${namedFile(changed)}, so their changes won't show until they are compared again`,
     couldNotCompare: (old: string, changed: string, reason: Sentence) =>
       sentence`Couldn't compare ${namedFile(old)} with ${namedFile(changed)}. ${reason}`,
     couldNotWatch: (root: string) =>
@@ -2785,6 +2826,8 @@ export const strings = {
       `The user settings are not valid JSON: ${reason}`,
     unknown: (name: string) => sentence`Unknown setting ${named(name)}`,
     missing: (name: string) => sentence`Missing setting ${named(name)}`,
+    wrongListKept: (name: string) =>
+      sentence`${named(name)} in the settings file has an item that is wrong, so a change here would drop the whole list. Correct the item in the file, or remove the list.`,
     shouldBe: {
       boolean: (name: string) => sentence`${named(name)} should be a boolean`,
       number: (name: string) => sentence`${named(name)} should be a number`,
@@ -2812,7 +2855,17 @@ export const strings = {
       sentence`${named(name)} should be at least ${String(min)}`,
     shouldBeWholeNumber: (name: string) =>
       sentence`${named(name)} should be a whole number`,
+    shouldBeFullFolder: (name: string) =>
+      sentence`${named(name)} should be the whole path of a folder, or one starting with ~`,
     notValid: (name: string) => sentence`${named(name)} is not valid`,
+    shouldBeSize: (name: string) =>
+      sentence`${named(name)} should be a size with its unit, as ${named('12px')}`,
+    shouldBePercentage: (name: string) =>
+      sentence`${named(name)} should be a percentage, as ${named('20%')}`,
+    shouldBeColor: (name: string) =>
+      sentence`${named(name)} should be a color, as ${named('#3b82f6')} or ${named('rgb(59 130 246)')}`,
+    shouldBeShortcut: (name: string) =>
+      sentence`${named(name)} should be a shortcut, as ${named('Ctrl+Shift+S')}`,
     fileColorTwice: (extension: string, first: number, again: number) =>
       sentence`${named(`tools.commander.fileColors[${again}]`)} lists ${named(extension)}, which ${named(`tools.commander.fileColors[${first}]`)} lists already, so the earlier one colors it`,
     fileColorLanguagesTwice: (first: number, again: number) =>
@@ -3110,6 +3163,14 @@ export const strings = {
     captureShortcutFailed: (shortcut: string) =>
       `Registering the capture shortcut ${shortcut} failed`,
     captureFailed: (reason: string) => `Capturing the screen failed: ${reason}`,
+    recordingNotSaved: (
+      file: string,
+      kept: string | undefined,
+      reason: string,
+    ) =>
+      kept === undefined
+        ? `Saving the recording ${file} failed and it is lost: ${reason}`
+        : `Saving the recording ${file} failed, so it is kept as ${kept}: ${reason}`,
     capturedImage: (
       width: number,
       height: number,
@@ -3135,6 +3196,14 @@ export const strings = {
     clipboardEncodeFailed: 'Could not encode PNG image for the clipboard.',
     renderFailed: 'Could not render the edited image.',
     tooManyAssets: 'Too many pasted images in this tab.',
+    limitReached:
+      "This image has as many objects as Paint can keep, so the last change wasn't made. Save it, then close and open it again to go on.",
+    metadataLost: (file: string, reason: Sentence) =>
+      sentence`Couldn't keep the date, place and camera noted in ${namedFile(file)}. ${reason}`,
+    readOnly: sentence`It is read-only.`,
+    noRoom: sentence`Its drive hasn't room for it.`,
+    keptBeside: (beside: string) =>
+      sentence`What was saved is kept beside it in ${namedFile(beside)}.`,
     tools: {
       select: 'Select',
       text: 'Text',
@@ -3210,6 +3279,15 @@ export const strings = {
     videoEncodingFailed: 'Video encoding failed.',
     videoStopTimedOut: 'Stopping the video recording timed out.',
     videoTooLarge: 'The recording exceeded the maximum size limit.',
+    videoLimitReached: (bytes: number) =>
+      `A recording holds up to ${Math.round(bytes / (1024 * 1024))} MB.`,
+    videoEndedEarly: (reason: string) =>
+      `The recording ended early and is saved up to there. ${reason}`,
+    videoSavedElsewhere: (file: string, reason: Sentence, kept: string) =>
+      sentence`Couldn't save ${namedFile(file)}. ${reason} The recording is in ${namedFile(kept)} instead.`,
+    overlayLost: 'The window recording the screen closed.',
+    shortcutFailed: (shortcut: string) =>
+      sentence`The capture shortcut ${named(shortcut)} can't be used, as another app has it or this keyboard can't type it.`,
     overlayClosed: 'Capture overlay closed before opening.',
     noScreenSource: 'No screen source is available.',
   },
@@ -3351,7 +3429,8 @@ export const strings = {
       emptyUrl: 'Type a request URL before sending.',
       invalidUrl: (url: string) => `Not a valid HTTP or HTTPS URL: ${url}`,
       noFileSelected: 'Request failed: Choose a file to upload.',
-      fileNotAllowed: 'Request failed: File path is not allowed.',
+      fileNotAllowed:
+        'Request failed: A file is sent only from the folder of the .http file or the folders in it, or once chosen here.',
       notRegularFile: 'Request failed: Upload path is not a regular file.',
       fileTooLarge: 'Request failed: File exceeds the 64 MB upload limit.',
       payloadTooLarge:

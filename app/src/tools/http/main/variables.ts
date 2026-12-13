@@ -32,6 +32,7 @@ export type ResolvedMultipartPart = {
   readonly value: string;
   readonly contentType: string;
   readonly fileName?: string;
+  readonly interpolate?: true;
 };
 
 export type ResolvedBody =
@@ -567,6 +568,7 @@ export function resolveRequest(
           value: resolvedValue,
           contentType: resolve(row.contentType.trim()),
           ...(resolvedFileName !== undefined && { fileName: resolvedFileName }),
+          ...(row.fileVariables === true && { interpolate: true as const }),
         };
       });
     stripHeader(headers, 'content-type');

@@ -15,9 +15,10 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Windows — On Wayland no tab dragged between windows, nor sized in steps of a cell; no least size
 - ✅ Opening
 - ✅ Restore after a restart
-- ✅ Survive a reload
+- ✅ Survive a reload — Not the text zoom of a tab
 - ✅ Open from outside
 - ✅ Path menu
+- 🟡 Drag a tab to another window — On Linux its window covers the tabs under it
 - 🟡 Full screen — On macOS alone, by its window button or View menu; none on Windows or Linux
 - ❌ Go to a tab — Ctrl+Tab steps through them in their order
 - ❌ Close several tabs — Closing a window closes its tabs
@@ -88,7 +89,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ✅ Select and copy
 - ✅ Occurrences — Only in the rows drawn, for a text of one line of 200 characters at most
-- ✅ Find toggles — Regular expressions within a line
+- ✅ Find toggles — Regular expressions within a line; across lines in the editor alone
 - 🟡 Select by keyboard — In the editor; not in the viewer or the diff, whose keys scroll
 - 🟡 Go to a line — In the editor; not in the viewer or the diff
 - 🟡 Column selection — In the editor; not in the viewer or the diff
@@ -622,7 +623,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 ### Whitespace and text
 
-- ✅ Ignore whitespace
+- ✅ Ignore whitespace — Lines alike but for it show the new text on both sides
 - ✅ Line endings — Ignored with the whitespace
 - 🟡 Encodings — No encoding chosen in the diff
 - ❌ Ignore case
@@ -650,7 +651,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ✅ Edit a file — No Open dialog; from the commander or the menu of a path
 - ✅ New file — From the + menu, named by date and time in `saveFolder`, or Shift+F4; unsaved until saved
-- ✅ Save
+- ✅ Save — On macOS and Linux loses extended attributes and ACLs, as Finder tags
 - ✅ Unsaved changes
 - ✅ Read-only files
 - ✅ Outside changes

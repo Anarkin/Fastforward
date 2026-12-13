@@ -7,7 +7,6 @@ import {
   moveObject,
   normalizeRect,
   resizeBox,
-  withinObjectLimits,
   type BoxObject,
   type PaintObject,
   type PaintToolKind,
@@ -201,9 +200,7 @@ function fillAt(ctx: StagePointerContext, size: Size, point: Point): void {
     ...area,
   };
   const after = before.toSpliced(index, 0, filled);
-  if (withinObjectLimits(after)) {
-    ctx.commitFromBase(before, after, { selectedId: filled.id, tab: ctx.tab });
-  }
+  ctx.commitFromBase(before, after, { selectedId: filled.id, tab: ctx.tab });
 }
 
 export function handleObjectResizeDown(

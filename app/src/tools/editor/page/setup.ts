@@ -48,6 +48,7 @@ import { maxColoredBytes } from '../../../components/syntax/shared/colorLimit';
 import { type TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import { endingsField, endingsFrom, endingsUndone } from './endings';
 import { keptField, keptFrom, keptUndone } from './undecodedBytes';
+import { movedLinesKept } from './movedLines';
 import { historyEffectsToJson, restoreHistoryEffects } from './historyEffects';
 import { type Encoded } from './encodings';
 import { type EditorPlace } from '../../../components/editing/page/place';
@@ -143,6 +144,7 @@ export function extensionsOf({
     history(),
     endingsUndone,
     keptUndone,
+    movedLinesKept,
     editorFind,
     findTicks,
     occurring.of(occurrencesMarked(marksOccurrences)),

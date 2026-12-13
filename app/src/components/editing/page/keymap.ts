@@ -13,7 +13,12 @@ export const editingKeymap = {
     { 'Mod+Y': true, 'Mod+Shift+Z': true },
     typing,
   ),
-  newLine: bind('Editing', strings.actions.newLine, { Enter: true }, typing),
+  newLine: bind(
+    'Editing',
+    strings.actions.newLine,
+    { Enter: true, 'Shift+Enter': true },
+    typing,
+  ),
   deleteCharacter: bind(
     'Editing',
     strings.actions.deleteCharacter,

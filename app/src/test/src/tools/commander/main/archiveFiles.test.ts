@@ -276,4 +276,43 @@ suite('Archive extracted item containment', () => {
       restore();
     }
   });
+
+  test('keeps folders whose links lead into each other, as a package of Node.js taken out of its archive lost its whole bin folder, but neither of two once one of them leads outside', async () => {
+    const staging = path.join(folder, 'staging');
+    const nested = path.join(staging, 'node');
+    const bin = path.join(nested, 'bin');
+    const lib = path.join(nested, 'lib');
+    const share = path.join(nested, 'share');
+    for (const each of [bin, lib, share]) {
+      fs.mkdirSync(each, { recursive: true });
+    }
+    fs.writeFileSync(path.join(folder, 'secret.txt'), 'secret');
+    fs.writeFileSync(path.join(lib, 'npm.js'), 'npm');
+    const npm = path.join(bin, 'npm');
+    const docs = path.join(share, 'docs');
+    const back = path.join(lib, 'back');
+    for (const each of [npm, docs, back]) {
+      fs.writeFileSync(each, '');
+    }
+    for (const [backTo, kept, left] of [
+      ['../bin', [bin, lib, share], []],
+      ['../../../secret.txt', [], ['bin', 'lib', 'share']],
+    ] as const) {
+      const restore = stubLinks(
+        new Map([
+          [npm, '../lib/npm.js'],
+          [docs, '../bin/npm'],
+          [back, backTo],
+        ]),
+      );
+      const leftOut: string[] = [];
+      try {
+        const found = await itemsAt(staging, 1, (name) => leftOut.push(name));
+        assert.deepStrictEqual(found.toSorted(), [...kept].toSorted());
+        assert.deepStrictEqual(leftOut.toSorted(), [...left].toSorted());
+      } finally {
+        restore();
+      }
+    }
+  });
 });

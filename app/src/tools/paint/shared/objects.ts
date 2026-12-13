@@ -135,7 +135,20 @@ const paintObjectDecoder = tagged(
   }),
 );
 
+const withinCoords = (...values: readonly number[]): boolean =>
+  values.every((value) => value >= -maxCoord && value <= maxCoord);
+
+const withinOwnLimits = (object: PaintObject): boolean =>
+  withinCoords(object.x, object.y) &&
+  (object.type === 'pencil'
+    ? object.points.length <= maxPencilPoints
+    : withinCoords(object.width, object.height) &&
+      (object.type !== 'box' || object.text.length <= maxTextLength));
+
 export function withinObjectLimits(objects: readonly PaintObject[]): boolean {
+  if (objects.length > maxObjects || !objects.every(withinOwnLimits)) {
+    return false;
+  }
   let totalPoints = 0;
   let totalText = 0;
   let totalRunBytes = 0;

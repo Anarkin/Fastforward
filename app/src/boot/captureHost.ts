@@ -313,6 +313,7 @@ export function captureToolOf({
 
     const readyGate = Promise.withResolvers<void>();
     readyResolvers.set(overlay.webContents, () => readyGate.resolve());
+    overlay.webContents.on('render-process-gone', () => overlay.destroy());
 
     overlay.on('closed', () => {
       readyGate.resolve();
@@ -694,6 +695,7 @@ export function captureToolOf({
   const tool = new CaptureTool({
     settings: () => userSettings.settings.tools.capture,
     hotkey: hotkeyFor(platform, dist),
+    defaultShortcut: userSettings.defaults.tools.capture.shortcut,
     onReloadSettings: destroyIdleOverlay,
     onQuit: () => {
       shuttingDown = true;
@@ -701,6 +703,7 @@ export function captureToolOf({
     },
     openOverlay,
     saveFolder: () => userSaveFolder(userSettings),
+    otherFolders: () => [app.getPath('downloads'), app.getPath('temp')],
     saveFile: async (file, bytes) =>
       saveFile(
         file,

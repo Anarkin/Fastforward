@@ -12,6 +12,7 @@ export interface Opened {
   readonly file: string;
   readonly readOnly: boolean;
   read: Read;
+  gone?: Pick<Read, 'stamp' | 'size'> | undefined;
   chosen?: TextEncoding | undefined;
   endings?: readonly EndingSource[] | undefined;
   changed: boolean;
@@ -80,6 +81,36 @@ export function openedFromRead({
     ...(recovered !== undefined && { recovered: true }),
     ...(hadRecovered && recovered === undefined && { droppedRecovery: true }),
   };
+}
+
+export function isGone(opened: Opened, read: Read): boolean {
+  return (
+    read.made &&
+    opened.read.text !== undefined &&
+    (!opened.read.made || opened.gone !== undefined)
+  );
+}
+
+export function markGone(opened: Opened): void {
+  const { stamp, size } = opened.read;
+  opened.gone = { stamp, ...(size !== undefined && { size }) };
+  opened.read = { ...opened.read, made: true, size: 0, stamp: undefined };
+  opened.outside = false;
+}
+
+export function markBack(opened: Opened, gone: Pick<Read, 'stamp' | 'size'>) {
+  opened.gone = undefined;
+  opened.untold = false;
+  opened.read = { ...opened.read, ...gone, made: false };
+}
+
+export function markOther(opened: Opened): boolean {
+  if (opened.gone === undefined) {
+    return false;
+  }
+  opened.gone = undefined;
+  opened.read = { ...opened.read, made: false };
+  return true;
 }
 
 export interface RecoveredCopy {
@@ -164,4 +195,16 @@ export function keepCopy(
     ...text.shown(),
     stamp: stamp ?? null,
   }));
+}
+
+export function keepOrDrop(
+  recovery: RecoveryCopies | undefined,
+  tab: string,
+  { file, read, changed, gone, readOnly }: Opened,
+): void {
+  if (read.text !== undefined && (changed || (gone && !readOnly))) {
+    keepCopy(recovery, tab, file, read.text, read.stamp);
+  } else {
+    recovery?.drop(recoveryKey(tab));
+  }
 }

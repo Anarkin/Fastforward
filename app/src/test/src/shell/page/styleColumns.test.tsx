@@ -393,4 +393,26 @@ suite('Style', () => {
       });
     }
   });
+
+  test('draws no frame around the columns of the settings, as around those of no other tool', () => {
+    for (const columns of [
+      'board-columns',
+      'compare-columns',
+      'http-columns',
+      'paint-columns',
+      'settings-columns',
+      'viewer-columns',
+    ]) {
+      const page = rendered(
+        <div className={`columns bars-below ${columns}`}>
+          <section className="column" />
+        </div>,
+      );
+      assert.strictEqual(
+        cascaded(withClass(page, 'column'), '--column-line'),
+        '0px',
+        columns,
+      );
+    }
+  });
 });

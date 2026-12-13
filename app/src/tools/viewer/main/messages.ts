@@ -28,6 +28,7 @@ export interface ViewerMessageDeps {
     rev: string | undefined,
   ) => Promise<void>;
   readonly compareVersions: (page: Page, tab: string) => Promise<void>;
+  readonly refresh: (page: Page, tab: string) => Promise<void>;
   readonly copyWhole: (
     page: Page,
     as: CopiedAs,
@@ -48,6 +49,7 @@ export class ViewerMessages {
       editTabSizeSource,
       chooseVersion,
       compareVersions,
+      refresh,
       copyWhole,
     } = this.deps;
     switch (message.type) {
@@ -98,13 +100,8 @@ export class ViewerMessages {
         return pages.shown.get(page)?.tab === message.tab
           ? compareVersions(page, message.tab)
           : Promise.resolve();
-      case 'refresh': {
-        const viewing = pages.shown.get(page)?.viewing;
-        if (viewing?.tab === message.tab) {
-          viewing.refresh();
-        }
-        return Promise.resolve();
-      }
+      case 'refresh':
+        return refresh(page, message.tab);
       case 'copyWhole': {
         const { tab, as, encoding } = message;
         return pages.shown.get(page)?.viewing?.tab === tab &&

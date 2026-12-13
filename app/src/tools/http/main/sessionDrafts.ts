@@ -10,6 +10,7 @@ import type { Page, ShellAccess } from '../../../shell/main/toolContract';
 import {
   maxDraftTextLength,
   maxTotalDraftChars,
+  withoutFile,
   type KeyValueRow,
   type RequestDraft,
   type RequestOptions,
@@ -232,9 +233,8 @@ export function sanitizeIncomingDraft(
         pendingPartFiles?.delete(row.id);
       } else {
         reassertedRows.push(row.id);
-        const { inferFileName: _dropInfer, ...withoutInfer } = row;
         return {
-          ...withoutInfer,
+          ...withoutFile(row),
           value: pending.file,
           fileName: pending.fileName,
         };
@@ -253,26 +253,19 @@ export function sanitizeIncomingDraft(
       previous.kind === 'file' &&
       (previous.value === '' || approvedFileValues.has(previous.value))
     ) {
-      const {
-        fileName: _dropFileName,
-        inferFileName: _dropInfer,
-        ...rest
-      } = row;
       return {
-        ...rest,
+        ...withoutFile(row),
         value: previous.value,
         ...(previous.fileName !== undefined && { fileName: previous.fileName }),
         ...(previous.inferFileName === true && {
           inferFileName: true as const,
         }),
+        ...(previous.fileVariables === true && {
+          fileVariables: true as const,
+        }),
       };
     }
-    const {
-      fileName: _drop,
-      inferFileName: _dropInfer,
-      ...withoutFileName
-    } = row;
-    return { ...withoutFileName, value: '' };
+    return { ...withoutFile(row), value: '' };
   });
 
   const keepRawFile =

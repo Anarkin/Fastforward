@@ -5,7 +5,7 @@ export interface WindowCloseAsk {
   askToCloseWindow(window: string): boolean;
   unsavedInWindow(window: string): readonly string[];
   saveWindow(window: string): Promise<boolean>;
-  quitWaits(): Promise<void>;
+  quitWaits(ends: boolean): Promise<void>;
 }
 
 export interface NativeClosePrompt {
@@ -98,7 +98,7 @@ export function holdWindowClose(
       if (decision === 'save' && !(await asking.saveWindow(window.id))) {
         return;
       }
-      await asking.quitWaits();
+      await asking.quitWaits(false);
       if (window.isOpen()) {
         window.close();
       }

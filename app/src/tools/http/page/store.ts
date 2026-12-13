@@ -11,6 +11,7 @@ import { strings } from '../../../lib/shared/strings';
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';
 import {
   contentTypeForRawFormat,
+  withoutFile,
   type AuthConfig,
   type KeyValueRow,
   type RawFormat,
@@ -27,56 +28,7 @@ import {
   type HttpUiViewPatch,
 } from './state';
 import { defaultUiView, httpViewSchema, type HttpUiView } from './tabView';
-
-function mergeUiView(base: HttpUiView, change: HttpUiViewPatch): HttpUiView {
-  const focus = 'focus' in change ? change.focus : base.focus;
-  const leftScroll =
-    'leftScroll' in change ? change.leftScroll : base.leftScroll;
-  const headersScroll =
-    'headersScroll' in change ? change.headersScroll : base.headersScroll;
-  const imageScroll =
-    'imageScroll' in change ? change.imageScroll : base.imageScroll;
-  const imageScale =
-    'imageScale' in change ? change.imageScale : base.imageScale;
-  const responseSideways =
-    'responseSideways' in change
-      ? change.responseSideways
-      : base.responseSideways;
-  const responseMode =
-    'responseMode' in change ? change.responseMode : base.responseMode;
-  const responseEncoding =
-    'responseEncoding' in change
-      ? change.responseEncoding
-      : base.responseEncoding;
-  const responseLanguage =
-    'responseLanguage' in change
-      ? change.responseLanguage
-      : base.responseLanguage;
-  return {
-    leftSection: change.leftSection ?? base.leftSection,
-    rightSection: change.rightSection ?? base.rightSection,
-    leftShare: change.leftShare ?? base.leftShare,
-    ...(focus !== undefined && { focus }),
-    ...(leftScroll !== undefined && { leftScroll }),
-    ...(headersScroll !== undefined && { headersScroll }),
-    ...(imageScroll !== undefined && { imageScroll }),
-    ...(imageScale !== undefined && { imageScale }),
-    ...(responseSideways !== undefined && { responseSideways }),
-    ...(responseMode !== undefined && { responseMode }),
-    ...(responseEncoding !== undefined && { responseEncoding }),
-    ...(responseLanguage !== undefined && { responseLanguage }),
-    responsePlace: change.responsePlace ?? base.responsePlace,
-    responseFinding: change.responseFinding ?? base.responseFinding,
-    responseQuery: change.responseQuery ?? base.responseQuery,
-    responseOptions: change.responseOptions ?? base.responseOptions,
-    responseCurrent: change.responseCurrent ?? base.responseCurrent,
-    bodyFinding: change.bodyFinding ?? base.bodyFinding,
-    bodyReplacing: change.bodyReplacing ?? base.bodyReplacing,
-    bodyQuery: change.bodyQuery ?? base.bodyQuery,
-    bodyOptions: change.bodyOptions ?? base.bodyOptions,
-    bodyReplacement: change.bodyReplacement ?? base.bodyReplacement,
-  };
-}
+import { freshResponseView, mergeUiView } from './uiViews';
 
 function withoutKey<T>(
   map: ReadonlyMap<string, T>,
@@ -178,6 +130,7 @@ export function createHttpStore(
       Partial<Record<AuthConfig['kind'], AuthConfig>>
     >();
     const seededTabs = new Set<string>();
+    const seenResponses = new Map<string, number>();
     let nextRequest = 1;
 
     const tabs = new TabLife(
@@ -197,6 +150,7 @@ export function createHttpStore(
         },
         forget: (tab) => {
           seededTabs.delete(tab);
+          seenResponses.delete(tab);
           heldEditors.delete(tab);
           bodyFlushers.delete(tab);
           keptAuths.delete(tab);
@@ -298,10 +252,28 @@ export function createHttpStore(
                 }),
               }));
             }
+            const response = message.session.response?.id;
+            const seen = seenResponses.get(incomingTab);
+            if (response !== undefined) {
+              seenResponses.set(incomingTab, response);
+            }
             set({
               tab: incomingTab,
               session: message.session,
             });
+            if (seen !== undefined && response !== seen) {
+              setUiFor(
+                incomingTab,
+                freshResponseView(
+                  get().uiViews.get(incomingTab) ?? defaultUiView,
+                ),
+              );
+              set((state) => ({
+                caches: withoutKey(state.caches, incomingTab),
+                selections: withoutKey(state.selections, incomingTab),
+                imageZooms: withoutKey(state.imageZooms, incomingTab),
+              }));
+            }
             tabs.settled(leaving, incomingTab);
             return;
           }
@@ -332,6 +304,7 @@ export function createHttpStore(
             return;
           case 'responded': {
             const isPrettyToggle = message.kind === 'pretty';
+            seenResponses.set(message.tab, message.response.id);
             if (seededTabs.has(message.tab) || get().tab === message.tab) {
               const currentUi = get().uiViews.get(message.tab) ?? defaultUiView;
               const hadResponse =
@@ -345,15 +318,7 @@ export function createHttpStore(
               } else {
                 setUiFor(message.tab, {
                   ...(hadResponse ? {} : { rightSection: 'body' }),
-                  headersScroll: undefined,
-                  imageScroll: undefined,
-                  imageScale: undefined,
-                  responseSideways: undefined,
-                  responsePlace: 0,
-                  responseMode:
-                    currentUi.responseMode === 'hex' ? 'hex' : undefined,
-                  responseEncoding: undefined,
-                  responseLanguage: undefined,
+                  ...freshResponseView(currentUi),
                 });
               }
             }
@@ -393,9 +358,8 @@ export function createHttpStore(
                 if (fillName) {
                   autoNamed = true;
                 }
-                const { inferFileName: _dropInfer, ...rest } = row;
                 return {
-                  ...rest,
+                  ...withoutFile(row),
                   ...(fillName && {
                     name: defaultPartNameFromFile(message.fileName),
                   }),

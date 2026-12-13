@@ -166,6 +166,24 @@ export class ArchiveTree {
     return { files, bytes, encrypted };
   }
 
+  smallestEncrypted(): string | undefined {
+    let smallest: ArchiveNode | undefined;
+    for (const folder of this.folders.values()) {
+      for (const node of folder.values()) {
+        const size = node.entry.size ?? 0;
+        if (
+          node.encrypted &&
+          !node.entry.folder &&
+          size > 0 &&
+          size < (smallest?.entry.size ?? Infinity)
+        ) {
+          smallest = node;
+        }
+      }
+    }
+    return smallest?.path;
+  }
+
   item(
     inner: readonly string[],
     name: string,

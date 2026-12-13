@@ -22,7 +22,10 @@ export function paintToolOf({
 }: {
   readonly userSettings: UserSettings;
   readonly state: JsonFileStore;
-  readonly commanderTool: Pick<CommanderTool, 'hiddenParts'>;
+  readonly commanderTool: Pick<
+    CommanderTool,
+    'hiddenParts' | 'imageWithMetadataOf'
+  >;
 }): PaintTool {
   let replaceFile: Promise<ReplaceFile> | undefined;
   const replaceOnWindows = (): Promise<ReplaceFile> => {
@@ -50,6 +53,8 @@ export function paintToolOf({
       ),
     watch: (file, onChange) => watchFolder(file, onChange),
     hiddenParts: (file) => commanderTool.hiddenParts(file),
+    withMetadataOf: (original, rendered, extension) =>
+      commanderTool.imageWithMetadataOf(original, rendered, extension),
     copyImage: (bytes, options) => writeClipboardImage(bytes, options),
     readClipboardImage: () => readClipboardImage(),
     blankImage: (size) =>

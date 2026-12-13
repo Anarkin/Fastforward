@@ -7,6 +7,10 @@
   grid-template-columns: 200px minmax(0, 1fr);
 }
 
+.settings-columns > .column {
+  --column-line: 0px;
+}
+
 .settings-nav {
   display: flex;
   flex-direction: column;
@@ -43,7 +47,6 @@
 }
 
 .settings-section-name {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -187,7 +190,8 @@
   flex: none;
   width: var(--row-line-height);
   height: var(--row-line-height);
-  box-shadow: inset 0 0 0 var(--column-line) var(--color-border);
+  box-shadow: inset 0 0 0 round(2px, var(--device-pixel, 1px))
+    var(--color-border);
 }
 
 .setting-usual-text,

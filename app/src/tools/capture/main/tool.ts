@@ -1,10 +1,7 @@
-import * as path from 'node:path';
-import { fs } from '../../../lib/main/files';
 import type { Log } from '../../../lib/main/log';
-import { reasonOf } from '../../../lib/main/reasons';
-import { nextSavePath, timestampFileName } from '../../../lib/main/saveFolder';
 import { messageOf } from '../../../lib/shared/errors';
 import type { Box, Size } from '../../../lib/shared/geometry';
+import { plainOf } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import {
   unattachedBackgroundShell,
@@ -17,6 +14,11 @@ import {
   type VideoExtension,
 } from '../shared/protocol';
 import type { CaptureSettings } from '../shared/settings';
+import {
+  extensionOf,
+  savedRecording,
+  type RecordingAccess,
+} from './recordings';
 import type { GlobalHotkey } from './windowsHotkey';
 
 const maxRecordingBytes = 512 * 1024 * 1024;
@@ -50,16 +52,13 @@ export interface OverlayHandlers {
   readonly onClosed: () => void;
 }
 
-export interface CaptureAccess {
+export interface CaptureAccess extends RecordingAccess {
   readonly settings: () => CaptureSettings;
   readonly hotkey: GlobalHotkey | undefined;
+  readonly defaultShortcut?: string;
   readonly onReloadSettings?: () => void;
   readonly onQuit?: () => void;
   readonly openOverlay: (handlers: OverlayHandlers) => Promise<OpenedOverlay>;
-  readonly saveFolder: () => string;
-  readonly ensureFolder?: (folder: string) => Promise<void>;
-  readonly exists?: (file: string) => Promise<boolean>;
-  readonly saveFile: (file: string, bytes: Uint8Array) => Promise<unknown>;
   readonly focusApp: () => Promise<void>;
   readonly openInPaint: (bytes: Uint8Array) => Promise<void>;
   readonly copyToClipboard?: (bytes: Uint8Array) => Promise<void> | void;
@@ -87,12 +86,16 @@ type ActiveCapture =
       totalBytes: number;
       stopping: boolean;
       stopTimer: ReturnType<typeof setTimeout> | undefined;
+      endedBy: string | undefined;
+      readonly ended: PromiseWithResolvers<void>;
     }
   | {
       readonly kind: 'finalizing';
       readonly id: number;
       readonly overlay: OverlayController;
     };
+
+type Recording = Extract<ActiveCapture, { kind: 'recording' }>;
 
 export class CaptureTool implements BackgroundTool {
   private shell: BackgroundShellAccess = unattachedBackgroundShell;
@@ -106,6 +109,8 @@ export class CaptureTool implements BackgroundTool {
   private boundKey = '';
   private warnedShortcut = '';
   private active: ActiveCapture | undefined;
+  private saving: Promise<unknown> = Promise.resolve();
+  private leaving = false;
 
   constructor(private readonly access: CaptureAccess) {}
 
@@ -142,12 +147,28 @@ export class CaptureTool implements BackgroundTool {
     if (current === undefined) {
       return;
     }
-    this.active = undefined;
-    if (current.kind === 'recording' && current.stopTimer !== undefined) {
-      clearTimeout(current.stopTimer);
-      current.stopTimer = undefined;
+    if (current.kind === 'recording') {
+      void this.finish(current, extensionOf(current));
+      return;
     }
+    this.active = undefined;
     current.overlay.close();
+  }
+
+  quitNote(): string | undefined {
+    return this.active?.kind === 'recording'
+      ? strings.messages.quitEndsRecording
+      : undefined;
+  }
+
+  async quitWaits(): Promise<void> {
+    const current = this.active;
+    this.leaving = true;
+    if (current?.kind === 'recording') {
+      this.stopRecording(current);
+      await current.ended.promise;
+    }
+    await this.saving;
   }
 
   async trigger(): Promise<void> {
@@ -185,13 +206,12 @@ export class CaptureTool implements BackgroundTool {
           }
         },
         onClosed: () => {
-          if (this.active?.id === id) {
-            if (
-              this.active.kind === 'recording' &&
-              this.active.stopTimer !== undefined
-            ) {
-              clearTimeout(this.active.stopTimer);
-            }
+          if (this.active?.id !== id) {
+            return;
+          }
+          if (this.active.kind === 'recording') {
+            this.ended(this.active, strings.capture.overlayLost);
+          } else {
             this.active = undefined;
           }
         },
@@ -221,9 +241,7 @@ export class CaptureTool implements BackgroundTool {
     }
   }
 
-  private stopRecording(
-    recording: Extract<ActiveCapture, { kind: 'recording' }>,
-  ): void {
+  private stopRecording(recording: Recording): void {
     if (recording.stopping) {
       return;
     }
@@ -231,16 +249,7 @@ export class CaptureTool implements BackgroundTool {
     const timeoutMs = this.access.stopTimeoutMs ?? defaultStopTimeoutMs;
     recording.stopTimer = setTimeout(() => {
       if (this.active?.id === recording.id) {
-        this.closeActive();
-        this.access.log.warn(
-          strings.log.captureFailed(strings.capture.videoStopTimedOut),
-        );
-        this.shell.notice({
-          level: 'error',
-          message: strings.capture.couldNotCapture(
-            strings.capture.videoStopTimedOut,
-          ),
-        });
+        this.ended(recording, strings.capture.videoStopTimedOut);
       }
     }, timeoutMs);
     recording.stopTimer.unref?.();
@@ -340,6 +349,7 @@ export class CaptureTool implements BackgroundTool {
       return;
     }
     const startedAt = (this.access.now ?? (() => new Date()))();
+    this.leaving = false;
     this.active = {
       kind: 'recording',
       id,
@@ -349,6 +359,8 @@ export class CaptureTool implements BackgroundTool {
       totalBytes: 0,
       stopping: false,
       stopTimer: undefined,
+      endedBy: undefined,
+      ended: Promise.withResolvers(),
     };
     current.overlay.startRecording(rect);
   }
@@ -371,6 +383,7 @@ export class CaptureTool implements BackgroundTool {
     current.chunks.push(bytes);
     current.totalBytes += bytes.byteLength;
     if (current.totalBytes >= limit) {
+      current.endedBy ??= strings.capture.videoLimitReached(limit);
       this.stopRecording(current);
     }
   }
@@ -383,62 +396,88 @@ export class CaptureTool implements BackgroundTool {
     if (current?.id !== id || current.kind !== 'recording') {
       return;
     }
-    if (current.stopTimer !== undefined) {
-      clearTimeout(current.stopTimer);
-      current.stopTimer = undefined;
-    }
-    this.active = undefined;
-    current.overlay.close();
-
     if (current.totalBytes === 0) {
-      this.shell.notice({
-        level: 'error',
-        message: strings.capture.couldNotCapture(strings.capture.noVideoFrames),
-      });
-      return;
+      current.endedBy = strings.capture.noVideoFrames;
     }
+    await this.finish(current, extension);
+  }
 
-    const folder = this.access.saveFolder();
-    const ensureFolder =
-      this.access.ensureFolder ??
-      (async (targetFolder: string) => {
-        await fs.promises.mkdir(targetFolder, { recursive: true });
-      });
-    let target = path.join(
-      folder,
-      timestampFileName(extension, current.startedAt),
-    );
-    try {
-      await ensureFolder(folder);
-      target = await nextSavePath(folder, extension, {
-        at: current.startedAt,
-        ...(this.access.exists !== undefined && { exists: this.access.exists }),
-      });
-      const bytes = Buffer.concat(current.chunks, current.totalBytes);
-      await this.access.saveFile(target, bytes);
-    } catch (error) {
-      if (!this.stopped) {
+  private ended(recording: Recording, reason: string): void {
+    recording.endedBy = reason;
+    this.access.log.warn(strings.log.captureFailed(reason));
+    void this.finish(recording, extensionOf(recording));
+  }
+
+  private async finish(
+    recording: Recording,
+    extension: VideoExtension,
+  ): Promise<void> {
+    clearTimeout(recording.stopTimer);
+    recording.stopTimer = undefined;
+    this.active = undefined;
+    recording.overlay.close();
+    if (recording.totalBytes === 0) {
+      recording.ended.resolve();
+      if (recording.endedBy !== undefined) {
         this.shell.notice({
           level: 'error',
-          message: strings.capture.couldNotSaveVideo(target, reasonOf(error)),
+          message: strings.capture.couldNotCapture(recording.endedBy),
         });
       }
       return;
     }
-
-    if (this.stopped) {
+    const saving = savedRecording(this.access, recording, extension);
+    this.saving = saving;
+    const { file, failed } = await saving;
+    recording.ended.resolve();
+    if (failed !== undefined) {
+      this.access.log.warn(
+        strings.log.recordingNotSaved(
+          failed.file,
+          file,
+          plainOf(failed.reason),
+        ),
+      );
+    }
+    if (this.stopped || this.leaving) {
       return;
+    }
+    if (failed !== undefined) {
+      this.shell.notice({
+        level: 'error',
+        message:
+          file === undefined
+            ? strings.capture.couldNotSaveVideo(failed.file, failed.reason)
+            : strings.capture.videoSavedElsewhere(
+                failed.file,
+                failed.reason,
+                file,
+              ),
+      });
+    }
+    if (file === undefined) {
+      return;
+    }
+    if (recording.endedBy !== undefined) {
+      this.shell.notice({
+        level: 'info',
+        message: strings.capture.videoEndedEarly(recording.endedBy),
+      });
     }
     await this.access.focusApp();
     if (this.stopped) {
       return;
     }
-    await this.shell.openView?.(target);
+    await this.shell.openView?.(file);
   }
 
   private handleVideoFailed(id: number, reason: string): void {
     const current = this.active;
     if (current?.id !== id) {
+      return;
+    }
+    if (current.kind === 'recording') {
+      this.ended(current, reason);
       return;
     }
     this.closeActive();
@@ -447,6 +486,14 @@ export class CaptureTool implements BackgroundTool {
       level: 'error',
       message: strings.capture.couldNotCapture(reason),
     });
+  }
+
+  private shortcutGone(): void {
+    if (this.active?.kind === 'recording') {
+      this.stopRecording(this.active);
+    } else if (this.active?.kind === 'selecting') {
+      this.closeActive();
+    }
   }
 
   private syncShortcut(): Promise<void> {
@@ -461,8 +508,8 @@ export class CaptureTool implements BackgroundTool {
     }
     const seq = ++this.bindSeq;
     this.binding = true;
-    if (trimmed === '' && this.active?.kind === 'selecting') {
-      this.closeActive();
+    if (trimmed === '') {
+      this.shortcutGone();
     }
     const run = this.bindChain.then(async () => {
       if (this.bindSeq !== seq || this.stopped) {
@@ -491,6 +538,15 @@ export class CaptureTool implements BackgroundTool {
           if (this.warnedShortcut !== trimmed) {
             this.warnedShortcut = trimmed;
             this.access.log.info(strings.log.captureShortcutFailed(trimmed));
+            if (trimmed !== this.access.defaultShortcut) {
+              this.shell.notice({
+                level: 'error',
+                message: strings.capture.shortcutFailed(trimmed),
+              });
+            }
+          }
+          if (this.active?.kind === 'recording') {
+            this.shortcutGone();
           }
         }
       } finally {

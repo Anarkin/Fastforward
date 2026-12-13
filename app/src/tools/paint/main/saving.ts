@@ -1,13 +1,23 @@
 import * as path from 'node:path';
 import { matchesImageFormat } from '../../../lib/main/imageFormat';
 import { fs } from '../../../lib/main/files';
+import {
+  KeptBeside,
+  NoRoomToSave,
+  ReadOnlyFile,
+} from '../../../lib/main/fileSaving';
 import { reasonOf } from '../../../lib/main/reasons';
-import { nextSavePath, timestampFileName } from '../../../lib/main/saveFolder';
+import {
+  madeFolder,
+  nextSavePath,
+  timestampFileName,
+} from '../../../lib/main/saveFolder';
 import type { Store } from '../../../lib/main/stateStore';
 import type { WatchFolder } from '../../../lib/main/watch';
 import type { Size } from '../../../lib/shared/geometry';
 import { maxImageSize } from '../../../lib/shared/images';
 import { isPaintFile, paintImageType } from '../../../lib/shared/paintFiles';
+import type { Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import {
   postTool,
@@ -16,7 +26,8 @@ import {
   type Tab,
 } from '../../../shell/main/toolContract';
 import { hasEdits, type PaintScene } from '../shared/canvas';
-import type { PaintSessions } from './sessions';
+import { hasMetadata } from './imageMetadata';
+import type { PaintSession, PaintSessions } from './sessions';
 
 export interface HeldCapture {
   readonly bytes: Uint8Array;
@@ -50,6 +61,11 @@ export interface PaintAccess {
     readonly size: number;
     readonly version: string;
   }>;
+  readonly withMetadataOf?: (
+    original: Uint8Array,
+    rendered: Uint8Array,
+    extension: string,
+  ) => Promise<Uint8Array>;
   readonly exists?: (file: string) => Promise<boolean>;
   readonly watch?: WatchFolder;
   readonly hiddenParts?: (file: string) => Promise<readonly boolean[]>;
@@ -65,6 +81,7 @@ export interface PaintSaveHost {
   readonly revisions: ReadonlyMap<string, number>;
   readonly paintTabOf: (tabId: string) => Tab | undefined;
   readonly lastVersion: (tabId: string) => string | undefined;
+  readonly onDisk: Map<string, string>;
   readonly clearServedBase: (tabId: string) => void;
   readonly postTabsToAll: () => void;
   readonly pagesShowing: (tabId: string) => Page[];
@@ -125,12 +142,104 @@ async function statVersion(
   }
 }
 
+function saveFailureOf(error: unknown): Sentence {
+  return error instanceof ReadOnlyFile
+    ? strings.paint.readOnly
+    : error instanceof NoRoomToSave
+      ? strings.paint.noRoom
+      : error instanceof KeptBeside
+        ? strings.paint.keptBeside(error.beside)
+        : reasonOf(error);
+}
+
+async function keepVersionOnDisk(
+  host: PaintSaveHost,
+  tabId: string,
+  file: string,
+): Promise<void> {
+  const version = await statVersion(host.access, file);
+  if (version === undefined) {
+    host.onDisk.delete(tabId);
+  } else {
+    host.onDisk.set(tabId, version);
+  }
+}
+
+async function asksToSaveOver(
+  host: PaintSaveHost,
+  page: Page,
+  tabId: string,
+  file: string,
+): Promise<boolean> {
+  const known = host.onDisk.get(tabId);
+  const version = await statVersion(host.access, file);
+  if (known === undefined || version === undefined || version === known) {
+    return false;
+  }
+  if (host.pagesShowing(tabId).includes(page)) {
+    postTool.paint(page, { type: 'askChangedOnDisk', tab: tabId });
+  } else {
+    host.shell().notice(page, {
+      level: 'error',
+      message: strings.editor.askedInTab(file),
+    });
+  }
+  return true;
+}
+
+function bytesToWrite(
+  session: PaintSession | undefined,
+  base: Uint8Array,
+  rendered: Uint8Array | undefined,
+  revision: number,
+  mime: string,
+): Uint8Array | undefined {
+  if (rendered === undefined) {
+    return session !== undefined &&
+      (hasEdits(session) || session.revision !== revision)
+      ? undefined
+      : base;
+  }
+  return rendered.byteLength <= maxImageSize &&
+    matchesImageFormat(rendered, mime)
+    ? rendered
+    : undefined;
+}
+
+async function withKeptMetadata(
+  host: PaintSaveHost,
+  page: Page,
+  source: string,
+  mime: string,
+  base: Uint8Array,
+  toWrite: Uint8Array,
+): Promise<Uint8Array> {
+  const { withMetadataOf } = host.access;
+  if (
+    toWrite === base ||
+    withMetadataOf === undefined ||
+    !hasMetadata(base, mime)
+  ) {
+    return toWrite;
+  }
+  try {
+    return await withMetadataOf(base, toWrite, path.extname(source));
+  } catch (error) {
+    host.shell().notice(page, {
+      level: 'error',
+      message: strings.paint.metadataLost(source, reasonOf(error)),
+    });
+    return toWrite;
+  }
+}
+
 export async function saveInPlace(
   host: PaintSaveHost,
   page: Page,
   tabId: string,
   renderedBytes?: Uint8Array,
   revision?: number,
+  overwrite = false,
 ): Promise<boolean> {
   const shell = host.shell();
   const source = host.paintTabOf(tabId)?.root;
@@ -145,8 +254,10 @@ export async function saveInPlace(
     });
     return false;
   }
+  if (!overwrite && (await asksToSaveOver(host, page, tabId, source))) {
+    return false;
+  }
   const session = host.sessions.ensure(tabId);
-  const edited = hasEdits(session);
   const targetRevision = revision ?? session.revision;
   let baseBytes = session.baseBytes;
   let baseType = session.baseType;
@@ -182,32 +293,41 @@ export async function saveInPlace(
     baseType = targetMime;
   }
 
-  const toWrite = edited ? renderedBytes : baseBytes;
-  if (
-    toWrite === undefined ||
-    (edited &&
-      (toWrite.byteLength > maxImageSize ||
-        !matchesImageFormat(toWrite, targetMime)))
-  ) {
+  const picture = bytesToWrite(
+    session,
+    baseBytes,
+    renderedBytes,
+    targetRevision,
+    targetMime,
+  );
+  if (picture === undefined) {
     shell.notice(page, {
       level: 'error',
       message: strings.paint.couldNotSave(source, strings.paint.renderFailed),
     });
     return false;
   }
+  const toWrite = await withKeptMetadata(
+    host,
+    page,
+    source,
+    targetMime,
+    baseBytes,
+    picture,
+  );
   try {
     await host.access.saveFile(source, toWrite);
   } catch (error) {
     shell.notice(page, {
       level: 'error',
-      message: strings.paint.couldNotSave(source, reasonOf(error)),
+      message: strings.paint.couldNotSave(source, saveFailureOf(error)),
     });
     return false;
   }
   if (host.paintTabOf(tabId) === undefined) {
     return false;
   }
-  session.lastSavedVersion = await statVersion(host.access, source);
+  await keepVersionOnDisk(host, tabId, source);
   session.savedRevision = targetRevision;
   if (!hasEdits(session) && session.revision === session.savedRevision) {
     session.baseBytes = undefined;
@@ -245,25 +365,21 @@ export async function saveToFolder(
   revision?: number,
 ): Promise<boolean> {
   const shell = host.shell();
-  const ensureFolder =
-    host.access.ensureFolder ??
-    (async (folder: string) => {
-      await fs.promises.mkdir(folder, { recursive: true });
-    });
+  const ensureFolder = host.access.ensureFolder ?? madeFolder;
   const session = host.sessions.get(tabId);
-  const edited = host.sessions.hasEdits(tabId);
   const targetRevision = revision ?? session?.revision ?? 0;
   const capture = host.captures.get(tabId);
   if (capture !== undefined) {
     const folder = host.access.saveFolder();
     let target = path.join(folder, capture.name);
-    const toWrite = edited ? renderedBytes : capture.bytes;
-    if (
-      toWrite === undefined ||
-      (edited &&
-        (toWrite.byteLength > maxImageSize ||
-          !matchesImageFormat(toWrite, 'image/png')))
-    ) {
+    const toWrite = bytesToWrite(
+      session,
+      capture.bytes,
+      renderedBytes,
+      targetRevision,
+      'image/png',
+    );
+    if (toWrite === undefined) {
       shell.notice(page, {
         level: 'error',
         message: strings.paint.couldNotSave(target, strings.paint.renderFailed),
@@ -280,7 +396,7 @@ export async function saveToFolder(
     } catch (error) {
       shell.notice(page, {
         level: 'error',
-        message: strings.paint.couldNotSave(target, reasonOf(error)),
+        message: strings.paint.couldNotSave(target, saveFailureOf(error)),
       });
       return false;
     }
@@ -289,8 +405,8 @@ export async function saveToFolder(
     }
     host.captures.delete(tabId);
     const latestSession = host.sessions.get(tabId);
+    await keepVersionOnDisk(host, tabId, target);
     if (latestSession !== undefined) {
-      latestSession.lastSavedVersion = await statVersion(host.access, target);
       latestSession.savedRevision = targetRevision;
       if (
         !hasEdits(latestSession) &&
@@ -363,19 +479,28 @@ export async function saveToFolder(
   const folder = host.access.saveFolder();
   const at = (host.access.now ?? (() => new Date()))();
   let target = path.join(folder, timestampFileName(extension, at));
-  const toWrite = edited ? renderedBytes : sourceBytes;
-  if (
-    toWrite === undefined ||
-    (edited &&
-      (toWrite.byteLength > maxImageSize ||
-        !matchesImageFormat(toWrite, targetMime)))
-  ) {
+  const picture = bytesToWrite(
+    session,
+    sourceBytes,
+    renderedBytes,
+    targetRevision,
+    targetMime,
+  );
+  if (picture === undefined) {
     shell.notice(page, {
       level: 'error',
       message: strings.paint.couldNotSave(target, strings.paint.renderFailed),
     });
     return false;
   }
+  const toWrite = await withKeptMetadata(
+    host,
+    page,
+    source,
+    targetMime,
+    sourceBytes,
+    picture,
+  );
   try {
     await ensureFolder(folder);
     target = await nextSavePath(folder, extension, {
@@ -386,7 +511,7 @@ export async function saveToFolder(
   } catch (error) {
     shell.notice(page, {
       level: 'error',
-      message: strings.paint.couldNotSave(target, reasonOf(error)),
+      message: strings.paint.couldNotSave(target, saveFailureOf(error)),
     });
     return false;
   }
@@ -394,8 +519,8 @@ export async function saveToFolder(
     return false;
   }
   const latestSession = host.sessions.get(tabId);
+  await keepVersionOnDisk(host, tabId, target);
   if (latestSession !== undefined) {
-    latestSession.lastSavedVersion = await statVersion(host.access, target);
     latestSession.savedRevision = targetRevision;
     if (
       !hasEdits(latestSession) &&

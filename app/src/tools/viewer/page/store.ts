@@ -204,7 +204,9 @@ export function createViewerStore(
                     ...base,
                     keptFile: message.file,
                     keptVersion: message.version,
-                    ...(existing.cache === undefined && { cache: {} }),
+                    ...((existing.cache === undefined || targetChanged) && {
+                      cache: {},
+                    }),
                     ...(message.search !== undefined && {
                       suggestedSearch: message.search,
                     }),

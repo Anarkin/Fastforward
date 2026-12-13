@@ -211,6 +211,7 @@ export class EditorTool implements Tool {
   }
 
   reloadSettings(): void {
+    void this.editing.settingsChanged();
     for (const page of this.shell.pages()) {
       this.postSettings(page);
     }

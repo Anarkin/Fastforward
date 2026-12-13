@@ -3,6 +3,7 @@ import { suite, test } from 'vitest';
 import type { Sentence } from '../../../../../lib/shared/sentences';
 import { formatPrettyBytes } from '../../../../../tools/http/main/formatting';
 import { HttpTool } from '../../../../../tools/http/main/tool';
+import type { ResolvedMultipartPart } from '../../../../../tools/http/main/variables';
 import {
   emptyRequestDraft,
   maxDraftTextLength,
@@ -606,13 +607,13 @@ suite('HTTP tool sessions and paged response buffers', () => {
     const posted: HttpToWebview[] = [];
     const page: Page = { disposed: false, post: () => undefined };
     const tabs: Tab[] = [];
-    let lastMultipartValue = '';
+    let lastPart: ResolvedMultipartPart | undefined;
     let codePageDelay: PromiseWithResolvers<'utf-8'> | undefined;
 
     const tool = new HttpTool({
       send: (input) => {
         if (input.request.body.kind === 'multipart') {
-          lastMultipartValue = input.request.body.parts[0]?.value ?? '';
+          lastPart = input.request.body.parts[0];
         }
         return Promise.resolve({
           status: 200,
@@ -627,7 +628,7 @@ suite('HTTP tool sessions and paged response buffers', () => {
       copy: () => undefined,
       readFile: () =>
         Promise.resolve(
-          '@base = https://httpbun.com\n\n### First From File\nPOST {{base}}/post\nContent-Type: multipart/form-data; boundary=B\n\n--B\nContent-Disposition: form-data; name="doc"\n\ntext\n--B--\n',
+          '@base = https://httpbun.com\n\n### First From File\nPOST {{base}}/post\nContent-Type: multipart/form-data; boundary=B\n\n--B\nContent-Disposition: form-data; name="doc"\n\n<@ ./doc.json\n--B--\n',
         ),
       chooseFile: () => Promise.resolve('C:/Uploads/My {{Literal}} File .pdf'),
       codePage: () =>
@@ -674,9 +675,9 @@ suite('HTTP tool sessions and paged response buffers', () => {
       rowId: partRowId,
     });
     await tool.receive(page, { type: 'send', tab: openedTab.id });
-    assert.strictEqual(
-      lastMultipartValue,
-      'C:/Uploads/My {{Literal}} File .pdf',
+    assert.deepStrictEqual(
+      [lastPart?.value, lastPart?.interpolate],
+      ['C:/Uploads/My {{Literal}} File .pdf', undefined],
     );
 
     codePageDelay = Promise.withResolvers<'utf-8'>();

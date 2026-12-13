@@ -1,7 +1,10 @@
+import { join } from 'node:path';
 import { strings } from '../../../lib/shared/strings';
+import { fsPromises } from '../../../lib/main/files';
+import { saveFile } from '../../../lib/main/fileSaving';
 import { headCommit } from './commitLookup';
 import { repositoryFile } from './files';
-import { lstatFollowingNoLink } from './fileStats';
+import { lstatFollowingNoLink, lstatIfThere } from './fileStats';
 import {
   checkedPaths,
   hasUnsafeLineEncoding,
@@ -129,6 +132,89 @@ async function trashUntracked(
   }
 }
 
+async function droppedFromIndex(
+  gitPath: string,
+  root: string,
+  paths: readonly string[],
+): Promise<void> {
+  await runGit(
+    gitPath,
+    root,
+    [
+      'rm',
+      '-rf',
+      '--cached',
+      '--quiet',
+      '--ignore-unmatch',
+      '--pathspec-from-file=-',
+      '--pathspec-file-nul',
+    ],
+    { input: nulPathspecInput(paths), writes: true, env: literalPathspecs },
+  );
+}
+
+async function obstacleTo(
+  gitPath: string,
+  root: string,
+  deleted: string,
+  leaving: ReadonlySet<string>,
+): Promise<string | undefined> {
+  const parts = deleted.split('/');
+  for (let length = 1; length <= parts.length; length++) {
+    const at = parts.slice(0, length).join('/');
+    const stats = await fsPromises
+      .lstat(repositoryFile(root, at))
+      .catch(() => undefined);
+    if (stats === undefined) {
+      return undefined;
+    }
+    if (length < parts.length && !stats.isDirectory()) {
+      return leaving.has(at) ? undefined : at;
+    }
+    if (length === parts.length && stats.isDirectory()) {
+      const nested = join(repositoryFile(root, at), '.git');
+      if ((await lstatIfThere(nested)) !== undefined) {
+        return `${at}/`;
+      }
+      const [ignored, others] = await Promise.all(
+        [['--ignored', '--exclude-standard'], ['--exclude-standard']].map(
+          async (which) =>
+            splitNul(
+              await runGit(
+                gitPath,
+                root,
+                ['ls-files', '--others', ...which, '-z', '--', at],
+                { env: literalPathspecs },
+              ),
+            ),
+        ),
+      );
+      return (
+        ignored.find(Boolean) ?? others.find((entry) => entry.endsWith('/'))
+      );
+    }
+  }
+  return undefined;
+}
+
+async function refuseObstacles(
+  gitPath: string,
+  root: string,
+  entries: readonly RawDiffEntry[],
+  leaving: readonly string[],
+): Promise<void> {
+  const left = new Set(leaving);
+  for (const { path: file, status, submodule } of entries) {
+    if (status !== 'D' || submodule) {
+      continue;
+    }
+    const obstacle = await obstacleTo(gitPath, root, file, left);
+    if (obstacle !== undefined) {
+      throw new Error(strings.discard.inTheWay(file, obstacle));
+    }
+  }
+}
+
 async function discardUnstagedScope(
   gitPath: string,
   root: string,
@@ -156,16 +242,20 @@ async function discardUnstagedScope(
       .filter((entry) => entry.submodule)
       .map((entry) => entry.path),
   );
+  const changed = modifiedEntries.filter(
+    (entry) =>
+      !entry.submodule &&
+      !submodules.has(entry.path) &&
+      !unmerged.has(entry.path),
+  );
+  const newInIndex = new Set(
+    changed.filter(({ status }) => status === 'A').map((entry) => entry.path),
+  );
   const toRestore = [
     ...new Set(
-      modifiedEntries
-        .filter(
-          (entry) =>
-            !entry.submodule &&
-            !submodules.has(entry.path) &&
-            !unmerged.has(entry.path),
-        )
-        .map((entry) => entry.path),
+      changed
+        .map((entry) => entry.path)
+        .filter((each) => !newInIndex.has(each)),
     ),
   ];
   const toTrash = [
@@ -181,7 +271,11 @@ async function discardUnstagedScope(
         ),
     ),
   ];
-  const targets = await trashTargets(root, toTrash);
+  const targets = await trashTargets(root, [...toTrash, ...newInIndex]);
+  await refuseObstacles(gitPath, root, changed, toTrash);
+  if (newInIndex.size > 0) {
+    await droppedFromIndex(gitPath, root, [...newInIndex]);
+  }
   for (const full of targets) {
     await trashItem(full);
   }
@@ -256,24 +350,7 @@ export async function discardAllChanges(
     if (unmerged.size === 0 && staged.submodules.size === 0) {
       await runGit(gitPath, root, ['read-tree', '--empty'], { writes: true });
     } else if (indexed.length > 0) {
-      await runGit(
-        gitPath,
-        root,
-        [
-          'rm',
-          '-rf',
-          '--cached',
-          '--quiet',
-          '--ignore-unmatch',
-          '--pathspec-from-file=-',
-          '--pathspec-file-nul',
-        ],
-        {
-          input: nulPathspecInput(indexed),
-          writes: true,
-          env: literalPathspecs,
-        },
-      );
+      await droppedFromIndex(gitPath, root, indexed);
     }
     for (const full of targets) {
       await trashItem(full);
@@ -316,27 +393,31 @@ export async function discardAllChanges(
         .map((entry) => entry.path),
     ),
   ];
-  const safeUntracked = untracked.filter((entry) => !submodules.has(entry));
-  const targets = await trashTargets(root, [...addedInIndex, ...safeUntracked]);
+  const changedHere = new Set(inHeadChanged);
+  const droppedInIndex = new Set(
+    parseRawDiffZ(cachedRaw)
+      .filter(
+        ({ path: file, status }) => status === 'D' && changedHere.has(file),
+      )
+      .map((entry) => entry.path),
+  );
+  const ignoredNow = await runScopedGit(
+    gitPath,
+    root,
+    ['ls-files', '--others', '--ignored', '--exclude-standard', '-z'],
+    [...droppedInIndex],
+  );
+  const leaving = [
+    ...addedInIndex,
+    ...untracked.filter((entry) => !submodules.has(entry)),
+    ...ignoredNow
+      .flatMap(splitNul)
+      .filter((entry) => droppedInIndex.has(entry)),
+  ];
+  const targets = await trashTargets(root, leaving);
+  await refuseObstacles(gitPath, root, diffEntries, leaving);
   if (addedInIndex.size > 0) {
-    await runGit(
-      gitPath,
-      root,
-      [
-        'rm',
-        '-rf',
-        '--cached',
-        '--quiet',
-        '--ignore-unmatch',
-        '--pathspec-from-file=-',
-        '--pathspec-file-nul',
-      ],
-      {
-        input: nulPathspecInput([...addedInIndex]),
-        writes: true,
-        env: literalPathspecs,
-      },
-    );
+    await droppedFromIndex(gitPath, root, [...addedInIndex]);
   }
   for (const full of targets) {
     await trashItem(full);
@@ -360,6 +441,40 @@ export async function discardAllChanges(
         env: literalPathspecs,
       },
     );
+  }
+}
+
+type OneEnding = '\n' | '\r\n';
+
+function oneEndingOf(text: string): OneEnding | undefined {
+  const lines = text.split('\n').length - 1;
+  const returns = text.split('\r\n').length - 1;
+  return lines === 0
+    ? undefined
+    : returns === 0
+      ? '\n'
+      : returns === lines
+        ? '\r\n'
+        : undefined;
+}
+
+async function keepingLineEndings(
+  file: string,
+  change: () => Promise<unknown>,
+): Promise<void> {
+  const textOf = async () =>
+    (await lstatIfThere(file))?.isFile() === true
+      ? fsPromises.readFile(file, 'latin1').catch(() => '')
+      : '';
+  const before = oneEndingOf(await textOf());
+  await change();
+  if (before === undefined) {
+    return;
+  }
+  const text = await textOf();
+  const kept = text.replaceAll(/\r?\n/g, before);
+  if (kept !== text) {
+    await saveFile(file, Buffer.from(kept, 'latin1'));
   }
 }
 
@@ -405,15 +520,24 @@ export async function discardLineSelection(
       env: literalPathspecs,
     },
   );
-  if (tracked === '' && sliced.includes(newFileModeMarker)) {
+  if (sliced.includes(newFileModeMarker)) {
+    if (tracked !== '') {
+      await droppedFromIndex(gitPath, root, [ask.path]);
+    }
     await trashUntracked(root, [ask.path], trashItem);
     return 'applied';
   }
-  await runGit(
-    gitPath,
-    root,
-    ['apply', '--reverse', '--unidiff-zero', '--whitespace=nowarn', '-'],
-    { input: sliced, writes: true },
-  );
+  const apply = () =>
+    runGit(
+      gitPath,
+      root,
+      ['apply', '--reverse', '--unidiff-zero', '--whitespace=nowarn', '-'],
+      { input: sliced, writes: true },
+    );
+  if (sliced.includes('\r\n')) {
+    await apply();
+  } else {
+    await keepingLineEndings(repositoryFile(root, ask.path), apply);
+  }
   return 'applied';
 }

@@ -64,6 +64,7 @@ export function pullMenuItems({
 interface PushMenuOptions {
   readonly branch: string;
   readonly tracking: Tracking | undefined;
+  readonly push?: Tracking | undefined;
   readonly refs: readonly RefInfo[];
   readonly remotes: readonly string[];
   readonly running: boolean;
@@ -74,6 +75,7 @@ interface PushMenuOptions {
 export function pushMenuItems({
   branch,
   tracking,
+  push,
   refs,
   remotes,
   running,
@@ -96,7 +98,20 @@ export function pushMenuItems({
       { label: strings.remoteMenu.forcePushNoLease, disabled: true },
     ];
   }
-  const { upstream, ahead, behind } = tracking;
+  const destination = push ?? tracking;
+  if ('gone' in destination) {
+    return [
+      {
+        label: strings.remoteMenu.pushNormal,
+        disabled: running,
+        onClick: () => onPush(),
+      },
+      { separator: true },
+      { label: strings.remoteMenu.forcePush, disabled: true },
+      { label: strings.remoteMenu.forcePushNoLease, disabled: true },
+    ];
+  }
+  const { upstream, ahead, behind } = destination;
   const upstreamCommit = remoteUpstreamOf(refs, upstream)?.commit;
   const upToDate = ahead === 0 && behind === 0;
   return [
@@ -216,6 +231,7 @@ export function branchRemoteMenuItems(
   return pushMenuItems({
     branch,
     tracking,
+    push: branchRef?.push,
     refs: context.refs,
     remotes: context.remotes,
     running,

@@ -1,5 +1,5 @@
 import { type CommanderToWebview } from '../shared/protocol';
-import { remapRelative } from '../shared/renamePlan';
+import { remapperOf, remapRelative } from '../shared/renamePlan';
 import type { Side } from '../shared/sides';
 import {
   createChangeFilesSession,
@@ -204,14 +204,11 @@ export function received(
       const byRelative = new Map(
         message.items.map((item) => [item.relative, item]),
       );
+      const remap = remapperOf(renamed, platform);
       const seen = new Set<string>();
       const nextItems = [];
       for (const old of current.items) {
-        const expected =
-          renamed.length > 0
-            ? remapRelative(old.relative, renamed, platform)
-            : old.relative;
-        const fresh = byRelative.get(expected);
+        const fresh = byRelative.get(remap(old.relative));
         if (fresh !== undefined && !seen.has(fresh.relative)) {
           seen.add(fresh.relative);
           nextItems.push(fresh);

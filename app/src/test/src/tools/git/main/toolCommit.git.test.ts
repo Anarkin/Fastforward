@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import { workingTreeHash } from '../../../../../tools/git/shared/protocol';
+import { strings } from '../../../../../lib/shared/strings';
 import { withNotices } from '../../../../helpers/fakePage';
 import {
   closeViews,
@@ -229,6 +230,68 @@ suite('Git tool committing', () => {
         root: repoA.root,
         ok: true,
       });
+    });
+  });
+
+  test('amends no commit but the one the message was written for', async () => {
+    const repo = await tempRepository(path.join(folder, 'amends'));
+    await configureIdentity(repo);
+    await repo.commit('first', { 'a.txt': 'one\n' });
+    const [first] = await repo.resolve('HEAD');
+    await withView(log, [repo.root], async (view) => {
+      await repo.commit('made in a terminal', { 'b.txt': 'two\n' });
+      const [made] = await repo.resolve('HEAD');
+      const amend = (amends: string) =>
+        view.connection.receive({
+          type: 'commit',
+          root: repo.root,
+          message: 'first, reworded',
+          amend: true,
+          amends,
+          noVerify: false,
+        });
+      await amend(first);
+      const result = view.page.last('commitResult');
+      assert.ok(result?.ok === false);
+      assert.strictEqual(result.error, strings.commit.amendedMovedOn);
+      assert.deepStrictEqual(await repo.resolve('HEAD'), [made]);
+      assert.strictEqual(view.page.last('commitInfo')?.info.headCommit, made);
+      await amend(made);
+      assert.strictEqual(view.page.last('commitResult')?.ok, true);
+      assert.strictEqual(
+        (await repo.git('log', '--format=%s')).trim(),
+        'first, reworded\nfirst',
+      );
+    });
+  });
+
+  test('discards no change of everything while a merge is in progress, as the changes merged already went with them and the commit was still a merge', async () => {
+    const repo = await tempRepository(path.join(folder, 'merging'));
+    await configureIdentity(repo);
+    await repo.git('config', 'core.autocrlf', 'false');
+    await repo.commit('base', { 'a.txt': 'base\n', 'b.txt': 'base\n' });
+    await repo.git('checkout', '-b', 'side');
+    await repo.commit('side', { 'a.txt': 'side\n', 'b.txt': 'side\n' });
+    await repo.git('checkout', 'main');
+    await repo.commit('main', { 'a.txt': 'main\n' });
+    await repo.git('merge', 'side').catch(() => undefined);
+    await withView(log, [repo.root], async (view) => {
+      let said: string[] = [];
+      await withNotices(view.page, 'info', async (messages) => {
+        await view.connection.receive({
+          type: 'discard',
+          root: repo.root,
+          scope: 'all',
+        });
+        said = [...messages];
+      });
+      assert.deepStrictEqual(said, [
+        strings.messages.operationInProgress('merge'),
+      ]);
+      assert.strictEqual(
+        fs.readFileSync(path.join(repo.root, 'b.txt'), 'utf8'),
+        'side\n',
+      );
     });
   });
 });

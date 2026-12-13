@@ -23,13 +23,49 @@ export interface ItemsOfArchive {
   readonly platform: NodeJS.Platform;
 }
 
-export async function copiedBetween(
+function leafPartsOf(branch: ArchiveBranch): readonly (readonly string[])[] {
+  return branch.children.length === 0
+    ? [branch.parts]
+    : branch.children.flatMap(leafPartsOf);
+}
+
+function landsOnItself(
+  { archive, roots, withoutFolders, platform }: ItemsOfArchive,
+  into: { readonly archive: OpenedArchive; readonly inner: readonly string[] },
+): boolean {
+  if (
+    folderKey(archive.file, platform) !== folderKey(into.archive.file, platform)
+  ) {
+    return false;
+  }
+  const key = (parts: readonly string[]) =>
+    `${parts.map((part) => folderKey(part, platform)).join('/')}/`;
+  const removed = roots.map(({ parts }) => key(parts));
+  return roots.some((root) =>
+    leafPartsOf(root).some((parts) => {
+      const landing = key([
+        ...into.inner,
+        ...parts.slice(withoutFolders ? -1 : root.parts.length - 1),
+      ]);
+      return removed.some((each) => landing.startsWith(each));
+    }),
+  );
+}
+
+async function copiedWithin(
   archives: ArchiveAccess,
   from: ItemsOfArchive,
   into: { readonly archive: OpenedArchive; readonly inner: readonly string[] },
   move: boolean,
   options: AddOptions,
+  leftOut: string[],
 ): Promise<Packing> {
+  if (move && landsOnItself(from, into)) {
+    return {
+      kind: 'refused',
+      reason: strings.commander.movedOntoItself,
+    };
+  }
   const { signal, onProgress } = options;
   options.onTotals?.({ files: from.files, bytes: from.bytes });
   const extracted = await archives.extract(from.archive, from.paths, {
@@ -47,15 +83,22 @@ export async function copiedBetween(
     };
   }
   try {
+    const leave = (item: string) => leftOut.push(item);
     const items =
       from.extractedPaths !== undefined
-        ? await itemsNamed(extracted.folder, from.extractedPaths)
-        : await itemsAt(extracted.folder, from.withoutFolders ? 0 : from.depth);
+        ? await itemsNamed(extracted.folder, from.extractedPaths, leave)
+        : await itemsAt(
+            extracted.folder,
+            from.withoutFolders ? 0 : from.depth,
+            leave,
+          );
     if (items.length === 0) {
       return {
         kind: 'refused',
         reason: strings.commander.couldNotExtract(
-          strings.commander.nothingTakenOut,
+          leftOut.length > 0
+            ? strings.commander.unsafeLeftOut(leftOut)
+            : strings.commander.nothingTakenOut,
         ),
       };
     }
@@ -162,4 +205,31 @@ export async function copiedBetween(
       .rm(extracted.folder, { recursive: true, force: true, maxRetries: 3 })
       .catch(() => undefined);
   }
+}
+
+export async function copiedBetween(
+  archives: ArchiveAccess,
+  from: ItemsOfArchive,
+  into: { readonly archive: OpenedArchive; readonly inner: readonly string[] },
+  move: boolean,
+  options: AddOptions,
+): Promise<Packing> {
+  const leftOut: string[] = [];
+  const copied = await copiedWithin(
+    archives,
+    from,
+    into,
+    move,
+    options,
+    leftOut,
+  );
+  return copied.kind === 'refused' || leftOut.length === 0
+    ? copied
+    : {
+        kind: 'packed',
+        warning: sentencesOf([
+          strings.commander.unsafeLeftOut(leftOut),
+          ...(copied.warning === undefined ? [] : [copied.warning]),
+        ]),
+      };
 }

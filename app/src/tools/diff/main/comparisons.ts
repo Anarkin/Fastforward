@@ -24,7 +24,7 @@ import {
 } from './compare';
 import { watchFiles } from './compareWatch';
 import { readableSides, VersionMissing, type CopyOf } from './readableSides';
-import type { SideListed } from './versionChoice';
+import { anchorOf, stillListed, type SideListed } from './versionChoice';
 import type { ComparedSide } from '../shared/protocol';
 import type { DecodedSides } from './decodedSides';
 import type { FileHistoryListed } from '../../../components/versions/shared/versions';
@@ -76,6 +76,7 @@ export interface Comparing {
 
 export class Comparisons {
   readonly shown = new Map<Page, Comparing>();
+  private sent = 0;
   private readonly watch: typeof watchFiles;
   private readonly stamp: (file: string) => Promise<string>;
 
@@ -129,26 +130,12 @@ export class Comparisons {
       running: undefined,
       version: 0,
       stamps: undefined,
-      listed: {},
-      stop: this.watch(
-        watched,
-        () => {
-          if (this.shown.get(page) === comparing) {
-            void this.changedOutside(page, comparing, watched);
-          }
-        },
-        (error) => {
-          this.log.error(strings.log.watchingFailed(compared.new));
-          this.log.error(error);
-          this.shell().notice(page, {
-            level: 'error',
-            message: strings.messages.couldNotWatchCompared(
-              compared.old,
-              compared.new,
-            ),
-          });
-        },
-      ),
+      listed: shown?.tab === tab ? stillListed(shown.listed, compared) : {},
+      stop: this.watch(watched, () => {
+        if (this.shown.get(page) === comparing) {
+          void this.changedOutside(page, comparing, watched);
+        }
+      }),
     };
     this.shown.set(page, comparing);
     await this.send(page);
@@ -160,11 +147,8 @@ export class Comparisons {
 
   private async listVersions(page: Page, comparing: Comparing): Promise<void> {
     const { compared } = comparing;
-    const sides: readonly [ComparedSide, string][] = [
-      ['old', compared.oldVersion?.file ?? compared.old],
-      ['new', compared.newVersion?.file ?? compared.new],
-    ];
-    for (const [side, file] of sides) {
+    for (const side of ['old', 'new'] as const) {
+      const file = anchorOf(compared, side);
       if (this.shown.get(page) !== comparing) {
         return;
       }
@@ -280,7 +264,8 @@ export class Comparisons {
     }
     const { compared } = comparing;
     const { showEntireFile: entire, ignoreWhitespace } = this.settings();
-    const version = ++comparing.version;
+    const version = ++this.sent;
+    comparing.version = version;
     comparing.running?.abort();
     const running = new AbortController();
     comparing.running = running;

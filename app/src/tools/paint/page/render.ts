@@ -526,5 +526,5 @@ export function needsPngTranscode(
   if (unsaved || file === undefined) {
     return false;
   }
-  return /\.(?:webp|bmp)$/i.test(file);
+  return /\.(?:webp|bmp|jpe?g)$/i.test(file);
 }

@@ -17,7 +17,9 @@ import { linkFolderTest, type LinkFolder } from './linkFolders';
 import { reasonOf } from '../../../lib/main/reasons';
 import { renameUnlessTaken } from './renaming';
 import {
+  attributesIn,
   copyWindowsMetadata,
+  keepAttributes,
   isDirectoryLinkOnWindows,
 } from './windowsFileMetadata';
 
@@ -369,6 +371,7 @@ class Transfer {
     if (this.always !== undefined) {
       return this.always;
     }
+    this.stopIfAsked();
     this.report(true);
     const reply = await this.events.clash({
       name,
@@ -561,9 +564,13 @@ class Transfer {
       this.passed(this.countOf(source, stats));
       return;
     }
+    const attributes =
+      process.platform === 'win32' ? attributesIn(source) : undefined;
     await this.merge(source, target, false);
     await fs.promises.utimes(target, stats.atime, stats.mtime).catch(ignored);
-    if (process.platform !== 'win32') {
+    if (process.platform === 'win32') {
+      keepAttributes(target, attributes);
+    } else {
       await fs.promises
         .chmod(target, Number(stats.mode) & 0o7777)
         .catch(ignored);

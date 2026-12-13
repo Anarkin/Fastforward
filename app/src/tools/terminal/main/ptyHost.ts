@@ -3,21 +3,14 @@ import { spawn } from 'node-pty';
 import { flowLimits } from './flowControl';
 import type { HostCommand } from './hostProtocol';
 import { PtyHost } from './sessions';
+import { spawnedWith } from './spawnedPty';
 import { realTimer } from '../../../lib/main/timer';
 import { windowsPtyOf } from './windowsPty';
 
 const parent = process.parentPort;
 
 const host = new PtyHost(
-  (launch, columns, rows) =>
-    spawn(launch.file, [...launch.args], {
-      name: 'xterm-256color',
-      cols: columns,
-      rows,
-      cwd: launch.cwd,
-      env: { ...launch.env },
-      useConptyDll: process.platform === 'win32',
-    }),
+  spawnedWith(spawn),
   (event) => parent.postMessage(event),
   flowLimits,
   realTimer,

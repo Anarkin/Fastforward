@@ -9,6 +9,7 @@ export interface CommitDraft {
   readonly text: string;
   readonly savedDraft?: string | undefined;
   readonly amend: boolean;
+  readonly amends?: string | undefined;
   readonly noVerify: boolean;
   readonly userEdited: boolean;
 }
@@ -40,8 +41,9 @@ export function withCommitMessage(
 export function withCommitAmend(
   draft: CommitDraft,
   amend: boolean,
-  headMessage: string | undefined,
-  prefillMessage?: string,
+  head: Partial<
+    Pick<CommitDetails, 'headCommit' | 'headMessage' | 'prefillMessage'>
+  >,
 ): CommitDraft {
   if (amend === draft.amend) {
     return draft;
@@ -50,15 +52,17 @@ export function withCommitAmend(
     return {
       ...draft,
       amend: true,
+      amends: head.headCommit,
       savedDraft: draft.userEdited ? draft.text : undefined,
-      text: headMessage ?? '',
+      text: head.headMessage ?? '',
       userEdited: false,
     };
   }
   return {
     ...draft,
     amend: false,
-    text: draft.savedDraft ?? prefillMessage ?? '',
+    amends: undefined,
+    text: draft.savedDraft ?? head.prefillMessage ?? '',
     savedDraft: undefined,
     userEdited: draft.savedDraft !== undefined,
   };
@@ -76,17 +80,24 @@ export function withCommitInfo(
   info: CommitDetails,
 ): CommitDraft {
   let next = draft;
+  const movedOn = next.amends !== undefined && next.amends !== info.headCommit;
   if (
     next.amend &&
-    (info.headCommit === undefined || info.merging || info.rebasing)
+    (info.headCommit === undefined || info.merging || info.rebasing || movedOn)
   ) {
+    const kept =
+      movedOn && next.userEdited ? next.text : (next.savedDraft ?? undefined);
     next = {
       ...next,
       amend: false,
-      text: next.savedDraft ?? info.prefillMessage ?? '',
+      amends: undefined,
+      text: kept ?? info.prefillMessage ?? '',
       savedDraft: undefined,
-      userEdited: next.savedDraft !== undefined,
+      userEdited: kept !== undefined,
     };
+  }
+  if (next.amend && next.amends === undefined) {
+    next = { ...next, amends: info.headCommit };
   }
   if (!next.amend && !next.userEdited) {
     const prefill = info.prefillMessage ?? '';

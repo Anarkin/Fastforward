@@ -447,5 +447,41 @@ suite('Archives packed, changed and taken out again', () => {
         );
       }
     });
+
+    test('takes nothing into an archive by a password its files do not open with, whose new file only the mistyped one would open, as the original was deleted then', async () => {
+      for (const [name, format, more] of [
+        ['typo.zip', 'zip', {}],
+        ['typo-old.zip', 'zip', { zipCipher: 'zipCrypto' }],
+        ['typo.7z', '7z', {}],
+      ] satisfies readonly (readonly [
+        string,
+        PackFormat,
+        Partial<PackPlan>,
+      ])[]) {
+        const file = at(name);
+        await packedFine(plan(name, format, { ...more, password: 'right' }));
+        fs.writeFileSync(at('new.txt'), 'new');
+        const before = fs.readFileSync(file);
+        archives.usePassword(file, 'rihgt');
+        const refused = await archives.addItems(
+          await opened(file),
+          [],
+          folder,
+          ['new.txt'],
+        );
+        assert.ok(
+          refused.kind === 'refused' && refused.needsPassword === true,
+          name,
+        );
+        assert.ok(before.equals(fs.readFileSync(file)), name);
+        archives.usePassword(file, 'right');
+        assert.deepStrictEqual(
+          await archives.addItems(await opened(file), [], folder, ['new.txt']),
+          { kind: 'packed' },
+          name,
+        );
+        assert.ok((await takenOut(file)).has('new.txt'), name);
+      }
+    });
   });
 });

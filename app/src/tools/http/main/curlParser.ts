@@ -225,76 +225,40 @@ function tokenizeCurl(command: string): string[] {
   return tokens;
 }
 
-const curlValueFlags = new Set([
-  '-A',
-  '--user-agent',
-  '-b',
-  '--cookie',
-  '-c',
-  '--cookie-jar',
-  '-D',
-  '--dump-header',
-  '-e',
-  '--referer',
-  '-E',
-  '-F',
-  '--form',
-  '--form-string',
-  '-m',
-  '--max-time',
-  '-o',
-  '--output',
-  '-T',
-  '--upload-file',
-  '-U',
-  '--proxy-user',
-  '-w',
-  '--write-out',
-  '-x',
-  '--proxy',
-  '--connect-timeout',
-  '--data-urlencode',
-  '--resolve',
-  '--cacert',
-  '--cert',
-  '--key',
-]);
+const ignoredWithValue = new Set(
+  `abstract-unix-socket alt-svc aws-sigv4 cacert capath cert cert-type ciphers
+  config connect-timeout connect-to continue-at cookie-jar create-file-mode
+  crlfile curves delegation dns-interface dns-ipv4-addr dns-ipv6-addr
+  dns-servers doh-url dump-header ech egd-file engine etag-compare etag-save
+  expect100-timeout ftp-account ftp-alternative-to-user ftp-method ftp-port
+  ftp-ssl-ccc-mode happy-eyeballs-timeout-ms haproxy-clientip hostpubmd5
+  hostpubsha256 hsts interface ip-tos ipfs-gateway keepalive-cnt
+  keepalive-time key key-type krb libcurl limit-rate local-port login-options
+  mail-auth mail-from mail-rcpt max-filesize max-redirs netrc-file noproxy
+  output output-dir parallel-max pass pinnedpubkey preproxy proto
+  proto-default proto-redir proxy proxy-cacert proxy-capath proxy-cert
+  proxy-cert-type proxy-ciphers proxy-crlfile proxy-header proxy-key
+  proxy-key-type proxy-pass proxy-pinnedpubkey proxy-service-name
+  proxy-tls13-ciphers proxy-tlsauthtype proxy-tlspassword proxy-tlsuser
+  proxy-user proxy1.0 pubkey quote random-file rate request-target resolve
+  retry retry-delay retry-max-time sasl-authzid service-name socks4 socks4a
+  socks5 socks5-gssapi-service socks5-hostname speed-limit speed-time stderr
+  telnet-option tftp-blksize time-cond tls-max tls13-ciphers tlsauthtype
+  tlspassword tlsuser trace trace-ascii trace-config unix-socket upload-file
+  url-query variable vlan-priority write-out`
+    .split(/\s+/)
+    .map((name) => `--${name}`),
+);
 
-const shortValueFlags = new Set([
-  '-X',
-  '-H',
-  '-d',
-  '-u',
-  '-A',
-  '-b',
-  '-c',
-  '-D',
-  '-e',
-  '-E',
-  '-F',
-  '-m',
-  '-o',
-  '-T',
-  '-U',
-  '-w',
-  '-x',
-]);
+const shortWithValue = new Set(
+  Array.from('AbcCdDeEFHKmoPQrtTuUwxXyYz', (letter) => `-${letter}`),
+);
 
-function expandCombinedBooleanFlags(rawTokens: readonly string[]): string[] {
-  const expanded: string[] = [];
-  for (const token of rawTokens) {
-    if (
-      /^-[A-Za-z]{2,}$/.test(token) &&
-      !shortValueFlags.has(token.slice(0, 2))
-    ) {
-      for (const ch of token.slice(1)) {
-        expanded.push(`-${ch}`);
-      }
-    } else {
-      expanded.push(token);
-    }
-  }
-  return expanded;
+function splitShortFlags(token: string): readonly [string, string] | undefined {
+  return /^-[A-Za-z0-9#:]./.test(token) &&
+    !shortWithValue.has(token.slice(0, 2))
+    ? [token.slice(0, 2), `-${token.slice(2)}`]
+    : undefined;
 }
 
 function splitFlagToken(token: string): {
@@ -310,11 +274,17 @@ function splitFlagToken(token: string): {
   }
   if (token.startsWith('-') && token.length > 2) {
     const short = token.slice(0, 2);
-    if (shortValueFlags.has(short)) {
+    if (shortWithValue.has(short)) {
       return { flag: short, inline: token.slice(2) };
     }
   }
   return { flag: token };
+}
+
+function curlFileAt(file: string, baseFolder: string | undefined): string {
+  return baseFolder === undefined || file.includes('{{')
+    ? file
+    : path.resolve(baseFolder, file);
 }
 
 function parseCurlFormPart(
@@ -359,10 +329,7 @@ function parseCurlFormPart(
       .slice(1)
       .trim()
       .replace(/^(['"])(.*)\1$/, '$2');
-    const resolved =
-      baseFolder === undefined || rawFile.includes('{{')
-        ? rawFile
-        : path.resolve(baseFolder, rawFile);
+    const resolved = curlFileAt(rawFile, baseFolder);
     const isAtFile = mainValue.startsWith('@');
     const effectiveFileName =
       fileName ??
@@ -411,7 +378,7 @@ export function parseCurlBlock(
   options: RequestDraft['options'],
   baseFolder?: string,
 ): RequestDraft | undefined {
-  const tokens = expandCombinedBooleanFlags(tokenizeCurl(commandText));
+  const tokens = tokenizeCurl(commandText);
   if (tokens[0]?.toLowerCase() !== 'curl') {
     return undefined;
   }
@@ -419,6 +386,7 @@ export function parseCurlBlock(
   let url = '';
   const rawHeaders: { name: string; value: string }[] = [];
   const dataParts: string[] = [];
+  const jsonParts: string[] = [];
   let hasUrlencodedData = false;
   const formParts: MultipartRow[] = [];
   let auth: AuthConfig = { kind: 'none' };
@@ -426,8 +394,13 @@ export function parseCurlBlock(
   let verifyTls = options.verifyTls;
   let timeoutMs = options.timeoutMs;
   let useGet = false;
+  let dataFile: string | undefined;
 
   for (let i = 1; i < tokens.length; i += 1) {
+    const split = splitShortFlags(tokens[i] ?? '');
+    if (split !== undefined) {
+      tokens.splice(i, 1, ...split);
+    }
     const rawToken = tokens[i] ?? '';
     const { flag, inline } = splitFlagToken(rawToken);
     const next = () => {
@@ -454,10 +427,22 @@ export function parseCurlBlock(
     } else if (
       flag === '-d' ||
       flag === '--data' ||
-      flag === '--data-raw' ||
+      flag === '--data-ascii' ||
       flag === '--data-binary'
     ) {
+      const data = next();
+      dataParts.push(data);
+      dataFile = data.startsWith('@') && data !== '@-' ? data : undefined;
+    } else if (flag === '--data-raw') {
       dataParts.push(next());
+    } else if (flag === '--json') {
+      const data = next();
+      jsonParts.push(data);
+      dataFile = data.startsWith('@') && data !== '@-' ? data : undefined;
+    } else if (flag === '--oauth2-bearer') {
+      auth = { kind: 'bearer', token: next() };
+    } else if (flag === '-r' || flag === '--range') {
+      rawHeaders.push({ name: 'Range', value: `bytes=${next()}` });
     } else if (flag === '--data-urlencode') {
       hasUrlencodedData = true;
       dataParts.push(encodeCurlDataUrlencode(next()));
@@ -502,7 +487,7 @@ export function parseCurlBlock(
       followRedirects = true;
     } else if (flag === '-k' || flag === '--insecure') {
       verifyTls = false;
-    } else if (curlValueFlags.has(flag)) {
+    } else if (ignoredWithValue.has(flag) || shortWithValue.has(flag)) {
       next();
     } else if (!rawToken.startsWith('-') && url === '') {
       url = rawToken;
@@ -512,6 +497,22 @@ export function parseCurlBlock(
   if (url === '') {
     return undefined;
   }
+  if (jsonParts.length > 0) {
+    dataParts.push(jsonParts.join(''));
+    for (const name of ['Content-Type', 'Accept']) {
+      if (
+        !rawHeaders.some(
+          (each) => each.name.toLowerCase() === name.toLowerCase(),
+        )
+      ) {
+        rawHeaders.push({ name, value: 'application/json' });
+      }
+    }
+  }
+  const onlyFile =
+    dataParts.length === 1 && dataFile === dataParts[0] && !useGet
+      ? dataFile?.slice(1)
+      : undefined;
   if (useGet && dataParts.length > 0) {
     const parts = splitUrlParts(url);
     const joined = [parts.query, dataParts.join('&')]
@@ -555,6 +556,7 @@ export function parseCurlBlock(
     (segment) => segment !== '' && firstOutsideTemplates(segment, '=') !== -1,
   );
   const looksUrlencoded =
+    onlyFile === undefined &&
     dataParts.length > 0 &&
     ((isExplicitUrlencoded && (!hasUrlencodedData || allKeyValuePairs)) ||
       (contentType === undefined &&
@@ -566,7 +568,7 @@ export function parseCurlBlock(
     formParts.length === 0 &&
     dataParts.length > 0 &&
     !looksUrlencoded &&
-    hasUrlencodedData &&
+    (hasUrlencodedData || onlyFile !== undefined) &&
     contentType === undefined
   ) {
     headers.push({
@@ -595,7 +597,14 @@ export function parseCurlBlock(
             }
           : {
               kind: 'raw',
-              rawFormat: guessedFormat,
+              rawFormat:
+                onlyFile === undefined
+                  ? guessedFormat
+                  : rawFormatFromContentType(contentType),
+              ...(onlyFile !== undefined && {
+                rawFile: curlFileAt(onlyFile, baseFolder),
+                rawFileVariables: false,
+              }),
               urlencoded: [],
               multipart: [],
             };
@@ -609,7 +618,7 @@ export function parseCurlBlock(
     headers,
     auth,
     body,
-    rawText,
+    rawText: onlyFile === undefined ? rawText : '',
     variables,
     options: {
       followRedirects,

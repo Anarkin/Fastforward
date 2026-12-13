@@ -677,11 +677,12 @@ suite('Archives', () => {
     });
   });
 
-  test('refuses to add items into an encrypted archive when no password is cached instead of writing plaintext entries', async () => {
+  test('refuses to add items into an encrypted archive when no password is cached or a wrong one is, instead of writing plaintext entries or ones locked by a typo, testing a password once', async () => {
     const zip = path.join(folder, 'secret.zip');
     fs.writeFileSync(zip, 'zip');
     fs.writeFileSync(path.join(folder, 'new.txt'), 'secret');
     let addCalls = 0;
+    const tested: unknown[] = [];
     const reader: ArchiveReader = {
       ...readerOf({}).reader,
       list: () =>
@@ -689,6 +690,18 @@ suite('Archives', () => {
           kind: 'listed',
           items: [{ ...item('locked.txt'), encrypted: true }],
         }),
+      test: (_file, { password, only }) => {
+        tested.push([password, only?.path]);
+        return Promise.resolve(
+          password === 'pass'
+            ? { kind: 'packed' }
+            : {
+                kind: 'refused',
+                reason: 'Wrong password?',
+                needsPassword: true,
+              },
+        );
+      },
       add: () => {
         addCalls++;
         return Promise.resolve({ kind: 'packed' });
@@ -708,12 +721,24 @@ suite('Archives', () => {
     });
     assert.strictEqual(addCalls, 0);
 
+    archives.usePassword(zip, 'pasd');
+    const mistyped = await archives.addItems(opened.archive, [], folder, [
+      'new.txt',
+    ]);
+    assert.ok(mistyped.kind === 'refused' && mistyped.needsPassword === true);
+    assert.strictEqual(addCalls, 0);
+
     archives.usePassword(zip, 'pass');
     const packed = await archives.addItems(opened.archive, [], folder, [
       'new.txt',
     ]);
     assert.deepStrictEqual(packed, { kind: 'packed' });
-    assert.strictEqual(addCalls, 1);
+    await archives.addItems(opened.archive, [], folder, ['new.txt']);
+    assert.strictEqual(addCalls, 2);
+    assert.deepStrictEqual(tested, [
+      ['pasd', 'locked.txt'],
+      ['pass', 'locked.txt'],
+    ]);
   });
 
   test('retries EBUSY when restoring a temporary archive and cleaning leftover temps after abort', async () => {

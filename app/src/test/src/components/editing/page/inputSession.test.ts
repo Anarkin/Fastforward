@@ -260,4 +260,45 @@ suite('The text typed into the editor', () => {
       session.destroy();
     }
   });
+
+  test('types over every selection, also where what is typed starts or ends as what is selected, as only the main one changed or every cursor but it was dropped', () => {
+    for (const [word, typed] of [
+      ['i', 'index'],
+      ['count', 'total'],
+      ['one', 'one'],
+      ['ab', 'cab'],
+      ['x', 'y'],
+    ]) {
+      const starts = [0, word.length + 3, 2 * (word.length + 3)];
+      const initial = EditorState.create({
+        doc: [word, word, word].join(' + '),
+        selection: EditorSelection.create(
+          starts.map((at) => EditorSelection.range(at, at + word.length)),
+          2,
+        ),
+        extensions: [EditorState.allowMultipleSelections.of(true)],
+      });
+      const { session, context, getState } = createSession(initial);
+      try {
+        for (const character of typed) {
+          const { main } = getState().selection;
+          context.fireTextUpdate(
+            main.from,
+            main.to,
+            character,
+            main.from + 1,
+            main.from + 1,
+          );
+        }
+        assert.strictEqual(
+          getState().doc.toString(),
+          [typed, typed, typed].join(' + '),
+        );
+        assert.strictEqual(getState().selection.ranges.length, 3);
+        assert.strictEqual(context.text, getState().doc.toString());
+      } finally {
+        session.destroy();
+      }
+    }
+  });
 });

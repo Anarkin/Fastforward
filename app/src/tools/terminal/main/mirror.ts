@@ -8,6 +8,7 @@ import {
   programCursorSequence,
   setsCursorMode,
 } from '../shared/programCursor';
+import { limitCounts } from '../shared/limitedCounts';
 import type { CursorStyle } from '../../../lib/shared/cursorSettings';
 import { ScreenPlace } from './screenPlace';
 
@@ -208,6 +209,7 @@ export function createMirror({
   const serializer = new SerializeAddon();
   terminal.loadAddon(serializer);
   terminal.loadAddon(new UnicodeGraphemesAddon());
+  limitCounts(terminal);
   const colors = trackColors(terminal);
   const mouseEncoding = trackMouseEncoding(terminal);
   const cursor = trackCursor(terminal);

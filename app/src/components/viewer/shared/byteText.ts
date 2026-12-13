@@ -14,11 +14,3 @@ export function byteText(bytes: Iterable<number>): string {
   }
   return text;
 }
-
-export function hexPairs(bytes: Iterable<number>): string {
-  const pairs: string[] = [];
-  for (const byte of bytes) {
-    pairs.push(byte.toString(16).toUpperCase().padStart(2, '0'));
-  }
-  return pairs.join(' ');
-}

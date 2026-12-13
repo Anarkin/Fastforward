@@ -384,6 +384,7 @@ describe('CommitPopup', () => {
             root: '/repo',
             message: baseInfo.headMessage,
             amend: true,
+            amends: baseInfo.headCommit,
             noVerify: true,
           },
         ]);
@@ -506,5 +507,37 @@ describe('CommitPopup', () => {
         'keep this draft',
       );
     });
+  });
+
+  test('takes Amend back once another commit was made since it was ticked, keeping what was typed, as that one was written over by the message of the one before', async () => {
+    const moved = {
+      ...baseInfo,
+      headCommit: 'f'.repeat(40),
+      headMessage: 'made in a terminal',
+    };
+    for (const typed of [undefined, 'my wording']) {
+      await withCommitPopup({ info: baseInfo }, async ({ store }) => {
+        const draft = () =>
+          store.getState().worktreeStates.get('/repo')?.commitDraft;
+        await act(async () => {
+          store.getState().setCommitAmend(true);
+          if (typed !== undefined) {
+            store.getState().setCommitMessage(typed);
+          }
+          store.getState().receive({ type: 'commitInfo', info: baseInfo });
+        });
+        assert.strictEqual(draft()?.amend, true);
+        await act(async () => {
+          store.getState().receive({ type: 'commitInfo', info: moved });
+        });
+        assert.strictEqual(draft()?.amend, false);
+        assert.strictEqual(draft()?.text, typed ?? '');
+        await act(async () => {
+          store.getState().setCommitAmend(true);
+        });
+        assert.strictEqual(draft()?.text, moved.headMessage);
+        assert.strictEqual(draft()?.amends, moved.headCommit);
+      });
+    }
   });
 });

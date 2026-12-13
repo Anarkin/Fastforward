@@ -680,8 +680,7 @@ export function createGitStore(
               commitDraft: withCommitAmend(
                 existing.commitDraft ?? emptyCommitDraft,
                 amend,
-                state.tab.commitInfo?.headMessage,
-                state.tab.commitInfo?.prefillMessage,
+                state.tab.commitInfo ?? {},
               ),
             }),
           ),
@@ -736,6 +735,8 @@ export function createGitStore(
           type: 'commit',
           message: draft.text,
           amend: draft.amend,
+          ...(draft.amend &&
+            draft.amends !== undefined && { amends: draft.amends }),
           noVerify: draft.noVerify,
         });
       },

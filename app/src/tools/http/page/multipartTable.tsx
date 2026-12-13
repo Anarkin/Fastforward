@@ -6,7 +6,11 @@ import { labelTip, tip } from '../../../lib/page/tips';
 import { focusNameAttribute } from '../../../lib/page/viewFocus';
 import { strings } from '../../../lib/shared/strings';
 import { useShell } from '../../../shell/page/store';
-import type { MultipartKind, MultipartRow } from '../shared/model';
+import {
+  withoutFile,
+  type MultipartKind,
+  type MultipartRow,
+} from '../shared/model';
 import { nextRowId } from '../shared/querySync';
 import { httpKeymap } from './keymap';
 import { usePaneScroll } from './paneScroll';
@@ -74,12 +78,7 @@ export function MultipartTable({
         if (i !== index || row.kind === kind) {
           return row;
         }
-        const {
-          fileName: _dropped,
-          inferFileName: _droppedInfer,
-          ...withoutFileName
-        } = row;
-        return { ...withoutFileName, kind, value: '' };
+        return { ...withoutFile(row), kind, value: '' };
       }),
     );
   };

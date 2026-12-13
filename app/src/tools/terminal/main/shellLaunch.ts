@@ -31,6 +31,15 @@ export function isProgram(file: string): Promise<boolean> {
 
 const leftOut = new RegExp(`^(?:ELECTRON_|${brand.envPrefix})`, 'i');
 
+const ofOuterTerminal = [
+  'TMUX',
+  'TMUX_PANE',
+  'STY',
+  'WINDOW',
+  'WINDOWID',
+  'TERMCAP',
+];
+
 export async function shellLaunch(
   settings: TerminalSettings,
   folder: string | undefined,
@@ -147,7 +156,9 @@ function shellEnv({
     XDG_CURRENT_DESKTOP: desktop ?? replaced,
   }).filter(
     (entry): entry is [string, string] =>
-      typeof entry[1] === 'string' && !leftOut.test(entry[0]),
+      typeof entry[1] === 'string' &&
+      !leftOut.test(entry[0]) &&
+      (platform === 'win32' || !ofOuterTerminal.includes(entry[0])),
   );
   return {
     ...Object.fromEntries(kept),

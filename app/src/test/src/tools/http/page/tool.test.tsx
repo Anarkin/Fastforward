@@ -27,6 +27,25 @@ import { defaultUiView } from '../../../../../tools/http/page/tabView';
 import { defaultSettings } from '../../../../helpers/fixtures';
 import { mounted, typed } from '../../../../helpers/mounted';
 
+const response = (id: number) => ({
+  id,
+  status: 200,
+  statusText: 'OK',
+  headers: [],
+  redirects: [],
+  durationMs: 1,
+  sizeBytes: 1,
+  viewSizeBytes: 1,
+  binary: false,
+  detectedEncoding: undefined,
+  contentType: 'text/plain',
+  language: 'plaintext',
+  canPretty: false,
+  pretty: false,
+  previewKind: undefined,
+  truncated: false,
+});
+
 suite('HTTP page store and workbench components', () => {
   test('syncs URL and query parameters two-way and posts draft updates and send/cancel messages', () => {
     const sent: HttpToHost[] = [];
@@ -698,5 +717,38 @@ suite('HTTP page store and workbench components', () => {
       }),
       'iso-8859-2',
     );
+  });
+
+  test('opens a response that arrived while another tab was shown as one that arrived while its own was, rather than where and how the one before was read', () => {
+    const store = createHttpStore(() => undefined);
+    const show = (tab: string, id?: number) =>
+      store.getState().receive({
+        type: 'show',
+        tab,
+        session: {
+          tab,
+          draft: emptyRequestDraft(),
+          sending: false,
+          ...(id !== undefined && { response: response(id) }),
+        },
+      });
+    const view = () => {
+      const { responsePlace, responseEncoding, responseMode } = store
+        .getState()
+        .uiOf('a');
+      return [responsePlace, responseEncoding, responseMode];
+    };
+    show('a', 1);
+    store.getState().updateUi({
+      responsePlace: 500,
+      responseEncoding: 'windows-1250',
+      responseMode: 'text',
+    });
+    show('b');
+    show('a', 1);
+    assert.deepStrictEqual(view(), [500, 'windows-1250', 'text']);
+    show('b');
+    show('a', 2);
+    assert.deepStrictEqual(view(), [0, undefined, undefined]);
   });
 });

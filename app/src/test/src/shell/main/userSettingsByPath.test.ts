@@ -45,7 +45,7 @@ suite('User settings by path', () => {
       { keys: ['cursor', 'width'], value: 99 },
     ]);
     assert.deepStrictEqual(change.problems.map(plainOf), [
-      '"cursor.width" should be between 1 and 16',
+      '"cursor.width" should be between 1 and 10',
     ]);
     await change.saving;
     assert.deepStrictEqual(

@@ -62,6 +62,7 @@ export function needsReload(before: Settings, after: Settings): boolean {
 export interface SettingsPages {
   readonly tell: (after: Settings, reloading: boolean) => void;
   readonly reload: () => void;
+  readonly held?: () => boolean;
 }
 
 const restBeforeReload = 500;
@@ -89,9 +90,23 @@ export class AppliedSettings {
     }
   }
 
+  reload(): void {
+    if (this.pages.held?.() === true) {
+      this.reloadAfterRest();
+      return;
+    }
+    clearTimeout(this.reloading);
+    this.reloading = undefined;
+    this.pages.reload();
+  }
+
   private reloadAfterRest(): void {
     clearTimeout(this.reloading);
     this.reloading = setTimeout(() => {
+      if (this.pages.held?.() === true) {
+        this.reloadAfterRest();
+        return;
+      }
       this.reloading = undefined;
       this.pages.reload();
     }, this.rest);

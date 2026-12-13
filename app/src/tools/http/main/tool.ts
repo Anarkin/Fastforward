@@ -17,6 +17,7 @@ import {
 import {
   emptyRequestDraft,
   tabTitleOf,
+  withoutFile,
   type RequestDraft,
   type RequestOptions,
 } from '../shared/model';
@@ -553,8 +554,12 @@ export class HttpTool implements Tool {
               if (row.id !== message.rowId) {
                 return row;
               }
-              const { inferFileName: _dropInfer, ...rest } = row;
-              return { ...rest, kind: 'file', value: chosen, fileName };
+              return {
+                ...withoutFile(row),
+                kind: 'file',
+                value: chosen,
+                fileName,
+              };
             }),
           },
         };

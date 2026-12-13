@@ -26,12 +26,14 @@ function isElement(target: EventTarget | null): target is HTMLElement {
   return target !== null && 'tagName' in target;
 }
 
+function isField(target: EventTarget | null): boolean {
+  return isElement(target) && fields.has(target.tagName);
+}
+
 function typing(target: EventTarget | null): boolean {
   return (
-    isElement(target) &&
-    (target.isContentEditable ||
-      takesText(target) ||
-      fields.has(target.tagName))
+    isField(target) ||
+    (isElement(target) && (target.isContentEditable || takesText(target)))
   );
 }
 
@@ -112,10 +114,16 @@ export function useBinding<Value>(
   binding: Binding<Value>,
   action: (value: Value) => void,
   enabled = true,
-  { fallback = false }: { readonly fallback?: boolean } = {},
+  {
+    fallback = false,
+    leavesFields = false,
+  }: { readonly fallback?: boolean; readonly leavesFields?: boolean } = {},
 ): void {
   useWindowKeyDown((event) => {
-    const value = enabled ? appKeyPressed(binding, event) : undefined;
+    const value =
+      enabled && !(leavesFields && isField(event.target))
+        ? appKeyPressed(binding, event)
+        : undefined;
     if (value !== undefined) {
       event.preventDefault();
       action(value);

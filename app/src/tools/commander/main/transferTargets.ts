@@ -52,6 +52,9 @@ export function refusedTarget(
 
 const real = (file: string) => fs.promises.realpath(file).catch(() => file);
 
+const realPlaceOf = async (file: string) =>
+  path.join(await real(path.dirname(file)), path.basename(file));
+
 const volumeExtension = /^\.\d{3,}$/;
 
 function containsPath(
@@ -156,7 +159,7 @@ export async function refusedTargetOnDisk(
   return (
     refusedTarget(sources, target, platform, copiedBesideThemselves) ??
     refusedTarget(
-      await Promise.all(sources.map(real)),
+      await Promise.all(sources.map(realPlaceOf)),
       await real(target),
       platform,
       copiedBesideThemselves,

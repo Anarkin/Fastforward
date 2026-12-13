@@ -1,5 +1,6 @@
 import type { Board } from '../shared/board';
 import { boxOf, type GridBox, type Unit } from './grid';
+import { paintedOf } from './hits';
 import type { Cell } from './routes';
 
 export const nodeSigns = { file: '≡', link: '∞' } as const;
@@ -22,11 +23,9 @@ export function signAt(
   unit: Unit,
   at: Cell,
 ): SignedKind | undefined {
-  const painted = [
-    ...board.nodes.filter((node) => node.type === 'group'),
-    ...board.nodes.filter((node) => node.type !== 'group'),
-  ];
-  const top = painted.findLast((node) => holds(boxOf(node, unit), at));
+  const top = paintedOf(board.nodes).findLast((node) =>
+    holds(boxOf(node, unit), at),
+  );
   if (top?.type !== 'file' && top?.type !== 'link') {
     return undefined;
   }

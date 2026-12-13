@@ -116,4 +116,31 @@ suite('The target of a copy on disk', () => {
       undefined,
     );
   });
+
+  test('takes a link for itself rather than for what it leads to, as a library and the links to it could not be copied together, nor a link into the folder of its target', async () => {
+    const root = fs.realpathSync.native(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'transfer-targets-')),
+    );
+    made.push(root);
+    const libraries = path.join(root, 'libraries');
+    const version = path.join(libraries, 'v1.2');
+    const target = path.join(root, 'target');
+    fs.mkdirSync(version, { recursive: true });
+    fs.mkdirSync(target);
+    const links = ['v1', 'latest'].map((name) => path.join(root, name));
+    for (const link of links) {
+      fs.symlinkSync(version, link, 'junction');
+    }
+    for (const [sources, into] of [
+      [[version, ...links], target],
+      [links, libraries],
+      [links, version],
+    ] as const) {
+      assert.strictEqual(
+        await refusedTargetOnDisk(sources, into, process.platform, false),
+        undefined,
+        into,
+      );
+    }
+  });
 });

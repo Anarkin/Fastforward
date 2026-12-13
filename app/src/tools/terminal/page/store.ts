@@ -20,6 +20,7 @@ export type FromScreen = Extract<
     readonly type:
       | 'open'
       | 'input'
+      | 'inputBytes'
       | 'resize'
       | 'ack'
       | 'restart'

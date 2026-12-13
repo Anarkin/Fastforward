@@ -124,8 +124,12 @@ export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
     stopTyping(tab);
     then(tab);
   };
-  useBinding(canvasKeymap.undo, () => settled(undo), shownTab);
-  useBinding(canvasKeymap.redo, () => settled(redo), shownTab);
+  useBinding(canvasKeymap.undo, () => settled(undo), shownTab, {
+    leavesFields: true,
+  });
+  useBinding(canvasKeymap.redo, () => settled(redo), shownTab, {
+    leavesFields: true,
+  });
   useBinding(canvasKeymap.save, () => tab !== undefined && save(tab), shownTab);
   useBinding(canvasKeymap.showGrid, toggleGrid, shownTab);
 }

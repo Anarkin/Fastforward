@@ -1,8 +1,9 @@
 import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
-import { suite, test } from 'vitest';
+import { afterEach, beforeEach, suite, test, vi } from 'vitest';
 import { defaultCursorLook } from '../../../../../lib/shared/cursorSettings';
 import { plainSearch } from '../../../../../lib/shared/searchOptions';
+import type { MatchesFound } from '../../../../../lib/shared/textMatches';
 import {
   FindMarks,
   screenMarks,
@@ -41,6 +42,8 @@ function withMarkedTerminal(
     readonly view: TerminalView;
     readonly painted: () => void;
     readonly setLines: (next: string[]) => void;
+    readonly printPastScrollback: (next: string[]) => void;
+    readonly found: () => MatchesFound | undefined;
     readonly setRows: (next: number) => void;
     readonly setTrackHeight: (next: number) => void;
     readonly setScreenWidth: (next: number) => void;
@@ -104,6 +107,8 @@ function withMarkedTerminal(
     const resizeListeners: (() => void)[] = [];
     const bufferListeners: (() => void)[] = [];
     let lines = initialLines;
+    let found: MatchesFound | undefined;
+    const markers = new Set<{ line: number }>();
     let cols = 80;
     let rows = 20;
     let trackHeight = 400;
@@ -156,6 +161,7 @@ function withMarkedTerminal(
         loadAddon() {}
         attachCustomKeyEventHandler() {}
         onData() {}
+        onBinary() {}
         onResize(listener: () => void) {
           resizeListeners.push(listener);
           return quiet();
@@ -169,8 +175,13 @@ function withMarkedTerminal(
         open() {}
         focus() {}
         scrollToLine() {}
-        registerMarker() {
-          return undefined;
+        registerMarker(offset: number) {
+          const marker = {
+            line: this.active.baseY + this.active.cursorY + offset,
+            dispose: () => markers.delete(marker),
+          };
+          markers.add(marker);
+          return marker;
         }
         registerDecoration() {
           return undefined;
@@ -191,7 +202,9 @@ function withMarkedTerminal(
       zoomed: () => false,
       cursor: defaultCursorLook,
       onFind: noop,
-      onFound: noop,
+      onFound: (next) => {
+        found = next;
+      },
     });
     const marks = screen.parentElement?.querySelector<HTMLElement>(
       '.scroll-proxy-frame.vertical > .scrollbar-marks',
@@ -212,6 +225,14 @@ function withMarkedTerminal(
         setLines: (next) => {
           lines = next;
         },
+        printPastScrollback: (next) => {
+          lines = [...lines.slice(next.length), ...next];
+          for (const marker of markers) {
+            marker.line = Math.max(-1, marker.line - next.length);
+          }
+          writeListeners.forEach((listener) => listener());
+        },
+        found: () => found,
         setRows: (next) => {
           rows = next;
         },
@@ -244,7 +265,14 @@ function withMarkedTerminal(
   }
 }
 
+const needles = (from: number) =>
+  Array.from({ length: 10 }, (_, at) => `needle ${from + at}`);
+
 suite('Marks of terminal search on the scrollbar', () => {
+  beforeEach(() => vi.useFakeTimers());
+
+  afterEach(() => vi.useRealTimers());
+
   test('marks each row with a match at its share of the scrollback and screen, spanning wrapped matches across their rows, deduplicating matches on the same row, and placing the current match over them', () => {
     assert.deepStrictEqual(
       screenMarks(
@@ -485,6 +513,57 @@ suite('Marks of terminal search on the scrollbar', () => {
         Array.from({ length: 40 }, (_, row) =>
           row === 20 ? 'needle' : 'plain',
         ),
+    );
+  });
+
+  test('stays on the match it is on as lines printed past a full scrollback push it up, and goes to the oldest match left once it is dropped, as it moved on to later ones by itself', () => {
+    withMarkedTerminal(
+      Array.from({ length: 100 }, (_, row) => `needle ${row}`),
+      ({ view, painted, printPastScrollback, found }) => {
+        view.find('needle', plainSearch, 0);
+        view.find('needle', plainSearch, -1);
+        assert.strictEqual(found()?.current, 79);
+        for (const [pushed, current] of [
+          [100, 69],
+          [110, 59],
+        ]) {
+          printPastScrollback(needles(pushed));
+          painted();
+          assert.strictEqual(found()?.current, current);
+        }
+        for (let pushed = 120; pushed < 190; pushed += 10) {
+          printPastScrollback(needles(pushed));
+          painted();
+        }
+        assert.strictEqual(found()?.current, 0);
+      },
+    );
+  });
+
+  test('waits between searches of a long scrollback as output keeps arriving, for as long as the last one took several times over, rather than searching it in every frame', () => {
+    withMarkedTerminal(
+      Array.from({ length: 40 }, () => 'plain'),
+      ({ view, painted, setLines, emitWrite, found }) => {
+        view.find('needle', plainSearch, 0);
+        const slow = Array.from({ length: 40 }, () => 'needle');
+        Object.defineProperty(slow, 0, {
+          get: () => {
+            vi.advanceTimersByTime(50);
+            return 'needle';
+          },
+        });
+        setLines(slow);
+        emitWrite();
+        painted();
+        assert.strictEqual(found()?.matches, 40);
+        setLines(['needle']);
+        emitWrite();
+        painted();
+        assert.strictEqual(found()?.matches, 40);
+        vi.advanceTimersByTime(1000);
+        painted();
+        assert.strictEqual(found()?.matches, 1);
+      },
     );
   });
 });

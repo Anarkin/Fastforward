@@ -295,6 +295,11 @@ type HopOutcome =
       readonly truncated: boolean;
     };
 
+function sentText(header: string): string {
+  const text = Buffer.from(header, 'latin1').toString('utf8');
+  return text.includes('\uFFFD') ? header : text;
+}
+
 function executeSingleHop(
   target: URL,
   method: Method,
@@ -370,7 +375,7 @@ function executeSingleHop(
         abortSignal.removeEventListener('abort', onAbort);
         res.destroy();
         req.destroy();
-        resolve({ kind: 'redirect', status, location });
+        resolve({ kind: 'redirect', status, location: sentText(location) });
         return;
       }
 

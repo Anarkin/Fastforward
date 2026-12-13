@@ -188,8 +188,13 @@ export class TerminalTool implements Tool {
         break;
       }
       case 'input':
+      case 'inputBytes':
         if (session?.exited === false) {
-          this.link.send({ type: 'input', id: shown.tab, data: message.data });
+          this.link.send({
+            type: message.type,
+            id: shown.tab,
+            data: message.data,
+          });
         }
         break;
       case 'resize': {

@@ -1,5 +1,10 @@
 import type { MergeMode, RebaseMode, ResetMode } from '../shared/protocol';
 import { hasUnmergedEntries, readInProgress } from './inProgressOps';
+import {
+  keepIgnoredFiles,
+  keepUntrackedFiles,
+  shortNameOf,
+} from './overwrites';
 import { runGit } from './run';
 
 const alreadyUpToDate = /Already up to date\./i;
@@ -38,6 +43,8 @@ export async function mergeTarget(
   refSpec: string,
   mode: MergeMode,
 ): Promise<MergeOutcome> {
+  await keepIgnoredFiles(gitPath, root, { kind: 'merge', target: refSpec });
+  const merged = await shortNameOf(gitPath, root, refSpec);
   const args =
     mode === 'squash'
       ? [
@@ -46,7 +53,7 @@ export async function mergeTarget(
           '--squash',
           '--no-overwrite-ignore',
           '--end-of-options',
-          refSpec,
+          merged,
         ]
       : mode === 'no-ff'
         ? [
@@ -55,7 +62,7 @@ export async function mergeTarget(
             '--no-edit',
             '--no-overwrite-ignore',
             '--end-of-options',
-            refSpec,
+            merged,
           ]
         : [
             'merge',
@@ -63,7 +70,7 @@ export async function mergeTarget(
             '--no-edit',
             '--no-overwrite-ignore',
             '--end-of-options',
-            refSpec,
+            merged,
           ];
   try {
     const output = await runGit(gitPath, root, args, {
@@ -91,6 +98,7 @@ export async function rebaseOnto(
   refSpec: string,
   mode: RebaseMode,
 ): Promise<RebaseOutcome> {
+  await keepIgnoredFiles(gitPath, root, { kind: 'rebase', target: refSpec });
   const args = [
     'rebase',
     mode === 'autostash' ? '--autostash' : '--no-autostash',
@@ -134,6 +142,7 @@ export async function cherryPickCommit(
   root: string,
   commit: string,
 ): Promise<'picked' | 'conflicts'> {
+  await keepIgnoredFiles(gitPath, root, { kind: 'pick', commit });
   const parents = await parentCount(gitPath, root, commit);
   const args = [
     'cherry-pick',
@@ -163,6 +172,7 @@ export async function revertCommit(
   root: string,
   commit: string,
 ): Promise<'reverted' | 'conflicts'> {
+  await keepIgnoredFiles(gitPath, root, { kind: 'revert', commit });
   const parents = await parentCount(gitPath, root, commit);
   const args = [
     'revert',
@@ -194,6 +204,9 @@ export async function resetToCommit(
   commit: string,
   mode: ResetMode,
 ): Promise<void> {
+  if (mode === 'hard') {
+    await keepUntrackedFiles(gitPath, root, commit);
+  }
   await runGit(
     gitPath,
     root,

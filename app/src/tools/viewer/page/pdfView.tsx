@@ -15,6 +15,7 @@ import { strings } from '../../../lib/shared/strings';
 import type { SearchOptions } from '../../../lib/shared/searchOptions';
 
 export function PdfPane({
+  file,
   url,
   size,
   query,
@@ -26,6 +27,7 @@ export function PdfPane({
   onFound,
   onShown,
 }: {
+  file: string;
   url: string;
   size: number;
   query: string;
@@ -40,8 +42,20 @@ export function PdfPane({
   const container = useRef<HTMLDivElement>(null);
   const shown = useRef<ShownPdf>(undefined);
   const [failure, setFailure] = useState<string>();
-  const placeOfEvent = useEffectEvent(placeOf);
-  const placeEvent = useEffectEvent(onPlace);
+  const lastPlace = useRef<{ readonly file: string; readonly place: PdfPlace }>(
+    undefined,
+  );
+  const placeOfEvent = useEffectEvent(async (fingerprint: string) => {
+    const last = lastPlace.current;
+    return (
+      (await placeOf(fingerprint)) ??
+      (last?.file === file ? last.place : undefined)
+    );
+  });
+  const placeEvent = useEffectEvent((fingerprint: string, place: PdfPlace) => {
+    lastPlace.current = { file, place };
+    onPlace(fingerprint, place);
+  });
   const zoomOfEvent = useEffectEvent(zoomOf);
   const zoomEvent = useEffectEvent(onZoom);
   const foundEvent = useEffectEvent(onFound);
