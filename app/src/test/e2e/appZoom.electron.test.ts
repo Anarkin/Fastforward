@@ -185,12 +185,16 @@ suite('App zoom', () => {
     });
   }
 
-  test('zooms every tool with text, a Markdown preview and the canvas by the wheel with Mod and by the buttons of its status alike, and not the lists of the commander', async () => {
+  test('zooms every tool with text, a Markdown preview and the canvas by the wheel with Mod and by the buttons of its status alike, and not the lists of the commander nor the settings', async () => {
     for (const [tab, kind] of kinds.entries()) {
       await showTab(page, tab);
       await settledLooks(page);
-      if (kind === 'commander') {
-        assert.strictEqual(await page.locator('.zoom-control').count(), 0);
+      if (kind === 'commander' || kind === 'settings') {
+        assert.strictEqual(
+          await page.locator('.zoom-control').count(),
+          0,
+          kind,
+        );
         continue;
       }
       if (kind === 'git') {

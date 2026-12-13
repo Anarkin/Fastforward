@@ -10,18 +10,24 @@ import { removeFolder, tempFolder } from '../helpers/tempFolders';
 import { closeOrKill, launchApp } from './appLaunch';
 import { commitRow } from './commitRows';
 
+const [startOfText, endOfText] =
+  process.platform === 'darwin'
+    ? ['Meta+ArrowUp', 'Meta+ArrowDown']
+    : ['Control+Home', 'Control+End'];
+
 const placeIn = (area: Locator) =>
   area.evaluate((field) => {
     const cursors = document.querySelectorAll('.text-cursor');
     const box = field.getBoundingClientRect();
     const { lineHeight, width } = getComputedStyle(field);
     const line = (parseFloat(lineHeight) * box.width) / parseFloat(width);
+    const scrolled = field.scrollTop / parseFloat(lineHeight);
     const [cursor] = Array.from(cursors, (each) =>
       each.getBoundingClientRect(),
     );
     return {
       cursors: cursors.length,
-      row: cursor === undefined ? -1 : (cursor.top - box.top) / line,
+      row: cursor === undefined ? -1 : (cursor.top - box.top) / line + scrolled,
       left: cursor === undefined ? -1 : cursor.left - box.left,
       height: cursor === undefined ? -1 : cursor.height / line,
       inside:
@@ -29,13 +35,21 @@ const placeIn = (area: Locator) =>
           ? 0
           : Math.min(cursor.right, box.right) - cursor.left,
       width: cursor?.width ?? -1,
+      scrolled,
+      caret: field instanceof HTMLTextAreaElement ? field.selectionStart : -1,
     };
   });
 
-const standsAt = (area: Locator, row: number, atStart: boolean) =>
-  waitFor(
+async function standsAt(
+  area: Locator,
+  row: number,
+  atStart: boolean,
+): Promise<void> {
+  let seen: unknown;
+  await waitFor(
     async () => {
       const place = await placeIn(area);
+      seen = place;
       return (
         place.cursors === 1 &&
         Math.abs(place.row - row) < 0.1 &&
@@ -44,7 +58,10 @@ const standsAt = (area: Locator, row: number, atStart: boolean) =>
       );
     },
     `the cursor on row ${row}, ${atStart ? 'at' : 'past'} its start`,
-  );
+  ).catch((error: unknown) => {
+    throw new Error(`${String(error)}, seen ${JSON.stringify(seen)}`);
+  });
+}
 
 suite('App cursor in boxes of several lines', () => {
   let folder: string;
@@ -121,7 +138,7 @@ suite('App cursor in boxes of several lines', () => {
       return Math.floor(parseFloat(width) / across + 0.01);
     });
     await message.fill('x'.repeat(filled));
-    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.press(endOfText);
     await standsAt(message, 0, false);
     const end = await placeIn(message);
     assert.ok(Math.abs(end.inside - end.width) < 1, JSON.stringify(end));
@@ -129,7 +146,7 @@ suite('App cursor in boxes of several lines', () => {
     await message.fill(
       Array.from({ length: 60 }, (_, index) => `row ${index}`).join('\n'),
     );
-    await page.keyboard.press('ControlOrMeta+Home');
+    await page.keyboard.press(startOfText);
     await standsAt(message, 0, true);
     await message.evaluate((field) => {
       field.scrollTop = field.scrollHeight;

@@ -70,6 +70,7 @@ export const shownTabs = (opened: string, repository: string) =>
       kind: 'canvas',
       tab: { tool: 'canvas', root: path.join(opened, 'board.canvas') },
     },
+    { kind: 'settings', tab: { tool: 'settings' } },
   ] as const;
 
 export const everyTab = 600_000;
