@@ -152,6 +152,40 @@ export async function paintedAt(
   });
 }
 
+function mostCommonColor(colors: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const color of colors) {
+    counts.set(color, (counts.get(color) ?? 0) + 1);
+  }
+  return [...counts.entries()].toSorted((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+}
+
+export async function paintedBarParts(
+  page: Page,
+  box: Box,
+  parts: { readonly start: Box; readonly end: Box; readonly thumb: Box },
+): Promise<readonly [string, string, string, string, string]> {
+  const center = (part: Box) => ({
+    x: part.left + part.width / 2,
+    y: part.top + part.height / 2,
+  });
+  const trackY = parts.thumb.top + parts.thumb.height + 8;
+  const fromY = Math.max(box.top + 2, Math.min(trackY - 6, parts.end.top - 22));
+  const [arrowUp, arrowDown, thumb, plain, ...beside] = await paintedAt(page, [
+    center(parts.start),
+    center(parts.end),
+    center(parts.thumb),
+    { x: box.left + box.width / 2, y: trackY },
+    ...[-9, -8, -7, -6, -5, -4, -3].flatMap((offset) =>
+      Array.from({ length: 20 }, (_, step) => ({
+        x: box.left + offset,
+        y: fromY + step,
+      })),
+    ),
+  ]);
+  return [arrowUp, arrowDown, thumb, plain, mostCommonColor(beside)];
+}
+
 export function barsShown(
   page: Page,
 ): Promise<{ readonly of: string; readonly wide: number }[]> {

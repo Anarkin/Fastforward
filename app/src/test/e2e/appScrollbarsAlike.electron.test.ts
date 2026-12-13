@@ -10,6 +10,7 @@ import {
   barsShown,
   stripsShown,
   paintedAt,
+  paintedBarParts,
   type Axis,
   type Box,
 } from './scrollbarsShown';
@@ -173,21 +174,16 @@ suite('App scrollbars alike', () => {
       );
       const { box } = await bar(name, 'vertical');
       const parts = await barParts(page, box, 'vertical');
-      assert.ok(parts.thumb, `the ${name} shows no thumb`);
+      const { thumb: thumbBox } = parts;
+      assert.ok(thumbBox, `the ${name} shows no thumb`);
       await page.mouse.move(2, 2);
-      const track = {
-        x: box.left + box.width / 2,
-        y: parts.thumb.top + parts.thumb.height + 8,
-      };
-      const points = [
-        middle(parts.start),
-        middle(parts.end),
-        middle(parts.thumb),
-        track,
-        { x: box.left - 6, y: track.y },
-      ];
       const [arrowUp, arrowDown, thumb, plain, beside] = await untilSettled(
-        () => paintedAt(page, points),
+        () =>
+          paintedBarParts(page, box, {
+            start: parts.start,
+            end: parts.end,
+            thumb: thumbBox,
+          }),
         `the scrollbar of the ${name} at rest once the pointer left it`,
       );
       const atStart = await page
