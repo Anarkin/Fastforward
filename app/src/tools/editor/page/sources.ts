@@ -12,7 +12,7 @@ import type { LineEnding } from '../shared/textMarks';
 
 export interface SourceOpening {
   readonly file: (file: string) => void;
-  readonly settings: () => void;
+  readonly settings: (path: string) => void;
 }
 
 const endingName = (ending: LineEnding) => strings.editor.endingNames[ending];
@@ -47,12 +47,12 @@ function endingRow(source: EndingSource, opening: SourceOpening): Row {
               endingName(source.ending),
               source.extension,
             ),
-            opening.settings,
+            () => opening.settings('tools.editor.files'),
           );
     case 'settings':
       return set(
         strings.editor.endingFromSettings(endingName(source.ending)),
-        opening.settings,
+        () => opening.settings('tools.editor.endOfLine'),
       );
     default:
       return source satisfies never;
@@ -120,7 +120,7 @@ function encodingRow(source: EncodingSource, opening: SourceOpening): Row {
         strings.editor.charsetFromSettings(
           encodingName(source.encoding, source.bom),
         ),
-        opening.settings,
+        () => opening.settings('tools.editor.charset'),
       );
     default:
       return source satisfies never;

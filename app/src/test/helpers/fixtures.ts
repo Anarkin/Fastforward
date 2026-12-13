@@ -1,6 +1,7 @@
 import { readDefaults, type Settings } from '../../shell/main/settings';
 import { renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { propertyOf } from '../../lib/shared/objects';
 import type { Sentence } from '../../lib/shared/sentences';
 
 export function element(
@@ -130,3 +131,13 @@ export const shownText = (sentence: Sentence) =>
     : sentence
         .map((part) => (typeof part === 'string' ? part : part.name))
         .join('');
+
+export function settingNamed(path: string): string {
+  const value = path
+    .split('.')
+    .reduce<unknown>((held, key) => propertyOf(held, key), defaultSettings());
+  if (value === undefined) {
+    throw new Error(`There is no setting ${path}`);
+  }
+  return path;
+}

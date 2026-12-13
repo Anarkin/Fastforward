@@ -80,7 +80,9 @@ export class DiffTool implements Tool {
   }
 
   private get settings(): DiffSettings {
-    return this.access.userSettings.settings.tools.diff;
+    const { diffLayout, ignoreWhitespace, showEntireFile } =
+      this.access.userSettings.settings.tools.diff;
+    return { diffLayout, ignoreWhitespace, showEntireFile };
   }
 
   attach(shell: ShellAccess): void {
@@ -168,6 +170,7 @@ export class DiffTool implements Tool {
     if (message === undefined) {
       return;
     }
+    const { userSettings } = this.access;
     switch (message.type) {
       case 'loadTexts':
         await this.comparisons.sendTexts(page, message.requests);
@@ -176,15 +179,17 @@ export class DiffTool implements Tool {
         await this.comparisons.refresh(page);
         return;
       case 'setShowEntireFile':
-        this.save(this.setting('showEntireFile', message.show));
+        this.save(userSettings.setIn('diff', 'showEntireFile', message.show));
         await this.broadcastSettings(true);
         return;
       case 'setIgnoreWhitespace':
-        this.save(this.setting('ignoreWhitespace', message.ignore));
+        this.save(
+          userSettings.setIn('diff', 'ignoreWhitespace', message.ignore),
+        );
         await this.broadcastSettings(true);
         return;
       case 'setDiffLayout':
-        this.save(this.setting('diffLayout', message.layout));
+        this.save(userSettings.setIn('diff', 'diffLayout', message.layout));
         await this.broadcastSettings(false);
         return;
       case 'chooseVersion':
@@ -283,13 +288,6 @@ export class DiffTool implements Tool {
 
   image(url: URL): Promise<Response> {
     return this.shell.track(this.images.image(url));
-  }
-
-  private setting<K extends keyof DiffSettings>(
-    key: K,
-    value: DiffSettings[K],
-  ): Promise<void> {
-    return this.access.userSettings.setIn('diff', key, value);
   }
 
   private save(saving: Promise<void>): void {

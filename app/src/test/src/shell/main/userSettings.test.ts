@@ -74,7 +74,7 @@ suite('User settings file', () => {
     assert.strictEqual(user.settings.tools.viewer.realSize, true);
     assert.deepStrictEqual(user.settings.tools, {
       ...defaults.tools,
-      viewer: { realSize: true },
+      viewer: { ...defaults.tools.viewer, realSize: true },
     });
     assert.strictEqual(user.reload(), false);
     assert.deepStrictEqual(user.problems, []);

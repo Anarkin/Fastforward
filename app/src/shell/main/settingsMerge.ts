@@ -175,7 +175,7 @@ function listProblems(
     : [wrongKind(name, fallback)];
 }
 
-export function merge<T extends object>(
+function merge<T extends object>(
   defaults: T,
   overrides: JsonObject,
   prefix: string,

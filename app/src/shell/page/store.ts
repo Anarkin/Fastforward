@@ -235,6 +235,7 @@ export function createShellStore(
       newTab: (tool) => post({ type: 'newTab', tool }),
       newWindow: () => post({ type: 'newWindow' }),
       openSettings: () => post({ type: 'openSettings' }),
+      openSetting: (path) => post({ type: 'openSetting', path }),
       openDefaultSettings: () => post({ type: 'openDefaultSettings' }),
       checkForUpdates: () => post({ type: 'checkForUpdates' }),
       installUpdate: () => post({ type: 'installUpdate' }),

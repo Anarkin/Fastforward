@@ -1,0 +1,271 @@
+.settings-bar {
+  flex: none;
+  padding: var(--gutter-width) var(--gutter-width) 0;
+}
+
+.settings-columns {
+  grid-template-columns: 200px minmax(0, 1fr);
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  line-height: var(--row-line-height);
+}
+
+.settings-section {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--bar-space);
+  width: 100%;
+  height: var(--row-line-height);
+  padding: 0 var(--bar-edge);
+  line-height: var(--row-line-height);
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+}
+
+.settings-section:hover:not(:disabled) {
+  background: var(--hover-background);
+}
+
+.settings-section.open {
+  font-weight: bold;
+  background: var(--selection-background);
+}
+
+.settings-section.empty {
+  opacity: var(--muted-opacity);
+}
+
+.settings-section-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.settings-nav-heading {
+  flex: none;
+  height: var(--row-line-height);
+  padding: 0 var(--bar-edge);
+  color: var(--muted-foreground);
+}
+
+.settings-section + .settings-nav-heading {
+  margin-top: var(--row-line-height);
+}
+
+.settings-page .column-body:has(> .settings-list) {
+  overflow: hidden;
+}
+
+.settings-list {
+  box-sizing: border-box;
+  height: 100%;
+  margin-right: var(--line-right, 0px);
+  overflow-y: auto;
+  line-height: var(--row-line-height);
+  scroll-padding-top: var(--row-line-height);
+}
+
+.settings-head,
+.setting-row {
+  display: grid;
+  grid-template-columns:
+    var(--row-line-height) minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 0.7fr)
+    minmax(0, 0.3fr);
+  align-items: start;
+  column-gap: var(--bar-space);
+  padding: 0 var(--bar-edge);
+}
+
+.settings-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  color: var(--muted-foreground);
+  background: var(--color-panel-background);
+}
+
+.settings-problems,
+.settings-none,
+.settings-heading {
+  padding: 0 var(--bar-edge);
+}
+
+.settings-heading {
+  font-weight: bold;
+}
+
+.settings-list > section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bar-space);
+}
+
+.settings-problems + section,
+.settings-list > section + section {
+  margin-top: var(--row-line-height);
+}
+
+.settings-none,
+.setting-note,
+.setting-usual,
+.setting-field-name,
+.setting-twisty {
+  color: var(--muted-foreground);
+}
+
+.setting-row:hover {
+  background: var(--hover-background);
+}
+
+.setting-mark,
+.setting-flag {
+  display: flex;
+  align-items: center;
+  height: var(--row-line-height);
+}
+
+.setting-mark {
+  justify-content: center;
+}
+
+.setting-mark.changed::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: var(--color-change-modified);
+  border-radius: 50%;
+}
+
+.setting-name,
+.setting-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.setting-note {
+  flex: none;
+}
+
+.settings-page .prompt-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.settings-page .prompt-input:disabled,
+.setting-flag > input:disabled {
+  opacity: var(--muted-opacity);
+}
+
+.setting-row .menu {
+  left: 0;
+  right: auto;
+}
+
+.setting-colored,
+.setting-usual {
+  display: flex;
+  gap: var(--bar-space);
+  min-width: 0;
+}
+
+.setting-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--bar-space);
+}
+
+.setting-swatch {
+  flex: none;
+  width: var(--row-line-height);
+  height: var(--row-line-height);
+  box-shadow: inset 0 0 0 var(--column-line) var(--color-border);
+}
+
+.setting-usual-text,
+.setting-summary {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.setting-reset {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.setting-wide {
+  grid-column: 2 / -1;
+  min-width: 0;
+}
+
+.setting-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bar-space);
+  min-width: 0;
+}
+
+.setting-item {
+  display: flex;
+  max-width: 100%;
+}
+
+.settings-page .setting-item .prompt-input {
+  width: auto;
+  min-width: 4ch;
+  field-sizing: content;
+}
+
+.setting-either {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--bar-space);
+  min-width: 0;
+}
+
+.setting-record-title {
+  display: flex;
+}
+
+.setting-expand {
+  flex: 1;
+  display: flex;
+  gap: var(--bar-space);
+  min-width: 0;
+  height: var(--row-line-height);
+  padding: 0;
+  line-height: var(--row-line-height);
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+}
+
+.setting-twisty {
+  flex: none;
+  width: var(--row-line-height);
+  text-align: center;
+}
+
+.setting-fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--bar-space);
+  padding: 0 0 0 var(--row-line-height);
+}
+
+.setting-field {
+  display: contents;
+}

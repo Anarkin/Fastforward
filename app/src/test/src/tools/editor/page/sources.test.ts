@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
+import { settingNamed } from '../../../../helpers/fixtures';
 import type { ContextMenuItem } from '../../../../../lib/page/contextMenuItem';
 import { plainOf } from '../../../../../lib/shared/sentences';
 import {
@@ -16,7 +17,7 @@ function opening() {
     opened,
     opening: {
       file: (file: string) => opened.push(file),
-      settings: () => opened.push('settings'),
+      settings: (setting: string) => opened.push(settingNamed(setting)),
     },
   };
 }
@@ -118,7 +119,11 @@ suite('Where the editor says its text comes from', () => {
     click(items, 4);
     click(items, 5);
     click(items, 6);
-    assert.deepStrictEqual(opened, [config, 'settings', 'settings']);
+    assert.deepStrictEqual(opened, [
+      config,
+      'tools.editor.files',
+      'tools.editor.endOfLine',
+    ]);
   });
 
   test('lists how the encoding of a file was found, the one chosen over its byte order mark, its bytes looking like UTF-16, being UTF-8 and the code page of the system', () => {
@@ -189,7 +194,7 @@ suite('Where the editor says its text comes from', () => {
     ]);
     click(items, 1);
     click(items, 2);
-    assert.deepStrictEqual(opened, [config, 'settings']);
+    assert.deepStrictEqual(opened, [config, 'tools.editor.charset']);
     assert.deepStrictEqual(
       rowsOf(
         encodingSourceItems(

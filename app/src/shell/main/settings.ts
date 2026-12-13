@@ -9,6 +9,7 @@ import { strings } from '../../lib/shared/strings';
 import type { TextView } from '../shared/views';
 import { cursorStyles, type CursorLook } from '../../lib/shared/cursorSettings';
 import { isRecord } from '../../lib/shared/objects';
+import { leavesOf, type Leaf } from '../../lib/shared/shapes';
 import {
   count,
   flag,
@@ -116,6 +117,7 @@ const cssValueSchema: Schema<string> = {
   decode: (value) =>
     typeof value === 'string' && isCssValue(value) ? value : undefined,
   encode: (value) => (isCssValue(value) ? value : undefined),
+  shape: { kind: 'text' },
 };
 
 const noticeSecondsSchema: Schema<NoticeSeconds> = record(
@@ -200,6 +202,12 @@ const settingsSchema: Schema<Settings> = record(
   },
   { strict: true },
 );
+
+export function settingLeaves(defaults: Settings): readonly Leaf[] {
+  return settingsSchema.shape === undefined
+    ? []
+    : leavesOf(settingsSchema.shape, defaults);
+}
 
 export function readDefaults(file: string): Settings {
   const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));

@@ -74,7 +74,7 @@ export function Viewer() {
   const showWhitespace = useShell((state) => state.textView.showWhitespace);
   const realSize = useShell((state) => state.imageView.realSize);
   const scrolling = useShell((state) => state.scrolling);
-  const { changeTextView, changeImageView, openSettings } = useShellActions();
+  const { changeTextView, changeImageView, openSetting } = useShellActions();
   const { editTabSizeSource } = useViewerActions();
   const fileTabSize = useViewer((state) =>
     state.tab === undefined
@@ -347,7 +347,7 @@ export function Viewer() {
               label={strings.indentation.tabSize(drawnSize(tabsShown))}
               items={tabSizeItems(tabsShown, {
                 file: editTabSizeSource,
-                settings: openSettings,
+                settings: openSetting,
               })}
               disabled={mode !== 'text'}
             />

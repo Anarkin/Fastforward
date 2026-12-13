@@ -78,13 +78,17 @@ export function savedTabOf(value: unknown): SavedTab | undefined {
     : undefined;
 }
 
+const toolsOfOneTab: ReadonlySet<ToolId> = new Set(['settings']);
+
 export function showsSame(
   tab: SavedTab,
   wanted: Omit<SavedTab, 'id'>,
 ): boolean {
   const { root, ...rest } = wanted;
   return (
-    (root !== undefined || wanted.compare !== undefined) &&
+    (root !== undefined ||
+      wanted.compare !== undefined ||
+      toolsOfOneTab.has(wanted.tool)) &&
     (tab.root === undefined
       ? root === undefined
       : root !== undefined && sameRoot(tab.root, root)) &&

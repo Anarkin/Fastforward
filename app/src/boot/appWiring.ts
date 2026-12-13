@@ -29,6 +29,8 @@ import { httpToolOf } from './httpHost';
 import { paintToolOf } from './paintHost';
 import type { GitLocator } from '../tools/git/main/gitLocator';
 import type { QuitGuard } from './quitGuard';
+import type { AppliedSettings } from './settingsApplied';
+import { settingsToolOf } from './settingsHost';
 import { shellHostOf } from './shellHost';
 import type { CommandPlace } from './terminalCommand';
 import { terminalToolOf } from './terminalHost';
@@ -59,6 +61,7 @@ export function buildAppTools({
   userSettingsFile,
   defaultSettingsCopy,
   userSettings,
+  appliedSettings,
   state,
   storage,
   untoldStateProblems,
@@ -85,6 +88,7 @@ export function buildAppTools({
   readonly userSettingsFile: string;
   readonly defaultSettingsCopy: string;
   readonly userSettings: UserSettings;
+  readonly appliedSettings: AppliedSettings;
   readonly state: JsonFileStore;
   readonly storage: Storage;
   readonly untoldStateProblems: Sentence[];
@@ -220,6 +224,7 @@ export function buildAppTools({
       http: httpTool,
       paint: paintTool,
       diff: diffTool,
+      settings: settingsToolOf({ userSettings, appliedSettings }),
     },
     { awake: awakeTool, capture: captureTool },
   );

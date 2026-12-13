@@ -344,6 +344,8 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a moment: the area the canvas is being dragged to by a handle, shown as a frame and in the status line, dropped once the drag ends or the tab unmounts',
   'tools/paint/page/tool.tsx store':
     'made once: the paint store, made once for the page; it keeps what each paint tab shows through tab changes',
+  'tools/settings/page/tool.tsx store':
+    'made once: the settings store, made once for the page; it keeps what the settings tab shows through tab changes',
   'tools/git/page/worktreeBar.tsx cycle':
     'made once: the worktrees stepped to ahead of the one shown while the key repeats, made once for the bar',
   'tools/terminal/page/tool.tsx store':

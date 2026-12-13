@@ -441,6 +441,7 @@ suite('Lessons from past mistakes', () => {
         'tools/editor/page/tool.tsx',
         'tools/http/page/tool.tsx',
         'tools/paint/page/tool.tsx',
+        'tools/settings/page/tool.tsx',
         'tools/terminal/page/tool.tsx',
         'tools/viewer/page/tool.tsx',
       ],

@@ -304,6 +304,10 @@
   color: var(--color-paint-icon);
 }
 
+.tool-settings {
+  color: var(--color-settings-icon);
+}
+
 .tool-awake {
   color: var(--color-awake-icon);
 }

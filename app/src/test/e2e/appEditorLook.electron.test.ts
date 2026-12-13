@@ -12,6 +12,7 @@ import {
 } from './editorSeen';
 import { untilSettled } from './waits';
 import { starredAfter } from './starredAfter';
+import { openDefaultSettings } from './defaultSettingsTab';
 import { strings } from '../../lib/shared/strings';
 import {
   opened,
@@ -244,8 +245,7 @@ suite('App editor', () => {
     const alone = await pathLine.evaluate(baselinesOf);
     assert.strictEqual(alone.mark, undefined);
     await backToCommander();
-    await page.keyboard.press('F10');
-    await page.getByText(strings.tabs.openDefaultSettings).click();
+    await openDefaultSettings(page);
     await pathLine
       .locator('.editor-mark', { hasText: strings.editor.readOnlyMark })
       .waitFor();

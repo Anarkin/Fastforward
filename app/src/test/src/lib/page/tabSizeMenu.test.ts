@@ -1,5 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
+import { settingNamed } from '../../../helpers/fixtures';
 import { drawnSize, tabSizeItems } from '../../../../lib/page/tabSizeMenu';
 import type { ContextMenuItem } from '../../../../lib/page/contextMenuItem';
 
@@ -32,7 +33,7 @@ suite('The tab width menu', () => {
       },
       {
         file: (file) => opened.push(file),
-        settings: () => opened.push('settings'),
+        settings: (setting: string) => opened.push(settingNamed(setting)),
       },
     );
     assert.deepStrictEqual(rowsOf(items), [
@@ -45,7 +46,7 @@ suite('The tab width menu', () => {
         item.onClick?.();
       }
     }
-    assert.deepStrictEqual(opened, ['a/.editorconfig', 'settings']);
+    assert.deepStrictEqual(opened, ['a/.editorconfig', 'text.tabSize']);
   });
 
   test('strikes through the rows that set nothing, as they apply to nothing, and none of those that do', () => {

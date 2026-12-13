@@ -14,8 +14,6 @@ export function AppMenu() {
   const installsCommand = useShell((state) => state.installsCommand);
   const scrolling = useShell((state) => state.scrolling);
   const {
-    openSettings: onOpenSettings,
-    openDefaultSettings: onOpenDefaultSettings,
     showPopup,
     checkForUpdates: onCheckForUpdates,
     installUpdate: onInstallUpdate,
@@ -46,12 +44,6 @@ export function AppMenu() {
           label: strings.tabs.newWindow,
           onClick: onNewWindow,
         },
-        { separator: true },
-        {
-          label: strings.tabs.openDefaultSettings,
-          onClick: onOpenDefaultSettings,
-        },
-        { label: strings.tabs.openUserSettings, onClick: onOpenSettings },
         { separator: true },
         {
           label: updateLabel(update),

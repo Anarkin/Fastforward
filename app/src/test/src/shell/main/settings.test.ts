@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test } from 'vitest';
-import { readDefaults } from '../../../../shell/main/settings';
+import { readDefaults, settingLeaves } from '../../../../shell/main/settings';
 import {
   mergeSettings,
   settingBounds,
@@ -70,6 +70,41 @@ suite('Default settings schema', () => {
     const settings = readDefaults(defaultsPath);
     const raw: unknown = JSON.parse(fs.readFileSync(defaultsPath, 'utf8'));
     assert.deepStrictEqual(settings, raw);
+  });
+
+  test('tells the shape of every setting, each its bounds and choices as the merge of the user settings holds it to', () => {
+    const defaults = readDefaults(defaultsPath);
+    const leaves = settingLeaves(defaults).map(({ keys, shape }) => ({
+      name: keys.join('.'),
+      shape,
+    }));
+    const named = new Set(leaves.map(({ name }) => name));
+    for (const name of named) {
+      assert.strictEqual(valuesAtPath(defaults, name).length, 1, name);
+    }
+    const leavesIn = (value: unknown): number =>
+      isRecord(value)
+        ? Object.values(value).reduce<number>(
+            (sum, each) => sum + leavesIn(each),
+            0,
+          )
+        : 1;
+    assert.strictEqual(leaves.length, leavesIn(defaults));
+    const bounds = leaves.flatMap(({ name, shape }) =>
+      shape.kind === 'number' &&
+      shape.min !== undefined &&
+      shape.max !== undefined
+        ? [[name, [shape.min, shape.max]] as const]
+        : [],
+    );
+    assert.deepStrictEqual(new Map(bounds), new Map(settingBounds));
+    const choices = leaves.flatMap(({ name, shape }) =>
+      shape.kind === 'choice' ? [[name, shape.choices] as const] : [],
+    );
+    assert.deepStrictEqual(
+      new Map(choices),
+      new Map([...settingChoices].filter(([name]) => !name.includes('[]'))),
+    );
   });
 
   test('rejects non-object JSON files', () => {

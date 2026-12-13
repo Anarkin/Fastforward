@@ -101,6 +101,7 @@ suite('Shortcuts popup', () => {
         'Canvas',
         'HTTP',
         'Paint',
+        'Settings',
       ],
     );
     const appIcon = withoutIds(
@@ -190,6 +191,7 @@ suite('Shortcuts popup', () => {
       ['canvas', 0],
       ['http', 0],
       ['paint', 0],
+      ['settings', 0],
     ]);
     assert.deepStrictEqual(counts('ARCHIVE')[4], ['commander', 2]);
     const shiftF6 = shown('shift f6')
@@ -335,6 +337,15 @@ suite('Shortcuts popup', () => {
         all,
         'paint',
         view('paint/Zoom', { atStart: true, atEnd: true }),
+        1,
+      ),
+      'settings/Editing',
+    );
+    assert.strictEqual(
+      steppedGroup(
+        all,
+        'settings',
+        view('settings/Searching', { atStart: true, atEnd: true }),
         1,
       ),
       undefined,
@@ -492,11 +503,11 @@ suite('Shortcuts popup', () => {
           [
             ...document.querySelectorAll('.shortcuts-tool .shortcuts-count'),
           ].map((count) => count.textContent),
-          ['0', '0', '0', '0', '2', '1', '2', '0', '2', '0', '0', '0'],
+          ['0', '0', '0', '0', '2', '1', '2', '0', '2', '0', '0', '0', '0'],
         );
         assert.strictEqual(
           document.querySelectorAll('.shortcuts-tool.empty').length,
-          8,
+          9,
         );
         assert.deepStrictEqual(headingsOf(document), ['Viewing and comparing']);
         await press('ArrowDown');
@@ -536,8 +547,8 @@ suite('Shortcuts popup', () => {
     assert.strictEqual(steppedEntry('terminal', 1), 'commander');
     assert.strictEqual(steppedEntry('terminal', -1), 'capture');
     assert.strictEqual(steppedEntry('awake', -1), 'everywhere');
-    assert.strictEqual(steppedEntry('paint', 1), 'everywhere');
-    assert.strictEqual(steppedEntry('everywhere', -1), 'paint');
+    assert.strictEqual(steppedEntry('settings', 1), 'everywhere');
+    assert.strictEqual(steppedEntry('everywhere', -1), 'settings');
   });
 
   test('takes its title from the menu entry that opens it, so both name it alike', () => {

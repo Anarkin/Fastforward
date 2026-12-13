@@ -8,6 +8,7 @@ import {
   list,
   oneOf,
   record,
+  shaped,
   text,
   type Schema,
 } from '../../lib/shared/schema';
@@ -15,6 +16,7 @@ import type { GitToHost, GitToWebview } from '../../tools/git/shared/protocol';
 import { diffLayouts } from '../../components/diff/shared/protocol';
 import {
   autoFetchMinutesBounds,
+  columnWidthsShape as gitColumnWidthsShape,
   isColumnWidths as isGitColumnWidths,
   type GitSettings,
 } from '../../tools/git/shared/settings';
@@ -80,6 +82,10 @@ import type {
   PaintToWebview,
 } from '../../tools/paint/shared/protocol';
 import type { PaintSettings } from '../../tools/paint/shared/settings';
+import type {
+  SettingsToHost,
+  SettingsToWebview,
+} from '../../tools/settings/shared/protocol';
 import type { AwakeSettings } from '../../tools/awake/shared/settings';
 import type { CaptureSettings } from '../../tools/capture/shared/settings';
 import type {
@@ -106,6 +112,7 @@ export const tools = [
   'canvas',
   'http',
   'paint',
+  'settings',
 ] as const;
 
 export type ToolId = (typeof tools)[number];
@@ -132,6 +139,7 @@ export const confirmsClose: Readonly<Record<ToolId, boolean>> = {
   http: false,
   paint: false,
   diff: false,
+  settings: false,
 };
 
 export function isTool(value: unknown): value is ToolId {
@@ -174,6 +182,10 @@ interface ToolMessages {
   readonly diff: {
     readonly toHost: DiffToHost;
     readonly toWebview: DiffToWebview;
+  };
+  readonly settings: {
+    readonly toHost: SettingsToHost;
+    readonly toWebview: SettingsToWebview;
   };
 }
 
@@ -221,19 +233,24 @@ interface Themed {
   readonly colors: ThemeColors;
 }
 
-export interface ToolSettings {
+interface SettingsOfTools {
   readonly awake: AwakeSettings;
   readonly capture: CaptureSettings;
-  readonly terminal: TerminalSettings & Themed;
-  readonly commander: CommanderSettings & Themed;
-  readonly git: GitSettings & Themed;
+  readonly terminal: TerminalSettings;
+  readonly commander: CommanderSettings;
+  readonly git: GitSettings;
   readonly viewer: ImageView;
   readonly diff: DiffSettings;
   readonly editor: EditorSettings;
   readonly canvas: CanvasSettings;
   readonly http: HttpSettings;
   readonly paint: PaintSettings;
+  readonly settings: unknown;
 }
+
+export type ToolSettings = {
+  readonly [K in ToolId | BackgroundToolId]: SettingsOfTools[K] & Themed;
+};
 
 export type SettingPath<T> = T extends readonly (infer Item)[]
   ? Item extends object
@@ -414,6 +431,11 @@ const stringList = list(text(), { whole: true });
 const groupStandInSchema = oneOf(groupStandIns);
 
 const fileColorExtensionsSchema: Schema<readonly string[] | GroupStandIn> = {
+  shape: {
+    kind: 'either',
+    choices: groupStandIns,
+    otherwise: { kind: 'list', item: { kind: 'text' } },
+  },
   decode: (value) =>
     groupStandInSchema.decode(value) ?? stringList.decode(value),
   encode: (value) =>
@@ -423,6 +445,7 @@ const fileColorExtensionsSchema: Schema<readonly string[] | GroupStandIn> = {
 };
 
 const gitColumnWidthsSchema: Schema<readonly number[]> = {
+  shape: gitColumnWidthsShape,
   decode: (value) => (isGitColumnWidths(value) ? [...value] : undefined),
   encode: (value) => (isGitColumnWidths(value) ? [...value] : undefined),
 };
@@ -430,6 +453,7 @@ const gitColumnWidthsSchema: Schema<readonly number[]> = {
 const editorEndingSchema = oneOf(editorEndings);
 
 const editorFileEndingSchema: Schema<string> = {
+  shape: editorEndingSchema.shape,
   decode: (value) => editorEndingSchema.decode(value),
   encode: (value) => editorEndingSchema.decode(value),
 };
@@ -454,16 +478,20 @@ const isPaletteKey = (key: string): boolean => /^[a-z0-9-]+$/i.test(key);
 export function themeColorsSchema(
   cssValue: Schema<string>,
 ): Schema<ThemeColors> {
-  const palette = dictionary(cssValue, { keys: isPaletteKey });
+  const palette = dictionary(shaped(cssValue, { kind: 'color' }), {
+    keys: isPaletteKey,
+  });
   return record({ light: palette, dark: palette }, { strict: true });
 }
 
 const renamePresetsSettingSchema: Schema<readonly RenamePreset[]> = {
+  shape: renamePresetListSchema.shape,
   decode: (value) => renamePresetListSchema.decode(value)?.map(normalizePreset),
   encode: (value) => renamePresetListSchema.encode(value),
 };
 
 const imagePresetsSettingSchema: Schema<readonly ImagePreset[]> = {
+  shape: imagePresetListSchema.shape,
   decode: (value) =>
     imagePresetListSchema.decode(value)?.map(normalizeImagePreset),
   encode: (value) =>
@@ -479,18 +507,22 @@ const imagePresetsSettingSchema: Schema<readonly ImagePreset[]> = {
 export function toolSettingsSchema(
   cssValue: Schema<string>,
 ): Schema<ToolSettings> {
+  const color = shaped(cssValue, { kind: 'color' });
   const colors = themeColorsSchema(cssValue);
   const fileColorSchema: Schema<FileColor> = record(
     {
       extensions: fileColorExtensionsSchema,
-      colors: record({ light: cssValue, dark: cssValue }, { strict: true }),
+      colors: record({ light: color, dark: color }, { strict: true }),
     },
     { strict: true },
   );
   return record(
     {
-      awake: record({ enabled: flag() }, { strict: true }),
-      capture: record({ enabled: flag(), shortcut: text() }, { strict: true }),
+      awake: record({ enabled: flag(), colors }, { strict: true }),
+      capture: record(
+        { enabled: flag(), shortcut: text(), colors },
+        { strict: true },
+      ),
       terminal: record(
         {
           shell: text(),
@@ -539,12 +571,13 @@ export function toolSettingsSchema(
         },
         { strict: true },
       ),
-      viewer: record({ realSize: flag() }, { strict: true }),
+      viewer: record({ realSize: flag(), colors }, { strict: true }),
       diff: record(
         {
           diffLayout: oneOf(diffLayouts),
           ignoreWhitespace: flag(),
           showEntireFile: flag(),
+          colors,
         },
         { strict: true },
       ),
@@ -565,10 +598,11 @@ export function toolSettingsSchema(
             { whole: true },
           ),
           closeBrackets: flag(),
+          colors,
         },
         { strict: true },
       ),
-      canvas: record({ showGrid: flag() }, { strict: true }),
+      canvas: record({ showGrid: flag(), colors }, { strict: true }),
       http: record(
         {
           followRedirects: flag(),
@@ -578,10 +612,12 @@ export function toolSettingsSchema(
             max: timeoutSecondsBounds[1],
             integer: true,
           }),
+          colors,
         },
         { strict: true },
       ),
-      paint: record({ realSize: flag() }, { strict: true }),
+      paint: record({ realSize: flag(), colors }, { strict: true }),
+      settings: record({ colors }, { strict: true }),
     },
     { strict: true },
   );

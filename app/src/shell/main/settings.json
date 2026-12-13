@@ -52,11 +52,19 @@
   },
   "tools": {
     "awake": {
-      "enabled": false
+      "enabled": false,
+      "colors": {
+        "light": { "icon": "#74b816" },
+        "dark": { "icon": "#a9e34b" }
+      }
     },
     "capture": {
       "enabled": true,
-      "shortcut": "Ctrl+Í"
+      "shortcut": "Ctrl+Í",
+      "colors": {
+        "light": { "icon": "#e03131" },
+        "dark": { "icon": "#ff6b6b" }
+      }
     },
     "terminal": {
       "shell": "",
@@ -72,14 +80,14 @@
           "background": "#fff",
           "foreground": "#000000",
           "selection": "#0066cc2e",
-          "black": "#000000",
-          "red": "#a00000",
-          "green": "#00a000",
-          "yellow": "#a0a000",
-          "blue": "#0000a0",
-          "magenta": "#a000a0",
-          "cyan": "#00a0a0",
-          "white": "#a0a0a0",
+          "normal-black": "#000000",
+          "normal-red": "#a00000",
+          "normal-green": "#00a000",
+          "normal-yellow": "#a0a000",
+          "normal-blue": "#0000a0",
+          "normal-magenta": "#a000a0",
+          "normal-cyan": "#00a0a0",
+          "normal-white": "#a0a0a0",
           "bright-black": "#a0a0a0",
           "bright-red": "#c00000",
           "bright-green": "#00c000",
@@ -97,14 +105,14 @@
           "background": "#111",
           "foreground": "#c0c0c0",
           "selection": "#0066cc59",
-          "black": "#000000",
-          "red": "#800000",
-          "green": "#008000",
-          "yellow": "#808000",
-          "blue": "#000080",
-          "magenta": "#800080",
-          "cyan": "#008080",
-          "white": "#c0c0c0",
+          "normal-black": "#000000",
+          "normal-red": "#800000",
+          "normal-green": "#008000",
+          "normal-yellow": "#808000",
+          "normal-blue": "#000080",
+          "normal-magenta": "#800080",
+          "normal-cyan": "#008080",
+          "normal-white": "#c0c0c0",
           "bright-black": "#808080",
           "bright-red": "#ff0000",
           "bright-green": "#00ff00",
@@ -515,12 +523,20 @@
       }
     },
     "viewer": {
-      "realSize": false
+      "realSize": false,
+      "colors": {
+        "light": { "icon": "#26a269" },
+        "dark": { "icon": "#57e389" }
+      }
     },
     "diff": {
       "diffLayout": "sideBySide",
       "ignoreWhitespace": true,
-      "showEntireFile": true
+      "showEntireFile": true,
+      "colors": {
+        "light": { "icon": "#e5a50a" },
+        "dark": { "icon": "#f8e45c" }
+      }
     },
     "editor": {
       "endOfLine": "lf",
@@ -528,18 +544,40 @@
       "indentStyle": "space",
       "indentSize": 4,
       "files": [{ "extensions": ["bat", "cmd"], "endOfLine": "crlf" }],
-      "closeBrackets": false
+      "closeBrackets": false,
+      "colors": {
+        "light": { "icon": "#9141ac" },
+        "dark": { "icon": "#c061cb" }
+      }
     },
     "canvas": {
-      "showGrid": false
+      "showGrid": false,
+      "colors": {
+        "light": { "icon": "#986a44" },
+        "dark": { "icon": "#b5835a" }
+      }
     },
     "http": {
       "followRedirects": true,
       "verifyTls": true,
-      "timeoutSeconds": 30
+      "timeoutSeconds": 30,
+      "colors": {
+        "light": { "icon": "#0c8599" },
+        "dark": { "icon": "#3bc9db" }
+      }
     },
     "paint": {
-      "realSize": false
+      "realSize": false,
+      "colors": {
+        "light": { "icon": "#d65d0e" },
+        "dark": { "icon": "#ff922b" }
+      }
+    },
+    "settings": {
+      "colors": {
+        "light": { "icon": "#5f6b7a" },
+        "dark": { "icon": "#a5b1c2" }
+      }
     }
   },
   "colors": {
@@ -590,16 +628,7 @@
       "syntax-string": "#d00",
       "syntax-number": "#d00",
       "syntax-comment": "#080",
-      "link": "var(--color-syntax-keyword)",
-
-      "awake-icon": "#74b816",
-      "capture-icon": "#e03131",
-      "viewer-icon": "#26a269",
-      "diff-icon": "#e5a50a",
-      "editor-icon": "#9141ac",
-      "canvas-icon": "#986a44",
-      "http-icon": "#0c8599",
-      "paint-icon": "#d65d0e"
+      "link": "var(--color-syntax-keyword)"
     },
     "dark": {
       "foreground": "#ddd",
@@ -648,16 +677,7 @@
       "syntax-string": "#e75",
       "syntax-number": "#e75",
       "syntax-comment": "#5a5",
-      "link": "var(--color-syntax-keyword)",
-
-      "awake-icon": "#a9e34b",
-      "capture-icon": "#ff6b6b",
-      "viewer-icon": "#57e389",
-      "diff-icon": "#f8e45c",
-      "editor-icon": "#c061cb",
-      "canvas-icon": "#b5835a",
-      "http-icon": "#3bc9db",
-      "paint-icon": "#ff922b"
+      "link": "var(--color-syntax-keyword)"
     }
   }
 }

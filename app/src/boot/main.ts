@@ -47,6 +47,7 @@ import { keepCommandPointed, keepExplorerMenu } from './installs';
 import { archivesFolder, profileFolder, viewedFilesFolder } from './profile';
 import { QuitGuard } from './quitGuard';
 import { exitOnFailure, flushBeforeQuit } from './quit';
+import { AppliedSettings } from './settingsApplied';
 import {
   listenSecondInstance,
   type SecondInstanceQueue,
@@ -341,7 +342,7 @@ function startWatchers({
       log.warn(plainOf(problem));
     }
     applyTheme(userSettings.settings.theme);
-    view.reloadSettings();
+    view.reloadSettings(true);
     windows.regroup();
     windows.everyWindow.webContents.reloadIgnoringCache();
   };
@@ -531,6 +532,16 @@ async function start(
     development,
     profile,
     ...profileStorage,
+    appliedSettings: new AppliedSettings({
+      tell: ({ theme }, reloading) => {
+        applyTheme(theme);
+        void views.promise.then(({ shell: view }) =>
+          view.reloadSettings(reloading),
+        );
+        windows.regroup();
+      },
+      reload: () => windows.everyWindow.webContents.reloadIgnoringCache(),
+    }),
     archiveWork,
     viewedFiles,
     patterns,

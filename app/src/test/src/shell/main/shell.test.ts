@@ -392,6 +392,7 @@ suite('Shell with no tab open', () => {
         http: stubTool,
         paint: stubTool,
         diff: stubTool,
+        settings: stubTool,
       },
       {
         awake,
@@ -414,7 +415,7 @@ suite('Shell with no tab open', () => {
     ]);
 
     firstPage.clear();
-    shell.reloadSettings();
+    shell.reloadSettings(true);
     assert.deepStrictEqual(noticesOf(firstPage), []);
 
     firstConnection.dispose();

@@ -41,6 +41,7 @@ suite('Quitting and closing windows', () => {
         http: saying(),
         paint: saying(),
         diff: saying(),
+        settings: saying(),
       }),
       undefined,
     );
@@ -55,6 +56,7 @@ suite('Quitting and closing windows', () => {
         http: saying(),
         paint: saying(),
         diff: saying(),
+        settings: saying(),
       }),
       'A copy runs. A clone runs.',
     );

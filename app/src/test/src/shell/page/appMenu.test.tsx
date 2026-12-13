@@ -20,8 +20,6 @@ function menuOf(
   const shell = createShellStore(
     (message) => {
       const named: Partial<Record<string, string>> = {
-        openSettings: 'settings',
-        openDefaultSettings: 'defaults',
         checkForUpdates: 'check',
         installUpdate: 'install',
         installTerminalCommand: 'command',
@@ -52,16 +50,13 @@ function menuOf(
 }
 
 suite('App menu', () => {
-  test('offers a new window, then opening the settings files, then checking for updates, then the shortcuts and the About, then Quit, each in a group of its own', () => {
+  test('offers a new window, then checking for updates, then the shortcuts and the About, then Quit, each in a group of its own', () => {
     const picked: string[] = [];
     const { items } = menuOf({ kind: 'idle' }, picked);
     assert.deepStrictEqual(
       items.map((item) => ('separator' in item ? '-' : item.label)),
       [
         'New Window',
-        '-',
-        'Open Default Settings',
-        'Open User Settings',
         '-',
         'Check for Updates',
         '-',
@@ -78,8 +73,6 @@ suite('App menu', () => {
     }
     assert.deepStrictEqual(picked, [
       'window',
-      'defaults',
-      'settings',
       'check',
       'shortcuts',
       'about',

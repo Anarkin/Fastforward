@@ -301,6 +301,7 @@ suite('Architecture', () => {
         'tools/git/page/store.ts',
         'tools/http/page/store.ts',
         'tools/paint/page/store.ts',
+        'tools/settings/page/store.ts',
         'tools/viewer/page/store.ts',
       ],
     );
@@ -500,7 +501,7 @@ suite('Architecture', () => {
     );
   });
 
-  test('keeps the settings of each tool under tools, by its id, and the colors of their icons, in the order of the tools of the app, the background tools first, as the shortcuts list them', () => {
+  test('keeps the settings of each tool, the color of its icon in both themes among them, under tools, by its id, in the order of the tools of the app, the background tools first, as the shortcuts list them', () => {
     const raw: unknown = JSON.parse(read('shell/main/settings.json'));
     const rawTools = ownPropertyOf(raw, 'tools');
     assert.ok(isRecord(rawTools));
@@ -508,17 +509,19 @@ suite('Architecture', () => {
     const settings = defaultSettings();
     assert.deepStrictEqual(Object.keys(settings.tools), toolOrder);
     assert.deepStrictEqual(toolOrder, [...backgroundTools, ...tools]);
-    const rawColors = ownPropertyOf(raw, 'colors');
-    assert.ok(isRecord(rawColors));
-    for (const theme of ['light', 'dark']) {
-      const themed = ownPropertyOf(rawColors, theme);
-      assert.ok(isRecord(themed), theme);
-      const icons = Object.keys(themed).flatMap((name) =>
-        name.endsWith('-icon') ? [name.slice(0, -'-icon'.length)] : [],
+    for (const theme of ['light', 'dark'] as const) {
+      assert.deepStrictEqual(
+        toolOrder.filter(
+          (tool) => !Object.hasOwn(settings.tools[tool].colors[theme], 'icon'),
+        ),
+        [],
+        theme,
       );
       assert.deepStrictEqual(
-        icons,
-        toolOrder.filter((tool) => icons.includes(tool)),
+        Object.keys(settings.colors[theme]).filter((name) =>
+          name.endsWith('icon'),
+        ),
+        [],
         theme,
       );
     }
@@ -607,13 +610,14 @@ suite('Architecture', () => {
         'tools/git/page/refPopups.css',
         'tools/http/page/style.css',
         'tools/paint/page/style.css',
+        'tools/settings/page/style.css',
         'tools/viewer/page/markdown.css',
         'tools/viewer/page/pdf.css',
       ],
     );
   });
 
-  test('draws every box people search in with the SearchBar, so every search looks and works alike: the classes of the boxes before it are gone, and no other page code draws an input but the dialogs that ask for a text and the replace box of the editor', () => {
+  test('draws every box people search in with the SearchBar, so every search looks and works alike: the classes of the boxes before it are gone, and no other page code draws an input but the dialogs that ask for a text, the replace box of the editor and the fields of the HTTP and Settings tools', () => {
     const before =
       /\b(?:find-field|search-field|search-input|locations-search|menu-filter|commander-filter-input)\b/;
     assert.deepStrictEqual(
@@ -647,6 +651,7 @@ suite('Architecture', () => {
         'tools/http/page/keyValueTable.tsx',
         'tools/http/page/multipartTable.tsx',
         'tools/http/page/requestBar.tsx',
+        'tools/settings/page/editors.tsx',
       ],
     );
     const editorFindBar = read('components/editing/page/findBar.tsx');

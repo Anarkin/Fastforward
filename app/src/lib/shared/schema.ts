@@ -1,6 +1,7 @@
 import { isRecord, isUnknownArray, ownPropertyOf } from './objects';
+import { recordShape, type Shape } from './shapes';
 
-type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -16,6 +17,7 @@ export type Decoded<D> = D extends Decoder<infer T> ? T : never;
 
 export interface Schema<T> extends Decoder<T> {
   readonly encode: (value: T) => Json | undefined;
+  readonly shape?: Shape | undefined;
 }
 
 export interface Optional<T> {
@@ -27,6 +29,7 @@ export type Infer<S> = S extends Schema<infer T> ? T : never;
 interface AnySchema {
   decode(value: unknown): unknown;
   encode(value: unknown): Json | undefined;
+  readonly shape?: Shape | undefined;
 }
 
 interface AnyOptional {
@@ -55,6 +58,7 @@ export function text({ max }: { readonly max?: number } = {}): Schema<string> {
     decode: (value) =>
       typeof value === 'string' && fits(value) ? value : undefined,
     encode: (value) => (fits(value) ? value : undefined),
+    shape: { kind: 'text' },
   };
 }
 
@@ -76,6 +80,11 @@ export function count({
   return {
     decode: (value) => (fits(value) ? value : undefined),
     encode: (value) => (fits(value) ? value : undefined),
+    shape: {
+      kind: 'number',
+      ...(min !== -Infinity && { min }),
+      ...(max !== Infinity && { max }),
+    },
   };
 }
 
@@ -83,6 +92,7 @@ export function flag(): Schema<boolean> {
   return {
     decode: (value) => (typeof value === 'boolean' ? value : undefined),
     encode: (value) => value,
+    shape: { kind: 'flag' },
   };
 }
 
@@ -92,6 +102,10 @@ export function oneOf<const V extends string | number | boolean>(
   return {
     decode: (value) => values.find((each) => each === value),
     encode: (value) => value,
+    shape: {
+      kind: 'choice',
+      choices: values.filter((each) => typeof each === 'string'),
+    },
   };
 }
 
@@ -114,6 +128,27 @@ export function filtered<T>(
       return decoded !== undefined && check(decoded) ? decoded : undefined;
     },
     encode: (value) => (check(value) ? schema.encode(value) : undefined),
+    shape: schema.shape,
+  };
+}
+
+export function shaped<T>(schema: Schema<T>, shape: Shape): Schema<T> {
+  return { decode: schema.decode, encode: schema.encode, shape };
+}
+
+const isJson = (value: unknown): value is Json =>
+  value === null ||
+  typeof value === 'string' ||
+  typeof value === 'boolean' ||
+  (typeof value === 'number' && Number.isFinite(value)) ||
+  (isUnknownArray(value)
+    ? value.every(isJson)
+    : isRecord(value) && Object.values(value).every(isJson));
+
+export function json(): Schema<Json> {
+  return {
+    decode: (value) => (isJson(value) ? value : undefined),
+    encode: (value) => value,
   };
 }
 
@@ -275,6 +310,10 @@ export function record<const F extends Fields>(
   const allowed = strict ? new Set(Object.keys(fields)) : undefined;
   const rejectBadOptional = strict || rejectInvalidOptional;
   return {
+    shape: recordShape(
+      Object.fromEntries(entries.map(([name, schema]) => [name, schema.shape])),
+      entries.flatMap(([name, , isOptional]) => (isOptional ? [name] : [])),
+    ),
     decode: (value) => {
       if (!isRecord(value)) {
         return undefined;
@@ -329,6 +368,7 @@ export function dictionary<V>(
   const validKey = (key: string): boolean =>
     !forbiddenDictionaryKeys.has(key) && (keys === undefined || keys(key));
   return {
+    shape: item.shape && { kind: 'dictionary', item: item.shape },
     decode: (value) => {
       if (!isRecord(value)) {
         return undefined;
@@ -382,6 +422,7 @@ export function list<T>(
   } = {},
 ): Schema<readonly T[]> {
   return {
+    shape: item.shape && { kind: 'list', item: item.shape },
     decode: (value) => {
       if (!Array.isArray(value)) {
         return undefined;

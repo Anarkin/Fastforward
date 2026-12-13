@@ -42,7 +42,10 @@ suite('Awake host wiring', () => {
     const base = defaultSettings();
     const settings = new UserSettings({
       ...base,
-      tools: { ...base.tools, awake: { enabled: true } },
+      tools: {
+        ...base.tools,
+        awake: { ...base.tools.awake, enabled: true },
+      },
     });
     const { log } = recordingLog();
 

@@ -7,6 +7,7 @@ import { DiffTool } from '../../tools/diff/page/tool';
 import { CanvasTool } from '../../tools/canvas/page/tool';
 import { HttpTool } from '../../tools/http/page/tool';
 import { PaintTool } from '../../tools/paint/page/tool';
+import { SettingsTool } from '../../tools/settings/page/tool';
 import { activeTabOf } from './selectors';
 import { useShell, useShellActions } from './store';
 
@@ -69,6 +70,12 @@ export function ToolViews() {
         post={channels.diff.post}
         listen={channels.diff.listen}
         views={channels.diff.views}
+      />
+      <SettingsTool
+        active={active === 'settings'}
+        post={channels.settings.post}
+        listen={channels.settings.listen}
+        views={channels.settings.views}
       />
     </>
   );

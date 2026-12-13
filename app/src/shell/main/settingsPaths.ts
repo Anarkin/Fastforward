@@ -7,6 +7,13 @@ export function valueAt(json: unknown, keys: readonly string[]): unknown {
   );
 }
 
+export function nested(keys: readonly string[], value: unknown): JsonObject {
+  const [key, ...rest] = keys;
+  return key === undefined
+    ? {}
+    : { [key]: rest.length === 0 ? value : nested(rest, value) };
+}
+
 export function withValue(
   json: JsonObject,
   keys: readonly string[],

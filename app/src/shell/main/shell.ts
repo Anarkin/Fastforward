@@ -315,15 +315,14 @@ export class Shell {
     }
   }
 
-  reloadSettings(): void {
-    this.pages.postToAll({
-      type: 'captureShortcut',
-      shortcut: this.storage.captureShortcut,
-    });
+  reloadSettings(reloading: boolean): void {
+    for (const message of this.settingMessages()) {
+      this.pages.postToAll(message);
+    }
     for (const tool of toolIds) {
       this.tools[tool].reloadSettings();
     }
-    this.reloadingSettings = true;
+    this.reloadingSettings = reloading;
     try {
       for (const tool of backgroundToolIds) {
         this.backgroundTools?.[tool].reloadSettings();
@@ -512,6 +511,9 @@ export class Shell {
           true,
         );
         return;
+      case 'openSetting':
+        await this.tools.settings.open(page, [message.path]);
+        return;
       case 'openDefaultSettings':
         await this.tabs.open(
           page,
@@ -696,25 +698,34 @@ export class Shell {
     }
   }
 
+  private settingMessages(): readonly ToWebview[] {
+    const { storage } = this;
+    return [
+      { type: 'dateFormat', format: storage.dateFormat },
+      { type: 'fileColors', groups: storage.fileColors },
+      {
+        type: 'scrolling',
+        wheelRows: storage.wheelRows,
+        smooth: storage.smoothScrolling,
+        smoothSnap: storage.smoothSnap,
+      },
+      {
+        type: 'hints',
+        tipDelay: storage.tipDelay,
+        characterTipDelay: storage.characterTipDelay,
+        noticeTimes: storage.noticeTimes,
+      },
+      { type: 'textView', view: storage.textView },
+      { type: 'imageView', view: storage.imageView },
+      { type: 'captureShortcut', shortcut: storage.captureShortcut },
+    ];
+  }
+
   private async ready(page: Page): Promise<void> {
-    const { storage, host } = this;
-    page.post({ type: 'dateFormat', format: storage.dateFormat });
-    page.post({ type: 'fileColors', groups: storage.fileColors });
-    page.post({
-      type: 'scrolling',
-      wheelRows: storage.wheelRows,
-      smooth: storage.smoothScrolling,
-      smoothSnap: storage.smoothSnap,
-    });
-    page.post({
-      type: 'hints',
-      tipDelay: storage.tipDelay,
-      characterTipDelay: storage.characterTipDelay,
-      noticeTimes: storage.noticeTimes,
-    });
-    page.post({ type: 'textView', view: storage.textView });
-    page.post({ type: 'imageView', view: storage.imageView });
-    page.post({ type: 'captureShortcut', shortcut: storage.captureShortcut });
+    const { host } = this;
+    for (const message of this.settingMessages()) {
+      page.post(message);
+    }
     page.post({ type: 'update', status: host.updateStatus() });
     page.post({ type: 'about', ...host.about() });
     page.post({ type: 'tearsOff', allowed: host.tearsOff() });

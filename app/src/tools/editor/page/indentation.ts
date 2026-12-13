@@ -50,12 +50,10 @@ function linesRow(lines: string | undefined): Row {
 }
 
 function settingsRow(fallback: string, opening: SourceOpening): Row {
-  return set(
-    indentation.fromIndentSettings(
-      unitOf(fallback),
-      fallback === tab ? 'tools.editor.indentStyle' : 'tools.editor.indentSize',
-    ),
-    opening.settings,
+  const path =
+    fallback === tab ? 'tools.editor.indentStyle' : 'tools.editor.indentSize';
+  return set(indentation.fromIndentSettings(unitOf(fallback), path), () =>
+    opening.settings(path),
   );
 }
 

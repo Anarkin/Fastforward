@@ -11,6 +11,7 @@ import { editorKeymap } from '../../../../tools/editor/page/keymap';
 import { captureKeymap } from '../../../../tools/capture/page/keymap';
 import { httpKeymap } from '../../../../tools/http/page/keymap';
 import { paintKeymap } from '../../../../tools/paint/page/keymap';
+import { settingsKeymap } from '../../../../tools/settings/page/keymap';
 import { terminalKeymap } from '../../../../tools/terminal/page/keymap';
 import {
   shortcutEntries,
@@ -19,7 +20,7 @@ import {
 import { entry, contents } from './shortcutsFixtures';
 
 suite('Shortcuts popup', () => {
-  test('lists the shortcuts of every tab first, as General, then the background tools, then the tools, the viewer, the diff, the editor, the canvas, HTTP and Paint apart from the commander and git they open in', () => {
+  test('lists the shortcuts of every tab first, as General, then the background tools, then the tools, the viewer, the diff, the editor, the canvas, HTTP, Paint and Settings apart from the commander and git they open in', () => {
     assert.deepStrictEqual(
       shortcutEntries.map((each) => [each.id, each.title, each.groups.length]),
       [
@@ -35,6 +36,7 @@ suite('Shortcuts popup', () => {
         ['canvas', 'Canvas', 6],
         ['http', 'HTTP', 3],
         ['paint', 'Paint', 4],
+        ['settings', 'Settings', 2],
       ],
     );
   });
@@ -94,6 +96,7 @@ suite('Shortcuts popup', () => {
         ],
         ['HTTP', ['Requests', 'Zoom', 'Searching']],
         ['Paint', ['Editing', 'Scrolling', 'Showing the file', 'Zoom']],
+        ['Settings', ['Editing', 'Searching']],
       ],
     );
   });
@@ -124,6 +127,7 @@ suite('Shortcuts popup', () => {
       ['diff', compareKeymap],
       ['http', httpKeymap],
       ['paint', paintKeymap],
+      ['settings', settingsKeymap],
       ['capture', captureKeymap],
       ['terminal', terminalKeymap],
     ];

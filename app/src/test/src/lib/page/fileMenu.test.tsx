@@ -150,7 +150,7 @@ suite('File menu', () => {
     );
   });
 
-  test('lists the tools it opens with in the order of the tools of the app, as the + menu and the shortcuts list them', () => {
+  test('lists the tools it opens with, all but the Settings tool, which opens no path, in the order of the tools of the app, as the + menu and the shortcuts list them', () => {
     const icons = menuOf(docs(false)).items.flatMap((item) =>
       'separator' in item || !isTool(item.icon) ? [] : [item.icon],
     );
@@ -159,7 +159,10 @@ suite('File menu', () => {
       once,
       tools.filter((tool) => once.includes(tool)),
     );
-    assert.deepStrictEqual(new Set(once), new Set(tools));
+    assert.deepStrictEqual(
+      new Set(once),
+      new Set(tools.filter((tool) => tool !== 'settings')),
+    );
   });
 
   test('offers first to open a file or a folder with the app the system opens it with, as Enter does in the commander, the folder shown too, and no set of marked items', () => {

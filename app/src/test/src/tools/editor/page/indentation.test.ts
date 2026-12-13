@@ -1,5 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
+import { settingNamed } from '../../../../helpers/fixtures';
 import {
   indentItems,
   indentLabel,
@@ -82,7 +83,7 @@ suite('The indentation of the editor', () => {
       },
       {
         file: (file) => opened.push(file),
-        settings: () => opened.push('settings'),
+        settings: (setting: string) => opened.push(settingNamed(setting)),
       },
     );
     assert.deepStrictEqual(rowsOf(items).slice(1), [
@@ -95,6 +96,9 @@ suite('The indentation of the editor', () => {
         item.onClick?.();
       }
     }
-    assert.deepStrictEqual(opened, ['a/.editorconfig', 'settings']);
+    assert.deepStrictEqual(opened, [
+      'a/.editorconfig',
+      'tools.editor.indentSize',
+    ]);
   });
 });

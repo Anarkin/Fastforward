@@ -112,7 +112,7 @@ const isPart = (part: unknown): boolean =>
       part.path === 'folder') &&
     (part.root === undefined || typeof part.root === 'string'));
 
-function isSentence(value: unknown): value is Sentence {
+export function isSentence(value: unknown): value is Sentence {
   return Array.isArray(value) && value.every(isPart);
 }
 

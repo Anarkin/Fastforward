@@ -10,7 +10,7 @@ export interface TabSizeShown {
 
 export interface TabSizeOpening {
   readonly file: (file: string) => void;
-  readonly settings: () => void;
+  readonly settings: (path: string) => void;
 }
 
 const { indentation } = strings;
@@ -44,7 +44,7 @@ export function tabSizeItems(
     fileRow(shown.file, opening),
     set(
       indentation.widthFromSettings(indentation.columns(shown.settings)),
-      opening.settings,
+      () => opening.settings('text.tabSize'),
     ),
   ]);
 }

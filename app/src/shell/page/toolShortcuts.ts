@@ -21,6 +21,10 @@ import { captureGroups, captureKeymap } from '../../tools/capture/page/keymap';
 import { httpGroups, httpKeymap } from '../../tools/http/page/keymap';
 import { paintGroups, paintKeymap } from '../../tools/paint/page/keymap';
 import {
+  settingsGroups,
+  settingsKeymap,
+} from '../../tools/settings/page/keymap';
+import {
   terminalGroups,
   terminalKeymap,
 } from '../../tools/terminal/page/keymap';
@@ -112,6 +116,10 @@ const shortcutsOf: Readonly<
   paint: {
     title: strings.shortcuts.paint,
     groups: shortcutGroupsOf(paintGroups, titles, paintKeymap),
+  },
+  settings: {
+    title: strings.shortcuts.settings,
+    groups: shortcutGroupsOf(settingsGroups, titles, settingsKeymap),
   },
 };
 

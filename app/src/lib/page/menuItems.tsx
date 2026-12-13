@@ -50,6 +50,7 @@ function MenuIconOf({ icon }: { icon: MenuIcon }) {
     case 'canvas':
     case 'http':
     case 'paint':
+    case 'settings':
       return <ToolIcon tool={icon} />;
     default:
       return icon satisfies never;

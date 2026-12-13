@@ -75,6 +75,7 @@ export function toolChannels(
     http: new Set(),
     paint: new Set(),
     diff: new Set(),
+    settings: new Set(),
   };
   const views = pageViews(post);
   const channels: ToolChannels = {
@@ -123,6 +124,11 @@ export function toolChannels(
     diff: {
       post: (message) => post({ type: 'tool', tool: 'diff', message }),
       listen: (handler) => listening(listeners.diff, handler),
+      views: views.views,
+    },
+    settings: {
+      post: (message) => post({ type: 'tool', tool: 'settings', message }),
+      listen: (handler) => listening(listeners.settings, handler),
       views: views.views,
     },
   };

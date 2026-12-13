@@ -9,7 +9,7 @@ import {
 } from '../../../../shell/shared/tools';
 
 suite('Tools', () => {
-  test('orders the tools once for every list of them, the shortcuts, the + menu, the path menu, the settings and the docs: the background tools Awake and Capture, then Terminal, Commander and Git, which open a folder, then the tools that open files', () => {
+  test('orders the tools once for every list of them, the shortcuts, the + menu, the path menu, the settings and the docs: the background tools Awake and Capture, then Terminal, Commander and Git, which open a folder, then the tools that open files, and the Settings last', () => {
     assert.deepStrictEqual(folderTools, ['terminal', 'commander', 'git']);
     assert.deepStrictEqual(tools, [
       ...folderTools,
@@ -19,6 +19,7 @@ suite('Tools', () => {
       'canvas',
       'http',
       'paint',
+      'settings',
     ]);
     assert.deepStrictEqual(backgroundTools, ['awake', 'capture']);
     assert.deepStrictEqual(toolOrder, [...backgroundTools, ...tools]);
@@ -35,6 +36,7 @@ suite('Tools', () => {
       http: false,
       paint: false,
       diff: false,
+      settings: false,
     });
   });
 });

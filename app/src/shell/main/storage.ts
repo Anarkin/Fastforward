@@ -355,7 +355,7 @@ export class Storage {
   }
 
   get imageView(): ImageView {
-    return this.settings.tools.viewer;
+    return { realSize: this.settings.tools.viewer.realSize };
   }
 
   get captureShortcut(): string {

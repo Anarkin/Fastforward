@@ -92,7 +92,7 @@ suite('Git tool of other repositories', () => {
         older.slice(0, 15),
       );
       await view.settings.setTabs('recentFolders', 2);
-      view.shell.reloadSettings();
+      view.shell.reloadSettings(true);
       assert.deepStrictEqual(
         shownTabs(view.page)?.recent.map((recent) => recent.root),
         older.slice(0, 2),

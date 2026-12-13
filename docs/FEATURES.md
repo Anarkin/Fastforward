@@ -5,7 +5,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - States: ✅ = Yes, 🟡 = Partial, ❌ = No
 - Format: one bullet per feature under each subgroup, grouped in ✅, 🟡, ❌ order, with an optional limit, gap, or workaround after an em dash (at most 100 characters; tests describe full behavior)
 
-[App](#app) · [Text](#text) · [Awake](#awake) · [Capture](#capture) · [Terminal](#terminal) · [Commander](#commander) · [Git](#git) · [Viewer](#viewer) · [Diff](#diff) · [Editor](#editor) · [Canvas](#canvas) · [HTTP](#http) · [Paint](#paint)
+[App](#app) · [Text](#text) · [Awake](#awake) · [Capture](#capture) · [Terminal](#terminal) · [Commander](#commander) · [Git](#git) · [Viewer](#viewer) · [Diff](#diff) · [Editor](#editor) · [Canvas](#canvas) · [HTTP](#http) · [Paint](#paint) · [Settings](#settings)
 
 ## App
 
@@ -41,7 +41,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Themes
 - ✅ Tooltips
 - ✅ Notices
-- 🟡 Settings — JSON files; no settings page
+- ✅ Settings — In a tab of their own, or as JSON
 
 ### General
 
@@ -220,7 +220,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 ### App
 
-- 🟡 Settings — No settings page; a new shell or arguments apply to the shells started after
+- ✅ Settings — A new shell or arguments apply to the shells started after
 - ❌ Screen readers — The screen reader mode of `xterm.js` is off
 
 ## Commander
@@ -854,3 +854,32 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Copy to clipboard — `Ctrl+C` copies the selected object, or the composited image when none is selected
 - 🟡 Cropping — By the handles of the canvas; not to a selection
 - ❌ Filters
+
+## Settings
+
+### Tabs
+
+- ✅ Open the settings — From the + menu, a single tab for the whole app
+- ✅ Open from other tools — From the menus of the editor and the viewer that name a setting
+- ✅ Edit as JSON — The button opens the user settings in an editor tab
+- ✅ Restore after a restart
+- ✅ Survive a reload — The text being typed and the cursor in it too
+
+### Listing
+
+- ✅ Every setting — By its key, grouped as the settings file groups them, its default beside it
+- ✅ Light and dark sides — Of one color, in one row
+- ✅ Changed settings — Marked, in the left menu too, and listed alone by Changed Only
+- ✅ Search — By key; not by value
+- ✅ Wrong values — Told on the setting the file has wrong, and removed from there
+- ❌ Color picker — Colors are typed, drawn beside the field
+
+### Changing
+
+- ✅ Edit a value — Saved at once; a value the app would refuse is told why and not saved
+- ✅ Lists — File colors, presets, bookmarks and the rest, their items added, edited and removed
+- ✅ Reset — One setting, or all of them once confirmed
+- ✅ Apply at once — Fonts, colors and a few more load the windows again once typing stops
+- ✅ Outside changes
+- ❌ Reorder lists — Only as JSON, as the first file color that has an extension wins
+- ❌ Undo

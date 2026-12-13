@@ -10,7 +10,8 @@ export type MenuIcon =
   | 'editor'
   | 'canvas'
   | 'http'
-  | 'paint';
+  | 'paint'
+  | 'settings';
 
 export type MenuDetail = string | { readonly hash: string };
 

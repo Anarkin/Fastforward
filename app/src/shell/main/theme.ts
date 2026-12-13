@@ -5,7 +5,7 @@ import {
   tabSizeBounds,
   type Settings,
 } from './settings';
-import type { ToolId } from '../shared/tools';
+import { toolOrder } from '../shared/tools';
 import {
   cursorVariables,
   defaultCursorLook,
@@ -15,12 +15,6 @@ import {
   fileColorValue,
   type FileColor,
 } from '../../lib/shared/fileColors';
-
-const themedTools = [
-  'terminal',
-  'commander',
-  'git',
-] as const satisfies readonly ToolId[];
 
 function declarations(
   values: Readonly<Record<string, string>>,
@@ -81,7 +75,7 @@ export function themeCss({
 }: Settings): string {
   const themed = (theme: 'light' | 'dark', indent: string) => [
     ...declarations(colors[theme], 'color-', indent),
-    ...themedTools.flatMap((tool) =>
+    ...toolOrder.flatMap((tool) =>
       declarations(tools[tool].colors[theme], `color-${tool}-`, indent),
     ),
   ];

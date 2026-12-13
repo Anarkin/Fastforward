@@ -110,6 +110,7 @@ suite('App new tabs of tools that start without a file', () => {
         strings.tools.canvas,
         strings.tools.http,
         strings.tools.paint,
+        strings.tools.settings,
       ],
     );
     await page.keyboard.press('Escape');

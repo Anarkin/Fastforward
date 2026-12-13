@@ -118,6 +118,7 @@ export interface ShellActions {
   readonly newTab: (tool: ToolId) => void;
   readonly newWindow: () => void;
   readonly openSettings: () => void;
+  readonly openSetting: (path: string) => void;
   readonly openDefaultSettings: () => void;
   readonly checkForUpdates: () => void;
   readonly installUpdate: () => void;

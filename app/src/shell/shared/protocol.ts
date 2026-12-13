@@ -167,6 +167,7 @@ export const shellToHostDecoder = tagged(
     y: optional(count()),
   }),
   typed('openSettings', {}),
+  typed('openSetting', { path: text() }),
   typed('openDefaultSettings', {}),
   typed('checkForUpdates', {}),
   typed('installUpdate', {}),

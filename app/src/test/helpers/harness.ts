@@ -20,6 +20,7 @@ import { EditorTool } from '../../tools/editor/main/tool';
 import { CanvasTool } from '../../tools/canvas/main/tool';
 import { HttpTool } from '../../tools/http/main/tool';
 import { PaintTool } from '../../tools/paint/main/tool';
+import { SettingsTool } from '../../tools/settings/main/tool';
 import { fakeRecovery } from './fakeRecovery';
 import { diffToolOf } from '../../boot/diffHost';
 import type { DiffTool } from '../../tools/diff/main/tool';
@@ -254,7 +255,7 @@ export function newView(
       editor: new EditorTool({
         watch: () => () => {},
         codePage: () => Promise.resolve('windows-1252'),
-        closesBrackets: () => false,
+        closesBrackets: () => settings.settings.tools.editor.closeBrackets,
         viewedCopy: () => false,
         readOnlyCopy: () => false,
         copySaved: () => Promise.resolve(true),
@@ -283,6 +284,11 @@ export function newView(
         store: toolState(store, 'paint'),
         saveFolder: () => settings.settings.saveFolder || os.tmpdir(),
         saveFile: (file, bytes) => fs.promises.writeFile(file, bytes),
+      }),
+      settings: new SettingsTool({
+        userSettings: settings,
+        applied: () => undefined,
+        typing: () => undefined,
       }),
     }),
   );
@@ -348,6 +354,7 @@ const shellMessages: Readonly<Record<ToHost['type'], true>> = {
   taskbarBadge: true,
   partLooks: true,
   openSettings: true,
+  openSetting: true,
   openDefaultSettings: true,
   checkForUpdates: true,
   installUpdate: true,

@@ -161,23 +161,35 @@ suite('Theme', () => {
 
   test("writes the settings out as the page's variables, the colors of each tool named after it, the dark colors for a dark OS", () => {
     const defaults = defaultSettings();
+    const { tools } = defaults;
+    const colorless = { colors: { light: {}, dark: {} } };
     const css = themeCss({
       ...defaults,
       tools: {
-        ...defaults.tools,
+        awake: { ...tools.awake, ...colorless },
+        capture: { ...tools.capture, ...colorless },
+        terminal: {
+          ...tools.terminal,
+          colors: {
+            light: { 'normal-red': '#a00' },
+            dark: { 'normal-red': '#e00' },
+          },
+        },
+        commander: { ...tools.commander, ...colorless, fileColors: [] },
         git: {
-          ...defaults.tools.git,
+          ...tools.git,
           colors: { light: { icon: '#c00' }, dark: { icon: '#f00' } },
         },
-        commander: {
-          ...defaults.tools.commander,
-          colors: { light: {}, dark: {} },
-          fileColors: [],
+        viewer: {
+          ...tools.viewer,
+          colors: { light: { icon: '#0c0' }, dark: { icon: '#0f0' } },
         },
-        terminal: {
-          ...defaults.tools.terminal,
-          colors: { light: { red: '#a00' }, dark: { red: '#e00' } },
-        },
+        diff: { ...tools.diff, ...colorless },
+        editor: { ...tools.editor, ...colorless },
+        canvas: { ...tools.canvas, ...colorless },
+        http: { ...tools.http, ...colorless },
+        paint: { ...tools.paint, ...colorless },
+        settings: colorless,
       },
       fonts: {
         family: 'Sans',
@@ -213,16 +225,18 @@ suite('Theme', () => {
         '  --cursor-width: 3;',
         '  --cursor-blink: on;',
         '  --color-foreground: #000;',
-        '  --color-terminal-red: #a00;',
+        '  --color-terminal-normal-red: #a00;',
         '  --color-git-icon: #c00;',
+        '  --color-viewer-icon: #0c0;',
         '}',
         '',
         '@media (prefers-color-scheme: dark) {',
         '  :root {',
         '    color-scheme: dark;',
         '    --color-foreground: #fff;',
-        '    --color-terminal-red: #e00;',
+        '    --color-terminal-normal-red: #e00;',
         '    --color-git-icon: #f00;',
+        '    --color-viewer-icon: #0f0;',
         '  }',
         '}',
         '',

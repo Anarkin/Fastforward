@@ -1,3 +1,5 @@
+import type { Shape } from '../../../lib/shared/shapes';
+
 export interface GitSettings {
   readonly collapseMerges: boolean;
   readonly showAllFiles: boolean;
@@ -16,6 +18,12 @@ export const autoFetchMinutesBounds = [
 const sizedColumns = 2;
 
 const widestColumn = 100_000;
+
+export const columnWidthsShape: Shape = {
+  kind: 'list',
+  item: { kind: 'number', min: 0, max: widestColumn },
+  length: sizedColumns,
+};
 
 export function isColumnWidths(value: unknown): value is readonly number[] {
   return (

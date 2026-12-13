@@ -20,6 +20,7 @@ suite('Menu of the + button', () => {
         strings.tools.canvas,
         strings.tools.http,
         strings.tools.paint,
+        strings.tools.settings,
       ],
     );
     const [, files, git] = items;
@@ -40,6 +41,7 @@ suite('Menu of the + button', () => {
       'canvas',
       'http',
       'paint',
+      'settings',
     ]);
   });
 });

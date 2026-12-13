@@ -47,7 +47,7 @@ export function EditorToolbar({
   const wordWrap = useShell((state) => state.textView.wordWrap);
   const showWhitespace = useShell((state) => state.textView.showWhitespace);
   const scrolling = useShell((state) => state.scrolling);
-  const { changeTextView, openSettings } = useShellActions();
+  const { changeTextView, openSetting } = useShellActions();
   const { saveIn, reopenIn, editSource, keepEditing } = useEditorActions();
   const reopening = useEditor((state) =>
     tab === undefined ? undefined : state.editings.get(tab)?.reopening,
@@ -75,7 +75,7 @@ export function EditorToolbar({
         editSource(tab, source);
       }
     },
-    settings: openSettings,
+    settings: openSetting,
   };
   const endingSources = edited?.endingSources;
   const encodingSources = edited?.encodingSources;

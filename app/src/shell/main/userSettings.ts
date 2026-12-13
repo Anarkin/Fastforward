@@ -4,31 +4,45 @@ import { ownPropertyOf } from '../../lib/shared/objects';
 import { toolSettingProblems } from '../shared/tools';
 import { strings } from '../../lib/shared/strings';
 import type { Sentence } from '../../lib/shared/sentences';
+import type { Shape } from '../../lib/shared/shapes';
 import type { TextView } from '../shared/views';
 import { isObject, type JsonObject } from '../../lib/main/json';
 import { readText } from './readText';
 import { heldRetries, writeAtomically } from '../../lib/main/textFiles';
 import { isHeld } from '../../lib/main/fileSaving';
 import { fs } from '../../lib/main/files';
-import { merge, mergeSettings } from './settingsMerge';
-import { same, valueAt, withValue } from './settingsPaths';
-import type { Settings } from './settings';
+import { mergeSettings } from './settingsMerge';
+import { nested, same, valueAt, withValue } from './settingsPaths';
+import { settingLeaves, type Settings } from './settings';
+
+export interface SettingValue {
+  readonly keys: readonly string[];
+  readonly value: unknown;
+}
+
+export interface KnownSetting extends SettingValue {
+  readonly shape: Shape;
+  readonly usual: unknown;
+  readonly problems: readonly Sentence[];
+}
+
+export interface SettingsChange {
+  readonly problems: readonly Sentence[];
+  readonly saving: Promise<void>;
+}
 
 export class UserSettings {
   private current: Settings;
-  private inMemory: JsonObject = {};
+  private written: JsonObject = {};
   private broken = false;
   private issues: readonly Sentence[] = [];
   private writing: Promise<void> = Promise.resolve();
   private saveToken = 0;
   private readonly unsaved = new Map<
     string,
-    {
-      readonly keys: readonly string[];
-      readonly value: unknown;
-      readonly token: number;
-    }
+    SettingValue & { readonly token: number }
   >();
+  private readonly listeners = new Set<() => void>();
 
   constructor(
     private base: Settings,
@@ -50,24 +64,65 @@ export class UserSettings {
     return this.issues;
   }
 
+  get changeable(): boolean {
+    return !this.broken;
+  }
+
+  known(): readonly KnownSetting[] {
+    return settingLeaves(this.base).map(({ keys, shape }) => ({
+      keys,
+      shape,
+      value: valueAt(this.current, keys),
+      usual: valueAt(this.base, keys),
+      problems: this.problemsAt(keys),
+    }));
+  }
+
+  private problemsAt(keys: readonly string[]): readonly Sentence[] {
+    const value = valueAt(this.written, keys);
+    return value === undefined
+      ? []
+      : mergeSettings(this.base, nested(keys, value)).problems;
+  }
+
+  listen(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
   replaceDefaults(defaults: Settings): boolean {
-    const before = JSON.stringify([this.base, this.current, this.issues]);
-    this.base = defaults;
-    this.read();
-    return JSON.stringify([this.base, this.current, this.issues]) !== before;
+    return this.readAgain(() => {
+      this.base = defaults;
+    });
   }
 
   reload(): boolean {
-    const before = JSON.stringify([this.current, this.issues]);
+    return this.readAgain();
+  }
+
+  private readAgain(first?: () => void): boolean {
+    const state = () => JSON.stringify([this.base, this.current, this.issues]);
+    const before = state();
+    first?.();
     this.read();
-    return JSON.stringify([this.current, this.issues]) !== before;
+    const changed = state() !== before;
+    if (changed) {
+      this.tell();
+    }
+    return changed;
+  }
+
+  private tell(): void {
+    for (const listener of this.listeners) {
+      listener();
+    }
   }
 
   private read(): void {
     if (this.file === undefined) {
-      const { settings, problems } = mergeSettings(this.base, this.inMemory);
-      this.current = settings;
-      this.issues = [...problems, ...toolSettingProblems(settings.tools)];
+      this.take(this.written);
       return;
     }
     const text = readTextWithRetries(this.file);
@@ -78,8 +133,7 @@ export class UserSettings {
       return;
     }
     if (text === undefined || text.trim() === '') {
-      this.current = this.withUnsaved(this.base);
-      this.issues = [];
+      this.take(this.withUnsaved({}));
       return;
     }
     let parsed: unknown;
@@ -90,9 +144,19 @@ export class UserSettings {
       this.issues = [strings.settings.invalid(messageOf(error))];
       return;
     }
-    const { settings, problems } = mergeSettings(this.base, parsed);
-    this.current = this.withUnsaved(settings);
-    this.broken = !isObject(parsed);
+    if (isObject(parsed)) {
+      this.take(this.withUnsaved(parsed));
+      return;
+    }
+    this.take(this.withUnsaved({}));
+    this.broken = true;
+    this.issues = [strings.settings.notObject, ...this.issues];
+  }
+
+  private take(written: JsonObject): void {
+    const { settings, problems } = mergeSettings(this.base, written);
+    this.written = written;
+    this.current = settings;
     this.issues = [...problems, ...toolSettingProblems(settings.tools)];
   }
 
@@ -119,62 +183,83 @@ export class UserSettings {
   }
 
   private update(keys: readonly string[], value: unknown): Promise<void> {
-    const written = ownPropertyOf(
-      JSON.parse(JSON.stringify({ value })),
-      'value',
-    );
+    return this.change([{ keys, value }]).saving;
+  }
+
+  change(changes: readonly SettingValue[]): SettingsChange {
     const problems: Sentence[] = [];
-    const settings = merge(
-      this.current,
-      withValue({}, keys, written),
-      '',
-      problems,
-    );
-    if (written === undefined || problems.length > 0) {
-      return Promise.resolve();
+    for (const { keys, value } of changes) {
+      const plain = ownPropertyOf(
+        JSON.parse(JSON.stringify({ value })),
+        'value',
+      );
+      if (plain === undefined) {
+        return { problems, saving: Promise.resolve() };
+      }
+      problems.push(...mergeSettings(this.base, nested(keys, plain)).problems);
     }
-    this.current = settings;
-    const file = this.file;
+    if (changes.length === 0 || problems.length > 0) {
+      return { problems, saving: Promise.resolve() };
+    }
+    const { broken, issues } = this;
+    this.take(this.withSettings(this.written, changes));
+    if (broken) {
+      this.issues = issues;
+    }
+    const saving = broken ? Promise.resolve() : this.save(changes);
+    this.tell();
+    return { problems, saving };
+  }
+
+  private save(changes: readonly SettingValue[]): Promise<void> {
+    const { file } = this;
     if (file === undefined) {
-      this.inMemory = this.withSetting(this.inMemory, keys, value);
       return Promise.resolve();
     }
-    if (this.broken) {
-      return Promise.resolve();
-    }
-    const key = keys.join('.');
     const token = ++this.saveToken;
-    this.unsaved.set(key, { keys, value, token });
+    for (const change of changes) {
+      this.unsaved.set(change.keys.join('.'), { ...change, token });
+    }
+    const settled = () => {
+      for (const { keys } of changes) {
+        const key = keys.join('.');
+        if (this.unsaved.get(key)?.token === token) {
+          this.unsaved.delete(key);
+        }
+      }
+    };
     this.writing = this.writing
       .catch(() => undefined)
       .then(async () => {
         try {
           const saved = await writtenOver(file, (latest) =>
-            this.withSetting(latest, keys, value),
+            this.withSettings(latest, changes),
           );
-          if (this.unsaved.get(key)?.token === token) {
-            this.unsaved.delete(key);
-          }
+          settled();
           if (!saved) {
-            this.read();
+            this.readAgain();
           }
         } catch (error) {
-          if (this.unsaved.get(key)?.token === token) {
-            this.unsaved.delete(key);
-          }
-          this.read();
+          settled();
+          this.readAgain();
           throw error;
         }
       });
     return this.writing;
   }
 
-  private withUnsaved(settings: Settings): Settings {
-    let overrides: JsonObject = {};
-    for (const { keys, value } of this.unsaved.values()) {
-      overrides = withValue(overrides, keys, value);
-    }
-    return merge(settings, overrides, '', []);
+  private withUnsaved(written: JsonObject): JsonObject {
+    return this.withSettings(written, [...this.unsaved.values()]);
+  }
+
+  private withSettings(
+    written: JsonObject,
+    changes: readonly SettingValue[],
+  ): JsonObject {
+    return changes.reduce(
+      (json, { keys, value }) => this.withSetting(json, keys, value),
+      written,
+    );
   }
 
   saved(): Promise<void> {

@@ -40,6 +40,7 @@ const startsWithoutFile: ReadonlySet<ToolId> = new Set([
   'canvas',
   'http',
   'paint',
+  'settings',
 ]);
 
 const newTabTools = tools.filter((tool) => startsWithoutFile.has(tool));

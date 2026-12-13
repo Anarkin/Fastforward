@@ -30,6 +30,7 @@ const shellDoors = [
   'shell/page/textViewSettings.ts',
   'shell/page/toolViews.ts',
   'shell/shared/protocol.ts',
+  'shell/shared/tools.ts',
 ];
 
 function staticCycles(

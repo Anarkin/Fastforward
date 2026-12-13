@@ -143,6 +143,8 @@ export const postTool: ToolPoster = {
   http: (page, message) => page.post({ type: 'tool', tool: 'http', message }),
   paint: (page, message) => page.post({ type: 'tool', tool: 'paint', message }),
   diff: (page, message) => page.post({ type: 'tool', tool: 'diff', message }),
+  settings: (page, message) =>
+    page.post({ type: 'tool', tool: 'settings', message }),
 };
 
 export const unattachedShell: ShellAccess = {

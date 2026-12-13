@@ -241,6 +241,7 @@ export const strings = {
     canvas: 'Canvas',
     http: 'HTTP',
     paint: 'Paint',
+    settings: 'Settings',
   },
   openWith: {
     title: 'Path Menu',
@@ -296,8 +297,6 @@ export const strings = {
     sides: (left: string, right: string) => `${left} · ${right}`,
     settings: 'Settings',
     about: 'About',
-    openDefaultSettings: 'Open Default Settings',
-    openUserSettings: 'Open User Settings',
     checkForUpdates: 'Check for Updates',
     checkingForUpdates: 'Check for Updates (checking...)',
     upToDate: 'Check for Updates (up to date)',
@@ -556,6 +555,10 @@ export const strings = {
     changeFiles:
       'Open Change files to batch-rename, edit dates and attributes, or resize marked images',
     changeFilesTab: 'Switch between tabs in Change files',
+    findSetting: 'Search the settings',
+    clearSettingSearch: 'Clear the search',
+    commitSetting: 'Save the value typed',
+    revertSetting: 'Go back to the value saved',
   },
   shortcuts: {
     title: 'Shortcuts',
@@ -570,6 +573,7 @@ export const strings = {
     canvas: 'Canvas',
     http: 'HTTP',
     paint: 'Paint',
+    settings: 'Settings',
     awake: 'Awake',
     capture: 'Capture',
     everywhere: 'General',
@@ -3359,5 +3363,54 @@ export const strings = {
         `Request timed out after ${ms % 1000 === 0 ? `${ms / 1000} s` : `${ms} ms`}.`,
       failed: (reason: string) => `Request failed: ${reason}`,
     },
+  },
+  settingsTool: {
+    search: 'Search settings',
+    changedOnly: 'Changed Only',
+    changedOnlyTip: 'List only the settings that differ from their default',
+    resetAll: 'Reset All',
+    resetAllTip: 'Set every setting back to its default',
+    resetAllTitle: 'Reset All Settings',
+    resetAllMessage: (count: number) =>
+      count === 1
+        ? 'Set the 1 changed setting back to its default?'
+        : `Set the ${count} changed settings back to their defaults?`,
+    resetAllLists:
+      'Bookmarks, presets and other lists kept in the settings are emptied or set back too.',
+    openJson: 'Open JSON',
+    openJsonTip: 'Edit the user settings file as text',
+    setting: 'Setting',
+    value: 'Value',
+    usual: 'Default',
+    reset: 'Reset',
+    resetTip: (name: string) =>
+      sentence`Set ${named(name)} back to its default`,
+    remove: 'Remove',
+    removeTip: (name: string) =>
+      sentence`Remove the value of ${named(name)} the settings file has wrong`,
+    changed: 'Differs from the default',
+    sections: 'Sections',
+    parts: {
+      general: 'general',
+      background: 'background tools',
+      tools: 'tools',
+    },
+    changedCount: (changed: number, all: number) =>
+      `${changed} of ${all} settings changed`,
+    noMatches: 'No setting matches the search.',
+    noneChanged: 'Every setting is at its default.',
+    notSaved: 'Not saved.',
+    pending: 'Not saved yet.',
+    range: (min: number, max: number) => `${min} to ${max}`,
+    defaultUsed: 'The default is used instead.',
+    broken: 'Nothing can be changed here until the settings file is fixed.',
+    on: 'On',
+    off: 'Off',
+    empty: 'Empty',
+    unset: 'Not set',
+    items: (count: number) => (count === 1 ? '1 item' : `${count} items`),
+    addItem: 'Add',
+    removeItem: 'Remove this item',
+    own: 'List',
   },
 };
