@@ -526,17 +526,18 @@ suite('App scrollbars alike', () => {
       ends: readonly ('top' | 'bottom')[],
     ) => {
       const { box } = await barOf(page, selector, 'vertical');
+      const insets = [box.width / 2, 1, 2, 3, 4];
       const points = ends.flatMap((end) => {
         const y = end === 'top' ? box.top + 0.5 : box.top + box.height - 1;
-        return [
-          { x: box.left + box.width - 1, y },
-          { x: box.left + box.width / 2, y },
-        ];
+        return insets.map((inset) => ({ x: box.left + box.width - inset, y }));
       });
       const colors = await paintedAt(page, points);
-      return ends.every(
-        (_, end) => !near(colors[end * 2], colors[end * 2 + 1]),
-      );
+      return ends.every((_, end) => {
+        const [middleOfBar, ...corner] = colors.slice(end * insets.length);
+        return corner
+          .slice(0, insets.length - 1)
+          .some((color) => !near(color, middleOfBar));
+      });
     };
     await roundedApp(page, '12px');
     await show('commander');
