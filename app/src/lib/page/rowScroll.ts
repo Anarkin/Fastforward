@@ -49,7 +49,7 @@ export function rowPadding(
     return 0;
   }
   const over = viewport % row;
-  const near = Math.max(onRow * row, pixel);
+  const near = Math.max(onRow * row, pixel - onRow);
   return over < near || row - over < near ? 0 : over;
 }
 

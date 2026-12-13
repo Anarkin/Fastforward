@@ -112,8 +112,9 @@
 .virtual-rows {
   box-sizing: border-box;
   height: calc(100% - var(--line-below, 0px));
-  padding-bottom: calc(
-    var(--column-line, 0px) - var(--line-below, 0px) + var(--device-pixel, 1px)
+  padding-bottom: max(
+    0px,
+    calc(var(--column-line, 0px) - var(--line-below, 0px))
   );
   --scrollbar-round-end: var(--corner-round, 0px);
   margin: 0 var(--line-right, 0px) var(--line-below, 0px) 0;

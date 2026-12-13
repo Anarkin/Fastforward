@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
 import { suite, test } from 'vitest';
 import {
+  exactLineHeightPixels,
   fieldCell,
   headOf,
   installTextCursors,
@@ -248,5 +249,72 @@ suite('Text cursor', () => {
       await frames();
       assert.ok(field.matches('[data-text-cursor]'));
     });
+  });
+
+  test('gives the shadow copy of a text box the full-precision pixel line height of computedStyleMap rather than the six-digit string of getComputedStyle, which truncates 32 / 1.75 to 18.2857px at 175% DPI and drops a device pixel from the line height of a fallback wide glyph', async () => {
+    const exactLineHeight = Math.fround(32 / 1.75);
+    assert.strictEqual(
+      exactLineHeightPixels({
+        computedStyleMap: () => ({
+          get: (property: string) =>
+            property === 'line-height'
+              ? { unit: 'px', value: exactLineHeight }
+              : undefined,
+        }),
+      }),
+      exactLineHeight,
+    );
+    assert.strictEqual(
+      exactLineHeightPixels({
+        computedStyleMap: () => ({
+          get: () => ({ value: 'normal' }),
+        }),
+      }),
+      undefined,
+    );
+    assert.strictEqual(exactLineHeightPixels({}), undefined);
+
+    await controlled(
+      '--cursor-style: block; --cursor-width: 2; --cursor-blink: off;',
+      async ({ field, frames }) => {
+        field.style.lineHeight = '18.2857px';
+        Object.assign(field, {
+          computedStyleMap: () => ({
+            get: (property: string) =>
+              property === 'line-height'
+                ? { unit: 'px', value: exactLineHeight }
+                : undefined,
+          }),
+        });
+        const assigned: string[] = [];
+        const prototype = Reflect.getPrototypeOf(field.style) ?? field.style;
+        const descriptor = Object.getOwnPropertyDescriptor(
+          prototype,
+          'lineHeight',
+        );
+        Object.defineProperty(prototype, 'lineHeight', {
+          configurable: true,
+          get() {
+            return descriptor?.get?.call(this) ?? '';
+          },
+          set(value: string) {
+            assigned.push(value);
+            descriptor?.set?.call(this, value);
+          },
+        });
+        try {
+          field.setSelectionRange(1, 1);
+          field.ownerDocument.dispatchEvent(
+            new field.ownerDocument.defaultView!.Event('selectionchange'),
+          );
+          await frames();
+        } finally {
+          if (descriptor !== undefined) {
+            Object.defineProperty(prototype, 'lineHeight', descriptor);
+          }
+        }
+        assert.ok(assigned.includes(`${exactLineHeight}px`));
+      },
+    );
   });
 });

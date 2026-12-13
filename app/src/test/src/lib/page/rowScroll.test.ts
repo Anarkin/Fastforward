@@ -21,7 +21,7 @@ suite('Scrolling by whole rows', () => {
     assert.ok(Math.abs(rowPadding(500, 16.8, 1) - 12.8) < 1e-9);
   });
 
-  test('pads no end by a row less a device pixel or less a snap of a row, nor by less than either, as a place that close to a row is snapped to it or rounded to it by the browser, and the last row stopped a row short of the end such a padding made', () => {
+  test('pads no end by less than a device pixel or a snap of a row, nor within less than either of a whole row, while still padding a view a full device pixel short of a row even when float32 box measurements shave a hair off the remainder', () => {
     assert.deepStrictEqual(
       [
         rowPadding(119.5, 20, 1),
@@ -31,6 +31,14 @@ suite('Scrolling by whole rows', () => {
         rowPadding(100.5, 20, 0.25),
       ],
       [0, 19.5, 0, 0, 0.5],
+    );
+    const rowAt125 = Math.fround(22 / 1.25);
+    const viewportLessOneDevicePixel = Math.fround((39 * 22) / 1.25) - 0.8;
+    assert.ok(
+      Math.abs(
+        rowPadding(viewportLessOneDevicePixel, rowAt125, 0.8) -
+          (rowAt125 - 0.8),
+      ) < 1e-4,
     );
   });
 

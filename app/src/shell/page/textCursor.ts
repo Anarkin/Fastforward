@@ -39,6 +39,24 @@ const passwordBullet = '•';
 
 const pixels = (value: string) => parseFloat(value) || 0;
 
+export function exactLineHeightPixels(field: {
+  readonly computedStyleMap?: () => { get(property: string): unknown };
+}): number | undefined {
+  if (typeof field.computedStyleMap !== 'function') {
+    return undefined;
+  }
+  const entry = field.computedStyleMap().get('line-height');
+  return typeof entry === 'object' &&
+    entry !== null &&
+    'unit' in entry &&
+    entry.unit === 'px' &&
+    'value' in entry &&
+    typeof entry.value === 'number' &&
+    Number.isFinite(entry.value)
+    ? entry.value
+    : undefined;
+}
+
 export function shownText(field: {
   type: string;
   value: string;
@@ -187,6 +205,7 @@ class TextCursor {
     const text = shownText(field);
     const head = headOf(field);
     const style = getComputedStyle(field);
+    const exactLineHeight = exactLineHeightPixels(field);
     const rect = field.getBoundingClientRect();
     const key = JSON.stringify([
       text,
@@ -197,6 +216,7 @@ class TextCursor {
       devicePixelRatio,
       field.scrollLeft,
       style.font,
+      exactLineHeight,
       rect.left,
       rect.top,
       rect.width,
@@ -206,6 +226,7 @@ class TextCursor {
       const { drawn, selection } = this.drawing(
         field,
         style,
+        exactLineHeight,
         rect,
         text,
         head,
@@ -226,6 +247,7 @@ class TextCursor {
   private drawing(
     field: HTMLInputElement,
     style: CSSStyleDeclaration,
+    exactLineHeight: number | undefined,
     rect: DOMRect,
     text: string,
     head: number,
@@ -265,7 +287,7 @@ class TextCursor {
           pixels(style.paddingBottom) -
           top,
       },
-      lineHeight: this.lineHeightOf(style),
+      lineHeight: exactLineHeight ?? this.lineHeightOf(style),
       scrolled: field.scrollLeft,
     };
     const ratio = devicePixelRatio;
@@ -311,7 +333,10 @@ class TextCursor {
                 width: line.content.width,
                 height: line.content.height,
                 scrolled: field.scrollLeft,
-                lineHeight: style.lineHeight,
+                lineHeight:
+                  exactLineHeight === undefined
+                    ? style.lineHeight
+                    : `${exactLineHeight}px`,
                 styles: textStylesOf(style),
               },
             },

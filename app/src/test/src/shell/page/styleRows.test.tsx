@@ -5,7 +5,7 @@ import { Column } from '../../../../lib/page/column';
 import { VirtualRows } from '../../../../lib/page/virtualRows';
 import { cascaded } from '../../../helpers/cascade';
 import { defaultSettings } from '../../../helpers/fixtures';
-import { noop, looks, hovered } from './stylesheetFixtures';
+import { noop, looks, hovered, unwrapped } from './stylesheetFixtures';
 import { SkeletonRows } from '../../../../lib/page/skeleton';
 import { defaultScrolling } from '../../../../lib/page/scrollSettings';
 import { fileChange } from '../../../helpers/gitValues';
@@ -170,5 +170,14 @@ suite('Style', () => {
         'white-space': 'pre',
       });
     }
+  });
+
+  test('pads the bottom of a virtual list only by any uncovered column line, without an extra device pixel that would leave a borderless list a pixel off a whole row', () => {
+    assert.strictEqual(
+      unwrapped(
+        cascaded(rendered(<div className="virtual-rows" />), 'padding-bottom'),
+      ),
+      'max(0px, calc(var(--column-line, 0px) - var(--line-below, 0px)))',
+    );
   });
 });
