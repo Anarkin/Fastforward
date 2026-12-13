@@ -314,6 +314,7 @@ export function createCanvasStore(
                     file: message.file,
                     board: message.board,
                     ...(message.changed === true && { changed: true }),
+                    ...(message.newFile === true && { newFile: true }),
                   }
                 : { file: message.file, error: message.error };
             const board = 'board' in message ? message.board : undefined;

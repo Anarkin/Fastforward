@@ -261,6 +261,7 @@ export function newView(
         viewEdited: () => Promise.resolve(),
         compareHistory: (page, file) => diff.open(page, [file]),
         recovery: recovered.recovery,
+        saveFolder: () => settings.settings.saveFolder || os.tmpdir(),
       }),
       canvas: new CanvasTool({
         sizeOf: async (file) => (await fs.promises.stat(file)).size,
@@ -269,6 +270,7 @@ export function newView(
         showsGrid: () => settings.settings.tools.canvas.showGrid,
         saveShowGrid: (shown) => settings.setIn('canvas', 'showGrid', shown),
         recovery: recovered.recovery,
+        saveFolder: () => settings.settings.saveFolder || os.tmpdir(),
       }),
       http: new HttpTool({
         send: () => Promise.reject(new Error('unused')),

@@ -8,6 +8,7 @@ import { plainOf } from '../../../../../lib/shared/sentences';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 import { replaceBuiltin } from '../../../../helpers/builtins';
 import { fakeRecovery } from '../../../../helpers/fakeRecovery';
+import { waitFor } from '../../../../helpers/fixtures';
 import { editFrom, settled } from './editingFixtures';
 import { editor } from './editorFixtures';
 
@@ -27,6 +28,79 @@ suite('Editor tool', () => {
     closing.now = true;
     tool.reloadSettings();
     assert.strictEqual(page.last('settings')?.closeBrackets, true);
+  });
+
+  test('opens a new tab on a text file not made yet in the save folder, named by the date and time and skipping names taken on disk or by tabs, marked unsaved until saved, which makes it', async () => {
+    const saves = path.join(opened, 'saves');
+    const { tool, page, tabs, tabsOpened } = editor({
+      saveFolder: saves,
+      now: new Date(2026, 11, 13, 9, 50, 27),
+    });
+    await tool.newTab(page);
+    const fresh = path.join(saves, '2026-12-13--09-50-27.txt');
+    assert.deepStrictEqual(tabsOpened, [['editor', [fresh], true]]);
+    assert.strictEqual(fs.existsSync(fresh), false);
+
+    const tab: Tab = { id: '5', tool: 'editor', root: fresh };
+    tabs.push(tab);
+    fs.writeFileSync(path.join(saves, '2026-12-13--09-50-27-2.txt'), '');
+    await tool.newTab(page);
+    assert.deepStrictEqual(tabsOpened.at(-1), [
+      'editor',
+      [path.join(saves, '2026-12-13--09-50-27-3.txt')],
+      true,
+    ]);
+
+    await tool.show(page, tab);
+    await tool.receive(page, { type: 'readEdited', tab: '5' });
+    await settled();
+    assert.strictEqual(tool.unsaved.has(tab), true);
+    assert.deepStrictEqual(tool.names([tab]).get('5'), {
+      name: '2026-12-13--09-50-27.txt',
+      unsaved: true,
+    });
+
+    assert.strictEqual(await tool.unsaved.save(page, tab), true);
+    assert.strictEqual(fs.readFileSync(fresh, 'utf8'), '');
+    assert.strictEqual(tool.unsaved.has(tab), false);
+    assert.deepStrictEqual(tool.names([tab]).get('5'), {
+      name: '2026-12-13--09-50-27.txt',
+    });
+  });
+
+  test('posts the tabs of the window holding a tab in the background once its file is deleted outside, as the tab is marked unsaved from then on', async () => {
+    const { tool, page, tabsPosted, watchers } = editor();
+    const file = path.join(opened, 'notes.txt');
+    fs.writeFileSync(file, 'one\n');
+    const tab: Tab = { id: '5', tool: 'editor', root: file };
+    await tool.show(page, tab);
+    tool.hide(page);
+    tabsPosted.length = 0;
+    fs.rmSync(file);
+    watchers.get(file)?.();
+    await waitFor(
+      () => tabsPosted.length > 0,
+      'the tabs posted once the file was deleted',
+    );
+    assert.deepStrictEqual(tabsPosted, [page]);
+    assert.deepStrictEqual(tool.names([tab]).get('5'), {
+      name: 'notes.txt',
+      unsaved: true,
+    });
+  });
+
+  test('tells why no new tab opens when the save folder cannot be made', async () => {
+    const blocked = path.join(opened, 'blocked');
+    fs.writeFileSync(blocked, '');
+    const { tool, page, tabsOpened, notices } = editor({
+      saveFolder: path.join(blocked, 'saves'),
+    });
+    await tool.newTab(page);
+    assert.deepStrictEqual(tabsOpened, []);
+    assert.deepStrictEqual(
+      notices.map((notice) => notice.level),
+      ['error'],
+    );
   });
 
   test('edits a file viewed in an editor tab of its own beside the viewer, starting at the line the viewer showed, or goes to the tab editing it already as it was', async () => {

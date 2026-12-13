@@ -5,6 +5,7 @@ import { plainSearch } from '../../../../../lib/shared/searchOptions';
 import { keepingWait } from '../../../../../lib/page/viewKeeper';
 import { pageViews } from '../../../../../shell/page/toolViews';
 import type { ToHost } from '../../../../../shell/shared/protocol';
+import { unsavedShown } from '../../../../../tools/editor/page/state';
 import { createEditorStore } from '../../../../../tools/editor/page/store';
 import { noKeptEditing } from '../../../../../tools/editor/page/editing';
 import { noop } from '../../../../helpers/fixtures';
@@ -39,6 +40,22 @@ function keepingViews() {
 }
 
 suite('Editor store keeping its tabs', () => {
+  test('marks the file shown unsaved while it has changes or is not made yet, as the tab does, and never for being missing while it is read-only', () => {
+    const { store } = keepingViews();
+    const { receive } = store.getState();
+    const editing = { type: 'editing', tab: '3', file } as const;
+    receive({ type: 'show', tab: '3', file });
+    assert.strictEqual(unsavedShown(store.getState()), false);
+    receive(editing);
+    assert.strictEqual(unsavedShown(store.getState()), false);
+    receive({ ...editing, made: true });
+    assert.strictEqual(unsavedShown(store.getState()), true);
+    receive({ ...editing, changed: true });
+    assert.strictEqual(unsavedShown(store.getState()), true);
+    receive({ ...editing, made: true, readOnly: true });
+    assert.strictEqual(unsavedShown(store.getState()), false);
+  });
+
   test('lets go of what it keeps of a tab released, giving its view as it is at once, and of the tab it shows as soon as it shows another', () => {
     const { store, release } = keepingViews();
     const { receive } = store.getState();

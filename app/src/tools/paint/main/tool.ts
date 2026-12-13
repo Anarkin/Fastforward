@@ -129,12 +129,26 @@ export class PaintTool implements Tool {
     if (page === undefined) {
       return;
     }
+    await this.openHeld(page, this.held(bytes));
+  }
+
+  async newTab(page: Page): Promise<void> {
+    const bytes = this.access.blankImage?.();
+    if (bytes !== undefined) {
+      await this.openHeld(page, this.held(bytes));
+    }
+  }
+
+  private held(bytes: Uint8Array): HeldCapture {
     const at = (this.access.now ?? (() => new Date()))();
-    const entry: HeldCapture = {
+    return {
       bytes,
       stem: timestampStem(at),
       name: timestampFileName('png', at),
     };
+  }
+
+  private async openHeld(page: Page, entry: HeldCapture): Promise<void> {
     this.pendingCaptures.push(entry);
     try {
       await this.shell.open(page, 'paint', [undefined], false);
@@ -577,10 +591,6 @@ export class PaintTool implements Tool {
       return Promise.resolve();
     }
     return this.shell.open(page, 'paint', [file], true);
-  }
-
-  newTab(): Promise<void> {
-    return Promise.resolve();
   }
 
   reloadSettings(): void {

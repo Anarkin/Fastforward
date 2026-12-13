@@ -15,7 +15,6 @@ import {
 } from 'electron';
 import { saveFile, type ReplaceFile } from '../lib/main/fileSaving';
 import type { Log } from '../lib/main/log';
-import { resolvedSaveFolder } from '../lib/main/saveFolder';
 import { unpackedKoffi } from '../lib/main/unpacked';
 import { strings } from '../lib/shared/strings';
 import type { Box } from '../lib/shared/geometry';
@@ -43,6 +42,7 @@ import { captureOverlayPage, isCaptureOverlayPage } from './files';
 import { writeClipboardImage } from './clipboardImage';
 import type { QuitGuard } from './quitGuard';
 import { showAgain } from './showAgain';
+import { userSaveFolder } from './userSaveFolder';
 import { windowPixels } from './windowPixels';
 import { windowsScreenCapture } from './windowsScreenCrop';
 
@@ -700,10 +700,7 @@ export function captureToolOf({
       destroyAllOverlays();
     },
     openOverlay,
-    saveFolder: () =>
-      resolvedSaveFolder(userSettings.settings.saveFolder, () =>
-        app.getPath('downloads'),
-      ),
+    saveFolder: () => userSaveFolder(userSettings),
     saveFile: async (file, bytes) =>
       saveFile(
         file,

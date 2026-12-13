@@ -5,7 +5,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - States: ✅ = Yes, 🟡 = Partial, ❌ = No
 - Format: one bullet per feature under each subgroup, grouped in ✅, 🟡, ❌ order, with an optional limit, gap, or workaround after an em dash (at most 100 characters; tests describe full behavior)
 
-[App](#app) · [Text](#text) · [Awake](#awake) · [Canvas](#canvas) · [Capture](#capture) · [Commander](#commander) · [Diff](#diff) · [Editor](#editor) · [Git](#git) · [HTTP](#http) · [Paint](#paint) · [Terminal](#terminal) · [Viewer](#viewer)
+[App](#app) · [Text](#text) · [Awake](#awake) · [Capture](#capture) · [Terminal](#terminal) · [Commander](#commander) · [Git](#git) · [Viewer](#viewer) · [Diff](#diff) · [Editor](#editor) · [Canvas](#canvas) · [HTTP](#http) · [Paint](#paint)
 
 ## App
 
@@ -108,52 +108,6 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Keep awake — Injects a zero-move mouse event after 30 s idle; enabled in settings, Windows and macOS only
 - ✅ Idle-only — Sends nothing while active, and pauses while asleep or locked
 
-## Canvas
-
-### Files
-
-- ✅ Open a canvas — None over 50 MB, nor inside an archive
-- ✅ JSON Canvas — A node or an edge it can't read left out, a notice counting them
-- ✅ Restore after a restart
-- ✅ Follow changes
-- ✅ Save — Written as Obsidian writes a canvas; a read-only file refused
-- 🟡 New canvas — An empty file opened with Canvas, as Shift+F4 in the commander makes in the editor
-- ❌ Export
-
-### Board
-
-- ✅ Nodes
-- ✅ Grid
-- ✅ Pan — No scrollbars, as a canvas has no ends
-- ✅ Zoom — From half the cell of the font to three times it
-- ✅ Select
-- ✅ Move and resize — Not by the arrow keys
-- ✅ Add nodes — None by a double click on the empty canvas
-- ✅ Delete
-- ✅ Undo and redo — Up to 500 changes
-- ✅ Find — Not in the files or page titles shown in nodes
-- ❌ Zoom to fit — Home pans back to the top left of the nodes, at the zoom it has
-- ❌ Align and distribute
-- ❌ Lock
-- ❌ Copy and paste — Only the text typed in a node is copied
-
-### Nodes and edges
-
-- ✅ Text
-- ✅ Edges — Drawn through the nodes in their way, not around them
-- ✅ Arrows
-- ✅ Edge sides
-- ✅ Edge labels — On one line
-- ✅ Colors
-- ✅ Order
-- ✅ Groups — None made around the nodes selected
-- ✅ Group labels — On one line
-- 🟡 Markdown — Colored as the viewer colors Markdown; not rendered
-- 🟡 Files — The first 16 KB of a file; no subpath gone to, not followed as it changes
-- 🟡 Links — The title of its page, over https alone; not the page itself
-- ❌ Group backgrounds — Read and kept, not drawn
-- ❌ Images — A file node of an image shows its path alone
-
 ## Capture
 
 ### Screen capture
@@ -163,6 +117,111 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Capture image — Copies to clipboard (`C`/`Ctrl+C`) or opens in Paint (`E`) as an unsaved PNG
 - ✅ Capture video — Records MP4 (WebM fallback) into `saveFolder` (`V`) until shortcut pressed again
 - ❌ Audio — Silent screen video only
+
+## Terminal
+
+### Shells
+
+- ✅ Default shell
+- ✅ Choose the shell — The same for every tab
+- ✅ Restart a shell
+- ✅ Windows console
+- ✅ Environment
+- ❌ Profiles — One shell for every tab
+- ❌ WSL — `wsl.exe` as the shell runs the default one
+
+### Tabs and sessions
+
+- ✅ Tabs
+- ✅ Recent folders
+- ✅ Open from other tools
+- ✅ Folder of the shell — Other shells only by telling it themselves; a share only on the server the shell started on
+- ✅ Background shells — Not the cursor a program saved, its character sets or its tab stops
+- ✅ Survive a reload
+- ✅ Ask before closing — Whether a command runs or not
+- ✅ Crash isolation
+- ✅ Heavy output
+- 🟡 Restore after a restart — A new shell in the folder it was in, without its output
+- ❌ New tab in the same folder — Once a command ran there, the Terminal submenu of the + menu offers it
+- ❌ Split panes
+- ❌ Broadcast input
+- ❌ Rename a tab — Named after the folder of its shell
+- ❌ Title from programs — Named after the folder of its shell
+
+### Display
+
+- ✅ GPU rendering
+- ✅ Font
+- ✅ Zoom — From half the cell of the font to three times it
+- ✅ Colors
+- ✅ Colors from programs
+- ✅ True color
+- ✅ Underline styles
+- ✅ Minimum contrast
+- ✅ Wide characters
+- ✅ Box drawing
+- ✅ Cursor style
+- ✅ Synchronized output
+- ❌ Ligatures
+- ❌ Color schemes — Each color set one by one in the settings
+- ❌ Images
+
+### Input
+
+- ✅ Copy
+- ✅ Paste
+- ✅ Bracketed paste
+- ✅ Selection
+- ✅ Block selection — Alt+drag, not listed in F1
+- ✅ Click to move the cursor — Alt+click, by arrow keys sent to the shell, not while scrolled back; not listed in F1
+- ✅ Keys left to programs — All but the few shortcuts the app keeps
+- ✅ Input methods
+- ✅ Mouse in programs
+- ✅ Focus reporting
+- ❌ Paste warnings
+- ❌ Copy on select
+- ❌ Context menu
+- ❌ Select by keyboard
+- ❌ Option as Meta — Option types characters as macOS has it
+- ❌ Full keyboard reporting
+- ❌ Drop files
+
+### Scrollback
+
+- ✅ Scrollback — Up to 100,000 lines
+- ✅ Scroll
+- ✅ Alternate screen
+- ✅ Reflow
+- ✅ Find
+- 🟡 Scroll by keyboard — Only a page, on Shift+PgUp and Shift+PgDn, not listed in F1
+- ❌ Save the output
+
+### Shell integration
+
+- ❌ Command marks — The shells are set up to tell only their folder
+- ❌ Jump to a prompt
+- ❌ Exit status
+- ❌ Select an output
+- ❌ Suggestions
+
+### Links and clipboard
+
+- ❌ Links
+- ❌ Hyperlinks — `xterm.js` underlines them, but nothing opens them
+- ❌ File paths
+- ❌ Clipboard from programs
+
+### Notifications
+
+- ❌ Bell
+- ❌ Notifications — OSC 9;9 tells the folder of the shell
+- ❌ Progress
+- ❌ Activity
+
+### App
+
+- 🟡 Settings — No settings page; a new shell or arguments apply to the shells started after
+- ❌ Screen readers — The screen reader mode of `xterm.js` is off
 
 ## Commander
 
@@ -281,155 +340,6 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ❌ Compare folders
 - ❌ Synchronize folders
 - ❌ User commands
-
-## Diff
-
-### Tabs
-
-- ✅ Compare two files — Runs the installed git; no Markdown preview
-- ✅ Versions of a file
-- ✅ Follow changes
-- ✅ Restore after a restart
-- ✅ Close
-- ❌ Choose the files — Two files only from the commander, by Shift+F3 or Open with Diff
-- ❌ Command line — The command of the terminal opens folders alone
-- ❌ Compare folders
-- ❌ Three-way
-- ❌ Compare text
-
-### Showing
-
-- ✅ Inline and side by side
-- ✅ Select and copy — On one side at a time
-- ✅ Changed words
-- ✅ Context — No expanding a few lines at a time
-- ✅ Change counts
-- ✅ Minimap — On the track of the scrollbar rather than a strip of its own
-- ✅ Large diffs — Large files load when asked for; two files over 16 MB together not compared
-- ❌ Swap sides
-- ❌ Moved lines
-- ❌ Hunk headers
-
-### Whitespace and text
-
-- ✅ Ignore whitespace
-- ✅ Line endings — Ignored with the whitespace
-- 🟡 Encodings — No encoding chosen in the diff
-- ❌ Ignore case
-- ❌ Line filters
-
-### Moving around
-
-- ✅ Next change
-- ✅ Find in the diff
-
-### Not text
-
-- ✅ Binary files
-- ✅ Image diff — No swipe or onion skin
-
-### Changing
-
-- ❌ Edit — Open with Editor in the menu of its path opens an editor tab
-- ❌ Copy a change
-- ❌ Save a patch
-
-## Editor
-
-### Files
-
-- ✅ Edit a file — No Open dialog; from the commander or the menu of a path
-- ✅ New file — Only by Shift+F4 in the commander, named first
-- ✅ Save
-- ✅ Unsaved changes
-- ✅ Read-only files
-- ✅ Outside changes
-- ✅ Restore after a restart
-- ✅ Survive a reload
-- ✅ Settings files — Problems told in notices, not on their lines
-- ✅ Files in archives — Read-only from an archive that can't be changed, and once the app starts again
-- ✅ From the viewer
-- ✅ To the viewer
-- ✅ Compare versions
-- ✅ Open an HTTP request — Alt+Enter in an .http or .rest file opens the request at the cursor
-- 🟡 Save all — Only as a window closes or the app quits
-- 🟡 Large files — Up to 50 MB; F3 views a larger one
-- ❌ Recent files
-- ❌ Save as
-- ❌ Files read as administrator
-
-### Text and encodings
-
-- ✅ Byte for byte
-- ✅ Reopen in an encoding
-- ✅ Save in an encoding — Refused while the text has characters the encoding lacks
-- 🟡 Bytes it cannot decode — Drawn as a replacement character; saving them in another encoding refused
-
-### Line endings
-
-- ✅ Keep the line endings
-- ✅ Show the line ending
-- ✅ Convert — None to CR
-- ✅ Line ending of a new file
-- ✅ Where it comes from
-
-### Editing
-
-- ✅ Type and delete
-- ✅ Input methods — The underline of the part composed not drawn
-- ✅ Clipboard — No dragging of the text selected
-- ✅ Undo and redo
-- ✅ Indent
-- ✅ Keep the indentation
-- ✅ Comment lines
-- ✅ Move lines
-- ✅ Close brackets
-- 🟡 Trim trailing whitespace — Only by .editorconfig, for the lines edited
-- 🟡 Final newline — Only by .editorconfig
-- ❌ Overwrite
-- ❌ Duplicate and delete lines
-- ❌ Sort and join lines
-- ❌ Change case
-
-### Cursors and selections
-
-- ✅ Characters and words — Not Alt+Left, Alt+Right, Cmd+Left and Cmd+Right of macOS
-- ✅ Rows and pages — Not Cmd+Up and Cmd+Down of macOS
-- ✅ Several cursors
-- ✅ Select all
-- ✅ Cursors above and below
-- ✅ Next occurrence
-- ✅ Column selection
-- ✅ End of a wrapped row
-- ✅ Go to a line
-- ✅ Bracket matching — Brackets in strings and comments counted too
-- ❌ Smart Home — Home goes to the start of the row alone
-- ❌ All occurrences — Ctrl+D steps to them one at a time
-- ❌ Bookmarks
-- ❌ Go to the bracket
-
-### Finding
-
-- ✅ Find
-- ✅ Replace
-- ✅ Occurrences — By text rather than by symbol; not on the scrollbar
-- 🟡 Case, whole words, regular expressions — By the toggles of the find bar; no keys
-- ❌ Find in files
-
-### Display
-
-- ✅ Cursor
-- 🟡 Status line — No line number
-- ❌ Minimap
-- ❌ Folding
-- ❌ Split view
-- ❌ Change marks
-
-### App
-
-- ✅ Keyboard
-- ✅ Settings
-- ✅ EditorConfig
 
 ## Git
 
@@ -650,6 +560,233 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ❌ Identities
 
+## Viewer
+
+### Files
+
+- ✅ View a file
+- ✅ Open from other tools
+- ✅ Follow changes — Misses a change in its middle that keeps its size and dates; F2 reads it anew
+- ✅ Restore after a restart
+- ✅ Versions
+- ✅ Edit — Not a copy taken out of an archive or a commit, nor a version of git
+- ❌ Next file — Back to the commander and F3 on the next
+- ❌ Follow the end
+
+### Text and bytes
+
+- ✅ Text — Lines over 64 KiB cut into rows of 4 KiB; copies a whole file of up to 50 MB
+- ✅ Hex — No cursor; copies a whole file of up to 16 MB
+- ✅ Encodings
+- ✅ Tab width — No width of its own for one tab
+- ✅ Find in the file — Regular expressions within a line, none in a PDF; gives up after 3 s on a part
+- ❌ Find bytes
+
+### Previews
+
+- ✅ Images — No TIFF, HEIC or camera RAW; none over 192 MB
+- ✅ Image zoom — From 10% to 1600% of its real size, around the pointer by the wheel; not in the diff
+- ✅ Markdown — None over 1 MB; invisible characters not drawn in its prose; web images over https alone
+- ✅ PDF — None locked with a password; its zoom forgotten once its tab closes
+- ✅ Videos — MP4 and WebM, with `1:1` real size and 10% to 1600% zoom around the pointer
+- ❌ Rotate images
+- ❌ Copy an image
+
+## Diff
+
+### Tabs
+
+- ✅ Compare two files — Runs the installed git; no Markdown preview
+- ✅ Versions of a file
+- ✅ Follow changes
+- ✅ Restore after a restart
+- ✅ Close
+- ❌ Choose the files — Two files only from the commander, by Shift+F3 or Open with Diff
+- ❌ Command line — The command of the terminal opens folders alone
+- ❌ Compare folders
+- ❌ Three-way
+- ❌ Compare text
+
+### Showing
+
+- ✅ Inline and side by side
+- ✅ Select and copy — On one side at a time
+- ✅ Changed words
+- ✅ Context — No expanding a few lines at a time
+- ✅ Change counts
+- ✅ Minimap — On the track of the scrollbar rather than a strip of its own
+- ✅ Large diffs — Large files load when asked for; two files over 16 MB together not compared
+- ❌ Swap sides
+- ❌ Moved lines
+- ❌ Hunk headers
+
+### Whitespace and text
+
+- ✅ Ignore whitespace
+- ✅ Line endings — Ignored with the whitespace
+- 🟡 Encodings — No encoding chosen in the diff
+- ❌ Ignore case
+- ❌ Line filters
+
+### Moving around
+
+- ✅ Next change
+- ✅ Find in the diff
+
+### Not text
+
+- ✅ Binary files
+- ✅ Image diff — No swipe or onion skin
+
+### Changing
+
+- ❌ Edit — Open with Editor in the menu of its path opens an editor tab
+- ❌ Copy a change
+- ❌ Save a patch
+
+## Editor
+
+### Files
+
+- ✅ Edit a file — No Open dialog; from the commander or the menu of a path
+- ✅ New file — From the + menu, named by date and time in `saveFolder`, or Shift+F4; unsaved until saved
+- ✅ Save
+- ✅ Unsaved changes
+- ✅ Read-only files
+- ✅ Outside changes
+- ✅ Restore after a restart
+- ✅ Survive a reload
+- ✅ Settings files — Problems told in notices, not on their lines
+- ✅ Files in archives — Read-only from an archive that can't be changed, and once the app starts again
+- ✅ From the viewer
+- ✅ To the viewer
+- ✅ Compare versions
+- ✅ Open an HTTP request — Alt+Enter in an .http or .rest file opens the request at the cursor
+- 🟡 Save all — Only as a window closes or the app quits
+- 🟡 Large files — Up to 50 MB; F3 views a larger one
+- ❌ Recent files
+- ❌ Save as
+- ❌ Files read as administrator
+
+### Text and encodings
+
+- ✅ Byte for byte
+- ✅ Reopen in an encoding
+- ✅ Save in an encoding — Refused while the text has characters the encoding lacks
+- 🟡 Bytes it cannot decode — Drawn as a replacement character; saving them in another encoding refused
+
+### Line endings
+
+- ✅ Keep the line endings
+- ✅ Show the line ending
+- ✅ Convert — None to CR
+- ✅ Line ending of a new file
+- ✅ Where it comes from
+
+### Editing
+
+- ✅ Type and delete
+- ✅ Input methods — The underline of the part composed not drawn
+- ✅ Clipboard — No dragging of the text selected
+- ✅ Undo and redo
+- ✅ Indent
+- ✅ Keep the indentation
+- ✅ Comment lines
+- ✅ Move lines
+- ✅ Close brackets
+- 🟡 Trim trailing whitespace — Only by .editorconfig, for the lines edited
+- 🟡 Final newline — Only by .editorconfig
+- ❌ Overwrite
+- ❌ Duplicate and delete lines
+- ❌ Sort and join lines
+- ❌ Change case
+
+### Cursors and selections
+
+- ✅ Characters and words — Not Alt+Left, Alt+Right, Cmd+Left and Cmd+Right of macOS
+- ✅ Rows and pages — Not Cmd+Up and Cmd+Down of macOS
+- ✅ Several cursors
+- ✅ Select all
+- ✅ Cursors above and below
+- ✅ Next occurrence
+- ✅ Column selection
+- ✅ End of a wrapped row
+- ✅ Go to a line
+- ✅ Bracket matching — Brackets in strings and comments counted too
+- ❌ Smart Home — Home goes to the start of the row alone
+- ❌ All occurrences — Ctrl+D steps to them one at a time
+- ❌ Bookmarks
+- ❌ Go to the bracket
+
+### Finding
+
+- ✅ Find
+- ✅ Replace
+- ✅ Occurrences — By text rather than by symbol; not on the scrollbar
+- 🟡 Case, whole words, regular expressions — By the toggles of the find bar; no keys
+- ❌ Find in files
+
+### Display
+
+- ✅ Cursor
+- 🟡 Status line — No line number
+- ❌ Minimap
+- ❌ Folding
+- ❌ Split view
+- ❌ Change marks
+
+### App
+
+- ✅ Keyboard
+- ✅ Settings
+- ✅ EditorConfig
+
+## Canvas
+
+### Files
+
+- ✅ Open a canvas — None over 50 MB, nor inside an archive
+- ✅ JSON Canvas — A node or an edge it can't read left out, a notice counting them
+- ✅ Restore after a restart
+- ✅ Follow changes
+- ✅ Save — Written as Obsidian writes a canvas; a read-only file refused
+- ✅ New canvas — From the + menu, named by date and time in `saveFolder`, unsaved until saved
+- ❌ Export
+
+### Board
+
+- ✅ Nodes
+- ✅ Grid
+- ✅ Pan — No scrollbars, as a canvas has no ends
+- ✅ Zoom — From half the cell of the font to three times it
+- ✅ Select
+- ✅ Move and resize — Not by the arrow keys
+- ✅ Add nodes — None by a double click on the empty canvas
+- ✅ Delete
+- ✅ Undo and redo — Up to 500 changes
+- ✅ Find — Not in the files or page titles shown in nodes
+- ❌ Zoom to fit — Home pans back to the top left of the nodes, at the zoom it has
+- ❌ Align and distribute
+- ❌ Lock
+- ❌ Copy and paste — Only the text typed in a node is copied
+
+### Nodes and edges
+
+- ✅ Text
+- ✅ Edges — Drawn through the nodes in their way, not around them
+- ✅ Arrows
+- ✅ Edge sides
+- ✅ Edge labels — On one line
+- ✅ Colors
+- ✅ Order
+- ✅ Groups — None made around the nodes selected
+- ✅ Group labels — On one line
+- 🟡 Markdown — Colored as the viewer colors Markdown; not rendered
+- 🟡 Files — The first 16 KB of a file; no subpath gone to, not followed as it changes
+- 🟡 Links — The title of its page, over https alone; not the page itself
+- ❌ Group backgrounds — Read and kept, not drawn
+- ❌ Images — A file node of an image shows its path alone
+
 ## HTTP
 
 ### Tabs and .http files
@@ -697,9 +834,10 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ✅ Open an image — PNG, JPEG, WebP and BMP on disk, up to 192 MB; not inside an archive
 - ✅ Screen captures — Unsaved PNG tabs from Capture, with confirmation before closing
-- ✅ Save — `Ctrl+S` saves in place (or into `saveFolder` for captures), preserving the file format
+- ✅ New image — From the + menu, a white PNG the size of the main screen, unsaved until saved
+- ✅ Save — `Ctrl+S` saves in place keeping its format, or into `saveFolder` when never saved
 - ✅ Save to folder — `Ctrl+Shift+S` writes a timestamped copy into `saveFolder` (Downloads by default)
-- ✅ Unsaved changes — Prompts to save edited files and unsaved captures on close or quit
+- ✅ Unsaved changes — Prompts to save edited files, captures and new images on close or quit
 - ✅ Restore after a restart — Saved files on disk; unsaved captures and objects are for the running session
 - ✅ Follow changes
 
@@ -712,140 +850,3 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Edit objects — Move by drag or arrows, resize boxes and images, double-click to type, recolor, duplicate, undo
 - ✅ Copy to clipboard — `Ctrl+C` copies the selected object, or the composited image when none is selected
 - ❌ Cropping and filters — Object annotations only for now
-
-## Terminal
-
-### Shells
-
-- ✅ Default shell
-- ✅ Choose the shell — The same for every tab
-- ✅ Restart a shell
-- ✅ Windows console
-- ✅ Environment
-- ❌ Profiles — One shell for every tab
-- ❌ WSL — `wsl.exe` as the shell runs the default one
-
-### Tabs and sessions
-
-- ✅ Tabs
-- ✅ Recent folders
-- ✅ Open from other tools
-- ✅ Folder of the shell — Other shells only by telling it themselves; a share only on the server the shell started on
-- ✅ Background shells — Not the cursor a program saved, its character sets or its tab stops
-- ✅ Survive a reload
-- ✅ Ask before closing — Whether a command runs or not
-- ✅ Crash isolation
-- ✅ Heavy output
-- 🟡 Restore after a restart — A new shell in the folder it was in, without its output
-- ❌ New tab in the same folder — Once a command ran there, the Terminal submenu of the + menu offers it
-- ❌ Split panes
-- ❌ Broadcast input
-- ❌ Rename a tab — Named after the folder of its shell
-- ❌ Title from programs — Named after the folder of its shell
-
-### Display
-
-- ✅ GPU rendering
-- ✅ Font
-- ✅ Zoom — From half the cell of the font to three times it
-- ✅ Colors
-- ✅ Colors from programs
-- ✅ True color
-- ✅ Underline styles
-- ✅ Minimum contrast
-- ✅ Wide characters
-- ✅ Box drawing
-- ✅ Cursor style
-- ✅ Synchronized output
-- ❌ Ligatures
-- ❌ Color schemes — Each color set one by one in the settings
-- ❌ Images
-
-### Input
-
-- ✅ Copy
-- ✅ Paste
-- ✅ Bracketed paste
-- ✅ Selection
-- ✅ Block selection — Alt+drag, not listed in F1
-- ✅ Click to move the cursor — Alt+click, by arrow keys sent to the shell, not while scrolled back; not listed in F1
-- ✅ Keys left to programs — All but the few shortcuts the app keeps
-- ✅ Input methods
-- ✅ Mouse in programs
-- ✅ Focus reporting
-- ❌ Paste warnings
-- ❌ Copy on select
-- ❌ Context menu
-- ❌ Select by keyboard
-- ❌ Option as Meta — Option types characters as macOS has it
-- ❌ Full keyboard reporting
-- ❌ Drop files
-
-### Scrollback
-
-- ✅ Scrollback — Up to 100,000 lines
-- ✅ Scroll
-- ✅ Alternate screen
-- ✅ Reflow
-- ✅ Find
-- 🟡 Scroll by keyboard — Only a page, on Shift+PgUp and Shift+PgDn, not listed in F1
-- ❌ Save the output
-
-### Shell integration
-
-- ❌ Command marks — The shells are set up to tell only their folder
-- ❌ Jump to a prompt
-- ❌ Exit status
-- ❌ Select an output
-- ❌ Suggestions
-
-### Links and clipboard
-
-- ❌ Links
-- ❌ Hyperlinks — `xterm.js` underlines them, but nothing opens them
-- ❌ File paths
-- ❌ Clipboard from programs
-
-### Notifications
-
-- ❌ Bell
-- ❌ Notifications — OSC 9;9 tells the folder of the shell
-- ❌ Progress
-- ❌ Activity
-
-### App
-
-- 🟡 Settings — No settings page; a new shell or arguments apply to the shells started after
-- ❌ Screen readers — The screen reader mode of `xterm.js` is off
-
-## Viewer
-
-### Files
-
-- ✅ View a file
-- ✅ Open from other tools
-- ✅ Follow changes — Misses a change in its middle that keeps its size and dates; F2 reads it anew
-- ✅ Restore after a restart
-- ✅ Versions
-- ✅ Edit — Not a copy taken out of an archive or a commit, nor a version of git
-- ❌ Next file — Back to the commander and F3 on the next
-- ❌ Follow the end
-
-### Text and bytes
-
-- ✅ Text — Lines over 64 KiB cut into rows of 4 KiB; copies a whole file of up to 50 MB
-- ✅ Hex — No cursor; copies a whole file of up to 16 MB
-- ✅ Encodings
-- ✅ Tab width — No width of its own for one tab
-- ✅ Find in the file — Regular expressions within a line, none in a PDF; gives up after 3 s on a part
-- ❌ Find bytes
-
-### Previews
-
-- ✅ Images — No TIFF, HEIC or camera RAW; none over 192 MB
-- ✅ Image zoom — From 10% to 1600% of its real size, around the pointer by the wheel; not in the diff
-- ✅ Markdown — None over 1 MB; invisible characters not drawn in its prose; web images over https alone
-- ✅ PDF — None locked with a password; its zoom forgotten once its tab closes
-- ✅ Videos — MP4 and WebM, with `1:1` real size and 10% to 1600% zoom around the pointer
-- ❌ Rotate images
-- ❌ Copy an image

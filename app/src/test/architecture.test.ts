@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
-import { backgroundTools, toolSections, tools } from '../shell/shared/tools';
+import { backgroundTools, toolOrder, tools } from '../shell/shared/tools';
 import { isRecord, ownPropertyOf } from '../lib/shared/objects';
 import { shortcutEntries } from '../shell/page/toolShortcuts';
 import { defaultSettings } from './helpers/fixtures';
@@ -500,21 +500,34 @@ suite('Architecture', () => {
     );
   });
 
-  test('keeps the settings of each tool under tools, by its id, in the order the shortcuts list the tab tools followed by background tools', () => {
-    const allSections = [...toolSections, ...backgroundTools];
+  test('keeps the settings of each tool under tools, by its id, and the colors of their icons, in the order of the tools of the app, the background tools first, as the shortcuts list them', () => {
     const raw: unknown = JSON.parse(read('shell/main/settings.json'));
     const rawTools = ownPropertyOf(raw, 'tools');
     assert.ok(isRecord(rawTools));
-    assert.deepStrictEqual(Object.keys(rawTools), allSections);
+    assert.deepStrictEqual(Object.keys(rawTools), toolOrder);
     const settings = defaultSettings();
-    assert.deepStrictEqual(Object.keys(settings.tools), allSections);
+    assert.deepStrictEqual(Object.keys(settings.tools), toolOrder);
+    assert.deepStrictEqual(toolOrder, [...backgroundTools, ...tools]);
+    const rawColors = ownPropertyOf(raw, 'colors');
+    assert.ok(isRecord(rawColors));
+    for (const theme of ['light', 'dark']) {
+      const themed = ownPropertyOf(rawColors, theme);
+      assert.ok(isRecord(themed), theme);
+      const icons = Object.keys(themed).flatMap((name) =>
+        name.endsWith('-icon') ? [name.slice(0, -'-icon'.length)] : [],
+      );
+      assert.deepStrictEqual(
+        icons,
+        toolOrder.filter((tool) => icons.includes(tool)),
+        theme,
+      );
+    }
     assert.deepStrictEqual(
       shortcutEntries.map((entry) => entry.id),
-      ['everywhere', 'awake', ...toolSections, 'capture'],
+      ['everywhere', ...toolOrder],
     );
-    assert.ok(tools.every((tool) => toolSections.includes(tool)));
     assert.deepStrictEqual(
-      allSections.filter((tool) => Object.hasOwn(settings, tool)),
+      toolOrder.filter((tool) => Object.hasOwn(settings, tool)),
       [],
     );
   });

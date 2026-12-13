@@ -7,6 +7,7 @@ import {
   boardShown,
   errorShown,
   findShown,
+  unsavedShown,
 } from '../../../../../tools/canvas/page/state';
 import { plainSearch } from '../../../../../lib/shared/searchOptions';
 import type { CanvasToHost } from '../../../../../tools/canvas/shared/protocol';
@@ -258,6 +259,23 @@ suite('Canvas store keeping its tabs', () => {
     assert.strictEqual(errorShown(store.getState()), 'Could not read board');
     assert.deepStrictEqual(store.getState().selectedOf('7'), []);
     assert.strictEqual(store.getState().typingOf('7'), undefined);
+  });
+
+  test('marks the canvas shown unsaved while it has changes or its file is not made yet, as the tab does', () => {
+    const { store } = keepingViews();
+    const board = { nodes: [], edges: [] };
+    const file = '/boards/7.canvas';
+    store.getState().receive(show('7'));
+    store.getState().receive({ type: 'board', tab: '7', file, board });
+    assert.strictEqual(unsavedShown(store.getState()), false);
+    store
+      .getState()
+      .receive({ type: 'board', tab: '7', file, board, newFile: true });
+    assert.strictEqual(unsavedShown(store.getState()), true);
+    store
+      .getState()
+      .receive({ type: 'board', tab: '7', file, board, changed: true });
+    assert.strictEqual(unsavedShown(store.getState()), true);
   });
 
   test('hides the grid by default, follows settings from the host and posts showGrid when toggled', () => {

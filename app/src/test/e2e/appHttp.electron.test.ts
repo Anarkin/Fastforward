@@ -143,21 +143,21 @@ suite('App HTTP', () => {
     await page.locator('.editor .editor-content').waitFor();
   });
 
-  test('opens a blank HTTP tab from the + menu right after Git, offers Open with HTTP right after Canvas in the Path Menu, previews image responses, and cancels in-flight requests on Escape', async () => {
+  test('opens a blank HTTP tab from the + menu right after Canvas, offers Open with HTTP right after Canvas in the Path Menu, previews image responses, and cancels in-flight requests on Escape', async () => {
     await page
       .getByRole('button', { name: strings.tabs.newTab, exact: true })
       .click();
     const menuItems = page.locator('.context-menu .menu-item');
     await menuItems.first().waitFor();
     const labels = await menuItems.allTextContents();
-    const gitIndex = labels.findIndex((text) =>
-      text.includes(strings.tools.git),
+    const canvasIndex = labels.findIndex((text) =>
+      text.includes(strings.tools.canvas),
     );
     const httpIndex = labels.findIndex((text) =>
       text.includes(strings.tools.http),
     );
     assert.ok(
-      gitIndex >= 0 && httpIndex === gitIndex + 1,
+      canvasIndex >= 0 && httpIndex === canvasIndex + 1,
       JSON.stringify(labels),
     );
 

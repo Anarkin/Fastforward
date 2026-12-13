@@ -315,7 +315,6 @@
 .tabs .tab-unsaved {
   flex: none;
   margin-left: calc(-1 * var(--space));
-  color: var(--muted-foreground);
 }
 
 .tabs .tab-name {

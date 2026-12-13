@@ -1,7 +1,7 @@
 import { type WindowInfo } from '../shared/protocol';
 import type { ContextMenuItem } from '../../lib/page/contextMenuItem';
 import { strings } from '../../lib/shared/strings';
-import { folderTools, type ToolId } from '../shared/tools';
+import { folderTools, tools, type ToolId } from '../shared/tools';
 
 export function tabMenuItems(
   tab: string,
@@ -34,10 +34,15 @@ export function tabMenuItems(
 
 export const newTabTrigger = '.tab-add';
 
-const newTabTools = [
+const startsWithoutFile: ReadonlySet<ToolId> = new Set([
   ...folderTools,
+  'editor',
+  'canvas',
   'http',
-] as const satisfies readonly ToolId[];
+  'paint',
+]);
+
+const newTabTools = tools.filter((tool) => startsWithoutFile.has(tool));
 
 export function newTabItems(
   items: Partial<Record<ToolId, readonly ContextMenuItem[]>>,

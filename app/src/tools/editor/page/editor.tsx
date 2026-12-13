@@ -17,7 +17,7 @@ import { LanguageButton } from '../../../components/syntax/page/languageChoice';
 import { PathTitle } from '../../../lib/page/pathTitle';
 import { useEditor, useEditorActions } from './store';
 import { useEditorView } from './view';
-import { editedShown, languageShown } from './state';
+import { editedShown, languageShown, unsavedShown } from './state';
 import { useEditorFinding } from './finding';
 import { EditorFindBar } from '../../../components/editing/page/findBar';
 import { EditorToolbar } from './toolbar';
@@ -81,13 +81,12 @@ export function Editor() {
   const said = edited?.error;
   const sized = sizedStatus(edited?.size, status);
 
+  const unsaved = useEditor(unsavedShown);
   const mark = edited?.readOnly
     ? strings.editor.readOnlyMark
-    : edited?.changed
+    : unsaved
       ? strings.editor.unsaved
-      : edited?.made
-        ? strings.editor.newFile
-        : undefined;
+      : undefined;
 
   return (
     <section className="column viewer editor search-scope" ref={section}>
@@ -125,10 +124,10 @@ export function Editor() {
         <PathTitle path={file} file />
         {mark !== undefined && (
           <span
-            className={`editor-mark ${edited?.changed ? 'unsaved' : ''}`}
+            className={`editor-mark ${unsaved ? 'unsaved' : ''}`}
             {...tip(mark)}
           >
-            {edited?.changed ? strings.symbols.unsaved : mark}
+            {unsaved ? strings.symbols.unsaved : mark}
           </span>
         )}
       </div>

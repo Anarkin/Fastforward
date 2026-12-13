@@ -1,23 +1,27 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
+  backgroundTools,
   confirmsClose,
   folderTools,
+  toolOrder,
   tools,
 } from '../../../../shell/shared/tools';
 
 suite('Tools', () => {
-  test('orders the tools Terminal, Commander, Git, as the + menu and the Open With popup show them, leaving out the Viewer, the Editor and the Diff, which open files rather than a folder', () => {
+  test('orders the tools once for every list of them, the shortcuts, the + menu, the path menu, the settings and the docs: the background tools Awake and Capture, then Terminal, Commander and Git, which open a folder, then the tools that open files', () => {
     assert.deepStrictEqual(folderTools, ['terminal', 'commander', 'git']);
     assert.deepStrictEqual(tools, [
       ...folderTools,
       'viewer',
+      'diff',
       'editor',
       'canvas',
       'http',
       'paint',
-      'diff',
     ]);
+    assert.deepStrictEqual(backgroundTools, ['awake', 'capture']);
+    assert.deepStrictEqual(toolOrder, [...backgroundTools, ...tools]);
   });
 
   test('asks before closing a tab of the Terminal, whose shell goes with it, and closes those of the other tools at once', () => {

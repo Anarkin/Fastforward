@@ -19,6 +19,7 @@ import {
   type TextDefaultSources,
 } from '../tools/editor/main/textDefaults';
 import { EditorTool, type EditorAccess } from '../tools/editor/main/tool';
+import { userSaveFolder } from './userSaveFolder';
 
 export interface EditorHostDeps {
   readonly userSettings: UserSettings;
@@ -88,5 +89,6 @@ export function editorToolOf({
     compareHistory,
     ...(openHttp !== undefined && { openHttp }),
     recovery,
+    saveFolder: () => userSaveFolder(userSettings),
   });
 }

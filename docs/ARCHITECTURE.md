@@ -49,10 +49,18 @@
 
 ## Tools
 
-### Git
+### Awake
 
-- Shell out to the installed `git` CLI for everything rather than using a library or bundling git.
-- Keep the full commit list in memory in the main process per worktree (not paginated) so total size is known and jumps can target any commit directly.
+- Runs as a headless background tool injecting zero-move synthetic mouse input via `koffi` (`SendInput` off the main thread on Windows, `CGEventPost` on macOS) only after 30 s of system idle time, rather than `powerSaveBlocker` (which does not reset OS input-idle counters read by presence apps like Teams); Linux is excluded because Wayland blocks synthetic input injection.
+
+### Capture
+
+- Registers the global capture shortcut on Windows in a dedicated `koffi` worker thread pumping `GetMessageW` (`RegisterHotKey` + `ToUnicodeEx` / `VkKeyScanExW` across `GetKeyboardLayoutList` so non-ASCII layout keys like Hungarian `Ctrl+Í` resolve to their physical key such as `VK_OEM_102` even when `VkKeyScanExW` reports an `AltGr` chord first or another layout is active, without main-thread `koffi` message dispatch), falling back to Electron's `globalShortcut` on macOS and Linux.
+- Opens its frameless live-transparent selection and recording overlay across the full physical monitor (`GetMonitorInfoW` / `SetWindowPos`, with `opacity: 254 / 255` on Windows to set `WS_EX_LAYERED` so Chromium's `NativeWindowOcclusionTrackerWin` does not mark underlying browsers occluded and blank playing videos, excluded from screen capture on Windows via `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, mapping viewport selection coordinates through `ClientToScreen` and `GetClientRect` without pre-capturing a static screenshot) in an isolated partition session (`session.fromPartition('capture', { cache: false })`) so `display-capture` permission and `setDisplayMediaRequestHandler` are granted solely to the active overlay while main app windows remain locked down; still image captures use a direct cropped Windows GDI `BitBlt` fast path via `koffi` with `desktopCapturer` fallback, then play a click-through GPU-composited twin-curtain shutter over the captured rectangle before focusing Paint.
+
+### Terminal
+
+- `xterm.js` with its WebGL renderer (reloaded on context loss with bounded backoff; no supported DOM fallback, since the app requires a GPU — if WebGL fails, a notice sits over the unstyled DOM renderer `xterm.js` opens with) and `node-pty` for shells.
 
 ### Commander
 
@@ -63,6 +71,11 @@
 - Read and write photo and video metadata via a bundled, pinned ExifTool CLI running in persistent `-stay_open` mode (rather than JS parsers or native addons), giving unified EXIF/QuickTime/Matroska reads and lossless image/MP4/MOV date writes across platforms; `boot/commanderHost.ts` alone wires `exifTool*` into Commander's `MediaMetadataAccess` interface.
 - Batch-resize and re-encode images in Change Files via a bounded 2-worker Chromium `OffscreenCanvas` pool (`imageResizeWorker.ts`, served through a single-use scoped main-process route so raw inputs avoid IPC), with the main process verifying magic bytes and parsed header dimensions, copying EXIF/XMP/IPTC onto an isolated temp file via ExifTool (resetting `Orientation=1`, updating EXIF dimensions, stripping stale thumbnails and mismatched ICC profiles), and committing atomically via `saveFile` (`ReplaceFileW` + concurrent-edit check) or `renameUnlessTaken`.
 - Offload heavy work off main threads: flat-view sorting/filtering and thumbnail decoding run in page Web Workers (flat view returns index order); duplicate SHA-256 hashing (~3 GB/s on SSDs saturates a core), blocking folder-size walks, and recursive file-search walks run in main-process worker threads (reusing the async lister kept the main thread 80–98% busy: 0.8 s vs 2.9 s on `C:\Program Files`, 8.8 s vs 15.6 s on `C:\Windows`).
+
+### Git
+
+- Shell out to the installed `git` CLI for everything rather than using a library or bundling git.
+- Keep the full commit list in memory in the main process per worktree (not paginated) so total size is known and jumps can target any commit directly.
 
 ### Editor
 
@@ -77,20 +90,7 @@
 
 - One tab holds one ephemeral request session in the main process (surviving settings reloads and cross-window tab moves, omitted from `state.json` across restarts), embedding `components/editing` for raw bodies and `components/viewer` over in-memory response buffers, with network requests isolated in `boot/httpRequests.ts`.
 
-### Terminal
-
-- `xterm.js` with its WebGL renderer (reloaded on context loss with bounded backoff; no supported DOM fallback, since the app requires a GPU — if WebGL fails, a notice sits over the unstyled DOM renderer `xterm.js` opens with) and `node-pty` for shells.
-
-### Awake
-
-- Runs as a headless background tool injecting zero-move synthetic mouse input via `koffi` (`SendInput` off the main thread on Windows, `CGEventPost` on macOS) only after 30 s of system idle time, rather than `powerSaveBlocker` (which does not reset OS input-idle counters read by presence apps like Teams); Linux is excluded because Wayland blocks synthetic input injection.
-
 ### Paint
 
-- Holds unsaved screenshot PNG buffers and per-tab live annotation sessions (objects, pasted image assets with per-tab count and byte caps, revisions, and original untouched base image bytes cached before first in-place save so repeated `Ctrl+S` writes never double-bake objects) in the main process keyed by tab ID, surviving settings reloads and cross-window tab moves while staying omitted from `state.json` until saved.
+- Holds unsaved screenshot and blank new-image PNG buffers and per-tab live annotation sessions (objects, pasted image assets with per-tab count and byte caps, revisions, and original untouched base image bytes cached before first in-place save so repeated `Ctrl+S` writes never double-bake objects) in the main process keyed by tab ID, surviving settings reloads and cross-window tab moves while staying omitted from `state.json` until saved.
 - Renders base images and annotations (`pencil` strokes, unified `box` rectangles/text, and pasted `image` objects) through a single shared Canvas 2D renderer at natural image-pixel coordinates for both the live zoomed stage and PNG/JPEG/WebP/BMP export (with a pure uncompressed 32-bit BMP encoder), requesting on-demand renders from the page when closing or quitting with dirty background tabs.
-
-### Capture
-
-- Registers the global capture shortcut on Windows in a dedicated `koffi` worker thread pumping `GetMessageW` (`RegisterHotKey` + `ToUnicodeEx` / `VkKeyScanExW` across `GetKeyboardLayoutList` so non-ASCII layout keys like Hungarian `Ctrl+Í` resolve to their physical key such as `VK_OEM_102` even when `VkKeyScanExW` reports an `AltGr` chord first or another layout is active, without main-thread `koffi` message dispatch), falling back to Electron's `globalShortcut` on macOS and Linux.
-- Opens its frameless live-transparent selection and recording overlay across the full physical monitor (`GetMonitorInfoW` / `SetWindowPos`, with `opacity: 254 / 255` on Windows to set `WS_EX_LAYERED` so Chromium's `NativeWindowOcclusionTrackerWin` does not mark underlying browsers occluded and blank playing videos, excluded from screen capture on Windows via `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, mapping viewport selection coordinates through `ClientToScreen` and `GetClientRect` without pre-capturing a static screenshot) in an isolated partition session (`session.fromPartition('capture', { cache: false })`) so `display-capture` permission and `setDisplayMediaRequestHandler` are granted solely to the active overlay while main app windows remain locked down; still image captures use a direct cropped Windows GDI `BitBlt` fast path via `koffi` with `desktopCapturer` fallback, then play a click-through GPU-composited twin-curtain shutter over the captured rectangle before focusing Paint.

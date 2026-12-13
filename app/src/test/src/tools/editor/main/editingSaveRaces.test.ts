@@ -200,7 +200,7 @@ suite('Editor save lifecycle and encoding races', () => {
     assert.strictEqual(closedPage.messages.length, beforeClose);
   });
 
-  test('detaches tabs on discardTab and discardUnsaved so mid-save and queued work cannot resurrect recovery or write disk', async () => {
+  test('detaches tabs on closed and discardUnsaved so mid-save and queued work cannot resurrect recovery or write disk', async () => {
     const recovery = fakeRecovery();
     const made = editing(
       { 'a.txt': 'one\n' },
@@ -230,7 +230,7 @@ suite('Editor save lifecycle and encoding races', () => {
       encoding: 'windows-1252',
       bom: false,
     });
-    made.edits.discardTab('1');
+    made.edits.closed('1');
     assert.strictEqual(made.edits.unsaved('1'), false);
     assert.deepStrictEqual(recovery.copies(), {});
     stampGate.resolve();

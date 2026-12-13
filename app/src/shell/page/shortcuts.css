@@ -79,6 +79,11 @@
   opacity: var(--muted-opacity);
 }
 
+.shortcuts-tree-gap {
+  flex: none;
+  height: var(--row-line-height);
+}
+
 .shortcuts-pane {
   --scrollbar-round-end: max(
     0px,

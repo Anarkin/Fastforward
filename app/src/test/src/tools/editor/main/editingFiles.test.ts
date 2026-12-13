@@ -107,6 +107,7 @@ const editingOnDisk = (putBack = { now: true }) => {
       pagesShowing: () => [page],
       shows: (shownIn) => shownIn === page,
       holds: (shownIn) => shownIn === page,
+      pagesHolding: () => [page],
       openEdit: () => Promise.resolve(),
     },
   );
@@ -182,6 +183,21 @@ suite('Editing files on disk', () => {
       page.messages.filter((message) => message.type === 'askOverwrite'),
       [],
     );
+  });
+
+  test('keeps a new file of an archive with nothing typed unsaved, its tab and its path row alike, until its copy is put back into the archive, as it read as saved while the archive had none of it', async () => {
+    const file = path.join(folder, 'new.txt');
+    const putBack = { now: false };
+    const { edits, page, textOf } = editingOnDisk(putBack);
+    assert.strictEqual(await textOf('1', file), '');
+    assert.strictEqual(await edits.save(page, '1'), false);
+    assert.ok(fs.existsSync(file));
+    assert.strictEqual(edits.unsaved('1'), true);
+    assert.strictEqual(page.last('editing')?.made, true);
+    putBack.now = true;
+    assert.strictEqual(await edits.save(page, '1'), true);
+    assert.strictEqual(edits.unsaved('1'), false);
+    assert.strictEqual(page.last('editing')?.made, undefined);
   });
 
   test('saves a character typed at the start of each file as its encoding writes it, after its byte order mark, changing no other byte', async () => {
@@ -361,6 +377,7 @@ suite('Editing files on disk', () => {
       pagesShowing: () => [],
       shows: () => false,
       holds: () => true,
+      pagesHolding: () => [],
       openEdit: () => Promise.resolve(),
     });
     const page = new EditorPage();

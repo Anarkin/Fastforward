@@ -55,7 +55,7 @@ export interface PaneView {
 
 export const paneRows = '.shortcuts-group, .shortcut-row';
 
-export const treeRows = '.shortcuts-tool';
+export const treeRows = '.shortcuts-tool, .shortcuts-tree-gap';
 
 const unmatched: ShortcutMatch = { filter: noFilter, keys: new Set() };
 

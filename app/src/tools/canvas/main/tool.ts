@@ -1,6 +1,8 @@
 import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { RecoveryCopies } from '../../../lib/main/recoveryCopies';
+import type { SaveFolderAccess } from '../../../lib/main/saveFolder';
+import { openFreshFile } from '../../../shell/main/freshFiles';
 import { realTimer, type Timer } from '../../../lib/main/timer';
 import { strings } from '../../../lib/shared/strings';
 import {
@@ -27,6 +29,7 @@ import {
   boardStampOf,
   hasRecoveredBoard,
   keepBoardCopy,
+  markBoardAsOnDisk,
   markBoardOutside,
   markBoardSaved,
   needsOverwriteApproval,
@@ -38,7 +41,7 @@ import {
 } from './recovery';
 import { TitleCache } from './titleCache';
 
-export interface CanvasAccess {
+export interface CanvasAccess extends SaveFolderAccess {
   readonly sizeOf: (file: string) => Promise<number>;
   readonly readFile: (file: string) => Promise<Buffer>;
   readonly saveFile: (file: string, bytes: Uint8Array) => Promise<unknown>;
@@ -102,11 +105,7 @@ export class CanvasTool implements Tool {
     if (file === undefined) {
       return;
     }
-    const before = this.shown.get(page);
     this.shown.set(page, tab.id);
-    if (before !== undefined && before !== tab.id) {
-      this.unwatchHidden(before);
-    }
     this.watched(tab.id, file);
     postTool.canvas(page, { type: 'show', tab: tab.id, file });
     const kept = this.held.get(tab.id);
@@ -135,8 +134,12 @@ export class CanvasTool implements Tool {
       ) {
         this.postBoard(page, tab.id);
         this.postNodes(page, tab.id);
+        if ('held' in read && !current.board.changed()) {
+          this.tellSkipped(page, tab.id, read.skipped);
+        }
         return;
       }
+      const wasUnsaved = this.unsaved.has(tab);
       if ('error' in read) {
         this.held.delete(tab.id);
         this.filesReads.delete(tab.id);
@@ -147,13 +150,11 @@ export class CanvasTool implements Tool {
           file,
           error: read.error,
         });
+        if (wasUnsaved !== this.unsaved.has(tab)) {
+          this.shell.postTabs(page);
+        }
         return;
       }
-      const hadRecovered = hasRecoveredBoard(
-        this.access.recovery,
-        tab.id,
-        file,
-      );
       const brought = applyRecoveredBoard(
         this.access.recovery,
         tab.id,
@@ -164,20 +165,25 @@ export class CanvasTool implements Tool {
       keepBoardCopy(this.access.recovery, tab.id, read.held);
       this.postBoard(page, tab.id);
       this.postNodes(page, tab.id);
+      if (wasUnsaved || read.held.made) {
+        this.shell.postTabs(page);
+      }
       if (brought) {
-        this.shell.postTabs(page);
         this.tellOpenedNotices(page, read.held);
-      } else if (hadRecovered) {
-        this.shell.postTabs(page);
       }
-      if (read.skipped > 0 && !this.toldSkipped.has(tab.id)) {
-        this.toldSkipped.add(tab.id);
-        this.shell.notice(page, {
-          level: 'info',
-          message: strings.canvas.skipped(file, read.skipped),
-        });
-      }
+      this.tellSkipped(page, tab.id, read.skipped);
     });
+  }
+
+  private tellSkipped(page: Page, tab: string, skipped: number): void {
+    const file = this.held.get(tab)?.file;
+    if (file !== undefined && skipped > 0 && !this.toldSkipped.has(tab)) {
+      this.toldSkipped.add(tab);
+      this.shell.notice(page, {
+        level: 'info',
+        message: strings.canvas.skipped(file, skipped),
+      });
+    }
   }
 
   private postBoard(
@@ -199,6 +205,7 @@ export class CanvasTool implements Tool {
       file: held.file,
       board: read.board,
       ...(held.board.changed() && { changed: true }),
+      ...(held.made && { newFile: true }),
       ...(options.made !== undefined && { made: options.made }),
       ...(options.reloaded === true && { reloaded: true }),
     });
@@ -285,13 +292,6 @@ export class CanvasTool implements Tool {
     });
   }
 
-  private unwatchHidden(tab: string): void {
-    if (![...this.shown.values()].includes(tab)) {
-      this.watching.get(tab)?.stop();
-      this.watching.delete(tab);
-    }
-  }
-
   private pagesShowing(tab: string): Page[] {
     return [...this.shown]
       .filter(([, shown]) => shown === tab)
@@ -317,10 +317,7 @@ export class CanvasTool implements Tool {
     }
     if (held.untoldOutside === true) {
       held.untoldOutside = false;
-      this.shell.notice(page, {
-        level: 'info',
-        message: strings.editor.changedOutside(held.file),
-      });
+      this.tellChangedOutside([page], held.file);
     }
   }
 
@@ -348,6 +345,7 @@ export class CanvasTool implements Tool {
       return;
     }
     if (read.held.stamp === held.stamp) {
+      markBoardAsOnDisk(held);
       return;
     }
     if (held.board.changed()) {
@@ -360,6 +358,14 @@ export class CanvasTool implements Tool {
     for (const page of pages) {
       this.postBoard(page, tab, { reloaded: true });
       this.postNodes(page, tab);
+      this.tellSkipped(page, tab, read.skipped);
+    }
+    if (read.held.made !== held.made) {
+      for (const page of this.shell.pages()) {
+        if (this.shell.holds(page, tab)) {
+          this.shell.postTabs(page);
+        }
+      }
     }
   }
 
@@ -368,12 +374,8 @@ export class CanvasTool implements Tool {
   }
 
   hide(page: Page): void {
-    const tab = this.shown.get(page);
     if (this.shown.delete(page)) {
       postTool.canvas(page, { type: 'hide' });
-    }
-    if (tab !== undefined) {
-      this.unwatchHidden(tab);
     }
   }
 
@@ -400,7 +402,8 @@ export class CanvasTool implements Tool {
     this.typedNodes.get(tab)?.();
     this.typedNodes.delete(tab);
     this.access.recovery?.drop(recoveryKey(tab));
-    this.unwatchHidden(tab);
+    this.watching.get(tab)?.stop();
+    this.watching.delete(tab);
   }
 
   private remember(tab: string, held: HeldBoard): void {
@@ -724,7 +727,8 @@ export class CanvasTool implements Tool {
 
   readonly unsaved: ToolUnsaved = {
     has: (tab) => {
-      if (this.held.get(tab.id)?.board.changed() === true) {
+      const held = this.held.get(tab.id);
+      if (held?.board.changed() === true || held?.made === true) {
         return true;
       }
       return (
@@ -762,8 +766,8 @@ export class CanvasTool implements Tool {
       : this.shell.open(page, 'canvas', [file], true);
   }
 
-  newTab(): Promise<void> {
-    return Promise.resolve();
+  newTab(page: Page): Promise<void> {
+    return openFreshFile(this.shell, page, this.access, 'canvas', 'canvas');
   }
 
   reloadSettings(): void {

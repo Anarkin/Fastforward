@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
-import { backgroundTools, tools } from '../shell/shared/tools';
+import { toolOrder } from '../shell/shared/tools';
 import { appFolder } from './helpers/sourceGraph';
 
 const root = path.join(appFolder, '..');
@@ -324,8 +324,30 @@ suite('Feature list', () => {
     assert.ok(items.length > 0);
     assert.deepStrictEqual(errors, []);
     assert.deepStrictEqual(
-      sections.map((name) => name.toLowerCase()).toSorted(),
-      ['app', 'text', ...tools, ...backgroundTools].toSorted(),
+      sections.map((name) => name.toLowerCase()),
+      ['app', 'text', ...toolOrder],
+    );
+    const index = featureLines().find((line) => line.startsWith('[App](#app)'));
+    assert.deepStrictEqual(
+      [...(index ?? '').matchAll(/\]\(#([a-z]+)\)/g)].map(([, id]) => id),
+      ['app', 'text', ...toolOrder],
+    );
+  });
+
+  test('describes the tools in ARCHITECTURE.md in the order of the tools of the app, as the shortcuts and the feature list do', () => {
+    const headings = fs
+      .readFileSync(path.join(folder, 'ARCHITECTURE.md'), 'utf8')
+      .split('\n')
+      .flatMap((line) =>
+        line.startsWith('### ') ? [line.slice(4).trim().toLowerCase()] : [],
+      );
+    const described = headings.filter((heading) =>
+      toolOrder.some((tool) => tool === heading),
+    );
+    assert.ok(described.length > 0);
+    assert.deepStrictEqual(
+      described,
+      toolOrder.filter((tool) => described.includes(tool)),
     );
   });
 

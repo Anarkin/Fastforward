@@ -6,7 +6,7 @@ import { noop } from '../../../helpers/fixtures';
 import { newTabItems, tabMenuItems } from '../../../../shell/page/tabMenus';
 
 suite('Menu of the + button', () => {
-  test('offers every tool in the + menu by name, with its icon, as a submenu where the tool gives one, or opening a new tab of it', () => {
+  test('offers every tool that starts without a file in the + menu, in the order of the Shortcuts window, by name, with its icon, as a submenu where the tool gives one, or opening a new tab of it', () => {
     const opened: ToolId[] = [];
     const recent = [{ label: 'main', onClick: noop }];
     const items = newTabItems({ git: recent }, (tool) => opened.push(tool));
@@ -16,15 +16,31 @@ suite('Menu of the + button', () => {
         strings.tools.terminal,
         strings.tools.commander,
         strings.tools.git,
+        strings.tools.editor,
+        strings.tools.canvas,
         strings.tools.http,
+        strings.tools.paint,
       ],
     );
     const [, files, git] = items;
     assert.ok(git && 'label' in git && files && 'label' in files);
     assert.strictEqual(git.submenu, recent);
-    assert.ok(git.icon !== undefined && files.icon !== undefined);
-    files.onClick?.();
-    assert.deepStrictEqual(opened, ['commander']);
+    assert.ok(
+      items.every((item) => 'label' in item && item.icon !== undefined),
+    );
+    for (const item of items) {
+      if ('label' in item) {
+        item.onClick?.();
+      }
+    }
+    assert.deepStrictEqual(opened, [
+      'terminal',
+      'commander',
+      'editor',
+      'canvas',
+      'http',
+      'paint',
+    ]);
   });
 });
 

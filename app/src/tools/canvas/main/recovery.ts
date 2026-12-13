@@ -211,16 +211,20 @@ export function needsOverwriteApproval(
   return false;
 }
 
+export function markBoardAsOnDisk(held: HeldBoard): void {
+  held.outside = false;
+  held.untoldOutside = false;
+  held.toldChange = undefined;
+}
+
 export function markBoardSaved(
   held: HeldBoard,
   checkpoint: Checkpoint,
   bytes: Uint8Array,
 ): void {
   held.stamp = bytesVersion(bytes);
-  held.outside = false;
-  held.untoldOutside = false;
   held.savingOver = undefined;
-  held.toldChange = undefined;
+  markBoardAsOnDisk(held);
   held.board.saved(checkpoint);
   held.made = false;
 }

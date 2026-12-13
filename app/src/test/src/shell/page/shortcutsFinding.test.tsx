@@ -17,7 +17,11 @@ import {
   ShortcutsPopup,
 } from '../../../../shell/page/shortcutsPopup';
 import { shortcutEntries } from '../../../../shell/page/toolShortcuts';
-import { tools, toolSections } from '../../../../shell/shared/tools';
+import {
+  backgroundTools,
+  toolOrder,
+  tools,
+} from '../../../../shell/shared/tools';
 import { strings } from '../../../../lib/shared/strings';
 import {
   shortcutsStore,
@@ -60,35 +64,45 @@ suite('Shortcuts popup', () => {
     assert.strictEqual(entryFor(undefined), 'everywhere');
   });
 
-  test('lists the shortcuts of every tab first, then Awake, then those of every tab tool in the order of the sections of the settings, and Capture last', () => {
+  test('lists the shortcuts of every tab first, then the background tools Awake and Capture, then those of every tab tool, in the order of the tools of the app', () => {
     assert.deepStrictEqual(
       shortcutEntries.map((each) => each.id),
-      ['everywhere', 'awake', ...toolSections, 'capture'],
+      ['everywhere', ...toolOrder],
     );
-    assert.deepStrictEqual([...toolSections].toSorted(), [...tools].toSorted());
+    assert.deepStrictEqual(toolOrder, [...backgroundTools, ...tools]);
     assert.strictEqual(shortcutEntries[1]?.title, strings.shortcuts.awake);
+    assert.strictEqual(shortcutEntries[2]?.title, strings.shortcuts.capture);
     assert.deepStrictEqual(
-      shortcutEntries.slice(2, -1).map((each) => each.title),
-      toolSections.map((tool) => strings.tools[tool]),
+      shortcutEntries.slice(3).map((each) => each.title),
+      tools.map((tool) => strings.tools[tool]),
     );
   });
 
-  test('lists every tool beside the shortcuts, the one of the tab open marked current, and only its shortcuts in the pane', () => {
+  test('lists every tool beside the shortcuts, an empty row parting the shortcuts of every tab, the background tools and the tab tools, the one of the tab open marked current, and only its shortcuts in the pane', () => {
     const html = shortcutsMarkup(<ShortcutsPopup />, 'commander');
-    assert.deepStrictEqual(textsOf(html, 'shortcuts-tool-name'), [
-      'General',
-      'Awake',
-      'Terminal',
-      'Commander',
-      'Git',
-      'Viewer',
-      'Diff',
-      'Editor',
-      'Canvas',
-      'HTTP',
-      'Paint',
-      'Capture',
-    ]);
+    assert.deepStrictEqual(
+      [
+        ...html.matchAll(
+          /class="(shortcuts-tree-gap|shortcuts-tool-name)"[^>]*>([^<]*)/g,
+        ),
+      ].map(([, kind, name]) => (kind === 'shortcuts-tree-gap' ? '' : name)),
+      [
+        'General',
+        '',
+        'Awake',
+        'Capture',
+        '',
+        'Terminal',
+        'Commander',
+        'Git',
+        'Viewer',
+        'Diff',
+        'Editor',
+        'Canvas',
+        'HTTP',
+        'Paint',
+      ],
+    );
     const appIcon = withoutIds(
       renderToStaticMarkup(<AppIcon className="icon" size={16} />),
     );
@@ -166,6 +180,7 @@ suite('Shortcuts popup', () => {
     assert.deepStrictEqual(counts('f3'), [
       ['everywhere', 0],
       ['awake', 0],
+      ['capture', 0],
       ['terminal', 0],
       ['commander', 2],
       ['git', 1],
@@ -175,9 +190,8 @@ suite('Shortcuts popup', () => {
       ['canvas', 0],
       ['http', 0],
       ['paint', 0],
-      ['capture', 0],
     ]);
-    assert.deepStrictEqual(counts('ARCHIVE')[3], ['commander', 2]);
+    assert.deepStrictEqual(counts('ARCHIVE')[4], ['commander', 2]);
     const shiftF6 = shown('shift f6')
       .flatMap((each) => each.groups.flatMap((group) => group.rows))
       .map((row) => row.binding.action);
@@ -323,7 +337,7 @@ suite('Shortcuts popup', () => {
         view('paint/Zoom', { atStart: true, atEnd: true }),
         1,
       ),
-      'capture/Capturing',
+      undefined,
     );
     assert.strictEqual(
       steppedGroup(
@@ -332,7 +346,7 @@ suite('Shortcuts popup', () => {
         view('capture/Capturing', { atStart: true, atEnd: true }),
         1,
       ),
-      undefined,
+      'terminal/Clipboard',
     );
     assert.strictEqual(
       steppedGroup(
@@ -350,13 +364,22 @@ suite('Shortcuts popup', () => {
         view(undefined, { atStart: true, atEnd: true }),
         1,
       ),
-      'terminal/Clipboard',
+      'capture/Capturing',
     );
     assert.strictEqual(
       steppedGroup(
         all,
         'terminal',
         view('terminal/Clipboard', { atStart: true }),
+        -1,
+      ),
+      'capture/Capturing',
+    );
+    assert.strictEqual(
+      steppedGroup(
+        all,
+        'capture',
+        view('capture/Capturing', { atStart: true, atEnd: true }),
         -1,
       ),
       'awake',
@@ -447,6 +470,8 @@ suite('Shortcuts popup', () => {
         await press('ArrowUp');
         assert.strictEqual(openTool(document), 'Terminal');
         await press('ArrowUp');
+        assert.strictEqual(openTool(document), 'Capture');
+        await press('ArrowUp');
         assert.strictEqual(openTool(document), 'Awake');
         assert.strictEqual(
           document.querySelector('.shortcuts-empty')?.textContent,
@@ -457,6 +482,8 @@ suite('Shortcuts popup', () => {
         await press('ArrowDown');
         assert.strictEqual(openTool(document), 'Awake');
         await press('ArrowDown');
+        assert.strictEqual(openTool(document), 'Capture');
+        await press('ArrowDown');
         assert.strictEqual(openTool(document), 'Terminal');
         await press('ArrowDown');
         assert.strictEqual(openTool(document), 'Commander');
@@ -465,7 +492,7 @@ suite('Shortcuts popup', () => {
           [
             ...document.querySelectorAll('.shortcuts-tool .shortcuts-count'),
           ].map((count) => count.textContent),
-          ['0', '0', '0', '2', '1', '2', '0', '2', '0', '0', '0', '0'],
+          ['0', '0', '0', '0', '2', '1', '2', '0', '2', '0', '0', '0'],
         );
         assert.strictEqual(
           document.querySelectorAll('.shortcuts-tool.empty').length,
@@ -504,12 +531,13 @@ suite('Shortcuts popup', () => {
 
   test('steps through the tools round, from the last back to the first', () => {
     assert.strictEqual(steppedEntry('everywhere', 1), 'awake');
-    assert.strictEqual(steppedEntry('awake', 1), 'terminal');
+    assert.strictEqual(steppedEntry('awake', 1), 'capture');
+    assert.strictEqual(steppedEntry('capture', 1), 'terminal');
     assert.strictEqual(steppedEntry('terminal', 1), 'commander');
-    assert.strictEqual(steppedEntry('terminal', -1), 'awake');
+    assert.strictEqual(steppedEntry('terminal', -1), 'capture');
     assert.strictEqual(steppedEntry('awake', -1), 'everywhere');
-    assert.strictEqual(steppedEntry('paint', 1), 'capture');
-    assert.strictEqual(steppedEntry('capture', 1), 'everywhere');
+    assert.strictEqual(steppedEntry('paint', 1), 'everywhere');
+    assert.strictEqual(steppedEntry('everywhere', -1), 'paint');
   });
 
   test('takes its title from the menu entry that opens it, so both name it alike', () => {

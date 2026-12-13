@@ -4,7 +4,12 @@ import { everywhereGroups, shellKeymap } from '../shared/keymap';
 import type { Binding } from '../../lib/shared/keymap';
 import { keymap } from '../../lib/page/keymap';
 import { strings } from '../../lib/shared/strings';
-import type { BackgroundToolId, ToolSection } from '../shared/tools';
+import {
+  backgroundTools,
+  toolOrder,
+  type BackgroundToolId,
+  type ToolId,
+} from '../shared/tools';
 import {
   commanderGroups,
   commanderKeymap,
@@ -38,7 +43,16 @@ function shortcutGroupsOf<const Group extends string>(
   }));
 }
 
-export type ShortcutEntryId = ToolSection | BackgroundToolId | 'everywhere';
+export type ShortcutEntryId = ToolId | BackgroundToolId | 'everywhere';
+
+export type ShortcutsPart = 'everywhere' | 'background' | 'tabs';
+
+export function shortcutsPartOf(id: ShortcutEntryId): ShortcutsPart {
+  if (id === 'everywhere') {
+    return 'everywhere';
+  }
+  return backgroundTools.some((tool) => tool === id) ? 'background' : 'tabs';
+}
 
 export interface ShortcutEntry {
   readonly id: ShortcutEntryId;
@@ -48,71 +62,62 @@ export interface ShortcutEntry {
 
 const titles = strings.shortcuts.groups;
 
-export const shortcutEntries: readonly ShortcutEntry[] = [
-  {
-    id: 'everywhere',
+const shortcutsOf: Readonly<
+  Record<ShortcutEntryId, Omit<ShortcutEntry, 'id'>>
+> = {
+  everywhere: {
     title: strings.shortcuts.everywhere,
     groups: shortcutGroupsOf(everywhereGroups, titles, {
       ...shellKeymap,
       ...keymap,
     }),
   },
-  {
-    id: 'awake',
-    title: strings.shortcuts.awake,
-    groups: [],
-  },
-  {
-    id: 'terminal',
-    title: strings.tools.terminal,
-    groups: shortcutGroupsOf(terminalGroups, titles, terminalKeymap),
-  },
-  {
-    id: 'commander',
-    title: strings.tools.commander,
-    groups: shortcutGroupsOf(commanderGroups, titles, commanderKeymap),
-  },
-  {
-    id: 'git',
-    title: strings.tools.git,
-    groups: shortcutGroupsOf(gitGroups, titles, gitKeymap),
-  },
-  {
-    id: 'viewer',
-    title: strings.shortcuts.viewer,
-    groups: shortcutGroupsOf(viewerGroups, titles, viewerKeymap),
-  },
-  {
-    id: 'diff',
-    title: strings.shortcuts.diff,
-    groups: shortcutGroupsOf(diffGroups, titles, compareKeymap),
-  },
-  {
-    id: 'editor',
-    title: strings.shortcuts.editor,
-    groups: shortcutGroupsOf(editorGroups, titles, editorKeymap),
-  },
-  {
-    id: 'canvas',
-    title: strings.shortcuts.canvas,
-    groups: shortcutGroupsOf(canvasGroups, titles, canvasKeymap),
-  },
-  {
-    id: 'http',
-    title: strings.shortcuts.http,
-    groups: shortcutGroupsOf(httpGroups, titles, httpKeymap),
-  },
-  {
-    id: 'paint',
-    title: strings.shortcuts.paint,
-    groups: shortcutGroupsOf(paintGroups, titles, paintKeymap),
-  },
-  {
-    id: 'capture',
+  awake: { title: strings.shortcuts.awake, groups: [] },
+  capture: {
     title: strings.shortcuts.capture,
     groups: shortcutGroupsOf(captureGroups, titles, captureKeymap),
   },
-];
+  terminal: {
+    title: strings.tools.terminal,
+    groups: shortcutGroupsOf(terminalGroups, titles, terminalKeymap),
+  },
+  commander: {
+    title: strings.tools.commander,
+    groups: shortcutGroupsOf(commanderGroups, titles, commanderKeymap),
+  },
+  git: {
+    title: strings.tools.git,
+    groups: shortcutGroupsOf(gitGroups, titles, gitKeymap),
+  },
+  viewer: {
+    title: strings.shortcuts.viewer,
+    groups: shortcutGroupsOf(viewerGroups, titles, viewerKeymap),
+  },
+  diff: {
+    title: strings.shortcuts.diff,
+    groups: shortcutGroupsOf(diffGroups, titles, compareKeymap),
+  },
+  editor: {
+    title: strings.shortcuts.editor,
+    groups: shortcutGroupsOf(editorGroups, titles, editorKeymap),
+  },
+  canvas: {
+    title: strings.shortcuts.canvas,
+    groups: shortcutGroupsOf(canvasGroups, titles, canvasKeymap),
+  },
+  http: {
+    title: strings.shortcuts.http,
+    groups: shortcutGroupsOf(httpGroups, titles, httpKeymap),
+  },
+  paint: {
+    title: strings.shortcuts.paint,
+    groups: shortcutGroupsOf(paintGroups, titles, paintKeymap),
+  },
+};
+
+export const shortcutEntries: readonly ShortcutEntry[] = (
+  ['everywhere', ...toolOrder] as const
+).map((id) => ({ id, ...shortcutsOf[id] }));
 
 export function shortcutEntriesFor(
   captureShortcut: string,

@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import type { RecoveryCopies } from '../../../../../lib/main/recoveryCopies';
 import { EditorTool } from '../../../../../tools/editor/main/tool';
 import { fakeShell } from '../../commander/main/fakeShell';
@@ -6,9 +7,13 @@ import { EditorPage } from './editingFixtures';
 export function editor({
   viewedCopies = [],
   recovery,
+  saveFolder = path.resolve('/saves'),
+  now,
 }: {
   readonly viewedCopies?: readonly string[];
   readonly recovery?: RecoveryCopies;
+  readonly saveFolder?: string;
+  readonly now?: Date;
 } = {}) {
   const closing = { now: false };
   const saved: string[] = [];
@@ -17,9 +22,11 @@ export function editor({
   const closed: string[] = [];
   const events: string[] = [];
   const watched: string[] = [];
+  const watchers = new Map<string, () => void>();
   const tool = new EditorTool({
-    watch: (file) => {
+    watch: (file, onChange) => {
       watched.push(file);
+      watchers.set(file, onChange);
       return () => {
         events.push(`unwatch:${file}`);
       };
@@ -45,9 +52,12 @@ export function editor({
       events.push(`closed:${file}`);
     },
     ...(recovery !== undefined && { recovery }),
+    saveFolder: () => saveFolder,
+    ...(now !== undefined && { now: () => now }),
   });
   const page = new EditorPage();
-  const { shell, tabs, notices, edited } = fakeShell(page);
+  const { shell, tabs, notices, edited, tabsOpened, tabsPosted } =
+    fakeShell(page);
   tool.attach(shell);
   return {
     tool,
@@ -55,6 +65,8 @@ export function editor({
     tabs,
     notices,
     edited,
+    tabsOpened,
+    tabsPosted,
     closing,
     saved,
     viewed,
@@ -62,5 +74,6 @@ export function editor({
     closed,
     events,
     watched,
+    watchers,
   };
 }

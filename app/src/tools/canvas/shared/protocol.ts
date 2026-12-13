@@ -202,6 +202,7 @@ export type CanvasToWebview =
       readonly file: string;
       readonly board: Board;
       readonly changed?: true;
+      readonly newFile?: true;
       readonly made?: string;
       readonly reloaded?: true;
     }

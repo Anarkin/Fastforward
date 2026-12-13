@@ -18,6 +18,7 @@ export type BoardShown =
       readonly file: string;
       readonly board: Board;
       readonly changed?: true;
+      readonly newFile?: true;
     }
   | {
       readonly file: string;
@@ -160,6 +161,15 @@ export const boardShown = (state: CanvasSource): Board | undefined => {
 export const errorShown = (state: CanvasSource): Sentence | undefined => {
   const shown = tabShown(state)?.board;
   return shown !== undefined && 'error' in shown ? shown.error : undefined;
+};
+
+export const unsavedShown = (state: CanvasSource): boolean => {
+  const shown = tabShown(state)?.board;
+  return (
+    shown !== undefined &&
+    'board' in shown &&
+    (shown.changed === true || shown.newFile === true)
+  );
 };
 
 export const filesShown = (

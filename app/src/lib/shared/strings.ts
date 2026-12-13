@@ -2353,7 +2353,6 @@ export const strings = {
     overwrite: 'Save Anyway',
     unsaved: 'Unsaved changes',
     readOnlyMark: 'Read-only',
-    newFile: 'New file, made once saved',
   },
   canvas: {
     gridFace: 'Grid',

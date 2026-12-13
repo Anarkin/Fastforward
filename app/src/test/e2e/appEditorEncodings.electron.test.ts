@@ -177,6 +177,13 @@ suite('App editor', () => {
       ['UTF-8 (write)', false],
     ]);
     await page.keyboard.press('Escape');
+    const unsaved = page.getByRole('dialog', {
+      name: strings.confirm.saveTitle,
+    });
+    await unsaved
+      .getByRole('button', { name: strings.confirm.dontSave, exact: true })
+      .click();
+    await unsaved.waitFor({ state: 'detached' });
   });
 
   test('ends the lines of a new file as the .editorconfig beside it says', async () => {

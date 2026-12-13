@@ -1,17 +1,17 @@
-import { app } from 'electron';
 import {
   heldRetries,
   saveFile,
   type ReplaceFile,
 } from '../lib/main/fileSaving';
-import { resolvedSaveFolder } from '../lib/main/saveFolder';
 import { watchFolder } from '../lib/main/watch';
 import type { JsonFileStore } from '../shell/main/stateFile';
 import { toolState } from '../shell/main/storage';
 import type { UserSettings } from '../shell/main/userSettings';
 import type { CommanderTool } from '../tools/commander/main/tool';
 import { PaintTool } from '../tools/paint/main/tool';
+import { blankScreenImage } from './blankImage';
 import { readClipboardImage, writeClipboardImage } from './clipboardImage';
+import { userSaveFolder } from './userSaveFolder';
 
 export function paintToolOf({
   userSettings,
@@ -37,10 +37,7 @@ export function paintToolOf({
     saveRealSize: (realSize) =>
       userSettings.setIn('paint', 'realSize', realSize),
     store: toolState(state, 'paint'),
-    saveFolder: () =>
-      resolvedSaveFolder(userSettings.settings.saveFolder, () =>
-        app.getPath('downloads'),
-      ),
+    saveFolder: () => userSaveFolder(userSettings),
     saveFile: async (file, bytes) =>
       saveFile(
         file,
@@ -53,5 +50,6 @@ export function paintToolOf({
     hiddenParts: (file) => commanderTool.hiddenParts(file),
     copyImage: (bytes, options) => writeClipboardImage(bytes, options),
     readClipboardImage: () => readClipboardImage(),
+    blankImage: () => blankScreenImage(),
   });
 }

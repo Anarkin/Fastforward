@@ -40,6 +40,7 @@ import {
   shownOf,
   unencodableMessage,
 } from './editingLoad';
+import { inTurnOf } from './editingTurns';
 
 export type { EditingMessage };
 
@@ -67,9 +68,13 @@ export class Editing {
   }
 
   async show(page: Page, tab: string, file: string): Promise<void> {
+    const known = this.opened.get(tab);
     const opened = await this.open(tab, file);
     if (this.opened.get(tab) !== opened) {
       return;
+    }
+    if (opened !== known && opened.read.made && this.shell.holds(page, tab)) {
+      this.shell.namesChanged(page);
     }
     if (!this.shell.shows(page, tab)) {
       if (opened.droppedRecovery === true && this.shell.holds(page, tab)) {
@@ -299,6 +304,7 @@ export class Editing {
       read.text.version = (opened.read.text?.version ?? 0) + 1;
       read.text.generation = this.nextGeneration(tab);
     }
+    const wasUnsaved = this.unsaved(tab, opened.file);
     opened.read = read;
     opened.chosen = chosen;
     opened.outside = false;
@@ -311,7 +317,6 @@ export class Editing {
     for (const page of showing) {
       if (wasChanged) {
         this.shell.post(page, { type: 'textChanged', tab, changed: false });
-        this.shell.namesChanged(page);
       }
       this.postEditing(page, tab, opened);
       if (read.text !== undefined) {
@@ -323,13 +328,10 @@ export class Editing {
         });
       }
     }
-    if (
-      wasChanged &&
-      origin !== undefined &&
-      !showing.includes(origin) &&
-      this.shell.holds(origin, tab)
-    ) {
-      this.shell.namesChanged(origin);
+    if (this.unsaved(tab, opened.file) !== wasUnsaved) {
+      for (const page of this.shell.pagesHolding(tab)) {
+        this.shell.namesChanged(page);
+      }
     }
   }
 
@@ -573,16 +575,7 @@ export class Editing {
   }
 
   private inTurn<T>(tab: string, work: () => Promise<T>): Promise<T> {
-    const before = this.saves.get(tab) ?? Promise.resolve();
-    const turn = before.then(work);
-    const ended = turn.catch(() => undefined);
-    this.saves.set(tab, ended);
-    void ended.then(() => {
-      if (this.saves.get(tab) === ended) {
-        this.saves.delete(tab);
-      }
-    });
-    return turn;
+    return inTurnOf(this.saves, tab, work);
   }
 
   private async savedNow(
@@ -649,6 +642,7 @@ export class Editing {
       return false;
     }
     const { bytes } = prepared.encoded;
+    const wasMade = opened.read.made;
     opened.saving = true;
     try {
       await this.access.saveFile(file, bytes, overwriting.readOnly === true);
@@ -663,7 +657,6 @@ export class Editing {
         opened.savingOver = undefined;
         opened.read = {
           ...opened.read,
-          made: false,
           size: bytes.length,
           stamp: bytesVersion(bytes),
         };
@@ -703,6 +696,9 @@ export class Editing {
     }
     opened.outside = false;
     this.changedTo(page, tab, opened, text.changed());
+    if (wasMade && !opened.read.made) {
+      this.shell.namesChanged(page);
+    }
     for (const shownIn of this.shell.pagesShowing(tab)) {
       if (committed.appliedFixes) {
         this.shell.post(shownIn, {
@@ -726,8 +722,12 @@ export class Editing {
   }
 
   unsaved(tab: string, file?: string): boolean {
+    const opened = this.opened.get(tab);
     return (
-      this.opened.get(tab)?.changed === true ||
+      opened?.changed === true ||
+      (opened?.read.text !== undefined &&
+        opened.read.made &&
+        !opened.readOnly) ||
       (file !== undefined && this.hasRecovered(tab, file))
     );
   }
@@ -773,10 +773,6 @@ export class Editing {
     ])) {
       this.closed(tab);
     }
-  }
-
-  discardTab(tab: string): void {
-    this.closed(tab);
   }
 
   closed(tab: string): void {

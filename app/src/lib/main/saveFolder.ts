@@ -1,6 +1,9 @@
 import * as path from 'node:path';
 import { hasCode } from '../shared/errors';
+import type { Sentence } from '../shared/sentences';
+import { strings } from '../shared/strings';
 import { fs } from './files';
+import { reasonOf } from './reasons';
 
 function padded(value: number): string {
   return String(value).padStart(2, '0');
@@ -61,5 +64,38 @@ export async function nextSavePath(
     if (!(await exists(candidate))) {
       return candidate;
     }
+  }
+}
+
+export interface SaveFolderAccess {
+  readonly saveFolder: () => string;
+  readonly ensureFolder?: (folder: string) => Promise<void>;
+  readonly exists?: (candidate: string) => Promise<boolean>;
+  readonly now?: () => Date;
+}
+
+async function defaultEnsureFolder(folder: string): Promise<void> {
+  await fs.promises.mkdir(folder, { recursive: true });
+}
+
+export async function freshSaveFile(
+  access: SaveFolderAccess,
+  extension: string,
+  taken: (candidate: string) => boolean,
+): Promise<{ readonly file: string } | { readonly refusal: Sentence }> {
+  const folder = access.saveFolder();
+  const exists = access.exists ?? defaultExists;
+  try {
+    await (access.ensureFolder ?? defaultEnsureFolder)(folder);
+    const file = await nextSavePath(folder, extension, {
+      ...(access.now !== undefined && { at: access.now() }),
+      exists: async (candidate) =>
+        taken(candidate) || (await exists(candidate)),
+    });
+    return { file };
+  } catch (error) {
+    return {
+      refusal: strings.commander.makeFolderFailed(folder, reasonOf(error)),
+    };
   }
 }

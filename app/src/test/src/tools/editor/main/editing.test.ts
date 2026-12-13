@@ -53,16 +53,32 @@ suite('Editing a file', () => {
     assert.strictEqual(page.last('editedText')?.shown.text, 'café\n');
   });
 
-  test('opens a file not there yet as empty text in UTF-8, made once saved', async () => {
-    const { edits, saved } = editing();
+  test('opens a file not there yet as empty text in UTF-8, unsaved until saved, telling the tabs so once read, and makes it on saving even with nothing typed', async () => {
+    const { edits, saved, named, showing } = editing();
     const page = new EditorPage();
+    showing.push(page);
     await edits.show(page, '1', 'new.txt');
     assert.strictEqual(page.last('editing')?.made, true);
+    assert.strictEqual(edits.unsaved('1'), true);
+    assert.deepStrictEqual(named, [page]);
+    await edits.show(page, '1', 'new.txt');
+    assert.deepStrictEqual(named, [page]);
     await edits.receive(page, { type: 'readEdited', tab: '1' });
-    await edits.receive(page, editFrom(page, '1', { from: 0, insert: 'hi\n' }));
     await edits.receive(page, { type: 'saveText', tab: '1' });
     assert.deepStrictEqual(saved, [
-      { file: 'new.txt', bytes: 'hi\n', overwrite: false },
+      { file: 'new.txt', bytes: '', overwrite: false },
+    ]);
+    assert.strictEqual(edits.unsaved('1'), false);
+    assert.strictEqual(page.last('editing')?.made, undefined);
+    assert.ok(named.length >= 2);
+
+    const { edits: typed, saved: typedSaved } = editing();
+    await typed.show(page, '2', 'other.txt');
+    await typed.receive(page, { type: 'readEdited', tab: '2' });
+    await typed.receive(page, editFrom(page, '2', { from: 0, insert: 'hi\n' }));
+    await typed.receive(page, { type: 'saveText', tab: '2' });
+    assert.deepStrictEqual(typedSaved, [
+      { file: 'other.txt', bytes: 'hi\n', overwrite: false },
     ]);
   });
 

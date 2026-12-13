@@ -101,11 +101,11 @@ export const tools = [
   'commander',
   'git',
   'viewer',
+  'diff',
   'editor',
   'canvas',
   'http',
   'paint',
-  'diff',
 ] as const;
 
 export type ToolId = (typeof tools)[number];
@@ -114,25 +114,13 @@ export const backgroundTools = ['awake', 'capture'] as const;
 
 export type BackgroundToolId = (typeof backgroundTools)[number];
 
+export const toolOrder = [...backgroundTools, ...tools] as const;
+
 export const folderTools = [
   'terminal',
   'commander',
   'git',
 ] as const satisfies readonly ToolId[];
-
-export const toolSections = [
-  'terminal',
-  'commander',
-  'git',
-  'viewer',
-  'diff',
-  'editor',
-  'canvas',
-  'http',
-  'paint',
-] as const;
-
-export type ToolSection = (typeof toolSections)[number];
 
 export const confirmsClose: Readonly<Record<ToolId, boolean>> = {
   terminal: true,
@@ -234,17 +222,17 @@ interface Themed {
 }
 
 export interface ToolSettings {
+  readonly awake: AwakeSettings;
+  readonly capture: CaptureSettings;
+  readonly terminal: TerminalSettings & Themed;
   readonly commander: CommanderSettings & Themed;
+  readonly git: GitSettings & Themed;
   readonly viewer: ImageView;
   readonly diff: DiffSettings;
   readonly editor: EditorSettings;
   readonly canvas: CanvasSettings;
   readonly http: HttpSettings;
   readonly paint: PaintSettings;
-  readonly git: GitSettings & Themed;
-  readonly terminal: TerminalSettings & Themed;
-  readonly awake: AwakeSettings;
-  readonly capture: CaptureSettings;
 }
 
 export type SettingPath<T> = T extends readonly (infer Item)[]
@@ -501,6 +489,8 @@ export function toolSettingsSchema(
   );
   return record(
     {
+      awake: record({ enabled: flag() }, { strict: true }),
+      capture: record({ enabled: flag(), shortcut: text() }, { strict: true }),
       terminal: record(
         {
           shell: text(),
@@ -592,8 +582,6 @@ export function toolSettingsSchema(
         { strict: true },
       ),
       paint: record({ realSize: flag() }, { strict: true }),
-      awake: record({ enabled: flag() }, { strict: true }),
-      capture: record({ enabled: flag(), shortcut: text() }, { strict: true }),
     },
     { strict: true },
   );

@@ -329,14 +329,16 @@ suite('Canvas tool', () => {
     );
   });
 
-  test('watches its file only while its tab shows', async () => {
+  test('watches its file until its tab is closed, shown or not, as the editor does', async () => {
     const files = { [file]: JSON.stringify({ nodes: [node] }) };
     const { tool, page, watched } = canvas(files);
     await tool.show(page, tab);
     assert.deepStrictEqual([...watched.keys()], [file]);
     tool.hide(page);
-    assert.deepStrictEqual([...watched.keys()], []);
-    await tool.show(page, tab);
+    assert.deepStrictEqual([...watched.keys()], [file]);
+    await tool.show(page, { id: '8', tool: 'canvas', root: '/b.canvas' });
+    assert.deepStrictEqual([...watched.keys()], [file, '/b.canvas']);
+    tool.closed(page, { id: '8', tool: 'canvas', root: '/b.canvas' });
     tool.closed(page, tab);
     assert.deepStrictEqual([...watched.keys()], []);
   });

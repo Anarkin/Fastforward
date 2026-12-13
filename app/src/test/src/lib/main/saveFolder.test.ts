@@ -1,12 +1,17 @@
 import * as assert from 'node:assert';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { suite, test } from 'vitest';
+import { afterEach, beforeEach, suite, test } from 'vitest';
+import { reasonOf } from '../../../../lib/main/reasons';
 import {
+  freshSaveFile,
   nextSavePath,
   resolvedSaveFolder,
   timestampFileName,
   timestampStem,
 } from '../../../../lib/main/saveFolder';
+import { strings } from '../../../../lib/shared/strings';
+import { removeFolder, tempFolder } from '../../../helpers/tempFolders';
 
 suite('Save folder and timestamped filenames', () => {
   test('formats local timestamps as YYYY-MM-DD--HH-mm-ss', () => {
@@ -49,5 +54,60 @@ suite('Save folder and timestamped filenames', () => {
       chosen,
       path.join('/saves', '2026-12-10--23-36-00-3.png'),
     );
+  });
+});
+
+suite('Fresh files in the save folder', () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = tempFolder('save-folder');
+  });
+
+  afterEach(() => removeFolder(root));
+
+  const at = new Date(2026, 11, 13, 9, 50, 27);
+
+  test('names a file not made yet by the date and time, making the save folder if it is missing, without writing the file', async () => {
+    const saves = path.join(root, 'saves');
+    const fresh = await freshSaveFile(
+      { saveFolder: () => saves, now: () => at },
+      'txt',
+      () => false,
+    );
+    const file = path.join(saves, '2026-12-13--09-50-27.txt');
+    assert.deepStrictEqual(fresh, { file });
+    assert.ok(fs.statSync(saves).isDirectory());
+    assert.strictEqual(fs.existsSync(file), false);
+  });
+
+  test('skips the names of files on disk and of files taken by tabs not saved yet', async () => {
+    fs.writeFileSync(path.join(root, '2026-12-13--09-50-27.canvas'), '{}');
+    const open = path.join(root, '2026-12-13--09-50-27-2.canvas');
+    const fresh = await freshSaveFile(
+      { saveFolder: () => root, now: () => at },
+      'canvas',
+      (candidate) => candidate === open,
+    );
+    assert.deepStrictEqual(fresh, {
+      file: path.join(root, '2026-12-13--09-50-27-3.canvas'),
+    });
+  });
+
+  test('refuses with the reason when the save folder cannot be made', async () => {
+    const saves = path.join(root, 'saves');
+    const denied = Object.assign(new Error('denied'), { code: 'EACCES' });
+    const fresh = await freshSaveFile(
+      {
+        saveFolder: () => saves,
+        ensureFolder: () => Promise.reject(denied),
+        now: () => at,
+      },
+      'txt',
+      () => false,
+    );
+    assert.deepStrictEqual(fresh, {
+      refusal: strings.commander.makeFolderFailed(saves, reasonOf(denied)),
+    });
   });
 });

@@ -8,141 +8,10 @@ import {
   type Page,
   type Tab,
 } from '../../../../../shell/main/toolContract';
-import type { ToWebview } from '../../../../../shell/shared/protocol';
 import { PaintTool } from '../../../../../tools/paint/main/tool';
 import { paintedImageRoute } from '../../../../../tools/paint/shared/images';
 import type { PaintToWebview } from '../../../../../tools/paint/shared/protocol';
-
-const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-
-function harness({
-  saveFolder = path.resolve('/downloads'),
-  now = new Date(2026, 0, 12, 19, 57, 52),
-}: {
-  readonly saveFolder?: string;
-  readonly now?: Date;
-} = {}) {
-  const sent: PaintToWebview[] = [];
-  const notices: Notice[] = [];
-  const copied: Uint8Array[] = [];
-  const saved = new Map<string, Uint8Array>();
-  const disk = new Map<string, Uint8Array>();
-  let clipboardImage:
-    | {
-        readonly bytes: Uint8Array;
-        readonly width: number;
-        readonly height: number;
-      }
-    | undefined;
-  let tabs: Tab[] = [];
-  let realSize = false;
-  let nextId = 1;
-
-  const page: Page = {
-    disposed: false,
-    post: (message: ToWebview) => {
-      if (message.type === 'tool' && message.tool === 'paint') {
-        sent.push(message.message);
-      }
-    },
-  };
-
-  const tool = new PaintTool({
-    realSize: () => realSize,
-    saveRealSize: (next) => {
-      realSize = next;
-      return Promise.resolve();
-    },
-    saveFolder: () => saveFolder,
-    saveFile: (target, bytes) => {
-      const copy = new Uint8Array(bytes);
-      saved.set(target, copy);
-      disk.set(target, copy);
-      return Promise.resolve();
-    },
-    copyImage: (bytes) => {
-      copied.push(new Uint8Array(bytes));
-    },
-    readClipboardImage: () => Promise.resolve(clipboardImage),
-    ensureFolder: () => Promise.resolve(),
-    readFile: (target) => {
-      const found = disk.get(target);
-      if (found === undefined) {
-        return Promise.reject(
-          Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
-        );
-      }
-      return Promise.resolve(Buffer.from(found));
-    },
-    statFile: (target) => {
-      const found = disk.get(target);
-      if (found === undefined) {
-        return Promise.reject(
-          Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
-        );
-      }
-      return Promise.resolve({
-        isFile: true,
-        size: found.byteLength,
-        version: `1:${found.byteLength}`,
-      });
-    },
-    exists: (target) => Promise.resolve(disk.has(target)),
-    hiddenParts: () => Promise.resolve([false, false]),
-    now: () => now,
-  });
-
-  tool.attach({
-    ...unattachedShell,
-    page: () => page,
-    pages: () => [page],
-    tabs: () => tabs,
-    holds: (_on, tabId) => tabs.some((each) => each.id === tabId),
-    open: async (_on, openedTool, roots, reuse) => {
-      for (const root of roots) {
-        const existing =
-          reuse && root !== undefined
-            ? tabs.find(
-                (each) => each.tool === openedTool && each.root === root,
-              )
-            : undefined;
-        const chosen =
-          existing ??
-          (() => {
-            const created: Tab = {
-              id: `t${nextId++}`,
-              tool: openedTool,
-              ...(root !== undefined && { root }),
-            };
-            tabs = [...tabs, created];
-            return created;
-          })();
-        await tool.show(page, chosen);
-      }
-    },
-    setRoot: (tabId, root) => {
-      tabs = tabs.map((each) => (each.id === tabId ? { ...each, root } : each));
-    },
-    notice: (_on, notice) => {
-      notices.push(notice);
-    },
-  });
-
-  return {
-    tool,
-    page,
-    sent,
-    notices,
-    copied,
-    saved,
-    disk,
-    setClipboardImage: (next: typeof clipboardImage) => {
-      clipboardImage = next;
-    },
-    tabs: () => tabs,
-    realSize: () => realSize,
-  };
-}
+import { blankBytes, harness, pngBytes } from './paintToolFixtures';
 
 suite('PaintTool', () => {
   test('opens supported raster files on disk, serves their image bytes, refuses unsupported formats, and saves copies into saveFolder on saveToFolder', async () => {
@@ -227,6 +96,42 @@ suite('PaintTool', () => {
     assert.deepStrictEqual(h.tool.names(h.tabs()).get(updated.id), {
       name: '2026-01-12--19-57-52-2.png',
     });
+  });
+
+  test('opens a new tab on a blank image named by the date and time, marked unsaved as a capture is until saved into saveFolder', async () => {
+    const saveFolder = path.resolve('/downloads');
+    const h = harness({ saveFolder });
+
+    await h.tool.newTab(h.page);
+    const tab = h.tabs()[0];
+    assert.ok(tab !== undefined);
+    assert.strictEqual(tab.root, undefined);
+    assert.strictEqual(h.tool.unsaved.has(tab), true);
+    assert.deepStrictEqual(h.tool.names(h.tabs()).get(tab.id), {
+      name: '2026-01-12--19-57-52.png',
+      unsaved: true,
+    });
+    assert.strictEqual(h.tool.pathOf(tab), saveFolder);
+    const file = path.join(saveFolder, '2026-01-12--19-57-52.png');
+    assert.deepStrictEqual(
+      h.sent.find((each) => each.type === 'show'),
+      { type: 'show', tab: tab.id, file, unsaved: true },
+    );
+    const painting = h.sent.find((each) => each.type === 'painting');
+    assert.ok(painting?.type === 'painting');
+    assert.strictEqual(painting.unsaved, true);
+    const served = await h.tool.image(
+      new URL(`app://app${paintedImageRoute}?tab=${tab.id}&v=0`),
+    );
+    assert.deepStrictEqual(
+      new Uint8Array(await served.arrayBuffer()),
+      blankBytes,
+    );
+
+    await h.tool.receive(h.page, { type: 'save', tab: tab.id, revision: 0 });
+    assert.deepStrictEqual(h.saved.get(file), blankBytes);
+    assert.strictEqual(h.tabs()[0]?.root, file);
+    assert.strictEqual(h.tool.unsaved.has(tab), false);
   });
 
   test('discards an unsaved capture cleanly and updates realSize across pages', async () => {

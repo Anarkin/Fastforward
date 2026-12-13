@@ -173,7 +173,7 @@ suite('Editing a file in a tab', () => {
 
   test('resets changed state, drops the recovery copy, and updates tab names when reloadEdited finishes for a hidden tab', async () => {
     const { recovery, copies, dropped } = fakeRecovery();
-    const { edits, held, showing, named } = editing(
+    const { edits, held, showing, named, windows } = editing(
       { 'a.txt': 'disk\n' },
       undefined,
       undefined,
@@ -181,6 +181,7 @@ suite('Editing a file in a tab', () => {
     );
     const page = new EditorPage();
     showing.push(page);
+    windows.set('1', page);
     await edits.show(page, '1', 'a.txt');
     await edits.receive(page, { type: 'readEdited', tab: '1' });
     await edits.receive(page, editFrom(page, '1', { from: 0, insert: 'X' }));
@@ -199,6 +200,39 @@ suite('Editing a file in a tab', () => {
     assert.deepStrictEqual(copies(), {});
     assert.ok(dropped.includes('editor 1'));
     assert.strictEqual(named.length, namedBefore + 1);
+  });
+
+  test('tells the window holding a tab, shown or not, that its name changed once its file is made or deleted outside, as the tab kept the mark it had while the path row changed', async () => {
+    const { edits, showing, windows, named, changeOnDisk, deleteOnDisk } =
+      editing();
+    const page = new EditorPage();
+    showing.push(page);
+    windows.set('1', page);
+    await edits.show(page, '1', 'new.txt');
+    assert.strictEqual(edits.unsaved('1'), true);
+
+    for (const shown of [[page], []]) {
+      showing.splice(0, showing.length, ...shown);
+      named.length = 0;
+      await changeOnDisk('new.txt', 'one\n');
+      assert.strictEqual(edits.unsaved('1'), false);
+      assert.deepStrictEqual(named, [page]);
+      await changeOnDisk('new.txt', 'two\n');
+      assert.deepStrictEqual(named, [page]);
+      await deleteOnDisk('new.txt');
+      assert.strictEqual(edits.unsaved('1'), true);
+      assert.deepStrictEqual(named, [page, page]);
+    }
+  });
+
+  test('takes no file that is read-only and not there for unsaved, as saving it is refused, so closing its tab or quitting asked forever', async () => {
+    const { edits, saved } = editing();
+    const page = new EditorPage();
+    await edits.show(page, '1', 'gone.defaults.json');
+    assert.strictEqual(page.last('editing')?.made, true);
+    assert.strictEqual(page.last('editing')?.readOnly, true);
+    assert.strictEqual(edits.unsaved('1'), false);
+    assert.deepStrictEqual(saved, []);
   });
 
   test('rejects malformed editor IPC messages and accepts valid boundary payloads', () => {

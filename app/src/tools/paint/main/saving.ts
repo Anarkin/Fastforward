@@ -51,6 +51,7 @@ export interface PaintAccess {
   readonly exists?: (file: string) => Promise<boolean>;
   readonly watch?: WatchFolder;
   readonly hiddenParts?: (file: string) => Promise<readonly boolean[]>;
+  readonly blankImage?: () => Uint8Array;
   readonly now?: () => Date;
 }
 

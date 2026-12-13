@@ -19,6 +19,7 @@ const registries = [
 ];
 
 const shellDoors = [
+  'shell/main/freshFiles.ts',
   'shell/main/savedTabs.ts',
   'shell/main/storage.ts',
   'shell/main/toolContract.ts',

@@ -6,7 +6,7 @@ import { useCellTable } from '../../../lib/page/cellTable';
 import { watchDevicePixels } from '../../../lib/page/devicePixels';
 import { Words } from '../../../lib/page/name';
 import { PathTitle } from '../../../lib/page/pathTitle';
-import { labelTip } from '../../../lib/page/tips';
+import { labelTip, tip } from '../../../lib/page/tips';
 import { wheeled } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 import { useShell } from '../../../shell/page/store';
@@ -24,6 +24,7 @@ import {
   originShown,
   selectedShown,
   typingShown,
+  unsavedShown,
 } from './state';
 import { useCanvas, useCanvasActions } from './store';
 import { BoardSurface, probeRowClass, type Drawn } from './surface';
@@ -51,6 +52,7 @@ export function BoardView() {
   const file = useCanvas((state) => state.file);
   const error = useCanvas(errorShown);
   const board = useCanvas(boardShown);
+  const unsaved = useCanvas(unsavedShown);
   const origin = useCanvas(originShown);
   const selected = useCanvas(selectedShown);
   const placing = useCanvas((state) => state.placing);
@@ -360,8 +362,16 @@ export function BoardView() {
   return (
     <section className="column board search-scope">
       <div className={probeRowClass} ref={unitProbe} aria-hidden="true" />
-      <div className="path-row search-area">
+      <div className="path-row editor-path search-area">
         {file !== undefined && <PathTitle path={file} file />}
+        {unsaved && (
+          <span
+            className="editor-mark unsaved"
+            {...tip(strings.editor.unsaved)}
+          >
+            {strings.symbols.unsaved}
+          </span>
+        )}
       </div>
       <CanvasFindBar finder={finder} />
       <div

@@ -81,5 +81,13 @@ export const editorDefaults: EditorSource = {
 export const editedShown = (state: EditorSource): EditedTab | undefined =>
   state.edited?.tab === state.tab ? state.edited : undefined;
 
+export const unsavedShown = (state: EditorSource): boolean => {
+  const edited = editedShown(state);
+  return (
+    edited !== undefined &&
+    (edited.changed || (edited.made && !edited.readOnly))
+  );
+};
+
 export const languageShown = (state: EditorSource): string | undefined =>
   state.tab === undefined ? undefined : state.languages.get(state.tab);

@@ -1,11 +1,22 @@
 import { closeLabel } from '../../lib/page/closeLabel';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { shellKeymap } from '../shared/keymap';
 import { KeyCombo } from './keyCombo';
 import { HighlightWords } from '../../lib/page/highlight';
 import { activeTabOf } from './selectors';
 import { useShell, useShellActions } from './store';
-import { shortcutEntriesFor, type ShortcutEntryId } from './toolShortcuts';
+import {
+  shortcutEntriesFor,
+  shortcutsPartOf,
+  type ShortcutEntryId,
+} from './toolShortcuts';
 import { strings } from '../../lib/shared/strings';
 import { narrows, searchFilter } from '../../lib/shared/filter';
 import { noSearch, type Search } from '../../lib/shared/searchOptions';
@@ -104,28 +115,34 @@ function ShortcutsTree({
       aria-label={strings.shortcuts.tools}
       onMouseDown={(event) => event.preventDefault()}
     >
-      {entries.map((entry) => {
+      {entries.map((entry, at) => {
         const opened = entry.id === open;
+        const before = entries[at - 1];
+        const parted =
+          before !== undefined &&
+          shortcutsPartOf(before.id) !== shortcutsPartOf(entry.id);
         return (
-          <button
-            key={entry.id}
-            className={[
-              'shortcuts-tool',
-              opened && 'open',
-              filtering && entry.count === 0 && 'empty',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            tabIndex={-1}
-            aria-current={opened ? 'true' : undefined}
-            onClick={() => onOpen(entry.id)}
-          >
-            <EntryIcon id={entry.id} />
-            <span className="shortcuts-tool-name">{entry.title}</span>
-            {filtering && (
-              <span className="shortcuts-count">{entry.count}</span>
-            )}
-          </button>
+          <Fragment key={entry.id}>
+            {parted && <div className="shortcuts-tree-gap" role="separator" />}
+            <button
+              className={[
+                'shortcuts-tool',
+                opened && 'open',
+                filtering && entry.count === 0 && 'empty',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              tabIndex={-1}
+              aria-current={opened ? 'true' : undefined}
+              onClick={() => onOpen(entry.id)}
+            >
+              <EntryIcon id={entry.id} />
+              <span className="shortcuts-tool-name">{entry.title}</span>
+              {filtering && (
+                <span className="shortcuts-count">{entry.count}</span>
+              )}
+            </button>
+          </Fragment>
         );
       })}
     </nav>

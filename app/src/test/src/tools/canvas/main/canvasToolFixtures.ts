@@ -20,6 +20,10 @@ export class CanvasPage implements Page {
 
 export const file = '/boards/plan.canvas';
 
+export const saveFolder = '/saves';
+
+const madeAt = new Date(2026, 11, 13, 9, 50, 27);
+
 class ReadOnly extends Error {}
 
 export const link = (id: string, url: string) => ({
@@ -63,6 +67,7 @@ export function canvas(
   titleOf?: (url: string) => Promise<string | undefined>,
 ) {
   const saved: [string, string][] = [];
+  const madeFolders: string[] = [];
   const watched = new Map<string, () => void>();
   let made = 0;
   const titled: string[] = [];
@@ -127,6 +132,13 @@ export function canvas(
     },
     ...(recovery !== undefined && { recovery }),
     ...(timer !== undefined && { timer }),
+    saveFolder: () => saveFolder,
+    ensureFolder: (folder) => {
+      madeFolders.push(folder);
+      return Promise.resolve();
+    },
+    exists: (name) => Promise.resolve(name in files),
+    now: () => madeAt,
   });
   const page = new CanvasPage();
   const shell = fakeShell(page);
@@ -139,7 +151,16 @@ export function canvas(
     watched.get(name)?.();
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
-  return { tool, page, saved, watched, changed, titled, ...shell };
+  return {
+    tool,
+    page,
+    saved,
+    madeFolders,
+    watched,
+    changed,
+    titled,
+    ...shell,
+  };
 }
 
 export const tab: Tab = { id: '7', tool: 'canvas', root: file };

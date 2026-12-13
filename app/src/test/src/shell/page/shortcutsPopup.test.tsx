@@ -19,12 +19,13 @@ import {
 import { entry, contents } from './shortcutsFixtures';
 
 suite('Shortcuts popup', () => {
-  test('lists the shortcuts of every tab first, as General, then the tools, the viewer, the diff, the editor, the canvas, HTTP and Paint apart from the commander and git they open in', () => {
+  test('lists the shortcuts of every tab first, as General, then the background tools, then the tools, the viewer, the diff, the editor, the canvas, HTTP and Paint apart from the commander and git they open in', () => {
     assert.deepStrictEqual(
       shortcutEntries.map((each) => [each.id, each.title, each.groups.length]),
       [
         ['everywhere', 'General', 3],
         ['awake', 'Awake', 0],
+        ['capture', 'Capture', 1],
         ['terminal', 'Terminal', 4],
         ['commander', 'Commander', 7],
         ['git', 'Git', 5],
@@ -34,7 +35,6 @@ suite('Shortcuts popup', () => {
         ['canvas', 'Canvas', 6],
         ['http', 'HTTP', 3],
         ['paint', 'Paint', 4],
-        ['capture', 'Capture', 1],
       ],
     );
   });
@@ -48,6 +48,7 @@ suite('Shortcuts popup', () => {
       [
         ['General', ['Tabs', 'App', 'Lists and popups']],
         ['Awake', []],
+        ['Capture', ['Capturing']],
         ['Terminal', ['Clipboard', 'Zoom', 'Searching', 'Kept from the shell']],
         [
           'Commander',
@@ -93,7 +94,6 @@ suite('Shortcuts popup', () => {
         ],
         ['HTTP', ['Requests', 'Zoom', 'Searching']],
         ['Paint', ['Editing', 'Scrolling', 'Showing the file', 'Zoom']],
-        ['Capture', ['Capturing']],
       ],
     );
   });

@@ -4,6 +4,8 @@ import {
   type EditorToHost,
 } from '../shared/protocol';
 import * as path from 'node:path';
+import type { SaveFolderAccess } from '../../../lib/main/saveFolder';
+import { openFreshFile } from '../../../shell/main/freshFiles';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
 import {
@@ -20,7 +22,7 @@ import { Editing } from './editing';
 import type { ViewedStart } from './editingAccess';
 import { editingFiles, type EditingFilesAccess } from './editingFiles';
 
-export interface EditorAccess extends EditingFilesAccess {
+export interface EditorAccess extends EditingFilesAccess, SaveFolderAccess {
   readonly closesBrackets: () => boolean;
   readonly viewedCopy: (file: string) => boolean;
   readonly closed?: (file: string) => void;
@@ -55,6 +57,8 @@ export class EditorTool implements Tool {
         ),
       shows: (page, tab) => this.shown.get(page) === tab,
       holds: (page, tab) => this.shell.holds(page, tab),
+      pagesHolding: (tab) =>
+        this.shell.pages().filter((page) => this.shell.holds(page, tab)),
       releasing: (page, tab) => this.shell.releasing?.(page, tab) === true,
       openEdit: (page, file) => this.shell.openEdit(page, file),
     });
@@ -202,8 +206,8 @@ export class EditorTool implements Tool {
     return Promise.resolve();
   }
 
-  newTab(): Promise<void> {
-    return Promise.resolve();
+  newTab(page: Page): Promise<void> {
+    return openFreshFile(this.shell, page, this.access, 'editor', 'txt');
   }
 
   reloadSettings(): void {
@@ -222,7 +226,7 @@ export class EditorTool implements Tool {
           .filter((tab) => tab.tool === 'editor')
           .map((tab) => tab.id),
       ),
-    discard: (tab) => this.editing.discardTab(tab.id),
+    discard: (tab) => this.editing.closed(tab.id),
   };
 
   quit(): void {

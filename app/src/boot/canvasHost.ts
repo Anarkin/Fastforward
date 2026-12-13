@@ -14,6 +14,7 @@ import {
   type ReplaceFile,
 } from '../lib/main/fileSaving';
 import { watchFolder } from '../lib/main/watch';
+import { userSaveFolder } from './userSaveFolder';
 
 export function canvasToolOf(
   recovery: RecoveryCopies,
@@ -55,5 +56,6 @@ export function canvasToolOf(
       codePage: () => systemCodePage(process.platform),
     },
     titleOf: (url) => readTitle(url, webReach),
+    saveFolder: () => userSaveFolder(userSettings),
   });
 }

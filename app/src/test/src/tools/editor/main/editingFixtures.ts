@@ -140,6 +140,10 @@ export function editing(
     pagesShowing: () => showing,
     shows: () => true,
     holds: (page, tab) => (windows.get(tab) ?? page) === page,
+    pagesHolding: (tab) => {
+      const holder = windows.get(tab);
+      return holder === undefined ? showing : [holder];
+    },
     openEdit: (_page, file) => {
       editedSources.push(file);
       return Promise.resolve();
@@ -150,6 +154,10 @@ export function editing(
       watcher.onChange();
     }
     await settled();
+  };
+  const deleteOnDisk = async (file: string) => {
+    delete files[file];
+    await touched(file);
   };
   const changeOnDisk = async (file: string, content: string | Uint8Array) => {
     files[file] = content;
@@ -166,6 +174,7 @@ export function editing(
     showing,
     windows,
     changeOnDisk,
+    deleteOnDisk,
     touched,
     watchers,
     held,
