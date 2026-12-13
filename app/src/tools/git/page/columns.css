@@ -7,6 +7,10 @@
   overflow: hidden;
 }
 
+.columns[data-active-column] > .column {
+  --column-line: 0px;
+}
+
 .columns[data-active-column='commits'] > .column:not(:nth-child(1)),
 .columns[data-active-column='files'] > .column:not(:nth-child(2)),
 .columns[data-active-column='diff'] > .column:not(:nth-child(3)) {

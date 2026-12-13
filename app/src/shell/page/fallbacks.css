@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  padding: 16px;
+  gap: var(--bar-space);
+  padding: var(--bar-space);
+  line-height: var(--row-line-height);
 }

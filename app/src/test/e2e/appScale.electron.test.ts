@@ -166,11 +166,11 @@ async function partAgainstLine(
   const points: [number, number][] =
     edge === 'right'
       ? Array.from(
-          { length: scaled(column.right) - scaled(middle.x) },
+          { length: scaled(column.right) - scaled(middle.x) + 1 },
           (_, index) => [scaled(middle.x) + index, scaled(found.top + 4)],
         )
       : Array.from(
-          { length: scaled(column.bottom) - scaled(middle.y) },
+          { length: scaled(column.bottom) - scaled(middle.y) + 1 },
           (_, index) => [scaled(found.left + 4), scaled(middle.y) + index],
         );
   const without = await pixelsOf(page, bare, points);
@@ -354,7 +354,7 @@ suite('App at a scale of 125%', () => {
     assert.ok(rested >= -0.01, String(rested));
   });
 
-  test('draws the line of each column on whole device pixels, so what stands against it meets it', async () => {
+  test('draws no border line around the columns of git, whose gutter separates them', async () => {
     const lines = await page
       .locator('.columns > .column')
       .evaluateAll((columns) =>
@@ -365,10 +365,7 @@ suite('App at a scale of 125%', () => {
             ) * devicePixelRatio,
         ),
       );
-    assert.deepStrictEqual(
-      lines.map((line) => Math.round(line * 1000) / 1000),
-      lines.map((line) => Math.max(1, Math.round(line))),
-    );
+    assert.deepStrictEqual(lines, [0, 0, 0]);
   });
 
   test('paints the device pixels the app leaves at the edge of a window, which is no whole number of pixels wide, in the color around its columns', async () => {
@@ -484,7 +481,7 @@ suite('App at a scale of 125%', () => {
   });
 
   test('rounds the end of the scrollbar of the shortcuts of the commander, the longest, as their window rounds its corner once the app has a radius, painting none of it past the corner, as a thumb stood square past the corner where the side of the shortcuts fell between pixels', async () => {
-    await rounded(page);
+    await rounded(page, '12px');
     await page.keyboard.press('F1');
     const pane = page.locator('.shortcuts-pane');
     await pane.waitFor();
@@ -512,14 +509,22 @@ suite('App at a scale of 125%', () => {
         const end = parseFloat(
           getComputedStyle(element).getPropertyValue('--scrollbar-round-end'),
         );
+        const space = parseFloat(
+          getComputedStyle(element.parentElement ?? element).paddingRight,
+        );
+        const edge =
+          Math.floor(line * devicePixelRatio + 0.001) / devicePixelRatio +
+          space;
         const { right, bottom } = window.getBoundingClientRect();
         return {
           right,
           bottom,
+          edge,
           end,
-          rounded:
-            parseFloat(style.borderBottomRightRadius) -
-            Math.floor(line * devicePixelRatio + 0.001) / devicePixelRatio,
+          rounded: Math.max(
+            0,
+            parseFloat(style.borderBottomRightRadius) - edge,
+          ),
         };
       });
       assert.ok(corner, 'the shortcuts are in no window');
@@ -533,8 +538,8 @@ suite('App at a scale of 125%', () => {
       ]);
       const seen = JSON.stringify({ box, corner, within, past });
       assert.ok(
-        Math.abs(box.left + box.width - corner.right) < 1 &&
-          Math.abs(box.top + box.height - corner.bottom) < 1,
+        Math.abs(box.left + box.width - (corner.right - corner.edge)) < 1 &&
+          Math.abs(box.top + box.height - (corner.bottom - corner.edge)) < 1,
         seen,
       );
       assert.ok(corner.rounded > 0, seen);

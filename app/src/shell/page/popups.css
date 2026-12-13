@@ -34,6 +34,7 @@
   box-sizing: border-box;
   width: min(600px, 100%);
   max-height: 100%;
+  padding: var(--popup-line);
   color: var(--color-foreground);
   background: var(--color-panel-background);
   position: relative;
@@ -61,13 +62,15 @@
 
 .open-with-path {
   min-width: 0;
-  padding: 12px 16px 0;
+  padding: var(--bar-space) var(--bar-space) 0;
+  line-height: var(--row-line-height);
 }
 
 .menu.open-with-menu {
   position: static;
   width: auto;
   min-width: 0;
+  padding: 0 var(--bar-space) var(--bar-space);
   background: transparent;
   border: none;
   box-shadow: none;
@@ -89,8 +92,8 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  padding: 12px 16px 16px;
+  padding: 0 var(--bar-space) var(--bar-space);
+  line-height: var(--row-line-height);
 }
 
 .about-name {
@@ -104,29 +107,29 @@
 .confirm-body {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 12px 16px 16px;
+  gap: var(--bar-space);
+  padding: var(--bar-space);
+  line-height: var(--row-line-height);
 }
 
 .confirm-question {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--bar-space);
 }
 
 .confirm-buttons {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-}
-
-.about-copy {
-  margin-top: 8px;
+  gap: var(--bar-space);
 }
 
 .about-copy,
 .confirm-button {
-  padding: 4px 12px;
+  box-sizing: border-box;
+  height: var(--row-line-height);
+  padding: 0 var(--bar-space);
+  line-height: var(--row-line-height);
   color: inherit;
   background: var(--color-background);
   border: none;
@@ -144,15 +147,27 @@
   background: var(--color-focus);
 }
 
-.confirm-buttons:has(:focus-visible) .default:not(:focus-visible) {
+[data-tabbing]
+  .confirm-buttons:has(:focus-visible)
+  .default:not(:focus-visible) {
   color: inherit;
   background: var(--color-background);
 }
 
-.about-copy:focus-visible,
-.confirm-button:focus-visible {
+[data-tabbing] .about-copy:focus-visible,
+[data-tabbing]
+  .confirm-button:not([aria-selected='true']):not([aria-checked='true']):not(
+    [aria-pressed='true']
+  ):not(.change-flag-set):focus-visible {
   color: inherit;
   background: var(--selection-background);
+}
+
+[data-tabbing] .confirm-button[aria-selected='true']:focus-visible,
+[data-tabbing] .confirm-button[aria-checked='true']:focus-visible,
+[data-tabbing] .confirm-button[aria-pressed='true']:focus-visible,
+[data-tabbing] .confirm-button.change-flag-set:focus-visible {
+  outline-color: var(--color-focus-foreground);
 }
 
 .shortcuts-title {
@@ -160,7 +175,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 4px 4px 16px;
+  height: var(--row-line-height);
+  padding: 0 0 0 var(--bar-space);
+  line-height: var(--row-line-height);
   font-weight: bold;
   --button-background: var(--color-background);
   background: var(--color-background);
@@ -175,21 +192,17 @@
 
 .prompt-input {
   box-sizing: border-box;
-  height: 28px;
+  height: var(--field-height);
   font-family: var(--font-family);
   font-size: var(--font-size);
-  line-height: var(--text-row-height);
+  line-height: var(--row-line-height);
   margin: 0;
-  padding: 0 8px;
+  padding: 0;
   color: var(--color-foreground);
   background: var(--color-background);
-  border: 1px solid var(--color-border);
+  border: none;
   border-radius: var(--radius);
   outline: none;
-}
-
-.prompt-input:focus {
-  border-color: var(--color-focus);
 }
 
 .prompt-label {
@@ -215,7 +228,7 @@
 .progress-counts {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--bar-space);
   font-variant-numeric: tabular-nums;
 }
 

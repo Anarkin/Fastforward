@@ -7,6 +7,10 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.viewer-columns > .column {
+  --column-line: 0px;
+}
+
 .viewer-preview ~ .scrollbar-marks {
   position-anchor: --markdown-preview;
   top: calc(anchor(top) + var(--scrollbar-size));

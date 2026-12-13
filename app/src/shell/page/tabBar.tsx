@@ -2,7 +2,6 @@ import { labelled, labelTip, tip } from '../../lib/page/tips';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type TabInfo } from '../shared/protocol';
 import { AddIcon, CloseIcon, ShieldIcon, ToolIcon } from '../../lib/page/icons';
-import { titleBarHeight } from '../shared/titleBar';
 import { shellKeymap } from '../shared/keymap';
 import { clicked } from '../../lib/shared/keymap';
 import { strings } from '../../lib/shared/strings';
@@ -20,7 +19,6 @@ import { TaskbarBadge } from './taskbarBadge';
 function tabContent(tab: TabInfo, onClose?: () => void): React.ReactNode[] {
   if (tab.pinned === true) {
     return [
-      <span key="divider" className="tab-divider" />,
       <ToolIcon key="icon" tool={tab.tool} />,
       tab.unsaved === true && (
         <span key="unsaved" className="tab-unsaved">
@@ -30,7 +28,6 @@ function tabContent(tab: TabInfo, onClose?: () => void): React.ReactNode[] {
     ];
   }
   return [
-    <span key="divider" className="tab-divider" />,
     <ToolIcon key="icon" tool={tab.tool} />,
     <span key="name" className="tab-name">
       {tab.name}
@@ -186,7 +183,6 @@ export function TabBar({ menu }: { menu?: React.ReactNode }) {
     <nav
       className={tears && windows.length > 0 ? 'tabs tearing' : 'tabs'}
       ref={bar}
-      style={{ minHeight: titleBarHeight }}
     >
       {menu}
       <TaskbarBadge />

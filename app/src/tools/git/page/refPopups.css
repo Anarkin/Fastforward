@@ -1,7 +1,7 @@
 .ref-option {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--bar-space);
 }
 
 .ref-option.disabled {
@@ -11,19 +11,19 @@
 .ref-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--bar-space);
 }
 
 .ref-checks {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--bar-space);
 }
 
 .prompt-input.tag-message {
   height: 6lh;
   max-height: 30vh;
-  padding: 6px 8px;
+  padding: 0;
   overflow-y: auto;
   font-family: var(--monospace-font-family);
   font-size: var(--monospace-font-size);

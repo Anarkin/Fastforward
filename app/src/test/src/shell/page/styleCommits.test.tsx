@@ -101,7 +101,7 @@ suite('Style', () => {
     );
   });
 
-  test('draws no lines between the commits of the commit column, so its lines fall on those of the other columns, and keeps the line under its title, as the other columns have it', () => {
+  test('draws no lines between the commits of the commit column, so its lines fall on those of the other columns, nor under its title, as the other columns have none', () => {
     const column = rendered(
       renderedBy(Column, {
         start: <NavButtonsShown />,
@@ -121,7 +121,7 @@ suite('Style', () => {
       columnTitle(<ColumnShown start={null} />),
     ]) {
       looks(title, {
-        'border-bottom': '1px solid var(--color-border)',
+        'border-bottom': 'none',
         'border-bottom-color': undefined,
       });
     }

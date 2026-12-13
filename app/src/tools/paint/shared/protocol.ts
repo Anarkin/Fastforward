@@ -11,6 +11,7 @@ import {
   type Schema,
 } from '../../../lib/shared/schema';
 import { paintObjectsSchema, type PaintObject } from './objects';
+import { paintPrefsSchema, type PaintPrefs } from './prefs';
 
 export const viewVersion = 1;
 
@@ -70,6 +71,7 @@ export const paintToHostDecoder = tagged(
     bytes: optional(bytesSchema),
   }),
   typed('setRealSize', { realSize: flag() }),
+  typed('setPrefs', { prefs: paintPrefsSchema }),
 );
 
 export type PaintToHost = Decoded<typeof paintToHostDecoder>;
@@ -89,6 +91,7 @@ export interface PaintedView {
 
 export type PaintToWebview =
   | { readonly type: 'settings'; readonly realSize: boolean }
+  | { readonly type: 'prefs'; readonly prefs: PaintPrefs }
   | {
       readonly type: 'show';
       readonly tab: string;

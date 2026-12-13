@@ -2,6 +2,10 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.compare-columns > .column {
+  --column-line: 0px;
+}
+
 .compare-versions {
   position: absolute;
   inset: var(--title-above) 0 var(--title-below);
@@ -52,7 +56,7 @@
 }
 
 .compared-path {
-  gap: var(--text-advance);
+  gap: var(--bar-space);
 }
 
 .compared-note {

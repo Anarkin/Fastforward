@@ -44,7 +44,9 @@ const sideBar = async () => {
       header: header.getBoundingClientRect().bottom,
       rows: row.getBoundingClientRect().right,
       right: edge.right - line,
-      bottom: bar.getBoundingClientRect().top,
+      bottom:
+        bar.getBoundingClientRect().top -
+        (parseFloat(getComputedStyle(bar).marginTop) || 0),
       atEnd: rows.scrollTop + rows.clientHeight >= rows.scrollHeight - 1,
     };
   });

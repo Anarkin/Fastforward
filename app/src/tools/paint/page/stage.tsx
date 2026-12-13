@@ -41,10 +41,9 @@ export function PaintStage({
   const cached = useCachedBlob(url);
   const pixelRatio = usePixelRatio();
   const tool = usePaint((state) => state.tool);
-  const color = usePaint((state) => state.color);
-  const strokeWidth = usePaint((state) => state.strokeWidth);
-  const font = usePaint((state) => state.font);
-  const fontSizeEm = usePaint((state) => state.fontSizeEm);
+  const pencil = usePaint((state) => state.pencil);
+  const text = usePaint((state) => state.text);
+  const rectangle = usePaint((state) => state.rectangle);
   const objects = usePaint(currentTabObjects);
   const selectedId = usePaint((state) => state.tabs.get(tab)?.selectedId);
   const editingTextId = usePaint((state) => state.tabs.get(tab)?.editingTextId);
@@ -330,10 +329,9 @@ export function PaintStage({
     tab,
     size,
     tool,
-    color,
-    strokeWidth,
-    font,
-    fontSizeEm,
+    pencil,
+    text,
+    rectangle,
     objects,
     currentObjects: () => objectsRef.current,
     selectedObject,

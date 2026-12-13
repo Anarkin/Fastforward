@@ -262,7 +262,7 @@
 .large-diff {
   display: flex;
   align-items: center;
-  gap: calc(10 * var(--zoomed-pixel));
+  gap: calc(4 * var(--zoomed-pixel));
   box-sizing: border-box;
   height: 100%;
   padding: 0 calc(8 * var(--zoomed-pixel));

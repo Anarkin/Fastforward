@@ -1,10 +1,14 @@
 .notices {
-  --notices-gap: 16px;
+  --notices-gap: calc(var(--gutter-width) + var(--bar-space));
   --notices-shadow: 44px;
+  --notices-side-shadow: 32px;
   position: fixed;
   top: anchor(--tool-area top, 0px);
   left: 0;
-  right: 0;
+  right: calc(
+    anchor(--notices right, var(--gutter-width)) + var(--bar-space) -
+      var(--notices-side-shadow)
+  );
   bottom: calc(
     anchor(--notices top, 0px) + var(--notices-gap) - var(--notices-shadow)
   );
@@ -14,8 +18,8 @@
   flex-direction: column;
   justify-content: safe flex-end;
   align-items: flex-end;
-  gap: 8px;
-  padding: 20px 32px var(--notices-shadow);
+  gap: var(--bar-space);
+  padding: 20px var(--notices-side-shadow) var(--notices-shadow);
   overflow-y: auto;
   scrollbar-width: none;
   pointer-events: none;
@@ -23,7 +27,7 @@
 
 .card.notice {
   padding: var(--card-edge) var(--card-edge) var(--card-edge)
-    calc(var(--card-edge) + 8px);
+    calc(var(--card-edge) + var(--bar-space));
   pointer-events: auto;
 }
 

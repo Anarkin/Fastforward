@@ -2,12 +2,12 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px 12px;
+  gap: var(--bar-space);
 }
 
 .clone-folder {
   display: flex;
-  gap: 8px;
+  gap: var(--bar-space);
   min-width: 0;
 }
 
@@ -27,7 +27,7 @@
 .clone-running {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--bar-space);
 }
 
 .clone-phase {

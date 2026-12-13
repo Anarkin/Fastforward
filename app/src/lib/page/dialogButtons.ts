@@ -1,6 +1,7 @@
 import { keymap } from './keymap';
 import { nextMenuItem } from './menuControls';
 import { keyPressed } from './shortcuts';
+import { setTabbing } from './tabbing';
 
 export function moveBetweenButtons(
   event: Parameters<typeof keyPressed>[1] & {
@@ -26,6 +27,7 @@ export function moveBetweenButtons(
   );
   if (next !== undefined) {
     event.preventDefault();
+    setTabbing(event.currentTarget.ownerDocument, true);
     buttons[next].focus();
   }
 }

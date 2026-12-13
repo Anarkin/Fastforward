@@ -515,34 +515,36 @@ export function ChangeFilesList({
                 onMouseDown={() => selectChangeItem(file.relative)}
               >
                 <div className="change-cell change-cell-left">
-                  <div className="change-order-buttons">
-                    <button
-                      type="button"
-                      className="change-order-button"
-                      disabled={disabled || index === 0}
-                      aria-label={commander.changeMoveUp}
-                      {...tip(commander.changeMoveUp)}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        reorderChangeItem(index, index - 1);
-                      }}
-                    >
-                      {strings.symbols.moveUp}
-                    </button>
-                    <button
-                      type="button"
-                      className="change-order-button"
-                      disabled={disabled || index === items.length - 1}
-                      aria-label={commander.changeMoveDown}
-                      {...tip(commander.changeMoveDown)}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        reorderChangeItem(index, index + 1);
-                      }}
-                    >
-                      {strings.symbols.moveDown}
-                    </button>
-                  </div>
+                  {(activeTab === 'rename' || activeTab === 'dates') && (
+                    <div className="change-order-buttons">
+                      <button
+                        type="button"
+                        className="change-order-button"
+                        disabled={disabled || index === 0}
+                        aria-label={commander.changeMoveUp}
+                        {...tip(commander.changeMoveUp)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          reorderChangeItem(index, index - 1);
+                        }}
+                      >
+                        {strings.symbols.moveUp}
+                      </button>
+                      <button
+                        type="button"
+                        className="change-order-button"
+                        disabled={disabled || index === items.length - 1}
+                        aria-label={commander.changeMoveDown}
+                        {...tip(commander.changeMoveDown)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          reorderChangeItem(index, index + 1);
+                        }}
+                      >
+                        {strings.symbols.moveDown}
+                      </button>
+                    </div>
+                  )}
                   <RelativeName
                     relative={file.relative}
                     name={file.name}

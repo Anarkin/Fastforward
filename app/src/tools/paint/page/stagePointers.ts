@@ -9,12 +9,12 @@ import {
   normalizeRect,
   resizeBox,
   type BoxObject,
-  type PaintFont,
   type PaintObject,
   type PaintToolKind,
   type PencilObject,
   type ResizeHandle,
 } from '../shared/objects';
+import type { PaintStrokePrefs, PaintTextPrefs } from '../shared/prefs';
 import { paintKeymap } from './keymap';
 import { fitBoxSize, resolveFontSpec } from './render';
 import { createPaintObjectId } from './store';
@@ -63,10 +63,9 @@ export interface StagePointerContext {
   readonly tab: string;
   readonly size: Size | undefined;
   readonly tool: PaintToolKind;
-  readonly color: string;
-  readonly strokeWidth: number;
-  readonly font: PaintFont;
-  readonly fontSizeEm: number;
+  readonly pencil: PaintStrokePrefs;
+  readonly text: PaintTextPrefs;
+  readonly rectangle: PaintStrokePrefs;
   readonly objects: readonly PaintObject[];
   readonly currentObjects: () => readonly PaintObject[];
   readonly selectedObject: PaintObject | undefined;
@@ -232,6 +231,7 @@ export function handleStagePointerDown(
     event.preventDefault();
     event.stopPropagation();
     ctx.endEditText();
+    ctx.selectObject(undefined);
     ctx.onFocusSurface();
     return;
   }
@@ -373,8 +373,8 @@ export function handleStagePointerDown(
     const buildStroke = (): PencilObject => ({
       id,
       type: 'pencil',
-      color: ctx.color,
-      width: ctx.strokeWidth,
+      color: ctx.pencil.color,
+      width: ctx.pencil.strokeWidth,
       x: originX,
       y: originY,
       points,
@@ -428,15 +428,15 @@ export function handleStagePointerDown(
         currentBox = {
           id,
           type: 'box',
-          color: ctx.color,
-          borderWidth: ctx.strokeWidth,
+          color: ctx.rectangle.color,
+          borderWidth: ctx.rectangle.strokeWidth,
           x: rect.left,
           y: rect.top,
           width: Math.max(1, rect.width),
           height: Math.max(1, rect.height),
           text: '',
-          font: ctx.font,
-          fontSizeEm: ctx.fontSizeEm,
+          font: ctx.text.font,
+          fontSizeEm: ctx.text.fontSizeEm,
         };
         ctx.setDraft(currentBox);
       },
@@ -444,12 +444,15 @@ export function handleStagePointerDown(
         ctx.setDraft(undefined);
         if (currentBox !== undefined) {
           ctx.addObject(currentBox, { tab: dragTab });
+        } else {
+          ctx.selectObject(undefined);
         }
       },
     );
     return;
   }
 
+  const hadSelection = ctx.selectedObject !== undefined;
   const startClientX = event.clientX;
   const startClientY = event.clientY;
   const anchor = { x: Math.round(start.x), y: Math.round(start.y) };
@@ -475,7 +478,11 @@ export function handleStagePointerDown(
     },
     () => {
       ctx.setTextDraftRect(undefined);
-      const spec = resolveFontSpec(ctx.font, ctx.fontSizeEm);
+      if (hadSelection && draggedRect === undefined) {
+        ctx.selectObject(undefined);
+        return;
+      }
+      const spec = resolveFontSpec(ctx.text.font, ctx.text.fontSizeEm);
       const fixedRect =
         draggedRect !== undefined && draggedRect.width >= minTextDragWidthPx
           ? draggedRect
@@ -483,7 +490,7 @@ export function handleStagePointerDown(
       const box: BoxObject = {
         id: createPaintObjectId(),
         type: 'box',
-        color: ctx.color,
+        color: ctx.text.color,
         borderWidth: 0,
         x: fixedRect !== undefined ? fixedRect.left : anchor.x,
         y: fixedRect !== undefined ? fixedRect.top : anchor.y,
@@ -496,8 +503,8 @@ export function handleStagePointerDown(
             ? Math.max(spec.lineHeightPx, fixedRect.height)
             : spec.lineHeightPx,
         text: '',
-        font: ctx.font,
-        fontSizeEm: ctx.fontSizeEm,
+        font: ctx.text.font,
+        fontSizeEm: ctx.text.fontSizeEm,
         autoWidth: fixedRect === undefined,
       };
       ctx.addObject(box, { editText: true, tab: dragTab });

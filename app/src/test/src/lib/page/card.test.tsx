@@ -97,7 +97,7 @@ suite('The card a tooltip and a notice are drawn as', () => {
     }
   });
 
-  test('gives a tooltip the corners, the shadow and the edge of a notice, its lines a line of monospace tall as the rows of the app are, its words 8 pixels in from its sides, edged by the inset shadow of every popup rather than a border, which Chromium rounds and shifts the words by, on a ground of its own in the theme, the gray of the row of a path unless set, which its edge sets apart from that row', () => {
+  test('gives a tooltip the corners, the shadow and the edge of a notice, its lines a row of the app tall, its words spaced in by the bar space from its edge, edged by the inset shadow of every popup rather than a border, which Chromium rounds and shifts the words by, on a ground of its own in the theme, the gray of the row of a path unless set, which its edge sets apart from that row', () => {
     const card = withClass(rendered(tip), 'card');
     const notice = withClass(rendered(<NoticesShown />), 'notice');
     for (const property of [
@@ -116,7 +116,7 @@ suite('The card a tooltip and a notice are drawn as', () => {
       assert.ok(cascaded(card, property) !== undefined, property);
     }
     looks(card, {
-      padding: 'var(--card-edge) calc(var(--card-edge) + 8px)',
+      padding: 'var(--card-edge) calc(var(--card-edge) + var(--bar-space))',
       'align-items': 'center',
       'line-height': 'var(--card-line)',
       '--card-edge': 'var(--popup-edge)',

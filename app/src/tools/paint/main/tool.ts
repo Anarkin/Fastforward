@@ -1,7 +1,5 @@
 import * as path from 'node:path';
-import { reasonOf } from '../../../lib/main/reasons';
 import { timestampFileName, timestampStem } from '../../../lib/main/saveFolder';
-import { maxImageSize } from '../../../lib/shared/images';
 import { isPaintFile } from '../../../lib/shared/paintFiles';
 import { strings } from '../../../lib/shared/strings';
 import {
@@ -14,15 +12,15 @@ import {
   type Tool,
   type ToolUnsaved,
 } from '../../../shell/main/toolContract';
+import {
+  paintPrefsSchema,
+  readPaintPrefs,
+  type PaintPrefs,
+} from '../shared/prefs';
 import { paintToHostDecoder, viewVersion } from '../shared/protocol';
 import { clipboardImageDigest, copyTabImage, pasteIntoTab } from './clipboard';
+import { postTabPainting, servePaintedImage, ServedBaseCache } from './images';
 import {
-  keepDirtyPainting,
-  servePaintedImage,
-  ServedBaseCache,
-} from './images';
-import {
-  defaultStatFile,
   saveInPlace,
   saveToFolder,
   saveUnsavedNow,
@@ -33,6 +31,8 @@ import {
 import { PaintSessions } from './sessions';
 
 export type { PaintAccess } from './saving';
+
+const prefsKey = 'prefs';
 
 function inQueue<K, T>(
   queues: {
@@ -82,6 +82,15 @@ export class PaintTool implements Tool {
 
   ready(page: Page): void {
     this.postSettings(page);
+    const prefs = this.savedPrefs();
+    if (prefs !== undefined) {
+      postTool.paint(page, { type: 'prefs', prefs });
+    }
+  }
+
+  private savedPrefs(): PaintPrefs | undefined {
+    const raw = this.access.store?.get(prefsKey);
+    return raw === undefined ? undefined : readPaintPrefs(raw);
   }
 
   private paintTabOf(tabId: string): Tab | undefined {
@@ -205,213 +214,28 @@ export class PaintTool implements Tool {
     await this.postPainting(page, tab.id);
   }
 
-  private bumpRevision(tabId: string): number {
-    const next = (this.revisions.get(tabId) ?? 0) + 1;
-    this.revisions.set(tabId, next);
-    return next;
-  }
-
-  private keepDirtyPainting(
-    page: Page,
-    tabId: string,
-    file: string,
-    hidden: readonly boolean[],
-    externalTag: string,
-    fromWatch: boolean,
-  ): boolean {
-    return keepDirtyPainting({
-      shell: this.shell,
-      sessions: this.sessions,
-      revisions: this.revisions,
-      lastVersions: this.lastVersions,
-      page,
-      tabId,
-      file,
-      hidden,
-      externalTag,
-      fromWatch,
-    });
-  }
-
-  private async postPainting(
+  private postPainting(
     page: Page,
     tabId: string,
     refresh = false,
     fromWatch = false,
   ): Promise<void> {
-    const capture = this.captures.get(tabId);
-    if (capture !== undefined) {
-      const file = this.captureDisplayPath(capture);
-      const revision = this.revisions.get(tabId) ?? 0;
-      if (this.shown.get(page) !== tabId) {
-        return;
-      }
-      const session = this.sessions.get(tabId);
-      const version =
-        session?.baseVersion ??
-        `capture:${revision}:${capture.bytes.byteLength}`;
-      this.lastVersions.set(tabId, version);
-      postTool.paint(page, {
-        type: 'painting',
-        tab: tabId,
-        file,
-        unsaved: true,
-        size: capture.bytes.byteLength,
-        version,
-        objects: session?.objects ?? [],
-        revision: session?.revision ?? 0,
-        savedRevision: session?.savedRevision ?? 0,
-      });
-      return;
-    }
-    const tab = this.paintTabOf(tabId);
-    const file = tab?.root;
-    if (file === undefined) {
-      return;
-    }
-    const revision =
-      refresh && !this.sessions.isDirty(tabId)
-        ? this.bumpRevision(tabId)
-        : (this.revisions.get(tabId) ?? 0);
-    const hiddenPromise =
-      this.access.hiddenParts?.(file).catch(() => []) ?? Promise.resolve([]);
-    if (!isPaintFile(file)) {
-      const hidden = await hiddenPromise;
-      if (this.shown.get(page) === tabId) {
-        postTool.paint(page, {
-          type: 'painting',
-          tab: tabId,
-          file,
-          hidden,
-          error: strings.paint.unsupportedFormat(file),
-        });
-      }
-      return;
-    }
-    const statFile = this.access.statFile ?? defaultStatFile;
-    try {
-      const [stats, hidden] = await Promise.all([
-        statFile(file),
-        hiddenPromise,
-      ]);
-      if (this.shown.get(page) !== tabId) {
-        return;
-      }
-      if (!stats.isFile) {
-        if (
-          this.keepDirtyPainting(
-            page,
-            tabId,
-            file,
-            hidden,
-            'not-file',
-            fromWatch,
-          )
-        ) {
-          return;
-        }
-        postTool.paint(page, {
-          type: 'painting',
-          tab: tabId,
-          file,
-          hidden,
-          error: strings.editor.folder(file),
-        });
-        return;
-      }
-      if (stats.size > maxImageSize) {
-        if (
-          this.keepDirtyPainting(
-            page,
-            tabId,
-            file,
-            hidden,
-            `too-large:${stats.size}`,
-            fromWatch,
-          )
-        ) {
-          return;
-        }
-        postTool.paint(page, {
-          type: 'painting',
-          tab: tabId,
-          file,
-          size: stats.size,
-          hidden,
-          error: strings.paint.tooLarge(file, maxImageSize / 1024 / 1024),
-        });
-        return;
-      }
-      const existing = this.sessions.get(tabId);
-      if (fromWatch && existing !== undefined) {
-        if (
-          existing.lastSavedVersion !== undefined &&
-          stats.version === existing.lastSavedVersion
-        ) {
-          return;
-        }
-        if (this.sessions.isDirty(tabId)) {
-          if (existing.warnedExternalVersion !== stats.version) {
-            existing.warnedExternalVersion = stats.version;
-            this.shell.notice(page, {
-              level: 'info',
-              message: strings.editor.changedOutside(file),
-            });
-          }
-          return;
-        }
-        this.servedBases.delete(tabId);
-        this.sessions.delete(tabId);
-      } else if (refresh && !this.sessions.isDirty(tabId)) {
-        this.servedBases.delete(tabId);
-        this.sessions.delete(tabId);
-      }
-      const session = this.sessions.get(tabId);
-      const version =
-        session !== undefined &&
-        (session.baseBytes !== undefined || this.sessions.isDirty(tabId)) &&
-        session.baseVersion !== undefined
-          ? session.baseVersion
-          : `${stats.version}:${revision}`;
-      if (session !== undefined && session.baseVersion === undefined) {
-        session.baseVersion = version;
-      }
-      this.lastVersions.set(tabId, version);
-      postTool.paint(page, {
-        type: 'painting',
-        tab: tabId,
-        file,
-        size: session?.savedSize ?? stats.size,
-        version,
-        hidden,
-        objects: session?.objects ?? [],
-        revision: session?.revision ?? 0,
-        savedRevision: session?.savedRevision ?? 0,
-      });
-    } catch (error) {
-      const hidden = await hiddenPromise;
-      if (this.shown.get(page) === tabId) {
-        if (
-          this.keepDirtyPainting(
-            page,
-            tabId,
-            file,
-            hidden,
-            'unreadable',
-            fromWatch,
-          )
-        ) {
-          return;
-        }
-        postTool.paint(page, {
-          type: 'painting',
-          tab: tabId,
-          file,
-          hidden,
-          error: strings.paint.couldNotRead(file, reasonOf(error)),
-        });
-      }
-    }
+    return postTabPainting({
+      access: this.access,
+      shell: this.shell,
+      shown: this.shown,
+      captures: this.captures,
+      sessions: this.sessions,
+      servedBases: this.servedBases,
+      revisions: this.revisions,
+      lastVersions: this.lastVersions,
+      paintTabOf: (id) => this.paintTabOf(id),
+      captureDisplayPath: (capture) => this.captureDisplayPath(capture),
+      page,
+      tabId,
+      refresh,
+      fromWatch,
+    });
   }
 
   private watchFile(tabId: string, file: string): void {
@@ -483,6 +307,18 @@ export class PaintTool implements Tool {
   async receive(page: Page, raw: unknown): Promise<void> {
     const message = paintToHostDecoder.decode(raw);
     if (message === undefined) {
+      return;
+    }
+    if (message.type === 'setPrefs') {
+      for (const each of this.shell.pages()) {
+        if (each !== page) {
+          postTool.paint(each, { type: 'prefs', prefs: message.prefs });
+        }
+      }
+      await this.access.store?.update(
+        prefsKey,
+        paintPrefsSchema.encode(message.prefs),
+      );
       return;
     }
     if (message.type === 'setRealSize') {

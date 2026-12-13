@@ -42,22 +42,6 @@ import { useHttp, useHttpActions } from './store';
 
 const responseModes: readonly ViewMode[] = ['hex', 'text', 'preview'];
 
-function statusToneClass(status: number): string {
-  if (status >= 200 && status < 300) {
-    return 'http-status-ok';
-  }
-  if (status >= 300 && status < 400) {
-    return 'http-status-redirect';
-  }
-  if (status >= 400 && status < 500) {
-    return 'http-status-client';
-  }
-  if (status >= 500) {
-    return 'http-status-server';
-  }
-  return '';
-}
-
 function ResponseHeadersPane({
   response,
 }: {
@@ -515,7 +499,13 @@ export function ResponseColumn() {
         </Toolbar>
       </header>
 
-      <div className="http-column-bar http-response-bar search-area">
+      <div
+        className={
+          response?.truncated && rightSection === 'body'
+            ? 'http-column-bar http-response-bar'
+            : 'http-column-bar http-response-bar search-area'
+        }
+      >
         <Toolbar role="tablist" aria-label={strings.http.tabs.response}>
           <button
             type="button"
@@ -547,11 +537,7 @@ export function ResponseColumn() {
           </button>
         </Toolbar>
         <div
-          className={
-            !sending && response !== undefined
-              ? `http-response-meta ${statusToneClass(response.status)}`
-              : 'http-response-meta'
-          }
+          className="http-response-meta"
           role={sending ? 'status' : undefined}
         >
           {sending ? (
@@ -595,20 +581,6 @@ export function ResponseColumn() {
         </div>
       </div>
 
-      {responseFinding &&
-        response !== undefined &&
-        rightSection === 'body' &&
-        mode !== 'preview' && (
-          <ViewerFindBar
-            searched={findHook}
-            inPdf={false}
-            proportional={false}
-            input={findInput}
-            focusName="response-find"
-            onClose={closeFind}
-          />
-        )}
-
       {error !== undefined && (
         <div className="column-body http-pane-body">
           <div className="error-message">{error}</div>
@@ -624,11 +596,21 @@ export function ResponseColumn() {
       {response !== undefined && rightSection === 'body' && (
         <>
           {response.truncated && (
-            <div className="http-banner">
+            <div className="http-banner search-area">
               <span className="http-banner-text">
                 {strings.http.response.truncated}
               </span>
             </div>
+          )}
+          {responseFinding && mode !== 'preview' && (
+            <ViewerFindBar
+              searched={findHook}
+              inPdf={false}
+              proportional={false}
+              input={findInput}
+              focusName="response-find"
+              onClose={closeFind}
+            />
           )}
           {showsImage && tab !== undefined ? (
             <div className="column-body http-pane-body">

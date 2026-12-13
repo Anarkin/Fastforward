@@ -194,6 +194,7 @@ suite(
       });
       while ((await paintTabs.count()) > 0) {
         const before = await paintTabs.count();
+        await paintTabs.first().hover();
         await paintTabs.first().locator('.tab-close').click();
         await waitFor(
           async () =>
@@ -711,6 +712,7 @@ suite(
       const paintTab = page.locator('.tabs [role="tab"]', {
         has: page.locator('.tool-paint'),
       });
+      await paintTab.hover();
       await paintTab.locator('.tab-close').click();
       const saveDialog = page.getByRole('dialog');
       await saveDialog.waitFor();

@@ -270,7 +270,7 @@ export function createCanvasStore(
         switch (message.type) {
           case 'show':
             tabs.showing(message.tab, leaving);
-            set({ tab: message.tab, file: message.file });
+            set({ tab: message.tab, file: message.file, placing: undefined });
             break;
           case 'hide':
             set({ ...hidden, placing: undefined });
@@ -301,7 +301,7 @@ export function createCanvasStore(
             break;
           case 'closed': {
             if (get().tab === message.tab) {
-              set(hidden);
+              set({ ...hidden, placing: undefined });
             }
             tabs.closed(message.tab);
             break;

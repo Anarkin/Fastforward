@@ -17,9 +17,11 @@ import {
   looks,
   looksAlike,
   bodyVariable,
+  lengthOf,
   layer,
   hovered,
   focused,
+  unwrapped,
 } from './stylesheetFixtures';
 import { popupOf, scrollbarCover } from '../../../helpers/styleMarkup';
 import { allWithClass, rendered, withClass } from '../../../helpers/markup';
@@ -92,7 +94,7 @@ suite('Style', () => {
     looks(withClass(menu, 'menu-item', 'has-submenu'), { gap: undefined });
     const arrow = withClass(menu, 'submenu-arrow');
     looks(arrow, { 'margin-left': 'auto' });
-    assert.ok(parseFloat(cascaded(arrow, 'padding-left') ?? '') > 0);
+    assert.ok(lengthOf(cascaded(arrow, 'padding-left')) > 0);
   });
 
   test('draws the line between groups of a menu as a border, which Chromium keeps a whole number of screen pixels thick wherever it falls, as a box a pixel tall came out one or two thick at 125%, in a gap one item tall, so the items of a menu stay on whole rows level with those of its submenus', () => {
@@ -148,7 +150,7 @@ suite('Style', () => {
     looks(remove, {
       position: 'absolute',
       top: '0',
-      right: '2px',
+      right: '0',
       width: 'var(--menu-item-height)',
       height: 'var(--menu-item-height)',
       visibility: 'hidden',
@@ -161,7 +163,7 @@ suite('Style', () => {
     );
     looks(remove, { background: 'var(--hover-background)' }, hovered);
     looks(withClass(menu, 'menu-item'), {
-      'padding-right': 'calc(var(--menu-item-height) + 12px)',
+      'padding-right': 'calc(var(--menu-item-height) + var(--bar-space))',
     });
   });
 
@@ -191,32 +193,34 @@ suite('Style', () => {
     });
   });
 
-  test("stands the filter of a filtered menu atop it as it scrolls, two items tall with the room of the menu's padding above and below its box, the edge of the menu a border outside it that it cannot cover", () => {
-    looks(
-      withClass(
-        rendered(
-          <div className="menu filtered-menu">
-            <SearchBar
-              font="proportional"
-              compact
-              query=""
-              options={plainSearch}
-              found={{ current: 0, matches: 0 }}
-              onQuery={noop}
-              onOptions={noop}
-            />
-          </div>,
-        ),
-        'search-bar',
-      ),
-      {
-        position: 'sticky',
-        top: '0',
-        height: 'var(--menu-search-height)',
-        padding: '4px 0',
-        background: 'var(--color-panel-background)',
-      },
+  test("stands the filter of a filtered menu atop it as it scrolls, its box one item tall with the room of the menu's padding above it and none below, the edge of the menu a border outside it that it cannot cover", () => {
+    const menu = rendered(
+      <div className="menu filtered-menu">
+        <SearchBar
+          font="proportional"
+          compact
+          query=""
+          options={plainSearch}
+          found={{ current: 0, matches: 0 }}
+          onQuery={noop}
+          onOptions={noop}
+        />
+      </div>,
     );
+    assert.strictEqual(
+      unwrapped(cascaded(menu, '--menu-search-height')),
+      'calc(var(--menu-item-height) + var(--menu-padding))',
+    );
+    looks(withClass(menu, 'search-bar'), {
+      position: 'sticky',
+      top: '0',
+      height: 'var(--menu-search-height)',
+      padding: 'var(--menu-padding) 0 0',
+      background: 'var(--color-panel-background)',
+    });
+    looks(withClass(menu, 'search-box'), {
+      '--search-height': 'var(--menu-item-height)',
+    });
   });
 
   test('scrolls a submenu taller than the window, which lists every ref at a commit', () => {
@@ -239,7 +243,8 @@ suite('Style', () => {
       padding: 'var(--menu-padding)',
       border: 'var(--popup-line) solid var(--popup-edge-color)',
     });
-    assert.strictEqual(cascaded(submenu, '--menu-padding'), '4px');
+    assert.strictEqual(cascaded(submenu, '--menu-padding'), 'var(--space)');
+    assert.strictEqual(lengthOf(cascaded(submenu, '--menu-padding')), 4);
   });
 
   test('highlights no disabled menu item on hover, whose text would vanish in the selection color', () => {

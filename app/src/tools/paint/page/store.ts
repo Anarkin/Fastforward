@@ -96,6 +96,7 @@ export function createPaintStore(
       updateTab,
       syncTab,
       onObjectCopied: (tab) => post({ type: 'objectCopied', tab }),
+      onPrefsChanged: (prefs) => post({ type: 'setPrefs', prefs }),
       editBases,
     });
 
@@ -144,6 +145,14 @@ export function createPaintStore(
         switch (message.type) {
           case 'settings':
             set({ realSize: message.realSize });
+            break;
+          case 'prefs':
+            set({
+              tool: message.prefs.tool,
+              pencil: message.prefs.pencil,
+              text: message.prefs.text,
+              rectangle: message.prefs.rectangle,
+            });
             break;
           case 'show':
             if (leaving !== undefined && leaving !== message.tab) {
@@ -335,16 +344,25 @@ export function createPaintStore(
         };
       },
       renderActive: async (mimeType) => {
-        const { tab } = get();
+        const { tab, painting } = get();
         if (tab === undefined) {
           return undefined;
         }
         editing.finishEditing(tab);
+        const objects = currentTabObjects(get());
         const live = renderers.get(tab);
-        if (live === undefined) {
+        if (live !== undefined) {
+          return live(mimeType, objects);
+        }
+        if (painting?.version === undefined) {
           return undefined;
         }
-        return live(mimeType, currentTabObjects(get()));
+        const img = await loadImageElement(
+          paintedImageUrl(tab, painting.version),
+        );
+        return img === undefined
+          ? undefined
+          : renderSceneToBytes(img, objects, mimeType, { tab });
       },
       save: (bytes, revision, targetTab) => {
         const tab = targetTab ?? get().tab;

@@ -278,6 +278,7 @@ export function newView(
         realSize: () => settings.settings.tools.paint.realSize,
         saveRealSize: (realSize) =>
           settings.setIn('paint', 'realSize', realSize),
+        store: toolState(store, 'paint'),
         saveFolder: () => settings.settings.saveFolder || os.tmpdir(),
         saveFile: (file, bytes) => fs.promises.writeFile(file, bytes),
       }),

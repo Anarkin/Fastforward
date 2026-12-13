@@ -214,7 +214,15 @@ suite('Paint page store editing and undo/redo', () => {
       requestId: 'r42',
       bytes: renderedBytes,
     });
+    assert.strictEqual(
+      await store.getState().renderActive('image/png'),
+      renderedBytes,
+    );
     unregister();
+    assert.strictEqual(
+      await store.getState().renderActive('image/png'),
+      undefined,
+    );
   });
 
   test('avoids savedRevision collision after reload, preserves savedRevision on error, and sends assetId on image paste', () => {
@@ -267,6 +275,85 @@ suite('Paint page store editing and undo/redo', () => {
       assetId: 'asset-9',
       x: 4,
       y: 5,
+    });
+  });
+
+  test('keeps independent per-tool presets, syncs setPrefs, and allows deselecting objects without switching to Select', () => {
+    const posted: PaintToHost[] = [];
+    const store = openTab((msg) => posted.push(msg));
+
+    store.getState().setTool('pencil');
+    store.getState().setColor('#00ff00');
+    store.getState().setStrokeWidth(8);
+
+    store.getState().setTool('text');
+    store.getState().setColor('#0000ff');
+    store.getState().setFont('mono');
+    store.getState().setFontSizeEm(5);
+
+    store.getState().setTool('rectangle');
+    store.getState().setColor('#ffff00');
+    store.getState().setStrokeWidth(4);
+
+    assert.deepStrictEqual(store.getState().pencil, {
+      color: '#00ff00',
+      strokeWidth: 8,
+    });
+    assert.deepStrictEqual(store.getState().text, {
+      color: '#0000ff',
+      font: 'mono',
+      fontSizeEm: 5,
+    });
+    assert.deepStrictEqual(store.getState().rectangle, {
+      color: '#ffff00',
+      strokeWidth: 4,
+    });
+    assert.deepStrictEqual(posted.at(-1), {
+      type: 'setPrefs',
+      prefs: {
+        tool: 'rectangle',
+        pencil: { color: '#00ff00', strokeWidth: 8 },
+        text: { color: '#0000ff', font: 'mono', fontSizeEm: 5 },
+        rectangle: { color: '#ffff00', strokeWidth: 4 },
+      },
+    });
+
+    store.getState().addObject({
+      ...sampleRect,
+      color: store.getState().rectangle.color,
+      borderWidth: store.getState().rectangle.strokeWidth,
+    });
+    assert.strictEqual(store.getState().tabs.get('t1')?.selectedId, 'b1');
+    assert.strictEqual(store.getState().tool, 'rectangle');
+
+    store.getState().selectObject(undefined);
+    assert.strictEqual(store.getState().tabs.get('t1')?.selectedId, undefined);
+    assert.strictEqual(store.getState().tool, 'rectangle');
+
+    const countBeforeHostPrefs = posted.length;
+    store.getState().receive({
+      type: 'prefs',
+      prefs: {
+        tool: 'pencil',
+        pencil: { color: '#ff0000', strokeWidth: 2 },
+        text: { color: '#00ff00', font: 'sans', fontSizeEm: 3 },
+        rectangle: { color: '#0000ff', strokeWidth: 6 },
+      },
+    });
+    assert.strictEqual(posted.length, countBeforeHostPrefs);
+    assert.strictEqual(store.getState().tool, 'pencil');
+    assert.strictEqual(store.getState().pencil.strokeWidth, 2);
+
+    store.getState().selectObject('b1');
+    store.getState().setColor('#ffff00');
+    store.getState().setStrokeWidth(8);
+    assert.deepStrictEqual(store.getState().pencil, {
+      color: '#ff0000',
+      strokeWidth: 2,
+    });
+    assert.deepStrictEqual(store.getState().rectangle, {
+      color: '#ffff00',
+      strokeWidth: 8,
     });
   });
 });

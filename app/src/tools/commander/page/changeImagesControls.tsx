@@ -272,7 +272,7 @@ export function ChangeImagesControls({
       </div>
 
       <span>{commander.changeImageOptions}</span>
-      <div className="change-options-line">
+      <div className="change-checks">
         <label
           className="change-check"
           {...tip(commander.changeImageDontEnlargeTip)}

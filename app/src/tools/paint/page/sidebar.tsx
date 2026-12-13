@@ -1,4 +1,5 @@
 import { labelTip, tip } from '../../../lib/page/tips';
+import { clicked } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 import type { PaintFont, PaintToolKind } from '../shared/objects';
 import {
@@ -6,6 +7,7 @@ import {
   paintPalette,
   paintStrokeWidths,
 } from '../shared/palette';
+import { paintKeymap } from './keymap';
 import { currentTabObjects, usePaint, usePaintActions } from './store';
 
 const paintTools: readonly PaintToolKind[] = [
@@ -20,12 +22,17 @@ const paintFonts: readonly PaintFont[] = ['sans', 'mono'];
 const keepFocus = (event: React.MouseEvent<HTMLButtonElement>) =>
   event.preventDefault();
 
-export function PaintSidebar({ hasImage }: { readonly hasImage: boolean }) {
+export function PaintSidebar({
+  hasImage,
+  onFocusSurface,
+}: {
+  readonly hasImage: boolean;
+  readonly onFocusSurface?: () => void;
+}) {
   const tool = usePaint((state) => state.tool);
-  const defaultColor = usePaint((state) => state.color);
-  const defaultStrokeWidth = usePaint((state) => state.strokeWidth);
-  const defaultFont = usePaint((state) => state.font);
-  const defaultFontSizeEm = usePaint((state) => state.fontSizeEm);
+  const pencil = usePaint((state) => state.pencil);
+  const text = usePaint((state) => state.text);
+  const rectangle = usePaint((state) => state.rectangle);
   const objects = usePaint(currentTabObjects);
   const selectedId = usePaint((state) =>
     state.tab === undefined ? undefined : state.tabs.get(state.tab)?.selectedId,
@@ -35,30 +42,47 @@ export function PaintSidebar({ hasImage }: { readonly hasImage: boolean }) {
       ? undefined
       : state.tabs.get(state.tab)?.editingTextId,
   );
-  const { setTool, setColor, setStrokeWidth, setFont, setFontSizeEm } =
-    usePaintActions();
+  const {
+    setTool,
+    setColor,
+    setStrokeWidth,
+    setFont,
+    setFontSizeEm,
+    endEditText,
+    selectObject,
+  } = usePaintActions();
 
   const selectedObject =
     selectedId === undefined
       ? undefined
       : objects.find((each) => each.id === selectedId);
 
+  const toolColor =
+    tool === 'pencil'
+      ? pencil.color
+      : tool === 'text'
+        ? text.color
+        : tool === 'rectangle'
+          ? rectangle.color
+          : undefined;
   const activeColor =
     selectedObject !== undefined && selectedObject.type !== 'image'
       ? selectedObject.color
-      : defaultColor;
+      : toolColor;
   const activeStrokeWidth =
     selectedObject?.type === 'pencil'
       ? selectedObject.width
       : selectedObject?.type === 'box' && selectedObject.borderWidth > 0
         ? selectedObject.borderWidth
-        : defaultStrokeWidth;
+        : tool === 'rectangle'
+          ? rectangle.strokeWidth
+          : pencil.strokeWidth;
   const activeFont =
-    selectedObject?.type === 'box' ? selectedObject.font : defaultFont;
+    selectedObject?.type === 'box' ? selectedObject.font : text.font;
   const activeFontSizeEm =
     selectedObject?.type === 'box'
       ? selectedObject.fontSizeEm
-      : defaultFontSizeEm;
+      : text.fontSizeEm;
 
   const showStroke =
     tool === 'pencil' ||
@@ -73,7 +97,32 @@ export function PaintSidebar({ hasImage }: { readonly hasImage: boolean }) {
         editingTextId === selectedObject.id));
 
   return (
-    <aside className="paint-sidebar" aria-label={strings.paint.toolsLabel}>
+    <aside
+      className="paint-sidebar"
+      aria-label={strings.paint.toolsLabel}
+      onPointerDown={(event) => {
+        if (
+          !hasImage ||
+          clicked(paintKeymap.act, event) === undefined ||
+          (event.target instanceof Element &&
+            event.target.closest('button') !== null)
+        ) {
+          return;
+        }
+        const sidebar = event.currentTarget;
+        const rect = sidebar.getBoundingClientRect();
+        if (
+          event.clientX - rect.left >= sidebar.clientWidth ||
+          event.clientY - rect.top >= sidebar.clientHeight
+        ) {
+          return;
+        }
+        event.preventDefault();
+        endEditText();
+        selectObject(undefined);
+        onFocusSurface?.();
+      }}
+    >
       <div
         className="paint-tools"
         role="group"
@@ -98,67 +147,63 @@ export function PaintSidebar({ hasImage }: { readonly hasImage: boolean }) {
         })}
       </div>
 
-      <div className="paint-divider" />
-
-      <div
-        className="paint-grid paint-colors"
-        role="group"
-        aria-label={strings.paint.colorsLabel}
-      >
-        {paintPalette.map((swatch) => {
-          const active = activeColor.toLowerCase() === swatch.hex;
-          return (
-            <button
-              key={swatch.hex}
-              type="button"
-              className={`nav-button toggle paint-swatch${active ? ' active' : ''}`}
-              {...labelTip(strings.paint.colorTips[swatch.id])}
-              aria-pressed={active}
-              disabled={!hasImage}
-              onMouseDown={keepFocus}
-              onClick={() => setColor(swatch.hex)}
-            >
-              <span
-                className="paint-swatch-fill"
-                style={{ backgroundColor: swatch.hex }}
-              />
-            </button>
-          );
-        })}
-      </div>
+      {activeColor !== undefined && (
+        <div
+          className="paint-grid paint-colors"
+          role="group"
+          aria-label={strings.paint.colorsLabel}
+        >
+          {paintPalette.map((swatch) => {
+            const active = activeColor.toLowerCase() === swatch.hex;
+            return (
+              <button
+                key={swatch.hex}
+                type="button"
+                className={`nav-button toggle paint-swatch${active ? ' active' : ''}`}
+                {...labelTip(strings.paint.colorTips[swatch.id])}
+                aria-pressed={active}
+                disabled={!hasImage}
+                onMouseDown={keepFocus}
+                onClick={() => setColor(swatch.hex)}
+              >
+                <span
+                  className="paint-swatch-fill"
+                  style={{ backgroundColor: swatch.hex }}
+                />
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {showStroke && (
-        <>
-          <div className="paint-divider" />
-          <div
-            className="paint-grid paint-options"
-            role="group"
-            aria-label={strings.paint.strokeWidthsLabel}
-          >
-            {paintStrokeWidths.map((px) => {
-              const active = activeStrokeWidth === px;
-              return (
-                <button
-                  key={px}
-                  type="button"
-                  className={`nav-button toggle worded paint-option-button${active ? ' active' : ''}`}
-                  {...tip(strings.paint.strokeWidthTip(px))}
-                  aria-pressed={active}
-                  disabled={!hasImage}
-                  onMouseDown={keepFocus}
-                  onClick={() => setStrokeWidth(px)}
-                >
-                  {strings.paint.strokeWidthFace(px)}
-                </button>
-              );
-            })}
-          </div>
-        </>
+        <div
+          className="paint-grid paint-options"
+          role="group"
+          aria-label={strings.paint.strokeWidthsLabel}
+        >
+          {paintStrokeWidths.map((px) => {
+            const active = activeStrokeWidth === px;
+            return (
+              <button
+                key={px}
+                type="button"
+                className={`nav-button toggle worded paint-option-button${active ? ' active' : ''}`}
+                {...tip(strings.paint.strokeWidthTip(px))}
+                aria-pressed={active}
+                disabled={!hasImage}
+                onMouseDown={keepFocus}
+                onClick={() => setStrokeWidth(px)}
+              >
+                {strings.paint.strokeWidthFace(px)}
+              </button>
+            );
+          })}
+        </div>
       )}
 
       {showText && (
         <>
-          <div className="paint-divider" />
           <div
             className="paint-grid paint-options"
             role="group"

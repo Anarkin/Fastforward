@@ -82,7 +82,7 @@ suite('About popup', () => {
     assert.match(copied, />Copied<\/button>$/);
     assert.match(
       renderToStaticMarkup(<CopyButton copied={false} onClick={noop} />),
-      /class="about-copy ?"[^>]*>Copy<\/button>$/,
+      /class="about-copy ?"[^>]*>Copy to the Clipboard<\/button>$/,
     );
   });
 

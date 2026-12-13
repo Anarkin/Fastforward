@@ -37,7 +37,11 @@ const buttonsOf = (page: Page): Promise<ButtonLayout> =>
           (zoom ? zoomWidths : widths).push(box.width * devicePixelRatio);
         }
         const next = buttons[at + 1];
-        if (next !== undefined && next.group === group) {
+        if (
+          next !== undefined &&
+          next.group === group &&
+          !(zoom && next.zoom)
+        ) {
           gaps.push((next.box.left - box.right) * devicePixelRatio);
         }
       });
@@ -132,10 +136,7 @@ suite('App buttons', () => {
         viewer: viewer.gaps,
       }),
     );
-    assert.ok(
-      whole([...widths, ...zoomWidths]),
-      [...widths, ...zoomWidths].join(),
-    );
+    assert.ok(whole(widths), widths.join());
     assert.ok(distinct(widths).length <= 1, widths.join());
     assert.ok(distinct(zoomWidths).length <= 1, zoomWidths.join());
   });

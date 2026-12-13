@@ -220,7 +220,7 @@ suite('Style', () => {
     });
   });
 
-  test('names a file on a row as tall as the bar below the column, a row of monospace text and a bar space above and below it, its text centered, with no line under it, its end clear of the wide scrollbar of the text views, so the name stands alike in every tool, as the rows took the height of their text alone and those of the viewer and the editor a pixel more than the header of the diff', () => {
+  test('names a file on a row one line of the app tall, as tall as the bar below the column, its text centered, with no line under it, its end clear of the wide scrollbar of the text views, so the name stands alike in every tool', () => {
     const row = withClass(
       rendered(
         <section className="column">
@@ -230,13 +230,12 @@ suite('Style', () => {
       'path-row',
     );
     assert.strictEqual(
-      compact(cascaded(row, '--path-row-height')),
-      compact(
-        'calc(2 * var(--bar-space) + var(--text-row-height) + var(--hairline) + var(--column-line, 0px))',
-      ),
+      cascaded(row, '--path-row-height'),
+      'var(--row-line-height)',
     );
     looks(row, {
       height: 'var(--path-row-height)',
+      padding: '0 var(--bar-space)',
       'align-items': 'center',
       'box-sizing': 'border-box',
       'border-bottom': undefined,
@@ -247,10 +246,10 @@ suite('Style', () => {
         withClass(
           rendered(
             <section className="column viewer">
-              <div className="path-row" />
+              <div className="viewer-body" />
             </section>,
           ),
-          'path-row',
+          'viewer-body',
         ),
         '--scrollbar-across',
       ),

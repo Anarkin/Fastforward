@@ -13,6 +13,23 @@ import { renderedBy } from '../../../helpers/componentFixtures';
 import { tagsWith } from '../../../helpers/markup';
 import { named, sentence } from '../../../../lib/shared/sentences';
 
+const rectOf = (
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+): DOMRect => ({
+  left,
+  top,
+  right: left + width,
+  bottom: top + height,
+  width,
+  height,
+  x: left,
+  y: top,
+  toJSON: () => ({}),
+});
+
 async function mounted(
   items: Parameters<typeof MenuItems>[0]['items'],
   onClose: () => void,
@@ -573,6 +590,127 @@ suite('Menu items', () => {
         );
       });
       assert.strictEqual(main.querySelector('.submenu'), null);
+      await act(async () => root.unmount());
+    } finally {
+      Object.assign(globalThis, saved);
+    }
+  });
+
+  test('lifts a filtered submenu by the padding and border above its search box so the box lines up with the item that opened it, and counts the search bar in its chrome when fitting whole rows', async () => {
+    const dom = new JSDOM(
+      '<!doctype html><head><style>.submenu { --menu-padding: 4px; --menu-margin: 4px; border: 2px solid black; }</style></head><main class="menu"></main>',
+    );
+    Object.assign(dom.window, { innerWidth: 800, innerHeight: 400 });
+    const onResize = new Set<() => void>();
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      HTMLElement: dom.window.HTMLElement,
+      getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+      MutationObserver: dom.window.MutationObserver,
+      ResizeObserver: class {
+        readonly #callback: () => void;
+        constructor(callback: () => void) {
+          this.#callback = callback;
+          onResize.add(callback);
+        }
+        observe() {}
+        disconnect() {
+          onResize.delete(this.#callback);
+        }
+      },
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const main = dom.window.document.querySelector('main');
+      assert.ok(main);
+      dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
+        if (this.classList.contains('menu-entry')) {
+          return rectOf(100, 50, 160, 18);
+        }
+        if (this.classList.contains('submenu')) {
+          return rectOf(0, 0, 260, 300);
+        }
+        if (this.classList.contains('search-bar')) {
+          return rectOf(0, 0, 256, 22);
+        }
+        if (this.classList.contains('menu-item')) {
+          return rectOf(0, 0, 256, 18);
+        }
+        return rectOf(0, 0, 0, 0);
+      };
+      Object.defineProperty(dom.window.HTMLElement.prototype, 'scrollHeight', {
+        configurable: true,
+        get() {
+          return this.classList.contains('submenu')
+            ? 26 + this.querySelectorAll('.menu-item').length * 18
+            : 0;
+        },
+      });
+      const root = createRoot(main);
+      await act(async () => {
+        root.render(
+          <MenuItems
+            scrolling={defaultScrolling}
+            items={[
+              {
+                label: 'Branches',
+                filtered: true,
+                submenu: Array.from({ length: 12 }, (_, index) => ({
+                  label: `branch-${index}`,
+                  onClick: noop,
+                })),
+              },
+            ]}
+            onClose={noop}
+          />,
+        );
+      });
+      const trigger = main.querySelector('.menu-item');
+      assert.ok(trigger);
+      await act(async () => {
+        trigger.dispatchEvent(
+          new dom.window.MouseEvent('mouseover', { bubbles: true }),
+        );
+      });
+      const submenu = main.querySelector<HTMLElement>('.submenu.filtered-menu');
+      assert.ok(submenu);
+      assert.strictEqual(submenu.style.left, '260px');
+      assert.strictEqual(submenu.style.top, '44px');
+      Object.assign(dom.window, { innerHeight: 200 });
+      await act(async () => {
+        for (const callback of onResize) {
+          callback();
+        }
+      });
+      assert.strictEqual(submenu.style.top, '8px');
+      assert.strictEqual(submenu.style.maxHeight, '174px');
+
+      const input = submenu.querySelector<HTMLInputElement>('input');
+      assert.ok(input);
+      const setInput = (value: string) => {
+        Object.getOwnPropertyDescriptor(
+          dom.window.HTMLInputElement.prototype,
+          'value',
+        )?.set?.call(input, value);
+        input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+      };
+      Object.assign(dom.window, { innerHeight: 94 });
+      await act(async () => {
+        setInput('branch-11');
+      });
+      assert.strictEqual(submenu.style.top, '26px');
+      assert.strictEqual(submenu.style.maxHeight, '64px');
+      await act(async () => {
+        setInput('');
+      });
+      assert.strictEqual(submenu.style.top, '8px');
+      assert.strictEqual(submenu.style.maxHeight, '66px');
       await act(async () => root.unmount());
     } finally {
       Object.assign(globalThis, saved);

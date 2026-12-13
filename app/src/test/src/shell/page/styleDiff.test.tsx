@@ -319,7 +319,7 @@ suite('Style', () => {
         'column',
       ),
       {
-        '--column-line': 'round(2px, var(--device-pixel, 1px))',
+        '--column-line': '0px',
       },
     );
     looks(

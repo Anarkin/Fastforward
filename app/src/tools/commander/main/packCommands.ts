@@ -74,18 +74,29 @@ export class PackCommands {
         archive: { job: 'test', file: paths[0] ?? '', at: shown.pane.folder },
       },
       archiveTests(paths, async (file, options) => {
+        const aborted = () => options.signal?.aborted === true;
         for (;;) {
           const tested = await archives.test(file, options);
+          if (aborted()) {
+            throw options.signal?.reason;
+          }
           if (tested.kind !== 'refused' || tested.needsPassword !== true) {
             return tested;
           }
+          const target =
+            this.host.shell().current(page) ?? this.host.shell().page();
           if (
+            target === undefined ||
             !(await this.passwords.passwordGiven(
-              page,
+              target,
               file,
               archives.hasPassword(file),
+              options.signal,
             ))
           ) {
+            if (aborted()) {
+              throw options.signal?.reason;
+            }
             return {
               kind: 'refused',
               reason: strings.commander.noPasswordGiven,

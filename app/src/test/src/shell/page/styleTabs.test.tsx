@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { columnsClass } from '../../../../tools/git/page/columnsShown';
 import { TabBar } from '../../../../shell/page/tabBar';
-import { cascaded, type States } from '../../../helpers/cascade';
+import { cascaded } from '../../../helpers/cascade';
 import { Columns, TabBarIn, TabBarShown } from '../../../helpers/styleFixtures';
 import { worktree } from '../../../helpers/styleMarkup';
 import {
@@ -52,18 +52,24 @@ function TabRow({
   );
 }
 
-function appIconSpacing(tabBar: React.ReactElement) {
+function appIconSpacing(
+  tabBar: React.ReactElement,
+  variables?: Readonly<Record<string, string>>,
+) {
   const bar = rendered(tabBar);
   const menu = withClass(bar, 'menu-button');
   const button = withClass(menu, 'nav-button');
   const icon = withClass(menu, 'title-bar-icon');
-  const iconWidth = lengthOf(cascaded(icon, 'width'));
-  const inside = (lengthOf(cascaded(button, 'width')) - iconWidth) / 2;
-  const leading = lengthOf(paddingOf(withClass(bar, 'tabs')).left) + inside;
+  const iconWidth = lengthOf(cascaded(icon, 'width'), variables);
+  const insideLeft = lengthOf(paddingOf(button).left, variables);
+  const insideRight =
+    lengthOf(cascaded(button, 'width'), variables) - insideLeft - iconWidth;
+  const leading =
+    lengthOf(paddingOf(withClass(bar, 'tabs')).left, variables) + insideLeft;
   const trailing =
-    inside +
-    lengthOf(cascaded(menu, 'margin-right')) +
-    lengthOf(cascaded(withClass(bar, 'tabs'), 'gap'));
+    insideRight +
+    lengthOf(cascaded(menu, 'margin-right'), variables) +
+    lengthOf(cascaded(withClass(bar, 'tabs'), 'gap'), variables);
   return { leading, trailing, tabStart: leading + iconWidth + trailing };
 }
 
@@ -85,13 +91,6 @@ function tabStrip(maximized: boolean, overflowing: boolean): MarkupElement {
     'tab-strip',
   );
 }
-
-function divider(tab: MarkupElement): MarkupElement {
-  return withClass(tab, 'tab-divider');
-}
-
-const shown = (tab: MarkupElement, states?: States) =>
-  cascaded(divider(tab), 'visibility', states) !== 'hidden';
 
 suite('Style', () => {
   test('grows an opened tab from nothing and shrinks a closed one to nothing, its gap with it, as Chrome does, clipping what does not fit yet', () => {
@@ -141,22 +140,19 @@ suite('Style', () => {
       'min-width': '0',
     });
     const [active, other] = allWithClass(rendered(<TabBarShown />), 'tab');
-    const gap = cascaded(active, 'gap');
-    const close = cascaded(withClass(active, 'tab-close'), 'width');
     const icon = cascaded(withClass(active, 'tool-icon'), 'width');
     const name = cascaded(withClass(active, 'tab-name'), 'min-width');
-    const { left, right } = paddingOf(active);
-    const [border] = (cascaded(active, 'border') ?? '').split(' ');
-    const frame = `${left} + ${right} + 2 * ${border}`;
+    const { left } = paddingOf(active);
+    const minWidth = `calc( ${left} + ${icon} + ${name} + 3 * var(--bar-space) + var(--tab-height) )`;
     looks(active, {
       'flex-shrink': '1',
       'box-sizing': 'border-box',
-      'min-width': `calc(${icon} + ${name} + 3 * ${gap} + ${close} + ${frame})`,
+      'min-width': minWidth,
     });
     looks(other, {
       'flex-shrink': '1',
       'box-sizing': 'border-box',
-      'min-width': `calc(${icon} + ${name} + 3 * ${gap} + ${close} + ${frame})`,
+      'min-width': minWidth,
     });
     for (const tab of [active, other]) {
       looks(withClass(tab, 'tab-name'), {
@@ -188,26 +184,41 @@ suite('Style', () => {
     }
   });
 
-  test('makes every repository tab as tall as the menu button of the app beside them, as a height of its own rather than its content, padding and border added up, as Chromium draws a border of a pixel on whole device pixels and the tab came out half a device pixel short at 125% and a whole one at 150%', () => {
+  test('makes every repository tab one line of the app tall, as tall as the menu button of the app beside them, as a height of its own rather than its content, padding and border added up, as Chromium draws a border of a pixel on whole device pixels and the tab came out half a device pixel short at 125% and a whole one at 150%', () => {
+    assert.strictEqual(bodyVariable('tab-height'), 'var(--row-line-height)');
     const shownBar = rendered(<TabBarShown />);
     const button = cascaded(withClass(shownBar, 'menu-button'), 'height');
-    assert.strictEqual(button, 'calc(max(1lh, 20px) + 8px)');
+    assert.strictEqual(button, 'var(--tab-height)');
     for (const tab of allWithClass(shownBar, 'tab')) {
       looks(tab, { height: button, 'box-sizing': 'border-box' });
     }
   });
 
-  test('pads a repository tab as far from its icon at its left as above and below it, and its close button as far from its right edge as from its top, so the space around each is even', () => {
+  test('pads a repository tab by the bar space on the left and right, with its close button flush to the right edge only while hovered or focused within', () => {
     const [tab] = allWithClass(rendered(<TabBarShown />), 'tab');
     assert.ok(tab);
     const { top, right, bottom, left } = paddingOf(tab);
-    const room = 20;
-    const icon = parseFloat(
-      cascaded(withClass(tab, 'tool-icon'), 'width') ?? '',
+    assert.strictEqual(top, '0');
+    assert.strictEqual(bottom, '0');
+    assert.strictEqual(left, 'var(--bar-space)');
+    assert.strictEqual(right, 'var(--bar-space)');
+    const close = withClass(tab, 'tab-close');
+    looks(close, {
+      display: 'flex',
+      width: '0',
+      height: '0',
+      'pointer-events': 'none',
+    });
+    looks(
+      close,
+      {
+        display: 'flex',
+        width: 'var(--row-line-height)',
+        height: 'var(--row-line-height)',
+        'margin-right': 'calc(-1 * var(--bar-space))',
+      },
+      { hover: tab },
     );
-    assert.strictEqual(top, bottom);
-    assert.strictEqual(parseFloat(left), parseFloat(top) + (room - icon) / 2);
-    assert.strictEqual(right, top);
   });
 
   test("rounds the repository tabs by the one radius of the app, as the sheet's corners and the worktree chips, which is none for now, every corner square", () => {
@@ -217,16 +228,37 @@ suite('Style', () => {
     }
   });
 
-  test('gives up the close button of a tab not open, as Chrome does, only once its name is down to its first letters, then wholly, as flexbox shrinks items whose factors add up to less than one only partly', () => {
+  test('hides the close button of a tab when not hovered or focused within without removing it from keyboard focus order, giving the extra room to the tab title without shifting tab widths', () => {
     const [, other] = allWithClass(rendered(<TabBarShown />), 'tab');
     const close = withClass(other, 'tab-close');
-    looks(close, { 'min-width': '0', overflow: 'hidden' });
-    const closeShrink = Number(cascaded(close, 'flex-shrink'));
-    assert.ok(closeShrink >= 1);
-    assert.ok(
-      closeShrink <
-        Number(cascaded(withClass(other, 'tab-name'), 'flex-shrink') ?? '1') /
-          100,
+    looks(close, {
+      display: 'flex',
+      flex: 'none',
+      width: '0',
+      height: '0',
+      margin: '0 0 0 calc(-1 * var(--space))',
+      overflow: 'hidden',
+      'pointer-events': 'none',
+    });
+    looks(
+      close,
+      {
+        display: 'flex',
+        width: 'var(--row-line-height)',
+        height: 'var(--row-line-height)',
+        'pointer-events': undefined,
+      },
+      { hover: other },
+    );
+    looks(
+      close,
+      {
+        display: 'flex',
+        width: 'var(--row-line-height)',
+        height: 'var(--row-line-height)',
+        'pointer-events': undefined,
+      },
+      { focus: close },
     );
   });
 
@@ -342,16 +374,17 @@ suite('Style', () => {
     );
   });
 
-  test('draws the active repository tab as a box of its own in the color of the sheet under it, which holds the worktrees and the columns, as the box of a tab the pointer is on, apart from the sheet by the gap under every tab rather than joined to it', () => {
+  test('draws the active repository tab in the toggle-on blue color, disconnected from the panel below by the bar space', () => {
     const [tab, other] = allWithClass(rendered(<TabBarShown />), 'tab');
     assert.ok(tab.classes.includes('active'));
     looks(tab, {
-      '--sheet': 'var(--repository-background)',
-      background: 'var(--sheet)',
+      background: 'var(--toggle-on-background)',
       'border-radius': 'var(--radius)',
       'margin-bottom': cascaded(other, 'margin-bottom'),
       'border-bottom-color': undefined,
     });
+    looks(tab, { background: undefined, height: 'var(--bar-space)' }, after);
+    assert.strictEqual(cascaded(other, 'background', after), undefined);
     for (const pseudoElement of ['::before', '::after']) {
       assert.strictEqual(
         cascaded(tab, 'box-shadow', { pseudoElement }),
@@ -383,55 +416,26 @@ suite('Style', () => {
     );
     assert.ok(other);
     const gap = cascaded(other, 'margin-bottom');
-    assert.ok(parseFloat(gap ?? '') > 0);
+    assert.ok(lengthOf(gap) > 0);
     assert.strictEqual(paddingOf(other).top, paddingOf(other).bottom);
     looks(other, { background: 'var(--hover-background)' }, hovered);
-    const [border] = (cascaded(other, 'border') ?? '').split(' ');
     looks(
       other,
       {
         content: "''",
         position: 'absolute',
         top: '100%',
-        left: `-${border}`,
-        right: `-${border}`,
-        height: `calc(${gap} + ${border})`,
+        left: '0',
+        right: '0',
+        height: gap,
       },
       after,
     );
   });
 
-  test('draws a divider in the middle of the gap between repository tabs, as Chrome does, but none beside the open tab or the one the pointer is on, nor after the last before the + button', () => {
-    assert.strictEqual(
-      bodyVariable('tab-divider'),
-      'color-mix(in srgb, var(--color-foreground) 12%, transparent)',
-    );
-    const [a, b, c] = allWithClass(
-      rendered(<TabRow count={3} active="/b" />),
-      'tab',
-    );
-    const width = parseFloat(
-      /[\d.]+px/.exec(cascaded(divider(a), 'width') ?? '')?.[0] ?? '',
-    );
-    const [border] = (cascaded(a, 'border') ?? '').split(' ');
-    const gap = parseFloat(
-      cascaded(
-        withClass(rendered(<TabRow count={3} active="/b" />), 'tabs'),
-        '--tab-list-gap',
-      ) ?? '',
-    );
-    assert.strictEqual(gap, 4);
-    looks(divider(a), {
-      position: 'absolute',
-      top: '50%',
-      right: `${-(parseFloat(border) + gap / 2 + width / 2)}px`,
-      width: 'round(2px, var(--device-pixel, 1px))',
-      height: '16px',
-      'border-radius': 'var(--radius)',
-      background: 'var(--tab-divider)',
-      transform: 'translateY(-50%)',
-      'pointer-events': 'none',
-    });
+  test('omits vertical dividers between repository tabs, spacing them cleanly by the tab list gap', () => {
+    assert.strictEqual(bodyVariable('tab-divider'), undefined);
+    assert.strictEqual(lengthOf(bodyVariable('tab-list-gap')), 4);
     assert.strictEqual(
       cascaded(
         withClass(rendered(<TabRow count={3} active="/b" />), 'tab-strip'),
@@ -440,24 +444,8 @@ suite('Style', () => {
       'inherit',
     );
     assert.deepStrictEqual(
-      [a, b, c].map((tab) => shown(tab)),
-      [false, false, false],
-    );
-    assert.deepStrictEqual(
-      [a, b, c].map((tab) => shown(tab, { hover: c })),
-      [false, false, false],
-    );
-    const [first, second, third] = allWithClass(
-      rendered(<TabRow count={3} active="/a" />),
-      'tab',
-    );
-    assert.deepStrictEqual(
-      [first, second, third].map((tab) => shown(tab)),
-      [false, true, false],
-    );
-    assert.deepStrictEqual(
-      [first, second, third].map((tab) => shown(tab, { hover: second })),
-      [false, false, false],
+      allWithClass(rendered(<TabRow count={3} active="/b" />), 'tab-divider'),
+      [],
     );
   });
 
@@ -522,7 +510,7 @@ suite('Style', () => {
       height: cascaded(app, 'height'),
       'border-radius': cascaded(app, 'border-radius'),
       'align-self': 'flex-end',
-      margin: '0 0 4px',
+      margin: '0 0 var(--bar-space)',
       background: 'var(--button-background)',
     });
     looks(
@@ -535,7 +523,7 @@ suite('Style', () => {
     );
   });
 
-  test('sizes a pinned tab to match the + button while keeping the same left padding so its icon never shifts', () => {
+  test('sizes a pinned tab to match the + button while padding its icon evenly so pinning and unpinning never jump or clip it', () => {
     const bar = rendered(
       <ShellStore
         value={tabsStore(
@@ -549,29 +537,37 @@ suite('Style', () => {
         <TabBar />
       </ShellStore>,
     );
-    const [pinned, regular] = allWithClass(bar, 'tab');
+    const [pinned] = allWithClass(bar, 'tab');
     const add = withClass(bar, 'tab-add');
     looks(pinned, {
       width: cascaded(add, 'width'),
       'min-width': cascaded(add, 'width'),
       'flex-shrink': '0',
+      'justify-content': undefined,
+      padding: '0 var(--app-icon-padding)',
     });
-    assert.strictEqual(paddingOf(pinned).left, paddingOf(regular).left);
+    assert.match(
+      keyframe('tab-pin', 'from') ?? '',
+      /padding-left:\s*var\(--bar-space\);/,
+    );
+    assert.match(
+      keyframe('tab-unpin', 'from') ?? '',
+      /padding-left:\s*var\(--app-icon-padding\);/,
+    );
   });
 
   test('reaches each tab up to the top of a maximized window, the open one too, so the pointer flung there highlights and picks it, but not while the window is smaller', () => {
     const before = { pseudoElement: '::before' };
     for (const tab of allWithClass(rendered(<TabBarIn maximized />), 'tab')) {
-      const [border] = (cascaded(tab, 'border') ?? '').split(' ');
       looks(
         tab,
         {
           content: "''",
           position: 'absolute',
           bottom: '100%',
-          left: `-${border}`,
-          right: `-${border}`,
-          height: `calc(var(--tabs-top) + ${border})`,
+          left: '0',
+          right: '0',
+          height: 'var(--tabs-top)',
           '-webkit-app-region': 'no-drag',
         },
         before,
@@ -592,17 +588,15 @@ suite('Style', () => {
     );
   });
 
-  test('keeps the tab row as tall with no repository open as with tabs in it, which their name or close button makes as tall as the taller, so it does not jump as the first opens', () => {
+  test('keeps the tab row as tall with no repository open as with tabs in it, so it does not jump as the first opens', () => {
     const tab = allWithClass(rendered(<TabBarShown />), 'tab').find(
       (each) => !each.classes.includes('active'),
     );
     assert.ok(tab);
-    const { top, bottom } = paddingOf(tab);
-    const border = parseFloat(cascaded(tab, 'border') ?? '0');
-    const gap = parseFloat(cascaded(tab, 'margin-bottom') ?? '0');
-    const close = cascaded(withClass(tab, 'tab-close'), 'height');
+    const height = cascaded(tab, 'height');
+    const gap = cascaded(tab, 'margin-bottom');
     looks(withClass(rendered(<TabBarShown />), 'tab-list'), {
-      'min-height': `calc(max(1lh, ${close}) + ${parseFloat(top) + parseFloat(bottom) + 2 * border + gap}px)`,
+      'min-height': `calc(${height} + ${gap})`,
     });
   });
 
@@ -615,9 +609,17 @@ suite('Style', () => {
   });
 
   test("leaves as much room after the app's icon, up to the side of the first tab, as before it, from the edge of the window", () => {
-    const { leading, trailing } = appIconSpacing(<TabBarShown />);
-    assert.ok(leading > 0, String(leading));
-    assert.strictEqual(trailing, leading);
+    for (const variables of [
+      undefined,
+      { 'device-pixel': '0.8px', 'font-size': '13px', 'line-height': '1.4' },
+    ]) {
+      const { leading, trailing } = appIconSpacing(<TabBarShown />, variables);
+      assert.ok(leading > 0, String(leading));
+      assert.ok(
+        Math.abs(trailing - leading) < 1e-9,
+        `${trailing} !== ${leading}`,
+      );
+    }
   });
 
   test("draws the app's icon square, in a square button rounded like the cards, so it opens the menu and shows it is pressed or hovered like the tabs' other buttons", () => {
@@ -646,13 +648,10 @@ suite('Style', () => {
       (each) => !each.classes.includes('active'),
     );
     assert.ok(tab);
-    const { top, bottom } = paddingOf(tab);
-    const border = parseFloat(cascaded(tab, 'border') ?? '0');
-    const close = cascaded(withClass(tab, 'tab-close'), 'height');
     looks(withClass(bar, 'menu-button'), {
       'align-self': 'flex-end',
       'align-items': 'center',
-      height: `calc(max(1lh, ${close}) + ${parseFloat(top) + parseFloat(bottom) + 2 * border}px)`,
+      height: cascaded(tab, 'height'),
       padding: undefined,
       'margin-bottom': cascaded(tab, 'margin-bottom'),
     });
@@ -668,8 +667,8 @@ suite('Style', () => {
     const [active, other] = allWithClass(bar, 'tab');
     assert.ok(active.classes.includes('active'));
     for (const chip of [active, other]) {
-      assert.match(cascaded(chip, 'border') ?? '', /^\S+ solid transparent$/);
       looks(chip, {
+        border: 'none',
         'border-radius': 'var(--radius)',
         'margin-bottom': undefined,
       });
@@ -746,7 +745,7 @@ suite('Style', () => {
     );
   });
 
-  test('shows the X of every repository tab at full strength, not only on the one open or hovered', () => {
+  test('draws the X of a repository tab at full strength without dimming it when shown', () => {
     for (const tab of allWithClass(rendered(<TabBarShown />), 'tab')) {
       looks(withClass(tab, 'tab-close'), {
         opacity: undefined,

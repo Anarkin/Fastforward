@@ -15,11 +15,28 @@ const widthOf = (className: string) =>
   cascaded(rendered(<div className={className} />), 'width');
 
 suite('Style', () => {
-  test('draws the button of a dialog the keyboard moved the focus to as a menu draws the item the keyboard is on, tinted inside the outline of focus, the default button then plain, as Enter presses the one focused', () => {
-    const row = rendered(
+  test('draws the button of a dialog the keyboard moved the focus to while tabbing as a menu draws the item the keyboard is on, tinted inside the outline of focus, the default button then plain, while keeping the default button blue out of the box before Tab is pressed', () => {
+    const untabbed = rendered(
       <div className="confirm-buttons">
         <button className="confirm-button">Cancel</button>
         <button className="confirm-button default">OK</button>
+      </div>,
+    );
+    const [, untabbedOk] = allWithClass(untabbed, 'confirm-button');
+    looks(
+      untabbedOk,
+      {
+        color: 'var(--color-focus-foreground)',
+        background: 'var(--color-focus)',
+      },
+      { focus: untabbedOk },
+    );
+    const row = rendered(
+      <div data-tabbing="">
+        <div className="confirm-buttons">
+          <button className="confirm-button">Cancel</button>
+          <button className="confirm-button default">OK</button>
+        </div>
       </div>,
     );
     const [cancel, ok] = allWithClass(row, 'confirm-button');
@@ -50,6 +67,48 @@ suite('Style', () => {
       { focus: cancel },
     );
     looks(ok, asItem, { focus: ok });
+
+    const tabbedChoices = rendered(
+      <div data-tabbing="">
+        <button className="confirm-button change-tab" aria-selected="true">
+          Names
+        </button>
+        <button
+          className="confirm-button change-choice"
+          role="radio"
+          aria-checked="true"
+        >
+          Fit
+        </button>
+        <button className="confirm-button change-toggle" aria-pressed="true">
+          Aa
+        </button>
+        <button className="confirm-button change-flag-button change-flag-set">
+          + Read-only
+        </button>
+        <input className="prompt-input" readOnly value="file.png" />
+      </div>,
+    );
+    for (const activeChoice of allWithClass(tabbedChoices, 'confirm-button')) {
+      looks(
+        activeChoice,
+        {
+          color: 'var(--color-focus-foreground)',
+          background: 'var(--color-focus)',
+          'outline-color': 'var(--color-focus-foreground)',
+        },
+        { focus: activeChoice },
+      );
+    }
+    const readOnlyField = withClass(tabbedChoices, 'prompt-input');
+    looks(
+      readOnlyField,
+      {
+        outline: '2px solid var(--color-focus)',
+        'outline-offset': '-2px',
+      },
+      { focus: readOnlyField },
+    );
   });
 
   test('spaces the items of the path menu from the edges of its window as a menu spaces its items from its own, the path above them in from the side as the title is', () => {
@@ -61,9 +120,100 @@ suite('Style', () => {
     );
     looks(body, { padding: undefined, gap: undefined });
     looks(withClass(body, 'open-with-menu'), {
-      padding: 'var(--menu-padding)',
+      padding: '0 var(--bar-space) var(--bar-space)',
     });
-    looks(withClass(body, 'open-with-path'), { padding: '12px 16px 0' });
+    looks(withClass(body, 'open-with-path'), {
+      padding: 'var(--bar-space) var(--bar-space) 0',
+      'line-height': 'var(--row-line-height)',
+    });
+  });
+
+  test('makes every classic button and single-line input box one line-height tall, and spaces the rows and paddings of every window by the bar space', () => {
+    for (const button of [
+      rendered(<button className="confirm-button">Cancel</button>),
+      rendered(<button className="about-copy">Copy</button>),
+      rendered(<button className="confirm-button change-toggle">1x</button>),
+      withClass(
+        rendered(
+          <div className="crash">
+            <button>Reload</button>
+          </div>,
+        ),
+      ).children[0],
+      withClass(
+        rendered(
+          <div className="large-diff">
+            <button>Show</button>
+          </div>,
+        ),
+      ).children[0],
+    ]) {
+      looks(button, {
+        'box-sizing': 'border-box',
+        height: 'var(--row-line-height)',
+        'line-height': 'var(--row-line-height)',
+      });
+    }
+    looks(rendered(<input className="prompt-input" />), {
+      'box-sizing': 'border-box',
+      height: 'var(--field-height)',
+      'line-height': 'var(--row-line-height)',
+    });
+    looks(
+      withClass(
+        rendered(
+          <div className="confirm-body">
+            <div className="search-box" />
+          </div>,
+        ),
+        'search-box',
+      ),
+      { height: 'var(--search-height)', '--search-height': undefined },
+    );
+    looks(rendered(<textarea className="prompt-input commit-message" />), {
+      height: '16lh',
+    });
+    looks(rendered(<textarea className="prompt-input tag-message" />), {
+      height: '6lh',
+    });
+    looks(rendered(<div className="confirm-body" />), {
+      gap: 'var(--bar-space)',
+      padding: 'var(--bar-space)',
+      'line-height': 'var(--row-line-height)',
+    });
+    looks(rendered(<div className="about-body" />), {
+      padding: '0 var(--bar-space) var(--bar-space)',
+      'line-height': 'var(--row-line-height)',
+    });
+    looks(rendered(<div className="crash" />), {
+      gap: 'var(--bar-space)',
+      padding: 'var(--bar-space)',
+      'line-height': 'var(--row-line-height)',
+    });
+    for (const grid of [
+      'pack-fields',
+      'search-fields',
+      'change-fields',
+      'clone-fields',
+      'http-fields',
+      'name-lines',
+      'transfer-sides',
+    ]) {
+      looks(rendered(<div className={grid} />), {
+        gap: 'var(--bar-space)',
+      });
+    }
+    for (const stack of [
+      'confirm-question',
+      'ref-field',
+      'ref-checks',
+      'transfer-running',
+      'clone-running',
+    ]) {
+      looks(rendered(<div className={stack} />), {
+        gap: 'var(--bar-space)',
+      });
+    }
   });
 
   test('paints the default button of a confirmation in the color of focus, hovered or not, so it shows what Enter does', () => {

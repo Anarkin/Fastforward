@@ -30,7 +30,7 @@ export function renderedApart(
     const parent = open.at(-1);
     const values = new Map(
       [...attributes.matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(
-        ([, name, value = '']) => [name, value],
+        ([, name, value = '']) => [name.toLowerCase(), value],
       ),
     );
     const element: MarkupElement = {

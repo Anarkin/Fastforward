@@ -1,12 +1,10 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { plainFilter } from '../../../helpers/filters';
-import { columnsClass } from '../../../../tools/git/page/columnsShown';
 import { HighlightWords } from '../../../../lib/page/highlight';
 import { KeyCombo } from '../../../../shell/page/keyCombo';
 import {
   AboutPopupShown,
-  Columns,
   ContextMenuShown,
   NoticesShown,
   TabBarShown,
@@ -14,13 +12,11 @@ import {
 import {
   diffView,
   worktree,
-  popupOf,
   scrollbarCover,
 } from '../../../helpers/styleMarkup';
 import { stylesheet } from '../../../helpers/pageSources';
 import { cascaded } from '../../../helpers/cascade';
 import {
-  columnEdge,
   looks,
   bodyVariable,
   hovered,
@@ -58,6 +54,9 @@ import {
 const inside = (classes: string, child: React.ReactNode) =>
   rendered(<div className={classes}>{child}</div>);
 
+const tabbed = (node: React.ReactNode) =>
+  rendered(<div data-tabbing="">{node}</div>);
+
 const found = (classes: string, current: boolean) =>
   withClass(
     inside(
@@ -85,34 +84,35 @@ suite('Style', () => {
     );
   });
 
-  test('rings a button or link the keyboard reached in the focus color, in whole pixels inside its edge like the edge of a column, so nothing around it clips it, but not a menu item, which it tints instead, nor a popup taking the keyboard', () => {
-    const edge = columnEdge(
-      <Columns className={columnsClass(true, 'a')} active="commits" />,
-    );
-    assert.match(edge, /^\d+px$/);
+  test('rings a button or link the keyboard reached while tabbing in the focus color inside its edge, so nothing around it clips it, without ringing controls out of the box before Tab is pressed, nor a menu item, which it tints instead, nor a popup taking the keyboard', () => {
     const ring = {
-      outline: `${edge} solid var(--color-focus)`,
-      'outline-offset': `-${edge}`,
+      outline: '2px solid var(--color-focus)',
+      'outline-offset': '-2px',
     };
-    const about = popupOf(<AboutPopupShown />);
+    const untabbedTab = withClass(rendered(<TabBarShown />), 'tab-add');
+    looks(untabbedTab, { outline: 'none' }, { focus: untabbedTab });
+    const about = withClass(tabbed(<AboutPopupShown />), 'shortcuts-popup');
     for (const control of [
-      withClass(rendered(<TabBarShown />), 'tab-add'),
-      withClass(rendered(<TabBarShown />), 'tab-close'),
-      withClass(rendered(<NoticesShown />), 'card-close'),
-      withClass(rendered(<NavButtonsShown />), 'nav-button'),
+      withClass(tabbed(<TabBarShown />), 'tab-add'),
+      withClass(tabbed(<TabBarShown />), 'tab-close'),
+      withClass(tabbed(<NoticesShown />), 'card-close'),
+      withClass(tabbed(<NavButtonsShown />), 'nav-button'),
       withClass(about, 'about-copy'),
       withClass(about, 'nav-button'),
       about.children[1]?.children.find((child) => child.tag === 'a'),
     ]) {
       looks(control, ring, control === undefined ? {} : { focus: control });
     }
-    looks(withClass(rendered(<TabBarShown />), 'tab-add'), {
+    looks(withClass(tabbed(<TabBarShown />), 'tab-add'), {
       outline: undefined,
     });
-    const item = withClass(rendered(<ContextMenuShown />), 'menu-item');
+    const item = withClass(tabbed(<ContextMenuShown />), 'menu-item');
     looks(item, { outline: 'none' }, { focus: item });
     looks(about, { outline: 'none' }, { focus: about });
-    const pinned = rendered(<MessagePanelShown pinned />);
+    const pinned = withClass(
+      tabbed(<MessagePanelShown pinned />),
+      'message-peek',
+    );
     const close = withClass(pinned, 'message-close');
     looks(close, ring, { focus: close });
     const description = withClass(pinned, 'message-body');
@@ -156,7 +156,7 @@ suite('Style', () => {
       looks(field, { background: tinted }, hovered);
     }
     for (const field of fields) {
-      looks(field, { 'border-color': 'transparent' }, hovered);
+      looks(field, { border: 'none' });
     }
   });
 

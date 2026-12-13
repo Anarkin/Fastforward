@@ -1,11 +1,11 @@
 .card {
-  --card-line: var(--text-row-height);
+  --card-line: var(--row-line-height);
   --card-edge: var(--popup-edge);
   box-sizing: border-box;
   max-width: 480px;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--bar-space);
   line-height: var(--card-line);
   color: var(--color-foreground);
   background: var(--color-notice-background);
@@ -34,8 +34,8 @@
   grid-template-columns: auto auto;
   justify-content: start;
   align-items: baseline;
-  column-gap: 16px;
-  row-gap: 2px;
+  column-gap: 12px;
+  row-gap: 0;
 }
 
 .card-row-values {
@@ -50,7 +50,7 @@
   z-index: 30;
   visibility: hidden;
   align-items: center;
-  padding: var(--card-edge) calc(var(--card-edge) + 8px);
+  padding: var(--card-edge) calc(var(--card-edge) + var(--bar-space));
   background: var(--color-tooltip-background);
   pointer-events: none;
 }

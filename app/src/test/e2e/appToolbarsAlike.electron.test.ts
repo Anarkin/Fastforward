@@ -195,10 +195,10 @@ for (const scale of ['1', '1.25', '1.5']) {
       removeFolder(folder);
     });
 
-    test('stands the buttons and Chips of every bar that has room for them as far from its top, its bottom, its start and its end where it has buttons there, and from one another, all of one height, every bar as tall, the same in every tool, as each header had spaces of its own, wider between some buttons than others and closer to one edge than another', async () => {
+    test('stands the buttons and Chips of every bar that has room for them flush with its top, its bottom, its start and its end where it has buttons there, and equally apart from one another, all of one height, every bar as tall, the same in every tool', async () => {
       const [model] = await show('git');
       assert.ok(model);
-      assert.ok(model.below > 0, JSON.stringify(model));
+      assert.ok(Math.abs(model.below) < 0.1, JSON.stringify(model));
       assert.ok(model.gaps.length > 0, JSON.stringify(model));
       const off: string[] = [];
       let seen = 0;

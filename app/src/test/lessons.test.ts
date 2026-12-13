@@ -47,7 +47,7 @@ function roundsByItself(css: string): string[] {
   const rounded =
     /(?:border(?:-[a-z]+)*-radius|--scrollbar-round-(?:start|end)|--corner-round)\s*:\s*([^;}]+)/g;
   const allowed =
-    /var\(--radius\)|var\(--(?:scrollbar-round-(?:start|end)|corner-round|column-line|popup-line), 0px\)|\binherit\b|50%|\b0(?:px)?\b|\b(?:max|calc)\b|[\s(),-]/g;
+    /var\(--radius\)|-\s*var\(--bar-space\)|var\(--(?:scrollbar-round-(?:start|end)|corner-round|column-line|popup-line), 0px\)|\binherit\b|50%|\b0(?:px)?\b|\b(?:max|calc)\b|[\s(),-]/g;
   return Array.from(css.matchAll(rounded), ([, value]) => value ?? '').filter(
     (value) => value.replaceAll(allowed, '') !== '',
   );

@@ -2,8 +2,11 @@
   outline: none;
 }
 
+.http-columns > .column {
+  --column-line: 0px;
+}
+
 .http-request-bar {
-  --button-size: 28px;
   flex: none;
   padding: var(--gutter-width) var(--gutter-width) 0;
 }
@@ -32,7 +35,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--bar-space);
-  padding: var(--bar-space) var(--bar-edge);
+  padding: 0;
   background: var(--color-border);
 }
 
@@ -48,50 +51,6 @@
   margin-left: auto;
 }
 
-.http-status-ok > :first-child,
-.http-status-redirect > :first-child,
-.http-status-client > :first-child,
-.http-status-server > :first-child {
-  background: var(--color-panel-background);
-}
-
-.http-status-ok > :first-child {
-  color: color-mix(
-    in srgb,
-    var(--color-change-added) 65%,
-    var(--color-foreground)
-  );
-}
-
-.http-status-redirect > :first-child {
-  color: color-mix(
-    in srgb,
-    var(--color-change-renamed) 75%,
-    var(--color-foreground)
-  );
-}
-
-.http-status-client > :first-child {
-  color: color-mix(
-    in srgb,
-    var(--color-change-modified) 65%,
-    var(--color-foreground)
-  );
-}
-
-.http-status-server > :first-child {
-  color: color-mix(
-    in srgb,
-    var(--color-change-deleted) 65%,
-    var(--color-foreground)
-  );
-}
-
-.http-column-bar .nav-button,
-.http-subbar .nav-button {
-  line-height: var(--row-line-height);
-}
-
 .http-subbar {
   --button-size: var(--row-line-height);
   flex: none;
@@ -100,8 +59,14 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--bar-space);
-  padding: var(--bar-space) var(--bar-edge);
-  border-bottom: 1px solid var(--color-border);
+  margin-top: var(--gutter-width);
+  padding: 0;
+  background: var(--color-border);
+}
+
+.http-columns > .column > .column-body,
+.http-columns > .column > .http-editor-area {
+  margin-top: var(--gutter-width);
 }
 
 .http-pane-body {
@@ -132,10 +97,9 @@
   flex: none;
   height: var(--row-line-height);
   line-height: var(--row-line-height);
-  padding: 0 var(--bar-edge);
+  padding: 0 0 0 var(--bar-space);
   color: var(--muted-foreground);
   background: var(--color-panel-background);
-  border-bottom: 1px solid var(--color-border);
 }
 
 .http-table-head > span {
@@ -145,16 +109,17 @@
 }
 
 .http-table-rows {
-  --button-size: 28px;
   display: flex;
   flex-direction: column;
   gap: var(--bar-space);
-  padding: var(--bar-space) var(--bar-edge);
+  padding: var(--bar-space) 0 var(--bar-space) var(--bar-space);
 }
 
 .http-kv-grid {
   display: grid;
-  grid-template-columns: 20px minmax(80px, 1fr) minmax(100px, 1.4fr) 20px;
+  grid-template-columns:
+    var(--row-line-height) minmax(80px, 1fr) minmax(100px, 1.4fr)
+    var(--row-line-height);
   min-width: 244px;
   align-items: center;
   gap: var(--bar-space);
@@ -163,8 +128,8 @@
 .http-mp-grid {
   display: grid;
   grid-template-columns:
-    20px minmax(72px, 0.9fr) 76px minmax(96px, 1.4fr)
-    minmax(80px, 0.9fr) 20px;
+    var(--row-line-height) minmax(72px, 0.9fr) 76px minmax(96px, 1.4fr)
+    minmax(80px, 0.9fr) var(--row-line-height);
   min-width: 396px;
   align-items: center;
   gap: var(--bar-space);
@@ -212,8 +177,14 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--bar-space);
-  padding: var(--bar-space) var(--bar-edge);
+  margin-top: var(--gutter-width);
+  padding: 0 var(--bar-space);
+  line-height: var(--row-line-height);
   background: var(--color-border);
+}
+
+.http-banner:has(> .nav-button) {
+  padding-right: 0;
 }
 
 .http-banner-text {
@@ -222,12 +193,11 @@
 }
 
 .http-fields {
-  --button-size: 28px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px 12px;
-  padding: 12px var(--bar-edge);
+  gap: var(--bar-space);
+  padding: var(--bar-space);
 }
 
 .http-image-scroller {
@@ -241,7 +211,7 @@
 .http-redirects {
   flex: none;
   padding: var(--bar-space) var(--bar-edge);
-  border-bottom: 1px solid var(--color-border);
+  line-height: var(--row-line-height);
   user-select: text;
 }
 
@@ -258,7 +228,7 @@
 .http-resp-header-row {
   display: grid;
   grid-template-columns: minmax(120px, 0.65fr) minmax(0, 1.35fr);
-  column-gap: 12px;
+  column-gap: var(--bar-space);
 }
 
 .http-resp-headers {
@@ -268,7 +238,7 @@
 }
 
 .http-resp-header-row {
-  padding: 2px var(--bar-edge);
+  padding: 0 var(--bar-edge);
   line-height: var(--row-line-height);
 }
 

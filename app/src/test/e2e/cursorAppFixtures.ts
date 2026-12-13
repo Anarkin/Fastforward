@@ -357,7 +357,7 @@ export async function mountEditorAndField(
       const fieldBox = document.createElement('div');
       fieldBox.className = 'cursor-probe field-probe';
       fieldBox.style.cssText =
-        'position: fixed; left: 40px; top: 220px; width: 300px; z-index: 10; display: flex; flex-direction: column';
+        'position: fixed; left: 40px; top: 220px; width: 300px; padding: 4px; background: var(--color-background); z-index: 10; display: flex; flex-direction: column';
       const field = document.createElement('input');
       field.className = 'prompt-input';
       field.style.fontFamily = 'var(--monospace-font-family)';
@@ -443,10 +443,10 @@ export async function fieldArea(): Promise<Box> {
   const rect = await page.locator('.field-probe input').evaluate((field) => {
     const { left, top, width, height } = field.getBoundingClientRect();
     return {
-      left: left + 2,
-      top: top + 2,
-      width: width - 4,
-      height: height - 4,
+      left: left - 2,
+      top: top - 2,
+      width: width + 4,
+      height: height + 4,
     };
   });
   return pixelBox(rect, await ratioOfPage());

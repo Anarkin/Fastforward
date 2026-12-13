@@ -204,9 +204,10 @@ export class Refreshes {
     context: Context,
     beforeDiff?: (workingTree: WorkingTree) => void,
   ): Promise<void> {
-    return this.refresh(context, () =>
-      this.refreshWorkingTree(context, beforeDiff),
-    );
+    return this.refresh(context, () => {
+      context.tab.indexPaths = undefined;
+      return this.refreshWorkingTree(context, beforeDiff);
+    });
   }
 
   private async refreshWorkingTree(

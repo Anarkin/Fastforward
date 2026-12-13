@@ -16,8 +16,14 @@ input {
   font: inherit;
 }
 
-button:not(.menu-item):focus-visible,
-a:focus-visible {
+button:focus,
+a:focus {
+  outline: none;
+}
+
+[data-tabbing] button:not(.menu-item):focus-visible,
+[data-tabbing] a:focus-visible,
+[data-tabbing] .prompt-input[readonly]:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
@@ -26,6 +32,24 @@ a:focus-visible {
   syntax: '<length>';
   inherits: true;
   initial-value: 18px;
+}
+
+@property --space {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 4px;
+}
+
+@property --menu-padding {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 4px;
+}
+
+@property --menu-margin {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 4px;
 }
 
 :root,
@@ -65,6 +89,14 @@ body,
   --line-number-gap: calc(6 * var(--zoomed-pixel));
   --wrap-gap: calc(8 * var(--zoomed-pixel));
   --check-size: calc(12 * var(--zoomed-pixel));
+  --row-line-height: round(
+    var(--font-size) * var(--line-height),
+    var(--device-pixel, 1px)
+  );
+  --button-size: var(--row-line-height);
+  --field-height: var(--row-line-height);
+  --search-height: var(--field-height);
+  --tab-height: var(--row-line-height);
 }
 
 :root {
@@ -87,8 +119,8 @@ body {
 }
 
 .viewer-body,
-.column.viewer > .path-row,
 .column.viewer > .floating-search,
+.http-editor-area > .floating-search,
 .column:has(.diff-view) > .floating-search,
 .terminal-panel,
 .column.terminal > .floating-search,
@@ -103,8 +135,8 @@ body {
   --check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2 7 10.7l4.5-5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --folder-outline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5a1 1 0 0 1 1-1h3l1 1h5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1Z'/%3E%3C/svg%3E");
   --file-outline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 1.5h5l3 3v9a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z'/%3E%3Cpath d='M9.5 1.5v3h3'/%3E%3C/svg%3E");
-  --button-size: round(26px, var(--device-pixel, 1px));
-  --bar-space: round(4px, var(--device-pixel, 1px));
+  --space: round(4px, var(--device-pixel, 1px));
+  --bar-space: var(--space);
   --arrowed-button-width: round(44px, var(--device-pixel, 1px));
   --muted-opacity: var(--color-foreground-muted);
   --selection-background: color-mix(
@@ -162,19 +194,17 @@ body {
   );
   --button-background: var(--color-border);
   --repository-background: var(--color-panel-background);
-  --row-line-height: round(
-    var(--font-size) * var(--line-height),
+  --tabs-top: var(--space);
+  --tabs-gap: var(--space);
+  --gutter-width: var(--space);
+  --app-icon-size: 16px;
+  --app-icon-margin: var(--gutter-width);
+  --app-icon-padding: round(
+    0.5 * (var(--tab-height) - var(--app-icon-size)),
     var(--device-pixel, 1px)
   );
-  --tabs-top: round(5px, var(--device-pixel, 1px));
-  --tabs-gap: 8px;
-  --gutter-width: 4px;
-  --app-icon-size: 20px;
-  --app-icon-margin: 14px;
-  --app-icon-padding: 4px;
   --radius: 0px;
-  --tab-list-gap: 6px;
-  --tab-divider: color-mix(in srgb, var(--color-foreground) 12%, transparent);
+  --tab-list-gap: var(--space);
   --popup-drop: 0 12px 32px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.16);
   --popup-edge: round(down, 2px, var(--device-pixel, 1px));
   --popup-edge-color: color-mix(
@@ -441,6 +471,10 @@ body {
 
 .title-bar {
   flex: none;
+  height: max(
+    round(down, env(titlebar-area-height, 0px), var(--device-pixel, 1px)),
+    calc(var(--tabs-top) + var(--tab-height) + var(--bar-space))
+  );
   background: var(--color-background);
   -webkit-app-region: drag;
 }

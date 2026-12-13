@@ -1,4 +1,3 @@
-import { titleBarHeight } from '../shared/titleBar';
 import { useWindowTitle } from './windowTitle';
 import { AppIcon } from './appIcon';
 
@@ -11,7 +10,7 @@ export function TitleBar({
 }) {
   useWindowTitle(title);
   return (
-    <header className="title-bar" style={{ height: titleBarHeight }}>
+    <header className="title-bar">
       <div className="title-bar-content">
         <AppIcon />
         {menu}

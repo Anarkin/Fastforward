@@ -7,7 +7,7 @@ import {
   folderBackOutline,
 } from './appIconDrawing';
 
-const titleBarIconSize = 20;
+const titleBarIconSize = 16;
 
 function iconGradient(id: string, gradient: AppIconGradient) {
   return (

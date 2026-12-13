@@ -1,3 +1,7 @@
+.commander-columns > .column.commander-pane {
+  --column-line: 0px;
+}
+
 .commander {
   --commander-row-height: var(--text-row-height);
   --commander-advance: round(up, 1ch, var(--device-pixel, 1px));
@@ -41,14 +45,12 @@
 .commander-header {
   flex: none;
   color: var(--muted-foreground);
-  border-bottom: 1px solid var(--color-border);
-  box-sizing: content-box;
 }
 
 .commander-path > .elevated-mark {
   flex: none;
   align-self: center;
-  margin-left: var(--commander-gap);
+  margin-left: var(--bar-space);
 }
 
 .commander-line > * {

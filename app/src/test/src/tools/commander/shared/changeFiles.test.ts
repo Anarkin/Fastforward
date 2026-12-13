@@ -577,4 +577,36 @@ suite('changeFiles date and attribute planning', () => {
     assert.ok(summary.includes(strings.commander.changeRecentDigits(3)));
     assert.ok(summary.includes(strings.commander.changeCases.title));
   });
+
+  test('skips POSIX symbolic links when planning attribute changes so batches do not fail trying to chmod links', () => {
+    const planned = planAttributeChanges(
+      [
+        {
+          relative: 'link',
+          name: 'link',
+          folder: false,
+          modified: 0,
+          symlink: true,
+          flags: { readOnly: false, executable: true },
+        },
+        {
+          relative: 'file.sh',
+          name: 'file.sh',
+          folder: false,
+          modified: 0,
+          flags: { readOnly: false, executable: true },
+        },
+      ],
+      {
+        readOnly: 'set',
+        hidden: 'keep',
+        system: 'keep',
+        archive: 'keep',
+        executable: 'clear',
+      },
+      'linux',
+    );
+    assert.strictEqual(planned[0]?.changed, false);
+    assert.strictEqual(planned[1]?.changed, true);
+  });
 });

@@ -60,22 +60,24 @@ suite('Shortcuts popup', () => {
     assert.strictEqual(entryFor(undefined), 'everywhere');
   });
 
-  test('lists the shortcuts of every tab first, then those of every tool of the app once, under its name, in the order of the sections of the settings', () => {
+  test('lists the shortcuts of every tab first, then Awake, then those of every tab tool in the order of the sections of the settings, and Capture last', () => {
     assert.deepStrictEqual(
       shortcutEntries.map((each) => each.id),
-      ['everywhere', ...toolSections, 'capture'],
+      ['everywhere', 'awake', ...toolSections, 'capture'],
     );
     assert.deepStrictEqual([...toolSections].toSorted(), [...tools].toSorted());
+    assert.strictEqual(shortcutEntries[1]?.title, strings.shortcuts.awake);
     assert.deepStrictEqual(
-      shortcutEntries.slice(1, -1).map((each) => each.title),
+      shortcutEntries.slice(2, -1).map((each) => each.title),
       toolSections.map((tool) => strings.tools[tool]),
     );
   });
 
-  test('lists every tool beside the shortcuts, the one of the tab open with its groups under it, the first marked as in view, and only its shortcuts in the pane', () => {
+  test('lists every tool beside the shortcuts, the one of the tab open marked current, and only its shortcuts in the pane', () => {
     const html = shortcutsMarkup(<ShortcutsPopup />, 'commander');
     assert.deepStrictEqual(textsOf(html, 'shortcuts-tool-name'), [
       'General',
+      'Awake',
       'Terminal',
       'Commander',
       'Git',
@@ -97,17 +99,10 @@ suite('Shortcuts popup', () => {
     );
     const open = tagsWith(html, 'shortcuts-tool', 'open');
     assert.strictEqual(open.length, 1);
-    assert.match(open[0] ?? '', /aria-expanded="true"/);
-    assert.strictEqual(
-      html.match(/aria-expanded="false"/g)?.length,
-      shortcutEntries.length - 1,
-    );
+    assert.match(open[0] ?? '', /aria-current="true"/);
+    assert.strictEqual(textsOf(html, 'shortcuts-group-link').length, 0);
     const groups = entry('commander').groups.map((group) => group.title);
-    assert.deepStrictEqual(textsOf(html, 'shortcuts-group-link'), groups);
     assert.deepStrictEqual(textsOf(html, 'shortcuts-heading'), groups);
-    const marked = tagsWith(html, 'shortcuts-group-link', 'in-view');
-    assert.strictEqual(marked.length, 1);
-    assert.ok(html.indexOf(marked[0] ?? '') < html.indexOf('>Listing<'));
   });
 
   test('opens on the groups of the viewer for a file viewed, of the editor for a file edited, and of the diff for two files compared', () => {
@@ -170,6 +165,7 @@ suite('Shortcuts popup', () => {
   test("narrows the shortcuts to those with every word typed in what they do or among their keys, whatever their case, counting each tool's matches", () => {
     assert.deepStrictEqual(counts('f3'), [
       ['everywhere', 0],
+      ['awake', 0],
       ['terminal', 0],
       ['commander', 2],
       ['git', 1],
@@ -181,7 +177,7 @@ suite('Shortcuts popup', () => {
       ['paint', 0],
       ['capture', 0],
     ]);
-    assert.deepStrictEqual(counts('ARCHIVE')[2], ['commander', 2]);
+    assert.deepStrictEqual(counts('ARCHIVE')[3], ['commander', 2]);
     const shiftF6 = shown('shift f6')
       .flatMap((each) => each.groups.flatMap((group) => group.rows))
       .map((row) => row.binding.action);
@@ -345,6 +341,15 @@ suite('Shortcuts popup', () => {
         view('everywhere/Tabs', { atEnd: true }),
         1,
       ),
+      'awake',
+    );
+    assert.strictEqual(
+      steppedGroup(
+        all,
+        'awake',
+        view(undefined, { atStart: true, atEnd: true }),
+        1,
+      ),
       'terminal/Clipboard',
     );
     assert.strictEqual(
@@ -352,6 +357,15 @@ suite('Shortcuts popup', () => {
         all,
         'terminal',
         view('terminal/Clipboard', { atStart: true }),
+        -1,
+      ),
+      'awake',
+    );
+    assert.strictEqual(
+      steppedGroup(
+        all,
+        'awake',
+        view(undefined, { atStart: true, atEnd: true }),
         -1,
       ),
       'everywhere/Lists and popups',
@@ -378,6 +392,14 @@ suite('Shortcuts popup', () => {
     );
     assert.strictEqual(
       steppedGroup(f3, 'git', view('git/Files', whole), -1),
+      'commander/Viewing and comparing',
+    );
+    assert.strictEqual(
+      steppedGroup(f3, 'everywhere', view(undefined, whole), 1),
+      'commander/Viewing and comparing',
+    );
+    assert.strictEqual(
+      steppedGroup(f3, 'awake', view(undefined, whole), 1),
       'commander/Viewing and comparing',
     );
     assert.strictEqual(
@@ -422,16 +444,32 @@ suite('Shortcuts popup', () => {
         assert.strictEqual(openTool(document), 'Git');
         await press('ArrowUp');
         assert.strictEqual(openTool(document), 'Commander');
+        await press('ArrowUp');
+        assert.strictEqual(openTool(document), 'Terminal');
+        await press('ArrowUp');
+        assert.strictEqual(openTool(document), 'Awake');
+        assert.strictEqual(
+          document.querySelector('.shortcuts-empty')?.textContent,
+          strings.shortcuts.none,
+        );
+        await press('ArrowUp');
+        assert.strictEqual(openTool(document), 'General');
+        await press('ArrowDown');
+        assert.strictEqual(openTool(document), 'Awake');
+        await press('ArrowDown');
+        assert.strictEqual(openTool(document), 'Terminal');
+        await press('ArrowDown');
+        assert.strictEqual(openTool(document), 'Commander');
         await type('f3');
         assert.deepStrictEqual(
           [
             ...document.querySelectorAll('.shortcuts-tool .shortcuts-count'),
           ].map((count) => count.textContent),
-          ['0', '0', '2', '1', '2', '0', '2', '0', '0', '0', '0'],
+          ['0', '0', '0', '2', '1', '2', '0', '2', '0', '0', '0', '0'],
         );
         assert.strictEqual(
           document.querySelectorAll('.shortcuts-tool.empty').length,
-          7,
+          8,
         );
         assert.deepStrictEqual(headingsOf(document), ['Viewing and comparing']);
         await press('ArrowDown');
@@ -442,7 +480,7 @@ suite('Shortcuts popup', () => {
     );
   });
 
-  test('opens a tool clicked, leaving the keyboard in the filter, a group clicked too', async () => {
+  test('opens a tool clicked, leaving the keyboard in the filter', async () => {
     await inPopup(<ShortcutsPopup />, 'git', async ({ document }) => {
       const click = (selector: string, text: string) =>
         act(async () => {
@@ -455,8 +493,8 @@ suite('Shortcuts popup', () => {
       assert.strictEqual(openTool(document), 'Git');
       await click('.shortcuts-tool', 'Terminal');
       assert.strictEqual(openTool(document), 'Terminal');
-      await click('.shortcuts-group-link', 'Kept from the shell');
-      assert.strictEqual(openTool(document), 'Terminal');
+      await click('.shortcuts-tool', 'Awake');
+      assert.strictEqual(openTool(document), 'Awake');
       assert.strictEqual(
         document.activeElement,
         document.querySelector('.shortcuts-filter input'),
@@ -465,9 +503,11 @@ suite('Shortcuts popup', () => {
   });
 
   test('steps through the tools round, from the last back to the first', () => {
+    assert.strictEqual(steppedEntry('everywhere', 1), 'awake');
+    assert.strictEqual(steppedEntry('awake', 1), 'terminal');
     assert.strictEqual(steppedEntry('terminal', 1), 'commander');
-    assert.strictEqual(steppedEntry('everywhere', 1), 'terminal');
-    assert.strictEqual(steppedEntry('terminal', -1), 'everywhere');
+    assert.strictEqual(steppedEntry('terminal', -1), 'awake');
+    assert.strictEqual(steppedEntry('awake', -1), 'everywhere');
     assert.strictEqual(steppedEntry('paint', 1), 'capture');
     assert.strictEqual(steppedEntry('capture', 1), 'everywhere');
   });

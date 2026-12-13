@@ -132,7 +132,7 @@ suite('ChangeFilesView', () => {
         assert.strictEqual(submit.disabled, false);
         assert.strictEqual(
           submit.textContent,
-          strings.commander.changeRenameConfirm(2),
+          strings.commander.changeApply(2),
         );
 
         await click(submit);
@@ -159,9 +159,7 @@ suite('ChangeFilesView', () => {
 
         const closeButton = [
           ...doc.querySelectorAll<HTMLButtonElement>('.change-footer button'),
-        ].find(
-          (button) => button.textContent === strings.commander.changeClose,
-        );
+        ].find((button) => button.textContent === strings.confirm.cancel);
         assert.ok(closeButton);
         await click(closeButton);
         assert.strictEqual(asked('closeChangeFiles').length, 1);

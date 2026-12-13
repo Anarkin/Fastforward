@@ -32,9 +32,22 @@ import {
   treeRows,
 } from './shortcutsList';
 
-export function ShortcutsList({ entry }: { entry: ShownEntry }) {
+export function ShortcutsList({
+  entry,
+  filtering = true,
+}: {
+  entry: ShownEntry;
+  filtering?: boolean;
+}) {
+  if (entry.groups.length === 0) {
+    return <div className="shortcuts-empty">{strings.shortcuts.none}</div>;
+  }
   if (entry.count === 0) {
-    return <div className="shortcuts-empty">{strings.shortcuts.noMatches}</div>;
+    return (
+      <div className="shortcuts-empty">
+        {filtering ? strings.shortcuts.noMatches : strings.shortcuts.none}
+      </div>
+    );
   }
   return entry.groups
     .filter((group) => group.rows.length > 0)
@@ -73,17 +86,13 @@ function EntryIcon({ id }: { id: ShortcutEntryId }) {
 function ShortcutsTree({
   entries,
   open,
-  marked,
   filtering,
   onOpen,
-  onGo,
 }: {
   entries: readonly ShownEntry[];
   open: ShortcutEntryId;
-  marked: readonly string[];
   filtering: boolean;
   onOpen: (id: ShortcutEntryId) => void;
-  onGo: (key: string) => void;
 }) {
   const tree = useRef<HTMLElement>(null);
   const scrolling = useShell((state) => state.scrolling);
@@ -98,53 +107,25 @@ function ShortcutsTree({
       {entries.map((entry) => {
         const opened = entry.id === open;
         return (
-          <div key={entry.id}>
-            <button
-              className={[
-                'shortcuts-tool',
-                opened && 'open',
-                filtering && entry.count === 0 && 'empty',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              tabIndex={-1}
-              aria-expanded={opened}
-              onClick={() => onOpen(entry.id)}
-            >
-              <EntryIcon id={entry.id} />
-              <span className="shortcuts-tool-name">{entry.title}</span>
-              {filtering && (
-                <span className="shortcuts-count">{entry.count}</span>
-              )}
-            </button>
-            {opened && (
-              <div className="shortcuts-groups">
-                {entry.groups.map((group) => (
-                  <button
-                    key={group.key}
-                    className={
-                      marked.includes(group.key)
-                        ? 'shortcuts-group-link in-view'
-                        : 'shortcuts-group-link'
-                    }
-                    tabIndex={-1}
-                    disabled={group.rows.length === 0}
-                    aria-current={
-                      group.key === marked[0] ? 'location' : undefined
-                    }
-                    onClick={() => onGo(group.key)}
-                  >
-                    {group.title}
-                    {filtering && (
-                      <span className="shortcuts-count">
-                        {group.rows.length}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
+          <button
+            key={entry.id}
+            className={[
+              'shortcuts-tool',
+              opened && 'open',
+              filtering && entry.count === 0 && 'empty',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            tabIndex={-1}
+            aria-current={opened ? 'true' : undefined}
+            onClick={() => onOpen(entry.id)}
+          >
+            <EntryIcon id={entry.id} />
+            <span className="shortcuts-tool-name">{entry.title}</span>
+            {filtering && (
+              <span className="shortcuts-count">{entry.count}</span>
             )}
-          </div>
+          </button>
         );
       })}
     </nav>
@@ -297,8 +278,9 @@ export function ShortcutsPopup() {
     }
   };
   const goTo = (key: string) => {
-    const owner = entries.find((each) =>
-      each.groups.some((group) => group.key === key),
+    const owner = entries.find(
+      (each) =>
+        each.id === key || each.groups.some((group) => group.key === key),
     );
     if (owner === undefined || owner.id === open) {
       scrollPane(key);
@@ -385,13 +367,13 @@ export function ShortcutsPopup() {
           <ShortcutsTree
             entries={entries}
             open={open}
-            marked={marked}
             filtering={narrows(filter)}
             onOpen={openEntry}
-            onGo={goTo}
           />
           <div className="shortcuts-pane" ref={pane} onScroll={measure}>
-            {entry && <ShortcutsList entry={entry} />}
+            {entry && (
+              <ShortcutsList entry={entry} filtering={narrows(filter)} />
+            )}
           </div>
         </div>
       </div>

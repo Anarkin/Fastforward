@@ -126,19 +126,19 @@ suite('Style', () => {
     );
     assert.strictEqual(
       unwrapped(cascaded(column, '--bar-edge')),
-      'calc(var(--column-line, 0px) + var(--bar-space))',
+      'var(--bar-space)',
     );
     assert.strictEqual(
       unwrapped(cascaded(column, '--title-height')),
       'calc(var(--column-line, 0px) + 2 * var(--bar-space) + var(--button-size) + var(--title-line))',
     );
-    assert.strictEqual(cascaded(column, '--title-line'), 'var(--hairline)');
+    assert.strictEqual(cascaded(column, '--title-line'), '0px');
     const title = withClass(column, 'column-title');
     looks(title, {
       'box-sizing': 'border-box',
       height: 'var(--title-height)',
       'align-items': 'center',
-      'border-bottom': '1px solid var(--color-border)',
+      'border-bottom': 'none',
     });
     assert.strictEqual(
       cascaded(column, '--title-above'),
@@ -156,19 +156,13 @@ suite('Style', () => {
     });
   });
 
-  test('stands the bar of every column below its body, on the gray of the row of its path, a line of the text of the app tall, as its buttons and Chips are, with the space of a bar above and below it and the line of the column under it, its Chips first at its start, its buttons after them at its end, with Chips or without, unless they overflow it, its menus opening above it, its body square at its foot', () => {
+  test('stands the bar of every column below its body, on the gray of the row of its path, a line of the text of the app tall, as its buttons and Chips are, with no vertical padding, its Chips first at its start, its buttons after them at its end, with Chips or without, unless they overflow it, its menus opening above it, its body square at its foot', () => {
     const column = blocks('columns bars-below');
+    assert.strictEqual(cascaded(column, '--title-above'), '0px');
+    assert.strictEqual(cascaded(column, '--title-below'), '0px');
     assert.strictEqual(
-      unwrapped(cascaded(column, '--title-above')),
-      'calc(var(--bar-space) + var(--title-line))',
-    );
-    assert.strictEqual(
-      unwrapped(cascaded(column, '--title-below')),
-      'calc(var(--bar-space) + var(--column-line, 0px))',
-    );
-    assert.strictEqual(
-      unwrapped(cascaded(column, '--title-height')),
-      'calc(2 * var(--bar-space) + var(--row-line-height) + var(--title-line) + var(--column-line, 0px))',
+      cascaded(column, '--title-height'),
+      'var(--row-line-height)',
     );
     const title = withClass(column, 'column-title');
     looks(title, {
@@ -177,7 +171,7 @@ suite('Style', () => {
       order: '1',
       'justify-content': 'safe flex-end',
       gap: 'var(--bar-space)',
-      padding: 'var(--title-above) var(--bar-edge) var(--title-below)',
+      padding: 'var(--title-above) 0 var(--title-below)',
       'border-bottom': 'none',
     });
     looks(withClass(title, 'column-start'), { position: 'static' });

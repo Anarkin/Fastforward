@@ -13,16 +13,16 @@ import {
 import { commitRow } from './commitRows';
 import { fileRow } from './fileRows';
 
-const marks = () =>
+const showingGroups = () =>
   commanderPage.evaluate(() => {
     const box = document.querySelector<HTMLElement>('.shortcuts-pane');
     const heading = box?.querySelector<HTMLElement>('.shortcuts-heading');
     if (!box || !heading) {
-      return { showing: [], marked: [] };
+      return [];
     }
     const { top, bottom } = box.getBoundingClientRect();
     const below = top + heading.getBoundingClientRect().height;
-    const showing = [...box.querySelectorAll<HTMLElement>('.shortcuts-group')]
+    return [...box.querySelectorAll<HTMLElement>('.shortcuts-group')]
       .filter((group) =>
         [...group.querySelectorAll('.shortcut-row')].some((row) => {
           const place = row.getBoundingClientRect();
@@ -32,10 +32,6 @@ const marks = () =>
       .map(
         (group) => group.querySelector('.shortcuts-heading')?.textContent ?? '',
       );
-    const marked = [
-      ...document.querySelectorAll('.shortcuts-group-link.in-view'),
-    ].map((link) => link.textContent ?? '');
-    return { showing, marked };
   });
 
 suite('App', () => {
@@ -92,7 +88,7 @@ suite('App commander', () => {
     await pane.waitFor({ state: 'detached' });
   });
 
-  test('lists the shortcuts of the commander beside the tools, scrolling them only down in a small window, marking every group with a shortcut in view as it scrolls, brings a group clicked or stepped to to the top, and goes on to the next tool once the pane can scroll no further, each shortcut one key cap a line high', async () => {
+  test('lists the shortcuts of the commander beside the tools without left subsections, scrolling them only down in a small window, brings each group stepped to with ArrowDown and ArrowUp to the top, goes on to the next tool once the pane can scroll no further, and steps through Awake right after General, each shortcut one key cap a line high', async () => {
     const size = await commanderApp.evaluate(({ BrowserWindow }) => {
       const [window] = BrowserWindow.getAllWindows().toSorted(
         (a, b) => a.id - b.id,
@@ -104,14 +100,8 @@ suite('App commander', () => {
     await commanderPage.keyboard.press('F1');
     const pane = commanderPage.locator('.shortcuts-pane');
     await pane.locator('.shortcuts-heading', { hasText: 'Archives' }).waitFor();
-    const markedAsShown = async (first: string) => {
-      const { showing, marked } = await marks();
-      return (
-        marked[0] === first &&
-        marked.join() === showing.join() &&
-        marked.length > 0
-      );
-    };
+    const topShown = async (first: string) =>
+      (await showingGroups())[0] === first;
     const laidOut = await commanderPage.evaluate(() => {
       const scrollers = [
         ...document.querySelectorAll<HTMLElement>(
@@ -164,26 +154,16 @@ suite('App commander', () => {
         down: box !== null && box.scrollHeight > box.clientHeight,
         heights: [Math.min(...heights), Math.max(...heights)],
         mice: document.querySelectorAll('.shortcuts-pane .mouse-icon').length,
+        subsections: document.querySelectorAll('.shortcuts-group-link').length,
       };
     });
-    const atFirst = await untilSettled(marks, 'the groups in view marked', {
-      accepted: ({ marked, showing }) => marked.join() === showing.join(),
+    const atFirst = await untilSettled(showingGroups, 'the groups in view', {
+      accepted: (showing) => showing.length > 0,
     });
-    await pane.evaluate((element) => {
-      element.scrollTop = element.scrollHeight;
-    });
-    await waitFor(
-      async () => (await marks()).marked.at(-1) === 'Archives',
-      'the last group to be marked at the end',
-    );
-    const atEnd = await marks();
-    await commanderPage
-      .locator('.shortcuts-group-link', { hasText: 'Filtering' })
-      .click();
-    await waitFor(
-      () => markedAsShown('Filtering'),
-      'the group clicked to come to the top',
-    );
+    await commanderPage.keyboard.press('ArrowDown');
+    await waitFor(() => topShown('Listing'), 'Listing stepped to the top');
+    await commanderPage.keyboard.press('ArrowDown');
+    await waitFor(() => topShown('Filtering'), 'Filtering stepped to the top');
     const atFiltering = await pane.evaluate((element) => {
       const section = [
         ...element.querySelectorAll<HTMLElement>('[data-group]'),
@@ -192,28 +172,46 @@ suite('App commander', () => {
     });
     await commanderPage.keyboard.press('ArrowUp');
     await waitFor(
-      () => markedAsShown('Listing'),
+      () => topShown('Listing'),
       'the group before to come to the top',
     );
     await pane.evaluate((element) => {
       element.scrollTop = element.scrollHeight;
     });
     await waitFor(
-      async () => (await marks()).marked.at(-1) === 'Archives',
-      'the end again',
+      async () => (await showingGroups()).at(-1) === 'Archives',
+      'the last group shown at the end',
     );
     await commanderPage.keyboard.press('ArrowDown');
     await commanderPage
       .locator('.shortcuts-tool.open', { hasText: 'Git' })
       .waitFor();
     await commanderPage
-      .locator('.shortcuts-tool', { hasText: 'Terminal' })
+      .locator('.shortcuts-tool', { hasText: 'Awake' })
       .click();
+    await pane
+      .locator('.shortcuts-empty', { hasText: 'This tool has no shortcuts.' })
+      .waitFor();
+    await commanderPage.keyboard.press('ArrowUp');
+    await commanderPage
+      .locator('.shortcuts-tool.open', { hasText: 'General' })
+      .waitFor();
+    await pane.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await commanderPage.keyboard.press('ArrowDown');
+    await commanderPage
+      .locator('.shortcuts-tool.open', { hasText: 'Awake' })
+      .waitFor();
+    await commanderPage.keyboard.press('ArrowDown');
+    await commanderPage
+      .locator('.shortcuts-tool.open', { hasText: 'Terminal' })
+      .waitFor();
     await waitFor(
       async () =>
-        (await marks()).marked.join() ===
+        (await showingGroups()).join() ===
         'Clipboard,Zoom,Searching,Kept from the shell',
-      'every group of the terminal to be marked, as all of them show',
+      'every group of the terminal to be shown',
     );
     const focused = await commanderPage.evaluate(() =>
       document.activeElement?.matches('.shortcuts-filter input'),
@@ -228,6 +226,7 @@ suite('App commander', () => {
       },
       size ?? [1280, 800],
     );
+    assert.strictEqual(laidOut.subsections, 0);
     assert.strictEqual(laidOut.sideways, 0, 'Something scrolls sideways');
     assert.ok(laidOut.down, 'The shortcuts fit without scrolling down');
     assert.ok(
@@ -244,11 +243,12 @@ suite('App commander', () => {
       `The key caps are ${lowest} to ${highest} high`,
     );
     assert.ok(laidOut.mice > 0);
-    assert.deepStrictEqual(atFirst.marked, atFirst.showing);
-    assert.ok(atFirst.marked.length > 1, atFirst.marked.join());
-    assert.strictEqual(atFirst.marked[0], 'Moving around');
-    assert.deepStrictEqual(atEnd.marked, atEnd.showing);
-    assert.ok(atFiltering, 'The group clicked is not at the top of the pane');
+    assert.ok(atFirst.length > 1, atFirst.join());
+    assert.strictEqual(atFirst[0], 'Moving around');
+    assert.ok(
+      atFiltering,
+      'The group stepped to is not at the top of the pane',
+    );
     assert.ok(focused, 'The filter lost the keyboard');
   });
 

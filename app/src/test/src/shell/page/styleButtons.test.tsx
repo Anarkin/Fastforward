@@ -48,8 +48,10 @@ function SoloButtonShown({
 }
 
 suite('Style', () => {
-  test('sizes every button of a bar, one with a word as wide as its word, and spaces every group of them by one size and one gap, each a whole number of screen pixels, so no gap is drawn wider than another at 125%', () => {
-    assert.strictEqual(deviceRounded('button-size'), 26);
+  test('sizes every button of a bar by the row height, one with a word as wide as its word, every field and search box one row tall too, and spaces every group of buttons by one gap, each a whole number of screen pixels, so no gap is drawn wider than another at 125%', () => {
+    assert.strictEqual(bodyVariable('button-size'), 'var(--row-line-height)');
+    assert.strictEqual(bodyVariable('field-height'), 'var(--row-line-height)');
+    assert.strictEqual(bodyVariable('search-height'), 'var(--field-height)');
     assert.strictEqual(deviceRounded('bar-space'), 4);
     assert.strictEqual(deviceRounded('arrowed-button-width'), 44);
     const nav = rendered(<NavButtonsShown autoFetch autoFetchMinutes={5} />);
@@ -81,15 +83,9 @@ suite('Style', () => {
           ? 'auto'
           : 'var(--button-size)',
         height: 'var(--button-size)',
+        'line-height': 'var(--row-line-height)',
       });
     }
-    assert.strictEqual(
-      cascaded(
-        rendered(renderedBy(Column, { children: null })),
-        '--search-height',
-      ),
-      'var(--button-size)',
-    );
   });
 
   test('shades a button of a bar on hover over whatever fill it has, so an active toggle changes too, by an inset shadow half its height deep, which fills a button with a word however wide', () => {

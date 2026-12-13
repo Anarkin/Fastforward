@@ -337,5 +337,25 @@ suite('Commander tool', () => {
         ),
       },
     ]);
+
+    archiveTests.set(at('a.zip'), 'locked');
+    secrets.set(at('a.zip'), 'secret');
+    await testing(['a.zip']);
+    await waitFor(
+      () => page.of('askPassword').length === 2,
+      'the password of a.zip asked before stopping',
+    );
+    const jobId =
+      page
+        .of('transfer')
+        .findLast((message) => message.view?.archiveJob === 'test')?.view?.id ??
+      0;
+    await send({ type: 'stopTransfer', transfer: jobId });
+    await waitFor(
+      () => page.of('transfer').at(-1)?.view === undefined,
+      'stopped archive test cleared transfer dialog without hanging',
+    );
+    assert.strictEqual(page.of('cancelPassword').length, 1);
+    assert.strictEqual(notices.length, 2);
   });
 });

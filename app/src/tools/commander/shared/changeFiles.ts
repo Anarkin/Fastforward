@@ -512,6 +512,14 @@ export function planAttributeChanges(
   const isWindows = platform === 'win32';
   return files.map((file): AttributePlanItem => {
     const current: FileFlags = file.flags ?? {};
+    if (!isWindows && file.symlink === true) {
+      return {
+        relative: file.relative,
+        current,
+        next: current,
+        changed: false,
+      };
+    }
     const next: FileFlags = isWindows
       ? {
           readOnly: applyFlagAction(current.readOnly, changes.readOnly),

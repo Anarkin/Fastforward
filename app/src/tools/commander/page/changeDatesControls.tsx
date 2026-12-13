@@ -55,7 +55,7 @@ export function ChangeDatesControls({
   return (
     <div className="change-fields">
       <span>{commander.changeWriteTo}</span>
-      <div className="change-options-line">
+      <div className="change-checks">
         <label className="change-check">
           <input
             type="checkbox"

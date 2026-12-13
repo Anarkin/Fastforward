@@ -663,7 +663,7 @@ suite('Style', () => {
     );
     looks(rendered(<span className="path-duplicates" />), {
       color: 'var(--muted-foreground)',
-      'margin-left': 'var(--text-advance)',
+      'margin-left': 'var(--bar-space)',
     });
   });
 
@@ -699,7 +699,7 @@ suite('Style', () => {
     looks(withClass(line, 'commander-path'), {
       display: 'flex',
       height: 'var(--path-row-height)',
-      padding: '0 calc(var(--scrollbar-across) + 8px) 0 8px',
+      padding: '0 var(--bar-space)',
       'grid-template-columns': undefined,
       'border-bottom': undefined,
     });
@@ -709,7 +709,7 @@ suite('Style', () => {
       'min-width': '0',
     });
     looks(withClass(line, 'elevated-mark'), {
-      'margin-left': 'var(--commander-gap)',
+      'margin-left': 'var(--bar-space)',
     });
   });
 

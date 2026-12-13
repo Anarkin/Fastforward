@@ -1,6 +1,5 @@
 import * as path from 'node:path';
 import { app, BrowserWindow, nativeTheme, screen, shell } from 'electron';
-import { titleBarHeight } from '../shell/shared/titleBar';
 import { appNameSwitch } from '../shell/shared/bridge';
 import { shellKeymap } from '../shell/shared/keymap';
 import { pressed, pressOfInput } from '../lib/shared/keymap';
@@ -16,6 +15,8 @@ import {
 import { keptBounds } from './savedBounds';
 import { windowPixels } from './windowPixels';
 import type { Place, SavedPlace } from './places';
+
+const titleBarHeight = 26;
 
 export function createWindow(
   saved: SavedPlace,

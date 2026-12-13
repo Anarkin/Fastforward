@@ -114,9 +114,6 @@ export function RequestColumn() {
     const rows = shownDraft(state)?.variables;
     return rows === undefined ? 0 : countNamedEnabled(rows);
   });
-  const bodyKind = useHttp((state) => shownDraft(state)?.body.kind);
-  const rawFormat = useHttp((state) => shownDraft(state)?.body.rawFormat);
-  const authKind = useHttp((state) => shownDraft(state)?.auth.kind);
   const followRedirects = useHttp(
     (state) => shownDraft(state)?.options.followRedirects ?? true,
   );
@@ -137,12 +134,7 @@ export function RequestColumn() {
     tab !== undefined && hasDraft,
   );
 
-  if (
-    !hasDraft ||
-    bodyKind === undefined ||
-    rawFormat === undefined ||
-    authKind === undefined
-  ) {
+  if (!hasDraft) {
     return <section ref={column} className="column http-left-column" />;
   }
 
@@ -158,26 +150,8 @@ export function RequestColumn() {
       case 'vars':
         return varsCount > 0 ? tabs.varsCount(varsCount) : tabs.vars;
       case 'body':
-        if (bodyKind === 'raw') {
-          return tabs.bodyRaw[rawFormat];
-        }
-        if (bodyKind === 'urlencoded') {
-          return tabs.bodyForm;
-        }
-        if (bodyKind === 'multipart') {
-          return tabs.bodyMultipart;
-        }
         return tabs.body;
       case 'auth':
-        if (authKind === 'bearer') {
-          return tabs.authBearer;
-        }
-        if (authKind === 'basic') {
-          return tabs.authBasic;
-        }
-        if (authKind === 'apiKey') {
-          return tabs.authApiKey;
-        }
         return tabs.auth;
       default:
         return section satisfies never;

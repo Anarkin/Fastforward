@@ -59,9 +59,13 @@ const insideLines = () =>
     );
     const edge = viewer.getBoundingClientRect();
     const bar = viewer.querySelector(':scope > .column-title');
+    const gap = bar ? parseFloat(getComputedStyle(bar).marginTop) || 0 : 0;
     return {
       right: edge.right - line,
-      bottom: bar?.getBoundingClientRect().top ?? edge.bottom - line,
+      bottom:
+        bar !== null
+          ? bar.getBoundingClientRect().top - gap
+          : edge.bottom - line,
     };
   });
 
@@ -179,7 +183,7 @@ suite('App commander', () => {
       inHeader: false,
       aboveHeader: true,
       aboveText: true,
-      fromText: 8 - 56 - 6,
+      fromText: 4 - 56 - 6,
       toEnd: 0,
       toZoom: 5,
       menuAfterZoom: true,

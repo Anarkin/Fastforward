@@ -2,11 +2,11 @@ import type { ImageZoom } from '../../../components/viewer/page/imageZoom';
 import type { Size } from '../../../lib/shared/geometry';
 import type { PaintFont, PaintObject, PaintToolKind } from '../shared/objects';
 import {
-  defaultFontSizeEm,
-  defaultPaintColor,
-  defaultPaintFont,
-  defaultStrokeWidth,
-} from '../shared/palette';
+  defaultPaintPrefs,
+  type PaintPrefs,
+  type PaintStrokePrefs,
+  type PaintTextPrefs,
+} from '../shared/prefs';
 import type { PaintedView, PaintToWebview } from '../shared/protocol';
 import type { HistoryState } from './history';
 import type { TabView } from './tabView';
@@ -36,10 +36,9 @@ export interface Source {
   readonly painting: PaintedView | undefined;
   readonly tabs: ReadonlyMap<string, TabEntry>;
   readonly tool: PaintToolKind;
-  readonly color: string;
-  readonly strokeWidth: number;
-  readonly font: PaintFont;
-  readonly fontSizeEm: number;
+  readonly pencil: PaintStrokePrefs;
+  readonly text: PaintTextPrefs;
+  readonly rectangle: PaintStrokePrefs;
   readonly clipboardObject: PaintObject | undefined;
 }
 
@@ -115,10 +114,18 @@ export const defaults: Source = {
   unsaved: false,
   painting: undefined,
   tabs: new Map(),
-  tool: 'select',
-  color: defaultPaintColor,
-  strokeWidth: defaultStrokeWidth,
-  font: defaultPaintFont,
-  fontSizeEm: defaultFontSizeEm,
+  tool: defaultPaintPrefs.tool,
+  pencil: defaultPaintPrefs.pencil,
+  text: defaultPaintPrefs.text,
+  rectangle: defaultPaintPrefs.rectangle,
   clipboardObject: undefined,
 };
+
+export function prefsOf(state: Source): PaintPrefs {
+  return {
+    tool: state.tool,
+    pencil: state.pencil,
+    text: state.text,
+    rectangle: state.rectangle,
+  };
+}

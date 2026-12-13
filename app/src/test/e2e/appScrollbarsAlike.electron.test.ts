@@ -542,7 +542,7 @@ suite('App scrollbars alike', () => {
         (_, end) => !near(colors[end * 2], colors[end * 2 + 1]),
       );
     };
-    await roundedApp(page);
+    await roundedApp(page, '12px');
     await show('commander');
     await page.keyboard.press('F1');
     await page.locator('.shortcuts-pane').waitFor();

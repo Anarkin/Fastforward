@@ -4,7 +4,7 @@ import { everywhereGroups, shellKeymap } from '../shared/keymap';
 import type { Binding } from '../../lib/shared/keymap';
 import { keymap } from '../../lib/page/keymap';
 import { strings } from '../../lib/shared/strings';
-import type { ToolSection } from '../shared/tools';
+import type { BackgroundToolId, ToolSection } from '../shared/tools';
 import {
   commanderGroups,
   commanderKeymap,
@@ -38,7 +38,7 @@ function shortcutGroupsOf<const Group extends string>(
   }));
 }
 
-export type ShortcutEntryId = ToolSection | 'capture' | 'everywhere';
+export type ShortcutEntryId = ToolSection | BackgroundToolId | 'everywhere';
 
 export interface ShortcutEntry {
   readonly id: ShortcutEntryId;
@@ -56,6 +56,11 @@ export const shortcutEntries: readonly ShortcutEntry[] = [
       ...shellKeymap,
       ...keymap,
     }),
+  },
+  {
+    id: 'awake',
+    title: strings.shortcuts.awake,
+    groups: [],
   },
   {
     id: 'terminal',

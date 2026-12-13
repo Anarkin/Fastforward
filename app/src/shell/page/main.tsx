@@ -14,6 +14,7 @@ import { installTextCursors } from './textCursor';
 import { installTextHeights } from './textHeights';
 import { uiFontsLoaded } from './uiFonts';
 import { copyReal } from '../../lib/page/signedCopy';
+import { watchTabbing } from '../../lib/page/tabbing';
 import { reportGpu } from './gpuReport';
 import {
   gpuDevice,
@@ -65,6 +66,7 @@ watchDevicePixels(() => undefined);
 showGenericIcons();
 installTextHeights();
 installTextCursors();
+watchTabbing(document);
 document.addEventListener('copy', copyReal);
 
 const root = document.getElementById('root');

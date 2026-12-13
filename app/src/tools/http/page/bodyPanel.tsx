@@ -20,11 +20,16 @@ function RawBodySurface({ zoom }: { readonly zoom: ZoomedFont }) {
   );
   return (
     <>
-      <EditorFindBar view={surfaceRef} finder={finder} findCount={findCount} />
       <div
         ref={host}
-        className="column-body editor-body http-raw-editor"
+        className="column-body editor-body http-raw-editor search-area"
         {...fontZoomed(zoom)}
+      />
+      <EditorFindBar
+        view={surfaceRef}
+        finder={finder}
+        findCount={findCount}
+        below={false}
       />
     </>
   );
@@ -130,7 +135,7 @@ export function BodyPanel() {
               </button>
             </div>
           )}
-          <div className="http-editor-area search-area">
+          <div className="http-editor-area">
             <RawBodySurface zoom={zoom} />
           </div>
         </>

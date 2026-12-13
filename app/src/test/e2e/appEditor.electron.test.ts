@@ -35,6 +35,7 @@ const typeAndClose = async (typed: string) => {
   await toStart();
   await page.keyboard.type(typed);
   await activeTab().locator('.tab-unsaved').waitFor();
+  await activeTab().hover();
   await activeTab().locator('.tab-close').click();
   await page.locator('.confirm-popup').waitFor();
 };

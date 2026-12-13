@@ -24,10 +24,12 @@ export function EditorFindBar({
   view,
   finder,
   findCount,
+  below = true,
 }: {
   view: RefObject<EditorSurface | undefined>;
   finder: FindBarControls;
   findCount: FindCount | undefined;
+  below?: boolean;
 }) {
   const {
     finding,
@@ -56,7 +58,7 @@ export function EditorFindBar({
   }
   return (
     <FloatingSearch
-      below
+      below={below}
       onKeyDown={(event) => {
         if (keyPressed(editingKeymap.replace, event) !== undefined) {
           event.preventDefault();

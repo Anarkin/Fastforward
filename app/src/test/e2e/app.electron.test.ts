@@ -116,8 +116,8 @@ suite('App', () => {
     await page.keyboard.press('Shift+F1');
     await about.waitFor();
     await waitFor(
-      async () => (await focused()) === 'Copy',
-      'Copy to be focused',
+      async () => (await focused()) === strings.about.copy,
+      'Copy to the Clipboard to be focused',
     );
     await page.keyboard.press('Escape');
     await about.waitFor({ state: 'detached' });

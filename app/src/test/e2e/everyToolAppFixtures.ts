@@ -177,6 +177,7 @@ export function sharedEveryToolApp(): void {
       'http tab opened',
     );
     await settledLooks(page);
+    await tabs(page).nth(httpIndex).hover();
     await tabs(page).nth(httpIndex).locator('.tab-close').click();
     await waitFor(
       async () => (await tabs(page).count()) === kinds.length,

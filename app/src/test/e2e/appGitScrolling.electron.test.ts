@@ -179,8 +179,10 @@ suite('App', () => {
         return {
           right: edge.right - parseFloat(frame.right) - line,
           bottom:
-            status?.getBoundingClientRect().top ??
-            edge.bottom - parseFloat(frame.bottom) - line,
+            status !== null
+              ? status.getBoundingClientRect().top -
+                (parseFloat(getComputedStyle(status).marginTop) || 0)
+              : edge.bottom - parseFloat(frame.bottom) - line,
           marks: { left, top, right, bottom },
         };
       });

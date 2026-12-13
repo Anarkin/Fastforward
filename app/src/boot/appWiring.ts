@@ -145,6 +145,7 @@ export function buildAppTools({
   });
   const paintTool = paintToolOf({
     userSettings,
+    state,
     commanderTool,
   });
   const editorTool = editorToolOf({

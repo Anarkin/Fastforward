@@ -209,4 +209,14 @@ suite('Style variables', () => {
     ]);
     assert.deepStrictEqual(missing, []);
   });
+
+  test('registers each CSS @property at most once across the stylesheet so a later rule cannot silently override inheritance or initial values', () => {
+    const names = [...stylesheet().matchAll(/@property\s+(--[\w-]+)/g)].map(
+      ([, name = '']) => name,
+    );
+    const duplicates = names.filter(
+      (name, index) => names.indexOf(name) !== index,
+    );
+    assert.deepStrictEqual(duplicates, []);
+  });
 });

@@ -6,7 +6,7 @@
 .change-title {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: var(--bar-space);
   min-width: 0;
   overflow: hidden;
 }
@@ -29,11 +29,7 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 4px;
-}
-
-.change-toggle {
-  height: 28px;
+  gap: var(--bar-space);
 }
 
 .change-tab[aria-selected='true'],
@@ -46,12 +42,8 @@
   flex: none;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 8px 12px;
-}
-
-.change-fields .menu-button-trigger.labelled {
-  height: 28px;
+  align-items: start;
+  gap: var(--bar-space);
 }
 
 .change-template-line,
@@ -59,7 +51,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--bar-space);
   min-width: 0;
 }
 
@@ -67,8 +59,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: var(--bar-space);
   min-width: 0;
+}
+
+.change-checks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--bar-space);
 }
 
 .change-template-input {
@@ -93,7 +92,7 @@
 .change-inline-number {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--bar-space);
   white-space: nowrap;
 }
 
@@ -124,7 +123,7 @@
 .change-check {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--bar-space);
   white-space: nowrap;
 }
 
@@ -134,13 +133,13 @@
 }
 
 .change-popup .prompt-input[aria-invalid='true'] {
-  border-color: var(--color-error-foreground);
+  box-shadow: inset 0 0 0 1px var(--color-error-foreground);
 }
 
 .change-choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--bar-space);
 }
 
 .change-choice[aria-checked='true'],
@@ -158,7 +157,7 @@
 .change-flag-button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--bar-space);
 }
 
 .change-flag-set,
@@ -184,7 +183,6 @@
   flex: 1;
   min-height: 0;
   position: relative;
-  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-panel-background);
 }
@@ -193,7 +191,6 @@
   flex: none;
   display: grid;
   padding-right: var(--scrollbar-across);
-  border-bottom: 1px solid var(--color-border);
   color: var(--muted-foreground);
   user-select: none;
 }
@@ -203,16 +200,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--bar-space);
   height: var(--row-line-height);
-  padding: 0 8px;
+  padding: 0 var(--bar-space);
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
-}
-
-.change-header-left {
-  border-right: 1px solid var(--color-border);
 }
 
 .change-split .resizer {
@@ -281,16 +274,12 @@
 .change-cell {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--bar-space);
   min-width: 0;
-  padding: 0 8px;
+  padding: 0 var(--bar-space);
   height: 100%;
   overflow: hidden;
   white-space: nowrap;
-}
-
-.change-cell-left {
-  border-right: 1px solid var(--color-border);
 }
 
 .change-order-buttons {
@@ -344,7 +333,7 @@
 .change-image-meta-group {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--bar-space);
   flex-shrink: 0;
 }
 
@@ -362,7 +351,7 @@
   color: var(--color-change-renamed);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--bar-space);
   min-width: 0;
   flex: 1;
 }
@@ -371,7 +360,7 @@
   color: var(--muted-foreground);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--bar-space);
   min-width: 0;
   flex: 1;
 }
@@ -380,7 +369,7 @@
   color: var(--color-warning-foreground);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--bar-space);
   min-width: 0;
   flex: 1;
 }
@@ -389,7 +378,7 @@
   color: var(--color-error-foreground);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--bar-space);
   min-width: 0;
   flex: 1;
 }
@@ -404,7 +393,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--bar-space);
 }
 
 .change-summary {
@@ -417,7 +406,7 @@
 .change-progress {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--bar-space);
   flex: 1;
   min-width: 0;
 }

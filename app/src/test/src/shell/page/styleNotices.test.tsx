@@ -3,7 +3,7 @@ import { suite, test } from 'vitest';
 import { cascaded, matchingRules } from '../../../helpers/cascade';
 import { ContextMenuShown, NoticesShown } from '../../../helpers/styleFixtures';
 import { columnTitle } from '../../../helpers/styleMarkup';
-import { looks, bodyVariable, paddingOf } from './stylesheetFixtures';
+import { looks, bodyVariable, lengthOf, paddingOf } from './stylesheetFixtures';
 import { defaultSettings } from '../../../helpers/fixtures';
 import { allWithClass, rendered, withClass } from '../../../helpers/markup';
 import { CellGridProbe } from '../../../../shell/page/cellGridProbe';
@@ -21,7 +21,7 @@ suite('Style', () => {
     assert.ok(cascaded(message, 'max-height'));
   });
 
-  test('draws a notice as a tooltip is drawn, with the corners of a context menu, on a ground of its own in the theme, the gray of the row of a path unless set, edged as every popup is, its lines a line of monospace tall, its message 8 pixels in from its left, with no room above or below it', () => {
+  test('draws a notice as a tooltip is drawn, with the corners of a context menu, on a ground of its own in the theme, the gray of the row of a path unless set, edged as every popup is, its lines a row line height tall, its message spaced by the bar space from its left, with no room above or below it', () => {
     const menu = rendered(<ContextMenuShown />);
     for (const level of ['info', 'error']) {
       const shown = rendered(<NoticesShown level={level} />);
@@ -40,7 +40,7 @@ suite('Style', () => {
         'box-shadow': 'var(--popup-shadow)',
         'line-height': 'var(--card-line)',
         padding:
-          'var(--card-edge) var(--card-edge) var(--card-edge) calc(var(--card-edge) + 8px)',
+          'var(--card-edge) var(--card-edge) var(--card-edge) calc(var(--card-edge) + var(--bar-space))',
       });
       looks(withClass(shown, 'card-message'), { padding: '0' });
     }
@@ -71,7 +71,8 @@ suite('Style', () => {
       bottom:
         'calc( anchor(--notices top, 0px) + var(--notices-gap) - var(--notices-shadow) )',
       left: '0',
-      right: '0',
+      right:
+        'calc( anchor(--notices right, var(--gutter-width)) + var(--bar-space) - var(--notices-side-shadow) )',
       'flex-direction': 'column',
       'justify-content': 'safe flex-end',
       'align-items': 'flex-end',
@@ -97,7 +98,7 @@ suite('Style', () => {
     );
   });
 
-  test('pads the notices for the shadow of a popup, which their scrolling would clip, below them too, where it reaches over the bars, keeping them 16px above those or the bottom of the window', () => {
+  test('pads the notices for the shadow of a popup, which their scrolling would clip, below them too, where it reaches over the bars, keeping them a gutter plus bar space above those or the bottom of the window', () => {
     const shadows = [
       ...(bodyVariable('popup-drop') ?? '').matchAll(
         /(?<!inset )0 (\d+)px (\d+)px rgba/g,
@@ -111,13 +112,12 @@ suite('Style', () => {
       Number.parseInt(padding.top) >=
         Math.max(...shadows.map((s) => s.blur - s.y)),
     );
-    for (const side of [padding.left, padding.right]) {
-      assert.ok(
-        Number.parseInt(side) >= Math.max(...shadows.map((s) => s.blur)),
-      );
-    }
+    const sideShadow = lengthOf(cascaded(container, '--notices-side-shadow'));
+    assert.strictEqual(padding.left, 'var(--notices-side-shadow)');
+    assert.strictEqual(padding.right, 'var(--notices-side-shadow)');
+    assert.ok(sideShadow >= Math.max(...shadows.map((s) => s.blur)));
     looks(container, {
-      '--notices-gap': '16px',
+      '--notices-gap': 'calc(var(--gutter-width) + var(--bar-space))',
       '--notices-shadow': `${Math.max(...shadows.map((s) => s.blur + s.y))}px`,
     });
     assert.strictEqual(padding.bottom, 'var(--notices-shadow)');

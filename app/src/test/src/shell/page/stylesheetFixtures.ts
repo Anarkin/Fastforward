@@ -142,29 +142,71 @@ export function sidesOf(element: MarkupElement, property: string) {
   return { top, right, bottom, left };
 }
 
-export function lengthOf(value: string | undefined): number {
-  const resolved = (value ?? '')
-    .replace(/env\([\w-]+, ([^)]*)\)/g, '$1')
-    .replace(
-      /var\(--([\w-]+)\)/g,
-      (_, name: string) => bodyVariable(name) ?? '',
-    );
-  const sum = /^calc\((.*)\)$/s.exec(resolved.trim())?.[1] ?? resolved;
-  return sum
+const defaultVariables: Readonly<Record<string, string>> = {
+  'device-pixel': '1px',
+  'font-size': '12px',
+  'line-height': '1.5',
+};
+
+function sumOf(expression: string): number {
+  const normalized = expression
     .trim()
+    .replaceAll('--', '+ ')
+    .replaceAll(/-\s*\+/g, '- ')
+    .replaceAll(/\+\s*-/g, '- ');
+  if (normalized === '') {
+    return 0;
+  }
+  return normalized
     .split(/\s+(?=[+-]\s)/)
     .map((term) => {
-      const sign = term.startsWith('- ') ? -1 : 1;
+      const sign = term.startsWith('-') ? -1 : 1;
       return (
         sign *
         term
-          .replace(/^[+-]\s+/, '')
+          .replace(/^[+-]\s*/, '')
           .split('*')
           .map((factor) => parseFloat(factor))
           .reduce((product, factor) => product * factor, 1)
       );
     })
     .reduce((total, term) => total + term, 0);
+}
+
+export function lengthOf(
+  value: string | undefined,
+  variables?: Readonly<Record<string, string>>,
+): number {
+  const scope =
+    variables === undefined
+      ? defaultVariables
+      : { ...defaultVariables, ...variables };
+  let resolved = (value ?? '').replace(/env\([\w-]+, ([^)]*)\)/g, '$1');
+  while (resolved.includes('var(--')) {
+    resolved = resolved.replace(
+      /var\(--([\w-]+)(?:,\s*([^()]+))?\)/g,
+      (_, name: string, fallback?: string) =>
+        `(${scope[name] ?? bodyVariable(name) ?? fallback ?? '0'})`,
+    );
+  }
+  resolved = resolved.replaceAll(/\bcalc\(/g, '(');
+  for (
+    let pass = 0;
+    pass < 20 && (resolved.includes('(') || resolved.includes('round('));
+    pass++
+  ) {
+    resolved = resolved.replace(
+      /round\(([^(),]+),\s*([^(),]+)\)/g,
+      (_, target: string, step: string) => {
+        const unit = sumOf(step);
+        return String(Math.round(sumOf(target) / unit) * unit);
+      },
+    );
+    resolved = resolved.replace(/(?<!round)\(([^()]*)\)/g, (_, inner: string) =>
+      String(sumOf(inner)),
+    );
+  }
+  return sumOf(resolved);
 }
 
 export function paddingOf(element: MarkupElement) {
@@ -178,9 +220,11 @@ export function halved(length: string | undefined): string {
 }
 
 export function deviceRounded(name: string): number {
-  const match = /^round\((\d+)px, var\(--device-pixel, 1px\)\)$/.exec(
-    bodyVariable(name) ?? '',
-  );
+  let value = bodyVariable(name) ?? '';
+  while (/^var\(--([\w-]+)\)$/.test(value)) {
+    value = bodyVariable(value.slice(6, -1)) ?? '';
+  }
+  const match = /^round\((\d+)px, var\(--device-pixel, 1px\)\)$/.exec(value);
   assert.ok(match, name);
   return Number(match[1]);
 }

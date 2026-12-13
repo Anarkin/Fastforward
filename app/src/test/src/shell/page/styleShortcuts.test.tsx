@@ -114,7 +114,7 @@ suite('Style', () => {
       popupOf(<ShortcutsPopupShown />),
       'shortcuts-filter',
     );
-    looks(filter, { padding: '8px 16px' });
+    looks(filter, { padding: 'var(--bar-space) var(--bar-space) 0' });
     const inside = paddingOf(filter);
     for (const popup of [
       popupOf(<ShortcutsPopupShown />),
@@ -122,14 +122,15 @@ suite('Style', () => {
     ]) {
       const header = withClass(popup, 'shortcuts-title');
       looks(header, {
+        height: 'var(--row-line-height)',
         background: 'var(--color-background)',
         'border-radius': 'var(--radius) var(--radius) 0 0',
       });
       const padding = paddingOf(header);
       assert.strictEqual(padding.left, inside.left);
       assert.deepStrictEqual(
-        [padding.right, padding.bottom],
-        [padding.top, padding.top],
+        [padding.top, padding.right, padding.bottom],
+        ['0', '0', '0'],
       );
       assert.ok(withClass(header, 'nav-button'));
     }
@@ -151,8 +152,8 @@ suite('Style', () => {
     looks(withClass(popup, 'shortcuts-filter'), {
       flex: 'none',
       display: 'flex',
-      '--search-height': 'var(--button-size)',
-      'border-bottom': '1px solid var(--color-border)',
+      '--search-height': 'var(--field-height)',
+      'border-bottom': undefined,
     });
     looks(withClass(popup, 'search-bar'), { flex: '1' });
     looks(withClass(popup, 'shortcuts-main'), {
@@ -167,7 +168,7 @@ suite('Style', () => {
     );
     looks(withClass(popup, 'shortcuts-tree'), {
       'overflow-y': 'auto',
-      'border-right': '1px solid var(--color-border)',
+      'border-right': undefined,
     });
     looks(withClass(popup, 'shortcuts-pane'), {
       position: 'relative',
@@ -196,29 +197,32 @@ suite('Style', () => {
     );
     assert.deepStrictEqual(
       [reach.left, reach.right],
-      [`-${room.left}`, `-${room.right}`],
+      [
+        room.left === '0' ? '0' : `calc(-1 * ${room.left})`,
+        room.right === '0' ? '0' : `calc(-1 * ${room.right})`,
+      ],
     );
   });
 
-  test('lays the shortcuts on lines of the row height, so the pane comes to rest on a line wherever it stops: a heading three lines, its words between a blank line over and under them, the first heading too, with no line drawn between the groups, each shortcut as many as it wraps to, and the heading stuck at the top its three lines of cover', () => {
+  test('lays the shortcuts on lines of the row height, so the pane comes to rest on a line wherever it stops: a heading two lines tall at the top with a blank line under its words and indented shortcut rows below, with no line drawn between the groups', () => {
     const popup = popupOf(<ShortcutsPopupShown />);
     const line = 'var(--row-line-height)';
     looks(withClass(popup, 'shortcuts-pane'), {
       'line-height': line,
-      'scroll-padding-top': `calc(3 * ${line})`,
+      'scroll-padding-top': `calc(2 * ${line})`,
     });
     const headings = allWithClass(popup, 'shortcuts-heading');
     assert.ok(headings.length > 1);
     for (const heading of headings) {
       looks(heading, {
-        padding: `${line} 16px`,
+        padding: `0 var(--bar-space) ${line} 0`,
         'box-shadow': undefined,
       });
     }
     looks(withClass(popup, 'shortcuts-group'), { padding: undefined });
     looks(withClass(popup, 'shortcut-row'), {
       'align-items': 'start',
-      padding: '0',
+      padding: `0 0 0 ${line}`,
       gap: '0 16px',
     });
     looks(withClass(popup, 'shortcut-keys'), { gap: '0 6px' });
@@ -240,26 +244,22 @@ suite('Style', () => {
     }
   });
 
-  test('lays the tools and their groups on lines of the row height too, with no room between them, and their lines drawn without taking room', () => {
+  test('lays the tools on lines of the row height too, with no room between them and no subsections in the left list', () => {
     const popup = popupOf(<ShortcutsPopupShown />);
     const line = 'var(--row-line-height)';
     looks(withClass(popup, 'shortcuts-tree'), {
       gap: '0',
+      padding: '0',
       'line-height': line,
     });
-    looks(withClass(popup, 'shortcuts-tool'), { padding: '0 8px' });
-    looks(withClass(popup, 'shortcuts-groups'), {
-      margin: '0 0 0 23px',
-      border: undefined,
-      'box-shadow': 'inset var(--hairline) 0 var(--color-border)',
+    looks(withClass(popup, 'shortcuts-tool'), {
+      height: line,
+      padding: '0 var(--bar-space)',
     });
-    looks(withClass(popup, 'shortcuts-group-link'), {
-      padding: '0 8px',
-      border: 'none',
-    });
+    assert.deepStrictEqual(allWithClass(popup, 'shortcuts-group-link'), []);
   });
 
-  test('fills the tool open as the selected row of a list, the others tinted under the pointer, and marks the group in view by a line in the color of focus beside its name alone, not in bold, tinted under the pointer too as it takes a click, the others in the color of the text and tinted under the pointer as the tools are, rounded on the right alone so the line stays straight, dimming what has no match', () => {
+  test('fills the tool open as the selected row of a list, the others tinted under the pointer, dimming what has no match', () => {
     const popup = popupOf(<ShortcutsPopupShown />);
     looks(withClass(popup, 'shortcuts-tool', 'open'), {
       background: 'var(--selection-background)',
@@ -270,37 +270,15 @@ suite('Style', () => {
     assert.ok(closed);
     looks(closed, { background: 'none' });
     looks(closed, { background: 'var(--hover-background)' }, hovered);
-    looks(withClass(popup, 'shortcuts-group-link', 'in-view'), {
-      color: 'var(--color-foreground)',
-      'font-weight': undefined,
-      'box-shadow': 'inset 2px 0 var(--color-focus)',
-    });
-    looks(
-      withClass(popup, 'shortcuts-group-link', 'in-view'),
-      { background: 'var(--hover-background)' },
-      hovered,
+    const dimmed = withClass(
+      rendered(
+        <div className="shortcuts-popup">
+          <button className="shortcuts-tool empty" disabled />
+        </div>,
+      ),
+      'shortcuts-tool',
     );
-    const other = allWithClass(popup, 'shortcuts-group-link').find(
-      (link) => !link.classes.includes('in-view'),
-    );
-    assert.ok(other);
-    looks(other, {
-      color: 'inherit',
-      'box-shadow': undefined,
-      'border-radius': '0 var(--radius) var(--radius) 0',
-    });
-    looks(other, { background: 'var(--hover-background)' }, hovered);
-    for (const className of ['shortcuts-tool empty', 'shortcuts-group-link']) {
-      const dimmed = withClass(
-        rendered(
-          <div className="shortcuts-popup">
-            <button className={className} disabled />
-          </div>,
-        ),
-        className.split(' ')[0] ?? '',
-      );
-      looks(dimmed, { opacity: 'var(--muted-opacity)' });
-    }
+    looks(dimmed, { opacity: 'var(--muted-opacity)' });
   });
 
   test('draws a shortcut as one key cap on a ground a little dimmer than a panel, between it and the color of its edge, so it is a key on a panel and on the row of a menu under the pointer alike, as tall as the line it stands in, a row of the list or of a menu, its keys on the line of the words beside it, its edge drawn without taking room, split by a line in the color of its edge, the plus kept for reading aloud and copying but not drawn, and the mouse of a part done with it muted, its middle on the middle of the capitals of its key rather than of its small letters, where it stood low', () => {
@@ -401,7 +379,23 @@ suite('Style', () => {
       'about-copy',
     );
     looks(copied, filled);
-    for (const button of [copy, copied]) {
+    const tabbedCopy = withClass(
+      rendered(
+        <div data-tabbing="">
+          <AboutPopupShown />
+        </div>,
+      ),
+      'about-copy',
+    );
+    const tabbedCopied = withClass(
+      rendered(
+        <div data-tabbing="">
+          <CopyButton copied onClick={noop} />
+        </div>,
+      ),
+      'about-copy',
+    );
+    for (const button of [tabbedCopy, tabbedCopied]) {
       looks(
         button,
         { color: 'inherit', background: 'var(--selection-background)' },

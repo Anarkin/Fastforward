@@ -57,7 +57,7 @@ function ClashBody({
   useEffect(() => skip.current?.focus(), []);
   const { commander } = strings;
   return (
-    <div className="confirm-body transfer-body">
+    <div className="confirm-body">
       <span className="transfer-clash">{commander.clashThereAlready}</span>
       <div className="transfer-sides">
         <span />
@@ -163,7 +163,7 @@ function ProgressBody({ transfer }: { transfer: TransferView }) {
   useEffect(() => stop.current?.focus(), []);
   const lines = progressLines(transfer);
   return (
-    <div className="confirm-body transfer-body">
+    <div className="confirm-body">
       <div className="transfer-running">
         <NameLines lines={runningLines(transfer)} />
         <span

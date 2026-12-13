@@ -310,27 +310,42 @@ function Submenu({
       return undefined;
     }
     const placed = () => {
-      const box = menu.getBoundingClientRect();
       const entry = menu.parentElement?.getBoundingClientRect();
       if (!entry) {
         return;
       }
+      const box = menu.getBoundingClientRect();
       const row = menu.querySelector('.menu-item')?.getBoundingClientRect();
+      const searchBar = menu
+        .querySelector(':scope > .search-bar')
+        ?.getBoundingClientRect();
       const style = getComputedStyle(menu);
+      const topPadding = parseFloat(style.paddingTop) || 0;
+      const menuPadding =
+        parseFloat(style.getPropertyValue('--menu-padding')) || 0;
+      const borderTop = parseFloat(style.borderTopWidth) || 0;
+      const borderBottom = parseFloat(style.borderBottomWidth) || 0;
+      const extraBottom = Math.max(
+        0,
+        (parseFloat(style.paddingBottom) || 0) - menuPadding,
+      );
       const lift =
-        (parseFloat(style.paddingTop) || 0) +
-        (parseFloat(style.borderTopWidth) || 0);
+        (searchBar === undefined ? topPadding : menuPadding) + borderTop;
       const next = submenuPlace(
         entry,
-        { width: box.width, height: menu.scrollHeight },
+        {
+          width: box.width,
+          height: menu.scrollHeight - extraBottom + borderTop + borderBottom,
+        },
         { width: window.innerWidth, height: window.innerHeight },
         {
           lift,
-          row: row?.height || 1,
+          row: row?.height || entry.height || 1,
           chrome:
-            lift +
-            (parseFloat(style.getPropertyValue('--menu-padding')) || 0) +
-            (parseFloat(style.borderBottomWidth) || 0),
+            borderTop +
+            (searchBar === undefined ? topPadding : searchBar.height) +
+            menuPadding +
+            borderBottom,
           margin: parseFloat(style.getPropertyValue('--menu-margin')) || 0,
         },
       );
@@ -345,7 +360,12 @@ function Submenu({
     placed();
     const observer = new ResizeObserver(placed);
     observer.observe(menu);
-    return () => observer.disconnect();
+    const changed = new MutationObserver(placed);
+    changed.observe(menu, { childList: true });
+    return () => {
+      observer.disconnect();
+      changed.disconnect();
+    };
   }, []);
   return (
     <div

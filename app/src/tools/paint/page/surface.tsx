@@ -53,8 +53,15 @@ export function Surface() {
   const selectedId = usePaint((state) =>
     state.tab === undefined ? undefined : state.tabs.get(state.tab)?.selectedId,
   );
-  const { setRealSize, keepDimensions, keepImageZoom, keptView, keepView } =
-    usePaintActions();
+  const {
+    setRealSize,
+    endEditText,
+    selectObject,
+    keepDimensions,
+    keepImageZoom,
+    keptView,
+    keepView,
+  } = usePaintActions();
   const section = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const keeping = useRef(0);
@@ -179,6 +186,30 @@ export function Surface() {
     );
   };
 
+  const handlePreviewPointerDown = (
+    event: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    const scroller = event.currentTarget;
+    if (
+      hasImage &&
+      clicked(paintKeymap.act, event) !== undefined &&
+      event.target instanceof Element &&
+      event.target.closest('.paint-stage') === null
+    ) {
+      const rect = scroller.getBoundingClientRect();
+      const onScrollbar =
+        event.clientX - rect.left >= scroller.clientWidth ||
+        event.clientY - rect.top >= scroller.clientHeight;
+      if (!onScrollbar) {
+        event.preventDefault();
+        endEditText();
+        selectObject(undefined);
+        scroller.focus({ preventScroll: true });
+      }
+    }
+    pan(event);
+  };
+
   const chips =
     painting === undefined || painting.error !== undefined
       ? undefined
@@ -257,7 +288,7 @@ export function Surface() {
         )}
       </div>
       <div className="paint-workspace">
-        <PaintSidebar hasImage={hasImage} />
+        <PaintSidebar hasImage={hasImage} onFocusSurface={focusSurface} />
         {painting === undefined ? (
           <div className="column-body" />
         ) : (
@@ -266,7 +297,7 @@ export function Surface() {
             ref={body}
             tabIndex={0}
             data-column-focus=""
-            onPointerDown={pan}
+            onPointerDown={handlePreviewPointerDown}
             onScroll={(event) => {
               const scroller = event.currentTarget;
               if (tab === undefined || keeping.current !== 0) {

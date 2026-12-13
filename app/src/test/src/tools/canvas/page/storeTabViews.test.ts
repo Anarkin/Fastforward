@@ -277,5 +277,14 @@ suite('Canvas store keeping its tabs', () => {
     store.getState().toggleGrid();
     assert.strictEqual(store.getState().showGrid, false);
     assert.deepStrictEqual(posted.at(-1), { type: 'showGrid', shown: false });
+
+    store.getState().receive(show('7'));
+    store.getState().place('text');
+    assert.strictEqual(store.getState().placing, 'text');
+    store.getState().receive(show('8'));
+    assert.strictEqual(store.getState().placing, undefined);
+    store.getState().place('group');
+    store.getState().receive({ type: 'closed', tab: '8' });
+    assert.strictEqual(store.getState().placing, undefined);
   });
 });

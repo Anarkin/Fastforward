@@ -228,7 +228,7 @@ export const strings = {
     otherSystem: (platform: string, release: string, arch: string) =>
       `${platform} ${release}, ${arch}`,
     address: brand.repository,
-    copy: 'Copy',
+    copy: 'Copy to the Clipboard',
     copied: 'Copied',
   },
   tools: {
@@ -560,6 +560,7 @@ export const strings = {
     title: 'Shortcuts',
     joiner: '+',
     filter: 'Filter by words or keys',
+    none: 'This tool has no shortcuts.',
     noMatches: 'No shortcut here has all of these words.',
     tools: 'Tools',
     viewer: 'Viewer',
@@ -568,6 +569,7 @@ export const strings = {
     canvas: 'Canvas',
     http: 'HTTP',
     paint: 'Paint',
+    awake: 'Awake',
     capture: 'Capture',
     everywhere: 'General',
     groups: {
@@ -1756,7 +1758,7 @@ export const strings = {
     changeFolderNote: (count: number, folder: string) =>
       `${count === 1 ? '1 item' : `${count} items`} · ${folder}`,
     changeTabs: {
-      rename: 'Rename',
+      rename: 'Names',
       dates: 'Dates',
       attributes: 'Attributes',
       images: 'Images',
@@ -1831,8 +1833,8 @@ export const strings = {
     changeDuplicateName: 'Duplicate target name',
     changeBadPattern: 'Invalid regular expression',
     changeUndo: 'Undo',
-    changeRenameConfirm: (count: number) =>
-      count === 1 ? 'Rename 1 item' : `Rename ${count} items`,
+    changeApply: (count: number) =>
+      count === 1 ? 'Apply to 1 item' : `Apply to ${count} items`,
     changeRenameSummary: (
       total: number,
       renamed: number,
@@ -1841,7 +1843,7 @@ export const strings = {
     ) => {
       const parts = [
         total === 1 ? '1 item' : `${total} items`,
-        `${renamed} to rename`,
+        `${renamed} to process`,
       ];
       if (warnings > 0) {
         parts.push(warnings === 1 ? '1 warning' : `${warnings} warnings`);
@@ -1884,12 +1886,10 @@ export const strings = {
     changeNoMediaSupport: 'Not a writable media file',
     changeMissingSourceDate: 'No source date (skipped)',
     changeInvalidDate: 'Invalid date or time',
-    changeApplyDates: (count: number) =>
-      count === 1 ? 'Apply to 1 item' : `Apply to ${count} items`,
     changeDatesSummary: (total: number, apply: number, skipped: number) => {
       const parts = [
         total === 1 ? '1 item' : `${total} items`,
-        `${apply} to update`,
+        `${apply} to process`,
       ];
       if (skipped > 0) {
         parts.push(`${skipped} skipped`);
@@ -1905,10 +1905,8 @@ export const strings = {
       executable: 'Executable',
     },
     changeFlagLegend: 'Click to cycle: untouched · set · clear',
-    changeApplyAttributes: (count: number) =>
-      count === 1 ? 'Apply to 1 item' : `Apply to ${count} items`,
     changeAttributesSummary: (total: number, changed: number) =>
-      `${total === 1 ? '1 item' : `${total} items`} · ${changed} to update`,
+      `${total === 1 ? '1 item' : `${total} items`} · ${changed} to process`,
     changeFlagSummaryUnchanged: (summary: string) => `${summary} (unchanged)`,
     changeStop: 'Stop',
     changeProgressText: (done: number, total: number, current: string) =>
@@ -2052,18 +2050,6 @@ export const strings = {
       }
       return parts.join(' · ');
     },
-    changeApplyImages: (count: number, copy: boolean, keepSize = false) =>
-      copy
-        ? count === 1
-          ? 'Save 1 copy'
-          : `Save ${count} copies`
-        : keepSize
-          ? count === 1
-            ? 'Process 1 image'
-            : `Process ${count} images`
-          : count === 1
-            ? 'Resize 1 image'
-            : `Resize ${count} images`,
     changeImagesCount: (
       count: number,
       beforeBytes: number,
@@ -2149,7 +2135,6 @@ export const strings = {
     },
     changeMoveUp: 'Move up',
     changeMoveDown: 'Move down',
-    changeClose: 'Close',
   },
   versions: {
     version: 'Version',
@@ -3227,21 +3212,9 @@ export const strings = {
       params: 'Params',
       paramsCount: (count: number) => `Params (${count})`,
       body: 'Body',
-      bodyRaw: {
-        json: 'Body · JSON',
-        xml: 'Body · XML',
-        graphql: 'Body · GraphQL',
-        html: 'Body · HTML',
-        text: 'Body · Text',
-      },
-      bodyForm: 'Body · Form',
-      bodyMultipart: 'Body · Multipart',
       headers: 'Headers',
       headersCount: (count: number) => `Headers (${count})`,
       auth: 'Auth',
-      authBearer: 'Auth · Bearer',
-      authBasic: 'Auth · Basic',
-      authApiKey: 'Auth · API Key',
       vars: 'Vars',
       varsCount: (count: number) => `Vars (${count})`,
       response: 'Response',

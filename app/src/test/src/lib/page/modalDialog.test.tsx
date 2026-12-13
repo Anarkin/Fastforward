@@ -189,6 +189,21 @@ suite('Modal dialogs', () => {
       stops[1]?.focus();
       assert.strictEqual(press(stops[1]), true);
       assert.strictEqual(press(stops[1], true), true);
+
+      await show(<ShortcutsPopup />);
+      const shortcuts = document.querySelector<HTMLElement>('[role="dialog"]');
+      assert.ok(shortcuts);
+      const tabbable = Array.from(
+        shortcuts.querySelectorAll<HTMLElement>('button, input'),
+      ).filter((el) => el.tabIndex !== -1 && !el.hasAttribute('disabled'));
+      const firstStop = tabbable[0];
+      const lastStop = tabbable.at(-1);
+      assert.ok(firstStop && lastStop && tabbable.length >= 2);
+      firstStop.focus();
+      assert.strictEqual(press(firstStop, true), false);
+      assert.strictEqual(document.activeElement, lastStop);
+      assert.strictEqual(press(lastStop, false), false);
+      assert.strictEqual(document.activeElement, firstStop);
     });
   });
 

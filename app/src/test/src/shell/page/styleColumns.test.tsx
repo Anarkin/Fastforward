@@ -77,19 +77,6 @@ const shownColumns = (className: string) =>
 const visibility = (className: string) =>
   shownColumns(className).map((column) => cascaded(column, 'visibility'));
 
-const percentIn = (className: string) =>
-  cascaded(
-    withClass(
-      rendered(
-        <div className={className}>
-          <span className="zoom-percent" />
-        </div>,
-      ),
-      'zoom-percent',
-    ),
-    'min-width',
-  );
-
 suite('Style', () => {
   test('highlights what a search matched in the search match colors', () => {
     const matches = allWithClass(
@@ -182,28 +169,36 @@ suite('Style', () => {
     looks(fetch, { opacity: 'var(--muted-opacity)' });
   });
 
-  test('keeps the search fields clear of the edge of a column, the title holding both fields at one height', () => {
+  test('keeps the search fields clear of the edge of a column, every search field one row tall', () => {
     const column = rendered(renderedBy(Column, { children: null }));
     const edge = parseFloat(
       columnEdge(
         <Columns className={columnsClass(true, 'a')} active="commits" />,
       ),
     );
-    assert.ok(edge > 0, String(edge));
+    assert.strictEqual(edge, 0);
     assert.strictEqual(
       cascaded(column, '--search-height'),
-      'var(--button-size)',
+      'var(--field-height)',
     );
     assert.strictEqual(
       unwrapped(cascaded(column, '--bar-edge')),
-      'calc(var(--column-line, 0px) + var(--bar-space))',
+      'var(--bar-space)',
     );
     assert.ok(deviceRounded('bar-space') >= 2);
-    for (const field of [
-      withClass(rendered(<DiffFindShown />), 'search-box'),
-    ]) {
+    const diffFind = rendered(<DiffFindShown />);
+    looks(withClass(diffFind, 'search-bar'), {
+      '--search-height': 'var(--text-row-height)',
+    });
+    for (const field of [withClass(diffFind, 'search-box')]) {
       looks(field, { height: 'var(--search-height)' });
     }
+    looks(withClass(diffFind, 'search-toggle'), {
+      display: 'flex',
+      'align-items': 'center',
+      'justify-content': 'center',
+      'line-height': '1',
+    });
   });
 
   test('draws the edge of a column under menus and notices', () => {
@@ -382,13 +377,20 @@ suite('Style', () => {
     });
   });
 
-  test('makes the percent of every zoom as wide, room for the four digits an image zooms to in the viewer, so the control looks alike in every tool', () => {
-    assert.deepStrictEqual(
-      ['viewer', 'viewer editor', 'terminal', 'diff'].map(percentIn),
-      Array.from(
-        { length: 4 },
-        () => 'round(up, 6ch, var(--device-pixel, 1px))',
-      ),
-    );
+  test('displays the zoom percentage label with the standard bar spacing across every tool without an artificial minimum width', () => {
+    for (const className of ['viewer', 'viewer editor', 'terminal', 'diff']) {
+      const percent = withClass(
+        rendered(
+          <div className={className}>
+            <span className="zoom-percent" />
+          </div>,
+        ),
+        'zoom-percent',
+      );
+      looks(percent, {
+        'min-width': undefined,
+        padding: '0 var(--bar-space)',
+      });
+    }
   });
 });

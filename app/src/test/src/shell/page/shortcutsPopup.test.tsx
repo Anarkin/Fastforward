@@ -24,6 +24,7 @@ suite('Shortcuts popup', () => {
       shortcutEntries.map((each) => [each.id, each.title, each.groups.length]),
       [
         ['everywhere', 'General', 3],
+        ['awake', 'Awake', 0],
         ['terminal', 'Terminal', 4],
         ['commander', 'Commander', 7],
         ['git', 'Git', 5],
@@ -46,6 +47,7 @@ suite('Shortcuts popup', () => {
       ]),
       [
         ['General', ['Tabs', 'App', 'Lists and popups']],
+        ['Awake', []],
         ['Terminal', ['Clipboard', 'Zoom', 'Searching', 'Kept from the shell']],
         [
           'Commander',

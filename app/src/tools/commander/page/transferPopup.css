@@ -1,11 +1,7 @@
-.transfer-body {
-  gap: 12px;
-}
-
 .transfer-running {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--bar-space);
 }
 
 .transfer-running > span,
@@ -22,12 +18,12 @@
 .transfer-sides {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 12px;
+  gap: var(--bar-space);
   font-variant-numeric: tabular-nums;
 }
 
 .transfer-all {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--bar-space);
 }

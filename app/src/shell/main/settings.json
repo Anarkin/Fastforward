@@ -598,6 +598,7 @@
       "canvas-icon": "#986a44",
       "http-icon": "#0c8599",
       "paint-icon": "#d65d0e",
+      "awake-icon": "#74b816",
       "capture-icon": "#e03131"
     },
     "dark": {
@@ -655,6 +656,7 @@
       "canvas-icon": "#b5835a",
       "http-icon": "#3bc9db",
       "paint-icon": "#ff922b",
+      "awake-icon": "#a9e34b",
       "capture-icon": "#ff6b6b"
     }
   }

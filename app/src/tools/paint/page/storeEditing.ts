@@ -5,6 +5,11 @@ import {
   type PaintObject,
 } from '../shared/objects';
 import {
+  paintPrefsSchema,
+  samePaintPrefs,
+  type PaintPrefs,
+} from '../shared/prefs';
+import {
   commitHistory,
   createHistory,
   redoHistory,
@@ -13,7 +18,19 @@ import {
   type HistoryState,
 } from './history';
 import { fitBoxSize } from './render';
-import type { Actions, Source, State, TabEntry } from './state';
+import {
+  prefsOf,
+  type Actions,
+  type Source,
+  type State,
+  type TabEntry,
+} from './state';
+import {
+  stateForColor,
+  stateForFont,
+  stateForFontSizeEm,
+  stateForStrokeWidth,
+} from './storePrefs';
 
 export const emptyObjects: readonly PaintObject[] = [];
 const pasteOffsetPx = 16;
@@ -189,6 +206,7 @@ export function createPaintEditingActions({
   updateTab,
   syncTab,
   onObjectCopied,
+  onPrefsChanged,
   editBases,
 }: {
   readonly set: (
@@ -208,6 +226,7 @@ export function createPaintEditingActions({
     },
   ) => void;
   readonly onObjectCopied: (tab: string) => void;
+  readonly onPrefsChanged: (prefs: PaintPrefs) => void;
   readonly editBases: Map<string, readonly PaintObject[]>;
 }): {
   readonly finishEditing: (tab: string) => void;
@@ -369,8 +388,19 @@ export function createPaintEditingActions({
     return true;
   };
 
+  const postPrefsIfChanged = (before: PaintPrefs) => {
+    const after = prefsOf(get());
+    if (
+      !samePaintPrefs(before, after) &&
+      paintPrefsSchema.decode(after) !== undefined
+    ) {
+      onPrefsChanged(after);
+    }
+  };
+
   const actions: PaintEditActions = {
     setTool: (tool) => {
+      const before = prefsOf(get());
       const { tab } = get();
       if (tab !== undefined) {
         finishEditing(tab);
@@ -386,15 +416,26 @@ export function createPaintEditingActions({
             ),
           }),
       }));
+      postPrefsIfChanged(before);
     },
-    setColor: (color) => {
-      set({ color });
+    setColor: (rawColor) => {
+      const color = rawColor.toLowerCase();
+      const before = prefsOf(get());
+      set((state) => ({ ...state, ...stateForColor(state, color) }));
+      postPrefsIfChanged(before);
       applyToSelected((obj) =>
-        obj.type === 'image' || obj.color === color ? obj : { ...obj, color },
+        obj.type === 'image' || obj.color.toLowerCase() === color
+          ? obj
+          : { ...obj, color },
       );
     },
     setStrokeWidth: (strokeWidth) => {
-      set({ strokeWidth });
+      const before = prefsOf(get());
+      set((state) => ({
+        ...state,
+        ...stateForStrokeWidth(state, strokeWidth),
+      }));
+      postPrefsIfChanged(before);
       applyToSelected((obj) => {
         if (obj.type === 'pencil') {
           return obj.width === strokeWidth
@@ -409,7 +450,9 @@ export function createPaintEditingActions({
       });
     },
     setFont: (font) => {
-      set({ font });
+      const before = prefsOf(get());
+      set((state) => ({ ...state, ...stateForFont(state, font) }));
+      postPrefsIfChanged(before);
       applyToSelected((obj) =>
         obj.type === 'box' && obj.font !== font
           ? resizeBoxForText({ ...obj, font })
@@ -417,7 +460,9 @@ export function createPaintEditingActions({
       );
     },
     setFontSizeEm: (fontSizeEm) => {
-      set({ fontSizeEm });
+      const before = prefsOf(get());
+      set((state) => ({ ...state, ...stateForFontSizeEm(state, fontSizeEm) }));
+      postPrefsIfChanged(before);
       applyToSelected((obj) =>
         obj.type === 'box' && obj.fontSizeEm !== fontSizeEm
           ? resizeBoxForText({ ...obj, fontSizeEm })

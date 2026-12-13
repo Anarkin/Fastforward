@@ -689,4 +689,79 @@ suite('PaintTool', () => {
       clipBytes,
     );
   });
+
+  test('loads persisted tool prefs on ready, saves setPrefs updates, and broadcasts prefs to all live pages', async () => {
+    const stored = new Map<string, unknown>([
+      [
+        'prefs',
+        {
+          tool: 'pencil',
+          pencil: { color: '#00ff00', strokeWidth: 5 },
+          text: { color: '#0000ff', font: 'mono', fontSizeEm: 4 },
+          rectangle: { color: '#ffff00', strokeWidth: 7 },
+        },
+      ],
+    ]);
+    const sentA: PaintToWebview[] = [];
+    const sentB: PaintToWebview[] = [];
+    const pageA: Page = {
+      disposed: false,
+      post: (msg) => {
+        if (msg.type === 'tool' && msg.tool === 'paint') {
+          sentA.push(msg.message);
+        }
+      },
+    };
+    const pageB: Page = {
+      disposed: false,
+      post: (msg) => {
+        if (msg.type === 'tool' && msg.tool === 'paint') {
+          sentB.push(msg.message);
+        }
+      },
+    };
+    const source = path.resolve('/photos/prefs.png');
+    const tab: Tab = { id: 'p1', tool: 'paint', root: source };
+    const tool = new PaintTool({
+      realSize: () => false,
+      saveRealSize: () => Promise.resolve(),
+      store: {
+        get: (key) => stored.get(key),
+        update: (key, value) => {
+          stored.set(key, value);
+          return Promise.resolve();
+        },
+      },
+      saveFolder: () => path.resolve('/downloads'),
+      saveFile: () => Promise.resolve(),
+      copyImage: () => undefined,
+      statFile: () =>
+        Promise.resolve({ isFile: true, size: 8, version: '1:8' }),
+    });
+    tool.attach({
+      ...unattachedShell,
+      page: () => pageA,
+      pages: () => [pageA, pageB],
+      tabs: () => [tab],
+      holds: (_on, id) => id === tab.id,
+    });
+
+    tool.ready(pageA);
+    assert.deepStrictEqual(
+      sentA.find((msg) => msg.type === 'prefs'),
+      { type: 'prefs', prefs: stored.get('prefs') },
+    );
+
+    const updated = {
+      tool: 'rectangle' as const,
+      pencil: { color: '#00ff00', strokeWidth: 5 },
+      text: { color: '#0000ff', font: 'mono' as const, fontSizeEm: 4 },
+      rectangle: { color: '#ff0000', strokeWidth: 10 },
+    };
+    const countABefore = sentA.length;
+    await tool.receive(pageA, { type: 'setPrefs', prefs: updated });
+    assert.deepStrictEqual(stored.get('prefs'), updated);
+    assert.strictEqual(sentA.length, countABefore);
+    assert.deepStrictEqual(sentB.at(-1), { type: 'prefs', prefs: updated });
+  });
 });

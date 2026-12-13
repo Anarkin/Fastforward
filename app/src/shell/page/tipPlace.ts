@@ -20,9 +20,7 @@ export interface TipPlace {
 
 export const tipGap = 4;
 
-const edge = 4;
-
-const within = (value: number, room: number) =>
+const within = (value: number, room: number, edge: number) =>
   Math.max(edge, Math.min(value, room - edge));
 
 function across(anchor: TipBox, width: number, at: TipAt): number {
@@ -32,11 +30,17 @@ function across(anchor: TipBox, width: number, at: TipAt): number {
   return at.endsWith('-end') ? anchor.left + anchor.width - width : anchor.left;
 }
 
-function down(anchor: TipBox, size: TipSize, view: TipSize, at: TipAt): number {
-  const below = anchor.top + anchor.height + tipGap;
-  const above = anchor.top - tipGap - size.height;
-  const fitsBelow = below + size.height <= view.height - edge;
-  const fitsAbove = above >= edge;
+function down(
+  anchor: TipBox,
+  size: TipSize,
+  view: TipSize,
+  at: TipAt,
+  gap: number,
+): number {
+  const below = anchor.top + anchor.height + gap;
+  const above = anchor.top - gap - size.height;
+  const fitsBelow = below + size.height <= view.height - gap;
+  const fitsAbove = above >= gap;
   if (at.startsWith('above')) {
     return fitsAbove || !fitsBelow ? above : below;
   }
@@ -50,14 +54,15 @@ export function placedTip(
   at: TipAt,
   inset: number,
   ratio: number,
+  gap = tipGap,
 ): TipPlace {
   const [left, top] =
     at === 'over'
       ? [anchor.left - inset, anchor.top + (anchor.height - size.height) / 2]
-      : [across(anchor, size.width, at), down(anchor, size, view, at)];
+      : [across(anchor, size.width, at), down(anchor, size, view, at, gap)];
   const kept = {
-    left: within(left, view.width - size.width),
-    top: within(top, view.height - size.height),
+    left: within(left, view.width - size.width, gap),
+    top: within(top, view.height - size.height, gap),
   };
   return {
     left: kept.left + snapOffset(kept.left, ratio),

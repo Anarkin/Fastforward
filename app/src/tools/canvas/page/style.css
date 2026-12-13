@@ -2,6 +2,14 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.board-columns > .column {
+  --column-line: 0px;
+}
+
+.column.board > .floating-search {
+  --scrollbar-across: 0px;
+}
+
 .board-body {
   position: relative;
   overflow: hidden;

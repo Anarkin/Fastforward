@@ -128,10 +128,9 @@ const folderShown = () => right().locator('.column-name').textContent();
 const startFromDetailsOfOpened = async () => {
   const tabs = page.locator('.tabs [role="tab"]');
   for (let count = await tabs.count(); count > 1; count--) {
-    await tabs
-      .nth(count - 1)
-      .locator('.tab-close')
-      .click();
+    const tab = tabs.nth(count - 1);
+    await tab.hover();
+    await tab.locator('.tab-close').click();
     await waitFor(
       async () => (await tabs.count()) === count - 1,
       'a tab an earlier test left open closed',

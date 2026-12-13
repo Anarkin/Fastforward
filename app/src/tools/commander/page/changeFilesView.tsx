@@ -389,50 +389,31 @@ function ChangeFilesDialog() {
                       className="confirm-button"
                       onClick={closeChangeFiles}
                     >
-                      {commander.changeClose}
+                      {strings.confirm.cancel}
                     </button>
-                    {session.activeTab === 'rename' && (
-                      <button
-                        type="submit"
-                        className="confirm-button default"
-                        disabled={!renameCanApply}
-                      >
-                        {commander.changeRenameConfirm(renameApplyCount)}
-                      </button>
-                    )}
-                    {session.activeTab === 'dates' && (
-                      <button
-                        type="submit"
-                        className="confirm-button default"
-                        disabled={!datesCanApply}
-                      >
-                        {commander.changeApplyDates(datesApplyCount)}
-                      </button>
-                    )}
-                    {session.activeTab === 'attributes' && (
-                      <button
-                        type="submit"
-                        className="confirm-button default"
-                        disabled={!attributesCanApply}
-                      >
-                        {commander.changeApplyAttributes(
-                          attributesChangedCount,
-                        )}
-                      </button>
-                    )}
-                    {session.activeTab === 'images' && (
-                      <button
-                        type="submit"
-                        className="confirm-button default"
-                        disabled={!imagesCanApply}
-                      >
-                        {commander.changeApplyImages(
-                          imagesApplyCount,
-                          session.images.outputMode === 'copy',
-                          session.images.mode === 'keepSize',
-                        )}
-                      </button>
-                    )}
+                    <button
+                      type="submit"
+                      className="confirm-button default"
+                      disabled={
+                        session.activeTab === 'rename'
+                          ? !renameCanApply
+                          : session.activeTab === 'dates'
+                            ? !datesCanApply
+                            : session.activeTab === 'attributes'
+                              ? !attributesCanApply
+                              : !imagesCanApply
+                      }
+                    >
+                      {commander.changeApply(
+                        session.activeTab === 'rename'
+                          ? renameApplyCount
+                          : session.activeTab === 'dates'
+                            ? datesApplyCount
+                            : session.activeTab === 'attributes'
+                              ? attributesChangedCount
+                              : imagesApplyCount,
+                      )}
+                    </button>
                   </div>
                 </>
               )}

@@ -1,7 +1,8 @@
 import * as path from 'node:path';
 import { fs } from '../../../lib/main/files';
+import { reasonOf } from '../../../lib/main/reasons';
 import { maxImageSize } from '../../../lib/shared/images';
-import { paintImageType } from '../../../lib/shared/paintFiles';
+import { isPaintFile, paintImageType } from '../../../lib/shared/paintFiles';
 import {
   postTool,
   type Page,
@@ -154,7 +155,7 @@ export async function servePaintedImage({
   }
 }
 
-export function keepDirtyPainting({
+function keepDirtyPainting({
   shell,
   sessions,
   revisions,
@@ -212,4 +213,193 @@ export function keepDirtyPainting({
     savedRevision: existing.savedRevision,
   });
   return true;
+}
+
+export async function postTabPainting({
+  access,
+  shell,
+  shown,
+  captures,
+  sessions,
+  servedBases,
+  revisions,
+  lastVersions,
+  paintTabOf,
+  captureDisplayPath,
+  page,
+  tabId,
+  refresh = false,
+  fromWatch = false,
+}: {
+  readonly access: PaintAccess;
+  readonly shell: ShellAccess;
+  readonly shown: ReadonlyMap<Page, string>;
+  readonly captures: ReadonlyMap<string, HeldCapture>;
+  readonly sessions: PaintSessions;
+  readonly servedBases: ServedBaseCache;
+  readonly revisions: Map<string, number>;
+  readonly lastVersions: Map<string, string>;
+  readonly paintTabOf: (tabId: string) => Tab | undefined;
+  readonly captureDisplayPath: (capture: HeldCapture) => string;
+  readonly page: Page;
+  readonly tabId: string;
+  readonly refresh?: boolean;
+  readonly fromWatch?: boolean;
+}): Promise<void> {
+  const capture = captures.get(tabId);
+  if (capture !== undefined) {
+    const file = captureDisplayPath(capture);
+    const revision = revisions.get(tabId) ?? 0;
+    if (shown.get(page) !== tabId) {
+      return;
+    }
+    const session = sessions.get(tabId);
+    const version =
+      session?.baseVersion ?? `capture:${revision}:${capture.bytes.byteLength}`;
+    lastVersions.set(tabId, version);
+    postTool.paint(page, {
+      type: 'painting',
+      tab: tabId,
+      file,
+      unsaved: true,
+      size: capture.bytes.byteLength,
+      version,
+      objects: session?.objects ?? [],
+      revision: session?.revision ?? 0,
+      savedRevision: session?.savedRevision ?? 0,
+    });
+    return;
+  }
+  const tab = paintTabOf(tabId);
+  const file = tab?.root;
+  if (file === undefined) {
+    return;
+  }
+  let revision = revisions.get(tabId) ?? 0;
+  if (refresh && !sessions.isDirty(tabId)) {
+    revision += 1;
+    revisions.set(tabId, revision);
+  }
+  const hiddenPromise =
+    access.hiddenParts?.(file).catch(() => []) ?? Promise.resolve([]);
+  if (!isPaintFile(file)) {
+    const hidden = await hiddenPromise;
+    if (shown.get(page) === tabId) {
+      postTool.paint(page, {
+        type: 'painting',
+        tab: tabId,
+        file,
+        hidden,
+        error: strings.paint.unsupportedFormat(file),
+      });
+    }
+    return;
+  }
+  const keepDirty = (hidden: readonly boolean[], externalTag: string) =>
+    keepDirtyPainting({
+      shell,
+      sessions,
+      revisions,
+      lastVersions,
+      page,
+      tabId,
+      file,
+      hidden,
+      externalTag,
+      fromWatch,
+    });
+  const statFile = access.statFile ?? defaultStatFile;
+  try {
+    const [stats, hidden] = await Promise.all([statFile(file), hiddenPromise]);
+    if (shown.get(page) !== tabId) {
+      return;
+    }
+    if (!stats.isFile) {
+      if (keepDirty(hidden, 'not-file')) {
+        return;
+      }
+      postTool.paint(page, {
+        type: 'painting',
+        tab: tabId,
+        file,
+        hidden,
+        error: strings.editor.folder(file),
+      });
+      return;
+    }
+    if (stats.size > maxImageSize) {
+      if (keepDirty(hidden, `too-large:${stats.size}`)) {
+        return;
+      }
+      postTool.paint(page, {
+        type: 'painting',
+        tab: tabId,
+        file,
+        size: stats.size,
+        hidden,
+        error: strings.paint.tooLarge(file, maxImageSize / 1024 / 1024),
+      });
+      return;
+    }
+    const existing = sessions.get(tabId);
+    if (fromWatch && existing !== undefined) {
+      if (
+        existing.lastSavedVersion !== undefined &&
+        stats.version === existing.lastSavedVersion
+      ) {
+        return;
+      }
+      if (sessions.isDirty(tabId)) {
+        if (existing.warnedExternalVersion !== stats.version) {
+          existing.warnedExternalVersion = stats.version;
+          shell.notice(page, {
+            level: 'info',
+            message: strings.editor.changedOutside(file),
+          });
+        }
+        return;
+      }
+      servedBases.delete(tabId);
+      sessions.delete(tabId);
+    } else if (refresh && !sessions.isDirty(tabId)) {
+      servedBases.delete(tabId);
+      sessions.delete(tabId);
+    }
+    const session = sessions.get(tabId);
+    const version =
+      session !== undefined &&
+      (session.baseBytes !== undefined || sessions.isDirty(tabId)) &&
+      session.baseVersion !== undefined
+        ? session.baseVersion
+        : `${stats.version}:${revision}`;
+    if (session !== undefined && session.baseVersion === undefined) {
+      session.baseVersion = version;
+    }
+    lastVersions.set(tabId, version);
+    postTool.paint(page, {
+      type: 'painting',
+      tab: tabId,
+      file,
+      size: session?.savedSize ?? stats.size,
+      version,
+      hidden,
+      objects: session?.objects ?? [],
+      revision: session?.revision ?? 0,
+      savedRevision: session?.savedRevision ?? 0,
+    });
+  } catch (error) {
+    const hidden = await hiddenPromise;
+    if (shown.get(page) === tabId) {
+      if (keepDirty(hidden, 'unreadable')) {
+        return;
+      }
+      postTool.paint(page, {
+        type: 'painting',
+        tab: tabId,
+        file,
+        hidden,
+        error: strings.paint.couldNotRead(file, reasonOf(error)),
+      });
+    }
+  }
 }

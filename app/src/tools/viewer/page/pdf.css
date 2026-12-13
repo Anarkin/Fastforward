@@ -39,6 +39,6 @@
 .pdf-failure {
   position: absolute;
   inset: 0;
-  padding: 16px 24px;
+  padding: calc(8 * var(--zoomed-pixel));
   background: var(--color-panel-background);
 }

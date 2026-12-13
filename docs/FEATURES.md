@@ -708,6 +708,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Status — Size in bytes and pixel dimensions
 - ✅ Zoom and pan — `1:1` real size, 10% to 1600% zoom around the pointer, drag and keyboard pan
 - ✅ Tools and objects — Select, Pencil, Text, Rectangle and pasted images with 16 colors, 1–12px strokes and 1–15em text
+- ✅ Tool options — Remembers the active tool and per-tool color, stroke width, font and text size across restarts
 - ✅ Edit objects — Move by drag or arrows, resize boxes and images, double-click to type, recolor, duplicate, undo
 - ✅ Copy to clipboard — `Ctrl+C` copies the selected object, or the composited image when none is selected
 - ❌ Cropping and filters — Object annotations only for now

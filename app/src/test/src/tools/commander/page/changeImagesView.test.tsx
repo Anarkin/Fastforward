@@ -221,7 +221,7 @@ suite('ChangeImagesView', () => {
         assert.strictEqual(submit.disabled, false);
         assert.strictEqual(
           submit.textContent,
-          strings.commander.changeApplyImages(2, false),
+          strings.commander.changeApply(2),
         );
 
         await click(submit);
@@ -278,7 +278,7 @@ suite('ChangeImagesView', () => {
         assert.strictEqual(submit.disabled, false);
         assert.strictEqual(
           submit.textContent,
-          strings.commander.changeApplyImages(2, true),
+          strings.commander.changeApply(2),
         );
 
         const sizeSortButton = doc.querySelector<HTMLButtonElement>(

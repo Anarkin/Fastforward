@@ -8,7 +8,13 @@ import {
   type TempRepository,
 } from '../../../../helpers/repositories';
 import { recordingLog, failOnErrorsLogged } from '../../../../helpers/stub';
-import { closeViews, withView } from '../../../../helpers/harness';
+import {
+  closeViews,
+  gate,
+  stubMethod,
+  withView,
+} from '../../../../helpers/harness';
+import { waitFor } from '../../../../helpers/fixtures';
 import { FakeHost } from '../../../../helpers/fakeHost';
 import { withNotices } from '../../../../helpers/fakePage';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
@@ -387,6 +393,89 @@ suite('Git tool staged and unstaged changes', () => {
         {},
         host,
       );
+    } finally {
+      removeFolder(dir);
+    }
+  });
+
+  test('refreshes the working-tree all-files tree when staging an untracked file or deletion, even while an earlier refresh is in flight', async () => {
+    const dir = tempFolder('staging-tree');
+    try {
+      const repo = await tempRepository(path.join(dir, 'repo'));
+      await repo.commit('initial', { 'kept.txt': 'k\n', 'gone.txt': 'g\n' });
+
+      await withView(log, [repo.root], async (view) => {
+        await view.connection.receive({
+          type: 'selectCommit',
+          root: repo.root,
+          hash: workingTreeHash,
+        });
+        await view.connection.receive({
+          type: 'loadTree',
+          root: repo.root,
+          hash: workingTreeHash,
+        });
+        assert.deepStrictEqual(view.page.last('tree')?.paths, [
+          'gone.txt',
+          'kept.txt',
+        ]);
+
+        fs.writeFileSync(path.join(repo.root, 'fresh.txt'), 'new\n');
+        fs.rmSync(path.join(repo.root, 'gone.txt'));
+
+        const stageEnqueued = gate();
+        let treeSends = 0;
+        let queued = false;
+        stubMethod(
+          view.view,
+          'refreshWorkingTreeWith',
+          (original, ...refreshArgs) => {
+            const promise = original(...refreshArgs);
+            queued = true;
+            stageEnqueued.open();
+            return promise;
+          },
+        );
+        stubMethod(view.view, 'sendTree', async (original, ...treeArgs) => {
+          treeSends++;
+          if (treeSends === 1) {
+            await original(...treeArgs);
+            const [context] = treeArgs;
+            assert.ok(
+              typeof context === 'object' &&
+                context !== null &&
+                'tab' in context &&
+                typeof context.tab === 'object' &&
+                context.tab !== null &&
+                'indexPaths' in context.tab &&
+                Array.isArray(context.tab.indexPaths),
+            );
+            const stale: readonly string[] = [...context.tab.indexPaths];
+            await stageEnqueued.opened;
+            Reflect.set(context.tab, 'indexPaths', stale);
+            return;
+          }
+          await original(...treeArgs);
+        });
+
+        const inFlight = view.connection.receive({
+          type: 'refresh',
+          root: repo.root,
+        });
+        await waitFor(() => treeSends === 1, 'first refresh reached sendTree');
+        const stagedWhileRefreshing = view.connection.receive({
+          type: 'stage',
+          root: repo.root,
+          paths: ['fresh.txt', 'gone.txt'],
+        });
+        await waitFor(() => queued, 'stage enqueued refreshWorkingTreeWith');
+        await Promise.all([inFlight, stagedWhileRefreshing]);
+
+        assert.deepStrictEqual(view.page.last('tree')?.paths, [
+          'fresh.txt',
+          'kept.txt',
+        ]);
+      });
     } finally {
       removeFolder(dir);
     }

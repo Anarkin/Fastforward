@@ -21,7 +21,7 @@ const problem = {
   notASetting: 1,
 };
 
-const gap = 16;
+const gap = 8;
 
 async function placeOfNotice(page: Page) {
   await page.locator('.notice').first().waitFor({ state: 'attached' });

@@ -1,9 +1,10 @@
 import { useLayoutEffect } from 'react';
 import { keymap } from './keymap';
 import { keyPressed } from './shortcuts';
+import { setTabbing } from './tabbing';
 
 const tabStops =
-  'button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+  'button:not(:disabled):not([tabindex="-1"]), a[href]:not([tabindex="-1"]), input:not(:disabled):not([tabindex="-1"]), textarea:not(:disabled):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
 
 function trapFocus(event: React.KeyboardEvent<HTMLElement>): void {
   const step = keyPressed(keymap.dialogFocus, event);
@@ -29,6 +30,7 @@ export function useModalDialog(dialog: React.RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const element = dialog.current;
     const previous = element?.ownerDocument.activeElement;
+    setTabbing(element?.ownerDocument, false);
     element?.focus();
     return () => {
       const active = element?.ownerDocument.activeElement;

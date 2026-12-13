@@ -136,6 +136,7 @@ suite('App HTTP', () => {
     }
     const allTabs = page.locator('.tabs [role="tab"]');
     while ((await allTabs.count()) > 1) {
+      await allTabs.last().hover();
       await allTabs.last().locator('.tab-close').click();
     }
     await allTabs.first().click();
@@ -238,6 +239,7 @@ suite('App HTTP', () => {
       'cancelled error message after Find and selection are dismissed',
     );
 
+    await activeTab.hover();
     await activeTab.locator('.tab-close').click();
     await page.locator('.editor .editor-content').waitFor();
 

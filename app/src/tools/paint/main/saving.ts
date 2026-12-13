@@ -3,6 +3,7 @@ import { matchesImageFormat } from '../../../lib/main/imageFormat';
 import { fs } from '../../../lib/main/files';
 import { reasonOf } from '../../../lib/main/reasons';
 import { nextSavePath, timestampFileName } from '../../../lib/main/saveFolder';
+import type { Store } from '../../../lib/main/stateStore';
 import type { WatchFolder } from '../../../lib/main/watch';
 import { maxImageSize } from '../../../lib/shared/images';
 import { isPaintFile, paintImageType } from '../../../lib/shared/paintFiles';
@@ -25,6 +26,7 @@ export interface HeldCapture {
 export interface PaintAccess {
   readonly realSize: () => boolean;
   readonly saveRealSize: (realSize: boolean) => Promise<void>;
+  readonly store?: Store;
   readonly saveFolder: () => string;
   readonly saveFile: (file: string, bytes: Uint8Array) => Promise<unknown>;
   readonly copyImage?: (

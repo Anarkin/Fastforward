@@ -37,6 +37,7 @@ export interface ShownEntry {
   readonly title: string;
   readonly groups: readonly ShownGroup[];
   readonly count: number;
+  readonly filtered?: boolean;
 }
 
 interface Section {
@@ -54,7 +55,7 @@ export interface PaneView {
 
 export const paneRows = '.shortcuts-group, .shortcut-row';
 
-export const treeRows = '.shortcuts-tool, .shortcuts-group-link';
+export const treeRows = '.shortcuts-tool';
 
 const unmatched: ShortcutMatch = { filter: noFilter, keys: new Set() };
 
@@ -96,14 +97,13 @@ export function shownEntries(
   entries: readonly ShortcutEntry[],
   filter: Filter,
 ): ShownEntry[] {
+  const filtered = narrows(filter);
   return entries.map((entry) => {
     const groups = entry.groups.map((group) => ({
       key: `${entry.id}/${group.title}`,
       title: group.title,
       rows: group.bindings.flatMap((binding) => {
-        const match = narrows(filter)
-          ? shortcutMatch(binding, filter)
-          : unmatched;
+        const match = filtered ? shortcutMatch(binding, filter) : unmatched;
         return match ? [{ binding, match }] : [];
       }),
     }));
@@ -112,6 +112,7 @@ export function shownEntries(
       title: entry.title,
       groups,
       count: groups.reduce((sum, group) => sum + group.rows.length, 0),
+      filtered,
     };
   });
 }
@@ -156,6 +157,16 @@ function keysWithMatches(entries: readonly ShownEntry[]): string[] {
   );
 }
 
+function steppableKeys(entries: readonly ShownEntry[]): string[] {
+  return entries.flatMap((entry) =>
+    !entry.filtered && entry.groups.length === 0
+      ? [entry.id]
+      : entry.groups
+          .filter((group) => group.rows.length > 0)
+          .map((group) => group.key),
+  );
+}
+
 export function steppedGroup(
   entries: readonly ShownEntry[],
   open: ShortcutEntryId,
@@ -163,7 +174,7 @@ export function steppedGroup(
   step: 1 | -1,
 ): string | undefined {
   const openAt = entries.findIndex((entry) => entry.id === open);
-  const own = keysWithMatches(entries.slice(openAt, openAt + 1));
+  const own = steppableKeys(entries.slice(openAt, openAt + 1));
   const at = view.first === undefined ? -1 : own.indexOf(view.first);
   if (at !== -1 && step === 1 && !view.atEnd) {
     const next = own[at + 1];
@@ -178,8 +189,8 @@ export function steppedGroup(
     }
   }
   return step === 1
-    ? keysWithMatches(entries.slice(openAt + 1)).at(0)
-    : keysWithMatches(entries.slice(0, openAt)).at(-1);
+    ? steppableKeys(entries.slice(openAt + 1)).at(0)
+    : steppableKeys(entries.slice(0, openAt)).at(-1);
 }
 
 export function groupsFound(
@@ -199,7 +210,7 @@ export function groupAround(
   view: PaneView,
   step: 1 | -1,
 ): string | undefined {
-  const keys = keysWithMatches(entries);
+  const keys = steppableKeys(entries);
   return (
     steppedGroup(entries, open, view, step) ??
     (step === 1 ? keys.at(0) : keys.at(-1))

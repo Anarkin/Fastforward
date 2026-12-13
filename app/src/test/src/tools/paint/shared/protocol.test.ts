@@ -85,5 +85,22 @@ suite('Paint IPC protocol decoder', () => {
       paintToHostDecoder.decode({ type: 'setRealSize', realSize: 'yes' }),
       undefined,
     );
+    const validPrefs = {
+      tool: 'text' as const,
+      pencil: { color: '#ff0000', strokeWidth: 3 },
+      text: { color: '#00ff00', font: 'mono' as const, fontSizeEm: 4 },
+      rectangle: { color: '#0000ff', strokeWidth: 6 },
+    };
+    assert.deepStrictEqual(
+      paintToHostDecoder.decode({ type: 'setPrefs', prefs: validPrefs }),
+      { type: 'setPrefs', prefs: validPrefs },
+    );
+    assert.strictEqual(
+      paintToHostDecoder.decode({
+        type: 'setPrefs',
+        prefs: { ...validPrefs, pencil: { color: '#123456', strokeWidth: 3 } },
+      }),
+      undefined,
+    );
   });
 });

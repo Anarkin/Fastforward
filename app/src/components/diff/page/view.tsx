@@ -56,11 +56,6 @@ import { useSideways } from './sideways';
 import { SidewaysBars } from './sidewaysBars';
 import { ScrollbarMarks } from '../../../lib/page/scrollbarMarks';
 import { scrollbarHeldAttribute } from '../../../lib/page/scrollbars';
-import {
-  leastMark,
-  marksScale,
-  shareSeen,
-} from '../../../lib/page/scrollbarTicks';
 import { snappedLeft } from '../../../lib/page/columnScroll';
 import { useLaterRows } from '../../../lib/page/laterRows';
 import { useFoundJumps, useRevealFound } from './jumps';
@@ -456,15 +451,14 @@ export function DiffView({
     wrapping,
     padding,
   });
-  const marked = virtualizer.getTotalSize();
-  const viewport = virtualizer.scrollRect?.height ?? 0;
-  const marks = useDiffMarks({
+  const scrollbarMarks = useDiffMarks({
     rows,
     keys,
     rangesByLine,
     currentKey: foundKey,
-    least: leastMark(marked, viewport),
-    virtualizer,
+    viewport: virtualizer.scrollRect?.height ?? 0,
+    estimateSize: heights.estimateSize,
+    errorSize: error ? virtualizer.measurementsCache[0]?.size : 0,
   });
 
   const scrollTop = virtualizer.scrollOffset ?? 0;
@@ -516,11 +510,7 @@ export function DiffView({
           list={list}
         />
       )}
-      <ScrollbarMarks
-        marks={marks}
-        scale={marksScale(marked, viewport)}
-        seen={shareSeen(marked, viewport)}
-      />
+      <ScrollbarMarks {...scrollbarMarks} />
       <div
         className="virtual-rows"
         ref={list}

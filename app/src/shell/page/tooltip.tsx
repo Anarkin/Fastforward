@@ -54,6 +54,12 @@ function cutBox(anchor: Element): TipBox {
 function place(card: HTMLElement, { tip, anchor }: ShownTip): void {
   const size = card.getBoundingClientRect();
   const words = card.querySelector('.card-message')?.getBoundingClientRect();
+  const gap =
+    parseFloat(
+      card.ownerDocument.defaultView
+        ?.getComputedStyle(card)
+        .getPropertyValue('--space') ?? '',
+    ) || undefined;
   const placed = placedTip(
     tip.at === 'over' ? cutBox(anchor) : anchor.getBoundingClientRect(),
     size,
@@ -61,6 +67,7 @@ function place(card: HTMLElement, { tip, anchor }: ShownTip): void {
     tip.at,
     (words?.left ?? size.left) - size.left,
     window.devicePixelRatio,
+    gap,
   );
   card.style.left = `${placed.left}px`;
   card.style.top = `${placed.top}px`;
