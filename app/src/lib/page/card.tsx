@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { CloseIcon, ErrorIcon } from './icons';
+import { CloseIcon } from './icons';
 import { Words } from './name';
 import { labelled, type TipRow } from './tips';
 import type { Sentence } from '../shared/sentences';
@@ -27,7 +27,6 @@ export function Card({
       {...rest}
       className={`card ${kind} ${error ? 'error' : 'info'}${detailed ? ' detailed' : ''}${className === undefined ? '' : ` ${className}`}`}
     >
-      {error && <ErrorIcon />}
       <span className="card-message">
         <Words>{said}</Words>
       </span>

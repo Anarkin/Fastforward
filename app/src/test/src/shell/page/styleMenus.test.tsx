@@ -271,7 +271,7 @@ suite('Style', () => {
     }
   });
 
-  test('edges every popup alike, a menu, a notice, a tooltip and a dialog, 2 pixels rounded down to whole device pixels in the muted color of the text mixed onto the panel, opaque so it looks alike over any ground, a menu by a border so its scrollbar stands inside it, the others by an inset shadow, as Chromium rounds a border and shifts their words by it', () => {
+  test('edges a menu, a notice and a tooltip alike, 2 pixels rounded down to whole device pixels in the muted color of the text mixed onto the panel, opaque so it looks alike over any ground, while framing modal windows with the subtler hairline and shadow of a window', () => {
     assert.strictEqual(
       bodyVariable('popup-edge'),
       'round(down, 2px, var(--device-pixel, 1px))',
@@ -279,6 +279,26 @@ suite('Style', () => {
     assert.strictEqual(
       bodyVariable('popup-shadow'),
       'inset 0 0 0 var(--popup-edge) var(--popup-edge-color), var(--popup-drop)',
+    );
+    assert.strictEqual(
+      bodyVariable('popup-drop-far'),
+      'light-dark(rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.72))',
+    );
+    assert.strictEqual(
+      bodyVariable('popup-drop-near'),
+      'light-dark(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.58))',
+    );
+    assert.strictEqual(
+      bodyVariable('popup-drop-ring'),
+      'light-dark(transparent, rgba(0, 0, 0, 0.6))',
+    );
+    assert.strictEqual(
+      bodyVariable('window-edge-color'),
+      'color-mix( in srgb, var(--color-foreground) 14%, var(--color-background) )',
+    );
+    assert.strictEqual(
+      bodyVariable('window-shadow'),
+      'inset 0 0 0 var(--hairline) var(--window-edge-color), var(--popup-drop)',
     );
     looks(rendered(<ContextMenuShown />), {
       '--popup-line': 'var(--popup-edge)',
@@ -291,19 +311,15 @@ suite('Style', () => {
     });
     const dialog = popupOf(<ShortcutsPopupShown />);
     looks(dialog, {
-      'box-shadow': 'var(--popup-drop)',
+      'box-shadow': 'var(--window-shadow)',
       border: undefined,
-      '--popup-line': 'var(--popup-edge)',
+      padding: 'var(--tabs-top) var(--gutter-width) var(--gutter-width)',
     });
     looks(
       dialog,
       {
-        position: 'absolute',
-        inset: '0',
-        'border-radius': 'inherit',
-        '--frame-line': 'var(--popup-line)',
-        'box-shadow': 'inset 0 0 0 var(--frame-line) var(--popup-edge-color)',
-        'pointer-events': 'none',
+        content: undefined,
+        'box-shadow': undefined,
       },
       { pseudoElement: '::after' },
     );

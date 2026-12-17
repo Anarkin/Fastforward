@@ -105,8 +105,12 @@ suite('Theme', () => {
     const allowed: Readonly<Record<string, readonly string[]>> = {
       'shell/page/window.css': [
         'rgba(0, 0, 0, 0.22)',
+        'rgba(0, 0, 0, 0.72)',
         'rgba(0, 0, 0, 0.16)',
+        'rgba(0, 0, 0, 0.58)',
+        'rgba(0, 0, 0, 0.6)',
         'rgba(0, 0, 0, 0.2)',
+        'rgba(0, 0, 0, 0.45)',
         'rgba(0, 0, 0, 0.65)',
       ],
       'components/cells/page/cellColors.ts': ['rgb(${red} ${green} ${blue})'],

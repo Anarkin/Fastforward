@@ -144,16 +144,6 @@ export function ShieldIcon() {
   );
 }
 
-export function ErrorIcon() {
-  return (
-    <Icon className="error-icon">
-      <circle cx="7.5" cy="7.5" r="6" />
-      <path d="M7.5 4.25v3.5" />
-      <circle cx="7.5" cy="10.25" r="0.6" fill="currentColor" stroke="none" />
-    </Icon>
-  );
-}
-
 export function SevenZipIcon() {
   return (
     <Icon className="seven-zip-icon">

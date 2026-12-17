@@ -95,7 +95,10 @@ suite('Style', () => {
         'pointer-events': undefined,
       });
     }
-    assert.strictEqual(bodyVariable('backdrop'), 'rgba(0, 0, 0, 0.2)');
+    assert.strictEqual(
+      bodyVariable('backdrop'),
+      'light-dark(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.45))',
+    );
   });
 
   test('keeps the shortcuts and the About from dragging the window when moved over the tab row, which does', () => {

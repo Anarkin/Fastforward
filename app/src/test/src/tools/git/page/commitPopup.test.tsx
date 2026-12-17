@@ -108,8 +108,20 @@ describe('CommitPopup', () => {
           store.getState().setCommitMessage('a'.repeat(73) + '\nbody line');
         });
         const counter = main.querySelector('.commit-count');
-        assert.strictEqual(counter?.textContent, '73 / 72');
-        assert.ok(counter?.classList.contains('over'));
+        assert.ok(counter);
+        assert.strictEqual(
+          main.querySelector('.commit-summary') === null,
+          true,
+        );
+        assert.ok(
+          Boolean(
+            textarea.compareDocumentPosition(counter) &
+            dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+          ),
+        );
+        assert.strictEqual(counter.parentElement?.className, 'commit-meta');
+        assert.strictEqual(counter.textContent, '73 / 72');
+        assert.ok(counter.classList.contains('over'));
         assert.strictEqual(submit.disabled, false);
 
         await act(async () => {

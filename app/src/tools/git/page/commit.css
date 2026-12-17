@@ -1,13 +1,13 @@
-.commit-summary {
+.commit-meta {
   display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: var(--bar-space);
-  color: var(--muted-foreground);
 }
 
 .commit-count {
   flex: none;
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
 

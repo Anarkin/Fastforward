@@ -88,11 +88,6 @@ export function CommitPopup() {
             }
           }}
         >
-          <div className="commit-summary">
-            <span className={`commit-count ${overLimit ? 'over' : ''}`}>
-              {strings.commit.firstLineCount(firstLength, firstLineLimit)}
-            </span>
-          </div>
           <textarea
             id={`${ids}message`}
             ref={textarea}
@@ -112,36 +107,41 @@ export function CommitPopup() {
               }
             }}
           />
-          <div className="commit-options">
-            <label
-              className={`commit-option ${!summary.canAmend || committing ? 'disabled' : ''}`}
-              htmlFor={`${ids}amend`}
-              {...(summary.amendDisabledReason !== undefined
-                ? tip(summary.amendDisabledReason)
-                : {})}
-            >
-              <input
-                id={`${ids}amend`}
-                type="checkbox"
-                checked={draft.amend}
-                disabled={!summary.canAmend || committing}
-                onChange={(event) => setCommitAmend(event.target.checked)}
-              />
-              {strings.commit.amend}
-            </label>
-            <label
-              className={`commit-option ${committing ? 'disabled' : ''}`}
-              htmlFor={`${ids}no-verify`}
-            >
-              <input
-                id={`${ids}no-verify`}
-                type="checkbox"
-                checked={draft.noVerify}
-                disabled={committing}
-                onChange={(event) => setCommitNoVerify(event.target.checked)}
-              />
-              {strings.commit.withoutHooks}
-            </label>
+          <div className="commit-meta">
+            <div className="commit-options">
+              <label
+                className={`commit-option ${!summary.canAmend || committing ? 'disabled' : ''}`}
+                htmlFor={`${ids}amend`}
+                {...(summary.amendDisabledReason !== undefined
+                  ? tip(summary.amendDisabledReason)
+                  : {})}
+              >
+                <input
+                  id={`${ids}amend`}
+                  type="checkbox"
+                  checked={draft.amend}
+                  disabled={!summary.canAmend || committing}
+                  onChange={(event) => setCommitAmend(event.target.checked)}
+                />
+                {strings.commit.amend}
+              </label>
+              <label
+                className={`commit-option ${committing ? 'disabled' : ''}`}
+                htmlFor={`${ids}no-verify`}
+              >
+                <input
+                  id={`${ids}no-verify`}
+                  type="checkbox"
+                  checked={draft.noVerify}
+                  disabled={committing}
+                  onChange={(event) => setCommitNoVerify(event.target.checked)}
+                />
+                {strings.commit.withoutHooks}
+              </label>
+            </div>
+            <span className={`commit-count ${overLimit ? 'over' : ''}`}>
+              {strings.commit.firstLineCount(firstLength, firstLineLimit)}
+            </span>
           </div>
           {commitError !== undefined && (
             <div className="prompt-problem commit-problem" role="alert">

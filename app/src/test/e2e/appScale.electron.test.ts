@@ -503,20 +503,13 @@ suite('App at a scale of 125%', () => {
           return undefined;
         }
         const style = getComputedStyle(win);
-        const line = parseFloat(
-          getComputedStyle(win, '::after').getPropertyValue('--frame-line'),
-        );
         const edge =
           parseFloat(style.paddingRight) +
           parseFloat(
             getComputedStyle(element.parentElement ?? element).paddingRight,
           );
         const { right, bottom } = win.getBoundingClientRect();
-        const curve = Math.max(
-          0,
-          parseFloat(style.borderBottomRightRadius) -
-            Math.floor(line * devicePixelRatio + 0.001) / devicePixelRatio,
-        );
+        const curve = parseFloat(style.borderBottomRightRadius);
         return { right, bottom, edge, rounded: curve };
       });
       assert.ok(corner, 'the shortcuts are in no window');

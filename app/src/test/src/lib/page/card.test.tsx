@@ -67,14 +67,15 @@ suite('The card a tooltip and a notice are drawn as', () => {
     });
   });
 
-  test('gives a notice its close button, named for a screen reader, and an error its icon before its words', () => {
+  test('gives a notice its close button, named for a screen reader, without a leading icon on errors', () => {
     const html = renderToStaticMarkup(
       <Card kind="notice" said="failed" error onClose={noop} />,
     );
     assert.match(
       html,
-      /^<div class="card notice error"><svg class="icon error-icon".*<\/svg><span class="card-message">failed<\/span><button class="card-close" aria-label="Dismiss">/,
+      /^<div class="card notice error"><span class="card-message">failed<\/span><button class="card-close" aria-label="Dismiss">/,
     );
+    assert.doesNotMatch(html, /error-icon/);
   });
 
   test('lays a tooltip over everything, the menus, the popups and the notices, where the pointer is, takes no pointer itself, so it can stand close to what it explains and never be in the way, and stays unseen until it is placed', () => {

@@ -76,15 +76,13 @@ suite('Notices', () => {
     assert.ok(html.indexOf('notice 1') < html.indexOf('notice 2'));
   });
 
-  test('marks errors apart from information by an icon of an error', () => {
+  test('renders error and information notices with their classes and no leading icon', () => {
     const html = renderToStaticMarkup(
       withNotices([notice(1), { ...notice(2, 'fyi'), level: 'info' }]),
     );
-    assert.match(
-      html,
-      /class="card notice error"[^>]*><svg class="icon error-icon"[^]*?<\/svg><span[^>]*>notice 1</,
-    );
+    assert.match(html, /class="card notice error"[^>]*><span[^>]*>notice 1</);
     assert.match(html, /class="card notice info"[^>]*><span[^>]*>fyi</);
+    assert.doesNotMatch(html, /error-icon/);
   });
 
   test('dismisses a notice by its close button, which takes no focus, as it goes and would leave the keys with nothing', () => {
@@ -97,7 +95,7 @@ suite('Notices', () => {
     assert.ok(isValidElement<React.ComponentProps<typeof Card>>(older));
     const card = Card(older.props);
     assert.ok(isValidElement<{ children: React.ReactElement[] }>(card));
-    const close = card.props.children[2];
+    const close = card.props.children[1];
     assert.ok(
       isValidElement<{
         onClick: () => void;

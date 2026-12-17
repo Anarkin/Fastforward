@@ -27,21 +27,18 @@
 }
 
 .shortcuts-popup {
-  --popup-line: var(--popup-edge);
   display: flex;
   flex: none;
   flex-direction: column;
   box-sizing: border-box;
   width: min(600px, 100%);
   max-height: 100%;
-  padding: calc(var(--popup-line) + var(--tabs-top))
-    calc(var(--popup-line) + var(--gutter-width))
-    calc(var(--popup-line) + var(--gutter-width));
+  padding: var(--tabs-top) var(--gutter-width) var(--gutter-width);
   color: var(--color-foreground);
   background: var(--color-background);
   position: relative;
   border-radius: var(--radius);
-  box-shadow: var(--popup-drop);
+  box-shadow: var(--window-shadow);
   outline: none;
   -webkit-app-region: no-drag;
 }
@@ -59,17 +56,6 @@
 .shortcuts-popup > :last-child {
   border-bottom-left-radius: var(--radius);
   border-bottom-right-radius: var(--radius);
-}
-
-.shortcuts-popup::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 16;
-  border-radius: inherit;
-  --frame-line: var(--popup-line);
-  box-shadow: inset 0 0 0 var(--frame-line) var(--popup-edge-color);
-  pointer-events: none;
 }
 
 .open-with-body {

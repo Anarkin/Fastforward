@@ -51,14 +51,10 @@ suite('Style', () => {
     );
   });
 
-  test("makes a notice's close button and its icon of an error a line square, as tall as the lines of its message, so they stand on its first line", () => {
+  test("makes a notice's close button a line square, as tall as the lines of its message, so it stands on its first line", () => {
     const shown = rendered(<NoticesShown />);
     looks(withClass(shown, 'card-close'), {
       width: 'var(--card-line)',
-      height: 'var(--card-line)',
-      margin: '0',
-    });
-    looks(withClass(shown, 'error-icon'), {
       height: 'var(--card-line)',
       margin: '0',
     });
@@ -101,7 +97,7 @@ suite('Style', () => {
   test('pads the notices for the shadow of a popup, which their scrolling would clip, below them too, where it reaches over the bars, keeping them a gutter plus bar space above those or the bottom of the window', () => {
     const shadows = [
       ...(bodyVariable('popup-drop') ?? '').matchAll(
-        /(?<!inset )0 (\d+)px (\d+)px rgba/g,
+        /(?<!inset )0 (\d+)px (\d+)px (?:rgba|var)/g,
       ),
     ].map(([, y, blur]) => ({ y: Number(y), blur: Number(blur) }));
     assert.ok(shadows.length > 0);
@@ -123,7 +119,7 @@ suite('Style', () => {
     assert.strictEqual(padding.bottom, 'var(--notices-shadow)');
   });
 
-  test('draws an error notice like any other notice but for an icon of an error in the error color before its message, the message in the color of any text, as red text on the background of a notice was hard to read', () => {
+  test('draws an error notice like any other notice, without a leading icon and with its message in the color of any text, as red text on the background of a notice was hard to read', () => {
     assert.deepStrictEqual(
       matchingRules(withClass(rendered(<NoticesShown />), 'notice')).map(
         (rule) => rule.selector,
@@ -131,18 +127,9 @@ suite('Style', () => {
       ['.card', '.card.notice'],
     );
     for (const level of ['info', 'error']) {
-      looks(
-        withClass(rendered(<NoticesShown level={level} />), 'card-message'),
-        { color: undefined },
-      );
+      const shown = rendered(<NoticesShown level={level} />);
+      looks(withClass(shown, 'card-message'), { color: undefined });
+      assert.deepStrictEqual(allWithClass(shown, 'error-icon'), []);
     }
-    looks(withClass(rendered(<NoticesShown />), 'error-icon'), {
-      flex: 'none',
-      color: 'var(--color-error-foreground)',
-    });
-    assert.deepStrictEqual(
-      allWithClass(rendered(<NoticesShown level="info" />), 'error-icon'),
-      [],
-    );
   });
 });
