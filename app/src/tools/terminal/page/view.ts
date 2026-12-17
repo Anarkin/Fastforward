@@ -242,6 +242,7 @@ export class TerminalView {
     });
     if (!dialogHoldsFocus(element.ownerDocument)) {
       this.terminal.focus();
+      this.cursor.draw();
     }
   }
 
@@ -574,6 +575,7 @@ export class TerminalView {
 
   focus(): void {
     this.terminal.focus();
+    this.cursor.draw();
   }
 
   private readonly findAgain = () => {

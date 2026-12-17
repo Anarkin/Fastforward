@@ -1,13 +1,20 @@
 import * as assert from 'node:assert';
-import { suite, test } from 'vitest';
+import { JSDOM } from 'jsdom';
+import { afterEach, suite, test, vi } from 'vitest';
 import {
   cellBox,
   cursorCellOf,
   cursorOptions,
   drawnByPage,
   gridOf,
+  PageCursor,
+  type CursorTerminal,
 } from '../../../../../tools/terminal/page/pageCursor';
-import { defaultCursorLook } from '../../../../../lib/shared/cursorSettings';
+import { cursorBlinkInterval } from '../../../../../lib/page/cursor';
+import {
+  defaultCursorLook,
+  type CursorLook,
+} from '../../../../../lib/shared/cursorSettings';
 
 const buffer = (
   at: { x: number; y: number; base: number; viewport: number },
@@ -19,6 +26,77 @@ const buffer = (
   viewportY: at.viewport,
   getLine: () => ({ getCell: () => ({ getWidth: () => width }) }),
 });
+
+function mountedCursor(look: CursorLook) {
+  const dom = new JSDOM(
+    '<!doctype html><div class="xterm"><div class="xterm-screen"><canvas width="800" height="432"></canvas></div><textarea class="xterm-helper-textarea"></textarea></div><input class="other" type="text">',
+    { pretendToBeVisual: true },
+  );
+  const { window } = dom;
+  let windowFocused = true;
+  Object.assign(window.document, { hasFocus: () => windowFocused });
+  vi.stubGlobal('window', window);
+  vi.stubGlobal('document', window.document);
+  vi.stubGlobal('devicePixelRatio', 1);
+  const element = window.document.querySelector<HTMLElement>('.xterm');
+  const screen = window.document.querySelector<HTMLElement>('.xterm-screen');
+  const canvas = window.document.querySelector<HTMLCanvasElement>('canvas');
+  const textarea = window.document.querySelector<HTMLTextAreaElement>(
+    '.xterm-helper-textarea',
+  );
+  const other = window.document.querySelector<HTMLInputElement>('.other');
+  assert.ok(element && screen && canvas && textarea && other);
+  const rect = {
+    left: 0,
+    top: 0,
+    right: 800,
+    bottom: 432,
+    width: 800,
+    height: 432,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  };
+  screen.getBoundingClientRect = () => rect;
+  canvas.getBoundingClientRect = () => rect;
+  const options: CursorTerminal['options'] = {
+    cursorBlink: look.blink,
+    cursorInactiveStyle: 'none',
+  };
+  let refreshes = 0;
+  const disposable = { dispose: () => undefined };
+  const terminal: CursorTerminal = {
+    parser: {
+      registerCsiHandler: () => disposable,
+      registerEscHandler: () => disposable,
+    },
+    onRender: () => disposable,
+    onCursorMove: () => disposable,
+    onScroll: () => disposable,
+    textarea,
+    element,
+    buffer: { active: buffer({ x: 3, y: 2, base: 0, viewport: 0 }) },
+    rows: 24,
+    cols: 80,
+    options,
+    refresh: () => {
+      refreshes += 1;
+    },
+  };
+  const cursor = new PageCursor(terminal, look, () => undefined);
+  return {
+    window,
+    screen,
+    textarea,
+    other,
+    options,
+    cursor,
+    refreshes: () => refreshes,
+    setWindowFocused: (focused: boolean) => {
+      windowFocused = focused;
+    },
+  };
+}
 
 suite('Cursor the page draws over the terminal', () => {
   test('outlines the cell of the cursor where the screen shows it, two cells wide on a wide character, and none while the screen is scrolled away from it', () => {
@@ -74,12 +152,12 @@ suite('Cursor the page draws over the terminal', () => {
     );
   });
 
-  test('hands xterm.js the style, the width of the bar in whole CSS pixels and the blinking of the setting, keeping a block or a bar as it is without the focus, and leaves the underline and the outline to the page', () => {
+  test('hands xterm.js the style, the width of the bar in whole CSS pixels and the blinking of the setting, keeping cursorInactiveStyle none until PageCursor manages unfocused window display', () => {
     assert.deepStrictEqual(cursorOptions(defaultCursorLook), {
       cursorStyle: 'block',
       cursorWidth: 2,
       cursorBlink: true,
-      cursorInactiveStyle: 'block',
+      cursorInactiveStyle: 'none',
     });
     assert.deepStrictEqual(
       cursorOptions({ style: 'bar', width: 3, blink: false }),
@@ -87,7 +165,7 @@ suite('Cursor the page draws over the terminal', () => {
         cursorStyle: 'bar',
         cursorWidth: 3,
         cursorBlink: false,
-        cursorInactiveStyle: 'bar',
+        cursorInactiveStyle: 'none',
       },
     );
     for (const style of ['underline', 'outline'] as const) {
@@ -102,5 +180,68 @@ suite('Cursor the page draws over the terminal', () => {
         style,
       );
     }
+  });
+
+  suite('PageCursor focus visibility', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    test('hides xterm block/bar inactive cursor when another control has focus, and keeps blinking it when the OS window loses focus', () => {
+      vi.useFakeTimers();
+      const env = mountedCursor({ style: 'block', width: 2, blink: true });
+      try {
+        env.cursor.draw();
+        assert.strictEqual(env.options.cursorInactiveStyle, 'none');
+
+        env.textarea.focus();
+        assert.strictEqual(env.window.document.activeElement, env.textarea);
+
+        env.setWindowFocused(false);
+        env.textarea.dispatchEvent(new env.window.FocusEvent('blur'));
+        assert.strictEqual(env.window.document.activeElement, env.textarea);
+        assert.strictEqual(env.options.cursorInactiveStyle, 'block');
+
+        vi.advanceTimersByTime(cursorBlinkInterval);
+        assert.strictEqual(env.options.cursorInactiveStyle, 'none');
+        vi.advanceTimersByTime(cursorBlinkInterval);
+        assert.strictEqual(env.options.cursorInactiveStyle, 'block');
+
+        env.setWindowFocused(true);
+        env.other.focus();
+        assert.strictEqual(env.window.document.activeElement, env.other);
+        assert.strictEqual(env.options.cursorInactiveStyle, 'none');
+
+        vi.advanceTimersByTime(cursorBlinkInterval * 3);
+        assert.strictEqual(env.options.cursorInactiveStyle, 'none');
+      } finally {
+        env.cursor.dispose();
+      }
+    });
+
+    test('hides page-drawn underline/outline cursor when another control has focus, and keeps it visible when the OS window loses focus', () => {
+      const env = mountedCursor({ style: 'outline', width: 2, blink: true });
+      try {
+        env.cursor.draw();
+        assert.strictEqual(env.screen.querySelector('.terminal-cursor'), null);
+
+        env.textarea.focus();
+        assert.ok(env.screen.querySelector('.terminal-cursor') !== null);
+
+        env.setWindowFocused(false);
+        env.textarea.dispatchEvent(new env.window.FocusEvent('blur'));
+        assert.strictEqual(env.window.document.activeElement, env.textarea);
+        assert.ok(env.screen.querySelector('.terminal-cursor') !== null);
+
+        env.setWindowFocused(true);
+        env.other.focus();
+        assert.strictEqual(env.window.document.activeElement, env.other);
+        assert.strictEqual(env.screen.querySelector('.terminal-cursor'), null);
+      } finally {
+        env.cursor.dispose();
+      }
+    });
   });
 });

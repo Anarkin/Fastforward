@@ -73,6 +73,7 @@ class Cursors implements SurfacePart {
   private readonly layer: HTMLDivElement;
   private shown: { readonly className: string; readonly mark: CursorMark }[] =
     [];
+  private active = false;
 
   constructor(
     private readonly view: EditorSurface,
@@ -80,19 +81,37 @@ class Cursors implements SurfacePart {
   ) {
     this.layer = view.dom.ownerDocument.createElement('div');
     this.layer.className = 'editor-cursors';
-    blinkAnew(this.layer, look.blink);
     view.scrollDOM.append(this.layer);
     view.scrollDOM.addEventListener('scroll', this.clip, {
       passive: true,
     });
-    this.draw();
+    if (view.active) {
+      this.active = true;
+      blinkAnew(this.layer, look.blink);
+      this.draw();
+    } else {
+      this.layer.style.animation = 'none';
+    }
   }
 
   update(update: SurfaceUpdate): void {
-    if (update.transactions.some((transaction) => transaction.selection)) {
+    const active = this.view.active;
+    if (!active) {
+      if (this.active) {
+        this.hide();
+      }
+      return;
+    }
+    const becameActive = !this.active;
+    this.active = true;
+    if (
+      becameActive ||
+      update.transactions.some((transaction) => transaction.selection)
+    ) {
       blinkAnew(this.layer, this.look.blink);
     }
     if (
+      becameActive ||
       update.transactions.length > 0 ||
       update.geometryChanged ||
       update.heightChanged
@@ -104,6 +123,14 @@ class Cursors implements SurfacePart {
   destroy(): void {
     this.view.scrollDOM.removeEventListener('scroll', this.clip);
     this.layer.remove();
+  }
+
+  private hide(): void {
+    this.active = false;
+    this.layer.style.animation = 'none';
+    for (const left of this.shown.splice(0)) {
+      left.mark.hide();
+    }
   }
 
   private readonly clip = () => {

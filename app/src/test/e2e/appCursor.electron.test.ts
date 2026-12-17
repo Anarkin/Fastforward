@@ -7,6 +7,7 @@ import {
   pixelAt,
   sortedColor,
   around,
+  drawnBox,
   expectedBox,
   assertDrawn,
   inkRuns,
@@ -52,7 +53,7 @@ suite('Cursor', () => {
 
   for (const style of ['block', 'bar', 'underline', 'outline'] as const) {
     for (const ratio of ratios) {
-      test(`draws a ${style} of the setting alike to the device pixel at ${ratio * 100}% in the terminal and the editor, as the WebGL renderer of xterm.js fills it, and in a text box as in the editor from the character before it, with no pixel of another color around it, drawing it as it is in the terminal and the editor once they lose the focus`, async () => {
+      test(`draws a ${style} of the setting alike to the device pixel at ${ratio * 100}% in the terminal and the editor, as the WebGL renderer of xterm.js fills it, and in a text box as in the editor from the character before it, with no pixel of another color around it, hiding the cursor of the terminal and the editor once another control in the window takes focus`, async () => {
         await useStyle(style);
         await zoomTo(ratio);
         const parts = await partsInPage();
@@ -158,28 +159,45 @@ suite('Cursor', () => {
           );
         }
 
-        const unfocusedShot = await shotShowing(
-          around(inEditor),
-          expectedBox(inEditor, style, ratio),
-          `the ${style} of the editor without the focus at ${ratio}`,
+        assert.strictEqual(
+          await page.locator('.editor-probe .editor-cursor').count(),
+          0,
+          'the editor hides its cursor when the text box has focus',
         );
-        assertDrawn(
-          unfocusedShot,
-          terminalArea,
-          expectedBox(inTerminal, style, ratio),
-          'the terminal without the focus',
+        const hiddenShot = await settledShot(
+          (taken) =>
+            drawnBox(taken, terminalArea, expectedBox(inTerminal, style, ratio))
+              .box === undefined &&
+            drawnBox(
+              taken,
+              around(inEditor),
+              expectedBox(inEditor, style, ratio),
+            ).box === undefined,
+          `the ${style} of the terminal and the editor hidden while the text box has focus at ${ratio}`,
         );
-        assertDrawn(
-          unfocusedShot,
-          around(inEditor),
-          expectedBox(inEditor, style, ratio),
-          'the editor without the focus',
+        assert.strictEqual(
+          drawnBox(
+            hiddenShot,
+            terminalArea,
+            expectedBox(inTerminal, style, ratio),
+          ).box,
+          undefined,
+          'the terminal without focus in the same window',
+        );
+        assert.strictEqual(
+          drawnBox(
+            hiddenShot,
+            around(inEditor),
+            expectedBox(inEditor, style, ratio),
+          ).box,
+          undefined,
+          'the editor without focus in the same window',
         );
       });
     }
   }
 
-  test('blinks the cursor of the editor and of a text box alike once the setting asks for it, shown and hidden for the 600 ms each the WebGL renderer of xterm.js shows and hides its own, and keeps the editor and the terminal blinking once they lose the focus', async () => {
+  test('blinks the cursor of the editor and of a text box alike once the setting asks for it, shown and hidden for the 600 ms each the WebGL renderer of xterm.js shows and hides its own, and stops drawing and blinking the editor and the terminal once another control in the window takes focus', async () => {
     await useStyle('block', true);
     await zoomTo(ratios[0]);
     const parts = await partsInPage();
@@ -204,14 +222,20 @@ suite('Cursor', () => {
       blinking,
     );
     assert.strictEqual(
-      await animationOf('.editor-probe .editor-cursors'),
-      blinking,
-      'the editor without the focus',
+      await page.locator('.editor-probe .editor-cursor').count(),
+      0,
+      'the editor cursor hidden while the text box has focus',
     );
-    const seen = new Set<boolean>();
-    await waitFor(async () => {
-      seen.add(blockShown(await shot(), inTerminal));
-      return seen.size === 2;
-    }, 'the block of the terminal shown and hidden without the focus');
+    assert.strictEqual(
+      await page
+        .locator('.editor-probe .editor-cursors')
+        .evaluate((element) => getComputedStyle(element).animationName),
+      'none',
+      'the editor cursor layer stops blinking without focus',
+    );
+    await settledShot(
+      (taken) => !blockShown(taken, inTerminal),
+      'the block of the terminal hidden while the text box has focus',
+    );
   });
 });

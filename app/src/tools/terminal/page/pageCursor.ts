@@ -12,11 +12,8 @@ import type {
 import {
   programCursor,
   setsCursorMode,
-  setsMode,
   type ProgramCursor,
 } from '../shared/programCursor';
-
-const alternateScreens = [47, 1047, 1049];
 
 interface CursorBuffer {
   readonly cursorX: number;
@@ -84,48 +81,50 @@ export function textCanvas(screen: Element): HTMLCanvasElement | null {
   );
 }
 
-export type CursorTerminal = Pick<
-  Terminal,
-  | 'parser'
-  | 'onRender'
-  | 'onCursorMove'
-  | 'onScroll'
-  | 'textarea'
-  | 'element'
-  | 'buffer'
-  | 'rows'
-  | 'cols'
-  | 'options'
-  | 'refresh'
->;
+export interface CursorTerminal {
+  readonly parser: Pick<
+    Terminal['parser'],
+    'registerCsiHandler' | 'registerEscHandler'
+  >;
+  readonly onRender: (listener: () => void) => IDisposable;
+  readonly onCursorMove: (listener: () => void) => IDisposable;
+  readonly onScroll: (listener: () => void) => IDisposable;
+  readonly textarea: HTMLTextAreaElement | undefined;
+  readonly element: HTMLElement | undefined;
+  readonly buffer: { readonly active: CursorBuffer };
+  readonly rows: number;
+  readonly cols: number;
+  readonly options: Pick<
+    Terminal['options'],
+    'cursorBlink' | 'cursorInactiveStyle'
+  >;
+  refresh(start: number, end: number): void;
+}
 
 export const drawnByPage = (style: string): style is 'underline' | 'outline' =>
   style === 'underline' || style === 'outline';
 
 type XtermStyle = 'block' | 'bar' | 'underline';
 
-const inactiveStyleOf = (style: CursorLook['style']) =>
-  style === 'block' || style === 'bar' ? style : 'none';
-
 export function cursorOptions(look: CursorLook): {
   readonly cursorStyle: XtermStyle;
   readonly cursorWidth: number;
   readonly cursorBlink: boolean;
-  readonly cursorInactiveStyle: 'block' | 'bar' | 'none';
+  readonly cursorInactiveStyle: 'none';
 } {
   return {
     cursorStyle: drawnByPage(look.style) ? 'underline' : look.style,
     cursorWidth: look.width,
     cursorBlink: look.blink,
-    cursorInactiveStyle: inactiveStyleOf(look.style),
+    cursorInactiveStyle: 'none',
   };
 }
 
 export class PageCursor {
   private readonly element = document.createElement('div');
   private readonly mark = new CursorMark(this.element);
+  private readonly view: Window | null;
   private shown = true;
-  private initialized = false;
   private programStyle: CursorStyle | undefined;
   private programBlink: boolean | undefined;
   private blinker: ReturnType<typeof setInterval> | undefined;
@@ -139,20 +138,17 @@ export class PageCursor {
   ) {
     this.element.className = 'terminal-cursor';
     this.element.setAttribute('aria-hidden', 'true');
+    this.view = terminal.textarea?.ownerDocument.defaultView ?? null;
     const { parser } = terminal;
     const resetting = () => {
       this.shown = true;
       this.restyle('reset');
       return false;
     };
-    this.initialized = document.activeElement === terminal.textarea;
     this.disposables = [
       parser.registerCsiHandler({ prefix: '?', final: 'h' }, (params) => {
         if (setsCursorMode(params)) {
           this.shown = true;
-        }
-        if (setsMode(params, alternateScreens)) {
-          this.initialized = true;
         }
         return false;
       }),
@@ -175,14 +171,19 @@ export class PageCursor {
       terminal.onCursorMove(this.draw),
       terminal.onScroll(this.draw),
     ];
-    terminal.textarea?.addEventListener('focus', this.focused);
+    terminal.textarea?.addEventListener('focus', this.draw);
     terminal.textarea?.addEventListener('blur', this.draw);
+    this.view?.addEventListener('focus', this.draw);
+    this.view?.addEventListener('blur', this.draw);
   }
 
-  private readonly focused = () => {
-    this.initialized = true;
-    this.draw();
-  };
+  private get active(): boolean {
+    const { textarea } = this.terminal;
+    return (
+      textarea !== undefined &&
+      textarea.ownerDocument.activeElement === textarea
+    );
+  }
 
   get style(): CursorStyle {
     return this.programStyle ?? this.look.style;
@@ -208,14 +209,14 @@ export class PageCursor {
   }
 
   private blinkWithoutFocus(): void {
-    const { terminal } = this;
-    const focused =
-      document.activeElement === terminal.textarea && document.hasFocus();
+    const { textarea } = this.terminal;
+    const active = this.active;
+    const focused = active && (textarea?.ownerDocument.hasFocus() ?? false);
     const blinks =
+      active &&
       !focused &&
       this.blink &&
       this.shown &&
-      this.initialized &&
       !drawnByPage(this.style);
     if (blinks && this.blinker === undefined) {
       this.blinker = setInterval(() => {
@@ -232,7 +233,9 @@ export class PageCursor {
 
   private showInactive(): void {
     const style =
-      drawnByPage(this.style) || this.blinkedOff ? 'none' : this.style;
+      !this.active || !this.shown || drawnByPage(this.style) || this.blinkedOff
+        ? 'none'
+        : this.style;
     const { terminal } = this;
     if (terminal.options.cursorInactiveStyle !== style) {
       terminal.options.cursorInactiveStyle = style;
@@ -266,8 +269,8 @@ export class PageCursor {
       screen === null ||
       canvas === null ||
       cell === undefined ||
+      !this.active ||
       !this.shown ||
-      !this.initialized ||
       !drawnByPage(this.style)
     ) {
       this.mark.hide();
@@ -297,8 +300,10 @@ export class PageCursor {
     for (const disposable of this.disposables) {
       disposable.dispose();
     }
-    this.terminal.textarea?.removeEventListener('focus', this.focused);
+    this.terminal.textarea?.removeEventListener('focus', this.draw);
     this.terminal.textarea?.removeEventListener('blur', this.draw);
+    this.view?.removeEventListener('focus', this.draw);
+    this.view?.removeEventListener('blur', this.draw);
     this.element.remove();
   }
 }

@@ -158,6 +158,7 @@ export class EditorSurface {
   private updating = false;
   private gone = false;
   private focused = false;
+  private isActive = false;
   private readonly measures = new Map<object, () => () => void>();
   private measuring = false;
   private readonly resized: ResizeObserver | undefined;
@@ -183,6 +184,8 @@ export class EditorSurface {
     this.dom.append(this.scrollDOM);
     parent.append(this.dom);
     this.current = state;
+    this.focused = this.hasFocus;
+    this.isActive = this.active;
     this.named();
     this.remeasure();
     this.shown = this.viewed();
@@ -191,6 +194,8 @@ export class EditorSurface {
     });
     this.contentDOM.addEventListener('focus', this.refocused);
     this.contentDOM.addEventListener('blur', this.refocused);
+    page.defaultView?.addEventListener('focus', this.refocused);
+    page.defaultView?.addEventListener('blur', this.refocused);
     const Observer = page.defaultView?.ResizeObserver;
     this.resized =
       Observer === undefined ? undefined : new Observer(this.relaid);
@@ -210,6 +215,10 @@ export class EditorSurface {
   get hasFocus(): boolean {
     const page = this.dom.ownerDocument;
     return page.hasFocus() && page.activeElement === this.contentDOM;
+  }
+
+  get active(): boolean {
+    return this.dom.ownerDocument.activeElement === this.contentDOM;
   }
 
   get defaultCharacterWidth(): number {
@@ -241,6 +250,7 @@ export class EditorSurface {
 
   focus(): void {
     this.contentDOM.focus({ preventScroll: true });
+    this.refocused();
   }
 
   refit(): void {
@@ -337,6 +347,14 @@ export class EditorSurface {
     this.scrollDOM.removeEventListener('scroll', this.scrolled);
     this.contentDOM.removeEventListener('focus', this.refocused);
     this.contentDOM.removeEventListener('blur', this.refocused);
+    this.dom.ownerDocument.defaultView?.removeEventListener(
+      'focus',
+      this.refocused,
+    );
+    this.dom.ownerDocument.defaultView?.removeEventListener(
+      'blur',
+      this.refocused,
+    );
     this.resized?.disconnect();
     this.scaled?.removeEventListener('change', this.rescaled);
     this.dom.remove();
@@ -364,7 +382,8 @@ export class EditorSurface {
       return;
     }
     const focused = this.hasFocus;
-    if (focused !== this.focused && !this.gone) {
+    const active = this.active;
+    if ((focused !== this.focused || active !== this.isActive) && !this.gone) {
       this.told([], { focusChanged: true });
     }
   };
@@ -519,6 +538,7 @@ export class EditorSurface {
     }
     if (focusChanged) {
       this.focused = this.hasFocus;
+      this.isActive = this.active;
       this.named();
     }
     const before = this.shown;

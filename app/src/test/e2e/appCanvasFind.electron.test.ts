@@ -125,4 +125,42 @@ suite('App canvas find', () => {
       true,
     );
   });
+
+  test('hides the canvas node cursor while Find is focused and restores it when Find closes', async () => {
+    await page.locator('.board-body').first().focus();
+    await page.keyboard.press('Home');
+    await waitFor(
+      async () => (await shown()).includes('plan here'),
+      'the near node in sight after Home',
+    );
+    const host = page.locator('.board-host').first();
+    const seen = await host.evaluate((element: HTMLElement) =>
+      element.seenBoard?.(),
+    );
+    const box = await host.boundingBox();
+    const ratio = await page.evaluate(() => devicePixelRatio);
+    assert.ok(seen !== undefined && box !== null);
+    const rowIndex = seen.rows.findIndex((row) => row.includes('plan here'));
+    const colIndex = seen.rows[rowIndex]?.indexOf('plan here') ?? -1;
+    assert.ok(rowIndex >= 0 && colIndex >= 0, seen.rows.join('\n'));
+    await page.mouse.dblclick(
+      box.x + ((colIndex + 1) * seen.advance - seen.shift.x) / ratio,
+      box.y + ((rowIndex + 0.5) * seen.rowHeight - seen.shift.y) / ratio,
+    );
+    await page.locator('.board-cursor').waitFor();
+    await page.keyboard.press('ControlOrMeta+F');
+    await page.locator('.board .search-box-input').waitFor();
+    await waitFor(
+      async () =>
+        (await page.locator('.board-cursor').count()) === 0 &&
+        (await page.locator('.text-cursor').count()) === 1,
+      'only the Find input draws a cursor while open over a typed canvas node',
+    );
+    await page.keyboard.press('Escape');
+    await page
+      .locator('.board .search-box-input')
+      .waitFor({ state: 'detached' });
+    await page.locator('.board-cursor').waitFor();
+    await page.keyboard.press('Escape');
+  });
 });

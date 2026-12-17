@@ -4,10 +4,7 @@ export type ModeParams = readonly (number | readonly number[])[];
 
 const cursorMode = 25;
 
-export const setsMode = (
-  params: ModeParams,
-  modes: readonly number[],
-): boolean =>
+const setsMode = (params: ModeParams, modes: readonly number[]): boolean =>
   params.some((param) =>
     (typeof param === 'number' ? [param] : param).some((mode) =>
       modes.includes(mode),

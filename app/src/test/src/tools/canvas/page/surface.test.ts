@@ -347,4 +347,47 @@ suite('Canvas BoardSurface glyph atlas lifecycle', () => {
     view.dispose();
     env.surface.dispose();
   });
+
+  test('hides the board cursor when another control has focus and keeps it drawn when the OS window loses focus while the board stays activeElement', () => {
+    const env = setupBoardEnv(256);
+    const { doc, body, host, surface } = env;
+    body.tabIndex = 0;
+    const other = doc.createElement('input');
+    doc.body.append(other);
+    let windowFocused = true;
+    Object.assign(doc, { hasFocus: () => windowFocused });
+    const typing = {
+      id: 'n1',
+      text: 'hello',
+      anchor: 2,
+      head: 2,
+    };
+
+    surface.draw(
+      boardWithLabel('hello'),
+      plainCells,
+      { column: -1, row: -1 },
+      { selected: new Set(), typing },
+    );
+    assert.strictEqual(host.querySelector('.board-cursor'), null);
+
+    body.focus();
+    assert.strictEqual(doc.activeElement, body);
+    assert.ok(host.querySelector('.board-cursor') !== null);
+
+    windowFocused = false;
+    body.dispatchEvent(new doc.defaultView!.FocusEvent('blur'));
+    assert.strictEqual(doc.activeElement, body);
+    assert.ok(host.querySelector('.board-cursor') !== null);
+
+    windowFocused = true;
+    other.focus();
+    assert.strictEqual(doc.activeElement, other);
+    assert.strictEqual(host.querySelector('.board-cursor'), null);
+
+    body.focus();
+    assert.ok(host.querySelector('.board-cursor') !== null);
+
+    surface.dispose();
+  });
 });

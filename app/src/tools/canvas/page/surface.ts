@@ -150,13 +150,28 @@ export class BoardSurface {
   private look: { readonly key: string; readonly look: TextLook } | undefined;
   private readonly computed = new Map<string, string>();
   private cursor: CursorMark | undefined;
+  private caretState:
+    | {
+        readonly at: Screen['carets'][number];
+        readonly column: number;
+        readonly row: number;
+        readonly place: CellPlace;
+      }
+    | undefined;
 
   constructor(
     private readonly host: HTMLElement,
     private readonly body: HTMLElement,
     private readonly probe: HTMLElement,
     private readonly unitProbe: HTMLElement,
-  ) {}
+  ) {
+    body.addEventListener('focus', this.refocused);
+    body.addEventListener('blur', this.refocused);
+  }
+
+  private readonly refocused = () => {
+    this.renderCursor();
+  };
 
   private unitNow(table: CellTable, ratio: number): Unit | undefined {
     const widths = elementWidths(this.unitProbe, table);
@@ -401,19 +416,34 @@ export class BoardSurface {
     };
   }
 
-  private drawCursor(
-    screen: Screen,
-    { shift, advance, rowHeight, ratio }: CellPlace,
-  ): void {
+  private drawCursor(screen: Screen, place: CellPlace): void {
     const [at] = screen.carets;
-    if (at === undefined) {
+    this.caretState =
+      at === undefined
+        ? undefined
+        : { at, column: screen.column, row: screen.row, place };
+    this.renderCursor();
+  }
+
+  private renderCursor(): void {
+    const state = this.caretState;
+    if (
+      state === undefined ||
+      this.body.ownerDocument.activeElement !== this.body
+    ) {
       this.cursor?.hide();
       this.cursor = undefined;
       return;
     }
-    const down = at.row - screen.row;
+    const {
+      at,
+      column,
+      row,
+      place: { shift, advance, rowHeight, ratio },
+    } = state;
+    const down = at.row - row;
     const look = pageCursorLook();
-    const start = Math.round((at.start - screen.column) * advance - shift.x);
+    const start = Math.round((at.start - column) * advance - shift.x);
     const cell = {
       left: (start + Math.round((at.column - at.start) * advance)) / ratio,
       top: (down * rowHeight - shift.y) / ratio,
@@ -440,6 +470,9 @@ export class BoardSurface {
   }
 
   dispose(): void {
+    this.body.removeEventListener('focus', this.refocused);
+    this.body.removeEventListener('blur', this.refocused);
+    this.caretState = undefined;
     this.cursor?.hide();
     this.cursor = undefined;
     attachSeenProbe(this.host, 'seenBoard', undefined);
