@@ -5,6 +5,7 @@ import {
   isTextEncoding,
   type TextEncoding,
 } from '../../../components/encodings/shared/textEncodings';
+import { markBytesOf } from '../../../components/encodings/shared/byteOrderMarks';
 import {
   isLineEnding,
   keptMarks,
@@ -123,7 +124,74 @@ export function recoveredText(
     : undefined;
 }
 
+const isNonNegativeInt = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+function validChangesJson(value: unknown, length: number): boolean {
+  if (!Array.isArray(value)) {
+    return false;
+  }
+  let oldLength = 0;
+  let newLength = 0;
+  for (let i = 0; i < value.length; i++) {
+    const part: unknown = value[i];
+    if (typeof part === 'number') {
+      if (!isNonNegativeInt(part) || part === 0) {
+        return false;
+      }
+      oldLength += part;
+      newLength += part;
+    } else if (Array.isArray(part) && part.length >= 1) {
+      const deleted: unknown = part[0];
+      if (!isNonNegativeInt(deleted)) {
+        return false;
+      }
+      oldLength += deleted;
+      if (oldLength > length) {
+        return false;
+      }
+      if (part.length === 1) {
+        if (deleted === 0) {
+          return false;
+        }
+      } else {
+        let inserted = part.length - 2;
+        if (newLength + inserted > maxEditedLength) {
+          return false;
+        }
+        for (let line = 1; line < part.length; line++) {
+          const text: unknown = part[line];
+          if (typeof text !== 'string') {
+            return false;
+          }
+          inserted += text.length;
+          if (
+            newLength + inserted > maxEditedLength ||
+            text.includes('\n') ||
+            text.includes('\r')
+          ) {
+            return false;
+          }
+        }
+        if (inserted === 0) {
+          return false;
+        }
+        newLength += inserted;
+      }
+    } else {
+      return false;
+    }
+    if (oldLength > length || newLength > maxEditedLength) {
+      return false;
+    }
+  }
+  return oldLength === length;
+}
+
 function changesOf(value: unknown, length: number): ChangeSet | undefined {
+  if (!validChangesJson(value, length)) {
+    return undefined;
+  }
   try {
     const changes = ChangeSet.fromJSON(value);
     return changes.length === length && changes.newLength <= maxEditedLength
@@ -219,10 +287,11 @@ export class EditedText {
     if (encoding !== this.read.encoding && shown.keptBytes.length > 0) {
       return { keptIn: this.read.encoding };
     }
-    const tried = encodedText({ ...shown, encoding, bom });
+    const nextBom = bom && markBytesOf(encoding) !== undefined;
+    const tried = encodedText({ ...shown, encoding, bom: nextBom });
     if ('bytes' in tried) {
       this.encoding = encoding;
-      this.bom = bom;
+      this.bom = nextBom;
     }
     return tried;
   }

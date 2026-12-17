@@ -1,11 +1,7 @@
 import type { Page } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
-import {
-  maxKeptState,
-  type EditorToWebview,
-  type EndingSource,
-} from '../shared/protocol';
+import type { EndingSource } from '../shared/protocol';
 import {
   isTextEncoding,
   type TextEncoding,
@@ -21,17 +17,17 @@ import type {
 import {
   hasRecoveredCopy,
   isGone,
-  keepOrDrop,
   keepCopy,
+  keepEditState,
+  keepOrDrop,
   markBack,
-  markOther,
   markGone,
+  markOther,
   openedFromRead,
   recoveryKey,
   type Opened,
 } from './editedRecovery';
 import { NotPutBack, ReadOnlyFile } from '../../../lib/main/fileSaving';
-import { bytesVersion } from '../../../lib/main/fileVersions';
 import {
   applySaveIn,
   editingMessageOf,
@@ -39,6 +35,7 @@ import {
   loadEditedFile,
   refusalOf,
   savedReadOf,
+  savedStampOf,
   saveErrorMessage,
   savingRulesFor,
   takeSettingsRules,
@@ -47,7 +44,12 @@ import {
   viewedStartOf,
 } from './editingLoad';
 import { inTurnOf } from './editingTurns';
-import { tellOpened, tellOutside } from './editingNotices';
+import {
+  askInTab,
+  postEditedText,
+  tellOpened,
+  tellOutside,
+} from './editingNotices';
 
 export type { EditingMessage };
 
@@ -116,6 +118,18 @@ export class Editing {
     }
   }
 
+  private watchFile(tab: string, opened: Opened): () => void {
+    return this.access.watch(opened.file, () => {
+      void this.inTurn(tab, () => this.changedOnDisk(tab, opened));
+    });
+  }
+
+  private tellNames(tab: string): void {
+    for (const page of this.shell.pagesHolding(tab)) {
+      this.shell.namesChanged(page);
+    }
+  }
+
   private postEditing(page: Page, tab: string, opened: Opened): void {
     this.shell.post(
       page,
@@ -177,9 +191,7 @@ export class Editing {
       });
       if (active) {
         this.opened.get(tab)?.stop();
-        opened.stop = this.access.watch(file, () => {
-          void this.inTurn(tab, () => this.changedOnDisk(tab, opened));
-        });
+        opened.stop = this.watchFile(tab, opened);
         this.opened.set(tab, opened);
         if (opened.changed && opened.read.text !== undefined) {
           keepCopy(
@@ -262,9 +274,7 @@ export class Editing {
     for (const page of this.shell.pagesShowing(tab)) {
       this.postEditing(page, tab, opened);
     }
-    for (const page of this.shell.pagesHolding(tab)) {
-      this.shell.namesChanged(page);
-    }
+    this.tellNames(tab);
   }
 
   private changedOutside(tab: string, opened: Opened): void {
@@ -296,7 +306,7 @@ export class Editing {
     }
     if (askOnEdit && opened.changed) {
       if (origin !== undefined) {
-        this.ask(origin, tab, opened.file, {
+        askInTab(this.shell, origin, tab, opened.file, {
           type: 'askReopen',
           tab,
           encoding: choice,
@@ -338,9 +348,7 @@ export class Editing {
       }
     }
     if (this.unsaved(tab, opened.file) !== wasUnsaved) {
-      for (const page of this.shell.pagesHolding(tab)) {
-        this.shell.namesChanged(page);
-      }
+      this.tellNames(tab);
     }
   }
 
@@ -408,27 +416,14 @@ export class Editing {
     }
     switch (message.type) {
       case 'readEdited':
-        this.sendText(page, message.tab, opened, text);
+        postEditedText(this.shell, page, message.tab, opened, text);
         return;
       case 'editText':
         this.edit(page, message.tab, opened, text, message.update);
         return;
-      case 'editState': {
-        const generation = message.generation ?? 0;
-        if (
-          message.version === text.version &&
-          generation === text.generation &&
-          typeof message.state === 'string' &&
-          message.state.length <= maxKeptState
-        ) {
-          opened.kept = {
-            version: message.version,
-            generation,
-            state: message.state,
-          };
-        }
+      case 'editState':
+        keepEditState(opened, text, message);
         return;
-      }
       case 'saveText':
         await this.save(page, message.tab, {
           readOnly: message.overwriteReadOnly === true,
@@ -455,7 +450,7 @@ export class Editing {
               return Promise.resolve();
             }
             if (!discard && opened.changed) {
-              this.ask(page, message.tab, opened.file, {
+              askInTab(this.shell, page, message.tab, opened.file, {
                 type: 'askReopen',
                 tab: message.tab,
                 encoding,
@@ -474,7 +469,14 @@ export class Editing {
         }
         return;
       case 'editSource':
-        if (hasSource(opened.endings, opened.read.encodings, message.file)) {
+        if (
+          hasSource(
+            opened.endings,
+            opened.read.encodings,
+            opened.read.rules,
+            message.file,
+          )
+        ) {
           await this.shell.openEdit(page, message.file);
         }
         return;
@@ -490,6 +492,9 @@ export class Editing {
     text: EditedText,
     { encoding, bom }: { readonly encoding: unknown; readonly bom: unknown },
   ): void {
+    if (opened.readOnly) {
+      return;
+    }
     const result = applySaveIn(opened.file, text, encoding, bom);
     if (result.kind === 'invalid') {
       return;
@@ -501,26 +506,7 @@ export class Editing {
     for (const shownIn of this.shell.pagesShowing(tab)) {
       this.postEditing(shownIn, tab, opened);
     }
-    this.changedTo(page, tab, opened, text.changed());
-  }
-
-  private sendText(
-    page: Page,
-    tab: string,
-    opened: Opened,
-    text: EditedText,
-  ): void {
-    const { kept, read } = opened;
-    this.shell.post(page, {
-      type: 'editedText',
-      tab,
-      shown: shownOf(read, text),
-      ...(kept !== undefined &&
-      kept.version === text.version &&
-      kept.generation === text.generation
-        ? { state: kept.state }
-        : read.startAt !== undefined && { at: read.startAt }),
-    });
+    this.changedTo(tab, opened, text.changed());
   }
 
   private edit(
@@ -532,42 +518,23 @@ export class Editing {
   ): void {
     if (opened.readOnly || !text.edit(update)) {
       opened.kept = undefined;
-      this.sendText(page, tab, opened, text);
+      postEditedText(this.shell, page, tab, opened, text);
       return;
     }
-    this.changedTo(page, tab, opened, text.changed());
+    this.changedTo(tab, opened, text.changed());
   }
 
-  private changedTo(
-    page: Page,
-    tab: string,
-    opened: Opened,
-    changed: boolean,
-  ): void {
+  private changedTo(tab: string, opened: Opened, changed: boolean): void {
     const wasChanged = opened.changed;
     opened.changed = changed;
     keepOrDrop(this.access.recovery, tab, opened);
     if (wasChanged === changed) {
       return;
     }
-    this.shell.post(page, { type: 'textChanged', tab, changed });
-    this.shell.namesChanged(page);
-  }
-
-  private ask(
-    page: Page,
-    tab: string,
-    file: string,
-    message: EditorToWebview,
-  ): void {
-    if (this.shell.pagesShowing(tab).includes(page)) {
-      this.shell.post(page, message);
-    } else {
-      this.shell.notice(page, {
-        level: 'error',
-        message: strings.editor.askedInTab(file),
-      });
+    for (const shownIn of this.shell.pagesShowing(tab)) {
+      this.shell.post(shownIn, { type: 'textChanged', tab, changed });
     }
+    this.tellNames(tab);
   }
 
   save(
@@ -602,7 +569,7 @@ export class Editing {
       if (opened.read.text !== undefined && !opened.changed) {
         if (opened.droppedRecovery === true) {
           opened.droppedRecovery = false;
-          this.shell.namesChanged(page);
+          this.tellNames(tab);
         }
         return true;
       }
@@ -634,7 +601,7 @@ export class Editing {
       (opened.outside || onDisk !== opened.read.stamp)
     ) {
       opened.savingOver = undefined;
-      this.ask(page, tab, file, { type: 'askChangedOnDisk', tab });
+      askInTab(this.shell, page, tab, file, { type: 'askChangedOnDisk', tab });
       return false;
     }
     const prepared = text.prepareSave(savingRulesFor(opened.read.rules));
@@ -652,20 +619,27 @@ export class Editing {
     try {
       await this.access.saveFile(file, bytes, overwriting.readOnly === true);
     } catch (error) {
-      opened.saving = false;
       if (this.opened.get(tab) !== opened) {
+        opened.saving = false;
         return false;
       }
       if (error instanceof ReadOnlyFile) {
-        this.ask(page, tab, file, { type: 'askOverwrite', tab });
+        opened.saving = false;
+        askInTab(this.shell, page, tab, file, { type: 'askOverwrite', tab });
       } else if (error instanceof NotPutBack) {
         opened.savingOver = undefined;
-        opened.read = {
-          ...opened.read,
-          size: bytes.length,
-          stamp: bytesVersion(bytes),
-        };
+        let stamp: string | undefined;
+        try {
+          stamp = await savedStampOf(this.access, file, bytes);
+        } finally {
+          opened.saving = false;
+        }
+        if (this.opened.get(tab) !== opened) {
+          return false;
+        }
+        opened.read = { ...opened.read, size: bytes.length, stamp };
       } else {
+        opened.saving = false;
         this.shell.notice(page, {
           level: 'error',
           message: saveErrorMessage(file, error),
@@ -681,6 +655,7 @@ export class Editing {
     try {
       const updated = await savedReadOf(
         this.access,
+        file,
         opened.read,
         bytes,
         prepared.encoding,
@@ -701,9 +676,14 @@ export class Editing {
       opened.kept = undefined;
     }
     opened.outside = false;
-    this.changedTo(page, tab, opened, text.changed());
+    const wasChanged = opened.changed;
+    this.changedTo(tab, opened, text.changed());
     if (wasMade && !opened.read.made) {
-      this.shell.namesChanged(page);
+      opened.stop();
+      opened.stop = this.watchFile(tab, opened);
+      if (wasChanged === opened.changed) {
+        this.tellNames(tab);
+      }
     }
     for (const shownIn of this.shell.pagesShowing(tab)) {
       if (committed.appliedFixes) {

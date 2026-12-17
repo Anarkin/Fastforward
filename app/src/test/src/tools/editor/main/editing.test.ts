@@ -83,8 +83,11 @@ suite('Editing a file', () => {
   });
 
   test('applies the edits the page sends and saves the text byte for byte, telling the page and the tabs once it is changed and once it is not', async () => {
-    const { edits, saved, named } = editing({ 'a.txt': 'one\r\ntwo\xff\r\n' });
+    const { edits, saved, named, showing } = editing({
+      'a.txt': 'one\r\ntwo\xff\r\n',
+    });
     const page = new EditorPage();
+    showing.push(page);
     await edits.show(page, '1', 'a.txt');
     await edits.receive(page, { type: 'readEdited', tab: '1' });
     assert.strictEqual(edits.unsaved('1'), false);

@@ -12,6 +12,7 @@ import {
   isTextEncoding,
   type TextEncoding,
 } from '../../../components/encodings/shared/textEncodings';
+import { markBytesOf } from '../../../components/encodings/shared/byteOrderMarks';
 import { KeptBeside, NoRoomToSave } from '../../../lib/main/fileSaving';
 import { EditedText } from './editedText';
 import { basename } from 'node:path';
@@ -191,8 +192,18 @@ export function viewedStartOf(
     : { start: { byte: text.byteAt(at), encoding: text.onDisk().encoding } };
 }
 
+export const savedStampOf = async (
+  access: EditingAccess,
+  file: string,
+  bytes: Uint8Array,
+): Promise<string> =>
+  bytes.length > maxEditedBytes
+    ? ((await access.stampOf(file)) ?? bytesVersion(bytes))
+    : bytesVersion(bytes);
+
 export async function savedReadOf(
   access: EditingAccess,
+  file: string,
   read: Read,
   bytes: Uint8Array,
   target: TextEncoding,
@@ -205,13 +216,14 @@ export async function savedReadOf(
   );
   const nextChosen =
     chosen !== undefined || found.encoding !== target ? target : chosen;
+  const stamp = await savedStampOf(access, file, bytes);
   return {
     chosen: nextChosen,
     read: {
       ...read,
       made: false,
       size: bytes.length,
-      stamp: bytesVersion(bytes),
+      stamp,
       encodings: sourcesOf(found, nextChosen, codePage),
     },
   };
@@ -240,7 +252,8 @@ export function applySaveIn(
   | { readonly kind: 'refused'; readonly message: Sentence } {
   if (
     (encoding !== 'auto' && !isTextEncoding(encoding)) ||
-    typeof bom !== 'boolean'
+    typeof bom !== 'boolean' ||
+    (encoding !== 'auto' && bom && markBytesOf(encoding) === undefined)
   ) {
     return { kind: 'invalid' };
   }
@@ -282,11 +295,15 @@ export const savingRulesFor = (rules: TextRules | undefined): SavingRules => ({
 export const hasSource = (
   endings: readonly EndingSource[] | undefined,
   encodings: readonly EncodingSource[] | undefined,
+  rules: TextRules | undefined,
   file: string,
 ): boolean =>
-  [...(endings ?? []), ...(encodings ?? [])].some(
-    (source) => 'file' in source && source.file === file,
-  );
+  typeof file === 'string' &&
+  (rules?.indentFile === file ||
+    rules?.tabSize?.file === file ||
+    [...(endings ?? []), ...(encodings ?? [])].some(
+      (source) => 'file' in source && source.file === file,
+    ));
 
 export function editingMessageOf(
   tab: string,

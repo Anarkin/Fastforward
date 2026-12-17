@@ -1,7 +1,10 @@
 import type { Page } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';
+import type { EditorToWebview } from '../shared/protocol';
+import type { EditedText } from './editedText';
 import type { EditingShell } from './editingAccess';
 import type { Opened } from './editedRecovery';
+import { shownOf } from './editingLoad';
 
 function tellChanged(shell: EditingShell, page: Page, opened: Opened): void {
   opened.untold = false;
@@ -45,4 +48,40 @@ export function tellOpened(
     opened.droppedRecovery = false;
     shell.namesChanged(page);
   }
+}
+
+export function askInTab(
+  shell: EditingShell,
+  page: Page,
+  tab: string,
+  file: string,
+  message: EditorToWebview,
+): void {
+  if (shell.pagesShowing(tab).includes(page)) {
+    shell.post(page, message);
+  } else {
+    shell.notice(page, {
+      level: 'error',
+      message: strings.editor.askedInTab(file),
+    });
+  }
+}
+
+export function postEditedText(
+  shell: EditingShell,
+  page: Page,
+  tab: string,
+  { kept, read }: Opened,
+  text: EditedText,
+): void {
+  shell.post(page, {
+    type: 'editedText',
+    tab,
+    shown: shownOf(read, text),
+    ...(kept !== undefined &&
+    kept.version === text.version &&
+    kept.generation === text.generation
+      ? { state: kept.state }
+      : read.startAt !== undefined && { at: read.startAt }),
+  });
 }

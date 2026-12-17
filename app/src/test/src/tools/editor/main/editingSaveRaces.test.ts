@@ -1,8 +1,13 @@
 import * as assert from 'node:assert';
 import { ChangeSet } from '@codemirror/state';
 import { suite, test, vi } from 'vitest';
+import { NotPutBack } from '../../../../../lib/main/fileSaving';
+import { maxEditedBytes } from '../../../../../tools/editor/main/editingLoad';
 import { fakeRecovery } from '../../../../helpers/fakeRecovery';
 import { EditorPage, editing, editFrom, settled } from './editingFixtures';
+
+const sizeStamp = (content: string | Uint8Array) =>
+  `size:${content.length}:12345`;
 
 const trimRules = () =>
   Promise.resolve({
@@ -400,5 +405,156 @@ suite('Editor save lifecycle and encoding races', () => {
     closeSaveGate.resolve();
     await Promise.all([pendingCloseSave, pendingCloseReopen]);
     assert.strictEqual(closeReadSpy.mock.calls.length, 0);
+  });
+
+  test('uses access.stampOf when saving or failing with NotPutBack past maxEditedBytes so changedOnDisk does not replace the open editor with tooLarge', async () => {
+    const files: Record<string, string | Uint8Array> = { 'big.txt': 'a' };
+    const { edits, access, showing } = editing(files);
+    const baseStamp = access.stampOf;
+    Object.assign(access, {
+      stampOf: (file: string) => {
+        const content = files[file];
+        if (content !== undefined && content.length > maxEditedBytes) {
+          return Promise.resolve(sizeStamp(content));
+        }
+        return baseStamp(file);
+      },
+    });
+    const page = new EditorPage();
+    showing.push(page);
+    await edits.show(page, '1', 'big.txt');
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    await edits.receive(page, typed(0, 'x'.repeat(maxEditedBytes), 1));
+
+    assert.strictEqual(await edits.save(page, '1'), true);
+    assert.strictEqual(page.last('editing')?.error, undefined);
+    assert.strictEqual(edits.unsaved('1'), false);
+
+    const notPutBackFiles: Record<string, string | Uint8Array> = {
+      'big2.txt': 'a',
+    };
+    const notPutBack = editing(notPutBackFiles);
+    const notPutBackStamp = notPutBack.access.stampOf;
+    Object.assign(notPutBack.access, {
+      stampOf: (file: string) => {
+        const content = notPutBackFiles[file];
+        if (content !== undefined && content.length > maxEditedBytes) {
+          return Promise.resolve(sizeStamp(content));
+        }
+        return notPutBackStamp(file);
+      },
+      saveFile: (file: string, bytes: Uint8Array) => {
+        notPutBackFiles[file] = Buffer.from(bytes);
+        return Promise.reject(new NotPutBack());
+      },
+    });
+    const npbPage = new EditorPage();
+    notPutBack.showing.push(npbPage);
+    await notPutBack.edits.show(npbPage, '1', 'big2.txt');
+    await notPutBack.edits.receive(npbPage, { type: 'readEdited', tab: '1' });
+    await notPutBack.edits.receive(
+      npbPage,
+      typed(0, 'y'.repeat(maxEditedBytes), 1),
+    );
+    assert.strictEqual(await notPutBack.edits.save(npbPage, '1'), false);
+    await notPutBack.touched('big2.txt');
+    assert.deepStrictEqual(notPutBack.notices, []);
+
+    const vanishedFiles: Record<string, string | Uint8Array> = {
+      'gone-big.txt': 'a',
+    };
+    const vanished = editing(vanishedFiles);
+    vanished.saving.after = (file) => {
+      delete vanishedFiles[file];
+    };
+    const vanishedPage = new EditorPage();
+    vanished.showing.push(vanishedPage);
+    await vanished.edits.show(vanishedPage, '1', 'gone-big.txt');
+    await vanished.edits.receive(vanishedPage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    await vanished.edits.receive(
+      vanishedPage,
+      typed(0, 'z'.repeat(maxEditedBytes), 1),
+    );
+    assert.strictEqual(await vanished.edits.save(vanishedPage, '1'), true);
+    assert.strictEqual(vanishedPage.last('editing')?.made, true);
+    assert.strictEqual(vanished.edits.unsaved('1'), true);
+  });
+
+  test('ignores saveIn on read-only tabs and rejects bom: true on encodings without a byte order mark', async () => {
+    const ro = editing({ 'a.defaults.json': 'hello\n' });
+    const roPage = new EditorPage();
+    ro.showing.push(roPage);
+    await ro.edits.show(roPage, '1', 'a.defaults.json');
+    await ro.edits.receive(roPage, { type: 'readEdited', tab: '1' });
+    await ro.edits.receive(roPage, {
+      type: 'saveIn',
+      tab: '1',
+      encoding: 'utf-16le',
+      bom: true,
+    });
+    assert.strictEqual(roPage.last('editing')?.encoding, 'utf-8');
+    assert.strictEqual(roPage.last('editing')?.bom, undefined);
+    assert.strictEqual(ro.edits.unsaved('1'), false);
+
+    const nonBom = editing({ 'b.txt': 'hello\n' });
+    const nonBomPage = new EditorPage();
+    nonBom.showing.push(nonBomPage);
+    await nonBom.edits.show(nonBomPage, '1', 'b.txt');
+    await nonBom.edits.receive(nonBomPage, { type: 'readEdited', tab: '1' });
+    await nonBom.edits.receive(nonBomPage, {
+      type: 'saveIn',
+      tab: '1',
+      encoding: 'windows-1252',
+      bom: true,
+    });
+    assert.strictEqual(nonBomPage.last('editing')?.encoding, 'utf-8');
+    assert.strictEqual(nonBomPage.last('editing')?.bom, undefined);
+    assert.strictEqual(nonBom.edits.unsaved('1'), false);
+  });
+
+  test('broadcasts textChanged and namesChanged to the current showing and holding pages after a tab moves windows mid-save, and restarts the watcher when a fresh file is first saved', async () => {
+    const moved = editing({ 'a.txt': 'one\n' });
+    const pageA = new EditorPage();
+    const pageB = new EditorPage();
+    moved.showing.push(pageA);
+    moved.windows.set('1', pageA);
+    await moved.edits.show(pageA, '1', 'a.txt');
+    await moved.edits.receive(pageA, { type: 'readEdited', tab: '1' });
+    await moved.edits.receive(pageA, typed(0, 'X', 4));
+
+    const gate = Promise.withResolvers<void>();
+    moved.saving.until = gate.promise;
+    const saving = moved.edits.save(pageA, '1');
+    await settled();
+    moved.showing.splice(0, moved.showing.length, pageB);
+    moved.windows.set('1', pageB);
+    moved.named.length = 0;
+    const pageAMessagesBefore = pageA.messages.length;
+    gate.resolve();
+    assert.strictEqual(await saving, true);
+    assert.strictEqual(pageA.messages.length, pageAMessagesBefore);
+    assert.deepStrictEqual(pageB.last('textChanged'), {
+      type: 'textChanged',
+      tab: '1',
+      changed: false,
+    });
+    assert.deepStrictEqual(moved.named, [pageB]);
+
+    const fresh = editing();
+    const freshPage = new EditorPage();
+    fresh.showing.push(freshPage);
+    fresh.windows.set('1', freshPage);
+    await fresh.edits.show(freshPage, '1', 'fresh.txt');
+    assert.strictEqual(fresh.watchers.length, 1);
+    const initialWatcher = fresh.watchers[0];
+    await fresh.edits.receive(freshPage, { type: 'readEdited', tab: '1' });
+    assert.strictEqual(await fresh.edits.save(freshPage, '1'), true);
+    assert.strictEqual(fresh.watchers.length, 1);
+    assert.notStrictEqual(fresh.watchers[0], initialWatcher);
+    await fresh.changeOnDisk('fresh.txt', 'outside\n');
+    assert.strictEqual(freshPage.last('editedText')?.shown.text, 'outside\n');
   });
 });

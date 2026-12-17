@@ -1,7 +1,7 @@
 import type { RecoveryCopies } from '../../../lib/main/recoveryCopies';
 import { ownPropertyOf } from '../../../lib/shared/objects';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
-import type { EndingSource } from '../shared/protocol';
+import { maxKeptState, type EndingSource } from '../shared/protocol';
 import { EditedText, recoveredText } from './editedText';
 import type { Read } from './editingLoad';
 import type { DecodedText } from './textCodec';
@@ -206,5 +206,28 @@ export function keepOrDrop(
     keepCopy(recovery, tab, file, read.text, read.stamp);
   } else {
     recovery?.drop(recoveryKey(tab));
+  }
+}
+
+export function keepEditState(
+  opened: Opened,
+  text: EditedText,
+  {
+    version,
+    generation = 0,
+    state,
+  }: {
+    readonly version: number;
+    readonly generation?: number | undefined;
+    readonly state: unknown;
+  },
+): void {
+  if (
+    version === text.version &&
+    generation === text.generation &&
+    typeof state === 'string' &&
+    state.length <= maxKeptState
+  ) {
+    opened.kept = { version, generation, state };
   }
 }

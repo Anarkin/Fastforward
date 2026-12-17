@@ -292,4 +292,52 @@ suite('Text being edited', () => {
     });
     assert.strictEqual(switched.changed(), true);
   });
+
+  test('rejects malformed ChangeSet JSON with negative or non-integer lengths, empty steps, or embedded line breaks before calling ChangeSet.fromJSON, and does not keep bom on non-BOM encodings', () => {
+    const edited = read('hello');
+    for (const malformed of [
+      [-1, 6],
+      [6, [-1]],
+      [1.5, 3.5],
+      [Number.NaN],
+      [Number.POSITIVE_INFINITY],
+      [[]],
+      [5, 0],
+      [0, 5],
+      [[0], 5],
+      [[0, ''], 5],
+      [[5, '']],
+      [[0, 'a\nb'], 5],
+      [[0, 'a\rb'], 5],
+      [[0, 'a\r\nb'], 5],
+    ]) {
+      assert.strictEqual(
+        edited.edit({ version: edited.version, changes: malformed }),
+        false,
+        JSON.stringify(malformed),
+      );
+    }
+    const empty = read('');
+    for (const malformedEmpty of [[0], [0, 0], [[0, 'a'], 0]]) {
+      assert.strictEqual(
+        empty.edit({ version: empty.version, changes: malformedEmpty }),
+        false,
+        JSON.stringify(malformedEmpty),
+      );
+    }
+    assert.strictEqual(edited.shown().text, 'hello');
+    assert.strictEqual(edited.version, 0);
+
+    assert.strictEqual(
+      edited.edit({ version: edited.version, changes: [[2], 3] }),
+      true,
+    );
+    assert.strictEqual(edited.shown().text, 'llo');
+
+    assert.ok('bytes' in edited.saveIn('windows-1252', true));
+    assert.deepStrictEqual(edited.target(), {
+      encoding: 'windows-1252',
+      bom: false,
+    });
+  });
 });

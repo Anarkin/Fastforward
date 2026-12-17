@@ -426,4 +426,44 @@ suite('Editing a file in a tab', () => {
       ['  ', undefined],
     );
   });
+
+  test('allows editSource for .editorconfig files that only set indentFile or tabSize while rejecting unrelated paths', async () => {
+    const indentConfig = 'work/.editorconfig';
+    const tabConfig = 'work/sub/.editorconfig';
+    const { edits, showing, windows, editedSources } = editing(
+      { 'work/sub/a.txt': 'one\n' },
+      () =>
+        Promise.resolve({
+          ending: 'lf',
+          encoding: 'utf-8',
+          bom: false,
+          indent: '  ',
+          indentFile: indentConfig,
+          fallbackIndent: '    ',
+          tabSize: { size: 2, key: 'tab_width', file: tabConfig },
+          charsets: [],
+        }),
+    );
+    const page = new EditorPage();
+    showing.push(page);
+    windows.set('1', page);
+    await edits.show(page, '1', 'work/sub/a.txt');
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    await edits.receive(page, {
+      type: 'editSource',
+      tab: '1',
+      file: indentConfig,
+    });
+    await edits.receive(page, {
+      type: 'editSource',
+      tab: '1',
+      file: tabConfig,
+    });
+    await edits.receive(page, {
+      type: 'editSource',
+      tab: '1',
+      file: 'other/.editorconfig',
+    });
+    assert.deepStrictEqual(editedSources, [indentConfig, tabConfig]);
+  });
 });
