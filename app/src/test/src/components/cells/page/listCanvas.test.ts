@@ -13,6 +13,7 @@ const drawnOn = (draws: string[], name: string) => {
     frame,
     under: frame,
     shaped: () => {},
+    underShaped: () => {},
     draw: () => draws.push(name),
   };
 };
@@ -78,6 +79,7 @@ suite('List canvas', () => {
       frame: { reset: () => {}, rect: () => {}, tile: () => {} },
       under: { reset: () => {}, rect: () => {}, tile: () => {} },
       shaped: () => {},
+      underShaped: () => {},
       draw: () => draws.push(tag),
     });
     let currentSurface = makeSurface('swapped1');
@@ -170,6 +172,7 @@ suite('List canvas', () => {
       frame,
       under: frame,
       shaped: () => {},
+      underShaped: () => {},
       draw: () => 0,
     });
     const row: RowRecord = {
@@ -208,6 +211,7 @@ suite('List canvas', () => {
         frame,
         under: frame,
         shaped: () => {},
+        underShaped: () => {},
         draw: () => events.push('draw'),
       },
       runs,
@@ -221,5 +225,112 @@ suite('List canvas', () => {
     runs.full = true;
     assert.strictEqual(list.present(view, shown(row), 'k'), 'drawn');
     assert.deepStrictEqual(events, ['reset', 'flush', 'draw', 'reset']);
+  });
+
+  test('routes pinned row shapes to underShaped unshifted and shifts unpinned row shapes by originPixels ahead of extra shapes', () => {
+    const shapedCalls: unknown[][] = [];
+    const underShapedCalls: unknown[][] = [];
+    const frame = { reset: () => {}, rect: () => {}, tile: () => {} };
+    const list = new ListCanvas<RowRecord>('list-canvas');
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const view = {
+      cells: {
+        frame,
+        under: frame,
+        shaped: (...args: unknown[]) => shapedCalls.push(args),
+        underShaped: (...args: unknown[]) => underShapedCalls.push(args),
+        draw: () => {},
+      },
+      runs: { generation: 0, full: false, flush: () => {}, reset: () => {} },
+      originPixels: 50,
+    } as unknown as ListView;
+    const pinnedRow: RowRecord = {
+      sign: 'pinned',
+      rects: [],
+      tiles: [],
+      shapes: [
+        {
+          kind: 'rounded',
+          x: 0,
+          y: 0,
+          width: 200,
+          height: 20,
+          radius: 4,
+          fill: [10, 20, 30, 1],
+        },
+      ],
+    };
+    const scrolledRow: RowRecord = {
+      sign: 'scrolled',
+      rects: [],
+      tiles: [],
+      shapes: [
+        {
+          kind: 'rounded',
+          x: 0,
+          y: 120,
+          width: 200,
+          height: 20,
+          radius: 4,
+          fill: [40, 50, 60, 1],
+        },
+        {
+          kind: 'rect',
+          x: 0,
+          y: 120,
+          width: 200,
+          height: 1,
+          fill: [80, 80, 80, 1],
+        },
+      ],
+    };
+    const extraShape = {
+      kind: 'disc' as const,
+      x: 10,
+      y: 10,
+      radius: 3,
+      fill: [200, 200, 200, 1] as const,
+    };
+
+    assert.strictEqual(
+      list.present(
+        view,
+        [
+          { row: pinnedRow, pinned: true },
+          { row: scrolledRow, pinned: false },
+        ],
+        'k',
+        undefined,
+        [extraShape],
+        12,
+      ),
+      'drawn',
+    );
+    assert.deepStrictEqual(underShapedCalls, [[pinnedRow.shapes, 0]]);
+    assert.deepStrictEqual(shapedCalls, [
+      [
+        [
+          {
+            kind: 'rounded',
+            x: 0,
+            y: 70,
+            width: 200,
+            height: 20,
+            radius: 4,
+            fill: [40, 50, 60, 1],
+          },
+          {
+            kind: 'rect',
+            x: 0,
+            y: 70,
+            width: 200,
+            height: 1,
+            fill: [80, 80, 80, 1],
+          },
+          extraShape,
+        ],
+        12,
+      ],
+    ]);
   });
 });

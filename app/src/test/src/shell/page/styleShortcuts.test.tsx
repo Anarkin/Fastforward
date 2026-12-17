@@ -120,11 +120,14 @@ suite('Style', () => {
       popupOf(<ShortcutsPopupShown />),
       popupOf(<AboutPopupShown />),
     ]) {
+      looks(withClass(popup, 'shortcuts-popup'), {
+        background: 'var(--color-background)',
+        'border-radius': 'var(--radius)',
+      });
       const header = withClass(popup, 'shortcuts-title');
       looks(header, {
-        height: 'var(--row-line-height)',
-        background: 'var(--color-background)',
-        'border-radius': 'var(--radius) var(--radius) 0 0',
+        height: 'var(--tab-height)',
+        '--button-background': 'var(--color-background)',
       });
       const padding = paddingOf(header);
       assert.strictEqual(padding.left, inside.left);

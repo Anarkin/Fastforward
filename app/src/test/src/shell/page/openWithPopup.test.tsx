@@ -71,8 +71,11 @@ async function popupFor(
         </ShellStore>,
       );
     });
-    await check(main, dom.window, store, posted);
-    await act(async () => root.unmount());
+    try {
+      await check(main, dom.window, store, posted);
+    } finally {
+      await act(async () => root.unmount());
+    }
   } finally {
     Object.assign(globalThis, saved);
   }
@@ -103,14 +106,12 @@ suite('Open With popup', () => {
     });
   });
 
-  test('divides the path from what it opens with by the divider of a menu, as the menu divides its groups, so the window reads as one menu', async () => {
+  test('shows the path in a path row above the menu entries with no leading divider', async () => {
     await popupFor(shown('C:\\Code\\work', 'folder', true), async (main) => {
-      const [first, second] =
-        main.querySelector('.open-with-menu')?.children ?? [];
-      assert.deepStrictEqual(
-        [first?.className, second?.className],
-        ['menu-separator', 'menu-entry'],
-      );
+      const pathRow = main.querySelector('.path-row.open-with-path');
+      assert.ok(pathRow !== null);
+      const [first] = main.querySelector('.open-with-menu')?.children ?? [];
+      assert.strictEqual(first?.className, 'menu-entry');
     });
   });
 

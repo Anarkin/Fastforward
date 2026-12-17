@@ -1,7 +1,0 @@
-.fetch-mark.stale {
-  background: var(--color-warning-foreground);
-}
-
-.fetch-mark.failed {
-  background: var(--color-error-foreground);
-}

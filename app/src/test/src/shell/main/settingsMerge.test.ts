@@ -242,16 +242,23 @@ suite('Settings', () => {
 
   test('keeps the default of a color, font or size with a backslash, a comment or a control character, and says why, as CSS read past its end into the rest of the theme', () => {
     const { settings, problems } = mergeSettings(defaults, {
+      radius: 'round',
       colors: { light: { foreground: '12px /* big' } },
       fonts: { family: '"\\"', monospaceFamily: '"Cascadia\nCode"' },
       scrolling: { scrollbarSizeWithMarkers: '12px\\' },
     });
     assert.deepStrictEqual(problems, [
+      strings.settings.shouldBeSize('radius'),
       strings.settings.notCssValue('colors.light.foreground'),
       strings.settings.notCssValue('fonts.family'),
       strings.settings.notCssValue('fonts.monospaceFamily'),
       strings.settings.notCssValue('scrolling.scrollbarSizeWithMarkers'),
     ]);
+    assert.strictEqual(settings.radius, defaults.radius);
+    assert.strictEqual(
+      mergeSettings(defaults, { radius: '0px' }).settings.radius,
+      '0px',
+    );
     assert.strictEqual(
       settings.colors.light.foreground,
       defaults.colors.light.foreground,

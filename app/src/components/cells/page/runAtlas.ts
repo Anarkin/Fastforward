@@ -230,7 +230,7 @@ export class RunAtlas {
   painted(
     key: string,
     width: number,
-    ground: string,
+    ground: string | undefined,
     paint: (context: OffscreenCanvasRenderingContext2D) => void,
     height = this.maxTileHeight,
   ): RunTile | undefined {
@@ -240,23 +240,40 @@ export class RunAtlas {
     }
     const tileW = Math.round(width);
     const tileH = Math.round(height);
+    if (ground === undefined) {
+      this.flush();
+    }
     const placed = this.allocate(tileW, tileH);
     if (placed === undefined) {
       return undefined;
     }
     const { shelf, x } = placed;
-    const { stage } = this;
-    stage.fillStyle = ground;
-    stage.fillRect(x, 0, tileW, tileH);
-    stage.save();
-    stage.beginPath();
-    stage.rect(x, 0, tileW, tileH);
-    stage.clip();
-    stage.translate(x, 0);
-    paint(stage);
-    stage.restore();
-    this.font = '';
-    this.spacing = Number.NaN;
+    if (ground === undefined) {
+      const scratch = new OffscreenCanvas(tileW, tileH);
+      const context = scratch.getContext('2d');
+      if (context !== null) {
+        paint(context);
+        this.device.queue.copyExternalImageToTexture(
+          { source: scratch },
+          { texture: this.texture, origin: [x, shelf.y] },
+          [tileW, tileH],
+        );
+      }
+      this.dirtyFrom = this.dirtyTo;
+    } else {
+      const { stage } = this;
+      stage.fillStyle = ground;
+      stage.fillRect(x, 0, tileW, tileH);
+      stage.save();
+      stage.beginPath();
+      stage.rect(x, 0, tileW, tileH);
+      stage.clip();
+      stage.translate(x, 0);
+      paint(stage);
+      stage.restore();
+      this.font = '';
+      this.spacing = Number.NaN;
+    }
     const tile = { u: x, v: shelf.y, width: tileW, height: tileH };
     this.tiles.set(key, tile);
     return tile;

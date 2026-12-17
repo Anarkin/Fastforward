@@ -73,6 +73,10 @@ suite('Sections of the settings page', () => {
       'tools.commander.bookmarks',
       'tools.canvas.showGrid',
     ]);
+    assert.ok(
+      sections.every(({ matched }) => matched),
+      'changedOnly should not mark sections unmatched in the nav',
+    );
     const counts = sectionsOf(
       settings,
       searchFilter('zzz', plainSearch),
@@ -83,6 +87,7 @@ suite('Sections of the settings page', () => {
       counts.filter(({ changed }) => changed).map(({ id }) => id),
       ['text', 'tools.canvas'],
     );
+    assert.ok(counts.every(({ matched }) => !matched));
   });
 
   test('put the light and the dark side of a setting in one row, found and listed as changed together by either', () => {

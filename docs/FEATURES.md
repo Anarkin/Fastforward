@@ -879,7 +879,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ✅ Edit a value — Saved at once; a value the app would refuse is told why and not saved
 - ✅ Lists — File colors, presets, bookmarks and the rest, their items added, edited and removed
-- ✅ Reset — One setting, or all of them once confirmed
+- ✅ Reset — One setting at a time
 - ✅ Apply at once — Fonts, colors and a few more load the windows again once typing stops
 - ✅ Outside changes
 - ❌ Reorder lists — Only as JSON, as the first file color that has an extension wins

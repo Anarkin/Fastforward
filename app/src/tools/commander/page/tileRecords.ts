@@ -99,7 +99,8 @@ export function tileRowRecordOf({
   readonly sign: string;
 }): TileRecord {
   const { runs, scale, pixelWidth } = view;
-  const paint: RowPaint = { rects: [], tiles: [] };
+  const shapes: NonNullable<RowPaint['shapes']> = [];
+  const paint: RowPaint = { rects: [], tiles: [], shapes };
   const topPixels = Math.round(top * scale);
   const heightPixels = Math.round((top + tileLooks.height) * scale) - topPixels;
   paint.rects.push(
@@ -109,6 +110,7 @@ export function tileRowRecordOf({
     heightPixels,
     packedOf(looks.ground),
   );
+  const radius = looks.rowRadius * scale;
   const fontScale = scale / looks.textScale;
   const font = `${looks.font.weight} ${looks.font.size * fontScale}px ${looks.font.family}`;
   const spacing = looks.spacing * fontScale;
@@ -126,21 +128,54 @@ export function tileRowRecordOf({
     );
     const { ground } = inks;
     const groundCss = cssOf(ground);
-    paint.rects.push(
-      leftPixels,
-      topPixels,
-      widthPixels,
-      heightPixels,
-      packedOf(ground),
-    );
-    if (look.classes.split(' ').includes('group-start')) {
+    const tinted =
+      ground[0] !== looks.ground[0] ||
+      ground[1] !== looks.ground[1] ||
+      ground[2] !== looks.ground[2] ||
+      ground[3] !== looks.ground[3];
+    if (radius > 0 && tinted) {
+      shapes.push({
+        kind: 'rounded',
+        x: leftPixels,
+        y: topPixels,
+        width: widthPixels,
+        height: heightPixels,
+        radius,
+        fill: ground,
+      });
+    } else {
       paint.rects.push(
         leftPixels,
         topPixels,
         widthPixels,
-        Math.max(1, Math.round(looks.hairline * scale)),
-        packedOf(filled(ground, looks.border)),
+        heightPixels,
+        packedOf(ground),
       );
+    }
+    if (look.classes.split(' ').includes('group-start')) {
+      const dividerHeight = Math.max(1, Math.round(looks.hairline * scale));
+      const dividerColor = filled(ground, looks.border);
+      if (radius > 0 && tinted) {
+        const inset = Math.min(Math.round(radius), Math.floor(widthPixels / 2));
+        if (widthPixels > 2 * inset) {
+          shapes.push({
+            kind: 'rect',
+            x: leftPixels + inset,
+            y: topPixels,
+            width: widthPixels - 2 * inset,
+            height: dividerHeight,
+            fill: dividerColor,
+          });
+        }
+      } else {
+        paint.rects.push(
+          leftPixels,
+          topPixels,
+          widthPixels,
+          dividerHeight,
+          packedOf(dividerColor),
+        );
+      }
     }
     pushOutline(
       paint.rects,
@@ -152,6 +187,8 @@ export function tileRowRecordOf({
         height: heightPixels,
       },
       scale,
+      shapes,
+      radius,
     );
     if (picture !== undefined) {
       const box = tileLooks.thumbnail;
@@ -163,14 +200,25 @@ export function tileRowRecordOf({
       const widthOf = Math.round((x + across) * scale) - xPixels;
       const yPixels = Math.round(y * scale);
       const heightOf = Math.round((y + down) * scale) - yPixels;
+      const thumbRadius =
+        pictureKind === 'thumbnail'
+          ? Math.min(radius, widthOf / 2, heightOf / 2)
+          : 0;
       const tile = runs.painted(
-        `picture|${picture.key}|${widthOf}|${heightOf}|${inks.thumbnailOpacity}|${groundCss}`,
+        `picture|${picture.key}|${widthOf}|${heightOf}|${inks.thumbnailOpacity}|${thumbRadius}|${groundCss}`,
         widthOf,
         groundCss,
         (context) => {
+          context.save();
+          if (thumbRadius > 0) {
+            context.beginPath();
+            context.roundRect(0, 0, widthOf, heightOf, thumbRadius);
+            context.clip();
+          }
           context.globalAlpha = inks.thumbnailOpacity;
           context.imageSmoothingQuality = 'high';
           context.drawImage(picture.image, 0, 0, widthOf, heightOf);
+          context.restore();
         },
         Math.min(heightOf, runs.tileHeight),
       );
@@ -194,14 +242,13 @@ export function tileRowRecordOf({
       const size = Math.round((left + box.left + box.width) * scale) - x;
       const y = Math.round(box.top * scale);
       const ring = Math.max(1, Math.round(looks.hairline * scale));
-      const edge = Math.max(1, Math.floor(scale + 1e-6));
       const checkSize = size + 2 * ring;
       const checkHeight = Math.min(checkSize, runs.tileHeight);
       const tile = runs.painted(
-        `tile-check|${size}|${ring}|${edge}|${checkKey(check)}`,
+        `tile-check|${size}|${ring}|${scale}|${checkKey(check)}`,
         checkSize,
-        groundCss,
-        (context) => drawCheck(context, check, size, ring, edge),
+        undefined,
+        (context) => drawCheck(context, check, size, ring, scale),
         checkHeight,
       );
       if (tile !== undefined) {
@@ -332,7 +379,13 @@ const pixelWidthOf = (image: HTMLImageElement | ImageBitmap): number =>
   'naturalWidth' in image ? image.naturalWidth : image.width;
 
 function checkKey(check: TileCheck): string {
-  return [check.ring, check.edge, check.fill, check.tick ?? []]
+  return [
+    check.ring,
+    check.edge,
+    check.fill,
+    check.tick ?? [],
+    [check.thickness, check.radius, check.ringRadius],
+  ]
     .map((color) => color.join(','))
     .join('|');
 }
@@ -342,14 +395,37 @@ function drawCheck(
   check: TileCheck,
   size: number,
   ring: number,
-  edge: number,
+  scale: number,
 ): void {
+  const outer = size + 2 * ring;
+  const ringR = Math.min(check.ringRadius * scale, outer / 2);
+  const r = Math.min(check.radius * scale, size / 2);
   context.fillStyle = cssOf(check.ring);
-  context.fillRect(0, 0, size + 2 * ring, size + 2 * ring);
-  context.fillStyle = cssOf(check.edge);
-  context.fillRect(ring, ring, size, size);
-  context.fillStyle = cssOf(check.fill);
-  context.fillRect(ring + edge, ring + edge, size - 2 * edge, size - 2 * edge);
+  context.beginPath();
+  context.roundRect(0, 0, outer, outer, ringR);
+  context.fill();
+  if (check.thickness > 0) {
+    const stroke = Math.max(1, Math.floor(check.thickness * scale + 1e-6));
+    context.fillStyle = cssOf(check.edge);
+    context.beginPath();
+    context.roundRect(ring, ring, size, size, r);
+    context.fill();
+    context.fillStyle = cssOf(check.fill);
+    context.beginPath();
+    context.roundRect(
+      ring + stroke,
+      ring + stroke,
+      size - 2 * stroke,
+      size - 2 * stroke,
+      Math.max(0, r - stroke),
+    );
+    context.fill();
+  } else {
+    context.fillStyle = cssOf(check.fill);
+    context.beginPath();
+    context.roundRect(ring, ring, size, size, r);
+    context.fill();
+  }
   if (check.tick === undefined) {
     return;
   }

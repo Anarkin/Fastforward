@@ -76,6 +76,7 @@ suite('Applying changed settings', () => {
 
   test('reloads the pages for what they read as they load alone', () => {
     for (const [path, value] of [
+      ['radius', '8px'],
       ['fonts.size', '14px'],
       ['colors.dark.focus', '#fff'],
       ['tools.git.colors.light.bubble', '#fff'],
@@ -191,7 +192,7 @@ suite('Applying changed settings', () => {
     );
   });
 
-  test('holds the reload while files are being changed or a question is open, as it cut a running batch short, and reloads once that ends', () => {
+  test('holds the reload while files are being changed, as it cut a running batch short, and reloads once that ends', () => {
     let held = true;
     let reloads = 0;
     const applied = new AppliedSettings({

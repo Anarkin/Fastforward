@@ -44,10 +44,9 @@ const stylesWith = (folder: string, pattern: RegExp) =>
   stylesIn(folder).filter((file) => pattern.test(textOf(file)));
 
 function roundsByItself(css: string): string[] {
-  const rounded =
-    /(?:border(?:-[a-z]+)*-radius|--scrollbar-round-(?:start|end)|--corner-round)\s*:\s*([^;}]+)/g;
+  const rounded = /border(?:-[a-z]+)*-radius\s*:\s*([^;}]+)/g;
   const allowed =
-    /var\(--radius\)|-\s*var\(--bar-space\)|var\(--(?:scrollbar-round-(?:start|end)|corner-round|column-line|popup-line), 0px\)|\binherit\b|50%|\b0(?:px)?\b|\b(?:max|calc)\b|[\s(),-]/g;
+    /var\(--radius\)|-\s*var\(--(?:bar-space|layer-edge|swatch-edge)\)|\binherit\b|50%|\b0(?:px)?\b|\b(?:max|calc)\b|[\s(),-]/g;
   return Array.from(css.matchAll(rounded), ([, value]) => value ?? '').filter(
     (value) => value.replaceAll(allowed, '') !== '',
   );
@@ -455,14 +454,12 @@ suite('Lessons from past mistakes', () => {
         'border-radius: 0 var(--radius) var(--radius) 0;',
         'border-radius: 50%;',
         'border-top-left-radius: inherit;',
-        '--corner-round: max(0px, var(--radius) - var(--column-line, 0px));',
-        'border-radius: 0 var(--scrollbar-round-start, 0px) 0 0;',
+        'border-radius: max(0px, var(--radius) - var(--swatch-edge));',
         'border-radius: 4px;',
         'border-radius: calc(var(--button-size) / 2);',
-        '--scrollbar-round-end: 6px;',
         'border-radius: var(--card-radius);',
       ].map((rule) => roundsByItself(rule).length),
-      [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [0, 0, 0, 0, 0, 1, 1, 1],
     );
     const pages = ['tools', 'lib', 'components', 'shell'];
     assert.deepStrictEqual(

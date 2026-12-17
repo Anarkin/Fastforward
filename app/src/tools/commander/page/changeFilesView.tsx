@@ -232,12 +232,7 @@ function ChangeFilesDialog() {
           aria-label={commander.changeFiles}
         >
           <div className="shortcuts-title" onPointerDown={drag.onPointerDown}>
-            <span className="change-title">
-              <span>{commander.changeFiles}</span>
-              <span className="change-folder-note">
-                {commander.changeFolderNote(items.length, folder)}
-              </span>
-            </span>
+            <span>{commander.changeFiles}</span>
             <button
               type="button"
               className="nav-button"

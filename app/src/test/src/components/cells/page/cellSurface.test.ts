@@ -14,7 +14,9 @@ function fakeWebGpu(limits: {
   const bufferSizes: number[] = [];
   const writtenSizes: number[] = [];
   let destroyedTextures = 0;
+  let destroyedBuffers = 0;
   let drawVertices: number[] = [];
+  let passOps: string[] = [];
   let drawCalls: {
     readonly pipeline: string;
     readonly vertices: number;
@@ -37,7 +39,9 @@ function fakeWebGpu(limits: {
       readonly fragment?: {
         readonly entryPoint?: string;
         readonly constants?: { readonly lighter?: number };
-        readonly targets?: readonly { readonly blend?: unknown }[];
+        readonly targets?: readonly {
+          readonly blend?: { readonly color?: { readonly srcFactor?: string } };
+        }[];
       };
     }) => {
       const target = descriptor.fragment?.targets?.[0];
@@ -53,7 +57,9 @@ function fakeWebGpu(limits: {
               ? 'lighter'
               : lighter === -1
                 ? 'darker'
-                : 'over';
+                : blend.color?.srcFactor === 'one'
+                  ? 'shapes'
+                  : 'over';
       pipelines.push({ name, blend });
       return { name };
     },
@@ -66,7 +72,11 @@ function fakeWebGpu(limits: {
     }),
     createBuffer: ({ size }: { readonly size: number }) => {
       bufferSizes.push(size);
-      return { destroy: () => {} };
+      return {
+        destroy: () => {
+          destroyedBuffers += 1;
+        },
+      };
     },
     createCommandEncoder: () => ({
       beginRenderPass: () => ({
@@ -74,12 +84,15 @@ function fakeWebGpu(limits: {
           currentPipeline = pipeline.name ?? '';
         },
         setBindGroup: () => {},
-        setScissorRect: () => {},
+        setScissorRect: (x: number, y: number, w: number, h: number) => {
+          passOps.push(`scissor:${x},${y},${w},${h}`);
+        },
         setBlendConstant: (color: unknown) => {
           currentBlend = color;
         },
         draw: (vertices: number, _instances?: number, first = 0) => {
           drawVertices.push(vertices);
+          passOps.push(`draw:${currentPipeline}:${vertices}`);
           drawCalls.push({
             pipeline: currentPipeline,
             vertices,
@@ -114,11 +127,14 @@ function fakeWebGpu(limits: {
     bufferSizes,
     writtenSizes,
     destroyedTextures: () => destroyedTextures,
+    destroyedBuffers: () => destroyedBuffers,
     drawVertices: () => drawVertices,
+    passOps: () => passOps,
     drawCalls: () => drawCalls,
     pipelines,
     resetDraws: () => {
       drawVertices = [];
+      passOps = [];
       drawCalls = [];
       currentPipeline = '';
       currentBlend = undefined;
@@ -306,7 +322,18 @@ suite('WebGPU cell surface limits and device-loss cleanup', () => {
         copiedPipeline !== undefined,
         'copied pipeline must be created',
       );
-      assert.strictEqual(copiedPipeline.blend, undefined);
+      assert.deepStrictEqual(copiedPipeline.blend, {
+        color: {
+          operation: 'add',
+          srcFactor: 'src-alpha',
+          dstFactor: 'one-minus-src-alpha',
+        },
+        alpha: {
+          operation: 'add',
+          srcFactor: 'zero',
+          dstFactor: 'one',
+        },
+      });
 
       const inkA = 0xffcc9955;
       const inkB = 0xffdddddd;
@@ -358,6 +385,80 @@ suite('WebGPU cell surface limits and device-loss cleanup', () => {
         },
       ]);
       surface.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('encodes underShaped before scissor clipping and frame shapes, resets when emptied, and disposes its layer buffers', () => {
+    vi.stubGlobal('navigator', {
+      gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' },
+    });
+    try {
+      const gpu = fakeWebGpu({
+        maxTextureDimension2D: 2048,
+        maxBufferSize: 1024 * 1024,
+        maxStorageBufferBindingSize: 1024 * 1024,
+      });
+      const surface = new CellSurface(gpu.device, fakePage());
+      surface.sized(200, 100);
+      surface.texturedBy(
+        gpu.device.createTexture({
+          size: [1, 1],
+          format: 'rgba8unorm',
+          usage: 0,
+        }),
+      );
+      surface.clipped(0, 20);
+      surface.underShaped(
+        [
+          {
+            kind: 'rounded',
+            x: 0,
+            y: 0,
+            width: 200,
+            height: 20,
+            radius: 4,
+            fill: [10, 20, 30, 1],
+          },
+        ],
+        0,
+      );
+      surface.shaped(
+        [
+          {
+            kind: 'rounded',
+            x: 0,
+            y: 20,
+            width: 200,
+            height: 20,
+            radius: 4,
+            fill: [40, 50, 60, 1],
+          },
+        ],
+        0,
+      );
+      gpu.resetDraws();
+      surface.draw();
+      assert.deepStrictEqual(gpu.passOps(), [
+        'draw:shapes:6',
+        'scissor:0,20,200,80',
+        'draw:shapes:6',
+        'scissor:0,0,200,100',
+      ]);
+
+      surface.underShaped([], 0);
+      gpu.resetDraws();
+      surface.draw();
+      assert.deepStrictEqual(gpu.passOps(), [
+        'scissor:0,20,200,80',
+        'draw:shapes:6',
+        'scissor:0,0,200,100',
+      ]);
+
+      const buffersCreated = gpu.bufferSizes.length;
+      surface.dispose();
+      assert.strictEqual(gpu.destroyedBuffers(), buffersCreated);
     } finally {
       vi.unstubAllGlobals();
     }

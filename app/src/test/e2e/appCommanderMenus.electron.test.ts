@@ -202,7 +202,7 @@ suite('App commander', () => {
     await page.locator('.viewer').waitFor({ state: 'detached' });
   });
 
-  test('runs the scrollbar of the language menu down the whole menu inside its edge, beside its filter too, rounding its ends as the menu rounds its corners inside its edge once the app has a radius, its thumb at the end of its track at the last language and back at its start at the first', async () => {
+  test('runs the scrollbar of the language menu down the whole menu inside its edge, beside its filter too, while the menu rounds its corners once the app has a radius, its thumb at the end of its track at the last language and back at its start at the first', async () => {
     fs.writeFileSync(path.join(opened, 'menu.ts'), 'const a = 1;');
     await rounded(page);
     try {
@@ -231,10 +231,6 @@ suite('App commander', () => {
             parseFloat(style.borderTopRightRadius) - border,
             parseFloat(style.borderBottomRightRadius) - border,
           ],
-          rounds: [
-            parseFloat(style.getPropertyValue('--scrollbar-round-start')),
-            parseFloat(style.getPropertyValue('--scrollbar-round-end')),
-          ],
         };
       });
       assert.ok(placed, 'the language menu has no filter');
@@ -247,14 +243,12 @@ suite('App commander', () => {
           besideFilter:
             box.top <= placed.filter.top + subpixel &&
             placed.filter.right <= box.left + subpixel,
-          rounds: placed.rounds,
         },
         {
           top: 0,
           right: 0,
           bottom: 0,
           besideFilter: true,
-          rounds: placed.corners,
         },
         JSON.stringify({ box, placed }),
       );

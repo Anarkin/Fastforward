@@ -51,7 +51,6 @@
 }
 
 .editor-surface.wrapped .editor-scroller {
-  --scrollbar-round-end: var(--corner-round, 0px);
   margin-bottom: var(--line-below, 0px);
   overflow-x: hidden;
 }
@@ -86,7 +85,7 @@
   width: var(--scrollbar-across);
   height: var(--scrollbar-size);
   background: var(--scrollbar-track-background);
-  border-bottom-right-radius: var(--corner-round, 0px);
+  border-bottom-right-radius: var(--radius);
   pointer-events: none;
 }
 
@@ -236,9 +235,10 @@ mark.match,
   align-items: center;
   box-sizing: border-box;
   height: var(--path-row-height);
-  padding: 0 var(--bar-space);
+  padding: 0 var(--control-padding);
   line-height: var(--path-row-height);
   background: var(--color-border);
+  border-radius: var(--radius);
 }
 
 .path-row:not(.commander-path) {

@@ -150,14 +150,29 @@ function drawTextRun(
     const pieceGround = piece.marked ? looks.markGround : ground;
     if (piece.marked) {
       const markLeft = Math.round(from);
-      record.rects.push(
-        markLeft,
-        Math.round((top + looks.markTop) * scale),
-        Math.round(from + runs.measure(piece.text, font, spacing)) - markLeft,
-        Math.round((top + looks.markTop + looks.markHeight) * scale) -
-          Math.round((top + looks.markTop) * scale),
-        packedOf(looks.markGround),
-      );
+      const markTop = Math.round((top + looks.markTop) * scale);
+      const markWidth =
+        Math.round(from + runs.measure(piece.text, font, spacing)) - markLeft;
+      const markHeight =
+        Math.round((top + looks.markTop + looks.markHeight) * scale) - markTop;
+      if (record.shapes.length > 0) {
+        record.shapes.push({
+          kind: 'rect',
+          x: markLeft,
+          y: markTop,
+          width: markWidth,
+          height: markHeight,
+          fill: looks.markGround,
+        });
+      } else {
+        record.rects.push(
+          markLeft,
+          markTop,
+          markWidth,
+          markHeight,
+          packedOf(looks.markGround),
+        );
+      }
     }
     const tile = runs.tile(
       piece.text,
@@ -337,18 +352,38 @@ export function recordCommitRow(
     : hovered && look?.kind !== 'placeholder'
       ? over(looks.ground, looks.hover)
       : looks.ground;
-  record.rects.push(0, top, pixelWidth, height, packedOf(ground));
+  const radius = looks.rowRadius * scale;
+  if (radius > 0 && ground !== looks.ground) {
+    record.shapes.push({
+      kind: 'rounded',
+      x: 0,
+      y: top,
+      width: pixelWidth,
+      height,
+      radius,
+      fill: ground,
+    });
+  } else {
+    record.rects.push(0, top, pixelWidth, height, packedOf(ground));
+  }
   if (look === undefined) {
     return;
   }
   if (look.kind !== 'placeholder' && look.compareFrom) {
-    record.rects.push(
-      0,
-      top,
-      Math.round(compareBar * scale),
-      height,
-      packedOf(looks.focus),
-    );
+    const barWidth = Math.round(compareBar * scale);
+    if (radius > 0) {
+      record.shapes.push({
+        kind: 'rounded',
+        x: 0,
+        y: top,
+        width: barWidth,
+        height,
+        radius: Math.min(radius, barWidth / 2),
+        fill: looks.focus,
+      });
+    } else {
+      record.rects.push(0, top, barWidth, height, packedOf(looks.focus));
+    }
   }
   const room = width - indent - rowPadding;
   const merge =

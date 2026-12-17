@@ -1,6 +1,6 @@
 import { cssOf, type Rgba } from '../../../components/cells/page/cellColors';
 
-const tickPath = 'M4.5 8.2 7 10.7l4.5-5';
+const tickPath = 'M4.5 8 7 10.5l4.5-5';
 
 const tickBox = 16;
 

@@ -85,10 +85,6 @@
 }
 
 .shortcuts-pane {
-  --scrollbar-round-end: max(
-    0px,
-    var(--radius) - var(--popup-line, 0px) - var(--bar-space)
-  );
   position: relative;
   overflow-y: auto;
   padding: 0 var(--bar-space) 0 0;

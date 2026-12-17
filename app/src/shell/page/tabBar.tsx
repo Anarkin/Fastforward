@@ -15,6 +15,7 @@ import { revealTab, sidewaysDelta, useOverflowing } from './tabStrip';
 import { leaving, usePlacedTabs } from './tabMotions';
 import { tabMenuItems, newTabTrigger } from './tabMenus';
 import { TaskbarBadge } from './taskbarBadge';
+import { WindowControls } from './windowControls';
 
 function tabContent(tab: TabInfo, onClose?: () => void): React.ReactNode[] {
   if (tab.pinned === true) {
@@ -285,6 +286,7 @@ export function TabBar({ menu }: { menu?: React.ReactNode }) {
           <AddIcon />
         </button>
       </div>
+      <WindowControls />
     </nav>
   );
 }

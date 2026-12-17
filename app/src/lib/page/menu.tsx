@@ -22,6 +22,7 @@ import { SearchBar } from './searchBar';
 import type { ScrollSettings } from './scrollSettings';
 import { useWholeRows } from './wholeRows';
 import { menuFit, type MenuFit } from './menuFit';
+import { StatusDot } from './statusDot';
 
 function thenChosen(
   items: readonly ContextMenuItem[],
@@ -123,7 +124,7 @@ export function MenuButton({
           </span>
         )}
         {(label !== undefined || arrow) && <DropdownIcon />}
-        {marked && <span className="menu-mark" />}
+        {marked && <StatusDot tone="focus" className="menu-mark" />}
       </button>
       {shownOpen &&
         (filter === undefined ? (

@@ -182,7 +182,6 @@ suite('Style', () => {
     });
     looks(withClass(column, 'column-body'), {
       '--line-below': '0px',
-      '--corner-round': '0px',
     });
   });
 

@@ -3,6 +3,7 @@ import { metricsIn } from '../../../lib/page/textWidths';
 import { cssOf, packedInkOf, packedOf, type Rgba } from './cellColors';
 import { hasColorGlyph } from './glyphTiles';
 import { offsetOf, runPadding, type RunAtlas } from './runAtlas';
+import type { Shape } from './shapeLayer';
 export { opaqueTile } from './tileBatches';
 
 export const tileInkOf = (text: string, ink: string, ground: Rgba): number =>
@@ -13,6 +14,7 @@ export const ellipsis = '…';
 export interface RowPaint {
   readonly rects: number[];
   readonly tiles: number[];
+  readonly shapes?: Shape[];
 }
 
 export interface Ink {
@@ -107,13 +109,28 @@ export function putRun(
     if (marked) {
       const markLeft = Math.round(from);
       const markTop = Math.round((top + look.markTop) * scale);
-      paint.rects.push(
-        markLeft,
-        markTop,
-        Math.round(from + runs.measure(piece, font, spacing)) - markLeft,
-        Math.round((top + look.markTop + look.markHeight) * scale) - markTop,
-        packedOf(look.markGround),
-      );
+      const markWidth =
+        Math.round(from + runs.measure(piece, font, spacing)) - markLeft;
+      const markHeight =
+        Math.round((top + look.markTop + look.markHeight) * scale) - markTop;
+      if (paint.shapes !== undefined && paint.shapes.length > 0) {
+        paint.shapes.push({
+          kind: 'rect',
+          x: markLeft,
+          y: markTop,
+          width: markWidth,
+          height: markHeight,
+          fill: look.markGround,
+        });
+      } else {
+        paint.rects.push(
+          markLeft,
+          markTop,
+          markWidth,
+          markHeight,
+          packedOf(look.markGround),
+        );
+      }
     }
     const strikeKey =
       strike === undefined ? '' : `${strike.rise},${strike.thickness}`;

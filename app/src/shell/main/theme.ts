@@ -62,6 +62,7 @@ function cursorWidthOf(width: number): number {
 }
 
 export function themeCss({
+  radius,
   fonts,
   text,
   scrolling,
@@ -87,6 +88,7 @@ export function themeCss({
     `  --tab-size: ${tabSizeOf(text.tabSize)};`,
     `  --scrollbar-setting: ${scrolling.scrollbarSize};`,
     `  --scrollbar-marked-setting: ${scrolling.scrollbarSizeWithMarkers};`,
+    `  --radius-setting: ${radius};`,
     `  ${cursorVariables.style}: ${cursor.style};`,
     `  ${cursorVariables.width}: ${cursorWidthOf(cursor.width)};`,
     `  ${cursorVariables.blink}: ${cursor.blink ? 'on' : 'off'};`,

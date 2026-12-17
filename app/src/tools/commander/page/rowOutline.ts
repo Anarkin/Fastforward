@@ -4,6 +4,7 @@ import {
   parsedColor,
   type Rgba,
 } from '../../../components/cells/page/cellColors';
+import type { Shape } from '../../../components/cells/page/shapeLayer';
 
 export interface Outline {
   readonly color: Rgba;
@@ -35,6 +36,8 @@ export function pushOutline(
     readonly height: number;
   },
   scale: number,
+  shapes?: Shape[],
+  radius = 0,
 ): void {
   if (outline === undefined) {
     return;
@@ -42,9 +45,22 @@ export function pushOutline(
   const thickness = Math.max(1, Math.floor(outline.width * scale));
   const to = Math.max(thickness, Math.round(-outline.offset * scale));
   const from = to - thickness;
+  const { left, top, width, height } = box;
+  if (shapes !== undefined && radius > 0) {
+    shapes.push({
+      kind: 'rounded',
+      x: left + from,
+      y: top + from,
+      width: width - 2 * from,
+      height: height - 2 * from,
+      radius: Math.max(0, radius - from),
+      stroke: thickness,
+      fill: outline.color,
+    });
+    return;
+  }
   const band = thickness;
   const color = packedOf(outline.color);
-  const { left, top, width, height } = box;
   rects.push(left + from, top + from, width - 2 * from, band, color);
   rects.push(left + from, top + height - to, width - 2 * from, band, color);
   rects.push(left + from, top + to, band, height - 2 * to, color);

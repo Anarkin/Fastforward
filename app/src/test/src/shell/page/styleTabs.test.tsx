@@ -18,7 +18,6 @@ import {
 } from './stylesheetFixtures';
 import { createShellStore, ShellStore } from '../../../../shell/page/store';
 import { tabsStore } from '../../../helpers/componentFixtures';
-import { createElement } from 'react';
 import { stylesheet } from '../../../helpers/pageSources';
 import {
   allWithClass,
@@ -76,21 +75,19 @@ function appIconSpacing(
 function tabStrip(maximized: boolean, overflowing: boolean): MarkupElement {
   return withClass(
     rendered(
-      createElement(
-        'div',
-        maximized ? { 'data-maximized': '' } : {},
-        createElement(
-          'nav',
-          { className: 'tabs' },
-          createElement('div', {
-            className: overflowing ? 'tab-strip overflowing' : 'tab-strip',
-          }),
-        ),
-      ),
+      <div {...(maximized ? { 'data-maximized': '' } : {})}>
+        <nav className="tabs">
+          <div
+            className={overflowing ? 'tab-strip overflowing' : 'tab-strip'}
+          />
+        </nav>
+      </div>,
     ),
     'tab-strip',
   );
 }
+
+const twoWorktrees = () => [worktree('a'), worktree('b')];
 
 suite('Style', () => {
   test('grows an opened tab from nothing and shrinks a closed one to nothing, its gap with it, as Chrome does, clipping what does not fit yet', () => {
@@ -143,18 +140,13 @@ suite('Style', () => {
     const icon = cascaded(withClass(active, 'tool-icon'), 'width');
     const name = cascaded(withClass(active, 'tab-name'), 'min-width');
     const { left } = paddingOf(active);
-    const minWidth = `calc( ${left} + ${icon} + ${name} + 3 * var(--bar-space) + var(--tab-height) )`;
-    looks(active, {
-      'flex-shrink': '1',
-      'box-sizing': 'border-box',
-      'min-width': minWidth,
-    });
-    looks(other, {
-      'flex-shrink': '1',
-      'box-sizing': 'border-box',
-      'min-width': minWidth,
-    });
+    const minWidth = `calc( ${left} + ${icon} + ${name} + 2 * var(--space) + var(--tab-height) )`;
     for (const tab of [active, other]) {
+      looks(tab, {
+        'flex-shrink': '1',
+        'box-sizing': 'border-box',
+        'min-width': minWidth,
+      });
       looks(withClass(tab, 'tab-name'), {
         'min-width': '2ch',
         overflow: 'hidden',
@@ -184,24 +176,32 @@ suite('Style', () => {
     }
   });
 
-  test('makes every repository tab one line of the app tall, as tall as the menu button of the app beside them, as a height of its own rather than its content, padding and border added up, as Chromium draws a border of a pixel on whole device pixels and the tab came out half a device pixel short at 125% and a whole one at 150%', () => {
-    assert.strictEqual(bodyVariable('tab-height'), 'var(--row-line-height)');
+  test('makes every repository tab two lines of the app tall, as tall as the menu button of the app beside them, as a height of its own rather than its content, padding and border added up', () => {
+    assert.strictEqual(
+      bodyVariable('tab-height'),
+      'calc(2 * var(--row-line-height))',
+    );
     const shownBar = rendered(<TabBarShown />);
     const button = cascaded(withClass(shownBar, 'menu-button'), 'height');
     assert.strictEqual(button, 'var(--tab-height)');
     for (const tab of allWithClass(shownBar, 'tab')) {
-      looks(tab, { height: button, 'box-sizing': 'border-box' });
+      looks(tab, {
+        height: tab.classes.includes('active')
+          ? 'calc(var(--tab-height) + var(--bar-space))'
+          : button,
+        'box-sizing': 'border-box',
+      });
     }
   });
 
-  test('pads a repository tab by the bar space on the left and right, with its close button flush to the right edge only while hovered or focused within', () => {
-    const [tab] = allWithClass(rendered(<TabBarShown />), 'tab');
+  test('pads a repository tab by the app icon padding on the left and right, with its close button flush to the right edge only while hovered or focused within', () => {
+    const [, tab] = allWithClass(rendered(<TabBarShown />), 'tab');
     assert.ok(tab);
     const { top, right, bottom, left } = paddingOf(tab);
     assert.strictEqual(top, '0');
     assert.strictEqual(bottom, '0');
-    assert.strictEqual(left, 'var(--bar-space)');
-    assert.strictEqual(right, 'var(--bar-space)');
+    assert.strictEqual(left, 'var(--app-icon-padding)');
+    assert.strictEqual(right, 'var(--app-icon-padding)');
     const close = withClass(tab, 'tab-close');
     looks(close, {
       display: 'flex',
@@ -213,18 +213,22 @@ suite('Style', () => {
       close,
       {
         display: 'flex',
-        width: 'var(--row-line-height)',
-        height: 'var(--row-line-height)',
-        'margin-right': 'calc(-1 * var(--bar-space))',
+        width: 'var(--tab-height)',
+        height: 'var(--tab-height)',
+        'margin-right': 'calc(-1 * var(--app-icon-padding))',
       },
       { hover: tab },
     );
   });
 
-  test("rounds the repository tabs by the one radius of the app, as the sheet's corners and the worktree chips, which is none for now, every corner square", () => {
-    assert.strictEqual(bodyVariable('radius'), '0px');
+  test('rounds the repository tabs by the configurable radius of the app, active tabs at the top corners only', () => {
+    assert.strictEqual(bodyVariable('radius'), 'var(--radius-setting, 4px)');
     for (const tab of allWithClass(rendered(<TabBarShown />), 'tab')) {
-      looks(tab, { 'border-radius': 'var(--radius)' });
+      looks(tab, {
+        'border-radius': tab.classes.includes('active')
+          ? 'var(--radius) var(--radius) 0 0'
+          : 'var(--radius)',
+      });
     }
   });
 
@@ -240,26 +244,18 @@ suite('Style', () => {
       overflow: 'hidden',
       'pointer-events': 'none',
     });
-    looks(
-      close,
-      {
-        display: 'flex',
-        width: 'var(--row-line-height)',
-        height: 'var(--row-line-height)',
-        'pointer-events': undefined,
-      },
-      { hover: other },
-    );
-    looks(
-      close,
-      {
-        display: 'flex',
-        width: 'var(--row-line-height)',
-        height: 'var(--row-line-height)',
-        'pointer-events': undefined,
-      },
-      { focus: close },
-    );
+    for (const state of [{ hover: other }, { focus: close }]) {
+      looks(
+        close,
+        {
+          display: 'flex',
+          width: 'var(--tab-height)',
+          height: 'var(--tab-height)',
+          'pointer-events': undefined,
+        },
+        state,
+      );
+    }
   });
 
   test("shrinks a repository tab's folder away before its name", () => {
@@ -320,7 +316,7 @@ suite('Style', () => {
     assert.match(css, /\n\.tabs \{[^}]*-webkit-app-region: drag;/);
     assert.match(
       css,
-      /\n\.tabs \{[^}]*100vw - env\(titlebar-area-x, 0px\) - env\(titlebar-area-width, 100vw\)[^}]*calc\(\s*env\(titlebar-area-x, 0px\) \+ var\(--app-icon-margin\) -\s*var\(--app-icon-padding\)\s*\);/,
+      /\n\.tabs \{[^}]*100vw - env\(titlebar-area-x, 0px\) - env\(titlebar-area-width, 100vw\)[^}]*calc\(env\(titlebar-area-x, 0px\) \+ var\(--app-icon-margin\)\);/,
     );
     assert.match(
       css,
@@ -333,57 +329,49 @@ suite('Style', () => {
   });
 
   test('spaces the worktrees as far apart as the row is from the edge above it and as the buttons below them are apart, rather than by the wider gap between the tabs of the app', () => {
-    const bar = rendered(
-      <WorktreeBarShown worktrees={[worktree('a'), worktree('b')]} />,
-    );
+    const bar = rendered(<WorktreeBarShown worktrees={twoWorktrees()} />);
     looks(withClass(bar, 'worktrees'), {
       padding: 'var(--gutter-width) var(--gutter-width) 0',
     });
-    looks(withClass(bar, 'tab-list'), {
-      'column-gap': 'var(--gutter-width)',
-    });
+    looks(withClass(bar, 'tab-list'), { 'column-gap': 'var(--gutter-width)' });
   });
 
   test('sizes a worktree as the worded buttons of a bar, a line of the text of the app tall and as far in from its sides, so the buttons above the columns and below them look alike', () => {
     const tab = withClass(
-      rendered(<WorktreeBarShown worktrees={[worktree('a'), worktree('b')]} />),
+      rendered(<WorktreeBarShown worktrees={twoWorktrees()} />),
       'tab',
     );
     looks(tab, {
       height: 'var(--row-line-height)',
-      padding: '0 var(--bar-space)',
+      padding: '0 var(--control-padding)',
     });
     looks(rendered(<button className="nav-button worded" />), {
-      padding: '0 var(--bar-space)',
+      padding: '0 var(--control-padding)',
     });
   });
 
   test('wraps the worktrees onto more rows rather than scrolling them sideways', () => {
     looks(
       withClass(
-        rendered(
-          <WorktreeBarShown worktrees={[worktree('a'), worktree('b')]} />,
-        ),
+        rendered(<WorktreeBarShown worktrees={twoWorktrees()} />),
         'tab-list',
       ),
-      {
-        'flex-wrap': 'wrap',
-        overflow: undefined,
-        'overflow-x': undefined,
-      },
+      { 'flex-wrap': 'wrap', overflow: undefined, 'overflow-x': undefined },
     );
   });
 
-  test('draws the active repository tab in the toggle-on blue color, disconnected from the panel below by the bar space', () => {
+  test('draws the active repository tab in the panel background, connected cleanly into the panel below', () => {
     const [tab, other] = allWithClass(rendered(<TabBarShown />), 'tab');
     assert.ok(tab.classes.includes('active'));
     looks(tab, {
-      background: 'var(--toggle-on-background)',
-      'border-radius': 'var(--radius)',
-      'margin-bottom': cascaded(other, 'margin-bottom'),
+      background: 'var(--color-panel-background)',
+      'border-radius': 'var(--radius) var(--radius) 0 0',
+      height: 'calc(var(--tab-height) + var(--bar-space))',
+      'margin-bottom': '0',
+      'padding-bottom': 'var(--bar-space)',
       'border-bottom-color': undefined,
     });
-    looks(tab, { background: undefined, height: 'var(--bar-space)' }, after);
+    looks(tab, { bottom: '0', height: 'var(--flare)' }, after);
     assert.strictEqual(cascaded(other, 'background', after), undefined);
     for (const pseudoElement of ['::before', '::after']) {
       assert.strictEqual(
@@ -400,14 +388,20 @@ suite('Style', () => {
     });
   });
 
-  test('keeps the name of a repository tab where it was once the tab is opened, the open tab padded and spaced from the sheet as every other', () => {
+  test('keeps the name of a repository tab at the same horizontal and vertical position once the tab is opened', () => {
     const [active, other] = allWithClass(rendered(<TabBarShown />), 'tab');
     assert.ok(active.classes.includes('active'));
-    assert.deepStrictEqual(paddingOf(active), paddingOf(other));
+    const activePad = paddingOf(active);
+    const otherPad = paddingOf(other);
+    assert.deepStrictEqual(
+      [activePad.top, activePad.left, activePad.right],
+      [otherPad.top, otherPad.left, otherPad.right],
+    );
     assert.strictEqual(
-      cascaded(active, 'margin-bottom'),
+      cascaded(active, 'padding-bottom'),
       cascaded(other, 'margin-bottom'),
     );
+    assert.strictEqual(cascaded(active, 'margin-bottom'), '0');
   });
 
   test('highlights a repository tab not open on hover as a box stopping short of the sheet, as Chrome does, its name and close button in the middle of it, still picking the tab from the gap under it', () => {
@@ -548,7 +542,7 @@ suite('Style', () => {
     });
     assert.match(
       keyframe('tab-pin', 'from') ?? '',
-      /padding-left:\s*var\(--bar-space\);/,
+      /padding-left:\s*var\(--app-icon-padding\);/,
     );
     assert.match(
       keyframe('tab-unpin', 'from') ?? '',
@@ -659,10 +653,7 @@ suite('Style', () => {
 
   test('shows the worktrees as grey chips rather than tabs, the active one in the selection color, with nothing joining it to the columns', () => {
     const bar = rendered(
-      <WorktreeBarShown
-        worktrees={[worktree('a'), worktree('b')]}
-        active="/a"
-      />,
+      <WorktreeBarShown worktrees={twoWorktrees()} active="/a" />,
     );
     const [active, other] = allWithClass(bar, 'tab');
     assert.ok(active.classes.includes('active'));
@@ -706,12 +697,7 @@ suite('Style', () => {
 
   test('makes every worktree chip as tall, the active one too, so the row keeps its height when another is opened', () => {
     const [active, ...others] = allWithClass(
-      rendered(
-        <WorktreeBarShown
-          worktrees={[worktree('a'), worktree('b')]}
-          active="/a"
-        />,
-      ),
+      rendered(<WorktreeBarShown worktrees={twoWorktrees()} active="/a" />),
       'tab',
     );
     assert.ok(active.classes.includes('active'));
@@ -777,21 +763,29 @@ suite('Style', () => {
         'var(--color-terminal-icon)',
       ],
     );
-    assert.strictEqual(
-      cascaded(withClass(bar, 'floppy-label'), 'fill'),
-      'var(--color-commander-icon-label)',
-    );
-    assert.strictEqual(
-      cascaded(withClass(bar, 'floppy-lines'), 'fill'),
-      'var(--color-commander-icon-accent)',
-    );
-    assert.strictEqual(
-      cascaded(withClass(bar, 'terminal-icon-screen'), 'fill'),
-      'var(--color-terminal-icon-screen)',
-    );
-    assert.strictEqual(
-      cascaded(withClass(bar, 'terminal-icon-prompt'), 'fill'),
-      'var(--color-terminal-icon-accent)',
-    );
+    for (const [el, prop, expected] of [
+      [
+        withClass(bar, 'floppy-label'),
+        'fill',
+        'var(--color-commander-icon-label)',
+      ],
+      [
+        withClass(bar, 'floppy-lines'),
+        'fill',
+        'var(--color-commander-icon-accent)',
+      ],
+      [
+        withClass(bar, 'terminal-icon-screen'),
+        'fill',
+        'var(--color-terminal-icon-screen)',
+      ],
+      [
+        withClass(bar, 'terminal-icon-prompt'),
+        'fill',
+        'var(--color-terminal-icon-accent)',
+      ],
+    ] as const) {
+      assert.strictEqual(cascaded(el, prop), expected);
+    }
   });
 });

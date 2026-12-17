@@ -6,14 +6,14 @@ import { ChangedMark } from './changedMark';
 import type { Section } from './sections';
 import { useSettings } from './store';
 
-const navRows = '.settings-section, .settings-nav-heading';
+const navRows = '.settings-section, .settings-nav-gap';
 
 export function SectionNav({
   sections,
   onOpen,
 }: {
   sections: readonly Section[];
-  onOpen: (section: string) => void;
+  onOpen: (section: Section) => void;
 }) {
   const nav = useRef<HTMLElement>(null);
   const scrolling = useShell((state) => state.scrolling);
@@ -26,32 +26,31 @@ export function SectionNav({
       aria-label={strings.settingsTool.sections}
       onMouseDown={(event) => event.preventDefault()}
     >
-      {sections.map(({ id, part, changed, rows }, at) => (
-        <Fragment key={id}>
-          {part !== sections[at - 1]?.part && (
-            <div className="settings-nav-heading">
-              {strings.settingsTool.parts[part]}
-            </div>
-          )}
-          <button
-            type="button"
-            className={[
-              'settings-section',
-              ...(id === current ? ['open'] : []),
-              ...(rows.length === 0 ? ['empty'] : []),
-            ].join(' ')}
-            tabIndex={-1}
-            aria-current={id === current ? 'true' : undefined}
-            disabled={rows.length === 0}
-            onClick={() => onOpen(id)}
-          >
-            <span className="settings-section-name">
-              {id.slice(id.lastIndexOf('.') + 1)}
-            </span>
-            <ChangedMark changed={changed} />
-          </button>
-        </Fragment>
-      ))}
+      {sections.map((section, at) => {
+        const { id, part, changed, matched } = section;
+        return (
+          <Fragment key={id}>
+            {at > 0 && part !== sections[at - 1]?.part && (
+              <div className="settings-nav-gap" aria-hidden="true" />
+            )}
+            <button
+              type="button"
+              className={[
+                'settings-section',
+                ...(id === current ? ['open'] : []),
+                ...(!matched ? ['empty'] : []),
+              ].join(' ')}
+              tabIndex={-1}
+              aria-current={id === current ? 'true' : undefined}
+              disabled={!matched}
+              onClick={() => onOpen(section)}
+            >
+              <span className="settings-section-name">{id}</span>
+              <ChangedMark changed={changed} />
+            </button>
+          </Fragment>
+        );
+      })}
     </nav>
   );
 }

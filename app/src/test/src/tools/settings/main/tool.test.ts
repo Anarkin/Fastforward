@@ -104,7 +104,7 @@ suite('Settings tool', () => {
     assert.deepStrictEqual(applied, [[2, 5]]);
   });
 
-  test('sets one setting back to its default, or all of them', async () => {
+  test('sets one setting back to its default', async () => {
     const { tool, user, applied } = settingsTool();
     const page = new SettingsPage();
     const { defaults } = user;
@@ -116,11 +116,11 @@ suite('Settings tool', () => {
     await tool.receive(page, { type: 'reset', path: 'cursor.width' });
     assert.strictEqual(user.settings.cursor.width, 2);
     assert.strictEqual(user.settings.theme, 'dark');
-    await tool.receive(page, { type: 'resetAll' });
-    assert.deepStrictEqual(user.settings, defaults);
-    assert.strictEqual(applied.length, 2);
-    await tool.receive(page, { type: 'resetAll' });
-    assert.strictEqual(applied.length, 2);
+    assert.strictEqual(applied.length, 1);
+    await tool.receive(page, {
+      type: 'reset',
+      path: 'tools.commander.bookmarks',
+    });
     assert.strictEqual(
       valueAt(user.settings, ['tools', 'commander', 'bookmarks']),
       defaults.tools.commander.bookmarks,
@@ -197,24 +197,6 @@ suite('Settings tool', () => {
       assert.strictEqual(applied.length, 2);
     } finally {
       removeFolder(folder);
-    }
-  });
-
-  test('tells that a question is open until it is answered or its page goes, as a reload closed it', async () => {
-    const { tool } = settingsTool();
-    const page = new SettingsPage();
-    await tool.receive(page, { type: 'asking', open: true });
-    assert.strictEqual(tool.asking(), false);
-    await tool.show(page, tab);
-    for (const close of [
-      () => tool.receive(page, { type: 'asking', open: false }),
-      () => Promise.resolve(tool.hide(page)),
-    ]) {
-      await tool.show(page, tab);
-      await tool.receive(page, { type: 'asking', open: true });
-      assert.strictEqual(tool.asking(), true);
-      await close();
-      assert.strictEqual(tool.asking(), false);
     }
   });
 });

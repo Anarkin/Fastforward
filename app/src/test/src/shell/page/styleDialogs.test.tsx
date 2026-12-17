@@ -111,20 +111,20 @@ suite('Style', () => {
     );
   });
 
-  test('spaces the items of the path menu from the edges of its window as a menu spaces its items from its own, the path above them in from the side as the title is', () => {
+  test('spaces the items of the path menu from the edges of its window with the path row above them', () => {
     const body = rendered(
       <div className="open-with-body">
-        <div className="open-with-path" />
+        <div className="path-row open-with-path" />
         <div className="menu open-with-menu" />
       </div>,
     );
-    looks(body, { padding: undefined, gap: undefined });
+    looks(body, { padding: 'var(--bar-space)', gap: undefined });
     looks(withClass(body, 'open-with-menu'), {
-      padding: '0 var(--bar-space) var(--bar-space)',
+      padding: '0',
     });
     looks(withClass(body, 'open-with-path'), {
-      padding: 'var(--bar-space) var(--bar-space) 0',
-      'line-height': 'var(--row-line-height)',
+      padding: '0 var(--control-padding)',
+      'line-height': 'var(--path-row-height)',
     });
   });
 
@@ -182,7 +182,7 @@ suite('Style', () => {
       'line-height': 'var(--row-line-height)',
     });
     looks(rendered(<div className="about-body" />), {
-      padding: '0 var(--bar-space) var(--bar-space)',
+      padding: 'var(--bar-space)',
       'line-height': 'var(--row-line-height)',
     });
     looks(rendered(<div className="crash" />), {

@@ -30,7 +30,7 @@ contextBridge.exposeInMainWorld('bridge', {
     ipcRenderer.on('message', listener);
     return () => ipcRenderer.off('message', listener);
   },
-  setWindowButtonColor: (color) => ipcRenderer.send('windowButtonColor', color),
+  windowAction: (action) => ipcRenderer.send('windowAction', action),
   setCellGrid: (grid) => ipcRenderer.send('cellGrid', grid ?? null),
   showWindow: () => ipcRenderer.send('showWindow'),
   listenMaximized: (handler) => {

@@ -195,7 +195,7 @@ suite('App commander', () => {
         width: Math.abs(fill.width - repo.gitSize) < 0.01,
         height: Math.abs(fill.height - repo.height) < 0.01,
       },
-      { ring: 'none', corner: '0px', width: true, height: true },
+      { ring: 'none', corner: '4px', width: true, height: true },
     );
     assert.strictEqual(await colorOf(markOf()), repo.ink);
     const gitTab = page.locator('.tabs .tab.active', { hasText: 'repo' });

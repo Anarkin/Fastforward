@@ -37,6 +37,31 @@ export function CloseIcon() {
   );
 }
 
+export function MinimizeIcon() {
+  return (
+    <Icon>
+      <path d="M4 8.5h8" />
+    </Icon>
+  );
+}
+
+export function MaximizeIcon() {
+  return (
+    <Icon>
+      <rect x="3.5" y="3.5" width="9" height="9" rx="1" />
+    </Icon>
+  );
+}
+
+export function RestoreIcon() {
+  return (
+    <Icon>
+      <rect x="3.5" y="5.5" width="7" height="7" rx="1" />
+      <path d="M5.5 5.5v-1a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1" />
+    </Icon>
+  );
+}
+
 const toolSigns = {
   git: (
     <>
@@ -275,9 +300,20 @@ export function MoreIcon() {
 
 export function DropdownIcon() {
   return (
-    <Icon className="dropdown-icon">
+    <svg
+      className="icon dropdown-icon"
+      width="8"
+      height="16"
+      viewBox="4 0 8 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M5 6.5 8 9.5 11 6.5" />
-    </Icon>
+    </svg>
   );
 }
 

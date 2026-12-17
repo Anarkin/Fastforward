@@ -17,6 +17,7 @@ export type Shape =
       readonly width: number;
       readonly height: number;
       readonly radius: number;
+      readonly stroke?: number;
       readonly fill: Rgba;
     }
   | {
@@ -146,10 +147,14 @@ fn covered(record: u32, p: vec2f) -> f32 {
   let c = field(record, 6u);
   let d = field(record, 7u);
   if (kind == 4u) {
-    let radius = field(record, 8u);
+    let radius = min(field(record, 8u), min(c, d) / 2.0);
     let half = vec2f(c, d) / 2.0;
     let outside = abs(p - vec2f(a, b) - half) - half + vec2f(radius);
     let distance = length(max(outside, vec2f(0.0))) + min(max(outside.x, outside.y), 0.0) - radius;
+    let stroke = field(record, 9u);
+    if (stroke > 0.0) {
+      return clamp(0.5 - max(distance, -distance - stroke), 0.0, 1.0);
+    }
     return clamp(0.5 - distance, 0.0, 1.0);
   }
   if (kind == 0u) {
@@ -263,6 +268,7 @@ function recordOf(shape: Shape, into: Float32Array, at: number): void {
     case 'rounded':
       into.set([shape.x, shape.y, shape.width, shape.height], base + 4);
       into[base + 8] = shape.radius;
+      into[base + 9] = shape.stroke ?? 0;
       break;
     case 'disc':
       into.set([shape.x, shape.y, shape.radius, 0], base + 4);

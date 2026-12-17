@@ -77,20 +77,22 @@ async function withCommitPopup(
         </GitStore>,
       );
     });
-    await run({ dom, store, posted, main });
-    await act(async () => root.unmount());
+    try {
+      await run({ dom, store, posted, main });
+    } finally {
+      await act(async () => root.unmount());
+    }
   } finally {
     Object.assign(globalThis, saved);
   }
 }
 
 describe('CommitPopup', () => {
-  test('shows branch and staged count, updates first-line counter, submits on Ctrl+Enter, and clears draft on success', async () => {
+  test('updates first-line counter, submits on Ctrl+Enter, and clears draft on success', async () => {
     await withCommitPopup(
       { info: baseInfo },
       async ({ dom, store, posted, main }) => {
-        const target = main.querySelector('.commit-target');
-        assert.strictEqual(target?.textContent, 'main · 2 staged files');
+        assert.strictEqual(main.querySelector('.commit-target'), null);
         const textarea =
           main.querySelector<HTMLTextAreaElement>('.commit-message');
         assert.ok(textarea);
@@ -268,21 +270,7 @@ describe('CommitPopup', () => {
     );
   });
 
-  test('renders detached HEAD hash in monospace, loads HEAD message when Amend is checked before commitInfo arrives, and clears stale unedited prefill when merge ends', async () => {
-    await withCommitPopup(
-      {
-        info: {
-          ...baseInfo,
-          branch: undefined,
-          headCommit: 'abcdef1234567890abcdef1234567890abcdef12',
-        },
-      },
-      async ({ main }) => {
-        const hashCode = main.querySelector('.commit-target .hash');
-        assert.strictEqual(hashCode?.textContent, 'abcdef1');
-      },
-    );
-
+  test('loads HEAD message when Amend is checked before commitInfo arrives, and clears stale unedited prefill when merge ends', async () => {
     await withCommitPopup({}, async ({ store, main }) => {
       await act(async () => {
         store.getState().setCommitMessage('my draft');
@@ -429,10 +417,7 @@ describe('CommitPopup', () => {
         },
       },
       async ({ main }) => {
-        assert.strictEqual(
-          main.querySelector('.commit-target')?.textContent,
-          'main (merging) · Unresolved conflicts',
-        );
+        assert.strictEqual(main.querySelector('.commit-target'), null);
         assert.strictEqual(
           main.querySelector<HTMLTextAreaElement>('.commit-message')?.value,
           "Merge branch 'feat'",

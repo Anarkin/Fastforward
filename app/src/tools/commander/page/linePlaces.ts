@@ -18,6 +18,11 @@ function lineAt(
   { x, y }: { readonly x: number; readonly y: number },
   line: number,
   count: number,
+  check?: {
+    readonly left: number;
+    readonly top: number;
+    readonly size: number;
+  },
 ): LinePointed | undefined {
   if (!(line > 0)) {
     return undefined;
@@ -37,15 +42,14 @@ function lineAt(
   if (index < 0 || index >= count) {
     return undefined;
   }
-  const within = down + list.scrollTop - index * line - (line - checkSize) / 2;
-  const fromStart = across - checkStart;
+  const size = check?.size ?? checkSize;
+  const within =
+    down + list.scrollTop - index * line - (check?.top ?? (line - size) / 2);
+  const fromStart = across - (check?.left ?? checkStart);
   return {
     index,
     overCheck:
-      fromStart >= 0 &&
-      fromStart < checkSize &&
-      within >= 0 &&
-      within < checkSize,
+      fromStart >= 0 && fromStart < size && within >= 0 && within < size,
   };
 }
 
@@ -93,8 +97,13 @@ export function locatedLine(
   at: { readonly x: number; readonly y: number },
   line: number,
   count: number,
+  check?: {
+    readonly left: number;
+    readonly top: number;
+    readonly size: number;
+  },
 ): Located | undefined {
-  const found = lineAt(list, at, line, count);
+  const found = lineAt(list, at, line, count, check);
   return found === undefined
     ? undefined
     : {

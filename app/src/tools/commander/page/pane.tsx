@@ -245,7 +245,7 @@ export function Pane({
     count: rows.length,
   };
   const locate = (element: HTMLElement, at: Point) =>
-    locateInPane(element, at, locateOptions);
+    locateInPane(element, at, { ...locateOptions, check: sight.places?.check });
   const keyAt = (event: React.DragEvent): string | null =>
     dropKeyAtPoint(
       list.current,

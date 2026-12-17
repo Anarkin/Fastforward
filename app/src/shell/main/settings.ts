@@ -81,6 +81,7 @@ export interface Settings {
     readonly taskbarButtonPerWindow: boolean;
   };
   readonly theme: Theme;
+  readonly radius: string;
   readonly dateFormat: string;
   readonly saveFolder: string;
   readonly scrolling: {
@@ -144,6 +145,7 @@ const settingsSchema: Schema<Settings> = record(
       { strict: true },
     ),
     theme: oneOf(themes),
+    radius: cssValueSchema,
     dateFormat: text(),
     saveFolder: text(),
     scrolling: record(

@@ -32,10 +32,6 @@
   --viewer-bar-below: calc(var(--line-below, 0px) + var(--scrollbar-size));
 }
 
-.viewer-body.wrapped .scroll-proxy.vertical {
-  --scrollbar-round-end: var(--corner-round, 0px);
-}
-
 @property --viewer-lead {
   syntax: '<number>';
   inherits: false;
@@ -120,11 +116,6 @@
 .viewer-preview,
 .viewer-pdf {
   margin: 0 var(--line-right, 0px) var(--line-below, 0px) 0;
-}
-
-.viewer-preview,
-.viewer-pdf .pdf-scroll {
-  --scrollbar-round-end: var(--corner-round, 0px);
 }
 
 .viewer-preview {

@@ -127,7 +127,37 @@ export function draggedFrom(
   parts: Parts,
   scrolled: Scrolled,
   along: number,
-): (now: number) => number {
-  const ratio = scrollAPixel(parts, scrolled);
-  return (now) => scrolled.scrolled + (now - along) * ratio;
+): (now: number, currentParts?: Parts, currentScrolled?: Scrolled) => number {
+  const startRange = rangeOf(scrolled);
+  const startThumb = parts.thumb;
+  const startRoom =
+    startThumb === undefined ? 0 : parts.track.length - startThumb.length;
+  const ratio = startRoom > 0 ? startRange / startRoom : 0;
+  const startShare = startRange > 0 ? scrolled.scrolled / startRange : 0;
+  const grabShare =
+    startThumb === undefined || startThumb.length <= 0
+      ? 0
+      : (along - (parts.track.from + startShare * startRoom)) /
+        startThumb.length;
+  return (now, currentParts = parts, currentScrolled = scrolled) => {
+    const nowThumb = currentParts.thumb;
+    const nowRoom =
+      nowThumb === undefined ? 0 : currentParts.track.length - nowThumb.length;
+    const nowRange = rangeOf(currentScrolled);
+    if (
+      startThumb !== undefined &&
+      nowThumb !== undefined &&
+      nowRange === startRange &&
+      nowRoom === startRoom &&
+      nowThumb.length === startThumb.length &&
+      currentParts.track.from === parts.track.from
+    ) {
+      return scrolled.scrolled + (now - along) * ratio;
+    }
+    if (nowThumb === undefined || nowRoom <= 0) {
+      return currentScrolled.scrolled;
+    }
+    const thumbFrom = now - grabShare * nowThumb.length;
+    return ((thumbFrom - currentParts.track.from) / nowRoom) * nowRange;
+  };
 }

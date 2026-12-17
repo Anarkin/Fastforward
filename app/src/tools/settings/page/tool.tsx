@@ -1,7 +1,6 @@
 import './style.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Column } from '../../../lib/page/column';
-import { ConfirmPopup } from '../../../lib/page/confirmPopup';
 import { useRestore } from '../../../lib/page/restore';
 import { SearchBar } from '../../../lib/page/searchBar';
 import { keyPressed, modalOpen, useBinding } from '../../../lib/page/shortcuts';
@@ -16,7 +15,7 @@ import type { SettingsToHost, SettingsToWebview } from '../shared/protocol';
 import { settingsKeymap } from './keymap';
 import { ListView } from './listView';
 import { SectionNav } from './sectionNav';
-import { isChanged, sectionsOf } from './sections';
+import { sectionsOf } from './sections';
 import { shownView } from './state';
 import { SettingsStatus } from './status';
 import {
@@ -36,11 +35,7 @@ function SettingsBar({
   const query = useSettings((state) => shownView(state).query);
   const options = useSettings((state) => shownView(state).options);
   const changedOnly = useSettings((state) => shownView(state).changedOnly);
-  const resettable = useSettings(
-    ({ listed }) =>
-      listed?.changeable === true && listed.settings.some(isChanged),
-  );
-  const { updateView, confirm } = useSettingsActions();
+  const { updateView } = useSettingsActions();
   const { openSettings } = useShellActions();
   return (
     <Toolbar className="settings-bar">
@@ -75,15 +70,6 @@ function SettingsBar({
         <button
           type="button"
           className="nav-button worded"
-          {...labelTip(words.resetAllTip)}
-          disabled={!resettable}
-          onClick={() => confirm(true)}
-        >
-          {words.resetAll}
-        </button>
-        <button
-          type="button"
-          className="nav-button worded"
           {...labelTip(words.openJsonTip)}
           onClick={openSettings}
         >
@@ -91,23 +77,6 @@ function SettingsBar({
         </button>
       </Toolbar>
     </Toolbar>
-  );
-}
-
-function ResetAllPopup() {
-  const changed = useSettings(
-    ({ listed }) => listed?.settings.filter(isChanged).length ?? 0,
-  );
-  const { confirm, resetAll } = useSettingsActions();
-  return (
-    <ConfirmPopup
-      title={words.resetAllTitle}
-      message={words.resetAllMessage(changed)}
-      note={words.resetAllLists}
-      confirm={words.resetAll}
-      onConfirm={resetAll}
-      onCancel={() => confirm(false)}
-    />
   );
 }
 
@@ -121,7 +90,6 @@ function SettingsPage() {
   const changedOnly = useSettings((state) => shownView(state).changedOnly);
   const drafts = useSettings((state) => shownView(state).drafts);
   const keptFocus = useSettings((state) => shownView(state).focus);
-  const confirming = useSettings((state) => state.confirming);
   const { updateView, want } = useSettingsActions();
   const filter = useMemo(() => searchFilter(query, options), [query, options]);
   const sections = useMemo(
@@ -170,14 +138,18 @@ function SettingsPage() {
         <section className="column">
           <SectionNav
             sections={sections}
-            onOpen={(section) => want({ section })}
+            onOpen={(section) => {
+              if (changedOnly && section.rows.length === 0) {
+                updateView({ changedOnly: false, scroll: undefined });
+              }
+              want({ section: section.id });
+            }}
           />
         </section>
         <Column status={<SettingsStatus />}>
           <ListView sections={sections} filter={filter} />
         </Column>
       </div>
-      {confirming && <ResetAllPopup />}
     </div>
   );
 }

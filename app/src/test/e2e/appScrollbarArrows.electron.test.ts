@@ -42,18 +42,23 @@ function arrowsIn(
         [0, size],
         [along - size, along],
       ].map(([from, to]) => {
-        const ground = at(from + 1, 1);
+        const ground = at(from === 0 ? 1 : to - 2, Math.floor(thick / 2));
+        const light =
+          (ground[0] ?? 0) + (ground[1] ?? 0) + (ground[2] ?? 0) > 382;
         const widths: number[] = [];
         const middles = new Set<number>();
         for (let step = from; step < to; step++) {
           const inked: number[] = [];
           for (let side = 0; side < thick; side++) {
-            const differs = at(step, side).reduce(
+            const towardInk = at(step, side).reduce(
               (sum, value, channel) =>
-                sum + Math.abs(value - (ground[channel] ?? 0)),
+                sum +
+                (light
+                  ? (ground[channel] ?? 0) - value
+                  : value - (ground[channel] ?? 0)),
               0,
             );
-            if (differs > 150) {
+            if (towardInk > 150) {
               inked.push(side);
             }
           }
@@ -116,10 +121,14 @@ suite('Scrollbar arrows', () => {
           element.scrollLeft = 100;
         });
         await page.mouse.move(2, 2);
-        const size = await scroller.evaluate((element) =>
-          parseFloat(getComputedStyle(element, '::-webkit-scrollbar').width),
-        );
-        const button = Math.round(size * scale);
+        const { size, length } = await scroller.evaluate((element) => {
+          const style = getComputedStyle(element, '::-webkit-scrollbar');
+          return {
+            size: parseFloat(style.width),
+            length: parseFloat(style.height),
+          };
+        });
+        const button = Math.round(length * scale);
         const down = () =>
           scroller.evaluate((element, wide) => {
             const box = element.getBoundingClientRect();

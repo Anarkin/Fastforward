@@ -257,22 +257,4 @@ suite('Settings store', () => {
     state().updateView({ scroll: 4 });
     assert.deepStrictEqual(posted, [{ type: 'typing' }]);
   });
-
-  test('sets every setting back once asked and confirmed, dropping what was typed and not saved, and tells while it asks', () => {
-    const { posted, state, view } = opened();
-    state().change('cursor.width', 3);
-    state().confirm(true);
-    assert.strictEqual(state().confirming, true);
-    state().confirm(false);
-    state().confirm(true);
-    posted.length = 0;
-    state().resetAll();
-    assert.strictEqual(state().confirming, false);
-    assert.deepStrictEqual(view().drafts, {});
-    assert.strictEqual(view().typed, undefined);
-    assert.deepStrictEqual(posted, [
-      { type: 'resetAll' },
-      { type: 'asking', open: false },
-    ]);
-  });
 });

@@ -160,10 +160,12 @@ describe('Stash popups and carry-checkout confirm', () => {
       assert.strictEqual(keepCheck.checked, false);
       assert.strictEqual(keepCheck.disabled, true);
       assert.strictEqual(submit.disabled, false);
-      assert.match(
-        main.textContent ?? '',
-        /main · 1 changed file \(1 untracked\)/,
+      assert.strictEqual(
+        messageInput.getAttribute('aria-label'),
+        strings.stash.message,
       );
+      assert.ok(messageInput.classList.contains('stash-message'));
+      assert.strictEqual(main.querySelector('label[for$="message"]'), null);
 
       await act(async () => untrackedCheck.click());
       assert.strictEqual(untrackedCheck.checked, false);

@@ -79,21 +79,34 @@ export function AboutPopup() {
           </button>
         </div>
         <div className="about-body">
-          <span className="about-name">{brand.name}</span>
-          <span>{strings.about.version(about.version, about.development)}</span>
-          <a href={strings.about.address} target="_blank" rel="noreferrer">
-            {strings.about.address}
-          </a>
-          <span>{strings.about.git(about.git)}</span>
-          <span>{about.system}</span>
-          <CopyButton
-            ref={copying}
-            copied={copied}
-            onClick={() => {
-              onCopy(aboutText(about));
-              setCopied(true);
-            }}
-          />
+          <div className="about-brand">
+            <span className="about-name">{brand.name}</span>
+            <a href={strings.about.address} target="_blank" rel="noreferrer">
+              {strings.about.address}
+            </a>
+            <a
+              href={strings.about.authorAddress}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {strings.about.authorAddress}
+            </a>
+          </div>
+          <div className="about-details">
+            <span>
+              {strings.about.version(about.version, about.development)}
+            </span>
+            <span>{strings.about.git(about.git)}</span>
+            <span>{about.system}</span>
+            <CopyButton
+              ref={copying}
+              copied={copied}
+              onClick={() => {
+                onCopy(aboutText(about));
+                setCopied(true);
+              }}
+            />
+          </div>
         </div>
       </div>
     </div>

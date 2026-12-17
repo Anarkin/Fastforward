@@ -215,6 +215,7 @@ export function FilesCanvas({
       ): FileRecord => {
         const rects: number[] = [];
         const tiles: number[] = [];
+        const shapes: NonNullable<RowPaint['shapes']> = [];
         const topPixels = Math.round(top * scale);
         const heightPixels = Math.round((top + line) * scale) - topPixels;
         const ground: Rgba = look.selected
@@ -222,8 +223,21 @@ export function FilesCanvas({
           : index === hovered.current
             ? over(looks.ground, looks.hover)
             : looks.ground;
-        rects.push(0, topPixels, pixelWidth, heightPixels, packedOf(ground));
-        const paint: RowPaint = { rects, tiles };
+        const radius = looks.rowRadius * scale;
+        if (radius > 0 && ground !== looks.ground) {
+          shapes.push({
+            kind: 'rounded',
+            x: 0,
+            y: topPixels,
+            width: pixelWidth,
+            height: heightPixels,
+            radius,
+            fill: ground,
+          });
+        } else {
+          rects.push(0, topPixels, pixelWidth, heightPixels, packedOf(ground));
+        }
+        const paint: RowPaint = { rects, tiles, shapes };
         const runLook = { ...looks, ground };
         const put = (
           text: string,
@@ -263,6 +277,7 @@ export function FilesCanvas({
             sign: '',
             rects,
             tiles,
+            shapes,
             hit: {
               index,
               top,
@@ -387,6 +402,7 @@ export function FilesCanvas({
           sign: '',
           rects,
           tiles,
+          shapes,
           hit: {
             index,
             top,
@@ -439,7 +455,10 @@ export function FilesCanvas({
         if (before?.sign === sign) {
           return before;
         }
-        const recorded = { ...recordRow(index, look, top, shownParts), sign };
+        const recorded = {
+          ...recordRow(index, look, top, shownParts),
+          sign,
+        };
         cache.set(cacheKey, recorded);
         return recorded;
       };

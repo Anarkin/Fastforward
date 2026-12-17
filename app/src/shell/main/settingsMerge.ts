@@ -116,7 +116,7 @@ export const settingChoices: ReadonlyMap<string, readonly string[]> = new Map<
 ]);
 
 const themed =
-  /^(?:colors\.|fonts\.|scrolling\.scrollbarSize|tools\.[^.]+\.colors\.)/;
+  /^(?:colors\.|fonts\.|radius$|scrolling\.scrollbarSize|tools\.[^.]+\.colors\.)/;
 
 const themedItem = /\.colors\.[^.]+$/;
 

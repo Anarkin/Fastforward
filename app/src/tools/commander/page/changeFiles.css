@@ -3,23 +3,6 @@
   height: min(720px, 100%);
 }
 
-.change-title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--bar-space);
-  min-width: 0;
-  overflow: hidden;
-}
-
-.change-folder-note {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: normal;
-  color: var(--muted-foreground);
-}
-
 .change-body {
   flex: 1;
   min-height: 0;
@@ -30,6 +13,7 @@
   display: flex;
   align-items: center;
   gap: var(--bar-space);
+  margin-bottom: calc(var(--row-line-height) - var(--bar-space));
 }
 
 .change-tab[aria-selected='true'],
@@ -183,6 +167,7 @@
   flex: 1;
   min-height: 0;
   position: relative;
+  margin-top: calc(var(--row-line-height) - var(--bar-space));
   border-radius: var(--radius);
   background: var(--color-panel-background);
 }
@@ -211,6 +196,7 @@
 .change-split .resizer {
   right: auto;
   width: 6px;
+  border-radius: var(--radius);
 }
 
 .change-split .resizer:hover {
@@ -261,6 +247,7 @@
   align-items: center;
   height: var(--row-line-height);
   line-height: var(--row-line-height);
+  border-radius: var(--radius);
 }
 
 .change-row:hover {

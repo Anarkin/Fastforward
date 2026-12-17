@@ -539,9 +539,7 @@ async function start(
       windows.regroup();
     },
     reload: () => windows.everyWindow.webContents.reloadIgnoringCache(),
-    held: () =>
-      handles.activeCommander?.changingFiles() === true ||
-      built.settings.asking(),
+    held: () => handles.activeCommander?.changingFiles() === true,
   });
   const built = buildAppTools({
     log,

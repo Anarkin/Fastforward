@@ -53,6 +53,32 @@ suite('Commander places', () => {
     });
   });
 
+  test('uses the probed check box when given instead of the default line check offset and size', () => {
+    const scrolled = list(40);
+    const check = { left: 20, top: 2, size: 18 };
+    const rowTop = 51 + 20 * 3 - 40;
+    assert.strictEqual(
+      locatedLine(scrolled, { x: 101 + 25, y: rowTop + 10 }, 20, 10, check)
+        ?.overCheck,
+      true,
+    );
+    assert.strictEqual(
+      locatedLine(scrolled, { x: 101 + 10, y: rowTop + 10 }, 20, 10, check)
+        ?.overCheck,
+      false,
+    );
+    assert.strictEqual(
+      locatedLine(scrolled, { x: 101 + 25, y: rowTop + 1 }, 20, 10, check)
+        ?.overCheck,
+      false,
+    );
+    assert.strictEqual(
+      locatedLine(scrolled, { x: 101 + 38, y: rowTop + 10 }, 20, 10, check)
+        ?.overCheck,
+      false,
+    );
+  });
+
   test('finds the tile under a point by its row and column of the grid, telling a point on its box from one past it, and puts the menu of a tile below that tile', () => {
     const scrolled = list(100);
     const at = (x: number, y: number) => locatedTile(scrolled, { x, y }, grid);

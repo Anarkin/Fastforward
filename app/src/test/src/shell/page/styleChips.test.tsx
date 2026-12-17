@@ -108,7 +108,7 @@ suite('Style', () => {
       flex: 'none',
       width: 'auto',
       'white-space': 'nowrap',
-      padding: '0 var(--bar-space)',
+      padding: '0 var(--control-padding)',
     });
   });
 });

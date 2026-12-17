@@ -11,7 +11,7 @@ import { SettingRow } from './settingRow';
 import { shownView, type Wanted } from './state';
 import { useSettings, useSettingsActions, useSettingsStore } from './store';
 
-const listRows = '.setting-row, .settings-heading';
+const listRows = '.setting-row';
 
 const sectionAttribute = 'data-section';
 
@@ -159,7 +159,7 @@ export function ListView({
   return (
     <div
       ref={pane}
-      className="settings-list"
+      className={`settings-list${changedOnly ? ' changed-only' : ''}`}
       onScroll={(event) => {
         atSection(sectionAt(event.currentTarget));
         if (restoring.current === undefined) {
@@ -169,7 +169,6 @@ export function ListView({
       }}
     >
       <div className="settings-head">
-        <span />
         <span>{setting}</span>
         <span>{value}</span>
         <span>{usual}</span>
@@ -182,7 +181,6 @@ export function ListView({
       )}
       {shown.map((section) => (
         <section key={section.id} {...{ [sectionAttribute]: section.id }}>
-          <div className="settings-heading">{section.id}</div>
           {section.rows.map((row) => (
             <SettingRow key={row.path} row={row} filter={filter} />
           ))}

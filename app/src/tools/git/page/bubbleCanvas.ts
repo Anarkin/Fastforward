@@ -17,6 +17,7 @@ interface CountPlace {
 interface BubbleGeometry {
   readonly width: number;
   readonly height: number;
+  readonly radius: number;
   readonly textLeft: number;
   readonly tag: boolean;
   readonly icons: readonly IconPlace[];
@@ -76,6 +77,7 @@ function geometryOf(badge: HTMLElement): BubbleGeometry {
   return {
     width: box.width,
     height: box.height,
+    radius: parseFloat(style.borderTopLeftRadius) || 0,
     textLeft,
     font: `${style.fontStyle} ${style.fontWeight} SIZE ${style.fontFamily}`,
     spacing: parseFloat(style.letterSpacing) || 0,
@@ -167,20 +169,29 @@ function tagPath(
   width: number,
   height: number,
   scale: number,
+  radius: number,
 ): Path2D {
   const path = new Path2D();
   const x = (from: number) => left + width - from * scale;
   const y = (at: number) => top + at * scale;
   const middle = height / 2 / scale;
   const bottom = height / scale;
-  path.moveTo(left, top);
+  const r = Math.min(radius, height / 2, Math.max(0, width - 8 * scale));
+  path.moveTo(left + r, top);
   path.lineTo(x(8), y(0));
   path.quadraticCurveTo(x(7), y(0), x(6.4), y(0.8));
   path.lineTo(x(0.8), y(middle - 1));
   path.quadraticCurveTo(x(0), y(middle), x(0.8), y(middle + 1));
   path.lineTo(x(6.4), y(bottom - 0.8));
   path.quadraticCurveTo(x(7), y(bottom), x(8), y(bottom));
-  path.lineTo(left, top + height);
+  path.lineTo(left + r, top + height);
+  if (r > 0) {
+    path.arcTo(left, top + height, left, top + height - r, r);
+    path.lineTo(left, top + r);
+    path.arcTo(left, top, left + r, top, r);
+  } else {
+    path.lineTo(left, top + height);
+  }
   path.closePath();
   return path;
 }
@@ -232,15 +243,15 @@ function paintGround(
   const { x0, x1, y0, y1 } = box;
   context.save();
   if (geometry.tag) {
-    context.clip(
-      tagPath(
-        place.left * scale - tileLeft,
-        place.top * scale - tileTop,
-        bubble.width * scale,
-        geometry.height * scale,
-        scale,
-      ),
+    const path = tagPath(
+      place.left * scale - tileLeft,
+      place.top * scale - tileTop,
+      bubble.width * scale,
+      geometry.height * scale,
+      scale,
+      geometry.radius * scale,
     );
+    context.clip(path);
     const holeX = x1 - 9 * scale;
     const holeY = (y0 + y1) / 2;
     const hole = context.createRadialGradient(
@@ -256,16 +267,34 @@ function paintGround(
     hole.addColorStop(0.8, clear);
     hole.addColorStop(1, inks.ground);
     context.fillStyle = hole;
+    context.fillRect(x0, y0, x1 - x0, y1 - y0);
+    if (hairline > 0) {
+      context.strokeStyle = inks.edge;
+      context.lineWidth = 2 * hairline;
+      context.stroke(path);
+    }
   } else {
+    const width = x1 - x0;
+    const height = y1 - y0;
+    const r = Math.min(geometry.radius * scale, width / 2, height / 2);
     context.fillStyle = inks.ground;
+    context.beginPath();
+    context.roundRect(x0, y0, width, height, r);
+    context.fill();
+    if (hairline > 0) {
+      context.strokeStyle = inks.edge;
+      context.lineWidth = hairline;
+      context.beginPath();
+      context.roundRect(
+        x0 + hairline / 2,
+        y0 + hairline / 2,
+        Math.max(0, width - hairline),
+        Math.max(0, height - hairline),
+        Math.max(0, r - hairline / 2),
+      );
+      context.stroke();
+    }
   }
-  context.fillRect(x0, y0, x1 - x0, y1 - y0);
-  context.fillStyle = inks.edge;
-  const inner = y1 - y0 - 2 * hairline;
-  context.fillRect(x0, y0, x1 - x0, hairline);
-  context.fillRect(x0, y1 - hairline, x1 - x0, hairline);
-  context.fillRect(x0, y0 + hairline, hairline, inner);
-  context.fillRect(x1 - hairline, y0 + hairline, hairline, inner);
   context.restore();
 }
 

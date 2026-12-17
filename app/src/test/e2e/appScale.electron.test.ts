@@ -498,53 +498,54 @@ suite('App at a scale of 125%', () => {
       );
       const { box } = await barOf(page, '.shortcuts-pane', 'vertical');
       const corner = await pane.evaluate((element) => {
-        const window = element.closest('.shortcuts-window');
-        if (window === null) {
+        const win = element.closest('.shortcuts-window');
+        if (win === null) {
           return undefined;
         }
-        const style = getComputedStyle(window);
+        const style = getComputedStyle(win);
         const line = parseFloat(
-          getComputedStyle(window, '::after').getPropertyValue('--frame-line'),
-        );
-        const end = parseFloat(
-          getComputedStyle(element).getPropertyValue('--scrollbar-round-end'),
-        );
-        const space = parseFloat(
-          getComputedStyle(element.parentElement ?? element).paddingRight,
+          getComputedStyle(win, '::after').getPropertyValue('--frame-line'),
         );
         const edge =
-          Math.floor(line * devicePixelRatio + 0.001) / devicePixelRatio +
-          space;
-        const { right, bottom } = window.getBoundingClientRect();
-        return {
-          right,
-          bottom,
-          edge,
-          end,
-          rounded: Math.max(
-            0,
-            parseFloat(style.borderBottomRightRadius) - edge,
-          ),
-        };
+          parseFloat(style.paddingRight) +
+          parseFloat(
+            getComputedStyle(element.parentElement ?? element).paddingRight,
+          );
+        const { right, bottom } = win.getBoundingClientRect();
+        const curve = Math.max(
+          0,
+          parseFloat(style.borderBottomRightRadius) -
+            Math.floor(line * devicePixelRatio + 0.001) / devicePixelRatio,
+        );
+        return { right, bottom, edge, rounded: curve };
       });
       assert.ok(corner, 'the shortcuts are in no window');
       await page.mouse.move(2, 2);
       await onceDrawn(page);
-      const right = Math.round(corner.right * scale);
-      const bottom = Math.round(corner.bottom * scale);
-      const [within, past] = await pixelsOf(page, await page.screenshot(), [
+      const px = (value: number) => Math.round(value * scale);
+      const [right, bottom, barBottom] = [
+        px(corner.right),
+        px(corner.bottom),
+        px(box.top + box.height),
+      ];
+      const sampled = await pixelsOf(page, await page.screenshot(), [
         [right - 8, bottom - 8],
         [right - 1, bottom - 1],
+        [px(box.left - 2), barBottom - 2],
+        [px(box.left + box.width / 2), barBottom - 2],
+        [px(box.left + box.width) - 1, barBottom - 1],
       ]);
-      const seen = JSON.stringify({ box, corner, within, past });
+      const [within, past, panel, insideButton, barCorner] = sampled;
+      const seen = JSON.stringify({ box, corner, sampled });
       assert.ok(
         Math.abs(box.left + box.width - (corner.right - corner.edge)) < 1 &&
-          Math.abs(box.top + box.height - (corner.bottom - corner.edge)) < 1,
+          Math.abs(box.top + box.height - (corner.bottom - corner.edge)) < 1 &&
+          corner.rounded > 0,
         seen,
       );
-      assert.ok(corner.rounded > 0, seen);
-      assert.ok(Math.abs(corner.end - corner.rounded) < 0.01, seen);
       assert.notStrictEqual(past, within, seen);
+      assert.notStrictEqual(insideButton, panel, seen);
+      assert.strictEqual(barCorner, panel, seen);
     } finally {
       await page.keyboard.press('Escape');
       await pane.waitFor({ state: 'detached' });

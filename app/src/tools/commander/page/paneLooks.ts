@@ -14,7 +14,7 @@ import {
   shapedSample,
   textScaleOf,
 } from '../../../components/cells/page/listLooks';
-import { checkSize, checkStart, overCheckAttribute } from './lineCheck';
+import { overCheckAttribute } from './lineCheck';
 import { outlineOf, type Outline } from './rowOutline';
 
 export interface SeenInks {
@@ -39,6 +39,7 @@ export interface CheckLook {
   readonly fill: Rgba | undefined;
   readonly tick: Rgba | undefined;
   readonly thickness: number;
+  readonly radius: number;
 }
 
 interface LineInks {
@@ -72,6 +73,7 @@ export interface PaneLooks {
   readonly markTop: number;
   readonly markHeight: number;
   readonly hairline: number;
+  readonly rowRadius: number;
   readonly border: Rgba;
   readonly gitMark: ((ink: string) => string) | undefined;
   readonly gitLeft: number;
@@ -110,7 +112,7 @@ export function paneLooksOf(
       `<div class="row commander-row commander-line" data-sample><span class="commander-name" data-text></span></div>` +
       `<div class="row commander-row commander-line" data-look><span class="commander-name">a<span data-baseline></span></span><span class="commander-extension"></span><span class="commander-size counting" data-counting>1</span><span class="system-icon" data-system-icon></span></div>` +
       `<div class="row commander-row commander-line" data-git><span class="commander-name"></span><span class="commander-extension"><span class="commander-mark" data-mark></span></span></div>` +
-      `<div class="row commander-row commander-line" data-icon-row><span data-icon></span></div><span data-advance></span><span data-hairline></span><span data-border></span>`,
+      `<div class="row commander-row commander-line" data-icon-row><span data-icon></span><span data-check></span></div><span data-advance></span><span data-hairline></span><span data-border></span>`,
   );
   probe.style.left = '0';
   probe.style.top = '0';
@@ -138,6 +140,9 @@ export function paneLooksOf(
   const icon = at('[data-icon]');
   icon.style.cssText =
     'position:absolute;left:var(--commander-row-start);width:16px;height:16px';
+  const check = at('[data-check]');
+  check.style.cssText =
+    'position:absolute;left:var(--commander-check-start);width:var(--commander-check);height:var(--commander-check)';
   const iconRow = at('[data-icon-row]');
   iconRow.style.position = 'relative';
   const advance = at('[data-advance]');
@@ -188,13 +193,15 @@ export function paneLooksOf(
     iconLeft:
       icon.getBoundingClientRect().left - iconRow.getBoundingClientRect().left,
     iconSize: icon.getBoundingClientRect().width,
-    checkLeft: checkStart,
-    checkSize,
+    checkLeft:
+      check.getBoundingClientRect().left - iconRow.getBoundingClientRect().left,
+    checkSize: check.getBoundingClientRect().width,
     markInk: getComputedStyle(mark).color,
     markGround: filled(ground, layerOf(mark)),
     markTop: markBox.top - markRow.top,
     markHeight: markBox.height,
     hairline: hairline.getBoundingClientRect().height,
+    rowRadius: parseFloat(lineStyle.borderTopLeftRadius) || 0,
     border: layerOf(hairline),
     gitMark,
     gitLeft: gitBox.left - gitRow.left,
@@ -224,7 +231,8 @@ export function paneLooksOf(
               edge: filled(rowGround, parsedColor(before.borderTopColor)),
               fill: fill[3] > 0 ? filled(rowGround, fill) : undefined,
               tick: ticked ? filled(rowGround, backgroundOf(after)) : undefined,
-              thickness: parseFloat(before.borderTopWidth) || 1,
+              thickness: parseFloat(before.borderTopWidth) || 0,
+              radius: parseFloat(before.borderTopLeftRadius) || 0,
             }
           : undefined,
         icon: urlOf(style.getPropertyValue('--row-icon')),

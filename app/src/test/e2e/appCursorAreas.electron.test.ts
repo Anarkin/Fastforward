@@ -19,21 +19,38 @@ const placeIn = (area: Locator) =>
   area.evaluate((field) => {
     const cursors = document.querySelectorAll('.text-cursor');
     const box = field.getBoundingClientRect();
-    const { lineHeight, width } = getComputedStyle(field);
-    const line = (parseFloat(lineHeight) * box.width) / parseFloat(width);
-    const scrolled = field.scrollTop / parseFloat(lineHeight);
+    const style = getComputedStyle(field);
+    const borderLeft = parseFloat(style.borderLeftWidth) || 0;
+    const borderRight = parseFloat(style.borderRightWidth) || 0;
+    const borderTop = parseFloat(style.borderTopWidth) || 0;
+    const paddingLeft = parseFloat(style.paddingLeft) || 0;
+    const paddingRight = parseFloat(style.paddingRight) || 0;
+    const paddingTop = parseFloat(style.paddingTop) || 0;
+    const laidOut =
+      (parseFloat(style.width) || 0) +
+      (style.boxSizing === 'border-box'
+        ? 0
+        : borderLeft + borderRight + paddingLeft + paddingRight);
+    const scale = laidOut === 0 ? 1 : box.width / laidOut;
+    const lineHeight = parseFloat(style.lineHeight) || 0;
+    const line = lineHeight * scale;
+    const scrolled = field.scrollTop / lineHeight;
+    const contentLeft = box.left + (borderLeft + paddingLeft) * scale;
+    const contentTop = box.top + (borderTop + paddingTop) * scale;
+    const contentRight = box.right - (borderRight + paddingRight) * scale;
     const [cursor] = Array.from(cursors, (each) =>
       each.getBoundingClientRect(),
     );
     return {
       cursors: cursors.length,
-      row: cursor === undefined ? -1 : (cursor.top - box.top) / line + scrolled,
-      left: cursor === undefined ? -1 : cursor.left - box.left,
+      row:
+        cursor === undefined ? -1 : (cursor.top - contentTop) / line + scrolled,
+      left: cursor === undefined ? -1 : cursor.left - contentLeft,
       height: cursor === undefined ? -1 : cursor.height / line,
       inside:
         cursor === undefined
           ? 0
-          : Math.min(cursor.right, box.right) - cursor.left,
+          : Math.min(cursor.right, contentRight) - cursor.left,
       width: cursor?.width ?? -1,
       scrolled,
       caret: field instanceof HTMLTextAreaElement ? field.selectionStart : -1,
@@ -129,13 +146,22 @@ suite('App cursor in boxes of several lines', () => {
     await typesOver(message);
     const filled = await message.evaluate((field) => {
       const probe = document.createElement('span');
-      const { font, letterSpacing, width } = getComputedStyle(field);
+      const style = getComputedStyle(field);
+      const { font, letterSpacing, width, boxSizing } = style;
       Object.assign(probe.style, { font, letterSpacing, position: 'fixed' });
       probe.textContent = 'x'.repeat(100);
       document.body.append(probe);
       const across = probe.getBoundingClientRect().width / 100;
       probe.remove();
-      return Math.floor(parseFloat(width) / across + 0.01);
+      const contentWidth =
+        parseFloat(width) -
+        (boxSizing === 'border-box'
+          ? (parseFloat(style.paddingLeft) || 0) +
+            (parseFloat(style.paddingRight) || 0) +
+            (parseFloat(style.borderLeftWidth) || 0) +
+            (parseFloat(style.borderRightWidth) || 0)
+          : 0);
+      return Math.floor(contentWidth / across + 0.01);
     });
     await message.fill('x'.repeat(filled));
     await page.keyboard.press(endOfText);

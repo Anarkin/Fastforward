@@ -7,7 +7,6 @@ import { CloseIcon } from '../../../lib/page/icons';
 import { useModalDialog } from '../../../lib/page/modalDialog';
 import { Words } from '../../../lib/page/name';
 import { tip } from '../../../lib/page/tips';
-import { shortHash } from '../../../lib/shared/hashes';
 import { strings } from '../../../lib/shared/strings';
 import { maxStashMessage, type StashMode } from '../shared/protocol';
 import { useGit, useGitActions } from './store';
@@ -40,17 +39,7 @@ export function StashPopup() {
 
   const headCommit = repository?.headCommit;
   const inProgress = repository?.inProgress;
-  const target =
-    headCommit === undefined
-      ? { kind: 'unborn' as const }
-      : repository?.head !== undefined
-        ? { kind: 'branch' as const, name: repository.head }
-        : { kind: 'detached' as const, hash: shortHash(headCommit) };
   const stagedCount = staged?.length ?? 0;
-  const untrackedCount = useMemo(
-    () => files.filter((file) => file.status === 'U').length,
-    [files],
-  );
   const hasTrackedChanges = useMemo(
     () => stagedCount > 0 || files.some((file) => file.status !== 'U'),
     [files, stagedCount],
@@ -126,28 +115,21 @@ export function StashPopup() {
             }
           }}
         >
-          <div>
-            <Words>
-              {strings.stash.summary(target, changedCount, untrackedCount)}
-            </Words>
-          </div>
-          <div className="ref-field">
-            <label htmlFor={`${ids}message`}>{strings.stash.message}</label>
-            <input
-              id={`${ids}message`}
-              ref={field}
-              className="prompt-input"
-              placeholder={strings.stash.placeholder}
-              value={message}
-              maxLength={maxStashMessage}
-              autoComplete="off"
-              disabled={busy}
-              onChange={(event) => {
-                setMessage(event.target.value);
-                clearRefError();
-              }}
-            />
-          </div>
+          <input
+            id={`${ids}message`}
+            ref={field}
+            className="prompt-input stash-message"
+            aria-label={strings.stash.message}
+            placeholder={strings.stash.placeholder}
+            value={message}
+            maxLength={maxStashMessage}
+            autoComplete="off"
+            disabled={busy}
+            onChange={(event) => {
+              setMessage(event.target.value);
+              clearRefError();
+            }}
+          />
           <div className="ref-checks">
             <label
               className={`ref-option ${busy ? 'disabled' : ''}`}

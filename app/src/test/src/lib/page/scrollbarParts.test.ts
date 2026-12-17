@@ -186,4 +186,26 @@ suite('The parts of a scrollbar', () => {
     assert.strictEqual(Math.round(drag(217)), 1500 + 2357);
     assert.strictEqual(Math.round(drag(100 - 234)), 1500 - 4714);
   });
+
+  test('reaches the new end of a scroller that grows while the thumb is dragged, even when the thumb shrinks', () => {
+    const start = { scrollSize: 1000, clientSize: 300, scrolled: 0 };
+    const startParts = partsOf(300, 20, start);
+    assert.ok(startParts.thumb);
+    const grab = startParts.thumb.from + startParts.thumb.length / 2;
+    const drag = draggedFrom(startParts, start, grab);
+
+    const grown = { scrollSize: 5000, clientSize: 300, scrolled: 700 };
+    const grownParts = partsOf(300, 20, grown);
+    assert.ok(grownParts.thumb);
+    const bottomPointer =
+      grownParts.track.from +
+      grownParts.track.length -
+      grownParts.thumb.length / 2;
+    assert.strictEqual(
+      Math.round(drag(bottomPointer, grownParts, grown)),
+      5000 - 300,
+    );
+    const topPointer = grownParts.track.from + grownParts.thumb.length / 2;
+    assert.strictEqual(Math.round(drag(topPointer, grownParts, grown)), 0);
+  });
 });

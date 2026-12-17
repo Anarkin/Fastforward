@@ -20,12 +20,19 @@ export interface PaneLocateOptions {
   readonly tileWidth: number;
   readonly across: number;
   readonly count: number;
+  readonly check?:
+    | {
+        readonly left: number;
+        readonly top: number;
+        readonly size: number;
+      }
+    | undefined;
 }
 
 export function locateInPane(
   element: HTMLElement,
   at: Point,
-  { line, tiled, tileWidth, across, count }: PaneLocateOptions,
+  { line, tiled, tileWidth, across, count, check }: PaneLocateOptions,
 ): Located | undefined {
   return line === undefined
     ? undefined
@@ -35,13 +42,13 @@ export function locateInPane(
           width: tileWidth,
           across,
           count,
-          check: {
+          check: check ?? {
             left: tileCheckStart,
             top: tileCheckStart,
             size: tileCheckSize,
           },
         })
-      : locatedLine(element, at, line, count);
+      : locatedLine(element, at, line, count, check);
 }
 
 export function dropKeyAtPoint(

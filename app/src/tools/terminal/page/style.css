@@ -33,10 +33,6 @@
   bottom: var(--line-below, 0px);
 }
 
-.terminal-panel .scroll-proxy.vertical {
-  --scrollbar-round-end: var(--corner-round, 0px);
-}
-
 .terminal-screen canvas {
   width: calc(attr(width type(<number>)) * var(--device-pixel, 1px)) !important;
   height: calc(

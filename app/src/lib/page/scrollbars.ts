@@ -344,8 +344,11 @@ class Cover {
     }
   }
 
-  private partsIn(box: Box, scroller: Element): Parts {
-    const scrolled = scrolledOf(this.axis, scroller);
+  private partsIn(
+    box: Box,
+    scroller: Element,
+    scrolled = scrolledOf(this.axis, scroller),
+  ): Parts {
     const button = parseFloat(
       getComputedStyle(scroller).getPropertyValue('--scrollbar-size'),
     );
@@ -437,8 +440,8 @@ class Cover {
     }
     const own = this.element.getBoundingClientRect();
     this.from = this.axis === 'vertical' ? own.top : own.left;
-    const parts = this.partsIn(box, scroller);
     const scrolled = scrolledOf(this.axis, scroller);
+    const parts = this.partsIn(box, scroller, scrolled);
     const along = this.along(event);
     const part = partAt(parts, along);
     if (part === 'start' || part === 'end') {
@@ -448,12 +451,27 @@ class Cover {
       this.drag(
         scroller,
         event,
-        (pointer) => drag(this.along(pointer)),
+        (pointer) => {
+          const liveBox = barBox(this.axis, scroller) ?? box;
+          const liveScrolled = scrolledOf(this.axis, scroller);
+          return drag(
+            this.along(pointer),
+            this.partsIn(liveBox, scroller, liveScrolled),
+            liveScrolled,
+          );
+        },
         'thumb',
       );
     } else if (parts.thumb !== undefined) {
-      const jump = (pointer: { clientX: number; clientY: number }) =>
-        jumpedTo(parts, scrolled, this.along(pointer));
+      const jump = (pointer: { clientX: number; clientY: number }) => {
+        const liveBox = barBox(this.axis, scroller) ?? box;
+        const liveScrolled = scrolledOf(this.axis, scroller);
+        return jumpedTo(
+          this.partsIn(liveBox, scroller, liveScrolled),
+          liveScrolled,
+          this.along(pointer),
+        );
+      };
       scrollTo(this.axis, scroller, jump(event));
       this.drag(scroller, event, jump, 'track');
     }
@@ -520,11 +538,32 @@ class Cover {
     this.dragging = true;
     this.hold(scroller, 'thumb');
     scrollbarDrags.set(scroller, kind);
+    const sizeOf = () =>
+      this.axis === 'vertical' ? scroller.scrollHeight : scroller.scrollWidth;
+    let lastPointer = event;
+    let lastSize = sizeOf();
+    const contentObserver = new ResizeObserver(() => {
+      if (!this.dragging) {
+        return;
+      }
+      const size = sizeOf();
+      if (size !== lastSize) {
+        lastSize = size;
+        scrollTo(this.axis, scroller, scrollAt(lastPointer));
+      }
+    });
+    for (const child of scroller.children) {
+      contentObserver.observe(child);
+    }
     followDrag(
       this.element,
-      (pointer: PointerEvent) =>
-        scrollTo(this.axis, scroller, scrollAt(pointer)),
+      (pointer: PointerEvent) => {
+        lastPointer = pointer;
+        lastSize = sizeOf();
+        scrollTo(this.axis, scroller, scrollAt(pointer));
+      },
       () => {
+        contentObserver.disconnect();
         this.dragging = false;
         heldOf(this.axis, scroller)?.dragEnd();
         scrollbarDrags.delete(scroller);

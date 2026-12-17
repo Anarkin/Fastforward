@@ -14,7 +14,6 @@
 }
 
 .diff-view:not(.wrap) > .virtual-rows {
-  --scrollbar-round-end: 0px;
   height: calc(100% - var(--diff-bar-below));
 }
 
@@ -121,6 +120,7 @@
   background: var(--color-border);
   border-top: 1px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
+  border-radius: var(--radius);
 }
 
 .hunk-dots {

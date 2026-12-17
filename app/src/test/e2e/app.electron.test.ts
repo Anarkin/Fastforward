@@ -76,39 +76,33 @@ suite('App', () => {
     );
   });
 
-  test('colors the window buttons only as its own page asks, as it takes messages from no other', async () => {
-    const colored = await app.evaluate(({ BrowserWindow, ipcMain }) => {
+  test('runs window actions only as its own page asks, as it takes messages from no other', async () => {
+    const acted = await app.evaluate(({ BrowserWindow, ipcMain }) => {
       const window = BrowserWindow.getAllWindows().find((each) =>
         each.isVisible(),
       );
       if (window === undefined) {
         return undefined;
       }
-      const colors: unknown[] = [];
-      window.setTitleBarOverlay = (options) => {
-        colors.push(options.symbolColor);
+      const calls: string[] = [];
+      window.minimize = () => {
+        calls.push('minimize');
       };
       try {
-        for (const [url, color] of [
-          ['https://example.com/', '#ff0000'],
-          ['app://app/index.html', '#00ff00'],
-        ]) {
+        for (const url of ['https://example.com/', 'app://app/index.html']) {
           ipcMain.emit(
-            'windowButtonColor',
+            'windowAction',
             { sender: window.webContents, senderFrame: { url } },
-            color,
+            'minimize',
           );
         }
       } finally {
-        Reflect.deleteProperty(window, 'setTitleBarOverlay');
+        Reflect.deleteProperty(window, 'minimize');
       }
-      return colors;
+      return calls;
     });
 
-    assert.deepStrictEqual(
-      colored,
-      process.platform === 'darwin' ? [] : ['#00ff00'],
-    );
+    assert.deepStrictEqual(acted, ['minimize']);
   });
 
   test('shows About on Shift+F1, its copy button focused, closing it on Esc or Shift+F1', async () => {

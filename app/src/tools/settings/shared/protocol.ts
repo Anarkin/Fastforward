@@ -1,5 +1,4 @@
 import {
-  flag,
   json,
   tagged,
   text,
@@ -29,9 +28,7 @@ export const settingsToHostDecoder = tagged(
   'type',
   typed('change', { path: text({ max: 256 }), value: json() }),
   typed('reset', { path: text({ max: 256 }) }),
-  typed('resetAll', {}),
   typed('typing', {}),
-  typed('asking', { open: flag() }),
 );
 
 export type SettingsToHost = Decoded<typeof settingsToHostDecoder>;

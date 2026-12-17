@@ -52,7 +52,7 @@
 
 .nav-button.chip,
 .nav-button.worded {
-  padding: 0 var(--bar-space);
+  padding: 0 var(--control-padding);
 }
 
 .nav-button.chip,
@@ -94,29 +94,34 @@
   background: var(--toggle-on-background);
 }
 
-.fetch-mark,
+.status-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.status-dot.warning {
+  background: var(--color-warning-foreground);
+}
+
+.status-dot.error {
+  background: var(--color-error-foreground);
+}
+
+.status-dot.focus {
+  background: var(--color-focus);
+}
+
 .menu-mark {
   position: absolute;
   right: 4px;
   bottom: 4px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
   box-shadow: 0 0 0 1.5px var(--button-background);
 }
 
-.menu-mark {
-  background: var(--color-focus);
-}
-
-.nav-button.worded:has(> .fetch-mark) {
-  padding-right: calc(2 * var(--bar-space) + 7px);
-}
-
-.nav-button.worded > .fetch-mark {
-  top: 50%;
-  bottom: auto;
-  translate: 0 -50%;
+.nav-button.worded {
+  gap: var(--bar-space);
 }
 
 .toolbar {

@@ -1,5 +1,6 @@
 import { useWindowTitle } from './windowTitle';
 import { AppIcon } from './appIcon';
+import { WindowControls } from './windowControls';
 
 export function TitleBar({
   title,
@@ -15,6 +16,7 @@ export function TitleBar({
         <AppIcon />
         {menu}
         <span className="title-bar-text">{title}</span>
+        <WindowControls />
       </div>
     </header>
   );

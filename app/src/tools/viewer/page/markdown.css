@@ -93,14 +93,25 @@
 
 .markdown li > input[type='checkbox'],
 .markdown li > p:first-child > input[type='checkbox'] {
-  margin: 0 0.3em 0.25em -1.4em;
+  margin: 0 0.3em 0.15em -1.8em;
   vertical-align: middle;
 }
 
 .markdown blockquote {
-  padding: 0 1em;
+  position: relative;
+  padding: 0 1em 0 calc(1em + 0.25em);
   color: var(--muted-foreground);
-  border-left: 0.25em solid var(--color-border);
+}
+
+.markdown blockquote::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0.25em;
+  background: var(--color-border);
+  border-radius: var(--radius);
 }
 
 .markdown code,
@@ -124,8 +135,6 @@
 }
 
 .markdown pre {
-  --scrollbar-round-start: var(--radius);
-  --scrollbar-round-end: var(--radius);
   padding: calc(16 * var(--zoomed-pixel));
   overflow: auto;
   line-height: 1.45;
@@ -153,13 +162,53 @@
   display: block;
   max-width: 100%;
   overflow: auto;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
 .markdown th,
 .markdown td {
   padding: calc(6 * var(--zoomed-pixel)) calc(13 * var(--zoomed-pixel));
-  border: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.markdown th:first-child,
+.markdown td:first-child {
+  border-left: 1px solid var(--color-border);
+}
+
+.markdown table > thead:first-child > tr:first-child > th,
+.markdown table > thead:first-child > tr:first-child > td,
+.markdown table > tbody:first-child > tr:first-child > th,
+.markdown table > tbody:first-child > tr:first-child > td,
+.markdown table > tfoot:first-child > tr:first-child > th,
+.markdown table > tfoot:first-child > tr:first-child > td {
+  border-top: 1px solid var(--color-border);
+}
+
+.markdown table > thead:first-child > tr:first-child > :first-child,
+.markdown table > tbody:first-child > tr:first-child > :first-child,
+.markdown table > tfoot:first-child > tr:first-child > :first-child {
+  border-top-left-radius: var(--radius);
+}
+
+.markdown table > thead:first-child > tr:first-child > :last-child,
+.markdown table > tbody:first-child > tr:first-child > :last-child,
+.markdown table > tfoot:first-child > tr:first-child > :last-child {
+  border-top-right-radius: var(--radius);
+}
+
+.markdown table > thead:last-child > tr:last-child > :first-child,
+.markdown table > tbody:last-child > tr:last-child > :first-child,
+.markdown table > tfoot:last-child > tr:last-child > :first-child {
+  border-bottom-left-radius: var(--radius);
+}
+
+.markdown table > thead:last-child > tr:last-child > :last-child,
+.markdown table > tbody:last-child > tr:last-child > :last-child,
+.markdown table > tfoot:last-child > tr:last-child > :last-child {
+  border-bottom-right-radius: var(--radius);
 }
 
 .markdown b,
@@ -172,11 +221,13 @@
   margin: calc(24 * var(--zoomed-pixel)) 0;
   background: var(--color-border);
   border: 0;
+  border-radius: var(--radius);
 }
 
 .markdown img {
   max-width: 100%;
   zoom: var(--zoom, 1);
+  border-radius: var(--radius);
 }
 
 .markdown-diagram {

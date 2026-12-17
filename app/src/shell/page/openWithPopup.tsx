@@ -8,7 +8,7 @@ import { CloseIcon } from '../../lib/page/icons';
 import { useModalDialog } from '../../lib/page/modalDialog';
 import { useDialogDrag } from '../../lib/page/dialogDrag';
 import { useShell, useShellActions } from './store';
-import { NamedPath } from '../../lib/page/name';
+import { PathTitle } from '../../lib/page/pathTitle';
 import { preferredOpening } from './openWith';
 
 export function OpenWithPopup() {
@@ -69,8 +69,8 @@ export function OpenWithPopup() {
           </button>
         </div>
         <div className="open-with-body">
-          <div className="open-with-path">
-            <NamedPath path={shown.path} file={shown.facts.kind === 'file'} />
+          <div className="path-row open-with-path">
+            <PathTitle path={shown.path} file={shown.facts.kind === 'file'} />
           </div>
           <div
             ref={list}
@@ -78,7 +78,6 @@ export function OpenWithPopup() {
             role="menu"
             onKeyDown={(event) => onMenuKeyDown(event)}
           >
-            <div className="menu-separator" />
             <MenuItems items={items} scrolling={scrolling} onClose={onClose} />
           </div>
         </div>

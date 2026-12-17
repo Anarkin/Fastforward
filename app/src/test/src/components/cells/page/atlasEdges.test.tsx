@@ -479,4 +479,131 @@ suite('WebGPU atlas, surface, font, and run-text edge cases', () => {
       'switching back to a partially filled shelf must upload only the newly painted horizontal span',
     );
   });
+
+  test('flushes pending opaque shelf writes before uploading a transparent painted tile from an alpha scratch canvas and never overwrites it on later flushes', () => {
+    const contextOptions: unknown[] = [];
+    class AlphaTrackingOffscreen {
+      constructor(
+        readonly width: number,
+        readonly height: number,
+      ) {}
+      getContext(_kind: string, options?: unknown) {
+        contextOptions.push(options);
+        return {
+          textBaseline: '',
+          fillStyle: '',
+          font: '',
+          letterSpacing: '',
+          save: () => {},
+          restore: () => {},
+          beginPath: () => {},
+          rect: () => {},
+          clip: () => {},
+          translate: () => {},
+          scale: () => {},
+          fillRect: () => {},
+          fillText: () => {},
+          measureText: (text: string) => ({ width: text.length * 8 }),
+        };
+      }
+    }
+    vi.stubGlobal('OffscreenCanvas', AlphaTrackingOffscreen);
+    const uploads: {
+      readonly sourceWidth: number;
+      readonly sourceOrigin: readonly number[] | undefined;
+      readonly destOrigin: readonly number[];
+      readonly size: readonly number[];
+    }[] = [];
+    const device = fakeGpuDevice(512);
+    Reflect.set(
+      device.queue,
+      'copyExternalImageToTexture',
+      (
+        source: GPUCopyExternalImageSourceInfo,
+        dest: GPUCopyExternalImageDestInfo,
+        copySize: GPUExtent3D | Iterable<number>,
+      ) => {
+        uploads.push({
+          sourceWidth: 'width' in source.source ? source.source.width : 0,
+          sourceOrigin: Array.isArray(source.origin)
+            ? source.origin
+            : undefined,
+          destOrigin: Array.isArray(dest.origin) ? dest.origin : [0, 0],
+          size: Array.isArray(copySize) ? copySize : [0, 0],
+        });
+      },
+    );
+
+    const atlas = new RunAtlas(device, 32);
+    contextOptions.length = 0;
+
+    const firstOpaque = atlas.painted(
+      'opaque-1',
+      20,
+      'rgb(0 0 0)',
+      () => {},
+      24,
+    );
+    assert.ok(firstOpaque !== undefined);
+    assert.strictEqual(uploads.length, 0);
+
+    let paintCalls = 0;
+    const transparent = atlas.painted(
+      'alpha-tile',
+      16,
+      undefined,
+      () => {
+        paintCalls += 1;
+      },
+      24,
+    );
+    assert.ok(transparent !== undefined);
+    assert.strictEqual(paintCalls, 1);
+    assert.deepStrictEqual(contextOptions, [undefined]);
+    assert.deepStrictEqual(uploads, [
+      {
+        sourceWidth: 512,
+        sourceOrigin: [0, 0],
+        destOrigin: [0, 0],
+        size: [20, 24],
+      },
+      {
+        sourceWidth: 16,
+        sourceOrigin: undefined,
+        destOrigin: [20, 0],
+        size: [16, 24],
+      },
+    ]);
+
+    atlas.flush();
+    assert.strictEqual(uploads.length, 2);
+
+    const cached = atlas.painted(
+      'alpha-tile',
+      16,
+      undefined,
+      () => {
+        paintCalls += 1;
+      },
+      24,
+    );
+    assert.strictEqual(cached, transparent);
+    assert.strictEqual(paintCalls, 1);
+
+    const secondOpaque = atlas.painted(
+      'opaque-2',
+      24,
+      'rgb(0 0 0)',
+      () => {},
+      24,
+    );
+    assert.ok(secondOpaque !== undefined);
+    atlas.flush();
+    assert.deepStrictEqual(uploads[2], {
+      sourceWidth: 512,
+      sourceOrigin: [36, 0],
+      destOrigin: [36, 0],
+      size: [24, 24],
+    });
+  });
 });

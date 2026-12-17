@@ -13,6 +13,7 @@ export interface RecordedRow {
   readonly sign: readonly unknown[];
   readonly rects: number[];
   readonly tiles: number[];
+  readonly shapes: Shape[];
   readonly bars: RoundedShape[];
   readonly texts: SeenText[];
   readonly bubbles: BubbleHit[];
@@ -25,6 +26,7 @@ export function recordOf(sign: readonly unknown[]): RecordedRow {
     sign,
     rects: [],
     tiles: [],
+    shapes: [],
     bars: [],
     texts: [],
     bubbles: [],

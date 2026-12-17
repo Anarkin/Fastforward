@@ -235,6 +235,7 @@ export const strings = {
     otherSystem: (platform: string, release: string, arch: string) =>
       `${platform} ${release}, ${arch}`,
     address: brand.repository,
+    authorAddress: brand.authorSite,
     copy: 'Copy to the Clipboard',
     copied: 'Copied',
   },
@@ -288,6 +289,9 @@ export const strings = {
     unpin: 'Unpin',
     newTab: 'New Tab',
     newWindow: 'New Window',
+    minimize: 'Minimize',
+    maximize: 'Maximize',
+    restore: 'Restore',
     moveToNewWindow: 'Move to New Window',
     moveToWindow: 'Move to Window',
     noTabWindow: 'Window with no tab',
@@ -889,34 +893,6 @@ export const strings = {
       'Another commit was made since Amend was ticked, so nothing was amended. Tick it again to amend the latest one.',
     messageLabel: 'Commit message',
     placeholder: 'Commit message',
-    summary: (
-      target:
-        | { readonly kind: 'branch'; readonly name: string }
-        | { readonly kind: 'detached'; readonly hash: string }
-        | { readonly kind: 'unborn' },
-      merging: boolean,
-      stagedCount: number,
-      hasConflicts: boolean,
-    ): Sentence => {
-      const status = hasConflicts
-        ? 'Unresolved conflicts'
-        : stagedCount === 0
-          ? 'Nothing staged'
-          : stagedCount === 1
-            ? '1 staged file'
-            : `${stagedCount.toLocaleString()} staged files`;
-      const suffix = merging ? ' (merging)' : '';
-      switch (target.kind) {
-        case 'branch':
-          return sentence`${named(target.name)}${suffix} · ${status}`;
-        case 'detached':
-          return sentence`Detached HEAD (${hashed(target.hash)})${suffix} · ${status}`;
-        case 'unborn':
-          return `Uncommitted changes${suffix} · ${status}`;
-        default:
-          return target satisfies never;
-      }
-    },
     firstLineCount: (count: number, limit: number) => `${count} / ${limit}`,
     amendNeedsHead: 'There is no commit yet to amend',
     amendDuringMerge: 'Cannot amend during a merge',
@@ -1052,36 +1028,6 @@ export const strings = {
       }),
     noChanges: 'There are no uncommitted changes to stash',
     noStagedChanges: 'There are no staged changes to stash',
-    summary: (
-      target:
-        | { readonly kind: 'branch'; readonly name: string }
-        | { readonly kind: 'detached'; readonly hash: string }
-        | { readonly kind: 'unborn' },
-      changedCount: number,
-      untrackedCount: number,
-    ): Sentence => {
-      const filesText =
-        changedCount === 0
-          ? 'No changes'
-          : changedCount === 1
-            ? '1 changed file'
-            : `${changedCount.toLocaleString()} changed files`;
-      const extra =
-        untrackedCount > 0
-          ? ` (${untrackedCount.toLocaleString()} untracked)`
-          : '';
-      const status = `${filesText}${extra}`;
-      switch (target.kind) {
-        case 'branch':
-          return sentence`${named(target.name)} · ${status}`;
-        case 'detached':
-          return sentence`Detached HEAD (${hashed(target.hash)}) · ${status}`;
-        case 'unborn':
-          return `Uncommitted changes · ${status}`;
-        default:
-          return target satisfies never;
-      }
-    },
     autoMessage: (target: string) => `Before switching to ${target}`,
   },
   stashMenu: {
@@ -1795,8 +1741,6 @@ export const strings = {
       'Change Files works on files on disk rather than inside an archive.',
     changeFilesAsAdministrator:
       'Change Files is not available yet in a folder read as administrator.',
-    changeFolderNote: (count: number, folder: string) =>
-      `${count === 1 ? '1 item' : `${count} items`} · ${folder}`,
     changeTabs: {
       rename: 'Names',
       dates: 'Dates',
@@ -2930,7 +2874,6 @@ export const strings = {
     updater: (message: string) => `Updater: ${message}`,
     updateFailed: 'Updating failed',
     pageNotLoaded: 'The page did not finish loading',
-    coloringWindowButtonsFailed: 'Coloring the window buttons failed',
     childGone: (kind: string, reason: string, exitCode: number) =>
       `The ${kind} process is gone (${reason}, exit code ${exitCode})`,
     windowClosed: (id: string) => `Window ${id} closed`,
@@ -3444,18 +3387,9 @@ export const strings = {
     },
   },
   settingsTool: {
-    search: 'Search settings',
+    search: 'Search…',
     changedOnly: 'Changed Only',
     changedOnlyTip: 'List only the settings that differ from their default',
-    resetAll: 'Reset All',
-    resetAllTip: 'Set every setting back to its default',
-    resetAllTitle: 'Reset All Settings',
-    resetAllMessage: (count: number) =>
-      count === 1
-        ? 'Set the 1 changed setting back to its default?'
-        : `Set the ${count} changed settings back to their defaults?`,
-    resetAllLists:
-      'Bookmarks, presets and other lists kept in the settings are emptied or set back too.',
     openJson: 'Open JSON',
     openJsonTip: 'Edit the user settings file as text',
     setting: 'Setting',
@@ -3469,11 +3403,6 @@ export const strings = {
       sentence`Remove the value of ${named(name)} the settings file has wrong`,
     changed: 'Differs from the default',
     sections: 'Sections',
-    parts: {
-      general: 'general',
-      background: 'background tools',
-      tools: 'tools',
-    },
     changedCount: (changed: number, all: number) =>
       `${changed} of ${all} settings changed`,
     noMatches: 'No setting matches the search.',

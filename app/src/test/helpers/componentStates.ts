@@ -85,6 +85,8 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a moment: the slot a tab dragged in from another window takes, set only while it is over the row',
   'shell/page/tooltip.tsx tips':
     'made once: the watch of the pointer the tooltip follows, made once for the page of the window, reading the delays from the shell store as the pointer comes',
+  'shell/page/windowControls.tsx maximized':
+    'a measure: whether the window is maximized, read from the root attribute as mounted and kept current as the window changes state',
   'tools/commander/page/dropping.ts dropInto':
     'a moment: the row files dragged from another app are over, set only while they are dragged',
   'tools/editor/page/finding.ts focusAsks':

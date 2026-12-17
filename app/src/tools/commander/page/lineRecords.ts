@@ -102,7 +102,8 @@ export function lineRecordOf({
   readonly sign: string;
 }): LineRecord {
   const { runs, scale, pixelWidth } = view;
-  const paint: RowPaint = { rects: [], tiles: [] };
+  const shapes: NonNullable<RowPaint['shapes']> = [];
+  const paint: RowPaint = { rects: [], tiles: [], shapes };
   const topPixels = Math.round(top * scale);
   const heightPixels = Math.round((top + looks.height) * scale) - topPixels;
   const system = icon !== undefined && icon !== 'failed';
@@ -118,15 +119,49 @@ export function lineRecordOf({
   );
   const { ground } = inks;
   const groundCss = cssOf(ground);
-  paint.rects.push(0, topPixels, pixelWidth, heightPixels, packedOf(ground));
+  const radius = looks.rowRadius * scale;
+  const tinted =
+    ground[0] !== looks.ground[0] ||
+    ground[1] !== looks.ground[1] ||
+    ground[2] !== looks.ground[2] ||
+    ground[3] !== looks.ground[3];
+  if (radius > 0 && tinted) {
+    shapes.push({
+      kind: 'rounded',
+      x: 0,
+      y: topPixels,
+      width: pixelWidth,
+      height: heightPixels,
+      radius,
+      fill: ground,
+    });
+  } else {
+    paint.rects.push(0, topPixels, pixelWidth, heightPixels, packedOf(ground));
+  }
   if (look.classes.split(' ').includes('group-start')) {
-    paint.rects.push(
-      0,
-      topPixels,
-      pixelWidth,
-      Math.max(1, Math.round(looks.hairline * scale)),
-      packedOf(filled(ground, looks.border)),
-    );
+    const dividerHeight = Math.max(1, Math.round(looks.hairline * scale));
+    const dividerColor = filled(ground, looks.border);
+    if (radius > 0 && tinted) {
+      const inset = Math.min(Math.round(radius), Math.floor(pixelWidth / 2));
+      if (pixelWidth > 2 * inset) {
+        shapes.push({
+          kind: 'rect',
+          x: inset,
+          y: topPixels,
+          width: pixelWidth - 2 * inset,
+          height: dividerHeight,
+          fill: dividerColor,
+        });
+      }
+    } else {
+      paint.rects.push(
+        0,
+        topPixels,
+        pixelWidth,
+        dividerHeight,
+        packedOf(dividerColor),
+      );
+    }
   }
   pushOutline(
     paint.rects,
@@ -138,6 +173,8 @@ export function lineRecordOf({
       height: heightPixels,
     },
     scale,
+    shapes,
+    radius,
   );
 
   const tileAt = (
@@ -193,14 +230,14 @@ export function lineRecordOf({
   if (check !== undefined) {
     const left = Math.round(looks.checkLeft * scale);
     const size = Math.round((looks.checkLeft + looks.checkSize) * scale) - left;
-    const inset = looks.hairline - 1;
+    const checkTop = middle(size);
     const tickAt = {
-      left: (looks.checkLeft + inset) * scale - left,
-      top: ((looks.height - looks.checkSize) / 2 + inset) * scale,
-      size: (looks.checkSize - 2 * inset) * scale,
+      left: 0,
+      top: checkTop,
+      size,
     };
     tileAt(left, size, checkKey(check, size, heightPixels), (context) =>
-      drawCheck(context, check, ground, size, middle(size), scale, tickAt),
+      drawCheck(context, check, ground, size, checkTop, scale, tickAt),
     );
   }
 
@@ -351,7 +388,7 @@ export function lineRecordOf({
 }
 
 function checkKey(check: CheckLook, size: number, height: number): string {
-  return `check|${size}|${height}|${check.edge.join(',')}|${check.fill?.join(',') ?? ''}|${check.tick?.join(',') ?? ''}|${check.thickness}`;
+  return `check|${size}|${height}|${check.edge.join(',')}|${check.fill?.join(',') ?? ''}|${check.tick?.join(',') ?? ''}|${check.thickness}|${check.radius}`;
 }
 
 function drawCheck(
@@ -367,11 +404,29 @@ function drawCheck(
     readonly size: number;
   },
 ): void {
-  const edge = Math.max(1, Math.floor(check.thickness * scale + 1e-6));
-  context.fillStyle = cssOf(check.edge);
-  context.fillRect(0, top, size, size);
-  context.fillStyle = cssOf(check.fill ?? ground);
-  context.fillRect(edge, top + edge, size - 2 * edge, size - 2 * edge);
+  const r = Math.min(check.radius * scale, size / 2);
+  if (check.thickness > 0) {
+    const edge = Math.max(1, Math.floor(check.thickness * scale + 1e-6));
+    context.fillStyle = cssOf(check.edge);
+    context.beginPath();
+    context.roundRect(0, top, size, size, r);
+    context.fill();
+    context.fillStyle = cssOf(check.fill ?? ground);
+    context.beginPath();
+    context.roundRect(
+      edge,
+      top + edge,
+      size - 2 * edge,
+      size - 2 * edge,
+      Math.max(0, r - edge),
+    );
+    context.fill();
+  } else {
+    context.fillStyle = cssOf(check.fill ?? ground);
+    context.beginPath();
+    context.roundRect(0, top, size, size, r);
+    context.fill();
+  }
   if (check.tick === undefined) {
     return;
   }

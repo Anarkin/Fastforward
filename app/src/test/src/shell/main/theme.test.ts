@@ -65,7 +65,7 @@ function uses(): Set<string> {
   const names = new Set<string>();
   for (const { text } of pageFiles()) {
     for (const match of text.matchAll(
-      /var\(\s*(--(?:(?:color|font|monospace-font)-[\w-]+|line-height|monospace-line-height|tab-size|scrollbar-setting|scrollbar-marked-setting))/g,
+      /var\(\s*(--(?:(?:color|font|monospace-font)-[\w-]+|line-height|monospace-line-height|tab-size|radius-setting|scrollbar-setting|scrollbar-marked-setting))/g,
     )) {
       names.add(match[1]);
     }
@@ -124,9 +124,6 @@ suite('Theme', () => {
         '#FFE67D',
         '#FFD533',
         '#F1B927',
-      ],
-      'shell/page/windowButtons.ts': [
-        'rgba(${data[0]}, ${data[1]}, ${data[2]}, ${data[3] / 255})',
       ],
       'tools/commander/page/imageResizeCore.ts': ['#ffffff'],
     };
@@ -221,6 +218,7 @@ suite('Theme', () => {
         '  --tab-size: 4;',
         '  --scrollbar-setting: 25px;',
         '  --scrollbar-marked-setting: 36px;',
+        '  --radius-setting: 4px;',
         '  --cursor-style: bar;',
         '  --cursor-width: 3;',
         '  --cursor-blink: on;',

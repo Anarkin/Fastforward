@@ -3,11 +3,12 @@
   align-items: center;
   box-sizing: border-box;
   height: var(--diff-file-height);
-  padding: 0 var(--text-advance);
+  padding: 0 max(var(--text-advance), var(--control-padding));
   font-family: var(--font-family);
   font-size: var(--font-size);
   line-height: var(--diff-file-height);
   background: var(--color-border);
+  border-radius: var(--radius);
   user-select: none;
 }
 
@@ -21,13 +22,14 @@
 
 .file-header-end {
   position: sticky;
-  right: var(--text-advance);
+  right: max(var(--text-advance), var(--control-padding));
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--text-advance);
   margin-left: var(--text-advance);
   background: var(--color-border);
+  border-radius: 0 var(--radius) var(--radius) 0;
 }
 
 .file-header .path {

@@ -129,13 +129,18 @@ suite('Style', () => {
       bodyVariable('button-background'),
       'var(--color-border)',
     );
-    for (const bar of [
-      withClass(rendered(<TabBarShown />), 'tabs'),
-      withClass(popupOf(<ShortcutsPopupShown />), 'shortcuts-title'),
-      withClass(popupOf(<AboutPopupShown />), 'shortcuts-title'),
+    looks(withClass(rendered(<TabBarShown />), 'tabs'), {
+      background: 'var(--color-background)',
+      '--button-background': 'var(--color-background)',
+    });
+    for (const popup of [
+      popupOf(<ShortcutsPopupShown />),
+      popupOf(<AboutPopupShown />),
     ]) {
-      looks(bar, {
+      looks(withClass(popup, 'shortcuts-popup'), {
         background: 'var(--color-background)',
+      });
+      looks(withClass(popup, 'shortcuts-title'), {
         '--button-background': 'var(--color-background)',
       });
     }
@@ -210,22 +215,25 @@ suite('Style', () => {
     ] as const) {
       const mark = withClass(root, 'fetch-mark');
       looks(mark, {
-        position: 'absolute',
+        width: '7px',
+        height: '7px',
         'border-radius': '50%',
         background: `var(--color-${color}-foreground)`,
       });
-      looks(mark?.parent, { position: 'relative' });
+      looks(mark?.parent, { gap: 'var(--bar-space)' });
     }
   });
 
-  test('marks the menu button in the focus color while an update waits, as a dot like the one on the fetch button', () => {
+  test('marks the menu button in the focus color while an update waits, using the same status dot as the fetch button', () => {
     const mark = withClass(rendered(<MenuButtonShown marked />), 'menu-mark');
     const fetchMark = withClass(
       rendered(<NavButtonsShown lastFetch={{ failed: 0 }} />),
       'fetch-mark',
     );
     looks(mark, {
-      position: cascaded(fetchMark, 'position'),
+      position: 'absolute',
+      width: cascaded(fetchMark, 'width'),
+      height: cascaded(fetchMark, 'height'),
       'border-radius': cascaded(fetchMark, 'border-radius'),
       background: 'var(--color-focus)',
     });

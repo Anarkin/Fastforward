@@ -19,6 +19,7 @@ export interface Section {
   readonly id: string;
   readonly part: Part;
   readonly changed: boolean;
+  readonly matched: boolean;
   readonly rows: readonly Row[];
 }
 
@@ -45,17 +46,22 @@ export function sectionsOf(
     const id = sectionOf(setting.path);
     bySection.set(id, [...(bySection.get(id) ?? []), setting]);
   }
-  const sections = [...bySection].map(([id, all]): Section => ({
-    id,
-    part: partOf(id),
-    changed: all.some(isChanged),
-    rows: rowsOf(all).filter(
-      ({ path, settings: own }) =>
-        matchesFilter(filter, path, ...own.map((each) => each.path)) &&
-        (!changedOnly ||
-          own.some((setting) => isChanged(setting) || drafted(setting.path))),
-    ),
-  }));
+  const sections = [...bySection].map(([id, all]): Section => {
+    const found = rowsOf(all).filter(({ path, settings: own }) =>
+      matchesFilter(filter, path, ...own.map((each) => each.path)),
+    );
+    return {
+      id,
+      part: partOf(id),
+      changed: all.some(isChanged),
+      matched: found.length > 0,
+      rows: changedOnly
+        ? found.filter(({ settings: own }) =>
+            own.some((setting) => isChanged(setting) || drafted(setting.path)),
+          )
+        : found,
+    };
+  });
   const rankOf = ({ id, part }: Section) =>
     id === looseSection ? -1 : parts.indexOf(part);
   return sections.toSorted((one, other) => rankOf(one) - rankOf(other));

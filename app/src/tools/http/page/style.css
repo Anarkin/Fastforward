@@ -37,6 +37,7 @@
   gap: var(--bar-space);
   padding: 0;
   background: var(--color-border);
+  border-radius: var(--radius);
 }
 
 .http-response-bar {
@@ -62,6 +63,7 @@
   margin-top: var(--gutter-width);
   padding: 0;
   background: var(--color-border);
+  border-radius: var(--radius);
 }
 
 .http-columns > .column > .column-body,
@@ -178,9 +180,10 @@
   justify-content: space-between;
   gap: var(--bar-space);
   margin-top: var(--gutter-width);
-  padding: 0 var(--bar-space);
+  padding: 0 var(--control-padding);
   line-height: var(--row-line-height);
   background: var(--color-border);
+  border-radius: var(--radius);
 }
 
 .http-banner:has(> .nav-button) {
@@ -240,6 +243,7 @@
 .http-resp-header-row {
   padding: 0 var(--bar-edge);
   line-height: var(--row-line-height);
+  border-radius: var(--radius);
 }
 
 .http-resp-header-row:hover {

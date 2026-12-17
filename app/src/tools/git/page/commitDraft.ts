@@ -1,5 +1,3 @@
-import { shortHash } from '../../../lib/shared/hashes';
-import type { Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import { maxCommitMessage, type CommitDetails } from '../shared/protocol';
 
@@ -117,7 +115,6 @@ export function firstLineLength(text: string): number {
 }
 
 export interface CommitSummary {
-  readonly summary: Sentence;
   readonly stagedCount: number;
   readonly hasConflicts: boolean;
   readonly merging: boolean;
@@ -129,12 +126,10 @@ export interface CommitSummary {
 export function commitTargetSummary(
   info: CommitDetails | undefined,
   fallback: {
-    readonly branch: string | undefined;
     readonly headCommit: string | undefined;
     readonly stagedCount: number;
   },
 ): CommitSummary {
-  const branch = info ? info.branch : fallback.branch;
   const headCommit = info ? info.headCommit : fallback.headCommit;
   const stagedCount = info ? info.stagedCount : fallback.stagedCount;
   const hasConflicts = info?.hasConflicts ?? false;
@@ -148,14 +143,7 @@ export function commitTargetSummary(
       : headCommit === undefined
         ? strings.commit.amendNeedsHead
         : undefined;
-  const target =
-    branch !== undefined
-      ? ({ kind: 'branch', name: branch } as const)
-      : headCommit !== undefined
-        ? ({ kind: 'detached', hash: shortHash(headCommit) } as const)
-        : ({ kind: 'unborn' } as const);
   return {
-    summary: strings.commit.summary(target, merging, stagedCount, hasConflicts),
     stagedCount,
     hasConflicts,
     merging,

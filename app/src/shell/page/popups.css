@@ -34,14 +34,31 @@
   box-sizing: border-box;
   width: min(600px, 100%);
   max-height: 100%;
-  padding: var(--popup-line);
+  padding: calc(var(--popup-line) + var(--tabs-top))
+    calc(var(--popup-line) + var(--gutter-width))
+    calc(var(--popup-line) + var(--gutter-width));
   color: var(--color-foreground);
-  background: var(--color-panel-background);
+  background: var(--color-background);
   position: relative;
   border-radius: var(--radius);
   box-shadow: var(--popup-drop);
   outline: none;
   -webkit-app-region: no-drag;
+}
+
+.shortcuts-popup > div:not(.shortcuts-title),
+.shortcuts-popup > form {
+  background: var(--color-panel-background);
+}
+
+.shortcuts-popup > :nth-child(2) {
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: var(--radius);
+}
+
+.shortcuts-popup > :last-child {
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
 }
 
 .shortcuts-popup::after {
@@ -58,19 +75,18 @@
 .open-with-body {
   display: flex;
   flex-direction: column;
+  padding: var(--bar-space);
 }
 
 .open-with-path {
   min-width: 0;
-  padding: var(--bar-space) var(--bar-space) 0;
-  line-height: var(--row-line-height);
 }
 
 .menu.open-with-menu {
   position: static;
   width: auto;
   min-width: 0;
-  padding: 0 var(--bar-space) var(--bar-space);
+  padding: 0;
   background: transparent;
   border: none;
   box-shadow: none;
@@ -90,10 +106,26 @@
 
 .about-body {
   display: flex;
-  flex-direction: column;
+  justify-content: space-between;
   align-items: flex-start;
-  padding: 0 var(--bar-space) var(--bar-space);
+  gap: calc(2 * var(--row-line-height));
+  padding: var(--bar-space);
   line-height: var(--row-line-height);
+}
+
+.about-brand,
+.about-details {
+  display: flex;
+  flex-direction: column;
+}
+
+.about-brand {
+  align-items: flex-start;
+}
+
+.about-details {
+  align-items: flex-end;
+  text-align: right;
 }
 
 .about-name {
@@ -102,6 +134,10 @@
 
 .about-body a {
   color: var(--color-focus);
+}
+
+.about-details > .about-copy {
+  margin-top: var(--bar-space);
 }
 
 .confirm-body {
@@ -128,7 +164,7 @@
 .confirm-button {
   box-sizing: border-box;
   height: var(--row-line-height);
-  padding: 0 var(--bar-space);
+  padding: 0 var(--control-padding);
   line-height: var(--row-line-height);
   color: inherit;
   background: var(--color-background);
@@ -175,13 +211,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: var(--row-line-height);
+  height: var(--tab-height);
+  margin-bottom: var(--bar-space);
   padding: 0 0 0 var(--bar-space);
   line-height: var(--row-line-height);
   font-weight: bold;
   --button-background: var(--color-background);
-  background: var(--color-background);
-  border-radius: var(--radius) var(--radius) 0 0;
+  --button-size: var(--tab-height);
+}
+
+.shortcuts-title > .nav-button {
+  border-radius: var(--radius);
 }
 
 .prompt-message {
@@ -197,7 +237,7 @@
   font-size: var(--font-size);
   line-height: var(--row-line-height);
   margin: 0;
-  padding: 0;
+  padding: 0 var(--field-padding);
   color: var(--color-foreground);
   background: var(--color-background);
   border: none;
@@ -223,6 +263,7 @@
 .progress-bar-done {
   height: 100%;
   background: var(--color-focus);
+  border-radius: var(--radius);
 }
 
 .progress-counts {

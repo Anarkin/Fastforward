@@ -710,7 +710,6 @@ export function createGitStore(
         }
         const draft = commitDraftOf(state);
         const summary = commitTargetSummary(state.tab.commitInfo, {
-          branch: state.tab.repository?.head,
           headCommit: state.tab.repository?.headCommit,
           stagedCount: state.tab.staged?.length ?? 0,
         });

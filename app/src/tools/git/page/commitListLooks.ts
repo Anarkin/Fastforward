@@ -16,6 +16,7 @@ export interface Looks {
   readonly focus: Rgba;
   readonly bar: Rgba;
   readonly barRadius: number;
+  readonly rowRadius: number;
   readonly baseline: number;
   readonly ink: string;
   readonly muted: string;
@@ -98,6 +99,8 @@ export function looksOf(list: HTMLElement, scale: number): Looks {
       barColor[3] * Number(bar.opacity),
     ],
     barRadius: parseFloat(bar.borderTopLeftRadius) || 0,
+    rowRadius:
+      parseFloat(getComputedStyle(at('.commit')).borderTopLeftRadius) || 0,
     ink: subject.color,
     muted: getComputedStyle(at('.secondary .author')).color,
     markInk: getComputedStyle(marked).color,

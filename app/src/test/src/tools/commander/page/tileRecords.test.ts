@@ -14,8 +14,16 @@ import {
 interface PaintedCall {
   readonly key: string;
   readonly width: number;
+  readonly ground: string | undefined;
   readonly height: number | undefined;
   readonly fillRects: readonly (readonly [number, number, number, number])[];
+  readonly roundRects: readonly (readonly [
+    number,
+    number,
+    number,
+    number,
+    number,
+  ])[];
   readonly translates: readonly (readonly [number, number])[];
   readonly scales: readonly (readonly [number, number])[];
   readonly strokes: readonly string[];
@@ -43,11 +51,12 @@ function fakeRuns(tileHeight: number) {
     painted: (
       key: string,
       width: number,
-      _ground: string,
+      ground: string | undefined,
       paint: (context: OffscreenCanvasRenderingContext2D) => void,
       height?: number,
     ) => {
       const fillRects: [number, number, number, number][] = [];
+      const roundRects: [number, number, number, number, number][] = [];
       const translates: [number, number][] = [];
       const scales: [number, number][] = [];
       const strokes: string[] = [];
@@ -59,6 +68,12 @@ function fakeRuns(tileHeight: number) {
         lineJoin: '',
         globalAlpha: 1,
         imageSmoothingQuality: 'high',
+        beginPath: () => {},
+        fill: () => {},
+        clip: () => {},
+        roundRect: (x: number, y: number, w: number, h: number, r: number) => {
+          roundRects.push([x, y, w, h, r]);
+        },
         fillRect: (x: number, y: number, w: number, h: number) => {
           fillRects.push([x, y, w, h]);
         },
@@ -80,8 +95,10 @@ function fakeRuns(tileHeight: number) {
       paintedCalls.push({
         key,
         width,
+        ground,
         height,
         fillRects,
+        roundRects,
         translates,
         scales,
         strokes,
@@ -124,6 +141,7 @@ function fakeLooks(): PaneLooks {
     markTop: 2,
     markHeight: 16,
     hairline: 1,
+    rowRadius: 4,
     border: [80, 80, 80, 1],
     gitMark: undefined,
     gitLeft: 0,
@@ -160,6 +178,9 @@ function fakeTileLooks(
         edge: [120, 130, 140, 1],
         fill: [40, 90, 200, 1],
         tick,
+        thickness: 0,
+        radius: 4,
+        ringRadius: 5,
       },
       outline: undefined,
     }),
@@ -349,6 +370,8 @@ suite('Commander tile row records', () => {
       );
       assert.ok(checkPaint !== undefined);
       assert.ok(picturePaint !== undefined);
+      assert.strictEqual(checkPaint.ground, undefined);
+      assert.strictEqual(picturePaint.ground, 'rgb(20 24 28)');
       assert.strictEqual(picturePaint.height, 200);
       assert.strictEqual(checkPaint.height, 28);
       assert.ok(
@@ -359,12 +382,10 @@ suite('Commander tile row records', () => {
       );
       const ring = Math.max(1, Math.round(looks.hairline * scale));
       const size = Math.round(tileLooks.check.width * scale);
-      const edge = Math.max(1, Math.floor(scale + 1e-6));
       const boxSize = size + 2 * ring;
-      assert.deepStrictEqual(checkPaint.fillRects, [
-        [0, 0, boxSize, boxSize],
-        [ring, ring, size, size],
-        [ring + edge, ring + edge, size - 2 * edge, size - 2 * edge],
+      assert.deepStrictEqual(checkPaint.roundRects, [
+        [0, 0, boxSize, boxSize, 5 * scale],
+        [ring, ring, size, size, 4 * scale],
       ]);
       assert.deepStrictEqual(checkPaint.translates, [[ring, ring]]);
       assert.deepStrictEqual(checkPaint.scales, [[size / 16, size / 16]]);
@@ -405,5 +426,94 @@ suite('Commander tile row records', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  test('routes the group-start divider into shapes above a rounded tinted tile fill and keeps it in rects when square', () => {
+    const tintedGround = [40, 60, 90, 1] as const;
+    const baseLooks = fakeLooks();
+    const baseTileLooks = fakeTileLooks();
+    const tintedTileLooks: TileLooks = {
+      ...baseTileLooks,
+      inksOf: (classes, pointed, overCheck) => ({
+        ...baseTileLooks.inksOf(classes, pointed, overCheck),
+        ground: tintedGround,
+      }),
+    };
+    const tile: ShownTile = {
+      index: 0,
+      picture: undefined,
+      pictureKind: 'none',
+      look: {
+        key: 'a.png',
+        classes: 'row commander-row commander-tile group-start',
+        folder: false,
+        image: 'raster',
+        up: false,
+        counting: false,
+        nameClass: 'path-part',
+        nameColor: undefined,
+        base: 'a',
+        extension: '.png',
+        size: '1 KB',
+        date: 'today',
+        baseFound: [],
+        extensionFound: [],
+      },
+    };
+    const { runs } = fakeRuns(tintedTileLooks.height);
+    const rounded = tileRowRecordOf({
+      tiles: [tile],
+      top: 20,
+      pointed: undefined,
+      looks: baseLooks,
+      tileLooks: tintedTileLooks,
+      view: fakeView(runs, 1),
+      sign: 'rounded',
+    });
+    assert.deepStrictEqual(rounded.shapes, [
+      {
+        kind: 'rounded',
+        x: 0,
+        y: 20,
+        width: tintedTileLooks.width,
+        height: tintedTileLooks.height,
+        radius: 4,
+        fill: tintedGround,
+      },
+      {
+        kind: 'rect',
+        x: 4,
+        y: 20,
+        width: tintedTileLooks.width - 8,
+        height: 1,
+        fill: baseLooks.border,
+      },
+    ]);
+    assert.strictEqual(
+      rectsOf(rounded.rects).some(
+        (rect) => rect.color === packedOf(baseLooks.border),
+      ),
+      false,
+    );
+
+    const square = tileRowRecordOf({
+      tiles: [tile],
+      top: 20,
+      pointed: undefined,
+      looks: { ...baseLooks, rowRadius: 0 },
+      tileLooks: tintedTileLooks,
+      view: fakeView(runs, 1),
+      sign: 'square',
+    });
+    assert.deepStrictEqual(square.shapes, []);
+    assert.ok(
+      rectsOf(square.rects).some(
+        (rect) =>
+          rect.y === 20 &&
+          rect.width === tintedTileLooks.width &&
+          rect.height === 1 &&
+          rect.color === packedOf(baseLooks.border),
+      ),
+    );
   });
 });

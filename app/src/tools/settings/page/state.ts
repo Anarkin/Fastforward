@@ -10,7 +10,6 @@ export interface SettingsSource {
   readonly sent: ReadonlySet<string>;
   readonly section: string | undefined;
   readonly wanted: Wanted | undefined;
-  readonly confirming: boolean;
 }
 
 export interface SettingsActions {
@@ -18,8 +17,6 @@ export interface SettingsActions {
   readonly change: (path: string, value: unknown) => void;
   readonly draft: (path: string, value: unknown) => void;
   readonly reset: (path: string) => void;
-  readonly resetAll: () => void;
-  readonly confirm: (confirming: boolean) => void;
   readonly type: (field: string, text: string | undefined) => void;
   readonly expand: (item: string, expanded: boolean) => void;
   readonly updateView: (patch: Partial<SettingsView>) => void;
@@ -38,7 +35,6 @@ export const settingsDefaults: SettingsSource = {
   sent: new Set(),
   section: undefined,
   wanted: undefined,
-  confirming: false,
 };
 
 export function shownView({

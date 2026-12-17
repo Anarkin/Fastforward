@@ -4,7 +4,6 @@ import { setKeyPlatform } from '../../lib/shared/keymap';
 import type { ToHost, ToWebview } from '../shared/protocol';
 import { App } from './App';
 import { ErrorBoundary } from './errorBoundary';
-import { windowButtonColor } from './windowButtons';
 import { errorText, uncaughtText } from '../../lib/page/errors';
 import { installScrollbars } from '../../lib/page/scrollbars';
 import { watchScrollEnds } from './scrollEnds';
@@ -27,20 +26,6 @@ document.documentElement.dataset.platform = bridge.platform;
 setKeyPlatform(bridge.platform);
 bridge.listenMaximized((maximized) =>
   document.documentElement.toggleAttribute('data-maximized', maximized),
-);
-
-const followTheme = () =>
-  bridge.setWindowButtonColor(
-    windowButtonColor(
-      getComputedStyle(document.documentElement)
-        .getPropertyValue('--color-foreground')
-        .trim(),
-    ),
-  );
-followTheme();
-matchMedia('(prefers-color-scheme: dark)').addEventListener(
-  'change',
-  followTheme,
 );
 const post = (message: ToHost) => bridge.post(message);
 const listen = (handler: (message: ToWebview) => void) =>

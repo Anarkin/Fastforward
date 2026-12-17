@@ -16,7 +16,7 @@ import { keptBounds } from './savedBounds';
 import { windowPixels } from './windowPixels';
 import type { Place, SavedPlace } from './places';
 
-const titleBarHeight = 26;
+const titleBarHeight = 44;
 
 export function createWindow(
   saved: SavedPlace,
@@ -46,7 +46,6 @@ export function createWindow(
         dist,
         process.platform === 'win32' ? 'icon.ico' : 'icon.png',
       ),
-      titleBarOverlay: { color: '#00000000', height: titleBarHeight },
     }),
     titleBarStyle: 'hidden',
     trafficLightPosition: { x: 12, y: (titleBarHeight - 12) / 2 },

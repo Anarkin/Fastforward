@@ -4,6 +4,7 @@ import type { LastFetch } from '../shared/protocol';
 import { fetchStatus } from './fetchStatus';
 import { useGit, useGitActions } from './store';
 import { strings } from '../../../lib/shared/strings';
+import { StatusDot } from '../../../lib/page/statusDot';
 import { Toolbar } from '../../../lib/page/toolbar';
 
 const clockTick = 30_000;
@@ -58,7 +59,10 @@ export function NavButtons() {
         >
           {strings.navigation.fetchFace}
           {!fetching && (status === 'stale' || status === 'failed') && (
-            <span className={`fetch-mark ${status}`} />
+            <StatusDot
+              tone={status === 'failed' ? 'error' : 'warning'}
+              className={`fetch-mark ${status}`}
+            />
           )}
         </button>
         <button

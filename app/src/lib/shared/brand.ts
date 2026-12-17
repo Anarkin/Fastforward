@@ -18,4 +18,5 @@ export const brand = {
   id: `io.github.${owner.toLowerCase()}.${slug}`,
   repository,
   releases: `${repository}/releases`,
+  authorSite: 'https://adamlengyel.com',
 } as const;

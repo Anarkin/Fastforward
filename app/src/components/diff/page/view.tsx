@@ -62,7 +62,7 @@ import { useFoundJumps, useRevealFound } from './jumps';
 import { useLargeFileLoads } from './largeFiles';
 import { FileHeader } from './rowParts';
 import { useCodeSnap, useDiffText } from './text';
-import { useDiffFollow } from './follow';
+import { useDiffFollow, usePinnedEnd } from './follow';
 import { diffKeyDown } from './keys';
 import { useDiffCells } from './cellsShown';
 import { menuFromKeyboard } from '../../../lib/shared/keymap';
@@ -375,6 +375,14 @@ export function DiffView({
   const font = measures.text?.font ?? '';
   const spacing = measures.text?.spacing ?? 0;
   const placed = virtualizer.measurementsCache;
+  const totalHeight = virtualizer.getTotalSize() + endPadding;
+  const resizeRow = usePinnedEnd({
+    list,
+    followerRef: follower,
+    virtualizer,
+    rows,
+    totalHeight,
+  });
   const { spacer, host, selectAll, selection } = useDiffCells(list, shown, {
     rows,
     keys,
@@ -397,7 +405,7 @@ export function DiffView({
     chosen: (chosen) => setCopy(marking ? chosen : undefined),
     kept: keptPlace?.selected,
     keep: (selected) => onPlace({ selected }),
-    sized: (index, height) => virtualizer.resizeItem(index, height),
+    sized: resizeRow,
     stamp: [
       rows,
       keys,
@@ -569,7 +577,7 @@ export function DiffView({
         )}
         <SpacerRows
           spacer={spacer}
-          totalHeight={virtualizer.getTotalSize() + endPadding}
+          totalHeight={totalHeight}
           split={split}
           whole={whole}
           wordWrap={wordWrap}

@@ -178,7 +178,7 @@ suite('Modal dialogs', () => {
       );
       const first = stops[0];
       const last = stops.at(-1);
-      assert.ok(first && last && stops.length === 3);
+      assert.ok(first && last && stops.length === 4);
       dialog.focus();
       assert.strictEqual(press(dialog, true), false);
       assert.ok(document.activeElement === last);

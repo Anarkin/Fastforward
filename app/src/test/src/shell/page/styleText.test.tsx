@@ -235,7 +235,7 @@ suite('Style', () => {
     );
     looks(row, {
       height: 'var(--path-row-height)',
-      padding: '0 var(--bar-space)',
+      padding: '0 var(--control-padding)',
       'align-items': 'center',
       'box-sizing': 'border-box',
       'border-bottom': undefined,
@@ -478,7 +478,7 @@ suite('Style', () => {
     );
     for (const box of tagged(preview, 'input')) {
       looks(box, {
-        margin: '0 0.3em 0.25em -1.4em',
+        margin: '0 0.3em 0.15em -1.8em',
         'vertical-align': 'middle',
       });
     }

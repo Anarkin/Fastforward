@@ -25,6 +25,9 @@ export interface TileCheck {
   readonly edge: Rgba;
   readonly fill: Rgba;
   readonly tick: Rgba | undefined;
+  readonly thickness: number;
+  readonly radius: number;
+  readonly ringRadius: number;
 }
 
 interface TileInks {
@@ -166,6 +169,8 @@ export function tileLooksOf(
       const boxStyle = getComputedStyle(checkBox);
       const after = getComputedStyle(checkBox, '::after');
       const fill = backgroundOf(boxStyle);
+      const checkRadius =
+        parseFloat(getComputedStyle(check).borderTopLeftRadius) || 0;
       const made: TileInks = {
         ground,
         ink: style.color,
@@ -182,6 +187,9 @@ export function tileLooksOf(
                 tick: shown(after.content)
                   ? filled(ground, backgroundOf(after))
                   : undefined,
+                thickness: parseFloat(boxStyle.borderTopWidth) || 0,
+                radius: parseFloat(boxStyle.borderTopLeftRadius) || 0,
+                ringRadius: checkRadius > 0 ? checkRadius + lines.hairline : 0,
               }
             : undefined,
         outline: outlineOf(style, ground),

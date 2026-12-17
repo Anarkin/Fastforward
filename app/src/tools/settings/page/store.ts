@@ -111,7 +111,6 @@ export function createSettingsStore(
       tab: undefined,
       section: undefined,
       wanted: undefined,
-      confirming: false,
     };
     const actions: SettingsActions = {
       receive: (message) => {
@@ -224,16 +223,6 @@ export function createSettingsStore(
       reset: (path) => {
         dropDraft(path);
         post({ type: 'reset', path });
-      },
-      resetAll: () => {
-        changeView((view) => ({ ...view, drafts: {}, typed: undefined }));
-        set({ confirming: false });
-        post({ type: 'resetAll' });
-        post({ type: 'asking', open: false });
-      },
-      confirm: (confirming) => {
-        set({ confirming });
-        post({ type: 'asking', open: confirming });
       },
       type: (field, text) => {
         const from = json().decode(plain(settingOf(settingIn(field))?.value));

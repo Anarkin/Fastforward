@@ -7,12 +7,12 @@ import { strings } from '../../../lib/shared/strings';
 import type { Setting } from '../shared/protocol';
 import { ChangedMark } from './changedMark';
 import { ValueEditor } from './editors';
+import { rowPathOf } from './paths';
 import { isChanged, type Row } from './sections';
 import { shownView } from './state';
 import { useSettings, useSettingsActions } from './store';
 import { Usual } from './usual';
 import { isInlineList, itemsOf } from './values';
-import { rowPathOf } from './paths';
 
 function Problems({ setting }: { setting: Setting }) {
   const { path, problems } = setting;
@@ -119,9 +119,11 @@ export const SettingRow = memo(function SettingRow({
   const paired = settings.length > 1 ? 'setting-pair' : undefined;
   return (
     <div className="setting-row" data-setting={path}>
-      <ChangedMark changed={changed} />
       <div className="setting-name">
-        <HighlightWords text={path} filter={filter} />
+        <span className="setting-name-text">
+          <HighlightWords text={path} filter={filter} />
+        </span>
+        <ChangedMark changed={changed} />
       </div>
       <div className="setting-value">
         {wide ? (

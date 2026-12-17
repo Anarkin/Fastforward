@@ -186,18 +186,36 @@ export class ListCanvas<Row extends RowRecord> {
       return 'same';
     }
     this.last = { surface: cells, key, rows: shown.map((each) => each.row) };
+    const rowShapes: Shape[] = [];
+    const underShapes: Shape[] = [];
     for (const each of shown) {
       replay(
         each.row,
         each.pinned ? 0 : originPixels,
         each.pinned ? cells.under : cells.frame,
       );
+      if (each.row.shapes !== undefined) {
+        if (each.pinned) {
+          underShapes.push(...each.row.shapes);
+        } else {
+          for (const shape of each.row.shapes) {
+            if (shape.kind === 'rounded' || shape.kind === 'rect') {
+              rowShapes.push({ ...shape, y: shape.y - originPixels });
+            } else {
+              rowShapes.push(shape);
+            }
+          }
+        }
+      }
     }
+    const allShapes =
+      rowShapes.length === 0 ? shapes : [...rowShapes, ...shapes];
     finish(cells);
     if (runs.full) {
       if (runs.generation === this.resetGeneration) {
         runs.flush();
-        cells.shaped(shapes, shapesOrigin);
+        cells.underShaped(underShapes, 0);
+        cells.shaped(allShapes, shapesOrigin);
         cells.draw();
         runs.reset();
         this.kept = undefined;
@@ -213,7 +231,8 @@ export class ListCanvas<Row extends RowRecord> {
     }
     this.resetGeneration = -1;
     runs.flush();
-    cells.shaped(shapes, shapesOrigin);
+    cells.underShaped(underShapes, 0);
+    cells.shaped(allShapes, shapesOrigin);
     cells.draw();
     return 'drawn';
   }

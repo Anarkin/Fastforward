@@ -42,6 +42,7 @@ export interface FileListLooks {
   readonly folderNameLeft: number;
   readonly headerLeft: number;
   readonly rightPadding: number;
+  readonly rowRadius: number;
   readonly kinds: ReadonlyMap<string, string>;
   readonly markInk: string;
   readonly markGround: Rgba;
@@ -137,6 +138,7 @@ export function fileListLooksOf(
     folderNameLeft: left('[data-folder]', '.path'),
     headerLeft: left('[data-header]', '.path'),
     rightPadding: parseFloat(getComputedStyle(row).paddingRight) || 0,
+    rowRadius: parseFloat(getComputedStyle(row).borderTopLeftRadius) || 0,
     kinds: new Map(
       changeKinds.map((kind) => [
         kind,

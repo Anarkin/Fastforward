@@ -59,6 +59,7 @@
 .bars-below > .column > .column-title {
   --button-size: var(--row-line-height);
   background: var(--color-border);
+  border-radius: var(--radius);
   order: 1;
   justify-content: safe flex-end;
   gap: var(--bar-space);
@@ -131,7 +132,6 @@
 .bars-below > .column > .column-body {
   border-radius: 0;
   --line-below: 0px;
-  --corner-round: 0px;
 }
 
 [data-column-focus] {
@@ -223,7 +223,6 @@ body.resizing {
 .column-body {
   --line-right: var(--column-line, 0px);
   --line-below: var(--column-line, 0px);
-  --corner-round: max(0px, var(--radius) - var(--column-line, 0px));
 }
 
 .error-message {

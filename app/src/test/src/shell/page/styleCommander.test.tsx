@@ -6,11 +6,7 @@ import { defaultSettings } from '../../../helpers/fixtures';
 import { PathTitleShown } from '../../../helpers/styleFixtures';
 import { css, bodyVariable, compact, looks, after } from './stylesheetFixtures';
 import { createElement } from 'react';
-import {
-  checkSize,
-  checkStart,
-  overCheckAttribute,
-} from '../../../../tools/commander/page/lineCheck';
+import { overCheckAttribute } from '../../../../tools/commander/page/lineCheck';
 import {
   rendered,
   withClass,
@@ -21,13 +17,18 @@ import {
 function CommanderItem({
   className,
   paneClassName = '',
+  overBox = false,
 }: {
   readonly className: string;
   readonly paneClassName?: string;
+  readonly overBox?: boolean;
 }) {
   return (
     <div className={`commander ${paneClassName}`}>
-      <div className={`row commander-row ${className}`}>
+      <div
+        className={`row commander-row ${className}`}
+        {...(overBox ? { [overCheckAttribute]: '' } : {})}
+      >
         <span className="commander-check">
           <span className="check-box" />
         </span>
@@ -87,10 +88,9 @@ const before = { pseudoElement: '::before' };
 
 function lineBox(row: MarkupElement) {
   const box = before;
-  const edge = cascaded(row, 'border-color', box);
   return {
     box: cascaded(row, 'content', box),
-    edge: edge ?? cascaded(row, 'border', box)?.replace(/^1px solid /, ''),
+    border: cascaded(row, 'border', box),
     filled: cascaded(row, 'background', box),
     check: cascaded(row, 'content', after),
   };
@@ -114,10 +114,13 @@ function pathColors(pathTitle: React.ReactElement): (string | undefined)[] {
   ];
 }
 
-const parts = (className: string, pointed = false) => {
+const parts = (className: string, pointed = false, overBox = false) => {
   const item = withClass(
     rendered(
-      <CommanderItem className={`${className}${pointed ? ' pointed' : ''}`} />,
+      <CommanderItem
+        className={`${className}${pointed ? ' pointed' : ''}`}
+        overBox={overBox}
+      />,
     ),
     'commander-row',
   );
@@ -125,9 +128,8 @@ const parts = (className: string, pointed = false) => {
   const box = withClass(item, 'check-box');
   return {
     box: cascaded(withClass(item, 'commander-check'), 'visibility', states),
-    frame: ['background', 'border-color'].map((property) =>
-      cascaded(box, property, states),
-    ),
+    filled: cascaded(box, 'background', states),
+    border: cascaded(box, 'border', states),
     check: cascaded(box, 'content', {
       ...states,
       pseudoElement: '::after',
@@ -411,8 +413,9 @@ suite('Style', () => {
   test('leaves room before the icon of every row of the commander, and of its header, for the box of a mark, so nothing moves as the first file is marked, and draws the box of a row there without an element of its own, where a click is taken for one on it', () => {
     const commander = rendered(<div className="commander" />);
     looks(commander, {
-      '--commander-check': `${checkSize}px`,
-      '--commander-check-start': `${checkStart}px`,
+      '--commander-check': 'calc(var(--commander-row-height) - 2px)',
+      '--commander-check-start':
+        'calc( (var(--commander-row-height) - var(--commander-check)) / 2 )',
     });
     assert.strictEqual(
       compact(cascaded(commander, '--commander-row-start')),
@@ -426,19 +429,9 @@ suite('Style', () => {
       width: 'var(--commander-check)',
       height: 'var(--commander-check)',
     };
-    looks(lineRow('pointed'), place, before);
+    looks(lineRow('pointed', true), place, before);
     looks(lineRow('marked'), place, before);
-    looks(
-      lineRow('marked'),
-      {
-        position: 'absolute',
-        top: 'calc( (var(--commander-row-height) - var(--commander-check)) / 2 + var(--hairline) - 1px )',
-        left: 'calc(var(--commander-check-start) + var(--hairline) - 1px)',
-        width: 'calc(var(--commander-check) - 2 * var(--hairline) + 2px)',
-        height: 'calc(var(--commander-check) - 2 * var(--hairline) + 2px)',
-      },
-      after,
-    );
+    looks(lineRow('marked'), place, after);
     looks(
       withClass(
         withClass(
@@ -451,60 +444,77 @@ suite('Style', () => {
     );
   });
 
-  test('shows the box of a mark of the commander empty under the pointer, its edge in the color of the text once the pointer is over the box itself, and checked once the file is marked, filled in the color of the text with the check in the color of the panel, and none otherwise, nor for the parent folder', () => {
+  test('shows an unchecked commander box only while the pointer is over the checkbox itself, and shows a marked box in the focus color with its check in focus-foreground, never on the parent folder', () => {
+    const hoveredCheck =
+      'color-mix( in srgb, var(--color-focus) var(--color-focus-hover), var(--color-border) )';
     assert.deepStrictEqual(lineBox(lineRow('')), {
       box: undefined,
-      edge: undefined,
+      border: undefined,
       filled: undefined,
       check: undefined,
     });
     assert.deepStrictEqual(lineBox(lineRow('pointed')), {
-      box: "''",
-      edge: 'var(--muted-foreground)',
+      box: undefined,
+      border: undefined,
       filled: undefined,
       check: undefined,
     });
     assert.deepStrictEqual(lineBox(lineRow('pointed', true)), {
       box: "''",
-      edge: 'var(--color-foreground)',
-      filled: undefined,
+      border: 'none',
+      filled: hoveredCheck,
       check: undefined,
     });
     assert.deepStrictEqual(lineBox(lineRow('marked')), {
       box: "''",
-      edge: 'var(--color-foreground)',
-      filled: 'var(--color-foreground)',
+      border: 'none',
+      filled: 'var(--color-focus)',
       check: "''",
     });
-    assert.deepStrictEqual(lineBox(lineRow('up pointed')), {
+    assert.deepStrictEqual(lineBox(lineRow('marked pointed', true)), {
+      box: "''",
+      border: 'none',
+      filled: 'var(--color-focus)',
+      check: "''",
+    });
+    assert.deepStrictEqual(lineBox(lineRow('up pointed', true)), {
       box: undefined,
-      edge: undefined,
+      border: undefined,
       filled: undefined,
       check: undefined,
     });
     looks(
       lineRow('marked'),
-      { background: 'var(--color-panel-background)' },
+      { background: 'var(--color-focus-foreground)' },
       after,
     );
     assert.deepStrictEqual(parts('commander-tile'), {
       box: 'hidden',
-      frame: ['var(--color-panel-background)', 'var(--muted-foreground)'],
+      filled: 'var(--color-border)',
+      border: 'none',
       check: undefined,
     });
     assert.deepStrictEqual(parts('commander-tile', true), {
+      box: 'hidden',
+      filled: 'var(--color-border)',
+      border: 'none',
+      check: undefined,
+    });
+    assert.deepStrictEqual(parts('commander-tile', true, true), {
       box: 'visible',
-      frame: ['var(--color-panel-background)', 'var(--muted-foreground)'],
+      filled: hoveredCheck,
+      border: 'none',
       check: undefined,
     });
     assert.deepStrictEqual(parts('commander-tile marked'), {
       box: 'visible',
-      frame: ['var(--color-foreground)', 'var(--color-foreground)'],
+      filled: 'var(--color-focus)',
+      border: 'none',
       check: "''",
     });
   });
 
-  test('draws a check box of a dialog or of a Markdown task as the commander draws its own, a frame in the muted color filled in the color of the text with the check in the color of the panel once checked, rather than as the browser does', () => {
+  test('draws a check box of a dialog or of a Markdown task as the commander draws its own, borderless in the border color unchecked and filled in the focus color with the check in focus-foreground once checked, rather than as the browser does', () => {
     const own = withClass(
       rendered(<CommanderItem className="commander-line marked" />),
       'commander-row',
@@ -514,23 +524,16 @@ suite('Style', () => {
     }
     looks(checkBox(false), {
       appearance: 'none',
-      'border-color': cascaded(
-        withClass(
-          withClass(
-            rendered(<CommanderItem className="commander-line" />),
-            'commander-row',
-          ),
-          'check-box',
-        ),
-        'border-color',
-      ),
+      border: 'none',
+      background: 'var(--color-border)',
       'border-radius': cascaded(withClass(own, 'check-box'), 'border-radius'),
       width: 'var(--check-size)',
+      height: 'var(--check-size)',
       margin: '0',
     });
     looks(checkBox(true), {
       background: cascaded(withClass(own, 'check-box'), 'background'),
-      'border-color': cascaded(withClass(own, 'check-box'), 'border-color'),
+      border: 'none',
     });
     looks(checkBox(true), { content: "''" }, after);
     looks(checkBox(false), { content: undefined }, after);
@@ -541,33 +544,27 @@ suite('Style', () => {
         property,
       );
     }
-    const row = lineRow('pointed');
-    assert.strictEqual(
-      cascaded(row, 'border', before),
-      ['border-width', 'border-style', 'border-color']
-        .map((property) => cascaded(checkBox(false), property))
-        .join(' '),
-    );
+    const row = lineRow('pointed', true);
     looks(
       row,
-      { 'border-radius': cascaded(checkBox(false), 'border-radius') },
+      {
+        border: cascaded(checkBox(false), 'border'),
+        'border-radius': cascaded(checkBox(false), 'border-radius'),
+      },
       before,
     );
     looks(
       lineRow('marked'),
       {
         background: cascaded(checkBox(true), 'background'),
-        'border-color': cascaded(checkBox(true), 'border-color'),
+        border: cascaded(checkBox(true), 'border'),
       },
       before,
     );
-    for (const property of ['background', 'mask']) {
-      assert.strictEqual(
-        cascaded(lineRow('marked'), property, after),
-        cascaded(checkBox(true), property, after),
-        property,
-      );
-    }
+    assert.strictEqual(
+      cascaded(lineRow('marked'), 'background', after),
+      cascaded(checkBox(true), 'background', after),
+    );
   });
 
   test('washes a marked row of the commander light gray, the text mixed into the panel by the share the theme gives marked files, under the tint of the pointer or of the selection as any row, and keeps the wash where a side without focus drops the tint of its selection; a row of the details fills alike under its icon, whatever is pointed at, selected or marked, so its icon shows in every one of them', () => {
@@ -627,13 +624,13 @@ suite('Style', () => {
     looks(withClass(tile, 'commander-check'), {
       top: '4px',
       left: '4px',
-      width: '16px',
-      height: '16px',
+      width: 'var(--check-size)',
+      height: 'var(--check-size)',
       'border-radius': 'var(--radius)',
       'box-shadow': '0 0 0 var(--hairline) var(--color-panel-background)',
     });
     looks(withClass(tile, 'check-box'), {
-      background: 'var(--color-panel-background)',
+      background: 'var(--color-border)',
       'border-radius': 'var(--radius)',
     });
     looks(
@@ -645,7 +642,7 @@ suite('Style', () => {
         'check-box',
       ),
       {
-        background: 'var(--color-foreground)',
+        background: 'var(--color-focus)',
       },
     );
   });
@@ -699,7 +696,7 @@ suite('Style', () => {
     looks(withClass(line, 'commander-path'), {
       display: 'flex',
       height: 'var(--path-row-height)',
-      padding: '0 var(--bar-space)',
+      padding: '0 var(--control-padding)',
       'grid-template-columns': undefined,
       'border-bottom': undefined,
     });

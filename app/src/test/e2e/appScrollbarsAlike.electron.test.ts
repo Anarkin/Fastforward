@@ -577,45 +577,43 @@ suite('App scrollbars alike', () => {
     );
   });
 
-  test('ends the scrollbar of a preview of Markdown square against the bar below it once the app has a radius, the ends of the scrollbar below a block of code inside it as the block itself is rounded, and leaves those of the scrollbar below a table inside it square, as what scrolls inside a rounded scrollbar took its rounding over', async () => {
+  test('rounds the corners of Markdown code blocks and table cells by the app radius while keeping their scrollbars functional', async () => {
     await roundedApp(page);
     await page.locator('.tabs .tab').nth(previews.Markdown.tab).click();
-    const code = page.locator('.viewer .markdown pre').first();
-    await code.waitFor();
-    const rounded = (selector: string) =>
-      page
-        .locator(selector)
-        .first()
-        .evaluate((scroller) => ({
-          scrolls:
-            scroller.scrollWidth > scroller.clientWidth ||
-            scroller.scrollHeight > scroller.clientHeight,
-          round: parseFloat(
-            getComputedStyle(scroller).getPropertyValue(
-              '--scrollbar-round-end',
-            ),
-          ),
-          corner: parseFloat(
-            getComputedStyle(scroller).borderBottomRightRadius,
-          ),
-        }));
-    const preview = await rounded(previews.Markdown.vertical);
-    const block = await rounded('.viewer .markdown pre');
-    assert.deepStrictEqual(
-      {
-        preview: { scrolls: preview.scrolls, round: preview.round > 0 },
-        code: {
-          scrolls: block.scrolls,
-          round: block.round > 0 && block.round === block.corner,
-        },
-        table: await rounded('.viewer .markdown table'),
-      },
-      {
-        preview: { scrolls: true, round: false },
-        code: { scrolls: true, round: true },
-        table: { scrolls: true, round: 0, corner: 0 },
-      },
-    );
+    await page.locator('.viewer .markdown pre').first().waitFor();
+    const got = await page.evaluate((vertical) => {
+      const preview = document.querySelector(vertical);
+      const block = document.querySelector('.viewer .markdown pre');
+      const table = document.querySelector('.viewer .markdown table');
+      const top = table?.querySelector(
+        'thead:first-child > tr:first-child, tbody:first-child > tr:first-child',
+      );
+      const bottom = table?.querySelector(
+        'tfoot:last-child > tr:last-child, tbody:last-child > tr:last-child, thead:last-child > tr:last-child',
+      );
+      return [
+        ...[preview, block, table].map(
+          (el) =>
+            el !== null &&
+            (el.scrollWidth > el.clientWidth ||
+              el.scrollHeight > el.clientHeight),
+        ),
+        block
+          ? parseFloat(getComputedStyle(block).borderBottomRightRadius)
+          : -1,
+        (
+          [
+            [top?.firstElementChild, 'border-top-left-radius'],
+            [top?.lastElementChild, 'border-top-right-radius'],
+            [bottom?.firstElementChild, 'border-bottom-left-radius'],
+            [bottom?.lastElementChild, 'border-bottom-right-radius'],
+          ] as const
+        ).map(([el, side]) =>
+          el ? parseFloat(getComputedStyle(el).getPropertyValue(side)) : -1,
+        ),
+      ];
+    }, previews.Markdown.vertical);
+    assert.deepStrictEqual(got, [true, true, true, 6, [6, 6, 6, 6]]);
   });
 
   test('gives everything that scrolls, in every tab, in the shortcuts, in a menu and in the search of the commits, the one scrollbar as wide as the settings say, so nothing that scrolls anywhere draws another', async () => {

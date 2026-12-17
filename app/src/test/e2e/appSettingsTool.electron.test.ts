@@ -12,12 +12,9 @@ const { settingsTool: words } = strings;
 
 const oneLine = [
   '.settings-head',
-  '.settings-heading',
-  '.settings-nav-heading',
   '.settings-bar .search-box',
   '.settings-page .nav-button',
   '.settings-page .setting-row input:not([type="checkbox"])',
-  '.setting-mark',
   '.setting-flag',
   '.setting-swatch',
   '.setting-expand',
@@ -70,9 +67,8 @@ suite('App settings tool', () => {
       await writeWhole(settingsFile, '{}');
       await waitFor(
         async () =>
-          (await page
-            .locator('.setting-row > .setting-mark.changed')
-            .count()) === 0,
+          (await page.locator('.setting-row .setting-mark.changed').count()) ===
+          0,
         'every setting back at its default',
       );
     }

@@ -89,8 +89,7 @@ struct Placed {
 }
 
 @fragment fn copied(tile: Placed) -> @location(0) vec4f {
-  let drawn = textureLoad(tiles, vec2<i32>(tile.texel), 0).rgb;
-  return vec4f(drawn, 1.0);
+  return textureLoad(tiles, vec2<i32>(tile.texel), 0);
 }`;
 
 const overShader = `
@@ -154,6 +153,12 @@ const takenFrom: GPUBlendComponent = {
   operation: 'reverse-subtract',
   srcFactor: 'one',
   dstFactor: 'one',
+};
+
+const alphaOver: GPUBlendComponent = {
+  operation: 'add',
+  srcFactor: 'src-alpha',
+  dstFactor: 'one-minus-src-alpha',
 };
 
 const kept: GPUBlendComponent = {
@@ -262,7 +267,7 @@ class CellDrawing {
       fragment: {
         module: tileModule,
         entryPoint: 'copied',
-        targets: [{ format }],
+        targets: [{ format, blend: { color: alphaOver, alpha: kept } }],
       },
     });
   }
@@ -338,6 +343,7 @@ export class CellSurface {
   private textured:
     { readonly texture: GPUTexture; readonly group: GPUBindGroup } | undefined;
   private shapeLayer: ShapeLayer | undefined;
+  private underShapeLayer: ShapeLayer | undefined;
   private ground: Rgba = [0, 0, 0, 1];
 
   constructor(
@@ -454,6 +460,19 @@ export class CellSurface {
     );
   }
 
+  underShaped(shapes: readonly Shape[], origin: number): void {
+    if (shapes.length === 0 && this.underShapeLayer === undefined) {
+      return;
+    }
+    this.underShapeLayer ??= new ShapeLayer(this.device);
+    this.underShapeLayer.written(
+      shapes,
+      this.canvas.width,
+      this.canvas.height,
+      origin,
+    );
+  }
+
   grounded(ground: Rgba): void {
     this.ground = ground;
     this.canvas.style.background = cssOf(ground);
@@ -560,6 +579,7 @@ export class CellSurface {
       );
       pass.draw(underRectsCount * cornersOfEach);
     }
+    this.underShapeLayer?.encoded(pass);
     const scissor = scissorOf(clip, clipTop, canvas.width, canvas.height);
     const cut = scissor !== undefined;
     if (cut) {
@@ -615,6 +635,7 @@ export class CellSurface {
     this.underRects?.buffer.destroy();
     this.underTiles?.buffer.destroy();
     this.shapeLayer?.dispose();
+    this.underShapeLayer?.dispose();
     this.view.destroy();
     this.context.unconfigure();
   }

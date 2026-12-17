@@ -7,8 +7,8 @@
 
 .menu-button-trigger.labelled {
   width: auto;
-  gap: 2px;
-  padding: 0 var(--bar-space);
+  gap: var(--bar-space);
+  padding: 0 var(--control-padding);
 }
 
 .menu-button-label {
@@ -19,13 +19,13 @@
 
 .menu-button-trigger.arrowed {
   width: var(--arrowed-button-width);
-  gap: 2px;
+  gap: var(--bar-space);
 }
 
 .menu-button-trigger.labelled .dropdown-icon,
 .menu-button-trigger.arrowed .dropdown-icon {
   flex: none;
-  width: 12px;
+  width: 6px;
   height: 12px;
 }
 
@@ -49,12 +49,10 @@
   scroll-padding-top: var(--menu-padding);
   color: var(--color-foreground);
   background: var(--color-panel-background);
-  border-radius: var(--radius);
   --popup-line: var(--popup-edge);
+  border-radius: var(--radius);
   border: var(--popup-line) solid var(--popup-edge-color);
   box-shadow: var(--popup-drop);
-  --scrollbar-round-start: max(0px, var(--radius) - var(--popup-line, 0px));
-  --scrollbar-round-end: max(0px, var(--radius) - var(--popup-line, 0px));
   -webkit-app-region: no-drag;
 }
 

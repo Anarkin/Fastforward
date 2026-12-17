@@ -99,7 +99,9 @@ suite('Style', () => {
       withClass(tabbed(<NavButtonsShown />), 'nav-button'),
       withClass(about, 'about-copy'),
       withClass(about, 'nav-button'),
-      about.children[1]?.children.find((child) => child.tag === 'a'),
+      withClass(about, 'about-brand')?.children.find(
+        (child) => child.tag === 'a',
+      ),
     ]) {
       looks(control, ring, control === undefined ? {} : { focus: control });
     }
@@ -186,17 +188,11 @@ suite('Style', () => {
     const rules = stylesheet().replace(/\s+/g, ' ');
     assert.doesNotMatch(rules, /--color-scrollbar/);
     for (const rule of [
-      '::-webkit-scrollbar { width: var(--scrollbar-across); height: var(--scrollbar-size); background: var(--scrollbar-track-background); }',
-      "@property --scrollbar-round-start { syntax: '<length>'; inherits: false; initial-value: 0px; }",
-      "@property --scrollbar-round-end { syntax: '<length>'; inherits: false; initial-value: 0px; }",
-      '::-webkit-scrollbar, ::-webkit-scrollbar-button { --scrollbar-round-start: inherit; --scrollbar-round-end: inherit; }',
-      '::-webkit-scrollbar:vertical { border-radius: 0 var(--scrollbar-round-start, 0px) var(--scrollbar-round-end, 0px) 0; }',
-      '::-webkit-scrollbar:horizontal { border-radius: 0 0 var(--scrollbar-round-end, 0px) var(--scrollbar-round-start, 0px); }',
-      '::-webkit-scrollbar:vertical:corner-present, ::-webkit-scrollbar:horizontal:corner-present, ::-webkit-scrollbar-button:vertical:end:increment:corner-present, ::-webkit-scrollbar-button:horizontal:end:increment:corner-present { border-bottom-right-radius: 0; }',
-      '::-webkit-scrollbar-corner { background: var(--scrollbar-track-background); }',
-      '::-webkit-scrollbar-thumb { min-width: var(--scrollbar-thumb-least); min-height: var(--scrollbar-thumb-least); background: var(--scrollbar-background); }',
+      '::-webkit-scrollbar { width: var(--scrollbar-across); height: var(--scrollbar-size); background: var(--scrollbar-track-background); border-radius: var(--radius); }',
+      '::-webkit-scrollbar-corner { background: var(--scrollbar-track-background); border-bottom-right-radius: var(--radius); }',
+      '::-webkit-scrollbar-thumb { min-width: var(--scrollbar-thumb-least); min-height: var(--scrollbar-thumb-least); background: var(--scrollbar-background); border-radius: var(--radius); }',
       '::-webkit-scrollbar-button { display: none; }',
-      '::-webkit-scrollbar-button:start:decrement, ::-webkit-scrollbar-button:end:increment { display: block; width: var(--scrollbar-size); height: var(--scrollbar-size); background: var(--scrollbar-background) no-repeat var(--scrollbar-arrow-across) var(--scrollbar-arrow-along) / var(--scrollbar-arrow) calc(var(--scrollbar-arrow) / 2); }',
+      '::-webkit-scrollbar-button:start:decrement, ::-webkit-scrollbar-button:end:increment { display: block; width: var(--scrollbar-size); height: var(--scrollbar-size); background: var(--scrollbar-background) no-repeat var(--scrollbar-arrow-across) var(--scrollbar-arrow-along) / var(--scrollbar-arrow) calc(var(--scrollbar-arrow) / 2); border-radius: var(--radius); }',
       '::-webkit-scrollbar-button:vertical:start:decrement, ::-webkit-scrollbar-button:vertical:end:increment { width: var(--scrollbar-across); background-position-x: round( calc((var(--scrollbar-across) - var(--scrollbar-arrow)) / 2), var(--device-pixel, 1px) ); }',
       "::-webkit-scrollbar-button:start:decrement:disabled, ::-webkit-scrollbar-button:end:increment:disabled, :not( [data-scrolled-vertical] )::-webkit-scrollbar-button:vertical:start:decrement, [data-scrolled-vertical='end']::-webkit-scrollbar-button:vertical:end:increment, :not( [data-scrolled-horizontal] )::-webkit-scrollbar-button:horizontal:start:decrement, [data-scrolled-horizontal='end']::-webkit-scrollbar-button:horizontal:end:increment { --scrollbar-arrow-color: var(--muted-foreground); background-color: var(--scrollbar-track-background); }",
       "[data-scrollbar-hover='vertical-thumb']::-webkit-scrollbar-thumb:vertical, [data-scrollbar-hover='horizontal-thumb']::-webkit-scrollbar-thumb:horizontal { background: var(--scrollbar-hover-background); }",
@@ -235,7 +231,7 @@ suite('Style', () => {
       width: 'var(--scrollbar-across)',
       height: 'var(--scrollbar-size)',
       background: 'var(--scrollbar-track-background)',
-      'border-bottom-right-radius': 'var(--corner-round, 0px)',
+      'border-bottom-right-radius': 'var(--radius)',
       'pointer-events': 'none',
     };
     const none = { background: undefined, width: undefined };
@@ -337,8 +333,6 @@ suite('Style', () => {
     );
     looks(code, {
       'border-radius': 'var(--radius)',
-      '--scrollbar-round-start': 'var(--radius)',
-      '--scrollbar-round-end': 'var(--radius)',
     });
   });
 
@@ -377,26 +371,14 @@ suite('Style', () => {
   test('names the buttons of a scrollbar by where they stand and which way they move, the one before the track that moves back and the one after it that moves on, never as a single or a double button, which the browser matches only where the scrollbars of the system have buttons, so macOS, whose own have none, drew no button at all', () => {
     const rules = stylesheet().replace(/\s+/g, ' ');
     assert.doesNotMatch(rules, /:single-button|:double-button/);
-    for (const [axis, start, end] of [
-      ['vertical', 'top-right', 'bottom-right'],
-      ['horizontal', 'bottom-left', 'bottom-right'],
-    ]) {
-      for (const [button, corner, round] of [
-        ['start:decrement', start, 'start'],
-        ['end:increment', end, 'end'],
-      ]) {
+    for (const axis of ['vertical', 'horizontal']) {
+      for (const button of ['start:decrement', 'end:increment']) {
         assert.match(
           rules,
           new RegExp(
             `::-webkit-scrollbar-button:${axis}:${button} \\{ background-image: conic-gradient\\(`,
           ),
           `${axis} ${button}`,
-        );
-        assert.ok(
-          rules.includes(
-            `::-webkit-scrollbar-button:${axis}:${button} { border-${corner}-radius: var(--scrollbar-round-${round}, 0px); }`,
-          ),
-          `${axis} ${button} rounded`,
         );
       }
     }

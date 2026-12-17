@@ -13,11 +13,7 @@
       100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) +
         var(--gutter-width)
     )
-    0
-    calc(
-      env(titlebar-area-x, 0px) + var(--app-icon-margin) -
-        var(--app-icon-padding)
-    );
+    0 calc(env(titlebar-area-x, 0px) + var(--app-icon-margin));
   --button-background: var(--color-background);
   background: var(--color-background);
   -webkit-app-region: drag;
@@ -55,9 +51,6 @@
 .tabs > .menu-button {
   align-self: flex-end;
   height: var(--tab-height);
-  margin-right: calc(
-    var(--app-icon-padding) + var(--app-icon-size) - var(--tab-height)
-  );
   margin-bottom: var(--bar-space);
 }
 
@@ -125,9 +118,9 @@
   height: var(--tab-height);
   flex-shrink: 1;
   min-width: calc(
-    var(--bar-space) + 16px + 2ch + 3 * var(--bar-space) + var(--tab-height)
+    var(--app-icon-padding) + 16px + 2ch + 2 * var(--space) + var(--tab-height)
   );
-  padding: 0 var(--bar-space);
+  padding: 0 var(--app-icon-padding);
   border-radius: var(--radius);
   transition: transform 0.15s ease-out;
 }
@@ -141,8 +134,8 @@
 
 .tabs .tab.pinned .tab-unsaved {
   position: absolute;
-  top: 0;
-  right: 2px;
+  top: 2px;
+  right: 4px;
   margin-left: 0;
   line-height: 1;
 }
@@ -205,10 +198,11 @@
   from {
     width: 200px;
     min-width: calc(
-      var(--bar-space) + 16px + 2ch + 3 * var(--bar-space) + var(--tab-height)
+      var(--app-icon-padding) + 16px + 2ch + 2 * var(--space) +
+        var(--tab-height)
     );
     padding-right: 0;
-    padding-left: var(--bar-space);
+    padding-left: var(--app-icon-padding);
     flex-shrink: 1;
   }
 }
@@ -331,8 +325,11 @@
 }
 
 .tabs .tab-close {
+  width: var(--tab-height);
+  height: var(--tab-height);
   margin-left: auto;
-  margin-right: calc(-1 * var(--bar-space));
+  margin-right: calc(-1 * var(--app-icon-padding));
+  border-radius: var(--radius);
   -webkit-app-region: no-drag;
 }
 
@@ -361,7 +358,7 @@
 .worktrees .tab {
   box-sizing: border-box;
   height: var(--row-line-height);
-  padding: 0 var(--bar-space);
+  padding: 0 var(--control-padding);
   background: var(--color-border);
 }
 
@@ -382,7 +379,38 @@
 }
 
 .tabs .tab.active {
-  background: var(--toggle-on-background);
+  height: calc(var(--tab-height) + var(--bar-space));
+  margin-bottom: 0;
+  padding-bottom: var(--bar-space);
+  background: var(--color-panel-background);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.tabs .tab.active::after {
+  --flare: round(
+    min(var(--radius), var(--bar-space), var(--tab-list-gap)),
+    var(--device-pixel, 1px)
+  );
+  --flare-aa: calc(0.5 * var(--device-pixel, 1px));
+  top: auto;
+  bottom: 0;
+  left: calc(-1 * var(--flare));
+  right: calc(-1 * var(--flare));
+  height: var(--flare);
+  pointer-events: none;
+  background:
+    radial-gradient(
+        circle at 0 0,
+        transparent calc(var(--flare) - var(--flare-aa)),
+        var(--color-panel-background) calc(var(--flare) + var(--flare-aa))
+      )
+      left bottom / calc(var(--flare) + 1px) var(--flare) no-repeat,
+    radial-gradient(
+        circle at 100% 0,
+        transparent calc(var(--flare) - var(--flare-aa)),
+        var(--color-panel-background) calc(var(--flare) + var(--flare-aa))
+      )
+      right bottom / calc(var(--flare) + 1px) var(--flare) no-repeat;
 }
 
 .tab-folder {
@@ -436,5 +464,46 @@
   height: var(--tab-height);
   margin-bottom: var(--bar-space);
   color: var(--color-warning-foreground);
+  -webkit-app-region: no-drag;
+}
+
+.window-controls {
+  flex: none;
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: var(--tabs-gap);
+  margin-bottom: var(--bar-space);
+  -webkit-app-region: no-drag;
+}
+
+.window-controls > .nav-button {
+  position: relative;
+  width: var(--tab-height);
+  height: var(--tab-height);
+  border-radius: var(--radius);
+}
+
+.window-controls > .nav-button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 calc(0.5 * var(--tab-height)) var(--hover-background);
+}
+
+[data-maximized] .window-controls > .nav-button::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  height: var(--tabs-top);
+  -webkit-app-region: no-drag;
+}
+
+[data-maximized] .window-controls > .window-close::after {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--tabs-top));
+  bottom: 0;
+  left: 100%;
+  width: var(--gutter-width);
   -webkit-app-region: no-drag;
 }

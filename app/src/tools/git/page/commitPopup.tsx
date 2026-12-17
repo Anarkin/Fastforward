@@ -45,7 +45,6 @@ export function CommitPopup() {
   }, []);
 
   const summary = commitTargetSummary(info, {
-    branch: repository?.head,
     headCommit: repository?.headCommit,
     stagedCount: stagedFiles?.length ?? 0,
   });
@@ -90,11 +89,6 @@ export function CommitPopup() {
           }}
         >
           <div className="commit-summary">
-            <span
-              className={`commit-target ${summary.hasConflicts ? 'conflict' : ''}`}
-            >
-              <Words>{summary.summary}</Words>
-            </span>
             <span className={`commit-count ${overLimit ? 'over' : ''}`}>
               {strings.commit.firstLineCount(firstLength, firstLineLimit)}
             </span>

@@ -41,7 +41,12 @@ function scrolledList(tall = 300) {
         watched.push(this.changed);
       }
       unobserve(): void {}
-      disconnect(): void {}
+      disconnect(): void {
+        const at = watched.indexOf(this.changed);
+        if (at >= 0) {
+          watched.splice(at, 1);
+        }
+      }
     },
   };
   const saved = Object.fromEntries(
@@ -55,8 +60,9 @@ function scrolledList(tall = 300) {
   const other = document.getElementById('other');
   assert.ok(list && row && next && other);
   let scrollTop = 0;
+  let scrollHeight = 1000;
   Object.defineProperties(list, {
-    scrollHeight: { value: 1000 },
+    scrollHeight: { get: () => scrollHeight },
     clientHeight: { value: tall },
     clientWidth: { value: 380 },
     clientLeft: { value: 0 },
@@ -128,6 +134,9 @@ function scrolledList(tall = 300) {
     scrolled: () => scrollTop,
     scrollTo: (to: number) => {
       scrollTop = to;
+    },
+    growTo: (height: number) => {
+      scrollHeight = height;
     },
     scrolledBy,
     lieOver: (element: Element) => {
@@ -478,5 +487,47 @@ suite('Scrollbars', () => {
     assert.strictEqual(layerOver(['auto', '21', 'auto']), 22);
     assert.strictEqual(layerOver(['auto']), 20);
     assert.strictEqual(layerOver(['5']), 20);
+  });
+
+  test('reaches the new bottom when content grows while dragging the thumb or holding at the end of the track, and stops following after release or cancel', () => {
+    const {
+      cover,
+      list,
+      row,
+      pointer,
+      painted,
+      scrolled,
+      growTo,
+      resized,
+      close,
+    } = scrolledList();
+    try {
+      pointer('pointermove', row);
+      painted();
+      pointer('pointerdown', cover, { clientY: 50 + 20 + 39, buttons: 1 });
+      growTo(5000);
+      pointer('pointermove', cover, { clientY: 50 + 280 - 12, buttons: 1 });
+      assert.strictEqual(Math.round(scrolled()), 4700);
+      growTo(8000);
+      resized();
+      assert.strictEqual(Math.round(scrolled()), 7700);
+      pointer('pointerup', cover, { buttons: 0 });
+      growTo(10000);
+      resized();
+      assert.strictEqual(Math.round(scrolled()), 7700);
+
+      pointer('pointerdown', cover, { clientY: 50 + 279, buttons: 1 });
+      assert.strictEqual(Math.round(scrolled()), 9700);
+      growTo(14000);
+      resized();
+      assert.strictEqual(Math.round(scrolled()), 13700);
+      pointer('pointercancel', cover, { buttons: 0 });
+      assert.strictEqual(list.getAttribute(scrollbarHeldAttribute), null);
+      growTo(18000);
+      resized();
+      assert.strictEqual(Math.round(scrolled()), 13700);
+    } finally {
+      close();
+    }
   });
 });

@@ -173,22 +173,23 @@ export class AppWindows {
     ipcMain.on('showWindow', (event) => {
       fromApp(event)?.showFirst();
     });
-    ipcMain.on('windowButtonColor', (event, color: unknown) => {
+    ipcMain.on('windowAction', (event, action: unknown) => {
       const entry = fromApp(event);
-      if (
-        entry !== undefined &&
-        typeof color === 'string' &&
-        process.platform !== 'darwin'
-      ) {
-        try {
-          entry.window.setTitleBarOverlay({
-            color: '#00000000',
-            symbolColor: color,
-          });
-        } catch (error) {
-          this.deps.log.error(strings.log.coloringWindowButtonsFailed);
-          this.deps.log.error(error);
+      if (entry === undefined || entry.window.isDestroyed()) {
+        return;
+      }
+      if (action === 'minimize') {
+        entry.window.minimize();
+      } else if (action === 'maximize') {
+        if (entry.window.isFullScreen()) {
+          entry.window.setFullScreen(false);
+        } else if (entry.window.isMaximized()) {
+          entry.window.unmaximize();
+        } else {
+          entry.window.maximize();
         }
+      } else if (action === 'close') {
+        entry.window.close();
       }
     });
   }

@@ -20,10 +20,18 @@
   gap: var(--bar-space);
 }
 
+.prompt-input.stash-message {
+  height: var(--text-row-height);
+  font-family: var(--monospace-font-family);
+  font-size: var(--monospace-font-size);
+  letter-spacing: calc(var(--text-advance) - 1ch);
+  line-height: var(--text-row-height);
+}
+
 .prompt-input.tag-message {
   height: 6lh;
   max-height: 30vh;
-  padding: 0;
+  padding: 0 var(--field-padding);
   overflow-y: auto;
   font-family: var(--monospace-font-family);
   font-size: var(--monospace-font-size);

@@ -53,7 +53,6 @@ export class SettingsTool implements Tool {
   readonly viewVersion = viewVersion;
   private shell: ShellAccess = unattachedShell;
   private readonly shown = new Map<Page, string>();
-  private readonly askedIn = new Set<Page>();
   private revealing: string | undefined;
   private readonly stopListening: () => void;
 
@@ -88,12 +87,7 @@ export class SettingsTool implements Tool {
     return this.shown.get(page) === tab.id;
   }
 
-  asking(): boolean {
-    return this.askedIn.size > 0;
-  }
-
   hide(page: Page): void {
-    this.askedIn.delete(page);
     if (this.shown.delete(page)) {
       postTool.settings(page, { type: 'hide' });
     }
@@ -107,7 +101,6 @@ export class SettingsTool implements Tool {
     postTool.settings(page, { type: 'closed', tab: tab.id });
     for (const [shownIn, shown] of this.shown) {
       if (shown === tab.id) {
-        this.askedIn.delete(shownIn);
         this.shown.delete(shownIn);
       }
     }
@@ -125,18 +118,8 @@ export class SettingsTool implements Tool {
       case 'reset':
         await this.reset(message.path);
         return;
-      case 'resetAll':
-        await this.reset();
-        return;
       case 'typing':
         this.access.typing();
-        return;
-      case 'asking':
-        if (message.open && this.shown.has(page)) {
-          this.askedIn.add(page);
-        } else {
-          this.askedIn.delete(page);
-        }
         return;
       default:
         message satisfies never;
@@ -177,7 +160,6 @@ export class SettingsTool implements Tool {
 
   quit(): void {
     this.stopListening();
-    this.askedIn.clear();
     this.shown.clear();
   }
 
@@ -198,13 +180,13 @@ export class SettingsTool implements Tool {
     }
   }
 
-  private async reset(path?: string): Promise<void> {
+  private async reset(path: string): Promise<void> {
     await this.apply(
       this.access.userSettings
         .known()
         .filter(
           ({ keys, value, usual, problems }) =>
-            (path === undefined || pathOf(keys) === path) &&
+            pathOf(keys) === path &&
             (problems.length > 0 ||
               JSON.stringify(value) !== JSON.stringify(usual)),
         )

@@ -49,17 +49,18 @@ suite('About popup', () => {
     assert.match(html, />Windows 11, build 26300, x64</);
     const link = tagWith(html, `href="${brand.repository}"`);
     assert.match(link, /target="_blank"/);
+    const author = tagWith(html, `href="${brand.authorSite}"`);
+    assert.match(author, /target="_blank"/);
     const order = [
-      'Version 16.0.0 Dev',
       `${brand.owner}/${brand.repo}<`,
+      brand.authorSite,
+      'Version 16.0.0 Dev',
       'git 2.56.0',
+      'Windows 11, build 26300, x64',
     ];
     assert.deepStrictEqual(
       order.map((text) => html.indexOf(text)).toSorted((a, b) => a - b),
       order.map((text) => html.indexOf(text)),
-    );
-    assert.ok(
-      html.indexOf('git 2.56.0') < html.indexOf('Windows 11, build 26300, x64'),
     );
     assert.match(
       aboutMarkup({ ...about, development: false }),
@@ -86,16 +87,12 @@ suite('About popup', () => {
     );
   });
 
-  test('copies its lines for a bug report in the order it shows them, and closes on its button', () => {
+  test('copies its version, git and system lines for a bug report, and closes on its button', () => {
     assert.strictEqual(
       aboutText(about),
-      [
-        brand.name,
-        'Version 16.0.0 Dev',
-        brand.repository,
-        'git 2.56.0',
-        'Windows 11, build 26300, x64',
-      ].join('\n'),
+      ['Version 16.0.0 Dev', 'git 2.56.0', 'Windows 11, build 26300, x64'].join(
+        '\n',
+      ),
     );
     const done: string[] = [];
     const store = aboutStore(about, (message) => {

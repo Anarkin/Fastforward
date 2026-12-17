@@ -147,6 +147,11 @@ export function PaneCanvas({
       sight.place({
         gitLeft: looks.gitLeft,
         gitSize: looks.gitSize,
+        check: {
+          left: looks.checkLeft,
+          top: (looks.height - looks.checkSize) / 2,
+          size: looks.checkSize,
+        },
         size: { ...looks.size, top: 0, height: looks.height },
       });
       cells.grounded(looks.ground);
@@ -174,6 +179,11 @@ export function PaneCanvas({
         sight.place({
           gitLeft: 0,
           gitSize: 0,
+          check: {
+            left: tileLooks.check.left,
+            top: tileLooks.check.top,
+            size: tileLooks.check.width,
+          },
           size: {
             left: tileLooks.padding,
             top: tileLooks.sizeTop,

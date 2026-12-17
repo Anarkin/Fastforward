@@ -3,6 +3,11 @@ import type { LinePointed } from './lineRecords';
 export interface PointerPlaces {
   readonly gitLeft: number;
   readonly gitSize: number;
+  readonly check?: {
+    readonly left: number;
+    readonly top: number;
+    readonly size: number;
+  };
   readonly size: {
     readonly left: number;
     readonly top: number;

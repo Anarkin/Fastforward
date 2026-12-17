@@ -53,15 +53,9 @@
   text-overflow: ellipsis;
 }
 
-.settings-nav-heading {
+.settings-nav-gap {
   flex: none;
   height: var(--row-line-height);
-  padding: 0 var(--bar-edge);
-  color: var(--muted-foreground);
-}
-
-.settings-section + .settings-nav-heading {
-  margin-top: var(--row-line-height);
 }
 
 .settings-page .column-body:has(> .settings-list) {
@@ -80,9 +74,10 @@
 .settings-head,
 .setting-row {
   display: grid;
-  grid-template-columns:
-    var(--row-line-height) minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 0.7fr)
-    minmax(0, 0.3fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(
+      0,
+      0.7fr
+    ) minmax(0, 0.3fr);
   align-items: start;
   column-gap: var(--bar-space);
   padding: 0 var(--bar-edge);
@@ -97,13 +92,8 @@
 }
 
 .settings-problems,
-.settings-none,
-.settings-heading {
+.settings-none {
   padding: 0 var(--bar-edge);
-}
-
-.settings-heading {
-  font-weight: bold;
 }
 
 .settings-list > section {
@@ -117,6 +107,10 @@
   margin-top: var(--row-line-height);
 }
 
+.settings-list.changed-only > section + section {
+  margin-top: var(--bar-space);
+}
+
 .settings-none,
 .setting-note,
 .setting-usual,
@@ -125,30 +119,36 @@
   color: var(--muted-foreground);
 }
 
+.setting-row {
+  border-radius: var(--radius);
+}
+
 .setting-row:hover {
   background: var(--hover-background);
 }
 
-.setting-mark,
 .setting-flag {
   display: flex;
   align-items: center;
   height: var(--row-line-height);
 }
 
-.setting-mark {
-  justify-content: center;
+.setting-name {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bar-space);
+  min-width: 0;
 }
 
-.setting-mark.changed::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  background: var(--color-change-modified);
-  border-radius: 50%;
+.setting-name-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.setting-name,
+.setting-name > .status-dot {
+  margin-top: calc((var(--row-line-height) - 7px) / 2);
+}
+
 .setting-value {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -190,8 +190,7 @@
   flex: none;
   width: var(--row-line-height);
   height: var(--row-line-height);
-  box-shadow: inset 0 0 0 round(2px, var(--device-pixel, 1px))
-    var(--color-border);
+  border-radius: var(--radius);
 }
 
 .setting-usual-text,
@@ -208,7 +207,7 @@
 }
 
 .setting-wide {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
   min-width: 0;
 }
 

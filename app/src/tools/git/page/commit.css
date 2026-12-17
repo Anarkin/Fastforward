@@ -1,20 +1,9 @@
 .commit-summary {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--bar-space);
   color: var(--muted-foreground);
-}
-
-.commit-target {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.commit-target.conflict {
-  color: var(--color-error-foreground);
 }
 
 .commit-count {
@@ -29,7 +18,7 @@
 .prompt-input.commit-message {
   height: 16lh;
   max-height: 60vh;
-  padding: 0;
+  padding: 0 var(--field-padding);
   overflow-y: auto;
   font-family: var(--monospace-font-family);
   font-size: var(--monospace-font-size);

@@ -6,6 +6,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  border-radius: var(--radius);
 }
 
 .row:hover,
@@ -26,6 +27,10 @@
 .commit,
 .bubble-lab {
   padding: 0 8px;
+}
+
+.commit {
+  border-radius: var(--radius);
 }
 
 .date {
@@ -116,7 +121,6 @@
     0px,
     calc(var(--column-line, 0px) - var(--line-below, 0px))
   );
-  --scrollbar-round-end: var(--corner-round, 0px);
   margin: 0 var(--line-right, 0px) var(--line-below, 0px) 0;
   overflow: hidden scroll;
   background: var(--color-panel-background);
