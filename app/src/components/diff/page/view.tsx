@@ -312,8 +312,9 @@ export function DiffView({
     jump,
     found,
     foundKey,
-    loading,
+    loading: loading || table === undefined,
     rows,
+    allRows,
     keys,
     virtualizer,
     setToggled,
@@ -403,7 +404,7 @@ export function DiffView({
     placeOf: (index) => placed[index],
     sideways: scrolledNow,
     chosen: (chosen) => setCopy(marking ? chosen : undefined),
-    kept: keptPlace?.selected,
+    kept: () => placeNow()?.selected,
     keep: (selected) => onPlace({ selected }),
     sized: resizeRow,
     stamp: [
@@ -438,7 +439,16 @@ export function DiffView({
     }
   }, [room, scrolledNow, scrollTo]);
   const drawsRows = items.length > 0;
-  useLayoutEffect(measureSideways, [measureSideways, drawsRows, rows]);
+  useLayoutEffect(measureSideways, [
+    measureSideways,
+    drawsRows,
+    rows,
+    split,
+    zoom.scale,
+    charWidth,
+    scale,
+    snap,
+  ]);
   useRevealFound({
     list,
     revealing,

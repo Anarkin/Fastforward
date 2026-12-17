@@ -118,6 +118,17 @@ suite('Diff store', () => {
     state().receive({ type: 'show', tab: 'c2', settings });
     assert.deepStrictEqual(state().versions, {});
     state().receive({ type: 'versions', tab: 'c2', side: 'old', ...listed });
+    state().receive({
+      type: 'versions',
+      tab: 'c2',
+      side: 'old',
+      versions: [],
+      staged: false,
+      changed: false,
+      onDisk: false,
+    });
+    assert.deepStrictEqual(state().versions, {});
+    state().receive({ type: 'versions', tab: 'c2', side: 'old', ...listed });
     state().receive({ type: 'hide' });
     assert.deepStrictEqual(state().versions, {});
   });

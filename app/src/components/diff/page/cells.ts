@@ -76,7 +76,7 @@ export interface CellsShown {
   readonly boxes: () => readonly PaneBox[];
   readonly sideways: () => number;
   readonly chosen: (copy: string | undefined) => void;
-  readonly kept: KeptPaneSelection | undefined;
+  readonly kept: () => KeptPaneSelection | undefined;
   readonly keep: (kept: KeptPaneSelection | undefined) => void;
   readonly sized: RowSized;
   readonly stamp: readonly unknown[];
@@ -296,6 +296,7 @@ export class DiffCells {
     );
     const pane =
       shown.find((each) => this.views[each]?.selection !== undefined) ??
+      shown.findLast((each) => this.heldOf(each).length > 0) ??
       shown.at(-1);
     if (pane === undefined) {
       return;
@@ -347,10 +348,23 @@ export class DiffCells {
   }
 
   private keptIn(pane: number): KeptText | undefined {
-    const asked = this.shown?.kept;
+    const asked = this.shown?.kept();
     return asked?.pane === pane
       ? { selection: asked.selection, text: asked.text }
       : undefined;
+  }
+
+  private dropPane(pane: number): void {
+    const view = this.views[pane];
+    const hadSelection = view?.selection !== undefined;
+    view?.dispose();
+    this.views[pane] = undefined;
+    this.viewed[pane] = undefined;
+    this.painted[pane] = undefined;
+    if (hadSelection || this.shown?.kept()?.pane === pane) {
+      this.shown?.chosen(undefined);
+      this.shown?.keep(undefined);
+    }
   }
 
   private heldOf(pane: number): readonly ScreenRow[] {
@@ -467,16 +481,12 @@ export class DiffCells {
     );
     const within = this.spacer.getBoundingClientRect();
     for (let pane = this.hosts.length; pane < this.views.length; pane++) {
-      this.views[pane]?.dispose();
-      this.views[pane] = undefined;
-      this.viewed[pane] = undefined;
+      this.dropPane(pane);
     }
     for (const [pane, host] of this.hosts.entries()) {
       const box = boxes[pane];
       if (box === undefined) {
-        this.views[pane]?.dispose();
-        this.views[pane] = undefined;
-        this.viewed[pane] = undefined;
+        this.dropPane(pane);
         host.style.display = 'none';
         continue;
       }

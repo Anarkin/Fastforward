@@ -36,6 +36,7 @@ export function CompareView({ tab }: { tab: string }) {
   const compare = useDiff((state) =>
     state.compare?.tab === tab ? state.compare : undefined,
   );
+  const entire = useDiff((state) => state.showEntireFile);
   const texts = useDiff((state) =>
     state.compare?.tab === tab ? state.texts : noTexts,
   );
@@ -120,7 +121,7 @@ export function CompareView({ tab }: { tab: string }) {
           onLoadTexts={loadTexts}
           fileContent={undefined}
           error={compare?.error}
-          entire={compare?.entire ?? false}
+          entire={entire}
           sizes={compare?.sizes}
           pathMenu={<PathMenuButton />}
           pathRow={

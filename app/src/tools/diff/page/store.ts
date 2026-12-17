@@ -154,9 +154,15 @@ export function createDiffStore(
           case 'versions':
             if (message.tab === get().tab) {
               const { type: _type, tab: _tab, side, ...listed } = message;
-              set((state) => ({
-                versions: { ...state.versions, [side]: listed },
-              }));
+              set((state) => {
+                const versions = { ...state.versions };
+                if (listed.versions.length === 0) {
+                  delete versions[side];
+                } else {
+                  versions[side] = listed;
+                }
+                return { versions };
+              });
             }
             break;
           case 'texts':

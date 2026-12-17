@@ -122,4 +122,27 @@ suite('Sides of a diff read in their encodings', () => {
       { read: { old: inside, new: inside }, encodings: {} },
     );
   });
+
+  test('skips decoding both sides when their combined size exceeds compareMaxBytes even if each individual file fits', async () => {
+    const folder = tempFolder('decoded-sides-combined');
+    const copies = path.join(folder, 'copies');
+    const halfPlus = Math.floor(compareMaxBytes / 2) + 1024;
+    const oldFile = path.join(folder, 'old.txt');
+    const newFile = path.join(folder, 'new.txt');
+    fs.writeFileSync(oldFile, Buffer.from([0xff, 0xfe, 0x61, 0x00]));
+    fs.truncateSync(oldFile, halfPlus);
+    fs.writeFileSync(newFile, Buffer.from([0xff, 0xfe, 0x62, 0x00]));
+    fs.truncateSync(newFile, halfPlus);
+
+    const decoded = await decodedSides(
+      { old: oldFile, new: newFile },
+      copies,
+      codePage,
+    );
+    assert.deepStrictEqual(decoded, {
+      read: { old: oldFile, new: newFile },
+      encodings: {},
+    });
+    assert.strictEqual(fs.existsSync(copies), false);
+  });
 });

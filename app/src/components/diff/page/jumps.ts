@@ -24,6 +24,7 @@ export function useFoundJumps({
   foundKey,
   loading,
   rows,
+  allRows = rows,
   keys,
   virtualizer,
   setToggled,
@@ -37,6 +38,7 @@ export function useFoundJumps({
   readonly foundKey: string | undefined;
   readonly loading: boolean;
   readonly rows: readonly DiffRow[];
+  readonly allRows?: readonly DiffRow[];
   readonly keys: readonly (readonly string[])[];
   readonly virtualizer: Virtualizer<HTMLDivElement, Element>;
   readonly setToggled: (
@@ -56,7 +58,7 @@ export function useFoundJumps({
     }
     const header =
       found &&
-      rows.find((row) => row.kind === 'file' && row.file === found.file);
+      allRows.find((row) => row.kind === 'file' && row.file === found.file);
     const closed = header?.kind === 'file' && !header.open;
     switch (jumpStep(found !== undefined, loading, !closed)) {
       case 'wait':
@@ -78,7 +80,7 @@ export function useFoundJumps({
         }
       }
     }
-  }, [jump, found, foundKey, loading, rows, keys, virtualizer, setToggled]);
+  }, [jump, found, foundKey, loading, allRows, keys, virtualizer, setToggled]);
 
   const changeJumped = useRef(placed ? firstChange : undefined);
   const cameBackPlaced = useRef(placed);

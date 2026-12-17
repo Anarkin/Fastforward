@@ -13,6 +13,7 @@ import {
   type ShellAccess,
 } from '../../../shell/main/toolContract';
 import {
+  CompareNotFile,
   CompareTooLarge,
   compareMaxBytes,
   comparedFilesPatch,
@@ -70,6 +71,8 @@ export interface Comparing {
   running: AbortController | undefined;
   readonly stop: () => void;
   version: number;
+  versionsGeneration: number;
+  needsVersions: boolean;
   stamps: Promise<readonly string[]> | undefined;
   readonly listed: Partial<Record<ComparedSide, SideListed>>;
 }
@@ -103,10 +106,6 @@ export class Comparisons {
     return readableSides(compared, this.copyOf);
   }
 
-  private async decodedOf(compared: Compared): Promise<DecodedSides> {
-    return this.decoded(await this.readable(compared));
-  }
-
   of(tab: string): Comparing | undefined {
     for (const comparing of this.shown.values()) {
       if (comparing.tab === tab) {
@@ -129,6 +128,8 @@ export class Comparisons {
       compared,
       running: undefined,
       version: 0,
+      versionsGeneration: 0,
+      needsVersions: true,
       stamps: undefined,
       listed: shown?.tab === tab ? stillListed(shown.listed, compared) : {},
       stop: this.watch(watched, () => {
@@ -139,33 +140,49 @@ export class Comparisons {
     };
     this.shown.set(page, comparing);
     await this.send(page);
-    if (this.shown.get(page) !== comparing) {
-      return;
-    }
-    await this.listVersions(page, comparing);
   }
 
   private async listVersions(page: Page, comparing: Comparing): Promise<void> {
     const { compared } = comparing;
+    const generation = ++comparing.versionsGeneration;
     for (const side of ['old', 'new'] as const) {
       const file = anchorOf(compared, side);
-      if (this.shown.get(page) !== comparing) {
+      if (
+        this.shown.get(page) !== comparing ||
+        comparing.versionsGeneration !== generation
+      ) {
         return;
       }
       const listed = await this.listed(file);
+      if (
+        this.shown.get(page) !== comparing ||
+        comparing.versionsGeneration !== generation
+      ) {
+        return;
+      }
       if (listed === undefined) {
+        if (comparing.listed[side] !== undefined) {
+          delete comparing.listed[side];
+          postTool.diff(page, {
+            type: 'versions',
+            tab: comparing.tab,
+            side,
+            versions: [],
+            staged: false,
+            changed: false,
+            onDisk: false,
+          });
+        }
         continue;
       }
       comparing.listed[side] = listed;
-      if (this.shown.get(page) === comparing) {
-        const { file: _file, ...versions } = listed;
-        postTool.diff(page, {
-          type: 'versions',
-          tab: comparing.tab,
-          side,
-          ...versions,
-        });
-      }
+      const { file: _file, ...versions } = listed;
+      postTool.diff(page, {
+        type: 'versions',
+        tab: comparing.tab,
+        side,
+        ...versions,
+      });
     }
   }
 
@@ -190,11 +207,12 @@ export class Comparisons {
   }
 
   async refresh(page: Page): Promise<void> {
-    await this.send(page);
     const comparing = this.shown.get(page);
-    if (comparing !== undefined) {
-      await this.listVersions(page, comparing);
+    if (comparing === undefined) {
+      return;
     }
+    comparing.needsVersions = true;
+    await this.send(page);
   }
 
   async listed(file: string): Promise<SideListed | undefined> {
@@ -225,20 +243,26 @@ export class Comparisons {
       return;
     }
     const { version } = comparing;
-    let decoded: Promise<DecodedSides> | undefined;
-    const readSides = () => (decoded ??= this.decodedOf(comparing.compared));
+    let reading:
+      | Promise<{ readonly readable: Compared; readonly decoded: DecodedSides }>
+      | undefined;
+    const readSides = () =>
+      (reading ??= this.readable(comparing.compared).then(async (readable) => ({
+        readable,
+        decoded: await this.decoded(readable),
+      })));
     const sides = new Map<TextRequest['side'], Promise<string | undefined>>();
     const sideText = (side: TextRequest['side']) => {
       const known = sides.get(side);
       if (known !== undefined) {
         return known;
       }
-      const reading = readSides().then(
-        ({ read }) => comparedText(read, side),
+      const text = readSides().then(
+        ({ readable, decoded }) => comparedText(decoded.read, side, readable),
         () => undefined,
       );
-      sides.set(side, reading);
-      return reading;
+      sides.set(side, text);
+      return text;
     };
     const bySide = new Map<TextRequest['side'], TextRequest>();
     for (const request of uniqueTexts(requests)) {
@@ -296,6 +320,12 @@ export class Comparisons {
         fs.promises.stat(readable.new, { bigint: true }),
       ]);
       sizes = { old: Number(oldStat.size), new: Number(newStat.size) };
+      if (!oldStat.isFile() || !newStat.isFile()) {
+        throw new CompareNotFile();
+      }
+      if (oldStat.size + newStat.size > BigInt(compareMaxBytes)) {
+        throw new CompareTooLarge();
+      }
       const decoded = await this.decoded(readable);
       const { read } = decoded;
       encodings = decoded.encodings;
@@ -305,6 +335,7 @@ export class Comparisons {
         { entireFile: entire, ignoreWhitespace },
         running.signal,
         read,
+        readable,
       );
       if (patch === '') {
         same = await filesAlike(readable, read);
@@ -359,5 +390,9 @@ export class Comparisons {
         ...(error !== undefined && { error }),
       },
     });
+    if (comparing.needsVersions) {
+      comparing.needsVersions = false;
+      await this.listVersions(page, comparing);
+    }
   }
 }

@@ -28,10 +28,6 @@ async function decodedSide(
   copies: string,
   codePage: () => Promise<TextEncoding>,
 ): Promise<DecodedSide> {
-  const stats = await fsPromises.stat(file).catch(() => undefined);
-  if (stats?.isFile() !== true || stats.size > compareMaxBytes) {
-    return { file };
-  }
   const bytes = await fsPromises.readFile(file);
   const decoded = decodedText(bytes, await codePage());
   if (decoded === undefined || (decoded.encoding === 'utf-8' && !decoded.bom)) {
@@ -51,6 +47,17 @@ export async function decodedSides(
   copies: string,
   codePage: () => Promise<TextEncoding>,
 ): Promise<DecodedSides> {
+  const [oldStats, newStats] = await Promise.all([
+    fsPromises.stat(read.old).catch(() => undefined),
+    fsPromises.stat(read.new).catch(() => undefined),
+  ]);
+  if (
+    oldStats?.isFile() !== true ||
+    newStats?.isFile() !== true ||
+    oldStats.size + newStats.size > compareMaxBytes
+  ) {
+    return { read, encodings: {} };
+  }
   const [old, changed] = await Promise.all([
     decodedSide(read.old, copies, codePage),
     decodedSide(read.new, copies, codePage),

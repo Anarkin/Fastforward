@@ -607,4 +607,148 @@ suite('Diff tool', () => {
       removeFolder(dir);
     }
   });
+
+  test('drops stale listVersions completions and clears listed versions when history disappears on refresh', async () => {
+    const dir = tempFolder('diff-versions-race');
+    try {
+      const file = path.join(dir, 'a.txt');
+      fs.writeFileSync(file, 'v\n');
+      const v1 = [
+        {
+          rev: '1'.repeat(40),
+          path: file,
+          date: 1,
+          subject: 'one',
+          gone: false,
+        },
+      ];
+      const v2 = [
+        {
+          rev: '2'.repeat(40),
+          path: file,
+          date: 2,
+          subject: 'two',
+          gone: false,
+        },
+        ...v1,
+      ];
+      const slowGate = Promise.withResolvers<void>();
+      const slowEntered = Promise.withResolvers<void>();
+      let mode: 'slow' | 'fast' | 'gone' = 'slow';
+      const comparisons = new Comparisons(
+        recordingLog().log,
+        () => Promise.resolve(''),
+        () => ({
+          diffLayout: 'sideBySide',
+          showEntireFile: false,
+          ignoreWhitespace: false,
+        }),
+        () => unattachedShell,
+        () => Promise.reject(new Error('no copy')),
+        async () => {
+          if (mode === 'slow') {
+            slowEntered.resolve();
+            await slowGate.promise;
+            return { versions: v1, staged: false, changed: false };
+          }
+          if (mode === 'fast') {
+            return { versions: v2, staged: false, changed: false };
+          }
+          return undefined;
+        },
+        (read) => Promise.resolve({ read, encodings: {} }),
+      );
+      const { page, messages } = testPage();
+      const showing = comparisons.show(page, '1', { old: file, new: file });
+      await slowEntered.promise;
+      mode = 'fast';
+      await comparisons.refresh(page);
+      slowGate.resolve();
+      await showing;
+
+      const versionsMessages = () =>
+        messages.flatMap((envelope) => {
+          if (typeof envelope !== 'object' || envelope === null) {
+            return [];
+          }
+          const inner: unknown = Reflect.get(envelope, 'message');
+          return typeof inner === 'object' &&
+            inner !== null &&
+            Reflect.get(inner, 'type') === 'versions'
+            ? [inner]
+            : [];
+        });
+      assert.deepStrictEqual(
+        comparisons.shown
+          .get(page)
+          ?.listed.old?.versions.map((each) => each.rev),
+        [v2[0].rev, v1[0].rev],
+      );
+      assert.deepStrictEqual(
+        Reflect.get(Object(versionsMessages().at(-1)), 'versions'),
+        v2,
+      );
+
+      messages.length = 0;
+      mode = 'gone';
+      await comparisons.refresh(page);
+      assert.strictEqual(comparisons.shown.get(page)?.listed.old, undefined);
+      assert.strictEqual(comparisons.shown.get(page)?.listed.new, undefined);
+      const cleared = versionsMessages();
+      assert.strictEqual(cleared.length, 2);
+      assert.deepStrictEqual(
+        cleared.map((each) => [
+          Reflect.get(each, 'side'),
+          Reflect.get(each, 'versions'),
+        ]),
+        [
+          ['old', []],
+          ['new', []],
+        ],
+      );
+      comparisons.stop(page);
+
+      const decodeGate = Promise.withResolvers<void>();
+      const decodeEntered = Promise.withResolvers<void>();
+      let blockFirstDecode = true;
+      const superseded = new Comparisons(
+        recordingLog().log,
+        () => Promise.resolve(''),
+        () => ({
+          diffLayout: 'sideBySide',
+          showEntireFile: false,
+          ignoreWhitespace: false,
+        }),
+        () => unattachedShell,
+        () => Promise.reject(new Error('no copy')),
+        () => Promise.resolve({ versions: v1, staged: false, changed: false }),
+        async (read) => {
+          if (blockFirstDecode) {
+            blockFirstDecode = false;
+            decodeEntered.resolve();
+            await decodeGate.promise;
+          }
+          return { read, encodings: {} };
+        },
+      );
+      const second = testPage();
+      const opening = superseded.show(second.page, '2', {
+        old: file,
+        new: file,
+      });
+      await decodeEntered.promise;
+      await superseded.send(second.page);
+      decodeGate.resolve();
+      await opening;
+      assert.deepStrictEqual(
+        superseded.shown
+          .get(second.page)
+          ?.listed.old?.versions.map((each) => each.rev),
+        [v1[0].rev],
+      );
+      superseded.stop(second.page);
+    } finally {
+      removeFolder(dir);
+    }
+  });
 });

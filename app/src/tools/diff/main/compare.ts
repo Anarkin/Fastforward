@@ -18,6 +18,7 @@ interface GitRunOptions {
   readonly env: NodeJS.ProcessEnv;
   readonly signal: AbortSignal | undefined;
   readonly onErrorOutput: (chunk: Buffer) => void;
+  readonly onRetry?: () => void;
 }
 
 export type GitRun = (
@@ -60,6 +61,7 @@ export function comparedNames({
 
 async function regularFiles(
   compared: Compared,
+  limit = compareMaxBytes,
 ): Promise<readonly [string, string]> {
   const files = await Promise.all(
     [compared.old, compared.new].map((file) => fsPromises.realpath(file)),
@@ -73,7 +75,7 @@ async function regularFiles(
       return stats.size;
     }),
   );
-  if (sizes.reduce((sum, size) => sum + size, 0) > compareMaxBytes) {
+  if (sizes.reduce((sum, size) => sum + size, 0) > limit) {
     throw new CompareTooLarge();
   }
   return [files[0] ?? compared.old, files[1] ?? compared.new];
@@ -82,9 +84,12 @@ async function regularFiles(
 export async function comparedText(
   read: Compared,
   side: 'old' | 'new',
+  originals: Compared = read,
 ): Promise<string | undefined> {
   try {
-    const [old, changed] = await regularFiles(read);
+    const checked = await regularFiles(originals, compareMaxBytes);
+    const [old, changed] =
+      read === originals ? checked : await regularFiles(read, Infinity);
     return await fsPromises.readFile(side === 'old' ? old : changed, 'utf8');
   } catch {
     return undefined;
@@ -124,8 +129,11 @@ export async function comparedImage(
   return { kind: 'missing' };
 }
 
-async function bytesAlike(files: Compared): Promise<boolean> {
-  const [old, changed] = await regularFiles(files);
+async function bytesAlike(
+  files: Compared,
+  limit = compareMaxBytes,
+): Promise<boolean> {
+  const [old, changed] = await regularFiles(files, limit);
   const [oldBytes, newBytes] = await Promise.all([
     fsPromises.readFile(old),
     fsPromises.readFile(changed),
@@ -139,29 +147,72 @@ export async function filesAlike(
   compared: Compared,
   read: Compared = compared,
 ): Promise<FilesAlike> {
-  if (await bytesAlike(compared)) {
+  if (await bytesAlike(compared, compareMaxBytes)) {
     return 'identical';
   }
-  return (await bytesAlike(read)) ? 'encoding' : 'whitespace';
+  return (await bytesAlike(read, Infinity)) ? 'encoding' : 'whitespace';
 }
+
+function needsQuoting(value: string): boolean {
+  if (value.includes(' b/')) {
+    return true;
+  }
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f || code === 0x22 || code === 0x5c) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function quotePatchPath(value: string): string {
+  let out = '"';
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    if (char === '\\') {
+      out += '\\\\';
+    } else if (char === '"') {
+      out += '\\"';
+    } else if (char === '\t') {
+      out += '\\t';
+    } else if (char === '\n') {
+      out += '\\n';
+    } else if (char === '\r') {
+      out += '\\r';
+    } else if (code < 0x20 || code === 0x7f) {
+      out += `\\${code.toString(8).padStart(3, '0')}`;
+    } else {
+      out += char;
+    }
+  }
+  return `${out}"`;
+}
+
+const patchPath = (prefix: string, name: string): string =>
+  needsQuoting(name) ? quotePatchPath(`${prefix}${name}`) : `${prefix}${name}`;
 
 function headerLine(line: string, old: string, changed: string): string {
   if (line.startsWith('diff --git ')) {
-    return `diff --git a/${old} b/${changed}`;
+    return `diff --git ${patchPath('a/', old)} ${patchPath('b/', changed)}`;
   }
   if (line.startsWith('--- ') && line !== '--- /dev/null') {
-    return `--- a/${old}`;
+    return `--- ${patchPath('a/', old)}`;
   }
   if (line.startsWith('+++ ') && line !== '+++ /dev/null') {
-    return `+++ b/${changed}`;
+    return `+++ ${patchPath('b/', changed)}`;
   }
   if (line.startsWith('Binary files ')) {
-    return `Binary files a/${old} and b/${changed} differ`;
+    return `Binary files ${patchPath('a/', old)} and ${patchPath('b/', changed)} differ`;
   }
   return line;
 }
 
-function namedPatch(patch: string, old: string, changed: string): string {
+export function namedPatch(
+  patch: string,
+  old: string,
+  changed: string,
+): string {
   if (patch === '') {
     return patch;
   }
@@ -171,7 +222,12 @@ function namedPatch(patch: string, old: string, changed: string): string {
     .split('\n')
     .map((line) => headerLine(line, old, changed));
   if (old !== changed) {
-    lines.splice(1, 0, `rename from ${old}`, `rename to ${changed}`);
+    lines.splice(
+      1,
+      0,
+      `rename from ${patchPath('', old)}`,
+      `rename to ${patchPath('', changed)}`,
+    );
   }
   return lines.join('\n') + patch.slice(header.length);
 }
@@ -185,8 +241,11 @@ export async function comparedFilesPatch(
   scope: Pick<PatchScope, 'entireFile' | 'ignoreWhitespace'> = {},
   signal?: AbortSignal,
   read: Compared = compared,
+  originals: Compared = read,
 ): Promise<string> {
-  const [old, changed] = await regularFiles(read);
+  const checked = await regularFiles(originals, compareMaxBytes);
+  const [old, changed] =
+    read === originals ? checked : await regularFiles(read, Infinity);
   const errors: Buffer[] = [];
   const patch = await withOutsideGit((outside) =>
     run(
@@ -216,6 +275,9 @@ export async function comparedFilesPatch(
         },
         signal,
         onErrorOutput: (chunk) => errors.push(chunk),
+        onRetry: () => {
+          errors.length = 0;
+        },
       },
     ),
   );

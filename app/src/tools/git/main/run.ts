@@ -67,6 +67,7 @@ interface RunOptions {
   readonly writesRefs?: boolean;
   readonly onOutput?: (chunk: Buffer, control: OutputControl) => void;
   readonly onErrorOutput?: (chunk: Buffer) => void;
+  readonly onRetry?: () => void;
   readonly onActivity?: () => void;
   readonly progress?: boolean;
   readonly includeStdoutOnError?: boolean;
@@ -118,6 +119,7 @@ export async function runGitBytes(
     if (ran !== ranNothing) {
       return ran;
     }
+    options.onRetry?.();
   }
 }
 
