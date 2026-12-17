@@ -47,7 +47,7 @@ export interface CompareView {
 export type ComparedText = TextRequest & { readonly text: string | undefined };
 
 const diffTextRequestsSchema = list(textRequestSchema, {
-  max: 2,
+  max: 16,
   whole: true,
 });
 

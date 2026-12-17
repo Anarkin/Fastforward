@@ -25,22 +25,24 @@ suite('Messages of the page of the diff', () => {
     );
   });
 
-  test('caps loadTexts requests to the two compared sides', () => {
+  test('caps loadTexts requests while allowing duplicate entries before side deduplication', () => {
     assert.strictEqual(
       diffToHostDecoder.decode({
         type: 'loadTexts',
-        requests: [textReq('a.txt', 'old'), textReq('a.txt', 'new')],
+        requests: [
+          textReq('a.txt', 'old'),
+          textReq('a.txt', 'old'),
+          textReq('a.txt', 'new'),
+        ],
       }) !== undefined,
       true,
     );
     assert.strictEqual(
       diffToHostDecoder.decode({
         type: 'loadTexts',
-        requests: [
-          textReq('1', 'old'),
-          textReq('2', 'new'),
-          textReq('3', 'new'),
-        ],
+        requests: Array.from({ length: 17 }, (_, index) =>
+          textReq(`${index}.txt`, 'new'),
+        ),
       }),
       undefined,
     );
