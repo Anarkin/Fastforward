@@ -36,4 +36,24 @@ suite('Hits of the files', () => {
     assert.strictEqual(fileHitAt(hits, 150, 10)?.row.index, 2);
     assert.strictEqual(fileHitAt(hits, 150, 20)?.row.index, 6);
   });
+
+  test('identifies the twisty hit zone of a folder separately from its name', () => {
+    const folder: FileHit = {
+      index: 0,
+      top: 0,
+      height: 18,
+      width: 200,
+      pinned: false,
+      nameLeft: 32,
+      mark: undefined,
+      twisty: { left: 0, width: 32 },
+      parts: [
+        { text: 'src', left: 32, width: 24, whole: '/repo/src', file: false },
+      ],
+    };
+    assert.strictEqual(fileHitAt([folder], 10, 9)?.kind, 'twisty');
+    assert.strictEqual(fileHitAt([folder], 31, 9)?.kind, 'twisty');
+    assert.strictEqual(fileHitAt([folder], 32, 9)?.kind, 'part');
+    assert.strictEqual(fileHitAt([folder], 100, 9)?.kind, 'row');
+  });
 });

@@ -2,7 +2,9 @@ import * as assert from 'node:assert';
 import { describe, test } from 'vitest';
 import {
   discardAllCounts,
+  discardAskMessage,
   discardConfirmContent,
+  discardFilesCounts,
   discardFolderCounts,
 } from '../../../../../tools/git/page/discardAsk';
 import { emptyTabView } from '../../../../../tools/git/page/shownTab';
@@ -53,6 +55,19 @@ describe('discardAsk', () => {
       trackedCount: 3,
       untrackedCount: 1,
     });
+    assert.deepStrictEqual(
+      discardFilesCounts(unstaged, [
+        'src/a.ts',
+        'src/new.ts',
+        'src/conflicted.ts',
+        'src/sub',
+      ]),
+      {
+        paths: ['src/a.ts', 'src/new.ts'],
+        trackedCount: 1,
+        untrackedCount: 1,
+      },
+    );
   });
 
   test('builds confirmation messages using the platform bin wording for untracked files', () => {
@@ -79,6 +94,38 @@ describe('discardAsk', () => {
       'linux',
     );
     assert.match(allChanges.message, /3 files.*HEAD.*2 untracked files.*Trash/);
+
+    const fewFiles = discardConfirmContent(
+      {
+        kind: 'files',
+        paths: ['a.ts', 'b.ts'],
+        trackedCount: 2,
+        untrackedCount: 0,
+      },
+      'win32',
+    );
+    assert.match(fewFiles.message, /2 files/);
+    assert.strictEqual(fewFiles.lines.length, 2);
+
+    const manyFiles = discardConfirmContent(
+      {
+        kind: 'files',
+        paths: ['1', '2', '3', '4', '5', '6'],
+        trackedCount: 6,
+        untrackedCount: 0,
+      },
+      'win32',
+    );
+    assert.strictEqual(manyFiles.lines.length, 0);
+    assert.deepStrictEqual(
+      discardAskMessage({
+        kind: 'files',
+        paths: ['a.ts', 'b.ts'],
+        trackedCount: 2,
+        untrackedCount: 0,
+      }),
+      { type: 'discard', paths: ['a.ts', 'b.ts'] },
+    );
   });
 
   test('store askDiscard and answerDiscard post discard messages only when confirmed', () => {

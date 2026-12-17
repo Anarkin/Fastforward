@@ -159,13 +159,17 @@ export async function workingTreePatch(
     }
   }
   const included = scope.include && new Set(scope.include);
+  const untrackedToDiff = included
+    ? [
+        ...addedInConflict.filter((file) => included.has(file)),
+        ...untracked
+          .filter((file) => included.has(file))
+          .slice(0, maxUntrackedPatches),
+      ]
+    : [...addedInConflict, ...untracked.slice(0, maxUntrackedPatches)];
   const [trackedPatch, untrackedPatches] = await Promise.all([
     tracked,
-    Promise.allSettled(
-      [...addedInConflict, ...untracked.slice(0, maxUntrackedPatches)]
-        .filter((file) => !included || included.has(file))
-        .map(untrackedPatch),
-    ),
+    Promise.allSettled(untrackedToDiff.map(untrackedPatch)),
   ]);
   return [
     trackedPatch,

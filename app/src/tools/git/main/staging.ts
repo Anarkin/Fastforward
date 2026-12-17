@@ -5,6 +5,7 @@ import {
   type ChangeArea,
   type TabMessage,
 } from '../shared/protocol';
+import { sameSelectedPaths } from '../shared/selectedPaths';
 import {
   applyLineSelection,
   stageAll,
@@ -42,7 +43,8 @@ export type StagingMessage = Extract<
 
 interface KeptSelection {
   readonly area: ChangeArea;
-  readonly path: string;
+  readonly path: string | undefined;
+  readonly paths: readonly string[] | undefined;
   readonly before: readonly string[];
 }
 
@@ -90,16 +92,22 @@ export class Staging {
   }
 
   private keptSelection(context: Context): KeptSelection | undefined {
-    const { hash, area, path } = context.tab;
-    if (hash !== workingTreeHash || area === undefined || path === undefined) {
+    const { hash, area, path, paths } = context.tab;
+    if (hash !== workingTreeHash || area === undefined) {
       return undefined;
     }
     const map =
       area === 'staged' ? context.tab.stagedFiles : context.tab.changedFiles;
-    if (!map.has(path)) {
-      return undefined;
+    if (path !== undefined) {
+      if (!map.has(path)) {
+        return undefined;
+      }
+      return { area, path, paths: undefined, before: [...map.keys()] };
     }
-    return { area, path, before: [...map.keys()] };
+    if (paths !== undefined && paths.some((each) => map.has(each))) {
+      return { area, path: undefined, paths, before: [...map.keys()] };
+    }
+    return undefined;
   }
 
   private async refreshAfter(
@@ -111,17 +119,51 @@ export class Staging {
         kept === undefined ||
         context.tab.hash !== workingTreeHash ||
         context.tab.area !== kept.area ||
-        context.tab.path !== kept.path
+        context.tab.path !== kept.path ||
+        !sameSelectedPaths(context.tab.paths, kept.paths)
       ) {
         return;
       }
-      const nextPath = nextFileAfterStaging(
-        kept.before,
-        areaPaths(workingTree, kept.area),
-        kept.path,
-      );
-      if (nextPath !== kept.path) {
+      const after = areaPaths(workingTree, kept.area);
+      if (kept.path !== undefined) {
+        const nextPath = nextFileAfterStaging(kept.before, after, kept.path);
+        if (nextPath !== kept.path) {
+          context.tab.path = nextPath;
+          context.tab.paths = undefined;
+          this.core.rememberSelection(context);
+          context.post({
+            type: 'fileSelected',
+            hash: workingTreeHash,
+            path: nextPath,
+            area: kept.area,
+          });
+        }
+        return;
+      }
+      if (kept.paths !== undefined) {
+        const afterSet = new Set(after);
+        const remaining = kept.paths.filter((each) => afterSet.has(each));
+        if (remaining.length >= 2) {
+          if (!sameSelectedPaths(remaining, kept.paths)) {
+            context.tab.path = undefined;
+            context.tab.paths = remaining;
+            this.core.rememberSelection(context);
+            context.post({
+              type: 'fileSelected',
+              hash: workingTreeHash,
+              path: undefined,
+              paths: remaining,
+              area: kept.area,
+            });
+          }
+          return;
+        }
+        const nextPath =
+          remaining.length === 1
+            ? remaining[0]
+            : nextFileAfterStaging(kept.before, after, kept.paths[0]);
         context.tab.path = nextPath;
+        context.tab.paths = undefined;
         this.core.rememberSelection(context);
         context.post({
           type: 'fileSelected',

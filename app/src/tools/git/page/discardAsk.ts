@@ -19,6 +19,12 @@ export type DiscardAsk =
       readonly untrackedCount: number;
     }
   | {
+      readonly kind: 'files';
+      readonly paths: readonly string[];
+      readonly trackedCount: number;
+      readonly untrackedCount: number;
+    }
+  | {
       readonly kind: 'all';
       readonly scope: DiscardScope;
       readonly trackedCount: number;
@@ -69,6 +75,28 @@ export function discardFolderCounts(
     }
   }
   return { trackedCount, untrackedCount };
+}
+
+export function discardFilesCounts(
+  files: readonly FileChange[],
+  paths: readonly string[],
+): DiscardCounts & { readonly paths: readonly string[] } {
+  const wanted = new Set(paths);
+  const discardable: string[] = [];
+  let trackedCount = 0;
+  let untrackedCount = 0;
+  for (const file of files) {
+    if (!wanted.has(file.path) || !canDiscardChange(file)) {
+      continue;
+    }
+    discardable.push(file.path);
+    if (file.status === 'U') {
+      untrackedCount++;
+    } else {
+      trackedCount++;
+    }
+  }
+  return { paths: discardable, trackedCount, untrackedCount };
 }
 
 export function discardAllCounts(
@@ -160,6 +188,18 @@ export function discardConfirmContent(
         lines: [namedFolder(ask.path)],
         confirm: strings.discard.confirm,
       };
+    case 'files':
+      return {
+        title: strings.discard.title,
+        message: unstagedCountMessage(
+          ask.trackedCount,
+          ask.untrackedCount,
+          bin,
+        ),
+        lines:
+          ask.paths.length <= 5 ? ask.paths.map((path) => namedFile(path)) : [],
+        confirm: strings.discard.confirm,
+      };
     case 'all':
       return {
         title:
@@ -204,6 +244,8 @@ export function discardAskMessage(ask: DiscardAsk): TabMessage {
     case 'file':
     case 'folder':
       return { type: 'discard', paths: [ask.path] };
+    case 'files':
+      return { type: 'discard', paths: ask.paths };
     case 'all':
       return { type: 'discard', scope: ask.scope };
     case 'lines':

@@ -13,7 +13,12 @@ const endEvents = ['pointerup', 'pointercancel', 'lostpointercapture'];
 
 export function followDrag<
   E extends { readonly buttons: number; readonly target?: unknown },
->(target: DragTarget<E>, onMove: (event: E) => void, onEnd: () => void): void {
+>(
+  target: DragTarget<E>,
+  onMove: (event: E) => void,
+  onEnd: () => void,
+): () => void {
+  let done = false;
   const move = (event: E) => {
     if (released(event)) {
       end();
@@ -27,12 +32,22 @@ export function followDrag<
       end();
     }
   };
-  const end = () => {
+  const stop = () => {
+    if (done) {
+      return;
+    }
+    done = true;
     page?.removeEventListener('lostpointercapture', lostWithTarget);
     target.removeEventListener('pointermove', move);
     for (const type of endEvents) {
       target.removeEventListener(type, end);
     }
+  };
+  const end = () => {
+    if (done) {
+      return;
+    }
+    stop();
     onEnd();
   };
   page?.addEventListener('lostpointercapture', lostWithTarget);
@@ -40,4 +55,5 @@ export function followDrag<
   for (const type of endEvents) {
     target.addEventListener(type, end);
   }
+  return stop;
 }

@@ -22,6 +22,7 @@ import {
 } from '../../../components/diff/page/sideTexts';
 import type { WholeFile } from '../../../components/diff/page/rows';
 import { inTreeOrder } from './treeOrder';
+import { normalizeSelection, sameSelectedPaths } from '../shared/selectedPaths';
 
 export interface TabView {
   readonly root: string | undefined;
@@ -38,6 +39,7 @@ export interface TabView {
   readonly filesLoading: boolean;
   readonly patchLoading: boolean;
   readonly path: string | undefined;
+  readonly paths: readonly string[] | undefined;
   readonly area: ChangeArea | undefined;
   readonly patch: string;
   readonly leftOut: readonly LeftOut[];
@@ -101,6 +103,7 @@ export const emptyTabView: TabView = {
   filesLoading: false,
   patchLoading: false,
   path: undefined,
+  paths: undefined,
   area: undefined,
   patch: '',
   leftOut: [],
@@ -145,6 +148,7 @@ export type TabAction =
   | {
       readonly type: 'showFile';
       readonly path: string | undefined;
+      readonly paths?: readonly string[] | undefined;
       readonly area?: ChangeArea;
     }
   | { readonly type: 'requestTree'; readonly hash: string };
@@ -160,6 +164,7 @@ function selected(state: TabView, hash: string | undefined): TabView {
     filesLoading: hash !== undefined,
     patchLoading: hash !== undefined,
     path: undefined,
+    paths: undefined,
     area: undefined,
     patch: '',
     leftOut: [],
@@ -178,11 +183,15 @@ function isLate(
   state: TabView,
   hash: string,
   path: string | undefined,
+  paths: readonly string[] | undefined,
   area: ChangeArea | undefined,
 ): boolean {
   return (
     state.selectionKnown &&
-    (hash !== state.hash || path !== state.path || area !== state.area)
+    (hash !== state.hash ||
+      path !== state.path ||
+      !sameSelectedPaths(paths, state.paths) ||
+      area !== state.area)
   );
 }
 
@@ -216,10 +225,12 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
           };
     case 'showCommit':
       return { ...selected(state, action.hash), selection: action.selection };
-    case 'showFile':
+    case 'showFile': {
+      const { path, paths } = normalizeSelection(action.path, action.paths);
       return {
         ...state,
-        path: action.path,
+        path,
+        paths,
         area: action.area,
         selectionKnown: true,
         patchLoading: state.hash !== undefined,
@@ -233,6 +244,7 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         texts: new Map(),
         error: undefined,
       };
+    }
     case 'repository':
       return { ...state, repository: action };
     case 'commits': {
@@ -299,13 +311,15 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
       return action.files === state.workingTree
         ? state
         : { ...state, workingTree: action.files };
-    case 'fileSelected':
+    case 'fileSelected': {
       if (action.hash !== state.hash) {
         return state;
       }
+      const { path, paths } = normalizeSelection(action.path, action.paths);
       return {
         ...state,
-        path: action.path,
+        path,
+        paths,
         area: action.area,
         selectionKnown: true,
         fileContent: undefined,
@@ -314,26 +328,49 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         texts: new Map(),
         error: undefined,
       };
-    case 'files':
-      if (isLate(state, action.hash, state.path, state.area)) {
+    }
+    case 'files': {
+      if (isLate(state, action.hash, state.path, state.paths, state.area)) {
         return state;
+      }
+      const files = inTreeOrder(action.files);
+      const staged = action.staged && inTreeOrder(action.staged);
+      const all = action.all && inTreeOrder(action.all);
+      let { path, paths } = state;
+      if (paths !== undefined) {
+        const live =
+          state.area === 'staged'
+            ? (staged ?? [])
+            : state.area === undefined && all !== undefined
+              ? all
+              : files;
+        const liveSet = new Set(live.map((file) => file.path));
+        const remaining = paths.filter((each) => liveSet.has(each));
+        if (!sameSelectedPaths(remaining, paths)) {
+          ({ path, paths } = normalizeSelection(undefined, remaining));
+        }
       }
       return {
         ...state,
         hash: action.hash,
-        files: inTreeOrder(action.files),
-        staged: action.staged && inTreeOrder(action.staged),
-        all: action.all && inTreeOrder(action.all),
+        path,
+        paths,
+        files,
+        staged,
+        all,
         filesLoading: false,
       };
-    case 'diff':
-      if (isLate(state, action.hash, action.path, action.area)) {
+    }
+    case 'diff': {
+      const { path, paths } = normalizeSelection(action.path, action.paths);
+      if (isLate(state, action.hash, path, paths, action.area)) {
         return state;
       }
       return {
         ...state,
         hash: action.hash,
-        path: action.path,
+        path,
+        paths,
         area: action.area,
         patch: action.patch,
         leftOut: action.leftOut ?? [],
@@ -343,7 +380,8 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         patchLoading: false,
         fileContent: undefined,
         ...(action.hash === state.hash &&
-        action.path === state.path &&
+        path === state.path &&
+        sameSelectedPaths(paths, state.paths) &&
         action.area === state.area
           ? {
               largeFiles: state.largeFiles,
@@ -356,6 +394,7 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
               texts: new Map(),
             }),
       };
+    }
     case 'fileDiff':
       return action.hash === state.hash && action.diff === state.diffs
         ? {
@@ -406,13 +445,14 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         ? state
         : { ...state, tabSizes: { ...state.tabSizes, ...action.sizes } };
     case 'fileContent':
-      if (isLate(state, action.hash, action.path, action.area)) {
+      if (isLate(state, action.hash, action.path, undefined, action.area)) {
         return state;
       }
       return {
         ...state,
         hash: action.hash,
         path: action.path,
+        paths: undefined,
         area: action.area,
         patch: '',
         leftOut: [],
@@ -422,7 +462,7 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         fileContent: action,
       };
     case 'tree':
-      return isLate(state, action.hash, state.path, state.area)
+      return isLate(state, action.hash, state.path, state.paths, state.area)
         ? state
         : { ...state, tree: action };
     case 'requestTree':

@@ -51,12 +51,20 @@ const RepositoryDiff = memo(function RepositoryDiff() {
   const root = useGit((state) => state.tab.root);
   const hash = useGit((state) => state.tab.hash);
   const path = useGit((state) => state.tab.path);
+  const paths = useGit((state) => state.tab.paths);
   const area = useGit((state) => state.tab.area);
   const loading = useGit((state) => state.tab.patchLoading || openingOf(state));
   const largeFiles = useGit((state) => state.tab.largeFiles);
   const largeFileDiffs = useGit((state) => state.tab.largeFileDiffs);
   const texts = useGit((state) => state.tab.texts);
-  const files = useGit((state) => changesShown(state.tab));
+  const allFiles = useGit((state) => changesShown(state.tab));
+  const files = useMemo(() => {
+    if (paths === undefined) {
+      return allFiles;
+    }
+    const picked = new Set(paths);
+    return allFiles.filter((file) => picked.has(file.path));
+  }, [allFiles, paths]);
   const patch = useGit((state) => state.tab.patch);
   const leftOut = useGit((state) => state.tab.leftOut);
   const whitespaceOnly = useGit((state) => state.tab.whitespaceOnly);
@@ -140,7 +148,7 @@ const RepositoryDiff = memo(function RepositoryDiff() {
       zoom={zoom}
       root={root}
       scope={tabScopeOf(root)}
-      selection={diffSelection(root, hash, path, area)}
+      selection={diffSelection(root, hash, path, area, paths)}
       path={path}
       loading={loading}
       largeFiles={largeFiles}

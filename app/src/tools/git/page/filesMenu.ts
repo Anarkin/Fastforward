@@ -7,12 +7,14 @@ import type { PathMenuAsk } from '../../../lib/page/pathMenu';
 import { strings } from '../../../lib/shared/strings';
 import {
   workingTreeHash,
+  type ChangeArea,
   type ConflictSide,
   type FileChange,
   type InProgressKind,
 } from '../shared/protocol';
 import {
   discardAllCounts,
+  discardFilesCounts,
   discardFolderCounts,
   type DiscardAsk,
 } from './discardAsk';
@@ -24,6 +26,8 @@ export interface FilesMenuContext {
   readonly files: readonly FileChange[];
   readonly staged: readonly FileChange[] | undefined;
   readonly inProgress: InProgressKind | undefined;
+  readonly selectedArea?: ChangeArea | undefined;
+  readonly selectedPaths?: readonly string[] | undefined;
   readonly stage: (paths?: readonly string[]) => void;
   readonly unstage: (paths?: readonly string[]) => void;
   readonly resolveConflict: (path: string, side: ConflictSide) => void;
@@ -213,6 +217,57 @@ export function openFilesRowMenu(
       items: headerItems(look, context),
     });
     return true;
+  }
+  if (
+    look.kind === 'file' &&
+    context.hash === workingTreeHash &&
+    context.selectedPaths !== undefined &&
+    context.selectedPaths.length >= 2 &&
+    look.area === context.selectedArea &&
+    context.selectedPaths.includes(look.path)
+  ) {
+    const selected = context.selectedPaths;
+    if (look.area === 'unstaged') {
+      const discardable = discardFilesCounts(context.files, selected);
+      context.showMenu({
+        x: at.x,
+        y: at.y,
+        items: [
+          {
+            label: strings.files.stageFiles(selected.length),
+            onClick: () => context.stage(selected),
+          },
+          { separator: true },
+          {
+            label:
+              discardable.paths.length === 1
+                ? strings.files.discard
+                : strings.files.discardFiles(
+                    discardable.paths.length > 0
+                      ? discardable.paths.length
+                      : selected.length,
+                  ),
+            disabled: discardable.paths.length === 0,
+            onClick: () =>
+              context.askDiscard({ kind: 'files', ...discardable }),
+          },
+        ],
+      });
+      return true;
+    }
+    if (look.area === 'staged') {
+      context.showMenu({
+        x: at.x,
+        y: at.y,
+        items: [
+          {
+            label: strings.files.unstageFiles(selected.length),
+            onClick: () => context.unstage(selected),
+          },
+        ],
+      });
+      return true;
+    }
   }
   const fullPath =
     context.root === undefined ? look.path : wholePath(context.root, look.path);

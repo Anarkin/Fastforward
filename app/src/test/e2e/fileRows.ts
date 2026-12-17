@@ -95,15 +95,42 @@ export function fileRow(
       (await filesSeen(page)).filter((seen) => fits(seen, name, wanted)).length,
     click: async ({
       button = 'left',
-    }: { readonly button?: Button } = {}): Promise<void> => {
+      modifiers,
+    }: {
+      readonly button?: Button;
+      readonly modifiers?: readonly ('ControlOrMeta' | 'Shift' | 'Alt')[];
+    } = {}): Promise<void> => {
       const seen = await settledFile(page, name, wanted);
       hangStep(
         `clicked the file ${String(name)} at ${Math.round(seen.nameLeft + 4)}, ${Math.round(seen.top + seen.height / 2)}`,
       );
-      await page.mouse.click(seen.nameLeft + 4, seen.top + seen.height / 2, {
-        button,
-      });
+      for (const mod of modifiers ?? []) {
+        await page.keyboard.down(mod);
+      }
+      try {
+        await page.mouse.click(seen.nameLeft + 4, seen.top + seen.height / 2, {
+          button,
+        });
+      } finally {
+        for (const mod of [...(modifiers ?? [])].toReversed()) {
+          await page.keyboard.up(mod);
+        }
+      }
     },
+    clickTwisty: async (): Promise<void> => {
+      const seen = await settledFile(page, name, wanted);
+      const x = (seen.left + seen.nameLeft) / 2;
+      const y = seen.top + seen.height / 2;
+      hangStep(
+        `clicked the twisty of ${String(name)} at ${Math.round(x)}, ${Math.round(y)}`,
+      );
+      await page.mouse.click(x, y);
+    },
+    dblclick: async (): Promise<void> => {
+      const seen = await settledFile(page, name, wanted);
+      await page.mouse.dblclick(seen.nameLeft + 4, seen.top + seen.height / 2);
+    },
+    box: () => settledFile(page, name, wanted),
     clickPart: async (
       at: number,
       { button = 'left' }: { readonly button?: Button } = {},

@@ -185,4 +185,35 @@ suite('Uncommitted changes', () => {
       lstatSpy.mockRestore();
     }
   });
+
+  test('does not count addedInConflict entries against maxUntrackedPatches when scope.include is set', async () => {
+    const names = Array.from(
+      { length: 50 },
+      (_, i) => `u-${String(i).padStart(2, '0')}.txt`,
+    );
+    const conflictName = 'conflict-added.txt';
+    for (const file of [conflictName, ...names]) {
+      fs.writeFileSync(path.join(cwd, file), `${file}\n`);
+    }
+    try {
+      const workingTree = await workingTreeFiles(gitPath, cwd);
+      const synthetic = {
+        ...workingTree,
+        addedInConflict: [conflictName],
+        untracked: names,
+      };
+      const patch = await workingTreePatch(gitPath, cwd, synthetic, {
+        include: [conflictName, ...names],
+      });
+      assert.ok(patch.includes(`+${conflictName}`), 'missing addedInConflict');
+      assert.ok(
+        patch.includes('+u-49.txt'),
+        'last non-deferred untracked dropped',
+      );
+    } finally {
+      for (const file of [conflictName, ...names]) {
+        fs.rmSync(path.join(cwd, file));
+      }
+    }
+  });
 });

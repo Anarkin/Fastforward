@@ -170,6 +170,7 @@ export class ListCanvas<Row extends RowRecord> {
     finish: (cells: CellSurface) => void = () => {},
     shapes: readonly Shape[] = [],
     shapesOrigin = 0,
+    underRowShapes: readonly Shape[] = [],
   ): Presented {
     const { cells, runs, originPixels } = view;
     cells.frame.reset();
@@ -209,7 +210,9 @@ export class ListCanvas<Row extends RowRecord> {
       }
     }
     const allShapes =
-      rowShapes.length === 0 ? shapes : [...rowShapes, ...shapes];
+      underRowShapes.length === 0 && rowShapes.length === 0
+        ? shapes
+        : [...underRowShapes, ...rowShapes, ...shapes];
     finish(cells);
     if (runs.full) {
       if (runs.generation === this.resetGeneration) {

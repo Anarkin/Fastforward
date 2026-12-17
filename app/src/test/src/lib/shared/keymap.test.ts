@@ -4,6 +4,7 @@ import { shellKeymap } from '../../../../shell/shared/keymap';
 import {
   clicked,
   bind,
+  digitTyped,
   keysOf,
   letterTyped,
   menuFromKeyboard,
@@ -181,6 +182,36 @@ suite('Keymap', () => {
     assert.strictEqual(letterTyped(altPress('´', 'KeyE')), 'e');
     assert.strictEqual(letterTyped(altPress('1', 'Digit1')), undefined);
     assert.strictEqual(keyLabels('Alt+Letter', false).at(-1), 'A–Z');
+  });
+
+  test('takes any digit for Digit outside fields, tells which digit it was, and shows 0–9', () => {
+    const anyDigit = bind('Files', 'Collapse to depth', { Digit: true });
+
+    assert.strictEqual(pressed(anyDigit, keyPress('0'), false), true);
+    assert.strictEqual(pressed(anyDigit, keyPress('1'), false), true);
+    assert.strictEqual(pressed(anyDigit, keyPress('9'), false), true);
+    assert.strictEqual(
+      pressed(anyDigit, keyPress('1', { shiftKey: true }), false),
+      true,
+    );
+    assert.strictEqual(
+      pressed(anyDigit, keyPress('!', { shiftKey: true }), false),
+      undefined,
+    );
+    assert.strictEqual(
+      pressed(anyDigit, keyPress('1', { ctrlKey: true }), false),
+      undefined,
+    );
+    assert.strictEqual(
+      pressed(anyDigit, keyPress('1', { altKey: true }), false),
+      undefined,
+    );
+    assert.strictEqual(pressed(anyDigit, keyPress('a'), false), undefined);
+    assert.strictEqual(pressed(anyDigit, keyPress('1'), true), undefined);
+    assert.strictEqual(digitTyped(keyPress('0')), 0);
+    assert.strictEqual(digitTyped(keyPress('7')), 7);
+    assert.strictEqual(digitTyped(keyPress('a')), undefined);
+    assert.deepStrictEqual(keyLabels('Digit', false), ['0–9']);
   });
 
   test('takes a letter typed, with Caps Lock on, or on the key of another layout', () => {

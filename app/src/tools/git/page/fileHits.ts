@@ -16,12 +16,15 @@ export interface FileHit {
   readonly pinned: boolean;
   readonly nameLeft: number;
   readonly mark: { readonly left: number; readonly width: number } | undefined;
+  readonly twisty?:
+    { readonly left: number; readonly width: number } | undefined;
   readonly parts: readonly PartHit[];
 }
 
 export type FileHitAt =
   | { readonly kind: 'row'; readonly row: FileHit }
   | { readonly kind: 'mark'; readonly row: FileHit }
+  | { readonly kind: 'twisty'; readonly row: FileHit }
   | { readonly kind: 'part'; readonly row: FileHit; readonly part: PartHit };
 
 export function fileHitAt(
@@ -47,6 +50,13 @@ export function fileHitAt(
   ) {
     return { kind: 'mark', row };
   }
+  if (
+    row.twisty !== undefined &&
+    x >= row.twisty.left &&
+    x < row.twisty.left + row.twisty.width
+  ) {
+    return { kind: 'twisty', row };
+  }
   const part = row.parts.find(
     (shown) => x >= shown.left && x < shown.left + shown.width,
   );
@@ -63,6 +73,7 @@ export interface SeenFile {
   readonly path: string | undefined;
   readonly mark: string | undefined;
   readonly selected: boolean;
+  readonly dropTarget?: boolean;
   readonly dimmed: boolean;
   readonly found: readonly string[];
   readonly open: boolean | undefined;

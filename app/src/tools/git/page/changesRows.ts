@@ -112,6 +112,78 @@ export function treeFolders(
   return folders;
 }
 
+export interface TreeFolder {
+  readonly key: string;
+  readonly depth: number;
+  readonly changed: boolean;
+}
+
+export function treeFolderDepths(
+  sides: readonly { area: ChangeArea | undefined; tree: ChangesFolder }[],
+): TreeFolder[] {
+  const folders: TreeFolder[] = [];
+  const add = (
+    node: ChangesFolder,
+    area: ChangeArea | undefined,
+    depth: number,
+  ) => {
+    for (const child of node.folders) {
+      folders.push({
+        key: areaKey(area, child.path),
+        depth,
+        changed: child.changed,
+      });
+      add(child, area, depth + 1);
+    }
+  };
+  for (const { area, tree } of sides) {
+    add(tree, area, 0);
+  }
+  return folders;
+}
+
+export function foldersAtLevel(
+  folders: readonly TreeFolder[],
+  level: number,
+  filtering: boolean,
+): {
+  readonly open: ReadonlySet<string>;
+  readonly closed: ReadonlySet<string>;
+} {
+  const open = new Set<string>();
+  const closed = new Set<string>();
+  if (level === 0) {
+    if (!filtering) {
+      for (const folder of folders) {
+        if (!folder.changed) {
+          open.add(folder.key);
+        }
+      }
+    }
+    return { open, closed };
+  }
+  const cutoff = level - 1;
+  if (filtering) {
+    for (const folder of folders) {
+      if (folder.depth >= cutoff) {
+        closed.add(folder.key);
+      }
+    }
+    return { open, closed };
+  }
+  const hasChanged = folders.some((folder) => folder.changed);
+  for (const folder of folders) {
+    if (folder.changed) {
+      if (folder.depth >= cutoff) {
+        closed.add(folder.key);
+      }
+    } else if (!hasChanged && folder.depth < cutoff) {
+      open.add(folder.key);
+    }
+  }
+  return { open, closed };
+}
+
 export const folderRowKey = (path: string) => `folder:${path}`;
 
 export function areaKey(area: ChangeArea | undefined, key: string): string {

@@ -71,6 +71,7 @@ export function listedFilesRows(rows: readonly FilesRow[]): ListedRows {
 export interface FileSelection {
   readonly area: ChangeArea | undefined;
   readonly path: string | undefined;
+  readonly multi?: boolean;
 }
 
 export function shownFileKey(
@@ -136,7 +137,9 @@ export function filesKey(
   const movedKey = listed.keyOf(moved);
   const file = tree?.path;
   return tree?.kind !== 'folder' &&
-    (target.area !== selected.area || file !== selected.path)
+    (selected.multi === true ||
+      target.area !== selected.area ||
+      file !== selected.path)
     ? { kind: 'select', key: movedKey, area: target.area, file }
     : { kind: 'cursor', key: movedKey };
 }

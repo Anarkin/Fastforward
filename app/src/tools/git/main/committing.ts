@@ -131,6 +131,7 @@ export class Committing {
     }
     if (context.tab.hash === workingTreeHash && context.tab.area === 'staged') {
       context.tab.path = undefined;
+      context.tab.paths = undefined;
       context.tab.area = undefined;
       this.core.rememberSelection(context);
       context.post({

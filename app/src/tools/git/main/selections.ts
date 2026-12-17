@@ -1,4 +1,5 @@
 import type { TabMessage } from '../shared/protocol';
+import { normalizeSelection } from '../shared/selectedPaths';
 import type { CommitNavigation } from './commitNavigation';
 import type { Diffs } from './diffs';
 import type { DiffTexts } from './diffTexts';
@@ -72,7 +73,12 @@ export class Selections {
         return;
       case 'selectFile':
         if (this.isSelected(context, message.hash)) {
-          context.tab.path = message.path;
+          const { path, paths } = normalizeSelection(
+            message.path,
+            message.paths,
+          );
+          context.tab.path = path;
+          context.tab.paths = paths;
           context.tab.area = message.area;
           this.remember(context);
           await this.diffs.sendDiff(context, message.hash);

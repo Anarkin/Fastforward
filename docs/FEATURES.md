@@ -366,7 +366,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Status
 - ✅ Staged and unstaged apart
 - ✅ Symbolic links
-- ✅ Stage and unstage files — Files, folders, and all staged or unstaged changes
+- ✅ Stage and unstage files — Files, multi-selections, folders, drag and drop, and all staged or unstaged changes
 - ✅ Stage hunks or lines — Line, selection, or hunk in the staged and unstaged diff views
 - ✅ Discard changes — Unstaged files, folders, lines, hunks, or all changes, with confirmation
 - ✅ Remove untracked files — Moves untracked files to the OS Recycle Bin or Trash when discarded
@@ -434,6 +434,8 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ✅ Browse a revision
 - ✅ A file at a revision
+- ✅ Select multiple files — Ctrl+click, Shift+click, Ctrl+A, and folder click to diff selected files
+- ✅ Fold folders to a depth — Press 1–9 to collapse to a tree depth, or 0 to expand all
 - ✅ Filter the files
 - ✅ Open a file — From the menu of its path; the version of a commit or the index only in the viewer
 - 🟡 Tree or list — A tree only

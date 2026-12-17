@@ -166,4 +166,37 @@ suite('Keymap of git', () => {
     assert.ok(!isFindShortcut({ ...key, shiftKey: true }));
     assert.ok(!isFindShortcut({ ...key, key: 'g', code: 'KeyG' }));
   });
+
+  test('folds file tree levels on 0 through 9 outside text fields and without modifiers', () => {
+    for (const digit of ['0', '1', '2', '9']) {
+      assert.strictEqual(
+        keyPressed(gitKeymap.folderLevel, keyPress(digit)),
+        true,
+        digit,
+      );
+    }
+    assert.strictEqual(
+      keyPressed(
+        gitKeymap.folderLevel,
+        keyPress('2', { target: element('INPUT') }),
+      ),
+      undefined,
+    );
+    assert.strictEqual(
+      keyPressed(gitKeymap.folderLevel, keyPress('2', { ctrlKey: true })),
+      undefined,
+    );
+    assert.strictEqual(
+      keyPressed(gitKeymap.folderLevel, keyPress('2', { altKey: true })),
+      undefined,
+    );
+    assert.strictEqual(
+      keyPressed(gitKeymap.folderLevel, keyPress('2', { repeat: true })),
+      undefined,
+    );
+    assert.strictEqual(
+      keyPressed(gitKeymap.folderLevel, keyPress('a')),
+      undefined,
+    );
+  });
 });

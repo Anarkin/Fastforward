@@ -5,7 +5,7 @@ import { columnFocusOf } from '../../../lib/page/columnFocus';
 import { fileFoldsOf } from './selectors';
 import { useGit, useGitActions } from './store';
 
-export const noneClosed: ReadonlySet<string> = new Set();
+const noneClosed: ReadonlySet<string> = new Set();
 
 export function useFilesFilter({
   view,

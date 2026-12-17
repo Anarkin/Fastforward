@@ -284,7 +284,7 @@ const maxBookmarks = 1000;
 const maxBookmarkName = 4096;
 const mostFound = 10_000;
 const maxCommitsAsked = commitPagesAsked * commitPageSize;
-const maxStagedPaths = 10_000;
+export const maxStagedPaths = 10_000;
 const maxLinePicks = 200_000;
 export const maxCommitMessage = 65_536;
 
@@ -424,6 +424,9 @@ const gitTabDecoder = tagged(
     root: text(),
     hash: text(),
     path: maybe(pathAskedSchema),
+    paths: optional(
+      list(pathAskedSchema, { max: maxStagedPaths, whole: true }),
+    ),
     area: optional(oneOf(changeAreas)),
   }),
   typed('stage', {
@@ -637,6 +640,7 @@ export type GitToWebview =
       readonly type: 'fileSelected';
       readonly hash: string;
       readonly path: string | undefined;
+      readonly paths?: readonly string[];
       readonly area?: ChangeArea;
     }
   | {
@@ -650,6 +654,7 @@ export type GitToWebview =
       readonly type: 'diff';
       readonly hash: string;
       readonly path: string | undefined;
+      readonly paths?: readonly string[];
       readonly area?: ChangeArea;
       readonly patch: string;
       readonly leftOut?: readonly LeftOut[];

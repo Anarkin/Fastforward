@@ -46,11 +46,13 @@ export interface RowShown {
   readonly cursor: string | undefined;
   readonly showsAll: boolean;
   readonly root: string | undefined;
+  readonly selectedArea?: ChangeArea | undefined;
+  readonly selectedPaths?: ReadonlySet<string> | undefined;
 }
 
 export function fileRowLook(
   row: FilesRow,
-  { cursor, showsAll, root }: RowShown,
+  { cursor, showsAll, root, selectedArea, selectedPaths }: RowShown,
 ): FileRowLook {
   const tree = treeRowOf(row);
   if (tree === undefined) {
@@ -64,10 +66,16 @@ export function fileRowLook(
     };
   }
   const key = areaKey(row.area, treeRowKey(tree));
+  const multiSelected =
+    tree.kind === 'file' &&
+    selectedPaths !== undefined &&
+    selectedPaths.size > 0 &&
+    row.area === selectedArea &&
+    selectedPaths.has(tree.path);
   const shared = {
     key,
     area: row.area,
-    selected: cursor === key,
+    selected: cursor === key || multiSelected,
     name: tree.name,
     path: tree.path,
     root: folderOf(tree, root),

@@ -289,6 +289,8 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a moment: the commits found last, shown while git looks for those of what was typed since',
   'tools/git/page/filesCanvas.tsx scale':
     'a measure: the device pixels of a CSS pixel, followed as the window moves between screens',
+  'tools/git/page/filesColumn.tsx dropArea':
+    'a moment: the working tree section highlighted while files or folders are dragged over it',
   'tools/git/page/filesColumn.tsx filterAsked':
     'a trigger: counts the find key presses, read only as changes; the filter itself is kept per repository in worktreeStates',
   'tools/git/page/filesColumn.tsx line':
@@ -297,6 +299,8 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a trigger: counts the clicks that open the filter, read only as changes to focus its box',
   'lib/page/lineHeight.ts height':
     'a measure: the line height, read anew from the style of the list in a layout effect',
+  'tools/git/page/filesPointer.tsx drag':
+    'a moment: the dragged files badge and floating drop zone shown only while a drag is in progress',
   'tools/git/page/filesPointer.tsx tipped':
     'a moment: the change letter under the pointer, whose tooltip the proxy over it tells',
   'tools/git/page/messagePanel.tsx hidden':

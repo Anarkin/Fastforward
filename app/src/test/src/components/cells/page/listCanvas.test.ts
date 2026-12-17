@@ -333,4 +333,88 @@ suite('List canvas', () => {
       ],
     ]);
   });
+
+  test('places under-row shapes ahead of scrolled row shapes and extra shapes after them', () => {
+    const shapedCalls: unknown[][] = [];
+    const frame = { reset: () => {}, rect: () => {}, tile: () => {} };
+    const list = new ListCanvas<RowRecord>('list-canvas');
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const view = {
+      cells: {
+        frame,
+        under: frame,
+        shaped: (...args: unknown[]) => shapedCalls.push(args),
+        underShaped: () => {},
+        draw: () => {},
+      },
+      runs: { generation: 0, full: false, flush: () => {}, reset: () => {} },
+      originPixels: 20,
+    } as unknown as ListView;
+    const scrolledRow: RowRecord = {
+      sign: 'scrolled',
+      rects: [],
+      tiles: [],
+      shapes: [
+        {
+          kind: 'rounded',
+          x: 0,
+          y: 40,
+          width: 200,
+          height: 20,
+          radius: 4,
+          fill: [10, 40, 80, 1],
+        },
+      ],
+    };
+    const underShape = {
+      kind: 'rounded' as const,
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 60,
+      radius: 4,
+      fill: [20, 30, 40, 1] as const,
+    };
+    const overShape = {
+      kind: 'rounded' as const,
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 60,
+      radius: 4,
+      stroke: 1,
+      fill: [0, 120, 255, 1] as const,
+    };
+
+    assert.strictEqual(
+      list.present(
+        view,
+        [{ row: scrolledRow, pinned: false }],
+        'drop',
+        undefined,
+        [overShape],
+        0,
+        [underShape],
+      ),
+      'drawn',
+    );
+    assert.deepStrictEqual(shapedCalls, [
+      [
+        [
+          underShape,
+          {
+            kind: 'rounded',
+            x: 0,
+            y: 20,
+            width: 200,
+            height: 20,
+            radius: 4,
+            fill: [10, 40, 80, 1],
+          },
+          overShape,
+        ],
+        0,
+      ],
+    ]);
+  });
 });

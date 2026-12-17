@@ -106,7 +106,9 @@ function letterOf(press: KeyPress): string {
 }
 
 function shiftMatters(key: string): boolean {
-  return isLetter(key) || (key.length > 1 && !(key in signs));
+  return (
+    isLetter(key) || (key.length > 1 && !(key in signs) && key !== anyDigit)
+  );
 }
 
 let macKeys = false;
@@ -134,9 +136,15 @@ function modifiersMatch(combo: Combo, held: Modifiers): boolean {
 
 const anyLetter = 'Letter';
 
+const anyDigit = 'Digit';
+
 export function letterTyped(press: KeyPress): string | undefined {
   const letter = letterOf(press);
   return isLetter(letter) ? letter.toLowerCase() : undefined;
+}
+
+export function digitTyped(press: KeyPress): number | undefined {
+  return /^[0-9]$/.test(press.key) ? Number(press.key) : undefined;
 }
 
 interface SignKeys {
@@ -158,6 +166,9 @@ function signPressed({ typed, windows }: SignKeys, press: KeyPress): boolean {
 function keyMatches(combo: Combo, press: KeyPress): boolean {
   if (combo.key === anyLetter) {
     return letterTyped(press) !== undefined;
+  }
+  if (combo.key === anyDigit) {
+    return digitTyped(press) !== undefined;
   }
   const held = combo.mod ? heldSigns[combo.key] : undefined;
   if (held !== undefined) {
@@ -192,6 +203,7 @@ function editsField(combo: Combo): boolean {
       (!combo.mod &&
         (isLetter(combo.key) ||
           combo.key === anyLetter ||
+          combo.key === anyDigit ||
           combo.key.length === 1 ||
           combo.key === 'Space')))
   );

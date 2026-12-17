@@ -2,6 +2,7 @@
 @import './commit.css';
 @import './refPopups.css';
 @import './columns.css';
+@import './filesDrag.css';
 @import './commits.css';
 @import './messagePeek.css';
 @import './bubbles.css';

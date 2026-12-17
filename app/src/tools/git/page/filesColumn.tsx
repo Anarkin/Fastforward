@@ -1,12 +1,18 @@
 import { labelTip } from '../../../lib/page/tips';
 import { useContext, useMemo, useRef, useState } from 'react';
 import { PathMenuContext } from '../../../lib/page/pathMenu';
-import { workingTreeHash, type ChangeArea } from '../shared/protocol';
+import {
+  maxStagedPaths,
+  workingTreeHash,
+  type ChangeArea,
+} from '../shared/protocol';
 import {
   areaKey,
   changesTree,
   changesTreeRows,
   folderRowKey,
+  foldersAtLevel,
+  treeFolderDepths,
   treeFolders,
 } from './changesRows';
 import {
@@ -26,6 +32,15 @@ import { fileRowLook } from './fileRowLooks';
 import type { FileHit } from './fileHits';
 import { FilesPointer } from './filesPointer';
 import { openFilesRowMenu, type FilesMenuPart } from './filesMenu';
+import { dragPayloadForRow, type FilesDragPayload } from './filesDrag';
+import {
+  allSectionPaths,
+  clickSelection,
+  folderClickSelection,
+  type FileClickMode,
+  type SelectionAnchor,
+} from './filesSelection';
+import { normalizeSelection, sameSelectedPaths } from '../shared/selectedPaths';
 import { RowRuler } from './rowRuler';
 import { Column } from '../../../lib/page/column';
 import { ColumnResizer } from './columnResizer';
@@ -37,6 +52,7 @@ import { SkeletonRows } from '../../../lib/page/skeleton';
 import { gitKeymap } from './keymap';
 import { strings } from '../../../lib/shared/strings';
 import { listMoveOf, type VisibleRows } from '../../../lib/page/listMoves';
+import { digitTyped } from '../../../lib/shared/keymap';
 import { keyPressed, useBinding } from '../../../lib/page/shortcuts';
 import { fileRowKey } from './treeLayout';
 import { VirtualRows } from '../../../lib/page/virtualRows';
@@ -61,7 +77,7 @@ import {
 import { filesStatus, filesTitle, noChangesText } from './filesTitles';
 import { filesCursor, filesReveal } from './filesCursor';
 import { FileFilterField } from './filesFilterField';
-import { noneClosed, useFilesFilter } from './filesFilter';
+import { useFilesFilter } from './filesFilter';
 import { ColumnStatus } from '../../../lib/page/columnStatusLine';
 import { filesCounted } from './columnStatus';
 import { Toolbar } from '../../../lib/page/toolbar';
@@ -84,6 +100,7 @@ export function Files() {
   const tree = useGit((state) => treeOf(state.tab));
   const { closed: closedFolders, open: openedFolders } = useGit(shownFoldersOf);
   const selected = useGit((state) => state.tab.path);
+  const selectedPaths = useGit((state) => state.tab.paths);
   const area = useGit((state) => state.tab.area);
   const view = useGit((state) => folderViewOf(state.tab));
   const root = useGit((state) => state.tab.root);
@@ -98,6 +115,7 @@ export function Files() {
     toggleFolder,
     replaceFolders: onReplaceFolders,
     selectFile: onSelect,
+    selectFiles: onSelectFiles,
     filterFiles: onFilter,
     moveFilesCursor,
     filesScrollOf,
@@ -127,7 +145,11 @@ export function Files() {
   const scrolling = useShell((state) => state.scrolling);
   const list = useRef<HTMLDivElement>(null);
   const hits = useRef<readonly FileHit[]>([]);
+  const anchor = useRef<
+    { readonly view: string; readonly value: SelectionAnchor } | undefined
+  >(undefined);
   const [line, setLine] = useState(defaultLine);
+  const [dropArea, setDropArea] = useState<ChangeArea | undefined>(undefined);
   const skeleton = useSkeleton(loading);
   const allPaths = showAll ? tree : undefined;
   const shownFilter = useSettled(
@@ -196,29 +218,67 @@ export function Files() {
   const selection = {
     area: staged === undefined ? undefined : area,
     path: selected,
+    multi: selectedPaths !== undefined,
   };
+  const multiSelected = useMemo(
+    () => (selectedPaths === undefined ? undefined : new Set(selectedPaths)),
+    [selectedPaths],
+  );
   const headerKey = areaKey(selection.area, changesKey);
   const selectedKey =
     selected !== undefined
       ? areaKey(selection.area, fileRowKey(selected))
-      : listed.indexOf(headerKey) !== -1
-        ? headerKey
-        : undefined;
+      : selectedPaths !== undefined && selectedPaths.length > 0
+        ? areaKey(selection.area, fileRowKey(selectedPaths[0]))
+        : listed.indexOf(headerKey) !== -1
+          ? headerKey
+          : undefined;
   const moved = useGit(fileCursorOf);
   const setMoved = moveFilesCursor;
-  const cursor = filesCursor(
-    moved,
-    selectedKey,
-    view,
-    listed,
+  const shownAnchor =
     selected !== undefined
       ? shownFileKey(selection.area, selected, listed)
-      : selectedKey,
-  );
+      : selectedPaths !== undefined && selectedPaths.length > 0
+        ? shownFileKey(selection.area, selectedPaths[0], listed)
+        : selectedKey;
+  const cursor = filesCursor(moved, selectedKey, view, listed, shownAnchor);
   const select = (path: string | undefined, side?: ChangeArea) => {
     setMoved(undefined);
-    if (path !== selection.path || side !== selection.area) {
+    if (
+      path !== selection.path ||
+      side !== selection.area ||
+      selectedPaths !== undefined
+    ) {
       onSelect(path, side);
+    }
+  };
+  const selectMultiple = (
+    paths: readonly string[],
+    side: ChangeArea | undefined,
+    focusKey?: string,
+  ) => {
+    const bounded =
+      paths.length > maxStagedPaths ? paths.slice(0, maxStagedPaths) : paths;
+    const next = normalizeSelection(undefined, bounded);
+    const nextSelectedKey =
+      next.path !== undefined
+        ? areaKey(side, fileRowKey(next.path))
+        : next.paths !== undefined && next.paths.length > 0
+          ? areaKey(side, fileRowKey(next.paths[0]))
+          : undefined;
+    setMoved(
+      focusKey !== undefined &&
+        nextSelectedKey !== undefined &&
+        focusKey !== nextSelectedKey
+        ? { key: focusKey, from: nextSelectedKey, view }
+        : undefined,
+    );
+    if (
+      side !== selection.area ||
+      next.path !== selection.path ||
+      !sameSelectedPaths(next.paths, selectedPaths)
+    ) {
+      onSelectFiles(bounded, side);
     }
   };
   const toggle = (
@@ -235,7 +295,50 @@ export function Files() {
       toggleFolder('open', key);
     }
   };
+  const applyFolderLevel = (level: number) => {
+    const next = foldersAtLevel(
+      treeFolderDepths(
+        sides.map((side, index) => ({ area: side.area, tree: trees[index] })),
+      ),
+      level,
+      filtering,
+    );
+    if (filtering) {
+      foldWhileFiltering(next.closed);
+    } else {
+      onReplaceFolders(next);
+    }
+  };
   const onKeyDown = (event: React.KeyboardEvent, visible: VisibleRows) => {
+    if (keyPressed(gitKeymap.folderLevel, event) === true) {
+      const level = digitTyped(event);
+      if (level !== undefined && !noFolders) {
+        event.preventDefault();
+        applyFolderLevel(level);
+      }
+      return;
+    }
+    if (keyPressed(gitKeymap.selectAllFiles, event) === true) {
+      const cursorIndex = cursor === undefined ? -1 : listed.indexOf(cursor);
+      const activeArea =
+        (cursorIndex === -1 ? undefined : rows[cursorIndex]?.area) ??
+        selection.area;
+      const all = allSectionPaths(sides, activeArea, staged !== undefined);
+      if (all !== undefined) {
+        event.preventDefault();
+        if (!filtering && all.paths.length > maxStagedPaths) {
+          anchor.current = undefined;
+          select(undefined, all.area);
+        } else {
+          anchor.current = {
+            view,
+            value: { area: all.area, path: all.paths[0] },
+          };
+          selectMultiple(all.paths, all.area);
+        }
+      }
+      return;
+    }
     const key = keyPressed(gitKeymap.folder, event)
       ? 'folder'
       : listMoveOf(event);
@@ -250,6 +353,10 @@ export function Files() {
     if (action.kind === 'toggle') {
       toggle(action.area, action.folder, action.changed);
     } else if (action.kind === 'select') {
+      anchor.current =
+        action.file === undefined
+          ? undefined
+          : { view, value: { area: action.area, path: action.file } };
       select(action.file, action.area);
     } else if (action.kind === 'cursor') {
       setMoved({ key: action.key, from: selectedKey, view });
@@ -269,16 +376,7 @@ export function Files() {
         className="nav-button worded"
         {...labelTip(strings.files.collapseAll)}
         disabled={noFolders}
-        onClick={() =>
-          filtering
-            ? foldWhileFiltering(
-                new Set([...folders.changed, ...folders.unchanged]),
-              )
-            : onReplaceFolders({
-                open: new Set(),
-                closed: new Set(folders.changed),
-              })
-        }
+        onClick={() => applyFolderLevel(1)}
       >
         {strings.files.collapseAllFace}
       </button>
@@ -286,14 +384,7 @@ export function Files() {
         className="nav-button worded"
         {...labelTip(strings.files.expandAll)}
         disabled={noFolders}
-        onClick={() =>
-          filtering
-            ? foldWhileFiltering(noneClosed)
-            : onReplaceFolders({
-                open: new Set(folders.unchanged),
-                closed: new Set(),
-              })
-        }
+        onClick={() => applyFolderLevel(0)}
       >
         {strings.files.expandAllFace}
       </button>
@@ -301,7 +392,16 @@ export function Files() {
   );
   const lookOf = (index: number) => {
     const row = rows[index];
-    return row && fileRowLook(row, { cursor, showsAll: showAll, root });
+    return (
+      row &&
+      fileRowLook(row, {
+        cursor,
+        showsAll: showAll,
+        root,
+        selectedArea: selection.area,
+        selectedPaths: multiSelected,
+      })
+    );
   };
   const onMenu = (
     index: number | undefined,
@@ -319,6 +419,8 @@ export function Files() {
         files,
         staged,
         inProgress,
+        selectedArea: selection.area,
+        selectedPaths,
         stage,
         unstage,
         resolveConflict,
@@ -329,24 +431,111 @@ export function Files() {
       part,
     );
   };
-  const onRow = (index: number) => {
+  const onToggleFolder = (index: number) => {
+    const row = rows[index];
+    const treeRow = treeRowOf(row);
+    if (row === undefined || treeRow?.kind !== 'folder') {
+      return;
+    }
+    setMoved({
+      key: areaKey(row.area, folderRowKey(treeRow.path)),
+      from: selectedKey,
+      view,
+    });
+    toggle(row.area, treeRow.path, treeRow.changed);
+  };
+  const onRow = (index: number, mode?: FileClickMode) => {
     const row = rows[index];
     const treeRow = treeRowOf(row);
     if (row === undefined) {
       return;
     }
+    if (treeRow?.kind === 'folder') {
+      if (!treeRow.changed) {
+        if (mode === undefined) {
+          onToggleFolder(index);
+        }
+        return;
+      }
+      const side = sides.find((each) => each.area === row.area);
+      const outcome = folderClickSelection(
+        row.area,
+        treeRow.path,
+        side?.files ?? [],
+        mode,
+        { area: selection.area, path: selected, paths: selectedPaths },
+      );
+      if (outcome === undefined) {
+        return;
+      }
+      anchor.current =
+        outcome.anchor === undefined
+          ? undefined
+          : { view, value: outcome.anchor };
+      if (outcome.paths !== undefined) {
+        selectMultiple(outcome.paths, outcome.area, outcome.focusKey);
+      } else {
+        select(outcome.path, outcome.area);
+      }
+      return;
+    }
+    if (mode !== undefined) {
+      const currentAnchor =
+        anchor.current?.view === view ? anchor.current.value : undefined;
+      const outcome = clickSelection(
+        rows,
+        index,
+        mode,
+        { area: selection.area, path: selected, paths: selectedPaths },
+        currentAnchor,
+      );
+      if (outcome === undefined) {
+        return;
+      }
+      anchor.current =
+        outcome.anchor === undefined
+          ? undefined
+          : { view, value: outcome.anchor };
+      if (outcome.paths !== undefined) {
+        selectMultiple(outcome.paths, outcome.area, outcome.focusKey);
+      } else {
+        select(outcome.path, outcome.area);
+      }
+      return;
+    }
     if (treeRow === undefined) {
+      anchor.current = undefined;
       select(undefined, row.area);
-    } else if (treeRow.kind === 'folder') {
-      setMoved({
-        key: areaKey(row.area, folderRowKey(treeRow.path)),
-        from: selectedKey,
-        view,
-      });
-      toggle(row.area, treeRow.path, treeRow.changed);
     } else {
-      const shown = row.area === selection.area ? selected : undefined;
-      select(treeRow.path === shown ? undefined : treeRow.path, row.area);
+      const shown =
+        selectedPaths === undefined && row.area === selection.area
+          ? selected
+          : undefined;
+      const nextPath = treeRow.path === shown ? undefined : treeRow.path;
+      anchor.current =
+        nextPath === undefined
+          ? undefined
+          : { view, value: { area: row.area, path: nextPath } };
+      select(nextPath, row.area);
+    }
+  };
+  const dragPayload = (index: number): FilesDragPayload | undefined => {
+    const look = lookOf(index);
+    const side = sides.find((each) => each.area === look?.area);
+    return dragPayloadForRow(look, {
+      hash,
+      busy: committing || operating,
+      selectionArea: selection.area,
+      selectedPaths,
+      filtering,
+      sectionFiles: side?.files ?? [],
+    });
+  };
+  const onDrop = (payload: FilesDragPayload) => {
+    if (payload.targetArea === 'staged') {
+      stage(payload.paths);
+    } else {
+      unstage(payload.paths);
     }
   };
   const treeAwaited = showAll && tree === undefined;
@@ -518,9 +707,19 @@ tree`
             <FilesPointer
               list={list}
               hits={hits}
+              line={line}
               lookOf={lookOf}
               onRow={onRow}
+              onToggleFolder={onToggleFolder}
               onMenu={onMenu}
+              dragScope={
+                hash === workingTreeHash && !committing && !operating
+                  ? view
+                  : undefined
+              }
+              dragPayload={dragPayload}
+              onDrop={onDrop}
+              onDropAreaChange={setDropArea}
             />
             <FilesCanvas
               list={list}
@@ -530,6 +729,7 @@ tree`
               hits={hits}
               line={line}
               active={filtersHere}
+              dropArea={dropArea}
             />
           </>
         )}

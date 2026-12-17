@@ -67,4 +67,23 @@ suite('Columns', () => {
     target.dispatch('pointerup', 0);
     assert.strictEqual(ends, 1);
   });
+
+  test('detaches all drag listeners immediately when its stop handle is called, without calling onEnd', () => {
+    const page = listened();
+    const target = dragTarget(page);
+    let moves = 0;
+    let ends = 0;
+    const stop = followDrag(
+      target,
+      () => moves++,
+      () => ends++,
+    );
+    target.dispatch('pointermove', 1);
+    assert.strictEqual(typeof stop, 'function');
+    stop();
+    target.dispatch('pointermove', 1);
+    target.dispatch('pointerup', 0);
+    page.dispatch('lostpointercapture', 1, page);
+    assert.deepStrictEqual([moves, ends], [1, 0]);
+  });
 });

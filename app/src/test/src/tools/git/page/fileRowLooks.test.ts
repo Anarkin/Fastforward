@@ -88,4 +88,42 @@ suite('Looks of the rows of the files', () => {
     const unchanged = named(true, 'b.md');
     assert.ok(unchanged?.kind === 'file' && unchanged.change === undefined);
   });
+
+  test('marks every file in a multi-selection in the active area and leaves the other area unmarked', () => {
+    const rows = filesRows([
+      {
+        area: 'staged',
+        header: true,
+        rows: changesTreeRows(changesTree([fileChange('a.ts')]), new Set()),
+      },
+      {
+        area: 'unstaged',
+        header: true,
+        rows: changesTreeRows(
+          changesTree([
+            fileChange('a.ts'),
+            fileChange('b.ts'),
+            fileChange('c.ts'),
+          ]),
+          new Set(),
+        ),
+      },
+    ]);
+    const selected = rows
+      .map((row) =>
+        fileRowLook(row, {
+          cursor: 'unstaged:file:a.ts',
+          showsAll: false,
+          root: '/repo',
+          selectedArea: 'unstaged',
+          selectedPaths: new Set(['a.ts', 'c.ts']),
+        }),
+      )
+      .filter((look) => look.selected)
+      .map((look) => look.key);
+    assert.deepStrictEqual(selected, [
+      'unstaged:file:a.ts',
+      'unstaged:file:c.ts',
+    ]);
+  });
 });

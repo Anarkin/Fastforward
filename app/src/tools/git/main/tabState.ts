@@ -43,6 +43,7 @@ export interface TabState {
   hash: string | undefined;
   index: number | undefined;
   path: string | undefined;
+  paths: readonly string[] | undefined;
   area: ChangeArea | undefined;
   diffStale: boolean;
   changedFiles: Map<string, FileChange>;
@@ -77,6 +78,7 @@ export function newTabState(): TabState {
     hash: undefined,
     index: undefined,
     path: undefined,
+    paths: undefined,
     area: undefined,
     diffStale: false,
     changedFiles: new Map(),
@@ -114,6 +116,7 @@ export function select(tab: TabState, hash: string | undefined): void {
   tab.hash = hash;
   tab.index = positionOf(tab, hash);
   tab.path = undefined;
+  tab.paths = undefined;
   tab.area = undefined;
 }
 

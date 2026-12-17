@@ -262,14 +262,14 @@ suite('App git tabs shown again', () => {
   test('brings back the files filtered with folders folded as they were, in the search and out of it, the keyboard where it was, and a message pinned', async () => {
     await showTab(page, 0);
     const files = page.locator('.columns > .column').nth(1);
-    await fileRow(page, 'folder 0', { kind: 'folder' }).click();
+    await fileRow(page, 'folder 0', { kind: 'folder' }).clickTwisty();
     await fileRow(page, 'file 4.txt', { kind: 'file' }).click();
     await page.keyboard.press('ControlOrMeta+F');
     const filter = files.locator('.search-bar input');
     await waitForFocus(filter, 'the filter of the files');
     await page.keyboard.type('file 1');
     await fileRow(page, 'file 19.txt', { kind: 'file' }).waitFor();
-    await fileRow(page, 'folder 2', { kind: 'folder' }).click();
+    await fileRow(page, 'folder 2', { kind: 'folder' }).clickTwisty();
     await filter.focus();
     await page.keyboard.press('ArrowLeft');
     await commitRow(page, 'first').click({ modifiers: ['Alt'] });

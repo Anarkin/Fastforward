@@ -53,6 +53,7 @@ interface Shown {
   readonly closedFolders?: ReadonlySet<string>;
   readonly openedFolders?: ReadonlySet<string>;
   readonly selected?: string;
+  readonly selectedPaths?: readonly string[];
   readonly area?: ChangeArea;
   readonly filter?: string;
   readonly filterOptions?: SearchOptions;
@@ -91,6 +92,7 @@ function filesState(shown: Shown) {
         ? undefined
         : { type: 'tree', hash, paths: shown.tree },
     path: shown.selected,
+    paths: shown.selectedPaths,
     area: shown.area,
   };
   return {
@@ -154,7 +156,11 @@ function listOf(column: React.ReactNode) {
       renderCanvas: (drawn: RowsDrawn) => React.ReactElement<{
         children: readonly React.ReactElement<{
           lookOf?: (index: number) => FileRowLook | undefined;
-          onRow?: (index: number) => void;
+          onRow?: (
+            index: number,
+            mode?: 'toggle' | 'range' | 'addRange',
+          ) => void;
+          onToggleFolder?: (index: number) => void;
         }>[];
       }>;
       selectedKey: string | undefined;
@@ -173,7 +179,8 @@ function listOf(column: React.ReactNode) {
   }).props.children.find((child) => child.props.onRow !== undefined);
   const lookOf = pointer?.props.lookOf;
   const onRow = pointer?.props.onRow;
-  assert.ok(lookOf && onRow);
+  const onToggleFolder = pointer?.props.onToggleFolder;
+  assert.ok(lookOf && onRow && onToggleFolder);
   return {
     keys: Array.from({ length: rows.count }, (_, index) => rows.keyOf(index)),
     rows: Array.from({ length: rows.count }, (_, index) => {
@@ -182,11 +189,12 @@ function listOf(column: React.ReactNode) {
       return look;
     }),
     click: onRow,
+    toggleFolder: onToggleFolder,
     selectedKey,
     revealWith,
-    press: (key: string) =>
+    press: (key: string, extra?: Partial<ReturnType<typeof keyPress>>) =>
       onKeyDown(
-        { ...keyPress(key), preventDefault: noop },
+        { ...keyPress(key, extra), preventDefault: noop },
         { first: 0, last: rows.count - 1 },
       ),
   };
@@ -689,7 +697,7 @@ suite('Files search', () => {
       const shown = listOf(drawn());
       assert.strictEqual(shown.rows[1]?.kind, 'folder');
       await act(async () => {
-        shown.click(1);
+        shown.toggleFolder(1);
       });
       assert.deepStrictEqual(listOf(drawn()).keys, ['changes', 'folder:src']);
       await draw({ filter: 'view', files: found, hash: otherCommit });

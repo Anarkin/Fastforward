@@ -4,6 +4,8 @@ import {
   ancestorRows,
   changesTree,
   changesTreeRows,
+  foldersAtLevel,
+  treeFolderDepths,
   treeFolders,
 } from '../../../../../tools/git/page/changesRows';
 import { countingReads } from '../../../../helpers/fixtures';
@@ -181,5 +183,102 @@ suite('Changes tree', () => {
       [0, 1],
     );
     assert.ok(rows.reads < 100, `${rows.reads} reads`);
+  });
+
+  test('computes folder open and closed sets for depth levels 1 through 9 and 0 across changed, Show All, and filtered trees', () => {
+    const deep = [
+      fileChange('app/src/components/editing/page/cursor.ts'),
+      fileChange('app/src/lib/page/zoomControl.tsx'),
+      fileChange('app/src/lib/shared/strings.ts'),
+      fileChange('docs/FEATURES.md'),
+    ];
+    const all = [
+      ...deep.map((file) => file.path),
+      'vendor/nested/deep/readme.md',
+    ];
+    const tree = changesTree(deep, all);
+    const folders = treeFolderDepths([{ area: 'unstaged', tree }]);
+    assert.deepStrictEqual(folders, [
+      { key: 'unstaged:app/src', depth: 0, changed: true },
+      {
+        key: 'unstaged:app/src/components/editing/page',
+        depth: 1,
+        changed: true,
+      },
+      { key: 'unstaged:app/src/lib', depth: 1, changed: true },
+      { key: 'unstaged:app/src/lib/page', depth: 2, changed: true },
+      { key: 'unstaged:app/src/lib/shared', depth: 2, changed: true },
+      { key: 'unstaged:docs', depth: 0, changed: true },
+      { key: 'unstaged:vendor/nested/deep', depth: 0, changed: false },
+    ]);
+
+    const level1 = foldersAtLevel(folders, 1, false);
+    assert.deepStrictEqual([...level1.open], []);
+    assert.deepStrictEqual(
+      [...level1.closed],
+      [
+        'unstaged:app/src',
+        'unstaged:app/src/components/editing/page',
+        'unstaged:app/src/lib',
+        'unstaged:app/src/lib/page',
+        'unstaged:app/src/lib/shared',
+        'unstaged:docs',
+      ],
+    );
+
+    const level2 = foldersAtLevel(folders, 2, false);
+    assert.deepStrictEqual([...level2.open], []);
+    assert.deepStrictEqual(
+      [...level2.closed],
+      [
+        'unstaged:app/src/components/editing/page',
+        'unstaged:app/src/lib',
+        'unstaged:app/src/lib/page',
+        'unstaged:app/src/lib/shared',
+      ],
+    );
+
+    const level3 = foldersAtLevel(folders, 3, false);
+    assert.deepStrictEqual([...level3.open], []);
+    assert.deepStrictEqual(
+      [...level3.closed],
+      ['unstaged:app/src/lib/page', 'unstaged:app/src/lib/shared'],
+    );
+
+    const level0 = foldersAtLevel(folders, 0, false);
+    assert.deepStrictEqual([...level0.open], ['unstaged:vendor/nested/deep']);
+    assert.deepStrictEqual([...level0.closed], []);
+
+    const filteredLevel2 = foldersAtLevel(folders, 2, true);
+    assert.deepStrictEqual(
+      [...filteredLevel2.closed],
+      [
+        'unstaged:app/src/components/editing/page',
+        'unstaged:app/src/lib',
+        'unstaged:app/src/lib/page',
+        'unstaged:app/src/lib/shared',
+      ],
+    );
+    const filteredLevel1 = foldersAtLevel(folders, 1, true);
+    assert.strictEqual(filteredLevel1.closed.size, folders.length);
+    const filteredLevel0 = foldersAtLevel(folders, 0, true);
+    assert.strictEqual(filteredLevel0.closed.size, 0);
+
+    const unchangedTree = changesTree([], ['a/b/c.ts', 'a/d/e.ts']);
+    const unchangedOnly = treeFolderDepths([
+      { area: undefined, tree: unchangedTree },
+    ]);
+    assert.deepStrictEqual(
+      [...foldersAtLevel(unchangedOnly, 1, false).open],
+      [],
+    );
+    assert.deepStrictEqual(
+      [...foldersAtLevel(unchangedOnly, 2, false).open],
+      ['a'],
+    );
+    assert.deepStrictEqual(
+      [...foldersAtLevel(unchangedOnly, 0, false).open],
+      ['a', 'a/b', 'a/d'],
+    );
   });
 });

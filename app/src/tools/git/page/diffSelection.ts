@@ -5,6 +5,9 @@ export function diffSelection(
   hash: string | undefined,
   path: string | undefined,
   area?: ChangeArea,
+  paths?: readonly string[],
 ): string {
-  return JSON.stringify([root, hash, path, area]);
+  return paths === undefined
+    ? JSON.stringify([root, hash, path, area])
+    : JSON.stringify([root, hash, path, area, paths]);
 }

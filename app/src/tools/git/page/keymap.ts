@@ -63,6 +63,15 @@ export const gitKeymap = {
   match: diffKeymap.match,
   stopFinding: diffKeymap.stopFinding,
   folder: bind('Files', strings.actions.folder, { Space: true }),
+  folderLevel: bind('Files', strings.actions.folderLevel, { Digit: true }),
+  selectFiles: bind('Files', strings.actions.selectGitFiles, {
+    'Mod+Click': 'toggle',
+    'Shift+Click': 'range',
+    'Mod+Shift+Click': 'addRange',
+  } as const),
+  selectAllFiles: bind('Files', strings.actions.selectAllFiles, {
+    'Mod+A': true,
+  }),
   viewFile: bind('Files', strings.actions.viewDiffFile, { F3: true }),
   toFiles: bind(
     'Files',

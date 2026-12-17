@@ -40,6 +40,7 @@ import {
   packedOf,
   type Rgba,
 } from '../../../components/cells/page/cellColors';
+import type { Shape } from '../../../components/cells/page/shapeLayer';
 import { fadedOf } from '../../../components/cells/page/listLooks';
 import { darkNow, watchScheme } from '../../../lib/page/colorScheme';
 import { attachSeenProbe } from '../../../lib/page/seenProbes';
@@ -48,10 +49,12 @@ import {
   type FileListLooks,
   type TextFont,
 } from './fileListLooks';
+import type { ChangeArea } from '../shared/protocol';
 import type { FileRowLook } from './fileRowLooks';
 import { fileHitAt, type FileHit, type SeenFile } from './fileHits';
 
 interface FileRecord extends RowRecord {
+  readonly area: ChangeArea | undefined;
   readonly hit: FileHit;
   readonly seen: Omit<
     SeenFile,
@@ -64,9 +67,10 @@ const noMarks: readonly Range[] = [];
 const signOf = (
   look: FileRowLook,
   hovering: boolean,
+  dropTarget: boolean,
   top: number,
   parts: unknown,
-) => JSON.stringify([look, hovering, top, parts]);
+) => JSON.stringify([look, hovering, dropTarget, top, parts]);
 
 const strikeShare = 14;
 
@@ -78,6 +82,7 @@ export function FilesCanvas({
   hits,
   line,
   active,
+  dropArea,
 }: {
   list: React.RefObject<HTMLElement | null>;
   drawn: RowsDrawn;
@@ -86,6 +91,7 @@ export function FilesCanvas({
   hits: { current: readonly FileHit[] };
   line: number;
   active: boolean;
+  dropArea?: ChangeArea | undefined;
 }) {
   const [scale, setScale] = useState(() => window.devicePixelRatio);
   useEffect(
@@ -212,19 +218,44 @@ export function FilesCanvas({
         look: FileRowLook,
         top: number,
         shownParts: ReturnType<typeof partsOf>,
+        keptRow: boolean,
       ): FileRecord => {
         const rects: number[] = [];
         const tiles: number[] = [];
         const shapes: NonNullable<RowPaint['shapes']> = [];
         const topPixels = Math.round(top * scale);
         const heightPixels = Math.round((top + line) * scale) - topPixels;
+        const dropTarget = dropArea !== undefined && look.area === dropArea;
         const ground: Rgba = look.selected
           ? looks.selected
-          : index === hovered.current
+          : dropTarget || index === hovered.current
             ? over(looks.ground, looks.hover)
             : looks.ground;
         const radius = looks.rowRadius * scale;
-        if (radius > 0 && ground !== looks.ground) {
+        if (keptRow && dropTarget) {
+          if (look.selected) {
+            shapes.push(
+              radius > 0
+                ? {
+                    kind: 'rounded',
+                    x: 0,
+                    y: topPixels,
+                    width: pixelWidth,
+                    height: heightPixels,
+                    radius,
+                    fill: ground,
+                  }
+                : {
+                    kind: 'rect',
+                    x: 0,
+                    y: topPixels,
+                    width: pixelWidth,
+                    height: heightPixels,
+                    fill: ground,
+                  },
+            );
+          }
+        } else if (radius > 0 && ground !== looks.ground) {
           shapes.push({
             kind: 'rounded',
             x: 0,
@@ -263,6 +294,7 @@ export function FilesCanvas({
           key: look.key,
           kind: look.kind,
           selected: look.selected,
+          ...(dropTarget && { dropTarget: true }),
           open: look.kind === 'folder' ? look.open : undefined,
         };
         if (look.kind === 'header') {
@@ -275,6 +307,7 @@ export function FilesCanvas({
           );
           return {
             sign: '',
+            area: look.area,
             rects,
             tiles,
             shapes,
@@ -400,6 +433,7 @@ export function FilesCanvas({
         );
         return {
           sign: '',
+          area: look.area,
           rects,
           tiles,
           shapes,
@@ -411,6 +445,9 @@ export function FilesCanvas({
             pinned: false,
             nameLeft,
             mark,
+            ...(look.kind === 'folder' && {
+              twisty: { left: 0, width: nameLeft },
+            }),
             parts: partHits,
           },
           seen: {
@@ -444,9 +481,11 @@ export function FilesCanvas({
         if (shownParts?.unknown !== undefined) {
           wanted.add(shownParts.unknown);
         }
+        const dropTarget = dropArea !== undefined && look.area === dropArea;
         const sign = signOf(
           look,
           index === hovered.current,
+          dropTarget,
           top,
           shownParts?.parts.map((part) => [part.color, part.hidden]),
         );
@@ -456,7 +495,7 @@ export function FilesCanvas({
           return before;
         }
         const recorded = {
-          ...recordRow(index, look, top, shownParts),
+          ...recordRow(index, look, top, shownParts, keptRow),
           sign,
         };
         cache.set(cacheKey, recorded);
@@ -470,29 +509,92 @@ export function FilesCanvas({
         drawn.count - 1,
         Math.floor((origin + viewHeight) / line),
       );
-      const shown: (ShownRow<FileRecord> & { top: number })[] = [];
+      const shown: (ShownRow<FileRecord> & {
+        top: number;
+        topPx: number;
+        bottomPx: number;
+      })[] = [];
       for (let index = first; index <= lastRow; index++) {
         const place = drawn.placeOf(index);
         const row = place && placed(index, place.top, true);
         if (place !== undefined && row !== undefined) {
-          shown.push({ row, top: place.top - origin, pinned: false });
+          const topPx = Math.round(place.top * scale) - view.originPixels;
+          const bottomPx =
+            Math.round((place.top + line) * scale) - view.originPixels;
+          shown.push({
+            row,
+            top: place.top - origin,
+            topPx,
+            bottomPx,
+            pinned: false,
+          });
         }
       }
       const pinned = drawn.count === 0 ? [] : drawn.pinnedAt(origin);
       pinned.forEach((index, at) => {
         const row = placed(index, at * line, false);
         if (row !== undefined) {
-          shown.push({ row, top: at * line, pinned: true });
+          const topPx = Math.round(at * line * scale);
+          const bottomPx = Math.round((at + 1) * line * scale);
+          shown.push({ row, top: at * line, topPx, bottomPx, pinned: true });
         }
       });
+      const hairline = Math.max(1, Math.floor(scale + 1e-6));
+      const edge =
+        pinned.length > 0 ? Math.round(pinned.length * line * scale) : 0;
+      const clipTop = pinned.length > 0 ? edge + hairline : 0;
+      const underRowShapes: Shape[] = [];
+      const dropShapes: Shape[] = [];
+      if (dropArea !== undefined) {
+        const targetRows = shown.filter(
+          (each) =>
+            !each.pinned &&
+            each.row.area === dropArea &&
+            each.bottomPx > clipTop &&
+            each.topPx < view.pixelHeight,
+        );
+        if (targetRows.length > 0) {
+          const topPx = Math.max(
+            clipTop,
+            Math.min(...targetRows.map((each) => each.topPx)),
+          );
+          const bottomPx = Math.min(
+            view.pixelHeight,
+            Math.max(...targetRows.map((each) => each.bottomPx)),
+          );
+          const span = bottomPx - topPx;
+          if (span > 0 && pixelWidth > 0) {
+            const radius = looks.rowRadius * scale;
+            underRowShapes.push({
+              kind: 'rounded',
+              x: 0,
+              y: topPx,
+              width: pixelWidth,
+              height: span,
+              radius,
+              fill: over(looks.ground, looks.hover),
+            });
+            dropShapes.push({
+              kind: 'rounded',
+              x: 0,
+              y: topPx,
+              width: pixelWidth,
+              height: span,
+              radius,
+              stroke: hairline,
+              fill: over(looks.ground, looks.focus),
+            });
+          }
+        }
+      }
       const presented = canvas.present(
         view,
         shown,
-        [lookKey, width, origin, viewHeight, pixelWidth].join(' '),
+        [lookKey, width, origin, viewHeight, pixelWidth, dropArea ?? ''].join(
+          ' ',
+        ),
         () => {
           if (pinned.length > 0) {
-            const edge = Math.round(pinned.length * line * scale);
-            const hairline = Math.max(1, Math.floor(scale + 1e-6));
             cells.under.rect(
               0,
               edge,
@@ -500,11 +602,14 @@ export function FilesCanvas({
               hairline,
               packedOf(over(looks.ground, looks.border)),
             );
-            cells.clipped(0, edge + hairline);
+            cells.clipped(0, clipTop);
           } else {
             cells.clipped(0, 0);
           }
         },
+        dropShapes,
+        0,
+        underRowShapes,
       );
       if (presented !== 'drawn') {
         return presented;

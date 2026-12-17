@@ -53,4 +53,113 @@ suite('Tab view staging updates', () => {
     assert.strictEqual(advanced.texts.size, 0);
     assert.strictEqual(advanced.error, undefined);
   });
+
+  test('tracks multi-path selections on showFile, diff, and fileSelected while dropping late diffs for other path sets', () => {
+    let view = reduceTabView(
+      { ...emptyTabView, root: '/repo' },
+      { type: 'showCommit', hash: workingTreeHash },
+    );
+    view = reduceTabView(view, {
+      type: 'showFile',
+      path: undefined,
+      paths: ['a.ts', 'b.ts'],
+      area: 'unstaged',
+    });
+    assert.strictEqual(view.path, undefined);
+    assert.deepStrictEqual(view.paths, ['a.ts', 'b.ts']);
+    assert.strictEqual(view.area, 'unstaged');
+
+    const ignored = reduceTabView(view, {
+      type: 'diff',
+      hash: workingTreeHash,
+      path: 'a.ts',
+      area: 'unstaged',
+      patch: 'stale',
+    });
+    assert.strictEqual(ignored, view);
+
+    const accepted = reduceTabView(view, {
+      type: 'diff',
+      hash: workingTreeHash,
+      path: undefined,
+      paths: ['a.ts', 'b.ts'],
+      area: 'unstaged',
+      patch: 'combined',
+    });
+    assert.strictEqual(accepted.patch, 'combined');
+    assert.deepStrictEqual(accepted.paths, ['a.ts', 'b.ts']);
+
+    const narrowed = reduceTabView(accepted, {
+      type: 'fileSelected',
+      hash: workingTreeHash,
+      path: undefined,
+      paths: ['b.ts', 'c.ts'],
+      area: 'unstaged',
+    });
+    assert.deepStrictEqual(narrowed.paths, ['b.ts', 'c.ts']);
+    assert.strictEqual(narrowed.path, undefined);
+  });
+
+  test('prunes disappeared paths from multi-selection when a fresh files list arrives', () => {
+    let view = reduceTabView(
+      { ...emptyTabView, root: '/repo' },
+      { type: 'showCommit', hash: workingTreeHash },
+    );
+    view = reduceTabView(view, {
+      type: 'showFile',
+      path: undefined,
+      paths: ['a.ts', 'b.ts', 'c.ts'],
+      area: 'unstaged',
+    });
+
+    const twoLeft = reduceTabView(view, {
+      type: 'files',
+      hash: workingTreeHash,
+      files: [
+        {
+          path: 'a.ts',
+          oldPath: undefined,
+          status: 'M',
+          insertions: 1,
+          deletions: 0,
+        },
+        {
+          path: 'c.ts',
+          oldPath: undefined,
+          status: 'M',
+          insertions: 1,
+          deletions: 0,
+        },
+      ],
+      staged: [],
+    });
+    assert.strictEqual(twoLeft.path, undefined);
+    assert.deepStrictEqual(twoLeft.paths, ['a.ts', 'c.ts']);
+
+    const oneLeft = reduceTabView(twoLeft, {
+      type: 'files',
+      hash: workingTreeHash,
+      files: [
+        {
+          path: 'c.ts',
+          oldPath: undefined,
+          status: 'M',
+          insertions: 1,
+          deletions: 0,
+        },
+      ],
+      staged: [],
+    });
+    assert.strictEqual(oneLeft.path, 'c.ts');
+    assert.strictEqual(oneLeft.paths, undefined);
+
+    const noneLeft = reduceTabView(twoLeft, {
+      type: 'files',
+      hash: workingTreeHash,
+      files: [],
+      staged: [],
+    });
+    assert.strictEqual(noneLeft.path, undefined);
+    assert.strictEqual(noneLeft.paths, undefined);
+  });
 });

@@ -3,7 +3,13 @@ import { plainSearch } from '../../../lib/shared/searchOptions';
 import { createStore, useStore, type StoreApi } from 'zustand';
 import { strings } from '../../../lib/shared/strings';
 import { compareWith } from '../../../lib/shared/comparisons';
-import type { GitToHost, GitToWebview, TabMessage } from '../shared/protocol';
+import {
+  maxStagedPaths,
+  type GitToHost,
+  type GitToWebview,
+  type TabMessage,
+} from '../shared/protocol';
+import { normalizeSelection } from '../shared/selectedPaths';
 import { toggleBookmark } from './bookmarks';
 import { areaKey } from './changesRows';
 import { resetWidth } from './columns';
@@ -183,6 +189,7 @@ export function createGitStore(
       if (
         message.type === 'diff' &&
         message.path === undefined &&
+        message.paths === undefined &&
         message.hash === hash
       ) {
         const position = history?.positionOf(hash);
@@ -281,19 +288,22 @@ export function createGitStore(
       },
       selectFile: (path, area) =>
         withHash((hash) => {
-          apply((state) =>
-            withTab(state, {
-              type: 'showFile',
-              path,
-              ...(area !== undefined && { area }),
-            }),
-          );
-          postTab({
-            type: 'selectFile',
-            hash,
+          const picked = { path, ...(area !== undefined && { area }) };
+          apply((state) => withTab(state, { type: 'showFile', ...picked }));
+          postTab({ type: 'selectFile', hash, ...picked });
+        }),
+      selectFiles: (list, area) =>
+        withHash((hash) => {
+          const bounded =
+            list.length > maxStagedPaths ? list.slice(0, maxStagedPaths) : list;
+          const { path, paths } = normalizeSelection(undefined, bounded);
+          const picked = {
             path,
+            ...(paths !== undefined && { paths }),
             ...(area !== undefined && { area }),
-          });
+          };
+          apply((state) => withTab(state, { type: 'showFile', ...picked }));
+          postTab({ type: 'selectFile', hash, ...picked });
         }),
       navigate: (direction, steps) =>
         postTab({ type: 'navigate', direction, steps }),

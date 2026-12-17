@@ -26,6 +26,7 @@ export interface FileListLooks {
   readonly hover: Rgba;
   readonly selected: Rgba;
   readonly border: Rgba;
+  readonly focus: Rgba;
   readonly ink: string;
   readonly selectedInk: string;
   readonly twistyInk: string;
@@ -78,7 +79,7 @@ export function fileListLooksOf(
         .join('') +
       `<div class="row tree-row file" data-marked><span class="path path-cut" data-mark-host></span></div>` +
       `<div class="row tree-row file"><span class="path path-cut" data-part>a</span></div>` +
-      `<span data-hover></span><span data-border></span>`,
+      `<span data-hover></span><span data-border></span><span data-focus></span>`,
   );
   const at = (selector: string) => {
     const element = probe.querySelector<HTMLElement>(selector);
@@ -104,6 +105,8 @@ export function fileListLooksOf(
   hover.style.background = 'var(--hover-background)';
   const border = at('[data-border]');
   border.style.background = 'var(--color-border)';
+  const focus = at('[data-focus]');
+  focus.style.background = 'var(--color-focus)';
   const marked = document.createElement('mark');
   marked.className = 'match';
   marked.textContent = 'a';
@@ -119,6 +122,7 @@ export function fileListLooksOf(
     hover: layerOf(hover),
     selected: over(ground, layerOf(at('[data-selected]'))),
     border: layerOf(border),
+    focus: layerOf(focus),
     ink: getComputedStyle(at('[data-file] .path')).color,
     selectedInk: getComputedStyle(at('[data-selected] .path')).color,
     twistyInk: getComputedStyle(at('[data-folder] .twisty')).color,

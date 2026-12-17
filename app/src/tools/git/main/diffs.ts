@@ -21,12 +21,7 @@ import {
 } from './patchText';
 import { readFile } from './files';
 import { stashFiles, stashPatch } from './stashes';
-import {
-  listsAlike,
-  workingTreeFiles,
-  type WorkingTree,
-  type WorkingTreeDiff,
-} from './workingTree';
+import { workingTreeFiles, type WorkingTree } from './workingTree';
 import { stagedPatch, workingTreePatch } from './workingTreePatch';
 import {
   comparedOf,
@@ -38,15 +33,25 @@ import {
   workingTreeHash,
   type FileChange,
   type LeftOut,
-  type ChangeArea,
 } from '../shared/protocol';
 import {
   includedChanges,
   leftOutChanges,
 } from '../../../components/diff/shared/patchBudget';
+import { sameSelectedPaths } from '../shared/selectedPaths';
+import {
+  areaOf,
+  commitSubset,
+  leftOutWhenSelected,
+  listedBefore,
+  pickedChanges,
+  pruneSelectedPaths,
+  workingTreeDiffOf,
+  workingTreeSubset,
+} from './subsetPatch';
 import type { ShellAccess } from '../../../shell/main/toolContract';
 import type { GitStorage } from './storage';
-import { changesOf, pickable, stillThere, type TabState } from './tabState';
+import { changesOf, pickable, stillThere } from './tabState';
 import {
   type EarlyPatch,
   type Context,
@@ -59,26 +64,6 @@ import { decodedHunks } from './decodedHunks';
 import { blobOf, readObjects } from './objects';
 import { cleanWorkingFile, maxFileSize } from './files';
 import { systemCodePage } from '../../../components/encodings/main/codePages';
-
-function listedBefore(
-  { workingTree, scanned }: TabState,
-  hash: string,
-):
-  | (Pick<WorkingTree, 'files' | 'staged'> & {
-      readonly all: readonly FileChange[];
-    })
-  | undefined {
-  return hash === workingTreeHash &&
-    workingTree?.all !== undefined &&
-    scanned !== undefined &&
-    listsAlike(workingTree, scanned)
-    ? {
-        files: workingTree.files,
-        staged: workingTree.staged,
-        all: workingTree.all.files,
-      }
-    : undefined;
-}
 
 export class Diffs {
   private readonly diffRequests = new WeakMap<TabWork, number>();
@@ -232,6 +217,21 @@ export class Diffs {
       all === undefined
         ? undefined
         : new Map(all.map((file) => [file.path, file]));
+    const pruned =
+      tab.hash === hash
+        ? pruneSelectedPaths(changesOf(tab), tab.paths)
+        : undefined;
+    if (pruned !== undefined) {
+      tab.path = pruned.path;
+      tab.paths = pruned.paths;
+      context.post({
+        type: 'fileSelected',
+        hash,
+        path: pruned.path,
+        ...(pruned.paths !== undefined && { paths: pruned.paths }),
+        ...areaOf(tab.area),
+      });
+    }
     const shown = tab.shown.files;
     const unchanged =
       !tab.filesOwed &&
@@ -266,7 +266,7 @@ export class Diffs {
     hash: string,
     signal: AbortSignal,
   ): EarlyPatch | undefined {
-    if (context.tab.path !== undefined) {
+    if (context.tab.path !== undefined || context.tab.paths !== undefined) {
       return undefined;
     }
     const loading = new AbortController();
@@ -331,6 +331,38 @@ export class Diffs {
     };
   }
 
+  private async subsetPatch(
+    context: Context,
+    hash: string,
+    files: readonly FileChange[],
+    signal: AbortSignal,
+  ): Promise<{ patch: string; leftOut: readonly LeftOut[] }> {
+    const { ignoreWhitespace } = this.storage.preferences;
+    if (workingTreeSide(hash)) {
+      const { include, leftOut } = workingTreeSubset(files);
+      const patch =
+        include.length === 0
+          ? ''
+          : await this.patchOf(
+              context,
+              hash,
+              { include, ignoreWhitespace },
+              signal,
+            );
+      return { patch, leftOut };
+    }
+    const { included, include, overflow } = commitSubset(files);
+    const read = await this.budgetedPatch(context, hash, signal, {
+      include,
+      ignoreWhitespace,
+    });
+    void this.shell().track(read.exited);
+    return {
+      patch: read.patch,
+      leftOut: [...leftOutOf(read, included), ...overflow],
+    };
+  }
+
   private async wholePatch(
     context: Context,
     hash: string,
@@ -384,8 +416,11 @@ export class Diffs {
     shownPatch?: string,
   ): Promise<void> {
     const { tab } = context;
-    const { area, path: selectedPath } = tab;
+    const { area, path: selectedPath, paths: selectedPaths } = tab;
     if (selectedPath !== undefined && selectedPath !== file) {
+      return;
+    }
+    if (selectedPaths !== undefined && !selectedPaths.includes(file)) {
       return;
     }
     const signal = AbortSignal.any([
@@ -441,6 +476,7 @@ export class Diffs {
       tab.hash === hash &&
       tab.area === area &&
       tab.path === selectedPath &&
+      sameSelectedPaths(tab.paths, selectedPaths) &&
       patch !== shownPatch
     ) {
       context.post({
@@ -467,6 +503,7 @@ export class Diffs {
     if (
       tab.closed.signal.aborted ||
       tab.path !== undefined ||
+      tab.paths !== undefined ||
       !isFullHash(hash) ||
       workingTreeSide(hash) ||
       comparedOf(hash) !== undefined ||
@@ -544,7 +581,7 @@ export class Diffs {
     early?: EarlyPatch,
   ): Promise<void> {
     const { tab } = context;
-    const { path: file, area } = tab;
+    const { path: file, paths: selectedPaths, area } = tab;
     const request = (this.diffRequests.get(tab) ?? 0) + 1;
     this.diffRequests.set(tab, request);
     if (!refreshing) {
@@ -558,6 +595,7 @@ export class Diffs {
     if (early) {
       if (
         file === undefined &&
+        selectedPaths === undefined &&
         early.ignoreWhitespace === this.storage.preferences.ignoreWhitespace
       ) {
         loading.signal.addEventListener('abort', () => early.loading.abort(), {
@@ -571,8 +609,10 @@ export class Diffs {
       (this.diffRequests.get(tab) ?? 0) !== request ||
       tab.hash !== hash ||
       tab.path !== file ||
+      !sameSelectedPaths(tab.paths, selectedPaths) ||
       tab.area !== area;
     const changes = changesOf(tab);
+    const picked = pickedChanges(changes, selectedPaths);
     const change = file === undefined ? undefined : changes.get(file);
     if (file !== undefined && !change) {
       const commit = shownCommit(hash);
@@ -616,7 +656,26 @@ export class Diffs {
       const scope = { path: file, oldPath: change?.oldPath };
       const entireFile = this.showsEntire(context, file);
       const selectedLeftOut = change ? leftOutWhenSelected(change) : [];
-      if (file === undefined) {
+      if (picked !== undefined) {
+        if (picked.length === 0) {
+          patch = '';
+        } else if (picked.length === changes.size) {
+          ({ patch, leftOut } = await this.wholePatch(
+            context,
+            hash,
+            picked,
+            undefined,
+            loading.signal,
+          ));
+        } else {
+          ({ patch, leftOut } = await this.subsetPatch(
+            context,
+            hash,
+            picked,
+            loading.signal,
+          ));
+        }
+      } else if (file === undefined) {
         ({ patch, leftOut } = await this.wholePatch(
           context,
           hash,
@@ -649,7 +708,7 @@ export class Diffs {
         const deferred = new Set(leftOut?.map((out) => out.path));
         whitespaceOnly = whitespaceOnlyChanges(
           patch,
-          (change ? [change] : [...changes.values()]).filter(
+          (change ? [change] : (picked ?? [...changes.values()])).filter(
             (shown) => !deferred.has(shown.path),
           ),
         );
@@ -690,6 +749,7 @@ export class Diffs {
       shownDiff?.type === 'diff' &&
       shownDiff.hash === hash &&
       shownDiff.path === file &&
+      sameSelectedPaths(shownDiff.paths, selectedPaths) &&
       shownDiff.area === area &&
       shownDiff.patch === patch &&
       JSON.stringify(shownDiff.leftOut) === JSON.stringify(leftOut) &&
@@ -705,6 +765,7 @@ export class Diffs {
         type: 'diff',
         hash,
         path: file,
+        ...(selectedPaths === undefined ? {} : { paths: selectedPaths }),
         ...areaOf(area),
         patch,
         ...(leftOut === undefined ? {} : { leftOut }),
@@ -720,33 +781,19 @@ export class Diffs {
     context: Context,
     hash: string,
   ): Promise<void> {
-    const { shown } = context.tab;
+    const { shown, paths: selectedPaths } = context.tab;
     const changes = changesOf(context.tab);
     await Promise.all(
       [...(shown.fileDiffs?.values() ?? [])]
-        .filter((sent) => sent.hash === hash && changes.has(sent.path))
+        .filter(
+          (sent) =>
+            sent.hash === hash &&
+            changes.has(sent.path) &&
+            (selectedPaths === undefined || selectedPaths.includes(sent.path)),
+        )
         .map((sent) =>
           this.sendFileDiff(context, hash, sent.path, sent.diff, sent.patch),
         ),
     );
   }
-}
-
-function leftOutWhenSelected(change: FileChange): LeftOut[] {
-  const measured = !change.uncounted || change.bytes !== undefined;
-  return measured ? leftOutChanges([change]) : [];
-}
-
-function workingTreeDiffOf(hash: string): WorkingTreeDiff | undefined {
-  const compared = comparedOf(hash);
-  if (!compared) {
-    return undefined;
-  }
-  return compared.to === workingTreeHash
-    ? { base: compared.from, reverse: false }
-    : { base: compared.to, reverse: true };
-}
-
-function areaOf(area: ChangeArea | undefined): { area?: ChangeArea } {
-  return area === undefined ? {} : { area };
 }

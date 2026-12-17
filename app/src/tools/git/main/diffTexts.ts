@@ -4,6 +4,7 @@ import { readBlobs, readFile } from './files';
 import { workingTreeSide } from '../../../lib/shared/comparisons';
 import { isFullHash } from '../../../lib/shared/hashes';
 import type { TabMessage, TextRequest } from '../shared/protocol';
+import { sameSelectedPaths } from '../shared/selectedPaths';
 import { changesOf } from './tabState';
 import type { Context } from './tabContext';
 import type { TreePaths } from './treePaths';
@@ -18,7 +19,7 @@ export class DiffTexts {
     { hash, diff, texts: asked }: Extract<TabMessage, { type: 'loadTexts' }>,
   ): Promise<void> {
     const { gitPath, root, tab } = context;
-    const { area, path: selectedPath } = tab;
+    const { area, path: selectedPath, paths: selectedPaths } = tab;
     const signal = AbortSignal.any([
       tab.loadingSelection.signal,
       tab.closed.signal,
@@ -66,7 +67,8 @@ export class DiffTexts {
       !signal.aborted &&
       tab.hash === hash &&
       tab.area === area &&
-      tab.path === selectedPath
+      tab.path === selectedPath &&
+      sameSelectedPaths(tab.paths, selectedPaths)
     ) {
       context.post({ type: 'texts', hash, diff, texts: read });
     }

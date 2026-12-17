@@ -338,6 +338,9 @@ suite('Shortcuts popup', () => {
         'Files',
         [
           'Open or close a folder',
+          'Collapse folders to a depth, or 0 to expand all',
+          'Select multiple files or a range of files',
+          'Select every file in the section',
           'View the file shown in a tab of its own',
           'Go from the file filter to the files',
         ],
