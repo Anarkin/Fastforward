@@ -251,6 +251,12 @@ suite('App zoom', () => {
     const before = { focused: await focused(), lefts: await lefts() };
     await button(strings.common.zoomIn).click();
     assert.strictEqual(await focused(), before.focused);
+    await zoomedTo((percent) => percent > 100, 'zoomed in before reset click');
+    await button(strings.common.resetZoom).click();
+    await zoomedTo((percent) => percent === 100, 'reset by clicking percent');
+    assert.strictEqual(await focused(), before.focused);
+    await button(strings.common.zoomIn).click();
+    assert.strictEqual(await focused(), before.focused);
     for (const [keys, title] of [
       ['ControlOrMeta+Minus', strings.common.zoomOut],
       ['ControlOrMeta+Equal', strings.common.zoomIn],
@@ -265,10 +271,7 @@ suite('App zoom', () => {
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       assert.strictEqual(await focused(), before.focused);
       const current = await lefts();
-      assert.strictEqual(current[1], before.lefts[1]);
-      if (title === strings.common.zoomIn) {
-        assert.deepStrictEqual(current, before.lefts);
-      }
+      assert.deepStrictEqual(current, before.lefts);
     }
     await resetZoom();
   });

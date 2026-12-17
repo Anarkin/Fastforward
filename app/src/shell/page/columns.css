@@ -117,11 +117,25 @@
   pointer-events: none;
 }
 
+.zoom-control > .nav-button.zoom-percent,
 .zoom-percent {
+  display: inline-grid;
+  grid-template-rows: 1fr 0;
+  align-items: center;
+  justify-items: center;
+  gap: 0;
   padding: 0 var(--bar-space);
   text-align: center;
   color: var(--color-foreground);
   font-variant-numeric: tabular-nums;
+}
+
+.zoom-percent::after {
+  content: '1600%';
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .bars-below > .column > .column-title .menu {

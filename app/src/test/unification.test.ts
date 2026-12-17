@@ -162,7 +162,7 @@ suite('Unification', () => {
       'lib/page/zoomKeys.ts',
       'tools/terminal/page/keymap.ts',
     ]);
-    assert.deepStrictEqual(doing(/"zoom-percent"/), [
+    assert.deepStrictEqual(doing(/\bzoom-percent\b/), [
       'lib/page/zoomControl.tsx',
     ]);
   });

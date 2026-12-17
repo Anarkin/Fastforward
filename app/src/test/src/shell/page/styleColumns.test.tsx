@@ -377,20 +377,36 @@ suite('Style', () => {
     });
   });
 
-  test('displays the zoom percentage label with the standard bar spacing across every tool without an artificial minimum width', () => {
+  test('displays the zoom percentage button with the standard bar spacing across every tool and reserves width for four digits via a zero-height sizer so switching between 2, 3, and 4 digits never shifts neighboring buttons', () => {
     for (const className of ['viewer', 'viewer editor', 'terminal', 'diff']) {
       const percent = withClass(
         rendered(
           <div className={className}>
-            <span className="zoom-percent" />
+            <div className="toolbar zoom-control">
+              <button
+                type="button"
+                className="nav-button worded zoom-percent"
+              />
+            </div>
           </div>,
         ),
         'zoom-percent',
       );
       looks(percent, {
-        'min-width': undefined,
+        display: 'inline-grid',
+        'grid-template-rows': '1fr 0',
+        gap: '0',
         padding: '0 var(--bar-space)',
       });
+      looks(
+        percent,
+        {
+          content: "'1600%'",
+          height: '0',
+          visibility: 'hidden',
+        },
+        { pseudoElement: '::after' },
+      );
     }
   });
 

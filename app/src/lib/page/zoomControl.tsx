@@ -40,9 +40,15 @@ export function ZoomControl({ zoom }: { zoom: Zooming }) {
         enabled={zoom.canZoomOut}
         onStep={() => zoom.zoomBy(-1)}
       />
-      <span className="zoom-percent">
+      <button
+        type="button"
+        className="nav-button worded zoom-percent"
+        {...labelTip(strings.common.resetZoom)}
+        disabled={!zoom.canZoomOut && !zoom.canZoomIn}
+        onClick={() => zoom.resetZoom()}
+      >
         {strings.common.zoomed(zoom.percent)}
-      </span>
+      </button>
       <ZoomStep
         title={strings.common.zoomIn}
         face={strings.symbols.zoomIn}

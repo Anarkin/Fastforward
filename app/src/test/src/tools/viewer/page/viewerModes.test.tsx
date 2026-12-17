@@ -53,6 +53,7 @@ const toolbar = (enabled: ReadonlySet<string>) =>
     strings.common.wrap,
     strings.viewer.realSize,
     strings.common.zoomOut,
+    strings.common.resetZoom,
     strings.common.zoomIn,
   ]
     .map((said) => [said, !enabled.has(said)])

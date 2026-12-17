@@ -151,6 +151,7 @@ export const strings = {
     zoom: 'Zoom',
     zoomOut: 'Zoom Out',
     zoomIn: 'Zoom In',
+    resetZoom: 'Reset Zoom',
     zoomed: (percent: number) => `${percent}%`,
     sizeHint: 'Size in bytes',
     sizesHint: 'Size in bytes, before and after',
