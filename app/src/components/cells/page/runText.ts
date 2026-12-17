@@ -134,36 +134,74 @@ export function putRun(
     }
     const strikeKey =
       strike === undefined ? '' : `${strike.rise},${strike.thickness}`;
-    const tile = runs.tile(
-      piece,
-      {
-        key: `${font}|${ink}|${ground.join(',')}|${shift}|${strikeKey}${spacing === 0 ? '' : `|${spacing}`}`,
-        font,
-        ink,
-        ground: cssOf(ground),
-        baseline: shift,
-        ...(spacing !== 0 && { spacing }),
-        ...(strike !== undefined && {
-          strike: {
-            top: shift - strike.rise - strike.thickness,
-            thickness: strike.thickness,
-          },
-        }),
-      },
-      offsetOf(from),
-      height,
-    );
-    if (tile !== undefined) {
-      paint.tiles.push(
-        Math.floor(from) - runPadding,
-        topPixels,
-        tile.u,
-        tile.v,
-        tile.width,
-        tile.height,
-        packedOf(ground),
-        tileInkOf(piece, ink, ground),
+    const style = {
+      key: `${font}|${ink}|${ground.join(',')}|${shift}|${strikeKey}${spacing === 0 ? '' : `|${spacing}`}`,
+      font,
+      ink,
+      ground: cssOf(ground),
+      baseline: shift,
+      ...(spacing !== 0 && { spacing }),
+      ...(strike !== undefined && {
+        strike: {
+          top: shift - strike.rise - strike.thickness,
+          thickness: strike.thickness,
+        },
+      }),
+    };
+    const pushTile = (segment: string, atX: number) => {
+      const tile = runs.tile(segment, style, offsetOf(atX), height);
+      if (tile !== undefined) {
+        paint.tiles.push(
+          Math.floor(atX) - runPadding,
+          topPixels,
+          tile.u,
+          tile.v,
+          tile.width,
+          tile.height,
+          packedOf(ground),
+          tileInkOf(segment, ink, ground),
+        );
+      }
+    };
+    const maxWidth = runs.size - 2 * runPadding - 1;
+    if (maxWidth <= 0 || runs.measure(piece, font, spacing) <= maxWidth) {
+      pushTile(piece, from);
+    } else {
+      const clusters = Array.from(
+        graphemes.segment(piece),
+        ({ segment }) => segment,
       );
+      let chunkFrom = from;
+      let startCluster = 0;
+      while (startCluster < clusters.length) {
+        let low = startCluster + 1;
+        let high = clusters.length;
+        for (let step = 2; low < high; step *= 2) {
+          const probe = Math.min(high, startCluster + step);
+          const candidate = clusters.slice(startCluster, probe).join('');
+          if (runs.measure(candidate, font, spacing) <= maxWidth) {
+            low = probe;
+          } else {
+            high = probe - 1;
+            break;
+          }
+        }
+        while (low < high) {
+          const middle = (low + high + 1) >> 1;
+          const candidate = clusters.slice(startCluster, middle).join('');
+          if (runs.measure(candidate, font, spacing) <= maxWidth) {
+            low = middle;
+          } else {
+            high = middle - 1;
+          }
+        }
+        const chunk = clusters.slice(startCluster, low).join('');
+        pushTile(chunk, chunkFrom);
+        if (low < clusters.length) {
+          chunkFrom += runs.measure(chunk, font, spacing);
+        }
+        startCluster = low;
+      }
     }
   }
 }

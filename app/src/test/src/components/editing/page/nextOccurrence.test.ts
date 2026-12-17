@@ -81,4 +81,31 @@ suite('Selecting the next occurrence', () => {
       undefined,
     );
   });
+
+  test('skips overlapping matches instead of merging selections on repeated characters', () => {
+    const three = EditorState.create({
+      doc: 'aaa',
+      selection: EditorSelection.single(0, 2),
+      extensions: [
+        EditorState.allowMultipleSelections.of(true),
+        occurrenceStepping,
+      ],
+    });
+    assert.strictEqual(step(three), undefined);
+
+    const four = EditorState.create({
+      doc: 'aaaa',
+      selection: EditorSelection.single(0, 2),
+      extensions: [
+        EditorState.allowMultipleSelections.of(true),
+        occurrenceStepping,
+      ],
+    });
+    const next = step(four);
+    assert.deepStrictEqual(selected(next), [
+      [0, 2],
+      [2, 4],
+    ]);
+    assert.strictEqual(next && step(next), undefined);
+  });
 });

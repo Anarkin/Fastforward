@@ -23,13 +23,14 @@ import { pointerHeld } from './occurrences';
 import { gridOf, type Grid } from './grid';
 import { rowsOf } from './rowSteps';
 import { wordRangeAt } from './textSteps';
-import { charAt } from '../../../components/cells/page/textPlaces';
+import { charAt, columnIn } from '../../../components/cells/page/textPlaces';
 import { grippedReach } from '../../../components/cells/page/textSelection';
 
 export interface Pointed {
   readonly pos: number;
   readonly assoc: -1 | 1;
   readonly line: number;
+  readonly row: number;
   readonly column: number;
 }
 
@@ -57,17 +58,64 @@ function pointedAt(
     assoc:
       row !== undefined && char === row.to && index < rows.length - 1 ? -1 : 1,
     line: line.number,
+    row: index,
     column,
   };
 }
 
 export function blockBetween(
   state: EditorState,
-  grid: Pick<Grid, 'widths'>,
-  from: Pick<Pointed, 'line' | 'column'>,
-  to: Pick<Pointed, 'line' | 'column'>,
+  grid: Pick<Grid, 'widths'> & { readonly columns?: number | undefined },
+  from: Pick<Pointed, 'line' | 'column'> & { readonly row?: number },
+  to: Pick<Pointed, 'line' | 'column'> & { readonly row?: number },
 ): SelectionRange[] {
   const ranges: SelectionRange[] = [];
+  if (grid.columns !== undefined) {
+    const fromRow = from.row ?? 0;
+    const toRow = to.row ?? 0;
+    const forward =
+      from.line < to.line || (from.line === to.line && fromRow <= toRow);
+    const firstLine = forward ? from.line : to.line;
+    const firstRow = forward ? fromRow : toRow;
+    const lastLine = forward ? to.line : from.line;
+    const lastRow = forward ? toRow : fromRow;
+    const singleRow = firstLine === lastLine && firstRow === lastRow;
+    for (let number = firstLine; number <= lastLine; number++) {
+      const line = state.doc.line(number);
+      const rows = rowsOf({ columns: grid.columns, widths: grid.widths }, line);
+      const start =
+        number === firstLine ? Math.min(firstRow, rows.length - 1) : 0;
+      const end =
+        number === lastLine
+          ? Math.min(lastRow, rows.length - 1)
+          : rows.length - 1;
+      for (let at = start; at <= end; at++) {
+        const row = rows[at];
+        if (row === undefined) {
+          continue;
+        }
+        const anchor = charAt(grid.widths, line.text, row, from.column);
+        const head = charAt(grid.widths, line.text, row, to.column);
+        const reached = columnIn(grid.widths, line.text, row, row.to);
+        if (
+          anchor !== head ||
+          singleRow ||
+          (reached >= Math.min(from.column, to.column) &&
+            Math.max(from.column, to.column) >= row.indent)
+        ) {
+          ranges.push(
+            anchor === head
+              ? EditorSelection.cursor(
+                  line.from + head,
+                  head === row.to && at < rows.length - 1 ? -1 : 1,
+                )
+              : EditorSelection.range(line.from + anchor, line.from + head),
+          );
+        }
+      }
+    }
+    return ranges;
+  }
   const first = Math.min(from.line, to.line);
   const last = Math.max(from.line, to.line);
   for (let number = first; number <= last; number++) {

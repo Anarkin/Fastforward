@@ -1,11 +1,13 @@
 import * as assert from 'node:assert';
 import { EventEmitter } from 'node:events';
+import { closeBrackets } from '@codemirror/autocomplete';
 import {
   EditorSelection,
   EditorState,
   type Transaction,
   type TransactionSpec,
 } from '@codemirror/state';
+import { bracketsClose } from '../../../../../components/editing/page/typed';
 import { JSDOM } from 'jsdom';
 import { suite, test } from 'vitest';
 import {
@@ -299,6 +301,50 @@ suite('The text typed into the editor', () => {
       } finally {
         session.destroy();
       }
+    }
+  });
+
+  test('replaces selections extending outside the EditContext window cleanly without corrupting cursor or text', () => {
+    const big = 'a'.repeat(25_000);
+    for (const [anchor, head] of [
+      [0, big.length],
+      [big.length, 0],
+    ] as const) {
+      const initial = EditorState.create({
+        doc: big,
+        selection: EditorSelection.single(anchor, head),
+      });
+      const { session, context, getState } = createSession(initial);
+      try {
+        context.fireTextUpdate(0, context.text.length, 'h', 1, 1);
+        assert.strictEqual(getState().doc.toString(), 'h');
+        assert.strictEqual(getState().selection.main.head, 1);
+        for (const ch of 'ello') {
+          const at = getState().selection.main.head;
+          context.fireTextUpdate(at, at, ch, at + 1, at + 1);
+        }
+        assert.strictEqual(getState().doc.toString(), 'hello');
+        assert.strictEqual(getState().selection.main.head, 5);
+      } finally {
+        session.destroy();
+      }
+    }
+  });
+
+  test('passes full single-cursor selection replacement intact to closeBrackets instead of shrinking via differing', () => {
+    const initial = EditorState.create({
+      doc: '(bar)',
+      selection: EditorSelection.single(0, 5),
+      extensions: [closeBrackets(), bracketsClose.of(true)],
+    });
+    const { session, context, getState } = createSession(initial);
+    try {
+      context.fireTextUpdate(0, 5, '(', 1, 1);
+      assert.strictEqual(getState().doc.toString(), '((bar))');
+      assert.strictEqual(getState().selection.main.from, 1);
+      assert.strictEqual(getState().selection.main.to, 6);
+    } finally {
+      session.destroy();
     }
   });
 });

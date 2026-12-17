@@ -87,7 +87,6 @@ export function useEditorView(
   const scrolling = useShell((state) => state.scrolling);
   const scrollingNow = useEffectEvent(() => scrolling);
   const closesBrackets = useEditor((state) => state.closeBrackets);
-  const highlightSyntax = useShell((state) => state.textView.highlightSyntax);
   const marksOccurrences = useShell(
     (state) => state.textView.highlightOccurrences,
   );
@@ -146,7 +145,9 @@ export function useEditorView(
   const blanksFirst = useEffectEvent(() => showWhitespace);
   const closesFirst = useEffectEvent(() => closesBrackets);
   const marksFirst = useEffectEvent(() => marksOccurrences);
-  const colorsFirst = useEffectEvent(() => colorsOf(language, highlightSyntax));
+  const colorsFirst = useEffectEvent(() =>
+    colorsOf(language, language !== undefined),
+  );
   const canOpenHttpNow = useEffectEvent(() => canOpenHttp);
 
   useEffect(() => {
@@ -402,12 +403,17 @@ export function useEditorView(
       const keptPlace = placeIn(keptState);
       if (message.reloaded === true) {
         const left = settling && place !== undefined ? place : placeOf(shown);
+        const clamped: EditorPlace = {
+          ...left,
+          from: Math.min(left.from, next.doc.length),
+        };
+        place = clamped;
         shown.setState(next);
         shown.dispatch({
           selection: EditorSelection.cursor(
             Math.min(head, shown.state.doc.length),
           ),
-          effects: backTo(shown.state.doc, left),
+          effects: backTo(shown.state.doc, clamped),
         });
       } else if (message.at !== undefined) {
         const start = next.doc.lineAt(
@@ -420,9 +426,13 @@ export function useEditorView(
         );
         keepState(shown.state);
       } else if (keptPlace !== undefined) {
-        place = keptPlace;
-        remount(next, keptPlace);
+        place = {
+          ...keptPlace,
+          from: Math.min(keptPlace.from, next.doc.length),
+        };
+        remount(next, place);
       } else if (readAgain === undefined) {
+        place = undefined;
         shown.setState(next);
       } else {
         const length = next.doc.length;
@@ -532,10 +542,10 @@ export function useEditorView(
   useEffect(() => {
     view.current?.dispatch({
       effects: coloring.current.reconfigure(
-        colorsOf(language, highlightSyntax),
+        colorsOf(language, language !== undefined),
       ),
     });
-  }, [language, highlightSyntax]);
+  }, [language]);
 
   return {
     host,

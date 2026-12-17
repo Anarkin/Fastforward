@@ -606,4 +606,52 @@ suite('WebGPU atlas, surface, font, and run-text edge cases', () => {
       size: [24, 24],
     });
   });
+
+  test('splits text runs wider than RunAtlas.size across multiple tiles instead of dropping them', () => {
+    let measureCalls = 0;
+    const recorded = recordedOffscreen((text) => {
+      measureCalls += 1;
+      return text.length * 10;
+    });
+    vi.stubGlobal('OffscreenCanvas', recorded.Offscreen);
+    const device = fakeGpuDevice(128);
+    const atlas = new RunAtlas(device, 24);
+    const paint = { rects: [] as number[], tiles: [] as number[] };
+    const longText = '0123456789'.repeat(3);
+    putRun(
+      paint,
+      atlas,
+      1,
+      0,
+      {
+        ink: 'rgb(0 0 0)',
+        ground: [255, 255, 255, 1],
+        markInk: 'rgb(0 0 0)',
+        markGround: [255, 255, 0, 1],
+        markTop: 0,
+        markHeight: 24,
+      },
+      {
+        text: longText,
+        font: '12px monospace',
+        x: 0,
+        baseline: 18,
+        inks: [],
+      },
+    );
+    assert.strictEqual(paint.tiles.length, 24);
+    const xs = [paint.tiles[0], paint.tiles[8], paint.tiles[16]];
+    const widths = [paint.tiles[4], paint.tiles[12], paint.tiles[20]];
+    assert.deepStrictEqual(xs, [-2, 118, 238]);
+    assert.deepStrictEqual(widths, [124, 124, 64]);
+    assert.ok(
+      widths.every((width) => width !== undefined && width <= atlas.size),
+    );
+    assert.ok(measureCalls < longText.length);
+    const drawn = recorded.ops
+      .filter((op) => op.kind === 'fillText')
+      .map((op) => String(op.args[0]))
+      .join('');
+    assert.strictEqual(drawn, longText);
+  });
 });

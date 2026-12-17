@@ -47,9 +47,16 @@ export function nextOccurrence(
   const searched = state.sliceDoc(main.from, main.to);
   const wordsOnly = stepsWords(state);
   const text = state.doc.toString();
-  const taken = new Set(ranges.map((range) => range.from));
+  const overlaps = (at: number) => {
+    const end = at + searched.length;
+    return ranges.some((range) =>
+      range.empty
+        ? range.from >= at && range.from <= end
+        : at < range.to && end > range.from,
+    );
+  };
   const fits = (at: number) =>
-    !taken.has(at) &&
+    !overlaps(at) &&
     (!wordsOnly || standsAlone(text, at, at + searched.length));
   const nextFrom = (from: number) => {
     let at = text.indexOf(searched, from);

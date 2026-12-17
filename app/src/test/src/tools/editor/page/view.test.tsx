@@ -10,6 +10,7 @@ import { convertedTo } from '../../../../../tools/editor/page/endings';
 import { sinceSavedField } from '../../../../../tools/editor/page/saving';
 import { stateKeepDelay } from '../../../../../tools/editor/page/setup';
 import { linesWrapped } from '../../../../../components/editing/page/surface';
+import { colorsShown } from '../../../../../components/editing/page/colors';
 import { blanksShown } from '../../../../../components/editing/page/text';
 import {
   createEditorStore,
@@ -28,11 +29,13 @@ class FakeResizeObserver {
 }
 
 function Harness({
+  language,
   onView,
 }: {
+  readonly language?: string;
   readonly onView?: (view: ReturnType<typeof useEditorView>['view']) => void;
 }) {
-  const { host, view } = useEditorView(undefined, undefined);
+  const { host, view } = useEditorView(language, undefined);
   onView?.(view);
   return (
     <div className="editor">
@@ -564,6 +567,129 @@ suite('The editor view lifecycle', () => {
       );
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  test('clamps place.from on a shortening reload so the next edit does not throw RangeError, and enables syntax coloring for an explicit language override even when global highlightSyntax is off', async () => {
+    const sent: EditorToHost[] = [];
+    const shell = createShellStore(noop, {
+      textView: {
+        wordWrap: false,
+        showWhitespace: false,
+        highlightSyntax: false,
+        highlightOccurrences: false,
+      },
+    });
+    const editor = createEditorStore((message) => sent.push(message));
+    editor.getState().receive({ type: 'show', tab: '1', file: '/tmp/1.ts' });
+    editor.getState().receive(editingOf('1', 0));
+
+    let currentView: ReturnType<typeof useEditorView>['view'] | undefined;
+    const savedRaf = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'requestAnimationFrame',
+    );
+    const savedCancelRaf = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'cancelAnimationFrame',
+    );
+    const savedWorker = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+    const savedLocation = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'location',
+    );
+    Object.defineProperty(globalThis, 'requestAnimationFrame', {
+      configurable: true,
+      writable: true,
+      value: () => 1,
+    });
+    Object.defineProperty(globalThis, 'cancelAnimationFrame', {
+      configurable: true,
+      writable: true,
+      value: noop,
+    });
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      writable: true,
+      value: { href: 'http://localhost/' },
+    });
+    Object.defineProperty(globalThis, 'Worker', {
+      configurable: true,
+      writable: true,
+      value: class {
+        postMessage() {}
+        addEventListener() {}
+        removeEventListener() {}
+        terminate() {}
+      },
+    });
+    try {
+      await mounted(
+        <ShellStore.Provider value={shell}>
+          <EditorStore.Provider value={editor}>
+            <Harness
+              language="typescript"
+              onView={(view) => {
+                currentView = view;
+              }}
+            />
+          </EditorStore.Provider>
+        </ShellStore.Provider>,
+        () => {
+          act(() => {
+            editor.getState().receive({
+              ...textOf('1', 'a'.repeat(300), 0),
+              state: JSON.stringify({
+                selection: { ranges: [{ anchor: 250, head: 250 }], main: 0 },
+                place: { from: 200, offset: 0 },
+              }),
+            });
+          });
+          assert.ok(currentView?.current !== undefined);
+          assert.strictEqual(
+            editor.getState().keptEditor('1')?.place?.from,
+            200,
+          );
+          assert.strictEqual(
+            typeof colorsShown(currentView.current).stamp,
+            'string',
+          );
+
+          act(() => {
+            editor.getState().receive({
+              ...textOf('1', 'short', 1),
+              reloaded: true,
+            });
+          });
+          assert.strictEqual(editor.getState().keptEditor('1')?.place?.from, 5);
+          act(() => {
+            currentView?.current?.dispatch({
+              changes: { from: 0, insert: '!' },
+            });
+          });
+          assert.strictEqual(
+            currentView.current.state.doc.toString(),
+            '!short',
+          );
+          assert.strictEqual(
+            sent.filter((message) => message.type === 'editText').length,
+            1,
+          );
+        },
+      );
+    } finally {
+      for (const [name, descriptor] of [
+        ['requestAnimationFrame', savedRaf],
+        ['cancelAnimationFrame', savedCancelRaf],
+        ['Worker', savedWorker],
+        ['location', savedLocation],
+      ] as const) {
+        if (descriptor === undefined) {
+          Reflect.deleteProperty(globalThis, name);
+        } else {
+          Object.defineProperty(globalThis, name, descriptor);
+        }
+      }
     }
   });
 });

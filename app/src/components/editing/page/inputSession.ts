@@ -186,19 +186,16 @@ export class InputSession {
         drifted: false,
       };
     }
-    const { ranges } = view.state.selection;
     const deletes = to - from > event.text.length;
-    if (from === this.from && main.anchor < this.from) {
+    const expandedLeft = from === this.from && main.anchor < this.from;
+    const expandedRight = to === this.to && main.anchor > this.to;
+    if (expandedLeft) {
       from = main.anchor;
-    } else if (to === this.to && main.anchor > this.to) {
+    } else if (expandedRight) {
       to = main.anchor;
     }
     const differs =
-      ranges.length > 1 &&
-      !this.composing &&
-      !main.empty &&
-      from === main.from &&
-      to === main.to
+      !this.composing && !main.empty && from === main.from && to === main.to
         ? { from: 0, toA: to - from, toB: event.text.length }
         : differing(
             view.state.sliceDoc(from, to),
@@ -228,27 +225,46 @@ export class InputSession {
     };
     this.pending = change;
     if (!view.state.readOnly) {
-      const length = Math.max(
-        0,
-        this.to - this.from + change.insert.length - (change.to - change.from),
-      );
+      const selection =
+        expandedLeft || expandedRight
+          ? (() => {
+              const afterLength = Math.max(
+                0,
+                view.state.doc.length +
+                  change.insert.length -
+                  (change.to - change.from),
+              );
+              const shift = expandedLeft ? this.from - from : 0;
+              const mapPos = (at: number) =>
+                Math.max(
+                  0,
+                  Math.min(afterLength, this.inEditor(at, Infinity) - shift),
+                );
+              return EditorSelection.single(
+                mapPos(event.selectionStart),
+                mapPos(event.selectionEnd),
+              );
+            })()
+          : (() => {
+              const length = Math.max(
+                0,
+                this.to -
+                  this.from +
+                  change.insert.length -
+                  (change.to - change.from),
+              );
+              return EditorSelection.single(
+                this.inEditor(event.selectionStart, length),
+                this.inEditor(event.selectionEnd, length),
+              );
+            })();
       const composing = !this.composing
         ? undefined
         : this.started
           ? 'going'
           : 'started';
       this.started = this.composing;
-      view.dispatch(
-        typed(
-          view.state,
-          change,
-          EditorSelection.single(
-            this.inEditor(event.selectionStart, length),
-            this.inEditor(event.selectionEnd, length),
-          ),
-          composing,
-        ),
-      );
+      view.dispatch(typed(view.state, change, selection, composing));
     }
     if (this.pending !== undefined) {
       if (!this.revert(view.state, context)) {

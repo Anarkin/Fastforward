@@ -19,6 +19,7 @@ import { keyPressed } from '../../../lib/page/shortcuts';
 import type { RowFollower } from '../../../lib/page/rowScroll';
 import { editingKeymap } from './keymap';
 import { cellAt, gridOf, type Grid } from './grid';
+import { revealAcross } from './reveal';
 import {
   extended,
   movedRows,
@@ -182,6 +183,7 @@ function byPage(move: CursorMove, follower: Follower): Command {
     });
     if (kept) {
       following.scrollTo(following.aim() + (forward ? page : -page), true);
+      revealAcross(view, grid, next.main);
     }
     return true;
   };

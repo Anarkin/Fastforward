@@ -294,4 +294,62 @@ suite('Syntax', () => {
       process.off('unhandledRejection', onUnhandled);
     }
   });
+
+  test('re-tokenizes already-cached sources too when a grammar loads mid-job during startColoring', async () => {
+    await assertNotLoaded('ruby');
+    const highlighter = await loadLanguages(['markdown']);
+    const cachedSide = {
+      language: 'markdown',
+      lines: ['```ruby', 'def cached_fn', 'end', '```'],
+      keys: ['0:0', '0:1', '0:2', '0:3'],
+    };
+    const uncachedSide = {
+      language: 'markdown',
+      lines: [
+        '```ruby',
+        ...Array<string>(300).fill('def uncached_fn'),
+        'end',
+        '```',
+      ],
+      keys: Array.from({ length: 303 }, (_, index) => `1:${index}`),
+    };
+    const warmed = syntaxRanges(highlighter, [cachedSide]);
+    assert.deepStrictEqual(warmed.get('0:1'), []);
+
+    const ranges = new Map<string, readonly SyntaxRange[]>();
+    const queued: (() => void)[] = [];
+    let done = false;
+    const stop = startColoring(
+      [cachedSide, uncachedSide],
+      ranges,
+      () => {},
+      (run) => {
+        queued.push(run);
+      },
+      undefined,
+      undefined,
+      () => {
+        done = true;
+      },
+    );
+    try {
+      assert.strictEqual(queued.length > 0, true);
+      await loadLanguages(['ruby']);
+      let steps = 0;
+      while (queued.length > 0 && steps < 2000) {
+        const next = queued.shift();
+        next?.();
+        steps += 1;
+      }
+      assert.strictEqual(done, true);
+      assert.strictEqual(
+        ranges
+          .get('0:1')
+          ?.some(({ start, kind }) => start === 0 && kind === 'keyword'),
+        true,
+      );
+    } finally {
+      stop();
+    }
+  });
 });

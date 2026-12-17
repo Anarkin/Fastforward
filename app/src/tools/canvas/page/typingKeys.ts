@@ -4,8 +4,6 @@ import {
   indentLess,
   indentMore,
   insertNewlineAndIndent,
-  moveLineDown,
-  moveLineUp,
   selectAll,
   selectDocEnd,
   selectDocStart,
@@ -17,6 +15,10 @@ import {
   type StateCommand,
   type Transaction,
 } from '@codemirror/state';
+import {
+  moveLinesDown,
+  moveLinesUp,
+} from '../../../components/editing/page/commands';
 import { keyPressed, type KeyEvent } from '../../../lib/page/shortcuts';
 import {
   editedPlainly,
@@ -140,7 +142,7 @@ function editing(event: KeyEvent): Step | undefined {
   }
   const lines = keyPressed(canvasKeymap.moveLines, event);
   if (lines !== undefined) {
-    return commanded(lines < 0 ? moveLineUp : moveLineDown);
+    return commanded(lines < 0 ? moveLinesUp : moveLinesDown);
   }
   return keyPressed(canvasKeymap.selectAllText, event) === undefined
     ? undefined

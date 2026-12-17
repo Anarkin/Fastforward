@@ -1,10 +1,11 @@
 import { indentUnit } from '@codemirror/language';
 import {
+  EditorState,
   StateField,
-  type EditorState,
   type Extension,
   type Text,
 } from '@codemirror/state';
+import { tabSizeOf } from '../../../lib/page/tabStops';
 import type { FileTabSize } from '../../../lib/shared/tabSize';
 
 const leadPattern = /^[ \t]*/;
@@ -55,6 +56,14 @@ const noRules: IndentRules = {};
 export const indentRulesField = StateField.define<IndentRules>({
   create: () => noRules,
   update: (rules) => rules,
+  provide: (field) =>
+    EditorState.tabSize.from(field, (rules) =>
+      tabSizeOf(
+        rules.tabSize === undefined
+          ? undefined
+          : { tabSize: rules.tabSize.size },
+      ),
+    ),
 });
 
 export const linesIndentField = StateField.define<string | undefined>({

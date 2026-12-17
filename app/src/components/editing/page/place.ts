@@ -40,7 +40,10 @@ export function placeMapped(
   place: EditorPlace,
   changes: ChangeDesc,
 ): EditorPlace {
-  return { ...place, from: changes.mapPos(place.from) };
+  return {
+    ...place,
+    from: changes.mapPos(Math.min(place.from, changes.length)),
+  };
 }
 
 export function placeOf(view: EditorSurface): EditorPlace {

@@ -277,6 +277,7 @@ export function startColoring(
   let current = true;
   let job = 0;
   let remaining = 0;
+  let generation = grammars;
   const finish = () => {
     remaining -= 1;
     if (remaining === 0 && current) {
@@ -284,8 +285,6 @@ export function startColoring(
       onDone?.();
     }
   };
-  const pending = uncachedSources(sources, ranges, entire);
-  publish();
   const work = (highlighter: HighlighterCore, todo: readonly Pending[]) => {
     if (todo.length === 0) {
       publish();
@@ -299,7 +298,15 @@ export function startColoring(
       if (!current || job !== mine) {
         return;
       }
+      if (grammars !== generation) {
+        launch(false);
+        return;
+      }
       const more = step(performance.now() + sliceTime, ranges);
+      if (grammars !== generation) {
+        launch(false);
+        return;
+      }
       if (!more || performance.now() - published >= publishTime) {
         publish();
         published = performance.now();
@@ -312,45 +319,56 @@ export function startColoring(
     };
     later(slice);
   };
-  const loaded = ready?.getLoadedLanguages() ?? [];
-  const now = pending.filter(({ source }) => loaded.includes(source.language));
-  const missing = pending.filter((item) => !now.includes(item));
-  const runNow = ready !== undefined && now.length > 0;
-  const runMissing = missing.length > 0;
-  remaining = (runNow ? 1 : 0) + (runMissing ? 1 : 0);
-  if (remaining === 0) {
-    current = false;
-    onDone?.();
-    return () => {
-      current = false;
-    };
-  }
-  if (runNow && ready !== undefined) {
-    work(ready, now);
-  }
-  if (runMissing) {
-    const before = grammars;
-    void loadLanguages(missing.map(({ source }) => source.language)).then(
-      (highlighter) => {
-        if (!current) {
-          return;
-        }
-        if (grammars === before) {
-          work(highlighter, missing);
-        } else {
-          job += 1;
-          remaining = 1;
-          work(highlighter, uncachedSources(sources, ranges, entire));
-        }
-      },
-      (error: unknown) => {
-        if (current) {
-          current = false;
-          onFailed?.(error);
-        }
-      },
+  const launch = (publishInitial: boolean) => {
+    job += 1;
+    generation = grammars;
+    const pending = uncachedSources(sources, ranges, entire);
+    if (publishInitial) {
+      publish();
+    }
+    const loaded = ready?.getLoadedLanguages() ?? [];
+    const now = pending.filter(({ source }) =>
+      loaded.includes(source.language),
     );
-  }
+    const missing = pending.filter((item) => !now.includes(item));
+    const runNow = ready !== undefined && now.length > 0;
+    const runMissing = missing.length > 0;
+    remaining = (runNow ? 1 : 0) + (runMissing ? 1 : 0);
+    if (remaining === 0) {
+      if (!publishInitial) {
+        publish();
+      }
+      current = false;
+      onDone?.();
+      return;
+    }
+    if (runNow && ready !== undefined) {
+      work(ready, now);
+    }
+    if (runMissing) {
+      const mine = job;
+      const before = grammars;
+      void loadLanguages(missing.map(({ source }) => source.language)).then(
+        (highlighter) => {
+          if (!current || job !== mine) {
+            return;
+          }
+          if (grammars === before) {
+            work(highlighter, missing);
+          } else {
+            launch(false);
+          }
+        },
+        (error: unknown) => {
+          if (current && job === mine) {
+            current = false;
+            onFailed?.(error);
+          }
+        },
+      );
+    }
+  };
+  launch(true);
   return () => {
     current = false;
   };

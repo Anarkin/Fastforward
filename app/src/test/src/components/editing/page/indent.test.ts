@@ -85,6 +85,8 @@ suite('Commands of the editor', () => {
       extensions: indentionOf(doc('a'), {}),
     });
     assert.deepStrictEqual([asked, unasked].map(drawnTabSize), [8, undefined]);
+    assert.strictEqual(asked.tabSize, 8);
+    assert.strictEqual(unasked.tabSize, 4);
   });
 
   test('tells the indent unit, where it came from and what the lines of the file showed as it opened', () => {

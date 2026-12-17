@@ -2,8 +2,6 @@ import {
   indentLess,
   indentMore,
   insertNewlineAndIndent,
-  moveLineDown,
-  moveLineUp,
   redo,
   simplifySelection,
   toggleComment,
@@ -13,20 +11,122 @@ import { indentUnit } from '@codemirror/language';
 import {
   EditorSelection,
   EditorState,
+  type ChangeSpec,
   type Extension,
+  type SelectionRange,
+  type StateCommand,
 } from '@codemirror/state';
 import {
   surfaceEvents,
   type EditorSurface,
   type SurfaceCommand,
 } from './surface';
+import { currentCellTable } from '../../../lib/page/cellTable';
+import { columnAt } from '../../../lib/page/columns';
 import { keyPressed } from '../../../lib/page/shortcuts';
+import {
+  cellWidthsOf,
+  widthsFor,
+  withTabSize,
+} from '../../../lib/page/textWidths';
 import { editingKeymap } from './keymap';
+import { drawnTabSize } from './indent';
 import { nextOccurrence, occurrenceStepping } from './nextOccurrence';
 import { gridOf } from './grid';
 import { cursorsOnLines } from './rowSteps';
 
 type Command = SurfaceCommand;
+
+interface LineBlock {
+  readonly from: number;
+  to: number;
+  readonly ranges: SelectionRange[];
+}
+
+function selectedLineBlocks(state: EditorState): LineBlock[] {
+  const blocks: LineBlock[] = [];
+  let upto = -1;
+  for (const range of state.selection.ranges) {
+    const startLine = state.doc.lineAt(range.from);
+    let endLine = state.doc.lineAt(range.to);
+    if (!range.empty && range.to === endLine.from) {
+      endLine = state.doc.lineAt(range.to - 1);
+    }
+    if (upto >= startLine.number) {
+      const prev = blocks.at(-1);
+      if (prev !== undefined) {
+        prev.to = endLine.to;
+        prev.ranges.push(range);
+      }
+    } else {
+      blocks.push({ from: startLine.from, to: endLine.to, ranges: [range] });
+    }
+    upto = endLine.number + 1;
+  }
+  return blocks;
+}
+
+function moveLines(
+  { state, dispatch }: Parameters<StateCommand>[0],
+  forward: boolean,
+): boolean {
+  if (state.readOnly) {
+    return false;
+  }
+  const changes: ChangeSpec[] = [];
+  const ranges: SelectionRange[] = [];
+  for (const block of selectedLineBlocks(state)) {
+    if (forward ? block.to === state.doc.length : block.from === 0) {
+      ranges.push(...block.ranges);
+      continue;
+    }
+    const nextLine = state.doc.lineAt(forward ? block.to + 1 : block.from - 1);
+    const size = nextLine.length + 1;
+    if (forward) {
+      changes.push(
+        { from: block.to, to: nextLine.to },
+        { from: block.from, insert: nextLine.text + state.lineBreak },
+      );
+      for (const range of block.ranges) {
+        ranges.push(
+          EditorSelection.range(
+            Math.min(state.doc.length, range.anchor + size),
+            Math.min(state.doc.length, range.head + size),
+          ),
+        );
+      }
+    } else {
+      changes.push(
+        { from: nextLine.from, to: block.from },
+        { from: block.to, insert: state.lineBreak + nextLine.text },
+      );
+      for (const range of block.ranges) {
+        ranges.push(
+          EditorSelection.range(range.anchor - size, range.head - size),
+        );
+      }
+    }
+  }
+  if (changes.length === 0) {
+    return false;
+  }
+  dispatch(
+    state.update({
+      changes,
+      scrollIntoView: true,
+      selection: EditorSelection.create(
+        ranges,
+        Math.min(state.selection.mainIndex, ranges.length - 1),
+      ),
+      userEvent: 'move.line',
+    }),
+  );
+  return true;
+}
+
+export const moveLinesUp: StateCommand = (target) => moveLines(target, false);
+
+export const moveLinesDown: StateCommand = (target) => moveLines(target, true);
 
 const indentOrInsert: Command = (view) => {
   const { state } = view;
@@ -37,10 +137,18 @@ const indentOrInsert: Command = (view) => {
     return indentMore(view);
   }
   const unit = state.facet(indentUnit);
+  const baseWidths =
+    gridOf(view)?.widths ??
+    withTabSize(cellWidthsOf(currentCellTable()), drawnTabSize(state));
   view.dispatch(
     state.changeByRange((range) => {
       const line = state.doc.lineAt(range.head);
-      const column = range.head - line.from;
+      const column = columnAt(
+        line.text,
+        range.head - line.from,
+        0,
+        widthsFor(line.text, baseWidths),
+      );
       const inserted =
         unit === '\t' ? '\t' : ' '.repeat(unit.length - (column % unit.length));
       return {
@@ -101,7 +209,7 @@ export function editorKeys(actions: SurfaceKeyActions): Extension {
     }
     const moved = keyPressed(editingKeymap.moveLines, event);
     if (moved !== undefined) {
-      return moved < 0 ? moveLineUp : moveLineDown;
+      return moved < 0 ? moveLinesUp : moveLinesDown;
     }
     const rows = keyPressed(editingKeymap.cursorRows, event);
     if (rows !== undefined) {

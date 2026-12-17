@@ -49,6 +49,50 @@ suite('Pointing at the text edited', () => {
     ]);
     assert.deepStrictEqual(ranged(state, [4, 5], [3, 3]), [[22, 20]]);
     assert.deepStrictEqual(ranged(state, [1, 3], [1, 3]), [[3, 3]]);
+
+    const wrapped = stateOf('abcdefghij0123456789ABCDEFGHIJ');
+    const wrappedBlock = blockBetween(
+      wrapped,
+      { widths: wide, columns: 10 },
+      { line: 1, row: 1, column: 2 },
+      { line: 1, row: 2, column: 5 },
+    ).map(({ anchor, head }) => [anchor, head]);
+    assert.deepStrictEqual(wrappedBlock, [
+      [12, 15],
+      [22, 25],
+    ]);
+
+    const wrappedBackwards = blockBetween(
+      wrapped,
+      { widths: wide, columns: 10 },
+      { line: 1, row: 2, column: 5 },
+      { line: 1, row: 1, column: 2 },
+    ).map(({ anchor, head }) => [anchor, head]);
+    assert.deepStrictEqual(wrappedBackwards, [
+      [15, 12],
+      [25, 22],
+    ]);
+
+    const wrappedRightEdge = blockBetween(
+      wrapped,
+      { widths: wide, columns: 10 },
+      { line: 1, row: 0, column: 10 },
+      { line: 1, row: 2, column: 10 },
+    ).map(({ anchor, head, assoc }) => [anchor, head, assoc]);
+    assert.deepStrictEqual(wrappedRightEdge, [
+      [10, 10, -1],
+      [20, 20, -1],
+      [30, 30, 1],
+    ]);
+
+    const hanging = stateOf('    abcdefghij0123456789');
+    const hangingLeftOfIndent = blockBetween(
+      hanging,
+      { widths: wide, columns: 10 },
+      { line: 1, row: 0, column: 1 },
+      { line: 1, row: 1, column: 3 },
+    ).map(({ anchor, head }) => [anchor, head]);
+    assert.deepStrictEqual(hangingLeftOfIndent, [[1, 3]]);
   });
 
   test('pairs the bracket beside each cursor with the one that matches it, the one before the cursor first, and marks none beside a bracket that matches nothing or while text is selected', () => {

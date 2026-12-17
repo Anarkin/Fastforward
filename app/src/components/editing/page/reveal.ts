@@ -1,11 +1,12 @@
 import type { Extension, SelectionRange } from '@codemirror/state';
 import {
+  cursorMargin,
   revealers,
   type EditorSurface,
   type RevealStrategy,
   type Revealing,
 } from './surface';
-import { cellAt, gridOf, type GridCell } from './grid';
+import { cellAt, gridOf, type Grid, type GridCell } from './grid';
 
 type Strategy = RevealStrategy;
 
@@ -143,6 +144,38 @@ function revealOnGrid(
     scroller.scrollLeft += across;
   }
   return true;
+}
+
+export function revealAcross(
+  view: EditorSurface,
+  grid: Grid,
+  range: SelectionRange,
+): void {
+  if (view.lineWrapping) {
+    return;
+  }
+  const head = cellAt(
+    view,
+    grid,
+    range.head,
+    range.empty ? range.assoc || 1 : range.head > range.anchor ? -1 : 1,
+  );
+  const scroller = view.scrollDOM;
+  const box = scroller.getBoundingClientRect();
+  const margins = marginsOf(view);
+  const across = movedInto(
+    { from: box.left, to: box.left + scroller.clientWidth },
+    {
+      from: head.left - margins.left,
+      to: head.left + head.width + margins.right,
+    },
+    'nearest',
+    within(cursorMargin, box.width),
+    range.head < range.anchor ? -1 : 1,
+  );
+  if (across !== 0) {
+    scroller.scrollLeft += across;
+  }
 }
 
 export const gridReveal: Extension = revealers.of(revealOnGrid);

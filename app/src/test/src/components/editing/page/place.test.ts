@@ -36,6 +36,13 @@ test('moves the place scrolled to with the text typed above it, and keeps it whe
     placeMapped(place, ChangeSet.of({ from: 20, insert: 'abc' }, 30)),
     place,
   );
+  assert.deepStrictEqual(
+    placeMapped(
+      { from: 200, offset: 4 },
+      ChangeSet.of({ from: 0, insert: 'x' }, 5),
+    ),
+    { from: 6, offset: 4 },
+  );
 });
 
 test('reads how far the text was scrolled sideways from the state kept, as a line longer than the editor came back at its start', () => {
