@@ -20,6 +20,7 @@ export interface Pty {
   resize(columns: number, rows: number): void;
   pause(): void;
   resume(): void;
+  close?(): void;
   kill(): void;
 }
 
@@ -57,6 +58,24 @@ function attempt(act: () => void): void {
   }
 }
 
+function outputChunks(data: string, limit: number): string[] {
+  const size = Math.max(1, limit);
+  const chunks: string[] = [];
+  let start = 0;
+  while (start < data.length) {
+    let end = Math.min(start + size, data.length);
+    if (end < data.length && end - 1 > start) {
+      const code = data.charCodeAt(end - 1);
+      if (code >= 0xd800 && code <= 0xdbff) {
+        end -= 1;
+      }
+    }
+    chunks.push(data.slice(start, end));
+    start = end;
+  }
+  return chunks;
+}
+
 class Session {
   private pty: Pty | undefined;
   private exitedPty: Pty | undefined;
@@ -71,6 +90,7 @@ class Session {
   private cancelFlush: (() => void) | undefined;
   private cancelExit: (() => void) | undefined;
   private attachment = 0;
+  private attachmentToken: number | undefined;
   private attached = false;
   private holding = false;
   private paused = false;
@@ -167,8 +187,14 @@ class Session {
     resizeKeepingCursor(this.mirror.terminal, columns, rows);
   }
 
-  attach(columns: number, rows: number, scrollback: number): void {
+  attach(
+    columns: number,
+    rows: number,
+    scrollback: number,
+    token?: number,
+  ): void {
     this.attached = false;
+    this.attachmentToken = token;
     this.copyUndrawn();
     this.flush();
     const attachment = ++this.attachment;
@@ -187,6 +213,7 @@ class Session {
         exited: this.exited,
         ...(top !== undefined && { top }),
         ...(selection !== undefined && { selection }),
+        ...(token !== undefined && { attachment: token }),
       });
       this.attached = true;
       this.holding = false;
@@ -198,6 +225,7 @@ class Session {
 
   detach(): void {
     this.attachment++;
+    this.attachmentToken = undefined;
     this.attached = false;
     this.holding = false;
     this.copyUndrawn();
@@ -207,6 +235,9 @@ class Session {
   }
 
   acked(chars: number): void {
+    if (chars <= 0) {
+      return;
+    }
     this.toPage.taken(chars);
     this.drawnChars += chars;
     for (
@@ -217,6 +248,9 @@ class Session {
       this.undrawn.shift();
       this.drawnChars -= drawn.length;
       this.copy(drawn, false);
+    }
+    if (this.undrawn.length === 0) {
+      this.drawnChars = 0;
     }
     this.balance();
   }
@@ -252,8 +286,13 @@ class Session {
   private freeExited(): void {
     const exited = this.exitedPty;
     this.exitedPty = undefined;
-    if (exited !== undefined && this.windowsPty !== undefined) {
+    if (exited === undefined) {
+      return;
+    }
+    if (this.windowsPty !== undefined) {
       attempt(() => exited.kill());
+    } else {
+      attempt(() => exited.close?.());
     }
   }
 
@@ -266,6 +305,7 @@ class Session {
         this.cancelFlush = undefined;
         this.flush();
       }, this.limits.batchMilliseconds);
+      this.balance();
     }
   }
 
@@ -273,16 +313,26 @@ class Session {
     this.cancelFlush?.();
     this.cancelFlush = undefined;
     if (this.holding || this.pending === '') {
+      this.balance();
       return;
     }
-    const data = this.pending;
+    const pending = this.pending;
     this.pending = '';
-    if (this.attached) {
-      this.undrawn.push(data);
-      this.toPage.sent(data.length);
-      this.post({ type: 'output', id: this.id, data });
-    } else {
-      this.copy(data, true);
+    for (const data of outputChunks(pending, this.limits.batchChars)) {
+      if (this.attached) {
+        this.undrawn.push(data);
+        this.toPage.sent(data.length);
+        this.post({
+          type: 'output',
+          id: this.id,
+          data,
+          ...(this.attachmentToken !== undefined && {
+            attachment: this.attachmentToken,
+          }),
+        });
+      } else {
+        this.copy(data, true);
+      }
     }
     this.balance();
   }
@@ -317,10 +367,18 @@ class Session {
     if (this.pty === undefined) {
       return;
     }
-    if (!this.paused && (this.toMirror.full || this.toPage.full)) {
+    const full =
+      this.pending.length > this.limits.highWatermark ||
+      this.toMirror.full ||
+      this.toPage.full;
+    const drained =
+      this.pending.length < this.limits.lowWatermark &&
+      this.toMirror.drained &&
+      this.toPage.drained;
+    if (!this.paused && full) {
       this.paused = true;
       this.pty.pause();
-    } else if (this.paused && this.toMirror.drained && this.toPage.drained) {
+    } else if (this.paused && drained) {
       this.paused = false;
       this.pty.resume();
     }
@@ -376,7 +434,12 @@ export class PtyHost {
       case 'attach':
         this.sessions
           .get(command.id)
-          ?.attach(command.columns, command.rows, command.scrollback);
+          ?.attach(
+            command.columns,
+            command.rows,
+            command.scrollback,
+            command.attachment,
+          );
         return;
       case 'detach':
         this.sessions.get(command.id)?.detach();

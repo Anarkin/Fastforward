@@ -8,13 +8,22 @@ function call(owner: unknown, name: string, ...values: unknown[]): void {
   }
 }
 
+function signalProcessGroup(pid: number): void {
+  try {
+    process.kill(-pid, 'SIGHUP');
+    return;
+  } catch {
+    try {
+      process.kill(pid, 'SIGHUP');
+    } catch {
+      return;
+    }
+  }
+}
+
 function lastingOnWindows(pty: Pty): Pty {
   const agent = propertyOf(pty, '_agent');
   call(propertyOf(agent, 'inSocket'), 'on', 'error', () => undefined);
-  let exited = false;
-  pty.onExit(() => {
-    exited = true;
-  });
   return {
     onData: (listener) => pty.onData(listener),
     onExit: (listener) => pty.onExit(listener),
@@ -23,12 +32,55 @@ function lastingOnWindows(pty: Pty): Pty {
     pause: () => pty.pause(),
     resume: () => pty.resume(),
     kill: () => {
+      const outSocket = propertyOf(agent, 'outSocket');
+      call(outSocket, 'on', 'error', () => undefined);
       try {
-        pty.kill();
-      } finally {
-        if (exited) {
-          call(propertyOf(agent, '_conoutSocketWorker'), 'dispose');
+        const deferreds = propertyOf(pty, '_deferreds');
+        if (Array.isArray(deferreds)) {
+          deferreds.length = 0;
         }
+        if (typeof propertyOf(agent, 'kill') === 'function') {
+          call(pty, '_close');
+          call(agent, 'kill');
+        } else {
+          pty.kill();
+        }
+      } finally {
+        call(propertyOf(agent, '_conoutSocketWorker'), 'dispose');
+        call(outSocket, 'destroy');
+      }
+    },
+  };
+}
+
+function lastingOnUnix(pty: Pty): Pty {
+  let exited = false;
+  pty.onExit(() => {
+    exited = true;
+  });
+  const close = () => {
+    call(pty, '_close');
+    call(propertyOf(pty, '_socket'), 'destroy');
+    call(propertyOf(pty, '_writeStream'), 'dispose');
+  };
+  return {
+    onData: (listener) => pty.onData(listener),
+    onExit: (listener) => pty.onExit(listener),
+    write: (data) => pty.write(data),
+    resize: (columns, rows) => pty.resize(columns, rows),
+    pause: () => pty.pause(),
+    resume: () => pty.resume(),
+    close,
+    kill: () => {
+      close();
+      if (exited) {
+        return;
+      }
+      const pid = propertyOf(pty, 'pid');
+      if (typeof pid === 'number' && Number.isInteger(pid) && pid > 0) {
+        signalProcessGroup(pid);
+      } else {
+        pty.kill();
       }
     },
   };
@@ -59,5 +111,5 @@ export const spawnedWith =
       env: { ...launch.env },
       useConptyDll: windows,
     });
-    return windows ? lastingOnWindows(pty) : pty;
+    return windows ? lastingOnWindows(pty) : lastingOnUnix(pty);
   };

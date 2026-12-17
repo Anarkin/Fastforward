@@ -472,4 +472,19 @@ suite('Shortcuts popup', () => {
       ],
     );
   });
+
+  test('lists only Mod+V for terminal paste on macOS and both Mod+V and Ctrl+Shift+V elsewhere', () => {
+    assert.deepStrictEqual(terminalPasteKeys(false), ['Mod+V', 'Ctrl+Shift+V']);
+    assert.deepStrictEqual(terminalPasteKeys(true), ['Mod+V']);
+  });
 });
+
+function terminalPasteKeys(mac: boolean): string[] {
+  const terminal = shortcutEntriesFor('Ctrl+Í', mac).find(
+    (each) => each.id === 'terminal',
+  );
+  const paste = terminal?.groups
+    .flatMap((group) => group.bindings)
+    .find((binding) => binding.action === terminalKeymap.paste.action);
+  return Object.keys(paste?.keys ?? {});
+}

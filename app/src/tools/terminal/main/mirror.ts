@@ -24,8 +24,44 @@ const palette = 4;
 const paletteReset = 104;
 const dynamicColors = [10, 11, 12];
 const dynamicColorReset = 100;
-const query = '?';
 const index = /^\d+$/;
+const hexDigits = /^[0-9a-f]+$/i;
+
+function isOscColor(color: string): boolean {
+  if (color.startsWith('#')) {
+    const hex = color.slice(1);
+    return (
+      (hex.length === 3 ||
+        hex.length === 6 ||
+        hex.length === 9 ||
+        hex.length === 12) &&
+      hexDigits.test(hex)
+    );
+  }
+  if (/^rgb:/i.test(color)) {
+    const channels = color.slice(4).split('/');
+    if (channels.length !== 3) {
+      return false;
+    }
+    const width = channels[0].length;
+    return (
+      width >= 1 &&
+      width <= 4 &&
+      channels.every(
+        (channel) => channel.length === width && hexDigits.test(channel),
+      )
+    );
+  }
+  return false;
+}
+
+function paletteIndex(part: string): number | undefined {
+  if (!index.test(part)) {
+    return undefined;
+  }
+  const value = Number(part);
+  return value >= 0 && value <= 255 ? value : undefined;
+}
 
 function osc(ident: number, data: string): string {
   return `\x1b]${ident};${data}\x1b\\`;
@@ -37,9 +73,10 @@ function trackColors(terminal: Terminal): () => string {
   terminal.parser.registerOscHandler(palette, (data) => {
     const parts = data.split(';');
     for (let part = 0; part + 1 < parts.length; part += 2) {
+      const slot = paletteIndex(parts[part]);
       const color = parts[part + 1];
-      if (index.test(parts[part]) && color !== query) {
-        paletteColors.set(Number(parts[part]), color);
+      if (slot !== undefined && isOscColor(color)) {
+        paletteColors.set(slot, color);
       }
     }
     return false;
@@ -49,8 +86,9 @@ function trackColors(terminal: Terminal): () => string {
       paletteColors.clear();
     }
     for (const part of data.split(';')) {
-      if (index.test(part)) {
-        paletteColors.delete(Number(part));
+      const slot = paletteIndex(part);
+      if (slot !== undefined) {
+        paletteColors.delete(slot);
       }
     }
     return false;
@@ -59,7 +97,7 @@ function trackColors(terminal: Terminal): () => string {
     terminal.parser.registerOscHandler(first, (data) => {
       for (const [next, color] of data.split(';').entries()) {
         const ident = dynamicColors[offset + next];
-        if (ident !== undefined && color !== query) {
+        if (ident !== undefined && isOscColor(color)) {
           defaultColors.set(ident, color);
         }
       }

@@ -15,7 +15,12 @@ import {
   type Modifiers,
 } from '../../../lib/shared/keymap';
 import { terminalKeymap } from './keymap';
-import { opaqueHexOf, terminalTheme, withHiddenCursor } from './theme';
+import {
+  CursorThemeColor,
+  opaqueHexOf,
+  terminalTheme,
+  withHiddenCursor,
+} from './theme';
 import { firstFrom, screenMatches, type ScreenMatch } from './screenFind';
 import { FindMarks } from './findMarks';
 import { maxMatches } from '../../../lib/shared/textMatches';
@@ -160,6 +165,7 @@ export class TerminalView {
   private size: string;
   private exited = false;
   private heading: Heading | undefined;
+  private readonly cursorColor: CursorThemeColor;
 
   constructor(
     private readonly xterm: Xterm,
@@ -189,7 +195,11 @@ export class TerminalView {
     this.terminal.onBinary((data) => this.reported(data));
     this.terminal.onResize(() => this.resized());
     this.terminal.open(element);
+    this.cursorColor = new CursorThemeColor(this.terminal);
     this.cursor = new PageCursor(this.terminal, options.cursor, this.restyle);
+    if (this.cursorColor.available) {
+      this.applyTheme();
+    }
     this.place = new PlaceReports(this.terminal, {
       scrolled: (top) =>
         options.post({ type: 'scrolled', tab: options.tab, top }),
@@ -312,6 +322,7 @@ export class TerminalView {
           this.place.writing();
           this.terminal.reset();
           this.cursor.reset();
+          this.applyTheme();
           this.terminal.write(message.data, () =>
             this.place.restore(message.top, message.selection),
           );
@@ -497,7 +508,7 @@ export class TerminalView {
   }
 
   private readonly followScheme = () => {
-    this.terminal.options.theme = this.theme();
+    this.applyTheme();
   };
 
   readonly refit = () => {
@@ -542,7 +553,9 @@ export class TerminalView {
   };
 
   private readonly restyle = () => {
-    this.terminal.options.theme = this.theme();
+    if (!this.cursorColor.sync(drawnByPage(this.cursor.style))) {
+      this.terminal.options.theme = this.theme();
+    }
   };
 
   find(query: string, options: SearchOptions, step: 0 | 1 | -1): void {
@@ -727,11 +740,27 @@ export class TerminalView {
       : { background, current, foreground, currentForeground };
   }
 
-  private theme() {
-    const theme = terminalTheme((color) => {
+  private applyTheme(): void {
+    this.cursorColor.reset();
+    if (!this.cursorColor.available) {
+      this.terminal.options.theme = this.theme();
+      return;
+    }
+    this.terminal.options.theme = this.baseTheme();
+    if (drawnByPage(this.cursor?.style ?? this.options.cursor.style)) {
+      this.cursorColor.sync(true);
+    }
+  }
+
+  private baseTheme() {
+    return terminalTheme((color) => {
       this.probe.style.color = color;
       return getComputedStyle(this.probe).color;
     });
+  }
+
+  private theme() {
+    const theme = this.baseTheme();
     return drawnByPage(this.cursor?.style ?? this.options.cursor.style)
       ? withHiddenCursor(theme)
       : theme;

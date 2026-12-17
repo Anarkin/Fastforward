@@ -1,6 +1,9 @@
 import * as assert from 'node:assert';
-import { suite, test } from 'vitest';
+import { JSDOM } from 'jsdom';
+import { suite, test, vi } from 'vitest';
 import {
+  cellHeightFor,
+  cellOf,
   letterSpacingFor,
   lineHeightFor,
   terminalFont,
@@ -30,6 +33,46 @@ suite('Terminal line height', () => {
 
   test('keeps the line height at 1 for lines shorter than the glyphs, the least xterm.js takes', () => {
     assert.strictEqual(lineHeightFor(12, 15.84, 1), 1);
+    assert.strictEqual(cellHeightFor(12, 15.84, 1), 16);
+    assert.strictEqual(
+      cellHeightFor(12, 15.84, 1.5),
+      Math.ceil(15.84 * 1.5) / 1.5,
+    );
+    assert.strictEqual(cellHeightFor(17, 15.84, 1), 17);
+  });
+
+  test('reports a cell height at least as tall as xterm.js renders when line height is tighter than the font glyphs', () => {
+    const dom = new JSDOM('<!doctype html><span></span>');
+    const probe = dom.window.document.querySelector('span');
+    assert.ok(probe);
+    const style = dom.window.document.createElement('span').style;
+    style.fontFamily = 'monospace';
+    style.fontSize = '12px';
+    style.width = '7.2px';
+    style.lineHeight = '12px';
+    dom.window.getComputedStyle = () => style;
+    vi.stubGlobal('getComputedStyle', () => style);
+    vi.stubGlobal('devicePixelRatio', 1);
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        getContext() {
+          return {
+            font: '',
+            measureText: () => ({
+              width: 7.2,
+              fontBoundingBoxAscent: 12.1,
+              fontBoundingBoxDescent: 3.74,
+            }),
+          };
+        }
+      },
+    );
+    try {
+      assert.deepStrictEqual(cellOf(probe), { width: 7, height: 16 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

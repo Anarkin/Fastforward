@@ -22,6 +22,7 @@ export type HostCommand =
       readonly columns: number;
       readonly rows: number;
       readonly scrollback: number;
+      readonly attachment?: number;
     }
   | { readonly type: 'detach'; readonly id: string }
   | { readonly type: 'input'; readonly id: string; readonly data: string }
@@ -54,7 +55,13 @@ export type HostEvent =
       readonly exited: boolean;
       readonly top?: number;
       readonly selection?: CellRange;
+      readonly attachment?: number;
     }
-  | { readonly type: 'output'; readonly id: string; readonly data: string }
+  | {
+      readonly type: 'output';
+      readonly id: string;
+      readonly data: string;
+      readonly attachment?: number;
+    }
   | { readonly type: 'folder'; readonly id: string; readonly folder: string }
   | { readonly type: 'exited'; readonly id: string };

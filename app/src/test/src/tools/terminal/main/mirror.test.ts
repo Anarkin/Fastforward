@@ -110,6 +110,27 @@ suite('Terminal screen copy', () => {
     mirror.dispose();
   });
 
+  test('ignores out-of-range palette indices and malformed or oversized OSC color values', async () => {
+    const mirror = createMirror({ columns: 20, rows: 3, scrollback: 2 });
+    const huge = `#${'f'.repeat(4096)}`;
+    await written(
+      mirror,
+      `\x1b]4;256;#ffffff;999999;rgb:ff/ff/ff;1;not-a-color;2;${huge};3;rgb:1234/5678/9abc\x1b\\` +
+        `\x1b]10;invalid;#123;${huge}\x1b\\`,
+    );
+    const screen = mirror.serialize();
+    assert.ok(
+      screen.startsWith('\x1b]4;3;rgb:1234/5678/9abc\x1b\\\x1b]11;#123\x1b\\'),
+      JSON.stringify(screen),
+    );
+    assert.ok(!screen.includes('256'));
+    assert.ok(!screen.includes('999999'));
+    assert.ok(!screen.includes('not-a-color'));
+    assert.ok(!screen.includes('invalid'));
+    assert.ok(screen.length < 1024);
+    mirror.dispose();
+  });
+
   test('sends the encoding of the mouse with the screen, as ConPTY reads only SGR mouse reports, which Far Manager asks for', async () => {
     const mirror = createMirror({ columns: 20, rows: 3, scrollback: 2 });
     await written(mirror, '\x1b[?1003;1006h');

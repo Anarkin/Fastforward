@@ -20,7 +20,7 @@ export const terminalKeymap = {
   paste: bind(
     'Clipboard',
     strings.actions.paste,
-    { 'Mod+V': true, 'Mod+Shift+V': true },
+    { 'Mod+V': 'always', 'Ctrl+Shift+V': 'nonMac' },
     { repeats: true },
   ),
   find: bind('Searching', strings.actions.findInTerminal, {

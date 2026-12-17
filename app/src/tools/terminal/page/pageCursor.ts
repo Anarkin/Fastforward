@@ -202,7 +202,7 @@ export class PageCursor {
       this.programStyle = program.style ?? this.programStyle;
       this.programBlink = program.blink;
     }
-    if (this.style !== before) {
+    if (drawnByPage(this.style) !== drawnByPage(before)) {
       this.onStyle();
     }
     this.draw();

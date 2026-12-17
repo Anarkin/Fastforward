@@ -20,12 +20,22 @@ suite('Terminal keys', () => {
     );
   });
 
-  test('pastes on Ctrl+V and Ctrl+Shift+V, or Cmd+V on macOS', () => {
+  test('pastes on Ctrl+V and Ctrl+Shift+V, or Cmd+V on macOS without intercepting Cmd+Shift+V or Ctrl+Shift+V on macOS', () => {
     assert.strictEqual(terminalKey(keyPress('v', ctrl), false), 'paste');
     assert.strictEqual(terminalKey(keyPress('V', ctrlShift), false), 'paste');
     assert.strictEqual(
       withMacKeys(() => terminalKey(keyPress('v', { metaKey: true }), false)),
       'paste',
+    );
+    assert.strictEqual(
+      withMacKeys(() =>
+        terminalKey(keyPress('V', { metaKey: true, shiftKey: true }), false),
+      ),
+      'shell',
+    );
+    assert.strictEqual(
+      withMacKeys(() => terminalKey(keyPress('V', ctrlShift), false)),
+      'shell',
     );
   });
 

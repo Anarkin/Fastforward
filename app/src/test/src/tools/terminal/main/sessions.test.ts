@@ -363,6 +363,7 @@ suite('Terminal sessions', () => {
       assert.strictEqual(ptys.last().killed, false);
       await clock.fire();
       assert.strictEqual(ptys.last().killed, windowsPty !== undefined);
+      assert.strictEqual(ptys.last().closed, windowsPty === undefined);
     }
   });
 
@@ -392,6 +393,7 @@ suite('Terminal sessions', () => {
         exited.exit(0);
         close(ptyHost);
         assert.strictEqual(exited.killed, windowsPty !== undefined);
+        assert.strictEqual(exited.closed, windowsPty === undefined);
         assert.deepStrictEqual(
           clock
             .waiting()
@@ -678,5 +680,69 @@ suite('Terminal sessions', () => {
     assert.deepStrictEqual(written, [
       Buffer.from([0x1b, 0x5b, 0x4d, 0x20, 0xff, 0x21]),
     ]);
+  });
+
+  test('pauses the shell when held output exceeds the high watermark during attach, and chunks large held output by batchChars without splitting surrogate pairs', async () => {
+    const { ptyHost, ptys, events, start, outputs } = host({
+      highWatermark: 10,
+      lowWatermark: 4,
+      batchChars: 5,
+    });
+    start();
+    const pty = ptys.last();
+    ptyHost.receive({
+      type: 'attach',
+      id: '1',
+      columns: 80,
+      rows: 24,
+      scrollback: 1000,
+    });
+    pty.print('abcd😀efghij');
+    assert.strictEqual(pty.paused, true);
+    await until(() => events.some((event) => event.type === 'output'));
+    assert.deepStrictEqual(outputs(), ['abcd', '😀efg', 'hij']);
+  });
+
+  test('echoes an attach token on the resulting screen and output events', async () => {
+    const { ptyHost, ptys, clock, events, start } = host();
+    start();
+    ptyHost.receive({
+      type: 'attach',
+      id: '1',
+      columns: 80,
+      rows: 24,
+      scrollback: 1000,
+      attachment: 7,
+    });
+    await until(() => events.some((event) => event.type === 'screen'));
+    ptys.last().print('live');
+    await clock.fire();
+    assert.strictEqual(
+      events.find((event) => event.type === 'screen')?.attachment,
+      7,
+    );
+    assert.strictEqual(
+      events.find((event) => event.type === 'output')?.attachment,
+      7,
+    );
+  });
+
+  test('clamps over-acked character counts to zero once undrawn output drains so later output is not prematurely marked drawn', async () => {
+    const { ptyHost, ptys, clock, start, attach, outputs, folders } = host();
+    start(80, 5);
+    await attach(80, 5);
+    ptys.last().print('first');
+    await clock.fire();
+    assert.deepStrictEqual(outputs(), ['first']);
+    ptyHost.receive({ type: 'ack', id: '1', chars: 500 });
+    const nextChunk = '\x1b]9;9;/next\x07';
+    ptys.last().print(nextChunk);
+    await clock.fire();
+    ptyHost.receive({ type: 'ack', id: '1', chars: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepStrictEqual(folders(), []);
+    ptyHost.receive({ type: 'ack', id: '1', chars: nextChunk.length - 1 });
+    await until(() => folders().length === 1);
+    assert.deepStrictEqual(folders(), ['/next']);
   });
 });

@@ -5,6 +5,7 @@ export class FakePty implements Pty {
   readonly written: string[] = [];
   readonly sizes: (readonly [number, number])[] = [];
   paused = false;
+  closed = false;
   killed = false;
   private readonly dataListeners = new Set<(data: string) => void>();
   private readonly exitListeners = new Set<
@@ -55,6 +56,10 @@ export class FakePty implements Pty {
 
   resume(): void {
     this.paused = false;
+  }
+
+  close(): void {
+    this.closed = true;
   }
 
   kill(): void {

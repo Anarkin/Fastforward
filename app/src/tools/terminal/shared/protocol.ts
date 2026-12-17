@@ -13,6 +13,8 @@ export const viewVersion = 1;
 
 export const maxInputLength = 65_536;
 
+const maxAckChars = 1_000_000;
+
 export interface WindowsPty {
   readonly backend: 'conpty';
   readonly buildNumber: number;
@@ -36,7 +38,10 @@ export const terminalToHostDecoder = tagged(
   typed('input', { tab: text(), data: text({ max: maxInputLength }) }),
   typed('inputBytes', { tab: text(), data: text({ max: maxInputLength }) }),
   typed('resize', { tab: text(), columns: positiveInt, rows: positiveInt }),
-  typed('ack', { tab: text(), chars: positiveInt }),
+  typed('ack', {
+    tab: text(),
+    chars: count({ min: 1, max: maxAckChars, integer: true }),
+  }),
   typed('restart', { tab: text() }),
   typed('scrolled', { tab: text(), top: maybe(lineSchema) }),
   typed('selected', { tab: text(), selection: maybe(cellRangeSchema) }),

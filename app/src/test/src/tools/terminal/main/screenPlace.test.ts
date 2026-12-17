@@ -123,4 +123,32 @@ suite('Place a terminal tab was left at', () => {
     });
     mirror.dispose();
   });
+
+  test('drops a kept selection when narrowing columns invalidates its coordinates or length, and ignores inverted selections', async () => {
+    const mirror = createMirror({ columns: 40, rows: 5, scrollback: 100 });
+    await written(mirror, `line 0${lines(1, 9)}`);
+    mirror.place.selected({ start: { x: 25, y: 2 }, end: { x: 10, y: 3 } });
+    mirror.terminal.resize(20, 5);
+    assert.strictEqual(mirror.place.place().selection, undefined);
+
+    mirror.place.selected({ start: { x: 10, y: 3 }, end: { x: 2, y: 3 } });
+    assert.strictEqual(mirror.place.place().selection, undefined);
+
+    mirror.place.selected({ start: { x: 1, y: 4 }, end: { x: 5, y: 2 } });
+    assert.strictEqual(mirror.place.place().selection, undefined);
+    mirror.dispose();
+  });
+
+  test('keeps a partially scrolled-off selection when columns widen with unchanged rows', async () => {
+    const mirror = createMirror({ columns: 20, rows: 5, scrollback: 20 });
+    await written(mirror, `line 0${lines(1, 29)}`);
+    mirror.place.selected({ start: { x: 18, y: 1 }, end: { x: 4, y: 5 } });
+    await written(mirror, lines(30, 3));
+    mirror.terminal.resize(30, 5);
+    assert.deepStrictEqual(mirror.place.place().selection, {
+      start: { x: 0, y: 0 },
+      end: { x: 4, y: 2 },
+    });
+    mirror.dispose();
+  });
 });

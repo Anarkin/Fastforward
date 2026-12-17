@@ -64,4 +64,106 @@ suite('Reports a program asks the terminal for', () => {
       view.dispose();
     });
   });
+
+  test('resets theme before writing a screen snapshot and updates only cursor color when toggling page-drawn cursor styles', () => {
+    withPage((screen) => {
+      const events: string[] = [];
+      const colors = {
+        background: { css: '#112233', rgba: 0x112233ff },
+        foreground: { css: '#eeeeee', rgba: 0xeeeeeeff },
+        cursor: { css: '#ff0000', rgba: 0xff0000ff },
+      };
+      let csiQ: ((params: (number | number[])[]) => boolean) | undefined;
+      let themeWrites = 0;
+      const optionsObj: { theme?: unknown } = {};
+      Object.defineProperty(optionsObj, 'theme', {
+        enumerable: true,
+        configurable: true,
+        get: () => undefined,
+        set: () => {
+          themeWrites += 1;
+          events.push('setTheme');
+        },
+      });
+      const view = new TerminalView(
+        posingAsXterm({
+          Terminal: class extends QuietTerminal {
+            readonly cols = 80;
+            readonly rows = 24;
+            readonly options = optionsObj;
+            readonly _core = {
+              _themeService: {
+                modifyColors(callback: (c: typeof colors) => void) {
+                  events.push('modifyColors');
+                  callback(colors);
+                },
+              },
+            };
+            override readonly parser = {
+              registerCsiHandler: (
+                ident?: { intermediates?: string; final?: string },
+                handler?: (params: (number | number[])[]) => boolean,
+              ) => {
+                if (ident?.intermediates === ' ' && ident.final === 'q') {
+                  csiQ = handler;
+                }
+                return quiet();
+              },
+              registerEscHandler: quiet,
+            };
+            loadAddon() {}
+            attachCustomKeyEventHandler() {}
+            onData() {}
+            onResize() {}
+            open() {}
+            focus() {}
+            reset() {
+              events.push('reset');
+            }
+            write(data: string, done?: () => void) {
+              events.push(`write:${data}`);
+              done?.();
+            }
+            scrollToLine() {}
+            getSelectionPosition() {
+              return undefined;
+            }
+            select() {}
+            registerMarker() {
+              return { line: 0, isDisposed: false, dispose: noop };
+            }
+            dispose() {}
+          },
+          WebglAddon: QuietAddon,
+          UnicodeGraphemesAddon: QuietAddon,
+        }),
+        screen,
+        viewOptions([]),
+      );
+      events.length = 0;
+      themeWrites = 0;
+
+      view.receive({
+        type: 'screen',
+        tab: '1',
+        data: 'hello',
+        exited: false,
+      });
+      assert.deepStrictEqual(events, ['reset', 'setTheme', 'write:hello']);
+
+      const themeWritesBefore = themeWrites;
+      colors.background = { css: '#001122', rgba: 0x001122ff };
+      colors.cursor = { css: '#00ff00', rgba: 0x00ff00ff };
+      csiQ?.([4]);
+      assert.strictEqual(themeWrites, themeWritesBefore);
+      assert.deepStrictEqual(colors.cursor, colors.background);
+      csiQ?.([2]);
+      assert.strictEqual(themeWrites, themeWritesBefore);
+      assert.deepStrictEqual(colors.cursor, {
+        css: '#00ff00',
+        rgba: 0x00ff00ff,
+      });
+      view.dispose();
+    });
+  });
 });

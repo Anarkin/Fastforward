@@ -64,10 +64,18 @@ function mountedCursor(look: CursorLook) {
     cursorInactiveStyle: 'none',
   };
   let refreshes = 0;
+  let restyles = 0;
+  let csiQ:
+    ((params: (number | number[])[]) => boolean | Promise<boolean>) | undefined;
   const disposable = { dispose: () => undefined };
   const terminal: CursorTerminal = {
     parser: {
-      registerCsiHandler: () => disposable,
+      registerCsiHandler: (ident, handler) => {
+        if (ident.intermediates === ' ' && ident.final === 'q') {
+          csiQ = handler;
+        }
+        return disposable;
+      },
       registerEscHandler: () => disposable,
     },
     onRender: () => disposable,
@@ -83,7 +91,9 @@ function mountedCursor(look: CursorLook) {
       refreshes += 1;
     },
   };
-  const cursor = new PageCursor(terminal, look, () => undefined);
+  const cursor = new PageCursor(terminal, look, () => {
+    restyles += 1;
+  });
   return {
     window,
     screen,
@@ -92,6 +102,10 @@ function mountedCursor(look: CursorLook) {
     options,
     cursor,
     refreshes: () => refreshes,
+    restyles: () => restyles,
+    sendCsiQ: (params: (number | number[])[]) => {
+      void csiQ?.(params);
+    },
     setWindowFocused: (focused: boolean) => {
       windowFocused = focused;
     },
@@ -239,6 +253,23 @@ suite('Cursor the page draws over the terminal', () => {
         env.other.focus();
         assert.strictEqual(env.window.document.activeElement, env.other);
         assert.strictEqual(env.screen.querySelector('.terminal-cursor'), null);
+      } finally {
+        env.cursor.dispose();
+      }
+    });
+
+    test('notifies onStyle only when switching between xterm-drawn and page-drawn cursors, not between block and bar', () => {
+      const env = mountedCursor({ style: 'block', width: 2, blink: true });
+      try {
+        env.sendCsiQ([6]);
+        env.sendCsiQ([2]);
+        assert.strictEqual(env.restyles(), 0);
+        env.sendCsiQ([4]);
+        assert.strictEqual(env.restyles(), 1);
+        env.sendCsiQ([3]);
+        assert.strictEqual(env.restyles(), 1);
+        env.sendCsiQ([6]);
+        assert.strictEqual(env.restyles(), 2);
       } finally {
         env.cursor.dispose();
       }

@@ -1,4 +1,8 @@
-import { pressed, type KeyPress } from '../../../lib/shared/keymap';
+import {
+  pressed,
+  usesMacKeys,
+  type KeyPress,
+} from '../../../lib/shared/keymap';
 import { terminalKeymap } from './keymap';
 
 export type TerminalKey = 'copy' | 'paste' | 'find' | 'app' | 'shell';
@@ -18,7 +22,8 @@ export function terminalKey(press: KeyPress, selection: boolean): TerminalKey {
   if (copy === 'always' || (copy === 'selected' && selection)) {
     return 'copy';
   }
-  if (pressed(terminalKeymap.paste, press, false) !== undefined) {
+  const paste = pressed(terminalKeymap.paste, press, false);
+  if (paste === 'always' || (paste === 'nonMac' && !usesMacKeys())) {
     return 'paste';
   }
   return 'shell';

@@ -4,6 +4,7 @@ import {
   type Rgba,
 } from '../../../components/cells/page/cellColors';
 import { hexOf } from '../../../lib/shared/cssColor';
+import { propertyOf } from '../../../lib/shared/objects';
 import type { ITheme } from '@xterm/xterm';
 
 const themeColors = {
@@ -51,4 +52,70 @@ export function opaqueHexOf(color: string, under: Rgba): string | undefined {
     return undefined;
   }
   return hexOf(filled(under, parsedColor(color)));
+}
+
+interface ThemeColors {
+  cursor: unknown;
+  background: unknown;
+}
+
+interface ColorModifier {
+  modifyColors(callback: (colors: ThemeColors) => void): void;
+}
+
+function colorModifierOf(terminal: unknown): ColorModifier | undefined {
+  const service = propertyOf(propertyOf(terminal, '_core'), '_themeService');
+  const modify = propertyOf(service, 'modifyColors');
+  if (typeof modify !== 'function') {
+    return undefined;
+  }
+  return {
+    modifyColors: (callback) => {
+      Reflect.apply(modify, service, [callback]);
+    },
+  };
+}
+
+export class CursorThemeColor {
+  private saved: unknown;
+  private masked: unknown;
+
+  constructor(private readonly terminal: unknown) {}
+
+  get available(): boolean {
+    return colorModifierOf(this.terminal) !== undefined;
+  }
+
+  reset(): void {
+    this.saved = undefined;
+    this.masked = undefined;
+  }
+
+  sync(hidden: boolean): boolean {
+    const modifier = colorModifierOf(this.terminal);
+    if (modifier === undefined) {
+      return false;
+    }
+    if (hidden) {
+      modifier.modifyColors((colors) => {
+        if (this.saved === undefined) {
+          this.saved = colors.cursor;
+        }
+        this.masked = colors.background;
+        colors.cursor = colors.background;
+      });
+      return true;
+    }
+    if (this.saved !== undefined) {
+      const cursor = this.saved;
+      const masked = this.masked;
+      this.reset();
+      modifier.modifyColors((colors) => {
+        if (colors.cursor === masked) {
+          colors.cursor = cursor;
+        }
+      });
+    }
+    return true;
+  }
 }

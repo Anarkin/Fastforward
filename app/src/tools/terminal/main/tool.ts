@@ -31,6 +31,7 @@ interface Shown {
   readonly page: Page;
   readonly tab: string;
   attached: boolean;
+  attachment: number;
   columns: number;
   rows: number;
 }
@@ -50,6 +51,7 @@ export class TerminalTool implements Tool {
   private readonly sessions = new Map<string, Session>();
   private readonly shown = new Map<Page, Shown>();
   private readonly recentFolders: RecentFolders;
+  private nextAttachment = 0;
 
   constructor(
     log: Log,
@@ -107,6 +109,7 @@ export class TerminalTool implements Tool {
       page,
       tab: tab.id,
       attached: false,
+      attachment: 0,
       columns: 0,
       rows: 0,
     });
@@ -138,6 +141,7 @@ export class TerminalTool implements Tool {
     for (const [page, shown] of this.shown) {
       if (shown.tab === tab.id) {
         this.shown.delete(page);
+        this.post(page, { type: 'hide' });
       }
     }
   }
@@ -228,7 +232,12 @@ export class TerminalTool implements Tool {
         }
         break;
       case 'restart':
-        if (shown.attached && session?.exited !== false) {
+        if (
+          shown.attached &&
+          shown.columns > 0 &&
+          shown.rows > 0 &&
+          session?.exited !== false
+        ) {
           this.spawn(shown);
           if (session === undefined) {
             this.attachTo(shown);
@@ -311,12 +320,14 @@ export class TerminalTool implements Tool {
 
   private attachTo(shown: Shown): void {
     shown.attached = false;
+    shown.attachment = ++this.nextAttachment;
     this.link.send({
       type: 'attach',
       id: shown.tab,
       columns: shown.columns,
       rows: shown.rows,
       scrollback: this.scrollback(),
+      attachment: shown.attachment,
     });
   }
 
@@ -328,8 +339,12 @@ export class TerminalTool implements Tool {
     const shown = this.shownTab(event.id);
     switch (event.type) {
       case 'screen':
-        session.exited = event.exited;
-        if (shown !== undefined) {
+        if (
+          shown !== undefined &&
+          (event.attachment === undefined ||
+            event.attachment === shown.attachment)
+        ) {
+          session.exited = event.exited;
           shown.attached = true;
           this.post(shown.page, {
             type: 'screen',
@@ -344,7 +359,11 @@ export class TerminalTool implements Tool {
         }
         return;
       case 'output':
-        if (shown?.attached) {
+        if (
+          shown?.attached &&
+          (event.attachment === undefined ||
+            event.attachment === shown.attachment)
+        ) {
           this.post(shown.page, {
             type: 'output',
             tab: event.id,
@@ -377,6 +396,9 @@ export class TerminalTool implements Tool {
     this.sessions.clear();
     const data = `\r\n${strings.terminal.stopped}\r\n`;
     for (const shown of this.shown.values()) {
+      if (shown.columns === 0 || shown.rows === 0) {
+        continue;
+      }
       if (shown.attached) {
         this.post(shown.page, { type: 'output', tab: shown.tab, data });
         this.post(shown.page, { type: 'exited', tab: shown.tab });

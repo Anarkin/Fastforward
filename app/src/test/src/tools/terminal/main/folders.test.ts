@@ -110,4 +110,37 @@ suite('Terminal folders', () => {
       assert.strictEqual(folderOfUrl(reported, linux), undefined, reported);
     }
   });
+
+  test('rejects overlong paths, control characters, double-slash POSIX paths, and malformed Windows UNC shares', () => {
+    assert.strictEqual(folderOfPath(`/${'a'.repeat(5_000)}`, linux), undefined);
+    for (const bad of [
+      '/home/me\x00/a',
+      '/home/me\n/a',
+      '/home/\x1b[31m',
+      '/home/\x7f',
+      '//server/share',
+    ]) {
+      assert.strictEqual(
+        folderOfPath(bad, linux),
+        undefined,
+        JSON.stringify(bad),
+      );
+    }
+    for (const bad of [
+      `C:\\${'a'.repeat(5_000)}`,
+      'C:\\work\x00\\a',
+      'C:\\work\r\n',
+      '\\\\.\\share',
+      '\\\\..\\share',
+      '\\\\server\\.',
+      '\\\\server\\..',
+      '\\\\server\\\\',
+    ]) {
+      assert.strictEqual(
+        folderOfPath(bad, windows),
+        undefined,
+        JSON.stringify(bad),
+      );
+    }
+  });
 });

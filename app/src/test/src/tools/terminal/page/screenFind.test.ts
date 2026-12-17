@@ -1,4 +1,5 @@
 import * as assert from 'node:assert';
+import { Terminal } from '@xterm/headless';
 import { suite, test } from 'vitest';
 import {
   firstFrom,
@@ -63,6 +64,43 @@ suite('Finding in the terminal', () => {
         ],
       ],
     );
+  });
+
+  test('finds text across a wrap caused by a wide character without inserting a phantom space, while preserving real spaces', async () => {
+    const terminal = new Terminal({
+      cols: 10,
+      rows: 4,
+      allowProposedApi: true,
+    });
+    await new Promise<void>((resolve) =>
+      terminal.write('abcdefghi界xy\r\nabcdefgh 界z', resolve),
+    );
+    try {
+      assert.deepStrictEqual(
+        screenMatches(terminal.buffer.active, 'i界x', plainSearch),
+        [
+          [
+            { row: 0, column: 8, width: 1 },
+            { row: 1, column: 0, width: 3 },
+          ],
+        ],
+      );
+      assert.deepStrictEqual(
+        screenMatches(terminal.buffer.active, 'i 界', plainSearch),
+        [],
+      );
+      assert.deepStrictEqual(
+        screenMatches(terminal.buffer.active, 'h 界', plainSearch),
+        [
+          [
+            { row: 2, column: 7, width: 2 },
+            { row: 3, column: 0, width: 2 },
+          ],
+        ],
+      );
+    } finally {
+      terminal.dispose();
+    }
   });
 
   test('takes the toggles every search of the app takes, case, whole words and patterns', () => {

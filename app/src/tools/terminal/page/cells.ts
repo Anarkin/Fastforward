@@ -22,6 +22,15 @@ export function lineHeightFor(
   return Math.max(1, (row + 0.5) / glyph);
 }
 
+export function cellHeightFor(
+  rowHeight: number,
+  glyphHeight: number,
+  ratio: number,
+): number {
+  const glyph = Math.ceil(glyphHeight * ratio) / ratio;
+  return Number.isFinite(glyph) && glyph > rowHeight ? glyph : rowHeight;
+}
+
 export function letterSpacingFor(
   advance: number,
   glyphWidth: number,
@@ -45,6 +54,15 @@ function fontOf(probe: HTMLElement): TerminalFont {
   return terminalFont(style.fontFamily, style.fontSize);
 }
 
+function glyphOf(font: TerminalFont): TextMetrics | undefined {
+  const context = new OffscreenCanvas(1, 1).getContext('2d');
+  if (context === null) {
+    return undefined;
+  }
+  context.font = `${font.fontSize}px ${font.fontFamily}`;
+  return context.measureText('W');
+}
+
 export function cellsOf(probe: HTMLElement): TerminalFont & {
   readonly lineHeight: number;
   readonly letterSpacing: number;
@@ -58,16 +76,14 @@ export function cellsOf(probe: HTMLElement): TerminalFont & {
     Number.parseFloat(probed.width),
     devicePixelRatio,
   );
-  const context = new OffscreenCanvas(1, 1).getContext('2d');
-  if (context === null || !Number.isFinite(rowHeight)) {
+  const glyph = Number.isFinite(rowHeight) ? glyphOf(font) : undefined;
+  if (glyph === undefined) {
     return {
       ...font,
       lineHeight: 1,
       letterSpacing: 0,
     };
   }
-  context.font = `${font.fontSize}px ${font.fontFamily}`;
-  const glyph = context.measureText('W');
   return {
     ...font,
     lineHeight: lineHeightFor(
@@ -85,14 +101,22 @@ export function cellOf(probe: HTMLElement): {
   readonly width: number;
   readonly height: number;
 } {
-  fontOf(probe);
+  const font = fontOf(probe);
   probe.style.lineHeight = fontVariables.rowHeight;
   probe.style.width = fontVariables.advance;
-  return {
-    width: onDevicePixels(
-      Number.parseFloat(getComputedStyle(probe).width),
-      devicePixelRatio,
-    ),
-    height: lineHeightOf(probe, Number.NaN, devicePixelRatio),
-  };
+  const width = onDevicePixels(
+    Number.parseFloat(getComputedStyle(probe).width),
+    devicePixelRatio,
+  );
+  const rowHeight = lineHeightOf(probe, Number.NaN, devicePixelRatio);
+  const glyph = Number.isFinite(rowHeight) ? glyphOf(font) : undefined;
+  const height =
+    glyph === undefined
+      ? rowHeight
+      : cellHeightFor(
+          rowHeight,
+          glyph.fontBoundingBoxAscent + glyph.fontBoundingBoxDescent,
+          devicePixelRatio,
+        );
+  return { width, height };
 }

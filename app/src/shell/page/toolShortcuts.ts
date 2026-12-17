@@ -1,7 +1,7 @@
 import { gitGroups, gitKeymap } from '../../tools/git/page/keymap';
 import { compareKeymap, diffGroups } from '../../tools/diff/page/keymap';
 import { everywhereGroups, shellKeymap } from '../shared/keymap';
-import type { Binding } from '../../lib/shared/keymap';
+import { usesMacKeys, type Binding } from '../../lib/shared/keymap';
 import { keymap } from '../../lib/page/keymap';
 import { strings } from '../../lib/shared/strings';
 import {
@@ -129,25 +129,41 @@ export const shortcutEntries: readonly ShortcutEntry[] = (
 
 export function shortcutEntriesFor(
   captureShortcut: string,
+  mac = usesMacKeys(),
 ): readonly ShortcutEntry[] {
-  if (captureShortcut in captureKeymap.startOrStop.keys) {
+  const customCapture = !(captureShortcut in captureKeymap.startOrStop.keys);
+  if (!customCapture && !mac) {
     return shortcutEntries;
   }
-  return shortcutEntries.map((entry) =>
-    entry.id !== 'capture'
-      ? entry
-      : {
-          ...entry,
-          groups: entry.groups.map((group) => ({
-            ...group,
-            bindings: group.bindings.flatMap((binding) =>
-              binding !== captureKeymap.startOrStop
-                ? [binding]
-                : captureShortcut === ''
-                  ? []
-                  : [{ ...binding, keys: { [captureShortcut]: true } }],
-            ),
-          })),
-        },
-  );
+  return shortcutEntries.map((entry) => {
+    if (entry.id === 'capture' && customCapture) {
+      return {
+        ...entry,
+        groups: entry.groups.map((group) => ({
+          ...group,
+          bindings: group.bindings.flatMap((binding) =>
+            binding !== captureKeymap.startOrStop
+              ? [binding]
+              : captureShortcut === ''
+                ? []
+                : [{ ...binding, keys: { [captureShortcut]: true } }],
+          ),
+        })),
+      };
+    }
+    if (entry.id === 'terminal' && mac) {
+      return {
+        ...entry,
+        groups: entry.groups.map((group) => ({
+          ...group,
+          bindings: group.bindings.map((binding) =>
+            binding !== terminalKeymap.paste
+              ? binding
+              : { ...binding, keys: { 'Mod+V': 'always' } },
+          ),
+        })),
+      };
+    }
+    return entry;
+  });
 }

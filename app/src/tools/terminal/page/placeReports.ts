@@ -1,10 +1,12 @@
 import type { IDisposable, IMarker, Terminal } from '@xterm/xterm';
+import { propertyOf } from '../../../lib/shared/objects';
 import type { CellRange } from '../shared/protocol';
 
 export type PlaceTerminal = Pick<
   Terminal,
   | 'buffer'
   | 'cols'
+  | 'options'
   | 'registerMarker'
   | 'scrollToLine'
   | 'onScroll'
@@ -18,11 +20,41 @@ export interface PlaceReport {
   selected(selection: CellRange | undefined): void;
 }
 
+const columnSelectMode = 3;
+
 const lengthOf = ({ start, end }: CellRange, columns: number) =>
   (end.y - start.y) * columns + end.x - start.x;
 
 const keyOf = (selection: CellRange | undefined) =>
   JSON.stringify(selection ?? null);
+
+function isColumnSelection(terminal: PlaceTerminal): boolean {
+  const service = propertyOf(
+    propertyOf(terminal, '_core'),
+    '_selectionService',
+  );
+  return propertyOf(service, '_activeSelectionMode') === columnSelectMode;
+}
+
+function validSelection(
+  selection: CellRange,
+  columns: number,
+  lines: number,
+): number | undefined {
+  if (
+    selection.start.x < 0 ||
+    selection.start.x > columns ||
+    selection.end.x < 0 ||
+    selection.end.x > columns ||
+    selection.start.y < 0 ||
+    selection.end.y < selection.start.y ||
+    selection.end.y >= lines
+  ) {
+    return undefined;
+  }
+  const length = lengthOf(selection, columns);
+  return length > 0 ? length : undefined;
+}
 
 export class PlaceReports {
   private restored = false;
@@ -52,14 +84,27 @@ export class PlaceReports {
       return;
     }
     if (top !== undefined) {
-      terminal.scrollToLine(top);
+      const smooth = terminal.options.smoothScrollDuration;
+      if (smooth !== undefined && smooth !== 0) {
+        terminal.options.smoothScrollDuration = 0;
+        try {
+          terminal.scrollToLine(top);
+        } finally {
+          terminal.options.smoothScrollDuration = smooth;
+        }
+      } else {
+        terminal.scrollToLine(top);
+      }
     }
     if (selection !== undefined) {
-      terminal.select(
-        selection.start.x,
-        selection.start.y,
-        lengthOf(selection, terminal.cols),
+      const length = validSelection(
+        selection,
+        terminal.cols,
+        terminal.buffer.active.length,
       );
+      if (length !== undefined) {
+        terminal.select(selection.start.x, selection.start.y, length);
+      }
     }
     this.anchorAt(this.topShown());
     this.selection = keyOf(this.selectionShown());
@@ -121,12 +166,21 @@ export class PlaceReports {
   }
 
   private selectionShown(): CellRange | undefined {
+    if (isColumnSelection(this.terminal)) {
+      return undefined;
+    }
     const position = this.terminal.getSelectionPosition();
-    return position === undefined
-      ? undefined
-      : {
-          start: { x: position.start.x, y: position.start.y },
-          end: { x: position.end.x, y: position.end.y },
-        };
+    if (
+      position === undefined ||
+      position.start.y > position.end.y ||
+      (position.start.y === position.end.y &&
+        position.start.x >= position.end.x)
+    ) {
+      return undefined;
+    }
+    return {
+      start: { x: position.start.x, y: position.start.y },
+      end: { x: position.end.x, y: position.end.y },
+    };
   }
 }

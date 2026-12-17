@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
   maxInputLength,
+  terminalToHostDecoder,
   type TerminalToHost,
 } from '../../../../../tools/terminal/shared/protocol';
 import { strings } from '../../../../../lib/shared/strings';
@@ -312,6 +313,57 @@ suite('Terminal tool', () => {
     await open(work);
     tool.closed(page, work);
     assert.strictEqual(ptys.last().killed, true);
+    assert.deepStrictEqual(page.of('hide'), [{ type: 'hide' }]);
+  });
+
+  test('ignores stale screen and output events from an older attachment after re-attaching', async () => {
+    const { page, listeners, send, open } = terminal();
+    await open(work);
+    const screensBefore = page.of('screen').length;
+    await send({ type: 'open', tab: '1', columns: 90, rows: 25 });
+    await until(() => page.of('screen').length > screensBefore);
+    const listener = listeners.at(-1);
+    assert.ok(listener !== undefined);
+    const countAfter = page.messages.length;
+    listener.event({
+      type: 'screen',
+      id: '1',
+      data: 'stale screen',
+      exited: true,
+      attachment: 1,
+    });
+    listener.event({
+      type: 'output',
+      id: '1',
+      data: 'stale output',
+      attachment: 1,
+    });
+    assert.strictEqual(page.messages.length, countAfter);
+    assert.ok(!page.output().includes('stale output'));
+  });
+
+  test('does not mark an unmeasured shown tab attached when the terminal process stops or spawn a zero-sized shell on restart', async () => {
+    const { tool, ptys, page, send, open, stopHost } = terminal();
+    await open(other);
+    await tool.show(page, work);
+    stopHost(1);
+    assert.deepStrictEqual(
+      page.of('screen').filter((screen) => screen.tab === '1'),
+      [],
+    );
+    await send({ type: 'restart', tab: '1' });
+    assert.strictEqual(ptys.spawned.length, 1);
+  });
+
+  test('drops ack messages with character counts above the protocol limit', () => {
+    assert.strictEqual(
+      terminalToHostDecoder.decode({ type: 'ack', tab: '1', chars: 2_000_000 }),
+      undefined,
+    );
+    assert.deepStrictEqual(
+      terminalToHostDecoder.decode({ type: 'ack', tab: '1', chars: 65_536 }),
+      { type: 'ack', tab: '1', chars: 65_536 },
+    );
   });
 
   test('tells the page when the terminal process stops, and starts a new one with a new shell when the page asks', async () => {

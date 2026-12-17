@@ -44,6 +44,21 @@ function filledLength(line: LineLike): number {
   return 0;
 }
 
+function wrappedLength(line: LineLike, next: LineLike): number {
+  if (line.length > 0) {
+    const last = line.getCell(line.length - 1);
+    if (
+      last !== undefined &&
+      last.getChars() === '' &&
+      last.getWidth() === 1 &&
+      next.getCell(0)?.getWidth() === 2
+    ) {
+      return line.length - 1;
+    }
+  }
+  return line.length;
+}
+
 function piecesOf(places: readonly Place[]): ScreenMatch {
   const pieces: MatchPiece[] = [];
   for (const place of places) {
@@ -93,8 +108,9 @@ export function screenMatches(
     if (!line.isWrapped) {
       flush();
     }
-    const wrapsOn = buffer.getLine(row + 1)?.isWrapped === true;
-    const length = wrapsOn ? line.length : filledLength(line);
+    const next = buffer.getLine(row + 1);
+    const length =
+      next?.isWrapped === true ? wrappedLength(line, next) : filledLength(line);
     for (let column = 0; column < length; column++) {
       const cell = line.getCell(column);
       const width = cell?.getWidth() ?? 1;

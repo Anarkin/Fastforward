@@ -119,4 +119,65 @@ suite.skipIf(!windows)('Shells of Windows as they exit', () => {
       ptyHost.dispose();
     }
   });
+
+  test('ends the thread reading the output of a running idle shell when its tab closes', async () => {
+    const seen: string[] = [];
+    const emit: unknown = Reflect.get(Worker.prototype, 'emit');
+    assert.ok(typeof emit === 'function');
+    Reflect.set(
+      Worker.prototype,
+      'emit',
+      function (this: Worker, ...values: unknown[]) {
+        if (values[0] === 'online' || values[0] === 'exit') {
+          seen.push(values[0]);
+        }
+        return Reflect.apply(emit, this, values);
+      },
+    );
+    const { ptyHost, start } = host();
+    try {
+      start('1', ['/q', '/k', 'echo ready']);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      ptyHost.receive({ type: 'kill', id: '1' });
+      await waitFor(
+        () => seen.includes('exit'),
+        'the reader of a killed running shell to end',
+        5_000,
+      );
+      assert.deepStrictEqual(uncaught, []);
+    } finally {
+      Reflect.set(Worker.prototype, 'emit', emit);
+      ptyHost.dispose();
+    }
+  });
+
+  test('ends the thread reading the output when a shell is killed immediately after starting', async () => {
+    const seen: string[] = [];
+    const emit: unknown = Reflect.get(Worker.prototype, 'emit');
+    assert.ok(typeof emit === 'function');
+    Reflect.set(
+      Worker.prototype,
+      'emit',
+      function (this: Worker, ...values: unknown[]) {
+        if (values[0] === 'online' || values[0] === 'exit') {
+          seen.push(values[0]);
+        }
+        return Reflect.apply(emit, this, values);
+      },
+    );
+    const { ptyHost, start } = host();
+    try {
+      start('1', ['/q', '/k']);
+      ptyHost.receive({ type: 'kill', id: '1' });
+      await waitFor(
+        () => seen.includes('exit'),
+        'the reader of an immediately killed shell to end',
+        5_000,
+      );
+      assert.deepStrictEqual(uncaught, []);
+    } finally {
+      Reflect.set(Worker.prototype, 'emit', emit);
+      ptyHost.dispose();
+    }
+  });
 });

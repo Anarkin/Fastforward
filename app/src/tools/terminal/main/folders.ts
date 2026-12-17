@@ -1,5 +1,7 @@
 import * as path from 'node:path';
 import type { IParser } from '@xterm/headless';
+import { shareServerOf } from '../../../lib/main/paths';
+import { maxLookedPathLength } from '../../../lib/shared/partLooks';
 
 export interface FolderPlace {
   readonly platform: NodeJS.Platform;
@@ -10,15 +12,33 @@ const drivePath = /^\/(?:cygdrive\/)?([a-z]):?(?:\/(.*))?$/is;
 
 const devicePath = /^\\\\[.?]\\/;
 
-const shareRoot = /^\\\\([^\\]+)\\/;
+function hasControl(value: string): boolean {
+  for (let at = 0; at < value.length; at++) {
+    const code = value.charCodeAt(at);
+    if (code < 0x20 || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export function folderOfPath(
   reported: string,
   { platform }: FolderPlace,
 ): string | undefined {
+  if (reported.length === 0 || reported.length > maxLookedPathLength) {
+    return undefined;
+  }
   const folder = /^"(.*)"$/s.exec(reported)?.[1] ?? reported;
+  if (
+    folder.length === 0 ||
+    folder.length > maxLookedPathLength ||
+    hasControl(folder)
+  ) {
+    return undefined;
+  }
   if (platform !== 'win32') {
-    return path.posix.isAbsolute(folder)
+    return path.posix.isAbsolute(folder) && !folder.startsWith('//')
       ? path.posix.normalize(folder)
       : undefined;
   }
@@ -27,11 +47,21 @@ export function folderOfPath(
     ? `${drive[1].toUpperCase()}:\\${drive[2] ?? ''}`
     : folder;
   const normalized = path.win32.normalize(windowsFolder);
-  return path.win32.isAbsolute(windowsFolder) &&
-    path.win32.parse(windowsFolder).root.length > 1 &&
-    !devicePath.test(normalized)
-    ? normalized
-    : undefined;
+  if (
+    !path.win32.isAbsolute(windowsFolder) ||
+    path.win32.parse(windowsFolder).root.length <= 1 ||
+    devicePath.test(normalized)
+  ) {
+    return undefined;
+  }
+  if (
+    normalized.startsWith('\\\\') &&
+    (shareServerOf(windowsFolder) === undefined ||
+      shareServerOf(normalized) === undefined)
+  ) {
+    return undefined;
+  }
+  return normalized;
 }
 
 export function serverOf(
@@ -39,7 +69,7 @@ export function serverOf(
   { platform }: FolderPlace,
 ): string | undefined {
   return platform === 'win32'
-    ? shareRoot.exec(path.win32.normalize(folder))?.[1].toLowerCase()
+    ? shareServerOf(path.win32.normalize(folder))
     : undefined;
 }
 
