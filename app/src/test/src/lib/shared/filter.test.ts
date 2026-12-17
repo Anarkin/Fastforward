@@ -32,7 +32,7 @@ const everyOptions: readonly SearchOptions[] = both.flatMap((matchCase) =>
 
 suite('Filter', () => {
   test('splits a query into its words, ignoring the spaces around and between them', () => {
-    assert.deepStrictEqual(plain('  deals   Test.tsx ').words, [
+    assert.deepStrictEqual(plain('  deals   Test.tsx   deals ').words, [
       'deals',
       'Test.tsx',
     ]);

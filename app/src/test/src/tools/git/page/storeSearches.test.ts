@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import { suite, test, vi } from 'vitest';
 import { plainSearch } from '../../../../../lib/shared/searchOptions';
+import { maxCommitSearchQuery } from '../../../../../tools/git/shared/protocol';
 import { createGitStore } from '../../../../../tools/git/page/store';
 import { fileFilterOf } from '../../../../../tools/git/page/selectors';
 import { noop } from '../../../../helpers/fixtures';
@@ -113,5 +114,21 @@ suite('Git store', () => {
         root: '/repo',
       },
     ]);
+  });
+
+  test('posts no commit search for queries longer than maxCommitSearchQuery', () => {
+    const { posted, store } = posting();
+    store.getState().receive(shown());
+    vi.useFakeTimers();
+    try {
+      const stop = store
+        .getState()
+        .searchCommits('x'.repeat(maxCommitSearchQuery + 1), plainSearch);
+      vi.advanceTimersByTime(500);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+    assert.deepStrictEqual(posted, []);
   });
 });

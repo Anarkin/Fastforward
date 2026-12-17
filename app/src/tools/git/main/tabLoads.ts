@@ -49,10 +49,8 @@ export class TabLoads {
           (async () => {
             if (!historyLoaded(context.tab)) {
               await this.historyPages.sendCommits(context, refs);
-            } else if (context.tab.shownStale) {
-              await this.historyPages.sendShownHistory(context, {
-                keepPlace: true,
-              });
+            } else {
+              await this.refreshes.reconcileHistory(context, await refs);
             }
             await this.diffs.sendCommit(context);
           })(),
@@ -77,16 +75,18 @@ export class TabLoads {
     tab.preloading = (async () => {
       try {
         const context = await this.contexts.context(session, root, false);
-        if (!context || tab.opened) {
+        if (!context || tab.opened || tab.closed.signal.aborted) {
           return;
         }
         this.log.info(strings.log.preloading(root));
         tab.opened = true;
         await this.loadTab(context);
       } catch (error) {
-        Object.assign(tab, newTabState(), selected);
-        this.log.error(strings.log.preloadingFailed(root));
-        this.log.error(error);
+        if (!tab.closed.signal.aborted) {
+          Object.assign(tab, newTabState(), selected);
+          this.log.error(strings.log.preloadingFailed(root));
+          this.log.error(error);
+        }
       } finally {
         tab.preloading = undefined;
       }

@@ -89,6 +89,84 @@ suite('A git kept running, stopped', () => {
     assert.ok(sent.includes('stop'));
     await stopEveryGit(Infinity);
   });
+
+  test('aborts pending starts and awaits any late child before stopAllAndWait resolves', async () => {
+    const signals: AbortSignal[] = [];
+    const deferred = Promise.withResolvers<GitChild>();
+    const sent: string[] = [];
+    const lateChild = keptRunning(
+      new GitChild(2, (message) => {
+        if (message.type === 'input' && message.end) {
+          sent.push('end of input');
+          setImmediate(() =>
+            lateChild.receive({ type: 'close', id: 2, code: 0, signal: null }),
+          );
+        }
+        if (message.type === 'stop') {
+          sent.push('stop');
+          setImmediate(() => {
+            lateChild.receive({ type: 'close', id: 2, code: 1, signal: null });
+            lateChild.receive({ type: 'stopped', id: 2 });
+          });
+        }
+      }),
+    );
+    lateChild.receive({ type: 'spawned', id: 2, pid: 4322 });
+    const kept = new RunningGits((_gitPath, _cwd, _args, signal) => {
+      signals.push(signal);
+      return deferred.promise;
+    });
+
+    const using = kept.use('git', 'repo', catFile);
+    assert.strictEqual(signals.length, 1);
+    assert.strictEqual(signals[0]?.aborted, false);
+
+    let done = false;
+    const stopping = kept.stopAllAndWait().then(() => {
+      done = true;
+    });
+    assert.strictEqual(signals[0]?.aborted, true);
+    await new Promise(setImmediate);
+    assert.strictEqual(done, false);
+
+    deferred.resolve(lateChild);
+    await stopping;
+    assert.strictEqual(done, true);
+    assert.strictEqual(await using, undefined);
+    assert.ok(sent.length > 0);
+    assert.strictEqual(lateChild.exitCode, 0);
+    await stopEveryGit(Infinity);
+  });
+
+  test('awaits an in-flight stop already started in that directory before stopInAndWait resolves', async () => {
+    let releaseClose: (() => void) | undefined;
+    const child = keptRunning(
+      new GitChild(3, (message) => {
+        if (message.type === 'input' && message.end) {
+          releaseClose = () =>
+            child.receive({ type: 'close', id: 3, code: 0, signal: null });
+        }
+      }),
+    );
+    child.receive({ type: 'spawned', id: 3, pid: 4323 });
+    const kept = new RunningGits(() => Promise.resolve(child));
+
+    await kept.use('git', 'repo-a', catFile);
+    kept.stopIn('repo-a');
+    assert.ok(releaseClose !== undefined);
+
+    let waited = false;
+    const waiting = kept.stopInAndWait('repo-a').then(() => {
+      waited = true;
+    });
+    await new Promise(setImmediate);
+    assert.strictEqual(waited, false);
+
+    releaseClose();
+    await waiting;
+    assert.strictEqual(waited, true);
+    await stopEveryGit(Infinity);
+  });
 });
 
 suite('A git kept running, slow', () => {

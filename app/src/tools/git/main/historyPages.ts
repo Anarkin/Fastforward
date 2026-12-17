@@ -8,7 +8,12 @@ import type { ShellAccess } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';
 import type { GitStorage } from './storage';
 import { stillThere, unselect } from './tabState';
-import { forgetHistory, loadHistory, tipsInGitOrder } from './tabHistory';
+import {
+  forgetHistory,
+  historyLoaded,
+  loadHistory,
+  tipsInGitOrder,
+} from './tabHistory';
 import { commitsMessage, firstPage, layOutHistory } from './tabLayout';
 import { keepSubjects } from './tabSteps';
 import { abortLoading, type TabWork, type Context } from './tabContext';
@@ -35,23 +40,35 @@ export class HistoryPages {
     refs: Promise<Refs>,
     keepPlace = false,
   ): Promise<void> {
-    const read = await refs;
-    const { head, refs: listed, stashes } = read;
     const { tab } = context;
     const early = tab.shown.commits === undefined;
+    const needsFull = !historyLoaded(tab);
     const loading = new AbortController();
-    const loaded = Promise.withResolvers<void>();
-    if (early) {
-      tab.loadingHistory = loaded.promise;
-      if (read.commitGraph) {
-        void this.shell().track(
-          this.sendRecentHistory(context, read, loading.signal),
-        );
-      }
-    }
     const reading = new AbortController();
     tab.readingHistory = reading;
+    const loaded = Promise.withResolvers<void>();
+    if (needsFull) {
+      tab.loadingHistory = loaded.promise;
+    }
     try {
+      const read = await refs;
+      if (tab.closed.signal.aborted || reading.signal.aborted) {
+        return;
+      }
+      const { head, refs: listed, stashes } = read;
+      if (early && read.commitGraph) {
+        void this.shell().track(
+          this.sendRecentHistory(
+            context,
+            read,
+            AbortSignal.any([
+              tab.closed.signal,
+              reading.signal,
+              loading.signal,
+            ]),
+          ),
+        );
+      }
       const solo = this.storage.soloOf(context.root);
       const fullHistory = await this.listFullHistory(
         context,
@@ -155,7 +172,7 @@ export class HistoryPages {
         return;
       }
       loadHistory(context.tab, recent, head, refs, stashes, dates, true);
-      await this.sendShownHistory(context);
+      await this.sendShownHistory(context, { signal });
     } catch (error) {
       if (!signal.aborted) {
         this.log.error(strings.log.recentHistoryFailed);
@@ -170,7 +187,13 @@ export class HistoryPages {
       scrollTo,
       keepPlace = false,
       layOut = true,
-    }: { scrollTo?: string; keepPlace?: boolean; layOut?: boolean } = {},
+      signal,
+    }: {
+      scrollTo?: string;
+      keepPlace?: boolean;
+      layOut?: boolean;
+      signal?: AbortSignal;
+    } = {},
   ): Promise<void> {
     const { tab } = context;
     const generation = layOut ? this.layOut(tab) : ++tab.generation;
@@ -182,7 +205,7 @@ export class HistoryPages {
         context.root,
         tab.history.hashes(page.start, page.start + 2 * commitPageSize),
       ).catch((error: unknown) => {
-        if (tab.generation === generation) {
+        if (tab.generation === generation && signal?.aborted !== true) {
           tab.shownStale = true;
         }
         throw error;
@@ -190,7 +213,7 @@ export class HistoryPages {
       graph.walkTo(page.start, () => tab.graph === graph),
     ]);
     keepSubjects(tab, commits);
-    if (tab.generation !== generation) {
+    if (tab.generation !== generation || signal?.aborted === true) {
       return;
     }
     const message = commitsMessage(

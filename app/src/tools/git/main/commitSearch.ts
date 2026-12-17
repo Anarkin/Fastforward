@@ -27,6 +27,9 @@ export class CommitSearch {
     options: SearchOptions,
     limit?: number,
   ): Promise<void> {
+    if (!this.core.isActiveIn(session, root)) {
+      return;
+    }
     this.commitSearches.get(root)?.abort();
     const search = new AbortController();
     this.commitSearches.set(root, search);

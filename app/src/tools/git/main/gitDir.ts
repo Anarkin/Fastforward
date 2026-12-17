@@ -1,6 +1,13 @@
 import { isAbsolute, join, resolve } from 'node:path';
 import { fsPromises } from '../../../lib/main/files';
 
+export function hasDotGit(cwd: string): Promise<boolean> {
+  return fsPromises
+    .lstat(join(cwd, '.git'))
+    .then(() => true)
+    .catch(() => false);
+}
+
 export async function gitDirOf(cwd: string): Promise<string | undefined> {
   const dotGit = join(cwd, '.git');
   const stats = await fsPromises.lstat(dotGit).catch(() => undefined);

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { columnFocusOf } from '../../../lib/page/columnFocus';
 import { plainSearch } from '../../../lib/shared/searchOptions';
-import type { CommitInfo } from '../shared/protocol';
+import { maxCommitSearchQuery, type CommitInfo } from '../shared/protocol';
 import { filteredHistory, filterLimit } from './commitFilter';
 import type { CommitHistory } from './commitHistory';
 import { useCommitSurroundings } from './crowdedBubbles';
@@ -23,6 +23,8 @@ export function useCommitFilter(asked: number) {
   const options = filter?.options ?? plainSearch;
   const hash = filter === undefined ? undefined : hashQuery(query);
   const text = filter === undefined ? undefined : textQuery(query);
+  const oversizedText =
+    text !== undefined && text.length > maxCommitSearchQuery;
   useEffect(() => {
     if (!hash) {
       return undefined;
@@ -30,11 +32,11 @@ export function useCommitFilter(asked: number) {
     return lookupHash(hash);
   }, [hash, lookupHash]);
   useEffect(() => {
-    if (!text) {
+    if (!text || oversizedText) {
       return undefined;
     }
     return searchCommits(text, options, filterLimit);
-  }, [text, options, searchCommits]);
+  }, [text, oversizedText, options, searchCommits]);
   const byHash = useMemo(
     () =>
       hash === undefined
@@ -46,10 +48,10 @@ export function useCommitFilter(asked: number) {
   );
   const byText = useMemo(
     () =>
-      text === undefined
+      text === undefined || oversizedText
         ? noSearch
         : searchFound(text, options, filterLimit, searched),
-    [text, searched, options],
+    [text, oversizedText, searched, options],
   );
   const narrowing = hash !== undefined || text !== undefined;
   const settled = byHash !== undefined && byText !== undefined;

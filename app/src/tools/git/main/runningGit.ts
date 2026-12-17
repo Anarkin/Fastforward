@@ -137,6 +137,7 @@ const mostKeptGits = 16;
 
 interface Kept {
   readonly cwd: string;
+  readonly stop: AbortController;
   readonly git: Promise<RunningGit | undefined>;
   started: RunningGit | undefined;
   failed: boolean;
@@ -153,12 +154,14 @@ function busy(kept: Kept): boolean {
 
 export class RunningGits {
   private readonly kept = new Map<string, Kept>();
+  private readonly stopping = new Map<Promise<void>, string>();
 
   constructor(
     private readonly start: (
       gitPath: string,
       cwd: string,
       args: readonly string[],
+      signal: AbortSignal,
     ) => Promise<GitChild>,
     private readonly enabled: () => boolean = () => true,
     private readonly idle = runningGitIdle,
@@ -203,12 +206,18 @@ export class RunningGits {
   }
 
   private started(gitPath: string, cwd: string, args: readonly string[]): Kept {
+    const stop = new AbortController();
     const kept: Kept = {
       cwd,
-      git: this.start(gitPath, cwd, args).then(
+      stop,
+      git: this.start(gitPath, cwd, args, stop.signal).then(
         (child) => {
-          kept.started = new RunningGit(child, commandOf(args), cwd);
-          return kept.started;
+          const git = new RunningGit(child, commandOf(args), cwd);
+          if (stop.signal.aborted) {
+            return git.stopAndWait().then(() => undefined);
+          }
+          kept.started = git;
+          return git;
         },
         () => {
           kept.failed = true;
@@ -255,9 +264,15 @@ export class RunningGits {
   }
 
   stopAll(): void {
+    void this.stopAllAndWait();
+  }
+
+  stopAllAndWait(): Promise<void> {
+    const pending: Promise<void>[] = [...this.stopping.keys()];
     for (const key of this.kept.keys()) {
-      this.forget(key);
+      pending.push(this.forgetAndWait(key));
     }
+    return Promise.all(pending).then(() => undefined);
   }
 
   stopIn(cwd: string): void {
@@ -266,6 +281,11 @@ export class RunningGits {
 
   stopInAndWait(cwd: string): Promise<void> {
     const stopping: Promise<void>[] = [];
+    for (const [waiting, stoppedIn] of this.stopping) {
+      if (sameRoot(stoppedIn, cwd)) {
+        stopping.push(waiting);
+      }
+    }
     for (const [key, kept] of this.kept) {
       if (sameRoot(kept.cwd, cwd)) {
         stopping.push(this.forgetAndWait(key));
@@ -285,9 +305,14 @@ export class RunningGits {
     }
     this.kept.delete(key);
     clearTimeout(kept.idle);
-    if (kept.started !== undefined) {
-      return kept.started.stopAndWait();
-    }
-    return kept.git.then((git) => git?.stopAndWait());
+    kept.stop.abort();
+    const waiting =
+      kept.started !== undefined
+        ? kept.started.stopAndWait()
+        : kept.git.then((git) => git?.stopAndWait());
+    this.stopping.set(waiting, kept.cwd);
+    return waiting.finally(() => {
+      this.stopping.delete(waiting);
+    });
   }
 }

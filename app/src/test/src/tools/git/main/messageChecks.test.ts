@@ -49,10 +49,16 @@ suite('Git message checks', () => {
     );
   });
 
-  test('searches the commits for as many as a filter of the list takes, a whole number up to ten thousand, or as many as the search lists when it gives none', () => {
+  test('searches the commits for as many as a filter of the list takes, a whole number up to ten thousand, or as many as the search lists when it gives none, bounding query length', () => {
     assert.deepStrictEqual(
-      [{}, { limit: 1 }, { limit: 1000 }, { limit: 10_000 }].map(searching),
-      [true, true, true, true],
+      [
+        {},
+        { limit: 1 },
+        { limit: 1000 },
+        { limit: 10_000 },
+        { query: 'a'.repeat(1000) },
+      ].map(searching),
+      [true, true, true, true, true],
     );
     assert.deepStrictEqual(
       [
@@ -61,8 +67,30 @@ suite('Git message checks', () => {
         { limit: 2.5 },
         { limit: '1000' },
         { limit: null },
+        { query: 'a'.repeat(1001) },
       ].map(searching),
-      [false, false, false, false, false],
+      [false, false, false, false, false, false],
+    );
+    assert.deepStrictEqual(
+      [
+        { type: 'lookupHash', root: '/repo', query: 'a'.repeat(64) },
+        { type: 'lookupHash', root: '/repo', query: 'a'.repeat(65) },
+        {
+          type: 'scrolled',
+          root: '/repo',
+          hash: 'a'.repeat(160),
+          offset: 0,
+          report: 1,
+        },
+        {
+          type: 'scrolled',
+          root: '/repo',
+          hash: 'a'.repeat(161),
+          offset: 0,
+          report: 1,
+        },
+      ].map(wellFormed),
+      [true, false, true, false],
     );
   });
 

@@ -1,4 +1,6 @@
+import { sameRoot } from '../../../lib/main/paths';
 import { strings } from '../../../lib/shared/strings';
+import { sameFolder } from './folders';
 import { remoteTagRefs } from './remoteTags';
 import { readRefs } from './refReads';
 import { repositoryRoot } from './repository';
@@ -93,8 +95,12 @@ export class Contexts {
       return undefined;
     }
     const tab = this.tabState(root);
-    tab.isRepository ||=
-      (await repositoryRoot(this.gitPath(), root)) !== undefined;
+    if (!tab.isRepository) {
+      const found = await repositoryRoot(this.gitPath(), root);
+      tab.isRepository =
+        found !== undefined &&
+        (sameRoot(found, root) || (await sameFolder(found, root)));
+    }
     if (!tab.isRepository) {
       if (live && this.sessions.isActiveIn(session, root)) {
         tab.refreshError = strings.messages.notRepository(root);

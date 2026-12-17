@@ -39,9 +39,17 @@ export class Selections {
     private readonly save: (saving: Promise<void>) => void,
   ) {}
 
-  async receive(context: Context, message: SelectionMessage): Promise<void> {
+  async receive(
+    context: Context,
+    message: SelectionMessage,
+    picked?: number,
+    isLatest: () => boolean = () => true,
+  ): Promise<void> {
     switch (message.type) {
       case 'selectCommit':
+        if (context.tab.selection !== picked || !isLatest()) {
+          return;
+        }
         context.tab.prefetching?.controller.abort();
         context.tab.selection = message.selection;
         if (message.hash === undefined) {

@@ -59,6 +59,8 @@ export interface GitMessageDeps {
 }
 
 export class GitMessages {
+  private readonly selectTokens = new Map<string, number>();
+
   constructor(private readonly deps: GitMessageDeps) {}
 
   worktreeAsked(message: GitToHost): string | undefined {
@@ -167,7 +169,11 @@ export class GitMessages {
         await choices.receive(session, message);
         return;
       case 'scrolled': {
-        const tab = tabStates.get(sessions.knownRoot(message.root));
+        const root = sessions.knownRoot(message.root);
+        if (!sessions.hasRepositoryIn(session, sessions.repositoryOf(root))) {
+          return;
+        }
+        const tab = tabStates.get(root);
         if (tab) {
           tab.anchor = {
             hash: message.hash,
@@ -177,20 +183,27 @@ export class GitMessages {
         }
         return;
       }
-      case 'searchCommits':
+      case 'searchCommits': {
+        const root = sessions.knownRoot(message.root);
+        if (!sessions.isActiveIn(session, root)) {
+          return;
+        }
         await commitSearch.searchCommits(
           session,
-          sessions.knownRoot(message.root),
+          root,
           message.query,
           message.options,
           message.limit,
         );
         return;
-      case 'stopCommitSearch':
-        commitSearch.commitSearches
-          .get(sessions.knownRoot(message.root))
-          ?.abort();
+      }
+      case 'stopCommitSearch': {
+        const root = sessions.knownRoot(message.root);
+        if (sessions.hasRepositoryIn(session, sessions.repositoryOf(root))) {
+          commitSearch.commitSearches.get(root)?.abort();
+        }
         return;
+      }
       case 'removeWorktree': {
         const repository = sessions.activeRepositoryIn(session);
         if (
@@ -229,6 +242,7 @@ export class GitMessages {
   ): Promise<void> {
     const {
       contexts,
+      sessions,
       historyPages,
       refreshes,
       remotes,
@@ -244,14 +258,26 @@ export class GitMessages {
       worktrees,
       worktreeManagement,
     } = this.deps;
-    const context = await contexts.context(session);
+    const activeRoot = sessions.activeWorktreeIn(session);
+    if (activeRoot === undefined) {
+      return;
+    }
+    const tokenKey = sessions.knownRoot(activeRoot);
+    let selectToken: number | undefined;
+    if (message.type === 'selectCommit') {
+      selectToken = (this.selectTokens.get(tokenKey) ?? 0) + 1;
+      this.selectTokens.set(tokenKey, selectToken);
+    }
+    const context = await contexts.context(session, activeRoot);
     if (!context) {
       return;
     }
     const picked = context.tab.selection;
-    const { loadingHistory } = context.tab;
-    if (loadingHistory && !needsNoWholeHistory(context.tab, message)) {
-      await loadingHistory;
+    while (
+      context.tab.loadingHistory !== undefined &&
+      !needsNoWholeHistory(context.tab, message)
+    ) {
+      await context.tab.loadingHistory;
     }
     switch (message.type) {
       case 'loadCommits':
@@ -303,7 +329,14 @@ export class GitMessages {
       case 'prefetchDiff':
       case 'prefetchTexts':
       case 'loadFileDiff':
-        await selections.receive(context, message);
+        await selections.receive(
+          context,
+          message,
+          picked,
+          selectToken === undefined
+            ? undefined
+            : () => this.selectTokens.get(tokenKey) === selectToken,
+        );
         break;
       case 'stage':
       case 'unstage':

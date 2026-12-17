@@ -6,6 +6,7 @@ import { inThread } from '../../../../../lib/main/patternSearch';
 import {
   matchesCommit,
   parseSearchedCommit,
+  searchCommits,
   SearchMatches,
   takeRecords,
 } from '../../../../../tools/git/main/commitMatches';
@@ -150,5 +151,27 @@ suite('Commit search stream', () => {
       await slow.addAll(['aaa\0Ada\0a@x\0B\0b@x\0One']),
       'slow',
     );
+  });
+
+  test('rejects blank and whitespace-only queries without matching every commit or spawning git', async () => {
+    for (const blank of ['', '   \t  ']) {
+      const matches = new SearchMatches(blank, plainSearch, 10);
+      assert.strictEqual(matches.add('aaa\0Ada\0a@x\0B\0b@x\0One'), undefined);
+      assert.deepStrictEqual(matches.end(), { found: [], capped: false });
+      assert.deepStrictEqual(
+        await matches.addAll(['aaa\0Ada\0a@x\0B\0b@x\0One']),
+        { found: [], capped: false },
+      );
+      assert.deepStrictEqual(
+        await searchCommits(
+          'nonexistent-git',
+          process.cwd(),
+          blank,
+          plainSearch,
+          false,
+        ),
+        { commits: [], capped: false },
+      );
+    }
   });
 });

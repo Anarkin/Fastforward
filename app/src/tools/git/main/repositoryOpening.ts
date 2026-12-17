@@ -138,10 +138,10 @@ export class RepositoryOpening {
   }
 
   async openTab(session: Session, active: string): Promise<void> {
-    if (session.disposed) {
+    const worktree = this.storage.worktreeOf(active);
+    if (session.disposed || !this.core.isActiveIn(session, worktree)) {
       return;
     }
-    const worktree = this.storage.worktreeOf(active);
     this.host.postTabs(session);
     this.repositories.set(worktree, active);
     const tab = this.host.tabState(worktree);
@@ -176,12 +176,15 @@ export class RepositoryOpening {
   }
 
   private async openWorktree(session: Session, root: string): Promise<void> {
+    if (session.disposed || !this.core.isActiveIn(session, root)) {
+      return;
+    }
     const tab = this.host.tabState(root);
     for (const message of replayOf(tab)) {
       session.post(message);
     }
     await tab.preloading;
-    if (!this.core.isActiveIn(session, root)) {
+    if (session.disposed || !this.core.isActiveIn(session, root)) {
       return;
     }
     this.watching.stopWatching(session);

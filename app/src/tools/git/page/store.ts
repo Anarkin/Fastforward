@@ -4,6 +4,7 @@ import { createStore, useStore, type StoreApi } from 'zustand';
 import { strings } from '../../../lib/shared/strings';
 import { compareWith } from '../../../lib/shared/comparisons';
 import {
+  maxCommitSearchQuery,
   maxStagedPaths,
   type GitToHost,
   type GitToWebview,
@@ -321,20 +322,22 @@ export function createGitStore(
           return () => undefined;
         }),
       searchCommits: (query, options, limit) =>
-        startAfter(commitSearchDelay, () => {
-          const { root } = get().tab;
-          if (root === undefined) {
-            return () => undefined;
-          }
-          post({
-            type: 'searchCommits',
-            query,
-            options,
-            root,
-            ...(limit !== undefined && { limit }),
-          });
-          return () => post({ type: 'stopCommitSearch', root });
-        }),
+        query.length > maxCommitSearchQuery
+          ? () => undefined
+          : startAfter(commitSearchDelay, () => {
+              const { root } = get().tab;
+              if (root === undefined) {
+                return () => undefined;
+              }
+              post({
+                type: 'searchCommits',
+                query,
+                options,
+                root,
+                ...(limit !== undefined && { limit }),
+              });
+              return () => post({ type: 'stopCommitSearch', root });
+            }),
       fetch: () => postTab({ type: 'fetch' }),
       refresh: () => postTab({ type: 'refresh' }),
       toggleMerge: (hash) => postTab({ type: 'toggleMerge', hash }),

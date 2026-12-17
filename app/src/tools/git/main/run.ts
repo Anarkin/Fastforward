@@ -1,7 +1,9 @@
 import type { Readable } from 'node:stream';
+import { plainOf } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import { withoutCredentials } from './credentials';
 import { monitorArgs } from './fsMonitor';
+import { hasDotGit } from './gitDir';
 import { gitProcessOptions, userCodeEnv } from './gitCommand';
 import {
   gitCommand,
@@ -97,6 +99,17 @@ export async function runGit(
   return (await runGitBytes(gitPath, cwd, args, options)).toString('utf8');
 }
 
+let stopEpoch = 0;
+let stoppingAll = 0;
+
+function hasExplicitGitDir(args: readonly string[]): boolean {
+  const first = args[0];
+  return (
+    first !== undefined &&
+    (first === '--git-dir' || first.startsWith('--git-dir='))
+  );
+}
+
 export async function runGitBytes(
   gitPath: string,
   cwd: string,
@@ -104,10 +117,26 @@ export async function runGitBytes(
   options: RunOptions = {},
 ): Promise<Buffer> {
   options.signal?.throwIfAborted();
+  if (stoppingAll > 0) {
+    throw new Error(strings.errors.runningGitEnded);
+  }
+  const epoch = stopEpoch;
+  if (
+    (options.writes === true || options.writesRefs === true) &&
+    !options.readsNoRepository &&
+    !hasExplicitGitDir(args) &&
+    !(await hasDotGit(cwd))
+  ) {
+    throw new Error(plainOf(strings.messages.notRepository(cwd)));
+  }
   const monitor = options.readsNoRepository
     ? []
     : await monitorArgs(gitPath, cwd);
   for (let attempt = 1; ; attempt++) {
+    options.signal?.throwIfAborted();
+    if (stopEpoch !== epoch || stoppingAll > 0) {
+      throw new Error(strings.errors.runningGitEnded);
+    }
     const ran = await runGitOnce(
       gitPath,
       cwd,
@@ -127,8 +156,18 @@ export async function startGit(
   gitPath: string,
   cwd: string,
   args: readonly string[],
+  signal?: AbortSignal,
 ): Promise<GitChild> {
+  signal?.throwIfAborted();
+  if (stoppingAll > 0) {
+    throw new Error(strings.errors.runningGitEnded);
+  }
+  const epoch = stopEpoch;
   const monitor = await monitorArgs(gitPath, cwd);
+  signal?.throwIfAborted();
+  if (stopEpoch !== epoch || stoppingAll > 0) {
+    throw new Error(strings.errors.runningGitEnded);
+  }
   const started = gitCommand(gitPath);
   return keptRunning(
     spawnGit(
@@ -369,8 +408,16 @@ function runGitOnce(
 }
 
 export async function stopRunningGit(waitTime?: number): Promise<void> {
-  runningGits.stopAll();
-  await stopEveryGit(waitTime);
+  stopEpoch += 1;
+  stoppingAll += 1;
+  try {
+    const kept = runningGits.stopAllAndWait();
+    const every = stopEveryGit(waitTime);
+    await Promise.all([kept, every]);
+    await stopEveryGit(waitTime);
+  } finally {
+    stoppingAll -= 1;
+  }
 }
 
 export function exitedWith(

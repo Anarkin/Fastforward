@@ -2,8 +2,15 @@ import * as assert from 'node:assert';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { suite, test } from 'vitest';
+import { forgetMonitor } from '../../../../../tools/git/main/fsMonitor';
 import { userCodeEnv } from '../../../../../tools/git/main/gitCommand';
-import { exitedWith, runGit } from '../../../../../tools/git/main/run';
+import {
+  exitedWith,
+  keepGitRunningWhile,
+  runGit,
+  runningGits,
+  stopRunningGit,
+} from '../../../../../tools/git/main/run';
 import { replaceBuiltin } from '../../../../helpers/builtins';
 
 suite('Running git', () => {
@@ -106,6 +113,90 @@ suite('Running git', () => {
       assert.strictEqual(retries, 1);
       assert.deepStrictEqual(stderrSeen, []);
     } finally {
+      replaceBuiltin(childProcess, 'spawn', spawn);
+    }
+  });
+
+  test('spawns no git process after stopRunningGit stops an in-flight fsmonitor probe', async () => {
+    const childProcess = process.getBuiltinModule('node:child_process');
+    const { spawn } = childProcess;
+    const cwd = `${process.cwd()}-monitor-race`;
+    const spawnedArgs: (readonly string[])[] = [];
+    let probeFake:
+      | (EventEmitter & {
+          pid: number;
+          exitCode: number | null;
+          signalCode: NodeJS.Signals | null;
+          stdout: PassThrough;
+          stderr: PassThrough;
+          stdin: PassThrough;
+          kill: () => boolean;
+        })
+      | undefined;
+    replaceBuiltin(
+      childProcess,
+      'spawn',
+      (command: string, args: readonly string[], options: object) => {
+        if (!args.includes('core.fsmonitor') && !args.includes('after-probe')) {
+          return spawn(command, args, options);
+        }
+        spawnedArgs.push(args);
+        const fake = Object.assign(new EventEmitter(), {
+          pid: 2_147_483_630 + spawnedArgs.length,
+          exitCode: null as number | null,
+          signalCode: null as NodeJS.Signals | null,
+          stdout: new PassThrough(),
+          stderr: new PassThrough(),
+          stdin: new PassThrough(),
+          kill: () => {
+            if (fake.exitCode === null && fake.signalCode === null) {
+              fake.signalCode = 'SIGTERM';
+              fake.stdout.end();
+              fake.stderr.end();
+              queueMicrotask(() => {
+                fake.emit('exit', null, 'SIGTERM');
+                fake.emit('close', null, 'SIGTERM');
+              });
+            }
+            return true;
+          },
+        });
+        if (args.includes('core.fsmonitor')) {
+          probeFake = fake;
+        } else {
+          queueMicrotask(() => {
+            fake.stdout.end('leaked');
+            fake.stderr.end();
+            fake.exitCode = 0;
+            fake.emit('exit', 0, null);
+            fake.emit('close', 0, null);
+          });
+        }
+        return fake;
+      },
+    );
+    keepGitRunningWhile(() => true);
+    forgetMonitor(cwd);
+    try {
+      const oneShot = runGit('git', cwd, ['after-probe']);
+      const kept = runningGits.use('git', cwd, ['after-probe']);
+      await new Promise(setImmediate);
+      assert.ok(probeFake !== undefined);
+      assert.strictEqual(spawnedArgs.length, 1);
+
+      const failed = assert.rejects(oneShot);
+      await stopRunningGit(0);
+      await failed;
+      assert.strictEqual(await kept, undefined);
+      await new Promise(setImmediate);
+
+      assert.strictEqual(
+        spawnedArgs.filter((args) => args.includes('after-probe')).length,
+        0,
+      );
+    } finally {
+      keepGitRunningWhile(() => false);
+      forgetMonitor(cwd);
       replaceBuiltin(childProcess, 'spawn', spawn);
     }
   });

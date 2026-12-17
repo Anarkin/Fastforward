@@ -3,11 +3,12 @@ import { logCommits } from './commitLog';
 import { hashLines, historyRefs, parseHistory } from './history';
 import {
   matchesFilter,
+  narrows,
   searchFilter,
   type Filter,
 } from '../../../lib/shared/filter';
 import type { SearchOptions } from '../../../lib/shared/searchOptions';
-import type { CommitSearch } from '../shared/protocol';
+import { maxCommitSearchQuery, type CommitSearch } from '../shared/protocol';
 import { runGit, runGitBytes, type OutputControl } from './run';
 import { inThread, type PatternSearch } from '../../../lib/main/patternSearch';
 
@@ -89,6 +90,9 @@ export class SearchMatches {
     records: readonly string[],
     signal?: AbortSignal,
   ): Promise<FoundHashes | 'slow' | undefined> {
+    if (!narrows(this.filter)) {
+      return { found: [], capped: false };
+    }
     const commits = records
       .map(parseSearchedCommit)
       .filter((commit) => !this.hidden.has(commit.hash));
@@ -121,6 +125,9 @@ export class SearchMatches {
   }
 
   add(record: string): FoundHashes | undefined {
+    if (!narrows(this.filter)) {
+      return undefined;
+    }
     const commit = parseSearchedCommit(record);
     if (this.hidden.has(commit.hash) || !matchesCommit(commit, this.filter)) {
       return undefined;
@@ -314,6 +321,12 @@ export async function searchCommits(
   limit?: number,
   patterns: PatternSearch = inThread,
 ): Promise<CommitSearch & { readonly slow?: true }> {
+  if (
+    query.length > maxCommitSearchQuery ||
+    !narrows(searchFilter(query, options))
+  ) {
+    return { commits: [], capped: false };
+  }
   const searched = solo ? [] : stashes;
   const { found, capped, slow } = await streamMatches(
     gitPath,

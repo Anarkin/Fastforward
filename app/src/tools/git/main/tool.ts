@@ -187,14 +187,26 @@ export class GitTool implements Tool {
     if (root === undefined) {
       return;
     }
+    const stillActive = () => {
+      const active = this.sessions.activeRepositoryIn(session);
+      return (
+        !session.disposed && active !== undefined && sameRoot(active, root)
+      );
+    };
     const missing =
       this.locator.path === undefined ? await this.missingGit(page) : undefined;
+    if (!stillActive()) {
+      return;
+    }
     if (missing === undefined) {
       await this.repositoryOpening.forgetRemovedWorktree(root);
     } else {
       this.contexts.tabState(this.storage.worktreeOf(root)).refused = true;
       this.posts.postTabs(session);
       session.post({ type: 'error', message: missing });
+      return;
+    }
+    if (!stillActive()) {
       return;
     }
     await this.runs.run(
@@ -222,6 +234,9 @@ export class GitTool implements Tool {
     }
     const session = this.sessions.of(page);
     await this.repositoryOpening.forgetRemovedWorktree(root);
+    if (!this.sessions.hasRepository(root)) {
+      return;
+    }
     await this.runs.run(strings.log.preloadingFailed(root), session, () =>
       allSettled([
         this.worktrees.loadWorktrees(session, root),
@@ -235,8 +250,10 @@ export class GitTool implements Tool {
     if (closed === undefined) {
       return;
     }
+    void this.watching.stopWatchingRoot(closed);
     for (const [root, state] of this.tabStates) {
       if (sameRoot(this.sessions.repositoryOf(root), closed)) {
+        void this.watching.stopWatchingRoot(root);
         this.worktrees.forgetTab(root, state);
       }
     }

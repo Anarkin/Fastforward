@@ -1,4 +1,5 @@
 import { gitErrorText } from '../../../lib/main/errorText';
+import { hasDotGit } from './gitDir';
 import { extendedHistory } from './history';
 import type { Commits } from './commits';
 import type { Refs } from './refReads';
@@ -12,6 +13,7 @@ import type { Log } from '../../../lib/main/log';
 import { fingerprint } from './refs';
 import { shownCommit, workingTreeSide } from '../../../lib/shared/comparisons';
 import { workingTreeHash } from '../shared/protocol';
+import { plainOf } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import type { GitStorage } from './storage';
 import {
@@ -106,6 +108,9 @@ export class Refreshes {
   ): Promise<void> {
     const { tab } = context;
     try {
+      if (!(await hasDotGit(context.root))) {
+        throw new Error(plainOf(strings.messages.notRepository(context.root)));
+      }
       await this.queueRefresh(context, load, change);
     } catch (error) {
       tab.refreshError = gitErrorText(error);
@@ -189,6 +194,9 @@ export class Refreshes {
     context: Context,
     { refs, workingTree }: Changed,
   ): Promise<void> {
+    if (!(await hasDotGit(context.root))) {
+      throw new Error(plainOf(strings.messages.notRepository(context.root)));
+    }
     if (refs) {
       context.tab.indexPaths = undefined;
     }
@@ -231,7 +239,14 @@ export class Refreshes {
   }
 
   private async refreshHistory(context: Context): Promise<void> {
-    const refs = await this.host.refsOf(context);
+    await this.reconcileHistory(context, await this.host.refsOf(context), true);
+  }
+
+  async reconcileHistory(
+    context: Context,
+    refs: ReadRefs,
+    sendRepository = false,
+  ): Promise<void> {
     const { tab } = context;
     const {
       head,
@@ -257,12 +272,14 @@ export class Refreshes {
     const known = Promise.resolve(refs);
     const meta = { remotes, inProgress };
     const solo = this.storage.soloOf(context.root);
+    const postRepository = () =>
+      sendRepository ? this.host.sendRepository(context, known) : undefined;
     if (refsKeepHistory(tab, head, listed, solo, stashes, dates)) {
       this.log.info(strings.log.refsKept);
       const layOut = tab.shownStale || tab.headCommit !== head?.commit;
       takeRefs(tab, head, listed, stashes, dates, meta);
       await Promise.all([
-        this.host.sendRepository(context, known),
+        postRepository(),
         this.historyPages.sendShownHistory(context, {
           keepPlace: true,
           layOut,
@@ -279,14 +296,14 @@ export class Refreshes {
       );
       loadHistory(tab, extended, head, listed, stashes, dates, false, meta);
       await Promise.all([
-        this.host.sendRepository(context, known),
+        postRepository(),
         this.historyPages.sendShownHistory(context, { keepPlace: true }),
       ]);
       return;
     }
     this.log.info(strings.log.refsReloaded);
     await Promise.all([
-      this.host.sendRepository(context, known),
+      postRepository(),
       this.historyPages.sendCommits(context, known, true),
     ]);
   }

@@ -287,6 +287,7 @@ const maxCommitsAsked = commitPagesAsked * commitPageSize;
 export const maxStagedPaths = 10_000;
 const maxLinePicks = 200_000;
 export const maxCommitMessage = 65_536;
+export const maxCommitSearchQuery = 1000;
 
 const bookmarkDecoder = anyOf(
   record({ kind: oneOf(refKinds), name: text({ max: maxBookmarkName }) }),
@@ -388,10 +389,10 @@ const gitTabDecoder = tagged(
     remote: optional(text({ max: 256 })),
   }),
   ...operationTabVariants,
-  typed('lookupHash', { root: text(), query: text() }),
+  typed('lookupHash', { root: text(), query: text({ max: 64 }) }),
   typed('searchCommits', {
     root: text(),
-    query: text(),
+    query: text({ max: maxCommitSearchQuery }),
     options: strictSearchOptionsSchema,
     limit: optional(count({ min: 1, max: mostFound, integer: true })),
   }),
@@ -409,7 +410,7 @@ const gitTabDecoder = tagged(
   }),
   typed('scrolled', {
     root: text(),
-    hash: text(),
+    hash: text({ max: 160 }),
     offset: count(),
     report: count(),
   }),

@@ -13,7 +13,7 @@ export function searchFilter(query: string, options: SearchOptions): Filter {
     ? query === ''
       ? []
       : [query]
-    : query.trim().split(/\s+/).filter(Boolean);
+    : [...new Set(query.trim().split(/\s+/).filter(Boolean))];
   return { words, options };
 }
 
