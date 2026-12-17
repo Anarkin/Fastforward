@@ -204,7 +204,6 @@ class EditorCells implements SurfacePart {
     const lineHeight = lineHeightOf(view.contentDOM, 0, devicePixelRatio);
     const top = scroller.scrollTop;
     const height = scroller.clientHeight;
-    const total = view.contentHeight;
     if (!(lineHeight > 0) || !(height > 0)) {
       this.left();
       return;
@@ -212,6 +211,9 @@ class EditorCells implements SurfacePart {
     const ratio = devicePixelRatio;
     const guard = height / 2;
     const within = scroller.getBoundingClientRect();
+    const visible =
+      Math.abs(within.height - height) < 1 ? within.height : height;
+    const total = Math.max(view.contentHeight, visible);
     const content = view.contentDOM.getBoundingClientRect();
     const across = Math.max(
       0,
@@ -228,7 +230,8 @@ class EditorCells implements SurfacePart {
       !anew &&
       before !== undefined &&
       (before.top === 0 || top - guard >= before.top) &&
-      (before.bottom >= total || top + height + guard <= before.bottom) &&
+      (before.bottom === total ||
+        (before.bottom < total && top + height + guard <= before.bottom)) &&
       this.across === across &&
       this.painted?.cells.first === this.firstColumn(char)
     ) {

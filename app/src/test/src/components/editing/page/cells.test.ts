@@ -172,6 +172,11 @@ suite('Editor GPU cells', () => {
 
     const host = view.scrollDOM.querySelector<HTMLElement>('.editor-cells');
     assert.ok(host);
+    assert.strictEqual(
+      host.style.height,
+      '200px',
+      'short document canvas should fill the scroller height so the gutter line runs to the bottom',
+    );
     view.contentDOM.style.fontFamily = 'Consolas, monospace';
     zeroWidth = 7.1484375;
     stampTick += 1;
@@ -185,6 +190,37 @@ suite('Editor GPU cells', () => {
     );
     const seen = host.seenRows?.();
     assert.ok(seen !== undefined && seen.length > 0);
+    Object.defineProperty(view.scrollDOM, 'clientHeight', {
+      configurable: true,
+      value: 100,
+    });
+    view.refit();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.strictEqual(host.style.height, '100px');
+    Object.defineProperty(view.scrollDOM, 'clientHeight', {
+      configurable: true,
+      value: 502,
+    });
+    vi.spyOn(view.scrollDOM, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 400,
+      bottom: 501.6,
+      width: 400,
+      height: 501.6,
+      toJSON: () => ({}),
+    });
+    view.refit();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.strictEqual(
+      host.style.height,
+      '501.6px',
+      'fractional-DPI viewport height must not round above the scroller rect and cause a 1px phantom scrollbar',
+    );
     view.destroy();
   });
 });
