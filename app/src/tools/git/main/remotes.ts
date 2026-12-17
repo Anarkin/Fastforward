@@ -308,7 +308,6 @@ export class Remotes {
     picked: number | undefined,
     mode: PullMode = 'fast-forward',
   ): Promise<void> {
-    await this.access.worktreeQueue.wait(context.tab);
     const notify = this.access.core.notify(context);
     let fetched: Fetched | undefined;
     let moved = false;
