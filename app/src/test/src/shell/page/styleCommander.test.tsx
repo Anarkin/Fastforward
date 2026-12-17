@@ -410,12 +410,11 @@ suite('Style', () => {
     );
   });
 
-  test('leaves room before the icon of every row of the commander, and of its header, for the box of a mark, so nothing moves as the first file is marked, and draws the box of a row there without an element of its own, where a click is taken for one on it', () => {
+  test('leaves room before the icon of every row of the commander, and of its header, for a full row-height mark box, so nothing moves as the first file is marked, and draws the box of a row there without an element of its own, where a click is taken for one on it', () => {
     const commander = rendered(<div className="commander" />);
     looks(commander, {
-      '--commander-check': 'calc(var(--commander-row-height) - 2px)',
-      '--commander-check-start':
-        'calc( (var(--commander-row-height) - var(--commander-check)) / 2 )',
+      '--commander-check': 'var(--commander-row-height)',
+      '--commander-check-start': '0px',
     });
     assert.strictEqual(
       compact(cascaded(commander, '--commander-row-start')),

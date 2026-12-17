@@ -2,7 +2,6 @@ import {
   cssOf,
   filled,
   packedOf,
-  type Rgba,
 } from '../../../components/cells/page/cellColors';
 import type {
   ListView,
@@ -11,6 +10,7 @@ import type {
 import {
   ellipsis,
   fitted,
+  opaqueTile,
   putRun,
   type RowPaint,
 } from '../../../components/cells/page/runText';
@@ -231,14 +231,26 @@ export function lineRecordOf({
     const left = Math.round(looks.checkLeft * scale);
     const size = Math.round((looks.checkLeft + looks.checkSize) * scale) - left;
     const checkTop = middle(size);
-    const tickAt = {
-      left: 0,
-      top: checkTop,
+    const checkHeight = Math.min(size, runs.tileHeight);
+    const tile = runs.painted(
+      checkKey(check, size, scale),
       size,
-    };
-    tileAt(left, size, checkKey(check, size, heightPixels), (context) =>
-      drawCheck(context, check, ground, size, checkTop, scale, tickAt),
+      undefined,
+      (context) => drawCheck(context, check, size, scale),
+      checkHeight,
     );
+    if (tile !== undefined && size > 0) {
+      paint.tiles.push(
+        left,
+        topPixels + checkTop,
+        tile.u,
+        tile.v,
+        tile.width,
+        tile.height,
+        packedOf(ground),
+        opaqueTile,
+      );
+    }
   }
 
   const fontScale = scale / looks.textScale;
@@ -387,48 +399,56 @@ export function lineRecordOf({
   };
 }
 
-function checkKey(check: CheckLook, size: number, height: number): string {
-  return `check|${size}|${height}|${check.edge.join(',')}|${check.fill?.join(',') ?? ''}|${check.tick?.join(',') ?? ''}|${check.thickness}|${check.radius}`;
+function checkKey(check: CheckLook, size: number, scale: number): string {
+  return `line-check|${size}|${scale}|${check.edge.join(',')}|${check.fill?.join(',') ?? ''}|${check.tick?.join(',') ?? ''}|${check.thickness}|${check.radius}`;
 }
 
 function drawCheck(
   context: OffscreenCanvasRenderingContext2D,
   check: CheckLook,
-  ground: Rgba,
   size: number,
-  top: number,
   scale: number,
-  tickAt: {
-    readonly left: number;
-    readonly top: number;
-    readonly size: number;
-  },
 ): void {
   const r = Math.min(check.radius * scale, size / 2);
   if (check.thickness > 0) {
     const edge = Math.max(1, Math.floor(check.thickness * scale + 1e-6));
     context.fillStyle = cssOf(check.edge);
     context.beginPath();
-    context.roundRect(0, top, size, size, r);
+    context.roundRect(0, 0, size, size, r);
     context.fill();
-    context.fillStyle = cssOf(check.fill ?? ground);
+    if (check.fill !== undefined) {
+      context.fillStyle = cssOf(check.fill);
+      context.beginPath();
+      context.roundRect(
+        edge,
+        edge,
+        size - 2 * edge,
+        size - 2 * edge,
+        Math.max(0, r - edge),
+      );
+      context.fill();
+    } else {
+      context.save();
+      context.globalCompositeOperation = 'destination-out';
+      context.beginPath();
+      context.roundRect(
+        edge,
+        edge,
+        size - 2 * edge,
+        size - 2 * edge,
+        Math.max(0, r - edge),
+      );
+      context.fill();
+      context.restore();
+    }
+  } else if (check.fill !== undefined) {
+    context.fillStyle = cssOf(check.fill);
     context.beginPath();
-    context.roundRect(
-      edge,
-      top + edge,
-      size - 2 * edge,
-      size - 2 * edge,
-      Math.max(0, r - edge),
-    );
-    context.fill();
-  } else {
-    context.fillStyle = cssOf(check.fill ?? ground);
-    context.beginPath();
-    context.roundRect(0, top, size, size, r);
+    context.roundRect(0, 0, size, size, r);
     context.fill();
   }
   if (check.tick === undefined) {
     return;
   }
-  strokeTick(context, tickAt, check.tick);
+  strokeTick(context, { left: 0, top: 0, size }, check.tick);
 }

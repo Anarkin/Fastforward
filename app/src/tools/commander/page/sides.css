@@ -6,10 +6,8 @@
   --commander-row-height: var(--text-row-height);
   --commander-advance: round(up, 1ch, var(--device-pixel, 1px));
   --commander-gap: calc(2 * var(--commander-advance));
-  --commander-check: calc(var(--commander-row-height) - 2px);
-  --commander-check-start: calc(
-    (var(--commander-row-height) - var(--commander-check)) / 2
-  );
+  --commander-check: var(--commander-row-height);
+  --commander-check-start: 0px;
   --commander-row-start: calc(
     var(--commander-check-start) + var(--commander-check) + 6px
   );

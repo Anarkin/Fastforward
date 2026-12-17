@@ -1,13 +1,17 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { packedOf } from '../../../../../components/cells/page/cellColors';
+import { opaqueTile } from '../../../../../components/cells/page/runText';
 import type { ListView } from '../../../../../components/cells/page/listCanvas';
 import type { RunAtlas } from '../../../../../components/cells/page/runAtlas';
 import type { PaneImages } from '../../../../../tools/commander/page/paneImages';
 import type { PaneLooks } from '../../../../../tools/commander/page/paneLooks';
 import { lineRecordOf } from '../../../../../tools/commander/page/lineRecords';
 
-function fakeRuns(tileHeight: number): RunAtlas {
+function fakeRuns(
+  tileHeight: number,
+  paintedGrounds: (string | undefined)[] = [],
+): RunAtlas {
   let nextU = 0;
   const runs = {
     tileHeight,
@@ -18,10 +22,17 @@ function fakeRuns(tileHeight: number): RunAtlas {
       nextU += width;
       return { u, v: 0, width, height: tileHeight };
     },
-    painted: (_key: string, width: number) => {
+    painted: (
+      _key: string,
+      width: number,
+      ground: string | undefined,
+      _paint?: unknown,
+      height = tileHeight,
+    ) => {
+      paintedGrounds.push(ground);
       const u = nextU;
       nextU += width;
-      return { u, v: 0, width, height: tileHeight };
+      return { u, v: 0, width, height };
     },
   };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
@@ -156,5 +167,54 @@ suite('Commander line records', () => {
     });
     assert.deepStrictEqual(square.shapes, []);
     assert.strictEqual(square.rects.includes(packedOf(border)), true);
+  });
+
+  test('composites a detail-row checkbox transparently with opaqueTile so its rounded corners never overwrite the row edge or dull the check colors', () => {
+    const paintedGrounds: (string | undefined)[] = [];
+    const runs = fakeRuns(20, paintedGrounds);
+    const base = fakeLooks(4);
+    const looks: PaneLooks = {
+      ...base,
+      checkLeft: 0,
+      checkSize: 20,
+      inksOf: () => ({
+        ground: tintedGround,
+        ink: 'rgb(220 220 220)',
+        iconOpacity: 1,
+        counting: 'rgb(180 180 180)',
+        check: {
+          edge: [0, 0, 0, 0],
+          fill: [0, 102, 204, 1],
+          tick: [255, 255, 255, 1],
+          thickness: 0,
+          radius: 4,
+        },
+        icon: undefined,
+        outline: undefined,
+      }),
+    };
+    const record = lineRecordOf({
+      look: { ...groupStartLook, classes: 'row commander-row marked selected' },
+      index: 0,
+      top: 40,
+      pointed: undefined,
+      icon: undefined,
+      iconKey: undefined,
+      looks,
+      view: fakeView(runs),
+      images: emptyImages,
+      sign: 'checked',
+    });
+    assert.deepStrictEqual(paintedGrounds, [undefined]);
+    assert.deepStrictEqual(record.tiles.slice(0, 8), [
+      0,
+      40,
+      0,
+      0,
+      20,
+      20,
+      packedOf(tintedGround),
+      opaqueTile,
+    ]);
   });
 });
