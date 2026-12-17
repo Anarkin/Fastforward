@@ -95,10 +95,16 @@ body,
   --check-size: var(--row-line-height);
   --button-size: var(--row-line-height);
   --field-height: var(--row-line-height);
-  --field-padding: round(
-    up,
-    min(var(--radius), calc(var(--field-height) / 2)),
-    var(--device-pixel, 1px)
+  --field-padding: max(
+    0px,
+    round(
+      up,
+      calc(
+        min(var(--radius), calc(var(--field-height) / 2)) -
+          var(--device-pixel, 1px) / 64
+      ),
+      var(--device-pixel, 1px)
+    )
   );
   --control-padding: max(var(--bar-space), var(--field-padding));
   --search-height: var(--field-height);

@@ -313,6 +313,25 @@ async function wheelsDiffOverItsBar(page: Page): Promise<void> {
   assert.strictEqual((await scrolled()).column, 0);
 }
 
+const middleRowY = (list: Locator) =>
+  list.evaluate((element) => {
+    const seen = [
+      ...(element.querySelector<HTMLElement>('.graph-layer')?.seenCommits?.() ??
+        []),
+      ...(
+        element.querySelector<HTMLElement>('.files-layer')?.seenFiles?.() ?? []
+      ).filter((row) => !row.pinned),
+    ];
+    const box = element.getBoundingClientRect();
+    const shown = seen
+      .filter((row) => row.top >= box.top && row.top + row.height <= box.bottom)
+      .toSorted((one, other) => one.top - other.top);
+    const mid = shown[Math.floor(shown.length / 2)];
+    return mid === undefined
+      ? box.top + box.height / 2
+      : mid.top + mid.height / 2;
+  });
+
 const hoveredUnder = (list: Locator, y: number) =>
   list.evaluate((element, at) => {
     const seen = [
@@ -540,7 +559,7 @@ suite('App with lists longer than their columns', () => {
       });
       const box = await list.boundingBox();
       assert.ok(box, 'the list has no box');
-      const y = box.y + box.height / 2;
+      const y = await middleRowY(list);
       await page.mouse.move(box.x + box.width / 2, y);
       await waitFor(async () => {
         const seen = await hoveredUnder(list, y);
@@ -549,7 +568,13 @@ suite('App with lists longer than their columns', () => {
           seen.hovered.length === 1 &&
           seen.hovered[0] === seen.under
         );
-      }, 'the row under the pointer drawn as hovered');
+      }, 'the row under the pointer drawn as hovered').catch(
+        async (error: unknown) => {
+          throw new Error(
+            `${String(error)}: ${JSON.stringify(await hoveredUnder(list, y))}`,
+          );
+        },
+      );
       const before = await hoveredUnder(list, y);
       await page.mouse.wheel(0, 100);
       await waitFor(async () => {
