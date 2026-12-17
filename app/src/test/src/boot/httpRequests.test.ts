@@ -6,6 +6,7 @@ import * as zlib from 'node:zlib';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import { sendHttpRequest } from '../../../boot/httpRequests';
 import { isRecord } from '../../../lib/shared/objects';
+import { strings } from '../../../lib/shared/strings';
 import { SendFailure } from '../../../tools/http/main/sender';
 import { removeFolder, tempFolder } from '../../helpers/tempFolders';
 
@@ -503,5 +504,73 @@ suite('HTTP main-process request runner', () => {
     const { body } = parseRecord(response.body);
     assert.ok(typeof body === 'string');
     assert.match(body, /name="v"[^]*\r\n\r\nme\r\n[^]*name="w"[^]*\{\{who\}\}/);
+  });
+
+  test('reports missing allowed files as ENOENT instead of fileNotAllowed while still refusing missing paths outside baseFolder', async () => {
+    const allowedDir = path.join(folder, 'allowed');
+    const missingAllowed = path.join(allowedDir, 'does-not-exist.json');
+    const deletedApproved = path.join(folder, 'deleted-approved.txt');
+    const missingOutside = path.join(folder, 'outside-missing.txt');
+
+    for (const [filePath, policy] of [
+      [
+        missingAllowed,
+        { approvedFiles: new Set<string>(), baseFolder: allowedDir },
+      ],
+      [deletedApproved, { approvedFiles: new Set([deletedApproved]) }],
+    ] as const) {
+      await assert.rejects(
+        sendHttpRequest({
+          request: {
+            method: 'POST',
+            url: `http://127.0.0.1:${portA}/echo`,
+            headers: [],
+            body: { kind: 'file', path: filePath, interpolate: false },
+            options: defaultOptions,
+          },
+          signal: new AbortController().signal,
+          uploadPolicy: policy,
+        }),
+        (err: unknown) =>
+          err instanceof SendFailure &&
+          err.kind === 'failed' &&
+          err.message === strings.commander.gone,
+      );
+    }
+
+    const outsideExisting = path.join(folder, 'outside-dir');
+    fs.mkdirSync(outsideExisting, { recursive: true });
+    const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+    const linkToExisting = path.join(allowedDir, 'escape-existing');
+    const linkToMissing = path.join(allowedDir, 'escape-missing');
+    fs.symlinkSync(outsideExisting, linkToExisting, linkType);
+    fs.symlinkSync(
+      path.join(folder, 'outside-does-not-exist'),
+      linkToMissing,
+      linkType,
+    );
+
+    for (const blockedPath of [
+      missingOutside,
+      path.join(linkToExisting, 'missing.txt'),
+      linkToMissing,
+      path.join(linkToMissing, 'file.txt'),
+    ]) {
+      await assert.rejects(
+        sendHttpRequest({
+          request: {
+            method: 'POST',
+            url: `http://127.0.0.1:${portA}/echo`,
+            headers: [],
+            body: { kind: 'file', path: blockedPath, interpolate: false },
+            options: defaultOptions,
+          },
+          signal: new AbortController().signal,
+          uploadPolicy: { approvedFiles: new Set(), baseFolder: allowedDir },
+        }),
+        (err: unknown) =>
+          err instanceof SendFailure && err.kind === 'fileNotAllowed',
+      );
+    }
   });
 });

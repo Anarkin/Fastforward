@@ -40,6 +40,11 @@ suite('Open submenu', () => {
       store.stop();
       vi.advanceTimersByTime(scrollRest);
       assert.strictEqual(store.get().at, undefined);
+      store.hover(2);
+      store.scrolled();
+      store.clear();
+      vi.advanceTimersByTime(scrollRest);
+      assert.deepStrictEqual(store.get(), { at: undefined, byKey: false });
     } finally {
       vi.useRealTimers();
     }

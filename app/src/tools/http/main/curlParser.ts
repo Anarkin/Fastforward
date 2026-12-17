@@ -287,6 +287,76 @@ function curlFileAt(file: string, baseFolder: string | undefined): string {
     : path.resolve(baseFolder, file);
 }
 
+const curlFormAttribute = /^(?:type|filename|headers|encoder)=/i;
+
+function startsSingleQuoteToken(partsCount: number, current: string): boolean {
+  if (partsCount === 0) {
+    return current === '' || current === '@' || current === '<';
+  }
+  return current.endsWith('=') && curlFormAttribute.test(current.trim());
+}
+
+function splitSemicolonsOutsideQuotes(input: string): string[] {
+  const parts: string[] = [];
+  let current = '';
+  let quote: '"' | "'" | undefined;
+  let index = 0;
+  while (index < input.length) {
+    const ch = input[index] ?? '';
+    if (quote !== undefined) {
+      if (quote === '"' && ch === '\\' && index + 1 < input.length) {
+        current += ch + (input[index + 1] ?? '');
+        index += 2;
+        continue;
+      }
+      if (ch === quote) {
+        quote = undefined;
+      }
+      current += ch;
+      index += 1;
+      continue;
+    }
+    if (
+      ch === '"' ||
+      (ch === "'" && startsSingleQuoteToken(parts.length, current))
+    ) {
+      quote = ch;
+      current += ch;
+      index += 1;
+      continue;
+    }
+    if (ch === ';') {
+      parts.push(current);
+      current = '';
+      index += 1;
+      continue;
+    }
+    current += ch;
+    index += 1;
+  }
+  parts.push(current);
+  return parts;
+}
+
+function unquoteFormToken(value: string, trimUnquoted = true): string {
+  const candidate = trimUnquoted ? value.trim() : value;
+  if (
+    candidate.length >= 2 &&
+    candidate.startsWith('"') &&
+    candidate.endsWith('"')
+  ) {
+    return candidate.slice(1, -1).replaceAll(/\\(["\\])/g, '$1');
+  }
+  if (
+    candidate.length >= 2 &&
+    candidate.startsWith("'") &&
+    candidate.endsWith("'")
+  ) {
+    return candidate.slice(1, -1);
+  }
+  return candidate;
+}
+
 function parseCurlFormPart(
   spec: string,
   literalString: boolean,
@@ -308,27 +378,39 @@ function parseCurlFormPart(
       contentType: '',
     };
   }
-  const fields = rest.split(';');
-  const mainValue = fields[0] ?? '';
+  const fields = splitSemicolonsOutsideQuotes(rest);
+  let mainValue = fields[0] ?? '';
   let contentType = '';
   let fileName: string | undefined;
+  let lastAttribute: 'type' | 'other' | undefined;
   for (const attr of fields.slice(1)) {
     const trimmed = attr.trim();
+    if (lastAttribute === undefined && !curlFormAttribute.test(trimmed)) {
+      mainValue += `;${attr}`;
+      continue;
+    }
     const typeMatch = /^type=(.+)$/i.exec(trimmed);
     if (typeMatch !== null && typeMatch[1] !== undefined) {
-      contentType = typeMatch[1].trim().replace(/^(['"])(.*)\1$/, '$2');
+      contentType = unquoteFormToken(typeMatch[1]);
+      lastAttribute = 'type';
       continue;
     }
     const fnMatch = /^filename=(.+)$/i.exec(trimmed);
     if (fnMatch !== null && fnMatch[1] !== undefined) {
-      fileName = fnMatch[1].trim().replace(/^(['"])(.*)\1$/, '$2');
+      fileName = unquoteFormToken(fnMatch[1]);
+      lastAttribute = 'other';
+      continue;
+    }
+    if (curlFormAttribute.test(trimmed)) {
+      lastAttribute = 'other';
+      continue;
+    }
+    if (lastAttribute === 'type') {
+      contentType += `;${attr}`;
     }
   }
   if (mainValue.startsWith('@') || mainValue.startsWith('<')) {
-    const rawFile = mainValue
-      .slice(1)
-      .trim()
-      .replace(/^(['"])(.*)\1$/, '$2');
+    const rawFile = unquoteFormToken(mainValue.slice(1));
     const resolved = curlFileAt(rawFile, baseFolder);
     const isAtFile = mainValue.startsWith('@');
     const effectiveFileName =
@@ -354,7 +436,7 @@ function parseCurlFormPart(
     enabled: true,
     name,
     kind: 'text',
-    value: mainValue.replace(/^(['"])(.*)\1$/, '$2'),
+    value: unquoteFormToken(mainValue, false),
     contentType,
     ...(fileName !== undefined && { fileName }),
   };

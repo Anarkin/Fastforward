@@ -427,7 +427,7 @@ class Cover {
   private readonly onPointerDown = (event: PointerEvent) => {
     const { scroller } = this;
     event.preventDefault();
-    if (!scroller || !clicked(keymap.drag, event)) {
+    if (this.busy || !scroller || !clicked(keymap.drag, event)) {
       return;
     }
     if (!this.lies(event)) {
@@ -523,6 +523,7 @@ class Cover {
         this.stepping = undefined;
         this.hold(scroller, undefined);
         this.marked();
+        this.placedAgain();
       },
     );
   }
@@ -570,6 +571,7 @@ class Cover {
         this.hold(scroller, undefined);
         this.element.classList.remove('dragging');
         this.marked();
+        this.placedAgain();
       },
     );
   }

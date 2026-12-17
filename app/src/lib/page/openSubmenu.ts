@@ -13,6 +13,7 @@ export interface OpenSubmenuStore {
   readonly hover: (at: number | undefined) => void;
   readonly scrolled: () => void;
   readonly stop: () => void;
+  readonly clear: () => void;
   readonly subscribe: (listener: () => void) => () => void;
 }
 
@@ -34,6 +35,11 @@ export function openSubmenuStore(): OpenSubmenuStore {
     clearTimeout(resting);
     resting = undefined;
   };
+  const clear = () => {
+    stop();
+    hovered = undefined;
+    open(undefined, false);
+  };
   return {
     get: () => state,
     open,
@@ -51,6 +57,7 @@ export function openSubmenuStore(): OpenSubmenuStore {
       }, scrollRest);
     },
     stop,
+    clear,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

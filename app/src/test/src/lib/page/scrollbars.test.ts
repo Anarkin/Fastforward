@@ -530,4 +530,53 @@ suite('Scrollbars', () => {
       close();
     }
   });
+
+  test('ignores re-entrant pointerdown while stepping and hides cover when scroller disconnects during drag or step', () => {
+    const { cover, list, row, pointer, painted, close } = scrolledList();
+    try {
+      pointer('pointermove', row);
+      painted();
+      const steps: number[] = [];
+      setRowScroller(list, {
+        dragTo: () => {},
+        dragEnd: () => {},
+        stepBy: (by) => steps.push(by) > 0,
+      });
+      pointer('pointerdown', cover, { clientY: 50 + 290, buttons: 1 });
+      pointer('pointerdown', cover, { clientY: 50 + 290, buttons: 1 });
+      assert.deepStrictEqual(steps, [1]);
+      pointer('pointerup', cover, { buttons: 0 });
+      painted();
+      vi.advanceTimersByTime(1000);
+      assert.deepStrictEqual(steps, [1]);
+
+      pointer('pointerdown', cover, { clientY: 50 + 20 + 39, buttons: 1 });
+      list.remove();
+      pointer('pointerup', cover, { buttons: 0 });
+      assert.strictEqual(cover.classList.contains('shown'), false);
+      setRowScroller(list, undefined);
+    } finally {
+      close();
+    }
+    const stepCase = scrolledList();
+    try {
+      stepCase.pointer('pointermove', stepCase.row);
+      stepCase.painted();
+      setRowScroller(stepCase.list, {
+        dragTo: () => {},
+        dragEnd: () => {},
+        stepBy: () => true,
+      });
+      stepCase.pointer('pointerdown', stepCase.cover, {
+        clientY: 50 + 290,
+        buttons: 1,
+      });
+      stepCase.list.remove();
+      stepCase.pointer('pointerup', stepCase.cover, { buttons: 0 });
+      assert.strictEqual(stepCase.cover.classList.contains('shown'), false);
+      setRowScroller(stepCase.list, undefined);
+    } finally {
+      stepCase.close();
+    }
+  });
 });

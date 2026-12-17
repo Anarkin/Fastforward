@@ -152,9 +152,36 @@ export function useTabDrag(
         escapeRemote();
       }
     };
+    const clearPending = (event: PointerEvent) => {
+      const pressed = press.current;
+      if (
+        pressed !== undefined &&
+        pressed.start === undefined &&
+        pressed.remote === undefined &&
+        pressed.pointer === event.pointerId
+      ) {
+        press.current = undefined;
+      }
+    };
+    const clearPendingOnBlur = () => {
+      const pressed = press.current;
+      if (
+        pressed !== undefined &&
+        pressed.start === undefined &&
+        pressed.remote === undefined
+      ) {
+        press.current = undefined;
+      }
+    };
     window.addEventListener('keydown', escape, true);
+    window.addEventListener('pointerup', clearPending, true);
+    window.addEventListener('pointercancel', clearPending, true);
+    window.addEventListener('blur', clearPendingOnBlur);
     return () => {
       window.removeEventListener('keydown', escape, true);
+      window.removeEventListener('pointerup', clearPending, true);
+      window.removeEventListener('pointercancel', clearPending, true);
+      window.removeEventListener('blur', clearPendingOnBlur);
       const remote = press.current?.remote;
       if (remote !== undefined) {
         press.current = undefined;

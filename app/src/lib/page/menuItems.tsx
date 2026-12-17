@@ -57,6 +57,18 @@ function MenuIconOf({ icon }: { icon: MenuIcon }) {
   }
 }
 
+function submenuKey(item: ContextMenuItem | undefined): string | undefined {
+  if (
+    item === undefined ||
+    'separator' in item ||
+    item.disabled === true ||
+    item.submenu === undefined
+  ) {
+    return undefined;
+  }
+  return item.identity ?? item.label;
+}
+
 export function MenuItems({
   items,
   filter = noFilter,
@@ -71,6 +83,9 @@ export function MenuItems({
   const [opened] = useState(openSubmenuStore);
   const entries = useRef<(HTMLButtonElement | null)[]>([]);
   const removedAt = useRef<number>(undefined);
+  const previousFilter = useRef(filter);
+  const committedItems = useRef(items);
+  const openedKey = useRef<string>(undefined);
   const closing = useRef(onClose);
   useLayoutEffect(() => {
     closing.current = onClose;
@@ -88,6 +103,15 @@ export function MenuItems({
   const back = useCallback((index: number) => {
     entries.current[index]?.focus();
   }, []);
+  useLayoutEffect(
+    () =>
+      opened.subscribe(() => {
+        const at = opened.get().at;
+        openedKey.current =
+          at === undefined ? undefined : submenuKey(committedItems.current[at]);
+      }),
+    [opened],
+  );
   useEffect(() => {
     const menu = entries.current.find(Boolean)?.closest('.menu');
     if (!menu) {
@@ -100,6 +124,23 @@ export function MenuItems({
     };
   }, [opened]);
   useLayoutEffect(() => {
+    const filterChanged = previousFilter.current !== filter;
+    previousFilter.current = filter;
+    const openAt = opened.get().at;
+    if (filterChanged) {
+      opened.clear();
+    } else if (openAt !== undefined) {
+      const currentKey = submenuKey(items[openAt]);
+      if (
+        currentKey === undefined ||
+        (openedKey.current !== undefined && openedKey.current !== currentKey)
+      ) {
+        opened.clear();
+      } else {
+        openedKey.current = currentKey;
+      }
+    }
+    committedItems.current = items;
     const removed = removedAt.current;
     removedAt.current = undefined;
     if (removed !== undefined) {
@@ -363,9 +404,14 @@ function Submenu({
     observer.observe(menu);
     const changed = new MutationObserver(placed);
     changed.observe(menu, { childList: true });
+    const parentMenu = menu.parentElement?.closest('.menu');
+    parentMenu?.addEventListener('scroll', placed, { passive: true });
+    window.addEventListener('resize', placed);
     return () => {
       observer.disconnect();
       changed.disconnect();
+      parentMenu?.removeEventListener('scroll', placed);
+      window.removeEventListener('resize', placed);
     };
   }, []);
   return (

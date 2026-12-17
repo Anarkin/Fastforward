@@ -99,6 +99,20 @@ suite('The focus kept for a tab', () => {
       }),
       { name: 'find', selection: [3, 9, 'backward'], scroll: 18 },
     );
+    assert.deepStrictEqual(
+      focusSchema.decode({
+        name: 'find',
+        scroll: 18.4,
+      }),
+      { name: 'find', scroll: 18.4 },
+    );
+    assert.deepStrictEqual(
+      focusSchema.decode({
+        name: 'find',
+        scroll: 0.5,
+      }),
+      { name: 'find', scroll: 0.5 },
+    );
     assert.deepStrictEqual(focusSchema.decode({ name: 'body' }), {
       name: 'body',
     });

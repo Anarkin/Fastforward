@@ -203,6 +203,8 @@ function collectBlocks(text: string): readonly BlockSlice[] {
 const scriptHandling = /^>\s+[^\s"'`]+\.(?:js|mjs|cjs|ts)$/i;
 const scriptBefore = /^<\s+\S.*\.(?:js|mjs|cjs|ts)$/i;
 const responseKept = /^<>\s+[^\s"'`]+\.\w+$/;
+const responseRedirect =
+  /^>>!?\s+(?:[^\s"'`]+|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')$/;
 const markdownHeader = /^content-type\s*:\s*text\/markdown\b/i;
 
 interface LinePlace {
@@ -215,7 +217,10 @@ function refersToScript(
   trimmed: string,
   { beforeRequest, afterBlank, markdown }: LinePlace,
 ): boolean {
-  const refers = scriptHandling.test(trimmed) || responseKept.test(trimmed);
+  const refers =
+    scriptHandling.test(trimmed) ||
+    responseKept.test(trimmed) ||
+    responseRedirect.test(trimmed);
   return beforeRequest
     ? refers || scriptBefore.test(trimmed)
     : refers && afterBlank && !markdown;
@@ -247,10 +252,7 @@ function stripScriptsAndRedirects(lines: readonly string[]): string[] {
       }
       continue;
     }
-    if (
-      /^>>!?\s+\S/.test(trimmed) ||
-      refersToScript(trimmed, { beforeRequest, afterBlank, markdown })
-    ) {
+    if (refersToScript(trimmed, { beforeRequest, afterBlank, markdown })) {
       continue;
     }
     afterBlank = trimmed === '';
@@ -280,7 +282,7 @@ function parseMultipartBody(
   baseFolder?: string,
 ): MultipartRow[] {
   const delimiterPattern = new RegExp(
-    `(?:^|\\r?\\n)--${escapeRegExp(boundary)}(?=[ \\t]*(?:--)?(?:\\r?\\n|$))`,
+    `(?:^|\\r?\\n)--${escapeRegExp(boundary)}(?=(?:--)?[ \\t]*(?:\\r?\\n|$))`,
     'g',
   );
   const rawSegments = bodyText.split(delimiterPattern);
@@ -289,7 +291,7 @@ function parseMultipartBody(
     if (segment.startsWith('--')) {
       break;
     }
-    const cleanedSegment = segment.replace(/^\r?\n/, '');
+    const cleanedSegment = segment.replace(/^[ \t]*\r?\n/, '');
     if (cleanedSegment.trim() === '') {
       continue;
     }

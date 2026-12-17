@@ -328,4 +328,31 @@ suite('Text cursor', () => {
       },
     );
   });
+
+  test('redraws when an input toggles type between password and text and hides when it becomes readOnly or disabled', async () => {
+    await controlled('--cursor-style: block;', async ({ field, frames }) => {
+      field.setSelectionRange(0, 0);
+      await frames();
+      const measured = () =>
+        field.ownerDocument.querySelector('body > span')?.firstChild
+          ?.textContent;
+      assert.strictEqual(measured(), 'xx yy');
+
+      field.type = 'password';
+      await frames();
+      assert.strictEqual(measured(), '•••••');
+
+      field.type = 'text';
+      await frames();
+      assert.strictEqual(measured(), 'xx yy');
+
+      field.readOnly = true;
+      await frames();
+      assert.strictEqual(
+        field.ownerDocument.querySelector('.text-cursor'),
+        null,
+      );
+      assert.strictEqual(field.hasAttribute('data-text-cursor'), false);
+    });
+  });
 });

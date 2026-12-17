@@ -288,14 +288,29 @@ export function createHttpStore(
             tabs.closed(message.tab);
             return;
           case 'sending':
+            if (message.error !== undefined) {
+              seenResponses.delete(message.tab);
+            }
             set((state) => {
+              const cleared =
+                message.error === undefined
+                  ? undefined
+                  : {
+                      caches: withoutKey(state.caches, message.tab),
+                      selections: withoutKey(state.selections, message.tab),
+                      imageZooms: withoutKey(state.imageZooms, message.tab),
+                    };
               if (state.session?.tab !== message.tab) {
-                return state;
+                return cleared ?? state;
               }
-              const { error: _dropped, ...withoutError } = state.session;
+              const { error: _dropped, response, ...rest } = state.session;
               return {
+                ...cleared,
                 session: {
-                  ...withoutError,
+                  ...rest,
+                  ...(cleared === undefined && response !== undefined
+                    ? { response }
+                    : {}),
                   sending: message.sending,
                   ...(message.error !== undefined && { error: message.error }),
                 },

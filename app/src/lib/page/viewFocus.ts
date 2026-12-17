@@ -110,7 +110,7 @@ export const typedSchema: Schema<KeptTyped> = record({
 export const focusSchema: Schema<KeptFocus> = record({
   name: text({ max: 256 }),
   selection: optional(caretSchema),
-  scroll: optional(count({ min: 1, integer: true })),
+  scroll: optional(count({ min: 0 })),
 });
 
 export function focusBack(root: Element, kept: KeptFocus | undefined): boolean {

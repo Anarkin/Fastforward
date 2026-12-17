@@ -327,4 +327,37 @@ suite('Tab drag remote cancellation and cleanup', () => {
       cancelled.dom.window.close();
     }
   });
+
+  test('clears a pending pre-capture press when pointer is released outside the strip so later drags do not hijack', async () => {
+    const { dom, root, actions, drag } = await mountDrag();
+    try {
+      act(() => {
+        drag()
+          .pressing('1')
+          .onPointerDown?.(pointerEvent({ pointerId: 7 }));
+      });
+      act(() => {
+        const up = new dom.window.Event('pointerup', { bubbles: true });
+        Object.defineProperty(up, 'pointerId', { value: 7 });
+        dom.window.dispatchEvent(up);
+      });
+      act(() => {
+        drag().dragging.onPointerMove(
+          pointerEvent({
+            pointerId: 7,
+            clientX: 40,
+            clientY: 120,
+            screenX: 40,
+            screenY: 120,
+          }),
+        );
+      });
+      assert.deepStrictEqual(actions, []);
+    } finally {
+      act(() => {
+        root.unmount();
+      });
+      dom.window.close();
+    }
+  });
 });

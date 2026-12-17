@@ -57,6 +57,46 @@ function uncShareRoot(rawPath: string): string | undefined {
   return undefined;
 }
 
+async function missingPathAllowedInBase(
+  resolvedPath: string,
+  baseFolder: string,
+): Promise<boolean> {
+  let baseReal: string;
+  try {
+    baseReal = await fs.promises.realpath(baseFolder);
+  } catch {
+    return false;
+  }
+  const baseKey = normalizePathKey(baseReal);
+  let probe = resolvedPath;
+  const tail: string[] = [];
+  for (;;) {
+    try {
+      const existingReal = await fs.promises.realpath(probe);
+      const candidate =
+        tail.length === 0
+          ? existingReal
+          : path.join(existingReal, ...tail.toReversed());
+      return (
+        !isDevicePath(candidate) &&
+        isWithinFolder(baseKey, normalizePathKey(candidate))
+      );
+    } catch {
+      try {
+        if ((await fs.promises.lstat(probe)).isSymbolicLink()) {
+          return false;
+        }
+      } catch {}
+      const parent = path.dirname(probe);
+      if (parent === probe) {
+        return false;
+      }
+      tail.push(path.basename(probe));
+      probe = parent;
+    }
+  }
+}
+
 async function resolveAllowedUploadPath(
   rawPath: string,
   policy: UploadPolicy | undefined,
@@ -99,7 +139,14 @@ async function resolveAllowedUploadPath(
   let targetReal: string;
   try {
     targetReal = await fs.promises.realpath(resolvedPath);
-  } catch {
+  } catch (error) {
+    if (
+      directlyApproved ||
+      (policy.baseFolder !== undefined &&
+        (await missingPathAllowedInBase(resolvedPath, policy.baseFolder)))
+    ) {
+      throw error;
+    }
     return undefined;
   }
   if (isDevicePath(targetReal)) {

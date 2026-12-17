@@ -178,14 +178,15 @@ class TextCursor {
       this.leave();
       this.field = field;
       field.style.setProperty('anchor-name', anchorName);
-      if (isArea(field)) {
-        this.moved.observe(field, {
-          attributes: true,
-          attributeFilter: ['style'],
-        });
-      } else {
+      if (!isArea(field)) {
         field.setAttribute(selectingAttribute, '');
       }
+      this.moved.observe(field, {
+        attributes: true,
+        attributeFilter: isArea(field)
+          ? ['style', 'readonly', 'disabled']
+          : ['type', 'readonly', 'disabled'],
+      });
       this.watched.observe(field);
       if (field.parentElement !== null) {
         this.moved.observe(field.parentElement, { childList: true });
@@ -220,7 +221,7 @@ class TextCursor {
 
   private draw(): void {
     const { field } = this;
-    if (field !== undefined && !field.isConnected) {
+    if (field !== undefined && (!field.isConnected || !isTextField(field))) {
       this.leave();
       return;
     }
