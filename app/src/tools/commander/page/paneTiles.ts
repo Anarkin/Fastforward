@@ -153,12 +153,12 @@ export function useTiles(
     ),
     thumbnailSize,
     tiled && shownList !== undefined && fillFrom !== undefined,
-    (item, made, pixelRatio) =>
+    (item, made, madeBox, pixelRatio) =>
       void actions.saveThumbnail(
         item.source,
         item.size,
         item.modified,
-        thumbnailSize,
+        madeBox,
         pixelRatio,
         made,
       ),

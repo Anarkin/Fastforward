@@ -38,6 +38,8 @@ interface Place {
   readonly clientY?: number;
   readonly relatedTarget?: EventTarget | null;
   readonly shiftKey?: boolean;
+  readonly ctrlKey?: boolean;
+  readonly metaKey?: boolean;
 }
 
 export const pane = (

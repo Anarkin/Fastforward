@@ -1,5 +1,5 @@
 import { followPointer } from '../../../lib/page/pointerFollow';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react';
 import { labelled, tip } from '../../../lib/page/tips';
 import { ToolIcon } from '../../../lib/page/icons';
 import { strings } from '../../../lib/shared/strings';
@@ -138,6 +138,7 @@ export function PanePointer({
           return;
         }
         if (boxed) {
+          item.pairsClick(undefined, 0);
           toggleMark();
         } else {
           itemEvents.onClick(event);
@@ -147,6 +148,8 @@ export function PanePointer({
       }
     },
   );
+
+  useLayoutEffect(() => () => sight.point(undefined), [sight]);
 
   useEffect(() => {
     const element = list.current;

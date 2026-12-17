@@ -69,16 +69,17 @@ function PackForm({ names }: { names: readonly string[] }) {
   const { commander } = strings;
   const ids = useId();
   const field = useRef<HTMLInputElement>(null);
+  const openState = useRef({ fresh, platform });
   useEffect(() => {
     const typed = field.current;
-    if (typed !== null && fresh) {
+    if (typed !== null && openState.current.fresh) {
       typed.focus();
-      const { start, end } = namedPart(typed.value, platform);
+      const { start, end } = namedPart(typed.value, openState.current.platform);
       typed.setSelectionRange(start, end);
     } else {
       typed?.focus();
     }
-  }, [platform, fresh]);
+  }, []);
   const there = useCommander((state) =>
     sides.some((side) =>
       archiveThere(
@@ -299,8 +300,8 @@ function PackForm({ names }: { names: readonly string[] }) {
 }
 
 export function PackPopup() {
-  const packing = useCommander((state) => state.packing !== undefined);
-  return packing ? <PackDialog /> : null;
+  const tab = useCommander((state) => state.packing?.tab);
+  return tab === undefined ? null : <PackDialog key={tab} />;
 }
 
 function PackDialog() {

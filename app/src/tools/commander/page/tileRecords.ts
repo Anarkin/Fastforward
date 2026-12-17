@@ -303,7 +303,12 @@ export function tileRowRecordOf({
         height: textHeight,
       });
     };
-    const extensionWidth = measured(look.extension);
+    const fit = (text: string, width: number) =>
+      measured(text) <= width
+        ? text
+        : fitted(runs, text, font, Math.max(0, width) * scale, spacing);
+    const extension = fit(look.extension, room);
+    const extensionWidth = measured(extension);
     const cut = measured(look.base) + extensionWidth > room;
     const base = !cut
       ? look.base
@@ -317,25 +322,27 @@ export function tileRowRecordOf({
     const nameInk = look.up
       ? inks.ink
       : tileLooks.nameInkOf(look.classes, look.nameClass, look.nameColor);
-    const baseWidth = cut ? Math.max(0, room - extensionWidth) : measured(base);
+    const baseWidth = measured(base);
     const nameLeft =
       left + tileLooks.padding + (room - baseWidth - extensionWidth) / 2;
     put(base, nameLeft, tileLooks.nameTop, nameInk, look.baseFound);
     put(
-      look.extension,
+      extension,
       nameLeft + baseWidth,
       tileLooks.nameTop,
       nameInk,
       look.extensionFound,
     );
-    const centered = (text: string, lineTop: number, ink: string) =>
+    const centered = (text: string, lineTop: number, ink: string) => {
+      const shown = fit(text, room);
       put(
-        text,
-        left + tileLooks.padding + (room - measured(text)) / 2,
+        shown,
+        left + tileLooks.padding + (room - measured(shown)) / 2,
         lineTop,
         ink,
         [],
       );
+    };
     centered(
       look.size,
       tileLooks.sizeTop,
@@ -346,7 +353,7 @@ export function tileRowRecordOf({
       index,
       key: look.key,
       name: `${look.base}${look.extension}`,
-      drawn: `${base}${look.extension}`,
+      drawn: `${base}${extension}`,
       size: look.size,
       date: look.date,
       classes: [...look.classes.split(' '), ...(isPointed ? ['pointed'] : [])],

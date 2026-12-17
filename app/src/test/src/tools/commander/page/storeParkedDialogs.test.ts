@@ -26,7 +26,7 @@ function sidesOf(
   store: StoreApi<CommanderState> = createCommanderStore(noop),
 ) {
   store.getState().receive({ type: 'show', tab });
-  store.getState().receive(withFiles(folder, 'a.txt', 'b.txt'));
+  store.getState().receive({ ...withFiles(folder, 'a.txt', 'b.txt'), tab });
   store.getState().receive({ ...listing('C:/other', tab), side: 'right' });
   return store;
 }
@@ -185,5 +185,43 @@ suite('Commander store keeping the dialogs of its tabs', () => {
     other.getState().receive({ ...listing('C:/other', '1'), side: 'right' });
     assert.strictEqual(other.getState().deleting, undefined);
     assert.strictEqual(other.getState().goingTo?.folder, 'C:/other');
+  });
+
+  test('preserves both tabs parked dialogs when switching directly between two tabs that open the same dialog slot', () => {
+    const store = sidesOf('1');
+    store.getState().askRename('left', 'a.txt');
+    store.getState().keepTyped('renaming', { value: 'tab1-name.txt' });
+    store.getState().askPack('left', ['a.txt']);
+    store.getState().keepPackForm({ archive: 'C:/other/tab1.zip' });
+
+    sidesOf('2', store);
+    store.getState().askRename('left', 'b.txt');
+    store.getState().keepTyped('renaming', { value: 'tab2-name.txt' });
+    store.getState().askPack('left', ['b.txt']);
+    store.getState().keepPackForm({ archive: 'C:/other/tab2.zip' });
+
+    store.getState().receive({ type: 'show', tab: '1' });
+    assert.strictEqual(store.getState().renaming?.tab, '1');
+    assert.strictEqual(store.getState().renaming?.name, 'a.txt');
+    assert.deepStrictEqual(store.getState().renaming?.typed, {
+      value: 'tab1-name.txt',
+    });
+    assert.strictEqual(store.getState().packing?.tab, '1');
+    assert.strictEqual(
+      store.getState().packing?.form?.archive,
+      'C:/other/tab1.zip',
+    );
+
+    store.getState().receive({ type: 'show', tab: '2' });
+    assert.strictEqual(store.getState().renaming?.tab, '2');
+    assert.strictEqual(store.getState().renaming?.name, 'b.txt');
+    assert.deepStrictEqual(store.getState().renaming?.typed, {
+      value: 'tab2-name.txt',
+    });
+    assert.strictEqual(store.getState().packing?.tab, '2');
+    assert.strictEqual(
+      store.getState().packing?.form?.archive,
+      'C:/other/tab2.zip',
+    );
   });
 });

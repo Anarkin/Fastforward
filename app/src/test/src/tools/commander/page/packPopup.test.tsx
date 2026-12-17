@@ -353,4 +353,32 @@ suite('Pack popup', () => {
       assert.deepStrictEqual([problem(), packable()], [undefined, true]);
     });
   });
+
+  test('keeps focus in the password field when typing the first character instead of yanking focus back to the archive input', async () => {
+    await packing(async ({ dom, field, type }) => {
+      const { commander } = strings;
+      const archiveInput = field(commander.packArchive);
+      const passwordInput = field(commander.packPassword);
+      assert.strictEqual(
+        dom.window.document.activeElement === archiveInput,
+        true,
+      );
+
+      await act(async () => {
+        passwordInput.focus();
+      });
+      assert.strictEqual(
+        dom.window.document.activeElement === passwordInput,
+        true,
+      );
+
+      await type(commander.packPassword, 's');
+      assert.strictEqual(
+        dom.window.document.activeElement === passwordInput,
+        true,
+      );
+      assert.strictEqual(passwordInput.value, 's');
+      assert.strictEqual(archiveInput.value, '/backup/code.zip');
+    });
+  });
 });

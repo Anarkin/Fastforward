@@ -24,7 +24,7 @@ export interface PaneItemProps {
   readonly row: Row;
   readonly index: number;
   readonly look: PaneLook;
-  readonly pairsClick: (key: string, count: number) => boolean;
+  readonly pairsClick: (key: string | undefined, count: number) => boolean;
   readonly onMenu: (
     key: string | undefined,
     at: { readonly x: number; readonly y: number },
@@ -100,8 +100,15 @@ export function paneItemOf(
         }
       }
       onSelect(row.key);
-      if (pairsClick(row.key, event.detail) && opens(row)) {
-        onOpen(row.key);
+      if (
+        marking === undefined &&
+        clicked(commanderKeymap.selectItem, event) !== undefined
+      ) {
+        if (pairsClick(row.key, event.detail) && opens(row)) {
+          onOpen(row.key);
+        }
+      } else {
+        pairsClick(undefined, 0);
       }
     },
     onContextMenu: (event: Pressed) => {

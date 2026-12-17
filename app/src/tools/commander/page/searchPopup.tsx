@@ -254,6 +254,6 @@ function SearchDialog() {
 }
 
 export function SearchPopup() {
-  const open = useCommander((state) => state.searching !== undefined);
-  return open ? <SearchDialog /> : null;
+  const tab = useCommander((state) => state.searching?.tab);
+  return tab === undefined ? null : <SearchDialog key={tab} />;
 }

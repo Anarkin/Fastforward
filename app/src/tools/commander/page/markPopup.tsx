@@ -120,6 +120,6 @@ function MarkDialog() {
 }
 
 export function MarkPopup() {
-  const open = useCommander((state) => state.markingPattern !== undefined);
-  return open ? <MarkDialog /> : null;
+  const tab = useCommander((state) => state.markingPattern?.tab);
+  return tab === undefined ? null : <MarkDialog key={tab} />;
 }

@@ -105,7 +105,7 @@ export function CommanderPopups() {
       <ChangeFilesView />
       {askingUpdate !== undefined && (
         <ConfirmPopup
-          key={askingUpdate.ask}
+          key={`update:${askingUpdate.ask}`}
           title={strings.commander.updateTitle}
           lines={strings.commander.updateLines(
             askingUpdate.name,
@@ -119,7 +119,7 @@ export function CommanderPopups() {
       )}
       {askingPassword !== undefined && (
         <PromptPopup
-          key={askingPassword.ask}
+          key={`password:${askingPassword.ask}`}
           {...passwordQuestion(askingPassword)}
           label={strings.commander.passwordLabel}
           confirm={strings.commander.passwordOpen}
@@ -135,6 +135,7 @@ export function CommanderPopups() {
       )}
       {makingFolder !== undefined && (
         <PromptPopup
+          key={`makingFolder:${makingFolder.tab}`}
           title={strings.commander.newFolderTitle}
           lines={strings.commander.newFolderLines(makingFolder.folder)}
           label={strings.commander.newFolderName}
@@ -148,6 +149,7 @@ export function CommanderPopups() {
       )}
       {makingFile !== undefined && (
         <PromptPopup
+          key={`makingFile:${makingFile.tab}`}
           title={strings.commander.newFileTitle}
           lines={strings.commander.newFolderLines(makingFile.folder)}
           label={strings.commander.newFolderName}
@@ -161,6 +163,7 @@ export function CommanderPopups() {
       )}
       {renaming !== undefined && renamed !== undefined && (
         <PromptPopup
+          key={`renaming:${renaming.tab}`}
           title={strings.commander.renameTitle}
           lines={strings.commander.itemLines(
             joinedPath(renaming.folder, renaming.name),
@@ -183,6 +186,7 @@ export function CommanderPopups() {
       )}
       {copyingAs !== undefined && suggested !== undefined && (
         <PromptPopup
+          key={`copyingAs:${copyingAs.tab}`}
           title={strings.commander.copyAsTitle}
           lines={
             transferQuestion(
@@ -206,6 +210,7 @@ export function CommanderPopups() {
       )}
       {goingTo !== undefined && (
         <PromptPopup
+          key={`goingTo:${goingTo.tab}`}
           title={strings.commander.goToTitle}
           label={strings.commander.goToField}
           confirm={strings.commander.goToConfirm}
@@ -220,6 +225,7 @@ export function CommanderPopups() {
       )}
       {transferring !== undefined && (
         <ConfirmPopup
+          key={`transferring:${transferring.tab}`}
           {...transferQuestion(
             transferring.names,
             transferring.folder,
@@ -240,6 +246,7 @@ export function CommanderPopups() {
       )}
       {deleting !== undefined && (
         <ConfirmPopup
+          key={`deleting:${deleting.tab}`}
           {...deleteQuestion(
             deleting.names,
             deleting.permanently,
@@ -254,6 +261,7 @@ export function CommanderPopups() {
       )}
       {noAccess !== undefined && (
         <ConfirmPopup
+          key={`noAccess:${noAccess.tab}`}
           title={strings.commander.noAccessTitle}
           lines={strings.commander.folderLines(noAccess.folder)}
           confirm={strings.confirm.ok}

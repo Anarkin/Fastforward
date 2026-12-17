@@ -61,7 +61,12 @@ export function settledDialogs(
     park: (parking: Parking, dialog: D) => void,
     targeted = false,
   ): D | undefined => {
-    const dialog = shown ?? parked;
+    let dialog = shown;
+    if (dialog !== undefined && dialog.tab !== view.tab) {
+      park(parkingOf(dialog.tab), dialog);
+      dialog = undefined;
+    }
+    dialog ??= parked;
     if (dialog === undefined) {
       return undefined;
     }

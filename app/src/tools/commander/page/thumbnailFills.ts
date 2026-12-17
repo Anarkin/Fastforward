@@ -70,7 +70,7 @@ export function useThumbnailFill<Item extends FillItem>(
   from: number,
   box: number,
   filling: boolean,
-  onMade: (item: Item, made: Blob, pixelRatio: number) => void,
+  onMade: (item: Item, made: Blob, box: number, pixelRatio: number) => void,
 ): void {
   const pixelRatio = usePixelRatio();
   const made = useRef(onMade);
@@ -104,7 +104,7 @@ export function useThumbnailFill<Item extends FillItem>(
                 true,
               );
               if (answer.made?.fresh === true) {
-                made.current(item, answer.made.image, pixelRatio);
+                made.current(item, answer.made.image, box, pixelRatio);
               }
               return answer.outcome ?? (answer.made ? 'made' : 'failed');
             }),

@@ -32,6 +32,7 @@ interface PaintedCall {
 function fakeRuns(tileHeight: number) {
   const paintedCalls: PaintedCall[] = [];
   const tileHeights: (number | undefined)[] = [];
+  const texts: string[] = [];
   let nextU = 0;
   const runs = {
     tileHeight,
@@ -42,6 +43,7 @@ function fakeRuns(tileHeight: number) {
       _offset?: number,
       height?: number,
     ) => {
+      texts.push(text);
       tileHeights.push(height);
       const u = nextU;
       const width = text.length * 8 + 4;
@@ -113,6 +115,7 @@ function fakeRuns(tileHeight: number) {
     runs: runs as unknown as RunAtlas,
     paintedCalls,
     tileHeights,
+    texts,
   };
 }
 
@@ -515,5 +518,109 @@ suite('Commander tile row records', () => {
           rect.color === packedOf(baseLooks.border),
       ),
     );
+  });
+
+  test('fits overflowing extension, size, and date within tile room and keeps truncated base flush with extension', () => {
+    const baseLooks = fakeLooks();
+    const narrowTileLooks: TileLooks = {
+      ...fakeTileLooks(),
+      width: 96,
+      padding: 8,
+    };
+    const room = narrowTileLooks.width - 2 * narrowTileLooks.padding;
+    const { runs, texts } = fakeRuns(narrowTileLooks.height);
+    const tile: ShownTile = {
+      index: 0,
+      picture: undefined,
+      pictureKind: 'none',
+      look: {
+        key: 'long-name.tar.gz.old.2026',
+        classes: 'commander-tile',
+        folder: false,
+        image: undefined,
+        up: false,
+        counting: false,
+        nameClass: 'path-part',
+        nameColor: undefined,
+        base: 'abcdefghijkl',
+        extension: '.tar.gz.old.2026',
+        size: '999,999,999,999 B',
+        date: '2026-12-17 20:45:00 +0100',
+        baseFound: [],
+        extensionFound: [],
+      },
+    };
+    const record = tileRowRecordOf({
+      tiles: [tile],
+      top: 0,
+      pointed: undefined,
+      looks: baseLooks,
+      tileLooks: narrowTileLooks,
+      view: fakeView(runs, 1),
+      sign: 'narrow',
+    });
+    const drawnTiles = tilesOf(record.tiles);
+    assert.ok(drawnTiles.length > 0);
+    for (const drawn of drawnTiles) {
+      assert.ok(
+        drawn.x + 2 >= narrowTileLooks.padding,
+        `expected text x=${drawn.x + 2} >= ${narrowTileLooks.padding}`,
+      );
+      assert.ok(
+        drawn.x + drawn.width - 2 <= narrowTileLooks.padding + room,
+        `expected text right=${drawn.x + drawn.width - 2} <= ${narrowTileLooks.padding + room}`,
+      );
+    }
+    assert.ok(
+      texts.every((text) => text.length * 8 <= room),
+      `expected every fitted text to fit within ${room}px: ${texts.join(', ')}`,
+    );
+
+    const { runs: runs2 } = fakeRuns(narrowTileLooks.height);
+    const tile2: ShownTile = {
+      index: 0,
+      picture: undefined,
+      pictureKind: 'none',
+      look: {
+        key: 'verylongfilename.ts',
+        classes: 'commander-tile',
+        folder: false,
+        image: undefined,
+        up: false,
+        counting: false,
+        nameClass: 'path-part',
+        nameColor: undefined,
+        base: 'verylongfilename',
+        extension: '.ts',
+        size: '1 B',
+        date: 'today',
+        baseFound: [],
+        extensionFound: [],
+      },
+    };
+    const wideGapTileLooks: TileLooks = {
+      ...fakeTileLooks(),
+      width: 92,
+      padding: 8,
+    };
+    const record2 = tileRowRecordOf({
+      tiles: [tile2],
+      top: 0,
+      pointed: undefined,
+      looks: baseLooks,
+      tileLooks: wideGapTileLooks,
+      view: fakeView(runs2, 1),
+      sign: 'flush',
+    });
+    const nameRuns = tilesOf(record2.tiles).filter(
+      (drawn) => drawn.y === wideGapTileLooks.nameTop,
+    );
+    assert.ok(nameRuns.length >= 2);
+    for (let at = 1; at < nameRuns.length; at++) {
+      const prev = nameRuns[at - 1];
+      const next = nameRuns[at];
+      assert.ok(prev !== undefined && next !== undefined);
+      assert.strictEqual(next.x + 2, prev.x + prev.width - 2);
+    }
   });
 });

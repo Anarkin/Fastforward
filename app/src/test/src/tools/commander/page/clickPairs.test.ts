@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { clickPairs } from '../../../../../tools/commander/page/clickPairs';
 
-const paired = (clicks: readonly (readonly [string, number])[]) => {
+const paired = (clicks: readonly (readonly [string | undefined, number])[]) => {
   const pairs = clickPairs();
   return clicks.map(([key, count]) => pairs(key, count));
 };
@@ -60,6 +60,17 @@ suite('Click pairs', () => {
         ['src', 0],
       ]),
       [false, false],
+    );
+  });
+
+  test('clears unpaired click state when reset with undefined', () => {
+    assert.deepStrictEqual(
+      paired([
+        ['src', 1],
+        [undefined, 0],
+        ['src', 2],
+      ]),
+      [false, false, false],
     );
   });
 });

@@ -368,16 +368,6 @@ export function Pane({
   const renderList = (drawn: RowsDrawn) =>
     line !== undefined && (
       <>
-        <PanePointer
-          list={list}
-          locate={locate}
-          sight={sight}
-          marksRepositories={!tiled}
-          itemOf={(index) => {
-            const row = rows[index];
-            return row === undefined ? undefined : itemOf(row, index);
-          }}
-        />
         <PaneCanvas
           list={list}
           drawn={drawn}
@@ -416,6 +406,16 @@ export function Pane({
                 }
               : undefined
           }
+        />
+        <PanePointer
+          list={list}
+          locate={locate}
+          sight={sight}
+          marksRepositories={!tiled}
+          itemOf={(index) => {
+            const row = rows[index];
+            return row === undefined ? undefined : itemOf(row, index);
+          }}
         />
       </>
     );
