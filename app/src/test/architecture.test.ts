@@ -8,7 +8,11 @@ import { shortcutEntries } from '../shell/page/toolShortcuts';
 import { defaultSettings } from './helpers/fixtures';
 import { programsOfSuffixes } from './helpers/programs';
 import { componentStates } from './helpers/componentStates';
-import { seededFromStore, statesIn } from './helpers/stateScan';
+import {
+  broadStoreReads,
+  seededFromStore,
+  statesIn,
+} from './helpers/stateScan';
 import {
   source,
   appFolder,
@@ -65,6 +69,11 @@ function partialsOf(folder: string): string[] {
     ...read(`${folder}/style.css`).matchAll(/^@import '\.\/([^']+)';$/gm),
   ].map(([, partial]) => `${folder}/${partial}`);
 }
+
+const storeHookNames = [
+  'Shell',
+  ...tools.map((tool) => `${tool.charAt(0).toUpperCase()}${tool.slice(1)}`),
+];
 
 suite('Architecture', () => {
   test('holds in a component, by useState or useReducer, only a state helpers/componentStates.ts lists, a state a tab shown again may lose, as everything that outlives the component lives in the store, so a state added later is weighed before it lands', () => {
@@ -485,6 +494,74 @@ suite('Architecture', () => {
           ({ file, stores }) =>
             stores > 1 ||
             !/^(?:shell|tools\/[^/]+)\/page\/store\.ts$/.test(file),
+        ),
+      [],
+    );
+  });
+
+  test('keeps every posting action of a tab tool in its store rather than calling post directly from its components', () => {
+    assert.deepStrictEqual(
+      tools.flatMap((tool) =>
+        sourceFiles
+          .filter(
+            (file) =>
+              file.startsWith(`tools/${tool}/page/`) && file.endsWith('.tsx'),
+          )
+          .filter((file) => /\bpost\s*\(/.test(read(file))),
+      ),
+      [],
+    );
+  });
+
+  test('subscribes to stores through a selector returning a narrow value rather than the whole store or a fresh literal object or array', () => {
+    const broad = [
+      'useGit()',
+      'useGit((state) => state)',
+      'useGit(($s) => $s)',
+      'useGit((state) => { return state; })',
+      'useStore(store)',
+      'useStore(useGitStore())',
+      'useStore(\n  useGitStore(),\n)',
+      'useStore(props.store)',
+      'useStore<State>(store)',
+      'useStore(store, (s) => s)',
+      'useOverlayState(store)',
+      'useOverlayState(store, (s) => ({ a: s.phase }))',
+      'useViewer((state) => ({ a: state.tab }))',
+      'useViewer((s) => { return { a: s.tab }; })',
+      'useDiff((s) => { return [s.tab]; })',
+      'useGit<Foo>((s) => ({ a: s.tab }))',
+      'useSettings(({ listed }) => ({ listed }))',
+      'useDiff((state) => [state.tab])',
+    ];
+    const narrow = [
+      'useGit((state) => state.tab)',
+      'useViewerActions()',
+      'useStore(store, (state) => state.tab)',
+      'useOverlayState(store, (state) => state.phase)',
+      'useGit((s) => s.items.some((x) => [1, 2].includes(x)))',
+    ];
+    assert.deepStrictEqual(
+      broad.filter(
+        (sample) => broadStoreReads(sample, storeHookNames).length === 0,
+      ),
+      [],
+    );
+    assert.deepStrictEqual(
+      narrow.flatMap((sample) => broadStoreReads(sample, storeHookNames)),
+      [],
+    );
+    assert.deepStrictEqual(
+      sourceFiles
+        .filter((file) =>
+          /^(?:lib|shell|tools\/[^/]+|components\/[^/]+)\/page\/.+\.tsx?$/.test(
+            file,
+          ),
+        )
+        .flatMap((file) =>
+          broadStoreReads(read(file), storeHookNames).map(
+            (found) => `${file}: ${found}`,
+          ),
         ),
       [],
     );

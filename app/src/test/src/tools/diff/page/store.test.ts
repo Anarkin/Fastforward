@@ -75,6 +75,7 @@ suite('Diff store', () => {
     state().changeIgnoreWhitespace(false);
     state().changeDiffLayout('inline');
     state().loadTexts([{ path: 'a.txt', side: 'old', blob: 'a' }]);
+    state().refresh();
     assert.deepStrictEqual(
       [state().showEntireFile, state().ignoreWhitespace, state().diffLayout],
       [true, false, 'inline'],
@@ -87,6 +88,7 @@ suite('Diff store', () => {
         type: 'loadTexts',
         requests: [{ path: 'a.txt', side: 'old', blob: 'a' }],
       },
+      { type: 'refresh' },
     ]);
   });
 

@@ -10,6 +10,19 @@ import {
 } from '../../../../../tools/settings/page/paths';
 import { sides } from '../../../../../tools/settings/page/values';
 import { defaultSettings } from '../../../../helpers/fixtures';
+import { read, sourceFiles } from '../../../../helpers/sourceGraph';
+
+function namedSettingPaths(text: string, paths: ReadonlySet<string>): string[] {
+  const withoutImports = text.replaceAll(/^import\b[\s\S]*?;\s*$/gm, '');
+  return [
+    ...new Set(
+      Array.from(
+        withoutImports.matchAll(/'([^'\\\n]+)'|"([^"\\\n]+)"|`([^`\\\n$]+)`/g),
+        ([, single, double, backtick]) => single ?? double ?? backtick ?? '',
+      ).filter((literal) => paths.has(literal)),
+    ),
+  ];
+}
 
 const defaults = defaultSettings();
 
@@ -68,5 +81,35 @@ suite('Paths of the settings', () => {
         assert.strictEqual(own.length, 1, row);
       }
     }
+  });
+
+  test('draw every setting from its shape alone without branching on any setting path in the settings page, so a setting added to settings.json and its schema is editable automatically', () => {
+    const known = new Set(
+      leaves.flatMap(({ path }) => [path, rowPathOf(path)]),
+    );
+    assert.deepStrictEqual(
+      [
+        "if (path === 'theme') return null;",
+        'const k = "fonts.size";',
+        'const pair = `colors.{light|dark}.focus`;',
+        "import { foo } from './theme';",
+        "import {\n  foo,\n} from 'theme';",
+        "if (shape.kind === 'color') return null;",
+      ].map((sample) => namedSettingPaths(sample, known)),
+      [['theme'], ['fonts.size'], ['colors.{light|dark}.focus'], [], [], []],
+    );
+    assert.deepStrictEqual(
+      sourceFiles
+        .filter(
+          (file) =>
+            file.startsWith('tools/settings/page/') && /\.tsx?$/.test(file),
+        )
+        .flatMap((file) =>
+          namedSettingPaths(read(file), known).map(
+            (setting) => `${file}: ${setting}`,
+          ),
+        ),
+      [],
+    );
   });
 });

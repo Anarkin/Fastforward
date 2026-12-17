@@ -178,6 +178,7 @@ export function createDiffStore(
           side,
           ...(rev !== undefined && { rev }),
         }),
+      refresh: () => post({ type: 'refresh' }),
       focusOf: (tab) => get().focuses.get(tab),
       keepFocus: (tab, focus) =>
         set((state) => ({ focuses: withRecent(state.focuses, tab, focus) })),

@@ -5,7 +5,7 @@ import { paintedImageRoute } from '../../../../../tools/paint/shared/images';
 import { blankBytes, blankOf, harness, pngBytes } from './paintToolFixtures';
 
 suite('PaintTool new tabs', () => {
-  test('opens a new tab on a blank image named by the date and time, marked unsaved as a capture is until saved into saveFolder', async () => {
+  test('opens a new tab on a blank image named by the date and time, marked unsaved as a capture is until saved into saveFolder, deferring its size until the page measures the stage room left by bars and handles', async () => {
     const saveFolder = path.resolve('/downloads');
     const h = harness({ saveFolder });
 

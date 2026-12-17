@@ -27,6 +27,7 @@ export interface CompareActions extends DiffActions {
   readonly receive: (message: DiffToWebview) => void;
   readonly loadTexts: (requests: readonly TextRequest[]) => void;
   readonly chooseVersion: (side: ComparedSide, rev: string | undefined) => void;
+  readonly refresh: () => void;
   readonly focusOf: (tab: string) => KeptFocus | undefined;
   readonly keepFocus: (tab: string, focus: KeptFocus | undefined) => void;
   readonly keepTabs: () => void;

@@ -217,7 +217,7 @@ suite('PDF documents', () => {
     );
   });
 
-  test('hands PDF.js a range of the file read whole', async () => {
+  test('hands PDF.js a range of the file read whole through a custom PDFDataRangeTransport, since PDF.js only issues range requests automatically over HTTP', async () => {
     answering(() =>
       Promise.resolve(new Response(new Uint8Array(4), { status: 206 })),
     );

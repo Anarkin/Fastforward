@@ -63,3 +63,89 @@ export function seededFromStore(text: string): string[] {
     return reads.test(argumentAt(text, open)) ? [match[1] ?? '?'] : [];
   });
 }
+
+function splitArguments(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    const char = text[at];
+    if (char === '(' || char === '[' || char === '{') {
+      depth += 1;
+    } else if (char === ')' || char === ']' || char === '}') {
+      depth -= 1;
+    } else if (char === ',' && depth === 0) {
+      parts.push(text.slice(start, at).trim());
+      start = at + 1;
+    }
+  }
+  const last = text.slice(start).trim();
+  if (last !== '') {
+    parts.push(last);
+  }
+  return parts;
+}
+
+function topLevelArrow(text: string): number {
+  let depth = 0;
+  for (let at = 0; at < text.length - 1; at += 1) {
+    const char = text[at];
+    if (char === '(' || char === '[' || char === '{') {
+      depth += 1;
+    } else if (char === ')' || char === ']' || char === '}') {
+      depth -= 1;
+    } else if (depth === 0 && char === '=' && text[at + 1] === '>') {
+      return at;
+    }
+  }
+  return -1;
+}
+
+function selectorIsBroad(selector: string): boolean {
+  const arrow = topLevelArrow(selector);
+  if (arrow === -1) {
+    return false;
+  }
+  const params = selector.slice(0, arrow).trim();
+  const body = selector.slice(arrow + 2).trim();
+  if (/^(?:\(\s*\{|\[|\{\s*return\s*(?:\{|\[))/.test(body)) {
+    return true;
+  }
+  const param = /^(?:\(\s*)?([A-Za-z_$][\w$]*)(?:\s*:[^)]*)?\s*\)?$/.exec(
+    params,
+  )?.[1];
+  if (param === undefined) {
+    return false;
+  }
+  const escaped = param.replaceAll('$', '\\$');
+  const identity = new RegExp(
+    String.raw`^(?:${escaped}|\{\s*return\s+${escaped}\s*;?\s*\})$`,
+  );
+  return identity.test(body);
+}
+
+export function broadStoreReads(
+  text: string,
+  storeHooks: readonly string[],
+  twoArgHooks: readonly string[] = ['Store', 'OverlayState'],
+): string[] {
+  const twoArg = new Set(twoArgHooks);
+  const calls = new RegExp(
+    String.raw`\buse(${[...twoArgHooks, ...storeHooks].join('|')})(?:<[^(]*>)?\(`,
+    'g',
+  );
+  const found: string[] = [];
+  for (const call of text.matchAll(calls)) {
+    const hook = call[1] ?? '';
+    const open = call.index + call[0].length - 1;
+    const rawArgs = argumentAt(text, open);
+    const args = splitArguments(rawArgs);
+    const broad = twoArg.has(hook)
+      ? args.length < 2 || selectorIsBroad(args[1] ?? '')
+      : args.length < 1 || selectorIsBroad(args[0] ?? '');
+    if (broad) {
+      found.push(`${call[0]}${rawArgs.trim().replace(/\s+/g, ' ')})`);
+    }
+  }
+  return found;
+}

@@ -80,6 +80,7 @@ export interface ViewerActions {
   readonly chooseVersion: (rev: string | undefined) => void;
   readonly editTabSizeSource: () => void;
   readonly compareVersions: () => void;
+  readonly refresh: () => void;
   readonly selectAll: () => void;
   readonly copyWhole: (as: CopiedAs, encoding: TextEncoding) => void;
   readonly editViewed: (

@@ -65,4 +65,12 @@ suite('Viewer store versions', () => {
     store.getState().compareVersions();
     assert.deepStrictEqual(posted, [{ type: 'compareVersions', tab: '1' }]);
   });
+
+  test('asks the main process to refresh the tab shown, and nothing while no tab shows', () => {
+    const { posted, store } = viewerStore();
+    store.getState().refresh();
+    store.getState().receive({ type: 'show', tab: '1', file: '/work/a.txt' });
+    store.getState().refresh();
+    assert.deepStrictEqual(posted, [{ type: 'refresh', tab: '1' }]);
+  });
 });

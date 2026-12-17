@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { read, sourceFiles } from './helpers/sourceGraph';
+import { reachedFrom, read, sourceFiles } from './helpers/sourceGraph';
 
 const codeFiles = sourceFiles.filter((file) => /\.tsx?$/.test(file));
 
@@ -256,6 +256,107 @@ suite('Capabilities', () => {
         (face) => !/font-feature-settings:\s*'tnum';/.test(face),
       ),
       [],
+    );
+  });
+
+  test('opens windows only in browserWindow and captureHost, each sandboxed with contextIsolation, nodeIntegration off and window-open denied, and isolates display-capture permissions to the capture session partition so main windows stay locked down', () => {
+    const windowMakers = ['boot/browserWindow.ts', 'boot/captureHost.ts'];
+    heldBy(/\bnew BrowserWindow\(/, windowMakers);
+    for (const file of windowMakers) {
+      const text = read(file);
+      assert.match(text, /\bsandbox:\s*true\b/, file);
+      assert.match(text, /\bcontextIsolation:\s*true\b/, file);
+      assert.match(text, /\bnodeIntegration:\s*false\b/, file);
+      assert.match(text, /\.setWindowOpenHandler\(/, file);
+      assert.match(text, /\baction:\s*'deny'/, file);
+      assert.doesNotMatch(text, /\baction:\s*['"]allow['"]/, file);
+      assert.ok(
+        /\bkeepOnAppPage\(/.test(text) ||
+          (text.includes("'will-navigate'") &&
+            text.includes("'will-redirect'")),
+        file,
+      );
+    }
+    assert.match(read('boot/browserWindow.ts'), /\blockDown\(/);
+    heldBy(/fromPartition\(/, ['boot/captureHost.ts']);
+    heldBy(/setDisplayMediaRequestHandler\(/, ['boot/captureHost.ts']);
+    heldBy(/setPermission(?:Request|Check)Handler\(/, [
+      'boot/captureHost.ts',
+      'boot/lockDown.ts',
+    ]);
+    heldBy(/\bwindow\.open\(/, ['tools/canvas/page/links.ts']);
+  });
+
+  test('embeds no iframe anywhere in the pages of the app, running PDF.js directly in the page over a custom range transport instead', () => {
+    heldBy(/<iframe\b|createElement\(\s*['"]iframe['"]/i, []);
+    assert.deepStrictEqual(
+      sourceFiles.filter(
+        (file) => file.endsWith('.html') && /<iframe\b/i.test(read(file)),
+      ),
+      [],
+    );
+  });
+
+  test('runs Windows message loops, COM/OLE initialization, global hotkeys and shell menus only on dedicated worker threads unreachable from main and invokes window moves, synthetic input and Windows directory reads asynchronously off the main thread, because main-thread koffi runs on its own stack where V8 aborts on any JS exception', () => {
+    const workerOnlyNative = [
+      'tools/capture/main/hotkeyWorker.ts',
+      'tools/commander/main/shellMenuWorker.ts',
+      'tools/commander/main/windowsCloudFilesIn.ts',
+      'tools/commander/main/windowsComIn.ts',
+      'tools/commander/main/windowsShellMenu.ts',
+    ];
+    heldBy(
+      /\b(?:CoInitialize(?:Ex)?|OleInitialize|GetMessageW|PeekMessageW|DispatchMessageW|RegisterHotKey|TrackPopupMenuEx)\b/,
+      workerOnlyNative,
+    );
+    heldBy(/\bNtQueryDirectoryFile\b/, [
+      'tools/commander/main/windowsDirectory.ts',
+    ]);
+    const workerDirectoryReaders = [
+      'tools/commander/main/searchReaders.ts',
+      'tools/commander/main/sizeReaders.ts',
+    ];
+    heldBy(/\bqueryDirectorySignature\b/, [
+      ...workerDirectoryReaders,
+      'tools/commander/main/windowsDirectory.ts',
+      'tools/commander/main/windowsFileSystem.ts',
+    ]);
+    const mainThread = reachedFrom(['boot/main.ts']);
+    assert.deepStrictEqual(
+      [...workerOnlyNative, ...workerDirectoryReaders].filter((file) =>
+        mainThread.has(file),
+      ),
+      [],
+    );
+    heldBy(/\bSetWindowPos\(/, ['boot/windowsPixels.ts']);
+    heldBy(/\bSendInput\(/, ['tools/awake/main/windows.ts']);
+    heldBy(/\bCGEventPost\(/, ['tools/awake/main/mac.ts']);
+    const asyncMainCalls = [
+      ['boot/windowsPixels.ts', 'setWindowPos'],
+      ['tools/awake/main/windows.ts', 'sendInput'],
+      ['tools/awake/main/mac.ts', 'postEvent'],
+      ['tools/commander/main/windowsFileSystem.ts', 'queryDirectory'],
+    ] as const;
+    for (const [file, binding] of asyncMainCalls) {
+      const text = read(file);
+      assert.match(text, new RegExp(`\\bcalled\\(\\s*${binding}\\b`), file);
+      assert.doesNotMatch(
+        text,
+        new RegExp(`(?<!\\.)\\b${binding}\\s*\\(`),
+        file,
+      );
+    }
+  });
+
+  test('reads pixels back with getImageData in Paint only from an offscreen scratch or export canvas in render.ts, never from the live stage canvas, as repeated readbacks move a Chromium canvas off the GPU and alter its stroke antialiasing', () => {
+    heldBy(/\.getImageData\(/, [
+      'components/cells/page/listLooks.ts',
+      'tools/commander/page/imageResizeCore.ts',
+      'tools/paint/page/render.ts',
+    ]);
+    assert.match(
+      read('tools/paint/page/render.ts'),
+      /getContext\('2d',\s*\{\s*willReadFrequently:\s*true\s*\}\)/,
     );
   });
 });

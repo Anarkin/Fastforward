@@ -34,15 +34,7 @@ export function ViewerTool({
 
   const shown = active && tab !== undefined;
   useBinding(viewerKeymap.selectAll, () => store.getState().selectAll(), shown);
-  useBinding(
-    viewerKeymap.refresh,
-    () => {
-      if (tab !== undefined) {
-        post({ type: 'refresh', tab });
-      }
-    },
-    shown,
-  );
+  useBinding(viewerKeymap.refresh, () => store.getState().refresh(), shown);
   useBinding(
     viewerKeymap.closeViewer,
     () => {

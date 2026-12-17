@@ -359,6 +359,12 @@ export function createViewerStore(
           post({ type: 'compareVersions', tab });
         }
       },
+      refresh: () => {
+        const { tab } = get();
+        if (tab !== undefined) {
+          post({ type: 'refresh', tab });
+        }
+      },
       editViewed: (tab, at, encoding) =>
         post({
           type: 'editViewed',
