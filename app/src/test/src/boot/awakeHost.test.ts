@@ -136,4 +136,62 @@ suite('Awake host wiring', () => {
     }
     assert.deepStrictEqual(heard, names);
   });
+
+  test('wires macOS fast user switching events only on darwin and forwards initial lock checks', async () => {
+    const macMonitor = new EventEmitter();
+    const macEvents = powerEventsOf(macMonitor, 'darwin');
+    const seen: string[] = [];
+    assert.ok(macEvents.onResign);
+    assert.ok(macEvents.onBecomeActive);
+    const stopResign = macEvents.onResign(() => seen.push('resign'));
+    const stopActive = macEvents.onBecomeActive(() => seen.push('active'));
+    macMonitor.emit('user-did-resign-active');
+    macMonitor.emit('user-did-become-active');
+    assert.deepStrictEqual(seen, ['resign', 'active']);
+    stopResign();
+    stopActive();
+    macMonitor.emit('user-did-resign-active');
+    assert.deepStrictEqual(seen, ['resign', 'active']);
+
+    const winEvents = powerEventsOf(new EventEmitter(), 'win32');
+    assert.strictEqual(winEvents.onResign, undefined);
+    assert.strictEqual(winEvents.onBecomeActive, undefined);
+
+    const base = defaultSettings();
+    const settings = new UserSettings({
+      ...base,
+      tools: {
+        ...base.tools,
+        awake: { ...base.tools.awake, enabled: true },
+      },
+    });
+    const { log } = recordingLog();
+    let locked = true;
+    let nudged = 0;
+    const timers: (() => void)[] = [];
+    const host = fakeSystem(true);
+    const tool = awakeToolOf({
+      log,
+      userSettings: settings,
+      platform: 'win32',
+      system: { ...host.system, isLocked: () => locked },
+      nudgeFor: () => () => {
+        nudged += 1;
+        return Promise.resolve(true);
+      },
+      timer: (run) => {
+        timers.push(run);
+        return () => {};
+      },
+    });
+    tool.start();
+    timers.shift()?.();
+    await Promise.resolve();
+    assert.strictEqual(nudged, 0);
+    locked = false;
+    timers.shift()?.();
+    await Promise.resolve();
+    assert.strictEqual(nudged, 1);
+    tool.quit();
+  });
 });

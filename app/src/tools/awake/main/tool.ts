@@ -16,11 +16,14 @@ export interface PowerEvents {
   readonly onResume: (listener: () => void) => () => void;
   readonly onLock: (listener: () => void) => () => void;
   readonly onUnlock: (listener: () => void) => () => void;
+  readonly onResign?: (listener: () => void) => () => void;
+  readonly onBecomeActive?: (listener: () => void) => () => void;
 }
 
 export interface AwakeAccess {
   readonly enabled: () => boolean;
   readonly idleSeconds: () => number;
+  readonly isLocked?: () => boolean;
   readonly nudge: (() => Promise<boolean>) | undefined;
   readonly hasPermission?: () => boolean;
   readonly requestPermission?: () => boolean;
@@ -37,6 +40,8 @@ export class AwakeTool implements BackgroundTool {
   private suspended = false;
   private idleOnWaking: number | undefined;
   private locked = false;
+  private resigned = false;
+  private pendingPrompt = false;
   private inFlight = false;
   private failing = false;
   private toldPermission = false;
@@ -60,6 +65,7 @@ export class AwakeTool implements BackgroundTool {
       this.stopPower.push(
         power.onSuspend(() => {
           this.suspended = true;
+          this.idleOnWaking = undefined;
           this.run += 1;
           this.updateTimer();
         }),
@@ -75,9 +81,30 @@ export class AwakeTool implements BackgroundTool {
         }),
         power.onUnlock(() => {
           this.locked = false;
+          this.idleOnWaking = undefined;
+          this.flushPendingPrompt();
           this.updateTimer();
         }),
       );
+      if (power.onResign !== undefined) {
+        this.stopPower.push(
+          power.onResign(() => {
+            this.resigned = true;
+            this.run += 1;
+            this.updateTimer();
+          }),
+        );
+      }
+      if (power.onBecomeActive !== undefined) {
+        this.stopPower.push(
+          power.onBecomeActive(() => {
+            this.resigned = false;
+            this.idleOnWaking = undefined;
+            this.flushPendingPrompt();
+            this.updateTimer();
+          }),
+        );
+      }
     }
     this.applyEnabled();
   }
@@ -105,6 +132,8 @@ export class AwakeTool implements BackgroundTool {
       this.active = false;
       this.failing = false;
       this.toldPermission = false;
+      this.pendingPrompt = false;
+      this.idleOnWaking = undefined;
       this.run += 1;
       this.clearTimer();
       return;
@@ -113,9 +142,35 @@ export class AwakeTool implements BackgroundTool {
     this.active = true;
     if (turnedOn) {
       this.failing = false;
-      this.checkPermission(true);
+      if (this.isUnavailableForPrompt()) {
+        this.pendingPrompt = true;
+      } else {
+        this.pendingPrompt = false;
+        this.checkPermission(true);
+      }
     }
     this.updateTimer();
+  }
+
+  private isUnavailableForPrompt(): boolean {
+    return (
+      this.suspended ||
+      this.locked ||
+      this.resigned ||
+      this.access.isLocked?.() === true
+    );
+  }
+
+  private flushPendingPrompt(): void {
+    if (
+      !this.stopped &&
+      this.active &&
+      this.pendingPrompt &&
+      !this.isUnavailableForPrompt()
+    ) {
+      this.pendingPrompt = false;
+      this.checkPermission(true);
+    }
   }
 
   private checkPermission(prompt: boolean): boolean {
@@ -156,7 +211,8 @@ export class AwakeTool implements BackgroundTool {
       !this.started ||
       !this.active ||
       this.suspended ||
-      this.locked
+      this.locked ||
+      this.resigned
     ) {
       this.clearTimer();
       return;
@@ -179,11 +235,19 @@ export class AwakeTool implements BackgroundTool {
       !this.active ||
       this.suspended ||
       this.locked ||
+      this.resigned ||
       this.inFlight
     ) {
       return;
     }
-    if (!this.checkPermission(false)) {
+    if (this.access.isLocked?.() === true) {
+      this.failing = false;
+      this.updateTimer();
+      return;
+    }
+    const prompt = this.pendingPrompt;
+    this.pendingPrompt = false;
+    if (!this.checkPermission(prompt)) {
       this.updateTimer();
       return;
     }
@@ -205,7 +269,8 @@ export class AwakeTool implements BackgroundTool {
         this.stopped ||
         !this.active ||
         this.suspended ||
-        this.locked
+        this.locked ||
+        this.resigned
       ) {
         return;
       }
@@ -221,7 +286,8 @@ export class AwakeTool implements BackgroundTool {
         this.stopped ||
         !this.active ||
         this.suspended ||
-        this.locked
+        this.locked ||
+        this.resigned
       ) {
         return;
       }

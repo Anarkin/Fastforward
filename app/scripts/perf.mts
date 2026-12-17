@@ -3,7 +3,15 @@ import { spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { parseRunArgs, runOrder, variantName } from './perfRuns.mts';
+import {
+  buildFolder,
+  cachedBuildArtifacts,
+  cleanRoundTraces,
+  currentVariant,
+  parseRunArgs,
+  runOrder,
+  variantName,
+} from './perfRuns.mts';
 import { summaryTable, type Ran } from './perfSummary.mts';
 import {
   isSaved,
@@ -13,12 +21,8 @@ import {
 
 const app = path.resolve(import.meta.dirname, '..');
 const builds = path.join(app, 'perf-build');
-const current = 'current';
-const sevenZip = path.join(
-  'build',
-  '7zip',
-  `${process.platform}-${process.arch}`,
-);
+const current = currentVariant;
+const cachedArtifacts = cachedBuildArtifacts(process.platform, process.arch);
 
 function run(
   command: string,
@@ -82,7 +86,10 @@ function checkOut(ref: string, into: string): void {
 }
 
 function build(name: string, ref: string | undefined): void {
-  const into = path.join(builds, name);
+  if (ref !== undefined) {
+    git(['rev-parse', '--verify', '--quiet', `${ref}^{tree}`]);
+  }
+  const into = buildFolder(builds, name);
   fs.rmSync(into, { recursive: true, force: true });
   fs.mkdirSync(into, { recursive: true });
   if (ref === undefined) {
@@ -90,10 +97,11 @@ function build(name: string, ref: string | undefined): void {
   } else {
     checkOut(ref, into);
   }
-  if (fs.existsSync(path.join(app, sevenZip))) {
-    fs.cpSync(path.join(app, sevenZip), path.join(into, sevenZip), {
-      recursive: true,
-    });
+  for (const relative of cachedArtifacts) {
+    const from = path.join(app, relative);
+    if (fs.existsSync(from)) {
+      fs.cpSync(from, path.join(into, relative), { recursive: true });
+    }
   }
   console.log(
     `Building ${ref ?? 'the working tree'} for production into ${into}.`,
@@ -187,11 +195,7 @@ for (const [index, { variant, round }] of order.entries()) {
   }
   ran.push(...saved(folder).map(({ result }) => ({ variant, result })));
   if (round < runs) {
-    for (const file of fs.readdirSync(folder)) {
-      if (file.endsWith('.trace.json')) {
-        fs.rmSync(path.join(folder, file));
-      }
-    }
+    cleanRoundTraces(folder);
   }
 }
 

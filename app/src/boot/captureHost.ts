@@ -703,7 +703,15 @@ export function captureToolOf({
     },
     openOverlay,
     saveFolder: () => userSaveFolder(userSettings),
-    otherFolders: () => [app.getPath('downloads'), app.getPath('temp')],
+    otherFolders: () => {
+      const folders: string[] = [];
+      for (const name of ['downloads', 'temp'] as const) {
+        try {
+          folders.push(app.getPath(name));
+        } catch {}
+      }
+      return folders;
+    },
     saveFile: async (file, bytes) =>
       saveFile(
         file,

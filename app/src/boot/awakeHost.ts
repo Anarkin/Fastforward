@@ -10,7 +10,10 @@ interface PowerMonitor {
   off(event: string, listener: () => void): unknown;
 }
 
-export function powerEventsOf(monitor: PowerMonitor): PowerEvents {
+export function powerEventsOf(
+  monitor: PowerMonitor,
+  platform: NodeJS.Platform = process.platform,
+): PowerEvents {
   const heard = (event: string) => (listener: () => void) => {
     monitor.on(event, listener);
     return () => void monitor.off(event, listener);
@@ -20,11 +23,16 @@ export function powerEventsOf(monitor: PowerMonitor): PowerEvents {
     onResume: heard('resume'),
     onLock: heard('lock-screen'),
     onUnlock: heard('unlock-screen'),
+    ...(platform === 'darwin' && {
+      onResign: heard('user-did-resign-active'),
+      onBecomeActive: heard('user-did-become-active'),
+    }),
   };
 }
 
 export interface AwakeSystem {
   readonly idleSeconds: () => number;
+  readonly isLocked?: () => boolean;
   readonly power: PowerEvents;
   readonly isTrustedAccessibilityClient: (prompt: boolean) => boolean;
 }
@@ -59,9 +67,11 @@ export function awakeToolOf({
   readonly timer?: Timer;
 }): AwakeTool {
   const supported = platform === 'win32' || platform === 'darwin';
+  const { isLocked } = system;
   return new AwakeTool({
     enabled: () => userSettings.settings.tools.awake.enabled,
     idleSeconds: () => system.idleSeconds(),
+    ...(isLocked !== undefined && { isLocked: () => isLocked() }),
     nudge: supported ? nudgeFor(platform) : undefined,
     ...(platform === 'darwin' && {
       hasPermission: () => system.isTrustedAccessibilityClient(false),

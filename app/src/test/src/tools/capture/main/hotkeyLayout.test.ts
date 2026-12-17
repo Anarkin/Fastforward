@@ -130,4 +130,44 @@ suite('Windows hotkey layout resolution', () => {
       { modifiers: winModControl, vk: 0xbd },
     );
   });
+
+  test('prefers main keyboard keys over numpad operator virtual keys for punctuation shortcuts', () => {
+    const minus = '-'.charCodeAt(0);
+    const slash = '/'.charCodeAt(0);
+    const star = '*'.charCodeAt(0);
+    const parsedMinus = windowsHotkeyOf('Ctrl+-');
+    assert.ok(parsedMinus);
+    assert.deepStrictEqual(
+      resolveWindowsHotkey(parsedMinus, {
+        layouts: [englishLayout],
+        unshiftedCharOf: (vk) =>
+          vk === 0x6d || vk === 0xbd ? minus : undefined,
+        scanCharInLayout: () => -1,
+      }),
+      { modifiers: winModControl, vk: 0xbd },
+    );
+
+    const parsedSlash = windowsHotkeyOf('Ctrl+/');
+    assert.ok(parsedSlash);
+    assert.deepStrictEqual(
+      resolveWindowsHotkey(parsedSlash, {
+        layouts: [hungarianLayout],
+        unshiftedCharOf: (vk) => (vk === 0x6f ? slash : undefined),
+        scanCharInLayout: (ch) => (ch === slash ? 0x0136 : -1),
+      }),
+      { modifiers: winModControl | winModShift, vk: 0x36 },
+    );
+
+    assert.deepStrictEqual(
+      resolveWindowsHotkey(
+        { modifiers: winModControl, character: star },
+        {
+          layouts: [hungarianLayout],
+          unshiftedCharOf: (vk) => (vk === 0x6a ? star : undefined),
+          scanCharInLayout: () => 0x06bf,
+        },
+      ),
+      { modifiers: winModControl, vk: 0x6a },
+    );
+  });
 });

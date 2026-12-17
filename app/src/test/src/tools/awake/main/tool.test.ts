@@ -42,6 +42,8 @@ function fakePower() {
     resume: new Set(),
     lock: new Set(),
     unlock: new Set(),
+    resign: new Set(),
+    becomeActive: new Set(),
   };
   const listen = (name: keyof typeof listeners) => (listener: () => void) => {
     listeners[name].add(listener);
@@ -54,6 +56,8 @@ function fakePower() {
     onResume: listen('resume'),
     onLock: listen('lock'),
     onUnlock: listen('unlock'),
+    onResign: listen('resign'),
+    onBecomeActive: listen('becomeActive'),
   };
   const emit = (name: keyof typeof listeners) => {
     for (const listener of listeners[name]) {
@@ -460,5 +464,93 @@ suite('Awake tool', () => {
     await timers.fireNext();
     assert.strictEqual(nudges, 2);
     tool.quit();
+  });
+
+  test('does not prompt or nudge while locked at startup, pauses during macOS fast user switching, and clears unattended-wake state on unlock', async () => {
+    let locked = true;
+    let trusted = false;
+    let prompts = 0;
+    let idle = 10_800;
+    let nudges = 0;
+    const timers = fakeTimers();
+    const power = fakePower();
+    const { log } = recordingLog();
+    const tool = new AwakeTool({
+      enabled: () => true,
+      idleSeconds: () => idle,
+      isLocked: () => locked,
+      hasPermission: () => trusted,
+      requestPermission: () => {
+        prompts += 1;
+        return trusted;
+      },
+      nudge: () => {
+        nudges += 1;
+        return Promise.resolve(true);
+      },
+      power: power.power,
+      log,
+      timer: timers.timer,
+    });
+    tool.start();
+    assert.strictEqual(prompts, 0);
+
+    await timers.fireNext();
+    assert.strictEqual(nudges, 0);
+    assert.strictEqual(prompts, 0);
+
+    locked = false;
+    await timers.fireNext();
+    assert.strictEqual(prompts, 1);
+    assert.strictEqual(nudges, 0);
+
+    await timers.fireNext();
+    assert.strictEqual(prompts, 1);
+    assert.strictEqual(nudges, 0);
+
+    trusted = true;
+    await timers.fireNext();
+    assert.strictEqual(nudges, 1);
+
+    power.emit('resign');
+    assert.strictEqual(timers.pending().length, 0);
+    power.emit('becomeActive');
+    assert.strictEqual(timers.pending().length, 1);
+
+    power.emit('suspend');
+    power.emit('lock');
+    idle = 10_800;
+    power.emit('resume');
+    power.emit('unlock');
+    await timers.fireNext();
+    assert.strictEqual(nudges, 2);
+
+    tool.quit();
+    assert.strictEqual(power.count(), 0);
+
+    let unlockPrompts = 0;
+    let lockedForUnlock = true;
+    const unlockPower = fakePower();
+    const unlockTimers = fakeTimers();
+    const unlockTool = new AwakeTool({
+      enabled: () => true,
+      idleSeconds: () => idleThresholdSeconds,
+      isLocked: () => lockedForUnlock,
+      hasPermission: () => false,
+      requestPermission: () => {
+        unlockPrompts += 1;
+        return false;
+      },
+      nudge: () => Promise.resolve(true),
+      power: unlockPower.power,
+      log,
+      timer: unlockTimers.timer,
+    });
+    unlockTool.start();
+    assert.strictEqual(unlockPrompts, 0);
+    lockedForUnlock = false;
+    unlockPower.emit('unlock');
+    assert.strictEqual(unlockPrompts, 1);
+    unlockTool.quit();
   });
 });

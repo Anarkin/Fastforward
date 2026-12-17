@@ -22,6 +22,10 @@ function isModifierVk(vk: number): boolean {
   );
 }
 
+function isNumpadVk(vk: number): boolean {
+  return vk >= 0x60 && vk <= 0x6f;
+}
+
 export function orderedLayouts(
   foreground: bigint,
   current: bigint,
@@ -50,23 +54,31 @@ export function resolveWindowsHotkey(
     return undefined;
   }
   for (const layout of probes.layouts) {
+    let numpadFallback: number | undefined;
     for (let vk = firstScannableVk; vk <= lastScannableVk; vk += 1) {
-      if (!isModifierVk(vk) && probes.unshiftedCharOf(vk, layout) === target) {
+      if (isModifierVk(vk) || probes.unshiftedCharOf(vk, layout) !== target) {
+        continue;
+      }
+      if (isNumpadVk(vk)) {
+        numpadFallback ??= vk;
+      } else {
         return { modifiers: hotkey.modifiers, vk };
       }
     }
     const scanned = probes.scanCharInLayout(target, layout);
-    if (scanned === -1) {
-      continue;
+    if (scanned !== -1) {
+      const vk = scanned & 0xff;
+      const shiftBits = (scanned >> 8) & 0xff;
+      if (vk !== 0xff && (shiftBits & 0x06) === 0) {
+        return {
+          modifiers:
+            hotkey.modifiers | ((shiftBits & 0x01) !== 0 ? winModShift : 0),
+          vk,
+        };
+      }
     }
-    const vk = scanned & 0xff;
-    const shiftBits = (scanned >> 8) & 0xff;
-    if (vk !== 0xff && (shiftBits & 0x06) === 0) {
-      return {
-        modifiers:
-          hotkey.modifiers | ((shiftBits & 0x01) !== 0 ? winModShift : 0),
-        vk,
-      };
+    if (numpadFallback !== undefined) {
+      return { modifiers: hotkey.modifiers, vk: numpadFallback };
     }
   }
   if (hotkey.fallbackVk !== undefined) {

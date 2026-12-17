@@ -100,16 +100,29 @@ export async function latestDurations(
     throw new Error('No run of CI on main has passed to read durations from');
   }
   const run = { databaseId: runId };
-  const artifacts = (
-    await gh(
-      'api',
-      `repos/{owner}/{repo}/actions/runs/${run.databaseId}/artifacts?per_page=100`,
-      '--jq',
-      '.artifacts[].name',
-    )
-  )
-    .split(/\r?\n/)
-    .filter((name) => name.startsWith(artifactPrefix));
+  const artifacts = [
+    ...new Set(
+      (
+        await gh(
+          'api',
+          `repos/{owner}/{repo}/actions/runs/${run.databaseId}/artifacts?per_page=100`,
+          '--jq',
+          '.artifacts[] | select(.expired | not) | .name',
+        )
+      )
+        .split(/\r?\n/)
+        .map((name) => name.trim())
+        .filter(
+          (name) =>
+            name.startsWith(artifactPrefix) && path.basename(name) === name,
+        ),
+    ),
+  ];
+  if (artifacts.length === 0) {
+    throw new Error(
+      `Run ${run.databaseId} has no unexpired duration artifacts`,
+    );
+  }
   await Promise.all(
     artifacts.map((name) =>
       gh(
@@ -142,6 +155,17 @@ export async function latestDurations(
       }
       Object.assign(merged, seconds);
     }
+  }
+  const missing = Object.values(platformsOfRunners)
+    .filter((platform) => {
+      const entries = byPlatform[platform];
+      return entries === undefined || Object.keys(entries).length === 0;
+    })
+    .toSorted();
+  if (missing.length > 0) {
+    throw new Error(
+      `Run ${run.databaseId} is missing duration reports for ${missing.join(', ')}`,
+    );
   }
   return Object.fromEntries(
     sortedEntries(byPlatform).map(([platform, seconds]) => [

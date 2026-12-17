@@ -18,6 +18,7 @@ import {
   extensionOf,
   savedRecording,
   type RecordingAccess,
+  type SavedRecording,
 } from './recordings';
 import type { GlobalHotkey } from './windowsHotkey';
 
@@ -109,7 +110,7 @@ export class CaptureTool implements BackgroundTool {
   private boundKey = '';
   private warnedShortcut = '';
   private active: ActiveCapture | undefined;
-  private saving: Promise<unknown> = Promise.resolve();
+  private readonly inFlightSaves = new Set<Promise<unknown>>();
   private leaving = false;
 
   constructor(private readonly access: CaptureAccess) {}
@@ -168,7 +169,7 @@ export class CaptureTool implements BackgroundTool {
       this.stopRecording(current);
       await current.ended.promise;
     }
-    await this.saving;
+    await Promise.allSettled(this.inFlightSaves);
   }
 
   async trigger(): Promise<void> {
@@ -426,10 +427,29 @@ export class CaptureTool implements BackgroundTool {
       }
       return;
     }
-    const saving = savedRecording(this.access, recording, extension);
-    this.saving = saving;
-    const { file, failed } = await saving;
-    recording.ended.resolve();
+    let file: string | undefined;
+    let failed: SavedRecording['failed'];
+    let saving: Promise<SavedRecording> | undefined;
+    try {
+      saving = savedRecording(this.access, recording, extension);
+      this.inFlightSaves.add(saving);
+      ({ file, failed } = await saving);
+    } catch (error) {
+      const reason = messageOf(error);
+      this.access.log.warn(strings.log.captureFailed(reason));
+      if (!this.stopped && !this.leaving) {
+        this.shell.notice({
+          level: 'error',
+          message: strings.capture.couldNotCapture(reason),
+        });
+      }
+      return;
+    } finally {
+      if (saving !== undefined) {
+        this.inFlightSaves.delete(saving);
+      }
+      recording.ended.resolve();
+    }
     if (failed !== undefined) {
       this.access.log.warn(
         strings.log.recordingNotSaved(

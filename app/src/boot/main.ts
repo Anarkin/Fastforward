@@ -69,6 +69,7 @@ import {
 } from '../lib/main/recoveryCopies';
 import { patternWorker, type PatternSearch } from '../lib/main/patternSearch';
 import { powerEventsOf } from './awakeHost';
+import { idleThresholdSeconds } from '../tools/awake/main/tool';
 import { runsElevated } from './elevated';
 import { turnOffUnusedFeatures } from './chromiumFeatures';
 import { raiseThreadsOnQuit } from './quitThreads';
@@ -560,6 +561,8 @@ async function start(
     system,
     awakeSystem: {
       idleSeconds: () => powerMonitor.getSystemIdleTime(),
+      isLocked: () =>
+        powerMonitor.getSystemIdleState(idleThresholdSeconds) === 'locked',
       power: powerEventsOf(powerMonitor),
       isTrustedAccessibilityClient: (prompt) =>
         systemPreferences.isTrustedAccessibilityClient(prompt),

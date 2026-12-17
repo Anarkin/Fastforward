@@ -42,13 +42,34 @@ export async function savedRecording(
   { startedAt, chunks, totalBytes }: Footage,
   extension: VideoExtension,
 ): Promise<SavedRecording> {
-  const bytes = Buffer.concat(chunks, totalBytes);
+  const fileName = timestampFileName(extension, startedAt);
+  let primaryFolder: string | undefined;
   let failed: FailedSave | undefined;
-  for (const folder of new Set([
-    access.saveFolder(),
-    ...(access.otherFolders?.() ?? []),
-  ])) {
-    let file = path.join(folder, timestampFileName(extension, startedAt));
+  try {
+    primaryFolder = access.saveFolder();
+  } catch (error) {
+    failed = { file: fileName, reason: reasonOf(error) };
+  }
+  let bytes: Uint8Array;
+  try {
+    bytes = Buffer.concat(chunks, totalBytes);
+  } catch (error) {
+    const file =
+      primaryFolder === undefined
+        ? fileName
+        : path.join(primaryFolder, fileName);
+    return {
+      file: undefined,
+      failed: failed ?? { file, reason: reasonOf(error) },
+    };
+  }
+  const tried = new Set<string>();
+  const tryFolder = async (folder: string): Promise<string | undefined> => {
+    if (tried.has(folder)) {
+      return undefined;
+    }
+    tried.add(folder);
+    let file = path.join(folder, fileName);
     try {
       await (access.ensureFolder ?? madeFolder)(folder);
       file = await nextSavePath(folder, extension, {
@@ -56,9 +77,28 @@ export async function savedRecording(
         ...(access.exists !== undefined && { exists: access.exists }),
       });
       await access.saveFile(file, bytes);
-      return { file, failed };
+      return file;
     } catch (error) {
       failed ??= { file, reason: reasonOf(error) };
+      return undefined;
+    }
+  };
+  if (primaryFolder !== undefined) {
+    const saved = await tryFolder(primaryFolder);
+    if (saved !== undefined) {
+      return { file: saved, failed };
+    }
+  }
+  let others: readonly string[] = [];
+  try {
+    others = access.otherFolders?.() ?? [];
+  } catch (error) {
+    failed ??= { file: fileName, reason: reasonOf(error) };
+  }
+  for (const folder of others) {
+    const saved = await tryFolder(folder);
+    if (saved !== undefined) {
+      return { file: saved, failed };
     }
   }
   return { file: undefined, failed };

@@ -2,10 +2,11 @@ import { messageOf } from '../../../lib/shared/errors';
 import type { Box, Size } from '../../../lib/shared/geometry';
 import { strings } from '../../../lib/shared/strings';
 import { evenVideoCropFromViewport } from '../shared/geometry';
-import type {
-  OverlayInit,
-  OverlayToHost,
-  VideoExtension,
+import {
+  maxVideoChunkBytes,
+  type OverlayInit,
+  type OverlayToHost,
+  type VideoExtension,
 } from '../shared/protocol';
 
 const targetFps = 30;
@@ -120,10 +121,12 @@ export function recordedIn(
     post,
     beforeStop,
     ended,
+    maxChunkBytes = maxVideoChunkBytes,
   }: {
     readonly post: (message: OverlayToHost) => void;
     readonly beforeStop: () => void;
     readonly ended: () => void;
+    readonly maxChunkBytes?: number;
   },
 ): Required<VideoRecorderSession> {
   let current: MediaRecorder | undefined;
@@ -131,11 +134,30 @@ export function recordedIn(
   let stopped = false;
   let cancelled = false;
   let received = false;
+  let failed = false;
+  let chunkFailed = false;
+  let endedOnce = false;
+
+  const finishOnce = (): void => {
+    if (endedOnce) {
+      return;
+    }
+    endedOnce = true;
+    ended();
+  };
 
   const fail = (reason: string): void => {
+    if (failed) {
+      return;
+    }
+    failed = true;
     stopped = true;
+    const recorder = current;
     current = undefined;
-    ended();
+    try {
+      recorder?.stop();
+    } catch {}
+    finishOnce();
     void pendingChunks.then(() => {
       if (!cancelled) {
         post({ type: 'videoFailed', reason });
@@ -158,14 +180,43 @@ export function recordedIn(
     }
     current = recorder;
     recorder.addEventListener('dataavailable', (event: BlobEvent) => {
-      if (cancelled || current !== recorder || event.data.size === 0) {
+      if (
+        cancelled ||
+        failed ||
+        current !== recorder ||
+        event.data.size === 0
+      ) {
         return;
       }
       received = true;
       pendingChunks = pendingChunks.then(async () => {
-        const buffer = await event.data.arrayBuffer();
-        if (!cancelled && buffer.byteLength > 0) {
-          post({ type: 'videoChunk', bytes: new Uint8Array(buffer) });
+        if (cancelled || chunkFailed) {
+          return;
+        }
+        try {
+          const buffer = await event.data.arrayBuffer();
+          if (cancelled || chunkFailed || buffer.byteLength === 0) {
+            return;
+          }
+          const bytes = new Uint8Array(buffer);
+          for (
+            let offset = 0;
+            offset < bytes.byteLength;
+            offset += maxChunkBytes
+          ) {
+            const end = Math.min(offset + maxChunkBytes, bytes.byteLength);
+            const slice =
+              offset === 0 && end === bytes.byteLength
+                ? bytes
+                : bytes.slice(offset, end);
+            post({ type: 'videoChunk', bytes: slice });
+          }
+        } catch (error) {
+          if (cancelled) {
+            return;
+          }
+          chunkFailed = true;
+          fail(messageOf(error));
         }
       });
     });
@@ -185,9 +236,9 @@ export function recordedIn(
       }
       stopped = true;
       current = undefined;
-      ended();
+      finishOnce();
       void pendingChunks.then(() => {
-        if (!cancelled) {
+        if (!cancelled && !failed && !chunkFailed) {
           post({ type: 'videoDone', extension: format.extension });
         }
       });
@@ -225,7 +276,7 @@ export function recordedIn(
       try {
         recorder?.stop();
       } catch {}
-      ended();
+      finishOnce();
     },
   };
 }

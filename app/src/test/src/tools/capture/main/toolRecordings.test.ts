@@ -254,4 +254,106 @@ suite('Recordings of the capture tool', () => {
       );
     }
   });
+
+  test('does not evaluate fallback folders when primary save succeeds and resolves quitWaits even if folder lookup throws', async () => {
+    let otherLookups = 0;
+    const primaryOk = await recordingOf({
+      otherFolders: () => {
+        otherLookups += 1;
+        throw new Error('No XDG downloads');
+      },
+    });
+    primaryOk.handlers.onVideoDone('mp4');
+    await settled();
+    assert.strictEqual(otherLookups, 0);
+    assert.strictEqual(primaryOk.files.size, 1);
+
+    const fallbackOk = await recordingOf({
+      saveFolder: () => {
+        throw new Error('Primary unavailable');
+      },
+    });
+    fallbackOk.handlers.onVideoDone('mp4');
+    await settled();
+    assert.deepStrictEqual([...fallbackOk.files.keys()], [at('/downloads')]);
+    assert.deepStrictEqual(fallbackOk.viewed, [at('/downloads')]);
+
+    const throwing = await recordingOf({
+      saveFolder: () => {
+        throw new Error('Primary unavailable');
+      },
+      otherFolders: () => {
+        throw new Error('Fallback unavailable');
+      },
+    });
+    const waiting = throwing.tool.quitWaits();
+    throwing.handlers.onVideoDone('mp4');
+    await waiting;
+    assert.strictEqual(throwing.files.size, 0);
+  });
+
+  test('waits for every in-flight recording save when a second recording starts before the first finishes saving', async () => {
+    const firstSave = Promise.withResolvers<void>();
+    const secondSave = Promise.withResolvers<void>();
+    let saves = 0;
+    const savedFiles: string[] = [];
+    const given: { handlers?: OverlayHandlers } = {};
+    const tool = new CaptureTool({
+      settings: () => ({ enabled: true, shortcut: 'Ctrl+Í' }),
+      hotkey: undefined,
+      openOverlay: (handlers) => {
+        given.handlers = handlers;
+        return Promise.resolve({
+          overlay: {
+            startRecording: () => undefined,
+            requestStop: () => undefined,
+            close: () => undefined,
+          },
+          captureImage: () => Promise.resolve(new Uint8Array()),
+        });
+      },
+      saveFolder: () => path.resolve('/gone'),
+      ensureFolder: () => Promise.resolve(),
+      exists: () => Promise.resolve(false),
+      saveFile: async (file) => {
+        saves += 1;
+        if (saves === 1) {
+          await firstSave.promise;
+        } else {
+          await secondSave.promise;
+        }
+        savedFiles.push(file);
+      },
+      focusApp: () => Promise.resolve(),
+      openInPaint: () => Promise.resolve(),
+      log: { info: () => undefined, warn: () => undefined },
+      now: () => new Date(2026, 0, 12, 19, 57, 52),
+    });
+    tool.attach({ notice: () => undefined, openView: () => Promise.resolve() });
+
+    await tool.trigger();
+    given.handlers?.onStartVideo({ left: 0, top: 0, width: 10, height: 10 });
+    given.handlers?.onVideoChunk(new Uint8Array([1, 2]));
+    given.handlers?.onVideoDone('mp4');
+    await settled();
+
+    await tool.trigger();
+    given.handlers?.onStartVideo({ left: 0, top: 0, width: 10, height: 10 });
+    given.handlers?.onVideoChunk(new Uint8Array([3, 4]));
+    given.handlers?.onVideoDone('mp4');
+    await settled();
+
+    secondSave.resolve();
+    let done = false;
+    const waiting = tool.quitWaits().then(() => {
+      done = true;
+    });
+    await settled();
+    assert.strictEqual(done, false);
+
+    firstSave.resolve();
+    await waiting;
+    assert.strictEqual(done, true);
+    assert.strictEqual(savedFiles.length, 2);
+  });
 });

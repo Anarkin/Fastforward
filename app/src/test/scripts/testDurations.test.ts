@@ -23,6 +23,11 @@ const reportOf = (...files: readonly [string, number][]): Report => ({
 const byName = (one: string, other: string) =>
   one < other ? -1 : one > other ? 1 : 0;
 
+const emptyArtifactsGh: Gh = (...args) =>
+  Promise.resolve(
+    args[1] === 'list' ? JSON.stringify([{ databaseId: 55 }]) : '\n',
+  );
+
 suite('Durations of the test files read from CI', () => {
   let folder: string | undefined;
 
@@ -136,7 +141,7 @@ suite('Durations of the test files read from CI', () => {
         'api',
         'repos/{owner}/{repo}/actions/runs/42/artifacts?per_page=100',
         '--jq',
-        '.artifacts[].name',
+        '.artifacts[] | select(.expired | not) | .name',
       ],
     ]);
     assert.deepStrictEqual(
@@ -208,5 +213,61 @@ suite('Durations of the test files read from CI', () => {
       latestDurations(async () => '[]', 'unused'),
       /No run of CI on main has passed/,
     );
+  });
+
+  test('deduplicates repeated artifact names and rejects runs with no unexpired artifacts or missing platforms', async () => {
+    const { artifactPrefix, reportFile, latestDurations } =
+      await loadTestDurations();
+    const emptyDownloads = tempFolder('test-durations-empty');
+    folder = emptyDownloads;
+    await assert.rejects(
+      latestDurations(emptyArtifactsGh, emptyDownloads),
+      /no unexpired duration artifacts/,
+    );
+
+    const partialDownloads = tempFolder('test-durations-partial');
+    removeFolder(emptyDownloads);
+    folder = partialDownloads;
+    const downloaded: string[] = [];
+    const reports: Record<string, Report> = {
+      [`${artifactPrefix}Linux-0`]: reportOf([
+        '/work/app/src/test/a.test.ts',
+        1,
+      ]),
+      [`${artifactPrefix}macOS-0`]: reportOf([
+        '/Users/runner/app/src/test/a.test.ts',
+        2,
+      ]),
+    };
+    const partialGh: Gh = (...args) => {
+      if (args[1] === 'list') {
+        return Promise.resolve(JSON.stringify([{ databaseId: 56 }]));
+      }
+      if (args[0] === 'api') {
+        return Promise.resolve(
+          [
+            `${artifactPrefix}Linux-0`,
+            `${artifactPrefix}Linux-0`,
+            `${artifactPrefix}macOS-0`,
+          ].join('\n'),
+        );
+      }
+      const [, , , , name = '', , into = ''] = args;
+      downloaded.push(name);
+      fs.mkdirSync(into, { recursive: true });
+      fs.writeFileSync(
+        path.join(into, reportFile),
+        JSON.stringify(reports[name]),
+      );
+      return Promise.resolve('');
+    };
+    await assert.rejects(
+      latestDurations(partialGh, partialDownloads),
+      /missing duration reports for win32/,
+    );
+    assert.deepStrictEqual(downloaded.toSorted(byName), [
+      `${artifactPrefix}Linux-0`,
+      `${artifactPrefix}macOS-0`,
+    ]);
   });
 });
