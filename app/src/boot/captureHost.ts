@@ -688,8 +688,8 @@ export function captureToolOf({
 
   const shutdownAll = (): void => {
     shuttingDown = true;
-    tool.closeActive();
-    destroyAllOverlays();
+    destroyIdleOverlay();
+    tool.endOverlays(destroyAllOverlays);
   };
 
   const tool = new CaptureTool({

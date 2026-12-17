@@ -129,6 +129,18 @@ export class WindowDrag<Window extends DraggedWindow = BrowserWindow> {
     }
   }
 
+  cancel(refillSpare = true): void {
+    const active = this.drag;
+    if (active === undefined) {
+      return;
+    }
+    this.drag = undefined;
+    active.cancel();
+    if (refillSpare && this.host.windowCount() > 0) {
+      this.host.keepSpare();
+    }
+  }
+
   closing(id: string): void {
     const active = this.drag;
     if (

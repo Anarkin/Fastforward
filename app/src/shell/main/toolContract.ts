@@ -104,15 +104,19 @@ export interface Tool {
 
 export type Tools = Readonly<Record<ToolId, Tool>>;
 
+interface BackgroundNoticeOptions {
+  readonly duringReload?: boolean;
+}
+
 export interface BackgroundShellAccess {
-  notice(notice: Notice): void;
+  notice(notice: Notice, options?: BackgroundNoticeOptions): void;
   openView?(file: string): Promise<void>;
 }
 
 export interface BackgroundTool {
   attach(shell: BackgroundShellAccess): void;
   start(): void;
-  reloadSettings(): void;
+  reloadSettings(reloading?: boolean): void;
   quitNote?(): string | undefined;
   quitWaits?(): Promise<void>;
   quit(): void;

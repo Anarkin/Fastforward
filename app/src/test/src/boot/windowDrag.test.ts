@@ -333,4 +333,37 @@ suite('Dragging a tab out of its window', () => {
     cancelClose.drag.dragged('1', start());
     assert.strictEqual(cancelClose.taken()[0], 'spare 4 for 1');
   });
+
+  test('cancels an active cross-window drag cleanly without refilling a spare window on quit', () => {
+    const soleHover = dragOf(2);
+    soleHover.drag.dragged('1', {
+      kind: 'strip',
+      strip: { ...strip, tabs: 1 },
+    });
+    soleHover.drag.dragged('1', start(true));
+    soleHover.drag.dragged('1', { kind: 'move', at: { x: 1300, y: 16 } });
+    const win1 = soleHover.windows.get('1');
+    assert.ok(win1);
+    assert.strictEqual(win1.opacity, 0);
+    soleHover.taken();
+    soleHover.drag.cancel(false);
+    assert.deepStrictEqual(
+      { opacity: win1.opacity, onTop: win1.onTop },
+      { opacity: 1, onTop: false },
+    );
+    assert.deepStrictEqual(soleHover.tabMoves.at(-1), ['3', '1', 0]);
+    assert.deepStrictEqual(soleHover.visits.at(-1), ['2', undefined]);
+    assert.strictEqual(soleHover.taken().includes('keep spare'), false);
+
+    const tornHover = dragOf(2);
+    tornHover.drag.dragged('1', start(false));
+    tornHover.drag.dragged('1', { kind: 'move', at: { x: 1300, y: 16 } });
+    tornHover.taken();
+    tornHover.drag.cancel(false);
+    const tornCalls = tornHover.taken();
+    assert.strictEqual(tornCalls.includes('close 3'), true);
+    assert.strictEqual(tornCalls.includes('keep spare'), false);
+    assert.deepStrictEqual(tornHover.tabMoves.at(-1), ['3', '1', 1]);
+    assert.deepStrictEqual(tornHover.visits.at(-1), ['2', undefined]);
+  });
 });

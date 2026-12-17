@@ -70,6 +70,7 @@ export class Shell {
   private readonly views: TabViews;
   private readonly viewSaver: ViewSaver;
   private reloadingSettings = false;
+  private readonly reloadingPages = new WeakSet<Page>();
   private readonly gpu = gpuAnswers({
     none: () => this.host.quitWithoutGpu(),
     lost: () =>
@@ -183,8 +184,13 @@ export class Shell {
       this.tools[tool].attach(access);
     }
     const backgroundAccess: BackgroundShellAccess = {
-      notice: (notice) => {
-        if (this.reloadingSettings) {
+      notice: (notice, options) => {
+        const live = this.pages.shown();
+        if (
+          this.reloadingSettings ||
+          (options?.duringReload === true &&
+            (live === undefined || this.reloadingPages.has(live)))
+        ) {
           this.pages.queueNotice(notice);
         } else {
           this.pages.notice(undefined, notice);
@@ -322,10 +328,15 @@ export class Shell {
     for (const tool of toolIds) {
       this.tools[tool].reloadSettings();
     }
+    if (reloading) {
+      for (const page of this.pages.all()) {
+        this.reloadingPages.add(page);
+      }
+    }
     this.reloadingSettings = reloading;
     try {
       for (const tool of backgroundToolIds) {
-        this.backgroundTools?.[tool].reloadSettings();
+        this.backgroundTools?.[tool].reloadSettings(reloading);
       }
     } finally {
       this.reloadingSettings = false;

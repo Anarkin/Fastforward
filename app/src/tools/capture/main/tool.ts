@@ -127,12 +127,12 @@ export class CaptureTool implements BackgroundTool {
     void this.syncShortcut();
   }
 
-  reloadSettings(): void {
+  reloadSettings(reloading = false): void {
     if (!this.started || this.stopped) {
       return;
     }
     this.access.onReloadSettings?.();
-    void this.syncShortcut();
+    void this.syncShortcut(reloading);
   }
 
   quit(): void {
@@ -154,6 +154,16 @@ export class CaptureTool implements BackgroundTool {
     }
     this.active = undefined;
     current.overlay.close();
+  }
+
+  endOverlays(destroyOverlays: () => void): void {
+    this.leaving = true;
+    if (this.active?.kind === 'recording') {
+      void this.quitWaits().finally(destroyOverlays);
+      return;
+    }
+    this.closeActive();
+    destroyOverlays();
   }
 
   quitNote(): string | undefined {
@@ -485,7 +495,7 @@ export class CaptureTool implements BackgroundTool {
       });
     }
     await this.access.focusApp();
-    if (this.stopped) {
+    if (this.stopped || this.leaving) {
       return;
     }
     await this.shell.openView?.(file);
@@ -516,7 +526,7 @@ export class CaptureTool implements BackgroundTool {
     }
   }
 
-  private syncShortcut(): Promise<void> {
+  private syncShortcut(reloading = false): Promise<void> {
     const { hotkey } = this.access;
     if (hotkey === undefined) {
       return Promise.resolve();
@@ -559,10 +569,13 @@ export class CaptureTool implements BackgroundTool {
             this.warnedShortcut = trimmed;
             this.access.log.info(strings.log.captureShortcutFailed(trimmed));
             if (trimmed !== this.access.defaultShortcut) {
-              this.shell.notice({
-                level: 'error',
-                message: strings.capture.shortcutFailed(trimmed),
-              });
+              this.shell.notice(
+                {
+                  level: 'error',
+                  message: strings.capture.shortcutFailed(trimmed),
+                },
+                reloading ? { duringReload: true } : undefined,
+              );
             }
           }
           if (this.active?.kind === 'recording') {

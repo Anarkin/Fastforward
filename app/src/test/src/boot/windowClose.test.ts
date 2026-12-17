@@ -243,13 +243,7 @@ suite('Closing a window without a live page', () => {
 
     pending.resolve(0);
     await flush();
-    assert.deepStrictEqual(events, [
-      'show',
-      'show',
-      'show',
-      'saveWindow',
-      'quitWaits',
-    ]);
+    assert.deepStrictEqual(events, ['show', 'show', 'show', 'saveWindow']);
     assert.strictEqual(window.confirming, false);
 
     const rejected = harness();
@@ -261,5 +255,55 @@ suite('Closing a window without a live page', () => {
     );
     await flush();
     assert.strictEqual(rejected.window.confirming, false);
+  });
+
+  test('passes dynamic isLast state to quitWaits when closing via the native prompt', async () => {
+    let lastWindow = false;
+    const quitWaitsArgs: boolean[] = [];
+    const pending = Promise.withResolvers<number>();
+    const openWindow = harness({ live: false, unsaved: [] });
+    const dynamicWindow: ConfirmingWindow = {
+      ...openWindow.window,
+      isLast: () => lastWindow,
+    };
+    const asking: WindowCloseAsk = {
+      ...openWindow.asking,
+      quitWaits: (ends) => {
+        quitWaitsArgs.push(ends);
+        return Promise.resolve();
+      },
+    };
+    assert.strictEqual(
+      holdWindowClose(dynamicWindow, asking, () => pending.promise),
+      true,
+    );
+    lastWindow = true;
+    pending.resolve(0);
+    await flush();
+    assert.deepStrictEqual(quitWaitsArgs, [true]);
+
+    const closedDuringSave = harness({ live: false, unsaved: ['/a.txt'] });
+    const closedArgs: boolean[] = [];
+    const closingAsk: WindowCloseAsk = {
+      ...closedDuringSave.asking,
+      saveWindow: () => {
+        closedDuringSave.markClosed();
+        return Promise.resolve(true);
+      },
+      quitWaits: (ends) => {
+        closedArgs.push(ends);
+        return Promise.resolve();
+      },
+    };
+    assert.strictEqual(
+      holdWindowClose(
+        { ...closedDuringSave.window, isLast: () => true },
+        closingAsk,
+        () => Promise.resolve(0),
+      ),
+      true,
+    );
+    await flush();
+    assert.deepStrictEqual(closedArgs, []);
   });
 });

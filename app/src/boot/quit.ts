@@ -7,7 +7,10 @@ interface QuittingApp {
   ): unknown;
   quit(): void;
   releaseSingleInstanceLock(): void;
-  relaunch(options: { readonly args: string[] }): void;
+  relaunch(options: {
+    readonly args: string[];
+    readonly execPath?: string;
+  }): void;
 }
 
 export interface Quitting {
@@ -40,13 +43,14 @@ export interface QuitFlush {
   readonly ending: () => void;
   readonly saved: Steps;
   readonly stopped: Steps;
+  readonly execPath?: () => string | undefined;
 }
 
 const slowFlush = 1000;
 
 export function flushBeforeQuit(
   app: QuittingApp,
-  { waited = {}, ending, saved, stopped }: QuitFlush,
+  { waited = {}, ending, saved, stopped, execPath }: QuitFlush,
   told: (line: string) => void = () => undefined,
   now: () => number = () => performance.now(),
   onError: (error: unknown) => void = () => undefined,
@@ -82,7 +86,11 @@ export function flushBeforeQuit(
     }
     relaunched = true;
     try {
-      app.relaunch({ args: argsOf(folders) });
+      const exec = execPath?.();
+      app.relaunch({
+        args: argsOf(folders),
+        ...(exec !== undefined && { execPath: exec }),
+      });
     } catch (error) {
       onError(error);
     }

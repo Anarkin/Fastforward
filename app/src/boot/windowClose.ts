@@ -59,6 +59,7 @@ export interface ConfirmingWindow {
   readonly responsive: boolean;
   confirming: boolean;
   readonly isOpen: () => boolean;
+  readonly isLast?: () => boolean;
   readonly show: () => void;
   readonly close: () => void;
 }
@@ -98,7 +99,10 @@ export function holdWindowClose(
       if (decision === 'save' && !(await asking.saveWindow(window.id))) {
         return;
       }
-      await asking.quitWaits(false);
+      if (!window.isOpen()) {
+        return;
+      }
+      await asking.quitWaits(window.isLast?.() ?? false);
       if (window.isOpen()) {
         window.close();
       }

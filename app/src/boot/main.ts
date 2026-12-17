@@ -198,6 +198,7 @@ function attachAppLifecycle({
   profileStorage,
   handles,
   secondInstances,
+  execPath,
 }: {
   readonly log: Log;
   readonly windows: AppWindows;
@@ -206,6 +207,7 @@ function attachAppLifecycle({
   readonly profileStorage: ProfileStorage;
   readonly handles: QuitHandles;
   readonly secondInstances: SecondInstanceQueue;
+  readonly execPath: () => string | undefined;
 }): () => void {
   const { state, userSettings, pdfPlaces, recovery } = profileStorage;
   const quitting = flushBeforeQuit(
@@ -230,6 +232,7 @@ function attachAppLifecycle({
         transfers: () =>
           handles.activeCommander?.quitEnded() ?? Promise.resolve(),
       },
+      execPath,
     },
     (line) => log.info(line),
     undefined,
@@ -307,6 +310,18 @@ function createUpdates(
     log,
     (url) => void shell.openExternal(url),
     writesEnded,
+    undefined,
+    (retry) => {
+      if (quitGuard.holds(retry)) {
+        const asked = quitGuard.askedWindow;
+        if (asked !== undefined) {
+          windows.show(asked);
+        }
+        return false;
+      }
+      quitGuard.allow();
+      return true;
+    },
   );
   autoUpdater.logger = {
     info: (message: unknown) => log.info(strings.log.updater(String(message))),
@@ -421,6 +436,14 @@ async function start(
   process.on('uncaughtException', (error) => log.error(error));
   process.on('unhandledRejection', (reason) => log.error(reason));
 
+  let quitSeen = false;
+  app.once('before-quit', () => {
+    quitSeen = true;
+  });
+  app.once('will-quit', () => {
+    quitSeen = true;
+  });
+
   const profile = app.getPath('userData');
   const archiveWork = workFolders(
     archivesFolder(
@@ -432,10 +455,22 @@ async function start(
     ),
   );
   const profileStorage = await openProfile(profile, log);
+  if (quitSeen) {
+    return;
+  }
   const { userSettings, state, storage } = profileStorage;
   const views = Promise.withResolvers<AppViews>();
   serveApp(dist, () => userSettings.settings, views.promise);
   setMenu();
+
+  let appImagePath = runsAsAppImage(process.execPath, process.env)
+    ? process.env.APPIMAGE
+    : undefined;
+  if (appImagePath !== undefined) {
+    autoUpdater.on('appimage-filename-updated', (moved: string) => {
+      appImagePath = moved;
+    });
+  }
 
   const handles: QuitHandles = {
     asking: undefined,
@@ -450,7 +485,6 @@ async function start(
     () => stopQuitWatch?.(),
   );
   powerMonitor.on('shutdown', () => quitGuard.systemEnding());
-  app.on('before-quit', () => quitGuard.quitStarts());
   const windows = new AppWindows({
     log,
     dist,
@@ -462,6 +496,10 @@ async function start(
     views: views.promise,
     asking: () => handles.asking,
   });
+  app.on('before-quit', () => {
+    windows.cancelDrag();
+    quitGuard.quitStarts();
+  });
   windows.listen();
   const loading = windows.openLaidOut();
   stopQuitWatch = attachAppLifecycle({
@@ -472,7 +510,9 @@ async function start(
     profileStorage,
     handles,
     secondInstances,
+    execPath: () => appImagePath,
   });
+  const stoppedStarting = () => quitSeen || quitGuard.quits;
 
   const chooseFolders = async (
     options: Electron.OpenDialogOptions,
@@ -484,15 +524,16 @@ async function start(
   };
 
   const git = await locating;
+  if (stoppedStarting()) {
+    return;
+  }
   logGit(log, git.git);
   const commandPlace = commandPlaceOf({
     platform: process.platform,
     packaged: app.isPackaged,
     resourcesPath: process.resourcesPath,
     home: os.homedir(),
-    appImage: runsAsAppImage(process.execPath, process.env)
-      ? process.env.APPIMAGE
-      : undefined,
+    appImage: appImagePath,
   });
   const updates = createUpdates(log, windows, quitGuard, views.promise);
   const distribution =
@@ -518,9 +559,20 @@ async function start(
       path.join(profile, 'viewed-files'),
     ])) {
       await removeUnviewedCopies(copies, viewedRoots);
+      if (stoppedStarting()) {
+        return;
+      }
     }
   }
-  for (const kept of await archiveWork.clearEnded()) {
+  const keptCopies = await archiveWork.clearEnded();
+  if (stoppedStarting()) {
+    return;
+  }
+  const elevated = await runsElevated(process.platform);
+  if (stoppedStarting()) {
+    return;
+  }
+  for (const kept of keptCopies) {
     void views.promise.then(({ shell: view }) =>
       view.notify({
         level: 'error',
@@ -567,7 +619,7 @@ async function start(
       isTrustedAccessibilityClient: (prompt) =>
         systemPreferences.isTrustedAccessibilityClient(prompt),
     },
-    elevated: await runsElevated(process.platform),
+    elevated,
     commandPlace,
   });
   handles.activeTerminal = built.terminal;

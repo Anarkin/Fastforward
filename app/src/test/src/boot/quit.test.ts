@@ -403,4 +403,44 @@ suite('Quitting', () => {
     assert.deepStrictEqual(steps, ['settings', 'released', 'quit']);
     assert.strictEqual(errors.length, 4);
   });
+
+  test('passes updated AppImage execPath on relaunch when provided', async () => {
+    let quitting: ((event: { preventDefault(): void }) => void) | undefined;
+    const relaunches: {
+      readonly args: string[];
+      readonly execPath?: string;
+    }[] = [];
+    let currentExecPath: string | undefined = '/home/user/Sample-1.AppImage';
+    const waited = Promise.withResolvers<void>();
+    const quit = flushBeforeQuit(
+      {
+        on: (_event, listener) => {
+          quitting = listener;
+        },
+        quit: () => {},
+        releaseSingleInstanceLock: () => {},
+        relaunch: (options) => {
+          relaunches.push(options);
+        },
+      },
+      {
+        waited: { tools: () => waited.promise },
+        ending: () => {},
+        saved: { state: () => Promise.resolve() },
+        stopped: { git: () => Promise.resolve() },
+        execPath: () => currentExecPath,
+      },
+    );
+    quitting?.({ preventDefault: () => {} });
+    currentExecPath = '/home/user/Sample-2.AppImage';
+    assert.strictEqual(quit.startedAgainAfter(['/work'], buildArgs), true);
+    waited.resolve();
+    await settle();
+    assert.deepStrictEqual(relaunches, [
+      {
+        args: ['--', '/work'],
+        execPath: '/home/user/Sample-2.AppImage',
+      },
+    ]);
+  });
 });

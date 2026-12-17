@@ -360,4 +360,76 @@ suite('Updates', () => {
     held[0]?.();
     assert.deepStrictEqual(installed, ['free', 'held']);
   });
+
+  test('re-checks quit guards after writesEnded resolves and recovers if writesEnded rejects', async () => {
+    const written = Promise.withResolvers<void>();
+    const updater = new FakeUpdater();
+    const { log } = recordingLog();
+    let heldRetry: (() => void) | undefined;
+    let dirty = false;
+    let allowed = 0;
+    const updates = new Updates(
+      'install',
+      '6.0.0',
+      updater,
+      () => undefined,
+      () => undefined,
+      log,
+      () => undefined,
+      () => written.promise,
+      fakeTimer().timer,
+      (retry) => {
+        if (dirty) {
+          heldRetry = retry;
+          return false;
+        }
+        allowed += 1;
+        return true;
+      },
+    );
+    updates.start();
+    updater.checks[0].resolve(found(Promise.resolve([])));
+    await settle();
+
+    updates.install();
+    dirty = true;
+    written.resolve();
+    await settle();
+    assert.deepStrictEqual(updater.installs, []);
+    assert.strictEqual(allowed, 0);
+    assert.ok(heldRetry !== undefined);
+
+    dirty = false;
+    heldRetry();
+    await settle();
+    assert.strictEqual(allowed, 1);
+    assert.deepStrictEqual(updater.installs, [[true, true]]);
+
+    let rejectNext = true;
+    const retryUpdater = new FakeUpdater();
+    const retryUpdates = new Updates(
+      'install',
+      '6.0.0',
+      retryUpdater,
+      () => undefined,
+      () => undefined,
+      log,
+      () => undefined,
+      () =>
+        rejectNext
+          ? Promise.reject(new Error('write wait failed'))
+          : Promise.resolve(),
+      fakeTimer().timer,
+    );
+    retryUpdates.start();
+    retryUpdater.checks[0].resolve(found(Promise.resolve([])));
+    await settle();
+    retryUpdates.install();
+    await settle();
+    assert.deepStrictEqual(retryUpdater.installs, []);
+    rejectNext = false;
+    retryUpdates.install();
+    await settle();
+    assert.deepStrictEqual(retryUpdater.installs, [[true, true]]);
+  });
 });

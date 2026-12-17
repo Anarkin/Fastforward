@@ -356,4 +356,55 @@ suite('Recordings of the capture tool', () => {
     assert.strictEqual(done, true);
     assert.strictEqual(savedFiles.length, 2);
   });
+
+  test('flushes an active recording via requestStop before destroying overlays when all windows close, and passes duringReload on reload shortcut failures', async () => {
+    const recorded = await recordingOf();
+    let destroyed = 0;
+    recorded.tool.endOverlays(() => {
+      destroyed += 1;
+    });
+    assert.strictEqual(recorded.given.stops, 1);
+    assert.strictEqual(destroyed, 0);
+    recorded.handlers.onVideoChunk(new Uint8Array([4, 5]));
+    recorded.handlers.onVideoDone('mp4');
+    await settled();
+    assert.strictEqual(destroyed, 1);
+    assert.deepStrictEqual(
+      recorded.files.get(at('/gone')),
+      new Uint8Array([1, 2, 3, 4, 5]),
+    );
+
+    const pendingSave = Promise.withResolvers<void>();
+    const savingOnClose = await recordingOf({
+      saveFile: async (file, bytes) => {
+        await pendingSave.promise;
+        savingOnClose.files.set(file, new Uint8Array(bytes));
+      },
+    });
+    savingOnClose.handlers.onVideoDone('mp4');
+    let destroyedAfterSave = 0;
+    savingOnClose.tool.endOverlays(() => {
+      destroyedAfterSave += 1;
+    });
+    assert.strictEqual(destroyedAfterSave, 1);
+    pendingSave.resolve();
+    await settled();
+    assert.deepStrictEqual(savingOnClose.viewed, []);
+
+    const h = createHarness();
+    const reloadOptions: (boolean | undefined)[] = [];
+    h.tool.attach({
+      notice: (_notice, options) => {
+        reloadOptions.push(options?.duringReload);
+      },
+      openView: () => Promise.resolve(),
+    });
+    h.tool.start();
+    await settled();
+    h.setHotkeyAccepts(false);
+    h.setSettings({ enabled: true, shortcut: 'Ctrl+F12' });
+    h.tool.reloadSettings(true);
+    await settled();
+    assert.deepStrictEqual(reloadOptions, [true]);
+  });
 });

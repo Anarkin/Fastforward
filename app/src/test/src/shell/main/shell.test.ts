@@ -437,4 +437,97 @@ suite('Shell with no tab open', () => {
       'quit',
     ]);
   });
+
+  test('queues async reload notices while the pre-reload page is still shown and delivers immediately once the reloaded page is ready', async () => {
+    let captureShell: BackgroundShellAccess | undefined;
+    const reloads: (boolean | undefined)[] = [];
+    const stubTool = {
+      viewVersion: 1,
+      attach: () => {},
+      ready: () => {},
+      show: () => Promise.resolve(),
+      shows: () => false,
+      hide: () => {},
+      preload: () => Promise.resolve(),
+      closed: () => {},
+      receive: () => Promise.resolve(),
+      refreshShown: () => Promise.resolve(),
+      names: () => new Map(),
+      pathOf: () => undefined,
+      visited: () => {},
+      open: () => Promise.resolve(),
+      newTab: () => Promise.resolve(),
+      reloadSettings: () => {},
+      quit: () => {},
+    };
+    const shell = new Shell(
+      log,
+      new Storage(new UserSettings(defaultSettings()), new FakeStore()),
+      new FakeHost(),
+      {
+        terminal: stubTool,
+        commander: stubTool,
+        git: stubTool,
+        viewer: stubTool,
+        editor: stubTool,
+        canvas: stubTool,
+        http: stubTool,
+        paint: stubTool,
+        diff: stubTool,
+        settings: stubTool,
+      },
+      {
+        awake: {
+          attach: () => {},
+          start: () => {},
+          reloadSettings: () => {},
+          quit: () => {},
+        },
+        capture: {
+          attach: (access) => {
+            captureShell = access;
+          },
+          start: () => {},
+          reloadSettings: (reloading) => {
+            reloads.push(reloading);
+          },
+          quit: () => {},
+        },
+      },
+    );
+    shell.start();
+    const firstPage = new FakePage();
+    const firstConn = shell.connect('1', (m) => firstPage.receive(m));
+    await firstConn.receive({ type: 'ready' });
+    firstPage.clear();
+
+    shell.reloadSettings(true);
+    assert.deepStrictEqual(reloads, [true]);
+
+    captureShell?.notice(
+      { level: 'error', message: strings.capture.shortcutFailed('Ctrl+F12') },
+      { duringReload: true },
+    );
+    assert.deepStrictEqual(noticesOf(firstPage), []);
+
+    firstConn.dispose();
+    const secondPage = new FakePage();
+    const secondConn = shell.connect('1', (m) => secondPage.receive(m));
+    await secondConn.receive({ type: 'ready' });
+    assert.deepStrictEqual(noticesOf(secondPage), [
+      ['error', strings.capture.shortcutFailed('Ctrl+F12')],
+    ]);
+
+    secondPage.clear();
+    captureShell?.notice(
+      { level: 'error', message: strings.capture.shortcutFailed('Ctrl+F11') },
+      { duringReload: true },
+    );
+    assert.deepStrictEqual(noticesOf(secondPage), [
+      ['error', strings.capture.shortcutFailed('Ctrl+F11')],
+    ]);
+
+    shell.quit();
+    secondConn.dispose();
+  });
 });

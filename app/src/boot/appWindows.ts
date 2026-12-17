@@ -69,6 +69,13 @@ export interface AppWindowsDeps {
 }
 
 function shownToAsk(window: BrowserWindow): void {
+  if (window.isDestroyed()) {
+    return;
+  }
+  if (window.getOpacity() < 1) {
+    window.setOpacity(1);
+  }
+  window.setAlwaysOnTop(false);
   if (window.isMinimized()) {
     window.restore();
   }
@@ -196,6 +203,9 @@ export class AppWindows {
 
   async openLaidOut(): Promise<void> {
     await this.pixelsReady;
+    if (this.deps.quitGuard.quits) {
+      return;
+    }
     const { storage, state } = this.deps;
     const [firstWindow] = storage.layout.map((window, index) =>
       this.open(
@@ -248,6 +258,10 @@ export class AppWindows {
 
   dragged(window: string, event: DragEvent): void {
     this.windowDrag.dragged(window, event);
+  }
+
+  cancelDrag(): void {
+    this.windowDrag.cancel(false);
   }
 
   badge(id: string, badge: TaskbarBadge | undefined): void {
@@ -417,6 +431,8 @@ export class AppWindows {
               !window.isDestroyed() &&
               this.opened.get(id) === entry &&
               !entry.closing,
+            isLast: () =>
+              this.opened.size === 1 && this.opened.get(id) === entry,
             show: () => shownToAsk(window),
             close: () => this.close(id),
           },

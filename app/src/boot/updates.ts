@@ -58,6 +58,7 @@ export class Updates {
     private readonly open: (url: string) => void,
     private readonly writesEnded: () => Promise<unknown>,
     private readonly timer: Timer = realTimer,
+    private readonly beforeInstall: (retry: () => void) => boolean = () => true,
   ) {
     if (mode === 'off') {
       return;
@@ -109,11 +110,22 @@ export class Updates {
 
   install(): void {
     if (this.current.kind === 'ready') {
-      this.installing ??= this.writesEnded().then(() => {
-        this.installing = undefined;
-        this.installStarted = true;
-        this.updater.quitAndInstall(true, true);
-      });
+      this.installing ??= this.writesEnded().then(
+        () => {
+          this.installing = undefined;
+          if (
+            this.current.kind !== 'ready' ||
+            !this.beforeInstall(() => this.install())
+          ) {
+            return;
+          }
+          this.installStarted = true;
+          this.updater.quitAndInstall(true, true);
+        },
+        () => {
+          this.installing = undefined;
+        },
+      );
     } else if (this.current.kind === 'available') {
       this.open(`${brand.releases}/tag/v${this.current.version}`);
     }
