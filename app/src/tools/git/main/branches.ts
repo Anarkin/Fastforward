@@ -1,6 +1,10 @@
 import { gitErrorText } from '../../../lib/main/errorText';
 import { upstreamName } from './refReads';
-import { keepIgnoredFiles, shortNameOf } from './overwrites';
+import {
+  keepIgnoredFiles,
+  keepUntrackedFiles,
+  shortNameOf,
+} from './overwrites';
 import { runGit } from './run';
 import { splitNul } from './splitNul';
 
@@ -172,6 +176,9 @@ export async function rebaseUpstream(
   autostash: boolean,
 ): Promise<void> {
   await keepIgnoredFiles(gitPath, cwd, { kind: 'rebase', target: ref });
+  if (autostash) {
+    await keepUntrackedFiles(gitPath, cwd, 'HEAD');
+  }
   await runGit(
     gitPath,
     cwd,

@@ -6,7 +6,11 @@ import {
   type PatchScope,
 } from '../../../components/diff/main/args';
 import { withOutsideGit } from '../../../components/diff/main/outside';
+import { systemCodePage } from '../../../components/encodings/main/codePages';
 import { placeWholeCopy } from '../../../components/encodings/main/wholeCopy';
+import { decodedPatch, mayNeedDecoding } from './decodedPatch';
+import { cleanWorkingFile, maxFileSize } from './files';
+import { blobOf, readObjects } from './objects';
 import { runGit } from './run';
 
 export async function decodedHunks(
@@ -53,4 +57,49 @@ export async function decodedHunks(
       },
     ),
   );
+}
+
+export async function decodeRepositoryPatch(
+  gitPath: string,
+  root: string,
+  copies: string,
+  patch: string,
+  scope: Pick<PatchScope, 'entireFile' | 'ignoreWhitespace'>,
+  options: {
+    readonly onDisk: boolean;
+    readonly diskSide: 'old' | 'new';
+    readonly signal?: AbortSignal;
+  },
+): Promise<string> {
+  if (!mayNeedDecoding(patch)) {
+    return patch;
+  }
+  return decodedPatch(patch, {
+    blobsOf: async (ids) => {
+      const found = new Map<string, Buffer>();
+      for (const read of await readObjects(
+        gitPath,
+        root,
+        ids,
+        maxFileSize,
+        undefined,
+        options.signal,
+      )) {
+        const blob = blobOf(read);
+        if (blob?.kind === 'object') {
+          found.set(blob.id, blob.content);
+        }
+      }
+      return found;
+    },
+    fileOf: async (path) =>
+      options.onDisk
+        ? cleanWorkingFile(gitPath, root, path, maxFileSize)
+        : undefined,
+    hunksOf: (old, changed) =>
+      decodedHunks(gitPath, copies, old, changed, scope),
+    codePage: await systemCodePage(process.platform),
+    diskSide: options.diskSide,
+    ...(scope.ignoreWhitespace ? { omitEmpty: true } : {}),
+  });
 }

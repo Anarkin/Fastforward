@@ -54,6 +54,8 @@ const oneRequest = (name: string) => !/[\0\n]/.test(name);
 
 const modeCheck = ['cat-file', '--batch-check=%(objectmode)', '-Z'];
 
+const blobCheck = ['cat-file', `--batch-check=${objectFormat}`, '-Z'];
+
 async function indexStamp(cwd: string): Promise<string | undefined> {
   const gitDir = await gitDirOf(cwd);
   const stats =
@@ -395,21 +397,19 @@ export async function blobAt(
   rev: string,
   path: string,
 ): Promise<string | undefined> {
-  const id = (
-    await runGit(
-      gitPath,
-      cwd,
-      [
-        'rev-parse',
-        '--verify',
-        '--quiet',
-        '--end-of-options',
-        revObject(rev, path),
-      ],
-      { okExitCodes: [0, 1, 128] },
-    )
-  ).trim();
-  return isFullHash(id) ? id : undefined;
+  const object = revObject(rev, path);
+  if (!oneRequest(object)) {
+    return undefined;
+  }
+  const checked = (
+    await runGit(gitPath, cwd, blobCheck, {
+      input: `${object}\0`,
+    })
+  ).replace(/\0$/, '');
+  const info = parsedInfo(checked);
+  return info.kind === 'found' && info.type === 'blob' && isFullHash(info.id)
+    ? info.id
+    : undefined;
 }
 
 export async function commitOf(

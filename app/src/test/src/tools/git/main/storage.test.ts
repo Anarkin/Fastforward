@@ -102,6 +102,10 @@ suite('Git storage', () => {
       short: { hash: 'abc' },
       option: { hash: '--output=x' },
       comparedWithOption: { hash: comparisonOf(commit, '--output=x') },
+      comparedWorkingTreeToSelf: {
+        hash: comparisonOf(workingTreeHash, workingTreeHash),
+      },
+      comparedCommitToSelf: { hash: comparisonOf(commit, commit) },
       noHash: { path: 'a.txt' },
       badPath: { hash: commit, path: 'a\0b' },
       badArea: { hash: workingTreeHash, area: 'index' },

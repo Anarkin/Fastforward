@@ -525,4 +525,66 @@ suite('Patch slicing for line-level staging and unstaging', () => {
       ].join('\n'),
     );
   });
+
+  test('preserves CRLF endings when normalizing no-newline lines during stage and discard', () => {
+    const stageRaw = buf(
+      [
+        'diff --git a/crlf.txt b/crlf.txt',
+        '--- a/crlf.txt',
+        '+++ b/crlf.txt',
+        '@@ -1,2 +1,3 @@',
+        ' a\r',
+        '-b',
+        '\\ No newline at end of file',
+        '+b\r',
+        '+c\r',
+        '',
+      ].join('\n'),
+    );
+    assert.strictEqual(
+      slicePatch(stageRaw, lines([], [3]), false)?.toString('utf8'),
+      [
+        'diff --git a/crlf.txt b/crlf.txt',
+        '--- a/crlf.txt',
+        '+++ b/crlf.txt',
+        '@@ -1,2 +1,3 @@',
+        ' a\r',
+        '-b',
+        '\\ No newline at end of file',
+        '+b\r',
+        '+c\r',
+        '',
+      ].join('\n'),
+    );
+
+    const discardRaw = buf(
+      [
+        'diff --git a/crlf.txt b/crlf.txt',
+        '--- a/crlf.txt',
+        '+++ b/crlf.txt',
+        '@@ -1,3 +1,2 @@',
+        ' a\r',
+        '-b\r',
+        '-c\r',
+        '+b',
+        '\\ No newline at end of file',
+        '',
+      ].join('\n'),
+    );
+    assert.strictEqual(
+      slicePatch(discardRaw, lines([3], []), true)?.toString('utf8'),
+      [
+        'diff --git a/crlf.txt b/crlf.txt',
+        '--- a/crlf.txt',
+        '+++ b/crlf.txt',
+        '@@ -1,3 +1,2 @@',
+        ' a\r',
+        '-b\r',
+        '+b',
+        '\\ No newline at end of file',
+        '-c\r',
+        '',
+      ].join('\n'),
+    );
+  });
 });

@@ -59,11 +59,7 @@ import {
   notInHistory,
 } from './tabContext';
 import type { TreePaths } from './treePaths';
-import { decodedPatch, mayNeedDecoding } from './decodedPatch';
-import { decodedHunks } from './decodedHunks';
-import { blobOf, readObjects } from './objects';
-import { cleanWorkingFile, maxFileSize } from './files';
-import { systemCodePage } from '../../../components/encodings/main/codePages';
+import { decodeRepositoryPatch } from './decodedHunks';
 
 export class Diffs {
   private readonly diffRequests = new WeakMap<TabWork, number>();
@@ -75,44 +71,49 @@ export class Diffs {
     private readonly decodedCopies: string,
   ) {}
 
-  private async decoded(
+  private decoded(
     context: Context,
     hash: string,
     patch: string,
     scope: Pick<PatchScope, 'entireFile' | 'ignoreWhitespace'>,
     signal?: AbortSignal,
   ): Promise<string> {
-    if (!mayNeedDecoding(patch)) {
-      return patch;
-    }
-    const { gitPath, root } = context;
-    const onDisk = workingTreeSide(hash) && context.tab.area !== 'staged';
-    const diskSide = workingTreeDiffOf(hash)?.reverse ? 'old' : 'new';
-    return decodedPatch(patch, {
-      blobsOf: async (ids) => {
-        const found = new Map<string, Buffer>();
-        for (const read of await readObjects(
-          gitPath,
-          root,
-          ids,
-          maxFileSize,
-          undefined,
-          signal,
-        )) {
-          const blob = blobOf(read);
-          if (blob?.kind === 'object') {
-            found.set(blob.id, blob.content);
-          }
-        }
-        return found;
+    return decodeRepositoryPatch(
+      context.gitPath,
+      context.root,
+      this.decodedCopies,
+      patch,
+      scope,
+      {
+        onDisk:
+          workingTreeSide(hash) !== undefined && context.tab.area !== 'staged',
+        diskSide: workingTreeDiffOf(hash)?.reverse ? 'old' : 'new',
+        ...(signal !== undefined && { signal }),
       },
-      fileOf: async (path) =>
-        onDisk ? cleanWorkingFile(gitPath, root, path, maxFileSize) : undefined,
-      hunksOf: (old, changed) =>
-        decodedHunks(gitPath, this.decodedCopies, old, changed, scope),
-      codePage: await systemCodePage(process.platform),
-      diskSide,
-    });
+    );
+  }
+
+  private async entireUnchanged(
+    context: Context,
+    hash: string,
+    scope: PatchScope,
+    signal: AbortSignal,
+  ): Promise<string> {
+    const raw = await this.patchOf(
+      context,
+      hash,
+      { ...scope, entireFile: true },
+      signal,
+    );
+    return newSideUnchanged(
+      await this.decoded(
+        context,
+        hash,
+        raw,
+        { entireFile: true, ignoreWhitespace: false },
+        signal,
+      ),
+    );
   }
 
   async sendCommit(
@@ -423,48 +424,40 @@ export class Diffs {
     if (selectedPaths !== undefined && !selectedPaths.includes(file)) {
       return;
     }
+    const change = changesOf(tab).get(file);
+    if (change === undefined) {
+      return;
+    }
     const signal = AbortSignal.any([
       tab.loadingSelection.signal,
       tab.closed.signal,
     ]);
-    const change = changesOf(tab).get(file);
     const { ignoreWhitespace } = this.storage.preferences;
     const scope = {
       path: file,
-      oldPath: change?.oldPath,
+      oldPath: change.oldPath,
       entireFile: this.showsEntire(context, file),
     };
     let patch: string;
     let whitespaceOnly: boolean;
     try {
-      patch = await this.patchOf(
-        context,
-        hash,
-        {
-          ...scope,
-          ignoreWhitespace,
-        },
-        signal,
-      );
-      whitespaceOnly =
-        ignoreWhitespace &&
-        change !== undefined &&
-        whitespaceOnlyChanges(patch, [change]).length > 0;
-      if (scope.entireFile && whitespaceOnly) {
-        patch = newSideUnchanged(
-          await this.patchOf(context, hash, scope, signal),
-        );
-      }
       patch = await this.decoded(
         context,
         hash,
-        patch,
-        {
-          entireFile: scope.entireFile,
-          ignoreWhitespace: ignoreWhitespace && !whitespaceOnly,
-        },
+        await this.patchOf(
+          context,
+          hash,
+          { ...scope, ignoreWhitespace },
+          signal,
+        ),
+        { entireFile: scope.entireFile, ignoreWhitespace },
         signal,
       );
+      whitespaceOnly =
+        ignoreWhitespace && whitespaceOnlyChanges(patch, [change]).length > 0;
+      if (scope.entireFile && whitespaceOnly) {
+        patch = await this.entireUnchanged(context, hash, scope, signal);
+      }
     } catch (error) {
       if (signal.aborted) {
         return;
@@ -704,6 +697,13 @@ export class Diffs {
           loading.signal,
         );
       }
+      patch = await this.decoded(
+        context,
+        hash,
+        patch,
+        { entireFile, ignoreWhitespace },
+        loading.signal,
+      );
       if (ignoreWhitespace) {
         const deferred = new Set(leftOut?.map((out) => out.path));
         whitespaceOnly = whitespaceOnlyChanges(
@@ -714,25 +714,13 @@ export class Diffs {
         );
       }
       if (entireFile && whitespaceOnly.length > 0) {
-        patch = newSideUnchanged(
-          await this.patchOf(
-            context,
-            hash,
-            { ...scope, entireFile },
-            loading.signal,
-          ),
+        patch = await this.entireUnchanged(
+          context,
+          hash,
+          scope,
+          loading.signal,
         );
       }
-      patch = await this.decoded(
-        context,
-        hash,
-        patch,
-        {
-          entireFile,
-          ignoreWhitespace: ignoreWhitespace && whitespaceOnly.length === 0,
-        },
-        loading.signal,
-      );
     } catch (error) {
       if (loading.signal.aborted) {
         return;

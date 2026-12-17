@@ -1,12 +1,16 @@
 import { diffArgs } from '../../../components/diff/main/args';
 import { systemCodePage } from '../../../components/encodings/main/codePages';
 import { decodedText } from '../../../components/encodings/main/encodingDetection';
-import { fsPromises } from '../../../lib/main/files';
 import type { ChangeArea } from '../shared/protocol';
 import { headCommit } from './commitLookup';
 import { mayNeedDecoding } from './decodedPatch';
-import { repositoryFile } from './files';
+import {
+  maxFileSize,
+  readBoundedRepositoryFile,
+  repositoryFile,
+} from './files';
 import { lstatFollowingNoLink } from './fileStats';
+import { blobOf, readObjects } from './objects';
 import { patchBlobs, slicePatch, type LineSelection } from './patchSlice';
 import { headerOf } from './patchText';
 import { runGit, runGitBytes } from './run';
@@ -384,6 +388,48 @@ export async function rawFilePatch(
 
 const zeroBlob = /^0+$/u;
 
+type SideBytes =
+  | { readonly kind: 'bytes'; readonly content: Buffer }
+  | { readonly kind: 'absent' }
+  | { readonly kind: 'unsafe' };
+
+async function readSideBlob(
+  gitPath: string,
+  root: string,
+  id: string | undefined,
+): Promise<SideBytes> {
+  if (id === undefined || zeroBlob.test(id)) {
+    return { kind: 'absent' };
+  }
+  const [read] = await readObjects(gitPath, root, [id], maxFileSize).catch(
+    () => [],
+  );
+  const blob = blobOf(read);
+  if (blob === undefined) {
+    return { kind: 'absent' };
+  }
+  return blob.kind === 'tooLarge'
+    ? { kind: 'unsafe' }
+    : { kind: 'bytes', content: blob.content };
+}
+
+async function readSideDisk(
+  root: string,
+  filePath: string,
+  newId: string | undefined,
+): Promise<SideBytes> {
+  if (newId === undefined || zeroBlob.test(newId)) {
+    return { kind: 'absent' };
+  }
+  const read = await readBoundedRepositoryFile(root, filePath, maxFileSize);
+  if (read.kind === 'missing') {
+    return { kind: 'absent' };
+  }
+  return read.kind === 'file'
+    ? { kind: 'bytes', content: read.content }
+    : { kind: 'unsafe' };
+}
+
 export async function hasUnsafeLineEncoding(
   gitPath: string,
   root: string,
@@ -398,21 +444,18 @@ export async function hasUnsafeLineEncoding(
   if (blobs === undefined) {
     return false;
   }
-  const readBlob = (id: string | undefined) =>
-    id === undefined || zeroBlob.test(id)
-      ? Promise.resolve(undefined)
-      : runGitBytes(gitPath, root, ['cat-file', 'blob', id]).catch(
-          () => undefined,
-        );
-  const [oldBytes, newBytes, codePage] = await Promise.all([
-    readBlob(blobs.old),
+  const [oldSide, newSide, codePage] = await Promise.all([
+    readSideBlob(gitPath, root, blobs.old),
     area === 'unstaged'
-      ? fsPromises
-          .readFile(repositoryFile(root, filePath))
-          .catch(() => undefined)
-      : readBlob(blobs.new),
+      ? readSideDisk(root, filePath, blobs.new)
+      : readSideBlob(gitPath, root, blobs.new),
     systemCodePage(process.platform),
   ]);
+  if (oldSide.kind === 'unsafe' || newSide.kind === 'unsafe') {
+    return true;
+  }
+  const oldBytes = oldSide.kind === 'bytes' ? oldSide.content : undefined;
+  const newBytes = newSide.kind === 'bytes' ? newSide.content : undefined;
   const oldDecoded =
     oldBytes === undefined ? undefined : decodedText(oldBytes, codePage);
   const newDecoded =
@@ -467,12 +510,12 @@ export async function applyLineSelection(
       return 'stale';
     }
   }
-  if (await hasUnsafeLineEncoding(gitPath, root, raw, ask.area, ask.path)) {
-    return 'empty';
-  }
   const reverse = ask.area === 'staged';
   const sliced = slicePatch(raw, ask.selection, reverse);
   if (sliced === undefined) {
+    return 'empty';
+  }
+  if (await hasUnsafeLineEncoding(gitPath, root, raw, ask.area, ask.path)) {
     return 'empty';
   }
   await runGit(

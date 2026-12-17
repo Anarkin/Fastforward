@@ -8,6 +8,7 @@ const backslash = 0x5c;
 
 const noNewlineMarker = Buffer.from('\\ No newline at end of file');
 const lfBuf = Buffer.from([lf]);
+const crBuf = Buffer.from([cr]);
 const hunkHeader = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 const indexHeader = /^index ([0-9a-f]+)\.\.([0-9a-f]+)/;
 const nonRegularModeHeader =
@@ -198,7 +199,37 @@ function parseRawPatch(rawPatch: Buffer): {
   return { header, hunks, binary, multiSection };
 }
 
-function normalizeNoNewlines(entries: readonly EmittedEntry[]): EmittedEntry[] {
+function usesCrlf(
+  entries: readonly { readonly body: Buffer; readonly noNewline: boolean }[],
+): boolean | undefined {
+  let hasCr = false;
+  let hasLf = false;
+  for (const entry of entries) {
+    if (entry.noNewline) {
+      continue;
+    }
+    if (entry.body.length > 0 && entry.body[entry.body.length - 1] === cr) {
+      hasCr = true;
+    } else {
+      hasLf = true;
+    }
+  }
+  if (hasCr && !hasLf) {
+    return true;
+  }
+  return hasLf ? false : undefined;
+}
+
+function terminated(body: Buffer, crlf: boolean): Buffer {
+  return crlf && (body.length === 0 || body[body.length - 1] !== cr)
+    ? Buffer.concat([body, crBuf])
+    : body;
+}
+
+function normalizeNoNewlines(
+  entries: readonly EmittedEntry[],
+  crlf: boolean,
+): EmittedEntry[] {
   const out: EmittedEntry[] = [];
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
@@ -224,20 +255,40 @@ function normalizeNoNewlines(entries: readonly EmittedEntry[]): EmittedEntry[] {
     if (entry.kind === 'context') {
       if (!hasLaterOld && hasLaterNew) {
         out.push({ kind: 'removed', body: entry.body, noNewline: true });
-        out.push({ kind: 'added', body: entry.body, noNewline: false });
+        out.push({
+          kind: 'added',
+          body: terminated(entry.body, crlf),
+          noNewline: false,
+        });
       } else if (hasLaterOld && !hasLaterNew) {
-        out.push({ kind: 'removed', body: entry.body, noNewline: false });
+        out.push({
+          kind: 'removed',
+          body: terminated(entry.body, crlf),
+          noNewline: false,
+        });
         out.push({ kind: 'added', body: entry.body, noNewline: true });
       } else {
+        const noNewline = !hasLaterOld && !hasLaterNew;
         out.push({
           ...entry,
-          noNewline: !hasLaterOld && !hasLaterNew,
+          body: noNewline ? entry.body : terminated(entry.body, crlf),
+          noNewline,
         });
       }
     } else if (entry.kind === 'removed') {
-      out.push({ ...entry, noNewline: !hasLaterOld });
+      const noNewline = !hasLaterOld;
+      out.push({
+        ...entry,
+        body: noNewline ? entry.body : terminated(entry.body, crlf),
+        noNewline,
+      });
     } else {
-      out.push({ ...entry, noNewline: !hasLaterNew });
+      const noNewline = !hasLaterNew;
+      out.push({
+        ...entry,
+        body: noNewline ? entry.body : terminated(entry.body, crlf),
+        noNewline,
+      });
     }
   }
   return out;
@@ -437,6 +488,7 @@ function sliceHunk(
   hunk: ParsedHunk,
   selection: LineSelection,
   reverse: boolean,
+  crlf: boolean,
 ): EmittedEntry[] | undefined {
   const raw: EmittedEntry[] = [];
   let changed = false;
@@ -466,7 +518,7 @@ function sliceHunk(
     changed ||= block.changed;
     raw.push(...block.entries);
   }
-  return changed ? normalizeNoNewlines(raw) : undefined;
+  return changed ? normalizeNoNewlines(raw, crlf) : undefined;
 }
 
 interface SideTarget {
@@ -636,12 +688,14 @@ export function slicePatch(
       lineText(line).startsWith('copy from '),
   );
 
+  const patchCrlf = usesCrlf(hunks.flatMap((hunk) => hunk.entries)) ?? false;
   const slicedHunks: {
     readonly hunk: ParsedHunk;
     readonly entries: readonly EmittedEntry[];
   }[] = [];
   for (const hunk of hunks) {
-    const entries = sliceHunk(hunk, selection, reverse);
+    const crlf = usesCrlf(hunk.entries) ?? patchCrlf;
+    const entries = sliceHunk(hunk, selection, reverse, crlf);
     if (entries !== undefined) {
       slicedHunks.push({ hunk, entries });
     }

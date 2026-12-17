@@ -147,6 +147,9 @@ export async function readFile(
       ? linkContent(content.toString('utf8'))
       : toContent(content, id);
   }
+  if (path === '') {
+    throw new Error(strings.errors.notInCommit(path, hash));
+  }
   const [read] = await readObjects(
     gitPath,
     cwd,
@@ -165,16 +168,22 @@ export async function readFile(
     gitPath,
     cwd,
     ['ls-tree', '-z', '--long', hash, '--', path],
-    { signal },
+    { env: { GIT_LITERAL_PATHSPECS: '1' }, signal },
   );
-  const [mode, type, object, size] = entry
-    .slice(0, entry.indexOf('\t'))
-    .split(/ +/);
-  if (!mode) {
+  const first = entry.split('\0')[0] ?? '';
+  const tab = first.indexOf('\t');
+  if (tab === -1 || first.slice(tab + 1) !== path) {
+    throw new Error(strings.errors.notInCommit(path, hash));
+  }
+  const [mode, type, object, size] = first.slice(0, tab).split(/ +/);
+  if (!mode || !object) {
     throw new Error(strings.errors.notInCommit(path, hash));
   }
   if (type === 'commit') {
     return submoduleContent(object);
+  }
+  if (type !== 'blob') {
+    throw new Error(strings.errors.notInCommit(path, hash));
   }
   return Number(size) > maxFileSize
     ? binaryContent(object)
@@ -342,6 +351,32 @@ async function looseBlob(
   }
   const content = unpacked.subarray(nul + 1);
   return content.length <= limit ? content : undefined;
+}
+
+export type BoundedFileRead =
+  | { readonly kind: 'file'; readonly content: Buffer }
+  | { readonly kind: 'missing' | 'tooLarge' | 'notFile' };
+
+export async function readBoundedRepositoryFile(
+  cwd: string,
+  path: string,
+  limit = maxFileSize,
+): Promise<BoundedFileRead> {
+  const file = repositoryFile(cwd, path);
+  const stats = await lstatFollowingNoLink(cwd, file);
+  if (stats === undefined) {
+    return { kind: 'missing' };
+  }
+  if (!stats.isFile()) {
+    return { kind: 'notFile' };
+  }
+  if (stats.size > limit) {
+    return { kind: 'tooLarge' };
+  }
+  const content = await readRegularFile(file, limit);
+  return content === undefined
+    ? { kind: 'tooLarge' }
+    : { kind: 'file', content };
 }
 
 export async function cleanWorkingFile(

@@ -12,6 +12,7 @@ export interface PatchSides {
   readonly hunksOf: (old: string, changed: string) => Promise<string>;
   readonly codePage: TextEncoding;
   readonly diskSide?: 'old' | 'new';
+  readonly omitEmpty?: boolean;
 }
 
 const sectionStart = 'diff --git ';
@@ -125,6 +126,8 @@ function sidesOf(lines: readonly string[]): Sides | undefined {
   };
 }
 
+const metadataLine = /^(?:old mode |new mode |rename |copy )/u;
+
 const plainUtf8 = (decoded: DecodedText | undefined) =>
   decoded === undefined || (decoded.encoding === 'utf-8' && !decoded.bom);
 
@@ -179,6 +182,17 @@ async function decodedSection(
   const hunks = hunksIn(
     await read.hunksOf(old?.text ?? '', changed?.text ?? ''),
   );
+  if (
+    read.omitEmpty &&
+    hunks === '' &&
+    sides.old !== undefined &&
+    sides.new !== undefined &&
+    old?.encoding === changed?.encoding &&
+    old?.bom === changed?.bom &&
+    !lines.slice(0, sides.headerEnd).some((line) => metadataLine.test(line))
+  ) {
+    return '';
+  }
   const ending = section.endsWith('\n') ? '\n' : '';
   return (
     [

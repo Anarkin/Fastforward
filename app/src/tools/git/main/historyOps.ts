@@ -99,6 +99,9 @@ export async function rebaseOnto(
   mode: RebaseMode,
 ): Promise<RebaseOutcome> {
   await keepIgnoredFiles(gitPath, root, { kind: 'rebase', target: refSpec });
+  if (mode === 'autostash') {
+    await keepUntrackedFiles(gitPath, root, 'HEAD');
+  }
   const args = [
     'rebase',
     mode === 'autostash' ? '--autostash' : '--no-autostash',

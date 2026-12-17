@@ -102,7 +102,11 @@ export function leftOutWhenSelected(change: FileChange): LeftOut[] {
 
 export function workingTreeDiffOf(hash: string): WorkingTreeDiff | undefined {
   const compared = comparedOf(hash);
-  if (!compared) {
+  if (
+    !compared ||
+    compared.from === compared.to ||
+    (compared.from !== workingTreeHash && compared.to !== workingTreeHash)
+  ) {
     return undefined;
   }
   return compared.to === workingTreeHash

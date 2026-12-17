@@ -1,9 +1,12 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { patchPathBudget } from '../../../../../components/diff/shared/patchBudget';
+import { comparisonOf } from '../../../../../lib/shared/comparisons';
+import { workingTreeHash } from '../../../../../tools/git/shared/protocol';
 import {
   commitSubset,
   pruneSelectedPaths,
+  workingTreeDiffOf,
   workingTreeSubset,
 } from '../../../../../tools/git/main/subsetPatch';
 import { fileChange } from '../../../../helpers/gitValues';
@@ -68,5 +71,24 @@ suite('Git subset patch planning and selection pruning', () => {
       path: undefined,
       paths: undefined,
     });
+  });
+
+  test('rejects self-comparisons and non-working-tree pairs in workingTreeDiffOf', () => {
+    const a = 'a'.repeat(40);
+    const b = 'b'.repeat(40);
+    assert.deepStrictEqual(
+      workingTreeDiffOf(comparisonOf(a, workingTreeHash)),
+      { base: a, reverse: false },
+    );
+    assert.deepStrictEqual(
+      workingTreeDiffOf(comparisonOf(workingTreeHash, a)),
+      { base: a, reverse: true },
+    );
+    assert.strictEqual(
+      workingTreeDiffOf(comparisonOf(workingTreeHash, workingTreeHash)),
+      undefined,
+    );
+    assert.strictEqual(workingTreeDiffOf(comparisonOf(a, a)), undefined);
+    assert.strictEqual(workingTreeDiffOf(comparisonOf(a, b)), undefined);
   });
 });

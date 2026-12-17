@@ -138,14 +138,21 @@ export class Fetches {
   private startFetch(at: Fetchable, interactive: boolean): Fetching {
     const { repository } = at;
     const { fetches } = this.access.remoteWork;
+    const prior = fetches.get(repository)?.fetched;
     const running = this.access.remoteWork.remoteWork(repository);
+    const runNext = async (): Promise<Fetched> => {
+      const priorResult = prior
+        ? await prior.catch(() => undefined)
+        : undefined;
+      const next = await fetchAll(at, interactive, this.access.quitting.signal);
+      return !next.failed &&
+        priorResult?.failed === false &&
+        priorResult.changed
+        ? { failed: false, changed: true }
+        : next;
+    };
     const started: Fetching = {
-      fetched: (running
-        ? running.then(() =>
-            fetchAll(at, interactive, this.access.quitting.signal),
-          )
-        : fetchAll(at, interactive, this.access.quitting.signal)
-      ).finally(() => {
+      fetched: (running ? running.then(runNext) : runNext()).finally(() => {
         if (fetches.get(repository) === started) {
           fetches.delete(repository);
         }

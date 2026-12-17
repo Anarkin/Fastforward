@@ -9,7 +9,11 @@ import {
   type Shown as ShownHistory,
 } from './merges';
 import { noNavigation, type Navigation } from './navigation';
-import { shownSide, sidesOf } from '../../../lib/shared/comparisons';
+import {
+  comparedOf,
+  shownSide,
+  sidesOf,
+} from '../../../lib/shared/comparisons';
 import {
   workingTreeHash,
   workingTreeIndex,
@@ -148,8 +152,14 @@ export function parentOf(tab: TabState): string | undefined {
     : undefined;
 }
 
+export function validSelection(selection: string): boolean {
+  const compared = comparedOf(selection);
+  return compared === undefined || compared.from !== compared.to;
+}
+
 export function stillThere(tab: TabState): (hash: string) => boolean {
   return (hash) =>
+    validSelection(hash) &&
     sidesOf(hash).every(
       (side) => side === workingTreeHash || tab.fullHistory.has(side),
     );
@@ -162,6 +172,9 @@ export function hiddenSides(tab: TabState, selection: string): string[] {
 }
 
 export function pickable(tab: TabState, selection: string): boolean {
+  if (!validSelection(selection)) {
+    return false;
+  }
   const selected = sidesOf(tab.hash);
   return hiddenSides(tab, selection).every((side) => selected.includes(side));
 }

@@ -4,7 +4,7 @@ import {
   type ChangeArea,
   isBookmark,
 } from '../shared/protocol';
-import { sidesOf } from '../../../lib/shared/comparisons';
+import { comparedOf, sidesOf } from '../../../lib/shared/comparisons';
 import { isFullHash } from '../../../lib/shared/hashes';
 import type { GitSettings } from '../shared/settings';
 import { isObject } from '../../../lib/main/json';
@@ -223,8 +223,10 @@ function selectionFrom(value: unknown): SavedSelection | undefined {
     return undefined;
   }
   const { hash, path, area } = value;
+  const compared = typeof hash === 'string' ? comparedOf(hash) : undefined;
   if (
     typeof hash !== 'string' ||
+    (compared !== undefined && compared.from === compared.to) ||
     !sidesOf(hash).every(
       (side) => side === workingTreeHash || isFullHash(side),
     ) ||

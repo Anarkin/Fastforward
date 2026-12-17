@@ -14,7 +14,13 @@ import {
 import type { ShellAccess } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';
 import type { GitStorage } from './storage';
-import { hiddenSides, parentOf, select, stillThere } from './tabState';
+import {
+  hiddenSides,
+  parentOf,
+  select,
+  stillThere,
+  validSelection,
+} from './tabState';
 import { expandMerges, mergesHidingCommit } from './tabLayout';
 import { keepSubjects, navigationEntry, nearestSteps } from './tabSteps';
 import type { Context, GitCore, TabWork } from './tabContext';
@@ -188,6 +194,10 @@ export class CommitNavigation {
   ): Promise<void> {
     const { tab } = context;
     if (tab.selection !== picked) {
+      return;
+    }
+    if (!validSelection(hash)) {
+      this.core.notify(context)('error', strings.commits.notInHistory(hash));
       return;
     }
     const merges = new Set(

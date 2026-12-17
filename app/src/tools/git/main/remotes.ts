@@ -171,9 +171,10 @@ export class Remotes {
     context: Context,
     picked: number | undefined,
     mode: PullMode = 'fast-forward',
+    expectedBranch?: string,
   ): Promise<void> {
     return this.queueHeadMove(context, () =>
-      this.pullNow(context, picked, mode),
+      this.pullNow(context, picked, mode, expectedBranch),
     );
   }
 
@@ -181,8 +182,23 @@ export class Remotes {
     context: Context,
     picked: number | undefined,
     mode: PullMode,
+    expectedBranch?: string,
   ): Promise<void> {
     const notify = this.access.core.notify(context);
+    if (expectedBranch !== undefined) {
+      const { refs, head } = await readRefs(context.gitPath, context.root);
+      if (
+        !refs.some(
+          (ref) => ref.kind === 'branch' && ref.name === expectedBranch,
+        )
+      ) {
+        return;
+      }
+      if (head?.name !== expectedBranch) {
+        await this.pullOtherBranchQueued(context, expectedBranch, picked, mode);
+        return;
+      }
+    }
     let fetched: Fetched | undefined;
     const outcome = await whileRunning<PullResult>(
       context,
@@ -292,6 +308,7 @@ export class Remotes {
     picked: number | undefined,
     mode: PullMode = 'fast-forward',
   ): Promise<void> {
+    await this.access.worktreeQueue.wait(context.tab);
     const notify = this.access.core.notify(context);
     let fetched: Fetched | undefined;
     let moved = false;
@@ -305,7 +322,7 @@ export class Remotes {
           return;
         }
         if (head?.name === name) {
-          await this.pull(context, picked, mode);
+          await this.pull(context, picked, mode, name);
           return;
         }
         const worktrees = await listWorktrees(context.gitPath, context.root);
@@ -330,6 +347,35 @@ export class Remotes {
       },
     );
     if (!moved && fetched) {
+      await this.fetches.refreshFetched(context, fetched);
+    }
+  }
+
+  private async pullOtherBranchQueued(
+    context: Context,
+    name: string,
+    picked: number | undefined,
+    mode: PullMode,
+  ): Promise<void> {
+    const notify = this.access.core.notify(context);
+    const worktrees = await listWorktrees(context.gitPath, context.root);
+    if (
+      worktrees.some(
+        (worktree) =>
+          worktree.branch === name && !sameRoot(worktree.path, context.root),
+      )
+    ) {
+      notify('info', strings.messages.checkedOutElsewhere(name));
+      return;
+    }
+    if (!(await canPull(this.access.log, notify, context, name, mode))) {
+      return;
+    }
+    const fetched = await this.fetches.fetchShown(context);
+    const moved =
+      (await this.fetchedForPull(context, fetched, name)) &&
+      (await this.moveToUpstream(context, name, picked, mode));
+    if (!moved) {
       await this.fetches.refreshFetched(context, fetched);
     }
   }

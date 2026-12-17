@@ -206,4 +206,35 @@ suite('Patches of git read in the encodings of their files', () => {
       ].join('\n'),
     );
   });
+
+  test('omits whitespace-only decoded sections when omitEmpty is set, while preserving mode, rename, and encoding changes', async () => {
+    const patch = [
+      'diff --git a/wide.txt b/wide.txt',
+      `index ${oldId}..${newId} 100644`,
+      'Binary files a/wide.txt and b/wide.txt differ',
+      'diff --git a/mode.txt b/mode.txt',
+      'old mode 100644',
+      'new mode 100755',
+      `index ${oldId}..${newId}`,
+      'Binary files a/mode.txt and b/mode.txt differ',
+      'diff --git a/reencoded.txt b/reencoded.txt',
+      `index ${'c'.repeat(40)}..${newId} 100644`,
+      'Binary files a/reencoded.txt and b/reencoded.txt differ',
+      '',
+    ].join('\n');
+    const emptySides = {
+      ...sides({
+        [oldId]: wide('hello\n'),
+        [newId]: wide('  hello\n'),
+        ['c'.repeat(40)]: Buffer.from('hello\n', 'utf8'),
+      }).sides,
+      hunksOf: () => Promise.resolve(''),
+      omitEmpty: true,
+    };
+    const result = await decodedPatch(patch, emptySides);
+    assert.strictEqual(result.includes('a/wide.txt'), false);
+    assert.ok(result.includes('diff --git a/mode.txt b/mode.txt'));
+    assert.ok(result.includes('diff --git a/reencoded.txt b/reencoded.txt'));
+    assert.ok(result.includes('encoding utf-8 utf-16le'));
+  });
 });

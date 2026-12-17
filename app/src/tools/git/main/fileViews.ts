@@ -28,6 +28,7 @@ export class FileViews {
     const notify = this.sessions.notify(context);
     try {
       if (rev !== undefined) {
+        const whole = repositoryFile(context.root, file);
         const gitPath = this.gitPath();
         const at = await blobAt(gitPath, context.root, rev, file);
         const commit =
@@ -38,7 +39,6 @@ export class FileViews {
           notify('error', strings.diff.viewMissing(file));
           return;
         }
-        const whole = repositoryFile(context.root, file);
         await this.shell().openView(page, whole, { rev: commit, file: whole });
         return;
       }

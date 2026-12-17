@@ -1,5 +1,6 @@
 import type { ConflictSide } from '../shared/protocol';
 import { repositoryFile } from './files';
+import { lstatFollowingNoLink } from './fileStats';
 import { runGit } from './run';
 import { splitNul } from './splitNul';
 
@@ -44,7 +45,7 @@ export async function resolveConflictedFile(
   filePath: string,
   side: ConflictSide,
 ): Promise<'resolved' | 'notConflicted' | 'submodule'> {
-  repositoryFile(root, filePath);
+  const fullPath = repositoryFile(root, filePath);
   const output = await runGit(
     gitPath,
     root,
@@ -73,12 +74,28 @@ export async function resolveConflictedFile(
       includeStdoutOnError: true,
     });
   } else {
-    await runGit(gitPath, root, ['rm', '-f', '--', filePath], {
-      runsUserCode: true,
-      writes: true,
-      env: conflictEnv,
-      includeStdoutOnError: true,
-    });
+    const stats = await lstatFollowingNoLink(root, fullPath).catch(
+      () => undefined,
+    );
+    if (stats === undefined || stats.isDirectory()) {
+      await runGit(
+        gitPath,
+        root,
+        ['update-index', '--force-remove', '--', filePath],
+        {
+          writes: true,
+          env: conflictEnv,
+          includeStdoutOnError: true,
+        },
+      );
+    } else {
+      await runGit(gitPath, root, ['rm', '-f', '--', filePath], {
+        runsUserCode: true,
+        writes: true,
+        env: conflictEnv,
+        includeStdoutOnError: true,
+      });
+    }
   }
   return 'resolved';
 }

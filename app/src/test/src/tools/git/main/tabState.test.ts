@@ -5,6 +5,7 @@ import { workingTreeHash } from '../../../../../tools/git/shared/protocol';
 import {
   newTabState,
   parentOf,
+  pickable,
   select,
   stillThere,
 } from '../../../../../tools/git/main/tabState';
@@ -60,11 +61,16 @@ suite('Tab state', () => {
     assert.strictEqual(tab.index, -1);
   });
 
-  test('keeps a comparison while both of its commits are in the history', () => {
-    const exists = stillThere(laidOut(history));
+  test('keeps a comparison while both of its commits are in the history and rejects self-comparisons', () => {
+    const tab = laidOut(history);
+    const exists = stillThere(tab);
     assert.ok(exists(comparisonOf('a', 'c')));
     assert.ok(exists(comparisonOf(workingTreeHash, 'c')));
     assert.ok(!exists(comparisonOf('a', 'x')));
     assert.ok(!exists(comparisonOf('x', workingTreeHash)));
+    assert.ok(!exists(comparisonOf(workingTreeHash, workingTreeHash)));
+    assert.ok(!exists(comparisonOf('a', 'a')));
+    assert.ok(!pickable(tab, comparisonOf(workingTreeHash, workingTreeHash)));
+    assert.ok(!pickable(tab, comparisonOf('a', 'a')));
   });
 });

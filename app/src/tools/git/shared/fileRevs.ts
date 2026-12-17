@@ -15,5 +15,5 @@ export function isFileRev(value: unknown): value is string {
 }
 
 export function revObject(rev: string, path: string): string {
-  return rev === indexRev ? `:${path}` : `${rev}:${path}`;
+  return rev === indexRev ? `:0:${path}` : `${rev}:${path}`;
 }

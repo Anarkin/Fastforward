@@ -11,6 +11,7 @@ import {
   select,
   stillThere,
   unselect,
+  validSelection,
 } from './tabState';
 import { mergesHidingCommit } from './tabLayout';
 import type { TreePaths } from './treePaths';
@@ -59,8 +60,11 @@ export class Selections {
           return;
         }
         if (!pickable(context.tab, message.hash)) {
+          const hidden = hiddenSides(context.tab, message.hash);
           if (
-            hiddenSides(context.tab, message.hash).every(
+            validSelection(message.hash) &&
+            hidden.length > 0 &&
+            hidden.every(
               (side) => mergesHidingCommit(context.tab, side).length > 0,
             )
           ) {

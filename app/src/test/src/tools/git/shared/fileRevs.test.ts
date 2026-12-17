@@ -25,10 +25,14 @@ suite('The versions of a file', () => {
     );
   });
 
-  test('names the object of a path at a version as git reads it, the index by a colon alone', () => {
+  test('names the object of a path at a version as git reads it, qualifying stage 0 for the index', () => {
     assert.deepStrictEqual(
-      [revObject(`${hash}^`, 'src/a.ts'), revObject('index', 'src/a.ts')],
-      [`${hash}^:src/a.ts`, ':src/a.ts'],
+      [
+        revObject(`${hash}^`, 'src/a.ts'),
+        revObject('index', 'src/a.ts'),
+        revObject('index', '0:tricky.ts'),
+      ],
+      [`${hash}^:src/a.ts`, ':0:src/a.ts', ':0:0:tricky.ts'],
     );
   });
 });
