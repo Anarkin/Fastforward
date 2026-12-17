@@ -3,6 +3,11 @@ import { JSDOM } from 'jsdom';
 import { afterEach, beforeEach, suite, test, vi } from 'vitest';
 import { CellSelecting } from '../../../../../components/cells/page/cellSelecting';
 import type { ScreenRow } from '../../../../../components/cells/page/lines';
+import {
+  hexLine,
+  hexRow,
+  hexShape,
+} from '../../../../../components/viewer/page/hex';
 import { noop } from '../../../../helpers/fixtures';
 import { metrics, rowOf, shown } from './cellFixtures';
 
@@ -27,6 +32,21 @@ function rowsOf(): ScreenRow[] {
 const all = rowsOf();
 
 const at = (row: number, char: number) => ({ start: all[row]?.start, char });
+
+function makeHexRow(offset: number, text: string): ScreenRow {
+  const line = hexLine(hexRow(offset, [...Buffer.from(text)], 8)).text;
+  return {
+    start: offset,
+    end: offset + 16,
+    row: { start: offset, end: offset + 16, text: line },
+    index: 0,
+    from: 0,
+    to: line.length,
+    indent: 0,
+    breakAt: undefined,
+    hanging: [],
+  };
+}
 
 const pointer = (row: number, char: number, more: MouseEventInit = {}) => ({
   clientX: char * metrics.advance,
@@ -501,5 +521,87 @@ suite('Text selected in cells', () => {
     unread = false;
     part.hold(all);
     assert.deepStrictEqual(part.selecting.selection, selected);
+  });
+
+  test('keeps double-click-drag locked to the starting hex or text column across the boundary and across buffered windows', () => {
+    const dom = new JSDOM('<!doctype html><main></main>');
+    try {
+      const { window } = dom;
+      const { document } = window;
+      const host = document.createElement('div');
+      const canvas = document.createElement('canvas');
+      host.append(canvas);
+      document.body.append(host);
+      const hexRows = [
+        makeHexRow(0x00, 'alpha beta gamma'),
+        makeHexRow(0x10, 'delta epsil zeta'),
+        makeHexRow(0x20, 'theta iota kappa'),
+        makeHexRow(0x30, 'lambd mu nu xi!!'),
+      ];
+      let held: readonly ScreenRow[] = hexRows.slice(0, 2);
+      const { bytesAt, textAt } = hexLine(hexRow(0, [...Buffer.from('x')], 8));
+      const hexAt = (byte: number) => bytesAt + byte * 3 + (byte >= 8 ? 1 : 0);
+      const selecting = new CellSelecting(host, canvas, {
+        shown: () => ({ ...shown(held), shape: hexShape }),
+        held: () => held,
+        partial: () => true,
+        cell: () => metrics,
+        area: () => undefined,
+        pressedAs: () => 'start',
+        changed: noop,
+        began: noop,
+        chosen: noop,
+        move: noop,
+      });
+      const copied = () => {
+        let text: string | undefined;
+        document.dispatchEvent(
+          Object.assign(new window.Event('copy'), {
+            clipboardData: {
+              setData: (_: string, value: string) => {
+                text = value;
+              },
+            },
+          }),
+        );
+        return text;
+      };
+
+      host.dispatchEvent(
+        new window.MouseEvent(
+          'mousedown',
+          pointer(0, hexAt(2) + 0.5, { detail: 2 }),
+        ),
+      );
+      document.dispatchEvent(
+        new window.MouseEvent('mousemove', pointer(0, textAt + 0.2)),
+      );
+      document.dispatchEvent(new window.MouseEvent('mouseup'));
+      assert.strictEqual(copied(), '61 6C 70');
+
+      held = hexRows.slice(0, 2);
+      host.dispatchEvent(
+        new window.MouseEvent(
+          'mousedown',
+          pointer(0, textAt + 1.5, { detail: 2 }),
+        ),
+      );
+      document.dispatchEvent(
+        new window.MouseEvent('mousemove', pointer(1, textAt + 1.5)),
+      );
+      held = hexRows.slice(1, 4);
+      selecting.rowsChanged();
+      document.dispatchEvent(
+        new window.MouseEvent('mousemove', pointer(2, hexAt(2) + 0.5)),
+      );
+      document.dispatchEvent(new window.MouseEvent('mouseup'));
+      assert.strictEqual(
+        copied(),
+        'alpha beta gammadelta epsil zetatheta iota kappalambd',
+      );
+      selecting.dispose();
+    } finally {
+      dom.window.close();
+    }
   });
 });

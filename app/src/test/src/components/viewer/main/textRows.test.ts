@@ -457,4 +457,69 @@ next`);
       assert.deepStrictEqual(lineStartsIn(bytes, coding), [2, 10], encoding);
     }
   });
+
+  test('agrees forwards, backwards, and at rowStartAt on 64 KiB CRLF/CR lines, BOM-prefixed 64 KiB lines, and CRLF split across a block boundary', async () => {
+    for (const [label, bytes, encoding, probe] of [
+      [
+        '64 KiB CRLF',
+        Buffer.from(`${'a'.repeat(wholeLineBytes)}\r\nhello\n`),
+        'utf-8' as const,
+        5000,
+      ],
+      [
+        '64 KiB lone CR',
+        Buffer.from(`${'a'.repeat(wholeLineBytes)}\rhello\n`),
+        'utf-8' as const,
+        5000,
+      ],
+      [
+        'UTF-8 BOM + 65535-byte first line',
+        Buffer.concat([
+          Buffer.from([0xef, 0xbb, 0xbf]),
+          Buffer.from(`${'a'.repeat(wholeLineBytes - 1)}\nhi\n`),
+        ]),
+        'utf-8' as const,
+        5000,
+      ],
+      [
+        'UTF-8 BOM + 65536-byte first line',
+        Buffer.concat([
+          Buffer.from([0xef, 0xbb, 0xbf]),
+          Buffer.from(`${'a'.repeat(wholeLineBytes)}\nhi\n`),
+        ]),
+        'utf-8' as const,
+        5000,
+      ],
+      [
+        'UTF-16LE BOM + 65534-byte first line',
+        Buffer.concat([
+          Buffer.from([0xff, 0xfe]),
+          Buffer.from(`${'a'.repeat(wholeLineBytes / 2 - 1)}\nhi\n`, 'utf16le'),
+        ]),
+        'utf-16le' as const,
+        5000,
+      ],
+      [
+        'block boundary splitting CRLF on >64 KiB line',
+        Buffer.from(
+          `\n${'a'.repeat(blockBytes + wholeLineBytes - 1)}\r\nend\n`,
+        ),
+        'utf-8' as const,
+        blockBytes + wholeLineBytes - 10,
+      ],
+    ] as const) {
+      const coding = codingOf(encoding);
+      const { read, size } = inMemory(bytes);
+      const forward = await rowsFrom(read, size, 0, 200, coding);
+      const backward = await rowsBefore(read, size, size, 200, coding);
+      assert.deepStrictEqual(spans(backward), spans(forward), label);
+      assert.deepStrictEqual(cuts(backward), cuts(forward), label);
+      assert.deepStrictEqual(texts(backward), texts(forward), label);
+      const at = await rowStartAt(read, probe, coding);
+      const expected = forward.find(
+        (row) => row.start <= probe && probe < row.end,
+      )?.start;
+      assert.strictEqual(at, expected, `${label} rowStartAt(${probe})`);
+    }
+  });
 });

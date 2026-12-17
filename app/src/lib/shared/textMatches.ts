@@ -12,6 +12,7 @@ const wordCharacter = '[\\p{L}\\p{M}\\p{N}_]';
 const wordBefore = new RegExp(`${wordCharacter}$`, 'u');
 const wordAfter = new RegExp(`^${wordCharacter}`, 'u');
 const wordRun = new RegExp(`${wordCharacter}+`, 'gu');
+const wordCharsAt = new RegExp(`${wordCharacter}+`, 'uy');
 
 const blank = /^\s+$/u;
 
@@ -100,13 +101,15 @@ export function matchesIn(
   query: string,
   options: SearchOptions,
   limit = Infinity,
+  startAt = 0,
 ): FindRange[] {
-  if (query === '' || limit <= 0) {
+  const from = Math.max(0, startAt);
+  if (query === '' || limit <= 0 || from >= text.length) {
     return [];
   }
   return options.regex
-    ? patternMatches(text, query, options, limit)
-    : plainMatches(text, query, options, limit);
+    ? patternMatches(text, query, options, limit, from)
+    : plainMatches(text, query, options, limit, from);
 }
 
 function patternMatches(
@@ -114,13 +117,14 @@ function patternMatches(
   query: string,
   options: SearchOptions,
   limit: number,
+  startAt: number,
 ): FindRange[] {
   const pattern = searchPattern(query, options);
   const ranges: FindRange[] = [];
   if (pattern === undefined) {
     return ranges;
   }
-  pattern.lastIndex = 0;
+  pattern.lastIndex = startAt;
   for (
     let match = pattern.exec(text);
     match !== null && ranges.length < limit;
@@ -216,6 +220,7 @@ function plainMatches(
   query: string,
   { caseSensitive, wholeWord }: SearchOptions,
   limit: number,
+  startAt = 0,
 ): FindRange[] {
   const fold = caseSensitive ? decomposed : folded;
   const needle = fold(query);
@@ -228,12 +233,34 @@ function plainMatches(
     ? foldedPlaces(text, fold, caseSensitive)
     : undefined;
   const searched = map?.folded ?? whole;
-  from = map === undefined ? from : searched.indexOf(needle);
+  let foldedStart = 0;
+  if (startAt > 0) {
+    if (map === undefined) {
+      foldedStart = startAt;
+    } else {
+      while (
+        foldedStart < map.starts.length &&
+        (map.starts[foldedStart] ?? 0) < startAt
+      ) {
+        foldedStart += 1;
+      }
+    }
+  }
+  from =
+    startAt > 0
+      ? searched.indexOf(needle, foldedStart)
+      : map === undefined
+        ? from
+        : searched.indexOf(needle);
   const ranges: FindRange[] = [];
   while (from !== -1 && ranges.length < limit) {
     const end = from + needle.length;
     if (wholeWord && !standsAlone(searched, from, end)) {
-      from = searched.indexOf(needle, from + 1);
+      wordCharsAt.lastIndex = from;
+      const next = wordCharsAt.exec(searched)
+        ? wordCharsAt.lastIndex + 1
+        : from + 1;
+      from = searched.indexOf(needle, next);
       continue;
     }
     const range =
@@ -259,6 +286,16 @@ export function folded(text: string): string {
 
 function decomposed(text: string): string {
   return text.normalize('NFD');
+}
+
+export function expandedQueryLength(
+  query: string,
+  caseSensitive: boolean,
+): number {
+  return Math.max(
+    query.length,
+    (caseSensitive ? decomposed(query) : folded(query)).length,
+  );
 }
 
 function pushSpan(

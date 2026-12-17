@@ -117,6 +117,32 @@ suite('Searching by a regular expression in a worker thread', () => {
     }
   });
 
+  test('settles a queued search immediately when its AbortSignal aborts while another search is still running', async () => {
+    const search = patternWorker(built, 60_000);
+    try {
+      const firstStop = new AbortController();
+      const queuedStop = new AbortController();
+      const running = search.ranges(
+        [words],
+        backtracking,
+        regex,
+        firstStop.signal,
+      );
+      let runningSettled = false;
+      void running.then(() => {
+        runningSettled = true;
+      });
+      const queued = search.ranges(['abc'], 'b', regex, queuedStop.signal);
+      queuedStop.abort();
+      assert.strictEqual(await queued, 'stopped');
+      assert.strictEqual(runningSettled, false);
+      firstStop.abort();
+      assert.strictEqual(await running, 'stopped');
+    } finally {
+      search.close();
+    }
+  });
+
   test('respects match limits across texts, stops accepting work after close, and recovers from synchronous worker errors without deadlocking the queue', async () => {
     const search = patternWorker(built);
     try {

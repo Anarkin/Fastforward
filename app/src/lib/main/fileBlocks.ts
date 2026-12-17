@@ -20,6 +20,49 @@ export async function readingFile<T>(
   }
 }
 
+export async function readWithinLimit(
+  file: string,
+  limit: number,
+): Promise<
+  | { readonly bytes: Buffer; readonly tooLarge?: undefined }
+  | { readonly bytes?: undefined; readonly tooLarge: number }
+> {
+  const handle = await fs.promises.open(file, 'r');
+  try {
+    const stats = await handle.stat({ bigint: true });
+    if (!stats.isFile()) {
+      throw new Error('Not a file');
+    }
+    if (stats.size > BigInt(limit)) {
+      return { tooLarge: Number(stats.size) };
+    }
+    const chunks: Buffer[] = [];
+    let total = 0;
+    const step = Math.min(blockBytes, limit + 1);
+    while (total <= limit) {
+      const want = Math.min(step, limit + 1 - total);
+      const buffer = Buffer.allocUnsafe(want);
+      const { bytesRead } = await handle.read(buffer, 0, want, total);
+      if (bytesRead === 0) {
+        break;
+      }
+      total += bytesRead;
+      if (total > limit) {
+        return { tooLarge: total };
+      }
+      chunks.push(buffer.subarray(0, bytesRead));
+    }
+    return {
+      bytes:
+        chunks.length === 1
+          ? (chunks[0] ?? Buffer.alloc(0))
+          : Buffer.concat(chunks, total),
+    };
+  } finally {
+    await handle.close();
+  }
+}
+
 const cachedBlocks = 64;
 
 export interface BlockCache {

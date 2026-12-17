@@ -127,24 +127,27 @@ export function pressed(
   clicks: number,
   extending: boolean,
   shape?: SelectionShape,
+  like?: TextPlace,
 ): TextSelection {
-  const placedLike = (like: TextPlace | undefined): TextPlace =>
+  const placedLike = (anchor: TextPlace | undefined): TextPlace =>
     shape === undefined
       ? under.place
       : {
           start: under.place.start,
-          char: shape.placed(under.row, under.place.char, like),
+          char: shape.placed(under.row, under.place.char, anchor),
         };
   if (extending && before !== undefined) {
     return { anchor: before.anchor, focus: placedLike(before.anchor) };
   }
   if (clicks === 2) {
-    return (shape?.word ?? wordAt)(under.row, under.place.char);
+    return shape === undefined
+      ? wordAt(under.row, under.place.char)
+      : shape.word(under.row, under.place.char, like);
   }
   if (clicks >= 3) {
     return shape === undefined
       ? lineAt(under.row)
-      : shape.line(under.row, under.place.char);
+      : shape.line(under.row, under.place.char, like);
   }
   const place = placedLike(undefined);
   return { anchor: place, focus: place };

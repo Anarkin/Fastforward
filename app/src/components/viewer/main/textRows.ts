@@ -239,7 +239,9 @@ function rowEndIn(
   const cut = cutAfter(block, position, offset, coding);
   if (
     cut !== undefined &&
-    (!known || cut < Math.max(offset, textEndOf(block, lineEnd, coding)))
+    (known
+      ? cut < Math.max(offset, textEndOf(block, lineEnd, coding))
+      : startsText(block, cut, coding))
   ) {
     return { end: cut, textEnd: undefined };
   }
@@ -337,12 +339,13 @@ async function cutBefore(
   read: ReadBytes,
   at: number,
   coding: TextCoding,
+  first: number,
 ): Promise<number> {
   const grid = Math.floor(at / rowBytes) * rowBytes;
-  const from = Math.max(0, grid - rowBytes * 2);
+  const from = Math.max(first, grid - rowBytes * 2);
   const bytes = await read(from, grid + rowBytes + charLookahead - from);
   const start = lastLineStart(bytes, at - from, coding);
-  const lineStart = start === -1 ? (from === 0 ? 0 : -1) : start;
+  const lineStart = start === -1 ? (from === first ? 0 : -1) : start;
   for (const candidate of [grid + rowBytes, grid, grid - rowBytes]) {
     const index = candidate - from;
     if (candidate > 0 && index < bytes.length) {
@@ -363,9 +366,10 @@ async function lineStartBefore(
   read: ReadBytes,
   at: number,
   coding: TextCoding,
+  first: number,
 ): Promise<number | undefined> {
   for (const back of [rowBytes, wholeLineBytes]) {
-    const from = Math.max(0, at - back - coding.unit);
+    const from = Math.max(first, at - back - coding.unit);
     const start = lastLineStart(
       await read(from, at - from + coding.unit),
       at - from,
@@ -374,8 +378,8 @@ async function lineStartBefore(
     if (start !== -1) {
       return from + start;
     }
-    if (from === 0) {
-      return 0;
+    if (from === first) {
+      return first;
     }
   }
   return undefined;
@@ -384,17 +388,24 @@ async function lineStartBefore(
 async function lineEndsBy(
   read: ReadBytes,
   at: number,
-  end: number,
+  maxTextEnd: number,
   coding: TextCoding,
 ): Promise<boolean> {
+  if (at > maxTextEnd) {
+    return false;
+  }
+  const end = maxTextEnd + coding.unit;
   for (const wanted of [Math.min(rowBytes, end - at), end - at]) {
     const ahead = await read(at, wanted);
-    if (
-      ahead.length < wanted ||
-      unitIndex(ahead, coding.newline, 0, coding) !== -1 ||
-      unitIndex(ahead, coding.carriageReturn, 0, coding) !== -1
-    ) {
+    if (unitIndex(ahead, coding.newline, 0, coding) !== -1) {
       return true;
+    }
+    const returned = unitIndex(ahead, coding.carriageReturn, 0, coding);
+    if (returned !== -1 && at + returned < maxTextEnd) {
+      return true;
+    }
+    if (ahead.length < wanted) {
+      return at + ahead.length <= maxTextEnd;
     }
   }
   return false;
@@ -454,19 +465,14 @@ async function rowStartFrom(
   if (at <= first) {
     return first;
   }
-  const lineStart = await lineStartBefore(read, at, coding);
+  const lineStart = await lineStartBefore(read, at, coding, first);
   if (
     lineStart !== undefined &&
-    (await lineEndsBy(
-      read,
-      at,
-      lineStart + wholeLineBytes + coding.unit,
-      coding,
-    ))
+    (await lineEndsBy(read, at, lineStart + wholeLineBytes, coding))
   ) {
-    return Math.max(first, lineStart);
+    return lineStart;
   }
-  return Math.max(first, await cutBefore(read, at, coding));
+  return Math.max(first, await cutBefore(read, at, coding, first));
 }
 
 export async function rowsBefore(

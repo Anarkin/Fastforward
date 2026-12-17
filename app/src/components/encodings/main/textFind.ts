@@ -3,8 +3,10 @@ import type { TextEncoding } from '../shared/textEncodings';
 import { codingOf, type TextCoding } from './textCodings';
 import type { ReadBytes } from '../../../lib/main/fileBlocks';
 import {
+  expandedQueryLength,
   maxMatches,
   matchesIn,
+  validSearch,
   type FindRange,
 } from '../../../lib/shared/textMatches';
 import type { SearchOptions } from '../../../lib/shared/searchOptions';
@@ -115,9 +117,10 @@ async function rangesIn(
   patterns: PatternSearch,
   signal: AbortSignal | undefined,
   limit: number,
+  startAt: number,
 ): Promise<FindRange[] | 'slow' | 'stopped'> {
   if (!options.regex) {
-    return matchesIn(text, query, options, limit);
+    return matchesIn(text, query, options, limit, startAt);
   }
   const starts: number[] = [];
   const lines: string[] = [];
@@ -130,15 +133,35 @@ async function rangesIn(
     lines.push(text.slice(at, index));
     at = index + (text.startsWith('\r\n', index) ? 2 : 1);
   }
-  const found = await patterns.ranges(lines, query, options, signal, limit);
+  let firstLine = 0;
+  while (
+    firstLine < lines.length &&
+    (starts[firstLine] ?? 0) + (lines[firstLine]?.length ?? 0) < startAt
+  ) {
+    firstLine += 1;
+  }
+  if (firstLine >= lines.length) {
+    return [];
+  }
+  const slicedLines = firstLine === 0 ? lines : lines.slice(firstLine);
+  const firstStart = Math.max(0, startAt - (starts[firstLine] ?? 0));
+  const found = await patterns.ranges(
+    slicedLines,
+    query,
+    options,
+    signal,
+    limit,
+    firstStart,
+  );
   return typeof found === 'string'
     ? found
-    : found.flatMap((ranges, line) =>
-        ranges.map(({ start, end }) => ({
-          start: (starts[line] ?? 0) + start,
-          end: (starts[line] ?? 0) + end,
-        })),
-      );
+    : found.flatMap((ranges, index) => {
+        const lineStart = starts[firstLine + index] ?? 0;
+        return ranges.map(({ start, end }) => ({
+          start: lineStart + start,
+          end: lineStart + end,
+        }));
+      });
 }
 
 export async function findInFile(
@@ -169,13 +192,14 @@ export async function findInFile(
   | undefined
 > {
   const matches: FindRange[] = [];
-  if (query === '') {
+  if (query === '' || !validSearch(query, options)) {
     return { matches, capped: false };
   }
   const coding = codingOf(encoding);
   const overlap = options.regex
     ? lineReach
-    : query.length * widestCharacter + widestCharacter;
+    : expandedQueryLength(query, options.caseSensitive) * widestCharacter +
+      widestCharacter;
   const mark = markBytesOf(encoding);
   let position = 0;
   if (mark !== undefined && size >= mark.length) {
@@ -210,6 +234,8 @@ export async function findInFile(
           Math.max(lead + coding.unit, coding.boundaryBefore(bytes, nominal)));
     const decoded = bytes.subarray(0, end);
     const text = coding.decode(decoded);
+    const startChar =
+      lead > 0 ? coding.decode(decoded.subarray(0, lead)).length : 0;
     const offset = byteOffsets(text, decoded, encoding);
     const ranges = await rangesIn(
       text,
@@ -218,6 +244,7 @@ export async function findInFile(
       patterns,
       signal,
       limit - matches.length + lead,
+      startChar,
     );
     if (ranges === 'stopped' || signal?.aborted) {
       return undefined;
@@ -225,6 +252,7 @@ export async function findInFile(
     if (ranges === 'slow') {
       return { matches, capped: false, slow: true };
     }
+    let lastEnd = from + core;
     for (const range of ranges) {
       const start = offset(range.start);
       if (start < lead) {
@@ -233,13 +261,21 @@ export async function findInFile(
       if (start >= core || matches.length >= limit) {
         break;
       }
+      const matchEnd = from + offset(range.end);
       matches.push({
         start: from + start,
-        end: from + offset(range.end),
+        end: matchEnd,
       });
+      if (matchEnd > lastEnd) {
+        lastEnd = matchEnd;
+      }
     }
-    position = from + core;
-    lead = core - coding.boundaryBefore(bytes, core - 1);
+    const nextInChunk = Math.min(end, lastEnd - from);
+    position = from + nextInChunk;
+    lead =
+      nextInChunk > 0
+        ? nextInChunk - coding.boundaryBefore(bytes, nextInChunk - 1)
+        : 0;
     onChunk?.(matches);
     if (signal?.aborted) {
       return undefined;

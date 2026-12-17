@@ -18,7 +18,12 @@ suite('In-memory paged buffer reader', () => {
     const utf16 = inspectBuffer(
       Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('hi', 'utf16le')]),
     );
+    assert.strictEqual(utf16.binary, false);
     assert.strictEqual(utf16.detected, 'utf-16le');
+
+    const bomlessUtf16 = inspectBuffer(Buffer.from('hello world', 'utf16le'));
+    assert.strictEqual(bomlessUtf16.binary, false);
+    assert.strictEqual(bomlessUtf16.detected, 'utf-16le');
 
     const binary = inspectBuffer(Buffer.from([0x00, 0x01, 0x02, 0x89, 0x50]));
     assert.strictEqual(binary.binary, true);
@@ -159,6 +164,59 @@ suite('In-memory paged buffer reader', () => {
       (msg) => abortedReplies.push(msg),
       () => undefined,
     );
+    assert.strictEqual(abortedReplies.length, 0);
+  });
+
+  test('yields between chunks in findInBuffer and skips repeated word runs fast on wholeWord search', async () => {
+    const repeated = Buffer.from('a'.repeat(4 * 1024 * 1024), 'utf8');
+    const started = Date.now();
+    const replies: PagedToWebview[] = [];
+    await findInBuffer(
+      't1',
+      repeated,
+      {
+        type: 'findText',
+        tab: 't1',
+        encoding: 'utf-8',
+        query: 'a'.repeat(500),
+        options: { caseSensitive: false, wholeWord: true, regex: false },
+        request: 20,
+      },
+      new AbortController().signal,
+      inThread,
+      (msg) => replies.push(msg),
+      () => undefined,
+    );
+    assert.ok(Date.now() - started < 1500, 'wholeWord scan stayed fast');
+    const last = replies.at(-1);
+    assert.ok(last !== undefined && last.type === 'found');
+    assert.deepStrictEqual(last.matches, []);
+
+    const big = Buffer.from('ab '.repeat(1_200_000), 'utf8');
+    const controller = new AbortController();
+    let timerRan = false;
+    setImmediate(() => {
+      timerRan = true;
+      controller.abort();
+    });
+    const abortedReplies: PagedToWebview[] = [];
+    await findInBuffer(
+      't1',
+      big,
+      {
+        type: 'findText',
+        tab: 't1',
+        encoding: 'utf-8',
+        query: 'zz',
+        options: { caseSensitive: false, wholeWord: false, regex: false },
+        request: 21,
+      },
+      controller.signal,
+      inThread,
+      (msg) => abortedReplies.push(msg),
+      () => undefined,
+    );
+    assert.strictEqual(timerRan, true);
     assert.strictEqual(abortedReplies.length, 0);
   });
 });

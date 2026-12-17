@@ -484,9 +484,61 @@ suite('Finding text in a file viewed, with options', () => {
 
   test('finds nothing for a regular expression that is not valid', async () => {
     const { read, size } = inMemory(Buffer.from('(a)'));
+    let reads = 0;
+    const counted: ReadBytes = (position, length) => {
+      reads += 1;
+      return read(position, length);
+    };
     assert.deepStrictEqual(
-      (await findInFile(read, size, '(', regex, 'utf-8'))?.matches,
+      (await findInFile(counted, size, '(', regex, 'utf-8'))?.matches,
       [],
+    );
+    assert.strictEqual(reads, 0);
+  });
+
+  test('preserves adjacent matches, avoids false overlapping matches, and handles NFD-expanded UTF-8 across chunk boundaries', async () => {
+    assert.deepStrictEqual(
+      await everyChunk('xx////yy', '//', plainSearch, 'utf-8'),
+      [
+        { start: 2, end: 4 },
+        { start: 4, end: 6 },
+      ],
+    );
+    assert.deepStrictEqual(
+      await everyChunk('xx/////yy', '//', plainSearch, 'utf-8'),
+      [
+        { start: 2, end: 4 },
+        { start: 4, end: 6 },
+      ],
+    );
+    assert.deepStrictEqual(
+      await everyChunk('xxabababyy', 'aba', plainSearch, 'utf-8'),
+      [{ start: 2, end: 5 }],
+    );
+    const hangulFile = `xa${'각'.normalize('NFD').repeat(3)}y`;
+    assert.deepStrictEqual(
+      await everyChunk(hangulFile, 'a각각각', plainSearch, 'utf-8'),
+      [{ start: 1, end: Buffer.from(hangulFile, 'utf8').length - 1 }],
+    );
+    const nfdWord = `x${'한글'.normalize('NFD')}y`;
+    assert.deepStrictEqual(
+      await everyChunk(nfdWord, '한글', plainSearch, 'utf-8'),
+      [{ start: 1, end: Buffer.from(nfdWord, 'utf8').length - 1 }],
+    );
+
+    const longLine = `${'x'.repeat(70_000)}aaaa${'y'.repeat(70_000)}`;
+    const longMem = inMemory(Buffer.from(longLine, 'utf8'));
+    const expectedRegex = [
+      { start: 70_000, end: 70_002 },
+      { start: 70_002, end: 70_004 },
+    ];
+    assert.deepStrictEqual(
+      (
+        await findInFile(longMem.read, longMem.size, 'a{2}', regex, 'utf-8', {
+          chunk: 70_002,
+        })
+      )?.matches,
+      expectedRegex,
     );
   });
 });

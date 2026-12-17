@@ -171,8 +171,16 @@ export interface SelectionShape {
     char: number,
     like: TextPlace | undefined,
   ) => number;
-  readonly word: (row: TextLine, char: number) => TextSelection;
-  readonly line: (row: TextLine, char: number) => TextSelection;
+  readonly word: (
+    row: TextLine,
+    char: number,
+    like?: TextPlace,
+  ) => TextSelection;
+  readonly line: (
+    row: TextLine,
+    char: number,
+    like?: TextPlace,
+  ) => TextSelection;
   readonly drawn: (
     selection: TextSelection,
     row: TextLine,

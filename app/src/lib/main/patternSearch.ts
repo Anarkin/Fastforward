@@ -12,6 +12,7 @@ export type PatternAsk =
       readonly query: string;
       readonly options: SearchOptions;
       readonly limit?: number;
+      readonly firstStart?: number;
     }
   | {
       readonly kind: 'filter';
@@ -33,6 +34,7 @@ export interface PatternSearch {
     options: SearchOptions,
     signal?: AbortSignal,
     limit?: number,
+    firstStart?: number,
   ) => Promise<Searched<FindRange[][]>>;
   readonly matching: (
     fields: readonly (readonly string[])[],
@@ -49,12 +51,14 @@ export function answerTo(ask: PatternAsk): PatternAnswer {
   if (ask.kind === 'ranges') {
     let remaining = ask.limit ?? Infinity;
     const ranges: FindRange[][] = [];
-    for (const text of ask.texts) {
+    for (let index = 0; index < ask.texts.length; index++) {
+      const text = ask.texts[index] ?? '';
       if (remaining <= 0) {
         ranges.push([]);
         continue;
       }
-      const found = matchesIn(text, ask.query, ask.options, remaining);
+      const startAt = index === 0 ? (ask.firstStart ?? 0) : 0;
+      const found = matchesIn(text, ask.query, ask.options, remaining, startAt);
       ranges.push(found);
       remaining -= found.length;
     }
@@ -99,7 +103,7 @@ function searchOf(
       ? asked
       : async (ask, signal) => (isClosed() ? 'stopped' : answered(ask, signal));
   return {
-    ranges: (texts, query, options, signal, limit) =>
+    ranges: (texts, query, options, signal, limit, firstStart) =>
       by(options)(
         {
           kind: 'ranges',
@@ -107,6 +111,7 @@ function searchOf(
           query,
           options,
           ...(limit !== undefined && { limit }),
+          ...(firstStart !== undefined && firstStart > 0 && { firstStart }),
         },
         signal,
       ).then(rangesOf),
@@ -124,6 +129,7 @@ interface Asked {
   readonly ask: PatternAsk;
   readonly signal: AbortSignal | undefined;
   readonly answered: (answer: Searched<PatternAnswer>) => void;
+  cancelQueued?: (() => void) | undefined;
 }
 
 export function patternWorker(
@@ -187,6 +193,8 @@ export function patternWorker(
       waiting !== undefined;
       waiting = queue.shift()
     ) {
+      waiting.cancelQueued?.();
+      waiting.cancelQueued = undefined;
       if (closed || waiting.signal?.aborted === true) {
         waiting.answered('stopped');
         continue;
@@ -217,12 +225,28 @@ export function patternWorker(
       closed || signal?.aborted === true
         ? Promise.resolve('stopped')
         : new Promise((resolve) => {
-            queue.push({ ask, signal, answered: resolve });
+            const entry: Asked = { ask, signal, answered: resolve };
+            if (signal !== undefined) {
+              const onQueuedAbort = () => {
+                const index = queue.indexOf(entry);
+                if (index !== -1) {
+                  queue.splice(index, 1);
+                  entry.cancelQueued = undefined;
+                  entry.answered('stopped');
+                }
+              };
+              entry.cancelQueued = () =>
+                signal.removeEventListener('abort', onQueuedAbort);
+              signal.addEventListener('abort', onQueuedAbort, { once: true });
+            }
+            queue.push(entry);
             next();
           }),
     () => {
       closed = true;
       for (const each of queue.splice(0)) {
+        each.cancelQueued?.();
+        each.cancelQueued = undefined;
         each.answered('stopped');
       }
       if (running !== undefined) {

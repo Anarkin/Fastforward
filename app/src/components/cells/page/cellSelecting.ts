@@ -233,7 +233,7 @@ export class CellSelecting {
     }
     return grippedReach(
       grip,
-      ordered(pressed(undefined, under, grip.clicks, false, shape)),
+      ordered(pressed(undefined, under, grip.clicks, false, shape, grip.first)),
       before,
     );
   }

@@ -1,6 +1,11 @@
 import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
-import { AnnotationEditorType, AnnotationMode } from 'pdfjs-dist';
+import {
+  AnnotationEditorType,
+  AnnotationMode,
+  InvalidPDFException,
+  PasswordException,
+} from 'pdfjs-dist';
 import { afterEach, beforeEach, suite, test, vi } from 'vitest';
 import { strings } from '../../../../../lib/shared/strings';
 import {
@@ -10,6 +15,7 @@ import {
 
 interface Ranges {
   requestDataRange(begin: number, end: number): void;
+  abort(): void;
 }
 
 interface Task {
@@ -20,13 +26,28 @@ interface Task {
   destroyError?: Error;
 }
 
+interface MockViewer {
+  readonly options: Readonly<Record<string, unknown>>;
+  currentScaleValue: string;
+  updated: number;
+}
+
 const pdfjs = vi.hoisted(
   (): {
     tasks: Task[];
     viewers: Readonly<Record<string, unknown>>[];
+    viewerInstances: MockViewer[];
+    listeners: Map<string, ((event: unknown) => void)[]>;
     received: (readonly [number, number])[];
     given: unknown[];
-  } => ({ tasks: [], viewers: [], received: [], given: [] }),
+  } => ({
+    tasks: [],
+    viewers: [],
+    viewerInstances: [],
+    listeners: new Map(),
+    received: [],
+    given: [],
+  }),
 );
 
 vi.mock('pdfjs-dist', () => ({
@@ -39,6 +60,7 @@ vi.mock('pdfjs-dist', () => ({
     onDataRange(begin: number, chunk: Uint8Array) {
       pdfjs.received.push([begin, chunk.length]);
     }
+    abort() {}
   },
   getDocument: (options: { readonly range: Ranges }) => {
     const opened = Promise.withResolvers<unknown>();
@@ -63,8 +85,16 @@ vi.mock('pdfjs-dist', () => ({
 
 vi.mock('pdfjs-dist/web/pdf_viewer.mjs', () => ({
   EventBus: class {
-    on() {}
-    dispatch() {}
+    on(name: string, listener: (event: unknown) => void) {
+      const list = pdfjs.listeners.get(name) ?? [];
+      list.push(listener);
+      pdfjs.listeners.set(name, list);
+    }
+    dispatch(name: string, event: unknown) {
+      for (const listener of pdfjs.listeners.get(name) ?? []) {
+        listener(event);
+      }
+    }
   },
   FindState: { PENDING: 3 },
   PDFFindController: class {
@@ -75,12 +105,20 @@ vi.mock('pdfjs-dist/web/pdf_viewer.mjs', () => ({
     setDocument() {}
   },
   PDFViewer: class {
+    currentScaleValue = '';
+    updated = 0;
+    readonly options: Readonly<Record<string, unknown>>;
     constructor(options: Readonly<Record<string, unknown>>) {
+      this.options = options;
       pdfjs.viewers.push(options);
+      pdfjs.viewerInstances.push(this);
     }
     cleanup() {}
     setDocument(pdf: unknown) {
       pdfjs.given.push(pdf);
+    }
+    update() {
+      this.updated += 1;
     }
   },
 }));
@@ -135,6 +173,8 @@ suite('PDF documents', () => {
   beforeEach(() => {
     pdfjs.tasks.length = 0;
     pdfjs.viewers.length = 0;
+    pdfjs.viewerInstances.length = 0;
+    pdfjs.listeners.clear();
     pdfjs.received.length = 0;
     pdfjs.given.length = 0;
     vi.stubGlobal('document', { baseURI: 'app://sample/' });
@@ -320,6 +360,153 @@ suite('PDF documents', () => {
       assert.deepStrictEqual(unhandled, []);
     } finally {
       process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  test('destroys task and aborts internal viewer signal when getDocument rejects with PasswordException or InvalidPDFException', async () => {
+    for (const error of [
+      new PasswordException('needs password', 1),
+      new InvalidPDFException('corrupt'),
+    ]) {
+      pdfjs.tasks.length = 0;
+      pdfjs.viewers.length = 0;
+      const { shown } = opening();
+      const task = lastTask();
+      const viewerSignal = pdfjs.viewers[0]?.abortSignal;
+      assert.ok(viewerSignal instanceof AbortSignal);
+      assert.strictEqual(viewerSignal.aborted, false);
+
+      task.opened.reject(error);
+      await assert.rejects(shown, (caught) => caught === error);
+      assert.strictEqual(task.destroyed, 1);
+      assert.strictEqual(viewerSignal.aborted, true);
+    }
+  });
+
+  test('aborts internal viewer signal and concurrent in-flight range fetches on mid-session range failure', async () => {
+    const signals: AbortSignal[] = [];
+    const second = Promise.withResolvers<Response>();
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      (_url: string, init?: { readonly signal?: AbortSignal }) => {
+        if (init?.signal !== undefined) {
+          signals.push(init.signal);
+        }
+        calls += 1;
+        return calls === 1
+          ? Promise.resolve(new Response(null, { status: 404 }))
+          : second.promise;
+      },
+    );
+    const { shown, failures } = opening();
+    const { pdf, firstPage } = openedPdf();
+    firstPage.resolve({});
+    lastTask().opened.resolve(pdf);
+    assert.strictEqual((await shown)?.fingerprint, 'book');
+
+    const viewerSignal = pdfjs.viewers[0]?.abortSignal;
+    assert.ok(viewerSignal instanceof AbortSignal);
+    assert.strictEqual(viewerSignal.aborted, false);
+
+    lastTask().ranges.requestDataRange(0, 4);
+    lastTask().ranges.requestDataRange(4, 8);
+    await vi.waitFor(() => assert.strictEqual(failures.length, 1));
+    assert.strictEqual(viewerSignal.aborted, true);
+    assert.strictEqual(signals[1]?.aborted, true);
+
+    second.resolve(new Response(new Uint8Array(4), { status: 206 }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepStrictEqual(pdfjs.received, []);
+  });
+
+  test('refits auto zoom and calls viewer.update on container resize and disconnects ResizeObserver on close', async () => {
+    const dom = new JSDOM('<!doctype html><div></div>');
+    try {
+      const observers: { callback: () => void; disconnected: boolean }[] = [];
+      class MockResizeObserver {
+        readonly record: { callback: () => void; disconnected: boolean };
+        constructor(callback: () => void) {
+          this.record = { callback, disconnected: false };
+          observers.push(this.record);
+        }
+        observe(): void {}
+        disconnect(): void {
+          this.record.disconnected = true;
+        }
+      }
+      Object.defineProperty(dom.window, 'ResizeObserver', {
+        value: MockResizeObserver,
+        configurable: true,
+      });
+      const div = dom.window.document.querySelector('div');
+      assert.ok(div !== null);
+      let width = 800;
+      let height = 600;
+      Object.defineProperty(div, 'clientWidth', {
+        configurable: true,
+        get: () => width,
+      });
+      Object.defineProperty(div, 'clientHeight', {
+        configurable: true,
+        get: () => height,
+      });
+      let fitted = true;
+      const shownPromise = showPdf(
+        div,
+        'viewed?file=book.pdf',
+        10,
+        {
+          placeOf: () => Promise.resolve(undefined),
+          onPlace: () => undefined,
+          zoomOf: () => ({ scale: 1, fitted }),
+          onZoom: () => undefined,
+          onFound: () => undefined,
+          onFailure: () => undefined,
+        },
+        new AbortController().signal,
+      );
+      const { pdf, firstPage } = openedPdf();
+      firstPage.resolve({});
+      lastTask().opened.resolve(pdf);
+      const shown = await shownPromise;
+      assert.ok(shown !== undefined);
+      const viewerInstance = pdfjs.viewerInstances.at(-1);
+      assert.ok(viewerInstance !== undefined);
+      for (const listener of pdfjs.listeners.get('pagesinit') ?? []) {
+        listener({});
+      }
+      viewerInstance.currentScaleValue = '';
+      viewerInstance.updated = 0;
+
+      width = 500;
+      for (const item of observers) {
+        item.callback();
+      }
+      assert.strictEqual(viewerInstance.currentScaleValue, 'auto');
+      assert.strictEqual(viewerInstance.updated, 1);
+
+      viewerInstance.currentScaleValue = '';
+      height = 400;
+      for (const item of observers) {
+        item.callback();
+      }
+      assert.strictEqual(viewerInstance.currentScaleValue, 'auto');
+      assert.strictEqual(viewerInstance.updated, 2);
+
+      fitted = false;
+      viewerInstance.currentScaleValue = '1.5';
+      width = 1000;
+      for (const item of observers) {
+        item.callback();
+      }
+      assert.strictEqual(viewerInstance.currentScaleValue, '1.5');
+      assert.strictEqual(viewerInstance.updated, 3);
+
+      shown.close();
+      assert.ok(observers.length > 0 && observers.every((o) => o.disconnected));
+    } finally {
+      dom.window.close();
     }
   });
 });

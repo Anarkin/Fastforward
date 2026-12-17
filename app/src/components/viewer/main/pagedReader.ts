@@ -42,10 +42,10 @@ export function inspectBuffer(
   readonly detected: TextEncoding | undefined;
 } {
   const first = bytes.subarray(0, Math.min(sampleLimit, bytes.length));
-  const binary = looksBinary(first);
+  const utf = byteOrderMarkOf(first) ?? utf16Order(first);
+  const binary = utf === undefined && looksBinary(first);
   const detected =
-    byteOrderMarkOf(first) ??
-    utf16Order(first) ??
+    utf ??
     (binary || isUtf8(first, bytes.length <= first.length)
       ? undefined
       : fallbackEncoding);
@@ -59,6 +59,19 @@ function readFromBuffer(bytes: Buffer): ReadBytes {
         ? Buffer.alloc(0)
         : bytes.subarray(position, Math.min(bytes.length, position + length)),
     );
+}
+
+function readFromBufferYielding(bytes: Buffer): ReadBytes {
+  let reads = 0;
+  return async (position, length) => {
+    if (reads > 0) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    reads += 1;
+    return position >= bytes.length || length <= 0
+      ? Buffer.alloc(0)
+      : bytes.subarray(position, Math.min(bytes.length, position + length));
+  };
 }
 
 export async function answerBufferRead(
@@ -167,7 +180,7 @@ export async function findInBuffer(
   }
   let told = Date.now();
   const found = await findInFile(
-    readFromBuffer(bytes),
+    readFromBufferYielding(bytes),
     bytes.length,
     query,
     options,

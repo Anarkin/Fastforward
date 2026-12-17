@@ -1,5 +1,5 @@
 import { withoutMark } from '../../../components/encodings/shared/byteOrderMarks';
-import { fs } from '../../../lib/main/files';
+import { readWithinLimit } from '../../../lib/main/fileBlocks';
 import { codingOf } from '../../../components/encodings/main/textCodings';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import { hexPairs, wholeByteText } from './wholeBytes';
@@ -66,5 +66,17 @@ export async function wholeCopy(
   if (refused !== undefined) {
     return refused;
   }
-  return wholeCopyBytes(await fs.promises.readFile(file), as, encoding);
+  const most = as === 'text' ? maxTextCopied : maxBytesCopied;
+  const read = await readWithinLimit(file, most);
+  if (read.bytes === undefined) {
+    return (
+      wholeCopyLimit(read.tooLarge, as) ?? {
+        kind: 'tooLarge',
+        megabytes: (read.tooLarge / megabyte).toFixed(1),
+        most: most / megabyte,
+        as: as === 'text' ? 'text' : 'bytes',
+      }
+    );
+  }
+  return wholeCopyBytes(read.bytes, as, encoding);
 }

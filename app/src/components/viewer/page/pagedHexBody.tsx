@@ -51,7 +51,6 @@ const minTextColumns = 16;
 const noRanges: readonly ByteRange[] = [];
 const noMarks: readonly FindMark[] = [];
 const noRowsAhead: readonly RowAhead[] = [];
-const noCopy = () => undefined;
 
 interface SelectedBytes {
   readonly key: string;
@@ -359,12 +358,17 @@ export function PagedByteBody({
     { length: Math.max(0, Math.min(rowCount - top, screen + 2)) },
     (_, index) => rowAt((top + index) * rowBytes),
   );
+  const firstHeld =
+    bytes === undefined ? 0 : Math.ceil(bytes.start / rowBytes) * rowBytes;
+  const heldEnd = bytes === undefined ? 0 : bytes.start + bytes.data.length;
   const held: ScreenRow[] =
     bytes === undefined
       ? rows
       : Array.from(
-          { length: Math.ceil(bytes.data.length / rowBytes) },
-          (_, index) => bytes.start + index * rowBytes,
+          {
+            length: Math.max(0, Math.ceil((heldEnd - firstHeld) / rowBytes)),
+          },
+          (_, index) => firstHeld + index * rowBytes,
         )
           .filter(isRead)
           .map(
@@ -427,7 +431,7 @@ export function PagedByteBody({
             (bytes === undefined || (held.length === 0 && fresh === undefined))
           }
           text={undefined}
-          onSelected={highlightOccurrences && !finding ? setCopy : noCopy}
+          onSelected={setCopy}
           kept={keptSelection}
           onKept={onKeptSelection}
           move={move}

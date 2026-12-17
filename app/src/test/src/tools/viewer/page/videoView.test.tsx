@@ -104,6 +104,19 @@ suite('VideoPane', () => {
       });
       assert.deepStrictEqual(loadedSizes, [{ width: 16, height: 16 }]);
       assert.deepStrictEqual(shown, [1]);
+
+      const calls: string[] = [];
+      Reflect.set(video, 'pause', () => {
+        calls.push('pause');
+      });
+      Reflect.set(video, 'load', () => {
+        calls.push(`load:${video.getAttribute('src')}`);
+      });
+      await act(async () => {
+        mountedRoot.unmount();
+      });
+      root = undefined;
+      assert.deepStrictEqual(calls, ['pause', 'load:null']);
     } finally {
       try {
         if (root !== undefined) {

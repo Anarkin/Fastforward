@@ -30,7 +30,11 @@ import {
   looksBinary,
   utf16Order,
 } from '../../../components/encodings/main/encodingDetection';
-import { blockCache, readingFile } from '../../../lib/main/fileBlocks';
+import {
+  blockCache,
+  readingFile,
+  readWithinLimit,
+} from '../../../lib/main/fileBlocks';
 import { reasonOf } from '../../../lib/main/reasons';
 import { PacedReads } from './pacedReads';
 import type { ViewerPages } from './pages';
@@ -68,10 +72,10 @@ export class Viewers {
     const size = Number(stats.size);
     const version = await sampledVersion(read, stats);
     const first = await firstBytes(read);
-    const binary = looksBinary(first);
+    const utf = byteOrderMarkOf(first) ?? utf16Order(first);
+    const binary = utf === undefined && looksBinary(first);
     const detected =
-      byteOrderMarkOf(first) ??
-      utf16Order(first) ??
+      utf ??
       (binary || isUtf8(first, size <= first.length)
         ? undefined
         : await this.access.codePage());
@@ -230,10 +234,13 @@ export class Viewers {
     const text =
       viewing.size > maxColoredBytes
         ? undefined
-        : await fs.promises
-            .readFile(viewing.file)
-            .then((bytes) =>
-              new TextDecoder(encoding, { ignoreBOM: true }).decode(bytes),
+        : await readWithinLimit(viewing.file, maxColoredBytes)
+            .then((read) =>
+              read.bytes === undefined
+                ? undefined
+                : new TextDecoder(encoding, { ignoreBOM: true }).decode(
+                    read.bytes,
+                  ),
             )
             .catch(() => undefined);
     postTool.viewer(page, { type: 'text', tab, request, text });
@@ -259,7 +266,9 @@ export class Viewers {
     const bytes =
       viewing.size > maxLineIndexBytes
         ? undefined
-        : await fs.promises.readFile(viewing.file).catch(() => undefined);
+        : await readWithinLimit(viewing.file, maxLineIndexBytes)
+            .then((read) => read.bytes)
+            .catch(() => undefined);
     postTool.viewer(page, {
       type: 'lineStarts',
       tab,

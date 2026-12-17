@@ -33,10 +33,10 @@ import {
   usePagedWholeText,
   type ReadWholeText,
 } from './pagedText';
+import { maxColoredBytes } from '../../../components/syntax/shared/colorLimit';
 import { wholeFile } from './wholeFile';
 
 const aheadScreens = 3;
-const noCopy = () => undefined;
 
 export interface PagedTextBodyProps {
   readonly encoding: TextEncoding;
@@ -118,7 +118,10 @@ export function PagedTextBody({
   const counting =
     widths ?? withTabSize(cellWidthsOf(table ?? plainCells), tabSize);
   const [copy, setCopy] = useState<string>();
-  const copiesIn = useMemo(() => occurrencesOf(copy), [copy]);
+  const copiesIn = useMemo(
+    () => occurrencesOf(highlightOccurrences ? copy : undefined),
+    [highlightOccurrences, copy],
+  );
   const wrapAt =
     wordWrap && columns !== undefined && Number.isFinite(columns)
       ? columns
@@ -257,7 +260,14 @@ export function PagedTextBody({
       wrapped={!whole}
       onSideways={onAcross}
       keptLeft={keptLeft}
-      settled={text !== undefined && widths !== undefined}
+      settled={
+        (text !== undefined ||
+          (size !== undefined &&
+            size > maxColoredBytes &&
+            loaded.version === viewing.version &&
+            loaded.rows.length > 0)) &&
+        widths !== undefined
+      }
       onLeft={onLeft}
       reveal={
         matched === undefined || matchStart === undefined
@@ -291,7 +301,7 @@ export function PagedTextBody({
           ].map((row) => ({ row, part: partOf(row) }))}
           held={loaded.rows}
           text={text?.text}
-          onSelected={highlightOccurrences && !finding ? setCopy : noCopy}
+          onSelected={setCopy}
           kept={keptSelection}
           onKept={onKeptSelection}
           move={move}

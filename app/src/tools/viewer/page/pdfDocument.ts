@@ -57,6 +57,7 @@ class FileRanges extends PDFDataRangeTransport {
   readonly #url: string;
   readonly #signal: AbortSignal;
   readonly #onFailure: (error: unknown) => void;
+  readonly #aborted = new AbortController();
 
   constructor(
     url: string,
@@ -70,13 +71,18 @@ class FileRanges extends PDFDataRangeTransport {
     this.#onFailure = onFailure;
   }
 
+  override abort(): void {
+    this.#aborted.abort();
+  }
+
   override requestDataRange(begin: number, end: number): void {
-    if (this.#signal.aborted) {
+    if (this.#signal.aborted || this.#aborted.signal.aborted) {
       return;
     }
+    const fetchSignal = AbortSignal.any([this.#signal, this.#aborted.signal]);
     void fetch(this.#url, {
       headers: { range: `bytes=${begin}-${end - 1}` },
-      signal: this.#signal,
+      signal: fetchSignal,
     })
       .then((response) =>
         response.status === partialContent
@@ -84,7 +90,7 @@ class FileRanges extends PDFDataRangeTransport {
           : Promise.reject(new Error(strings.pdf.partUnread)),
       )
       .then((bytes) => {
-        if (this.#signal.aborted) {
+        if (fetchSignal.aborted) {
           return;
         }
         if (bytes.byteLength !== end - begin) {
@@ -93,7 +99,7 @@ class FileRanges extends PDFDataRangeTransport {
         this.onDataRange(begin, new Uint8Array(bytes));
       })
       .catch((error: unknown) => {
-        if (!this.#signal.aborted) {
+        if (!fetchSignal.aborted) {
           this.#onFailure(error);
         }
       });
@@ -153,22 +159,25 @@ export async function showPdf(
     annotationMode: AnnotationMode.ENABLE,
     annotationEditorMode: AnnotationEditorType.DISABLE,
   };
+  const closing = new AbortController();
   const text = pdfText();
   Reflect.set(options, 'l10n', text);
-  Reflect.set(options, 'abortSignal', signal);
+  Reflect.set(options, 'abortSignal', closing.signal);
   void text.translate(container).catch(() => undefined);
   const viewer = new PDFViewer(options);
   linkService.setViewer(viewer);
   const closed = Promise.withResolvers<undefined>();
   let open = true;
+  let observer: ResizeObserver | undefined;
   const fail = (error: unknown) => {
     if (open) {
       close();
       events.onFailure(error);
     }
   };
+  const range = new FileRanges(assetUrl(url), size, closing.signal, fail);
   const task = getDocument({
-    range: new FileRanges(assetUrl(url), size, signal, fail),
+    range,
     cMapUrl: assetUrl('pdfjs/cmaps/'),
     standardFontDataUrl: assetUrl('pdfjs/standard_fonts/'),
     wasmUrl: assetUrl('pdfjs/wasm/'),
@@ -182,6 +191,11 @@ export async function showPdf(
       return;
     }
     open = false;
+    signal.removeEventListener('abort', close);
+    observer?.disconnect();
+    observer = undefined;
+    closing.abort();
+    range.abort();
     void task.promise.catch(() => undefined);
     closed.resolve(undefined);
     void text.destroy().catch(() => undefined);
@@ -191,7 +205,13 @@ export async function showPdf(
     void task.destroy().catch(() => undefined);
   };
   signal.addEventListener('abort', close, { once: true });
-  const pdf = await Promise.race([task.promise, closed.promise]);
+  let pdf: Awaited<typeof task.promise> | undefined;
+  try {
+    pdf = await Promise.race([task.promise, closed.promise]);
+  } catch (error) {
+    close();
+    throw error;
+  }
   if (pdf === undefined) {
     return undefined;
   }
@@ -209,7 +229,11 @@ export async function showPdf(
     return undefined;
   }
   let restored = false;
+  let lastWidth = container.clientWidth;
+  let lastHeight = container.clientHeight;
   eventBus.on('pagesinit', () => {
+    lastWidth = container.clientWidth;
+    lastHeight = container.clientHeight;
     const zoom = events.zoomOf();
     viewer.currentScaleValue =
       zoom === undefined || zoom.fitted ? openingZoom : String(zoom.scale);
@@ -218,6 +242,29 @@ export async function showPdf(
     }
     restored = true;
   });
+  const Observer = container.ownerDocument.defaultView?.ResizeObserver;
+  if (Observer !== undefined) {
+    observer = new Observer(() => {
+      if (!open || !restored) {
+        return;
+      }
+      const { clientWidth, clientHeight } = container;
+      if (
+        clientWidth <= 0 ||
+        clientHeight <= 0 ||
+        (clientWidth === lastWidth && clientHeight === lastHeight)
+      ) {
+        return;
+      }
+      lastWidth = clientWidth;
+      lastHeight = clientHeight;
+      if (events.zoomOf()?.fitted !== false) {
+        viewer.currentScaleValue = openingZoom;
+      }
+      viewer.update();
+    });
+    observer.observe(container);
+  }
   eventBus.on(
     'scalechanging',
     ({ scale, presetValue }: { scale: number; presetValue?: string }) =>

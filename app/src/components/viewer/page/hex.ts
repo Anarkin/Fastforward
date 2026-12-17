@@ -339,9 +339,11 @@ export const hexShape: SelectionShape = {
       like === undefined ? inHex(layout, char) : inHex(layout, like.char),
     );
   },
-  word: (row, char) => {
+  word: (row, char, like) => {
     const layout = layoutOf(row);
-    if (inHex(layout, char)) {
+    const hex =
+      like === undefined ? inHex(layout, char) : inHex(layout, like.char);
+    if (hex) {
       const byte = byteUnder(layout, char);
       return spanned(row, true, byte, byte + 1);
     }
@@ -350,9 +352,11 @@ export const hexShape: SelectionShape = {
     const word = wordAround(characters, at);
     return spanned(row, false, word?.start ?? at, word?.end ?? at + 1);
   },
-  line: (row, char) => {
+  line: (row, char, like) => {
     const layout = layoutOf(row);
-    return spanned(row, inHex(layout, char), 0, layout.bytes);
+    const hex =
+      like === undefined ? inHex(layout, char) : inHex(layout, like.char);
+    return spanned(row, hex, 0, layout.bytes);
   },
   drawn: (selection, row) =>
     spansOf(selection, [row]).flatMap(({ layout, from, to }) => [

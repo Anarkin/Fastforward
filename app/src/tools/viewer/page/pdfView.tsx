@@ -113,6 +113,8 @@ export function PdfPane({
         }
         const failed = (error: unknown) => {
           if (!leaving.signal.aborted) {
+            shown.current = undefined;
+            shownEvent(undefined);
             setFailure(pdfFailure(error));
           }
         };

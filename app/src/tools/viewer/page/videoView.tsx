@@ -1,4 +1,10 @@
-import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { Size } from '../../../lib/shared/geometry';
 import {
   realSizeOf,
@@ -69,15 +75,29 @@ export function VideoPane({
     }
   }, [realWidth, realHeight, onRealSize]);
 
+  const isBroken = broken === url;
+  const attachVideo = useCallback((video: HTMLVideoElement | null) => {
+    drawn.current = video;
+    if (video === null) {
+      return undefined;
+    }
+    return () => {
+      drawn.current = null;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    };
+  }, []);
+
   return (
     <div className="image-pane viewer-video">
-      {broken === url ? (
+      {isBroken ? (
         <div className="image-note">{strings.viewer.videoFailed}</div>
       ) : (
         <div className="image-frame">
           <video
             key={url}
-            ref={drawn}
+            ref={attachVideo}
             className={`viewer-video-player${scale === undefined ? '' : ' real-size'}`}
             style={
               real === undefined

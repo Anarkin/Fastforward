@@ -367,6 +367,28 @@ suite('Hex rows of a file viewed', () => {
         },
       ],
     );
+
+    assert.deepStrictEqual(
+      shape.word(row, textAt, { start: 0x20, char: hexAt(2) }),
+      {
+        anchor: { start: 0x20, char: hexAt(0) },
+        focus: { start: 0x20, char: hexAt(1) },
+      },
+    );
+    assert.deepStrictEqual(
+      shape.word(row, hexAt(8), { start: 0x20, char: textAt }),
+      {
+        anchor: { start: 0x20, char: textAt + 7 },
+        focus: { start: 0x20, char: textAt + 10 },
+      },
+    );
+    assert.deepStrictEqual(
+      shape.line(row, textAt, { start: 0x20, char: hexAt(2) }),
+      {
+        anchor: { start: 0x20, char: hexAt(0) },
+        focus: { start: 0x20, char: hexAt(15) + 2 },
+      },
+    );
   });
 });
 

@@ -71,6 +71,7 @@ async function paned(
     readonly main: Element;
     readonly outside: HTMLInputElement;
     readonly founds: PdfFound[];
+    readonly shownEvents: (ShownPdf | undefined)[];
     readonly show: (size: number, query?: string, file?: string) => void;
     readonly leave: () => void;
   }) => Promise<void>,
@@ -95,12 +96,14 @@ async function paned(
     assert.ok(main);
     assert.ok(outside);
     const founds: PdfFound[] = [];
+    const shownEvents: (ShownPdf | undefined)[] = [];
     const root = createRoot(main);
     let left = false;
     await check({
       main,
       outside,
       founds,
+      shownEvents,
       show: (size, query = '', file = 'book.pdf') =>
         act(() => {
           root.render(
@@ -115,7 +118,7 @@ async function paned(
               placeOf={() => Promise.resolve(undefined)}
               onPlace={noop}
               onFound={(found) => founds.push(found)}
-              onShown={noop}
+              onShown={(pdf) => shownEvents.push(pdf)}
             />,
           );
         }),
@@ -163,17 +166,19 @@ suite('PDF pane', () => {
   });
 
   test('says a PDF shown could not be shown once part of it could not be read', async () => {
-    await paned(async ({ main, show }) => {
+    await paned(async ({ main, shownEvents, show }) => {
       show(10);
       await waitFor(() => openings.length === 1, 'the PDF opened');
       await act(async () => {
         openings[0]?.shown.resolve(shownPdf);
         await Promise.resolve();
       });
+      assert.strictEqual(shownEvents.at(-1), shownPdf);
 
       act(() => openings[0]?.events.onFailure(new Error('Unread')));
 
       assert.strictEqual(failureOf(main), 'Failed: Error: Unread');
+      assert.strictEqual(shownEvents.at(-1), undefined);
     });
   });
 
