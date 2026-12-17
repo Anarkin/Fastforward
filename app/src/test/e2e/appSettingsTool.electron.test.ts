@@ -283,4 +283,25 @@ suite('App settings tool', () => {
     assert.ok(name && mark);
     assert.ok(Math.abs(mark.x - (name.x + name.width) - 4) < 1);
   });
+
+  test('spans the bottom status bar across the full width aligned with the top search bar', async () => {
+    const [topBox, statusBox] = await Promise.all([
+      page.locator('.settings-bar').evaluate((bar) => {
+        const style = getComputedStyle(bar);
+        const rect = bar.getBoundingClientRect();
+        return {
+          left: rect.left + parseFloat(style.paddingLeft),
+          right: rect.right - parseFloat(style.paddingRight),
+        };
+      }),
+      page
+        .locator('.settings-columns > .settings-status-bar')
+        .evaluate((bar) => {
+          const rect = bar.getBoundingClientRect();
+          return { left: rect.left, right: rect.right };
+        }),
+    ]);
+    assert.ok(Math.abs(topBox.left - statusBox.left) < 1);
+    assert.ok(Math.abs(topBox.right - statusBox.right) < 1);
+  });
 });

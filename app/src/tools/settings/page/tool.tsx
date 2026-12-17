@@ -1,6 +1,5 @@
 import './style.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Column } from '../../../lib/page/column';
 import { useRestore } from '../../../lib/page/restore';
 import { SearchBar } from '../../../lib/page/searchBar';
 import { keyPressed, modalOpen, useBinding } from '../../../lib/page/shortcuts';
@@ -146,9 +145,14 @@ function SettingsPage() {
             }}
           />
         </section>
-        <Column status={<SettingsStatus />}>
-          <ListView sections={sections} filter={filter} />
-        </Column>
+        <section className="column search-scope">
+          <div className="column-body search-area">
+            <ListView sections={sections} filter={filter} />
+          </div>
+        </section>
+        <header className="column-title settings-status-bar">
+          <SettingsStatus />
+        </header>
       </div>
     </div>
   );

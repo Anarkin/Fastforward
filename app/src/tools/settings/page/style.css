@@ -5,10 +5,24 @@
 
 .settings-columns {
   grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 
 .settings-columns > .column {
   --column-line: 0px;
+}
+
+.settings-status-bar {
+  --button-size: var(--row-line-height);
+  --title-height: var(--row-line-height);
+  --title-above: 0px;
+  --title-below: 0px;
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  gap: var(--bar-space);
+  padding: 0;
+  background: var(--color-border);
+  border-radius: var(--radius);
 }
 
 .settings-nav {
