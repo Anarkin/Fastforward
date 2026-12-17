@@ -327,8 +327,8 @@ suite('Canvas gestures', () => {
       text: 'm',
       x: 0,
       y: 0,
-      width: 2 * unit.width,
-      height: 2 * unit.height,
+      width: 3 * unit.width,
+      height: 3 * unit.height,
     };
     const small: Board = { nodes: [minNode], edges: [] };
     const shrink = pressed(
@@ -339,13 +339,13 @@ suite('Canvas gestures', () => {
         id: 'm',
         sides: { left: false, right: true, top: false, bottom: false },
       },
-      { column: 1, row: 1 },
+      { column: 2, row: 1 },
       ['m'],
       'one',
     );
     assert.ok(shrink.gesture !== undefined);
     assert.strictEqual(
-      released(shrink.gesture, small, unit, { column: 0, row: 1 }),
+      released(shrink.gesture, small, unit, { column: 1, row: 1 }),
       undefined,
     );
 

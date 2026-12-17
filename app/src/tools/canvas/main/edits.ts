@@ -1,5 +1,7 @@
 import * as path from 'node:path';
 import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
+import { maxLookedPathLength } from '../../../lib/shared/partLooks';
+import { farthestPlace } from '../shared/board';
 import {
   boardEditDecoder,
   boardIdSchema,
@@ -7,6 +9,7 @@ import {
   placedBoxSchema,
   type BoardEdit,
   type CanvasDrop,
+  type PlacedBox,
 } from '../shared/protocol';
 import type { EditedBoard } from './edited';
 
@@ -19,6 +22,8 @@ export function pointsElsewhere(board: EditedBoard, id: string): boolean {
   return node?.type === 'file' || node?.type === 'link';
 }
 
+const disallowedDropPath = /[\0\r\n]/;
+
 export function dropOf(
   files: unknown,
   message: unknown,
@@ -29,7 +34,10 @@ export function dropOf(
     files.length > mostBoardItems ||
     !files.every(
       (file): file is string =>
-        typeof file === 'string' && path.isAbsolute(file),
+        typeof file === 'string' &&
+        file.length <= maxLookedPathLength &&
+        !disallowedDropPath.test(file) &&
+        path.isAbsolute(file),
     )
   ) {
     return undefined;
@@ -39,6 +47,22 @@ export function dropOf(
   return tab === undefined || box === undefined
     ? undefined
     : { tab, box, files };
+}
+
+export function stackedFileBoxes(
+  files: readonly string[],
+  box: PlacedBox,
+): { readonly file: string; readonly box: PlacedBox }[] {
+  return files.map((file, at) => ({
+    file,
+    box: {
+      ...box,
+      y: Math.max(
+        -farthestPlace,
+        Math.min(farthestPlace, box.y + at * box.height),
+      ),
+    },
+  }));
 }
 
 export function editOf(value: unknown): BoardEdit | undefined {

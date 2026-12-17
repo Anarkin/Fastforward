@@ -8,16 +8,25 @@ import { Words } from '../../../lib/page/name';
 import { PathTitle } from '../../../lib/page/pathTitle';
 import { labelTip, tip } from '../../../lib/page/tips';
 import { wheeled } from '../../../lib/shared/keymap';
+import { modalOpen } from '../../../lib/page/shortcuts';
 import { strings } from '../../../lib/shared/strings';
 import { useShell } from '../../../shell/page/store';
 import type { Board } from '../shared/board';
 import type { Point } from '../../../lib/shared/geometry';
-import { wheelMove, zoomedOrigin, type Origin } from './pan';
+import { boundsOf } from './boardScreen';
+import {
+  originOf as homeOriginOf,
+  wheelMove,
+  zoomedOrigin,
+  type Origin,
+} from './pan';
 import { NodeColors } from './nodeColors';
 import { canvasKeymap } from './keymap';
 import { Panner } from './panner';
 import {
+  askingChangedShown,
   boardShown,
+  coloringShown,
   errorShown,
   filesShown,
   scrollsShown,
@@ -61,12 +70,14 @@ export function BoardView() {
   const files = useCanvas(filesShown);
   const scrolls = useCanvas(scrollsShown);
   const showGrid = useCanvas((state) => state.showGrid);
+  const coloring = useCanvas((state) => coloringShown(state) !== undefined);
+  const askingChanged = useCanvas(askingChangedShown);
   const zoom = useTabZoom(tab);
   const { fontSize } = zoom;
   const scrolling = useShell((state) => state.scrolling);
   const whitespace = useShell((state) => state.textView.showWhitespace);
   const occurrences = useShell((state) => state.textView.highlightOccurrences);
-  const { pan, originOf, typed, toggleGrid } = useCanvasActions();
+  const { pan, panHome, originOf, typed, toggleGrid } = useCanvasActions();
   const table = useCellTable();
   const body = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -92,7 +103,9 @@ export function BoardView() {
   const { held, keyDown, keyUp, blurred } = useBoardTypingKeys(
     tab,
     board,
+    typing,
     drawn,
+    body,
   );
   const thumb = useThumbDrag(board, drawn);
   const finder = useBoardFind(tab, board, typing, drawn, panner, body);
@@ -115,6 +128,21 @@ export function BoardView() {
   );
 
   const settings = useEffectEvent(() => scrolling);
+
+  const modalShown = useEffectEvent(
+    () => coloring || askingChanged || modalOpen(),
+  );
+
+  useLayoutEffect(() => {
+    const element = body.current;
+    if (
+      element !== null &&
+      !modalShown() &&
+      element.ownerDocument.activeElement?.closest('.floating-search') == null
+    ) {
+      element.focus({ preventScroll: true });
+    }
+  }, []);
 
   useLayoutEffect(() => {
     const made = new Panner({
@@ -285,7 +313,11 @@ export function BoardView() {
         );
       }
       if (origin === undefined && drawn.current !== undefined) {
-        panned(drawn.current.origin);
+        if (panner.current !== undefined) {
+          panner.current.holdAt(drawn.current.origin);
+        } else {
+          panned(drawn.current.origin);
+        }
       }
     }
   }, [
@@ -354,8 +386,25 @@ export function BoardView() {
       zoom.zoomBy(steps);
     }
   });
+  const goHome = () => {
+    if (tab === undefined) {
+      return;
+    }
+    const known = drawn.current;
+    if (board !== undefined && known !== undefined) {
+      const home = homeOriginOf(boundsOf(board, known.unit));
+      if (panner.current !== undefined) {
+        panner.current.holdAt(home);
+      } else {
+        pan(tab, home);
+      }
+    } else {
+      panner.current?.stop();
+      panHome(tab);
+    }
+  };
   useZoomKeys(zoom, tab !== undefined && board !== undefined);
-  useBoardKeys(pointers.startPlacing);
+  useBoardKeys(pointers.startPlacing, finder.close, goHome);
   useSignTips(body, board, drawn);
   useBoardClipboard(body, drawn, pointers.lastAt);
 

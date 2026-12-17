@@ -7,7 +7,7 @@ import type {
 } from '../shared/board';
 import type { NodeBox } from '../shared/protocol';
 import { boxOf, type GridBox, type Unit } from './grid';
-import type { Sides } from './hits';
+import { leastHandled, type Sides } from './hits';
 import type { Cell } from './routes';
 
 export interface Wire {
@@ -23,9 +23,9 @@ export interface Rerouted {
   readonly to: Wire['to'];
 }
 
-const leastColumns = 2;
+const leastColumns = leastHandled;
 
-const leastRows = 2;
+const leastRows = leastHandled;
 
 export const placedSizes = {
   text: { columns: 30, rows: 5 },

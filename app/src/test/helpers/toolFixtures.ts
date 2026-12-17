@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { JSDOM } from 'jsdom';
 import { act, createElement, type ReactNode } from 'react';
 import { createShellStore, ShellStore } from '../../shell/page/store';
+import type { ShellSource } from '../../shell/page/state';
 import type { ToHost } from '../../shell/shared/protocol';
 import type {
   ToHostOf,
@@ -57,6 +58,7 @@ export async function inTool<K extends ToolId>(
   tool: K,
   shownTool: Tool<K>,
   run: (shown: ShownTool<K>) => Promise<void>,
+  initial: Partial<ShellSource> = {},
 ): Promise<void> {
   const dom = new JSDOM('<!doctype html><main></main>', {
     pretendToBeVisual: true,
@@ -124,7 +126,7 @@ export async function inTool<K extends ToolId>(
     const answered = new Set<ToHostOf<K>>();
     let told: (message: ToWebviewOfTool<K>) => void = noop;
     const kept: ToHost[] = [];
-    const shell = createShellStore((message) => kept.push(message));
+    const shell = createShellStore((message) => kept.push(message), initial);
     const draw = (active: boolean) =>
       root.render(
         createElement(

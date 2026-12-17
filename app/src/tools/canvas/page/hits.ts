@@ -17,7 +17,7 @@ export type Hit =
   | { readonly kind: 'end'; readonly id: string; readonly end: WhichEnd }
   | { readonly kind: 'empty' };
 
-const leastHandled = 3;
+export const leastHandled = 3;
 
 const inside = (box: GridBox, { column, row }: Cell): boolean =>
   column >= box.column &&

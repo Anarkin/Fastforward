@@ -24,6 +24,7 @@ import {
   plainStateOf,
   positionIn,
 } from '../../../components/editing/page/plainText';
+import { modalOpen } from '../../../lib/page/shortcuts';
 import type { Box } from '../../../lib/shared/geometry';
 import type { Board } from '../shared/board';
 import type { Unit } from './grid';
@@ -157,6 +158,12 @@ export function useTypingSession(
         rectOf(boxes.current?.control ?? host.getBoundingClientRect()),
     });
     session.current = { input, kept };
+    if (
+      !modalOpen() &&
+      host.ownerDocument.activeElement?.closest('.floating-search') == null
+    ) {
+      host.focus({ preventScroll: true });
+    }
     return () => {
       input.destroy();
       session.current = undefined;

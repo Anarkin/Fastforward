@@ -3,11 +3,12 @@ import { isObject, type JsonObject } from '../../../lib/main/json';
 import {
   backgroundStyles,
   edgeEnds,
+  farthestPlace,
+  mostBoardId,
   nodeSides,
   type Board,
   type BoardEdge,
   type BoardNode,
-  farthestPlace,
 } from '../shared/board';
 
 export type BoardRead =
@@ -38,9 +39,12 @@ function oneOf<const T extends string>(
   return choices.find((choice) => choice === value);
 }
 
+const isBoardId = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= mostBoardId;
+
 function placedOf(value: JsonObject) {
   const { id, x, y, width, height, color } = value;
-  return typeof id === 'string' &&
+  return isBoardId(id) &&
     isPlace(x) &&
     isPlace(y) &&
     isPlace(width) &&
@@ -93,14 +97,14 @@ function nodeOf(value: unknown): BoardNode | undefined {
 
 function edgeOf(
   value: unknown,
-  nodes: ReadonlySet<string>,
+  nodes: { readonly has: (id: string) => boolean },
 ): BoardEdge | undefined {
   if (!isObject(value)) {
     return undefined;
   }
   const { id, fromNode, toNode, color, label } = value;
   if (
-    typeof id !== 'string' ||
+    !isBoardId(id) ||
     typeof fromNode !== 'string' ||
     typeof toNode !== 'string' ||
     !nodes.has(fromNode) ||
@@ -132,17 +136,68 @@ function listOf(value: unknown): readonly unknown[] | undefined {
   return Array.isArray(value) ? value : undefined;
 }
 
-const noIds: ReadonlySet<string> = new Set();
+interface IndexedBoard {
+  readonly nodes: BoardNode[];
+  readonly edges: BoardEdge[];
+  readonly rawNodes: Map<string, JsonObject>;
+  readonly rawEdges: Map<string, JsonObject>;
+  readonly skipped: number;
+}
 
-function firstOfEachId<T extends { readonly id: string }>(
-  items: readonly (T | undefined)[],
-  taken: ReadonlySet<string> = noIds,
-): T[] {
-  const seen = new Set(taken);
-  return items.filter(
-    (item): item is T =>
-      item !== undefined && !seen.has(item.id) && Boolean(seen.add(item.id)),
-  );
+function indexBoard(value: unknown): IndexedBoard | undefined {
+  if (!isObject(value)) {
+    return undefined;
+  }
+  const listedNodes = listOf(value.nodes);
+  const listedEdges = listOf(value.edges);
+  if (listedNodes === undefined || listedEdges === undefined) {
+    return undefined;
+  }
+  const nodes: BoardNode[] = [];
+  const rawNodes = new Map<string, JsonObject>();
+  for (const raw of listedNodes) {
+    const parsedNode = nodeOf(raw);
+    if (
+      parsedNode !== undefined &&
+      isObject(raw) &&
+      !rawNodes.has(parsedNode.id)
+    ) {
+      nodes.push(parsedNode);
+      rawNodes.set(parsedNode.id, raw);
+    }
+  }
+  const edges: BoardEdge[] = [];
+  const rawEdges = new Map<string, JsonObject>();
+  for (const raw of listedEdges) {
+    const parsedEdge = edgeOf(raw, rawNodes);
+    if (
+      parsedEdge !== undefined &&
+      isObject(raw) &&
+      !rawNodes.has(parsedEdge.id) &&
+      !rawEdges.has(parsedEdge.id)
+    ) {
+      edges.push(parsedEdge);
+      rawEdges.set(parsedEdge.id, raw);
+    }
+  }
+  return {
+    nodes,
+    edges,
+    rawNodes,
+    rawEdges,
+    skipped:
+      listedNodes.length + listedEdges.length - nodes.length - edges.length,
+  };
+}
+
+export function boardIndexFrom(value: unknown): {
+  readonly nodes: ReadonlyMap<string, JsonObject>;
+  readonly edges: ReadonlyMap<string, JsonObject>;
+} {
+  const indexed = indexBoard(value);
+  return indexed === undefined
+    ? { nodes: new Map(), edges: new Map() }
+    : { nodes: indexed.rawNodes, edges: indexed.rawEdges };
 }
 
 export function boardOf(text: string): BoardRead {
@@ -155,24 +210,12 @@ export function boardOf(text: string): BoardRead {
 }
 
 export function boardFrom(value: unknown): BoardRead {
-  if (!isObject(value)) {
-    return { kind: 'notBoard' };
-  }
-  const listedNodes = listOf(value.nodes);
-  const listedEdges = listOf(value.edges);
-  if (listedNodes === undefined || listedEdges === undefined) {
-    return { kind: 'notBoard' };
-  }
-  const nodes = firstOfEachId(listedNodes.map(nodeOf));
-  const ids = new Set(nodes.map((node) => node.id));
-  const edges = firstOfEachId(
-    listedEdges.map((edge) => edgeOf(edge, ids)),
-    ids,
-  );
-  return {
-    kind: 'board',
-    board: { nodes, edges },
-    skipped:
-      listedNodes.length + listedEdges.length - nodes.length - edges.length,
-  };
+  const indexed = indexBoard(value);
+  return indexed === undefined
+    ? { kind: 'notBoard' }
+    : {
+        kind: 'board',
+        board: { nodes: indexed.nodes, edges: indexed.edges },
+        skipped: indexed.skipped,
+      };
 }

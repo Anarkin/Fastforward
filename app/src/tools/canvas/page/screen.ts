@@ -66,6 +66,7 @@ export interface Screen {
   readonly outside: Uint8Array;
   readonly chosen: Uint8Array;
   readonly edges: (string | undefined)[];
+  readonly edgeLabels: (string | undefined)[];
   readonly owners: Int32Array;
   readonly seen: (string | undefined)[];
   readonly texts: TextBlock[];
@@ -101,6 +102,7 @@ export function emptyScreen({ column, row, columns, rows }: GridBox): Screen {
     outside: new Uint8Array(cells),
     chosen: new Uint8Array(cells),
     edges: unset<string | undefined>(cells),
+    edgeLabels: unset<string | undefined>(cells),
     owners: new Int32Array(cells).fill(-1),
     seen: unset<string | undefined>(cells),
     texts: [],
@@ -186,6 +188,7 @@ export class Painter {
     screen.armKinds.fill(undefined, at * ways.length, (at + 1) * ways.length);
     screen.arrows[at] = undefined;
     screen.edges[at] = undefined;
+    screen.edgeLabels[at] = undefined;
     screen.owners[at] = -1;
     screen.seen[at] = undefined;
   }
@@ -201,6 +204,14 @@ export class Painter {
     const at = this.indexOf(column, row);
     if (at !== undefined) {
       this.screen.edges[at] = id;
+    }
+  }
+
+  edgeLabel(column: number, row: number, id: string): void {
+    const at = this.indexOf(column, row);
+    if (at !== undefined) {
+      this.screen.edges[at] = id;
+      this.screen.edgeLabels[at] = id;
     }
   }
 

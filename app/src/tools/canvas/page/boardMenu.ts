@@ -81,7 +81,10 @@ export function boardMenuItems(
 
 function chosenAt(selected: readonly string[], hit: Hit): readonly string[] {
   const id =
-    hit.kind === 'node' || hit.kind === 'edge' || hit.kind === 'handle'
+    hit.kind === 'node' ||
+    hit.kind === 'edge' ||
+    hit.kind === 'handle' ||
+    hit.kind === 'end'
       ? hit.id
       : undefined;
   return id === undefined || selected.includes(id) ? selected : [id];

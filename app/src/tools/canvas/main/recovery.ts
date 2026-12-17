@@ -247,7 +247,7 @@ export function markBoardSaved(
 }
 
 export function markBoardGone(held: HeldBoard): boolean {
-  if (held.made) {
+  if (held.made && !held.outside && held.stamp === undefined) {
     return false;
   }
   held.made = true;

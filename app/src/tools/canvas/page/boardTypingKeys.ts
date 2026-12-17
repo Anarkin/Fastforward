@@ -1,7 +1,9 @@
-import { useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { keyPressed } from '../../../lib/page/shortcuts';
+import { releasedKey } from '../../../lib/shared/keymap';
 import type { Board } from '../shared/board';
 import { canvasKeymap } from './keymap';
+import type { Typing } from './state';
 import { useCanvasActions } from './store';
 import type { Drawn } from './surface';
 import { typedLayout } from './typedLayout';
@@ -13,7 +15,9 @@ type Keyed = React.KeyboardEvent<HTMLDivElement>;
 export function useBoardTypingKeys(
   tab: string | undefined,
   board: Board | undefined,
+  typing: Typing | undefined,
   drawn: RefObject<Drawn | undefined>,
+  body: RefObject<HTMLDivElement | null>,
 ): {
   readonly held: RefObject<boolean>;
   readonly keyDown: (event: Keyed) => void;
@@ -23,14 +27,12 @@ export function useBoardTypingKeys(
   const { typingOf, typed, stopTyping } = useCanvasActions();
   const held = useRef(false);
 
-  const hold = (event: Keyed, down: boolean) => {
-    if (keyPressed(canvasKeymap.panHeld, event.nativeEvent) === undefined) {
-      return;
+  useLayoutEffect(() => {
+    if (typing !== undefined && held.current) {
+      held.current = false;
+      body.current?.classList.remove('pan-held');
     }
-    event.preventDefault();
-    held.current = down;
-    event.currentTarget.classList.toggle('pan-held', down);
-  };
+  }, [typing, body]);
 
   const keyDown = (event: Keyed) => {
     const now = tab === undefined ? undefined : typingOf(tab);
@@ -56,7 +58,25 @@ export function useBoardTypingKeys(
         return;
       }
     }
-    hold(event, true);
+    if (keyPressed(canvasKeymap.panHeld, event.nativeEvent) !== undefined) {
+      event.preventDefault();
+      held.current = true;
+      event.currentTarget.classList.add('pan-held');
+    }
+  };
+
+  const keyUp = (event: Keyed) => {
+    if (
+      !held.current ||
+      releasedKey(canvasKeymap.panHeld, event.nativeEvent) === undefined
+    ) {
+      return;
+    }
+    if (keyPressed(canvasKeymap.panHeld, event.nativeEvent) !== undefined) {
+      event.preventDefault();
+    }
+    held.current = false;
+    event.currentTarget.classList.remove('pan-held');
   };
 
   const blurred = (event: React.FocusEvent<HTMLDivElement>) => {
@@ -64,5 +84,5 @@ export function useBoardTypingKeys(
     event.currentTarget.classList.remove('pan-held');
   };
 
-  return { held, keyDown, keyUp: (event) => hold(event, false), blurred };
+  return { held, keyDown, keyUp, blurred };
 }

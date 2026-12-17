@@ -49,6 +49,8 @@ export function thumbAt(
   const box = boxOf(node, known.unit);
   const area = textAreaOf(box);
   if (
+    area.room <= 0 ||
+    area.rows <= 0 ||
     at.column !== box.column + box.columns - 1 ||
     at.row < area.row ||
     at.row >= area.row + area.rows

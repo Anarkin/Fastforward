@@ -152,7 +152,7 @@ suite('Canvas hits', () => {
 });
 
 suite('Canvas placing', () => {
-  test('moves a box by whole cells and sizes it from the sides pressed, never smaller than two cells either way', () => {
+  test('moves a box by whole cells and sizes it from the sides pressed, never smaller than three cells either way so handles remain reachable', () => {
     const box = { column: 2, row: 2, columns: 10, rows: 4 };
     assert.deepStrictEqual(movedBy(box, 3, -1), {
       column: 5,
@@ -167,17 +167,43 @@ suite('Canvas placing', () => {
       columns: 12,
       rows: 3,
     });
-    assert.deepStrictEqual(resizedBy(box, corner, 20, 20), {
-      column: 10,
-      row: 4,
-      columns: 2,
-      rows: 2,
+    const smallest = resizedBy(box, corner, 20, 20);
+    assert.deepStrictEqual(smallest, {
+      column: 9,
+      row: 3,
+      columns: 3,
+      rows: 3,
     });
+    const shrunkBoard: Board = {
+      nodes: [
+        text(
+          'shrunk',
+          smallest.column,
+          smallest.row,
+          smallest.columns,
+          smallest.rows,
+        ),
+      ],
+      edges: [],
+    };
+    assert.deepStrictEqual(
+      hitOf(
+        shrunkBoard,
+        unit,
+        { column: smallest.column, row: smallest.row },
+        new Set(['shrunk']),
+      ),
+      {
+        kind: 'handle',
+        id: 'shrunk',
+        sides: { left: true, right: false, top: true, bottom: false },
+      },
+    );
     const side = { left: false, right: true, top: false, bottom: false };
     assert.deepStrictEqual(resizedBy(box, side, -20, 5), {
       column: 2,
       row: 2,
-      columns: 2,
+      columns: 3,
       rows: 4,
     });
   });

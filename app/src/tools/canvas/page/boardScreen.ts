@@ -589,7 +589,7 @@ function paintLabel(
       screen.column + screen.columns - 1,
     );
     for (let column = start; column <= stop; column++) {
-      painter.edge(column, area.row, edge.id);
+      painter.edgeLabel(column, area.row, edge.id);
       if (selected) {
         painter.choose(column, area.row, true);
       }
@@ -700,7 +700,15 @@ export function screenOf({
   for (const cell of marks) {
     const at = painter.indexOf(cell.column, cell.row);
     if (at !== undefined && painter.screen.arrows[at] === undefined) {
+      const edge = painter.screen.edges[at];
+      const edgeLabel = painter.screen.edgeLabels[at];
       painter.glyph(cell.column, cell.row, mark, 1, markKind);
+      if (edge !== undefined) {
+        painter.edge(cell.column, cell.row, edge);
+      }
+      if (edgeLabel !== undefined) {
+        painter.edgeLabel(cell.column, cell.row, edgeLabel);
+      }
     }
   }
   const { screen } = painter;

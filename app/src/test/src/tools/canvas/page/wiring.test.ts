@@ -71,4 +71,22 @@ suite('Canvas wiring', () => {
     assert.strictEqual(nearestSide(box, { column: 4, row: 5 }, unit), 'left');
     assert.strictEqual(nearestSide(box, { column: 8, row: 7 }, unit), 'bottom');
   });
+
+  test('prefers foreground non-group cards over groups listed after them in board.nodes', () => {
+    const groupAfter: Board = {
+      nodes: [
+        { id: 'card', type: 'text', text: 'card', ...placed(1, 1, 10, 5) },
+        { id: 'g', type: 'group', ...placed(0, 0, 12, 8) },
+      ],
+      edges: [],
+    };
+    assert.strictEqual(
+      hoveredAt(groupAfter, unit, { column: 1, row: 1 })?.id,
+      'card',
+    );
+    assert.strictEqual(
+      markAt(groupAfter, unit, { column: 5, row: 0 })?.id,
+      'card',
+    );
+  });
 });

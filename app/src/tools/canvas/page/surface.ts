@@ -113,6 +113,7 @@ export interface Drawn {
   readonly top: number;
   readonly widths: TextWidths;
   readonly edgeAt: (cell: Cell) => string | undefined;
+  readonly edgeLabelAt: (cell: Cell) => string | undefined;
 }
 
 export interface Shown {
@@ -412,6 +413,16 @@ export class BoardSurface {
           inRows >= screen.rows
           ? undefined
           : screen.edges[inRows * screen.columns + inColumns];
+      },
+      edgeLabelAt: (cell) => {
+        const inColumns = cell.column - screen.column;
+        const inRows = cell.row - screen.row;
+        return inColumns < 0 ||
+          inRows < 0 ||
+          inColumns >= screen.columns ||
+          inRows >= screen.rows
+          ? undefined
+          : screen.edgeLabels[inRows * screen.columns + inColumns];
       },
     };
   }

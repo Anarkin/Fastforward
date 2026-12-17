@@ -1,5 +1,6 @@
 import { nodeSides, type Board, type NodeSide } from '../shared/board';
 import { boxOf, type GridBox, type Unit } from './grid';
+import { paintedOf } from './hits';
 import { stubOf, type Cell } from './routes';
 
 export interface Mark {
@@ -19,7 +20,7 @@ export function hoveredAt(
   unit: Unit,
   at: Cell,
 ): { readonly id: string; readonly box: GridBox } | undefined {
-  for (const node of board.nodes.toReversed()) {
+  for (const node of paintedOf(board.nodes).toReversed()) {
     const box = boxOf(node, unit);
     if (holds(box, at, 1) && (node.type !== 'group' || !holds(box, at, -2))) {
       return { id: node.id, box };

@@ -240,6 +240,23 @@ export function pressed<Value>(
   return undefined;
 }
 
+export function releasedKey<Value>(
+  binding: Binding<Value>,
+  press: KeyPress,
+): Value | undefined {
+  for (const [keys, value] of Object.entries(binding.keys)) {
+    const combo = comboOf(keys);
+    if (
+      !(combo.key in buttons) &&
+      !pointerKeys.has(combo.key) &&
+      keyMatches(combo, press)
+    ) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
 export function clicked<Value>(
   binding: Binding<Value>,
   click: Click,

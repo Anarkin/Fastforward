@@ -7,7 +7,13 @@ import type { NodeFile } from '../shared/protocol';
 import { showBoardMenu } from './boardMenu';
 import { cellAt, cursorOf, placedFrom, type Pressing } from './boardPaint';
 import { endAt } from './edgeHandles';
-import { dragging, pressed, released, type Preview } from './gestures';
+import {
+  chosenWith,
+  dragging,
+  pressed,
+  released,
+  type Preview,
+} from './gestures';
 import { boxOf } from './grid';
 import { hitOf, type Hit } from './hits';
 import { canvasKeymap } from './keymap';
@@ -142,14 +148,20 @@ export function useBoardPointers({
     return true;
   };
 
-  const hitAt = (on: Board, known: Drawn, at: Cell): Hit => {
-    const end = endAt(on, known.unit, at, selected);
-    if (end !== undefined) {
-      return { kind: 'end', ...end };
+  const hitAt = (on: Board, known: Drawn, at: Cell, isTyping: boolean): Hit => {
+    if (!isTyping) {
+      const end = endAt(on, known.unit, at, selected);
+      if (end !== undefined) {
+        return { kind: 'end', ...end };
+      }
+      const mark = markAt(on, known.unit, at);
+      if (mark !== undefined) {
+        return { kind: 'mark', id: mark.id, side: mark.side };
+      }
     }
-    const mark = markAt(on, known.unit, at);
-    if (mark !== undefined) {
-      return { kind: 'mark', id: mark.id, side: mark.side };
+    const label = known.edgeLabelAt(at);
+    if (label !== undefined) {
+      return { kind: 'edge', id: label };
     }
     const hit = hitOf(on, known.unit, at, new Set(selected));
     const edge = hit.kind === 'empty' ? known.edgeAt(at) : undefined;
@@ -185,8 +197,8 @@ export function useBoardPointers({
       place(undefined);
       return;
     }
-    const hit = hitAt(board, known, at);
     const now = typingOf(tab);
+    const hit = hitAt(board, known, at, now !== undefined);
     if (now !== undefined) {
       const caretWay = clicked(canvasKeymap.placeCaret, event);
       const layout = typedLayout(board, known.unit, known.widths, now);
@@ -209,7 +221,11 @@ export function useBoardPointers({
     select(tab, chosen.selected);
     if (chosen.gesture !== undefined) {
       event.currentTarget.setPointerCapture(event.pointerId);
-      pressing.current = { pointer: event.pointerId, gesture: chosen.gesture };
+      pressing.current = {
+        pointer: event.pointerId,
+        gesture: chosen.gesture,
+        way,
+      };
     }
   };
 
@@ -234,7 +250,12 @@ export function useBoardPointers({
     if (known === undefined || tab === undefined || board === undefined) {
       return;
     }
-    showBoardMenu(board, selected, hitAt(board, known, cellAt(event, known)), {
+    const at = cellAt(event, known);
+    const rawHit = hitAt(board, known, at, typingOf(tab) !== undefined);
+    const stubEdge = rawHit.kind === 'mark' ? known.edgeAt(at) : undefined;
+    const hit: Hit =
+      stubEdge === undefined ? rawHit : { kind: 'edge', id: stubEdge };
+    showBoardMenu(board, selected, hit, {
       at: { x: event.clientX, y: event.clientY },
       select: (ids) => select(tab, ids),
       show: showMenu,
@@ -317,13 +338,14 @@ export function useBoardPointers({
       redraw();
       return;
     }
-    const mark = markAt(board, known.unit, at);
+    const mark =
+      typing === undefined ? markAt(board, known.unit, at) : undefined;
     const marked = mark === undefined ? undefined : `${mark.id}:${mark.side}`;
     if (marked !== markedAt.current) {
       markedAt.current = marked;
       redraw();
     }
-    const hit = hitAt(board, known, at);
+    const hit = hitAt(board, known, at, typing !== undefined);
     const cursor = overThumb(tab, at)
       ? ''
       : hit.kind === 'handle'
@@ -384,7 +406,17 @@ export function useBoardPointers({
         : undefined;
     if (edge !== undefined && tab !== undefined) {
       preview.current = undefined;
-      select(tab, [edge]);
+      select(tab, chosenWith(selected, edge, going.way));
+      return;
+    }
+    if (
+      going.gesture.kind === 'reroute' &&
+      stayed &&
+      going.way !== 'one' &&
+      tab !== undefined
+    ) {
+      preview.current = undefined;
+      select(tab, chosenWith(selected, going.gesture.id, going.way));
       return;
     }
     const placed =
@@ -444,7 +476,8 @@ export function useBoardPointers({
     if (overThumb(tab, at)) {
       return;
     }
-    const hit = hitAt(board, known, at);
+    const now = typingOf(tab);
+    const hit = hitAt(board, known, at, now !== undefined);
     const node =
       hit.kind === 'node'
         ? board.nodes.find((each) => each.id === hit.id)
@@ -460,7 +493,6 @@ export function useBoardPointers({
     if (id === undefined) {
       return;
     }
-    const now = typingOf(tab);
     const current = now?.id === id ? now : undefined;
     if (whole === 'line' && current === undefined) {
       return;
@@ -476,7 +508,22 @@ export function useBoardPointers({
       whole,
     );
     if (current === undefined) {
+      const activePointer = pressing.current?.pointer;
+      const hadPreview = preview.current !== undefined;
+      pressing.current = undefined;
+      preview.current = undefined;
+      if (hadPreview) {
+        redraw();
+      }
       startTyping(tab, id, span);
+      if (activePointer !== undefined && span !== undefined) {
+        choosing.current = activePointer;
+        gripped.current = {
+          first: Math.min(span.anchor, span.head),
+          last: Math.max(span.anchor, span.head),
+          whole,
+        };
+      }
     } else if (span !== undefined) {
       typed(tab, { text: current.text, ...span });
       gripped.current =

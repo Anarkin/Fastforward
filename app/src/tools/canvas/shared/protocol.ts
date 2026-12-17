@@ -1,4 +1,5 @@
 import type { Sentence } from '../../../lib/shared/sentences';
+import { maxLookedPathLength } from '../../../lib/shared/partLooks';
 import {
   count,
   decoderSchema,
@@ -19,6 +20,7 @@ import {
 import {
   edgeEnds,
   farthestPlace,
+  mostBoardId,
   nodeSides,
   whichEnds,
   type Board,
@@ -28,11 +30,16 @@ export const viewVersion = 1;
 
 export const mostBoardItems = 100_000;
 
-const mostBoardId = 256;
-
 const longestBoardText = 50_000_000;
 
-const longestBoardUrl = 8192;
+export const longestBoardUrl = 8192;
+
+const singleLine = (value: string): boolean => !/[\0\r\n]/.test(value);
+
+const dropPathSchema = filtered(
+  text({ max: maxLookedPathLength }),
+  (value) => value.length > 0 && singleLine(value),
+);
 
 export const boardIdSchema = filtered(
   text({ max: mostBoardId }),
@@ -138,7 +145,7 @@ export const boardEditDecoder = tagged(
     toSide: sideSchema,
   }),
   kinded('link', {
-    url: text({ max: longestBoardUrl }),
+    url: filtered(text({ max: longestBoardUrl }), singleLine),
     box: placedBoxSchema,
   }),
   kinded('reroute', {
@@ -174,7 +181,7 @@ export const canvasToHostDecoder = tagged(
   'type',
   typed('placeFiles', {
     tab: text(),
-    files: list(text(), { max: mostBoardItems, whole: true }),
+    files: list(dropPathSchema, { max: mostBoardItems, whole: true }),
     box: placedBoxSchema,
   }),
   typed('edit', { tab: text(), edit: decoderSchema(boardEditDecoder) }),

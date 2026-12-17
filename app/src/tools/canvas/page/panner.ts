@@ -96,8 +96,9 @@ export class Panner {
     this.glider.glideTo(to, from);
   }
 
-  private stop(): void {
+  stop(): void {
     this.glider.settle();
+    this.restless();
   }
 
   private restless(): void {

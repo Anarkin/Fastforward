@@ -1,6 +1,12 @@
 import { withoutMark } from '../../../components/encodings/shared/byteOrderMarks';
 import { isObject, type JsonObject } from '../../../lib/main/json';
-import type { BoardEdit, PlacedBox } from '../shared/protocol';
+import { maxLookedPathLength } from '../../../lib/shared/partLooks';
+import { farthestPlace } from '../shared/board';
+import {
+  longestBoardUrl,
+  type BoardEdit,
+  type PlacedBox,
+} from '../shared/protocol';
 
 type AppliedEdit =
   | BoardEdit
@@ -12,7 +18,7 @@ type AppliedEdit =
       }[];
     };
 import { layoutOf, written, type Layout } from './layout';
-import { boardFrom, type BoardRead } from './reading';
+import { boardFrom, boardIndexFrom, type BoardRead } from './reading';
 
 const mostUndone = 500;
 
@@ -137,18 +143,21 @@ function uniqueId(used: Set<string>, newId: () => string): string {
   }
 }
 
-const lineBreak = /[\r\n]/;
+const disallowedTarget = /[\0\r\n]/;
 
 function pointedAt(node: JsonObject, text: string): boolean {
-  if (lineBreak.test(text)) {
+  if (disallowedTarget.test(text)) {
     return false;
   }
   if (node.type === 'link') {
-    if (node.url === text) {
+    if (text.length > longestBoardUrl || node.url === text) {
       return false;
     }
     node.url = text;
     return true;
+  }
+  if (text.length > maxLookedPathLength) {
+    return false;
   }
   const { file, subpath } = fileTarget(text, node.file, node.subpath);
   if (node.file === file && node.subpath === subpath) {
@@ -163,6 +172,11 @@ function pointedAt(node: JsonObject, text: string): boolean {
   return true;
 }
 
+function existingListIn(raw: JsonObject, key: 'nodes' | 'edges'): unknown[] {
+  const listed = raw[key];
+  return Array.isArray(listed) ? listed : [];
+}
+
 function listIn(raw: JsonObject, key: 'nodes' | 'edges'): unknown[] {
   const listed = raw[key];
   if (Array.isArray(listed)) {
@@ -173,19 +187,31 @@ function listIn(raw: JsonObject, key: 'nodes' | 'edges'): unknown[] {
   return made;
 }
 
+const boxInBounds = (box: PlacedBox): boolean =>
+  Number.isSafeInteger(box.x) &&
+  Math.abs(box.x) <= farthestPlace &&
+  Number.isSafeInteger(box.y) &&
+  Math.abs(box.y) <= farthestPlace &&
+  Number.isSafeInteger(box.width) &&
+  box.width >= 1 &&
+  box.width <= farthestPlace &&
+  Number.isSafeInteger(box.height) &&
+  box.height >= 1 &&
+  box.height <= farthestPlace;
+
 function applied(
   raw: JsonObject,
   edit: AppliedEdit,
   newId: () => string,
 ): string | boolean {
+  const indexed = boardIndexFrom(raw);
   switch (edit.kind) {
     case 'place': {
-      const nodes = listIn(raw, 'nodes');
       let moved = false;
       for (const { id, ...box } of edit.boxes) {
-        const node = nodes.find((each) => idOf(each) === id);
+        const node = indexed.nodes.get(id);
         if (
-          isObject(node) &&
+          node !== undefined &&
           (node.x !== box.x ||
             node.y !== box.y ||
             node.width !== box.width ||
@@ -224,12 +250,16 @@ function applied(
       return id;
     }
     case 'files': {
+      const validFiles = edit.files.filter(({ box }) => boxInBounds(box));
+      if (validFiles.length === 0) {
+        return false;
+      }
       const nodes = listIn(raw, 'nodes');
       if (!Array.isArray(raw.edges)) {
         raw.edges = [];
       }
       const used = usedIds(raw);
-      const ids = edit.files.map(({ file, box }) => {
+      const ids = validFiles.map(({ file, box }) => {
         const id = uniqueId(used, newId);
         nodes.push({ id, type: 'file', file, ...box });
         return id;
@@ -237,37 +267,52 @@ function applied(
       return ids[0] ?? false;
     }
     case 'delete': {
-      const gone = new Set(edit.nodes);
-      const cut = new Set(edit.edges);
-      const nodes = listIn(raw, 'nodes');
-      const edges = listIn(raw, 'edges');
-      const keptNodes = nodes.filter((node) => !gone.has(idOf(node) ?? ''));
-      const keptEdges = edges.filter(
-        (edge) =>
-          !(
-            cut.has(idOf(edge) ?? '') ||
-            (isObject(edge) &&
-              (gone.has(String(edge.fromNode)) ||
-                gone.has(String(edge.toNode))))
-          ),
+      const goneIds = new Set(edit.nodes.filter((id) => indexed.nodes.has(id)));
+      const goneNodes = new Set(
+        [...goneIds].flatMap((id) => {
+          const found = indexed.nodes.get(id);
+          return found === undefined ? [] : [found];
+        }),
       );
-      if (
-        keptNodes.length === nodes.length &&
-        keptEdges.length === edges.length
-      ) {
+      const cutEdges = new Set<JsonObject>();
+      for (const id of edit.edges) {
+        const found = indexed.edges.get(id);
+        if (found !== undefined) {
+          cutEdges.add(found);
+        }
+      }
+      if (goneIds.size > 0) {
+        for (const edge of indexed.edges.values()) {
+          if (
+            (typeof edge.fromNode === 'string' && goneIds.has(edge.fromNode)) ||
+            (typeof edge.toNode === 'string' && goneIds.has(edge.toNode))
+          ) {
+            cutEdges.add(edge);
+          }
+        }
+      }
+      if (goneNodes.size === 0 && cutEdges.size === 0) {
         return false;
       }
-      raw.nodes = keptNodes;
-      raw.edges = keptEdges;
+      if (goneNodes.size > 0) {
+        const nodes = existingListIn(raw, 'nodes');
+        raw.nodes = nodes.filter(
+          (node) => !isObject(node) || !goneNodes.has(node),
+        );
+      }
+      if (cutEdges.size > 0) {
+        const edges = existingListIn(raw, 'edges');
+        raw.edges = edges.filter(
+          (edge) => !isObject(edge) || !cutEdges.has(edge),
+        );
+      }
       return true;
     }
     case 'connect': {
-      const nodes = listIn(raw, 'nodes');
-      const there = (id: string) => nodes.some((each) => idOf(each) === id);
       if (
         edit.fromNode === edit.toNode ||
-        !there(edit.fromNode) ||
-        !there(edit.toNode)
+        !indexed.nodes.has(edit.fromNode) ||
+        !indexed.nodes.has(edit.toNode)
       ) {
         return false;
       }
@@ -277,17 +322,13 @@ function applied(
       return id;
     }
     case 'reroute': {
-      const edge = listIn(raw, 'edges').find(
-        (each) => idOf(each) === edit.edge,
-      );
-      const there = listIn(raw, 'nodes').some(
-        (each) => idOf(each) === edit.node,
-      );
+      const edge = indexed.edges.get(edit.edge);
+      const there = indexed.nodes.has(edit.node);
       const other = edit.end === 'from' ? 'toNode' : 'fromNode';
       const nodeKey = `${edit.end}Node` as const;
       const sideKey = `${edit.end}Side` as const;
       if (
-        !isObject(edge) ||
+        edge === undefined ||
         !there ||
         edge[other] === edit.node ||
         (edge[nodeKey] === edit.node && edge[sideKey] === edit.side)
@@ -301,8 +342,9 @@ function applied(
     case 'ends': {
       const chosen = new Set(edit.edges);
       let changed = false;
-      for (const edge of listIn(raw, 'edges')) {
-        if (!isObject(edge) || !chosen.has(idOf(edge) ?? '')) {
+      for (const id of chosen) {
+        const edge = indexed.edges.get(id);
+        if (edge === undefined) {
           continue;
         }
         for (const [key, value, unsaid] of [
@@ -324,21 +366,24 @@ function applied(
       return changed;
     }
     case 'text': {
-      const found = listIn(raw, 'nodes').find((each) => idOf(each) === edit.id);
-      const edge = listIn(raw, 'edges').find((each) => idOf(each) === edit.id);
+      const found = indexed.nodes.get(edit.id);
+      const edge = indexed.edges.get(edit.id);
       const node = found ?? edge;
-      if (isObject(found) && (found.type === 'file' || found.type === 'link')) {
+      if (
+        found !== undefined &&
+        (found.type === 'file' || found.type === 'link')
+      ) {
         return pointedAt(found, edit.text);
       }
       const key =
-        isObject(node) && (node === edge || node.type === 'group')
+        node !== undefined && (node === edge || node.type === 'group')
           ? 'label'
-          : isObject(node) &&
+          : node !== undefined &&
               node.type === 'text' &&
               typeof node.text === 'string'
             ? 'text'
             : undefined;
-      if (!isObject(node) || key === undefined) {
+      if (node === undefined || key === undefined) {
         return false;
       }
       if (key === 'label') {
@@ -361,16 +406,13 @@ function applied(
     }
     case 'color': {
       let changed = false;
-      for (const [key, chosen] of [
-        ['nodes', new Set(edit.nodes)],
-        ['edges', new Set(edit.edges)],
+      for (const [entries, chosen] of [
+        [indexed.nodes, new Set(edit.nodes)],
+        [indexed.edges, new Set(edit.edges)],
       ] as const) {
-        for (const item of listIn(raw, key)) {
-          if (
-            !isObject(item) ||
-            !chosen.has(idOf(item) ?? '') ||
-            item.color === edit.color
-          ) {
+        for (const id of chosen) {
+          const item = entries.get(id);
+          if (item === undefined || item.color === edit.color) {
             continue;
           }
           changed = true;
@@ -384,10 +426,19 @@ function applied(
       return changed;
     }
     case 'order': {
-      const chosen = new Set(edit.nodes);
-      const nodes = listIn(raw, 'nodes');
-      const moved = nodes.filter((node) => chosen.has(idOf(node) ?? ''));
-      const rest = nodes.filter((node) => !chosen.has(idOf(node) ?? ''));
+      const chosen = new Set<JsonObject>();
+      for (const id of edit.nodes) {
+        const found = indexed.nodes.get(id);
+        if (found !== undefined) {
+          chosen.add(found);
+        }
+      }
+      if (chosen.size === 0) {
+        return false;
+      }
+      const nodes = existingListIn(raw, 'nodes');
+      const moved = nodes.filter((node) => isObject(node) && chosen.has(node));
+      const rest = nodes.filter((node) => !isObject(node) || !chosen.has(node));
       const ordered =
         edit.to === 'front' ? [...rest, ...moved] : [...moved, ...rest];
       if (ordered.every((node, at) => node === nodes[at])) {

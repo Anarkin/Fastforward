@@ -44,6 +44,15 @@ export function tellSkipped(
   });
 }
 
+export function tellOutsideVault(
+  shell: NoticeShell,
+  pages: readonly Page[],
+  outside: readonly string[],
+  root: string,
+): void {
+  tellEach(shell, pages, strings.canvas.outsideVault(outside, root));
+}
+
 export function tellOpenedNotices(
   shell: NoticeShell,
   page: Page,

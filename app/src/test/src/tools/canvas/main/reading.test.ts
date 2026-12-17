@@ -317,4 +317,30 @@ suite('Canvas reading', () => {
       skipped: 1,
     });
   });
+
+  test('skips nodes and edges with empty or overly long ids that protocol rejects', () => {
+    const tooLong = 'x'.repeat(257);
+    const read = boardOf(
+      JSON.stringify({
+        nodes: [
+          { id: 'ok', type: 'text', ...placed, text: 'good' },
+          { id: '', type: 'text', ...placed, text: 'empty' },
+          { id: tooLong, type: 'text', ...placed, text: 'long' },
+        ],
+        edges: [
+          { id: '', fromNode: 'ok', toNode: 'ok' },
+          { id: tooLong, fromNode: 'ok', toNode: 'ok' },
+          { id: 'e1', fromNode: 'ok', toNode: 'ok' },
+        ],
+      }),
+    );
+    assert.deepStrictEqual(read, {
+      kind: 'board',
+      board: {
+        nodes: [{ id: 'ok', type: 'text', ...placed, text: 'good' }],
+        edges: [{ id: 'e1', fromNode: 'ok', toNode: 'ok' }],
+      },
+      skipped: 4,
+    });
+  });
 });

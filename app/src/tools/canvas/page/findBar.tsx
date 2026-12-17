@@ -1,6 +1,7 @@
 import { findKeyDown } from '../../../lib/page/findKeys';
 import { FloatingSearch } from '../../../lib/page/floatingSearch';
 import { SearchBar } from '../../../lib/page/searchBar';
+import { keyPressed } from '../../../lib/page/shortcuts';
 import type { BoardFinder } from './boardFind';
 import { canvasKeymap } from './keymap';
 
@@ -10,7 +11,15 @@ export function CanvasFindBar({ finder }: { finder: BoardFinder }) {
     return null;
   }
   return (
-    <FloatingSearch below>
+    <FloatingSearch
+      below
+      onKeyDown={(event) => {
+        if (keyPressed(canvasKeymap.stopFinding, event) !== undefined) {
+          event.preventDefault();
+          close();
+        }
+      }}
+    >
       <SearchBar
         font="monospace"
         query={search.query}

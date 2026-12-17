@@ -1,16 +1,27 @@
 import { useBinding } from '../../../lib/page/shortcuts';
 import { nextEnds } from './arrows';
 import { canvasKeymap } from './keymap';
-import { boardShown, selectedShown, typingShown, type Placing } from './state';
+import {
+  boardShown,
+  findShown,
+  selectedShown,
+  typingShown,
+  type Placing,
+} from './state';
 import { useCanvas, useCanvasActions } from './store';
 import { useShellActions } from '../../../shell/page/store';
 
-export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
+export function useBoardKeys(
+  startPlacing: (kind: Placing) => void,
+  closeFind: () => void,
+  goHome: () => void,
+): void {
   const tab = useCanvas((state) => state.tab);
   const board = useCanvas(boardShown);
   const selected = useCanvas(selectedShown);
   const placing = useCanvas((state) => state.placing);
   const typing = useCanvas(typingShown);
+  const finding = useCanvas((state) => findShown(state).finding);
   const {
     select,
     place,
@@ -20,7 +31,6 @@ export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
     save,
     startTyping,
     stopTyping,
-    panHome,
     toggleGrid,
   } = useCanvasActions();
   const { closeTab } = useShellActions();
@@ -33,15 +43,7 @@ export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
     board?.edges.some((each) => each.id === only) === true;
 
   useBinding(canvasKeymap.placeText, () => startPlacing('text'), shownTab);
-  useBinding(
-    canvasKeymap.home,
-    () => {
-      if (tab !== undefined) {
-        panHome(tab);
-      }
-    },
-    calm,
-  );
+  useBinding(canvasKeymap.home, goHome, calm);
   useBinding(canvasKeymap.placeGroup, () => startPlacing('group'), shownTab);
   useBinding(
     canvasKeymap.delete,
@@ -70,6 +72,14 @@ export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
     calm,
   );
   useBinding(
+    canvasKeymap.stopFinding,
+    closeFind,
+    tab !== undefined &&
+      typing === undefined &&
+      finding &&
+      placing === undefined,
+  );
+  useBinding(
     canvasKeymap.leave,
     () => {
       if (placing !== undefined) {
@@ -78,7 +88,7 @@ export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
         select(tab, []);
       }
     },
-    calm && (placing !== undefined || selected.length > 0),
+    calm && (placing !== undefined || (!finding && selected.length > 0)),
   );
   useBinding(
     canvasKeymap.close,
@@ -89,6 +99,7 @@ export function useBoardKeys(startPlacing: (kind: Placing) => void): void {
     },
     tab !== undefined &&
       typing === undefined &&
+      !finding &&
       placing === undefined &&
       selected.length === 0,
   );

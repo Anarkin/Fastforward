@@ -148,7 +148,7 @@ export function pressed(
   }
 }
 
-function chosenWith(
+export function chosenWith(
   selected: readonly string[],
   id: string,
   way: Way,

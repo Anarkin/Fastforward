@@ -14,6 +14,7 @@ import {
   pressed,
   pressOfInput,
   released,
+  releasedKey,
   setKeyPlatform,
   shortcutOf,
   wheeled,
@@ -753,5 +754,34 @@ suite('Keymap', () => {
     );
     assert.strictEqual(electronAcceleratorOf('Ctrl+Í', 'darwin'), undefined);
     assert.strictEqual(electronAcceleratorOf('Ctrl+Í', 'linux'), undefined);
+  });
+
+  test('matches a released bound key regardless of modifiers held while ignoring pointer bindings', () => {
+    const holdSpace = bind('Moving', 'Pan', { Space: 'pan', Wheel: 'wheel' });
+    assert.strictEqual(
+      releasedKey(holdSpace, keyPress(' ', { code: 'Space' })),
+      'pan',
+    );
+    assert.strictEqual(
+      releasedKey(
+        holdSpace,
+        keyPress(' ', {
+          code: 'Space',
+          ctrlKey: true,
+          shiftKey: true,
+          altKey: true,
+        }),
+      ),
+      'pan',
+    );
+    assert.strictEqual(
+      releasedKey(holdSpace, keyPress('a', { code: 'KeyA' })),
+      undefined,
+    );
+    const clickOnly = bind('Editing', 'Select', { Click: 'one' });
+    assert.strictEqual(
+      releasedKey(clickOnly, keyPress(' ', { code: 'Space' })),
+      undefined,
+    );
   });
 });

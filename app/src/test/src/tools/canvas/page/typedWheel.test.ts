@@ -105,5 +105,33 @@ suite('Canvas wheel over a node typed in', () => {
       wheeledScroll(0, { shown: 4, total: 4 }, 3, 0),
       undefined,
     );
+    assert.strictEqual(
+      wheeledScroll(0, { shown: 0, total: 1 }, 3, 0),
+      undefined,
+    );
+    const tinyBoard: Board = {
+      nodes: [
+        text('flat', 0, 0, 10, 2, ''),
+        text('narrow', 15, 0, 2, 6, 'abcdef'),
+      ],
+      edges: [],
+    };
+    const known = { unit, widths: { char: 1, of: narrow } };
+    assert.strictEqual(
+      boxWheeled(tinyBoard, undefined, new Map(), known, {
+        at: { column: 2, row: 1 },
+        by: 3,
+        rest: 0,
+      }),
+      undefined,
+    );
+    assert.strictEqual(
+      boxWheeled(tinyBoard, undefined, new Map(), known, {
+        at: { column: 16, row: 2 },
+        by: 3,
+        rest: 0,
+      }),
+      undefined,
+    );
   });
 });

@@ -60,4 +60,15 @@ suite('Canvas thumb of a box', () => {
     assert.strictEqual(thumbOf(1, 10, 3), undefined);
     assert.deepStrictEqual(thumbOf(6, 24, 9), { top: 2, rows: 2 });
   });
+
+  test('ignores clicks on the right border of a 2-column-wide text node that renders no text or thumb', () => {
+    const narrowBoard: Board = {
+      nodes: [text('thin', 0, 0, 2, 8, lines)],
+      edges: [],
+    };
+    assert.strictEqual(
+      thumbAt(narrowBoard, undefined, new Map(), known, { column: 1, row: 1 }),
+      undefined,
+    );
+  });
 });

@@ -44,6 +44,7 @@ suite('Canvas BoardView unmount lifecycle', () => {
           top: 0,
           widths: { char: 1, of: () => 1 },
           edgeAt: () => undefined,
+          edgeLabelAt: () => undefined,
         };
       },
     );

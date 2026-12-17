@@ -19,7 +19,7 @@ export function wheeledScroll(
   rest: number,
 ): { readonly scroll: number; readonly rest: number } | undefined {
   const most = total - shown;
-  if (most <= 0) {
+  if (shown <= 0 || most <= 0) {
     return undefined;
   }
   const page = Math.max(1, shown - 1);
@@ -61,6 +61,9 @@ export function boxWheeled(
   }
   const typed = typing?.id === node.id;
   const area = textAreaOf(boxOf(node, known.unit));
+  if (area.room <= 0 || area.rows <= 0) {
+    return undefined;
+  }
   const layout = typed
     ? typedLayout(board, known.unit, known.widths, typing)
     : undefined;

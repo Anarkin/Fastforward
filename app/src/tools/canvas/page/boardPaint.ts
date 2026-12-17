@@ -2,9 +2,10 @@ import type { NodeFile } from '../shared/protocol';
 import type { NodeColors } from './nodeColors';
 import type { CellTable } from '../../../lib/page/cellTable';
 import type { Board } from '../shared/board';
-import type { Gesture, Preview } from './gestures';
+import type { Gesture, Preview, Way } from './gestures';
 import type { Sides } from './hits';
-import type { Origin } from './pan';
+import { boundsOf } from './boardScreen';
+import { originOf, type Origin } from './pan';
 import { ghostId, placedSizes, previewed } from './placing';
 import type { Cell } from './routes';
 import type { RowMarks } from './finds';
@@ -15,6 +16,7 @@ import { markAt } from './wiring';
 export interface Pressing {
   readonly pointer: number;
   readonly gesture: Gesture;
+  readonly way: Way;
 }
 
 interface Painted {
@@ -76,7 +78,10 @@ export function paint(
     unit === undefined || hover === undefined
       ? undefined
       : markAt(board, unit, hover);
-  return surface?.draw(shown, table, origin, {
+  const homeOrigin =
+    origin ??
+    (unit === undefined ? undefined : originOf(boundsOf(board, unit)));
+  return surface?.draw(shown, table, homeOrigin, {
     selected: new Set(
       ghost === undefined && wire === undefined
         ? selected
