@@ -7,11 +7,7 @@ import {
   ReadOnlyFile,
 } from '../../../lib/main/fileSaving';
 import { reasonOf } from '../../../lib/main/reasons';
-import {
-  madeFolder,
-  nextSavePath,
-  timestampFileName,
-} from '../../../lib/main/saveFolder';
+import { timestampFileName } from '../../../lib/main/saveFolder';
 import type { Store } from '../../../lib/main/stateStore';
 import type { WatchFolder } from '../../../lib/main/watch';
 import type { Size } from '../../../lib/shared/geometry';
@@ -28,6 +24,12 @@ import {
 import { hasEdits, type PaintScene } from '../shared/canvas';
 import { hasMetadata } from './imageMetadata';
 import type { PaintSession, PaintSessions } from './sessions';
+
+export interface ServedBase {
+  readonly bytes: Uint8Array;
+  readonly type: string;
+  readonly version: string | undefined;
+}
 
 export interface HeldCapture {
   readonly bytes: Uint8Array;
@@ -83,6 +85,12 @@ export interface PaintSaveHost {
   readonly lastVersion: (tabId: string) => string | undefined;
   readonly onDisk: Map<string, string>;
   readonly clearServedBase: (tabId: string) => void;
+  readonly rememberServedBase: (tabId: string, base: ServedBase) => void;
+  readonly reserveSavePath: (
+    folder: string,
+    extension: string,
+    options: { readonly stem?: string; readonly at?: Date },
+  ) => Promise<{ readonly path: string; readonly release: () => void }>;
   readonly postTabsToAll: () => void;
   readonly pagesShowing: (tabId: string) => Page[];
   readonly watchFile: (tabId: string, file: string) => void;
@@ -189,7 +197,7 @@ async function asksToSaveOver(
 
 function bytesToWrite(
   session: PaintSession | undefined,
-  base: Uint8Array,
+  base: Uint8Array | undefined,
   rendered: Uint8Array | undefined,
   revision: number,
   mime: string,
@@ -211,11 +219,12 @@ async function withKeptMetadata(
   page: Page,
   source: string,
   mime: string,
-  base: Uint8Array,
+  base: Uint8Array | undefined,
   toWrite: Uint8Array,
 ): Promise<Uint8Array> {
   const { withMetadataOf } = host.access;
   if (
+    base === undefined ||
     toWrite === base ||
     withMetadataOf === undefined ||
     !hasMetadata(base, mime)
@@ -263,34 +272,42 @@ export async function saveInPlace(
   let baseType = session.baseType;
   let baseVersion = session.baseVersion;
   if (baseBytes === undefined) {
-    const read = await readBoundedImageFile(host.access, source);
-    if (read.kind === 'tooLarge') {
-      shell.notice(page, {
-        level: 'error',
-        message: strings.paint.tooLarge(source, maxImageSize / 1024 / 1024),
-      });
-      return false;
-    }
-    if (read.kind === 'error') {
-      shell.notice(page, {
-        level: 'error',
-        message: strings.paint.couldNotRead(source, read.reason),
-      });
-      return false;
-    }
-    if (baseVersion === undefined) {
-      const previousVersion = host.lastVersion(tabId);
-      if (previousVersion !== undefined) {
-        baseVersion = previousVersion;
-      } else {
-        const version = await statVersion(host.access, source);
-        if (version !== undefined) {
-          baseVersion = `${version}:${host.revisions.get(tabId) ?? 0}`;
+    const known = host.onDisk.get(tabId);
+    const matchesKnown =
+      session.savedSize === undefined &&
+      (renderedBytes === undefined ||
+        known === undefined ||
+        (!overwrite && (await statVersion(host.access, source)) === known));
+    if (matchesKnown) {
+      const read = await readBoundedImageFile(host.access, source);
+      if (read.kind === 'tooLarge') {
+        shell.notice(page, {
+          level: 'error',
+          message: strings.paint.tooLarge(source, maxImageSize / 1024 / 1024),
+        });
+        return false;
+      }
+      if (read.kind === 'error') {
+        shell.notice(page, {
+          level: 'error',
+          message: strings.paint.couldNotRead(source, read.reason),
+        });
+        return false;
+      }
+      if (baseVersion === undefined) {
+        const previousVersion = host.lastVersion(tabId);
+        if (previousVersion !== undefined) {
+          baseVersion = previousVersion;
+        } else {
+          const version = await statVersion(host.access, source);
+          if (version !== undefined) {
+            baseVersion = `${version}:${host.revisions.get(tabId) ?? 0}`;
+          }
         }
       }
+      baseBytes = read.bytes;
+      baseType = targetMime;
     }
-    baseBytes = read.bytes;
-    baseType = targetMime;
   }
 
   const picture = bytesToWrite(
@@ -334,13 +351,22 @@ export async function saveInPlace(
     session.baseType = undefined;
     session.baseVersion = undefined;
     session.savedSize = undefined;
+    if (baseBytes !== undefined && baseType !== undefined) {
+      host.rememberServedBase(tabId, {
+        bytes: baseBytes,
+        type: baseType,
+        version: baseVersion ?? host.lastVersion(tabId),
+      });
+    } else {
+      host.clearServedBase(tabId);
+    }
   } else {
     session.baseBytes = baseBytes;
     session.baseType = baseType;
     session.baseVersion = baseVersion;
     session.savedSize = toWrite.byteLength;
+    host.clearServedBase(tabId);
   }
-  host.clearServedBase(tabId);
   host.postTabsToAll();
   for (const shownPage of host.pagesShowing(tabId)) {
     postTool.paint(shownPage, {
@@ -365,7 +391,6 @@ export async function saveToFolder(
   revision?: number,
 ): Promise<boolean> {
   const shell = host.shell();
-  const ensureFolder = host.access.ensureFolder ?? madeFolder;
   const session = host.sessions.get(tabId);
   const targetRevision = revision ?? session?.revision ?? 0;
   const capture = host.captures.get(tabId);
@@ -386,46 +411,49 @@ export async function saveToFolder(
       });
       return false;
     }
+    let reserved:
+      { readonly path: string; readonly release: () => void } | undefined;
     try {
-      await ensureFolder(folder);
-      target = await nextSavePath(folder, 'png', {
+      reserved = await host.reserveSavePath(folder, 'png', {
         stem: capture.stem,
-        ...(host.access.exists !== undefined && { exists: host.access.exists }),
       });
+      target = reserved.path;
       await host.access.saveFile(target, toWrite);
+      if (host.captures.get(tabId) !== capture) {
+        return false;
+      }
+      host.captures.delete(tabId);
+      const latestSession = host.sessions.get(tabId);
+      await keepVersionOnDisk(host, tabId, target);
+      if (latestSession !== undefined) {
+        latestSession.savedRevision = targetRevision;
+        if (
+          !hasEdits(latestSession) &&
+          latestSession.revision === latestSession.savedRevision
+        ) {
+          latestSession.baseBytes = undefined;
+          latestSession.baseType = undefined;
+          latestSession.baseVersion = undefined;
+          latestSession.savedSize = undefined;
+        } else {
+          latestSession.baseBytes = capture.bytes;
+          latestSession.baseType = 'image/png';
+          latestSession.baseVersion ??=
+            host.lastVersion(tabId) ??
+            `capture:${host.revisions.get(tabId) ?? 0}:${capture.bytes.byteLength}`;
+          latestSession.savedSize = toWrite.byteLength;
+        }
+      }
+      shell.setRoot(tabId, target);
     } catch (error) {
       shell.notice(page, {
         level: 'error',
         message: strings.paint.couldNotSave(target, saveFailureOf(error)),
       });
       return false;
+    } finally {
+      reserved?.release();
     }
-    if (host.captures.get(tabId) !== capture) {
-      return false;
-    }
-    host.captures.delete(tabId);
-    const latestSession = host.sessions.get(tabId);
-    await keepVersionOnDisk(host, tabId, target);
-    if (latestSession !== undefined) {
-      latestSession.savedRevision = targetRevision;
-      if (
-        !hasEdits(latestSession) &&
-        latestSession.revision === latestSession.savedRevision
-      ) {
-        latestSession.baseBytes = undefined;
-        latestSession.baseType = undefined;
-        latestSession.baseVersion = undefined;
-        latestSession.savedSize = undefined;
-      } else {
-        latestSession.baseBytes = capture.bytes;
-        latestSession.baseType = 'image/png';
-        latestSession.baseVersion ??=
-          host.lastVersion(tabId) ??
-          `capture:${host.revisions.get(tabId) ?? 0}:${capture.bytes.byteLength}`;
-        latestSession.savedSize = toWrite.byteLength;
-      }
-    }
-    shell.setRoot(tabId, target);
     host.clearServedBase(tabId);
     host.postTabsToAll();
     const pages = host.pagesShowing(tabId);
@@ -454,26 +482,34 @@ export async function saveToFolder(
     });
     return false;
   }
-  let sourceBytes: Uint8Array;
+  let sourceBytes: Uint8Array | undefined;
   if (session?.baseBytes !== undefined) {
     sourceBytes = session.baseBytes;
   } else {
-    const read = await readBoundedImageFile(host.access, source);
-    if (read.kind === 'tooLarge') {
-      shell.notice(page, {
-        level: 'error',
-        message: strings.paint.tooLarge(source, maxImageSize / 1024 / 1024),
-      });
-      return false;
+    const known = host.onDisk.get(tabId);
+    const matchesKnown =
+      session?.savedSize === undefined &&
+      (renderedBytes === undefined ||
+        known === undefined ||
+        (await statVersion(host.access, source)) === known);
+    if (matchesKnown) {
+      const read = await readBoundedImageFile(host.access, source);
+      if (read.kind === 'tooLarge') {
+        shell.notice(page, {
+          level: 'error',
+          message: strings.paint.tooLarge(source, maxImageSize / 1024 / 1024),
+        });
+        return false;
+      }
+      if (read.kind === 'error') {
+        shell.notice(page, {
+          level: 'error',
+          message: strings.paint.couldNotRead(source, read.reason),
+        });
+        return false;
+      }
+      sourceBytes = read.bytes;
     }
-    if (read.kind === 'error') {
-      shell.notice(page, {
-        level: 'error',
-        message: strings.paint.couldNotRead(source, read.reason),
-      });
-      return false;
-    }
-    sourceBytes = read.bytes;
   }
   const extension = path.extname(source).slice(1).toLowerCase() || 'png';
   const folder = host.access.saveFolder();
@@ -501,43 +537,46 @@ export async function saveToFolder(
     sourceBytes,
     picture,
   );
+  let reserved:
+    { readonly path: string; readonly release: () => void } | undefined;
   try {
-    await ensureFolder(folder);
-    target = await nextSavePath(folder, extension, {
-      at,
-      ...(host.access.exists !== undefined && { exists: host.access.exists }),
-    });
+    reserved = await host.reserveSavePath(folder, extension, { at });
+    target = reserved.path;
     await host.access.saveFile(target, toWrite);
+    if (host.paintTabOf(tabId) === undefined) {
+      return false;
+    }
+    const latestSession = host.sessions.get(tabId);
+    await keepVersionOnDisk(host, tabId, target);
+    if (latestSession !== undefined) {
+      latestSession.savedRevision = targetRevision;
+      if (
+        !hasEdits(latestSession) &&
+        latestSession.revision === latestSession.savedRevision
+      ) {
+        latestSession.baseBytes = undefined;
+        latestSession.baseType = undefined;
+        latestSession.baseVersion = undefined;
+        latestSession.savedSize = undefined;
+      } else {
+        if (sourceBytes !== undefined) {
+          latestSession.baseBytes ??= sourceBytes;
+          latestSession.baseType ??= targetMime;
+        }
+        latestSession.baseVersion ??= host.lastVersion(tabId);
+        latestSession.savedSize = toWrite.byteLength;
+      }
+    }
+    shell.setRoot(tabId, target);
   } catch (error) {
     shell.notice(page, {
       level: 'error',
       message: strings.paint.couldNotSave(target, saveFailureOf(error)),
     });
     return false;
+  } finally {
+    reserved?.release();
   }
-  if (host.paintTabOf(tabId) === undefined) {
-    return false;
-  }
-  const latestSession = host.sessions.get(tabId);
-  await keepVersionOnDisk(host, tabId, target);
-  if (latestSession !== undefined) {
-    latestSession.savedRevision = targetRevision;
-    if (
-      !hasEdits(latestSession) &&
-      latestSession.revision === latestSession.savedRevision
-    ) {
-      latestSession.baseBytes = undefined;
-      latestSession.baseType = undefined;
-      latestSession.baseVersion = undefined;
-      latestSession.savedSize = undefined;
-    } else {
-      latestSession.baseBytes ??= sourceBytes;
-      latestSession.baseType ??= targetMime;
-      latestSession.baseVersion ??= host.lastVersion(tabId);
-      latestSession.savedSize = toWrite.byteLength;
-    }
-  }
-  shell.setRoot(tabId, target);
   host.clearServedBase(tabId);
   host.postTabsToAll();
   const pages = host.pagesShowing(tabId);

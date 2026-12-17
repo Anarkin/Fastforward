@@ -75,6 +75,12 @@ suite('Paint fill drawing', () => {
     drawFill(ctx, { ...busy, color: '#0000ff' });
     assert.strictEqual(made.length, 2);
     assert.strictEqual(made[1].ctx.fillStyle, '#0000ff');
+
+    for (let frame = 0; frame < 5; frame += 1) {
+      drawFill(ctx, busy);
+      drawFill(ctx, { ...busy, color: '#0000ff' });
+    }
+    assert.strictEqual(made.length, 2);
   });
 
   test('draws each part of a fill as strongly as it is covered, leaving the strength of what is drawn next as it was', () => {
@@ -85,5 +91,36 @@ suite('Paint fill drawing', () => {
     });
     assert.deepStrictEqual([...drawn.alphas], [0.2, 1, 0.4]);
     assert.strictEqual(ctx.globalAlpha, 1);
+  });
+
+  test('evicts least-recently-used large fill color bitmaps under the byte budget and zeroes evicted canvas dimensions', () => {
+    const canvases: { width: number; height: number }[] = [];
+    vi.stubGlobal('document', {
+      createElement: () => {
+        const own = counting();
+        const canvas = { width: 0, height: 0, getContext: () => own.ctx };
+        canvases.push(canvas);
+        return canvas;
+      },
+    });
+    const huge: FillObject = {
+      ...fillOf(6_000),
+      width: 4000,
+      height: 2500,
+    };
+    const { ctx } = counting();
+    drawFill(ctx, { ...huge, color: '#ff0000' });
+    drawFill(ctx, { ...huge, color: '#00ff00' });
+    drawFill(ctx, { ...huge, color: '#ff0000' });
+    drawFill(ctx, { ...huge, color: '#0000ff' });
+    assert.strictEqual(canvases.length, 3);
+    assert.deepStrictEqual(
+      canvases.map(({ width, height }) => [width, height]),
+      [
+        [4000, 2500],
+        [0, 0],
+        [4000, 2500],
+      ],
+    );
   });
 });

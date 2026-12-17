@@ -1,5 +1,4 @@
 import * as path from 'node:path';
-import { timestampFileName, timestampStem } from '../../../lib/main/saveFolder';
 import type { Size } from '../../../lib/shared/geometry';
 import { isPaintFile } from '../../../lib/shared/paintFiles';
 import { strings } from '../../../lib/shared/strings';
@@ -30,6 +29,12 @@ import {
   type PaintAccess,
   type PaintSaveHost,
 } from './saving';
+import {
+  madeFolder,
+  nextSavePath,
+  timestampFileName,
+  timestampStem,
+} from '../../../lib/main/saveFolder';
 import { PaintSessions } from './sessions';
 
 export type { PaintAccess } from './saving';
@@ -69,6 +74,8 @@ export class PaintTool implements Tool {
   private readonly onDisk = new Map<string, string>();
   private readonly servedBases = new ServedBaseCache();
   private readonly turns = new Map<string, Promise<unknown>>();
+  private readonly savePathTurns = new Map<string, Promise<unknown>>();
+  private readonly reservedSavePaths = new Set<string>();
   private readonly watching = new Map<
     string,
     { readonly file: string; readonly stop: () => void }
@@ -121,6 +128,16 @@ export class PaintTool implements Tool {
       clearServedBase: (tabId) => {
         this.servedBases.delete(tabId);
       },
+      rememberServedBase: (tabId, base) => {
+        this.servedBases.remember(
+          tabId,
+          base,
+          new Set(this.shown.values()),
+          (evicted) => this.bumpRevision(evicted),
+        );
+      },
+      reserveSavePath: (folder, extension, options) =>
+        this.reserveSavePath(folder, extension, options),
       postTabsToAll: () => this.postTabsToAll(),
       pagesShowing: (tabId) => this.pagesShowing(tabId),
       watchFile: (tabId, file) => this.watchFile(tabId, file),
@@ -254,7 +271,11 @@ export class PaintTool implements Tool {
       ...(capture !== undefined && { unsaved: true }),
       ...(capture?.unsized === true && { unsized: true }),
     });
-    await this.postPainting(page, tab.id);
+    await this.inTurn(tab.id, () =>
+      this.shown.get(page) === tab.id
+        ? this.postPainting(page, tab.id)
+        : Promise.resolve(),
+    );
   }
 
   private postPainting(
@@ -570,6 +591,58 @@ export class PaintTool implements Tool {
     return inQueue(this.turns, tabId, work);
   }
 
+  private bumpRevision(tabId: string): void {
+    this.revisions.set(tabId, (this.revisions.get(tabId) ?? 0) + 1);
+  }
+
+  private savePathKey(candidate: string): string {
+    const resolved = path.resolve(candidate);
+    return process.platform === 'win32' || process.platform === 'darwin'
+      ? resolved.toLowerCase()
+      : resolved;
+  }
+
+  private isSavePathTaken(candidate: string): boolean {
+    const key = this.savePathKey(candidate);
+    if (this.reservedSavePaths.has(key)) {
+      return true;
+    }
+    return this.shell
+      .tabs()
+      .some(
+        (each) =>
+          each.root !== undefined && this.savePathKey(each.root) === key,
+      );
+  }
+
+  private reserveSavePath(
+    folder: string,
+    extension: string,
+    options: { readonly stem?: string; readonly at?: Date },
+  ): Promise<{ readonly path: string; readonly release: () => void }> {
+    return inQueue(this.savePathTurns, 'savePath', async () => {
+      const ensureFolder = this.access.ensureFolder ?? madeFolder;
+      await ensureFolder(folder);
+      const target = await nextSavePath(folder, extension, {
+        ...options,
+        ...(this.access.exists !== undefined && { exists: this.access.exists }),
+        taken: (candidate) => this.isSavePathTaken(candidate),
+      });
+      const key = this.savePathKey(target);
+      this.reservedSavePaths.add(key);
+      let released = false;
+      return {
+        path: target,
+        release: () => {
+          if (!released) {
+            released = true;
+            this.reservedSavePaths.delete(key);
+          }
+        },
+      };
+    });
+  }
+
   image(url: URL): Promise<Response> {
     return servePaintedImage({
       url,
@@ -580,6 +653,7 @@ export class PaintTool implements Tool {
       shownTabs: () => new Set(this.shown.values()),
       paintTabOf: (tabId) => this.paintTabOf(tabId),
       lastVersion: (tabId) => this.lastVersions.get(tabId),
+      onEvictBase: (tabId) => this.bumpRevision(tabId),
     });
   }
 
@@ -658,7 +732,11 @@ export class PaintTool implements Tool {
           unsaved: true,
           ...(capture.unsized === true && { unsized: true }),
         });
-        void this.postPainting(page, tabId);
+        void this.inTurn(tabId, () =>
+          this.shown.get(page) === tabId
+            ? this.postPainting(page, tabId)
+            : Promise.resolve(),
+        );
       }
     }
   }
@@ -683,6 +761,8 @@ export class PaintTool implements Tool {
     this.lastVersions.clear();
     this.onDisk.clear();
     this.turns.clear();
+    this.savePathTurns.clear();
+    this.reservedSavePaths.clear();
     this.watching.forEach(({ stop }) => stop());
     this.watching.clear();
   }

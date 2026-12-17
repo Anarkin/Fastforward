@@ -29,6 +29,7 @@ export interface KeyPress extends Modifiers {
   readonly repeat?: boolean;
   readonly defaultPrevented?: boolean;
   readonly isComposing?: boolean;
+  readonly nativeEvent?: { readonly isComposing?: boolean };
   readonly keyCode?: number;
 }
 
@@ -217,6 +218,7 @@ export function pressed<Value>(
   if (
     press.defaultPrevented === true ||
     press.isComposing === true ||
+    press.nativeEvent?.isComposing === true ||
     press.key === composingKey ||
     press.keyCode === 229 ||
     (press.repeat === true && !binding.repeats)

@@ -3,6 +3,7 @@ import { fs } from '../../../lib/main/files';
 import { reasonOf } from '../../../lib/main/reasons';
 import { maxImageSize } from '../../../lib/shared/images';
 import { isPaintFile, paintImageType } from '../../../lib/shared/paintFiles';
+import { hasEdits } from '../shared/canvas';
 import {
   postTool,
   type Page,
@@ -11,14 +12,13 @@ import {
 } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';
 import { paintedAssetOf, paintedTabOf } from '../shared/images';
-import { defaultStatFile, type HeldCapture, type PaintAccess } from './saving';
+import {
+  defaultStatFile,
+  type HeldCapture,
+  type PaintAccess,
+  type ServedBase,
+} from './saving';
 import type { PaintSessions } from './sessions';
-
-export interface ServedBase {
-  readonly bytes: Uint8Array;
-  readonly type: string;
-  readonly version: string | undefined;
-}
 
 export class ServedBaseCache {
   private readonly items = new Map<string, ServedBase>();
@@ -39,6 +39,7 @@ export class ServedBaseCache {
     tabId: string,
     base: ServedBase,
     shownTabs: ReadonlySet<string>,
+    onEvict?: (tabId: string) => void,
   ): void {
     this.items.delete(tabId);
     this.items.set(tabId, base);
@@ -58,6 +59,7 @@ export class ServedBaseCache {
       }
       this.items.delete(key);
       total -= entry.bytes.byteLength;
+      onEvict?.(key);
     }
   }
 }
@@ -73,6 +75,7 @@ export async function servePaintedImage({
   shownTabs,
   paintTabOf,
   lastVersion,
+  onEvictBase,
 }: {
   readonly url: URL;
   readonly access: PaintAccess;
@@ -82,6 +85,7 @@ export async function servePaintedImage({
   readonly shownTabs: () => ReadonlySet<string>;
   readonly paintTabOf: (tabId: string) => Tab | undefined;
   readonly lastVersion: (tabId: string) => string | undefined;
+  readonly onEvictBase?: (tabId: string) => void;
 }): Promise<Response> {
   const tabId = paintedTabOf(url);
   const tab = tabId === undefined ? undefined : paintTabOf(tabId);
@@ -123,6 +127,7 @@ export async function servePaintedImage({
   const statFile = access.statFile ?? defaultStatFile;
   const readFile =
     access.readFile ?? ((target: string) => fs.promises.readFile(target));
+  const versionBefore = lastVersion(tab.id);
   try {
     const stats = await statFile(file);
     if (!stats.isFile) {
@@ -136,15 +141,20 @@ export async function servePaintedImage({
       return new Response(null, { status: 413 });
     }
     const bytes = new Uint8Array(body);
-    if (paintTabOf(tab.id)?.root === file) {
+    if (
+      paintTabOf(tab.id)?.root === file &&
+      lastVersion(tab.id) === versionBefore &&
+      sessions.get(tab.id)?.baseBytes === undefined
+    ) {
       servedBases.remember(
         tab.id,
         {
           bytes,
           type,
-          version: lastVersion(tab.id),
+          version: versionBefore,
         },
         shownTabs(),
+        onEvictBase,
       );
     }
     return new Response(bytes, {
@@ -375,11 +385,14 @@ export async function postTabPainting({
     const session = sessions.get(tabId);
     const version =
       session !== undefined &&
-      (session.baseBytes !== undefined || sessions.isDirty(tabId)) &&
+      (session.baseBytes !== undefined ||
+        sessions.isDirty(tabId) ||
+        hasEdits(session) ||
+        session.savedSize !== undefined) &&
       session.baseVersion !== undefined
         ? session.baseVersion
         : `${stats.version}:${revision}`;
-    if (session !== undefined && session.baseVersion === undefined) {
+    if (session !== undefined) {
       session.baseVersion = version;
     }
     lastVersions.set(tabId, version);

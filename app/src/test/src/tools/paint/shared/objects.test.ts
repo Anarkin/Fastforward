@@ -188,6 +188,10 @@ suite('Paint shared palette and objects', () => {
     assert.strictEqual(resizedE.height, 60);
     assert.strictEqual(resizedE.autoWidth, false);
 
+    const noOpResize = resizeBox(autoText, 'e', 0, 0);
+    assert.strictEqual(noOpResize, autoText);
+    assert.strictEqual(noOpResize.autoWidth, true);
+
     const resizedNw = resizeBox(sampleRect, 'nw', 999, 999);
     assert.strictEqual(resizedNw.width, 4);
     assert.strictEqual(resizedNw.height, 4);

@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { shellKeymap } from '../../../../shell/shared/keymap';
 import { gitKeymap } from '../../../../tools/git/page/keymap';
+import { paintKeymap } from '../../../../tools/paint/page/keymap';
 import { appKeyPressed, keyPressed } from '../../../../lib/page/shortcuts';
 import { element } from '../../../helpers/fixtures';
 import { keyPress } from '../../../helpers/keys';
@@ -130,5 +131,21 @@ suite('Keyboard shortcuts', () => {
         Object.defineProperty(globalThis, 'document', previousDocument);
       }
     }
+  });
+
+  test('ignores shortcuts while React synthetic nativeEvent reports IME composition', () => {
+    const synthetic = Object.assign(
+      keyPress('Escape', { target: element('TEXTAREA') }),
+      { nativeEvent: { isComposing: true } },
+    );
+    assert.strictEqual(
+      keyPressed(paintKeymap.stopTyping, synthetic),
+      undefined,
+    );
+    const composed = Object.assign(
+      keyPress('F1', { target: element('TEXTAREA') }),
+      { nativeEvent: { isComposing: true } },
+    );
+    assert.strictEqual(keyPressed(shellKeymap.shortcuts, composed), undefined);
   });
 });

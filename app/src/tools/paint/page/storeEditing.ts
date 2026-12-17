@@ -1,6 +1,7 @@
 import {
   duplicateObject,
   moveObject,
+  samePaintBox,
   withinObjectLimits,
   type BoxObject,
   type PaintObject,
@@ -108,7 +109,7 @@ function finalizeEditingInEntry(
   }
   const sameAsBase =
     finalized.length === base.length &&
-    finalized.every((each, i) => each === base[i]);
+    finalized.every((each, i) => samePaintBox(each, base[i]));
   if (sameAsBase) {
     return {
       entry: {
@@ -238,7 +239,7 @@ export function createPaintEditingActions({
           : current;
     const sameAsBase =
       effective.length === base.length &&
-      effective.every((each, index) => each === base[index]);
+      effective.every((each, index) => samePaintBox(each, base[index]));
     const nextDraftDirty = !sameAsBase;
     if (entry.draftDirty !== nextDraftDirty) {
       set((state) => ({

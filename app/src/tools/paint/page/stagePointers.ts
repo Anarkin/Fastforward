@@ -1,12 +1,13 @@
 import { followDrag } from '../../../lib/page/followDrag';
 import type { Box, Point, Size } from '../../../lib/shared/geometry';
-import { clicked, released } from '../../../lib/shared/keymap';
+import { clicked, released, type Click } from '../../../lib/shared/keymap';
 import {
   hitTestObject,
   isResizableObject,
   moveObject,
   normalizeRect,
   resizeBox,
+  samePaintBox,
   type BoxObject,
   type PaintObject,
   type PaintToolKind,
@@ -203,8 +204,17 @@ function fillAt(ctx: StagePointerContext, size: Size, point: Point): void {
   ctx.commitFromBase(before, after, { selectedId: filled.id, tab: ctx.tab });
 }
 
+export interface ResizeDownEvent extends Click {
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly pointerId: number;
+  readonly currentTarget: HTMLElement;
+  preventDefault(): void;
+  stopPropagation(): void;
+}
+
 export function handleObjectResizeDown(
-  event: React.PointerEvent<HTMLDivElement>,
+  event: ResizeDownEvent,
   handle: ResizeHandle,
   ctx: StagePointerContext,
 ): void {
@@ -228,6 +238,7 @@ export function handleObjectResizeDown(
   const vertical = handle.includes('n') || handle.includes('s');
   const isNorth = handle.includes('n');
   const preserveAspect = startObject.type === 'image';
+  let moved = false;
   followDrag<PointerEvent>(
     grip,
     (move) => {
@@ -237,8 +248,16 @@ export function handleObjectResizeDown(
       }
       const dx = Math.round(current.x - start.x);
       const dy = Math.round(current.y - start.y);
-      let next = resizeBox(startObject, handle, dx, dy, { preserveAspect });
+      if (dx === 0 && dy === 0 && !moved) {
+        return;
+      }
+      moved = true;
+      let next =
+        dx === 0 && dy === 0
+          ? startObject
+          : resizeBox(startObject, handle, dx, dy, { preserveAspect });
       if (
+        next !== startObject &&
         next.type === 'box' &&
         next.borderWidth === 0 &&
         next.text.length > 0
@@ -254,6 +273,9 @@ export function handleObjectResizeDown(
             y: startObject.y + startObject.height - nextHeight,
           }),
         };
+        if (samePaintBox(next, startObject)) {
+          next = startObject;
+        }
       }
       drag.move(next);
     },

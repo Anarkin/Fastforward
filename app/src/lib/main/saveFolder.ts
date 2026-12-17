@@ -94,6 +94,7 @@ export async function nextSavePath(
     readonly stem?: string;
     readonly at?: Date;
     readonly exists?: (candidate: string) => Promise<boolean>;
+    readonly taken?: (candidate: string) => boolean;
   } = {},
 ): Promise<string> {
   const stem = options.stem ?? timestampStem(options.at);
@@ -102,7 +103,7 @@ export async function nextSavePath(
     const name =
       suffix === 1 ? `${stem}.${extension}` : `${stem}-${suffix}.${extension}`;
     const candidate = path.join(folder, name);
-    if (!(await exists(candidate))) {
+    if (options.taken?.(candidate) !== true && !(await exists(candidate))) {
       return candidate;
     }
   }

@@ -329,6 +329,15 @@ export function resizeBox<T extends ResizableObject>(
     }
   }
 
+  if (
+    left === box.x &&
+    top === box.y &&
+    nextWidth === box.width &&
+    nextHeight === box.height
+  ) {
+    return box;
+  }
+
   if (box.type === 'box') {
     return {
       ...box,
@@ -346,6 +355,27 @@ export function resizeBox<T extends ResizableObject>(
     width: nextWidth,
     height: nextHeight,
   };
+}
+
+export function samePaintBox(a: PaintObject, b: PaintObject): boolean {
+  if (a === b) {
+    return true;
+  }
+  return (
+    a.type === 'box' &&
+    b.type === 'box' &&
+    a.id === b.id &&
+    a.color === b.color &&
+    a.borderWidth === b.borderWidth &&
+    a.x === b.x &&
+    a.y === b.y &&
+    a.width === b.width &&
+    a.height === b.height &&
+    a.text === b.text &&
+    a.font === b.font &&
+    a.fontSizeEm === b.fontSizeEm &&
+    a.autoWidth === b.autoWidth
+  );
 }
 
 function pointToSegmentDistance(

@@ -3,9 +3,9 @@ import { createStore, useStore, type StoreApi } from 'zustand';
 import { TabLife } from '../../../lib/page/tabLife';
 import { strings } from '../../../lib/shared/strings';
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';
-import { resizeScene } from '../shared/canvas';
+import { paintCanvasSchema, resizeScene } from '../shared/canvas';
 import { paintedImageUrl } from '../shared/images';
-import type { PaintObject } from '../shared/objects';
+import { withinObjectLimits, type PaintObject } from '../shared/objects';
 import type { PaintedView, PaintToHost } from '../shared/protocol';
 import { commitScene, createHistory } from './history';
 import { reordered } from './layerOrder';
@@ -83,6 +83,7 @@ export function createPaintStore(
   const renderers = new Map<string, TabRenderer>();
   const editBases = new Map<string, readonly PaintObject[]>();
   const drags = new Map<string, ObjectDrag>();
+  const maxSyncedRevisions = new Map<string, number>();
 
   return createStore<State>()((set, get) => {
     const syncTab = (
@@ -95,12 +96,17 @@ export function createPaintStore(
       const { objects, canvas, revision } = historyOf(
         get().tabs.get(tab),
       ).present;
+      const sentRevision = override?.revision ?? revision;
+      maxSyncedRevisions.set(
+        tab,
+        Math.max(maxSyncedRevisions.get(tab) ?? 0, sentRevision),
+      );
       post({
         type: 'syncObjects',
         tab,
         objects: override?.objects ?? objects,
         ...(canvas !== undefined && { canvas }),
-        revision: override?.revision ?? revision,
+        revision: sentRevision,
       });
     };
 
@@ -149,6 +155,7 @@ export function createPaintStore(
           editBases.delete(tab);
           drags.delete(tab);
           renderers.delete(tab);
+          maxSyncedRevisions.delete(tab);
           set((state) => ({ tabs: without(state.tabs, tab) }));
         },
       },
@@ -210,14 +217,26 @@ export function createPaintStore(
               const incomingObjects = painting.objects ?? emptyObjects;
               const incomingRevision = painting.revision ?? 0;
               const incomingSavedRevision = painting.savedRevision ?? 0;
-              const keepLocalHistory =
+              const sameVersion =
                 painting.error === undefined &&
                 existing?.history !== undefined &&
-                previous?.version === painting.version &&
-                existing.history.present.revision === incomingRevision;
+                previous?.version === painting.version;
+              const maxKnownRevision = Math.max(
+                existing?.history === undefined
+                  ? -1
+                  : existing.history.nextRevision - 1,
+                maxSyncedRevisions.get(painting.tab) ?? -1,
+              );
+              const matchesDraft =
+                existing?.editingTextId !== undefined &&
+                incomingRevision === existing.history?.nextRevision;
+              const keepLocalHistory =
+                sameVersion &&
+                (incomingRevision <= maxKnownRevision || matchesDraft);
               if (!keepLocalHistory && painting.error === undefined) {
                 editBases.delete(painting.tab);
                 drags.delete(painting.tab);
+                maxSyncedRevisions.delete(painting.tab);
               }
               const nextHistory =
                 painting.error !== undefined
@@ -349,6 +368,7 @@ export function createPaintStore(
             editBases.delete(message.tab);
             drags.delete(message.tab);
             renderers.delete(message.tab);
+            maxSyncedRevisions.delete(message.tab);
             if (get().tab === message.tab) {
               set({
                 tab: undefined,
@@ -461,6 +481,14 @@ export function createPaintStore(
           background,
         );
         if (scene === history.present) {
+          return;
+        }
+        if (
+          (scene.canvas !== undefined &&
+            paintCanvasSchema.decode(scene.canvas) === undefined) ||
+          !withinObjectLimits(scene.objects)
+        ) {
+          post({ type: 'limitReached', tab });
           return;
         }
         set((state) => ({
