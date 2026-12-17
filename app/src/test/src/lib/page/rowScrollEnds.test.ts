@@ -67,6 +67,10 @@ function scrollerOf(
   view: number,
   smooth: boolean,
 ): Scroller {
+  Object.defineProperty(page.dom.window, 'devicePixelRatio', {
+    value: ratio,
+    configurable: true,
+  });
   const element = page.dom.window.document.createElement('div');
   page.dom.window.document.body.append(element);
   const text = rows * row;
@@ -214,4 +218,77 @@ suite('Scrolling by whole rows to the end', () => {
       });
     }
   }
+
+  test('reaches the end of tall thumbnail rows on a whole row across scales when the viewport falls within a few pixels of a row boundary', async () => {
+    const missed: string[] = [];
+    for (const ratio of ratios) {
+      const row = Math.round(214 * ratio) / ratio;
+      for (let quarter = -16; quarter <= 16; quarter++) {
+        const view = 3 * row + quarter / stepsAPixel / ratio;
+        for (const smooth of [true, false]) {
+          const scroller = scrollerOf('list', ratio, row, view, smooth);
+          try {
+            await byKey('list', scroller, row);
+            const rem = scroller.top() % row;
+            const offRow = Math.min(rem, row - rem);
+            if (
+              Math.abs(scroller.top() - scroller.furthest) > 1e-6 ||
+              (quarter % stepsAPixel === 0 && offRow > 1e-6)
+            ) {
+              missed.push(
+                `${ratio} ${view.toFixed(4)} ${smooth ? 'gliding' : 'not'}: top=${scroller.top().toFixed(4)} furthest=${scroller.furthest.toFixed(4)} offRow=${offRow.toFixed(4)}`,
+              );
+            }
+          } finally {
+            scroller.following.stop();
+            scroller.element.remove();
+            page.frames.splice(0);
+          }
+        }
+      }
+    }
+    assert.deepStrictEqual(missed.slice(0, 5), [], `${missed.length}`);
+  });
+
+  test('steps one row down and back up without skipping or sticking when a tall thumbnail row does not fall on whole device pixels', () => {
+    const cases = [
+      { ratio: 1.25, row: Math.fround(261.2), startRow: 0 },
+      { ratio: 1.5, row: 195, startRow: 0 },
+      { ratio: 1.75, row: Math.fround(220.857147), startRow: 0 },
+      { ratio: 2.34, row: Math.fround(213.848831), startRow: 15 },
+    ] as const;
+    for (const { ratio, row, startRow } of cases) {
+      const view = Math.round(3 * row * ratio) / ratio;
+      for (const smooth of [true, false]) {
+        const scroller = scrollerOf('list', ratio, row, view, smooth);
+        try {
+          const atRow = (index: number) =>
+            Math.round(index * row * ratio) / ratio;
+          if (startRow > 0) {
+            scroller.following.scrollTo(startRow * row, false);
+            glided(scroller.element);
+            assert.strictEqual(scroller.top(), atRow(startRow));
+          }
+          assert.strictEqual(scroller.following.stepBy?.(1), true);
+          glided(scroller.element);
+          assert.strictEqual(
+            scroller.top(),
+            atRow(startRow + 1),
+            `${ratio} ${row} ${smooth} step down`,
+          );
+          assert.strictEqual(scroller.following.stepBy?.(-1), true);
+          glided(scroller.element);
+          assert.strictEqual(
+            scroller.top(),
+            atRow(startRow),
+            `${ratio} ${row} ${smooth} step up`,
+          );
+        } finally {
+          scroller.following.stop();
+          scroller.element.remove();
+          page.frames.splice(0);
+        }
+      }
+    }
+  });
 });

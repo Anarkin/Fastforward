@@ -10,6 +10,10 @@ import {
 } from './scrollbarLinks';
 import { notchesOf, onRow, wheelTurn } from './wheelTurns';
 
+const maxSnap = 0.05;
+
+const snapGap = (row: number) => Math.min(onRow * row, maxSnap);
+
 export function snappedTop(
   top: number,
   row: number,
@@ -21,7 +25,7 @@ export function snappedTop(
   }
   return Math.max(
     0,
-    Math.min(max, Math.ceil((top - pixel) / row - onRow) * row),
+    Math.min(max, Math.ceil((top - pixel - snapGap(row)) / row) * row),
   );
 }
 
@@ -49,7 +53,7 @@ export function rowPadding(
     return 0;
   }
   const over = viewport % row;
-  const near = Math.max(onRow * row, pixel - onRow);
+  const near = Math.max(snapGap(row), pixel - onRow);
   return over < near || row - over < near ? 0 : over;
 }
 
@@ -245,7 +249,11 @@ export function followRows(
       return;
     }
     heldAt = undefined;
-    const snapped = toEnd(snap(scrolled, Math.sign(scrolled - seen)));
+    const snapped = toEnd(
+      snapTo === undefined
+        ? snappedTop(scrolled, rowHeight(), max(), devicePixelOf(element) / 2)
+        : snap(scrolled, Math.sign(scrolled - seen)),
+    );
     if (Math.abs(snapped - scrolled) > onRow) {
       element.scrollTop = snapped;
     }
