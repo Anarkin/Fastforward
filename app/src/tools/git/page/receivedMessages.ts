@@ -102,7 +102,21 @@ export function received(state: GitState, message: GitToWebview): GitState {
         autoFetchMinutes: message.autoFetchMinutes,
       };
     case 'solo':
-      return { ...state, solo: message.solo };
+      return message.solo === state.solo
+        ? state
+        : {
+            ...state,
+            solo: message.solo,
+            tab:
+              state.tab.commitSearch === undefined &&
+              state.tab.hashLookup === undefined
+                ? state.tab
+                : {
+                    ...state.tab,
+                    commitSearch: undefined,
+                    hashLookup: undefined,
+                  },
+          };
     case 'recent':
       return { ...state, recent: message.recent };
     case 'confirmInit':

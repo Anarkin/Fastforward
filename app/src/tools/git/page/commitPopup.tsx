@@ -43,6 +43,11 @@ export function CommitPopup() {
   useEffect(() => {
     textarea.current?.focus();
   }, []);
+  useEffect(() => {
+    if (!committing && commitError !== undefined) {
+      textarea.current?.focus();
+    }
+  }, [committing, commitError]);
 
   const summary = commitTargetSummary(info, {
     headCommit: repository?.headCommit,

@@ -72,6 +72,7 @@ function useFilesPointer({
   list,
   hits,
   line,
+  cursor,
   lookOf,
   onRow,
   onToggleFolder,
@@ -84,6 +85,7 @@ function useFilesPointer({
   list: React.RefObject<HTMLElement | null>;
   hits: { current: readonly FileHit[] };
   line: number;
+  cursor?: string | undefined;
   lookOf: (index: number) => FileRowLook | undefined;
   onRow: (index: number, mode?: FileClickMode) => void;
   onToggleFolder?: ((index: number) => void) | undefined;
@@ -460,9 +462,10 @@ function useFilesPointer({
     if (menuFromKeyboard(event)) {
       const element = list.current;
       const box = element?.getBoundingClientRect();
-      const selected = hits.current.find(
-        (row) => lookOf(row.index)?.selected === true,
-      );
+      const selected =
+        cursor === undefined
+          ? hits.current.find((row) => lookOf(row.index)?.selected === true)
+          : hits.current.find((row) => lookOf(row.index)?.key === cursor);
       const at =
         selected !== undefined && box !== undefined && element !== null
           ? {
@@ -520,6 +523,7 @@ export function FilesPointer({
   list,
   hits,
   line,
+  cursor,
   lookOf,
   onRow,
   onToggleFolder,
@@ -532,6 +536,7 @@ export function FilesPointer({
   list: React.RefObject<HTMLElement | null>;
   hits: { current: readonly FileHit[] };
   line: number;
+  cursor?: string | undefined;
   lookOf: (index: number) => FileRowLook | undefined;
   onRow: (index: number, mode?: FileClickMode) => void;
   onToggleFolder?: ((index: number) => void) | undefined;
@@ -549,6 +554,7 @@ export function FilesPointer({
     list,
     hits,
     line,
+    cursor,
     lookOf,
     onRow,
     onToggleFolder,

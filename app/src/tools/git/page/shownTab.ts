@@ -258,10 +258,15 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         action.crowded,
       );
       history.add(action.start, action.commits, action.graph);
+      const generationChanged = action.generation !== state.history?.generation;
       return {
         ...state,
         history,
         scrollTarget: action.scrollTarget,
+        ...(generationChanged && {
+          commitSearch: undefined,
+          hashLookup: undefined,
+        }),
       };
     }
     case 'crowdedLanes':

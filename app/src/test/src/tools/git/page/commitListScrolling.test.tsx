@@ -11,6 +11,7 @@ import {
   keptPlace,
   ReportedPlaces,
   trailing,
+  useListPlace,
   useScrollReports,
   movingPlaces,
   workingTreeShift,
@@ -315,5 +316,248 @@ suite('Commit list working tree row', () => {
       listScroll({ target, offset: 1 }, { target, offset: 1 }),
       undefined,
     );
+  });
+
+  test('resets scroll to 0 on entering or updating filtered history and restores full-history place without jumping to stale scrollTarget on exit', async () => {
+    const dom = new JSDOM('<!doctype html><main></main>');
+    dom.window.matchMedia = unchangingMedia(dom.window);
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const before = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const main = dom.window.document.querySelector('main');
+      assert.ok(main);
+      const places = new ReportedPlaces();
+      let currentTop = 0;
+      let totalSize = 50_000;
+      const viewportHeight = 500;
+      const offsetCalls: number[] = [];
+      const indexCalls: number[] = [];
+      const virtualizer = {
+        scrollToOffset: (next: number) => {
+          offsetCalls.push(next);
+          currentTop = Math.max(
+            0,
+            Math.min(next, Math.max(0, totalSize - viewportHeight)),
+          );
+        },
+        scrollToIndex: (index: number) => {
+          indexCalls.push(index);
+          currentTop = Math.max(
+            0,
+            Math.min(
+              index * commitRowHeight,
+              Math.max(0, totalSize - viewportHeight),
+            ),
+          );
+        },
+        getOffsetForIndex: (index: number) =>
+          [index * commitRowHeight, 'start'] as const,
+        getTotalSize: () => totalSize,
+        getVirtualItems: () => [],
+      };
+      const fullHistory = new CommitHistory(1000);
+      const filtered1 = new CommitHistory(20);
+      const filtered2 = new CommitHistory(5);
+      const initialTarget = { index: 0 };
+
+      interface ProbeProps {
+        readonly history: CommitHistory | undefined;
+        readonly offset: number;
+        readonly filtered: boolean;
+        readonly scrollTarget:
+          | {
+              readonly index: number;
+              readonly offset?: number;
+              readonly report?: number;
+            }
+          | undefined;
+        readonly totalHeight: number;
+      }
+
+      function Probe(props: ProbeProps) {
+        const list = useRef<HTMLDivElement>(null);
+        totalSize = props.totalHeight;
+        useLayoutEffect(() => {
+          const maxTop = Math.max(0, props.totalHeight - viewportHeight);
+          if (currentTop > maxTop) {
+            currentTop = maxTop;
+            list.current?.dispatchEvent(new dom.window.Event('scroll'));
+          }
+        }, [props.totalHeight]);
+        useListPlace({
+          listRef: list,
+          virtualizer,
+          history: props.history,
+          offset: props.offset,
+          line: workingTreeRowHeight,
+          places,
+          worktree: '/repo',
+          scrollTarget: props.scrollTarget,
+          filtered: props.filtered,
+          scrollTop: () => currentTop,
+          onScrolled: () => undefined,
+          version: 0,
+        });
+        return <div ref={list} />;
+      }
+
+      const root = createRoot(main);
+      await act(async () => {
+        renderIn(
+          root,
+          <Probe
+            history={fullHistory}
+            offset={1}
+            filtered={false}
+            scrollTarget={initialTarget}
+            totalHeight={50_000}
+          />,
+        );
+      });
+      const listEl = dom.window.document.querySelector('main > div');
+      assert.ok(listEl);
+      currentTop = 18_000;
+      listEl.dispatchEvent(new dom.window.Event('scroll'));
+      offsetCalls.length = 0;
+      indexCalls.length = 0;
+
+      await act(async () => {
+        renderIn(
+          root,
+          <Probe
+            history={filtered1}
+            offset={0}
+            filtered={true}
+            scrollTarget={initialTarget}
+            totalHeight={200}
+          />,
+        );
+      });
+      assert.strictEqual(currentTop, 0);
+      assert.deepStrictEqual(indexCalls, []);
+
+      await act(async () => {
+        renderIn(
+          root,
+          <Probe
+            history={filtered2}
+            offset={0}
+            filtered={true}
+            scrollTarget={initialTarget}
+            totalHeight={1000}
+          />,
+        );
+      });
+      currentTop = 400;
+      listEl.dispatchEvent(new dom.window.Event('scroll'));
+      await act(async () => {
+        renderIn(
+          root,
+          <Probe
+            history={filtered1}
+            offset={0}
+            filtered={true}
+            scrollTarget={initialTarget}
+            totalHeight={1000}
+          />,
+        );
+      });
+      assert.strictEqual(currentTop, 0);
+
+      await act(async () => {
+        renderIn(
+          root,
+          <Probe
+            history={fullHistory}
+            offset={1}
+            filtered={false}
+            scrollTarget={initialTarget}
+            totalHeight={50_000}
+          />,
+        );
+      });
+      assert.strictEqual(currentTop, 18_000);
+      assert.deepStrictEqual(indexCalls, []);
+
+      const report = places.told(18_000);
+      await act(async () => {
+        renderIn(
+          root,
+          <Probe
+            history={filtered1}
+            offset={0}
+            filtered={true}
+            scrollTarget={initialTarget}
+            totalHeight={200}
+          />,
+        );
+      });
+      assert.strictEqual(currentTop, 0);
+      const keepPlaceTarget = { index: 500, offset: 12, report };
+      await act(async () => {
+        renderIn(
+          root,
+          <Probe
+            history={filtered1}
+            offset={0}
+            filtered={true}
+            scrollTarget={keepPlaceTarget}
+            totalHeight={200}
+          />,
+        );
+      });
+      await act(async () => {
+        renderIn(
+          root,
+          <Probe
+            history={fullHistory}
+            offset={1}
+            filtered={false}
+            scrollTarget={keepPlaceTarget}
+            totalHeight={50_000}
+          />,
+        );
+      });
+      assert.strictEqual(currentTop, 501 * commitRowHeight + 12);
+
+      await act(async () => {
+        renderIn(
+          root,
+          <Probe
+            history={filtered1}
+            offset={0}
+            filtered={true}
+            scrollTarget={keepPlaceTarget}
+            totalHeight={200}
+          />,
+        );
+      });
+      const revealedTarget = { index: 42 };
+      await act(async () => {
+        renderIn(
+          root,
+          <Probe
+            history={fullHistory}
+            offset={1}
+            filtered={false}
+            scrollTarget={revealedTarget}
+            totalHeight={50_000}
+          />,
+        );
+      });
+      assert.deepStrictEqual(indexCalls, [43]);
+
+      await act(async () => root.unmount());
+    } finally {
+      Object.assign(globalThis, before);
+    }
   });
 });

@@ -54,6 +54,7 @@ export const worktreeViewSchema = record({
       text: text({ max: maxCommitMessage }),
       savedDraft: optional(text({ max: maxCommitMessage })),
       amend: flag(),
+      amends: optional(text({ max: 64 })),
       noVerify: flag(),
       userEdited: flag(),
     }),

@@ -14,6 +14,9 @@ const noCommits: readonly CommitInfo[] = [];
 const noSearch = { commits: noCommits, capped: false };
 
 export function useCommitFilter(asked: number) {
+  const root = useGit((state) => state.tab.root);
+  const solo = useGit((state) => state.solo);
+  const generation = useGit((state) => state.tab.history?.generation);
   const filter = useGit(commitFilterOf);
   const lookup = useGit((state) => state.tab.hashLookup);
   const searched = useGit((state) => state.tab.commitSearch);
@@ -25,18 +28,22 @@ export function useCommitFilter(asked: number) {
   const text = filter === undefined ? undefined : textQuery(query);
   const oversizedText =
     text !== undefined && text.length > maxCommitSearchQuery;
+  const scope =
+    root === undefined
+      ? undefined
+      : `${root}\0${solo ? '1' : '0'}\0${generation ?? ''}`;
   useEffect(() => {
-    if (!hash) {
+    if (!hash || scope === undefined) {
       return undefined;
     }
     return lookupHash(hash);
-  }, [hash, lookupHash]);
+  }, [scope, hash, lookupHash]);
   useEffect(() => {
-    if (!text || oversizedText) {
+    if (!text || oversizedText || scope === undefined) {
       return undefined;
     }
     return searchCommits(text, options, filterLimit);
-  }, [text, oversizedText, options, searchCommits]);
+  }, [scope, text, oversizedText, options, searchCommits]);
   const byHash = useMemo(
     () =>
       hash === undefined
@@ -62,13 +69,20 @@ export function useCommitFilter(asked: number) {
         : undefined,
     [narrowing, byHash, byText],
   );
-  const [kept, setKept] = useState<readonly CommitInfo[]>();
+  const [kept, setKept] = useState<{
+    readonly root: string | undefined;
+    readonly commits: readonly CommitInfo[];
+  }>();
   useEffect(() => {
-    if (found !== undefined) {
-      setKept(found);
+    if (!narrowing) {
+      setKept(undefined);
+    } else if (found !== undefined) {
+      setKept({ root, commits: found });
     }
-  }, [found]);
-  const listed = narrowing ? (found ?? kept) : undefined;
+  }, [narrowing, root, found]);
+  const keptHere =
+    kept !== undefined && kept.root === root ? kept.commits : undefined;
+  const listed = narrowing ? (found ?? keptHere) : undefined;
   const history = useMemo<CommitHistory | undefined>(
     () => listed && filteredHistory(listed, around),
     [listed, around],

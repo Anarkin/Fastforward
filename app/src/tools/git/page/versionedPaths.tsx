@@ -20,6 +20,15 @@ export function VersionedPaths({ children }: { readonly children: ReactNode }) {
   );
   const open = useCallback(
     (ask: PathMenuAsk) => {
+      if (Object.hasOwn(ask, 'version')) {
+        if (ask.version === undefined) {
+          const { version: _ignored, ...rest } = ask;
+          openMenu(rest);
+        } else {
+          openMenu(ask);
+        }
+        return;
+      }
       const at = ask.file ? versionAt?.(ask.path) : undefined;
       openMenu(
         at === undefined

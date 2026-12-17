@@ -38,8 +38,25 @@ export interface GraphPlace {
   readonly height: number;
 }
 
+export function commitRowSign(
+  place: GraphPlace | undefined,
+  look: RowLook | undefined,
+  indent: number,
+  graphRow: GraphRow | undefined,
+  hovered: boolean,
+): readonly unknown[] {
+  return [
+    place?.top,
+    place?.height,
+    look,
+    indent,
+    graphRow?.merge === undefined ? undefined : graphRow.lane,
+    hovered,
+  ];
+}
+
 export interface CommitPaintContext {
-  readonly runs: RunAtlas;
+  readonly runs: Pick<RunAtlas, 'size' | 'measure' | 'tile' | 'painted'>;
   readonly looks: Looks;
   readonly bubbleLooks: BubbleLooks | undefined;
   readonly width: number;
@@ -459,11 +476,19 @@ export function recordCommitRow(
   const font = fontOf(looks.weight);
   const dateFont = `${looks.weight} ${looks.dateSize * fontScale}px ${looks.dateFamily}`;
   const dateSpacing = looks.dateSpacing * fontScale;
-  const dateWidth = runs.measure(look.date, dateFont, dateSpacing) / scale;
+  const shownDate = fitted(
+    runs,
+    look.date,
+    dateFont,
+    Math.max(0, room) * scale,
+    dateSpacing,
+  );
+  const shownDateWidth = runs.measure(shownDate, dateFont, dateSpacing) / scale;
+  const authorRoom = shownDate === '' ? room : room - shownDateWidth - lineGap;
   drawTextRun(
     context,
     record,
-    fitted(runs, look.author, font, (room - dateWidth - lineGap) * scale),
+    fitted(runs, look.author, font, Math.max(0, authorRoom) * scale),
     font,
     looks.muted,
     indent,
@@ -471,18 +496,20 @@ export function recordCommitRow(
     ground,
     look.marks?.author,
   );
-  drawTextRun(
-    context,
-    record,
-    look.date,
-    dateFont,
-    looks.muted,
-    width - rowPadding - dateWidth,
-    place.top + line,
-    ground,
-    noMarks,
-    dateSpacing,
-  );
+  if (shownDate !== '') {
+    drawTextRun(
+      context,
+      record,
+      shownDate,
+      dateFont,
+      looks.muted,
+      Math.max(indent, width - rowPadding - shownDateWidth),
+      place.top + line,
+      ground,
+      noMarks,
+      dateSpacing,
+    );
+  }
   if (bubbleLooks !== undefined && look.bubbles.length > 0) {
     drawBubbles(context, record, look, place.top, indent, room, ground);
   }

@@ -207,7 +207,7 @@ export function putRun(
 }
 
 export function fitted(
-  atlas: RunAtlas,
+  atlas: Pick<RunAtlas, 'measure'>,
   text: string,
   font: string,
   room: number,

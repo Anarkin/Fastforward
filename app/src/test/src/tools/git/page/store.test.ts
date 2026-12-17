@@ -653,6 +653,25 @@ suite('Git store', () => {
       { type: 'viewFile', path: 'src/a.ts', blob: 'b'.repeat(40), root },
       { type: 'viewFile', path: 'src/gone.ts', rev: 'HEAD', root },
     ]);
+    const explicitPosted: GitToHost[] = [];
+    const explicitStore = createGitStore(
+      (message) => explicitPosted.push(message),
+      {
+        tab: {
+          ...emptyTabView,
+          root,
+          history: new CommitHistory(0),
+          hash: workingTreeHash,
+          area: 'staged',
+          files: [fileChange('src/dirty.ts')],
+          staged: [fileChange('src/staged.ts')],
+        },
+      },
+    );
+    explicitStore.getState().viewFile({ path: 'src/staged.ts', rev: 'HEAD' });
+    assert.deepStrictEqual(explicitPosted, [
+      { type: 'viewFile', path: 'src/staged.ts', rev: 'HEAD', root },
+    ]);
   });
 
   test('asks the main process to open, browse, clone and make repositories, and to show or preload a worktree, whatever is shown', () => {

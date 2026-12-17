@@ -357,6 +357,10 @@ export function createGitStore(
           postTab({ type: 'loadTexts', hash, diff, texts: requests }),
         ),
       viewFile: (source) => {
+        if (source.rev !== undefined) {
+          postTab({ type: 'viewFile', ...source });
+          return;
+        }
         const { tab } = get();
         const at =
           tab.root === undefined || tab.hash === undefined

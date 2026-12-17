@@ -84,6 +84,12 @@ export function AddWorktreePopup({
   }, [initialMode, initialBranch]);
 
   useEffect(() => {
+    if (!busy && refError !== undefined) {
+      (mode === 'new' ? branchField : nameField).current?.focus();
+    }
+  }, [busy, refError, mode]);
+
+  useEffect(() => {
     if (chosenFolder !== undefined) {
       setFolder(chosenFolder.folder);
       clearRefError();

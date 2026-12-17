@@ -7,7 +7,9 @@ import type {
 import type { PathMenuAsk } from '../../../../../lib/page/pathMenu';
 import { strings } from '../../../../../lib/shared/strings';
 import {
+  maxStagedPaths,
   workingTreeHash,
+  type ChangeArea,
   type ConflictSide,
 } from '../../../../../tools/git/shared/protocol';
 import type { DiscardAsk } from '../../../../../tools/git/page/discardAsk';
@@ -665,6 +667,101 @@ suite('Files column context menu', () => {
         '---',
         [strings.files.discard, false],
       ],
+    );
+  });
+
+  test('passes the clicked row area to openPathMenu and scopes folder actions to matched files when filtering', () => {
+    const pathAreas: (ChangeArea | undefined)[] = [];
+    const unstaged = harness({
+      files: [
+        fileChange('src/keep.ts'),
+        fileChange('src/wip.ts'),
+        fileChange('src/keep-new.ts', { status: 'U' }),
+      ],
+      staged: [fileChange('src/keep.ts'), fileChange('src/wip.ts')],
+      filtering: true,
+      filteredFiles: [
+        fileChange('src/keep.ts'),
+        fileChange('src/keep-new.ts', { status: 'U' }),
+      ],
+      filteredStaged: [fileChange('src/keep.ts')],
+      openPathMenu: (ask, area) => {
+        unstaged.pathAsks.push(ask);
+        pathAreas.push(area);
+      },
+    });
+    const unstagedFolder: FileRowLook = {
+      kind: 'folder',
+      key: 'unstaged:folder:src',
+      area: 'unstaged',
+      selected: false,
+      name: 'src',
+      path: 'src',
+      root: '/repo',
+      depth: 0,
+      open: true,
+      changed: true,
+      dimmed: false,
+    };
+    openFilesRowMenu(unstagedFolder, { x: 1, y: 2 }, unstaged.context);
+    assert.deepStrictEqual(pathAreas, ['unstaged']);
+    const unstagedItems = unstaged.pathAsks[0]?.within?.(dummyPathItems) ?? [];
+    if (unstagedItems[0] !== undefined && !('separator' in unstagedItems[0])) {
+      unstagedItems[0].onClick?.();
+    }
+    if (unstagedItems[2] !== undefined && !('separator' in unstagedItems[2])) {
+      unstagedItems[2].onClick?.();
+    }
+    assert.deepStrictEqual(unstaged.staged, [
+      ['src/keep.ts', 'src/keep-new.ts'],
+    ]);
+    assert.deepStrictEqual(unstaged.discards, [
+      {
+        kind: 'files',
+        paths: ['src/keep.ts', 'src/keep-new.ts'],
+        trackedCount: 1,
+        untrackedCount: 1,
+      },
+    ]);
+
+    const stagedFolder: FileRowLook = {
+      ...unstagedFolder,
+      key: 'staged:folder:src',
+      area: 'staged',
+    };
+    openFilesRowMenu(stagedFolder, { x: 1, y: 2 }, unstaged.context);
+    assert.deepStrictEqual(pathAreas, ['unstaged', 'staged']);
+    const stagedItems = unstaged.pathAsks[1]?.within?.(dummyPathItems) ?? [];
+    if (stagedItems[0] !== undefined && !('separator' in stagedItems[0])) {
+      stagedItems[0].onClick?.();
+    }
+    assert.deepStrictEqual(unstaged.unstaged, [['src/keep.ts']]);
+
+    const tooMany = Array.from({ length: maxStagedPaths + 1 }, (_, i) =>
+      fileChange(`src/file-${i}.ts`),
+    );
+    const capped = harness({
+      files: tooMany,
+      staged: tooMany,
+      filtering: true,
+      filteredFiles: tooMany,
+      filteredStaged: tooMany,
+    });
+    openFilesRowMenu(unstagedFolder, { x: 1, y: 2 }, capped.context);
+    openFilesRowMenu(stagedFolder, { x: 1, y: 2 }, capped.context);
+    const cappedUnstaged = capped.pathAsks[0]?.within?.(dummyPathItems) ?? [];
+    const cappedStaged = capped.pathAsks[1]?.within?.(dummyPathItems) ?? [];
+    assert.strictEqual(
+      !('separator' in cappedUnstaged[0]) && cappedUnstaged[0].disabled,
+      true,
+    );
+    assert.strictEqual(
+      !('separator' in cappedUnstaged[2]) && cappedUnstaged[2].disabled,
+      true,
+    );
+    assert.strictEqual(
+      !('separator' in cappedStaged[0]) && cappedStaged[0].disabled,
+      true,
     );
   });
 });

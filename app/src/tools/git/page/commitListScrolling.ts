@@ -5,10 +5,7 @@ import {
   useRef,
   type RefObject,
 } from 'react';
-import {
-  type Virtualizer,
-  type VirtualizerOptions,
-} from '@tanstack/react-virtual';
+import { type VirtualizerOptions } from '@tanstack/react-virtual';
 import { workingTreeHash, type ScrollTarget } from '../shared/protocol';
 import { CommitHistory } from './commitHistory';
 
@@ -196,6 +193,24 @@ export function listTop(
   return commit && { hash: commit.hash, offset: scrollTop - row.start };
 }
 
+export interface ListPlaceVirtualizer {
+  scrollToOffset: (toOffset: number) => void;
+  scrollToIndex: (
+    index: number,
+    options?: { readonly align?: 'auto' | 'center' | 'start' | 'end' },
+  ) => void;
+  getOffsetForIndex: (
+    index: number,
+    align?: 'auto' | 'center' | 'start' | 'end',
+  ) => readonly [number, 'auto' | 'start' | 'center' | 'end'] | undefined;
+  getTotalSize: () => number;
+  getVirtualItems: () => readonly {
+    readonly index: number;
+    readonly start: number;
+    readonly end: number;
+  }[];
+}
+
 export function useListPlace({
   listRef,
   virtualizer,
@@ -205,44 +220,125 @@ export function useListPlace({
   places,
   worktree,
   scrollTarget,
+  filtered = false,
   scrollTop,
   onScrolled,
   version,
 }: {
   readonly listRef: RefObject<HTMLDivElement | null>;
-  readonly virtualizer: Virtualizer<HTMLDivElement, Element>;
+  readonly virtualizer: ListPlaceVirtualizer;
   readonly history: CommitHistory | undefined;
   readonly offset: number;
   readonly line: number;
   readonly places: ReportedPlaces;
   readonly worktree: string | undefined;
   readonly scrollTarget: ScrollTarget | undefined;
+  readonly filtered?: boolean;
   readonly scrollTop: (element: Element | null) => number;
   readonly onScrolled: (top: string, offset: number, report: number) => void;
   readonly version: number;
 }): void {
   const shown = useRef<ListScrollState>({ target: undefined, offset });
+  const filterState = useRef<{
+    readonly active: boolean;
+    readonly history: CommitHistory | undefined;
+    readonly savedTop: number | undefined;
+  }>({ active: false, history: undefined, savedTop: undefined });
+  const unfilteredTop = useRef<number | undefined>(undefined);
   const placesWorktree = useRef(worktree);
+  useLayoutEffect(() => {
+    if (filtered) {
+      return undefined;
+    }
+    const element = listRef.current;
+    if (!element) {
+      return undefined;
+    }
+    if (!filterState.current.active) {
+      unfilteredTop.current = scrollTop(element);
+    }
+    const record = () => {
+      if (!filterState.current.active) {
+        unfilteredTop.current = scrollTop(element);
+      }
+    };
+    element.addEventListener('scroll', record, { passive: true });
+    return () => {
+      element.removeEventListener('scroll', record);
+    };
+  }, [listRef, filtered, scrollTop]);
   useEffect(() => {
     if (placesWorktree.current !== worktree) {
       placesWorktree.current = worktree;
+      filterState.current = {
+        active: false,
+        history: undefined,
+        savedTop: undefined,
+      };
+      shown.current = { target: undefined, offset };
       places.forget();
       virtualizer.scrollToOffset(0);
+      unfilteredTop.current = 0;
     } else if (!history) {
       places.forget();
     }
-  }, [history, worktree, places, virtualizer]);
+  }, [history, worktree, places, virtualizer, offset]);
   useEffect(() => {
+    if (filtered) {
+      const prior = filterState.current;
+      if (!prior.active) {
+        filterState.current = {
+          active: true,
+          history,
+          savedTop: unfilteredTop.current,
+        };
+        virtualizer.scrollToOffset(0);
+      } else if (prior.history !== history) {
+        filterState.current = { ...prior, history };
+        virtualizer.scrollToOffset(0);
+      }
+      return;
+    }
+    const syncUnfilteredTop = () => {
+      unfilteredTop.current = listRef.current
+        ? scrollTop(listRef.current)
+        : undefined;
+    };
+    const leavingFilter = filterState.current.active;
+    const savedTop = filterState.current.savedTop;
+    if (leavingFilter) {
+      filterState.current = {
+        active: false,
+        history: undefined,
+        savedTop: undefined,
+      };
+    }
     const next = { target: history ? scrollTarget : undefined, offset };
     const previous = shown.current;
     shown.current = next;
     const action = listScroll(previous, next);
+    if (leavingFilter && (action === undefined || 'shiftBy' in action)) {
+      if (savedTop !== undefined) {
+        const shifted =
+          action !== undefined && 'shiftBy' in action
+            ? (workingTreeShift(savedTop, action.shiftBy, line) ?? savedTop)
+            : savedTop;
+        if (shifted !== savedTop) {
+          places.moved(shifted - savedTop);
+        }
+        virtualizer.scrollToOffset(shifted);
+      }
+      syncUnfilteredTop();
+      return;
+    }
     if (action === undefined) {
+      syncUnfilteredTop();
       return;
     }
     if ('shiftBy' in action) {
       const element = listRef.current;
       if (!element) {
+        unfilteredTop.current = undefined;
         return;
       }
       const top = scrollTop(element);
@@ -251,6 +347,7 @@ export function useListPlace({
         places.moved(shifted - top);
         virtualizer.scrollToOffset(shifted);
       }
+      syncUnfilteredTop();
       return;
     }
     const index = offset + action.target.index;
@@ -261,22 +358,27 @@ export function useListPlace({
           places.kept(
             start,
             action.target.offset,
-            scrollTop(listRef.current),
+            leavingFilter && savedTop !== undefined
+              ? savedTop
+              : scrollTop(listRef.current),
             action.target.report,
             virtualizer.getTotalSize() - (listRef.current?.clientHeight ?? 0),
           ),
         );
       }
+      syncUnfilteredTop();
       return;
     }
     const onScreen = virtualizer
       .getVirtualItems()
       .some((row) => row.index === index);
     virtualizer.scrollToIndex(index, { align: onScreen ? 'auto' : 'center' });
+    syncUnfilteredTop();
   }, [
     listRef,
     history,
     scrollTarget,
+    filtered,
     offset,
     virtualizer,
     scrollTop,

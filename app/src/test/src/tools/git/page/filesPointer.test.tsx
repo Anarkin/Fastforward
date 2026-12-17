@@ -68,9 +68,14 @@ function folderLook(
 interface HarnessProps {
   readonly hits: { current: readonly FileHit[] };
   readonly looks: readonly (FileRowLook | undefined)[];
+  readonly cursor?: string | undefined;
   readonly dragScope?: string | undefined;
   readonly onRow: (index: number) => void;
   readonly onToggleFolder: (index: number) => void;
+  readonly onMenu?: (
+    index: number | undefined,
+    at: { readonly x: number; readonly y: number },
+  ) => boolean;
   readonly onDrop: (payload: FilesDragPayload) => void;
   readonly onDropAreaChange: (area: ChangeArea | undefined) => void;
 }
@@ -156,10 +161,11 @@ async function withPointerDom(
           list={list}
           hits={props.hits}
           line={20}
+          cursor={props.cursor}
           lookOf={(index) => props.looks[index]}
           onRow={(index) => props.onRow(index)}
           onToggleFolder={(index) => props.onToggleFolder(index)}
-          onMenu={() => false}
+          onMenu={(index, at) => props.onMenu?.(index, at) ?? false}
           dragScope={props.dragScope}
           dragPayload={(index) => {
             const look = props.looks[index];
@@ -444,6 +450,53 @@ suite('FilesPointer drag lifecycle and double-click rules', () => {
         );
       });
       assert.deepStrictEqual(toggled, [0]);
+    });
+  });
+
+  test('anchors keyboard contextmenu on the cursor row rather than the first multi-selected file', async () => {
+    await withPointerDom(async ({ dom, render, listEl }) => {
+      const opened: (readonly [
+        number | undefined,
+        { readonly x: number; readonly y: number },
+      ])[] = [];
+      const hits = {
+        current: [makeHit(0, 0, 20), makeHit(1, 20, 20), makeHit(2, 40, 20)],
+      };
+      const dir = {
+        ...folderLook('dir', 'unstaged', true),
+        selected: true,
+      };
+      await render({
+        hits,
+        looks: [
+          fileLook('a.ts', 'unstaged', true),
+          fileLook('b.ts', 'unstaged', true),
+          dir,
+        ],
+        cursor: dir.key,
+        dragScope: 'working-tree',
+        onRow: () => undefined,
+        onToggleFolder: () => undefined,
+        onMenu: (index, at) => {
+          opened.push([index, at]);
+          return true;
+        },
+        onDrop: () => undefined,
+        onDropAreaChange: () => undefined,
+      });
+
+      await act(async () => {
+        listEl().dispatchEvent(
+          new dom.window.MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            button: -1,
+            clientX: 0,
+            clientY: 0,
+          }),
+        );
+      });
+      assert.deepStrictEqual(opened, [[2, { x: 16, y: 60 }]]);
     });
   });
 });

@@ -133,6 +133,9 @@ function worktreeViewOf(source: GitSource, root: string): WorktreeView {
           savedDraft: commitDraft.savedDraft,
         }),
         amend: commitDraft.amend,
+        ...(commitDraft.amends !== undefined && {
+          amends: commitDraft.amends,
+        }),
         noVerify: commitDraft.noVerify,
         userEdited: commitDraft.userEdited,
       },
@@ -247,6 +250,9 @@ export function restoredWorktree(
           savedDraft: view.commitDraft.savedDraft,
         }),
         amend: view.commitDraft.amend,
+        ...(view.commitDraft.amends !== undefined && {
+          amends: view.commitDraft.amends,
+        }),
         noVerify: view.commitDraft.noVerify,
         userEdited: view.commitDraft.userEdited,
       },

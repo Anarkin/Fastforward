@@ -6,6 +6,7 @@ import { wholePath } from '../../../lib/page/pathLooks';
 import type { PathMenuAsk } from '../../../lib/page/pathMenu';
 import { strings } from '../../../lib/shared/strings';
 import {
+  maxStagedPaths,
   workingTreeHash,
   type ChangeArea,
   type ConflictSide,
@@ -25,6 +26,9 @@ export interface FilesMenuContext {
   readonly root: string | undefined;
   readonly files: readonly FileChange[];
   readonly staged: readonly FileChange[] | undefined;
+  readonly filtering?: boolean | undefined;
+  readonly filteredFiles?: readonly FileChange[] | undefined;
+  readonly filteredStaged?: readonly FileChange[] | undefined;
   readonly inProgress: InProgressKind | undefined;
   readonly selectedArea?: ChangeArea | undefined;
   readonly selectedPaths?: readonly string[] | undefined;
@@ -33,7 +37,7 @@ export interface FilesMenuContext {
   readonly resolveConflict: (path: string, side: ConflictSide) => void;
   readonly askDiscard: (ask: DiscardAsk) => void;
   readonly showMenu: (menu: OpenMenu) => void;
-  readonly openPathMenu: (ask: PathMenuAsk) => void;
+  readonly openPathMenu: (ask: PathMenuAsk, area?: ChangeArea) => void;
 }
 
 function headerItems(
@@ -92,11 +96,26 @@ function headerItems(
   ];
 }
 
+function matchedFolderPaths(
+  sectionFiles: readonly FileChange[],
+  folder: string,
+): string[] {
+  const trimmed = folder.replace(/\/+$/, '');
+  const prefix = `${trimmed}/`;
+  return sectionFiles
+    .filter((file) => file.path === trimmed || file.path.startsWith(prefix))
+    .map((file) => file.path);
+}
+
 function rowActions(
   look: Exclude<FileRowLook, { readonly kind: 'header' }>,
   {
     hash,
     files,
+    staged,
+    filtering,
+    filteredFiles,
+    filteredStaged,
     inProgress,
     stage,
     unstage,
@@ -149,6 +168,30 @@ function rowActions(
         },
       ];
     }
+    if (look.kind === 'folder' && filtering === true) {
+      const visible = filteredFiles ?? files;
+      const matched = matchedFolderPaths(visible, look.path);
+      const canStage = matched.length > 0 && matched.length <= maxStagedPaths;
+      const discardable = discardFilesCounts(visible, matched);
+      const canDiscard =
+        discardable.paths.length > 0 &&
+        discardable.paths.length <= maxStagedPaths;
+      return [
+        {
+          label: strings.files.stage,
+          disabled: !canStage,
+          ...(canStage && { onClick: () => stage(matched) }),
+        },
+        { separator: true },
+        {
+          label: strings.files.discard,
+          disabled: !canDiscard,
+          ...(canDiscard && {
+            onClick: () => askDiscard({ kind: 'files', ...discardable }),
+          }),
+        },
+      ];
+    }
     const actions: ContextMenuItem[] = [
       {
         label: strings.files.stage,
@@ -183,6 +226,20 @@ function rowActions(
     return actions;
   }
   if (look.area === 'staged') {
+    if (look.kind === 'folder' && filtering === true) {
+      const matched = matchedFolderPaths(
+        filteredStaged ?? staged ?? [],
+        look.path,
+      );
+      const canUnstage = matched.length > 0 && matched.length <= maxStagedPaths;
+      return [
+        {
+          label: strings.files.unstage,
+          disabled: !canUnstage,
+          ...(canUnstage && { onClick: () => unstage(matched) }),
+        },
+      ];
+    }
     return [
       {
         label: strings.files.unstage,
@@ -278,17 +335,20 @@ export function openFilesRowMenu(
     actions.length === 0 && part !== undefined
       ? part.file
       : look.kind === 'file';
-  context.openPathMenu({
-    path: targetPath,
-    file: targetIsFile,
-    at,
-    ...(actions.length > 0 && {
-      within: (pathItems) => [
-        ...actions,
-        { separator: true },
-        { label: strings.files.pathMenu, submenu: pathItems },
-      ],
-    }),
-  });
+  context.openPathMenu(
+    {
+      path: targetPath,
+      file: targetIsFile,
+      at,
+      ...(actions.length > 0 && {
+        within: (pathItems) => [
+          ...actions,
+          { separator: true },
+          { label: strings.files.pathMenu, submenu: pathItems },
+        ],
+      }),
+    },
+    look.area,
+  );
   return true;
 }

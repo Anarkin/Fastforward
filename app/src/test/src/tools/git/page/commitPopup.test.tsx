@@ -537,4 +537,63 @@ describe('CommitPopup', () => {
       });
     }
   });
+
+  test('preserves commitDraft.amends across view serialization and restoration so a moved HEAD does not silently amend', async () => {
+    await withCommitPopup({ info: baseInfo }, async ({ store }) => {
+      await act(async () => {
+        store.getState().setCommitAmend(true);
+        store.getState().setCommitMessage('edited for old head');
+      });
+      const serialized = tabViewOf(store.getState(), ['/repo']);
+      const [[root, view]] = handedWorktrees(serialized);
+      const nextStore = createGitStore(() => undefined);
+      nextStore.getState().receive({
+        type: 'worktrees',
+        worktree: '/repo',
+        worktrees: [],
+      });
+      nextStore.setState(restoredWorktree(nextStore.getState(), root, view));
+      assert.strictEqual(
+        nextStore.getState().worktreeStates.get('/repo')?.commitDraft?.amends,
+        baseInfo.headCommit,
+      );
+      nextStore.getState().receive({
+        type: 'commitInfo',
+        info: {
+          ...baseInfo,
+          headCommit: 'f'.repeat(40),
+          headMessage: 'newer head',
+        },
+      });
+      const after = nextStore
+        .getState()
+        .worktreeStates.get('/repo')?.commitDraft;
+      assert.strictEqual(after?.amend, false);
+      assert.strictEqual(after?.amends, undefined);
+      assert.strictEqual(after?.text, 'edited for old head');
+    });
+  });
+
+  test('restores focus to the commit message textarea when submitting fails and controls re-enable', async () => {
+    await withCommitPopup({ info: baseInfo }, async ({ dom, store, main }) => {
+      const textarea =
+        main.querySelector<HTMLTextAreaElement>('.commit-message');
+      assert.ok(textarea);
+      await act(async () => {
+        store.getState().setCommitMessage('hook will fail');
+        store.getState().submitCommit();
+      });
+      textarea.blur();
+      assert.notStrictEqual(dom.window.document.activeElement, textarea);
+      await act(async () => {
+        store.getState().receive({
+          type: 'commitResult',
+          root: '/repo',
+          ok: false,
+          error: 'pre-commit hook failed',
+        });
+      });
+      assert.strictEqual(dom.window.document.activeElement, textarea);
+    });
+  });
 });

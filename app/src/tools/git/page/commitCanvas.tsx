@@ -32,6 +32,7 @@ import {
 import { darkNow, watchScheme } from '../../../lib/page/colorScheme';
 import { attachSeenProbe } from '../../../lib/page/seenProbes';
 import {
+  commitRowSign,
   recordCommitRow,
   seenCommitsOf,
   visibleRowRange,
@@ -115,17 +116,14 @@ export function CommitCanvas({
     };
   }, [list, hits]);
 
-  const signOf = (index: number): readonly unknown[] => {
-    const place = placeOf(index);
-    return [
-      place?.top,
-      place?.height,
+  const signOf = (index: number): readonly unknown[] =>
+    commitRowSign(
+      placeOf(index),
       lookOf(index),
       indentOf(index),
-      graphOf(index)?.merge === undefined,
+      graphOf(index),
       index === hovered.current,
-    ];
-  };
+    );
 
   useLayoutEffect(() => {
     const frame = (): Presented | undefined => {

@@ -1,6 +1,7 @@
 import { labelTip } from '../../../lib/page/tips';
 import { useContext, useMemo, useRef, useState } from 'react';
 import { PathMenuContext } from '../../../lib/page/pathMenu';
+import { fileVersions } from './fileVersions';
 import {
   maxStagedPaths,
   workingTreeHash,
@@ -128,6 +129,7 @@ export function Files() {
     finishOperation,
     openCommit,
     openCreateStash,
+    viewFile,
   } = useGitActions();
   const { showMenu } = useShellActions();
   const openPathMenu = useContext(PathMenuContext);
@@ -418,6 +420,9 @@ export function Files() {
         root,
         files,
         staged,
+        filtering,
+        filteredFiles: sides.find((each) => each.area === 'unstaged')?.files,
+        filteredStaged: sides.find((each) => each.area === 'staged')?.files,
         inProgress,
         selectedArea: selection.area,
         selectedPaths,
@@ -426,7 +431,31 @@ export function Files() {
         resolveConflict,
         askDiscard,
         showMenu,
-        openPathMenu,
+        openPathMenu: (ask, rowArea) => {
+          if (
+            rowArea === undefined ||
+            !ask.file ||
+            root === undefined ||
+            hash === undefined
+          ) {
+            openPathMenu(ask);
+            return;
+          }
+          const sectionFiles = rowArea === 'staged' ? (staged ?? []) : files;
+          const version = fileVersions(
+            root,
+            hash,
+            rowArea,
+            sectionFiles,
+          )(ask.path);
+          openPathMenu({
+            ...ask,
+            version:
+              version === undefined
+                ? undefined
+                : { view: () => viewFile(version) },
+          });
+        },
       },
       part,
     );
@@ -708,6 +737,7 @@ tree`
               list={list}
               hits={hits}
               line={line}
+              cursor={cursor}
               lookOf={lookOf}
               onRow={onRow}
               onToggleFolder={onToggleFolder}

@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { act } from 'react';
+import { act, useContext } from 'react';
 import { PathName } from '../../../../../lib/page/pathName';
 import {
   PathMenuContext,
@@ -8,6 +8,7 @@ import {
 } from '../../../../../lib/page/pathMenu';
 import { createGitStore, GitStore } from '../../../../../tools/git/page/store';
 import { VersionedPaths } from '../../../../../tools/git/page/versionedPaths';
+import { fileVersions } from '../../../../../tools/git/page/fileVersions';
 import {
   emptyTabView,
   type TabView,
@@ -90,5 +91,107 @@ suite('Versioned paths of git', () => {
     assert.strictEqual(ask?.path, '/repo/src/kept.ts');
     assert.ok(!Object.hasOwn(ask, 'version'));
     assert.deepStrictEqual(posted, []);
+  });
+
+  test('preserves an explicit row-area version decision instead of overwriting it from tab.area', async () => {
+    const posted: GitToHost[] = [];
+    const asks: PathMenuAsk[] = [];
+    const unstagedFiles = [
+      fileChange('src/untracked.ts', { status: 'U' }),
+      fileChange('src/dirty.ts'),
+    ];
+    const stagedFiles = [
+      fileChange('src/staged.ts'),
+      fileChange('src/staged-deleted.ts', { status: 'D' }),
+    ];
+    const tab: TabView = {
+      ...emptyTabView,
+      root: '/repo',
+      history: new CommitHistory(0),
+      hash: workingTreeHash,
+      area: 'staged',
+      files: unstagedFiles,
+      staged: stagedFiles,
+    };
+    const store = createGitStore((message) => posted.push(message), { tab });
+    let openMenu: ((ask: PathMenuAsk) => void) | undefined;
+
+    function Capture() {
+      openMenu = useContext(PathMenuContext);
+      return null;
+    }
+
+    await mounted(
+      <GitStore value={store}>
+        <PathMenuContext value={(ask) => asks.push(ask)}>
+          <VersionedPaths>
+            <Capture />
+          </VersionedPaths>
+        </PathMenuContext>
+      </GitStore>,
+      () => {
+        act(() => {
+          const unstagedVersion = fileVersions(
+            '/repo',
+            workingTreeHash,
+            'unstaged',
+            unstagedFiles,
+          )('/repo/src/untracked.ts');
+          openMenu?.({
+            path: '/repo/src/untracked.ts',
+            file: true,
+            at: { x: 0, y: 0 },
+            version:
+              unstagedVersion === undefined
+                ? undefined
+                : { view: () => store.getState().viewFile(unstagedVersion) },
+          });
+          store.setState((state) => ({
+            tab: { ...state.tab, area: 'unstaged' },
+          }));
+        });
+        act(() => {
+          const stagedVersion = fileVersions(
+            '/repo',
+            workingTreeHash,
+            'staged',
+            stagedFiles,
+          );
+          for (const target of [
+            '/repo/src/staged.ts',
+            '/repo/src/staged-deleted.ts',
+          ]) {
+            const at = stagedVersion(target);
+            openMenu?.({
+              path: target,
+              file: true,
+              at: { x: 0, y: 0 },
+              version:
+                at === undefined
+                  ? undefined
+                  : { view: () => store.getState().viewFile(at) },
+            });
+          }
+        });
+      },
+    );
+
+    const [unstagedAsk, stagedAsk, stagedDeletedAsk] = asks;
+    assert.ok(
+      unstagedAsk !== undefined && !Object.hasOwn(unstagedAsk, 'version'),
+    );
+    assert.ok(stagedAsk?.version?.view !== undefined);
+    assert.ok(stagedDeletedAsk?.version?.view !== undefined);
+    stagedAsk.version.view();
+    stagedDeletedAsk.version.view();
+    assert.deepStrictEqual(posted, [
+      { type: 'viewFile', root: '/repo', path: 'src/staged.ts', rev: 'index' },
+      {
+        type: 'viewFile',
+        root: '/repo',
+        path: 'src/staged-deleted.ts',
+        rev: 'HEAD',
+      },
+    ]);
   });
 });

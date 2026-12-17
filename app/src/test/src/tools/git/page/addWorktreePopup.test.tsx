@@ -321,4 +321,50 @@ describe('AddWorktreePopup', () => {
       act(() => root.unmount());
     });
   });
+
+  test('restores focus inside the dialog when addWorktree fails after controls were disabled', async () => {
+    const posted: GitToHost[] = [];
+    const store = makeStore(posted, [
+      { kind: 'branch', name: 'main', commit: hash },
+    ]);
+    await withDom((dom, main, createRoot) => {
+      const root = createRoot(main);
+      act(() => {
+        root.render(
+          <GitStore value={store}>
+            <AddWorktreePopup
+              modal={{ kind: 'addWorktree', commit: hash }}
+              platform="linux"
+            />
+          </GitStore>,
+        );
+      });
+      const branchInput = main.querySelector<HTMLInputElement>(
+        `input[placeholder="${strings.worktree.branchPlaceholder}"]`,
+      );
+      const form = main.querySelector('form');
+      assert.ok(branchInput && form);
+      act(() => {
+        setInput(dom, branchInput, 'feat-wt');
+      });
+      act(() => {
+        form.dispatchEvent(
+          new dom.window.Event('submit', { bubbles: true, cancelable: true }),
+        );
+      });
+      branchInput.blur();
+      assert.notStrictEqual(dom.window.document.activeElement, branchInput);
+      act(() => {
+        store.getState().receive({
+          type: 'refResult',
+          root: '/code/myapp',
+          request: 1,
+          ok: false,
+          error: 'Path already exists',
+        });
+      });
+      assert.strictEqual(dom.window.document.activeElement, branchInput);
+      act(() => root.unmount());
+    });
+  });
 });
