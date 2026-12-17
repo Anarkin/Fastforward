@@ -321,6 +321,7 @@ export class Archives implements ArchiveAccess {
             version,
             source,
             tree: new ArchiveTree(listing.items, this.platform),
+            ...(listing.zipAes256 === true && { zipAes256: true }),
           },
         };
   }
@@ -422,7 +423,7 @@ export class Archives implements ArchiveAccess {
     return reader === undefined
       ? { kind: 'refused', reason: strings.commander.noSevenZip }
       : this.changes.queued(plan.archive, () =>
-          packInto(reader, plan, options),
+          packInto(reader, plan, options, this.platform),
         );
   }
 
@@ -476,6 +477,7 @@ export class Archives implements ArchiveAccess {
     const key = this.keyOf(file);
     if (password === undefined) {
       this.passwords.delete(key);
+      this.changes.forgetPassword(file);
     } else {
       this.passwords.set(key, password);
     }

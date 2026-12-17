@@ -164,6 +164,40 @@ suite('packing', () => {
       [{ type: 'done', stopped: true }],
     );
   });
+
+  test('waits for aborted job cleanup before resolving ended on dispose', async () => {
+    const finishCleanup = Promise.withResolvers<void>();
+    let cleaned = false;
+    const connection = archiveJob('photos.zip', async ({ signal }) => {
+      await new Promise<void>((resolve) => {
+        signal?.addEventListener('abort', () => resolve(), { once: true });
+      });
+      await finishCleanup.promise;
+      cleaned = true;
+      throw new Error('The operation was aborted');
+    })({
+      event: () => undefined,
+      stopped: () => undefined,
+    });
+    assert.ok(connection.ended !== undefined);
+    connection.send({
+      type: 'start',
+      plan: { sources: [], target: folder, move: false },
+    });
+    connection.dispose();
+    let endedResolved = false;
+    const waiting = connection.ended.then(() => {
+      endedResolved = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.strictEqual(endedResolved, false);
+    assert.strictEqual(cleaned, false);
+
+    finishCleanup.resolve();
+    await waiting;
+    assert.strictEqual(cleaned, true);
+    assert.strictEqual(endedResolved, true);
+  });
 });
 
 const testedSoFar = (files: number, bytes: number, current: string) => ({
@@ -269,5 +303,45 @@ suite('archiveTests', () => {
       [{ type: 'done', stopped: true }],
     );
     assert.ok(asked.length <= 1);
+  });
+
+  test('waits for aborted test cleanup before resolving ended on dispose', async () => {
+    const testStarted = Promise.withResolvers<void>();
+    const finishCleanup = Promise.withResolvers<void>();
+    let cleaned = false;
+    const connection = archiveTests(
+      [path.join(folder, 'a.zip')],
+      async (_file, { signal }) => {
+        testStarted.resolve();
+        await new Promise<void>((resolve) => {
+          signal?.addEventListener('abort', () => resolve(), { once: true });
+        });
+        await finishCleanup.promise;
+        cleaned = true;
+        throw new Error('The operation was aborted');
+      },
+    )({
+      event: () => undefined,
+      stopped: () => undefined,
+    });
+    assert.ok(connection.ended !== undefined);
+    connection.send({
+      type: 'start',
+      plan: { sources: [], target: folder, move: false },
+    });
+    await testStarted.promise;
+    connection.dispose();
+    let endedResolved = false;
+    const waiting = connection.ended.then(() => {
+      endedResolved = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.strictEqual(endedResolved, false);
+    assert.strictEqual(cleaned, false);
+
+    finishCleanup.resolve();
+    await waiting;
+    assert.strictEqual(cleaned, true);
+    assert.strictEqual(endedResolved, true);
   });
 });

@@ -1,6 +1,7 @@
 import { fs } from '../lib/main/files';
 import * as path from 'node:path';
 import type { SavedTab } from '../shell/main/savedTabs';
+import { removed } from '../tools/commander/main/workFolders';
 
 export const viewedRootsOf = (tabs: readonly SavedTab[]): string[] =>
   tabs.flatMap((tab) => {
@@ -32,10 +33,6 @@ export async function removeUnviewedCopies(
   await Promise.all(
     entries
       .filter((entry) => !kept.has(entry))
-      .map((entry) =>
-        fs.promises
-          .rm(path.join(copies, entry), { recursive: true, force: true })
-          .catch(() => undefined),
-      ),
+      .map((entry) => removed(path.join(copies, entry)).catch(() => undefined)),
   );
 }

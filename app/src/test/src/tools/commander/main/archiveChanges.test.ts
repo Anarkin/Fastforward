@@ -149,7 +149,7 @@ suite('Archives', () => {
     );
   });
 
-  test('adds items to the root of an archive from the folder they are in, and into a folder of it, or files listed flat, from a folder of its own mirroring that folder, with their dates, removed after', async () => {
+  test('stages items added to the root of an archive, into a folder of it, or listed flat, mirroring their folder and dates in a temporary staging folder removed after', async () => {
     const zip = path.join(folder, 'a.zip');
     const source = path.join(folder, 'source');
     fs.writeFileSync(zip, 'zip');
@@ -198,7 +198,7 @@ suite('Archives', () => {
 
     assert.deepStrictEqual(asked, [
       [
-        'source',
+        'staged',
         ['a.txt', 'sub'],
         [
           ['a', true],

@@ -37,20 +37,20 @@ suite('Copies of viewed files', () => {
   });
 
   test('leaves a copy it cannot remove, as one another program holds open on Windows, going on with the rest', async () => {
-    const remove = fs.promises.rm;
-    Reflect.set(fs.promises, 'rm', (...args: Parameters<typeof remove>) =>
+    const rmdir = fs.promises.rmdir;
+    Reflect.set(fs.promises, 'rmdir', (...args: Parameters<typeof rmdir>) =>
       String(args[0]).endsWith('aaa')
         ? Promise.reject(
             Object.assign(new Error('EBUSY: resource busy or locked'), {
               code: 'EBUSY',
             }),
           )
-        : remove(...args),
+        : rmdir(...args),
     );
     try {
       await removeUnviewedCopies(copies, []);
     } finally {
-      Reflect.set(fs.promises, 'rm', remove);
+      Reflect.set(fs.promises, 'rmdir', rmdir);
     }
     assert.deepStrictEqual(fs.readdirSync(copies), ['aaa']);
   });
@@ -75,5 +75,16 @@ suite('Copies of viewed files', () => {
   test('removes nothing where no file was ever viewed', async () => {
     await removeUnviewedCopies(path.join(folder, 'none'), []);
     assert.ok(!fs.existsSync(path.join(folder, 'none')));
+  });
+
+  test('removes read-only unviewed copies cleanly', async () => {
+    const roDir = path.join(copies, 'aaa');
+    const roFile = path.join(roDir, 'a.txt');
+    fs.chmodSync(roFile, 0o444);
+    if (process.platform !== 'win32') {
+      fs.chmodSync(roDir, 0o555);
+    }
+    await removeUnviewedCopies(copies, [path.join(copies, 'bbb', 'b.txt')]);
+    assert.deepStrictEqual(fs.readdirSync(copies), ['bbb']);
   });
 });

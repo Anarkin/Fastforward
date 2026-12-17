@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { sentencesOf, type Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import { folderKey } from '../shared/paths';
+import { arrivingFromDisk, otherKindIn } from './archiveKinds';
 import { movedOut, presentIn, type Present } from './movedOut';
 import { itemsAt, itemsNamed } from './archiveFiles';
 import { reasonOf } from '../../../lib/main/reasons';
@@ -10,6 +11,7 @@ import type { ArchiveAccess, OpenedArchive } from './archives';
 import type { Packing } from './archiveReader';
 import type { ArchiveBranch } from './archiveTree';
 import type { AddOptions } from './archiveChanges';
+import { removed as removeWork } from './workFolders';
 
 export interface ItemsOfArchive {
   readonly archive: OpenedArchive;
@@ -29,12 +31,22 @@ function leafPartsOf(branch: ArchiveBranch): readonly (readonly string[])[] {
     : branch.children.flatMap(leafPartsOf);
 }
 
-function landsOnItself(
+const realKey = async (
+  file: string,
+  platform: NodeJS.Platform,
+): Promise<string> =>
+  folderKey(
+    await fs.promises.realpath(file).catch(() => path.resolve(file)),
+    platform,
+  );
+
+async function landsOnItself(
   { archive, roots, withoutFolders, platform }: ItemsOfArchive,
   into: { readonly archive: OpenedArchive; readonly inner: readonly string[] },
-): boolean {
+): Promise<boolean> {
   if (
-    folderKey(archive.file, platform) !== folderKey(into.archive.file, platform)
+    (await realKey(archive.file, platform)) !==
+    (await realKey(into.archive.file, platform))
   ) {
     return false;
   }
@@ -60,7 +72,7 @@ async function copiedWithin(
   options: AddOptions,
   leftOut: string[],
 ): Promise<Packing> {
-  if (move && landsOnItself(from, into)) {
+  if (move && (await landsOnItself(from, into))) {
     return {
       kind: 'refused',
       reason: strings.commander.movedOntoItself,
@@ -110,18 +122,65 @@ async function copiedWithin(
       groups.set(parent, names);
     }
     const free = options.free;
+    let replaceableKeys: Set<string> | undefined;
+    if (free !== undefined) {
+      const freeKeys = new Set(
+        free.map((name) => folderKey(name, from.platform)),
+      );
+      replaceableKeys = new Set(
+        from.roots
+          .map((root) => folderKey(root.parts.at(-1) ?? '', from.platform))
+          .filter((key) => key !== '' && !freeKeys.has(key)),
+      );
+      const existingKeys = new Set(
+        (into.archive.tree.entries(into.inner) ?? []).map((entry) =>
+          folderKey(entry.name, from.platform),
+        ),
+      );
+      for (const [parent, names] of groups) {
+        const clashing = names.filter((name) => {
+          const key = folderKey(name, from.platform);
+          return !replaceableKeys?.has(key) && existingKeys.has(key);
+        });
+        if (clashing.length > 0) {
+          return {
+            kind: 'refused',
+            reason: strings.commander.takenMeanwhile(clashing),
+          };
+        }
+        const replacing = names
+          .filter((name) => {
+            const key = folderKey(name, from.platform);
+            return replaceableKeys?.has(key) === true && existingKeys.has(key);
+          })
+          .map((name) => path.join(parent, name));
+        if (replacing.length > 0) {
+          const other = await otherKindIn(
+            into.archive.tree,
+            into.inner,
+            await arrivingFromDisk(replacing),
+            from.platform,
+          );
+          if (other !== undefined) {
+            return {
+              kind: 'refused',
+              reason: strings.commander.otherKindInArchive(
+                other.item,
+                other.folderThere,
+              ),
+            };
+          }
+        }
+      }
+    }
     let added: Packing = { kind: 'packed' };
     const warnings: Sentence[] = [];
     for (const [parent, names] of groups) {
-      const groupKeys =
-        free === undefined
-          ? undefined
-          : new Set(names.map((name) => folderKey(name, from.platform)));
       const groupFree =
-        free === undefined || groupKeys === undefined
+        replaceableKeys === undefined
           ? undefined
-          : free.filter((name) =>
-              groupKeys.has(folderKey(name, from.platform)),
+          : names.filter(
+              (name) => !replaceableKeys.has(folderKey(name, from.platform)),
             );
       added = await archives.addItems(
         into.archive,
@@ -201,9 +260,7 @@ async function copiedWithin(
     }
     return kept === undefined ? added : { kind: 'packed', warning: kept };
   } finally {
-    await fs.promises
-      .rm(extracted.folder, { recursive: true, force: true, maxRetries: 3 })
-      .catch(() => undefined);
+    await removeWork(extracted.folder).catch(() => undefined);
   }
 }
 

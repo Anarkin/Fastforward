@@ -47,6 +47,7 @@ export function movedOut(
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const matched = (branch: ArchiveBranch) =>
+    branch.duplicate !== true &&
     counts.get(keyOf(branch)) === 1 &&
     before.has(keyOf(branch)) &&
     (branch.folder ||

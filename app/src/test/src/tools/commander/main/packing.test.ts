@@ -307,4 +307,53 @@ suite('packInto', () => {
 
     assert.deepStrictEqual(listed(), ['photos.zip old']);
   });
+
+  test('refuses overwriting an existing archive or volume when replace is false, even if the target appears mid-pack', async () => {
+    fs.writeFileSync(at('photos.zip.002'), 'old2');
+    const volRefused = await packInto(
+      writing(['.001', '.002'], () => Promise.resolve({ kind: 'packed' })),
+      { ...plan(1000), replace: false },
+    );
+    assert.deepStrictEqual(volRefused, {
+      kind: 'refused',
+      reason: strings.commander.archiveThereKept(at('photos.zip')),
+    });
+    assert.deepStrictEqual(listed(), ['photos.zip.002 old2']);
+    fs.rmSync(at('photos.zip.002'));
+
+    const racingReader: ArchiveReader = {
+      ...writing([], () => Promise.resolve({ kind: 'packed' })),
+      pack: (_plan, into) => {
+        fs.writeFileSync(into, 'new');
+        fs.writeFileSync(at('photos.zip'), 'raced-in');
+        return Promise.resolve({ kind: 'packed' });
+      },
+    };
+    const raced = await packInto(racingReader, { ...plan(), replace: false });
+    assert.deepStrictEqual(raced, {
+      kind: 'refused',
+      reason: strings.commander.archiveThereKept(at('photos.zip')),
+    });
+    assert.deepStrictEqual(listed(), ['photos.zip raced-in']);
+  });
+
+  test('replaces and cleans trailing case-mismatched volumes on case-insensitive platforms', async () => {
+    for (const part of ['.001', '.002', '.003', '.004']) {
+      fs.writeFileSync(at(`Photos.zip${part}`), `old${part}`);
+    }
+    const packed = await packInto(
+      writing(['.001', '.002'], () => Promise.resolve({ kind: 'packed' })),
+      { ...plan(1000), replace: true },
+      {},
+      'win32',
+    );
+    assert.deepStrictEqual(packed, { kind: 'packed' });
+    assert.deepStrictEqual(
+      fs
+        .readdirSync(folder)
+        .map((name) => name.toLowerCase())
+        .toSorted(),
+      ['photos.zip.001', 'photos.zip.002'],
+    );
+  });
 });

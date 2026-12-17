@@ -369,4 +369,93 @@ suite('the one item of a compressed file', () => {
       [['real.txt', 4]],
     );
   });
+
+  test('detects AES-256 encrypted zip archives and captures item method without flagging ZipCrypto or 7z archives', async () => {
+    const aesZip = [
+      '--',
+      'Path = aes.zip',
+      'Type = zip',
+      '',
+      '----------',
+      'Path = secret.txt',
+      'Folder = -',
+      'Size = 5',
+      'Encrypted = +',
+      'Method = Deflate AES-256',
+      '',
+    ].join('\n');
+    const legacyZip = [
+      '--',
+      'Path = legacy.zip',
+      'Type = zip',
+      '',
+      '----------',
+      'Path = secret.txt',
+      'Folder = -',
+      'Size = 5',
+      'Encrypted = +',
+      'Method = Deflate ZipCrypto',
+      '',
+    ].join('\n');
+    const aesListing = await sevenZipReader(ran({ output: aesZip })).list(
+      'aes.zip',
+    );
+    assert.ok(aesListing.kind === 'listed');
+    assert.strictEqual(aesListing.zipAes256, true);
+    assert.strictEqual(aesListing.items[0]?.method, 'Deflate AES-256');
+
+    const legacyListing = await sevenZipReader(ran({ output: legacyZip })).list(
+      'legacy.zip',
+    );
+    assert.ok(legacyListing.kind === 'listed');
+    assert.strictEqual(legacyListing.zipAes256, undefined);
+    assert.strictEqual(legacyListing.items[0]?.method, 'Deflate ZipCrypto');
+
+    const sevenZip = [
+      '--',
+      'Path = locked.7z',
+      'Type = 7z',
+      '',
+      '----------',
+      'Path = secret.txt',
+      'Folder = -',
+      'Size = 5',
+      'Encrypted = +',
+      'Method = LZMA2:12 7zAES',
+      '',
+    ].join('\n');
+    const sevenZipListing = await sevenZipReader(
+      ran({ output: sevenZip }),
+    ).list('locked.7z');
+    assert.ok(sevenZipListing.kind === 'listed');
+    assert.strictEqual(sevenZipListing.zipAes256, undefined);
+    assert.strictEqual(sevenZipListing.items[0]?.method, 'LZMA2:12 7zAES');
+
+    const multilinePathAndComment = [
+      '--',
+      'Path = ',
+      '{',
+      'line1',
+      'line2.zip',
+      '}',
+      'Type = zip',
+      'Comment = ',
+      '{',
+      'note',
+      '}',
+      '',
+      '----------',
+      'Path = secret.txt',
+      'Folder = -',
+      'Size = 5',
+      'Encrypted = +',
+      'Method = Deflate AES-256',
+      '',
+    ].join('\n');
+    const multilineListing = await sevenZipReader(
+      ran({ output: multilinePathAndComment }),
+    ).list('line1\nline2.zip');
+    assert.ok(multilineListing.kind === 'listed');
+    assert.strictEqual(multilineListing.zipAes256, true);
+  });
 });

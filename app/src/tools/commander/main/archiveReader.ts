@@ -9,6 +9,7 @@ export interface ArchiveItem {
   readonly hiddenAttribute: boolean;
   readonly link: boolean;
   readonly encrypted: boolean;
+  readonly method?: string;
 }
 
 export interface ArchiveRefusal {
@@ -23,7 +24,12 @@ export type Refused = {
 } & ArchiveRefusal;
 
 export type ArchiveListing =
-  { readonly kind: 'listed'; readonly items: readonly ArchiveItem[] } | Refused;
+  | {
+      readonly kind: 'listed';
+      readonly items: readonly ArchiveItem[];
+      readonly zipAes256?: true;
+    }
+  | Refused;
 
 export interface ExtractProgress {
   readonly percent: number;
@@ -49,6 +55,7 @@ export interface PackPlan {
   readonly zipCipher?: ZipCipher;
   readonly volumeBytes?: number;
   readonly test?: boolean;
+  readonly replace?: boolean;
 }
 
 export interface PackOptions {
@@ -71,6 +78,10 @@ export interface TestOptions extends UpdateOptions {
 
 export interface ListedOptions extends UpdateOptions {
   readonly listIn: string;
+}
+
+export interface AddListedOptions extends ListedOptions {
+  readonly zipCipher?: ZipCipher;
 }
 
 export type Packing =
@@ -105,7 +116,7 @@ export interface ArchiveReader {
     file: string,
     folder: string,
     items: readonly string[],
-    options: ListedOptions,
+    options: AddListedOptions,
   ): Promise<Packing>;
   test(file: string, options: TestOptions): Promise<Packing>;
 }

@@ -11,6 +11,8 @@ export function archiveJob(
 ): ConnectTransfer {
   return (listener) => {
     const aborting = new AbortController();
+    const closed = Promise.withResolvers<void>();
+    let running: Promise<void> | undefined;
     let ended = false;
     const end = (stopped: boolean) => {
       if (!ended) {
@@ -82,17 +84,32 @@ export function archiveJob(
     return {
       send: (command) => {
         if (command.type === 'start') {
-          begin().catch((error: unknown) => {
-            if (!aborting.signal.aborted) {
-              told({ type: 'failed', name, reason: reasonOf(error) });
-            }
-            end(aborting.signal.aborted);
-          });
+          if (aborting.signal.aborted) {
+            end(true);
+            closed.resolve(undefined);
+            return;
+          }
+          running = begin()
+            .catch((error: unknown) => {
+              if (!aborting.signal.aborted) {
+                told({ type: 'failed', name, reason: reasonOf(error) });
+              }
+              end(aborting.signal.aborted);
+            })
+            .finally(() => {
+              closed.resolve(undefined);
+            });
         } else if (command.type === 'stop') {
           aborting.abort();
         }
       },
-      dispose: () => aborting.abort(),
+      ended: closed.promise,
+      dispose: () => {
+        aborting.abort();
+        if (running === undefined) {
+          closed.resolve(undefined);
+        }
+      },
     };
   };
 }
@@ -103,6 +120,8 @@ export function archiveTests(
 ): ConnectTransfer {
   return (listener) => {
     const aborting = new AbortController();
+    const closed = Promise.withResolvers<void>();
+    let running: Promise<void> | undefined;
     let ended = false;
     const end = (stopped: boolean) => {
       if (!ended) {
@@ -159,21 +178,36 @@ export function archiveTests(
     return {
       send: (command) => {
         if (command.type === 'start') {
-          begin().catch((error: unknown) => {
-            if (!aborting.signal.aborted) {
-              told({
-                type: 'failed',
-                name: path.basename(files[0] ?? ''),
-                reason: reasonOf(error),
-              });
-            }
-            end(aborting.signal.aborted);
-          });
+          if (aborting.signal.aborted) {
+            end(true);
+            closed.resolve(undefined);
+            return;
+          }
+          running = begin()
+            .catch((error: unknown) => {
+              if (!aborting.signal.aborted) {
+                told({
+                  type: 'failed',
+                  name: path.basename(files[0] ?? ''),
+                  reason: reasonOf(error),
+                });
+              }
+              end(aborting.signal.aborted);
+            })
+            .finally(() => {
+              closed.resolve(undefined);
+            });
         } else if (command.type === 'stop') {
           aborting.abort();
         }
       },
-      dispose: () => aborting.abort(),
+      ended: closed.promise,
+      dispose: () => {
+        aborting.abort();
+        if (running === undefined) {
+          closed.resolve(undefined);
+        }
+      },
     };
   };
 }

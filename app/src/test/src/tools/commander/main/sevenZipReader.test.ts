@@ -145,6 +145,17 @@ suite('changing an archive with 7-Zip', () => {
         [locked?.args.includes('-p'), locked?.input],
         [true, 'secret\nsecret\n'],
       );
+      const [aesZip] = await askedBy((reader) =>
+        reader.add('a.zip', 'stage', ['x'], {
+          listIn,
+          password: 'secret',
+          zipCipher: 'aes256',
+        }),
+      );
+      assert.deepStrictEqual(
+        [aesZip?.args.includes('-mem=AES256'), aesZip?.args.includes('-p')],
+        [true, true],
+      );
       assert.deepStrictEqual(
         await askedBy((reader) =>
           reader.add('a.zip', 'stage', ['two\nlines'], { listIn }),

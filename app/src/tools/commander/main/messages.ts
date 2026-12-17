@@ -177,10 +177,10 @@ export class CommanderMessages {
       case 'enterArchive':
         return archiveListing.enterArchive(page, message);
       case 'password':
-        passwords.answerPassword(message.ask, message.password);
+        passwords.answerPassword(page, message.ask, message.password);
         return undefined;
       case 'updateArchive':
-        copies.answerUpdate(message.ask, message.update);
+        copies.answerUpdate(page, message.ask, message.update);
         return undefined;
       case 'openRepository':
         return fileCommands.openRepository(page, message);

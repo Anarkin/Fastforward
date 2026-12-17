@@ -137,9 +137,7 @@ export class ArchiveCopies {
     }
     if (!held) {
       this.takenEntries.delete(viewed);
-      this.host.saveQuietly(
-        fs.promises.rm(copy, { recursive: true, force: true, maxRetries: 3 }),
-      );
+      this.host.saveQuietly(removed(copy));
     }
   }
 
@@ -665,14 +663,19 @@ export class ArchiveCopies {
     return [...this.sides.shown.keys()].at(0);
   }
 
-  answerUpdate(ask: unknown, update: unknown): void {
-    if (typeof ask !== 'number' || typeof update !== 'boolean') {
+  answerUpdate(page: Page, ask: unknown, update: unknown): void {
+    if (
+      typeof ask !== 'number' ||
+      typeof update !== 'boolean' ||
+      page !== this.updateAskedIn
+    ) {
       return;
     }
-    const asked = this.updatesAsked.get(ask);
-    if (asked === undefined) {
+    const [head] = this.updatesAsked;
+    if (head === undefined || head[0] !== ask) {
       return;
     }
+    const [, asked] = head;
     this.updatesAsked.delete(ask);
     asked.answer(update);
     this.askNextUpdate();

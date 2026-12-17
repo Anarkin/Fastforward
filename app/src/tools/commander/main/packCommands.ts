@@ -1,4 +1,3 @@
-import { fs } from '../../../lib/main/files';
 import { isAllowedPath } from '../../../lib/main/paths';
 import * as path from 'node:path';
 import { isUnknownArray } from '../../../lib/shared/objects';
@@ -7,6 +6,7 @@ import type { Page } from '../../../shell/main/toolContract';
 import type { CommanderToHost } from '../shared/protocol';
 import { itemHoldingArchive } from './transferTargets';
 import { archiveJob, archiveTests } from './archiveJobs';
+import { hasArchiveTarget } from './packing';
 import {
   firstVolumeOf,
   isPackFormat,
@@ -183,10 +183,7 @@ export class PackCommands {
     }
     if (
       replace !== true &&
-      (await fs.promises.lstat(first).then(
-        () => true,
-        () => false,
-      ))
+      (await hasArchiveTarget(archive, volumeBytes, platform))
     ) {
       this.host.shell().notice(page, {
         level: 'error',
@@ -205,6 +202,7 @@ export class PackCommands {
       ...(zipCipher !== undefined && { zipCipher }),
       ...(volumeBytes !== undefined && { volumeBytes }),
       ...(test !== undefined && { test }),
+      replace: replace === true,
     };
     this.transfers.start(
       {

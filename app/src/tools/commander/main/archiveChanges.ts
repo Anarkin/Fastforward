@@ -16,6 +16,7 @@ export interface OpenedArchive {
   readonly version: string;
   readonly source: string;
   readonly tree: ArchiveTree;
+  readonly zipAes256?: true;
   readonly outer?: { readonly file: string; readonly version: string };
   readonly work?: readonly string[];
 }
@@ -88,12 +89,22 @@ async function linkedTree(
     skipped.count += 1;
     return false;
   }
-  try {
-    await fs.promises.link(from, to);
-  } catch {
-    await fs.promises.copyFile(from, to, fs.constants.COPYFILE_EXCL);
-    await fs.promises.utimes(to, stats.atime, stats.mtime);
+  const readOnlyOnWindows =
+    process.platform === 'win32' && (Number(stats.mode) & 0o200) === 0;
+  if (!readOnlyOnWindows) {
+    try {
+      await fs.promises.link(from, to);
+      return true;
+    } catch {
+      await fs.promises.copyFile(from, to, fs.constants.COPYFILE_EXCL);
+      await fs.promises.utimes(to, stats.atime, stats.mtime);
+      return true;
+    }
   }
+  await fs.promises.copyFile(from, to, fs.constants.COPYFILE_EXCL);
+  await fs.promises.chmod(to, Number(stats.mode) | 0o200);
+  await fs.promises.utimes(to, stats.atime, stats.mtime);
+  await fs.promises.chmod(to, Number(stats.mode) & 0o777);
   return true;
 }
 
@@ -197,12 +208,28 @@ export function archiveEncrypted(archive: OpenedArchive): boolean {
 export class ArchiveChanges {
   private readonly changing = new Map<string, Promise<unknown>>();
   private placing: Promise<void> = Promise.resolve();
-  private readonly rightPasswords = new Map<string, string>();
+  private readonly rightPasswords = new Map<
+    string,
+    {
+      readonly rawKey: string;
+      readonly version: string;
+      readonly password: string;
+    }
+  >();
 
   constructor(
     private readonly access: ArchiveChangesAccess,
     private readonly host: ArchiveChangesHost,
   ) {}
+
+  forgetPassword(file: string): void {
+    const rawKey = folderKey(path.resolve(file), this.access.platform);
+    for (const [key, entry] of this.rightPasswords) {
+      if (key === rawKey || entry.rawKey === rawKey) {
+        this.rightPasswords.delete(key);
+      }
+    }
+  }
 
   private async keyOf(file: string): Promise<string> {
     const real = await fs.promises
@@ -298,6 +325,10 @@ export class ArchiveChanges {
           reader.add(archive.file, staged, [made.join('/')], {
             ...options,
             ...password,
+            ...(archive.zipAes256 === true &&
+              password.password !== undefined && {
+                zipCipher: 'aes256' as const,
+              }),
             listIn,
           }),
         );
@@ -313,25 +344,43 @@ export class ArchiveChanges {
     password: string | undefined,
     signal: AbortSignal | undefined,
   ): Promise<Packing | undefined> {
-    const only = archive.tree.smallestEncrypted();
-    if (
-      only === undefined ||
-      password === undefined ||
-      this.rightPasswords.get(archive.file) === password
-    ) {
+    if (!archiveEncrypted(archive) || password === undefined) {
       return undefined;
     }
-    const tested = await this.listedIn((listIn) =>
-      reader.test(archive.file, {
-        password,
-        only: { path: only, listIn },
-        ...(signal !== undefined && { signal }),
-      }),
+    const currentVersion = await sampledVersion(
+      archive.file,
+      await fs.promises.stat(archive.file, { bigint: true }),
     );
-    if (tested.kind === 'refused' && tested.needsPassword === true) {
+    const key = await this.keyOf(archive.file);
+    const cached = this.rightPasswords.get(key);
+    if (cached?.version === currentVersion && cached.password === password) {
+      return undefined;
+    }
+    const only =
+      currentVersion === archive.version
+        ? archive.tree.smallestEncrypted()
+        : undefined;
+    const tested =
+      only === undefined
+        ? await reader.test(archive.file, {
+            password,
+            ...(signal !== undefined && { signal }),
+          })
+        : await this.listedIn((listIn) =>
+            reader.test(archive.file, {
+              password,
+              only: { path: only, listIn },
+              ...(signal !== undefined && { signal }),
+            }),
+          );
+    if (tested.kind === 'refused') {
       return tested;
     }
-    this.rightPasswords.set(archive.file, password);
+    this.rightPasswords.set(key, {
+      rawKey: folderKey(path.resolve(archive.file), this.access.platform),
+      version: currentVersion,
+      password,
+    });
     return undefined;
   }
 
@@ -404,15 +453,13 @@ export class ArchiveChanges {
           reader.add(archive.file, from, names, {
             ...options,
             ...password,
+            ...(archive.zipAes256 === true &&
+              password.password !== undefined && {
+                zipCipher: 'aes256' as const,
+              }),
             listIn,
           }),
         );
-      if (
-        inner.length === 0 &&
-        items.every((item) => path.basename(item) === item)
-      ) {
-        return adding(folder, items);
-      }
       const staged = await this.access.workFolder();
       try {
         const into = path.join(staged, ...inner);

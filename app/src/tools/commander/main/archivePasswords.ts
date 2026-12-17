@@ -81,7 +81,7 @@ export class ArchivePasswords {
     }
   }
 
-  answerPassword(ask: unknown, password: unknown): void {
+  answerPassword(page: Page, ask: unknown, password: unknown): void {
     if (
       typeof ask !== 'number' ||
       (password !== undefined && typeof password !== 'string')
@@ -89,7 +89,7 @@ export class ArchivePasswords {
       return;
     }
     const asked = this.passwordsAsked.get(ask);
-    if (asked !== undefined) {
+    if (asked !== undefined && asked.page === page) {
       this.passwordsAsked.delete(ask);
       asked.answer(
         password !== undefined && /[\r\n]/.test(password)

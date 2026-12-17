@@ -265,11 +265,12 @@ suite('Archives packed, changed and taken out again', () => {
         if (name === 'names.7z') {
           assert.ok(listing.kind === 'refused' && listing.needsPassword);
         } else {
-          assert.ok(
-            listing.kind === 'listed' &&
-              listing.items.find((item) => item.path === 'new.txt')
-                ?.encrypted === true,
+          assert.ok(listing.kind === 'listed');
+          const addedItem = listing.items.find(
+            (item) => item.path === 'new.txt',
           );
+          assert.strictEqual(addedItem?.encrypted, true);
+          assert.match(addedItem?.method ?? '', /AES-?256/i);
         }
         const expected = treeOf(source);
         expected.delete('empty.txt');

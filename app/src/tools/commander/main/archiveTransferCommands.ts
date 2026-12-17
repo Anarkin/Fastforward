@@ -84,29 +84,87 @@ function branchesNamed(
   });
 }
 
-const realKey = async (
-  file: string,
-  platform: NodeJS.Platform,
-): Promise<string> =>
-  folderKey(
-    await fs.promises.realpath(file).catch(() => path.resolve(file)),
-    platform,
-  );
+function landingPartsOf(
+  roots: readonly ArchiveBranch[],
+  depth: number,
+  withoutFolders: boolean,
+  hasExtractedPaths: boolean,
+): (readonly string[])[] {
+  const results: (readonly string[])[] = [];
+  const visit = (root: ArchiveBranch, branch: ArchiveBranch) => {
+    let parts: readonly string[];
+    if (withoutFolders) {
+      const leaf = branch.parts.at(-1);
+      parts = leaf === undefined ? [] : [leaf];
+    } else if (hasExtractedPaths) {
+      const rootName = root.parts.at(-1);
+      parts =
+        rootName === undefined
+          ? []
+          : [rootName, ...branch.parts.slice(root.parts.length)];
+    } else {
+      parts = branch.parts.slice(depth);
+    }
+    if (parts.length > 0) {
+      results.push(parts);
+    }
+    for (const child of branch.children) {
+      visit(root, child);
+    }
+  };
+  for (const root of roots) {
+    visit(root, root);
+  }
+  return results;
+}
 
 async function landsOnArchive(
-  names: readonly string[],
+  roots: readonly ArchiveBranch[],
+  depth: number,
+  withoutFolders: boolean,
+  hasExtractedPaths: boolean,
   target: string,
   file: string,
   platform: NodeJS.Platform,
 ): Promise<boolean> {
-  const archive = await realKey(file, platform);
-  for (const name of names) {
-    const landing = path.join(
-      await realKey(target, platform),
-      path.basename(name),
-    );
-    if (folderKey(landing, platform) === archive) {
+  const realArchive = await fs.promises
+    .realpath(file)
+    .catch(() => path.resolve(file));
+  const archiveTargets = new Set([
+    folderKey(realArchive, platform),
+    folderKey(path.resolve(file), platform),
+  ]);
+  const archiveBases = new Set([
+    folderKey(path.basename(realArchive), platform),
+    folderKey(path.basename(file), platform),
+  ]);
+  const realTarget = await fs.promises
+    .realpath(target)
+    .catch(() => path.resolve(target));
+  for (const parts of landingPartsOf(
+    roots,
+    depth,
+    withoutFolders,
+    hasExtractedPaths,
+  )) {
+    const last = parts.at(-1);
+    if (last === undefined || !archiveBases.has(folderKey(last, platform))) {
+      continue;
+    }
+    const landing = path.join(realTarget, ...parts);
+    if (archiveTargets.has(folderKey(landing, platform))) {
       return true;
+    }
+    if (parts.length > 1) {
+      const parentReal = await fs.promises
+        .realpath(path.join(realTarget, ...parts.slice(0, -1)))
+        .catch(() => undefined);
+      if (
+        parentReal !== undefined &&
+        archiveTargets.has(folderKey(path.join(parentReal, last), platform))
+      ) {
+        return true;
+      }
     }
   }
   return false;
@@ -435,8 +493,17 @@ export class ArchiveTransferCommands {
       bytes,
       encrypted,
     } = found;
+    const roots = branchesNamed(archive, inner, chosen);
     if (
-      await landsOnArchive(chosen, target, archive.file, this.access.platform)
+      await landsOnArchive(
+        roots,
+        inner.length,
+        withoutFolders,
+        extractedPaths !== undefined,
+        target,
+        archive.file,
+        this.access.platform,
+      )
     ) {
       this.host.refuse(page, strings.commander.overItsArchive(archive.file));
       return;
@@ -470,7 +537,7 @@ export class ArchiveTransferCommands {
           bytes,
           ...(move && {
             moving: {
-              roots: branchesNamed(archive, inner, chosen),
+              roots,
               platform: this.access.platform,
             },
           }),

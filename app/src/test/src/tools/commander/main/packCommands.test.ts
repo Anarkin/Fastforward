@@ -90,6 +90,7 @@ suite('Commander tool', () => {
         encryptNames: true,
         volumeBytes: 1_048_576,
         test: true,
+        replace: false,
       },
     ]);
     assert.deepStrictEqual(notices, [
@@ -164,6 +165,7 @@ suite('Commander tool', () => {
     try {
       fs.writeFileSync(path.join(there, 'photos.zip'), 'old');
       fs.writeFileSync(path.join(there, 'parts.7z.001'), 'old');
+      fs.writeFileSync(path.join(there, 'tail.zip.002'), 'old2');
       const pack = (archive: string, extra: Record<string, unknown> = {}) =>
         send({
           type: 'pack',
@@ -179,6 +181,7 @@ suite('Commander tool', () => {
 
       await pack('photos.zip');
       await pack('parts.7z', { volumeBytes: 1_048_576 });
+      await pack('tail.zip', { volumeBytes: 1_048_576 });
       await pack('photos.zip', { replace: true });
       await waitFor(() => packed.length === 1, 'the pack to start');
 
@@ -197,6 +200,12 @@ suite('Commander tool', () => {
           level: 'error',
           message: strings.commander.archiveThereKept(
             path.join(there, 'parts.7z'),
+          ),
+        },
+        {
+          level: 'error',
+          message: strings.commander.archiveThereKept(
+            path.join(there, 'tail.zip'),
           ),
         },
       ]);

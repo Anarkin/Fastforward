@@ -461,4 +461,154 @@ suite('Copying from one archive into another', () => {
     assert.deepStrictEqual(addedItems, [['ok.txt']]);
     assert.deepStrictEqual(removedPaths, [['docs/ok.txt']]);
   });
+
+  test('refuses moving a folder onto its ancestor within the same archive opened via a symlink or junction', async () => {
+    const real = path.join(folder, 'real');
+    const linked = path.join(folder, 'linked');
+    fs.mkdirSync(real);
+    fs.writeFileSync(path.join(real, 'wrapped.zip'), 'zip');
+    fs.symlinkSync(real, linked, 'junction');
+    const fromArchive = openedAt(path.join(real, 'wrapped.zip'));
+    const intoArchive = openedAt(path.join(linked, 'wrapped.zip'));
+    let extractedCalled = false;
+    const base = archivesWith({});
+    const archives: ArchiveAccess = {
+      ...base,
+      extract: () => {
+        extractedCalled = true;
+        return Promise.resolve({ kind: 'extracted', folder: base.work });
+      },
+    };
+    const result = await copiedBetween(
+      archives,
+      {
+        archive: fromArchive,
+        paths: ['site/site'],
+        depth: 1,
+        withoutFolders: false,
+        files: 1,
+        bytes: 10,
+        roots: rootsOf(
+          ['site/site/site/settings.py'],
+          ['site/site'],
+          process.platform,
+        ),
+        platform: process.platform,
+      },
+      { archive: intoArchive, inner: [] },
+      true,
+      {},
+    );
+    assert.deepStrictEqual(result, {
+      kind: 'refused',
+      reason: strings.commander.movedOntoItself,
+    });
+    assert.strictEqual(extractedCalled, false);
+  });
+
+  test('refuses overwriting an existing entry in the target archive when extraction auto-renames duplicates or sanitizes names', async () => {
+    const targetWithExisting: OpenedArchive = {
+      file: path.join('D:', 'into.7z'),
+      version: '1',
+      source: path.join('D:', 'into.7z'),
+      tree: new ArchiveTree([item('dup_1.txt'), item('a_b.txt')], 'linux'),
+    };
+    let addCalls = 0;
+    const makeArchives = (extractedFiles: readonly string[]): ArchiveAccess => {
+      const base = archivesWith({});
+      return {
+        ...base,
+        extract: () => {
+          const work = fs.mkdtempSync(path.join(folder, 'clash-work-'));
+          for (const fileName of extractedFiles) {
+            fs.writeFileSync(path.join(work, fileName), fileName);
+          }
+          return Promise.resolve({ kind: 'extracted', folder: work });
+        },
+        addItems: () => {
+          addCalls += 1;
+          return Promise.resolve({ kind: 'packed' });
+        },
+      };
+    };
+
+    const dupResult = await copiedBetween(
+      makeArchives(['dup.txt', 'dup_1.txt']),
+      {
+        archive: source,
+        paths: ['dup.txt'],
+        depth: 0,
+        withoutFolders: false,
+        files: 2,
+        bytes: 10,
+        roots: rootsOf(['dup.txt'], ['dup.txt'], 'linux'),
+        platform: 'linux',
+      },
+      { archive: targetWithExisting, inner: [] },
+      false,
+      { free: ['dup.txt'] },
+    );
+    assert.deepStrictEqual(dupResult, {
+      kind: 'refused',
+      reason: strings.commander.takenMeanwhile(['dup_1.txt']),
+    });
+
+    const sanitizedResult = await copiedBetween(
+      makeArchives(['a_b.txt']),
+      {
+        archive: source,
+        paths: ['a:b.txt'],
+        depth: 0,
+        withoutFolders: false,
+        files: 1,
+        bytes: 5,
+        roots: rootsOf(['a:b.txt'], ['a:b.txt'], 'linux'),
+        platform: 'linux',
+      },
+      { archive: targetWithExisting, inner: [] },
+      false,
+      { free: ['a:b.txt'] },
+    );
+    assert.deepStrictEqual(sanitizedResult, {
+      kind: 'refused',
+      reason: strings.commander.takenMeanwhile(['a_b.txt']),
+    });
+    assert.strictEqual(addCalls, 0);
+  });
+
+  test('cleans up read-only staging files and folders after archive-to-archive copy', async () => {
+    const work = path.join(folder, 'ro-between');
+    fs.mkdirSync(path.join(work, 'ro-dir'), { recursive: true });
+    const roFile = path.join(work, 'ro-dir', 'item.txt');
+    fs.writeFileSync(roFile, 'readonly');
+    fs.chmodSync(roFile, 0o444);
+    if (process.platform !== 'win32') {
+      fs.chmodSync(path.join(work, 'ro-dir'), 0o555);
+    }
+    const base = archivesWith({});
+    const archives: ArchiveAccess = {
+      ...base,
+      extract: () => Promise.resolve({ kind: 'extracted', folder: work }),
+    };
+
+    const result = await copiedBetween(
+      archives,
+      {
+        archive: source,
+        paths: ['ro-dir'],
+        depth: 0,
+        withoutFolders: false,
+        files: 1,
+        bytes: 8,
+        roots: rootsOf(['ro-dir/item.txt'], ['ro-dir'], process.platform),
+        platform: process.platform,
+      },
+      { archive: target, inner: [] },
+      false,
+      {},
+    );
+
+    assert.strictEqual(result.kind, 'packed');
+    assert.strictEqual(fs.existsSync(work), false);
+  });
 });

@@ -2,6 +2,7 @@ import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
 import { strings } from '../../../lib/shared/strings';
 import type {
+  AddListedOptions,
   ArchiveReader,
   ArchiveRefusal,
   ExtractOptions,
@@ -174,7 +175,7 @@ async function addedTo(
   file: string,
   folder: string,
   items: readonly string[],
-  { listIn, password, signal, ...told }: ListedOptions,
+  { listIn, password, zipCipher, signal, ...told }: AddListedOptions,
 ): Promise<Packing> {
   if (password !== undefined && hasLineBreak(password)) {
     return { kind: 'refused', reason: strings.commander.passwordLineBreak };
@@ -191,7 +192,11 @@ async function addedTo(
       [
         'a',
         '-y',
-        ...(password === undefined ? [] : ['-p']),
+        ...(password === undefined
+          ? []
+          : zipCipher === 'aes256'
+            ? ['-p', '-mem=AES256']
+            : ['-p']),
         ...packNames,
         ...(onOutput === undefined ? [] : ['-bsp1']),
         `-i@${list}`,

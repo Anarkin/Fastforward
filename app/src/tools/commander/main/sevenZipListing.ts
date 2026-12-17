@@ -69,6 +69,7 @@ function itemOf(
   const [letters = ''] = (fields.get('Attributes') ?? '').split(' ');
   const marked = fields.get('Folder');
   const folder = marked === undefined ? letters.includes('D') : marked === '+';
+  const method = fields.get('Method');
   return {
     path: itemPath,
     folder,
@@ -77,6 +78,7 @@ function itemOf(
     hiddenAttribute: letters.includes('H'),
     link: (fields.get('Symbolic Link') ?? '') !== '',
     encrypted: fields.get('Encrypted') === '+',
+    ...(method !== undefined && method !== '' && { method }),
   };
 }
 
@@ -222,6 +224,44 @@ function itemsStartOf(lines: readonly string[]): {
   return { start: first, ...validator };
 }
 
+function headerFieldsOf(
+  lines: readonly string[],
+  end: number,
+): ReadonlyMap<string, string> {
+  const header: string[] = [];
+  for (let i = 0; i < end; i++) {
+    const line = lines[i] ?? '';
+    if (isMultilineOpen(lines, i)) {
+      if (line.startsWith('Comment = ')) {
+        let close = end - 1;
+        while (close > i + 1 && lines[close] !== '}') {
+          close -= 1;
+        }
+        i = close;
+      } else {
+        let close = i + 2;
+        while (
+          close < end &&
+          !(
+            lines[close] === '}' &&
+            (close + 1 === end ||
+              lines[close + 1] === '' ||
+              isFieldLine(lines[close + 1] ?? ''))
+          )
+        ) {
+          close += 1;
+        }
+        i = close;
+      }
+      continue;
+    }
+    header.push(line);
+  }
+  return fieldsOf(header);
+}
+
+const aes256Method = /\bAES-?256\b/i;
+
 export async function listed(
   sevenZip: SevenZip,
   file: string,
@@ -283,5 +323,11 @@ export async function listed(
     block.push(line);
   }
   flush();
-  return { kind: 'listed', items };
+  const zipAes256 =
+    headerFieldsOf(lines, start).get('Type')?.toLowerCase() === 'zip' &&
+    items.some(
+      (item) =>
+        item.encrypted && !item.folder && aes256Method.test(item.method ?? ''),
+    );
+  return { kind: 'listed', items, ...(zipAes256 && { zipAes256: true }) };
 }

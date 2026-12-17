@@ -5,6 +5,7 @@ export interface ArchiveNode {
   readonly entry: Entry;
   readonly path: string;
   readonly encrypted: boolean;
+  readonly duplicate?: true;
 }
 
 export interface ArchiveBranch {
@@ -12,6 +13,7 @@ export interface ArchiveBranch {
   readonly parts: readonly string[];
   readonly folder: boolean;
   readonly size?: number;
+  readonly duplicate?: true;
   readonly children: readonly ArchiveBranch[];
 }
 
@@ -43,11 +45,16 @@ export class ArchiveTree {
         continue;
       }
       const parent = this.folderOf(parts.slice(0, -1), platform);
+      const existing = parent.get(name);
       if (item.folder) {
         this.folderOf(parts, platform);
-      } else if (parent.get(name)?.entry.folder === true) {
+      } else if (existing?.entry.folder === true) {
+        parent.set(name, { ...existing, duplicate: true });
         continue;
       }
+      const duplicate =
+        existing !== undefined &&
+        (existing.duplicate === true || !item.folder || !existing.entry.folder);
       parent.set(name, {
         entry: {
           name,
@@ -60,6 +67,7 @@ export class ArchiveTree {
         },
         path: item.path,
         encrypted: item.encrypted,
+        ...(duplicate && { duplicate: true }),
       });
     }
     this.sizeFolders();
@@ -105,7 +113,8 @@ export class ArchiveTree {
         folder = inner;
         continue;
       }
-      if (folder.get(name)?.entry.folder !== true) {
+      const existing = folder.get(name);
+      if (existing?.entry.folder !== true) {
         folder.set(name, {
           entry: {
             name,
@@ -117,6 +126,7 @@ export class ArchiveTree {
           },
           path: key,
           encrypted: false,
+          ...(existing !== undefined && { duplicate: true }),
         });
       }
       const made = new Map<string, ArchiveNode>();
@@ -209,6 +219,7 @@ export class ArchiveTree {
       folder: node.entry.folder,
       ...(!node.entry.folder &&
         node.entry.size !== undefined && { size: node.entry.size }),
+      ...(node.duplicate === true && { duplicate: true }),
       children,
     };
   }

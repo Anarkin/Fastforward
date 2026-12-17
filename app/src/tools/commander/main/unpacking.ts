@@ -1,5 +1,4 @@
 import { messageOf } from '../../../lib/shared/errors';
-import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
@@ -9,6 +8,7 @@ import { itemsAt, itemsNamed } from './archiveFiles';
 import type { ArchiveAccess, OpenedArchive } from './archives';
 import type { ArchiveBranch } from './archiveTree';
 import { movedOut, presentIn, type Present } from './movedOut';
+import { removed as removeWork } from './workFolders';
 
 interface Moving {
   readonly roots: readonly ArchiveBranch[];
@@ -48,21 +48,22 @@ export function unpackingFirst(
     const name = path.basename(archive.file);
     let inner: ReturnType<ConnectTransfer> | undefined;
     let staging: string | undefined;
+    let extracting: Promise<void> | undefined;
+    let removing: Promise<void> | undefined;
+    let removingStaging: Promise<void> | undefined;
     let deleting = false;
     let ended = false;
     const closed = Promise.withResolvers<void>();
     const finishClosed = () => {
       closed.resolve(undefined);
     };
-    const removeStaging = () => {
-      const folder = staging;
-      staging = undefined;
-      if (folder !== undefined) {
-        return fs.promises
-          .rm(folder, { recursive: true, force: true, maxRetries: 3 })
-          .catch(() => undefined);
+    const removeStaging = (): Promise<void> => {
+      if (removingStaging === undefined && staging !== undefined) {
+        const folder = staging;
+        staging = undefined;
+        removingStaging = removeWork(folder).catch(() => undefined);
       }
-      return Promise.resolve();
+      return removingStaging ?? Promise.resolve();
     };
     const end = (event: TransferEvent) => {
       if (!ended) {
@@ -134,6 +135,10 @@ export function unpackingFirst(
       folder: string,
       before: Present | undefined,
     ) => {
+      if (aborting.signal.aborted) {
+        end({ type: 'done', stopped: true });
+        return;
+      }
       if (
         moving === undefined ||
         before === undefined ||
@@ -145,14 +150,18 @@ export function unpackingFirst(
       }
       deleting = true;
       inner?.dispose();
-      deleteMoved(done, moving, folder, before).catch((error: unknown) => {
-        if (aborting.signal.aborted) {
-          end({ type: 'done', stopped: true });
-        } else {
-          warn(strings.commander.movedOutKept(archive.file, messageOf(error)));
-          end(done);
-        }
-      });
+      removing = deleteMoved(done, moving, folder, before).catch(
+        (error: unknown) => {
+          if (aborting.signal.aborted) {
+            end({ type: 'done', stopped: true });
+          } else {
+            warn(
+              strings.commander.movedOutKept(archive.file, messageOf(error)),
+            );
+            end(done);
+          }
+        },
+      );
     };
     const begin = async (target: string) => {
       const extracted = await archives.extract(archive, paths, {
@@ -172,6 +181,9 @@ export function unpackingFirst(
             },
           }),
       });
+      if (extracted.kind === 'extracted') {
+        staging = extracted.folder;
+      }
       if (aborting.signal.aborted) {
         end({ type: 'done', stopped: true });
         return;
@@ -184,7 +196,6 @@ export function unpackingFirst(
         return;
       }
       const folder = extracted.folder;
-      staging = folder;
       const before =
         moving === undefined
           ? undefined
@@ -217,8 +228,7 @@ export function unpackingFirst(
             : listener.event(event),
         stopped: (code) => {
           if (!deleting) {
-            void removeStaging();
-            finishClosed();
+            void removeStaging().finally(finishClosed);
             listener.stopped(code);
           }
         },
@@ -234,7 +244,7 @@ export function unpackingFirst(
         } else if (inner !== undefined) {
           inner.send(command);
         } else if (command.type === 'start') {
-          begin(command.plan.target).catch((error: unknown) => {
+          extracting = begin(command.plan.target).catch((error: unknown) => {
             if (aborting.signal.aborted) {
               end({ type: 'done', stopped: true });
             } else {
@@ -250,7 +260,11 @@ export function unpackingFirst(
         aborting.abort();
         const current = inner;
         current?.dispose();
-        void (current?.ended ?? Promise.resolve())
+        void Promise.allSettled([
+          extracting ?? Promise.resolve(),
+          current?.ended ?? Promise.resolve(),
+        ])
+          .then(() => removing ?? Promise.resolve())
           .catch(() => undefined)
           .then(() => removeStaging())
           .finally(finishClosed);
