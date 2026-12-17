@@ -292,6 +292,16 @@ suite('Commander tool', () => {
     await tool.dropped(page, files, { type: 'other' });
     await drop({}, [at('target', 'b.txt')]);
     await drop({ move: true }, [at('target', 'b.txt')]);
+    await drop({}, [path.parse(root).root]);
+    await drop({ move: true }, [path.parse(root).root]);
+    if (process.platform === 'win32') {
+      await drop({}, ['E:\\']);
+      await drop({ move: true }, ['E:\\']);
+      await drop({}, ['\\\\server\\share']);
+      await drop({}, ['\\\\server\\share\\']);
+    }
+    await drop({}, [path.join(root, 'elsewhere', 'nested') + `${path.sep}..`]);
+    await drop({}, [path.join(root, 'elsewhere') + `${path.sep}.`]);
 
     assert.deepStrictEqual(plansOf(transfers), [
       { sources: files, target: at('target'), move: false },

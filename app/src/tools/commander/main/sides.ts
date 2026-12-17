@@ -5,6 +5,7 @@ import type { FileSearch, SearchProgress } from '../shared/search';
 import { isSide, sides, type Side } from '../shared/sides';
 import type { FlatTree } from './flatTree';
 import type { Duplicates } from './duplicates';
+import type { ElevatedFileSystem } from './elevated';
 import type { FolderSizes } from './folderSizes';
 
 export interface Duplicating {
@@ -18,6 +19,7 @@ export interface Flat {
   readonly walk: number;
   readonly tree: FlatTree;
   stopWatching: () => void;
+  shownOn?: Page | undefined;
   told: FlatProgress | undefined;
   flushing: NodeJS.Timeout | undefined;
   flushed: number;
@@ -97,7 +99,7 @@ export interface ShownPane {
 
 interface Watched {
   readonly folder: string;
-  readonly elevated: boolean;
+  readonly elevated: ElevatedFileSystem | undefined;
   readonly stop: () => void;
 }
 

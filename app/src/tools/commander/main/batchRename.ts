@@ -438,6 +438,26 @@ export function invertedPairs(
   return pairs.toReversed().map((pair) => ({ from: pair.to, to: pair.from }));
 }
 
+export function batchRenameNotice(
+  kind: 'rename' | 'undo',
+  result: BatchRenameResult,
+):
+  { readonly level: 'info' | 'error'; readonly message: Sentence } | undefined {
+  if (result.failed.length > 0) {
+    return { level: 'error', message: batchRenameFailureNotice(kind, result) };
+  }
+  if (result.completed.length > 0) {
+    return {
+      level: 'info',
+      message:
+        kind === 'rename'
+          ? strings.commander.changeRenamedCount(result.completed.length)
+          : strings.commander.changeUndoneCount(result.completed.length),
+    };
+  }
+  return undefined;
+}
+
 export function applyUndoCompletion(
   undoStack: (readonly RenamePair[])[],
   undone: readonly RenamePair[],

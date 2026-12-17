@@ -200,7 +200,7 @@ suite('Commander archive transfer edges', () => {
     ] as const) {
       await made.send({ type: 'enterArchive', tab: '1', side, name });
     }
-    for (const name of ['notes', 'docs']) {
+    for (const [index, name] of ['notes', 'docs'].entries()) {
       await made.send({
         type: 'transfer',
         tab: '1',
@@ -211,8 +211,8 @@ suite('Commander archive transfer edges', () => {
         move: true,
         existing: 'replace',
       });
+      await waitFor(() => made.notices.length === index + 1, `${name} refused`);
     }
-    await waitFor(() => made.notices.length === 2, 'both refused');
     assert.deepStrictEqual(made.changedInArchives, []);
     assert.deepStrictEqual(made.page.of('askExisting'), []);
     assert.deepStrictEqual(

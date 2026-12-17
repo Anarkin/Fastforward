@@ -103,7 +103,12 @@ export async function walkFolders(
       unread++;
     } else {
       bytes += found.bytes;
-      stack.push(...found.folders.toReversed());
+      for (let index = found.folders.length - 1; index >= 0; index--) {
+        const child = found.folders[index];
+        if (child !== undefined) {
+          stack.push(child);
+        }
+      }
     }
     first = false;
   } while (stack.length > 0 && now() < until && !stopped());

@@ -231,4 +231,56 @@ suite('Walking folders for file search', () => {
     assert.strictEqual(slowContent.slow, true);
     assert.deepStrictEqual(slowContent.rest, []);
   });
+
+  test('handles directories with over 150,000 matching files or subdirectories without call-stack overflow', async () => {
+    const root = path.resolve('/huge');
+    const manyFiles = Array.from({ length: 150_000 }, (_, at) =>
+      file(`f${at}.txt`),
+    );
+    const filesResult = await walkSearch(
+      {
+        root,
+        pending: [{ under: '', hidden: false }],
+        search: {
+          names: { query: '', options: plainSearch },
+          kind: 'files',
+          subfolders: false,
+          includeHidden: true,
+          includeOnline: false,
+        },
+        codePage: 'utf-8',
+      },
+      () => manyFiles,
+      () => 'none',
+      1000,
+    );
+    assert.strictEqual(filesResult.matched, 150_000);
+
+    const manyDirs = Array.from({ length: 150_000 }, (_, at) => dir(`d${at}`));
+    let clock = 0;
+    const dirsResult = await walkSearch(
+      {
+        root,
+        pending: [{ under: '', hidden: false }],
+        search: {
+          names: { query: '', options: plainSearch },
+          kind: 'files',
+          subfolders: true,
+          includeHidden: true,
+          includeOnline: false,
+        },
+        codePage: 'utf-8',
+      },
+      () => {
+        clock += 100;
+        return manyDirs;
+      },
+      () => 'none',
+      50,
+      undefined,
+      () => clock,
+    );
+    assert.strictEqual(dirsResult.rest.length, 150_000);
+    assert.strictEqual(dirsResult.rest[0]?.under, `d0${path.sep}`);
+  });
 });

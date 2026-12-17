@@ -166,6 +166,11 @@ export class Listings {
       pane.folder === folder &&
       (how === 'show' || how === 'refresh')
     ) {
+      if (how === 'show' && pane.flat.shownOn !== page) {
+        pane.flat.tree.resend();
+        pane.flat.told = undefined;
+        pane.flat.shownOn = page;
+      }
       this.postListing(page, tab, side, pane, undefined);
       this.parts.flat.flushFlat(tab, side, pane.flat);
       this.parts.duplicates.flushDuplicates(tab, side, pane.duplicates);
@@ -332,11 +337,13 @@ export class Listings {
         this.parts.search.endSearch(pane);
         this.parts.sizes.endSizing(pane);
         this.parts.duplicates.endDuplicates(pane);
-      } else if (
-        pane.search !== undefined &&
-        (how === 'visit' || typeof how === 'object')
-      ) {
-        this.parts.search.endSearch(pane);
+      } else if (how === 'visit' || typeof how === 'object') {
+        if (pane.flat !== undefined) {
+          this.parts.flat.endFlat(pane);
+        }
+        if (pane.search !== undefined) {
+          this.parts.search.endSearch(pane);
+        }
       }
       if (
         how === 'visit' ||
@@ -471,10 +478,7 @@ export class Listings {
     const elevated = pane?.elevated === true ? this.host.elevated() : undefined;
     const archive = pane?.archive;
     const current = showing.watching.get(side);
-    if (
-      current?.folder === folder &&
-      current.elevated === (elevated !== undefined)
-    ) {
+    if (current?.folder === folder && current.elevated === elevated) {
       return;
     }
     current?.stop();
@@ -505,7 +509,7 @@ export class Listings {
         : watch(archive, refresh);
     showing.watching.set(side, {
       folder,
-      elevated: elevated !== undefined,
+      elevated,
       stop: () => {
         stopped = true;
         changedMeanwhile = false;

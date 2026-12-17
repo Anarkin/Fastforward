@@ -222,4 +222,23 @@ suite('A walk of folders', () => {
     assert.strictEqual(calls.get(at('a')), 1);
     assert.strictEqual(calls.get(root), 1);
   });
+
+  test('handles a directory with over 150,000 subdirectories without call-stack overflow', async () => {
+    const many = Array.from({ length: 150_000 }, (_, index) =>
+      at('huge', `d${index}`),
+    );
+    let clock = 0;
+    const result = await walkFolders(
+      { folders: [at('huge')], asked: true },
+      () => {
+        clock += 100;
+        return { bytes: 0, folders: many };
+      },
+      50,
+      undefined,
+      () => clock,
+    );
+    assert.strictEqual(result.rest.length, 150_000);
+    assert.strictEqual(result.rest[0], at('huge', 'd0'));
+  });
 });

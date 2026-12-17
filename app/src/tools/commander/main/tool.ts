@@ -108,6 +108,7 @@ export class CommanderTool implements Tool {
       if (pane.flat !== undefined) {
         pane.flat.tree.resend();
         pane.flat.told = undefined;
+        pane.flat.shownOn = undefined;
       }
       if (pane.search !== undefined) {
         this.search.resend(pane);

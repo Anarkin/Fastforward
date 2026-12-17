@@ -30,6 +30,21 @@ export interface TransferCommandsAccess {
   };
 }
 
+function validDroppedPath(
+  file: unknown,
+  platform: NodeJS.Platform,
+): file is string {
+  if (!isAllowedPath(file, () => true, process.platform)) {
+    return false;
+  }
+  const segments = file.split(process.platform === 'win32' ? /[/\\]+/ : /\/+/);
+  if (segments.some((segment) => segment === '.' || segment === '..')) {
+    return false;
+  }
+  const name = path.parse(file).base;
+  return name !== '' && nameProblem(name, platform) === undefined;
+}
+
 export class TransferCommands {
   constructor(
     private readonly access: TransferCommandsAccess,
@@ -49,7 +64,7 @@ export class TransferCommands {
       !Array.isArray(files) ||
       files.length === 0 ||
       !files.every((file: unknown) =>
-        isAllowedPath(file, () => true, process.platform),
+        validDroppedPath(file, this.access.platform),
       )
     ) {
       return Promise.resolve();
@@ -252,7 +267,7 @@ export class TransferCommands {
       ) {
         return false;
       }
-      const name = path.basename(source);
+      const name = path.parse(source).base;
       return (
         name !== '' && nameProblem(name, this.access.platform) === undefined
       );

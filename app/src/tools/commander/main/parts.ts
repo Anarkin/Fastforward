@@ -229,6 +229,12 @@ export function buildParts(
   });
   const elevation = new Elevation(access, sides, listings, {
     shell,
+    clearPane: (pane) => {
+      flat.endFlat(pane);
+      search.endSearch(pane);
+      sizes.endSizing(pane);
+      duplicates.endDuplicates(pane);
+    },
   });
   const settings = new SettingsCommands(access, sides);
   const changeCommands = new ChangeCommands(access, sides, {

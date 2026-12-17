@@ -430,4 +430,52 @@ suite('Commander tool in flat view', () => {
       page.of('listing').every((listing) => listing.flat === undefined),
     );
   });
+
+  test('resends flat folders when a tab with an active flat view moves to another window and back', async () => {
+    const listed = tree();
+    const { tool, page } = await flatDownloads(listed);
+    const secondPage = new CommanderPage();
+
+    await tool.show(secondPage, tab);
+    await waitFor(
+      () => flatFiles(secondPage).length === 3,
+      'flat folders resent to second window',
+    );
+    assert.deepStrictEqual(flatFiles(secondPage), [
+      'right 1 .: setup.exe',
+      `right 1 ${under('photos', '2024')}: dog.jpg`,
+      `right 1 ${under('photos')}: cat.jpg`,
+    ]);
+    assert.strictEqual(
+      secondPage.of('flatFiles').at(-1)?.progress.reading,
+      false,
+    );
+
+    const beforeBack = page.of('flatFiles').length;
+    await tool.show(page, tab);
+    await waitFor(
+      () => flatFiles(page, beforeBack).length === 3,
+      'flat folders resent when tab returns to first window',
+    );
+  });
+
+  test('ends flat view and stops tree watching when navigating explicitly to the same folder', async () => {
+    const listed = tree();
+    const { page, send, watched, watchedTrees } = await flatDownloads(listed);
+    assert.deepStrictEqual(watchedTrees(), [downloads]);
+
+    await send({
+      type: 'goTo',
+      tab: '1',
+      side: 'right',
+      folder: downloads,
+      to: downloads,
+    });
+    assert.deepStrictEqual(watchedTrees(), []);
+    assert.strictEqual(page.of('listing').at(-1)?.flat, undefined);
+    assert.deepStrictEqual(
+      watched().filter((each) => each === downloads),
+      [downloads],
+    );
+  });
 });

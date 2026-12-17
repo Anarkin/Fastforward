@@ -1,5 +1,4 @@
 import type { Sentence } from '../../../lib/shared/sentences';
-import { strings } from '../../../lib/shared/strings';
 import { postTool, type Page } from '../../../shell/main/toolContract';
 import type {
   ChangeFileInfo,
@@ -11,7 +10,7 @@ import { remapperOf } from '../shared/renamePaths';
 import type { CommanderAccess } from './access';
 import {
   applyUndoCompletion,
-  batchRenameFailureNotice,
+  batchRenameNotice,
   executeBatchRename,
   invertedPairs,
 } from './batchRename';
@@ -198,16 +197,29 @@ export class ChangeCommands {
     this.closeSession(message.tab);
 
     const folder = shown.pane.folder;
+    const stillOpen = () =>
+      !page.disposed &&
+      this.ownsTab(page, message.tab) &&
+      this.openSequence.get(message.tab) === seq &&
+      this.sides.namingPane(page, message.tab, message.side, folder)?.pane ===
+        shown.pane &&
+      shown.pane.archive === undefined &&
+      shown.pane.elevated !== true;
+
+    const prior = this.tabWork.get(message.tab);
+    if (prior !== undefined) {
+      await prior.catch(() => undefined);
+      if (!stillOpen()) {
+        return;
+      }
+    }
+
     const { items, existingRelatives } = await inspectOpenItems(
       folder,
       targets.names,
       this.access.platform,
     );
-    if (
-      page.disposed ||
-      !this.ownsTab(page, message.tab) ||
-      this.openSequence.get(message.tab) !== seq
-    ) {
+    if (!stillOpen()) {
       return;
     }
     const mediaPaths = mediaFilePaths(folder, items);
@@ -363,13 +375,11 @@ export class ChangeCommands {
           rename: this.access.renameItem,
         }),
       });
-      if (this.sessions.get(session.tab) !== session) {
-        return;
-      }
-      if (result.completed.length > 0) {
+      const stillCurrent = this.sessions.get(session.tab) === session;
+      if (stillCurrent && result.completed.length > 0) {
         onCompleted(result.completed);
       }
-      this.finishRename(session, kind, result);
+      this.finishRename(session, kind, result, stillCurrent);
     })();
     await this.trackWork(session, running, () => {
       if (session.workAbort === controller) {
@@ -611,36 +621,41 @@ export class ChangeCommands {
     session: ChangeSession,
     kind: 'rename' | 'undo',
     result: Awaited<ReturnType<typeof executeBatchRename>>,
+    stillCurrent: boolean,
   ): void {
     const platform = this.access.platform;
     if (result.moved.length > 0) {
-      session.items = remapSessionItems(session.items, result.moved, platform);
-      session.existingRelatives = session.existingRelatives.map(
-        remapperOf(result.moved, platform),
-      );
-      refreshRenamedPanes(
-        this.sides,
-        this.host,
-        platform,
-        session.folder,
-        result.moved,
-      );
+      if (stillCurrent) {
+        session.items = remapSessionItems(
+          session.items,
+          result.moved,
+          platform,
+        );
+        session.existingRelatives = session.existingRelatives.map(
+          remapperOf(result.moved, platform),
+        );
+      }
+      if (this.disposing === undefined) {
+        refreshRenamedPanes(
+          this.sides,
+          this.host,
+          platform,
+          session.folder,
+          result.moved,
+        );
+      }
     }
-    const targetPage = session.page;
-    this.postUpdated(session, result.moved);
-    if (result.failed.length > 0) {
-      this.postNotice(targetPage, {
-        level: 'error',
-        message: batchRenameFailureNotice(kind, result),
-      });
-    } else if (result.completed.length > 0) {
-      this.postNotice(targetPage, {
-        level: 'info',
-        message:
-          kind === 'rename'
-            ? strings.commander.changeRenamedCount(result.completed.length)
-            : strings.commander.changeUndoneCount(result.completed.length),
-      });
+    if (stillCurrent) {
+      this.postUpdated(session, result.moved);
+    }
+    if (this.disposing !== undefined) {
+      return;
+    }
+    const targetPage = session.page.disposed
+      ? this.host.shell().page()
+      : session.page;
+    if (targetPage !== undefined) {
+      this.postNotice(targetPage, batchRenameNotice(kind, result));
     }
   }
 

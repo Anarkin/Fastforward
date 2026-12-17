@@ -138,6 +138,7 @@ export class SideFlat {
       walk: ++this.walks,
       tree,
       stopWatching: () => {},
+      shownOn: page,
       told: undefined,
       flushing: undefined,
       flushed: 0,
@@ -186,6 +187,7 @@ export class SideFlat {
     if (folders.length === 0 && sameProgress(flat.told, progress)) {
       return;
     }
+    flat.shownOn = shownIn;
     flat.told = progress;
     flat.flushed = Date.now();
     for (const part of inParts(folders)) {

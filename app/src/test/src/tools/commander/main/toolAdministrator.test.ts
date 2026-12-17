@@ -455,4 +455,89 @@ suite('Commander tool', () => {
       asAdministrator: false,
     });
   });
+
+  test('clears watchers and active flat view when the elevated helper stops, and watches through a restarted helper on re-elevation', async () => {
+    const helper1Watches: { folder: string; changed: () => void }[] = [];
+    const helper2Watches: { folder: string; changed: () => void }[] = [];
+    const stopped1 = Promise.withResolvers<void>();
+    let inside = [file('a.txt')];
+    const helper1: ElevatedFileSystem = {
+      list: () => Promise.resolve(inside),
+      drives: () => Promise.resolve([]),
+      watch: (watched, changed) => {
+        const entry = { folder: watched, changed };
+        helper1Watches.push(entry);
+        return () => {
+          const atIndex = helper1Watches.indexOf(entry);
+          if (atIndex >= 0) {
+            helper1Watches.splice(atIndex, 1);
+          }
+        };
+      },
+      closed: stopped1.promise,
+      close: () => stopped1.resolve(),
+    };
+    const helper2: ElevatedFileSystem = {
+      list: () => Promise.resolve(inside),
+      drives: () => Promise.resolve([]),
+      watch: (watched, changed) => {
+        const entry = { folder: watched, changed };
+        helper2Watches.push(entry);
+        return () => {
+          const atIndex = helper2Watches.indexOf(entry);
+          if (atIndex >= 0) {
+            helper2Watches.splice(atIndex, 1);
+          }
+        };
+      },
+      closed: new Promise(() => {}),
+      close: () => {},
+    };
+    let helperCount = 0;
+    const { tool, page, send } = commander(
+      {
+        [root]: [folder('Config.Msi')],
+        [at('Config.Msi')]: Object.assign(new Error('denied'), {
+          code: 'EPERM',
+        }),
+      },
+      [],
+      () => Promise.resolve(++helperCount === 1 ? helper1 : helper2),
+    );
+    await tool.show(page, tab);
+    await send({ type: 'open', tab: '1', side: 'left', name: 'Config.Msi' });
+    await send({ type: 'elevate', tab: '1', side: 'left' });
+    assert.strictEqual(helper1Watches.length, 1);
+
+    await send({ type: 'open', tab: '1', side: 'right', name: 'Config.Msi' });
+    assert.strictEqual(helper1Watches.length, 2);
+
+    await send({ type: 'flat', tab: '1', side: 'left', flat: true });
+    assert.strictEqual(helper1Watches.length, 1);
+    assert.ok(page.of('listing').at(-1)?.flat !== undefined);
+
+    stopped1.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(helper1Watches.length, 0);
+    assert.ok(
+      page
+        .of('listing')
+        .slice(-2)
+        .every((listing) => listing.flat === undefined),
+    );
+
+    await send({ type: 'elevate', tab: '1', side: 'left' });
+    await send({ type: 'elevate', tab: '1', side: 'right' });
+    assert.strictEqual(helperCount, 2);
+    assert.strictEqual(helper2Watches.length, 2);
+    assert.strictEqual(page.of('listing').at(-1)?.flat, undefined);
+
+    inside = [file('a.txt'), file('b.txt')];
+    helper2Watches[0]?.changed();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(
+      page.listings().at(-1),
+      `left ${at('Config.Msi')} ↑: a.txt b.txt`,
+    );
+  });
 });

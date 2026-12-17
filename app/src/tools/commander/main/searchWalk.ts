@@ -184,11 +184,12 @@ export async function walkSearch(
         );
       }
     }
-    const found: Entry[] = [];
+    let found: readonly Entry[];
     let leftFrom: number | undefined;
     if (search.contents === undefined) {
-      found.push(...matchedByName);
+      found = matchedByName;
     } else {
+      const matchedEntries: Entry[] = [];
       for (let index = 0; index < matchedByName.length; index++) {
         if (stopped()) {
           break;
@@ -214,7 +215,7 @@ export async function walkSearch(
           if (matchedContent === 'online') {
             skippedOnline++;
           } else if (matchedContent === 'match') {
-            found.push(entry);
+            matchedEntries.push(entry);
           }
         }
         if (
@@ -227,6 +228,7 @@ export async function walkSearch(
           break;
         }
       }
+      found = matchedEntries;
     }
     if (found.length > 0) {
       folders.push({ under: next.under, entries: found });
@@ -237,7 +239,12 @@ export async function walkSearch(
     }
     if (!stopped()) {
       if (children.length > 0) {
-        stack.push(...children.toReversed());
+        for (let index = children.length - 1; index >= 0; index--) {
+          const child = children[index];
+          if (child !== undefined) {
+            stack.push(child);
+          }
+        }
         children = [];
       }
       if (leftFrom !== undefined) {

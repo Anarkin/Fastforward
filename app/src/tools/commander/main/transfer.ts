@@ -1,21 +1,28 @@
 import { codeOf, hasCode } from '../../../lib/shared/errors';
-import { randomBytes } from 'node:crypto';
 import { fs } from '../../../lib/main/files';
 import type { BigIntStats, Dirent, FileHandle } from '../../../lib/main/files';
 import * as path from 'node:path';
-import type {
-  Clash,
-  ClashAnswer,
-  ClashSide,
-  TransferProgress,
-} from '../shared/transfers';
+import type { Clash, ClashAnswer, TransferProgress } from '../shared/transfers';
 import { strings } from '../../../lib/shared/strings';
-import { folderKey } from '../shared/paths';
 import { unlinked, type TransferEnd } from './deletion';
-import { fileIdOf } from './fileIds';
 import { linkFolderTest, type LinkFolder } from './linkFolders';
 import { reasonOf } from '../../../lib/main/reasons';
 import { renameUnlessTaken } from './renaming';
+import {
+  freeName,
+  identityOf,
+  ignored,
+  lockedAgain,
+  ownerWrites,
+  partOf,
+  partRetries,
+  replaceTarget,
+  sameItem,
+  sideOf,
+  statsOf,
+  targetStatsOf,
+  unchanged,
+} from './transferFiles';
 import {
   attributesIn,
   copyWindowsMetadata,
@@ -51,6 +58,7 @@ export interface TransferOptions {
   readonly now?: () => number;
   readonly progressEvery?: number;
   readonly linkFolder?: LinkFolder;
+  readonly partOf?: (target: string) => string;
 }
 
 interface Count {
@@ -61,143 +69,6 @@ interface Count {
 const none: Count = { files: 0, bytes: 0 };
 
 class Stopped extends Error {}
-
-async function statsOf(file: string): Promise<BigIntStats | undefined> {
-  try {
-    return await fs.promises.lstat(file, { bigint: true });
-  } catch {
-    return undefined;
-  }
-}
-
-async function targetStatsOf(file: string): Promise<BigIntStats | undefined> {
-  try {
-    return await fs.promises.lstat(file, { bigint: true });
-  } catch (error) {
-    if (hasCode(error, 'ENOENT', 'ENOTDIR')) {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
-const unchanged = (was: BigIntStats, now: BigIntStats): boolean =>
-  was.ino === now.ino &&
-  was.dev === now.dev &&
-  was.size === now.size &&
-  was.mtimeNs === now.mtimeNs;
-
-async function canonicalEntryPath(file: string): Promise<string> {
-  const resolved = path.resolve(file);
-  const parent = path.dirname(resolved);
-  const base = path.basename(resolved);
-  const realParent =
-    parent === resolved
-      ? resolved
-      : await fs.promises.realpath(parent).catch(() => parent);
-  const full = parent === resolved ? realParent : path.join(realParent, base);
-  return folderKey(full, process.platform);
-}
-
-async function identityOf(file: string): Promise<string | undefined> {
-  try {
-    const stats = await fs.promises.lstat(file, { bigint: true });
-    return fileIdOf(stats) ?? `path:${await canonicalEntryPath(file)}`;
-  } catch {
-    return undefined;
-  }
-}
-
-async function sameItem(source: string, target: string): Promise<boolean> {
-  const [from, to] = await Promise.all([
-    identityOf(source),
-    identityOf(target),
-  ]);
-  return from !== undefined && from === to;
-}
-
-function partOf(target: string): string {
-  return path.join(
-    path.dirname(target),
-    `.${randomBytes(4).toString('hex')}.part`,
-  );
-}
-
-async function freePartOf(target: string): Promise<string> {
-  for (;;) {
-    const candidate = partOf(target);
-    if ((await targetStatsOf(candidate)) === undefined) {
-      return candidate;
-    }
-  }
-}
-
-async function replaceTarget(
-  from: string,
-  target: string,
-  rename: (from: string, to: string) => Promise<void>,
-): Promise<void> {
-  try {
-    await rename(from, target);
-    return;
-  } catch (error) {
-    if (
-      process.platform !== 'win32' ||
-      !hasCode(error, 'EPERM', 'EACCES', 'EISDIR')
-    ) {
-      throw error;
-    }
-    const existing = await statsOf(target);
-    if (existing?.isSymbolicLink() !== true) {
-      throw error;
-    }
-    const backup = await freePartOf(target);
-    try {
-      await renameUnlessTaken(target, backup);
-    } catch {
-      throw error;
-    }
-    try {
-      await rename(from, target);
-    } catch (replaceError) {
-      await renameUnlessTaken(backup, target).catch(ignored);
-      throw replaceError;
-    }
-    await unlinked(backup).catch(ignored);
-  }
-}
-
-const ownerWrites = 0o200;
-
-function sideOf(stats: BigIntStats): ClashSide {
-  return {
-    size: stats.isDirectory() ? undefined : Number(stats.size),
-    modified: Number(stats.mtimeMs),
-    ...((Number(stats.mode) & ownerWrites) === 0 && { readOnly: true }),
-  };
-}
-
-async function freeName(file: string, folder: boolean): Promise<string> {
-  const { dir, base, name, ext } = path.parse(file);
-  for (let number = 2; ; number++) {
-    const candidate = path.join(
-      dir,
-      folder ? `${base} (${number})` : `${name} (${number})${ext}`,
-    );
-    if ((await targetStatsOf(candidate)) === undefined) {
-      return candidate;
-    }
-  }
-}
-
-const ignored = () => undefined;
-
-async function lockedAgain(target: string, was: BigIntStats): Promise<void> {
-  const now = await statsOf(target);
-  if (now !== undefined && now.ino === was.ino && now.dev === was.dev) {
-    await fs.promises.chmod(target, Number(was.mode)).catch(ignored);
-  }
-}
 
 class Transfer {
   private readonly counts = new Map<string, Count>();
@@ -213,6 +84,7 @@ class Transfer {
   private readonly renameFree: (from: string, to: string) => Promise<void>;
   private readonly now: () => number;
   private readonly linkFolder: LinkFolder;
+  private readonly makePart: (target: string) => string;
 
   constructor(
     private readonly plan: TransferPlan,
@@ -223,6 +95,7 @@ class Transfer {
     this.renameFree = options.rename ?? renameUnlessTaken;
     this.now = options.now ?? Date.now;
     this.linkFolder = options.linkFolder ?? linkFolderTest();
+    this.makePart = options.partOf ?? partOf;
   }
 
   async run(): Promise<TransferEnd> {
@@ -231,13 +104,21 @@ class Transfer {
         ? await this.renamedWhole()
         : this.plan.sources;
       for (const source of left) {
+        if (this.targetOf(source) === undefined) {
+          continue;
+        }
         const count = await this.count(source);
         this.totalFiles += count.files;
         this.totalBytes += count.bytes;
       }
       this.report(true);
       for (const source of left) {
-        await this.item(source, this.targetOf(source), true);
+        const target = this.targetOf(source);
+        if (target === undefined) {
+          this.events.failed(source, strings.commander.notCopied);
+          continue;
+        }
+        await this.item(source, target, true);
       }
       this.report(true);
       return 'done';
@@ -250,8 +131,18 @@ class Transfer {
     }
   }
 
-  private targetOf(source: string): string {
-    return path.join(this.plan.target, this.plan.as ?? path.basename(source));
+  private targetOf(source: string): string | undefined {
+    const base = this.plan.as ?? path.parse(source).base;
+    if (
+      base === '' ||
+      base === '.' ||
+      base === '..' ||
+      base.includes('/') ||
+      (process.platform === 'win32' && base.includes('\\'))
+    ) {
+      return undefined;
+    }
+    return path.join(this.plan.target, base);
   }
 
   private nameOf(target: string): string {
@@ -294,6 +185,10 @@ class Transfer {
     for (const source of this.plan.sources) {
       this.stopIfAsked();
       const target = this.targetOf(source);
+      if (target === undefined) {
+        this.events.failed(source, strings.commander.notCopied);
+        continue;
+      }
       const there = await targetStatsOf(target).catch(() => 'unknown');
       if (there !== undefined) {
         left.push(source);
@@ -538,7 +433,13 @@ class Transfer {
       );
     }
     if (this.plan.move) {
-      await fs.promises.rmdir(source).catch(ignored);
+      try {
+        await fs.promises.rmdir(source);
+      } catch (error) {
+        if (!hasCode(error, 'ENOTEMPTY', 'EEXIST', 'ENOENT')) {
+          this.failed(this.nameOf(target), error);
+        }
+      }
     }
   }
 
@@ -583,36 +484,54 @@ class Transfer {
     overwrite: boolean,
     name: string,
   ): Promise<void> {
-    const into = overwrite ? partOf(target) : target;
     try {
       const pointed = await fs.promises.readlink(source);
       const folder =
         (
           await fs.promises.stat(source).catch(() => undefined)
         )?.isDirectory() ?? isDirectoryLinkOnWindows(source);
-      await fs.promises
-        .symlink(pointed, into, folder ? 'dir' : 'file')
-        .catch((error: unknown) => {
-          if (
-            process.platform !== 'win32' ||
-            !folder ||
-            !path.isAbsolute(pointed) ||
-            codeOf(error) !== 'EPERM'
-          ) {
-            throw error;
+      for (let attempt = 0; ; attempt++) {
+        const into = overwrite ? this.makePart(target) : target;
+        let made = false;
+        try {
+          await fs.promises
+            .symlink(pointed, into, folder ? 'dir' : 'file')
+            .catch((error: unknown) => {
+              if (
+                process.platform !== 'win32' ||
+                !folder ||
+                !path.isAbsolute(pointed) ||
+                codeOf(error) !== 'EPERM'
+              ) {
+                throw error;
+              }
+              return fs.promises.symlink(pointed, into, 'junction');
+            });
+          made = true;
+          if (into !== target) {
+            await replaceTarget(into, target, fs.promises.rename);
+            made = false;
           }
-          return fs.promises.symlink(pointed, into, 'junction');
-        });
-      if (into !== target) {
-        await replaceTarget(into, target, fs.promises.rename);
+          break;
+        } catch (error) {
+          if (into !== target && made) {
+            await unlinked(into).catch(ignored);
+          }
+          if (
+            into !== target &&
+            !made &&
+            codeOf(error) === 'EEXIST' &&
+            attempt + 1 < partRetries
+          ) {
+            continue;
+          }
+          throw error;
+        }
       }
       if (this.plan.move) {
         await unlinked(source);
       }
     } catch (error) {
-      if (into !== target) {
-        await unlinked(into).catch(ignored);
-      }
       this.failed(name, error);
     }
     this.passed({ files: 1, bytes: 0 });
@@ -628,32 +547,61 @@ class Transfer {
     this.current = source;
     const bytesBefore = this.bytes;
     const size = Number(stats.size);
-    const into = partOf(target);
     const mode = Number(stats.mode) & 0o7777;
     const readOnly = (mode & ownerWrites) === 0;
     try {
-      let copiedInPieces = false;
-      if (size >= (this.options.piecesFrom ?? 16 * 1024 * 1024)) {
-        copiedInPieces = await this.copyLarge(source, into);
-      } else {
-        await fs.promises.copyFile(
-          source,
-          into,
-          fs.constants.COPYFILE_FICLONE | fs.constants.COPYFILE_EXCL,
-        );
+      for (let attempt = 0; ; attempt++) {
+        const into = this.makePart(target);
+        let created = false;
+        try {
+          let copiedInPieces = false;
+          if (size >= (this.options.piecesFrom ?? 16 * 1024 * 1024)) {
+            copiedInPieces = await this.copyLarge(source, into);
+            created = true;
+          } else {
+            try {
+              await fs.promises.copyFile(
+                source,
+                into,
+                fs.constants.COPYFILE_FICLONE | fs.constants.COPYFILE_EXCL,
+              );
+              created = true;
+            } catch (copyError) {
+              if (codeOf(copyError) !== 'EEXIST') {
+                created = true;
+              }
+              throw copyError;
+            }
+          }
+          if (process.platform === 'win32' && readOnly && !copiedInPieces) {
+            await fs.promises.chmod(into, mode | ownerWrites).catch(ignored);
+          }
+          await fs.promises
+            .utimes(into, stats.atime, stats.mtime)
+            .catch(ignored);
+          if (copiedInPieces || (process.platform === 'win32' && readOnly)) {
+            await fs.promises.chmod(into, mode).catch(ignored);
+          }
+          await (overwrite
+            ? replaceTarget(into, target, fs.promises.rename)
+            : renameUnlessTaken(into, target));
+          created = false;
+          break;
+        } catch (error) {
+          if (created) {
+            await unlinked(into).catch(ignored);
+          }
+          if (
+            !created &&
+            codeOf(error) === 'EEXIST' &&
+            attempt + 1 < partRetries
+          ) {
+            continue;
+          }
+          throw error;
+        }
       }
-      if (process.platform === 'win32' && readOnly && !copiedInPieces) {
-        await fs.promises.chmod(into, mode | ownerWrites).catch(ignored);
-      }
-      await fs.promises.utimes(into, stats.atime, stats.mtime).catch(ignored);
-      if (copiedInPieces || (process.platform === 'win32' && readOnly)) {
-        await fs.promises.chmod(into, mode).catch(ignored);
-      }
-      await (overwrite
-        ? replaceTarget(into, target, fs.promises.rename)
-        : renameUnlessTaken(into, target));
     } catch (error) {
-      await unlinked(into).catch(ignored);
       if (error instanceof Stopped) {
         throw error;
       }

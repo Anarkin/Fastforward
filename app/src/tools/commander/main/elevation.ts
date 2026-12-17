@@ -7,12 +7,13 @@ import {
 } from '../../../shell/main/toolContract';
 import { sides as bothSides } from '../shared/sides';
 import type { ElevatedFileSystem } from './elevated';
-import type { Sides } from './sides';
+import type { Pane, Sides } from './sides';
 import type { CommanderAccess } from './access';
 import { Listings } from './listings';
 
 export interface ElevationHost {
   readonly shell: () => ShellAccess;
+  readonly clearPane?: (pane: Pane) => void;
 }
 
 export class Elevation {
@@ -100,11 +101,17 @@ export class Elevation {
           continue;
         }
         readAsAdministrator = true;
+        pane.opening?.abort();
+        pane.asked++;
+        this.host.clearPane?.(pane);
         pane.elevated = false;
         pane.entries = undefined;
         pane.denied = pane.folder;
         const shownIn = this.sides.pageShowing(tab);
         if (shownIn !== undefined) {
+          const watching = this.sides.shown.get(shownIn)?.watching;
+          watching?.get(side)?.stop();
+          watching?.delete(side);
           this.listings.postListing(shownIn, tab, side, pane, undefined);
           postTool.commander(shownIn, {
             type: 'noAccess',

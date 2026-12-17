@@ -426,4 +426,126 @@ suite('Transfer safety', () => {
       'old',
     );
   });
+
+  test('refuses root or dot-dot basenames directly inside Transfer.targetOf', async () => {
+    const nested = path.join(source, 'nested');
+    fs.mkdirSync(nested);
+    write(path.join(source, 'escape.txt'), 'stay');
+    const dotDot = `${nested}${path.sep}..`;
+    const dotDotRes = await run({
+      sources: [dotDot],
+      target,
+      move: false,
+    });
+    assert.strictEqual(dotDotRes.failures.length, 1);
+    assert.strictEqual(fs.existsSync(path.join(folder, 'escape.txt')), false);
+
+    const rootRes = await run({
+      sources: [path.parse(folder).root],
+      target,
+      move: false,
+    });
+    assert.strictEqual(rootRes.failures.length, 1);
+
+    if (process.platform === 'win32') {
+      const shareRootRes = await run({
+        sources: ['\\\\server\\share'],
+        target,
+        move: false,
+      });
+      assert.deepStrictEqual(shareRootRes.failures, [
+        `\\\\server\\share: ${strings.commander.notCopied}`,
+      ]);
+    } else {
+      const backslashFile = write(path.join(source, 'a\\b.txt'), 'ok');
+      const backslashRes = await run({
+        sources: [backslashFile],
+        target,
+        move: false,
+      });
+      assert.deepStrictEqual(backslashRes.failures, []);
+      assert.strictEqual(
+        fs.readFileSync(path.join(target, 'a\\b.txt'), 'utf8'),
+        'ok',
+      );
+    }
+  });
+
+  test('preserves a pre-existing colliding .part file on EEXIST during copyFile and copyLink', async () => {
+    const src = write(path.join(source, 'item.txt'), 'fresh');
+    const takenPart = write(path.join(target, '.taken.part'), 'do-not-delete');
+    const res = await run(
+      { sources: [src], target, move: false },
+      { partOf: () => takenPart },
+    );
+    assert.strictEqual(res.failures.length, 1);
+    assert.strictEqual(fs.readFileSync(takenPart, 'utf8'), 'do-not-delete');
+
+    let tries = 0;
+    const retryRes = await run(
+      { sources: [src], target, move: false },
+      {
+        partOf: (dest) =>
+          ++tries === 1
+            ? takenPart
+            : path.join(path.dirname(dest), '.free-retry.part'),
+      },
+    );
+    assert.deepStrictEqual(retryRes.failures, []);
+    assert.strictEqual(fs.readFileSync(takenPart, 'utf8'), 'do-not-delete');
+    assert.strictEqual(
+      fs.readFileSync(path.join(target, 'item.txt'), 'utf8'),
+      'fresh',
+    );
+
+    const linkTarget = path.join(folder, 'link-dir');
+    fs.mkdirSync(linkTarget);
+    const linkSrc = path.join(source, 'j');
+    const linkDest = path.join(target, 'j');
+    fs.symlinkSync(linkTarget, linkSrc, 'junction');
+    fs.symlinkSync(linkTarget, linkDest, 'junction');
+    const linkRes = await run(
+      { sources: [linkSrc], target, move: false },
+      {
+        answers: [{ answer: 'overwrite', all: false }],
+        partOf: () => takenPart,
+      },
+    );
+    assert.strictEqual(linkRes.failures.length, 1);
+    assert.strictEqual(fs.readFileSync(takenPart, 'utf8'), 'do-not-delete');
+  });
+
+  test('reports non-empty-unrelated rmdir errors during cross-device folder moves while ignoring ENOTEMPTY when children remain', async () => {
+    const dir = path.join(source, 'empty');
+    fs.mkdirSync(dir);
+    const realRmdir = fs.promises.rmdir.bind(fs.promises);
+    vi.spyOn(fs.promises, 'rmdir').mockImplementation(async (candidate) => {
+      if (candidate === dir) {
+        throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+      }
+      return realRmdir(candidate);
+    });
+    const busyRes = await run(
+      { sources: [dir], target, move: true },
+      { rename: crossingDrives },
+    );
+    assert.strictEqual(busyRes.failures.length, 1);
+    assert.match(busyRes.failures[0] ?? '', /busy/i);
+    vi.restoreAllMocks();
+
+    const keptDir = path.join(source, 'partial');
+    fs.mkdirSync(keptDir);
+    write(path.join(keptDir, 'clash.txt'), 'new');
+    fs.mkdirSync(path.join(target, 'partial'));
+    write(path.join(target, 'partial', 'clash.txt'), 'old');
+    const partialRes = await run(
+      { sources: [keptDir], target, move: true },
+      {
+        rename: crossingDrives,
+        answers: [{ answer: 'skip', all: false }],
+      },
+    );
+    assert.deepStrictEqual(partialRes.failures, []);
+    assert.strictEqual(fs.existsSync(keptDir), true);
+  });
 });
