@@ -42,6 +42,10 @@ import {
   surfaceUpdated,
 } from '../../../components/editing/page/surface';
 import {
+  statusOf,
+  utf8ByteLength,
+} from '../../../components/editing/page/status';
+import {
   appTextLook,
   blanksShown,
 } from '../../../components/editing/page/text';
@@ -168,6 +172,7 @@ export function useRawBodyEditor(fontSize: number | undefined) {
     updateRawBody,
     updateUi,
     askBodyFind,
+    setBodyStatus,
     setBodyFindCount,
     heldBodyEditor,
     holdBodyEditor,
@@ -315,6 +320,11 @@ export function useRawBodyEditor(fontSize: number | undefined) {
           place = placeMapped(place, update.changes);
         }
         if (update.docChanged || update.selectionSet) {
+          setBodyStatus({
+            tab,
+            size: utf8ByteLength(update.state.doc.toString()),
+            chips: statusOf(update.state, table),
+          });
           if (
             !settling &&
             surface.scrollDOM.getBoundingClientRect().height > 0
@@ -396,6 +406,11 @@ export function useRawBodyEditor(fontSize: number | undefined) {
       applyFindQuery(surface, query);
     }
     setBodyFindCount(countOf(surface.state));
+    setBodyStatus({
+      tab,
+      size: utf8ByteLength(surface.state.doc.toString()),
+      chips: statusOf(surface.state, table),
+    });
 
     const flushNow = (force = false) => {
       if (!dirty && !force) {
@@ -437,6 +452,7 @@ export function useRawBodyEditor(fontSize: number | undefined) {
       }
       surfaceRef.current = undefined;
       surface.destroy();
+      setBodyStatus(undefined);
     };
   }, [
     tab,
@@ -446,6 +462,7 @@ export function useRawBodyEditor(fontSize: number | undefined) {
     holdBodyEditor,
     rawEditorOf,
     registerBodyFlush,
+    setBodyStatus,
     setBodyFindCount,
     updateRawBody,
     updateUi,

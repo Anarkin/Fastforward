@@ -59,7 +59,7 @@ import {
   colorsOf,
   fieldsKept,
 } from './setup';
-import { statusOf } from './status';
+import { statusOf } from '../../../components/editing/page/status';
 import { useRezoomed } from '../../../lib/page/zoomKeys';
 
 function keptIndent(

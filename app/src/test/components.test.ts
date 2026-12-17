@@ -28,6 +28,7 @@ const componentDoors: Readonly<Record<string, readonly string[]>> = {
     'components/editing/page/rowSteps.ts',
     'components/editing/page/scroll.ts',
     'components/editing/page/selection.ts',
+    'components/editing/page/status.ts',
     'components/editing/page/surface.ts',
     'components/editing/page/text.ts',
     'components/editing/page/textInput.ts',

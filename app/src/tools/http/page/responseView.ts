@@ -12,6 +12,7 @@ import {
 } from '../../../components/viewer/page/pagedFind';
 import type { PagedViewing } from '../../../components/viewer/page/pagedTypes';
 import { columnFocusOf } from '../../../lib/page/columnFocus';
+import type { Size } from '../../../lib/shared/geometry';
 import { useRezoomed } from '../../../lib/page/zoomKeys';
 import {
   effectiveResponseEncoding,
@@ -64,6 +65,14 @@ export function useResponseView(container: RefObject<HTMLElement | null>) {
       ? undefined
       : state.imageZooms.get(state.tab)?.shown,
   );
+  const imageDimensions = useHttp((state) =>
+    state.tab !== undefined &&
+    response !== undefined &&
+    state.imageDimensions?.tab === state.tab &&
+    state.imageDimensions.responseId === response.id
+      ? state.imageDimensions.size
+      : undefined,
+  );
   const imageZoom = useMemo(
     () =>
       persistedImageScale === undefined && shownImageScale === undefined
@@ -92,6 +101,7 @@ export function useResponseView(container: RefObject<HTMLElement | null>) {
     findResponseText,
     setImageZoom,
     setImageShown,
+    setImageDimensions,
     updateUi,
   } = useHttpActions();
 
@@ -189,6 +199,21 @@ export function useResponseView(container: RefObject<HTMLElement | null>) {
       }
     },
     [tab, setImageShown],
+  );
+
+  const responseId = response?.id;
+  const onImageLoadedSize = useCallback(
+    (size: Size) => {
+      if (
+        tab !== undefined &&
+        responseId !== undefined &&
+        size.width > 0 &&
+        size.height > 0
+      ) {
+        setImageDimensions({ tab, responseId, size });
+      }
+    },
+    [tab, responseId, setImageDimensions],
   );
 
   const scale = imageZoom?.scale;
@@ -295,7 +320,9 @@ export function useResponseView(container: RefObject<HTMLElement | null>) {
     place,
     onPlace,
     imageScale: scale,
+    imageDimensions,
     onImageShown,
+    onImageLoadedSize,
     resetImageScale,
     imageControls,
     closeFind,

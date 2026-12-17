@@ -565,6 +565,7 @@ export function createHttpStore(
       },
       askBodyFormat: () =>
         set((state) => ({ bodyFormatAsks: state.bodyFormatAsks + 1 })),
+      setBodyStatus: (bodyStatus) => set({ bodyStatus }),
       setBodyFindCount: (bodyFindCount) => set({ bodyFindCount }),
       heldBodyEditor: (tab) => heldEditors.get(tab),
       holdBodyEditor: (tab, held) => {
@@ -731,6 +732,19 @@ export function createHttpStore(
           return {
             imageZooms: new Map(state.imageZooms).set(tab, { ...prev, shown }),
           };
+        }),
+      setImageDimensions: (next) =>
+        set((state) => {
+          const prev = state.imageDimensions;
+          if (
+            prev?.tab === next?.tab &&
+            prev?.responseId === next?.responseId &&
+            prev?.size.width === next?.size.width &&
+            prev?.size.height === next?.size.height
+          ) {
+            return state;
+          }
+          return { imageDimensions: next };
         }),
     };
 

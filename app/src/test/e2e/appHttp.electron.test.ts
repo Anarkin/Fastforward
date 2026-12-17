@@ -189,6 +189,15 @@ suite('App HTTP', () => {
         previewImg.evaluate((img: HTMLImageElement) => img.naturalWidth === 1),
       'the response PNG preview to load',
     );
+    await waitFor(
+      async () =>
+        (
+          (await page
+            .locator('.http-right-column .column-title .column-status')
+            .textContent()) ?? ''
+        ).includes('1 × 1'),
+      'image dimensions chip in Response status bar',
+    );
 
     await page
       .locator('.http-left-column [role="tab"]', {
@@ -203,6 +212,13 @@ suite('App HTTP', () => {
     const rawContent = page.locator('.http-raw-editor .editor-content');
     await rawContent.click();
     await page.keyboard.type('{"probe":1}');
+    await waitFor(async () => {
+      const text =
+        (await page
+          .locator('.http-left-column .column-title .column-status')
+          .textContent()) ?? '';
+      return /\d+/.test(text) && /Col \d+/.test(text);
+    }, 'Editor-aligned byte size and column chips in Request status bar');
 
     await urlInput.fill(`${baseUrl}/slow`);
     await urlInput.press('Enter');
@@ -345,6 +361,56 @@ suite('App HTTP', () => {
             true,
         ),
       'Ctrl+L focuses request URL bar',
+    );
+    await waitFor(
+      async () =>
+        (await page.locator('.text-cursor').count()) === 1 &&
+        (await page.locator('.http-raw-editor .editor-cursor').count()) === 0,
+      'only the URL input draws a cursor while focused',
+    );
+    const httpLayout = await page.evaluate(() => {
+      const left = document.querySelector('.http-left-column');
+      const right = document.querySelector('.http-right-column');
+      const requestBar = left?.querySelector('.http-request-bar');
+      const leftHead = left?.querySelector('.http-pane-head');
+      const rightHead = right?.querySelector('.http-pane-head');
+      const rightStatus = right?.querySelector('.column-title .column-status');
+      const rightBar = right?.querySelector('.column-title');
+      return {
+        barInLeft: requestBar != null,
+        leftTitle: leftHead?.textContent,
+        rightTitle: rightHead?.textContent,
+        hasStatusInBar:
+          rightStatus != null &&
+          rightBar != null &&
+          (rightStatus.textContent ?? '').includes('200 OK') &&
+          Math.abs(
+            rightStatus.getBoundingClientRect().left -
+              rightBar.getBoundingClientRect().left,
+          ) < 2,
+        headsAligned:
+          leftHead != null &&
+          rightHead != null &&
+          Math.abs(
+            leftHead.getBoundingClientRect().top -
+              rightHead.getBoundingClientRect().top,
+          ) < 1,
+      };
+    });
+    assert.deepStrictEqual(httpLayout, {
+      barInLeft: true,
+      leftTitle: strings.http.tabs.request,
+      rightTitle: strings.http.tabs.response,
+      hasStatusInBar: true,
+      headsAligned: true,
+    });
+    await page.locator('.http-raw-editor .editor-content').click();
+    await waitFor(
+      async () =>
+        (await page
+          .locator('.http-raw-editor .editor-cursor-primary')
+          .count()) === 1 && (await page.locator('.text-cursor').count()) === 0,
+      'only the raw body editor draws a cursor once focused',
     );
 
     await viewerShows(page, '"auth": "Bearer secret-token"');

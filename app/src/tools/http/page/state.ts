@@ -17,6 +17,8 @@ import type {
   PagedStream,
   PagedTextCache,
 } from '../../../components/viewer/page/pagedTypes';
+import type { ChipTexts } from '../../../lib/page/chipTexts';
+import type { Size } from '../../../lib/shared/geometry';
 import type { Search, SearchOptions } from '../../../lib/shared/searchOptions';
 import type {
   AuthConfig,
@@ -53,6 +55,18 @@ interface TabAsk {
   readonly count: number;
 }
 
+interface BodyStatus {
+  readonly tab: string;
+  readonly size: number;
+  readonly chips: ChipTexts;
+}
+
+interface ResponseImageDimensions {
+  readonly tab: string;
+  readonly responseId: number;
+  readonly size: Size;
+}
+
 export interface HttpStoreSource {
   readonly tab: string | undefined;
   readonly session: HttpSessionView | undefined;
@@ -60,6 +74,8 @@ export interface HttpStoreSource {
   readonly caches: ReadonlyMap<string, PagedCache>;
   readonly selections: ReadonlyMap<string, PagedSelection>;
   readonly imageZooms: ReadonlyMap<string, ImageZoom | undefined>;
+  readonly imageDimensions: ResponseImageDimensions | undefined;
+  readonly bodyStatus: BodyStatus | undefined;
   readonly bodyFindCount: FindCount | undefined;
   readonly bodyFindAsks: TabAsk | undefined;
   readonly bodyFormatAsks: number;
@@ -104,6 +120,7 @@ export interface HttpStoreActions {
   readonly setPretty: (pretty: boolean) => void;
   readonly askBodyFind: (replacing?: boolean) => void;
   readonly askBodyFormat: () => void;
+  readonly setBodyStatus: (status: BodyStatus | undefined) => void;
   readonly setBodyFindCount: (count: FindCount | undefined) => void;
   readonly heldBodyEditor: (tab: string) => HeldBodyEditor | undefined;
   readonly holdBodyEditor: (tab: string, held: HeldBodyEditor) => void;
@@ -163,6 +180,9 @@ export interface HttpStoreActions {
   ) => void;
   readonly setImageZoom: (tab: string, zoom: ImageZoom | undefined) => void;
   readonly setImageShown: (tab: string, shown: number) => void;
+  readonly setImageDimensions: (
+    dimensions: ResponseImageDimensions | undefined,
+  ) => void;
 }
 
 export type HttpStoreState = HttpStoreSource & HttpStoreActions;
@@ -174,6 +194,8 @@ export const httpStoreDefaults: HttpStoreSource = {
   caches: new Map(),
   selections: new Map(),
   imageZooms: new Map(),
+  imageDimensions: undefined,
+  bodyStatus: undefined,
   bodyFindCount: undefined,
   bodyFindAsks: undefined,
   bodyFormatAsks: 0,

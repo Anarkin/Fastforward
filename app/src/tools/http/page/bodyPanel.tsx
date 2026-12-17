@@ -1,13 +1,10 @@
 import { EditorFindBar } from '../../../components/editing/page/findBar';
-import { MenuButton } from '../../../lib/page/menu';
 import { Words } from '../../../lib/page/name';
-import { tip } from '../../../lib/page/tips';
 import { Toolbar } from '../../../lib/page/toolbar';
 import { fontZoomed, type ZoomedFont } from '../../../lib/page/zoom';
 import { strings } from '../../../lib/shared/strings';
-import { useShell } from '../../../shell/page/store';
 import { useTabZoom } from '../../../shell/page/tabZoom';
-import { bodyKinds, rawFormats } from '../shared/model';
+import { bodyKinds } from '../shared/model';
 import { KeyValueTable } from './keyValueTable';
 import { MultipartTable } from './multipartTable';
 import { useRawBodyEditor } from './rawBodyView';
@@ -41,15 +38,12 @@ export function BodyPanel() {
   const hasRawText = useHttp(
     (state) => (shownDraft(state)?.rawText ?? '').trim() !== '',
   );
-  const scrolling = useShell((state) => state.scrolling);
   const {
     setBodyKind,
-    setRawFormat,
     clearRawFile,
     setUrlencodedRows,
     setMultipartRows,
     chooseMultipartFile,
-    askBodyFormat,
   } = useHttpActions();
   const zoom = useTabZoom(tab);
 
@@ -78,32 +72,6 @@ export function BodyPanel() {
             </button>
           ))}
         </Toolbar>
-        {body.kind === 'raw' && (
-          <Toolbar>
-            {body.rawFormat === 'json' && (
-              <button
-                type="button"
-                className="nav-button worded"
-                disabled={!hasRawText}
-                {...tip(strings.http.formatJsonTip)}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={askBodyFormat}
-              >
-                {strings.http.formatJson}
-              </button>
-            )}
-            <MenuButton
-              title={strings.common.language}
-              label={strings.http.rawFormats[body.rawFormat]}
-              scrolling={scrolling}
-              items={rawFormats.map((fmt) => ({
-                label: strings.http.rawFormats[fmt],
-                checked: fmt === body.rawFormat,
-                onClick: () => setRawFormat(fmt),
-              }))}
-            />
-          </Toolbar>
-        )}
       </div>
 
       {body.kind === 'none' && (

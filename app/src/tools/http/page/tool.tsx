@@ -11,7 +11,6 @@ import {
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';
 import type { HttpToHost, HttpToWebview } from '../shared/protocol';
 import { httpKeymap } from './keymap';
-import { RequestBar } from './requestBar';
 import { RequestColumn } from './requestColumn';
 import { ResponseColumn } from './responseColumn';
 import {
@@ -219,7 +218,6 @@ function HttpWorkbench() {
       {...{ [focusNameAttribute]: 'workbench' }}
       className="repository http http-workbench"
     >
-      {ready && <RequestBar />}
       <div
         className="columns bars-below http-columns"
         style={{

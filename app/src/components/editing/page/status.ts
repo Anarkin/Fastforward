@@ -3,11 +3,17 @@ import { strings } from '../../../lib/shared/strings';
 import { hinted, type ChipTexts } from '../../../lib/page/chipTexts';
 import { cellWidthsOf, withTabSize } from '../../../lib/page/textWidths';
 import { graphemes } from '../../../lib/page/graphemes';
-import { drawnTabSize } from '../../../components/editing/page/indent';
+import { drawnTabSize } from './indent';
 import { columnsAlong } from '../../../lib/page/columns';
 import { type CellTable } from '../../../lib/page/cellTable';
 
 const countedCharacters = 1_000_000;
+
+const utf8Encoder = new TextEncoder();
+
+export function utf8ByteLength(text: string): number {
+  return utf8Encoder.encode(text).byteLength;
+}
 
 function charactersIn(text: string): number {
   return text.length > countedCharacters

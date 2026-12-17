@@ -26,6 +26,7 @@ import { hinted } from '../../../lib/page/chipTexts';
 import { MenuButton } from '../../../lib/page/menu';
 import { keyPressed } from '../../../lib/page/shortcuts';
 import { labelTip, tip } from '../../../lib/page/tips';
+import { StatusLine } from '../../../lib/page/statusLine';
 import { Toolbar } from '../../../lib/page/toolbar';
 import { ZoomControl } from '../../../lib/page/zoomControl';
 import { useZoomKeys, useZoomWheel } from '../../../lib/page/zoomKeys';
@@ -120,7 +121,9 @@ export function ResponseColumn() {
     place,
     onPlace,
     imageScale,
+    imageDimensions,
     onImageShown,
+    onImageLoadedSize,
     resetImageScale,
     imageControls,
     closeFind,
@@ -291,9 +294,7 @@ export function ResponseColumn() {
           imageControls !== undefined &&
           !(
             document.activeElement instanceof Element &&
-            document.activeElement.closest(
-              '.http-left-column, .http-request-bar',
-            ) !== null
+            document.activeElement.closest('.http-left-column') !== null
           )
         ) {
           imageControls.zoomBy(steps);
@@ -307,9 +308,7 @@ export function ResponseColumn() {
           imageControls !== undefined &&
           !(
             document.activeElement instanceof Element &&
-            document.activeElement.closest(
-              '.http-left-column, .http-request-bar',
-            ) !== null
+            document.activeElement.closest('.http-left-column') !== null
           )
         ) {
           imageControls.resetZoom();
@@ -374,8 +373,75 @@ export function ResponseColumn() {
       }}
     >
       <header className="column-title">
+        <StatusLine
+          announced={sending}
+          empty={!sending && response === undefined}
+        >
+          {sending ? (
+            <Chips chips={[strings.http.sending]} />
+          ) : response !== undefined ? (
+            <Chips
+              chips={[
+                hinted(
+                  strings.http.response.statusChip(
+                    response.status,
+                    response.statusText,
+                  ),
+                  strings.http.response.statusTip,
+                ),
+                hinted(
+                  strings.http.response.durationChip(response.durationMs),
+                  strings.http.response.durationTip,
+                ),
+                hinted(
+                  strings.common.fileSize(response.sizeBytes),
+                  strings.common.sizeHint,
+                ),
+                ...(showsImage && imageDimensions !== undefined
+                  ? [
+                      hinted(
+                        strings.common.dimensions(
+                          imageDimensions.width,
+                          imageDimensions.height,
+                        ),
+                        strings.common.dimensionsHint,
+                      ),
+                    ]
+                  : []),
+              ]}
+            />
+          ) : null}
+        </StatusLine>
         {response !== undefined && rightSection === 'body' && (
           <Toolbar className="column-start viewer-actions">
+            {response.redirects.length > 0 && (
+              <button
+                type="button"
+                className="nav-button worded"
+                {...tip(strings.http.response.redirectBadgeTip)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setRightSection('headers')}
+              >
+                {strings.http.response.redirectBadge(response.redirects.length)}
+              </button>
+            )}
+            {response.canPretty && (
+              <button
+                type="button"
+                className={
+                  response.pretty && mode === 'text'
+                    ? 'nav-button worded toggle active'
+                    : 'nav-button worded toggle'
+                }
+                aria-pressed={response.pretty}
+                disabled={mode !== 'text' || sending}
+                {...labelTip(strings.http.response.prettyTip)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setPretty(!response.pretty)}
+              >
+                {strings.http.response.prettyFace}
+              </button>
+            )}
             <Toolbar role="group" aria-label={strings.viewer.viewAs}>
               {responseModes.map((each) => {
                 const available =
@@ -400,23 +466,6 @@ export function ResponseColumn() {
                 );
               })}
             </Toolbar>
-            {response.canPretty && (
-              <button
-                type="button"
-                className={
-                  response.pretty && mode === 'text'
-                    ? 'nav-button worded toggle active'
-                    : 'nav-button worded toggle'
-                }
-                aria-pressed={response.pretty}
-                disabled={mode !== 'text' || sending}
-                {...labelTip(strings.http.response.prettyTip)}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => setPretty(!response.pretty)}
-              >
-                {strings.http.response.prettyFace}
-              </button>
-            )}
             <div className="viewer-encoding">
               <MenuButton
                 title={strings.encodings.encoding}
@@ -439,58 +488,62 @@ export function ResponseColumn() {
               scrolling={scrolling}
               disabled={mode !== 'text'}
             />
-            <button
-              type="button"
-              className={
-                showWhitespace
-                  ? 'nav-button worded toggle active'
-                  : 'nav-button worded toggle'
-              }
-              aria-pressed={showWhitespace}
-              disabled={mode === 'preview'}
-              {...labelTip(strings.common.showWhitespace)}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() =>
-                changeTextView({ showWhitespace: !showWhitespace })
-              }
-            >
-              {strings.common.whitespaceFace}
-            </button>
-            <button
-              type="button"
-              className={
-                wordWrap
-                  ? 'nav-button worded toggle active'
-                  : 'nav-button worded toggle'
-              }
-              aria-pressed={wordWrap}
-              disabled={mode !== 'text'}
-              {...labelTip(strings.common.wrap)}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => changeTextView({ wordWrap: !wordWrap })}
-            >
-              {strings.common.wrapFace}
-            </button>
-            {response.previewKind === 'image' && (
+            <Toolbar className="viewer-toggles">
               <button
                 type="button"
                 className={
-                  realSize
+                  showWhitespace
                     ? 'nav-button worded toggle active'
                     : 'nav-button worded toggle'
                 }
-                aria-pressed={realSize}
-                disabled={!showsImage}
-                {...labelTip(strings.viewer.realSize)}
+                aria-pressed={showWhitespace}
+                disabled={mode === 'preview'}
+                {...labelTip(strings.common.showWhitespace)}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  updateUi({ imageScroll: undefined });
-                  imageControls?.resetZoom();
-                  changeImageView({ realSize: !realSize });
-                }}
+                onClick={() =>
+                  changeTextView({ showWhitespace: !showWhitespace })
+                }
               >
-                {strings.viewer.realSizeFace}
+                {strings.common.whitespaceFace}
               </button>
+              <button
+                type="button"
+                className={
+                  wordWrap
+                    ? 'nav-button worded toggle active'
+                    : 'nav-button worded toggle'
+                }
+                aria-pressed={wordWrap}
+                disabled={mode !== 'text'}
+                {...labelTip(strings.common.wrap)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => changeTextView({ wordWrap: !wordWrap })}
+              >
+                {strings.common.wrapFace}
+              </button>
+            </Toolbar>
+            {response.previewKind === 'image' && (
+              <Toolbar className="viewer-toggles">
+                <button
+                  type="button"
+                  className={
+                    realSize
+                      ? 'nav-button worded toggle active'
+                      : 'nav-button worded toggle'
+                  }
+                  aria-pressed={realSize}
+                  disabled={!showsImage}
+                  {...labelTip(strings.viewer.realSize)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    updateUi({ imageScroll: undefined });
+                    imageControls?.resetZoom();
+                    changeImageView({ realSize: !realSize });
+                  }}
+                >
+                  {strings.viewer.realSizeFace}
+                </button>
+              </Toolbar>
             )}
           </Toolbar>
         )}
@@ -498,6 +551,10 @@ export function ResponseColumn() {
           <ZoomControl zoom={zoomControl} />
         </Toolbar>
       </header>
+
+      <div className="http-pane-head">
+        <span className="http-pane-title">{strings.http.tabs.response}</span>
+      </div>
 
       <div
         className={
@@ -536,49 +593,6 @@ export function ResponseColumn() {
             {headersLabel}
           </button>
         </Toolbar>
-        <div
-          className="http-response-meta"
-          role={sending ? 'status' : undefined}
-        >
-          {sending ? (
-            <Chips chips={[strings.http.sending]} />
-          ) : response !== undefined ? (
-            <>
-              <Chips
-                chips={[
-                  hinted(
-                    strings.http.response.statusChip(
-                      response.status,
-                      response.statusText,
-                    ),
-                    strings.http.response.statusTip,
-                  ),
-                  hinted(
-                    strings.http.response.durationChip(response.durationMs),
-                    strings.http.response.durationTip,
-                  ),
-                  hinted(
-                    strings.http.response.sizeChip(response.sizeBytes),
-                    strings.http.response.sizeBytesTip(response.sizeBytes),
-                  ),
-                ]}
-              />
-              {response.redirects.length > 0 && (
-                <button
-                  type="button"
-                  className="nav-button worded"
-                  {...tip(strings.http.response.redirectBadgeTip)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => setRightSection('headers')}
-                >
-                  {strings.http.response.redirectBadge(
-                    response.redirects.length,
-                  )}
-                </button>
-              )}
-            </>
-          ) : null}
-        </div>
       </div>
 
       {error !== undefined && (
@@ -619,6 +633,7 @@ export function ResponseColumn() {
                 vector={/svg/i.test(response.contentType)}
                 scale={imageScale}
                 onShown={onImageShown}
+                onLoadedSize={onImageLoadedSize}
                 onResetScale={resetImageScale}
                 onWheelZoom={(steps, pointer) =>
                   imageControls?.zoomBy(steps, pointer)

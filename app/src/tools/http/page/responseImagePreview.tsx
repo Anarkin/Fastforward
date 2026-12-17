@@ -4,6 +4,7 @@ import { viewedKeymap } from '../../../components/viewer/page/keymap';
 import { columnFocusAttribute } from '../../../lib/page/columnFocus';
 import { followDrag } from '../../../lib/page/followDrag';
 import { ImagePane } from '../../../lib/page/images';
+import type { Size } from '../../../lib/shared/geometry';
 import { keyPressed } from '../../../lib/page/shortcuts';
 import { focusNameAttribute } from '../../../lib/page/viewFocus';
 import { useZoomWheel } from '../../../lib/page/zoomKeys';
@@ -17,6 +18,7 @@ export interface ResponseImagePreviewProps {
   readonly vector: boolean;
   readonly scale: number | undefined;
   readonly onShown: (shown: number) => void;
+  readonly onLoadedSize?: (size: Size) => void;
   readonly onResetScale: () => void;
   readonly onWheelZoom: (
     steps: number,
@@ -32,6 +34,7 @@ export function ResponseImagePreview({
   vector,
   scale,
   onShown,
+  onLoadedSize,
   onResetScale,
   onWheelZoom,
 }: ResponseImagePreviewProps) {
@@ -77,8 +80,9 @@ export function ResponseImagePreview({
         const el = scroller.current;
         el?.toggleAttribute('data-pans', overflows(el));
       },
+      ...(onLoadedSize !== undefined && { onLoadedSize }),
     }),
-    [vector, realSize, centerImage, scale, onShown],
+    [vector, realSize, centerImage, scale, onShown, onLoadedSize],
   );
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {

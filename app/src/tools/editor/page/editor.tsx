@@ -1,5 +1,5 @@
 import { Chips } from '../../../lib/page/chips';
-import { sizedStatus } from './status';
+import { sizedStatus } from '../../../components/editing/page/status';
 import { tip } from '../../../lib/page/tips';
 import { useEffect, useRef } from 'react';
 import { useFocusKeeper } from '../../../lib/page/viewFocus';

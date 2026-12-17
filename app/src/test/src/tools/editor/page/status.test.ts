@@ -1,7 +1,10 @@
 import * as assert from 'node:assert';
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { suite, test } from 'vitest';
-import { sizedStatus, statusOf } from '../../../../../tools/editor/page/status';
+import {
+  sizedStatus,
+  statusOf,
+} from '../../../../../components/editing/page/status';
 import { plainCells } from '../../../../../lib/page/cellTable';
 import { indentionOf } from '../../../../../components/editing/page/indent';
 import { Text } from '@codemirror/state';

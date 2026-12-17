@@ -1,18 +1,25 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
+import {
+  sizedStatus,
+  utf8ByteLength,
+} from '../../../components/editing/page/status';
+import { Chips } from '../../../lib/page/chips';
 import { followDrag } from '../../../lib/page/followDrag';
 import { keymap } from '../../../lib/page/keymap';
 import { MenuButton } from '../../../lib/page/menu';
-import { labelTip } from '../../../lib/page/tips';
+import { StatusLine } from '../../../lib/page/statusLine';
+import { labelTip, tip } from '../../../lib/page/tips';
 import { Toolbar } from '../../../lib/page/toolbar';
 import { useZoomWheel } from '../../../lib/page/zoomKeys';
 import { clicked } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
-import { useShell } from '../../../shell/page/store';
+import { useShell, useShellActions } from '../../../shell/page/store';
 import { useTabZoom } from '../../../shell/page/tabZoom';
-import type { KeyValueRow } from '../shared/model';
+import { rawFormats, type KeyValueRow } from '../shared/model';
 import { AuthPanel } from './authPanel';
 import { BodyPanel } from './bodyPanel';
 import { KeyValueTable } from './keyValueTable';
+import { RequestBar } from './requestBar';
 import { shownDraft, shownUiView } from './state';
 import { useHttp, useHttpActions } from './store';
 import { leftSections, type LeftSection } from './tabView';
@@ -123,8 +130,43 @@ export function RequestColumn() {
   const timeoutMs = useHttp(
     (state) => shownDraft(state)?.options.timeoutMs ?? 30_000,
   );
+  const body = useHttp((state) => shownDraft(state)?.body);
+  const rawText = useHttp((state) => shownDraft(state)?.rawText ?? '');
+  const bodyStatus = useHttp((state) =>
+    state.tab !== undefined && state.bodyStatus?.tab === state.tab
+      ? state.bodyStatus
+      : undefined,
+  );
+  const hasRawText = rawText.trim() !== '';
+  const fallbackRawBytes = useMemo(
+    () =>
+      leftSection === 'body' && body?.kind === 'raw' && bodyStatus === undefined
+        ? utf8ByteLength(rawText)
+        : undefined,
+    [leftSection, body?.kind, bodyStatus, rawText],
+  );
+  const rawBytes =
+    leftSection === 'body' && body?.kind === 'raw'
+      ? (() => {
+          const bytes = bodyStatus?.size ?? fallbackRawBytes;
+          return body.rawFile !== undefined && bytes === 0 ? undefined : bytes;
+        })()
+      : undefined;
+  const requestStatus =
+    leftSection === 'body' && body?.kind === 'raw'
+      ? sizedStatus(rawBytes, bodyStatus?.chips)
+      : undefined;
   const scrolling = useShell((state) => state.scrolling);
-  const { setLeftSection, setLeftShare, setOptions } = useHttpActions();
+  const showWhitespace = useShell((state) => state.textView.showWhitespace);
+  const wordWrap = useShell((state) => state.textView.wordWrap);
+  const { changeTextView } = useShellActions();
+  const {
+    setLeftSection,
+    setLeftShare,
+    setOptions,
+    setRawFormat,
+    askBodyFormat,
+  } = useHttpActions();
   const zoom = useTabZoom(tab);
 
   useZoomWheel(
@@ -210,6 +252,9 @@ export function RequestColumn() {
       className="column viewer editor http-left-column search-scope"
     >
       <header className="column-title">
+        <StatusLine empty={requestStatus === undefined}>
+          {requestStatus !== undefined && <Chips chips={requestStatus} />}
+        </StatusLine>
         <Toolbar className="column-start">
           <button
             type="button"
@@ -245,11 +290,75 @@ export function RequestColumn() {
             scrolling={scrolling}
             items={timeoutItems}
           />
+          {leftSection === 'body' && body?.kind === 'raw' && (
+            <>
+              {body.rawFormat === 'json' && (
+                <button
+                  type="button"
+                  className="nav-button worded"
+                  disabled={!hasRawText}
+                  {...tip(strings.http.formatJsonTip)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={askBodyFormat}
+                >
+                  {strings.http.formatJson}
+                </button>
+              )}
+              <MenuButton
+                title={strings.common.language}
+                label={strings.http.rawFormats[body.rawFormat]}
+                scrolling={scrolling}
+                items={rawFormats.map((fmt) => ({
+                  label: strings.http.rawFormats[fmt],
+                  checked: fmt === body.rawFormat,
+                  onClick: () => setRawFormat(fmt),
+                }))}
+              />
+              <Toolbar className="viewer-toggles">
+                <button
+                  type="button"
+                  className={
+                    showWhitespace
+                      ? 'nav-button worded toggle active'
+                      : 'nav-button worded toggle'
+                  }
+                  aria-pressed={showWhitespace}
+                  {...labelTip(strings.common.showWhitespace)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() =>
+                    changeTextView({ showWhitespace: !showWhitespace })
+                  }
+                >
+                  {strings.common.whitespaceFace}
+                </button>
+                <button
+                  type="button"
+                  className={
+                    wordWrap
+                      ? 'nav-button worded toggle active'
+                      : 'nav-button worded toggle'
+                  }
+                  aria-pressed={wordWrap}
+                  {...labelTip(strings.common.wrap)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => changeTextView({ wordWrap: !wordWrap })}
+                >
+                  {strings.common.wrapFace}
+                </button>
+              </Toolbar>
+            </>
+          )}
         </Toolbar>
       </header>
 
+      <div className="http-pane-head">
+        <span className="http-pane-title">{strings.http.tabs.request}</span>
+      </div>
+
+      <RequestBar />
+
       <div className="http-column-bar">
-        <Toolbar role="tablist" aria-label={strings.tools.http}>
+        <Toolbar role="tablist" aria-label={strings.http.tabs.request}>
           {leftSections.map((section) => {
             const active = leftSection === section;
             return (

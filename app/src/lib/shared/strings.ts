@@ -3247,6 +3247,7 @@ export const strings = {
     cancel: 'Cancel',
     sending: 'Sending…',
     tabs: {
+      request: 'Request',
       params: 'Params',
       paramsCount: (count: number) => `Params (${count})`,
       body: 'Body',
@@ -3351,9 +3352,6 @@ export const strings = {
       durationChip: (ms: number) =>
         ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`,
       durationTip: 'Total request time',
-      sizeChip: (bytes: number) => fileSize(bytes),
-      sizeBytesTip: (bytes: number) =>
-        bytes === 1 ? '1 byte' : `${bytes.toLocaleString('en-US')} bytes`,
       redirectBadge: (count: number) =>
         count === 1 ? '1 redirect' : `${count} redirects`,
       redirectBadgeTip: 'Show redirect chain in Headers',

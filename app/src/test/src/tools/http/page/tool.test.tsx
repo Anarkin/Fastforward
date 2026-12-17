@@ -14,7 +14,6 @@ import {
 import type { HttpToHost } from '../../../../../tools/http/shared/protocol';
 import { KeyValueTable } from '../../../../../tools/http/page/keyValueTable';
 import { MultipartTable } from '../../../../../tools/http/page/multipartTable';
-import { RequestBar } from '../../../../../tools/http/page/requestBar';
 import { RequestColumn } from '../../../../../tools/http/page/requestColumn';
 import { ResponseColumn } from '../../../../../tools/http/page/responseColumn';
 import { ResponseImagePreview } from '../../../../../tools/http/page/responseImagePreview';
@@ -158,18 +157,36 @@ suite('HTTP page store and workbench components', () => {
     const html = renderToStaticMarkup(
       <ShellStore.Provider value={shellStore}>
         <HttpStore.Provider value={httpStore}>
-          <RequestBar />
           <RequestColumn />
           <ResponseColumn />
         </HttpStore.Provider>
       </ShellStore.Provider>,
     );
 
+    const doc = new JSDOM(html).window.document;
+    const leftColumn = doc.querySelector('.http-left-column');
+    const rightColumn = doc.querySelector('.http-right-column');
+    assert.ok(leftColumn !== null && rightColumn !== null);
+    assert.strictEqual(
+      leftColumn.querySelector('.http-pane-head .http-pane-title')?.textContent,
+      'Request',
+    );
+    assert.ok(leftColumn.querySelector('.http-request-bar') !== null);
+    assert.strictEqual(
+      rightColumn.querySelector('.http-pane-head')?.textContent,
+      'Response',
+    );
+    const responseStatus = rightColumn.querySelector(
+      '.column-title .column-status',
+    );
+    assert.ok(responseStatus !== null);
+    assert.match(responseStatus.textContent ?? '', /200 OK/);
+    assert.match(responseStatus.textContent ?? '', /128 ms/);
+    assert.match(responseStatus.textContent ?? '', /256/);
+    assert.doesNotMatch(responseStatus.textContent ?? '', /256 B/);
+
     assert.match(html, /POST/);
     assert.match(html, /https:\/\/httpbun\.com\/post\?limit=5/);
-    assert.match(html, /200 OK/);
-    assert.match(html, /128 ms/);
-    assert.match(html, /256 B/);
     assert.match(html, /Redirects followed/);
     assert.match(html, /1\. GET 302 → https:\/\/httpbun\.com\/old/);
     assert.match(html, /application\/json/);
