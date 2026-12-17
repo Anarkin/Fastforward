@@ -1,9 +1,11 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { hasCode } from '../shared/errors';
+import { maxLookedPathLength } from '../shared/partLooks';
 import type { Sentence } from '../shared/sentences';
 import { strings } from '../shared/strings';
 import { fs } from './files';
+import { isAllowedPath, isLocalShare } from './paths';
 import { reasonOf } from './reasons';
 
 function padded(value: number): string {
@@ -34,13 +36,25 @@ const driveAlone = /^[a-z]:$/i;
 const isDrive = (folder: string) =>
   process.platform === 'win32' && driveAlone.test(folder);
 
+const doubleSlashPrefix = /^[\\/]{2}/;
+
 export function isFullFolder(configured: string): boolean {
   const trimmed = configured.trim();
+  if (trimmed === '') {
+    return true;
+  }
+  if (trimmed.includes('\0') || trimmed.length > maxLookedPathLength) {
+    return false;
+  }
+  if (homePrefix.test(trimmed) || isDrive(trimmed)) {
+    return true;
+  }
+  if (doubleSlashPrefix.test(trimmed)) {
+    return isAllowedPath(trimmed, isLocalShare);
+  }
   return (
-    trimmed === '' ||
-    homePrefix.test(trimmed) ||
-    path.isAbsolute(trimmed) ||
-    isDrive(trimmed)
+    path.isAbsolute(trimmed) &&
+    isAllowedPath(path.resolve(trimmed), isLocalShare)
   );
 }
 
@@ -53,11 +67,12 @@ export function resolvedSaveFolder(
   if (trimmed === '' || !isFullFolder(trimmed)) {
     return defaultDownloads();
   }
-  return path.resolve(
+  const resolved = path.resolve(
     isDrive(trimmed)
       ? `${trimmed}\\`
       : trimmed.replace(homePrefix, () => home()),
   );
+  return isAllowedPath(resolved, isLocalShare) ? resolved : defaultDownloads();
 }
 
 async function defaultExists(candidate: string): Promise<boolean> {

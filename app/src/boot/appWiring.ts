@@ -197,6 +197,7 @@ export function buildAppTools({
     gitTool,
     diffTool,
     patterns,
+    viewedFiles,
   });
   const awakeTool = awakeToolOf({
     log,

@@ -13,6 +13,7 @@ import { strings } from '../../../lib/shared/strings';
 const lineFeedSign = strings.symbols.lineFeed;
 
 export const readBudgetBytes = 512 * 1024;
+const maxReadBudgetBytes = 4 * 1024 * 1024;
 
 export interface ReadBudget {
   readonly least: number;
@@ -28,8 +29,8 @@ function enough(
   return (
     rows.length >= count ||
     (budget !== undefined &&
-      rows.length >= budget.least &&
-      bytes >= budget.bytes)
+      ((rows.length >= budget.least && bytes >= budget.bytes) ||
+        (rows.length > 0 && bytes >= maxReadBudgetBytes)))
   );
 }
 

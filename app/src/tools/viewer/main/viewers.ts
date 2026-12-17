@@ -179,10 +179,21 @@ export class Viewers {
     ) {
       return;
     }
+    if (start >= viewing.size || length === 0) {
+      postTool.viewer(page, {
+        type: 'bytes',
+        tab,
+        request,
+        start,
+        data: [],
+      });
+      return;
+    }
+    const boundedLength = Math.min(length, viewing.size - start);
     const { blocks } = viewing;
     try {
       const data = await readingFile(viewing.file, (read) =>
-        blocks.reader(read)(start, length),
+        blocks.reader(read)(start, boundedLength),
       );
       postTool.viewer(page, {
         type: 'bytes',

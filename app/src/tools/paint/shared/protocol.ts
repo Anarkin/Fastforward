@@ -23,7 +23,10 @@ const bytesSchema: Schema<Uint8Array> = {
       value.byteLength > 0 &&
       value.byteLength <= maxImageSize
     ) {
-      return value;
+      return value.byteOffset === 0 &&
+        value.byteLength === value.buffer.byteLength
+        ? value
+        : new Uint8Array(value);
     }
     if (
       value instanceof ArrayBuffer &&

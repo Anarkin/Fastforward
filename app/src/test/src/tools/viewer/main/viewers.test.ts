@@ -179,6 +179,24 @@ suite('Viewer tool viewing a file', () => {
         String(least),
       );
     }
+
+    const hugeLines = path.join(opened, 'huge-lines.txt');
+    const sixtyFourK = 'x'.repeat(65_000);
+    fs.writeFileSync(hugeLines, `${sixtyFourK}\n`.repeat(120));
+    await tool.show(page, { id: '9', tool: 'viewer', root: hugeLines });
+    await send({
+      type: 'readRows',
+      tab: '9',
+      encoding: 'utf-8',
+      request: 99,
+      anchor: 0,
+      exact: true,
+      before: 0,
+      after: 120,
+      least: 120,
+    });
+    const cappedRows = page.of('rows').at(-1)?.rows ?? [];
+    assert.ok(cappedRows.length > 0 && cappedRows.length < 120);
   });
 
   test('says the file viewed could not be read once it is deleted, rather than going on showing what it held', async () => {
@@ -323,6 +341,23 @@ suite('Viewer tool viewing a file', () => {
       });
     }
     assert.strictEqual(page.of('bytes').length, 1);
+
+    const viewingsBefore = page.of('viewing').length;
+    await send({
+      type: 'readBytes',
+      tab: '3',
+      request: 11,
+      start: Number.MAX_SAFE_INTEGER,
+      length: maxBytesAsked,
+    });
+    assert.strictEqual(page.of('viewing').length, viewingsBefore);
+    assert.deepStrictEqual(page.of('bytes').at(-1), {
+      type: 'bytes',
+      tab: '3',
+      request: 11,
+      start: Number.MAX_SAFE_INTEGER,
+      data: [],
+    });
   });
   test('watches a file viewed once when its tab is shown again while it was still starting to view it, as the first watcher was left open until quitting', async () => {
     const twice = path.join(opened, 'twice.txt');

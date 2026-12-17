@@ -94,6 +94,42 @@ suite('Viewer tool serving the files of a tab', () => {
     );
   });
 
+  test('refuses images beside an extracted copy inside viewedFiles even when an ancestor contains a .git folder', async () => {
+    const home = path.join(opened, 'home');
+    const viewedFiles = path.join(home, 'cache', 'viewed-files');
+    const extracted = path.join(viewedFiles, 'entry-1');
+    const sibling = path.join(viewedFiles, 'entry-2');
+    const pictures = path.join(home, 'Pictures');
+    for (const folder of [
+      path.join(home, '.git'),
+      extracted,
+      sibling,
+      pictures,
+    ]) {
+      fs.mkdirSync(folder, { recursive: true });
+    }
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+    const privateImage = path.join(pictures, 'private.png');
+    const siblingImage = path.join(sibling, 'other.png');
+    const localImage = path.join(extracted, 'local.png');
+    for (const image of [privateImage, siblingImage, localImage]) {
+      fs.writeFileSync(image, png);
+    }
+    const { tool, tabs } = viewer({ viewedFiles });
+    tabs.push({
+      id: '3',
+      tool: 'viewer',
+      root: path.join(extracted, 'readme.md'),
+    });
+    for (const target of [privateImage, siblingImage, localImage]) {
+      const response = await tool.file(
+        new URL(`app://app${viewedFileUrl('3', target)}`),
+        null,
+      );
+      assert.strictEqual(response.status, 404, target);
+    }
+  });
+
   test.skipIf(process.platform === 'win32')(
     'serves no image whose real path leaves the folder of the document, as a link beside it named as an image could lead anywhere',
     async () => {

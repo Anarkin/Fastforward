@@ -31,7 +31,7 @@ export const pathAskedSchema = filtered(text(), isPathAsked);
 
 const textSides = ['old', 'new'] as const;
 
-const textRequestSchema = record({
+export const textRequestSchema = record({
   path: pathAskedSchema,
   side: oneOf(textSides),
   blob: text(),

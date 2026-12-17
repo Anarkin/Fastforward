@@ -70,6 +70,33 @@ suite('Save folder and timestamped filenames', () => {
     },
   );
 
+  test('rejects untrusted shares, device paths, drive-relative paths, and NUL bytes as save folders', () => {
+    const unsafe = [
+      '~/bad\0folder',
+      `${path.resolve('/tmp')}\0bad`,
+      ...(process.platform === 'win32'
+        ? [
+            '\\\\attacker.example\\share',
+            '//attacker.example/share',
+            '\\\\.\\C:\\captures',
+            '\\\\?\\C:\\captures',
+            'C:captures',
+          ]
+        : ['//attacker.example/share']),
+    ];
+    for (const candidate of unsafe) {
+      assert.strictEqual(isFullFolder(candidate), false, candidate);
+      assert.strictEqual(
+        resolvedSaveFolder(candidate, () => 'downloads'),
+        'downloads',
+        candidate,
+      );
+    }
+    if (process.platform === 'win32') {
+      assert.strictEqual(isFullFolder('\\\\wsl.localhost\\Ubuntu\\tmp'), true);
+    }
+  });
+
   test('picks the next unused numbered filename when a timestamp already exists', async () => {
     const at = new Date(2026, 11, 10, 23, 36, 0);
     const taken = new Set([

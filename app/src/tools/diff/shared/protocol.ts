@@ -1,6 +1,7 @@
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import type { Sentence } from '../../../lib/shared/sentences';
 import {
+  list,
   oneOf,
   optional,
   tagged,
@@ -10,7 +11,7 @@ import {
 } from '../../../lib/shared/schema';
 import {
   diffSettingVariants,
-  textRequestsSchema,
+  textRequestSchema,
   type TextRequest,
 } from '../../../components/diff/shared/protocol';
 import type { DiffSettings } from '../../../components/diff/shared/settings';
@@ -45,9 +46,14 @@ export interface CompareView {
 
 export type ComparedText = TextRequest & { readonly text: string | undefined };
 
+const diffTextRequestsSchema = list(textRequestSchema, {
+  max: 2,
+  whole: true,
+});
+
 export const diffToHostDecoder = tagged(
   'type',
-  typed('loadTexts', { requests: textRequestsSchema }),
+  typed('loadTexts', { requests: diffTextRequestsSchema }),
   typed('refresh', {}),
   typed('chooseVersion', {
     side: oneOf(comparedSides),

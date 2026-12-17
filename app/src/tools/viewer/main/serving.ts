@@ -47,10 +47,25 @@ async function shownBy(viewed: string, image: string): Promise<boolean> {
   return real !== undefined && isWithin(realRoot, real);
 }
 
+async function isInsideViewedFiles(
+  viewedFiles: string,
+  viewed: string,
+): Promise<boolean> {
+  if (isWithin(viewedFiles, viewed)) {
+    return true;
+  }
+  const [realCopies, realViewed] = await Promise.all([
+    fs.promises.realpath(viewedFiles).catch(() => viewedFiles),
+    fs.promises.realpath(viewed).catch(() => viewed),
+  ]);
+  return isWithin(realCopies, realViewed);
+}
+
 export class Serving {
   constructor(
     private readonly tabs: () => readonly Tab[],
     private readonly copyOf: (tab: Tab) => string | undefined,
+    private readonly viewedFiles?: string,
   ) {}
 
   async file(url: URL, range: string | null): Promise<Response> {
@@ -86,6 +101,8 @@ export class Serving {
       !onSameVolume(asked.file, viewer.root) ||
       (asked.file !== viewer.root &&
         (!markdownFile.test(viewer.root) ||
+          (this.viewedFiles !== undefined &&
+            (await isInsideViewedFiles(this.viewedFiles, viewer.root))) ||
           !(await shownBy(viewer.root, asked.file))))
     ) {
       return notFound();

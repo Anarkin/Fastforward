@@ -58,11 +58,19 @@ export function blockCache(): BlockCache {
     reader: (read) => {
       const into = blocks;
       return async (position, length) => {
-        if (length <= 0) {
+        if (
+          length <= 0 ||
+          !Number.isSafeInteger(position) ||
+          position < 0 ||
+          !Number.isSafeInteger(position + length)
+        ) {
           return Buffer.alloc(0);
         }
         const first = Math.floor(position / blockBytes);
         const last = Math.floor((position + length - 1) / blockBytes);
+        if (!Number.isSafeInteger(last * blockBytes)) {
+          return Buffer.alloc(0);
+        }
         const parts = await Promise.all(
           Array.from({ length: last - first + 1 }, (_, index) =>
             blockAt(into, read, first + index),

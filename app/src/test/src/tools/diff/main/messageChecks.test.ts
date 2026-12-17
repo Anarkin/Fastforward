@@ -5,6 +5,12 @@ import { diffToHostDecoder } from '../../../../../tools/diff/shared/protocol';
 const decode = (json: string) =>
   diffToHostDecoder.decode(JSON.parse(json)) !== undefined;
 
+const textReq = (path: string, side: 'old' | 'new') => ({
+  path,
+  side,
+  blob: '1',
+});
+
 suite('Messages of the page of the diff', () => {
   test('takes as the layout of the diff only one of the layouts it has, as the page is not trusted to save any value into the settings', () => {
     assert.deepStrictEqual(
@@ -16,6 +22,27 @@ suite('Messages of the page of the diff', () => {
         '{"type":"setDiffLayout"}',
       ].map(decode),
       [true, true, false, false, false],
+    );
+  });
+
+  test('caps loadTexts requests to the two compared sides', () => {
+    assert.strictEqual(
+      diffToHostDecoder.decode({
+        type: 'loadTexts',
+        requests: [textReq('a.txt', 'old'), textReq('a.txt', 'new')],
+      }) !== undefined,
+      true,
+    );
+    assert.strictEqual(
+      diffToHostDecoder.decode({
+        type: 'loadTexts',
+        requests: [
+          textReq('1', 'old'),
+          textReq('2', 'new'),
+          textReq('3', 'new'),
+        ],
+      }),
+      undefined,
     );
   });
 });

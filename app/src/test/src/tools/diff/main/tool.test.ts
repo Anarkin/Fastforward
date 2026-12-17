@@ -186,10 +186,23 @@ suite('Diff tool', () => {
       await comparisons.sendTexts(page, [
         { path: 'a.txt', side: 'old', blob: '1' },
         { path: 'a.txt', side: 'new', blob: '2' },
+        { path: 'fake-1', side: 'new', blob: '3' },
+        { path: 'fake-2', side: 'old', blob: '4' },
       ]);
       assert.strictEqual(decodeCalls, 1);
       assert.strictEqual(messages.length, 1);
       assert.strictEqual(hasMessageType('texts'), true);
+      const envelope = messages[0];
+      const inner: unknown =
+        typeof envelope === 'object' && envelope !== null
+          ? Reflect.get(envelope, 'message')
+          : undefined;
+      const sentTexts: unknown =
+        typeof inner === 'object' && inner !== null
+          ? Reflect.get(inner, 'texts')
+          : undefined;
+      assert.ok(Array.isArray(sentTexts));
+      assert.strictEqual(sentTexts.length, 2);
 
       messages.length = 0;
       gate = Promise.withResolvers<void>();

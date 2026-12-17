@@ -19,6 +19,7 @@ export interface ViewerHostDeps {
   readonly gitTool: Pick<GitTool, 'versionCopy' | 'fileHistory'>;
   readonly diffTool: Pick<DiffTool, 'openHistory'>;
   readonly patterns: PatternSearch;
+  readonly viewedFiles: string;
 }
 
 export function viewerToolOf({
@@ -28,6 +29,7 @@ export function viewerToolOf({
   gitTool,
   diffTool,
   patterns,
+  viewedFiles,
 }: ViewerHostDeps): ViewerTool {
   return new ViewerTool({
     copy: (text) => {
@@ -45,5 +47,6 @@ export function viewerToolOf({
     compareHistory: (page, file, rev) => diffTool.openHistory(page, file, rev),
     patterns,
     webReach,
+    viewedFiles,
   });
 }

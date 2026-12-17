@@ -111,7 +111,32 @@ suite('Locking the window down', () => {
       externalUrl('https://example.com/?attach=x'),
       'https://example.com/?attach=x',
     );
+    assert.strictEqual(
+      externalUrl('https://example.com'),
+      'https://example.com/',
+    );
     assert.strictEqual(externalUrl('file:///C:/x.exe'), undefined);
+    assert.strictEqual(
+      externalUrl('mailto:a@example.com,b+tag@example.com?subject=Hi'),
+      'mailto:a@example.com,b+tag@example.com?subject=Hi',
+    );
+    assert.strictEqual(externalUrl('mailto:?subject=Hi'), 'mailto:?subject=Hi');
+    for (const bad of [
+      'mailto:a@example.com" --attach="C:/secret',
+      'mailto:a@example.com --attach=secret',
+      'mailto:a@example.com%3Fattach=secret',
+      'mailto:a@example.com%26attach=secret',
+      'mailto:a@example.com%0D%0Aattach=secret',
+      'mailto:a@example.com%00',
+      'mailto:-flag@example.com',
+      'mailto:a@example.com,-flag@example.com',
+      'mailto:a@example.com%2C-flag@example.com',
+      'mailto://evil.com/a@example.com',
+      'mailto:/flag',
+      'mailto:a@example.com\\secret',
+    ]) {
+      assert.strictEqual(externalUrl(bad), undefined, bad);
+    }
   });
 
   test('lets the window go nowhere but its own page, by a link or a redirect, as a file it serves, such as an SVG, would run as a page of the app', () => {

@@ -372,6 +372,10 @@ suite('Viewer tool', () => {
       'https://example.com/a_b.png',
       'https://xn--bcher-kva.example/x.png',
       'https://example.com/100%25.png',
+      'https://img.shields.io/badge/a%5Bb%5D-blue',
+      'https://img.shields.io/badge/node-%3E=24-blue',
+      "https://example.com/O'Reilly.png",
+      'https://example.com/img?filter%5Ba%5D=1',
     ];
     const utf16Badge = 'https://example.com/utf16.png';
     const versionBadge = 'https://example.com/old.png';
@@ -387,6 +391,12 @@ suite('Viewer tool', () => {
         '![c](https://example.com/a\\_b.png)',
         '![d](https://bücher.example/x.png)',
         '![e](https://example.com/100%.png)',
+        '![f](https://img.shields.io/badge/a[b]-blue)',
+        '![g](https://img.shields.io/badge/node->=24-blue)',
+        "![h](https://example.com/O'Reilly.png)",
+        '![i](https://example.com/img?filter[a]=1)',
+        '[go](https://good.example/go?next=https%3A%2F%2Fattacker.example%2Fleak.png)',
+        '[go2](https://good.example/go?next=https://attacker.example/raw.png)',
         '',
       ].join('\n'),
     );
@@ -430,6 +440,11 @@ suite('Viewer tool', () => {
       webImageUrl('1', other),
       webImageUrl('1', 'https://example.co'),
       webImageUrl('1', 'https://example.com/badge.png'),
+      webImageUrl('1', 'https://example.com/my'),
+      webImageUrl('1', 'https://example.com/badge/python-3.9'),
+      webImageUrl('1', 'https://attacker.example/leak.png'),
+      webImageUrl('1', 'https://attacker.example/raw.png'),
+      webImageUrl('1', 'https://img.shields.io/badge/a%5Bb'),
       webImageUrl('4', badge),
     ]) {
       const denied = await tool.webImage(new URL(url, 'app://app'));

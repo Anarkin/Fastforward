@@ -163,5 +163,25 @@ suite('Paint IPC protocol decoder', () => {
       }),
       undefined,
     );
+    const oversized = new ArrayBuffer(4096);
+    new Uint8Array(oversized).set([20, 255], 32);
+    const subRuns = new Uint8Array(oversized, 32, 2);
+    const decodedFill = paintToHostDecoder.decode({
+      ...sync,
+      objects: [{ ...fill, runs: subRuns }],
+    });
+    assert.strictEqual(decodedFill?.type, 'syncObjects');
+    const firstObject = decodedFill?.objects[0];
+    assert.strictEqual(firstObject?.type, 'fill');
+    assert.strictEqual(firstObject.runs.buffer.byteLength, 2);
+    assert.deepStrictEqual(firstObject.runs, new Uint8Array([20, 255]));
+    const subBytes = new Uint8Array(oversized, 32, 2);
+    const decodedCopy = paintToHostDecoder.decode({
+      type: 'copyImage',
+      tab: 't1',
+      png: subBytes,
+    });
+    assert.strictEqual(decodedCopy?.type, 'copyImage');
+    assert.strictEqual(decodedCopy?.png?.buffer.byteLength, 2);
   });
 });

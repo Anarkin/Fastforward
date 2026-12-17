@@ -240,8 +240,14 @@ export class Comparisons {
       sides.set(side, reading);
       return reading;
     };
+    const bySide = new Map<TextRequest['side'], TextRequest>();
+    for (const request of uniqueTexts(requests)) {
+      if (!bySide.has(request.side)) {
+        bySide.set(request.side, request);
+      }
+    }
     const texts = await Promise.all(
-      uniqueTexts(requests).map(async (request) => ({
+      [...bySide.values()].map(async (request) => ({
         path: request.path,
         side: request.side,
         blob: request.blob,

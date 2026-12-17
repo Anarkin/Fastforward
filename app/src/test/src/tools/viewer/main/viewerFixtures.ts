@@ -39,11 +39,13 @@ export function viewer({
   webReach,
   hiddenParts,
   codePage,
+  viewedFiles,
 }: {
   patterns?: PatternSearch;
   webReach?: Reach;
   hiddenParts?: (file: string) => Promise<readonly boolean[]>;
   codePage?: () => Promise<TextEncoding>;
+  viewedFiles?: string;
 } = {}) {
   const watching: { file: string; changed: () => void }[] = [];
   const places = new Map<string, { place: PdfPlace; file: string }>();
@@ -122,6 +124,7 @@ export function viewer({
     },
     ...(patterns !== undefined && { patterns }),
     ...(webReach !== undefined && { webReach }),
+    ...(viewedFiles !== undefined && { viewedFiles }),
   });
   const page = new ViewerPage();
   const { shell, pages, tabs, notices, versionsSet, tabsOpened } =

@@ -7,13 +7,62 @@ export function opensExternally(url: string): boolean {
 
 const mailFields = ['subject', 'body'];
 
+const unsafeMailChars = /[\s"'\\<>?&#]/;
+
+function hasUnsafeMailChar(value: string): boolean {
+  if (unsafeMailChars.test(value)) {
+    return true;
+  }
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isSafeMailRecipient(recipient: string): boolean {
+  if (
+    recipient === '' ||
+    recipient.startsWith('-') ||
+    recipient.startsWith('/') ||
+    hasUnsafeMailChar(recipient)
+  ) {
+    return false;
+  }
+  try {
+    const decoded = decodeURIComponent(recipient);
+    if (hasUnsafeMailChar(decoded)) {
+      return false;
+    }
+    return decoded
+      .split(',')
+      .every(
+        (part) => part !== '' && !part.startsWith('-') && !part.startsWith('/'),
+      );
+  } catch {
+    return false;
+  }
+}
+
+function isSafeMailPathname(pathname: string): boolean {
+  return pathname === '' || pathname.split(',').every(isSafeMailRecipient);
+}
+
 export function externalUrl(url: string): string | undefined {
   if (!opensExternally(url)) {
     return undefined;
   }
   const parsed = URL.parse(url);
-  if (parsed === null || parsed.protocol !== 'mailto:') {
-    return url;
+  if (parsed === null) {
+    return undefined;
+  }
+  if (parsed.protocol !== 'mailto:') {
+    return parsed.href;
+  }
+  if (parsed.host !== '' || !isSafeMailPathname(parsed.pathname)) {
+    return undefined;
   }
   const kept = [...parsed.searchParams].filter(([name]) =>
     mailFields.includes(name.toLowerCase()),

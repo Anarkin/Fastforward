@@ -8,6 +8,7 @@ import {
   dictionary,
   filtered,
   flag,
+  json,
   keyed,
   kinded,
   list,
@@ -230,6 +231,34 @@ suite('Schemas of what a view keeps', () => {
     const raw = new Uint8Array([1, 2, 3]);
     assert.strictEqual(bytes().decode(raw), raw);
     assert.strictEqual(bytes().decode([1, 2, 3]), undefined);
+    const backing = new ArrayBuffer(1024);
+    new Uint8Array(backing).set([9, 8, 7], 16);
+    const subView = new Uint8Array(backing, 16, 3);
+    const compacted = bytes().decode(subView);
+    assert.deepStrictEqual(compacted, new Uint8Array([9, 8, 7]));
+    assert.strictEqual(compacted?.buffer.byteLength, 3);
+
+    const anyJson = json();
+    assert.deepStrictEqual(
+      anyJson.decode({ ok: [1, 'two', true, null, { nested: false }] }),
+      { ok: [1, 'two', true, null, { nested: false }] },
+    );
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    assert.strictEqual(anyJson.decode(cyclic), undefined);
+    let dag: unknown = [1];
+    for (let depth = 0; depth < 40; depth += 1) {
+      dag = [dag, dag];
+    }
+    assert.strictEqual(anyJson.decode(dag), undefined);
+    const sparse: unknown[] = [];
+    sparse.length = 100;
+    sparse[0] = 1;
+    assert.strictEqual(anyJson.decode(sparse), undefined);
+    assert.strictEqual(anyJson.decode(new Date()), undefined);
+    assert.strictEqual(anyJson.decode(/abc/), undefined);
+    assert.strictEqual(anyJson.decode(new Map()), undefined);
+    assert.strictEqual(anyJson.decode(Number.NaN), undefined);
 
     const atLeastTwo = list(text(), { min: 2, max: 3, whole: true });
     assert.strictEqual(atLeastTwo.decode(['a']), undefined);

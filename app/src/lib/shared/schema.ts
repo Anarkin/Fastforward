@@ -136,14 +136,68 @@ export function shaped<T>(schema: Schema<T>, shape: Shape): Schema<T> {
   return { decode: schema.decode, encode: schema.encode, shape };
 }
 
-const isJson = (value: unknown): value is Json =>
-  value === null ||
-  typeof value === 'string' ||
-  typeof value === 'boolean' ||
-  (typeof value === 'number' && Number.isFinite(value)) ||
-  (isUnknownArray(value)
-    ? value.every(isJson)
-    : isRecord(value) && Object.values(value).every(isJson));
+const maxJsonDepth = 64;
+const maxJsonNodes = 100_000;
+
+function isPlainRecord(
+  value: unknown,
+): value is Readonly<Record<string, unknown>> {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function isJson(value: unknown): value is Json {
+  const seen = new Set<object>();
+  let remaining = maxJsonNodes;
+  const check = (current: unknown, depth: number): boolean => {
+    remaining -= 1;
+    if (remaining < 0 || depth > maxJsonDepth) {
+      return false;
+    }
+    if (
+      current === null ||
+      typeof current === 'string' ||
+      typeof current === 'boolean'
+    ) {
+      return true;
+    }
+    if (typeof current === 'number') {
+      return Number.isFinite(current);
+    }
+    if (isUnknownArray(current)) {
+      if (seen.has(current)) {
+        return false;
+      }
+      seen.add(current);
+      for (let index = 0; index < current.length; index += 1) {
+        if (
+          !Object.hasOwn(current, index) ||
+          !check(current[index], depth + 1)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    }
+    if (isPlainRecord(current)) {
+      if (seen.has(current)) {
+        return false;
+      }
+      seen.add(current);
+      for (const key of Object.keys(current)) {
+        if (!check(current[key], depth + 1)) {
+          return false;
+        }
+      }
+      return true;
+    }
+    return false;
+  };
+  return check(value, 0);
+}
 
 export function json(): Schema<Json> {
   return {
@@ -161,7 +215,15 @@ export function present(): Schema<unknown> {
 
 export function bytes(): Schema<Uint8Array> {
   return {
-    decode: (value) => (value instanceof Uint8Array ? value : undefined),
+    decode: (value) => {
+      if (!(value instanceof Uint8Array)) {
+        return undefined;
+      }
+      return value.byteOffset === 0 &&
+        value.byteLength === value.buffer.byteLength
+        ? value
+        : new Uint8Array(value);
+    },
     encode: () => undefined,
   };
 }

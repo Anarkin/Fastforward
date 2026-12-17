@@ -1,4 +1,3 @@
-import { domainToUnicode } from 'node:url';
 import { byteOrderMarkOf } from '../../../components/encodings/shared/byteOrderMarks';
 import { utf16Order } from '../../../components/encodings/main/encodingDetection';
 import { fs } from '../../../lib/main/files';
@@ -31,7 +30,15 @@ const maxCachedDocuments = 16;
 
 const urlBoundaryBefore = /[^\w+.-]/;
 
-const urlBoundaryAfter = /[\s"'`<>)\]]/;
+const httpsStart = /https:\/\//gi;
+
+const lonePercent = /%(?![0-9a-f]{2})/gi;
+
+const percentHex = /%[0-9a-f]{2}/gi;
+
+const asciiPunctuation = /^[!-/:-@[-`{-~]$/;
+
+const markdownEscape = /\\([!-/:-@[-`{-~])/g;
 
 const notServed = () => new Response(strings.errors.notFound, { status: 404 });
 
@@ -45,48 +52,117 @@ function decodedText(bytes: Buffer): string {
   return new TextDecoder(encoding).decode(bytes);
 }
 
-const encodedBytes = /(?:%[0-9a-f]{2})+/gi;
+const unencodedPathChars = /[|^[\]{}`]/g;
 
-const markdownEscape = /\\([!-/:-@[-`{-~])/g;
-
-function withUnicodeHost(address: string): string {
-  const host = URL.parse(address)?.hostname ?? '';
-  return host === '' ? address : address.replace(host, domainToUnicode(host));
+function normalizeWebUrl(raw: string): string | undefined {
+  const parsed = URL.parse(raw.replace(lonePercent, '%25'));
+  if (parsed === null || parsed.protocol !== 'https:') {
+    return undefined;
+  }
+  const tail = `${parsed.pathname}${parsed.search}${parsed.hash}`
+    .replace(
+      unencodedPathChars,
+      (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+    )
+    .replace(percentHex, (hex) => hex.toUpperCase());
+  return `${parsed.origin}${tail}`;
 }
 
-function plainlyWritten(text: string): string {
-  return text.replace(encodedBytes, (encoded) => {
-    try {
-      return decodeURIComponent(encoded);
-    } catch {
-      return encoded;
+function scanDelimited(
+  text: string,
+  start: number,
+  closing: string,
+  forbidden: string,
+): { readonly value: string; readonly end: number } | undefined {
+  for (let end = start; end < text.length; end += 1) {
+    const char = text[end] ?? '';
+    if (char === closing) {
+      return { value: text.slice(start, end), end: end + 1 };
     }
-  });
-}
-
-function containsUrl(text: string, target: string): boolean {
-  for (
-    let at = text.indexOf(target);
-    at !== -1;
-    at = text.indexOf(target, at + 1)
-  ) {
-    const before = at === 0 ? undefined : text[at - 1];
-    const after =
-      at + target.length >= text.length ? undefined : text[at + target.length];
-    if (
-      (before === undefined || urlBoundaryBefore.test(before)) &&
-      (after === undefined || urlBoundaryAfter.test(after))
-    ) {
-      return true;
+    if (char === '\r' || char === '\n' || forbidden.includes(char)) {
+      return undefined;
     }
   }
-  return false;
+  return undefined;
+}
+
+function isUrlStop(char: string, stopAtAngle: boolean): boolean {
+  const code = char.charCodeAt(0);
+  return code <= 0x20 || code === 0x7f || (stopAtAngle && char === '>');
+}
+
+function scanUnquoted(
+  text: string,
+  start: number,
+  stopAtAngle: boolean,
+): { readonly value: string; readonly end: number } {
+  let parens = 0;
+  let end = start;
+  while (end < text.length) {
+    const char = text[end] ?? '';
+    if (char === '\\' && asciiPunctuation.test(text[end + 1] ?? '')) {
+      end += 2;
+      continue;
+    }
+    if (char === '(') {
+      parens += 1;
+      end += 1;
+      continue;
+    }
+    if (char === ')') {
+      if (parens === 0) {
+        break;
+      }
+      parens -= 1;
+      end += 1;
+      continue;
+    }
+    if (isUrlStop(char, stopAtAngle)) {
+      break;
+    }
+    end += 1;
+  }
+  return { value: text.slice(start, end), end };
+}
+
+function extractedUrls(text: string): ReadonlySet<string> {
+  const urls = new Set<string>();
+  const add = (candidate: string) => {
+    const normalized = normalizeWebUrl(candidate);
+    if (normalized !== undefined) {
+      urls.add(normalized);
+    }
+  };
+  let cursor = 0;
+  for (const match of text.matchAll(httpsStart)) {
+    const start = match.index;
+    if (start < cursor) {
+      continue;
+    }
+    const before = start === 0 ? undefined : text[start - 1];
+    if (before !== undefined && !urlBoundaryBefore.test(before)) {
+      continue;
+    }
+    const delimited =
+      before === '<'
+        ? scanDelimited(text, start, '>', '<')
+        : before === '"' || before === "'"
+          ? scanDelimited(text, start, before, '')
+          : undefined;
+    const scanned = delimited ?? scanUnquoted(text, start, before === '=');
+    cursor = scanned.end;
+    add(scanned.value);
+    if (scanned.value.includes('\\')) {
+      add(scanned.value.replace(markdownEscape, '$1'));
+    }
+  }
+  return urls;
 }
 
 export class MarkdownWebImages {
   private readonly cache = new Map<
     string,
-    { readonly stamp: string; readonly text: string }
+    { readonly stamp: string; readonly urls: ReadonlySet<string> }
   >();
 
   async references(
@@ -97,20 +173,17 @@ export class MarkdownWebImages {
     if (!markdownFile.test(root)) {
       return false;
     }
-    const text = await this.textOf(source);
-    if (text === undefined) {
+    const normalized = normalizeWebUrl(address);
+    if (normalized === undefined) {
       return false;
     }
-    if (containsUrl(text, address)) {
-      return true;
-    }
-    const plain = [address, withUnicodeHost(address)].map(plainlyWritten);
-    return [text, text.replace(markdownEscape, '$1')]
-      .map(plainlyWritten)
-      .some((written) => plain.some((each) => containsUrl(written, each)));
+    const urls = await this.urlsOf(source);
+    return urls !== undefined && urls.has(normalized);
   }
 
-  private async textOf(source: string): Promise<string | undefined> {
+  private async urlsOf(
+    source: string,
+  ): Promise<ReadonlySet<string> | undefined> {
     try {
       const stats = await fs.promises.stat(source);
       if (!stats.isFile() || stats.size > maxPreviewBytes) {
@@ -121,19 +194,20 @@ export class MarkdownWebImages {
       if (kept?.stamp === stamp) {
         this.cache.delete(source);
         this.cache.set(source, kept);
-        return kept.text;
+        return kept.urls;
       }
       const bytes = await fs.promises.readFile(source);
       const text = decodedText(bytes).replace(/&(?:amp|#0*38|#x0*26);/gi, '&');
+      const urls = extractedUrls(text);
       this.cache.delete(source);
-      this.cache.set(source, { stamp, text });
+      this.cache.set(source, { stamp, urls });
       if (this.cache.size > maxCachedDocuments) {
         const oldest = this.cache.keys().next().value;
         if (oldest !== undefined) {
           this.cache.delete(oldest);
         }
       }
-      return text;
+      return urls;
     } catch {
       return undefined;
     }

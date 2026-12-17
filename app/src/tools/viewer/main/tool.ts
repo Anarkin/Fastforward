@@ -64,6 +64,7 @@ export interface ViewerAccess {
   ) => Promise<void>;
   readonly patterns?: PatternSearch;
   readonly webReach?: Reach;
+  readonly viewedFiles?: string;
 }
 
 export class ViewerTool implements Tool {
@@ -114,6 +115,7 @@ export class ViewerTool implements Tool {
     this.serving = new Serving(
       () => this.shell.tabs(),
       (tab) => this.copyFileOf(tab),
+      access.viewedFiles,
     );
   }
 
