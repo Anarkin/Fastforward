@@ -478,6 +478,9 @@ export class AppWindows {
       if (startsAppPage(details)) {
         entry.responsive = true;
         quitGuard.responsive(id, true);
+        if (quitGuard.askedWindow === id) {
+          quitGuard.cancelled();
+        }
         entry.connection = Promise.all([entry.connection, views]).then(
           ([previous, { shell: view }]) => {
             previous?.dispose();

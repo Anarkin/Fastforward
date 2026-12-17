@@ -163,25 +163,22 @@ export class SettingsTool implements Tool {
     this.shown.clear();
   }
 
-  private async change(
-    page: Page,
-    path: string,
-    value: unknown,
-  ): Promise<void> {
+  private change(page: Page, path: string, value: unknown): Promise<void> {
     const known = this.access.userSettings
       .known()
       .find(({ keys }) => pathOf(keys) === path);
     if (known === undefined) {
-      return;
+      return Promise.resolve();
     }
-    const problems = await this.apply([{ keys: known.keys, value }]);
+    const { problems, saving } = this.apply([{ keys: known.keys, value }]);
     if (problems.length > 0) {
       postTool.settings(page, { type: 'refused', path, problems });
     }
+    return saving;
   }
 
-  private async reset(path: string): Promise<void> {
-    await this.apply(
+  private reset(path: string): Promise<void> {
+    return this.apply(
       this.access.userSettings
         .known()
         .filter(
@@ -191,31 +188,37 @@ export class SettingsTool implements Tool {
               JSON.stringify(value) !== JSON.stringify(usual)),
         )
         .map(({ keys, usual }) => ({ keys, value: usual })),
-    );
+    ).saving;
   }
 
-  private async apply(
-    changes: readonly SettingValue[],
-  ): Promise<ListedSettings['problems']> {
+  private apply(changes: readonly SettingValue[]): {
+    readonly problems: ListedSettings['problems'];
+    readonly saving: Promise<void>;
+  } {
     const { userSettings, applied } = this.access;
     if (!userSettings.changeable) {
       this.postAll();
-      return [];
+      return { problems: [], saving: Promise.resolve() };
     }
     const before = userSettings.settings;
-    const { problems, saving } = userSettings.change(changes);
+    const { problems, saving, persisted } = userSettings.change(changes);
     if (problems.length > 0 || changes.length === 0) {
-      return problems;
+      return { problems, saving: Promise.resolve() };
     }
     const after = userSettings.settings;
     applied(before, after);
-    try {
-      await saving;
-    } catch (error) {
-      applied(after, userSettings.settings);
-      throw error;
-    }
-    return [];
+    const done = saving.then(
+      async () => {
+        if (!(await persisted)) {
+          applied(after, userSettings.settings);
+        }
+      },
+      (error: unknown) => {
+        applied(after, userSettings.settings);
+        throw error;
+      },
+    );
+    return { problems: [], saving: done };
   }
 
   private postAll(): void {

@@ -199,4 +199,54 @@ suite('Settings tool', () => {
       removeFolder(folder);
     }
   });
+
+  test('re-applies rolled-back settings when UserSettings.save skips writing a non-object file without throwing, preserves wire order for refused and valid changes, and avoids spurious apply from external writes', async () => {
+    const folder = tempFolder('settings-tool-rollback');
+    try {
+      const file = path.join(folder, 'settings.user.json');
+      const user = new UserSettings(defaultSettings(), file);
+      const applied: (readonly [number, number])[] = [];
+      const tool = new SettingsTool({
+        userSettings: user,
+        applied: (before, after) =>
+          applied.push([before.cursor.width, after.cursor.width]),
+        typing: () => undefined,
+      });
+      const page = new SettingsPage();
+      await tool.show(page, tab);
+      page.types();
+
+      await Promise.all([
+        tool.receive(page, { type: 'change', path: 'cursor.width', value: 99 }),
+        tool.receive(page, { type: 'change', path: 'cursor.width', value: 4 }),
+      ]);
+      assert.deepStrictEqual(page.types(), ['refused', 'listed']);
+      assert.deepStrictEqual(applied, [[2, 4]]);
+
+      applied.length = 0;
+      const changeOne = tool.receive(page, {
+        type: 'change',
+        path: 'cursor.width',
+        value: 6,
+      });
+      const external = user.setIn('git', 'showAllFiles', true);
+      await Promise.all([changeOne, external]);
+      assert.deepStrictEqual(applied, [[4, 6]]);
+
+      applied.length = 0;
+      fs.writeFileSync(file, '[]');
+      await tool.receive(page, {
+        type: 'change',
+        path: 'cursor.width',
+        value: 8,
+      });
+      assert.strictEqual(user.settings.cursor.width, 2);
+      assert.deepStrictEqual(applied, [
+        [6, 8],
+        [8, 2],
+      ]);
+    } finally {
+      removeFolder(folder);
+    }
+  });
 });

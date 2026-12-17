@@ -175,6 +175,7 @@ export const shellToHostDecoder = tagged(
     save: optional(literal(true)),
     discard: optional(literal(true)),
   }),
+  typed('cancelQuit', {}),
   typed('quitApp', {}),
   typed('installTerminalCommand', {}),
   typed('gpu', { drawing: flag() }),

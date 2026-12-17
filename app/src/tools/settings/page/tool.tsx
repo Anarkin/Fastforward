@@ -83,6 +83,7 @@ function SettingsPage() {
   const root = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const tab = useSettings((state) => state.tab);
+  const reveal = useSettings((state) => state.reveal);
   const listed = useSettings((state) => state.listed);
   const query = useSettings((state) => shownView(state).query);
   const options = useSettings((state) => shownView(state).options);
@@ -104,7 +105,7 @@ function SettingsPage() {
     keptFocus,
     () => ready && root.current !== null,
     (focus) => root.current !== null && focusBack(root.current, focus),
-    { key: tab, watch: root },
+    { key: tab === undefined ? undefined : `${tab}:${reveal}`, watch: root },
   );
   useFocusKeeper(root, (focus) => {
     if (ready && restoringFocus.current === undefined) {

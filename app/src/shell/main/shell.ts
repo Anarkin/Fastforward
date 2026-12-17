@@ -551,6 +551,7 @@ export class Shell {
           message.save === true &&
           !(await this.closing.savedAll(page, this.storage.savedTabs))
         ) {
+          host.cancelQuit?.();
           return;
         }
         if (message.discard === true) {
@@ -560,6 +561,9 @@ export class Shell {
         }
         await this.quitWaits();
         host.quit();
+        return;
+      case 'cancelQuit':
+        host.cancelQuit?.();
         return;
       case 'quitApp': {
         const window = this.pages.windowOf(page);

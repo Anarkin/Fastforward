@@ -257,4 +257,97 @@ suite('Settings store', () => {
     state().updateView({ scroll: 4 });
     assert.deepStrictEqual(posted, [{ type: 'typing' }]);
   });
+
+  test('keeps refused values, newly added list items, and list typing across unrelated and concurrent listed updates', () => {
+    const { state, view } = opened([width(2), bookmarks(['/a', '/b'])]);
+    const path = 'tools.commander.bookmarks';
+
+    state().change('cursor.width', 99);
+    state().receive(listed(width(2), bookmarks(['/a', '/b', '/c'])));
+    assert.strictEqual(view().drafts['cursor.width']?.value, 99);
+    state().receive({
+      type: 'refused',
+      path: 'cursor.width',
+      problems: ['too wide'],
+    });
+    assert.deepStrictEqual(view().drafts['cursor.width'], {
+      value: 99,
+      from: 2,
+      refused: ['too wide'],
+    });
+    state().reset('cursor.width');
+
+    state().change(path, ['/x', '/b']);
+    state().draft(path, ['/x', '/b', null]);
+    state().receive(listed(width(2), bookmarks(['/x', '/b'])));
+    assert.deepStrictEqual(view().drafts[path], {
+      value: ['/x', '/b', null],
+      from: ['/x', '/b'],
+    });
+
+    state().change(path, ['/y', '/b']);
+    state().type(`${path}[1]`, '/editing');
+    state().receive(listed(width(3), bookmarks(['/x', '/b'])));
+    assert.strictEqual(view().typed?.text, '/editing');
+    state().receive(listed(width(3), bookmarks(['/y', '/b'])));
+    assert.strictEqual(view().typed?.text, '/editing');
+
+    state().change('cursor.width', 4);
+    state().change('cursor.width', 99);
+    state().receive(listed(width(4), bookmarks(['/y', '/b'])));
+    state().receive(listed(width(4), bookmarks(['/y', '/b', '/unrelated'])));
+    assert.strictEqual(view().drafts['cursor.width']?.value, 99);
+    state().receive({
+      type: 'refused',
+      path: 'cursor.width',
+      problems: ['still too wide'],
+    });
+    assert.deepStrictEqual(view().drafts['cursor.width'], {
+      value: 99,
+      from: 4,
+      refused: ['still too wide'],
+    });
+    state().reset('cursor.width');
+
+    state().change(path, ['/p', '/q']);
+    state().change(path, ['/p']);
+    state().change(path, ['/p', '/q']);
+    state().type(`${path}[0]`, '/still-typing');
+    state().receive(listed(width(4), bookmarks(['/p', '/q'])));
+    state().receive(listed(width(4), bookmarks(['/p'])));
+    assert.strictEqual(view().typed?.text, '/still-typing');
+    state().receive(listed(width(4), bookmarks(['/p', '/q'])));
+    assert.strictEqual(view().typed?.text, '/still-typing');
+    assert.deepStrictEqual(view().drafts, {});
+
+    state().change('cursor.width', 6);
+    state().change('cursor.width', 4);
+    state().change('cursor.width', 99);
+    state().receive(listed(width(4), bookmarks(['/z'])));
+    state().receive(listed(width(6), bookmarks(['/z'])));
+    state().receive(listed(width(4), bookmarks(['/z'])));
+    state().receive({
+      type: 'refused',
+      path: 'cursor.width',
+      problems: ['too wide again'],
+    });
+    assert.deepStrictEqual(view().drafts['cursor.width'], {
+      value: 99,
+      from: 4,
+      refused: ['too wide again'],
+    });
+
+    state().change('cursor.width', 99);
+    state().reset('cursor.width');
+    state().change('cursor.width', 5);
+    state().receive({
+      type: 'refused',
+      path: 'cursor.width',
+      problems: ['stale refusal'],
+    });
+    assert.deepStrictEqual(view().drafts['cursor.width'], {
+      value: 5,
+      from: 4,
+    });
+  });
 });

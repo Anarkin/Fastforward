@@ -10,6 +10,7 @@ import type { ListedSettings, SettingsToHost } from '../shared/protocol';
 import {
   settingsDefaults,
   shownView,
+  type SentChange,
   type SettingsActions,
   type SettingsSource,
   type SettingsState,
@@ -135,6 +136,44 @@ export function createSettingsStore(
             const saved = new Map(
               listed.settings.map(({ path, value }) => [path, plain(value)]),
             );
+            const hasProblems = new Map(
+              listed.settings.map(({ path, problems }) => [
+                path,
+                problems !== undefined,
+              ]),
+            );
+            const nextSent = new Map<string, readonly SentChange[]>();
+            const settled = new Map<string, SentChange>();
+            if (listed.changeable) {
+              for (const [path, queue] of sent) {
+                const head = queue[0];
+                if (head === undefined) {
+                  continue;
+                }
+                const current = saved.get(path);
+                const problematic = hasProblems.get(path) === true;
+                const matched =
+                  (!problematic && same(current, head.value)) ||
+                  !same(current, head.from) ||
+                  (head.hadProblems && !problematic);
+                if (!matched) {
+                  nextSent.set(path, queue);
+                  continue;
+                }
+                settled.set(path, head);
+                const savedJson = json().decode(current);
+                const remaining = queue
+                  .slice(1)
+                  .map((entry) =>
+                    savedJson === undefined
+                      ? entry
+                      : { ...entry, from: savedJson, hadProblems: problematic },
+                  );
+                if (remaining.length > 0) {
+                  nextSent.set(path, remaining);
+                }
+              }
+            }
             const changedSince = (path: string, from: Json) =>
               !same(saved.get(path), from);
             const typedStill = (typed: Typed | undefined) => {
@@ -144,42 +183,77 @@ export function createSettingsStore(
               const path = settingIn(typed.field);
               const from = json().decode(saved.get(path));
               return from === undefined ||
-                (!sent.has(path) && changedSince(path, typed.from))
+                (!settled.has(path) &&
+                  !nextSent.has(path) &&
+                  changedSince(path, typed.from))
                 ? undefined
                 : { ...typed, from };
             };
             changeView((view) => ({
-              ...withoutDrafts(
-                view,
-                (path, { from }) => sent.has(path) || changedSince(path, from),
+              ...view,
+              drafts: Object.fromEntries(
+                Object.entries(view.drafts).flatMap(([path, draft]) => {
+                  if (!listed.changeable && sent.has(path)) {
+                    return [];
+                  }
+                  const savedJson = json().decode(saved.get(path));
+                  if (nextSent.has(path)) {
+                    return [
+                      [
+                        path,
+                        settled.has(path) && savedJson !== undefined
+                          ? { ...draft, from: savedJson }
+                          : draft,
+                      ],
+                    ];
+                  }
+                  const landed = settled.get(path);
+                  if (landed !== undefined) {
+                    return !same(draft.value, landed.value) &&
+                      same(saved.get(path), landed.value) &&
+                      savedJson !== undefined
+                      ? [[path, { ...draft, from: savedJson }]]
+                      : [];
+                  }
+                  return changedSince(path, draft.from) ? [] : [[path, draft]];
+                }),
               ),
               typed: typedStill(view.typed),
             }));
             set((state) => ({
               listed: withKnown(state.listed, listed),
-              sent: settingsDefaults.sent,
+              sent: nextSent,
             }));
             break;
           }
-          case 'refused':
-            changeView((view) => {
-              const draft = view.drafts[message.path];
-              return {
-                ...view,
-                drafts: {
-                  ...view.drafts,
-                  ...(draft !== undefined && {
-                    [message.path]: { ...draft, refused: message.problems },
-                  }),
-                },
-              };
+          case 'refused': {
+            const queue = get().sent.get(message.path);
+            const remaining = queue === undefined ? [] : queue.slice(1);
+            if (remaining.length === 0) {
+              changeView((view) => {
+                const draft = view.drafts[message.path];
+                return {
+                  ...view,
+                  drafts: {
+                    ...view.drafts,
+                    ...(draft !== undefined && {
+                      [message.path]: { ...draft, refused: message.problems },
+                    }),
+                  },
+                };
+              });
+            }
+            set((state) => {
+              const nextSent = new Map(state.sent);
+              if (remaining.length > 0) {
+                nextSent.set(message.path, remaining);
+              } else {
+                nextSent.delete(message.path);
+              }
+              return { sent: nextSent };
             });
-            set((state) => ({
-              sent: new Set(
-                [...state.sent].filter((path) => path !== message.path),
-              ),
-            }));
             break;
+          }
           case 'reveal':
             changeView((view) => ({
               ...view,
@@ -188,7 +262,10 @@ export function createSettingsStore(
               scroll: undefined,
               focus: undefined,
             }));
-            set({ wanted: { field: message.path } });
+            set((state) => ({
+              wanted: { field: message.path },
+              reveal: state.reveal + 1,
+            }));
             break;
           default:
             message satisfies never;
@@ -198,20 +275,35 @@ export function createSettingsStore(
         }
       },
       change: (path, next) => {
+        const raw = json().decode(plain(next));
         const value = json().decode(filled(plain(next)));
         const setting = settingOf(path);
-        if (value === undefined || setting === undefined) {
+        const from = json().decode(plain(setting?.value));
+        if (
+          raw === undefined ||
+          value === undefined ||
+          setting === undefined ||
+          from === undefined
+        ) {
           return;
         }
         if (
           same(value, plain(setting.value)) &&
-          setting.problems === undefined
+          setting.problems === undefined &&
+          !get().sent.has(path)
         ) {
           dropDraft(path);
           return;
         }
-        keepDraft(path, value);
-        set((state) => ({ sent: new Set([...state.sent, path]) }));
+        keepDraft(path, raw);
+        set((state) => {
+          const nextSent = new Map(state.sent);
+          nextSent.set(path, [
+            ...(nextSent.get(path) ?? []),
+            { value, from, hadProblems: setting.problems !== undefined },
+          ]);
+          return { sent: nextSent };
+        });
         post({ type: 'change', path, value });
       },
       draft: (path, next) => {

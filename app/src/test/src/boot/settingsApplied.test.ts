@@ -215,4 +215,26 @@ suite('Applying changed settings', () => {
     applied.reload();
     assert.strictEqual(reloads, 2);
   });
+
+  test('cancels a pending reload timer on stop and ignores later applied, typing, or reload calls', () => {
+    let reloads = 0;
+    const applied = new AppliedSettings(
+      {
+        tell: () => undefined,
+        reload: () => {
+          reloads += 1;
+        },
+      },
+      500,
+    );
+    applied.applied(defaults, changed('fonts.size', '14px'));
+    applied.stop();
+    vi.advanceTimersByTime(5_000);
+    assert.strictEqual(reloads, 0);
+    applied.applied(defaults, changed('fonts.size', '16px'));
+    applied.typing();
+    applied.reload();
+    vi.advanceTimersByTime(5_000);
+    assert.strictEqual(reloads, 0);
+  });
 });

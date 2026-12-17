@@ -185,6 +185,7 @@ async function openProfile(profile: string, log: Log): Promise<ProfileStorage> {
 interface QuitHandles {
   asking: Shell | undefined;
   patterns: PatternSearch | undefined;
+  appliedSettings: AppliedSettings | undefined;
   activeTerminal: { quitEnded(): Promise<void> } | undefined;
   activeCommander:
     { quitEnded(): Promise<void>; changingFiles(): boolean } | undefined;
@@ -215,6 +216,7 @@ function attachAppLifecycle({
     {
       waited: { tools: () => handles.asking?.quitWaits() ?? Promise.resolve() },
       ending: () => {
+        handles.appliedSettings?.stop();
         handles.asking?.quit();
         handles.patterns?.close();
       },
@@ -475,6 +477,7 @@ async function start(
   const handles: QuitHandles = {
     asking: undefined,
     patterns: undefined,
+    appliedSettings: undefined,
     activeTerminal: undefined,
     activeCommander: undefined,
   };
@@ -592,8 +595,12 @@ async function start(
       windows.regroup();
     },
     reload: () => windows.everyWindow.webContents.reloadIgnoringCache(),
-    held: () => handles.activeCommander?.changingFiles() === true,
+    held: () =>
+      handles.activeCommander?.changingFiles() === true ||
+      quitGuard.askedWindow !== undefined ||
+      quitGuard.quits,
   });
+  handles.appliedSettings = appliedSettings;
   const built = buildAppTools({
     log,
     dist,

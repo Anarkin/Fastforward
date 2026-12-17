@@ -141,11 +141,16 @@ export function createShellStore(
         }));
         post(closingOf(confirming, false));
       },
-      cancel: () =>
+      cancel: () => {
+        const { confirming } = get();
         set((state) => ({
           confirming: undefined,
           popups: withPopup(state.popups, 'confirm', false),
-        })),
+        }));
+        if (confirming?.kind === 'quit') {
+          post({ type: 'cancelQuit' });
+        }
+      },
       openWith: () => {
         set((state) => ({
           choosing: undefined,

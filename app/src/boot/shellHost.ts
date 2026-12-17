@@ -3,6 +3,7 @@ import { appFs } from '../lib/main/appFiles';
 import * as path from 'node:path';
 import { app, clipboard, dialog, shell } from 'electron';
 import { brand } from '../lib/shared/brand';
+import { hasCode } from '../lib/shared/errors';
 import { strings } from '../lib/shared/strings';
 import type { ShellHost } from '../shell/main/shell';
 import type { UserSettings } from '../shell/main/userSettings';
@@ -70,9 +71,18 @@ export function shellHostOf({
   let looking: Promise<LocalFileSystem> | undefined;
   return {
     userSettingsFile: async () => {
-      if (!fs.existsSync(userSettingsFile)) {
-        await fs.promises.writeFile(userSettingsFile, '{}\n');
-      }
+      await userSettings.afterSaved(async () => {
+        await fs.promises.mkdir(path.dirname(userSettingsFile), {
+          recursive: true,
+        });
+        try {
+          await fs.promises.writeFile(userSettingsFile, '{}\n', { flag: 'wx' });
+        } catch (error) {
+          if (!hasCode(error, 'EEXIST')) {
+            throw error;
+          }
+        }
+      });
       return userSettingsFile;
     },
     defaultSettingsFile: () => {
@@ -92,6 +102,7 @@ export function shellHostOf({
         () => updates.install(),
       ),
     quit: () => quitGuard.confirmed(),
+    cancelQuit: () => quitGuard.cancelled(),
     quitApp: () => app.quit(),
     quitWithoutGpu: () => {
       dialog.showErrorBox(brand.name, strings.common.noGpu);

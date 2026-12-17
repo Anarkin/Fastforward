@@ -26,6 +26,7 @@ export interface ShellHost extends PathMenuHost {
   checkForUpdates(): void;
   installUpdate(): void;
   quit(): void;
+  cancelQuit?(): void;
   quitApp(): void;
   quitWithoutGpu(): void;
   updateStatus(): UpdateStatus;

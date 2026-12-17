@@ -583,6 +583,63 @@ suite('User settings file', () => {
       tools: { commander: { bookmarks: ['/b'] } },
     });
   });
+
+  test('serializes afterSaved actions with in-flight and subsequent saves', async () => {
+    const user = new UserSettings(defaults, file);
+    const { open } = fs.promises;
+    const reachedOpen = Promise.withResolvers<void>();
+    const releaseSave = Promise.withResolvers<void>();
+    const actionStarted = Promise.withResolvers<void>();
+    const releaseAction = Promise.withResolvers<void>();
+    let held = false;
+    const order: string[] = [];
+    Reflect.set(
+      fs.promises,
+      'open',
+      async (...args: Parameters<typeof open>) => {
+        if (!held && String(args[0]) !== file) {
+          held = true;
+          reachedOpen.resolve();
+          await releaseSave.promise;
+        }
+        return open(...args);
+      },
+    );
+    try {
+      const firstSave = user.setIn('viewer', 'realSize', true).then(() => {
+        order.push('first-save');
+      });
+      await reachedOpen.promise;
+      const ensured = user.afterSaved(async () => {
+        order.push('after-saved-start');
+        assert.strictEqual(fs.existsSync(file), true);
+        actionStarted.resolve();
+        await releaseAction.promise;
+        order.push('after-saved-end');
+      });
+      releaseSave.resolve();
+      await actionStarted.promise;
+      const secondSave = user.setIn('git', 'collapseMerges', false).then(() => {
+        order.push('second-save');
+      });
+      assert.deepStrictEqual(order, ['first-save', 'after-saved-start']);
+      releaseAction.resolve();
+      await Promise.all([firstSave, ensured, secondSave]);
+    } finally {
+      releaseSave.resolve();
+      releaseAction.resolve();
+      Reflect.set(fs.promises, 'open', open);
+    }
+    assert.deepStrictEqual(order, [
+      'first-save',
+      'after-saved-start',
+      'after-saved-end',
+      'second-save',
+    ]);
+    assert.deepStrictEqual(written(), {
+      tools: { viewer: { realSize: true }, git: { collapseMerges: false } },
+    });
+  });
 });
 
 suite('Default settings', () => {

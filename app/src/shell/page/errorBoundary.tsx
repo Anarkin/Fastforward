@@ -59,7 +59,13 @@ export function Crash({
           confirming={asking}
           onConfirm={() => answer(true)}
           onDontSave={() => answer(false)}
-          onCancel={() => setAsking(undefined)}
+          onCancel={() => {
+            const wasQuit = asking.kind === 'quit';
+            setAsking(undefined);
+            if (wasQuit) {
+              post({ type: 'cancelQuit' });
+            }
+          }}
         />
       )}
     </div>

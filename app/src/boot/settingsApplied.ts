@@ -69,6 +69,7 @@ const restBeforeReload = 500;
 
 export class AppliedSettings {
   private reloading: NodeJS.Timeout | undefined;
+  private stopped = false;
 
   constructor(
     private readonly pages: SettingsPages,
@@ -76,6 +77,9 @@ export class AppliedSettings {
   ) {}
 
   applied(before: Settings, after: Settings): void {
+    if (this.stopped) {
+      return;
+    }
     const reloading =
       this.reloading !== undefined || needsReload(before, after);
     this.pages.tell(after, reloading);
@@ -85,12 +89,15 @@ export class AppliedSettings {
   }
 
   typing(): void {
-    if (this.reloading !== undefined) {
+    if (!this.stopped && this.reloading !== undefined) {
       this.reloadAfterRest();
     }
   }
 
   reload(): void {
+    if (this.stopped) {
+      return;
+    }
     if (this.pages.held?.() === true) {
       this.reloadAfterRest();
       return;
@@ -100,9 +107,22 @@ export class AppliedSettings {
     this.pages.reload();
   }
 
+  stop(): void {
+    this.stopped = true;
+    clearTimeout(this.reloading);
+    this.reloading = undefined;
+  }
+
   private reloadAfterRest(): void {
+    if (this.stopped) {
+      return;
+    }
     clearTimeout(this.reloading);
     this.reloading = setTimeout(() => {
+      if (this.stopped) {
+        this.reloading = undefined;
+        return;
+      }
       if (this.pages.held?.() === true) {
         this.reloadAfterRest();
         return;

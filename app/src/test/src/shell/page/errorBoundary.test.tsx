@@ -166,7 +166,8 @@ suite('Error boundary', () => {
             new dom.window.MouseEvent('click', { bubbles: true }),
           );
         });
-      assert.deepStrictEqual(posted, []);
+      assert.deepStrictEqual(posted, [{ type: 'cancelQuit' }]);
+      posted.length = 0;
       await send({ type: 'confirmQuit' });
       await click(strings.confirm.quit);
       assert.strictEqual(dialog(), null);

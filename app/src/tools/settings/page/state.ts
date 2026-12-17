@@ -1,15 +1,23 @@
+import type { Json } from '../../../lib/shared/schema';
 import type { ListedSettings, SettingsToWebview } from '../shared/protocol';
 import { blankView, type SettingsView } from './tabView';
 
 export type Wanted = { readonly field: string } | { readonly section: string };
 
+export interface SentChange {
+  readonly value: Json;
+  readonly from: Json;
+  readonly hadProblems: boolean;
+}
+
 export interface SettingsSource {
   readonly tab: string | undefined;
   readonly listed: ListedSettings | undefined;
   readonly views: ReadonlyMap<string, SettingsView>;
-  readonly sent: ReadonlySet<string>;
+  readonly sent: ReadonlyMap<string, readonly SentChange[]>;
   readonly section: string | undefined;
   readonly wanted: Wanted | undefined;
+  readonly reveal: number;
 }
 
 export interface SettingsActions {
@@ -32,9 +40,10 @@ export const settingsDefaults: SettingsSource = {
   tab: undefined,
   listed: undefined,
   views: new Map(),
-  sent: new Set(),
+  sent: new Map(),
   section: undefined,
   wanted: undefined,
+  reveal: 0,
 };
 
 export function shownView({

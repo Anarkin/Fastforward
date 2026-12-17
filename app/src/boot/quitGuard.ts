@@ -89,6 +89,11 @@ export class QuitGuard {
     then();
   }
 
+  cancelled(): void {
+    this.pending = undefined;
+    this.asked = undefined;
+  }
+
   allow(): void {
     this.allowed = true;
   }
@@ -118,5 +123,8 @@ export class QuitGuard {
 
   forget(window: string): void {
     this.hung.delete(window);
+    if (this.asked === window) {
+      this.cancelled();
+    }
   }
 }

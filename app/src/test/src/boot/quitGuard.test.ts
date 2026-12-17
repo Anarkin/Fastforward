@@ -242,4 +242,29 @@ suite('Quit guard', () => {
     guard.reset();
     assert.strictEqual(cancelled, 2);
   });
+
+  test('clears askedWindow and pending callback when cancelled or when the asked window closes', () => {
+    const { guard, done } = guarded();
+    assert.strictEqual(
+      guard.holds(() => done.push('quit')),
+      true,
+    );
+    assert.strictEqual(guard.askedWindow, '1');
+    guard.cancelled();
+    assert.strictEqual(guard.askedWindow, undefined);
+    guard.confirmed();
+    assert.deepStrictEqual(done, ['asked']);
+
+    assert.strictEqual(
+      guard.holds(() => done.push('quit-2')),
+      true,
+    );
+    assert.strictEqual(guard.askedWindow, '1');
+    guard.forget('2');
+    assert.strictEqual(guard.askedWindow, '1');
+    guard.forget('1');
+    assert.strictEqual(guard.askedWindow, undefined);
+    guard.confirmed();
+    assert.deepStrictEqual(done, ['asked', 'asked']);
+  });
 });

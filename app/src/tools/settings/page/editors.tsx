@@ -324,6 +324,24 @@ function RecordItem({
   );
 }
 
+function firstFieldTarget(prefix: string, shape: Shape): string {
+  if (shape.kind === 'record') {
+    if (isPair(shape)) {
+      return `${prefix}.${sides[0]}`;
+    }
+    const [first] = flatFields(shape);
+    return first === undefined
+      ? prefix
+      : firstFieldTarget(`${prefix}.${first.keys.join('.')}`, first.shape);
+  }
+  if (shape.kind === 'list') {
+    return shape.length !== undefined && shape.length > 0
+      ? firstFieldTarget(`${prefix}[0]`, shape.item)
+      : `${prefix}.add`;
+  }
+  return prefix;
+}
+
 function ListEditor({
   shape,
   value,
@@ -346,10 +364,8 @@ function ListEditor({
     onDraft(withBlank(value, shape));
     if (item.kind === 'record') {
       expand(added, true);
-      want({ field: `${added}.${flatFields(item)[0]?.keys.join('.') ?? ''}` });
-    } else {
-      want({ field: added });
     }
+    want({ field: firstFieldTarget(added, item) });
   };
   return (
     <div className={isInlineList(shape) ? 'setting-items' : 'setting-records'}>
@@ -389,6 +405,7 @@ function ListEditor({
         <button
           type="button"
           className="nav-button worded setting-add"
+          {...{ [focusNameAttribute]: `${field}.add` }}
           disabled={locked}
           onClick={add}
         >

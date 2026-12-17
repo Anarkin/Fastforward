@@ -30,6 +30,7 @@ export interface SettingsChange {
   readonly problems: readonly Sentence[];
   readonly kept?: Sentence;
   readonly saving: Promise<void>;
+  readonly persisted: Promise<boolean>;
 }
 
 export class UserSettings {
@@ -208,33 +209,48 @@ export class UserSettings {
         'value',
       );
       if (plain === undefined) {
-        return { problems, saving: Promise.resolve() };
+        return {
+          problems,
+          saving: Promise.resolve(),
+          persisted: Promise.resolve(true),
+        };
       }
       problems.push(...mergeSettings(this.base, nested(keys, plain)).problems);
     }
     if (changes.length === 0 || problems.length > 0) {
-      return { problems, saving: Promise.resolve() };
+      return {
+        problems,
+        saving: Promise.resolve(),
+        persisted: Promise.resolve(true),
+      };
     }
     const kept = changes
       .map((each) => this.wrongListAt(each))
       .find((each) => each !== undefined);
     if (kept !== undefined) {
-      return { problems: [kept], kept, saving: Promise.resolve() };
+      return {
+        problems: [kept],
+        kept,
+        saving: Promise.resolve(),
+        persisted: Promise.resolve(true),
+      };
     }
     const { broken, issues } = this;
     this.take(this.withSettings(this.written, changes));
     if (broken) {
       this.issues = issues;
     }
-    const saving = broken ? Promise.resolve() : this.save(changes);
+    const saved = broken ? Promise.resolve(true) : this.save(changes);
+    const saving = saved.then(() => undefined);
+    const persisted = saved.catch(() => false);
     this.tell();
-    return { problems, saving };
+    return { problems, saving, persisted };
   }
 
-  private save(changes: readonly SettingValue[]): Promise<void> {
+  private save(changes: readonly SettingValue[]): Promise<boolean> {
     const { file } = this;
     if (file === undefined) {
-      return Promise.resolve();
+      return Promise.resolve(true);
     }
     const token = ++this.saveToken;
     for (const change of changes) {
@@ -248,24 +264,29 @@ export class UserSettings {
         }
       }
     };
-    this.writing = this.writing
+    const saved = this.writing
       .catch(() => undefined)
-      .then(async () => {
+      .then(async (): Promise<boolean> => {
         try {
-          const saved = await writtenOver(file, (latest) =>
+          const ok = await writtenOver(file, (latest) =>
             this.withSettings(latest, changes),
           );
           settled();
-          if (!saved) {
+          if (!ok) {
             this.readAgain();
           }
+          return ok;
         } catch (error) {
           settled();
           this.readAgain();
           throw error;
         }
       });
-    return this.writing;
+    this.writing = saved.then(
+      () => undefined,
+      () => undefined,
+    );
+    return saved;
   }
 
   private withUnsaved(written: JsonObject): JsonObject {
@@ -284,6 +305,12 @@ export class UserSettings {
 
   saved(): Promise<void> {
     return this.writing.catch(() => undefined);
+  }
+
+  afterSaved(action: () => Promise<void>): Promise<void> {
+    const run = this.writing.catch(() => undefined).then(action);
+    this.writing = run.catch(() => undefined);
+    return run;
   }
 
   private withSetting(

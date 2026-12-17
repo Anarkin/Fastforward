@@ -263,6 +263,8 @@ suite('Shell store', () => {
     assert.deepStrictEqual(posted, [
       { type: 'closeTab', tab: '2' },
       { type: 'closeTab', tab: '1' },
+      { type: 'cancelQuit' },
+      { type: 'cancelQuit' },
       { type: 'quit' },
     ]);
   });

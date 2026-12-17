@@ -46,13 +46,16 @@ function wantedPart(
   const field = [
     ...pane.querySelectorAll<HTMLElement>(`[${focusNameAttribute}]`),
   ].find((each) => each.getAttribute(focusNameAttribute) === wanted);
-  return (
-    field ??
-    [...pane.querySelectorAll<HTMLElement>('[data-setting]')]
-      .find((each) => each.dataset.setting === wanted)
-      ?.querySelector<HTMLElement>('input, button') ??
-    undefined
+  if (field !== undefined) {
+    return field;
+  }
+  const row = [...pane.querySelectorAll<HTMLElement>('[data-setting]')].find(
+    (each) => each.dataset.setting === wanted,
   );
+  const editor =
+    row?.querySelector<HTMLElement>('.setting-wide') ??
+    row?.querySelector<HTMLElement>('.setting-value');
+  return editor?.querySelector<HTMLElement>('input, button') ?? undefined;
 }
 
 function reachField(pane: HTMLElement, field: string): boolean {
@@ -119,6 +122,7 @@ export function ListView({
   const pane = useRef<HTMLDivElement>(null);
   const store = useSettingsStore();
   const tab = useSettings((state) => state.tab);
+  const reveal = useSettings((state) => state.reveal);
   const changedOnly = useSettings((state) => shownView(state).changedOnly);
   const searching = useSettings((state) => shownView(state).query !== '');
   const listed = useSettings((state) => state.listed !== undefined);
@@ -139,7 +143,11 @@ export function ListView({
       element.scrollTop = wanted;
       return element.scrollTop >= wanted - 1;
     },
-    { key: tab, watch: pane, beforePaint: true },
+    {
+      key: tab === undefined ? undefined : `${tab}:${reveal}`,
+      watch: pane,
+      beforePaint: true,
+    },
   );
   const wanted = useSettings((state) => state.wanted);
   useLayoutEffect(() => {
@@ -148,11 +156,8 @@ export function ListView({
     }
   });
   useLayoutEffect(() => {
-    if (
-      wanted !== undefined &&
-      pane.current !== null &&
-      reach(pane.current, wanted)
-    ) {
+    if (wanted !== undefined && pane.current !== null && listed) {
+      reach(pane.current, wanted);
       want(undefined);
     }
   });
