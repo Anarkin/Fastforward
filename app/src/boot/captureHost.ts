@@ -72,6 +72,25 @@ interface ShutteringOverlay {
   readonly done: () => void;
 }
 
+function matchingScreenSource(
+  sources: readonly Electron.DesktopCapturerSource[],
+  display: Display,
+): Electron.DesktopCapturerSource | undefined {
+  const byId = sources.find((each) => each.display_id === String(display.id));
+  if (byId !== undefined) {
+    return byId;
+  }
+  if (sources.length === 1) {
+    return sources[0];
+  }
+  const displays = screen.getAllDisplays();
+  const index = displays.findIndex((each) => each.id === display.id);
+  if (index >= 0 && sources.length === displays.length) {
+    return sources[index];
+  }
+  return undefined;
+}
+
 export function captureToolOf({
   log,
   dist,
@@ -225,10 +244,7 @@ export function captureToolOf({
               callback({});
               return;
             }
-            const matched =
-              sources.find(
-                (each) => each.display_id === String(current.display.id),
-              ) ?? sources[0];
+            const matched = matchingScreenSource(sources, current.display);
             if (matched === undefined) {
               callback({});
               return;
@@ -277,11 +293,12 @@ export function captureToolOf({
     });
     overlays.add(overlay);
     overlay.on('close', (event) => {
-      if (shuttingDown || activeOverlay?.window !== overlay) {
+      if (shuttingDown) {
         return;
       }
       if (
-        activeOverlay.recording &&
+        ((activeOverlay?.window === overlay && activeOverlay.recording) ||
+          idleOverlay?.window === overlay) &&
         quitGuard.closing(false, () => app.quit()) === 'held'
       ) {
         event.preventDefault();
@@ -548,9 +565,7 @@ export function captureToolOf({
           height: monitorScreen.height,
         },
       });
-      const matched =
-        sources.find((each) => each.display_id === String(display.id)) ??
-        sources[0];
+      const matched = matchingScreenSource(sources, display);
       if (matched === undefined || matched.thumbnail.isEmpty()) {
         throw new Error(strings.capture.noScreenSource);
       }
@@ -697,6 +712,10 @@ export function captureToolOf({
     onReloadSettings: destroyIdleOverlay,
     onQuit: () => {
       shuttingDown = true;
+      if (ipcListening) {
+        ipcListening = false;
+        ipcMain.off(ipcChannel, onIpc);
+      }
       destroyAllOverlays();
     },
     openOverlay,

@@ -342,6 +342,21 @@ export async function startDesktopRecording(
     video.srcObject = rawStream;
     videoElement = video;
     await video.play();
+    if (video.videoWidth === 0 || video.videoHeight === 0) {
+      await new Promise<void>((resolve) => {
+        if (isAborted() || (video.videoWidth > 0 && video.videoHeight > 0)) {
+          resolve();
+          return;
+        }
+        const done = () => {
+          clearTimeout(timer);
+          video.removeEventListener('loadedmetadata', done);
+          resolve();
+        };
+        const timer = setTimeout(done, 1000);
+        video.addEventListener('loadedmetadata', done, { once: true });
+      });
+    }
     if (isAborted()) {
       cleanupMedia();
       return undefined;

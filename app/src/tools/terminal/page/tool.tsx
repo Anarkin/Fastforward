@@ -28,19 +28,22 @@ import {
   useZoomWheel,
 } from '../../../lib/page/zoomKeys';
 import { useTabZoom } from '../../../shell/page/tabZoom';
+import { noViews, type ToolViews } from '../../../shell/page/toolViews';
 
 export function TerminalTool({
   active,
   post,
   listen,
+  views = noViews,
 }: {
   active: boolean;
   post: (message: TerminalToHost) => void;
   listen: (handler: (message: TerminalToWebview) => void) => () => void;
+  views?: ToolViews;
 }) {
   const screen = useRef<HTMLDivElement>(null);
   const view = useRef<TerminalView>(undefined);
-  const [store] = useState(() => createTerminalStore(post));
+  const [store] = useState(() => createTerminalStore(post, views));
   const shown = useStore(store, (state) => state.shown);
   const settings = useStore(store, (state) => state.settings);
   const folders = useStore(store, (state) => state.folders);
@@ -81,6 +84,8 @@ export function TerminalTool({
     findFor,
     foundFor,
     closeFind,
+    keepTabs,
+    releaseTab,
   } = store.getState();
   const scrolling = useShell((state) => state.scrolling);
   const { copyText: onCopy, setToolItems } = useShellActions();
@@ -101,6 +106,11 @@ export function TerminalTool({
   );
 
   useEffect(() => listen(receive), [listen, receive]);
+  useEffect(() => views.onRelease(releaseTab), [views, releaseTab]);
+  useEffect(() => {
+    window.addEventListener('pagehide', keepTabs);
+    return () => window.removeEventListener('pagehide', keepTabs);
+  }, [keepTabs]);
   useEffect(
     () => listenScreen((message) => view.current?.receive(message)),
     [listenScreen],

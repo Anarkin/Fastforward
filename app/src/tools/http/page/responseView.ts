@@ -267,7 +267,11 @@ export function useResponseView(container: RefObject<HTMLElement | null>) {
   );
 
   const imageControls = useMemo(() => {
-    if (mode !== 'preview' || response?.previewKind !== 'image') {
+    if (
+      rightSection !== 'body' ||
+      mode !== 'preview' ||
+      response?.previewKind !== 'image'
+    ) {
       return undefined;
     }
     return {
@@ -287,6 +291,7 @@ export function useResponseView(container: RefObject<HTMLElement | null>) {
       resetZoom: resetImageScale,
     };
   }, [
+    rightSection,
     mode,
     response?.previewKind,
     imageZoom,

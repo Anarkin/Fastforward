@@ -21,7 +21,7 @@ import { spanAt } from './nodeText';
 import type { Point } from '../../../lib/shared/geometry';
 import { dragged, type Origin } from './pan';
 import type { Panner } from './panner';
-import { droppedSize, fileBox, ghostId, placedSizes } from './placing';
+import { droppedSize, placedBox, placedSizes } from './placing';
 import type { Cell } from './routes';
 import type { Placing, Typing } from './state';
 import { useCanvasActions } from './store';
@@ -188,11 +188,7 @@ export function useBoardPointers({
     }
     const at = cellAt(event, known);
     if (placing !== undefined) {
-      const { id: _id, ...box } = fileBox(
-        ghostId,
-        { ...at, ...placedSizes[placing] },
-        known.unit,
-      );
+      const box = placedBox({ ...at, ...placedSizes[placing] }, known.unit);
       edit(tab, { kind: 'add', node: { type: placing, ...box } });
       place(undefined);
       return;
@@ -236,8 +232,7 @@ export function useBoardPointers({
       return;
     }
     event.preventDefault();
-    const { id: _id, ...box } = fileBox(
-      ghostId,
+    const box = placedBox(
       { ...cellAt(event, known), ...droppedSize },
       known.unit,
     );

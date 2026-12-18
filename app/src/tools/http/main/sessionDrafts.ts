@@ -15,6 +15,11 @@ import {
   type RequestDraft,
   type RequestOptions,
 } from '../shared/model';
+import type {
+  HttpSessionView,
+  RawEditorState,
+  ResponseSummary,
+} from '../shared/protocol';
 import { parseFirstHttpRequest } from './parser';
 import { SendFailure } from './sender';
 
@@ -22,6 +27,63 @@ export type PendingPartFile = {
   readonly file: string;
   readonly fileName: string;
 };
+
+export type TabSession<Response extends { readonly summary: ResponseSummary }> =
+  {
+    draft: RequestDraft;
+    sourceFile: string | undefined;
+    rawEditor: RawEditorState | undefined;
+    inFlight: AbortController | undefined;
+    finding: AbortController | undefined;
+    findingRequest: number | undefined;
+    choosingFile: boolean;
+    settingPretty: boolean;
+    wantedPretty: boolean | undefined;
+    readonly approvedFiles: Set<string>;
+    readonly approvedFileValues: Set<string>;
+    readonly pendingPartFiles: Map<string, PendingPartFile>;
+    error: string | undefined;
+    response: Response | undefined;
+    revisions: number;
+  };
+
+export function createTabSession<
+  Response extends { readonly summary: ResponseSummary },
+>(draft: RequestDraft, sourceFile?: string): TabSession<Response> {
+  const { approvedFiles, approvedFileValues } = seedApprovedFromDraft(draft);
+  return {
+    draft,
+    sourceFile,
+    rawEditor: undefined,
+    inFlight: undefined,
+    finding: undefined,
+    findingRequest: undefined,
+    choosingFile: false,
+    settingPretty: false,
+    wantedPretty: undefined,
+    approvedFiles,
+    approvedFileValues,
+    pendingPartFiles: new Map(),
+    error: undefined,
+    response: undefined,
+    revisions: 0,
+  };
+}
+
+export function sessionViewOf<
+  Response extends { readonly summary: ResponseSummary },
+>(tab: string, session: TabSession<Response>): HttpSessionView {
+  return {
+    tab,
+    draft: session.draft,
+    ...(session.rawEditor !== undefined && { rawEditor: session.rawEditor }),
+    sending: session.inFlight !== undefined,
+    ...(session.error !== undefined && { error: session.error }),
+    ...(session.response !== undefined && {
+      response: session.response.summary,
+    }),
+  };
+}
 
 const charsetAliases: Readonly<Record<string, TextEncoding>> = {
   utf8: 'utf-8',
@@ -202,7 +264,7 @@ export async function loadDraftFromRootFile(
   return seeded;
 }
 
-export function seedApprovedFromDraft(draft: RequestDraft): {
+function seedApprovedFromDraft(draft: RequestDraft): {
   readonly approvedFiles: Set<string>;
   readonly approvedFileValues: Set<string>;
 } {

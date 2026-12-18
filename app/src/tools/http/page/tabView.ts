@@ -86,7 +86,7 @@ export interface HttpUiView {
 export const defaultUiView: HttpUiView = {
   leftSection: 'params',
   rightSection: 'body',
-  leftShare: 0.48,
+  leftShare: 0.5,
   responsePlace: 0,
   responseFinding: false,
   responseQuery: '',

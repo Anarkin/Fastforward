@@ -240,6 +240,9 @@ export function createHttpStore(
         }
         const leaving = get().tab;
         switch (message.type) {
+          case 'settings':
+            set({ closeBrackets: message.closeBrackets });
+            return;
           case 'show': {
             const incomingTab = message.session.tab;
             tabs.showing(incomingTab, leaving);

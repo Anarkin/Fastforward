@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import type { Size } from '../../../lib/shared/geometry';
+import { TabOpener } from '../../../lib/main/tabOpener';
 import { isPaintFile } from '../../../lib/shared/paintFiles';
 import { strings } from '../../../lib/shared/strings';
 import {
@@ -67,7 +68,14 @@ export class PaintTool implements Tool {
   private shell: ShellAccess = unattachedShell;
   private readonly shown = new Map<Page, string>();
   private readonly captures = new Map<string, HeldCapture>();
-  private readonly pendingCaptures: HeldCapture[] = [];
+  private readonly opener = new TabOpener<Page, 'paint', HeldCapture>(
+    'paint',
+    () => this.shell,
+    (tabId) => this.captures.has(tabId),
+    (tabId, entry) => {
+      this.captures.set(tabId, entry);
+    },
+  );
   private readonly sessions = new PaintSessions();
   private readonly revisions = new Map<string, number>();
   private readonly lastVersions = new Map<string, string>();
@@ -193,49 +201,8 @@ export class PaintTool implements Tool {
     return { stem: timestampStem(at), name: timestampFileName('png', at) };
   }
 
-  private async openHeld(page: Page, entry: HeldCapture): Promise<void> {
-    this.pendingCaptures.push(entry);
-    try {
-      await this.shell.open(page, 'paint', [undefined], false);
-      if (this.pendingCaptures.includes(entry)) {
-        const unbound = this.shell
-          .tabs()
-          .findLast(
-            (each) =>
-              each.tool === 'paint' &&
-              each.root === undefined &&
-              !this.captures.has(each.id),
-          );
-        if (unbound !== undefined) {
-          const index = this.pendingCaptures.indexOf(entry);
-          if (index !== -1) {
-            this.pendingCaptures.splice(index, 1);
-          }
-          this.captures.set(unbound.id, entry);
-        }
-      }
-    } finally {
-      const stale = this.pendingCaptures.indexOf(entry);
-      if (stale !== -1) {
-        this.pendingCaptures.splice(stale, 1);
-      }
-    }
-    this.postTabsToAll();
-  }
-
-  private bindPendingCapture(tab: Tab): HeldCapture | undefined {
-    const existing = this.captures.get(tab.id);
-    if (existing !== undefined) {
-      return existing;
-    }
-    if (tab.root !== undefined) {
-      return undefined;
-    }
-    const pending = this.pendingCaptures.shift();
-    if (pending !== undefined) {
-      this.captures.set(tab.id, pending);
-    }
-    return pending;
+  private openHeld(page: Page, entry: HeldCapture): Promise<void> {
+    return this.opener.open(page, undefined, entry, () => this.postTabsToAll());
   }
 
   private captureDisplayPath(capture: HeldCapture): string {
@@ -249,7 +216,7 @@ export class PaintTool implements Tool {
         postTool.paint(other, { type: 'hide' });
       }
     }
-    const capture = this.bindPendingCapture(tab);
+    const capture = this.captures.get(tab.id) ?? this.opener.takeFor(page, tab);
     const file =
       tab.root ??
       (capture === undefined ? undefined : this.captureDisplayPath(capture));
@@ -283,6 +250,7 @@ export class PaintTool implements Tool {
     tabId: string,
     refresh = false,
     fromWatch = false,
+    reset = false,
   ): Promise<void> {
     return postTabPainting({
       access: this.access,
@@ -300,6 +268,7 @@ export class PaintTool implements Tool {
       tabId,
       refresh,
       fromWatch,
+      reset,
     });
   }
 
@@ -349,8 +318,7 @@ export class PaintTool implements Tool {
     }
   }
 
-  preload(_page: Page, tab: Tab): Promise<void> {
-    this.bindPendingCapture(tab);
+  preload(): Promise<void> {
     return Promise.resolve();
   }
 
@@ -406,10 +374,11 @@ export class PaintTool implements Tool {
       }
       return;
     }
-    if (
-      !this.shell.holds(page, message.tab) ||
-      this.paintTabOf(message.tab) === undefined
-    ) {
+    const held =
+      this.shell.holds(page, message.tab) ||
+      (message.type === 'syncObjects' &&
+        this.shell.releasing?.(page, message.tab) === true);
+    if (!held || this.paintTabOf(message.tab) === undefined) {
       return;
     }
     switch (message.type) {
@@ -419,6 +388,18 @@ export class PaintTool implements Tool {
         );
         return;
       case 'syncObjects': {
+        if (!this.sessions.withinRunBudget(message.tab, message.objects)) {
+          this.shell.notice(page, {
+            level: 'error',
+            message: strings.paint.limitReached,
+          });
+          if (this.shell.holds(page, message.tab)) {
+            await this.inTurn(message.tab, () =>
+              this.postPainting(page, message.tab, false, false, true),
+            );
+          }
+          return;
+        }
         const dirtyBefore = this.sessions.isDirty(message.tab);
         const session = this.sessions.ensure(message.tab);
         if (
@@ -667,7 +648,7 @@ export class PaintTool implements Tool {
   names(tabs: readonly Tab[]): ReadonlyMap<string, TabName> {
     const shown = new Map<string, TabName>();
     for (const tab of tabs) {
-      const capture = this.bindPendingCapture(tab);
+      const capture = this.captures.get(tab.id);
       if (capture !== undefined) {
         shown.set(tab.id, { name: capture.name, unsaved: true });
       } else if (tab.root !== undefined) {
@@ -686,7 +667,7 @@ export class PaintTool implements Tool {
       this.inTurn(tab.id, () => saveUnsavedNow(this.saveHost(), page, tab.id)),
     discardAll: () => {
       this.captures.clear();
-      this.pendingCaptures.length = 0;
+      this.opener.clear();
       this.sessions.clear();
     },
     discard: (tab) => {
@@ -754,7 +735,7 @@ export class PaintTool implements Tool {
   quit(): void {
     this.shown.clear();
     this.captures.clear();
-    this.pendingCaptures.length = 0;
+    this.opener.clear();
     this.sessions.clear();
     this.servedBases.clear();
     this.revisions.clear();

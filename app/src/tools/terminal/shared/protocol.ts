@@ -63,6 +63,7 @@ export type TerminalToWebview =
     }
   | { readonly type: 'show'; readonly tab: string }
   | { readonly type: 'hide' }
+  | { readonly type: 'closed'; readonly tab: string }
   | {
       readonly type: 'screen';
       readonly tab: string;

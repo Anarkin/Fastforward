@@ -573,4 +573,53 @@ suite('HTTP main-process request runner', () => {
       );
     }
   });
+
+  test('strips mixed-case sensitiveHeaders on cross-origin redirects and trims whitespace-only multipart file contentType', async () => {
+    const redirected = await sendHttpRequest({
+      request: {
+        method: 'GET',
+        url: `http://127.0.0.1:${portA}/cross-origin`,
+        headers: [
+          { name: 'X-Api-Key', value: 'secret-token' },
+          { name: 'X-Keep', value: 'visible' },
+        ],
+        sensitiveHeaders: ['X-Api-Key'],
+        body: { kind: 'none' },
+        options: defaultOptions,
+      },
+      signal: new AbortController().signal,
+    });
+    const landed = parseRecord(redirected.body);
+    assert.ok(isRecord(landed.headers));
+    assert.strictEqual(landed.headers['x-api-key'], undefined);
+    assert.strictEqual(landed.headers['x-keep'], 'visible');
+
+    const uploaded = path.join(folder, 'allowed', 'payload.txt');
+    const multipart = await sendHttpRequest({
+      request: {
+        method: 'POST',
+        url: `http://127.0.0.1:${portA}/echo`,
+        headers: [],
+        body: {
+          kind: 'multipart',
+          parts: [
+            {
+              kind: 'file',
+              name: 'doc',
+              value: uploaded,
+              fileName: 'payload.txt',
+              contentType: '   ',
+            },
+          ],
+        },
+        options: defaultOptions,
+      },
+      signal: new AbortController().signal,
+      uploadPolicy: { approvedFiles: new Set([uploaded]) },
+    });
+    const echoed = parseRecord(multipart.body);
+    assert.ok(typeof echoed.body === 'string');
+    assert.ok(echoed.body.includes('Content-Type: text/plain\r\n'));
+    assert.ok(!echoed.body.includes('Content-Type:    \r\n'));
+  });
 });

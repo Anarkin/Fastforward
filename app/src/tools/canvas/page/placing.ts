@@ -1,11 +1,12 @@
-import type {
-  Board,
-  BoardEdge,
-  BoardNode,
-  NodeSide,
-  WhichEnd,
+import {
+  farthestPlace,
+  type Board,
+  type BoardEdge,
+  type BoardNode,
+  type NodeSide,
+  type WhichEnd,
 } from '../shared/board';
-import type { NodeBox } from '../shared/protocol';
+import type { NodeBox, PlacedBox } from '../shared/protocol';
 import { boxOf, type GridBox, type Unit } from './grid';
 import { leastHandled, type Sides } from './hits';
 import type { Cell } from './routes';
@@ -76,13 +77,28 @@ export function resizedBy(
   };
 }
 
+const clampPlace = (value: number) =>
+  Math.max(-farthestPlace, Math.min(farthestPlace, Math.round(value)));
+
+const clampSize = (value: number) =>
+  Math.max(1, Math.min(farthestPlace, Math.round(value)));
+
 export function fileBox(id: string, box: GridBox, unit: Unit): NodeBox {
   return {
     id,
-    x: box.column * unit.width,
-    y: box.row * unit.height,
-    width: box.columns * unit.width,
-    height: box.rows * unit.height,
+    x: Math.round(box.column * unit.width),
+    y: Math.round(box.row * unit.height),
+    width: Math.round(box.columns * unit.width),
+    height: Math.round(box.rows * unit.height),
+  };
+}
+
+export function placedBox(box: GridBox, unit: Unit): PlacedBox {
+  return {
+    x: clampPlace(box.column * unit.width),
+    y: clampPlace(box.row * unit.height),
+    width: clampSize(box.columns * unit.width),
+    height: clampSize(box.rows * unit.height),
   };
 }
 

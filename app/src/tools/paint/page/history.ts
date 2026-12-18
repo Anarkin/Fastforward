@@ -83,6 +83,14 @@ export function replacePresent(
   };
 }
 
+export function breakMerge(history: HistoryState): HistoryState {
+  if (history.present.merges === undefined) {
+    return history;
+  }
+  const { merges: _merges, ...present } = history.present;
+  return { ...history, present };
+}
+
 export function undoHistory(history: HistoryState): HistoryState {
   if (history.past.length === 0) {
     return history;

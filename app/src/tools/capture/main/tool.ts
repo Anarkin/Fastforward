@@ -183,7 +183,7 @@ export class CaptureTool implements BackgroundTool {
   }
 
   async trigger(): Promise<void> {
-    if (this.stopped) {
+    if (this.stopped || this.leaving) {
       return;
     }
     const current = this.active;
@@ -227,7 +227,7 @@ export class CaptureTool implements BackgroundTool {
           }
         },
       });
-      if (this.stopped) {
+      if (this.stopped || this.leaving) {
         opened.overlay.close();
         return;
       }
@@ -274,7 +274,12 @@ export class CaptureTool implements BackgroundTool {
     viewport: Size,
   ): Promise<void> {
     const current = this.active;
-    if (current?.id !== id || current.kind !== 'selecting') {
+    if (
+      this.stopped ||
+      this.leaving ||
+      current?.id !== id ||
+      current.kind !== 'selecting'
+    ) {
       return;
     }
     this.active = { kind: 'finalizing', id, overlay: current.overlay };
@@ -311,11 +316,14 @@ export class CaptureTool implements BackgroundTool {
         return;
       }
       release();
-      if (this.stopped) {
+      if (this.stopped || this.leaving) {
         current.overlay.close();
         return;
       }
-      void finishOverlay();
+      void finishOverlay().catch((error: unknown) => {
+        current.overlay.close();
+        this.access.log.warn(strings.log.captureFailed(messageOf(error)));
+      });
       return;
     }
     let pngBytes: Uint8Array;
@@ -332,7 +340,7 @@ export class CaptureTool implements BackgroundTool {
       });
       return;
     }
-    if (this.stopped) {
+    if (this.stopped || this.leaving) {
       release();
       current.overlay.close();
       return;
@@ -341,26 +349,52 @@ export class CaptureTool implements BackgroundTool {
     try {
       await finishOverlay();
       stillActive = this.active?.id === id;
+    } catch (error) {
+      current.overlay.close();
+      const reason = messageOf(error);
+      this.access.log.warn(strings.log.captureFailed(reason));
+      if (!this.stopped && !this.leaving) {
+        this.shell.notice({
+          level: 'error',
+          message: strings.capture.couldNotCapture(reason),
+        });
+      }
+      return;
     } finally {
       release();
     }
-    if (this.stopped || !stillActive) {
+    if (this.stopped || this.leaving || !stillActive) {
       return;
     }
-    await this.access.focusApp();
-    if (this.stopped) {
-      return;
+    try {
+      await this.access.focusApp();
+      if (this.stopped || this.leaving) {
+        return;
+      }
+      await this.access.openInPaint(pngBytes);
+    } catch (error) {
+      const reason = messageOf(error);
+      this.access.log.warn(strings.log.captureFailed(reason));
+      if (!this.stopped && !this.leaving) {
+        this.shell.notice({
+          level: 'error',
+          message: strings.capture.couldNotCapture(reason),
+        });
+      }
     }
-    await this.access.openInPaint(pngBytes);
   }
 
   private handleStartVideo(id: number, rect: Box): void {
     const current = this.active;
-    if (current?.id !== id || current.kind !== 'selecting') {
+    if (
+      this.stopped ||
+      this.leaving ||
+      current?.id !== id ||
+      current.kind !== 'selecting'
+    ) {
       return;
     }
     const startedAt = (this.access.now ?? (() => new Date()))();
-    this.leaving = false;
     this.active = {
       kind: 'recording',
       id,
@@ -494,11 +528,22 @@ export class CaptureTool implements BackgroundTool {
         message: strings.capture.videoEndedEarly(recording.endedBy),
       });
     }
-    await this.access.focusApp();
-    if (this.stopped || this.leaving) {
-      return;
+    try {
+      await this.access.focusApp();
+      if (this.stopped || this.leaving) {
+        return;
+      }
+      await this.shell.openView?.(file);
+    } catch (error) {
+      const reason = messageOf(error);
+      this.access.log.warn(strings.log.captureFailed(reason));
+      if (!this.stopped && !this.leaving) {
+        this.shell.notice({
+          level: 'error',
+          message: strings.capture.couldNotCapture(reason),
+        });
+      }
     }
-    await this.shell.openView?.(file);
   }
 
   private handleVideoFailed(id: number, reason: string): void {

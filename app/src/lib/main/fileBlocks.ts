@@ -1,14 +1,35 @@
 import { fs } from './files';
+import { isDevicePath } from './paths';
 
 export const blockBytes = 64 * 1024;
 
 export type ReadBytes = (position: number, length: number) => Promise<Buffer>;
 
+const openReadOnlyFlags =
+  fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0);
+
+async function openRegularFile(file: string) {
+  if (isDevicePath(file)) {
+    throw Object.assign(new Error('Not a file'), { code: 'EINVAL' });
+  }
+  const handle = await fs.promises.open(file, openReadOnlyFlags);
+  try {
+    const stats = await handle.stat({ bigint: true });
+    if (!stats.isFile()) {
+      throw new Error('Not a file');
+    }
+    return { handle, stats };
+  } catch (error) {
+    await handle.close().catch(() => undefined);
+    throw error;
+  }
+}
+
 export async function readingFile<T>(
   file: string,
   withRead: (read: ReadBytes) => Promise<T>,
 ): Promise<T> {
-  const handle = await fs.promises.open(file, 'r');
+  const { handle } = await openRegularFile(file);
   try {
     return await withRead(async (position, length) => {
       const buffer = Buffer.alloc(length);
@@ -27,12 +48,8 @@ export async function readWithinLimit(
   | { readonly bytes: Buffer; readonly tooLarge?: undefined }
   | { readonly bytes?: undefined; readonly tooLarge: number }
 > {
-  const handle = await fs.promises.open(file, 'r');
+  const { handle, stats } = await openRegularFile(file);
   try {
-    const stats = await handle.stat({ bigint: true });
-    if (!stats.isFile()) {
-      throw new Error('Not a file');
-    }
     if (stats.size > BigInt(limit)) {
       return { tooLarge: Number(stats.size) };
     }

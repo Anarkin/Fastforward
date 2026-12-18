@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import type { PagedToHost } from '../../../components/viewer/shared/protocol';
 import type { PatternSearch } from '../../../lib/main/patternSearch';
+import { TabOpener } from '../../../lib/main/tabOpener';
 import { isHttpFile } from '../../../lib/shared/httpFiles';
 import { isRecord } from '../../../lib/shared/objects';
 import { strings } from '../../../lib/shared/strings';
@@ -25,9 +26,7 @@ import {
   decodeHttpToHost,
   isPagedMessage,
   viewVersion,
-  type HttpSessionView,
   type HttpToWebview,
-  type RawEditorState,
 } from '../shared/protocol';
 import { formatPrettyBytes } from './formatting';
 import { parseHttpAtCursor } from './parser';
@@ -40,13 +39,14 @@ import {
 } from './responseRecords';
 import { SendFailure, type HttpSender } from './sender';
 import {
+  createTabSession,
   draftExceedsBudget,
   encodingFromContentType,
   formatSendFailure,
   loadDraftFromRootFile,
   sanitizeIncomingDraft,
-  seedApprovedFromDraft,
-  type PendingPartFile,
+  sessionViewOf,
+  type TabSession as GenericTabSession,
 } from './sessionDrafts';
 import { resolveRequest, resolveText } from './variables';
 
@@ -58,32 +58,17 @@ export interface HttpAccess {
   readonly readFile?: (file: string) => Promise<string>;
   readonly codePage?: () => Promise<TextEncoding>;
   readonly defaultOptions?: () => RequestOptions;
+  readonly closeBrackets?: () => boolean;
   readonly patterns?: PatternSearch;
   readonly post?: (page: Page, message: HttpToWebview) => void;
 }
 
-type PendingOpen = {
+type SeededOpen = {
   readonly draft: RequestDraft;
   readonly sourceFile?: string;
 };
 
-type TabSession = {
-  draft: RequestDraft;
-  sourceFile: string | undefined;
-  rawEditor: RawEditorState | undefined;
-  inFlight: AbortController | undefined;
-  finding: AbortController | undefined;
-  findingRequest: number | undefined;
-  choosingFile: boolean;
-  settingPretty: boolean;
-  wantedPretty: boolean | undefined;
-  readonly approvedFiles: Set<string>;
-  readonly approvedFileValues: Set<string>;
-  readonly pendingPartFiles: Map<string, PendingPartFile>;
-  error: string | undefined;
-  response: StoredResponse | undefined;
-  revisions: number;
-};
+type TabSession = GenericTabSession<StoredResponse>;
 
 export class HttpTool implements Tool {
   readonly viewVersion = viewVersion;
@@ -94,7 +79,14 @@ export class HttpTool implements Tool {
     string,
     Promise<TabSession | undefined>
   >();
-  private readonly pendingOpenDrafts: PendingOpen[] = [];
+  private readonly opener = new TabOpener<Page, 'http', SeededOpen>(
+    'http',
+    () => this.shell,
+    (tabId) => this.sessions.has(tabId),
+    (tabId, { draft, sourceFile }) => {
+      this.createSession(tabId, draft, sourceFile);
+    },
+  );
 
   constructor(private readonly access: HttpAccess) {}
 
@@ -102,7 +94,16 @@ export class HttpTool implements Tool {
     this.shell = shell;
   }
 
-  ready(): void {}
+  ready(page: Page): void {
+    this.postSettings(page);
+  }
+
+  private postSettings(page: Page): void {
+    this.post(page, {
+      type: 'settings',
+      closeBrackets: this.access.closeBrackets?.() ?? true,
+    });
+  }
 
   private post(page: Page, message: HttpToWebview): void {
     if (this.access.post !== undefined) {
@@ -123,24 +124,7 @@ export class HttpTool implements Tool {
     draft: RequestDraft,
     sourceFile?: string,
   ): TabSession {
-    const { approvedFiles, approvedFileValues } = seedApprovedFromDraft(draft);
-    const created: TabSession = {
-      draft,
-      sourceFile,
-      rawEditor: undefined,
-      inFlight: undefined,
-      finding: undefined,
-      findingRequest: undefined,
-      choosingFile: false,
-      settingPretty: false,
-      wantedPretty: undefined,
-      approvedFiles,
-      approvedFileValues,
-      pendingPartFiles: new Map(),
-      error: undefined,
-      response: undefined,
-      revisions: 0,
-    };
+    const created = createTabSession<StoredResponse>(draft, sourceFile);
     this.sessions.set(tabId, created);
     return created;
   }
@@ -154,11 +138,11 @@ export class HttpTool implements Tool {
     if (inProgress !== undefined) {
       return inProgress;
     }
-    const pending = this.pendingOpenDrafts.shift();
-    if (pending !== undefined) {
-      return Promise.resolve(
-        this.createSession(tab.id, pending.draft, pending.sourceFile),
-      );
+    if (this.opener.takeFor(page, tab) !== undefined) {
+      const bound = this.sessions.get(tab.id);
+      if (bound !== undefined) {
+        return Promise.resolve(bound);
+      }
     }
     const rootFile =
       tab.root !== undefined && isHttpFile(tab.root) ? tab.root : undefined;
@@ -200,19 +184,6 @@ export class HttpTool implements Tool {
     return activeLoading;
   }
 
-  private viewOf(tab: string, session: TabSession): HttpSessionView {
-    return {
-      tab,
-      draft: session.draft,
-      ...(session.rawEditor !== undefined && { rawEditor: session.rawEditor }),
-      sending: session.inFlight !== undefined,
-      ...(session.error !== undefined && { error: session.error }),
-      ...(session.response !== undefined && {
-        response: session.response.summary,
-      }),
-    };
-  }
-
   private pagesShowing(tabId: string): Page[] {
     const pages: Page[] = [];
     for (const [page, shownTab] of this.shown) {
@@ -234,16 +205,13 @@ export class HttpTool implements Tool {
     tabId: string,
     allowReleasing = false,
   ): boolean {
-    if (this.shell.holds(page, tabId)) {
-      return true;
-    }
-    if (allowReleasing && this.shell.releasing?.(page, tabId) === true) {
-      return true;
-    }
-    return false;
+    return (
+      this.shell.holds(page, tabId) ||
+      (allowReleasing && this.shell.releasing?.(page, tabId) === true)
+    );
   }
 
-  private async openSeededDraft(
+  private openSeededDraft(
     page: Page,
     draft: RequestDraft,
     sourceFile?: string,
@@ -253,22 +221,14 @@ export class HttpTool implements Tool {
         level: 'error',
         message: strings.http.errors.draftTooLarge,
       });
-      return;
+      return Promise.resolve();
     }
-    const entry: PendingOpen = {
-      draft,
-      ...(sourceFile !== undefined && { sourceFile }),
-    };
-    this.pendingOpenDrafts.push(entry);
-    try {
-      await this.shell.open(page, 'http', [sourceFile], false);
-    } finally {
-      const staleIndex = this.pendingOpenDrafts.indexOf(entry);
-      if (staleIndex !== -1) {
-        this.pendingOpenDrafts.splice(staleIndex, 1);
-      }
-    }
-    this.refreshTabNames();
+    return this.opener.open(
+      page,
+      sourceFile,
+      { draft, ...(sourceFile !== undefined && { sourceFile }) },
+      () => this.refreshTabNames(),
+    );
   }
 
   async openFromEditor(
@@ -315,7 +275,7 @@ export class HttpTool implements Tool {
     this.post(page, {
       type: 'show',
       tab: tab.id,
-      session: this.viewOf(tab.id, session),
+      session: sessionViewOf(tab.id, session),
     });
   }
 
@@ -376,7 +336,7 @@ export class HttpTool implements Tool {
             this.post(page, {
               type: 'show',
               tab: raw.tab,
-              session: this.viewOf(raw.tab, session),
+              session: sessionViewOf(raw.tab, session),
             });
           }
         }
@@ -442,7 +402,7 @@ export class HttpTool implements Tool {
             this.post(page, {
               type: 'show',
               tab: message.tab,
-              session: this.viewOf(message.tab, session),
+              session: sessionViewOf(message.tab, session),
             });
           }
           return;
@@ -743,11 +703,15 @@ export class HttpTool implements Tool {
     return new Map(
       tabs.map((tab) => {
         const session = this.sessions.get(tab.id);
-        const name =
-          session === undefined
-            ? strings.http.newRequest
-            : tabTitleOf(session.draft, strings.http.newRequest);
-        return [tab.id, { name }];
+        return [
+          tab.id,
+          {
+            name:
+              session === undefined
+                ? strings.http.newRequest
+                : tabTitleOf(session.draft, strings.http.newRequest),
+          },
+        ];
       }),
     );
   }
@@ -759,16 +723,24 @@ export class HttpTool implements Tool {
 
   visited(): void {}
 
-  async open(page: Page, paths?: readonly string[]): Promise<void> {
+  open(page: Page, paths?: readonly string[]): Promise<void> {
     const candidate = paths?.find((item) => item !== '' && isHttpFile(item));
-    await this.shell.open(page, 'http', [candidate], false);
+    return this.opener.run(() =>
+      this.shell.open(page, 'http', [candidate], false),
+    );
   }
 
-  async newTab(page: Page): Promise<void> {
-    await this.shell.open(page, 'http', [undefined], false);
+  newTab(page: Page): Promise<void> {
+    return this.opener.run(() =>
+      this.shell.open(page, 'http', [undefined], false),
+    );
   }
 
-  reloadSettings(): void {}
+  reloadSettings(): void {
+    for (const page of this.shell.pages()) {
+      this.postSettings(page);
+    }
+  }
 
   quit(): void {
     for (const session of this.sessions.values()) {
@@ -778,6 +750,6 @@ export class HttpTool implements Tool {
     this.sessions.clear();
     this.loadingSessions.clear();
     this.shown.clear();
-    this.pendingOpenDrafts.length = 0;
+    this.opener.clear();
   }
 }

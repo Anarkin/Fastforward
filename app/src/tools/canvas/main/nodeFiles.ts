@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import { decodedText } from '../../../components/encodings/main/encodingDetection';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
+import { isDevicePath } from '../../../lib/main/paths';
 import type { Board } from '../shared/board';
 import type { NodeFile } from '../shared/protocol';
 
@@ -81,6 +82,9 @@ async function nodeFileOf(
   access: FileAccess,
   codePage: TextEncoding,
 ): Promise<NodeFile> {
+  if (isDevicePath(at) || isDevicePath(real)) {
+    return { path: at };
+  }
   try {
     if (await access.isFolder(real)) {
       return { path: at };
@@ -115,11 +119,14 @@ export async function nodeFilesOf(
   const codePage = await access.codePage();
   const readOne = async (file: string) => {
     const at = pathIn(root, file);
-    const real =
-      at === undefined ? undefined : await access.realPath(at).catch(() => at);
-    return at === undefined ||
-      real === undefined ||
-      (real !== at && pathIn(realRoot, real) === undefined)
+    if (at === undefined) {
+      return [];
+    }
+    if (isDevicePath(at)) {
+      return [[file, { path: at }] as const];
+    }
+    const real = await access.realPath(at).catch(() => at);
+    return real !== at && pathIn(realRoot, real) === undefined
       ? []
       : [[file, await nodeFileOf(at, real, access, codePage)] as const];
   };

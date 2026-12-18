@@ -88,6 +88,8 @@ const updateOf = (
   geometryChanged,
 });
 
+const cleanSingleLine = (part: string) => part.replaceAll(/[\r\n]+/g, ' ');
+
 const placedAnew = (state: EditorState): InputUpdate => ({
   state,
   startState: state,
@@ -111,6 +113,7 @@ export function useTypingSession(
   element: RefObject<HTMLElement | null>,
   typing: Typing | undefined,
   typed: (caret: Caret) => void,
+  singleLine = false,
 ): (
   board: Board,
   drawn: Placed | undefined,
@@ -122,6 +125,7 @@ export function useTypingSession(
   const id = typing?.session;
   const started = useEffectEvent(() => typing);
   const onTyped = useEffectEvent((caret: Caret) => typed(caret));
+  const isSingleLine = useEffectEvent(() => singleLine);
 
   useLayoutEffect(() => {
     const host = element.current;
@@ -134,7 +138,30 @@ export function useTypingSession(
     const dispatch = (change: Transaction | TransactionSpec) => {
       const transaction =
         change instanceof Transaction ? change : kept.state.update(change);
-      const nextCaret = plainApplied(kept.text, kept.starts, transaction);
+      let nextCaret = plainApplied(kept.text, kept.starts, transaction);
+      if (isSingleLine() && /[\r\n]/.test(nextCaret.text)) {
+        const text = cleanSingleLine(nextCaret.text);
+        const anchor = cleanSingleLine(
+          nextCaret.text.slice(0, nextCaret.anchor),
+        ).length;
+        const head = cleanSingleLine(
+          nextCaret.text.slice(0, nextCaret.head),
+        ).length;
+        nextCaret = { text, anchor, head };
+        const cleanStarts = lineStartsOf(text);
+        const cleanTransaction = kept.state.update({
+          changes: { from: 0, to: kept.state.doc.length, insert: text },
+          selection: EditorSelection.create([
+            EditorSelection.range(anchor, head),
+          ]),
+        });
+        kept.state = cleanTransaction.state;
+        kept.text = text;
+        kept.starts = cleanStarts;
+        input.update(updateOf(cleanTransaction, true));
+        onTyped(nextCaret);
+        return;
+      }
       kept.state = transaction.state;
       kept.text = nextCaret.text;
       kept.starts = lineStartsOf(nextCaret.text);

@@ -3167,6 +3167,7 @@ export const strings = {
       "This image has as many objects as Paint can keep, so the last change wasn't made. Save it, then close and open it again to go on.",
     metadataLost: (file: string, reason: Sentence) =>
       sentence`Couldn't keep the date, place and camera noted in ${namedFile(file)}. ${reason}`,
+    metadataChangedOnDisk: sentence`The file on disk changed before it was saved.`,
     readOnly: sentence`It is read-only.`,
     noRoom: sentence`Its drive hasn't room for it.`,
     keptBeside: (beside: string) =>

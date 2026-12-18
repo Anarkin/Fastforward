@@ -744,11 +744,14 @@ export class TerminalView {
     this.cursorColor.reset();
     if (!this.cursorColor.available) {
       this.terminal.options.theme = this.theme();
-      return;
+    } else {
+      this.terminal.options.theme = this.baseTheme();
+      if (drawnByPage(this.cursor?.style ?? this.options.cursor.style)) {
+        this.cursorColor.sync(true);
+      }
     }
-    this.terminal.options.theme = this.baseTheme();
-    if (drawnByPage(this.cursor?.style ?? this.options.cursor.style)) {
-      this.cursorColor.sync(true);
+    if (this.matches.length > 0) {
+      this.highlight();
     }
   }
 

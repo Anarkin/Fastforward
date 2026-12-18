@@ -5,6 +5,25 @@ import { formatJsonLossless } from '../shared/jsonFormat';
 const maxPrettyBytes = 5 * 1024 * 1024;
 const maxXmlIndent = 32;
 
+function findTagEnd(text: string, from: number): number {
+  let quote: string | undefined;
+  for (let i = from; i < text.length; i += 1) {
+    const char = text[i];
+    if (quote !== undefined) {
+      if (char === quote) {
+        quote = undefined;
+      }
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === '>') {
+      return i;
+    }
+  }
+  return -1;
+}
+
 function tokenizeXml(trimmed: string): string[] | undefined {
   const tokens: string[] = [];
   let i = 0;
@@ -44,7 +63,7 @@ function tokenizeXml(trimmed: string): string[] | undefined {
       i = end + 3;
       continue;
     }
-    const closeAngle = trimmed.indexOf('>', i + 1);
+    const closeAngle = findTagEnd(trimmed, i + 1);
     if (closeAngle === -1) {
       return undefined;
     }
@@ -57,7 +76,7 @@ function tokenizeXml(trimmed: string): string[] | undefined {
     if (isOpening) {
       const nextAngle = trimmed.indexOf('<', closeAngle + 1);
       if (nextAngle !== -1 && trimmed.startsWith('</', nextAngle)) {
-        const endClose = trimmed.indexOf('>', nextAngle + 2);
+        const endClose = findTagEnd(trimmed, nextAngle + 2);
         if (endClose !== -1) {
           tokens.push(trimmed.slice(i, endClose + 1));
           i = endClose + 1;
@@ -69,6 +88,14 @@ function tokenizeXml(trimmed: string): string[] | undefined {
     i = closeAngle + 1;
   }
   return tokens;
+}
+
+function isStandaloneOpeningTag(token: string): boolean {
+  if (!/^<[A-Za-z_][\w:.-]*(?:[\s>]|$)/.test(token) || token.endsWith('/>')) {
+    return false;
+  }
+  const end = findTagEnd(token, 1);
+  return end === token.length - 1;
 }
 
 function formatXml(xml: string): string | undefined {
@@ -85,8 +112,7 @@ function formatXml(xml: string): string | undefined {
   const out: string[] = [];
   for (const token of tokens) {
     const isClosing = token.startsWith('</');
-    const isOpeningTag =
-      /^<[A-Za-z_][\w:.-]*(?:\s[^<>]*)?>$/.test(token) && !token.endsWith('/>');
+    const isOpeningTag = isStandaloneOpeningTag(token);
 
     if (isClosing) {
       indent = Math.max(0, indent - 1);

@@ -48,6 +48,7 @@ suite('Terminal tool', () => {
     assert.deepStrictEqual(page.messages, [
       { type: 'show', tab: '1' },
       { type: 'hide' },
+      { type: 'closed', tab: '1' },
     ]);
     assert.strictEqual(listeners.length, 0);
   });

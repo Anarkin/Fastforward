@@ -10,7 +10,7 @@ import type { Board } from '../shared/board';
 import { boxOf, type GridBox, type Unit } from './grid';
 import { linesOf } from './nodeText';
 import { middleCellOf, routeOf } from './routes';
-import { typedTextOf } from './typedTexts';
+import { typedTextOf, typesOneLine } from './typedTexts';
 
 export interface CanvasMatch {
   readonly id: string;
@@ -69,7 +69,9 @@ export function foundOnBoard(
   const matches: CanvasMatch[] = [];
   for (const { id } of ownersOf(board)) {
     const text = typed?.id === id ? typed.text : typedTextOf(board, id);
-    for (const line of linesOf(text ?? '')) {
+    const allLines = linesOf(text ?? '');
+    const lines = typesOneLine(board, id) ? allLines.slice(0, 1) : allLines;
+    for (const line of lines) {
       for (const { start, end } of matchesIn(
         line.text,
         query,

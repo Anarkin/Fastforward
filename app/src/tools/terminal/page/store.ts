@@ -1,9 +1,13 @@
 import { createStore, type StoreApi } from 'zustand';
+import { TabLife } from '../../../lib/page/tabLife';
+import { optional, record, text } from '../../../lib/shared/schema';
 import {
   plainSearch,
+  searchOptionsSchema,
   type SearchOptions,
 } from '../../../lib/shared/searchOptions';
 import type { MatchesFound } from '../../../lib/shared/textMatches';
+import { noViews, type ToolViews } from '../../../shell/page/toolViews';
 import type {
   TerminalToHost,
   TerminalToWebview,
@@ -39,6 +43,15 @@ interface TerminalFind {
 
 const nothingFound: MatchesFound = { current: 0, matches: 0 };
 
+const terminalViewSchema = record({
+  find: optional(
+    record({
+      query: text(),
+      options: searchOptionsSchema,
+    }),
+  ),
+});
+
 export interface TerminalState {
   readonly shown: string | undefined;
   readonly settings: TerminalSettings | undefined;
@@ -59,6 +72,8 @@ export interface TerminalState {
   readonly browseFolders: () => void;
   readonly openFolder: (folder: string) => void;
   readonly forgetFolder: (folder: string) => void;
+  readonly keepTabs: () => void;
+  readonly releaseTab: (tab: string) => string | undefined;
 }
 
 function withFind(
@@ -72,84 +87,142 @@ function withFind(
 
 export function createTerminalStore(
   post: (message: TerminalToHost) => void,
+  views: ToolViews = noViews,
 ): StoreApi<TerminalState> {
   const screens = new Set<(message: ToScreen) => void>();
-  return createStore<TerminalState>()((set) => ({
-    shown: undefined,
-    settings: undefined,
-    folders: [],
-    finds: new Map(),
-    openFind: (tab, selected) =>
-      set((state) => {
-        const kept = state.finds.get(tab);
-        return {
-          finds: new Map(state.finds).set(tab, {
-            query: selected !== '' ? selected : (kept?.query ?? ''),
-            options: kept?.options ?? plainSearch,
-            found: kept?.found ?? nothingFound,
-            asked: (kept?.asked ?? 0) + 1,
-          }),
-        };
-      }),
-    findFor: (tab, query, options) =>
-      set((state) => ({
-        finds: withFind(state.finds, tab, (find) => ({
-          ...find,
-          query,
-          options,
-        })),
-      })),
-    foundFor: (tab, found) =>
-      set((state) => ({
-        finds: withFind(state.finds, tab, (find) => ({ ...find, found })),
-      })),
-    closeFind: (tab) =>
-      set((state) => {
-        const finds = new Map(state.finds);
-        finds.delete(tab);
-        return { finds };
-      }),
-    receive: (message) => {
-      switch (message.type) {
-        case 'settings':
-          set({
-            settings: {
-              scrollback: message.scrollback,
-              minimumContrastRatio: message.minimumContrastRatio,
-              windowsPty: message.windowsPty,
-            },
-          });
-          return;
-        case 'show':
-          set({ shown: message.tab });
-          return;
-        case 'hide':
-          set({ shown: undefined });
-          return;
-        case 'folders':
-          set({ folders: message.folders });
-          return;
-        default:
-          for (const screen of screens) {
-            screen(message);
+  return createStore<TerminalState>()((set, get) => {
+    const tabs = new TabLife(
+      views,
+      terminalViewSchema,
+      {
+        viewOf: (tab) => {
+          const find = get().finds.get(tab);
+          return find === undefined
+            ? {}
+            : { find: { query: find.query, options: find.options } };
+        },
+        restore: (tab, restored) => {
+          if (restored.find === undefined) {
+            return;
           }
-      }
-    },
-    listenScreen: (handler) => {
-      screens.add(handler);
-      return () => {
-        screens.delete(handler);
-      };
-    },
-    send: post,
-    newTab: () => post({ type: 'newTab' }),
-    browseFolders: () => post({ type: 'browseFolders' }),
-    openFolder: (folder) => post({ type: 'openFolder', folder }),
-    forgetFolder: (folder) => {
-      set((state) => ({
-        folders: state.folders.filter((other) => other !== folder),
-      }));
-      post({ type: 'forgetFolder', folder });
-    },
-  }));
+          const { query, options } = restored.find;
+          set((state) => ({
+            finds: new Map(state.finds).set(tab, {
+              query,
+              options,
+              found: nothingFound,
+              asked: 0,
+            }),
+          }));
+        },
+        forget: (tab) => {
+          set((state) => {
+            if (!state.finds.has(tab)) {
+              return state;
+            }
+            const finds = new Map(state.finds);
+            finds.delete(tab);
+            return { finds };
+          });
+        },
+      },
+      () => get().shown,
+    );
+    return {
+      shown: undefined,
+      settings: undefined,
+      folders: [],
+      finds: new Map(),
+      openFind: (tab, selected) => {
+        set((state) => {
+          const kept = state.finds.get(tab);
+          return {
+            finds: new Map(state.finds).set(tab, {
+              query: selected !== '' ? selected : (kept?.query ?? ''),
+              options: kept?.options ?? plainSearch,
+              found: kept?.found ?? nothingFound,
+              asked: (kept?.asked ?? 0) + 1,
+            }),
+          };
+        });
+        tabs.changed(tab);
+      },
+      findFor: (tab, query, options) => {
+        set((state) => ({
+          finds: withFind(state.finds, tab, (find) => ({
+            ...find,
+            query,
+            options,
+          })),
+        }));
+        tabs.changed(tab);
+      },
+      foundFor: (tab, found) =>
+        set((state) => ({
+          finds: withFind(state.finds, tab, (find) => ({ ...find, found })),
+        })),
+      closeFind: (tab) => {
+        set((state) => {
+          const finds = new Map(state.finds);
+          finds.delete(tab);
+          return { finds };
+        });
+        tabs.changed(tab);
+      },
+      receive: (message) => {
+        const leaving = get().shown;
+        switch (message.type) {
+          case 'settings':
+            set({
+              settings: {
+                scrollback: message.scrollback,
+                minimumContrastRatio: message.minimumContrastRatio,
+                windowsPty: message.windowsPty,
+              },
+            });
+            return;
+          case 'show':
+            tabs.showing(message.tab, leaving);
+            set({ shown: message.tab });
+            tabs.settled(leaving, message.tab);
+            return;
+          case 'hide':
+            set({ shown: undefined });
+            tabs.settled(leaving, undefined);
+            return;
+          case 'closed':
+            if (get().shown === message.tab) {
+              set({ shown: undefined });
+            }
+            tabs.closed(message.tab);
+            return;
+          case 'folders':
+            set({ folders: message.folders });
+            return;
+          default:
+            for (const screen of screens) {
+              screen(message);
+            }
+        }
+      },
+      listenScreen: (handler) => {
+        screens.add(handler);
+        return () => {
+          screens.delete(handler);
+        };
+      },
+      send: post,
+      newTab: () => post({ type: 'newTab' }),
+      browseFolders: () => post({ type: 'browseFolders' }),
+      openFolder: (folder) => post({ type: 'openFolder', folder }),
+      forgetFolder: (folder) => {
+        set((state) => ({
+          folders: state.folders.filter((other) => other !== folder),
+        }));
+        post({ type: 'forgetFolder', folder });
+      },
+      keepTabs: () => tabs.flush(),
+      releaseTab: (tab) => tabs.release(tab, get().shown),
+    };
+  });
 }

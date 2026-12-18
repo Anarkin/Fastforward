@@ -7,7 +7,7 @@ import { paintCanvasSchema, resizeScene } from '../shared/canvas';
 import { paintedImageUrl } from '../shared/images';
 import { withinObjectLimits, type PaintObject } from '../shared/objects';
 import type { PaintedView, PaintToHost } from '../shared/protocol';
-import { commitScene, createHistory } from './history';
+import { breakMerge, commitScene, createHistory } from './history';
 import { reordered } from './layerOrder';
 import { loadImageElement, renderSceneToBytes } from './render';
 import {
@@ -231,6 +231,7 @@ export function createPaintStore(
                 existing?.editingTextId !== undefined &&
                 incomingRevision === existing.history?.nextRevision;
               const keepLocalHistory =
+                painting.reset !== true &&
                 sameVersion &&
                 (incomingRevision <= maxKnownRevision || matchesDraft);
               if (!keepLocalHistory && painting.error === undefined) {
@@ -292,6 +293,9 @@ export function createPaintStore(
                 tabs: updateTab(state.tabs, message.tab, (entry) => ({
                   ...entry,
                   savedRevision: message.savedRevision,
+                  ...(entry.history !== undefined && {
+                    history: breakMerge(entry.history),
+                  }),
                   ...(updatedPainting !== undefined && {
                     keptPainting: updatedPainting,
                   }),
@@ -614,7 +618,10 @@ export function createPaintStore(
         tabs.changed(tab);
       },
       keepTabs: () => tabs.flush(),
-      releaseTab: (tab) => tabs.release(tab, get().tab),
+      releaseTab: (tab) => {
+        editing.finishEditing(tab);
+        return tabs.release(tab, get().tab);
+      },
     };
     return { ...defaults, ...initial, ...actions };
   });

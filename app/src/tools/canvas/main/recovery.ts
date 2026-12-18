@@ -7,6 +7,7 @@ import { hasCode } from '../../../lib/shared/errors';
 import { ownPropertyOf } from '../../../lib/shared/objects';
 import type { Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
+import { maxBoardBytes } from '../shared/board';
 import { EditedBoard, type Checkpoint } from './edited';
 import { boardOf } from './reading';
 
@@ -109,9 +110,14 @@ export function keepBoardCopy(
   held: HeldBoard,
 ): void {
   if (held.board.changed() || held.gone === true) {
+    const text = held.board.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBoardBytes) {
+      recovery?.drop(recoveryKey(tab));
+      return;
+    }
     recovery?.keep(recoveryKey(tab), () => ({
       file: held.file,
-      text: held.board.text(),
+      text,
       stamp: held.stamp ?? null,
     }));
   } else {
@@ -273,7 +279,7 @@ export function markBoardOutside(
   return true;
 }
 
-export function saveFailureMessage(
+function saveFailureMessage(
   file: string,
   error: unknown,
   readOnly?: (error: unknown) => boolean,
@@ -281,4 +287,78 @@ export function saveFailureMessage(
   return readOnly?.(error) === true
     ? strings.canvas.readOnly(file)
     : strings.canvas.couldNotSave(file, reasonOf(error));
+}
+
+export async function saveBoardCheckpoint(
+  access: {
+    readonly saveFile: (file: string, bytes: Uint8Array) => Promise<unknown>;
+    readonly readOnly?: (error: unknown) => boolean;
+  },
+  held: HeldBoard,
+  maxBytes: number,
+): Promise<
+  | {
+      readonly ok: true;
+      readonly checkpoint: Checkpoint;
+      readonly bytes: Uint8Array;
+    }
+  | { readonly ok: false; readonly message: Sentence }
+> {
+  const checkpoint = held.board.checkpoint();
+  const bytes = new TextEncoder().encode(checkpoint.text);
+  if (bytes.byteLength > maxBytes) {
+    return { ok: false, message: strings.canvas.tooLarge(held.file) };
+  }
+  try {
+    await access.saveFile(held.file, bytes);
+    return { ok: true, checkpoint, bytes };
+  } catch (error) {
+    return {
+      ok: false,
+      message: saveFailureMessage(held.file, error, access.readOnly),
+    };
+  }
+}
+
+export async function loadRecoveredBoard(
+  access: BoardFileAccess & { readonly recovery?: RecoveryCopies },
+  loadingRecovery: Map<string, object>,
+  heldMap: Map<string, HeldBoard>,
+  tab: string,
+  file: string,
+  maxBytes: number,
+): Promise<
+  | { readonly kind: 'held'; readonly held: HeldBoard; readonly added: boolean }
+  | { readonly kind: 'clean' }
+  | { readonly kind: 'cancelled' }
+  | { readonly kind: 'error'; readonly message: Sentence }
+> {
+  const loading = {};
+  loadingRecovery.set(tab, loading);
+  let read: BoardFileRead;
+  let cancelled = false;
+  try {
+    read = await readBoardFile(access, file, maxBytes);
+  } finally {
+    cancelled = loadingRecovery.get(tab) !== loading;
+    if (!cancelled) {
+      loadingRecovery.delete(tab);
+    }
+  }
+  if (cancelled) {
+    return { kind: 'cancelled' };
+  }
+  if ('error' in read) {
+    return { kind: 'error', message: read.error };
+  }
+  const existing = heldMap.get(tab);
+  if (existing !== undefined) {
+    return { kind: 'held', held: existing, added: false };
+  }
+  if (!applyRecoveredBoard(access.recovery, tab, file, read.held)) {
+    access.recovery?.drop(recoveryKey(tab));
+    return { kind: 'clean' };
+  }
+  heldMap.set(tab, read.held);
+  return { kind: 'held', held: read.held, added: true };
 }

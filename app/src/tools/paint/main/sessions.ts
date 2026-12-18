@@ -27,6 +27,17 @@ interface PendingRender {
 const renderTimeoutMs = 10_000;
 const maxAssetsPerTab = 64;
 const maxAssetBytesPerTab = maxImageSize;
+const maxTotalRunBytesAllTabs = 128 * 1024 * 1024;
+
+function runBytesOf(objects: readonly PaintObject[]): number {
+  let total = 0;
+  for (const object of objects) {
+    if (object.type === 'fill') {
+      total += object.runs.byteLength;
+    }
+  }
+  return total;
+}
 
 function assetBytesOf(session: PaintSession): number {
   let total = 0;
@@ -34,6 +45,16 @@ function assetBytesOf(session: PaintSession): number {
     total += bytes.byteLength;
   }
   return total;
+}
+
+function liveAssetIdsOf(session: PaintSession): Set<string> {
+  const used = new Set<string>();
+  for (const object of session.objects) {
+    if (object.type === 'image') {
+      used.add(object.assetId);
+    }
+  }
+  return used;
 }
 
 function digestOfAsset(
@@ -48,14 +69,72 @@ function digestOfAsset(
   return undefined;
 }
 
+function makeRoomForAsset(session: PaintSession, neededBytes: number): boolean {
+  let totalBytes = assetBytesOf(session);
+  if (
+    session.assets.size < maxAssetsPerTab &&
+    totalBytes + neededBytes <= maxAssetBytesPerTab
+  ) {
+    return true;
+  }
+  const live = liveAssetIdsOf(session);
+  for (const [assetId, bytes] of session.assets) {
+    if (live.has(assetId)) {
+      continue;
+    }
+    session.assets.delete(assetId);
+    totalBytes -= bytes.byteLength;
+    const digest = digestOfAsset(session, assetId);
+    if (digest !== undefined) {
+      session.assetDigests.delete(digest);
+    }
+    if (
+      session.assets.size < maxAssetsPerTab &&
+      totalBytes + neededBytes <= maxAssetBytesPerTab
+    ) {
+      return true;
+    }
+  }
+  return (
+    session.assets.size < maxAssetsPerTab &&
+    totalBytes + neededBytes <= maxAssetBytesPerTab
+  );
+}
+
 export class PaintSessions {
   private readonly items = new Map<string, PaintSession>();
+  private readonly metadataTabs = new Set<string>();
   private readonly renders = new Map<string, PendingRender>();
   private nextRequestId = 1;
   private nextAssetId = 1;
 
   get(tabId: string): PaintSession | undefined {
     return this.items.get(tabId);
+  }
+
+  setHasMetadata(tabId: string, has: boolean): void {
+    if (has) {
+      this.metadataTabs.add(tabId);
+    } else {
+      this.metadataTabs.delete(tabId);
+    }
+  }
+
+  hadMetadata(tabId: string): boolean {
+    return this.metadataTabs.has(tabId);
+  }
+
+  withinRunBudget(tabId: string, objects: readonly PaintObject[]): boolean {
+    let total = runBytesOf(objects);
+    for (const [id, session] of this.items) {
+      if (id !== tabId) {
+        total += runBytesOf(session.objects);
+      }
+      if (total > maxTotalRunBytesAllTabs) {
+        return false;
+      }
+    }
+    return total <= maxTotalRunBytesAllTabs;
   }
 
   ensure(tabId: string): PaintSession {
@@ -96,10 +175,7 @@ export class PaintSessions {
     if (existing !== undefined && session.assets.has(existing)) {
       return existing;
     }
-    if (
-      session.assets.size >= maxAssetsPerTab ||
-      assetBytesOf(session) + bytes.byteLength > maxAssetBytesPerTab
-    ) {
+    if (!makeRoomForAsset(session, bytes.byteLength)) {
       return undefined;
     }
     const assetId = `a${this.nextAssetId++}`;
@@ -130,10 +206,7 @@ export class PaintSessions {
       if (source === undefined || bytes === undefined) {
         continue;
       }
-      if (
-        target.assets.size >= maxAssetsPerTab ||
-        assetBytesOf(target) + bytes.byteLength > maxAssetBytesPerTab
-      ) {
+      if (!makeRoomForAsset(target, bytes.byteLength)) {
         return 'limit';
       }
       target.assets.set(assetId, bytes);
@@ -169,11 +242,13 @@ export class PaintSessions {
 
   delete(tabId: string): void {
     this.items.delete(tabId);
+    this.metadataTabs.delete(tabId);
     this.cancelRendersForTab(tabId);
   }
 
   clear(): void {
     this.items.clear();
+    this.metadataTabs.clear();
     for (const [id, pending] of this.renders) {
       clearTimeout(pending.timer);
       this.renders.delete(id);

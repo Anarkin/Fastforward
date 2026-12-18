@@ -32,6 +32,9 @@ const isNumber = (value: unknown): value is number =>
 const isPlace = (value: unknown): value is number =>
   isNumber(value) && Math.abs(value) <= farthestPlace;
 
+const isSize = (value: unknown): value is number =>
+  isNumber(value) && value >= 0 && value <= farthestPlace;
+
 function oneOf<const T extends string>(
   choices: readonly T[],
   value: unknown,
@@ -47,8 +50,8 @@ function placedOf(value: JsonObject) {
   return isBoardId(id) &&
     isPlace(x) &&
     isPlace(y) &&
-    isPlace(width) &&
-    isPlace(height)
+    isSize(width) &&
+    isSize(height)
     ? { id, x, y, width, height, ...(typeof color === 'string' && { color }) }
     : undefined;
 }

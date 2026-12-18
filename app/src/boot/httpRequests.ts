@@ -198,6 +198,8 @@ function runBoundedTransform(
     stream.on('close', () => {
       if (truncated) {
         finishOk();
+      } else {
+        finishErr(new Error('Stream closed before finishing'));
       }
     });
     stream.end(raw);
@@ -618,7 +620,9 @@ export async function sendHttpRequest({
       });
 
       if (nextTarget.origin !== target.origin) {
-        const extraSensitive = new Set(request.sensitiveHeaders ?? []);
+        const extraSensitive = new Set(
+          (request.sensitiveHeaders ?? []).map((name) => name.toLowerCase()),
+        );
         currentHeaders = currentHeaders.filter((h) => {
           const lower = h.name.toLowerCase();
           return (

@@ -1,5 +1,5 @@
 import { pastedLink, pastedPaths } from './links';
-import { droppedSize, fileBox, ghostId, placedSizes } from './placing';
+import { droppedSize, placedBox, placedSizes } from './placing';
 import { typedTextOf } from './typedTexts';
 import {
   plainNormalized,
@@ -555,8 +555,7 @@ export function createCanvasStore(
       pasteOnBoard: (tab, text, at, unit) => {
         const url = pastedLink(text);
         const paths = url === undefined ? pastedPaths(text) : undefined;
-        const { id: _id, ...box } = fileBox(
-          ghostId,
+        const box = placedBox(
           { ...at, ...(url === undefined ? droppedSize : placedSizes.text) },
           unit,
         );

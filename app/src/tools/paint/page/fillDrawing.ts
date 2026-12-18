@@ -7,20 +7,69 @@ interface FillContext {
   fillRect(x: number, y: number, w: number, h: number): void;
 }
 
+interface CachedBitmap {
+  readonly byColor: Map<string, CachedBitmap>;
+  readonly color: string;
+  readonly canvas: HTMLCanvasElement;
+  readonly bytes: number;
+}
+
 type FillDrawing =
-  | { readonly kind: 'rects'; readonly rects: readonly FilledRect[] }
+  | {
+      readonly kind: 'rects';
+      readonly width: number;
+      readonly height: number;
+      readonly rects: readonly FilledRect[];
+    }
   | {
       readonly kind: 'bitmaps';
+      readonly width: number;
+      readonly height: number;
       readonly rects: readonly FilledRect[];
-      readonly byColor: Map<string, HTMLCanvasElement>;
+      readonly byColor: Map<string, CachedBitmap>;
     };
 
 const maxRectsDrawnEachTime = 5_000;
 const maxCachedColors = 16;
 const maxCachedBytes = 64 * 1024 * 1024;
+const maxGlobalCachedBytes = 128 * 1024 * 1024;
 const minCachedColors = 2;
 
 const drawings = new WeakMap<Uint8Array, FillDrawing>();
+const globalBitmaps = new Set<CachedBitmap>();
+let globalCachedBytes = 0;
+
+function evictBitmap(entry: CachedBitmap): void {
+  if (entry.byColor.get(entry.color) === entry) {
+    entry.byColor.delete(entry.color);
+  }
+  if (globalBitmaps.delete(entry)) {
+    globalCachedBytes -= entry.bytes;
+  }
+  entry.canvas.width = 0;
+  entry.canvas.height = 0;
+}
+
+function trimGlobalCache(
+  activeByColor: Map<string, CachedBitmap>,
+  neededBytes: number,
+): void {
+  if (globalCachedBytes + neededBytes <= maxGlobalCachedBytes) {
+    return;
+  }
+  for (const entry of globalBitmaps) {
+    if (globalCachedBytes + neededBytes <= maxGlobalCachedBytes) {
+      return;
+    }
+    if (
+      entry.byColor === activeByColor &&
+      activeByColor.size <= minCachedColors
+    ) {
+      continue;
+    }
+    evictBitmap(entry);
+  }
+}
 
 function fillEach(
   ctx: FillContext,
@@ -48,14 +97,17 @@ function colorCapacityFor(width: number, height: number): number {
 function bitmapForColor(
   fill: FillObject,
   rects: readonly FilledRect[],
-  byColor: Map<string, HTMLCanvasElement>,
+  byColor: Map<string, CachedBitmap>,
 ): HTMLCanvasElement | undefined {
   const existing = byColor.get(fill.color);
   if (existing !== undefined) {
     byColor.delete(fill.color);
     byColor.set(fill.color, existing);
-    return existing;
+    globalBitmaps.delete(existing);
+    globalBitmaps.add(existing);
+    return existing.canvas;
   }
+  const bytes = Math.max(1, fill.width * fill.height * 4);
   const bitmap = document.createElement('canvas');
   bitmap.width = fill.width;
   bitmap.height = fill.height;
@@ -66,30 +118,40 @@ function bitmapForColor(
   fillEach(ctx, fill.color, rects, 0, 0);
   const limit = colorCapacityFor(fill.width, fill.height);
   while (byColor.size >= limit) {
-    const oldest = byColor.keys().next().value;
+    const oldest = byColor.values().next().value;
     if (oldest === undefined) {
       break;
     }
-    const evicted = byColor.get(oldest);
-    byColor.delete(oldest);
-    if (evicted !== undefined) {
-      evicted.width = 0;
-      evicted.height = 0;
-    }
+    evictBitmap(oldest);
   }
-  byColor.set(fill.color, bitmap);
+  trimGlobalCache(byColor, bytes);
+  const entry: CachedBitmap = {
+    byColor,
+    color: fill.color,
+    canvas: bitmap,
+    bytes,
+  };
+  byColor.set(fill.color, entry);
+  globalBitmaps.add(entry);
+  globalCachedBytes += bytes;
   return bitmap;
 }
 
 function madeDrawing(fill: FillObject): FillDrawing {
   const rects = fillRects(fill);
   if (rects.length > maxRectsDrawnEachTime && typeof document !== 'undefined') {
-    const byColor = new Map<string, HTMLCanvasElement>();
+    const byColor = new Map<string, CachedBitmap>();
     if (bitmapForColor(fill, rects, byColor) !== undefined) {
-      return { kind: 'bitmaps', rects, byColor };
+      return {
+        kind: 'bitmaps',
+        width: fill.width,
+        height: fill.height,
+        rects,
+        byColor,
+      };
     }
   }
-  return { kind: 'rects', rects };
+  return { kind: 'rects', width: fill.width, height: fill.height, rects };
 }
 
 export function drawFill(
@@ -105,7 +167,16 @@ export function drawFill(
   fill: FillObject,
 ): void {
   let drawing = drawings.get(fill.runs);
-  if (drawing === undefined) {
+  if (
+    drawing === undefined ||
+    drawing.width !== fill.width ||
+    drawing.height !== fill.height
+  ) {
+    if (drawing?.kind === 'bitmaps') {
+      for (const entry of drawing.byColor.values()) {
+        evictBitmap(entry);
+      }
+    }
     drawing = madeDrawing(fill);
     drawings.set(fill.runs, drawing);
   }

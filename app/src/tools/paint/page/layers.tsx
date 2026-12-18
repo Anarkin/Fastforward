@@ -125,16 +125,28 @@ export function PaintLayers({
   readonly assets: ReadonlyMap<string, HTMLImageElement>;
   readonly onFocusSurface: () => void;
 }) {
+  const tab = usePaint((state) => state.tab);
   const objects = usePaint(currentTabObjects);
   const selectedId = usePaint((state) =>
     state.tab === undefined ? undefined : state.tabs.get(state.tab)?.selectedId,
   );
   const { selectObject, placeObject, deleteObject } = usePaintActions();
   const list = useRef<HTMLDivElement>(null);
+  const activeTabRef = useRef(tab);
+  const stopDrag = useRef<(() => void) | undefined>(undefined);
   const [dragged, setDragged] = useState<{
     readonly id: string;
     readonly gap: number | undefined;
   }>();
+
+  useEffect(() => {
+    activeTabRef.current = tab;
+    stopDrag.current?.();
+    stopDrag.current = undefined;
+    setDragged(undefined);
+  }, [tab]);
+
+  useEffect(() => () => stopDrag.current?.(), []);
 
   useEffect(() => {
     if (selectedId !== undefined) {
@@ -152,15 +164,23 @@ export function PaintLayers({
     if (tiles === null || clicked(paintKeymap.act, event) === undefined) {
       return;
     }
+    stopDrag.current?.();
+    const dragTab = activeTabRef.current;
     const tile = event.currentTarget;
     const { clientY } = event;
     const from = objects.findIndex((each) => each.id === id);
     let dragging = false;
     let to: number | undefined;
     tile.setPointerCapture(event.pointerId);
-    followDrag<PointerEvent>(
+    const stop = followDrag<PointerEvent>(
       tile,
       (move) => {
+        if (!tile.isConnected || activeTabRef.current !== dragTab) {
+          stop();
+          stopDrag.current = undefined;
+          setDragged(undefined);
+          return;
+        }
         dragging ||= Math.abs(move.clientY - clientY) >= dragThresholdCssPx;
         if (dragging) {
           const gap = gapAt(middlesOf(tiles), move.clientY);
@@ -169,12 +189,20 @@ export function PaintLayers({
         }
       },
       () => {
+        if (stopDrag.current === stop) {
+          stopDrag.current = undefined;
+        }
         setDragged(undefined);
-        if (to !== undefined) {
+        if (
+          to !== undefined &&
+          tile.isConnected &&
+          activeTabRef.current === dragTab
+        ) {
           placeObject(id, to);
         }
       },
     );
+    stopDrag.current = stop;
   };
 
   const shown = objects.toReversed();

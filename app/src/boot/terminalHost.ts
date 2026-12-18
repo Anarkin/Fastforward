@@ -42,9 +42,9 @@ export function terminalToolOf({
     terminalSettings,
     (folder) => {
       if (!integrationWritten) {
-        integrationWritten = true;
         try {
           writeShellIntegration(integration);
+          integrationWritten = true;
         } catch (error) {
           log.error(strings.log.writingShellIntegrationFailed);
           log.error(error);

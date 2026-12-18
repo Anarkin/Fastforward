@@ -12,6 +12,7 @@ import {
 } from '../../../shell/main/toolContract';
 import { strings } from '../../../lib/shared/strings';
 import { paintedAssetOf, paintedTabOf } from '../shared/images';
+import { hasMetadata } from './imageMetadata';
 import {
   defaultStatFile,
   type HeldCapture,
@@ -146,6 +147,7 @@ export async function servePaintedImage({
       lastVersion(tab.id) === versionBefore &&
       sessions.get(tab.id)?.baseBytes === undefined
     ) {
+      sessions.setHasMetadata(tab.id, hasMetadata(bytes, type));
       servedBases.remember(
         tab.id,
         {
@@ -176,6 +178,7 @@ function keepDirtyPainting({
   hidden,
   externalTag,
   fromWatch,
+  reset,
 }: {
   readonly shell: ShellAccess;
   readonly sessions: PaintSessions;
@@ -187,6 +190,7 @@ function keepDirtyPainting({
   readonly hidden: readonly boolean[];
   readonly externalTag: string;
   readonly fromWatch: boolean;
+  readonly reset: boolean;
 }): boolean {
   const existing = sessions.get(tabId);
   if (existing === undefined || !sessions.isDirty(tabId)) {
@@ -222,6 +226,7 @@ function keepDirtyPainting({
     ...(existing.canvas !== undefined && { canvas: existing.canvas }),
     revision: existing.revision,
     savedRevision: existing.savedRevision,
+    ...(reset && { reset: true as const }),
   });
   return true;
 }
@@ -242,6 +247,7 @@ export async function postTabPainting({
   tabId,
   refresh = false,
   fromWatch = false,
+  reset = false,
 }: {
   readonly access: PaintAccess;
   readonly shell: ShellAccess;
@@ -258,6 +264,7 @@ export async function postTabPainting({
   readonly tabId: string;
   readonly refresh?: boolean;
   readonly fromWatch?: boolean;
+  readonly reset?: boolean;
 }): Promise<void> {
   const capture = captures.get(tabId);
   if (capture !== undefined) {
@@ -284,6 +291,7 @@ export async function postTabPainting({
       ...(session?.canvas !== undefined && { canvas: session.canvas }),
       revision: session?.revision ?? 0,
       savedRevision: session?.savedRevision ?? 0,
+      ...(reset && { reset: true as const }),
     });
     return;
   }
@@ -324,6 +332,7 @@ export async function postTabPainting({
       hidden,
       externalTag,
       fromWatch,
+      reset,
     });
   const statFile = access.statFile ?? defaultStatFile;
   try {
@@ -407,6 +416,7 @@ export async function postTabPainting({
       ...(session?.canvas !== undefined && { canvas: session.canvas }),
       revision: session?.revision ?? 0,
       savedRevision: session?.savedRevision ?? 0,
+      ...(reset && { reset: true as const }),
     });
   } catch (error) {
     const hidden = await hiddenPromise;

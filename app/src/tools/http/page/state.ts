@@ -70,6 +70,7 @@ interface ResponseImageDimensions {
 export interface HttpStoreSource {
   readonly tab: string | undefined;
   readonly session: HttpSessionView | undefined;
+  readonly closeBrackets: boolean;
   readonly uiViews: ReadonlyMap<string, HttpUiView>;
   readonly caches: ReadonlyMap<string, PagedCache>;
   readonly selections: ReadonlyMap<string, PagedSelection>;
@@ -190,6 +191,7 @@ export type HttpStoreState = HttpStoreSource & HttpStoreActions;
 export const httpStoreDefaults: HttpStoreSource = {
   tab: undefined,
   session: undefined,
+  closeBrackets: true,
   uiViews: new Map(),
   caches: new Map(),
   selections: new Map(),

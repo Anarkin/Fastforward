@@ -98,6 +98,10 @@ export type HttpToHost =
 export type HttpToWebview =
   | PagedToWebview
   | {
+      readonly type: 'settings';
+      readonly closeBrackets: boolean;
+    }
+  | {
       readonly type: 'show';
       readonly tab: string;
       readonly session: HttpSessionView;

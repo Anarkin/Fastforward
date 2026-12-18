@@ -272,4 +272,96 @@ suite('Canvas useTypingSession on CRLF text', () => {
       dom.window.close();
     }
   });
+
+  test('keeps EditContext text and selection in sync when singleLine strips newlines from a textupdate replacement', async () => {
+    const dom = new JSDOM('<!doctype html><main></main>');
+    let createdContext: FakeEditContext | undefined;
+    function TrackedEditContext(init: {
+      readonly text: string;
+      readonly selectionStart: number;
+      readonly selectionEnd: number;
+    }) {
+      const created = new FakeEditContext(init);
+      createdContext = created;
+      return created;
+    }
+    Object.defineProperty(dom.window, 'EditContext', {
+      configurable: true,
+      value: TrackedEditContext,
+    });
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      Element: dom.window.Element,
+      HTMLElement: dom.window.HTMLElement,
+      Node: dom.window.Node,
+      Event: dom.window.Event,
+      getComputedStyle: dom.window.getComputedStyle,
+      DOMRect: FakeDOMRect,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const main = dom.window.document.querySelector('main');
+      assert.ok(main);
+      const emitted: Caret[] = [];
+
+      function SingleLineHarness({ typing }: { readonly typing: Typing }) {
+        const ref = useRef<HTMLDivElement>(null);
+        useTypingSession(ref, typing, (caret) => emitted.push(caret), true);
+        return <div ref={ref} />;
+      }
+
+      const root = createRoot(main);
+      await act(async () => {
+        root.render(
+          <SingleLineHarness
+            typing={{
+              id: 'group-1',
+              text: 'abcd',
+              anchor: 1,
+              head: 3,
+              session: 1,
+            }}
+          />,
+        );
+        await Promise.resolve();
+      });
+      try {
+        assert.ok(createdContext !== undefined);
+        assert.strictEqual(createdContext.text, 'abcd');
+
+        await act(async () => {
+          createdContext?.fireTextUpdate(1, 3, '\n', 2, 2);
+          await Promise.resolve();
+        });
+        assert.strictEqual(createdContext.text, 'a d');
+        assert.strictEqual(createdContext.selectionStart, 2);
+        assert.strictEqual(createdContext.selectionEnd, 2);
+        assert.deepStrictEqual(emitted.at(-1), {
+          text: 'a d',
+          anchor: 2,
+          head: 2,
+        });
+      } finally {
+        await act(async () => {
+          root.unmount();
+          await Promise.resolve();
+        });
+      }
+    } finally {
+      for (const [name, value] of Object.entries(saved)) {
+        if (value === undefined) {
+          Reflect.deleteProperty(globalThis, name);
+        } else {
+          Reflect.set(globalThis, name, value);
+        }
+      }
+      dom.window.close();
+    }
+  });
 });

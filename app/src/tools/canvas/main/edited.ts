@@ -1,9 +1,10 @@
 import { withoutMark } from '../../../components/encodings/shared/byteOrderMarks';
 import { isObject, type JsonObject } from '../../../lib/main/json';
 import { maxLookedPathLength } from '../../../lib/shared/partLooks';
-import { farthestPlace } from '../shared/board';
+import { farthestPlace, maxBoardBytes } from '../shared/board';
 import {
   longestBoardUrl,
+  mostBoardItems,
   type BoardEdit,
   type PlacedBox,
 } from '../shared/protocol';
@@ -387,14 +388,15 @@ function applied(
         return false;
       }
       if (key === 'label') {
+        const label = edit.text.replaceAll(/[\r\n]+/g, ' ');
         const current = typeof node.label === 'string' ? node.label : '';
-        if (current === edit.text) {
+        if (current === label) {
           return false;
         }
-        if (edit.text === '') {
+        if (label === '') {
           delete node.label;
         } else {
-          node.label = edit.text;
+          node.label = label;
         }
         return true;
       }
@@ -457,40 +459,102 @@ export interface Checkpoint {
   readonly text: string;
 }
 
+function itemCountOf(raw: JsonObject): number {
+  return (
+    existingListIn(raw, 'nodes').length + existingListIn(raw, 'edges').length
+  );
+}
+
+function growthBoundOf(edit: AppliedEdit): number {
+  switch (edit.kind) {
+    case 'text':
+      return Buffer.byteLength(edit.text, 'utf8') * 6 + 64;
+    case 'link':
+      return Buffer.byteLength(edit.url, 'utf8') * 6 + 256;
+    case 'files':
+      return edit.files.reduce(
+        (sum, { file }) => sum + Buffer.byteLength(file, 'utf8') * 6 + 256,
+        0,
+      );
+    case 'add':
+    case 'connect':
+      return 512;
+    case 'place':
+      return edit.boxes.length * 64 + 256;
+    case 'color':
+      return (edit.nodes.length + edit.edges.length) * 32 + 256;
+    case 'delete':
+    case 'reroute':
+    case 'ends':
+    case 'order':
+      return 256;
+    default:
+      return edit satisfies never;
+  }
+}
+
 export class EditedBoard {
   private raw: JsonObject;
   private readonly layout: Layout;
   private readonly undone: Snapshot[] = [];
-  private readonly redone: JsonObject[] = [];
+  private readonly redone: Snapshot[] = [];
   private undoneBytes = 0;
+  private redoneBytes = 0;
+  private approxBytes: number;
   private at = 0;
   private revision = 0;
   private savedAt: number | undefined = 0;
   private typing: { readonly id: string; readonly session: number } | undefined;
+  private capped = false;
 
   constructor(
     text: string,
     private readonly maxUndoneBytes = mostUndoneBytes,
+    private readonly maxBytes = maxBoardBytes,
+    private readonly maxItems = mostBoardItems,
   ) {
     this.layout = layoutOf(text);
     const json = withoutMark(text);
     const parsed: unknown = json.trim() === '' ? {} : JSON.parse(json);
     this.raw = isObject(parsed) ? parsed : {};
+    this.approxBytes = Buffer.byteLength(text, 'utf8');
+  }
+
+  private pushSnapshot(
+    stack: Snapshot[],
+    raw: JsonObject,
+    totalBytes: number,
+  ): number {
+    const bytes = estimatedBytes(raw);
+    stack.push({ raw, bytes });
+    let nextBytes = totalBytes + bytes;
+    while (
+      stack.length > mostUndone ||
+      (stack.length > 1 && nextBytes > this.maxUndoneBytes)
+    ) {
+      const dropped = stack.shift();
+      if (dropped !== undefined) {
+        nextBytes -= dropped.bytes;
+      }
+    }
+    return nextBytes;
   }
 
   private pushUndone(raw: JsonObject): void {
-    const bytes = estimatedBytes(raw);
-    this.undone.push({ raw, bytes });
-    this.undoneBytes += bytes;
-    while (
-      this.undone.length > mostUndone ||
-      (this.undone.length > 1 && this.undoneBytes > this.maxUndoneBytes)
-    ) {
-      const dropped = this.undone.shift();
-      if (dropped !== undefined) {
-        this.undoneBytes -= dropped.bytes;
-      }
-    }
+    this.undoneBytes = this.pushSnapshot(this.undone, raw, this.undoneBytes);
+  }
+
+  private pushRedone(raw: JsonObject): void {
+    this.redoneBytes = this.pushSnapshot(this.redone, raw, this.redoneBytes);
+  }
+
+  private clearRedone(): void {
+    this.redone.length = 0;
+    this.redoneBytes = 0;
+  }
+
+  wasCapped(): boolean {
+    return this.capped;
   }
 
   read(): BoardRead {
@@ -501,24 +565,56 @@ export class EditedBoard {
     edit: AppliedEdit,
     newId: () => string,
   ): { readonly made?: string } | undefined {
+    this.capped = false;
     const typing =
       edit.kind === 'text' ? { id: edit.id, session: edit.session } : undefined;
     const joined =
       typing !== undefined &&
       this.typing?.id === typing.id &&
       this.typing.session === typing.session;
-    const before = joined ? undefined : structuredClone(this.raw);
+    const growth = growthBoundOf(edit);
+    const checkBytes = this.approxBytes + growth > this.maxBytes;
+    const itemsBefore = itemCountOf(this.raw);
+    const snapshot =
+      !joined || checkBytes ? structuredClone(this.raw) : undefined;
     const done = applied(this.raw, edit, newId);
     if (done === false) {
       return undefined;
     }
+    const itemsAfter = itemCountOf(this.raw);
+    const exceedsItems = itemsAfter > this.maxItems && itemsAfter > itemsBefore;
+    let exceedsBytes = false;
+    if (checkBytes && snapshot !== undefined) {
+      const bytesAfter = Buffer.byteLength(
+        written(this.raw, this.layout),
+        'utf8',
+      );
+      const bytesBefore = Buffer.byteLength(
+        written(snapshot, this.layout),
+        'utf8',
+      );
+      if (bytesAfter > this.maxBytes && bytesAfter > bytesBefore) {
+        exceedsBytes = true;
+      } else {
+        this.approxBytes = bytesAfter;
+      }
+    } else {
+      this.approxBytes += growth;
+    }
+    if (exceedsItems || exceedsBytes) {
+      if (snapshot !== undefined) {
+        this.raw = snapshot;
+      }
+      this.capped = true;
+      return undefined;
+    }
     this.typing = typing;
     this.revision++;
-    if (before === undefined) {
+    if (joined || snapshot === undefined) {
       return {};
     }
-    this.pushUndone(before);
-    this.redone.length = 0;
+    this.pushUndone(snapshot);
+    this.clearRedone();
     if (this.savedAt !== undefined && this.savedAt > this.at) {
       this.savedAt = undefined;
     }
@@ -533,8 +629,9 @@ export class EditedBoard {
       return false;
     }
     this.undoneBytes -= before.bytes;
-    this.redone.push(this.raw);
+    this.pushRedone(this.raw);
     this.raw = before.raw;
+    this.approxBytes = this.maxBytes;
     this.at--;
     this.revision++;
     return true;
@@ -546,8 +643,10 @@ export class EditedBoard {
     if (after === undefined) {
       return false;
     }
+    this.redoneBytes -= after.bytes;
     this.pushUndone(this.raw);
-    this.raw = after;
+    this.raw = after.raw;
+    this.approxBytes = this.maxBytes;
     this.at++;
     this.revision++;
     return true;
@@ -558,6 +657,10 @@ export class EditedBoard {
   }
 
   recover(text: string, keepSaved = true): boolean {
+    const recoveredBytes = Buffer.byteLength(text, 'utf8');
+    if (recoveredBytes > this.maxBytes) {
+      return false;
+    }
     let parsed: unknown;
     try {
       parsed = JSON.parse(withoutMark(text));
@@ -566,14 +669,20 @@ export class EditedBoard {
     }
     if (
       !isObject(parsed) ||
-      boardFrom(parsed).kind !== 'board' ||
-      written(parsed, this.layout) === this.text()
+      itemCountOf(parsed) > this.maxItems ||
+      boardFrom(parsed).kind !== 'board'
     ) {
       return false;
     }
+    const nextText = written(parsed, this.layout);
+    const nextBytes = Buffer.byteLength(nextText, 'utf8');
+    if (nextBytes > this.maxBytes || nextText === this.text()) {
+      return false;
+    }
     this.pushUndone(this.raw);
-    this.redone.length = 0;
+    this.clearRedone();
     this.raw = parsed;
+    this.approxBytes = nextBytes;
     this.typing = undefined;
     if (!keepSaved) {
       this.savedAt = undefined;

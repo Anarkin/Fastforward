@@ -10,6 +10,7 @@ import { HostLink, type ConnectHost } from './hostLink';
 import type { HostEvent, ShellLaunch } from './hostProtocol';
 import { RecentFolders, type FolderAccess } from './recentFolders';
 import type { Log } from '../../../lib/main/log';
+import { messageOf } from '../../../lib/shared/errors';
 import {
   postTool,
   unattachedShell,
@@ -38,6 +39,7 @@ interface Shown {
 
 interface Session {
   exited: boolean;
+  inHost: boolean;
   folder?: string;
   counted?: boolean;
 }
@@ -54,7 +56,7 @@ export class TerminalTool implements Tool {
   private nextAttachment = 0;
 
   constructor(
-    log: Log,
+    private readonly log: Log,
     connect: ConnectHost,
     private readonly settings: () => TerminalSettings,
     private readonly launch: (
@@ -144,6 +146,9 @@ export class TerminalTool implements Tool {
         this.post(page, { type: 'hide' });
       }
     }
+    for (const page of this.shell.pages()) {
+      this.post(page, { type: 'closed', tab: tab.id });
+    }
   }
 
   receive(page: Page, raw: unknown): Promise<void> {
@@ -184,7 +189,7 @@ export class TerminalTool implements Tool {
         if (size !== undefined) {
           shown.columns = size.columns;
           shown.rows = size.rows;
-          if (session === undefined) {
+          if (session === undefined || !session.inHost) {
             this.spawn(shown);
           }
           this.attachTo(shown);
@@ -239,7 +244,7 @@ export class TerminalTool implements Tool {
           session?.exited !== false
         ) {
           this.spawn(shown);
-          if (session === undefined) {
+          if (session?.inHost !== true) {
             this.attachTo(shown);
           }
         }
@@ -298,20 +303,44 @@ export class TerminalTool implements Tool {
 
   private spawn({ tab, columns, rows }: Shown): void {
     const root = this.shell.tabs().find((each) => each.id === tab)?.root;
-    const session: Session = { exited: false };
+    const inHost = this.sessions.get(tab)?.inHost === true;
+    const session: Session = { exited: false, inHost };
     this.sessions.set(tab, session);
-    this.link.sendWhen(tab, this.launch(root), (launch) =>
-      this.sessions.get(tab) === session
-        ? {
-            type: 'spawn',
-            id: tab,
-            launch,
-            columns,
-            rows,
-            scrollback: this.scrollback(),
-          }
-        : undefined,
+    const ready = this.launch(root).then(
+      (launch) => ({ ok: true as const, launch }),
+      (error: unknown) => ({ ok: false as const, error }),
     );
+    this.link.sendWhen(tab, ready, (result) => {
+      if (this.sessions.get(tab) !== session) {
+        return undefined;
+      }
+      if (!result.ok) {
+        this.log.error(result.error);
+        session.exited = true;
+        const shown = this.shownTab(tab);
+        if (shown !== undefined) {
+          const shellName = this.settings().shell || strings.tools.terminal;
+          const data = `\r\n${strings.terminal.couldNotStart(shellName, messageOf(result.error))}\r\n`;
+          if (shown.attached) {
+            this.post(shown.page, { type: 'output', tab, data });
+            this.post(shown.page, { type: 'exited', tab });
+          } else {
+            shown.attached = true;
+            this.post(shown.page, { type: 'screen', tab, data, exited: true });
+          }
+        }
+        return undefined;
+      }
+      session.inHost = true;
+      return {
+        type: 'spawn',
+        id: tab,
+        launch: result.launch,
+        columns,
+        rows,
+        scrollback: this.scrollback(),
+      };
+    });
   }
 
   private scrollback(): number {

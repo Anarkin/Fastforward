@@ -13,6 +13,7 @@ import {
   type ToolUnsaved,
 } from '../../../shell/main/toolContract';
 import { isWebLink } from '../../../lib/shared/webLinks';
+import { maxBoardBytes } from '../shared/board';
 import {
   canvasToHostDecoder,
   viewVersion,
@@ -34,6 +35,7 @@ import {
   boardStampOf,
   hasRecoveredBoard,
   keepBoardCopy,
+  loadRecoveredBoard,
   markBoardAsOnDisk,
   markBoardGone,
   markBoardOutside,
@@ -41,13 +43,12 @@ import {
   needsOverwriteApproval,
   readBoardFile,
   recoveryKey,
-  saveFailureMessage,
-  type BoardFileRead,
+  saveBoardCheckpoint,
   type HeldBoard,
 } from './recovery';
 import { TitleCache } from './titleCache';
 
-export const maxBoardBytes = 50 * 1024 * 1024;
+export { maxBoardBytes };
 
 interface SaveOptions {
   readonly file?: string | undefined;
@@ -457,6 +458,12 @@ export class CanvasTool implements Tool {
         const done = held.board.apply(edit, this.access.newId ?? hexId);
         if (done !== undefined) {
           this.postBoard(page, tab, { made: done.made });
+        } else if (held.board.wasCapped()) {
+          this.shell.notice(page, {
+            level: 'error',
+            message: strings.canvas.tooLarge(held.file),
+          });
+          this.postBoard(page, tab);
         } else if (edit.kind === 'place' || edit.kind === 'reroute') {
           this.postBoard(page, tab);
         }
@@ -561,6 +568,14 @@ export class CanvasTool implements Tool {
       this.access.newId ?? hexId,
     );
     if (done === undefined) {
+      if (held.board.wasCapped()) {
+        for (const target of pages) {
+          this.shell.notice(target, {
+            level: 'error',
+            message: strings.canvas.tooLarge(held.file),
+          });
+        }
+      }
       return;
     }
     for (const shownPage of pages) {
@@ -636,34 +651,27 @@ export class CanvasTool implements Tool {
       ) {
         return false;
       }
-      const loading = {};
-      this.loadingRecovery.set(tab, loading);
-      let read: BoardFileRead;
-      let cancelled = false;
-      try {
-        read = await readBoardFile(this.access, file, maxBoardBytes);
-      } finally {
-        cancelled = this.loadingRecovery.get(tab) !== loading;
-        if (!cancelled) {
-          this.loadingRecovery.delete(tab);
-        }
-      }
-      if (cancelled) {
+      const loaded = await loadRecoveredBoard(
+        this.access,
+        this.loadingRecovery,
+        this.held,
+        tab,
+        file,
+        maxBoardBytes,
+      );
+      if (loaded.kind === 'cancelled') {
         return false;
       }
-      if ('error' in read) {
-        this.shell.notice(page, { level: 'error', message: read.error });
+      if (loaded.kind === 'error') {
+        this.shell.notice(page, { level: 'error', message: loaded.message });
         return false;
       }
-      held = this.held.get(tab);
-      if (held === undefined) {
-        if (!applyRecoveredBoard(this.access.recovery, tab, file, read.held)) {
-          this.access.recovery?.drop(recoveryKey(tab));
-          this.shell.postTabs(page);
-          return true;
-        }
-        held = read.held;
-        this.held.set(tab, held);
+      if (loaded.kind === 'clean') {
+        this.shell.postTabs(page);
+        return true;
+      }
+      held = loaded.held;
+      if (loaded.added) {
         this.remember(tab, held);
       }
     }
@@ -687,24 +695,15 @@ export class CanvasTool implements Tool {
       }
       return false;
     }
-    const checkpoint = held.board.checkpoint();
-    const bytes = new TextEncoder().encode(checkpoint.text);
-    try {
-      await this.access.saveFile(held.file, bytes);
-    } catch (error) {
-      if (this.held.get(tab) !== held) {
-        return false;
-      }
-      this.shell.notice(page, {
-        level: 'error',
-        message: saveFailureMessage(held.file, error, this.access.readOnly),
-      });
-      return false;
-    }
+    const saved = await saveBoardCheckpoint(this.access, held, maxBoardBytes);
     if (this.held.get(tab) !== held) {
       return false;
     }
-    markBoardSaved(held, checkpoint, bytes);
+    if (!saved.ok) {
+      this.shell.notice(page, { level: 'error', message: saved.message });
+      return false;
+    }
+    markBoardSaved(held, saved.checkpoint, saved.bytes);
     this.remember(tab, held);
     for (const shown of this.pagesShowing(tab)) {
       this.postBoard(shown, tab);

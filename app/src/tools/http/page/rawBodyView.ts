@@ -157,6 +157,7 @@ export function useRawBodyEditor(fontSize: number | undefined) {
       : 0,
   );
   const formatAsks = useHttp((state) => state.bodyFormatAsks);
+  const autoCloseBrackets = useHttp((state) => state.closeBrackets);
 
   const wordWrap = useShell((state) => state.textView.wordWrap);
   const showWhitespace = useShell((state) => state.textView.showWhitespace);
@@ -197,6 +198,7 @@ export function useRawBodyEditor(fontSize: number | undefined) {
   const blanking = useRef(new Compartment());
   const occurring = useRef(new Compartment());
   const coloring = useRef(new Compartment());
+  const closingBrackets = useRef(new Compartment());
 
   const appliedCompartments = useRef<{
     rawFormat: RawFormat;
@@ -204,12 +206,14 @@ export function useRawBodyEditor(fontSize: number | undefined) {
     wordWrap: boolean;
     showWhitespace: boolean;
     marksOccurrences: boolean;
+    closeBrackets: boolean;
   }>({
     rawFormat,
     highlightSyntax,
     wordWrap,
     showWhitespace,
     marksOccurrences,
+    closeBrackets: autoCloseBrackets,
   });
 
   const initialText = useEffectEvent(() => rawText);
@@ -218,6 +222,7 @@ export function useRawBodyEditor(fontSize: number | undefined) {
   const initialWhitespace = useEffectEvent(() => showWhitespace);
   const initialSyntax = useEffectEvent(() => highlightSyntax);
   const initialOccurrences = useEffectEvent(() => marksOccurrences);
+  const initialCloseBrackets = useEffectEvent(() => autoCloseBrackets);
   const currentFinding = useEffectEvent(() => bodyFinding);
   const initialFindQuery = useEffectEvent((): FindQuery => ({
     text: bodyQuery,
@@ -238,12 +243,14 @@ export function useRawBodyEditor(fontSize: number | undefined) {
     const startWrap = initialWrap();
     const startWhitespace = initialWhitespace();
     const startOccurrences = initialOccurrences();
+    const startCloseBrackets = initialCloseBrackets();
     appliedCompartments.current = {
       rawFormat: startFormat,
       highlightSyntax: startSyntax,
       wordWrap: startWrap,
       showWhitespace: startWhitespace,
       marksOccurrences: startOccurrences,
+      closeBrackets: startCloseBrackets,
     };
     const docText = normalizeLf(initialText());
     const held = heldBodyEditor(tab);
@@ -282,7 +289,7 @@ export function useRawBodyEditor(fontSize: number | undefined) {
       wrapping.current.of(startWrap ? linesWrapped.of(true) : []),
       blanking.current.of(blanksShown.of(startWhitespace)),
       closeBrackets(),
-      bracketsClose.of(true),
+      closingBrackets.current.of(bracketsClose.of(startCloseBrackets)),
       indentionOf(Text.of(docText.split('\n')), { indent: '  ' }),
       editorKeys({
         find: () => {
@@ -304,7 +311,7 @@ export function useRawBodyEditor(fontSize: number | undefined) {
             keyPressed(editingKeymap.singleCursor, event) !== undefined &&
             currentFinding()
           ) {
-            updateUi({ bodyFinding: false });
+            updateUi({ bodyFinding: false, bodyReplacing: false });
             return true;
           }
           return false;
@@ -539,6 +546,19 @@ export function useRawBodyEditor(fontSize: number | undefined) {
       ),
     });
   }, [marksOccurrences]);
+
+  useEffect(() => {
+    const prev = appliedCompartments.current;
+    if (prev.closeBrackets === autoCloseBrackets) {
+      return;
+    }
+    prev.closeBrackets = autoCloseBrackets;
+    surfaceRef.current?.dispatch({
+      effects: closingBrackets.current.reconfigure(
+        bracketsClose.of(autoCloseBrackets),
+      ),
+    });
+  }, [autoCloseBrackets]);
 
   useRezoomed(fontSize, () => {
     const surface = surfaceRef.current;

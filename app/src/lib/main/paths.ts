@@ -9,7 +9,34 @@ const uncPath = /^[\\/]{2}/;
 const devicePath = /^[\\/]{2}[.?][\\/]/;
 const shareRoot = /^[\\/]{2}([^\\/]+)[\\/]([^\\/]+)/;
 const driveAbsolute = /^[A-Za-z]:[\\/]/;
+const windowsReservedDevice =
+  /^(?:con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(?:\s*(?:\..*)?)$/i;
 const localShares = new Set(['wsl.localhost']);
+
+export function isDevicePath(
+  rawPath: string,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (/^\\\\[.?]\\/.test(rawPath)) {
+    return true;
+  }
+  if (platform !== 'win32') {
+    return false;
+  }
+  if (devicePath.test(rawPath)) {
+    return true;
+  }
+  for (const segment of rawPath.split(/[\\/]+/)) {
+    if (segment === '') {
+      continue;
+    }
+    const base = segment.replace(/:.*$/, '').trimEnd();
+    if (windowsReservedDevice.test(base)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export function isLocalShare(server: string): boolean {
   return localShares.has(server.toLowerCase());

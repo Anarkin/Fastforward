@@ -142,20 +142,39 @@ function HttpWorkbench() {
     httpKeymap.stopFinding,
     () => {
       const active = document.activeElement;
+      const focusBody = () => {
+        const target =
+          root.current?.querySelector<HTMLElement>(
+            '.http-raw-editor .editor-content',
+          ) ?? root.current;
+        target?.focus({ preventScroll: true });
+      };
+      const focusResponse = () => {
+        const target =
+          root.current?.querySelector<HTMLElement>(
+            '.http-right-column .viewer-body',
+          ) ??
+          root.current?.querySelector<HTMLElement>('.http-right-column') ??
+          root.current;
+        target?.focus({ preventScroll: true });
+      };
       if (
         hasVisibleBodyFind &&
         active instanceof Element &&
         active.closest('.http-left-column') !== null
       ) {
         updateUi({ bodyFinding: false, bodyReplacing: false });
+        focusBody();
         return;
       }
       if (hasVisibleResponseFind) {
         updateUi({ responseFinding: false });
+        focusResponse();
         return;
       }
       if (hasVisibleBodyFind) {
         updateUi({ bodyFinding: false, bodyReplacing: false });
+        focusBody();
       }
     },
     hasVisibleBodyFind || hasVisibleResponseFind,

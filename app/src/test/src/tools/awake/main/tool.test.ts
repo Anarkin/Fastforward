@@ -553,4 +553,40 @@ suite('Awake tool', () => {
     assert.strictEqual(unlockPrompts, 1);
     unlockTool.quit();
   });
+
+  test('passes duringReload to permission notices when enabled during a settings reload', () => {
+    let enabled = false;
+    const timers = fakeTimers();
+    const { log } = recordingLog();
+    const received: (readonly [
+      Notice,
+      { readonly duringReload?: boolean } | undefined,
+    ])[] = [];
+    const tool = new AwakeTool({
+      enabled: () => enabled,
+      idleSeconds: () => 0,
+      nudge: () => Promise.resolve(true),
+      hasPermission: () => false,
+      requestPermission: () => false,
+      log,
+      timer: timers.timer,
+    });
+    tool.attach({
+      notice: (notice, options) => received.push([notice, options]),
+    });
+
+    tool.start();
+    enabled = true;
+    tool.reloadSettings(true);
+    assert.strictEqual(received.length, 1);
+    assert.deepStrictEqual(received[0]?.[1], { duringReload: true });
+
+    enabled = false;
+    tool.reloadSettings(false);
+    enabled = true;
+    tool.reloadSettings(false);
+    assert.strictEqual(received.length, 2);
+    assert.strictEqual(received[1]?.[1], undefined);
+    tool.quit();
+  });
 });

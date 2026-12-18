@@ -20,6 +20,7 @@ export function ToolViews() {
         active={active === 'terminal'}
         post={channels.terminal.post}
         listen={channels.terminal.listen}
+        views={channels.terminal.views}
       />
       <CommanderTool
         active={active === 'commander'}

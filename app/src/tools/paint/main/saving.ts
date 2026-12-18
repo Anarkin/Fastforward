@@ -216,29 +216,33 @@ function bytesToWrite(
 
 async function withKeptMetadata(
   host: PaintSaveHost,
-  page: Page,
   source: string,
   mime: string,
   base: Uint8Array | undefined,
+  hadMetadata: boolean,
   toWrite: Uint8Array,
-): Promise<Uint8Array> {
+): Promise<{
+  readonly bytes: Uint8Array;
+  readonly metadataLost?: Sentence;
+}> {
   const { withMetadataOf } = host.access;
-  if (
-    base === undefined ||
-    toWrite === base ||
-    withMetadataOf === undefined ||
-    !hasMetadata(base, mime)
-  ) {
-    return toWrite;
+  if (withMetadataOf === undefined) {
+    return { bytes: toWrite };
+  }
+  if (base === undefined) {
+    return hadMetadata
+      ? { bytes: toWrite, metadataLost: strings.paint.metadataChangedOnDisk }
+      : { bytes: toWrite };
+  }
+  if (toWrite === base || !hasMetadata(base, mime)) {
+    return { bytes: toWrite };
   }
   try {
-    return await withMetadataOf(base, toWrite, path.extname(source));
+    return {
+      bytes: await withMetadataOf(base, toWrite, path.extname(source)),
+    };
   } catch (error) {
-    host.shell().notice(page, {
-      level: 'error',
-      message: strings.paint.metadataLost(source, reasonOf(error)),
-    });
-    return toWrite;
+    return { bytes: toWrite, metadataLost: reasonOf(error) };
   }
 }
 
@@ -307,6 +311,7 @@ export async function saveInPlace(
       }
       baseBytes = read.bytes;
       baseType = targetMime;
+      host.sessions.setHasMetadata(tabId, hasMetadata(read.bytes, targetMime));
     }
   }
 
@@ -324,14 +329,15 @@ export async function saveInPlace(
     });
     return false;
   }
-  const toWrite = await withKeptMetadata(
+  const kept = await withKeptMetadata(
     host,
-    page,
     source,
     targetMime,
     baseBytes,
+    host.sessions.hadMetadata(tabId),
     picture,
   );
+  const toWrite = kept.bytes;
   try {
     await host.access.saveFile(source, toWrite);
   } catch (error) {
@@ -340,6 +346,15 @@ export async function saveInPlace(
       message: strings.paint.couldNotSave(source, saveFailureOf(error)),
     });
     return false;
+  }
+  if (kept.metadataLost !== undefined) {
+    if (baseBytes === undefined) {
+      host.sessions.setHasMetadata(tabId, false);
+    }
+    shell.notice(page, {
+      level: 'error',
+      message: strings.paint.metadataLost(source, kept.metadataLost),
+    });
   }
   if (host.paintTabOf(tabId) === undefined) {
     return false;
@@ -509,6 +524,7 @@ export async function saveToFolder(
         return false;
       }
       sourceBytes = read.bytes;
+      host.sessions.setHasMetadata(tabId, hasMetadata(read.bytes, targetMime));
     }
   }
   const extension = path.extname(source).slice(1).toLowerCase() || 'png';
@@ -529,14 +545,15 @@ export async function saveToFolder(
     });
     return false;
   }
-  const toWrite = await withKeptMetadata(
+  const kept = await withKeptMetadata(
     host,
-    page,
     source,
     targetMime,
     sourceBytes,
+    host.sessions.hadMetadata(tabId),
     picture,
   );
+  const toWrite = kept.bytes;
   let reserved:
     { readonly path: string; readonly release: () => void } | undefined;
   try {
@@ -576,6 +593,15 @@ export async function saveToFolder(
     return false;
   } finally {
     reserved?.release();
+  }
+  if (kept.metadataLost !== undefined) {
+    if (sourceBytes === undefined) {
+      host.sessions.setHasMetadata(tabId, false);
+    }
+    shell.notice(page, {
+      level: 'error',
+      message: strings.paint.metadataLost(source, kept.metadataLost),
+    });
   }
   host.clearServedBase(tabId);
   host.postTabsToAll();

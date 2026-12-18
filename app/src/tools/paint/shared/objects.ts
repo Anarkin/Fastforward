@@ -13,7 +13,7 @@ import {
   text,
   typed,
 } from '../../../lib/shared/schema';
-import { fills, type FilledArea } from './fillRuns';
+import { fills, validFillRuns, type FilledArea } from './fillRuns';
 import { isPaintColor } from './palette';
 
 export type PaintToolKind = 'select' | 'text' | 'pencil' | 'rectangle' | 'fill';
@@ -143,7 +143,9 @@ const withinOwnLimits = (object: PaintObject): boolean =>
   (object.type === 'pencil'
     ? object.points.length <= maxPencilPoints
     : withinCoords(object.width, object.height) &&
-      (object.type !== 'box' || object.text.length <= maxTextLength));
+      (object.type !== 'box' || object.text.length <= maxTextLength) &&
+      (object.type !== 'fill' ||
+        validFillRuns(object.width, object.height, object.runs)));
 
 export function withinObjectLimits(objects: readonly PaintObject[]): boolean {
   if (objects.length > maxObjects || !objects.every(withinOwnLimits)) {

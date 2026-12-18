@@ -13,8 +13,65 @@ export interface FilledRect extends Box {
 }
 
 export const fullCoverage = 255;
+const maxFillPixels = 8192 * 8192;
 
 const digit = 128;
+const maxVarintBytes = 5;
+
+export function validFillRuns(
+  width: number,
+  height: number,
+  encoded: Uint8Array,
+): boolean {
+  if (
+    !Number.isSafeInteger(width) ||
+    !Number.isSafeInteger(height) ||
+    width < 1 ||
+    height < 1
+  ) {
+    return false;
+  }
+  const area = width * height;
+  if (area > maxFillPixels || encoded.byteLength < 2) {
+    return false;
+  }
+  let end = 0;
+  let runs = 0;
+  let at = 0;
+  while (at < encoded.byteLength) {
+    let length = 0;
+    let place = 1;
+    let digits = 0;
+    let terminated = false;
+    while (at < encoded.byteLength) {
+      const part = encoded[at];
+      at += 1;
+      digits += 1;
+      if (digits > maxVarintBytes) {
+        return false;
+      }
+      length += (part % digit) * place;
+      if (length > area) {
+        return false;
+      }
+      if (part < digit) {
+        terminated = true;
+        break;
+      }
+      place *= digit;
+    }
+    if (!terminated || length < 1 || at >= encoded.byteLength) {
+      return false;
+    }
+    at += 1;
+    end += length;
+    if (end > area) {
+      return false;
+    }
+    runs += 1;
+  }
+  return runs > 0;
+}
 
 export function encodeRuns(
   coverage: Uint8Array,
@@ -58,25 +115,44 @@ function runsOf(encoded: Uint8Array): Runs {
   if (known !== undefined) {
     return known;
   }
-  const ends = new Uint32Array(encoded.length);
-  const levels = new Uint8Array(encoded.length);
+  const capacity = Math.floor(encoded.length / 2);
+  const ends = new Uint32Array(capacity);
+  const levels = new Uint8Array(capacity);
   let count = 0;
   let end = 0;
-  let place = 1;
-  for (let at = 0; at < encoded.length; at += 1) {
-    const part = encoded[at];
-    end += (part % digit) * place;
-    if (part >= digit) {
+  let at = 0;
+  while (at < encoded.length && count < capacity) {
+    let length = 0;
+    let place = 1;
+    let digits = 0;
+    let terminated = false;
+    while (at < encoded.length) {
+      const part = encoded[at];
+      at += 1;
+      digits += 1;
+      if (digits > maxVarintBytes) {
+        break;
+      }
+      length += (part % digit) * place;
+      if (part < digit) {
+        terminated = true;
+        break;
+      }
       place *= digit;
-      continue;
     }
-    place = 1;
+    if (
+      !terminated ||
+      length < 1 ||
+      at >= encoded.length ||
+      end + length > maxFillPixels
+    ) {
+      break;
+    }
+    end += length;
+    ends[count] = end;
+    levels[count] = encoded[at];
     at += 1;
-    if (at < encoded.length) {
-      ends[count] = end;
-      levels[count] = encoded[at];
-      count += 1;
-    }
+    count += 1;
   }
   const made = { ends: ends.slice(0, count), levels: levels.slice(0, count) };
   decoded.set(encoded, made);

@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import * as path from 'node:path';
 import { fs } from '../lib/main/files';
+import { isDevicePath } from '../lib/main/paths';
+import { hasCode } from '../lib/shared/errors';
 import { brand } from '../lib/shared/brand';
 import { SendFailure, type UploadPolicy } from '../tools/http/main/sender';
 import {
@@ -24,22 +26,6 @@ function isWithinFolder(folder: string, candidate: string): boolean {
     rel !== '..' &&
     !rel.startsWith(`..${path.sep}`) &&
     !path.isAbsolute(rel)
-  );
-}
-
-function isDevicePath(rawPath: string): boolean {
-  if (/^\\\\[.?]\\/.test(rawPath)) {
-    return true;
-  }
-  if (process.platform !== 'win32') {
-    return false;
-  }
-  if (/^\/\/[.?]\//.test(rawPath)) {
-    return true;
-  }
-  const base = path.win32.basename(rawPath).replace(/:.*$/, '');
-  return /^(?:con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(?:\..*)?$/i.test(
-    base,
   );
 }
 
@@ -81,7 +67,10 @@ async function missingPathAllowedInBase(
         !isDevicePath(candidate) &&
         isWithinFolder(baseKey, normalizePathKey(candidate))
       );
-    } catch {
+    } catch (error) {
+      if (!hasCode(error, 'ENOENT', 'ENOTDIR')) {
+        return false;
+      }
       try {
         if ((await fs.promises.lstat(probe)).isSymbolicLink()) {
           return false;
@@ -321,9 +310,11 @@ async function buildMultipartPayload(
         part.fileName !== undefined && part.fileName !== ''
           ? `; filename="${escapeQuotedHeader(part.fileName)}"`
           : '';
-      const mime = stripHeaderBreaks(
-        part.contentType !== '' ? part.contentType : inferPartMime(part.value),
-      );
+      const customMime = stripHeaderBreaks(part.contentType).trim();
+      const mime =
+        customMime !== ''
+          ? customMime
+          : stripHeaderBreaks(inferPartMime(part.value));
       pushChunk(
         Buffer.from(
           `--${boundary}\r\nContent-Disposition: form-data; name="${safeName}"${fileAttr}\r\nContent-Type: ${mime}\r\n\r\n`,

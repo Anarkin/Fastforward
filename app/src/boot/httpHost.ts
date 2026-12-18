@@ -35,6 +35,7 @@ export function httpToolOf({
         timeoutMs: Math.max(0, Math.round(cfg.timeoutSeconds * 1000)),
       };
     },
+    closeBrackets: () => userSettings.settings.tools.editor.closeBrackets,
     patterns,
     chooseFile: async () => {
       const picked = await chooseFolders({ properties: ['openFile'] });

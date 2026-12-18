@@ -198,9 +198,14 @@ suite('HTTP tool sessions and paged response buffers', () => {
       tabs: () => tabs,
       holds: (p, t) => p === page && tabs.some((each) => each.id === t),
       notice: (_page, notice) => notices.push(notice.message),
-      open: async (_page, toolId) => {
+      open: async (_page, toolId, roots) => {
         openedCount += 1;
-        const created: Tab = { id: `http-${openedCount}`, tool: toolId };
+        const [root] = roots;
+        const created: Tab = {
+          id: `http-${openedCount}`,
+          tool: toolId,
+          ...(root !== undefined && { root }),
+        };
         tabs.push(created);
         await tool.show(page, created);
       },
@@ -249,11 +254,16 @@ suite('HTTP tool sessions and paged response buffers', () => {
       tabs: () => tabs,
       holds: (page, tab) => page === ownerPage && tab === 'tab-1',
       releasing: (page, tab) => page === stalePage && tab === 'tab-1',
-      open: async (page, toolId) => {
+      open: async (page, toolId, roots) => {
         if (!shouldOpen) {
           return;
         }
-        const created: Tab = { id: 'tab-2', tool: toolId };
+        const [root] = roots;
+        const created: Tab = {
+          id: 'tab-2',
+          tool: toolId,
+          ...(root !== undefined && { root }),
+        };
         tabs.push(created);
         await tool.show(page, created);
       },
@@ -533,10 +543,12 @@ suite('HTTP tool sessions and paged response buffers', () => {
       ...unattachedShell,
       tabs: () => policyTabs,
       holds: (p, t) => p === page && policyTabs.some((each) => each.id === t),
-      open: async (_p, toolId) => {
+      open: async (_p, toolId, roots) => {
+        const [root] = roots;
         const created: Tab = {
           id: `pol-${policyTabs.length + 1}`,
           tool: toolId,
+          ...(root !== undefined && { root }),
         };
         policyTabs.push(created);
         await policyTool.show(page, created);

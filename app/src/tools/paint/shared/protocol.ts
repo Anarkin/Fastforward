@@ -9,8 +9,14 @@ import {
   typed,
   type Decoded,
   type Schema,
+  type TaggedDecoder,
 } from '../../../lib/shared/schema';
-import { canvasSizeLimit, paintCanvasSchema, type PaintCanvas } from './canvas';
+import {
+  canvasSizeLimit,
+  maxBlankPixels,
+  paintCanvasSchema,
+  type PaintCanvas,
+} from './canvas';
 import { paintObjectsSchema, type PaintObject } from './objects';
 import { paintPrefsSchema, type PaintPrefs } from './prefs';
 
@@ -42,15 +48,31 @@ const bytesSchema: Schema<Uint8Array> = {
 
 const revisionSchema = count({ min: 0, integer: true });
 const blankSideSchema = count({ min: 1, max: canvasSizeLimit, integer: true });
+const rawSizeBlankDecoder = typed('sizeBlank', {
+  tab: text(),
+  width: blankSideSchema,
+  height: blankSideSchema,
+});
+const sizeBlankDecoder: TaggedDecoder<
+  'type',
+  'sizeBlank',
+  Decoded<typeof rawSizeBlankDecoder>
+> = {
+  tag: 'type',
+  kind: 'sizeBlank',
+  decode: (value) => {
+    const decoded = rawSizeBlankDecoder.decode(value);
+    return decoded !== undefined &&
+      decoded.width * decoded.height <= maxBlankPixels
+      ? decoded
+      : undefined;
+  },
+};
 
 export const paintToHostDecoder = tagged(
   'type',
   typed('refresh', { tab: text() }),
-  typed('sizeBlank', {
-    tab: text(),
-    width: blankSideSchema,
-    height: blankSideSchema,
-  }),
+  sizeBlankDecoder,
   typed('syncObjects', {
     tab: text(),
     objects: paintObjectsSchema,
@@ -102,6 +124,7 @@ export interface PaintedView {
   readonly canvas?: PaintCanvas;
   readonly revision?: number;
   readonly savedRevision?: number;
+  readonly reset?: true;
 }
 
 export type PaintToWebview =

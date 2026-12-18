@@ -109,11 +109,11 @@ export class AwakeTool implements BackgroundTool {
     this.applyEnabled();
   }
 
-  reloadSettings(): void {
+  reloadSettings(reloading = false): void {
     if (!this.started || this.stopped || this.access.nudge === undefined) {
       return;
     }
-    this.applyEnabled();
+    this.applyEnabled(reloading);
   }
 
   quit(): void {
@@ -127,7 +127,7 @@ export class AwakeTool implements BackgroundTool {
     this.stopPower.length = 0;
   }
 
-  private applyEnabled(): void {
+  private applyEnabled(reloading = false): void {
     if (!this.access.enabled()) {
       this.active = false;
       this.failing = false;
@@ -146,7 +146,7 @@ export class AwakeTool implements BackgroundTool {
         this.pendingPrompt = true;
       } else {
         this.pendingPrompt = false;
-        this.checkPermission(true);
+        this.checkPermission(true, reloading);
       }
     }
     this.updateTimer();
@@ -173,7 +173,7 @@ export class AwakeTool implements BackgroundTool {
     }
   }
 
-  private checkPermission(prompt: boolean): boolean {
+  private checkPermission(prompt: boolean, reloading = false): boolean {
     if (this.access.hasPermission === undefined) {
       return true;
     }
@@ -188,10 +188,13 @@ export class AwakeTool implements BackgroundTool {
     if (!this.toldPermission) {
       this.toldPermission = true;
       this.access.log.warn(plainOf(strings.awake.needsAccessibility));
-      this.shell.notice({
-        level: 'error',
-        message: strings.awake.needsAccessibility,
-      });
+      this.shell.notice(
+        {
+          level: 'error',
+          message: strings.awake.needsAccessibility,
+        },
+        reloading ? { duringReload: true } : undefined,
+      );
     }
     return false;
   }

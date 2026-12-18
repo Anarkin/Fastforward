@@ -640,4 +640,130 @@ suite('CaptureTool', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.strictEqual(openedAfterQuit, 0);
   });
+
+  test('blocks new triggers and overlay actions once quitWaits marks leaving and handles rejections in shutter, focusApp, openInPaint, and openView', async () => {
+    let overlayOpens = 0;
+    let recordingStarts = 0;
+    let captureCalls = 0;
+    let activeHandlers: OverlayHandlers | undefined;
+    const leavingTool = new CaptureTool({
+      settings: () => ({ enabled: true, shortcut: 'Ctrl+Í' }),
+      hotkey: undefined,
+      openOverlay: (handlers) => {
+        overlayOpens += 1;
+        activeHandlers = handlers;
+        return Promise.resolve({
+          overlay: {
+            startRecording: () => {
+              recordingStarts += 1;
+            },
+            requestStop: () => undefined,
+            close: () => undefined,
+          },
+          captureImage: () => {
+            captureCalls += 1;
+            return Promise.resolve(new Uint8Array([1]));
+          },
+        });
+      },
+      saveFolder: () => path.resolve('/downloads'),
+      ensureFolder: () => Promise.resolve(),
+      exists: () => Promise.resolve(false),
+      saveFile: () => Promise.resolve(),
+      focusApp: () => Promise.resolve(),
+      openInPaint: () => Promise.resolve(),
+      log: { info: () => undefined, warn: () => undefined },
+    });
+    leavingTool.attach({
+      notice: () => undefined,
+      openView: () => Promise.resolve(),
+    });
+    await leavingTool.trigger();
+    assert.strictEqual(overlayOpens, 1);
+    const savedHandlers = activeHandlers;
+    assert.ok(savedHandlers !== undefined);
+    await leavingTool.quitWaits();
+    await leavingTool.trigger();
+    assert.strictEqual(overlayOpens, 1);
+    savedHandlers.onStartVideo({ left: 0, top: 0, width: 10, height: 10 });
+    assert.strictEqual(recordingStarts, 0);
+    savedHandlers.onChooseImage(
+      'paint',
+      { left: 0, top: 0, width: 10, height: 10 },
+      { width: 100, height: 100 },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(captureCalls, 0);
+
+    const warnings: string[] = [];
+    const notices: Notice[] = [];
+    let overlayClosed = 0;
+    let failMode: 'shutter' | 'focus' | 'paint' | 'view' = 'shutter';
+    let failingHandlers: OverlayHandlers | undefined;
+    const failingTool = new CaptureTool({
+      settings: () => ({ enabled: true, shortcut: 'Ctrl+Í' }),
+      hotkey: undefined,
+      openOverlay: (handlers) => {
+        failingHandlers = handlers;
+        return Promise.resolve({
+          overlay: {
+            startRecording: () => undefined,
+            requestStop: () => undefined,
+            playShutter: () =>
+              failMode === 'shutter'
+                ? Promise.reject(new Error('shutter boom'))
+                : Promise.resolve(),
+            close: () => {
+              overlayClosed += 1;
+            },
+          },
+          captureImage: () => Promise.resolve(new Uint8Array([9, 8, 7])),
+        });
+      },
+      saveFolder: () => path.resolve('/downloads'),
+      ensureFolder: () => Promise.resolve(),
+      exists: () => Promise.resolve(false),
+      saveFile: () => Promise.resolve(),
+      focusApp: () =>
+        failMode === 'focus'
+          ? Promise.reject(new Error('focus boom'))
+          : Promise.resolve(),
+      openInPaint: () =>
+        failMode === 'paint'
+          ? Promise.reject(new Error('paint boom'))
+          : Promise.resolve(),
+      log: { info: () => undefined, warn: (msg) => warnings.push(msg) },
+    });
+    failingTool.attach({
+      notice: (notice) => notices.push(notice),
+      openView: () =>
+        failMode === 'view'
+          ? Promise.reject(new Error('view boom'))
+          : Promise.resolve(),
+    });
+
+    for (const mode of ['shutter', 'focus', 'paint'] as const) {
+      failMode = mode;
+      await failingTool.trigger();
+      failingHandlers?.onChooseImage(
+        'paint',
+        { left: 0, top: 0, width: 10, height: 10 },
+        { width: 100, height: 100 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    assert.ok(overlayClosed >= 1);
+    assert.ok(warnings.some((each) => each.includes('shutter boom')));
+    assert.ok(warnings.some((each) => each.includes('focus boom')));
+    assert.ok(warnings.some((each) => each.includes('paint boom')));
+
+    failMode = 'view';
+    await failingTool.trigger();
+    failingHandlers?.onStartVideo({ left: 0, top: 0, width: 10, height: 10 });
+    failingHandlers?.onVideoChunk(new Uint8Array([1, 2, 3]));
+    failingHandlers?.onVideoDone('mp4');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.ok(warnings.some((each) => each.includes('view boom')));
+    assert.ok(notices.length >= 4);
+  });
 });

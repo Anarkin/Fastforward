@@ -297,4 +297,76 @@ suite('HTTP page focus and scroll restoration', () => {
       assert.strictEqual(remountedHeadersPane.scrollTop, 96);
     });
   });
+
+  test('returns focus to the raw body editor or response viewer body when Escape closes find', async () => {
+    const session = {
+      tab: 'http-esc',
+      draft: {
+        ...emptyRequestDraft(),
+        method: 'POST' as const,
+        url: 'https://example.com/items',
+        rawText: 'hello world\n',
+        body: {
+          kind: 'raw' as const,
+          rawFormat: 'text' as const,
+          urlencoded: [],
+          multipart: [],
+        },
+      },
+      sending: false,
+      response: {
+        id: 1,
+        status: 200,
+        statusText: 'OK',
+        headers: [],
+        redirects: [],
+        durationMs: 5,
+        sizeBytes: 12,
+        viewSizeBytes: 12,
+        binary: false,
+        detectedEncoding: 'utf-8' as const,
+        contentType: 'text/plain',
+        language: 'plaintext',
+        canPretty: false,
+        pretty: false,
+        previewKind: undefined,
+        truncated: false,
+      },
+    };
+
+    await inTool('http', HttpTool, async (tool) => {
+      await tool.send({ type: 'show', tab: 'http-esc', session });
+      const rawEditor = tool.document.querySelector<HTMLElement>(
+        '.http-raw-editor .editor-content',
+      );
+      const responseBody = tool.document.querySelector<HTMLElement>(
+        '.http-right-column .viewer-body',
+      );
+      assert.ok(rawEditor && responseBody);
+
+      await tool.focus(rawEditor);
+      await tool.press('f', { ctrlKey: true });
+      assert.ok(
+        tool.document.querySelector('.http-left-column .search-box-input'),
+      );
+      await tool.press('Escape');
+      assert.strictEqual(
+        tool.document.querySelector('.http-left-column .search-box-input'),
+        null,
+      );
+      assert.strictEqual(tool.document.activeElement, rawEditor);
+
+      await tool.focus(responseBody);
+      await tool.press('f', { ctrlKey: true });
+      assert.ok(
+        tool.document.querySelector('.http-right-column .search-box-input'),
+      );
+      await tool.press('Escape');
+      assert.strictEqual(
+        tool.document.querySelector('.http-right-column .search-box-input'),
+        null,
+      );
+      assert.strictEqual(tool.document.activeElement, responseBody);
+    });
+  });
 });

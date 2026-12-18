@@ -17,6 +17,29 @@ export interface PaintScene {
 }
 
 export const canvasSizeLimit = 8192;
+export const maxBlankPixels = 36_000_000;
+
+const fallbackBlankSize: Size = { width: 1280, height: 720 };
+
+export function clampedBlankSize({ width, height }: Size): Size {
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return fallbackBlankSize;
+  }
+  let nextWidth = Math.max(1, Math.min(canvasSizeLimit, Math.round(width)));
+  let nextHeight = Math.max(1, Math.min(canvasSizeLimit, Math.round(height)));
+  const pixels = nextWidth * nextHeight;
+  if (pixels > maxBlankPixels) {
+    const scale = Math.sqrt(maxBlankPixels / pixels);
+    nextWidth = Math.max(1, Math.floor(nextWidth * scale));
+    nextHeight = Math.max(1, Math.floor(nextHeight * scale));
+  }
+  return { width: nextWidth, height: nextHeight };
+}
 
 const maxOffset = 100_000;
 const maxSide = 65_535;

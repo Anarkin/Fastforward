@@ -39,6 +39,7 @@ import { useCanvas, useCanvasActions } from './store';
 import { BoardSurface, probeRowClass, type Drawn } from './surface';
 import { hoverFrom, paint } from './boardPaint';
 import { useTypingSession } from './typingSession';
+import { typesOneLine } from './typedTexts';
 import { soughtOf } from './typing';
 import { useTypedScroll } from './typedScroll';
 import { useThumbDrag } from './thumbDrag';
@@ -77,6 +78,7 @@ export function BoardView() {
   const scrolling = useShell((state) => state.scrolling);
   const whitespace = useShell((state) => state.textView.showWhitespace);
   const occurrences = useShell((state) => state.textView.highlightOccurrences);
+  const highlightSyntax = useShell((state) => state.textView.highlightSyntax);
   const { pan, panHome, originOf, typed, toggleGrid } = useCanvasActions();
   const table = useCellTable();
   const body = useRef<HTMLDivElement>(null);
@@ -110,11 +112,16 @@ export function BoardView() {
   const thumb = useThumbDrag(board, drawn);
   const finder = useBoardFind(tab, board, typing, drawn, panner, body);
   const { findMarks } = finder;
-  const placeContext = useTypingSession(body, typing, (caret) => {
-    if (tab !== undefined) {
-      typed(tab, caret);
-    }
-  });
+  const placeContext = useTypingSession(
+    body,
+    typing,
+    (caret) => {
+      if (tab !== undefined) {
+        typed(tab, caret);
+      }
+    },
+    typesOneLine(board, typing?.id),
+  );
 
   const panned = useEffectEvent((to: Origin) => {
     if (tab !== undefined) {
@@ -173,7 +180,7 @@ export function BoardView() {
         hover: hoverFrom(placing, typing, live.pressing, live.lastAt),
         whitespace,
         showGrid,
-        colors: colors.current,
+        colors: highlightSyntax ? colors.current : undefined,
         titles,
         files,
         scrolls,
@@ -287,7 +294,7 @@ export function BoardView() {
         hover: hoverFrom(placing, typing, live.pressing, live.lastAt),
         whitespace,
         showGrid,
-        colors: colors.current,
+        colors: highlightSyntax ? colors.current : undefined,
         titles,
         files,
         scrolls,
@@ -328,6 +335,7 @@ export function BoardView() {
     placing,
     typing,
     whitespace,
+    highlightSyntax,
     showGrid,
     titles,
     files,
