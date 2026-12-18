@@ -472,7 +472,7 @@ suite('Default settings schema', () => {
             renamePresets: [{ name: '  Photos  ', template: '[date]_[name]' }],
             columns: { extension: 1, size: 100, date: 20 },
             thumbnailSize: 64,
-            thumbnailCacheMegabytes: 0,
+            thumbnailCacheMegabytes: 16,
           },
           git: { columnWidths: [300, 200] },
           editor: { files: [{ extensions: ['ts'], endOfLine: 'lf' }] },

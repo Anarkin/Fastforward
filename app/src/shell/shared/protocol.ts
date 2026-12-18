@@ -151,6 +151,7 @@ export const shellToHostDecoder = tagged(
   typed('newTab', { tool: toolIdSchema }),
   typed('newWindow', {}),
   typed('closeWindow', { save: optional(literal(true)) }),
+  typed('cancelCloseWindow', {}),
   typed('openWith', {}),
   typed('openIn', { path: optional(text()) }),
   typed('copyText', { text: text() }),

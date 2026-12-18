@@ -4,6 +4,7 @@ import {
   tools as toolIds,
   type ToolId,
 } from '../shared/tools';
+import type { ShellHost } from './host';
 import type { Pages } from './pages';
 import type { BackgroundTools, Page, Tab, Tool, Tools } from './toolContract';
 import type { Storage } from './storage';
@@ -25,6 +26,9 @@ export function quitNoteOf(
 }
 
 export class Closing {
+  private askedQuit: Page | undefined;
+  private readonly askedClose = new Set<Page>();
+
   constructor(
     private readonly storage: Storage,
     private readonly tools: Tools,
@@ -46,6 +50,7 @@ export class Closing {
     if (page === undefined) {
       return undefined;
     }
+    this.askedQuit = page;
     const note = quitNoteOf(this.tools, this.background);
     const unsaved = this.namesOf(this.unsavedOf(this.storage.savedTabs));
     page.post({
@@ -54,6 +59,22 @@ export class Closing {
       ...(unsaved.length > 0 && { unsaved }),
     });
     return this.pages.windowOf(page).id;
+  }
+
+  takeQuit(page: Page): boolean {
+    if (this.askedQuit !== page) {
+      return false;
+    }
+    this.askedQuit = undefined;
+    return true;
+  }
+
+  cancelQuit(page: Page): boolean {
+    if (this.askedQuit !== page) {
+      return false;
+    }
+    this.askedQuit = undefined;
+    return true;
   }
 
   asksBeforeClosing(window: string): boolean {
@@ -70,12 +91,78 @@ export class Closing {
 
   askToCloseWindow(window: string): boolean {
     const page = this.pages.live(window);
+    if (page === undefined) {
+      return false;
+    }
+    this.askedClose.add(page);
     const unsaved = this.unsavedInWindow(window);
-    page?.post({
+    page.post({
       type: 'confirmCloseWindow',
       ...(unsaved.length > 0 && { unsaved }),
     });
-    return page !== undefined;
+    return true;
+  }
+
+  takeCloseWindow(page: Page): boolean {
+    return this.askedClose.delete(page);
+  }
+
+  cancelCloseWindow(page: Page): void {
+    this.askedClose.delete(page);
+  }
+
+  gone(page: Page): void {
+    if (this.askedQuit === page) {
+      this.askedQuit = undefined;
+    }
+    this.askedClose.delete(page);
+  }
+
+  async confirmQuit(
+    page: Page,
+    save: boolean,
+    discard: boolean,
+    host: Pick<ShellHost, 'quit' | 'cancelQuit'>,
+    quitWaits: () => Promise<void>,
+  ): Promise<void> {
+    if (!this.takeQuit(page)) {
+      return;
+    }
+    if (save && !(await this.savedAll(page, this.storage.savedTabs))) {
+      host.cancelQuit?.();
+      return;
+    }
+    if (page.disposed) {
+      host.cancelQuit?.();
+      return;
+    }
+    if (discard) {
+      for (const tool of Object.values(this.tools)) {
+        tool.unsaved?.discardAll();
+      }
+    }
+    await quitWaits();
+    host.quit();
+  }
+
+  async confirmCloseWindow(
+    page: Page,
+    save: boolean,
+    host: Pick<ShellHost, 'closeWindow'>,
+    quitWaits: (ends: boolean) => Promise<void>,
+  ): Promise<void> {
+    if (!this.takeCloseWindow(page)) {
+      return;
+    }
+    const window = this.pages.windowOf(page);
+    if (save && !(await this.savedAll(page, window.tabs))) {
+      return;
+    }
+    if (page.disposed) {
+      return;
+    }
+    await quitWaits(this.storage.layout.length === 1);
+    host.closeWindow(window.id);
   }
 
   async savedAll(

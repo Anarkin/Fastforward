@@ -297,8 +297,10 @@ export class CommanderTool implements Tool {
   }
 
   reloadSettings(): void {
-    for (const page of this.shell.pages()) {
-      this.settings.post(page);
+    this.settings.postAll();
+    const trimming = this.access.thumbnails.trimToLimit?.();
+    if (trimming !== undefined) {
+      void this.shell.track(trimming.catch(() => undefined));
     }
   }
 

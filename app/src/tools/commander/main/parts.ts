@@ -236,7 +236,7 @@ export function buildParts(
       duplicates.endDuplicates(pane);
     },
   });
-  const settings = new SettingsCommands(access, sides);
+  const settings = new SettingsCommands(access, sides, () => shell().pages());
   const changeCommands = new ChangeCommands(access, sides, {
     shell,
     list: (...listed) => listings.list(...listed),

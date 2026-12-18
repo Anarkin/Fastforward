@@ -360,4 +360,24 @@ suite('Thumbnail store', () => {
     assert.strictEqual(readdirCalls, 1);
     assert.strictEqual(await store.full(), false);
   });
+
+  test('trims cached thumbnails immediately when trimToLimit runs after lowering the limit', async () => {
+    let limit = 100;
+    const store = new ThumbnailStore(folder, () => limit);
+    const old = Date.now() / 1000 - 1000;
+    for (const [index, name] of ['a', 'b', 'c', 'd'].entries()) {
+      await store.write(name.repeat(64), bytes(20));
+      fs.utimesSync(
+        path.join(folder, `${name.repeat(64)}.webp`),
+        old + index,
+        old + index,
+      );
+    }
+    assert.strictEqual(fs.readdirSync(folder).length, 4);
+    limit = 35;
+    await store.trimToLimit();
+    assert.deepStrictEqual(fs.readdirSync(folder).toSorted(), [
+      `${'d'.repeat(64)}.webp`,
+    ]);
+  });
 });

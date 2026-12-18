@@ -348,6 +348,7 @@ const shellMessages: Readonly<Record<ToHost['type'], true>> = {
   newTab: true,
   newWindow: true,
   closeWindow: true,
+  cancelCloseWindow: true,
   openWith: true,
   openIn: true,
   copyText: true,

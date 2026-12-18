@@ -213,10 +213,12 @@ suite('Quitting and closing windows', () => {
           );
           assert.strictEqual(shell.asksBeforeQuit(), true);
           assert.strictEqual(shell.asksBeforeClosing('1'), true);
+          shell.askToQuit();
           await view.connection.receive({ type: 'quit' });
           assert.deepStrictEqual(Object.keys(recoveryOf(view.view).copies()), [
             `editor ${tab}`,
           ]);
+          shell.askToQuit();
           await view.connection.receive({ type: 'quit', discard: true });
           assert.deepStrictEqual(recoveryOf(view.view).copies(), {});
         },
@@ -685,10 +687,89 @@ suite('Quitting and closing windows', () => {
       });
       assert.strictEqual(seeded.dropped.length, 0);
 
+      shellOf(view).askToQuit();
       await connection.receive({ type: 'quit', discard: true });
       assert.ok(seeded.dropped.includes('editor 2'));
       assert.ok(seeded.dropped.includes('canvas 3'));
       connection.dispose();
+    } finally {
+      removeFolder(folder);
+    }
+  });
+
+  test('ignores unasked quit, cancelQuit, and closeWindow messages, revokes closeWindow on cancelCloseWindow, and rejects tool or view updates from a spare window', async () => {
+    const host = new FakeHost();
+    const folder = tempFolder('unasked-quit');
+    const file = path.join(folder, 'notes.txt');
+    fs.writeFileSync(file, 'one\n');
+    host.userSettingsFile = () => Promise.resolve(file);
+    try {
+      const { first, second } = await twoWindows(log, noGit, host);
+      await first.connection.receive({ type: 'openSettings' });
+      const tab =
+        first.page.tabs?.tabs.find((each) => each.root === file)?.id ?? '';
+      await first.connection.receive({
+        type: 'tool',
+        tool: 'editor',
+        message: { type: 'readEdited', tab },
+      });
+      await first.connection.receive({
+        type: 'tool',
+        tool: 'editor',
+        message: {
+          type: 'editText',
+          tab,
+          update: {
+            version: 0,
+            changes: ChangeSet.of({ from: 0, insert: 'x' }, 4).toJSON(),
+          },
+        },
+      });
+      assert.strictEqual(first.shell.asksBeforeQuit(), true);
+
+      await first.connection.receive({ type: 'quit', discard: true });
+      await first.connection.receive({ type: 'closeWindow' });
+      assert.strictEqual(first.shell.asksBeforeQuit(), true);
+      assert.deepStrictEqual(host.opened, []);
+
+      first.shell.focus('2');
+      assert.strictEqual(first.shell.askToQuit(), '2');
+      await first.connection.receive({ type: 'quit', discard: true });
+      await first.connection.receive({ type: 'cancelQuit' });
+      assert.strictEqual(host.cancelledQuits, 0);
+      assert.strictEqual(first.shell.asksBeforeQuit(), true);
+      assert.deepStrictEqual(host.opened, []);
+
+      await second.connection.receive({ type: 'cancelQuit' });
+      await second.connection.receive({ type: 'cancelQuit' });
+      assert.strictEqual(host.cancelledQuits, 1);
+      await second.connection.receive({ type: 'quit', discard: true });
+      assert.strictEqual(first.shell.asksBeforeQuit(), true);
+      assert.deepStrictEqual(host.opened, []);
+
+      assert.strictEqual(first.shell.askToCloseWindow('1'), true);
+      await first.connection.receive({ type: 'cancelCloseWindow' });
+      await first.connection.receive({ type: 'closeWindow' });
+      assert.deepStrictEqual(host.opened, []);
+
+      const spare = attach(first.view, 's1');
+      await spare.connection.receive({ type: 'ready' });
+      const beforeWrap = first.settings.settings.text.wordWrap;
+      await spare.connection.receive({
+        type: 'setTextView',
+        view: {
+          ...first.settings.settings.text,
+          wordWrap: !beforeWrap,
+        },
+      });
+      await spare.connection.receive({
+        type: 'tool',
+        tool: 'git',
+        message: { type: 'setShowAllFiles', show: true },
+      });
+      assert.strictEqual(first.settings.settings.text.wordWrap, beforeWrap);
+      assert.strictEqual(first.settings.settings.tools.git.showAllFiles, false);
+      spare.connection.dispose();
     } finally {
       removeFolder(folder);
     }

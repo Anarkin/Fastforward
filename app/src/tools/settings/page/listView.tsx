@@ -141,6 +141,7 @@ export function ListView({
         return false;
       }
       element.scrollTop = wanted;
+      atSection(sectionAt(element));
       return element.scrollTop >= wanted - 1;
     },
     {
@@ -152,15 +153,20 @@ export function ListView({
   const wanted = useSettings((state) => state.wanted);
   useLayoutEffect(() => {
     if (pane.current !== null) {
-      atSection(sectionAt(pane.current));
+      atSection(
+        !listed || sections.every(({ rows }) => rows.length === 0)
+          ? undefined
+          : sectionAt(pane.current),
+      );
     }
-  });
+  }, [listed, sections, atSection]);
   useLayoutEffect(() => {
     if (wanted !== undefined && pane.current !== null && listed) {
       reach(pane.current, wanted);
+      atSection(sectionAt(pane.current));
       want(undefined);
     }
-  });
+  }, [wanted, listed, atSection, want]);
   return (
     <div
       ref={pane}

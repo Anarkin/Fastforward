@@ -50,9 +50,8 @@ import { CommanderTool } from '../tools/commander/main/tool';
 import { rootFolder } from '../tools/commander/main/folderPaths';
 import { pathVariable } from '../tools/commander/main/typedPaths';
 import { stockOf } from '../tools/commander/main/originals';
+import { smallestThumbnailCacheMegabytes } from '../tools/commander/shared/thumbnails';
 import { thumbnailFolder } from './profile';
-
-const smallestThumbnailCache = 16;
 
 export interface CommanderHostDeps {
   readonly log: Log;
@@ -164,7 +163,7 @@ export function commanderToolOf({
       ),
       () =>
         Math.max(
-          smallestThumbnailCache,
+          smallestThumbnailCacheMegabytes,
           userSettings.settings.tools.commander.thumbnailCacheMegabytes,
         ) *
         1024 *

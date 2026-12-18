@@ -45,6 +45,10 @@ export class GitStorage {
     this.preferences = new GitPreferences(userSettings);
   }
 
+  listenSettings(listener: () => void): () => void {
+    return this.userSettings.listen(listener);
+  }
+
   private get settings(): GitSettings {
     return this.userSettings.settings.tools.git;
   }

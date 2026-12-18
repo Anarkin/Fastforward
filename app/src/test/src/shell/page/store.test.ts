@@ -381,11 +381,12 @@ suite('Shell store', () => {
     assert.deepStrictEqual(store.getState().confirming, { kind: 'window' });
     assert.deepStrictEqual(store.getState().popups, ['confirm']);
     store.getState().cancel();
-    assert.deepStrictEqual(posted, []);
+    assert.deepStrictEqual(posted, [{ type: 'cancelCloseWindow' }]);
     store.getState().receive({ type: 'confirmCloseWindow' });
     store.getState().confirm();
     store.getState().newWindow();
     assert.deepStrictEqual(posted, [
+      { type: 'cancelCloseWindow' },
       { type: 'closeWindow' },
       { type: 'newWindow' },
     ]);

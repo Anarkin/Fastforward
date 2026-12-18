@@ -25,6 +25,7 @@ export interface Thumbnails {
   readonly has: (key: string) => Promise<boolean>;
   readonly full: () => Promise<boolean>;
   readonly write: (key: string, bytes: Uint8Array) => Promise<void>;
+  readonly trimToLimit?: () => Promise<void>;
 }
 
 export interface ServingAccess {

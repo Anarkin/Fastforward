@@ -45,10 +45,21 @@ function servedFile(response: Response): Response {
   });
 }
 
-export function appRoutes(
+const toolRoutePaths = new Set([
+  gitImageRoute,
+  comparedImageRoute,
+  iconRoute,
+  thumbnailRoute,
+  changeImageRoute,
+  viewedFileRoute,
+  webImageRoute,
+  responsePreviewRoute,
+  paintedImageRoute,
+]);
+
+export function staticAppRoutes(
   dist: string,
   settings: () => Settings,
-  tools: Promise<RoutedTools>,
   fetchFile: (file: string) => Promise<Response>,
 ): (request: Request) => Response | Promise<Response> {
   return (request) => {
@@ -58,6 +69,25 @@ export function appRoutes(
         headers: { 'content-type': 'text/css', 'cache-control': 'no-store' },
       });
     }
+    if (toolRoutePaths.has(url.pathname)) {
+      return new Response(strings.errors.notFound, { status: 404 });
+    }
+    const file = appFile(dist, request.url);
+    return file
+      ? fetchFile(file)
+      : new Response(strings.errors.notFound, { status: 404 });
+  };
+}
+
+export function appRoutes(
+  dist: string,
+  settings: () => Settings,
+  tools: Promise<RoutedTools>,
+  fetchFile: (file: string) => Promise<Response>,
+): (request: Request) => Response | Promise<Response> {
+  const staticRoutes = staticAppRoutes(dist, settings, fetchFile);
+  return (request) => {
+    const url = new URL(request.url);
     if (url.pathname === gitImageRoute) {
       return tools.then(({ git }) => git.image(url)).then(servedFile);
     }
@@ -95,9 +125,6 @@ export function appRoutes(
     if (url.pathname === paintedImageRoute) {
       return tools.then(({ paint }) => paint.image(url)).then(servedFile);
     }
-    const file = appFile(dist, request.url);
-    return file
-      ? fetchFile(file)
-      : new Response(strings.errors.notFound, { status: 404 });
+    return staticRoutes(request);
   };
 }

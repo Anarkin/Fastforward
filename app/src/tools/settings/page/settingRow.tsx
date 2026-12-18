@@ -15,7 +15,7 @@ import { Usual } from './usual';
 import { isInlineList, itemsOf } from './values';
 
 function Problems({ setting }: { setting: Setting }) {
-  const { path, problems } = setting;
+  const { path, problems, warnings } = setting;
   const draft = useSettings((state) => shownView(state).drafts[path]);
   const sent = useSettings((state) => state.sent.has(path));
   const refused = draft?.refused;
@@ -42,6 +42,12 @@ function Problems({ setting }: { setting: Setting }) {
       {refused === undefined && problems !== undefined && (
         <div className="setting-note">{strings.settingsTool.defaultUsed}</div>
       )}
+      {refused === undefined &&
+        warnings?.map((warning, index) => (
+          <div key={index} className="prompt-problem">
+            <Words>{warning}</Words>
+          </div>
+        ))}
     </>
   );
 }

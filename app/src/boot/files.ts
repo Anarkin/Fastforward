@@ -51,11 +51,6 @@ function decodedPath(pathname: string): string | undefined {
   }
 }
 
-export function isAppUrl(url: string): boolean {
-  const parsed = URL.parse(url);
-  return parsed !== null && fromApp(parsed);
-}
-
 export function isAppPage(url: string): boolean {
   const parsed = URL.parse(url);
   return parsed !== null && fromApp(parsed) && parsed.pathname === appPagePath;

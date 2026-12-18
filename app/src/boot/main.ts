@@ -364,6 +364,7 @@ function startWatchers({
       log.warn(plainOf(problem));
     }
     applyTheme(userSettings.settings.theme);
+    windows.updateBackground();
     view.reloadSettings(true);
     windows.regroup();
     appliedSettings.reload();
@@ -503,6 +504,7 @@ async function start(
     windows.cancelDrag();
     quitGuard.quitStarts();
   });
+  nativeTheme.on('updated', () => windows.updateBackground());
   windows.listen();
   const loading = windows.openLaidOut();
   stopQuitWatch = attachAppLifecycle({
@@ -589,6 +591,7 @@ async function start(
   const appliedSettings = new AppliedSettings({
     tell: ({ theme }, reloading) => {
       applyTheme(theme);
+      windows.updateBackground();
       void views.promise.then(({ shell: view }) =>
         view.reloadSettings(reloading),
       );
@@ -614,7 +617,6 @@ async function start(
     git,
     chooseFolders,
     windows,
-    views: views.promise,
     updates,
     quitGuard,
     system,

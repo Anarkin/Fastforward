@@ -35,8 +35,7 @@ import {
   type HostToOverlay,
 } from '../tools/capture/shared/protocol';
 import type { PaintTool } from '../tools/paint/main/tool';
-import { serveApp } from './appProtocol';
-import type { RoutedTools } from './appRoutes';
+import { serveStaticApp } from './appProtocol';
 import type { AppWindows } from './appWindows';
 import { captureOverlayPage, isCaptureOverlayPage } from './files';
 import { writeClipboardImage } from './clipboardImage';
@@ -78,7 +77,6 @@ export function captureToolOf({
   dist,
   userSettings,
   windows,
-  views,
   paintTool,
   quitGuard,
   platform = process.platform,
@@ -88,7 +86,6 @@ export function captureToolOf({
   readonly dist: string;
   readonly userSettings: UserSettings;
   readonly windows: AppWindows;
-  readonly views: Promise<RoutedTools>;
   readonly paintTool: Pick<PaintTool, 'openCapture'>;
   readonly quitGuard: QuitGuard;
   readonly platform?: NodeJS.Platform;
@@ -134,6 +131,7 @@ export function captureToolOf({
   const onIpc = (event: IpcMainEvent, raw: unknown): void => {
     if (
       event.senderFrame === null ||
+      event.senderFrame !== event.sender.mainFrame ||
       !isCaptureOverlayPage(event.senderFrame.url)
     ) {
       return;
@@ -193,7 +191,7 @@ export function captureToolOf({
       return overlaySession;
     }
     const created = session.fromPartition('capture', { cache: false });
-    serveApp(dist, () => userSettings.settings, views, created.protocol);
+    serveStaticApp(dist, () => userSettings.settings, created.protocol);
     created.setPermissionRequestHandler((contents, permission, answer) => {
       answer(
         (permission === 'media' || permission === 'display-capture') &&

@@ -104,6 +104,18 @@ export const settingBounds: ReadonlyMap<string, readonly [number, number]> =
     ])[]),
   ]);
 
+const settingIntegers: ReadonlySet<string> = new Set<string>([
+  ...toolSettingIntegers,
+  ...([
+    'tabs.recentFolders',
+    'scrolling.wheelRows',
+    'tooltips.delayMilliseconds',
+    'tooltips.characterDelayMilliseconds',
+    'cursor.width',
+    'text.tabSize',
+  ] satisfies readonly SettingPath<Settings>[]),
+]);
+
 export const settingChoices: ReadonlyMap<string, readonly string[]> = new Map<
   string,
   readonly string[]
@@ -239,7 +251,7 @@ function merge<T extends object>(
       problems.push(strings.settings.shouldBeAtLeast(name, minimum));
     } else if (
       typeof value === 'number' &&
-      toolSettingIntegers.has(name) &&
+      settingIntegers.has(name) &&
       !Number.isSafeInteger(value)
     ) {
       problems.push(strings.settings.shouldBeWholeNumber(name));

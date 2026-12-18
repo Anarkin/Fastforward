@@ -5,7 +5,6 @@ import {
   appFile,
   captureOverlayPage,
   isAppPage,
-  isAppUrl,
   isCaptureOverlayPage,
   startsAppPage,
   windowPage,
@@ -57,8 +56,8 @@ suite('App files', () => {
     }
   });
 
-  test('takes messages and navigation only from its own origin, not one that only starts the same', () => {
-    assert.ok(isAppUrl('app://app/index.html'));
+  test('takes messages and navigation only from its own page and origin, not one that only starts the same', () => {
+    assert.ok(isAppPage('app://app/index.html'));
     for (const url of [
       'app://app.evil/index.html',
       'app://application/index.html',
@@ -67,7 +66,7 @@ suite('App files', () => {
       'about:blank',
       '',
     ]) {
-      assert.ok(!isAppUrl(url), url);
+      assert.ok(!isAppPage(url), url);
     }
   });
 

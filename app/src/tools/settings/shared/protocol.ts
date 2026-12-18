@@ -16,6 +16,7 @@ export interface Setting {
   readonly value: unknown;
   readonly usual: unknown;
   readonly problems?: readonly Sentence[];
+  readonly warnings?: readonly Sentence[];
 }
 
 export interface ListedSettings {
@@ -37,7 +38,7 @@ export type SettingsToWebview =
   | { readonly type: 'show'; readonly tab: string }
   | { readonly type: 'hide' }
   | { readonly type: 'closed'; readonly tab: string }
-  | ({ readonly type: 'listed' } & ListedSettings)
+  | ({ readonly type: 'listed'; readonly applied?: string } & ListedSettings)
   | {
       readonly type: 'refused';
       readonly path: string;

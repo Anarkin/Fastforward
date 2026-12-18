@@ -149,6 +149,8 @@ export function createShellStore(
         }));
         if (confirming?.kind === 'quit') {
           post({ type: 'cancelQuit' });
+        } else if (confirming?.kind === 'window') {
+          post({ type: 'cancelCloseWindow' });
         }
       },
       openWith: () => {

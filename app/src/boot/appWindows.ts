@@ -18,7 +18,7 @@ import type { Storage } from '../shell/main/storage';
 import type { Connection, Shell } from '../shell/main/shell';
 import type { DragEvent } from '../shell/main/dragEvents';
 import { spareWindowIds } from '../shell/main/windows';
-import { isAppUrl, startsAppPage, windowPage } from './files';
+import { isAppPage, startsAppPage, windowPage } from './files';
 import { cascaded } from './windowPlacement';
 import { noOpeningSwitch } from '../shell/shared/opening';
 import { showAgain } from './showAgain';
@@ -26,7 +26,7 @@ import { tellMaximized } from './maximized';
 import { WindowDrag } from './windowDrag';
 import { prepareWindowPixels, windowPixels } from './windowPixels';
 import { reportFailedLoad } from './pageLoads';
-import { createWindow } from './browserWindow';
+import { createWindow, windowBackground } from './browserWindow';
 import { isObject } from '../lib/main/json';
 import {
   boundsKey,
@@ -150,7 +150,9 @@ export class AppWindows {
 
   listen(): void {
     const fromApp = (event: Electron.IpcMainEvent): OpenedWindow | undefined =>
-      event.senderFrame !== null && isAppUrl(event.senderFrame.url)
+      event.senderFrame !== null &&
+      event.senderFrame === event.sender.mainFrame &&
+      isAppPage(event.senderFrame.url)
         ? this.openedBy(event.sender)
         : undefined;
     ipcMain.on('message', (event, message: unknown) => {
@@ -291,6 +293,17 @@ export class AppWindows {
   regroup(): void {
     for (const [id, { window }] of this.opened) {
       this.grouped(id, window);
+    }
+  }
+
+  updateBackground(): void {
+    const color = windowBackground(this.deps.settings());
+    for (const { window } of this.loaded()) {
+      if (!window.isDestroyed()) {
+        try {
+          window.setBackgroundColor(color);
+        } catch {}
+      }
     }
   }
 

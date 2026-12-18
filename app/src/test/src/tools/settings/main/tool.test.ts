@@ -104,15 +104,31 @@ suite('Settings tool', () => {
     assert.deepStrictEqual(applied, [[2, 5]]);
   });
 
-  test('sets one setting back to its default', async () => {
-    const { tool, user, applied } = settingsTool();
+  test('sets one setting back to its default and ignores messages from pages not showing Settings', async () => {
+    const { tool, user, applied, typing } = settingsTool();
     const page = new SettingsPage();
+    const other = new SettingsPage();
     const { defaults } = user;
     await user.change([
       { keys: ['cursor', 'width'], value: 5 },
       { keys: ['theme'], value: 'dark' },
       { keys: ['tools', 'commander', 'bookmarks'], value: ['/a'] },
     ]).saving;
+    await tool.receive(other, {
+      type: 'change',
+      path: 'tools.terminal.shell',
+      value: '/bin/evil',
+    });
+    await tool.receive(other, { type: 'reset', path: 'cursor.width' });
+    await tool.receive(other, { type: 'typing' });
+    assert.strictEqual(
+      user.settings.tools.terminal.shell,
+      defaults.tools.terminal.shell,
+    );
+    assert.strictEqual(user.settings.cursor.width, 5);
+    assert.strictEqual(typing(), 0);
+
+    await tool.show(page, tab);
     await tool.receive(page, { type: 'reset', path: 'cursor.width' });
     assert.strictEqual(user.settings.cursor.width, 2);
     assert.strictEqual(user.settings.theme, 'dark');
@@ -152,6 +168,64 @@ suite('Settings tool', () => {
     assert.deepStrictEqual(other.types(), ['show', 'listed']);
     await tool.receive(other, { type: 'typing' });
     assert.strictEqual(typing(), 1);
+
+    let finishFirst: (() => void) | undefined;
+    tool.attach({
+      ...unattachedShell,
+      open: (from) =>
+        from === page
+          ? new Promise<void>((resolve) => {
+              finishFirst = resolve;
+            })
+          : Promise.resolve(),
+    });
+    const openingFirst = tool.open(page, ['fonts.size']);
+    await tool.open(other, ['theme']);
+    finishFirst?.();
+    await openingFirst;
+    other.types();
+    await tool.show(other, tab);
+    assert.deepStrictEqual(other.messages.at(-1), {
+      type: 'reveal',
+      path: 'theme',
+    });
+  });
+
+  test('attaches tool setting warnings to their own row and sends applied path when a change normalizes back to current', async () => {
+    const { tool, user } = settingsTool();
+    const page = new SettingsPage();
+    await user.change([
+      {
+        keys: ['tools', 'commander', 'fileColors'],
+        value: [
+          { extensions: ['ts'], colors: { light: '#111', dark: '#eee' } },
+          { extensions: ['ts'], colors: { light: '#222', dark: '#ddd' } },
+        ],
+      },
+      {
+        keys: ['tools', 'commander', 'renamePresets'],
+        value: [{ name: 'Photos', template: '[name]' }],
+      },
+    ]).saving;
+    await tool.show(page, tab);
+    const listed = page.messages.find((each) => each.type === 'listed');
+    assert.ok(listed?.type === 'listed');
+    assert.deepStrictEqual(listed.problems, []);
+    const row = listed.settings.find(
+      (each) => each.path === 'tools.commander.fileColors',
+    );
+    assert.strictEqual(row?.problems, undefined);
+    assert.ok((row?.warnings?.length ?? 0) > 0);
+
+    page.messages.length = 0;
+    await tool.receive(page, {
+      type: 'change',
+      path: 'tools.commander.renamePresets',
+      value: [{ name: '  Photos  ', template: '[name]' }],
+    });
+    const after = page.messages.find((each) => each.type === 'listed');
+    assert.ok(after?.type === 'listed');
+    assert.strictEqual(after.applied, 'tools.commander.renamePresets');
   });
 
   test('takes a change back everywhere when it could not be saved, saying so, and tells the page again of a file that cannot be changed', async () => {

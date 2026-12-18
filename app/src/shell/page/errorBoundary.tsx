@@ -60,10 +60,12 @@ export function Crash({
           onConfirm={() => answer(true)}
           onDontSave={() => answer(false)}
           onCancel={() => {
-            const wasQuit = asking.kind === 'quit';
+            const wasKind = asking.kind;
             setAsking(undefined);
-            if (wasQuit) {
+            if (wasKind === 'quit') {
               post({ type: 'cancelQuit' });
+            } else if (wasKind === 'window') {
+              post({ type: 'cancelCloseWindow' });
             }
           }}
         />

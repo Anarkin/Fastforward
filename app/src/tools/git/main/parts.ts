@@ -292,6 +292,8 @@ export function buildParts(
     diffs,
     historyPages,
     contexts,
+    sessions,
+    shell,
     save,
   );
   const clones = new Clones(

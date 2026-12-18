@@ -74,6 +74,12 @@ export class ThumbnailStore {
     return (await this.storedNow()) >= this.limit();
   }
 
+  async trimToLimit(): Promise<void> {
+    if ((await this.storedNow()) > this.limit()) {
+      await this.scheduleTrim();
+    }
+  }
+
   private async storedNow(): Promise<number> {
     this.measuring ??= this.measured();
     this.stored ??= await this.measuring;

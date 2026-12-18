@@ -48,6 +48,23 @@ function opened(
   return { posted, state, view: () => shownView(state()) };
 }
 
+const presetSetting = (value: readonly Record<string, unknown>[]) => ({
+  path: 'tools.commander.renamePresets',
+  shape: {
+    kind: 'list' as const,
+    item: {
+      kind: 'record' as const,
+      fields: {
+        name: { kind: 'text' as const },
+        template: { kind: 'text' as const },
+      },
+      optional: [],
+    },
+  },
+  value,
+  usual: [{ name: 'Photos', template: '[name]' }],
+});
+
 suite('Settings store', () => {
   test('shows a value as it is sent, until the settings listed next hold it', () => {
     const { posted, state, view } = opened();
@@ -348,6 +365,42 @@ suite('Settings store', () => {
     assert.deepStrictEqual(view().drafts['cursor.width'], {
       value: 5,
       from: 4,
+    });
+  });
+
+  test('settles normalized changes when listed carries applied so subsequent refusals still display, and treats reordered object keys as unchanged', () => {
+    const { state, view } = opened([
+      presetSetting([{ template: '[name]', name: 'Photos' }]),
+    ]);
+    const path = 'tools.commander.renamePresets';
+
+    state().change(path, [{ name: '  Photos  ', template: '[name]' }]);
+    assert.strictEqual(state().sent.get(path)?.length, 1);
+    state().receive({
+      ...listed(presetSetting([{ name: 'Photos', template: '[name]' }])),
+      applied: path,
+    });
+    assert.strictEqual(state().sent.has(path), false);
+    assert.strictEqual(view().drafts[path], undefined);
+
+    state().change(path, [{ name: '', template: '[name]' }]);
+    state().receive({
+      type: 'refused',
+      path,
+      problems: ['invalid preset'],
+    });
+    assert.deepStrictEqual(view().drafts[path]?.refused, ['invalid preset']);
+
+    const bookmarksPath = 'tools.commander.bookmarks';
+    const withBlank = opened([bookmarks(['/a'])]);
+    withBlank.state().change(bookmarksPath, ['/a', '/b', null]);
+    withBlank.state().receive({
+      ...listed(bookmarks(['/a', '/b'])),
+      applied: bookmarksPath,
+    });
+    assert.deepStrictEqual(withBlank.view().drafts[bookmarksPath], {
+      value: ['/a', '/b', null],
+      from: ['/a', '/b'],
     });
   });
 });

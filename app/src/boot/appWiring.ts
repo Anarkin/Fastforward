@@ -75,7 +75,6 @@ export function buildAppTools({
   git,
   chooseFolders,
   windows,
-  views,
   updates,
   quitGuard,
   system,
@@ -104,7 +103,6 @@ export function buildAppTools({
     options: Electron.OpenDialogOptions,
   ) => Promise<Electron.OpenDialogReturnValue>;
   readonly windows: AppWindows;
-  readonly views: Promise<AppViews>;
   readonly updates: Updates;
   readonly quitGuard: QuitGuard;
   readonly system: string;
@@ -209,7 +207,6 @@ export function buildAppTools({
     dist,
     userSettings,
     windows,
-    views,
     paintTool,
     quitGuard,
   });

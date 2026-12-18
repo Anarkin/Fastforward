@@ -284,6 +284,7 @@ export class Shell {
       },
       dispose: () => {
         page.disposed = true;
+        this.closing.gone(page);
         this.views.gone(page);
         for (const tool of toolIds) {
           this.tools[tool].hide(page);
@@ -472,6 +473,7 @@ export class Shell {
       storage.setLayout(storage.layout.filter((each) => each !== closing)),
     );
     const page = this.pages.of(window) ?? closedPage;
+    this.closing.gone(page);
     for (const tab of closing.tabs) {
       this.history.forget(tab.id);
       this.tools[tab.tool].closed(page, tab);
@@ -497,6 +499,9 @@ export class Shell {
     page: Page,
     inner: unknown,
   ): Promise<void> {
+    if (!this.pages.laidOut(this.pages.windowOf(page).id)) {
+      return;
+    }
     await this.tools[tool].receive(page, inner);
   }
 
@@ -547,23 +552,18 @@ export class Shell {
         host.installUpdate();
         return;
       case 'quit':
-        if (
-          message.save === true &&
-          !(await this.closing.savedAll(page, this.storage.savedTabs))
-        ) {
-          host.cancelQuit?.();
-          return;
-        }
-        if (message.discard === true) {
-          for (const tool of Object.values(this.tools)) {
-            tool.unsaved?.discardAll();
-          }
-        }
-        await this.quitWaits();
-        host.quit();
+        await this.closing.confirmQuit(
+          page,
+          message.save === true,
+          message.discard === true,
+          host,
+          () => this.quitWaits(),
+        );
         return;
       case 'cancelQuit':
-        host.cancelQuit?.();
+        if (this.closing.cancelQuit(page)) {
+          host.cancelQuit?.();
+        }
         return;
       case 'quitApp': {
         const window = this.pages.windowOf(page);
@@ -574,18 +574,17 @@ export class Shell {
         host.quitApp();
         return;
       }
-      case 'closeWindow': {
-        const window = this.pages.windowOf(page);
-        if (
-          message.save === true &&
-          !(await this.closing.savedAll(page, window.tabs))
-        ) {
-          return;
-        }
-        await this.quitWaits(this.storage.layout.length === 1);
-        host.closeWindow(window.id);
+      case 'closeWindow':
+        await this.closing.confirmCloseWindow(
+          page,
+          message.save === true,
+          host,
+          (ends) => this.quitWaits(ends),
+        );
         return;
-      }
+      case 'cancelCloseWindow':
+        this.closing.cancelCloseWindow(page);
+        return;
       case 'newWindow':
       case 'moveTabToWindow':
       case 'tearTab':
@@ -693,10 +692,16 @@ export class Shell {
         this.views.released(page, message.tab, message.view);
         return;
       case 'setTextView':
+        if (!this.pages.laidOut(this.pages.windowOf(page).id)) {
+          return;
+        }
         this.save(storage.setTextView(message.view));
         this.pages.postToAll({ type: 'textView', view: storage.textView });
         return;
       case 'setImageView':
+        if (!this.pages.laidOut(this.pages.windowOf(page).id)) {
+          return;
+        }
         this.save(storage.setImageView(message.view));
         this.pages.postToAll({ type: 'imageView', view: storage.imageView });
         return;

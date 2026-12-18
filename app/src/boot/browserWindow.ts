@@ -18,6 +18,14 @@ import type { Place, SavedPlace } from './places';
 
 const titleBarHeight = 44;
 
+export function windowBackground(settings: Settings): string {
+  return (
+    nativeTheme.shouldUseDarkColors
+      ? settings.colors.dark
+      : settings.colors.light
+  ).background;
+}
+
 export function createWindow(
   saved: SavedPlace,
   settings: Settings,
@@ -37,10 +45,7 @@ export function createWindow(
     ...(bounds ?? size),
     title: brand.name,
     show: false,
-    backgroundColor: (nativeTheme.shouldUseDarkColors
-      ? settings.colors.dark
-      : settings.colors.light
-    ).background,
+    backgroundColor: windowBackground(settings),
     ...(process.platform !== 'darwin' && {
       icon: path.join(
         dist,

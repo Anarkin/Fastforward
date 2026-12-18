@@ -222,7 +222,6 @@ suite('Commander tool', () => {
     assert.deepStrictEqual(page.of('settings').at(-1)?.renamePresets, [
       mediaPreset,
     ]);
-    tool.reloadSettings();
     assert.deepStrictEqual(other.of('settings').at(-1)?.renamePresets, [
       mediaPreset,
     ]);
@@ -239,7 +238,6 @@ suite('Commander tool', () => {
 
     await send({ type: 'removeRenamePreset', name: 'Media by date' });
     assert.deepStrictEqual(page.of('settings').at(-1)?.renamePresets, []);
-    tool.reloadSettings();
     assert.deepStrictEqual(other.of('settings').at(-1)?.renamePresets, []);
   });
 

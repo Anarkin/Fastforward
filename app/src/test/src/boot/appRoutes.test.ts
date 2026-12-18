@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
-import { appRoutes } from '../../../boot/appRoutes';
+import { appRoutes, staticAppRoutes } from '../../../boot/appRoutes';
 import { viewedFileRoute } from '../../../tools/viewer/shared/files';
 import { webImageRoute } from '../../../tools/viewer/shared/webImages';
 import { iconRoute } from '../../../tools/commander/shared/icons';
@@ -121,5 +121,26 @@ suite('The routes of the app', () => {
         file,
       );
     }
+  });
+
+  test('staticAppRoutes serves only theme.css and static dist assets, rejecting tool routes', async () => {
+    const respondStatic = staticAppRoutes(
+      path.resolve('dist'),
+      defaultSettings,
+      () =>
+        Promise.resolve(
+          new Response('<!doctype html>', {
+            headers: { 'content-type': 'text/html' },
+          }),
+        ),
+    );
+    const theme = await respondStatic(new Request('app://app/theme.css'));
+    assert.strictEqual(theme.status, 200);
+    assert.strictEqual(theme.headers.get('content-type'), 'text/css');
+
+    const denied = await respondStatic(
+      new Request(`app://app${viewedFileRoute}?file=secret.txt`),
+    );
+    assert.strictEqual(denied.status, 404);
   });
 });

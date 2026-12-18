@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { hasCode, messageOf } from '../../lib/shared/errors';
 import { ownPropertyOf } from '../../lib/shared/objects';
-import { toolSettingProblems } from '../shared/tools';
+import { toolSettingProblems, toolSettingWarnings } from '../shared/tools';
 import { strings } from '../../lib/shared/strings';
 import { plainOf, type Sentence } from '../../lib/shared/sentences';
 import type { Shape } from '../../lib/shared/shapes';
@@ -24,6 +24,7 @@ export interface KnownSetting extends SettingValue {
   readonly shape: Shape;
   readonly usual: unknown;
   readonly problems: readonly Sentence[];
+  readonly warnings: readonly Sentence[];
 }
 
 export interface SettingsChange {
@@ -71,12 +72,14 @@ export class UserSettings {
   }
 
   known(): readonly KnownSetting[] {
+    const warnings = toolSettingWarnings(this.current.tools);
     return settingLeaves(this.base).map(({ keys, shape }) => ({
       keys,
       shape,
       value: valueAt(this.current, keys),
       usual: valueAt(this.base, keys),
       problems: this.problemsAt(keys),
+      warnings: warnings.get(keys.join('.')) ?? [],
     }));
   }
 

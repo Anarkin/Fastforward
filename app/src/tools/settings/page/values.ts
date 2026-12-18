@@ -1,9 +1,13 @@
-import { isRecord, isUnknownArray } from '../../../lib/shared/objects';
+import {
+  isRecord,
+  isUnknownArray,
+  sameJson,
+} from '../../../lib/shared/objects';
 import type { ListShape, RecordShape, Shape } from '../../../lib/shared/shapes';
 import { blankOf } from '../../../lib/shared/shapes';
 
 export const same = (one: unknown, other: unknown): boolean =>
-  JSON.stringify(one) === JSON.stringify(other);
+  sameJson(one, other);
 
 export const itemsOf = (value: unknown): readonly unknown[] =>
   isUnknownArray(value) ? value : [];

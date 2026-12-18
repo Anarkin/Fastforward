@@ -489,9 +489,10 @@ suite('Diff tool', () => {
       fs.writeFileSync(b, 'b\n');
       const first = testPage();
       const second = testPage();
+      const userSettings = new UserSettings(defaultSettings());
       const tool = new DiffTool({
         log: recordingLog().log,
-        userSettings: new UserSettings(defaultSettings()),
+        userSettings,
         run: () => Promise.resolve(''),
         missingGit: () => Promise.resolve(undefined),
         versionCopy: () => Promise.reject(new Error('No version')),
@@ -534,6 +535,32 @@ suite('Diff tool', () => {
       tool.reloadSettings();
       assert.strictEqual(first.hasMessageType('settings'), true);
       assert.strictEqual(second.hasMessageType('settings'), true);
+
+      const unshown = testPage();
+      const beforeIgnore = userSettings.settings.tools.diff.ignoreWhitespace;
+      await tool.receive(unshown.page, {
+        type: 'setIgnoreWhitespace',
+        ignore: !beforeIgnore,
+      });
+      assert.strictEqual(
+        userSettings.settings.tools.diff.ignoreWhitespace,
+        beforeIgnore,
+      );
+
+      first.messages.length = 0;
+      second.messages.length = 0;
+      await userSettings.setIn('diff', 'diffLayout', 'sideBySide');
+      assert.strictEqual(first.hasMessageType('settings'), true);
+      assert.strictEqual(second.hasMessageType('settings'), true);
+
+      first.messages.length = 0;
+      second.messages.length = 0;
+      await userSettings.setIn('diff', 'ignoreWhitespace', !beforeIgnore);
+      await waitFor(
+        () =>
+          first.hasMessageType('compare') && second.hasMessageType('compare'),
+        'external ignoreWhitespace refreshes open comparisons',
+      );
       tool.quit();
     } finally {
       removeFolder(dir);

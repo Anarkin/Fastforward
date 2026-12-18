@@ -19,6 +19,8 @@ export const maxThumbnailBytes = 1024 * 1024;
 
 const smallestBox = 16;
 const largestBox = 1024;
+export const thumbnailSizeBounds = [smallestBox, largestBox] as const;
+export const smallestThumbnailCacheMegabytes = 16;
 const largestPixelRatio = 8;
 
 export interface ThumbnailBox {

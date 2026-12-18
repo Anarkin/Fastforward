@@ -58,7 +58,7 @@ suite('Applying changed settings', () => {
           : shape.kind === 'choice'
             ? shape.choices
             : shape.kind === 'number'
-              ? [shape.min ?? 1, shape.max ?? 2]
+              ? [shape.min ?? 1, shape.max ?? (shape.min ?? 1) + 1]
               : shape.kind === 'list'
                 ? [shape.length === undefined ? [] : blankOf(shape)]
                 : [otherTexts.get(path) ?? 'other'];
@@ -85,7 +85,7 @@ suite('Applying changed settings', () => {
       ['tools.terminal.scrollback', 5],
       ['tools.commander.fileColors', []],
       ['tools.git.showAllFiles', true],
-      ['tools.diff.diffLayout', 'inline'],
+      ['tools.git.solo', true],
       ['windows.taskbarButtonPerWindow', false],
     ] as const) {
       assert.ok(needsReload(defaults, changed(path, value)), path);

@@ -1,3 +1,4 @@
+import { sameJson } from '../../../lib/shared/objects';
 import { strings } from '../../../lib/shared/strings';
 import { plainOf } from '../../../lib/shared/sentences';
 import type {
@@ -34,13 +35,16 @@ const pathOf = (keys: readonly string[]) => keys.join('.');
 export function listedSettings(user: UserSettings): ListedSettings {
   const settings = user
     .known()
-    .map(({ keys, problems, ...known }): Setting => ({
+    .map(({ keys, problems, warnings, ...known }): Setting => ({
       path: pathOf(keys),
       ...known,
       ...(problems.length > 0 && { problems }),
+      ...(warnings.length > 0 && { warnings }),
     }));
   const told = new Set(
-    settings.flatMap(({ problems = [] }) => problems.map(plainOf)),
+    settings.flatMap(({ problems = [], warnings = [] }) =>
+      [...problems, ...warnings].map(plainOf),
+    ),
   );
   return {
     settings,
@@ -53,7 +57,10 @@ export class SettingsTool implements Tool {
   readonly viewVersion = viewVersion;
   private shell: ShellAccess = unattachedShell;
   private readonly shown = new Map<Page, string>();
-  private revealing: string | undefined;
+  private revealing:
+    { readonly path: string; readonly token: number } | undefined;
+  private revealToken = 0;
+  private applying: { readonly page: Page; readonly path: string } | undefined;
   private readonly stopListening: () => void;
 
   constructor(private readonly access: SettingsAccess) {
@@ -75,10 +82,10 @@ export class SettingsTool implements Tool {
     this.shown.set(page, tab.id);
     postTool.settings(page, { type: 'show', tab: tab.id });
     this.post(page);
-    const path = this.revealing;
-    if (path !== undefined) {
+    const pending = this.revealing;
+    if (pending !== undefined) {
       this.revealing = undefined;
-      postTool.settings(page, { type: 'reveal', path });
+      postTool.settings(page, { type: 'reveal', path: pending.path });
     }
     return Promise.resolve();
   }
@@ -98,6 +105,7 @@ export class SettingsTool implements Tool {
   }
 
   closed(page: Page, tab: Tab): void {
+    this.revealing = undefined;
     postTool.settings(page, { type: 'closed', tab: tab.id });
     for (const [shownIn, shown] of this.shown) {
       if (shown === tab.id) {
@@ -107,6 +115,9 @@ export class SettingsTool implements Tool {
   }
 
   async receive(page: Page, raw: unknown): Promise<void> {
+    if (!this.shown.has(page)) {
+      return;
+    }
     const message = settingsToHostDecoder.decode(raw);
     if (message === undefined) {
       return;
@@ -144,15 +155,29 @@ export class SettingsTool implements Tool {
   visited(): void {}
 
   async open(page: Page, paths: readonly string[]): Promise<void> {
-    this.revealing = paths[0];
-    try {
+    const [path] = paths;
+    if (path === undefined) {
       await this.newTab(page);
-    } finally {
-      this.revealing = undefined;
+      return;
+    }
+    const token = ++this.revealToken;
+    this.revealing = { path, token };
+    try {
+      await this.openTab(page);
+    } catch (error) {
+      if (this.revealing?.token === token) {
+        this.revealing = undefined;
+      }
+      throw error;
     }
   }
 
   newTab(page: Page): Promise<void> {
+    this.revealing = undefined;
+    return this.openTab(page);
+  }
+
+  private openTab(page: Page): Promise<void> {
     return this.shell.open(page, 'settings', [undefined], true);
   }
 
@@ -161,6 +186,7 @@ export class SettingsTool implements Tool {
   quit(): void {
     this.stopListening();
     this.shown.clear();
+    this.revealing = undefined;
   }
 
   private change(page: Page, path: string, value: unknown): Promise<void> {
@@ -170,7 +196,10 @@ export class SettingsTool implements Tool {
     if (known === undefined) {
       return Promise.resolve();
     }
-    const { problems, saving } = this.apply([{ keys: known.keys, value }]);
+    const { problems, saving } = this.apply([{ keys: known.keys, value }], {
+      page,
+      path,
+    });
     if (problems.length > 0) {
       postTool.settings(page, { type: 'refused', path, problems });
     }
@@ -184,14 +213,16 @@ export class SettingsTool implements Tool {
         .filter(
           ({ keys, value, usual, problems }) =>
             pathOf(keys) === path &&
-            (problems.length > 0 ||
-              JSON.stringify(value) !== JSON.stringify(usual)),
+            (problems.length > 0 || !sameJson(value, usual)),
         )
         .map(({ keys, usual }) => ({ keys, value: usual })),
     ).saving;
   }
 
-  private apply(changes: readonly SettingValue[]): {
+  private apply(
+    changes: readonly SettingValue[],
+    applying?: { readonly page: Page; readonly path: string },
+  ): {
     readonly problems: ListedSettings['problems'];
     readonly saving: Promise<void>;
   } {
@@ -201,7 +232,14 @@ export class SettingsTool implements Tool {
       return { problems: [], saving: Promise.resolve() };
     }
     const before = userSettings.settings;
-    const { problems, saving, persisted } = userSettings.change(changes);
+    this.applying = applying;
+    let changed: ReturnType<UserSettings['change']>;
+    try {
+      changed = userSettings.change(changes);
+    } finally {
+      this.applying = undefined;
+    }
+    const { problems, saving, persisted } = changed;
     if (problems.length > 0 || changes.length === 0) {
       return { problems, saving: Promise.resolve() };
     }
@@ -223,13 +261,17 @@ export class SettingsTool implements Tool {
 
   private postAll(): void {
     for (const page of this.shown.keys()) {
-      this.post(page);
+      this.post(
+        page,
+        this.applying?.page === page ? this.applying.path : undefined,
+      );
     }
   }
 
-  private post(page: Page): void {
+  private post(page: Page, applied?: string): void {
     postTool.settings(page, {
       type: 'listed',
+      ...(applied !== undefined && { applied }),
       ...listedSettings(this.access.userSettings),
     });
   }

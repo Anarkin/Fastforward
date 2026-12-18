@@ -1,4 +1,5 @@
 import { isObject, type JsonObject } from '../../lib/main/json';
+import { sameJson } from '../../lib/shared/objects';
 
 export function valueAt(json: unknown, keys: readonly string[]): unknown {
   return keys.reduce<unknown>(
@@ -40,5 +41,5 @@ export function withValue(
 }
 
 export function same(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  return sameJson(a, b);
 }

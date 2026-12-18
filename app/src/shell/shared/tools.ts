@@ -37,6 +37,10 @@ import type {
 } from '../../tools/commander/shared/protocol';
 import { maxColumnWidth } from '../../tools/commander/shared/columnWidths';
 import {
+  smallestThumbnailCacheMegabytes,
+  thumbnailSizeBounds,
+} from '../../tools/commander/shared/thumbnails';
+import {
   normalizePreset,
   renamePresetListSchema,
   storedPresetSchema,
@@ -305,6 +309,7 @@ export const toolSettingBounds: ReadonlyMap<string, readonly [number, number]> =
     ['tools.commander.columns.extension', columnWidthBounds],
     ['tools.commander.columns.size', columnWidthBounds],
     ['tools.commander.columns.date', columnWidthBounds],
+    ['tools.commander.thumbnailSize', thumbnailSizeBounds],
     ['tools.editor.indentSize', indentSizeBounds],
     ['tools.terminal.scrollback', scrollbackBounds],
     ['tools.terminal.minimumContrastRatio', contrastRatioBounds],
@@ -319,14 +324,16 @@ export const toolSettingMinimums: ReadonlyMap<string, number> = new Map<
   string,
   number
 >([
-  ['tools.commander.thumbnailSize', 1],
-  ['tools.commander.thumbnailCacheMegabytes', 0],
+  ['tools.commander.thumbnailCacheMegabytes', smallestThumbnailCacheMegabytes],
 ] satisfies readonly (readonly [ToolSettingPath, number])[]);
 
 export const toolSettingIntegers: ReadonlySet<string> = new Set<string>([
   'tools.commander.columns.extension',
   'tools.commander.columns.size',
   'tools.commander.columns.date',
+  'tools.commander.thumbnailSize',
+  'tools.editor.indentSize',
+  'tools.terminal.scrollback',
   'tools.http.timeoutSeconds',
 ] satisfies readonly ToolSettingPath[]);
 
@@ -440,6 +447,9 @@ export const toolSettingParsers: ReadonlyMap<string, ToolSettingParser> =
 const bounded = ([min, max]: readonly [number, number]): Schema<number> =>
   count({ min, max });
 
+const boundedInt = ([min, max]: readonly [number, number]): Schema<number> =>
+  count({ min, max, integer: true });
+
 const stringList = list(text(), { whole: true });
 
 const groupStandInSchema = oneOf(groupStandIns);
@@ -541,7 +551,7 @@ export function toolSettingsSchema(
         {
           shell: text(),
           shellArgs: stringList,
-          scrollback: bounded(scrollbackBounds),
+          scrollback: boundedInt(scrollbackBounds),
           minimumContrastRatio: bounded(contrastRatioBounds),
           colors,
         },
@@ -562,8 +572,10 @@ export function toolSettingsSchema(
             },
             { strict: true },
           ),
-          thumbnailSize: count({ min: 1 }),
-          thumbnailCacheMegabytes: count({ min: 0 }),
+          thumbnailSize: boundedInt(thumbnailSizeBounds),
+          thumbnailCacheMegabytes: count({
+            min: smallestThumbnailCacheMegabytes,
+          }),
           fileColors: list(fileColorSchema, { whole: true }),
           bookmarks: stringList,
           renamePresets: renamePresetsSettingSchema,
@@ -600,7 +612,7 @@ export function toolSettingsSchema(
           endOfLine: oneOf(editorEndings),
           charset: oneOf(editorCharsets),
           indentStyle: oneOf(indentStyles),
-          indentSize: bounded(indentSizeBounds),
+          indentSize: boundedInt(indentSizeBounds),
           files: list(
             record(
               {
@@ -637,6 +649,15 @@ export function toolSettingsSchema(
   );
 }
 
+export function toolSettingWarnings(
+  settings: ToolSettings,
+): ReadonlyMap<string, readonly Sentence[]> {
+  const colors = fileColorProblems(settings.commander.fileColors);
+  return colors.length === 0
+    ? new Map()
+    : new Map([['tools.commander.fileColors', colors]]);
+}
+
 export function toolSettingProblems(settings: ToolSettings): Sentence[] {
-  return fileColorProblems(settings.commander.fileColors);
+  return [...toolSettingWarnings(settings).values()].flat();
 }

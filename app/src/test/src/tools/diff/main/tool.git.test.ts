@@ -106,7 +106,7 @@ suite('Diff tool comparing two files', () => {
       { id: '1', tool: 'git', root: repository.root },
       tab,
     ]);
-    await toDiff({ type: 'setShowEntireFile', show: false });
+    await opened.settings.setIn('diff', 'showEntireFile', false);
     await opened.connection.receive({ type: 'selectTab', tab: '9' });
     const shown = lastCompare();
     assert.deepStrictEqual(

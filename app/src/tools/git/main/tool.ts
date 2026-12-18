@@ -94,6 +94,7 @@ export class GitTool implements Tool {
   private readonly tabLoads: TabLoads;
   private readonly runs: Runs;
   private readonly messages: GitMessages;
+  private readonly stopListening: () => void;
 
   constructor(
     private readonly log: Log,
@@ -143,6 +144,9 @@ export class GitTool implements Tool {
     this.tabLoads = parts.tabLoads;
     this.runs = parts.runs;
     this.messages = parts.messages;
+    this.stopListening = storage.listenSettings(() =>
+      this.viewSettings.syncFromSettings(),
+    );
   }
 
   quitNote(): string | undefined {
@@ -150,6 +154,7 @@ export class GitTool implements Tool {
   }
 
   quit(): void {
+    this.stopListening();
     this.quitting.abort();
     this.autoFetch.stop();
     this.watching.stopAll();

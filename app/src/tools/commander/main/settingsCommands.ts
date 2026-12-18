@@ -35,6 +35,7 @@ export class SettingsCommands {
   constructor(
     private readonly access: SettingsCommandsAccess,
     private readonly sides: Sides,
+    private readonly pages: () => readonly Page[] = () => [],
   ) {}
 
   async columns(
@@ -44,7 +45,7 @@ export class SettingsCommands {
     if (isColumnWidths(message.columns)) {
       const { extension, size, date } = message.columns;
       await this.access.saveColumns({ extension, size, date });
-      this.post(page);
+      this.postAll(page);
     }
   }
 
@@ -58,7 +59,7 @@ export class SettingsCommands {
         ...this.access.settings().sort,
         [message.side]: { column, descending, groupByColor },
       });
-      this.post(page);
+      this.postAll(page);
     }
   }
 
@@ -68,7 +69,7 @@ export class SettingsCommands {
   ): Promise<void> {
     if (typeof message.shown === 'boolean') {
       await this.access.saveShowHidden(message.shown);
-      this.post(page);
+      this.postAll(page);
     }
   }
 
@@ -118,7 +119,7 @@ export class SettingsCommands {
         ? [...stored, normalized]
         : stored.map((each, at) => (at === index ? normalized : each));
     await this.access.saveRenamePresets(next);
-    this.post(page);
+    this.postAll(page);
   }
 
   async removeRenamePreset(page: Page, name: string): Promise<void> {
@@ -130,7 +131,7 @@ export class SettingsCommands {
     const next = stored.filter((each) => each.name.toLowerCase() !== key);
     if (next.length !== stored.length) {
       await this.access.saveRenamePresets(next);
-      this.post(page);
+      this.postAll(page);
     }
   }
 
@@ -151,7 +152,7 @@ export class SettingsCommands {
         ? [...stored, normalized]
         : stored.map((each, at) => (at === index ? normalized : each));
     await this.access.saveImagePresets(next);
-    this.post(page);
+    this.postAll(page);
   }
 
   async removeImagePreset(page: Page, name: string): Promise<void> {
@@ -163,7 +164,17 @@ export class SettingsCommands {
     const next = stored.filter((each) => each.name.toLowerCase() !== key);
     if (next.length !== stored.length) {
       await this.access.saveImagePresets(next);
-      this.post(page);
+      this.postAll(page);
+    }
+  }
+
+  postAll(fallback?: Page): void {
+    const pages = this.pages();
+    for (const each of pages) {
+      this.post(each);
+    }
+    if (fallback !== undefined && !pages.includes(fallback)) {
+      this.post(fallback);
     }
   }
 
@@ -210,7 +221,7 @@ export class SettingsCommands {
     const changed = change(stored, this.bookmarkSystem);
     if (changed !== stored) {
       await this.access.saveBookmarks(changed);
-      this.post(page);
+      this.postAll(page);
     }
   }
 }

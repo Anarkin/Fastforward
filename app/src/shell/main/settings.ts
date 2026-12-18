@@ -116,6 +116,9 @@ export interface Settings {
 const bounded = ([min, max]: readonly [number, number]): Schema<number> =>
   count({ min, max });
 
+const boundedInt = ([min, max]: readonly [number, number]): Schema<number> =>
+  count({ min, max, integer: true });
+
 const cssValueSchema: Schema<string> = {
   decode: (value) =>
     typeof value === 'string' && isCssValue(value) ? value : undefined,
@@ -134,7 +137,7 @@ const noticeSecondsSchema: Schema<NoticeSeconds> = record(
 const settingsSchema: Schema<Settings> = record(
   {
     tabs: record(
-      { recentFolders: bounded(recentFoldersBounds) },
+      { recentFolders: boundedInt(recentFoldersBounds) },
       { strict: true },
     ),
     windows: record(
@@ -150,7 +153,7 @@ const settingsSchema: Schema<Settings> = record(
     saveFolder: text(),
     scrolling: record(
       {
-        wheelRows: bounded(wheelRowsBounds),
+        wheelRows: boundedInt(wheelRowsBounds),
         smooth: flag(),
         smoothSnap: flag(),
         scrollbarSize: cssValueSchema,
@@ -160,8 +163,8 @@ const settingsSchema: Schema<Settings> = record(
     ),
     tooltips: record(
       {
-        delayMilliseconds: bounded(tipDelayBounds),
-        characterDelayMilliseconds: bounded(tipDelayBounds),
+        delayMilliseconds: boundedInt(tipDelayBounds),
+        characterDelayMilliseconds: boundedInt(tipDelayBounds),
       },
       { strict: true },
     ),
@@ -175,7 +178,7 @@ const settingsSchema: Schema<Settings> = record(
     cursor: record(
       {
         style: oneOf(cursorStyles),
-        width: bounded(cursorWidthBounds),
+        width: boundedInt(cursorWidthBounds),
         blink: flag(),
       },
       { strict: true },
@@ -186,7 +189,7 @@ const settingsSchema: Schema<Settings> = record(
         showWhitespace: flag(),
         highlightSyntax: flag(),
         highlightOccurrences: flag(),
-        tabSize: bounded(tabSizeBounds),
+        tabSize: boundedInt(tabSizeBounds),
       },
       { strict: true },
     ),

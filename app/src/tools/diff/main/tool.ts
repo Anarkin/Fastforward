@@ -61,8 +61,11 @@ export class DiffTool implements Tool {
     { readonly tab: string; readonly token: number }
   >();
   private nextToken = 0;
+  private lastSettings: DiffSettings;
+  private readonly stopListening: () => void;
 
   constructor(private readonly access: DiffAccess) {
+    this.lastSettings = this.settings;
     this.comparisons = new Comparisons(
       access.log,
       access.run,
@@ -76,6 +79,9 @@ export class DiffTool implements Tool {
       access.log,
       (tab) => this.comparisons.of(tab)?.compared,
       (compared) => this.comparisons.readable(compared),
+    );
+    this.stopListening = access.userSettings.listen(() =>
+      this.syncFromSettings(),
     );
   }
 
@@ -170,6 +176,9 @@ export class DiffTool implements Tool {
     if (message === undefined) {
       return;
     }
+    if (!this.showing.has(page) && !this.comparisons.shown.has(page)) {
+      return;
+    }
     const { userSettings } = this.access;
     switch (message.type) {
       case 'loadTexts':
@@ -179,16 +188,22 @@ export class DiffTool implements Tool {
         await this.comparisons.refresh(page);
         return;
       case 'setShowEntireFile':
+        this.lastSettings = { ...this.settings, showEntireFile: message.show };
         this.save(userSettings.setIn('diff', 'showEntireFile', message.show));
         await this.broadcastSettings(true);
         return;
       case 'setIgnoreWhitespace':
+        this.lastSettings = {
+          ...this.settings,
+          ignoreWhitespace: message.ignore,
+        };
         this.save(
           userSettings.setIn('diff', 'ignoreWhitespace', message.ignore),
         );
         await this.broadcastSettings(true);
         return;
       case 'setDiffLayout':
+        this.lastSettings = { ...this.settings, diffLayout: message.layout };
         this.save(userSettings.setIn('diff', 'diffLayout', message.layout));
         await this.broadcastSettings(false);
         return;
@@ -198,6 +213,21 @@ export class DiffTool implements Tool {
       default:
         message satisfies never;
     }
+  }
+
+  private syncFromSettings(): void {
+    const next = this.settings;
+    const prev = this.lastSettings;
+    const diffChanged =
+      next.showEntireFile !== prev.showEntireFile ||
+      next.ignoreWhitespace !== prev.ignoreWhitespace;
+    if (!diffChanged && next.diffLayout === prev.diffLayout) {
+      return;
+    }
+    this.lastSettings = next;
+    void this.shell.track(
+      this.broadcastSettings(diffChanged).catch(() => undefined),
+    );
   }
 
   private async broadcastSettings(refresh: boolean): Promise<void> {
@@ -276,10 +306,12 @@ export class DiffTool implements Tool {
   }
 
   reloadSettings(): void {
+    this.lastSettings = this.settings;
     void this.broadcastSettings(true);
   }
 
   quit(): void {
+    this.stopListening();
     this.showing.clear();
     for (const page of this.comparisons.shown.keys()) {
       this.comparisons.stop(page);

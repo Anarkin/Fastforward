@@ -522,13 +522,13 @@ suite('Settings', () => {
     ]);
   });
 
-  test('enforces commander column bounds and integers, thumbnail minimums, git column width counts and range, and editor file rule line endings', () => {
+  test('enforces commander column bounds and integers, thumbnail bounds and minimums, integer settings, git column width counts and range, and editor file rule line endings', () => {
     const rejected = mergeSettings(defaults, {
       tools: {
         commander: {
           columns: { extension: 0, size: 101, date: 10.5 },
           thumbnailSize: 0,
-          thumbnailCacheMegabytes: -1,
+          thumbnailCacheMegabytes: 15,
         },
         git: { columnWidths: [400] },
         editor: {
@@ -541,10 +541,35 @@ suite('Settings', () => {
       '"tools.commander.columns.extension" should be between 1 and 100',
       '"tools.commander.columns.size" should be between 1 and 100',
       '"tools.commander.columns.date" should be a whole number',
-      '"tools.commander.thumbnailSize" should be at least 1',
-      '"tools.commander.thumbnailCacheMegabytes" should be at least 0',
+      '"tools.commander.thumbnailSize" should be between 16 and 1024',
+      '"tools.commander.thumbnailCacheMegabytes" should be at least 16',
       '"tools.git.columnWidths" is not valid',
       '"tools.editor.files[0].endOfLine" should be "lf" or "crlf" or "cr"',
+    ]);
+
+    const fractional = mergeSettings(defaults, {
+      tabs: { recentFolders: 5.5 },
+      scrolling: { wheelRows: 2.5 },
+      tooltips: { delayMilliseconds: 100.5, characterDelayMilliseconds: 10.5 },
+      cursor: { width: 2.5 },
+      text: { tabSize: 4.5 },
+      tools: {
+        terminal: { scrollback: 100.5 },
+        commander: { thumbnailSize: 128.5 },
+        editor: { indentSize: 2.5 },
+      },
+    });
+    assert.deepStrictEqual(fractional.settings, defaults);
+    assert.deepStrictEqual(fractional.problems.map(plainOf), [
+      '"tabs.recentFolders" should be a whole number',
+      '"scrolling.wheelRows" should be a whole number',
+      '"tooltips.delayMilliseconds" should be a whole number',
+      '"tooltips.characterDelayMilliseconds" should be a whole number',
+      '"cursor.width" should be a whole number',
+      '"text.tabSize" should be a whole number',
+      '"tools.terminal.scrollback" should be a whole number',
+      '"tools.commander.thumbnailSize" should be a whole number',
+      '"tools.editor.indentSize" should be a whole number',
     ]);
 
     const outOfRangeGitWidths = mergeSettings(defaults, {
@@ -559,8 +584,8 @@ suite('Settings', () => {
       tools: {
         commander: {
           columns: { extension: 1, size: 100, date: 20 },
-          thumbnailSize: 1,
-          thumbnailCacheMegabytes: 0,
+          thumbnailSize: 16,
+          thumbnailCacheMegabytes: 16,
         },
         git: { columnWidths: [0, 100_000] },
         editor: {
@@ -574,10 +599,10 @@ suite('Settings', () => {
       size: 100,
       date: 20,
     });
-    assert.strictEqual(accepted.settings.tools.commander.thumbnailSize, 1);
+    assert.strictEqual(accepted.settings.tools.commander.thumbnailSize, 16);
     assert.strictEqual(
       accepted.settings.tools.commander.thumbnailCacheMegabytes,
-      0,
+      16,
     );
     assert.deepStrictEqual(
       accepted.settings.tools.git.columnWidths,
@@ -586,6 +611,44 @@ suite('Settings', () => {
     assert.deepStrictEqual(accepted.settings.tools.editor.files, [
       { extensions: ['ts'], endOfLine: 'lf' },
     ]);
+  });
+
+  test('rejects disallowed or multi-call CSS functions while allowing standard color and math functions', () => {
+    const { settings, problems } = mergeSettings(defaults, {
+      radius: 'url(https://evil.example/x)',
+      scrolling: {
+        scrollbarSize: 'calc(10px + 2px) bogus()',
+        scrollbarSizeWithMarkers: 'clamp(8px, 1vw, 16px)',
+      },
+      colors: {
+        light: {
+          foreground: 'rgb(0, 0, 0) bogus()',
+          background: 'color-mix(in srgb, oklch(0.9 0.01 0) 80%, transparent)',
+          focus: 'color-mix(in srgb, url(https://evil.example/a), red)',
+          border: 'var(--x, -webkit-image-set("https://evil.example/a" 1x))',
+        },
+        dark: {
+          foreground: 'var(--x, 1"a"url(https://evil.example/a))',
+        },
+      },
+    });
+    assert.deepStrictEqual(problems, [
+      strings.settings.shouldBeSize('radius'),
+      strings.settings.shouldBeSize('scrolling.scrollbarSize'),
+      strings.settings.shouldBeColor('colors.light.foreground'),
+      strings.settings.shouldBeColor('colors.light.focus'),
+      strings.settings.shouldBeColor('colors.light.border'),
+      strings.settings.shouldBeColor('colors.dark.foreground'),
+    ]);
+    assert.strictEqual(
+      settings.scrolling.scrollbarSizeWithMarkers,
+      'clamp(8px, 1vw, 16px)',
+    );
+    assert.strictEqual(
+      settings.colors.light.background,
+      'color-mix(in srgb, oklch(0.9 0.01 0) 80%, transparent)',
+    );
+    assert.strictEqual(settings.radius, defaults.radius);
   });
 
   test('refuses a size without its unit, a color there is none of and a percentage that is none, as a font size of 14 broke the layout of every window', () => {

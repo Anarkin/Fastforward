@@ -131,7 +131,7 @@ export function createSettingsStore(
             tabs.closed(message.tab);
             break;
           case 'listed': {
-            const { type: _type, ...listed } = message;
+            const { type: _type, applied, ...listed } = message;
             const { sent } = get();
             const saved = new Map(
               listed.settings.map(({ path, value }) => [path, plain(value)]),
@@ -153,6 +153,7 @@ export function createSettingsStore(
                 const current = saved.get(path);
                 const problematic = hasProblems.get(path) === true;
                 const matched =
+                  applied === path ||
                   (!problematic && same(current, head.value)) ||
                   !same(current, head.from) ||
                   (head.hadProblems && !problematic);
@@ -210,7 +211,8 @@ export function createSettingsStore(
                   const landed = settled.get(path);
                   if (landed !== undefined) {
                     return !same(draft.value, landed.value) &&
-                      same(saved.get(path), landed.value) &&
+                      (applied === path ||
+                        same(saved.get(path), landed.value)) &&
                       savedJson !== undefined
                       ? [[path, { ...draft, from: savedJson }]]
                       : [];

@@ -46,6 +46,7 @@ export class FakeHost implements ShellHost, GitHost {
   };
   readonly opened: string[] = [];
   readonly trashed: string[] = [];
+  cancelledQuits = 0;
   canInstallCommand(): boolean {
     return this.commandPlace;
   }
@@ -110,6 +111,10 @@ export class FakeHost implements ShellHost, GitHost {
 
   quit(): void {
     this.opened.push('quit');
+  }
+
+  cancelQuit(): void {
+    this.cancelledQuits += 1;
   }
 
   quitApp(): void {
