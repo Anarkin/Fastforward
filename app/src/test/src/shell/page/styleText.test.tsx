@@ -1,4 +1,5 @@
 import * as assert from 'node:assert';
+import { createElement } from 'react';
 import { suite, test } from 'vitest';
 import { cascaded, matchingRules, resolved } from '../../../helpers/cascade';
 import { diffView } from '../../../helpers/styleMarkup';
@@ -100,18 +101,32 @@ const monospaceRules = () =>
     },
   );
 
+const isScaledHeadingCode = (
+  selector: string,
+  drawn: readonly (string | undefined)[],
+) =>
+  selector
+    .split(',')
+    .every((part) =>
+      /^\.markdown h[1-6] (?:code|kbd|samp|tt)$/.test(part.trim()),
+    ) &&
+  drawn[0] === undefined &&
+  drawn[1] === 'calc(var(--monospace-font-size) * var(--heading-scale))' &&
+  drawn[2] === 'normal';
+
 suite('Style', () => {
   test('draws every text of the page set in the monospace font, as code, hashes and the fields that search code, at its size and spaced on the grid of the text, as the text drawn as cells is, so it looks alike in every tool, as a rule that set the font alone left a path in the diff wider than in the editor', () => {
     const rules = monospaceRules();
     assert.ok(rules.length >= 10, String(rules.length));
     assert.deepStrictEqual(
       rules.filter(
-        ({ drawn }) =>
-          drawn[0] !== 'var(--monospace-font-family)' ||
-          drawn[1] !== 'var(--monospace-font-size)' ||
-          !/^calc\(var\(--(?:text|diff|commander)-advance\) - 1ch\)$/.test(
-            drawn[2] ?? '',
-          ),
+        ({ selector, drawn }) =>
+          !isScaledHeadingCode(selector, drawn) &&
+          (drawn[0] !== 'var(--monospace-font-family)' ||
+            drawn[1] !== 'var(--monospace-font-size)' ||
+            !/^calc\(var\(--(?:text|diff|commander)-advance\) - 1ch\)$/.test(
+              drawn[2] ?? '',
+            )),
       ),
       [],
     );
@@ -509,5 +524,59 @@ suite('Style', () => {
       resolved(withClass(page, 'markdown'), 'font-variant-numeric'),
       'proportional-nums',
     );
+  });
+
+  test('scales inline monospace elements inside Markdown headings proportionally to the heading level and resets their letter-spacing while keeping body and h4 code on the monospace grid', () => {
+    const preview = rendered(
+      <div className="markdown">
+        <h1>
+          <code>one</code>
+        </h1>
+        <h2>
+          <a href="#sec">
+            <code>two</code>
+          </a>
+        </h2>
+        <h3>
+          <kbd>three</kbd>
+        </h3>
+        <h4>
+          <code>four</code>
+        </h4>
+        <h5>
+          <samp>five</samp>
+        </h5>
+        <h6>{createElement('tt', null, 'six')}</h6>
+        <p>
+          <code>body</code>
+        </p>
+      </div>,
+    );
+    const [h1, h2, h4, body] = tagged(preview, 'code');
+    const [h3] = tagged(preview, 'kbd');
+    const [h5] = tagged(preview, 'samp');
+    const [h6] = tagged(preview, 'tt');
+    assert.ok(h1 && h2 && h3 && h4 && h5 && h6 && body);
+    for (const [element, scale] of [
+      [h1, '2'],
+      [h2, '1.5'],
+      [h3, '1.25'],
+      [h5, '0.875'],
+      [h6, '0.85'],
+    ] as const) {
+      looks(element, {
+        'font-family': 'var(--monospace-font-family)',
+        'font-size': 'calc(var(--monospace-font-size) * var(--heading-scale))',
+        'letter-spacing': 'normal',
+      });
+      assert.strictEqual(resolved(element, '--heading-scale'), scale);
+    }
+    for (const element of [h4, body]) {
+      looks(element, {
+        'font-family': 'var(--monospace-font-family)',
+        'font-size': 'var(--monospace-font-size)',
+        'letter-spacing': 'calc(var(--text-advance) - 1ch)',
+      });
+    }
   });
 });

@@ -30,6 +30,7 @@
 .markdown h5,
 .markdown h6 {
   margin: calc(1.5 * var(--block-gap)) 0 var(--block-gap);
+  font-size: calc(var(--font-size) * var(--heading-scale, 1));
   line-height: 1.25;
 }
 
@@ -40,23 +41,23 @@
 }
 
 .markdown h1 {
-  font-size: calc(var(--font-size) * 2);
+  --heading-scale: 2;
 }
 
 .markdown h2 {
-  font-size: calc(var(--font-size) * 1.5);
+  --heading-scale: 1.5;
 }
 
 .markdown h3 {
-  font-size: calc(var(--font-size) * 1.25);
+  --heading-scale: 1.25;
 }
 
 .markdown h5 {
-  font-size: calc(var(--font-size) * 0.875);
+  --heading-scale: 0.875;
 }
 
 .markdown h6 {
-  font-size: calc(var(--font-size) * 0.85);
+  --heading-scale: 0.85;
   color: var(--muted-foreground);
 }
 
@@ -121,6 +122,30 @@
   font-family: var(--monospace-font-family);
   font-size: var(--monospace-font-size);
   letter-spacing: calc(var(--text-advance) - 1ch);
+}
+
+.markdown h1 code,
+.markdown h2 code,
+.markdown h3 code,
+.markdown h5 code,
+.markdown h6 code,
+.markdown h1 kbd,
+.markdown h2 kbd,
+.markdown h3 kbd,
+.markdown h5 kbd,
+.markdown h6 kbd,
+.markdown h1 samp,
+.markdown h2 samp,
+.markdown h3 samp,
+.markdown h5 samp,
+.markdown h6 samp,
+.markdown h1 tt,
+.markdown h2 tt,
+.markdown h3 tt,
+.markdown h5 tt,
+.markdown h6 tt {
+  font-size: calc(var(--monospace-font-size) * var(--heading-scale));
+  letter-spacing: normal;
 }
 
 .markdown :not(pre) > code {
