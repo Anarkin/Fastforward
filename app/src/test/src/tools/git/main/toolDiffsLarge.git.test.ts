@@ -194,7 +194,7 @@ suite('Git tool showing diffs', () => {
       await view.connection.refresh();
       assert.strictEqual(view.page.last('diff'), undefined);
       const fileDiff = view.page.last('fileDiff');
-      assert.strictEqual(fileDiff?.diff, 1);
+      assert.strictEqual(fileDiff?.diff, 0);
       assert.ok(fileDiff.patch.includes(`+second ${collapseThreshold}`));
     });
   });

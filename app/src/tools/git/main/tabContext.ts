@@ -43,6 +43,9 @@ export interface TabWork extends TabState {
   readonly closed: AbortController;
   untrackedPatches: UntrackedPatches;
   indexPaths: readonly string[] | undefined;
+  untrackedPaths: readonly string[] | undefined;
+  untrackedScan: number;
+  untrackedScanApplied: number;
 }
 
 interface Prefetching {
@@ -101,6 +104,28 @@ export interface Context extends Fetchable {
   readonly tab: TabWork;
   readonly session: Session | undefined;
   readonly post: (message: GitPost) => void;
+}
+
+type UntrackedState = Pick<
+  TabWork,
+  'untrackedPaths' | 'untrackedScan' | 'untrackedScanApplied'
+>;
+
+export function clearUntrackedPaths(tab: UntrackedState): void {
+  tab.untrackedScan += 1;
+  tab.untrackedScanApplied = tab.untrackedScan;
+  tab.untrackedPaths = undefined;
+}
+
+export function noteUntrackedPaths(
+  tab: UntrackedState,
+  scan: number,
+  paths: readonly string[],
+): void {
+  if (scan >= tab.untrackedScanApplied) {
+    tab.untrackedScanApplied = scan;
+    tab.untrackedPaths = paths;
+  }
 }
 
 export function abortLoading(tab: TabWork): void {

@@ -63,6 +63,9 @@ export class Contexts {
         closed: new AbortController(),
         untrackedPatches: new UntrackedPatches(maxKeptUntrackedChars),
         indexPaths: undefined,
+        untrackedPaths: undefined,
+        untrackedScan: 0,
+        untrackedScanApplied: 0,
       };
       this.tabStates.set(root, tab);
     }

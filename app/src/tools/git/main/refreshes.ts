@@ -30,6 +30,7 @@ import {
   type ReadRefs,
   type Session,
   type Context,
+  noteUntrackedPaths,
   nothing,
 } from './tabContext';
 import { allSettled } from './allSettled';
@@ -197,7 +198,7 @@ export class Refreshes {
     if (!(await hasDotGit(context.root))) {
       throw new Error(plainOf(strings.messages.notRepository(context.root)));
     }
-    if (refs || workingTree) {
+    if (refs) {
       context.tab.indexPaths = undefined;
     }
     await allSettled([
@@ -340,6 +341,7 @@ export class Refreshes {
     context: Context,
     measured = false,
   ): Promise<WorkingTree> {
+    const scan = ++context.tab.untrackedScan;
     const workingTree = await workingTreeFiles(
       context.gitPath,
       context.root,
@@ -349,6 +351,7 @@ export class Refreshes {
       measured,
     );
     context.tab.scanned = workingTree;
+    noteUntrackedPaths(context.tab, scan, workingTree.listedUntracked);
     context.post({ type: 'workingTree', files: uncommittedCount(workingTree) });
     return workingTree;
   }

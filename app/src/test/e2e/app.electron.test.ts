@@ -89,10 +89,14 @@ suite('App', () => {
         calls.push('minimize');
       };
       try {
-        for (const url of ['https://example.com/', 'app://app/index.html']) {
+        for (const senderFrame of [
+          { url: 'https://example.com/' },
+          { url: 'app://app/index.html' },
+          window.webContents.mainFrame,
+        ]) {
           ipcMain.emit(
             'windowAction',
-            { sender: window.webContents, senderFrame: { url } },
+            { sender: window.webContents, senderFrame },
             'minimize',
           );
         }

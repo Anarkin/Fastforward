@@ -14,7 +14,7 @@ export class TreePaths {
       return true;
     }
     const untracked =
-      (tab.scanned ?? tab.workingTree)?.listedUntracked ??
+      tab.untrackedPaths ??
       (await listUntracked(context.gitPath, context.root));
     return untracked.includes(file);
   }

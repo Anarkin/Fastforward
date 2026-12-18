@@ -2,7 +2,7 @@ import type { Log } from '../../../lib/main/log';
 import { strings } from '../../../lib/shared/strings';
 import { newTabState } from './tabState';
 import { historyLoaded } from './tabHistory';
-import type { Context, Session } from './tabContext';
+import { clearUntrackedPaths, type Context, type Session } from './tabContext';
 import { allSettled } from './allSettled';
 import type { Contexts } from './contexts';
 import type { TabPosts } from './tabPosts';
@@ -45,6 +45,7 @@ export class TabLoads {
       this.posts.addDefaultBookmarks(context, refs),
       this.refreshes.refresh(context, () => {
         context.tab.indexPaths = undefined;
+        clearUntrackedPaths(context.tab);
         return allSettled([
           (async () => {
             if (!historyLoaded(context.tab)) {

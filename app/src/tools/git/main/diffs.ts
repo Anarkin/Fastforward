@@ -57,6 +57,7 @@ import {
   type Context,
   type TabWork,
   notInHistory,
+  noteUntrackedPaths,
 } from './tabContext';
 import type { TreePaths } from './treePaths';
 import { decodeRepositoryPatch } from './decodedHunks';
@@ -152,6 +153,8 @@ export class Diffs {
         return;
       }
       if (workingTreeSide(hash)) {
+        const scan =
+          knownWorkingTree === undefined ? ++tab.untrackedScan : undefined;
         workingTree =
           (hash === workingTreeHash ? knownWorkingTree : undefined) ??
           (await workingTreeFiles(
@@ -161,6 +164,9 @@ export class Diffs {
             signal,
             knownWorkingTree?.listedUntracked,
           ));
+        if (scan !== undefined) {
+          noteUntrackedPaths(tab, scan, workingTree.listedUntracked);
+        }
         files = workingTree.files;
         staged = workingTree.staged;
         all = workingTree.all?.files;
@@ -767,30 +773,19 @@ export class Diffs {
     }
   }
 
-  private async sendFileDiffsAgain(
-    context: Context,
-    hash: string,
-  ): Promise<void> {
+  private async sendFileDiffsAgain(context: Context, hash: string) {
     const { shown, paths: selectedPaths } = context.tab;
     const changes = changesOf(context.tab);
+    const open = [...(shown.fileDiffs?.values() ?? [])].filter(
+      (sent) =>
+        sent.hash === hash &&
+        changes.has(sent.path) &&
+        (selectedPaths === undefined || selectedPaths.includes(sent.path)),
+    );
     await Promise.all(
-      [...(shown.fileDiffs?.values() ?? [])]
-        .filter(
-          (sent) =>
-            sent.hash === hash &&
-            changes.has(sent.path) &&
-            (selectedPaths === undefined || selectedPaths.includes(sent.path)),
-        )
-        .map((sent) =>
-          this.sendFileDiff(
-            context,
-            hash,
-            sent.path,
-            0,
-            sent.patch,
-            shown.diff,
-          ),
-        ),
+      open.map(({ path: file, patch }) =>
+        this.sendFileDiff(context, hash, file, 0, patch, shown.diff),
+      ),
     );
   }
 }

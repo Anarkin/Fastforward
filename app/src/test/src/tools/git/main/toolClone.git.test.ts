@@ -601,6 +601,14 @@ suite('Git tool cloning repositories', () => {
     const parent = into('checked');
     fs.writeFileSync(path.join(parent, 'file'), '');
     await withView(log, [], async (view) => {
+      await view.connection.receive({
+        type: 'checkCloneTarget',
+        folder: parent,
+        name: 'free',
+      });
+      assert.strictEqual(view.page.last('cloneTarget'), undefined);
+
+      await view.connection.receive({ type: 'openClone' });
       for (const [name, problem] of [
         ['free', undefined],
         ['file', strings.clone.taken(path.join(parent, 'file'))],

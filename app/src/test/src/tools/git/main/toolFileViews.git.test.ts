@@ -3,6 +3,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import { tabsKey } from '../../../../../shell/main/storage';
+import { workingTreeHash } from '../../../../../tools/git/shared/protocol';
+import { noteUntrackedPaths } from '../../../../../tools/git/main/tabContext';
 import { plainOf } from '../../../../../lib/shared/sentences';
 import { strings } from '../../../../../lib/shared/strings';
 import {
@@ -463,6 +465,95 @@ suite('Git tool viewing files', () => {
           );
         },
       );
+    });
+
+    test('uses the most recently scanned untracked listing for inWorkingTree across commit and working-tree switches and rejects stale out-of-order scans', async () => {
+      const repo = await tempRepository(path.join(folder, 'untracked-fresh'));
+      fs.writeFileSync(path.join(repo.root, 'base.txt'), 'base\n');
+      await repo.git('add', 'base.txt');
+      await repo.git('commit', '-m', 'base');
+      const [baseHash] = await repo.resolve('HEAD');
+      fs.writeFileSync(path.join(repo.root, 'secret.png'), pixel);
+      fs.writeFileSync(path.join(repo.root, 'secret.txt'), 'secret\n');
+
+      await withView(log, [repo.root], async ({ view, connection, page }) => {
+        await view.idle();
+        fs.writeFileSync(
+          path.join(repo.root, '.gitignore'),
+          'secret.png\nsecret.txt\n',
+        );
+        fs.writeFileSync(path.join(repo.root, 'fresh.txt'), 'fresh\n');
+
+        await connection.receive({
+          type: 'selectCommit',
+          root: repo.root,
+          hash: workingTreeHash,
+        });
+        await connection.receive({
+          type: 'selectCommit',
+          root: repo.root,
+          hash: baseHash,
+          replace: true,
+        });
+
+        assert.strictEqual(
+          (await view.image(url(repo.root, 'secret.png', 'any', true))).status,
+          404,
+        );
+        page.messages.length = 0;
+        page.otherTools.length = 0;
+        await connection.receive({
+          type: 'viewFile',
+          root: repo.root,
+          path: 'secret.txt',
+        });
+        assert.deepStrictEqual(
+          page.messages.flatMap((message) =>
+            message.type === 'notice' ? [plainOf(message.message)] : [],
+          ),
+          [plainOf(strings.diff.viewMissing('secret.txt'))],
+        );
+        await connection.receive({
+          type: 'viewFile',
+          root: repo.root,
+          path: 'fresh.txt',
+        });
+        assert.ok(
+          page.otherTools.some(
+            (sent) => sent.tool === 'viewer' && sent.message.type === 'viewing',
+          ),
+        );
+
+        await connection.receive({ type: 'selectTab', tab: '1' });
+        fs.writeFileSync(
+          path.join(repo.root, '.gitignore'),
+          'secret.png\nsecret.txt\nfresh.txt\n',
+        );
+        await connection.refresh();
+        page.messages.length = 0;
+        await connection.receive({
+          type: 'viewFile',
+          root: repo.root,
+          path: 'fresh.txt',
+        });
+        assert.deepStrictEqual(
+          page.messages.flatMap((message) =>
+            message.type === 'notice' ? [plainOf(message.message)] : [],
+          ),
+          [plainOf(strings.diff.viewMissing('fresh.txt'))],
+        );
+
+        const stub = {
+          untrackedPaths: undefined as readonly string[] | undefined,
+          untrackedScan: 0,
+          untrackedScanApplied: 0,
+        };
+        const first = ++stub.untrackedScan;
+        const second = ++stub.untrackedScan;
+        noteUntrackedPaths(stub, second, ['newer.txt']);
+        noteUntrackedPaths(stub, first, ['older.txt']);
+        assert.deepStrictEqual(stub.untrackedPaths, ['newer.txt']);
+      });
     });
   });
 });
