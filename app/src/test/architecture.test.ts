@@ -10,6 +10,8 @@ import { programsOfSuffixes } from './helpers/programs';
 import { componentStates } from './helpers/componentStates';
 import {
   broadStoreReads,
+  createStoreCalls,
+  exportsOtherThanComponents,
   seededFromStore,
   statesIn,
 } from './helpers/stateScan';
@@ -35,22 +37,6 @@ function doorsOf(tool: string): boolean[] {
     sourceFiles.includes(`tools/${tool}/page/tool.tsx`) &&
       importsOf('shell/page/tools.tsx').includes(`tools/${tool}/page/tool`),
   ];
-}
-
-function exportsOtherThanComponents(file: string): number {
-  const text = read(file);
-  return [
-    ...text.matchAll(
-      /^export (?:async )?(function|const|let|class|enum) ([A-Za-z_$][\w$]*)/gm,
-    ),
-  ].filter(
-    ([, kind, name = '']) =>
-      !/^[A-Z]/.test(name) ||
-      (kind === 'class' &&
-        !new RegExp(
-          `class ${name}\\b[^{]*\\bextends (?:React\\.)?(?:Pure)?Component\\b`,
-        ).test(text)),
-  ).length;
 }
 
 function countedOver(
@@ -211,7 +197,6 @@ suite('Architecture', () => {
       'gitCommand',
       'gitDir',
       'gitDirPaths',
-      'gitEnding',
       'gitLocator',
       'gitOutput',
       'gitProcesses',
@@ -286,7 +271,7 @@ suite('Architecture', () => {
         .filter((file) => file.startsWith('components/'))
         .filter(
           (file) =>
-            /\bcreateStore\b|from 'zustand\/|\bcreateContext\b/.test(
+            /\bcreateStore\b|from ['"]zustand\/|import\s+(?:\{[^}]*\bcreate\b[^}]*\}|\*\s+as\s+\w+|create\b)[^;]*from\s+['"]zustand['"]|\bcreateContext\b/.test(
               read(file),
             ) || importsOf(file).some((target) => target.endsWith('/store')),
         ),
@@ -361,6 +346,19 @@ suite('Architecture', () => {
         (tool) =>
           !read(`tools/${tool}/page/tool.tsx`).includes(
             "import './style.css';",
+          ),
+      ),
+      [],
+    );
+    assert.deepStrictEqual(
+      backgroundTools.filter(
+        (tool) =>
+          sourceFiles.includes(`tools/${tool}/page/style.css`) &&
+          !sourceFiles.some(
+            (file) =>
+              file.startsWith(`tools/${tool}/page/`) &&
+              /\.tsx?$/.test(file) &&
+              read(file).includes("import './style.css';"),
           ),
       ),
       [],
@@ -460,9 +458,21 @@ suite('Architecture', () => {
 
   test('exports from a .tsx only its components and the types of their props, keeping functions, constants, hooks and other classes in a .ts, where they are tested without React, and a helper only its component uses beside it unexported, so what builds elements is a component and what decides is data', () => {
     assert.deepStrictEqual(
+      [
+        'export function Box() {}',
+        'export const helper = 1;',
+        'export { foo, type Bar };',
+        'export * from "./x";',
+        'export type * from "./x";',
+        'export default function Box() {}',
+        'export default helper;',
+      ].map(exportsOtherThanComponents),
+      [0, 1, 1, 1, 0, 0, 1],
+    );
+    assert.deepStrictEqual(
       countedOver(
         sourceAndHelperFiles.filter((file) => file.endsWith('.tsx')),
-        exportsOtherThanComponents,
+        (file) => exportsOtherThanComponents(read(file)),
       ),
       {},
     );
@@ -483,11 +493,19 @@ suite('Architecture', () => {
 
   test('makes the stores of the page with zustand only in the store.ts of the page of the shell and of each tool, one in each, so contexts never stack', () => {
     assert.deepStrictEqual(
+      [
+        'createStore(fn)',
+        'createStore<A<B>>(fn)',
+        'createStore<{ run: () => void }>()(fn)',
+        'type S = typeof createStore;',
+      ].map(createStoreCalls),
+      [1, 1, 1, 0],
+    );
+    assert.deepStrictEqual(
       sourceFiles
         .map((file) => ({
           file,
-          stores: [...read(file).matchAll(/\bcreateStore\b(?:<[^>]*>)?\(/g)]
-            .length,
+          stores: createStoreCalls(read(file)),
         }))
         .filter(({ stores }) => stores > 0)
         .filter(
@@ -758,25 +776,16 @@ suite('Architecture', () => {
   });
 
   test('leaves telling keys, modifiers and buttons apart to itself, so the shortcuts screen lists every one', () => {
-    const own = [
-      path.join(source, 'lib', 'shared', 'keymap.ts'),
-      path.join(source, 'lib', 'shared', 'strings.ts'),
-    ];
+    const own = new Set(['lib/shared/keymap.ts', 'lib/shared/strings.ts']);
     const reads =
       /\b(?:e|ev|\w*[eE]vent|input)\.(?:key|code|button|control|meta|alt|shift)\b|\b\w+\.buttons\b|\b(?:ctrlKey|metaKey|altKey|shiftKey|isComposing|keyCode)\b|'(?:Arrow(?:Up|Down|Left|Right)|Page(?:Up|Down)|Home|End|Enter|Escape|Tab|F\d{1,2})'/;
-    const offenders = fs
-      .readdirSync(source, { recursive: true, encoding: 'utf8' })
-      .filter((file) => /\.tsx?$/.test(file) && !file.startsWith('test'))
-      .map((file) => path.join(source, file))
-      .filter((file) => !own.includes(file))
+    const offenders = sourceFiles
+      .filter((file) => /\.tsx?$/.test(file) && !own.has(file))
       .flatMap((file) =>
-        fs
-          .readFileSync(file, 'utf8')
+        read(file)
           .split('\n')
           .flatMap((line, index) =>
-            reads.test(line)
-              ? [`${path.relative(source, file)}:${index + 1}: ${line.trim()}`]
-              : [],
+            reads.test(line) ? [`${file}:${index + 1}: ${line.trim()}`] : [],
           ),
       );
     assert.deepStrictEqual(offenders, []);

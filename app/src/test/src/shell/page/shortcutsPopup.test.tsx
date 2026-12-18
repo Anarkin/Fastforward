@@ -478,7 +478,27 @@ suite('Shortcuts popup', () => {
     assert.deepStrictEqual(terminalPasteKeys(false), ['Mod+V', 'Ctrl+Shift+V']);
     assert.deepStrictEqual(terminalPasteKeys(true), ['Mod+V']);
   });
+
+  test('names the Recycle Bin on Windows and the Trash elsewhere for commander delete', () => {
+    assert.strictEqual(
+      commanderDeleteAction(true),
+      'Move the marked items, or the selected one, to the Recycle Bin, or with Shift delete them permanently',
+    );
+    assert.strictEqual(
+      commanderDeleteAction(false),
+      'Move the marked items, or the selected one, to the Trash, or with Shift delete them permanently',
+    );
+  });
 });
+
+function commanderDeleteAction(windows: boolean): string | undefined {
+  const commander = shortcutEntriesFor('Ctrl+Í', false, windows).find(
+    (each) => each.id === 'commander',
+  );
+  return commander?.groups
+    .flatMap((group) => group.bindings)
+    .find((binding) => 'Delete' in binding.keys)?.action;
+}
 
 function terminalPasteKeys(mac: boolean): string[] {
   const terminal = shortcutEntriesFor('Ctrl+Í', mac).find(

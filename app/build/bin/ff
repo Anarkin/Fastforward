@@ -3,7 +3,7 @@ fastforward_appimage=
 [ $# -eq 0 ] && set -- "$PWD"
 for folder do
   case $folder in
-    /* | [A-Za-z]:*) ;;
+    /* | \\\\* | [A-Za-z]:*) ;;
     *) folder=${PWD%/}/$folder ;;
   esac
   set -- "$@" "$folder"

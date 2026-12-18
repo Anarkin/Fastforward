@@ -1,5 +1,6 @@
 import { EditorFindBar } from '../../../components/editing/page/findBar';
 import { Words } from '../../../lib/page/name';
+import { shortcutsEntryAttribute } from '../../../lib/page/shortcutsEntry';
 import { Toolbar } from '../../../lib/page/toolbar';
 import { fontZoomed, type ZoomedFont } from '../../../lib/page/zoom';
 import { strings } from '../../../lib/shared/strings';
@@ -103,7 +104,10 @@ export function BodyPanel() {
               </button>
             </div>
           )}
-          <div className="http-editor-area">
+          <div
+            className="http-editor-area"
+            {...{ [shortcutsEntryAttribute]: 'editor' }}
+          >
             <RawBodySurface zoom={zoom} />
           </div>
         </>

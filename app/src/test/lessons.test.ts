@@ -2,8 +2,25 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
+import {
+  declaredInCss,
+  declaredInPage,
+  floatInodeUses,
+  measuresIntoItsOwnState,
+  roundsByItself,
+  titlesAnElement,
+} from './helpers/lessonChecks';
 
 const sources = path.join(__dirname, '..');
+const workflowsFolder = path.join(sources, '..', '..', '.github', 'workflows');
+
+function workflowJobs(file: string): string[] {
+  return fs
+    .readFileSync(path.join(workflowsFolder, file), 'utf8')
+    .split(/^jobs:$/m)[1]
+    .split(/^ {2}(?=[\w-]+:$)/m)
+    .filter((job) => job.trim() !== '');
+}
 
 function filesIn(folder: string): string[] {
   return fs
@@ -13,7 +30,11 @@ function filesIn(folder: string): string[] {
     })
     .filter((file) => /\.tsx?$/.test(file))
     .map((file) => path.join(folder, file).split(path.sep).join('/'))
-    .filter((file) => file !== 'test/lessons.test.ts')
+    .filter(
+      (file) =>
+        file !== 'test/lessons.test.ts' &&
+        file !== 'test/helpers/lessonChecks.ts',
+    )
     .toSorted();
 }
 
@@ -43,15 +64,6 @@ const themedKeysOf = (value: unknown): string[] =>
 const stylesWith = (folder: string, pattern: RegExp) =>
   stylesIn(folder).filter((file) => pattern.test(textOf(file)));
 
-function roundsByItself(css: string): string[] {
-  const rounded = /border(?:-[a-z]+)*-radius\s*:\s*([^;}]+)/g;
-  const allowed =
-    /var\(--radius\)|-\s*var\(--(?:bar-space|layer-edge|swatch-edge)\)|\binherit\b|50%|\b0(?:px)?\b|\b(?:max|calc)\b|[\s(),-]/g;
-  return Array.from(css.matchAll(rounded), ([, value]) => value ?? '').filter(
-    (value) => value.replaceAll(allowed, '') !== '',
-  );
-}
-
 const timesIn = (folder: string, pattern: RegExp) =>
   filesIn(folder).reduce(
     (count, file) => count + (textOf(file).match(pattern)?.length ?? 0),
@@ -59,136 +71,6 @@ const timesIn = (folder: string, pattern: RegExp) =>
   );
 
 const fixedSleeps = 26;
-
-const geometry =
-  /getBoundingClientRect|offset(?:Width|Height|Top|Left)|client(?:Width|Height)|scroll(?:Width|Height|Top|Left)/;
-
-const tolerant = /\b(?:withinHalfDevicePixel|menuFit|nextLift)\(/;
-
-function measuresIntoItsOwnState(text: string): number[] {
-  const lines: number[] = [];
-  for (const effect of text.matchAll(/\buse(?:Layout)?Effect\(/g)) {
-    const arrow = text.indexOf('=>', effect.index);
-    const open = text.indexOf('{', effect.index);
-    if (text.slice(arrow + 2, open).trim() !== '') {
-      continue;
-    }
-    let depth = 0;
-    let end = open;
-    for (; end < text.length; end++) {
-      if (text[end] === '{') {
-        depth++;
-      } else if (text[end] === '}' && --depth === 0) {
-        break;
-      }
-    }
-    const body = text.slice(open, end);
-    const listed = /^\}\s*,\s*\[([^\]]*)\]/.exec(text.slice(end))?.[1];
-    const deps = (listed ?? '')
-      .split(',')
-      .map((name) => name.trim().split(/[.?]/)[0] ?? '');
-    const stores = Array.from(
-      body.matchAll(/\bset([A-Z]\w*)\(/g),
-      ([, name = '']) => `${name.charAt(0).toLowerCase()}${name.slice(1)}`,
-    );
-    const again =
-      listed === undefined
-        ? stores.length > 0
-        : stores.some((name) => deps.includes(name));
-    if (geometry.test(body) && again && !tolerant.test(body)) {
-      lines.push(
-        text.slice(0, effect.index).split(String.fromCharCode(10)).length,
-      );
-    }
-  }
-  return lines;
-}
-
-function titlesAnElement(text: string): boolean {
-  for (const opened of text.matchAll(/<[a-z][a-z0-9]*(?=[\s/>])/g)) {
-    let depth = 0;
-    for (let at = opened.index + opened[0].length; at < text.length; at++) {
-      const char = text[at];
-      if (char === '{') {
-        depth++;
-      } else if (char === '}') {
-        depth--;
-      } else if (depth === 0 && char === '>') {
-        break;
-      } else if (
-        depth === 0 &&
-        /\s/.test(text[at - 1] ?? '') &&
-        text.startsWith('title=', at)
-      ) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-function closingParen(text: string, open: number): number {
-  let depth = 0;
-  for (let at = open; at < text.length; at++) {
-    if (text[at] === '(') {
-      depth++;
-    } else if (text[at] === ')' && --depth === 0) {
-      return at;
-    }
-  }
-  return text.length;
-}
-
-const fsStat = String.raw`\b(?:fs(?:\s*\.\s*promises)?|fsPromises|nodeFs(?:\s*\.\s*promises)?)\s*\.\s*(?:l|f)?stat(?:Sync)?`;
-
-const nonInoMember =
-  /^\s*\??\.\s*(?:isSymbolicLink|isDirectory|isFile|isBlockDevice|isCharacterDevice|isFIFO|isSocket|mode|size|nlink|uid|gid|rdev|blksize|blocks|(?:m|a|c|birth)time(?:Ms|Ns)?)\b/;
-
-function floatInodeUses(text: string): string[] {
-  const readsIno =
-    /\.ino\b|\[['"]ino['"]\]|\bino\??\s*:\s*number\b|\{[^{}]*\bino\b(?:\s*[,}=]|\s*:\s*[A-Za-z_$])/;
-  if (!readsIno.test(text)) {
-    return [];
-  }
-  const found: string[] = [];
-  if (/\bino\??\s*:\s*number\b/.test(text)) {
-    found.push('ino: number');
-  }
-  if (/(?<![A-Za-z])Stats\b/.test(text)) {
-    found.push('Stats');
-  }
-  const bareStat = new RegExp(
-    String.raw`(?<!\btypeof\s+)${fsStat}\b(?!\s*(?:\(|\.\s*bind\b))`,
-  );
-  if (bareStat.test(text)) {
-    found.push('bare stat reference');
-  }
-  const statCalls = new RegExp(
-    String.raw`(?:${fsStat}|\b(?:l|f)?statSync)\s*\(`,
-    'g',
-  );
-  for (const call of text.matchAll(statCalls)) {
-    const open = call.index + call[0].length - 1;
-    const close = closingParen(text, open);
-    const args = text.slice(open + 1, close);
-    if (/\bbigint\s*:\s*true\b/.test(args)) {
-      continue;
-    }
-    let after = text.slice(close + 1);
-    const caught = /^\s*\.\s*catch\s*\(/.exec(after);
-    if (caught) {
-      const catchClose = closingParen(after, caught[0].length - 1);
-      after = after.slice(catchClose + 1);
-    }
-    if (/(?<![A-Za-z0-9_$])\(\s*await\s+$/.test(text.slice(0, call.index))) {
-      after = after.replace(/^\s*\)/, '');
-    }
-    if (!nonInoMember.test(after)) {
-      found.push(text.slice(call.index, close + 1).replace(/\s+/g, ' '));
-    }
-  }
-  return found;
-}
 
 suite('Lessons from past mistakes', () => {
   test('waits for a page to load again in no end-to-end test, as the app loads its pages again only for settings other than those it has and a save of its own under way replaces the settings a test wrote, so a test waited 30 seconds for a page that loaded no more; writeSettings writes them until the page shows them', () => {
@@ -421,7 +303,7 @@ suite('Lessons from past mistakes', () => {
       pages.flatMap((folder) => stylesWith(folder, /\.toolbar\b/)),
       ['shell/page/buttons.css'],
     );
-    const blocks = /className="columns([^"]*)"/g;
+    const blocks = /className="([^"]*(?<![-\w])columns(?![-\w])[^"]*)"/g;
     const tools = pages.flatMap((folder) =>
       filesIn(folder).flatMap((file) =>
         Array.from(textOf(file).matchAll(blocks), ([, classes]) => ({
@@ -429,6 +311,10 @@ suite('Lessons from past mistakes', () => {
           below: /\bbars-below\b/.test(classes ?? ''),
         })),
       ),
+    );
+    assert.deepStrictEqual(
+      tools.filter((tool) => !tool.below).map((tool) => tool.file),
+      [],
     );
     assert.deepStrictEqual(
       tools.filter((tool) => tool.below).map((tool) => tool.file),
@@ -476,28 +362,30 @@ suite('Lessons from past mistakes', () => {
     );
   });
 
-  test('hides the Dock in every workflow that runs the tests on macOS, as it grew and shrank as their apps started and the room it left a window on the low screen of those machines went from 674 pixels to 675 and 677 within a run, each window as tall as the room at its start, so a tab moved to a window of its own drew a row more than it left and a menu 70% of the window tall stood on a half pixel', () => {
-    const workflows = path.join(sources, '..', '..', '.github', 'workflows');
+  test('hides the Dock in every workflow job that runs the tests on macOS, as it grew and shrank as their apps started and the room it left a window on the low screen of those machines went from 674 pixels to 675 and 677 within a run, each window as tall as the room at its start, so a tab moved to a window of its own drew a row more than it left and a menu 70% of the window tall stood on a half pixel', () => {
     const hidesTheDock =
       /if: runner\.os == 'macOS'\s+run: \|\s+defaults write com\.apple\.dock autohide -bool true\s+killall Dock\s/;
+    const onMac = fs.readdirSync(workflowsFolder).flatMap((file) =>
+      workflowJobs(file)
+        .filter(
+          (job) =>
+            /macos|inputs\.os/.test(job) && /npm test|vitest run/.test(job),
+        )
+        .map((job) => ({ name: `${file} ${job.split(':')[0]}`, job })),
+    );
+    assert.deepStrictEqual(onMac.map(({ name }) => name).toSorted(), [
+      'ci.yml test',
+      'stress.yml stress',
+    ]);
     assert.deepStrictEqual(
-      fs
-        .readdirSync(workflows)
-        .filter((file) => {
-          const text = fs.readFileSync(path.join(workflows, file), 'utf8');
-          return (
-            /macos/.test(text) &&
-            /npm test|vitest run/.test(text) &&
-            !hidesTheDock.test(text)
-          );
-        })
-        .toSorted(),
+      onMac
+        .filter(({ job }) => !hidesTheDock.test(job))
+        .map(({ name }) => name),
       [],
     );
   });
 
-  test('stops the Storage Service of Windows in every job that runs the tests on Windows, by one script that waits out a start or stop under way before stopping it, as its burst of disk work 6 to 10 minutes into a job stalled the disk of the machine, a quit taking 7 s to save and a git fixture 37 s to build, and a machine that was still starting it refused to stop it', () => {
-    const workflows = path.join(sources, '..', '..', '.github', 'workflows');
+  test('stops the Storage Service of Windows and excludes temp and workspace from Defender in every job that runs on Windows, by one script that waits out a start or stop under way before stopping it, as its burst of disk work 6 to 10 minutes into a job stalled the disk of the machine, a quit taking 7 s to save and a git fixture 37 s to build, and a machine that was still starting it refused to stop it', () => {
     const stopsTheStorageService =
       /if: runner\.os == 'Windows'\s+shell: pwsh\s+run: \.\/scripts\/stopStorageService\.ps1\n/;
     const scalesStopsIt =
@@ -510,23 +398,25 @@ suite('Lessons from past mistakes', () => {
       script,
       /Set-Service StorSvc -StartupType Disabled[\s\S]*Pending[\s\S]*Stop-Service StorSvc -Force/,
     );
-    const jobsOf = (file: string) =>
-      fs
-        .readFileSync(path.join(workflows, file), 'utf8')
-        .split(/^jobs:$/m)[1]
-        .split(/^ {2}(?=[\w-]+:$)/m)
-        .filter((job) => job.trim() !== '');
-    const onWindows = fs.readdirSync(workflows).flatMap((file) =>
-      jobsOf(file)
-        .filter((job) => job.includes('Add-MpPreference'))
+    const onWindows = fs.readdirSync(workflowsFolder).flatMap((file) =>
+      workflowJobs(file)
+        .filter((job) => /windows-latest|inputs\.os/.test(job))
         .map((job) => ({ name: `${file} ${job.split(':')[0]}`, job })),
     );
     assert.deepStrictEqual(onWindows.map(({ name }) => name).toSorted(), [
+      'ci.yml package',
       'ci.yml playground',
       'ci.yml test',
+      'release.yml build',
       'scales.yml scales',
       'stress.yml stress',
     ]);
+    assert.deepStrictEqual(
+      onWindows
+        .filter(({ job }) => !job.includes('Add-MpPreference'))
+        .map(({ name }) => name),
+      [],
+    );
     assert.deepStrictEqual(
       onWindows
         .filter(
@@ -543,16 +433,9 @@ suite('Lessons from past mistakes', () => {
   });
 
   test('downloads Electron in a step of its own before any test of a job runs, as Electron downloads itself only once it is first loaded, and two workers of a Windows machine of CI that loaded it at once each downloaded it, one crashing in the client of Node as the other wrote it, failing a unit test', () => {
-    const workflows = path.join(sources, '..', '..', '.github', 'workflows');
     const testing = /npm test|npm run test:|vitest run/;
-    const jobsOf = (file: string) =>
-      fs
-        .readFileSync(path.join(workflows, file), 'utf8')
-        .split(/^jobs:$/m)[1]
-        .split(/^ {2}(?=[\w-]+:$)/m)
-        .filter((job) => job.trim() !== '');
-    const tests = fs.readdirSync(workflows).flatMap((file) =>
-      jobsOf(file)
+    const tests = fs.readdirSync(workflowsFolder).flatMap((file) =>
+      workflowJobs(file)
         .filter((job) => testing.test(job))
         .map((job) => ({ name: `${file} ${job.split(':')[0]}`, job })),
     );
@@ -571,23 +454,27 @@ suite('Lessons from past mistakes', () => {
         .map(({ name }) => name),
       [],
     );
+    assert.deepStrictEqual(
+      fs
+        .readdirSync(workflowsFolder)
+        .filter((file) =>
+          fs
+            .readFileSync(path.join(workflowsFolder, file), 'utf8')
+            .includes('ELECTRON_SKIP_BINARY_DOWNLOAD'),
+        )
+        .toSorted(),
+      [],
+    );
   });
 
   test('keeps the packages of 7-Zip and ExifTool the build fetches in the cache of every job of a workflow that builds, by the script that pins them, as GitHub refused a macOS machine of CI their download five times over 40 seconds with 403, failing its job before any test ran', () => {
-    const workflows = path.join(sources, '..', '..', '.github', 'workflows');
     const archives = [
       /uses: actions\/cache@[0-9a-f]{40} # v[\d.]+\s+with:\s+path: app\/build\/7zip\/archives\s+key: 7zip-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-\$\{\{ hashFiles\('app\/scripts\/sevenZip\.mts'\) \}\}\n/,
       /uses: actions\/cache@[0-9a-f]{40} # v[\d.]+\s+with:\s+path: app\/build\/exiftool\/archives\s+key: exiftool-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-\$\{\{ hashFiles\('app\/scripts\/exifTool\.mts'\) \}\}\n/,
     ];
     const builds = /npm test|npm run build|npm run dist|scripts\/esbuild\.mts/;
-    const jobsOf = (file: string) =>
-      fs
-        .readFileSync(path.join(workflows, file), 'utf8')
-        .split(/^jobs:$/m)[1]
-        .split(/^ {2}(?=[\w-]+:$)/m)
-        .filter((job) => job.trim() !== '');
-    const building = fs.readdirSync(workflows).flatMap((file) =>
-      jobsOf(file)
+    const building = fs.readdirSync(workflowsFolder).flatMap((file) =>
+      workflowJobs(file)
         .filter((job) => builds.test(job))
         .map((job) => ({ name: `${file} ${job.split(':')[0]}`, job })),
     );
@@ -682,25 +569,42 @@ suite('Lessons from past mistakes', () => {
     const icons = [
       ...textOf('shell/page/genericIcons.ts').matchAll(/^ {2}'?([\w-]+)'?: /gm),
     ].flatMap(([, name]) => [`${name}-icon`, `hidden-${name}-icon`]);
-    const written = [...folders.flatMap(filesIn), ...folders.flatMap(stylesIn)]
-      .map(textOf)
-      .join('\n')
-      .replaceAll(/var\(\s*--[\w-]+/g, '');
-    const set = (name: string) =>
-      themed.includes(name) ||
-      icons.includes(name) ||
-      new RegExp(String.raw`--${name}(?![\w-])`).test(written);
-    const used = folders
-      .flatMap(stylesIn)
-      .flatMap((file) =>
-        [...textOf(file).matchAll(/var\(\s*--([\w-]+)\s*\)/g)].map(
-          ([, name]) => `${file} --${name ?? ''}`,
-        ),
-      );
+    assert.deepStrictEqual(
+      declaredInPage(
+        "el.style.setProperty('--a', '1'); const s = { '--b': '2' }; const v = { variable: '--c' }; const t = ok ? '--d' : '--e'; interface X { readonly '--f': string } getPropertyValue('--g');",
+      ),
+      ['a', 'b', 'c'],
+    );
+    const defined = new Set([
+      ...themed,
+      ...icons,
+      ...folders
+        .flatMap(stylesIn)
+        .flatMap((file) => declaredInCss(textOf(file))),
+      ...declaredInCss(textOf('shell/main/theme.ts')),
+      ...Array.from(
+        textOf('lib/shared/cursorSettings.ts').matchAll(/['"]--([\w-]+)['"]/g),
+        ([, name = '']) => name,
+      ),
+      ...folders
+        .flatMap(filesIn)
+        .filter((file) => /(?:^|\/)page\//.test(file))
+        .flatMap((file) => declaredInPage(textOf(file))),
+    ]);
+    const used = [
+      ...folders.flatMap(stylesIn),
+      ...folders.flatMap(filesIn),
+    ].flatMap((file) =>
+      [...textOf(file).matchAll(/var\(\s*--([\w-]+)\s*\)/g)].map(
+        ([, name]) => `${file} --${name ?? ''}`,
+      ),
+    );
     assert.deepStrictEqual(
       [
         ...new Set(
-          used.filter((each) => !set(each.slice(each.indexOf(' --') + 3))),
+          used.filter(
+            (each) => !defined.has(each.slice(each.indexOf(' --') + 3)),
+          ),
         ),
       ],
       [],
@@ -747,6 +651,11 @@ suite('Lessons from past mistakes', () => {
         'const lstat = fs.promises.lstat.bind(fs.promises); Object.assign(await lstat(file, options), { ino: 0n, dev: 1n });',
         'type Stat = typeof fs.statSync; s.ino',
         'const s = await fs.promises.lstat(file, { bigint: true }); s.ino',
+        'const { stat } = fs.promises; (await stat(file)).ino',
+        'const { lstat: readStat } = fsPromises; (await readStat(file)).ino',
+        "import { stat } from 'node:fs/promises'; (await stat(file)).ino",
+        'const { stat } = fs.promises; (await stat(file, { bigint: true })).ino',
+        'const { stat } = fs.promises; (await stat(file)).isDirectory(); s.ino',
       ].map((sample) => floatInodeUses(sample).length > 0),
       [
         true,
@@ -767,6 +676,11 @@ suite('Lessons from past mistakes', () => {
         false,
         false,
         false,
+        true,
+        true,
+        true,
+        false,
+        false,
       ],
     );
     const app = path.join(sources, '..');
@@ -778,7 +692,11 @@ suite('Lessons from past mistakes', () => {
         })
         .filter((file) => /\.[cm]?tsx?$/.test(file))
         .map((file) => `${folder}/${file.split(path.sep).join('/')}`)
-        .filter((file) => file !== 'src/test/lessons.test.ts')
+        .filter(
+          (file) =>
+            file !== 'src/test/lessons.test.ts' &&
+            file !== 'src/test/helpers/lessonChecks.ts',
+        )
         .toSorted(),
     );
     assert.deepStrictEqual(

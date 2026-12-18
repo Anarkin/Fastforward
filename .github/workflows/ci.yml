@@ -34,8 +34,6 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
       - run: npm run format:check
       - run: npm run lint
       - run: npm run knip
@@ -210,8 +208,6 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
       - run: npx --no install-electron
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
       - run: npm run test:playground
   package:
     if: ${{ !inputs.skip-package }}
@@ -230,6 +226,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: Add-MpPreference -ExclusionPath $env:TEMP, $env:GITHUB_WORKSPACE
+        if: runner.os == 'Windows'
+        shell: pwsh
+      - name: Stop the Storage Service of Windows, whose disk work stalled the tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/stopStorageService.ps1
       - name: Restore the packages of 7-Zip the build checks and unpacks, so it downloads none GitHub may refuse
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

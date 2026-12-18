@@ -163,6 +163,41 @@ suite('Shortcuts popup', () => {
     });
   });
 
+  test('opens on Editor or Viewer in an HTTP tab while its raw body editor or response viewer has focus', async () => {
+    await inPopup(
+      <ShortcutsPopup />,
+      'http',
+      ({ document }) => {
+        assert.strictEqual(openTool(document), 'Editor');
+        return Promise.resolve();
+      },
+      (document) => {
+        const area = document.createElement('div');
+        area.setAttribute('data-shortcuts', 'editor');
+        const body = document.createElement('div');
+        body.tabIndex = 0;
+        area.append(body);
+        document.body.append(area);
+        body.focus();
+      },
+    );
+    await inPopup(
+      <ShortcutsPopup />,
+      'http',
+      ({ document }) => {
+        assert.strictEqual(openTool(document), 'Viewer');
+        return Promise.resolve();
+      },
+      (document) => {
+        const body = document.createElement('div');
+        body.setAttribute('data-shortcuts', 'viewer');
+        body.tabIndex = 0;
+        document.body.append(body);
+        body.focus();
+      },
+    );
+  });
+
   test('offers a filter above the tools and the shortcuts, telling what it takes', () => {
     const html = shortcutsMarkup(<ShortcutsPopup />, 'git');
     const [field] = tagsWith(html, 'search-box-input');

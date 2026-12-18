@@ -485,8 +485,8 @@ export const strings = {
       'Copy the names of the marked items, or of the selected one, as text, or the name of the folder of the side on ..',
     transferItems:
       'Copy the marked items, or the selected one, into the folder of the other side, or move them there with F6',
-    deleteItems:
-      'Move the marked items, or the selected one, to the Recycle Bin, or with Shift delete them permanently',
+    deleteItems: (bin: string) =>
+      `Move the marked items, or the selected one, to ${bin}, or with Shift delete them permanently`,
     contextMenu:
       'Show the menu of the marked items, the one clicked or selected, or the folder of the side',
     compareFiles:
@@ -501,7 +501,8 @@ export const strings = {
     stopTypingPaint: 'Finish typing in a text box',
     savePaint: 'Save the image',
     saveToSaveFolder: 'Save in the save folder',
-    copyImage: 'Copy the selected object, or the whole image, to the clipboard',
+    copyImage:
+      'Copy the selected object in Paint, or copy the whole image to the clipboard',
     pastePaint: 'Paste the copied object or an image from the clipboard',
     deletePaint: 'Delete the selected object',
     nudgePaint: 'Move the selected object a pixel, or ten pixels with Shift',
@@ -1692,7 +1693,6 @@ export const strings = {
     chooseDrive: 'Choose a drive',
     drivesFace: 'Drives',
     goToBookmark: 'Go to a bookmark',
-    bookmarks: 'Bookmarks',
     addBookmark: 'Add Bookmark',
     removeBookmark: 'Remove Bookmark',
     removeBookmarkOf: (folder: string) => `Remove ${folder} from the bookmarks`,
@@ -1747,8 +1747,6 @@ export const strings = {
       'It is a pipe, a socket or a device rather than a file, which has no content to copy.',
     mountedFolder:
       'A volume is mounted in this folder, so it is left as it is rather than copied with every file of that volume.',
-    layouts: { details: 'Details', thumbnails: 'Thumbnails' },
-    groupByColor: 'Group by Color',
     filterPlaceholder: 'Filter…',
     unreadUnder: (count: number) =>
       count === 1
@@ -1840,7 +1838,9 @@ export const strings = {
     changeBadPattern: 'Invalid regular expression',
     changeUndo: 'Undo',
     changeApply: (count: number) =>
-      count === 1 ? 'Apply to 1 item' : `Apply to ${count} items`,
+      count === 1
+        ? 'Apply to 1 item'
+        : `Apply to ${count.toLocaleString()} items`,
     changeRenameSummary: (
       total: number,
       renamed: number,
@@ -1848,14 +1848,20 @@ export const strings = {
       errors: number,
     ) => {
       const parts = [
-        total === 1 ? '1 item' : `${total} items`,
-        `${renamed} to process`,
+        total === 1 ? '1 item' : `${total.toLocaleString()} items`,
+        `${renamed.toLocaleString()} to process`,
       ];
       if (warnings > 0) {
-        parts.push(warnings === 1 ? '1 warning' : `${warnings} warnings`);
+        parts.push(
+          warnings === 1
+            ? '1 warning'
+            : `${warnings.toLocaleString()} warnings`,
+        );
       }
       if (errors > 0) {
-        parts.push(errors === 1 ? '1 error' : `${errors} errors`);
+        parts.push(
+          errors === 1 ? '1 error' : `${errors.toLocaleString()} errors`,
+        );
       }
       return parts.join(' · ');
     },
@@ -1894,11 +1900,11 @@ export const strings = {
     changeInvalidDate: 'Invalid date or time',
     changeDatesSummary: (total: number, apply: number, skipped: number) => {
       const parts = [
-        total === 1 ? '1 item' : `${total} items`,
-        `${apply} to process`,
+        total === 1 ? '1 item' : `${total.toLocaleString()} items`,
+        `${apply.toLocaleString()} to process`,
       ];
       if (skipped > 0) {
-        parts.push(`${skipped} skipped`);
+        parts.push(`${skipped.toLocaleString()} skipped`);
       }
       return parts.join(' · ');
     },
@@ -1912,51 +1918,53 @@ export const strings = {
     },
     changeFlagLegend: 'Click to cycle: untouched · set · clear',
     changeAttributesSummary: (total: number, changed: number) =>
-      `${total === 1 ? '1 item' : `${total} items`} · ${changed} to process`,
+      `${total === 1 ? '1 item' : `${total.toLocaleString()} items`} · ${changed.toLocaleString()} to process`,
     changeFlagSummaryUnchanged: (summary: string) => `${summary} (unchanged)`,
     changeStop: 'Stop',
     changeProgressText: (done: number, total: number, current: string) =>
-      `Updating ${Math.min(done + 1, Math.max(1, total))} of ${total}: ${current}`,
+      `Updating ${Math.min(done + 1, Math.max(1, total)).toLocaleString()} of ${total.toLocaleString()}: ${current}`,
     changeRenamedCount: (count: number) =>
-      count === 1 ? 'Renamed 1 item.' : `Renamed ${count} items.`,
+      count === 1
+        ? 'Renamed 1 item.'
+        : `Renamed ${count.toLocaleString()} items.`,
     changeRenamePartial: (done: number, failed: number) =>
-      `Renamed ${done} items; ${failed} failed.`,
+      `Renamed ${done.toLocaleString()} items; ${failed.toLocaleString()} failed.`,
     changeRenameStranded: (
       done: number,
       failed: number,
       kept: readonly string[],
     ) =>
       kept.length === 1
-        ? sentence`Renamed ${String(done)} items; ${String(failed)} failed. Kept as ${namedItem(kept[0])}.`
-        : sentence`Renamed ${String(done)} items; ${String(failed)} failed. Kept ${String(kept.length)} items, including ${namedItem(kept[0])}.`,
+        ? sentence`Renamed ${done.toLocaleString()} items; ${failed.toLocaleString()} failed. Kept as ${namedItem(kept[0])}.`
+        : sentence`Renamed ${done.toLocaleString()} items; ${failed.toLocaleString()} failed. Kept ${kept.length.toLocaleString()} items, including ${namedItem(kept[0])}.`,
     changeUndoneCount: (count: number) =>
       count === 1
         ? 'Undid rename of 1 item.'
-        : `Undid rename of ${count} items.`,
+        : `Undid rename of ${count.toLocaleString()} items.`,
     changeUndoPartial: (done: number, failed: number) =>
-      `Undid ${done} renames; ${failed} failed.`,
+      `Undid ${done.toLocaleString()} renames; ${failed.toLocaleString()} failed.`,
     changeUndoStranded: (
       done: number,
       failed: number,
       kept: readonly string[],
     ) =>
       kept.length === 1
-        ? sentence`Undid ${String(done)} renames; ${String(failed)} failed. Kept as ${namedItem(kept[0])}.`
-        : sentence`Undid ${String(done)} renames; ${String(failed)} failed. Kept ${String(kept.length)} items, including ${namedItem(kept[0])}.`,
+        ? sentence`Undid ${done.toLocaleString()} renames; ${failed.toLocaleString()} failed. Kept as ${namedItem(kept[0])}.`
+        : sentence`Undid ${done.toLocaleString()} renames; ${failed.toLocaleString()} failed. Kept ${kept.length.toLocaleString()} items, including ${namedItem(kept[0])}.`,
     changeDatesCount: (count: number) =>
       count === 1
         ? 'Updated dates on 1 item.'
-        : `Updated dates on ${count} items.`,
+        : `Updated dates on ${count.toLocaleString()} items.`,
     changeDatesPartial: (done: number, failed: number) =>
-      `Updated dates on ${done} items; ${failed} failed.`,
+      `Updated dates on ${done.toLocaleString()} items; ${failed.toLocaleString()} failed.`,
     changeDatesStopped: (done: number) =>
-      `Stopped after updating dates on ${done} items.`,
+      `Stopped after updating dates on ${done.toLocaleString()} items.`,
     changeAttributesCount: (count: number) =>
       count === 1
         ? 'Updated attributes on 1 item.'
-        : `Updated attributes on ${count} items.`,
+        : `Updated attributes on ${count.toLocaleString()} items.`,
     changeAttributesPartial: (done: number, failed: number) =>
-      `Updated attributes on ${done} items; ${failed} failed.`,
+      `Updated attributes on ${done.toLocaleString()} items; ${failed.toLocaleString()} failed.`,
     changeImageSize: 'Size',
     changeImageModes: {
       fit: 'Fit',
@@ -2042,17 +2050,23 @@ export const strings = {
       errorCount: number,
       loadingCount = 0,
     ) => {
-      const parts = [total === 1 ? '1 item' : `${total} items`];
+      const parts = [
+        total === 1 ? '1 item' : `${total.toLocaleString()} items`,
+      ];
       if (loadingCount > 0) {
         parts.push('reading metadata…');
       } else {
-        parts.push(`${processCount} to process`);
+        parts.push(`${processCount.toLocaleString()} to process`);
       }
       if (skippedCount > 0) {
-        parts.push(`${skippedCount} skipped`);
+        parts.push(`${skippedCount.toLocaleString()} skipped`);
       }
       if (errorCount > 0) {
-        parts.push(errorCount === 1 ? '1 error' : `${errorCount} errors`);
+        parts.push(
+          errorCount === 1
+            ? '1 error'
+            : `${errorCount.toLocaleString()} errors`,
+        );
       }
       return parts.join(' · ');
     },
@@ -2065,9 +2079,12 @@ export const strings = {
       if (copy) {
         return count === 1
           ? `Saved 1 copy (${fileSize(afterBytes)}).`
-          : `Saved ${count} copies (${fileSize(afterBytes)}).`;
+          : `Saved ${count.toLocaleString()} copies (${fileSize(afterBytes)}).`;
       }
-      const head = count === 1 ? 'Resized 1 image' : `Resized ${count} images`;
+      const head =
+        count === 1
+          ? 'Resized 1 image'
+          : `Resized ${count.toLocaleString()} images`;
       const saved = beforeBytes - afterBytes;
       if (saved > 0) {
         return `${head} (${fileSize(beforeBytes)} → ${fileSize(afterBytes)}, saved ${fileSize(saved)}).`;
@@ -2082,34 +2099,34 @@ export const strings = {
       const head = copy
         ? count === 1
           ? 'Saved 1 copy'
-          : `Saved ${count} copies`
+          : `Saved ${count.toLocaleString()} copies`
         : count === 1
           ? 'Resized 1 image'
-          : `Resized ${count} images`;
-      return `${head}; could not restore dates on ${dateFailures}.`;
+          : `Resized ${count.toLocaleString()} images`;
+      return `${head}; could not restore dates on ${dateFailures.toLocaleString()}.`;
     },
     changeImagesPartial: (done: number, failed: number, copy = false) =>
       copy
-        ? `Saved ${done} ${done === 1 ? 'copy' : 'copies'}; ${failed} failed.`
-        : `Resized ${done} ${done === 1 ? 'image' : 'images'}; ${failed} failed.`,
+        ? `Saved ${done.toLocaleString()} ${done === 1 ? 'copy' : 'copies'}; ${failed.toLocaleString()} failed.`
+        : `Resized ${done.toLocaleString()} ${done === 1 ? 'image' : 'images'}; ${failed.toLocaleString()} failed.`,
     changeImagesStranded: (
       done: number,
       failed: number,
       kept: readonly string[],
     ) =>
       kept.length === 1
-        ? sentence`Resized ${String(done)} ${done === 1 ? 'image' : 'images'}; ${String(failed)} failed. Kept as ${namedItem(kept[0])}.`
-        : sentence`Resized ${String(done)} ${done === 1 ? 'image' : 'images'}; ${String(failed)} failed. Kept ${String(kept.length)} files, including ${namedItem(kept[0])}.`,
+        ? sentence`Resized ${done.toLocaleString()} ${done === 1 ? 'image' : 'images'}; ${failed.toLocaleString()} failed. Kept as ${namedItem(kept[0])}.`
+        : sentence`Resized ${done.toLocaleString()} ${done === 1 ? 'image' : 'images'}; ${failed.toLocaleString()} failed. Kept ${kept.length.toLocaleString()} files, including ${namedItem(kept[0])}.`,
     changeImagesStopped: (done: number, failed = 0, copy = false) => {
       const action = copy
         ? done === 1
           ? 'saving 1 copy'
-          : `saving ${done} copies`
+          : `saving ${done.toLocaleString()} copies`
         : done === 1
           ? 'resizing 1 image'
-          : `resizing ${done} images`;
+          : `resizing ${done.toLocaleString()} images`;
       return failed > 0
-        ? `Stopped after ${action}; ${failed} failed.`
+        ? `Stopped after ${action}; ${failed.toLocaleString()} failed.`
         : `Stopped after ${action}.`;
     },
     changeImagePresetDetail: (

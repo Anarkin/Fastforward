@@ -163,12 +163,16 @@ export const commanderKeymap = {
   copyAs: bind('Operations', strings.actions.copyAs, { 'Shift+F5': true }),
   newFolder: bind('Operations', strings.actions.newFolder, { F7: true }),
   newFile: bind('Operations', strings.actions.newFile, { 'Shift+F4': true }),
-  deleteItems: bind('Operations', strings.actions.deleteItems, {
-    Delete: false,
-    F8: false,
-    'Shift+Delete': true,
-    'Shift+F8': true,
-  }),
+  deleteItems: bind(
+    'Operations',
+    strings.actions.deleteItems(strings.commander.bin('win32')),
+    {
+      Delete: false,
+      F8: false,
+      'Shift+Delete': true,
+      'Shift+F8': true,
+    },
+  ),
   copyToClipboard: bind('Operations', strings.actions.copyToClipboard, {
     'Mod+C': true,
   }),

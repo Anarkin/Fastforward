@@ -6,9 +6,7 @@ import { strings } from '../../../../lib/shared/strings';
 
 function keysOf(value: object, at: readonly string[] = []): string[][] {
   return Object.entries(value).flatMap(([key, child]: [string, unknown]) =>
-    typeof child === 'object' && child !== null
-      ? keysOf(child, [...at, key])
-      : [[...at, key]],
+    isBranch(child) ? keysOf(child, [...at, key]) : [[...at, key]],
   );
 }
 
@@ -51,27 +49,153 @@ const textsOutsideTheDictionary = [
   new RegExp(String.raw`\bmessage:\s*${literalOpens}`, 'g'),
 ];
 
+function isBranch(value: unknown): value is object {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function branchAt(value: unknown, dotPath: string): unknown {
+  if (dotPath === '') {
+    return value;
+  }
+  let current: unknown = value;
+  for (const part of dotPath.split('.')) {
+    if (!isBranch(current)) {
+      return undefined;
+    }
+    current = Reflect.get(current, part);
+  }
+  return current;
+}
+
+function joinedPath(prefix: string, suffix: string): string {
+  if (prefix === '') {
+    return suffix;
+  }
+  return suffix === '' ? prefix : `${prefix}.${suffix}`;
+}
+
+function referencesIn(text: string): {
+  readonly referenced: readonly string[];
+  readonly dynamic: readonly string[];
+} {
+  const referenced = new Set<string>();
+  const dynamic = new Set<string>();
+  const aliases = new Map<string, string>([['strings', '']]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const [alias, prefix] of aliases) {
+      const name = escaped(alias);
+      const destructured = new RegExp(
+        String.raw`\{([^{}]*)\}\s*=\s*(?<!(?<!\.\.)\.)\b${name}((?:\.[A-Za-z_$][\w$]*)*)\b(?!\.)`,
+        'g',
+      );
+      for (const [, names = '', chain = ''] of text.matchAll(destructured)) {
+        const base = joinedPath(prefix, chain.slice(1));
+        for (const entry of names.split(',')) {
+          const match =
+            /^\s*([A-Za-z_$][\w$]*)(?:\s*:\s*([A-Za-z_$][\w$]*))?\s*(?:=[\s\S]*)?$/.exec(
+              entry,
+            );
+          if (!match) {
+            continue;
+          }
+          const prop = match[1] ?? '';
+          const local = match[2] ?? prop;
+          const target = joinedPath(base, prop);
+          if (isBranch(branchAt(strings, target))) {
+            if (!aliases.has(local)) {
+              aliases.set(local, target);
+              grew = true;
+            }
+          } else {
+            referenced.add(target);
+          }
+        }
+      }
+      const assigned = new RegExp(
+        String.raw`\b(?:const|let)\s+([A-Za-z_$][\w$]*)(?:\s*:\s*[^=]+)?\s*=\s*(?<!(?<!\.\.)\.)\b${name}((?:\.[A-Za-z_$][\w$]*)+)\b(?!\.)`,
+        'g',
+      );
+      for (const [, local = '', chain = ''] of text.matchAll(assigned)) {
+        const target = joinedPath(prefix, chain.slice(1));
+        if (isBranch(branchAt(strings, target))) {
+          if (!aliases.has(local)) {
+            aliases.set(local, target);
+            grew = true;
+          }
+        } else {
+          referenced.add(target);
+        }
+      }
+    }
+  }
+  for (const [alias, prefix] of aliases) {
+    const name = escaped(alias);
+    const members = new RegExp(
+      String.raw`(?<!(?<!\.\.)\.)\b${name}((?:\.[A-Za-z_$][\w$]*)+)`,
+      'g',
+    );
+    for (const match of text.matchAll(members)) {
+      const target = joinedPath(prefix, (match[1] ?? '').slice(1));
+      referenced.add(target);
+      const before = text.slice(Math.max(0, match.index - 24), match.index);
+      if (isBranch(branchAt(strings, target)) && /[?:,(]\s*$/.test(before)) {
+        dynamic.add(target);
+      }
+    }
+    const indexed = new RegExp(
+      String.raw`(?<!(?<!\.\.)\.)\b${name}((?:\.[A-Za-z_$][\w$]*)*)\s*\[`,
+      'g',
+    );
+    for (const [, chain = ''] of text.matchAll(indexed)) {
+      const target = joinedPath(prefix, chain.slice(1));
+      if (target !== '') {
+        dynamic.add(target);
+      }
+    }
+    if (
+      prefix !== '' &&
+      new RegExp(String.raw`[(,]\s*${name}\s*[,)]`).test(text)
+    ) {
+      dynamic.add(prefix);
+    }
+    const passed = new RegExp(
+      String.raw`[(,]\s*${name}((?:\.[A-Za-z_$][\w$]*)+)\s*[,)]`,
+      'g',
+    );
+    for (const [, chain = ''] of text.matchAll(passed)) {
+      const target = joinedPath(prefix, chain.slice(1));
+      if (isBranch(branchAt(strings, target))) {
+        dynamic.add(target);
+      }
+    }
+  }
+  return { referenced: [...referenced], dynamic: [...dynamic] };
+}
+
 suite('Strings', () => {
   test('uses every string, so none is translated for nothing', () => {
-    const referenced = new Set(
-      codeFiles.flatMap(({ text }) => [
-        ...Array.from(
-          text.matchAll(/\bstrings((?:\.[A-Za-z_$][\w$]*)+)/g),
-          ([, chain = '']) => chain.slice(1),
-        ),
-        ...Array.from(
-          text.matchAll(/\{([^}]*)\}\s*=\s*strings\b(?!\.)/g),
-          ([, names = '']) => names,
-        ).flatMap((names) =>
-          names
-            .split(',')
-            .map((name) => name.split(':')[0]?.trim() ?? '')
-            .filter((name) => name !== ''),
-        ),
-      ]),
+    assert.deepStrictEqual(
+      referencesIn(
+        'function f(other) { const { commander } = strings; return [...commander.archiveLines(a), other.commander.goToBookmark]; }',
+      ),
+      { referenced: ['commander.archiveLines'], dynamic: [] },
     );
+    const referenced = new Set<string>();
+    const dynamic = new Set<string>();
+    for (const { text } of codeFiles) {
+      const found = referencesIn(text);
+      for (const each of found.referenced) {
+        referenced.add(each);
+      }
+      for (const each of found.dynamic) {
+        dynamic.add(each);
+      }
+    }
     const used = (keys: readonly string[]) =>
-      keys.some((_, end) => referenced.has(keys.slice(0, end + 1).join('.')));
+      referenced.has(keys.join('.')) ||
+      keys.some((_, end) => dynamic.has(keys.slice(0, end + 1).join('.')));
     assert.deepStrictEqual(
       keysOf(strings)
         .filter((keys) => !used(keys))

@@ -654,8 +654,15 @@ suite('Style', () => {
     for (const scaled of sizes.filter((size) => size.startsWith('calc('))) {
       assert.match(
         scaled,
-        /^calc\(var\(--(?:font-size\) \* [\d.]+|unzoomed-font-size\) \* var\(--text-zoom\))\)$/,
+        /^calc\(var\(--(?:(?:monospace-)?font-size\) \* (?:[\d.]+|var\(--heading-scale(?:, 1)?\))|unzoomed-font-size\) \* var\(--text-zoom\))\)$/,
       );
+    }
+    const headingScales = [...css.matchAll(/--heading-scale: ([^;]+);/g)].map(
+      (match) => match[1],
+    );
+    assert.ok(headingScales.length > 0);
+    for (const scale of headingScales) {
+      assert.match(scale ?? '', /^[\d.]+$/);
     }
     const controls = [
       rendered(<TabBarShown />),

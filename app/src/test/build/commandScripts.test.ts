@@ -244,7 +244,7 @@ suite('The command of the terminal', () => {
         runPosix(
           path.join(bin, command),
           'MINGW64_NT-10.0-26300',
-          ['repo', 'C:/elsewhere'],
+          ['repo', 'C:/elsewhere', '\\\\server\\share\\file.txt'],
           recording,
         );
         const [, terminator, ...folders] = await recorded(recording);
@@ -256,6 +256,7 @@ suite('The command of the terminal', () => {
               : `${shellWork}/repo`,
           ),
           asSeen('C:/elsewhere'),
+          asSeen('\\\\server\\share\\file.txt'),
         ]);
       } finally {
         fs.writeFileSync(`${recording}.release`, '');

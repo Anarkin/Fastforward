@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: scales-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   scales:
     strategy:

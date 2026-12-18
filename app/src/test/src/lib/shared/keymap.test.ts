@@ -118,14 +118,19 @@ suite('Keymap', () => {
     );
   });
 
-  test('takes the plus and the minus with Mod by the keys Windows names so, whatever they type, and elsewhere by what they type, an equals sign as a plus, so zooming takes the ó of a Hungarian keyboard and no Ctrl+Shift+-', () => {
+  test('takes the plus and the minus with Mod or Alt by the keys Windows names so, on macOS Option by physical key code, and elsewhere by what they type, an equals sign as a plus', () => {
     const signs = bind(undefined, 'signs', {
       'Mod+Plus': 'plus',
       'Mod+Minus': 'minus',
+      'Alt+Plus': 'altPlus',
+      'Alt+Minus': 'altMinus',
     } as const);
     const press = (key: string, extra: Partial<KeyPress> = {}) =>
       pressed(signs, keyPress(key, { ctrlKey: true, ...extra }), false);
+    const alt = (key: string, code: string, extra: Partial<KeyPress> = {}) =>
+      pressed(signs, keyPress(key, { altKey: true, code, ...extra }), false);
 
+    const no = undefined;
     assert.deepStrictEqual(
       [
         press('+'),
@@ -134,9 +139,25 @@ suite('Keymap', () => {
         press('-'),
         press('_', { shiftKey: true }),
         press('ó', { keyCode: 187 }),
+        alt('=', 'Equal'),
+        alt('-', 'Minus'),
+        alt('_', 'Minus', { shiftKey: true }),
       ],
-      ['plus', 'plus', 'plus', 'minus', undefined, undefined],
+      ['plus', 'plus', 'plus', 'minus', no, no, 'altPlus', 'altMinus', no],
     );
+    withMacKeys(() => {
+      assert.deepStrictEqual(
+        [
+          alt('≠', 'Equal'),
+          alt('±', 'Equal', { shiftKey: true }),
+          alt('+', 'NumpadAdd'),
+          alt('–', 'Minus'),
+          alt('—', 'Minus', { shiftKey: true }),
+          alt('å', 'KeyA'),
+        ],
+        ['altPlus', 'altPlus', 'altPlus', 'altMinus', no, no],
+      );
+    });
     setKeyPlatform('win32');
     try {
       assert.deepStrictEqual(
@@ -150,6 +171,8 @@ suite('Keymap', () => {
           press('_', { keyCode: 189, shiftKey: true }),
           press('-', { keyCode: 191 }),
           press('ó', { keyCode: 187, altKey: true }),
+          alt('ó', 'Equal', { keyCode: 187 }),
+          alt('-', 'Minus', { keyCode: 189 }),
         ],
         [
           'plus',
@@ -158,9 +181,11 @@ suite('Keymap', () => {
           'plus',
           'minus',
           'minus',
-          undefined,
-          undefined,
-          undefined,
+          no,
+          no,
+          no,
+          'altPlus',
+          'altMinus',
         ],
       );
     } finally {
@@ -711,77 +736,65 @@ suite('Keymap', () => {
     const metaBinding = bind(undefined, 'meta', {
       'Meta+Shift+S': 'snap',
     } as const);
-    assert.strictEqual(
-      pressed(metaBinding, keyPress('S', { shiftKey: true }), false),
-      undefined,
-    );
-    assert.strictEqual(
-      pressed(
-        metaBinding,
-        keyPress('S', { ctrlKey: true, shiftKey: true }),
-        false,
-      ),
-      undefined,
-    );
-    assert.strictEqual(
-      pressed(
-        metaBinding,
-        keyPress('S', { metaKey: true, shiftKey: true }),
-        false,
-      ),
-      'snap',
-    );
-    assert.strictEqual(
-      pressed(
-        metaBinding,
-        keyPress('S', { metaKey: true, shiftKey: true }),
-        true,
-      ),
-      'snap',
+    assert.deepStrictEqual(
+      [
+        pressed(metaBinding, keyPress('S', { shiftKey: true }), false),
+        pressed(
+          metaBinding,
+          keyPress('S', { ctrlKey: true, shiftKey: true }),
+          false,
+        ),
+        pressed(
+          metaBinding,
+          keyPress('S', { metaKey: true, shiftKey: true }),
+          false,
+        ),
+        pressed(
+          metaBinding,
+          keyPress('S', { metaKey: true, shiftKey: true }),
+          true,
+        ),
+      ],
+      [undefined, undefined, 'snap', 'snap'],
     );
 
-    assert.strictEqual(
-      electronAcceleratorOf('Mod+Shift+5', 'darwin'),
-      'CommandOrControl+Shift+5',
+    assert.deepStrictEqual(
+      [
+        electronAcceleratorOf('Mod+Shift+5', 'darwin'),
+        electronAcceleratorOf('Ctrl+ArrowUp', 'linux'),
+        electronAcceleratorOf('Ctrl+IntlBackslash', 'linux'),
+        electronAcceleratorOf('Ctrl+Í', 'darwin'),
+        electronAcceleratorOf('Ctrl+Í', 'linux'),
+      ],
+      [
+        'CommandOrControl+Shift+5',
+        'Control+Up',
+        undefined,
+        undefined,
+        undefined,
+      ],
     );
-    assert.strictEqual(
-      electronAcceleratorOf('Ctrl+ArrowUp', 'linux'),
-      'Control+Up',
-    );
-    assert.strictEqual(
-      electronAcceleratorOf('Ctrl+IntlBackslash', 'linux'),
-      undefined,
-    );
-    assert.strictEqual(electronAcceleratorOf('Ctrl+Í', 'darwin'), undefined);
-    assert.strictEqual(electronAcceleratorOf('Ctrl+Í', 'linux'), undefined);
   });
 
   test('matches a released bound key regardless of modifiers held while ignoring pointer bindings', () => {
     const holdSpace = bind('Moving', 'Pan', { Space: 'pan', Wheel: 'wheel' });
-    assert.strictEqual(
-      releasedKey(holdSpace, keyPress(' ', { code: 'Space' })),
-      'pan',
-    );
-    assert.strictEqual(
-      releasedKey(
-        holdSpace,
-        keyPress(' ', {
-          code: 'Space',
-          ctrlKey: true,
-          shiftKey: true,
-          altKey: true,
-        }),
-      ),
-      'pan',
-    );
-    assert.strictEqual(
-      releasedKey(holdSpace, keyPress('a', { code: 'KeyA' })),
-      undefined,
-    );
     const clickOnly = bind('Editing', 'Select', { Click: 'one' });
-    assert.strictEqual(
-      releasedKey(clickOnly, keyPress(' ', { code: 'Space' })),
-      undefined,
+    assert.deepStrictEqual(
+      [
+        releasedKey(holdSpace, keyPress(' ', { code: 'Space' })),
+        releasedKey(
+          holdSpace,
+          keyPress(' ', {
+            code: 'Space',
+            ctrlKey: true,
+            shiftKey: true,
+            altKey: true,
+          }),
+        ),
+        releasedKey(holdSpace, keyPress('a', { code: 'KeyA' })),
+        releasedKey(clickOnly, keyPress(' ', { code: 'Space' })),
+      ],
+      ['pan', 'pan', undefined, undefined],
     );
   });
 });

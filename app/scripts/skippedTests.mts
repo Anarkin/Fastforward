@@ -21,6 +21,28 @@ const platformsOfRunners: Readonly<Record<string, NodeJS.Platform>> = {
   Windows: 'win32',
 };
 
+function platformOfRunner(osName: string): NodeJS.Platform | undefined {
+  if (osName.startsWith('ubuntu-')) {
+    return 'linux';
+  }
+  if (osName.startsWith('macos-')) {
+    return 'darwin';
+  }
+  if (osName.startsWith('windows-')) {
+    return 'win32';
+  }
+  return undefined;
+}
+
+const ciWorkflowFile = path.join(
+  import.meta.dirname,
+  '..',
+  '..',
+  '.github',
+  'workflows',
+  'ci.yml',
+);
+
 const skippedStatuses = new Set(['skipped', 'pending', 'todo']);
 
 interface Report {
@@ -90,8 +112,12 @@ function parseCounts(value: unknown): Readonly<Record<string, number>> {
   return counts;
 }
 
-export function skippedIn(folder: string): Skipped {
+export function reportsIn(folder: string): {
+  readonly skipped: Skipped;
+  readonly shards: Readonly<Record<string, number>>;
+} {
   const skipped: Record<string, string[]> = {};
+  const shards: Record<string, number> = {};
   for (const shard of fs.readdirSync(folder).toSorted()) {
     const runner = shardFolder.exec(shard)?.[1];
     const platform =
@@ -106,20 +132,69 @@ export function skippedIn(folder: string): Skipped {
       ...(skipped[platform] ?? []),
       ...skippedOfReport(report),
     ];
+    shards[platform] = (shards[platform] ?? 0) + 1;
   }
-  return Object.fromEntries(
-    Object.entries(skipped).map(([platform, names]) => [
-      platform,
-      names.toSorted(),
-    ]),
-  );
+  return {
+    skipped: Object.fromEntries(
+      Object.entries(skipped).map(([platform, names]) => [
+        platform,
+        names.toSorted(),
+      ]),
+    ),
+    shards,
+  };
+}
+
+export function skippedIn(folder: string): Skipped {
+  return reportsIn(folder).skipped;
+}
+
+export function expectedShardsOf(
+  workflow: string,
+): Readonly<Record<string, number>> {
+  const testJob = workflow
+    .split(/^jobs:$/m)[1]
+    ?.split(/^ {2}(?=[\w-]+:$)/m)
+    .find((job) => job.startsWith('test:'));
+  if (testJob === undefined) {
+    throw new Error('CI workflow has no test job to count shards from.');
+  }
+  const counts: Record<string, number> = {};
+  for (const [, osName] of testJob.matchAll(/^\s*-\s*os:\s*([\w.-]+)\s*$/gm)) {
+    const platform = platformOfRunner(osName);
+    if (platform === undefined) {
+      throw new Error(`CI test matrix uses unrecognized runner os: ${osName}`);
+    }
+    counts[platform] = (counts[platform] ?? 0) + 1;
+  }
+  if (Object.keys(counts).length === 0) {
+    throw new Error('CI test job defines no matrix shards to verify.');
+  }
+  return counts;
+}
+
+export function missingShards(
+  shards: Readonly<Record<string, number>>,
+  expected: Readonly<Record<string, number>>,
+): string[] {
+  return Object.entries(expected).flatMap(([platform, needed]) => {
+    const got = shards[platform] ?? 0;
+    return got === needed
+      ? []
+      : [`${platform} uploaded ${got} of ${needed} test shards`];
+  });
 }
 
 export function skipsChanged(
   skipped: Skipped,
   counted: Readonly<Record<string, number>>,
 ): string[] {
-  return Object.entries(skipped).flatMap(([platform, names]) => {
+  const platforms = new Set([...Object.keys(counted), ...Object.keys(skipped)]);
+  return [...platforms].flatMap((platform) => {
+    const names = skipped[platform];
+    if (names === undefined) {
+      return [`${platform} produced no test reports`];
+    }
     const expected = counted[platform] ?? 0;
     return names.length === expected
       ? []
@@ -134,17 +209,24 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (folder === undefined) {
     throw new Error('Name the folder the reports of CI were downloaded into');
   }
+  const { skipped, shards } = reportsIn(folder);
+  const missing = missingShards(
+    shards,
+    expectedShardsOf(fs.readFileSync(ciWorkflowFile, 'utf8')),
+  );
   const changed = skipsChanged(
-    skippedIn(folder),
+    skipped,
     parseCounts(JSON.parse(fs.readFileSync(skippedFile, 'utf8'))),
   );
-  for (const line of changed) {
+  for (const line of [...missing, ...changed]) {
     console.error(line);
   }
-  if (changed.length > 0) {
-    console.error(
-      `Update ${path.relative(process.cwd(), skippedFile)} once the tests skipped are as they should be`,
-    );
+  if (missing.length > 0 || changed.length > 0) {
+    if (changed.length > 0) {
+      console.error(
+        `Update ${path.relative(process.cwd(), skippedFile)} once the tests skipped are as they should be`,
+      );
+    }
     process.exitCode = 1;
   }
 }

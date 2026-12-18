@@ -124,6 +124,10 @@ export function usesMacKeys(): boolean {
   return macKeys;
 }
 
+export function usesWindowsKeys(): boolean {
+  return windowsKeys;
+}
+
 function modifiersMatch(combo: Combo, held: Modifiers): boolean {
   const wantCtrl = combo.ctrl || (combo.mod && !macKeys);
   const wantMeta = combo.meta || (combo.mod && macKeys);
@@ -151,17 +155,33 @@ export function digitTyped(press: KeyPress): number | undefined {
 interface SignKeys {
   readonly typed: readonly string[];
   readonly windows: readonly number[];
+  readonly codes: readonly string[];
 }
 
 const heldSigns: Readonly<Record<string, SignKeys>> = {
-  Plus: { typed: ['+', '='], windows: [187, 107] },
-  Minus: { typed: ['-'], windows: [189, 109] },
+  Plus: {
+    typed: ['+', '='],
+    windows: [187, 107],
+    codes: ['Equal', 'NumpadAdd'],
+  },
+  Minus: {
+    typed: ['-'],
+    windows: [189, 109],
+    codes: ['Minus', 'NumpadSubtract'],
+  },
 };
 
-function signPressed({ typed, windows }: SignKeys, press: KeyPress): boolean {
-  return windowsKeys && press.keyCode
-    ? windows.includes(press.keyCode)
-    : typed.includes(press.key);
+function signPressed(
+  { typed, windows, codes }: SignKeys,
+  press: KeyPress,
+): boolean {
+  if (windowsKeys && press.keyCode) {
+    return windows.includes(press.keyCode);
+  }
+  return (
+    typed.includes(press.key) ||
+    (macKeys && press.altKey && codes.includes(press.code ?? ''))
+  );
 }
 
 function keyMatches(combo: Combo, press: KeyPress): boolean {
@@ -171,7 +191,7 @@ function keyMatches(combo: Combo, press: KeyPress): boolean {
   if (combo.key === anyDigit) {
     return digitTyped(press) !== undefined;
   }
-  const held = combo.mod ? heldSigns[combo.key] : undefined;
+  const held = combo.mod || combo.alt ? heldSigns[combo.key] : undefined;
   if (held !== undefined) {
     return (
       signPressed(held, press) &&

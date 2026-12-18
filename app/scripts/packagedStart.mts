@@ -119,9 +119,10 @@ async function started(): Promise<void> {
     ],
     { stdio: 'inherit' },
   );
-  const exited = new Promise<Exit>((resolve) =>
-    child.once('exit', (code, signal) => resolve({ code, signal })),
-  );
+  const exited = new Promise<Exit>((resolve) => {
+    child.once('exit', (code, signal) => resolve({ code, signal }));
+    child.once('error', () => resolve({ code: 1, signal: null }));
+  });
   let browser: Browser | undefined;
   const app = {
     firstWindow: async (connection: Browser) => {
@@ -141,9 +142,21 @@ async function started(): Promise<void> {
       }
     },
     close: async (connection: Browser | undefined) => {
-      for (const page of (connection?.contexts() ?? []).flatMap((context) =>
-        context.pages(),
-      )) {
+      if (connection === undefined) {
+        if (child.exitCode === null && child.signalCode === null) {
+          child.kill();
+        }
+        const exit = await Promise.race([
+          exited,
+          new Promise<'hung'>((resolve) =>
+            setTimeout(() => resolve('hung'), 10_000),
+          ),
+        ]);
+        return quitProblem(exit);
+      }
+      for (const page of connection
+        .contexts()
+        .flatMap((context) => context.pages())) {
         await page.close().catch(() => undefined);
       }
       const exit = await Promise.race([
@@ -213,13 +226,20 @@ async function started(): Promise<void> {
       `The packaged app at ${executablePath} started and listed a folder`,
     );
   } finally {
-    problem = await app.close(browser);
-    fs.rmSync(folder, {
-      recursive: true,
-      force: true,
-      maxRetries: 10,
-      retryDelay: 200,
-    });
+    try {
+      problem = await app.close(browser);
+    } catch (closeError) {
+      problem ??=
+        closeError instanceof Error ? closeError.message : String(closeError);
+    }
+    try {
+      fs.rmSync(folder, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 200,
+      });
+    } catch {}
   }
   if (problem !== undefined) {
     throw new Error(problem);

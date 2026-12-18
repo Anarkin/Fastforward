@@ -65,7 +65,7 @@ suite('Capabilities', () => {
   });
 
   test('reads the ground a text stands on from the page by one look of the cells, every layer up to the first opaque one blended as the page blends them and the tints of its gradients over them, so every view draws on the color the page shows, rather than by a reading of each view, the canvas having taken the first layer alone over black', () => {
-    heldBy(/backgroundColor\)/, ['components/cells/page/cellLook.ts']);
+    heldBy(/\.backgroundColor\b/, ['components/cells/page/cellLook.ts']);
   });
 
   test('glides a list, a column, the viewer and the canvas only through the one glider of the library, so every smooth scroll takes as long, eases alike and is redirected from where it is, the terminal handing its moment to xterm.js, which glides its own screen', () => {
@@ -141,6 +141,16 @@ suite('Capabilities', () => {
       'tools/canvas/main/pageTitles.ts',
       'tools/viewer/main/webImages.ts',
     ]);
+    assert.deepStrictEqual(
+      codeFiles
+        .filter(
+          (file) =>
+            (file.startsWith('boot/') || file.includes('/main/')) &&
+            /(?<![.\w]|async\s+)fetch\(/.test(read(file)),
+        )
+        .toSorted(),
+      [],
+    );
   });
 
   test('counts the cells of a character by the one table of the grapheme add-on of the terminal, which the views read through the cell table of the library and the terminal loads on its page and in its screens of the main process, so a view never counts a character by a table of its own', () => {

@@ -197,4 +197,14 @@ suite('Release', () => {
     await assertUndone();
     assert.strictEqual(await local.git('tag', '--list'), '');
   });
+
+  test('refuses to release when unpushed local commits break the commit message rules', async () => {
+    await local.commit('bad commit message', { 'note.txt': 'hello\n' });
+    const { released, said } = await releasing();
+    assert.strictEqual(released, false);
+    assert.match(said, /CONTRIBUTING\.md/);
+    assert.match(said, /Reword them before releasing; nothing was pushed\./);
+    assert.strictEqual(await remote.git('tag', '--list'), '');
+    assert.deepStrictEqual(await remote.resolve('main'), [start]);
+  });
 });

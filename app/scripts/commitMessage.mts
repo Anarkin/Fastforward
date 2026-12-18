@@ -29,7 +29,11 @@ function problemOf(line: string): string | undefined {
 }
 
 export function problemsOf(message: string): string[] {
-  const [first = '', second, ...body] = message.trimEnd().split('\n');
+  const [first = '', second, ...body] = message
+    .replaceAll('\r\n', '\n')
+    .replaceAll('\r', '\n')
+    .trimEnd()
+    .split('\n');
   const length = [...new Intl.Segmenter().segment(first)].length;
   return [
     header.test(first)
@@ -49,7 +53,7 @@ const git = (...args: string[]) =>
 
 export function refusalOfCommits(range: string): string | undefined {
   const broken = git('rev-list', '--reverse', '--abbrev-commit', range)
-    .split('\n')
+    .split(/\r?\n/)
     .filter(Boolean)
     .flatMap((commit) => {
       const message = git('log', '-1', '--format=%B', commit);
@@ -57,7 +61,7 @@ export function refusalOfCommits(range: string): string | undefined {
       return problems.length === 0
         ? []
         : [
-            `  ${commit} ${message.split('\n')[0]}`,
+            `  ${commit} ${message.split(/\r?\n/)[0]}`,
             ...problems.map((problem) => `    ${problem}`),
           ];
     });

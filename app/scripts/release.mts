@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import { ownPropertyOf } from './objects.mts';
 import { ghCli, inFailedJobs, runOfRelease, watchRun } from './ciRun.mts';
+import { refusalOfCommits } from './commitMessage.mts';
 
 const bump = process.argv[2] ?? 'major';
 
@@ -39,6 +40,14 @@ if (Number(behind) > 0) {
   process.exit(1);
 }
 
+const refusal = refusalOfCommits('refs/remotes/origin/main..HEAD');
+if (refusal !== undefined) {
+  console.error(
+    `${refusal}\nReword them before releasing; nothing was pushed.`,
+  );
+  process.exit(1);
+}
+
 const npm = process.env.npm_execpath;
 if (!npm) {
   console.error('Release with npm run release, which tells it where npm is.');
@@ -68,9 +77,22 @@ try {
   }).trim();
   run('git', ['push', '--atomic', 'origin', 'HEAD:refs/heads/main', tag]);
   pushed = { tag, commit };
-} catch {
+} catch (error) {
+  if (!(
+    error instanceof Error &&
+    'status' in error &&
+    typeof error.status === 'number'
+  )) {
+    console.error(error instanceof Error ? error.message : String(error));
+  }
   for (const undo of undos.toReversed()) {
-    undo();
+    try {
+      undo();
+    } catch (undoError) {
+      console.error(
+        `Undo step failed: ${undoError instanceof Error ? undoError.message : String(undoError)}`,
+      );
+    }
   }
   console.error(
     'Releasing failed, so its version bump, commit and tag are undone.',

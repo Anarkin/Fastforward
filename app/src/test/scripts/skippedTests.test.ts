@@ -94,7 +94,83 @@ suite('Skipped tests of CI', () => {
     );
     assert.deepStrictEqual(
       script.skipsChanged(skipped, { linux: 1, win32: 0, darwin: 3 }),
-      ['linux skips 2 tests rather than 1:\n  a > one\n  b > two'],
+      [
+        'linux skips 2 tests rather than 1:\n  a > one\n  b > two',
+        'darwin produced no test reports',
+      ],
+    );
+    assert.deepStrictEqual(script.skipsChanged({}, { linux: 0, win32: 0 }), [
+      'linux produced no test reports',
+      'win32 produced no test reports',
+    ]);
+  });
+
+  test('counts uploaded shards per platform and flags missing shards against the CI workflow matrix', () => {
+    const write = (shard: string, written: object) => {
+      fs.mkdirSync(path.join(folder, shard));
+      fs.writeFileSync(
+        path.join(folder, shard, 'test-durations.json'),
+        JSON.stringify(written),
+      );
+    };
+    write('durations-Linux-0', report(['x.test.ts', [['X', 'passed']]]));
+    write('durations-Windows-1', report(['y.test.ts', [['Y', 'passed']]]));
+    const { shards } = script.reportsIn(folder);
+    assert.deepStrictEqual(shards, { linux: 1, win32: 1 });
+    const expected = script.expectedShardsOf(
+      [
+        'jobs:',
+        '  test:',
+        '    strategy:',
+        '      matrix:',
+        '        include:',
+        '          - os: ubuntu-24.04',
+        '          - os: ubuntu-latest',
+        '          - os: macos-15',
+        '          - os: windows-2025',
+      ].join('\n'),
+    );
+    assert.deepStrictEqual(expected, { linux: 2, darwin: 1, win32: 1 });
+    assert.deepStrictEqual(script.missingShards(shards, expected), [
+      'linux uploaded 1 of 2 test shards',
+      'darwin uploaded 0 of 1 test shards',
+    ]);
+    const ciWorkflow = fs.readFileSync(
+      path.join(
+        __dirname,
+        '..',
+        '..',
+        '..',
+        '..',
+        '.github',
+        'workflows',
+        'ci.yml',
+      ),
+      'utf8',
+    );
+    assert.deepStrictEqual(script.expectedShardsOf(ciWorkflow), {
+      linux: 5,
+      darwin: 5,
+      win32: 8,
+    });
+    assert.throws(
+      () =>
+        script.expectedShardsOf(
+          'jobs:\n  checks:\n    runs-on: ubuntu-latest\n',
+        ),
+      /no test job/,
+    );
+    assert.throws(
+      () =>
+        script.expectedShardsOf(
+          'jobs:\n  test:\n    strategy:\n      matrix:\n        include:\n          - os: freebsd-latest\n',
+        ),
+      /unrecognized runner os: freebsd-latest/,
+    );
+    assert.throws(
+      () =>
+        script.expectedShardsOf('jobs:\n  test:\n    runs-on: ubuntu-latest\n'),
+      /no matrix shards/,
     );
   });
 });

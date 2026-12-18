@@ -58,9 +58,9 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ✅ One look
 - ✅ Marks of the app
-- ✅ Syntax highlighting — Nothing over 10 MB; by color alone, never bold or italic
+- ✅ Syntax highlighting — Up to 10 MB; 5,000 lines per file and 20,000 total in diffs; by color alone
 - ✅ Zoom — From half the cell of the font to three times it; not the lists of git and the commander
-- 🟡 Line numbers — In the editor and the diff; empty in the viewer, which reads a file by byte position
+- 🟡 Line numbers — In the editor, HTTP raw bodies and the diff; empty in the viewer, which reads by bytes
 - ❌ Right-to-left text — Drawn left to right, each letter in the form it has alone
 - ❌ Ligatures — The font without them first in the settings
 - ❌ Indent guides
@@ -89,10 +89,10 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 - ✅ Select and copy
 - ✅ Occurrences — Only in the rows drawn, for a text of one line of 200 characters at most
-- ✅ Find toggles — Regular expressions within a line; across lines in the editor alone
-- 🟡 Select by keyboard — In the editor; not in the viewer or the diff, whose keys scroll
-- 🟡 Go to a line — In the editor; not in the viewer or the diff
-- 🟡 Column selection — In the editor; not in the viewer or the diff
+- ✅ Find toggles — Regular expressions within a line; across lines in the editor and HTTP raw bodies
+- 🟡 Select by keyboard — In the editor and HTTP raw bodies; not in the viewer or the diff, whose keys scroll
+- 🟡 Go to a line — In the editor; not in HTTP raw bodies, the viewer or the diff
+- 🟡 Column selection — In the editor and HTTP raw bodies; not in the viewer or the diff
 - ❌ Context menu
 - ❌ Find in selection
 - ❌ Find history
@@ -251,7 +251,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 ### Listing
 
 - ✅ Details
-- ✅ Thumbnails — None of files kept online only
+- ✅ Thumbnails — Visible online-only files fetch and cache thumbnails; background prefetch skips them
 - ✅ Icons
 - ✅ Sort — By clicking a header; no keys
 - ✅ Hidden files
@@ -297,7 +297,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ❌ Pause and queue — Stop alone; each copy on disk starts at once in a process of its own
 - ❌ Make links
 - ❌ Checksums
-- ❌ Undo
+- ❌ Undo — File operations have no undo; only multi-rename in Change Files has undo
 
 ### Viewing
 
@@ -336,7 +336,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Duplicate files — Not inside an archive
 - ✅ Platforms — The drives, the menu of Windows and reading as administrator on Windows only
 - ✅ Search files — By name and text content; not by size or date, and not by content inside an archive
-- 🟡 Cloud files — No thumbnail made of them; not marked
+- 🟡 Cloud files — Visible thumbnails fetched and cached, prefetch skips them; not marked
 - 🟡 Command line — Opens the folder in the terminal of the app; no command line of its own
 - ❌ Compare folders
 - ❌ Synchronize folders
@@ -500,12 +500,12 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 ### Merging and rewriting
 
 - ✅ Operation in progress — Abort a merge; continue, skip, or abort rebase, cherry-pick, and revert
-- ✅ Merge — Fast-forward or no-fast-forward merge from any commit or ref, with confirmation
+- ✅ Merge — Fast-forward or no-fast-forward merge from any commit or ref except remote tags
 - ✅ Squash merge — Squashes changes into staged edits in Working Tree without committing
-- ✅ Rebase — Rebase onto any commit or ref, with optional autostash and confirmation
+- ✅ Rebase — Rebase onto any commit or ref except remote tags, with optional autostash
 - ✅ Cherry-pick — Applies a commit onto HEAD, supporting mainline parent 1 on merge commits
 - ✅ Revert — Creates a revert commit, supporting mainline parent 1 on merge commits
-- ✅ Reset — Soft, mixed, or hard reset to any commit or ref, with confirmation
+- ✅ Reset — Soft, mixed, or hard reset to any commit or ref except HEAD and remote tags
 - ❌ Interactive rebase
 - ❌ Reword
 - ❌ Undo
@@ -605,7 +605,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Restore after a restart
 - ✅ Close
 - ❌ Choose the files — Two files only from the commander, by Shift+F3 or Open with Diff
-- ❌ Command line — The command of the terminal opens folders alone
+- ❌ Command line — The terminal command opens folders or a single file, not a two-file diff
 - ❌ Compare folders
 - ❌ Three-way
 - ❌ Compare text
@@ -698,7 +698,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Move lines
 - ✅ Close brackets
 - 🟡 Trim trailing whitespace — Only by .editorconfig, for the lines edited
-- 🟡 Final newline — Only by .editorconfig
+- 🟡 Final newline — Only by .editorconfig, when the last line was edited
 - ❌ Overwrite
 - ❌ Duplicate and delete lines
 - ❌ Sort and join lines
@@ -768,10 +768,10 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Delete
 - ✅ Undo and redo — Up to 500 changes
 - ✅ Find — Not in the files or page titles shown in nodes
+- 🟡 Copy and paste — Text in nodes, plus pasting URLs or file paths onto the board; no node copy
 - ❌ Zoom to fit — Home pans back to the top left of the nodes, at the zoom it has
 - ❌ Align and distribute
 - ❌ Lock
-- ❌ Copy and paste — Only the text typed in a node is copied
 
 ### Nodes and edges
 
@@ -854,7 +854,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ Tool options — Remembers the active tool and per-tool color, stroke width, font and text size across restarts
 - ✅ Layers — Tiles of the objects over the image; click to select, drag to reorder, cross to delete
 - ✅ Edit objects — Move, recolor, duplicate, undo; resize boxes and images; double-click to type
-- ✅ Copy to clipboard — `Ctrl+C` copies the selected object, or the composited image when none is selected
+- ✅ Copy to clipboard — `Ctrl+C` copies the selected object in Paint, or the composited image to the OS clipboard
 - 🟡 Cropping — By the handles of the canvas; not to a selection
 - ❌ Filters
 

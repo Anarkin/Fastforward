@@ -11,6 +11,7 @@ import {
 } from 'react';
 import type { ByteRange } from '../shared/protocol';
 import { keyPressed } from '../../../lib/page/shortcuts';
+import { shortcutsEntryAttribute } from '../../../lib/page/shortcutsEntry';
 import { focusNameAttribute } from '../../../lib/page/viewFocus';
 import { wheeled } from '../../../lib/shared/keymap';
 import { viewedKeymap } from './keymap';
@@ -407,6 +408,7 @@ export function ScrollBody({
       {...fontZoomed(zoom)}
       tabIndex={0}
       data-column-focus=""
+      {...{ [shortcutsEntryAttribute]: 'viewer' }}
       {...(focusName !== undefined && { [focusNameAttribute]: focusName })}
       onWheel={(event) => turned(event.nativeEvent)}
       onKeyDown={(event) => {

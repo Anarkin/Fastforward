@@ -29,10 +29,8 @@ suite('Searching', () => {
       [],
     );
     assert.deepStrictEqual(
-      code.filter(
-        (file) => !finds.includes(file) && /\bmatchesIn\b/.test(read(file)),
-      ),
-      [],
+      code.filter((file) => /\bmatchesIn\b/.test(read(file))).toSorted(),
+      finds.toSorted(),
     );
   });
 });

@@ -1,3 +1,17 @@
+import { tools } from '../../shell/shared/tools';
+
+const storeHookNames = [
+  'Shell',
+  'Store',
+  'OverlayState',
+  ...tools.map((tool) => `${tool.charAt(0).toUpperCase()}${tool.slice(1)}`),
+];
+
+const storeSelectPattern = new RegExp(
+  String.raw`\bconst\s+(\w+)\s*(?::[^=]*)?=\s*use(?:${storeHookNames.join('|')})\b`,
+  'g',
+);
+
 export function statesIn(text: string): string[] {
   const named = [
     ...text.matchAll(
@@ -43,11 +57,9 @@ export function seededFromStore(text: string): string[] {
       .map((name) => name.split(':').at(-1)?.trim() ?? '')
       .filter((name) => name !== ''),
   );
-  const selected = [
-    ...text.matchAll(
-      /\bconst\s+(\w+)\s*(?::[^=]*)?=\s*use(?:Shell|Git|Commander|Viewer|Editor|Diff|Terminal|Canvas|Store)\b/g,
-    ),
-  ].map(([, name = '']) => name);
+  const selected = [...text.matchAll(storeSelectPattern)].map(
+    ([, name = '']) => name,
+  );
   const reads = new RegExp(
     [String.raw`\.getState\(\)`, String.raw`\buse[A-Z]\w*\(`]
       .concat(actions.map((name) => String.raw`\b${name}\(`))
@@ -148,4 +160,86 @@ export function broadStoreReads(
     }
   }
   return found;
+}
+
+export function exportsOtherThanComponents(text: string): number {
+  const declarations = [
+    ...text.matchAll(
+      /^export (?:async )?(function|const|let|class|enum) ([A-Za-z_$][\w$]*)/gm,
+    ),
+  ].filter(
+    ([, kind, name = '']) =>
+      !/^[A-Z]/.test(name) ||
+      (kind === 'class' &&
+        !new RegExp(
+          `class ${name}\\b[^{]*\\bextends (?:React\\.)?(?:Pure)?Component\\b`,
+        ).test(text)),
+  ).length;
+  const reexports = [...text.matchAll(/^export\s+\{([^}]*)\}/gm)].reduce(
+    (count, [, names = '']) =>
+      count +
+      names
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => part !== '' && !/^type\s+/.test(part))
+        .map(
+          (part) =>
+            part
+              .split(/\s+as\s+/)
+              .at(-1)
+              ?.trim() ?? '',
+        )
+        .filter((name) => !/^[A-Z]/.test(name)).length,
+    0,
+  );
+  const starExports = [...text.matchAll(/^export\s+\*(?!\s+type\b)/gm)].length;
+  const defaultExports = [
+    ...text.matchAll(/^export\s+default\s+([^\n]+)/gm),
+  ].filter(([, rest = '']) => {
+    const fn = /^(?:async\s+)?function\s+([A-Z][\w$]*)/.exec(rest);
+    if (fn !== null) {
+      return false;
+    }
+    const cls = /^class\s+([A-Z][\w$]*)\b/.exec(rest);
+    if (cls !== null) {
+      return !new RegExp(
+        `class ${cls[1]}\\b[^{]*\\bextends (?:React\\.)?(?:Pure)?Component\\b`,
+      ).test(text);
+    }
+    return true;
+  }).length;
+  return declarations + reexports + starExports + defaultExports;
+}
+
+export function createStoreCalls(text: string): number {
+  let count = 0;
+  for (const match of text.matchAll(/\bcreateStore\b/g)) {
+    let at = match.index + match[0].length;
+    while (at < text.length && /\s/.test(text[at] ?? '')) {
+      at += 1;
+    }
+    if (text[at] === '<') {
+      let depth = 0;
+      while (at < text.length) {
+        const char = text[at];
+        if (char === '<') {
+          depth += 1;
+        } else if (char === '>' && text[at - 1] !== '=') {
+          depth -= 1;
+          if (depth === 0) {
+            at += 1;
+            break;
+          }
+        }
+        at += 1;
+      }
+      while (at < text.length && /\s/.test(text[at] ?? '')) {
+        at += 1;
+      }
+    }
+    if (text[at] === '(') {
+      count += 1;
+    }
+  }
+  return count;
 }

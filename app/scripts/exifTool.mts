@@ -54,8 +54,12 @@ const stampName = '.sha256';
 
 const waitsBetweenDownloads = [2000, 5000, 10_000, 20_000];
 
+const downloadTimeoutMs = 60_000;
+
 async function downloaded(url: string): Promise<Uint8Array> {
-  const response = await fetch(url);
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(downloadTimeoutMs),
+  });
   if (!response.ok) {
     throw new Error(`Downloading ${url} failed with ${response.status}.`);
   }

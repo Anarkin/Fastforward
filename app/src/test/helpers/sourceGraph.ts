@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { mainOptions, webviewOptions } from '../../../esbuild.config.mts';
 
 export const source = path.join(__dirname, '..', '..');
 export const appFolder = path.join(source, '..');
@@ -131,16 +132,51 @@ export function reachedFrom(roots: readonly string[]): ReadonlySet<string> {
   return reached;
 }
 
+const nonWorkerEntries = new Set([
+  'main',
+  'preload',
+  'capturePreload',
+  'webview',
+  'captureOverlay',
+  'opening',
+  'pdfWorker',
+  'pdfViewer',
+]);
+
+function recordEntries(entries: unknown): [string, string][] {
+  if (
+    typeof entries !== 'object' ||
+    entries === null ||
+    Array.isArray(entries)
+  ) {
+    return [];
+  }
+  return Object.entries(entries).flatMap(([name, target]) =>
+    typeof target === 'string' &&
+    target.startsWith('src/') &&
+    !nonWorkerEntries.has(name)
+      ? [[`${name}.js`, target.slice(4)]]
+      : [],
+  );
+}
+
+const workerEntries: ReadonlyMap<string, string> = new Map([
+  ...recordEntries(mainOptions(false).entryPoints),
+  ...recordEntries(webviewOptions(false).entryPoints),
+]);
+
 export function usesOf(file: string): string[] {
   let found = uses.get(file);
   if (found === undefined) {
     const workers = [
-      ...read(file).matchAll(/(?:new URL\(|path\.join\([^)]*,\s*)'(\w+)\.js'/g),
-    ].flatMap(([, name]) =>
-      sourceFiles.filter(
-        (worker) => path.posix.basename(worker).replace(/\.tsx?$/, '') === name,
+      ...new Set(
+        [...read(file).matchAll(/['"`](\w+\.js)['"`]/g)].flatMap(([, name]) => {
+          const worker =
+            name === undefined ? undefined : workerEntries.get(name);
+          return worker !== undefined && sourceSet.has(worker) ? [worker] : [];
+        }),
       ),
-    );
+    ];
     found = [...importsOf(file).flatMap(sourceFilesOf), ...workers];
     uses.set(file, found);
   }

@@ -136,12 +136,26 @@ function noteStarted(program: Program): void {
   }
 }
 
+function usesShellOption(args: readonly unknown[]): boolean {
+  const options = args
+    .slice(1)
+    .find(
+      (arg): arg is object =>
+        typeof arg === 'object' && arg !== null && !Array.isArray(arg),
+    );
+  if (options === undefined) {
+    return false;
+  }
+  const shell: unknown = Reflect.get(options, 'shell');
+  return shell === true || (typeof shell === 'string' && shell !== '');
+}
+
 function noting(start: unknown, inShell: boolean): unknown {
   if (typeof start !== 'function' || Reflect.get(start, notedBy) === true) {
     return start;
   }
   const noted = (...args: unknown[]): unknown => {
-    const program = realProgramOf(args[0], inShell);
+    const program = realProgramOf(args[0], inShell || usesShellOption(args));
     if (program !== undefined) {
       noteStarted(program);
     }
@@ -173,14 +187,12 @@ export class ProgramsStarted {
       );
     }
     syncBuiltinESMExports();
-    if (this.expected === 'a shell') {
-      const pty: unknown = createRequire(__filename)('node-pty');
-      Reflect.set(
-        Object(pty),
-        'spawn',
-        noting(Reflect.get(Object(pty), 'spawn'), false),
-      );
-    }
+    const pty: unknown = createRequire(__filename)('node-pty');
+    Reflect.set(
+      Object(pty),
+      'spawn',
+      noting(Reflect.get(Object(pty), 'spawn'), false),
+    );
   }
 
   testEnded(): void {

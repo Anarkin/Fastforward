@@ -6,6 +6,7 @@ import { followDrag } from '../../../lib/page/followDrag';
 import { ImagePane } from '../../../lib/page/images';
 import type { Size } from '../../../lib/shared/geometry';
 import { keyPressed } from '../../../lib/page/shortcuts';
+import { shortcutsEntryAttribute } from '../../../lib/page/shortcutsEntry';
 import { focusNameAttribute } from '../../../lib/page/viewFocus';
 import { useZoomWheel } from '../../../lib/page/zoomKeys';
 import { clicked } from '../../../lib/shared/keymap';
@@ -123,6 +124,7 @@ export function ResponseImagePreview({
       tabIndex={0}
       {...{
         [columnFocusAttribute]: '',
+        [shortcutsEntryAttribute]: 'viewer',
         [focusNameAttribute]: 'response-image',
       }}
       onScroll={(event) => {

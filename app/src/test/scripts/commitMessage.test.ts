@@ -22,6 +22,7 @@ suite('Commit messages', () => {
       'docs: a\n\n- b',
       'test: a\n\n- b\n- c\n',
       'fix: a\n\n- #12 was closed twice\n- -1 is kept: as it was',
+      'fix: a\r\n\r\n- b\r\n- c\r\n',
     ]) {
       assert.deepStrictEqual(problemsOf(message), [], message);
     }

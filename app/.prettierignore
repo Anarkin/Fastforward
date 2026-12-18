@@ -6,3 +6,5 @@ perf-results/
 perf-build/
 build/7zip/
 build/exiftool/
+test-durations.json
+reports/

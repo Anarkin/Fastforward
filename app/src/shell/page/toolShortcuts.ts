@@ -1,7 +1,11 @@
 import { gitGroups, gitKeymap } from '../../tools/git/page/keymap';
 import { compareKeymap, diffGroups } from '../../tools/diff/page/keymap';
 import { everywhereGroups, shellKeymap } from '../shared/keymap';
-import { usesMacKeys, type Binding } from '../../lib/shared/keymap';
+import {
+  usesMacKeys,
+  usesWindowsKeys,
+  type Binding,
+} from '../../lib/shared/keymap';
 import { keymap } from '../../lib/page/keymap';
 import { strings } from '../../lib/shared/strings';
 import {
@@ -130,9 +134,10 @@ export const shortcutEntries: readonly ShortcutEntry[] = (
 export function shortcutEntriesFor(
   captureShortcut: string,
   mac = usesMacKeys(),
+  windows = usesWindowsKeys(),
 ): readonly ShortcutEntry[] {
   const customCapture = !(captureShortcut in captureKeymap.startOrStop.keys);
-  if (!customCapture && !mac) {
+  if (!customCapture && !mac && windows) {
     return shortcutEntries;
   }
   return shortcutEntries.map((entry) => {
@@ -147,6 +152,22 @@ export function shortcutEntriesFor(
               : captureShortcut === ''
                 ? []
                 : [{ ...binding, keys: { [captureShortcut]: true } }],
+          ),
+        })),
+      };
+    }
+    if (entry.id === 'commander' && !windows) {
+      const action = strings.actions.deleteItems(
+        strings.commander.bin('linux'),
+      );
+      return {
+        ...entry,
+        groups: entry.groups.map((group) => ({
+          ...group,
+          bindings: group.bindings.map((binding) =>
+            binding !== commanderKeymap.deleteItems
+              ? binding
+              : { ...binding, action },
           ),
         })),
       };

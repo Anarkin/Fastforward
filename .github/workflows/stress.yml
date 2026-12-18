@@ -35,6 +35,7 @@ permissions:
 jobs:
   share:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       parts: ${{ steps.share.outputs.parts }}
     steps:
@@ -85,6 +86,9 @@ jobs:
         run: |
           defaults write com.apple.dock autohide -bool true
           killall Dock
+      - name: Install zsh and fish, whose integration the shells tests check
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -o Acquire::Retries=5 -o APT::Update::Error-Mode=any && sudo apt-get install -o Acquire::Retries=5 -y -qq --no-install-recommends zsh fish
       - name: Restore the packages of 7-Zip the build checks and unpacks, so it downloads none GitHub may refuse
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

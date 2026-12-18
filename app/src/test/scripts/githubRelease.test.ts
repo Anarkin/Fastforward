@@ -15,8 +15,10 @@ function fakeGh(
   tagCommit: string = built,
 ) {
   const calls: string[][] = [];
-  const gh: Gh = (args) => {
+  const timeouts: (number | undefined)[] = [];
+  const gh: Gh = (args, timeoutMs) => {
     calls.push([...args]);
+    timeouts.push(timeoutMs);
     if (args[0] === 'api') {
       return `${tagCommit}\n`;
     }
@@ -35,10 +37,15 @@ function fakeGh(
     }
     return '';
   };
-  return { gh, calls };
+  return { gh, calls, timeouts };
 }
 
-const commitOf = ['api', 'repos/{owner}/{repo}/commits/v7.0.0', '--jq', '.sha'];
+const commitOf = [
+  'api',
+  'repos/{owner}/{repo}/commits/refs/tags/v7.0.0',
+  '--jq',
+  '.sha',
+];
 
 const publish = ['release', 'edit', 'v7.0.0', '--draft=false'];
 
@@ -102,13 +109,20 @@ suite('GitHub release', () => {
   });
 
   test('uploads the installers to the draft, again over those a run before uploaded', async () => {
-    const { uploadRelease } = await githubRelease();
+    const { uploadRelease, ghTimeoutMs, ghUploadTimeoutMs } =
+      await githubRelease();
     const draft = fakeGh('draft');
     uploadRelease(draft.gh, 'v7.0.0', built, ['a.exe', 'latest.yml']);
     assert.deepStrictEqual(draft.calls, [
       commitOf,
       view,
       ['release', 'upload', 'v7.0.0', 'a.exe', 'latest.yml', '--clobber'],
+    ]);
+    assert.ok(ghUploadTimeoutMs > ghTimeoutMs);
+    assert.deepStrictEqual(draft.timeouts, [
+      undefined,
+      undefined,
+      ghUploadTimeoutMs,
     ]);
   });
 
@@ -177,5 +191,22 @@ suite('GitHub release', () => {
       /v7\.0\.0 now points at another commit/,
     );
     assert.deepStrictEqual(moved.calls, [commitOf, commitOf, commitOf]);
+  });
+
+  test('refuses empty tags and empty installer uploads without calling gh', async () => {
+    const { draftRelease, uploadRelease, publishRelease } =
+      await githubRelease();
+    const draft = fakeGh('draft');
+    assert.throws(() => draftRelease(draft.gh, '', built), /release tag/);
+    assert.throws(
+      () => uploadRelease(draft.gh, '   ', built, ['a.exe']),
+      /release tag/,
+    );
+    assert.throws(() => publishRelease(draft.gh, '', built), /release tag/);
+    assert.throws(
+      () => uploadRelease(draft.gh, 'v7.0.0', built, []),
+      /no installer files/,
+    );
+    assert.deepStrictEqual(draft.calls, []);
   });
 });
