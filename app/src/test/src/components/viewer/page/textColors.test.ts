@@ -300,4 +300,33 @@ suite('Colors of the rows of a file viewed', () => {
       { text: '+' },
     ]);
   });
+
+  test('keeps syntax highlighting aligned after invalid UTF-8 bytes when authoritative lineStarts are provided, including on cut rows containing replacement characters', () => {
+    const base = coloredText('// \ufffd\nlet x = 1;\n', 'utf-8', false, [0, 5]);
+    const text = withPart(
+      base,
+      packedPart(
+        [
+          [{ start: 0, end: 4, kind: 'comment' }],
+          [{ start: 0, end: 3, kind: 'keyword' }],
+        ],
+        0,
+        true,
+      ),
+    );
+    assert.deepStrictEqual(rowSegments(text, row(5, 16, 'let x = 1;')), [
+      { text: 'let', kind: 'keyword' },
+      { text: ' x = 1;' },
+    ]);
+
+    const cutLine = withPart(
+      coloredText('\ufffd\ufffdabcd let tail;', 'utf-8', false, [0]),
+      packedPart([[{ start: 7, end: 10, kind: 'keyword' }]], 0, true),
+    );
+    assert.deepStrictEqual(rowSegments(cutLine, row(6, 16, ' let tail;')), [
+      { text: ' ' },
+      { text: 'let', kind: 'keyword' },
+      { text: ' tail;' },
+    ]);
+  });
 });

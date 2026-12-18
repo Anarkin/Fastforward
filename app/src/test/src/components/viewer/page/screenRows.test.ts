@@ -314,4 +314,25 @@ suite('Rows of a file viewed as the screen shows them', () => {
     );
     assert.notStrictEqual(narrower.length, first.length);
   });
+
+  test('keeps non-empty monotonic byte spans on wrapped sub-rows when invalid UTF-8 bytes decode to replacement characters', () => {
+    const raw = Buffer.concat([
+      Buffer.from([0x80, 0x80, 0x80, 0x80, 0x80, 0x80]),
+      Buffer.from('abcdef\n', 'utf8'),
+    ]);
+    const decoded = new TextDecoder('utf-8').decode(raw).slice(0, -1);
+    const wrapped = screenRows(
+      [{ start: 0, end: raw.length, text: decoded, ending: '␊' }],
+      6,
+      'utf-8',
+    );
+    assert.strictEqual(wrapped.length, 2);
+    assert.deepStrictEqual(
+      wrapped.map(({ start, end }) => [start, end]),
+      [
+        [0, 6],
+        [6, raw.length],
+      ],
+    );
+  });
 });

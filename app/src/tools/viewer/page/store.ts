@@ -272,15 +272,24 @@ export function createViewerStore(
             break;
           case 'versions': {
             set((state) => ({
-              tabs: updateTab(state.tabs, message.tab, (existing) => ({
-                ...existing,
-                versions: {
-                  versions: message.versions,
-                  staged: message.staged,
-                  changed: message.changed,
-                  onDisk: message.onDisk,
-                },
-              })),
+              tabs: updateTab(state.tabs, message.tab, (existing) => {
+                if (message.versions.length === 0) {
+                  if (existing.versions === undefined) {
+                    return existing;
+                  }
+                  const { versions: _was, ...rest } = existing;
+                  return rest;
+                }
+                return {
+                  ...existing,
+                  versions: {
+                    versions: message.versions,
+                    staged: message.staged,
+                    changed: message.changed,
+                    onDisk: message.onDisk,
+                  },
+                };
+              }),
             }));
             break;
           }
@@ -466,8 +475,14 @@ export function createViewerStore(
         }
         return suggested;
       },
-      keepTabs: () => tabs.flush(),
-      releaseTab: (tab) => tabs.release(tab, get().tab),
+      keepTabs: () => {
+        viewer.actions.flushPdfPlace();
+        tabs.flush();
+      },
+      releaseTab: (tab) => {
+        viewer.actions.flushPdfPlace();
+        return tabs.release(tab, get().tab);
+      },
       aimAt: (document, anchor) =>
         set((state) => ({
           anchors: new Map(state.anchors).set(documentKey(document), anchor),

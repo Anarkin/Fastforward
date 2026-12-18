@@ -253,4 +253,46 @@ suite('Viewer tool serving the files of a tab', () => {
     assert.strictEqual(webmWhole.status, 200);
     assert.strictEqual(webmWhole.headers.get('content-type'), 'video/webm');
   });
+
+  test('serves relative images of a historical Git Markdown version from that commit rather than the working tree', async () => {
+    const repo = path.join(opened, 'repo');
+    fs.mkdirSync(path.join(repo, '.git'), { recursive: true });
+    const readme = path.join(repo, 'readme.md');
+    const diskImg = path.join(repo, 'diagram.png');
+    const histReadme = path.join(opened, 'hist-readme.md');
+    const histImg = path.join(opened, 'hist-diagram.png');
+    const diskOnlyImg = path.join(repo, 'untracked.png');
+    const hash = 'a'.repeat(40);
+    fs.writeFileSync(readme, '![d](diagram.png)\n');
+    fs.writeFileSync(diskImg, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x01]));
+    fs.writeFileSync(diskOnlyImg, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x02]));
+    fs.writeFileSync(histReadme, '![d](diagram.png)\n');
+    fs.writeFileSync(histImg, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x99]));
+    const { tool, page, tabs, versions } = viewer();
+    versions.set(`${hash} ${readme}`, histReadme);
+    versions.set(`${hash} ${diskImg}`, histImg);
+    const tab = {
+      id: '8',
+      tool: 'viewer' as const,
+      root: readme,
+      version: { rev: hash, file: readme },
+    };
+    tabs.push(tab);
+    await tool.show(page, tab);
+
+    const servedHist = await tool.file(
+      new URL(`app://app${viewedFileUrl('8', diskImg)}`),
+      null,
+    );
+    assert.strictEqual(servedHist.status, 200);
+    assert.deepStrictEqual(
+      [...new Uint8Array(await servedHist.arrayBuffer())],
+      [0x89, 0x50, 0x4e, 0x47, 0x99],
+    );
+    const servedUntracked = await tool.file(
+      new URL(`app://app${viewedFileUrl('8', diskOnlyImg)}`),
+      null,
+    );
+    assert.strictEqual(servedUntracked.status, 404);
+  });
 });

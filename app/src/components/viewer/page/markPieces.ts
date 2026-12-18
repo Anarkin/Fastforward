@@ -1,7 +1,10 @@
 import { groupBytes, hexPair, hexStep } from './hex';
 import type { ByteRange, TextRow } from '../shared/protocol';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
-import type { SearchOptions } from '../../../lib/shared/searchOptions';
+import {
+  usesPattern,
+  type SearchOptions,
+} from '../../../lib/shared/searchOptions';
 import { matchesIn } from '../../../lib/shared/textMatches';
 import type { FindMark } from '../../../components/cells/page/marks';
 import { bytesOf } from './encodedBytes';
@@ -21,7 +24,9 @@ function firstEndingAfter(matches: readonly ByteRange[], byte: number): number {
 }
 
 export function textMarks(
-  row: Pick<TextRow, 'start' | 'end' | 'text'>,
+  row: Pick<TextRow, 'start' | 'end' | 'text'> & {
+    readonly ending?: string | undefined;
+  },
   query: string,
   options: SearchOptions,
   matches: readonly ByteRange[],
@@ -50,6 +55,7 @@ export function textMarks(
   const lastMatch = rowMatches.at(-1);
   if (
     encoding === 'utf-8' &&
+    !usesPattern({ query, options }) &&
     row.text.includes('\ufffd') &&
     firstMatch !== undefined &&
     lastMatch !== undefined &&
@@ -65,6 +71,30 @@ export function textMarks(
       }));
     }
   }
+  let replacementByte = 3;
+  if (encoding === 'utf-8' && row.text.includes('\ufffd')) {
+    const rawSpan = Math.max(
+      0,
+      row.end - row.start - (row.ending !== undefined ? 1 : 0),
+    );
+    const decodedSpan = bytesOf(row.text, 0, row.text.length, encoding);
+    if (decodedSpan > rawSpan) {
+      let replacements = 0;
+      for (
+        let pos = row.text.indexOf('\ufffd');
+        pos !== -1;
+        pos = row.text.indexOf('\ufffd', pos + 1)
+      ) {
+        replacements += 1;
+      }
+      if (replacements > 0) {
+        replacementByte = Math.max(
+          1,
+          3 - (decodedSpan - rawSpan) / replacements,
+        );
+      }
+    }
+  }
   const marks: FindMark[] = [];
   let at = 0;
   let bytes = 0;
@@ -73,9 +103,12 @@ export function textMarks(
       at = 0;
       bytes = 0;
     }
-    while (at < row.text.length && bytes < target) {
+    while (at < row.text.length && bytes + 1e-6 < target) {
       const next = at + ((row.text.codePointAt(at) ?? 0) > 0xffff ? 2 : 1);
-      bytes += bytesOf(row.text, at, next, encoding);
+      bytes +=
+        encoding === 'utf-8' && row.text.charCodeAt(at) === 0xfffd
+          ? replacementByte
+          : bytesOf(row.text, at, next, encoding);
       at = next;
     }
     return at;

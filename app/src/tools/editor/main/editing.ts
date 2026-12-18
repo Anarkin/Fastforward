@@ -731,8 +731,19 @@ export class Editing {
 
   async settingsChanged(): Promise<void> {
     await Promise.all(
-      [...this.opened.values()].map((opened) =>
-        takeSettingsRules(this.access, opened),
+      [...this.opened.keys()].map((tab) =>
+        this.inTurn(tab, async () => {
+          const opened = this.opened.get(tab);
+          if (opened === undefined) {
+            return;
+          }
+          const updated = await takeSettingsRules(this.access, opened);
+          if (updated && this.opened.get(tab) === opened) {
+            for (const shownIn of this.shell.pagesShowing(tab)) {
+              this.postEditing(shownIn, tab, opened);
+            }
+          }
+        }),
       ),
     );
   }

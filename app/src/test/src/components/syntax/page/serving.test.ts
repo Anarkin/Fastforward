@@ -65,7 +65,7 @@ suite('Coloring away from the page', () => {
       posted.map((message) =>
         message.type === 'colors' ? [message.job, message.ranges] : message,
       ),
-      [[1, [...syntaxRanges(highlighter, [sent])]]],
+      [[1, [...syntaxRanges(highlighter, [sent])]], { type: 'done', job: 1 }],
     );
   });
 

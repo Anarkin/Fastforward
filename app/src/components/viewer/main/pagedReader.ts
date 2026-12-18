@@ -3,6 +3,7 @@ import {
   isUtf8,
   looksBinary,
   utf16Order,
+  utf8CheckBytes,
 } from '../../../components/encodings/main/encodingDetection';
 import { codingOf } from '../../../components/encodings/main/textCodings';
 import { findInFile } from '../../../components/encodings/main/textFind';
@@ -30,7 +31,6 @@ import {
   rowStartAt,
 } from './textRows';
 
-const sampleLimit = 8192;
 export const findProgressEvery = 150;
 
 export function inspectBuffer(
@@ -41,7 +41,7 @@ export function inspectBuffer(
   readonly binary: boolean;
   readonly detected: TextEncoding | undefined;
 } {
-  const first = bytes.subarray(0, Math.min(sampleLimit, bytes.length));
+  const first = bytes.subarray(0, Math.min(utf8CheckBytes, bytes.length));
   const utf = byteOrderMarkOf(first) ?? utf16Order(first);
   const binary = utf === undefined && looksBinary(first);
   const detected =
@@ -106,7 +106,17 @@ export async function answerBufferRead(
       bytes.length > maxColoredBytes
         ? undefined
         : new TextDecoder(encoding, { ignoreBOM: true }).decode(bytes);
-    return { type: 'text', tab, request, text };
+    const lineStarts =
+      text !== undefined && encoding === 'utf-8' && text.includes('\ufffd')
+        ? lineStartsIn(bytes, codingOf(encoding))
+        : undefined;
+    return {
+      type: 'text',
+      tab,
+      request,
+      text,
+      ...(lineStarts !== undefined && { lineStarts }),
+    };
   }
   if (message.type === 'readLineStarts') {
     const { request, encoding } = message;

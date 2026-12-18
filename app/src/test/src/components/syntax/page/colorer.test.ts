@@ -305,4 +305,45 @@ suite('Coloring away from the page', () => {
       Reflect.set(globalThis, 'reportError', had);
     }
   });
+
+  test('stops tracking colorEdited edits after undefined part or stop, drops waiting on color done, and fails workerPort on messageerror', () => {
+    const posted: ToSyntax[] = [];
+    let received: ((message: FromSyntax) => void) | undefined;
+    const colorer = colorerOf({
+      post: (message) => posted.push(message),
+      listen: (listener) => {
+        received = listener;
+      },
+    });
+    const editedParts: (CodePart | undefined)[] = [];
+    const session = colorer.colorEdited('unknown', ['a'], (part) =>
+      editedParts.push(part),
+    );
+    received?.({ type: 'code', job: 1, part: undefined });
+    posted.length = 0;
+    session.edit(0, 1, ['b']);
+    session.stop();
+    assert.deepStrictEqual(editedParts, [undefined]);
+    assert.deepStrictEqual(posted, []);
+
+    const stopColor = colorer.color(
+      [{ language: 'typescript', lines: ['let a = 1;'], keys: ['0:0'] }],
+      () => undefined,
+    );
+    received?.({ type: 'done', job: 2 });
+    posted.length = 0;
+    stopColor();
+    assert.deepStrictEqual(posted, []);
+
+    const worker = Object.assign(new EventTarget(), {
+      postMessage: () => undefined,
+    });
+    const failures: unknown[] = [];
+    workerPort(worker).listen(
+      () => undefined,
+      (error) => failures.push(error),
+    );
+    worker.dispatchEvent(new Event('messageerror'));
+    assert.strictEqual(failures.length, 1);
+  });
 });

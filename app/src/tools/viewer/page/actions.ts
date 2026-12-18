@@ -113,7 +113,7 @@ export function viewerActions(sent: (message: ViewerToHost) => void): {
             message.request === request &&
             message.text !== undefined
           ) {
-            onText(message.text);
+            onText(message.text, message.lineStarts);
           }
         });
         post({ type: 'readText', tab, encoding, request });

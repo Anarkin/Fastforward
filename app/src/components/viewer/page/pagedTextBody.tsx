@@ -1,7 +1,7 @@
 import { occurrencesOf } from '../../../components/cells/page/marks';
 import type { ScreenRow } from '../../../components/cells/page/lines';
 import type { KeptText } from '../../../components/cells/page/cellView';
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import type { ScrollSettings } from '../../../lib/page/scrollSettings';
 import type { ZoomedFont } from '../../../lib/page/zoom';
@@ -26,7 +26,6 @@ import { textEnds, textThumb } from './textScroll';
 import { CellRows } from './cellRows';
 import { usePagedTextRows } from './pagedRows';
 import { pagedCellSpan, steppedColumn, useSideways } from './textSideways';
-export { steppedColumn };
 import { segmentsFrom } from './textColors';
 import {
   usePagedColors,
@@ -109,8 +108,18 @@ export function PagedTextBody({
   const all = useMemo(() => wholeFile(viewing.size ?? 0), [viewing.size]);
   const sidewaysBody = `text ${encoding}`;
   const across = sidewaysAcross;
+  const { tab, size } = viewing;
+  const sidewaysKey = `${tab}:${sidewaysBody}`;
+  const lastSidewaysKey = useRef(sidewaysKey);
   const sidewaysColumn = useRef<number>(undefined);
   const sidewaysLeft = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    if (lastSidewaysKey.current !== sidewaysKey) {
+      lastSidewaysKey.current = sidewaysKey;
+      sidewaysColumn.current = undefined;
+      sidewaysLeft.current = undefined;
+    }
+  }, [sidewaysKey]);
   const [measured, setMeasured] = useState<number>();
   const screen = measured ?? 1;
   const [columns, setColumns] = useState<number>();
@@ -145,7 +154,6 @@ export function PagedTextBody({
       keepRows,
     },
   );
-  const { tab, size } = viewing;
   const whole = wrapAt === undefined;
   const text = usePagedWholeText({
     viewing,
@@ -171,6 +179,8 @@ export function PagedTextBody({
     rows,
     shown,
     tab,
+    version: viewing.version,
+    rowsVersion: loaded.version,
     encoding,
     counting,
     columns,
@@ -242,6 +252,7 @@ export function PagedTextBody({
       scrolling={scrolling}
       autoFocus={autoFocus}
       focusName={focusName}
+      scrollKey={sidewaysKey}
       numbered
       matches={find?.matches}
       currentMatch={find?.current}

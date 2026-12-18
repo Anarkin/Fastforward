@@ -1,4 +1,5 @@
 import { errorText } from '../../../lib/page/errors';
+import { languageIds } from '../../../lib/page/languages';
 import { packedPart, type CodePart } from './parts';
 import type { SyntaxRange } from './engine';
 import { generationOf } from './grammars';
@@ -54,6 +55,7 @@ export type FromSyntax =
       readonly part: CodePart | undefined;
       readonly edits?: number;
     }
+  | { readonly type: 'done'; readonly job: number }
   | {
       readonly type: 'failed';
       readonly message: string;
@@ -68,6 +70,9 @@ class ChangedRanges extends Map<string, readonly SyntaxRange[]> {
     return super.set(key, ranges);
   }
 }
+
+const resolveLanguage = (language: string): string =>
+  languageIds.get(language.toLowerCase()) ?? language;
 
 export function serveColoring(
   post: (message: FromSyntax) => void,
@@ -111,26 +116,38 @@ export function serveColoring(
     }
     if (message.type === 'openLines') {
       let edits = 0;
+      let ended = false;
       const session = colorEdited(
         message.language,
         message.lines,
-        (part) => post({ type: 'code', job, part, edits }),
+        (part) => {
+          if (part === undefined) {
+            ended = true;
+            jobs.delete(job);
+            edited.delete(job);
+          }
+          post({ type: 'code', job, part, edits });
+        },
         guarded(job, inForeground),
         (error) => failed(job, error),
       );
-      edited.set(job, {
-        edit: (from, removed, lines) => {
-          edits += 1;
-          session.edit(from, removed, lines);
-        },
-        stop: () => session.stop(),
-      });
-      jobs.set(job, () => session.stop());
+      if (!ended) {
+        edited.set(job, {
+          edit: (from, removed, lines) => {
+            edits += 1;
+            session.edit(from, removed, lines);
+          },
+          stop: () => session.stop(),
+        });
+        jobs.set(job, () => session.stop());
+      }
     } else if (message.type === 'editLines') {
       edited.get(job)?.edit(message.from, message.removed, message.lines);
     } else if (message.type === 'color') {
       const { sources } = message;
-      const languages = [...new Set(sources.map(({ language }) => language))];
+      const languages = [
+        ...new Set(sources.map(({ language }) => resolveLanguage(language))),
+      ];
       const ranges = new ChangedRanges();
       const publish = () => {
         if (ranges.changed.size > 0) {
@@ -155,7 +172,7 @@ export function serveColoring(
           post({
             type: 'entire',
             job,
-            generation: generationOf(sources[source].language),
+            generation: generationOf(resolveLanguage(sources[source].language)),
             source,
             part: packedPart(lines, 0, true),
           }),
@@ -163,6 +180,7 @@ export function serveColoring(
         () => {
           finished = true;
           jobs.delete(job);
+          post({ type: 'done', job });
         },
       );
       if (!finished) {

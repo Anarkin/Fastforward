@@ -174,10 +174,13 @@ export function PagedByteBody({
   }, [requests, viewing]);
 
   useEffect(() => {
+    if (viewing.size === undefined) {
+      return;
+    }
     const wanted = bytesToAsk(
       top,
       screen,
-      viewing.size ?? 0,
+      viewing.size,
       fresh && {
         start: fresh.start,
         length: Math.max(fresh.data.length, fresh.asked),
@@ -382,6 +385,7 @@ export function PagedByteBody({
       scrolling={scrolling}
       autoFocus={autoFocus}
       focusName={focusName}
+      scrollKey={`${tab}:${body}`}
       numbered={layout === 'text'}
       matches={find?.matches}
       currentMatch={find?.current}

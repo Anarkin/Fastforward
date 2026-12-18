@@ -154,28 +154,38 @@ export async function loadEditedFile(
 export async function takeSettingsRules(
   access: EditingAccess,
   opened: { readonly file: string; read: Read },
-): Promise<void> {
-  const { rules }: Pick<Read, 'rules'> = await Promise.resolve(
-    access.textDefaults?.(opened.file, false),
-  ).then(rulesOf, () => ({}));
-  if (rules === undefined) {
-    return;
+): Promise<boolean> {
+  const defaults = await Promise.resolve(
+    access.textDefaults?.(opened.file, opened.read.made),
+  ).catch(() => undefined);
+  const { rules } = rulesOf(defaults);
+  if (rules === undefined && (!opened.read.made || defaults === undefined)) {
+    return false;
   }
   const { trimTrailingWhitespace, insertFinalNewline } =
     opened.read.rules ?? {};
-  const {
-    trimTrailingWhitespace: _trims,
-    insertFinalNewline: _inserts,
-    ...shown
-  } = rules;
+  const nextRules =
+    rules === undefined
+      ? opened.read.rules
+      : (() => {
+          const {
+            trimTrailingWhitespace: _trims,
+            insertFinalNewline: _inserts,
+            ...shown
+          } = rules;
+          return {
+            ...shown,
+            ...(trimTrailingWhitespace && { trimTrailingWhitespace }),
+            ...(insertFinalNewline && { insertFinalNewline }),
+          };
+        })();
   opened.read = {
     ...opened.read,
-    rules: {
-      ...shown,
-      ...(trimTrailingWhitespace && { trimTrailingWhitespace }),
-      ...(insertFinalNewline && { insertFinalNewline }),
-    },
+    ...(nextRules !== undefined && { rules: nextRules }),
+    ...(opened.read.made &&
+      defaults !== undefined && { encodings: defaults.charsets }),
   };
+  return true;
 }
 
 export function viewedStartOf(
@@ -184,11 +194,11 @@ export function viewedStartOf(
   at: number,
 ):
   { readonly start: ViewedStart } | { readonly refusal: Sentence } | undefined {
-  if (text === undefined) {
-    return undefined;
+  if (made) {
+    return { refusal: strings.editor.notSavedToView(basename(file)) };
   }
-  return made
-    ? { refusal: strings.editor.notSavedToView(basename(file)) }
+  return text === undefined
+    ? { start: { byte: 0 } }
     : { start: { byte: text.byteAt(at), encoding: text.onDisk().encoding } };
 }
 

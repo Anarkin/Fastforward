@@ -415,6 +415,7 @@ export class CellView {
         kept,
         heldRows(this.heldRows()),
         partial,
+        shown.shape?.text,
       );
       if (restored !== undefined) {
         this.selecting.restore(restored);

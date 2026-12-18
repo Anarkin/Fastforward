@@ -90,7 +90,10 @@ class FakeEditContext implements TextContext {
     selectionStart: number,
     selectionEnd: number,
   ): void {
-    this.updateText(updateRangeStart, updateRangeEnd, text);
+    this.text =
+      this.text.slice(0, updateRangeStart) +
+      text +
+      this.text.slice(updateRangeEnd);
     this.selectionStart = selectionStart;
     this.selectionEnd = selectionEnd;
     const event: TextUpdate = Object.assign(new Event('textupdate'), {
@@ -148,7 +151,7 @@ function createSession(
   const session = new InputSession(host);
   const context = element.editContext;
   assert.ok(context instanceof FakeEditContext);
-  return { session, context, getState: () => state };
+  return { session, context, getState: () => state, dispatch: host.dispatch };
 }
 
 suite('The text typed into the editor', () => {
@@ -345,6 +348,101 @@ suite('The text typed into the editor', () => {
       assert.strictEqual(getState().selection.main.to, 6);
     } finally {
       session.destroy();
+    }
+  });
+
+  test('keeps a drifted IME composition alive across subsequent textupdate events without reverting or resetting EditContext', () => {
+    const initial = EditorState.create({
+      doc: 'hello',
+      selection: EditorSelection.single(5),
+    });
+    let updateTextCalls = 0;
+    let updateSelectionCalls = 0;
+    const { session, context, getState, dispatch } = createSession(initial);
+    const realUpdateText = context.updateText.bind(context);
+    const realUpdateSelection = context.updateSelection.bind(context);
+    try {
+      const start = new Event('compositionstart');
+      Reflect.get(context, 'events').emit('compositionstart', start);
+      context.fireTextUpdate(5, 5, 'n', 6, 6);
+      assert.strictEqual(getState().doc.toString(), 'hellon');
+
+      dispatch({ changes: { from: 0, to: 0, insert: '>>' } });
+      assert.strictEqual(getState().doc.toString(), '>>hellon');
+
+      context.updateText = (from, to, text) => {
+        updateTextCalls += 1;
+        realUpdateText(from, to, text);
+      };
+      context.updateSelection = (from, to) => {
+        updateSelectionCalls += 1;
+        realUpdateSelection(from, to);
+      };
+
+      context.fireTextUpdate(5, 6, 'に', 6, 6);
+      context.fireTextUpdate(5, 6, 'にほ', 7, 7);
+      assert.strictEqual(updateTextCalls, 0);
+      assert.strictEqual(updateSelectionCalls, 0);
+      assert.strictEqual(context.text, 'helloにほ');
+      assert.strictEqual(getState().doc.toString(), '>>helloにほ');
+
+      Reflect.get(context, 'events').emit(
+        'compositionend',
+        new Event('compositionend'),
+      );
+      assert.strictEqual(context.text, '>>helloにほ');
+    } finally {
+      session.destroy();
+    }
+  });
+
+  test('shifts drifted composition anchor forward on external insert at editorBase and clamps no-op textupdate selection after truncation', () => {
+    const atStart = createSession(
+      EditorState.create({
+        doc: 'hello',
+        selection: EditorSelection.single(0),
+      }),
+    );
+    try {
+      Reflect.get(atStart.context, 'events').emit(
+        'compositionstart',
+        new Event('compositionstart'),
+      );
+      atStart.context.fireTextUpdate(0, 0, 'n', 1, 1);
+      assert.strictEqual(atStart.getState().doc.toString(), 'nhello');
+
+      atStart.dispatch({ changes: { from: 0, to: 0, insert: '>>' } });
+      assert.strictEqual(atStart.getState().doc.toString(), '>>nhello');
+
+      atStart.context.fireTextUpdate(0, 1, 'に', 1, 1);
+      assert.strictEqual(atStart.getState().doc.toString(), '>>にhello');
+    } finally {
+      atStart.session.destroy();
+    }
+
+    const truncated = createSession(
+      EditorState.create({
+        doc: '0123456789',
+        selection: EditorSelection.single(5),
+      }),
+    );
+    try {
+      Reflect.get(truncated.context, 'events').emit(
+        'compositionstart',
+        new Event('compositionstart'),
+      );
+      truncated.context.fireTextUpdate(5, 5, 'n', 6, 6);
+      assert.strictEqual(truncated.getState().doc.toString(), '01234n56789');
+
+      truncated.dispatch({ changes: { from: 7, to: 11, insert: '' } });
+      assert.strictEqual(truncated.getState().doc.toString(), '01234n5');
+
+      assert.doesNotThrow(() => {
+        truncated.context.fireTextUpdate(5, 6, 'n', 9, 9);
+      });
+      assert.strictEqual(truncated.getState().selection.main.head, 7);
+    } finally {
+      truncated.session.destroy();
     }
   });
 });

@@ -522,4 +522,24 @@ next`);
       assert.strictEqual(at, expected, `${label} rowStartAt(${probe})`);
     }
   });
+
+  test('keeps odd-length UTF-16 trailing byte consistent across rowsFrom, rowsBefore, and EOF anchors without emitting ghost rows', async () => {
+    const coding = codingOf('utf-16le');
+    for (const [label, bytes] of [
+      ['single line odd tail', Buffer.from([0x61, 0x00, 0x62, 0x00, 0x63])],
+      ['newline then odd tail', Buffer.from([0x61, 0x00, 0x0a, 0x00, 0x63])],
+      ['single byte', Buffer.from([0x63])],
+      ['BOM plus odd byte', Buffer.from([0xff, 0xfe, 0x63])],
+    ] as const) {
+      const { read, size } = inMemory(bytes);
+      const forward = await rowsFrom(read, size, 0, 10, coding);
+      const backward = await rowsBefore(read, size, size, 10, coding);
+      assert.deepStrictEqual(backward, forward, label);
+      assert.deepStrictEqual(
+        await rowsFrom(read, size, size, 10, coding),
+        [],
+        label,
+      );
+    }
+  });
 });

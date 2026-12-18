@@ -2,6 +2,7 @@ import { Chips } from '../../../lib/page/chips';
 import { sizedStatus } from '../../../components/editing/page/status';
 import { tip } from '../../../lib/page/tips';
 import { useEffect, useRef } from 'react';
+import { useBinding } from '../../../lib/page/shortcuts';
 import { useFocusKeeper } from '../../../lib/page/viewFocus';
 import { strings } from '../../../lib/shared/strings';
 import { useShell, useShellActions } from '../../../shell/page/store';
@@ -15,6 +16,7 @@ import {
 } from '../../../components/syntax/page/languageMenu';
 import { LanguageButton } from '../../../components/syntax/page/languageChoice';
 import { PathTitle } from '../../../lib/page/pathTitle';
+import { editorKeymap } from './keymap';
 import { useEditor, useEditorActions } from './store';
 import { useEditorView } from './view';
 import { editedShown, languageShown, unsavedShown } from './state';
@@ -35,9 +37,13 @@ export function Editor() {
   const edited = useEditor(editedShown);
   const highlightSyntax = useShell((state) => state.textView.highlightSyntax);
   const scrolling = useShell((state) => state.scrolling);
-  const { changeTextView } = useShellActions();
+  const { changeTextView, closeTab } = useShellActions();
   const chosenLanguage = useEditor(languageShown);
-  const { chooseLanguage: keepLanguage } = useEditorActions();
+  const {
+    chooseLanguage: keepLanguage,
+    compareVersions,
+    viewEdited,
+  } = useEditorActions();
   const { choice: languageChoice, choose: chooseLanguage } = languageChoiceOf(
     file,
     {
@@ -70,6 +76,34 @@ export function Editor() {
   const finder = useEditorFinding(view, findAsk, tab, states);
   const { keepEditing } = useEditorActions();
   const section = useRef<HTMLElement>(null);
+  const unloaded = tab !== undefined && edited?.version === undefined;
+  useBinding(
+    editorKeymap.closeEditor,
+    () => {
+      if (tab !== undefined) {
+        closeTab(tab);
+      }
+    },
+    unloaded,
+  );
+  useBinding(
+    editorKeymap.viewEdited,
+    () => {
+      if (tab !== undefined) {
+        viewEdited(tab, 0);
+      }
+    },
+    unloaded,
+  );
+  useBinding(
+    editorKeymap.compareVersions,
+    () => {
+      if (tab !== undefined) {
+        compareVersions(tab);
+      }
+    },
+    unloaded,
+  );
   useZoomKeys(zoom);
   useZoomWheel(section, zoom.zoomBy);
   useFocusKeeper(section, (focus) => {

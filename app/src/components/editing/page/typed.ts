@@ -80,7 +80,7 @@ export function typed(
         : undefined;
     spec = {
       changes,
-      selection: reached && state.selection.replaceRange(reached),
+      selection: reached && state.selection.map(changes).replaceRange(reached),
     };
   }
   return state.update(spec, {

@@ -340,4 +340,40 @@ suite('Text being edited', () => {
       bom: false,
     });
   });
+
+  test('rejects invalid strayEndings and kept byte patches with duplicate offsets, default ending, empty bytes, or out-of-range offsets', () => {
+    const edited = read('a\nb\rc\xe9d\n');
+    for (const badEndings of [
+      {
+        ending: 'lf',
+        strayEndings: [
+          { at: 3, ending: 'cr' },
+          { at: 3, ending: 'crlf' },
+        ],
+      },
+      { ending: 'lf', strayEndings: [{ at: 1, ending: 'lf' }] },
+      { ending: 'lf', strayEndings: [{ at: 999, ending: 'cr' }] },
+    ]) {
+      assert.strictEqual(
+        edited.edit({ version: edited.version, endings: badEndings }),
+        false,
+        JSON.stringify(badEndings),
+      );
+    }
+    for (const badKept of [
+      [{ at: 5, bytes: [] }],
+      [{ at: 5, bytes: [1, 2, 3, 4, 5] }],
+      [
+        { at: 5, bytes: [0xe9] },
+        { at: 5, bytes: [0xe9] },
+      ],
+      [{ at: 999, bytes: [0xe9] }],
+    ]) {
+      assert.strictEqual(
+        edited.edit({ version: edited.version, kept: badKept }),
+        false,
+        JSON.stringify(badKept),
+      );
+    }
+  });
 });

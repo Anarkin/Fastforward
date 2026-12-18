@@ -22,7 +22,7 @@ export const previewEncoding = (
 export type ReadWholeText = (
   tab: string,
   encoding: TextEncoding,
-  onRead: (text: string) => void,
+  onRead: (text: string, lineStarts?: readonly number[]) => void,
 ) => () => void;
 
 export function usePagedWholeText({
@@ -56,8 +56,8 @@ export function usePagedWholeText({
     ) {
       return undefined;
     }
-    return readWholeText(tab, encoding, (read) =>
-      keepNow(tab, { encoding, version, text: wholeText(read) }),
+    return readWholeText(tab, encoding, (read, lineStarts) =>
+      keepNow(tab, { encoding, version, text: wholeText(read, lineStarts) }),
     );
   }, [wanted, viewing, encoding, readWholeText]);
   return text;
@@ -88,7 +88,12 @@ export function usePagedColors({
     if (language === undefined || whole === undefined || coloredAlready()) {
       return undefined;
     }
-    const plain = coloredText(whole.text, encoding, whole.marked);
+    const plain = coloredText(
+      whole.text,
+      encoding,
+      whole.marked,
+      whole.lineStarts,
+    );
     let shown = plain;
     return colorer().colorParts(language, plain.code, (part) => {
       if (part !== undefined) {

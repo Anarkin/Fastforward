@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test } from 'vitest';
 import type { Tab } from '../../../../../shell/main/toolContract';
-import { viewer, forged } from './viewerFixtures';
+import { viewer, forged, ViewerPage } from './viewerFixtures';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
 suite('Viewer tool remembering the place in a PDF viewed', () => {
@@ -196,6 +196,53 @@ suite('Viewer tool remembering the place in a PDF viewed', () => {
         request: 2,
         place: { page: 9, left: 0, top: 0 },
       },
+    ]);
+  });
+
+  test('ignores savePdfPlace from another window and pins a viewed PDF tab to a single fingerprint', async () => {
+    const book = path.join(opened, 'book.pdf');
+    fs.writeFileSync(book, '%PDF-1.7');
+    const { tool, page, send } = viewer();
+    const otherPage = new ViewerPage();
+    await tool.show(page, { id: '3', tool: 'viewer', root: book });
+    const first = { page: 7, left: 0, top: 10 } as const;
+    const spoofed = { page: 99, left: 0, top: 0 } as const;
+
+    await tool.receive(otherPage, {
+      type: 'savePdfPlace',
+      tab: '3',
+      fingerprint: 'ab12',
+      place: spoofed,
+    });
+    await send({
+      type: 'savePdfPlace',
+      tab: '3',
+      fingerprint: 'ab12',
+      place: first,
+    });
+    await send({
+      type: 'savePdfPlace',
+      tab: '3',
+      fingerprint: 'cd34',
+      place: spoofed,
+    });
+
+    await send({
+      type: 'readPdfPlace',
+      tab: '3',
+      fingerprint: 'ab12',
+      request: 1,
+    });
+    await send({
+      type: 'readPdfPlace',
+      tab: '3',
+      fingerprint: 'cd34',
+      request: 2,
+    });
+
+    assert.deepStrictEqual(page.of('pdfPlace'), [
+      { type: 'pdfPlace', tab: '3', request: 1, place: first },
+      { type: 'pdfPlace', tab: '3', request: 2 },
     ]);
   });
 });

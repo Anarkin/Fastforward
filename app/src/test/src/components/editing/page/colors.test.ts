@@ -3,10 +3,20 @@ import { EditorState, Text, type TransactionSpec } from '@codemirror/state';
 import { suite, test } from 'vitest';
 import {
   coloredLinesOf,
+  colorsShown,
   keepColoredLines,
   lineEdit,
   linesMeet,
+  syntaxColors,
 } from '../../../../../components/editing/page/colors';
+import {
+  packedPart,
+  type CodePart,
+} from '../../../../../components/syntax/page/parts';
+import type { Colorer } from '../../../../../components/syntax/page/colorer';
+import { plainCells } from '../../../../../lib/page/cellTable';
+import { EditorSurface } from '../../../../../components/editing/page/surface';
+import { JSDOM } from 'jsdom';
 
 function editOf(text: string, spec: TransactionSpec) {
   const startState = EditorState.create({ doc: text });
@@ -74,5 +84,74 @@ suite('Colors of a line of the editor', () => {
       coloredLinesOf(Text.of(['one', 'two']), 'ts'),
       undefined,
     );
+  });
+
+  test('reconnects syntax colors after a worker crash and toggles coloring dynamically around the UTF-8 byte limit', () => {
+    const savedScale = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'devicePixelRatio',
+    );
+    Object.defineProperty(globalThis, 'devicePixelRatio', {
+      configurable: true,
+      writable: true,
+      value: 1,
+    });
+    const { window } = new JSDOM('<!doctype html><main></main>');
+    const main = window.document.querySelector('main');
+    assert.ok(main);
+    let activeColorerIndex = 0;
+    const starts: number[] = [];
+    const stops: number[] = [];
+    const callbacks: ((part: CodePart | undefined) => void)[] = [];
+    const makeColorer = (id: number): Colorer => ({
+      color: () => () => undefined,
+      code: () => Promise.resolve(undefined),
+      colorParts: () => () => undefined,
+      colorEdited: (_language, _lines, colored) => {
+        starts.push(id);
+        callbacks.push(colored);
+        return {
+          edit: () => undefined,
+          stop: () => {
+            stops.push(id);
+          },
+        };
+      },
+    });
+    const colorers = [makeColorer(1), makeColorer(2)];
+    const view = new EditorSurface(
+      main,
+      EditorState.create({
+        doc: 'let a = 1;',
+        extensions: [
+          syntaxColors('ts', () => colorers[activeColorerIndex], 16),
+        ],
+      }),
+      plainCells,
+    );
+    try {
+      assert.deepStrictEqual(starts, [1]);
+      activeColorerIndex = 1;
+      callbacks[0]?.(undefined);
+      assert.deepStrictEqual(starts, [1, 2]);
+      callbacks[1]?.(
+        packedPart([[{ start: 0, end: 3, kind: 'keyword' }]], 0, true),
+      );
+      assert.strictEqual(colorsShown(view).rangesOf(1)?.[0]?.kind, 'keyword');
+
+      view.dispatch({ changes: { from: 10, insert: '😀😀😀' } });
+      assert.deepStrictEqual(stops, [2]);
+      assert.strictEqual(colorsShown(view).rangesOf(1), undefined);
+
+      view.dispatch({ changes: { from: 10, to: view.state.doc.length } });
+      assert.deepStrictEqual(starts, [1, 2, 2]);
+    } finally {
+      view.destroy();
+      if (savedScale === undefined) {
+        Reflect.deleteProperty(globalThis, 'devicePixelRatio');
+      } else {
+        Object.defineProperty(globalThis, 'devicePixelRatio', savedScale);
+      }
+    }
   });
 });

@@ -192,6 +192,27 @@ suite('Matches marked in a file viewed', () => {
     );
   });
 
+  test('aligns regex marks on UTF-8 rows containing replacement characters by byte span without executing regexes on the main thread', () => {
+    const row = {
+      start: 0,
+      end: 8,
+      text: '\ufffd error',
+      ending: '␊',
+    };
+    const match = { start: 2, end: 7 };
+    assert.deepStrictEqual(
+      textMarks(
+        row,
+        '(a+)+$',
+        { caseSensitive: false, wholeWord: false, regex: true },
+        [match],
+        match,
+        'utf-8',
+      ),
+      [{ start: 2, end: 7, current: true }],
+    );
+  });
+
   test('marks the bytes of a row that matches take, cut to the row, and the current one', () => {
     const matches = [
       { start: 2, end: 5 },

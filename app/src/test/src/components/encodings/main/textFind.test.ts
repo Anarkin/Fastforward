@@ -541,4 +541,17 @@ suite('Finding text in a file viewed, with options', () => {
       expectedRegex,
     );
   });
+
+  test('clamps UTF-16 match end offsets to file size when an odd trailing byte decodes as a replacement character', async () => {
+    for (const encoding of ['utf-16le', 'utf-16be'] as const) {
+      const bytes = Buffer.from([0x61, 0x00, 0x62, 0x00, 0x63]);
+      const mem = inMemory(bytes);
+      const found = await findInFile(mem.read, mem.size, '.+', regex, encoding);
+      assert.deepStrictEqual(
+        found?.matches,
+        [{ start: 0, end: bytes.length }],
+        encoding,
+      );
+    }
+  });
 });

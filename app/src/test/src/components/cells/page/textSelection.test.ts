@@ -280,4 +280,41 @@ suite('Text selected in a file viewed', () => {
       restored: undefined,
     });
   });
+
+  test('clamps out-of-bounds wordAt offsets, validates keptOnShow using custom textOf, and clamps negative keptText slices', () => {
+    assert.deepStrictEqual(wordAt({ start: 0, text: 'abc' }, -5), {
+      anchor: { start: 0, char: 0 },
+      focus: { start: 0, char: 3 },
+    });
+    assert.deepStrictEqual(wordAt({ start: 0, text: 'abc' }, 99), {
+      anchor: { start: 0, char: 0 },
+      focus: { start: 0, char: 3 },
+    });
+
+    const customKept = {
+      selection: { anchor: from(0, 0), focus: from(0, 2) },
+      text: 'HEX',
+    };
+    assert.deepStrictEqual(
+      keptOnShow(customKept, rows, false, () => 'HEX'),
+      { settled: true, restored: customKept },
+    );
+    assert.deepStrictEqual(
+      keptOnShow(customKept, rows, false, () => 'OTHER'),
+      { settled: true, restored: undefined },
+    );
+
+    const shortKept = {
+      selection: { anchor: from(0, 0), focus: from(13, 2) },
+      text: 'x',
+    };
+    assert.strictEqual(
+      keptText(
+        shortKept,
+        { anchor: from(0, 0), focus: from(6, 0) },
+        rows.slice(1),
+      ),
+      '',
+    );
+  });
 });

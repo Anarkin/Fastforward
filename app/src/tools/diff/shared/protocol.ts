@@ -53,9 +53,10 @@ const diffTextRequestsSchema = list(textRequestSchema, {
 
 export const diffToHostDecoder = tagged(
   'type',
-  typed('loadTexts', { requests: diffTextRequestsSchema }),
-  typed('refresh', {}),
+  typed('loadTexts', { tab: text(), requests: diffTextRequestsSchema }),
+  typed('refresh', { tab: text() }),
   typed('chooseVersion', {
+    tab: text(),
     side: oneOf(comparedSides),
     rev: optional(text()),
   }),

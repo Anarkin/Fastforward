@@ -452,6 +452,7 @@ export function Viewer() {
         />
       ) : mode === 'hex' || shown === 'bytes' ? (
         <ByteBody
+          key={mode === 'hex' ? 'hex' : 'text'}
           layout={mode === 'hex' ? 'hex' : 'text'}
           viewing={viewing}
           find={finder.find}

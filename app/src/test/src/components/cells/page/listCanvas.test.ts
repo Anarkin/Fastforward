@@ -417,4 +417,94 @@ suite('List canvas', () => {
       ],
     ]);
   });
+
+  test('preserves frame buffers on same frames, detects pinned transitions, and shifts disc, ring, and curve shapes by originPixels', () => {
+    let resets = 0;
+    const shapedCalls: unknown[][] = [];
+    const frame = {
+      reset: () => {
+        resets += 1;
+      },
+      rect: () => {},
+      tile: () => {},
+    };
+    const list = new ListCanvas<RowRecord>('list-canvas');
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const view = {
+      cells: {
+        frame,
+        under: frame,
+        shaped: (...args: unknown[]) => shapedCalls.push(args),
+        underShaped: () => {},
+        draw: () => {},
+      },
+      runs: { generation: 0, full: false, flush: () => {}, reset: () => {} },
+      originPixels: 25,
+    } as unknown as ListView;
+    const row: RowRecord = {
+      sign: 'shapes',
+      rects: [],
+      tiles: [],
+      shapes: [
+        { kind: 'disc', x: 10, y: 100, radius: 4, fill: [1, 2, 3, 1] },
+        {
+          kind: 'ring',
+          x: 20,
+          y: 110,
+          radius: 5,
+          width: 2,
+          fill: [4, 5, 6, 1],
+        },
+        {
+          kind: 'curve',
+          fromX: 0,
+          fromY: 50,
+          toX: 30,
+          toY: 90,
+          width: 2,
+          fill: [7, 8, 9, 1],
+          hole: { x: 15, y: 70, radius: 3 },
+        },
+      ],
+    };
+
+    assert.strictEqual(
+      list.present(view, [{ row, pinned: false }], 'k'),
+      'drawn',
+    );
+    const resetsAfterDraw = resets;
+    assert.strictEqual(
+      list.present(view, [{ row, pinned: false }], 'k'),
+      'same',
+    );
+    assert.strictEqual(resets, resetsAfterDraw);
+    assert.strictEqual(
+      list.present(view, [{ row, pinned: true }], 'k'),
+      'drawn',
+    );
+    assert.deepStrictEqual(shapedCalls[0], [
+      [
+        { kind: 'disc', x: 10, y: 75, radius: 4, fill: [1, 2, 3, 1] },
+        {
+          kind: 'ring',
+          x: 20,
+          y: 85,
+          radius: 5,
+          width: 2,
+          fill: [4, 5, 6, 1],
+        },
+        {
+          kind: 'curve',
+          fromX: 0,
+          fromY: 25,
+          toX: 30,
+          toY: 65,
+          width: 2,
+          fill: [7, 8, 9, 1],
+          hole: { x: 15, y: 45, radius: 3 },
+        },
+      ],
+      0,
+    ]);
+  });
 });

@@ -239,7 +239,7 @@ suite('Shortcuts popup', () => {
         [
           'View the selected file in a tab of its own',
           'Edit the selected file in a tab of its own',
-          'Compare the marked files, or the selected file of each side, in a git tab',
+          'Compare the marked files, or the selected file of each side, in a diff tab',
         ],
       ],
       [
@@ -362,6 +362,7 @@ suite('Shortcuts popup', () => {
           'Scroll sideways, then change column at the edge',
           'Scroll sideways with the wheel',
           'Select the whole side',
+          'Select text, or reach from where the selection began',
           'Turn line wrapping on or off',
           'Show or hide whitespace',
           'Choose the language the text is colored in',

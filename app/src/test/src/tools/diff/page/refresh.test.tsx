@@ -35,8 +35,8 @@ suite('Refreshing the diff tab', () => {
       await tool.press('F2');
       await tool.press('r', { ctrlKey: true });
       assert.deepStrictEqual(tool.asked('refresh'), [
-        { type: 'refresh' },
-        { type: 'refresh' },
+        { type: 'refresh', tab: 'D' },
+        { type: 'refresh', tab: 'D' },
       ]);
     }));
 

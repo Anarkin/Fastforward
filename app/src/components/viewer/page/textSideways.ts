@@ -69,6 +69,8 @@ export function useSideways({
   rows,
   shown,
   tab,
+  version,
+  rowsVersion,
   encoding,
   counting,
   columns,
@@ -79,6 +81,8 @@ export function useSideways({
   readonly rows: readonly ScreenRow[];
   readonly shown: readonly ScreenRow[];
   readonly tab: string;
+  readonly version: string | undefined;
+  readonly rowsVersion: string | undefined;
   readonly encoding: TextEncoding;
   readonly counting: TextWidths;
   readonly columns: number | undefined;
@@ -95,18 +99,21 @@ export function useSideways({
         : 0,
     [whole, text, counting, encoding],
   );
+  const rowsMatch = rowsVersion === version;
   const widest = useMemo(
     () =>
-      whole
-        ? rows.reduce(
-            (most, row) =>
-              Math.max(most, keptColumnsOf(row.row.text, counting)),
-            widestLine,
-          )
+      whole && (rowsMatch || text !== undefined)
+        ? rowsMatch
+          ? rows.reduce(
+              (most, row) =>
+                Math.max(most, keptColumnsOf(row.row.text, counting)),
+              widestLine,
+            )
+          : widestLine
         : undefined,
-    [rows, whole, counting, widestLine],
+    [rows, whole, rowsMatch, text, counting, widestLine],
   );
-  const widthKey = `${tab}:${encoding}`;
+  const widthKey = `${tab}:${version ?? ''}:${encoding}:${counting.tabSize ?? ''}`;
   const [wide, setWide] = useState({ key: widthKey, columns: 0 });
   if (
     widest !== undefined &&

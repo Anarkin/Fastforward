@@ -183,7 +183,7 @@ suite('Diff tool', () => {
       decodeCalls = 0;
       messages.length = 0;
 
-      await comparisons.sendTexts(page, [
+      await comparisons.sendTexts(page, '1', [
         { path: 'a.txt', side: 'old', blob: '1' },
         { path: 'a.txt', side: 'new', blob: '2' },
         { path: 'fake-1', side: 'new', blob: '3' },
@@ -208,7 +208,7 @@ suite('Diff tool', () => {
       gate = Promise.withResolvers<void>();
       entered = Promise.withResolvers<void>();
       const refreshGate = gate;
-      const staleTexts = comparisons.sendTexts(page, [
+      const staleTexts = comparisons.sendTexts(page, '1', [
         { path: 'a.txt', side: 'old', blob: '1' },
       ]);
       await entered.promise;
@@ -322,7 +322,7 @@ suite('Diff tool', () => {
       decodeGate = Promise.withResolvers<void>();
       decodeEntered = Promise.withResolvers<void>();
       const activeDecode = decodeGate;
-      const loading = comparisons.sendTexts(page, [
+      const loading = comparisons.sendTexts(page, '1', [
         { path: 'new.txt', side: 'old', blob: 'a' },
         { path: 'new.txt', side: 'new', blob: 'b' },
       ]);
@@ -342,7 +342,7 @@ suite('Diff tool', () => {
       decodeGate = Promise.withResolvers<void>();
       decodeEntered = Promise.withResolvers<void>();
       const staleDecode = decodeGate;
-      const staleLoading = comparisons.sendTexts(page, [
+      const staleLoading = comparisons.sendTexts(page, '1', [
         { path: 'new.txt', side: 'old', blob: 'a' },
       ]);
       await decodeEntered.promise;
@@ -610,11 +610,21 @@ suite('Diff tool', () => {
       const gate = Promise.withResolvers<void>();
       listing = gate.promise;
       const choosing = [
-        tool.receive(page, { type: 'chooseVersion', side: 'old', rev: 'b' }),
+        tool.receive(page, {
+          type: 'chooseVersion',
+          tab: '1',
+          side: 'old',
+          rev: 'b',
+        }),
       ];
       await waitFor(() => chosen.length === 1, 'the first choice');
       choosing.push(
-        tool.receive(page, { type: 'chooseVersion', side: 'old', rev: 'a' }),
+        tool.receive(page, {
+          type: 'chooseVersion',
+          tab: '1',
+          side: 'old',
+          rev: 'a',
+        }),
       );
       await waitFor(() => chosen.length === 2, 'the second choice');
       gate.resolve();

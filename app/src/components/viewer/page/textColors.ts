@@ -14,13 +14,18 @@ import {
 export interface WholeText {
   readonly text: string;
   readonly marked: boolean;
+  readonly lineStarts?: readonly number[];
 }
 
-export function wholeText(text: string): WholeText {
+export function wholeText(
+  text: string,
+  lineStarts?: readonly number[],
+): WholeText {
   const marked = text.startsWith(markCharacter);
   return {
     text: marked ? text.slice(markCharacter.length) : text,
     marked,
+    ...(lineStarts !== undefined && { lineStarts }),
   };
 }
 
@@ -42,17 +47,28 @@ export function coloredText(
   text: string,
   encoding: TextEncoding,
   marked: boolean,
+  actualLineStarts?: readonly number[],
 ): ColoredText {
   const unit = wholeBytes('\n', encoding);
   const broken = brokenLines(text);
   const lines = broken.map((line) => line.text);
+  const useActual =
+    actualLineStarts !== undefined && actualLineStarts.length === broken.length;
   const lineStarts: number[] = [];
   const unitLines: boolean[] = [];
   let at = marked ? wholeBytes(markCharacter, encoding) : 0;
-  for (const { text: line, fed } of broken) {
+  for (let index = 0; index < broken.length; index++) {
+    const entry = broken[index];
+    if (entry === undefined) {
+      continue;
+    }
+    const { text: line, fed } = entry;
     const bytes = wholeBytes(line, encoding);
-    lineStarts.push(at);
-    unitLines.push(bytes === line.length * unit);
+    lineStarts.push(useActual ? (actualLineStarts[index] ?? at) : at);
+    unitLines.push(
+      bytes === line.length * unit &&
+        !(encoding === 'utf-8' && line.includes('\ufffd')),
+    );
     at += bytes + (fed ? unit : 0);
   }
   return {
@@ -116,6 +132,19 @@ function charAtBytes(line: string, bytes: number): number | undefined {
   return counted === bytes ? chars : undefined;
 }
 
+function minCharAtBytes(line: string, bytes: number): number {
+  let counted = 0;
+  let chars = 0;
+  for (const char of line) {
+    if (counted >= bytes) {
+      break;
+    }
+    counted += wholeBytes(char, 'utf-8');
+    chars += char.length;
+  }
+  return chars;
+}
+
 function hasRanges(colored: ColoredText, index: number): boolean {
   const part = partOfLine(colored.parts, index);
   return part !== undefined && partHasRanges(part, index);
@@ -158,12 +187,25 @@ export function rowSegments(
     return undefined;
   }
   const bytes = row.start - (colored.lineStarts[index] ?? 0);
-  const from = colored.unitLines[index]
-    ? bytes / colored.unit
-    : charAtBytes(line, bytes);
-  return from === undefined || !Number.isInteger(from)
-    ? undefined
-    : lineSegments(colored, index, from, row.text);
+  const from =
+    bytes === 0
+      ? 0
+      : colored.unitLines[index]
+        ? bytes / colored.unit
+        : charAtBytes(line, bytes);
+  if (from !== undefined && Number.isInteger(from)) {
+    const direct = lineSegments(colored, index, from, row.text);
+    if (direct !== undefined) {
+      return direct;
+    }
+  }
+  if (bytes > 0 && line.includes('\ufffd')) {
+    const found = line.indexOf(row.text, minCharAtBytes(line, bytes));
+    if (found !== -1 && found <= bytes) {
+      return lineSegments(colored, index, found, row.text);
+    }
+  }
+  return undefined;
 }
 
 function lineSegments(

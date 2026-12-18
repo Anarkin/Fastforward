@@ -86,13 +86,25 @@ export function usePagedFind({
   );
 
   useEffect(() => {
+    if (
+      tab === undefined ||
+      (awaitingFirst.current !== undefined && awaitingFirst.current !== tab)
+    ) {
+      awaitingFirst.current = undefined;
+    }
     if (query === '') {
       if (tab !== undefined && awaitingFirst.current === tab) {
         awaitingFirst.current = undefined;
       }
       return undefined;
     }
-    if (viewing?.size === undefined || viewing.tab !== tab) {
+    if (viewing === undefined || viewing.tab !== tab) {
+      return undefined;
+    }
+    if (viewing.size === undefined) {
+      if (viewing.error !== undefined && awaitingFirst.current === tab) {
+        awaitingFirst.current = undefined;
+      }
       return undefined;
     }
     const cached = cachedFound();
@@ -152,6 +164,7 @@ export function usePagedFind({
   const matches = ours ? found.matches : [];
   const shown = Math.min(current, Math.max(0, matches.length - 1));
   const goTo = (index: number) => {
+    awaitingFirst.current = undefined;
     if (tab !== undefined) {
       keep(tab, { current: index });
     }

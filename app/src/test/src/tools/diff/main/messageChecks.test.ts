@@ -29,6 +29,7 @@ suite('Messages of the page of the diff', () => {
     assert.strictEqual(
       diffToHostDecoder.decode({
         type: 'loadTexts',
+        tab: '1',
         requests: [
           textReq('a.txt', 'old'),
           textReq('a.txt', 'old'),
@@ -40,6 +41,7 @@ suite('Messages of the page of the diff', () => {
     assert.strictEqual(
       diffToHostDecoder.decode({
         type: 'loadTexts',
+        tab: '1',
         requests: Array.from({ length: 17 }, (_, index) =>
           textReq(`${index}.txt`, 'new'),
         ),

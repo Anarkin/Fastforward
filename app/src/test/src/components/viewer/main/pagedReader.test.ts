@@ -219,4 +219,34 @@ suite('In-memory paged buffer reader', () => {
     assert.strictEqual(timerRan, true);
     assert.strictEqual(abortedReplies.length, 0);
   });
+
+  test('inspects up to 64 KiB for UTF-8 validity and returns authoritative lineStarts on readText when UTF-8 contains invalid bytes', async () => {
+    const invalidPast8k = Buffer.concat([
+      Buffer.alloc(10_000, 0x61),
+      Buffer.from([0xe9]),
+    ]);
+    assert.strictEqual(
+      inspectBuffer(invalidPast8k, 'windows-1252').detected,
+      'windows-1252',
+    );
+
+    const badUtf8 = Buffer.concat([
+      Buffer.from('// ', 'utf8'),
+      Buffer.from([0x80]),
+      Buffer.from('\nconst x = 1;\n', 'utf8'),
+    ]);
+    const reply = await answerBufferRead('t1', badUtf8, {
+      type: 'readText',
+      tab: 't1',
+      encoding: 'utf-8',
+      request: 30,
+    });
+    assert.deepStrictEqual(reply, {
+      type: 'text',
+      tab: 't1',
+      request: 30,
+      text: '// \ufffd\nconst x = 1;\n',
+      lineStarts: [0, 5],
+    });
+  });
 });

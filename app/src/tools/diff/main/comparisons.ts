@@ -82,6 +82,14 @@ export class Comparisons {
   private sent = 0;
   private readonly watch: typeof watchFiles;
   private readonly stamp: (file: string) => Promise<string>;
+  private readonly onDecoded:
+    | ((
+        tab: string,
+        readable: Compared,
+        decoded: Compared,
+        mode: 'replace' | 'keep' | 'discard',
+      ) => void)
+    | undefined;
 
   constructor(
     private readonly log: Log,
@@ -96,10 +104,17 @@ export class Comparisons {
     options: {
       readonly watch?: typeof watchFiles;
       readonly stamp?: (file: string) => Promise<string>;
+      readonly onDecoded?: (
+        tab: string,
+        readable: Compared,
+        decoded: Compared,
+        mode: 'replace' | 'keep' | 'discard',
+      ) => void;
     } = {},
   ) {
     this.watch = options.watch ?? watchFiles;
     this.stamp = options.stamp ?? defaultStamp;
+    this.onDecoded = options.onDecoded;
   }
 
   readable(compared: Compared): Promise<Compared> {
@@ -206,9 +221,12 @@ export class Comparisons {
     await this.refresh(page);
   }
 
-  async refresh(page: Page): Promise<void> {
+  async refresh(page: Page, tab?: string): Promise<void> {
     const comparing = this.shown.get(page);
-    if (comparing === undefined) {
+    if (
+      comparing === undefined ||
+      (tab !== undefined && comparing.tab !== tab)
+    ) {
       return;
     }
     comparing.needsVersions = true;
@@ -237,9 +255,13 @@ export class Comparisons {
     }
   }
 
-  async sendTexts(page: Page, requests: readonly TextRequest[]): Promise<void> {
+  async sendTexts(
+    page: Page,
+    tab: string,
+    requests: readonly TextRequest[],
+  ): Promise<void> {
     const comparing = this.shown.get(page);
-    if (comparing === undefined) {
+    if (comparing === undefined || comparing.tab !== tab) {
       return;
     }
     const { version } = comparing;
@@ -247,10 +269,18 @@ export class Comparisons {
       | Promise<{ readonly readable: Compared; readonly decoded: DecodedSides }>
       | undefined;
     const readSides = () =>
-      (reading ??= this.readable(comparing.compared).then(async (readable) => ({
-        readable,
-        decoded: await this.decoded(readable),
-      })));
+      (reading ??= this.readable(comparing.compared).then(async (readable) => {
+        const decoded = await this.decoded(readable);
+        const current =
+          this.shown.get(page) === comparing && comparing.version === version;
+        this.onDecoded?.(
+          comparing.tab,
+          readable,
+          decoded.read,
+          current ? 'keep' : 'discard',
+        );
+        return { readable, decoded };
+      }));
     const sides = new Map<TextRequest['side'], Promise<string | undefined>>();
     const sideText = (side: TextRequest['side']) => {
       const known = sides.get(side);
@@ -327,6 +357,19 @@ export class Comparisons {
         throw new CompareTooLarge();
       }
       const decoded = await this.decoded(readable);
+      const current =
+        !running.signal.aborted &&
+        this.shown.get(page) === comparing &&
+        comparing.version === version;
+      this.onDecoded?.(
+        comparing.tab,
+        readable,
+        decoded.read,
+        current ? 'replace' : 'discard',
+      );
+      if (!current) {
+        return;
+      }
       const { read } = decoded;
       encodings = decoded.encodings;
       patch = await comparedFilesPatch(

@@ -1,9 +1,7 @@
 import { useCallback } from 'react';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
-import {
-  PagedTextBody,
-  steppedColumn,
-} from '../../../components/viewer/page/pagedTextBody';
+import { PagedTextBody } from '../../../components/viewer/page/pagedTextBody';
+import { steppedColumn } from '../../../components/viewer/page/textSideways';
 import type {
   PagedColorsCache,
   PagedRowsCache,

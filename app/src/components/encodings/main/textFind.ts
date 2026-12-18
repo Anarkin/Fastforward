@@ -76,7 +76,7 @@ function byteOffsets(
   encoding: TextEncoding,
 ): (index: number) => number {
   if (encoding === 'utf-16le' || encoding === 'utf-16be') {
-    return (index) => index * 2;
+    return (index) => Math.min(bytes.length, index * 2);
   }
   if (encoding !== 'utf-8') {
     return (index) => index;

@@ -17,6 +17,8 @@ import {
   EditorStore,
 } from '../../../../../tools/editor/page/store';
 import { useEditorView } from '../../../../../tools/editor/page/view';
+import { EditorTool } from '../../../../../tools/editor/page/tool';
+import { inTool } from '../../../../helpers/toolFixtures';
 import { noop } from '../../../../helpers/fixtures';
 import { mounted } from '../../../../helpers/mounted';
 
@@ -692,4 +694,28 @@ suite('The editor view lifecycle', () => {
       }
     }
   });
+
+  test('supports Escape, F3, and Shift+F3 shortcuts on errored editor tabs where EditorSurface is not mounted', () =>
+    inTool('editor', EditorTool, async (tool) => {
+      await tool.send({ type: 'show', tab: 'E', file: '/tmp/large.bin' });
+      await tool.send({
+        type: 'editing',
+        tab: 'E',
+        file: '/tmp/large.bin',
+        error: 'too large',
+      });
+      await tool.settle();
+
+      await tool.press('F3');
+      await tool.press('F3', { shiftKey: true });
+      await tool.press('Escape');
+
+      assert.deepStrictEqual(tool.asked('viewEdited'), [
+        { type: 'viewEdited', tab: 'E', at: 0 },
+      ]);
+      assert.deepStrictEqual(tool.asked('compareVersions'), [
+        { type: 'compareVersions', tab: 'E' },
+      ]);
+      assert.deepStrictEqual(tool.kept, [{ type: 'closeTab', tab: 'E' }]);
+    }));
 });

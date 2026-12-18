@@ -131,18 +131,29 @@ export class InputSession {
     }
     const reverted = this.pending;
     const start = update.startState.selection.main;
+    const externalDuringComposition =
+      !update.changes.touchesRange(start.from, start.to) &&
+      update.transactions.some(
+        (each) =>
+          !each.isUserEvent('input.type') &&
+          each.changes.touchesRange(this.from, this.to),
+      );
     if (
       this.drift !== undefined &&
-      (this.drift.drifted ||
-        (!update.changes.touchesRange(start.from, start.to) &&
-          update.transactions.some(
-            (each) =>
-              !each.isUserEvent('input.type') &&
-              each.changes.touchesRange(this.from, this.to),
-          )))
+      (this.drift.drifted || externalDuringComposition)
     ) {
       this.drift.drifted = true;
-      this.drift.editorBase = update.changes.mapPos(this.drift.editorBase);
+      if (
+        this.pending !== undefined &&
+        this.appliedPending(update.changes, this.pending)
+      ) {
+        this.pending = undefined;
+      }
+      for (const each of update.transactions) {
+        if (!each.isUserEvent('input.type')) {
+          this.drift.editorBase = each.changes.mapPos(this.drift.editorBase, 1);
+        }
+      }
     } else if (!this.edited(update, context) || !this.holds(update.state)) {
       this.pending = undefined;
       this.reset(update.state, context);
@@ -177,8 +188,12 @@ export class InputSession {
       return;
     }
     const { main } = view.state.selection;
-    let from = this.inEditor(event.updateRangeStart);
-    let to = this.inEditor(event.updateRangeEnd);
+    const docLength = view.state.doc.length;
+    let from = Math.min(this.inEditor(event.updateRangeStart), docLength);
+    let to = Math.min(
+      Math.max(from, this.inEditor(event.updateRangeEnd)),
+      docLength,
+    );
     if (this.composing && this.drift === undefined) {
       this.drift = {
         contextBase: event.updateRangeStart,
@@ -187,8 +202,12 @@ export class InputSession {
       };
     }
     const deletes = to - from > event.text.length;
-    const expandedLeft = from === this.from && main.anchor < this.from;
-    const expandedRight = to === this.to && main.anchor > this.to;
+    const expandedLeft =
+      this.drift?.drifted !== true &&
+      from === this.from &&
+      main.anchor < this.from;
+    const expandedRight =
+      this.drift?.drifted !== true && to === this.to && main.anchor > this.to;
     if (expandedLeft) {
       from = main.anchor;
     } else if (expandedRight) {
@@ -205,8 +224,8 @@ export class InputSession {
           );
     if (differs === undefined) {
       const selection = EditorSelection.single(
-        this.inEditor(event.selectionStart),
-        this.inEditor(event.selectionEnd),
+        Math.min(this.inEditor(event.selectionStart), docLength),
+        Math.min(this.inEditor(event.selectionEnd), docLength),
       );
       if (
         selection.main.anchor !== main.anchor ||
@@ -246,13 +265,16 @@ export class InputSession {
               );
             })()
           : (() => {
-              const length = Math.max(
-                0,
-                this.to -
-                  this.from +
-                  change.insert.length -
-                  (change.to - change.from),
-              );
+              const length =
+                this.drift?.drifted === true
+                  ? context.text.length
+                  : Math.max(
+                      0,
+                      this.to -
+                        this.from +
+                        change.insert.length -
+                        (change.to - change.from),
+                    );
               return EditorSelection.single(
                 this.inEditor(event.selectionStart, length),
                 this.inEditor(event.selectionEnd, length),
@@ -327,6 +349,23 @@ export class InputSession {
     context.updateControlBounds(host.control());
   }
 
+  private appliedPending(
+    changes: InputUpdate['changes'],
+    pending: TextChange,
+  ): boolean {
+    let matched = false;
+    let count = 0;
+    changes.iterChanges((startA, endA, _fromB, _toB, insert) => {
+      count += 1;
+      matched =
+        count === 1 &&
+        startA === pending.from &&
+        endA === pending.to &&
+        pending.insert.eq(insert);
+    });
+    return matched;
+  }
+
   private edited(update: InputUpdate, context: TextContext): boolean {
     let off = 0;
     let within = true;
@@ -395,6 +434,7 @@ export class InputSession {
   }
 
   private reset(state: EditorState, context: TextContext): void {
+    this.drift = undefined;
     this.window(state);
     context.updateText(
       0,
@@ -451,11 +491,16 @@ export class InputSession {
     );
   }
 
-  private inEditor(at: number, length = this.to - this.from): number {
-    const within = Math.min(at, length);
+  private inEditor(at: number, length?: number): number {
+    const limit =
+      length ??
+      (this.drift?.drifted === true
+        ? (this.context?.text.length ?? this.to - this.from)
+        : this.to - this.from);
+    const within = Math.min(at, limit);
     const { drift } = this;
     return drift?.drifted === true
-      ? drift.editorBase + (within - drift.contextBase)
+      ? Math.max(0, drift.editorBase + (within - drift.contextBase))
       : within + this.from;
   }
 

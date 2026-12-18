@@ -17,8 +17,10 @@ export function ComparedPath({
       {old === changed ? (
         <PathTitle path={changed} file />
       ) : (
-        <span className="path-title">
-          <Words boxed={false}>{renamedPath(old, changed, undefined)}</Words>
+        <span className="column-name path-title">
+          <span className="path-name">
+            <Words boxed={false}>{renamedPath(old, changed, undefined)}</Words>
+          </span>
         </span>
       )}
       {notes.map((note, at) => (

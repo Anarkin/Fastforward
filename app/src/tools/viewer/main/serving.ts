@@ -61,10 +61,21 @@ async function isInsideViewedFiles(
   return isWithin(realCopies, realViewed);
 }
 
+const hasGitSegment = (relative: string): boolean =>
+  relative.split(path.sep).some((part) => part.toLowerCase() === '.git');
+
+export type VersionCopy =
+  | { readonly kind: 'file'; readonly file: string }
+  | { readonly kind: 'missing' | 'tooLarge' };
+
 export class Serving {
   constructor(
     private readonly tabs: () => readonly Tab[],
     private readonly copyOf: (tab: Tab) => string | undefined,
+    private readonly versionCopy: (
+      file: string,
+      rev: string,
+    ) => Promise<VersionCopy>,
     private readonly viewedFiles?: string,
   ) {}
 
@@ -81,7 +92,7 @@ export class Serving {
     if (viewer.version !== undefined && versionCopy === undefined) {
       return notFound();
     }
-    const source =
+    let source =
       asked.file === viewer.root ? (versionCopy ?? asked.file) : asked.file;
     if (isPdf(asked.file)) {
       return viewer.root === asked.file
@@ -98,14 +109,41 @@ export class Serving {
     if (
       !type ||
       !path.isAbsolute(asked.file) ||
-      !onSameVolume(asked.file, viewer.root) ||
-      (asked.file !== viewer.root &&
-        (!markdownFile.test(viewer.root) ||
-          (this.viewedFiles !== undefined &&
-            (await isInsideViewedFiles(this.viewedFiles, viewer.root))) ||
-          !(await shownBy(viewer.root, asked.file))))
+      !onSameVolume(asked.file, viewer.root)
     ) {
       return notFound();
+    }
+    if (asked.file !== viewer.root) {
+      if (
+        !markdownFile.test(viewer.root) ||
+        (this.viewedFiles !== undefined &&
+          (await isInsideViewedFiles(this.viewedFiles, viewer.root)))
+      ) {
+        return notFound();
+      }
+      if (viewer.version !== undefined) {
+        const resolved = path.resolve(asked.file);
+        const repoRoot = await imagesRootOf(viewer.version.file);
+        if (
+          !isWithin(repoRoot, resolved) ||
+          hasGitSegment(path.relative(repoRoot, resolved))
+        ) {
+          return notFound();
+        }
+        const imageCopy = await this.versionCopy(
+          resolved,
+          viewer.version.rev,
+        ).catch((): VersionCopy => ({ kind: 'missing' }));
+        if (imageCopy.kind === 'tooLarge') {
+          return new Response(null, { status: 413 });
+        }
+        if (imageCopy.kind !== 'file') {
+          return notFound();
+        }
+        source = imageCopy.file;
+      } else if (!(await shownBy(viewer.root, asked.file))) {
+        return notFound();
+      }
     }
     try {
       const stats = await fs.promises.stat(source);

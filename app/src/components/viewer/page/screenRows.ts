@@ -59,6 +59,18 @@ const unwrapped = { indent: 0, starts: [0], breaks: [], sizes: [] };
 
 export type ViewerRow = ScreenRow & { readonly opensText?: true };
 
+function replacementCount(text: string, from: number, to: number): number {
+  let count = 0;
+  for (
+    let at = text.indexOf('\ufffd', from);
+    at !== -1 && at < to;
+    at = text.indexOf('\ufffd', at + 1)
+  ) {
+    count += 1;
+  }
+  return count;
+}
+
 function rowsOf(
   row: TextRow,
   index: number,
@@ -72,11 +84,38 @@ function rowsOf(
     columns === undefined
       ? unwrapped
       : wrappingOf(row, columns, encoding, continued, widths);
+  let perReplacement = 0;
+  if (encoding === 'utf-8' && starts.length > 1 && text.includes('\ufffd')) {
+    const contentBytes = Math.max(
+      0,
+      row.end - row.start - (row.ending !== undefined ? 1 : 0),
+    );
+    const excess = Math.max(
+      0,
+      bytesOf(text, 0, text.length, encoding) - contentBytes,
+    );
+    if (excess > 0) {
+      const total = replacementCount(text, 0, text.length);
+      if (total > 0) {
+        perReplacement = Math.min(2, excess / total);
+      }
+    }
+  }
   let start = row.start;
   return starts.map((from, part) => {
     const to = starts[part + 1] ?? text.length;
     const last = part === starts.length - 1;
-    const end = last ? row.end : Math.min(row.end, start + (sizes[part] ?? 0));
+    const rawSize = sizes[part] ?? 0;
+    const step =
+      perReplacement > 0
+        ? Math.max(
+            to - from,
+            Math.round(
+              rawSize - replacementCount(text, from, to) * perReplacement,
+            ),
+          )
+        : rawSize;
+    const end = last ? row.end : Math.min(row.end, start + step);
     const shown: ViewerRow = {
       ...(part === 0 && row.opensText === true && { opensText: true }),
       start,

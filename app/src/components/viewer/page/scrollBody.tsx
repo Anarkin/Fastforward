@@ -75,6 +75,7 @@ export function ScrollBody({
   scrolling = defaultScrolling,
   autoFocus = true,
   focusName,
+  scrollKey,
   children,
 }: {
   thumb: Thumb | undefined;
@@ -102,6 +103,7 @@ export function ScrollBody({
   scrolling?: ScrollSettings;
   autoFocus?: boolean | undefined;
   focusName?: string | undefined;
+  scrollKey?: string | undefined;
   children: React.ReactNode;
 }) {
   const { fontSize } = zoom;
@@ -115,44 +117,11 @@ export function ScrollBody({
   const revealed = useRef(0);
   const leftBack = useRef(keptLeft);
   const leftSeen = useRef(0);
-  useLayoutEffect(() => {
-    const area = sideways.current;
-    if (area === null || leftBack.current === 0) {
-      return;
-    }
-    if (wrapped) {
-      leftBack.current = 0;
-    } else if (area.scrollWidth - area.clientWidth >= leftBack.current - 1) {
-      area.scrollLeft = leftBack.current;
-      leftBack.current = 0;
-    } else if (settled) {
-      leftBack.current = 0;
-    }
-  });
-  useLayoutEffect(() => {
-    const area = sideways.current;
-    if (
-      area === null ||
-      reveal === undefined ||
-      reveal.asked === revealed.current
-    ) {
-      return;
-    }
-    const x = reveal.column * advance.current;
-    const margin = revealColumns * advance.current;
-    if (
-      x < area.scrollLeft + margin ||
-      x > area.scrollLeft + area.clientWidth - margin * 2
-    ) {
-      area.scrollLeft = Math.max(0, x - margin);
-    }
-    if (
-      x >= area.scrollLeft &&
-      x + advance.current <= area.scrollLeft + area.clientWidth
-    ) {
-      revealed.current = reveal.asked;
-    }
-  });
+  const initialLeft = useEffectEvent(() => keptLeft);
+  const initialRevealed = useEffectEvent(() =>
+    Math.max(reveal?.asked ?? 0, jumps),
+  );
+  const lastScrollKey = useRef(scrollKey);
   const [track, setTrack] = useState(0);
   const [screen, setScreen] = useState(1);
   const wheel = useRef(0);
@@ -268,6 +237,61 @@ export function ScrollBody({
       across.current = undefined;
     };
   }, [failed]);
+
+  useLayoutEffect(() => {
+    if (lastScrollKey.current === scrollKey) {
+      return;
+    }
+    lastScrollKey.current = scrollKey;
+    revealed.current = initialRevealed();
+    leftBack.current = initialLeft();
+    leftSeen.current = 0;
+    wheel.current = 0;
+    partNow.current = 0;
+    glider.current?.reset();
+    across.current?.reset();
+    if (sideways.current !== null) {
+      sideways.current.scrollLeft = 0;
+    }
+  }, [scrollKey]);
+  useLayoutEffect(() => {
+    const area = sideways.current;
+    if (area === null || leftBack.current === 0) {
+      return;
+    }
+    if (wrapped) {
+      leftBack.current = 0;
+    } else if (area.scrollWidth - area.clientWidth >= leftBack.current - 1) {
+      area.scrollLeft = leftBack.current;
+      leftBack.current = 0;
+    } else if (settled) {
+      leftBack.current = 0;
+    }
+  });
+  useLayoutEffect(() => {
+    const area = sideways.current;
+    if (
+      area === null ||
+      reveal === undefined ||
+      reveal.asked === revealed.current
+    ) {
+      return;
+    }
+    const x = reveal.column * advance.current;
+    const margin = revealColumns * advance.current;
+    if (
+      x < area.scrollLeft + margin ||
+      x > area.scrollLeft + area.clientWidth - margin * 2
+    ) {
+      area.scrollLeft = Math.max(0, x - margin);
+    }
+    if (
+      x >= area.scrollLeft &&
+      x + advance.current <= area.scrollLeft + area.clientWidth
+    ) {
+      revealed.current = reveal.asked;
+    }
+  });
 
   useLayoutEffect(() => {
     const element = body.current;

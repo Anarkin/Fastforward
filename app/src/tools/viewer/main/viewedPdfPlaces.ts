@@ -10,32 +10,46 @@ export interface ViewedPdfPlacesAccess {
 
 const maxClosedPdfTabs = 64;
 
+interface PdfTab {
+  page: Page;
+  file: string;
+  version: string;
+  fingerprint?: string | undefined;
+}
+
 export class ViewedPdfPlaces {
-  private readonly pdfTabs = new Map<string, string>();
-  private readonly closedPdfTabs = new Map<string, string>();
+  private readonly pdfTabs = new Map<string, PdfTab>();
+  private readonly closedPdfTabs = new Map<string, PdfTab>();
 
   constructor(
     private readonly access: ViewedPdfPlacesAccess,
     private readonly pages: ViewerPages,
   ) {}
 
-  viewed(tab: string, file: string): void {
+  viewed(page: Page, tab: string, file: string, version: string): void {
     this.closedPdfTabs.delete(tab);
     if (isPdf(file)) {
-      this.pdfTabs.set(tab, file);
+      const existing = this.pdfTabs.get(tab);
+      const fingerprint =
+        existing !== undefined &&
+        existing.file === file &&
+        existing.version === version
+          ? existing.fingerprint
+          : undefined;
+      this.pdfTabs.set(tab, { page, file, version, fingerprint });
     } else {
       this.pdfTabs.delete(tab);
     }
   }
 
   closed(tab: string): void {
-    const file = this.pdfTabs.get(tab);
-    if (file === undefined) {
+    const entry = this.pdfTabs.get(tab);
+    if (entry === undefined) {
       return;
     }
     this.pdfTabs.delete(tab);
     this.closedPdfTabs.delete(tab);
-    this.closedPdfTabs.set(tab, file);
+    this.closedPdfTabs.set(tab, entry);
     while (this.closedPdfTabs.size > maxClosedPdfTabs) {
       const oldest = this.closedPdfTabs.keys().next().value;
       if (oldest === undefined) {
@@ -84,27 +98,30 @@ export class ViewedPdfPlaces {
   }
 
   async savePdfPlace(
-    _page: Page,
+    page: Page,
     {
       tab,
       fingerprint,
       place,
     }: Extract<ViewerToHost, { type: 'savePdfPlace' }>,
   ): Promise<void> {
-    const file =
+    const entry =
       typeof tab === 'string'
         ? (this.pdfTabs.get(tab) ?? this.closedPdfTabs.get(tab))
         : undefined;
     const checked = pdfPlaceOf(place);
     if (
-      file === undefined ||
+      entry === undefined ||
+      entry.page !== page ||
       !isPdfFingerprint(fingerprint) ||
-      checked === undefined
+      checked === undefined ||
+      (entry.fingerprint !== undefined && entry.fingerprint !== fingerprint)
     ) {
       return;
     }
+    entry.fingerprint = fingerprint;
     await this.access.pdfPlaces
-      .save(fingerprint, checked, file)
+      .save(fingerprint, checked, entry.file)
       .catch(() => undefined);
   }
 }

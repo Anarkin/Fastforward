@@ -488,7 +488,7 @@ export const strings = {
     contextMenu:
       'Show the menu of the marked items, the one clicked or selected, or the folder of the side',
     compareFiles:
-      'Compare the marked files, or the selected file of each side, in a git tab',
+      'Compare the marked files, or the selected file of each side, in a diff tab',
     editViewed: 'Edit the file being viewed in this tab',
     chooseVersion: 'Choose the version of the file to show, as git keeps them',
     compareVersions: 'Compare the version shown with the one before it',

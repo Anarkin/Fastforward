@@ -1,5 +1,6 @@
 import type { HighlighterCore } from 'shiki/core';
 import { INITIAL, type StateStack } from 'shiki/textmate';
+import { languageIds } from '../../../lib/page/languages';
 import { generationOf, grammars, loadLanguages, ready } from './grammars';
 import {
   lineColorer,
@@ -68,18 +69,32 @@ export function uncachedSources(
   ranges: Map<string, readonly SyntaxRange[]>,
   entire?: EntireColors,
 ): Pending[] {
-  const keys = sources.map(keyOf);
+  const resolved = sources.map((source) => {
+    const id = languageIds.get(source.language.toLowerCase());
+    return id === undefined
+      ? undefined
+      : id === source.language
+        ? source
+        : { ...source, language: id };
+  });
+  const keys = resolved.map((source) =>
+    source === undefined ? undefined : keyOf(source),
+  );
   const colored = (source: SyntaxSource, index: number, lines: LineRanges) => {
     apply(source, lines, ranges);
     if (source.entire && lines.length === source.lines.length) {
       entire?.(index, lines);
     }
   };
-  return sources.flatMap((source, index): Pending[] => {
-    if (source.lines.length === 0) {
+  return resolved.flatMap((source, index): Pending[] => {
+    const key = keys[index];
+    if (
+      source === undefined ||
+      key === undefined ||
+      source.lines.length === 0
+    ) {
       return [];
     }
-    const key = keys[index];
     const found = cached(key);
     if (found) {
       colored(source, index, found.ranges);
@@ -97,7 +112,8 @@ export function uncachedSources(
       }
     }
     const twin = source.twin;
-    const twinSource = twin && sources[twin.source];
+    const twinSource = twin && resolved[twin.source];
+    const twinKey = twin && keys[twin.source];
     return [
       {
         source,
@@ -106,9 +122,11 @@ export function uncachedSources(
         ...(prefix && { prefix }),
         ...(twin &&
           twin.source < index &&
-          twinSource?.language === source.language && {
+          twinSource !== undefined &&
+          twinKey !== undefined &&
+          twinSource.language === source.language && {
             twin: {
-              key: keys[twin.source],
+              key: twinKey,
               text: twinSource.lines,
               lines: twin.lines,
             },

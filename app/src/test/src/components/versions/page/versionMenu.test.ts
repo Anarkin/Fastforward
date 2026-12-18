@@ -187,4 +187,43 @@ suite('Version menu', () => {
       [false, false, true, true],
     );
   });
+
+  test('shows Uncommitted when on disk and newest commit deleted the file, and omits trailing separator when no commits exist', () => {
+    const goneOnly = {
+      versions: [
+        {
+          rev: a,
+          path: '/work/new.ts',
+          date: day,
+          subject: 'gone',
+          gone: true,
+        },
+      ],
+      staged: false,
+      onDisk: true,
+      changed: false,
+    };
+    assert.deepStrictEqual(
+      shown(versionMenu(goneOnly, a, 'YYYY-MM-DD', () => {})),
+      [
+        [strings.commits.uncommitted, false, false],
+        '-',
+        ['#aaaaaaa | 2026-11-17 | gone', true, true],
+      ],
+    );
+
+    const noCommits = {
+      versions: [],
+      staged: true,
+      onDisk: true,
+      changed: true,
+    };
+    assert.deepStrictEqual(
+      shown(versionMenu(noCommits, undefined, 'YYYY-MM-DD', () => {})),
+      [
+        [strings.commits.uncommitted, true, false],
+        [strings.versions.staged, false, false],
+      ],
+    );
+  });
 });

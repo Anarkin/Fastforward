@@ -3,7 +3,6 @@ import { suite, test } from 'vitest';
 import {
   revealFound,
   revealScroll,
-  dottedColumns,
   sidewaysRoom,
   sideArea,
   textColumn,
@@ -30,36 +29,6 @@ const drawnWidths: TextWidths = {
 };
 
 suite('Overflow', () => {
-  test('dots the spaces of an unwrapped line only in the columns in sight and two stretches of 128 columns either side, as a line of thousands of characters took the browser longer to dot whole than to show, and keeps those very columns until the ones in sight come within 64 of their end, so scrolling sideways draws the dots anew some 200 columns apart, each new set taking some 30 ms to draw for the rows in view, rather than twice every 128', () => {
-    const view = { scrolled: 720, width: 800, room: 5000 };
-    const first = dottedColumns(view, 8);
-    assert.deepStrictEqual(first, [-256, 512]);
-    assert.strictEqual(
-      dottedColumns({ ...view, scrolled: 724 }, 8, first),
-      first,
-    );
-    assert.strictEqual(
-      dottedColumns({ ...view, scrolled: 2776 }, 8, first),
-      first,
-    );
-    const further = dottedColumns({ ...view, scrolled: 2792 }, 8, first);
-    assert.deepStrictEqual(further, [0, 768]);
-    assert.strictEqual(
-      dottedColumns({ ...view, scrolled: 520 }, 8, further),
-      further,
-    );
-    assert.deepStrictEqual(
-      dottedColumns({ ...view, scrolled: 400 }, 8, further),
-      [-256, 512],
-    );
-    assert.deepStrictEqual(
-      dottedColumns({ ...view, scrolled: 0 }, 8),
-      [-256, 384],
-    );
-    assert.strictEqual(dottedColumns(undefined, 8, first), undefined);
-    assert.strictEqual(dottedColumns(view, 0, first), undefined);
-  });
-
   test('counts the columns before an index, a tab reaching the next stop of 4', () => {
     assert.strictEqual(textColumn('abc', 0), 0);
     assert.strictEqual(textColumn('abc', 2), 2);

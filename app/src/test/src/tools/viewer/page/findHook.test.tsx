@@ -305,4 +305,80 @@ suite('useViewerFind cached search jumps', () => {
       },
     );
   });
+
+  test('cancels awaitingFirst on manual step so later streaming match chunks do not override the selected match', async () => {
+    const posted: ViewerToHost[] = [];
+    const store = createViewerStore((message) => posted.push(message));
+    store.getState().receive({
+      type: 'show',
+      tab: '1',
+      file: 'C:\\work\\1.txt',
+    });
+    store.getState().receive({
+      type: 'viewing',
+      tab: '1',
+      size: 2_000,
+      version: '1',
+    });
+    store.getState().keepPlace('1', 500);
+
+    let latest: Probe | undefined;
+    await mounted(
+      <ViewerStore.Provider value={store}>
+        <FinderHarness
+          initialTab="1"
+          initialViewing={viewingOf('1', 2_000)}
+          onState={(probe) => {
+            latest = probe;
+          }}
+        />
+      </ViewerStore.Provider>,
+      () => {
+        assert.ok(latest !== undefined);
+        act(() => {
+          latest?.search.search('foo');
+        });
+        const findAsk = posted.findLast(
+          (message) => message.type === 'findText',
+        );
+        assert.ok(findAsk !== undefined && findAsk.type === 'findText');
+
+        act(() => {
+          store.getState().receive({
+            type: 'found',
+            tab: '1',
+            request: findAsk.request,
+            matches: [
+              { start: 10, end: 13 },
+              { start: 50, end: 53 },
+            ],
+            capped: false,
+            done: false,
+          });
+        });
+        act(() => {
+          latest?.search.step(1);
+        });
+        assert.deepStrictEqual(latest.find.current, { start: 50, end: 53 });
+        const jumpsAfterStep = latest.find.jump;
+
+        act(() => {
+          store.getState().receive({
+            type: 'found',
+            tab: '1',
+            request: findAsk.request,
+            matches: [
+              { start: 10, end: 13 },
+              { start: 50, end: 53 },
+              { start: 800, end: 803 },
+            ],
+            capped: false,
+            done: true,
+          });
+        });
+        assert.deepStrictEqual(latest.find.current, { start: 50, end: 53 });
+        assert.strictEqual(latest.find.jump, jumpsAfterStep);
+      },
+    );
+  });
 });

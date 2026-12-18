@@ -9,6 +9,7 @@ export const compareKeymap = {
   sideways: diffKeymap.sideways,
   wheelSideways: diffKeymap.wheelSideways,
   selectAll: diffKeymap.selectAll,
+  selectText: diffKeymap.selectText,
   wrap: diffKeymap.wrap,
   showWhitespace: diffKeymap.showWhitespace,
   language: diffKeymap.language,

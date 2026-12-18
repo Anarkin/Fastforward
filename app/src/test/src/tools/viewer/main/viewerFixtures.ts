@@ -13,6 +13,7 @@ import type { FileHistoryListed } from '../../../../../components/versions/share
 import { fakeShell } from '../../commander/main/fakeShell';
 import type { PatternSearch } from '../../../../../lib/main/patternSearch';
 import type { Reach } from '../../../../../lib/main/webReach';
+import type { FileTabSize } from '../../../../../lib/shared/tabSize';
 
 export class ViewerPage implements Page {
   readonly messages: ViewerToWebview[] = [];
@@ -56,6 +57,7 @@ export function viewer({
   const closed: string[] = [];
   const versions = new Map<string, string>();
   const histories = new Map<string, FileHistoryListed>();
+  const tabSizes = new Map<string, FileTabSize>();
   const comparedHistories: (readonly [string, string | undefined])[] = [];
   const clipboard: string[] = [];
   const copying: { until: Promise<void> | undefined } = { until: undefined };
@@ -73,9 +75,10 @@ export function viewer({
     codePage: codePage ?? (() => Promise.resolve('windows-1250')),
     fileTabSize: (file) =>
       Promise.resolve(
-        file.endsWith('.go')
-          ? { size: 8, key: 'tab_width' as const, file: '.editorconfig' }
-          : undefined,
+        tabSizes.get(file) ??
+          (file.endsWith('.go')
+            ? { size: 8, key: 'tab_width' as const, file: '.editorconfig' }
+            : undefined),
       ),
     watch: (file, changed) => {
       const watch = { file, changed };
@@ -153,6 +156,7 @@ export function viewer({
     closed,
     versions,
     histories,
+    tabSizes,
     comparedHistories,
     versionsSet,
     tabsOpened,

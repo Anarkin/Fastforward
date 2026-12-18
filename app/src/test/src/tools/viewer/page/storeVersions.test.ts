@@ -73,4 +73,38 @@ suite('Viewer store versions', () => {
     store.getState().refresh();
     assert.deepStrictEqual(posted, [{ type: 'refresh', tab: '1' }]);
   });
+
+  test('clears stored versions when an empty versions list arrives and flushes pending PDF place on keepTabs and releaseTab', () => {
+    const { posted, store } = viewerStore();
+    const { receive, keepPdfPlace, keepTabs, releaseTab } = store.getState();
+    receive({ type: 'show', tab: '1', file: '/work/book.pdf' });
+    receive({ type: 'viewing', tab: '1', size: 100, version: 'v1' });
+    receive({ type: 'versions', tab: '1', ...listed });
+    assert.deepStrictEqual(store.getState().tabs.get('1')?.versions, listed);
+
+    receive({
+      type: 'versions',
+      tab: '1',
+      versions: [],
+      staged: false,
+      changed: false,
+      onDisk: true,
+    });
+    assert.strictEqual(store.getState().tabs.get('1')?.versions, undefined);
+
+    const place = { page: 5, left: 0, top: 10 };
+    keepPdfPlace('1', 'ab12', place);
+    keepTabs();
+    assert.deepStrictEqual(posted, [
+      { type: 'savePdfPlace', tab: '1', fingerprint: 'ab12', place },
+    ]);
+
+    posted.length = 0;
+    const nextPlace = { page: 8, left: 0, top: 20 };
+    keepPdfPlace('1', 'ab12', nextPlace);
+    releaseTab('1');
+    assert.deepStrictEqual(posted, [
+      { type: 'savePdfPlace', tab: '1', fingerprint: 'ab12', place: nextPlace },
+    ]);
+  });
 });

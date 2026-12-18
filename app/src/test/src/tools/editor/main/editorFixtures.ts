@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import type { RecoveryCopies } from '../../../../../lib/main/recoveryCopies';
+import type { EditingAccess } from '../../../../../tools/editor/main/editingAccess';
 import { EditorTool } from '../../../../../tools/editor/main/tool';
 import { fakeShell } from '../../commander/main/fakeShell';
 import { EditorPage } from './editingFixtures';
@@ -9,11 +10,13 @@ export function editor({
   recovery,
   saveFolder = path.resolve('/saves'),
   now,
+  textDefaults,
 }: {
   readonly viewedCopies?: readonly string[];
   readonly recovery?: RecoveryCopies;
   readonly saveFolder?: string;
   readonly now?: Date;
+  readonly textDefaults?: EditingAccess['textDefaults'];
 } = {}) {
   const closing = { now: false };
   const saved: string[] = [];
@@ -52,6 +55,7 @@ export function editor({
       events.push(`closed:${file}`);
     },
     ...(recovery !== undefined && { recovery }),
+    ...(textDefaults !== undefined && { editorDefaults: textDefaults }),
     saveFolder: () => saveFolder,
     ...(now !== undefined && { now: () => now }),
   });

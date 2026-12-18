@@ -99,10 +99,11 @@ export function wordAt(
   char: number,
 ): TextSelection {
   const text = row.text.slice(0, textEnd(row.text));
-  const word = wordAround(text, char);
+  const at = Math.max(0, Math.min(text.length, char));
+  const word = wordAround(text, at);
   const from =
     word?.start ??
-    (char >= text.length ? clusterBreak(text, text.length, false) : char);
+    (at >= text.length ? clusterBreak(text, text.length, false) : at);
   const to =
     word?.end ?? (from < text.length ? clusterBreak(text, from, true) : from);
   return {
@@ -204,13 +205,17 @@ export function keptOnShow(
   kept: KeptText | undefined,
   rows: readonly TextLine[],
   partial: boolean,
+  textOf: (
+    selection: TextSelection,
+    rows: readonly TextLine[],
+  ) => string = selectedText,
 ): { readonly settled: boolean; readonly restored: KeptText | undefined } {
   return {
     settled: rows.length > 0,
     restored:
       kept !== undefined &&
       rows.length > 0 &&
-      (partial || selectedText(kept.selection, rows) === kept.text)
+      (partial || textOf(kept.selection, rows) === kept.text)
         ? kept
         : undefined,
   };
@@ -248,7 +253,7 @@ export function keptText(
   }
   return onward
     ? kept.text + between
-    : kept.text.slice(0, kept.text.length - between.length);
+    : kept.text.slice(0, Math.max(0, kept.text.length - between.length));
 }
 
 export interface Gripped<Place> {

@@ -279,7 +279,6 @@ export function DiffView({
       keptSideways,
       setSideways,
       charWidth,
-      scale,
       scrolling,
       widest,
       padding,
@@ -364,11 +363,24 @@ export function DiffView({
     header,
     toggle,
   };
-  const renderRow = (row: DiffRow, index: number, top: number) => (
+  const renderRow = (row: DiffRow, _index: number, top: number) => (
     <DiffRowShown row={row} top={top} parts={rowParts} />
   );
 
-  const rowInputs = [error, rows, files, whole, origin, split, virtualizer];
+  const rowInputs = [
+    error,
+    rows,
+    files,
+    whole,
+    origin,
+    split,
+    virtualizer,
+    wholePaths,
+    root,
+    note,
+    readAs,
+    onPlace,
+  ];
   const items = virtualizer.getVirtualItems();
   useLayoutEffect(() => {
     shownRow.current = items[0]?.index ?? 0;
@@ -403,7 +415,7 @@ export function DiffView({
     copiesOf,
     placeOf: (index) => placed[index],
     sideways: scrolledNow,
-    chosen: (chosen) => setCopy(marking ? chosen : undefined),
+    chosen: setCopy,
     kept: () => placeNow()?.selected,
     keep: (selected) => onPlace({ selected }),
     sized: resizeRow,

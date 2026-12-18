@@ -122,6 +122,7 @@ const componentDoors: Readonly<Record<string, readonly string[]>> = {
     'components/viewer/page/pagedTypes.ts',
     'components/viewer/page/rowLooks.ts',
     'components/viewer/page/textColors.ts',
+    'components/viewer/page/textSideways.ts',
     'components/viewer/shared/protocol.ts',
   ],
 };

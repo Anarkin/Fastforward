@@ -177,14 +177,29 @@ export function createDiffStore(
           tabs.settled(leaving, get().tab);
         }
       },
-      loadTexts: (requests) => post({ type: 'loadTexts', requests }),
-      chooseVersion: (side, rev) =>
-        post({
-          type: 'chooseVersion',
-          side,
-          ...(rev !== undefined && { rev }),
-        }),
-      refresh: () => post({ type: 'refresh' }),
+      loadTexts: (requests) => {
+        const { tab } = get();
+        if (tab !== undefined) {
+          post({ type: 'loadTexts', tab, requests });
+        }
+      },
+      chooseVersion: (side, rev) => {
+        const { tab } = get();
+        if (tab !== undefined) {
+          post({
+            type: 'chooseVersion',
+            tab,
+            side,
+            ...(rev !== undefined && { rev }),
+          });
+        }
+      },
+      refresh: () => {
+        const { tab } = get();
+        if (tab !== undefined) {
+          post({ type: 'refresh', tab });
+        }
+      },
       focusOf: (tab) => get().focuses.get(tab),
       keepFocus: (tab, focus) =>
         set((state) => ({ focuses: withRecent(state.focuses, tab, focus) })),

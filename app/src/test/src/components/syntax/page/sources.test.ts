@@ -352,4 +352,38 @@ suite('Syntax', () => {
       stop();
     }
   });
+
+  test('normalizes aliased language IDs and skips unknown languages without aborting sibling sources', async () => {
+    await loadLanguages(['typescript']);
+    const ranges = new Map<string, readonly SyntaxRange[]>();
+    const failed: unknown[] = [];
+    let done = false;
+    const slices: (() => void)[] = [];
+    startColoring(
+      [
+        { language: 'no-such-lang', lines: ['ignored'], keys: ['0:0'] },
+        { language: 'TS', lines: ['const aliasOk = 1;'], keys: ['1:0'] },
+      ],
+      ranges,
+      () => undefined,
+      (slice) => slices.push(slice),
+      undefined,
+      (error) => failed.push(error),
+      () => {
+        done = true;
+      },
+    );
+    while (slices.length > 0) {
+      slices.shift()?.();
+    }
+    assert.deepStrictEqual(failed, []);
+    assert.strictEqual(done, true);
+    assert.strictEqual(ranges.has('0:0'), false);
+    assert.strictEqual(
+      ranges
+        .get('1:0')
+        ?.some(({ start, kind }) => start === 0 && kind === 'keyword'),
+      true,
+    );
+  });
 });

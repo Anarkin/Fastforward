@@ -2,12 +2,6 @@ import { wheeled, type Modifiers } from '../../../lib/shared/keymap';
 import { diffKeymap } from './keymap';
 import { sidewaysColumns } from '../../../lib/page/scrollSettings';
 import { snappedLeft } from '../../../lib/page/columnScroll';
-import { snapOffset } from '../../../lib/page/devicePixels';
-
-export function codeShift(by: number, scale: number): string {
-  const snapped = by + snapOffset(by, scale);
-  return `translateX(${snapped === 0 ? 0 : -snapped}px)`;
-}
 
 export const wheelsSideways = (event: Modifiers): boolean =>
   wheeled(diffKeymap.wheelSideways, event) === true;

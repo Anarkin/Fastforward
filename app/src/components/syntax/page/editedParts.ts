@@ -27,7 +27,10 @@ export function partsAfter(
   for (const [index, ranges] of partLines(part).entries()) {
     let line: number | undefined = part.from + index;
     for (const edit of edits) {
-      line = line === undefined ? undefined : lineAfter(line, edit);
+      line = lineAfter(line, edit);
+      if (line === undefined) {
+        break;
+      }
     }
     if (line === undefined) {
       continue;

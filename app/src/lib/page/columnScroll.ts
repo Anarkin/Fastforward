@@ -26,6 +26,7 @@ type SidewaysWheel = WheelEvent & {
 
 export interface ColumnFollower extends HeldScroller {
   readonly scrollTo: (left: number, glides: boolean) => void;
+  readonly reset: () => void;
   readonly stop: () => void;
 }
 
@@ -152,14 +153,21 @@ export function followColumns(
   };
   setColumnScroller(element, { dragTo, dragEnd: letGo, stepBy });
   setWheeled(element, 'columns', onWheel);
+  const reset = () => {
+    rest.cancel();
+    held = false;
+    pending = 0;
+    swiped = 0;
+    settle();
+  };
   return {
     scrollTo: moveTo,
     dragTo,
     dragEnd: letGo,
     stepBy,
+    reset,
     stop: () => {
-      rest.cancel();
-      settle();
+      reset();
       element.removeEventListener('wheel', onWheel);
       setColumnScroller(element, undefined);
       setWheeled(element, 'columns', undefined);

@@ -19,7 +19,7 @@ import {
 } from '../../../shell/main/toolContract';
 import { comparedNames, type GitRun } from './compare';
 import type { CopyOf } from './readableSides';
-import { decodedSides } from './decodedSides';
+import { DecodedCopies, decodedSides } from './decodedSides';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import { withChosen } from './versionChoice';
 import type { FileHistoryListed } from '../../../components/versions/shared/versions';
@@ -55,6 +55,7 @@ export class DiffTool implements Tool {
   readonly viewVersion = viewVersion;
   private shell: ShellAccess = unattachedShell;
   private readonly comparisons: Comparisons;
+  private readonly copies: DecodedCopies;
   private readonly images: ComparedImages;
   private readonly showing = new Map<
     Page,
@@ -66,6 +67,7 @@ export class DiffTool implements Tool {
 
   constructor(private readonly access: DiffAccess) {
     this.lastSettings = this.settings;
+    this.copies = new DecodedCopies(access.decodedCopies);
     this.comparisons = new Comparisons(
       access.log,
       access.run,
@@ -74,6 +76,15 @@ export class DiffTool implements Tool {
       (file, rev) => access.versionCopy(file, rev),
       (file) => access.fileHistory(file),
       (read) => decodedSides(read, access.decodedCopies, access.codePage),
+      {
+        onDecoded: (tab, readable, decoded, mode) => {
+          if (mode === 'discard') {
+            this.copies.discard(readable, decoded);
+          } else {
+            this.copies.track(tab, readable, decoded, mode === 'replace');
+          }
+        },
+      },
     );
     this.images = new ComparedImages(
       access.log,
@@ -118,6 +129,7 @@ export class DiffTool implements Tool {
     if (this.comparisons.shown.get(page)?.tab !== tab.id) {
       this.comparisons.stop(page);
     }
+    this.copies.open(tab.id);
     const token = ++this.nextToken;
     this.showing.set(page, { tab: tab.id, token });
     postTool.diff(page, { type: 'show', tab: tab.id, settings: this.settings });
@@ -155,6 +167,7 @@ export class DiffTool implements Tool {
 
   closed(page: Page, tab: Tab): void {
     postTool.diff(page, { type: 'closed', tab: tab.id });
+    this.copies.release(tab.id);
     if (tab.compare !== undefined) {
       this.access.closed?.(tab.compare.old);
       this.access.closed?.(tab.compare.new);
@@ -182,10 +195,10 @@ export class DiffTool implements Tool {
     const { userSettings } = this.access;
     switch (message.type) {
       case 'loadTexts':
-        await this.comparisons.sendTexts(page, message.requests);
+        await this.comparisons.sendTexts(page, message.tab, message.requests);
         return;
       case 'refresh':
-        await this.comparisons.refresh(page);
+        await this.comparisons.refresh(page, message.tab);
         return;
       case 'setShowEntireFile':
         this.lastSettings = { ...this.settings, showEntireFile: message.show };
@@ -208,7 +221,7 @@ export class DiffTool implements Tool {
         await this.broadcastSettings(false);
         return;
       case 'chooseVersion':
-        await this.chooseVersion(page, message.side, message.rev);
+        await this.chooseVersion(page, message.tab, message.side, message.rev);
         return;
       default:
         message satisfies never;
@@ -246,13 +259,16 @@ export class DiffTool implements Tool {
 
   private async chooseVersion(
     page: Page,
+    tab: string,
     side: ComparedSide,
     rev: string | undefined,
   ): Promise<void> {
     const comparing = this.comparisons.shown.get(page);
-    const next =
-      comparing && withChosen(comparing.compared, side, rev, comparing.listed);
-    if (comparing === undefined || next === undefined) {
+    if (comparing === undefined || comparing.tab !== tab) {
+      return;
+    }
+    const next = withChosen(comparing.compared, side, rev, comparing.listed);
+    if (next === undefined) {
       return;
     }
     this.shell.setCompare(comparing.tab, next);
@@ -316,6 +332,7 @@ export class DiffTool implements Tool {
     for (const page of this.comparisons.shown.keys()) {
       this.comparisons.stop(page);
     }
+    this.copies.clear();
   }
 
   image(url: URL): Promise<Response> {

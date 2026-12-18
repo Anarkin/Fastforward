@@ -107,23 +107,67 @@ export function keepColoredLines(
 
 const shownColors = new WeakMap<EditorSurface, Colors>();
 
+const maxReconnects = 3;
+
+function utf8Length(text: string): number {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) {
+      bytes += 1;
+    } else if (code < 0x800) {
+      bytes += 2;
+    } else if (
+      code >= 0xd800 &&
+      code <= 0xdbff &&
+      i + 1 < text.length &&
+      text.charCodeAt(i + 1) >= 0xdc00 &&
+      text.charCodeAt(i + 1) <= 0xdfff
+    ) {
+      bytes += 4;
+      i += 1;
+    } else {
+      bytes += 3;
+    }
+  }
+  return bytes;
+}
+
+function docUtf8Bytes(doc: Text): number {
+  let bytes = Math.max(0, doc.lines - 1);
+  for (let line = 1; line <= doc.lines; line++) {
+    bytes += utf8Length(doc.line(line).text);
+  }
+  return bytes;
+}
+
 class Colors implements SurfacePart {
   private lines: ColoredLines;
-  private readonly session: EditedColors;
+  private session: EditedColors = uncolored;
+  private active = false;
+  private unsupported = false;
+  private destroyed = false;
+  private attempt = 0;
+  private reconnects = 0;
+  private docBytes: number;
   colored = 0;
 
   constructor(
     private readonly view: EditorSurface,
-    colorer: Colorer,
+    private readonly getColorer: () => Colorer,
     private readonly language: string,
-    limit: number,
+    private readonly limit: number,
   ) {
     const { doc } = view.state;
+    this.docBytes = docUtf8Bytes(doc);
     this.lines =
-      coloredLinesOf(doc, language) ??
-      Array.from({ length: doc.lines }, () => undefined);
-    this.session =
-      doc.length > limit ? uncolored : this.coloring(view, colorer, language);
+      this.docBytes > limit
+        ? Array.from({ length: doc.lines }, () => undefined)
+        : (coloredLinesOf(doc, language) ??
+          Array.from({ length: doc.lines }, () => undefined));
+    if (this.docBytes <= limit) {
+      this.start(getColorer());
+    }
     shownColors.set(view, this);
   }
 
@@ -131,19 +175,35 @@ class Colors implements SurfacePart {
     return this.lines[line - 1];
   }
 
-  private coloring(
-    view: EditorSurface,
-    colorer: Colorer,
-    language: string,
-  ): EditedColors {
+  private start(colorer: Colorer): void {
+    const { view, language } = this;
     const { doc } = view.state;
-    return colorer.colorEdited(
+    const current = ++this.attempt;
+    this.active = true;
+    const made = colorer.colorEdited(
       language,
       linesOf(doc, 0, doc.lines - 1),
       (part) => {
-        if (part === undefined) {
+        if (this.destroyed || this.attempt !== current) {
           return;
         }
+        if (part === undefined) {
+          this.active = false;
+          this.session = uncolored;
+          const nextColorer = this.getColorer();
+          if (
+            nextColorer !== colorer &&
+            this.reconnects < maxReconnects &&
+            this.docBytes <= this.limit
+          ) {
+            this.reconnects += 1;
+            this.start(nextColorer);
+          } else {
+            this.unsupported = true;
+          }
+          return;
+        }
+        this.reconnects = 0;
         const lines = partLines(part);
         lines.forEach((ranges, index) => {
           this.lines[part.from + index] = ranges;
@@ -156,11 +216,29 @@ class Colors implements SurfacePart {
         }
       },
     );
+    if (this.attempt === current && this.active) {
+      this.session = made;
+    }
+  }
+
+  private stopSession(): void {
+    this.attempt += 1;
+    this.session.stop();
+    this.session = uncolored;
+    this.active = false;
   }
 
   update(update: SurfaceUpdate): void {
     const edit = update.docChanged ? lineEdit(update) : undefined;
     if (edit !== undefined) {
+      update.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+        const removed = update.startState.doc.sliceString(fromA, toA);
+        const added = inserted.toString();
+        this.docBytes += utf8Length(added) - utf8Length(removed);
+      });
+      if (this.docBytes < 0) {
+        this.docBytes = docUtf8Bytes(update.state.doc);
+      }
       this.lines = replacedIn(
         this.lines,
         edit.from,
@@ -169,13 +247,29 @@ class Colors implements SurfacePart {
           at < edit.removed ? this.lines[edit.from + at] : undefined,
         ),
       );
+      if (this.docBytes > this.limit) {
+        if (this.active) {
+          this.stopSession();
+        }
+        this.lines.fill(undefined);
+        return;
+      }
+      if (!this.active) {
+        if (!this.unsupported) {
+          this.start(this.getColorer());
+        }
+        return;
+      }
       this.session.edit(edit.from, edit.removed, edit.lines);
     }
   }
 
   destroy(): void {
-    this.session.stop();
-    keepColoredLines(this.view.state.doc, this.language, this.lines);
+    this.destroyed = true;
+    this.stopSession();
+    if (this.docBytes <= this.limit) {
+      keepColoredLines(this.view.state.doc, this.language, this.lines);
+    }
     if (shownColors.get(this.view) === this) {
       shownColors.delete(this.view);
     }
@@ -206,5 +300,5 @@ export function syntaxColors(
 ): Extension {
   return language === undefined
     ? []
-    : surfacePlugin((view) => new Colors(view, colorer(), language, limit));
+    : surfacePlugin((view) => new Colors(view, colorer, language, limit));
 }

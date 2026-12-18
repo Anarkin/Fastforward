@@ -42,14 +42,14 @@ export function versionMenu(
   dateFormat: string,
   choose: (rev: string | undefined) => void,
 ): ContextMenuItem[] {
-  const { versions, staged, changed, onDisk } = listed;
+  const { versions, staged, onDisk } = listed;
   const diskRev = onDiskAs(listed);
   const blank = [
     { hash: shortHash('0'.repeat(40)) },
     formatDate(0, dateFormat),
   ];
   const local: ContextMenuItem[] = [
-    ...(onDisk && changed
+    ...(onDisk && diskRev === undefined
       ? [
           {
             label: strings.commits.uncommitted,
@@ -85,5 +85,7 @@ export function versionMenu(
   );
   return local.length === 0
     ? commits
-    : [...local, { separator: true }, ...commits];
+    : commits.length === 0
+      ? local
+      : [...local, { separator: true }, ...commits];
 }

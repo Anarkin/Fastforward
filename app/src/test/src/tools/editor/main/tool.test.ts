@@ -337,4 +337,63 @@ suite('Editor tool', () => {
     assert.deepStrictEqual(watched, [first]);
     assert.strictEqual(Object.keys(copies()).length, 1);
   });
+
+  test('opens the viewer at byte 0 when viewEdited is sent for an errored binary file', async () => {
+    const binary = path.join(opened, 'blob.bin');
+    fs.writeFileSync(binary, Buffer.from([0x00, 0x01, 0x02]));
+    const { tool, page, tabs, viewed } = editor();
+    const tab: Tab = { id: '9', tool: 'editor', root: binary };
+    tabs.push(tab);
+    await tool.show(page, tab);
+    assert.notStrictEqual(page.last('editing')?.error, undefined);
+
+    await tool.receive(page, { type: 'viewEdited', tab: '9', at: 0 });
+    assert.deepStrictEqual(viewed, [[binary, { byte: 0 }]]);
+  });
+
+  test('re-reads text defaults, refreshes new-file encodings, and re-posts editing on reloadSettings', async () => {
+    const config = path.join(opened, '.editorconfig');
+    const fresh = path.join(opened, 'fresh.txt');
+    let indent = '  ';
+    let charset: 'utf-8' | 'utf-16le' = 'utf-8';
+    const { tool, page, tabs } = editor({
+      textDefaults: () =>
+        Promise.resolve({
+          ending: 'lf',
+          encoding: charset,
+          bom: false,
+          indent,
+          indentFile: config,
+          fallbackIndent: '  ',
+          charsets: [{ kind: 'editorConfig', encoding: charset, file: config }],
+        }),
+    });
+    const tab: Tab = { id: '10', tool: 'editor', root: fresh };
+    tabs.push(tab);
+    await tool.show(page, tab);
+    await tool.receive(page, { type: 'readEdited', tab: '10' });
+    await settled();
+    assert.strictEqual(page.last('editedText')?.shown.indent, '  ');
+    assert.strictEqual(
+      page
+        .last('editing')
+        ?.encodingSources?.some((each) => each.encoding === 'utf-8'),
+      true,
+    );
+
+    indent = '      ';
+    charset = 'utf-16le';
+    tool.reloadSettings();
+    await waitFor(
+      () =>
+        page
+          .last('editing')
+          ?.encodingSources?.some((each) => each.encoding === 'utf-16le') ===
+        true,
+      'updated encoding sources posted after reloadSettings',
+    );
+    await tool.receive(page, { type: 'readEdited', tab: '10' });
+    await settled();
+    assert.strictEqual(page.last('editedText')?.shown.indent, '      ');
+  });
 });

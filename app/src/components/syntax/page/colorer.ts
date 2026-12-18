@@ -115,6 +115,7 @@ export function colorerOf(port: SyntaxPort, onFatal?: () => void): Colorer {
       const job = (jobs += 1);
       let seen = 0;
       let unseen: LineEdit[] = [];
+      let stopped = false;
       waiting.set(job, (message) => {
         if (message.type !== 'code') {
           return;
@@ -123,6 +124,9 @@ export function colorerOf(port: SyntaxPort, onFatal?: () => void): Colorer {
         unseen = unseen.slice(edits - seen);
         seen = edits;
         if (part === undefined) {
+          stopped = true;
+          unseen = [];
+          waiting.delete(job);
           colored(undefined);
           return;
         }
@@ -133,10 +137,15 @@ export function colorerOf(port: SyntaxPort, onFatal?: () => void): Colorer {
       port.post({ type: 'openLines', job, language, lines });
       return {
         edit: (from, removed, edited) => {
+          if (dead || stopped) {
+            return;
+          }
           unseen.push({ from, removed, added: edited.length });
           port.post({ type: 'editLines', job, from, removed, lines: edited });
         },
         stop: () => {
+          stopped = true;
+          unseen = [];
           if (waiting.delete(job)) {
             port.post({ type: 'stop', job });
           }
@@ -153,6 +162,11 @@ export function colorerOf(port: SyntaxPort, onFatal?: () => void): Colorer {
           colored(message.ranges, message.generations);
         } else if (message.type === 'entire') {
           entire?.(message.source, message.part, message.generation);
+        } else if (
+          message.type === 'done' ||
+          (message.type === 'code' && message.part === undefined)
+        ) {
+          waiting.delete(job);
         }
       });
       port.post({
@@ -162,8 +176,9 @@ export function colorerOf(port: SyntaxPort, onFatal?: () => void): Colorer {
         ...(background === true && { background }),
       });
       return () => {
-        waiting.delete(job);
-        port.post({ type: 'stop', job });
+        if (waiting.delete(job)) {
+          port.post({ type: 'stop', job });
+        }
       };
     },
     colorParts,
@@ -221,6 +236,9 @@ export function workerPort(
       worker.addEventListener('error', (event) => {
         failed(event.error ?? new Error(event.message));
         event.preventDefault();
+      });
+      worker.addEventListener('messageerror', () => {
+        failed(new Error('Syntax worker message could not be deserialized'));
       });
     },
     close: () => worker.terminate?.(),

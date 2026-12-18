@@ -61,7 +61,7 @@ export interface ViewerActions {
   readonly readWholeText: (
     tab: string,
     encoding: TextEncoding,
-    onText: (text: string) => void,
+    onText: (text: string, lineStarts?: readonly number[]) => void,
   ) => () => void;
   readonly readPdfPlace: (
     tab: string,

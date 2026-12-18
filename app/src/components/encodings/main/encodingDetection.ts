@@ -79,7 +79,7 @@ export function looksBinary(bytes: Buffer): boolean {
   return bytes.subarray(0, binaryCheckBytes).includes(0);
 }
 
-const utf8CheckBytes = 64 * 1024;
+export const utf8CheckBytes = 64 * 1024;
 
 export async function firstBytes(file: string): Promise<Buffer> {
   return readingFile(file, (read) => read(0, utf8CheckBytes));

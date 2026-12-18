@@ -526,4 +526,65 @@ suite('Viewer tool', () => {
     await send({ type: 'refresh', tab: '3' });
     assert.strictEqual(page.of('viewing').at(-1)?.size, 12);
   });
+
+  test('refreshes tabSize and versions on working-tree refresh and clears stale versions when Git history disappears', async () => {
+    const notes = path.join(opened, 'notes.txt');
+    const config = path.join(opened, '.editorconfig');
+    fs.writeFileSync(notes, 'hello');
+    const commitHash = 'b'.repeat(40);
+    const { tool, page, send, tabs, histories, tabSizes } = viewer();
+    tabSizes.set(notes, { size: 2, key: 'tab_width', file: config });
+    histories.set(notes, {
+      versions: [
+        {
+          rev: commitHash,
+          path: notes,
+          date: 1000,
+          subject: 'init',
+          gone: false,
+        },
+      ],
+      staged: false,
+      changed: false,
+    });
+    const working: Tab = { id: '3', tool: 'viewer', root: notes };
+    tabs.push(working);
+    await tool.show(page, working);
+    assert.strictEqual(page.of('tabSize').at(-1)?.tabSize?.size, 2);
+    assert.strictEqual(page.of('versions').at(-1)?.versions.length, 1);
+
+    tabSizes.set(notes, { size: 8, key: 'tab_width', file: config });
+    histories.delete(notes);
+    await send({ type: 'refresh', tab: '3' });
+    assert.strictEqual(page.of('tabSize').at(-1)?.tabSize?.size, 8);
+    assert.deepStrictEqual(page.of('versions').at(-1)?.versions, []);
+  });
+
+  test('uses the current file path for editTabSizeSource on renamed versions and clears pending starts on quit', async () => {
+    const current = path.join(opened, 'new.txt');
+    const renamed = path.join(opened, 'old.txt');
+    const copy = path.join(opened, 'copy.txt');
+    const config = path.join(opened, '.editorconfig');
+    fs.writeFileSync(current, 'now');
+    fs.writeFileSync(copy, 'then');
+    const renamedHash = 'c'.repeat(40);
+    const { tool, page, send, tabs, versions, tabSizes, edited } = viewer();
+    versions.set(`${renamedHash} ${renamed}`, copy);
+    tabSizes.set(current, { size: 4, key: 'tab_width', file: config });
+    const tab: Tab = {
+      id: '3',
+      tool: 'viewer',
+      root: renamed,
+      version: { rev: renamedHash, file: current },
+    };
+    tabs.push(tab);
+    await tool.show(page, tab);
+    await send({ type: 'editTabSizeSource', tab: '3' });
+    assert.deepStrictEqual(edited, [{ file: config, at: { byte: 0 } }]);
+
+    await tool.viewEdited(page, current, { byte: 2 });
+    tool.quit();
+    await tool.show(page, { id: '4', tool: 'viewer', root: current });
+    assert.strictEqual(page.of('show').at(-1)?.at, undefined);
+  });
 });

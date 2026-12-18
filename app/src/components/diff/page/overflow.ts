@@ -52,29 +52,6 @@ export interface Sideways {
   readonly padding?: number;
 }
 
-const dotStretch = 128;
-const dotStretches = 2;
-const dotsLeft = dotStretch / 2;
-
-export function dottedColumns(
-  view: Sideways | undefined,
-  charWidth: number,
-  last?: readonly [number, number],
-): readonly [number, number] | undefined {
-  if (view === undefined || !(charWidth > 0)) {
-    return undefined;
-  }
-  const first = view.scrolled / charWidth;
-  const end = (view.scrolled + view.width) / charWidth;
-  if (last && first - dotsLeft >= last[0] && end + dotsLeft <= last[1]) {
-    return last;
-  }
-  return [
-    (Math.floor(first / dotStretch) - dotStretches) * dotStretch,
-    (Math.ceil(end / dotStretch) + dotStretches) * dotStretch,
-  ];
-}
-
 export function sidewaysRoom(
   columns: number,
   charWidth: number,

@@ -65,8 +65,8 @@ suite('Diff tool comparing two files', () => {
     comparesIn(opened.page).at(-1);
   const toDiff = (message: DiffToHost) =>
     opened.connection.receive({ type: 'tool', tool: 'diff', message });
-  const choose = (side: 'old' | 'new', rev?: string) =>
-    toDiff({ type: 'chooseVersion', side, ...(rev && { rev }) });
+  const choose = (tab: string, side: 'old' | 'new', rev?: string) =>
+    toDiff({ type: 'chooseVersion', tab, side, ...(rev && { rev }) });
   const imageOf = (tab: string, name: string, id: string, disk = false) =>
     diffOf(opened.view).image(
       new URL(
@@ -129,13 +129,13 @@ suite('Diff tool comparing two files', () => {
     );
 
     const comparedSoFar = comparesIn(opened.page).length;
-    await toDiff({ type: 'refresh' });
+    await toDiff({ type: 'refresh', tab: '9' });
     assert.strictEqual(comparesIn(opened.page).length, comparedSoFar + 1);
     assert.ok(linesOf(lastCompare()).includes('added at the end'));
 
     await opened.connection.receive({ type: 'selectTab', tab: '1' });
     assert.strictEqual(diffSent(opened.page).at(-1)?.type, 'hide');
-    await toDiff({ type: 'refresh' });
+    await toDiff({ type: 'refresh', tab: '9' });
     assert.strictEqual(diffSent(opened.page).at(-1)?.type, 'hide');
   });
 
@@ -178,6 +178,7 @@ suite('Diff tool comparing two files', () => {
     assert.deepStrictEqual(linesOf(between), ['one', 'two']);
     await toDiff({
       type: 'loadTexts',
+      tab: '11',
       requests: [{ path: 'story.txt', side: 'old', blob: '' }],
     });
     assert.deepStrictEqual(
@@ -204,7 +205,7 @@ suite('Diff tool comparing two files', () => {
     await repository.commit('two', { 'refreshed.txt': 'two\n' });
     const [one, two] = await repository.resolve('HEAD~1', 'HEAD');
 
-    await toDiff({ type: 'refresh' });
+    await toDiff({ type: 'refresh', tab: '14' });
 
     assert.deepStrictEqual(
       diffSent(opened.page)
@@ -256,16 +257,16 @@ suite('Diff tool comparing two files', () => {
       return [compared?.oldVersion, compared?.newVersion];
     };
 
-    await choose('new', b);
+    await choose('13', 'new', b);
     assert.deepStrictEqual(sides(), [at(a), at(b)]);
     assert.deepStrictEqual(linesOf(lastCompare()), ['a', 'b']);
-    await choose('new');
+    await choose('13', 'new');
     assert.deepStrictEqual(sides(), [at(c), undefined]);
-    await choose('old', a);
+    await choose('13', 'old', a);
     assert.deepStrictEqual(sides(), [at(a), undefined]);
-    await choose('new', a);
+    await choose('13', 'new', a);
     assert.deepStrictEqual(sides(), [at(a), at(a)]);
-    await choose('old', 'f'.repeat(40));
+    await choose('13', 'old', 'f'.repeat(40));
     assert.deepStrictEqual(sides(), [at(a), at(a)]);
   });
 
@@ -312,7 +313,12 @@ suite('Diff tool comparing two files', () => {
     fs.writeFileSync(saga, 'fourth\n');
     await compare(saga);
     assert.deepStrictEqual(sides(), [saga, saga, 'index', undefined]);
-    await toDiff({ type: 'chooseVersion', side: 'new', rev: second });
+    await toDiff({
+      type: 'chooseVersion',
+      tab: lastCompare()?.tab ?? '',
+      side: 'new',
+      rev: second,
+    });
     assert.deepStrictEqual(sides(), [saga, saga, first, second]);
 
     await withNotices(opened.page, 'info', async (messages) => {
@@ -373,6 +379,7 @@ suite('Diff tool comparing two files', () => {
 
     await toDiff({
       type: 'loadTexts',
+      tab: '10',
       requests: [
         { path: 'right/same.txt', side: 'old', blob: 'a' },
         { path: 'right/same.txt', side: 'new', blob: 'b' },
@@ -461,6 +468,7 @@ suite('Diff tool comparing two files', () => {
       JSON.parse(
         JSON.stringify({
           type: 'loadTexts',
+          tab: '11',
           requests: [asked, { ...asked, side: 'sideways' }],
         }),
       ),
@@ -468,6 +476,7 @@ suite('Diff tool comparing two files', () => {
     assert.deepStrictEqual(answered(), []);
     await toDiff({
       type: 'loadTexts',
+      tab: '11',
       requests: [asked, asked, { ...asked, side: 'old' }],
     });
     assert.deepStrictEqual(

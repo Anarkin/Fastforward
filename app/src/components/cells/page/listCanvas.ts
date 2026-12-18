@@ -38,6 +38,27 @@ export function drawnWithRoom(frame: () => Presented | undefined): void {
 
 const tileStride = 8;
 
+function shiftedShape(shape: Shape, originPixels: number): Shape {
+  switch (shape.kind) {
+    case 'rect':
+    case 'rounded':
+    case 'disc':
+    case 'ring':
+      return { ...shape, y: shape.y - originPixels };
+    case 'curve':
+      return {
+        ...shape,
+        fromY: shape.fromY - originPixels,
+        toY: shape.toY - originPixels,
+        ...(shape.hole !== undefined && {
+          hole: { ...shape.hole, y: shape.hole.y - originPixels },
+        }),
+      };
+    default:
+      return shape satisfies never;
+  }
+}
+
 function replay(row: RowPaint, originPixels: number, into: CellFrame): void {
   const { rects, tiles } = row;
   for (let at = 0; at < rects.length; at += 5) {
@@ -79,7 +100,7 @@ export class ListCanvas<Row extends RowRecord> {
     | {
         readonly surface: CellSurface;
         readonly key: string;
-        readonly rows: readonly Row[];
+        readonly rows: readonly ShownRow<Row>[];
       }
     | undefined;
   private resetGeneration = -1;
@@ -173,8 +194,6 @@ export class ListCanvas<Row extends RowRecord> {
     underRowShapes: readonly Shape[] = [],
   ): Presented {
     const { cells, runs, originPixels } = view;
-    cells.frame.reset();
-    cells.under.reset();
     const key = `${frameKey} ${runs.generation}`;
     const before = this.last;
     if (
@@ -182,11 +201,16 @@ export class ListCanvas<Row extends RowRecord> {
       before.surface === cells &&
       before.key === key &&
       before.rows.length === shown.length &&
-      before.rows.every((row, at) => row === shown[at]?.row)
+      before.rows.every(
+        (each, at) =>
+          each.row === shown[at]?.row && each.pinned === shown[at]?.pinned,
+      )
     ) {
       return 'same';
     }
-    this.last = { surface: cells, key, rows: shown.map((each) => each.row) };
+    cells.frame.reset();
+    cells.under.reset();
+    this.last = { surface: cells, key, rows: [...shown] };
     const rowShapes: Shape[] = [];
     const underShapes: Shape[] = [];
     for (const each of shown) {
@@ -200,11 +224,7 @@ export class ListCanvas<Row extends RowRecord> {
           underShapes.push(...each.row.shapes);
         } else {
           for (const shape of each.row.shapes) {
-            if (shape.kind === 'rounded' || shape.kind === 'rect') {
-              rowShapes.push({ ...shape, y: shape.y - originPixels });
-            } else {
-              rowShapes.push(shape);
-            }
+            rowShapes.push(shiftedShape(shape, originPixels));
           }
         }
       }

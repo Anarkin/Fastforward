@@ -26,7 +26,7 @@ import { ViewedPdfPlaces } from './viewedPdfPlaces';
 import type { PdfPlaceStore } from './pdfPlaces';
 import { ViewerMessages } from './messages';
 import { wholeCopy } from '../../../components/viewer/main/wholeCopies';
-import { Serving } from './serving';
+import { Serving, type VersionCopy } from './serving';
 import { strings } from '../../../lib/shared/strings';
 import { shortHash } from '../../../lib/shared/hashes';
 import type { FileVersion } from '../../../shell/main/savedTabs';
@@ -35,10 +35,6 @@ import { sameRoot } from '../../../lib/main/paths';
 import { reasonOf } from '../../../lib/main/reasons';
 import type { Reach } from '../../../lib/main/webReach';
 import { MarkdownWebImages, webImage } from './webImages';
-
-type VersionCopy =
-  | { readonly kind: 'file'; readonly file: string }
-  | { readonly kind: 'missing' | 'tooLarge' };
 
 export interface ViewerAccess {
   readonly copy: (text: string) => void;
@@ -93,7 +89,8 @@ export class ViewerTool implements Tool {
       access,
       this.pages,
       (file) => access.hiddenParts(file),
-      (tab, file) => this.pdfPlaces.viewed(tab, file),
+      (page, tab, file, version) =>
+        this.pdfPlaces.viewed(page, tab, file, version),
     );
     this.messages = new ViewerMessages({
       pages: this.pages,
@@ -115,6 +112,7 @@ export class ViewerTool implements Tool {
     this.serving = new Serving(
       () => this.shell.tabs(),
       (tab) => this.copyFileOf(tab),
+      (file, rev) => access.versionCopy(file, rev),
       access.viewedFiles,
     );
   }
@@ -142,12 +140,9 @@ export class ViewerTool implements Tool {
       this.copies.delete(tab.id);
     }
     const start =
-      tab.version === undefined ? this.starts.get(tab.root) : undefined;
+      tab.version === undefined ? this.takeStart(tab.root) : undefined;
     const search =
       tab.version === undefined ? this.takeSearch(tab.root) : undefined;
-    if (tab.version === undefined) {
-      this.starts.delete(tab.root);
-    }
     postTool.viewer(page, {
       type: 'show',
       tab: tab.id,
@@ -172,7 +167,13 @@ export class ViewerTool implements Tool {
           file: read,
         });
       }
-      await this.viewers.startViewing(page, tab.id, tab.root, read);
+      await this.viewers.startViewing(
+        page,
+        tab.id,
+        tab.root,
+        read,
+        tab.version?.file ?? tab.root,
+      );
       if (this.pages.shown.get(page) !== showing) {
         return;
       }
@@ -188,9 +189,22 @@ export class ViewerTool implements Tool {
     start: { readonly byte: number; readonly encoding?: TextEncoding },
   ): Promise<void> {
     if (!this.shell.shows('viewer', file)) {
+      this.takeStart(file);
       this.starts.set(file, start);
     }
     await this.shell.open(page, 'viewer', [file], true);
+  }
+
+  private takeStart(
+    file: string,
+  ): { readonly byte: number; readonly encoding?: TextEncoding } | undefined {
+    for (const [key, start] of this.starts) {
+      if (sameRoot(key, file)) {
+        this.starts.delete(key);
+        return start;
+      }
+    }
+    return undefined;
   }
 
   async viewFound(page: Page, file: string, search: Search): Promise<void> {
@@ -225,7 +239,16 @@ export class ViewerTool implements Tool {
       return;
     }
     if (history === undefined || history.versions.length === 0) {
-      this.listed.delete(showing.tab);
+      if (this.listed.delete(showing.tab)) {
+        postTool.viewer(page, {
+          type: 'versions',
+          tab: showing.tab,
+          versions: [],
+          staged: false,
+          changed: false,
+          onDisk,
+        });
+      }
       return;
     }
     this.listed.set(showing.tab, history);
@@ -247,6 +270,12 @@ export class ViewerTool implements Tool {
     const tab = this.shell.tabs().find((each) => each.id === id);
     if (tab?.version === undefined) {
       showing.following?.refresh();
+      if (tab?.root !== undefined) {
+        await Promise.all([
+          this.viewers.postTabSize(page, showing, tab.root),
+          this.listVersions(page, showing, tab.root),
+        ]);
+      }
     } else {
       await this.show(page, tab);
     }
@@ -411,6 +440,8 @@ export class ViewerTool implements Tool {
     }
     this.copies.clear();
     this.listed.clear();
+    this.starts.clear();
+    this.searches.clear();
     this.pdfPlaces.clear();
   }
 
@@ -474,14 +505,17 @@ export class ViewerTool implements Tool {
   }
 
   private async editTabSizeSource(page: Page, tab: string): Promise<void> {
+    const showing = this.pages.shown.get(page);
     const viewed = this.shell
       .tabs()
       .find((each) => each.id === tab && each.tool === 'viewer');
-    if (viewed?.root === undefined) {
+    if (showing?.tab !== tab || viewed?.root === undefined) {
       return;
     }
-    const source = (await this.access.fileTabSize(viewed.root))?.file;
-    if (source !== undefined) {
+    const source = (
+      await this.access.fileTabSize(viewed.version?.file ?? viewed.root)
+    )?.file;
+    if (source !== undefined && this.pages.shown.get(page) === showing) {
       await this.access.editViewed(page, source, { byte: 0 });
     }
   }

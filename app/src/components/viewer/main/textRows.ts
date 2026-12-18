@@ -275,7 +275,7 @@ export async function rowsFrom(
   const rows: TextRow[] = [];
   let bytes = 0;
   const first = await textStartOf(read, coding);
-  let position = Math.max(first, aligned(start, coding));
+  let position = start >= size ? size : Math.max(first, aligned(start, coding));
   let startsLine =
     position === first || (await startsLineAt(read, position, coding));
   let length = blockBytes;
@@ -485,10 +485,12 @@ export async function rowsBefore(
 ): Promise<TextRow[]> {
   const rows: TextRow[] = [];
   const first = await textStartOf(read, coding);
-  let at = aligned(Math.min(end, size), coding);
+  let at = end >= size ? size : aligned(end, coding);
   const last = at;
   while (!enough(rows, count, last - at, budget) && at > first) {
-    const start = await rowStartFrom(read, at - coding.unit, coding, first);
+    const probe =
+      at % coding.unit === 0 ? at - coding.unit : aligned(at, coding);
+    const start = await rowStartFrom(read, probe, coding, first);
     const bytes = await read(start, at - start);
     rows.unshift(
       endingAt(

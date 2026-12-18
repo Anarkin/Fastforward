@@ -12,10 +12,8 @@ import {
   type ViewMode,
 } from '../../../components/viewer/page/keymap';
 import { PagedByteBody } from '../../../components/viewer/page/pagedHexBody';
-import {
-  PagedTextBody,
-  steppedColumn,
-} from '../../../components/viewer/page/pagedTextBody';
+import { PagedTextBody } from '../../../components/viewer/page/pagedTextBody';
+import { steppedColumn } from '../../../components/viewer/page/textSideways';
 import {
   keptPagedSelectionOf,
   type PagedBytesCache,
@@ -646,6 +644,7 @@ export function ResponseColumn() {
             </div>
           ) : mode === 'hex' && hexViewing !== undefined ? (
             <PagedByteBody
+              key={response.id}
               layout="hex"
               viewing={hexViewing}
               find={responseFinding ? findHook.find : undefined}
@@ -672,7 +671,7 @@ export function ResponseColumn() {
             />
           ) : textViewing !== undefined ? (
             <PagedTextBody
-              key={encoding}
+              key={`${response.id}:${response.pretty}:${encoding}`}
               encoding={encoding}
               language={activeLanguage}
               viewing={textViewing}

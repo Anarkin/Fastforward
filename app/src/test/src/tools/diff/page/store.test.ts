@@ -86,9 +86,10 @@ suite('Diff store', () => {
       { type: 'setDiffLayout', layout: 'inline' },
       {
         type: 'loadTexts',
+        tab: 'c1',
         requests: [{ path: 'a.txt', side: 'old', blob: 'a' }],
       },
-      { type: 'refresh' },
+      { type: 'refresh', tab: 'c1' },
     ]);
   });
 
@@ -110,8 +111,8 @@ suite('Diff store', () => {
     state().chooseVersion('old', rev);
     state().chooseVersion('new', undefined);
     assert.deepStrictEqual(posted, [
-      { type: 'chooseVersion', side: 'old', rev },
-      { type: 'chooseVersion', side: 'new' },
+      { type: 'chooseVersion', tab: 'c1', side: 'old', rev },
+      { type: 'chooseVersion', tab: 'c1', side: 'new' },
     ]);
     state().receive({ type: 'show', tab: 'c1', settings });
     assert.deepStrictEqual(state().versions, { new: listed });

@@ -113,4 +113,42 @@ suite('Typing in the text edited', () => {
     assert.strictEqual(going.isUserEvent('input.type.compose.start'), false);
     assert.strictEqual(going.isUserEvent('input.type.compose'), true);
   });
+
+  test('maps secondary cursors through IME and outside-range edits without throwing near EOF or leaving stale offsets', () => {
+    const shrinking = stateOf('abcdef', [
+      [0, 3],
+      [6, 6],
+    ]);
+    const shrunk = typed(
+      shrinking,
+      insert(0, 3, 'x'),
+      EditorSelection.single(1),
+      'started',
+    );
+    assert.deepStrictEqual(shown(shrunk), {
+      text: 'xdef',
+      spans: [
+        [1, 1],
+        [4, 4],
+      ],
+    });
+
+    const growing = stateOf('ab cd', [
+      [0, 0],
+      [3, 5],
+    ]);
+    const grown = typed(
+      growing,
+      insert(0, 0, '123'),
+      EditorSelection.single(3),
+      'going',
+    );
+    assert.deepStrictEqual(shown(grown), {
+      text: '123ab cd',
+      spans: [
+        [3, 3],
+        [6, 8],
+      ],
+    });
+  });
 });

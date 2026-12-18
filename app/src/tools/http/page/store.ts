@@ -639,7 +639,7 @@ export function createHttpStore(
           ) {
             off();
             if (msg.text !== undefined) {
-              onRead(msg.text);
+              onRead(msg.text, msg.lineStarts);
             }
           }
         });

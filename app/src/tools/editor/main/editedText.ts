@@ -22,12 +22,18 @@ import { savingFixChanges, type SavingRules } from '../shared/savingRules';
 import { encodedText, type DecodedText, type EncodedText } from './textCodec';
 
 const maxEditedLength = 64 * 1024 * 1024;
+const maxKeptBytesLength = 4;
 
-function strayEndingsOf(value: unknown): StrayEnding[] | undefined {
-  if (!Array.isArray(value)) {
+function strayEndingsOf(
+  value: unknown,
+  defaultEnding: LineEnding,
+  maxOffset: number,
+): StrayEnding[] | undefined {
+  if (!Array.isArray(value) || value.length > maxOffset + 1) {
     return undefined;
   }
   const strays: StrayEnding[] = [];
+  const seen = new Set<number>();
   for (const each of value) {
     if (!isRecord(each)) {
       return undefined;
@@ -35,12 +41,17 @@ function strayEndingsOf(value: unknown): StrayEnding[] | undefined {
     const at = ownPropertyOf(each, 'at');
     const ending = ownPropertyOf(each, 'ending');
     if (
-      !Number.isSafeInteger(at) ||
       typeof at !== 'number' ||
-      !isLineEnding(ending)
+      !Number.isSafeInteger(at) ||
+      at < 0 ||
+      at > maxOffset ||
+      seen.has(at) ||
+      !isLineEnding(ending) ||
+      ending === defaultEnding
     ) {
       return undefined;
     }
+    seen.add(at);
     strays.push({ at, ending });
   }
   return strays;
@@ -48,19 +59,27 @@ function strayEndingsOf(value: unknown): StrayEnding[] | undefined {
 
 function endingsOf(
   value: unknown,
+  maxOffset: number,
 ): { ending: LineEnding; strayEndings: StrayEnding[] } | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
   const ending = ownPropertyOf(value, 'ending');
-  const strayEndings = strayEndingsOf(ownPropertyOf(value, 'strayEndings'));
-  return isLineEnding(ending) && strayEndings !== undefined
-    ? { ending, strayEndings }
-    : undefined;
+  if (!isLineEnding(ending)) {
+    return undefined;
+  }
+  const strayEndings = strayEndingsOf(
+    ownPropertyOf(value, 'strayEndings'),
+    ending,
+    maxOffset,
+  );
+  return strayEndings !== undefined ? { ending, strayEndings } : undefined;
 }
 
 const isBytes = (value: unknown): value is number[] =>
   Array.isArray(value) &&
+  value.length >= 1 &&
+  value.length <= maxKeptBytesLength &&
   value.every(
     (byte: unknown) =>
       typeof byte === 'number' &&
@@ -69,11 +88,15 @@ const isBytes = (value: unknown): value is number[] =>
       byte <= 255,
   );
 
-function keptBytesOf(value: unknown): KeptBytes[] | undefined {
-  if (!Array.isArray(value)) {
+function keptBytesOf(
+  value: unknown,
+  maxLength: number,
+): KeptBytes[] | undefined {
+  if (!Array.isArray(value) || value.length > maxLength) {
     return undefined;
   }
   const kept: KeptBytes[] = [];
+  const seen = new Set<number>();
   for (const each of value) {
     if (!isRecord(each)) {
       return undefined;
@@ -81,12 +104,16 @@ function keptBytesOf(value: unknown): KeptBytes[] | undefined {
     const at = ownPropertyOf(each, 'at');
     const bytes = ownPropertyOf(each, 'bytes');
     if (
-      !Number.isSafeInteger(at) ||
       typeof at !== 'number' ||
+      !Number.isSafeInteger(at) ||
+      at < 0 ||
+      at >= maxLength ||
+      seen.has(at) ||
       !isBytes(bytes)
     ) {
       return undefined;
     }
+    seen.add(at);
     kept.push({ at, bytes });
   }
   return kept;
@@ -102,12 +129,14 @@ export function recoveredText(
     return undefined;
   }
   const text = ownPropertyOf(copy, 'text');
+  if (typeof text !== 'string') {
+    return undefined;
+  }
   const encoding = ownPropertyOf(copy, 'encoding');
   const bom = ownPropertyOf(copy, 'bom');
-  const endings = endingsOf(copy);
-  const keptBytes = keptBytesOf(ownPropertyOf(copy, 'keptBytes'));
+  const endings = endingsOf(copy, text.length);
+  const keptBytes = keptBytesOf(ownPropertyOf(copy, 'keptBytes'), text.length);
   return ownPropertyOf(copy, 'file') === file &&
-    typeof text === 'string' &&
     isTextEncoding(encoding) &&
     typeof bom === 'boolean' &&
     endings !== undefined &&
@@ -322,9 +351,14 @@ export class EditedText {
       sentChanges === undefined
         ? undefined
         : changesOf(sentChanges, this.doc.length);
+    const nextLength =
+      changes === undefined ? this.doc.length : changes.newLength;
     const endings =
-      sentEndings === undefined ? undefined : endingsOf(sentEndings);
-    const kept = sentKept === undefined ? undefined : keptBytesOf(sentKept);
+      sentEndings === undefined
+        ? undefined
+        : endingsOf(sentEndings, nextLength);
+    const kept =
+      sentKept === undefined ? undefined : keptBytesOf(sentKept, nextLength);
     if (
       (sentChanges !== undefined && changes === undefined) ||
       (sentEndings !== undefined && endings === undefined) ||

@@ -363,4 +363,116 @@ suite('Paged viewer body behaviors', () => {
       }
     });
   });
+
+  test('resets horizontal scroll state across tab switches, shrinks sideways width on version reload, and skips readBytes when viewing.size is undefined', async () => {
+    await withDom(async (dom, host) => {
+      const { createRoot } = await import('react-dom/client');
+      const root = createRoot(host);
+      try {
+        const sidewaysUpdates: PagedSideways[] = [];
+        const renderText = async (
+          tab: string,
+          version: string,
+          text: string,
+          keptLeft: number | undefined,
+        ) => {
+          const keptRows: PagedRowsCache = {
+            encoding: 'utf-8',
+            version,
+            rows: [{ start: 0, end: text.length, text }],
+            top: { index: 0, from: 0 },
+          };
+          await act(async () => {
+            root.render(
+              <PagedTextBody
+                encoding="utf-8"
+                language={undefined}
+                viewing={{ tab, size: text.length, version }}
+                place={() => 0}
+                onPlace={noop}
+                zoom={noZoom}
+                scrolling={defaultScrolling}
+                wordWrap={false}
+                showWhitespace={false}
+                highlightOccurrences={false}
+                allAsked={0}
+                sidewaysAcross={0}
+                keptLeft={keptLeft}
+                onSidewaysChange={(next) => {
+                  sidewaysUpdates.push(
+                    typeof next === 'function' ? next(undefined) : next,
+                  );
+                }}
+                keptRows={keptRows}
+                keepRows={noop}
+                keptText={undefined}
+                keepText={noop}
+                keptColors={undefined}
+                keepColors={noop}
+                readWholeText={noReadWhole}
+                keptSelection={undefined}
+                onKeptSelection={noop}
+                post={noop}
+                listen={() => noop}
+                copyWhole={noop}
+              />,
+            );
+          });
+        };
+
+        await renderText('1', 'v1', 'a'.repeat(200), 0);
+        const rowsBox =
+          dom.window.document.querySelector<HTMLElement>('.viewer-rows');
+        const area =
+          dom.window.document.querySelector<HTMLElement>('.viewer-sideways');
+        assert.ok(rowsBox !== null && area !== null);
+        assert.ok(rowsBox.style.minWidth.includes('200'));
+
+        await renderText('1', 'v2', 'short', 0);
+        assert.ok(rowsBox.style.minWidth.includes('5'));
+
+        Object.defineProperty(area, 'scrollLeft', {
+          configurable: true,
+          writable: true,
+          value: 120,
+        });
+        await act(async () => {
+          area.dispatchEvent(new dom.window.Event('scroll'));
+        });
+        await renderText('2', 'v1', 'second tab', 0);
+        assert.strictEqual(area.scrollLeft, 0);
+
+        const askedBytes: unknown[] = [];
+        await act(async () => {
+          root.render(
+            <PagedByteBody
+              layout="hex"
+              viewing={{ tab: '3', size: undefined, version: 'v1' }}
+              onPlace={noop}
+              zoom={noZoom}
+              scrolling={defaultScrolling}
+              showWhitespace={false}
+              highlightOccurrences={false}
+              allAsked={0}
+              topByte={0}
+              placeOf={() => 0}
+              setTopByte={noop}
+              keptLeft={0}
+              onSidewaysChange={noop}
+              bytes={undefined}
+              setBytes={noop}
+              selectionFor={() => undefined}
+              onSelectionChange={noop}
+              post={(message) => askedBytes.push(message)}
+              listen={() => noop}
+              copyWhole={noop}
+            />,
+          );
+        });
+        assert.deepStrictEqual(askedBytes, []);
+      } finally {
+        await act(async () => root.unmount());
+      }
+    });
+  });
 });

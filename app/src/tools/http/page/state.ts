@@ -137,7 +137,7 @@ export interface HttpStoreActions {
   readonly readWholeResponseText: (
     tab: string,
     encoding: TextEncoding,
-    onRead: (text: string) => void,
+    onRead: (text: string, lineStarts?: readonly number[]) => void,
   ) => () => void;
   readonly findResponseText: (
     tab: string,

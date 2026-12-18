@@ -129,6 +129,7 @@ export type PagedToWebview =
       readonly tab: string;
       readonly request: number;
       readonly text: string | undefined;
+      readonly lineStarts?: readonly number[];
     }
   | {
       readonly type: 'found';

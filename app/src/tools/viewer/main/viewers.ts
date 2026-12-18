@@ -37,7 +37,7 @@ import {
 } from '../../../lib/main/fileBlocks';
 import { reasonOf } from '../../../lib/main/reasons';
 import { PacedReads } from './pacedReads';
-import type { ViewerPages } from './pages';
+import type { Showing, ViewerPages } from './pages';
 
 const longestRest = 1000;
 
@@ -54,7 +54,12 @@ export class Viewers {
     private readonly access: ViewersAccess,
     private readonly pages: ViewerPages,
     private readonly hiddenParts: (file: string) => Promise<readonly boolean[]>,
-    private readonly viewed: (tab: string, file: string) => void,
+    private readonly viewed: (
+      page: Page,
+      tab: string,
+      file: string,
+      version: string,
+    ) => void,
   ) {}
 
   private async inspect(
@@ -87,6 +92,7 @@ export class Viewers {
     tab: string,
     file: string,
     read = file,
+    tabSizeFile = file,
   ): Promise<void> {
     const showing = this.pages.shown.get(page);
     if (showing?.tab !== tab) {
@@ -123,12 +129,12 @@ export class Viewers {
           binary: next.binary,
           blocks: blockCache(),
         };
-        this.viewed(tab, file);
       } else {
         showing.viewing.blocks.forget();
         showing.viewing.size = next.size;
         showing.viewing.binary = next.binary;
       }
+      this.viewed(page, tab, file, next.version);
       postTool.viewer(page, {
         type: 'viewing',
         tab,
@@ -155,11 +161,15 @@ export class Viewers {
     if (!current()) {
       return;
     }
+    await this.postTabSize(page, showing, tabSizeFile);
+  }
+
+  async postTabSize(page: Page, showing: Showing, file: string): Promise<void> {
     const tabSize = await this.access.fileTabSize(file);
-    if (current()) {
+    if (this.pages.shown.get(page) === showing) {
       postTool.viewer(page, {
         type: 'tabSize',
-        tab,
+        tab: showing.tab,
         ...(tabSize && { tabSize }),
       });
     }
@@ -231,19 +241,31 @@ export class Viewers {
     ) {
       return;
     }
-    const text =
+    const read =
       viewing.size > maxColoredBytes
         ? undefined
-        : await readWithinLimit(viewing.file, maxColoredBytes)
-            .then((read) =>
-              read.bytes === undefined
-                ? undefined
-                : new TextDecoder(encoding, { ignoreBOM: true }).decode(
-                    read.bytes,
-                  ),
-            )
-            .catch(() => undefined);
-    postTool.viewer(page, { type: 'text', tab, request, text });
+        : await readWithinLimit(viewing.file, maxColoredBytes).catch(
+            () => undefined,
+          );
+    const bytes = read?.bytes;
+    const text =
+      bytes === undefined
+        ? undefined
+        : new TextDecoder(encoding, { ignoreBOM: true }).decode(bytes);
+    const lineStarts =
+      bytes !== undefined &&
+      text !== undefined &&
+      encoding === 'utf-8' &&
+      text.includes('\ufffd')
+        ? lineStartsIn(bytes, codingOf(encoding))
+        : undefined;
+    postTool.viewer(page, {
+      type: 'text',
+      tab,
+      request,
+      text,
+      ...(lineStarts !== undefined && { lineStarts }),
+    });
   }
 
   async readLineStarts(
