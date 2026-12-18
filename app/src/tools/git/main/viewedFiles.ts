@@ -8,7 +8,7 @@ import {
   forbiddenEnd,
   reservedNames,
 } from '../shared/windowsNames';
-import { repositoryFile } from './files';
+import { hasGitSegment, repositoryFile } from './files';
 import { lstatFollowingNoLink, lstatIfThere } from './fileStats';
 import { blobAt, blobOf, readObjects } from './objects';
 
@@ -27,6 +27,9 @@ export async function viewedFile(
 ): Promise<ViewedFile> {
   const file = repositoryFile(cwd, path);
   if (blob === undefined) {
+    if (hasGitSegment(path)) {
+      return { kind: 'missing' };
+    }
     return (await lstatFollowingNoLink(cwd, file))?.isFile()
       ? { kind: 'file', file }
       : { kind: 'missing' };

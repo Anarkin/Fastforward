@@ -223,6 +223,7 @@ export interface WorktreeInfo {
   readonly folder: string;
   readonly main: boolean;
   readonly missing: boolean;
+  readonly detached?: true;
   readonly locked?: boolean;
   readonly lockReason?: string;
 }
@@ -463,6 +464,7 @@ const gitTabDecoder = tagged(
     paths: optional(
       list(pathAskedSchema, { max: maxStagedPaths, whole: true }),
     ),
+    folder: optional(literal(true)),
   }),
   typed('discardLines', {
     root: text(),

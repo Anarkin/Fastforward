@@ -299,9 +299,6 @@ suite('Git tool viewing files', () => {
     test('serves the images of the repositories open, telling one too large to preview from one it cannot serve', async () => {
       const [object] = await images.resolve('HEAD:pixel.png');
       const [data] = await images.resolve('HEAD:data.bin');
-      const exclude = path.join(images.root, '.git', 'info', 'exclude');
-      fs.mkdirSync(path.dirname(exclude), { recursive: true });
-      fs.appendFileSync(exclude, '/large.png\n');
       const large = path.join(images.root, 'large.png');
       fs.writeFileSync(large, '');
       fs.truncateSync(large, maxImageSize + 1);
@@ -376,11 +373,95 @@ suite('Git tool viewing files', () => {
           (await view.image(url(gone.root, 'pixel.png', object))).status,
           500,
         );
+        assert.strictEqual(
+          (await view.image(url(gone.root, 'pixel.png', 'any', true))).status,
+          500,
+        );
       });
       takeErrorsLogged(
         logged,
         /^Reading the image pixel\.png failed$/,
         /ENOENT/,
+        /^Reading the image pixel\.png failed$/,
+        /ENOENT/,
+      );
+    });
+
+    test('refuses reading .git internals and untracked gitignored files via viewFile and diffImages disk routes, even when an older commit referencing them is selected', async () => {
+      const guarded = await tempRepository(path.join(folder, 'guarded-views'));
+      fs.writeFileSync(path.join(guarded.root, 'former.png'), pixel);
+      fs.writeFileSync(path.join(guarded.root, 'former.txt'), 'old\n');
+      await guarded.git('add', 'former.png', 'former.txt');
+      await guarded.git('commit', '-m', 'old');
+      const [oldHash] = await guarded.resolve('HEAD');
+      await guarded.git('rm', 'former.png', 'former.txt');
+      fs.writeFileSync(
+        path.join(guarded.root, '.gitignore'),
+        'secret.png\nsecret.txt\nformer.png\nformer.txt\n',
+      );
+      fs.writeFileSync(path.join(guarded.root, 'tracked.txt'), 'ok\n');
+      await guarded.git('add', '.gitignore', 'tracked.txt');
+      await guarded.git('commit', '-m', 'base');
+      fs.writeFileSync(path.join(guarded.root, 'secret.png'), pixel);
+      fs.writeFileSync(path.join(guarded.root, 'secret.txt'), 'hidden\n');
+      fs.writeFileSync(path.join(guarded.root, 'former.png'), pixel);
+      fs.writeFileSync(path.join(guarded.root, 'former.txt'), 'ignored\n');
+      fs.writeFileSync(path.join(guarded.root, '.git', 'leak.png'), pixel);
+
+      await withView(
+        log,
+        [guarded.root],
+        async ({ view, connection, page }) => {
+          await view.idle();
+          await connection.receive({
+            type: 'selectCommit',
+            root: guarded.root,
+            hash: oldHash,
+            replace: true,
+          });
+          await view.idle();
+          assert.strictEqual(
+            (await view.image(url(guarded.root, '.git/leak.png', 'any', true)))
+              .status,
+            404,
+          );
+          assert.strictEqual(
+            (await view.image(url(guarded.root, 'secret.png', 'any', true)))
+              .status,
+            404,
+          );
+          assert.strictEqual(
+            (await view.image(url(guarded.root, 'former.png', 'any', true)))
+              .status,
+            404,
+          );
+          page.messages.length = 0;
+          await connection.receive({
+            type: 'viewFile',
+            root: guarded.root,
+            path: '.git/config',
+          });
+          await connection.receive({
+            type: 'viewFile',
+            root: guarded.root,
+            path: 'secret.txt',
+          });
+          await connection.receive({
+            type: 'viewFile',
+            root: guarded.root,
+            path: 'former.txt',
+          });
+          assert.deepStrictEqual(
+            page.messages.flatMap((message) =>
+              message.type === 'notice' ? [plainOf(message.message)] : [],
+            ),
+            [
+              plainOf(strings.diff.viewMissing('.git/config')),
+              plainOf(strings.diff.viewMissing('secret.txt')),
+              plainOf(strings.diff.viewMissing('former.txt')),
+            ],
+          );
+        },
       );
     });
   });

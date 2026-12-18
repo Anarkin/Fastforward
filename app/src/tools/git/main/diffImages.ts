@@ -7,9 +7,10 @@ import {
   imageType,
 } from '../../../components/diff/shared/imageSources';
 import { gitErrorText } from '../../../lib/main/errorText';
-import { readImage } from './files';
+import { hasGitSegment, readImage } from './files';
 import { ImageReads } from '../../../components/diff/main/imageReads';
 import type { TabWork } from './tabContext';
+import type { TreePaths } from './treePaths';
 
 export class DiffImages {
   private readonly imageReads = new ImageReads();
@@ -19,6 +20,7 @@ export class DiffImages {
     private readonly gitPath: () => string,
     private readonly shell: () => ShellAccess,
     private readonly tabStates: ReadonlyMap<string, TabWork>,
+    private readonly treePaths: TreePaths,
   ) {}
 
   image(url: URL): Promise<Response> {
@@ -33,6 +35,16 @@ export class DiffImages {
       return new Response(null, { status: 404 });
     }
     try {
+      if (
+        source.disk &&
+        (hasGitSegment(source.path) ||
+          !(await this.treePaths.inWorkingTree(
+            { gitPath: this.gitPath(), root: source.root, tab },
+            source.path,
+          )))
+      ) {
+        return new Response(null, { status: 404 });
+      }
       const read = await this.imageReads.read(source, (limit) =>
         readImage(this.gitPath(), source.root, source, limit),
       );

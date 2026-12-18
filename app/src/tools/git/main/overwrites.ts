@@ -1,3 +1,4 @@
+import { SentenceError } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import { fsPromises } from '../../../lib/main/files';
 import { repositoryFile } from './files';
@@ -345,7 +346,7 @@ export async function keepIgnoredFiles(
     '--exclude-standard',
   ]);
   if (lost.length > 0) {
-    throw new Error(strings.overwrites.ignored(lost));
+    throw new SentenceError(strings.overwrites.ignored(lost));
   }
 }
 
@@ -364,7 +365,7 @@ export async function keepUntrackedFiles(
   ]);
   const lost = await lostTo(gitPath, root, incoming, []);
   if (lost.length > 0) {
-    throw new Error(strings.overwrites.untracked(lost));
+    throw new SentenceError(strings.overwrites.untracked(lost));
   }
 }
 

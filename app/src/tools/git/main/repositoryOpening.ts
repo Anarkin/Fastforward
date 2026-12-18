@@ -38,6 +38,7 @@ export interface RepositoryOpeningHost {
     session: Session,
     repository: string,
   ) => Promise<void>;
+  readonly forgetRepository?: (repository: string) => void;
 }
 
 export class RepositoryOpening {
@@ -225,6 +226,7 @@ export class RepositoryOpening {
           root,
           (worktrees ?? []).map((worktree) => worktree.root),
         );
+        this.host.forgetRepository?.(root);
       }
     }
   }

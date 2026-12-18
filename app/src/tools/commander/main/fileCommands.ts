@@ -172,9 +172,15 @@ export class FileCommands {
     ) {
       return;
     }
-    await this.host
-      .shell()
-      .open(page, 'canvas', [path.join(shown.pane.folder, name)], true);
+    const file = path.join(shown.pane.folder, name);
+    if (shown.pane.elevated === true) {
+      this.host.shell().notice(page, {
+        level: 'error',
+        message: strings.editor.asAdministrator(file),
+      });
+      return;
+    }
+    await this.host.shell().open(page, 'canvas', [file], true);
   }
 
   async openHttp(
@@ -193,9 +199,15 @@ export class FileCommands {
     ) {
       return;
     }
-    await this.host
-      .shell()
-      .open(page, 'http', [path.join(shown.pane.folder, name)], false);
+    const file = path.join(shown.pane.folder, name);
+    if (shown.pane.elevated === true) {
+      this.host.shell().notice(page, {
+        level: 'error',
+        message: strings.editor.asAdministrator(file),
+      });
+      return;
+    }
+    await this.host.shell().open(page, 'http', [file], false);
   }
 
   async openPaint(
@@ -214,9 +226,15 @@ export class FileCommands {
     ) {
       return;
     }
-    await this.host
-      .shell()
-      .open(page, 'paint', [path.join(shown.pane.folder, name)], true);
+    const file = path.join(shown.pane.folder, name);
+    if (shown.pane.elevated === true) {
+      this.host.shell().notice(page, {
+        level: 'error',
+        message: strings.editor.asAdministrator(file),
+      });
+      return;
+    }
+    await this.host.shell().open(page, 'paint', [file], true);
   }
 
   async editFile(

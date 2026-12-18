@@ -37,6 +37,10 @@ export function ChangeImagesControls({
   const config = session?.images;
   const text = session?.imagesText;
   const recent = session?.recentImages ?? noRecentImages;
+  const errors =
+    config !== undefined && text !== undefined
+      ? imageInputErrors(text, config)
+      : undefined;
 
   const presetItems = useMemo(
     () =>
@@ -46,6 +50,7 @@ export function ChangeImagesControls({
             presets,
             recent,
             current: config,
+            canSave: errors?.any !== true,
             onSave: askSaveImagePreset,
             onReset: resetChangeImages,
             onLoad: (loaded) => updateChangeImages(loaded),
@@ -54,6 +59,7 @@ export function ChangeImagesControls({
     [
       askSaveImagePreset,
       config,
+      errors?.any,
       presets,
       recent,
       removeImagePreset,
@@ -62,14 +68,13 @@ export function ChangeImagesControls({
     ],
   );
 
-  if (config === undefined || text === undefined) {
+  if (config === undefined || text === undefined || errors === undefined) {
     return null;
   }
 
   const { commander } = strings;
   const qualityDisabled = disabled || config.format === 'png';
   const fitDisabled = disabled || config.mode !== 'fit';
-  const errors = imageInputErrors(text, config);
 
   return (
     <div className="change-fields">

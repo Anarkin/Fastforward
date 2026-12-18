@@ -520,6 +520,7 @@ export function imagePresetMenuItems(options: {
   readonly presets: readonly ImagePreset[];
   readonly recent: readonly ImageConfig[];
   readonly current: ImageConfig;
+  readonly canSave?: boolean;
   readonly onSave: () => void;
   readonly onReset: () => void;
   readonly onLoad: (config: ImageConfig) => void;
@@ -527,7 +528,11 @@ export function imagePresetMenuItems(options: {
 }): ContextMenuItem[] {
   const { commander } = strings;
   const items: ContextMenuItem[] = [
-    { label: commander.changeSavePreset, onClick: options.onSave },
+    {
+      label: commander.changeSavePreset,
+      disabled: options.canSave === false,
+      onClick: options.onSave,
+    },
     { label: commander.changeResetForm, onClick: options.onReset },
   ];
   if (options.presets.length > 0) {

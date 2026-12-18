@@ -23,19 +23,25 @@ export function bookmarkOf(
 export function bookmarkMenu({
   bookmarks,
   bookmark,
+  canAdd = true,
   onAdd,
   onRemove,
   onGo,
 }: {
   bookmarks: readonly string[];
   bookmark: string | undefined;
+  canAdd?: boolean;
   onAdd: () => void;
   onRemove: (folder: string) => void;
   onGo: (folder: string) => void;
 }): ContextMenuItem[] {
   return [
     bookmark === undefined
-      ? { label: strings.commander.addBookmark, onClick: onAdd }
+      ? {
+          label: strings.commander.addBookmark,
+          disabled: !canAdd,
+          onClick: onAdd,
+        }
       : {
           label: strings.commander.removeBookmark,
           onClick: () => onRemove(bookmark),

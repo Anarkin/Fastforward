@@ -126,6 +126,19 @@ describe('discardAsk', () => {
       }),
       { type: 'discard', paths: ['a.ts', 'b.ts'] },
     );
+    assert.deepStrictEqual(
+      discardAskMessage({ kind: 'file', path: 'foo', untracked: false }),
+      { type: 'discard', paths: ['foo'] },
+    );
+    assert.deepStrictEqual(
+      discardAskMessage({
+        kind: 'folder',
+        path: 'foo',
+        trackedCount: 1,
+        untrackedCount: 1,
+      }),
+      { type: 'discard', paths: ['foo'], folder: true },
+    );
   });
 
   test('store askDiscard and answerDiscard post discard messages only when confirmed', () => {

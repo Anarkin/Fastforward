@@ -13,6 +13,7 @@ import type { CommanderActions, CommanderState } from './state';
 export interface PaneLook {
   readonly tab: string | undefined;
   readonly folder: string | undefined;
+  readonly archive?: string | undefined;
   readonly fileColors: FileColors;
   readonly gitMissing: boolean;
   readonly dateFormat: string;
@@ -34,12 +35,14 @@ export interface PaneItemProps {
 export function iconSourceOf(
   side: Side,
   row: Row,
-  { tab, folder }: Pick<PaneLook, 'tab' | 'folder'>,
+  { tab, folder, archive }: Pick<PaneLook, 'tab' | 'folder' | 'archive'>,
 ): IconSource | undefined {
   return tab === undefined ||
     folder === undefined ||
+    archive !== undefined ||
     row.entry === undefined ||
-    row.entry.folder
+    row.entry.folder ||
+    row.entry.online === true
     ? undefined
     : { tab, side, folder, name: row.key };
 }

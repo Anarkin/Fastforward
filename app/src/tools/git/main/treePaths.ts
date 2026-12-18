@@ -1,23 +1,22 @@
-import { listIndex, listTree, uniquePaths } from './fileLists';
+import { listIndex, listTree, listUntracked, uniquePaths } from './fileLists';
 import type { WorkingTree } from './workingTree';
 import type { Context } from './tabContext';
 import { shownCommit } from '../../../lib/shared/comparisons';
 
 export class TreePaths {
-  async inWorkingTree(context: Context, file: string): Promise<boolean> {
+  async inWorkingTree(
+    context: Pick<Context, 'gitPath' | 'root' | 'tab'>,
+    file: string,
+  ): Promise<boolean> {
     const { tab } = context;
-    if (
-      [tab.changedFiles, tab.stagedFiles].some((changes) =>
-        [...changes.values()].some(
-          (change) => change.path === file || change.oldPath === file,
-        ),
-      ) ||
-      tab.workingTree?.untracked.includes(file)
-    ) {
+    tab.indexPaths ??= await listIndex(context.gitPath, context.root);
+    if (tab.indexPaths.includes(file)) {
       return true;
     }
-    tab.indexPaths ??= await listIndex(context.gitPath, context.root);
-    return tab.indexPaths.includes(file);
+    const untracked =
+      (tab.scanned ?? tab.workingTree)?.listedUntracked ??
+      (await listUntracked(context.gitPath, context.root));
+    return untracked.includes(file);
   }
 
   async sendTree(

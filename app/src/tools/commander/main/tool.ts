@@ -138,6 +138,7 @@ export class CommanderTool implements Tool {
       tab: tab.id,
       watching: new Map(),
     });
+    this.transfers.resend();
     this.copies.askNextUpdate();
     postTool.commander(page, { type: 'show', tab: tab.id });
     const started = this.sides.panes.get(tab.id);
@@ -191,6 +192,8 @@ export class CommanderTool implements Tool {
       this.sides.stopShowing(page);
       postTool.commander(page, { type: 'hide' });
     }
+    this.transfers.resend();
+    this.copies.onPageHidden(page);
   }
 
   preload(): Promise<void> {
@@ -370,6 +373,7 @@ export class CommanderTool implements Tool {
       this.sides.stopShowing(page);
     }
     this.passwords.cancelAll();
+    this.copies.quit();
     this.releaseArchives([...openArchives]);
     this.access.sizeWalker?.close?.();
     this.access.searchWalker?.close?.();

@@ -315,6 +315,22 @@ export class ArchiveChanges {
     options: PackOptions = {},
   ): Promise<Packing> {
     return this.updating(archive, async (reader, password) => {
+      if (archiveEncrypted(archive) && password.password === undefined) {
+        return {
+          kind: 'refused',
+          reason: strings.commander.noPasswordGiven,
+          needsPassword: true,
+        };
+      }
+      const wrong = await this.wrongPassword(
+        reader,
+        archive,
+        password.password,
+        options.signal,
+      );
+      if (wrong !== undefined) {
+        return wrong;
+      }
       const staged = await this.access.workFolder();
       const made = [...inner, name];
       try {

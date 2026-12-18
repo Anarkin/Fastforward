@@ -596,4 +596,25 @@ describe('CommitPopup', () => {
       assert.strictEqual(dom.window.document.activeElement, textarea);
     });
   });
+
+  test('displays a length error when a prefilled or amended commit message exceeds maxCommitMessage', async () => {
+    await withCommitPopup(
+      {
+        info: {
+          ...baseInfo,
+          prefillMessage: 'x'.repeat(65_537),
+        },
+      },
+      async ({ main }) => {
+        const submit = main.querySelector<HTMLButtonElement>(
+          'button[type="submit"]',
+        );
+        assert.strictEqual(submit?.disabled, true);
+        assert.strictEqual(
+          main.querySelector('.commit-problem')?.textContent,
+          strings.commit.messageTooLong(65_536),
+        );
+      },
+    );
+  });
 });

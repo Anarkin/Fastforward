@@ -9,6 +9,7 @@ import {
   configOfImagePreset,
   defaultImageConfig,
   imageConfigSchema,
+  imagePresetSchema,
   isActionableImagePlanItem,
   maxImageCanvasSide,
   normalizeImagePreset,
@@ -544,6 +545,25 @@ suite('Image planner', () => {
     );
     assert.strictEqual(
       storedImagePresetSchema.decode({ name: 'Bad', quality: 101 }),
+      undefined,
+    );
+    assert.strictEqual(
+      imageConfigSchema.decode({
+        ...defaultImageConfig,
+        mode: 'fit',
+        width: undefined,
+        height: undefined,
+      }),
+      undefined,
+    );
+    assert.strictEqual(
+      imagePresetSchema.decode({
+        name: 'Empty fit',
+        ...defaultImageConfig,
+        mode: 'fit',
+        width: undefined,
+        height: undefined,
+      }),
       undefined,
     );
 

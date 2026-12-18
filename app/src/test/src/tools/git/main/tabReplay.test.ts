@@ -7,6 +7,10 @@ import {
   firstPage,
 } from '../../../../../tools/git/main/tabLayout';
 import { keep, replayOf } from '../../../../../tools/git/main/tabReplay';
+import {
+  emptyTabView,
+  reduceTabView,
+} from '../../../../../tools/git/page/shownTab';
 import { commitsOf } from '../../../../../tools/git/main/commitsBuilder';
 import { history, laidOut } from './tabStateFixtures';
 
@@ -107,5 +111,44 @@ suite('Tab replay', () => {
       replayOf(tab).map((message) => message.type),
       [],
     );
+  });
+
+  test('replays expanded fileDiffs with diff 0 after diff so the page restores largeFileDiffs without stale counter mismatches', () => {
+    const tab = newTabState();
+    loadHistory(tab, commitsOf(history), undefined, []);
+    select(tab, 'a');
+    keep(tab.shown, { type: 'diff', hash: 'a', path: undefined, patch: '' });
+    keep(tab.shown, {
+      type: 'fileDiff',
+      hash: 'a',
+      path: 'big.txt',
+      patch:
+        'diff --git a/big.txt b/big.txt\n--- a/big.txt\n+++ b/big.txt\n@@ -1 +1 @@\n-old\n+new\n',
+      diff: 7,
+    });
+    const replayed = replayOf(tab);
+    assert.deepStrictEqual(
+      replayed.map((message) => message.type),
+      ['diff', 'fileDiff'],
+    );
+    const replayedFileDiff = replayed.find(
+      (message) => message.type === 'fileDiff',
+    );
+    assert.strictEqual(replayedFileDiff?.diff, 0);
+
+    let view = reduceTabView(emptyTabView, replayed[0]);
+    assert.strictEqual(view.diffs, 1);
+    view = reduceTabView(view, replayed[1]);
+    assert.ok(view.largeFiles.has('big.txt'));
+    assert.strictEqual(view.largeFileDiffs.get('big.txt'), 1);
+
+    const stale = reduceTabView(view, {
+      type: 'fileDiff',
+      hash: 'a',
+      path: 'stale.txt',
+      patch: '',
+      diff: 99,
+    });
+    assert.strictEqual(stale.largeFiles.has('stale.txt'), false);
   });
 });

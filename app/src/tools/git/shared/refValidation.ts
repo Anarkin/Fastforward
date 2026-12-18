@@ -82,6 +82,10 @@ export function isValidRemoteTagName(name: string): boolean {
     .every((part) => !part.startsWith('.') && !part.endsWith('.lock'));
 }
 
+export function isValidRemoteBranchName(name: string): boolean {
+  return name !== 'HEAD' && isValidRemoteTagName(name);
+}
+
 export function ignoresRefCase(platform: string | undefined): boolean {
   return platform === 'win32' || platform === 'darwin';
 }

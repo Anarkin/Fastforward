@@ -125,6 +125,7 @@ export async function checkout(
         strings.messages.couldNotCheckOut(
           target.kind === 'commit' ? shortHash(label) : label,
           reason,
+          target.kind === 'commit',
         ),
       error,
     );

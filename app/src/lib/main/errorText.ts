@@ -1,4 +1,6 @@
 import { messageOf } from '../shared/errors';
+import { SentenceError, type Sentence } from '../shared/sentences';
+
 export function gitErrorText(error: unknown): string {
   if (typeof error === 'object' && error !== null && 'stderr' in error) {
     const { stderr } = error;
@@ -11,4 +13,8 @@ export function gitErrorText(error: unknown): string {
     }
   }
   return messageOf(error);
+}
+
+export function gitErrorSentence(error: unknown): Sentence {
+  return error instanceof SentenceError ? error.sentence : gitErrorText(error);
 }

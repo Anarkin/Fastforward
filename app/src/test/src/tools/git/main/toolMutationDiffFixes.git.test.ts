@@ -226,7 +226,7 @@ suite('Git tool mutation, diff, patch slicing, and object fixes', () => {
       () => rebaseOnto(gitPath, repo.root, 'refs/heads/upstream', 'autostash'),
     ]) {
       await assert.rejects(run(), {
-        message: strings.overwrites.untracked(['.env']),
+        message: plainOf(strings.overwrites.untracked(['.env'])),
       });
       assert.strictEqual(
         fs.readFileSync(path.join(repo.root, '.env'), 'utf8'),
@@ -242,7 +242,7 @@ suite('Git tool mutation, diff, patch slicing, and object fixes', () => {
       () => rebaseOnto(gitPath, repo.root, 'refs/heads/upstream', 'autostash'),
     ]) {
       await assert.rejects(run(), {
-        message: strings.overwrites.untracked(['.env']),
+        message: plainOf(strings.overwrites.untracked(['.env'])),
       });
       assert.strictEqual(
         fs.readFileSync(path.join(repo.root, '.env'), 'utf8'),

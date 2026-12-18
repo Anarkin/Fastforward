@@ -108,6 +108,18 @@ suite('Commander bookmarks menu', () => {
       ),
       [[strings.commander.addBookmark, '', false, '']],
     );
+    const inArchive = bookmarkMenu({
+      bookmarks: [],
+      bookmark: undefined,
+      canAdd: false,
+      onAdd: noop,
+      onRemove: noop,
+      onGo: noop,
+    });
+    assert.strictEqual(
+      !('separator' in inArchive[0]) && inArchive[0].disabled,
+      true,
+    );
   });
 
   test('keys the first nine bookmarks 1 to 9 and the next 26 A to Z, leaving the rest without a key', () => {

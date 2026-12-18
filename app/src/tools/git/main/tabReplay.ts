@@ -70,7 +70,13 @@ export function keep(shown: Shown, message: GitToWebview): void {
 
 export function replayOf(tab: TabState): GitToWebview[] {
   const { shown } = tab;
-  const selected = [shown.files, shown.diff, shown.tree].filter(
+  const fileDiffs =
+    shown.diff?.hash === tab.hash
+      ? [...(shown.fileDiffs?.values() ?? [])]
+          .filter((message) => message.hash === tab.hash)
+          .map((message) => ({ ...message, diff: 0 }))
+      : [];
+  const selected = [shown.files, shown.diff, ...fileDiffs, shown.tree].filter(
     (message) => message?.hash === tab.hash,
   );
   const from = keysFrom(tab);

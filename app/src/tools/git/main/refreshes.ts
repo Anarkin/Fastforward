@@ -197,7 +197,7 @@ export class Refreshes {
     if (!(await hasDotGit(context.root))) {
       throw new Error(plainOf(strings.messages.notRepository(context.root)));
     }
-    if (refs) {
+    if (refs || workingTree) {
       context.tab.indexPaths = undefined;
     }
     await allSettled([

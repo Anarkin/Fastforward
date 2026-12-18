@@ -254,4 +254,25 @@ suite('Finding git', () => {
     assert.strictEqual(isSupported('2.51.2'), false);
     assert.strictEqual(isSupported('1.99.0'), false);
   });
+
+  test('falls back to .EXE and .COM on Windows when PATHEXT is empty or has no executable extensions', () => {
+    assert.strictEqual(
+      onPath(
+        'git',
+        { PATH: 'C:\\Git\\cmd', PATHEXT: '' },
+        'win32',
+        (candidate) => candidate === 'C:\\Git\\cmd\\git.exe',
+      ),
+      'C:\\Git\\cmd\\git.exe',
+    );
+    assert.strictEqual(
+      onPath(
+        'git',
+        { PATH: 'C:\\Git\\cmd', PATHEXT: '.BAT;.CMD' },
+        'win32',
+        (candidate) => candidate === 'C:\\Git\\cmd\\git.exe',
+      ),
+      'C:\\Git\\cmd\\git.exe',
+    );
+  });
 });

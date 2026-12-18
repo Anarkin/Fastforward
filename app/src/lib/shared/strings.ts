@@ -1,5 +1,7 @@
 import {
+  filesBetween,
   hashed,
+  hashesBetween,
   labeled,
   named,
   namesBetween,
@@ -54,10 +56,10 @@ function byElapsed(elapsed: number, sentences: ElapsedSentences): string {
 
 const fewest = 5;
 
-const firstFew = (paths: readonly string[]): string =>
+const firstFew = (paths: readonly string[]): Sentence =>
   paths.length > fewest
-    ? `${paths.slice(0, fewest).join(', ')}, …`
-    : paths.join(', ');
+    ? sentence`${filesBetween(paths.slice(0, fewest), ', ')}, …`
+    : filesBetween(paths, ', ');
 
 const fetchedAgo = (elapsed: number) =>
   byElapsed(elapsed, {
@@ -886,12 +888,16 @@ export const strings = {
     selection:
       "Discard the selected changes in this file? This can't be undone.",
     hunk: "Discard this hunk in this file? This can't be undone.",
-    inTheWay: (file: string, obstacle: string) =>
-      file.startsWith(`${obstacle}/`)
-        ? `${obstacle} is now a file where the folder of ${file} was, and bringing that back would delete it. Move it away first.`
-        : `${obstacle} is now where ${file} was, and bringing that back would delete it. Move it away first.`,
+    inTheWay: (file: string, obstacle: string) => {
+      const blocking = obstacle.endsWith('/')
+        ? namedFolder(obstacle)
+        : namedFile(obstacle);
+      return file.startsWith(`${obstacle}/`)
+        ? sentence`${blocking} is now a file where the folder of ${namedFile(file)} was, and bringing that back would delete it. Move it away first.`
+        : sentence`${blocking} is now where ${namedFile(file)} was, and bringing that back would delete it. Move it away first.`;
+    },
     binTrimsPath: (file: string) =>
-      `${file} cannot be moved to the Recycle Bin because a name in its path ends in a dot or space.`,
+      sentence`${namedFile(file)} cannot be moved to the Recycle Bin because a name in its path ends in a dot or space.`,
   },
   commit: {
     title: 'Commit',
@@ -910,6 +916,8 @@ export const strings = {
     amendDuringMerge: 'Cannot amend during a merge',
     conflictsPreventCommit: 'Resolve conflicts before committing',
     rebasingPreventCommit: 'Finish or abort the rebase instead of committing',
+    messageTooLong: (limit: number) =>
+      `Commit message is longer than ${limit.toLocaleString()} characters`,
   },
   remoteMenu: {
     pull: 'Pull',
@@ -1184,12 +1192,12 @@ export const strings = {
   overwrites: {
     ignored: (paths: readonly string[]) =>
       paths.length === 1
-        ? `It would write over ${paths[0]}, which git ignores here and keeps no copy of. Move it away first.`
-        : `It would write over files git ignores here and keeps no copy of. Move them away first: ${firstFew(paths)}`,
+        ? sentence`It would write over ${namedFile(paths[0])}, which git ignores here and keeps no copy of. Move it away first.`
+        : sentence`It would write over files git ignores here and keeps no copy of. Move them away first: ${firstFew(paths)}`,
     untracked: (paths: readonly string[]) =>
       paths.length === 1
-        ? `It would write over ${paths[0]}, which git doesn't track here and keeps no copy of. Move it away first.`
-        : `It would write over files git doesn't track here and keeps no copy of. Move them away first: ${firstFew(paths)}`,
+        ? sentence`It would write over ${namedFile(paths[0])}, which git doesn't track here and keeps no copy of. Move it away first.`
+        : sentence`It would write over files git doesn't track here and keeps no copy of. Move them away first: ${firstFew(paths)}`,
   },
   remoteConfirm: {
     forcePushTitle: 'Force Push',
@@ -1800,6 +1808,8 @@ export const strings = {
     changeRecentPresets: 'Recent',
     changePresetPromptTitle: 'Save Preset',
     changePresetPromptLabel: 'Preset name',
+    changePresetNameTooLong: (max: number) =>
+      `Preset name can't be longer than ${max} characters.`,
     changePresetSave: 'Save',
     changeRemovePresetOf: (name: string) => `Remove preset ${name}`,
     changeCounter: 'Counter',
@@ -2484,8 +2494,8 @@ export const strings = {
       sentence`Couldn't compare ${namedFile(old)} with ${namedFile(changed)}. ${reason}`,
     couldNotWatch: (root: string) =>
       sentence`Couldn't watch ${namedFolder(root)}, so changes made outside ${brand.name} won't show until it is opened again`,
-    couldNotCheckOut: (name: string, reason: Sentence) =>
-      sentence`Couldn't check out ${named(name)}. ${reason}`,
+    couldNotCheckOut: (name: string, reason: Sentence, isCommit = false) =>
+      sentence`Couldn't check out ${isCommit ? hashed(name) : named(name)}. ${reason}`,
     branchTracksAnother: (
       local: string,
       remote: string,
@@ -2499,12 +2509,12 @@ export const strings = {
     noRefToCheckOut: (name: string) =>
       sentence`${named(name)} doesn't exist, so it wasn't checked out`,
     leftBehind: (count: number, hashes: readonly string[], more: number) =>
-      sentence`Left ${count === 1 ? '1 commit' : `${count} commits`} behind on no branch or tag: ${namesBetween(hashes, ' ')}${more > 0 ? ` and ${more} more` : ''}`,
+      sentence`Left ${count === 1 ? '1 commit' : `${count} commits`} behind on no branch or tag: ${hashesBetween(hashes, ' ')}${more > 0 ? ` and ${more} more` : ''}`,
     diverged: (local: string, remote: string) =>
       sentence`Switched to ${named(local)}, which has diverged from ${named(remote)}, so it couldn't be fast-forwarded`,
     couldNotFastForward: (local: string, remote: string, reason: Sentence) =>
       sentence`Switched to ${named(local)}, but couldn't fast-forward it to ${named(remote)}. ${reason}`,
-    couldNotFetch: (reason: string) => `Couldn't fetch. ${reason}`,
+    couldNotFetch: (reason: Sentence) => sentence`Couldn't fetch. ${reason}`,
     upToDateWith: (local: string, upstream: string) =>
       sentence`${named(local)} is up to date with ${named(upstream)}`,
     aheadOf: (local: string, upstream: string) =>
@@ -2549,31 +2559,31 @@ export const strings = {
     couldNotFinishOperation: (
       kind: OperationName,
       step: 'continue' | 'skip' | 'abort',
-      reason: string,
+      reason: Sentence,
     ) =>
       byOperation(kind, {
         merge: {
-          continue: `Couldn't continue the merge. ${reason}`,
-          skip: `Couldn't skip the merge commit. ${reason}`,
-          abort: `Couldn't abort the merge. ${reason}`,
+          continue: sentence`Couldn't continue the merge. ${reason}`,
+          skip: sentence`Couldn't skip the merge commit. ${reason}`,
+          abort: sentence`Couldn't abort the merge. ${reason}`,
         },
         rebase: {
-          continue: `Couldn't continue the rebase. ${reason}`,
-          skip: `Couldn't skip the rebase commit. ${reason}`,
-          abort: `Couldn't abort the rebase. ${reason}`,
+          continue: sentence`Couldn't continue the rebase. ${reason}`,
+          skip: sentence`Couldn't skip the rebase commit. ${reason}`,
+          abort: sentence`Couldn't abort the rebase. ${reason}`,
         },
         'cherry-pick': {
-          continue: `Couldn't continue the cherry-pick. ${reason}`,
-          skip: `Couldn't skip the cherry-pick commit. ${reason}`,
-          abort: `Couldn't abort the cherry-pick. ${reason}`,
+          continue: sentence`Couldn't continue the cherry-pick. ${reason}`,
+          skip: sentence`Couldn't skip the cherry-pick commit. ${reason}`,
+          abort: sentence`Couldn't abort the cherry-pick. ${reason}`,
         },
         revert: {
-          continue: `Couldn't continue the revert. ${reason}`,
-          skip: `Couldn't skip the revert commit. ${reason}`,
-          abort: `Couldn't abort the revert. ${reason}`,
+          continue: sentence`Couldn't continue the revert. ${reason}`,
+          skip: sentence`Couldn't skip the revert commit. ${reason}`,
+          abort: sentence`Couldn't abort the revert. ${reason}`,
         },
       })[step],
-    couldNotPull: (reason: string) => `Couldn't pull. ${reason}`,
+    couldNotPull: (reason: Sentence) => sentence`Couldn't pull. ${reason}`,
     checkedOutElsewhere: (branch: string) =>
       sentence`${named(branch)} is checked out in another worktree, so pull it there`,
     branchInUse: (branch: string) =>
@@ -2604,11 +2614,13 @@ export const strings = {
       sentence`${named(local)} tracks ${named(upstream)}, which has another name, so it wasn't pushed, as ${named('git push')} wouldn't push it either`,
     pushesNothing: (local: string) =>
       sentence`With your push settings, ${named('git push')} wouldn't push ${named(local)}, so it wasn't pushed either`,
-    couldNotPush: (reason: string) => `Couldn't push. ${reason}`,
-    couldNotStage: (reason: string) => `Couldn't stage. ${reason}`,
-    couldNotUnstage: (reason: string) => `Couldn't unstage. ${reason}`,
-    couldNotDiscard: (reason: string) => `Couldn't discard. ${reason}`,
-    couldNotCommit: (reason: string) => `Couldn't commit. ${reason}`,
+    couldNotPush: (reason: Sentence) => sentence`Couldn't push. ${reason}`,
+    couldNotStage: (reason: Sentence) => sentence`Couldn't stage. ${reason}`,
+    couldNotUnstage: (reason: Sentence) =>
+      sentence`Couldn't unstage. ${reason}`,
+    couldNotDiscard: (reason: Sentence) =>
+      sentence`Couldn't discard. ${reason}`,
+    couldNotCommit: (reason: Sentence) => sentence`Couldn't commit. ${reason}`,
     fileChangedBeforeStaging: (path: string) =>
       sentence`${namedFile(path)} changed before those lines were staged`,
     fileChangedBeforeUnstaging: (path: string) =>

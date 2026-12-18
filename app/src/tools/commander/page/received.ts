@@ -7,7 +7,21 @@ import {
   type ChangeFilesSession,
 } from './changeFilesState';
 import type { CommanderSource } from './state';
+import { dialogSlots } from './parkedDialogs';
 import { reduceView } from './view';
+
+function withoutDialogsOf(
+  state: CommanderSource,
+  tab: string,
+): Partial<CommanderSource> {
+  const cleared: Record<string, undefined> = {};
+  for (const slot of dialogSlots) {
+    if (state[slot]?.tab === tab) {
+      cleared[slot] = undefined;
+    }
+  }
+  return cleared;
+}
 
 function withoutChangeFiles(
   changeFiles: ReadonlyMap<string, ChangeFilesSession>,
@@ -54,6 +68,10 @@ export function received(
           archive: message.archive,
         },
       };
+    case 'cancelUpdate':
+      return state.askingUpdate?.ask === message.ask
+        ? { askingUpdate: undefined }
+        : {};
     case 'askExisting': {
       const { tab, side, folder, names, target, move, existing } = message;
       return {
@@ -101,6 +119,7 @@ export function received(
     case 'closed': {
       const view = reduceView(state.view, message);
       return {
+        ...withoutDialogsOf(state, message.tab),
         view,
         noAccess: withoutNoAccess(state.noAccess, message.tab),
         changeFiles: withoutChangeFiles(state.changeFiles, message.tab),
@@ -298,6 +317,7 @@ export function released(
   tab: string,
 ): Partial<CommanderSource> {
   return {
+    ...withoutDialogsOf(state, tab),
     view: reduceView(state.view, { type: 'released', tab }),
     noAccess: withoutNoAccess(state.noAccess, tab),
     changeFiles: withoutChangeFiles(state.changeFiles, tab),

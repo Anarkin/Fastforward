@@ -84,3 +84,56 @@ export function renamedPart(name: string, folder: boolean): number {
 export function baseNameOf(key: string, platform: string | undefined): string {
   return key.split(platform === 'win32' ? /[\\/]/ : '/').at(-1) ?? key;
 }
+
+function parentPartOf(key: string, platform: string | undefined): string {
+  const parts = key.split(platform === 'win32' ? /[\\/]/ : '/');
+  return parts.length <= 1 ? '' : parts.slice(0, -1).join('/');
+}
+
+export function paneEntryOf(
+  pane:
+    | {
+        readonly entries: readonly Entry[];
+        readonly rows: readonly {
+          readonly key: string;
+          readonly entry?: Entry | undefined;
+        }[];
+      }
+    | undefined,
+  key: string,
+): Entry | undefined {
+  if (pane === undefined) {
+    return undefined;
+  }
+  return (
+    pane.entries.find((entry) => entry.name === key) ??
+    pane.rows.find((row) => row.key === key)?.entry
+  );
+}
+
+export function paneSiblingsOf(
+  pane:
+    | {
+        readonly entries: readonly Entry[];
+        readonly rows: readonly {
+          readonly key: string;
+          readonly entry?: Entry | undefined;
+        }[];
+      }
+    | undefined,
+  key: string | undefined,
+  platform: string | undefined,
+): readonly Entry[] | undefined {
+  if (pane === undefined) {
+    return undefined;
+  }
+  if (pane.entries.length > 0) {
+    return pane.entries;
+  }
+  const targetDir = key === undefined ? '' : parentPartOf(key, platform);
+  return pane.rows.flatMap((row) =>
+    row.entry !== undefined && parentPartOf(row.key, platform) === targetDir
+      ? [row.entry]
+      : [],
+  );
+}

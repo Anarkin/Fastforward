@@ -39,6 +39,7 @@ function worktreeInfos(worktrees: readonly Worktree[]): WorktreeInfo[] {
       folder: path.basename(worktree.path),
       main: main && index === 0,
       missing: worktree.missing,
+      ...(worktree.branch === undefined ? { detached: true as const } : {}),
       ...(worktree.locked === true
         ? {
             locked: true,
@@ -139,7 +140,25 @@ export class Worktrees {
     tab.loadingSelection.abort();
     tab.prefetching?.controller.abort();
     tab.prefetching = undefined;
-    this.commitSearch.commitSearches.get(root)?.abort();
+    this.commitSearch.forget(root);
+  }
+
+  forgetRepository(repository: string): void {
+    for (const [key] of this.worktreeListings) {
+      if (sameRoot(key, repository)) {
+        this.worktreeListings.delete(key);
+      }
+    }
+    for (const [key] of this.worktreeLists) {
+      if (sameRoot(key, repository)) {
+        this.worktreeLists.delete(key);
+      }
+    }
+    for (const [root, owner] of this.repositories) {
+      if (sameRoot(owner, repository) || sameRoot(root, repository)) {
+        this.repositories.delete(root);
+      }
+    }
   }
 
   knownPaths(repository: string, extra: readonly string[] = []): string[] {

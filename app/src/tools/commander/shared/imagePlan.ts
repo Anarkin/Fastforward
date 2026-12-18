@@ -158,17 +158,30 @@ function encodeImageConfigFields(
   };
 }
 
+const hasFitSize = (value: {
+  readonly mode: ImageResizeMode;
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
+}): boolean =>
+  value.mode !== 'fit' ||
+  value.width !== undefined ||
+  value.height !== undefined;
+
 export const imageConfigSchema: Schema<ImageConfig> = {
   decode: (value) => {
     const raw = rawImageConfigSchema.decode(value);
-    return raw === undefined ? undefined : toImageConfig(raw);
+    return raw === undefined || !hasFitSize(raw)
+      ? undefined
+      : toImageConfig(raw);
   },
   encode: (value) =>
     rawImageConfigSchema.encode(encodeImageConfigFields(value)),
 };
 
+export const maxPresetName = 120;
+
 const nonBlankPresetName = filtered(
-  text({ max: 120 }),
+  text({ max: maxPresetName }),
   (value) => value.trim().length > 0,
 );
 
@@ -180,7 +193,7 @@ const rawImagePresetSchema = record(
 export const imagePresetSchema: Schema<ImagePreset> = {
   decode: (value) => {
     const raw = rawImagePresetSchema.decode(value);
-    return raw === undefined
+    return raw === undefined || !hasFitSize(raw)
       ? undefined
       : { name: raw.name, ...toImageConfig(raw) };
   },

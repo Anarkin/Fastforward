@@ -415,6 +415,7 @@ export class Diffs {
     file: string,
     diff: number,
     shownPatch?: string,
+    forShownDiff?: Context['tab']['shown']['diff'],
   ): Promise<void> {
     const { tab } = context;
     const { area, path: selectedPath, paths: selectedPaths } = tab;
@@ -470,7 +471,8 @@ export class Diffs {
       tab.area === area &&
       tab.path === selectedPath &&
       sameSelectedPaths(tab.paths, selectedPaths) &&
-      patch !== shownPatch
+      patch !== shownPatch &&
+      (forShownDiff === undefined || tab.shown.diff === forShownDiff)
     ) {
       context.post({
         type: 'fileDiff',
@@ -780,7 +782,14 @@ export class Diffs {
             (selectedPaths === undefined || selectedPaths.includes(sent.path)),
         )
         .map((sent) =>
-          this.sendFileDiff(context, hash, sent.path, sent.diff, sent.patch),
+          this.sendFileDiff(
+            context,
+            hash,
+            sent.path,
+            0,
+            sent.patch,
+            shown.diff,
+          ),
         ),
     );
   }

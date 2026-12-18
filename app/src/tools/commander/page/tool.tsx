@@ -14,7 +14,7 @@ import { chosenKeys } from './rowKeys';
 import { shownRowsOf } from './shownRows';
 import { followDrag } from '../../../lib/page/followDrag';
 import { modalOpen, useBinding } from '../../../lib/page/shortcuts';
-import { CommanderPopups } from './popups';
+import { CommanderPopups, GlobalCommanderPopups } from './popups';
 import { CommanderStore, createCommanderStore } from './store';
 import { sideToFocus } from './sideFocus';
 import { focusBack } from '../../../lib/page/viewFocus';
@@ -204,7 +204,11 @@ export function CommanderTool({
   );
 
   if (!active) {
-    return null;
+    return (
+      <CommanderStore value={store}>
+        <GlobalCommanderPopups />
+      </CommanderStore>
+    );
   }
   const resizer = <Resizer columns={columns} onShare={setShare} />;
 

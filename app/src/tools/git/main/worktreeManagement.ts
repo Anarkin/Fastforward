@@ -242,6 +242,9 @@ export class WorktreeManagement {
     folder: string,
     name: string,
   ): Promise<void> {
+    if (!this.isShown(context)) {
+      return;
+    }
     const problem = await this.targetProblem(context, folder, name);
     context.post({
       type: 'worktreeTarget',

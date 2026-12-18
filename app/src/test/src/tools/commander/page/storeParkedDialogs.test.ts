@@ -224,4 +224,14 @@ suite('Commander store keeping the dialogs of its tabs', () => {
       'C:/other/tab2.zip',
     );
   });
+
+  test('clears an active dialog when its active tab closes so a following hide does not re-park and leak it', () => {
+    const store = sidesOf('1');
+    store.getState().askRename('left', 'a.txt');
+    assert.strictEqual(store.getState().renaming?.tab, '1');
+    store.getState().receive({ type: 'closed', tab: '1' });
+    store.getState().receive({ type: 'hide' });
+    assert.strictEqual(store.getState().renaming, undefined);
+    assert.strictEqual(store.getState().parked.has('1'), false);
+  });
 });

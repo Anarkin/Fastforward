@@ -127,6 +127,9 @@ export class Clones {
         return;
       }
       case 'checkCloneTarget': {
+        if (!this.shown || this.form === undefined) {
+          return;
+        }
         const { folder, name } = message;
         const problem =
           nameProblem(name) ??

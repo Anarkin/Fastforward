@@ -42,6 +42,22 @@ export const namesBetween = (names: readonly string[], between: string) =>
     index === 0 ? [named(name)] : [between, named(name)],
   );
 
+export const hashesBetween = (hashes: readonly string[], between: string) =>
+  hashes.flatMap((hash, index) =>
+    index === 0 ? [hashed(hash)] : [between, hashed(hash)],
+  );
+
+export const filesBetween = (paths: readonly string[], between: string) =>
+  paths.flatMap((file, index) =>
+    index === 0 ? [namedFile(file)] : [between, namedFile(file)],
+  );
+
+export class SentenceError extends Error {
+  constructor(readonly sentence: Sentence) {
+    super(plainOf(sentence));
+  }
+}
+
 const quoted = (name: string) => `"${name}"`;
 
 export const sentencesOf = (

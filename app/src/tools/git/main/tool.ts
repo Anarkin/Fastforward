@@ -260,8 +260,10 @@ export class GitTool implements Tool {
       if (sameRoot(this.sessions.repositoryOf(root), closed)) {
         void this.watching.stopWatchingRoot(root);
         this.worktrees.forgetTab(root, state);
+        this.messages.forget(root);
       }
     }
+    this.messages.forget(closed);
     this.save(this.repositoryOpening.forgetUnused([closed]));
     this.posts.sendRecentEverywhere();
   }

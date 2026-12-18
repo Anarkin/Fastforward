@@ -8,6 +8,7 @@ import {
   discardLineSelection,
   discardUnstagedPaths,
 } from '../../../../../tools/git/main/discardOps';
+import { plainOf } from '../../../../../lib/shared/sentences';
 import { strings } from '../../../../../lib/shared/strings';
 import { tempRepository } from '../../../../helpers/repositories';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
@@ -93,12 +94,31 @@ suite('What discarding keeps', () => {
       () => discardAllChanges(repo.gitPath, repo.root, trashItem),
     ]) {
       await assert.rejects(discard(), {
-        message: strings.discard.inTheWay('lib', 'lib/'),
+        message: plainOf(strings.discard.inTheWay('lib', 'lib/')),
       });
     }
     await nested.commit('work', { 'work.txt': 'work\n' });
     await discardAllChanges(repo.gitPath, repo.root, trashItem);
     assert.deepStrictEqual(trashed, []);
     assert.ok(fs.existsSync(path.join(nested.root, 'work.txt')));
+  });
+
+  test('refuses discarding a deleted tracked file obstructed by a directory of untracked files without trashing them', async () => {
+    const repo = await tempRepository(path.join(folder, 'obstructed-file'));
+    await repo.commit('base', { foo: 'tracked\n' });
+    fs.rmSync(path.join(repo.root, 'foo'));
+    fs.mkdirSync(path.join(repo.root, 'foo'));
+    const secret = path.join(repo.root, 'foo', 'secret.txt');
+    fs.writeFileSync(secret, 'keep me\n');
+    const { trashed, trashItem } = trashRecorder();
+
+    await assert.rejects(
+      discardUnstagedPaths(repo.gitPath, repo.root, ['foo'], trashItem, {
+        exact: true,
+      }),
+      { message: plainOf(strings.discard.inTheWay('foo', 'foo/secret.txt')) },
+    );
+    assert.deepStrictEqual(trashed, []);
+    assert.strictEqual(fs.readFileSync(secret, 'utf8'), 'keep me\n');
   });
 });

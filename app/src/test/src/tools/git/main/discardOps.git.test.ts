@@ -9,6 +9,7 @@ import {
   discardLineSelection,
   discardUnstagedPaths,
 } from '../../../../../tools/git/main/discardOps';
+import { plainOf } from '../../../../../lib/shared/sentences';
 import { strings } from '../../../../../lib/shared/strings';
 import { tempRepository } from '../../../../helpers/repositories';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
@@ -686,7 +687,7 @@ describe('discardOps', () => {
     ]) {
       await assert.rejects(
         discardUnstagedPaths(repo.gitPath, repo.root, [file], trashItem),
-        { message: strings.discard.inTheWay(file, obstacle) },
+        { message: plainOf(strings.discard.inTheWay(file, obstacle)) },
       );
     }
     assert.deepStrictEqual(trashed, []);

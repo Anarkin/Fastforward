@@ -7,6 +7,8 @@ import {
   copyName,
   newFileProblem,
   newFolderProblem,
+  paneEntryOf,
+  paneSiblingsOf,
   renamedPart,
   renameProblem,
 } from './naming';
@@ -22,87 +24,14 @@ import { strings } from '../../../lib/shared/strings';
 import { useCommander, useCommanderActions } from './store';
 import { noAccessShown } from './received';
 
-export function CommanderPopups() {
-  const tab = useCommander((state) => state.view.tab);
-  const canElevate = useCommander((state) => state.view.canElevate);
-  const deleting = useCommander((state) => state.deleting);
-  const transferring = useCommander((state) => state.transferring);
-  const makingFolder = useCommander((state) => state.makingFolder);
-  const makingFile = useCommander((state) => state.makingFile);
-  const listedForFile = useCommander((state) =>
-    state.makingFile === undefined
-      ? undefined
-      : state.view.panes[state.makingFile.side]?.entries,
-  );
-  const platform = useCommander((state) => state.view.platform);
-  const listed = useCommander((state) =>
-    state.makingFolder === undefined
-      ? undefined
-      : state.view.panes[state.makingFolder.side]?.entries,
-  );
-  const noAccess = useCommander(noAccessShown);
-  const renaming = useCommander((state) => state.renaming);
-  const renamedIn = useCommander((state) =>
-    state.renaming === undefined
-      ? undefined
-      : state.view.panes[state.renaming.side]?.entries,
-  );
-  const copyingAs = useCommander((state) => state.copyingAs);
-  const copiedInto = useCommander((state) =>
-    state.copyingAs === undefined
-      ? undefined
-      : state.view.panes[otherSide(state.copyingAs.side)]?.entries,
-  );
-  const copiedFolder = useCommander(({ copyingAs: asked, view }) =>
-    asked === undefined
-      ? false
-      : view.panes[asked.side]?.entries.some(
-          (entry) => entry.name === asked.name && entry.folder,
-        ) === true,
-  );
-  const goingTo = useCommander((state) => state.goingTo);
+export function GlobalCommanderPopups() {
   const askingPassword = useCommander((state) => state.askingPassword);
   const askingUpdate = useCommander((state) => state.askingUpdate);
-  const {
-    confirmDelete,
-    cancelDelete,
-    confirmTransfer,
-    cancelTransfer,
-    makeFolder,
-    cancelNewFolder,
-    makeFile,
-    cancelNewFile,
-    closeNoAccess,
-    elevate,
-    answerPassword,
-    answerUpdate,
-    rename,
-    cancelRename,
-    copyAs,
-    cancelCopyAs,
-    goTo,
-    cancelGoTo,
-    keepTyped,
-    keepPasswordTyped,
-  } = useCommanderActions();
-  const renamed =
-    renaming === undefined ? undefined : baseNameOf(renaming.name, platform);
-  const suggested =
-    copyingAs === undefined
-      ? undefined
-      : copyName(
-          baseNameOf(copyingAs.name, platform),
-          copiedFolder,
-          copiedInto,
-          platform,
-        );
+  const { answerPassword, answerUpdate, keepPasswordTyped } =
+    useCommanderActions();
   return (
     <>
       <TransferPopup />
-      <PackPopup />
-      <MarkPopup />
-      <SearchPopup />
-      <ChangeFilesView />
       {askingUpdate !== undefined && (
         <ConfirmPopup
           key={`update:${askingUpdate.ask}`}
@@ -133,6 +62,95 @@ export function CommanderPopups() {
           onCancel={() => answerPassword(undefined)}
         />
       )}
+    </>
+  );
+}
+
+export function CommanderPopups() {
+  const tab = useCommander((state) => state.view.tab);
+  const canElevate = useCommander((state) => state.view.canElevate);
+  const deleting = useCommander((state) => state.deleting);
+  const transferring = useCommander((state) => state.transferring);
+  const makingFolder = useCommander((state) => state.makingFolder);
+  const makingFile = useCommander((state) => state.makingFile);
+  const listedForFile = useCommander((state) =>
+    state.makingFile === undefined
+      ? undefined
+      : state.view.panes[state.makingFile.side]?.entries,
+  );
+  const platform = useCommander((state) => state.view.platform);
+  const listed = useCommander((state) =>
+    state.makingFolder === undefined
+      ? undefined
+      : state.view.panes[state.makingFolder.side]?.entries,
+  );
+  const noAccess = useCommander(noAccessShown);
+  const renaming = useCommander((state) => state.renaming);
+  const renamedPane = useCommander((state) =>
+    state.renaming === undefined
+      ? undefined
+      : state.view.panes[state.renaming.side],
+  );
+  const copyingAs = useCommander((state) => state.copyingAs);
+  const copiedIntoPane = useCommander((state) =>
+    state.copyingAs === undefined
+      ? undefined
+      : state.view.panes[otherSide(state.copyingAs.side)],
+  );
+  const copiedFolder = useCommander(({ copyingAs: asked, view }) =>
+    asked === undefined
+      ? false
+      : paneEntryOf(view.panes[asked.side], asked.name)?.folder === true,
+  );
+  const goingTo = useCommander((state) => state.goingTo);
+  const {
+    confirmDelete,
+    cancelDelete,
+    confirmTransfer,
+    cancelTransfer,
+    makeFolder,
+    cancelNewFolder,
+    makeFile,
+    cancelNewFile,
+    closeNoAccess,
+    elevate,
+    rename,
+    cancelRename,
+    copyAs,
+    cancelCopyAs,
+    goTo,
+    cancelGoTo,
+    keepTyped,
+  } = useCommanderActions();
+  const renamedIn =
+    renaming === undefined
+      ? undefined
+      : paneSiblingsOf(renamedPane, renaming.name, platform);
+  const renamedFolder =
+    renaming !== undefined &&
+    paneEntryOf(renamedPane, renaming.name)?.folder === true;
+  const copiedInto =
+    copyingAs === undefined
+      ? undefined
+      : paneSiblingsOf(copiedIntoPane, undefined, platform);
+  const renamed =
+    renaming === undefined ? undefined : baseNameOf(renaming.name, platform);
+  const suggested =
+    copyingAs === undefined
+      ? undefined
+      : copyName(
+          baseNameOf(copyingAs.name, platform),
+          copiedFolder,
+          copiedInto,
+          platform,
+        );
+  return (
+    <>
+      <GlobalCommanderPopups />
+      <PackPopup />
+      <MarkPopup />
+      <SearchPopup />
+      <ChangeFilesView />
       {makingFolder !== undefined && (
         <PromptPopup
           key={`makingFolder:${makingFolder.tab}`}
@@ -171,12 +189,7 @@ export function CommanderPopups() {
           label={strings.commander.newName}
           confirm={strings.commander.renameConfirm}
           initial={renamed}
-          selectedUpTo={renamedPart(
-            renamed,
-            renamedIn?.some(
-              (entry) => entry.name === renaming.name && entry.folder,
-            ) === true,
-          )}
+          selectedUpTo={renamedPart(renamed, renamedFolder)}
           problemOf={(to) => renameProblem(to, renamed, renamedIn, platform)}
           typed={renaming.typed}
           onTyped={(typed) => keepTyped('renaming', typed)}

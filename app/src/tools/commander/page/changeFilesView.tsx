@@ -16,7 +16,7 @@ import {
   type ChangeFileInfo,
   type ChangeTab,
 } from '../shared/changeFiles';
-import { planImageChanges } from '../shared/imagePlan';
+import { maxPresetName, planImageChanges } from '../shared/imagePlan';
 import { planRenames } from '../shared/renamePlan';
 import { ChangeAttributesControls } from './changeAttributesControls';
 import { ChangeDatesControls } from './changeDatesControls';
@@ -423,7 +423,14 @@ function ChangeFilesDialog() {
           label={commander.changePresetPromptLabel}
           fieldLabel={commander.changePresetPromptLabel}
           confirm={commander.changePresetSave}
-          problemOf={(value) => (value === '' ? commander.noName : undefined)}
+          problemOf={(value) => {
+            const trimmed = value.trim();
+            return trimmed === ''
+              ? commander.noName
+              : trimmed.length > maxPresetName
+                ? commander.changePresetNameTooLong(maxPresetName)
+                : undefined;
+          }}
           typed={session.askingPreset.typed}
           onTyped={keepPresetTyped}
           onConfirm={

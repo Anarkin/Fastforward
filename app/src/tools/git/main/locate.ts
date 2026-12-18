@@ -50,11 +50,15 @@ export function onPath(
   const folders = (
     windows ? splitWindowsPath(rawPath) : rawPath.split(':')
   ).filter((folder) => isAllowedPath(folder, () => false, platform));
-  const extensions = windows
+  const parsedExtensions = windows
     ? (windowsEnvValue(env, 'PATHEXT') ?? '.EXE;.COM')
         .split(';')
         .filter((extension) => /^\.(?:exe|com)$/i.test(extension))
     : [''];
+  const extensions =
+    windows && parsedExtensions.length === 0
+      ? ['.EXE', '.COM']
+      : parsedExtensions;
   for (const folder of folders) {
     for (const extension of extensions) {
       const name = command + extension.toLowerCase();

@@ -5,6 +5,8 @@ import {
   copyName,
   newFileProblem,
   newFolderProblem,
+  paneEntryOf,
+  paneSiblingsOf,
   renameProblem,
   renamedPart,
 } from '../../../../../tools/commander/page/naming';
@@ -107,5 +109,28 @@ suite('Commander naming', () => {
     assert.strictEqual(renamedPart('archive.tar.gz', true), 14);
     assert.strictEqual(renamedPart('.gitignore', false), 10);
     assert.strictEqual(renamedPart('README', false), 6);
+  });
+
+  test('resolves folder flags and same-directory siblings from pane.rows when pane.entries is empty in flat or search view', () => {
+    const flatPane = {
+      entries: [],
+      rows: [
+        { key: 'sub/docs.v1', entry: { ...entry('docs.v1'), folder: true } },
+        { key: 'sub/notes.txt', entry: entry('notes.txt') },
+        { key: 'other/notes.txt', entry: entry('notes.txt') },
+        { key: 'top.txt', entry: entry('top.txt') },
+      ],
+    };
+    assert.strictEqual(paneEntryOf(flatPane, 'sub/docs.v1')?.folder, true);
+    assert.deepStrictEqual(
+      paneSiblingsOf(flatPane, 'sub/docs.v1', 'linux')?.map(
+        (each) => each.name,
+      ),
+      ['docs.v1', 'notes.txt'],
+    );
+    assert.deepStrictEqual(
+      paneSiblingsOf(flatPane, undefined, 'linux')?.map((each) => each.name),
+      ['top.txt'],
+    );
   });
 });

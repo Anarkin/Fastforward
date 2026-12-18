@@ -1,10 +1,13 @@
 import * as path from 'node:path';
 import { fsPromises } from '../../../lib/main/files';
-import type { CommitDetails } from '../shared/protocol';
+import { maxCommitMessage, type CommitDetails } from '../shared/protocol';
 import { headCommit } from './commitLookup';
+import { readRegularFile } from './files';
 import { readInProgressInDir } from './inProgressOps';
 import { runGit } from './run';
 import { splitNul } from './splitNul';
+
+const maxPrefillBytes = maxCommitMessage * 4;
 
 export interface CreateCommitAsk {
   readonly message: string;
@@ -19,8 +22,9 @@ function hasFile(file: string): Promise<boolean> {
   );
 }
 
-function readOptional(file: string): Promise<string | undefined> {
-  return fsPromises.readFile(file, 'utf8').catch(() => undefined);
+async function readOptional(file: string): Promise<string | undefined> {
+  const bytes = await readRegularFile(file, maxPrefillBytes);
+  return bytes?.toString('utf8');
 }
 
 function cleanPrefill(raw: string | undefined): string | undefined {

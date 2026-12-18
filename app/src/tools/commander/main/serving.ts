@@ -20,8 +20,10 @@ export class Serving {
       source === undefined ||
       pane === undefined ||
       pane.folder !== source.folder ||
+      pane.archive !== undefined ||
       entry === undefined ||
-      entry.folder
+      entry.folder ||
+      entry.online === true
     ) {
       return new Response(null, { status: 404 });
     }

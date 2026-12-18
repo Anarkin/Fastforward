@@ -63,6 +63,10 @@ export class GitMessages {
 
   constructor(private readonly deps: GitMessageDeps) {}
 
+  forget(root: string): void {
+    this.selectTokens.delete(root);
+  }
+
   worktreeAsked(message: GitToHost): string | undefined {
     switch (message.type) {
       case 'openRepository':

@@ -20,6 +20,12 @@ export class CommitSearch {
     private readonly patterns: PatternSearch,
   ) {}
 
+  forget(root: string): void {
+    this.commitSearches.get(root)?.abort();
+    this.commitSearches.delete(root);
+    this.hashLookups.delete(root);
+  }
+
   async searchCommits(
     session: Session,
     root: string,

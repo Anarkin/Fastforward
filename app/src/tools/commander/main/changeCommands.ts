@@ -477,10 +477,14 @@ export class ChangeCommands {
     if (session === undefined) {
       return;
     }
+    const targets =
+      this.access.platform === 'win32'
+        ? message.targets
+        : { ...message.targets, created: false };
     const ordered = orderedSessionItems(session.items, message.relatives);
     const actionable = actionableDatePlan(
       ordered,
-      message.targets,
+      targets,
       message.action,
       message.offsetMinutes,
     );

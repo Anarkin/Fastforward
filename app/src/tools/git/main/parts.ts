@@ -260,6 +260,10 @@ export function buildParts(
         worktrees.takeWorktrees(repository, listed),
       loadWorktrees: (session, repository) =>
         worktrees.loadWorktrees(session, repository),
+      forgetRepository: (repository) => {
+        worktrees.forgetRepository(repository);
+        remoteTags.forgetRepository(repository);
+      },
     },
   );
   const worktreeManagement = new WorktreeManagement(remote, {
@@ -272,8 +276,14 @@ export function buildParts(
     knownRoot: (root) => sessions.knownRoot(root),
     sendTabs: (session) => posts.sendTabs(session),
   });
-  const fileViews = new FileViews(gitPath, host.viewedFiles, shell, sessions);
-  const diffImages = new DiffImages(log, gitPath, shell, tabStates);
+  const fileViews = new FileViews(
+    gitPath,
+    host.viewedFiles,
+    shell,
+    sessions,
+    treePaths,
+  );
+  const diffImages = new DiffImages(log, gitPath, shell, tabStates, treePaths);
   const inits = new Inits(log, gitPath, repositoryOpening);
   const autoFetch = new AutoFetch(
     () => storage.preferences.autoFetchMinutes,

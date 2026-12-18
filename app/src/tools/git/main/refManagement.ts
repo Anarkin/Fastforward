@@ -8,8 +8,8 @@ import { hasRef, remoteDeleteKey, sameRef } from '../shared/refNames';
 import {
   createBranchProblem,
   createTagProblem,
+  isValidRemoteBranchName,
   isValidRemoteTagName,
-  refNameProblem,
   renameBranchProblem,
 } from '../shared/refValidation';
 import { sayLeftBehind } from './checkout';
@@ -401,7 +401,7 @@ export class RefManagement {
     remote: string,
     name: string,
   ): Promise<void> {
-    if (refNameProblem(name, 'branch') !== undefined) {
+    if (!isValidRemoteBranchName(name)) {
       return;
     }
     const notify = this.access.core.notify(context);

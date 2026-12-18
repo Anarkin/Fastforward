@@ -105,8 +105,15 @@ export async function replaceTarget(
     ) {
       throw error;
     }
-    const existing = await statsOf(target);
-    if (existing?.isSymbolicLink() !== true) {
+    const [sourceStats, existing] = await Promise.all([
+      statsOf(from),
+      statsOf(target),
+    ]);
+    if (
+      existing === undefined ||
+      existing.isDirectory() ||
+      (!existing.isSymbolicLink() && !sourceStats?.isSymbolicLink())
+    ) {
       throw error;
     }
     const backup = await freePartOf(target);
@@ -150,6 +157,9 @@ export async function lockedAgain(
   target: string,
   was: BigIntStats,
 ): Promise<void> {
+  if (was.ino === 0n) {
+    return;
+  }
   const now = await statsOf(target);
   if (now !== undefined && now.ino === was.ino && now.dev === was.dev) {
     await fs.promises.chmod(target, Number(was.mode)).catch(ignored);

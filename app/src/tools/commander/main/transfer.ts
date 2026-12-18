@@ -362,10 +362,18 @@ class Transfer {
         }
       }
     }
+    let replaced = false;
     try {
-      await this.placed(source, target, into, from, overwrite, renaming);
+      replaced = await this.placed(
+        source,
+        target,
+        into,
+        from,
+        overwrite,
+        renaming,
+      );
     } finally {
-      if (unlocked !== undefined) {
+      if (unlocked !== undefined && !replaced) {
         await lockedAgain(target, unlocked);
       }
     }
@@ -383,7 +391,7 @@ class Transfer {
     from: BigIntStats,
     overwrite: boolean,
     renaming: boolean,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const name = this.nameOf(target);
     if (this.plan.move && renaming) {
       try {
@@ -391,25 +399,28 @@ class Transfer {
           ? replaceTarget(source, into, this.rename)
           : this.renameFree(source, into));
         this.passed(this.countOf(source, from));
-        return;
+        return true;
       } catch (error) {
         if (codeOf(error) !== 'EXDEV') {
           this.failed(name, error);
           this.passed(this.countOf(source, from));
-          return;
+          return false;
         }
       }
     }
     if (from.isDirectory()) {
       await this.copyFolder(source, into, from);
-    } else if (from.isSymbolicLink()) {
-      await this.copyLink(source, into, overwrite, name);
-    } else if (from.isFile()) {
-      await this.copyFile(source, into, from, overwrite, name);
-    } else {
-      this.events.failed(name, strings.commander.notCopied);
-      this.passed({ files: 1, bytes: 0 });
+      return false;
     }
+    if (from.isSymbolicLink()) {
+      return this.copyLink(source, into, overwrite, name);
+    }
+    if (from.isFile()) {
+      return this.copyFile(source, into, from, overwrite, name);
+    }
+    this.events.failed(name, strings.commander.notCopied);
+    this.passed({ files: 1, bytes: 0 });
+    return false;
   }
 
   private async merge(
@@ -483,7 +494,8 @@ class Transfer {
     target: string,
     overwrite: boolean,
     name: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
+    let replaced = false;
     try {
       const pointed = await fs.promises.readlink(source);
       const folder =
@@ -512,6 +524,7 @@ class Transfer {
             await replaceTarget(into, target, fs.promises.rename);
             made = false;
           }
+          replaced = true;
           break;
         } catch (error) {
           if (into !== target && made) {
@@ -535,6 +548,7 @@ class Transfer {
       this.failed(name, error);
     }
     this.passed({ files: 1, bytes: 0 });
+    return replaced;
   }
 
   private async copyFile(
@@ -543,7 +557,7 @@ class Transfer {
     stats: BigIntStats,
     overwrite: boolean,
     name: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     this.current = source;
     const bytesBefore = this.bytes;
     const size = Number(stats.size);
@@ -608,23 +622,24 @@ class Transfer {
       this.failed(name, error);
       this.bytes = bytesBefore;
       this.passed({ files: 1, bytes: size });
-      return;
+      return false;
     }
     this.bytes = bytesBefore;
     this.passed({ files: 1, bytes: size });
     if (this.plan.move) {
       const now = await statsOf(source);
       if (now === undefined) {
-        return;
+        return true;
       }
       if (!unchanged(stats, now)) {
         this.events.failed(name, strings.commander.changedWhileMoved);
-        return;
+        return true;
       }
       await unlinked(source).catch((error: unknown) =>
         this.failed(name, error),
       );
     }
+    return true;
   }
 
   private async copyLarge(source: string, target: string): Promise<boolean> {

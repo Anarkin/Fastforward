@@ -493,6 +493,11 @@ export class ArchiveTransferCommands {
       bytes,
       encrypted,
     } = found;
+    const alike = nameShared(chosen, this.access.platform);
+    if (alike !== undefined) {
+      this.host.refuse(page, strings.commander.namesAlike(alike));
+      return;
+    }
     const roots = branchesNamed(archive, inner, chosen);
     if (
       await landsOnArchive(

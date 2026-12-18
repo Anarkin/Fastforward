@@ -1,4 +1,5 @@
 import { gitErrorText } from '../../../lib/main/errorText';
+import { sameRoot } from '../../../lib/main/paths';
 import { listRemotes } from './refReads';
 import { listRemoteTags } from './transfers';
 import { pickTagRemote, pushTag } from './push';
@@ -46,6 +47,19 @@ export class PushedTags {
   record(repository: string, remote: string): void {
     const key = PushedTags.keyOf(repository, remote);
     this.counts.set(key, (this.counts.get(key) ?? 0) + 1);
+  }
+
+  forget(repository: string): void {
+    for (const key of this.counts.keys()) {
+      const parsed: unknown = JSON.parse(key);
+      if (
+        Array.isArray(parsed) &&
+        typeof parsed[0] === 'string' &&
+        sameRoot(parsed[0], repository)
+      ) {
+        this.counts.delete(key);
+      }
+    }
   }
 }
 
@@ -114,6 +128,18 @@ export class RemoteTags {
       new Map([...known, [name, tag.commit]]),
     );
     await this.access.refreshes.refresh(context, undefined, refsAlone);
+    if (
+      !sameRoot(
+        this.access.storage.worktreeOf(context.repository),
+        context.root,
+      )
+    ) {
+      await this.refreshRefsShown(context.repository);
+    }
+  }
+
+  forgetRepository(repository: string): void {
+    this.pushed.forget(repository);
   }
 
   async forgetRemoteTag(

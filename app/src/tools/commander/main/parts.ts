@@ -104,12 +104,48 @@ export function buildParts(
   const thumbnailServing = new ThumbnailServing(access, sides);
   const savedSides = new SavedSides(access.store);
   const tabNames = new TabNames(sides, savedSides, shell, access.root);
+  const transferTarget = (): Page | undefined => {
+    const kept = transferPage;
+    if (kept !== undefined && !kept.disposed && sides.shown.has(kept)) {
+      return kept;
+    }
+    const focused = shell().page();
+    if (
+      focused !== undefined &&
+      !focused.disposed &&
+      sides.shown.has(focused)
+    ) {
+      return focused;
+    }
+    for (const shown of sides.shown.keys()) {
+      if (!shown.disposed) {
+        return shown;
+      }
+    }
+    if (kept !== undefined && !kept.disposed) {
+      return kept;
+    }
+    if (focused !== undefined && !focused.disposed) {
+      return focused;
+    }
+    return shell()
+      .pages()
+      .find((each) => !each.disposed);
+  };
   const transfers = new Transfers(access.connectTransfer, {
     show: (view) => {
       const kept = transferPage;
-      const page = kept === undefined || kept.disposed ? shell().page() : kept;
+      const page = view === undefined ? kept : transferTarget();
+      if (
+        kept !== undefined &&
+        kept !== page &&
+        !kept.disposed &&
+        view !== undefined
+      ) {
+        postTool.commander(kept, { type: 'transfer', view: undefined });
+      }
       transferPage = view === undefined ? undefined : page;
-      if (page !== undefined) {
+      if (page !== undefined && !page.disposed) {
         postTool.commander(page, { type: 'transfer', view });
       }
     },

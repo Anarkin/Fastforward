@@ -2,6 +2,7 @@ import type { ChildProcess } from 'node:child_process';
 import { fsPromises } from '../../../lib/main/files';
 import { join } from 'node:path';
 import { commonDirOf, gitDirOf } from './gitDir';
+import { sameRoot } from '../../../lib/main/paths';
 import { koffiOnWindows, processHolderAt } from '../../../lib/main/processHold';
 import { stopTree } from '../../../lib/main/processTree';
 import { GitChild } from './spawnedGit';
@@ -18,8 +19,56 @@ interface RefWrite extends Write {
 const running = new Map<GitChild, Promise<void>>();
 const writing = new Map<GitChild, Write>();
 export const writingRefs = new Map<GitChild, RefWrite>();
+const deferredRefLocks: { readonly common: string; readonly ref: RefWrite }[] =
+  [];
+const shutdownRefs: RefWrite[] = [];
+let shuttingDown = 0;
 const writeTime = 30_000;
 let writesDeadline: number | undefined;
+
+async function commonDirFor(cwd: string): Promise<string | undefined> {
+  const gitDir = await gitDirOf(cwd);
+  return gitDir === undefined ? undefined : commonDirOf(gitDir);
+}
+
+async function hasOtherWriterFor(
+  common: string,
+  excluding?: GitChild,
+): Promise<boolean> {
+  const active = [
+    ...[...writing.entries()].filter(([child]) => child !== excluding),
+    ...[...writingRefs.entries()].filter(([child]) => child !== excluding),
+  ];
+  if (active.length === 0) {
+    return false;
+  }
+  const commons = await Promise.all(
+    active.map(([, write]) => commonDirFor(write.cwd)),
+  );
+  return commons.some(
+    (other) => other !== undefined && sameRoot(other, common),
+  );
+}
+
+async function flushDeferredRefLocks(): Promise<void> {
+  if (shuttingDown > 0 || deferredRefLocks.length === 0) {
+    return;
+  }
+  const pending = [...deferredRefLocks];
+  for (const entry of pending) {
+    if (shuttingDown > 0) {
+      return;
+    }
+    if (await hasOtherWriterFor(entry.common)) {
+      continue;
+    }
+    const index = deferredRefLocks.indexOf(entry);
+    if (index !== -1) {
+      deferredRefLocks.splice(index, 1);
+      await removeRefLocks(entry.ref);
+    }
+  }
+}
 
 export function keptRunning(child: GitChild, write?: Write): GitChild {
   running.set(
@@ -29,6 +78,10 @@ export function keptRunning(child: GitChild, write?: Write): GitChild {
         running.delete(child);
         if (writing.delete(child) && writing.size === 0) {
           writesDeadline = undefined;
+        }
+        writingRefs.delete(child);
+        if (shuttingDown === 0 && deferredRefLocks.length > 0) {
+          void flushDeferredRefLocks();
         }
         resolve();
       };
@@ -88,17 +141,29 @@ async function everyWriteEnded(): Promise<void> {
 }
 
 export async function stopEveryGit(waitTime = writeTime): Promise<void> {
-  await Promise.all([
-    Number.isFinite(waitTime) ? writesEnded(waitTime) : everyWriteEnded(),
-    ...[...running.keys()]
-      .filter((child) => !writing.has(child))
-      .map((child) => stopGit(child)),
-  ]);
-  const unfinished = [...writing.values()];
-  await Promise.all([...running.keys()].map((child) => stopGit(child)));
-  await Promise.all(stopping.values());
-  if (process.platform === 'win32') {
-    await Promise.all(unfinished.map(removeIndexLock));
+  shuttingDown++;
+  try {
+    await Promise.all([
+      Number.isFinite(waitTime) ? writesEnded(waitTime) : everyWriteEnded(),
+      ...[...running.keys()]
+        .filter((child) => !writing.has(child))
+        .map((child) => stopGit(child)),
+    ]);
+    const unfinished = [...writing.values()];
+    await Promise.all([...running.keys()].map((child) => stopGit(child)));
+    await Promise.all(stopping.values());
+    const refsToClean = [
+      ...shutdownRefs.splice(0),
+      ...deferredRefLocks.splice(0).map((entry) => entry.ref),
+    ];
+    if (process.platform === 'win32') {
+      await Promise.all([
+        ...unfinished.map(removeIndexLock),
+        ...refsToClean.map(removeRefLocks),
+      ]);
+    }
+  } finally {
+    shuttingDown--;
   }
 }
 
@@ -245,6 +310,25 @@ async function endGit(
     ? child.stop()
     : stopTree(child, platform, held));
   if (refsLeft !== undefined && platform === 'win32') {
-    await removeRefLocks(refsLeft);
+    if (shuttingDown > 0) {
+      shutdownRefs.push(refsLeft);
+    } else {
+      const common = await commonDirFor(refsLeft.cwd);
+      if (common === undefined) {
+        return;
+      }
+      const excluding = child instanceof GitChild ? child : undefined;
+      if (await hasOtherWriterFor(common, excluding)) {
+        deferredRefLocks.push({ common, ref: refsLeft });
+        if (
+          shuttingDown === 0 &&
+          !(await hasOtherWriterFor(common, excluding))
+        ) {
+          await flushDeferredRefLocks();
+        }
+      } else {
+        await removeRefLocks(refsLeft);
+      }
+    }
   }
 }

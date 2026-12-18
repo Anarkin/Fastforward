@@ -4,16 +4,13 @@ import * as path from 'node:path';
 import { markCopy, removed, removeMark } from './workFolders';
 import { strings } from '../../../lib/shared/strings';
 import type { Sentence } from '../../../lib/shared/sentences';
-import {
-  postTool,
-  type Page,
-  type ShellAccess,
-} from '../../../shell/main/toolContract';
+import type { Page, ShellAccess } from '../../../shell/main/toolContract';
 import { sameRoot } from '../../../lib/main/paths';
 import type { WatchFolder } from '../../../lib/main/watch';
 import { archiveJob } from './archiveJobs';
 import type { Transfers } from './transfers';
 import { type Pane, type ShownPane, type Sides } from './sides';
+import { ArchiveUpdateAsks } from './archiveUpdateAsks';
 import { listedIn } from './listedEntries';
 import { archiveItems } from './archiveItems';
 import { itemsAt, itemsNamed } from './archiveFiles';
@@ -39,15 +36,6 @@ export interface ArchiveCopiesHost {
 }
 
 export class ArchiveCopies {
-  private updateAsks = 0;
-  readonly updatesAsked = new Map<
-    number,
-    {
-      readonly name: string;
-      readonly archive: string;
-      readonly answer: (update: boolean) => void;
-    }
-  >();
   readonly copiesWatched = new Set<{
     readonly archive: string;
     readonly copy: string;
@@ -64,7 +52,7 @@ export class ArchiveCopies {
   private readonly takenEntries = new Map<string, string>();
   private readonly puttingBack = new Map<string, number>();
   private readonly pendingRemovals = new Set<string>();
-  private updateAskedIn: Page | undefined;
+  private readonly updates: ArchiveUpdateAsks;
 
   constructor(
     private readonly access: ArchiveCopiesAccess,
@@ -72,7 +60,13 @@ export class ArchiveCopies {
     private readonly passwords: ArchivePasswords,
     private readonly transfers: Transfers,
     private readonly host: ArchiveCopiesHost,
-  ) {}
+  ) {
+    this.updates = new ArchiveUpdateAsks(sides, host.shell);
+  }
+
+  get updatesAsked() {
+    return this.updates.updatesAsked;
+  }
 
   copyOf(viewed: string): string | undefined {
     const { viewedCopies } = this.access;
@@ -450,8 +444,11 @@ export class ArchiveCopies {
     shown: ShownPane,
     name: string,
   ): Promise<void> {
-    if (listedIn(shown.pane, name) !== undefined) {
-      await this.editInArchive(page, shown, name);
+    const existing = listedIn(shown.pane, name);
+    if (existing !== undefined) {
+      if (!existing.folder) {
+        await this.editInArchive(page, shown, name);
+      }
       return;
     }
     const editedCopy = this.editedCopyOf(shown.pane.folder, name);
@@ -629,56 +626,23 @@ export class ArchiveCopies {
   }
 
   private updateWanted(name: string, archive: string): Promise<boolean> {
-    return new Promise((answer) => {
-      this.updatesAsked.set(++this.updateAsks, { name, archive, answer });
-      if (this.updatesAsked.size === 1) {
-        this.askNextUpdate();
-      }
-    });
+    return this.updates.ask(name, archive);
   }
 
   askNextUpdate(): void {
-    const [next] = this.updatesAsked;
-    if (next === undefined) {
-      this.updateAskedIn = undefined;
-      return;
-    }
-    const page = this.pageToAsk();
-    this.updateAskedIn = page;
-    if (page !== undefined) {
-      const [ask, { name, archive }] = next;
-      postTool.commander(page, { type: 'askUpdate', ask, name, archive });
-    }
+    this.updates.askNext();
   }
 
-  private pageToAsk(): Page | undefined {
-    const asked = this.updateAskedIn;
-    if (asked !== undefined && this.sides.shown.has(asked)) {
-      return asked;
-    }
-    const focused = this.host.shell().page();
-    if (focused !== undefined && this.sides.shown.has(focused)) {
-      return focused;
-    }
-    return [...this.sides.shown.keys()].at(0);
+  onPageHidden(page: Page): void {
+    this.updates.onPageHidden(page);
+  }
+
+  quit(): void {
+    this.updates.quit();
   }
 
   answerUpdate(page: Page, ask: unknown, update: unknown): void {
-    if (
-      typeof ask !== 'number' ||
-      typeof update !== 'boolean' ||
-      page !== this.updateAskedIn
-    ) {
-      return;
-    }
-    const [head] = this.updatesAsked;
-    if (head === undefined || head[0] !== ask) {
-      return;
-    }
-    const [, asked] = head;
-    this.updatesAsked.delete(ask);
-    asked.answer(update);
-    this.askNextUpdate();
+    this.updates.answer(page, ask, update);
   }
 
   private async putBack(
@@ -708,7 +672,7 @@ export class ArchiveCopies {
     };
     try {
       if (archiveEncrypted(archive) && !archives.hasPassword(archive.file)) {
-        const page = this.pageToAsk();
+        const page = this.updates.pageForPassword();
         if (
           page !== undefined &&
           !(await this.passwords.passwordGiven(page, archive.file, false))

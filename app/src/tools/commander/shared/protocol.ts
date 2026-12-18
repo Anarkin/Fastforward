@@ -438,6 +438,10 @@ export type CommanderToWebview =
       readonly archive: string;
     }
   | {
+      readonly type: 'cancelUpdate';
+      readonly ask: number;
+    }
+  | {
       readonly type: 'askExisting';
       readonly tab: string;
       readonly side: Side;

@@ -15,7 +15,9 @@ function remoteTagsOf({ repository }: TabView): ReadonlySet<string> {
 function elsewhereOf({ worktrees, tab }: GitSource): ReadonlySet<string> {
   return new Set(
     (worktrees ?? [])
-      .filter((worktree) => worktree.root !== tab.root)
+      .filter(
+        (worktree) => worktree.root !== tab.root && worktree.detached !== true,
+      )
       .map((worktree) => worktree.name),
   );
 }

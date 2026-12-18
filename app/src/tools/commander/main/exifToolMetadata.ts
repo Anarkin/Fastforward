@@ -442,7 +442,7 @@ function exifToolCopyMetadataArgs(
   ];
 }
 
-const exifToolFormatToken = /%[-+]?\d*[.:]?\d*[lu]?[dDfFeEtgso]/;
+const exifToolFormatToken = /%%|%[-+]?\d*[.:]?\d*[lu]?[cCdDfFeEtgso]/;
 
 async function stagePercentFreeSource(source: string): Promise<string> {
   const tmpDir = os.tmpdir();

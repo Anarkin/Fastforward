@@ -87,7 +87,16 @@ export class Elevation {
       },
     );
     if ((await this.elevating) !== undefined && !this.closed) {
-      await this.listings.list(page, shown.tab, shown.side, folder, 'visit');
+      const current = this.sides.shownPane(page, tab, side);
+      if (current !== undefined && current.pane.denied === folder) {
+        await this.listings.list(
+          page,
+          current.tab,
+          current.side,
+          folder,
+          'visit',
+        );
+      }
     }
   }
 

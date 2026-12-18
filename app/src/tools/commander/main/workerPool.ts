@@ -222,6 +222,7 @@ export function workerPool<Ask, Answer>(
         task?.unanswered('closed');
         if (cooperative && busy) {
           thread.draining = true;
+          clearTimeout(thread.closeTimer);
           thread.closeTimer = setTimeout(() => {
             void thread.worker.terminate();
           }, cooperativeCloseMillis);

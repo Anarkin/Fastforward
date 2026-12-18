@@ -141,11 +141,17 @@ export async function readFile(
     if (stats.size > maxFileSize) {
       return binaryContent(id);
     }
-    const content = await fs.readFile(file);
+    const read = await readRegularResult(file, maxFileSize);
     signal?.throwIfAborted();
-    return (await linkCheckedOutAsFile(gitPath, cwd, path, content))
-      ? linkContent(content.toString('utf8'))
-      : toContent(content, id);
+    if (read.kind === 'tooLarge') {
+      return binaryContent(id);
+    }
+    if (read.kind !== 'file') {
+      return { content: '', binary: false };
+    }
+    return (await linkCheckedOutAsFile(gitPath, cwd, path, read.content))
+      ? linkContent(read.content.toString('utf8'))
+      : toContent(read.content, id);
   }
   if (path === '') {
     throw new Error(strings.errors.notInCommit(path, hash));
@@ -195,6 +201,10 @@ export async function readFile(
       );
 }
 
+export function hasGitSegment(filePath: string): boolean {
+  return filePath.split(/[\\/]/).some((part) => part.toLowerCase() === '.git');
+}
+
 export function repositoryFile(cwd: string, path: string): string {
   const file = join(cwd, path);
   const [first] = relative(cwd, file).split(sep);
@@ -212,13 +222,23 @@ export async function readImage(
 ): Promise<ImageRead> {
   if (disk) {
     const file = repositoryFile(cwd, path);
+    if (hasGitSegment(path)) {
+      return { kind: 'missing' };
+    }
     const stats = await lstatFollowingNoLink(cwd, file);
     if (!stats?.isFile()) {
       return { kind: 'missing' };
     }
-    return stats.size > limit
-      ? { kind: 'tooLarge' }
-      : { kind: 'image', bytes: await fs.readFile(file) };
+    if (stats.size > limit) {
+      return { kind: 'tooLarge' };
+    }
+    const read = await readRegularResult(file, limit);
+    if (read.kind === 'tooLarge') {
+      return { kind: 'tooLarge' };
+    }
+    return read.kind === 'file'
+      ? { kind: 'image', bytes: read.content }
+      : { kind: 'missing' };
   }
   const blob = blobOf((await readObjects(gitPath, cwd, [id], limit))[0]);
   if (!blob) {
@@ -244,18 +264,25 @@ function quotedGitPath(value: string): string {
     .replaceAll('\r', '\\r')}"`;
 }
 
-async function readRegularFile(
+type RegularReadResult =
+  | { readonly kind: 'file'; readonly content: Buffer }
+  | { readonly kind: 'missing' | 'tooLarge' | 'notFile' };
+
+async function readRegularResult(
   file: string,
   limit: number,
-): Promise<Buffer | undefined> {
+): Promise<RegularReadResult> {
   const handle = await fs.open(file, openRegularFlags).catch(() => undefined);
   if (handle === undefined) {
-    return undefined;
+    return { kind: 'missing' };
   }
   try {
     const stats = await handle.stat();
-    if (!stats.isFile() || stats.size > limit) {
-      return undefined;
+    if (!stats.isFile()) {
+      return { kind: 'notFile' };
+    }
+    if (stats.size > limit) {
+      return { kind: 'tooLarge' };
     }
     const chunks: Buffer[] = [];
     let total = 0;
@@ -268,19 +295,27 @@ async function readRegularFile(
         null,
       );
       if (bytesRead === 0) {
-        return Buffer.concat(chunks, total);
+        return { kind: 'file', content: Buffer.concat(chunks, total) };
       }
       total += bytesRead;
       if (total > limit) {
-        return undefined;
+        return { kind: 'tooLarge' };
       }
       chunks.push(Buffer.from(buffer.subarray(0, bytesRead)));
     }
   } catch {
-    return undefined;
+    return { kind: 'missing' };
   } finally {
     await handle.close().catch(() => undefined);
   }
+}
+
+export async function readRegularFile(
+  file: string,
+  limit: number,
+): Promise<Buffer | undefined> {
+  const read = await readRegularResult(file, limit);
+  return read.kind === 'file' ? read.content : undefined;
 }
 
 async function disabledFilterEnv(
@@ -373,10 +408,7 @@ export async function readBoundedRepositoryFile(
   if (stats.size > limit) {
     return { kind: 'tooLarge' };
   }
-  const content = await readRegularFile(file, limit);
-  return content === undefined
-    ? { kind: 'tooLarge' }
-    : { kind: 'file', content };
+  return readRegularResult(file, limit);
 }
 
 export async function cleanWorkingFile(

@@ -54,6 +54,10 @@ export function CommitPopup() {
     stagedCount: stagedFiles?.length ?? 0,
   });
   const ready = canSubmitCommit(draft, info, summary, committing);
+  const tooLong = draft.text.length > maxCommitMessage;
+  const shownError =
+    commitError ??
+    (tooLong ? strings.commit.messageTooLong(maxCommitMessage) : undefined);
   const firstLength = firstLineLength(draft.text);
   const overLimit = firstLength > firstLineLimit;
   const submitLabel = committing
@@ -148,9 +152,9 @@ export function CommitPopup() {
               {strings.commit.firstLineCount(firstLength, firstLineLimit)}
             </span>
           </div>
-          {commitError !== undefined && (
+          {shownError !== undefined && (
             <div className="prompt-problem commit-problem" role="alert">
-              <Words>{commitError}</Words>
+              <Words>{shownError}</Words>
             </div>
           )}
           <div className="confirm-buttons" onKeyDown={moveBetweenButtons}>

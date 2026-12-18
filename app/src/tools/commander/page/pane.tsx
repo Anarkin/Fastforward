@@ -287,12 +287,13 @@ export function Pane({
     () => ({
       tab,
       folder: paneFolder,
+      archive,
       fileColors,
       gitMissing,
       dateFormat,
       filter: matching,
     }),
-    [tab, paneFolder, fileColors, gitMissing, dateFormat, matching],
+    [tab, paneFolder, archive, fileColors, gitMissing, dateFormat, matching],
   );
   const itemOf = useCallback(
     (row: Row, index: number): PaneItemProps => ({

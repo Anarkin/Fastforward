@@ -1,5 +1,5 @@
 import type { Upstream } from './branches';
-import { gitErrorText } from '../../../lib/main/errorText';
+import { gitErrorSentence } from '../../../lib/main/errorText';
 import { plainOf, type Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import type { Log } from '../../../lib/main/log';
@@ -42,10 +42,10 @@ export function reportFailure(
   log: Log,
   notify: Notify,
   failed: string,
-  message: (reason: string) => Sentence,
+  message: (reason: Sentence) => Sentence,
   error: unknown,
 ): void {
   log.error(failed);
   log.error(error);
-  notify('error', message(gitErrorText(error)));
+  notify('error', message(gitErrorSentence(error)));
 }

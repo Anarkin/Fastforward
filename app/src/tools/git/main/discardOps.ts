@@ -1,9 +1,9 @@
 import { join } from 'node:path';
+import { SentenceError } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
-import { fsPromises } from '../../../lib/main/files';
 import { saveFile } from '../../../lib/main/fileSaving';
 import { headCommit } from './commitLookup';
-import { repositoryFile } from './files';
+import { maxFileSize, readRegularFile, repositoryFile } from './files';
 import { lstatFollowingNoLink, lstatIfThere } from './fileStats';
 import {
   checkedPaths,
@@ -114,7 +114,7 @@ async function trashTargets(
       continue;
     }
     if (binTrims(full, process.platform)) {
-      throw new Error(strings.discard.binTrimsPath(rel));
+      throw new SentenceError(strings.discard.binTrimsPath(rel));
     }
     targets.push(full);
   }
@@ -162,9 +162,7 @@ async function obstacleTo(
   const parts = deleted.split('/');
   for (let length = 1; length <= parts.length; length++) {
     const at = parts.slice(0, length).join('/');
-    const stats = await fsPromises
-      .lstat(repositoryFile(root, at))
-      .catch(() => undefined);
+    const stats = await lstatIfThere(repositoryFile(root, at));
     if (stats === undefined) {
       return undefined;
     }
@@ -190,7 +188,11 @@ async function obstacleTo(
         ),
       );
       return (
-        ignored.find(Boolean) ?? others.find((entry) => entry.endsWith('/'))
+        ignored.find(Boolean) ??
+        others.find(
+          (entry) =>
+            entry !== '' && (entry.endsWith('/') || !leaving.has(entry)),
+        )
       );
     }
   }
@@ -210,7 +212,7 @@ async function refuseObstacles(
     }
     const obstacle = await obstacleTo(gitPath, root, file, left);
     if (obstacle !== undefined) {
-      throw new Error(strings.discard.inTheWay(file, obstacle));
+      throw new SentenceError(strings.discard.inTheWay(file, obstacle));
     }
   }
 }
@@ -220,7 +222,9 @@ async function discardUnstagedScope(
   root: string,
   scope: readonly string[] | undefined,
   trashItem: (file: string) => Promise<void>,
+  exact = false,
 ): Promise<void> {
+  const exactSet = exact && scope !== undefined ? new Set(scope) : undefined;
   const [unmerged, modifiedOutputs, untrackedOutputs] = await Promise.all([
     unmergedSet(gitPath, root, scope),
     runScopedGit(
@@ -236,7 +240,9 @@ async function discardUnstagedScope(
       scope,
     ),
   ]);
-  const modifiedEntries = modifiedOutputs.flatMap(parseRawDiffZ);
+  const modifiedEntries = modifiedOutputs
+    .flatMap(parseRawDiffZ)
+    .filter((entry) => exactSet === undefined || exactSet.has(entry.path));
   const submodules = new Set(
     modifiedEntries
       .filter((entry) => entry.submodule)
@@ -267,7 +273,8 @@ async function discardUnstagedScope(
             entry !== '' &&
             !entry.endsWith('/') &&
             !unmerged.has(entry) &&
-            !submodules.has(entry),
+            !submodules.has(entry) &&
+            (exactSet === undefined || exactSet.has(entry)),
         ),
     ),
   ];
@@ -304,12 +311,19 @@ export async function discardUnstagedPaths(
   root: string,
   paths: readonly string[],
   trashItem: (file: string) => Promise<void>,
+  options: { readonly exact?: boolean } = {},
 ): Promise<void> {
   const checked = checkedPaths(root, paths);
   if (checked.length === 0) {
     return;
   }
-  await discardUnstagedScope(gitPath, root, checked, trashItem);
+  await discardUnstagedScope(
+    gitPath,
+    root,
+    checked,
+    trashItem,
+    options.exact === true,
+  );
 }
 
 export async function discardAllUnstaged(
@@ -463,15 +477,16 @@ async function keepingLineEndings(
   change: () => Promise<unknown>,
 ): Promise<void> {
   const textOf = async () =>
-    (await lstatIfThere(file))?.isFile() === true
-      ? fsPromises.readFile(file, 'latin1').catch(() => '')
-      : '';
+    (await readRegularFile(file, maxFileSize))?.toString('latin1') ?? '';
   const before = oneEndingOf(await textOf());
   await change();
   if (before === undefined) {
     return;
   }
   const text = await textOf();
+  if (text === '') {
+    return;
+  }
   const kept = text.replaceAll(/\r?\n/g, before);
   if (kept !== text) {
     await saveFile(file, Buffer.from(kept, 'latin1'));

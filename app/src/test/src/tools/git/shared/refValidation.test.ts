@@ -6,6 +6,7 @@ import {
   createBranchProblem,
   createTagProblem,
   ignoresRefCase,
+  isValidRemoteBranchName,
   isValidRemoteTagName,
   refNameProblem,
   renameBranchProblem,
@@ -151,5 +152,8 @@ suite('Ref validation', () => {
     assert.strictEqual(isValidRemoteTagName('v1.0'), true);
     assert.strictEqual(isValidRemoteTagName('bad space'), false);
     assert.strictEqual(isValidRemoteTagName(''), false);
+    assert.strictEqual(isValidRemoteBranchName('-legacy'), true);
+    assert.strictEqual(isValidRemoteBranchName('HEAD'), false);
+    assert.strictEqual(isValidRemoteBranchName('bad space'), false);
   });
 });

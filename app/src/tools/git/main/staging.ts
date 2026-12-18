@@ -286,6 +286,7 @@ export class Staging {
               context.root,
               message.paths,
               this.trashItem,
+              { exact: message.folder !== true },
             );
           } else if (message.scope === 'all') {
             const inProgress = await readInProgress(

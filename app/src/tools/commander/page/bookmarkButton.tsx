@@ -22,6 +22,11 @@ export function BookmarkButton({
       state.view.platform,
     ),
   );
+  const canAdd = useCommander(
+    (state) =>
+      state.view.panes[side] !== undefined &&
+      state.view.panes[side]?.archive === undefined,
+  );
   const { addBookmark, removeBookmark, goToBookmark } = useCommanderActions();
   const scrolling = useShell((state) => state.scrolling);
   return (
@@ -34,6 +39,7 @@ export function BookmarkButton({
       items={bookmarkMenu({
         bookmarks,
         bookmark,
+        canAdd,
         onAdd: () => addBookmark(side),
         onRemove: removeBookmark,
         onGo: (folder) => goToBookmark(side, folder),

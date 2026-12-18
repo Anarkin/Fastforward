@@ -426,11 +426,20 @@ suite('Commander tool in archives', () => {
       fs.writeFileSync(hiddenCopy, 'secret while commander hidden');
       tool.hide(page);
       made.archives.usePassword(at('secret.zip'), undefined);
-      made.copies.addRefused = strings.commander.noPasswordGiven;
       const hiddenSave = tool.copySaved(hiddenCopy);
-      await made.settled();
+      await waitFor(
+        () => page.of('askPassword').length === 5,
+        'password prompt on save while commander tab is hidden in live window',
+      );
+      await send({ type: 'password', ask: page.of('askPassword')[4].ask });
       assert.strictEqual(await hiddenSave, false);
-      assert.strictEqual(page.of('askPassword').length, 4);
+
+      page.disposed = true;
+      made.copies.addRefused = strings.commander.noPasswordGiven;
+      const disposedSave = tool.copySaved(hiddenCopy);
+      await made.settled();
+      assert.strictEqual(await disposedSave, false);
+      assert.strictEqual(page.of('askPassword').length, 5);
     });
 
     test('goes back to the tab editing a file of an archive on F4 again, rather than editing a second copy whose save would undo the edits saved from the first, and takes a copy again once that tab is closed', async () => {

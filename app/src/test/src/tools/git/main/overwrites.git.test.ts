@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test } from 'vitest';
+import { plainOf } from '../../../../../lib/shared/sentences';
 import {
   mergeUpstream,
   rebaseUpstream,
@@ -76,7 +77,7 @@ suite('What an operation of git writes', () => {
     })) {
       await assert.rejects(
         run(),
-        { message: strings.overwrites.ignored(['.env']) },
+        { message: plainOf(strings.overwrites.ignored(['.env'])) },
         name,
       );
       assert.strictEqual(read('.env'), 'my secrets\n', name);
@@ -107,7 +108,7 @@ suite('What an operation of git writes', () => {
     assert.strictEqual(read('.env'), 'my secrets\n');
     const [dropped] = await repository.resolve('HEAD^1');
     await assert.rejects(revertCommit(gitPath, repository.root, dropped), {
-      message: strings.overwrites.ignored(['.env']),
+      message: plainOf(strings.overwrites.ignored(['.env'])),
     });
     assert.strictEqual(read('.env'), 'my secrets\n');
   });
@@ -121,7 +122,7 @@ suite('What an operation of git writes', () => {
     fs.writeFileSync(at('untouched.txt'), 'kept\n');
     const { root } = repository;
     await assert.rejects(resetToCommit(gitPath, root, tracked, 'hard'), {
-      message: strings.overwrites.untracked(['config.json']),
+      message: plainOf(strings.overwrites.untracked(['config.json'])),
     });
     assert.strictEqual(read('config.json'), 'mine\n');
     await resetToCommit(gitPath, root, tracked, 'mixed');
@@ -134,8 +135,14 @@ suite('What an operation of git writes', () => {
 
   test('names the files in the way, the first few of many', () => {
     const names = ['a', 'b', 'c', 'd', 'e', 'f'];
-    assert.match(strings.overwrites.ignored(names), /: a, b, c, d, e, …$/);
-    assert.match(strings.overwrites.untracked(['a', 'b']), /: a, b$/);
+    assert.match(
+      plainOf(strings.overwrites.ignored(names)),
+      /: "a", "b", "c", "d", "e", …$/,
+    );
+    assert.match(
+      plainOf(strings.overwrites.untracked(['a', 'b'])),
+      /: "a", "b"$/,
+    );
   });
 
   test('merges under the short name of a branch or a tag, as git writes it itself, but the whole one where the short is another', async () => {
@@ -178,13 +185,13 @@ suite('What an operation of git writes', () => {
       () => rebaseOnto(gitPath, root, side, 'default'),
     ]) {
       await assert.rejects(run(), {
-        message: strings.overwrites.ignored(['build']),
+        message: plainOf(strings.overwrites.ignored(['build'])),
       });
     }
     fs.rmSync(at('build'));
     fs.writeFileSync(at('notes'), 'my notes\n');
     await assert.rejects(resetToCommit(gitPath, root, side, 'hard'), {
-      message: strings.overwrites.untracked(['notes']),
+      message: plainOf(strings.overwrites.untracked(['notes'])),
     });
     assert.strictEqual(read('notes'), 'my notes\n');
   });
@@ -271,7 +278,7 @@ suite('What an operation of git writes', () => {
       () => rebaseUpstream(gitPath, root, branch, false),
     ]) {
       await assert.rejects(rebase(), {
-        message: strings.overwrites.ignored(['.env']),
+        message: plainOf(strings.overwrites.ignored(['.env'])),
       });
       assert.strictEqual(read('.env'), 'mine, edited since\n');
     }
@@ -279,7 +286,7 @@ suite('What an operation of git writes', () => {
     await repository.git('rm', '--cached', '--quiet', 'old.json');
     await repository.git('commit', '-m', 'drops it here');
     await assert.rejects(rebaseOnto(gitPath, root, branch, 'default'), {
-      message: strings.overwrites.ignored(['old.json']),
+      message: plainOf(strings.overwrites.ignored(['old.json'])),
     });
     assert.strictEqual(read('old.json'), 'old\n');
     fs.rmSync(at('old.json'));
@@ -305,14 +312,14 @@ suite('What an operation of git writes', () => {
       return;
     }
     await assert.rejects(reset, {
-      message: strings.overwrites.untracked(['config.json']),
+      message: plainOf(strings.overwrites.untracked(['config.json'])),
     });
     fs.writeFileSync(
       path.join(repository.root, '.git', 'info', 'exclude'),
       'config.json\n',
     );
     await assert.rejects(mergeTarget(gitPath, root, side, 'default'), {
-      message: strings.overwrites.ignored(['config.json']),
+      message: plainOf(strings.overwrites.ignored(['config.json'])),
     });
     assert.strictEqual(read('config.json'), 'mine\n');
   });
@@ -337,7 +344,7 @@ suite('What an operation of git writes', () => {
     fs.writeFileSync(at('sub'), 'my file\n');
     const { root } = repository;
     await assert.rejects(resetToCommit(gitPath, root, side, 'hard'), {
-      message: strings.overwrites.untracked(['sub']),
+      message: plainOf(strings.overwrites.untracked(['sub'])),
     });
     assert.strictEqual(read('sub'), 'my file\n');
   });

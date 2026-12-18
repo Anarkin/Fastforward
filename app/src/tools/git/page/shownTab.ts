@@ -401,7 +401,8 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
       };
     }
     case 'fileDiff':
-      return action.hash === state.hash && action.diff === state.diffs
+      return action.hash === state.hash &&
+        (action.diff === state.diffs || action.diff === 0)
         ? {
             ...state,
             largeFiles: new Map(state.largeFiles).set(
@@ -410,7 +411,7 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
             ),
             largeFileDiffs: new Map(state.largeFileDiffs).set(
               action.path,
-              action.diff,
+              state.diffs,
             ),
           }
         : state;

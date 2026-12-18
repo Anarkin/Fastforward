@@ -328,9 +328,11 @@ export function Files() {
       const all = allSectionPaths(sides, activeArea, staged !== undefined);
       if (all !== undefined) {
         event.preventDefault();
-        if (!filtering && all.paths.length > maxStagedPaths) {
-          anchor.current = undefined;
-          select(undefined, all.area);
+        if (all.paths.length > maxStagedPaths) {
+          if (!filtering) {
+            anchor.current = undefined;
+            select(undefined, all.area);
+          }
         } else {
           anchor.current = {
             view,
@@ -473,6 +475,34 @@ export function Files() {
     });
     toggle(row.area, treeRow.path, treeRow.changed);
   };
+  const applyOutcome = (
+    outcome: ReturnType<typeof clickSelection>,
+    sideCount?: number,
+  ) => {
+    if (outcome === undefined) {
+      return;
+    }
+    if (outcome.paths !== undefined && outcome.paths.length > maxStagedPaths) {
+      if (
+        !filtering &&
+        sideCount !== undefined &&
+        outcome.paths.length === sideCount
+      ) {
+        anchor.current = undefined;
+        select(undefined, outcome.area);
+      }
+      return;
+    }
+    anchor.current =
+      outcome.anchor === undefined
+        ? undefined
+        : { view, value: outcome.anchor };
+    if (outcome.paths !== undefined) {
+      selectMultiple(outcome.paths, outcome.area, outcome.focusKey);
+    } else {
+      select(outcome.path, outcome.area);
+    }
+  };
   const onRow = (index: number, mode?: FileClickMode) => {
     const row = rows[index];
     const treeRow = treeRowOf(row);
@@ -487,49 +517,30 @@ export function Files() {
         return;
       }
       const side = sides.find((each) => each.area === row.area);
-      const outcome = folderClickSelection(
-        row.area,
-        treeRow.path,
-        side?.files ?? [],
-        mode,
-        { area: selection.area, path: selected, paths: selectedPaths },
+      applyOutcome(
+        folderClickSelection(row.area, treeRow.path, side?.files ?? [], mode, {
+          area: selection.area,
+          path: selected,
+          paths: selectedPaths,
+        }),
+        side?.files.length,
       );
-      if (outcome === undefined) {
-        return;
-      }
-      anchor.current =
-        outcome.anchor === undefined
-          ? undefined
-          : { view, value: outcome.anchor };
-      if (outcome.paths !== undefined) {
-        selectMultiple(outcome.paths, outcome.area, outcome.focusKey);
-      } else {
-        select(outcome.path, outcome.area);
-      }
       return;
     }
     if (mode !== undefined) {
       const currentAnchor =
         anchor.current?.view === view ? anchor.current.value : undefined;
-      const outcome = clickSelection(
-        rows,
-        index,
-        mode,
-        { area: selection.area, path: selected, paths: selectedPaths },
-        currentAnchor,
+      const side = sides.find((each) => each.area === row.area);
+      applyOutcome(
+        clickSelection(
+          rows,
+          index,
+          mode,
+          { area: selection.area, path: selected, paths: selectedPaths },
+          currentAnchor,
+        ),
+        side?.files.length,
       );
-      if (outcome === undefined) {
-        return;
-      }
-      anchor.current =
-        outcome.anchor === undefined
-          ? undefined
-          : { view, value: outcome.anchor };
-      if (outcome.paths !== undefined) {
-        selectMultiple(outcome.paths, outcome.area, outcome.focusKey);
-      } else {
-        select(outcome.path, outcome.area);
-      }
       return;
     }
     if (treeRow === undefined) {

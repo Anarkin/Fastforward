@@ -242,8 +242,9 @@ export function discardConfirmContent(
 export function discardAskMessage(ask: DiscardAsk): TabMessage {
   switch (ask.kind) {
     case 'file':
-    case 'folder':
       return { type: 'discard', paths: [ask.path] };
+    case 'folder':
+      return { type: 'discard', paths: [ask.path], folder: true };
     case 'files':
       return { type: 'discard', paths: ask.paths };
     case 'all':

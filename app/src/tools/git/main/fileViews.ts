@@ -3,9 +3,10 @@ import type { ShellAccess } from '../../../shell/main/toolContract';
 import { gitErrorText } from '../../../lib/main/errorText';
 import { viewedFile } from './viewedFiles';
 import { blobAt, commitOf } from './objects';
-import { repositoryFile } from './files';
+import { hasGitSegment, repositoryFile } from './files';
 import type { GitSessions } from './sessions';
 import type { Context } from './tabContext';
+import type { TreePaths } from './treePaths';
 
 export class FileViews {
   constructor(
@@ -13,6 +14,7 @@ export class FileViews {
     private readonly viewedFiles: string,
     private readonly shell: () => ShellAccess,
     private readonly sessions: GitSessions,
+    private readonly treePaths: TreePaths,
   ) {}
 
   async viewFile(
@@ -29,6 +31,10 @@ export class FileViews {
     try {
       if (rev !== undefined) {
         const whole = repositoryFile(context.root, file);
+        if (hasGitSegment(file)) {
+          notify('error', strings.diff.viewMissing(file));
+          return;
+        }
         const gitPath = this.gitPath();
         const at = await blobAt(gitPath, context.root, rev, file);
         const commit =
@@ -40,6 +46,15 @@ export class FileViews {
           return;
         }
         await this.shell().openView(page, whole, { rev: commit, file: whole });
+        return;
+      }
+      repositoryFile(context.root, file);
+      if (
+        blob === undefined &&
+        (hasGitSegment(file) ||
+          !(await this.treePaths.inWorkingTree(context, file)))
+      ) {
+        notify('error', strings.diff.viewMissing(file));
         return;
       }
       const viewed = await viewedFile(
