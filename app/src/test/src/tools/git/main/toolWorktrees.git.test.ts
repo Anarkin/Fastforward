@@ -127,6 +127,7 @@ suite('Git tool of worktrees', () => {
         type: 'selectWorktree',
         root: own.root,
       });
+      await opened.view.idle();
       const tabStates: unknown = Reflect.get(opened.view, 'tabStates');
       assert.ok(tabStates instanceof Map);
       const kept: unknown = tabStates.get(linkedRoot);
@@ -136,6 +137,8 @@ suite('Git tool of worktrees', () => {
           'closed' in kept &&
           kept.closed instanceof AbortController,
       );
+      assert.strictEqual(kept.closed.signal.aborted, false);
+      assert.strictEqual(Reflect.get(kept, 'refreshing'), false);
       await own.git('worktree', 'remove', '--force', linked);
       await waitFor(
         () => !tabStates.has(linkedRoot),
