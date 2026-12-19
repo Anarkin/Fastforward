@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { afterEach, beforeEach, suite, test, vi } from 'vitest';
-import { untilDrawnSettled, untilSettled } from './waits';
+import { clickToClose, untilDrawnSettled, untilSettled } from './waits';
 
 function reading<T>(...reads: readonly (readonly [T, number])[]) {
   let at = 0;
@@ -172,5 +172,67 @@ suite('Waiting for what a page shows to settle', () => {
       }),
     );
     assert.deepStrictEqual([...new Set(seen)], ['shown']);
+  });
+});
+
+suite('Clicking a control that closes its window', () => {
+  test('waits for the control before clicking it and returns when the click finishes before the window closes', async () => {
+    const steps: string[] = [];
+    await clickToClose({
+      waitFor: async () => {
+        steps.push('waitFor');
+      },
+      click: async () => {
+        steps.push('click');
+      },
+      page: () => ({ isClosed: () => false }),
+    });
+    assert.deepStrictEqual(steps, ['waitFor', 'click']);
+  });
+
+  test('ignores the page closing while the click is in flight, whether the page reports closed yet or Playwright reports the target closed first', async () => {
+    let closed = false;
+    await clickToClose({
+      waitFor: async () => undefined,
+      click: async () => {
+        closed = true;
+        throw new Error('locator.click: Execution context was destroyed');
+      },
+      page: () => ({ isClosed: () => closed }),
+    });
+    await clickToClose({
+      waitFor: async () => undefined,
+      click: async () => {
+        throw new Error(
+          'locator.click: Target page, context or browser has been closed',
+        );
+      },
+      page: () => ({ isClosed: () => false }),
+    });
+  });
+
+  test('fails if the window closes before the control appears or if clicking fails while the page stays open', async () => {
+    await assert.rejects(
+      clickToClose({
+        waitFor: async () => {
+          throw new Error(
+            'locator.waitFor: Target page, context or browser has been closed',
+          );
+        },
+        click: async () => undefined,
+        page: () => ({ isClosed: () => true }),
+      }),
+      /has been closed/,
+    );
+    await assert.rejects(
+      clickToClose({
+        waitFor: async () => undefined,
+        click: async () => {
+          throw new Error('locator.click: Timeout 30000ms exceeded');
+        },
+        page: () => ({ isClosed: () => false }),
+      }),
+      /Timeout 30000ms exceeded/,
+    );
   });
 });

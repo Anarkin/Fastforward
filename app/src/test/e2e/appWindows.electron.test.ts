@@ -7,7 +7,7 @@ import { strings } from '../../lib/shared/strings';
 import { closeOrKill, expectExit, launchApp } from './appLaunch';
 import { inFront } from './systemInput';
 import { waitFor } from '../helpers/fixtures';
-import { untilSettled } from './waits';
+import { clickToClose, untilSettled } from './waits';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 import {
   shownWindows,
@@ -310,10 +310,9 @@ suite('Quitting with several windows', () => {
       await first.keyboard.press('ControlOrMeta+Shift+Q');
       await asked.waitFor();
       const firstExit = expectExit(current);
-      await asked
-        .getByRole('button', { name: strings.confirm.quit, exact: true })
-        .click()
-        .catch(() => undefined);
+      await clickToClose(
+        asked.getByRole('button', { name: strings.confirm.quit, exact: true }),
+      );
       await firstExit;
       current = undefined;
 

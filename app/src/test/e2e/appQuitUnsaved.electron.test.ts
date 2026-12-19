@@ -5,6 +5,7 @@ import type { Page } from 'playwright-core';
 import { suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
 import { closeOrKill, expectExit, launchApp } from './appLaunch';
+import { clickToClose } from './waits';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 
 const typeIn = async (page: Page, name: string, typed: string) => {
@@ -70,9 +71,12 @@ suite('App quitting with unsaved files', () => {
       const exited = expectExit(app);
       void app.evaluate(({ app: running }) => running.quit());
       await asked.waitFor();
-      await asked
-        .getByRole('button', { name: strings.confirm.saveAll, exact: true })
-        .click();
+      await clickToClose(
+        asked.getByRole('button', {
+          name: strings.confirm.saveAll,
+          exact: true,
+        }),
+      );
       await exited;
       assert.deepStrictEqual(
         files.map((file) => fs.readFileSync(file, 'utf8')),

@@ -132,3 +132,24 @@ export function waitForFocus(locator: Locator, what: string): Promise<void> {
     `${what} to be focused`,
   );
 }
+
+export async function clickToClose(
+  locator: Pick<Locator, 'waitFor' | 'click'> & {
+    page(): Pick<Page, 'isClosed'>;
+  },
+): Promise<void> {
+  await locator.waitFor();
+  try {
+    await locator.click();
+  } catch (error) {
+    if (
+      !locator.page().isClosed() &&
+      !(
+        error instanceof Error &&
+        /has been closed|Target closed/i.test(error.message)
+      )
+    ) {
+      throw error;
+    }
+  }
+}

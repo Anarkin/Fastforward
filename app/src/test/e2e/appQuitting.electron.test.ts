@@ -10,6 +10,7 @@ import { defaultSettings, waitFor } from '../helpers/fixtures';
 import { tempRepository } from '../helpers/repositories';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 import { commitBubble, commitRow } from './commitRows';
+import { clickToClose } from './waits';
 
 async function quitWithoutChromium(
   app: ElectronApplication,
@@ -183,7 +184,7 @@ suite('App quitting', () => {
       const asked = page.locator('.confirm-popup', {
         hasText: strings.messages.quitWaitsForGit,
       });
-      await asked.locator('.confirm-button.default').click();
+      await clickToClose(asked.locator('.confirm-button.default'));
       await waitFor(
         () => !holdsStartLock(profile),
         'the app to let another start',
