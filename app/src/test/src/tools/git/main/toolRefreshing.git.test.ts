@@ -553,22 +553,29 @@ suite('Git tool refreshing one repository', () => {
           return lstat(...args);
         },
       );
-      let calls = 0;
+      let entered = 0;
       stubMethod(tool, 'refreshOnce', async (original, ...args) => {
+        entered++;
+        await original(...args);
+      });
+      let calls = 0;
+      stubMethod(tool, 'sendWorkingTree', async (original, ...args) => {
         calls++;
         if (calls === 1) {
           throw new Error('refresh failed');
         }
-        await original(...args);
+        return original(...args);
       });
       const { page: newer, connection: newerConnection } = attach(tool);
       try {
         const failing = connection.refresh();
         const queued = newerConnection.refresh();
         await firstStat.opened;
+        assert.strictEqual(entered, 1);
         await letARefreshThatSkippedTheQueueStart();
         slowDotGit.open();
         await Promise.all([failing, queued]);
+        assert.strictEqual(entered, 2);
         assert.strictEqual(calls, 2);
         assert.ok(newer.last('workingTree'));
         assert.strictEqual(newer.last('error'), undefined);
