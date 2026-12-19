@@ -4,7 +4,12 @@ import { strings } from '../../lib/shared/strings';
 import { waitFor } from '../helpers/fixtures';
 import { app, kinds, page, sharedEveryToolApp } from './everyToolAppFixtures';
 import { settledLooks, showTab, sizedWindow } from './tabReturns';
-import { onceDrawn, untilDrawnSettled, untilSettled } from './waits';
+import {
+  onceDrawn,
+  onceTwoFramesDrawn,
+  untilDrawnSettled,
+  untilSettled,
+} from './waits';
 
 interface TextView {
   readonly tab: number;
@@ -107,11 +112,33 @@ const alike = async (
       }
     }, visibility);
   await shown('visible');
+  await onceTwoFramesDrawn(page);
   const before = await page.screenshot({ clip, animations: 'disabled' });
   await shown('hidden');
+  await onceTwoFramesDrawn(page);
   const without = await page.screenshot({ clip, animations: 'disabled' });
+  const details = await page.locator(cursor).evaluate((element) => {
+    if (!(element instanceof HTMLElement)) {
+      return null;
+    }
+    const rect = element.getBoundingClientRect();
+    return {
+      left: element.style.left,
+      clipPath: element.style.clipPath,
+      parentClipPath: element.parentElement?.style.clipPath,
+      rect: {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+      },
+    };
+  });
   await shown('');
-  assert.ok(before.equals(without), what);
+  assert.ok(
+    before.equals(without),
+    `${what} (clip=${JSON.stringify(clip)}, cursor=${JSON.stringify(details)}, before=${before.length}B, without=${without.length}B)`,
+  );
 };
 
 suite('App zoom', () => {
@@ -328,13 +355,24 @@ suite('App zoom', () => {
         .evaluate((scroller) => scroller.scrollTo({ left: 0 }));
     }
     await resetZoom();
+    await untilDrawnSettled(() => drawnTopRow(editor), 'the editor reset');
 
     await page.keyboard.press('ControlOrMeta+F');
     const field = page.locator('.editor .search-box-input').first();
     await field.fill('adam and eve '.repeat(20));
-    await field.press('Home');
+    await waitFor(
+      async () =>
+        (await page.locator('.editor .search-count').textContent()) ===
+        strings.find.noResults,
+      'the find count to settle',
+    );
+    await field.press(
+      process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home',
+    );
     const box = await field.evaluate((input: HTMLInputElement) => {
+      input.setSelectionRange(0, 0);
       input.scrollLeft = 12;
+      input.dispatchEvent(new Event('scroll'));
       const edge = input.getBoundingClientRect();
       return {
         x: edge.left - 30,
@@ -342,12 +380,30 @@ suite('App zoom', () => {
         width: 30,
         height: edge.height,
         scrolled: input.scrollLeft,
+        caret: input.selectionStart,
       };
     });
+    assert.strictEqual(box.caret, 0, 'the text box caret at start');
     assert.ok(box.scrolled > 0, 'the text box scrolled');
-    await onceDrawn(page);
-    await onceDrawn(page);
-    const { scrolled: _, ...clip } = box;
+    await waitFor(
+      () =>
+        page.locator('.text-cursor').evaluate((element, scrolled) => {
+          if (!(element instanceof HTMLElement)) {
+            return false;
+          }
+          const parts = element.style.clipPath
+            .replace(/^inset\(|\)$/g, '')
+            .trim()
+            .split(/\s+/);
+          return (
+            parts.length === 4 &&
+            parseFloat(parts[3]) >= Math.max(1, scrolled - 1)
+          );
+        }, box.scrolled),
+      'the text cursor to clip at the scrolled edge',
+    );
+    await onceTwoFramesDrawn(page);
+    const { scrolled: _, caret: __, ...clip } = box;
     await alike('the text box', '.text-cursor', clip);
     await field.fill('');
     await page.keyboard.press('Escape');
