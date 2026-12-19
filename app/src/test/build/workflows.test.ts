@@ -97,6 +97,11 @@ suite('Workflow scripts', { timeout: 30_000 }, () => {
       );
       assert.match(text, pattern, `${job} should gate on release-tag`);
     }
+    assert.match(
+      text,
+      /^ {2}skipped:\r?\n {4}needs: test\r?\n {4}if: \$\{\{ !cancelled\(\) && needs\.test\.result == 'success' \}\}\r?$/m,
+      'skipped should run whenever test succeeds even when release-tag was skipped',
+    );
 
     const checkStep = indentedBlock(
       text,

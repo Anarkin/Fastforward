@@ -183,6 +183,7 @@ jobs:
           retention-days: 14
   skipped:
     needs: test
+    if: ${{ !cancelled() && needs.test.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
