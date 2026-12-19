@@ -65,6 +65,7 @@ function toAll(contexts: readonly Context[]): Context | undefined {
 }
 
 interface Refresh {
+  readonly root: string;
   readonly run: () => Promise<void>;
   readonly done: PromiseWithResolvers<void>;
 }
@@ -109,9 +110,6 @@ export class Refreshes {
   ): Promise<void> {
     const { tab } = context;
     try {
-      if (!(await hasDotGit(context.root))) {
-        throw new Error(plainOf(strings.messages.notRepository(context.root)));
-      }
       await this.queueRefresh(context, load, change);
     } catch (error) {
       tab.refreshError = gitErrorText(error);
@@ -133,13 +131,13 @@ export class Refreshes {
     if (!tab.refreshing) {
       const done = Promise.withResolvers<void>();
       tab.refreshing = true;
-      void this.runRefreshes(tab, { run, done });
+      void this.runRefreshes(tab, { root: context.root, run, done });
       return done.promise;
     }
     const queue = this.queueOf(tab);
     if (load) {
       const done = Promise.withResolvers<void>();
-      queue.loadsAgain.push({ run, done });
+      queue.loadsAgain.push({ root: context.root, run, done });
       return done.promise;
     }
     queue.refreshAgain.set(context.session, context);
@@ -155,6 +153,9 @@ export class Refreshes {
     let next: Refresh | undefined = first;
     while (next) {
       try {
+        if (!(await hasDotGit(next.root))) {
+          throw new Error(plainOf(strings.messages.notRepository(next.root)));
+        }
         await next.run();
         next.done.resolve();
       } catch (error) {
@@ -188,16 +189,17 @@ export class Refreshes {
     queue.refreshAgain.clear();
     queue.changedAgain = nothing;
     queue.refreshedAgain = undefined;
-    return { run: () => this.refreshOnce(again, change), done };
+    return {
+      root: again.root,
+      run: () => this.refreshOnce(again, change),
+      done,
+    };
   }
 
   private async refreshOnce(
     context: Context,
     { refs, workingTree }: Changed,
   ): Promise<void> {
-    if (!(await hasDotGit(context.root))) {
-      throw new Error(plainOf(strings.messages.notRepository(context.root)));
-    }
     if (refs) {
       context.tab.indexPaths = undefined;
     }

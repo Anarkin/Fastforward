@@ -46,7 +46,7 @@ async function bashPath(): Promise<string> {
   return path.join(folder, 'usr', 'bin', 'bash.exe');
 }
 
-suite('Workflow scripts', () => {
+suite('Workflow scripts', { timeout: 30_000 }, () => {
   let folder: string;
   let bash: string;
 
@@ -63,6 +63,116 @@ suite('Workflow scripts', () => {
       text,
       /^concurrency:\r?\n {2}group: release-\$\{\{ github\.ref \}\}\r?\n {2}cancel-in-progress: false\r?$/m,
     );
+  });
+
+  test('ci workflow skips duplicate heavy jobs on release-tagged pushes to main and fails closed on API error', () => {
+    const text = readWorkflow('ci.yml');
+    assert.match(
+      text,
+      /^ {2}release-tag:\r?\n {4}if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' && startsWith\(github\.event\.head_commit\.message, 'chore\(release\): '\)\r?$/m,
+    );
+    const releaseGate =
+      "!cancelled\\(\\) && \\(needs\\.release-tag\\.result == 'skipped' \\|\\| \\(needs\\.release-tag\\.result == 'success' && needs\\.release-tag\\.outputs\\.skip != 'true'\\)\\)";
+    for (const [job, prefix] of [
+      ['checks', ''],
+      ['test', ''],
+      ['playground', ''],
+      ['package', '!inputs\\.skip-package && '],
+    ] as const) {
+      const pattern = new RegExp(
+        `^ {2}${job}:\\r?\\n {4}needs: release-tag\\r?\\n {4}if: \\$\\{\\{ ${prefix}${releaseGate} \\}\\}\\r?$`,
+        'm',
+      );
+      assert.match(text, pattern, `${job} should gate on release-tag`);
+    }
+
+    const checkStep = indentedBlock(
+      text,
+      / {2}release-tag:[\s\S]*? {6}- id: check[\s\S]*? {8}run: \|\r?\n((?: {10}.*\r?\n?)*)/,
+    );
+
+    const bin = path.join(folder, 'release-tag-bin');
+    fs.mkdirSync(bin, { recursive: true });
+    fs.writeFileSync(
+      path.join(bin, 'gh'),
+      [
+        '#!/bin/sh',
+        'printf "%s\\n" "$@" > "$FAKE_GH_ARGS"',
+        'if [ "$FAKE_GH_FAIL" = "1" ]; then',
+        '  echo "api down" >&2',
+        '  exit 1',
+        'fi',
+        'printf "%s\\n" "$FAKE_GH_OUT"',
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+
+    const bashToolsPath = [
+      ...(process.platform === 'win32' ? [path.dirname(bash)] : []),
+      process.env.PATH,
+    ].join(path.delimiter);
+
+    const runCheck = (
+      name: string,
+      out: string,
+      fail = false,
+    ): { status: number | null; output: string; args: string[] } => {
+      const output = path.join(folder, `release-tag-${name}.out`);
+      const argsFile = path.join(folder, `release-tag-${name}.args`);
+      const ran = spawnSync(bash, ['-euo', 'pipefail', '-c', checkStep], {
+        cwd: folder,
+        env: {
+          ...process.env,
+          PATH: [bin, bashToolsPath].join(path.delimiter),
+          GH_TOKEN: 'test',
+          SHA: 'abc123',
+          REPO: 'owner/repo',
+          FAKE_GH_OUT: out,
+          FAKE_GH_FAIL: fail ? '1' : '0',
+          FAKE_GH_ARGS: argsFile.replaceAll('\\', '/'),
+          GITHUB_OUTPUT: output.replaceAll('\\', '/'),
+        },
+        encoding: 'utf8',
+      });
+      return {
+        status: ran.status,
+        output: fs.existsSync(output)
+          ? fs.readFileSync(output, 'utf8').trim()
+          : '',
+        args: fs.existsSync(argsFile)
+          ? fs.readFileSync(argsFile, 'utf8').trim().split(/\r?\n/)
+          : [],
+      };
+    };
+
+    const expectedGhArgs = [
+      'api',
+      '--paginate',
+      'repos/owner/repo/tags?per_page=100',
+      '--jq',
+      '.[] | select((.name | startswith("v")) and .commit.sha == env.SHA) | .name',
+    ];
+    assert.deepStrictEqual(runCheck('tagged', 'v37.0.0'), {
+      status: 0,
+      output: 'skip=true',
+      args: expectedGhArgs,
+    });
+    assert.deepStrictEqual(runCheck('multi-page', 'v37.0.0\nv37.0.1'), {
+      status: 0,
+      output: 'skip=true',
+      args: expectedGhArgs,
+    });
+    assert.deepStrictEqual(runCheck('untagged', ''), {
+      status: 0,
+      output: 'skip=false',
+      args: expectedGhArgs,
+    });
+    assert.deepStrictEqual(runCheck('error', '', true), {
+      status: 1,
+      output: '',
+      args: expectedGhArgs,
+    });
   });
 
   test('stress workflow clamps negative or zero counts, splits whitespace without globbing, and runs zero times when TIMES is 0', () => {

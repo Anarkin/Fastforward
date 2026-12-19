@@ -18,7 +18,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  release-tag:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'chore(release): ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          match="$(gh api --paginate "repos/${REPO}/tags?per_page=100" --jq '.[] | select((.name | startswith("v")) and .commit.sha == env.SHA) | .name')"
+          if [ -n "$match" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
   checks:
+    needs: release-tag
+    if: ${{ !cancelled() && (needs.release-tag.result == 'skipped' || (needs.release-tag.result == 'success' && needs.release-tag.outputs.skip != 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -62,6 +83,8 @@ jobs:
           BEFORE: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
           AFTER: ${{ github.event_name == 'push' && github.sha || github.event.pull_request.head.sha }}
   test:
+    needs: release-tag
+    if: ${{ !cancelled() && (needs.release-tag.result == 'skipped' || (needs.release-tag.result == 'success' && needs.release-tag.outputs.skip != 'true')) }}
     strategy:
       fail-fast: false
       matrix:
@@ -179,6 +202,8 @@ jobs:
       - name: Compare the tests skipped on each system with src/test/skipped.json
         run: node scripts/skippedTests.mts reports
   playground:
+    needs: release-tag
+    if: ${{ !cancelled() && (needs.release-tag.result == 'skipped' || (needs.release-tag.result == 'success' && needs.release-tag.outputs.skip != 'true')) }}
     strategy:
       fail-fast: false
       matrix:
@@ -210,7 +235,8 @@ jobs:
       - run: npx --no install-electron
       - run: npm run test:playground
   package:
-    if: ${{ !inputs.skip-package }}
+    needs: release-tag
+    if: ${{ !inputs.skip-package && !cancelled() && (needs.release-tag.result == 'skipped' || (needs.release-tag.result == 'success' && needs.release-tag.outputs.skip != 'true')) }}
     strategy:
       fail-fast: false
       matrix:

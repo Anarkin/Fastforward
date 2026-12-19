@@ -133,7 +133,7 @@ suite('Durations of the test files read from CI', () => {
         '--status',
         'success',
         '--limit',
-        '1',
+        '10',
         '--json',
         'databaseId',
       ],
@@ -215,6 +215,54 @@ suite('Durations of the test files read from CI', () => {
     );
   });
 
+  test('skips a newer successful CI run that has no duration artifacts and reads the next one that does', async () => {
+    const { artifactPrefix, reportFile, latestDurations } =
+      await loadTestDurations();
+    const downloads = tempFolder('test-durations-skip-empty');
+    folder = downloads;
+    const reports: Record<string, Report> = {
+      [`${artifactPrefix}Linux-0`]: reportOf([
+        '/work/app/src/test/a.test.ts',
+        1,
+      ]),
+      [`${artifactPrefix}macOS-0`]: reportOf([
+        '/Users/runner/app/src/test/a.test.ts',
+        2,
+      ]),
+      [`${artifactPrefix}Windows-0`]: reportOf([
+        'D:\\work\\app\\src\\test\\a.test.ts',
+        3,
+      ]),
+    };
+    const gh: Gh = (...args) => {
+      if (args[1] === 'list') {
+        return Promise.resolve(
+          JSON.stringify([{ databaseId: 99 }, { databaseId: 98 }]),
+        );
+      }
+      if (args[0] === 'api') {
+        return Promise.resolve(
+          args[1].includes('/runs/99/')
+            ? '\n'
+            : Object.keys(reports).join('\n'),
+        );
+      }
+      const [, , runId, , name = '', , into = ''] = args;
+      assert.strictEqual(runId, '98');
+      fs.mkdirSync(into, { recursive: true });
+      fs.writeFileSync(
+        path.join(into, reportFile),
+        JSON.stringify(reports[name]),
+      );
+      return Promise.resolve('');
+    };
+    assert.deepStrictEqual(await latestDurations(gh, downloads), {
+      darwin: { 'src/test/a.test.ts': 2 },
+      linux: { 'src/test/a.test.ts': 1 },
+      win32: { 'src/test/a.test.ts': 3 },
+    });
+  });
+
   test('deduplicates repeated artifact names and rejects runs with no unexpired artifacts or missing platforms', async () => {
     const { artifactPrefix, reportFile, latestDurations } =
       await loadTestDurations();
@@ -222,7 +270,19 @@ suite('Durations of the test files read from CI', () => {
     folder = emptyDownloads;
     await assert.rejects(
       latestDurations(emptyArtifactsGh, emptyDownloads),
-      /no unexpired duration artifacts/,
+      /Run 55 has no unexpired duration artifacts/,
+    );
+    await assert.rejects(
+      latestDurations(
+        (...args) =>
+          Promise.resolve(
+            args[1] === 'list'
+              ? JSON.stringify([{ databaseId: 61 }, { databaseId: 60 }])
+              : '\n',
+          ),
+        emptyDownloads,
+      ),
+      /None of the last 2 runs of CI on main have unexpired duration artifacts/,
     );
 
     const partialDownloads = tempFolder('test-durations-partial');

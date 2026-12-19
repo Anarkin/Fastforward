@@ -88,39 +88,51 @@ export async function latestDurations(
       '--status',
       'success',
       '--limit',
-      '1',
+      '10',
       '--json',
       'databaseId',
     ),
   );
-  const runId = isUnknownArray(parsedRuns)
-    ? ownPropertyOf(parsedRuns[0], 'databaseId')
-    : undefined;
-  if (typeof runId !== 'number') {
+  const runIds = isUnknownArray(parsedRuns)
+    ? parsedRuns
+        .map((entry) => ownPropertyOf(entry, 'databaseId'))
+        .filter((id): id is number => typeof id === 'number')
+    : [];
+  if (runIds.length === 0) {
     throw new Error('No run of CI on main has passed to read durations from');
   }
-  const run = { databaseId: runId };
-  const artifacts = [
-    ...new Set(
-      (
-        await gh(
-          'api',
-          `repos/{owner}/{repo}/actions/runs/${run.databaseId}/artifacts?per_page=100`,
-          '--jq',
-          '.artifacts[] | select(.expired | not) | .name',
+  let run: { databaseId: number } | undefined;
+  let artifacts: string[] = [];
+  for (const runId of runIds) {
+    const found = [
+      ...new Set(
+        (
+          await gh(
+            'api',
+            `repos/{owner}/{repo}/actions/runs/${runId}/artifacts?per_page=100`,
+            '--jq',
+            '.artifacts[] | select(.expired | not) | .name',
+          )
         )
-      )
-        .split(/\r?\n/)
-        .map((name) => name.trim())
-        .filter(
-          (name) =>
-            name.startsWith(artifactPrefix) && path.basename(name) === name,
-        ),
-    ),
-  ];
-  if (artifacts.length === 0) {
+          .split(/\r?\n/)
+          .map((name) => name.trim())
+          .filter(
+            (name) =>
+              name.startsWith(artifactPrefix) && path.basename(name) === name,
+          ),
+      ),
+    ];
+    if (found.length > 0) {
+      run = { databaseId: runId };
+      artifacts = found;
+      break;
+    }
+  }
+  if (run === undefined) {
     throw new Error(
-      `Run ${run.databaseId} has no unexpired duration artifacts`,
+      runIds.length === 1
+        ? `Run ${runIds[0]} has no unexpired duration artifacts`
+        : `None of the last ${runIds.length} runs of CI on main have unexpired duration artifacts`,
     );
   }
   await Promise.all(

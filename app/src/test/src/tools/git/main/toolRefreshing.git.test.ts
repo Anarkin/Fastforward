@@ -1,4 +1,6 @@
 import * as assert from 'node:assert';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {
   afterAll,
   afterEach,
@@ -7,10 +9,15 @@ import {
   suite,
   test,
 } from 'vitest';
+import { fsPromises } from '../../../../../lib/main/files';
 import { plainOf } from '../../../../../lib/shared/sentences';
 import type { GitTool } from '../../../../../tools/git/main/tool';
+import { replaceBuiltin } from '../../../../helpers/builtins';
 import { waitFor } from '../../../../helpers/fixtures';
-import type { TempRepository } from '../../../../helpers/repositories';
+import {
+  tempRepository,
+  type TempRepository,
+} from '../../../../helpers/repositories';
 import {
   recordingLog,
   failOnErrorsLogged,
@@ -36,7 +43,7 @@ import {
   type FakePage,
   workingTreesSent,
 } from '../../../../helpers/fakePage';
-import { removeFolder } from '../../../../helpers/tempFolders';
+import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
 async function letARefreshThatSkippedTheQueueStart(): Promise<void> {
   for (let turn = 0; turn < 3; turn++) {
@@ -267,6 +274,7 @@ suite('Git tool refreshing one repository', () => {
       });
       const looping = connection.refresh();
       try {
+        await waitFor(() => started >= 1, 'the refresh loop to start');
         page.clear();
         const solo = connection.receive({
           type: 'setSolo',
@@ -297,20 +305,31 @@ suite('Git tool refreshing one repository', () => {
     });
 
     test('refreshes once more for a page that asks while a refresh runs', async () => {
+      const held = gate();
       let calls = 0;
       stubMethod(tool, 'refreshOnce', async (original, ...args) => {
         calls++;
+        if (calls === 1) {
+          await held.opened;
+        }
         await original(...args);
+      });
+      let queued = 0;
+      stubMethod(tool, 'queueRefresh', (original, ...args) => {
+        queued += args[1] === undefined ? 1 : 0;
+        return original(...args);
       });
       const { page: newer, connection: newerConnection } = attach(tool);
       try {
         page.clear();
-        await Promise.all([
-          connection.refresh(),
-          newerConnection.refresh(),
-          connection.refresh(),
-        ]);
-        assert.ok(calls >= 2);
+        const first = connection.refresh();
+        await waitFor(() => calls === 1, 'the first refresh to start');
+        const second = newerConnection.refresh();
+        const third = connection.refresh();
+        await waitFor(() => queued === 3, 'the queued refreshes to join');
+        held.open();
+        await Promise.all([first, second, third]);
+        assert.strictEqual(calls, 2);
         assert.strictEqual(workingTreesSent(page.messages), 2);
         assert.strictEqual(workingTreesSent(newer.messages), 1);
       } finally {
@@ -320,24 +339,29 @@ suite('Git tool refreshing one repository', () => {
 
     test('sends a history reloaded while the page was opened again', async () => {
       const held = gate();
-      stubMethod(tool, 'sendCommits', async (original, ...args) => {
+      let entered = false;
+      stubMethod(tool, 'sendShownHistory', async (original, ...args) => {
+        entered = true;
         await held.opened;
         await original(...args);
       });
       await repository.git('branch', 'while-closed', fixture.b);
-      const reloading = connection.refresh();
-      connection.dispose();
-      const reopened = reopen(tool);
+      let reopened: ReturnType<typeof reopen> | undefined;
       try {
+        const reloading = connection.refresh();
+        await waitFor(() => entered, 'the reload to start sending history');
+        connection.dispose();
+        reopened = reopen(tool);
         await waitFor(
-          () => reopened.page.last('commits') !== undefined,
+          () => reopened?.page.last('commits') !== undefined,
           'the replayed history',
         );
         held.open();
         await Promise.all([reloading, reopened.ready]);
         assert.strictEqual(commitsSent(reopened.page.messages), 2);
       } finally {
-        reopened.connection.dispose();
+        held.open();
+        reopened?.connection.dispose();
         await repository.git('branch', '-D', 'while-closed');
       }
     });
@@ -415,12 +439,20 @@ suite('Git tool refreshing one repository', () => {
         }
         await original(...args);
       });
+      let queuedCount = 0;
+      stubMethod(tool, 'queueRefresh', (original, ...args) => {
+        queuedCount += args[1] === undefined ? 1 : 0;
+        return original(...args);
+      });
       const { page: newer, connection: newerConnection } = attach(tool);
       try {
         const failing = connection.refresh();
+        await waitFor(() => calls === 1, 'the failing refresh to start');
         const queued = newerConnection.refresh();
+        await waitFor(() => queuedCount === 2, 'the second refresh to queue');
         held.open();
         await Promise.all([failing, queued]);
+        assert.strictEqual(calls, 2);
         assert.ok(newer.last('workingTree'));
         assert.match(
           plainOf(page.last('error')?.message ?? ''),
@@ -500,5 +532,117 @@ suite('Git tool refreshing one repository', () => {
         /^working tree failed$/,
       );
     });
+
+    test('keeps the order refreshes were asked in even when checking .git for the first finishes slowly', async () => {
+      const slowDotGit = gate();
+      const firstStat = gate();
+      const { lstat } = fsPromises;
+      const dotGit = path.join(repository.root, '.git');
+      let stats = 0;
+      replaceBuiltin(
+        fsPromises,
+        'lstat',
+        async (...args: Parameters<typeof lstat>) => {
+          if (String(args[0]) === dotGit) {
+            stats++;
+            if (stats === 1) {
+              firstStat.open();
+              await slowDotGit.opened;
+            }
+          }
+          return lstat(...args);
+        },
+      );
+      let calls = 0;
+      stubMethod(tool, 'refreshOnce', async (original, ...args) => {
+        calls++;
+        if (calls === 1) {
+          throw new Error('refresh failed');
+        }
+        await original(...args);
+      });
+      const { page: newer, connection: newerConnection } = attach(tool);
+      try {
+        const failing = connection.refresh();
+        const queued = newerConnection.refresh();
+        await firstStat.opened;
+        await letARefreshThatSkippedTheQueueStart();
+        slowDotGit.open();
+        await Promise.all([failing, queued]);
+        assert.strictEqual(calls, 2);
+        assert.ok(newer.last('workingTree'));
+        assert.strictEqual(newer.last('error'), undefined);
+        assert.match(
+          plainOf(page.last('error')?.message ?? ''),
+          /refresh failed/,
+        );
+        takeErrorsLogged(
+          logged,
+          /^Refreshing the tab failed$/,
+          /^refresh failed$/,
+        );
+      } finally {
+        slowDotGit.open();
+        replaceBuiltin(fsPromises, 'lstat', lstat);
+        newerConnection.dispose();
+      }
+    });
+  });
+
+  test('checks .git again when a load queued behind a refresh starts', async () => {
+    const nestedFolder = tempFolder('git-queued-load-dotgit');
+    try {
+      const parent = await tempRepository(path.join(nestedFolder, 'parent'));
+      await parent.commit('parent commit', { 'parent.txt': 'p\n' });
+      const child = await tempRepository(path.join(parent.root, 'sub'));
+      await child.commit('child commit', { 'child.txt': 'c\n' });
+      await withView(log, [child.root], async (own) => {
+        const held = gate();
+        let started = 0;
+        let queuedLoads = 0;
+        let commitsLoaded = 0;
+        stubMethod(own.view, 'loadWorktrees', () => Promise.resolve());
+        stubMethod(own.view, 'refreshOnce', async (original, ...args) => {
+          started++;
+          if (started === 1) {
+            await held.opened;
+            return;
+          }
+          await original(...args);
+        });
+        stubMethod(own.view, 'queueRefresh', (original, ...args) => {
+          if (typeof args[1] === 'function') {
+            queuedLoads++;
+          }
+          return original(...args);
+        });
+        stubMethod(own.view, 'sendCommits', async (original, ...args) => {
+          commitsLoaded++;
+          await original(...args);
+        });
+        own.page.clear();
+        const first = own.connection.refresh();
+        await waitFor(() => started === 1, 'the refresh to start');
+        const solo = own.connection.receive({
+          type: 'setSolo',
+          root: child.root,
+          solo: true,
+        });
+        await waitFor(() => queuedLoads === 1, 'Solo to queue behind refresh');
+        fs.rmSync(path.join(child.root, '.git'), {
+          recursive: true,
+          force: true,
+        });
+        held.open();
+        await Promise.all([first, solo]);
+        assert.strictEqual(commitsLoaded, 0);
+        assert.match(
+          plainOf(own.page.last('error')?.message ?? ''),
+          /is not a git repository/,
+        );
+      });
+    } finally {
+      removeFolder(nestedFolder);
+    }
   });
 });
