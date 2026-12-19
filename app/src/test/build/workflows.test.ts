@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { format } from 'prettier';
 import { afterAll, beforeAll, suite, test } from 'vitest';
 import { installedGit } from '../helpers/repositories';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
@@ -57,6 +58,17 @@ suite('Workflow scripts', { timeout: 30_000 }, () => {
 
   afterAll(() => removeFolder(folder));
 
+  test('every workflow file parses as valid YAML', async () => {
+    const files = fs
+      .readdirSync(workflows)
+      .filter((file) => file.endsWith('.yml') || file.endsWith('.yaml'))
+      .toSorted();
+    assert.ok(files.length > 0);
+    for (const file of files) {
+      await format(readWorkflow(file), { parser: 'yaml' });
+    }
+  });
+
   test('release workflow does not cancel an in-progress release', () => {
     const text = readWorkflow('release.yml');
     assert.match(
@@ -69,7 +81,7 @@ suite('Workflow scripts', { timeout: 30_000 }, () => {
     const text = readWorkflow('ci.yml');
     assert.match(
       text,
-      /^ {2}release-tag:\r?\n {4}if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' && startsWith\(github\.event\.head_commit\.message, 'chore\(release\): '\)\r?$/m,
+      /^ {2}release-tag:\r?\n {4}if: "\$\{\{ github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' && startsWith\(github\.event\.head_commit\.message, 'chore\(release\): '\) \}\}"\r?$/m,
     );
     const releaseGate =
       "!cancelled\\(\\) && \\(needs\\.release-tag\\.result == 'skipped' \\|\\| \\(needs\\.release-tag\\.result == 'success' && needs\\.release-tag\\.outputs\\.skip != 'true'\\)\\)";
