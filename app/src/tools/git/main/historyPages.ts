@@ -28,6 +28,8 @@ export interface HistoryPagesHost {
 }
 
 export class HistoryPages {
+  private readonly inFlight = new WeakMap<TabWork, Promise<void>>();
+
   constructor(
     private readonly log: Log,
     private readonly storage: GitStorage,
@@ -181,6 +183,20 @@ export class HistoryPages {
     }
   }
 
+  async finishShownHistory(context: Context): Promise<void> {
+    const { tab } = context;
+    for (;;) {
+      const pending = this.inFlight.get(tab);
+      if (pending === undefined || tab.shownStale) {
+        break;
+      }
+      await pending;
+    }
+    if (tab.shownStale) {
+      await this.sendShownHistory(context, { keepPlace: true });
+    }
+  }
+
   async sendShownHistory(
     context: Context,
     {
@@ -196,34 +212,49 @@ export class HistoryPages {
     } = {},
   ): Promise<void> {
     const { tab } = context;
-    const generation = layOut ? this.layOut(tab) : ++tab.generation;
-    const page = firstPage(tab, keepPlace, scrollTo);
-    const { graph } = tab;
-    const [commits] = await Promise.all([
-      logCommits(
-        context.gitPath,
-        context.root,
-        tab.history.hashes(page.start, page.start + 2 * commitPageSize),
-      ).catch((error: unknown) => {
-        if (tab.generation === generation && signal?.aborted !== true) {
-          tab.shownStale = true;
-        }
-        throw error;
-      }),
-      graph.walkTo(page.start, () => tab.graph === graph),
-    ]);
-    keepSubjects(tab, commits);
-    if (tab.generation !== generation || signal?.aborted === true) {
-      return;
+    const generation =
+      layOut || tab.shownStale ? this.layOut(tab) : ++tab.generation;
+    const pending =
+      signal === undefined ? Promise.withResolvers<void>() : undefined;
+    if (pending !== undefined) {
+      this.inFlight.set(tab, pending.promise);
     }
-    const message = commitsMessage(
-      tab,
-      page,
-      commits,
-      this.host.bookmarkedOf(context.repository),
-    );
-    context.post(message);
-    void this.shell().track(this.sendCrowdedLanes(context, message));
+    try {
+      const page = firstPage(tab, keepPlace, scrollTo);
+      const { graph } = tab;
+      const [commits] = await Promise.all([
+        logCommits(
+          context.gitPath,
+          context.root,
+          tab.history.hashes(page.start, page.start + 2 * commitPageSize),
+        ),
+        graph.walkTo(page.start, () => tab.graph === graph),
+      ]);
+      keepSubjects(tab, commits);
+      if (tab.generation !== generation || signal?.aborted === true) {
+        return;
+      }
+      const message = commitsMessage(
+        tab,
+        page,
+        commits,
+        this.host.bookmarkedOf(context.repository),
+      );
+      context.post(message);
+      void this.shell().track(this.sendCrowdedLanes(context, message));
+    } catch (error) {
+      if (tab.generation === generation && signal?.aborted !== true) {
+        tab.shownStale = true;
+      }
+      throw error;
+    } finally {
+      if (pending !== undefined) {
+        if (this.inFlight.get(tab) === pending.promise) {
+          this.inFlight.delete(tab);
+        }
+        pending.resolve();
+      }
+    }
   }
 
   private async sendCrowdedLanes(

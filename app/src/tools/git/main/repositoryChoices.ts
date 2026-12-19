@@ -99,6 +99,7 @@ export class RepositoryChoices {
       const shownIn = this.sessions.sessionShowing(root);
       if (shownIn === undefined) {
         tab.shownStale = true;
+        tab.generation++;
         continue;
       }
       const context = await this.contexts.context(shownIn, root);

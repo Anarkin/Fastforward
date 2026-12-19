@@ -85,6 +85,7 @@ export class ViewSettings {
         for (const tab of this.tabStates.values()) {
           tab.toggledMerges.clear();
           tab.shownStale = true;
+          tab.generation++;
         }
         await this.refreshShownHistory(session);
         return;
@@ -159,6 +160,7 @@ export class ViewSettings {
         tab.opened = false;
         if (collapseChanged) {
           tab.toggledMerges.clear();
+          tab.generation++;
         }
       }
     } else if (soloChanged || collapseChanged) {
@@ -169,6 +171,7 @@ export class ViewSettings {
         if (collapseChanged) {
           tab.toggledMerges.clear();
           tab.shownStale = true;
+          tab.generation++;
         }
       }
     }

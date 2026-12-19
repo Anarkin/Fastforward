@@ -1,5 +1,6 @@
 import * as assert from 'node:assert';
-import { afterAll, beforeAll, suite, test } from 'vitest';
+import { afterAll, beforeAll, suite, test, vi } from 'vitest';
+import { Graph } from '../../../../../tools/git/main/graph';
 import { replaceBuiltin } from '../../../../helpers/builtins';
 import type { TempRepository } from '../../../../helpers/repositories';
 import { waitFor } from '../../../../helpers/fixtures';
@@ -8,6 +9,7 @@ import {
   closeViews,
   gate,
   stubMethod,
+  tabOf,
   withView,
 } from '../../../../helpers/harness';
 import {
@@ -195,5 +197,174 @@ suite('Git tool reading the history', () => {
       },
       false,
     );
+  });
+
+  test('waits for an in-flight settings history refresh on ready without clobbering it from stale loadCommits', async () => {
+    await withView(log, [repository.root], async (view) => {
+      assert.strictEqual(
+        view.page.last('commits')?.graph[0]?.merge,
+        'collapsed',
+      );
+      const staleGeneration = view.page.last('commits')?.generation;
+      assert.ok(staleGeneration !== undefined);
+      const firstWalkStarted = gate();
+      const firstWalkHeld = gate();
+      const originalWalkTo: unknown = Object.getOwnPropertyDescriptor(
+        Graph.prototype,
+        'walkTo',
+      )?.value;
+      assert.ok(typeof originalWalkTo === 'function');
+      let finiteWalks = 0;
+      const walkSpy = vi
+        .spyOn(Graph.prototype, 'walkTo')
+        .mockImplementation(async function (
+          this: Graph,
+          row: number,
+          shown: () => boolean,
+          sliceTime?: number,
+        ) {
+          if (Number.isFinite(row)) {
+            finiteWalks++;
+            if (finiteWalks === 1) {
+              firstWalkStarted.open();
+              await firstWalkHeld.opened;
+            }
+          }
+          await Promise.resolve(
+            Reflect.apply(originalWalkTo, this, [row, shown, sliceTime]),
+          );
+        });
+      const finishEntered = gate();
+      stubMethod(view.view, 'finishShownHistory', (original, ...args) => {
+        finishEntered.open();
+        return original(...args);
+      });
+      try {
+        const setting = view.settings.setIn('git', 'collapseMerges', false);
+        view.view.reloadSettings();
+        await setting;
+        await firstWalkStarted.opened;
+        view.page.clear();
+
+        await view.connection.receive({
+          type: 'loadCommits',
+          root: repository.root,
+          generation: staleGeneration,
+          start: 0,
+          count: 10,
+        });
+        assert.strictEqual(finiteWalks, 1);
+
+        let readyDone = false;
+        const ready = view.connection.receive({ type: 'ready' }).then(() => {
+          readyDone = true;
+        });
+        await finishEntered.opened;
+        assert.strictEqual(readyDone, false);
+
+        firstWalkHeld.open();
+        await ready;
+        assert.strictEqual(finiteWalks, 1);
+        assert.notStrictEqual(
+          view.page.last('commits')?.graph[0]?.merge,
+          'collapsed',
+        );
+      } finally {
+        firstWalkHeld.open();
+        walkSpy.mockRestore();
+        await view.settings.setIn('git', 'collapseMerges', true);
+      }
+    });
+  });
+
+  test('lays out a stale tab on bookmark updates and invalidates an in-flight history refresh when settings change while hidden', async () => {
+    await withView(log, [repository.root, other], async (view) => {
+      assert.strictEqual(
+        view.page.last('commits')?.graph[0]?.merge,
+        'collapsed',
+      );
+      const otherTab = tabOf(view.page, other);
+      const repoTab = tabOf(view.page, repository.root);
+      const firstWalkStarted = gate();
+      const firstWalkHeld = gate();
+      const originalWalkTo: unknown = Object.getOwnPropertyDescriptor(
+        Graph.prototype,
+        'walkTo',
+      )?.value;
+      assert.ok(typeof originalWalkTo === 'function');
+      let holdingNext = false;
+      const walkSpy = vi
+        .spyOn(Graph.prototype, 'walkTo')
+        .mockImplementation(async function (
+          this: Graph,
+          row: number,
+          shown: () => boolean,
+          sliceTime?: number,
+        ) {
+          if (holdingNext && Number.isFinite(row)) {
+            holdingNext = false;
+            firstWalkStarted.open();
+            await firstWalkHeld.opened;
+          }
+          await Promise.resolve(
+            Reflect.apply(originalWalkTo, this, [row, shown, sliceTime]),
+          );
+        });
+      try {
+        holdingNext = true;
+        await view.settings.setIn('git', 'collapseMerges', false);
+        await firstWalkStarted.opened;
+        await view.connection.receive({ type: 'selectTab', tab: otherTab });
+        await view.settings.setIn('git', 'collapseMerges', true);
+        firstWalkHeld.open();
+        await view.view.idle();
+        view.page.clear();
+        await view.connection.receive({ type: 'selectTab', tab: repoTab });
+        const commitsMessages = view.page.messages.filter(
+          (message) => message.type === 'commits',
+        );
+        assert.ok(commitsMessages.length > 0);
+        for (const message of commitsMessages) {
+          assert.strictEqual(message.graph[0]?.merge, 'collapsed');
+        }
+
+        await view.connection.receive({ type: 'selectTab', tab: otherTab });
+        await view.settings.setIn('git', 'collapseMerges', false);
+        const refsHeld = gate();
+        const refsEntered = gate();
+        let holdRefs = true;
+        stubMethod(view.view, 'refsOf', async (original, ...args) => {
+          if (holdRefs) {
+            holdRefs = false;
+            refsEntered.open();
+            await refsHeld.opened;
+          }
+          return original(...args);
+        });
+        const switching = view.connection.receive({
+          type: 'selectTab',
+          tab: repoTab,
+        });
+        try {
+          await refsEntered.opened;
+          await view.connection.receive({
+            type: 'setBookmarks',
+            root: repository.root,
+            bookmarks: [{ kind: 'commit', name: fixture.b }],
+          });
+        } finally {
+          refsHeld.open();
+        }
+        await switching;
+        assert.notStrictEqual(
+          view.page.last('commits')?.graph[0]?.merge,
+          'collapsed',
+        );
+      } finally {
+        firstWalkHeld.open();
+        walkSpy.mockRestore();
+        await view.settings.setIn('git', 'collapseMerges', true);
+      }
+    });
   });
 });

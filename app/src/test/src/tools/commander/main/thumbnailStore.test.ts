@@ -121,11 +121,21 @@ suite('Thumbnail store', () => {
     }
     let asking = 0;
     let most = 0;
+    const prefix = `${path.resolve(folder)}${path.sep}`;
+    const underFolder = (target: fs.PathLike): boolean => {
+      const resolved = path.resolve(String(target));
+      return process.platform === 'win32'
+        ? resolved.toLowerCase().startsWith(prefix.toLowerCase())
+        : resolved.startsWith(prefix);
+    };
     const counted =
-      <Arguments extends unknown[], Result>(
+      <Arguments extends [fs.PathLike, ...unknown[]], Result>(
         original: (...given: Arguments) => Promise<Result>,
       ) =>
       async (...given: Arguments): Promise<Result> => {
+        if (!underFolder(given[0])) {
+          return original(...given);
+        }
         asking += 1;
         most = Math.max(most, asking);
         try {

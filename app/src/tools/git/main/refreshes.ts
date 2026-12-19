@@ -271,9 +271,7 @@ export class Refreshes {
       fingerprint(head, listed, stashes, remotes, inProgress) ===
       tab.fingerprint
     ) {
-      if (tab.shownStale) {
-        await this.historyPages.sendShownHistory(context, { keepPlace: true });
-      }
+      await this.historyPages.finishShownHistory(context);
       return;
     }
     const known = Promise.resolve(refs);
