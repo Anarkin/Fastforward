@@ -80,7 +80,7 @@ suite('Applying changed settings', () => {
       ['fonts.size', '14px'],
       ['colors.dark.focus', '#fff'],
       ['tools.git.colors.light.bubble', '#fff'],
-      ['cursor.style', 'bar'],
+      ['cursor.style', 'block'],
       ['text.tabSize', 2],
       ['tools.terminal.scrollback', 5],
       ['tools.commander.fileColors', []],

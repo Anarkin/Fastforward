@@ -67,6 +67,14 @@ const bracketAndCursor = async () => {
   const ratio = await page.evaluate(() => devicePixelRatio);
   const onPixels = (edges: readonly number[]) =>
     edges.map((edge) => Math.round(Math.round(edge * ratio * 64) / 64));
+  const box = await page.evaluate(() => {
+    const rect = document
+      .querySelector('.editor .editor-cursor-primary')
+      ?.getBoundingClientRect();
+    return rect === undefined
+      ? undefined
+      : { left: rect.left, top: rect.top, bottom: rect.bottom };
+  });
   return {
     bracket:
       row === undefined || mark === undefined
@@ -77,16 +85,10 @@ const bracketAndCursor = async () => {
             row.left + mark.to * row.advance,
             row.top + row.height,
           ]),
-    cursor: onPixels(
-      await page.evaluate(() => {
-        const box = document
-          .querySelector('.editor .editor-cursor-primary')
-          ?.getBoundingClientRect();
-        return box === undefined
-          ? []
-          : [box.left, box.top, box.right, box.bottom];
-      }),
-    ),
+    cell:
+      box === undefined || row === undefined
+        ? []
+        : onPixels([box.left, box.top, box.left + row.advance, box.bottom]),
   };
 };
 
@@ -418,7 +420,7 @@ suite('App editor', () => {
     );
   });
 
-  test('marks a matched bracket on the very box of the cursor standing on it, so the cursor covers the mark whole and a bracket in the first column is marked whole, as the outline it had stood a pixel out on every side of its text', async () => {
+  test('marks a matched bracket on the very cell of the cursor standing on it, so a bracket in the first column is marked whole, as the outline it had stood a pixel out on every side of its text', async () => {
     fs.writeFileSync(path.join(opened, 'block.json'), '{\n}\n');
     await backToCommander();
     await edit('block.json');
@@ -435,17 +437,16 @@ suite('App editor', () => {
       async () => {
         seen = await bracketAndCursor();
         return (
-          seen.bracket.length === 4 &&
-          seen.bracket.join() === seen.cursor.join()
+          seen.bracket.length === 4 && seen.bracket.join() === seen.cell.join()
         );
       },
-      'the bracket marked on the box of the cursor',
+      'the bracket marked on the cell of the cursor',
       3000,
     ).catch(() => undefined);
-    assert.deepStrictEqual(seen.bracket, seen.cursor, JSON.stringify(seen));
+    assert.deepStrictEqual(seen.bracket, seen.cell, JSON.stringify(seen));
   });
 
-  test('marks every whole word of the word the cursor is in and every other copy of the text selected, as it marks a matched bracket, only while the editor has the focus, and nothing once the text is typed until the cursor moves', async () => {
+  test('marks every other copy of the text selected and only whole words after Ctrl+D, only while the editor has the focus, and nothing on a bare cursor or once text is typed', async () => {
     const words = 'total subtotal total Total\n';
     fs.writeFileSync(path.join(opened, 'words.txt'), words);
     await backToCommander();
@@ -453,9 +454,12 @@ suite('App editor', () => {
     await waitFor(async () => (await editedText()) === words, 'the text');
     await clickRow(0);
     await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Shift+ArrowRight');
     await waitFor(
-      async () => (await occurrencesMarked()) === 'total,total',
-      'the whole words of the word at the cursor marked',
+      async () => (await occurrencesMarked()) === 'tot,tot',
+      'the other copies of the text selected marked',
     );
     await page.keyboard.press('ControlOrMeta+F');
     await waitFor(
@@ -464,25 +468,24 @@ suite('App editor', () => {
     );
     await page.keyboard.press('Escape');
     await waitFor(
-      async () => (await occurrencesMarked()) === 'total,total',
-      'the whole words marked again once the editor has the focus back',
-    );
-    await page.keyboard.press('Shift+ArrowRight');
-    await page.keyboard.press('Shift+ArrowRight');
-    await page.keyboard.press('Shift+ArrowRight');
-    await waitFor(
       async () => (await occurrencesMarked()) === 'tot,tot',
-      'the other copies of the text selected marked',
+      'the other copies marked again once the editor has the focus back',
+    );
+    await page.keyboard.press('ArrowLeft');
+    await untilSettled(
+      occurrencesMarked,
+      'nothing marked on a bare cursor inside a word',
+      { accepted: (marked) => marked === '' },
+    );
+    await page.keyboard.press('ControlOrMeta+D');
+    await waitFor(
+      async () => (await occurrencesMarked()) === 'total',
+      'the other whole words marked after Ctrl+D selects the word at the cursor',
     );
     await page.keyboard.type('x');
     await waitFor(
       async () => (await occurrencesMarked()) === '',
       'nothing marked once the text is typed',
-    );
-    await page.keyboard.press('ArrowLeft');
-    await waitFor(
-      async () => (await occurrencesMarked()) === 'xal',
-      'the word at the cursor marked once the cursor moves',
     );
   });
 

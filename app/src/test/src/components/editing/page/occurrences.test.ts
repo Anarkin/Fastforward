@@ -52,35 +52,26 @@ const stepped = (state: EditorState) => {
 };
 
 suite('The occurrences the editor marks', () => {
-  test('marks every whole word of the word the cursor is in or beside, in its case, the word itself too, and nothing while the cursor stands beside no word', () => {
-    const every = [
-      [0, 'total'],
-      [12, 'total'],
-      [43, 'total'],
-    ];
-    for (const at of [0, 2, 5, 12, 17, 43, 48]) {
+  test('marks nothing while nothing is selected, whether the cursor stands inside a word, beside one or between words', () => {
+    for (const at of [0, 2, 5, 7, 12, 17, 43, 48]) {
       assert.deepStrictEqual(
         marked(stateOf(text, EditorSelection.single(at))),
-        every,
+        [],
         `the cursor at ${at}`,
       );
     }
-    assert.deepStrictEqual(
-      marked(stateOf(text, EditorSelection.single(7))),
-      [],
-    );
   });
 
-  test('takes for a word what the W of a find takes, letters of every script however they are composed, digits and underscores', () => {
+  test('takes for a word what the W of a find takes when Ctrl+D steps from the cursor, letters of every script however they are composed, digits and underscores', () => {
     const words = 'café café cafés 2_x 2_x';
-    assert.deepStrictEqual(marked(stateOf(words, EditorSelection.single(1))), [
-      [0, 'café'],
-      [5, 'café'],
-    ]);
-    assert.deepStrictEqual(marked(stateOf(words, EditorSelection.single(17))), [
-      [17, '2_x'],
-      [21, '2_x'],
-    ]);
+    assert.deepStrictEqual(
+      marked(stepped(stateOf(words, EditorSelection.single(1)))),
+      [[5, 'café']],
+    );
+    assert.deepStrictEqual(
+      marked(stepped(stateOf(words, EditorSelection.single(17)))),
+      [[21, '2_x']],
+    );
   });
 
   test('marks every other copy of the text selected, in its case, inside longer words too, but not the selection itself', () => {
@@ -206,7 +197,7 @@ suite('The occurrences the editor marks', () => {
   });
 
   test('marks nothing while the find has a text, as its own marks show then, and marks again once its text is empty or it closes', () => {
-    const state = stateOf(text, EditorSelection.single(2));
+    const state = stateOf(text, EditorSelection.single(0, 5));
     const finding = state.update({
       effects: setFind.of({ text: 'sum', options: plainSearch }),
     }).state;
@@ -214,39 +205,32 @@ suite('The occurrences the editor marks', () => {
     for (const query of [{ text: '', options: plainSearch }, undefined]) {
       assert.strictEqual(
         marked(finding.update({ effects: setFind.of(query) }).state).length,
-        3,
+        4,
       );
     }
   });
 
-  test('marks nothing once the text changes, so a word half typed is not marked as it grows, until the cursor moves again', () => {
-    const state = stateOf(text, EditorSelection.single(2));
+  test('marks nothing once typing replaces a selection, and keeps marking other copies when a change leaves the selection intact', () => {
+    const state = stateOf(text, EditorSelection.single(0, 5));
     const typed = state.update({
-      changes: { from: 5, insert: 's' },
-      selection: EditorSelection.cursor(6),
+      changes: { from: 0, to: 5, insert: 'x' },
+      selection: EditorSelection.cursor(1),
     }).state;
     assert.deepStrictEqual(marked(typed), []);
-    const changed = state.update({
+    const appended = state.update({
       changes: { from: text.length, insert: ' total' },
     }).state;
-    assert.deepStrictEqual(marked(changed), []);
-    assert.deepStrictEqual(
-      marked(changed.update({ effects: setFind.of(undefined) }).state),
-      [],
-    );
-    assert.deepStrictEqual(
-      marked(changed.update({ selection: EditorSelection.cursor(2) }).state),
-      [
-        [0, 'total'],
-        [12, 'total'],
-        [43, 'total'],
-        [49, 'total'],
-      ],
-    );
+    assert.deepStrictEqual(marked(appended), [
+      [12, 'total'],
+      [23, 'total'],
+      [35, 'total'],
+      [43, 'total'],
+      [49, 'total'],
+    ]);
   });
 
   test('marks only the copies in the ranges shown, one across their edge too, telling a whole word by the text beyond the edge', () => {
-    const state = stateOf(text, EditorSelection.single(2));
+    const state = stepped(stateOf(text, EditorSelection.single(2)));
     assert.deepStrictEqual(marked(state, [{ from: 13, to: 15 }]), [
       [12, 'total'],
     ]);
@@ -256,10 +240,7 @@ suite('The occurrences the editor marks', () => {
         { from: 0, to: 3 },
         { from: 44, to: 48 },
       ]),
-      [
-        [0, 'total'],
-        [43, 'total'],
-      ],
+      [[43, 'total']],
     );
   });
 });
@@ -301,15 +282,20 @@ suite('When the editor marks the occurrences', () => {
     const keyed = shown();
     vi.advanceTimersByTime(100);
     const rested = shown();
+    view.dispatch({
+      changes: { from: view.state.doc.length, insert: ' total' },
+    });
+    const appended = shown();
     view.destroy();
 
     assert.deepStrictEqual(
-      { held, released, keyed, rested },
+      { held, released, keyed, rested, appended },
       {
         held: [],
         released: [12, 22, 28],
         keyed: [],
         rested: [0, 22, 28],
+        appended: [0, 22, 28, 34],
       },
     );
   });

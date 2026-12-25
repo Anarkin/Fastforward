@@ -168,15 +168,15 @@ suite('Cursor the page draws over the terminal', () => {
 
   test('hands xterm.js the style, the width of the bar in whole CSS pixels and the blinking of the setting, keeping cursorInactiveStyle none until PageCursor manages unfocused window display', () => {
     assert.deepStrictEqual(cursorOptions(defaultCursorLook), {
-      cursorStyle: 'block',
+      cursorStyle: 'bar',
       cursorWidth: 2,
       cursorBlink: true,
       cursorInactiveStyle: 'none',
     });
     assert.deepStrictEqual(
-      cursorOptions({ style: 'bar', width: 3, blink: false }),
+      cursorOptions({ style: 'block', width: 3, blink: false }),
       {
-        cursorStyle: 'bar',
+        cursorStyle: 'block',
         cursorWidth: 3,
         cursorBlink: false,
         cursorInactiveStyle: 'none',

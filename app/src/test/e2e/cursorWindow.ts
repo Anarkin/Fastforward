@@ -89,10 +89,10 @@ export async function windowOfPage(
   });
 }
 
-export async function focusColor(page: Page): Promise<number[]> {
+export async function foregroundColor(page: Page): Promise<number[]> {
   const color = await page.evaluate(() => {
     const probe = document.createElement('span');
-    probe.style.color = 'var(--color-focus)';
+    probe.style.color = 'var(--color-foreground)';
     document.body.append(probe);
     const resolved = getComputedStyle(probe).color;
     probe.remove();

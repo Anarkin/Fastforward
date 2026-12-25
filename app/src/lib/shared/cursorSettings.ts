@@ -9,7 +9,7 @@ export interface CursorLook {
 }
 
 export const defaultCursorLook: CursorLook = {
-  style: 'block',
+  style: 'bar',
   width: 2,
   blink: true,
 };

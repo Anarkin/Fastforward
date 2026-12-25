@@ -14,7 +14,7 @@ import {
   placedAfterInk,
   blockShown,
 } from './cursorPixels';
-import { focusColor } from './cursorWindow';
+import { foregroundColor } from './cursorWindow';
 import {
   ratios,
   page,
@@ -140,8 +140,8 @@ suite('Cursor', () => {
           );
           assert.deepStrictEqual(
             sortedColor(terminalColor),
-            await focusColor(page),
-            'the color of the cursor, by default the focus color',
+            await foregroundColor(page),
+            'the color of the cursor, by default the foreground color',
           );
 
           await moveField(7.3);

@@ -32,7 +32,7 @@
     }
   },
   "cursor": {
-    "style": "block",
+    "style": "bar",
     "width": 2,
     "blink": true
   },
@@ -602,8 +602,8 @@
       "focus-hover": "8%",
       "focus-selected": "18%",
 
-      "cursor": "var(--color-focus)",
-      "cursor-text": "var(--color-focus-foreground)",
+      "cursor": "var(--color-foreground)",
+      "cursor-text": "var(--color-panel-background)",
 
       "search-match": "#fe6",
       "search-match-current": "var(--color-focus)",
@@ -651,8 +651,8 @@
       "focus-hover": "20%",
       "focus-selected": "35%",
 
-      "cursor": "var(--color-focus)",
-      "cursor-text": "var(--color-focus-foreground)",
+      "cursor": "var(--color-foreground)",
+      "cursor-text": "var(--color-panel-background)",
 
       "search-match": "#fc0",
       "search-match-current": "var(--color-focus)",

@@ -147,6 +147,7 @@ suite('App canvas text', () => {
     fs.writeFileSync(
       path.join(profile, 'settings.user.json'),
       JSON.stringify({
+        cursor: { style: 'block' },
         scrolling: { smooth: false },
         text: { wordWrap: false, highlightOccurrences: false },
       }),
@@ -210,7 +211,7 @@ suite('App canvas text', () => {
     await page.keyboard.press('Escape');
   });
 
-  test('draws the cursor of a node of a canvas over a wide character as the editor draws it, two cells wide', async () => {
+  test('draws a block cursor of a node of a canvas over a wide character as the editor draws it, two cells wide', async () => {
     await show(2);
     await page.locator('.editor .editor-cursor-primary').first().waitFor();
     await page.keyboard.press('ControlOrMeta+Home');

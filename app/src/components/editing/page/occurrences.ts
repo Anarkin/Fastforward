@@ -1,6 +1,5 @@
 import {
   StateEffect,
-  StateField,
   type EditorState,
   type Extension,
 } from '@codemirror/state';
@@ -18,7 +17,6 @@ import {
 } from '../../../lib/shared/textMatches';
 import { findsText } from './find';
 import { stepsWords } from './nextOccurrence';
-import { wordAt } from './words';
 
 interface Place {
   readonly from: number;
@@ -30,12 +28,6 @@ interface Sought {
   readonly wordsOnly: boolean;
   readonly selected: ReadonlySet<number>;
 }
-
-const pausedField = StateField.define<boolean>({
-  create: () => false,
-  update: (paused, transaction) =>
-    transaction.docChanged || (paused && transaction.selection === undefined),
-});
 
 const blank = /\s/;
 
@@ -66,22 +58,12 @@ function mayBeSought(state: EditorState, from: number, to: number): boolean {
 }
 
 function soughtIn(state: EditorState): Sought | undefined {
-  if ((state.field(pausedField, false) ?? true) || findsText(state)) {
+  if (findsText(state)) {
     return undefined;
   }
   const { main, ranges } = state.selection;
   if (main.empty) {
-    if (ranges.length > 1) {
-      return undefined;
-    }
-    const word = wordAt(state, main.head);
-    return (
-      word && {
-        text: state.sliceDoc(word.from, word.to),
-        wordsOnly: true,
-        selected: new Set(),
-      }
-    );
+    return undefined;
   }
   const length = main.to - main.from;
   if (!mayBeSought(state, main.from, main.to)) {
@@ -237,7 +219,6 @@ class OccurrenceMarks implements SurfacePart {
 export const occurrencesShown = (view: EditorSurface): readonly Place[] =>
   marking.get(view)?.found ?? none;
 
-export const editorOccurrences: Extension = [
-  pausedField,
-  surfacePlugin((view) => new OccurrenceMarks(view)),
-];
+export const editorOccurrences: Extension = surfacePlugin(
+  (view) => new OccurrenceMarks(view),
+);

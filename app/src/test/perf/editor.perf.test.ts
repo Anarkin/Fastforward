@@ -21,6 +21,18 @@ afterAll(() => removeFolder(folder));
 
 const pane = '.editor :is(.cm-scroller, .editor-scroller)';
 
+const occurrenceMarked = (page: Page) =>
+  page.waitForFunction(() => {
+    const host = document.querySelector('.editor .editor-cells');
+    return (
+      document.querySelector('.editor .occurrence-match') !== null ||
+      (host instanceof HTMLElement &&
+        (host.seenRows?.() ?? []).some(({ marks }) =>
+          marks.some(({ name }) => name === 'occurrence'),
+        ))
+    );
+  });
+
 const findMarked = (page: Page, marked: boolean) =>
   page.waitForFunction((wanted) => {
     const host = document.querySelector('.editor .editor-cells');
@@ -96,6 +108,8 @@ for (const wordWrap of [false, true]) {
     test('wheel with a word marked', async () => {
       await intoTotal();
       const { page } = perf();
+      await page.keyboard.press('ControlOrMeta+D');
+      await occurrenceMarked(page);
       await moved(
         'the text',
         () =>

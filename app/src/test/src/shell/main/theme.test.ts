@@ -278,6 +278,19 @@ suite('Theme', () => {
     );
   });
 
+  test('draws the cursor in the default text color and its block text in the panel background, in both the light and the dark theme', () => {
+    const settings = defaultSettings();
+    for (const scheme of ['light', 'dark'] as const) {
+      const app = settings.colors[scheme];
+      assert.strictEqual(app.cursor, 'var(--color-foreground)', scheme);
+      assert.strictEqual(
+        app['cursor-text'],
+        'var(--color-panel-background)',
+        scheme,
+      );
+    }
+  });
+
   test('selects text in the terminal in the color the rest of the app selects text in, by default, in the light and the dark theme', () => {
     const settings = defaultSettings();
     for (const scheme of ['light', 'dark'] as const) {

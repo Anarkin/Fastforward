@@ -36,7 +36,7 @@ const shell =
     ? { shell: '', shellArgs: ['-NoLogo', '-NoProfile'] }
     : { shell: '/bin/bash', shellArgs: ['--norc', '--noprofile'] };
 
-const cursorBlue: Color = [0, 102, 204];
+const focusBlue: Color = [0, 102, 204];
 
 const whiterThanForeground = 224;
 
@@ -182,7 +182,7 @@ suite('Terminal', () => {
     await rowShown((row) => row.includes('marker-file.txt'), 'the listing');
   });
 
-  test('searches the output on Ctrl+Shift+F in a search floating over the terminal, coloring every match and the current one in the blue of the cursor with its white text, counting them and stepping through them on Enter, and gives the keyboard back to the shell on Escape, the matches no longer colored', async () => {
+  test('searches the output on Ctrl+Shift+F in a search floating over the terminal, coloring every match and the current one in the focus blue with its white text, counting them and stepping through them on Enter, and gives the keyboard back to the shell on Escape, the matches no longer colored', async () => {
     await run('echo needle-one needle-two needle-three');
     await rowShown(
       (row) =>
@@ -195,7 +195,7 @@ suite('Terminal', () => {
     await box.waitFor();
     await box.fill('needle-');
     const shown = async () => {
-      const current = textOn(await terminalShot(page), cursorBlue);
+      const current = textOn(await terminalShot(page), focusBlue);
       return {
         count: await page
           .locator('.terminal .floating-search .search-count')
@@ -438,7 +438,7 @@ suite('Terminal', () => {
         yellowColor[0] > 200 && yellowColor[1] > 180 && yellowColor[2] < 120,
         `expected yellow match mark, got ${JSON.stringify(yellowColor)}`,
       );
-      assert.deepStrictEqual(blueColor, cursorBlue);
+      assert.deepStrictEqual(blueColor, focusBlue);
 
       const { thumb } = await barParts(page, box, 'vertical');
       assert.ok(thumb);

@@ -302,9 +302,9 @@ suite('Settings', () => {
     );
   });
 
-  test('takes a block, a bar, an underline or an outline as the style of the cursor, keeping a blinking block of a bar two pixels wide by default, as the fallback of the page has it', () => {
+  test('takes a block, a bar, an underline or an outline as the style of the cursor, keeping a blinking bar two pixels wide by default, as the fallback of the page has it', () => {
     assert.deepStrictEqual(defaults.cursor, {
-      style: 'block',
+      style: 'bar',
       width: 2,
       blink: true,
     });
@@ -320,9 +320,9 @@ suite('Settings', () => {
       '"cursor.style" should be "block" or "bar" or "underline" or "outline"',
     ]);
     assert.strictEqual(
-      mergeSettings(defaults, { cursor: { style: 'bar' } }).settings.cursor
+      mergeSettings(defaults, { cursor: { style: 'block' } }).settings.cursor
         .style,
-      'bar',
+      'block',
     );
   });
 

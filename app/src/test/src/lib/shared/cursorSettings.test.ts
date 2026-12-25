@@ -10,15 +10,15 @@ const barOf = (width: string) =>
   cursorLookOf((name) => (name === cursorVariables.width ? width : '')).width;
 
 suite('Cursor settings', () => {
-  test('reads its look from the variables of the theme, falling back on a blinking block of a bar two pixels wide', () => {
+  test('reads its look from the variables of the theme, falling back on a blinking bar two pixels wide', () => {
     const variables: Record<string, string> = {
-      [cursorVariables.style]: ' bar',
+      [cursorVariables.style]: ' block',
       [cursorVariables.width]: ' 3',
       [cursorVariables.blink]: ' off',
     };
     assert.deepStrictEqual(
       cursorLookOf((name) => variables[name] ?? ''),
-      { style: 'bar', width: 3, blink: false },
+      { style: 'block', width: 3, blink: false },
     );
     assert.strictEqual(
       cursorLookOf((name) => (name === cursorVariables.blink ? 'on' : ''))
@@ -30,7 +30,7 @@ suite('Cursor settings', () => {
       defaultCursorLook,
     );
     assert.deepStrictEqual(defaultCursorLook, {
-      style: 'block',
+      style: 'bar',
       width: 2,
       blink: true,
     });

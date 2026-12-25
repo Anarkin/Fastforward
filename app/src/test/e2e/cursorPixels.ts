@@ -317,6 +317,20 @@ function runAlong(
   };
 }
 
+export function blockBox(taken: Shot, at: Box): Box | undefined {
+  const across = runAlong(taken, at.left, at.top, [1, 0]);
+  return drawnBox(
+    taken,
+    {
+      left: across.start,
+      top: at.top - margin,
+      width: across.length,
+      height: at.height + 2 * margin,
+    },
+    at,
+  ).box;
+}
+
 export function selectedBeside(
   taken: Shot,
   cursor: Box,

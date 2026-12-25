@@ -47,7 +47,7 @@ function drawnSelection(editor: JSHandle<PageEditor>): Promise<Drawn> {
       (content.right - parseFloat(style.paddingRight) - textLeft) / advance +
         1e-6,
     );
-    const edge = textLeft + (columns + 1) * advance;
+    const edge = textLeft + columns * advance;
     const cursor = view.dom
       .querySelector('.editor-cursor-primary')
       ?.getBoundingClientRect();
@@ -247,7 +247,7 @@ suite('App', () => {
     for (const head of [60, 108]) {
       const hanging = await select(editor, head);
       assert.ok(
-        nearPixel(hanging.cursor?.right, hanging.edge),
+        nearPixel(hanging.cursor?.x, hanging.edge),
         JSON.stringify(hanging),
       );
       assert.ok(
@@ -383,10 +383,7 @@ suite('App', () => {
     await page.keyboard.press('End');
     const ended = await drawnSelection(editor);
     assert.strictEqual(ended.head, secondRow);
-    assert.ok(
-      nearPixel(ended.cursor?.right, ended.edge),
-      JSON.stringify(ended),
-    );
+    assert.ok(nearPixel(ended.cursor?.x, ended.edge), JSON.stringify(ended));
     assert.ok(!ended.scrollsSideways, JSON.stringify(ended));
     assert.ok(
       nearPixel(

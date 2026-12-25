@@ -2,8 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { waitFor } from '../helpers/fixtures';
 import {
-  drawnBox,
-  around,
+  blockBox,
   assertSamePlace,
   glyphPlace,
   blockShown,
@@ -62,7 +61,7 @@ suite('Cursor over the text under it and beside it', () => {
         (taken) => blockShown(taken, placed),
         'the block of the text box on 中',
       );
-      const block = drawnBox(shot, around(placed), placed).box ?? placed;
+      const block = blockBox(shot, placed) ?? placed;
       const laid = await page
         .locator('.field-probe input')
         .evaluate((field, scale) => {
@@ -124,7 +123,7 @@ suite('Cursor over the text under it and beside it', () => {
         (taken) => blockShown(taken, placed),
         `the block of the text box on a character at ${JSON.stringify(placed)}`,
       );
-      const block = drawnBox(fieldShot, around(placed), placed).box ?? placed;
+      const block = blockBox(fieldShot, placed) ?? placed;
       assert.deepStrictEqual(
         [block.width, block.height],
         [cell.width, cell.height],
