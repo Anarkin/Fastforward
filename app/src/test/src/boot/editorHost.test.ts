@@ -6,6 +6,8 @@ import { editorToolOf } from '../../../boot/editorHost';
 import { recoveryCopies } from '../../../lib/main/recoveryCopies';
 import { UserSettings } from '../../../shell/main/userSettings';
 import type { CommanderTool } from '../../../tools/commander/main/tool';
+import { GitLocator } from '../../../tools/git/main/gitLocator';
+import type { GitSearch } from '../../../tools/git/main/locate';
 import { defaultSettings } from '../../helpers/fixtures';
 import { removeFolder, tempFolder } from '../../helpers/tempFolders';
 import { fakeShell } from '../tools/commander/main/fakeShell';
@@ -36,7 +38,9 @@ suite('Editor host wiring', () => {
     };
     const tool = editorToolOf({
       userSettings: new UserSettings(defaultSettings()),
-      git: { path: undefined },
+      git: new GitLocator({ kind: 'missing' }, () =>
+        Promise.resolve({ kind: 'missing' }),
+      ),
       defaultSettingsCopy: path.join(folder, 'settings.defaults.json'),
       commanderTool,
       viewEdited: () => Promise.resolve(),
@@ -52,5 +56,43 @@ suite('Editor host wiring', () => {
     await tool.show(page, tab);
     tool.closed(page, tab);
     assert.deepStrictEqual(closed, [file]);
+  });
+
+  test('waits for an in-flight git search when reading git line-ending defaults', async () => {
+    const recovery = await recoveryCopies(path.join(folder, 'recovery'));
+    const initial = Promise.withResolvers<GitSearch>();
+    const locator = new GitLocator(initial.promise, () =>
+      Promise.resolve({ kind: 'missing' }),
+    );
+    const tool = editorToolOf({
+      userSettings: new UserSettings(defaultSettings()),
+      git: locator,
+      defaultSettingsCopy: path.join(folder, 'settings.defaults.json'),
+      commanderTool: {
+        viewedCopy: () => false,
+        readOnlyCopy: () => false,
+        copySaved: () => Promise.resolve(true),
+        viewClosed: () => undefined,
+      },
+      viewEdited: () => Promise.resolve(),
+      compareHistory: () => Promise.resolve(),
+      recovery,
+    });
+    const page = new EditorPage();
+    const { shell } = fakeShell(page);
+    tool.attach(shell);
+    const file = path.join(folder, 'empty.txt');
+    fs.writeFileSync(file, '');
+    let settled = false;
+    const showing = tool
+      .show(page, { id: '1', tool: 'editor', root: file })
+      .then(() => {
+        settled = true;
+      });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.strictEqual(settled, false);
+    initial.resolve({ kind: 'missing' });
+    await showing;
+    assert.strictEqual(settled, true);
   });
 });

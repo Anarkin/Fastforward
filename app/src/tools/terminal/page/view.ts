@@ -61,16 +61,24 @@ export interface Xterm {
   readonly UnicodeGraphemesAddon: typeof UnicodeGraphemesAddon;
 }
 
+let loadedXterm: Promise<Xterm> | undefined;
+
 export function loadXterm(): Promise<Xterm> {
-  return Promise.all([
+  loadedXterm ??= Promise.all([
     import('@xterm/xterm'),
     import('@xterm/addon-webgl'),
     import('@xterm/addon-unicode-graphemes'),
-  ]).then(([xterm, webgl, unicode]) => ({
-    Terminal: xterm.Terminal,
-    WebglAddon: webgl.WebglAddon,
-    UnicodeGraphemesAddon: unicode.UnicodeGraphemesAddon,
-  }));
+  ])
+    .then(([xterm, webgl, unicode]) => ({
+      Terminal: xterm.Terminal,
+      WebglAddon: webgl.WebglAddon,
+      UnicodeGraphemesAddon: unicode.UnicodeGraphemesAddon,
+    }))
+    .catch((error: unknown) => {
+      loadedXterm = undefined;
+      throw error;
+    });
+  return loadedXterm;
 }
 
 export function screenMargin(left: number, top: number, ratio: number): string {

@@ -3,13 +3,35 @@ import { GitLocator } from '../tools/git/main/gitLocator';
 import { withFoldersSavedSince, type ReadSavedPath } from './savedPath';
 import { withLoginShellEnv } from './shellPath';
 
-export async function gitLocator(): Promise<GitLocator> {
-  await withLoginShellEnv(process.platform, process.env);
-  const searchAgain = searchingAgain(
-    process.env,
-    await savedPathReader(process.platform),
-  );
-  return new GitLocator(await findGit(), searchAgain);
+export function startGitLocator(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  prepareEnv: (
+    platform: NodeJS.Platform,
+    env: NodeJS.ProcessEnv,
+  ) => Promise<void> = withLoginShellEnv,
+  readSaved: (
+    platform: NodeJS.Platform,
+  ) => Promise<ReadSavedPath> = savedPathReader,
+  find: (env?: NodeJS.ProcessEnv) => Promise<GitSearch> = findGit,
+): GitLocator {
+  const safeReadSaved = (): Promise<ReadSavedPath> =>
+    readSaved(platform).catch(() => () => []);
+  let searchAgain: (() => Promise<GitSearch>) | undefined;
+  const initial = prepareEnv(platform, env)
+    .catch(() => undefined)
+    .then(() => find(env).catch((): GitSearch => ({ kind: 'missing' })))
+    .then(async (found) => {
+      if (found.kind !== 'found') {
+        searchAgain = searchingAgain(env, await safeReadSaved(), find);
+      }
+      return found;
+    });
+  return new GitLocator(initial, async () => {
+    await initial;
+    searchAgain ??= searchingAgain(env, await safeReadSaved(), find);
+    return searchAgain();
+  });
 }
 
 export function searchingAgain(

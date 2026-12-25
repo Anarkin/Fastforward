@@ -131,4 +131,61 @@ suite('Locating git', () => {
     await locator.located();
     assert.strictEqual(locator.pathToRun(), gitPath);
   });
+
+  test('joins an initial search still in flight without starting another, notifying waiters once found', async () => {
+    const initial = Promise.withResolvers<GitSearch>();
+    const { asked, search } = searching(found);
+    const locator = new GitLocator(initial.promise, search);
+    const told: GitSearch[] = [];
+    locator.whenFound((git) => told.push(git));
+
+    assert.strictEqual(locator.pending, true);
+    assert.strictEqual(locator.path, undefined);
+
+    const waitingLocated = locator.located();
+    const waitingSettled = locator.settled();
+    initial.resolve(found);
+
+    assert.deepStrictEqual(await waitingLocated, found);
+    assert.deepStrictEqual(await waitingSettled, found);
+    assert.strictEqual(locator.pending, false);
+    assert.strictEqual(locator.path, gitPath);
+    assert.deepStrictEqual(asked, []);
+    assert.deepStrictEqual(told, [found]);
+  });
+
+  test('treats a failing initial search as missing and waits to search again until located is asked', async () => {
+    const initial = Promise.withResolvers<GitSearch>();
+    const { asked, search } = searching(found);
+    const locator = new GitLocator(initial.promise, search);
+
+    const settled = locator.settled();
+    initial.reject(new Error('ENOENT'));
+
+    assert.deepStrictEqual(await settled, { kind: 'missing' });
+    assert.strictEqual(locator.pending, false);
+    assert.deepStrictEqual(asked, []);
+
+    assert.deepStrictEqual(await locator.located(), found);
+    assert.deepStrictEqual(asked, [1]);
+  });
+
+  test('does not report git as missing while the initial search is pending and notifies availability listeners when it settles missing or is later found', async () => {
+    const initial = Promise.withResolvers<GitSearch>();
+    const { search } = searching(found);
+    const locator = new GitLocator(initial.promise, search);
+    const changes: boolean[] = [];
+    locator.whenAvailabilityChanges(() => changes.push(locator.missing));
+
+    assert.strictEqual(locator.missing, false);
+
+    initial.resolve({ kind: 'missing' });
+    await locator.settled();
+    assert.strictEqual(locator.missing, true);
+    assert.deepStrictEqual(changes, [true]);
+
+    await locator.located();
+    assert.strictEqual(locator.missing, false);
+    assert.deepStrictEqual(changes, [true, false]);
+  });
 });

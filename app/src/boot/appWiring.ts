@@ -73,6 +73,7 @@ export function buildAppTools({
   viewedFiles,
   patterns,
   git,
+  envReady,
   chooseFolders,
   windows,
   updates,
@@ -99,6 +100,7 @@ export function buildAppTools({
   readonly viewedFiles: string;
   readonly patterns: PatternSearch;
   readonly git: GitLocator;
+  readonly envReady?: Promise<void>;
   readonly chooseFolders: (
     options: Electron.OpenDialogOptions,
   ) => Promise<Electron.OpenDialogReturnValue>;
@@ -107,7 +109,7 @@ export function buildAppTools({
   readonly quitGuard: QuitGuard;
   readonly system: string;
   readonly awakeSystem: AwakeSystem;
-  readonly elevated: Elevation | undefined;
+  readonly elevated: () => Elevation | undefined;
   readonly commandPlace: CommandPlace | undefined;
 }): BuiltTools {
   const gitTool = gitToolOf({
@@ -125,6 +127,7 @@ export function buildAppTools({
     profile,
     userSettings,
     state,
+    ...(envReady !== undefined && { envReady }),
     chooseFolders,
   });
   const commanderTool = commanderToolOf({

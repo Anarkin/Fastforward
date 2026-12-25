@@ -1,5 +1,4 @@
-import { lookup } from 'node:dns/promises';
-import * as https from 'node:https';
+import type * as https from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { brand } from '../lib/shared/brand';
 import { answered, type Fetched, type Reach } from '../lib/main/webReach';
@@ -79,15 +78,14 @@ type StartRequest = (
   options: https.RequestOptions,
 ) => WebClientRequest;
 
-export function fetchedOnce(
+export async function fetchedOnce(
   url: string,
   signal: AbortSignal,
   addresses: readonly string[],
-  startRequest: StartRequest = (target, options) =>
-    https.request(target, options),
+  startRequest?: StartRequest,
 ): Promise<Fetched> {
   if (signal.aborted) {
-    return Promise.reject(new Error('aborted'));
+    throw new Error('aborted');
   }
   const parsed = URL.parse(url);
   if (
@@ -96,12 +94,21 @@ export function fetchedOnce(
     parsed.username !== '' ||
     parsed.password !== ''
   ) {
-    return Promise.reject(new Error('only https allowed'));
+    throw new Error('only https allowed');
+  }
+  const start: StartRequest =
+    startRequest ??
+    (
+      (https) => (target, options) =>
+        https.request(target, options)
+    )(await import('node:https'));
+  if (signal.aborted) {
+    throw new Error('aborted');
   }
   return new Promise((resolve, reject) => {
     let settled = false;
     let onAbort: (() => void) | undefined;
-    const request = startRequest(parsed, {
+    const request = start(parsed, {
       method: 'GET',
       agent: false,
       lookup: pinnedLookup(addresses),
@@ -249,6 +256,8 @@ export function fetchedOnce(
 
 export const webReach: Reach = {
   fetchPage: (url, signal, addresses) => fetchedOnce(url, signal, addresses),
-  lookup: async (host) =>
-    (await lookup(host, { all: true })).map(({ address }) => address),
+  lookup: async (host) => {
+    const { lookup } = await import('node:dns/promises');
+    return (await lookup(host, { all: true })).map(({ address }) => address);
+  },
 };

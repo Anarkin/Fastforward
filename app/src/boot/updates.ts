@@ -9,6 +9,65 @@ import type { UpdateMode } from './installation';
 
 const updateCheckHours = 4;
 
+export interface AutoUpdaterNamespace<T> {
+  readonly autoUpdater?: T;
+  readonly default?: { readonly autoUpdater?: T };
+}
+
+export function autoUpdaterFrom<T>(loaded: AutoUpdaterNamespace<T>): T {
+  const updater = loaded.autoUpdater ?? loaded.default?.autoUpdater;
+  if (updater === undefined) {
+    throw new Error('electron-updater did not expose autoUpdater');
+  }
+  return updater;
+}
+
+export function createLazyAutoUpdater(log: Log): {
+  readonly load: () => Promise<Updater>;
+  readonly onAppImageMoved: (moved: (updated: string) => void) => void;
+} {
+  type LoadedAutoUpdater = typeof import('electron-updater').autoUpdater;
+  let loaded: Promise<LoadedAutoUpdater> | undefined;
+  const movedListeners: ((updated: string) => void)[] = [];
+  return {
+    load: () => {
+      loaded ??= import('electron-updater').then(
+        (module) => {
+          const autoUpdater = autoUpdaterFrom<LoadedAutoUpdater>(module);
+          autoUpdater.logger = {
+            info: (message: unknown) =>
+              log.info(strings.log.updater(String(message))),
+            warn: (message: unknown) =>
+              log.warn(strings.log.updater(String(message))),
+            error: (message: unknown) =>
+              log.error(strings.log.updater(String(message))),
+            debug: () => {},
+          };
+          for (const moved of movedListeners.splice(0)) {
+            autoUpdater.on('appimage-filename-updated', moved);
+          }
+          return autoUpdater;
+        },
+        (error: unknown) => {
+          loaded = undefined;
+          throw error;
+        },
+      );
+      return loaded;
+    },
+    onAppImageMoved: (moved) => {
+      if (loaded === undefined) {
+        movedListeners.push(moved);
+      } else {
+        void loaded.then(
+          (autoUpdater) => autoUpdater.on('appimage-filename-updated', moved),
+          () => undefined,
+        );
+      }
+    },
+  };
+}
+
 export interface UpdateCheck {
   readonly isUpdateAvailable: boolean;
   readonly updateInfo: { readonly version: string };
@@ -47,14 +106,16 @@ export class Updates {
   private cancel: (() => void) | undefined;
   private installing: Promise<void> | undefined;
   private installStarted = false;
+  private readyUpdater: Updater | undefined;
+  private loadingUpdater: Promise<Updater> | undefined;
 
   constructor(
     private readonly mode: UpdateMode,
     private readonly version: string,
-    private readonly updater: Updater,
+    private readonly updater: Updater | (() => Promise<Updater>),
     private readonly post: (message: ToWebview) => void,
     private readonly tell: (notice: Notice) => void,
-    log: Log,
+    private readonly log: Log,
     private readonly open: (url: string) => void,
     private readonly writesEnded: () => Promise<unknown>,
     private readonly timer: Timer = realTimer,
@@ -63,23 +124,9 @@ export class Updates {
     if (mode === 'off') {
       return;
     }
-    updater.autoDownload = mode === 'install';
-    updater.on('download-progress', ({ percent }) => {
-      const whole = Math.floor(percent);
-      if (
-        this.current.kind === 'downloading' &&
-        this.current.percent !== whole
-      ) {
-        this.set({ ...this.current, percent: whole });
-      }
-    });
-    updater.on('error', (error) => {
-      log.error(strings.log.updateFailed);
-      log.error(error);
-      if (this.installStarted && this.current.kind === 'ready') {
-        this.installFailed(this.current.version, error);
-      }
-    });
+    if (typeof updater !== 'function') {
+      this.configure(updater);
+    }
   }
 
   get status(): UpdateStatus {
@@ -115,12 +162,13 @@ export class Updates {
           this.installing = undefined;
           if (
             this.current.kind !== 'ready' ||
-            !this.beforeInstall(() => this.install())
+            !this.beforeInstall(() => this.install()) ||
+            this.readyUpdater === undefined
           ) {
             return;
           }
           this.installStarted = true;
-          this.updater.quitAndInstall(true, true);
+          this.readyUpdater.quitAndInstall(true, true);
         },
         () => {
           this.installing = undefined;
@@ -131,6 +179,47 @@ export class Updates {
     }
   }
 
+  private configure(updater: Updater): Updater {
+    updater.autoDownload = this.mode === 'install';
+    updater.on('download-progress', ({ percent }) => {
+      const whole = Math.floor(percent);
+      if (
+        this.current.kind === 'downloading' &&
+        this.current.percent !== whole
+      ) {
+        this.set({ ...this.current, percent: whole });
+      }
+    });
+    updater.on('error', (error) => {
+      this.log.error(strings.log.updateFailed);
+      this.log.error(error);
+      if (this.installStarted && this.current.kind === 'ready') {
+        this.installFailed(this.current.version, error);
+      }
+    });
+    this.readyUpdater = updater;
+    return updater;
+  }
+
+  private loadUpdater(): Promise<Updater> {
+    if (this.readyUpdater !== undefined) {
+      return Promise.resolve(this.readyUpdater);
+    }
+    if (typeof this.updater !== 'function') {
+      return Promise.resolve(this.configure(this.updater));
+    }
+    this.loadingUpdater ??= this.updater().then(
+      (loaded) => this.configure(loaded),
+      (error: unknown) => {
+        this.loadingUpdater = undefined;
+        this.log.error(strings.log.updateFailed);
+        this.log.error(error);
+        throw error;
+      },
+    );
+    return this.loadingUpdater;
+  }
+
   private async run(): Promise<void> {
     this.cancel?.();
     this.running = true;
@@ -138,7 +227,8 @@ export class Updates {
     this.set({ kind: 'checking' });
     let version: string | undefined;
     try {
-      const result = await this.updater.checkForUpdates();
+      const updater = this.readyUpdater ?? (await this.loadUpdater());
+      const result = await updater.checkForUpdates();
       if (!result?.isUpdateAvailable) {
         this.set({ kind: 'upToDate' });
         this.noticeAsked(strings.messages.upToDate(this.version));

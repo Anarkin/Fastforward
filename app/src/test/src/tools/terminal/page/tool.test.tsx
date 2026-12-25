@@ -10,9 +10,13 @@ import { ShellStore } from '../../../../../shell/page/store';
 import { allWithClass, rendered, withClass } from '../../../../helpers/markup';
 
 const built = vi.hoisted((): string[] => []);
+const xtermLoads = vi.hoisted(() => ({ count: 0 }));
 
 vi.mock('../../../../../tools/terminal/page/view', () => ({
-  loadXterm: () => Promise.resolve({}),
+  loadXterm: () => {
+    xtermLoads.count += 1;
+    return Promise.resolve({});
+  },
   TerminalView: class {
     constructor(_xterm: unknown, _element: unknown, options: { tab: string }) {
       built.push(options.tab);
@@ -114,6 +118,16 @@ suite('Terminal page', () => {
       });
       await act(async () => show(true));
       assert.deepStrictEqual(built, ['1', '1']);
+    });
+  });
+
+  test('starts loading xterm as soon as a show message arrives before waiting for the active effect', async () => {
+    xtermLoads.count = 0;
+    await withTerminal(async (show) => {
+      await act(async () => show(false));
+      assert.strictEqual(xtermLoads.count, 0);
+      await act(async () => show(false, { type: 'show', tab: '1' }));
+      assert.strictEqual(xtermLoads.count, 1);
     });
   });
 

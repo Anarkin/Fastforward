@@ -44,6 +44,17 @@ import { TaskbarIds, taskbarBase, taskbarDetails } from './taskbarIds';
 import { cellSteps, prepareCellSteps } from './cellSteps';
 import { cellReportOf } from '../shell/shared/cellGrid';
 import { holdWindowClose } from './windowClose';
+import { FirstPaintGate } from './firstPaintGate';
+import type { Timer } from '../lib/main/timer';
+
+const spareGraceMs = 200;
+const spareFallbackMs = 2000;
+
+const unrefTimer: Timer = (run, ms) => {
+  const timeout = setTimeout(run, ms);
+  timeout.unref();
+  return () => clearTimeout(timeout);
+};
 
 interface OpenedWindow {
   readonly window: BrowserWindow;
@@ -94,14 +105,18 @@ export class AppWindows {
   private readonly spareId: () => string;
   private readonly windowDrag: WindowDrag;
   private readonly pixelsReady: Promise<void>;
-  private readonly stepsReady: Promise<void>;
+  private stepsReady: Promise<void> | undefined;
+  private readonly firstPaint = new FirstPaintGate(
+    spareGraceMs,
+    spareFallbackMs,
+    unrefTimer,
+  );
   private readonly taskbar: TaskbarIds;
   private readonly placeSaver: PlaceSaver;
   readonly everyWindow;
 
   constructor(private readonly deps: AppWindowsDeps) {
     this.pixelsReady = prepareWindowPixels(process.platform);
-    this.stepsReady = prepareCellSteps(process.platform);
     this.taskbar = new TaskbarIds(taskbarBase(deps.development));
     this.placeSaver = new PlaceSaver((ids) => this.savePlaces(ids));
     this.spareId = spareWindowIds(deps.storage.layout);
@@ -156,9 +171,17 @@ export class AppWindows {
         ? this.openedBy(event.sender)
         : undefined;
     ipcMain.on('message', (event, message: unknown) => {
-      void fromApp(event)?.connection.then((current) =>
-        current?.receive(message),
-      );
+      const entry = fromApp(event);
+      if (
+        entry !== undefined &&
+        entry !== this.spare?.entry &&
+        isObject(message) &&
+        message.type === 'gpu' &&
+        message.drawing === true
+      ) {
+        this.firstPaint.painted();
+      }
+      void entry?.connection.then((current) => current?.receive(message));
     });
     ipcMain.on(
       'dropFiles',
@@ -172,6 +195,7 @@ export class AppWindows {
       const entry = fromApp(event);
       const checked = cellReportOf(grid);
       if (entry !== undefined) {
+        this.stepsReady ??= prepareCellSteps(process.platform);
         void Promise.all([this.pixelsReady, this.stepsReady]).then(() => {
           if (!entry.window.isDestroyed()) {
             cellSteps().follow(entry.window, checked);
@@ -203,6 +227,10 @@ export class AppWindows {
     });
   }
 
+  afterFirstPaint(): Promise<void> {
+    return this.firstPaint.ready;
+  }
+
   async openLaidOut(): Promise<void> {
     await this.pixelsReady;
     if (this.deps.quitGuard.quits) {
@@ -218,7 +246,12 @@ export class AppWindows {
     const loading = (firstWindow?.loading ?? Promise.resolve()).catch(
       () => undefined,
     );
-    void loading.then(() => this.keepSpare());
+    if (firstWindow === undefined) {
+      this.firstPaint.cancel();
+    } else {
+      void loading.then(() => this.firstPaint.loaded());
+      void this.firstPaint.ready.then(() => this.keepSpare());
+    }
     await loading;
   }
 
@@ -264,6 +297,10 @@ export class AppWindows {
 
   cancelDrag(): void {
     this.windowDrag.cancel(false);
+  }
+
+  cancelFirstPaint(): void {
+    this.firstPaint.cancel();
   }
 
   badge(id: string, badge: TaskbarBadge | undefined): void {
@@ -532,6 +569,7 @@ export class AppWindows {
       }
       this.windowDrag.forget(id);
       if (this.opened.size === 0) {
+        this.firstPaint.cancel();
         this.spare?.entry.window.destroy();
         for (const listener of this.allClosedListeners) {
           listener();

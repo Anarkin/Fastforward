@@ -13,7 +13,6 @@ import {
   systemPreferences,
   webContents,
 } from 'electron';
-import { autoUpdater } from 'electron-updater';
 import {
   foldersHandedOff,
   pathsOf,
@@ -39,7 +38,7 @@ import { PdfPlaces } from '../tools/viewer/main/pdfPlaces';
 import { runHelper } from '../tools/commander/main/helper';
 import { helperOf } from '../tools/commander/main/helperProtocol';
 import type { Shell } from '../shell/main/shell';
-import { appScheme } from './files';
+import { privilegedAppScheme } from './files';
 import { showAgain } from './showAgain';
 import { AppWindows } from './appWindows';
 import { serveApp } from './appProtocol';
@@ -56,13 +55,15 @@ import { watchQuit } from './quitWatch';
 import { whileWindowOpen } from './whileWindowOpen';
 import { reloadOnRebuild } from './rebuild';
 import { commandPlaceOf, type CommandPlace } from './terminalCommand';
-import { Updates } from './updates';
+import { createLazyAutoUpdater, Updates, type Updater } from './updates';
 import { runsAsAppImage, updateMode } from './installation';
 import { removeUnviewedCopies, viewedRootsOf } from './viewedFiles';
 import { workFolders } from '../tools/commander/main/workFolders';
-import { gitLocator } from './gitSearch';
+import { startGitLocator } from './gitSearch';
+import { withLoginShellEnv } from './shellPath';
 import { needsGit } from '../tools/git/main/gitLocator';
 import type { GitSearch } from '../tools/git/main/locate';
+import type { Elevation } from '../shell/shared/protocol';
 import {
   recoveryCopies,
   type RecoveryCopies,
@@ -83,17 +84,7 @@ const development = !app.isPackaged;
 
 turnOffUnusedFeatures(app.commandLine);
 
-protocol.registerSchemesAsPrivileged([
-  {
-    scheme: appScheme,
-    privileges: {
-      standard: true,
-      secure: true,
-      supportFetchAPI: true,
-      stream: true,
-    },
-  },
-]);
+protocol.registerSchemesAsPrivileged([privilegedAppScheme]);
 
 const helper = helperOf(process.argv);
 
@@ -153,22 +144,17 @@ interface ProfileStorage {
   readonly storage: Storage;
 }
 
-async function openProfile(profile: string, log: Log): Promise<ProfileStorage> {
+async function openProfile(profile: string): Promise<ProfileStorage> {
   const defaults = readDefaults(path.join(dist, 'settings.json'));
   const userSettingsFile = path.join(profile, 'settings.user.json');
   const defaultSettingsCopy = path.join(profile, 'settings.defaults.json');
   const userSettings = new UserSettings(defaults, userSettingsFile);
-  for (const problem of userSettings.problems) {
-    log.warn(plainOf(problem));
-  }
-  applyTheme(userSettings.settings.theme);
-  const state = await JsonFileStore.open(path.join(profile, 'state.json'));
-  for (const problem of state.problems) {
-    log.warn(plainOf(problem));
-  }
+  const [state, recovery] = await Promise.all([
+    JsonFileStore.open(path.join(profile, 'state.json')),
+    recoveryCopies(path.join(profile, 'recovery')),
+  ]);
   const untoldStateProblems = [...state.problems];
   const pdfPlaces = new PdfPlaces(path.join(profile, 'pdf-places.json'));
-  const recovery = await recoveryCopies(path.join(profile, 'recovery'));
   const storage = new Storage(userSettings, state);
   return {
     userSettingsFile,
@@ -297,11 +283,12 @@ function createUpdates(
   windows: AppWindows,
   quitGuard: QuitGuard,
   views: Promise<AppViews>,
+  loadUpdater: () => Promise<Updater>,
 ): Updates {
-  const updates = new Updates(
+  return new Updates(
     updateMode(development, process.platform, process.execPath),
     app.getVersion(),
-    autoUpdater,
+    loadUpdater,
     (message) => {
       if (message.type === 'update' && message.status.kind === 'failed') {
         quitGuard.reset();
@@ -325,14 +312,6 @@ function createUpdates(
       return true;
     },
   );
-  autoUpdater.logger = {
-    info: (message: unknown) => log.info(strings.log.updater(String(message))),
-    warn: (message: unknown) => log.warn(strings.log.updater(String(message))),
-    error: (message: unknown) =>
-      log.error(strings.log.updater(String(message))),
-    debug: () => {},
-  };
-  return updates;
 }
 
 function startWatchers({
@@ -343,9 +322,10 @@ function startWatchers({
   windows,
   quitGuard,
   updates,
-  loading,
+  afterFirstPaint,
   commandPlace,
   appliedSettings,
+  onAppImageMoved,
 }: {
   readonly log: Log;
   readonly userSettingsFile: string;
@@ -354,9 +334,10 @@ function startWatchers({
   readonly windows: AppWindows;
   readonly quitGuard: QuitGuard;
   readonly updates: Updates;
-  readonly loading: Promise<void>;
+  readonly afterFirstPaint: Promise<void>;
   readonly commandPlace: CommandPlace | undefined;
   readonly appliedSettings: AppliedSettings;
+  readonly onAppImageMoved: (moved: (updated: string) => void) => void;
 }): void {
   const applySettings = () => {
     log.info(strings.log.settingsChanged);
@@ -407,11 +388,9 @@ function startWatchers({
       }),
     );
   }
-  updates.startAfter(loading);
+  updates.startAfter(afterFirstPaint);
   if (commandPlace !== undefined) {
-    keepCommandPointed(log, commandPlace, (moved) =>
-      autoUpdater.on('appimage-filename-updated', moved),
-    );
+    keepCommandPointed(log, commandPlace, onAppImageMoved);
   }
   keepExplorerMenu(log);
 }
@@ -421,8 +400,28 @@ async function start(
   secondInstances: SecondInstanceQueue,
 ): Promise<void> {
   setKeyPlatform(process.platform);
-  const locating = gitLocator();
-  await app.whenReady();
+  let earlyQuit = false;
+  let willQuitSeen = false;
+  let startingUp = true;
+  app.on('before-quit', () => {
+    if (startingUp) {
+      earlyQuit = true;
+    }
+  });
+  app.once('will-quit', () => {
+    earlyQuit = true;
+    willQuitSeen = true;
+  });
+
+  const profile = app.getPath('userData');
+  const envReady = withLoginShellEnv(process.platform, process.env).catch(
+    () => undefined,
+  );
+  const git = startGitLocator(process.platform, process.env, () => envReady);
+  const [profileStorage] = await Promise.all([
+    openProfile(profile),
+    app.whenReady(),
+  ]);
   const log = fileLog(
     path.join(app.getPath('logs'), `${brand.name}.log`),
     development,
@@ -439,15 +438,18 @@ async function start(
   process.on('uncaughtException', (error) => log.error(error));
   process.on('unhandledRejection', (reason) => log.error(reason));
 
-  let quitSeen = false;
-  app.once('before-quit', () => {
-    quitSeen = true;
-  });
-  app.once('will-quit', () => {
-    quitSeen = true;
-  });
+  if (earlyQuit) {
+    return;
+  }
+  const { userSettings, state, storage } = profileStorage;
+  for (const problem of userSettings.problems) {
+    log.warn(plainOf(problem));
+  }
+  for (const problem of state.problems) {
+    log.warn(plainOf(problem));
+  }
+  applyTheme(userSettings.settings.theme);
 
-  const profile = app.getPath('userData');
   const archiveWork = workFolders(
     archivesFolder(
       process.platform,
@@ -457,20 +459,16 @@ async function start(
       process.env,
     ),
   );
-  const profileStorage = await openProfile(profile, log);
-  if (quitSeen) {
-    return;
-  }
-  const { userSettings, state, storage } = profileStorage;
   const views = Promise.withResolvers<AppViews>();
   serveApp(dist, () => userSettings.settings, views.promise);
   setMenu();
 
+  const lazyUpdater = createLazyAutoUpdater(log);
   let appImagePath = runsAsAppImage(process.execPath, process.env)
     ? process.env.APPIMAGE
     : undefined;
   if (appImagePath !== undefined) {
-    autoUpdater.on('appimage-filename-updated', (moved: string) => {
+    lazyUpdater.onAppImageMoved((moved: string) => {
       appImagePath = moved;
     });
   }
@@ -500,13 +498,17 @@ async function start(
     views: views.promise,
     asking: () => handles.asking,
   });
+  startingUp = false;
   app.on('before-quit', () => {
     windows.cancelDrag();
     quitGuard.quitStarts();
   });
+  app.once('will-quit', () => {
+    windows.cancelFirstPaint();
+  });
   nativeTheme.on('updated', () => windows.updateBackground());
   windows.listen();
-  const loading = windows.openLaidOut();
+  void windows.openLaidOut();
   stopQuitWatch = attachAppLifecycle({
     log,
     windows,
@@ -517,7 +519,7 @@ async function start(
     secondInstances,
     execPath: () => appImagePath,
   });
-  const stoppedStarting = () => quitSeen || quitGuard.quits;
+  const stoppedStarting = () => willQuitSeen || quitGuard.quits;
 
   const chooseFolders = async (
     options: Electron.OpenDialogOptions,
@@ -528,11 +530,9 @@ async function start(
       : dialog.showOpenDialog(parent, options);
   };
 
-  const git = await locating;
-  if (stoppedStarting()) {
-    return;
-  }
-  logGit(log, git.git);
+  let elevated: Elevation | undefined;
+  const checkingElevation = runsElevated(process.platform);
+
   const commandPlace = commandPlaceOf({
     platform: process.platform,
     packaged: app.isPackaged,
@@ -540,7 +540,13 @@ async function start(
     home: os.homedir(),
     appImage: appImagePath,
   });
-  const updates = createUpdates(log, windows, quitGuard, views.promise);
+  const updates = createUpdates(
+    log,
+    windows,
+    quitGuard,
+    views.promise,
+    lazyUpdater.load,
+  );
   const distribution =
     process.platform === 'linux' ? distributionName() : undefined;
   const system = systemOf({
@@ -559,31 +565,14 @@ async function start(
   );
   const viewedRoots = viewedRootsOf(storage.savedTabs);
   if (state.readable) {
-    for (const copies of new Set([
-      viewedFiles,
-      path.join(profile, 'viewed-files'),
-    ])) {
-      await removeUnviewedCopies(copies, viewedRoots);
-      if (stoppedStarting()) {
-        return;
-      }
-    }
-  }
-  const keptCopies = await archiveWork.clearEnded();
-  if (stoppedStarting()) {
-    return;
-  }
-  const elevated = await runsElevated(process.platform);
-  if (stoppedStarting()) {
-    return;
-  }
-  for (const kept of keptCopies) {
-    void views.promise.then(({ shell: view }) =>
-      view.notify({
-        level: 'error',
-        message: strings.commander.copyKept(kept.copy, kept.archive),
-      }),
+    await Promise.all(
+      [...new Set([viewedFiles, path.join(profile, 'viewed-files')])].map(
+        (copies) => removeUnviewedCopies(copies, viewedRoots),
+      ),
     );
+    if (stoppedStarting()) {
+      return;
+    }
   }
   keepGitRunningWhile(() => userSettings.settings.tools.git.keepGitRunning);
   const patterns = patternWorker(dist);
@@ -615,6 +604,7 @@ async function start(
     viewedFiles,
     patterns,
     git,
+    envReady,
     chooseFolders,
     windows,
     updates,
@@ -628,18 +618,53 @@ async function start(
       isTrustedAccessibilityClient: (prompt) =>
         systemPreferences.isTrustedAccessibilityClient(prompt),
     },
-    elevated,
+    elevated: () => elevated,
     commandPlace,
   });
   handles.activeTerminal = built.terminal;
   handles.activeCommander = built.commander;
+  if (!git.pending) {
+    logGit(log, git.git);
+  } else {
+    void git.settled().then((initial) => {
+      if (!stoppedStarting() && initial.kind !== 'found') {
+        logGit(log, initial);
+      }
+    });
+  }
   git.whenFound((found) => {
+    if (stoppedStarting()) {
+      return;
+    }
     logGit(log, found);
     windows.sendToEvery('message', {
       type: 'about',
       ...built.shellHost.about(),
     });
   });
+  void checkingElevation.then((found) => {
+    elevated = found;
+    if (found !== undefined && !stoppedStarting()) {
+      windows.sendToEvery('message', {
+        type: 'about',
+        ...built.shellHost.about(),
+      });
+    }
+  });
+  void archiveWork.clearEnded().then(
+    (keptCopies) => {
+      if (stoppedStarting()) {
+        return;
+      }
+      for (const kept of keptCopies) {
+        built.shell.notify({
+          level: 'error',
+          message: strings.commander.copyKept(kept.copy, kept.archive),
+        });
+      }
+    },
+    (error: unknown) => log.error(error),
+  );
   if (asked.length > 0) {
     void built.shell.openPaths(asked);
   }
@@ -664,9 +689,10 @@ async function start(
     windows,
     quitGuard,
     updates,
-    loading,
+    afterFirstPaint: windows.afterFirstPaint(),
     commandPlace,
     appliedSettings,
+    onAppImageMoved: lazyUpdater.onAppImageMoved,
   });
 }
 

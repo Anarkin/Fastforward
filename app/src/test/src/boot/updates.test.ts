@@ -7,6 +7,7 @@ import type { ToWebview, UpdateStatus } from '../../../shell/shared/protocol';
 import { plainOf } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import {
+  autoUpdaterFrom,
   installOrAsk,
   Updates,
   type UpdateCheck,
@@ -431,5 +432,136 @@ suite('Updates', () => {
     retryUpdates.install();
     await settle();
     assert.deepStrictEqual(retryUpdater.installs, [[true, true]]);
+  });
+
+  test('never loads a lazy updater when updating is off', async () => {
+    let loaded = 0;
+    const { log } = recordingLog();
+    const told: Notice[] = [];
+    const updates = new Updates(
+      'off',
+      '6.0.0',
+      () => {
+        loaded += 1;
+        return Promise.resolve(new FakeUpdater());
+      },
+      () => undefined,
+      (notice) => told.push(notice),
+      log,
+      () => undefined,
+      () => Promise.resolve(),
+      fakeTimer().timer,
+    );
+    updates.start();
+    updates.check(true);
+    await settle();
+    assert.strictEqual(loaded, 0);
+    assert.deepStrictEqual(
+      told.map((notice) => `${notice.level}: ${plainOf(notice.message)}`),
+      [`info: ${strings.messages.cannotUpdate}`],
+    );
+  });
+
+  test('loads a lazy updater once when the first check runs, configures it, and reuses it across checks and install', async () => {
+    const updater = new FakeUpdater();
+    let loaded = 0;
+    const { log } = recordingLog();
+    const { timer, fire } = fakeTimer();
+    const updates = new Updates(
+      'install',
+      '6.0.0',
+      () => {
+        loaded += 1;
+        return Promise.resolve(updater);
+      },
+      () => undefined,
+      () => undefined,
+      log,
+      () => undefined,
+      () => Promise.resolve(),
+      timer,
+    );
+    const load = Promise.withResolvers<void>();
+    updates.startAfter(load.promise);
+    await settle();
+    assert.strictEqual(loaded, 0);
+
+    load.resolve();
+    await settle();
+    assert.strictEqual(loaded, 1);
+    assert.strictEqual(updater.autoDownload, true);
+    assert.strictEqual(updater.checks.length, 1);
+    updater.checks[0].resolve(upToDate);
+    await settle();
+
+    await fire();
+    await settle();
+    assert.strictEqual(loaded, 1);
+    assert.strictEqual(updater.checks.length, 2);
+    const download = Promise.withResolvers<string[]>();
+    updater.checks[1].resolve(found(download.promise));
+    await settle();
+    updater.emit('download-progress', { percent: 55.4 });
+    assert.deepStrictEqual(updates.status, {
+      kind: 'downloading',
+      version: '7.0.0',
+      percent: 55,
+    });
+    download.resolve([]);
+    await settle();
+    updates.install();
+    await settle();
+    assert.deepStrictEqual(updater.installs, [[true, true]]);
+  });
+
+  test('retries loading a lazy updater on the next check if loading it failed', async () => {
+    const updater = new FakeUpdater();
+    let loaded = 0;
+    const { log } = recordingLog();
+    const told: Notice[] = [];
+    const { timer } = fakeTimer();
+    const updates = new Updates(
+      'install',
+      '6.0.0',
+      () => {
+        loaded += 1;
+        return loaded === 1
+          ? Promise.reject(new Error('module missing'))
+          : Promise.resolve(updater);
+      },
+      () => undefined,
+      (notice) => told.push(notice),
+      log,
+      () => undefined,
+      () => Promise.resolve(),
+      timer,
+    );
+    updates.check(true);
+    await settle();
+    assert.strictEqual(loaded, 1);
+    assert.deepStrictEqual(updates.status, { kind: 'failed' });
+    assert.deepStrictEqual(
+      told.map((notice) => `${notice.level}: ${plainOf(notice.message)}`),
+      [`error: ${strings.messages.couldNotCheckForUpdates('module missing')}`],
+    );
+
+    updates.check(false);
+    await settle();
+    assert.strictEqual(loaded, 2);
+    assert.strictEqual(updater.checks.length, 1);
+    updater.checks[0].resolve(upToDate);
+    await settle();
+    assert.deepStrictEqual(updates.status, { kind: 'upToDate' });
+  });
+
+  test('resolves autoUpdater from either direct ESM named exports or CJS default namespace', () => {
+    const direct = new FakeUpdater();
+    const fromDefault = new FakeUpdater();
+    assert.strictEqual(autoUpdaterFrom({ autoUpdater: direct }), direct);
+    assert.strictEqual(
+      autoUpdaterFrom({ default: { autoUpdater: fromDefault } }),
+      fromDefault,
+    );
+    assert.throws(() => autoUpdaterFrom({}), /autoUpdater/);
   });
 });

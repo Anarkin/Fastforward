@@ -6,6 +6,7 @@ import {
   captureOverlayPage,
   isAppPage,
   isCaptureOverlayPage,
+  privilegedAppScheme,
   startsAppPage,
   windowPage,
 } from '../../../boot/files';
@@ -114,5 +115,18 @@ suite('App files', () => {
     ]) {
       assert.ok(!isCaptureOverlayPage(url), url);
     }
+  });
+
+  test('registers the app scheme as standard, secure, streaming, fetch-capable and V8 code-cached so Chromium reuses compiled renderer bytecode across windows and launches', () => {
+    assert.deepStrictEqual(privilegedAppScheme, {
+      scheme: 'app',
+      privileges: {
+        standard: true,
+        secure: true,
+        supportFetchAPI: true,
+        stream: true,
+        codeCache: true,
+      },
+    });
   });
 });

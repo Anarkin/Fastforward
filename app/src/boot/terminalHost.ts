@@ -20,6 +20,7 @@ export interface TerminalHostDeps {
   readonly profile: string;
   readonly userSettings: UserSettings;
   readonly state: JsonFileStore;
+  readonly envReady?: Promise<void>;
   readonly chooseFolders: (
     options: Electron.OpenDialogOptions,
   ) => Promise<Electron.OpenDialogReturnValue>;
@@ -31,6 +32,7 @@ export function terminalToolOf({
   profile,
   userSettings,
   state,
+  envReady = Promise.resolve(),
   chooseFolders,
 }: TerminalHostDeps): TerminalTool {
   const terminalSettings = () => userSettings.settings.tools.terminal;
@@ -40,7 +42,8 @@ export function terminalToolOf({
     log,
     hostProcess(path.join(dist, 'ptyHost.js'), log),
     terminalSettings,
-    (folder) => {
+    async (folder) => {
+      await envReady;
       if (!integrationWritten) {
         try {
           writeShellIntegration(integration);

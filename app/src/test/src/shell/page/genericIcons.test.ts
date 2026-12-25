@@ -14,16 +14,10 @@ function posingAsPage(fake: object): Page {
   return fake as unknown as Page;
 }
 
-function fakePage(look: { color: string; opacity: string; ratio: number }) {
+function fakePage(look: { color: string; opacity: string }) {
   const variables = new Map<string, string>();
   const listeners = new Map<string, () => void>();
   const page = {
-    get devicePixelRatio() {
-      return look.ratio;
-    },
-    Path2D: class {
-      constructor(readonly path: string) {}
-    },
     matchMedia: (query: string) => ({
       addEventListener: (_type: string, listener: () => void) =>
         listeners.set(query, listener),
@@ -39,88 +33,73 @@ function fakePage(look: { color: string; opacity: string; ratio: number }) {
         },
       },
       createElement: (tag: string) => {
-        if (tag !== 'canvas') {
-          return { style: {}, remove: () => undefined };
+        if (tag === 'canvas') {
+          throw new Error('generic icons should not draw on a canvas');
         }
-        const done: string[] = [];
-        const context = {
-          lineWidth: 0,
-          lineCap: '',
-          lineJoin: '',
-          globalAlpha: 1,
-          globalCompositeOperation: 'source-over',
-          fillStyle: '',
-          scale: (x: number, y: number) => done.push(`scale ${x} ${y}`),
-          stroke: (path: { path: string }) =>
-            done.push(
-              `stroke ${context.lineWidth} ${context.lineCap} ${context.lineJoin} ${path.path}`,
-            ),
-          fillRect: (...box: number[]) =>
-            done.push(
-              `fill ${context.globalCompositeOperation} ${context.fillStyle} ${context.globalAlpha} ${box.join(' ')}`,
-            ),
-        };
-        const canvas = {
-          width: 0,
-          height: 0,
-          getContext: () => context,
-          toDataURL: () =>
-            `${canvas.width}x${canvas.height} ${done.join('; ')}`,
-        };
-        return canvas;
+        return { style: {}, remove: () => undefined };
       },
     },
   };
   return { page: posingAsPage(page), variables, listeners };
 }
 
-const file = iconOutlines.file
-  .map((path) => `stroke 1.2 round round ${path}`)
-  .join('; ');
-
-const folder = iconOutlines.folder
-  .map((path) => `stroke 1.2 round round ${path}`)
-  .join('; ');
+function decodedSvg(value: string | undefined): string {
+  const match = /^url\("data:image\/svg\+xml,([^")]*)"\)$/.exec(value ?? '');
+  assert.ok(match, `expected url-safe svg data url, got ${value}`);
+  return decodeURIComponent(match[1]);
+}
 
 suite('Generic file icons', () => {
-  test('draws the outline of a file and of a folder once for the page, as large as 16 pixels are on its screen, in the muted color of the theme and dimmed as hidden files are, and hands them to the styles as images, so a row shows its icon as a background of its own rather than cut out of a color by a mask, which had the browser paint a layer for each icon, 1.4 ms of every step of a folder of 20,000 files dragged by its scrollbar', () => {
+  test('encodes the outline of a file and of a folder once for the page as SVG data URLs without canvas readbacks, in the muted color of the theme and dimmed as hidden files are', () => {
     const { page, variables } = fakePage({
       color: 'color(srgb 0 0 0 / 0.45)',
       opacity: '0.5',
-      ratio: 1.25,
     });
     showGenericIcons(page);
-    assert.deepStrictEqual(Object.fromEntries(variables), {
-      '--device-pixel': '0.8px',
-      '--file-icon': `url("20x20 scale 1.25 1.25; ${file}; fill source-in color(srgb 0 0 0 / 0.45) 1 0 0 16 16")`,
-      '--folder-icon': `url("20x20 scale 1.25 1.25; ${folder}; fill source-in color(srgb 0 0 0 / 0.45) 1 0 0 16 16")`,
-      '--hidden-file-icon': `url("20x20 scale 1.25 1.25; ${file}; fill source-in color(srgb 0 0 0 / 0.45) 0.5 0 0 16 16")`,
-      '--hidden-folder-icon': `url("20x20 scale 1.25 1.25; ${folder}; fill source-in color(srgb 0 0 0 / 0.45) 0.5 0 0 16 16")`,
-    });
+    assert.deepStrictEqual([...variables.keys()].toSorted(), [
+      '--file-icon',
+      '--folder-icon',
+      '--hidden-file-icon',
+      '--hidden-folder-icon',
+    ]);
+    const filePaths = iconOutlines.file
+      .map((path) => `<path d="${path}"/>`)
+      .join('');
+    const folderPaths = iconOutlines.folder
+      .map((path) => `<path d="${path}"/>`)
+      .join('');
+    assert.strictEqual(
+      decodedSvg(variables.get('--file-icon')),
+      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.45">${filePaths}</svg>`,
+    );
+    assert.strictEqual(
+      decodedSvg(variables.get('--folder-icon')),
+      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.45">${folderPaths}</svg>`,
+    );
+    assert.strictEqual(
+      decodedSvg(variables.get('--hidden-file-icon')),
+      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.225">${filePaths}</svg>`,
+    );
+    assert.strictEqual(
+      decodedSvg(variables.get('--hidden-folder-icon')),
+      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.225">${folderPaths}</svg>`,
+    );
   });
 
-  test('draws them again once the theme turns dark or light and once the window comes to a screen of another scale, as the icons of a light theme stayed dark on a dark one, and those of one scale blurred at another', () => {
-    const look = { color: 'rgb(0, 0, 0)', opacity: '0.5', ratio: 1 };
+  test('encodes them again once the theme turns dark or light, without needing to redraw on display scale changes', () => {
+    const look = { color: 'rgb(0, 0, 0)', opacity: '0.5' };
     const { page, variables, listeners } = fakePage(look);
     const stop = showGenericIcons(page);
+    assert.match(decodedSvg(variables.get('--file-icon')), /stroke="#000000"/);
+    assert.doesNotMatch(decodedSvg(variables.get('--file-icon')), /opacity=/);
     assert.match(
-      variables.get('--file-icon') ?? '',
-      /^url\("16x16 scale 1 1; .* rgb\(0, 0, 0\) 1 /,
+      decodedSvg(variables.get('--hidden-file-icon')),
+      /opacity="0\.5"/,
     );
 
     look.color = 'rgb(255, 255, 255)';
     listeners.get('(prefers-color-scheme: dark)')?.();
-    assert.match(
-      variables.get('--file-icon') ?? '',
-      / rgb\(255, 255, 255\) 1 /,
-    );
-
-    look.ratio = 1.5;
-    listeners.get('(resolution: 1dppx)')?.();
-    assert.match(
-      variables.get('--folder-icon') ?? '',
-      /^url\("24x24 scale 1.5 1.5; /,
-    );
+    assert.match(decodedSvg(variables.get('--file-icon')), /stroke="#ffffff"/);
 
     stop();
     assert.deepStrictEqual([...listeners.keys()], []);

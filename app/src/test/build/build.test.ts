@@ -198,6 +198,49 @@ suite('Release build', { timeout: 30_000 }, () => {
     ]);
   });
 
+  test('loads electron-updater and request network modules dynamically so startup never parses them before needed', async () => {
+    const main = await releaseBuild('mainOptions');
+    const { outputs } = main.metafile;
+    for (const moduleName of [
+      'electron-updater',
+      'node:dns/promises',
+      'node:http',
+      'node:https',
+      'node:zlib',
+    ]) {
+      const moduleImports = outputs['dist/main.js'].imports.filter(
+        (imported) => imported.path === moduleName,
+      );
+      assert.ok(moduleImports.length > 0, moduleName);
+      assert.deepStrictEqual(
+        moduleImports.map((imported) => ({
+          external: imported.external,
+          kind: imported.kind,
+        })),
+        moduleImports.map(() => ({ external: true, kind: 'dynamic-import' })),
+        moduleName,
+      );
+    }
+    const loaded: Record<string, unknown> = await import('electron-updater');
+    const defaultExport = loaded.default;
+    const directDescriptor = Object.getOwnPropertyDescriptor(
+      loaded,
+      'autoUpdater',
+    );
+    const defaultDescriptor =
+      typeof defaultExport === 'object' && defaultExport !== null
+        ? Object.getOwnPropertyDescriptor(defaultExport, 'autoUpdater')
+        : undefined;
+    assert.ok(
+      directDescriptor !== undefined || defaultDescriptor !== undefined,
+      'electron-updater exposes autoUpdater',
+    );
+    assert.ok(
+      outputOf(main, 'dist/main.js').includes('autoUpdaterFrom('),
+      'main.js resolves CJS default namespace for electron-updater',
+    );
+  });
+
   test('leaves node-pty out of the bundle, unpacked from the asar and not rebuilt, as Electron loads its native modules and runs its helpers only from files on disk, and its prebuilt modules need no rebuild', async () => {
     const { outputs } = (await releaseBuild('mainOptions')).metafile;
     assert.deepStrictEqual(

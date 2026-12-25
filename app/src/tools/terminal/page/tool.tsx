@@ -105,7 +105,16 @@ export function TerminalTool({
     [folders, newTab, browseFolders, openFolder, forgetFolder, setToolItems],
   );
 
-  useEffect(() => listen(receive), [listen, receive]);
+  useEffect(
+    () =>
+      listen((message) => {
+        if (message.type === 'show') {
+          void loadXterm().catch(() => undefined);
+        }
+        receive(message);
+      }),
+    [listen, receive],
+  );
   useEffect(() => views.onRelease(releaseTab), [views, releaseTab]);
   useEffect(() => {
     window.addEventListener('pagehide', keepTabs);

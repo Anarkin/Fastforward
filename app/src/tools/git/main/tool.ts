@@ -234,7 +234,13 @@ export class GitTool implements Tool {
 
   async preload(page: Page, tab: Tab): Promise<void> {
     const { root } = tab;
-    if (root === undefined || this.locator.path === undefined) {
+    if (root === undefined) {
+      return;
+    }
+    if (this.locator.pending) {
+      await this.locator.settled();
+    }
+    if (this.locator.path === undefined) {
       return;
     }
     const session = this.sessions.of(page);
@@ -290,12 +296,15 @@ export class GitTool implements Tool {
     );
   }
 
-  refreshShown(page: Page): Promise<void> {
+  async refreshShown(page: Page): Promise<void> {
+    if (this.locator.pending) {
+      await this.locator.settled();
+    }
     if (this.locator.path === undefined) {
-      return Promise.resolve();
+      return;
     }
     const session = this.sessions.of(page);
-    return this.runs.run(
+    await this.runs.run(
       strings.log.refreshingFailed,
       session,
       async () => {
@@ -358,18 +367,22 @@ export class GitTool implements Tool {
     return this.diffImages.image(url);
   }
 
-  versionCopy(file: string, rev: string): Promise<ViewedFile> {
+  async versionCopy(file: string, rev: string): Promise<ViewedFile> {
+    if (this.locator.pending) {
+      await this.locator.settled();
+    }
     const gitPath = this.locator.path;
     return gitPath === undefined
-      ? Promise.resolve({ kind: 'missing' })
+      ? { kind: 'missing' }
       : versionCopy(gitPath, file, rev, this.host.viewedFiles);
   }
 
-  fileHistory(file: string): Promise<FileHistoryListed | undefined> {
+  async fileHistory(file: string): Promise<FileHistoryListed | undefined> {
+    if (this.locator.pending) {
+      await this.locator.settled();
+    }
     const gitPath = this.locator.path;
-    return gitPath === undefined
-      ? Promise.resolve(undefined)
-      : fileHistory(gitPath, file);
+    return gitPath === undefined ? undefined : fileHistory(gitPath, file);
   }
 
   async initRepositoryIn(folder: string): Promise<void> {

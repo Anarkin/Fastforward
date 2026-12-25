@@ -1,7 +1,6 @@
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
-import { inflate } from 'node:zlib';
 import type { ImageRead } from '../../../components/diff/main/imageReads';
 import { fs as syncFs, fsPromises as fs } from '../../../lib/main/files';
 import { isMissing } from '../../../lib/main/missing';
@@ -249,7 +248,10 @@ export async function readImage(
     : { kind: 'image', bytes: blob.content };
 }
 
-const inflated = promisify(inflate);
+const inflated = async (raw: Buffer): Promise<Buffer> => {
+  const { inflate } = await import('node:zlib');
+  return promisify(inflate)(raw);
+};
 
 const openRegularFlags =
   syncFs.constants.O_RDONLY |

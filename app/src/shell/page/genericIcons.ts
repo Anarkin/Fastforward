@@ -1,4 +1,4 @@
-import { watchDevicePixels } from '../../lib/page/devicePixels';
+import { hexOf, tryParsedColor } from '../../lib/shared/cssColor';
 
 export const iconOutlines = {
   file: [
@@ -16,34 +16,28 @@ const stroke = 1.2;
 
 const darkScheme = '(prefers-color-scheme: dark)';
 
-type IconPage = Window & typeof globalThis;
+type IconPage = Pick<Window, 'matchMedia' | 'getComputedStyle' | 'document'>;
+
+function encodedSvgUrl(svg: string): string {
+  return `data:image/svg+xml,${encodeURIComponent(svg)
+    .replaceAll('(', '%28')
+    .replaceAll(')', '%29')}`;
+}
 
 function drawn(
-  page: IconPage,
   outline: readonly string[],
   color: string,
   share: number,
-): string | undefined {
-  const canvas = page.document.createElement('canvas');
-  const size = Math.round(box * page.devicePixelRatio);
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext('2d');
-  if (context === null) {
-    return undefined;
-  }
-  context.scale(size / box, size / box);
-  context.lineWidth = stroke;
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
-  for (const path of outline) {
-    context.stroke(new page.Path2D(path));
-  }
-  context.globalCompositeOperation = 'source-in';
-  context.fillStyle = color;
-  context.globalAlpha = share;
-  context.fillRect(0, 0, box, box);
-  return canvas.toDataURL();
+): string {
+  const parsed = tryParsedColor(color);
+  const strokeColor = parsed === undefined ? color : hexOf(parsed);
+  const opacity =
+    Math.round((parsed === undefined ? 1 : parsed[3]) * share * 1e6) / 1e6;
+  const opacityAttr = opacity < 1 ? ` opacity="${opacity}"` : '';
+  const paths = outline.map((path) => `<path d="${path}"/>`).join('');
+  return encodedSvgUrl(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${box}" height="${box}" viewBox="0 0 ${box} ${box}" fill="none" stroke="${strokeColor}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"${opacityAttr}>${paths}</svg>`,
+  );
 }
 
 export function showGenericIcons(page: IconPage = window): () => void {
@@ -60,22 +54,18 @@ export function showGenericIcons(page: IconPage = window): () => void {
         ['', 1],
         ['hidden-', Number.isFinite(hidden) ? hidden : 1],
       ] as const) {
-        const image = drawn(page, outline, color, share);
-        if (image !== undefined) {
-          page.document.documentElement.style.setProperty(
-            `--${prefix}${name}-icon`,
-            `url("${image}")`,
-          );
-        }
+        const image = drawn(outline, color, share);
+        page.document.documentElement.style.setProperty(
+          `--${prefix}${name}-icon`,
+          `url("${image}")`,
+        );
       }
     }
   };
   draw();
   const scheme = page.matchMedia(darkScheme);
   scheme.addEventListener('change', draw);
-  const stopWatching = watchDevicePixels(draw, page);
   return () => {
     scheme.removeEventListener('change', draw);
-    stopWatching();
   };
 }

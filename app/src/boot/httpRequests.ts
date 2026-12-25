@@ -1,6 +1,6 @@
-import * as http from 'node:http';
-import * as https from 'node:https';
-import * as zlib from 'node:zlib';
+import type * as http from 'node:http';
+import type * as https from 'node:https';
+import type * as zlib from 'node:zlib';
 import { reasonOf } from '../lib/main/reasons';
 import { brand } from '../lib/shared/brand';
 import { maxTimeoutMs, type Method } from '../tools/http/shared/model';
@@ -224,6 +224,7 @@ async function decodeResponseBytes(
     return { body: raw, truncated: false };
   }
 
+  const zlibModule = await import('node:zlib');
   let current = raw;
   let truncated = false;
   for (let i = layers.length - 1; i >= 0; i -= 1) {
@@ -234,7 +235,7 @@ async function decodeResponseBytes(
       if (enc === 'gzip' || enc === 'x-gzip') {
         decoded = await runBoundedTransform(
           current,
-          zlib.createGunzip(),
+          zlibModule.createGunzip(),
           layerTruncated,
           abortSignal,
           failureReason,
@@ -242,7 +243,7 @@ async function decodeResponseBytes(
       } else if (enc === 'br') {
         decoded = await runBoundedTransform(
           current,
-          zlib.createBrotliDecompress(),
+          zlibModule.createBrotliDecompress(),
           layerTruncated,
           abortSignal,
           failureReason,
@@ -250,7 +251,7 @@ async function decodeResponseBytes(
       } else if (enc === 'deflate') {
         decoded = await runBoundedTransform(
           current,
-          zlib.createInflate(),
+          zlibModule.createInflate(),
           layerTruncated,
           abortSignal,
           failureReason,
@@ -260,7 +261,7 @@ async function decodeResponseBytes(
           }
           return runBoundedTransform(
             current,
-            zlib.createInflateRaw(),
+            zlibModule.createInflateRaw(),
             layerTruncated,
             abortSignal,
             failureReason,
@@ -302,7 +303,7 @@ function sentText(header: string): string {
   return text.includes('\uFFFD') ? header : text;
 }
 
-function executeSingleHop(
+async function executeSingleHop(
   target: URL,
   method: Method,
   headers: http.OutgoingHttpHeaders,
@@ -314,11 +315,27 @@ function executeSingleHop(
 ): Promise<HopOutcome> {
   if (abortSignal.aborted) {
     const kind = failureReason();
-    return Promise.reject(new SendFailure(kind, kind));
+    throw new SendFailure(kind, kind);
+  }
+  const isHttps = target.protocol === 'https:';
+  const startRequest: (
+    url: URL,
+    options: https.RequestOptions,
+  ) => http.ClientRequest = isHttps
+    ? (
+        (https) => (url, options) =>
+          https.request(url, options)
+      )(await import('node:https'))
+    : (
+        (http) => (url, options) =>
+          http.request(url, options)
+      )(await import('node:http'));
+  if (abortSignal.aborted) {
+    const kind = failureReason();
+    throw new SendFailure(kind, kind);
   }
   return new Promise((resolve, reject) => {
     let settled = false;
-    const isHttps = target.protocol === 'https:';
     const requestOptions: https.RequestOptions = {
       method,
       headers,
@@ -328,9 +345,7 @@ function executeSingleHop(
 
     let req: http.ClientRequest;
     try {
-      req = isHttps
-        ? https.request(target, requestOptions)
-        : http.request(target, requestOptions);
+      req = startRequest(target, requestOptions);
     } catch (err) {
       reject(new SendFailure('failed', reasonOf(err)));
       return;

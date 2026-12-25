@@ -8,7 +8,7 @@ import {
 
 class FakeQuery extends EventTarget {}
 
-function measuringPage(ratio: number) {
+function measuringPage(ratio: number, onRead?: () => void) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>');
   const { document } = dom.window;
   const heights = new Map([
@@ -21,6 +21,7 @@ function measuringPage(ratio: number) {
   ]);
   Object.assign(dom.window.HTMLElement.prototype, {
     getBoundingClientRect(this: HTMLElement) {
+      onRead?.();
       if (this.tagName === 'SPAN' && this.style.display === 'inline-block') {
         const top =
           ascents.get(this.parentElement?.style.fontFamily ?? '') ?? 0;
@@ -142,5 +143,30 @@ suite('Text heights', () => {
     heights.set('var(--font-family)', 20);
     queries.at(-1)?.dispatchEvent(new Event('change'));
     assert.strictEqual(variable('--text-height'), '16px');
+  });
+
+  test('batches all layout reads before writing CSS custom properties so measure avoids repeated reflows', () => {
+    const events: string[] = [];
+    const { document, view } = measuringPage(1, () => {
+      events.push('read');
+    });
+    const originalSetProperty = document.documentElement.style.setProperty.bind(
+      document.documentElement.style,
+    );
+    document.documentElement.style.setProperty = (
+      property: string,
+      value: string | null,
+      priority?: string,
+    ) => {
+      if (property !== '--device-pixel') {
+        events.push(`write:${property}`);
+      }
+      originalSetProperty(property, value, priority);
+    };
+    installTextHeights(view);
+    const firstWrite = events.findIndex((entry) => entry.startsWith('write:'));
+    const lastRead = events.lastIndexOf('read');
+    assert.ok(firstWrite > 0, JSON.stringify(events));
+    assert.ok(lastRead < firstWrite, JSON.stringify(events));
   });
 });

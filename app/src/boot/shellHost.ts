@@ -44,7 +44,7 @@ export interface ShellHostDeps {
   readonly quitGuard: QuitGuard;
   readonly git: GitLocator;
   readonly system: string;
-  readonly elevated: Elevation | undefined;
+  readonly elevated: () => Elevation | undefined;
   readonly commandPlace: CommandPlace | undefined;
   readonly windows: AppWindows;
   readonly gitTool: Pick<GitTool, 'cloneInto' | 'initRepositoryIn'>;
@@ -109,13 +109,16 @@ export function shellHostOf({
       app.exit(1);
     },
     updateStatus: () => updates.status,
-    about: () => ({
-      version: app.getVersion(),
-      development,
-      ...(git.git.kind === 'found' && { git: git.git.version }),
-      system,
-      ...(elevated !== undefined && { elevated }),
-    }),
+    about: () => {
+      const currentElevation = elevated();
+      return {
+        version: app.getVersion(),
+        development,
+        ...(git.git.kind === 'found' && { git: git.git.version }),
+        system,
+        ...(currentElevation !== undefined && { elevated: currentElevation }),
+      };
+    },
     copyText: (text) => {
       void clipboard.writeText(clipboardText(text, process.platform));
     },
@@ -145,8 +148,11 @@ export function shellHostOf({
         app.commandLine.getSwitchValue('ozone-platform'),
       ),
     drag: (window, event) => windows.dragged(window, event),
-    pathFacts: (file) =>
-      pathFactsOf(
+    pathFacts: async (file) => {
+      if (git.pending) {
+        await git.settled();
+      }
+      return pathFactsOf(
         file,
         {
           stat: (at) => fs.promises.stat(at).catch(() => undefined),
@@ -154,7 +160,8 @@ export function shellHostOf({
           gitMissing: () => git.path === undefined,
         },
         process.platform,
-      ),
+      );
+    },
     editRefusal: (file) => editRefusal(file),
     cloneInto: (folder) => gitTool.cloneInto(folder),
     initRepository: (folder) => gitTool.initRepositoryIn(folder),

@@ -108,6 +108,7 @@ fs.mkdirSync(outdir, { recursive: true });
 for (const entry of fs.readdirSync(outdir)) {
   fs.rmSync(`${outdir}/${entry}`, { recursive: true, force: true });
 }
+fs.writeFileSync(`${outdir}/package.json`, '{"type":"commonjs"}\n');
 fs.copyFileSync('src/shell/page/index.html', `${outdir}/index.html`);
 fs.copyFileSync(
   'src/tools/capture/page/overlay.html',

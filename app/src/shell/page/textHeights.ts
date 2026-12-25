@@ -77,17 +77,22 @@ export function installTextHeights(view: MeasuringWindow = window): () => void {
   });
   document.body.append(probe);
   const measure = () => {
-    for (const { variable, text } of samples) {
-      document.documentElement.style.setProperty(
-        variable,
-        `${text.getBoundingClientRect().height}px`,
-      );
-    }
+    const heights = samples.map(
+      ({ variable, text }) =>
+        [variable, `${text.getBoundingClientRect().height}px`] as const,
+    );
     const [words, keys] = samples;
-    if (words !== undefined && keys !== undefined) {
+    const shift =
+      words !== undefined && keys !== undefined
+        ? `${baselineIn(words) - baselineIn(keys)}px`
+        : undefined;
+    for (const [variable, value] of heights) {
+      document.documentElement.style.setProperty(variable, value);
+    }
+    if (shift !== undefined) {
       document.documentElement.style.setProperty(
         '--monospace-baseline-shift',
-        `${baselineIn(words) - baselineIn(keys)}px`,
+        shift,
       );
     }
   };

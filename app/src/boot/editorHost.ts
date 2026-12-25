@@ -23,7 +23,7 @@ import { userSaveFolder } from './userSaveFolder';
 
 export interface EditorHostDeps {
   readonly userSettings: UserSettings;
-  readonly git: Pick<GitLocator, 'path'>;
+  readonly git: Pick<GitLocator, 'path' | 'pending' | 'settled'>;
   readonly defaultSettingsCopy: string;
   readonly commanderTool: Pick<
     CommanderTool,
@@ -51,10 +51,12 @@ export function editorToolOf({
       editorConfigOf(edited, (config) =>
         fs.promises.readFile(config, 'utf8').catch(() => undefined),
       ),
-    gitEnding: (edited) =>
-      git.path === undefined
-        ? Promise.resolve(undefined)
-        : gitEndingOf(git.path, edited),
+    gitEnding: async (edited) => {
+      if (git.pending) {
+        await git.settled();
+      }
+      return git.path === undefined ? undefined : gitEndingOf(git.path, edited);
+    },
   });
   let replaceFile: Promise<ReplaceFile> | undefined;
   const replaceOnWindows = (): Promise<ReplaceFile> => {

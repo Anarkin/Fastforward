@@ -2,6 +2,16 @@ import * as path from 'node:path';
 import { openingId } from '../shell/shared/opening';
 
 export const appScheme = 'app';
+export const privilegedAppScheme = {
+  scheme: appScheme,
+  privileges: {
+    standard: true,
+    secure: true,
+    supportFetchAPI: true,
+    stream: true,
+    codeCache: true,
+  },
+};
 const appOrigin = `${appScheme}://app`;
 const appPagePath = '/index.html';
 const capturePagePath = '/captureOverlay.html';

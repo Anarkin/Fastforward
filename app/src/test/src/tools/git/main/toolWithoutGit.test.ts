@@ -188,4 +188,41 @@ suite('Git tool without git', () => {
       await view.view.idle();
     }
   });
+
+  test('waits for an in-flight initial git search before returning missing from versionCopy or fileHistory', async () => {
+    const initial = Promise.withResolvers<GitSearch>();
+    const locator = new GitLocator(initial.promise, () =>
+      Promise.resolve({ kind: 'missing' }),
+    );
+    await withView(
+      log,
+      [],
+      async (view) => {
+        let copySettled = false;
+        let historySettled = false;
+        const copy = view.view
+          .versionCopy(path.join(repository, 'src', 'a.txt'), 'HEAD')
+          .then((result) => {
+            copySettled = true;
+            return result;
+          });
+        const history = view.view
+          .fileHistory(path.join(repository, 'src', 'a.txt'))
+          .then((result) => {
+            historySettled = true;
+            return result;
+          });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.strictEqual(copySettled, false);
+        assert.strictEqual(historySettled, false);
+
+        initial.resolve({ kind: 'missing' });
+        assert.deepStrictEqual(await copy, { kind: 'missing' });
+        assert.strictEqual(await history, undefined);
+      },
+      true,
+      undefined,
+      locator,
+    );
+  });
 });
