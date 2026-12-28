@@ -38,6 +38,7 @@ import type { PaintTool } from '../tools/paint/main/tool';
 import { serveStaticApp } from './appProtocol';
 import type { AppWindows } from './appWindows';
 import { captureOverlayPage, isCaptureOverlayPage } from './files';
+import { CaptureOverlayExclusion } from './captureExclusion';
 import { writeClipboardImage } from './clipboardImage';
 import type { QuitGuard } from './quitGuard';
 import { showAgain } from './showAgain';
@@ -60,13 +61,11 @@ function defaultHotkeyFor(
 
 interface ReusableOverlay {
   readonly window: BrowserWindow;
-  readonly excludedFromCapture: boolean;
   readonly ready: Promise<void>;
 }
 
 interface ShutteringOverlay {
   readonly window: BrowserWindow;
-  readonly excludedFromCapture: boolean;
   readonly canReuse: boolean;
   readonly timer: ReturnType<typeof setTimeout>;
   readonly done: () => void;
@@ -129,6 +128,10 @@ export function captureToolOf({
   let shutteringOverlay: ShutteringOverlay | undefined;
   let shuttingDown = false;
   const overlays = new Set<BrowserWindow>();
+  const exclusion = new CaptureOverlayExclusion<BrowserWindow>(
+    platform,
+    (win) => windowsScreenCapture().isWindowExcluded(win),
+  );
   let activeOverlay:
     | {
         readonly window: BrowserWindow;
@@ -308,10 +311,7 @@ export function captureToolOf({
         }
       }
     });
-    const excludedFromCapture =
-      platform === 'win32'
-        ? windowsScreenCapture().excludeWindow(overlay)
-        : false;
+    exclusion.protect(overlay);
     overlay.setAlwaysOnTop(true, 'screen-saver');
     overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     overlay.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -352,7 +352,7 @@ export function captureToolOf({
     const loaded = overlay
       .loadURL(captureOverlayPage)
       .then(() => readyGate.promise);
-    return { window: overlay, excludedFromCapture, ready: loaded };
+    return { window: overlay, ready: loaded };
   };
 
   const clearShutteringOverlay = (destroyWindow: boolean): void => {
@@ -379,7 +379,6 @@ export function captureToolOf({
           existing.window.webContents.send(ipcChannel, { type: 'reset' });
           return {
             window: existing.window,
-            excludedFromCapture: existing.excludedFromCapture,
             ready: Promise.resolve(),
           };
         }
@@ -457,6 +456,7 @@ export function captureToolOf({
     overlay.setSkipTaskbar(true);
     overlay.setAlwaysOnTop(true, 'screen-saver');
     overlay.show();
+    exclusion.verifyShown(overlay);
     overlay.focus();
 
     const clientScreen =
@@ -498,7 +498,6 @@ export function captureToolOf({
         sendToOverlay({ type: 'reset' });
         idleOverlay = {
           window: overlay,
-          excludedFromCapture: entry.excludedFromCapture,
           ready: Promise.resolve(),
         };
       } else {
@@ -520,12 +519,7 @@ export function captureToolOf({
       const startedAt = performance.now();
       const liveClient =
         windowPixels().clientScreenBox(overlay) ?? clientScreen;
-      if (!entry.excludedFromCapture && !overlay.isDestroyed()) {
-        overlay.hide();
-        await new Promise<void>((resolve) => {
-          setTimeout(resolve, 20);
-        });
-      }
+      await exclusion.hideUnexcludedForCapture(overlays);
       if (platform === 'win32') {
         const physicalCrop = mappedPhysicalCrop(
           rect,
@@ -618,6 +612,7 @@ export function captureToolOf({
           sendToOverlay({ type: 'shutter' });
           if (!overlay.isVisible()) {
             overlay.showInactive();
+            exclusion.verifyShown(overlay);
           }
           const doneGate = Promise.withResolvers<void>();
           const canReuse = !active.recording && !active.mediaGranted;
@@ -631,7 +626,6 @@ export function captureToolOf({
           timer.unref?.();
           shutteringOverlay = {
             window: overlay,
-            excludedFromCapture: entry.excludedFromCapture,
             canReuse,
             timer,
             done: doneGate.resolve,

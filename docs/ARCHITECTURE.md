@@ -54,7 +54,7 @@
 ### Capture
 
 - Registers the Windows global shortcut on a dedicated `koffi` worker thread (`RegisterHotKey` with keyboard-layout lookup so non-ASCII keys resolve to their physical key across active layouts without main-thread message dispatch), falling back to Electron's `globalShortcut` on macOS and Linux.
-- Uses a frameless live-transparent overlay (no pre-captured static screenshot) excluded from capture on Windows (`WDA_EXCLUDEFROMCAPTURE`) with `opacity < 1` (`WS_EX_LAYERED`) so Chromium's occlusion tracker does not blank playing videos behind it; still captures use a Windows GDI `BitBlt` fast path via `koffi` with `desktopCapturer` fallback.
+- Uses a frameless live-transparent overlay (no pre-captured static screenshot) excluded from capture on Windows 10 2004+ (build >= 19041) via Electron's `setContentProtection(true)` verified live against `GetWindowDisplayAffinity` (`WDA_EXCLUDEFROMCAPTURE`, hiding any unexcluded overlays before capture otherwise) with `opacity < 1` (`WS_EX_LAYERED`) so Chromium's occlusion tracker does not blank playing videos behind it; still captures use a Windows GDI `BitBlt` fast path via `koffi` with `desktopCapturer` fallback.
 
 ### Terminal
 

@@ -1,4 +1,5 @@
 import * as assert from 'node:assert';
+import koffi from 'koffi';
 import { suite, test } from 'vitest';
 import {
   wdaExcludeFromCapture,
@@ -9,7 +10,7 @@ function failureScenario(failAt: string) {
   const cleaned: string[] = [];
   const prevObj = { id: 'prev' };
   const capture = windowsScreenCaptureWith({
-    setWindowDisplayAffinity: () => 0,
+    getWindowDisplayAffinity: () => 0,
     getDc: () => (failAt === 'getDc' ? null : { id: 'sdc' }),
     releaseDc: () => {
       cleaned.push('releaseDc');
@@ -50,10 +51,13 @@ suite('windowsScreenCapture', () => {
     const fakeBmp = { id: 'bmp' };
     const fakePrev = { id: 'prev' };
 
+    let reportedAffinity = wdaExcludeFromCapture;
+    let queryResult = 1;
     const capture = windowsScreenCaptureWith({
-      setWindowDisplayAffinity: (_handle, affinity) => {
-        calls.push(`wda:${String(affinity)}`);
-        return 1;
+      getWindowDisplayAffinity: (_handle, affinity) => {
+        calls.push('getWda');
+        affinity[0] = reportedAffinity;
+        return queryResult;
       },
       getDc: (hwnd) => {
         assert.strictEqual(hwnd, null);
@@ -115,7 +119,29 @@ suite('windowsScreenCapture', () => {
       },
     });
 
-    assert.strictEqual(capture.excludeHandle({ id: 'hwnd' }), true);
+    assert.strictEqual(capture.isHandleExcluded({ id: 'hwnd' }), true);
+    const liveHandleBuffer = Buffer.alloc(koffi.sizeof('void *'));
+    assert.strictEqual(
+      capture.isWindowExcluded({
+        isDestroyed: () => false,
+        getNativeWindowHandle: () => liveHandleBuffer,
+      }),
+      true,
+    );
+    reportedAffinity = 0;
+    assert.strictEqual(capture.isHandleExcluded({ id: 'hwnd' }), false);
+    assert.strictEqual(
+      capture.isWindowExcluded({
+        isDestroyed: () => false,
+        getNativeWindowHandle: () => liveHandleBuffer,
+      }),
+      false,
+    );
+    reportedAffinity = 1;
+    assert.strictEqual(capture.isHandleExcluded({ id: 'hwnd' }), false);
+    reportedAffinity = wdaExcludeFromCapture;
+    queryResult = 0;
+    assert.strictEqual(capture.isHandleExcluded({ id: 'hwnd' }), false);
     const cropped = capture.cropScreen({
       left: -100,
       top: 50,
@@ -130,7 +156,12 @@ suite('windowsScreenCapture', () => {
       [0x10, 0x20, 0x30, 0xff, 0x40, 0x50, 0x60, 0xff],
     );
     assert.deepStrictEqual(calls, [
-      `wda:${String(wdaExcludeFromCapture)}`,
+      'getWda',
+      'getWda',
+      'getWda',
+      'getWda',
+      'getWda',
+      'getWda',
       'getDc',
       'createCompatibleDc',
       'createCompatibleBitmap:2x1',
@@ -146,7 +177,50 @@ suite('windowsScreenCapture', () => {
 
   test('returns undefined and cleans up allocated handles on BitBlt/GetDIBits/mid-sequence failures and rejects invalid or NaN bounds', () => {
     const blt = failureScenario('bitBlt');
-    assert.strictEqual(blt.capture.excludeHandle({ id: 'hwnd' }), false);
+    assert.strictEqual(blt.capture.isHandleExcluded({ id: 'hwnd' }), false);
+    assert.strictEqual(
+      blt.capture.isWindowExcluded({
+        isDestroyed: () => true,
+        getNativeWindowHandle: () => {
+          throw new Error('destroyed');
+        },
+      }),
+      false,
+    );
+    assert.strictEqual(
+      blt.capture.isWindowExcluded({
+        isDestroyed: () => false,
+        getNativeWindowHandle: () => {
+          throw new Error('handle lookup failed');
+        },
+      }),
+      false,
+    );
+    assert.strictEqual(
+      blt.capture.isWindowExcluded({
+        isDestroyed: () => false,
+        getNativeWindowHandle: () => Buffer.alloc(1),
+      }),
+      false,
+    );
+    const throwingAffinity = windowsScreenCaptureWith({
+      getWindowDisplayAffinity: () => {
+        throw new Error('boom');
+      },
+      getDc: () => null,
+      releaseDc: () => 1,
+      createCompatibleDc: () => null,
+      deleteDc: () => 1,
+      createCompatibleBitmap: () => null,
+      selectObject: () => null,
+      deleteObject: () => 1,
+      bitBlt: () => 0,
+      getDiBits: () => 0,
+    });
+    assert.strictEqual(
+      throwingAffinity.isHandleExcluded({ id: 'hwnd' }),
+      false,
+    );
     assert.strictEqual(
       blt.capture.cropScreen({ left: 0, top: 0, width: 100, height: 100 }),
       undefined,

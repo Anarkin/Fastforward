@@ -709,4 +709,13 @@ suite('Lessons from past mistakes', () => {
       [],
     );
   });
+
+  test('excludes a capture overlay from Windows screen capture through setContentProtection alone rather than raw SetWindowDisplayAffinity, as Electron resets a raw affinity back to WDA_NONE on show and showInactive, letting the overlay popups and their shadows leak into screenshots', () => {
+    assert.deepStrictEqual(
+      ['boot', 'shell', 'lib', 'tools', 'components'].flatMap((folder) =>
+        filesWith(folder, /\bSetWindowDisplayAffinity\b/),
+      ),
+      [],
+    );
+  });
 });
