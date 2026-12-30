@@ -128,6 +128,22 @@ suite('Style', () => {
     });
     assert.ok(lengthOf(cascaded(note, 'padding-left')) > 0);
     looks(withClass(sub, 'submenu-arrow'), { 'margin-left': '0' });
+    looks(
+      withClass(
+        rendered(
+          <ContextMenu
+            menu={{
+              x: 0,
+              y: 0,
+              items: [{ label: '800 × 600 px', details: ['1'], onClick: noop }],
+            }}
+            onClose={noop}
+          />,
+        ),
+        'menu-detail',
+      ),
+      { 'font-variant-numeric': 'tabular-nums' },
+    );
   });
 
   test('draws the line between groups of a menu as a border, which Chromium keeps a whole number of screen pixels thick wherever it falls, as a box a pixel tall came out one or two thick at 125%, in a gap one item tall, so the items of a menu stay on whole rows level with those of its submenus', () => {

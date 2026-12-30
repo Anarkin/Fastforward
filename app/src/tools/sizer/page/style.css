@@ -54,6 +54,16 @@ html.sizer-overlay body {
   white-space: nowrap;
 }
 
+.sizer-dims {
+  font-variant-numeric: tabular-nums;
+}
+
+.sizer-dim {
+  display: inline-block;
+  min-width: 4ch;
+  text-align: right;
+}
+
 .card.tip.sizer-pill {
   position: static;
   width: max-content;

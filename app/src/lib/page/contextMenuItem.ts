@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Sentence } from '../shared/sentences';
 
 export type MenuIcon =
@@ -21,6 +22,7 @@ export const detailText = (detail: MenuDetail): string =>
 export type ContextMenuItem =
   | {
       readonly label: string;
+      readonly content?: ReactNode;
       readonly sentence?: Sentence;
       readonly path?: boolean;
       readonly name?: boolean;

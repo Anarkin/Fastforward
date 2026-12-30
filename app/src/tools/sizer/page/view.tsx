@@ -1,4 +1,10 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 import type { StoreApi } from 'zustand';
 import './style.css';
 import { Card } from '../../../lib/page/card';
@@ -30,6 +36,27 @@ function dimensionsText(
         scalePercent(scaleFactor),
       )
     : strings.sizer.dimensionsUnscaled(physicalWidth, physicalHeight);
+}
+
+function AlignedDimensions({ text }: { readonly text: string }) {
+  const parts = text.split(/(\d+ × \d+)/);
+  return (
+    <span className="sizer-dims">
+      {parts.map((part, index) => {
+        const pair = /^(\d+)( × )(\d+)$/.exec(part);
+        if (pair === null) {
+          return part;
+        }
+        return (
+          <Fragment key={index}>
+            <span className="sizer-dim">{pair[1]}</span>
+            {pair[2]}
+            <span className="sizer-dim">{pair[3]}</span>
+          </Fragment>
+        );
+      })}
+    </span>
+  );
 }
 
 export function OverlayView({
@@ -150,20 +177,26 @@ export function OverlayView({
   }
 
   if (mode === 'popup' && popup !== undefined) {
-    const presetItems: ContextMenuItem[] = popup.presets.map((preset) => ({
-      label: dimensionsText(
+    const presetItems: ContextMenuItem[] = popup.presets.map((preset) => {
+      const label = dimensionsText(
         preset.physical.width,
         preset.physical.height,
         preset.logical.width,
         preset.logical.height,
         popup.scaleFactor,
-      ),
-      ...(preset.index < 9
-        ? { details: [String(preset.index + 1)] }
-        : { details: ['0'], detailsBlank: true }),
-      ...(!preset.fitsWorkArea && { note: strings.sizer.presetExceedsScreen }),
-      onClick: () => store.getState().choose(preset.index, bridge.post),
-    }));
+      );
+      return {
+        label,
+        content: <AlignedDimensions text={label} />,
+        ...(preset.index < 9
+          ? { details: [String(preset.index + 1)] }
+          : { details: ['0'], detailsBlank: true }),
+        ...(!preset.fitsWorkArea && {
+          note: strings.sizer.presetExceedsScreen,
+        }),
+        onClick: () => store.getState().choose(preset.index, bridge.post),
+      };
+    });
     const unitItems: ContextMenuItem[] = [
       {
         label: strings.sizer.unitPhysical,

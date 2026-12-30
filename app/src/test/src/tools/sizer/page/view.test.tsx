@@ -122,11 +122,21 @@ suite('Sizer OverlayView', () => {
         dom.window.document.querySelector('.sizer-current')?.textContent,
         '1600 × 900 px · 1280 × 720 (125%)',
       );
+      assert.strictEqual(
+        dom.window.document.querySelector('.sizer-current .sizer-dim'),
+        null,
+      );
       const items = dom.window.document.querySelectorAll('.menu-item');
       assert.strictEqual(items.length, 5);
       assert.strictEqual(
         items[0]?.querySelector('.menu-detail')?.textContent,
         '1',
+      );
+      assert.deepStrictEqual(
+        [...(items[0]?.querySelectorAll('.sizer-dim') ?? [])].map(
+          (node) => node.textContent,
+        ),
+        ['800', '600', '640', '480'],
       );
       assert.strictEqual(items[0]?.querySelector('.menu-note'), null);
       assert.strictEqual(
@@ -250,8 +260,45 @@ suite('Sizer OverlayView', () => {
         '✓',
       );
       const preset = dom.window.document.querySelector('.menu-item');
-      assert.ok(
-        preset?.textContent?.includes('1000 × 750 px · 800 × 600 (125%)'),
+      assert.strictEqual(
+        preset?.querySelector('.sizer-dims')?.textContent,
+        '1000 × 750 px · 800 × 600 (125%)',
+      );
+      assert.deepStrictEqual(
+        [...(preset?.querySelectorAll('.sizer-dim') ?? [])].map(
+          (node) => node.textContent,
+        ),
+        ['1000', '750', '800', '600'],
+      );
+
+      await emit({
+        type: 'popup',
+        data: {
+          targetTitle: 'Browser',
+          physical: { width: 1280, height: 720 },
+          logical: { width: 1280, height: 720 },
+          scaleFactor: 1,
+          unit: 'physical',
+          presets: [
+            {
+              index: 0,
+              physical: { width: 800, height: 600 },
+              logical: { width: 800, height: 600 },
+              fitsWorkArea: true,
+            },
+          ],
+        },
+      });
+      const unscaled = dom.window.document.querySelector('.menu-item');
+      assert.strictEqual(
+        unscaled?.querySelector('.sizer-dims')?.textContent,
+        '800 × 600 px',
+      );
+      assert.deepStrictEqual(
+        [...(unscaled?.querySelectorAll('.sizer-dim') ?? [])].map(
+          (node) => node.textContent,
+        ),
+        ['800', '600'],
       );
     });
   });

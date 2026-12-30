@@ -145,6 +145,43 @@ suite('Menu items', () => {
     assert.strictEqual(item?.lastElementChild?.className, 'menu-note');
   });
 
+  test('renders custom item content between details and trailing note when provided', () => {
+    const document = new JSDOM(
+      renderToStaticMarkup(
+        <MenuItems
+          scrolling={defaultScrolling}
+          items={[
+            {
+              label: 'plain fallback label',
+              content: (
+                <span className="custom-content">
+                  <span>800</span> × <span>600</span> px
+                </span>
+              ),
+              details: ['1'],
+              note: 'Hint',
+            },
+          ]}
+          onClose={noop}
+        />,
+      ),
+    ).window.document;
+    const item = document.querySelector('.menu-item');
+    assert.strictEqual(item?.textContent, '1800 × 600 pxHint');
+    assert.deepStrictEqual(
+      [...(item?.children ?? [])].map((child) => [
+        child.className,
+        child.textContent,
+      ]),
+      [
+        ['menu-check', ''],
+        ['menu-detail', '1'],
+        ['custom-content', '800 × 600 px'],
+        ['menu-note', 'Hint'],
+      ],
+    );
+  });
+
   test('marks every word of the filter wherever the label of an item shows it, in a name or a sentence too, in the yellow of every filter, and nothing found only in the keywords of an item', () => {
     const document = new JSDOM(
       renderToStaticMarkup(

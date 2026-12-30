@@ -272,7 +272,9 @@ const MenuEntry = memo(function MenuEntry({
             <HighlightWords text={detailText(detail)} filter={filter} />
           </span>
         ))}
-        {item.sentence !== undefined && item.struck === true ? (
+        {item.content !== undefined ? (
+          item.content
+        ) : item.sentence !== undefined && item.struck === true ? (
           <span className="menu-struck">
             <Words filter={filter}>{item.sentence}</Words>
           </span>
