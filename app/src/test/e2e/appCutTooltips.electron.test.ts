@@ -14,14 +14,11 @@ import { tileOf } from './commanderTiles';
 import { fileRow } from './fileRows';
 import { onceDrawn, untilSettled } from './waits';
 
-const longFileOne =
-  'alpha-very-long-file-name-that-gets-trimmed-in-commander-rows-and-tiles.txt';
-const longFileTwo =
-  'beta-very-long-file-name-that-gets-trimmed-in-commander-rows-and-tiles.txt';
+const longFileOne = `alpha-very-long-file-name-that-gets-trimmed-in-commander-rows-and-tiles-${'a'.repeat(40)}.txt`;
+const longFileTwo = `beta-very-long-file-name-that-gets-trimmed-in-commander-rows-and-tiles-${'b'.repeat(40)}.txt`;
 const shortFile = 'short.txt';
-const longExtFile = 'ext-cut.averylongextensionthatoverflowstheextcolumn';
-const longFolder =
-  'a-very-long-folder-name-that-gets-trimmed-in-commander-pane';
+const longExtFile = 'e.averylongextensionthatoverflowstheextcolumn';
+const longFolder = `a-very-long-folder-name-that-gets-trimmed-in-commander-pane-${'f'.repeat(45)}`;
 const deepSegment = `deep-folder-segment-to-trim-the-path-bar-${'z'.repeat(120)}`;
 const deepLeaf = 'leaf-file.txt';
 const longGitFile =
@@ -77,13 +74,9 @@ suite('Cut tooltips', () => {
     opened = path.join(folder, 'opened');
     const board = path.join(folder, 'groups.canvas');
     fs.mkdirSync(profile, { recursive: true });
-    fs.mkdirSync(path.join(opened, longFolder, deepSegment), {
-      recursive: true,
-    });
-    fs.writeFileSync(
-      path.join(opened, longFolder, deepSegment, deepLeaf),
-      'leaf',
-    );
+    fs.mkdirSync(path.join(opened, longFolder), { recursive: true });
+    fs.mkdirSync(path.join(opened, deepSegment), { recursive: true });
+    fs.writeFileSync(path.join(opened, deepSegment, deepLeaf), 'leaf');
     fs.writeFileSync(path.join(opened, shortFile), 'hi');
     fs.writeFileSync(path.join(opened, longFileOne), 'one');
     fs.writeFileSync(path.join(opened, longFileTwo), 'two');
@@ -139,7 +132,10 @@ suite('Cut tooltips', () => {
       path.join(profile, 'settings.user.json'),
       JSON.stringify({
         tooltips: { delayMilliseconds: 0 },
-        tools: { git: { columnWidths: [240, 220] } },
+        tools: {
+          commander: { columns: { extension: 8, size: 12, date: 14 } },
+          git: { columnWidths: [240, 220] },
+        },
       }),
     );
     app = await launchApp(profile);
@@ -198,7 +194,7 @@ suite('Cut tooltips', () => {
       'folder tooltip to show full folder name without brackets',
     );
 
-    const extRow = await lineOf(pane(), 'ext-cut');
+    const extRow = await lineOf(pane(), 'averylongextension');
     assert.ok(extRow.cut.includes('extension'));
     assert.ok(!extRow.cut.includes('name'));
     await hoverLine(page, pane(), { key: extRow.key });
@@ -283,7 +279,7 @@ suite('Cut tooltips', () => {
     };
 
     const rootPath = path.parse(opened).root;
-    const deepPath = path.join(opened, longFolder, deepSegment);
+    const deepPath = path.join(opened, deepSegment);
     const leafPath = path.join(deepPath, deepLeaf);
     try {
       await navigateTo(rootPath);
