@@ -230,6 +230,7 @@ export function ShortcutsPopup() {
   const pending = useRef<string>(undefined);
   const scrolling = useShell((state) => state.scrolling);
   const captureShortcut = useShell((state) => state.captureShortcut);
+  const sizerShortcut = useShell((state) => state.sizerShortcut);
   useWholeRows(pane, paneRows, scrolling);
   useDismiss(popup, onClose, { byKeyOnly: true });
   const dialog = useModalDialog(popup);
@@ -239,8 +240,17 @@ export function ShortcutsPopup() {
   }, []);
   const filter = useMemo(() => searchFilter(query, options), [query, options]);
   const entries = useMemo(
-    () => shownEntries(shortcutEntriesFor(captureShortcut), filter),
-    [captureShortcut, filter],
+    () =>
+      shownEntries(
+        shortcutEntriesFor(
+          captureShortcut,
+          undefined,
+          undefined,
+          sizerShortcut,
+        ),
+        filter,
+      ),
+    [captureShortcut, sizerShortcut, filter],
   );
   const entry = entries.find((each) => each.id === open);
   const firstKey = entry?.groups.find((group) => group.rows.length > 0)?.key;

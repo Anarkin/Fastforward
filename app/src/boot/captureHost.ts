@@ -3,7 +3,6 @@ import {
   app,
   BrowserWindow,
   desktopCapturer,
-  globalShortcut,
   ipcMain,
   nativeImage,
   screen,
@@ -14,21 +13,16 @@ import {
   type WebContents,
 } from 'electron';
 import { saveFile, type ReplaceFile } from '../lib/main/fileSaving';
+import type { GlobalHotkey } from '../lib/main/globalHotkey';
 import type { Log } from '../lib/main/log';
-import { unpackedKoffi } from '../lib/main/unpacked';
 import { strings } from '../lib/shared/strings';
 import type { Box } from '../lib/shared/geometry';
 import type { UserSettings } from '../shell/main/userSettings';
-import { electronHotkey } from '../tools/capture/main/electronHotkey';
 import {
   CaptureTool,
   type OpenedOverlay,
   type OverlayHandlers,
 } from '../tools/capture/main/tool';
-import {
-  windowsHotkey,
-  type GlobalHotkey,
-} from '../tools/capture/main/windowsHotkey';
 import { mappedPhysicalCrop } from '../tools/capture/shared/geometry';
 import {
   overlayToHostDecoder,
@@ -40,6 +34,7 @@ import type { AppWindows } from './appWindows';
 import { captureOverlayPage, isCaptureOverlayPage } from './files';
 import { CaptureOverlayExclusion } from './captureExclusion';
 import { writeClipboardImage } from './clipboardImage';
+import { globalHotkeyHub } from './globalHotkeys';
 import type { QuitGuard } from './quitGuard';
 import { showAgain } from './showAgain';
 import { userSaveFolder } from './userSaveFolder';
@@ -53,10 +48,7 @@ function defaultHotkeyFor(
   platform: NodeJS.Platform,
   dist: string,
 ): GlobalHotkey | undefined {
-  if (platform === 'win32') {
-    return windowsHotkey(dist, unpackedKoffi());
-  }
-  return electronHotkey(globalShortcut, platform);
+  return globalHotkeyHub(platform, dist)?.slot();
 }
 
 interface ReusableOverlay {
@@ -97,6 +89,7 @@ export function captureToolOf({
   windows,
   paintTool,
   quitGuard,
+  hotkey,
   platform = process.platform,
   hotkeyFor = defaultHotkeyFor,
 }: {
@@ -106,6 +99,7 @@ export function captureToolOf({
   readonly windows: AppWindows;
   readonly paintTool: Pick<PaintTool, 'openCapture'>;
   readonly quitGuard: QuitGuard;
+  readonly hotkey?: GlobalHotkey;
   readonly platform?: NodeJS.Platform;
   readonly hotkeyFor?: (
     platform: NodeJS.Platform,
@@ -701,7 +695,7 @@ export function captureToolOf({
 
   const tool = new CaptureTool({
     settings: () => userSettings.settings.tools.capture,
-    hotkey: hotkeyFor(platform, dist),
+    hotkey: hotkey ?? hotkeyFor(platform, dist),
     defaultShortcut: userSettings.defaults.tools.capture.shortcut,
     onReloadSettings: destroyIdleOverlay,
     onQuit: () => {

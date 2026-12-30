@@ -169,6 +169,7 @@ suite('Theme', () => {
       tools: {
         awake: { ...tools.awake, ...colorless },
         capture: { ...tools.capture, ...colorless },
+        sizer: { ...tools.sizer, ...colorless },
         terminal: {
           ...tools.terminal,
           colors: {

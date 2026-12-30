@@ -527,6 +527,7 @@ suite('Lessons from past mistakes', () => {
       ...folders.flatMap((folder) => filesIn(folder)).map(textOf),
       textOf('shell/page/index.html'),
       textOf('tools/capture/page/overlay.html'),
+      textOf('tools/sizer/page/overlay.html'),
     ].join('\n');
     const said = (name: string) =>
       new RegExp(String.raw`(?<![\w-])${name}(?![\w-])`).test(named) ||

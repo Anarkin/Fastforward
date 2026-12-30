@@ -21,6 +21,7 @@ const defaults = defaultSettings();
 const otherTexts = new Map([
   ['saveFolder', '~/other'],
   ['tools.capture.shortcut', 'Ctrl+K'],
+  ['tools.sizer.shortcut', 'Ctrl+Shift+K'],
 ]);
 
 const changed = (path: string, value: unknown): Settings => {
@@ -133,6 +134,9 @@ suite('Applying changed settings', () => {
       'theme',
       'saveFolder',
       'tools.awake.enabled',
+      'tools.sizer.showSizeOnResize',
+      'tools.sizer.unit',
+      'tools.sizer.sizes',
       'tools.terminal.shell',
       'tools.terminal.shellArgs',
       'tools.commander.thumbnailCacheMegabytes',
@@ -144,6 +148,7 @@ suite('Applying changed settings', () => {
     const others: Readonly<Record<string, unknown>> = {
       dateFormat: 'DD',
       'tools.capture.shortcut': 'Ctrl+Shift+F9',
+      'tools.sizer.shortcut': 'Ctrl+Shift+F10',
       'tools.commander.bookmarks': [resolve('work')],
       'tools.commander.renamePresets': [{ name: 'a', template: 'b' }],
       'tools.commander.imagePresets': [{ name: 'a' }],

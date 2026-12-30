@@ -209,6 +209,10 @@ suite('App commander', () => {
       .waitFor();
     await commanderPage.keyboard.press('ArrowDown');
     await commanderPage
+      .locator('.shortcuts-tool.open', { hasText: 'Sizer' })
+      .waitFor();
+    await commanderPage.keyboard.press('ArrowDown');
+    await commanderPage
       .locator('.shortcuts-tool.open', { hasText: 'Terminal' })
       .waitFor();
     await waitFor(

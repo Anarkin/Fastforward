@@ -19,6 +19,7 @@ import { gitKeymap } from '../tools/git/page/keymap';
 import { httpKeymap } from '../tools/http/page/keymap';
 import { paintKeymap } from '../tools/paint/page/keymap';
 import { settingsKeymap } from '../tools/settings/page/keymap';
+import { sizerKeymap } from '../tools/sizer/page/keymap';
 import { terminalKeymap } from '../tools/terminal/page/keymap';
 import { viewerKeymap } from '../tools/viewer/page/keymap';
 
@@ -62,6 +63,7 @@ const keymaps: Readonly<
   httpKeymap,
   paintKeymap,
   settingsKeymap,
+  sizerKeymap,
 };
 
 const named = Object.entries(keymaps).flatMap(([map, bindings]) =>
@@ -271,6 +273,9 @@ const keysAlone: readonly string[] = [
   'settingsKeymap.commit',
   'settingsKeymap.find',
   'settingsKeymap.revert',
+  'sizerKeymap.cancel',
+  'sizerKeymap.open',
+  'sizerKeymap.pickPreset',
   'keymap.close',
   'keymap.dialogButton',
   'keymap.dialogFocus',

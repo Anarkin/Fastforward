@@ -536,6 +536,9 @@ export const strings = {
     openCaptureInPaint: 'Open the selected area in Paint',
     recordCaptureVideo: 'Record a video of the selected area',
     cancelCapture: 'Stop selecting an area',
+    openSizer: 'Open or close window sizer',
+    pickSizerPreset: 'Resize window to numbered preset',
+    closeSizer: 'Close window sizer',
     closeCanvas: 'Close the canvas, once nothing is selected or typed in',
     followLink: 'Follow a link of a Markdown preview',
     closeCompare: 'Close the files being compared',
@@ -611,6 +614,7 @@ export const strings = {
     settings: 'Settings',
     awake: 'Awake',
     capture: 'Capture',
+    sizer: 'Sizer',
     everywhere: 'General',
     groups: {
       Tabs: 'Tabs',
@@ -640,6 +644,7 @@ export const strings = {
       Creating: 'Creating',
       Requests: 'Requests',
       Capturing: 'Capturing',
+      Sizing: 'Sizing',
     },
   },
   keys: {
@@ -2921,6 +2926,8 @@ export const strings = {
       sentence`${named(name)} should be a color, as ${named('#3b82f6')} or ${named('rgb(59 130 246)')}`,
     shouldBeShortcut: (name: string) =>
       sentence`${named(name)} should be a shortcut, as ${named('Ctrl+Shift+S')}`,
+    shouldBeWindowSize: (name: string, min: number, max: number) =>
+      sentence`${named(name)} should be width×height between ${String(min)} and ${String(max)}, as ${named('1280x720')}`,
     fileColorTwice: (extension: string, first: number, again: number) =>
       sentence`${named(`tools.commander.fileColors[${again}]`)} lists ${named(extension)}, which ${named(`tools.commander.fileColors[${first}]`)} lists already, so the earlier one colors it`,
     fileColorLanguagesTwice: (first: number, again: number) =>
@@ -3216,6 +3223,9 @@ export const strings = {
     awakeNudgeFailed: 'Keeping the computer awake failed to post mouse input',
     captureShortcutFailed: (shortcut: string) =>
       `Registering the capture shortcut ${shortcut} failed`,
+    sizerShortcutFailed: (shortcut: string) =>
+      `Registering the sizer shortcut ${shortcut} failed`,
+    sizerFailed: (reason: string) => `Resizing the window failed: ${reason}`,
     captureFailed: (reason: string) => `Capturing the screen failed: ${reason}`,
     recordingNotSaved: (
       file: string,
@@ -3348,6 +3358,43 @@ export const strings = {
   },
   awake: {
     needsAccessibility: `${brand.name} needs Accessibility permission in System Settings to keep the computer awake. After an update, remove and add it again if it is already checked.`,
+  },
+  sizer: {
+    title: 'Sizer',
+    emptyPresets: 'No sizes configured in settings.',
+    dimensionsUnscaled: (width: number, height: number) =>
+      `${width} × ${height} px`,
+    dimensionsDual: (
+      physicalWidth: number,
+      physicalHeight: number,
+      logicalWidth: number,
+      logicalHeight: number,
+      scalePercent: number,
+    ) =>
+      `${physicalWidth} × ${physicalHeight} px · ${logicalWidth} × ${logicalHeight} (${scalePercent}%)`,
+    presetWithLogical: (
+      width: number,
+      height: number,
+      logicalWidth: number,
+      logicalHeight: number,
+      scalePercent: number,
+    ) =>
+      `${width} × ${height} · ${logicalWidth} × ${logicalHeight} (${scalePercent}%)`,
+    presetWithPhysical: (
+      width: number,
+      height: number,
+      physicalWidth: number,
+      physicalHeight: number,
+    ) => `${width} × ${height} · ${physicalWidth} × ${physicalHeight} px`,
+    presetExceedsScreen: 'Larger than display',
+    shortcutFailed: (shortcut: string) =>
+      sentence`The sizer shortcut ${named(shortcut)} can't be used, as another app has it or this keyboard can't type it.`,
+    needsAccessibility: `${brand.name} needs Accessibility permission in System Settings to inspect and resize windows. After an update, remove and add it again if it is already checked.`,
+    elevatedWindow:
+      'Administrator windows cannot be resized while running without administrator privileges.',
+    fullScreenWindow: 'Exit full screen before resizing this window.',
+    resizeRefused: 'The window refused the new size.',
+    couldNotResize: (reason: string) => `Couldn't resize the window. ${reason}`,
   },
   http: {
     newRequest: 'New Request',

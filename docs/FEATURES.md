@@ -5,7 +5,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - States: ✅ = Yes, 🟡 = Partial, ❌ = No
 - Format: one bullet per feature under each subgroup, grouped in ✅, 🟡, ❌ order, with an optional limit, gap, or workaround after an em dash (at most 100 characters; tests describe full behavior)
 
-[App](#app) · [Text](#text) · [Awake](#awake) · [Capture](#capture) · [Terminal](#terminal) · [Commander](#commander) · [Git](#git) · [Viewer](#viewer) · [Diff](#diff) · [Editor](#editor) · [Canvas](#canvas) · [HTTP](#http) · [Paint](#paint) · [Settings](#settings)
+[App](#app) · [Text](#text) · [Awake](#awake) · [Capture](#capture) · [Sizer](#sizer) · [Terminal](#terminal) · [Commander](#commander) · [Git](#git) · [Viewer](#viewer) · [Diff](#diff) · [Editor](#editor) · [Canvas](#canvas) · [HTTP](#http) · [Paint](#paint) · [Settings](#settings)
 
 ## App
 
@@ -113,11 +113,20 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 
 ### Screen capture
 
-- ✅ Global shortcut — Configurable in settings (`Ctrl+Í` by default); native layout lookup on Windows
+- ✅ Global shortcut — Configurable in settings (`Ctrl+Í` by default); native layout lookup on Windows and macOS
 - ✅ Select area or screen — Drag for a rectangle, click for the whole screen, Esc or right-click cancels
 - ✅ Capture image — Copies to clipboard (`C`/`Ctrl+C`) or opens in Paint (`E`) as an unsaved PNG
 - ✅ Capture video — Records MP4 (WebM fallback) into `saveFolder` (`V`) until shortcut pressed again
 - ❌ Audio — Silent screen video only
+
+## Sizer
+
+### Window sizing
+
+- ✅ Global shortcut — Configurable in settings (`Ctrl+Shift+Í` by default); native layout lookup on Windows and macOS
+- ✅ Preset sizes — Resizes the active window to configured physical or logical sizes; Windows and macOS only
+- ✅ Live dimensions — Shows physical and DPI-scaled size in the popup and while drag-resizing; Windows and macOS only
+- ❌ Border right-click — Opens by global shortcut rather than a global mouse hook
 
 ## Terminal
 

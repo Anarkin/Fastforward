@@ -134,6 +134,12 @@ const toolSigns = {
       <circle cx="8" cy="8" r="2" />
     </>
   ),
+  sizer: (
+    <>
+      <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
+      <path d="M6 10l4-4M7 6h3v3M9 10H6V7" />
+    </>
+  ),
 };
 
 export function ShieldIcon() {

@@ -739,6 +739,7 @@ export class Shell {
       { type: 'textView', view: storage.textView },
       { type: 'imageView', view: storage.imageView },
       { type: 'captureShortcut', shortcut: storage.captureShortcut },
+      { type: 'sizerShortcut', shortcut: storage.sizerShortcut },
     ];
   }
 

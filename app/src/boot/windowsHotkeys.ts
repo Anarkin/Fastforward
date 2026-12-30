@@ -1,8 +1,9 @@
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import koffi from 'koffi';
-import { appFs } from '../../../lib/main/appFiles';
-import { windowsHotkeyOf } from '../../../lib/shared/keymap';
+import { appFs } from '../lib/main/appFiles';
+import type { GlobalHotkey, GlobalHotkeyHub } from '../lib/main/globalHotkey';
+import { windowsHotkeyOf } from '../lib/shared/keymap';
 import {
   hotkeyAnswerOf,
   hotkeyCloseAskedAt,
@@ -13,12 +14,6 @@ import {
   type HotkeyAsk,
 } from './hotkeyProtocol';
 
-export interface GlobalHotkey {
-  bind(shortcut: string, onPress: () => void): Promise<boolean>;
-  unbind(): Promise<void>;
-  close(): void;
-}
-
 interface RunningHotkey {
   readonly worker: Worker;
   readonly shared: SharedArrayBuffer;
@@ -27,10 +22,10 @@ interface RunningHotkey {
   readonly waiting: Map<number, (ok: boolean) => void>;
 }
 
-export function windowsHotkey(
+export function windowsHotkeyHub(
   folder: string,
   koffiFile: string,
-): GlobalHotkey | undefined {
+): GlobalHotkeyHub | undefined {
   const file = path.join(folder, 'hotkeyWorker.js');
   if (!appFs.existsSync(file)) {
     return undefined;
@@ -43,9 +38,11 @@ export function windowsHotkey(
 
   let running: RunningHotkey | undefined;
   let exiting: Promise<void> | undefined;
-  let listener: (() => void) | undefined;
+  const listeners = new Map<number, () => void>();
+  const openSlots = new Set<number>();
   let generation = 0;
   let nextId = 0;
+  let nextSlot = 0;
 
   const postCode = (shared: SharedArrayBuffer, code: number): void => {
     const threadId = Atomics.load(new Uint32Array(shared), hotkeyThreadIdAt);
@@ -54,10 +51,10 @@ export function windowsHotkey(
     }
   };
 
-  const close = (): void => {
-    process.off('exit', close);
+  const closeWorker = (): void => {
+    process.off('exit', closeWorker);
     generation += 1;
-    listener = undefined;
+    listeners.clear();
     if (running !== undefined) {
       const closing = running;
       const done = closing.exited.finally(() => {
@@ -79,8 +76,8 @@ export function windowsHotkey(
       workerData: { koffi: koffiFile, shared },
     });
     worker.unref();
-    process.off('exit', close);
-    process.once('exit', close);
+    process.off('exit', closeWorker);
+    process.once('exit', closeWorker);
     const waiting = new Map<number, (ok: boolean) => void>();
     const exitDone = Promise.withResolvers<void>();
     const ready = new Promise<boolean>((resolve) => {
@@ -88,7 +85,7 @@ export function windowsHotkey(
         resolve(false);
         if (running?.worker === worker) {
           running = undefined;
-          process.off('exit', close);
+          process.off('exit', closeWorker);
         }
         for (const done of waiting.values()) {
           done(false);
@@ -103,7 +100,7 @@ export function windowsHotkey(
         if (answer.type === 'ready') {
           resolve(true);
         } else if (answer.type === 'pressed') {
-          listener?.();
+          listeners.get(answer.slot)?.();
         } else {
           waiting.get(answer.id)?.(answer.ok);
           waiting.delete(answer.id);
@@ -143,32 +140,66 @@ export function windowsHotkey(
   };
 
   return {
-    bind: async (shortcut, onPress) => {
-      const parsed = windowsHotkeyOf(shortcut);
-      if (parsed === undefined) {
-        listener = undefined;
-        if (running !== undefined) {
-          await sendAsk({ type: 'unbind', id: ++nextId });
-        }
-        return false;
-      }
-      listener = onPress;
-      const ok = await sendAsk({
-        type: 'bind',
-        id: ++nextId,
-        hotkey: parsed,
-      });
-      if (!ok) {
-        listener = undefined;
-      }
-      return ok;
+    slot: (): GlobalHotkey => {
+      const slotId = ++nextSlot;
+      openSlots.add(slotId);
+      let closed = false;
+      let bindSeq = 0;
+      return {
+        bind: async (shortcut, onPress) => {
+          const mine = ++bindSeq;
+          if (closed) {
+            return false;
+          }
+          const parsed = windowsHotkeyOf(shortcut);
+          if (parsed === undefined) {
+            listeners.delete(slotId);
+            if (running !== undefined) {
+              await sendAsk({ type: 'unbind', id: ++nextId, slot: slotId });
+            }
+            return false;
+          }
+          listeners.set(slotId, onPress);
+          const ok = await sendAsk({
+            type: 'bind',
+            id: ++nextId,
+            slot: slotId,
+            hotkey: parsed,
+          });
+          if (!ok || closed) {
+            if (mine === bindSeq) {
+              listeners.delete(slotId);
+            }
+            return false;
+          }
+          return mine === bindSeq;
+        },
+        unbind: async () => {
+          bindSeq += 1;
+          listeners.delete(slotId);
+          if (running !== undefined) {
+            await sendAsk({ type: 'unbind', id: ++nextId, slot: slotId });
+          }
+        },
+        close: () => {
+          if (closed) {
+            return;
+          }
+          closed = true;
+          bindSeq += 1;
+          listeners.delete(slotId);
+          openSlots.delete(slotId);
+          if (openSlots.size === 0) {
+            closeWorker();
+          } else if (running !== undefined) {
+            void sendAsk({ type: 'unbind', id: ++nextId, slot: slotId });
+          }
+        },
+      };
     },
-    unbind: async () => {
-      listener = undefined;
-      if (running !== undefined) {
-        await sendAsk({ type: 'unbind', id: ++nextId });
-      }
+    close: () => {
+      openSlots.clear();
+      closeWorker();
     },
-    close,
   };
 }

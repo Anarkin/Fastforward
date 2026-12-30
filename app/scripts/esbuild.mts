@@ -114,6 +114,10 @@ fs.copyFileSync(
   'src/tools/capture/page/overlay.html',
   `${outdir}/captureOverlay.html`,
 );
+fs.copyFileSync(
+  'src/tools/sizer/page/overlay.html',
+  `${outdir}/sizerOverlay.html`,
+);
 fs.copyFileSync('build/icon.ico', `${outdir}/icon.ico`);
 fs.copyFileSync('build/icons/256x256.png', `${outdir}/icon.png`);
 fs.copyFileSync('src/shell/main/settings.json', `${outdir}/settings.json`);
@@ -159,6 +163,7 @@ if (dev) {
   copyOnChange('src/shell/main', 'settings.json');
   copyOnChange('src/shell/page', 'index.html');
   copyOnChange('src/tools/capture/page', 'overlay.html', 'captureOverlay.html');
+  copyOnChange('src/tools/sizer/page', 'overlay.html', 'sizerOverlay.html');
 } else {
   await Promise.all(contexts.map((ctx) => ctx.rebuild()));
   await Promise.all(contexts.map((ctx) => ctx.dispose()));

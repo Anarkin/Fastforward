@@ -53,8 +53,14 @@
 
 ### Capture
 
-- Registers the Windows global shortcut on a dedicated `koffi` worker thread (`RegisterHotKey` with keyboard-layout lookup so non-ASCII keys resolve to their physical key across active layouts without main-thread message dispatch), falling back to Electron's `globalShortcut` on macOS and Linux.
+- Shares the native global-hotkey hub (`RegisterHotKey` + layout lookup on a dedicated Windows `koffi` worker thread, Carbon `RegisterEventHotKey` + `UCKeyTranslate` layout lookup on macOS, Electron `globalShortcut` fallback on Linux) so non-ASCII bindings like `Ctrl+Í` resolve across active and installed layouts without main-thread message dispatch or macOS Accessibility prompts.
 - Uses a frameless live-transparent overlay (no pre-captured static screenshot) excluded from capture on Windows 10 2004+ (build >= 19041) via Electron's `setContentProtection(true)` verified live against `GetWindowDisplayAffinity` (`WDA_EXCLUDEFROMCAPTURE`, hiding any unexcluded overlays before capture otherwise) with `opacity < 1` (`WS_EX_LAYERED`) so Chromium's occlusion tracker does not blank playing videos behind it; still captures use a Windows GDI `BitBlt` fast path via `koffi` with `desktopCapturer` fallback.
+
+### Sizer
+
+- Background window-resizing tool on Windows and macOS (Linux is excluded because Wayland blocks foreign-window inspection and resizing), sharing the native global-hotkey hub (`Ctrl+Shift+Í` by default) and rendering a reusable sandboxed frameless popup and click-through live resize pill.
+- On Windows, runs `DWMWA_EXTENDED_FRAME_BOUNDS` inspection, invisible-border-compensated `SetWindowPos` resizing, and `SetWinEventHook` (`WINEVENT_OUTOFCONTEXT`) live drag tracking on a dedicated `koffi` worker thread (installing `EVENT_OBJECT_LOCATIONCHANGE` only during active move/size drags).
+- On macOS, inspects and resizes the focused window off the main thread via `AXUIElement` (`koffi`) using Accessibility permission (prompted only on explicit trigger, never at startup) and polls `CGEventSourceButtonState` + focused window bounds during left-mouse drags for the live resize pill.
 
 ### Terminal
 

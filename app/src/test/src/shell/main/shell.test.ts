@@ -402,6 +402,12 @@ suite('Shell with no tab open', () => {
           reloadSettings: () => {},
           quit: () => {},
         },
+        sizer: {
+          attach: () => {},
+          start: () => {},
+          reloadSettings: () => {},
+          quit: () => {},
+        },
       },
     );
     shell.start();
@@ -491,6 +497,12 @@ suite('Shell with no tab open', () => {
           reloadSettings: (reloading) => {
             reloads.push(reloading);
           },
+          quit: () => {},
+        },
+        sizer: {
+          attach: () => {},
+          start: () => {},
+          reloadSettings: () => {},
           quit: () => {},
         },
       },

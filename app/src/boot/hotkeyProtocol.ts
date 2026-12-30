@@ -1,5 +1,5 @@
-import type { WindowsHotkey } from '../../../lib/shared/keymap';
-import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
+import type { WindowsHotkey } from '../lib/shared/keymap';
+import { isRecord, ownPropertyOf } from '../lib/shared/objects';
 
 export const hotkeySharedBytes = 16;
 export const hotkeyCloseAskedAt = 0;
@@ -14,14 +14,15 @@ export type HotkeyAsk =
   | {
       readonly type: 'bind';
       readonly id: number;
+      readonly slot: number;
       readonly hotkey: WindowsHotkey;
     }
-  | { readonly type: 'unbind'; readonly id: number };
+  | { readonly type: 'unbind'; readonly id: number; readonly slot: number };
 
 export type HotkeyAnswer =
   | { readonly type: 'ready' }
   | { readonly type: 'bound'; readonly id: number; readonly ok: boolean }
-  | { readonly type: 'pressed' };
+  | { readonly type: 'pressed'; readonly slot: number };
 
 function windowsHotkeyFrom(value: unknown): WindowsHotkey | undefined {
   if (!isRecord(value)) {
@@ -53,15 +54,18 @@ export function hotkeyAskOf(value: unknown): HotkeyAsk | undefined {
   }
   const kind = ownPropertyOf(value, 'type');
   const id = ownPropertyOf(value, 'id');
-  if (typeof id !== 'number') {
+  const slot = ownPropertyOf(value, 'slot');
+  if (typeof id !== 'number' || typeof slot !== 'number') {
     return undefined;
   }
   if (kind === 'unbind') {
-    return { type: 'unbind', id };
+    return { type: 'unbind', id, slot };
   }
   if (kind === 'bind') {
     const hotkey = windowsHotkeyFrom(ownPropertyOf(value, 'hotkey'));
-    return hotkey === undefined ? undefined : { type: 'bind', id, hotkey };
+    return hotkey === undefined
+      ? undefined
+      : { type: 'bind', id, slot, hotkey };
   }
   return undefined;
 }
@@ -75,7 +79,8 @@ export function hotkeyAnswerOf(value: unknown): HotkeyAnswer | undefined {
     return { type: 'ready' };
   }
   if (kind === 'pressed') {
-    return { type: 'pressed' };
+    const slot = ownPropertyOf(value, 'slot');
+    return typeof slot === 'number' ? { type: 'pressed', slot } : undefined;
   }
   if (kind === 'bound') {
     const id = ownPropertyOf(value, 'id');

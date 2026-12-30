@@ -1,0 +1,68 @@
+html.sizer-overlay,
+html.sizer-overlay body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+}
+
+.sizer-root {
+  display: inline-block;
+}
+
+.sizer-root-pill {
+  pointer-events: none;
+}
+
+.sizer-measure {
+  display: inline-block;
+}
+
+.menu.context-menu.sizer-popup {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 240px;
+  max-width: 440px;
+  box-shadow: none;
+}
+
+.sizer-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 10px 6px;
+}
+
+.sizer-target-title {
+  color: var(--muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 380px;
+}
+
+.sizer-current {
+  white-space: nowrap;
+}
+
+.sizer-empty {
+  padding: 6px 10px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.card.tip.sizer-pill {
+  position: static;
+  width: max-content;
+  visibility: visible;
+  pointer-events: none;
+}
+
+.card.tip.sizer-pill .card-message {
+  flex: none;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}

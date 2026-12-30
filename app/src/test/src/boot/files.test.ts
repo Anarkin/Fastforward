@@ -6,7 +6,9 @@ import {
   captureOverlayPage,
   isAppPage,
   isCaptureOverlayPage,
+  isSizerOverlayPage,
   privilegedAppScheme,
+  sizerOverlayPage,
   startsAppPage,
   windowPage,
 } from '../../../boot/files';
@@ -114,6 +116,23 @@ suite('App files', () => {
       '',
     ]) {
       assert.ok(!isCaptureOverlayPage(url), url);
+    }
+  });
+
+  test('recognizes only the sizer overlay page URL and never confuses it with the main app or capture overlay pages', () => {
+    assert.strictEqual(sizerOverlayPage, 'app://app/sizerOverlay.html');
+    assert.ok(isSizerOverlayPage(sizerOverlayPage));
+    assert.ok(!isAppPage(sizerOverlayPage));
+    assert.ok(!isCaptureOverlayPage(sizerOverlayPage));
+    for (const url of [
+      'app://app/index.html',
+      'app://app/captureOverlay.html',
+      'app://app/sizerOverlay.html?x=1',
+      'app://app.evil/sizerOverlay.html',
+      'https://app/sizerOverlay.html',
+      '',
+    ]) {
+      assert.ok(!isSizerOverlayPage(url), url);
     }
   });
 

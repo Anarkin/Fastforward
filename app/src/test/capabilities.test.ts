@@ -269,8 +269,12 @@ suite('Capabilities', () => {
     );
   });
 
-  test('opens windows only in browserWindow and captureHost, each sandboxed with contextIsolation, nodeIntegration off and window-open denied, and isolates display-capture permissions to the capture session partition so main windows stay locked down', () => {
-    const windowMakers = ['boot/browserWindow.ts', 'boot/captureHost.ts'];
+  test('opens windows only in browserWindow, captureHost and sizerHost, each sandboxed with contextIsolation, nodeIntegration off and window-open denied, and isolates display-capture permissions to the capture session partition so main windows stay locked down', () => {
+    const windowMakers = [
+      'boot/browserWindow.ts',
+      'boot/captureHost.ts',
+      'boot/sizerHost.ts',
+    ];
     heldBy(/\bnew BrowserWindow\(/, windowMakers);
     for (const file of windowMakers) {
       const text = read(file);
@@ -288,11 +292,12 @@ suite('Capabilities', () => {
       );
     }
     assert.match(read('boot/browserWindow.ts'), /\blockDown\(/);
-    heldBy(/fromPartition\(/, ['boot/captureHost.ts']);
+    heldBy(/fromPartition\(/, ['boot/captureHost.ts', 'boot/sizerHost.ts']);
     heldBy(/setDisplayMediaRequestHandler\(/, ['boot/captureHost.ts']);
     heldBy(/setPermission(?:Request|Check)Handler\(/, [
       'boot/captureHost.ts',
       'boot/lockDown.ts',
+      'boot/sizerHost.ts',
     ]);
     heldBy(/\bwindow\.open\(/, ['tools/canvas/page/links.ts']);
   });
@@ -309,11 +314,12 @@ suite('Capabilities', () => {
 
   test('runs Windows message loops, COM/OLE initialization, global hotkeys and shell menus only on dedicated worker threads unreachable from main and invokes window moves, synthetic input and Windows directory reads asynchronously off the main thread, because main-thread koffi runs on its own stack where V8 aborts on any JS exception', () => {
     const workerOnlyNative = [
-      'tools/capture/main/hotkeyWorker.ts',
+      'boot/hotkeyWorker.ts',
       'tools/commander/main/shellMenuWorker.ts',
       'tools/commander/main/windowsCloudFilesIn.ts',
       'tools/commander/main/windowsComIn.ts',
       'tools/commander/main/windowsShellMenu.ts',
+      'tools/sizer/main/windowsWorker.ts',
     ];
     heldBy(
       /\b(?:CoInitialize(?:Ex)?|OleInitialize|GetMessageW|PeekMessageW|DispatchMessageW|RegisterHotKey|TrackPopupMenuEx)\b/,
@@ -338,7 +344,10 @@ suite('Capabilities', () => {
       ),
       [],
     );
-    heldBy(/\bSetWindowPos\(/, ['boot/windowsPixels.ts']);
+    heldBy(/\bSetWindowPos\(/, [
+      'boot/windowsPixels.ts',
+      'tools/sizer/main/windowsWorker.ts',
+    ]);
     heldBy(/\bSendInput\(/, ['tools/awake/main/windows.ts']);
     heldBy(/\bCGEventPost\(/, ['tools/awake/main/mac.ts']);
     const asyncMainCalls = [

@@ -221,6 +221,7 @@ export type ToWebview =
   | { readonly type: 'textView'; readonly view: TextView }
   | { readonly type: 'imageView'; readonly view: ImageView }
   | { readonly type: 'captureShortcut'; readonly shortcut: string }
+  | { readonly type: 'sizerShortcut'; readonly shortcut: string }
   | { readonly type: 'update'; readonly status: UpdateStatus }
   | ({ readonly type: 'about' } & AboutInfo)
   | { readonly type: 'terminalCommand'; readonly installable: boolean }

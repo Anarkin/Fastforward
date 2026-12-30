@@ -67,6 +67,27 @@
         "dark": { "icon": "#ff6b6b" }
       }
     },
+    "sizer": {
+      "enabled": true,
+      "shortcut": "Ctrl+Shift+Í",
+      "showSizeOnResize": true,
+      "unit": "physical",
+      "sizes": [
+        "800x600",
+        "1024x768",
+        "1280x720",
+        "1280x960",
+        "1440x900",
+        "1600x900",
+        "1920x1080",
+        "1920x1200",
+        "2560x1440"
+      ],
+      "colors": {
+        "light": { "icon": "#1971c2" },
+        "dark": { "icon": "#4dabf7" }
+      }
+    },
     "terminal": {
       "shell": "",
       "shellArgs": [],

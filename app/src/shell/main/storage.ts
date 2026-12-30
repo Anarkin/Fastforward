@@ -363,6 +363,11 @@ export class Storage {
     return enabled ? (normalizedShortcut(shortcut) ?? '') : '';
   }
 
+  get sizerShortcut(): string {
+    const { enabled, shortcut } = this.settings.tools.sizer;
+    return enabled ? (normalizedShortcut(shortcut) ?? '') : '';
+  }
+
   async setImageView(view: ImageView): Promise<void> {
     if (view.realSize !== this.imageView.realSize) {
       await this.userSettings.setIn('viewer', 'realSize', view.realSize);

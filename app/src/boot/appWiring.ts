@@ -20,6 +20,8 @@ import type { AppWindows } from './appWindows';
 import { awakeToolOf, type AwakeSystem } from './awakeHost';
 import { canvasToolOf } from './canvasHost';
 import { captureToolOf } from './captureHost';
+import { globalHotkeyHub } from './globalHotkeys';
+import { sizerToolOf } from './sizerHost';
 import { commanderToolOf } from './commanderHost';
 import { diffToolOf } from './diffHost';
 import { editorToolOf } from './editorHost';
@@ -200,6 +202,7 @@ export function buildAppTools({
     patterns,
     viewedFiles,
   });
+  const hotkeys = globalHotkeyHub(process.platform, dist);
   const awakeTool = awakeToolOf({
     log,
     userSettings,
@@ -212,6 +215,15 @@ export function buildAppTools({
     windows,
     paintTool,
     quitGuard,
+    ...(hotkeys !== undefined && { hotkey: hotkeys.slot() }),
+  });
+  const sizerTool = sizerToolOf({
+    log,
+    dist,
+    userSettings,
+    windows,
+    system: awakeSystem,
+    ...(hotkeys !== undefined && { hotkeyHub: hotkeys }),
   });
   const settingsTool = settingsToolOf({ userSettings, appliedSettings });
   const view = new Shell(
@@ -230,7 +242,7 @@ export function buildAppTools({
       diff: diffTool,
       settings: settingsTool,
     },
-    { awake: awakeTool, capture: captureTool },
+    { awake: awakeTool, capture: captureTool, sizer: sizerTool },
   );
   return {
     shell: view,

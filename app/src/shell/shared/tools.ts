@@ -93,6 +93,12 @@ import type {
 } from '../../tools/settings/shared/protocol';
 import type { AwakeSettings } from '../../tools/awake/shared/settings';
 import type { CaptureSettings } from '../../tools/capture/shared/settings';
+import {
+  normalizeSizePreset,
+  sizerSizeBounds,
+  sizerUnits,
+  type SizerSettings,
+} from '../../tools/sizer/shared/settings';
 import type {
   ViewerToHost,
   ViewerToWebview,
@@ -122,7 +128,7 @@ export const tools = [
 
 export type ToolId = (typeof tools)[number];
 
-export const backgroundTools = ['awake', 'capture'] as const;
+export const backgroundTools = ['awake', 'capture', 'sizer'] as const;
 
 export type BackgroundToolId = (typeof backgroundTools)[number];
 
@@ -241,6 +247,7 @@ interface Themed {
 interface SettingsOfTools {
   readonly awake: AwakeSettings;
   readonly capture: CaptureSettings;
+  readonly sizer: SizerSettings;
   readonly terminal: TerminalSettings;
   readonly commander: CommanderSettings;
   readonly git: GitSettings;
@@ -283,6 +290,7 @@ type ToolSettingPath = `tools.${SettingPath<ToolSettings>}`;
 
 export const toolSettingChoices: ReadonlyMap<string, readonly string[]> =
   new Map<string, readonly string[]>([
+    ['tools.sizer.unit', sizerUnits],
     ['tools.diff.diffLayout', diffLayouts],
     ['tools.editor.endOfLine', editorEndings],
     ['tools.editor.files[].endOfLine', editorEndings],
@@ -293,6 +301,7 @@ export const toolSettingChoices: ReadonlyMap<string, readonly string[]> =
   ] satisfies readonly (readonly [ToolSettingPath, readonly string[]])[]);
 
 export const toolSettingListKinds: ReadonlyMap<string, 'string'> = new Map([
+  ['tools.sizer.sizes', 'string'],
   ['tools.terminal.shellArgs', 'string'],
   ['tools.commander.bookmarks', 'string'],
 ] satisfies readonly (readonly [ToolSettingPath, 'string'])[]);
@@ -405,7 +414,7 @@ function parseImagePresets(
     : { ok: true, value: normalized };
 }
 
-function parseCaptureShortcut(
+function parseShortcutSetting(
   value: unknown,
   name: string,
 ): ToolSettingParseResult {
@@ -415,6 +424,34 @@ function parseCaptureShortcut(
   return value.trim() === '' || normalizedShortcut(value) !== undefined
     ? { ok: true, value }
     : { ok: false, problems: [strings.settings.shouldBeShortcut(name)] };
+}
+
+function parseSizerSizes(value: unknown, name: string): ToolSettingParseResult {
+  if (!Array.isArray(value)) {
+    return {
+      ok: false,
+      problems: [strings.settings.shouldBeListOf.string(name)],
+    };
+  }
+  const normalized: string[] = [];
+  const problems: Sentence[] = [];
+  const [min, max] = sizerSizeBounds;
+  for (const [index, item] of value.entries()) {
+    const itemName = `${name}[${index}]`;
+    if (typeof item !== 'string') {
+      problems.push(strings.settings.shouldBe.string(itemName));
+      continue;
+    }
+    const parsed = normalizeSizePreset(item);
+    if (parsed === undefined) {
+      problems.push(strings.settings.shouldBeWindowSize(itemName, min, max));
+    } else {
+      normalized.push(parsed);
+    }
+  }
+  return problems.length > 0
+    ? { ok: false, problems }
+    : { ok: true, value: normalized };
 }
 
 function parseGitColumnWidths(
@@ -441,7 +478,9 @@ export const toolSettingParsers: ReadonlyMap<string, ToolSettingParser> =
     ['tools.commander.renamePresets', { parse: parseRenamePresets }],
     ['tools.commander.imagePresets', { parse: parseImagePresets }],
     ['tools.git.columnWidths', { parse: parseGitColumnWidths }],
-    ['tools.capture.shortcut', { parse: parseCaptureShortcut }],
+    ['tools.capture.shortcut', { parse: parseShortcutSetting }],
+    ['tools.sizer.shortcut', { parse: parseShortcutSetting }],
+    ['tools.sizer.sizes', { parse: parseSizerSizes }],
   ] satisfies readonly (readonly [ToolSettingPath, ToolSettingParser])[]);
 
 const bounded = ([min, max]: readonly [number, number]): Schema<number> =>
@@ -545,6 +584,17 @@ export function toolSettingsSchema(
       awake: record({ enabled: flag(), colors }, { strict: true }),
       capture: record(
         { enabled: flag(), shortcut: text(), colors },
+        { strict: true },
+      ),
+      sizer: record(
+        {
+          enabled: flag(),
+          shortcut: text(),
+          showSizeOnResize: flag(),
+          unit: oneOf(sizerUnits),
+          sizes: stringList,
+          colors,
+        },
         { strict: true },
       ),
       terminal: record(

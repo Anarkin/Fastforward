@@ -19,9 +19,10 @@ const oneLine = [
   '.setting-swatch',
   '.setting-expand',
   '.setting-field-name',
+  '.setting-item',
 ];
 
-const wholeLines = '.setting-row:not(:has(.setting-fields))';
+const wholeLines = '.setting-row:not(:has(.setting-fields, .setting-items))';
 
 suite('App settings tool', () => {
   let folder: string;

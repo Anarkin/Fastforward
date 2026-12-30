@@ -16,6 +16,7 @@ const stylesheets = [
   'tools/diff/page',
   'tools/canvas/page',
   'tools/capture/page',
+  'tools/sizer/page',
   'tools/http/page',
   'tools/paint/page',
   'tools/settings/page',

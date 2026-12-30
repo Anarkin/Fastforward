@@ -4,10 +4,10 @@ import {
   workerData,
   type MessagePort,
 } from 'node:worker_threads';
-import { definitionsIn, type Koffi } from '../../../lib/main/koffiDefinitions';
-import { loadKoffi } from '../../../lib/main/unpacked';
-import type { WindowsHotkey } from '../../../lib/shared/keymap';
-import { ownPropertyOf } from '../../../lib/shared/objects';
+import { definitionsIn, type Koffi } from '../lib/main/koffiDefinitions';
+import { loadKoffi } from '../lib/main/unpacked';
+import type { WindowsHotkey } from '../lib/shared/keymap';
+import { ownPropertyOf } from '../lib/shared/objects';
 import {
   orderedLayouts,
   resolveWindowsHotkey,
@@ -25,7 +25,6 @@ import {
   type HotkeyAnswer,
 } from './hotkeyProtocol';
 
-const registeredId = 1;
 const toUnicodeKeepDeadKeyState = 0x04;
 const maxInstalledLayouts = 64;
 
@@ -104,7 +103,7 @@ function runWorker(
   const emptyKeyState = new Uint8Array(256);
   const unicodeBuffer = new Uint16Array(8);
 
-  let registered = false;
+  const registeredSlots = new Set<number>();
   const closing = () => Atomics.load(flags, hotkeyCloseAskedAt) !== 0;
 
   const candidateLayouts = (): bigint[] => {
@@ -161,11 +160,17 @@ function runWorker(
         Number(vkKeyScanEx(character, layout)),
     });
 
-  const unbindCurrent = (): void => {
-    if (registered) {
-      unregisterHotKey(null, registeredId);
-      registered = false;
+  const unbindSlot = (slot: number): void => {
+    if (registeredSlots.delete(slot)) {
+      unregisterHotKey(null, slot);
     }
+  };
+
+  const unbindAll = (): void => {
+    for (const slot of registeredSlots) {
+      unregisterHotKey(null, slot);
+    }
+    registeredSlots.clear();
   };
 
   const drain = (): void => {
@@ -178,7 +183,7 @@ function runWorker(
       if (ask === undefined) {
         continue;
       }
-      unbindCurrent();
+      unbindSlot(ask.slot);
       if (ask.type === 'unbind') {
         send(port, { type: 'bound', id: ask.id, ok: true });
         continue;
@@ -192,12 +197,14 @@ function runWorker(
         Number(
           registerHotKey(
             null,
-            registeredId,
+            ask.slot,
             resolved.modifiers | winModNoRepeat,
             resolved.vk,
           ),
         ) !== 0;
-      registered = ok;
+      if (ok) {
+        registeredSlots.add(ask.slot);
+      }
       send(port, { type: 'bound', id: ask.id, ok });
     }
   };
@@ -219,14 +226,17 @@ function runWorker(
         break;
       }
       if (code === wmHotkeyCode) {
-        send(port, { type: 'pressed' });
+        const slot = Number(ownPropertyOf(msg, 'wParam'));
+        if (Number.isInteger(slot) && slot > 0) {
+          send(port, { type: 'pressed', slot });
+        }
       } else if (code === hotkeyWakeCode) {
         drain();
       }
     }
   } finally {
     Atomics.store(threads, hotkeyThreadIdAt, 0);
-    unbindCurrent();
+    unbindAll();
   }
 }
 

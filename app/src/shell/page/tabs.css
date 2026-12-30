@@ -310,6 +310,10 @@
   color: var(--color-capture-icon);
 }
 
+.tool-sizer {
+  color: var(--color-sizer-icon);
+}
+
 .tabs .tab-unsaved {
   flex: none;
   margin-left: calc(-1 * var(--space));

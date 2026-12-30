@@ -7,6 +7,7 @@ export interface WindowPixels {
   sizeTo(window: BrowserWindow, size: Size): Promise<void>;
   sizeClientTo(window: BrowserWindow, pixels: Size): Promise<void>;
   coverDisplay(window: BrowserWindow, display: Display): Promise<Box>;
+  placeBox(window: BrowserWindow, box: Box): Promise<void>;
   clientScreenBox(window: BrowserWindow): Box | undefined;
 }
 
@@ -75,6 +76,26 @@ const byElectron: WindowPixels = {
       width: Math.max(1, Math.round(bounds.width * scaleFactor)),
       height: Math.max(1, Math.round(bounds.height * scaleFactor)),
     });
+  },
+  placeBox: (window, box) => {
+    if (!window.isDestroyed()) {
+      const wasResizable = window.isResizable();
+      if (!wasResizable) {
+        window.setResizable(true);
+      }
+      window.setMinimumSize(1, 1);
+      window.setMaximumSize(100_000, 100_000);
+      window.setBounds({
+        x: Math.round(box.left),
+        y: Math.round(box.top),
+        width: Math.max(1, Math.round(box.width)),
+        height: Math.max(1, Math.round(box.height)),
+      });
+      if (!wasResizable) {
+        window.setResizable(false);
+      }
+    }
+    return Promise.resolve();
   },
   clientScreenBox: (window) => {
     if (window.isDestroyed()) {

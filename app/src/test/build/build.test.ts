@@ -275,6 +275,7 @@ suite('Release build', { timeout: 30_000 }, () => {
       'dist/shellMenuWorker.js',
       'dist/windowsComWorker.js',
       'dist/hotkeyWorker.js',
+      'dist/resizeWatchWorker.js',
     ]) {
       const worker = outputs[file];
       assert.ok(worker, file);

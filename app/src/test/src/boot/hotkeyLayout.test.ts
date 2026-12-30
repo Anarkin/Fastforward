@@ -4,11 +4,11 @@ import {
   winModControl,
   winModShift,
   windowsHotkeyOf,
-} from '../../../../../lib/shared/keymap';
+} from '../../../lib/shared/keymap';
 import {
   orderedLayouts,
   resolveWindowsHotkey,
-} from '../../../../../tools/capture/main/hotkeyLayout';
+} from '../../../boot/hotkeyLayout';
 
 const hungarianLayout = 0x040e0409n;
 const englishLayout = 0x04090409n;
@@ -29,20 +29,25 @@ suite('Windows hotkey layout resolution', () => {
     );
   });
 
-  test('resolves Hungarian Ctrl+Í to physical VK_OEM_102 (0xE2) even when VkKeyScanExW reports AltGr+J (0x064A) first', () => {
-    const parsed = windowsHotkeyOf('Ctrl+Í');
-    assert.ok(parsed);
-    const resolved = resolveWindowsHotkey(parsed, {
-      layouts: [hungarianLayout],
-      unshiftedCharOf: (vk, layout) =>
-        layout === hungarianLayout && vk === vkOem102 ? iAcute : undefined,
-      scanCharInLayout: (ch, layout) =>
-        layout === hungarianLayout && ch === iAcute ? altGrJScan : -1,
-    });
-    assert.deepStrictEqual(resolved, {
-      modifiers: winModControl,
-      vk: vkOem102,
-    });
+  test('resolves Hungarian Ctrl+Í and Ctrl+Shift+Í to physical VK_OEM_102 (0xE2)', () => {
+    for (const [shortcut, expectedMod] of [
+      ['Ctrl+Í', winModControl],
+      ['Ctrl+Shift+Í', winModControl | winModShift],
+    ] as const) {
+      const parsed = windowsHotkeyOf(shortcut);
+      assert.ok(parsed);
+      const resolved = resolveWindowsHotkey(parsed, {
+        layouts: [hungarianLayout],
+        unshiftedCharOf: (vk, layout) =>
+          layout === hungarianLayout && vk === vkOem102 ? iAcute : undefined,
+        scanCharInLayout: (ch, layout) =>
+          layout === hungarianLayout && ch === iAcute ? altGrJScan : -1,
+      });
+      assert.deepStrictEqual(resolved, {
+        modifiers: expectedMod,
+        vk: vkOem102,
+      });
+    }
   });
 
   test('falls back to installed keyboard layouts when the active foreground layout is US English', () => {

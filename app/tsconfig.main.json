@@ -9,6 +9,7 @@
     "src/**/page",
     "src/boot/preload.ts",
     "src/boot/capturePreload.ts",
+    "src/boot/sizerPreload.ts",
     "src/test"
   ]
 }

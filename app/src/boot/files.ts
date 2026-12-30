@@ -15,8 +15,10 @@ export const privilegedAppScheme = {
 const appOrigin = `${appScheme}://app`;
 const appPagePath = '/index.html';
 const capturePagePath = '/captureOverlay.html';
+const sizerPagePath = '/sizerOverlay.html';
 const appPage = `${appOrigin}${appPagePath}`;
 export const captureOverlayPage = `${appOrigin}${capturePagePath}`;
+export const sizerOverlayPage = `${appOrigin}${sizerPagePath}`;
 
 export function isCaptureOverlayPage(url: string): boolean {
   const parsed = URL.parse(url);
@@ -24,6 +26,17 @@ export function isCaptureOverlayPage(url: string): boolean {
     parsed !== null &&
     fromApp(parsed) &&
     parsed.pathname === capturePagePath &&
+    parsed.search === '' &&
+    parsed.hash === ''
+  );
+}
+
+export function isSizerOverlayPage(url: string): boolean {
+  const parsed = URL.parse(url);
+  return (
+    parsed !== null &&
+    fromApp(parsed) &&
+    parsed.pathname === sizerPagePath &&
     parsed.search === '' &&
     parsed.hash === ''
   );

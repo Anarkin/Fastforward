@@ -20,7 +20,10 @@ import {
   type RecordingAccess,
   type SavedRecording,
 } from './recordings';
-import type { GlobalHotkey } from './windowsHotkey';
+import {
+  ShortcutBinding,
+  type GlobalHotkey,
+} from '../../../lib/main/globalHotkey';
 
 const maxRecordingBytes = 512 * 1024 * 1024;
 const defaultStopTimeoutMs = 5_000;
@@ -104,16 +107,39 @@ export class CaptureTool implements BackgroundTool {
   private stopped = false;
   private opening = false;
   private sessionSeq = 0;
-  private bindSeq = 0;
-  private binding = false;
-  private bindChain: Promise<void> = Promise.resolve();
-  private boundKey = '';
-  private warnedShortcut = '';
+  private readonly shortcut: ShortcutBinding;
   private active: ActiveCapture | undefined;
   private readonly inFlightSaves = new Set<Promise<unknown>>();
   private leaving = false;
 
-  constructor(private readonly access: CaptureAccess) {}
+  constructor(private readonly access: CaptureAccess) {
+    this.shortcut = new ShortcutBinding({
+      hotkey: access.hotkey,
+      ...(access.defaultShortcut !== undefined && {
+        defaultShortcut: access.defaultShortcut,
+      }),
+      onTrigger: () => {
+        void this.trigger();
+      },
+      onFailed: (shortcut, suppressNotice, reloading) => {
+        this.access.log.info(strings.log.captureShortcutFailed(shortcut));
+        if (!suppressNotice) {
+          this.shell.notice(
+            {
+              level: 'error',
+              message: strings.capture.shortcutFailed(shortcut),
+            },
+            reloading ? { duringReload: true } : undefined,
+          );
+        }
+      },
+      onUnbound: (reason) => {
+        if (reason === 'empty' || this.active?.kind === 'recording') {
+          this.shortcutGone();
+        }
+      },
+    });
+  }
 
   attach(shell: BackgroundShellAccess): void {
     this.shell = shell;
@@ -137,10 +163,9 @@ export class CaptureTool implements BackgroundTool {
 
   quit(): void {
     this.stopped = true;
-    this.bindSeq += 1;
     this.closeActive();
     this.access.onQuit?.();
-    this.access.hotkey?.close();
+    this.shortcut.close();
   }
 
   closeActive(): void {
@@ -572,68 +597,7 @@ export class CaptureTool implements BackgroundTool {
   }
 
   private syncShortcut(reloading = false): Promise<void> {
-    const { hotkey } = this.access;
-    if (hotkey === undefined) {
-      return Promise.resolve();
-    }
     const { enabled, shortcut } = this.access.settings();
-    const trimmed = enabled ? shortcut.trim() : '';
-    if (!this.binding && trimmed === this.boundKey) {
-      return Promise.resolve();
-    }
-    const seq = ++this.bindSeq;
-    this.binding = true;
-    if (trimmed === '') {
-      this.shortcutGone();
-    }
-    const run = this.bindChain.then(async () => {
-      if (this.bindSeq !== seq || this.stopped) {
-        return;
-      }
-      try {
-        if (trimmed === '') {
-          await hotkey.unbind();
-          if (this.bindSeq === seq && !this.stopped) {
-            this.boundKey = '';
-            this.warnedShortcut = '';
-          }
-          return;
-        }
-        const ok = await hotkey.bind(trimmed, () => {
-          void this.trigger();
-        });
-        if (this.bindSeq !== seq || this.stopped) {
-          return;
-        }
-        if (ok) {
-          this.boundKey = trimmed;
-          this.warnedShortcut = '';
-        } else {
-          this.boundKey = '';
-          if (this.warnedShortcut !== trimmed) {
-            this.warnedShortcut = trimmed;
-            this.access.log.info(strings.log.captureShortcutFailed(trimmed));
-            if (trimmed !== this.access.defaultShortcut) {
-              this.shell.notice(
-                {
-                  level: 'error',
-                  message: strings.capture.shortcutFailed(trimmed),
-                },
-                reloading ? { duringReload: true } : undefined,
-              );
-            }
-          }
-          if (this.active?.kind === 'recording') {
-            this.shortcutGone();
-          }
-        }
-      } finally {
-        if (this.bindSeq === seq) {
-          this.binding = false;
-        }
-      }
-    });
-    this.bindChain = run.catch(() => undefined);
-    return run;
+    return this.shortcut.sync(enabled, shortcut, reloading);
   }
 }

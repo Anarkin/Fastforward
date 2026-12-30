@@ -21,7 +21,7 @@ suite('Tools', () => {
       'paint',
       'settings',
     ]);
-    assert.deepStrictEqual(backgroundTools, ['awake', 'capture']);
+    assert.deepStrictEqual(backgroundTools, ['awake', 'capture', 'sizer']);
     assert.deepStrictEqual(toolOrder, [...backgroundTools, ...tools]);
   });
 

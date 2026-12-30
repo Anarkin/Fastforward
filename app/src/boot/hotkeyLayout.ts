@@ -1,4 +1,4 @@
-import { winModShift, type WindowsHotkey } from '../../../lib/shared/keymap';
+import { winModShift, type WindowsHotkey } from '../lib/shared/keymap';
 
 export interface ResolvedWindowsHotkey {
   readonly modifiers: number;

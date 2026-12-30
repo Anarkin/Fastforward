@@ -50,7 +50,7 @@ suite('Paths of the settings', () => {
     );
     assert.deepStrictEqual(
       sections.filter((section) => partOf(section) === 'background'),
-      ['tools.awake', 'tools.capture'],
+      ['tools.awake', 'tools.capture', 'tools.sizer'],
     );
   });
 

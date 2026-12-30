@@ -22,6 +22,7 @@ import { viewerGroups, viewerKeymap } from '../../tools/viewer/page/keymap';
 import { editorGroups, editorKeymap } from '../../tools/editor/page/keymap';
 import { canvasGroups, canvasKeymap } from '../../tools/canvas/page/keymap';
 import { captureGroups, captureKeymap } from '../../tools/capture/page/keymap';
+import { sizerGroups, sizerKeymap } from '../../tools/sizer/page/keymap';
 import { httpGroups, httpKeymap } from '../../tools/http/page/keymap';
 import { paintGroups, paintKeymap } from '../../tools/paint/page/keymap';
 import {
@@ -85,6 +86,10 @@ const shortcutsOf: Readonly<
     title: strings.shortcuts.capture,
     groups: shortcutGroupsOf(captureGroups, titles, captureKeymap),
   },
+  sizer: {
+    title: strings.shortcuts.sizer,
+    groups: shortcutGroupsOf(sizerGroups, titles, sizerKeymap),
+  },
   terminal: {
     title: strings.tools.terminal,
     groups: shortcutGroupsOf(terminalGroups, titles, terminalKeymap),
@@ -135,8 +140,10 @@ export function shortcutEntriesFor(
   captureShortcut: string,
   mac = usesMacKeys(),
   windows = usesWindowsKeys(),
+  sizerShortcut = 'Ctrl+Shift+Í',
 ): readonly ShortcutEntry[] {
   const customCapture = !(captureShortcut in captureKeymap.startOrStop.keys);
+  const customSizer = !(sizerShortcut in sizerKeymap.open.keys);
   return shortcutEntries.map((entry) => {
     if (entry.id === 'capture' && customCapture) {
       return {
@@ -149,6 +156,21 @@ export function shortcutEntriesFor(
               : captureShortcut === ''
                 ? []
                 : [{ ...binding, keys: { [captureShortcut]: true } }],
+          ),
+        })),
+      };
+    }
+    if (entry.id === 'sizer' && customSizer) {
+      return {
+        ...entry,
+        groups: entry.groups.map((group) => ({
+          ...group,
+          bindings: group.bindings.flatMap((binding) =>
+            binding !== sizerKeymap.open
+              ? [binding]
+              : sizerShortcut === ''
+                ? []
+                : [{ ...binding, keys: { [sizerShortcut]: true } }],
           ),
         })),
       };

@@ -5,7 +5,7 @@ import {
   CaptureTool,
   type OverlayHandlers,
 } from '../../../../../tools/capture/main/tool';
-import type { GlobalHotkey } from '../../../../../tools/capture/main/windowsHotkey';
+import type { GlobalHotkey } from '../../../../../lib/main/globalHotkey';
 import type { CaptureSettings } from '../../../../../tools/capture/shared/settings';
 
 export function createHarness(

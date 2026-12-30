@@ -26,6 +26,11 @@ interface Move {
   readonly done: Promise<void>;
 }
 
+interface Placement {
+  box: Box;
+  readonly done: Promise<void>;
+}
+
 function handleOf(window: BrowserWindow): unknown {
   return koffi.decode(window.getNativeWindowHandle(), 'void *');
 }
@@ -97,6 +102,7 @@ export function windowsPixels(byElectron: WindowPixels): WindowPixels {
       () => undefined,
     );
   const moves = new WeakMap<BrowserWindow, Move>();
+  const placements = new WeakMap<BrowserWindow, Placement>();
   return {
     moveContent: (window, x, y) => {
       const waiting = moves.get(window);
@@ -274,6 +280,61 @@ export function windowsPixels(byElectron: WindowPixels): WindowPixels {
         }
       });
       return box;
+    },
+    placeBox: (window, box) => {
+      const waiting = placements.get(window);
+      if (waiting !== undefined) {
+        waiting.box = box;
+        return waiting.done;
+      }
+      const placement: Placement = {
+        box,
+        done: inTurn(window, async (handle) => {
+          placements.delete(window);
+          if (window.isDestroyed()) {
+            return;
+          }
+          window.setMinimumSize(1, 1);
+          window.setMaximumSize(100_000, 100_000);
+          for (let tried = 0; tried < sizingTries; tried++) {
+            if (window.isDestroyed()) {
+              return;
+            }
+            const target = placement.box;
+            const physical = screen.dipToScreenRect(null, {
+              x: Math.round(target.left),
+              y: Math.round(target.top),
+              width: Math.max(1, Math.round(target.width)),
+              height: Math.max(1, Math.round(target.height)),
+            });
+            const width = Math.max(1, physical.width);
+            const height = Math.max(1, physical.height);
+            await placed(
+              handle,
+              physical.x,
+              physical.y,
+              width,
+              height,
+              keepOrder | keepActivation,
+            );
+            if (placements.get(window) !== undefined) {
+              return;
+            }
+            const outer = rectOf(handle);
+            if (
+              outer !== undefined &&
+              outer.left === physical.x &&
+              outer.top === physical.y &&
+              outer.right - outer.left === width &&
+              outer.bottom - outer.top === height
+            ) {
+              return;
+            }
+          }
+        }),
+      };
+      placements.set(window, placement);
+      return placement.done;
     },
     clientScreenBox: (window) => {
       if (window.isDestroyed()) {

@@ -1,0 +1,195 @@
+import * as assert from 'node:assert';
+import { JSDOM } from 'jsdom';
+import { act } from 'react';
+import type { Root } from 'react-dom/client';
+import { suite, test } from 'vitest';
+import type { SizerBridge } from '../../../../../tools/sizer/page/bridge';
+import { createOverlayStore } from '../../../../../tools/sizer/page/store';
+import { OverlayView } from '../../../../../tools/sizer/page/view';
+import type {
+  HostToSizer,
+  SizerToHost,
+} from '../../../../../tools/sizer/shared/protocol';
+
+async function withMountedView(
+  run: (ctx: {
+    readonly dom: JSDOM;
+    readonly sent: SizerToHost[];
+    readonly emit: (message: HostToSizer) => Promise<void>;
+  }) => Promise<void>,
+): Promise<void> {
+  const dom = new JSDOM(
+    '<!doctype html><html><body><main></main></body></html>',
+  );
+  const globals = {
+    window: dom.window,
+    document: dom.window.document,
+    Element: dom.window.Element,
+    HTMLElement: dom.window.HTMLElement,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const saved = Object.fromEntries(
+    Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+  );
+  Object.assign(globalThis, globals);
+  let root: Root | undefined;
+  try {
+    const { createRoot } = await import('react-dom/client');
+    const host = dom.window.document.querySelector('main');
+    assert.ok(host !== null);
+    root = createRoot(host);
+    const sent: SizerToHost[] = [];
+    let listener: ((message: HostToSizer) => void) | undefined;
+    const bridge: SizerBridge = {
+      platform: 'win32',
+      post: (message) => sent.push(message),
+      listen: (handler) => {
+        listener = handler;
+        return () => {
+          listener = undefined;
+        };
+      },
+    };
+    const store = createOverlayStore();
+    await act(async () => {
+      root?.render(<OverlayView store={store} bridge={bridge} />);
+    });
+    await run({
+      dom,
+      sent,
+      emit: async (message) => {
+        await act(async () => {
+          listener?.(message);
+        });
+      },
+    });
+  } finally {
+    await act(async () => {
+      root?.unmount();
+    });
+    dom.window.close();
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) {
+        Reflect.deleteProperty(globalThis, name);
+      } else {
+        Reflect.set(globalThis, name, value);
+      }
+    }
+  }
+}
+
+suite('Sizer OverlayView', () => {
+  test('renders dual physical and DPI-scaled dimensions in popup and selects presets by digit key', async () => {
+    await withMountedView(async ({ dom, sent, emit }) => {
+      assert.deepStrictEqual(sent, [{ type: 'ready' }]);
+
+      await emit({
+        type: 'popup',
+        data: {
+          targetTitle: 'Browser',
+          physical: { width: 1600, height: 900 },
+          logical: { width: 1280, height: 720 },
+          scaleFactor: 1.25,
+          unit: 'physical',
+          presets: [
+            {
+              index: 0,
+              label: '800 × 600',
+              width: 800,
+              height: 600,
+              counterpartWidth: 640,
+              counterpartHeight: 480,
+              fitsWorkArea: true,
+            },
+            {
+              index: 1,
+              label: '1600 × 900',
+              width: 1600,
+              height: 900,
+              counterpartWidth: 1280,
+              counterpartHeight: 720,
+              fitsWorkArea: false,
+            },
+          ],
+        },
+      });
+
+      assert.strictEqual(
+        dom.window.document.querySelector('.sizer-target-title')?.textContent,
+        'Browser',
+      );
+      assert.strictEqual(
+        dom.window.document.querySelector('.sizer-current')?.textContent,
+        '1600 × 900 px · 1280 × 720 (125%)',
+      );
+      const items = dom.window.document.querySelectorAll('.menu-item');
+      assert.strictEqual(items.length, 2);
+      assert.ok(
+        items[1]?.textContent?.includes('1600 × 900 · 1280 × 720 (125%)'),
+      );
+      assert.ok(items[1]?.textContent?.includes('Larger than display'));
+
+      await act(async () => {
+        dom.window.dispatchEvent(
+          new dom.window.KeyboardEvent('keydown', { key: '2', bubbles: true }),
+        );
+      });
+      assert.ok(
+        sent.some(
+          (message) => message.type === 'choose' && message.index === 1,
+        ),
+      );
+    });
+  });
+
+  test('renders unscaled and scaled live resize pill and cancels popup on Escape', async () => {
+    await withMountedView(async ({ dom, sent, emit }) => {
+      await emit({
+        type: 'pill',
+        data: {
+          physical: { width: 1280, height: 720 },
+          logical: { width: 1280, height: 720 },
+          scaleFactor: 1,
+        },
+      });
+      assert.strictEqual(
+        dom.window.document.querySelector('.sizer-pill')?.textContent,
+        '1280 × 720 px',
+      );
+
+      await emit({
+        type: 'pill',
+        data: {
+          physical: { width: 2560, height: 1440 },
+          logical: { width: 1280, height: 720 },
+          scaleFactor: 2,
+        },
+      });
+      assert.strictEqual(
+        dom.window.document.querySelector('.sizer-pill')?.textContent,
+        '2560 × 1440 px · 1280 × 720 (200%)',
+      );
+
+      await emit({
+        type: 'popup',
+        data: {
+          targetTitle: '',
+          physical: { width: 1280, height: 720 },
+          logical: { width: 1280, height: 720 },
+          scaleFactor: 1,
+          unit: 'physical',
+          presets: [],
+        },
+      });
+      await act(async () => {
+        dom.window.dispatchEvent(
+          new dom.window.KeyboardEvent('keydown', {
+            key: 'Escape',
+            bubbles: true,
+          }),
+        );
+      });
+      assert.ok(sent.some((message) => message.type === 'cancel'));
+    });
+  });
+});

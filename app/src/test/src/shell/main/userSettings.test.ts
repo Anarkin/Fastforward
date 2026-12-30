@@ -668,4 +668,33 @@ suite('Default settings', () => {
     assert.deepStrictEqual(user.problems, []);
     assert.deepStrictEqual(user.settings, defaults);
   });
+
+  test('normalizes valid tools.sizer.sizes entries and refuses invalid or out-of-bounds sizes', async () => {
+    const user = new UserSettings(defaults);
+    const ok = user.change([
+      {
+        keys: ['tools', 'sizer', 'sizes'],
+        value: [' 1280 × 720 ', '1920X1080'],
+      },
+    ]);
+    await ok.saving;
+    assert.deepStrictEqual(ok.problems, []);
+    assert.deepStrictEqual(user.settings.tools.sizer.sizes, [
+      '1280x720',
+      '1920x1080',
+    ]);
+
+    const bad = user.change([
+      {
+        keys: ['tools', 'sizer', 'sizes'],
+        value: ['1280x720', '50x50', 'wide'],
+      },
+    ]);
+    await bad.saving;
+    assert.strictEqual(bad.problems.length, 2);
+    assert.deepStrictEqual(user.settings.tools.sizer.sizes, [
+      '1280x720',
+      '1920x1080',
+    ]);
+  });
 });

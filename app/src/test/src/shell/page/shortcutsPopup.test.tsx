@@ -12,6 +12,7 @@ import { captureKeymap } from '../../../../tools/capture/page/keymap';
 import { httpKeymap } from '../../../../tools/http/page/keymap';
 import { paintKeymap } from '../../../../tools/paint/page/keymap';
 import { settingsKeymap } from '../../../../tools/settings/page/keymap';
+import { sizerKeymap } from '../../../../tools/sizer/page/keymap';
 import { terminalKeymap } from '../../../../tools/terminal/page/keymap';
 import {
   shortcutEntries,
@@ -27,6 +28,7 @@ suite('Shortcuts popup', () => {
         ['everywhere', 'General', 3],
         ['awake', 'Awake', 0],
         ['capture', 'Capture', 1],
+        ['sizer', 'Sizer', 1],
         ['terminal', 'Terminal', 4],
         ['commander', 'Commander', 7],
         ['git', 'Git', 5],
@@ -51,6 +53,7 @@ suite('Shortcuts popup', () => {
         ['General', ['Tabs', 'App', 'Lists and popups']],
         ['Awake', []],
         ['Capture', ['Capturing']],
+        ['Sizer', ['Sizing']],
         ['Terminal', ['Clipboard', 'Zoom', 'Searching', 'Kept from the shell']],
         [
           'Commander',
@@ -129,6 +132,7 @@ suite('Shortcuts popup', () => {
       ['paint', paintKeymap],
       ['settings', settingsKeymap],
       ['capture', captureKeymap],
+      ['sizer', sizerKeymap],
       ['terminal', terminalKeymap],
     ];
     for (const [id, bindings] of keymaps) {
@@ -472,6 +476,24 @@ suite('Shortcuts popup', () => {
         ['V'],
         ['Escape', 'RightClick'],
       ],
+    );
+  });
+
+  test('substitutes the live configured Sizer shortcut in F1 and omits the trigger row when Sizer is disabled', () => {
+    const custom = shortcutEntriesFor('Ctrl+Í', false, true, 'Ctrl+Alt+S').find(
+      (each) => each.id === 'sizer',
+    );
+    assert.deepStrictEqual(
+      custom?.groups[0]?.bindings.map((binding) => Object.keys(binding.keys)),
+      [['Ctrl+Alt+S'], ['Digit'], ['Escape', 'RightClick']],
+    );
+
+    const disabled = shortcutEntriesFor('Ctrl+Í', false, true, '').find(
+      (each) => each.id === 'sizer',
+    );
+    assert.deepStrictEqual(
+      disabled?.groups[0]?.bindings.map((binding) => Object.keys(binding.keys)),
+      [['Digit'], ['Escape', 'RightClick']],
     );
   });
 

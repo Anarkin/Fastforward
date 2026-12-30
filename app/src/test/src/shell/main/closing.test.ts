@@ -389,6 +389,7 @@ suite('Quitting and closing windows', () => {
               return Promise.resolve();
             },
           },
+          sizer: background,
         };
         Reflect.set(shell, 'backgroundTools', tools);
         const closing: unknown = Reflect.get(shell, 'closing');

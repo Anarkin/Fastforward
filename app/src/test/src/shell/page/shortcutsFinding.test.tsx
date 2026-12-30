@@ -72,8 +72,9 @@ suite('Shortcuts popup', () => {
     assert.deepStrictEqual(toolOrder, [...backgroundTools, ...tools]);
     assert.strictEqual(shortcutEntries[1]?.title, strings.shortcuts.awake);
     assert.strictEqual(shortcutEntries[2]?.title, strings.shortcuts.capture);
+    assert.strictEqual(shortcutEntries[3]?.title, strings.shortcuts.sizer);
     assert.deepStrictEqual(
-      shortcutEntries.slice(3).map((each) => each.title),
+      shortcutEntries.slice(4).map((each) => each.title),
       tools.map((tool) => strings.tools[tool]),
     );
   });
@@ -91,6 +92,7 @@ suite('Shortcuts popup', () => {
         '',
         'Awake',
         'Capture',
+        'Sizer',
         '',
         'Terminal',
         'Commander',
@@ -217,6 +219,7 @@ suite('Shortcuts popup', () => {
       ['everywhere', 0],
       ['awake', 0],
       ['capture', 0],
+      ['sizer', 0],
       ['terminal', 0],
       ['commander', 2],
       ['git', 1],
@@ -228,7 +231,7 @@ suite('Shortcuts popup', () => {
       ['paint', 0],
       ['settings', 0],
     ]);
-    assert.deepStrictEqual(counts('ARCHIVE')[4], ['commander', 2]);
+    assert.deepStrictEqual(counts('ARCHIVE')[5], ['commander', 2]);
     const shiftF6 = shown('shift f6')
       .flatMap((each) => each.groups.flatMap((group) => group.rows))
       .map((row) => row.binding.action);
@@ -392,6 +395,15 @@ suite('Shortcuts popup', () => {
         view('capture/Capturing', { atStart: true, atEnd: true }),
         1,
       ),
+      'sizer/Sizing',
+    );
+    assert.strictEqual(
+      steppedGroup(
+        all,
+        'sizer',
+        view('sizer/Sizing', { atStart: true, atEnd: true }),
+        1,
+      ),
       'terminal/Clipboard',
     );
     assert.strictEqual(
@@ -417,6 +429,15 @@ suite('Shortcuts popup', () => {
         all,
         'terminal',
         view('terminal/Clipboard', { atStart: true }),
+        -1,
+      ),
+      'sizer/Sizing',
+    );
+    assert.strictEqual(
+      steppedGroup(
+        all,
+        'sizer',
+        view('sizer/Sizing', { atStart: true, atEnd: true }),
         -1,
       ),
       'capture/Capturing',
@@ -516,6 +537,8 @@ suite('Shortcuts popup', () => {
         await press('ArrowUp');
         assert.strictEqual(openTool(document), 'Terminal');
         await press('ArrowUp');
+        assert.strictEqual(openTool(document), 'Sizer');
+        await press('ArrowUp');
         assert.strictEqual(openTool(document), 'Capture');
         await press('ArrowUp');
         assert.strictEqual(openTool(document), 'Awake');
@@ -530,6 +553,8 @@ suite('Shortcuts popup', () => {
         await press('ArrowDown');
         assert.strictEqual(openTool(document), 'Capture');
         await press('ArrowDown');
+        assert.strictEqual(openTool(document), 'Sizer');
+        await press('ArrowDown');
         assert.strictEqual(openTool(document), 'Terminal');
         await press('ArrowDown');
         assert.strictEqual(openTool(document), 'Commander');
@@ -538,11 +563,26 @@ suite('Shortcuts popup', () => {
           [
             ...document.querySelectorAll('.shortcuts-tool .shortcuts-count'),
           ].map((count) => count.textContent),
-          ['0', '0', '0', '0', '2', '1', '2', '0', '2', '0', '0', '0', '0'],
+          [
+            '0',
+            '0',
+            '0',
+            '0',
+            '0',
+            '2',
+            '1',
+            '2',
+            '0',
+            '2',
+            '0',
+            '0',
+            '0',
+            '0',
+          ],
         );
         assert.strictEqual(
           document.querySelectorAll('.shortcuts-tool.empty').length,
-          9,
+          10,
         );
         assert.deepStrictEqual(headingsOf(document), ['Viewing and comparing']);
         await press('ArrowDown');
@@ -578,9 +618,10 @@ suite('Shortcuts popup', () => {
   test('steps through the tools round, from the last back to the first', () => {
     assert.strictEqual(steppedEntry('everywhere', 1), 'awake');
     assert.strictEqual(steppedEntry('awake', 1), 'capture');
-    assert.strictEqual(steppedEntry('capture', 1), 'terminal');
+    assert.strictEqual(steppedEntry('capture', 1), 'sizer');
+    assert.strictEqual(steppedEntry('sizer', 1), 'terminal');
     assert.strictEqual(steppedEntry('terminal', 1), 'commander');
-    assert.strictEqual(steppedEntry('terminal', -1), 'capture');
+    assert.strictEqual(steppedEntry('terminal', -1), 'sizer');
     assert.strictEqual(steppedEntry('awake', -1), 'everywhere');
     assert.strictEqual(steppedEntry('settings', 1), 'everywhere');
     assert.strictEqual(steppedEntry('everywhere', -1), 'settings');
