@@ -32,7 +32,7 @@ import type { PaintTool } from '../tools/paint/main/tool';
 import { serveStaticApp } from './appProtocol';
 import type { AppWindows } from './appWindows';
 import { captureOverlayPage, isCaptureOverlayPage } from './files';
-import { CaptureOverlayExclusion } from './captureExclusion';
+import { hideOverlaysForCapture } from './captureOverlayHide';
 import { writeClipboardImage } from './clipboardImage';
 import { globalHotkeyHub } from './globalHotkeys';
 import type { QuitGuard } from './quitGuard';
@@ -122,10 +122,6 @@ export function captureToolOf({
   let shutteringOverlay: ShutteringOverlay | undefined;
   let shuttingDown = false;
   const overlays = new Set<BrowserWindow>();
-  const exclusion = new CaptureOverlayExclusion<BrowserWindow>(
-    platform,
-    (win) => windowsScreenCapture().isWindowExcluded(win),
-  );
   let activeOverlay:
     | {
         readonly window: BrowserWindow;
@@ -305,7 +301,6 @@ export function captureToolOf({
         }
       }
     });
-    exclusion.protect(overlay);
     overlay.setAlwaysOnTop(true, 'screen-saver');
     overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     overlay.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -450,7 +445,6 @@ export function captureToolOf({
     overlay.setSkipTaskbar(true);
     overlay.setAlwaysOnTop(true, 'screen-saver');
     overlay.show();
-    exclusion.verifyShown(overlay);
     overlay.focus();
 
     const clientScreen =
@@ -513,7 +507,7 @@ export function captureToolOf({
       const startedAt = performance.now();
       const liveClient =
         windowPixels().clientScreenBox(overlay) ?? clientScreen;
-      await exclusion.hideUnexcludedForCapture(overlays);
+      await hideOverlaysForCapture(overlays);
       if (platform === 'win32') {
         const physicalCrop = mappedPhysicalCrop(
           rect,
@@ -606,7 +600,6 @@ export function captureToolOf({
           sendToOverlay({ type: 'shutter' });
           if (!overlay.isVisible()) {
             overlay.showInactive();
-            exclusion.verifyShown(overlay);
           }
           const doneGate = Promise.withResolvers<void>();
           const canReuse = !active.recording && !active.mediaGranted;

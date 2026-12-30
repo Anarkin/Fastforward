@@ -711,10 +711,13 @@ suite('Lessons from past mistakes', () => {
     );
   });
 
-  test('excludes a capture overlay from Windows screen capture through setContentProtection alone rather than raw SetWindowDisplayAffinity, as Electron resets a raw affinity back to WDA_NONE on show and showInactive, letting the overlay popups and their shadows leak into screenshots', () => {
+  test('never enables content protection or display affinity exclusion on any app window, as Windows WDA_EXCLUDEFROMCAPTURE and macOS NSWindowSharingNone hide windows from remote desktop and screen-sharing apps like Parsec; Capture hides visible overlays briefly before still captures instead', () => {
     assert.deepStrictEqual(
       ['boot', 'shell', 'lib', 'tools', 'components'].flatMap((folder) =>
-        filesWith(folder, /\bSetWindowDisplayAffinity\b/),
+        filesWith(
+          folder,
+          /\b(?:setContentProtection|SetWindowDisplayAffinity|GetWindowDisplayAffinity|WDA_EXCLUDEFROMCAPTURE|WDA_MONITOR|NSWindowSharingNone|setSharingType)\b/,
+        ),
       ),
       [],
     );

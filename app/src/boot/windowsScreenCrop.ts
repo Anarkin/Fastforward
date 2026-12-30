@@ -1,8 +1,5 @@
 import koffi from 'koffi';
-import type { BrowserWindow } from 'electron';
 import type { Box } from '../lib/shared/geometry';
-
-export const wdaExcludeFromCapture = 0x00000011;
 
 const srcCopyCaptureBlt = 0x40cc0020;
 const maxCapturePixels = 64_000_000;
@@ -10,10 +7,6 @@ const bitmapInfoHeaderSize = 40;
 const dibRgbColors = 0;
 
 export interface WindowsScreenGdi {
-  readonly getWindowDisplayAffinity: (
-    handle: unknown,
-    affinity: number[],
-  ) => number;
   readonly getDc: (hwnd: unknown) => unknown;
   readonly releaseDc: (hwnd: unknown, hdc: unknown) => number;
   readonly createCompatibleDc: (hdc: unknown) => unknown;
@@ -53,19 +46,8 @@ interface CroppedBitmap {
   readonly height: number;
 }
 
-type CaptureWindow = Pick<
-  BrowserWindow,
-  'isDestroyed' | 'getNativeWindowHandle'
->;
-
 export interface WindowsScreenCapture {
-  readonly isHandleExcluded: (handle: unknown) => boolean;
-  readonly isWindowExcluded: (window: CaptureWindow) => boolean;
   readonly cropScreen: (box: Box) => CroppedBitmap | undefined;
-}
-
-function handleOf(window: CaptureWindow): unknown {
-  return koffi.decode(window.getNativeWindowHandle(), 'void *');
 }
 
 function makeBitmapInfoHeader(width: number, height: number): Buffer {
@@ -88,26 +70,7 @@ function fillOpaqueAlpha(buffer: Buffer, pixelCount: number): void {
 export function windowsScreenCaptureWith(
   api: WindowsScreenGdi,
 ): WindowsScreenCapture {
-  const isHandleExcluded = (handle: unknown): boolean => {
-    try {
-      const affinity = [0];
-      return (
-        api.getWindowDisplayAffinity(handle, affinity) !== 0 &&
-        affinity[0] === wdaExcludeFromCapture
-      );
-    } catch {
-      return false;
-    }
-  };
   return {
-    isHandleExcluded,
-    isWindowExcluded: (window) => {
-      try {
-        return !window.isDestroyed() && isHandleExcluded(handleOf(window));
-      } catch {
-        return false;
-      }
-    },
     cropScreen: (box) => {
       const width = Math.floor(box.width);
       const height = Math.floor(box.height);
@@ -209,9 +172,6 @@ export function windowsScreenCapture(): WindowsScreenCapture {
   }
   const user32 = koffi.load('user32.dll');
   const gdi32 = koffi.load('gdi32.dll');
-  const getWindowDisplayAffinity = user32.func(
-    'int GetWindowDisplayAffinity(void *hwnd, _Out_ uint32_t *affinity)',
-  );
   const getDc = user32.func('void *GetDC(void *hwnd)');
   const releaseDc = user32.func('int ReleaseDC(void *hwnd, void *hdc)');
   const createCompatibleDc = gdi32.func('void *CreateCompatibleDC(void *hdc)');
@@ -228,8 +188,6 @@ export function windowsScreenCapture(): WindowsScreenCapture {
     'int GetDIBits(void *hdc, void *hbmp, uint32_t start, uint32_t lines, _Out_ uint8_t *bits, _Inout_ uint8_t *bmi, uint32_t usage)',
   );
   cachedCapture = windowsScreenCaptureWith({
-    getWindowDisplayAffinity: (handle, affinity) =>
-      Number(getWindowDisplayAffinity(handle, affinity)),
     getDc: (hwnd): unknown => {
       const value: unknown = getDc(hwnd);
       return value;

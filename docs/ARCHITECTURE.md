@@ -54,7 +54,7 @@
 ### Capture
 
 - Shares the native global-hotkey hub (`RegisterHotKey` + layout lookup on a dedicated Windows `koffi` worker thread, Carbon `RegisterEventHotKey` + `UCKeyTranslate` layout lookup on macOS, Electron `globalShortcut` fallback on Linux) so non-ASCII bindings like `Ctrl+Í` resolve across active and installed layouts without main-thread message dispatch or macOS Accessibility prompts.
-- Uses a frameless live-transparent overlay (no pre-captured static screenshot) excluded from capture on Windows 10 2004+ (build >= 19041) via Electron's `setContentProtection(true)` verified live against `GetWindowDisplayAffinity` (`WDA_EXCLUDEFROMCAPTURE`, hiding any unexcluded overlays before capture otherwise) with `opacity < 1` (`WS_EX_LAYERED`) so Chromium's occlusion tracker does not blank playing videos behind it; still captures use a Windows GDI `BitBlt` fast path via `koffi` with `desktopCapturer` fallback.
+- Uses a frameless live-transparent overlay (no pre-captured static screenshot) without content protection or display-affinity exclusion (so the overlay stays visible over remote desktop and screen-sharing tools like Parsec), keeping `opacity < 1` (`WS_EX_LAYERED`) on Windows so Chromium's occlusion tracker does not blank playing videos behind it; still captures hide visible capture overlays briefly (`50 ms` settle) before grabbing the screen via a Windows GDI `BitBlt` fast path (`koffi`) with `desktopCapturer` fallback, while video recording outsets the recording frame outside the cropped area.
 
 ### Sizer
 
