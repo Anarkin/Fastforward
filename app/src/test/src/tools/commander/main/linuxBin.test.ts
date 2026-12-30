@@ -14,7 +14,7 @@ suite('Linux FreeDesktop Trash', () => {
   let root = '';
 
   beforeEach(() => {
-    root = fs.realpathSync(tempFolder('linux-bin'));
+    root = fs.realpathSync.native(tempFolder('linux-bin'));
   });
 
   afterEach(() => {
