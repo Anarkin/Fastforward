@@ -46,6 +46,7 @@ import {
   type ImagePreset,
 } from './imagePlan';
 import type { MediaInfo } from './mediaTypes';
+import type { BinSummary } from './bin';
 
 export const viewVersion = 1;
 
@@ -166,6 +167,8 @@ export const commanderToHostDecoder = tagged(
     names: namesSchema,
     permanently: flag(),
   }),
+  typed('askEmptyBin', { tab: text() }),
+  typed('emptyBin', { ask: integerSchema, confirm: flag() }),
   typed('transfer', {
     ...paneFields,
     folder: text(),
@@ -439,6 +442,15 @@ export type CommanderToWebview =
     }
   | {
       readonly type: 'cancelUpdate';
+      readonly ask: number;
+    }
+  | {
+      readonly type: 'askEmptyBin';
+      readonly ask: number;
+      readonly summary: BinSummary;
+    }
+  | {
+      readonly type: 'cancelEmptyBin';
       readonly ask: number;
     }
   | {

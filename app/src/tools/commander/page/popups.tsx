@@ -14,6 +14,7 @@ import {
 } from './naming';
 import { passwordQuestion } from './passwordAsking';
 import { deleteQuestion } from './deleting';
+import { emptyBinQuestion } from './binQuestion';
 import { transferQuestion } from './transferring';
 import { TransferPopup } from './transferPopup';
 import { PackPopup } from './packPopup';
@@ -70,6 +71,7 @@ export function CommanderPopups() {
   const tab = useCommander((state) => state.view.tab);
   const canElevate = useCommander((state) => state.view.canElevate);
   const deleting = useCommander((state) => state.deleting);
+  const askingEmptyBin = useCommander((state) => state.askingEmptyBin);
   const transferring = useCommander((state) => state.transferring);
   const makingFolder = useCommander((state) => state.makingFolder);
   const makingFile = useCommander((state) => state.makingFile);
@@ -106,6 +108,7 @@ export function CommanderPopups() {
   const {
     confirmDelete,
     cancelDelete,
+    answerEmptyBin,
     confirmTransfer,
     cancelTransfer,
     makeFolder,
@@ -270,6 +273,17 @@ export function CommanderPopups() {
           )}
           onConfirm={confirmDelete}
           onCancel={cancelDelete}
+        />
+      )}
+      {askingEmptyBin !== undefined && (
+        <ConfirmPopup
+          key={`emptyBin:${askingEmptyBin.ask}`}
+          {...emptyBinQuestion(
+            askingEmptyBin.summary,
+            platform ?? document.documentElement.dataset.platform,
+          )}
+          onConfirm={() => answerEmptyBin(true)}
+          onCancel={() => answerEmptyBin(false)}
         />
       )}
       {noAccess !== undefined && (

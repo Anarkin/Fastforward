@@ -144,6 +144,7 @@ const keysAlone: readonly string[] = [
   'commanderKeymap.deleteItems',
   'commanderKeymap.drive',
   'commanderKeymap.duplicates',
+  'commanderKeymap.emptyBin',
   'commanderKeymap.filter',
   'commanderKeymap.filterLetter',
   'commanderKeymap.filterMove',

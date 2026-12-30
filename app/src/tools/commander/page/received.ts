@@ -72,6 +72,17 @@ export function received(
       return state.askingUpdate?.ask === message.ask
         ? { askingUpdate: undefined }
         : {};
+    case 'askEmptyBin':
+      return {
+        askingEmptyBin: {
+          ask: message.ask,
+          summary: message.summary,
+        },
+      };
+    case 'cancelEmptyBin':
+      return state.askingEmptyBin?.ask === message.ask
+        ? { askingEmptyBin: undefined }
+        : {};
     case 'askExisting': {
       const { tab, side, folder, names, target, move, existing } = message;
       return {
@@ -114,12 +125,16 @@ export function received(
       const view = reduceView(state.view, message);
       return {
         ...(view !== state.view && { view }),
+        ...(message.type === 'hide' || message.tab !== state.view.tab
+          ? { askingEmptyBin: undefined }
+          : {}),
       };
     }
     case 'closed': {
       const view = reduceView(state.view, message);
       return {
         ...withoutDialogsOf(state, message.tab),
+        ...(state.view.tab === message.tab && { askingEmptyBin: undefined }),
         view,
         noAccess: withoutNoAccess(state.noAccess, message.tab),
         changeFiles: withoutChangeFiles(state.changeFiles, message.tab),

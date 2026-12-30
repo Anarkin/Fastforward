@@ -173,6 +173,14 @@ export const commanderKeymap = {
       'Shift+F8': true,
     },
   ),
+  emptyBin: bind(
+    'Operations',
+    strings.actions.emptyBin(strings.commander.bin('win32')),
+    {
+      'Mod+Shift+Delete': 'always',
+      'Mod+Shift+Backspace': 'mac',
+    },
+  ),
   copyToClipboard: bind('Operations', strings.actions.copyToClipboard, {
     'Mod+C': true,
   }),

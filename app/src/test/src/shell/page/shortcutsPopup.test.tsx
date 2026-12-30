@@ -227,6 +227,7 @@ suite('Shortcuts popup', () => {
           'Make a folder in the folder of the side',
           'Edit a new file in the folder of the side, made once saved',
           'Move the marked items, or the selected one, to the Recycle Bin, or with Shift delete them permanently',
+          'Empty the Recycle Bin after confirming',
           'Put the marked items, or the selected one, on the clipboard, to paste them here or into another app',
           'Copy the files on the clipboard into the folder of the side',
           'Copy the paths of the marked items, or of the selected one, as text, or the path of the folder of the side on ..',
@@ -489,7 +490,37 @@ suite('Shortcuts popup', () => {
       'Move the marked items, or the selected one, to the Trash, or with Shift delete them permanently',
     );
   });
+
+  test('names the Recycle Bin on Windows and the Trash elsewhere for commander empty bin, adding Mod+Shift+Backspace on macOS only', () => {
+    assert.deepStrictEqual(commanderEmptyBin(false, true), {
+      action: 'Empty the Recycle Bin after confirming',
+      keys: ['Mod+Shift+Delete'],
+    });
+    assert.deepStrictEqual(commanderEmptyBin(false, false), {
+      action: 'Empty the Trash after confirming',
+      keys: ['Mod+Shift+Delete'],
+    });
+    assert.deepStrictEqual(commanderEmptyBin(true, false), {
+      action: 'Empty the Trash after confirming',
+      keys: ['Mod+Shift+Delete', 'Mod+Shift+Backspace'],
+    });
+  });
 });
+
+function commanderEmptyBin(
+  mac: boolean,
+  windows: boolean,
+): { readonly action: string; readonly keys: string[] } | undefined {
+  const commander = shortcutEntriesFor('Ctrl+Í', mac, windows).find(
+    (each) => each.id === 'commander',
+  );
+  const found = commander?.groups
+    .flatMap((group) => group.bindings)
+    .find((binding) => 'Mod+Shift+Delete' in binding.keys);
+  return found === undefined
+    ? undefined
+    : { action: found.action, keys: Object.keys(found.keys) };
+}
 
 function commanderDeleteAction(windows: boolean): string | undefined {
   const commander = shortcutEntriesFor('Ctrl+Í', false, windows).find(

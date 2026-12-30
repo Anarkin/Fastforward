@@ -137,9 +137,6 @@ export function shortcutEntriesFor(
   windows = usesWindowsKeys(),
 ): readonly ShortcutEntry[] {
   const customCapture = !(captureShortcut in captureKeymap.startOrStop.keys);
-  if (!customCapture && !mac && windows) {
-    return shortcutEntries;
-  }
   return shortcutEntries.map((entry) => {
     if (entry.id === 'capture' && customCapture) {
       return {
@@ -156,19 +153,30 @@ export function shortcutEntriesFor(
         })),
       };
     }
-    if (entry.id === 'commander' && !windows) {
-      const action = strings.actions.deleteItems(
+    if (entry.id === 'commander' && (!windows || !mac)) {
+      const deleteAction = strings.actions.deleteItems(
+        strings.commander.bin('linux'),
+      );
+      const emptyBinAction = strings.actions.emptyBin(
         strings.commander.bin('linux'),
       );
       return {
         ...entry,
         groups: entry.groups.map((group) => ({
           ...group,
-          bindings: group.bindings.map((binding) =>
-            binding !== commanderKeymap.deleteItems
-              ? binding
-              : { ...binding, action },
-          ),
+          bindings: group.bindings.map((binding) => {
+            if (binding === commanderKeymap.deleteItems && !windows) {
+              return { ...binding, action: deleteAction };
+            }
+            if (binding === commanderKeymap.emptyBin) {
+              return {
+                ...binding,
+                ...(!windows && { action: emptyBinAction }),
+                ...(!mac && { keys: { 'Mod+Shift+Delete': 'always' } }),
+              };
+            }
+            return binding;
+          }),
         })),
       };
     }

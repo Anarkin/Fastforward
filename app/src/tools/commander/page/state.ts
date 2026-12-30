@@ -2,6 +2,7 @@ import type { Search, SearchOptions } from '../../../lib/shared/searchOptions';
 import type { IconSource } from '../shared/icons';
 import type { PackFormat, PackLevel, ZipCipher } from '../shared/packing';
 import type { CommanderToWebview } from '../shared/protocol';
+import type { BinSummary } from '../shared/bin';
 import type { FileSearch, SearchKind } from '../shared/search';
 import type { FolderCommand } from '../../../lib/shared/folderCommands';
 import type { Side } from '../shared/sides';
@@ -166,6 +167,8 @@ export interface CommanderSource {
   readonly askingUpdate:
     | { readonly ask: number; readonly name: string; readonly archive: string }
     | undefined;
+  readonly askingEmptyBin:
+    { readonly ask: number; readonly summary: BinSummary } | undefined;
   readonly makingFolder: MakingFolder | undefined;
   readonly makingFile: MakingFolder | undefined;
   readonly renaming: Renaming | undefined;
@@ -242,6 +245,8 @@ export interface CommanderActions {
   readonly enterArchive: (side: Side, name: string) => void;
   readonly answerPassword: (password: string | undefined) => void;
   readonly answerUpdate: (update: boolean) => void;
+  readonly askEmptyBin: () => void;
+  readonly answerEmptyBin: (confirm: boolean) => void;
   readonly drive: (side: Side, drive: string) => void;
   readonly listDrives: () => void;
   readonly addBookmark: (side: Side) => void;
@@ -395,6 +400,7 @@ export const commanderDefaults: CommanderSource = {
   readingSides: new Map(),
   askingPassword: undefined,
   askingUpdate: undefined,
+  askingEmptyBin: undefined,
   makingFolder: undefined,
   makingFile: undefined,
   renaming: undefined,

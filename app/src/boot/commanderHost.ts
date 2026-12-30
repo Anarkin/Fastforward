@@ -33,6 +33,9 @@ import { sizeWorkers } from '../tools/commander/main/sizeWorkers';
 import { searchWorkers } from '../tools/commander/main/searchWorkers';
 import { hashWorkers } from '../tools/commander/main/hashWorkers';
 import { windowsComThread } from '../tools/commander/main/windowsComThread';
+import { linuxBin } from '../tools/commander/main/linuxBin';
+import { macBin } from '../tools/commander/main/macBin';
+import type { BinAccess } from '../tools/commander/main/binAccess';
 import type { PatternSearch } from '../lib/main/patternSearch';
 import type { Search } from '../lib/shared/searchOptions';
 import type { Page } from '../shell/main/toolContract';
@@ -99,6 +102,23 @@ export function commanderToolOf({
   const searchWalker = searchWorkers(dist, koffi);
   const windowsCom =
     koffi === undefined ? undefined : windowsComThread(dist, koffi);
+  const bin: BinAccess | undefined =
+    process.platform === 'win32'
+      ? windowsCom === undefined
+        ? undefined
+        : {
+            query: () => windowsCom.queryRecycleBin(),
+            empty: () => windowsCom.emptyRecycleBin(),
+          }
+      : process.platform === 'darwin'
+        ? macBin({ home: os.homedir(), uid: process.getuid?.() })
+        : process.platform === 'linux'
+          ? linuxBin({
+              home: os.homedir(),
+              xdgDataHome: process.env.XDG_DATA_HOME,
+              uid: process.getuid?.(),
+            })
+          : undefined;
   let replaceFile: Promise<ReplaceFile> | undefined;
   const replaceOnWindows = (): Promise<ReplaceFile> => {
     replaceFile ??= import('./windowsReplaceFile')
@@ -178,6 +198,7 @@ export function commanderToolOf({
           await import('../tools/commander/main/windowsRecycleBin')
         ).windowsRecycleBinOff(folder),
     }),
+    ...(bin !== undefined && { bin }),
     freeSpace: freeSpaceOf,
     isRepository,
     inRepository: (folder) => inRepository(folder),

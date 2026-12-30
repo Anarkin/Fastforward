@@ -48,6 +48,8 @@ const overlayObj = { kind: 'overlay' };
 const vtable = { kind: 'vtable' };
 const releaseFn = { kind: 'release' };
 const isMemberFn = { kind: 'isMember' };
+let binItems = 2;
+let binBytes = 4096;
 
 module.exports = {
   proto: (sig) => ({ sig }),
@@ -112,6 +114,29 @@ module.exports = {
           return 1;
         };
       }
+      if (dll === 'kernel32.dll' && sig.includes('GetLogicalDrives')) {
+        return () => 1 << 2;
+      }
+      if (dll === 'kernel32.dll' && sig.includes('GetDriveTypeW')) {
+        return () => 3;
+      }
+      if (dll === 'kernel32.dll' && sig.includes('FormatMessageW')) {
+        return () => 0;
+      }
+      if (dll === 'shell32.dll' && sig.includes('SHQueryRecycleBinW')) {
+        return (_root, info) => {
+          info.writeBigInt64LE(BigInt(binBytes), 8);
+          info.writeBigInt64LE(BigInt(binItems), 16);
+          return 0;
+        };
+      }
+      if (dll === 'shell32.dll' && sig.includes('SHEmptyRecycleBinW')) {
+        return () => {
+          binItems = 0;
+          binBytes = 0;
+          return 0;
+        };
+      }
       throw new Error('Unexpected native call: ' + dll + ' ' + sig);
     },
   }),
@@ -129,6 +154,14 @@ module.exports = {
     assert.strictEqual(await thread.knownFolder('shell:Missing'), undefined);
     assert.strictEqual(await thread.streamsFromGoogleDrive('throw'), false);
     assert.strictEqual(await thread.streamsFromGoogleDrive('C:\\b.txt'), false);
+    assert.deepStrictEqual(await thread.queryRecycleBin(), {
+      items: 2,
+      bytes: 4096,
+      volumes: [{ location: 'C:\\', items: 2, bytes: 4096 }],
+    });
+    assert.deepStrictEqual(await thread.emptyRecycleBin(), {
+      remaining: { items: 0, bytes: 0, volumes: [] },
+    });
     thread.close();
     await waitFor(
       () => fs.readFileSync(eventsFile, 'utf8').includes('coUninit:0'),
@@ -173,6 +206,14 @@ module.exports = {
           await realThread.streamsFromGoogleDrive(sampleFile),
           false,
         );
+        const liveBin = await realThread.queryRecycleBin();
+        assert.ok(Number.isFinite(liveBin.items) && liveBin.items >= 0);
+        assert.ok(
+          liveBin.bytes !== undefined &&
+            Number.isFinite(liveBin.bytes) &&
+            liveBin.bytes >= 0,
+        );
+        assert.ok(Array.isArray(liveBin.volumes));
       } finally {
         realThread.close();
       }

@@ -285,6 +285,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 - ✅ New folder — One folder, not a path of them
 - ✅ New file
 - ✅ Delete
+- ✅ Empty Recycle Bin — Shortcut shows per-drive item count and size before emptying
 - ✅ Drag and drop — Another app dropped into copies, never moves
 - ✅ Context menu — The menu of Windows on Windows only
 - ✅ Copy names and paths

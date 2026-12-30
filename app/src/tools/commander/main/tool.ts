@@ -17,6 +17,7 @@ import { sides } from '../shared/sides';
 import type { LocalFileSystem } from './fileSystem';
 import type { SettingsCommands } from './settingsCommands';
 import type { ChangeCommands } from './changeCommands';
+import type { BinCommands } from './binCommands';
 import type { Icons } from './icons';
 import type { Transfers } from './transfers';
 import { newPane, type Panes, type Sides } from './sides';
@@ -58,6 +59,7 @@ export class CommanderTool implements Tool {
   private readonly elevation: Elevation;
   private readonly settings: SettingsCommands;
   private readonly changeCommands: ChangeCommands;
+  private readonly binCommands: BinCommands;
   private readonly messages: CommanderMessages;
   private readonly releaseArchives: (candidates: readonly string[]) => void;
 
@@ -87,6 +89,7 @@ export class CommanderTool implements Tool {
     this.elevation = parts.elevation;
     this.settings = parts.settings;
     this.changeCommands = parts.changeCommands;
+    this.binCommands = parts.binCommands;
     this.messages = parts.messages;
     this.releaseArchives = parts.releaseArchives;
     access.whenGitFound?.(() => {
@@ -103,6 +106,7 @@ export class CommanderTool implements Tool {
   ready(page: Page): void {
     this.passwords.cancelPasswords(page);
     this.changeCommands.cancelPage(page);
+    this.binCommands.cancelPage(page);
     this.icons.forgetDropped();
     for (const pane of this.sides.allPanes()) {
       if (pane.flat !== undefined) {
@@ -127,9 +131,11 @@ export class CommanderTool implements Tool {
   }
 
   async show(page: Page, tab: Tab): Promise<void> {
+    this.binCommands.cancelPage(page);
     this.sides.stopShowing(page);
     for (const [other, showing] of this.sides.shown) {
       if (showing.tab === tab.id) {
+        this.binCommands.cancelPage(other);
         this.sides.stopShowing(other);
         postTool.commander(other, { type: 'hide' });
       }
@@ -183,6 +189,7 @@ export class CommanderTool implements Tool {
   }
 
   hide(page: Page): void {
+    this.binCommands.cancelPage(page);
     if (page.disposed) {
       this.passwords.cancelPasswords(page);
       this.changeCommands.cancelPage(page);
@@ -230,6 +237,7 @@ export class CommanderTool implements Tool {
     }
     this.sides.panes.delete(tab.id);
     this.changeCommands.closeTab(tab.id);
+    this.binCommands.cancelTab(tab.id);
     this.tabNames.forget(tab.id);
     this.copies.letGoOfCopies();
     this.releaseArchives([...leftArchives]);
@@ -373,6 +381,7 @@ export class CommanderTool implements Tool {
       this.sides.stopShowing(page);
     }
     this.passwords.cancelAll();
+    this.binCommands.cancelAll();
     this.copies.quit();
     this.releaseArchives([...openArchives]);
     this.access.sizeWalker?.close?.();

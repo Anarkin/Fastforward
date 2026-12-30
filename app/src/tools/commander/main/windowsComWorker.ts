@@ -5,6 +5,7 @@ import { ownPropertyOf } from '../../../lib/shared/objects';
 import { cloudFilesIn, type CloudFileChecker } from './windowsCloudFilesIn';
 import { windowsComAskOf, type WindowsComAnswer } from './windowsComAsks';
 import { knownFoldersIn } from './windowsKnownFoldersIn';
+import { recycleBinIn, type WindowsRecycleBin } from './windowsRecycleBinIn';
 
 if (parentPort !== null) {
   const port = parentPort;
@@ -13,6 +14,7 @@ if (parentPort !== null) {
     const native = loadKoffi(where);
     let known: ((name: string) => string | undefined) | undefined;
     let cloud: CloudFileChecker | undefined;
+    let bin: WindowsRecycleBin | undefined;
     const cleanup = () => {
       const active = cloud;
       cloud = undefined;
@@ -36,6 +38,26 @@ if (parentPort !== null) {
             id: ask.id,
             kind: 'knownFolder',
             folder: known(ask.name),
+          };
+          port.postMessage(answer);
+          return;
+        }
+        if (ask.kind === 'queryRecycleBin') {
+          bin ??= recycleBinIn(native);
+          const answer: WindowsComAnswer = {
+            id: ask.id,
+            kind: 'queryRecycleBin',
+            summary: bin.query(),
+          };
+          port.postMessage(answer);
+          return;
+        }
+        if (ask.kind === 'emptyRecycleBin') {
+          bin ??= recycleBinIn(native);
+          const answer: WindowsComAnswer = {
+            id: ask.id,
+            kind: 'emptyRecycleBin',
+            result: bin.empty(),
           };
           port.postMessage(answer);
           return;

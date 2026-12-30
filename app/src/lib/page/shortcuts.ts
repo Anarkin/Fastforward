@@ -117,14 +117,19 @@ export function useBinding<Value>(
   {
     fallback = false,
     leavesFields = false,
-  }: { readonly fallback?: boolean; readonly leavesFields?: boolean } = {},
+    accept = () => true,
+  }: {
+    readonly fallback?: boolean;
+    readonly leavesFields?: boolean;
+    readonly accept?: (value: Value) => boolean;
+  } = {},
 ): void {
   useWindowKeyDown((event) => {
     const value =
       enabled && !(leavesFields && isField(event.target))
         ? appKeyPressed(binding, event)
         : undefined;
-    if (value !== undefined) {
+    if (value !== undefined && accept(value)) {
       event.preventDefault();
       action(value);
     }

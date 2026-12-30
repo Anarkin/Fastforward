@@ -23,6 +23,7 @@ import type { Stock } from './originals';
 import type { RenamePreset } from '../shared/changeFiles';
 import type { ImagePreset } from '../shared/imagePlan';
 import type { MediaMetadataAccess } from './mediaMetadata';
+import type { BinAccess } from './binAccess';
 
 export interface CommanderAccess {
   readonly fileSystem: () => Promise<LocalFileSystem>;
@@ -68,6 +69,7 @@ export interface CommanderAccess {
   readonly openFile?: (file: string) => Promise<string>;
   readonly trash?: (file: string) => Promise<void>;
   readonly binOff?: (folder: string) => Promise<boolean>;
+  readonly bin?: BinAccess | undefined;
   readonly freeSpace?: (folder: string) => Promise<DriveSpace | undefined>;
   readonly stock?: (item: string) => Promise<Stock>;
   readonly makeFolder?: (folder: string) => Promise<void>;

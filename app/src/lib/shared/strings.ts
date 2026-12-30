@@ -125,6 +125,22 @@ function gigabytes(bytes: number): string {
     : Math.round(shown).toLocaleString('en-US');
 }
 
+function binItemCount(items: number): string {
+  return items === 1 ? '1 item' : `${items.toLocaleString('en-US')} items`;
+}
+
+function binAmount(items: number, bytes: number | undefined): string {
+  return bytes === undefined
+    ? binItemCount(items)
+    : `${binItemCount(items)}, ${fileSize(bytes)}`;
+}
+
+function binAmountParens(items: number, bytes: number | undefined): string {
+  return bytes === undefined
+    ? binItemCount(items)
+    : `${binItemCount(items)} (${fileSize(bytes)})`;
+}
+
 export const strings = {
   app: {
     name: (version: string, development: boolean) =>
@@ -487,6 +503,7 @@ export const strings = {
       'Copy the marked items, or the selected one, into the folder of the other side, or move them there with F6',
     deleteItems: (bin: string) =>
       `Move the marked items, or the selected one, to ${bin}, or with Shift delete them permanently`,
+    emptyBin: (bin: string) => `Empty ${bin} after confirming`,
     contextMenu:
       'Show the menu of the marked items, the one clicked or selected, or the folder of the side',
     compareFiles:
@@ -1382,6 +1399,59 @@ export const strings = {
       platform === 'win32' ? 'the Recycle Bin' : 'the Trash',
     moveToBin: (bin: string) => `Move to ${bin}`,
     binOff: 'The Recycle Bin of this drive is turned off.',
+    emptyBinTitle: (platform: string | undefined) =>
+      platform === 'win32' ? 'Empty Recycle Bin' : 'Empty Trash',
+    emptyBinMessage: (platform: string | undefined) =>
+      platform === 'win32'
+        ? "Permanently delete everything in the Recycle Bin? This can't be undone."
+        : "Permanently delete everything in the Trash? This can't be undone.",
+    emptyBinConfirm: (platform: string | undefined) =>
+      platform === 'win32' ? 'Empty Recycle Bin' : 'Empty Trash',
+    emptyBinOther: 'Other',
+    emptyBinTotal: 'Total',
+    emptyBinDetails: (items: number, bytes: number | undefined) =>
+      binAmount(items, bytes),
+    binEmpty: (platform: string | undefined) =>
+      platform === 'win32'
+        ? 'The Recycle Bin is already empty.'
+        : 'The Trash is already empty.',
+    binEmptying: (platform: string | undefined) =>
+      platform === 'win32'
+        ? 'The Recycle Bin is already being emptied.'
+        : 'The Trash is already being emptied.',
+    binEmptied: (
+      platform: string | undefined,
+      items: number,
+      bytes: number | undefined,
+    ) =>
+      platform === 'win32'
+        ? `Emptied the Recycle Bin (${binAmount(items, bytes)}).`
+        : `Emptied the Trash (${binAmount(items, bytes)}).`,
+    binEmptiedPartial: (
+      platform: string | undefined,
+      remainingItems: number,
+      remainingBytes: number | undefined,
+      reason?: Sentence,
+    ) =>
+      reason === undefined
+        ? platform === 'win32'
+          ? `Emptied the Recycle Bin, leaving ${binAmountParens(remainingItems, remainingBytes)} that could not be deleted.`
+          : `Emptied the Trash, leaving ${binAmountParens(remainingItems, remainingBytes)} that could not be deleted.`
+        : platform === 'win32'
+          ? sentence`Emptied the Recycle Bin, leaving ${binAmountParens(remainingItems, remainingBytes)} that could not be deleted: ${reason}`
+          : sentence`Emptied the Trash, leaving ${binAmountParens(remainingItems, remainingBytes)} that could not be deleted: ${reason}`,
+    binReadFailed: (platform: string | undefined, reason: Sentence) =>
+      platform === 'win32'
+        ? sentence`Could not read the Recycle Bin: ${reason}`
+        : sentence`Could not read the Trash: ${reason}`,
+    binEmptyFailed: (platform: string | undefined, reason?: Sentence) =>
+      reason === undefined
+        ? platform === 'win32'
+          ? 'Could not empty the Recycle Bin.'
+          : 'Could not empty the Trash.'
+        : platform === 'win32'
+          ? sentence`Could not empty the Recycle Bin: ${reason}`
+          : sentence`Could not empty the Trash: ${reason}`,
     menuTrims: (item: string) =>
       sentence`The menu of Windows can't be opened for ${namedItem(item)}, as a name in its path ends in a dot or a space, which Windows trims, taking another item.`,
     binTrims: (item: string) =>

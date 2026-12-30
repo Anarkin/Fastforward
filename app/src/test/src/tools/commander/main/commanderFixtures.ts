@@ -25,6 +25,7 @@ import type { TransferListener } from '../../../../../tools/commander/main/trans
 import type { RenamePreset } from '../../../../../tools/commander/shared/changeFiles';
 import type { ImagePreset } from '../../../../../tools/commander/shared/imagePlan';
 import type { TransferPlan } from '../../../../../tools/commander/main/transfer';
+import type { BinAccess } from '../../../../../tools/commander/main/binAccess';
 
 export type Listed = readonly Entry[] | Error | Promise<readonly Entry[]>;
 
@@ -166,6 +167,7 @@ export function commander(
   } = fakeArchives();
   const counting: { walker: SizeWalker | undefined } = { walker: undefined };
   const searching: { walker: SearchWalker | undefined } = { walker: undefined };
+  const binControl: { access: BinAccess | undefined } = { access: undefined };
   const editRefusal: {
     check:
       | ((file: string, named?: string) => Promise<Sentence | undefined>)
@@ -200,6 +202,9 @@ export function commander(
       }
     },
     binOff: (listing) => Promise.resolve(binsOff.has(listing)),
+    get bin() {
+      return binControl.access;
+    },
     freeSpace: async (listing) => {
       await freeSpaceHeld.until;
       return spaces.get(listing);
@@ -521,6 +526,7 @@ export function commander(
     archiveTests,
     counting,
     searching,
+    binControl,
     editRefusal,
     viewedFound,
   };

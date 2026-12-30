@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
-import { clicked } from '../../../lib/shared/keymap';
+import { clicked, usesMacKeys } from '../../../lib/shared/keymap';
 import './style.css';
 import { commanderKeymap } from './keymap';
 import {
@@ -58,6 +58,7 @@ export function CommanderTool({
     askGoTo,
     duplicates,
     openChangeFiles,
+    askEmptyBin,
     dispatch,
   } = store.getState();
   const setShare = (next: number) => dispatch({ type: 'share', share: next });
@@ -157,6 +158,10 @@ export function CommanderTool({
   }, [shown, activeSide, step]);
 
   useBinding(commanderKeymap.goTo, () => askGoTo(activeSide), shown);
+  useBinding(commanderKeymap.emptyBin, () => askEmptyBin(), shown, {
+    leavesFields: true,
+    accept: (when) => when === 'always' || usesMacKeys(),
+  });
   useBinding(commanderKeymap.showHidden, toggleHidden, shown);
   useBinding(commanderKeymap.flatView, () => flat(activeSide), shown);
   useBinding(commanderKeymap.searchFiles, () => askSearch(activeSide), shown);

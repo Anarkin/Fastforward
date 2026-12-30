@@ -72,6 +72,22 @@ suite('Windows STA COM worker thread', () => {
           kind: 'googleDriveStream',
           streamed: ask.file.endsWith('.gdoc'),
         });
+      } else if (ask.kind === 'queryRecycleBin') {
+        parentPort.postMessage({
+          id: ask.id,
+          kind: 'queryRecycleBin',
+          summary: {
+            items: 3,
+            bytes: 1024,
+            volumes: [{ location: 'C:\\\\', items: 3, bytes: 1024 }],
+          },
+        });
+      } else if (ask.kind === 'emptyRecycleBin') {
+        parentPort.postMessage({
+          id: ask.id,
+          kind: 'emptyRecycleBin',
+          result: { remaining: { items: 0, bytes: 0, volumes: [] } },
+        });
       }`,
     );
     const thread = windowsComThread(folder, folder, {
@@ -81,16 +97,27 @@ suite('Windows STA COM worker thread', () => {
     assert.ok(thread !== undefined);
     try {
       assert.strictEqual(startsOf(folder), 0);
-      const [win, missing, streamed, local] = await Promise.all([
-        thread.knownFolder('shell:Windows'),
-        thread.knownFolder('shell:Nope'),
-        thread.streamsFromGoogleDrive('G:\\drive\\doc.gdoc'),
-        thread.streamsFromGoogleDrive('C:\\local\\photo.jpg'),
-      ]);
+      const [win, missing, streamed, local, binSummary, emptied] =
+        await Promise.all([
+          thread.knownFolder('shell:Windows'),
+          thread.knownFolder('shell:Nope'),
+          thread.streamsFromGoogleDrive('G:\\drive\\doc.gdoc'),
+          thread.streamsFromGoogleDrive('C:\\local\\photo.jpg'),
+          thread.queryRecycleBin(),
+          thread.emptyRecycleBin(),
+        ]);
       assert.strictEqual(win, 'C:\\Windows');
       assert.strictEqual(missing, undefined);
       assert.strictEqual(streamed, true);
       assert.strictEqual(local, false);
+      assert.deepStrictEqual(binSummary, {
+        items: 3,
+        bytes: 1024,
+        volumes: [{ location: 'C:\\', items: 3, bytes: 1024 }],
+      });
+      assert.deepStrictEqual(emptied, {
+        remaining: { items: 0, bytes: 0, volumes: [] },
+      });
       assert.strictEqual(startsOf(folder), 1);
 
       await waitFor(() => closesOf(folder) === 1, 'idle graceful close');
@@ -187,6 +214,14 @@ suite('Windows STA COM worker thread', () => {
         await thread.streamsFromGoogleDrive('C:\\file.txt'),
         false,
       );
+      await assert.rejects(
+        () => thread.queryRecycleBin(),
+        /Recycle Bin worker stopped\./,
+      );
+      await assert.rejects(
+        () => thread.emptyRecycleBin(),
+        /Recycle Bin worker stopped\./,
+      );
       assert.strictEqual(startsOf(folder), 1);
       await waitFor(
         () => terminateSpy.mock.calls.length === 1,
@@ -216,6 +251,8 @@ suite('Windows STA COM worker thread', () => {
         await thread.streamsFromGoogleDrive('C:\\file.txt'),
         false,
       );
+      await assert.rejects(() => thread.queryRecycleBin(), /COM error/);
+      await assert.rejects(() => thread.emptyRecycleBin(), /COM error/);
       assert.strictEqual(startsOf(folder), 1);
     } finally {
       thread.close();
@@ -234,6 +271,14 @@ suite('Windows STA COM worker thread', () => {
     assert.deepStrictEqual(
       windowsComAskOf({ id: 2, kind: 'googleDriveStream', file: 'C:\\a.txt' }),
       { id: 2, kind: 'googleDriveStream', file: 'C:\\a.txt' },
+    );
+    assert.deepStrictEqual(
+      windowsComAskOf({ id: 3, kind: 'queryRecycleBin' }),
+      { id: 3, kind: 'queryRecycleBin' },
+    );
+    assert.deepStrictEqual(
+      windowsComAskOf({ id: 4, kind: 'emptyRecycleBin' }),
+      { id: 4, kind: 'emptyRecycleBin' },
     );
     assert.strictEqual(windowsComAskOf(null), undefined);
     assert.strictEqual(
@@ -257,6 +302,72 @@ suite('Windows STA COM worker thread', () => {
     assert.deepStrictEqual(
       windowsComAnswerOf({ id: 3, kind: 'failed', message: 'boom' }),
       { id: 3, kind: 'failed', message: 'boom' },
+    );
+    assert.deepStrictEqual(
+      windowsComAnswerOf({
+        id: 4,
+        kind: 'queryRecycleBin',
+        summary: {
+          items: 2,
+          bytes: 512,
+          volumes: [{ location: 'C:\\', items: 2, bytes: 512 }],
+        },
+      }),
+      {
+        id: 4,
+        kind: 'queryRecycleBin',
+        summary: {
+          items: 2,
+          bytes: 512,
+          volumes: [{ location: 'C:\\', items: 2, bytes: 512 }],
+        },
+      },
+    );
+    assert.deepStrictEqual(
+      windowsComAnswerOf({
+        id: 5,
+        kind: 'emptyRecycleBin',
+        result: {
+          remaining: { items: 0, bytes: 0, volumes: [] },
+          failedReason: 'Locked',
+        },
+      }),
+      {
+        id: 5,
+        kind: 'emptyRecycleBin',
+        result: {
+          remaining: { items: 0, bytes: 0, volumes: [] },
+          failedReason: 'Locked',
+        },
+      },
+    );
+    assert.strictEqual(
+      windowsComAnswerOf({
+        id: 4,
+        kind: 'queryRecycleBin',
+        summary: { items: -1, bytes: 0, volumes: [] },
+      }),
+      undefined,
+    );
+    assert.deepStrictEqual(
+      windowsComAnswerOf({
+        id: 6,
+        kind: 'emptyRecycleBin',
+        result: { remaining: undefined, failedReason: 'Failed' },
+      }),
+      {
+        id: 6,
+        kind: 'emptyRecycleBin',
+        result: { remaining: undefined, failedReason: 'Failed' },
+      },
+    );
+    assert.strictEqual(
+      windowsComAnswerOf({
+        id: 6,
+        kind: 'emptyRecycleBin',
+        result: { remaining: 'bad' },
+      }),
+      undefined,
     );
     assert.strictEqual(
       windowsComAnswerOf({ id: -1, kind: 'knownFolder', folder: 'x' }),

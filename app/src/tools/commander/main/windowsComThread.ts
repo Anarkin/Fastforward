@@ -1,6 +1,8 @@
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { appFs } from '../../../lib/main/appFiles';
+import type { BinSummary } from '../shared/bin';
+import type { BinEmptyResult } from './binAccess';
 import {
   windowsComAnswerOf,
   type WindowsComAnswer,
@@ -14,6 +16,8 @@ const defaultCloseWaitMillis = 500;
 export interface WindowsComThread {
   knownFolder(name: string): Promise<string | undefined>;
   streamsFromGoogleDrive(file: string): Promise<boolean>;
+  queryRecycleBin(): Promise<BinSummary>;
+  emptyRecycleBin(): Promise<BinEmptyResult>;
   close(): void;
 }
 
@@ -187,6 +191,34 @@ export function windowsComThread(
         file: filePath,
       });
       return answer?.kind === 'googleDriveStream' ? answer.streamed : false;
+    },
+    queryRecycleBin: async () => {
+      const answer = await serve({
+        id: (asked += 1),
+        kind: 'queryRecycleBin',
+      });
+      if (answer?.kind === 'queryRecycleBin') {
+        return answer.summary;
+      }
+      throw new Error(
+        answer?.kind === 'failed'
+          ? answer.message
+          : 'Recycle Bin worker stopped.',
+      );
+    },
+    emptyRecycleBin: async () => {
+      const answer = await serve({
+        id: (asked += 1),
+        kind: 'emptyRecycleBin',
+      });
+      if (answer?.kind === 'emptyRecycleBin') {
+        return answer.result;
+      }
+      throw new Error(
+        answer?.kind === 'failed'
+          ? answer.message
+          : 'Recycle Bin worker stopped.',
+      );
     },
     close: () => {
       closed = true;

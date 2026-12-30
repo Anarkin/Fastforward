@@ -313,6 +313,7 @@ suite('Release build', { timeout: 30_000 }, () => {
     for (const file of [
       'src/tools/commander/main/windowsKnownFoldersIn.ts',
       'src/tools/commander/main/windowsCloudFilesIn.ts',
+      'src/tools/commander/main/windowsRecycleBinIn.ts',
     ]) {
       assert.ok(workerInputs.includes(file), `expected ${file} in worker`);
       assert.ok(!mainInputs.includes(file), `unexpected ${file} in main`);

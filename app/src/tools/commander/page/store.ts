@@ -317,6 +317,14 @@ export function createCommanderStore(
           });
         }
       },
+      askEmptyBin: () => onTab((tab) => post({ type: 'askEmptyBin', tab })),
+      answerEmptyBin: (confirm) => {
+        const { askingEmptyBin } = get();
+        if (askingEmptyBin !== undefined) {
+          set({ askingEmptyBin: undefined });
+          post({ type: 'emptyBin', ask: askingEmptyBin.ask, confirm });
+        }
+      },
       drive: (side, drive) =>
         onTab((tab) => post({ type: 'drive', tab, side, drive })),
       listDrives: () => post({ type: 'listDrives' }),

@@ -11,7 +11,7 @@ import {
 } from '../../../shell/main/toolContract';
 import { SavedSides } from './savedSides';
 import { type CommanderToHost, type Entry } from '../shared/protocol';
-import { type Side } from '../shared/sides';
+import { sides as allSides, type Side } from '../shared/sides';
 import type { LocalFileSystem } from './fileSystem';
 import { pathParts } from '../../../lib/shared/pathParts';
 import type { ElevatedFileSystem } from './elevated';
@@ -551,6 +551,21 @@ export class Listings {
         }),
       });
       void this.postFreeSpace(page, tab, side, pane);
+    }
+  }
+
+  refreshFreeSpace(): void {
+    for (const [page, showing] of this.sides.shown) {
+      if (page.disposed) {
+        continue;
+      }
+      const panes = this.sides.panes.get(showing.tab);
+      if (panes === undefined) {
+        continue;
+      }
+      for (const side of allSides) {
+        void this.postFreeSpace(page, showing.tab, side, panes[side]);
+      }
     }
   }
 

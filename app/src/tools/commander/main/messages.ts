@@ -19,6 +19,7 @@ import type { ArchiveCopies } from './archiveCopies';
 import type { Elevation } from './elevation';
 import type { SettingsCommands } from './settingsCommands';
 import type { ChangeCommands } from './changeCommands';
+import type { BinCommands } from './binCommands';
 import type { ThumbnailServing } from './thumbnailServing';
 import type { Icons } from './icons';
 import type { SideDuplicates } from './sideDuplicates';
@@ -42,6 +43,7 @@ export interface CommanderMessageDeps {
   readonly elevation: Elevation;
   readonly settings: SettingsCommands;
   readonly changeCommands: ChangeCommands;
+  readonly binCommands: BinCommands;
   readonly thumbnailServing: ThumbnailServing;
   readonly icons: Icons;
   readonly duplicates: SideDuplicates;
@@ -71,6 +73,7 @@ export class CommanderMessages {
       elevation,
       settings,
       changeCommands,
+      binCommands,
       thumbnailServing,
       icons,
       duplicates,
@@ -123,6 +126,10 @@ export class CommanderMessages {
         return systemCommands.shellMenu(page, message);
       case 'delete':
         return itemChanges.delete(page, message);
+      case 'askEmptyBin':
+        return binCommands.askEmpty(page, message.tab);
+      case 'emptyBin':
+        return binCommands.answerEmpty(page, message.ask, message.confirm);
       case 'transfer':
         return transferCommands.transfer(page, message);
       case 'newFolder':
