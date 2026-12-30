@@ -1969,8 +1969,12 @@ export const strings = {
     },
     changeNoDate: '(none)',
     changeReadOnlyMedia: 'Read-only media format (file date only)',
+    changeDateReadOnlyMedia: (date: string) =>
+      `${date} Read-only media format (file date only)`,
     changeReadOnlyMediaSkipped: 'Read-only media format (skipped)',
     changeNoMediaSupport: 'Not a writable media file',
+    changeDateNoMediaSupport: (date: string) =>
+      `${date} Not a writable media file`,
     changeMissingSourceDate: 'No source date (skipped)',
     changeInvalidDate: 'Invalid date or time',
     changeDatesSummary: (total: number, apply: number, skipped: number) => {

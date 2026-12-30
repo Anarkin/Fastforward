@@ -1,5 +1,4 @@
 import { closeLabel } from '../../../lib/page/closeLabel';
-import { namedFile } from '../../../lib/shared/sentences';
 import { tip } from '../../../lib/page/tips';
 import { joinedPath } from '../../../lib/page/pathLooks';
 import { useEffect, useId, useRef } from 'react';
@@ -58,7 +57,12 @@ function ClashBody({
   const { commander } = strings;
   return (
     <div className="confirm-body">
-      <span className="transfer-clash">{commander.clashThereAlready}</span>
+      <span
+        className="transfer-clash"
+        {...tip(commander.clashThereAlready, { cut: true })}
+      >
+        {commander.clashThereAlready}
+      </span>
       <div className="transfer-sides">
         <span />
         <span className="transfer-clash-path">
@@ -168,10 +172,9 @@ function ProgressBody({ transfer }: { transfer: TransferView }) {
         <NameLines lines={runningLines(transfer)} />
         <span
           className="transfer-current"
-          {...tip(
-            lines.file === undefined ? lines.current : [namedFile(lines.file)],
-            { at: 'over', cut: true },
-          )}
+          {...(lines.file === undefined
+            ? tip(lines.current, { at: 'over', cut: true })
+            : {})}
         >
           {lines.file !== undefined ? (
             <PathTitle path={lines.file} file />

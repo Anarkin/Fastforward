@@ -82,10 +82,6 @@
   height: 100%;
 }
 
-.files-tip {
-  position: absolute;
-}
-
 .files-ruler {
   position: absolute;
   visibility: hidden;

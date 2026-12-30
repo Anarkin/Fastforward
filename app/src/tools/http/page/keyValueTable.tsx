@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { CloseIcon } from '../../../lib/page/icons';
-import { labelTip } from '../../../lib/page/tips';
+import { labelTip, tip } from '../../../lib/page/tips';
 import { focusNameAttribute } from '../../../lib/page/viewFocus';
 import { strings } from '../../../lib/shared/strings';
 import type { KeyValueRow } from '../shared/model';
@@ -57,8 +57,12 @@ export function KeyValueTable({
     <div ref={paneRef} className="http-scroll-pane" onScroll={onPaneScroll}>
       <div className="http-table-head http-kv-grid">
         <span className="http-check-cell" />
-        <span>{strings.http.table.name}</span>
-        <span>{strings.http.table.value}</span>
+        <span {...tip(strings.http.table.name, { cut: true })}>
+          {strings.http.table.name}
+        </span>
+        <span {...tip(strings.http.table.value, { cut: true })}>
+          {strings.http.table.value}
+        </span>
         <span className="http-del-cell" />
       </div>
       <div className="http-table-rows">

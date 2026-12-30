@@ -1,19 +1,25 @@
 import { followPointer } from '../../../lib/page/pointerFollow';
 import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react';
-import { labelled, tip } from '../../../lib/page/tips';
+import { TipAnchor } from '../../../lib/page/tipAnchor';
+import { labelled, registerTipUnder } from '../../../lib/page/tips';
 import { ToolIcon } from '../../../lib/page/icons';
 import { strings } from '../../../lib/shared/strings';
 import type { Located } from './linePlaces';
 import type { LineSight, PointerPlaces } from './lineSight';
 import { paneItemOf, usePaneItem, type PaneItemProps } from './paneItem';
+import { paneTipAt } from './paneTips';
 import { useCommanderActions, useCommanderNow } from './store';
 
 const markClass = 'commander-pointed-mark';
 
+const zeroBox = { left: 0, top: 0, width: 0, height: 0 };
+
 const unplaced: PointerPlaces = {
   gitLeft: 0,
   gitSize: 0,
-  size: { left: 0, top: 0, width: 0, height: 0 },
+  name: zeroBox,
+  size: zeroBox,
+  date: zeroBox,
 };
 
 function PointedLine({
@@ -33,7 +39,6 @@ function PointedLine({
   const actions = useCommanderActions();
   const { itemEvents } = usePaneItem(item);
   const repository = marksRepositories && !look.gitMissing && row.repository;
-  const unread = row.entry?.unreadFolders;
   return (
     <div
       className="commander-pointed"
@@ -66,13 +71,6 @@ function PointedLine({
         >
           <ToolIcon tool="git" />
         </button>
-      )}
-      {unread !== undefined && (
-        <span
-          className="commander-pointed-size"
-          style={places.size}
-          {...tip(strings.commander.unreadUnder(unread))}
-        />
       )}
     </div>
   );
@@ -149,6 +147,30 @@ export function PanePointer({
     },
   );
 
+  const tipAt = useEffectEvent(
+    (tips: TipAnchor, x: number, y: number): Element | undefined => {
+      const element = list.current;
+      if (element === null) {
+        tips.clear();
+        return undefined;
+      }
+      const pointed = locate(element, { x, y });
+      const found = paneTipAt({
+        list: element,
+        at: { x, y },
+        located: pointed,
+        item: pointed === undefined ? undefined : itemOf(pointed.index),
+        places: sight.places,
+        cut: pointed === undefined ? undefined : sight.cutOf(pointed.index),
+      });
+      if (found === undefined) {
+        tips.clear();
+        return undefined;
+      }
+      return tips.at(found.place, found.said, found.box);
+    },
+  );
+
   useLayoutEffect(() => () => sight.point(undefined), [sight]);
 
   useEffect(() => {
@@ -156,6 +178,8 @@ export function PanePointer({
     if (element === null) {
       return undefined;
     }
+    const tips = new TipAnchor(element.ownerDocument);
+    const stopTips = registerTipUnder(element, (x, y) => tipAt(tips, x, y));
     const unfollow = followPointer(element, (at) => moved(at));
     const onDown = (event: PointerEvent) => pressed('pointerdown', event);
     const onClick = (event: MouseEvent) => pressed('click', event);
@@ -164,6 +188,8 @@ export function PanePointer({
     element.addEventListener('click', onClick);
     element.addEventListener('contextmenu', onMenu);
     return () => {
+      tips.clear();
+      stopTips();
       unfollow();
       element.removeEventListener('pointerdown', onDown);
       element.removeEventListener('click', onClick);

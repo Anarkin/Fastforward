@@ -6,6 +6,11 @@ import { tip } from '../../../lib/page/tips';
 import { VirtualRows } from '../../../lib/page/virtualRows';
 import { maxImageSize } from '../../../lib/shared/images';
 import { clicked } from '../../../lib/shared/keymap';
+import {
+  namedFile,
+  namedFolder,
+  type Sentence,
+} from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import { useShell } from '../../../shell/page/store';
 import {
@@ -26,19 +31,31 @@ const initialListRect = { width: 600, height: 320 };
 function RelativeName({
   relative,
   name,
+  folder,
   platform,
 }: {
   readonly relative: string;
   readonly name: string;
+  readonly folder: boolean;
   readonly platform: string | undefined;
 }) {
   const dir = relativeDirOf(relative, platform);
+  const nameTip = tip(
+    relative === ''
+      ? undefined
+      : [folder ? namedFolder(relative) : namedFile(relative)],
+    { cut: true },
+  );
   if (dir === '') {
-    return <span className="change-cell-name">{name}</span>;
+    return (
+      <span className="change-cell-name" {...nameTip}>
+        {name}
+      </span>
+    );
   }
   const sep = platform === 'win32' && relative.includes('\\') ? '\\' : '/';
   return (
-    <span className="change-cell-name">
+    <span className="change-cell-name" {...nameTip}>
       <span className="change-cell-dir">
         {dir}
         {sep}
@@ -50,9 +67,11 @@ function RelativeName({
 
 function RenameTargetCell({
   item,
+  folder,
   platform,
 }: {
   readonly item: RenamePlanItem;
+  readonly folder: boolean;
   readonly platform: string | undefined;
 }) {
   const { commander } = strings;
@@ -88,6 +107,7 @@ function RenameTargetCell({
         <RelativeName
           relative={item.newRelative}
           name={item.newName}
+          folder={folder}
           platform={platform}
         />
         <span className="change-badge">{commander.changeDuplicateName}</span>
@@ -100,6 +120,7 @@ function RenameTargetCell({
         <RelativeName
           relative={item.newRelative}
           name={item.newName}
+          folder={folder}
           platform={platform}
         />
         {item.problem !== undefined && (
@@ -121,6 +142,7 @@ function RenameTargetCell({
       <RelativeName
         relative={item.newRelative}
         name={item.newName}
+        folder={folder}
         platform={platform}
       />
     </span>
@@ -277,6 +299,7 @@ function ImageTargetCell({
         <RelativeName
           relative={item.targetRelative}
           name={item.targetName}
+          folder={false}
           platform={platform}
         />
         <span className="change-badge">
@@ -312,6 +335,7 @@ function ImageTargetCell({
         <RelativeName
           relative={item.targetRelative}
           name={item.targetName}
+          folder={false}
           platform={platform}
         />
       )}
@@ -320,6 +344,110 @@ function ImageTargetCell({
       </span>
     </span>
   );
+}
+
+function renameTargetTip(item: RenamePlanItem): Sentence | undefined {
+  const { commander } = strings;
+  switch (item.status) {
+    case 'loadingMedia':
+      return commander.changeLoadingMedia;
+    case 'missingMedia':
+      return commander.changeMissingMedia;
+    case 'missingDate':
+      return commander.changeMissingDate;
+    case 'badPattern':
+      return commander.changeBadPattern;
+    case 'duplicate':
+      return commander.changeDuplicateName;
+    case 'invalid':
+      return item.problem;
+    case 'rename':
+    case 'unchanged':
+      return undefined;
+    default:
+      return item.status satisfies never;
+  }
+}
+
+function dateTargetTip(item: DatePlanItem): string {
+  const { commander } = strings;
+  switch (item.status) {
+    case 'invalidDate':
+      return commander.changeInvalidDate;
+    case 'missingSource':
+      return commander.changeMissingSourceDate;
+    case 'readOnlyMedia':
+      return item.newDate !== undefined
+        ? commander.changeDateReadOnlyMedia(displayDateTextOf(item.newDate))
+        : commander.changeReadOnlyMediaSkipped;
+    case 'noMediaSupport':
+      return item.newDate !== undefined
+        ? commander.changeDateNoMediaSupport(displayDateTextOf(item.newDate))
+        : commander.changeNoMediaSupport;
+    case 'apply':
+    case 'unchanged':
+      return item.newDate === undefined
+        ? commander.changeNoDate
+        : displayDateTextOf(item.newDate);
+    default:
+      return item.status satisfies never;
+  }
+}
+
+function attributeTargetTip(
+  item: AttributePlanItem,
+  platform: string | undefined,
+): string {
+  const summary =
+    formatFlagsSummary(item.next, platform) || strings.symbols.dash;
+  return item.changed
+    ? summary
+    : strings.commander.changeFlagSummaryUnchanged(summary);
+}
+
+function imageTargetTip(item: ImagePlanItem): Sentence | undefined {
+  const { commander } = strings;
+  switch (item.status) {
+    case 'loading':
+      return commander.changeLoadingMedia;
+    case 'folder':
+      return commander.changeImageFolder;
+    case 'symlink':
+      return commander.changeImageSymlink;
+    case 'unsupported':
+      return commander.changeImageUnsupported;
+    case 'animated':
+      return commander.changeImageAnimated;
+    case 'tooLarge':
+      return commander.changeImageTooLarge(maxImageSize / 1024 / 1024);
+    case 'invalidSize':
+      return commander.changeImageInvalidSize;
+    case 'invalidSuffix':
+      return item.problem ?? commander.changeImageInvalidSuffix;
+    case 'duplicate':
+      return commander.changeImageDuplicate;
+    case 'exists':
+      return commander.changeImageExists;
+    case 'unchanged':
+      return item.targetSize === undefined
+        ? undefined
+        : commander.changeImageUnchanged(
+            item.targetSize.width,
+            item.targetSize.height,
+          );
+    case 'process':
+    case 'reencode':
+      return item.targetSize === undefined || item.targetMime === undefined
+        ? undefined
+        : commander.changeImageTargetDetail(
+            item.targetSize.width,
+            item.targetSize.height,
+            commander.changeImageMimeNames[item.targetMime],
+            item.quality,
+          );
+    default:
+      return item.status satisfies never;
+  }
 }
 
 export function ChangeFilesList({
@@ -416,6 +544,12 @@ export function ChangeFilesList({
             type="button"
             className="change-sort-button"
             disabled={disabled}
+            {...tip(
+              activeTab === 'rename'
+                ? commander.changeCurrentName
+                : commander.changeName,
+              { at: 'below', cut: true },
+            )}
             onClick={() => sortChangeItems('name')}
           >
             {activeTab === 'rename'
@@ -508,6 +642,16 @@ export function ChangeFilesList({
             const dateItem = dateItems[index];
             const attrItem = attributeItems[index];
             const imageItem = imageItems[index];
+            const targetTip =
+              activeTab === 'rename' && renameItem !== undefined
+                ? renameTargetTip(renameItem)
+                : activeTab === 'dates' && dateItem !== undefined
+                  ? dateTargetTip(dateItem)
+                  : activeTab === 'attributes' && attrItem !== undefined
+                    ? attributeTargetTip(attrItem, platform)
+                    : activeTab === 'images' && imageItem !== undefined
+                      ? imageTargetTip(imageItem)
+                      : undefined;
             return (
               <div
                 className={`change-row${selected ? ' selected' : ''}`}
@@ -548,6 +692,7 @@ export function ChangeFilesList({
                   <RelativeName
                     relative={file.relative}
                     name={file.name}
+                    folder={file.folder}
                     platform={platform}
                   />
                   {activeTab === 'dates' && (
@@ -577,9 +722,13 @@ export function ChangeFilesList({
                     </span>
                   )}
                 </div>
-                <div className="change-cell">
+                <div className="change-cell" {...tip(targetTip, { cut: true })}>
                   {activeTab === 'rename' && renameItem !== undefined && (
-                    <RenameTargetCell item={renameItem} platform={platform} />
+                    <RenameTargetCell
+                      item={renameItem}
+                      folder={file.folder}
+                      platform={platform}
+                    />
                   )}
                   {activeTab === 'dates' && dateItem !== undefined && (
                     <DateTargetCell item={dateItem} />

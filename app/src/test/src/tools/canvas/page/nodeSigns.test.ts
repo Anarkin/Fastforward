@@ -1,9 +1,18 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import type { BoardNode } from '../../../../../tools/canvas/shared/board';
-import { signAt } from '../../../../../tools/canvas/page/nodeSigns';
+import {
+  cutGroupLabelAt,
+  signAt,
+} from '../../../../../tools/canvas/page/nodeSigns';
+import type { TextWidths } from '../../../../../lib/page/textWidths';
 
 const unit = { width: 7, height: 18 };
+
+const widths: TextWidths = {
+  char: 7,
+  of: () => 1,
+};
 
 const box = (column: number, row: number, columns: number, rows: number) => ({
   x: column * unit.width,
@@ -48,6 +57,59 @@ suite('Signs of the kinds of nodes', () => {
         column: 3,
         row: 0,
       }),
+      undefined,
+    );
+  });
+
+  test('finds a cut group label under its top-border label cells, ignoring fitting labels, active typing, and labels covered by another node', () => {
+    const drawn = board(
+      {
+        id: 'outer',
+        type: 'group',
+        label: 'A very long group heading',
+        ...box(0, 0, 12, 8),
+      },
+      {
+        id: 'inner',
+        type: 'group',
+        label: 'Fits',
+        ...box(2, 2, 12, 4),
+      },
+      {
+        id: 'cover',
+        type: 'text',
+        text: 'hi',
+        ...box(6, 0, 6, 3),
+      },
+    );
+
+    const hit = cutGroupLabelAt(drawn, unit, widths, { column: 4, row: 0 });
+    assert.deepStrictEqual(hit, {
+      id: 'outer',
+      label: 'A very long group heading',
+      area: {
+        column: 3,
+        row: 0,
+        columns: 6,
+        rows: 1,
+        room: 6,
+        wrapAt: undefined,
+      },
+    });
+    assert.strictEqual(
+      cutGroupLabelAt(drawn, unit, widths, { column: 2, row: 0 }),
+      undefined,
+    );
+    assert.strictEqual(
+      cutGroupLabelAt(drawn, unit, widths, { column: 7, row: 0 }),
+      undefined,
+    );
+    assert.strictEqual(
+      cutGroupLabelAt(drawn, unit, widths, { column: 4, row: 0 }, 'outer'),
+      undefined,
+    );
+    assert.strictEqual(
+      cutGroupLabelAt(drawn, unit, widths, { column: 6, row: 2 }),
       undefined,
     );
   });

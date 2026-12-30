@@ -1,7 +1,9 @@
 import { filterRanges, noFilter, type Filter } from '../shared/filter';
+import { namedFile, namedFolder } from '../shared/sentences';
 import { Marked } from './highlight';
 import { usePathParts, type PartLooks, type ShownPart } from './pathLooks';
 import { PathPart } from './pathPart';
+import { tip } from './tips';
 
 interface PathShown {
   readonly path: string;
@@ -66,6 +68,16 @@ export function CutPathName({
     <span
       className={[className, 'path-cut', ...looks].join(' ')}
       style={last?.style}
+      {...tip(
+        shown.path === ''
+          ? undefined
+          : [
+              shown.file === true
+                ? namedFile(shown.path, shown.root)
+                : namedFolder(shown.path, shown.root),
+            ],
+        { cut: true },
+      )}
     >
       <Pieces
         path={shown.path}

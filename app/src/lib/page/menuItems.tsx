@@ -228,7 +228,10 @@ const MenuEntry = memo(function MenuEntry({
         aria-checked={item.checked}
         data-access-key={item.accessKey}
         aria-keyshortcuts={item.accessKey}
-        {...tip(item.title)}
+        {...tip(
+          item.title,
+          item.titleCut === true ? { at: 'below', cut: true } : undefined,
+        )}
         aria-haspopup={item.submenu ? 'menu' : undefined}
         aria-expanded={item.submenu ? open && !item.disabled : undefined}
         disabled={item.disabled}

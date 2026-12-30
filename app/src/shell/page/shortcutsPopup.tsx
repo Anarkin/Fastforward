@@ -23,6 +23,7 @@ import { noSearch, type Search } from '../../lib/shared/searchOptions';
 import { SearchBar } from '../../lib/page/searchBar';
 import { useDismiss } from '../../lib/page/dismiss';
 import { CloseIcon, ToolIcon } from '../../lib/page/icons';
+import { tip } from '../../lib/page/tips';
 import { AppIcon } from './appIcon';
 import { useModalDialog } from '../../lib/page/modalDialog';
 import { useDialogDrag } from '../../lib/page/dialogDrag';
@@ -137,7 +138,12 @@ function ShortcutsTree({
               onClick={() => onOpen(entry.id)}
             >
               <EntryIcon id={entry.id} />
-              <span className="shortcuts-tool-name">{entry.title}</span>
+              <span
+                className="shortcuts-tool-name"
+                {...tip(entry.title, { cut: true })}
+              >
+                {entry.title}
+              </span>
               {filtering && (
                 <span className="shortcuts-count">{entry.count}</span>
               )}

@@ -1,4 +1,5 @@
-import type { LinePointed } from './lineRecords';
+import type { Box } from '../../../lib/shared/geometry';
+import type { CutCell, LinePointed } from './lineRecords';
 
 export interface PointerPlaces {
   readonly gitLeft: number;
@@ -8,12 +9,10 @@ export interface PointerPlaces {
     readonly top: number;
     readonly size: number;
   };
-  readonly size: {
-    readonly left: number;
-    readonly top: number;
-    readonly width: number;
-    readonly height: number;
-  };
+  readonly name: Box;
+  readonly extension?: Box | undefined;
+  readonly size: Box;
+  readonly date: Box;
 }
 
 const mostInks = 1000;
@@ -22,6 +21,8 @@ export class LineSight {
   pointed: LinePointed | undefined;
   places: PointerPlaces | undefined;
   private readonly inks = new Map<number, string>();
+  private readonly cuts = new Map<number, readonly CutCell[]>();
+  private cutsKey: string | undefined;
   private drawing: () => void = () => {};
 
   drawWith(draw: () => void): void {
@@ -48,6 +49,31 @@ export class LineSight {
 
   place(places: PointerPlaces): void {
     this.places = places;
+  }
+
+  cutsFor(key: string): void {
+    if (this.cutsKey !== key) {
+      this.cutsKey = key;
+      this.cuts.clear();
+    }
+  }
+
+  recordedCut(index: number, parts: readonly CutCell[]): void {
+    if (parts.length === 0) {
+      this.cuts.delete(index);
+      return;
+    }
+    this.cuts.set(index, parts);
+    if (this.cuts.size > mostInks) {
+      const [oldest] = this.cuts.keys();
+      if (oldest !== undefined) {
+        this.cuts.delete(oldest);
+      }
+    }
+  }
+
+  cutOf(index: number): readonly CutCell[] | undefined {
+    return this.cuts.get(index);
   }
 
   inked(index: number, ink: string): void {

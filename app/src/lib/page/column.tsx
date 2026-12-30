@@ -1,4 +1,5 @@
 import { focusNameAttribute } from './viewFocus';
+import { tip } from './tips';
 import { Toolbar } from './toolbar';
 import { FloatingSearch } from './floatingSearch';
 
@@ -35,7 +36,9 @@ export function Column({
       <header className="column-title">
         {start && <Toolbar className="column-start">{start}</Toolbar>}
         {typeof title === 'string' ? (
-          <span className="column-name">{title}</span>
+          <span className="column-name" {...tip(title, { cut: true })}>
+            {title}
+          </span>
         ) : (
           title
         )}

@@ -15,6 +15,8 @@ export interface FileHit {
   readonly width: number;
   readonly pinned: boolean;
   readonly nameLeft: number;
+  readonly nameWidth?: number | undefined;
+  readonly nameCut?: boolean | undefined;
   readonly mark: { readonly left: number; readonly width: number } | undefined;
   readonly twisty?:
     { readonly left: number; readonly width: number } | undefined;

@@ -1,7 +1,7 @@
 import type { Box } from '../../../lib/shared/geometry';
 import { blankSignOf } from './blankSigns';
 import { invisibleParts } from '../../../lib/page/invisibles';
-import { characterTip } from '../../../lib/page/tips';
+import { TipAnchor } from '../../../lib/page/tipAnchor';
 import { characterTipText } from './characterNames';
 import { strings } from '../../../lib/shared/strings';
 import type { TextLine } from './lines';
@@ -27,44 +27,22 @@ export const characterTipOf: TipOf = (_row, _from, text) => {
   return signed === '' ? undefined : characterTipText(signed);
 };
 
-const keyApart = '|';
-
 export class SignTips {
-  private anchor: HTMLElement | undefined;
-  private key: string | undefined;
+  private readonly anchor: TipAnchor;
 
-  constructor(private readonly page: Document) {}
+  constructor(page: Document) {
+    this.anchor = new TipAnchor(page);
+  }
 
   at(
     place: string,
     tip: string | undefined,
     box: Box,
   ): HTMLElement | undefined {
-    if (tip === undefined) {
-      this.clear();
-      return undefined;
-    }
-    const key = `${place}${keyApart}${tip}`;
-    if (this.anchor === undefined || this.key !== key) {
-      this.clear();
-      this.anchor = this.page.createElement('span');
-      this.anchor.className = 'sign-tip';
-      this.anchor.setAttribute('data-tip', tip);
-      this.anchor.setAttribute(characterTip, '');
-      this.page.body.append(this.anchor);
-      this.key = key;
-    }
-    const { style } = this.anchor;
-    style.left = `${box.left}px`;
-    style.top = `${box.top}px`;
-    style.width = `${box.width}px`;
-    style.height = `${box.height}px`;
-    return this.anchor;
+    return this.anchor.at(place, tip, box, { character: true });
   }
 
   clear(): void {
-    this.anchor?.remove();
-    this.anchor = undefined;
-    this.key = undefined;
+    this.anchor.clear();
   }
 }

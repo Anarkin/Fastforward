@@ -15,7 +15,7 @@ import {
   type RowPaint,
 } from '../../../components/cells/page/runText';
 import type { FindRange } from '../../../lib/shared/textMatches';
-import type { LinePointed } from './lineRecords';
+import type { CutCell, LinePointed } from './lineRecords';
 import type { PaneLooks } from './paneLooks';
 import type { TileCheck, TileLooks } from './tileProbes';
 import type { TileLook } from './tileLooks';
@@ -44,6 +44,7 @@ export interface SeenTile {
   readonly pictureHeight: number;
   readonly picturePixels: number;
   readonly check: 'none' | 'empty' | 'checked';
+  readonly cut: readonly CutCell[];
   readonly found: readonly string[];
   readonly ground: string;
   readonly ink: string;
@@ -333,8 +334,20 @@ export function tileRowRecordOf({
       nameInk,
       look.extensionFound,
     );
-    const centered = (text: string, lineTop: number, ink: string) => {
+    const cutParts: CutCell[] = [];
+    if (base !== look.base || extension !== look.extension) {
+      cutParts.push('name');
+    }
+    const centered = (
+      part: 'size' | 'date',
+      text: string,
+      lineTop: number,
+      ink: string,
+    ) => {
       const shown = fit(text, room);
+      if (shown !== text) {
+        cutParts.push(part);
+      }
       put(
         shown,
         left + tileLooks.padding + (room - measured(shown)) / 2,
@@ -344,11 +357,12 @@ export function tileRowRecordOf({
       );
     };
     centered(
+      'size',
       look.size,
       tileLooks.sizeTop,
       look.counting ? inks.counting : inks.ink,
     );
-    centered(look.date, tileLooks.dateTop, inks.ink);
+    centered('date', look.date, tileLooks.dateTop, inks.ink);
     seen.push({
       index,
       key: look.key,
@@ -368,6 +382,7 @@ export function tileRowRecordOf({
           : check.tick === undefined
             ? 'empty'
             : 'checked',
+      cut: cutParts,
       found,
       ground: groundCss,
       ink: inks.ink,

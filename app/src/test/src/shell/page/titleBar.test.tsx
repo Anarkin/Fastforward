@@ -17,7 +17,7 @@ suite('Title bar', () => {
     );
     assert.match(
       html,
-      /<svg class="title-bar-icon"[^]*<\/svg><button class="app-menu"><\/button><span class="title-bar-text">Sample<\/span>/,
+      /<svg class="title-bar-icon"[^]*<\/svg><button class="app-menu"><\/button><span class="title-bar-text" data-tip="Sample" data-tip-cut="">Sample<\/span>/,
     );
     const css = stylesheet();
     assert.match(

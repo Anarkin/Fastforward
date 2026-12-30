@@ -80,7 +80,11 @@ export function versionMenu(
       checked: shown === rev || (rev === diskRev && shown === undefined),
       ...(gone
         ? { disabled: true, title: strings.versions.deletedHere }
-        : { onClick: () => choose(rev === diskRev ? undefined : rev) }),
+        : {
+            title: subject,
+            titleCut: true,
+            onClick: () => choose(rev === diskRev ? undefined : rev),
+          }),
     }),
   );
   return local.length === 0

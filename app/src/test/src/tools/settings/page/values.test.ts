@@ -5,6 +5,7 @@ import {
   colorsIn,
   filled,
   flatFields,
+  fullSummaryOf,
   isPair,
   summaryOf,
   typedValue,
@@ -95,6 +96,12 @@ suite('Values of the settings page', () => {
         summaryOf(rule, { extensions }),
       ),
       ['a, b, c, d, e, …', 'all', ''],
+    );
+    assert.deepStrictEqual(
+      [['a', 'b', 'c', 'd', 'e', 'f'], 'all', []].map((extensions) =>
+        fullSummaryOf(rule, { extensions }),
+      ),
+      ['a, b, c, d, e, f', 'all', ''],
     );
   });
 

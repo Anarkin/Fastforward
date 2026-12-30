@@ -7,6 +7,7 @@ import { CloseIcon } from '../../../lib/page/icons';
 import { useModalDialog } from '../../../lib/page/modalDialog';
 import { PromptPopup } from '../../../lib/page/promptPopup';
 import { keyPressed } from '../../../lib/page/shortcuts';
+import { tip } from '../../../lib/page/tips';
 import { strings } from '../../../lib/shared/strings';
 import {
   changeTabs,
@@ -215,6 +216,46 @@ function ChangeFilesDialog() {
           (session.progress.done / Math.max(1, session.progress.total)) * 100,
         );
 
+  const progressText =
+    session.progress === undefined
+      ? undefined
+      : commander.changeProgressText(
+          session.progress.done,
+          session.progress.total,
+          session.progress.current,
+        );
+
+  const summaryText =
+    session.activeTab === 'rename'
+      ? commander.changeRenameSummary(
+          items.length,
+          renameApplyCount,
+          renamePlan?.warningCount ?? 0,
+          renamePlan?.errorCount ?? 0,
+        )
+      : session.activeTab === 'dates'
+        ? commander.changeDatesSummary(
+            items.length,
+            datesApplyCount,
+            datesSkippedCount,
+          )
+        : session.activeTab === 'attributes'
+          ? commander.changeAttributesSummary(
+              items.length,
+              attributesChangedCount,
+            )
+          : imageErrors.quality
+            ? commander.changeImageInvalidQuality
+            : imageErrors.width || imageErrors.height || imageErrors.percent
+              ? commander.changeImageInvalidSize
+              : commander.changeImageSummary(
+                  items.length,
+                  imagesApplyCount,
+                  imagePlan?.skippedCount ?? 0,
+                  imagesErrorCount,
+                  imagePlan?.loadingCount ?? 0,
+                );
+
   return (
     <>
       <div
@@ -295,12 +336,11 @@ function ChangeFilesDialog() {
               {session.progress !== undefined ? (
                 <>
                   <div className="change-progress">
-                    <span className="change-progress-text">
-                      {commander.changeProgressText(
-                        session.progress.done,
-                        session.progress.total,
-                        session.progress.current,
-                      )}
+                    <span
+                      className="change-progress-text"
+                      {...tip(progressText, { cut: true })}
+                    >
+                      {progressText}
                     </span>
                     <div
                       className="progress-bar change-progress-bar"
@@ -331,39 +371,11 @@ function ChangeFilesDialog() {
                 </>
               ) : (
                 <>
-                  <span className="change-summary">
-                    {session.activeTab === 'rename' &&
-                      commander.changeRenameSummary(
-                        items.length,
-                        renameApplyCount,
-                        renamePlan?.warningCount ?? 0,
-                        renamePlan?.errorCount ?? 0,
-                      )}
-                    {session.activeTab === 'dates' &&
-                      commander.changeDatesSummary(
-                        items.length,
-                        datesApplyCount,
-                        datesSkippedCount,
-                      )}
-                    {session.activeTab === 'attributes' &&
-                      commander.changeAttributesSummary(
-                        items.length,
-                        attributesChangedCount,
-                      )}
-                    {session.activeTab === 'images' &&
-                      (imageErrors.quality
-                        ? commander.changeImageInvalidQuality
-                        : imageErrors.width ||
-                            imageErrors.height ||
-                            imageErrors.percent
-                          ? commander.changeImageInvalidSize
-                          : commander.changeImageSummary(
-                              items.length,
-                              imagesApplyCount,
-                              imagePlan?.skippedCount ?? 0,
-                              imagesErrorCount,
-                              imagePlan?.loadingCount ?? 0,
-                            ))}
+                  <span
+                    className="change-summary"
+                    {...tip(summaryText, { cut: true })}
+                  >
+                    {summaryText}
                   </span>
                   <div
                     className="confirm-buttons"

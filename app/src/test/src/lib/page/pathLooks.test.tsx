@@ -194,7 +194,7 @@ suite('The parts of a path, as the commander lists them', () => {
           <CutPathName className="path" path="src" root="/repo" />
         </PathLooksContext>,
       ),
-      '<span class="path path-cut colored" style="--file-color:light-dark(blue, blue)"><span class="path-piece"><span class="path-part">src</span>/</span><span class="path-piece"><span class="path-part colored" style="--file-color:light-dark(blue, blue)">a.log</span></span></span><span class="path path-cut"><span class="path-piece"><span class="path-part">src</span></span></span>',
+      '<span class="path path-cut colored" style="--file-color:light-dark(blue, blue)" data-tip="src/a.log" data-tip-said="[{&quot;name&quot;:&quot;src/a.log&quot;,&quot;path&quot;:&quot;file&quot;,&quot;root&quot;:&quot;/repo&quot;}]" data-tip-cut=""><span class="path-piece"><span class="path-part">src</span>/</span><span class="path-piece"><span class="path-part colored" style="--file-color:light-dark(blue, blue)">a.log</span></span></span><span class="path path-cut" data-tip="src" data-tip-said="[{&quot;name&quot;:&quot;src&quot;,&quot;path&quot;:&quot;folder&quot;,&quot;root&quot;:&quot;/repo&quot;}]" data-tip-cut=""><span class="path-piece"><span class="path-part">src</span></span></span>',
     );
   });
 

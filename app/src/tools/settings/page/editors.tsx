@@ -21,6 +21,7 @@ import {
   colorsIn,
   deepField,
   flatFields,
+  fullSummaryOf,
   isInlineList,
   isPair,
   itemsOf,
@@ -262,6 +263,8 @@ function RecordItem({
     shownView(state).expanded.includes(field),
   );
   const { expand } = useSettingsActions();
+  const summary = summaryOf(shape, value) || label;
+  const fullSummary = fullSummaryOf(shape, value) || label;
   return (
     <div className="setting-record">
       <div className="setting-record-title">
@@ -282,8 +285,11 @@ function RecordItem({
               path={keys.join('.')}
             />
           ))}
-          <span className="setting-summary">
-            {summaryOf(shape, value) || label}
+          <span
+            className="setting-summary"
+            {...tip(fullSummary, { cut: fullSummary === summary })}
+          >
+            {summary}
           </span>
         </button>
         <button

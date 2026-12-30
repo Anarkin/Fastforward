@@ -118,10 +118,18 @@ export function MultipartTable({
     <div ref={paneRef} className="http-scroll-pane" onScroll={onPaneScroll}>
       <div className="http-table-head http-mp-grid">
         <span className="http-check-cell" />
-        <span>{strings.http.table.name}</span>
-        <span>{strings.http.table.kind}</span>
-        <span>{strings.http.table.value}</span>
-        <span>{strings.http.table.contentType}</span>
+        <span {...tip(strings.http.table.name, { cut: true })}>
+          {strings.http.table.name}
+        </span>
+        <span {...tip(strings.http.table.kind, { cut: true })}>
+          {strings.http.table.kind}
+        </span>
+        <span {...tip(strings.http.table.value, { cut: true })}>
+          {strings.http.table.value}
+        </span>
+        <span {...tip(strings.http.table.contentType, { cut: true })}>
+          {strings.http.table.contentType}
+        </span>
         <span className="http-del-cell" />
       </div>
       <div className="http-table-rows">

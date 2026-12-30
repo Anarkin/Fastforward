@@ -1,6 +1,7 @@
 import { sizedColumns, type SizedColumn } from '../shared/columnWidths';
 import { type Sort, type SortColumn } from '../shared/sorts';
 import { followDrag } from '../../../lib/page/followDrag';
+import { tip } from '../../../lib/page/tips';
 import { strings } from '../../../lib/shared/strings';
 import type { Side } from '../shared/sides';
 import { shownColumns } from './shownRows';
@@ -24,7 +25,11 @@ function SortButton({
   onSort: (column: SortColumn) => void;
 }) {
   return (
-    <button className="commander-sort" onClick={() => onSort(column)}>
+    <button
+      className="commander-sort"
+      {...tip(columnLabels[column], { at: 'below', cut: true })}
+      onClick={() => onSort(column)}
+    >
       {columnLabels[column]}
       {sort?.column === column &&
         (sort.descending

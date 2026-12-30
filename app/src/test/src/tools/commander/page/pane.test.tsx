@@ -99,12 +99,12 @@ suite('Commander pane', () => {
     assert.match(
       pathLine(true) ?? '',
       new RegExp(
-        `^<span class="column-name path-title"><span class="path-text">.*</span><span class="elevated-mark" data-tip="${strings.commander.readAsAdministrator}">.*</span>$`,
+        `^<span class="column-name path-title"[^>]*><span class="path-text">.*</span><span class="elevated-mark" data-tip="${strings.commander.readAsAdministrator}">.*</span>$`,
       ),
     );
     assert.match(
       pathLine(false) ?? '',
-      /^<span class="column-name path-title"><span class="path-text">/,
+      /^<span class="column-name path-title"[^>]*><span class="path-text">/,
     );
     assert.doesNotMatch(pathLine(false) ?? '', /elevated-mark/);
   });

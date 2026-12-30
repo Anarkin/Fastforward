@@ -43,7 +43,7 @@ const shown = (items: readonly ContextMenuItem[]) =>
   );
 
 suite('Version menu', () => {
-  test('lists the file on disk, the version the index holds and then each commit that changed the file, by its subject after its short hash and date, set apart as details, the one shown checked and the one that deleted the file disabled, saying why in its tooltip, the others with no tooltip repeating their subject', () => {
+  test('lists the file on disk, the version the index holds and then each commit that changed the file, by its subject after its short hash and date, set apart as details, the one shown checked and the one that deleted the file disabled, saying why in its tooltip, the others with a cut-only tooltip of their subject', () => {
     assert.deepStrictEqual(
       shown(versionMenu(listed, b, 'YYYY-MM-DD', () => {})),
       [
@@ -68,15 +68,15 @@ suite('Version menu', () => {
     );
     assert.deepStrictEqual(
       versionMenu(listed, b, 'YYYY-MM-DD', () => {}).map((item) =>
-        'separator' in item ? '-' : item.title,
+        'separator' in item ? '-' : [item.title, item.titleCut === true],
       ),
       [
-        undefined,
-        undefined,
+        [undefined, false],
+        [undefined, false],
         '-',
-        strings.versions.deletedHere,
-        undefined,
-        undefined,
+        [strings.versions.deletedHere, false],
+        ['two', true],
+        ['one', true],
       ],
     );
   });

@@ -1,6 +1,7 @@
 import { Words } from '../../../lib/page/name';
 import { renamedPath } from '../../../lib/page/fileStatus';
 import { PathTitle } from '../../../lib/page/pathTitle';
+import { tip } from '../../../lib/page/tips';
 import type { Sentence } from '../../../lib/shared/sentences';
 
 export function ComparedPath({
@@ -12,14 +13,19 @@ export function ComparedPath({
   changed: string;
   notes: readonly Sentence[];
 }) {
+  const renamed =
+    old === changed ? undefined : renamedPath(old, changed, undefined);
   return (
     <div className="path-row compared-path">
-      {old === changed ? (
+      {renamed === undefined ? (
         <PathTitle path={changed} file />
       ) : (
-        <span className="column-name path-title">
+        <span
+          className="column-name path-title"
+          {...tip(renamed, { cut: true })}
+        >
           <span className="path-name">
-            <Words boxed={false}>{renamedPath(old, changed, undefined)}</Words>
+            <Words boxed={false}>{renamed}</Words>
           </span>
         </span>
       )}

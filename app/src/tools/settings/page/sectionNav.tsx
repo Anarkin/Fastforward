@@ -1,4 +1,5 @@
 import { Fragment, useRef } from 'react';
+import { tip } from '../../../lib/page/tips';
 import { useWholeRows } from '../../../lib/page/wholeRows';
 import { strings } from '../../../lib/shared/strings';
 import { useShell } from '../../../shell/page/store';
@@ -45,7 +46,12 @@ export function SectionNav({
               disabled={!matched}
               onClick={() => onOpen(section)}
             >
-              <span className="settings-section-name">{id}</span>
+              <span
+                className="settings-section-name"
+                {...tip(id, { cut: true })}
+              >
+                {id}
+              </span>
               <ChangedMark changed={changed} />
             </button>
           </Fragment>

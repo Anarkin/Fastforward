@@ -299,6 +299,101 @@ suite('The tooltips of the page', () => {
     }
   });
 
+  test('detects inline-start overflow in flex-end containers where scrollWidth stays equal to clientWidth, and isolates nested tipped descendants from outer cut elements', () => {
+    const { over, after, said, by, close } = page();
+    try {
+      const chip = by('cut');
+      const text = by('inner');
+      chip.setAttribute('style', 'overflow-x: hidden');
+      Object.defineProperties(chip, {
+        scrollWidth: { get: () => 120 },
+        clientWidth: { get: () => 120 },
+        clientLeft: { get: () => 0 },
+      });
+      chip.getBoundingClientRect = () => ({
+        left: 100,
+        right: 220,
+        top: 0,
+        bottom: 20,
+        width: 120,
+        height: 20,
+        x: 100,
+        y: 0,
+        toJSON: () => ({}),
+      });
+      text.getBoundingClientRect = () => ({
+        left: 106,
+        right: 214,
+        top: 0,
+        bottom: 20,
+        width: 108,
+        height: 20,
+        x: 106,
+        y: 0,
+        toJSON: () => ({}),
+      });
+
+      over('cut');
+      after(500);
+      assert.strictEqual(said(), undefined);
+
+      text.getBoundingClientRect = () => ({
+        left: 40,
+        right: 214,
+        top: 0,
+        bottom: 20,
+        width: 174,
+        height: 20,
+        x: 40,
+        y: 0,
+        toJSON: () => ({}),
+      });
+      over('plain');
+      after(5000);
+      over('inner');
+      after(500);
+      assert.strictEqual(said(), 'a/long/path.ts');
+
+      const doc = chip.ownerDocument;
+      const cell = doc.createElement('div');
+      cell.id = 'outerCell';
+      cell.setAttribute('data-tip', 'Duplicate name');
+      cell.setAttribute('data-tip-cut', '');
+      cell.setAttribute('style', 'overflow-x: hidden');
+      Object.defineProperties(cell, {
+        scrollWidth: { get: () => 200 },
+        clientWidth: { get: () => 200 },
+      });
+      const nestedName = doc.createElement('span');
+      nestedName.id = 'nestedName';
+      nestedName.setAttribute('data-tip', 'very-long-target-name.txt');
+      nestedName.setAttribute('data-tip-cut', '');
+      nestedName.setAttribute('style', 'overflow-x: hidden');
+      Object.defineProperties(nestedName, {
+        scrollWidth: { get: () => 300 },
+        clientWidth: { get: () => 100 },
+      });
+      const badge = doc.createElement('span');
+      badge.id = 'badge';
+      cell.append(nestedName, badge);
+      doc.body.append(cell);
+
+      over('plain');
+      after(5000);
+      over('badge');
+      after(500);
+      assert.strictEqual(said(), undefined);
+
+      over('plain');
+      after(5000);
+      over('nestedName');
+      after(500);
+      assert.strictEqual(said(), 'very-long-target-name.txt');
+    } finally {
+      close();
+    }
+  });
+
   test('hide the tooltip of an element that left the page, and read how long to wait each time, as the settings may change', () => {
     const { over, after, said, by, told, waits, close } = page();
     try {

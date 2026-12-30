@@ -444,6 +444,8 @@ export function FilesCanvas({
             width,
             pinned: false,
             nameLeft,
+            nameWidth: Math.max(0, room),
+            nameCut: shown !== look.name,
             mark,
             ...(look.kind === 'folder' && {
               twisty: { left: 0, width: nameLeft },

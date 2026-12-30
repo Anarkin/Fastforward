@@ -575,6 +575,7 @@ suite('Commander tile row records', () => {
       texts.every((text) => text.length * 8 <= room),
       `expected every fitted text to fit within ${room}px: ${texts.join(', ')}`,
     );
+    assert.deepStrictEqual(record.seen[0]?.cut, ['name', 'size', 'date']);
 
     const { runs: runs2 } = fakeRuns(narrowTileLooks.height);
     const tile2: ShownTile = {

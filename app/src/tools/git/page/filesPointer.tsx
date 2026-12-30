@@ -1,12 +1,13 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { changeMeaning } from '../../../lib/page/fileStatus';
 import { followDrag } from '../../../lib/page/followDrag';
-import { tip, type TipProps } from '../../../lib/page/tips';
+import { TipAnchor } from '../../../lib/page/tipAnchor';
+import { registerTipUnder } from '../../../lib/page/tips';
 import { clicked, menuFromKeyboard, pressed } from '../../../lib/shared/keymap';
 import { keymap } from '../../../lib/page/keymap';
 import { strings } from '../../../lib/shared/strings';
 import type { ChangeArea } from '../shared/protocol';
 import { fileHitAt, type FileHit } from './fileHits';
+import { fileTipAt } from './filesTips';
 import {
   dragThresholdPx,
   dropTargetAt,
@@ -20,15 +21,6 @@ import type { FilesMenuPart } from './filesMenu';
 import type { FileRowLook } from './fileRowLooks';
 import type { FileClickMode } from './filesSelection';
 import { gitKeymap } from './keymap';
-
-interface FileTipped {
-  readonly key: string;
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
-  readonly said: TipProps;
-}
 
 interface FloatingZone {
   readonly left: number;
@@ -99,10 +91,10 @@ function useFilesPointer({
   onDrop?: ((payload: FilesDragPayload) => void) | undefined;
   onDropAreaChange?: ((area: ChangeArea | undefined) => void) | undefined;
 }) {
-  const [tipped, setTipped] = useState<FileTipped>();
   const [drag, setDrag] = useState<ActiveDrag>();
   const suppressClick = useRef(false);
   const dragging = useRef(false);
+  const tipAnchor = useRef<TipAnchor | undefined>(undefined);
   const cancelDrag = useRef<(() => void) | undefined>(undefined);
   const clearSuppress = useRef<(() => void) | undefined>(undefined);
 
@@ -175,54 +167,44 @@ function useFilesPointer({
     );
   };
 
-  const moved = useEffectEvent((event: PointerEvent) => {
-    if (dragging.current) {
-      setTipped(undefined);
-      return;
-    }
-    const hit = hitOf(event);
-    const look = hit && lookOf(hit.row.index);
-    const change =
-      hit?.kind === 'mark' && look?.kind === 'file' ? look.change : undefined;
-    const element = list.current;
-    if (
-      hit === undefined ||
-      change === undefined ||
-      element === null ||
-      hit.row.mark === undefined
-    ) {
-      setTipped(undefined);
-      return;
-    }
-    const key = `${hit.row.index} ${hit.row.pinned}`;
-    const top = element.scrollTop + hit.row.top;
-    setTipped((shown) =>
-      shown?.key === key && shown.top === top
-        ? shown
-        : {
-            key,
-            left: hit.row.mark?.left ?? 0,
-            top,
-            width: hit.row.mark?.width ?? 0,
-            height: hit.row.height,
-            said: tip(changeMeaning(change)),
-          },
-    );
-  });
+  const tipAt = useEffectEvent(
+    (anchor: TipAnchor, x: number, y: number): Element | undefined => {
+      const element = list.current;
+      if (dragging.current || element === null) {
+        anchor.clear();
+        return undefined;
+      }
+      const found = fileTipAt({
+        box: element.getBoundingClientRect(),
+        clientLeft: element.clientLeft,
+        clientTop: element.clientTop,
+        x,
+        y,
+        hits: hits.current,
+        lookOf,
+      });
+      if (found === undefined) {
+        anchor.clear();
+        return undefined;
+      }
+      return anchor.at(found.place, found.said, found.box);
+    },
+  );
 
   useEffect(() => {
     const element = list.current;
     if (element === null) {
       return undefined;
     }
-    const left = () => setTipped(undefined);
-    element.addEventListener('pointermove', moved);
-    element.addEventListener('pointerleave', left);
-    element.addEventListener('scroll', left);
+    const anchor = new TipAnchor(element.ownerDocument);
+    tipAnchor.current = anchor;
+    const stopTips = registerTipUnder(element, (x, y) => tipAt(anchor, x, y));
     return () => {
-      element.removeEventListener('pointermove', moved);
-      element.removeEventListener('pointerleave', left);
-      element.removeEventListener('scroll', left);
+      anchor.clear();
+      if (tipAnchor.current === anchor) {
+        tipAnchor.current = undefined;
+      }
+      stopTips();
     };
   }, [list]);
 
@@ -448,7 +430,7 @@ function useFilesPointer({
           active = true;
           dragging.current = true;
           suppressClick.current = true;
-          setTipped(undefined);
+          tipAnchor.current?.clear();
           window.addEventListener('keydown', onKeyDown, true);
           frame = window.requestAnimationFrame(tick);
         }
@@ -516,7 +498,7 @@ function useFilesPointer({
     };
   }, [list]);
 
-  return { tipped, drag };
+  return { drag };
 }
 
 export function FilesPointer({
@@ -550,7 +532,7 @@ export function FilesPointer({
   onDrop?: ((payload: FilesDragPayload) => void) | undefined;
   onDropAreaChange?: ((area: ChangeArea | undefined) => void) | undefined;
 }) {
-  const { tipped, drag } = useFilesPointer({
+  const { drag } = useFilesPointer({
     list,
     hits,
     line,
@@ -566,18 +548,6 @@ export function FilesPointer({
   });
   return (
     <>
-      {tipped && (
-        <span
-          className="files-tip"
-          style={{
-            left: tipped.left,
-            top: tipped.top,
-            width: tipped.width,
-            height: tipped.height,
-          }}
-          {...tipped.said}
-        />
-      )}
       {drag?.zone && (
         <div
           className={`files-drop-zone${drag.zone.active ? ' active' : ''}`}

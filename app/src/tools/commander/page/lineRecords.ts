@@ -23,6 +23,8 @@ import { pushOutline } from './rowOutline';
 import { strokeTick } from './checkTick';
 import { laidOut } from '../../../lib/page/pixelBoxes';
 
+export type CutCell = 'name' | 'extension' | 'size' | 'date';
+
 export interface LinePointed {
   readonly index: number;
   readonly overCheck: boolean;
@@ -39,7 +41,7 @@ export interface SeenLine {
   readonly classes: readonly string[];
   readonly icon: 'system' | 'generic' | 'none';
   readonly check: 'none' | 'empty' | 'checked';
-  readonly cut: readonly string[];
+  readonly cut: readonly CutCell[];
   readonly family: string;
   readonly ground: string;
   readonly ink: string;
@@ -265,9 +267,9 @@ export function lineRecordOf({
     markHeight: looks.markHeight,
   };
   const found: string[] = [];
-  const cut: string[] = [];
+  const cut: CutCell[] = [];
   const put = (
-    part: string,
+    part: CutCell,
     text: string,
     cell: { readonly left: number; readonly width: number },
     ink: string,

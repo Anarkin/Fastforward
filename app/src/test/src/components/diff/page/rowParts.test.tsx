@@ -99,7 +99,7 @@ suite('Diff file header', () => {
     assert.doesNotMatch(collapsibleHeader(false), /file-header-arrow/);
   });
 
-  test('names a renamed file by both its paths, shortened as git does, each folder and file a part of a path colored as the commander lists it, with no tooltip repeating them', () => {
+  test('names a renamed file by both its paths, shortened as git does, each folder and file a part of a path colored as the commander lists it, with a cut-only tooltip repeating them when trimmed', () => {
     const html = renderToStaticMarkup(
       <PathLooksContext
         value={{
@@ -126,7 +126,20 @@ suite('Diff file header', () => {
     );
     assert.match(
       html,
-      /<span class="path">\{<span class="path-piece"><span class="path-part">moved<\/span><\/span> → <span class="path-piece"><span class="path-part">elsewhere<\/span><\/span>\}\/<span class="path-piece"><span class="path-part colored" style="--file-color:light-dark\(blue, blue\)">to-folder\.txt<\/span><\/span><\/span>/,
+      /<span class="path" data-tip="\{moved → elsewhere\}\/to-folder\.txt" data-tip-said="[^"]*" data-tip-cut="">\{<span class="path-piece"><span class="path-part">moved<\/span><\/span> → <span class="path-piece"><span class="path-part">elsewhere<\/span><\/span>\}\/<span class="path-piece"><span class="path-part colored" style="--file-color:light-dark\(blue, blue\)">to-folder\.txt<\/span><\/span><\/span>/,
+    );
+    const plain = renderToStaticMarkup(
+      <FileHeader
+        path="src/very/long/path.ts"
+        open
+        notes={[]}
+        collapsible
+        onClick={() => {}}
+      />,
+    );
+    assert.match(
+      plain,
+      /<span class="path path-cut" data-tip="src\/very\/long\/path\.ts" data-tip-said="[^"]*" data-tip-cut="">/,
     );
   });
 });

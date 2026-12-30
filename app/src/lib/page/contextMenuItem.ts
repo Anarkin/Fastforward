@@ -29,6 +29,7 @@ export type ContextMenuItem =
       readonly hash?: boolean;
       readonly icon?: MenuIcon;
       readonly title?: Sentence;
+      readonly titleCut?: boolean;
       readonly onClick?: () => void;
       readonly submenu?: readonly ContextMenuItem[];
       readonly filtered?: boolean;

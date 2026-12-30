@@ -4,6 +4,7 @@ import { Words } from '../../../lib/page/name';
 import { CutPathName } from '../../../lib/page/pathName';
 import { SkeletonRows } from '../../../lib/page/skeleton';
 import { renamedPath } from '../../../lib/page/fileStatus';
+import { tip } from '../../../lib/page/tips';
 import type { Change } from './rows';
 
 export function HunkDivider() {
@@ -31,6 +32,8 @@ export function FileHeader({
   collapsible: boolean;
   onClick: () => void;
 }) {
+  const renamed =
+    oldPath === undefined ? undefined : renamedPath(oldPath, path, root);
   return (
     <div className="file-header" onClick={onClick}>
       {collapsible && (
@@ -38,7 +41,7 @@ export function FileHeader({
           {open ? strings.symbols.open : strings.symbols.closed}
         </span>
       )}
-      {oldPath === undefined ? (
+      {renamed === undefined ? (
         <CutPathName
           className="path"
           path={path}
@@ -46,8 +49,8 @@ export function FileHeader({
           {...(root !== undefined && { root })}
         />
       ) : (
-        <span className="path">
-          <Words boxed={false}>{renamedPath(oldPath, path, root)}</Words>
+        <span className="path" {...tip(renamed, { cut: true })}>
+          <Words boxed={false}>{renamed}</Words>
         </span>
       )}
       <span className="file-header-end">

@@ -1,6 +1,8 @@
+import { namedFile, namedFolder } from '../shared/sentences';
 import { strings } from '../shared/strings';
 import { usePathParts, type PartLooks } from './pathLooks';
 import { PathPart } from './pathPart';
+import { tip } from './tips';
 
 function flatSuffixOf(path: string): string {
   if (/[\\/]$/.test(path)) {
@@ -27,7 +29,13 @@ export function PathTitle({
   const parts = usePathParts(path, { file, ...(looks && { looks }) });
   const last = parts.length - 1;
   return (
-    <span className="column-name path-title">
+    <span
+      className="column-name path-title"
+      {...tip(
+        path === '' ? undefined : [file ? namedFile(path) : namedFolder(path)],
+        { cut: true },
+      )}
+    >
       <span className="path-text">
         {last > 0 && (
           <span className="path-folder">

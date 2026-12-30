@@ -50,9 +50,37 @@ const cutsOverflow = (part: Element) => {
   return overflow !== 'visible';
 };
 
+const ownedBy = (part: Element, element: Element) =>
+  part === element || part.closest(tipped) === element;
+
+const overflowsBox = (part: Element, element: Element) => {
+  if (part.scrollWidth > part.clientWidth) {
+    return true;
+  }
+  if (part.clientWidth <= 0 || part.children.length === 0) {
+    return false;
+  }
+  const box = part.getBoundingClientRect();
+  const left = box.left + part.clientLeft;
+  const right = left + part.clientWidth;
+  return [...part.children].some((child) => {
+    if (child.classList.contains('tab-close') || !ownedBy(child, element)) {
+      return false;
+    }
+    const childBox = child.getBoundingClientRect();
+    return (
+      childBox.width > 0 &&
+      (childBox.left < left - 0.5 || childBox.right > right + 0.5)
+    );
+  });
+};
+
 export const cutElement = (element: Element): Element | undefined =>
   [element, ...element.querySelectorAll('*')].find(
-    (part) => part.scrollWidth > part.clientWidth && cutsOverflow(part),
+    (part) =>
+      ownedBy(part, element) &&
+      cutsOverflow(part) &&
+      overflowsBox(part, element),
   );
 
 const isCut = (element: Element) => cutElement(element) !== undefined;

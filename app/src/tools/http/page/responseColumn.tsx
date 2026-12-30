@@ -73,8 +73,12 @@ function ResponseHeadersPane({
           </div>
         )}
         <div className="http-table-head http-resp-head">
-          <span>{strings.http.table.name}</span>
-          <span>{strings.http.table.value}</span>
+          <span {...tip(strings.http.table.name, { cut: true })}>
+            {strings.http.table.name}
+          </span>
+          <span {...tip(strings.http.table.value, { cut: true })}>
+            {strings.http.table.value}
+          </span>
         </div>
         {response.headers.length === 0 ? (
           <div className="row empty">{strings.http.table.noHeaders}</div>

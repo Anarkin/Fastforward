@@ -153,14 +153,15 @@ function CloneForm({ form }: { form: Form }) {
 function CloneRunning({ running }: { running: Running }) {
   const { stopClone: onStop } = useGitActions();
   const { progress } = running;
+  const phase = progress?.phase ?? strings.clone.connecting;
   return (
     <div className="confirm-body">
       <div className="clone-running">
         <NameLines
           lines={strings.clone.runningLines(running.url, running.target)}
         />
-        <span className="clone-phase">
-          {progress?.phase ?? strings.clone.connecting}
+        <span className="clone-phase" {...tip(phase, { cut: true })}>
+          {phase}
         </span>
       </div>
       <div
@@ -176,7 +177,12 @@ function CloneRunning({ running }: { running: Running }) {
         />
       </div>
       <div className="progress-counts">
-        <span className="clone-detail">{progress?.detail}</span>
+        <span
+          className="clone-detail"
+          {...tip(progress?.detail, { cut: true })}
+        >
+          {progress?.detail}
+        </span>
         <span className="clone-percent">
           {progress && strings.clone.percent(progress.percent)}
         </span>

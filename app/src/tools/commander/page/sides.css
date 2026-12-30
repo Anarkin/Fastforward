@@ -243,14 +243,8 @@
   z-index: 2;
 }
 
-.commander-pointed > .commander-mark,
-.commander-pointed > .commander-pointed-size {
+.commander-pointed > .commander-mark {
   position: absolute;
-}
-
-.commander-pointed-size {
-  top: 0;
-  bottom: 0;
 }
 
 .row.commander-line.generic-file {

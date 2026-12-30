@@ -168,3 +168,10 @@ export function summaryOf(shape: RecordShape, value: unknown): string {
     ? textOf(told)
     : `${items.slice(0, shownInSummary).join(', ')}${items.length > shownInSummary ? ', …' : ''}`;
 }
+
+export function fullSummaryOf(shape: RecordShape, value: unknown): string {
+  const [first] = Object.keys(shape.fields);
+  const told = first === undefined ? undefined : fieldOf(value, first);
+  const items = itemsOf(told).map(textOf).filter(Boolean);
+  return items.length === 0 ? textOf(told) : items.join(', ');
+}

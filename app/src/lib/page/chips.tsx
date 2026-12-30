@@ -9,12 +9,15 @@ const namesPath = (chip: Sentence) =>
 
 function Chip({ chip }: { chip: ChipText }) {
   const said = isHinted(chip) ? chip.said : chip;
+  const isPath = namesPath(said);
   return (
     <span
-      className={
-        namesPath(said) ? 'nav-button chip path-chip' : 'nav-button chip'
-      }
-      {...tip(isHinted(chip) ? chip.hint : undefined)}
+      className={isPath ? 'nav-button chip path-chip' : 'nav-button chip'}
+      {...(isHinted(chip)
+        ? tip(chip.hint)
+        : isPath
+          ? tip(said, { cut: true })
+          : {})}
     >
       <span className="chip-text">
         {typeof said === 'string' ? said : <Words>{said}</Words>}

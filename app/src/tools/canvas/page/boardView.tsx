@@ -413,7 +413,7 @@ export function BoardView() {
   };
   useZoomKeys(zoom, tab !== undefined && board !== undefined);
   useBoardKeys(pointers.startPlacing, finder.close, goHome);
-  useSignTips(body, board, drawn);
+  useSignTips(body, board, drawn, typing?.id);
   useBoardClipboard(body, drawn, pointers.lastAt);
 
   return (

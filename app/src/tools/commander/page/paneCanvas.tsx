@@ -152,7 +152,10 @@ export function PaneCanvas({
           top: (looks.height - looks.checkSize) / 2,
           size: looks.checkSize,
         },
+        name: { ...looks.name, top: 0, height: looks.height },
+        extension: { ...looks.extension, top: 0, height: looks.height },
         size: { ...looks.size, top: 0, height: looks.height },
+        date: { ...looks.date, top: 0, height: looks.height },
       });
       cells.grounded(looks.ground);
       view.runs.textScale = looks.textScale;
@@ -176,6 +179,7 @@ export function PaneCanvas({
           };
         }
         const tileLooks = readTiles.current.looks;
+        const tileRoom = tileLooks.width - 2 * tileLooks.padding;
         sight.place({
           gitLeft: 0,
           gitSize: 0,
@@ -184,13 +188,26 @@ export function PaneCanvas({
             top: tileLooks.check.top,
             size: tileLooks.check.width,
           },
+          name: {
+            left: tileLooks.padding,
+            top: tileLooks.nameTop,
+            width: tileRoom,
+            height: looks.height,
+          },
           size: {
             left: tileLooks.padding,
             top: tileLooks.sizeTop,
-            width: tileLooks.width - 2 * tileLooks.padding,
+            width: tileRoom,
+            height: looks.height,
+          },
+          date: {
+            left: tileLooks.padding,
+            top: tileLooks.dateTop,
+            width: tileRoom,
             height: looks.height,
           },
         });
+        sight.cutsFor(tilesKey);
         const pictures = tilePicturesOf({
           tiles,
           icons,
@@ -253,6 +270,7 @@ export function PaneCanvas({
           cache.set(key, row);
           for (const tile of row.seen) {
             sight.inked(tile.index, tile.ink);
+            sight.recordedCut(tile.index, tile.cut);
           }
           shownTiles.push({ row, top: place.top - origin, pinned: false });
         }
@@ -285,6 +303,7 @@ export function PaneCanvas({
       }
       attachSeenProbe(element, 'seenTiles', undefined);
       images.keep(new Set());
+      sight.cutsFor(looksKey);
       const shown: (ShownRow<LineRecord> & { top: number })[] = [];
       const first = Math.max(0, Math.floor(origin / line));
       const last = Math.min(
@@ -323,6 +342,7 @@ export function PaneCanvas({
               });
         cache.set(look.key, row);
         sight.inked(index, row.seen.ink);
+        sight.recordedCut(index, row.seen.cut);
         shown.push({ row, top: place.top - origin, pinned: false });
       }
       icons.keep(urls);

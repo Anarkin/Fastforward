@@ -299,8 +299,6 @@ export const componentStates: Readonly<Record<string, string>> = {
     'a measure: the line height, read anew from the style of the list in a layout effect',
   'tools/git/page/filesPointer.tsx drag':
     'a moment: the dragged files badge and floating drop zone shown only while a drag is in progress',
-  'tools/git/page/filesPointer.tsx tipped':
-    'a moment: the change letter under the pointer, whose tooltip the proxy over it tells',
   'tools/git/page/messagePanel.tsx hidden':
     'a measure: the lines of a message cut off, measured anew from its body',
   'tools/git/page/messagePanel.tsx lifted':
