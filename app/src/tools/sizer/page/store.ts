@@ -5,6 +5,7 @@ import type {
   SizerPopupInit,
   SizerToHost,
 } from '../shared/protocol';
+import type { SizerUnit } from '../shared/settings';
 
 type OverlayMode = 'hidden' | 'popup' | 'pill';
 
@@ -15,6 +16,10 @@ export interface SizerViewState {
   readonly receive: (message: HostToSizer) => void;
   readonly choose: (
     index: number,
+    post: (message: SizerToHost) => void,
+  ) => void;
+  readonly setUnit: (
+    unit: SizerUnit,
     post: (message: SizerToHost) => void,
   ) => void;
   readonly cancel: (post: (message: SizerToHost) => void) => void;
@@ -46,6 +51,13 @@ export function createOverlayStore(): StoreApi<SizerViewState> {
       }
       set({ mode: 'hidden', popup: undefined });
       post({ type: 'choose', index });
+    },
+    setUnit: (unit, post) => {
+      const { mode, popup } = get();
+      if (mode !== 'popup' || popup === undefined || popup.unit === unit) {
+        return;
+      }
+      post({ type: 'setUnit', unit });
     },
     cancel: (post) => {
       if (get().mode !== 'popup') {

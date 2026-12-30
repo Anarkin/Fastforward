@@ -174,7 +174,7 @@ export function OverlayView({
   }
 
   if (mode === 'popup' && popup !== undefined) {
-    const items: ContextMenuItem[] = popup.presets.map((preset) => {
+    const presetItems: ContextMenuItem[] = popup.presets.map((preset) => {
       const details: string[] = [];
       if (preset.index < 9) {
         details.push(String(preset.index + 1));
@@ -188,6 +188,18 @@ export function OverlayView({
         onClick: () => store.getState().choose(preset.index, bridge.post),
       };
     });
+    const unitItems: ContextMenuItem[] = [
+      {
+        label: strings.sizer.unitPhysical,
+        checked: popup.unit === 'physical',
+        onClick: () => store.getState().setUnit('physical', bridge.post),
+      },
+      {
+        label: strings.sizer.unitLogical,
+        checked: popup.unit === 'logical',
+        onClick: () => store.getState().setUnit('logical', bridge.post),
+      },
+    ];
 
     return (
       <div
@@ -227,11 +239,19 @@ export function OverlayView({
             </div>
           </div>
           <div className="menu-separator" />
-          {items.length === 0 ? (
-            <div className="sizer-empty">{strings.sizer.emptyPresets}</div>
+          {presetItems.length === 0 ? (
+            <>
+              <div className="sizer-empty">{strings.sizer.emptyPresets}</div>
+              <div className="menu-separator" />
+              <MenuItems
+                items={unitItems}
+                scrolling={defaultScrolling}
+                onClose={() => undefined}
+              />
+            </>
           ) : (
             <MenuItems
-              items={items}
+              items={[...presetItems, { separator: true }, ...unitItems]}
               scrolling={defaultScrolling}
               onClose={() => undefined}
             />

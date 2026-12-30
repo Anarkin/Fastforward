@@ -1,6 +1,12 @@
 import type { Size } from '../../../lib/shared/geometry';
-import { count, tagged, typed, type Decoded } from '../../../lib/shared/schema';
-import type { SizerUnit } from './settings';
+import {
+  count,
+  oneOf,
+  tagged,
+  typed,
+  type Decoded,
+} from '../../../lib/shared/schema';
+import { sizerUnits, type SizerUnit } from './settings';
 
 export interface SizerPopupPreset {
   readonly index: number;
@@ -36,6 +42,7 @@ export const sizerToHostDecoder = tagged(
   'type',
   typed('ready', {}),
   typed('choose', { index: count({ min: 0, integer: true }) }),
+  typed('setUnit', { unit: oneOf(sizerUnits) }),
   typed('cancel', {}),
   typed('measured', {
     width: count({ min: 1, max: 4096 }),

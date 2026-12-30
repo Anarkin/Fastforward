@@ -123,11 +123,25 @@ suite('Sizer OverlayView', () => {
         '1600 × 900 px · 1280 × 720 (125%)',
       );
       const items = dom.window.document.querySelectorAll('.menu-item');
-      assert.strictEqual(items.length, 2);
+      assert.strictEqual(items.length, 4);
       assert.ok(
         items[1]?.textContent?.includes('1600 × 900 · 1280 × 720 (125%)'),
       );
       assert.ok(items[1]?.textContent?.includes('Larger than display'));
+      assert.strictEqual(items[2]?.getAttribute('role'), 'menuitemcheckbox');
+      assert.strictEqual(items[2]?.getAttribute('aria-checked'), 'true');
+      assert.strictEqual(
+        items[2]?.querySelector('.menu-check')?.textContent,
+        '✓',
+      );
+      assert.ok(items[2]?.textContent?.includes('Physical'));
+      assert.strictEqual(items[3]?.getAttribute('role'), 'menuitemcheckbox');
+      assert.strictEqual(items[3]?.getAttribute('aria-checked'), 'false');
+      assert.strictEqual(
+        items[3]?.querySelector('.menu-check')?.textContent,
+        '',
+      );
+      assert.ok(items[3]?.textContent?.includes('Logical'));
 
       await act(async () => {
         dom.window.dispatchEvent(
@@ -139,6 +153,90 @@ suite('Sizer OverlayView', () => {
           (message) => message.type === 'choose' && message.index === 1,
         ),
       );
+    });
+  });
+
+  test('switches unit from the popup menu in place without closing or stealing focus', async () => {
+    await withMountedView(async ({ dom, sent, emit }) => {
+      await emit({
+        type: 'popup',
+        data: {
+          targetTitle: 'Browser',
+          physical: { width: 1600, height: 900 },
+          logical: { width: 1280, height: 720 },
+          scaleFactor: 1.25,
+          unit: 'physical',
+          presets: [
+            {
+              index: 0,
+              label: '800 × 600',
+              width: 800,
+              height: 600,
+              counterpartWidth: 640,
+              counterpartHeight: 480,
+              fitsWorkArea: true,
+            },
+          ],
+        },
+      });
+
+      const physical = dom.window.document.querySelectorAll<HTMLButtonElement>(
+        '.menu-item[role="menuitemcheckbox"]',
+      )[0];
+      const logical = dom.window.document.querySelectorAll<HTMLButtonElement>(
+        '.menu-item[role="menuitemcheckbox"]',
+      )[1];
+      assert.ok(physical !== undefined && logical !== undefined);
+
+      await act(async () => {
+        physical.click();
+      });
+      assert.strictEqual(
+        sent.some((message) => message.type === 'setUnit'),
+        false,
+      );
+
+      await act(async () => {
+        logical.focus();
+        logical.click();
+      });
+      assert.deepStrictEqual(
+        sent.filter((message) => message.type === 'setUnit'),
+        [{ type: 'setUnit', unit: 'logical' }],
+      );
+      assert.ok(dom.window.document.querySelector('.sizer-popup') !== null);
+
+      await emit({
+        type: 'popup',
+        data: {
+          targetTitle: 'Browser',
+          physical: { width: 1600, height: 900 },
+          logical: { width: 1280, height: 720 },
+          scaleFactor: 1.25,
+          unit: 'logical',
+          presets: [
+            {
+              index: 0,
+              label: '800 × 600',
+              width: 800,
+              height: 600,
+              counterpartWidth: 1000,
+              counterpartHeight: 750,
+              fitsWorkArea: true,
+            },
+          ],
+        },
+      });
+
+      assert.strictEqual(dom.window.document.activeElement, logical);
+      assert.strictEqual(physical.getAttribute('aria-checked'), 'false');
+      assert.strictEqual(logical.getAttribute('aria-checked'), 'true');
+      assert.strictEqual(
+        logical.querySelector('.menu-check')?.textContent,
+        '✓',
+      );
+      const preset = dom.window.document.querySelector('.menu-item');
+      assert.ok(preset?.textContent?.includes('800 × 600 · 1000 × 750 px'));
     });
   });
 
@@ -181,6 +279,13 @@ suite('Sizer OverlayView', () => {
           presets: [],
         },
       });
+      assert.ok(dom.window.document.querySelector('.sizer-empty') !== null);
+      assert.strictEqual(
+        dom.window.document.querySelectorAll(
+          '.menu-item[role="menuitemcheckbox"]',
+        ).length,
+        2,
+      );
       await act(async () => {
         dom.window.dispatchEvent(
           new dom.window.KeyboardEvent('keydown', {

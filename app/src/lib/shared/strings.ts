@@ -3387,6 +3387,8 @@ export const strings = {
       physicalHeight: number,
     ) => `${width} × ${height} · ${physicalWidth} × ${physicalHeight} px`,
     presetExceedsScreen: 'Larger than display',
+    unitPhysical: 'Physical',
+    unitLogical: 'Logical',
     shortcutFailed: (shortcut: string) =>
       sentence`The sizer shortcut ${named(shortcut)} can't be used, as another app has it or this keyboard can't type it.`,
     needsAccessibility: `${brand.name} needs Accessibility permission in System Settings to inspect and resize windows. After an update, remove and add it again if it is already checked.`,

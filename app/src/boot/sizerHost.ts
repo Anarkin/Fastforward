@@ -253,6 +253,8 @@ export function sizerToolOf({
     ) {
       if (message.type === 'choose') {
         popupHandlers?.onChoose(message.index);
+      } else if (message.type === 'setUnit') {
+        popupHandlers?.onChangeUnit(message.unit);
       } else if (message.type === 'cancel') {
         popupHandlers?.onCancel();
       } else if (message.type === 'measured') {
@@ -471,6 +473,17 @@ export function sizerToolOf({
           entry.window.focus();
           return true;
         },
+        updatePopup: (data: SizerPopupInit) => {
+          if (
+            shuttingDown ||
+            popupHandlers === undefined ||
+            popupEntry === undefined ||
+            popupEntry.window.isDestroyed()
+          ) {
+            return;
+          }
+          sendTo(popupEntry, { type: 'popup', data });
+        },
         hidePopup,
         showPill: (data: SizerPillUpdate, anchorBox: Box, workArea: Box) => {
           if (shuttingDown) {
@@ -509,6 +522,7 @@ export function sizerToolOf({
 
   const tool = new SizerTool({
     settings: () => userSettings.settings.tools.sizer,
+    saveUnit: (unit) => userSettings.setIn('sizer', 'unit', unit),
     hotkey: supported
       ? (hotkey ?? hotkeyHub?.slot() ?? hotkeyFor(platform, dist))
       : undefined,

@@ -124,7 +124,7 @@ Feature checklist and backlog across the app and its tools: App (shared across a
 ### Window sizing
 
 - ✅ Global shortcut — Configurable in settings (`Ctrl+Shift+Í` by default); native layout lookup on Windows and macOS
-- ✅ Preset sizes — Resizes the active window to configured physical or logical sizes; Windows and macOS only
+- ✅ Preset sizes — Resizes to configured physical or logical sizes, switchable in the menu; Windows and macOS only
 - ✅ Live dimensions — Shows physical and DPI-scaled size in the popup and while drag-resizing; Windows and macOS only
 - ❌ Border right-click — Opens by global shortcut rather than a global mouse hook
 

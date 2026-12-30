@@ -17,7 +17,10 @@ import type {
   SizerPillUpdate,
   SizerPopupInit,
 } from '../../../../../tools/sizer/shared/protocol';
-import type { SizerSettings } from '../../../../../tools/sizer/shared/settings';
+import type {
+  SizerSettings,
+  SizerUnit,
+} from '../../../../../tools/sizer/shared/settings';
 
 function createHarness(options?: {
   readonly settings?: Partial<SizerSettings>;
@@ -28,6 +31,8 @@ function createHarness(options?: {
   readonly requestPermission?: () => boolean;
   readonly bindOk?: boolean;
   readonly showPopupResult?: boolean;
+  readonly showPopupGate?: () => Promise<boolean> | undefined;
+  readonly saveUnit?: (unit: SizerUnit) => Promise<void>;
 }) {
   let settings: SizerSettings = {
     enabled: true,
@@ -43,9 +48,13 @@ function createHarness(options?: {
   let watchCount = 0;
   let popupData: SizerPopupInit | undefined;
   let popupHandlers: PopupHandlers | undefined;
+  let showPopupCount = 0;
+  let updatePopupCount = 0;
   let pill: SizerPillUpdate | undefined;
+  const savedUnits: SizerUnit[] = [];
   const resizedCalls: {
     readonly id: string;
+    readonly unit: SizerUnit;
     readonly physical: { readonly width: number; readonly height: number };
     readonly logical: { readonly width: number; readonly height: number };
   }[] = [];
@@ -85,9 +94,10 @@ function createHarness(options?: {
 
   const platform: SizerPlatform = {
     activeWindow: options?.activeWindow ?? (() => Promise.resolve(target)),
-    resizeWindow: (id, metrics) => {
+    resizeWindow: (id, metrics, unit) => {
       resizedCalls.push({
         id,
+        unit,
         physical: metrics.physical,
         logical: metrics.logical,
       });
@@ -111,13 +121,26 @@ function createHarness(options?: {
   };
 
   const overlay: SizerOverlay = {
-    showPopup: (data, handlers) => {
-      if (options?.showPopupResult === false) {
-        return Promise.resolve(false);
+    showPopup: async (data, handlers) => {
+      showPopupCount += 1;
+      const gated = options?.showPopupGate?.();
+      if (gated !== undefined) {
+        const ok = await gated;
+        if (!ok) {
+          return false;
+        }
+      } else if (options?.showPopupResult === false) {
+        return false;
       }
       popupData = data;
       popupHandlers = handlers;
-      return Promise.resolve(true);
+      return true;
+    },
+    updatePopup: (data) => {
+      updatePopupCount += 1;
+      if (popupHandlers !== undefined) {
+        popupData = data;
+      }
     },
     hidePopup: () => {
       popupData = undefined;
@@ -138,6 +161,14 @@ function createHarness(options?: {
 
   const tool = new SizerTool({
     settings: () => settings,
+    saveUnit: (unit) => {
+      savedUnits.push(unit);
+      if (options?.saveUnit !== undefined) {
+        return options.saveUnit(unit);
+      }
+      settings = { ...settings, unit };
+      return Promise.resolve();
+    },
     hotkey,
     defaultShortcut: 'Ctrl+Shift+Í',
     platform,
@@ -156,6 +187,7 @@ function createHarness(options?: {
     notices,
     logs,
     resizedCalls,
+    savedUnits,
     setSettings: (next: Partial<SizerSettings>) => {
       settings = { ...settings, ...next };
     },
@@ -173,6 +205,12 @@ function createHarness(options?: {
     },
     get popupHandlers() {
       return popupHandlers;
+    },
+    get showPopupCount() {
+      return showPopupCount;
+    },
+    get updatePopupCount() {
+      return updatePopupCount;
     },
     get pill() {
       return pill;
@@ -207,6 +245,7 @@ suite('SizerTool', () => {
     assert.deepStrictEqual(h.resizedCalls, [
       {
         id: 'win-1',
+        unit: 'physical',
         physical: { width: 1600, height: 900 },
         logical: { width: 1280, height: 720 },
       },
@@ -346,5 +385,145 @@ suite('SizerTool', () => {
     await pending;
     assert.strictEqual(h.popupData, undefined);
     h.tool.quit();
+  });
+
+  test('switches unit in place without reopening popup, persists setting, and resizes with the updated unit', async () => {
+    const h = createHarness();
+    h.tool.start();
+    await h.tool.trigger();
+    assert.strictEqual(h.showPopupCount, 1);
+    assert.strictEqual(h.popupData?.unit, 'physical');
+    assert.strictEqual(h.popupData?.presets[1]?.fitsWorkArea, true);
+    assert.strictEqual(h.popupData?.presets[1]?.counterpartWidth, 1280);
+    assert.strictEqual(h.popupData?.presets[1]?.counterpartHeight, 720);
+
+    h.popupHandlers?.onChangeUnit('physical');
+    assert.deepStrictEqual(h.savedUnits, []);
+    assert.strictEqual(h.updatePopupCount, 0);
+
+    h.popupHandlers?.onChangeUnit('logical');
+    await Promise.resolve();
+    assert.strictEqual(h.showPopupCount, 1);
+    assert.strictEqual(h.updatePopupCount, 1);
+    assert.deepStrictEqual(h.savedUnits, ['logical']);
+    assert.strictEqual(h.popupData?.unit, 'logical');
+    assert.strictEqual(h.popupData?.presets[0]?.fitsWorkArea, true);
+    assert.strictEqual(h.popupData?.presets[0]?.counterpartWidth, 1000);
+    assert.strictEqual(h.popupData?.presets[0]?.counterpartHeight, 750);
+    assert.strictEqual(h.popupData?.presets[1]?.fitsWorkArea, false);
+    assert.strictEqual(h.popupData?.presets[1]?.counterpartWidth, 2000);
+    assert.strictEqual(h.popupData?.presets[1]?.counterpartHeight, 1125);
+
+    const currentPopup = () => h.popupData;
+    h.popupHandlers?.onChoose(0);
+    await Promise.resolve();
+    assert.strictEqual(currentPopup(), undefined);
+    assert.deepStrictEqual(h.resizedCalls, [
+      {
+        id: 'win-1',
+        unit: 'logical',
+        physical: { width: 1000, height: 750 },
+        logical: { width: 800, height: 600 },
+      },
+    ]);
+
+    await h.tool.trigger();
+    assert.strictEqual(currentPopup()?.unit, 'logical');
+    h.tool.quit();
+  });
+
+  test('reverts open popup unit if persistence fails, keeps latest choice across overlapping saves, and reconciles reopened popups', async () => {
+    const failed = createHarness({
+      saveUnit: () => Promise.reject(new Error('disk full')),
+    });
+    failed.tool.start();
+    await failed.tool.trigger();
+    failed.popupHandlers?.onChangeUnit('logical');
+    assert.strictEqual(failed.popupData?.unit, 'logical');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(failed.popupData?.unit, 'physical');
+    assert.strictEqual(failed.logs.length, 1);
+    failed.tool.quit();
+
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    let calls = 0;
+    const overlapping = createHarness({
+      saveUnit: (unit) => {
+        calls += 1;
+        if (calls === 1) {
+          overlapping.setSettings({ unit });
+          return first.promise;
+        }
+        return second.promise.then(() => {
+          overlapping.setSettings({ unit });
+        });
+      },
+    });
+    overlapping.tool.start();
+    await overlapping.tool.trigger();
+    overlapping.popupHandlers?.onChangeUnit('logical');
+    overlapping.popupHandlers?.onChangeUnit('physical');
+    assert.strictEqual(overlapping.popupData?.unit, 'physical');
+    const updatesBeforeFirst = overlapping.updatePopupCount;
+    first.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(overlapping.popupData?.unit, 'physical');
+    assert.strictEqual(overlapping.updatePopupCount, updatesBeforeFirst);
+    second.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(overlapping.popupData?.unit, 'physical');
+    assert.strictEqual(overlapping.updatePopupCount, updatesBeforeFirst);
+    overlapping.tool.quit();
+
+    const saveAfterReopen = Promise.withResolvers<void>();
+    const reopened = createHarness({
+      saveUnit: (unit) => {
+        reopened.setSettings({ unit });
+        return saveAfterReopen.promise.catch((error: unknown) => {
+          reopened.setSettings({ unit: 'physical' });
+          throw error;
+        });
+      },
+    });
+    reopened.tool.start();
+    await reopened.tool.trigger();
+    reopened.popupHandlers?.onChangeUnit('logical');
+    reopened.popupHandlers?.onCancel();
+    await reopened.tool.trigger();
+    assert.strictEqual(reopened.popupData?.unit, 'logical');
+    saveAfterReopen.reject(new Error('rollback after reopen'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(reopened.popupData?.unit, 'physical');
+    reopened.tool.quit();
+
+    const saveDuringShow = Promise.withResolvers<void>();
+    const showGate = Promise.withResolvers<boolean>();
+    let showCalls = 0;
+    const midShow = createHarness({
+      showPopupGate: () => {
+        showCalls += 1;
+        return showCalls === 2 ? showGate.promise : undefined;
+      },
+      saveUnit: (unit) => {
+        midShow.setSettings({ unit });
+        return saveDuringShow.promise.catch((error: unknown) => {
+          midShow.setSettings({ unit: 'physical' });
+          throw error;
+        });
+      },
+    });
+    midShow.tool.start();
+    await midShow.tool.trigger();
+    midShow.popupHandlers?.onChangeUnit('logical');
+    midShow.popupHandlers?.onCancel();
+    const openingSecond = midShow.tool.trigger();
+    await Promise.resolve();
+    saveDuringShow.reject(new Error('rollback during showPopup'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    showGate.resolve(true);
+    await openingSecond;
+    assert.strictEqual(midShow.popupData?.unit, 'physical');
+    midShow.tool.quit();
   });
 });

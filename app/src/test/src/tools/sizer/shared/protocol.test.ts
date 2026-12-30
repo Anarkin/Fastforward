@@ -11,12 +11,28 @@ suite('sizer protocol', () => {
       sizerToHostDecoder.decode({ type: 'choose', index: 3 }),
       { type: 'choose', index: 3 },
     );
+    assert.deepStrictEqual(
+      sizerToHostDecoder.decode({ type: 'setUnit', unit: 'physical' }),
+      { type: 'setUnit', unit: 'physical' },
+    );
+    assert.deepStrictEqual(
+      sizerToHostDecoder.decode({ type: 'setUnit', unit: 'logical' }),
+      { type: 'setUnit', unit: 'logical' },
+    );
     assert.deepStrictEqual(sizerToHostDecoder.decode({ type: 'cancel' }), {
       type: 'cancel',
     });
     assert.deepStrictEqual(
       sizerToHostDecoder.decode({ type: 'measured', width: 260, height: 340 }),
       { type: 'measured', width: 260, height: 340 },
+    );
+    assert.strictEqual(
+      sizerToHostDecoder.decode({ type: 'setUnit', unit: 'css' }),
+      undefined,
+    );
+    assert.strictEqual(
+      sizerToHostDecoder.decode({ type: 'setUnit' }),
+      undefined,
     );
     assert.strictEqual(
       sizerToHostDecoder.decode({ type: 'choose', index: -1 }),
