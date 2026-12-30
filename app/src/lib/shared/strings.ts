@@ -3372,20 +3372,6 @@ export const strings = {
       scalePercent: number,
     ) =>
       `${physicalWidth} × ${physicalHeight} px · ${logicalWidth} × ${logicalHeight} (${scalePercent}%)`,
-    presetWithLogical: (
-      width: number,
-      height: number,
-      logicalWidth: number,
-      logicalHeight: number,
-      scalePercent: number,
-    ) =>
-      `${width} × ${height} · ${logicalWidth} × ${logicalHeight} (${scalePercent}%)`,
-    presetWithPhysical: (
-      width: number,
-      height: number,
-      physicalWidth: number,
-      physicalHeight: number,
-    ) => `${width} × ${height} · ${physicalWidth} × ${physicalHeight} px`,
     presetExceedsScreen: 'Larger than display',
     unitPhysical: 'Physical',
     unitLogical: 'Logical',

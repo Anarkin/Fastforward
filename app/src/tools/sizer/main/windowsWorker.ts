@@ -156,6 +156,9 @@ function runWorker(
     `intptr_t DispatchMessageW(const ${msgStruct.name} *message)`,
   );
   const getForegroundWindow = user32.func('void *GetForegroundWindow()');
+  const setForegroundWindow = user32.func(
+    'int SetForegroundWindow(void *hwnd)',
+  );
   const getAncestor = user32.func(
     'void *GetAncestor(void *hwnd, uint32_t flags)',
   );
@@ -387,6 +390,29 @@ function runWorker(
       workAreaLogical,
       ...(isFullScreenWindow(root, geometry) && { fullScreen: true }),
     };
+  };
+
+  const focusTarget = (handleId: string): boolean => {
+    const hwnd = trackedHandles.get(handleId);
+    if (
+      hwnd === undefined ||
+      Number(isWindow(hwnd)) === 0 ||
+      Number(isWindowVisible(hwnd)) === 0 ||
+      Number(isIconic(hwnd)) !== 0
+    ) {
+      return false;
+    }
+    const fg: unknown = getForegroundWindow();
+    const fgRoot: unknown =
+      fg === null || fg === undefined ? null : (getAncestor(fg, gaRoot) ?? fg);
+    const fgKey = handleKeyOf(fgRoot);
+    if (fgKey === handleId) {
+      return true;
+    }
+    if (fgKey !== undefined && !excludedHandles.has(fgKey)) {
+      return false;
+    }
+    return Number(setForegroundWindow(hwnd)) !== 0;
   };
 
   const resizeTarget = (handleId: string, physical: Size): ResizeResult => {
@@ -634,6 +660,12 @@ function runWorker(
         setWatching(ask.enabled);
       } else if (ask.type === 'active') {
         send(port, { type: 'active', id: ask.id, target: inspectActive() });
+      } else if (ask.type === 'focus') {
+        send(port, {
+          type: 'focus',
+          id: ask.id,
+          focused: focusTarget(ask.handleId),
+        });
       } else if (ask.type === 'resize') {
         send(port, {
           type: 'resize',

@@ -10,6 +10,7 @@ export const sizerWorkerCloseCode = 0x800c;
 
 export type WindowsSizerAsk =
   | { readonly type: 'active'; readonly id: number }
+  | { readonly type: 'focus'; readonly id: number; readonly handleId: string }
   | {
       readonly type: 'resize';
       readonly id: number;
@@ -25,6 +26,11 @@ export type WindowsSizerAnswer =
       readonly type: 'active';
       readonly id: number;
       readonly target: WindowTarget | undefined;
+    }
+  | {
+      readonly type: 'focus';
+      readonly id: number;
+      readonly focused: boolean;
     }
   | {
       readonly type: 'resize';
@@ -112,6 +118,13 @@ export function windowsSizerAskOf(value: unknown): WindowsSizerAsk | undefined {
     const id = ownPropertyOf(value, 'id');
     return typeof id === 'number' ? { type: 'active', id } : undefined;
   }
+  if (type === 'focus') {
+    const id = ownPropertyOf(value, 'id');
+    const handleId = ownPropertyOf(value, 'handleId');
+    return typeof id === 'number' && typeof handleId === 'string'
+      ? { type: 'focus', id, handleId }
+      : undefined;
+  }
   if (type === 'resize') {
     const id = ownPropertyOf(value, 'id');
     const handleId = ownPropertyOf(value, 'handleId');
@@ -175,6 +188,13 @@ export function windowsSizerAnswerOf(
       id,
       target: rawTarget === undefined ? undefined : targetOf(rawTarget),
     };
+  }
+  if (type === 'focus') {
+    const id = ownPropertyOf(value, 'id');
+    const focused = ownPropertyOf(value, 'focused');
+    return typeof id === 'number' && typeof focused === 'boolean'
+      ? { type: 'focus', id, focused }
+      : undefined;
   }
   if (type === 'resize') {
     const id = ownPropertyOf(value, 'id');

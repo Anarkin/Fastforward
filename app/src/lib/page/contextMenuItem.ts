@@ -40,6 +40,7 @@ export type ContextMenuItem =
       readonly identity?: string;
       readonly details?: readonly MenuDetail[];
       readonly detailsBlank?: boolean;
+      readonly note?: string;
     }
   | { readonly separator: true };
 

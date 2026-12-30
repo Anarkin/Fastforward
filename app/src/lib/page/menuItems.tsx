@@ -219,7 +219,11 @@ const MenuEntry = memo(function MenuEntry({
             event.currentTarget.focus({ preventScroll: true });
           }
         }}
-        className={`menu-item ${item.submenu ? 'has-submenu' : ''}`}
+        className={[
+          'menu-item',
+          ...(item.submenu ? ['has-submenu'] : []),
+          ...(item.note !== undefined ? ['has-note'] : []),
+        ].join(' ')}
         role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
         aria-checked={item.checked}
         data-access-key={item.accessKey}
@@ -282,6 +286,11 @@ const MenuEntry = memo(function MenuEntry({
           <Words filter={filter}>{[named(item.label)]}</Words>
         ) : (
           <HighlightWords text={item.label} filter={filter} />
+        )}
+        {item.note !== undefined && (
+          <span className="menu-note">
+            <HighlightWords text={item.note} filter={filter} />
+          </span>
         )}
         {item.submenu && (
           <span className="submenu-arrow">

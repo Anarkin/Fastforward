@@ -15,6 +15,7 @@ export function filteredItems(
         filter,
         item.label,
         item.keywords,
+        item.note,
         ...(item.detailsBlank === true
           ? []
           : (item.details ?? []).map(detailText)),

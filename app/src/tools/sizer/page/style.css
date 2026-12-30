@@ -25,7 +25,7 @@ html.sizer-overlay body {
   flex-direction: column;
   width: max-content;
   min-width: 240px;
-  max-width: 440px;
+  max-width: 560px;
   box-shadow: none;
 }
 

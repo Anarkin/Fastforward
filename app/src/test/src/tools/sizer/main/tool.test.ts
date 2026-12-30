@@ -32,6 +32,7 @@ function createHarness(options?: {
   readonly bindOk?: boolean;
   readonly showPopupResult?: boolean;
   readonly showPopupGate?: () => Promise<boolean> | undefined;
+  readonly focusWindow?: (id: string) => Promise<boolean>;
   readonly saveUnit?: (unit: SizerUnit) => Promise<void>;
 }) {
   let settings: SizerSettings = {
@@ -52,6 +53,8 @@ function createHarness(options?: {
   let updatePopupCount = 0;
   let pill: SizerPillUpdate | undefined;
   const savedUnits: SizerUnit[] = [];
+  const focusedIds: string[] = [];
+  const orderLog: string[] = [];
   const resizedCalls: {
     readonly id: string;
     readonly unit: SizerUnit;
@@ -93,8 +96,21 @@ function createHarness(options?: {
   };
 
   const platform: SizerPlatform = {
-    activeWindow: options?.activeWindow ?? (() => Promise.resolve(target)),
+    activeWindow:
+      options?.activeWindow ??
+      (() => {
+        orderLog.push('activeWindow');
+        return Promise.resolve(target);
+      }),
+    focusWindow: (id) => {
+      focusedIds.push(id);
+      orderLog.push(`focus:${id}`);
+      return options?.focusWindow !== undefined
+        ? options.focusWindow(id)
+        : Promise.resolve(true);
+    },
     resizeWindow: (id, metrics, unit) => {
+      orderLog.push(`resize:${id}`);
       resizedCalls.push({
         id,
         unit,
@@ -143,6 +159,7 @@ function createHarness(options?: {
       }
     },
     hidePopup: () => {
+      orderLog.push('hidePopup');
       popupData = undefined;
       popupHandlers = undefined;
     },
@@ -188,6 +205,8 @@ function createHarness(options?: {
     logs,
     resizedCalls,
     savedUnits,
+    focusedIds,
+    orderLog,
     setSettings: (next: Partial<SizerSettings>) => {
       settings = { ...settings, ...next };
     },
@@ -236,12 +255,24 @@ suite('SizerTool', () => {
     assert.strictEqual(h.popupData.presets.length, 3);
     assert.strictEqual(h.popupData.presets[1]?.fitsWorkArea, true);
     assert.strictEqual(h.popupData.presets[2]?.fitsWorkArea, false);
-    assert.strictEqual(h.popupData.presets[1]?.counterpartWidth, 1280);
-    assert.strictEqual(h.popupData.presets[1]?.counterpartHeight, 720);
+    assert.deepStrictEqual(h.popupData.presets[1]?.physical, {
+      width: 1600,
+      height: 900,
+    });
+    assert.deepStrictEqual(h.popupData.presets[1]?.logical, {
+      width: 1280,
+      height: 720,
+    });
 
+    h.orderLog.length = 0;
     h.popupHandlers?.onChoose(1);
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.strictEqual(h.popupData, undefined);
+    assert.deepStrictEqual(h.orderLog, [
+      'focus:win-1',
+      'hidePopup',
+      'resize:win-1',
+    ]);
     assert.deepStrictEqual(h.resizedCalls, [
       {
         id: 'win-1',
@@ -316,7 +347,7 @@ suite('SizerTool', () => {
     elevated.tool.start();
     await elevated.tool.trigger();
     elevated.popupHandlers?.onChoose(0);
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.strictEqual(elevated.notices.length, 1);
     assert.strictEqual(
       plainOf(elevated.notices[0].message),
@@ -394,8 +425,14 @@ suite('SizerTool', () => {
     assert.strictEqual(h.showPopupCount, 1);
     assert.strictEqual(h.popupData?.unit, 'physical');
     assert.strictEqual(h.popupData?.presets[1]?.fitsWorkArea, true);
-    assert.strictEqual(h.popupData?.presets[1]?.counterpartWidth, 1280);
-    assert.strictEqual(h.popupData?.presets[1]?.counterpartHeight, 720);
+    assert.deepStrictEqual(h.popupData?.presets[1]?.physical, {
+      width: 1600,
+      height: 900,
+    });
+    assert.deepStrictEqual(h.popupData?.presets[1]?.logical, {
+      width: 1280,
+      height: 720,
+    });
 
     h.popupHandlers?.onChangeUnit('physical');
     assert.deepStrictEqual(h.savedUnits, []);
@@ -408,15 +445,27 @@ suite('SizerTool', () => {
     assert.deepStrictEqual(h.savedUnits, ['logical']);
     assert.strictEqual(h.popupData?.unit, 'logical');
     assert.strictEqual(h.popupData?.presets[0]?.fitsWorkArea, true);
-    assert.strictEqual(h.popupData?.presets[0]?.counterpartWidth, 1000);
-    assert.strictEqual(h.popupData?.presets[0]?.counterpartHeight, 750);
+    assert.deepStrictEqual(h.popupData?.presets[0]?.physical, {
+      width: 1000,
+      height: 750,
+    });
+    assert.deepStrictEqual(h.popupData?.presets[0]?.logical, {
+      width: 800,
+      height: 600,
+    });
     assert.strictEqual(h.popupData?.presets[1]?.fitsWorkArea, false);
-    assert.strictEqual(h.popupData?.presets[1]?.counterpartWidth, 2000);
-    assert.strictEqual(h.popupData?.presets[1]?.counterpartHeight, 1125);
+    assert.deepStrictEqual(h.popupData?.presets[1]?.physical, {
+      width: 2000,
+      height: 1125,
+    });
+    assert.deepStrictEqual(h.popupData?.presets[1]?.logical, {
+      width: 1600,
+      height: 900,
+    });
 
     const currentPopup = () => h.popupData;
     h.popupHandlers?.onChoose(0);
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.strictEqual(currentPopup(), undefined);
     assert.deepStrictEqual(h.resizedCalls, [
       {
@@ -489,7 +538,7 @@ suite('SizerTool', () => {
     reopened.tool.start();
     await reopened.tool.trigger();
     reopened.popupHandlers?.onChangeUnit('logical');
-    reopened.popupHandlers?.onCancel();
+    reopened.popupHandlers?.onCancel(false);
     await reopened.tool.trigger();
     assert.strictEqual(reopened.popupData?.unit, 'logical');
     saveAfterReopen.reject(new Error('rollback after reopen'));
@@ -516,7 +565,7 @@ suite('SizerTool', () => {
     midShow.tool.start();
     await midShow.tool.trigger();
     midShow.popupHandlers?.onChangeUnit('logical');
-    midShow.popupHandlers?.onCancel();
+    midShow.popupHandlers?.onCancel(false);
     const openingSecond = midShow.tool.trigger();
     await Promise.resolve();
     saveDuringShow.reject(new Error('rollback during showPopup'));
@@ -525,5 +574,77 @@ suite('SizerTool', () => {
     await openingSecond;
     assert.strictEqual(midShow.popupData?.unit, 'physical');
     midShow.tool.quit();
+  });
+
+  test('restores target focus before hiding on cancel or shortcut toggle, skips focus restore on blur, and waits for in-flight close before reopening', async () => {
+    const h = createHarness();
+    h.tool.start();
+
+    await h.tool.trigger();
+    h.orderLog.length = 0;
+    h.popupHandlers?.onCancel(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepStrictEqual(h.orderLog, ['focus:win-1', 'hidePopup']);
+
+    await h.tool.trigger();
+    h.orderLog.length = 0;
+    await h.tool.trigger();
+    assert.deepStrictEqual(h.orderLog, ['focus:win-1', 'hidePopup']);
+
+    await h.tool.trigger();
+    h.orderLog.length = 0;
+    h.popupHandlers?.onCancel(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepStrictEqual(h.orderLog, ['hidePopup']);
+    h.tool.quit();
+
+    const focusGate = Promise.withResolvers<boolean>();
+    const gated = createHarness({
+      focusWindow: () => focusGate.promise,
+    });
+    gated.tool.start();
+    await gated.tool.trigger();
+    gated.orderLog.length = 0;
+    gated.popupHandlers?.onCancel(true);
+    const reopen = gated.tool.trigger();
+    await Promise.resolve();
+    assert.deepStrictEqual(gated.orderLog, ['focus:win-1']);
+    focusGate.resolve(true);
+    await reopen;
+    assert.deepStrictEqual(gated.orderLog, [
+      'focus:win-1',
+      'hidePopup',
+      'activeWindow',
+    ]);
+    assert.ok(gated.popupData !== undefined);
+    gated.tool.quit();
+
+    const showGate = Promise.withResolvers<boolean>();
+    const cancellingOpen = createHarness({
+      showPopupGate: () => showGate.promise,
+    });
+    cancellingOpen.tool.start();
+    const opening = cancellingOpen.tool.trigger();
+    await Promise.resolve();
+    cancellingOpen.orderLog.length = 0;
+    await cancellingOpen.tool.trigger();
+    assert.deepStrictEqual(cancellingOpen.orderLog, ['hidePopup']);
+    showGate.resolve(false);
+    await opening;
+    assert.strictEqual(cancellingOpen.popupData, undefined);
+    cancellingOpen.tool.quit();
+
+    const quitFocusGate = Promise.withResolvers<boolean>();
+    const quitting = createHarness({
+      focusWindow: () => quitFocusGate.promise,
+    });
+    quitting.tool.start();
+    await quitting.tool.trigger();
+    quitting.orderLog.length = 0;
+    quitting.popupHandlers?.onCancel(true);
+    quitting.tool.quit();
+    quitFocusGate.resolve(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepStrictEqual(quitting.orderLog, ['focus:win-1']);
   });
 });

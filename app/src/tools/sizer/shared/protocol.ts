@@ -10,11 +10,8 @@ import { sizerUnits, type SizerUnit } from './settings';
 
 export interface SizerPopupPreset {
   readonly index: number;
-  readonly label: string;
-  readonly width: number;
-  readonly height: number;
-  readonly counterpartWidth: number;
-  readonly counterpartHeight: number;
+  readonly physical: Size;
+  readonly logical: Size;
   readonly fitsWorkArea: boolean;
 }
 

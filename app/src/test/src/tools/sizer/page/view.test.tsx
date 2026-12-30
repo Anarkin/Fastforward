@@ -94,20 +94,20 @@ suite('Sizer OverlayView', () => {
           presets: [
             {
               index: 0,
-              label: '800 × 600',
-              width: 800,
-              height: 600,
-              counterpartWidth: 640,
-              counterpartHeight: 480,
+              physical: { width: 800, height: 600 },
+              logical: { width: 640, height: 480 },
               fitsWorkArea: true,
             },
             {
               index: 1,
-              label: '1600 × 900',
-              width: 1600,
-              height: 900,
-              counterpartWidth: 1280,
-              counterpartHeight: 720,
+              physical: { width: 1600, height: 900 },
+              logical: { width: 1280, height: 720 },
+              fitsWorkArea: false,
+            },
+            {
+              index: 9,
+              physical: { width: 3840, height: 2160 },
+              logical: { width: 3072, height: 1728 },
               fitsWorkArea: false,
             },
           ],
@@ -123,25 +123,45 @@ suite('Sizer OverlayView', () => {
         '1600 × 900 px · 1280 × 720 (125%)',
       );
       const items = dom.window.document.querySelectorAll('.menu-item');
-      assert.strictEqual(items.length, 4);
-      assert.ok(
-        items[1]?.textContent?.includes('1600 × 900 · 1280 × 720 (125%)'),
-      );
-      assert.ok(items[1]?.textContent?.includes('Larger than display'));
-      assert.strictEqual(items[2]?.getAttribute('role'), 'menuitemcheckbox');
-      assert.strictEqual(items[2]?.getAttribute('aria-checked'), 'true');
+      assert.strictEqual(items.length, 5);
       assert.strictEqual(
-        items[2]?.querySelector('.menu-check')?.textContent,
-        '✓',
+        items[0]?.querySelector('.menu-detail')?.textContent,
+        '1',
       );
-      assert.ok(items[2]?.textContent?.includes('Physical'));
+      assert.strictEqual(items[0]?.querySelector('.menu-note'), null);
+      assert.strictEqual(
+        items[1]?.querySelector('.menu-detail')?.textContent,
+        '2',
+      );
+      assert.strictEqual(
+        items[1]?.querySelector('.menu-note')?.textContent,
+        'Larger than display',
+      );
+      assert.strictEqual(items[1]?.lastElementChild?.className, 'menu-note');
+      assert.ok(
+        items[1]?.textContent?.includes('1600 × 900 px · 1280 × 720 (125%)'),
+      );
+      assert.ok(
+        items[2]?.querySelector('.menu-detail')?.classList.contains('blank'),
+      );
+      assert.strictEqual(
+        items[2]?.querySelector('.menu-note')?.textContent,
+        'Larger than display',
+      );
       assert.strictEqual(items[3]?.getAttribute('role'), 'menuitemcheckbox');
-      assert.strictEqual(items[3]?.getAttribute('aria-checked'), 'false');
+      assert.strictEqual(items[3]?.getAttribute('aria-checked'), 'true');
       assert.strictEqual(
         items[3]?.querySelector('.menu-check')?.textContent,
+        '✓',
+      );
+      assert.ok(items[3]?.textContent?.includes('Physical'));
+      assert.strictEqual(items[4]?.getAttribute('role'), 'menuitemcheckbox');
+      assert.strictEqual(items[4]?.getAttribute('aria-checked'), 'false');
+      assert.strictEqual(
+        items[4]?.querySelector('.menu-check')?.textContent,
         '',
       );
-      assert.ok(items[3]?.textContent?.includes('Logical'));
+      assert.ok(items[4]?.textContent?.includes('Logical'));
 
       await act(async () => {
         dom.window.dispatchEvent(
@@ -169,11 +189,8 @@ suite('Sizer OverlayView', () => {
           presets: [
             {
               index: 0,
-              label: '800 × 600',
-              width: 800,
-              height: 600,
-              counterpartWidth: 640,
-              counterpartHeight: 480,
+              physical: { width: 800, height: 600 },
+              logical: { width: 640, height: 480 },
               fitsWorkArea: true,
             },
           ],
@@ -217,11 +234,8 @@ suite('Sizer OverlayView', () => {
           presets: [
             {
               index: 0,
-              label: '800 × 600',
-              width: 800,
-              height: 600,
-              counterpartWidth: 1000,
-              counterpartHeight: 750,
+              physical: { width: 1000, height: 750 },
+              logical: { width: 800, height: 600 },
               fitsWorkArea: true,
             },
           ],
@@ -236,7 +250,9 @@ suite('Sizer OverlayView', () => {
         '✓',
       );
       const preset = dom.window.document.querySelector('.menu-item');
-      assert.ok(preset?.textContent?.includes('800 × 600 · 1000 × 750 px'));
+      assert.ok(
+        preset?.textContent?.includes('1000 × 750 px · 800 × 600 (125%)'),
+      );
     });
   });
 

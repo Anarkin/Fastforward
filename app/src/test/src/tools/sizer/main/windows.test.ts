@@ -48,6 +48,12 @@ parentPort.on('message', (ask) => {
         workAreaLogical: { left: 0, top: 0, width: 1536, height: 826 },
       },
     });
+  } else if (ask.type === 'focus') {
+    parentPort.postMessage({
+      type: 'focus',
+      id: ask.id,
+      focused: ask.handleId === '999',
+    });
   } else if (ask.type === 'resize') {
     parentPort.postMessage({
       type: 'resize',
@@ -108,6 +114,9 @@ suite('windowsSizerPlatform', () => {
       assert.strictEqual(target?.title, 'Editor');
       assert.deepStrictEqual(target?.physical, { width: 1600, height: 900 });
       assert.deepStrictEqual(target?.logical, { width: 1280, height: 720 });
+
+      assert.strictEqual(await platform.focusWindow('999'), true);
+      assert.strictEqual(await platform.focusWindow('0'), false);
 
       assert.strictEqual(
         await platform.resizeWindow(

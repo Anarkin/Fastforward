@@ -83,4 +83,15 @@ suite('Menu filter', () => {
       ['docs: one'],
     );
   });
+
+  test('keeps the items whose trailing note matches the filter too', () => {
+    const items = [
+      { label: '1920 × 1080' },
+      { label: '2560 × 1440', note: 'Larger than display' },
+    ];
+    assert.deepStrictEqual(
+      labelsOf(filteredItems(items, plainFilter('larger'))),
+      ['2560 × 1440'],
+    );
+  });
 });

@@ -52,14 +52,23 @@ suite('macSizerPlatform', () => {
     const size = { width: 800, height: 600 };
     let leftDown = false;
     let fullScreen = false;
+    let minimized = false;
+    let targetGone = false;
+    let focusedAppPid = process.pid;
     const setPosCalls: { x: number; y: number }[] = [];
     const setSizeCalls: { width: number; height: number }[] = [];
+    const focusEvents: string[] = [];
+    const released: unknown[] = [];
 
     const sysRef = { kind: 'sys' };
     const appRef = { kind: 'app' };
+    const appByPidRef = { kind: 'appByPid' };
     const winRef = { kind: 'win' };
     const titleRef = { kind: 'title', text: 'Safari' };
-    const fsRef = { kind: 'bool' };
+    const fsRef = { kind: 'bool', key: 'fs' };
+    const minRef = { kind: 'bool', key: 'min' };
+    const cfTrueSym = { kind: 'cfTrueSym' };
+    const cfTrueRef = { kind: 'cfTrue' };
 
     const native: MacSizerKoffi = {
       type: (name) => {
@@ -72,12 +81,24 @@ suite('macSizerPlatform', () => {
         structs.add(name);
         return name;
       },
+      decode: (value) => (value === cfTrueSym ? cfTrueRef : undefined),
       load: () => ({
+        symbol: (name) => (name === 'kCFBooleanTrue' ? cfTrueSym : undefined),
         func: (signature) => {
           const name = /\b(\w+)\(/.exec(signature)?.[1] ?? '';
           switch (name) {
             case 'AXUIElementCreateSystemWide':
               return asyncNative(() => sysRef);
+            case 'AXUIElementCreateApplication':
+              return asyncNative((pid) => {
+                focusEvents.push(`app:${String(pid)}`);
+                return appByPidRef;
+              });
+            case 'AXUIElementPerformAction':
+              return asyncNative((_el, action) => {
+                focusEvents.push(`action:${String(attrNameOf(action))}`);
+                return 0;
+              });
             case 'CFStringCreateWithCString':
               return asyncNative((_alloc, str) => ({ kind: 'attr', str }));
             case 'AXUIElementCopyAttributeValue':
@@ -95,10 +116,16 @@ suite('macSizerPlatform', () => {
                   return 0;
                 }
                 if (el === winRef && attrName === 'AXPosition') {
+                  if (targetGone) {
+                    return -25204;
+                  }
                   out[0] = { kind: 'pos', ...pos };
                   return 0;
                 }
                 if (el === winRef && attrName === 'AXSize') {
+                  if (targetGone) {
+                    return -25204;
+                  }
                   out[0] = { kind: 'size', ...size };
                   return 0;
                 }
@@ -110,10 +137,14 @@ suite('macSizerPlatform', () => {
                   out[0] = fsRef;
                   return 0;
                 }
+                if (el === winRef && attrName === 'AXMinimized') {
+                  out[0] = minRef;
+                  return 0;
+                }
                 return -25212;
               });
             case 'AXUIElementSetAttributeValue':
-              return asyncNative((_el, attr, val) => {
+              return asyncNative((el, attr, val) => {
                 const attrName = attrNameOf(attr);
                 if (attrName === 'AXPosition' && isRecord(val)) {
                   const x = numField(val, 'x');
@@ -131,12 +162,28 @@ suite('macSizerPlatform', () => {
                   setSizeCalls.push({ width, height });
                   return 0;
                 }
+                if (
+                  attrName === 'AXFrontmost' &&
+                  el === appByPidRef &&
+                  val === cfTrueRef
+                ) {
+                  focusEvents.push('attr:AXFrontmost');
+                  return 0;
+                }
+                if (
+                  attrName === 'AXMain' &&
+                  el === winRef &&
+                  val === cfTrueRef
+                ) {
+                  focusEvents.push('attr:AXMain');
+                  return 0;
+                }
                 return -1;
               });
             case 'AXUIElementGetPid':
-              return asyncNative((_el, pidOut) => {
+              return asyncNative((el, pidOut) => {
                 if (pidOut instanceof Int32Array) {
-                  pidOut[0] = 321;
+                  pidOut[0] = el === appRef ? focusedAppPid : 321;
                 }
                 return 0;
               });
@@ -160,14 +207,20 @@ suite('macSizerPlatform', () => {
               });
             case 'CFGetTypeID':
               return asyncNative((ref) =>
-                ref === titleRef ? 10n : ref === fsRef ? 20n : 0n,
+                ref === titleRef
+                  ? 10n
+                  : ref === fsRef || ref === minRef
+                    ? 20n
+                    : 0n,
               );
             case 'CFStringGetTypeID':
               return asyncNative(() => 10n);
             case 'CFBooleanGetTypeID':
               return asyncNative(() => 20n);
             case 'CFBooleanGetValue':
-              return asyncNative(() => (fullScreen ? 1 : 0));
+              return asyncNative((ref) =>
+                ref === minRef ? (minimized ? 1 : 0) : fullScreen ? 1 : 0,
+              );
             case 'CFStringGetCString':
               return asyncNative((_str, buf) => {
                 if (buf instanceof Uint8Array) {
@@ -178,7 +231,9 @@ suite('macSizerPlatform', () => {
                 return 1;
               });
             case 'CFRelease':
-              return asyncNative(() => undefined);
+              return asyncNative((ref) => {
+                released.push(ref);
+              });
             case 'CGEventSourceButtonState':
               return asyncNative(() => (leftDown ? 1 : 0));
             default:
@@ -209,6 +264,32 @@ suite('macSizerPlatform', () => {
     assert.deepStrictEqual(target.logical, { width: 800, height: 600 });
     assert.deepStrictEqual(target.physical, { width: 1600, height: 1200 });
     assert.strictEqual(target.scaleFactor, 2);
+
+    assert.strictEqual(await platform.focusWindow('missing'), false);
+    assert.strictEqual(await platform.focusWindow(target.id), true);
+    assert.deepStrictEqual(focusEvents, [
+      'app:321',
+      'attr:AXFrontmost',
+      'attr:AXMain',
+      'action:AXRaise',
+    ]);
+    assert.ok(released.includes(appByPidRef));
+
+    focusEvents.length = 0;
+    focusedAppPid = 999;
+    assert.strictEqual(await platform.focusWindow(target.id), false);
+    assert.deepStrictEqual(focusEvents, []);
+    focusedAppPid = process.pid;
+
+    minimized = true;
+    assert.strictEqual(await platform.focusWindow(target.id), false);
+    assert.deepStrictEqual(focusEvents, []);
+    minimized = false;
+
+    targetGone = true;
+    assert.strictEqual(await platform.focusWindow(target.id), false);
+    assert.deepStrictEqual(focusEvents, []);
+    targetGone = false;
 
     const res = await platform.resizeWindow(
       target.id,

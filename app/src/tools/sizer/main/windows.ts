@@ -28,6 +28,7 @@ interface RunningSizerWorker {
     number,
     (target: WindowTarget | undefined) => void
   >;
+  readonly focusWaiting: Map<number, (focused: boolean) => void>;
   readonly resizeWaiting: Map<number, (result: ResizeResult) => void>;
 }
 
@@ -105,6 +106,7 @@ export function windowsSizerPlatform({
       number,
       (target: WindowTarget | undefined) => void
     >();
+    const focusWaiting = new Map<number, (focused: boolean) => void>();
     const resizeWaiting = new Map<number, (result: ResizeResult) => void>();
     const exitDone = Promise.withResolvers<void>();
     const ready = new Promise<boolean>((resolve) => {
@@ -118,6 +120,10 @@ export function windowsSizerPlatform({
           done(undefined);
         }
         activeWaiting.clear();
+        for (const done of focusWaiting.values()) {
+          done(false);
+        }
+        focusWaiting.clear();
         for (const done of resizeWaiting.values()) {
           done('failed');
         }
@@ -133,6 +139,9 @@ export function windowsSizerPlatform({
         } else if (answer.type === 'active') {
           activeWaiting.get(answer.id)?.(answer.target);
           activeWaiting.delete(answer.id);
+        } else if (answer.type === 'focus') {
+          focusWaiting.get(answer.id)?.(answer.focused);
+          focusWaiting.delete(answer.id);
         } else if (answer.type === 'resize') {
           resizeWaiting.get(answer.id)?.(answer.result);
           resizeWaiting.delete(answer.id);
@@ -167,6 +176,7 @@ export function windowsSizerPlatform({
       ready,
       exited: exitDone.promise,
       activeWaiting,
+      focusWaiting,
       resizeWaiting,
     };
   };
@@ -252,6 +262,29 @@ export function windowsSizerPlatform({
       current.worker.postMessage({
         type: 'active',
         id,
+      } satisfies WindowsSizerAsk);
+      if (
+        (await current.ready) &&
+        running === current &&
+        Atomics.load(new Int32Array(current.shared), sizerWorkerCloseAt) === 0
+      ) {
+        postCode(current.shared, sizerWorkerWakeCode);
+      }
+      return result;
+    },
+    focusWindow: async (handleId) => {
+      const current = await ensureWorker();
+      if (current === undefined) {
+        return false;
+      }
+      const id = ++nextId;
+      const result = new Promise<boolean>((resolve) => {
+        current.focusWaiting.set(id, resolve);
+      });
+      current.worker.postMessage({
+        type: 'focus',
+        id,
+        handleId,
       } satisfies WindowsSizerAsk);
       if (
         (await current.ready) &&

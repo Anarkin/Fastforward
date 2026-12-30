@@ -110,10 +110,12 @@
 
 .menu-check {
   display: inline-block;
+  flex: none;
   width: 24px;
 }
 
 .menu-detail {
+  flex: none;
   margin-right: 12px;
   white-space: pre;
   color: var(--muted-foreground);
@@ -188,10 +190,21 @@
   background: var(--hover-background);
 }
 
-.menu-item.has-submenu {
+.menu-item.has-submenu,
+.menu-item.has-note {
   display: flex;
   align-items: center;
+}
+
+.menu-item.has-submenu {
   padding-right: 0;
+}
+
+.menu-note {
+  flex: none;
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--muted-foreground);
 }
 
 .submenu-arrow {
@@ -204,6 +217,10 @@
   margin-left: auto;
   padding-left: var(--bar-space);
   color: var(--muted-foreground);
+}
+
+.menu-item.has-note .submenu-arrow {
+  margin-left: 0;
 }
 
 .menu.submenu {

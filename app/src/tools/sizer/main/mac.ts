@@ -1,21 +1,13 @@
 import koffi from 'koffi';
-import {
-  defineStructOnce,
-  type StructRegistry,
-} from '../../../lib/main/koffiDefinitions';
-import { called, type Native } from '../../../lib/main/nativeCalls';
+import { called } from '../../../lib/main/nativeCalls';
 import { realTimer, type Timer } from '../../../lib/main/timer';
 import type { Box, Point, Size } from '../../../lib/shared/geometry';
 import { propertyOf } from '../../../lib/shared/objects';
 import { clampedWindowOrigin, metricsFromLogical } from '../shared/geometry';
+import { macSizerBindingsFor, type MacSizerKoffi } from './macBindings';
 import type { ResizeEvent, SizerPlatform } from './tool';
 
-const applicationServicesFramework =
-  '/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices';
-const coreFoundationFramework =
-  '/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation';
-const coreGraphicsFramework =
-  '/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics';
+export type { MacSizerKoffi };
 
 const kCFStringEncodingUTF8 = 0x0800_0100;
 const kAXValueCGPointType = 1;
@@ -25,91 +17,6 @@ const kCGMouseButtonLeft = 0;
 const idlePollMs = 100;
 const dragPollMs = 33;
 const maxTrackedMacWindows = 16;
-
-const pointType = 'SizerMacPoint';
-const sizeType = 'SizerMacSize';
-
-type MacNative = Pick<Native, 'async'> & ((...args: unknown[]) => unknown);
-
-export interface MacSizerKoffi extends StructRegistry {
-  readonly load: (name: string) => {
-    readonly func: (signature: string) => MacNative;
-  };
-}
-
-interface MacBindings {
-  readonly createSystemWide: MacNative;
-  readonly copyAttribute: MacNative;
-  readonly setAttribute: MacNative;
-  readonly getPid: MacNative;
-  readonly axValueCreatePoint: MacNative;
-  readonly axValueCreateSize: MacNative;
-  readonly axValueGetPoint: MacNative;
-  readonly axValueGetSize: MacNative;
-  readonly cfStringCreate: MacNative;
-  readonly cfStringGetCString: MacNative;
-  readonly cfStringTypeId: MacNative;
-  readonly cfBooleanValue: MacNative;
-  readonly cfBooleanTypeId: MacNative;
-  readonly cfGetTypeId: MacNative;
-  readonly cfRelease: MacNative;
-  readonly buttonState: MacNative;
-}
-
-const bindingsCache = new WeakMap<MacSizerKoffi, MacBindings>();
-
-function bindingsFor(native: MacSizerKoffi): MacBindings {
-  let loaded = bindingsCache.get(native);
-  if (loaded === undefined) {
-    defineStructOnce(native, pointType, { x: 'double', y: 'double' });
-    defineStructOnce(native, sizeType, { width: 'double', height: 'double' });
-    const appServices = native.load(applicationServicesFramework);
-    const coreFoundation = native.load(coreFoundationFramework);
-    const coreGraphics = native.load(coreGraphicsFramework);
-    loaded = {
-      createSystemWide: appServices.func('void *AXUIElementCreateSystemWide()'),
-      copyAttribute: appServices.func(
-        'int32_t AXUIElementCopyAttributeValue(void *element, void *attribute, _Out_ void **value)',
-      ),
-      setAttribute: appServices.func(
-        'int32_t AXUIElementSetAttributeValue(void *element, void *attribute, void *value)',
-      ),
-      getPid: appServices.func(
-        'int32_t AXUIElementGetPid(void *element, _Out_ int32_t *pid)',
-      ),
-      axValueCreatePoint: appServices.func(
-        `void *AXValueCreate(int32_t type, const ${pointType} *value)`,
-      ),
-      axValueCreateSize: appServices.func(
-        `void *AXValueCreate(int32_t type, const ${sizeType} *value)`,
-      ),
-      axValueGetPoint: appServices.func(
-        `uint8_t AXValueGetValue(void *value, int32_t type, _Out_ ${pointType} *outValue)`,
-      ),
-      axValueGetSize: appServices.func(
-        `uint8_t AXValueGetValue(void *value, int32_t type, _Out_ ${sizeType} *outValue)`,
-      ),
-      cfStringCreate: coreFoundation.func(
-        'void *CFStringCreateWithCString(void *alloc, const char *str, uint32_t encoding)',
-      ),
-      cfStringGetCString: coreFoundation.func(
-        'uint8_t CFStringGetCString(void *str, _Out_ uint8_t *buffer, intptr_t bufferSize, uint32_t encoding)',
-      ),
-      cfStringTypeId: coreFoundation.func('uintptr_t CFStringGetTypeID()'),
-      cfBooleanValue: coreFoundation.func(
-        'uint8_t CFBooleanGetValue(void *boolRef)',
-      ),
-      cfBooleanTypeId: coreFoundation.func('uintptr_t CFBooleanGetTypeID()'),
-      cfGetTypeId: coreFoundation.func('uintptr_t CFGetTypeID(void *cf)'),
-      cfRelease: coreFoundation.func('void CFRelease(void *cf)'),
-      buttonState: coreGraphics.func(
-        'uint8_t CGEventSourceButtonState(int32_t stateId, uint32_t button)',
-      ),
-    };
-    bindingsCache.set(native, loaded);
-  }
-  return loaded;
-}
 
 function pointOf(value: unknown): Point | undefined {
   const x = propertyOf(value, 'x');
@@ -165,7 +72,7 @@ export function macSizerPlatform({
   readonly native?: MacSizerKoffi;
   readonly timer?: Timer;
 }): MacSizerPlatform {
-  const bindings = bindingsFor(native);
+  const bindings = macSizerBindingsFor(native);
   const attrCache = new Map<string, unknown>();
   const retained = new Map<string, unknown>();
   let nextToken = 0;
@@ -300,8 +207,11 @@ export function macSizerPlatform({
     }
   };
 
-  const readFullScreen = async (element: unknown): Promise<boolean> => {
-    const val = await copyAttr(element, 'AXFullScreen');
+  const readBoolAttr = async (
+    element: unknown,
+    name: string,
+  ): Promise<boolean> => {
+    const val = await copyAttr(element, name);
     if (val === undefined) {
       return false;
     }
@@ -317,10 +227,49 @@ export function macSizerPlatform({
     }
   };
 
+  const setBoolTrue = async (
+    element: unknown,
+    name: string,
+  ): Promise<boolean> => {
+    const attr = attrFor(name);
+    if (
+      attr === undefined ||
+      bindings.cfBooleanTrue === null ||
+      bindings.cfBooleanTrue === undefined
+    ) {
+      return false;
+    }
+    return (
+      Number(
+        await called(
+          bindings.setAttribute,
+          element,
+          attr,
+          bindings.cfBooleanTrue,
+        ),
+      ) === 0
+    );
+  };
+
   const readPid = async (element: unknown): Promise<number> => {
     const pidOut = new Int32Array(1);
     const err = Number(await called(bindings.getPid, element, pidOut));
     return err === 0 ? (pidOut[0] ?? 0) : 0;
+  };
+
+  const focusedAppPid = async (): Promise<number> => {
+    const systemWide = await called(bindings.createSystemWide);
+    if (systemWide === null || systemWide === undefined) {
+      return 0;
+    }
+    let appEl: unknown;
+    try {
+      appEl = await copyAttr(systemWide, 'AXFocusedApplication');
+      return appEl === undefined ? 0 : await readPid(appEl);
+    } finally {
+      await release(appEl);
+      await release(systemWide);
+    }
   };
 
   const readFocusedWindow = async (
@@ -347,7 +296,7 @@ export function macSizerPlatform({
         readPoint(winEl),
         readSize(winEl),
         readPid(winEl),
-        readFullScreen(winEl),
+        readBoolAttr(winEl, 'AXFullScreen'),
         includeTitle ? readTitle(winEl) : Promise.resolve(''),
       ]);
       if (
@@ -481,6 +430,57 @@ export function macSizerPlatform({
         };
       });
     },
+    focusWindow: async (id) => {
+      if (closed || !hasPermission()) {
+        return false;
+      }
+      return withOp(async () => {
+        const element = retained.get(id);
+        if (element === undefined) {
+          return false;
+        }
+        const [pos, size, minimized, pid] = await Promise.all([
+          readPoint(element),
+          readSize(element),
+          readBoolAttr(element, 'AXMinimized'),
+          readPid(element),
+        ]);
+        if (pos === undefined || size === undefined || minimized || pid <= 0) {
+          return false;
+        }
+        const currentPid = await focusedAppPid();
+        if (
+          currentPid > 0 &&
+          currentPid !== process.pid &&
+          currentPid !== pid
+        ) {
+          return false;
+        }
+        let focused = false;
+        const appEl = await called(bindings.createApplication, pid);
+        if (appEl !== null && appEl !== undefined) {
+          try {
+            if (await setBoolTrue(appEl, 'AXFrontmost')) {
+              focused = true;
+            }
+          } finally {
+            await release(appEl);
+          }
+        }
+        if (await setBoolTrue(element, 'AXMain')) {
+          focused = true;
+        }
+        const raiseAction = attrFor('AXRaise');
+        if (
+          raiseAction !== undefined &&
+          Number(await called(bindings.performAction, element, raiseAction)) ===
+            0
+        ) {
+          focused = true;
+        }
+        return focused;
+      });
+    },
     resizeWindow: async (id, target) => {
       if (closed || !hasPermission()) {
         return 'failed';
@@ -493,7 +493,7 @@ export function macSizerPlatform({
         const [pos, size, fullScreen] = await Promise.all([
           readPoint(element),
           readSize(element),
-          readFullScreen(element),
+          readBoolAttr(element, 'AXFullScreen'),
         ]);
         if (pos === undefined || size === undefined) {
           return 'gone';

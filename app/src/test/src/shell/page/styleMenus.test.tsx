@@ -97,6 +97,39 @@ suite('Style', () => {
     assert.ok(lengthOf(cascaded(arrow, 'padding-left')) > 0);
   });
 
+  test('pushes a trailing note to the right edge of its item in the muted color with breathing room before it, keeping any submenu arrow flush beside it', () => {
+    const menu = rendered(
+      <ContextMenu
+        menu={{
+          x: 0,
+          y: 0,
+          items: [
+            {
+              label: '2560 × 1440',
+              note: 'Larger than display',
+              onClick: noop,
+            },
+            {
+              label: 'More',
+              note: 'Hint',
+              submenu: [{ label: 'One', onClick: noop }],
+            },
+          ],
+        }}
+        onClose={noop}
+      />,
+    );
+    const [plain, sub] = allWithClass(menu, 'menu-item');
+    looks(plain, { display: 'flex', 'align-items': 'center' });
+    const note = withClass(plain, 'menu-note');
+    looks(note, {
+      'margin-left': 'auto',
+      color: 'var(--muted-foreground)',
+    });
+    assert.ok(lengthOf(cascaded(note, 'padding-left')) > 0);
+    looks(withClass(sub, 'submenu-arrow'), { 'margin-left': '0' });
+  });
+
   test('draws the line between groups of a menu as a border, which Chromium keeps a whole number of screen pixels thick wherever it falls, as a box a pixel tall came out one or two thick at 125%, in a gap one item tall, so the items of a menu stay on whole rows level with those of its submenus', () => {
     const menu = rendered(
       <ContextMenu

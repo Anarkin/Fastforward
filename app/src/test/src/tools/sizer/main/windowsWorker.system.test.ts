@@ -62,6 +62,7 @@ suite('Bundled Windows Sizer worker', () => {
         assert.strictEqual(excluded, undefined);
         platform.setExcludedHandles([]);
       }
+      assert.strictEqual(await platform.focusWindow('0'), false);
       const missing = await platform.resizeWindow(
         '0',
         {

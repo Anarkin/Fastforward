@@ -51,6 +51,7 @@ export type ResizeResult = 'ok' | 'elevated' | 'fullScreen' | 'gone' | 'failed';
 
 export interface SizerPlatform {
   readonly activeWindow: () => Promise<WindowTarget | undefined>;
+  readonly focusWindow: (id: string) => Promise<boolean>;
   readonly resizeWindow: (
     id: string,
     target: WindowMetrics,
@@ -66,7 +67,7 @@ export interface SizerPlatform {
 export interface PopupHandlers {
   readonly onChoose: (index: number) => void;
   readonly onChangeUnit: (unit: SizerUnit) => void;
-  readonly onCancel: () => void;
+  readonly onCancel: (restoreFocus: boolean) => void;
 }
 
 export interface SizerOverlay {
@@ -102,6 +103,7 @@ interface ActivePopup {
   readonly target: WindowTarget;
   readonly presets: readonly ParsedSize[];
   readonly unit: SizerUnit;
+  readonly shown: boolean;
 }
 
 function popupInitOf(
@@ -113,15 +115,10 @@ function popupInitOf(
     unit === 'logical' ? target.workAreaLogical : target.workAreaPhysical;
   const items: SizerPopupPreset[] = presets.map((preset, index) => {
     const resolved = presetTargetMetrics(preset, unit, target.scaleFactor);
-    const counterpart =
-      unit === 'physical' ? resolved.logical : resolved.physical;
     return {
       index,
-      label: strings.common.dimensions(preset.width, preset.height),
-      width: preset.width,
-      height: preset.height,
-      counterpartWidth: counterpart.width,
-      counterpartHeight: counterpart.height,
+      physical: resolved.physical,
+      logical: resolved.logical,
       fitsWorkArea:
         preset.width <= workArea.width && preset.height <= workArea.height,
     };
@@ -145,6 +142,7 @@ export class SizerTool implements BackgroundTool {
   private sessionSeq = 0;
   private unitChange = 0;
   private activePopup: ActivePopup | undefined;
+  private closingPopup: Promise<void> | undefined;
   private stopWatch: (() => void) | undefined;
   private readonly shortcut: ShortcutBinding;
 
@@ -171,7 +169,7 @@ export class SizerTool implements BackgroundTool {
       },
       onUnbound: (reason) => {
         if (reason === 'empty') {
-          this.closePopup();
+          void this.closePopup(false);
         }
       },
     });
@@ -195,7 +193,7 @@ export class SizerTool implements BackgroundTool {
     }
     this.sessionSeq += 1;
     this.unitChange += 1;
-    this.closePopup();
+    void this.closePopup(false);
     this.access.onReloadSettings?.();
     this.applySettings(reloading);
   }
@@ -204,7 +202,7 @@ export class SizerTool implements BackgroundTool {
     this.stopped = true;
     this.sessionSeq += 1;
     this.stopResizeWatch();
-    this.closePopup();
+    void this.closePopup(false);
     this.access.overlay?.close();
     this.access.onQuit?.();
     this.shortcut.close();
@@ -219,7 +217,7 @@ export class SizerTool implements BackgroundTool {
       return;
     }
     if (this.activePopup !== undefined) {
-      this.closePopup();
+      await this.closePopup(true);
       return;
     }
     if (this.opening) {
@@ -231,6 +229,16 @@ export class SizerTool implements BackgroundTool {
     this.opening = true;
     const id = ++this.sessionSeq;
     try {
+      if (this.closingPopup !== undefined) {
+        await this.closingPopup;
+        if (
+          this.stopped ||
+          this.sessionSeq !== id ||
+          !this.access.settings().enabled
+        ) {
+          return;
+        }
+      }
       const target = await platform.activeWindow();
       if (
         this.stopped ||
@@ -249,7 +257,7 @@ export class SizerTool implements BackgroundTool {
       }
       const { sizes, unit } = this.access.settings();
       const presets = parseSizeList(sizes);
-      this.activePopup = { id, target, presets, unit };
+      this.activePopup = { id, target, presets, unit, shown: false };
       overlay.hidePill();
       const shown = await overlay.showPopup(
         popupInitOf(target, presets, unit),
@@ -260,27 +268,26 @@ export class SizerTool implements BackgroundTool {
           onChangeUnit: (nextUnit) => {
             void this.changeUnit(id, nextUnit);
           },
-          onCancel: () => {
+          onCancel: (restoreFocus) => {
             if (this.activePopup?.id === id) {
-              this.closePopup();
+              void this.closePopup(restoreFocus);
             }
           },
         },
       );
       if (!shown && this.activePopup?.id === id) {
         this.activePopup = undefined;
-      } else if (
-        shown &&
-        this.activePopup?.id === id &&
-        this.activePopup.unit !== unit
-      ) {
-        overlay.updatePopup(
-          popupInitOf(
-            this.activePopup.target,
-            this.activePopup.presets,
-            this.activePopup.unit,
-          ),
-        );
+      } else if (shown && this.activePopup?.id === id) {
+        this.activePopup = { ...this.activePopup, shown: true };
+        if (this.activePopup.unit !== unit) {
+          overlay.updatePopup(
+            popupInitOf(
+              this.activePopup.target,
+              this.activePopup.presets,
+              this.activePopup.unit,
+            ),
+          );
+        }
       }
     } catch (error) {
       if (this.activePopup?.id === id) {
@@ -346,9 +353,8 @@ export class SizerTool implements BackgroundTool {
       return;
     }
     const preset = current.presets[index];
-    this.activePopup = undefined;
-    overlay.hidePopup();
-    if (preset === undefined) {
+    await this.dismissPopup(current.target.id, true);
+    if (this.stopped || preset === undefined) {
       return;
     }
     const targetMetrics = presetTargetMetrics(
@@ -393,11 +399,44 @@ export class SizerTool implements BackgroundTool {
     }
   }
 
-  private closePopup(): void {
-    if (this.activePopup !== undefined) {
-      this.activePopup = undefined;
-      this.access.overlay?.hidePopup();
+  private dismissPopup(
+    targetId: string | undefined,
+    restoreFocus: boolean,
+  ): Promise<void> {
+    const { platform, overlay } = this.access;
+    this.activePopup = undefined;
+    if (overlay === undefined) {
+      return Promise.resolve();
     }
+    if (!restoreFocus || targetId === undefined || platform === undefined) {
+      overlay.hidePopup();
+      return Promise.resolve();
+    }
+    const closing = (async () => {
+      try {
+        await platform.focusWindow(targetId);
+      } catch {
+      } finally {
+        if (!this.stopped && this.activePopup === undefined) {
+          overlay.hidePopup();
+        }
+      }
+    })();
+    this.closingPopup = closing;
+    void closing.finally(() => {
+      if (this.closingPopup === closing) {
+        this.closingPopup = undefined;
+      }
+    });
+    return closing;
+  }
+
+  private closePopup(restoreFocus: boolean): Promise<void> {
+    const current = this.activePopup;
+    if (current === undefined) {
+      return Promise.resolve();
+    }
+    return this.dismissPopup(current.target.id, restoreFocus && current.shown);
   }
 
   private ensurePermission(prompt: boolean, reloading = false): boolean {
@@ -433,7 +472,7 @@ export class SizerTool implements BackgroundTool {
     const { enabled, shortcut } = this.access.settings();
     if (!enabled) {
       this.toldPermission = false;
-      this.closePopup();
+      void this.closePopup(false);
     }
     void this.shortcut.sync(enabled, shortcut, reloading);
     this.syncResizeWatch();

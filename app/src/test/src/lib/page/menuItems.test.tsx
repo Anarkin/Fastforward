@@ -108,6 +108,43 @@ suite('Menu items', () => {
     );
   });
 
+  test('draws a note after the label on the right and marks filter matches in it too', () => {
+    const document = new JSDOM(
+      renderToStaticMarkup(
+        <MenuItems
+          scrolling={defaultScrolling}
+          items={[
+            {
+              label: '2560 × 1440',
+              details: ['9'],
+              note: 'Larger than display',
+            },
+          ]}
+          filter={plainFilter('larger')}
+          onClose={noop}
+        />,
+      ),
+    ).window.document;
+    const item = document.querySelector('.menu-item');
+    assert.ok(item?.classList.contains('has-note'));
+    assert.deepStrictEqual(
+      [...(item?.children ?? [])].map((child) => [
+        child.className,
+        child.textContent,
+      ]),
+      [
+        ['menu-check', ''],
+        ['menu-detail', '9'],
+        ['menu-note', 'Larger than display'],
+      ],
+    );
+    assert.strictEqual(
+      item?.querySelector('.menu-note .match')?.textContent,
+      'Larger',
+    );
+    assert.strictEqual(item?.lastElementChild?.className, 'menu-note');
+  });
+
   test('marks every word of the filter wherever the label of an item shows it, in a name or a sentence too, in the yellow of every filter, and nothing found only in the keywords of an item', () => {
     const document = new JSDOM(
       renderToStaticMarkup(

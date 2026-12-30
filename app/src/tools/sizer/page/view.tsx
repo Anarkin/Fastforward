@@ -10,7 +10,6 @@ import { keyPressed } from '../../../lib/page/shortcuts';
 import { clicked, digitTyped } from '../../../lib/shared/keymap';
 import { strings } from '../../../lib/shared/strings';
 import { isScaled, scalePercent } from '../shared/geometry';
-import type { SizerPopupInit, SizerPopupPreset } from '../shared/protocol';
 import type { SizerBridge } from './bridge';
 import { sizerKeymap } from './keymap';
 import { useOverlayState, type SizerViewState } from './store';
@@ -31,29 +30,6 @@ function dimensionsText(
         scalePercent(scaleFactor),
       )
     : strings.sizer.dimensionsUnscaled(physicalWidth, physicalHeight);
-}
-
-function presetLabelOf(
-  preset: SizerPopupPreset,
-  popup: SizerPopupInit,
-): string {
-  if (!isScaled(popup.scaleFactor)) {
-    return preset.label;
-  }
-  return popup.unit === 'physical'
-    ? strings.sizer.presetWithLogical(
-        preset.width,
-        preset.height,
-        preset.counterpartWidth,
-        preset.counterpartHeight,
-        scalePercent(popup.scaleFactor),
-      )
-    : strings.sizer.presetWithPhysical(
-        preset.width,
-        preset.height,
-        preset.counterpartWidth,
-        preset.counterpartHeight,
-      );
 }
 
 export function OverlayView({
@@ -174,20 +150,20 @@ export function OverlayView({
   }
 
   if (mode === 'popup' && popup !== undefined) {
-    const presetItems: ContextMenuItem[] = popup.presets.map((preset) => {
-      const details: string[] = [];
-      if (preset.index < 9) {
-        details.push(String(preset.index + 1));
-      }
-      if (!preset.fitsWorkArea) {
-        details.push(strings.sizer.presetExceedsScreen);
-      }
-      return {
-        label: presetLabelOf(preset, popup),
-        ...(details.length > 0 && { details }),
-        onClick: () => store.getState().choose(preset.index, bridge.post),
-      };
-    });
+    const presetItems: ContextMenuItem[] = popup.presets.map((preset) => ({
+      label: dimensionsText(
+        preset.physical.width,
+        preset.physical.height,
+        preset.logical.width,
+        preset.logical.height,
+        popup.scaleFactor,
+      ),
+      ...(preset.index < 9
+        ? { details: [String(preset.index + 1)] }
+        : { details: ['0'], detailsBlank: true }),
+      ...(!preset.fitsWorkArea && { note: strings.sizer.presetExceedsScreen }),
+      onClick: () => store.getState().choose(preset.index, bridge.post),
+    }));
     const unitItems: ContextMenuItem[] = [
       {
         label: strings.sizer.unitPhysical,

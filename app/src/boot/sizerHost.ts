@@ -256,7 +256,7 @@ export function sizerToolOf({
       } else if (message.type === 'setUnit') {
         popupHandlers?.onChangeUnit(message.unit);
       } else if (message.type === 'cancel') {
-        popupHandlers?.onCancel();
+        popupHandlers?.onCancel(true);
       } else if (message.type === 'measured') {
         popupMeasured = { width: message.width, height: message.height };
         if (popupHandlers !== undefined) {
@@ -353,7 +353,7 @@ export function sizerToolOf({
     if (isPopup) {
       win.on('blur', () => {
         if (popupHandlers !== undefined) {
-          popupHandlers.onCancel();
+          popupHandlers.onCancel(false);
         }
       });
     }
@@ -366,7 +366,7 @@ export function sizerToolOf({
         const handlers = popupHandlers;
         popupEntry = undefined;
         popupHandlers = undefined;
-        handlers?.onCancel();
+        handlers?.onCancel(false);
       }
       if (pillEntry?.window === win) {
         pillEntry = undefined;
