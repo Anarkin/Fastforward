@@ -153,7 +153,7 @@ export function useResponseView(container: RefObject<HTMLElement | null>) {
   const findHook = usePagedFind({
     tab,
     viewing:
-      !responseFinding || mode === 'preview'
+      !responseFinding || rightSection !== 'body' || mode === 'preview'
         ? undefined
         : mode === 'hex'
           ? hexViewing

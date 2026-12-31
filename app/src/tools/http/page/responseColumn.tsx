@@ -335,6 +335,9 @@ export function ResponseColumn() {
       onKeyDown={(event) => {
         if (
           responseFinding &&
+          response !== undefined &&
+          rightSection === 'body' &&
+          mode !== 'preview' &&
           keyPressed(viewedKeymap.stopFinding, event) !== undefined
         ) {
           event.preventDefault();
