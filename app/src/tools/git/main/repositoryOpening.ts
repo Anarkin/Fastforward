@@ -163,17 +163,22 @@ export class RepositoryOpening {
     if (sameRoot(kept, repository) || (await isFolder(kept))) {
       return;
     }
-    const listed = await listWorktrees(this.gitPath(), repository).catch(
-      () => undefined,
-    );
-    const real = await realPathReached(kept);
-    const reals = await Promise.all(
-      (listed ?? []).map(({ path }) => realPathReached(path)),
-    );
-    if (listed === undefined || reals.some((each) => sameRoot(each, real))) {
+    const listed = await listWorktrees(this.gitPath(), repository, [
+      repository,
+    ]).catch(() => undefined);
+    if (listed === undefined) {
       return;
     }
-    await this.storage.setWorktree(repository, repository);
+    const real = await realPathReached(kept);
+    const reals = await Promise.all(
+      listed.map(({ path }) => realPathReached(path)),
+    );
+    if (reals.some((each) => sameRoot(each, real))) {
+      return;
+    }
+    const fallback =
+      listed.find((each) => !each.bare && !each.missing)?.path ?? repository;
+    await this.storage.setWorktree(repository, fallback);
   }
 
   private async openWorktree(session: Session, root: string): Promise<void> {

@@ -70,6 +70,10 @@ export class Worktrees {
     repository: string,
     worktrees: readonly Worktree[],
   ): Worktree[] {
+    this.worktreeListings.set(
+      repository,
+      (this.worktreeListings.get(repository) ?? 0) + 1,
+    );
     const [first, ...rest] = worktrees;
     const spelled = first ? [{ ...first, path: repository }, ...rest] : [];
     for (const worktree of spelled) {

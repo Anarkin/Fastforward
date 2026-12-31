@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import { gitErrorText } from '../../../lib/main/errorText';
 import {
   isAllowedPath,
+  isDevicePath,
   isLocalShare,
   sameRoot,
   shareServerOf,
@@ -177,12 +178,19 @@ export class WorktreeManagement {
   }
 
   private async findWorktreeIndex(
+    repository: string,
     listed: readonly Worktree[],
     target: string,
   ): Promise<number> {
     const direct = listed.findIndex((wt) => sameRoot(wt.path, target));
     if (direct !== -1) {
       return direct;
+    }
+    const allowed = (server: string) =>
+      this.allowsShare(repository, server) ||
+      listed.some((wt) => shareServerOf(wt.path) === server);
+    if (!isAllowedPath(target, allowed) || isDevicePath(target)) {
+      return -1;
     }
     const [targetReal, ...listedReals] = await Promise.all([
       realPathReached(target),
@@ -232,7 +240,11 @@ export class WorktreeManagement {
       context.root,
       context.repository,
     ).catch(() => []);
-    return (await this.findWorktreeIndex(listed, target)) !== -1
+    return (await this.findWorktreeIndex(
+      context.repository,
+      listed,
+      target,
+    )) !== -1
       ? strings.clone.taken(target)
       : undefined;
   }
@@ -316,7 +328,11 @@ export class WorktreeManagement {
             fresh !== undefined
               ? this.deps.worktrees.takeWorktrees(context.repository, fresh)
               : [];
-          const addedIndex = await this.findWorktreeIndex(taken, target);
+          const addedIndex = await this.findWorktreeIndex(
+            context.repository,
+            taken,
+            target,
+          );
           const addedPath = addedIndex !== -1 ? taken[addedIndex].path : target;
           this.finishRefModal(context, message.request);
           const showing = this.access.core.sessionShowingRepository(
@@ -467,6 +483,7 @@ export class WorktreeManagement {
           repository,
         );
         const matchIndex = await this.findWorktreeIndex(
+          repository,
           listed,
           message.targetRoot,
         );

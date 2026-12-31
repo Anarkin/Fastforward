@@ -1,18 +1,7 @@
 import { sideSizes } from './sideSizes';
 import { tabSizesOf } from './tabSizes';
-import {
-  compareFiles,
-  comparePatch,
-  showFiles,
-  showPatch,
-  commitPatch,
-} from './diff';
-import {
-  comparePatchArgs,
-  pathspecs,
-  showPatchArgs,
-  type PatchScope,
-} from '../../../components/diff/main/args';
+import { comparePatch, showPatch, commitPatch } from './diff';
+import { pathspecs, type PatchScope } from '../../../components/diff/main/args';
 import { leftOutOf, readPatch, type ReadPatch } from './patchBudget';
 import {
   newSideUnchanged,
@@ -20,7 +9,7 @@ import {
   withoutFilesInside,
 } from './patchText';
 import { readFile } from './files';
-import { stashFiles, stashPatch } from './stashes';
+import { stashPatch } from './stashes';
 import { workingTreeFiles, type WorkingTree } from './workingTree';
 import { stagedPatch, workingTreePatch } from './workingTreePatch';
 import {
@@ -41,11 +30,17 @@ import {
 import { sameSelectedPaths } from '../shared/selectedPaths';
 import {
   areaOf,
+  budgetedCommands,
+  commitFilesOf,
   commitSubset,
   leftOutWhenSelected,
   listedBefore,
+  openFileDiffs,
   pickedChanges,
   pruneSelectedPaths,
+  sameFileContent,
+  sameShownDiff,
+  sameShownFiles,
   workingTreeDiffOf,
   workingTreeSubset,
 } from './subsetPatch';
@@ -123,7 +118,7 @@ export class Diffs {
   ): Promise<void> {
     const { tab } = context;
     const { hash } = tab;
-    if (!hash) {
+    if (!hash || tab.closed.signal.aborted) {
       return;
     }
     const refreshing = knownWorkingTree !== undefined;
@@ -136,7 +131,10 @@ export class Diffs {
       tab.loadingSelection = new AbortController();
     }
     tab.loadingFiles = new AbortController();
-    const { signal } = tab.loadingFiles;
+    const signal = AbortSignal.any([
+      tab.loadingFiles.signal,
+      tab.closed.signal,
+    ]);
     const listed = refreshing ? undefined : listedBefore(tab, hash);
     if (listed !== undefined) {
       this.showFiles(context, hash, listed.files, listed.staged, listed.all);
@@ -172,7 +170,13 @@ export class Diffs {
         all = workingTree.all?.files;
       } else {
         early = this.earlyPatch(context, hash, signal);
-        files = await this.commitFiles(context, hash, signal);
+        files = await commitFilesOf(
+          context.gitPath,
+          context.root,
+          hash,
+          tab.stashes.get(hash),
+          signal,
+        );
       }
     } catch (error) {
       early?.loading.abort();
@@ -239,12 +243,9 @@ export class Diffs {
         ...areaOf(tab.area),
       });
     }
-    const shown = tab.shown.files;
     const unchanged =
       !tab.filesOwed &&
-      shown?.hash === hash &&
-      JSON.stringify([shown.files, shown.staged, shown.all]) ===
-        JSON.stringify([files, staged, all]);
+      sameShownFiles(tab.shown.files, hash, files, staged, all);
     if (!(onlyChanged && unchanged)) {
       tab.filesOwed = false;
       context.post({
@@ -262,8 +263,16 @@ export class Diffs {
     hash: string,
     paths: readonly string[],
   ): Promise<void> {
+    const { tab } = context;
+    if (tab.closed.signal.aborted) {
+      return;
+    }
     const sizes = await tabSizesOf(context.root, paths).catch(() => ({}));
-    if (Object.keys(sizes).length > 0 && context.tab.hash === hash) {
+    if (
+      !tab.closed.signal.aborted &&
+      Object.keys(sizes).length > 0 &&
+      tab.hash === hash
+    ) {
       context.post({ type: 'tabSizes', hash, sizes });
     }
   }
@@ -304,20 +313,10 @@ export class Diffs {
     ) {
       return commitPatch(context.gitPath, context.root, hash, scope, signal);
     }
-    const commands = compared
-      ? [comparePatchArgs(compared.from, compared.to, scope)]
-      : stash
-        ? [
-            showPatchArgs(stash.commit, scope),
-            ...(stash.untracked === undefined
-              ? []
-              : [showPatchArgs(stash.untracked, scope)]),
-          ]
-        : [showPatchArgs(hash, scope)];
     return readPatch(
       context.gitPath,
       context.root,
-      commands.map((args) => [...args, ...pathspecs(scope)]),
+      budgetedCommands(hash, stash, scope),
       signal,
     );
   }
@@ -393,26 +392,6 @@ export class Diffs {
       (await early) ?? (await this.budgetedPatch(context, hash, signal));
     void this.shell().track(read.exited);
     return { patch: read.patch, leftOut: leftOutOf(read, files) };
-  }
-
-  private commitFiles(
-    context: Context,
-    hash: string,
-    signal: AbortSignal,
-  ): Promise<FileChange[]> {
-    const compared = comparedOf(hash);
-    const stash = context.tab.stashes.get(hash);
-    return compared
-      ? compareFiles(
-          context.gitPath,
-          context.root,
-          compared.from,
-          compared.to,
-          signal,
-        )
-      : stash
-        ? stashFiles(context.gitPath, context.root, stash, signal)
-        : showFiles(context.gitPath, context.root, hash, signal);
   }
 
   async sendFileDiff(
@@ -582,6 +561,10 @@ export class Diffs {
     early?: EarlyPatch,
   ): Promise<void> {
     const { tab } = context;
+    if (tab.closed.signal.aborted) {
+      early?.loading.abort();
+      return;
+    }
     const { path: file, paths: selectedPaths, area } = tab;
     const request = (this.diffRequests.get(tab) ?? 0) + 1;
     this.diffRequests.set(tab, request);
@@ -593,13 +576,14 @@ export class Diffs {
     tab.loadingDiff.abort();
     const loading = new AbortController();
     tab.loadingDiff = loading;
+    const signal = AbortSignal.any([loading.signal, tab.closed.signal]);
     if (early) {
       if (
         file === undefined &&
         selectedPaths === undefined &&
         early.ignoreWhitespace === this.storage.preferences.ignoreWhitespace
       ) {
-        loading.signal.addEventListener('abort', () => early.loading.abort(), {
+        signal.addEventListener('abort', () => early.loading.abort(), {
           once: true,
         });
       } else {
@@ -607,6 +591,7 @@ export class Diffs {
       }
     }
     const stale = () =>
+      signal.aborted ||
       (this.diffRequests.get(tab) ?? 0) !== request ||
       tab.hash !== hash ||
       tab.path !== file ||
@@ -617,22 +602,34 @@ export class Diffs {
     const change = file === undefined ? undefined : changes.get(file);
     if (file !== undefined && !change) {
       const commit = shownCommit(hash);
-      const { content, binary, id, link } =
-        commit === undefined &&
-        !(await this.treePaths.inWorkingTree(context, file))
-          ? { content: '', binary: false, id: undefined, link: undefined }
-          : await readFile(context.gitPath, context.root, commit, file);
-      const shownDiff = context.tab.shown.diff;
+      let read: Awaited<ReturnType<typeof readFile>>;
+      try {
+        read =
+          commit === undefined &&
+          !(await this.treePaths.inWorkingTree(context, file))
+            ? { content: '', binary: false }
+            : await readFile(
+                context.gitPath,
+                context.root,
+                commit,
+                file,
+                signal,
+              );
+      } catch (error) {
+        if (signal.aborted) {
+          return;
+        }
+        throw error;
+      }
+      const { content, binary, id, link } = read;
       const unchanged =
         !tab.diffOwed &&
-        shownDiff?.type === 'fileContent' &&
-        shownDiff.hash === hash &&
-        shownDiff.path === file &&
-        shownDiff.area === area &&
-        shownDiff.content === content &&
-        shownDiff.binary === binary &&
-        shownDiff.id === id &&
-        shownDiff.link === link;
+        sameFileContent(context.tab.shown.diff, {
+          hash,
+          path: file,
+          area,
+          ...read,
+        });
       if (!stale() && !unchanged) {
         tab.diffOwed = false;
         context.post({
@@ -646,7 +643,9 @@ export class Diffs {
           ...(link ? { link } : {}),
         });
       }
-      await this.sendTabSizes(context, hash, [file]);
+      if (!stale()) {
+        await this.sendTabSizes(context, hash, [file]);
+      }
       return;
     }
     const { ignoreWhitespace } = this.storage.preferences;
@@ -666,14 +665,14 @@ export class Diffs {
             hash,
             picked,
             undefined,
-            loading.signal,
+            signal,
           ));
         } else {
           ({ patch, leftOut } = await this.subsetPatch(
             context,
             hash,
             picked,
-            loading.signal,
+            signal,
           ));
         }
       } else if (file === undefined) {
@@ -684,7 +683,7 @@ export class Diffs {
           early?.ignoreWhitespace === this.storage.preferences.ignoreWhitespace
             ? early.patch
             : undefined,
-          loading.signal,
+          signal,
         ));
       } else if (selectedLeftOut.length > 0) {
         patch = '';
@@ -695,14 +694,14 @@ export class Diffs {
           hash,
           change,
           { ...scope, entireFile, ignoreWhitespace },
-          loading.signal,
+          signal,
         ));
       } else {
         patch = await this.patchOf(
           context,
           hash,
           { ...scope, entireFile, ignoreWhitespace },
-          loading.signal,
+          signal,
         );
       }
       patch = await this.decoded(
@@ -710,7 +709,7 @@ export class Diffs {
         hash,
         patch,
         { entireFile, ignoreWhitespace },
-        loading.signal,
+        signal,
       );
       if (ignoreWhitespace) {
         const deferred = new Set(leftOut?.map((out) => out.path));
@@ -722,15 +721,10 @@ export class Diffs {
         );
       }
       if (entireFile && whitespaceOnly.length > 0) {
-        patch = await this.entireUnchanged(
-          context,
-          hash,
-          scope,
-          loading.signal,
-        );
+        patch = await this.entireUnchanged(context, hash, scope, signal);
       }
     } catch (error) {
-      if (loading.signal.aborted) {
+      if (signal.aborted) {
         return;
       }
       throw error;
@@ -739,19 +733,18 @@ export class Diffs {
       file === undefined
         ? undefined
         : await sideSizes(context, hash, file, patch).catch(() => undefined);
-    const shownDiff = context.tab.shown.diff;
     const unchanged =
       !tab.diffOwed &&
-      shownDiff?.type === 'diff' &&
-      shownDiff.hash === hash &&
-      shownDiff.path === file &&
-      sameSelectedPaths(shownDiff.paths, selectedPaths) &&
-      shownDiff.area === area &&
-      shownDiff.patch === patch &&
-      JSON.stringify(shownDiff.leftOut) === JSON.stringify(leftOut) &&
-      JSON.stringify(shownDiff.whitespaceOnly ?? []) ===
-        JSON.stringify(whitespaceOnly) &&
-      JSON.stringify(shownDiff.sizes) === JSON.stringify(sizes);
+      sameShownDiff(context.tab.shown.diff, {
+        hash,
+        path: file,
+        paths: selectedPaths,
+        area,
+        patch,
+        leftOut,
+        whitespaceOnly,
+        sizes,
+      });
     if (stale()) {
       return;
     }
@@ -774,13 +767,12 @@ export class Diffs {
   }
 
   private async sendFileDiffsAgain(context: Context, hash: string) {
-    const { shown, paths: selectedPaths } = context.tab;
-    const changes = changesOf(context.tab);
-    const open = [...(shown.fileDiffs?.values() ?? [])].filter(
-      (sent) =>
-        sent.hash === hash &&
-        changes.has(sent.path) &&
-        (selectedPaths === undefined || selectedPaths.includes(sent.path)),
+    const { shown, paths } = context.tab;
+    const open = openFileDiffs(
+      shown.fileDiffs,
+      hash,
+      changesOf(context.tab),
+      paths,
     );
     await Promise.all(
       open.map(({ path: file, patch }) =>

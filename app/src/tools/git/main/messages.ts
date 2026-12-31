@@ -273,7 +273,12 @@ export class GitMessages {
       this.selectTokens.set(tokenKey, selectToken);
     }
     const context = await contexts.context(session, activeRoot);
-    if (!context) {
+    const liveContext = () =>
+      context !== undefined &&
+      !session.disposed &&
+      !context.tab.closed.signal.aborted &&
+      this.deps.tabStates.get(context.root) === context.tab;
+    if (!context || !liveContext()) {
       return;
     }
     const picked = context.tab.selection;
@@ -282,6 +287,9 @@ export class GitMessages {
       !needsNoWholeHistory(context.tab, message)
     ) {
       await context.tab.loadingHistory;
+      if (!liveContext()) {
+        return;
+      }
     }
     switch (message.type) {
       case 'loadCommits':

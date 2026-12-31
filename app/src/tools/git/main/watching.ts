@@ -20,6 +20,7 @@ export class Watching {
   private readonly sessions = new Set<Session>();
   private readonly roots = new WeakMap<Session, string>();
   private readonly starting = new WeakMap<Session, Promise<void>>();
+  private readonly stopping = new Map<Promise<void>, string>();
 
   constructor(
     private readonly log: Log,
@@ -93,10 +94,12 @@ export class Watching {
       }
       const disposing = watcher.dispose();
       void this.shell().track(disposing);
+      const settled = disposing.catch(() => undefined);
+      this.trackStopping(settled, context.root);
       if (this.starting.get(session) === startDone.promise) {
         this.starting.delete(session);
       }
-      startDone.resolve(disposing.catch(() => undefined));
+      startDone.resolve(settled);
       return;
     }
     session.watcher = watcher;
@@ -160,11 +163,20 @@ export class Watching {
     });
   }
 
+  private trackStopping(work: Promise<void>, root: string): void {
+    this.stopping.set(work, root);
+    const done = () => {
+      this.stopping.delete(work);
+    };
+    void work.then(done, done);
+  }
+
   stopWatching(session: Session): void {
     void this.disposeWatching(session);
   }
 
-  private async disposeWatching(session: Session): Promise<void> {
+  private disposeWatching(session: Session): Promise<void> {
+    const watched = this.roots.get(session);
     this.sessions.delete(session);
     this.roots.delete(session);
     const pendingStart = this.starting.get(session);
@@ -172,14 +184,20 @@ export class Watching {
     session.watching = undefined;
     const { watcher } = session;
     session.watcher = undefined;
-    if (watcher) {
-      const disposing = watcher.dispose();
-      void this.shell().track(disposing);
-      await disposing;
+    const work = (async () => {
+      if (watcher) {
+        const disposing = watcher.dispose();
+        void this.shell().track(disposing);
+        await disposing.catch(() => undefined);
+      }
+      if (pendingStart !== undefined) {
+        await pendingStart;
+      }
+    })();
+    if (watched !== undefined) {
+      this.trackStopping(work, watched);
     }
-    if (pendingStart !== undefined) {
-      await pendingStart;
-    }
+    return work;
   }
 
   async stopWatchingRoot(root: string): Promise<void> {
@@ -190,7 +208,12 @@ export class Watching {
         stopping.push(this.disposeWatching(session));
       }
     }
-    await Promise.all(stopping);
+    for (const [pending, watched] of this.stopping) {
+      if (sameRoot(watched, root)) {
+        stopping.push(pending);
+      }
+    }
+    await Promise.allSettled(stopping);
   }
 
   stopAll(): void {

@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { fsPromises } from '../../../lib/main/files';
 import { SentenceError } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import { saveFile } from '../../../lib/main/fileSaving';
@@ -15,6 +16,7 @@ import {
   type ApplyLinesResult,
 } from './indexOps';
 import { patchBlobs, slicePatch, type LineSelection } from './patchSlice';
+import { repositoryIgnoresCase } from './refOps';
 import { runGit } from './run';
 import { splitNul } from './splitNul';
 
@@ -22,6 +24,57 @@ const literalPathspecs: NodeJS.ProcessEnv = { GIT_LITERAL_PATHSPECS: '1' };
 const trimmedByWindows = /[. ]$/;
 const newFileModeMarker = Buffer.from('\nnew file mode ');
 const gitlinkMode = '160000';
+
+const sameName = (one: string, other: string, ignoreCase: boolean): boolean =>
+  ignoreCase
+    ? one.normalize('NFC').toLowerCase() ===
+      other.normalize('NFC').toLowerCase()
+    : one.normalize('NFC') === other.normalize('NFC');
+
+const pathKey = (file: string, ignoreCase: boolean): string =>
+  ignoreCase ? file.normalize('NFC').toLowerCase() : file.normalize('NFC');
+
+function isUnderFolder(
+  entry: string,
+  folder: string,
+  ignoreCase: boolean,
+): boolean {
+  return pathKey(entry, ignoreCase).startsWith(
+    `${pathKey(folder, ignoreCase)}/`,
+  );
+}
+
+class OnDiskNames {
+  private readonly names = new Map<string, Promise<readonly string[]>>();
+
+  constructor(
+    private readonly root: string,
+    private readonly ignoreCase: boolean,
+  ) {}
+
+  private namesIn(folder: string): Promise<readonly string[]> {
+    let names = this.names.get(folder);
+    if (names === undefined) {
+      names = fsPromises
+        .readdir(folder === '' ? this.root : repositoryFile(this.root, folder))
+        .catch(() => []);
+      this.names.set(folder, names);
+    }
+    return names;
+  }
+
+  async path(file: string): Promise<string> {
+    let found = '';
+    for (const part of file.split('/')) {
+      const names = await this.namesIn(found);
+      const name = names.includes(part)
+        ? part
+        : (names.find((each) => sameName(each, part, this.ignoreCase)) ?? part);
+      found = found === '' ? name : `${found}/${name}`;
+    }
+    return found;
+  }
+}
 
 interface RawDiffEntry {
   readonly path: string;
@@ -158,6 +211,9 @@ async function obstacleTo(
   root: string,
   deleted: string,
   leaving: ReadonlySet<string>,
+  ignoreCase: boolean,
+  onDisk: OnDiskNames,
+  indexedEntries: () => Promise<readonly string[]>,
 ): Promise<string | undefined> {
   const parts = deleted.split('/');
   for (let length = 1; length <= parts.length; length++) {
@@ -167,31 +223,50 @@ async function obstacleTo(
       return undefined;
     }
     if (length < parts.length && !stats.isDirectory()) {
-      return leaving.has(at) ? undefined : at;
+      return leaving.has(pathKey(at, ignoreCase))
+        ? undefined
+        : await onDisk.path(at);
     }
     if (length === parts.length && stats.isDirectory()) {
-      const nested = join(repositoryFile(root, at), '.git');
+      const atOnDisk = await onDisk.path(at);
+      const nested = join(repositoryFile(root, atOnDisk), '.git');
       if ((await lstatIfThere(nested)) !== undefined) {
-        return `${at}/`;
+        return `${atOnDisk}/`;
       }
-      const [ignored, others] = await Promise.all(
-        [['--ignored', '--exclude-standard'], ['--exclude-standard']].map(
-          async (which) =>
-            splitNul(
-              await runGit(
-                gitPath,
-                root,
-                ['ls-files', '--others', ...which, '-z', '--', at],
-                { env: literalPathspecs },
-              ),
-            ),
-        ),
-      );
+      const [ignored, others, tracked] = await Promise.all([
+        runGit(
+          gitPath,
+          root,
+          [
+            'ls-files',
+            '--others',
+            '--ignored',
+            '--exclude-standard',
+            '-z',
+            '--',
+            atOnDisk,
+          ],
+          { env: literalPathspecs },
+        ).then(splitNul),
+        runGit(
+          gitPath,
+          root,
+          ['ls-files', '--others', '--exclude-standard', '-z', '--', atOnDisk],
+          { env: literalPathspecs },
+        ).then(splitNul),
+        indexedEntries(),
+      ]);
       return (
         ignored.find(Boolean) ??
         others.find(
           (entry) =>
-            entry !== '' && (entry.endsWith('/') || !leaving.has(entry)),
+            entry !== '' &&
+            (entry.endsWith('/') || !leaving.has(pathKey(entry, ignoreCase))),
+        ) ??
+        tracked.find(
+          (entry) =>
+            isUnderFolder(entry, at, ignoreCase) &&
+            !leaving.has(pathKey(entry, ignoreCase)),
         )
       );
     }
@@ -204,13 +279,34 @@ async function refuseObstacles(
   root: string,
   entries: readonly RawDiffEntry[],
   leaving: readonly string[],
+  knownIgnoreCase?: boolean,
+  knownOnDisk?: OnDiskNames,
 ): Promise<void> {
-  const left = new Set(leaving);
-  for (const { path: file, status, submodule } of entries) {
-    if (status !== 'D' || submodule) {
-      continue;
-    }
-    const obstacle = await obstacleTo(gitPath, root, file, left);
+  const deleted = entries.filter(
+    ({ status, submodule }) => status === 'D' && !submodule,
+  );
+  if (deleted.length === 0) {
+    return;
+  }
+  const ignoreCase =
+    knownIgnoreCase ?? (await repositoryIgnoresCase(gitPath, root));
+  const left = new Set(leaving.map((entry) => pathKey(entry, ignoreCase)));
+  const onDisk = knownOnDisk ?? new OnDiskNames(root, ignoreCase);
+  let indexed: Promise<readonly string[]> | undefined;
+  const indexedEntries = () =>
+    (indexed ??= runGit(gitPath, root, ['ls-files', '-z']).then((output) =>
+      splitNul(output).filter(Boolean),
+    ));
+  for (const { path: file } of deleted) {
+    const obstacle = await obstacleTo(
+      gitPath,
+      root,
+      file,
+      left,
+      ignoreCase,
+      onDisk,
+      indexedEntries,
+    );
     if (obstacle !== undefined) {
       throw new SentenceError(strings.discard.inTheWay(file, obstacle));
     }
@@ -415,21 +511,38 @@ export async function discardAllChanges(
       )
       .map((entry) => entry.path),
   );
+  const ignoreCase = await repositoryIgnoresCase(gitPath, root);
+  const onDisk = new OnDiskNames(root, ignoreCase);
+  const droppedOnDisk = [
+    ...new Set(
+      await Promise.all([...droppedInIndex].map((file) => onDisk.path(file))),
+    ),
+  ];
+  const droppedOnDiskKeys = new Set(
+    droppedOnDisk.map((file) => pathKey(file, ignoreCase)),
+  );
   const ignoredNow = await runScopedGit(
     gitPath,
     root,
     ['ls-files', '--others', '--ignored', '--exclude-standard', '-z'],
-    [...droppedInIndex],
+    droppedOnDisk,
   );
   const leaving = [
     ...addedInIndex,
     ...untracked.filter((entry) => !submodules.has(entry)),
     ...ignoredNow
       .flatMap(splitNul)
-      .filter((entry) => droppedInIndex.has(entry)),
+      .filter((entry) => droppedOnDiskKeys.has(pathKey(entry, ignoreCase))),
   ];
   const targets = await trashTargets(root, leaving);
-  await refuseObstacles(gitPath, root, diffEntries, leaving);
+  await refuseObstacles(
+    gitPath,
+    root,
+    diffEntries,
+    leaving,
+    ignoreCase,
+    onDisk,
+  );
   if (addedInIndex.size > 0) {
     await droppedFromIndex(gitPath, root, [...addedInIndex]);
   }
