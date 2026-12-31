@@ -469,12 +469,14 @@ export class Shell {
     if (closing === undefined || storage.layout.length < 2) {
       return;
     }
+    this.moves.rememberWindow(window);
     this.save(
       storage.setLayout(storage.layout.filter((each) => each !== closing)),
     );
     const page = this.pages.of(window) ?? closedPage;
     this.closing.gone(page);
     for (const tab of closing.tabs) {
+      this.tabs.rememberId(tab.id);
       this.history.forget(tab.id);
       this.tools[tab.tool].closed(page, tab);
       this.views.drop(tab.id);

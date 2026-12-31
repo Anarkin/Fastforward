@@ -566,4 +566,66 @@ suite('Following a list scrolled by hand', () => {
       dom.window.close();
     }
   });
+
+  test('settles upward drags by a single row with snapTo and stays on exact row boundaries without double-subtracting a row', () => {
+    const exact = followed(true);
+    try {
+      exact.scrollbar().dragTo(220);
+      exact.scrollbar().dragEnd();
+      exact.glided();
+      exact.scrollbar().dragTo(180);
+      exact.scrollbar().dragEnd();
+      exact.glided();
+      assert.strictEqual(exact.top(), 180);
+    } finally {
+      exact.close();
+    }
+
+    const dom = new JSDOM('<!doctype html><div id="list"></div>');
+    const element = dom.window.document.getElementById('list');
+    assert.ok(element);
+    let top = 100;
+    Object.defineProperties(element, {
+      scrollHeight: { value: 2400 },
+      clientHeight: { value: 400 },
+      scrollTop: {
+        get: () => top,
+        set: (value: number) => {
+          top = Math.max(0, Math.min(2000, value));
+        },
+      },
+    });
+    const frames: (() => void)[] = [];
+    let now = 0;
+    const globals = {
+      requestAnimationFrame: (run: () => void) => frames.push(run),
+      cancelAnimationFrame: () => frames.splice(0),
+      performance: { now: () => now },
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    const following = followRows(element, () => 20, {
+      smooth: () => true,
+      settles: () => true,
+      snapTo: (to, toward, max) =>
+        snappedToStart((index) => index * 20, 120, to, toward, max),
+    });
+    try {
+      following.dragTo(97);
+      following.dragEnd();
+      for (let step = 0; step < 40 && frames.length > 0; step++) {
+        now += 16;
+        for (const run of frames.splice(0)) {
+          run();
+        }
+      }
+      assert.strictEqual(top, 80);
+    } finally {
+      following.stop();
+      Object.assign(globalThis, saved);
+      dom.window.close();
+    }
+  });
 });

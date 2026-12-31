@@ -29,7 +29,48 @@ const mostDigits = 15;
 
 const mostGlobs = 500;
 
+const maxGlobLength = 4096;
+
+const maxBraceDepth = 32;
+
 const numberRange = /^(-?\d{1,15})\.\.(-?\d{1,15})$/;
+
+interface Delimiters {
+  readonly classEnd: Int32Array;
+  readonly braceEnd: Int32Array;
+}
+
+function delimitersOf(chars: readonly string[]): Delimiters {
+  const { length } = chars;
+  const escaped = new Uint8Array(length);
+  const braceEnd = new Int32Array(length).fill(-1);
+  const stack: number[] = [];
+  for (let at = 0; at < length; at++) {
+    const ch = chars[at];
+    if (ch === '\\') {
+      if (at + 1 < length) {
+        escaped[at + 1] = 1;
+        at++;
+      }
+    } else if (ch === '{') {
+      stack.push(at);
+    } else if (ch === '}') {
+      const open = stack.pop();
+      if (open !== undefined) {
+        braceEnd[open] = at;
+      }
+    }
+  }
+  const classEnd = new Int32Array(length).fill(-1);
+  let nextBracket = -1;
+  for (let at = length - 1; at >= 0; at--) {
+    classEnd[at] = nextBracket;
+    if (chars[at] === ']' && escaped[at] === 0) {
+      nextBracket = at;
+    }
+  }
+  return { classEnd, braceEnd };
+}
 
 const literal = (character: string): Node => ({
   kind: 'char',
@@ -45,17 +86,6 @@ const anyFolders: Node = {
 };
 
 const notSlash = (character: string): boolean => character !== '/';
-
-function classEnd(chars: readonly string[], from: number, to: number) {
-  for (let at = from; at < to; at++) {
-    if (chars[at] === '\\') {
-      at++;
-    } else if (chars[at] === ']' && at > from) {
-      return at;
-    }
-  }
-  return -1;
-}
 
 function classOf(inside: readonly string[]): (character: string) => boolean {
   const negated = inside[0] === '!';
@@ -80,23 +110,6 @@ function classOf(inside: readonly string[]): (character: string) => boolean {
     : within;
 }
 
-function braceEnd(chars: readonly string[], from: number, to: number) {
-  let depth = 0;
-  for (let at = from; at < to; at++) {
-    if (chars[at] === '\\') {
-      at++;
-    } else if (chars[at] === '{') {
-      depth++;
-    } else if (chars[at] === '}') {
-      depth--;
-      if (depth === 0) {
-        return at;
-      }
-    }
-  }
-  return -1;
-}
-
 function parts(chars: readonly string[], from: number, to: number) {
   const found: (readonly [number, number])[] = [];
   let depth = 0;
@@ -117,7 +130,13 @@ function parts(chars: readonly string[], from: number, to: number) {
   return found;
 }
 
-function braced(chars: readonly string[], from: number, to: number): Node {
+function braced(
+  chars: readonly string[],
+  delimiters: Delimiters,
+  from: number,
+  to: number,
+  depth: number,
+): Node {
   const range = numberRange.exec(chars.slice(from, to).join(''));
   if (range !== null) {
     const [one, other] = [Number(range[1]), Number(range[2])];
@@ -131,16 +150,28 @@ function braced(chars: readonly string[], from: number, to: number): Node {
   if (options.length < 2) {
     return {
       kind: 'seq',
-      items: [literal('{'), parsed(chars, from, to), literal('}')],
+      items: [
+        literal('{'),
+        parsed(chars, delimiters, from, to, depth + 1),
+        literal('}'),
+      ],
     };
   }
   return {
     kind: 'alt',
-    options: options.map(([start, end]) => parsed(chars, start, end)),
+    options: options.map(([start, end]) =>
+      parsed(chars, delimiters, start, end, depth + 1),
+    ),
   };
 }
 
-function parsed(chars: readonly string[], from: number, to: number): Node {
+function parsed(
+  chars: readonly string[],
+  delimiters: Delimiters,
+  from: number,
+  to: number,
+  depth: number,
+): Node {
   const items: Node[] = [];
   for (let at = from; at < to; at++) {
     const character = chars[at] ?? '';
@@ -159,14 +190,22 @@ function parsed(chars: readonly string[], from: number, to: number): Node {
       at += both ? 1 : 0;
     } else if (character === '?') {
       items.push({ kind: 'char', test: notSlash });
-    } else if (character === '[' && classEnd(chars, at + 1, to) !== -1) {
-      const end = classEnd(chars, at + 1, to);
-      items.push({ kind: 'char', test: classOf(chars.slice(at + 1, end)) });
-      at = end;
-    } else if (character === '{' && braceEnd(chars, at, to) > at + 1) {
-      const end = braceEnd(chars, at, to);
-      items.push(braced(chars, at + 1, end));
-      at = end;
+    } else if (character === '[' && at + 1 < to) {
+      const end = delimiters.classEnd[at + 1] ?? -1;
+      if (end !== -1 && end < to) {
+        items.push({ kind: 'char', test: classOf(chars.slice(at + 1, end)) });
+        at = end;
+      } else {
+        items.push(literal(character));
+      }
+    } else if (character === '{' && depth < maxBraceDepth) {
+      const end = delimiters.braceEnd[at] ?? -1;
+      if (end > at + 1 && end < to) {
+        items.push(braced(chars, delimiters, at + 1, end, depth));
+        at = end;
+      } else {
+        items.push(literal(character));
+      }
     } else {
       items.push(literal(character));
     }
@@ -238,7 +277,8 @@ function numberEnds(
 function matcherOf(glob: string): Matcher {
   const anchored = glob.startsWith('/');
   const chars = Array.from(anchored ? glob.slice(1) : glob);
-  const body = parsed(chars, 0, chars.length);
+  const delimiters = delimitersOf(chars);
+  const body = parsed(chars, delimiters, 0, chars.length, 0);
   const node: Node =
     anchored || chars.includes('/')
       ? body
@@ -298,6 +338,9 @@ function matched({ states, start }: Matcher, text: string): boolean {
 const kept = new Map<string, Matcher>();
 
 export function globMatches(glob: string, file: string): boolean {
+  if (glob.length > maxGlobLength) {
+    return false;
+  }
   let matcher = kept.get(glob);
   if (matcher === undefined) {
     if (kept.size >= mostGlobs) {

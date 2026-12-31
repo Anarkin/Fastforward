@@ -389,4 +389,107 @@ suite('Shell with several windows', () => {
       [['error', 'sync boom']],
     );
   });
+
+  test('never reuses a restored tab id or restored window id closed before any new tab or window opens', async () => {
+    const { first } = await twoWindows(log, noGit);
+    await first.connection.receive({ type: 'closeTab', tab: '5' });
+    await first.connection.receive({ type: 'newTab', tool: 'commander' });
+    const [tabIds] = shownIn(first.page) ?? [];
+    assert.ok(Array.isArray(tabIds));
+    const addedTab = tabIds.find((id) => id !== '1');
+    assert.notStrictEqual(addedTab, '5');
+
+    first.shell.closeWindow('2');
+    await first.connection.receive({ type: 'newWindow' });
+    const addedWindow = first.shell.windows().find((id) => id !== '1');
+    assert.notStrictEqual(addedWindow, '2');
+  });
+
+  test('updates the requesting window when opening multiple roots adds a new tab before reusing a tab in another window', async () => {
+    const host = new FakeHost();
+    const { first, second } = await twoWindows(log, noGit, host);
+    const access = accessOf(first.view);
+    const firstPage = access
+      .pages()
+      .find((page) => access.active(page)?.id === '1');
+    const secondPage = access
+      .pages()
+      .find((page) => access.active(page)?.id === '4');
+    assert.ok(firstPage && secondPage);
+    const existingFile = path.join(os.tmpdir(), 'existing-in-second.txt');
+    const addedFile = path.join(os.tmpdir(), 'newly-opened-first.txt');
+    await access.open(secondPage, 'viewer', [existingFile], true);
+    const reusedId = shownIn(second.page)[1];
+    assert.ok(typeof reusedId === 'string');
+    first.page.clear();
+    second.page.clear();
+
+    await access.open(firstPage, 'viewer', [addedFile, existingFile], true);
+
+    const firstTabs = shownIn(first.page)[0];
+    assert.strictEqual(firstTabs?.length, 3);
+    assert.strictEqual(shownIn(second.page)[1], reusedId);
+    assert.ok(host.opened.includes('show window 2'));
+
+    await second.connection.receive({ type: 'selectTab', tab: '4' });
+    second.connection.dispose();
+    first.page.clear();
+    await access.open(
+      firstPage,
+      'viewer',
+      [path.join(os.tmpdir(), 'third-local.txt'), existingFile],
+      true,
+    );
+    const windowsMsg = first.page.last('windows');
+    assert.ok(
+      windowsMsg?.windows.some(
+        (win) =>
+          win.id === '2' && win.name.includes(path.basename(existingFile)),
+      ),
+    );
+  });
+
+  test('updates the reloaded page when closeTab finishes saving after the window reloaded', async () => {
+    const { first } = await twoWindows(log, noGit);
+    const tools: unknown = Reflect.get(first.shell, 'tools');
+    assert.ok(typeof tools === 'object' && tools !== null);
+    const commander: unknown = Reflect.get(tools, 'commander');
+    assert.ok(typeof commander === 'object' && commander !== null);
+    const gate = Promise.withResolvers<boolean>();
+    let dirty = true;
+    const previousUnsaved: unknown = Reflect.get(commander, 'unsaved');
+    Reflect.set(commander, 'unsaved', {
+      has: (tab: { readonly id: string }) => tab.id === '5' && dirty,
+      save: async () => {
+        const ok = await gate.promise;
+        if (ok) {
+          dirty = false;
+        }
+        return ok;
+      },
+      discard: () => {
+        dirty = false;
+      },
+    });
+    try {
+      const closing = first.connection.receive({
+        type: 'closeTab',
+        tab: '5',
+        save: true,
+      });
+      await Promise.resolve();
+      first.connection.dispose();
+      const reloaded = attach(first.view, '1');
+      await reloaded.connection.receive({ type: 'ready' });
+      assert.deepStrictEqual(shownIn(reloaded.page), [['1', '5'], '1']);
+      reloaded.page.clear();
+
+      gate.resolve(true);
+      await closing;
+
+      assert.deepStrictEqual(shownIn(reloaded.page), [['1'], '1']);
+    } finally {
+      Reflect.set(commander, 'unsaved', previousUnsaved);
+    }
+  });
 });

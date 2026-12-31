@@ -29,6 +29,21 @@ export function snappedTop(
   );
 }
 
+function snappedToward(
+  top: number,
+  row: number,
+  max: number,
+  toward: number,
+): number {
+  if (toward >= 0 || row <= 0) {
+    return snappedTop(top, row, max);
+  }
+  return Math.max(
+    0,
+    Math.min(max, Math.floor((top + snapGap(row)) / row) * row),
+  );
+}
+
 const farViews = 2;
 
 export function revealGlides(
@@ -108,7 +123,7 @@ export function followRows(
   const max = () => Math.max(0, limit());
   const snap = (top: number, toward = 0) =>
     snapTo === undefined
-      ? snappedTop(top, rowHeight(), max())
+      ? snappedToward(top, rowHeight(), max(), toward)
       : snapTo(top, toward, max());
   const toEnd = (top: number) =>
     top > 0 && max() > 0 && top >= max() - 1 ? max() + 1 : top;
@@ -183,8 +198,7 @@ export function followRows(
     }
     held = false;
     const top = element.scrollTop;
-    const snapped =
-      top < heldFrom ? snap(Math.max(0, top - rowHeight()), -1) : snap(top, 1);
+    const snapped = snap(top, top < heldFrom ? -1 : 1);
     if (Math.abs(snapped - top) <= onRow) {
       return;
     }

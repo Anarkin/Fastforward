@@ -28,4 +28,12 @@ suite('Syntax', () => {
       importSpy.mockRestore();
     }
   });
+
+  test('invalidates already-loaded embedders even when a newly loaded language module re-exports that embedder', async () => {
+    await assertNotLoaded('fsharp');
+    await grammarsModule.loadLanguages(['markdown']);
+    const before = grammarsModule.generationOf('markdown');
+    await grammarsModule.loadLanguages(['fsharp']);
+    assert.strictEqual(grammarsModule.generationOf('markdown'), before + 1);
+  });
 });

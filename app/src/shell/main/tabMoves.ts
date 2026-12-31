@@ -64,7 +64,16 @@ export class TabMoves {
     private readonly pages: Pages,
     private readonly history: TabHistory,
     private readonly host: TabMovesHost,
-  ) {}
+  ) {
+    this.lastWindowId = Number(nextWindowId(storage.layout)) - 1;
+  }
+
+  rememberWindow(id: string): void {
+    const numeric = Number(id);
+    if (Number.isInteger(numeric)) {
+      this.lastWindowId = Math.max(this.lastWindowId, numeric);
+    }
+  }
 
   private newWindowId(): string {
     const id = Math.max(
@@ -282,6 +291,7 @@ export class TabMoves {
         ? undefined
         : this.host.show(page, left.active);
     if (left === undefined) {
+      this.rememberWindow(from);
       await releasing;
       this.shellHost.closeWindow(from);
       this.pages.postWindows();

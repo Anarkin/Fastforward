@@ -1,10 +1,14 @@
 import * as assert from 'node:assert';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import {
   editorConfigOf,
   fileTabSizeOf,
+  maxEditorConfigBytes,
+  readEditorConfig,
 } from '../../../../lib/main/editorConfig';
+import { removeFolder, tempFolder } from '../../../helpers/tempFolders';
 
 const root = path.resolve('/work');
 const at = (...parts: string[]) => path.join(root, ...parts);
@@ -147,5 +151,16 @@ suite('EditorConfig', () => {
     assert.strictEqual(config.tabWidth, undefined);
     assert.strictEqual(config.setIn.indentSize, undefined);
     assert.strictEqual(config.setIn.tabWidth, undefined);
+  });
+
+  test('skips oversized .editorconfig files so a huge file in an untrusted repository cannot freeze or exhaust memory', async () => {
+    const folder = tempFolder('editorconfig-size');
+    try {
+      const file = path.join(folder, '.editorconfig');
+      fs.writeFileSync(file, 'a'.repeat(maxEditorConfigBytes + 1), 'utf8');
+      assert.strictEqual(await readEditorConfig(file), undefined);
+    } finally {
+      removeFolder(folder);
+    }
   });
 });

@@ -472,7 +472,6 @@ class Cover {
           this.along(pointer),
         );
       };
-      scrollTo(this.axis, scroller, jump(event));
       this.drag(scroller, event, jump, 'track');
     }
   };
@@ -539,6 +538,9 @@ class Cover {
     this.dragging = true;
     this.hold(scroller, 'thumb');
     scrollbarDrags.set(scroller, kind);
+    if (kind === 'track') {
+      scrollTo(this.axis, scroller, scrollAt(event));
+    }
     const sizeOf = () =>
       this.axis === 'vertical' ? scroller.scrollHeight : scroller.scrollWidth;
     let lastPointer = event;

@@ -28,6 +28,8 @@ interface Lost {
 
 const defaultRecoveryDelays: readonly number[] = [100, 300, 1000, 3000];
 
+const stableDeviceMs = 1000;
+
 function reportUncaptured(event: unknown): void {
   const error = propertyOf(event, 'error');
   const message = propertyOf(error, 'message');
@@ -70,6 +72,8 @@ export function gpuOf<Device extends Lost>(
   let refused = false;
   let hadDevice = false;
   let recoveryAttempt = 0;
+  let rapidLosses = 0;
+  let acquiredAt = 0;
   const told = () => {
     generation++;
     for (const listener of listeners) {
@@ -101,7 +105,7 @@ export function gpuOf<Device extends Lost>(
         }
         device = made;
         hadDevice = true;
-        recoveryAttempt = 0;
+        acquiredAt = performance.now();
         keptForGood.push(made);
         made.addEventListener?.('uncapturederror', reportUncaptured);
         told();
@@ -109,7 +113,17 @@ export function gpuOf<Device extends Lost>(
           if (device === made) {
             device = undefined;
             told();
-            ask(gpu);
+            if (performance.now() - acquiredAt >= stableDeviceMs) {
+              rapidLosses = 0;
+              recoveryAttempt = 0;
+            } else {
+              rapidLosses++;
+            }
+            if (rapidLosses <= 1) {
+              ask(gpu);
+            } else {
+              failed();
+            }
           }
         });
       }, failed);

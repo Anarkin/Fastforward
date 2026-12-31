@@ -12,6 +12,7 @@ export async function mounted(
     document: dom.window.document,
     HTMLElement: dom.window.HTMLElement,
     HTMLInputElement: dom.window.HTMLInputElement,
+    HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
     Element: dom.window.Element,
     Node: dom.window.Node,
     IS_REACT_ACT_ENVIRONMENT: true,

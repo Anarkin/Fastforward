@@ -400,6 +400,78 @@ suite('Virtual rows', () => {
       new RegExp(`class="virtual-spacer" style="height:${height}px"`),
     );
   });
+
+  test('waits until rows arrive before restoring a nonzero initialOffset when fixedRowHeight is set so loading does not clamp or clobber saved scroll', async () => {
+    const dom = new JSDOM('<!doctype html><main></main>', {
+      pretendToBeVisual: true,
+    });
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      Element: dom.window.Element,
+      HTMLElement: dom.window.HTMLElement,
+      requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+      cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    try {
+      const { act } = await import('react');
+      const { createRoot } = await import('react-dom/client');
+      const main = dom.window.document.querySelector('main');
+      assert.ok(main);
+      const root = createRoot(main);
+      const scrolledTo: number[] = [];
+      const keys = Array.from({ length: 100 }, (_, index) => `row:${index}`);
+      const list = (place: string, count: number, kept: number) => (
+        <VirtualRows
+          scrolling={defaultScrolling}
+          rows={{
+            count,
+            keyOf: (index) => keys[index],
+            indexOf: (key) => keys.indexOf(key),
+          }}
+          renderRow={(index) => keys[index]}
+          selectedKey={undefined}
+          initialRect={{ width: 400, height: 240 }}
+          fixedRowHeight={18}
+          placeKey={place}
+          initialOffset={kept}
+          revealAtStart={false}
+          onScrolled={(offset) => scrolledTo.push(offset)}
+        />
+      );
+      await act(async () => root.render(list('one', 100, 0)));
+      const scroller = main.querySelector('.virtual-rows');
+      assert.ok(scroller);
+      let top = 0;
+      let maxScroll = 1800;
+      Object.defineProperty(scroller, 'scrollTop', {
+        get: () => top,
+        set: (value: number) => {
+          top = Math.max(0, Math.min(maxScroll, value));
+        },
+        configurable: true,
+      });
+
+      maxScroll = 0;
+      await act(async () => root.render(list('two', 0, 120)));
+      await act(async () => {
+        scroller.dispatchEvent(new dom.window.Event('scroll'));
+      });
+      assert.deepStrictEqual(scrolledTo, []);
+
+      maxScroll = 1800;
+      await act(async () => root.render(list('two', 100, 120)));
+      assert.strictEqual(top, 120);
+      await act(async () => root.unmount());
+    } finally {
+      Object.assign(globalThis, saved);
+    }
+  });
 });
 
 suite('Virtual rows for assistive technology', () => {

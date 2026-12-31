@@ -97,6 +97,29 @@ suite('Save folder and timestamped filenames', () => {
     }
   });
 
+  test('rejects Windows-style ~\\ paths on POSIX so saveFolder cannot resolve outside home', () => {
+    const original = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', {
+      value: 'linux',
+      configurable: true,
+    });
+    try {
+      assert.strictEqual(isFullFolder('~\\Pictures'), false);
+      assert.strictEqual(
+        resolvedSaveFolder(
+          '~\\Pictures',
+          () => '/home/me/Downloads',
+          () => '/home/me',
+        ),
+        '/home/me/Downloads',
+      );
+    } finally {
+      if (original !== undefined) {
+        Object.defineProperty(process, 'platform', original);
+      }
+    }
+  });
+
   test('picks the next unused numbered filename when a timestamp already exists', async () => {
     const at = new Date(2026, 11, 10, 23, 36, 0);
     const taken = new Set([

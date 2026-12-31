@@ -227,7 +227,7 @@ export function VirtualRows({
     };
   }, [wholeRows, offsetSeen]);
 
-  const restored = useRef(initialOffset === 0);
+  const restored = useRef(initialOffset === 0 && revealAtStart);
   const placed = useRef(placeKey);
   const reveal = { key: scrollTarget(selectedKey, rows), rows: revealWith };
   const revealed = useRef<Reveal>(revealAtStart ? undefined : reveal);
@@ -246,6 +246,7 @@ export function VirtualRows({
     if (
       restored.current ||
       !element ||
+      (initialOffset > 0 && rows.count === 0) ||
       (wholeRows && (fixedHeight === undefined || roomHeight === 0))
     ) {
       return;

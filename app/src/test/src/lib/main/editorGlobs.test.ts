@@ -74,4 +74,29 @@ suite('EditorConfig globs', () => {
     assert.ok(!matches('src/**/*.ts', 'other/a.ts'));
     assert.ok(!matches('src**/a.ts', 'srca.ts'));
   });
+
+  test('bounds brace nesting depth and scans unclosed delimiters linearly so hostile .editorconfig globs neither overflow the stack nor freeze the main thread', () => {
+    const withinLimit = `${'{'.repeat(31)}{a,b}${'}'.repeat(31)}`;
+    assert.strictEqual(
+      matches(withinLimit, `${'{'.repeat(31)}a${'}'.repeat(31)}`),
+      true,
+    );
+    const overDepth = `${'{'.repeat(32)}{a,b}${'}'.repeat(32)}`;
+    assert.strictEqual(
+      matches(overDepth, `${'{'.repeat(32)}a${'}'.repeat(32)}`),
+      false,
+    );
+    assert.strictEqual(matches(overDepth, overDepth), true);
+
+    const deepWithinLength = `${'{'.repeat(1500)}a,b${'}'.repeat(1500)}`;
+    assert.ok(deepWithinLength.length <= 4096);
+    assert.strictEqual(matches(deepWithinLength, 'a'), false);
+    assert.strictEqual(matches(deepWithinLength, deepWithinLength), true);
+
+    const started = performance.now();
+    assert.strictEqual(matches('{'.repeat(4000), 'a'), false);
+    assert.strictEqual(matches('['.repeat(4000), 'a'), false);
+    assert.strictEqual(matches('{'.repeat(5000), 'a'), false);
+    assert.ok(performance.now() - started < 200);
+  });
 });

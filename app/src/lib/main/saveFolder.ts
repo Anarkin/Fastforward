@@ -29,7 +29,12 @@ export function timestampFileName(
   return `${timestampStem(at)}.${extension}`;
 }
 
-const homePrefix = /^~(?=$|[\\/])/;
+const windowsHomePrefix = /^~(?=$|[\\/])/;
+
+const posixHomePrefix = /^~(?=$|\/)/;
+
+const homePrefix = () =>
+  process.platform === 'win32' ? windowsHomePrefix : posixHomePrefix;
 
 const driveAlone = /^[a-z]:$/i;
 
@@ -46,7 +51,7 @@ export function isFullFolder(configured: string): boolean {
   if (trimmed.includes('\0') || trimmed.length > maxLookedPathLength) {
     return false;
   }
-  if (homePrefix.test(trimmed) || isDrive(trimmed)) {
+  if (homePrefix().test(trimmed) || isDrive(trimmed)) {
     return true;
   }
   if (doubleSlashPrefix.test(trimmed)) {
@@ -70,7 +75,7 @@ export function resolvedSaveFolder(
   const resolved = path.resolve(
     isDrive(trimmed)
       ? `${trimmed}\\`
-      : trimmed.replace(homePrefix, () => home()),
+      : trimmed.replace(homePrefix(), () => home()),
   );
   return isAllowedPath(resolved, isLocalShare) ? resolved : defaultDownloads();
 }

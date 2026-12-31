@@ -236,4 +236,33 @@ suite('GPU the cells are drawn with', () => {
       Reflect.set(globalThis, 'reportError', had);
     }
   });
+
+  test('backs off and refuses when requestDevice repeatedly resolves with already-lost devices instead of spinning forever', async () => {
+    let attempts = 0;
+    const gpu = gpuOf<FakeDevice>(
+      {
+        gpu: {
+          requestAdapter: () => {
+            attempts += 1;
+            if (attempts > 20) {
+              return Promise.resolve(null);
+            }
+            const lost = fakeDevice();
+            lost.lose();
+            return Promise.resolve({
+              requestDevice: () => Promise.resolve(lost),
+            });
+          },
+        },
+      },
+      [1, 1],
+    );
+    gpu.device();
+    await waitFor(
+      () => gpu.refused(),
+      'refused after repeated immediate device loss',
+    );
+    assert.strictEqual(attempts, 4);
+    assert.strictEqual(gpu.device(), undefined);
+  });
 });

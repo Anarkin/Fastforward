@@ -90,9 +90,12 @@ export async function loadLanguages(
         for (const registration of registrations) {
           registered.set(registration.name, registration);
         }
-        const stale = embeddersOf(
-          new Set(registrations.map(({ name }) => name)),
+        const newlyLoaded = new Set(
+          registrations
+            .map(({ name }) => name)
+            .filter((name) => !currentLoaded.has(name)),
         );
+        const stale = embeddersOf(newlyLoaded);
         for (const language of stale) {
           generations.set(language, generationOf(language) + 1);
         }

@@ -9,6 +9,7 @@ import {
   scrollbarHoverAttribute,
 } from '../../../../lib/page/scrollbars';
 import {
+  scrollbarDrags,
   setRowScroller,
   setWheeled,
 } from '../../../../lib/page/scrollbarLinks';
@@ -577,6 +578,28 @@ suite('Scrollbars', () => {
       setRowScroller(stepCase.list, undefined);
     } finally {
       stepCase.close();
+    }
+  });
+
+  test('marks scrollbarDrags as track before invoking the initial track-click scrollTo', () => {
+    const { cover, list, row, pointer, painted, close } = scrolledList();
+    try {
+      pointer('pointermove', row);
+      painted();
+      const seenDrags: (string | undefined)[] = [];
+      setRowScroller(list, {
+        dragTo: () => {
+          seenDrags.push(scrollbarDrags.get(list));
+        },
+        dragEnd: () => {},
+        stepBy: () => true,
+      });
+      pointer('pointerdown', cover, { clientY: 50 + 20 + 39 + 91, buttons: 1 });
+      pointer('pointerup', cover, { buttons: 0 });
+      assert.deepStrictEqual(seenDrags, ['track']);
+      setRowScroller(list, undefined);
+    } finally {
+      close();
     }
   });
 });

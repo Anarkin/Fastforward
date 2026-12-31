@@ -1,12 +1,11 @@
 import type { RecoveryCopies } from '../lib/main/recoveryCopies';
-import { fs } from '../lib/main/files';
 import * as path from 'node:path';
 import type { UserSettings } from '../shell/main/userSettings';
 import type { GitLocator } from '../tools/git/main/gitLocator';
 import { watchFolder } from '../lib/main/watch';
 import { systemCodePage } from '../components/encodings/main/codePages';
 import type { CommanderTool } from '../tools/commander/main/tool';
-import { editorConfigOf } from '../lib/main/editorConfig';
+import { editorConfigOf, readEditorConfig } from '../lib/main/editorConfig';
 import {
   heldRetries,
   saveFile,
@@ -47,10 +46,7 @@ export function editorToolOf({
 }: EditorHostDeps): EditorTool {
   const sources = (): TextDefaultSources => ({
     settings: userSettings.settings.tools.editor,
-    editorConfig: (edited) =>
-      editorConfigOf(edited, (config) =>
-        fs.promises.readFile(config, 'utf8').catch(() => undefined),
-      ),
+    editorConfig: (edited) => editorConfigOf(edited, readEditorConfig),
     gitEnding: async (edited) => {
       if (git.pending) {
         await git.settled();

@@ -19,6 +19,28 @@ function elementOf(node: Node): Element | null {
   return isElement(node) ? node : node.parentElement;
 }
 
+function isSignSelected(range: Range, span: HTMLElement, text: Text): boolean {
+  if (!range.intersectsNode(text)) {
+    return false;
+  }
+  if (range.startContainer === text && range.startOffset >= text.data.length) {
+    return false;
+  }
+  if (range.endContainer === text && range.endOffset <= 0) {
+    return false;
+  }
+  if (
+    range.startContainer === span &&
+    range.startOffset >= span.childNodes.length
+  ) {
+    return false;
+  }
+  if (range.endContainer === span && range.endOffset <= 0) {
+    return false;
+  }
+  return true;
+}
+
 export function realText(selection: Selection): string {
   const shown = selection.toString();
   if (selection.rangeCount === 0) {
@@ -29,26 +51,54 @@ export function realText(selection: Selection): string {
   if (within === null || within === undefined) {
     return shown;
   }
-  const signs = [...within.querySelectorAll<HTMLElement>(sign)].filter((each) =>
-    range.intersectsNode(each),
+  const entries = [...within.querySelectorAll<HTMLElement>(sign)].flatMap(
+    (each) => {
+      const text = each.firstChild;
+      const real = each.dataset.real;
+      return isText(text) &&
+        real !== undefined &&
+        isSignSelected(range, each, text)
+        ? [{ text, drawn: text.data, real }]
+        : [];
+    },
   );
-  if (signs.length === 0) {
+  if (entries.length === 0) {
     return shown;
   }
-  const texts = signs.map((each) => each.firstChild);
-  const drawn = texts.map((text) => (isText(text) ? text.data : ''));
-  for (const [at, text] of texts.entries()) {
-    if (isText(text)) {
-      text.data = signs[at]?.dataset.real ?? text.data;
+  const { startContainer, startOffset, endContainer, endOffset } = range;
+  const backwards =
+    selection.anchorNode === endContainer &&
+    selection.anchorOffset === endOffset &&
+    (startContainer !== endContainer || startOffset !== endOffset);
+  const mutated = new Set(entries.map(({ text }) => text));
+  try {
+    for (const entry of entries) {
+      entry.text.data = entry.real;
+    }
+    const adjustedStart =
+      isText(startContainer) && mutated.has(startContainer) ? 0 : startOffset;
+    const adjustedEnd =
+      isText(endContainer) && mutated.has(endContainer)
+        ? endContainer.data.length
+        : endOffset;
+    range.setStart(startContainer, adjustedStart);
+    range.setEnd(endContainer, adjustedEnd);
+    return selection.toString();
+  } finally {
+    for (const entry of entries) {
+      entry.text.data = entry.drawn;
+    }
+    range.setStart(startContainer, startOffset);
+    range.setEnd(endContainer, endOffset);
+    if (backwards && typeof selection.setBaseAndExtent === 'function') {
+      selection.setBaseAndExtent(
+        endContainer,
+        endOffset,
+        startContainer,
+        startOffset,
+      );
     }
   }
-  const real = selection.toString();
-  for (const [at, text] of texts.entries()) {
-    if (isText(text)) {
-      text.data = drawn[at] ?? text.data;
-    }
-  }
-  return real;
 }
 
 export function copyReal(event: ClipboardEvent): void {
@@ -64,8 +114,9 @@ export function copyReal(event: ClipboardEvent): void {
   ) {
     return;
   }
+  const shown = selection.toString();
   const real = realText(selection);
-  if (real !== selection.toString()) {
+  if (real !== shown) {
     event.clipboardData.setData(
       'text/plain',
       clipboardText(real, document.documentElement.dataset.platform),

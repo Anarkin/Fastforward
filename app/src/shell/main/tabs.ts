@@ -32,7 +32,16 @@ export class Tabs {
     private readonly history: TabHistory,
     private readonly views: TabViews,
     private readonly host: TabsHost,
-  ) {}
+  ) {
+    this.lastTabId = Number(nextTabId(storage.layout)) - 1;
+  }
+
+  rememberId(id: string): void {
+    const numeric = Number(id);
+    if (Number.isSafeInteger(numeric) && numeric > this.lastTabId) {
+      this.lastTabId = numeric;
+    }
+  }
 
   forgetShown(page: Page): void {
     this.shownTools.delete(page);
@@ -86,18 +95,20 @@ export class Tabs {
 
   async close(page: Page, id: string): Promise<void> {
     const { storage } = this;
-    const window = this.pages.windowOf(page);
+    const live = this.pages.current(page) ?? page;
+    const window = this.pages.windowOf(live);
     const closed = window.tabs.find((tab) => tab.id === id);
     if (closed === undefined) {
-      this.pages.postTabs(page);
+      this.pages.postTabs(live);
       return;
     }
+    this.rememberId(id);
     const activeId = window.active;
     const layout = withClosed(storage.layout, id, this.history);
     const active = layout.find((each) => each.id === window.id)?.active;
     this.history.forget(id);
     this.host.save(storage.setLayout(layout));
-    this.tools[closed.tool].closed(page, closed);
+    this.tools[closed.tool].closed(live, closed);
     this.views.drop(id);
     if (!layout.some((each) => each.id === window.id)) {
       this.host.closeWindow(window.id);
@@ -105,10 +116,10 @@ export class Tabs {
       return;
     }
     if (active === activeId && active !== undefined) {
-      this.pages.postTabs(page);
+      this.pages.postTabs(live);
       return;
     }
-    await this.show(page, active);
+    await this.show(live, active);
   }
 
   shows(tool: ToolId, file: string): boolean {
@@ -168,13 +179,24 @@ export class Tabs {
       await this.show(live, last);
       return;
     }
+    if (added.length > 0) {
+      if (this.pages.windowOf(live).active === undefined) {
+        await this.show(live, added[0]?.id);
+      } else {
+        this.pages.postTabs(live);
+      }
+    }
     this.host.showWindow(holder.id);
     const there = this.pages.live(holder.id);
     if (there === undefined) {
       this.host.save(
         storage.setLayout(withActive(storage.layout, holder.id, last)),
       );
-      this.pages.postTabs(live);
+      if (added.length === 0) {
+        this.pages.postTabs(live);
+      } else {
+        this.pages.postWindows();
+      }
       return;
     }
     await this.show(there, last);

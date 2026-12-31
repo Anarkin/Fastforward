@@ -1,5 +1,5 @@
 import { globMatches } from './editorGlobs';
-import { fs } from './files';
+import { readWithinLimit } from './fileBlocks';
 import type { FileTabSize } from '../shared/tabSize';
 import * as path from 'node:path';
 type LineEnding = 'lf' | 'crlf' | 'cr';
@@ -214,7 +214,18 @@ export function fileTabSizeOf(config: EditorConfig): FileTabSize | undefined {
       };
 }
 
+export const maxEditorConfigBytes = 256 * 1024;
+
+export async function readEditorConfig(
+  file: string,
+): Promise<string | undefined> {
+  try {
+    const read = await readWithinLimit(file, maxEditorConfigBytes);
+    return read.bytes?.toString('utf8');
+  } catch {
+    return undefined;
+  }
+}
+
 export const fileTabSizeOn = (file: string): Promise<FileTabSize | undefined> =>
-  editorConfigOf(file, (config) =>
-    fs.promises.readFile(config, 'utf8').catch(() => undefined),
-  ).then(fileTabSizeOf);
+  editorConfigOf(file, readEditorConfig).then(fileTabSizeOf);
