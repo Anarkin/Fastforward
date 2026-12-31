@@ -59,26 +59,41 @@ export function comparedNames({
     : [oldName, newName];
 }
 
+const modeOf = (mode: number) => ((mode & 0o100) !== 0 ? '100755' : '100644');
+
+async function regularFileStats(
+  compared: Compared,
+  limit = compareMaxBytes,
+): Promise<{
+  readonly files: readonly [string, string];
+  readonly modes: readonly [string, string];
+}> {
+  const files = await Promise.all(
+    [compared.old, compared.new].map((file) => fsPromises.realpath(file)),
+  );
+  const stats = await Promise.all(
+    files.map(async (file) => {
+      const info = await fsPromises.stat(file);
+      if (!info.isFile()) {
+        throw new CompareNotFile();
+      }
+      return info;
+    }),
+  );
+  if (stats.reduce((sum, info) => sum + info.size, 0) > limit) {
+    throw new CompareTooLarge();
+  }
+  return {
+    files: [files[0] ?? compared.old, files[1] ?? compared.new],
+    modes: [modeOf(stats[0]?.mode ?? 0), modeOf(stats[1]?.mode ?? 0)],
+  };
+}
+
 async function regularFiles(
   compared: Compared,
   limit = compareMaxBytes,
 ): Promise<readonly [string, string]> {
-  const files = await Promise.all(
-    [compared.old, compared.new].map((file) => fsPromises.realpath(file)),
-  );
-  const sizes = await Promise.all(
-    files.map(async (file) => {
-      const stats = await fsPromises.stat(file);
-      if (!stats.isFile()) {
-        throw new CompareNotFile();
-      }
-      return stats.size;
-    }),
-  );
-  if (sizes.reduce((sum, size) => sum + size, 0) > limit) {
-    throw new CompareTooLarge();
-  }
-  return [files[0] ?? compared.old, files[1] ?? compared.new];
+  return (await regularFileStats(compared, limit)).files;
 }
 
 export async function comparedText(
@@ -235,6 +250,56 @@ export function namedPatch(
 const oneIsVersion = ({ oldVersion, newVersion }: Compared): boolean =>
   (oldVersion === undefined) !== (newVersion === undefined);
 
+const anyIsVersion = ({ oldVersion, newVersion }: Compared): boolean =>
+  oldVersion !== undefined || newVersion !== undefined;
+
+function reconcileModes(
+  patch: string,
+  compared: Compared,
+  transcoded: boolean,
+  originalModes: readonly [string, string],
+): string {
+  const versioned = anyIsVersion(compared);
+  if (!versioned && !transcoded) {
+    return patch;
+  }
+  const [oldMode, newMode] = originalModes;
+  const keepOriginalMode =
+    !versioned && process.platform !== 'win32' && oldMode !== newMode;
+  if (patch === '') {
+    return keepOriginalMode
+      ? [
+          'diff --git a/old b/new',
+          `old mode ${oldMode}`,
+          `new mode ${newMode}`,
+          '',
+        ].join('\n')
+      : '';
+  }
+  const hunks = patch.indexOf('\n@@');
+  const header = hunks === -1 ? patch : patch.slice(0, hunks);
+  const body = patch.slice(header.length);
+  const lines = header
+    .split('\n')
+    .filter(
+      (line) => !line.startsWith('old mode ') && !line.startsWith('new mode '),
+    );
+  const hasContent =
+    hunks !== -1 ||
+    lines.some(
+      (line) =>
+        line.startsWith('Binary files ') || line.startsWith('GIT binary patch'),
+    );
+  if (!keepOriginalMode) {
+    return hasContent ? lines.join('\n') + body : '';
+  }
+  const updated = lines.map((line) =>
+    line.startsWith('index ') ? line.replace(/ \d+$/, '') : line,
+  );
+  updated.splice(1, 0, `old mode ${oldMode}`, `new mode ${newMode}`);
+  return updated.join('\n') + body;
+}
+
 export async function comparedFilesPatch(
   run: GitRun,
   compared: Compared,
@@ -243,9 +308,11 @@ export async function comparedFilesPatch(
   read: Compared = compared,
   originals: Compared = read,
 ): Promise<string> {
-  const checked = await regularFiles(originals, compareMaxBytes);
-  const [old, changed] =
-    read === originals ? checked : await regularFiles(read, Infinity);
+  const transcoded = read.old !== originals.old || read.new !== originals.new;
+  const checked = await regularFileStats(originals, compareMaxBytes);
+  const [old, changed] = transcoded
+    ? await regularFiles(read, Infinity)
+    : checked.files;
   const errors: Buffer[] = [];
   const patch = await withOutsideGit((outside) =>
     run(
@@ -282,9 +349,11 @@ export async function comparedFilesPatch(
     ),
   );
   const [oldName, newName] = comparedNames(compared);
-  return namedPatch(
+  const reconciled = reconcileModes(
     checkedPatch(patch, Buffer.concat(errors).toString('utf8')),
-    oldName,
-    newName,
+    compared,
+    transcoded,
+    checked.modes,
   );
+  return namedPatch(reconciled, oldName, newName);
 }

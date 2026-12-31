@@ -188,4 +188,125 @@ suite('Compared patch edge cases', () => {
       removeFolder(folder);
     }
   });
+
+  test('strips synthetic POSIX mode headers on git version copies and transcoded copies while preserving real original mode changes', async () => {
+    const folder = tempFolder('compare-synthetic-modes');
+    try {
+      const oldDisk = path.join(folder, 'script-old.sh');
+      const newDisk = path.join(folder, 'script-new.sh');
+      const copyOld = path.join(folder, 'copy-old.sh');
+      const copyNew = path.join(folder, 'copy-new.sh');
+      fs.writeFileSync(oldDisk, '#!/bin/sh\necho hi\n');
+      fs.writeFileSync(newDisk, '#!/bin/sh\necho hi\n');
+      fs.writeFileSync(copyOld, '#!/bin/sh\necho hi\n');
+      fs.writeFileSync(copyNew, '#!/bin/sh\necho hi\n');
+
+      const modeOnlyPatch = [
+        'diff --git a/tmp1 b/tmp2',
+        'old mode 100644',
+        'new mode 100755',
+        '',
+      ].join('\n');
+      const modeAndHunkPatch = [
+        'diff --git a/tmp1 b/tmp2',
+        'old mode 100644',
+        'new mode 100755',
+        'index 1111111..2222222',
+        '--- a/tmp1',
+        '+++ b/tmp2',
+        '@@ -1 +1 @@',
+        '-a',
+        '+b',
+        '',
+      ].join('\n');
+
+      const versioned = {
+        old: oldDisk,
+        new: newDisk,
+        oldVersion: { rev: 'HEAD', file: oldDisk },
+      };
+      assert.strictEqual(
+        await comparedFilesPatch(
+          () => Promise.resolve(modeOnlyPatch),
+          versioned,
+          {},
+          undefined,
+          { old: copyOld, new: newDisk },
+          { old: copyOld, new: newDisk },
+        ),
+        '',
+      );
+      const strippedWithHunk = await comparedFilesPatch(
+        () => Promise.resolve(modeAndHunkPatch),
+        versioned,
+        {},
+        undefined,
+        { old: copyOld, new: newDisk },
+        { old: copyOld, new: newDisk },
+      );
+      assert.strictEqual(strippedWithHunk.includes('old mode '), false);
+      assert.strictEqual(strippedWithHunk.includes('new mode '), false);
+      assert.strictEqual(strippedWithHunk.includes('@@ -1 +1 @@'), true);
+
+      const transcodedSameMode = await comparedFilesPatch(
+        () => Promise.resolve(modeOnlyPatch),
+        { old: oldDisk, new: newDisk },
+        {},
+        undefined,
+        { old: copyOld, new: newDisk },
+        { old: oldDisk, new: newDisk },
+      );
+      assert.strictEqual(transcodedSameMode, '');
+
+      const clonedUntranscoded = await comparedFilesPatch(
+        () => Promise.resolve(modeOnlyPatch),
+        { old: oldDisk, new: newDisk },
+        {},
+        undefined,
+        { old: oldDisk, new: newDisk },
+        { old: oldDisk, new: newDisk },
+      );
+      assert.strictEqual(clonedUntranscoded.includes('old mode 100644'), true);
+      assert.strictEqual(clonedUntranscoded.includes('new mode 100755'), true);
+
+      if (process.platform !== 'win32') {
+        fs.chmodSync(oldDisk, 0o644);
+        fs.chmodSync(newDisk, 0o755);
+        const preservedRealMode = await comparedFilesPatch(
+          () => Promise.resolve(''),
+          { old: oldDisk, new: newDisk },
+          {},
+          undefined,
+          { old: copyOld, new: copyNew },
+          { old: oldDisk, new: newDisk },
+        );
+        assert.strictEqual(preservedRealMode.includes('old mode 100644'), true);
+        assert.strictEqual(preservedRealMode.includes('new mode 100755'), true);
+
+        fs.chmodSync(oldDisk, 0o644);
+        fs.chmodSync(newDisk, 0o645);
+        const groupOtherExecOnly = await comparedFilesPatch(
+          () => Promise.resolve(''),
+          { old: oldDisk, new: newDisk },
+          {},
+          undefined,
+          { old: oldDisk, new: newDisk },
+          { old: oldDisk, new: newDisk },
+        );
+        assert.strictEqual(groupOtherExecOnly, '');
+
+        const transcodedGroupOtherExec = await comparedFilesPatch(
+          () => Promise.resolve(''),
+          { old: oldDisk, new: newDisk },
+          {},
+          undefined,
+          { old: copyOld, new: copyNew },
+          { old: oldDisk, new: newDisk },
+        );
+        assert.strictEqual(transcodedGroupOtherExec, '');
+      }
+    } finally {
+      removeFolder(folder);
+    }
+  });
 });

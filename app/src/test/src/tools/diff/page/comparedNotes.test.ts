@@ -50,4 +50,23 @@ suite('Notes of two files compared', () => {
       'Identical',
     ]);
   });
+
+  test('reads only the patch header before hunks when extracting binary and mode notes', () => {
+    const hugeBody = '+line\n'.repeat(200_000);
+    const patch = [
+      'diff --git a/run.sh b/run.sh',
+      'old mode 100644',
+      'new mode 100755',
+      'index 1111111..2222222',
+      '--- a/run.sh',
+      '+++ b/run.sh',
+      '@@ -1 +1,200001 @@',
+      hugeBody,
+    ].join('\n');
+    const started = performance.now();
+    assert.deepStrictEqual(comparedNotes(compared(patch)), [
+      'Mode changed from 100644 to 100755',
+    ]);
+    assert.ok(performance.now() - started < 50);
+  });
 });

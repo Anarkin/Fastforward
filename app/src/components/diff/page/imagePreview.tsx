@@ -21,7 +21,7 @@ export function ImageDiff({
             <div className="image-frame" />
           </div>
         ) : (
-          <ImagePane key={url} url={url} />
+          <ImagePane key={`${side}:${url}`} url={url} />
         ),
       )}
     </div>

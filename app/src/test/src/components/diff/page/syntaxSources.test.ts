@@ -525,4 +525,29 @@ suite('Syntax', () => {
       [undefined, { source: 0, lines: [0, 3, undefined, 3, undefined] }],
     );
   });
+
+  test('keeps old-side whole-file syntax state under ignoreWhitespace when context lines differ in whitespace', async () => {
+    const patch = [
+      'diff --git a/a.ts b/a.ts',
+      'index 1111111111111111111111111111111111111111..2222222222222222222222222222222222222222 100644',
+      '--- a/a.ts',
+      '+++ b/a.ts',
+      '@@ -3,2 +3,2 @@',
+      '-old = 1;',
+      '+new = 2;',
+      '    end */',
+      '',
+    ].join('\n');
+    const texts = loadedTexts([
+      ['old:a.ts', '/* start\nmiddle\nold = 1;\nend */\n'],
+      ['new:a.ts', '/* start\nmiddle\nnew = 2;\n   end */\n'],
+    ]);
+    const sources = syntaxSources(parsePatch(patch), undefined, texts);
+    assert.strictEqual(sources[0]?.entire, true);
+    assert.deepStrictEqual(await colored(parsePatch(patch), undefined, texts), {
+      '0:0': ['comment old = 1;'],
+      '0:1': ['comment new = 2;'],
+      '0:2': ['comment    end */'],
+    });
+  });
 });

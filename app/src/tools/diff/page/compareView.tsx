@@ -93,6 +93,10 @@ export function CompareView({ tab }: { tab: string }) {
     () => (comparedTabSize === undefined ? undefined : () => comparedTabSize),
     [comparedTabSize],
   );
+  const notes = useMemo(
+    () => (compare === undefined ? undefined : comparedNotes(compare)),
+    [compare],
+  );
   return (
     <div className="repository compare-view" ref={view}>
       <div className="columns bars-below compare-columns">
@@ -129,7 +133,7 @@ export function CompareView({ tab }: { tab: string }) {
               <ComparedPath
                 old={compare.old}
                 changed={compare.new}
-                notes={comparedNotes(compare)}
+                notes={notes ?? []}
               />
             )
           }

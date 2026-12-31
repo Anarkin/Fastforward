@@ -84,11 +84,24 @@ function sideSource(plan: SidePlan, text: string | undefined): NumberedSource {
   const keyOf = ({ owned, index }: (typeof shown)[number]) =>
     owned ? lineKey(fileIndex, index) : undefined;
   const lines = wholeText ? text?.split(/\r\n|\r|\n/) : undefined;
+  const sameLine = (
+    loaded: string | undefined,
+    { line }: (typeof shown)[number],
+  ) => {
+    if (loaded === undefined) {
+      return false;
+    }
+    const shownText = line.text.replace(/\r$/, '');
+    return (
+      loaded === shownText ||
+      (plan.side === 'old' &&
+        line.kind === 'context' &&
+        loaded.replace(/\s+/g, '') === shownText.replace(/\s+/g, ''))
+    );
+  };
   if (
     lines === undefined ||
-    shown.some(
-      ({ line, number }) => lines[number - 1] !== line.text.replace(/\r$/, ''),
-    )
+    shown.some((entry) => !sameLine(lines[entry.number - 1], entry))
   ) {
     const kept = shown.slice(0, maxSourceLines);
     const asInBlob = kept.every(

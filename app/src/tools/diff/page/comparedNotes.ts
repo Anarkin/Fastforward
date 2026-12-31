@@ -32,8 +32,13 @@ export function noteOf(compare: Compared | undefined): string | undefined {
   }
 }
 
+function patchHeader(patch: string): string {
+  const hunk = patch.indexOf('\n@@');
+  return hunk === -1 ? patch : patch.slice(0, hunk);
+}
+
 function patchNotes(compare: Compared): Sentence[] {
-  const [file] = parsePatch(compare.patch);
+  const [file] = parsePatch(patchHeader(compare.patch));
   if (file === undefined) {
     return [];
   }
