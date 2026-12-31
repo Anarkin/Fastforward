@@ -29,4 +29,28 @@ suite('Tab widths of the files of a diff', () => {
       removeFolder(root);
     }
   });
+
+  test('ignores paths escaping repository root so selectFile cannot read external .editorconfig files', async () => {
+    const outer = tempFolder('tab-sizes-escape');
+    try {
+      const repo = path.join(outer, 'repo');
+      const sibling = path.join(outer, 'other');
+      fs.mkdirSync(repo);
+      fs.mkdirSync(sibling);
+      fs.writeFileSync(
+        path.join(repo, '.editorconfig'),
+        'root = true\n[*.ts]\nindent_size = 2\n',
+      );
+      fs.writeFileSync(
+        path.join(sibling, '.editorconfig'),
+        'root = true\n[*.ts]\nindent_size = 7\n',
+      );
+      assert.deepStrictEqual(
+        await tabSizesOf(repo, ['a.ts', '../other/secret.ts']),
+        { 'a.ts': 2 },
+      );
+    } finally {
+      removeFolder(outer);
+    }
+  });
 });

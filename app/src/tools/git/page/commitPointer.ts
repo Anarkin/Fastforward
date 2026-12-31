@@ -14,6 +14,30 @@ export interface Tipped {
   readonly said: TipProps;
 }
 
+function sameTipped(
+  one: Tipped | undefined,
+  other: Tipped | undefined,
+): boolean {
+  if (one === other) {
+    return true;
+  }
+  if (one === undefined || other === undefined) {
+    return false;
+  }
+  return (
+    one.key === other.key &&
+    one.box.left === other.box.left &&
+    one.box.top === other.box.top &&
+    one.box.width === other.box.width &&
+    one.box.height === other.box.height &&
+    one.said['data-tip'] === other.said['data-tip'] &&
+    one.said['data-tip-said'] === other.said['data-tip-said'] &&
+    one.said['data-tip-at'] === other.said['data-tip-at'] &&
+    one.said['data-tip-cut'] === other.said['data-tip-cut'] &&
+    one.said['data-tip-rows'] === other.said['data-tip-rows']
+  );
+}
+
 export function useCommitPointer({
   list,
   spacer,
@@ -21,6 +45,7 @@ export function useCommitPointer({
   hashOf,
   graphOf,
   stashes,
+  resetKey,
 }: {
   list: React.RefObject<HTMLElement | null>;
   spacer: React.RefObject<HTMLElement | null>;
@@ -28,10 +53,19 @@ export function useCommitPointer({
   hashOf: (index: number) => string | undefined;
   graphOf: (index: number) => GraphRow | undefined;
   stashes: ReadonlySet<string>;
+  resetKey?: string;
 }) {
   const openMenu = useOpenMenu();
   const { selectCommit, compareCommit, toggleMerge } = useGitActions();
-  const [tipped, setTipped] = useState<Tipped>();
+  const [tipped, setTipped] = useState<{
+    readonly resetKey: string | undefined;
+    readonly tip: Tipped;
+  }>();
+  const activeTip =
+    tipped !== undefined && tipped.resetKey === resetKey
+      ? tipped.tip
+      : undefined;
+  const clearTip = useEffectEvent(() => setTipped(undefined));
 
   const hitOf = (event: { clientX: number; clientY: number }) => {
     const box = spacer.current?.getBoundingClientRect();
@@ -43,17 +77,24 @@ export function useCommitPointer({
   const moved = useEffectEvent((event: PointerEvent) => {
     const hit = hitOf(event);
     const key = hitKey(hit);
-    setTipped((shown) =>
-      shown?.key === key
-        ? shown
-        : hit === undefined || key === undefined
-          ? undefined
-          : {
-              key,
-              box: boxOf(hit),
-              said: tipOf(hit, hashOf(hit.row.index), graphOf(hit.row.index)),
-            },
-    );
+    const next: Tipped | undefined =
+      hit === undefined || key === undefined
+        ? undefined
+        : {
+            key,
+            box: boxOf(hit),
+            said: tipOf(hit, hashOf(hit.row.index), graphOf(hit.row.index)),
+          };
+    setTipped((shown) => {
+      const current =
+        shown !== undefined && shown.resetKey === resetKey
+          ? shown.tip
+          : undefined;
+      if (sameTipped(current, next)) {
+        return shown;
+      }
+      return next === undefined ? undefined : { resetKey, tip: next };
+    });
   });
 
   useEffect(() => {
@@ -61,14 +102,20 @@ export function useCommitPointer({
     if (element === null) {
       return undefined;
     }
-    const left = () => setTipped(undefined);
+    const left = () => clearTip();
     element.addEventListener('pointermove', moved);
     element.addEventListener('pointerleave', left);
     element.addEventListener('scroll', left);
+    const resized =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(left);
+    resized?.observe(element);
     return () => {
       element.removeEventListener('pointermove', moved);
       element.removeEventListener('pointerleave', left);
       element.removeEventListener('scroll', left);
+      resized?.disconnect();
     };
   }, [list]);
 
@@ -80,6 +127,7 @@ export function useCommitPointer({
       isCompareClick(event),
     );
     if (clicked?.kind === 'merge') {
+      setTipped(undefined);
       toggleMerge(clicked.hash);
     } else if (clicked?.kind === 'compare') {
       compareCommit(clicked.hash);
@@ -100,6 +148,6 @@ export function useCommitPointer({
   return {
     onClick,
     onContextMenu,
-    tipped,
+    tipped: activeTip,
   };
 }

@@ -1,16 +1,31 @@
 import { listIndex, listTree, listUntracked, uniquePaths } from './fileLists';
 import type { WorkingTree } from './workingTree';
-import type { Context } from './tabContext';
+import { noteIndexPaths, type Context, type TabWork } from './tabContext';
 import { shownCommit } from '../../../lib/shared/comparisons';
 
 export class TreePaths {
+  private readonly treeRequests = new WeakMap<TabWork, number>();
+
+  private async indexPathsOf(
+    context: Pick<Context, 'gitPath' | 'root' | 'tab'>,
+  ): Promise<readonly string[]> {
+    const { tab } = context;
+    if (tab.indexPaths !== undefined) {
+      return tab.indexPaths;
+    }
+    const scan = ++tab.indexScan;
+    const paths = await listIndex(context.gitPath, context.root);
+    noteIndexPaths(tab, scan, paths);
+    return paths;
+  }
+
   async inWorkingTree(
     context: Pick<Context, 'gitPath' | 'root' | 'tab'>,
     file: string,
   ): Promise<boolean> {
     const { tab } = context;
-    tab.indexPaths ??= await listIndex(context.gitPath, context.root);
-    if (tab.indexPaths.includes(file)) {
+    const indexPaths = await this.indexPathsOf(context);
+    if (indexPaths.includes(file)) {
       return true;
     }
     const untracked =
@@ -24,19 +39,21 @@ export class TreePaths {
     hash: string,
     refreshed?: WorkingTree,
   ): Promise<void> {
-    const { gitPath, root } = context;
+    const { gitPath, root, tab } = context;
+    const request = (this.treeRequests.get(tab) ?? 0) + 1;
+    this.treeRequests.set(tab, request);
     const commit = shownCommit(hash);
     let paths: string[];
     if (refreshed === undefined || commit !== undefined) {
       paths = await listTree(gitPath, root, commit);
     } else {
-      context.tab.indexPaths ??= await listIndex(gitPath, root);
-      paths = uniquePaths(refreshed.untracked, context.tab.indexPaths);
+      const indexPaths = await this.indexPathsOf(context);
+      paths = uniquePaths(refreshed.untracked, indexPaths);
     }
-    if (context.tab.hash !== hash) {
+    if (tab.hash !== hash || this.treeRequests.get(tab) !== request) {
       return;
     }
-    const shown = context.tab.shown.tree;
+    const shown = tab.shown.tree;
     const unchanged =
       refreshed !== undefined &&
       shown?.hash === hash &&

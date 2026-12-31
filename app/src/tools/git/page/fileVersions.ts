@@ -51,8 +51,19 @@ export function fileVersions(
   };
   const changed = new Map<string, FileAt | undefined>();
   for (const change of changes) {
-    const shown = change.status === 'D' ? 'old' : 'new';
-    changed.set(wholePath(root, change.path), atSide(change.path, shown));
+    if (
+      change.status === 'U' &&
+      hash !== workingTreeHash &&
+      comparedOf(hash) === undefined
+    ) {
+      changed.set(wholePath(root, change.path), {
+        path: change.path,
+        rev: `${hash}^3`,
+      });
+    } else {
+      const shown = change.status === 'D' ? 'old' : 'new';
+      changed.set(wholePath(root, change.path), atSide(change.path, shown));
+    }
   }
   for (const change of changes) {
     if (change.oldPath !== undefined && change.oldPath !== change.path) {

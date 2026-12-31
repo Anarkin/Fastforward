@@ -49,6 +49,33 @@ async function incomingOf(
 const sameName = (one: string, other: string): boolean =>
   one.normalize('NFC').toLowerCase() === other.normalize('NFC').toLowerCase();
 
+async function nestedReposIn(
+  root: string,
+  folder: string,
+): Promise<readonly string[]> {
+  const found: string[] = [];
+  const pending = [folder];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (current === undefined) {
+      continue;
+    }
+    const entries = await fsPromises
+      .readdir(repositoryFile(root, current), { withFileTypes: true })
+      .catch(() => []);
+    if (entries.some((entry) => entry.name === '.git')) {
+      found.push(current);
+      continue;
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        pending.push(`${current}/${entry.name}`);
+      }
+    }
+  }
+  return found;
+}
+
 class Standing {
   private readonly kinds = new Map<
     string,
@@ -93,12 +120,13 @@ class Standing {
     return found;
   }
 
-  async at({
-    path: file,
-    blob,
-    submodule,
-  }: Incoming): Promise<
-    { readonly file: string; readonly blob: string | undefined } | undefined
+  async at({ path: file, blob, submodule }: Incoming): Promise<
+    | {
+        readonly file: string;
+        readonly blob: string | undefined;
+        readonly nestedRepos?: readonly string[];
+      }
+    | undefined
   > {
     const parts = file.split('/');
     for (let length = 1; length < parts.length; length++) {
@@ -109,18 +137,30 @@ class Standing {
       }
     }
     const kind = await this.kindOf(file);
-    return kind === undefined || (submodule && kind === 'folder')
-      ? undefined
-      : { file: await this.asOnDisk(file), blob };
+    if (kind === undefined || (submodule && kind === 'folder')) {
+      return undefined;
+    }
+    const onDisk = await this.asOnDisk(file);
+    if (kind === 'folder') {
+      const nestedRepos = await nestedReposIn(this.root, onDisk);
+      if (nestedRepos.length > 0) {
+        return { file: onDisk, blob: undefined, nestedRepos };
+      }
+    }
+    return { file: onDisk, blob };
   }
 }
 
 async function standingInTheWay(
   root: string,
   incoming: readonly Incoming[],
-): Promise<ReadonlyMap<string, string | undefined>> {
+): Promise<{
+  readonly standing: ReadonlyMap<string, string | undefined>;
+  readonly nestedRepos: readonly string[];
+}> {
   const standing = new Standing(root);
   const found = new Map<string, string | undefined>();
+  const nestedRepos = new Set<string>();
   for (let start = 0; start < incoming.length; start += lookedAtOnce) {
     const batch = await Promise.all(
       incoming
@@ -129,6 +169,9 @@ async function standingInTheWay(
     );
     for (const each of batch) {
       if (each !== undefined) {
+        for (const repo of each.nestedRepos ?? []) {
+          nestedRepos.add(repo);
+        }
         found.set(
           each.file,
           found.has(each.file) && found.get(each.file) !== each.blob
@@ -138,7 +181,7 @@ async function standingInTheWay(
       }
     }
   }
-  return found;
+  return { standing: found, nestedRepos: [...nestedRepos] };
 }
 
 async function hashesOf(
@@ -167,8 +210,11 @@ async function lostTo(
   root: string,
   incoming: readonly Incoming[],
   which: readonly string[],
-): Promise<string[]> {
-  const standing = await standingInTheWay(root, incoming);
+): Promise<{
+  readonly files: string[];
+  readonly nestedRepos: readonly string[];
+}> {
+  const { standing, nestedRepos } = await standingInTheWay(root, incoming);
   const others = (
     await runScopedGit(
       gitPath,
@@ -188,7 +234,7 @@ async function lostTo(
     const hashes = await hashesOf(gitPath, root, files);
     lost.push(...files.filter((file, at) => hashes[at] !== standing.get(file)));
   }
-  return lost;
+  return { files: lost, nestedRepos };
 }
 
 export type BringsIn =
@@ -341,7 +387,7 @@ export async function keepIgnoredFiles(
   bringing: BringsIn,
 ): Promise<void> {
   const incoming = await broughtIn(gitPath, root, bringing);
-  const lost = await lostTo(gitPath, root, incoming, [
+  const { files: lost } = await lostTo(gitPath, root, incoming, [
     '--ignored',
     '--exclude-standard',
   ]);
@@ -357,15 +403,80 @@ export async function keepUntrackedFiles(
 ): Promise<void> {
   const incoming = await incomingOf(gitPath, root, [
     'diff-index',
-    '--cached',
     ...raw,
-    '--diff-filter=D',
+    '--diff-filter=DT',
     '--end-of-options',
     commit,
   ]);
-  const lost = await lostTo(gitPath, root, incoming, []);
+  const { files, nestedRepos } = await lostTo(gitPath, root, incoming, []);
+  const lost = [...new Set([...nestedRepos.map((dir) => `${dir}/`), ...files])];
   if (lost.length > 0) {
     throw new SentenceError(strings.overwrites.untracked(lost));
+  }
+}
+
+export async function keepIgnoredFilesForReset(
+  gitPath: string,
+  root: string,
+  commit: string,
+): Promise<void> {
+  const incoming = await incomingOf(gitPath, root, [
+    'diff-index',
+    ...raw,
+    '--diff-filter=DT',
+    '--end-of-options',
+    commit,
+  ]);
+  const { files: lost, nestedRepos } = await lostTo(gitPath, root, incoming, [
+    '--ignored',
+    '--exclude-standard',
+  ]);
+  if (lost.length > 0) {
+    throw new SentenceError(strings.overwrites.ignored(lost));
+  }
+  if (nestedRepos.length > 0) {
+    const asked = nestedRepos.map((dir) =>
+      dir.startsWith(':') ? `./${dir}` : dir,
+    );
+    const ignoredOutput = await runGit(
+      gitPath,
+      root,
+      ['check-ignore', '--no-index', '-z', '--stdin'],
+      {
+        input: asked.map((dir) => `${dir}\0`).join(''),
+        okExitCodes: [0, 1],
+        pathspecMagic: true,
+      },
+    );
+    const ignoredNested = new Set(splitNul(ignoredOutput).filter(Boolean));
+    const ignored = nestedRepos
+      .filter((_dir, index) => ignoredNested.has(asked[index]))
+      .map((dir) => `${dir}/`);
+    if (ignored.length > 0) {
+      throw new SentenceError(strings.overwrites.ignored(ignored));
+    }
+    throw new SentenceError(
+      strings.overwrites.untracked(nestedRepos.map((dir) => `${dir}/`)),
+    );
+  }
+}
+
+export async function keepIgnoredFilesAtStashBase(
+  gitPath: string,
+  root: string,
+  stashRef: string,
+): Promise<void> {
+  const base = await firstParent(gitPath, root, stashRef);
+  if (base === undefined) {
+    return;
+  }
+  const incoming = await incomingOf(gitPath, root, diffed('A', 'HEAD', base));
+  const { files: lost } = await lostTo(gitPath, root, incoming, [
+    '--ignored',
+    '--exclude-standard',
+  ]);
+  if (lost.length > 0) {
+    throw new SentenceError(strings.overwrites.ignored(lost));
   }
 }
 

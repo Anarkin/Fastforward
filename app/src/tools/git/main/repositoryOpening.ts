@@ -220,9 +220,13 @@ export class RepositoryOpening {
   async forgetUnused(roots: readonly string[]): Promise<void> {
     const { recent } = this.storage;
     for (const root of roots) {
+      const owner = [...this.repositories].find(([known]) =>
+        sameRoot(known, root),
+      )?.[1];
       if (
         !recent.some((kept) => sameRoot(kept, root)) &&
-        !this.core.hasRepository(root)
+        !this.core.hasRepository(root) &&
+        (owner === undefined || !this.core.hasRepository(owner))
       ) {
         const worktrees = [...this.worktreeLists].find(([repository]) =>
           sameRoot(repository, root),

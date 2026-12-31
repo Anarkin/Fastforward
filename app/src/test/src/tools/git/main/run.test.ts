@@ -200,4 +200,51 @@ suite('Running git', () => {
       replaceBuiltin(childProcess, 'spawn', spawn);
     }
   });
+
+  test('rejects a force-stopped runGit call even when exit code 1 is listed in okExitCodes', async () => {
+    const childProcess = process.getBuiltinModule('node:child_process');
+    const { spawn } = childProcess;
+    replaceBuiltin(
+      childProcess,
+      'spawn',
+      (command: string, args: readonly string[], options: object) => {
+        if (!args.includes('stopped-exit-1')) {
+          return spawn(command, args, options);
+        }
+        const fake = Object.assign(new EventEmitter(), {
+          pid: 2_147_483_620,
+          exitCode: null as number | null,
+          signalCode: null as NodeJS.Signals | null,
+          stdout: new PassThrough(),
+          stderr: new PassThrough(),
+          stdin: new PassThrough(),
+          kill: () => {
+            if (fake.exitCode === null) {
+              fake.stdout.end('partial');
+              fake.stderr.end();
+              fake.exitCode = 1;
+              queueMicrotask(() => {
+                fake.emit('exit', 1, null);
+                fake.emit('close', 1, null);
+              });
+            }
+            return true;
+          },
+        });
+        return fake;
+      },
+    );
+    try {
+      const pending = runGit('git', process.cwd(), ['stopped-exit-1'], {
+        readsNoRepository: true,
+        okExitCodes: [0, 1],
+      });
+      await new Promise(setImmediate);
+      const stopping = stopRunningGit(0);
+      await assert.rejects(pending);
+      await stopping;
+    } finally {
+      replaceBuiltin(childProcess, 'spawn', spawn);
+    }
+  });
 });

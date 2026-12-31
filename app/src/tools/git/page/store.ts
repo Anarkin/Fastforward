@@ -197,7 +197,7 @@ export function createGitStore(
         const next =
           position === undefined ? undefined : history?.at(position + step);
         if (next !== undefined && prefetched?.hash !== next.hash) {
-          postTab({ type: 'prefetchDiff', hash: next.hash });
+          passTab({ type: 'prefetchDiff', hash: next.hash });
         }
       } else if (
         message.type === 'prefetchedDiff' &&
@@ -205,7 +205,7 @@ export function createGitStore(
       ) {
         const texts = textsToLoad(parsePatch(message.patch), 0, new Set());
         if (texts.length > 0) {
-          postTab({ type: 'prefetchTexts', hash: message.hash, texts });
+          passTab({ type: 'prefetchTexts', hash: message.hash, texts });
         }
       }
     };

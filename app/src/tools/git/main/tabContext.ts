@@ -43,6 +43,8 @@ export interface TabWork extends TabState {
   readonly closed: AbortController;
   untrackedPatches: UntrackedPatches;
   indexPaths: readonly string[] | undefined;
+  indexScan: number;
+  indexScanApplied: number;
   untrackedPaths: readonly string[] | undefined;
   untrackedScan: number;
   untrackedScanApplied: number;
@@ -104,6 +106,28 @@ export interface Context extends Fetchable {
   readonly tab: TabWork;
   readonly session: Session | undefined;
   readonly post: (message: GitPost) => void;
+}
+
+type IndexState = Pick<
+  TabWork,
+  'indexPaths' | 'indexScan' | 'indexScanApplied'
+>;
+
+export function clearIndexPaths(tab: IndexState): void {
+  tab.indexScan += 1;
+  tab.indexScanApplied = tab.indexScan;
+  tab.indexPaths = undefined;
+}
+
+export function noteIndexPaths(
+  tab: IndexState,
+  scan: number,
+  paths: readonly string[],
+): void {
+  if (scan >= tab.indexScanApplied) {
+    tab.indexScanApplied = scan;
+    tab.indexPaths = paths;
+  }
 }
 
 type UntrackedState = Pick<

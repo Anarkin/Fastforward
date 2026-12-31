@@ -326,16 +326,17 @@ function runGitOnce(
         fail(signal.reason);
         return;
       }
+      const wasStopped = stopping.has(child) || child.wasStopped;
       if (
         !error &&
         !tooLarge &&
+        !wasStopped &&
         code !== null &&
         (code === 0 || exitedWith({ code }, okExitCodes))
       ) {
         resolve(Buffer.concat(stdout));
         return;
       }
-      const wasStopped = stopping.has(child) || child.wasStopped;
       if (
         startsAgain &&
         code === processNotInitialized &&

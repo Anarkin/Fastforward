@@ -291,4 +291,18 @@ suite('Commit list places', () => {
       assert.strictEqual(selected(), 'a5');
     });
   });
+
+  test('scrolls the commit list to reveal an off-screen match when stepping through filtered commits', async () => {
+    await scrollingList(
+      async ({ show, filter, select, selected, step, top }) => {
+        await show('a', longHistory('a'));
+        await filter(Array.from({ length: 100 }, (_, index) => `a${index}`));
+        await select('a0');
+        assert.strictEqual(top(), 0);
+        await step('previous');
+        assert.strictEqual(selected(), 'a99');
+        assert.ok(top() > 0);
+      },
+    );
+  });
 });

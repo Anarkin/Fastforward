@@ -8,7 +8,13 @@ import {
   stashFiles,
   stashPatch,
 } from '../../../../../tools/git/main/stashes';
-import { isStashableDirtyCheckout } from '../../../../../tools/git/main/stashOps';
+import { plainOf } from '../../../../../lib/shared/sentences';
+import { strings } from '../../../../../lib/shared/strings';
+import {
+  createBranchFromStash,
+  isStashableDirtyCheckout,
+  pushStash,
+} from '../../../../../tools/git/main/stashOps';
 import { entriesOf } from './historyFixtures';
 import {
   tempRepository,
@@ -111,6 +117,74 @@ suite('Git stashes', () => {
     assert.strictEqual(
       await isStashableDirtyCheckout(repo.gitPath, repo.root, error),
       false,
+    );
+  });
+
+  test('guards untracked and ignored files against HEAD overwrites in pushStash and createBranchFromStash', async () => {
+    const repo = await tempRepository(path.join(folder, 'stash-guards'));
+    fs.writeFileSync(path.join(repo.root, '.env'), 'committed\n');
+    await repo.git('add', '.env');
+    await repo.git('commit', '-qm', 'tracks env');
+
+    await repo.git('rm', '--cached', '-q', '.env');
+    fs.writeFileSync(path.join(repo.root, '.gitignore'), '.env\n');
+    fs.writeFileSync(path.join(repo.root, '.env'), 'local secret\n');
+
+    await assert.rejects(
+      pushStash(repo.gitPath, repo.root, {
+        mode: 'all',
+        includeUntracked: false,
+        keepIndex: false,
+      }),
+      { message: plainOf(strings.overwrites.untracked(['.env'])) },
+    );
+    assert.strictEqual(
+      fs.readFileSync(path.join(repo.root, '.env'), 'utf8'),
+      'local secret\n',
+    );
+
+    await assert.rejects(
+      pushStash(repo.gitPath, repo.root, {
+        mode: 'all',
+        includeUntracked: true,
+        keepIndex: false,
+      }),
+      { message: plainOf(strings.overwrites.ignored(['.env'])) },
+    );
+    assert.strictEqual(
+      fs.readFileSync(path.join(repo.root, '.env'), 'utf8'),
+      'local secret\n',
+    );
+
+    const branchRepo = await tempRepository(
+      path.join(folder, 'stash-branch-guard'),
+    );
+    fs.writeFileSync(path.join(branchRepo.root, '.env'), 'old tracked\n');
+    fs.writeFileSync(path.join(branchRepo.root, 'a.txt'), 'base\n');
+    await branchRepo.git('add', '.env', 'a.txt');
+    await branchRepo.git('commit', '-qm', 'base with env');
+
+    fs.writeFileSync(path.join(branchRepo.root, 'a.txt'), 'stashed change\n');
+    await branchRepo.git('stash', 'push', '-q');
+
+    await branchRepo.git('rm', '--cached', '-q', '.env');
+    fs.writeFileSync(path.join(branchRepo.root, '.gitignore'), '.env\n');
+    await branchRepo.git('add', '.gitignore');
+    await branchRepo.git('commit', '-qm', 'drop and ignore env');
+    fs.writeFileSync(path.join(branchRepo.root, '.env'), 'precious local\n');
+
+    await assert.rejects(
+      createBranchFromStash(
+        branchRepo.gitPath,
+        branchRepo.root,
+        'from-stash',
+        'stash@{0}',
+      ),
+      { message: plainOf(strings.overwrites.ignored(['.env'])) },
+    );
+    assert.strictEqual(
+      fs.readFileSync(path.join(branchRepo.root, '.env'), 'utf8'),
+      'precious local\n',
     );
   });
 });

@@ -11,7 +11,12 @@ export function isFileRev(value: unknown): value is string {
   if (value === indexRev || value === headRev) {
     return true;
   }
-  return isFullHash(value.endsWith('^') ? value.slice(0, -1) : value);
+  const base = value.endsWith('^3')
+    ? value.slice(0, -2)
+    : value.endsWith('^')
+      ? value.slice(0, -1)
+      : value;
+  return isFullHash(base);
 }
 
 export function revObject(rev: string, path: string): string {

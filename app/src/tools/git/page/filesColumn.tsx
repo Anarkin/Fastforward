@@ -509,6 +509,13 @@ export function Files() {
     if (row === undefined) {
       return;
     }
+    const side = sides.find((each) => each.area === row.area);
+    const sectionAll = row.area === 'staged' ? (staged ?? []) : files;
+    const currentSelection = {
+      area: selection.area,
+      path: selected,
+      paths: selectedPaths,
+    };
     if (treeRow?.kind === 'folder') {
       if (!treeRow.changed) {
         if (mode === undefined) {
@@ -516,13 +523,15 @@ export function Files() {
         }
         return;
       }
-      const side = sides.find((each) => each.area === row.area);
       applyOutcome(
-        folderClickSelection(row.area, treeRow.path, side?.files ?? [], mode, {
-          area: selection.area,
-          path: selected,
-          paths: selectedPaths,
-        }),
+        folderClickSelection(
+          row.area,
+          treeRow.path,
+          side?.files ?? [],
+          mode,
+          currentSelection,
+          sectionAll,
+        ),
         side?.files.length,
       );
       return;
@@ -530,14 +539,14 @@ export function Files() {
     if (mode !== undefined) {
       const currentAnchor =
         anchor.current?.view === view ? anchor.current.value : undefined;
-      const side = sides.find((each) => each.area === row.area);
       applyOutcome(
         clickSelection(
           rows,
           index,
           mode,
-          { area: selection.area, path: selected, paths: selectedPaths },
+          currentSelection,
           currentAnchor,
+          sectionAll,
         ),
         side?.files.length,
       );
@@ -571,13 +580,8 @@ export function Files() {
       sectionFiles: side?.files ?? [],
     });
   };
-  const onDrop = (payload: FilesDragPayload) => {
-    if (payload.targetArea === 'staged') {
-      stage(payload.paths);
-    } else {
-      unstage(payload.paths);
-    }
-  };
+  const onDrop = ({ targetArea, paths }: FilesDragPayload) =>
+    targetArea === 'staged' ? stage(paths) : unstage(paths);
   const treeAwaited = showAll && tree === undefined;
   const keptScroll = treeAwaited ? undefined : filesScrollOf(view);
   const nothingFound =

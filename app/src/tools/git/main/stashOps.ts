@@ -3,6 +3,11 @@ import { gitErrorText } from '../../../lib/main/errorText';
 import type { StashMode } from '../shared/protocol';
 import { headCommit } from './commitLookup';
 import { hasUnmergedEntries, readInProgress } from './inProgressOps';
+import {
+  keepIgnoredFilesAtStashBase,
+  keepIgnoredFilesForReset,
+  keepUntrackedFiles,
+} from './overwrites';
 import { runGit } from './run';
 
 export interface CreateStashAsk {
@@ -111,6 +116,13 @@ export async function pushStash(
   root: string,
   { mode, message, includeUntracked, keepIndex }: CreateStashAsk,
 ): Promise<'saved' | 'nothing'> {
+  if (mode !== 'staged') {
+    if (includeUntracked) {
+      await keepIgnoredFilesForReset(gitPath, root, 'HEAD');
+    } else {
+      await keepUntrackedFiles(gitPath, root, 'HEAD');
+    }
+  }
   const args = ['stash', 'push'];
   if (mode === 'staged') {
     args.push('--staged');
@@ -173,6 +185,7 @@ export async function createBranchFromStash(
   name: string,
   stashRef: string,
 ): Promise<void> {
+  await keepIgnoredFilesAtStashBase(gitPath, root, stashRef);
   await runGit(
     gitPath,
     root,

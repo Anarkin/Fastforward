@@ -323,4 +323,46 @@ suite('Git files multi-selection', () => {
       },
     );
   });
+
+  test('drops a currently selected unchanged file when Ctrl+clicking a changed file or folder', () => {
+    const rows = workingTreeRows();
+    const a = indexOfFile(rows, 'unstaged', 'src/a.ts');
+    const sectionFiles = [
+      fileChange('src/a.ts'),
+      fileChange('src/b.ts'),
+      fileChange('src/c.ts'),
+      fileChange('z.ts'),
+    ];
+    assert.deepStrictEqual(
+      clickSelection(
+        rows,
+        a,
+        'toggle',
+        { area: 'unstaged', path: 'src/clean.ts', paths: undefined },
+        { area: 'unstaged', path: 'src/clean.ts' },
+        sectionFiles,
+      ),
+      {
+        area: 'unstaged',
+        path: 'src/a.ts',
+        paths: undefined,
+        anchor: { area: 'unstaged', path: 'src/a.ts' },
+        focusKey: 'unstaged:file:src/a.ts',
+      },
+    );
+    assert.deepStrictEqual(
+      folderClickSelection('unstaged', 'src', sectionFiles, 'toggle', {
+        area: 'unstaged',
+        path: 'src/clean.ts',
+        paths: undefined,
+      }),
+      {
+        area: 'unstaged',
+        path: undefined,
+        paths: ['src/a.ts', 'src/b.ts', 'src/c.ts'],
+        anchor: { area: 'unstaged', path: 'src/a.ts' },
+        focusKey: 'unstaged:file:src/a.ts',
+      },
+    );
+  });
 });

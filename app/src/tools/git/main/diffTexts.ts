@@ -79,14 +79,37 @@ export class DiffTexts {
     hash: string,
     asked: readonly TextRequest[],
   ): Promise<void> {
-    const { gitPath, root } = context;
+    const { gitPath, root, tab } = context;
+    const { prefetching } = tab;
+    if (
+      prefetching?.hash !== hash ||
+      prefetching.controller.signal.aborted ||
+      tab.closed.signal.aborted
+    ) {
+      return;
+    }
+    const signal = AbortSignal.any([
+      prefetching.controller.signal,
+      tab.closed.signal,
+    ]);
     const texts = uniqueTexts(asked).filter(({ blob }) => isFullHash(blob));
-    const blobs = await this.blobTexts.read(
-      texts.map(({ blob }) => blob),
-      (ids) => readBlobs(gitPath, root, ids),
-    );
-    const { prefetching } = context.tab;
-    if (prefetching?.hash === hash && !prefetching.controller.signal.aborted) {
+    let blobs: Map<string, string>;
+    try {
+      blobs = await this.blobTexts.read(
+        texts.map(({ blob }) => blob),
+        (ids) => readBlobs(gitPath, root, ids, signal),
+      );
+    } catch (error) {
+      if (signal.aborted) {
+        return;
+      }
+      throw error;
+    }
+    if (
+      !signal.aborted &&
+      tab.prefetching === prefetching &&
+      prefetching.hash === hash
+    ) {
       context.post({
         type: 'prefetchedTexts',
         hash,

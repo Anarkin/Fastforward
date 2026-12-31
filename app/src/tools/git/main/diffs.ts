@@ -596,19 +596,14 @@ export class Diffs {
     const change = file === undefined ? undefined : changes.get(file);
     if (file !== undefined && !change) {
       const commit = shownCommit(hash);
+      const missingWorkingFile =
+        commit === undefined &&
+        !(await this.treePaths.inWorkingTree(context, file));
       let read: Awaited<ReturnType<typeof readFile>>;
       try {
-        read =
-          commit === undefined &&
-          !(await this.treePaths.inWorkingTree(context, file))
-            ? { content: '', binary: false }
-            : await readFile(
-                context.gitPath,
-                context.root,
-                commit,
-                file,
-                signal,
-              );
+        read = missingWorkingFile
+          ? { content: '', binary: false }
+          : await readFile(context.gitPath, context.root, commit, file, signal);
       } catch (error) {
         if (signal.aborted) {
           return;
@@ -637,7 +632,7 @@ export class Diffs {
           ...(link ? { link } : {}),
         });
       }
-      if (!stale()) {
+      if (!stale() && !missingWorkingFile) {
         await this.sendTabSizes(context, hash, [file]);
       }
       return;

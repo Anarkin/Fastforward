@@ -206,6 +206,42 @@ suite('Git store', () => {
     }
   });
 
+  test('sends read-ahead prefetchTexts via passTab so it does not prematurely flush a debounced key-repeat selectCommit', () => {
+    vi.useFakeTimers();
+    try {
+      const { posted, store } = posting();
+      const next = 'b'.repeat(40);
+      store.getState().receive(shown());
+      store.getState().selectCommit(at, true, true);
+      assert.strictEqual(posted.length, 0);
+      store.getState().receive({
+        type: 'prefetchedDiff',
+        hash: next,
+        patch: [
+          'diff --git a/a.ts b/a.ts',
+          `index ${'1'.repeat(40)}..${'2'.repeat(40)} 100644`,
+          '--- a/a.ts',
+          '+++ b/a.ts',
+          '@@ -10,1 +10,1 @@',
+          '-old',
+          '+new',
+          '',
+        ].join('\n'),
+      });
+      assert.deepStrictEqual(
+        posted.map((message) => message.type),
+        ['prefetchTexts'],
+      );
+      vi.runAllTimers();
+      assert.deepStrictEqual(
+        posted.map((message) => message.type),
+        ['prefetchTexts', 'selectCommit'],
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('forgets the folders toggled for a commit once another is shown, so they open again on coming back to it', () => {
     const store = createGitStore(noop);
     store.getState().receive(shown());

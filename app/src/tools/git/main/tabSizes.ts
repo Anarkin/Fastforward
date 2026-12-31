@@ -1,6 +1,9 @@
-import * as path from 'node:path';
-import { editorConfigOf, fileTabSizeOf } from '../../../lib/main/editorConfig';
-import { fs } from '../../../lib/main/files';
+import {
+  editorConfigOf,
+  fileTabSizeOf,
+  readEditorConfig,
+} from '../../../lib/main/editorConfig';
+import { hasGitSegment, repositoryFile } from './files';
 
 const mostFiles = 2000;
 
@@ -12,16 +15,23 @@ export async function tabSizesOf(
   const reading = (config: string) => {
     let content = read.get(config);
     if (content === undefined) {
-      content = fs.promises.readFile(config, 'utf8').catch(() => undefined);
+      content = readEditorConfig(config);
       read.set(config, content);
     }
     return content;
   };
   const sizes: Record<string, number> = {};
   for (const file of paths.slice(0, mostFiles)) {
-    const size = fileTabSizeOf(
-      await editorConfigOf(path.join(root, file), reading),
-    )?.size;
+    if (hasGitSegment(file)) {
+      continue;
+    }
+    let fullPath: string;
+    try {
+      fullPath = repositoryFile(root, file);
+    } catch {
+      continue;
+    }
+    const size = fileTabSizeOf(await editorConfigOf(fullPath, reading))?.size;
     if (size !== undefined) {
       sizes[file] = size;
     }

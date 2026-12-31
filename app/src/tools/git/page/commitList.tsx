@@ -460,6 +460,10 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
     if (hash) {
       onSelect(hash, true, event.repeat);
     }
+    scrollToPosition(position);
+  };
+
+  const scrollToPosition = (position: number) => {
     const [glideTo] =
       (!capped &&
         scrollSettings.smooth &&
@@ -549,6 +553,7 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
     hashOf,
     graphOf,
     stashes,
+    resetKey: `${worktree ?? ''}:${version}:${offset}:${filtered !== undefined}:${history?.total ?? 0}:${history?.at(0)?.hash ?? ''}`,
   });
 
   const selectedRow = () => {
@@ -583,8 +588,15 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
               const next =
                 filtering.found &&
                 steppedCommit(filtering.found, sidesOf(selected).at(-1), step);
-              if (next !== undefined && next !== selected) {
+              if (next === undefined) {
+                return;
+              }
+              if (next !== selected) {
                 onSelect(next, true);
+              }
+              const position = history?.positionOf(next);
+              if (position !== undefined) {
+                scrollToPosition(position);
               }
             }}
             onLeave={filtering.toList}

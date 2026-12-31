@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { fileVersions } from '../../../../../tools/git/page/fileVersions';
+import { isFileRev } from '../../../../../tools/git/shared/fileRevs';
 import { workingTreeHash } from '../../../../../lib/shared/changes';
 import { comparisonOf } from '../../../../../lib/shared/comparisons';
 import { fileChange } from '../../../../helpers/gitValues';
@@ -128,5 +129,23 @@ suite('The versions of the files git shows', () => {
       path: 'b.ts',
       rev: 'index',
     });
+  });
+
+  test('resolves untracked files inside a stash commit to <stash>^3 and accepts <hash>^3 in isFileRev', () => {
+    const stashChanges = [
+      fileChange('tracked.ts'),
+      fileChange('untracked.txt', { status: 'U' }),
+    ];
+    const versionOf = fileVersions('/repo', a, undefined, stashChanges);
+    assert.deepStrictEqual(versionOf('/repo/tracked.ts'), {
+      path: 'tracked.ts',
+      rev: a,
+    });
+    assert.deepStrictEqual(versionOf('/repo/untracked.txt'), {
+      path: 'untracked.txt',
+      rev: `${a}^3`,
+    });
+    assert.strictEqual(isFileRev(`${a}^3`), true);
+    assert.strictEqual(isFileRev(`${a}^2`), false);
   });
 });

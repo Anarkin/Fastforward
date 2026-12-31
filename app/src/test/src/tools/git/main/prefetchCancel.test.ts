@@ -268,4 +268,57 @@ suite('Git prefetch cancellation on tab close', () => {
     tool.quit();
     assert.strictEqual(stopAllCalls, 1);
   });
+
+  test('forgetRecent ignores non-recent linked worktrees and forgetUnused keeps open repository owners', async () => {
+    const { log } = recordingLog();
+    const storage = new GitStorage(settingsForViews(), new FakeStore());
+    const found = { kind: 'found' as const, path: 'git', version: '2.45.0' };
+    const locator = new GitLocator(found, () => Promise.resolve(found));
+    const { timer } = fakeTimer();
+    const page = { post: () => undefined, disposed: false };
+    const { shell, tabs } = fakeShell(page);
+    const repo = path.join(os.tmpdir(), 'forget-open-repo');
+    const worktree = path.join(os.tmpdir(), 'forget-open-worktree');
+    await storage.addRecent(repo);
+    tabs.push({ id: 't1', tool: 'git', root: repo });
+    const parts = buildParts(
+      log,
+      locator,
+      storage,
+      new FakeHost(),
+      () => shell,
+      () => undefined,
+      timer,
+      { delay: 10, maxDelay: 100 },
+    );
+    parts.worktrees.takeWorktrees(repo, [
+      {
+        path: repo,
+        head: commitHash,
+        branch: 'main',
+        bare: false,
+        missing: false,
+      },
+      {
+        path: worktree,
+        head: commitHash,
+        branch: 'side',
+        bare: false,
+        missing: false,
+      },
+    ]);
+    await storage.setSolo(worktree, true);
+
+    await parts.messages.handle(
+      { type: 'forgetRecent', root: worktree },
+      parts.sessions.of(page),
+    );
+    assert.strictEqual(parts.sessions.repositoryOf(worktree), repo);
+    assert.strictEqual(storage.soloOf(worktree), true);
+
+    await parts.repositoryOpening.forgetUnused([worktree]);
+    assert.strictEqual(parts.sessions.repositoryOf(worktree), repo);
+    assert.strictEqual(storage.soloOf(worktree), true);
+    parts.autoFetch.stop();
+  });
 });

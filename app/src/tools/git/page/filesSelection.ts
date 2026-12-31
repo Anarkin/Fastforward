@@ -50,12 +50,30 @@ function orderedPaths(
   ];
 }
 
+function changedSelection(
+  current: MultiFileSelection,
+  area: ChangeArea | undefined,
+  allowed: ReadonlySet<string>,
+): Set<string> {
+  if (current.area !== area) {
+    return new Set();
+  }
+  const kept = new Set<string>();
+  for (const path of selectedSet(current.path, current.paths)) {
+    if (allowed.has(path)) {
+      kept.add(path);
+    }
+  }
+  return kept;
+}
+
 export function clickSelection(
   rows: readonly FilesRow[],
   index: number,
   mode: FileClickMode,
   current: MultiFileSelection,
   anchor: SelectionAnchor | undefined,
+  sectionFiles?: readonly FileChange[],
 ): SelectionOutcome | undefined {
   const row = rows[index];
   const tree = treeRowOf(row);
@@ -64,10 +82,11 @@ export function clickSelection(
   }
   const { area } = row;
   const visible = visibleChangedPaths(rows, area);
-  const currentSet =
-    current.area === area
-      ? selectedSet(current.path, current.paths)
-      : new Set<string>();
+  const allowed =
+    sectionFiles === undefined
+      ? new Set(visible)
+      : new Set(sectionFiles.map((file) => file.path));
+  const currentSet = changedSelection(current, area, allowed);
   const clickedAnchor: SelectionAnchor = { area, path: tree.path };
   if (mode === 'toggle') {
     if (current.area !== area || currentSet.size === 0) {
@@ -151,6 +170,7 @@ export function folderClickSelection(
   sectionFiles: readonly FileChange[],
   mode: FileClickMode | undefined,
   current: MultiFileSelection,
+  allChangedFiles: readonly FileChange[] = sectionFiles,
 ): SelectionOutcome | undefined {
   if (mode === 'range' || mode === 'addRange') {
     return undefined;
@@ -168,10 +188,8 @@ export function folderClickSelection(
       focusKey: areaKey(area, fileRowKey(paths[0])),
     };
   }
-  const currentSet =
-    current.area === area
-      ? selectedSet(current.path, current.paths)
-      : new Set<string>();
+  const allowed = new Set(allChangedFiles.map((file) => file.path));
+  const currentSet = changedSelection(current, area, allowed);
   if (current.area !== area || currentSet.size === 0) {
     const normalized = normalizeSelection(undefined, paths);
     return {

@@ -84,6 +84,8 @@ function makeTabWork(): TabWork {
     closed: new AbortController(),
     untrackedPatches: new UntrackedPatches(1024),
     indexPaths: undefined,
+    indexScan: 0,
+    indexScanApplied: 0,
     untrackedPaths: undefined,
     untrackedScan: 0,
     untrackedScanApplied: 0,

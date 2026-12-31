@@ -63,6 +63,8 @@ export class Contexts {
         closed: new AbortController(),
         untrackedPatches: new UntrackedPatches(maxKeptUntrackedChars),
         indexPaths: undefined,
+        indexScan: 0,
+        indexScanApplied: 0,
         untrackedPaths: undefined,
         untrackedScan: 0,
         untrackedScanApplied: 0,

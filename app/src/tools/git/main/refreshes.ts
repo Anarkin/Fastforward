@@ -30,6 +30,7 @@ import {
   type ReadRefs,
   type Session,
   type Context,
+  clearIndexPaths,
   noteUntrackedPaths,
   nothing,
 } from './tabContext';
@@ -205,7 +206,7 @@ export class Refreshes {
   ): Promise<void> {
     await this.requireDotGit(context.root);
     if (refs) {
-      context.tab.indexPaths = undefined;
+      clearIndexPaths(context.tab);
     }
     await allSettled([
       workingTree ? this.refreshWorkingTree(context) : Promise.resolve(),
@@ -220,7 +221,7 @@ export class Refreshes {
     beforeDiff?: (workingTree: WorkingTree) => void,
   ): Promise<void> {
     return this.refresh(context, () => {
-      context.tab.indexPaths = undefined;
+      clearIndexPaths(context.tab);
       return this.refreshWorkingTree(context, beforeDiff);
     });
   }

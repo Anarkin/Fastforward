@@ -14,6 +14,7 @@ import {
   resetToCommit,
   revertCommit,
 } from '../../../../../tools/git/main/historyOps';
+import { pushStash } from '../../../../../tools/git/main/stashOps';
 import { strings } from '../../../../../lib/shared/strings';
 import {
   tempRepository,
@@ -373,5 +374,87 @@ suite('What an operation of git writes', () => {
       'rebased',
     );
     assert.strictEqual(read('.env'), 'mine\n');
+  });
+
+  test('refuses hard reset when an unstaged directory with untracked files, a nested git repo, or an untracked file replacing a tracked directory obstructs HEAD', async () => {
+    await repository.commit('tracks files and dir', {
+      foo: 'tracked file\n',
+      nested: 'tracked file 2\n',
+      'dir/a.txt': 'in dir\n',
+    });
+    const { root } = repository;
+
+    fs.rmSync(at('foo'));
+    fs.mkdirSync(at('foo'));
+    fs.writeFileSync(at(path.join('foo', 'secret.txt')), 'untracked inside\n');
+    await assert.rejects(resetToCommit(gitPath, root, 'HEAD', 'hard'), {
+      message: plainOf(strings.overwrites.untracked(['foo/secret.txt'])),
+    });
+    assert.strictEqual(read('foo/secret.txt'), 'untracked inside\n');
+    fs.rmSync(at('foo'), { recursive: true, force: true });
+    await repository.git('checkout', '--', 'foo');
+
+    fs.rmSync(at('nested'));
+    const inner = await tempRepository(at('nested'));
+    await inner.commit('inner commit', { 'keep.txt': 'committed inside\n' });
+    await assert.rejects(resetToCommit(gitPath, root, 'HEAD', 'hard'), {
+      message: plainOf(strings.overwrites.untracked(['nested/'])),
+    });
+    await assert.rejects(
+      pushStash(gitPath, root, {
+        mode: 'all',
+        message: '',
+        includeUntracked: true,
+        keepIndex: false,
+      }),
+      {
+        message: plainOf(strings.overwrites.untracked(['nested/'])),
+      },
+    );
+    fs.writeFileSync(
+      path.join(repository.root, '.git', 'info', 'exclude'),
+      'nested/\n',
+    );
+    await assert.rejects(
+      pushStash(gitPath, root, {
+        mode: 'all',
+        message: '',
+        includeUntracked: true,
+        keepIndex: false,
+      }),
+      {
+        message: plainOf(strings.overwrites.ignored(['nested/'])),
+      },
+    );
+    fs.writeFileSync(path.join(repository.root, '.git', 'info', 'exclude'), '');
+    assert.strictEqual(read('nested/keep.txt'), 'committed inside\n');
+    fs.rmSync(at('nested'), { recursive: true, force: true });
+    fs.mkdirSync(at(path.join('nested', 'sub')), { recursive: true });
+    const deeper = await tempRepository(at(path.join('nested', 'sub')));
+    await deeper.commit('deep commit', { 'deep.txt': 'deep inside\n' });
+    await assert.rejects(resetToCommit(gitPath, root, 'HEAD', 'hard'), {
+      message: plainOf(strings.overwrites.untracked(['nested/sub/'])),
+    });
+    await assert.rejects(
+      pushStash(gitPath, root, {
+        mode: 'all',
+        message: '',
+        includeUntracked: true,
+        keepIndex: false,
+      }),
+      {
+        message: plainOf(strings.overwrites.untracked(['nested/sub/'])),
+      },
+    );
+    assert.strictEqual(read('nested/sub/deep.txt'), 'deep inside\n');
+    fs.rmSync(at('nested'), { recursive: true, force: true });
+    await repository.git('checkout', '--', 'nested');
+
+    fs.rmSync(at('dir'), { recursive: true, force: true });
+    fs.writeFileSync(at('dir'), 'my untracked file\n');
+    await assert.rejects(resetToCommit(gitPath, root, 'HEAD', 'hard'), {
+      message: plainOf(strings.overwrites.untracked(['dir'])),
+    });
+    assert.strictEqual(read('dir'), 'my untracked file\n');
   });
 });

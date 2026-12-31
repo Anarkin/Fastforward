@@ -142,11 +142,17 @@ export class GitMessages {
         sessions.cloningIn = session;
         await clones.receive(message);
         return;
-      case 'forgetRecent':
-        await storage.removeRecent(message.root);
-        await repositoryOpening.forgetUnused([message.root]);
-        posts.sendRecentEverywhere();
+      case 'forgetRecent': {
+        const recent = storage.recent.find((root) =>
+          sameRoot(root, message.root),
+        );
+        if (recent !== undefined) {
+          await storage.removeRecent(recent);
+          await repositoryOpening.forgetUnused([recent]);
+          posts.sendRecentEverywhere();
+        }
         return;
+      }
       case 'preloadWorktree': {
         const repository = sessions.activeRepositoryIn(session);
         const root = sessions.knownRoot(message.root);
