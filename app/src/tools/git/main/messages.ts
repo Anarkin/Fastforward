@@ -149,8 +149,8 @@ export class GitMessages {
         if (recent !== undefined) {
           await storage.removeRecent(recent);
           await repositoryOpening.forgetUnused([recent]);
-          posts.sendRecentEverywhere();
         }
+        posts.sendRecentEverywhere();
         return;
       }
       case 'preloadWorktree': {
