@@ -19,7 +19,7 @@ import {
 } from '../../../shell/main/toolContract';
 import { comparedNames, type GitRun } from './compare';
 import type { CopyOf } from './readableSides';
-import { DecodedCopies, decodedSides } from './decodedSides';
+import { DecodedCopies } from './decodedSides';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import { withChosen } from './versionChoice';
 import type { FileHistoryListed } from '../../../components/versions/shared/versions';
@@ -75,7 +75,7 @@ export class DiffTool implements Tool {
       () => this.shell,
       (file, rev) => access.versionCopy(file, rev),
       (file) => access.fileHistory(file),
-      (read) => decodedSides(read, access.decodedCopies, access.codePage),
+      (read) => this.copies.decode(read, access.codePage),
       {
         onDecoded: (tab, readable, decoded, mode) => {
           if (mode === 'discard') {

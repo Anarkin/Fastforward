@@ -23,10 +23,13 @@ interface DecodedSide {
   readonly bom?: boolean;
 }
 
+type PlaceCopy = (copy: string, text: string) => Promise<void>;
+
 async function decodedSide(
   file: string,
   copies: string,
   codePage: () => Promise<TextEncoding>,
+  place: PlaceCopy,
 ): Promise<DecodedSide> {
   const bytes = await fsPromises.readFile(file);
   const decoded = decodedText(bytes, await codePage());
@@ -38,7 +41,7 @@ async function decodedSide(
     createHash('sha256').update(bytes).digest('hex'),
     basename(file),
   );
-  await placeWholeCopy(copy, decoded.text);
+  await place(copy, decoded.text);
   return { file: copy, encoding: decoded.encoding, bom: decoded.bom };
 }
 
@@ -46,6 +49,7 @@ export async function decodedSides(
   read: Compared,
   copies: string,
   codePage: () => Promise<TextEncoding>,
+  place: PlaceCopy = placeWholeCopy,
 ): Promise<DecodedSides> {
   const [oldStats, newStats] = await Promise.all([
     fsPromises.stat(read.old).catch(() => undefined),
@@ -59,8 +63,8 @@ export async function decodedSides(
     return { read, encodings: {} };
   }
   const [old, changed] = await Promise.all([
-    decodedSide(read.old, copies, codePage),
-    decodedSide(read.new, copies, codePage),
+    decodedSide(read.old, copies, codePage, place),
+    decodedSide(read.new, copies, codePage, place),
   ]);
   const withBom = (
     [
@@ -93,6 +97,8 @@ function isInside(root: string, target: string): boolean {
 export class DecodedCopies {
   private readonly byTab = new Map<string, Set<string>>();
   private readonly live = new Set<string>();
+  private readonly inflight = new Map<string, number>();
+  private readonly dirOps = new Map<string, Promise<void>>();
   private stopped = false;
 
   constructor(private readonly root: string) {}
@@ -100,6 +106,30 @@ export class DecodedCopies {
   open(tab: string): void {
     if (!this.stopped) {
       this.live.add(tab);
+    }
+  }
+
+  async decode(
+    read: Compared,
+    codePage: () => Promise<TextEncoding>,
+  ): Promise<DecodedSides> {
+    const reserved = new Set<string>();
+    const place: PlaceCopy = async (copy, text) => {
+      const dir = dirname(copy);
+      if (isInside(this.root, dir) && !reserved.has(dir)) {
+        reserved.add(dir);
+        this.inflight.set(dir, (this.inflight.get(dir) ?? 0) + 1);
+      }
+      await this.inDir(dir, () => placeWholeCopy(copy, text));
+    };
+    try {
+      return await decodedSides(read, this.root, codePage, place);
+    } catch (error) {
+      for (const dir of reserved) {
+        this.releaseInflight(dir);
+        this.removeIfUnused(dir);
+      }
+      throw error;
     }
   }
 
@@ -112,6 +142,7 @@ export class DecodedCopies {
     const dirs = this.copyDirs(readable, decoded);
     if (this.stopped || !this.live.has(tab)) {
       for (const dir of dirs) {
+        this.releaseInflight(dir);
         this.removeIfUnused(dir);
       }
       return;
@@ -125,6 +156,9 @@ export class DecodedCopies {
     } else {
       this.byTab.set(tab, next);
     }
+    for (const dir of dirs) {
+      this.releaseInflight(dir);
+    }
     if (previous !== undefined) {
       for (const dir of previous) {
         if (!next.has(dir)) {
@@ -136,6 +170,7 @@ export class DecodedCopies {
 
   discard(readable: Compared, decoded: Compared): void {
     for (const dir of this.copyDirs(readable, decoded)) {
+      this.releaseInflight(dir);
       this.removeIfUnused(dir);
     }
   }
@@ -163,9 +198,7 @@ export class DecodedCopies {
     }
     this.byTab.clear();
     for (const dir of dirs) {
-      void fsPromises
-        .rm(dir, { recursive: true, force: true })
-        .catch(() => undefined);
+      this.removeIfUnused(dir);
     }
   }
 
@@ -185,14 +218,56 @@ export class DecodedCopies {
     return dirs;
   }
 
-  private removeIfUnused(dir: string): void {
+  private inDir(dir: string, work: () => Promise<void>): Promise<void> {
+    const prior = this.dirOps.get(dir) ?? Promise.resolve();
+    const next = prior.then(work, work);
+    const settled = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.dirOps.set(dir, settled);
+    void settled.then(() => {
+      if (this.dirOps.get(dir) === settled) {
+        this.dirOps.delete(dir);
+      }
+    });
+    return next;
+  }
+
+  private releaseInflight(dir: string): void {
+    const count = this.inflight.get(dir);
+    if (count === undefined) {
+      return;
+    }
+    if (count <= 1) {
+      this.inflight.delete(dir);
+    } else {
+      this.inflight.set(dir, count - 1);
+    }
+  }
+
+  private isUsed(dir: string): boolean {
+    if ((this.inflight.get(dir) ?? 0) > 0) {
+      return true;
+    }
     for (const held of this.byTab.values()) {
       if (held.has(dir)) {
-        return;
+        return true;
       }
     }
-    void fsPromises
-      .rm(dir, { recursive: true, force: true })
-      .catch(() => undefined);
+    return false;
+  }
+
+  private removeIfUnused(dir: string): void {
+    if (this.isUsed(dir)) {
+      return;
+    }
+    void this.inDir(dir, async () => {
+      if (!this.isUsed(dir)) {
+        await fsPromises
+          .rm(dir, { recursive: true, force: true })
+          .catch(() => undefined);
+      }
+    });
   }
 }

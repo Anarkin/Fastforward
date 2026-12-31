@@ -351,8 +351,9 @@ export function DiffView({
   );
 
   const reveal = useCallback(
-    (scrolled: number) => scrollTo(snappedLeft(scrolled, charWidth, Infinity)),
-    [scrollTo, charWidth],
+    (scrolled: number) =>
+      scrollTo(snappedLeft(scrolled, charWidth, room ?? Infinity)),
+    [scrollTo, charWidth, room],
   );
   const rowParts: DiffRowParts = {
     error,
@@ -445,11 +446,17 @@ export function DiffView({
       snap,
     ],
   });
+  const settled =
+    !loading &&
+    table !== undefined &&
+    items.length > 0 &&
+    (wordWrap ? columns !== undefined : charWidth > 0 && room !== undefined) &&
+    !files.some((file) => file.placeholder && toggled.get(file.path) === true);
   useLayoutEffect(() => {
-    if (room !== undefined && scrolledNow() > room) {
+    if (settled && room !== undefined && scrolledNow() > room) {
       scrollTo(room);
     }
-  }, [room, scrolledNow, scrollTo]);
+  }, [settled, room, scrolledNow, scrollTo]);
   const drawsRows = items.length > 0;
   useLayoutEffect(measureSideways, [
     measureSideways,
@@ -503,14 +510,7 @@ export function DiffView({
     list,
     place: placeNow(),
     onPlace,
-    settled:
-      !loading &&
-      table !== undefined &&
-      items.length > 0 &&
-      (wordWrap ? columns !== undefined : charWidth > 0) &&
-      !files.some(
-        (file) => file.placeholder && toggled.get(file.path) === true,
-      ),
+    settled,
     virtualizer,
     anchors,
     reveal,

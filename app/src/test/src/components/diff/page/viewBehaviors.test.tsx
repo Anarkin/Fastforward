@@ -137,6 +137,7 @@ suite('DiffView loading, zoom, Find expansion, and kept selection', () => {
       devicePixelRatio: 1,
       OffscreenCanvas: FakeOffscreenCanvas,
       navigator: {
+        userAgent: globalThis.navigator?.userAgent ?? '',
         gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' },
       },
       matchMedia: fakeMedia,
@@ -583,6 +584,99 @@ suite('DiffView loading, zoom, Find expansion, and kept selection', () => {
           ),
           true,
         );
+
+        splitCodeWidth = 400;
+        const loadingSideways: number[] = [];
+        livePlace = { ...unplaced, sideways: 180 };
+        await act(async () => {
+          root.render(
+            <DiffView
+              key="loading-sideways"
+              error={null}
+              keptPlace={livePlace}
+              placeNow={() => livePlace}
+              onPlace={(change) => {
+                const patch =
+                  typeof change === 'function' ? change(livePlace) : change;
+                if (patch.sideways !== undefined) {
+                  loadingSideways.push(patch.sideways);
+                }
+                onPlace(change);
+              }}
+              files={[]}
+              whole={undefined}
+              origin={undefined}
+              loading={true}
+              diff={2}
+              onLoad={noop}
+              texts={new Map()}
+              onLoadTexts={noop}
+              matches={[]}
+              current={0}
+              jump={0}
+              firstChange={undefined}
+              look={{ ...diffLookOf(), sideBySide: false, wordWrap: false }}
+              measures={measuresAt(10)}
+              measuring={diffMeasuring}
+            />,
+          );
+        });
+        assert.deepStrictEqual(loadingSideways, []);
+        assert.strictEqual(livePlace.sideways, 180);
+
+        const shortFile = {
+          path: 'short.txt',
+          binary: false,
+          hunks: [
+            {
+              lines: [
+                {
+                  kind: 'context' as const,
+                  oldNumber: 1,
+                  newNumber: 1,
+                  text: 'short',
+                },
+              ],
+            },
+          ],
+        };
+        const restoredSideways: number[] = [];
+        livePlace = { ...unplaced, sideways: 300 };
+        await act(async () => {
+          root.render(
+            <DiffView
+              key="clamped-restore"
+              error={null}
+              keptPlace={livePlace}
+              placeNow={() => livePlace}
+              onPlace={(change) => {
+                const patch =
+                  typeof change === 'function' ? change(livePlace) : change;
+                if (patch.sideways !== undefined) {
+                  restoredSideways.push(patch.sideways);
+                }
+                onPlace(change);
+              }}
+              files={[shortFile]}
+              whole={undefined}
+              origin={undefined}
+              loading={false}
+              diff={3}
+              onLoad={noop}
+              texts={new Map()}
+              onLoadTexts={noop}
+              matches={[]}
+              current={0}
+              jump={0}
+              firstChange={undefined}
+              look={{ ...diffLookOf(), sideBySide: false, wordWrap: false }}
+              measures={measuresAt(10)}
+              measuring={diffMeasuring}
+            />,
+          );
+        });
+        assert.strictEqual(livePlace.sideways, 0);
+        assert.deepStrictEqual(restoredSideways.at(-1), 0);
       } finally {
         await act(async () => {
           root.unmount();
