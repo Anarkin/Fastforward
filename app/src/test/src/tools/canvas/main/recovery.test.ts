@@ -1,5 +1,8 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
+import { readBoardFile } from '../../../../../tools/canvas/main/recovery';
+import { strings } from '../../../../../lib/shared/strings';
+import { plainOf } from '../../../../../lib/shared/sentences';
 import { fakeRecovery } from '../../../../helpers/fakeRecovery';
 import {
   board,
@@ -190,5 +193,46 @@ suite('Canvas recovery of unshown tabs', () => {
     });
     assert.strictEqual(modifiedRun.tool.unsaved.has(tab), true);
     assert.ok(!modifiedSeed.dropped.includes('canvas 7'));
+  });
+
+  test('enforces maxBytes after readFile on TOCTOU growth and uses bounded readWithin when available', async () => {
+    const grew = await readBoardFile(
+      {
+        sizeOf: () => Promise.resolve(4),
+        readFile: () => Promise.resolve(Buffer.from('{"nodes":[],"edges":[]}')),
+      },
+      file,
+      10,
+    );
+    assert.ok('error' in grew);
+    assert.strictEqual(
+      plainOf(grew.error),
+      plainOf(strings.canvas.tooLarge(file)),
+    );
+
+    let sizeCalls = 0;
+    let readCalls = 0;
+    const bounded = await readBoardFile(
+      {
+        sizeOf: () => {
+          sizeCalls += 1;
+          return Promise.resolve(0);
+        },
+        readFile: () => {
+          readCalls += 1;
+          return Promise.resolve(Buffer.from('{}'));
+        },
+        readWithin: () => Promise.resolve({ tooLarge: 11 }),
+      },
+      file,
+      10,
+    );
+    assert.strictEqual(sizeCalls, 0);
+    assert.strictEqual(readCalls, 0);
+    assert.ok('error' in bounded);
+    assert.strictEqual(
+      plainOf(bounded.error),
+      plainOf(strings.canvas.tooLarge(file)),
+    );
   });
 });

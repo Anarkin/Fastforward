@@ -33,12 +33,19 @@ export const marksOf = (id: string, box: GridBox): Mark[] =>
   nodeSides.map((side) => ({ id, side, cell: stubOf(box, side) }));
 
 export function markAt(board: Board, unit: Unit, at: Cell): Mark | undefined {
-  const hovered = hoveredAt(board, unit, at);
-  return hovered === undefined
-    ? undefined
-    : marksOf(hovered.id, hovered.box).find(
-        ({ cell }) => cell.column === at.column && cell.row === at.row,
-      );
+  for (const node of paintedOf(board.nodes).toReversed()) {
+    const box = boxOf(node, unit);
+    const mark = marksOf(node.id, box).find(
+      ({ cell }) => cell.column === at.column && cell.row === at.row,
+    );
+    if (mark !== undefined) {
+      return mark;
+    }
+    if (node.type !== 'group' && holds(box, at, 0)) {
+      return undefined;
+    }
+  }
+  return undefined;
 }
 
 export function nearestSide(box: GridBox, at: Cell, unit: Unit): NodeSide {

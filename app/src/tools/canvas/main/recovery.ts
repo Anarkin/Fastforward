@@ -8,6 +8,7 @@ import { ownPropertyOf } from '../../../lib/shared/objects';
 import type { Sentence } from '../../../lib/shared/sentences';
 import { strings } from '../../../lib/shared/strings';
 import { maxBoardBytes } from '../shared/board';
+import type { ReadWithin } from './access';
 import { EditedBoard, type Checkpoint } from './edited';
 import { boardOf } from './reading';
 
@@ -36,6 +37,7 @@ export type BoardFileRead =
 interface BoardFileAccess {
   readonly sizeOf: (file: string) => Promise<number>;
   readonly readFile: (file: string) => Promise<Buffer>;
+  readonly readWithin?: ReadWithin;
   readonly stampOf?: (file: string) => Promise<string | undefined>;
 }
 
@@ -141,28 +143,59 @@ export async function readBoardFile(
   maxBytes: number,
 ): Promise<BoardFileRead> {
   try {
-    const size = await access.sizeOf(file).catch((error: unknown) => {
-      if (hasCode(error, 'ENOENT')) {
-        return undefined;
+    let bytes: Buffer;
+    if (access.readWithin !== undefined) {
+      const read = await access
+        .readWithin(file, maxBytes)
+        .catch((error: unknown) => {
+          if (hasCode(error, 'ENOENT')) {
+            return undefined;
+          }
+          throw error;
+        });
+      if (read === undefined) {
+        return {
+          held: {
+            file,
+            board: new EditedBoard(newBoard),
+            made: true,
+            stamp: undefined,
+            outside: false,
+          },
+          skipped: 0,
+        };
       }
-      throw error;
-    });
-    if (size === undefined) {
-      return {
-        held: {
-          file,
-          board: new EditedBoard(newBoard),
-          made: true,
-          stamp: undefined,
-          outside: false,
-        },
-        skipped: 0,
-      };
+      if (read.tooLarge !== undefined) {
+        return { error: strings.canvas.tooLarge(file) };
+      }
+      bytes = read.bytes;
+    } else {
+      const size = await access.sizeOf(file).catch((error: unknown) => {
+        if (hasCode(error, 'ENOENT')) {
+          return undefined;
+        }
+        throw error;
+      });
+      if (size === undefined) {
+        return {
+          held: {
+            file,
+            board: new EditedBoard(newBoard),
+            made: true,
+            stamp: undefined,
+            outside: false,
+          },
+          skipped: 0,
+        };
+      }
+      if (size > maxBytes) {
+        return { error: strings.canvas.tooLarge(file) };
+      }
+      bytes = await access.readFile(file);
     }
-    if (size > maxBytes) {
+    if (bytes.byteLength > maxBytes) {
       return { error: strings.canvas.tooLarge(file) };
     }
-    const bytes = await access.readFile(file);
     const text = utf8TextOf(bytes);
     if (text === undefined) {
       return { error: strings.canvas.notUtf8(file) };
@@ -203,11 +236,21 @@ export async function boardStampOf(
     return access.stampOf(file);
   }
   try {
+    if (access.readWithin !== undefined) {
+      const read = await access.readWithin(file, maxBytes);
+      return read.tooLarge !== undefined
+        ? `size:${read.tooLarge}`
+        : bytesVersion(read.bytes);
+    }
     const size = await access.sizeOf(file);
     if (size > maxBytes) {
       return `size:${size}`;
     }
-    return bytesVersion(await access.readFile(file));
+    const bytes = await access.readFile(file);
+    if (bytes.byteLength > maxBytes) {
+      return `size:${bytes.byteLength}`;
+    }
+    return bytesVersion(bytes);
   } catch (error) {
     return hasCode(error, 'ENOENT') ? undefined : `unreadable:${randomUUID()}`;
   }

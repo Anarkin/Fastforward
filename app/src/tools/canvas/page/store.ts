@@ -1,6 +1,6 @@
 import { pastedLink, pastedPaths } from './links';
 import { droppedSize, placedBox, placedSizes } from './placing';
-import { typedTextOf } from './typedTexts';
+import { editableTextOf, isOneLineLabel, normalizedLabel } from './typedTexts';
 import {
   plainNormalized,
   safePlainOffset,
@@ -120,7 +120,7 @@ export function createCanvasStore(
         pendingTexts.delete(tab);
         const text =
           board?.nodes.find((each) => each.id === made)?.type === 'text'
-            ? typedTextOf(board, made)
+            ? editableTextOf(board, made)
             : undefined;
         return text === undefined
           ? undefined
@@ -134,7 +134,7 @@ export function createCanvasStore(
       if (waiting !== undefined) {
         kept.delete(tab);
         pendingTexts.delete(tab);
-        const text = typedTextOf(board, waiting.id);
+        const text = editableTextOf(board, waiting.id);
         return text === undefined
           ? undefined
           : typingIn(text, waiting, ++sessions);
@@ -145,7 +145,7 @@ export function createCanvasStore(
         pendingTexts.delete(tab);
         return undefined;
       }
-      const nextText = typedTextOf(board, typing.id);
+      const nextText = editableTextOf(board, typing.id);
       if (nextText === undefined) {
         pendingTexts.delete(tab);
         return undefined;
@@ -193,7 +193,7 @@ export function createCanvasStore(
           }
           return typing;
         }
-        const previousText = typedTextOf(
+        const previousText = editableTextOf(
           loadedBoard(current?.board),
           typing.id,
         );
@@ -253,7 +253,10 @@ export function createCanvasStore(
           const text =
             typing === undefined
               ? undefined
-              : typedTextOf(loadedBoard(get().tabs.get(tab)?.board), typing.id);
+              : editableTextOf(
+                  loadedBoard(get().tabs.get(tab)?.board),
+                  typing.id,
+                );
           if (typing !== undefined && text === undefined) {
             kept.set(tab, typing);
           }
@@ -431,7 +434,7 @@ export function createCanvasStore(
       place: (placing) => set({ placing }),
       startTyping: (tab, id, span) => {
         const current = get().tabs.get(tab);
-        const text = typedTextOf(loadedBoard(current?.board), id);
+        const text = editableTextOf(loadedBoard(current?.board), id);
         if (text === undefined) {
           return;
         }
@@ -462,13 +465,33 @@ export function createCanvasStore(
         tabs.changed(tab);
       },
       typed: (tab, caret) => {
-        const typing = get().tabs.get(tab)?.typing;
+        const current = get().tabs.get(tab);
+        const typing = current?.typing;
         if (typing === undefined) {
           return;
         }
+        const label = isOneLineLabel(loadedBoard(current?.board), typing.id);
         const changed = caret.text !== typing.text;
+        const normalizedCaret =
+          changed && label
+            ? (() => {
+                const text = normalizedLabel(caret.text);
+                const mapOffset = (offset: number) =>
+                  safePlainOffset(
+                    text,
+                    normalizedLabel(caret.text.slice(0, Math.max(0, offset)))
+                      .length,
+                  );
+                return {
+                  ...caret,
+                  text,
+                  anchor: mapOffset(caret.anchor),
+                  head: mapOffset(caret.head),
+                };
+              })()
+            : caret;
         const next = changed
-          ? plainNormalized(caret)
+          ? plainNormalized(normalizedCaret)
           : {
               ...caret,
               anchor: safePlainOffset(caret.text, caret.anchor),

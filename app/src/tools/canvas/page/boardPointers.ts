@@ -255,7 +255,10 @@ export function useBoardPointers({
       stubEdge === undefined ? rawHit : { kind: 'edge', id: stubEdge };
     showBoardMenu(board, selected, hit, {
       at: { x: event.clientX, y: event.clientY },
-      select: (ids) => select(tab, ids),
+      select: (ids) => {
+        stopTyping(tab);
+        select(tab, ids);
+      },
       show: showMenu,
       send: (change) => edit(tab, change),
       custom: (ids) => askColor(tab, ids),

@@ -54,6 +54,23 @@ function opened(showing = true) {
 const nodeAt = (id: string, x: number) =>
   ({ id, type: 'text', text: '', x, y: 0, width: 70, height: 54 }) as const;
 
+const multiBoard = (groupLabel: string, edgeLabel: string): Board => ({
+  nodes: [
+    {
+      id: 'g1',
+      type: 'group',
+      label: groupLabel,
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 120,
+    },
+    nodeAt('a', 10),
+    nodeAt('b', 110),
+  ],
+  edges: [{ id: 'e1', fromNode: 'a', toNode: 'b', label: edgeLabel }],
+});
+
 suite('Canvas store typing', () => {
   test('keeps where the rows of a node typed in are scrolled to as its caret moves, until they are scrolled anew, posting nothing for it', () => {
     const { store, posted } = opened();
@@ -399,5 +416,61 @@ suite('Canvas store typing', () => {
 
     store.getState().receive(shown('7', 'Changed elsewhere'));
     assert.strictEqual(store.getState().typingOf('7'), undefined);
+  });
+
+  test('normalizes multiline group and edge labels when typing so caret stays visible and Backspace stays in sync with main', () => {
+    const { store, posted } = opened();
+    store.getState().receive({
+      type: 'board',
+      tab: '7',
+      file: '/boards/plan.canvas',
+      board: multiBoard('hello\nworld', 'first\nsecond'),
+    });
+
+    store.getState().startTyping('7', 'g1');
+    const groupTyping = store.getState().typingOf('7');
+    assert.strictEqual(groupTyping?.text, 'hello world');
+    assert.strictEqual(groupTyping?.head, 'hello world'.length);
+    assert.deepStrictEqual(posted, []);
+
+    store.getState().typed('7', { text: 'hello\nworl', anchor: 10, head: 10 });
+    assert.strictEqual(store.getState().typingOf('7')?.text, 'hello worl');
+    assert.deepStrictEqual(posted, [
+      {
+        type: 'edit',
+        tab: '7',
+        edit: {
+          kind: 'text',
+          id: 'g1',
+          text: 'hello worl',
+          session: groupTyping?.session,
+        },
+      },
+    ]);
+    store.getState().receive({
+      type: 'board',
+      tab: '7',
+      file: '/boards/plan.canvas',
+      board: multiBoard('hello worl', 'first\nsecond'),
+    });
+    assert.strictEqual(store.getState().typingOf('7')?.id, 'g1');
+    assert.strictEqual(store.getState().typingOf('7')?.text, 'hello worl');
+
+    store.getState().startTyping('7', 'e1');
+    const edgeTyping = store.getState().typingOf('7');
+    assert.strictEqual(edgeTyping?.text, 'first second');
+    store
+      .getState()
+      .typed('7', { text: 'first\r\nsecon', anchor: 11, head: 11 });
+    assert.strictEqual(store.getState().typingOf('7')?.text, 'first secon');
+    assert.strictEqual(store.getState().typingOf('7')?.anchor, 10);
+    assert.strictEqual(store.getState().typingOf('7')?.head, 10);
+    store.getState().receive({
+      type: 'board',
+      tab: '7',
+      file: '/boards/plan.canvas',
+      board: multiBoard('hello worl', 'first secon'),
+    });
+    assert.strictEqual(store.getState().typingOf('7')?.id, 'e1');
   });
 });

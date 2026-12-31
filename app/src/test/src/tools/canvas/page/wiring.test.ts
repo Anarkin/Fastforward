@@ -89,4 +89,31 @@ suite('Canvas wiring', () => {
       'card',
     );
   });
+
+  test('finds an uncovered connection mark even when a foreground node halo sits one cell away, while still blocking marks covered by an opaque node', () => {
+    const adjacent: Board = {
+      nodes: [
+        { id: 'a', type: 'text', text: 'a', ...placed(0, 0, 10, 5) },
+        { id: 'b', type: 'text', text: 'b', ...placed(11, 1, 10, 5) },
+      ],
+      edges: [],
+    };
+    assert.deepStrictEqual(markAt(adjacent, unit, { column: 10, row: 2 }), {
+      id: 'a',
+      side: 'right',
+      cell: { column: 10, row: 2 },
+    });
+
+    const overlapping: Board = {
+      nodes: [
+        { id: 'a', type: 'text', text: 'a', ...placed(0, 0, 10, 5) },
+        { id: 'b', type: 'text', text: 'b', ...placed(10, 0, 10, 5) },
+      ],
+      edges: [],
+    };
+    assert.strictEqual(
+      markAt(overlapping, unit, { column: 10, row: 2 }),
+      undefined,
+    );
+  });
 });
